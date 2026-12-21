@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __COLLISION_MODEL_DEFINITIONS_H
 #define __COLLISION_MODEL_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -28,7 +29,7 @@ struct pathfinding_sphere
 {
 	short node_index;
 	word pad;
-	long unused[3];
+	int32_t unused[3];
 	real_point3d center;
 	real radius;
 };
@@ -36,7 +37,7 @@ struct pathfinding_sphere
 struct collision_model
 {
 	struct damage_resistance resistance;
-	long unused[4];
+	int32_t unused[4];
 	real_rectangle3d pathfinding_box;
 	struct tag_block pathfinding_spheres;	// pathfinding_sphere
 	struct tag_block nodes;

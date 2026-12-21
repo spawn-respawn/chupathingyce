@@ -100,11 +100,11 @@ int control_tls_handshake(struct control_tls_connection *connection);
 
 /* decrypted bytes into buffer: how many (more than 0), or WANT_READ,
 WANT_WRITE, CLOSED or ERROR */
-long control_tls_read(struct control_tls_connection *connection, void *buffer, size_t size);
+int32_t control_tls_read(struct control_tls_connection *connection, void *buffer, size_t size);
 
 /* bytes sent: how many were taken (more than 0), or WANT_READ, WANT_WRITE
 or ERROR. After WANT_*, call again with the same bytes */
-long control_tls_write(struct control_tls_connection *connection, const void *data, size_t size);
+int32_t control_tls_write(struct control_tls_connection *connection, const void *data, size_t size);
 
 /* whether decrypted bytes are waiting already (poll will not say so) */
 int control_tls_pending(const struct control_tls_connection *connection);

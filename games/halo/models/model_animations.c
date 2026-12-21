@@ -268,18 +268,18 @@ typedef char verify_animation_frame_info_dx_dy_dz_dyaw_size[
 	sizeof(struct animation_frame_info_dx_dy_dz_dyaw) == 0x10 ? 1 : -1];
 struct compressed_animation_header
 {
-	long rotation_keyframe_frame_indices_offset;
-	long default_rotations_offset;
-	long rotation_keyframes_offset;
-	long translation_node_headers_offset;
-	long translation_keyframe_frame_indices_offset;
-	long default_translations_offset;
-	long translation_keyframes_offset;
-	long scale_node_headers_offset;
-	long scale_keyframe_frame_indices_offset;
-	long default_scales_offset;
-	long scale_keyframes_offset;
-	unsigned long rotation_node_headers[1];
+	int32_t rotation_keyframe_frame_indices_offset;
+	int32_t default_rotations_offset;
+	int32_t rotation_keyframes_offset;
+	int32_t translation_node_headers_offset;
+	int32_t translation_keyframe_frame_indices_offset;
+	int32_t default_translations_offset;
+	int32_t translation_keyframes_offset;
+	int32_t scale_node_headers_offset;
+	int32_t scale_keyframe_frame_indices_offset;
+	int32_t default_scales_offset;
+	int32_t scale_keyframes_offset;
+	uint32_t rotation_node_headers[1];
 };
 
 /* Recovered animation-graph block layouts kept TU-private to preserve VC7 header scheduling. */
@@ -290,10 +290,10 @@ struct animation_graph_node
 	short first_child_node_index;
 	short parent_node_index;
 	word pad;
-	unsigned long flags;
+	uint32_t flags;
 	real_vector3d base_vector;
 	real range;
-	long pad1;
+	int32_t pad1;
 };
 
 typedef char verify_animation_graph_node_size[
@@ -303,7 +303,7 @@ typedef char verify_animation_graph_node_size[
 struct animation_graph_sound_reference
 {
 	struct tag_reference sound;
-	long unused;
+	int32_t unused;
 };
 
 typedef char verify_animation_graph_sound_reference_size[
@@ -338,19 +338,19 @@ static void animation_get_keyframe_scale(
 	short adjusted_node_index,
 	short node_index,
 	real *scale);
-static long animation_frame_data_offset(
+static int32_t animation_frame_data_offset(
 	struct animation const *animation,
 	short frame_index);
 static boolean animation_data_contains(
 	struct animation const *animation,
-	long offset,
-	long relative_offset,
-	long first_element_index,
-	long element_count,
-	long element_size);
-static long animation_node_flag_count(
-	unsigned long low_flags,
-	unsigned long high_flags,
+	int32_t offset,
+	int32_t relative_offset,
+	int32_t first_element_index,
+	int32_t element_count,
+	int32_t element_size);
+static int32_t animation_node_flag_count(
+	uint32_t low_flags,
+	uint32_t high_flags,
 	short node_count);
 static boolean animation_frame_valid(
 	struct animation const *animation,
@@ -368,10 +368,10 @@ x >= 0 truncation is floor, the same integer without the library's floor,
 which the keyframe readers called for each node of each animation a tick.
 A negative index or a NaN goes the old way */
 #ifdef HALO_CONSOLE_ANIMATION_FRAMES
-static __inline long animation_frame_floor(
+static __inline int32_t animation_frame_floor(
 	real value)
 {
-	return value >= 0.f ? (long)value : fast_ftol((real)floor(value));
+	return value >= 0.f ? (int32_t)value : fast_ftol((real)floor(value));
 }
 #else
 #define animation_frame_floor(value) fast_ftol((real)floor(value))
@@ -380,12 +380,12 @@ static __inline long animation_frame_floor(
 /* ---------- globals */
 
 boolean hs_model_animation_compression_enabled = TRUE;
-long hs_model_animation_data_compressed_size = 0;
-long hs_model_animation_data_uncompressed_size = 0;
-long hs_model_animation_data_compression_savings_in_bytes = 0;
-long hs_model_animation_data_compression_savings_in_bytes_at_import = 0;
+int32_t hs_model_animation_data_compressed_size = 0;
+int32_t hs_model_animation_data_uncompressed_size = 0;
+int32_t hs_model_animation_data_compression_savings_in_bytes = 0;
+int32_t hs_model_animation_data_compression_savings_in_bytes_at_import = 0;
 real hs_model_animation_data_compression_savings_in_percent = 0.f;
-long hs_model_animation_bullshit[4] = { 0 };
+int32_t hs_model_animation_bullshit[4] = { 0 };
 
 /* ---------- public code */
 
@@ -439,10 +439,10 @@ void animation_get_x_offsets(
 	real key_x_offset = 0.f;
 	byte const *frame_info = xbox_pointer(animation->frame_info.address);
 	short frame_count = animation->frame_count;
-	long frame_info_size =
-		animation->frame_info_type==1 ? (long)sizeof(struct animation_frame_info_dx_dy) :
-		animation->frame_info_type==2 ? (long)sizeof(struct animation_frame_info_dx_dy_dyaw) :
-		animation->frame_info_type==3 ? (long)sizeof(struct animation_frame_info_dx_dy_dz_dyaw) :
+	int32_t frame_info_size =
+		animation->frame_info_type==1 ? (int32_t)sizeof(struct animation_frame_info_dx_dy) :
+		animation->frame_info_type==2 ? (int32_t)sizeof(struct animation_frame_info_dx_dy_dyaw) :
+		animation->frame_info_type==3 ? (int32_t)sizeof(struct animation_frame_info_dx_dy_dz_dyaw) :
 		0;
 
 	/* port: no offsets from frame info the animation doesn't have (a map's
@@ -524,10 +524,10 @@ void animation_set_frame_size(
 }
 
 short animation_update_internal(
-	long render_or_affects_game_state,
-	long animation_graph_index,
+	int32_t render_or_affects_game_state,
+	int32_t animation_graph_index,
 	struct animation_state *state,
-	long *sound_index)
+	int32_t *sound_index)
 {
 	struct animation_graph const *animation_graph = animation_graph_definition_get(animation_graph_index);
 	struct animation const *animation;
@@ -599,7 +599,7 @@ short animation_update_internal(
 }
 
 void animation_graph_node_matrices_from_orientations(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	real_matrix4x3 *node_matrices,
 	struct real_orientation const *node_orientations,
 	real_point3d const *origin,
@@ -691,7 +691,7 @@ void animation_graph_node_matrices_from_orientations(
 }
 
 short animation_graph_get_animation_by_name(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	char const *animation_name)
 {
 	struct animation_graph const *animation_graph = animation_graph_definition_get(animation_graph_index);
@@ -735,14 +735,14 @@ void animation_frame_get_xy_translation(
 }
 
 short animation_choose_random_permutation_internal(
-	long render_or_affects_game_state,
-	long animation_graph_index,
+	int32_t render_or_affects_game_state,
+	int32_t animation_graph_index,
 	short animation_index)
 {
 	struct animation_graph const *animation_graph = animation_graph_definition_get(animation_graph_index);
 	real random;
 	short first_animation_index = animation_index;
-	long permutation_count = 0;
+	int32_t permutation_count = 0;
 
 	if (render_or_affects_game_state == animation_update_kind_affects_game_state)
 	{
@@ -903,14 +903,14 @@ void animation_get_node_orientations(
 		boolean compressed = TEST_FLAG(animation->flags, _animation_compressed_bit) &&
 			(hs_model_animation_compression_enabled || !animation->compressed_data_offset);
 		byte *data = animation_get_frame_data(animation, frame_index);
-		long data_offset = animation_frame_data_offset(animation, frame_index);
+		int32_t data_offset = animation_frame_data_offset(animation, frame_index);
 		byte *default_data = animation_get_default_data(animation);
-		long rotation_index = 0;
-		unsigned long rotation_flags;
-		long translation_index = 0;
-		unsigned long translation_flags;
-		long scale_index = 0;
-		unsigned long scale_flags;
+		int32_t rotation_index = 0;
+		uint32_t rotation_flags;
+		int32_t translation_index = 0;
+		uint32_t translation_flags;
+		int32_t scale_index = 0;
+		uint32_t scale_flags;
 		short node_index;
 
 		for (node_index = 0; node_index<animation->node_count; node_index++)
@@ -1070,12 +1070,12 @@ void replacement_animation_apply(
 	{
 		boolean compressed = animation_is_compressed(animation);
 		byte *data = animation_get_frame_data(animation, frame_index);
-		long rotation_index = 0;
-		unsigned long rotation_flags;
-		long translation_index = 0;
-		unsigned long translation_flags;
-		long scale_index = 0;
-		unsigned long scale_flags;
+		int32_t rotation_index = 0;
+		uint32_t rotation_flags;
+		int32_t translation_index = 0;
+		uint32_t translation_flags;
+		int32_t scale_index = 0;
+		uint32_t scale_flags;
 		short node_index;
 
 		for (node_index = 0; node_index<animation->node_count; node_index++)
@@ -1155,12 +1155,12 @@ void overlay_animation_apply(
 	{
 		boolean compressed = animation_is_compressed(animation);
 		byte *data = animation_get_frame_data(animation, frame_index);
-		long rotation_index = 0;
-		unsigned long rotation_flags;
-		long translation_index = 0;
-		unsigned long translation_flags;
-		long scale_index = 0;
-		unsigned long scale_flags;
+		int32_t rotation_index = 0;
+		uint32_t rotation_flags;
+		int32_t translation_index = 0;
+		uint32_t translation_flags;
+		int32_t scale_index = 0;
+		uint32_t scale_flags;
 		short node_index;
 
 		for (node_index = 0; node_index<animation->node_count; node_index++)
@@ -1254,12 +1254,12 @@ void overlay_animation_apply_scaled(
 	{
 		boolean compressed = animation_is_compressed(animation);
 		byte *data = animation_get_frame_data(animation, frame_index);
-		long rotation_index = 0;
-		unsigned long rotation_flags;
-		long translation_index = 0;
-		unsigned long translation_flags;
-		long scale_index = 0;
-		unsigned long scale_flags;
+		int32_t rotation_index = 0;
+		uint32_t rotation_flags;
+		int32_t translation_index = 0;
+		uint32_t translation_flags;
+		int32_t scale_index = 0;
+		uint32_t scale_flags;
 		short node_index;
 
 		for (node_index = 0; node_index<animation->node_count; node_index++)
@@ -1364,7 +1364,7 @@ void overlay_animation_apply_continuous(
 			_error_silent,
 			"### ERROR animation frame index out of bounds A(%f,%x) -- tell Bernie!!",
 			real_frame_index,
-			*((long *)&real_frame_index));
+			*((int32_t *)&real_frame_index));
 	}
 
 	if (frame_index >= animation->frame_count)
@@ -1384,12 +1384,12 @@ void overlay_animation_apply_continuous(
 		short next_frame_index = frame_index == animation->frame_count - 1 ? 0 : frame_index + 1;
 		byte *data = animation_get_frame_data(animation, frame_index);
 		byte *next_data = animation_get_frame_data(animation, next_frame_index);
-		long rotation_index = 0;
-		unsigned long rotation_flags;
-		long translation_index = 0;
-		unsigned long translation_flags;
-		long scale_index = 0;
-		unsigned long scale_flags;
+		int32_t rotation_index = 0;
+		uint32_t rotation_flags;
+		int32_t translation_index = 0;
+		uint32_t translation_flags;
+		int32_t scale_index = 0;
+		uint32_t scale_flags;
 		short node_index;
 
 		for (node_index = 0; node_index < animation->node_count; node_index++)
@@ -1633,7 +1633,7 @@ void overlay_animation_apply_continuous_scaled(
 			_error_silent,
 			"### ERROR animation frame index out of bounds B(%f,%x) -- tell Bernie!!",
 			real_frame_index,
-			*((long *)&real_frame_index));
+			*((int32_t *)&real_frame_index));
 	}
 
 	if (frame_index>=animation->frame_count)
@@ -1653,12 +1653,12 @@ void overlay_animation_apply_continuous_scaled(
 		short next_frame_index = frame_index==animation->frame_count-1 ? 0 : frame_index+1;
 		byte *data = animation_get_frame_data(animation, frame_index);
 		byte *next_data = animation_get_frame_data(animation, next_frame_index);
-		long rotation_index = 0;
-		unsigned long rotation_flags;
-		long translation_index = 0;
-		unsigned long translation_flags;
-		long scale_index = 0;
-		unsigned long scale_flags;
+		int32_t rotation_index = 0;
+		uint32_t rotation_flags;
+		int32_t translation_index = 0;
+		uint32_t translation_flags;
+		int32_t scale_index = 0;
+		uint32_t scale_flags;
 		short node_index;
 
 		for (node_index = 0; node_index<animation->node_count; node_index++)
@@ -1828,10 +1828,10 @@ void aiming_screen_apply(
 	byte *data10;
 	byte *data01;
 	byte *data11;
-	long rotation_index;
-	long translation_index;
-	unsigned long rotation_flags;
-	unsigned long translation_flags;
+	int32_t rotation_index;
+	int32_t translation_index;
+	uint32_t rotation_flags;
+	uint32_t translation_flags;
 	short node_index;
 
 	if (animation->type!=_animation_overlay ||
@@ -2078,10 +2078,10 @@ void quaternion_compress_6byte(
 	real_quaternion const *quaternion,
 	struct compressed_quaternion_6byte *compressed)
 {
-	long j = (long)(quaternion->v.j * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
-	long k = (long)(quaternion->v.k * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
-	long w = (long)(quaternion->w * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
-	long i = (long)(quaternion->v.i * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
+	int32_t j = (int32_t)(quaternion->v.j * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
+	int32_t k = (int32_t)(quaternion->v.k * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
+	int32_t w = (int32_t)(quaternion->w * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
+	int32_t i = (int32_t)(quaternion->v.i * COMPRESSED_QUATERNION_COMPONENT_MAXIMUM);
 
 	compressed->words[0] = (word)((i & 0xFFF0) | ((word)j >> 12));
 	compressed->words[1] = (word)(((j & 0xFFF0) << 4) | (((word)k >> 8) & 0x00FF));
@@ -2197,7 +2197,7 @@ static void animation_get_keyframe_rotation(
 	byte *data = tag_data_get_pointer(&animation->data, animation->compressed_data_offset, 0);
 	struct compressed_animation_header const *header = (struct compressed_animation_header const *)data;
 	struct compressed_quaternion_6byte const *default_rotations;
-	unsigned long node_header;
+	uint32_t node_header;
 	short first_keyframe_index;
 	short keyframe_count;
 	word const *keyframe_frame_indices;
@@ -2211,7 +2211,7 @@ static void animation_get_keyframe_rotation(
 	/* port: the header, this node's header and default, and its keyframes
 	inside the animation's data (a map's offsets); a bad one is no rotation */
 	if (!animation_data_contains(animation, animation->compressed_data_offset, 0, 0, 1, offsetof(struct compressed_animation_header, rotation_node_headers)) ||
-		!animation_data_contains(animation, animation->compressed_data_offset, offsetof(struct compressed_animation_header, rotation_node_headers), adjusted_node_index, 1, sizeof(unsigned long)) ||
+		!animation_data_contains(animation, animation->compressed_data_offset, offsetof(struct compressed_animation_header, rotation_node_headers), adjusted_node_index, 1, sizeof(uint32_t)) ||
 		!animation_data_contains(animation, animation->compressed_data_offset, header->default_rotations_offset, node_index, 1, sizeof(struct compressed_quaternion_6byte)))
 	{
 		animation_data_error(animation, "compressed rotation");
@@ -2341,7 +2341,7 @@ static void animation_get_keyframe_translation(
 	byte *data = tag_data_get_pointer(&animation->data, animation->compressed_data_offset, 0);
 	struct compressed_animation_header const *header = (struct compressed_animation_header const *)data;
 	real_point3d const *default_translations;
-	unsigned long node_header;
+	uint32_t node_header;
 	short first_keyframe_index;
 	short keyframe_count;
 
@@ -2349,7 +2349,7 @@ static void animation_get_keyframe_translation(
 	inside the animation's data (a map's offsets); a bad one is no
 	translation */
 	if (!animation_data_contains(animation, animation->compressed_data_offset, 0, 0, 1, offsetof(struct compressed_animation_header, rotation_node_headers)) ||
-		!animation_data_contains(animation, animation->compressed_data_offset, header->translation_node_headers_offset, adjusted_node_index, 1, sizeof(unsigned long)) ||
+		!animation_data_contains(animation, animation->compressed_data_offset, header->translation_node_headers_offset, adjusted_node_index, 1, sizeof(uint32_t)) ||
 		!animation_data_contains(animation, animation->compressed_data_offset, header->default_translations_offset, node_index, 1, sizeof(real_point3d)))
 	{
 		animation_data_error(animation, "compressed translation");
@@ -2357,7 +2357,7 @@ static void animation_get_keyframe_translation(
 		return;
 	}
 	default_translations = (real_point3d const *)(data+header->default_translations_offset);
-	node_header = ((unsigned long const *)(data+header->translation_node_headers_offset))[adjusted_node_index];
+	node_header = ((uint32_t const *)(data+header->translation_node_headers_offset))[adjusted_node_index];
 	first_keyframe_index = (short)(node_header>>COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS);
 	keyframe_count = (short)(node_header&(FLAG(COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS)-1));
 	if (keyframe_count>0 &&
@@ -2500,14 +2500,14 @@ static void animation_get_keyframe_scale(
 	byte *data = tag_data_get_pointer(&animation->data, animation->compressed_data_offset, 0);
 	struct compressed_animation_header const *header = (struct compressed_animation_header const *)data;
 	real const *default_scales;
-	unsigned long node_header;
+	uint32_t node_header;
 	short first_keyframe_index;
 	short keyframe_count;
 
 	/* port: the header, this node's header and default, and its keyframes
 	inside the animation's data (a map's offsets); a bad one is no scale */
 	if (!animation_data_contains(animation, animation->compressed_data_offset, 0, 0, 1, offsetof(struct compressed_animation_header, rotation_node_headers)) ||
-		!animation_data_contains(animation, animation->compressed_data_offset, header->scale_node_headers_offset, adjusted_node_index, 1, sizeof(unsigned long)) ||
+		!animation_data_contains(animation, animation->compressed_data_offset, header->scale_node_headers_offset, adjusted_node_index, 1, sizeof(uint32_t)) ||
 		!animation_data_contains(animation, animation->compressed_data_offset, header->default_scales_offset, adjusted_node_index, 1, sizeof(real)))
 	{
 		animation_data_error(animation, "compressed scale");
@@ -2515,7 +2515,7 @@ static void animation_get_keyframe_scale(
 		return;
 	}
 	default_scales = (real const *)(data+header->default_scales_offset);
-	node_header = ((unsigned long const *)(data+header->scale_node_headers_offset))[adjusted_node_index];
+	node_header = ((uint32_t const *)(data+header->scale_node_headers_offset))[adjusted_node_index];
 	first_keyframe_index = (short)(node_header>>COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS);
 	keyframe_count = (short)(node_header&(FLAG(COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS)-1));
 	if (keyframe_count>0 &&
@@ -2657,7 +2657,7 @@ static void animation_get_keyframe_scale(
 }
 
 /* port: where animation_get_frame_data's frame starts in the animation's data */
-static long animation_frame_data_offset(
+static int32_t animation_frame_data_offset(
 	struct animation const *animation,
 	short frame_index)
 {
@@ -2666,7 +2666,7 @@ static long animation_frame_data_offset(
 		return animation->compressed_data_offset;
 	}
 
-	return (long)frame_index*animation->frame_size;
+	return (int32_t)frame_index*animation->frame_size;
 }
 
 /* port: TRUE if element_count elements of element_size bytes, from
@@ -2675,13 +2675,13 @@ animation's data. Each part is a map's number, checked on its own so that
 none of the sums can wrap. */
 static boolean animation_data_contains(
 	struct animation const *animation,
-	long offset,
-	long relative_offset,
-	long first_element_index,
-	long element_count,
-	long element_size)
+	int32_t offset,
+	int32_t relative_offset,
+	int32_t first_element_index,
+	int32_t element_count,
+	int32_t element_size)
 {
-	long size = animation->data.size;
+	int32_t size = animation->data.size;
 
 	if (offset<0 || offset>size)
 	{
@@ -2703,13 +2703,13 @@ static boolean animation_data_contains(
 }
 
 /* port: how many of the first node_count nodes have their flag set */
-static long animation_node_flag_count(
-	unsigned long low_flags,
-	unsigned long high_flags,
+static int32_t animation_node_flag_count(
+	uint32_t low_flags,
+	uint32_t high_flags,
 	short node_count)
 {
-	unsigned long flags[2];
-	long count = 0;
+	uint32_t flags[2];
+	int32_t count = 0;
 	short long_index;
 
 	flags[0] = low_flags;
@@ -2717,7 +2717,7 @@ static long animation_node_flag_count(
 	for (long_index = 0; long_index<2; long_index++)
 	{
 		short bit_count = (short)(node_count-long_index*LONG_BITS);
-		unsigned long word = flags[long_index];
+		uint32_t word = flags[long_index];
 
 		if (bit_count<=0)
 		{
@@ -2725,12 +2725,12 @@ static long animation_node_flag_count(
 		}
 		if (bit_count<LONG_BITS)
 		{
-			word &= ((unsigned long)1<<bit_count)-1;
+			word &= ((uint32_t)1<<bit_count)-1;
 		}
 		word = word-((word>>1)&0x55555555UL);
 		word = (word&0x33333333UL)+((word>>2)&0x33333333UL);
 		word = (word+(word>>4))&0x0F0F0F0FUL;
-		count += (long)(((word*0x01010101UL)&0xFFFFFFFFUL)>>24);
+		count += (int32_t)(((word*0x01010101UL)&0xFFFFFFFFUL)>>24);
 	}
 
 	return count;
@@ -2745,7 +2745,7 @@ static boolean animation_frame_valid(
 	short frame_index,
 	boolean reads_default_data)
 {
-	long frame_offset = animation_frame_data_offset(animation, frame_index);
+	int32_t frame_offset = animation_frame_data_offset(animation, frame_index);
 	short node_count = animation->node_count;
 	char const *problem = NULL;
 
@@ -2763,24 +2763,24 @@ static boolean animation_frame_valid(
 	}
 	else
 	{
-		long rotation_count = animation_node_flag_count(
+		int32_t rotation_count = animation_node_flag_count(
 			animation->nodes_with_rotation_flags[0],
 			animation->nodes_with_rotation_flags[1],
 			node_count);
-		long translation_count = animation_node_flag_count(
+		int32_t translation_count = animation_node_flag_count(
 			animation->nodes_with_translation_flags[0],
 			animation->nodes_with_translation_flags[1],
 			node_count);
-		long scale_count = animation_node_flag_count(
+		int32_t scale_count = animation_node_flag_count(
 			animation->nodes_with_scale_flags[0],
 			animation->nodes_with_scale_flags[1],
 			node_count);
-		long frame_bytes = rotation_count*(long)sizeof(struct compressed_quaternion_8byte)+
-			translation_count*(long)sizeof(real_point3d)+
-			scale_count*(long)sizeof(real);
-		long default_bytes = (node_count-rotation_count)*(long)sizeof(struct compressed_quaternion_8byte)+
-			(node_count-translation_count)*(long)sizeof(real_point3d)+
-			(node_count-scale_count)*(long)sizeof(real);
+		int32_t frame_bytes = rotation_count*(int32_t)sizeof(struct compressed_quaternion_8byte)+
+			translation_count*(int32_t)sizeof(real_point3d)+
+			scale_count*(int32_t)sizeof(real);
+		int32_t default_bytes = (node_count-rotation_count)*(int32_t)sizeof(struct compressed_quaternion_8byte)+
+			(node_count-translation_count)*(int32_t)sizeof(real_point3d)+
+			(node_count-scale_count)*(int32_t)sizeof(real);
 
 		if (!animation_data_contains(animation, frame_offset, 0, 0, 1, frame_bytes))
 		{
@@ -2845,11 +2845,11 @@ each part within the data's size. */
 /* port/console/game/tag_byte_swap.c's: an animation graph's animations can
 share one frame info or one frames' data (Halo CE+'s maps do), so each word
 is swapped once, as the first to reach it */
-int tag_byte_swap_mark(const void *at, unsigned long size);
+int tag_byte_swap_mark(const void *at, uint32_t size);
 
-static void animation_swap_words(byte *data, long size, long offset, long count, long word_size)
+static void animation_swap_words(byte *data, int32_t size, int32_t offset, int32_t count, int32_t word_size)
 {
-	long index;
+	int32_t index;
 
 	if (offset<0 || count<=0 || offset>size || count>(size-offset)/word_size)
 	{
@@ -2858,7 +2858,7 @@ static void animation_swap_words(byte *data, long size, long offset, long count,
 	data += offset;
 	for (index = 0; index<count; index++, data += word_size)
 	{
-		if (tag_byte_swap_mark(data, (unsigned long)word_size))
+		if (tag_byte_swap_mark(data, (uint32_t)word_size))
 		{
 			continue;
 		}
@@ -2884,10 +2884,10 @@ static void animation_swap_words(byte *data, long size, long offset, long count,
 
 /* the keyframes a node header list covers (its highest first keyframe plus
 count) */
-static long animation_keyframe_total(byte const *data, long size, long offset, long header_count)
+static int32_t animation_keyframe_total(byte const *data, int32_t size, int32_t offset, int32_t header_count)
 {
-	long total = 0;
-	long index;
+	int32_t total = 0;
+	int32_t index;
 
 	if (offset<0 || header_count<=0 || offset>size || header_count>(size-offset)/4)
 	{
@@ -2895,9 +2895,9 @@ static long animation_keyframe_total(byte const *data, long size, long offset, l
 	}
 	for (index = 0; index<header_count; index++)
 	{
-		unsigned long header = ((unsigned long const *)(data+offset))[index];
-		long end = (long)(header>>COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS)+
-			(long)(header&(FLAG(COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS)-1));
+		uint32_t header = ((uint32_t const *)(data+offset))[index];
+		int32_t end = (int32_t)(header>>COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS)+
+			(int32_t)(header&(FLAG(COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS)-1));
 
 		if (end>total)
 		{
@@ -2909,13 +2909,13 @@ static long animation_keyframe_total(byte const *data, long size, long offset, l
 
 static void animation_byte_swap(struct animation *animation)
 {
-	long node_count = animation->node_count;
-	long rotations = animation_node_flag_count(animation->nodes_with_rotation_flags[0], animation->nodes_with_rotation_flags[1], animation->node_count);
-	long translations = animation_node_flag_count(animation->nodes_with_translation_flags[0], animation->nodes_with_translation_flags[1], animation->node_count);
-	long scales = animation_node_flag_count(animation->nodes_with_scale_flags[0], animation->nodes_with_scale_flags[1], animation->node_count);
+	int32_t node_count = animation->node_count;
+	int32_t rotations = animation_node_flag_count(animation->nodes_with_rotation_flags[0], animation->nodes_with_rotation_flags[1], animation->node_count);
+	int32_t translations = animation_node_flag_count(animation->nodes_with_translation_flags[0], animation->nodes_with_translation_flags[1], animation->node_count);
+	int32_t scales = animation_node_flag_count(animation->nodes_with_scale_flags[0], animation->nodes_with_scale_flags[1], animation->node_count);
 	byte *data = animation->data.address ? (byte *)xbox_pointer(animation->data.address) : NULL;
-	long size = animation->data.size;
-	long uncompressed_size = size;
+	int32_t size = animation->data.size;
+	int32_t uncompressed_size = size;
 	short node_index;
 
 	if (node_count<0 || node_count>MAXIMUM_NODES_PER_ANIMATION)
@@ -2932,13 +2932,13 @@ static void animation_byte_swap(struct animation *animation)
 	if (animation->default_data.address && animation->default_data.size>0)
 	{
 		byte *defaults = (byte *)xbox_pointer(animation->default_data.address);
-		long defaults_size = animation->default_data.size;
-		long offset = 0;
+		int32_t defaults_size = animation->default_data.size;
+		int32_t offset = 0;
 
 		for (node_index = 0; node_index<node_count; node_index++)
 		{
 			short long_index = node_index>>LONG_BITS_BITS;
-			unsigned long bit = (unsigned long)1<<(node_index&(LONG_BITS-1));
+			uint32_t bit = (uint32_t)1<<(node_index&(LONG_BITS-1));
 
 			if (!(animation->nodes_with_rotation_flags[long_index]&bit))
 			{
@@ -2966,12 +2966,12 @@ static void animation_byte_swap(struct animation *animation)
 		animation->compressed_data_offset>=0 && animation->compressed_data_offset<size)
 	{
 		byte *compressed = data+animation->compressed_data_offset;
-		long compressed_size = size-animation->compressed_data_offset;
+		int32_t compressed_size = size-animation->compressed_data_offset;
 		struct compressed_animation_header *header = (struct compressed_animation_header *)compressed;
-		long rotation_keyframes, translation_keyframes, scale_keyframes;
+		int32_t rotation_keyframes, translation_keyframes, scale_keyframes;
 
 		uncompressed_size = animation->compressed_data_offset;
-		if (compressed_size>=(long)offsetof(struct compressed_animation_header, rotation_node_headers))
+		if (compressed_size>=(int32_t)offsetof(struct compressed_animation_header, rotation_node_headers))
 		{
 			animation_swap_words(compressed, compressed_size, 0, offsetof(struct compressed_animation_header, rotation_node_headers)/4, 4);
 			animation_swap_words(compressed, compressed_size, offsetof(struct compressed_animation_header, rotation_node_headers), rotations, 4);
@@ -2998,11 +2998,11 @@ static void animation_byte_swap(struct animation *animation)
 	/* the frames: each animated node's rotation, translation and scale */
 	if (animation->frame_size>0 && animation->frame_count>0)
 	{
-		long frame_index;
+		int32_t frame_index;
 
 		for (frame_index = 0; frame_index<animation->frame_count; frame_index++)
 		{
-			long offset = frame_index*animation->frame_size;
+			int32_t offset = frame_index*animation->frame_size;
 
 			if (offset+animation->frame_size>uncompressed_size)
 			{
@@ -3011,7 +3011,7 @@ static void animation_byte_swap(struct animation *animation)
 			for (node_index = 0; node_index<node_count; node_index++)
 			{
 				short long_index = node_index>>LONG_BITS_BITS;
-				unsigned long bit = (unsigned long)1<<(node_index&(LONG_BITS-1));
+				uint32_t bit = (uint32_t)1<<(node_index&(LONG_BITS-1));
 
 				if (animation->nodes_with_rotation_flags[long_index]&bit)
 				{
@@ -3037,7 +3037,7 @@ static void animation_byte_swap(struct animation *animation)
 void animation_graph_byte_swap_data(void *graph_data)
 {
 	struct animation_graph *graph = (struct animation_graph *)graph_data;
-	long animation_index;
+	int32_t animation_index;
 
 	if (!graph || graph->animations.count<=0 || !graph->animations.address)
 	{

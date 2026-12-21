@@ -32,20 +32,20 @@ symbols in this file:
 /* ---------- structures */
 
 /* ---------- prototypes */
-static unsigned long *primegen(
-	unsigned long maximum,
-	unsigned long *num_primes);
+static uint32_t *primegen(
+	uint32_t maximum,
+	uint32_t *num_primes);
 
 /* ---------- globals */
 
 /* ---------- public code */
 
-unsigned long randomprime(
-	unsigned long maximum)
+uint32_t randomprime(
+	uint32_t maximum)
 {
-	unsigned long result = 0;
-	unsigned long prime_count;
-	unsigned long *primes = primegen(maximum, &prime_count);
+	uint32_t result = 0;
+	uint32_t prime_count;
+	uint32_t *primes = primegen(maximum, &prime_count);
 
 	if (primes)
 	{
@@ -62,8 +62,8 @@ static int compare_ulongs_descending(
 	void const *left,
 	void const *right)
 {
-	unsigned long left_value = *(unsigned long const *)left;
-	unsigned long right_value = *(unsigned long const *)right;
+	uint32_t left_value = *(uint32_t const *)left;
+	uint32_t right_value = *(uint32_t const *)right;
 
 	if (left_value < right_value)
 		return 1;
@@ -71,16 +71,16 @@ static int compare_ulongs_descending(
 	return left_value > right_value ? -1 : 0;
 }
 
-static unsigned long *primegen(
-	unsigned long maximum,
-	unsigned long *num_primes)
+static uint32_t *primegen(
+	uint32_t maximum,
+	uint32_t *num_primes)
 {
-	unsigned long *primes = NULL;
-	unsigned long odd_count = (maximum & 1) ? (maximum >> 1) : ((maximum >> 1) - 1);
-	unsigned long scan_count = 0;
-	unsigned long i;
-	unsigned long j;
-	unsigned long sqrt_max;
+	uint32_t *primes = NULL;
+	uint32_t odd_count = (maximum & 1) ? (maximum >> 1) : ((maximum >> 1) - 1);
+	uint32_t scan_count = 0;
+	uint32_t i;
+	uint32_t j;
+	uint32_t sqrt_max;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\prime_numbers.c", 61, num_primes);
 
@@ -101,7 +101,7 @@ static unsigned long *primegen(
 	{
 		i = 0;
 		j = 3;
-		sqrt_max = (unsigned long)sqrt(maximum);
+		sqrt_max = (uint32_t)sqrt(maximum);
 
 		while (i < odd_count)
 		{
@@ -158,10 +158,10 @@ static unsigned long *primegen(
 void probable_prime64(
 	struct qword_value *result)
 {
-	unsigned long prime_count;
-	unsigned long *primes;
-	unsigned long prime;
-	unsigned long iteration_count;
+	uint32_t prime_count;
+	uint32_t *primes;
+	uint32_t prime;
+	uint32_t iteration_count;
 	struct qword_value two;
 	struct qword_value prime_qword;
 

@@ -10,6 +10,7 @@ against the SDK prototype it replaces.
 
 #ifndef __HALO_LINUX_PLATFORM_H
 #define __HALO_LINUX_PLATFORM_H
+#include <stdint.h>
 
 /* The host's own declarations come first. The XDK's Winsock names and
 types (select, fd_set, timeval, ...) are then moved out of glibc's way while
@@ -60,7 +61,7 @@ the caller's, NULL until then). PLATFORM_THREAD_LOCAL_SLOT(type, name)
 declares name_slot(), the calling thread's variable. */
 
 #ifdef HALO_CONSOLE_NO_THREAD_LOCAL
-void *platform_thread_local(void **key, unsigned long size);
+void *platform_thread_local(void **key, uint32_t size);
 #define PLATFORM_THREAD_LOCAL_SLOT(type, name) \
 	static void *name##_key; \
 	static type *name##_slot(void) \
@@ -91,24 +92,24 @@ enum platform_handle_type
 (events, mutexes, threads) share the embedded lock and condition. */
 struct platform_handle
 {
-	unsigned long signature;
-	long type;
+	uint32_t signature;
+	int32_t type;
 	pthread_mutex_t lock;
 	pthread_cond_t condition;
 	BOOL signaled;
 	BOOL manual_reset;
 	/* mutexes */
 	pthread_t owner;
-	long recursion;
+	int32_t recursion;
 	/* type specific data */
 	void *data;
 	void (*destroy)(struct platform_handle *handle);
 };
 
-struct platform_handle *platform_handle_new(long type, void *data,
+struct platform_handle *platform_handle_new(int32_t type, void *data,
 	void (*destroy)(struct platform_handle *handle));
 /* returns NULL (and sets ERROR_INVALID_HANDLE) unless handle has this type */
-struct platform_handle *platform_handle_get(HANDLE handle, long type);
+struct platform_handle *platform_handle_get(HANDLE handle, int32_t type);
 /* marks a waitable handle signaled and wakes waiters */
 void platform_handle_signal(struct platform_handle *handle);
 
@@ -118,21 +119,21 @@ typedef void (*platform_apc_routine)(void *context0, void *context1, void *conte
 /* queue a routine for the calling thread's next alertable wait */
 void platform_queue_apc(platform_apc_routine routine, void *context0, void *context1, void *context2);
 /* run the calling thread's queued routines; returns how many ran */
-long platform_run_apcs(void);
+int32_t platform_run_apcs(void);
 
 /* ---------- paths */
 
 /* Translate an Xbox path (d:\maps\a10.map, t:\..., u:\..., z:\...) into a
 host path below the data root. Components are matched case-insensitively
 against what exists on disk, as the Xbox file system is case-insensitive. */
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 const char *platform_data_root(void);
 /* on the desktop, when the data root has no maps folder: offers to copy it
 out of an Xbox disc image into destination (sdl_platform.c; the launcher's
 Welcome, launcher.c), and quits if the player declines; nonzero once
 destination has one. The player may point at a maps folder elsewhere:
 destination (size bytes) is then that folder's */
-BOOL platform_offer_game_data(char *destination, unsigned long size);
+BOOL platform_offer_game_data(char *destination, uint32_t size);
 /* what the data root's maps folder holds, which should be the Xbox maps
 (sdl_platform.c tells the player when it is not, rather than the game
 failing on Halo PC's ui.map) */
@@ -155,16 +156,16 @@ struct platform_maps_folder
 	char maps_folder[1100];
 	/* its ui.map's version as its header has it (0: none), and its family
 	(content_map_header.h's content_map_family) */
-	long ui_version;
+	int32_t ui_version;
 	int ui_family;
 	/* Halo PC maps in maps/ itself (not named <name>@ce.map, <name>@md.map
 	or <name>@pc.map): how many, and the first PLATFORM_MAPS_FOLDER_NAMED's
 	names */
-	long stray_pc_maps;
+	int32_t stray_pc_maps;
 	char stray_names[256];
 	/* and in maps_ce, maps_md and maps_pc (and the older maps/ce, md_maps
 	and OpenCE's custom_maps) */
-	long pc_maps_beside;
+	int32_t pc_maps_beside;
 };
 void platform_maps_folder_check(struct platform_maps_folder *maps);
 /* a folder of a data root (root) by the name the game's paths give it
@@ -172,9 +173,9 @@ void platform_maps_folder_check(struct platform_maps_folder *maps);
 its game's folder (assets_halo/ce), else in its old place when only that is
 there (a console's: root/<name>), into path; 1 if it is there. The game's
 paths (d:\maps_ce\...) find it so themselves (platform_translate_path) */
-int platform_assets_folder(const char *root, const char *name, char *path, unsigned long size);
+int platform_assets_folder(const char *root, const char *name, char *path, uint32_t size);
 /* ... made, with its game's folder, when it isn't there: 1 if it is now */
-int platform_assets_folder_make(const char *root, const char *name, char *path, unsigned long size);
+int platform_assets_folder_make(const char *root, const char *name, char *path, uint32_t size);
 /* the older folders of Halo PC maps that can be moved into their new ones
 beside maps (maps/ce to maps_ce, md_maps to maps_md: halo_map_families.h),
 each one's move described on a line of description (size bytes): how many.
@@ -182,7 +183,7 @@ A folder is movable when its new one does not exist yet and neither it nor
 the folder it is in is a link (whose folder may be elsewhere, a player's own
 or another game's). OpenCE's custom_maps is read but never moved: it is
 OpenCE's, and may be shared with an OpenCE install. */
-int platform_old_map_folders(char *description, unsigned long size);
+int platform_old_map_folders(char *description, uint32_t size);
 /* moves them, each folder whole (a rename: nothing is copied or deleted, and
 one that cannot be moved stays where it is), and logs each: how many moved */
 int platform_old_map_folders_move(void);
@@ -197,7 +198,7 @@ presence, port_config.c), the save root's usual place
 (and on other systems). An application's own files are not written: it is
 signed, and may be where its player cannot write, and an AppImage is
 mounted read-only (port_config.c) */
-int platform_app_folder(char *path, unsigned long size);
+int platform_app_folder(char *path, uint32_t size);
 /* whether the game is a packaged install, which a package manager updates:
 built as one, HALO_PACKAGED in the environment, or a file named "packaged"
 beside the executable (packaged_install.h); 0 on Android and the consoles */
@@ -219,7 +220,7 @@ const char *platform_game_assets_game(int index, const char **pack);
 
 /* whether the data root has assets_<game>/maps for a pack id (the game's
 name in game, its size game_size), else FALSE */
-int platform_game_assets_present(const char *pack, char *game, unsigned long game_size);
+int platform_game_assets_present(const char *pack, char *game, uint32_t game_size);
 /* one of the game's own folders (port_folders.h: data/ and logs/ in the
 data root, cache/ and private/ in the save root, or paths.logs and
 paths.cache), made if need be */
@@ -227,7 +228,7 @@ const char *platform_folder(enum port_folder folder);
 /* the logs folder before the data root is known, as near as can be told
 without asking the player anything (Windows' halo.log and crash reporter
 start before the game does), made if need be; 0 when there is none */
-int platform_logs_folder_early(char *path, unsigned long size);
+int platform_logs_folder_early(char *path, uint32_t size);
 /* whether the logs follow a named save root (port_folders.h): the desktops
 only. Android and iOS (their apps name both roots), the consoles and the
 dedicated server (Docker's HALO_SAVE_ROOT, start-server.bat's) keep logs/
@@ -356,20 +357,20 @@ extern unsigned int platform_ce_conversion_room;
 extern unsigned int platform_host_page_size;
 
 /* returns NULL on failure; physical_address places the block exactly */
-void *platform_contiguous_alloc(unsigned long size, unsigned long alignment,
-	unsigned long physical_address, DWORD protect);
+void *platform_contiguous_alloc(uint32_t size, uint32_t alignment,
+	uint32_t physical_address, DWORD protect);
 void platform_contiguous_free(void *address);
 BOOL platform_is_contiguous(const void *address);
 #if defined(HALO_CONSOLE_GPU_RESOURCE_HOOKS) || defined(HALO_CONSOLE_NO_WRITE_WATCH)
 /* the length of the contiguous block starting at address, or 0 (a console's
 resource locks, d3d8_resources.c) */
-unsigned long platform_contiguous_block_size(const void *address);
+uint32_t platform_contiguous_block_size(const void *address);
 #endif
 /* write guest memory like DMA does, ignoring its page protection */
 void platform_contiguous_write(void *destination, const void *source, size_t size);
 /* whether a physical address is in a vertex buffer the game made as dynamic
 (D3DUSAGE_DYNAMIC: rewritten each frame; d3d8_resources.c) */
-BOOL d3d8_dynamic_vertex_data(unsigned long address);
+BOOL d3d8_dynamic_vertex_data(uint32_t address);
 #ifdef HALO_WINDOW_REBASE
 /* A physical address is an offset into the window, but the game also hands
 these the window's addresses, as the data was linked or as they are where
@@ -379,17 +380,17 @@ every address in the window is at least that, because the window starts on
 a whole number of its size; xbox_pointer then moves a linked address and
 leaves one already moved. */
 #define PLATFORM_PHYSICAL_TO_VIRTUAL(physical) \
-	((unsigned long)(physical) < PLATFORM_CONTIGUOUS_SIZE ? \
-		(void *)(PLATFORM_CONTIGUOUS_BASE + (unsigned long)(physical)) : xbox_pointer(physical))
+	((uint32_t)(physical) < PLATFORM_CONTIGUOUS_SIZE ? \
+		(void *)(PLATFORM_CONTIGUOUS_BASE + (uint32_t)(physical)) : xbox_pointer(physical))
 #define PLATFORM_VIRTUAL_TO_PHYSICAL(address) \
-	((unsigned long)xbox_pointer(address) - PLATFORM_CONTIGUOUS_BASE)
+	((uint32_t)xbox_pointer(address) - PLATFORM_CONTIGUOUS_BASE)
 /* an address in the window, in the terms PLATFORM_CONTIGUOUS_BASE is in */
-#define PLATFORM_WINDOW_ADDRESS(pointer) ((unsigned long)(pointer))
+#define PLATFORM_WINDOW_ADDRESS(pointer) ((uint32_t)(pointer))
 #else
-#define PLATFORM_PHYSICAL_TO_VIRTUAL(physical) xbox_pointer((unsigned long)(physical) | PLATFORM_CONTIGUOUS_BASE)
-#define PLATFORM_VIRTUAL_TO_PHYSICAL(address) ((unsigned long)XBOX_ADDRESS(address) & ~PLATFORM_CONTIGUOUS_BASE)
+#define PLATFORM_PHYSICAL_TO_VIRTUAL(physical) xbox_pointer((uint32_t)(physical) | PLATFORM_CONTIGUOUS_BASE)
+#define PLATFORM_VIRTUAL_TO_PHYSICAL(address) ((uint32_t)XBOX_ADDRESS(address) & ~PLATFORM_CONTIGUOUS_BASE)
 /* an address in the window, in the terms PLATFORM_CONTIGUOUS_BASE is in */
-#define PLATFORM_WINDOW_ADDRESS(pointer) ((unsigned long)XBOX_ADDRESS(pointer))
+#define PLATFORM_WINDOW_ADDRESS(pointer) ((uint32_t)XBOX_ADDRESS(pointer))
 #endif
 
 /* ---------- the game's heap (xbox_heap.c), in the Xbox address space */
@@ -413,16 +414,16 @@ since it was built. Tracking works in host pages; ranges are given as Xbox
 addresses. */
 
 void memory_watch_initialize(void);
-void memory_watch_protect(unsigned long address, unsigned long size);
+void memory_watch_protect(uint32_t address, uint32_t size);
 /* newest write generation of any page in the range */
-unsigned long memory_watch_generation(unsigned long address, unsigned long size);
+uint32_t memory_watch_generation(uint32_t address, uint32_t size);
 /* changes whenever any page's generation does: while it stays the same, so
 do all generations */
-unsigned long memory_watch_serial(void);
+uint32_t memory_watch_serial(void);
 /* call before the host itself (read(), the kernel) writes into the range */
-void memory_watch_prepare_write(void *address, unsigned long size);
+void memory_watch_prepare_write(void *address, uint32_t size);
 /* the range was remapped or reprotected: treat it as written and unwatched */
-void memory_watch_forget(void *address, unsigned long size);
+void memory_watch_forget(void *address, uint32_t size);
 
 /* ---------- time */
 
@@ -454,7 +455,7 @@ static inline void platform_sleep_until(const struct timespec *deadline)
 }
 
 /* 100 ns intervals since 1601-01-01, as FILETIME uses */
-void platform_unix_time_to_filetime(unsigned long seconds, unsigned long nanoseconds, FILETIME *file_time);
-void platform_filetime_to_unix_time(const FILETIME *file_time, unsigned long *seconds, unsigned long *nanoseconds);
+void platform_unix_time_to_filetime(uint32_t seconds, uint32_t nanoseconds, FILETIME *file_time);
+void platform_filetime_to_unix_time(const FILETIME *file_time, uint32_t *seconds, uint32_t *nanoseconds);
 
 #endif

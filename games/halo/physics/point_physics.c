@@ -65,9 +65,9 @@ real point_physics_definition_get_mass(
 /* (port) point_physics_update, its point named by a key (point_leaf_cache.h:
 a particle's or contrail point's datum) for the collision test, whose leaf or
 cell may be known already (point_leaf_cache.c); NONE: none */
-unsigned long point_physics_update_keyed(
-	long key,
-	unsigned long flags,
+uint32_t point_physics_update_keyed(
+	int32_t key,
+	uint32_t flags,
 	struct point_physics_definition const *definition,
 	struct location *location,
 	short force_weather_palette_index,
@@ -79,8 +79,8 @@ unsigned long point_physics_update_keyed(
 	real radius,
 	real dt)
 #else
-unsigned long point_physics_update(
-	unsigned long flags,
+uint32_t point_physics_update(
+	uint32_t flags,
 	struct point_physics_definition const *definition,
 	struct location *location,
 	short force_weather_palette_index,
@@ -93,7 +93,7 @@ unsigned long point_physics_update(
 	real dt)
 #endif
 {
-	unsigned long result = 0; HALO2(if (__extension__ ({ boolean halo2_mode_active(void); halo2_mode_active(); }) && (position->x != position->x || position->y != position->y || position->z != position->z || translational_velocity->i != translational_velocity->i || translational_velocity->j != translational_velocity->j || translational_velocity->k != translational_velocity->k)) { static long halo2_nan_points; if (halo2_nan_points++ < 4) platform_log("h2 point physics: a point not a number let go (%ld)", halo2_nan_points); return 0; })
+	uint32_t result = 0; HALO2(if (__extension__ ({ boolean halo2_mode_active(void); halo2_mode_active(); }) && (position->x != position->x || position->y != position->y || position->z != position->z || translational_velocity->i != translational_velocity->i || translational_velocity->j != translational_velocity->j || translational_velocity->k != translational_velocity->k)) { static int32_t halo2_nan_points; if (halo2_nan_points++ < 4) platform_log("h2 point physics: a point not a number let go (%d)", halo2_nan_points); return 0; })
 
 	match_assert_valid_real_point3d("c:\\halo\\SOURCE\\physics\\point_physics.c", 185, position);
 	match_assert_valid_real_vector3d("c:\\halo\\SOURCE\\physics\\point_physics.c", 186, translational_velocity);
@@ -128,8 +128,8 @@ unsigned long point_physics_update(
 		real dt_over_mass;
 		real offset;
 		real t;
-		unsigned long collision_flags;
-		long wind_flags;
+		uint32_t collision_flags;
+		int32_t wind_flags;
 		boolean underwater;
 		short i;
 
@@ -273,8 +273,8 @@ unsigned long point_physics_update(
 }
 
 #ifdef HALO_CONSOLE_COLLISION_CACHES
-unsigned long point_physics_update(
-	unsigned long flags,
+uint32_t point_physics_update(
+	uint32_t flags,
 	struct point_physics_definition const *definition,
 	struct location *location,
 	short force_weather_palette_index,
@@ -339,7 +339,7 @@ antenna whose tag names none) zeros: what tag_get gave for NONE, the empty
 tag's data, without zeroing its 64 KB on every call, which a particle's
 update and its creation each made. Any other index as before */
 struct point_physics_definition *point_physics_definition_get_or_zero(
-	long index)
+	int32_t index)
 {
 	static struct point_physics_definition none;
 

@@ -82,17 +82,17 @@ feet, so a human standing over it counts) */
 
 struct stubbs_possessable_definition
 {
-	long definition_index;
+	int32_t definition_index;
 	char marker_name[TAG_STRING_LENGTH + 1];
 };
 
 struct stubbs_possession
 {
 	/* the human the player drives, NONE for none */
-	long body_unit_index;
+	int32_t body_unit_index;
 	/* his mind, to give back: NONE when he had none */
-	long actor_variant_definition_index;
-	long encounter_index;
+	int32_t actor_variant_definition_index;
+	int32_t encounter_index;
 	short squad_index;
 	boolean melee_button_down;
 	boolean action_button_down;
@@ -132,7 +132,7 @@ static void stubbs_possession_forget_all(
 }
 
 static struct stubbs_possessable_definition const *stubbs_possessable_definition_get(
-	long definition_index)
+	int32_t definition_index)
 {
 	short index;
 
@@ -145,7 +145,7 @@ static struct stubbs_possessable_definition const *stubbs_possessable_definition
 }
 
 static boolean stubbs_unit_alive(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
 
@@ -153,7 +153,7 @@ static boolean stubbs_unit_alive(
 }
 
 static boolean stubbs_body_taken(
-	long unit_index)
+	int32_t unit_index)
 {
 	short index;
 
@@ -168,7 +168,7 @@ static boolean stubbs_body_taken(
 /* the vitality Stubbs's collision model gives a possessed body (0 for
 none: Halo's layout has padding there, which stubbs_mode.c keeps) */
 static real stubbs_possessed_vitality(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct object_definition const *definition = object_definition_get(unit->definition_index);
@@ -188,7 +188,7 @@ static void stubbs_possession_give_back(
 	short local_player_index)
 {
 	struct stubbs_possession *possession = &stubbs_possessions[local_player_index];
-	long body_unit_index = possession->body_unit_index;
+	int32_t body_unit_index = possession->body_unit_index;
 	struct unit_datum *body;
 
 	if (!stubbs_unit_alive(body_unit_index))
@@ -214,13 +214,13 @@ void stubbs_possession_note_unit_definition(
 	void const *tag_instance,
 	void const *definition,
 	void const *tag_cache,
-	unsigned long tag_data_size)
+	uint32_t tag_data_size)
 {
 	unsigned char const *instance = tag_instance;
 	unsigned char const *unit = definition;
 	unsigned char const *base = tag_cache;
-	long count, index;
-	unsigned long address, offset;
+	int32_t count, index;
+	uint32_t address, offset;
 
 	if (!stubbs_possessable_definitions_noted)
 	{
@@ -231,7 +231,7 @@ void stubbs_possession_note_unit_definition(
 	}
 	stubbs_possessable_definitions_noted = TRUE;
 	count = content_s32(unit + STUBBS_UNIT_SEATS_OFFSET);
-	address = (unsigned long)content_s32(unit + STUBBS_UNIT_SEATS_OFFSET + 4);
+	address = (uint32_t)content_s32(unit + STUBBS_UNIT_SEATS_OFFSET + 4);
 	if (count <= 0 || count > MAXIMUM_STUBBS_UNIT_SEATS ||
 		stubbs_possessable_definition_count >= MAXIMUM_STUBBS_POSSESSABLE_DEFINITIONS)
 	{
@@ -239,7 +239,7 @@ void stubbs_possession_note_unit_definition(
 	}
 	offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
 	if (address < STUBBS_XBOX_TAG_CACHE_BASE || offset > tag_data_size ||
-		(unsigned long)count * STUBBS_UNIT_SEAT_SIZE > tag_data_size - offset)
+		(uint32_t)count * STUBBS_UNIT_SEAT_SIZE > tag_data_size - offset)
 	{
 		return;
 	}
@@ -260,15 +260,15 @@ void stubbs_possession_note_unit_definition(
 			noted->marker_name[TAG_STRING_LENGTH] = 0;
 			if (!noted->marker_name[0])
 				csstrncpy(noted->marker_name, "head", TAG_STRING_LENGTH);
-			stubbs_mode_log("unit tag %08lX can be possessed (marker %s)",
-				(unsigned long)noted->definition_index, noted->marker_name);
+			stubbs_mode_log("unit tag %08X can be possessed (marker %s)",
+				(uint32_t)noted->definition_index, noted->marker_name);
 			return;
 		}
 	}
 }
 
 boolean stubbs_possession_unit_possessable(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
 
@@ -283,13 +283,13 @@ boolean stubbs_possession_unit_possessable(
 }
 
 /* the nearest human the hand can reach from where it is (NONE for none) */
-static long stubbs_possession_find_target(
-	long hand_unit_index)
+static int32_t stubbs_possession_find_target(
+	int32_t hand_unit_index)
 {
 	struct object_datum *hand = hand_unit_index != NONE ? object_try_and_get(hand_unit_index) : NULL;
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long best_index = NONE;
+	int32_t best_index = NONE;
 	real best_distance = STUBBS_POSSESSION_REACH * STUBBS_POSSESSION_REACH;
 
 	stubbs_possession_nearest_distance = -1.f;
@@ -327,8 +327,8 @@ static long stubbs_possession_find_target(
 it happened) */
 static boolean stubbs_possession_begin(
 	short local_player_index,
-	long hand_unit_index,
-	long human_unit_index)
+	int32_t hand_unit_index,
+	int32_t human_unit_index)
 {
 	struct stubbs_possession *possession;
 	struct stubbs_possessable_definition const *possessable;
@@ -406,10 +406,10 @@ void stubbs_possession_tags_new_map(void)
 
 void stubbs_possession_player_input(
 	short local_player_index,
-	unsigned long unit_control_flags)
+	uint32_t unit_control_flags)
 {
 	struct stubbs_possession *possession;
-	long player_index, unit_index, hand_unit_index;
+	int32_t player_index, unit_index, hand_unit_index;
 	boolean melee_pressed, action_pressed;
 
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_STUBBS_LOCAL_PLAYERS)

@@ -93,10 +93,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include <string.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 char const *cache_files_map_directory(void);
-void *cache_files_tag_instances(long *count);
-void cache_files_set_tag_instances(void *instances, long count);
+void *cache_files_tag_instances(int32_t *count);
+void cache_files_set_tag_instances(void *instances, int32_t count);
 /* forge.c's: whether this map's load is a Forge game's of a multiplayer
 map, and a mission's name as Forge says it */
 boolean forge_ai_tags_wanted(char const *scenario_name);
@@ -262,12 +262,12 @@ static struct forge_ai_faction_definition
 #define NUMBER_OF_FORGE_AI_FACTIONS ((short)NUMBEROF(forge_ai_factions))
 
 /* a root's group (an actor variant's if it names none) and path */
-static unsigned long root_group(
+static uint32_t root_group(
 	char const *root)
 {
 	if (strlen(root) > 5 && root[4] == ' ')
-		return ((unsigned long)(byte)root[0] << 24) | ((unsigned long)(byte)root[1] << 16) |
-			((unsigned long)(byte)root[2] << 8) | (unsigned long)(byte)root[3];
+		return ((uint32_t)(byte)root[0] << 24) | ((uint32_t)(byte)root[1] << 16) |
+			((uint32_t)(byte)root[2] << 8) | (uint32_t)(byte)root[3];
 	return FORGE_AI_ACTOR_VARIANT_TAG;
 }
 
@@ -281,14 +281,14 @@ static char const *root_path(
 struct forge_ai_tag_header
 {
 	XPTR(struct cache_file_tag_instance) tag_instances;
-	long scenario_tag_index;
-	unsigned long checksum;
-	long tag_count;
-	long vertex_buffer_count;
+	int32_t scenario_tag_index;
+	uint32_t checksum;
+	int32_t tag_count;
+	int32_t vertex_buffer_count;
 	XPTR(void) vertex_buffers;
-	long index_buffer_count;
+	int32_t index_buffer_count;
 	XPTR(void) index_buffers;
-	unsigned long signature;
+	uint32_t signature;
 };
 
 /* (tag_schema_models.c's: a model's geometry and its parts) */
@@ -300,7 +300,7 @@ struct forge_ai_model_geometry
 
 struct forge_ai_model_geometry_part
 {
-	unsigned long flags;
+	uint32_t flags;
 	short shader_index;
 	char previous_part_index;
 	char next_part_index;
@@ -327,18 +327,18 @@ static short const forge_ai_vertex_sizes[] =
 position in the data file */
 struct forge_ai_range
 {
-	unsigned long offset;
-	unsigned long size;
-	unsigned long position;
+	uint32_t offset;
+	uint32_t size;
+	uint32_t position;
 };
 
 /* a run of a mission's tag bytes the characters take, and where it is in
 the bytes kept */
 struct forge_ai_extent
 {
-	unsigned long address;
-	unsigned long size;
-	unsigned long kept;
+	uint32_t address;
+	uint32_t size;
+	uint32_t kept;
 };
 
 /* a mission read */
@@ -346,28 +346,28 @@ struct forge_ai_source
 {
 	char map[16];
 	/* where its tags are linked (its build's: content_map_probe) */
-	unsigned long tag_base;
+	uint32_t tag_base;
 	/* (while it is read) its tags: tag_data_size bytes, its header first */
 	byte *tags;
-	unsigned long tag_data_size;
-	unsigned long file_length;
-	unsigned long tag_data_offset;
-	long tag_count;
+	uint32_t tag_data_size;
+	uint32_t file_length;
+	uint32_t tag_data_offset;
+	int32_t tag_count;
 	/* (while it is read) each of its tags' index in the game's table (NONE:
 	none; the map's own: its index), whether a character reaches it, the
 	runs of its bytes the characters take */
-	long *new_index;
+	int32_t *new_index;
 	boolean *wanted;
 	struct forge_ai_extent *extents;
-	long extent_count;
+	int32_t extent_count;
 	/* the bytes kept: the characters' tags' runs, end to end (in the tag
 	cache's room past the map's tags, or contiguous memory) */
 	byte *kept;
 	boolean kept_in_room;
 	/* (kept in the window's memory: platform_contiguous_alloc) */
 	boolean kept_contiguous;
-	unsigned long kept_size;
-	unsigned long tags_brought;
+	uint32_t kept_size;
+	uint32_t tags_brought;
 	/* its pixels and samples: in a data file of the cache folder (made as
 	the map loads, deleted as it goes), the ranges of the mission's file it
 	holds */
@@ -377,12 +377,12 @@ struct forge_ai_source
 	came from, its data file named by it; NONE: a faction's mission */
 	short import_number;
 	struct forge_ai_range *ranges;
-	long range_count;
-	unsigned long data_bytes;
+	int32_t range_count;
+	uint32_t data_bytes;
 	/* its D3D buffers registered (their Xbox addresses, an index buffer's
 	with bit 0 set) */
-	unsigned long *buffers;
-	long buffer_count;
+	uint32_t *buffers;
+	int32_t buffer_count;
 	boolean registered;
 };
 
@@ -391,11 +391,11 @@ struct forge_ai_walk
 {
 	struct forge_ai_source *source;
 	/* (moving: where the tags were linked, and are now) */
-	unsigned long from;
-	unsigned long to;
+	uint32_t from;
+	uint32_t to;
 	/* each byte of the tags an element of the walk started at already */
-	unsigned long *visited;
-	unsigned long visited_size;
+	uint32_t *visited;
+	uint32_t visited_size;
 	boolean failed;
 	char why[128];
 };
@@ -414,20 +414,20 @@ static struct
 	/* the table before ours, put back as the map goes; ours, its first
 	added tag's absolute index and how many */
 	void *original_instances;
-	long original_count;
+	int32_t original_count;
 	struct cache_file_tag_instance *instances;
-	long first_index;
-	long count;
+	int32_t first_index;
+	int32_t count;
 	/* each added tag's source (by absolute index - first_index) */
 	short *tag_source;
-	unsigned long milliseconds;
+	uint32_t milliseconds;
 	/* (the table's) the salt of the tag indices added */
-	long salt;
+	int32_t salt;
 	/* the objects brought in from other maps (forge_ai_tags_import): each
 	one's group, path and source */
 	struct
 	{
-		unsigned long group_tag;
+		uint32_t group_tag;
 		char path[128];
 		short source;
 	} imports[FORGE_AI_MAXIMUM_IMPORTS];
@@ -440,18 +440,18 @@ static struct
 {
 	char map[16];
 	struct forge_ai_catalog_entry *entries;
-	long count;
+	int32_t count;
 } forge_ai_catalog;
 
 /* (forge_ai_tags_import_pack, while it runs) groups whose tags are
 brought in even where the map has one of that group and path (a list
 ending with 0), or NULL */
-static unsigned long const *forge_ai_forced_groups;
+static uint32_t const *forge_ai_forced_groups;
 
 static boolean forced_group(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
-	unsigned long const *group;
+	uint32_t const *group;
 
 	for (group = forge_ai_forced_groups; group && *group; group++)
 	{
@@ -464,11 +464,11 @@ static boolean forced_group(
 /* the tag cache's room past the map's tags the bytes kept go in, and how
 much of it they take */
 static byte *forge_ai_tag_room;
-static unsigned long forge_ai_tag_room_size;
-static unsigned long forge_ai_tag_room_used;
-void *cache_files_tag_room(unsigned long *size);
-extern unsigned long cache_files_reserved_after_tags;
-void *platform_contiguous_alloc(unsigned long size, unsigned long alignment, unsigned long physical_address, DWORD protect);
+static uint32_t forge_ai_tag_room_size;
+static uint32_t forge_ai_tag_room_used;
+void *cache_files_tag_room(uint32_t *size);
+extern uint32_t cache_files_reserved_after_tags;
+void *platform_contiguous_alloc(uint32_t size, uint32_t alignment, uint32_t physical_address, DWORD protect);
 void platform_contiguous_free(void *address);
 
 /* ---------- private code */
@@ -476,10 +476,10 @@ void platform_contiguous_free(void *address);
 static void walk_fail(
 	struct forge_ai_walk *walk,
 	char const *why,
-	unsigned long value)
+	uint32_t value)
 {
 	if (!walk->failed)
-		snprintf(walk->why, sizeof(walk->why), "%s (%08lx)", why, value);
+		snprintf(walk->why, sizeof(walk->why), "%s (%08x)", why, value);
 	walk->failed = TRUE;
 }
 
@@ -487,9 +487,9 @@ static void walk_fail(
 them */
 static boolean source_contains(
 	struct forge_ai_source const *source,
-	unsigned long base,
-	unsigned long address,
-	unsigned long size)
+	uint32_t base,
+	uint32_t address,
+	uint32_t size)
 {
 	return address >= base && address - base <= source->tag_data_size && size <= source->tag_data_size - (address - base);
 }
@@ -499,10 +499,10 @@ them; FALSE (the walk failed) if it is not and is no null */
 static boolean walk_move(
 	struct forge_ai_walk *walk,
 	XPTR(void) *field,
-	unsigned long size,
+	uint32_t size,
 	char const *what)
 {
-	unsigned long address = (unsigned long)*field;
+	uint32_t address = (uint32_t)*field;
 
 	if (!address)
 		return TRUE;
@@ -536,16 +536,16 @@ static void *zeroed(
 }
 
 /* a host pointer's Xbox address, as a number */
-static unsigned long address_of(
+static uint32_t address_of(
 	void const *pointer)
 {
-	return (unsigned long)(__UINTPTR_TYPE__)XBOX_ADDRESS(pointer);
+	return (uint32_t)(__UINTPTR_TYPE__)XBOX_ADDRESS(pointer);
 }
 
 /* the host address of an Xbox address of the tags where they are now */
 static byte *source_at(
 	struct forge_ai_source const *source,
-	unsigned long address)
+	uint32_t address)
 {
 	return source->tags + (address - address_of(source->tags));
 }
@@ -554,8 +554,8 @@ static boolean walk_visit(
 	struct forge_ai_walk *walk,
 	byte const *element)
 {
-	unsigned long offset = (unsigned long)(element - walk->source->tags);
-	unsigned long bit = 1UL << (offset % 32);
+	uint32_t offset = (uint32_t)(element - walk->source->tags);
+	uint32_t bit = 1UL << (offset % 32);
 
 	if (offset >= walk->source->tag_data_size || (walk->visited[offset / 32] & bit))
 		return FALSE;
@@ -564,7 +564,7 @@ static boolean walk_visit(
 }
 
 static struct tag_schema_definition const *schema_root(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	struct tag_schema_group const *const *list;
 	/* (the Shadowrun prototype's maps: its own groups too, and the
@@ -605,7 +605,7 @@ static void move_element(
 
 		for (item = 0; item < field->count && !walk->failed; item++)
 		{
-			byte *at = element + field->offset + (long)item * field->size;
+			byte *at = element + field->offset + (int32_t)item * field->size;
 
 			switch (field->type)
 			{
@@ -613,8 +613,8 @@ static void move_element(
 			{
 				struct tag_block *block = (struct tag_block *)at;
 				struct tag_schema_definition const *child = field->definition;
-				unsigned long size;
-				long index;
+				uint32_t size;
+				int32_t index;
 				byte *elements;
 
 				if (block->count <= 0)
@@ -623,15 +623,15 @@ static void move_element(
 					block->address = XBOX_NULL;
 					break;
 				}
-				if ((unsigned long)block->count > walk->source->tag_data_size / (unsigned long)MAX(child->size, 1))
+				if ((uint32_t)block->count > walk->source->tag_data_size / (uint32_t)MAX(child->size, 1))
 				{
-					walk_fail(walk, "a block's count", (unsigned long)block->count);
+					walk_fail(walk, "a block's count", (uint32_t)block->count);
 					break;
 				}
-				size = (unsigned long)block->count * (unsigned long)child->size;
+				size = (uint32_t)block->count * (uint32_t)child->size;
 				if (!walk_move(walk, (XPTR(void) *)&block->address, size, "a block's elements"))
 					break;
-				elements = source_at(walk->source, (unsigned long)block->address);
+				elements = source_at(walk->source, (uint32_t)block->address);
 				for (index = 0; index < block->count && !walk->failed; index++)
 				{
 					byte *child_element = elements + index * child->size;
@@ -651,7 +651,7 @@ static void move_element(
 					data->address = XBOX_NULL;
 					break;
 				}
-				walk_move(walk, (XPTR(void) *)&data->address, (unsigned long)data->size, "data");
+				walk_move(walk, (XPTR(void) *)&data->address, (uint32_t)data->size, "data");
 				break;
 			}
 			case _tag_schema_file_data:
@@ -675,23 +675,23 @@ static void move_model_buffers(
 	byte *root)
 {
 	struct model *model = (struct model *)root;
-	long geometry_index;
+	int32_t geometry_index;
 
 	if (model->geometries.count <= 0 || !model->geometries.address)
 		return;
 	for (geometry_index = 0; geometry_index < model->geometries.count && !walk->failed; geometry_index++)
 	{
 		struct forge_ai_model_geometry *geometry =
-			(struct forge_ai_model_geometry *)source_at(walk->source, (unsigned long)model->geometries.address) +
+			(struct forge_ai_model_geometry *)source_at(walk->source, (uint32_t)model->geometries.address) +
 			geometry_index;
-		long part_index;
+		int32_t part_index;
 
 		if (geometry->parts.count <= 0 || !geometry->parts.address)
 			continue;
 		for (part_index = 0; part_index < geometry->parts.count && !walk->failed; part_index++)
 		{
 			struct forge_ai_model_geometry_part *part =
-				(struct forge_ai_model_geometry_part *)source_at(walk->source, (unsigned long)geometry->parts.address) +
+				(struct forge_ai_model_geometry_part *)source_at(walk->source, (uint32_t)geometry->parts.address) +
 				part_index;
 
 			walk_move(walk, (XPTR(void) *)&part->vertex_buffer.hardware_format, 12, "a part's vertex buffer");
@@ -712,13 +712,13 @@ static boolean source_move(
 	struct forge_ai_tag_header *header = (struct forge_ai_tag_header *)source->tags;
 	struct forge_ai_walk walk;
 	struct cache_file_tag_instance *instances;
-	long index;
+	int32_t index;
 
 	csmemset(&walk, 0, sizeof(walk));
 	walk.source = source;
 	walk.from = source->tag_base ? source->tag_base : FORGE_AI_TAG_CACHE_BASE;
 	walk.to = address_of(source->tags);
-	walk.visited = zeroed(source->tag_data_size / 32 + 1, sizeof(unsigned long));
+	walk.visited = zeroed(source->tag_data_size / 32 + 1, sizeof(uint32_t));
 	if (!walk.visited)
 	{
 		snprintf(why, (size_t)why_size, "%s", "out of memory");
@@ -726,8 +726,8 @@ static boolean source_move(
 	}
 	if (header->signature != FORGE_AI_TAGS_SIGNATURE || header->tag_count <= 0 || header->tag_count > UNSIGNED_SHORT_MAX ||
 		header->vertex_buffer_count < 0 || header->index_buffer_count < 0 ||
-		header->vertex_buffer_count > (long)(source->tag_data_size / 12) ||
-		header->index_buffer_count > (long)(source->tag_data_size / 12))
+		header->vertex_buffer_count > (int32_t)(source->tag_data_size / 12) ||
+		header->index_buffer_count > (int32_t)(source->tag_data_size / 12))
 	{
 		walk_fail(&walk, "a damaged tag header", header->signature);
 	}
@@ -736,28 +736,28 @@ static boolean source_move(
 	if (!walk.failed && (!header->tag_instances || (header->vertex_buffer_count && !header->vertex_buffers) ||
 		(header->index_buffer_count && !header->index_buffers)))
 	{
-		walk_fail(&walk, "a tag header's list with no address", (unsigned long)header->tag_count);
+		walk_fail(&walk, "a tag header's list with no address", (uint32_t)header->tag_count);
 	}
 	if (!walk.failed)
 	{
 		walk_move(&walk, (XPTR(void) *)&header->tag_instances,
-			(unsigned long)header->tag_count * sizeof(struct cache_file_tag_instance), "the tag table");
-		walk_move(&walk, (XPTR(void) *)&header->vertex_buffers, (unsigned long)header->vertex_buffer_count * 12,
+			(uint32_t)header->tag_count * sizeof(struct cache_file_tag_instance), "the tag table");
+		walk_move(&walk, (XPTR(void) *)&header->vertex_buffers, (uint32_t)header->vertex_buffer_count * 12,
 			"the vertex buffers");
-		walk_move(&walk, (XPTR(void) *)&header->index_buffers, (unsigned long)header->index_buffer_count * 12,
+		walk_move(&walk, (XPTR(void) *)&header->index_buffers, (uint32_t)header->index_buffer_count * 12,
 			"the index buffers");
 	}
 	/* (each buffer's data: Common, Data, Lock) */
 	for (index = 0; !walk.failed && index < header->vertex_buffer_count + header->index_buffer_count; index++)
 	{
-		unsigned long *buffer = index < header->vertex_buffer_count ?
-			(unsigned long *)source_at(source, (unsigned long)header->vertex_buffers) + index * 3 :
-			(unsigned long *)source_at(source, (unsigned long)header->index_buffers) +
+		uint32_t *buffer = index < header->vertex_buffer_count ?
+			(uint32_t *)source_at(source, (uint32_t)header->vertex_buffers) + index * 3 :
+			(uint32_t *)source_at(source, (uint32_t)header->index_buffers) +
 				(index - header->vertex_buffer_count) * 3;
 
 		walk_move(&walk, (XPTR(void) *)&buffer[1], 1, "a buffer's data");
 	}
-	instances = walk.failed ? NULL : (struct cache_file_tag_instance *)source_at(source, (unsigned long)header->tag_instances);
+	instances = walk.failed ? NULL : (struct cache_file_tag_instance *)source_at(source, (uint32_t)header->tag_instances);
 	for (index = 0; instances && !walk.failed && index < header->tag_count; index++)
 	{
 		struct cache_file_tag_instance *instance = &instances[index];
@@ -766,12 +766,12 @@ static boolean source_move(
 
 		/* (every tag has a name: source_tag_name reads it) */
 		if (!instance->name)
-			walk_fail(&walk, "a tag with no name", (unsigned long)index);
+			walk_fail(&walk, "a tag with no name", (uint32_t)index);
 		walk_move(&walk, (XPTR(void) *)&instance->name, 1, "a tag's name");
 		/* (a structure bsp's: none yet, in another part of the file) */
-		if (!instance->base_address || (unsigned long)instance->base_address == (unsigned long)NONE)
+		if (!instance->base_address || (uint32_t)instance->base_address == (uint32_t)NONE)
 			continue;
-		definition = schema_root((unsigned long)instance->group_tag);
+		definition = schema_root((uint32_t)instance->group_tag);
 		if (!definition)
 		{
 			/* (a group the checks do not know - a meter -: its root moved, its
@@ -779,13 +779,13 @@ static boolean source_move(
 			walk_move(&walk, (XPTR(void) *)&instance->base_address, 1, "a tag's root");
 			continue;
 		}
-		if (!walk_move(&walk, (XPTR(void) *)&instance->base_address, (unsigned long)definition->size, "a tag's root"))
+		if (!walk_move(&walk, (XPTR(void) *)&instance->base_address, (uint32_t)definition->size, "a tag's root"))
 			break;
-		root = source_at(source, (unsigned long)instance->base_address);
+		root = source_at(source, (uint32_t)instance->base_address);
 		if (!walk_visit(&walk, root))
 			continue;
 		move_element(&walk, root, definition, 0);
-		if ((unsigned long)instance->group_tag == FORGE_AI_MODEL_TAG && !walk.failed)
+		if ((uint32_t)instance->group_tag == FORGE_AI_MODEL_TAG && !walk.failed)
 			move_model_buffers(&walk, root);
 	}
 	release(walk.visited);
@@ -796,14 +796,14 @@ static boolean source_move(
 
 /* the source's tag of an index (a reference's or a tag index field's): its
 absolute index, NONE for none or one not in its table */
-static long source_tag(
+static int32_t source_tag(
 	struct forge_ai_source const *source,
-	long tag_index)
+	int32_t tag_index)
 {
 	struct forge_ai_tag_header const *header = (struct forge_ai_tag_header const *)source->tags;
 	struct cache_file_tag_instance const *instances =
-		(struct cache_file_tag_instance const *)source_at(source, (unsigned long)header->tag_instances);
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
+		(struct cache_file_tag_instance const *)source_at(source, (uint32_t)header->tag_instances);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 
 	if (tag_index == NONE || absolute < 0 || absolute >= source->tag_count || instances[absolute].tag_index != tag_index)
 		return NONE;
@@ -812,18 +812,18 @@ static long source_tag(
 
 static struct cache_file_tag_instance *source_instance(
 	struct forge_ai_source const *source,
-	long absolute)
+	int32_t absolute)
 {
 	struct forge_ai_tag_header const *header = (struct forge_ai_tag_header const *)source->tags;
 
-	return (struct cache_file_tag_instance *)source_at(source, (unsigned long)header->tag_instances) + absolute;
+	return (struct cache_file_tag_instance *)source_at(source, (uint32_t)header->tag_instances) + absolute;
 }
 
 static char const *source_tag_name(
 	struct forge_ai_source const *source,
-	long absolute)
+	int32_t absolute)
 {
-	unsigned long name = (unsigned long)source_instance(source, absolute)->name;
+	uint32_t name = (uint32_t)source_instance(source, absolute)->name;
 
 	/* (a name the checks found in a tag's data is their own empty one, not
 	in the tags: tag_validate.c. RNA Yard R6's map has two) */
@@ -840,8 +840,8 @@ static void reach_element(
 	byte *element,
 	struct tag_schema_definition const *definition,
 	boolean renumber,
-	long *pending,
-	long *pending_count,
+	int32_t *pending,
+	int32_t *pending_count,
 	short depth)
 {
 	struct tag_schema_field const *field;
@@ -854,8 +854,8 @@ static void reach_element(
 
 		for (item = 0; item < field->count; item++)
 		{
-			byte *at = element + field->offset + (long)item * field->size;
-			long *index_field = NULL;
+			byte *at = element + field->offset + (int32_t)item * field->size;
+			int32_t *index_field = NULL;
 
 			switch (field->type)
 			{
@@ -863,17 +863,17 @@ static void reach_element(
 			{
 				struct tag_block *block = (struct tag_block *)at;
 				struct tag_schema_definition const *child = field->definition;
-				long index;
+				int32_t index;
 
 				if (block->count <= 0 || !block->address ||
-					!source_contains(walk->source, address_of(walk->source->tags), (unsigned long)block->address,
-						(unsigned long)block->count * (unsigned long)child->size))
+					!source_contains(walk->source, address_of(walk->source->tags), (uint32_t)block->address,
+						(uint32_t)block->count * (uint32_t)child->size))
 				{
 					break;
 				}
 				for (index = 0; index < block->count; index++)
 				{
-					byte *child_element = source_at(walk->source, (unsigned long)block->address) + index * child->size;
+					byte *child_element = source_at(walk->source, (uint32_t)block->address) + index * child->size;
 
 					if (walk_visit(walk, child_element))
 						reach_element(walk, child_element, child, renumber, pending, pending_count, (short)(depth + 1));
@@ -887,13 +887,13 @@ static void reach_element(
 				index_field = &((struct tag_reference *)at)->index;
 				break;
 			case _tag_schema_tag_index:
-				index_field = (long *)at;
+				index_field = (int32_t *)at;
 				break;
 			}
 			if (!index_field)
 				continue;
 			{
-				long absolute = source_tag(walk->source, *index_field);
+				int32_t absolute = source_tag(walk->source, *index_field);
 
 				if (renumber)
 				{
@@ -922,10 +922,10 @@ static HANDLE source_open(
 	HANDLE file;
 	struct content_map_info found;
 	boolean readable;
-	long version;
-	long file_length;
-	long tag_data_offset;
-	long tag_data_size;
+	int32_t version;
+	int32_t file_length;
+	int32_t tag_data_offset;
+	int32_t tag_data_size;
 
 	snprintf(path, sizeof(path), "%s%s.map", cache_files_map_directory(), map);
 	file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
@@ -948,24 +948,24 @@ static HANDLE source_open(
 	a big-endian build can't use) */
 	readable = FALSE;
 #endif
-	file_length = readable ? (long)found.file_length : 0;
-	tag_data_offset = readable ? (long)found.tag_data_offset : 0;
-	tag_data_size = readable ? (long)found.tag_data_size : 0;
+	file_length = readable ? (int32_t)found.file_length : 0;
+	tag_data_offset = readable ? (int32_t)found.tag_data_offset : 0;
+	tag_data_size = readable ? (int32_t)found.tag_data_size : 0;
 	if (!readable || file_length <= FORGE_AI_HEADER_SIZE || file_length > FORGE_AI_MAXIMUM_FILE ||
-		tag_data_size < (long)sizeof(struct forge_ai_tag_header) || tag_data_size > FORGE_AI_MAXIMUM_TAG_DATA ||
+		tag_data_size < (int32_t)sizeof(struct forge_ai_tag_header) || tag_data_size > FORGE_AI_MAXIMUM_TAG_DATA ||
 		tag_data_offset < FORGE_AI_HEADER_SIZE || tag_data_offset > file_length - tag_data_size)
 	{
 		CloseHandle(file);
-		snprintf(why, (size_t)why_size, "not an Xbox map this can read (version %ld)", version);
+		snprintf(why, (size_t)why_size, "not an Xbox map this can read (version %d)", version);
 		return NULL;
 	}
-	source->file_length = (unsigned long)file_length;
+	source->file_length = (uint32_t)file_length;
 	/* (a Shadowrun map's own base, in Shadowrun mode; every other map's
 	sources walked from Halo's, as before) */
-	source->tag_base = map_kind_mode_on(MAP_KIND_SHADOWRUN) && found.tag_base ? (unsigned long)found.tag_base :
+	source->tag_base = map_kind_mode_on(MAP_KIND_SHADOWRUN) && found.tag_base ? (uint32_t)found.tag_base :
 		FORGE_AI_TAG_CACHE_BASE;
-	source->tag_data_offset = (unsigned long)tag_data_offset;
-	source->tag_data_size = (unsigned long)tag_data_size;
+	source->tag_data_offset = (uint32_t)tag_data_offset;
+	source->tag_data_size = (uint32_t)tag_data_size;
 	return file;
 }
 
@@ -974,7 +974,7 @@ memory (bytes) or a file at the range's position (file) */
 struct forge_ai_sink
 {
 	struct forge_ai_range const *ranges;
-	long range_count;
+	int32_t range_count;
 	byte *bytes;
 	HANDLE file;
 };
@@ -985,16 +985,16 @@ not be */
 static boolean source_expand(
 	HANDLE file,
 	struct forge_ai_sink const *sink,
-	unsigned long file_length,
+	uint32_t file_length,
 	char *why,
 	int why_size)
 {
 	z_stream stream;
 	byte *in = malloc(FORGE_AI_READ_CHUNK);
 	byte *out = malloc(FORGE_AI_READ_CHUNK);
-	unsigned long position = FORGE_AI_HEADER_SIZE;
-	unsigned long end = sink->ranges[sink->range_count - 1].offset + sink->ranges[sink->range_count - 1].size;
-	long range = 0;
+	uint32_t position = FORGE_AI_HEADER_SIZE;
+	uint32_t end = sink->ranges[sink->range_count - 1].offset + sink->ranges[sink->range_count - 1].size;
+	int32_t range = 0;
 	boolean done = FALSE;
 	boolean ok = FALSE;
 	boolean written = TRUE;
@@ -1026,9 +1026,9 @@ static boolean source_expand(
 		if (result != Z_OK && result != Z_STREAM_END)
 			break;
 		{
-			unsigned long produced = FORGE_AI_READ_CHUNK - stream.avail_out;
-			unsigned long chunk_end = position + produced;
-			long scan;
+			uint32_t produced = FORGE_AI_READ_CHUNK - stream.avail_out;
+			uint32_t chunk_end = position + produced;
+			int32_t scan;
 
 			if (chunk_end > file_length)
 				break;
@@ -1037,8 +1037,8 @@ static boolean source_expand(
 			for (scan = range; scan < sink->range_count && sink->ranges[scan].offset < chunk_end; scan++)
 			{
 				struct forge_ai_range const *entry = &sink->ranges[scan];
-				unsigned long from = MAX(entry->offset, position);
-				unsigned long to = MIN(entry->offset + entry->size, chunk_end);
+				uint32_t from = MAX(entry->offset, position);
+				uint32_t to = MIN(entry->offset + entry->size, chunk_end);
 
 				if (to <= from)
 					continue;
@@ -1073,7 +1073,7 @@ static boolean source_expand(
 	if (!written)
 		snprintf(why, (size_t)why_size, "%s", "its data file could not be written");
 	else if (!ok)
-		snprintf(why, (size_t)why_size, "its data is damaged or cut off (at %lu of %lu)", position, end);
+		snprintf(why, (size_t)why_size, "its data is damaged or cut off (at %u of %u)", position, end);
 	return ok && written;
 }
 
@@ -1100,8 +1100,8 @@ static int extent_compare(
 /* (the runs) bytes of the tags the characters take */
 static void extent_add(
 	struct forge_ai_walk *walk,
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
 	struct forge_ai_source *source = walk->source;
 
@@ -1118,7 +1118,7 @@ static void extent_add(
 	}
 	if (source->extent_count >= FORGE_AI_MAXIMUM_EXTENTS)
 	{
-		walk_fail(walk, "too many runs", (unsigned long)source->extent_count);
+		walk_fail(walk, "too many runs", (uint32_t)source->extent_count);
 		return;
 	}
 	source->extents[source->extent_count].address = address;
@@ -1144,7 +1144,7 @@ static void extent_element(
 
 		for (item = 0; item < field->count; item++)
 		{
-			byte *at = element + field->offset + (long)item * field->size;
+			byte *at = element + field->offset + (int32_t)item * field->size;
 
 			switch (field->type)
 			{
@@ -1152,18 +1152,18 @@ static void extent_element(
 			{
 				struct tag_block *block = (struct tag_block *)at;
 				struct tag_schema_definition const *child = field->definition;
-				long index;
+				int32_t index;
 
 				if (block->count <= 0 || !block->address ||
-					!source_contains(walk->source, address_of(walk->source->tags), (unsigned long)block->address,
-						(unsigned long)block->count * (unsigned long)child->size))
+					!source_contains(walk->source, address_of(walk->source->tags), (uint32_t)block->address,
+						(uint32_t)block->count * (uint32_t)child->size))
 				{
 					break;
 				}
-				extent_add(walk, (unsigned long)block->address, (unsigned long)block->count * (unsigned long)child->size);
+				extent_add(walk, (uint32_t)block->address, (uint32_t)block->count * (uint32_t)child->size);
 				for (index = 0; index < block->count && !walk->failed; index++)
 				{
-					byte *child_element = source_at(walk->source, (unsigned long)block->address) + index * child->size;
+					byte *child_element = source_at(walk->source, (uint32_t)block->address) + index * child->size;
 
 					if (walk_visit(walk, child_element))
 						extent_element(walk, child_element, child, (short)(depth + 1));
@@ -1175,7 +1175,7 @@ static void extent_element(
 				struct tag_data *data = (struct tag_data *)at;
 
 				if (data->size > 0 && data->address)
-					extent_add(walk, (unsigned long)data->address, (unsigned long)data->size);
+					extent_add(walk, (uint32_t)data->address, (uint32_t)data->size);
 				break;
 			}
 			case _tag_schema_reference:
@@ -1183,12 +1183,12 @@ static void extent_element(
 				struct tag_reference *reference = (struct tag_reference *)at;
 
 				if (reference->name &&
-					source_contains(walk->source, address_of(walk->source->tags), (unsigned long)reference->name, 1))
+					source_contains(walk->source, address_of(walk->source->tags), (uint32_t)reference->name, 1))
 				{
-					char const *name = (char const *)source_at(walk->source, (unsigned long)reference->name);
-					unsigned long room = walk->source->tag_data_size - (unsigned long)((byte const *)name - walk->source->tags);
+					char const *name = (char const *)source_at(walk->source, (uint32_t)reference->name);
+					uint32_t room = walk->source->tag_data_size - (uint32_t)((byte const *)name - walk->source->tags);
 
-					extent_add(walk, (unsigned long)reference->name, (unsigned long)strnlen(name, room - 1) + 1);
+					extent_add(walk, (uint32_t)reference->name, (uint32_t)strnlen(name, room - 1) + 1);
 				}
 				break;
 			}
@@ -1206,42 +1206,42 @@ static void extent_model(
 	byte *root)
 {
 	struct model *model = (struct model *)root;
-	long geometry_index;
+	int32_t geometry_index;
 
 	for (geometry_index = 0; geometry_index < model->geometries.count && model->geometries.address; geometry_index++)
 	{
 		struct forge_ai_model_geometry *geometry =
-			(struct forge_ai_model_geometry *)source_at(walk->source, (unsigned long)model->geometries.address) +
+			(struct forge_ai_model_geometry *)source_at(walk->source, (uint32_t)model->geometries.address) +
 			geometry_index;
-		long part_index;
+		int32_t part_index;
 
 		for (part_index = 0; part_index < geometry->parts.count && geometry->parts.address; part_index++)
 		{
 			struct forge_ai_model_geometry_part *part =
-				(struct forge_ai_model_geometry_part *)source_at(walk->source, (unsigned long)geometry->parts.address) +
+				(struct forge_ai_model_geometry_part *)source_at(walk->source, (uint32_t)geometry->parts.address) +
 				part_index;
 			struct vertex_buffer *vertices = &part->vertex_buffer;
 			struct triangle_buffer *triangles = &part->triangle_buffer;
-			long vertex_size = VALID_INDEX(vertices->type, (long)NUMBEROF(forge_ai_vertex_sizes)) ?
+			int32_t vertex_size = VALID_INDEX(vertices->type, (int32_t)NUMBEROF(forge_ai_vertex_sizes)) ?
 				forge_ai_vertex_sizes[vertices->type] : 0;
-			long index_count = triangles->type == 0 ? 3 * triangles->count :
+			int32_t index_count = triangles->type == 0 ? 3 * triangles->count :
 				triangles->type == 1 && triangles->count > 0 ? triangles->count + 2 : 0;
 
 			if (vertices->hardware_format && vertex_size && vertices->count > 0 &&
-				source_contains(walk->source, address_of(walk->source->tags), (unsigned long)vertices->hardware_format, 12))
+				source_contains(walk->source, address_of(walk->source->tags), (uint32_t)vertices->hardware_format, 12))
 			{
-				unsigned long *buffer = (unsigned long *)source_at(walk->source, (unsigned long)vertices->hardware_format);
+				uint32_t *buffer = (uint32_t *)source_at(walk->source, (uint32_t)vertices->hardware_format);
 
-				extent_add(walk, (unsigned long)vertices->hardware_format, 12);
-				extent_add(walk, buffer[1], (unsigned long)vertices->count * (unsigned long)vertex_size);
+				extent_add(walk, (uint32_t)vertices->hardware_format, 12);
+				extent_add(walk, buffer[1], (uint32_t)vertices->count * (uint32_t)vertex_size);
 			}
 			if (triangles->hardware_format && index_count > 0 &&
-				source_contains(walk->source, address_of(walk->source->tags), (unsigned long)triangles->hardware_format, 12))
+				source_contains(walk->source, address_of(walk->source->tags), (uint32_t)triangles->hardware_format, 12))
 			{
-				unsigned long *buffer = (unsigned long *)source_at(walk->source, (unsigned long)triangles->hardware_format);
+				uint32_t *buffer = (uint32_t *)source_at(walk->source, (uint32_t)triangles->hardware_format);
 
-				extent_add(walk, (unsigned long)triangles->hardware_format, 12);
-				extent_add(walk, buffer[1], (unsigned long)index_count * 2);
+				extent_add(walk, (uint32_t)triangles->hardware_format, 12);
+				extent_add(walk, buffer[1], (uint32_t)index_count * 2);
 			}
 		}
 	}
@@ -1249,16 +1249,16 @@ static void extent_model(
 
 /* where a byte of the tags is in the bytes kept (its Xbox address), 0 if
 the characters took none of it */
-static unsigned long kept_address(
+static uint32_t kept_address(
 	struct forge_ai_source const *source,
-	unsigned long address)
+	uint32_t address)
 {
-	long low = 0;
-	long high = source->extent_count - 1;
+	int32_t low = 0;
+	int32_t high = source->extent_count - 1;
 
 	while (low <= high)
 	{
-		long middle = (low + high) / 2;
+		int32_t middle = (low + high) / 2;
 		struct forge_ai_extent const *extent = &source->extents[middle];
 
 		if (address < extent->address)
@@ -1273,7 +1273,7 @@ static unsigned long kept_address(
 
 static byte *kept_at(
 	struct forge_ai_source const *source,
-	unsigned long address)
+	uint32_t address)
 {
 	return source->kept + (address - address_of(source->kept));
 }
@@ -1285,8 +1285,8 @@ static boolean kept_move(
 	XPTR(void) *field,
 	char const *what)
 {
-	unsigned long address = (unsigned long)*field;
-	unsigned long moved;
+	uint32_t address = (uint32_t)*field;
+	uint32_t moved;
 
 	if (!address)
 		return TRUE;
@@ -1307,8 +1307,8 @@ static boolean kept_visit(
 	struct forge_ai_walk *walk,
 	byte const *element)
 {
-	unsigned long offset = (unsigned long)(element - walk->source->kept);
-	unsigned long bit = 1UL << (offset % 32);
+	uint32_t offset = (uint32_t)(element - walk->source->kept);
+	uint32_t bit = 1UL << (offset % 32);
 
 	if (offset >= walk->source->kept_size || (walk->visited[offset / 32] & bit))
 		return FALSE;
@@ -1334,8 +1334,8 @@ static void kept_element(
 
 		for (item = 0; item < field->count && !walk->failed; item++)
 		{
-			byte *at = element + field->offset + (long)item * field->size;
-			long *index_field = NULL;
+			byte *at = element + field->offset + (int32_t)item * field->size;
+			int32_t *index_field = NULL;
 
 			switch (field->type)
 			{
@@ -1343,7 +1343,7 @@ static void kept_element(
 			{
 				struct tag_block *block = (struct tag_block *)at;
 				struct tag_schema_definition const *child = field->definition;
-				long index;
+				int32_t index;
 
 				if (block->count <= 0 || !block->address)
 					break;
@@ -1351,7 +1351,7 @@ static void kept_element(
 					break;
 				for (index = 0; index < block->count && !walk->failed; index++)
 				{
-					byte *child_element = kept_at(walk->source, (unsigned long)block->address) + index * child->size;
+					byte *child_element = kept_at(walk->source, (uint32_t)block->address) + index * child->size;
 
 					if (kept_visit(walk, child_element))
 						kept_element(walk, child_element, child, (short)(depth + 1));
@@ -1367,7 +1367,7 @@ static void kept_element(
 				index_field = &((struct tag_reference *)at)->index;
 				break;
 			case _tag_schema_tag_index:
-				index_field = (long *)at;
+				index_field = (int32_t *)at;
 				break;
 			case _tag_schema_struct:
 				kept_element(walk, at, field->definition, (short)(depth + 1));
@@ -1375,7 +1375,7 @@ static void kept_element(
 			}
 			if (index_field)
 			{
-				long absolute = source_tag(walk->source, *index_field);
+				int32_t absolute = source_tag(walk->source, *index_field);
 
 				*index_field = absolute == NONE ? NONE : walk->source->new_index[absolute];
 			}
@@ -1389,19 +1389,19 @@ static void kept_model(
 	byte *root)
 {
 	struct model *model = (struct model *)root;
-	long geometry_index;
+	int32_t geometry_index;
 
 	for (geometry_index = 0; geometry_index < model->geometries.count && model->geometries.address; geometry_index++)
 	{
 		struct forge_ai_model_geometry *geometry =
-			(struct forge_ai_model_geometry *)kept_at(walk->source, (unsigned long)model->geometries.address) +
+			(struct forge_ai_model_geometry *)kept_at(walk->source, (uint32_t)model->geometries.address) +
 			geometry_index;
-		long part_index;
+		int32_t part_index;
 
 		for (part_index = 0; part_index < geometry->parts.count && geometry->parts.address; part_index++)
 		{
 			struct forge_ai_model_geometry_part *part =
-				(struct forge_ai_model_geometry_part *)kept_at(walk->source, (unsigned long)geometry->parts.address) +
+				(struct forge_ai_model_geometry_part *)kept_at(walk->source, (uint32_t)geometry->parts.address) +
 				part_index;
 			XPTR(void) *formats[2];
 			short which;
@@ -1410,25 +1410,25 @@ static void kept_model(
 			formats[1] = (XPTR(void) *)&part->triangle_buffer.hardware_format;
 			for (which = 0; which < 2 && !walk->failed; which++)
 			{
-				unsigned long *buffer;
-				unsigned long address;
-				long known;
+				uint32_t *buffer;
+				uint32_t address;
+				int32_t known;
 
 				if (!*formats[which])
 					continue;
 				/* (a buffer two parts share: moved once) */
-				address = kept_address(walk->source, (unsigned long)*formats[which]);
+				address = kept_address(walk->source, (uint32_t)*formats[which]);
 				for (known = 0; known < walk->source->buffer_count && (walk->source->buffers[known] & ~1UL) != address; known++)
 					;
 				if (!kept_move(walk, formats[which], "a part's buffer"))
 					break;
 				if (known < walk->source->buffer_count)
 					continue;
-				buffer = (unsigned long *)kept_at(walk->source, (unsigned long)*formats[which]);
+				buffer = (uint32_t *)kept_at(walk->source, (uint32_t)*formats[which]);
 				if (!kept_move(walk, (XPTR(void) *)&buffer[1], "a buffer's data"))
 					break;
 				if (walk->source->buffer_count < FORGE_AI_MAXIMUM_BUFFERS)
-					walk->source->buffers[walk->source->buffer_count++] = address | (unsigned long)which;
+					walk->source->buffers[walk->source->buffer_count++] = address | (uint32_t)which;
 			}
 		}
 	}
@@ -1442,14 +1442,14 @@ static boolean source_keep(
 	int why_size)
 {
 	struct forge_ai_walk walk;
-	long absolute;
-	long index;
-	long merged = 0;
-	unsigned long kept = 0;
+	int32_t absolute;
+	int32_t index;
+	int32_t merged = 0;
+	uint32_t kept = 0;
 
 	csmemset(&walk, 0, sizeof(walk));
 	walk.source = source;
-	walk.visited = zeroed(source->tag_data_size / 32 + 1, sizeof(unsigned long));
+	walk.visited = zeroed(source->tag_data_size / 32 + 1, sizeof(uint32_t));
 	source->extents = malloc(FORGE_AI_MAXIMUM_EXTENTS * sizeof(*source->extents));
 	if (!walk.visited || !source->extents)
 	{
@@ -1466,20 +1466,20 @@ static boolean source_keep(
 
 		if (!source->wanted[absolute] || source->new_index[absolute] == NONE)
 			continue;
-		definition = schema_root((unsigned long)instance->group_tag);
-		extent_add(&walk, (unsigned long)instance->base_address, (unsigned long)definition->size);
+		definition = schema_root((uint32_t)instance->group_tag);
+		extent_add(&walk, (uint32_t)instance->base_address, (uint32_t)definition->size);
 		/* (a name in the tags: the checks' empty one is kept where it is,
 		source_tag_name) */
-		if ((unsigned long)instance->name - address_of(source->tags) < source->tag_data_size)
+		if ((uint32_t)instance->name - address_of(source->tags) < source->tag_data_size)
 		{
 			char const *name = source_tag_name(source, absolute);
 
-			extent_add(&walk, (unsigned long)instance->name, (unsigned long)strnlen(name, 255) + 1);
+			extent_add(&walk, (uint32_t)instance->name, (uint32_t)strnlen(name, 255) + 1);
 		}
-		root = source_at(source, (unsigned long)instance->base_address);
+		root = source_at(source, (uint32_t)instance->base_address);
 		if (walk_visit(&walk, root))
 			extent_element(&walk, root, definition, 0);
-		if ((unsigned long)instance->group_tag == FORGE_AI_MODEL_TAG)
+		if ((uint32_t)instance->group_tag == FORGE_AI_MODEL_TAG)
 			extent_model(&walk, root);
 	}
 	release(walk.visited);
@@ -1498,7 +1498,7 @@ static boolean source_keep(
 
 		if (merged && extent->address <= source->extents[merged - 1].address + source->extents[merged - 1].size)
 		{
-			unsigned long end = MAX(source->extents[merged - 1].address + source->extents[merged - 1].size,
+			uint32_t end = MAX(source->extents[merged - 1].address + source->extents[merged - 1].size,
 				extent->address + extent->size);
 
 			source->extents[merged - 1].size = end - source->extents[merged - 1].address;
@@ -1532,8 +1532,8 @@ static boolean source_keep(
 		source->kept = platform_contiguous_alloc(kept + 16, 16, 0, PAGE_READWRITE);
 		source->kept_contiguous = source->kept != NULL;
 	}
-	source->buffers = malloc(FORGE_AI_MAXIMUM_BUFFERS * sizeof(unsigned long));
-	walk.visited = zeroed(kept / 32 + 1, sizeof(unsigned long));
+	source->buffers = malloc(FORGE_AI_MAXIMUM_BUFFERS * sizeof(uint32_t));
+	walk.visited = zeroed(kept / 32 + 1, sizeof(uint32_t));
 	if (!source->kept || !source->buffers || !walk.visited)
 	{
 		release(walk.visited);
@@ -1543,7 +1543,7 @@ static boolean source_keep(
 	/* (16-byte aligned: the runs keep their alignment) */
 	if (address_of(source->kept) & 15)
 	{
-		unsigned long shift = 16 - (address_of(source->kept) & 15);
+		uint32_t shift = 16 - (address_of(source->kept) & 15);
 
 		for (index = 0; index < merged; index++)
 			source->extents[index].kept += shift;
@@ -1562,10 +1562,10 @@ static boolean source_keep(
 
 		if (!source->wanted[absolute] || source->new_index[absolute] == NONE)
 			continue;
-		root = kept_at(source, kept_address(source, (unsigned long)instance->base_address));
+		root = kept_at(source, kept_address(source, (uint32_t)instance->base_address));
 		if (kept_visit(&walk, root))
-			kept_element(&walk, root, schema_root((unsigned long)instance->group_tag), 0);
-		if ((unsigned long)instance->group_tag == FORGE_AI_MODEL_TAG && !walk.failed)
+			kept_element(&walk, root, schema_root((uint32_t)instance->group_tag), 0);
+		if ((uint32_t)instance->group_tag == FORGE_AI_MODEL_TAG && !walk.failed)
 			kept_model(&walk, root);
 	}
 	release(walk.visited);
@@ -1581,8 +1581,8 @@ static boolean source_keep(
 static void range_add(
 	struct forge_ai_source *source,
 	struct forge_ai_range *ranges,
-	unsigned long offset,
-	unsigned long size)
+	uint32_t offset,
+	uint32_t size)
 {
 	if (!size || offset < FORGE_AI_HEADER_SIZE || offset > source->file_length || size > source->file_length - offset ||
 		source->range_count >= FORGE_AI_MAXIMUM_RANGES)
@@ -1607,9 +1607,9 @@ static boolean source_data(
 {
 	struct forge_ai_range *ranges = malloc(FORGE_AI_MAXIMUM_RANGES * sizeof(*ranges));
 	struct forge_ai_sink sink;
-	long absolute;
-	long merged = 0;
-	long index;
+	int32_t absolute;
+	int32_t merged = 0;
+	int32_t index;
 
 	if (!ranges)
 	{
@@ -1624,48 +1624,48 @@ static boolean source_data(
 
 		if (!source->wanted[absolute] || source->new_index[absolute] == NONE)
 			continue;
-		root = kept_at(source, kept_address(source, (unsigned long)instance->base_address));
-		if ((unsigned long)instance->group_tag == FORGE_AI_BITMAP_TAG)
+		root = kept_at(source, kept_address(source, (uint32_t)instance->base_address));
+		if ((uint32_t)instance->group_tag == FORGE_AI_BITMAP_TAG)
 		{
 			struct bitmap_group *group = (struct bitmap_group *)root;
 
 			for (index = 0; index < group->bitmaps.count && group->bitmaps.address; index++)
 			{
-				struct bitmap_data *bitmap = (struct bitmap_data *)kept_at(source, (unsigned long)group->bitmaps.address) +
+				struct bitmap_data *bitmap = (struct bitmap_data *)kept_at(source, (uint32_t)group->bitmaps.address) +
 					index;
 
 				/* (a cache file's bitmap is made the texture cache's as the map is
 				built - its cached bit set, its pixels' offset the file's -: as
 				the texture cache reads it; one that is not, from its group's
 				pixel data, as texture_cache_bitmap_new would make it) */
-				unsigned long offset = (unsigned long)bitmap->pixels_offset;
+				uint32_t offset = (uint32_t)bitmap->pixels_offset;
 
 				if (!TEST_FLAG(bitmap->flags, FORGE_AI_BITMAP_CACHED_BIT))
-					offset += (unsigned long)group->pixel_data.file_offset;
-				range_add(source, ranges, offset, (unsigned long)MAX(bitmap_get_pixel_data_size(bitmap), bitmap->pixels_size));
+					offset += (uint32_t)group->pixel_data.file_offset;
+				range_add(source, ranges, offset, (uint32_t)MAX(bitmap_get_pixel_data_size(bitmap), bitmap->pixels_size));
 			}
 		}
-		else if ((unsigned long)instance->group_tag == FORGE_AI_SOUND_TAG)
+		else if ((uint32_t)instance->group_tag == FORGE_AI_SOUND_TAG)
 		{
 			struct sound_definition *sound = (struct sound_definition *)root;
-			long range_index;
+			int32_t range_index;
 
 			for (range_index = 0; range_index < sound->pitch_ranges.count && sound->pitch_ranges.address; range_index++)
 			{
 				struct sound_pitch_range *pitch = (struct sound_pitch_range *)kept_at(source,
-					(unsigned long)sound->pitch_ranges.address) + range_index;
-				long permutation;
+					(uint32_t)sound->pitch_ranges.address) + range_index;
+				int32_t permutation;
 
 				for (permutation = 0; permutation < pitch->permutations.count && pitch->permutations.address; permutation++)
 				{
 					struct sound_permutation *entry = (struct sound_permutation *)kept_at(source,
-						(unsigned long)pitch->permutations.address) + permutation;
+						(uint32_t)pitch->permutations.address) + permutation;
 
-					range_add(source, ranges, (unsigned long)entry->samples.file_offset, (unsigned long)entry->samples.size);
+					range_add(source, ranges, (uint32_t)entry->samples.file_offset, (uint32_t)entry->samples.size);
 					/* (the tag the sound cache reads its samples by, its cache_tag_index
 					(xbox_sound_cache.c): the map's
 					build wrote the mission's index there) */
-					entry->unknown2 = (unsigned long)source->new_index[absolute];
+					entry->unknown2 = (uint32_t)source->new_index[absolute];
 				}
 			}
 		}
@@ -1678,7 +1678,7 @@ static boolean source_data(
 	{
 		if (merged && ranges[index].offset <= ranges[merged - 1].offset + ranges[merged - 1].size)
 		{
-			unsigned long end = MAX(ranges[merged - 1].offset + ranges[merged - 1].size, ranges[index].offset + ranges[index].size);
+			uint32_t end = MAX(ranges[merged - 1].offset + ranges[merged - 1].size, ranges[index].offset + ranges[index].size);
 
 			ranges[merged - 1].size = end - ranges[merged - 1].offset;
 			continue;
@@ -1712,7 +1712,7 @@ static boolean source_data(
 
 /* the room the missions' tags are read into, one after another */
 static byte *forge_ai_room;
-static unsigned long forge_ai_room_size;
+static uint32_t forge_ai_room_size;
 
 /* a mission read: its tag data expanded, moved and checked */
 static boolean source_read(
@@ -1756,12 +1756,12 @@ static boolean source_read(
 		return FALSE;
 	source->tag_count = ((struct forge_ai_tag_header *)source->tags)->tag_count;
 	/* (the game's own checks, as a map's tags get them) */
-	if (!tag_validate_other_tags(source->tags, (long)source->tag_data_size, (long)source->file_length, map))
+	if (!tag_validate_other_tags(source->tags, (int32_t)source->tag_data_size, (int32_t)source->file_length, map))
 	{
 		snprintf(why, (size_t)why_size, "%s", "its tags did not pass the checks (the log says why)");
 		return FALSE;
 	}
-	source->new_index = malloc((size_t)source->tag_count * sizeof(long));
+	source->new_index = malloc((size_t)source->tag_count * sizeof(int32_t));
 	source->wanted = zeroed((size_t)source->tag_count, sizeof(boolean));
 	if (!source->new_index || !source->wanted)
 	{
@@ -1807,31 +1807,31 @@ they reach (pending: the walk's queue). How many it has */
 static short source_reach(
 	struct forge_ai_source *source,
 	struct forge_ai_faction_definition const *faction,
-	long *pending)
+	int32_t *pending)
 {
 	struct forge_ai_walk walk;
-	long pending_count = 0;
-	long next = 0;
+	int32_t pending_count = 0;
+	int32_t next = 0;
 	short roots = 0;
 	short root;
 
 	csmemset(&walk, 0, sizeof(walk));
 	walk.source = source;
-	walk.visited = zeroed(source->tag_data_size / 32 + 1, sizeof(unsigned long));
+	walk.visited = zeroed(source->tag_data_size / 32 + 1, sizeof(uint32_t));
 	if (!walk.visited)
 		return 0;
 	for (root = 0; root < FORGE_AI_MAXIMUM_ROOTS && faction->roots[root]; root++)
 	{
-		long absolute;
+		int32_t absolute;
 
-		unsigned long group_tag = root_group(faction->roots[root]);
+		uint32_t group_tag = root_group(faction->roots[root]);
 		char const *path = root_path(faction->roots[root]);
 
 		for (absolute = 0; absolute < source->tag_count; absolute++)
 		{
 			struct cache_file_tag_instance *instance = source_instance(source, absolute);
 
-			if ((unsigned long)instance->group_tag == group_tag && instance->base_address &&
+			if ((uint32_t)instance->group_tag == group_tag && instance->base_address &&
 				!_stricmp(source_tag_name(source, absolute), path))
 			{
 				if (!source->wanted[absolute])
@@ -1846,21 +1846,21 @@ static short source_reach(
 	}
 	while (next < pending_count)
 	{
-		long absolute = pending[next++];
+		int32_t absolute = pending[next++];
 		struct cache_file_tag_instance *instance = source_instance(source, absolute);
-		struct tag_schema_definition const *definition = schema_root((unsigned long)instance->group_tag);
+		struct tag_schema_definition const *definition = schema_root((uint32_t)instance->group_tag);
 		byte *root_element;
 
 		/* (one the map has of the same group and name is the map's; a
 		dialogue none: no further) */
-		if ((unsigned long)instance->group_tag == FORGE_AI_DIALOGUE_TAG ||
+		if ((uint32_t)instance->group_tag == FORGE_AI_DIALOGUE_TAG ||
 			(tag_loaded(instance->group_tag, source_tag_name(source, absolute)) != NONE &&
-				!forced_group((unsigned long)instance->group_tag)) || !definition ||
+				!forced_group((uint32_t)instance->group_tag)) || !definition ||
 			!instance->base_address)
 		{
 			continue;
 		}
-		root_element = source_at(source, (unsigned long)instance->base_address);
+		root_element = source_at(source, (uint32_t)instance->base_address);
 		if (walk_visit(&walk, root_element))
 			reach_element(&walk, root_element, definition, FALSE, pending, &pending_count, 0);
 	}
@@ -1873,26 +1873,26 @@ tag of their group and name, or none) */
 static boolean source_number(
 	short source_index,
 	struct cache_file_tag_instance *instances,
-	long *next,
-	long salt,
+	int32_t *next,
+	int32_t salt,
 	char *why,
 	int why_size)
 {
 	struct forge_ai_source *source = &forge_ai_tags.sources[source_index];
-	long absolute;
+	int32_t absolute;
 
 	for (absolute = 0; absolute < source->tag_count; absolute++)
 	{
 		struct cache_file_tag_instance *instance = source_instance(source, absolute);
 
 		source->new_index[absolute] = NONE;
-		if (!source->wanted[absolute] || (unsigned long)instance->group_tag == FORGE_AI_DIALOGUE_TAG ||
-			!instance->base_address || !schema_root((unsigned long)instance->group_tag))
+		if (!source->wanted[absolute] || (uint32_t)instance->group_tag == FORGE_AI_DIALOGUE_TAG ||
+			!instance->base_address || !schema_root((uint32_t)instance->group_tag))
 		{
 			source->wanted[absolute] = FALSE;
 			continue;
 		}
-		source->new_index[absolute] = forced_group((unsigned long)instance->group_tag) ? NONE :
+		source->new_index[absolute] = forced_group((uint32_t)instance->group_tag) ? NONE :
 			tag_loaded(instance->group_tag, source_tag_name(source, absolute));
 		if (source->new_index[absolute] != NONE)
 		{
@@ -1919,27 +1919,27 @@ static void source_table(
 	struct forge_ai_source *source,
 	struct cache_file_tag_instance *instances)
 {
-	long absolute;
-	long index;
+	int32_t absolute;
+	int32_t index;
 
 	for (absolute = 0; absolute < source->tag_count; absolute++)
 	{
 		struct cache_file_tag_instance *instance = source_instance(source, absolute);
-		long table_index;
+		int32_t table_index;
 
 		if (!source->wanted[absolute] || source->new_index[absolute] == NONE)
 			continue;
 		table_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(source->new_index[absolute]);
 		instances[table_index] = *instance;
 		instances[table_index].tag_index = source->new_index[absolute];
-		instances[table_index].base_address = (XPTR(void))kept_address(source, (unsigned long)instance->base_address);
-		instances[table_index].name = (unsigned long)instance->name - address_of(source->tags) < source->tag_data_size ?
-			(XPTR(char))kept_address(source, (unsigned long)instance->name) : instance->name;
+		instances[table_index].base_address = (XPTR(void))kept_address(source, (uint32_t)instance->base_address);
+		instances[table_index].name = (uint32_t)instance->name - address_of(source->tags) < source->tag_data_size ?
+			(XPTR(char))kept_address(source, (uint32_t)instance->name) : instance->name;
 	}
 	source->registered = TRUE;
 	for (index = 0; index < source->buffer_count; index++)
 	{
-		unsigned long address = source->buffers[index] & ~1UL;
+		uint32_t address = source->buffers[index] & ~1UL;
 
 		if (!(source->buffers[index] & 1))
 		{
@@ -1962,7 +1962,7 @@ static void source_table(
 /* the map whose characters are to be brought in at the next update, when
 it is tried next and how often it was */
 static char forge_ai_tags_pending_map[256];
-static unsigned long forge_ai_tags_next_try;
+static uint32_t forge_ai_tags_next_try;
 static short forge_ai_tags_tries;
 
 /* (the first map's load, the menus' as the game starts) the data files a
@@ -2023,11 +2023,11 @@ static boolean forge_ai_tags_bring(
 	char const *scenario_name)
 {
 	char const *chosen[NUMBER_OF_FORGE_AI_FACTIONS];
-	unsigned long started;
-	long existing;
-	long index;
-	long salt = 0;
-	long next;
+	uint32_t started;
+	int32_t existing;
+	int32_t index;
+	int32_t salt = 0;
+	int32_t next;
 	short faction;
 	struct cache_file_tag_instance *table = NULL;
 
@@ -2065,7 +2065,7 @@ static boolean forge_ai_tags_bring(
 		goto refused;
 	for (index = 0; index < existing; index++)
 	{
-		long instance_salt = (long)((unsigned long)
+		int32_t instance_salt = (int32_t)((uint32_t)
 			((struct cache_file_tag_instance *)forge_ai_tags.original_instances)[index].tag_index >> 16);
 
 		salt = MAX(salt, instance_salt);
@@ -2114,7 +2114,7 @@ takes memory: a 32-bit build has little left in one piece) */
 		tag_validate_other_tags_room(FALSE);
 		/* (the load's memory not let go yet - the shaders made at the
 		loading screen -: tried again in a moment) */
-		platform_log("forge ai: no memory yet to read the campaign maps' tags (%lu KB)", forge_ai_room_size >> 10);
+		platform_log("forge ai: no memory yet to read the campaign maps' tags (%u KB)", forge_ai_room_size >> 10);
 		forge_ai_room_size = 0;
 		release(table);
 		forge_ai_tags.instances = NULL;
@@ -2128,7 +2128,7 @@ takes memory: a 32-bit build has little left in one piece) */
 		struct forge_ai_source *source;
 		short source_index;
 		short other;
-		long *pending;
+		int32_t *pending;
 		char why[160];
 		HANDLE file;
 
@@ -2155,7 +2155,7 @@ takes memory: a 32-bit build has little left in one piece) */
 			continue;
 		}
 		forge_ai_tags.source_count++;
-		pending = malloc((size_t)source->tag_count * sizeof(long));
+		pending = malloc((size_t)source->tag_count * sizeof(int32_t));
 		for (other = faction; pending && other < NUMBER_OF_FORGE_AI_FACTIONS; other++)
 		{
 			if (chosen[other] && !strcmp(chosen[other], chosen[faction]))
@@ -2196,8 +2196,8 @@ takes memory: a 32-bit build has little left in one piece) */
 	{
 		struct forge_ai_source const *source = &forge_ai_tags.sources[index];
 
-		platform_log("forge ai: %s.map: %lu tags brought in (%lu KB of tags, in the %s; %lu KB of pixels and samples in its "
-			"data file, %ld buffers)", source->map, source->tags_brought, source->kept_size >> 10,
+		platform_log("forge ai: %s.map: %u tags brought in (%u KB of tags, in the %s; %u KB of pixels and samples in its "
+			"data file, %d buffers)", source->map, source->tags_brought, source->kept_size >> 10,
 			source->kept_in_room ? "tag cache's room" : "contiguous memory", source->data_bytes >> 10, source->buffer_count);
 	}
 	for (faction = 0; faction < NUMBER_OF_FORGE_AI_FACTIONS; faction++)
@@ -2206,7 +2206,7 @@ takes memory: a 32-bit build has little left in one piece) */
 			platform_log("forge ai: %s: %d from %s.map", forge_ai_factions[faction].name,
 				forge_ai_tags.faction_roots[faction], forge_ai_tags.sources[forge_ai_tags.faction_source[faction]].map);
 	}
-	platform_log("forge ai: %ld tags added to %s's %ld in %lu ms", forge_ai_tags.count, scenario_name, existing,
+	platform_log("forge ai: %d tags added to %s's %d in %u ms", forge_ai_tags.count, scenario_name, existing,
 		forge_ai_tags.milliseconds);
 	return TRUE;
 
@@ -2233,9 +2233,9 @@ refused:
 boolean forge_ai_tags_update(
 	void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
-	if (!forge_ai_tags_pending_map[0] || (long)(forge_ai_tags_next_try - now) > 0)
+	if (!forge_ai_tags_pending_map[0] || (int32_t)(forge_ai_tags_next_try - now) > 0)
 		return FALSE;
 	if (!forge_ai_tags_bring(forge_ai_tags_pending_map))
 	{
@@ -2267,11 +2267,11 @@ void forge_ai_tags_unloaded(
 	for (index = 0; index < forge_ai_tags.source_count; index++)
 	{
 		struct forge_ai_source *source = &forge_ai_tags.sources[index];
-		long buffer;
+		int32_t buffer;
 
 		for (buffer = 0; source->registered && source->buffers && buffer < source->buffer_count; buffer++)
 		{
-			unsigned long address = source->buffers[buffer] & ~1UL;
+			uint32_t address = source->buffers[buffer] & ~1UL;
 
 			if (!(source->buffers[buffer] & 1))
 				IDirect3DVertexBuffer8_BlockUntilNotBusy(XBOX_POINTER(D3DVertexBuffer, address));
@@ -2304,9 +2304,9 @@ void forge_ai_tags_map_unloaded(
 
 /* the source of one of our tags, NULL for the map's */
 static struct forge_ai_source const *tag_source(
-	long tag_index)
+	int32_t tag_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 
 	if (!forge_ai_tags.loaded || tag_index == NONE || absolute < forge_ai_tags.first_index ||
 		absolute >= forge_ai_tags.first_index + forge_ai_tags.count)
@@ -2317,15 +2317,15 @@ static struct forge_ai_source const *tag_source(
 }
 
 boolean forge_ai_tags_read(
-	long tag_index,
-	long offset,
-	long size,
+	int32_t tag_index,
+	int32_t offset,
+	int32_t size,
 	void *buffer,
 	boolean *read)
 {
 	struct forge_ai_source const *source = tag_source(tag_index);
-	long low = 0;
-	long high;
+	int32_t low = 0;
+	int32_t high;
 
 	if (!source)
 		return FALSE;
@@ -2333,24 +2333,24 @@ boolean forge_ai_tags_read(
 	high = source->range_count - 1;
 	while (low <= high && offset >= 0 && size >= 0 && source->data_file)
 	{
-		long middle = (low + high) / 2;
+		int32_t middle = (low + high) / 2;
 		struct forge_ai_range const *range = &source->ranges[middle];
 
-		if ((unsigned long)offset < range->offset)
+		if ((uint32_t)offset < range->offset)
 		{
 			high = middle - 1;
 		}
-		else if ((unsigned long)offset >= range->offset + range->size)
+		else if ((uint32_t)offset >= range->offset + range->size)
 		{
 			low = middle + 1;
 		}
 		else
 		{
-			unsigned long available = range->offset + range->size - (unsigned long)offset;
-			unsigned long wanted = (unsigned long)size;
+			uint32_t available = range->offset + range->size - (uint32_t)offset;
+			uint32_t wanted = (uint32_t)size;
 			DWORD got = 0;
 
-			SetFilePointer(source->data_file, (LONG)(range->position + ((unsigned long)offset - range->offset)), NULL,
+			SetFilePointer(source->data_file, (LONG)(range->position + ((uint32_t)offset - range->offset)), NULL,
 				FILE_BEGIN);
 			*read = ReadFile(source->data_file, buffer, (DWORD)MIN(available, wanted), &got, NULL) &&
 				got == MIN(available, wanted);
@@ -2360,13 +2360,13 @@ boolean forge_ai_tags_read(
 		}
 	}
 	if (!*read)
-		platform_log("forge ai: a read of %ld bytes at %ld of %s.map's that was not kept (%s)", size, offset, source->map,
+		platform_log("forge ai: a read of %d bytes at %d of %s.map's that was not kept (%s)", size, offset, source->map,
 			tag_get_name(tag_index));
 	return TRUE;
 }
 
 char const *forge_ai_tags_source_map(
-	long tag_index)
+	int32_t tag_index)
 {
 	struct forge_ai_source const *source = tag_source(tag_index);
 
@@ -2407,9 +2407,9 @@ short forge_ai_tags_faction_category(
 /* whether the Forge menu offers a tag: the map's own, an actor variant, or
 one of a pack's own objects (not a tag they need: their weapons, effects,
 the campaign's energy sword) */
-boolean forge_ai_tags_imported(long tag_index);
+boolean forge_ai_tags_imported(int32_t tag_index);
 boolean forge_ai_tags_offered(
-	long tag_index)
+	int32_t tag_index)
 {
 	return !tag_source(tag_index) || tag_get_group_tag(tag_index) == FORGE_AI_ACTOR_VARIANT_TAG ||
 		forge_ai_tags_faction_of(tag_index) != NONE || forge_ai_tags_imported(tag_index);
@@ -2417,7 +2417,7 @@ boolean forge_ai_tags_offered(
 
 /* the faction a character's tag is of (its actor variant's name), NONE */
 short forge_ai_tags_faction_of(
-	long tag_index)
+	int32_t tag_index)
 {
 	char const *name = tag_index != NONE ? tag_get_name(tag_index) : NULL;
 	short faction;
@@ -2434,10 +2434,10 @@ short forge_ai_tags_faction_of(
 	return NONE;
 }
 
-unsigned long forge_ai_tags_bytes(
+uint32_t forge_ai_tags_bytes(
 	void)
 {
-	unsigned long bytes = 0;
+	uint32_t bytes = 0;
 	short index;
 
 	for (index = 0; index < forge_ai_tags.source_count; index++)
@@ -2445,10 +2445,10 @@ unsigned long forge_ai_tags_bytes(
 	return bytes;
 }
 
-unsigned long forge_ai_tags_data_bytes(
+uint32_t forge_ai_tags_data_bytes(
 	void)
 {
-	unsigned long bytes = 0;
+	uint32_t bytes = 0;
 	short index;
 
 	for (index = 0; index < forge_ai_tags.source_count; index++)
@@ -2456,7 +2456,7 @@ unsigned long forge_ai_tags_data_bytes(
 	return bytes;
 }
 
-unsigned long forge_ai_tags_load_milliseconds(
+uint32_t forge_ai_tags_load_milliseconds(
 	void)
 {
 	return forge_ai_tags.milliseconds;
@@ -2469,7 +2469,7 @@ unsigned long forge_ai_tags_load_milliseconds(
 network), and whether a group's tag of a path is one the Forge menu would
 offer from another map */
 boolean forge_ai_tags_import_allowed(void);
-boolean forge_ai_tags_catalog_offers(unsigned long group_tag, char const *path);
+boolean forge_ai_tags_catalog_offers(uint32_t group_tag, char const *path);
 
 /* the table ready for tags brought in at any time: the factions' if they
 were, else the map's (and the menus') copied with room after them. FALSE
@@ -2479,11 +2479,11 @@ static boolean forge_ai_tags_table_ready(
 	void)
 {
 	struct cache_file_tag_instance *table;
-	long existing;
-	long index;
-	long salt = 0;
+	int32_t existing;
+	int32_t index;
+	int32_t salt = 0;
 	void *current;
-	long current_count;
+	int32_t current_count;
 
 	current = cache_files_tag_instances(&current_count);
 	if (forge_ai_tags.loaded)
@@ -2505,7 +2505,7 @@ static boolean forge_ai_tags_table_ready(
 		return FALSE;
 	for (index = 0; index < existing; index++)
 	{
-		long instance_salt = (long)((unsigned long)((struct cache_file_tag_instance *)current)[index].tag_index >> 16);
+		int32_t instance_salt = (int32_t)((uint32_t)((struct cache_file_tag_instance *)current)[index].tag_index >> 16);
 
 		salt = MAX(salt, instance_salt);
 	}
@@ -2538,13 +2538,13 @@ gun, the flag, the ball, a character's own weapon, the unfinished gravity
 rifle; anything of a cinematic's, an actor variant: the factions bring
 characters in) */
 static boolean catalog_path_offered(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path)
 {
 	return forge_ai_tags_catalog_offers(group_tag, path);
 }
 
-long forge_ai_tags_catalog(
+int32_t forge_ai_tags_catalog(
 	char const *map,
 	struct forge_ai_catalog_entry const **entries)
 {
@@ -2555,8 +2555,8 @@ long forge_ai_tags_catalog(
 	char why[160];
 	byte *tags;
 	HANDLE file;
-	long index;
-	unsigned long started = system_milliseconds();
+	int32_t index;
+	uint32_t started = system_milliseconds();
 
 	*entries = NULL;
 	if (!map || !map[0] || strlen(map) >= sizeof(forge_ai_catalog.map))
@@ -2607,17 +2607,17 @@ long forge_ai_tags_catalog(
 	names, which forge_ai_tags_import reads again with every check) */
 	header = (struct forge_ai_tag_header const *)tags;
 	if (header->signature == FORGE_AI_TAGS_SIGNATURE && header->tag_count > 0 && header->tag_count <= UNSIGNED_SHORT_MAX &&
-		source_contains(&probe, FORGE_AI_TAG_CACHE_BASE, (unsigned long)header->tag_instances,
-			(unsigned long)header->tag_count * sizeof(struct cache_file_tag_instance)))
+		source_contains(&probe, FORGE_AI_TAG_CACHE_BASE, (uint32_t)header->tag_instances,
+			(uint32_t)header->tag_count * sizeof(struct cache_file_tag_instance)))
 	{
 		struct cache_file_tag_instance const *instances = (struct cache_file_tag_instance const *)(tags +
-			((unsigned long)header->tag_instances - FORGE_AI_TAG_CACHE_BASE));
+			((uint32_t)header->tag_instances - FORGE_AI_TAG_CACHE_BASE));
 
 		for (index = 0; index < header->tag_count && forge_ai_catalog.count < FORGE_AI_MAXIMUM_CATALOG; index++)
 		{
 			struct cache_file_tag_instance const *instance = &instances[index];
-			unsigned long group_tag = (unsigned long)instance->group_tag;
-			unsigned long name = (unsigned long)instance->name;
+			uint32_t group_tag = (uint32_t)instance->group_tag;
+			uint32_t name = (uint32_t)instance->name;
 			struct forge_ai_catalog_entry *entry;
 			char const *text;
 			size_t length;
@@ -2636,7 +2636,7 @@ long forge_ai_tags_catalog(
 	}
 	release(tags);
 	snprintf(forge_ai_catalog.map, sizeof(forge_ai_catalog.map), "%s", map);
-	platform_log("forge ai: %s.map lists %ld objects to bring in (%lu ms)", map, forge_ai_catalog.count,
+	platform_log("forge ai: %s.map lists %d objects to bring in (%u ms)", map, forge_ai_catalog.count,
 		system_milliseconds() - started);
 	*entries = forge_ai_catalog.entries;
 	return forge_ai_catalog.count;
@@ -2647,23 +2647,23 @@ long forge_ai_tags_catalog(
 how many of the roots the map has (0 or NONE: nothing brought in, why says
 why). forced: groups brought in even where this map has their path (NULL:
 none) */
-static long import_roots(
+static int32_t import_roots(
 	char const *map,
 	char const *const *roots,
 	short root_count,
-	unsigned long const *forced,
+	uint32_t const *forced,
 	char *why,
 	int why_size)
 {
 	struct forge_ai_faction_definition definition;
 	struct forge_ai_source *source;
 	struct forge_ai_source probe;
-	unsigned long started = system_milliseconds();
-	unsigned long room_used;
-	unsigned long kept_total = 0;
-	unsigned long data_total = 0;
-	long next;
-	long *pending;
+	uint32_t started = system_milliseconds();
+	uint32_t room_used;
+	uint32_t kept_total = 0;
+	uint32_t data_total = 0;
+	int32_t next;
+	int32_t *pending;
 	short source_index;
 	short index;
 	short found;
@@ -2727,7 +2727,7 @@ static long import_roots(
 	definition.name = "Other maps";
 	for (index = 0; index < root_count; index++)
 		definition.roots[index] = roots[index];
-	pending = malloc((size_t)source->tag_count * sizeof(long));
+	pending = malloc((size_t)source->tag_count * sizeof(int32_t));
 	if (!pending)
 	{
 		snprintf(why, (size_t)why_size, "%s", "out of memory");
@@ -2761,8 +2761,8 @@ static long import_roots(
 	forge_ai_tags.count = next - forge_ai_tags.first_index;
 	cache_files_reserved_after_tags = forge_ai_tag_room_used;
 	cache_files_set_tag_instances(forge_ai_tags.instances, next);
-	platform_log("forge ai: %s and %d more brought in from %s.map: %lu tags (%lu KB of tags in the %s, %lu KB of pixels "
-		"and samples, %ld buffers) in %lu ms", root_path(roots[0]), root_count - 1, map, source->tags_brought,
+	platform_log("forge ai: %s and %d more brought in from %s.map: %u tags (%u KB of tags in the %s, %u KB of pixels "
+		"and samples, %d buffers) in %u ms", root_path(roots[0]), root_count - 1, map, source->tags_brought,
 		source->kept_size >> 10, source->kept_in_room ? "tag cache's room" : "contiguous memory",
 		source->data_bytes >> 10, source->buffer_count, system_milliseconds() - started);
 	return found;
@@ -2783,19 +2783,19 @@ failed:
 	return NONE;
 }
 
-long forge_ai_tags_import(
+int32_t forge_ai_tags_import(
 	char const *map,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path,
 	char *why,
 	int why_size)
 {
 	char root[160];
 	char const *roots[1];
-	long tag_index;
+	int32_t tag_index;
 
 	why[0] = 0;
-	tag_index = tag_loaded((long)group_tag, path);
+	tag_index = tag_loaded((int32_t)group_tag, path);
 	if (tag_index != NONE)
 		return tag_index;
 	if (!forge_ai_tags_import_allowed())
@@ -2813,7 +2813,7 @@ long forge_ai_tags_import(
 	roots[0] = root;
 	if (import_roots(map, roots, 1, NULL, why, why_size) <= 0)
 		return NONE;
-	tag_index = tag_loaded((long)group_tag, path);
+	tag_index = tag_loaded((int32_t)group_tag, path);
 	if (tag_index != NONE)
 	{
 		forge_ai_tags.imports[forge_ai_tags.import_count].group_tag = group_tag;
@@ -2825,11 +2825,11 @@ long forge_ai_tags_import(
 	return tag_index;
 }
 
-long forge_ai_tags_import_pack(
+int32_t forge_ai_tags_import_pack(
 	char const *map,
 	char const *const *roots,
 	short root_count,
-	unsigned long const *forced_groups,
+	uint32_t const *forced_groups,
 	char *why,
 	int why_size)
 {
@@ -2838,10 +2838,10 @@ long forge_ai_tags_import_pack(
 }
 
 boolean forge_ai_tags_imported(
-	long tag_index)
+	int32_t tag_index)
 {
 	char const *name = tag_index != NONE ? tag_get_name(tag_index) : NULL;
-	unsigned long group_tag = tag_index != NONE ? (unsigned long)tag_get_group_tag(tag_index) : 0;
+	uint32_t group_tag = tag_index != NONE ? (uint32_t)tag_get_group_tag(tag_index) : 0;
 	short index;
 
 	if (!name || !forge_ai_tags_source_map(tag_index))

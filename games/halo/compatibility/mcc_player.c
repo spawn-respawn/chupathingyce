@@ -32,7 +32,7 @@ boolean mcc_player_action_valid(struct player_action const *action)
     return action->desired_zoom_level >= NONE;
 }
 
-void mcc_player_profile_grenades(long unit, struct scenario_starting_profile const *profile, boolean reset)
+void mcc_player_profile_grenades(int32_t unit, struct scenario_starting_profile const *profile, boolean reset)
 {
     short slot;
     unsigned char const *counts;
@@ -45,7 +45,7 @@ void mcc_player_profile_grenades(long unit, struct scenario_starting_profile con
             mcc_grenades_set(unit, slot, (short)MIN(127, mcc_grenades_get(unit, slot) + counts[slot]));
 }
 
-void mcc_player_postspawn_grenades(long unit, boolean disabled)
+void mcc_player_postspawn_grenades(int32_t unit, boolean disabled)
 {
     if (mcc_grenades_active() && disabled) mcc_grenades_clear(unit);
 }
@@ -54,7 +54,7 @@ void mcc_player_postspawn_grenades(long unit, boolean disabled)
  * retains it; Meincrap's selector would keep its readied dummy
  * weapon and repeatedly select new profiles. Delete through the normal object
  * service so first-person references and replicated deletions are handled. */
-void mcc_player_add_equipment(long unit_index, short profile_index, boolean reset)
+void mcc_player_add_equipment(int32_t unit_index, short profile_index, boolean reset)
 {
     struct unit_datum *unit;
     struct scenario *scenario;

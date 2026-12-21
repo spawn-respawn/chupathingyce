@@ -13,15 +13,15 @@
 #include <string.h>
 
 #include "lighting_config.h"
-long light_port_glow_definition_get(void);
-long light_port_glow_new(long object_index, real_point3d const *position);
-boolean light_port_glow_set(long light_index, long object_index, real_rgb_color const *color, real radius);
+int32_t light_port_glow_definition_get(void);
+int32_t light_port_glow_new(int32_t object_index, real_point3d const *position);
+boolean light_port_glow_set(int32_t light_index, int32_t object_index, real_rgb_color const *color, real radius);
 
 enum { COVENANT_LIGHTS = 8 };
 static struct covenant_light
 {
 	int active, connected, profile;
-	long object_index, light_index, rasterizer_index;
+	int32_t object_index, light_index, rasterizer_index;
 } covenant_lights[COVENANT_LIGHTS];
 static const struct covenant_profile
 {
@@ -59,12 +59,12 @@ float covenant_lighting_scale(const char *name)
 }
 
 static const real_rgb_color covenant_black = {0.0f, 0.0f, 0.0f};
-static long covenant_fuel_exhaust = NONE - 1;
+static int32_t covenant_fuel_exhaust = NONE - 1;
 
 /* Tint only the submitted copy of the shared Grunt/Hunter flight light.
    Keep its green channel and authored modulation; reducing red and blue
    removes the pale cast without brightening or recolouring stock effects. */
-void covenant_lighting_color(long object_index, long definition_index, real_rgb_color *color)
+void covenant_lighting_color(int32_t object_index, int32_t definition_index, real_rgb_color *color)
 {
 	struct object_datum *object;
 	const char *name;
@@ -85,7 +85,7 @@ void covenant_lighting_color(long object_index, long definition_index, real_rgb_
 }
 
 /* Return the validated profile so admission need not resolve the tag again. */
-static int covenant_visible_profile(long object_index)
+static int covenant_visible_profile(int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct object_definition *definition;
@@ -143,7 +143,7 @@ void covenant_lighting_update(void)
 	while (object_iterator_next(&iterator))
 	{
 		struct covenant_light *light;
-		long definition;
+		int32_t definition;
 		profile = covenant_visible_profile(iterator.index);
 		if (profile == NONE)
 			continue;
@@ -217,7 +217,7 @@ void covenant_lighting_window_begin(void)
 		covenant_lights[i].rasterizer_index = NONE;
 }
 
-void covenant_lighting_submitted(long light_index, long rasterizer_index)
+void covenant_lighting_submitted(int32_t light_index, int32_t rasterizer_index)
 {
 	int i;
 	for (i = 0; i < COVENANT_LIGHTS; i++)
@@ -229,7 +229,7 @@ void covenant_lighting_submitted(long light_index, long rasterizer_index)
 		}
 }
 
-int covenant_lighting_selected(long rasterizer_index)
+int covenant_lighting_selected(int32_t rasterizer_index)
 {
 	int i;
 	if (rasterizer_index == NONE || !lighting_config_boolean("display.plasma_lighting"))
@@ -242,7 +242,7 @@ int covenant_lighting_selected(long rasterizer_index)
 
 /* Visibility bounds must cover the owned flight glow, even when the map's
    borrowed template describes a smaller muzzle flash. */
-float covenant_lighting_radius(long light_index, long object_index, float radius)
+float covenant_lighting_radius(int32_t light_index, int32_t object_index, float radius)
 {
 	int i;
 	if (!lighting_config_boolean("display.plasma_lighting"))
@@ -254,7 +254,7 @@ float covenant_lighting_radius(long light_index, long object_index, float radius
 	return radius;
 }
 
-int covenant_lighting_owns(long light_index, long object_index)
+int covenant_lighting_owns(int32_t light_index, int32_t object_index)
 {
 	int i;
 	for (i = 0; i < COVENANT_LIGHTS; i++)

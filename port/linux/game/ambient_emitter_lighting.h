@@ -1,5 +1,6 @@
 #ifndef AMBIENT_EMITTER_LIGHTING_H
 #define AMBIENT_EMITTER_LIGHTING_H
+#include <stdint.h>
 
 /* Render samples share the existing bounded emitter pool. */
 struct emitter_sample
@@ -13,8 +14,8 @@ struct emitter_sample
 enum { EMITTER_VEHICLE = 5, EMITTER_WORLD, EMITTER_FLAME };
 int ambient_emitter_lighting_enabled(void);
 /* Build bounded stream samples and return only the object types worth scanning. */
-unsigned long ambient_emitter_lighting_begin(void);
+uint32_t ambient_emitter_lighting_begin(void);
 void ambient_emitter_lighting_forget(void);
-int ambient_emitter_lighting_sample(long object, int component, struct emitter_sample *sample);
+int ambient_emitter_lighting_sample(int32_t object, int component, struct emitter_sample *sample);
 
 #endif

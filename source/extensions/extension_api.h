@@ -71,19 +71,19 @@ struct halo_world_geometry
 {
 	void (*render)(void);
 	boolean (*test_point)(union real_point3d const *point);
-	boolean (*test_vector)(unsigned long flags, union real_point3d const *point,
+	boolean (*test_vector)(uint32_t flags, union real_point3d const *point,
 		union real_vector3d const *vector, real radius, struct collision_result *result);
 	void (*get_features)(union real_point3d const *center, real radius, real height,
 		real width, struct collision_feature_list *features);
 	/* Optional editor adapter. Ray picking returns a nearer fraction only;
 	 * corners provide the exact world-space selection box, not tag objects. */
-	long (*edit_count)(void);
-	boolean (*edit_get)(long index, struct halo_world_edit_transform *state);
-	boolean (*edit_set)(long index, struct halo_world_edit_transform const *state);
+	int32_t (*edit_count)(void);
+	boolean (*edit_get)(int32_t index, struct halo_world_edit_transform *state);
+	boolean (*edit_set)(int32_t index, struct halo_world_edit_transform const *state);
 	boolean (*edit_pick)(union real_point3d const *origin, union real_vector3d const *ray,
-		long ignored_index, real *t, long *index);
-	boolean (*edit_corners)(long index, union real_point3d *corners);
-	char const *(*edit_name)(long index);
+		int32_t ignored_index, real *t, int32_t *index);
+	boolean (*edit_corners)(int32_t index, union real_point3d *corners);
+	char const *(*edit_name)(int32_t index);
 	char const *(*edit_resource)(void); /* stable asset identity for saved poses */
 };
 
@@ -103,21 +103,21 @@ struct halo_ruleset
 	boolean local_only;
 
 	/* players.c: each player's action, before it is applied */
-	void (*filter_player_action)(long player_index, struct player_action *action);
+	void (*filter_player_action)(int32_t player_index, struct player_action *action);
 	/* game.c: each tick, after objects and players have updated (every
 	death of the tick known), before the HUD */
 	void (*end_tick)(void);
 	/* game_engine.c: replaces the engine's death handling (scores, awards,
 	respawn timers) */
-	void (*player_killed)(long killing_player_index, long dead_player_index);
+	void (*player_killed)(int32_t killing_player_index, int32_t dead_player_index);
 	boolean (*should_end_game)(void);
-	boolean (*should_spawn_player)(long player_index);
-	void (*player_change_color)(long player_index, union real_rgb_color *color);
-	boolean (*player_state_message)(long player_index, wchar_t *message, long message_character_count);
+	boolean (*should_spawn_player)(int32_t player_index);
+	void (*player_change_color)(int32_t player_index, union real_rgb_color *color);
+	boolean (*player_state_message)(int32_t player_index, wchar_t *message, int32_t message_character_count);
 	/* multiplies the engine's own multiplier (it is not replaced) */
-	real (*damage_multiplier)(long damaging_player_index, long damaged_player_index);
+	real (*damage_multiplier)(int32_t damaging_player_index, int32_t damaged_player_index);
 	/* FALSE stops the player collecting items or ammunition */
-	boolean (*can_collect_items)(long player_index);
+	boolean (*can_collect_items)(int32_t player_index);
 };
 
 /* ---------- player controllers */
@@ -128,10 +128,10 @@ struct halo_player_controller
 	leave, and decide the actions the host sends for the controlled players */
 	void (*update)(void);
 	/* whether this machine controls the player by program */
-	boolean (*controls_player)(long player_index);
+	boolean (*controls_player)(int32_t player_index);
 	/* game_engine.c: a factor, 0 to 1, on how good a starting location is
 	for the player (a controller's own spawning policy); NULL is 1 */
-	real (*starting_location_rating)(long player_index, union real_point3d const *position);
+	real (*starting_location_rating)(int32_t player_index, union real_point3d const *position);
 };
 
 /* ---------- editors */
@@ -153,7 +153,7 @@ struct halo_editor
 	void (*initialize_for_new_map)(void);
 	void (*dispose_from_old_map)(void);
 	/* objects.c: an object made from a scenario placement */
-	void (*object_placed_from_scenario)(long object_index, struct scenario_object_datum *scenario_object);
+	void (*object_placed_from_scenario)(int32_t object_index, struct scenario_object_datum *scenario_object);
 	/* object_types.c: a structure BSP switched to, its objects placed */
 	void (*structure_bsp_reconnected)(void);
 	/* editor_stubs.c: what the editor shows over the view */
@@ -196,8 +196,8 @@ struct halo_extension
 /* ---------- prototypes/EXTENSION_DISPATCH.C */
 
 /* the registered extensions, in order (for logs) */
-long halo_extensions_count(void);
-struct halo_extension const *halo_extensions_get(long index);
+int32_t halo_extensions_count(void);
+struct halo_extension const *halo_extensions_get(int32_t index);
 
 void halo_extensions_objects_placed(void);
 void halo_extensions_dispose_from_old_map(void);
@@ -212,31 +212,31 @@ boolean halo_extensions_suppress_game_report(void);
 /* rulesets: the override calls return TRUE when the active ruleset handled
 the operation (its result in *result); FALSE leaves it to the engine */
 struct halo_ruleset const *halo_extensions_active_ruleset(void);
-void halo_extensions_filter_player_action(long player_index, struct player_action *action);
+void halo_extensions_filter_player_action(int32_t player_index, struct player_action *action);
 void halo_extensions_end_tick(void);
-boolean halo_extensions_player_killed(long killing_player_index, long dead_player_index);
+boolean halo_extensions_player_killed(int32_t killing_player_index, int32_t dead_player_index);
 boolean halo_extensions_should_end_game(boolean *result);
-boolean halo_extensions_should_spawn_player(long player_index, boolean *result);
-boolean halo_extensions_player_change_color(long player_index, union real_rgb_color *color);
-boolean halo_extensions_player_state_message(long player_index, wchar_t *message, long message_character_count,
+boolean halo_extensions_should_spawn_player(int32_t player_index, boolean *result);
+boolean halo_extensions_player_change_color(int32_t player_index, union real_rgb_color *color);
+boolean halo_extensions_player_state_message(int32_t player_index, wchar_t *message, int32_t message_character_count,
 	boolean *result);
-real halo_extensions_damage_multiplier(long damaging_player_index, long damaged_player_index);
-boolean halo_extensions_can_collect_items(long player_index);
+real halo_extensions_damage_multiplier(int32_t damaging_player_index, int32_t damaged_player_index);
+boolean halo_extensions_can_collect_items(int32_t player_index);
 boolean halo_extensions_suppress_network_state(void);
 
 /* Procedural geometry is additive, independent of editor ownership. */
 void halo_extensions_world_render(void);
 boolean halo_extensions_world_test_point(union real_point3d const *point);
-boolean halo_extensions_world_test_vector(unsigned long flags, union real_point3d const *point,
+boolean halo_extensions_world_test_vector(uint32_t flags, union real_point3d const *point,
 	union real_vector3d const *vector, real radius, struct collision_result *result);
 void halo_extensions_world_get_features(union real_point3d const *center, real radius,
 	real height, real width, struct collision_feature_list *features);
 
 /* player controllers */
 void halo_extensions_update_player_controllers(void);
-boolean halo_extensions_player_is_computer_controlled(long player_index);
+boolean halo_extensions_player_is_computer_controlled(int32_t player_index);
 /* the product of the controllers' factors, 0 to 1 */
-real halo_extensions_starting_location_rating(long player_index, union real_point3d const *position);
+real halo_extensions_starting_location_rating(int32_t player_index, union real_point3d const *position);
 
 /* editors */
 boolean halo_extensions_editor_active(void);
@@ -244,7 +244,7 @@ void halo_extensions_editor_update(real seconds);
 boolean halo_extensions_editor_director_camera(short local_player_index, void **camera_proc, boolean *reset);
 void halo_extensions_editor_initialize_for_new_map(void);
 void halo_extensions_editor_dispose_from_old_map(void);
-void halo_extensions_object_placed_from_scenario(long object_index, struct scenario_object_datum *scenario_object);
+void halo_extensions_object_placed_from_scenario(int32_t object_index, struct scenario_object_datum *scenario_object);
 void halo_extensions_structure_bsp_reconnected(void);
 void halo_extensions_editor_render(void);
 uint64_t halo_extensions_world_edit_revision(void);

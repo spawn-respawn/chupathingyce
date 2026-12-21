@@ -55,18 +55,18 @@ symbols in this file:
 
 /* ---------- prototypes */
 
-static unsigned long x_exp_y_mod_n(
-	unsigned long base,
-	unsigned long exponent,
-	unsigned long modulus);
-static unsigned long generate_diffie_hellman_public_key(
-	unsigned long p,
-	unsigned long x,
-	unsigned long g);
-static unsigned long generate_diffie_hellman_private_key(
-	unsigned long public_key,
-	unsigned long p,
-	unsigned long x);
+static uint32_t x_exp_y_mod_n(
+	uint32_t base,
+	uint32_t exponent,
+	uint32_t modulus);
+static uint32_t generate_diffie_hellman_public_key(
+	uint32_t p,
+	uint32_t x,
+	uint32_t g);
+static uint32_t generate_diffie_hellman_private_key(
+	uint32_t public_key,
+	uint32_t p,
+	uint32_t x);
 
 /* ---------- globals */
 
@@ -77,13 +77,13 @@ void generate_key_parameters(
 	struct public_key *x,
 	struct public_key *g)
 {
-	long i = 0;
-	long count = 2;
+	int32_t i = 0;
+	int32_t count = 2;
 
 	while (count)
 	{
-		unsigned long prime0;
-		unsigned long prime1;
+		uint32_t prime0;
+		uint32_t prime1;
 
 		do
 		{
@@ -117,14 +117,14 @@ void generate_public_key(
 	struct public_key const *g,
 	struct public_key *public_key)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < 2; i++)
 		public_key->dwords[i] = generate_diffie_hellman_public_key(p->dwords[i], x->dwords[i], g->dwords[i]);
 
 	error(
 		2,
-		"p= %8lX%8lX\nx= %8lX%8lX\ng= %8lX%8lX\npublic key= %8lX%8lX\n\n",
+		"p= %8X%8X\nx= %8X%8X\ng= %8X%8X\npublic key= %8X%8X\n\n",
 		p->dwords[0], p->dwords[1],
 		x->dwords[0], x->dwords[1],
 		g->dwords[0], g->dwords[1],
@@ -139,7 +139,7 @@ void generate_private_key(
 	struct public_key const *x,
 	struct public_key *private_key)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < 2; i++)
 	{
@@ -153,7 +153,7 @@ void generate_private_key(
 
 	error(
 		2,
-		"public_key= %8lX%8lX\np= %8lX%8lX\nx= %8lX%8lX\nprivate key= %8lX%8lX\n\n",
+		"public_key= %8X%8X\np= %8X%8X\nx= %8X%8X\nprivate key= %8X%8X\n\n",
 		public_key->dwords[0], public_key->dwords[1],
 		p->dwords[0], p->dwords[1],
 		x->dwords[0], x->dwords[1],
@@ -164,10 +164,10 @@ void generate_private_key(
 
 /* ---------- private code */
 
-static unsigned long x_exp_y_mod_n(
-	unsigned long base,
-	unsigned long exponent,
-	unsigned long modulus)
+static uint32_t x_exp_y_mod_n(
+	uint32_t base,
+	uint32_t exponent,
+	uint32_t modulus)
 {
 	struct qword_value s;
 	struct qword_value base_value;
@@ -196,13 +196,13 @@ static unsigned long x_exp_y_mod_n(
 		95,
 		s.qword <= 0xFFFFFFFF);
 
-	return (unsigned long)s.qword;
+	return (uint32_t)s.qword;
 }
 
-static unsigned long generate_diffie_hellman_public_key(
-	unsigned long p,
-	unsigned long x,
-	unsigned long g)
+static uint32_t generate_diffie_hellman_public_key(
+	uint32_t p,
+	uint32_t x,
+	uint32_t g)
 {
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\public_key_crypt.c", 112, p>2);
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\public_key_crypt.c", 113, x<(p-1));
@@ -211,10 +211,10 @@ static unsigned long generate_diffie_hellman_public_key(
 	return x_exp_y_mod_n(g, x, p);
 }
 
-static unsigned long generate_diffie_hellman_private_key(
-	unsigned long public_key,
-	unsigned long p,
-	unsigned long x)
+static uint32_t generate_diffie_hellman_private_key(
+	uint32_t public_key,
+	uint32_t p,
+	uint32_t x)
 {
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\public_key_crypt.c", 133, p>2);
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\public_key_crypt.c", 134, x<(p-1));

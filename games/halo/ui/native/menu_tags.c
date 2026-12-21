@@ -68,9 +68,9 @@ or Custom Edition map has (MCC's or Halo PC's own, a keyboard and a mouse).
 /* the platform layer's (port/linux/src) */
 void platform_log(char const *format, ...);
 char const *config_string(char const *name);
-int platform_display_resolutions(long *widths, long *heights, int maximum);
-int platform_display_native_size(long *width, long *height);
-int platform_window_sizes(long *widths, long *heights, int maximum);
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum);
+int platform_display_native_size(int32_t *width, int32_t *height);
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum);
 int platform_audio_device_names(char const **names, int maximum);
 
 /* the game's network server (this machine hosts: network_game_globals.c) */
@@ -83,8 +83,8 @@ boolean team_change_pause_offered(void);
 int config_boolean(char const *name);
 
 /* cache_files.c's (port) */
-void *cache_files_tag_instances(long *count);
-void cache_files_set_tag_instances(void *instances, long count);
+void *cache_files_tag_instances(int32_t *count);
+void cache_files_set_tag_instances(void *instances, int32_t count);
 /* (the desktop builds: ui.map's pictures made in a game map from its copy
 in the cache, ui_frame_make) */
 #if !defined(HALO_CONSOLE) && !defined(HALO_XBOX_CONSOLE)
@@ -92,15 +92,15 @@ in the cache, ui_frame_make) */
 #endif
 
 /* the game's (port) */
-char *tag_get_name(long tag_index);
-char const *ui_widget_event_handler_function_name(long function_index);
+char *tag_get_name(int32_t tag_index);
+char const *ui_widget_event_handler_function_name(int32_t function_index);
 
 void menu_tags_loaded(char const *map_name);
 void menu_tags_unloaded(void);
 char const *pc_menus_root_name(void);
-char const *pc_menu_function_name(long function_index);
-char const *pc_menu_game_data_input_name(long function_index);
-boolean pc_menu_tag(long tag_index);
+char const *pc_menu_function_name(int32_t function_index);
+char const *pc_menu_game_data_input_name(int32_t function_index);
+boolean pc_menu_tag(int32_t tag_index);
 boolean pc_menu_frame_placement(struct bitmap_data const *bitmap, short *x, short *y, short *width, short *height,
 	short *texel_y);
 
@@ -193,7 +193,7 @@ typedef char verify_cache_file_tag_instance_size[
 /* the widget definition, as ui_widget.c has it */
 struct ui_widget_event_handler_reference
 {
-	long flags;
+	int32_t flags;
 	short event_type;
 	short function;
 	struct tag_reference widget_tag;
@@ -205,7 +205,7 @@ struct ui_widget_child_reference
 {
 	struct tag_reference widget_tag;
 	char name[32];
-	long flags;
+	int32_t flags;
 	short custom_controller_index;
 	short vertical_offset;
 	short horizontal_offset;
@@ -216,7 +216,7 @@ struct ui_widget_conditional_reference
 {
 	struct tag_reference widget_tag;
 	char name[32];
-	long flags;
+	int32_t flags;
 	short custom_controller_index;
 	byte unknown036[0x50 - 0x36];
 };
@@ -239,9 +239,9 @@ struct ui_widget_definition
 	short controller_index;
 	char name[32];
 	rectangle2d bounds;
-	long flags;
-	long milliseconds_to_auto_close;
-	long auto_close_fade_time;
+	int32_t flags;
+	int32_t milliseconds_to_auto_close;
+	int32_t auto_close_fade_time;
 	struct tag_reference background_bitmap;
 	struct tag_block game_data_inputs;
 	struct tag_block event_handlers;
@@ -257,7 +257,7 @@ struct ui_widget_definition
 	short horizontal_offset;
 	short vertical_offset;
 	byte unknown134[0x150 - 0x134];
-	long list_flags;
+	int32_t list_flags;
 	struct tag_reference list_header_bitmap;
 	struct tag_reference list_footer_bitmap;
 	rectangle2d list_header_bounds;
@@ -302,9 +302,9 @@ struct menu_frame_placement
 /* a spinner bound to a setting (menu_functions.c) */
 struct pc_menu_setting
 {
-	long definition_index;
+	int32_t definition_index;
 	char const *setting;
-	long value_count;
+	int32_t value_count;
 	char const *values[MAXIMUM_STRINGS];
 	short loaded_index;
 };
@@ -426,27 +426,27 @@ static char const *const port_game_data_input_names[] =
 
 struct menu_block_range
 {
-	unsigned long start;
-	unsigned long end;
+	uint32_t start;
+	uint32_t end;
 };
 
 static struct
 {
 	/* what is let go when the map unloads */
 	void **blocks;
-	long block_count;
+	int32_t block_count;
 	/* where they are (as tags address them) and how large, sorted by
 	where once pc_menu_owns asks (sorted_count of them) */
 	struct menu_block_range *ranges;
-	long sorted_count;
+	int32_t sorted_count;
 	struct bitmap_data **bitmaps;
-	long bitmap_count;
+	int32_t bitmap_count;
 	struct menu_frame_placement *placements;
-	long placement_count;
+	int32_t placement_count;
 	struct cache_file_tag_instance *original_instances;
-	long original_count;
+	int32_t original_count;
 	struct pc_menu_setting *settings;
-	long setting_count;
+	int32_t setting_count;
 	boolean loaded;
 	/* the Xbox's menus: only the pause menu's buttons added (pause_patch_xbox) */
 	boolean pause_buttons;
@@ -457,8 +457,8 @@ static struct
 	/* System Link's list, which ends with a DIRECT IP row, and the screen
 	that row opens (system_link_direct_ip_patch) */
 	boolean system_link_direct_ip;
-	long system_link_list;
-	long system_link_direct_ip_screen;
+	int32_t system_link_list;
+	int32_t system_link_direct_ip_screen;
 #endif
 	char root[300];
 #ifdef HALO_64BIT
@@ -472,16 +472,16 @@ static struct
 static struct
 {
 	struct halo_menus const *menus;
-	long first_index;
-	long first_salt;
-	long next;
+	int32_t first_index;
+	int32_t first_salt;
+	int32_t next;
 	/* each widget's, bitmap's and string list's tag index, and each
 	widget's own text's and strings' (NONE: none) */
-	long *widget_tags;
-	long *bitmap_tags;
-	long *strings_tags;
-	long *text_tags;
-	long *spinner_tags;
+	int32_t *widget_tags;
+	int32_t *bitmap_tags;
+	int32_t *strings_tags;
+	int32_t *text_tags;
+	int32_t *spinner_tags;
 	boolean failed;
 	/* a game map's build (the pause menu's SETTINGS): what the map has not
 	got is none, not a failure */
@@ -512,12 +512,12 @@ checksum (the Xbox's cache file header) */
 #define UI_MAP_HEADER_CHECKSUM_OFFSET 0x64
 static struct
 {
-	unsigned long checksum;
-	long count;
+	uint32_t checksum;
+	int32_t count;
 	struct ui_frame
 	{
 		char map[UI_FRAME_NAME_SIZE];
-		long index;
+		int32_t index;
 		struct bitmap_data bitmap;
 	} frames[MAXIMUM_UI_FRAMES];
 } ui_frames;
@@ -526,7 +526,7 @@ static struct
 /* ---------- private code */
 
 /* (the game's allocator, which malloc and free are here: cseries.h) */
-static void *allocate(long size)
+static void *allocate(int32_t size)
 {
 	void *block = malloc(size > 0 ? size : 1);
 
@@ -558,23 +558,23 @@ static void *allocate(long size)
 			return NULL;
 		}
 		menu_tags.ranges = ranges;
-		ranges[menu_tags.block_count].start = (unsigned long)XBOX_ADDRESS(block);
-		ranges[menu_tags.block_count].end = ranges[menu_tags.block_count].start + (unsigned long)(size > 0 ? size : 1);
+		ranges[menu_tags.block_count].start = (uint32_t)XBOX_ADDRESS(block);
+		ranges[menu_tags.block_count].end = ranges[menu_tags.block_count].start + (uint32_t)(size > 0 ? size : 1);
 	}
 	menu_tags.blocks[menu_tags.block_count++] = block;
 	return block;
 }
 
-static void problem(char const *file, long line, char const *message, char const *detail)
+static void problem(char const *file, int32_t line, char const *message, char const *detail)
 {
 	if (!build.failed)
 		halo_menus_log(file, line, message, detail);
 	build.failed = TRUE;
 }
 
-static long name_index(char const *name, char const *const *names, long count)
+static int32_t name_index(char const *name, char const *const *names, int32_t count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; name && index < count; index++)
 	{
@@ -585,20 +585,20 @@ static long name_index(char const *name, char const *const *names, long count)
 }
 
 /* the bits of the space-separated names */
-static long flags_parse(char const *text, char const *const *names, long count, char const *file, long line)
+static int32_t flags_parse(char const *text, char const *const *names, int32_t count, char const *file, int32_t line)
 {
-	long flags = 0;
+	int32_t flags = 0;
 
 	while (text && *text)
 	{
 		char word[64];
-		long length, bit;
+		int32_t length, bit;
 
 		text += strspn(text, " \t\r\n");
-		length = (long)strcspn(text, " \t\r\n");
+		length = (int32_t)strcspn(text, " \t\r\n");
 		if (!length)
 			break;
-		if (length >= (long)sizeof(word))
+		if (length >= (int32_t)sizeof(word))
 			length = sizeof(word) - 1;
 		memcpy(word, text, length);
 		word[length] = 0;
@@ -612,7 +612,7 @@ static long flags_parse(char const *text, char const *const *names, long count, 
 	return flags;
 }
 
-static void reference_clear(struct tag_reference *reference, long group_tag)
+static void reference_clear(struct tag_reference *reference, int32_t group_tag)
 {
 	reference->group_tag = group_tag;
 #ifdef HALO_64BIT
@@ -626,7 +626,7 @@ static void reference_clear(struct tag_reference *reference, long group_tag)
 	reference->index = NONE;
 }
 
-static void reference_set(struct tag_reference *reference, long group_tag, long tag_index)
+static void reference_set(struct tag_reference *reference, int32_t group_tag, int32_t tag_index)
 {
 	if (tag_index == NONE)
 	{
@@ -635,13 +635,13 @@ static void reference_set(struct tag_reference *reference, long group_tag, long 
 	}
 	reference->group_tag = group_tag;
 	reference->name = XBOX_ADDRESS(tag_get_name(tag_index));
-	reference->name_length = (long)strlen(xbox_pointer(reference->name));
+	reference->name_length = (int32_t)strlen(xbox_pointer(reference->name));
 	reference->index = tag_index;
 }
 
-static long find(char const *name, long count, char const *(*name_of)(long))
+static int32_t find(char const *name, int32_t count, char const *(*name_of)(int32_t))
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; name && index < count; index++)
 	{
@@ -651,18 +651,18 @@ static long find(char const *name, long count, char const *(*name_of)(long))
 	return NONE;
 }
 
-static char const *widget_name(long index) { return build.menus->widgets[index].name; }
-static char const *bitmap_name(long index) { return build.menus->bitmaps[index].name; }
-static char const *strings_name(long index) { return build.menus->string_lists[index].name; }
+static char const *widget_name(int32_t index) { return build.menus->widgets[index].name; }
+static char const *bitmap_name(int32_t index) { return build.menus->bitmaps[index].name; }
+static char const *strings_name(int32_t index) { return build.menus->string_lists[index].name; }
 
-static long widget_named(char const *name)
+static int32_t widget_named(char const *name)
 {
 	return find(name, build.menus->widget_count, widget_name);
 }
 
-static long map_tag(long group_tag, char const *name, char const *file, long line)
+static int32_t map_tag(int32_t group_tag, char const *name, char const *file, int32_t line)
 {
-	long index = tag_loaded(group_tag, name);
+	int32_t index = tag_loaded(group_tag, name);
 
 	/* (a game map has few of ui.map's: those are none) */
 	if (index == NONE && !build.game_map)
@@ -671,9 +671,9 @@ static long map_tag(long group_tag, char const *name, char const *file, long lin
 }
 
 /* a tag: the map's by its path (with a backslash), else one of ours */
-static long tag_named(long group_tag, char const *name, char const *file, long line)
+static int32_t tag_named(int32_t group_tag, char const *name, char const *file, int32_t line)
 {
-	long index = NONE;
+	int32_t index = NONE;
 
 	if (strchr(name, '\\'))
 		return map_tag(group_tag, name, file, line);
@@ -705,10 +705,10 @@ static boolean unwired(char const *name)
 	return !strncmp(name, "unwired ", 8);
 }
 
-static long function_index(char const *name, char const *file, long line)
+static int32_t function_index(char const *name, char const *file, int32_t line)
 {
 	char const *function_name;
-	long index;
+	int32_t index;
 
 	if (unwired(name))
 		name = "unwired";
@@ -724,9 +724,9 @@ static long function_index(char const *name, char const *file, long line)
 	return NONE;
 }
 
-static long game_data_input_index(char const *name, char const *file, long line)
+static int32_t game_data_input_index(char const *name, char const *file, int32_t line)
 {
-	long index;
+	int32_t index;
 
 	if (unwired(name))
 		name = "unwired";
@@ -741,7 +741,7 @@ static long game_data_input_index(char const *name, char const *file, long line)
 	return NONE;
 }
 
-static long hex_digit(char character)
+static int32_t hex_digit(char character)
 {
 	if (character >= '0' && character <= '9')
 		return character - '0';
@@ -755,15 +755,15 @@ static long hex_digit(char character)
 /* "#RRGGBB" or "#AARRGGBB" */
 static boolean parse_color(char const *text, real_argb_color *color)
 {
-	long length = text ? (long)strlen(text) : 0;
-	long components[4] = { 255, 0, 0, 0 };
-	long index;
+	int32_t length = text ? (int32_t)strlen(text) : 0;
+	int32_t components[4] = { 255, 0, 0, 0 };
+	int32_t index;
 
 	if ((length != 7 && length != 9) || text[0] != '#')
 		return FALSE;
 	for (index = 0; index < (length - 1) / 2; index++)
 	{
-		long high = hex_digit(text[1 + 2 * index]), low = hex_digit(text[2 + 2 * index]);
+		int32_t high = hex_digit(text[1 + 2 * index]), low = hex_digit(text[2 + 2 * index]);
 
 		if (high == NONE || low == NONE)
 			return FALSE;
@@ -777,12 +777,12 @@ static boolean parse_color(char const *text, real_argb_color *color)
 }
 
 /* "top left bottom right" */
-static void parse_bounds(char const *text, rectangle2d *bounds, char const *file, long line)
+static void parse_bounds(char const *text, rectangle2d *bounds, char const *file, int32_t line)
 {
-	long top, left, bottom, right;
+	int32_t top, left, bottom, right;
 	char extra;
 
-	if (text && sscanf(text, "%ld %ld %ld %ld %c", &top, &left, &bottom, &right, &extra) == 4)
+	if (text && sscanf(text, "%d %d %d %d %c", &top, &left, &bottom, &right, &extra) == 4)
 	{
 		bounds->y0 = (short)top;
 		bounds->x0 = (short)left;
@@ -796,11 +796,11 @@ static void parse_bounds(char const *text, rectangle2d *bounds, char const *file
 }
 
 /* a 'ustr' of the strings */
-static void *string_list_build(char const *const *strings, long count)
+static void *string_list_build(char const *const *strings, int32_t count)
 {
 	struct string_list *list = allocate(sizeof(struct string_list));
 	struct string_list_entry *entries = allocate(count * sizeof(struct string_list_entry));
-	long index;
+	int32_t index;
 
 	if (!list || !entries)
 		return list;
@@ -808,27 +808,27 @@ static void *string_list_build(char const *const *strings, long count)
 	list->strings.address = XBOX_ADDRESS(entries);
 	for (index = 0; index < count; index++)
 	{
-		long length = (long)strlen(strings[index]);
+		int32_t length = (int32_t)strlen(strings[index]);
 		unsigned short *characters = allocate((length * 2 + 2) * sizeof(unsigned short));
-		long written;
+		int32_t written;
 
 		if (!characters)
 			return list;
 		written = halo_menus_utf16(strings[index], characters, length * 2 + 2);
-		entries[index].string.size = written * (long)sizeof(unsigned short);
+		entries[index].string.size = written * (int32_t)sizeof(unsigned short);
 		entries[index].string.address = XBOX_ADDRESS(characters);
 	}
 	return list;
 }
 
 /* the "|"-separated pieces of text, copied (at most MAXIMUM_STRINGS) */
-static long split(char const *text, char const **pieces)
+static int32_t split(char const *text, char const **pieces)
 {
-	long count = 0;
+	int32_t count = 0;
 
 	while (text && count < MAXIMUM_STRINGS)
 	{
-		long length = (long)strcspn(text, "|");
+		int32_t length = (int32_t)strcspn(text, "|");
 		char *piece = allocate(length + 1);
 
 		if (!piece)
@@ -848,11 +848,11 @@ sizes are the display's (sdl_platform.c), shown "1920 x 1080" and set
 window sizes that fit it in place of Window Size's own; Audio Setup's
 Output Device has the system's outputs after its own (DEFAULT), by name
 (dsound_sdl.c) */
-static long spinner_split(struct halo_menu_widget const *widget, boolean values, char const **pieces)
+static int32_t spinner_split(struct halo_menu_widget const *widget, boolean values, char const **pieces)
 {
-	long count = split(values ? widget->values : widget->strings, pieces);
-	long widths[MAXIMUM_STRINGS], heights[MAXIMUM_STRINGS];
-	long added, index;
+	int32_t count = split(values ? widget->values : widget->strings, pieces);
+	int32_t widths[MAXIMUM_STRINGS], heights[MAXIMUM_STRINGS];
+	int32_t added, index;
 
 #ifdef HALO_PORT_MODERN_LIGHTING
 	/* (Video Setup's RAY TRACING rows while bgfx draws: one choice,
@@ -861,7 +861,7 @@ static long spinner_split(struct halo_menu_widget const *widget, boolean values,
 	if (widget->setting && halo_ml_setting_unavailable(widget->setting))
 	{
 		char const *own = values ? config_string(widget->setting) : "UNAVAILABLE";
-		char *piece = allocate((long)strlen(own) + 1);
+		char *piece = allocate((int32_t)strlen(own) + 1);
 
 		if (!piece)
 			return count;
@@ -877,7 +877,7 @@ static long spinner_split(struct halo_menu_widget const *widget, boolean values,
 		added = platform_audio_device_names(names, (int)(MAXIMUM_STRINGS - count));
 		for (index = 0; index < added; index++)
 		{
-			char *piece = allocate((long)strlen(names[index]) + 4);
+			char *piece = allocate((int32_t)strlen(names[index]) + 4);
 
 			if (!piece)
 				break;
@@ -895,13 +895,13 @@ static long spinner_split(struct halo_menu_widget const *widget, boolean values,
 		/* (NATIVE shown as the display's own size, as the sizes after it
 		are, so a display larger than they are shows as larger; the
 		spinner has no room for both) */
-		long native_width, native_height;
+		int32_t native_width, native_height;
 		char *native;
 
 		if (!values && count >= 1 && platform_display_native_size(&native_width, &native_height) &&
 			(native = allocate(32)) != NULL)
 		{
-			snprintf(native, 32, "%ld x %ld", native_width, native_height);
+			snprintf(native, 32, "%d x %d", native_width, native_height);
 			pieces[0] = native;
 		}
 #endif
@@ -920,8 +920,8 @@ static long spinner_split(struct halo_menu_widget const *widget, boolean values,
 		char text[32];
 		char *piece;
 
-		snprintf(text, sizeof(text), values ? "%ldx%ld" : "%ld x %ld", widths[index], heights[index]);
-		piece = allocate((long)strlen(text) + 1);
+		snprintf(text, sizeof(text), values ? "%dx%d" : "%d x %d", widths[index], heights[index]);
+		piece = allocate((int32_t)strlen(text) + 1);
 		if (!piece)
 			break;
 		strcpy(piece, text);
@@ -956,13 +956,13 @@ static void frame_placement_add(struct bitmap_data const *bitmap, struct halo_me
 #ifdef UI_FRAMES_FROM_CACHE
 /* size bytes at offset of ui.map's copy in the cache, if it is still the
 ui.map of that checksum, and they are all in it */
-static boolean ui_map_read(unsigned long checksum, long offset, long size, void *buffer)
+static boolean ui_map_read(uint32_t checksum, int32_t offset, int32_t size, void *buffer)
 {
 	byte header[UI_MAP_HEADER_SIZE];
 	HANDLE file = CreateFileA(UI_MAP_CACHE_FILE, GENERIC_READ, FILE_SHARE_READ, NULL,
 		OPEN_EXISTING, 0, NULL);
-	unsigned long bytes_read = 0, header_checksum;
-	long length;
+	uint32_t bytes_read = 0, header_checksum;
+	int32_t length;
 	boolean result = FALSE;
 
 	if (file == INVALID_HANDLE_VALUE)
@@ -975,7 +975,7 @@ static boolean ui_map_read(unsigned long checksum, long offset, long size, void 
 		if (!strcmp((char const *)header + UI_MAP_HEADER_NAME_OFFSET, "ui") && header_checksum == checksum &&
 			offset >= UI_MAP_HEADER_SIZE && size > 0 && length > 0 && offset <= length - size &&
 			SetFilePointer(file, offset, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
-			ReadFile(file, buffer, (unsigned long)size, &bytes_read, NULL) && bytes_read == (unsigned long)size)
+			ReadFile(file, buffer, (uint32_t)size, &bytes_read, NULL) && bytes_read == (uint32_t)size)
 		{
 			result = TRUE;
 		}
@@ -988,7 +988,7 @@ static boolean ui_map_read(unsigned long checksum, long offset, long size, void 
 game maps' builds (ui_frame_make) */
 static void ui_frame_note(struct halo_menu_frame const *data, struct bitmap_data const *bitmap)
 {
-	long index;
+	int32_t index;
 
 	if (strlen(data->map) >= UI_FRAME_NAME_SIZE)
 		return;
@@ -1010,10 +1010,10 @@ a texture of its own from ui.map's copy in the cache, as the main menu's
 build found it. Only a 2D picture of DXT blocks (ui.map's pictures are),
 which are stored as they are drawn; its fields are the cache's (ui.map's
 own data), so they are checked. FALSE if it can't be: drawn blank */
-static boolean ui_frame_make(struct bitmap_data *bitmap, struct halo_menu_frame const *data, long tag_index)
+static boolean ui_frame_make(struct bitmap_data *bitmap, struct halo_menu_frame const *data, int32_t tag_index)
 {
 	struct ui_frame const *frame = NULL;
-	long index, size;
+	int32_t index, size;
 	void *pixels;
 
 	for (index = 0; index < ui_frames.count && !frame; index++)
@@ -1071,12 +1071,12 @@ static boolean ui_frame_make(struct bitmap_data *bitmap, struct halo_menu_frame 
 }
 #endif
 
-static void *bitmap_build(struct halo_menu_bitmap const *source, long tag_index)
+static void *bitmap_build(struct halo_menu_bitmap const *source, int32_t tag_index)
 {
 	struct bitmap_group *group = allocate(sizeof(struct bitmap_group));
 	struct bitmap_group_sequence *sequence = allocate(sizeof(struct bitmap_group_sequence));
 	struct bitmap_data *bitmaps = allocate(source->frame_count * sizeof(struct bitmap_data));
-	long frame;
+	int32_t frame;
 
 	if (build.failed)
 		return group;
@@ -1096,7 +1096,7 @@ static void *bitmap_build(struct halo_menu_bitmap const *source, long tag_index)
 		struct halo_menu_frame const *data = &build.menus->frames[source->first_frame + frame];
 		struct bitmap_data *bitmap = &bitmaps[frame];
 		char const *png = data->png;
-		long width = data->width, height = data->height;
+		int32_t width = data->width, height = data->height;
 
 		/* (a frame of the map's: a copy of its bitmap, which the texture cache
 		loads from the map as its own; in a game map, one made from ui.map's
@@ -1127,7 +1127,7 @@ static void *bitmap_build(struct halo_menu_bitmap const *source, long tag_index)
 		}
 		if (map_frame)
 		{
-			long group_index = map_tag(BITMAP_GROUP_TAG, data->map, source->file, source->line);
+			int32_t group_index = map_tag(BITMAP_GROUP_TAG, data->map, source->file, source->line);
 			struct bitmap_group *group_source;
 
 			if (group_index == NONE)
@@ -1182,12 +1182,12 @@ static void *bitmap_build(struct halo_menu_bitmap const *source, long tag_index)
 }
 
 /* adds a conditional widget to the definition, if it has not got it */
-static void conditional_add(struct ui_widget_definition *definition, long tag_index, long flags)
+static void conditional_add(struct ui_widget_definition *definition, int32_t tag_index, int32_t flags)
 {
 	struct ui_widget_conditional_reference *conditionals =
 		XBOX_POINTER(struct ui_widget_conditional_reference, definition->conditional_widgets.address);
 	struct ui_widget_conditional_reference *grown;
-	long count = definition->conditional_widgets.count, index;
+	int32_t count = definition->conditional_widgets.count, index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -1207,10 +1207,10 @@ static void conditional_add(struct ui_widget_definition *definition, long tag_in
 }
 
 static void handler_build(struct ui_widget_event_handler_reference *handler, struct halo_menu_handler const *source,
-	long event_type, struct ui_widget_definition *definition)
+	int32_t event_type, struct ui_widget_definition *definition)
 {
 	char const *targets[5];
-	long target_count = 0;
+	int32_t target_count = 0;
 
 	handler->event_type = (short)event_type;
 	reference_clear(&handler->widget_tag, UI_WIDGET_DEFINITION_TAG);
@@ -1273,7 +1273,7 @@ static void handler_build(struct ui_widget_event_handler_reference *handler, str
 		targets[target_count++] = source->widget;
 	if (target_count > 1)
 	{
-		long index;
+		int32_t index;
 
 		/* (several flags may share the one widget) */
 		for (index = 1; index < target_count; index++)
@@ -1299,7 +1299,7 @@ static void handler_build(struct ui_widget_event_handler_reference *handler, str
 	}
 }
 
-static void setting_add(struct halo_menu_widget const *source, long definition_index)
+static void setting_add(struct halo_menu_widget const *source, int32_t definition_index)
 {
 	struct pc_menu_setting *setting;
 
@@ -1313,7 +1313,7 @@ static void setting_add(struct halo_menu_widget const *source, long definition_i
 }
 
 /* a font: large, small, terminal, or the map's by its path */
-static long font_tag(char const *font, char const *file, long line)
+static int32_t font_tag(char const *font, char const *file, int32_t line)
 {
 	char const *path = !strcmp(font, "large") ? "ui\\large_ui" :
 		!strcmp(font, "small") ? "ui\\small_ui" :
@@ -1346,13 +1346,13 @@ boolean pc_menu_setup_shown(void)
 	return !setup_left_out;
 }
 
-static void *widget_build(long widget_index)
+static void *widget_build(int32_t widget_index)
 {
 	struct halo_menus const *menus = build.menus;
 	struct halo_menu_widget const *source = &menus->widgets[widget_index];
 	struct ui_widget_definition *definition = allocate(sizeof(struct ui_widget_definition));
 	char const *leaf = strrchr(source->name, '/') ? strrchr(source->name, '/') + 1 : source->name;
-	long child, handler, input, conditional, replace, count;
+	int32_t child, handler, input, conditional, replace, count;
 
 	if (!definition)
 		return NULL;
@@ -1360,7 +1360,7 @@ static void *widget_build(long widget_index)
 	definition->type = _widget_type_container;
 	if (source->type)
 	{
-		long type = name_index(source->type, widget_type_names, NUMBEROF(widget_type_names));
+		int32_t type = name_index(source->type, widget_type_names, NUMBEROF(widget_type_names));
 
 		if (type == NONE)
 			problem(source->file, source->line, "there is no widget type", source->type);
@@ -1424,7 +1424,7 @@ static void *widget_build(long widget_index)
 			replace = menus->replaces[replace].next)
 		{
 			struct halo_menu_replace const *item = &menus->replaces[replace];
-			long function = item->function ? name_index(item->function, replace_names, NUMBEROF(replace_names)) : 0;
+			int32_t function = item->function ? name_index(item->function, replace_names, NUMBEROF(replace_names)) : 0;
 
 			if (function == NONE)
 				problem(item->file, item->line, "a replace function is none or controller:", item->function);
@@ -1467,7 +1467,7 @@ static void *widget_build(long widget_index)
 		reference_set(&definition->text_font, FONT_TAG, font_tag(source->font, source->file, source->line));
 	if (source->align)
 	{
-		long align = name_index(source->align, align_names, NUMBEROF(align_names));
+		int32_t align = name_index(source->align, align_names, NUMBEROF(align_names));
 
 		if (align == NONE)
 			problem(source->file, source->line, "align is \"left\", \"right\" or \"center\":", source->align);
@@ -1528,19 +1528,19 @@ static void *widget_build(long widget_index)
 		/* (in a column list, the row after one left out takes its place, so
 		that no gap is left: ADVANCED SETUP's, ABOUT moving up into it; NONE
 		while there is no place to take) */
-		long left_out_top = NONE;
+		int32_t left_out_top = NONE;
 
 		definition->child_widgets.count = count;
 		definition->child_widgets.address = XBOX_ADDRESS(children);
 		for (count = 0, child = source->first_child; children && child != HALO_MENU_NONE; child = menus->children[child].next)
 		{
 			struct halo_menu_child const *entry = &menus->children[child];
-			long tag_index;
+			int32_t tag_index;
 			char const *name, *child_leaf;
 
 			if (child_left_out(entry))
 			{
-				long left = entry->nested != HALO_MENU_NONE ? entry->nested : widget_named(entry->widget);
+				int32_t left = entry->nested != HALO_MENU_NONE ? entry->nested : widget_named(entry->widget);
 
 				if (definition->type == _widget_type_column_list && left != NONE)
 					left_out_top = menus->widgets[left].top + entry->y;
@@ -1557,7 +1557,7 @@ static void *widget_build(long widget_index)
 			children[count].vertical_offset = (short)entry->y;
 			if (left_out_top != NONE)
 			{
-				long kept = entry->nested != HALO_MENU_NONE ? entry->nested : widget_named(name);
+				int32_t kept = entry->nested != HALO_MENU_NONE ? entry->nested : widget_named(name);
 
 				if (kept != NONE)
 					children[count].vertical_offset = (short)(left_out_top - menus->widgets[kept].top);
@@ -1587,7 +1587,7 @@ static void *widget_build(long widget_index)
 		count++;
 	if (count)
 	{
-		long total = 0;
+		int32_t total = 0;
 
 		/* (count the events) */
 		for (handler = source->first_handler; handler != HALO_MENU_NONE; handler = menus->handlers[handler].next)
@@ -1596,10 +1596,10 @@ static void *widget_build(long widget_index)
 
 			while (text && *text)
 			{
-				long length;
+				int32_t length;
 
 				text += strspn(text, " \t\r\n");
-				length = (long)strcspn(text, " \t\r\n");
+				length = (int32_t)strcspn(text, " \t\r\n");
 				if (!length)
 					break;
 				total++;
@@ -1621,13 +1621,13 @@ static void *widget_build(long widget_index)
 				while (text && *text)
 				{
 					char word[64];
-					long length, event;
+					int32_t length, event;
 
 					text += strspn(text, " \t\r\n");
-					length = (long)strcspn(text, " \t\r\n");
+					length = (int32_t)strcspn(text, " \t\r\n");
 					if (!length)
 						break;
-					if (length >= (long)sizeof(word))
+					if (length >= (int32_t)sizeof(word))
 						length = sizeof(word) - 1;
 					memcpy(word, text, length);
 					word[length] = 0;
@@ -1644,9 +1644,9 @@ static void *widget_build(long widget_index)
 }
 
 /* the tag table with count more entries, the existing ones as they are */
-static struct cache_file_tag_instance *instances_grow(long count, long *first_index, long *first_salt)
+static struct cache_file_tag_instance *instances_grow(int32_t count, int32_t *first_index, int32_t *first_salt)
 {
-	long existing, index, salt = 0;
+	int32_t existing, index, salt = 0;
 	struct cache_file_tag_instance *instances = cache_files_tag_instances(&existing);
 	struct cache_file_tag_instance *grown;
 
@@ -1657,7 +1657,7 @@ static struct cache_file_tag_instance *instances_grow(long count, long *first_in
 	as it loaded, cache_files.c, and is again) */
 	if (existing < 0 || count < 0 || existing > UNSIGNED_SHORT_MAX - count)
 	{
-		platform_log("menus: %ld tags and the map's %ld are too many for a tag table", count, existing);
+		platform_log("menus: %d tags and the map's %d are too many for a tag table", count, existing);
 		return NULL;
 	}
 	grown = allocate((existing + count) * sizeof(*grown));
@@ -1666,7 +1666,7 @@ static struct cache_file_tag_instance *instances_grow(long count, long *first_in
 	memcpy(grown, instances, existing * sizeof(*grown));
 	for (index = 0; index < existing; index++)
 	{
-		long instance_salt = (unsigned long)instances[index].tag_index >> 16;
+		int32_t instance_salt = (uint32_t)instances[index].tag_index >> 16;
 
 		if (instance_salt > salt)
 			salt = instance_salt;
@@ -1678,19 +1678,19 @@ static struct cache_file_tag_instance *instances_grow(long count, long *first_in
 	return grown;
 }
 
-static long next_tag(void)
+static int32_t next_tag(void)
 {
-	long tag_index = ((build.first_salt + build.next) << 16) | (build.first_index + build.next);
+	int32_t tag_index = ((build.first_salt + build.next) << 16) | (build.first_index + build.next);
 
 	build.next++;
 	return tag_index;
 }
 
-static void instance_set(struct cache_file_tag_instance *instances, long group_tag, long tag_index, char const *name,
+static void instance_set(struct cache_file_tag_instance *instances, int32_t group_tag, int32_t tag_index, char const *name,
 	char const *suffix, void *definition)
 {
 	struct cache_file_tag_instance *instance = &instances[DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index)];
-	char *copy = allocate((long)strlen(PC_MENU_TAG_PREFIX) + (long)strlen(name) + (long)strlen(suffix) + 1);
+	char *copy = allocate((int32_t)strlen(PC_MENU_TAG_PREFIX) + (int32_t)strlen(name) + (int32_t)strlen(suffix) + 1);
 
 	if (copy)
 	{
@@ -1728,16 +1728,16 @@ static void instance_set(struct cache_file_tag_instance *instances, long group_t
 
 /* the pause menus' DELTA's text (its string list's tag), for the count
 of what waits in the Guide (guide_pause_label); NONE in a map without it */
-static long pause_guide_label = NONE;
+static int32_t pause_guide_label = NONE;
 
-long pc_menu_pause_guide_label(void)
+int32_t pc_menu_pause_guide_label(void)
 {
 	return pause_guide_label;
 }
 
 static void menu_tags_release(void)
 {
-	long index;
+	int32_t index;
 
 	pause_guide_label = NONE;
 	for (index = 0; index < menu_tags.bitmap_count; index++)
@@ -1801,9 +1801,9 @@ enum
 
 static short menus_chosen(void);
 
-static long ui_function_named(char const *name)
+static int32_t ui_function_named(char const *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < 512; index++)
 	{
@@ -1817,7 +1817,7 @@ static long ui_function_named(char const *name)
 	return NONE;
 }
 
-static boolean tag_name_ends(long tag_index, char const *end)
+static boolean tag_name_ends(int32_t tag_index, char const *end)
 {
 	char const *name = tag_index == NONE ? NULL : tag_get_name(tag_index);
 	size_t length = name ? strlen(name) : 0, end_length = strlen(end);
@@ -1826,10 +1826,10 @@ static boolean tag_name_ends(long tag_index, char const *end)
 }
 
 /* the index of the list's button whose tag's name ends so, else NONE */
-static long pause_button_named(struct ui_widget_definition const *list, char const *end)
+static int32_t pause_button_named(struct ui_widget_definition const *list, char const *end)
 {
 	struct ui_widget_child_reference const *children = xbox_pointer(list->child_widgets.address);
-	long child;
+	int32_t child;
 
 	for (child = 0; child < list->child_widgets.count; child++)
 	{
@@ -1841,16 +1841,16 @@ static long pause_button_named(struct ui_widget_definition const *list, char con
 
 /* the index of the list's button that runs the function (LEAVE GAME's),
 else NONE */
-static long pause_quit_button(struct ui_widget_definition const *list, long quit_function)
+static int32_t pause_quit_button(struct ui_widget_definition const *list, int32_t quit_function)
 {
 	struct ui_widget_child_reference const *children = xbox_pointer(list->child_widgets.address);
-	long child;
+	int32_t child;
 
 	for (child = 0; child < list->child_widgets.count; child++)
 	{
 		struct ui_widget_definition const *button;
 		struct ui_widget_event_handler_reference const *handlers;
-		long handler;
+		int32_t handler;
 
 		if (children[child].widget_tag.index == NONE)
 			continue;
@@ -1872,12 +1872,12 @@ static long pause_quit_button(struct ui_widget_definition const *list, long quit
 events (its A and Start) running the function and opening the widget (if
 not NONE), or closing the menu (close) */
 static void *pause_button(struct cache_file_tag_instance *instances, struct ui_widget_definition const *model,
-	char const *name, char const *text, long function, long widget_tag, boolean close)
+	char const *name, char const *text, int32_t function, int32_t widget_tag, boolean close)
 {
 	struct ui_widget_definition *button = allocate(sizeof(*button));
 	struct ui_widget_event_handler_reference *handlers =
 		allocate(model->event_handlers.count * sizeof(struct ui_widget_event_handler_reference));
-	long text_tag = next_tag(), handler;
+	int32_t text_tag = next_tag(), handler;
 
 	if (!button || !handlers)
 		return NULL;
@@ -1986,16 +1986,16 @@ unsigned char pc_menu_split_players(void);
 REVERT TO SAVED and RESTART LEVEL, one player's or two players' (split
 screen's coop_ ones). Each opens its confirmation, whose OK runs "pause game
 restart at checkpoint" or "pause game restart level" */
-static boolean pause_row_restarts(long button_tag)
+static boolean pause_row_restarts(int32_t button_tag)
 {
 	static char const *const rows[] = { "\\restart_at_save_point_button", "\\restart_level_button",
 		"\\coop_restart_at_save_point_button", "\\coop_restart_level_button" };
 	char const *name = button_tag == NONE ? NULL : tag_get_name(button_tag);
-	long row;
+	int32_t row;
 
 	if (!name || !strstr(name, "\\solo_game\\pause_game\\"))
 		return FALSE;
-	for (row = 0; row < (long)NUMBEROF(rows); row++)
+	for (row = 0; row < (int32_t)NUMBEROF(rows); row++)
 	{
 		if (tag_name_ends(button_tag, rows[row]))
 			return TRUE;
@@ -2003,13 +2003,13 @@ static boolean pause_row_restarts(long button_tag)
 	return FALSE;
 }
 
-static boolean pause_row_replaced(long button_tag)
+static boolean pause_row_replaced(int32_t button_tag)
 {
 	static char const *const stock_options[] = { "\\choose_team_button", "\\restart_game_button",
 		"\\new_game_button", "\\back_button" };
 	struct ui_widget_definition const *button;
 	struct ui_widget_event_handler_reference const *handlers;
-	long handler;
+	int32_t handler;
 
 	if (button_tag == NONE)
 		return FALSE;
@@ -2025,7 +2025,7 @@ static boolean pause_row_replaced(long button_tag)
 	{
 		struct ui_widget_definition const *options;
 		struct ui_widget_child_reference const *parts;
-		long part;
+		int32_t part;
 
 		if (handlers[handler].widget_tag.index == NONE ||
 			!tag_name_ends(handlers[handler].widget_tag.index, "\\pause_game\\game_options"))
@@ -2038,7 +2038,7 @@ static boolean pause_row_replaced(long button_tag)
 		{
 			struct ui_widget_definition const *list;
 			struct ui_widget_child_reference const *rows;
-			long row, stock;
+			int32_t row, stock;
 
 			if (parts[part].widget_tag.index == NONE)
 				continue;
@@ -2048,12 +2048,12 @@ static boolean pause_row_replaced(long button_tag)
 			rows = xbox_pointer(list->child_widgets.address);
 			for (row = 0; row < list->child_widgets.count; row++)
 			{
-				for (stock = 0; stock < (long)NUMBEROF(stock_options); stock++)
+				for (stock = 0; stock < (int32_t)NUMBEROF(stock_options); stock++)
 				{
 					if (rows[row].widget_tag.index != NONE && tag_name_ends(rows[row].widget_tag.index, stock_options[stock]))
 						break;
 				}
-				if (stock == (long)NUMBEROF(stock_options))
+				if (stock == (int32_t)NUMBEROF(stock_options))
 					return FALSE;
 			}
 			return TRUE;
@@ -2071,29 +2071,29 @@ end_game, which ends the game for everyone), and the map's quit row (the one
 that runs quit_function) last. The rows are as far apart as the map's were.
 *grow is how far the list grew (less than 0 if it shrank); FALSE if it was
 not patched */
-static boolean pause_list_patch(struct cache_file_tag_instance *instances, struct ui_widget_definition *list, long resume,
-	long quit_function, boolean change_teams, boolean settings, boolean end_game, short *grow)
+static boolean pause_list_patch(struct cache_file_tag_instance *instances, struct ui_widget_definition *list, int32_t resume,
+	int32_t quit_function, boolean change_teams, boolean settings, boolean end_game, short *grow)
 {
 	boolean moderation = !pause_rows_only && pause_moderation_offered(end_game);
 	struct ui_widget_child_reference *children = xbox_pointer(list->child_widgets.address);
-	long count = list->child_widgets.count, child;
+	int32_t count = list->child_widgets.count, child;
 	boolean controls = !pause_rows_only && !pause_split_views && pause_controls_offered();
 	/* (the Xbox's menus have none of ours: the Controls screen, by code) */
-	long controls_widget = !controls || !build.menus ? NONE :
+	int32_t controls_widget = !controls || !build.menus ? NONE :
 		widget_named(PAUSE_CONTROLS_SCREEN);
 	boolean guide_row = !pause_rows_only && pause_guide_offered();
-	long everyday = (change_teams != FALSE) + (settings != FALSE) + (controls != FALSE) + (guide_row != FALSE);
-	long added = everyday + (end_game != FALSE) + (moderation != FALSE);
+	int32_t everyday = (change_teams != FALSE) + (settings != FALSE) + (controls != FALSE) + (guide_row != FALSE);
+	int32_t added = everyday + (end_game != FALSE) + (moderation != FALSE);
 	struct ui_widget_child_reference *grown = allocate((count + added) * sizeof(struct ui_widget_child_reference));
 	struct ui_widget_definition const *model = tag_get(UI_WIDGET_DEFINITION_TAG, children[resume].widget_tag.index);
-	long settings_widget = !settings ? NONE :
+	int32_t settings_widget = !settings ? NONE :
 		widget_named(PAUSE_SETTINGS_SCREEN);
 	short spacing = count >= 2 ? (short)(children[count - 1].vertical_offset - children[count - 2].vertical_offset) :
 		PAUSE_BUTTON_SPACING;
-	long quit = quit_function != NONE ? pause_quit_button(list, quit_function) : NONE;
-	long removed = 0, total;
+	int32_t quit = quit_function != NONE ? pause_quit_button(list, quit_function) : NONE;
+	int32_t removed = 0, total;
 	void *buttons[6];
-	long tags[6];
+	int32_t tags[6];
 	char const *names[6];
 
 	*grow = 0;
@@ -2216,7 +2216,7 @@ middle of the box once the menu grew by three rows or more.) */
 
 /* a part of a piece: a copy of it, its bitmap drawn from row from, its rows
 rows of it drawn height rows tall */
-static long pause_box_part(struct cache_file_tag_instance *instances, long piece_tag, short from, short rows,
+static int32_t pause_box_part(struct cache_file_tag_instance *instances, int32_t piece_tag, short from, short rows,
 	short height)
 {
 	struct ui_widget_definition *part = allocate(sizeof(*part));
@@ -2225,7 +2225,7 @@ static long pause_box_part(struct cache_file_tag_instance *instances, long piece
 	struct menu_frame_placement *placements = realloc(menu_tags.placements,
 		(menu_tags.placement_count + 1) * sizeof(*menu_tags.placements));
 	struct bitmap_group const *source;
-	long widget_tag, bitmap_tag;
+	int32_t widget_tag, bitmap_tag;
 
 	if (!part || !group || !bitmap || !placements || rows <= 0 || height <= 0)
 		return NONE;
@@ -2245,7 +2245,7 @@ static long pause_box_part(struct cache_file_tag_instance *instances, long piece
 	placements[menu_tags.placement_count].y = 0;
 	placements[menu_tags.placement_count].width = bitmap->width;
 	/* (the whole bitmap's height, as it is drawn: rows rows to height) */
-	placements[menu_tags.placement_count].height = (short)((long)height * bitmap->height / rows);
+	placements[menu_tags.placement_count].height = (short)((int32_t)height * bitmap->height / rows);
 	placements[menu_tags.placement_count].texel_y = from;
 	menu_tags.placement_count++;
 	bitmap_tag = next_tag();
@@ -2264,7 +2264,7 @@ drawn twice there, showed as a lighter bar down its right side */
 static void pause_box_trim(struct ui_widget_definition const *box)
 {
 	struct ui_widget_child_reference const *pieces = xbox_pointer(box->child_widgets.address);
-	long piece;
+	int32_t piece;
 
 	for (piece = 0; piece + 1 < box->child_widgets.count; piece++)
 	{
@@ -2283,7 +2283,7 @@ static void pause_box_trim(struct ui_widget_definition const *box)
 static void pause_box_grow(struct cache_file_tag_instance *instances, struct ui_widget_definition *box, short grow)
 {
 	struct ui_widget_child_reference *pieces = xbox_pointer(box->child_widgets.address);
-	long count = box->child_widgets.count, piece;
+	int32_t count = box->child_widgets.count, piece;
 	struct ui_widget_child_reference *grown = allocate(3 * count * sizeof(struct ui_widget_child_reference));
 	short split = PAUSE_BOX_SPLIT, key = PAUSE_BOX_KEY;
 
@@ -2337,11 +2337,11 @@ static void pause_box_grow(struct cache_file_tag_instance *instances, struct ui_
 }
 
 /* the screen's stock box (pause_box_stock), its child index; NONE if it has none */
-static long pause_screen_box_child(long screen_tag)
+static int32_t pause_screen_box_child(int32_t screen_tag)
 {
 	struct ui_widget_definition const *definition = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
 	struct ui_widget_child_reference const *children = xbox_pointer(definition->child_widgets.address);
-	long child;
+	int32_t child;
 
 	for (child = definition->child_widgets.count - 1; child >= 0; child--)
 	{
@@ -2359,14 +2359,14 @@ static long pause_screen_box_child(long screen_tag)
 campaign's one and two player pause screens share theirs), its pieces
 copied too: pause_box_grow cuts the pieces it draws taller, so each screen's
 list can make its own box taller or shorter. FALSE if it isn't copied */
-static boolean pause_box_unshare(struct cache_file_tag_instance *instances, long screen_tag, long shared_tag)
+static boolean pause_box_unshare(struct cache_file_tag_instance *instances, int32_t screen_tag, int32_t shared_tag)
 {
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
 	struct ui_widget_child_reference *children = xbox_pointer(definition->child_widgets.address);
-	long box_child = pause_screen_box_child(screen_tag);
+	int32_t box_child = pause_screen_box_child(screen_tag);
 	struct ui_widget_definition *box;
 	struct ui_widget_child_reference *pieces;
-	long piece, box_tag;
+	int32_t piece, box_tag;
 
 	if (box_child == NONE || children[box_child].widget_tag.index != shared_tag)
 		return FALSE;
@@ -2374,14 +2374,14 @@ static boolean pause_box_unshare(struct cache_file_tag_instance *instances, long
 	if (!box)
 		return FALSE;
 	memcpy(box, tag_get(UI_WIDGET_DEFINITION_TAG, shared_tag), sizeof(*box));
-	pieces = allocate(box->child_widgets.count * (long)sizeof(*pieces));
+	pieces = allocate(box->child_widgets.count * (int32_t)sizeof(*pieces));
 	if (!pieces)
 		return FALSE;
 	memcpy(pieces, xbox_pointer(box->child_widgets.address), box->child_widgets.count * sizeof(*pieces));
 	for (piece = 0; piece < box->child_widgets.count; piece++)
 	{
 		struct ui_widget_definition *copy;
-		long piece_tag;
+		int32_t piece_tag;
 
 		if (pieces[piece].widget_tag.index == NONE)
 			continue;
@@ -2405,19 +2405,19 @@ static boolean pause_box_unshare(struct cache_file_tag_instance *instances, long
 /* a screen's pause list, found by its RESUME GAME, else the button before
 the one running quit_function (a custom map's), patched
 once (the screens share it), and the screen moved to fit it */
-static void pause_screen_patch(struct cache_file_tag_instance *instances, long screen_tag, long quit_function,
-	boolean change_teams, boolean settings, boolean end_game, long *patched_list, short *grow, boolean *box_grown)
+static void pause_screen_patch(struct cache_file_tag_instance *instances, int32_t screen_tag, int32_t quit_function,
+	boolean change_teams, boolean settings, boolean end_game, int32_t *patched_list, short *grow, boolean *box_grown)
 {
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
 	struct ui_widget_child_reference *children = xbox_pointer(definition->child_widgets.address);
 	struct ui_widget_definition const *list;
-	long child, list_child = NONE, box_child = NONE;
+	int32_t child, list_child = NONE, box_child = NONE;
 	short list_top, list_bottom;
 
 	for (child = 0; child < definition->child_widgets.count && list_child == NONE; child++)
 	{
 		struct ui_widget_definition *candidate;
-		long resume;
+		int32_t resume;
 
 		if (children[child].widget_tag.index == NONE)
 			continue;
@@ -2462,7 +2462,7 @@ static void pause_screen_patch(struct cache_file_tag_instance *instances, long s
 	list_bottom = list_top;
 	{
 		struct ui_widget_child_reference const *buttons = xbox_pointer(list->child_widgets.address);
-		long button;
+		int32_t button;
 
 		for (button = 0; button < list->child_widgets.count; button++)
 		{
@@ -2501,13 +2501,13 @@ static void pause_screen_patch(struct cache_file_tag_instance *instances, long s
 team game's CHANGE TEAMS and the host's END GAME) */
 static void pause_patch(struct cache_file_tag_instance *instances, boolean settings)
 {
-	long collection = tag_loaded('Soul', MULTIPLAYER_COLLECTION);
-	long solo_screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN);
-	long split_screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_SPLIT_PAUSE_SCREEN);
-	long quit_function = ui_function_named("mp game player quit");
+	int32_t collection = tag_loaded('Soul', MULTIPLAYER_COLLECTION);
+	int32_t solo_screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN);
+	int32_t split_screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_SPLIT_PAUSE_SCREEN);
+	int32_t quit_function = ui_function_named("mp game player quit");
 	boolean host = global_network_game_server_get() != NULL;
 	boolean change_teams = solo_screen == NONE && team_change_pause_offered();
-	long patched_list = NONE;
+	int32_t patched_list = NONE;
 	boolean box_grown = FALSE;
 	short grow = 0;
 
@@ -2533,7 +2533,7 @@ static void pause_patch(struct cache_file_tag_instance *instances, boolean setti
 		/* (and two players' on a joined machine: only those rows out) */
 		if (pause_coop_joined && split_screen != NONE)
 		{
-			long split_list = NONE;
+			int32_t split_list = NONE;
 			short split_grow = 0;
 			boolean split_box_grown = FALSE;
 
@@ -2546,14 +2546,14 @@ static void pause_patch(struct cache_file_tag_instance *instances, boolean setti
 	else if (collection != NONE)
 	{
 		struct tag_block const *screens = tag_get('Soul', collection);
-		long screen;
+		int32_t screen;
 
 		pause_split_views = pc_menu_split_players() != 0;
 		if (pause_split_views)
 			settings = FALSE;
 		for (screen = 0; screen < screens->count; screen++)
 		{
-			long screen_tag = XBOX_POINTER(struct tag_reference const, screens->address)[screen].index;
+			int32_t screen_tag = XBOX_POINTER(struct tag_reference const, screens->address)[screen].index;
 
 			if (screen_tag != NONE)
 			{
@@ -2581,7 +2581,7 @@ menu_tags_unloaded) */
 static void pause_patch_xbox(void)
 {
 	struct cache_file_tag_instance *instances;
-	long index;
+	int32_t index;
 
 	memset(&build, 0, sizeof(build));
 	build.game_map = TRUE;
@@ -2658,10 +2658,10 @@ boolean pc_menu_delta_item_offered(void)
 
 /* a row put in a list at "at" (the rows from there a row lower, the
 row's spacing the list's own) */
-static boolean list_row_insert(struct ui_widget_definition *list, long at, long row_tag)
+static boolean list_row_insert(struct ui_widget_definition *list, int32_t at, int32_t row_tag)
 {
 	struct ui_widget_child_reference *children = xbox_pointer(list->child_widgets.address);
-	long count = list->child_widgets.count, child;
+	int32_t count = list->child_widgets.count, child;
 	struct ui_widget_child_reference *grown;
 	short spacing;
 
@@ -2692,8 +2692,8 @@ static boolean list_row_insert(struct ui_widget_definition *list, long at, long 
 
 static void main_menu_delta_patch(void)
 {
-	long list = widget_named(CHUPATHINGY_MAIN_MENU_LIST);
-	long row = widget_named(DELTA_ROW);
+	int32_t list = widget_named(CHUPATHINGY_MAIN_MENU_LIST);
+	int32_t row = widget_named(DELTA_ROW);
 	struct ui_widget_definition *definition;
 
 	if (!main_menu_delta_offered() || list == NONE || row == NONE)
@@ -2755,8 +2755,8 @@ static boolean xbox_menus_screens(void);
 
 static void main_menu_quit_patch(void)
 {
-	long row = tag_loaded(UI_WIDGET_DEFINITION_TAG, XBOX_MAIN_MENU_DEMOS);
-	long picture = tag_loaded(BITMAP_GROUP_TAG, PC_MAIN_MENU_QUIT);
+	int32_t row = tag_loaded(UI_WIDGET_DEFINITION_TAG, XBOX_MAIN_MENU_DEMOS);
+	int32_t picture = tag_loaded(BITMAP_GROUP_TAG, PC_MAIN_MENU_QUIT);
 
 	if (row == NONE || picture == NONE || !xbox_menus_screens())
 	{
@@ -2835,13 +2835,13 @@ gametypes alike (gametype_files.c), as the Xbox's editor's were */
 #define EDITOR_RETAIL "ui\\shell\\main_menu\\settings_select\\multiplayer_setup\\playlist_edit\\gametype_edit_screen"
 #define EDITOR_TABBED PC_MENU_TAG_PREFIX "chupathingy\\host\\edit_general"
 
-static long handlers_reopen(long widget_tag, long from, long to, short depth);
+static int32_t handlers_reopen(int32_t widget_tag, int32_t from, int32_t to, short depth);
 
 static void gametype_editor_patch(void)
 {
-	long retail = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_RETAIL);
-	long tabbed = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_TABBED);
-	long count;
+	int32_t retail = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_RETAIL);
+	int32_t tabbed = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_TABBED);
+	int32_t count;
 
 	if (retail == NONE || tabbed == NONE)
 		return;
@@ -2850,17 +2850,17 @@ static void gametype_editor_patch(void)
 	count = handlers_reopen(tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_LIST), retail, tabbed, 3) +
 		handlers_reopen(tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_LIST),
 			tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_NEW), tabbed, 3);
-	platform_log("menus: EDIT GAMETYPES opens the game type editor (%ld handlers)", count);
+	platform_log("menus: EDIT GAMETYPES opens the game type editor (%d handlers)", count);
 }
 
 /* each handler of the widget and its children (so far down) that opens
 from opens to instead: how many */
-static long handlers_reopen(long widget_tag, long from, long to, short depth)
+static int32_t handlers_reopen(int32_t widget_tag, int32_t from, int32_t to, short depth)
 {
 	struct ui_widget_definition *definition;
 	struct ui_widget_event_handler_reference *handlers;
 	struct ui_widget_child_reference const *children;
-	long index, count = 0;
+	int32_t index, count = 0;
 
 	if (widget_tag == NONE || depth < 0)
 		return 0;
@@ -2882,13 +2882,13 @@ static long handlers_reopen(long widget_tag, long from, long to, short depth)
 
 static void host_setup_patch(void)
 {
-	long select = tag_loaded(UI_WIDGET_DEFINITION_TAG, HOST_GAMETYPE_SELECT);
-	long lobby = tag_loaded(UI_WIDGET_DEFINITION_TAG, HOST_LOBBY);
-	long setup = tag_loaded(UI_WIDGET_DEFINITION_TAG, HOST_SETUP);
-	long function = ui_function_named("mp profile set for game");
+	int32_t select = tag_loaded(UI_WIDGET_DEFINITION_TAG, HOST_GAMETYPE_SELECT);
+	int32_t lobby = tag_loaded(UI_WIDGET_DEFINITION_TAG, HOST_LOBBY);
+	int32_t setup = tag_loaded(UI_WIDGET_DEFINITION_TAG, HOST_SETUP);
+	int32_t function = ui_function_named("mp profile set for game");
 	struct ui_widget_definition *definition;
 	struct ui_widget_event_handler_reference *handlers;
-	long index;
+	int32_t index;
 
 	if (select == NONE || lobby == NONE || setup == NONE || function == NONE)
 		return;
@@ -2938,7 +2938,7 @@ are */
 static boolean handles_event(struct ui_widget_definition const *definition, short event_type)
 {
 	struct ui_widget_event_handler_reference const *handlers = xbox_pointer(definition->event_handlers.address);
-	long index;
+	int32_t index;
 
 	for (index = 0; index < definition->event_handlers.count; index++)
 	{
@@ -2949,10 +2949,10 @@ static boolean handles_event(struct ui_widget_definition const *definition, shor
 }
 
 /* definition's handler of event_type opens the widget widget_tag */
-static boolean handler_opens(struct ui_widget_definition const *definition, short event_type, long widget_tag)
+static boolean handler_opens(struct ui_widget_definition const *definition, short event_type, int32_t widget_tag)
 {
 	struct ui_widget_event_handler_reference const *handlers = xbox_pointer(definition->event_handlers.address);
-	long index;
+	int32_t index;
 
 	for (index = 0; index < definition->event_handlers.count; index++)
 	{
@@ -2964,15 +2964,15 @@ static boolean handler_opens(struct ui_widget_definition const *definition, shor
 
 static void system_link_direct_ip_patch(void)
 {
-	long screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_SCREEN);
-	long direct_ip = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_DIRECT_IP);
-	long prompt = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_DIRECT_IP_PROMPT);
+	int32_t screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_SCREEN);
+	int32_t direct_ip = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_DIRECT_IP);
+	int32_t prompt = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_DIRECT_IP_PROMPT);
 	struct ui_widget_definition *screen, *handler_owner;
 	struct ui_widget_child_reference const *children;
 	struct ui_widget_child_reference *grown_children;
 	struct ui_widget_event_handler_reference const *handlers;
 	struct ui_widget_event_handler_reference *grown_handlers;
-	long index, list = NONE;
+	int32_t index, list = NONE;
 
 	if (screen_tag == NONE || direct_ip == NONE || prompt == NONE)
 	{
@@ -3032,7 +3032,7 @@ static void system_link_direct_ip_patch(void)
 		return;
 	}
 	handlers = xbox_pointer(handler_owner->event_handlers.address);
-	grown_handlers = allocate((handler_owner->event_handlers.count + 1) * (long)sizeof(*grown_handlers));
+	grown_handlers = allocate((handler_owner->event_handlers.count + 1) * (int32_t)sizeof(*grown_handlers));
 	if (!grown_handlers)
 		return;
 	if (handler_owner->event_handlers.count)
@@ -3054,7 +3054,7 @@ static void system_link_direct_ip_patch(void)
 		platform_log("menus: System Link has DIRECT IP (its row and X)");
 		return;
 	}
-	grown_children = allocate((screen->child_widgets.count + 1) * (long)sizeof(*grown_children));
+	grown_children = allocate((screen->child_widgets.count + 1) * (int32_t)sizeof(*grown_children));
 	if (!grown_children)
 		return;
 	memcpy(grown_children, children, screen->child_widgets.count * sizeof(*grown_children));
@@ -3074,14 +3074,14 @@ static void system_link_direct_ip_patch(void)
 
 /* System Link's list that ends with a DIRECT IP row (the Chupathingy menus'),
 NONE for none */
-long pc_menus_direct_ip_list(
+int32_t pc_menus_direct_ip_list(
 	void)
 {
 	return menu_tags.loaded && menu_tags.system_link_direct_ip ? menu_tags.system_link_list : NONE;
 }
 
 /* the DIRECT IP screen that row opens */
-long pc_menus_direct_ip_screen(
+int32_t pc_menus_direct_ip_screen(
 	void)
 {
 	return menu_tags.loaded && menu_tags.system_link_direct_ip ? menu_tags.system_link_direct_ip_screen : NONE;
@@ -3114,7 +3114,7 @@ menu_tags_unloaded, as the pause menu's buttons are. */
 #define EDITOR_HARDCORE_HELP_ON "No motion tracker and no aim assist. A kill brings\nyour health and shields back to full."
 
 /* a definition copied, the copy's own */
-static struct ui_widget_definition *widget_copy(long tag)
+static struct ui_widget_definition *widget_copy(int32_t tag)
 {
 	struct ui_widget_definition *copy = allocate(sizeof(*copy));
 
@@ -3125,12 +3125,12 @@ static struct ui_widget_definition *widget_copy(long tag)
 
 /* whether the string list's string ends with a colon (the screen's labels
 do, or not: the new one as they are) */
-static boolean strings_colon(long strings_tag, short index)
+static boolean strings_colon(int32_t strings_tag, short index)
 {
 	struct string_list const *list;
 	struct string_list_entry const *entries;
 	unsigned short const *characters;
-	long length;
+	int32_t length;
 
 	if (strings_tag == NONE)
 		return FALSE;
@@ -3139,7 +3139,7 @@ static boolean strings_colon(long strings_tag, short index)
 		return FALSE;
 	entries = xbox_pointer(list->strings.address);
 	characters = xbox_pointer(entries[index].string.address);
-	for (length = entries[index].string.size / (long)sizeof(unsigned short); length > 0 && !characters[length - 1];
+	for (length = entries[index].string.size / (int32_t)sizeof(unsigned short); length > 0 && !characters[length - 1];
 		length--)
 	{
 	}
@@ -3150,7 +3150,7 @@ static boolean strings_colon(long strings_tag, short index)
 helps in turn: "game settings lists text update") with the new row's
 helps after the rows' own */
 static void editor_row_helps(struct cache_file_tag_instance *instances, struct ui_widget_definition const *list,
-	long rows, char const *name, char const *const *helps, long help_count)
+	int32_t rows, char const *name, char const *const *helps, int32_t help_count)
 {
 	struct ui_widget_child_reference const *children = xbox_pointer(list->child_widgets.address);
 	struct ui_widget_definition *help;
@@ -3158,7 +3158,7 @@ static void editor_row_helps(struct cache_file_tag_instance *instances, struct u
 	struct string_list *strings;
 	struct string_list_entry *entries;
 	struct string_list_entry const *old_entries;
-	long row, total = 0, index, tag;
+	int32_t row, total = 0, index, tag;
 	char help_name[96];
 
 	if (list->extended_description_widget.index == NONE)
@@ -3171,7 +3171,7 @@ static void editor_row_helps(struct cache_file_tag_instance *instances, struct u
 	{
 		struct ui_widget_definition const *definition;
 		struct ui_widget_child_reference const *parts;
-		long part;
+		int32_t part;
 
 		if (children[row].widget_tag.index == NONE)
 			continue;
@@ -3221,17 +3221,17 @@ static void editor_row_helps(struct cache_file_tag_instance *instances, struct u
 (not found, or not as the Xbox has it) */
 static boolean editor_row_xbox(struct cache_file_tag_instance *instances, char const *list_name,
 	char const *spinner_row_name, char const *name, char const *label, char const *const *items, char const *const *helps,
-	long item_count)
+	int32_t item_count)
 {
-	long list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, list_name);
-	long spinner_row_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, spinner_row_name);
+	int32_t list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, list_name);
+	int32_t spinner_row_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, spinner_row_name);
 	struct ui_widget_definition *list;
 	struct ui_widget_child_reference const *children;
 	struct ui_widget_child_reference *grown, *parts;
 	struct ui_widget_definition const *model, *spinner_row;
 	struct ui_widget_child_reference const *model_parts, *spinner_parts;
 	struct ui_widget_definition *row, *text, *spinner;
-	long count, row_tag, text_tag, text_strings_tag, spinner_tag, spinner_strings_tag;
+	int32_t count, row_tag, text_tag, text_strings_tag, spinner_tag, spinner_strings_tag;
 	char row_name[96], text_name[96], spinner_name[96], label_text[32];
 	short spacing;
 
@@ -3310,9 +3310,9 @@ static boolean editor_row_xbox(struct cache_file_tag_instance *instances, char c
 where the help text was) */
 static void editor_player_options_room(void)
 {
-	long screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_XBOX "player_options_edit\\player_options_screen");
-	long help_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_XBOX "player_options_edit\\player_options_help");
-	long key_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, "ui\\shell\\main_menu\\button_key_options");
+	int32_t screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_XBOX "player_options_edit\\player_options_screen");
+	int32_t help_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_XBOX "player_options_edit\\player_options_help");
+	int32_t key_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, "ui\\shell\\main_menu\\button_key_options");
 
 	if (help_tag != NONE)
 	{
@@ -3325,7 +3325,7 @@ static void editor_player_options_room(void)
 	{
 		struct ui_widget_definition *screen = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
 		struct ui_widget_child_reference *parts = xbox_pointer(screen->child_widgets.address);
-		long part;
+		int32_t part;
 
 		for (part = 0; part < screen->child_widgets.count; part++)
 		{
@@ -3343,7 +3343,7 @@ static void editor_rows_xbox(void)
 	static char const *const mode_helps[] = { EDITOR_MODE_HELP_NONE, EDITOR_MODE_HELP_SWAT };
 	static char const *const hardcore_helps[] = { EDITOR_HARDCORE_HELP_OFF, EDITOR_HARDCORE_HELP_ON };
 	struct cache_file_tag_instance *instances;
-	long index;
+	int32_t index;
 	boolean slayer, players;
 
 	memset(&build, 0, sizeof(build));
@@ -3394,7 +3394,7 @@ void menu_tags_loaded(
 {
 	struct halo_menus const *menus;
 	struct cache_file_tag_instance *instances;
-	long widget_count, own_lists = 0, total, index;
+	int32_t widget_count, own_lists = 0, total, index;
 
 	boolean game_map = strcmp(map_name, "ui") != 0;
 
@@ -3453,11 +3453,11 @@ void menu_tags_loaded(
 #endif
 	build.campaign_map = game_map && tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN) != NONE;
 	widget_count = menus->widget_count;
-	build.widget_tags = malloc((widget_count + 1) * sizeof(long));
-	build.text_tags = malloc((widget_count + 1) * sizeof(long));
-	build.spinner_tags = malloc((widget_count + 1) * sizeof(long));
-	build.bitmap_tags = malloc((menus->bitmap_count + 1) * sizeof(long));
-	build.strings_tags = malloc((menus->string_list_count + 1) * sizeof(long));
+	build.widget_tags = malloc((widget_count + 1) * sizeof(int32_t));
+	build.text_tags = malloc((widget_count + 1) * sizeof(int32_t));
+	build.spinner_tags = malloc((widget_count + 1) * sizeof(int32_t));
+	build.bitmap_tags = malloc((menus->bitmap_count + 1) * sizeof(int32_t));
+	build.strings_tags = malloc((menus->string_list_count + 1) * sizeof(int32_t));
 	if (!build.widget_tags || !build.text_tags || !build.spinner_tags || !build.bitmap_tags || !build.strings_tags)
 		goto failed;
 	for (index = 0; index < widget_count; index++)
@@ -3510,7 +3510,7 @@ void menu_tags_loaded(
 		if (widget->strings)
 		{
 			char const *pieces[MAXIMUM_STRINGS];
-			long count = spinner_split(widget, FALSE, pieces);
+			int32_t count = spinner_split(widget, FALSE, pieces);
 
 			instance_set(instances, UNICODE_STRING_LIST_TAG, build.spinner_tags[index], widget->name, " strings",
 				string_list_build(pieces, count));
@@ -3577,7 +3577,7 @@ void menu_tags_loaded(
 		main_menu_delta_patch();
 	if (menus_chosen() != _menus_chupathingy && !game_map)
 		main_menu_quit_patch();
-	platform_log("menus: %ld widgets, %ld string lists and %ld bitmaps added to the map's %ld tags",
+	platform_log("menus: %d widgets, %d string lists and %d bitmaps added to the map's %d tags",
 		widget_count, own_lists + menus->string_list_count, menus->bitmap_count, build.first_index);
 	goto done;
 
@@ -3619,7 +3619,7 @@ char const *pc_menus_root_name(
 	if (menu_tags.loaded && *open && build.menus == NULL)
 	{
 		static char name[300];
-		long index;
+		int32_t index;
 
 		snprintf(name, sizeof(name), "%s%s", PC_MENU_TAG_PREFIX, open);
 		/* (after a #, what the screen shows: Controls Setup's "#rebind") */
@@ -3643,7 +3643,7 @@ char const *pc_menus_root_name(
 	if ((!menu_tags.loaded || menu_tags.chupathingy) && *open && !strncmp(open, "ui/", 3))
 	{
 		static char name[300];
-		long index;
+		int32_t index;
 
 		snprintf(name, sizeof(name), "%s", open);
 		name[strcspn(name, "#")] = 0;
@@ -3658,7 +3658,7 @@ char const *pc_menus_root_name(
 		/* (the screens there are, to choose from) */
 		{
 			struct tag_iterator iterator;
-			long tag;
+			int32_t tag;
 
 			tag_iterator_new(&iterator, UI_WIDGET_DEFINITION_TAG);
 			while ((tag = tag_iterator_next(&iterator)) != NONE)
@@ -3674,7 +3674,7 @@ char const *pc_menus_root_name(
 }
 
 boolean pc_menu_tag(
-	long tag_index)
+	int32_t tag_index)
 {
 	return (menu_tags.loaded || menu_tags.pause_buttons) && tag_index != NONE &&
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index) >= menu_tags.original_count;
@@ -3682,8 +3682,8 @@ boolean pc_menu_tag(
 
 static int menu_block_range_compare(void const *a, void const *b)
 {
-	unsigned long first = ((struct menu_block_range const *)a)->start;
-	unsigned long second = ((struct menu_block_range const *)b)->start;
+	uint32_t first = ((struct menu_block_range const *)a)->start;
+	uint32_t second = ((struct menu_block_range const *)b)->start;
 
 	return first < second ? -1 : first > second;
 }
@@ -3692,10 +3692,10 @@ static int menu_block_range_compare(void const *a, void const *b)
 of the menus' own tag blocks: a Custom Edition map's reads of its tags stay
 within its tag cache (ce_map_checks.c's ce_tags_pointer) or these */
 boolean pc_menu_owns(
-	unsigned long address,
-	long size)
+	uint32_t address,
+	int32_t size)
 {
-	long low = 0, high;
+	int32_t low = 0, high;
 
 	if (size < 0 || !menu_tags.block_count)
 		return FALSE;
@@ -3707,7 +3707,7 @@ boolean pc_menu_owns(
 	high = menu_tags.block_count - 1;
 	while (low <= high)
 	{
-		long middle = low + (high - low) / 2;
+		int32_t middle = low + (high - low) / 2;
 		struct menu_block_range const *range = &menu_tags.ranges[middle];
 
 		if (address < range->start)
@@ -3715,7 +3715,7 @@ boolean pc_menu_owns(
 		else if (address >= range->end)
 			low = middle + 1;
 		else
-			return (unsigned long)size <= range->end - address;
+			return (uint32_t)size <= range->end - address;
 	}
 	return FALSE;
 }
@@ -3731,7 +3731,7 @@ boolean pc_menu_frame_placement(
 	short *height,
 	short *texel_y)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < menu_tags.placement_count; index++)
 	{
@@ -3749,15 +3749,15 @@ boolean pc_menu_frame_placement(
 }
 
 char const *pc_menu_function_name(
-	long function_index)
+	int32_t function_index)
 {
-	return function_index >= 0 && function_index < (long)NUMBEROF(port_function_names) ?
+	return function_index >= 0 && function_index < (int32_t)NUMBEROF(port_function_names) ?
 		port_function_names[function_index] : NULL;
 }
 
 /* a widget definition's string_index (port settings help: its label's) */
 short pc_menu_string_index(
-	long definition_index)
+	int32_t definition_index)
 {
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, definition_index);
 
@@ -3765,16 +3765,16 @@ short pc_menu_string_index(
 }
 
 char const *pc_menu_game_data_input_name(
-	long function_index)
+	int32_t function_index)
 {
-	return function_index >= 0 && function_index < (long)NUMBEROF(port_game_data_input_names) ?
+	return function_index >= 0 && function_index < (int32_t)NUMBEROF(port_game_data_input_names) ?
 		port_game_data_input_names[function_index] : NULL;
 }
 
 struct pc_menu_setting *pc_menu_setting_get(
-	long definition_index)
+	int32_t definition_index)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < menu_tags.setting_count; index++)
 	{
@@ -3802,7 +3802,7 @@ for, or -1 when it is drawn as it is; size (when not NULL) the cap's size:
 UI_PROMPT_BUTTON_SIZE_SMALL for the smaller pictures (the pause menu's and
 the questions', "a_butn_sm"), UI_PROMPT_BUTTON_SIZE for the rest */
 static int pc_menu_key_cap_button(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	float *size)
 {
 	static struct
@@ -3822,7 +3822,7 @@ static int pc_menu_key_cap_button(
 	};
 	char const *name;
 	char const *last;
-	long index;
+	int32_t index;
 
 	/* (the Chupathingy menus: always the modern glyphs of the device last
 	used, a pad's too) */
@@ -3842,7 +3842,7 @@ static int pc_menu_key_cap_button(
 		last = name + strlen(CHUPATHINGY_PROMPTS);
 	else
 		return -1;
-	for (index = 0; index < (long)(sizeof(buttons) / sizeof(buttons[0])); index++)
+	for (index = 0; index < (int32_t)(sizeof(buttons) / sizeof(buttons[0])); index++)
 	{
 		size_t length = strlen(buttons[index].name);
 
@@ -3866,7 +3866,7 @@ prompts: the picture as it is. Its widget's bounds reach far past the
 picture: the words are centered where SPV3's picture has them, left of and
 above the bounds' lower right corner */
 static boolean pc_menu_start_prompt(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short x1,
 	short y1,
 	float alpha)
@@ -3898,7 +3898,7 @@ static boolean pc_menu_start_prompt(
 #endif
 
 boolean pc_menu_button_key_cap(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short x0,
 	short y0,
 	short x1,
@@ -3955,7 +3955,7 @@ virtual_keyboard.c): which 0 for B, 1 for A, drawn as the footers' key cap
 or button, right-aligned in the bounds. TRUE when the menus' prompts stand
 for the pictures (which NONE: only whether they do, nothing drawn) */
 boolean pc_menu_keyboard_prompt(
-	long which,
+	int32_t which,
 	short x0,
 	short y0,
 	short x1,
@@ -4006,7 +4006,7 @@ boolean pc_menu_keyboard_prompt(
 /* the width pc_menu_keyboard_prompt draws which's prompt at (0 for B, 1
 for A), or 0 where the menus' prompts do not stand for the pictures */
 short pc_menu_keyboard_prompt_width(
-	long which)
+	int32_t which)
 {
 #ifdef HALO_GAME_BROWSER
 	boolean modern = menu_tags.loaded && menu_tags.chupathingy;
@@ -4083,7 +4083,7 @@ short pc_menu_text_key_cap(
 is the smaller one (the pause menu's and the questions', which sit in a
 panel: ui_widget.c keeps their line inside it) */
 boolean pc_menu_button_key_cap_small(
-	long bitmap_tag_index)
+	int32_t bitmap_tag_index)
 {
 #ifdef HALO_GAME_BROWSER
 	float size = UI_PROMPT_BUTTON_SIZE;
@@ -4099,7 +4099,7 @@ boolean pc_menu_button_key_cap_small(
 in these bounds (a wide one, ENTER's, reaches left of them), or x0 when
 the picture is drawn as it is */
 short pc_menu_button_key_cap_left(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short x0,
 	short y0,
 	short x1,
@@ -4144,7 +4144,7 @@ enum
 static struct
 {
 	char name[LOOK_HINT_NAME_SIZE];
-	long tag;
+	int32_t tag;
 } look_hints[LOOK_HINTS];
 
 static struct ui_widget_definition *look_definition(
@@ -4152,7 +4152,7 @@ static struct ui_widget_definition *look_definition(
 {
 	unsigned int hash = 2166136261u;
 	char const *character;
-	long tag;
+	int32_t tag;
 	short slot;
 
 	if (!name)
@@ -4191,7 +4191,7 @@ static unsigned int look_color(
 }
 
 static char const *look_tag_name(
-	long tag_index)
+	int32_t tag_index)
 {
 	return tag_index != NONE ? tag_get_name(tag_index) : NULL;
 }
@@ -4206,7 +4206,7 @@ static void look_utf8(
 
 	while (text && *text && length < size - 4)
 	{
-		unsigned long code = (unsigned long)*text++;
+		uint32_t code = (uint32_t)*text++;
 
 		if (code < 0x80)
 			out[length++] = (char)code;

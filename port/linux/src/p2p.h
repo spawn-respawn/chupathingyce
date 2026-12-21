@@ -11,11 +11,12 @@ Addresses and ports are in network byte order.
 
 #ifndef __HALO_LINUX_P2P_H
 #define __HALO_LINUX_P2P_H
+#include <stdint.h>
 
 /* starts internet play, if network.online is set, when the game starts
 its networking; local_address is the address the game's sockets are
 reached at (network.address, else 127.0.0.1) */
-void p2p_initialize(unsigned long local_address);
+void p2p_initialize(uint32_t local_address);
 
 /* on the desktop, before anything else: if this process was started with
 an invite link (halo://join/...) and another copy of the game is running,
@@ -60,8 +61,8 @@ int p2p_hosting_has_password(void);
 (p2p_set_hosting_allowed): not one hosted for the LAN alone */
 int p2p_hosting_internet(void);
 #ifdef HALO_GAME_BROWSER
-unsigned long p2p_peer_public_address(unsigned long game_address);
-unsigned long p2p_public_address(void);
+uint32_t p2p_peer_public_address(uint32_t game_address);
+uint32_t p2p_public_address(void);
 int p2p_joined_invite(char *text, int size);
 void p2p_joining_host(const unsigned char *identifier);
 #endif
@@ -87,7 +88,7 @@ int p2p_take_failed_joins(void);
 const unsigned char *p2p_identifier(void);
 /* the address the game reaches the machine with this identifier at, if it
 is an internet play peer (reached yet or not) */
-int p2p_peer_address(const unsigned char *identifier, unsigned long *address);
+int p2p_peer_address(const unsigned char *identifier, uint32_t *address);
 /* Online Games' pings before joining (p2p_probe.c): while on (the screen
 is open, and network.ping_games), the hosts asked about may be probed; never
 when internet play is off */
@@ -112,26 +113,26 @@ socket: the game's UDP socket connected to it, else -1): 1 if it is a peer's
 address, rewritten to the local address standing in for it; -1 if it is a
 peer's (or was) but the peer cannot be reached now (the game's traffic must
 not go to the address itself); 0 if it is not a peer's */
-int p2p_outgoing(int stream, int socket, unsigned long *address, unsigned short *port);
+int p2p_outgoing(int stream, int socket, uint32_t *address, unsigned short *port);
 /* a source the game received from, accepted from or is connected to: if
 it is one standing in for a peer, the peer's address */
-int p2p_incoming(int stream, unsigned long *address, unsigned short *port);
+int p2p_incoming(int stream, uint32_t *address, unsigned short *port);
 /* whether a source the game received from or accepted from, as the system
 gave it (before p2p_incoming), is a peer's address, or one that was a
 peer's. A peer's traffic reaches the game only from the local addresses
 standing in for it, never from its address itself, so such a source is
 not the peer: the game drops what came from it */
-int p2p_spoofed_source(unsigned long address);
+int p2p_spoofed_source(uint32_t address);
 /* the local addresses standing in for this port (a broadcast's) on every
 peer; returns their count */
-int p2p_broadcast_targets(unsigned short port, unsigned long *addresses, unsigned short *ports, int maximum_count);
+int p2p_broadcast_targets(unsigned short port, uint32_t *addresses, unsigned short *ports, int maximum_count);
 /* a datagram the game sends from a socket with the local port source_port
 (bound: not 0) to address and port, sealed onto the tunnel at once (no
 stand-in carries it; one is made for the answers when they come): 1 if it
 is a peer's address (sent, or lost as a datagram may be); -1 if it is a
 peer's (or was) but the peer cannot be reached now; 0 if it is not a
 peer's */
-int p2p_send_datagram(unsigned short source_port, unsigned long address, unsigned short port, const void *data,
+int p2p_send_datagram(unsigned short source_port, uint32_t address, unsigned short port, const void *data,
 	int size);
 /* the same for a broadcast to port: to every peer the tunnel reaches;
 returns their count */
@@ -338,12 +339,12 @@ gametype, without case; the engine, players, most players and whether under
 way) are one game, kept at its newest version, and of copies of that, the
 last heard (heard_times: p2p_now's); two hosts' games of one version stay
 apart. The game list's rule too (its one_per_version_set) */
-int p2p_listing_older_copy(const struct p2p_listing *games, const unsigned long *heard_times, int count, int index);
+int p2p_listing_older_copy(const struct p2p_listing *games, const uint32_t *heard_times, int count, int index);
 /* p2p_listing_older_copy, for a client that joins versions minimum to
 maximum: games of other versions are kept too (the browser marks them, and
 joins none), but each as a game of their own side of the window only, and
 never beside a copy that is joinable */
-int p2p_listing_hidden_copy(const struct p2p_listing *games, const unsigned long *heard_times, int count, int index,
+int p2p_listing_hidden_copy(const struct p2p_listing *games, const uint32_t *heard_times, int count, int index,
 	int minimum, int maximum);
 /* a game the browser could not join: kept, marked failed, for this run */
 void p2p_lobby_mark_failed(const unsigned char *identifier);
@@ -382,6 +383,6 @@ void p2p_hardware_id_sanitize(char *destination, int size, const char *source);
 /* the real address (network byte order) of the internet play peer of this
 virtual address (network byte order): where its packets come from; 0 if
 it is no peer's */
-unsigned long p2p_peer_endpoint_address(unsigned long virtual_address);
+uint32_t p2p_peer_endpoint_address(uint32_t virtual_address);
 
 #endif

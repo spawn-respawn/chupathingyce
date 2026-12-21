@@ -111,8 +111,8 @@ enum
 struct distributed_unit_state for players) */
 struct distributed_actor_state
 {
-	long unit_index;
-	long vehicle_index;
+	int32_t unit_index;
+	int32_t vehicle_index;
 	short seat_index;
 	byte flags;
 	/* the impulse's sequence number; impulse is NO_IMPULSE when there is none */
@@ -137,10 +137,10 @@ struct distributed_actor_state
 	word body_vitality;
 	word shield_vitality;
 	/* the sound the unit started saying (a sound tag) */
-	long speech_sound;
+	int32_t speech_sound;
 	/* the custom animation it started (unit_start_user_animation), and its
 	sequence number; the graph is NONE when there is none */
-	long user_animation_graph;
+	int32_t user_animation_graph;
 	short user_animation;
 	byte user_animation_number;
 	byte user_animation_interpolate;
@@ -154,7 +154,7 @@ struct distributed_actor_state
 are drawn by it */
 struct distributed_actor_damage
 {
-	long unit_index;
+	int32_t unit_index;
 	word current_shield_damage;
 	word recent_shield_damage;
 	word current_body_damage;
@@ -176,7 +176,7 @@ struct distributed_actor_state_message
 /* host: what an actor gave its unit this tick */
 struct host_actor
 {
-	long unit_index;
+	int32_t unit_index;
 	/* got a control since the last send (noted during game_tick, sent after it) */
 	boolean noted;
 	/* its damage was sent last tick (and once more when it ends) */
@@ -191,11 +191,11 @@ struct host_actor
 	boolean impulse_aligned;
 	real_vector2d impulse_alignment;
 	/* the latest speech, how many more entries carry it, and its number */
-	long speech_sound;
+	int32_t speech_sound;
 	short speech_sends;
 	byte speech_number;
 	/* the latest custom animation, the same way */
-	long user_animation_graph;
+	int32_t user_animation_graph;
 	short user_animation;
 	boolean user_animation_interpolate;
 	short user_animation_sends;
@@ -205,8 +205,8 @@ struct host_actor
 /* client: the latest the host sent about an AI unit */
 struct client_actor
 {
-	long unit_index;
-	long received_time;
+	int32_t unit_index;
+	int32_t received_time;
 	struct unit_control_data control;
 	/* the impulse to play, and the number of the last one played */
 	short impulse;
@@ -215,12 +215,12 @@ struct client_actor
 	boolean impulse_aligned;
 	real_vector2d impulse_alignment;
 	/* the speech to play (NONE when there is none), and the number of the last played */
-	long speech_sound;
+	int32_t speech_sound;
 	byte speech_number;
 	byte played_speech_number;
 	/* the custom animation to play (graph NONE when there is none), and the
 	number of the last played */
-	long user_animation_graph;
+	int32_t user_animation_graph;
 	short user_animation;
 	boolean user_animation_interpolate;
 	byte user_animation_number;
@@ -429,7 +429,7 @@ static byte next_event_number(
 
 /* the unit's entry, adding one if needed; NULL if the table is full */
 static struct host_actor *host_actor_for(
-	long unit_index)
+	int32_t unit_index)
 {
 	short index;
 
@@ -453,7 +453,7 @@ static struct host_actor *host_actor_for(
 }
 
 static struct client_actor *client_actor_for(
-	long unit_index)
+	int32_t unit_index)
 {
 	short index;
 
@@ -478,7 +478,7 @@ static struct client_actor *client_actor_for(
 
 /* whether the unit exists, is alive, and isn't a player's */
 static boolean actor_unit_valid(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 
@@ -509,18 +509,18 @@ static void actor_state_from_unit(
 	}
 	state->animation_state = (byte)actor->control.animation_state;
 	state->aiming_speed = (byte)actor->control.aiming_speed;
-	state->primary_trigger = (byte)(long)floor(PIN(actor->control.primary_trigger, 0.0f, 1.0f) * 255.0f + 0.5f);
+	state->primary_trigger = (byte)(int32_t)floor(PIN(actor->control.primary_trigger, 0.0f, 1.0f) * 255.0f + 0.5f);
 	state->control_flags = actor->control.control_flags;
 	/* for a burst the AI holds the trigger for (unit_persistent_control),
 	send the flags and trigger the unit's update produced this tick */
 	if (unit->unit.persistent_control_timer > 0)
 	{
 		state->control_flags = (word)(unit->unit.control_flags & (FLAG(NUMBER_OF_UNIT_CONTROL_FLAGS) - 1));
-		state->primary_trigger = (byte)(long)floor(PIN(unit->unit.primary_trigger, 0.0f, 1.0f) * 255.0f + 0.5f);
+		state->primary_trigger = (byte)(int32_t)floor(PIN(unit->unit.primary_trigger, 0.0f, 1.0f) * 255.0f + 0.5f);
 	}
-	state->throttle[0] = (signed char)(long)floor(PIN(actor->control.throttle.i, -1.0f, 1.0f) * 127.0f + 0.5f);
-	state->throttle[1] = (signed char)(long)floor(PIN(actor->control.throttle.j, -1.0f, 1.0f) * 127.0f + 0.5f);
-	state->throttle[2] = (signed char)(long)floor(PIN(actor->control.throttle.k, -1.0f, 1.0f) * 127.0f + 0.5f);
+	state->throttle[0] = (signed char)(int32_t)floor(PIN(actor->control.throttle.i, -1.0f, 1.0f) * 127.0f + 0.5f);
+	state->throttle[1] = (signed char)(int32_t)floor(PIN(actor->control.throttle.j, -1.0f, 1.0f) * 127.0f + 0.5f);
+	state->throttle[2] = (signed char)(int32_t)floor(PIN(actor->control.throttle.k, -1.0f, 1.0f) * 127.0f + 0.5f);
 	angles_pack(&actor->control.facing_vector, state->facing);
 	angles_pack(&actor->control.aiming_vector, state->aiming);
 	angles_pack(&actor->control.looking_vector, state->looking);
@@ -565,7 +565,7 @@ static void actor_state_from_unit(
 		TEST_FLAG(unit->unit.flags, _unit_active_camouflaged_bit));
 	SET_FLAG(state->flags, _distributed_actor_super_camouflaged_bit,
 		TEST_FLAG(unit->unit.flags, _unit_super_camouflaged_bit));
-	state->active_camouflage = (byte)(long)floor(camouflage * 255.0f + 0.5f);
+	state->active_camouflage = (byte)(int32_t)floor(camouflage * 255.0f + 0.5f);
 	state->team = unit->object.owner_team_index >= 0 && unit->object.owner_team_index < NO_TEAM ?
 		(byte)unit->object.owner_team_index : NO_TEAM;
 	state->position = unit->object.position;
@@ -578,7 +578,7 @@ static void actor_state_from_unit(
 Returns FALSE for an entry with invalid values. */
 static boolean actor_state_apply(
 	struct distributed_actor_state const *state,
-	long now)
+	int32_t now)
 {
 	struct client_actor *actor;
 	struct unit_datum *unit;
@@ -716,8 +716,8 @@ static boolean actor_state_apply(
 /* Client: plays a sound at the unit's head, as unit_dialogue_update starts
 a unit's speech. */
 static void speech_play(
-	long unit_index,
-	long sound_definition_index)
+	int32_t unit_index,
+	int32_t sound_definition_index)
 {
 	struct object_marker marker;
 	real_point3d position = *global_origin3d;
@@ -747,7 +747,7 @@ void network_actors_new_game(
 
 /* host: unit_control calls this when an actor drives its unit */
 void network_actors_note_control(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_control_data const *control_data)
 {
 	struct host_actor *actor;
@@ -763,7 +763,7 @@ void network_actors_note_control(
 
 /* host: an impulse or action for an AI unit, sent in the next few entries */
 static void note_action(
-	long unit_index,
+	int32_t unit_index,
 	short action,
 	real_vector2d const *alignment_vector)
 {
@@ -784,7 +784,7 @@ static void note_action(
 
 /* host: unit_start_animation_impulse calls this for an AI unit */
 void network_actors_note_impulse(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse,
 	real_vector2d const *alignment_vector)
 {
@@ -793,7 +793,7 @@ void network_actors_note_impulse(
 
 /* host: unit_melee_attack_begin calls this when an AI unit starts a melee attack */
 void network_actors_note_melee(
-	long unit_index,
+	int32_t unit_index,
 	real_vector2d const *alignment_vector)
 {
 	note_action(unit_index, _actor_action_melee, alignment_vector);
@@ -801,7 +801,7 @@ void network_actors_note_melee(
 
 /* host: unit_leap_begin calls this when an AI unit leaps */
 void network_actors_note_leap(
-	long unit_index,
+	int32_t unit_index,
 	real_vector2d const *alignment_vector)
 {
 	note_action(unit_index, _actor_action_leap, alignment_vector);
@@ -810,8 +810,8 @@ void network_actors_note_leap(
 /* host: unit_dialogue_update calls this when an AI unit starts saying
 something (not a pain or death sound, which clients play themselves) */
 void network_actors_note_speech(
-	long unit_index,
-	long sound_definition_index)
+	int32_t unit_index,
+	int32_t sound_definition_index)
 {
 	struct host_actor *actor;
 
@@ -828,8 +828,8 @@ void network_actors_note_speech(
 /* host: unit_start_user_animation calls this when an AI unit starts a
 custom animation (co-op's events carry them in co-op) */
 void network_actors_note_user_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index,
 	boolean interpolate)
 {
@@ -909,9 +909,9 @@ void network_actors_host_tick(
 	static boolean urgent[MAXIMUM_NETWORK_ACTORS];
 #endif
 	struct distributed_actor_state_message message;
-	long machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short machine_count = distributed_client_machines(machine_indices, HALO_PORT_MAXIMUM_NETWORK_MACHINES);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short state_count = 0;
 	short index;
 	short machine_number;
@@ -943,7 +943,7 @@ void network_actors_host_tick(
 	host_send_damage();
 	for (machine_number = 0; machine_number < machine_count; machine_number++)
 	{
-		long machine_index = machine_indices[machine_number];
+		int32_t machine_index = machine_indices[machine_number];
 		short count = 0;
 
 		for (index = 0; index < state_count; index++)
@@ -1013,7 +1013,7 @@ void network_actors_handle_states(
 	short count)
 {
 	struct distributed_actor_state const *states = entries;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short index;
 
 	for (index = 0; index < count; index++)
@@ -1025,7 +1025,7 @@ Drives each AI unit with the last control the host sent. */
 void network_actors_drive(
 	void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short index;
 
 	for (index = 0; index < client_actor_count; index++)
@@ -1083,7 +1083,7 @@ boolean network_actors_wire_entries(
 	byte type,
 	byte *entries,
 	short count,
-	long size)
+	int32_t size)
 {
 	short index;
 
@@ -1093,10 +1093,10 @@ boolean network_actors_wire_entries(
 	{
 		struct distributed_actor_state *states = (struct distributed_actor_state *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*states) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*states) <= size; index++)
 		{
 			WIRE_SWAP_FIELDS(&states[index], struct distributed_actor_state, unit_index, vehicle_index,
-				sizeof(long));
+				sizeof(int32_t));
 			WIRE_SWAP_FIELD(&states[index], struct distributed_actor_state, seat_index, sizeof(short));
 			WIRE_SWAP_FIELD(&states[index], struct distributed_actor_state, control_flags, sizeof(word));
 			/* (the facing, aiming and looking angles, the impulse's alignment,
@@ -1104,7 +1104,7 @@ boolean network_actors_wire_entries(
 			WIRE_SWAP_FIELDS(&states[index], struct distributed_actor_state, facing, shield_vitality,
 				sizeof(short));
 			WIRE_SWAP_FIELDS(&states[index], struct distributed_actor_state, speech_sound, user_animation_graph,
-				sizeof(long));
+				sizeof(int32_t));
 			WIRE_SWAP_FIELD(&states[index], struct distributed_actor_state, user_animation, sizeof(short));
 			WIRE_SWAP_FIELD(&states[index], struct distributed_actor_state, position, sizeof(real));
 			WIRE_SWAP_FIELDS(&states[index], struct distributed_actor_state, velocity, up, sizeof(short));
@@ -1115,9 +1115,9 @@ boolean network_actors_wire_entries(
 	{
 		struct distributed_actor_damage *units = (struct distributed_actor_damage *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*units) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*units) <= size; index++)
 		{
-			WIRE_SWAP_FIELD(&units[index], struct distributed_actor_damage, unit_index, sizeof(long));
+			WIRE_SWAP_FIELD(&units[index], struct distributed_actor_damage, unit_index, sizeof(int32_t));
 			WIRE_SWAP_FIELDS(&units[index], struct distributed_actor_damage, current_shield_damage,
 				recent_body_damage, sizeof(word));
 		}

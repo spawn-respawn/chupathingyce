@@ -80,7 +80,7 @@ struct model_shader_reference
 	struct tag_reference shader;
 	short permutation_index;
 	word pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct model_geometry
@@ -91,7 +91,7 @@ struct model_geometry
 
 struct model_geometry_part
 {
-	unsigned long flags;
+	uint32_t flags;
 	short shader_index;
 	char previous_part_index;
 	char next_part_index;
@@ -175,38 +175,38 @@ struct animation_graph_node
 	short first_child_node_index;
 	short parent_node_index;
 	word pad;
-	unsigned long flags;
+	uint32_t flags;
 	real_vector3d base_vector;
 	real range;
-	long pad1;
+	int32_t pad1;
 };
 
 struct animation_graph_sound_reference
 {
 	struct tag_reference sound;
-	long unused;
+	int32_t unused;
 };
 
 struct compressed_animation_header
 {
-	long rotation_keyframe_frame_indices_offset;
-	long default_rotations_offset;
-	long rotation_keyframes_offset;
-	long translation_node_headers_offset;
-	long translation_keyframe_frame_indices_offset;
-	long default_translations_offset;
-	long translation_keyframes_offset;
-	long scale_node_headers_offset;
-	long scale_keyframe_frame_indices_offset;
-	long default_scales_offset;
-	long scale_keyframes_offset;
-	unsigned long rotation_node_headers[1];
+	int32_t rotation_keyframe_frame_indices_offset;
+	int32_t default_rotations_offset;
+	int32_t rotation_keyframes_offset;
+	int32_t translation_node_headers_offset;
+	int32_t translation_keyframe_frame_indices_offset;
+	int32_t default_translations_offset;
+	int32_t translation_keyframes_offset;
+	int32_t scale_node_headers_offset;
+	int32_t scale_keyframe_frame_indices_offset;
+	int32_t default_scales_offset;
+	int32_t scale_keyframes_offset;
+	uint32_t rotation_node_headers[1];
 };
 
 /* weapons.c's, first_person_weapons.c's */
 struct animation_graph_weapon_animations
 {
-	long unused1[4];
+	int32_t unused1[4];
 	struct tag_block animations;
 };
 
@@ -214,7 +214,7 @@ struct animation_graph_weapon_animations
 struct vehicle_animation
 {
 	struct animation_aiming_screen_bounds steering_screen_bounds;
-	long unused[0x11];
+	int32_t unused[0x11];
 	struct tag_block animations;
 	struct tag_block suspensions;
 };
@@ -231,7 +231,7 @@ struct vehicle_suspension
 /* devices.c's */
 struct animation_graph_device_animations
 {
-	long unused[21];
+	int32_t unused[21];
 	struct tag_block animations;
 };
 
@@ -268,9 +268,9 @@ static short const model_vertex_type_sizes[NUMBER_OF_RASTERIZER_VERTEX_TYPES] =
 
 static short *node_link(
 	byte *nodes,
-	long node_size,
+	int32_t node_size,
 	short node_index,
-	long link_offset)
+	int32_t link_offset)
 {
 	return (short *)(nodes + node_index * node_size + link_offset);
 }
@@ -282,10 +282,10 @@ places) is cut. Returns the last link of the chain */
 static short *node_chain_walk(
 	struct tag_validation *validation,
 	byte *nodes,
-	long node_count,
-	long node_size,
-	long sibling_offset,
-	long parent_offset,
+	int32_t node_count,
+	int32_t node_size,
+	int32_t sibling_offset,
+	int32_t parent_offset,
 	short parent_index,
 	short *link,
 	boolean *reached,
@@ -325,11 +325,11 @@ not reach is made its last child */
 static boolean node_tree_check(
 	struct tag_validation *validation,
 	byte *nodes,
-	long node_count,
-	long node_size,
-	long sibling_offset,
-	long child_offset,
-	long parent_offset)
+	int32_t node_count,
+	int32_t node_size,
+	int32_t sibling_offset,
+	int32_t child_offset,
+	int32_t parent_offset)
 {
 	boolean reached[MAXIMUM_NODES_PER_MODEL];
 	short queue[MAXIMUM_NODES_PER_MODEL];
@@ -342,9 +342,9 @@ static boolean node_tree_check(
 	if (node_count <= 0)
 		return TRUE;
 	if (node_count > MAXIMUM_NODES_PER_MODEL ||
-		!tag_validate_contains(validation, nodes, (unsigned long)(node_count * node_size)))
+		!tag_validate_contains(validation, nodes, (uint32_t)(node_count * node_size)))
 	{
-		tag_validate_refuse(validation, "has %ld nodes outside the tags", node_count);
+		tag_validate_refuse(validation, "has %d nodes outside the tags", node_count);
 		return FALSE;
 	}
 	memset(reached, 0, sizeof(reached));
@@ -405,7 +405,7 @@ static void model_geometry_part_blocks_check(
 {
 	if (part->uncompressed_vertices.count || part->compressed_vertices.count || part->triangles.count)
 	{
-		tag_validate_correct(validation, "has %ld uncompressed vertices, %ld compressed vertices and %ld triangles"
+		tag_validate_correct(validation, "has %d uncompressed vertices, %d compressed vertices and %d triangles"
 			" of its own: none", part->uncompressed_vertices.count, part->compressed_vertices.count,
 			part->triangles.count);
 		part->uncompressed_vertices.count = 0;
@@ -428,10 +428,10 @@ static boolean model_geometry_part_check(
 	struct triangle_buffer *triangle_buffer = &part->triangle_buffer;
 	byte *vertices;
 	word *indices;
-	long vertex_size;
-	long index_count;
-	long bad_index_count = 0;
-	long index;
+	int32_t vertex_size;
+	int32_t index_count;
+	int32_t bad_index_count = 0;
+	int32_t index;
 
 	model_geometry_part_blocks_check(validation, part);
 	if (!vertex_buffer->hardware_format || !triangle_buffer->hardware_format)
@@ -459,23 +459,23 @@ static boolean model_geometry_part_check(
 		tag_validate_correct(validation, "has a vertex or index buffer not of the map's: none");
 	}
 	else if (vertex_buffer->count < 0 || vertex_buffer->count > MAXIMUM_VERTICES_PER_MODEL_GEOMETRY_PART ||
-		!tag_validate_contains(validation, vertices, (unsigned long)(vertex_buffer->count * vertex_size)))
+		!tag_validate_contains(validation, vertices, (uint32_t)(vertex_buffer->count * vertex_size)))
 	{
-		tag_validate_correct(validation, "has %ld vertices of %ld bytes outside the tags: none",
+		tag_validate_correct(validation, "has %d vertices of %d bytes outside the tags: none",
 			vertex_buffer->count, vertex_size);
 	}
 	else if (triangle_buffer->count < 0 || triangle_buffer->count > MAXIMUM_TRIANGLES_PER_MODEL_GEOMETRY_PART ||
-		!tag_validate_contains(validation, indices, (unsigned long)(index_count * sizeof(word))))
+		!tag_validate_contains(validation, indices, (uint32_t)(index_count * sizeof(word))))
 	{
-		tag_validate_correct(validation, "has %ld triangles, %ld indices outside the tags: none",
+		tag_validate_correct(validation, "has %d triangles, %d indices outside the tags: none",
 			triangle_buffer->count, index_count);
 	}
-	else if (index_count && tag_validate_any_claimed(indices, (unsigned long)(index_count * sizeof(word))))
+	else if (index_count && tag_validate_any_claimed(indices, (uint32_t)(index_count * sizeof(word))))
 	{
 		/* (the indices say how many vertices a draw reads: ones in bytes
 		of a tag, which the game writes to as it runs, could change after
 		this check) */
-		tag_validate_correct(validation, "has %ld indices in a tag's bytes: none", index_count);
+		tag_validate_correct(validation, "has %d indices in a tag's bytes: none", index_count);
 	}
 	else
 	{
@@ -488,12 +488,12 @@ static boolean model_geometry_part_check(
 		}
 		if (bad_index_count)
 		{
-			tag_validate_correct(validation, "has %ld indices past its %ld vertices: none", bad_index_count,
+			tag_validate_correct(validation, "has %d indices past its %d vertices: none", bad_index_count,
 				vertex_buffer->count);
 		}
 		else if (!vertex_buffer->count && index_count)
 		{
-			tag_validate_correct(validation, "has %ld indices and no vertices: none", index_count);
+			tag_validate_correct(validation, "has %d indices and no vertices: none", index_count);
 		}
 		else
 		{
@@ -766,11 +766,11 @@ struct tag_schema_definition const tag_schema_gbxmodel_schema =
 
 /* how many of the first node_count nodes have their flag set
 (model_animations.c's animation_node_flag_count) */
-static long animation_node_flag_count(
-	unsigned long const *flags,
+static int32_t animation_node_flag_count(
+	uint32_t const *flags,
 	short node_count)
 {
-	long count = 0;
+	int32_t count = 0;
 	short node_index;
 
 	for (node_index = 0; node_index < node_count; node_index++)
@@ -786,11 +786,11 @@ static long animation_node_flag_count(
 first_element_index on, relative_offset bytes into the size bytes there
 are, are inside them (model_animations.c's animation_data_contains) */
 static boolean animation_data_contains(
-	long size,
-	long relative_offset,
-	long first_element_index,
-	long element_count,
-	long element_size)
+	int32_t size,
+	int32_t relative_offset,
+	int32_t first_element_index,
+	int32_t element_count,
+	int32_t element_size)
 {
 	if (relative_offset < 0 || relative_offset > size)
 		return FALSE;
@@ -812,20 +812,20 @@ frame (model_animations.c's animation_get_keyframe_rotation and the rest) */
 static char const *compressed_animation_keyframes_problem(
 	struct animation const *animation,
 	byte const *data,
-	long size,
-	long headers_offset,
-	long node_count,
-	long keyframes_offset,
-	long frame_indices_offset,
-	long keyframe_size)
+	int32_t size,
+	int32_t headers_offset,
+	int32_t node_count,
+	int32_t keyframes_offset,
+	int32_t frame_indices_offset,
+	int32_t keyframe_size)
 {
-	long node_index;
+	int32_t node_index;
 
-	if (!animation_data_contains(size, headers_offset, 0, node_count, sizeof(unsigned long)))
+	if (!animation_data_contains(size, headers_offset, 0, node_count, sizeof(uint32_t)))
 		return "compressed node headers";
 	for (node_index = 0; node_index < node_count; node_index++)
 	{
-		unsigned long node_header = ((unsigned long const *)(data + headers_offset))[node_index];
+		uint32_t node_header = ((uint32_t const *)(data + headers_offset))[node_index];
 		short first_keyframe_index = (short)(node_header >> COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS);
 		short keyframe_count = (short)(node_header & (FLAG(COMPRESSED_ANIMATION_NODE_HEADER_KEYFRAME_COUNT_BITS) - 1));
 		word const *frame_indices;
@@ -858,21 +858,21 @@ static char const *animation_data_problem(
 	struct animation const *animation)
 {
 	short node_count = animation->node_count;
-	long rotation_count;
-	long translation_count;
-	long scale_count;
+	int32_t rotation_count;
+	int32_t translation_count;
+	int32_t scale_count;
 
 	if (node_count < 0 || node_count > MAXIMUM_NODES_PER_ANIMATION)
 		return "node count";
 	rotation_count = animation_node_flag_count(animation->nodes_with_rotation_flags, node_count);
 	translation_count = animation_node_flag_count(animation->nodes_with_translation_flags, node_count);
-	scale_count = animation_node_flag_count((unsigned long const *)animation->nodes_with_scale_flags, node_count);
+	scale_count = animation_node_flag_count((uint32_t const *)animation->nodes_with_scale_flags, node_count);
 
 	if (TEST_FLAG(animation->flags, _animation_compressed_bit))
 	{
 		struct compressed_animation_header const *header;
 		byte const *data;
-		long size;
+		int32_t size;
 		char const *problem;
 
 		if (animation->compressed_data_offset < 0 || animation->compressed_data_offset > animation->data.size ||
@@ -907,8 +907,8 @@ static char const *animation_data_problem(
 	}
 	else
 	{
-		long frame_size = rotation_count * 8 + translation_count * sizeof(real_point3d) + scale_count * sizeof(real);
-		long default_size = (node_count - rotation_count) * 8 + (node_count - translation_count) * sizeof(real_point3d) +
+		int32_t frame_size = rotation_count * 8 + translation_count * sizeof(real_point3d) + scale_count * sizeof(real);
+		int32_t default_size = (node_count - rotation_count) * 8 + (node_count - translation_count) * sizeof(real_point3d) +
 			(node_count - scale_count) * sizeof(real);
 
 		if (animation->frame_size != frame_size)
@@ -931,7 +931,7 @@ static boolean animation_check(
 {
 	struct animation *animation = base;
 	char const *problem;
-	long frame_info_size;
+	int32_t frame_info_size;
 
 	if (animation->frame_count < 1)
 	{
@@ -960,7 +960,7 @@ static boolean animation_check(
 	}
 	if (frame_info_size && animation->frame_count > animation->frame_info.size / frame_info_size)
 	{
-		tag_validate_correct(validation, "has animation '%.31s''s frame info of %ld bytes for %d frames: none",
+		tag_validate_correct(validation, "has animation '%.31s''s frame info of %d bytes for %d frames: none",
 			animation->name, animation->frame_info.size, animation->frame_count);
 		animation->frame_info_type = 0;
 	}
@@ -981,13 +981,13 @@ static boolean animation_graph_check(
 	Invader's, which the game takes: _tag_schema_layout_tool_maxima_kept_bit) */
 #ifdef HALO_CUSTOM_EDITION
 	static byte states[MAXIMUM_PC_ANIMATIONS_PER_GRAPH];
-	long maximum_count = TEST_FLAG(tag_validate_layout_flags(validation), _tag_schema_layout_tool_maxima_kept_bit) HALO2(|| __extension__ ({ boolean tag_validate_halo3_graph_animations_allowed(void); tag_validate_halo3_graph_animations_allowed(); })) ?
+	int32_t maximum_count = TEST_FLAG(tag_validate_layout_flags(validation), _tag_schema_layout_tool_maxima_kept_bit) HALO2(|| __extension__ ({ boolean tag_validate_halo3_graph_animations_allowed(void); tag_validate_halo3_graph_animations_allowed(); })) ?
 		MAXIMUM_PC_ANIMATIONS_PER_GRAPH : MAXIMUM_ANIMATIONS_PER_GRAPH;
 #else
 	byte states[MAXIMUM_ANIMATIONS_PER_GRAPH];
-	long maximum_count = MAXIMUM_ANIMATIONS_PER_GRAPH;
+	int32_t maximum_count = MAXIMUM_ANIMATIONS_PER_GRAPH;
 #endif
-	long first_index;
+	int32_t first_index;
 
 	if (!node_tree_check(validation, xbox_pointer(graph->nodes.address), graph->nodes.count, sizeof(struct animation_graph_node),
 		offsetof(struct animation_graph_node, next_sibling_node_index),
@@ -999,7 +999,7 @@ static boolean animation_graph_check(
 
 	if (graph->animations.count > maximum_count)
 	{
-		tag_validate_refuse(validation, "has %ld animations", graph->animations.count);
+		tag_validate_refuse(validation, "has %d animations", graph->animations.count);
 		return FALSE;
 	}
 	memset(states, 0, (size_t)graph->animations.count);

@@ -39,12 +39,12 @@ void player_effect_dispose_from_old_map(
 	void);
 void player_effect_add_continuous_effect(
 	short local_player_index,
-	long effect_index,
+	int32_t effect_index,
 	real distance);
 void player_effect_update(
 	void);
 void player_effect_continuous_refresh(
-	long definition_index,
+	int32_t definition_index,
 	real_point3d const *position);
 void player_effect_screen_fade_in(
 	real red,
@@ -61,12 +61,12 @@ void player_effect_port_screen_fade_get(
 	real_rgb_color *color,
 	short *ticks,
 	boolean *fading_out,
-	long *start_time);
+	int32_t *start_time);
 void player_effect_port_screen_fade_set(
 	real_rgb_color const *color,
 	short ticks,
 	boolean fading_out,
-	long start_time);
+	int32_t start_time);
 /* port: whether the scripts' screen shake is running, and ending it at once
 (network co-op keeps a client's in step with the host's) */
 boolean player_effect_port_scripted_active(void);
@@ -83,7 +83,7 @@ void player_effect_get_camera_effect_matrix(
 	short local_player_index,
 	real_matrix4x3 *matrix);
 void player_effect_start(
-	long player_index,
+	int32_t player_index,
 	struct damage_data const *damage,
 	real_vector3d const *direction,
 	real scale,
@@ -105,13 +105,13 @@ void scripted_player_effect_start(
 void scripted_player_effect_stop(
 	real duration);
 void player_effect_screen_flash(
-	long player_index,
+	int32_t player_index,
 	struct screen_flash_definition const *screen_flash,
 	real scale);
 void player_telefrag_effect_stop(
-	long player_index);
+	int32_t player_index);
 void player_telefrag_effect_start(
-	long player_index,
+	int32_t player_index,
 	real intensity);
 
 #endif // __PLAYER_EFFECTS_H

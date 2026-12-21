@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __NETWORK_CONNECTION_H
 #define __NETWORK_CONNECTION_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -52,7 +53,7 @@ boolean network_connection_connect(
 	struct transport_address const *remote_address,
 	void *process_reference);
 struct network_connection *network_connection_new(
-	unsigned long flags,
+	uint32_t flags,
 	word well_known_port);
 boolean network_connection_last_read_was_unreliable(
 	void);
@@ -69,7 +70,7 @@ boolean network_connection_write(
 	boolean reliable);
 boolean network_connection_idle(
 	struct network_connection *connection,
-	long timeout,
+	int32_t timeout,
 	struct network_connection **new_client_connection);
 boolean network_connection_disconnect(
 	struct network_connection *connection);
@@ -87,7 +88,7 @@ boolean network_connection_going_stale(
 	struct network_connection *connection);
 /* port: milliseconds since the other end was last heard (the time
 network_connection_idle's going stale and timeout count from) */
-unsigned long network_connection_silent_milliseconds(
+uint32_t network_connection_silent_milliseconds(
 	struct network_connection *connection);
 void network_connection_keep_alive(
 	struct network_connection *connection);

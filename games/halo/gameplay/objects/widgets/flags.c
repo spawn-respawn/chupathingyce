@@ -135,8 +135,8 @@ struct flag_datum_prefix
 	boolean update_state;
 	byte pad5;
 	short updates_since_last_render;
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	real_point3d first_attachment;
 	struct flag_vertex_datum
 	{
@@ -153,13 +153,13 @@ struct flag_attachment_point
 {
 	short height_to_next_attachment;
 	short pad2;
-	long unused[4];
+	int32_t unused[4];
 	char marker_name[32];
 };
 
 struct flag_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	short trailing_edge_shape;
 	short trailing_edge_offset;
 	short attached_edge_shape;
@@ -171,7 +171,7 @@ struct flag_definition
 	struct tag_reference shader_red;
 	struct tag_reference physics;
 	real wind_noise;
-	long unused3C[2];
+	int32_t unused3C[2];
 	struct tag_reference shader_blue;
 	struct tag_block attachment_points;
 };
@@ -255,7 +255,7 @@ high frame rate: the cloth is stepped once a tick, on the first frame after
 it, with the time since its last step. The relaxation's stiffness is in how
 many steps it takes, so stepped every frame the cloth hung stiffer the higher
 the frame rate (8 steps a tick at 240 fps) */
-static long flags_step_tick = NONE;
+static int32_t flags_step_tick = NONE;
 static real flags_step_time = 0.0f;
 
 void flags_initialize_for_new_map(
@@ -286,7 +286,7 @@ void flags_dispose(
 }
 
 void flag_delete(
-	long flag_index)
+	int32_t flag_index)
 {
 	datum_delete(flag_data, flag_index);
 
@@ -296,8 +296,8 @@ void flag_delete(
 void flags_update(
 	real delta)
 {
-	long flag_index;
-	long tick = game_time_get();
+	int32_t flag_index;
+	int32_t tick = game_time_get();
 
 	flags_step_time += delta;
 	if (tick == flags_step_tick)
@@ -327,8 +327,8 @@ void flags_update(
 }
 
 void flag_render(
-	long object_index,
-	long flag_index,
+	int32_t object_index,
+	int32_t flag_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {
@@ -353,10 +353,10 @@ void flag_render(
 	return;
 }
 
-long flag_new(
-	long definition_index)
+int32_t flag_new(
+	int32_t definition_index)
 {
-	long flag_index;
+	int32_t flag_index;
 
 	global_scenario_get();
 
@@ -598,7 +598,7 @@ void flag_update(
 				short attachment_index_for_row = y_attachments[y];
 				struct flag_vertex_datum *vertex = flag_datum_get_vertex(flag, flag_definition, column, y);
 				short estimated_position_count = 0;
-				unsigned long physics_flags = FLAG(_point_physics_ignore_position_bit);
+				uint32_t physics_flags = FLAG(_point_physics_ignore_position_bit);
 				real_point3d new_position;
 				struct location new_location;
 				real_vector3d turbulence;
@@ -622,9 +622,9 @@ void flag_update(
 				the higher the frame rate. Keep each vertex's push for the whole
 				tick, as long as it lasted on the Xbox. */
 				{
-					unsigned long seed = (unsigned long)game_time_get() * 0x9E3779B1UL ^
-						(unsigned long)(size_t)flag ^
-						((unsigned long)column << 16 | (unsigned short)y);
+					uint32_t seed = (uint32_t)game_time_get() * 0x9E3779B1UL ^
+						(uint32_t)(size_t)flag ^
+						((uint32_t)column << 16 | (unsigned short)y);
 
 					seed ^= seed >> 16;
 					seed *= 0x7FEB352DUL;
@@ -772,10 +772,10 @@ void flag_render_proper(
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {
-	long shader_index;
+	int32_t shader_index;
 	short maximum_triangles;
-	long triangle_buffer_index;
-	long vertex_buffer_index;
+	int32_t triangle_buffer_index;
+	int32_t vertex_buffer_index;
 
 	if (object_get(flag->object_index)->object.owner_team_index != _team_red)
 		shader_index = definition->shader_blue.index;

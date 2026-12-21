@@ -108,7 +108,7 @@ void display_debug_string(
 }
 
 void system_exit(
-	long code)
+	int32_t code)
 {
 #ifdef HALO_RELEASE
 	/* an assertion a release build skipped (display_assert) carries on; a
@@ -137,7 +137,7 @@ void system_unique_identifier_get(
 	return;
 }
 
-long system_unique_identifiers_equal(
+int32_t system_unique_identifiers_equal(
 	const void *identifier1,
 	const void *identifier2)
 {
@@ -155,13 +155,13 @@ long system_unique_identifiers_equal(
 	return FALSE;
 }
 
-unsigned long system_milliseconds(
+uint32_t system_milliseconds(
 	void)
 {
 	return GetTickCount();
 }
 
-unsigned long system_seconds(
+uint32_t system_seconds(
 	void)
 {
 	return time(NULL);
@@ -176,14 +176,14 @@ void system_get_user_name(
 }
 
 void *system_calloc(
-	long count,
-	long size)
+	int32_t count,
+	int32_t size)
 {
 	return GlobalAlloc(GMEM_ZEROINIT, count * size);
 }
 
 void *system_malloc(
-	long size)
+	int32_t size)
 {
 	return GlobalAlloc(0, size);
 }
@@ -197,7 +197,7 @@ void system_free(
 
 void *system_realloc(
 	void *pointer,
-	long size)
+	int32_t size)
 {
 	if (size < 0)
 	{
@@ -224,7 +224,7 @@ void *system_realloc(
 	return NULL;
 }
 
-unsigned long system_get_used_memory_size(
+uint32_t system_get_used_memory_size(
 	void *pointer)
 {
 	return LocalSize(pointer);
@@ -246,7 +246,7 @@ void system_memory_information_get(
 
 void system_show_wait_cursor(
 	const char *file,
-	long line)
+	int32_t line)
 {
 	return;
 }
@@ -264,7 +264,7 @@ void system_kill_screen_saver(
 }
 
 static const char *exception_code_get_string(
-	unsigned long exception_code)
+	uint32_t exception_code)
 {
 	const char *exception_name = NULL;
 
@@ -323,8 +323,8 @@ static const char *exception_code_get_string(
 	return exception_name;
 }
 
-long generic_exception_filter(
-	unsigned long exception_code,
+int32_t generic_exception_filter(
+	uint32_t exception_code,
 	PEXCEPTION_POINTERS exception_information)
 {
 	const char *exception_name = exception_code_get_string(exception_code);
@@ -336,7 +336,7 @@ long generic_exception_filter(
 	}
 	else
 	{
-		error(_error_silent, "unknown exception %08lX", exception_code);
+		error(_error_silent, "unknown exception %08X", exception_code);
 	}
 #ifdef HALO_CONSOLE_LOG_BUFFER
 	error_log_flush();

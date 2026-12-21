@@ -27,6 +27,7 @@ but fmod's fraction of a whole is taken here (halo_fmod), for speed.
 
 #ifndef __HALO_MATH_H
 #define __HALO_MATH_H
+#include <stdint.h>
 
 double halo_sin(double x);
 double halo_cos(double x);
@@ -64,7 +65,7 @@ static __inline double halo_fmod(double x, double y)
 {
 	if (y == 1.0 && x > -2147483648.0 && x < 2147483648.0)
 	{
-		double fraction = x - (double)(long)x;
+		double fraction = x - (double)(int32_t)x;
 
 		return fraction != 0.0 ? fraction : x * 0.0;
 	}

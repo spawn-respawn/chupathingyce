@@ -79,7 +79,7 @@ struct camera_control
 	boolean active;
 	byte pad3;
 #else
-	long unknown0;
+	int32_t unknown0;
 #endif
 	real seconds_elapsed;
 };
@@ -91,15 +91,15 @@ struct dead_camera
 	real distance;
 	real field_of_view;
 	real timer;
-	long player_index;
-	long current_player_index;
-	long unit_index;
+	int32_t player_index;
+	int32_t current_player_index;
+	int32_t unit_index;
 	real switch_timer;
 };
 
 struct scripted_camera_command
 {
-	long flags;
+	int32_t flags;
 	real_point3d position;
 	real_vector3d offset;
 	real depth;
@@ -133,8 +133,8 @@ struct scripted_camera_globals
 	real_vector3d forward;
 	real_vector3d up;
 	real field_of_view;
-	long relative_object_index;
-	long animation_graph_index;
+	int32_t relative_object_index;
+	int32_t animation_graph_index;
 	short animation_index;
 };
 
@@ -148,14 +148,14 @@ typedef char scripted_camera_globals_size_assert[
 void scripted_camera_set(
 	short camera_point_index,
 	word transition_time,
-	long relative_object_index);
+	int32_t relative_object_index);
 void first_person_camera_fake(
-	long unit_index,
+	int32_t unit_index,
 	struct scripted_camera_command *result);
 void dead_camera_new(
 	struct dead_camera *camera,
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 void dead_camera_update(
 	struct dead_camera *camera,
 	struct camera_control const *controls,
@@ -198,10 +198,10 @@ static struct
 	real timer;
 	/* the game tick it has been counted down to, or NONE while the
 	scripted camera is off */
-	long counted_to;
+	int32_t counted_to;
 } camera_script_ticks = { 0.f, NONE };
 
-static long scripted_camera_ticks_now(
+static int32_t scripted_camera_ticks_now(
 	void)
 {
 	return game_time_initialized() ? game_time_get() : NONE;
@@ -212,7 +212,7 @@ counted to: a checkpoint reverted to before it, or a new map's game time) */
 static void scripted_camera_ticks_count(
 	void)
 {
-	long now = scripted_camera_ticks_now();
+	int32_t now = scripted_camera_ticks_now();
 
 	if (camera_script_ticks.counted_to == NONE || now == NONE)
 		return;
@@ -256,7 +256,7 @@ void scripted_camera_enable(
 }
 
 void scripted_camera_set_animation(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	char const *animation_name)
 {
 	struct animation_graph *animation_graph;
@@ -297,7 +297,7 @@ void scripted_camera_set_animation(
 }
 
 void scripted_camera_set_first_person(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (unit_index != NONE)
 	{
@@ -316,7 +316,7 @@ void scripted_camera_set_first_person(
 }
 
 void scripted_camera_set_dead(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (unit_index != NONE)
 	{
@@ -335,7 +335,7 @@ void scripted_camera_set_dead(
 }
 
 boolean scripted_camera_object_is_first_person_camera(
-	long object_index)
+	int32_t object_index)
 {
 	return camera_script_globals.enabled &&
 		camera_script_globals.mode == _camera_script_mode_first_person &&
@@ -345,10 +345,10 @@ boolean scripted_camera_object_is_first_person_camera(
 void scripted_camera_set(
 	short camera_point_index,
 	word transition_time,
-	long relative_object_index)
+	int32_t relative_object_index)
 {
 	struct scenario_cutscene_camera_point *camera_point;
-	long camera_time;
+	int32_t camera_time;
 
 	camera_point = TAG_BLOCK_GET_ELEMENT(
 		&global_scenario_get()->cutscene_camera_points,
@@ -406,7 +406,7 @@ void scripted_camera_set_camera_point_relative(
 	real_vector3d const *up,
 	real field_of_view,
 	word transition_time,
-	long relative_object_index)
+	int32_t relative_object_index)
 {
 	camera_script_globals.mode = _camera_script_mode_point;
 	camera_script_globals.camera_point_index = NONE;
@@ -448,7 +448,7 @@ short scripted_camera_next_camera_point(
 	return camera_script_globals.camera_point_index;
 }
 
-long scripted_camera_object_relative_to(
+int32_t scripted_camera_object_relative_to(
 	void)
 {
 	return camera_script_globals.relative_object_index;
@@ -518,7 +518,7 @@ void scripted_camera_control_from_script(
 void scripted_camera_set_from_script(
 	short camera_point_index,
 	word transition_time,
-	long relative_object_index)
+	int32_t relative_object_index)
 {
 	scripted_camera_set(camera_point_index, transition_time, relative_object_index);
 	if (camera_script_globals.enabled)
@@ -538,7 +538,7 @@ void scripted_camera_set_absolute_from_script(
 /* camera_set_animation: its first frame at once (an animation that was not
 found changes nothing) */
 void scripted_camera_set_animation_from_script(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	char const *animation_name)
 {
 	boolean first_update = camera_script_globals.first_update;
@@ -561,7 +561,7 @@ void scripted_camera_set_animation_from_script(
 /* camera_set_first_person: the unit's eyes, if no transition is still
 running (the observer has not taken the command yet) */
 void scripted_camera_set_first_person_from_script(
-	long unit_index)
+	int32_t unit_index)
 {
 	scripted_camera_set_first_person(unit_index);
 	if (unit_index != NONE && camera_script_globals.enabled)
@@ -587,7 +587,7 @@ static void scripted_camera_animation_between_frames(
 	real position,
 	real_matrix4x3 *root_matrix)
 {
-	long frame_count = animation->frame_count;
+	int32_t frame_count = animation->frame_count;
 	short frame;
 	real along;
 	real_matrix4x3 next;
@@ -724,7 +724,7 @@ void scripted_camera_update(
 			struct animation_graph *animation_graph;
 			struct animation *animation;
 			short frame;
-			long frame_count;
+			int32_t frame_count;
 			real_matrix4x3 root_matrix;
 
 			animation_graph = animation_graph_definition_get(
@@ -813,7 +813,7 @@ void scripted_camera_update(
 			valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f),
 		csprintf(
 			temporary,
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 			result->forward.i,
 			result->forward.j,
 			result->forward.k,

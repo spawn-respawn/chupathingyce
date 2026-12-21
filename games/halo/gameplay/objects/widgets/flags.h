@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __FLAGS_H
 #define __FLAGS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -28,15 +29,15 @@ void flags_dispose_from_old_map(
 	void);
 void flags_dispose(
 	void);
-long flag_new(
-	long definition_index);
+int32_t flag_new(
+	int32_t definition_index);
 void flag_delete(
-	long flag_index);
+	int32_t flag_index);
 void flags_update(
 	real delta);
 void flag_render(
-	long object_index,
-	long flag_index,
+	int32_t object_index,
+	int32_t flag_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 

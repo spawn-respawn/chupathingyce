@@ -8,7 +8,7 @@
 static struct network_game_server *mcc_restart_server;
 static struct network_game mcc_restart_game;
 static struct network_game_server *mcc_restart_ui_server;
-static long mcc_restart_ui_round;
+static int32_t mcc_restart_ui_round;
 static struct network_game_server *mcc_pending_map_server;
 static char mcc_pending_map[64];
 static boolean mcc_pending_local_client;
@@ -28,7 +28,7 @@ on this machine, network_game_server_change_map_name): not asked again
 every tick (#1463), only after a new pick or a rescan of the MCC maps (a
 Workshop download finished: mcc_maps_rescan_count) */
 static char mcc_change_refused_map[64];
-static unsigned long mcc_change_refused_rescans;
+static uint32_t mcc_change_refused_rescans;
 
 boolean mcc_ui_network_defer_map(struct network_game_server *server, char const *name)
 {
@@ -142,7 +142,7 @@ void mcc_ui_network_update_map(struct network_game_server *server)
     }
 }
 
-boolean mcc_ui_network_map_refused(char *map, long map_size, char *reason, long reason_size)
+boolean mcc_ui_network_map_refused(char *map, int32_t map_size, char *reason, int32_t reason_size)
 {
     if (!mcc_refused_map[0]) return FALSE;
     snprintf(map,(size_t)map_size,"%s",mcc_refused_map);
@@ -193,7 +193,7 @@ boolean mcc_ui_network_restart_pregame(void)
 
 boolean mcc_ui_network_restart_settings(struct network_game_server *server)
 {
-    long i;
+    int32_t i;
     if (!server || server != mcc_restart_server) return FALSE;
     mcc_restart_server = NULL;
     server->game.map = mcc_restart_game.map;
@@ -204,7 +204,7 @@ boolean mcc_ui_network_restart_settings(struct network_game_server *server)
     server->game.maximum_players = mcc_restart_game.maximum_players;
     server->game.maximum_teams = mcc_restart_game.maximum_teams;
     server->game.difficulty = mcc_restart_game.difficulty;
-    server->game.number_of_games_played = (long)((unsigned long)mcc_restart_game.number_of_games_played + 1);
+    server->game.number_of_games_played = (int32_t)((uint32_t)mcc_restart_game.number_of_games_played + 1);
     csmemcpy(server->game.name, mcc_restart_game.name, sizeof(server->game.name));
     /* A normal next round swaps red and blue. Restart preserves the current
      * choices without restoring players who may have left the session. */

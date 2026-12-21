@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __TRANSPORT_H
 #define __TRANSPORT_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -53,8 +54,8 @@ struct transport_address_data
 {
 	union
 	{
-		unsigned long ipv4_address;
-		unsigned long long_words[MAXIMUM_TRANSPORT_ADDRESS_LENGTH / sizeof(unsigned long)];
+		uint32_t ipv4_address;
+		uint32_t long_words[MAXIMUM_TRANSPORT_ADDRESS_LENGTH / sizeof(uint32_t)];
 		word words[MAXIMUM_TRANSPORT_ADDRESS_LENGTH / sizeof(word)];
 		byte bytes[MAXIMUM_TRANSPORT_ADDRESS_LENGTH];
 	};
@@ -65,7 +66,7 @@ struct transport_address
 	struct transport_address_data address;
 	word address_length;
 	word port;
-	long address_type;
+	int32_t address_type;
 };
 
 /* ---------- prototypes */
@@ -80,7 +81,7 @@ struct transport_address *create_transport_address(
 	word port);
 void delete_transport_address(
 	struct transport_address *address);
-long transport_address_equivalent(
+int32_t transport_address_equivalent(
 	struct transport_address const *a,
 	struct transport_address const *b);
 char const *transport_address_to_string(
@@ -91,10 +92,10 @@ void net_startup_debug(
 	void);
 boolean transport_is_nonce(
 	void const *nonce,
-	long nonce_length);
+	int32_t nonce_length);
 void transport_get_nonce(
 	void *nonce,
-	long nonce_length);
+	int32_t nonce_length);
 boolean transport_nonce_is_equal(
 	void const *a,
 	void const *b);

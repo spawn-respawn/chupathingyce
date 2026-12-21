@@ -112,12 +112,12 @@ their handlers open opens.
 /* the platform layer's (port/linux/src) */
 void platform_log(char const *format, ...);
 void platform_request_quit(void);
-char const *pc_menu_function_name(long function_index);
+char const *pc_menu_function_name(int32_t function_index);
 #ifdef HALO_GAME_BROWSER
 /* (delta_peer_game.c's) */
 int delta_peer_host_coop(void);
 #endif
-char const *pc_menu_game_data_input_name(long function_index);
+char const *pc_menu_game_data_input_name(int32_t function_index);
 void event_manager_post_button(short controller_index, short button_index);
 int config_text(char const *name, char *text, size_t size);
 int config_write(char const *name, char const *value);
@@ -152,11 +152,11 @@ void halo_input_name(int input, char *name, size_t size);
 void halo_input_shown_name(char const *binding, char *shown, size_t size);
 int platform_gamepad_count(void);
 int platform_gamepad_describe(int index, char *name, size_t size);
-short pc_menu_string_index(long definition_index);
+short pc_menu_string_index(int32_t definition_index);
 #ifdef HALO_64BIT
 /* (declared for the 64-bit build, which takes no implicit declarations; the
 32-bit build calls them as it did) */
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 int config_boolean(char const *name);
 #endif
 
@@ -171,8 +171,8 @@ short main_get_solo_level_from_name(char const *name);
 short players_port_local_player_count(void);
 
 boolean pc_menu_event_function_invoke(struct widget_instance *widget, struct event_record *event,
-	long function_index, boolean *widget_deleted);
-void pc_menu_game_data_function_invoke(struct widget_instance *widget, long function);
+	int32_t function_index, boolean *widget_deleted);
+void pc_menu_game_data_function_invoke(struct widget_instance *widget, int32_t function);
 
 /* ---------- constants */
 
@@ -200,7 +200,7 @@ enum
 /* a widget, as ui_widget.c has it */
 struct widget_instance
 {
-	long definition_tag_index;
+	int32_t definition_tag_index;
 	char const *name;
 	short local_player_index;
 	short horizontal_offset;
@@ -214,9 +214,9 @@ struct widget_instance
 	boolean widget_is_error_dialog;
 	boolean close_if_local_player_controller_present;
 	byte pad17;
-	long creation_time;
-	unsigned long milliseconds_to_auto_close;
-	unsigned long auto_close_fade_time;
+	int32_t creation_time;
+	uint32_t milliseconds_to_auto_close;
+	uint32_t auto_close_fade_time;
 	real alpha_modifier;
 	struct widget_instance *previous;
 	struct widget_instance *next;
@@ -266,14 +266,14 @@ typedef char verify_widget_instance_animation_offset[
 /* menu_tags.c's */
 struct pc_menu_setting
 {
-	long definition_index;
+	int32_t definition_index;
 	char const *setting;
-	long value_count;
+	int32_t value_count;
 	char const *values[MAXIMUM_STRINGS];
 	short loaded_index;
 };
 
-struct pc_menu_setting *pc_menu_setting_get(long definition_index);
+struct pc_menu_setting *pc_menu_setting_get(int32_t definition_index);
 
 /* ---------- private code */
 
@@ -399,7 +399,7 @@ static boolean setting_text(char const *name, char *text, unsigned int size, boo
 		if (!strcmp(name, "display.window_size") && !text[0])
 		{
 			char scale_text[32] = "";
-			long scale;
+			int32_t scale;
 
 			if (default_value)
 				config_default("display.window_scale", scale_text, sizeof(scale_text));
@@ -408,7 +408,7 @@ static boolean setting_text(char const *name, char *text, unsigned int size, boo
 			scale = atol(scale_text);
 			if (scale < 1)
 				scale = 1;
-			snprintf(text, size, "%ldx%ld", 640 * scale, 480 * scale);
+			snprintf(text, size, "%dx%d", 640 * scale, 480 * scale);
 		}
 		/* (Audio Setup's 3D AUDIO: what plays, an older file's audio.hrtf
 		and audio.reverb while audio.spatial isn't set, port_config.c's
@@ -448,7 +448,7 @@ static boolean setting_text(char const *name, char *text, unsigned int size, boo
 	{
 		struct player_profile *profile = player_ui_get_edit_player_profile();
 		short field = profile_settings[index].field;
-		long value;
+		int32_t value;
 
 		if (strcmp(name, profile_settings[index].name))
 			continue;
@@ -464,7 +464,7 @@ static boolean setting_text(char const *name, char *text, unsigned int size, boo
 		if (profile_setting_boolean(field))
 			snprintf(text, size, "%s", value ? "true" : "false");
 		else
-			snprintf(text, size, "%ld", value);
+			snprintf(text, size, "%d", value);
 		return TRUE;
 	}
 	return FALSE;
@@ -508,7 +508,7 @@ static boolean setting_write(char const *name, char const *value)
 		struct player_profile *profile = player_ui_get_edit_player_profile();
 		short field = profile_settings[index].field;
 		byte *place;
-		long number;
+		int32_t number;
 
 		if (strcmp(name, profile_settings[index].name))
 			continue;
@@ -669,7 +669,7 @@ boolean pc_menu_profile_edit_begin(void)
 	if (!campaign_profile(0, &profile))
 	{
 		wchar_t name[128];
-		long profile_index;
+		int32_t profile_index;
 
 		saved_game_file_get_useable_untitled_profile_name(name);
 		name[11] = L'\0';
@@ -692,7 +692,7 @@ campaign's next save of the level played wrote the old copy back over the
 changes */
 static boolean profile_save_edited(void)
 {
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 	struct player_profile profile;
 	short local_player_index;
 
@@ -725,7 +725,7 @@ static boolean profile_save_edited(void)
 
 /* the descendant of the widget with the name (a widget's name is its
 definition's: the last part of ours), the nth of them */
-static struct widget_instance *descendant(struct widget_instance *widget, char const *name, long *nth)
+static struct widget_instance *descendant(struct widget_instance *widget, char const *name, int32_t *nth)
 {
 	struct widget_instance *child;
 
@@ -742,7 +742,7 @@ static struct widget_instance *descendant(struct widget_instance *widget, char c
 	return NULL;
 }
 
-static struct widget_instance *named(struct widget_instance *widget, char const *name, long nth)
+static struct widget_instance *named(struct widget_instance *widget, char const *name, int32_t nth)
 {
 	return widget ? descendant(widget, name, &nth) : NULL;
 }
@@ -774,9 +774,9 @@ static void text_set(struct widget_instance *text_box, wchar_t const *text)
 /* one of our string lists' strings, on one line (its line breaks spaces) */
 static void string_get(char const *list, short index, wchar_t *text)
 {
-	long tag_index = tag_loaded('ustr', list);
+	int32_t tag_index = tag_loaded('ustr', list);
 	wchar_t const *string = tag_index != NONE ? unicode_string_list_get_string(tag_index, index) : NULL;
-	long length = 0;
+	int32_t length = 0;
 
 	for (; string && *string && length < ROW_TEXT_LENGTH - 1; string++)
 	{
@@ -858,7 +858,7 @@ else the first), on the controller (in co-op, on the one that chose co-op:
 coop_begin); FALSE if there is none */
 static boolean campaign_profile(short controller, struct player_profile *profile)
 {
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 
 	if (profile_index == NONE || !player_profile_get(profile_index, profile))
 	{
@@ -892,10 +892,10 @@ static struct player_profile const *current_profile(void)
 {
 	/* (the profile read from its file at most once a second) */
 	static struct player_profile profile;
-	static long read_index = NONE;
-	static unsigned long read_time;
+	static int32_t read_index = NONE;
+	static uint32_t read_time;
 	static boolean read_good;
-	long index = player_ui_get_active_player_profile_index(0);
+	int32_t index = player_ui_get_active_player_profile_index(0);
 
 	if (index != NONE)
 	{
@@ -1234,7 +1234,7 @@ static void settings_help(struct widget_instance *list)
 	}
 	if (network_help_list(list))
 	{
-		long tag_index = tag_loaded('ustr', NETWORK_HELP_STRINGS);
+		int32_t tag_index = tag_loaded('ustr', NETWORK_HELP_STRINGS);
 		wchar_t const *string = tag_index != NONE ? unicode_string_list_get_string(tag_index, index) : NULL;
 		wchar_t text[NETWORK_HELP_LENGTH];
 
@@ -1898,13 +1898,13 @@ short pc_menu_settings_description_index(struct widget_instance *list_widget, sh
 }
 
 /* (a line's width in the font the draw mode has) */
-static short chupathingy_about_width(char const *text, long length)
+static short chupathingy_about_width(char const *text, int32_t length)
 {
 	wchar_t wide[128];
 	rectangle2d measure, ink, cursor;
-	long index;
+	int32_t index;
 
-	for (index = 0; index < length && index < (long)NUMBEROF(wide) - 1; index++)
+	for (index = 0; index < length && index < (int32_t)NUMBEROF(wide) - 1; index++)
 		wide[index] = (wchar_t)(unsigned char)text[index];
 	wide[index] = 0;
 	set_rectangle2d(&measure, 0, 0, SHORT_MAX, SHORT_MAX);
@@ -1920,9 +1920,9 @@ their room), broken at its spaces ("\r\n", as the menus' strings) if it is
 wider still; never inside a word */
 static void chupathingy_about_version(struct widget_instance *about, char const *version, char *line, int size)
 {
-	extern boolean ui_widget_port_text_box_room(struct widget_instance *widget, long *font_index, short *width);
+	extern boolean ui_widget_port_text_box_room(struct widget_instance *widget, int32_t *font_index, short *width);
 	real_argb_color color = { 1.0f, 1.0f, 1.0f, 1.0f };
-	long font_index;
+	int32_t font_index;
 	short width;
 	char words[128];
 	char *word, *next;
@@ -1932,7 +1932,7 @@ static void chupathingy_about_version(struct widget_instance *about, char const 
 	if (!ui_widget_port_text_box_room(about, &font_index, &width))
 		return;
 	draw_string_set_draw_mode(font_index, NONE, 0, 0, &color);
-	if (chupathingy_about_width(line, (long)strlen(line)) <= width)
+	if (chupathingy_about_width(line, (int32_t)strlen(line)) <= width)
 		return;
 	snprintf(words, sizeof(words), "%s", version);
 	line[0] = 0;
@@ -1979,7 +1979,7 @@ static void chupathingy_settings_about(struct widget_instance *picture)
 	wchar_t wide[CHUPATHINGY_ABOUT_LENGTH];
 	char text[CHUPATHINGY_ABOUT_LENGTH], version[64], platform[64], first[160];
 	char const *watermark, *agent, *open, *close, *notice;
-	long index;
+	int32_t index;
 
 	if (!about)
 		return;
@@ -2129,7 +2129,7 @@ the Konami code on the main menu swaps it, display.duct_tape_logo keeps it */
 
 int config_write_boolean(char const *name, int value);
 /* (xinput_sdl.c's: halo_keyboard.h) */
-unsigned long halo_keyboard_menu_letters(void);
+uint32_t halo_keyboard_menu_letters(void);
 
 static struct konami_code konami_code;
 static struct duct_tape_logo duct_tape_logo;
@@ -2193,7 +2193,7 @@ void pc_menu_konami_keys(void)
 {
 	static char const letters[2] = { 'B', 'A' };
 	static int const presses[2] = { _konami_b, _konami_a };
-	unsigned long held = halo_keyboard_menu_letters();
+	uint32_t held = halo_keyboard_menu_letters();
 	int index;
 
 	for (index = 0; index < 2; index++)
@@ -2249,13 +2249,13 @@ Settings use; deleting one asks first */
 
 static struct
 {
-	long indices[MAXIMUM_PROFILES];
+	int32_t indices[MAXIMUM_PROFILES];
 	struct player_profile profiles[MAXIMUM_PROFILES];
 	/* the profiles; the row after them makes a new one */
 	short count;
 	short first;
 	short chosen;
-	long to_delete;
+	int32_t to_delete;
 	/* the list shown (its rows' A: profile_list_delta_chosen) */
 	struct widget_instance const *list;
 } profile_list;
@@ -2280,14 +2280,14 @@ static void profile_delta_card(struct widget_instance *description, boolean delt
 /* the profiles, read again when they are not those read last */
 static void profile_list_read(boolean always)
 {
-	long indices[MAXIMUM_PROFILES];
+	int32_t indices[MAXIMUM_PROFILES];
 	word count = MAXIMUM_PROFILES;
 	short index, valid = 0;
 
 	player_profiles_enumerate_available_to_local_player_index(NONE, &count, indices, FALSE);
 	for (index = 0; index < (short)count; index++)
 	{
-		if ((unsigned long)indices[index] & PROFILE_VALID_BIT)
+		if ((uint32_t)indices[index] & PROFILE_VALID_BIT)
 			indices[valid++] = indices[index];
 	}
 	if (!always && valid == profile_list.count &&
@@ -2317,7 +2317,7 @@ static short profile_list_rows(void)
 /* "player profile list initialize": on player 1's profile */
 static boolean profile_list_initialize(struct widget_instance *list)
 {
-	long active = player_ui_get_active_player_profile_index(0);
+	int32_t active = player_ui_get_active_player_profile_index(0);
 	short index;
 
 	profile_list_read(TRUE);
@@ -2452,11 +2452,11 @@ static boolean profile_delete_request(void)
 the first left is */
 static boolean profile_delete(void)
 {
-	long index = profile_list.to_delete;
+	int32_t index = profile_list.to_delete;
 	boolean active = index == player_ui_get_active_player_profile_index(0);
 
 	profile_list.to_delete = NONE;
-	if (index == NONE || ((unsigned long)index & PROFILE_DEFAULT_BIT))
+	if (index == NONE || ((uint32_t)index & PROFILE_DEFAULT_BIT))
 		return campaign_fail();
 	player_profile_delete(index);
 	profile_list_read(TRUE);
@@ -2824,7 +2824,7 @@ static struct
 	short capture;
 	short action;
 	short button;
-	unsigned long capture_time;
+	uint32_t capture_time;
 	/* the layout was made Custom by a swap, not by the spinner, which is
 	then turned to it (controller_update) */
 	boolean spinner_follows;
@@ -3165,7 +3165,7 @@ static char const *controls_page_view(struct widget_instance *list)
 its line breaks */
 static void controls_page_string(short index, wchar_t *text, size_t count)
 {
-	long tag_index = tag_loaded('ustr',
+	int32_t tag_index = tag_loaded('ustr',
 		"pc\\main_menu\\settings_select\\player_setup\\player_profile_edit\\controls_setup\\help_strings");
 	wchar_t const *string = tag_index != NONE ? unicode_string_list_get_string(tag_index, index) : NULL;
 
@@ -3458,10 +3458,10 @@ enum
 /* the engine's (port) */
 short ui_widget_port_multiplayer_maps(char const *const **names, short *last_used);
 boolean ui_widget_port_cooperative_level_choose(char const *map_name, short difficulty);
-short ui_widget_port_gametypes(long *indices, short maximum, short *last_used);
-boolean ui_widget_port_gametype_choose(long profile_index);
+short ui_widget_port_gametypes(int32_t *indices, short maximum, short *last_used);
+boolean ui_widget_port_gametype_choose(int32_t profile_index);
 boolean ui_widget_port_open(struct widget_instance *widget, char const *name, boolean *widget_deleted);
-void network_game_server_port_set_settings(wchar_t const *name, long maximum_players);
+void network_game_server_port_set_settings(wchar_t const *name, int32_t maximum_players);
 boolean pc_menus_chupathingy(void);
 boolean pc_menus_host_setup(void);
 struct network_game_server;
@@ -3477,7 +3477,7 @@ struct network_game *network_game_client_get_game(void *client);
 struct network_game *network_game_server_get_game(void *server);
 short network_game_client_get_local_machine_index(void);
 boolean network_player_is_valid(struct network_player *player);
-boolean playlist_profile_get_display_name(long index, wchar_t *name);
+boolean playlist_profile_get_display_name(int32_t index, wchar_t *name);
 boolean input_get_key(struct key_stroke *key);
 boolean game_engine_running(void);
 void game_engine_end_game(void);
@@ -3545,7 +3545,7 @@ static struct
 
 /* when the field was last shown (a field not shown for a while is let go
 of: its screen has gone) */
-static unsigned long text_field_shown_time;
+static uint32_t text_field_shown_time;
 
 static boolean text_field_editing(struct widget_instance *row)
 {
@@ -4289,7 +4289,7 @@ made while it loads, before the game has its local players
 client players to count. The multiplayer bots, machines of their own, are
 not players at this machine */
 #if HALO_MPBOTS
-int mpbots_machine_is_bot(long machine_index);
+int mpbots_machine_is_bot(int32_t machine_index);
 #endif
 static short split_local_player_count(void)
 {
@@ -4339,10 +4339,10 @@ consoles, which have no keyboard player to set apart, say no */
 unsigned char pc_menu_split_setup_shown(void)
 {
 #if defined(HALO_GUIDE) && (!defined(HALO_MCC) || HALO_MCC)
-	extern long ui_widget_port_active_screen_tag(void);
-	extern char *tag_get_name(long tag_index);
-	extern unsigned long tag_get_group_tag(long tag_index);
-	long tag = ui_widget_port_active_screen_tag();
+	extern int32_t ui_widget_port_active_screen_tag(void);
+	extern char *tag_get_name(int32_t tag_index);
+	extern uint32_t tag_get_group_tag(int32_t tag_index);
+	int32_t tag = ui_widget_port_active_screen_tag();
 
 	return tag != NONE && tag_get_group_tag(tag) == 'DeLa' && !_stricmp(tag_get_name(tag), SPLIT_SETUP_SCREEN);
 #else
@@ -4371,7 +4371,7 @@ static struct
 {
 	struct widget_instance const *widget;
 	real_rgb_color rgb;
-	unsigned long time;
+	uint32_t time;
 } text_colors[MAXIMUM_TEXT_COLORS];
 
 static void text_color_set(struct widget_instance const *widget, real red, real green, real blue)
@@ -4404,12 +4404,12 @@ the focus (the pointer over it gives it): Audio Setup's OUTPUT DEVICE, whose
 names the system gives. ui_widget.c asks for each spinner it draws whether
 to scroll its value: how long it has had the focus, in milliseconds, else
 NONE */
-long pc_menu_text_marquee(struct widget_instance const *widget, boolean focus)
+int32_t pc_menu_text_marquee(struct widget_instance const *widget, boolean focus)
 {
 	static struct widget_instance const *shown;
-	static unsigned long since, seen;
+	static uint32_t since, seen;
 	struct pc_menu_setting *setting;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (!focus || spinner_item(widget) || !(setting = pc_menu_setting_get(widget->definition_tag_index)) ||
 		strcmp(setting->setting, "audio.device"))
@@ -4423,7 +4423,7 @@ long pc_menu_text_marquee(struct widget_instance const *widget, boolean focus)
 		since = now;
 	}
 	seen = now;
-	return (long)(now - since);
+	return (int32_t)(now - since);
 }
 
 boolean pc_menu_text_color(struct widget_instance const *widget, real_rgb_color *rgb)
@@ -4502,11 +4502,11 @@ gametype's choice did) */
 /* a message (a game type not saved) shows this long in place of the help */
 #define HOST_MESSAGE_DURATION 4000
 /* the internet play ports offered (0: the game picks one), and the one set */
-static long const host_ports[] = { 0, 2302, 2303, 2304, 2305, 2306, 2307, 2308, 2309, 2310 };
+static int32_t const host_ports[] = { 0, 2302, 2303, 2304, 2305, 2306, 2307, 2308, 2309, 2310 };
 /* a port PORT keeps: 0 (the game picks one) or 1024 to 65535. One under
 1024, which Linux keeps for administrators (a hand-edited config.toml's), is
 0, and START writes it so */
-static long host_port_usable(long port)
+static int32_t host_port_usable(int32_t port)
 {
 	return port >= 1024 && port <= 65535 ? port : 0;
 }
@@ -4603,7 +4603,7 @@ static struct
 	short item_respawn;
 	boolean host_spectates;
 	boolean opence_welcome;
-	long port;
+	int32_t port;
 	/* the bots: mpbots.count, and the places of mpbots.skill, mpbots.teams
 	and mpbots.routes in their words */
 	short bot_count;
@@ -4619,14 +4619,14 @@ static struct
 	short focused;
 	/* a message in place of the help, and when it was given */
 	wchar_t message[128];
-	unsigned long message_time;
+	uint32_t message_time;
 	/* the nested list GAME SETUP shows (HOST RULES', BOTS'), if any */
 	short section;
 #ifdef HALO_GAME_BROWSER
 	/* the game type being edited, and its base's values; the saved
 	gametype EDIT GAMETYPES is editing (NONE: the game's) */
 	boolean editing;
-	long edited_profile;
+	int32_t edited_profile;
 	struct server_gametype gametype;
 	int base_cached;
 	struct game_variant base_variant;
@@ -4634,7 +4634,7 @@ static struct
 #endif
 } host_setup = { NULL, 0, 1, TRUE, FALSE, FALSE, FALSE, FALSE, 0, FALSE, FALSE, 0, 0, 1, 0, TRUE, 0, FALSE };
 
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 
 static short host_page(struct widget_instance *list)
 {
@@ -4922,7 +4922,7 @@ static boolean host_setup_value(short row, wchar_t *text)
 		return FALSE;
 	case _host_row_port:
 		if (host_setup.port)
-			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%ld", host_setup.port);
+			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%d", host_setup.port);
 		else
 			ustrncpy(text, L"RANDOM", ROW_TEXT_LENGTH - 1);
 		return TRUE;
@@ -5133,7 +5133,7 @@ static boolean host_setup_change(short row, short direction)
 		return TRUE;
 	case _host_row_game_type:
 	{
-		long gametypes[MAXIMUM_GAMETYPES];
+		int32_t gametypes[MAXIMUM_GAMETYPES];
 		short last;
 		short count;
 
@@ -5277,7 +5277,7 @@ static boolean host_setup_start(struct widget_instance *widget, boolean *widget_
 	host_write("network.item_respawn", text);
 	host_write("network.host_spectates", host_setup.host_spectates ? "true" : "false");
 	host_write("network.opence_welcome", host_setup.opence_welcome ? "true" : "false");
-	snprintf(text, sizeof(text), "%ld", host_port_usable(host_setup.port));
+	snprintf(text, sizeof(text), "%d", host_port_usable(host_setup.port));
 	host_write("network.tunnel_port", text);
 	host_bots_write();
 	ui_play_audio_feedback_sound(SOUND_FORWARD);
@@ -5285,8 +5285,8 @@ static boolean host_setup_start(struct widget_instance *widget, boolean *widget_
 	pregame screen is right under: back to it, not a second one over it) */
 #if defined(HALO_GUIDE) && (!defined(HALO_MCC) || HALO_MCC)
 	{
-		long ui_widget_port_history_top(void);
-		long pregame = tag_loaded('DeLa', HOST_LOBBY_SCREEN);
+		int32_t ui_widget_port_history_top(void);
+		int32_t pregame = tag_loaded('DeLa', HOST_LOBBY_SCREEN);
 
 		if (pregame != NONE && ui_widget_port_history_top() == pregame)
 		{
@@ -5410,7 +5410,7 @@ static int host_edit_engine(void)
 }
 
 /* a setting's value: the game type's, else its base's */
-static long host_edit_value(short field)
+static int32_t host_edit_value(short field)
 {
 	if (host_setup.gametype.set[field])
 		return host_setup.gametype.values[field];
@@ -5505,7 +5505,7 @@ static wchar_t const *host_edit_label(short field, wchar_t *text)
 static boolean host_edit_value_text(short field, wchar_t *text)
 {
 	struct server_gametype_field const *description = &server_gametype_fields[field];
-	long value = host_edit_value(field);
+	int32_t value = host_edit_value(field);
 	short index, length = 0;
 
 	text[0] = 0;
@@ -5546,13 +5546,13 @@ static boolean host_edit_value_text(short field, wchar_t *text)
 		else if (!value && field == SERVER_GAMETYPE_CTF_SINGLE_FLAG_TIME)
 			ustrncpy(text, L"OFF", ROW_TEXT_LENGTH - 1);
 		else if (description->unit && !strcmp(description->unit, "percent"))
-			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%ld%%", value);
+			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%d%%", value);
 		else if (description->unit && !strncmp(description->unit, "seconds", 7))
-			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%ld SEC", value);
+			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%d SEC", value);
 		else if (description->unit && !strncmp(description->unit, "minutes", 7))
-			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%ld MIN", value);
+			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%d MIN", value);
 		else
-			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%ld", value);
+			usnprintf(text, ROW_TEXT_LENGTH - 1, L"%d", value);
 		break;
 	}
 	/* (capture the flag is played in teams) */
@@ -5611,11 +5611,11 @@ static void host_edit_help(short field, wchar_t *text, short size)
 }
 
 /* the next value of a setting left (-1) or right (1) */
-static long host_edit_step(short field, long value, short direction)
+static int32_t host_edit_step(short field, int32_t value, short direction)
 {
 	struct server_gametype_field const *description = &server_gametype_fields[field];
-	long size = direction > 0 ? value : value - 1;
-	long step = 1;
+	int32_t size = direction > 0 ? value : value - 1;
+	int32_t step = 1;
 	short index;
 
 	switch (description->kind)
@@ -5644,7 +5644,7 @@ static long host_edit_step(short field, long value, short direction)
 }
 
 /* a setting given a value: left out where it is the base's */
-static void host_edit_set(short field, long value)
+static void host_edit_set(short field, int32_t value)
 {
 	struct server_gametype *gametype = &host_setup.gametype;
 	short other;
@@ -5680,7 +5680,7 @@ static void host_edit_begin(void)
 	struct game_variant variant;
 	struct game_variant_options options;
 	char title[SERVER_GAMETYPE_TITLE_SIZE];
-	long edited = player_ui_get_edit_profile_index();
+	int32_t edited = player_ui_get_edit_profile_index();
 	short index;
 
 	host_setup.edited_profile = NONE;
@@ -5697,7 +5697,7 @@ static void host_edit_begin(void)
 			title[index] = character >= 0x20 && character <= 0x7E ? (char)character : '?';
 		}
 		title[index] = 0;
-		if ((unsigned long)edited & PLAYLIST_READ_ONLY_BIT)
+		if ((uint32_t)edited & PLAYLIST_READ_ONLY_BIT)
 			title[0] = 0;
 		server_gametype_variant_capture(&variant, &options, title, &host_setup.gametype);
 		server_gametype_variant_capture_modes(&host_setup.gametype, player_ui_get_edit_mode_options());
@@ -5710,7 +5710,7 @@ static void host_edit_begin(void)
 	last, else Slayer) */
 	if (!player_ui_game_variant_specified(&variant))
 	{
-		long gametypes[MAXIMUM_GAMETYPES];
+		int32_t gametypes[MAXIMUM_GAMETYPES];
 		short last;
 
 		if (ui_widget_port_gametypes(gametypes, MAXIMUM_GAMETYPES, &last) > 0)
@@ -5759,7 +5759,7 @@ static void host_title_done(char const *text)
 the same name) */
 static boolean host_title_built_in(char const *title)
 {
-	long gametypes[MAXIMUM_GAMETYPES];
+	int32_t gametypes[MAXIMUM_GAMETYPES];
 	short last;
 	short count = ui_widget_port_gametypes(gametypes, MAXIMUM_GAMETYPES, &last);
 	short index;
@@ -5769,7 +5769,7 @@ static boolean host_title_built_in(char const *title)
 		wchar_t name[MAX_GAMENAME];
 		char shown[SERVER_GAMETYPE_TITLE_SIZE];
 
-		if (!((unsigned long)gametypes[index] & PLAYLIST_READ_ONLY_BIT) ||
+		if (!((uint32_t)gametypes[index] & PLAYLIST_READ_ONLY_BIT) ||
 			!playlist_profile_get_display_name(gametypes[index], name))
 		{
 			continue;
@@ -5847,7 +5847,7 @@ their name alone where that is too long; "Player's game" with none */
 static void host_default_game_name(void)
 {
 	struct player_profile profile;
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 	wchar_t name[NUMBEROF(profile.player_name) + 1];
 	size_t length;
 
@@ -5925,7 +5925,7 @@ static boolean host_initialize(struct widget_instance *list)
 
 			if (!player_ui_game_variant_specified(&variant))
 			{
-				long gametypes[MAXIMUM_GAMETYPES];
+				int32_t gametypes[MAXIMUM_GAMETYPES];
 				short last;
 
 				if (ui_widget_port_gametypes(gametypes, MAXIMUM_GAMETYPES, &last) > 0)
@@ -6412,8 +6412,8 @@ void pc_menu_host_view(struct menu_host_view *view)
 /* (a click on an editor's tab) */
 boolean pc_menu_host_page_open(short page)
 {
-	long ui_widget_port_active_screen_tag(void);
-	long tag = ui_widget_port_active_screen_tag();
+	int32_t ui_widget_port_active_screen_tag(void);
+	int32_t tag = ui_widget_port_active_screen_tag();
 	char const *name = tag != NONE ? tag_get_name(tag) : NULL;
 	char shown[64];
 
@@ -6457,10 +6457,10 @@ static struct
 	short section;
 } delta_menus;
 
-static void utf8_wide_text(char const *text, wchar_t *wide, long size)
+static void utf8_wide_text(char const *text, wchar_t *wide, int32_t size)
 {
 	unsigned char const *cursor = (unsigned char const *)text;
-	long used = 0;
+	int32_t used = 0;
 
 	while (*cursor && used < size - 1)
 	{
@@ -6515,9 +6515,9 @@ static void delta_split(char *text, char const **label, char const **value)
 
 /* text broken into lines of DELTA_HELP_WIDTH characters at most, at spaces,
 appended to help */
-static void delta_help_append_width(char *help, char const *text, long width)
+static void delta_help_append_width(char *help, char const *text, int32_t width)
 {
-	long used = (long)strlen(help);
+	int32_t used = (int32_t)strlen(help);
 
 	if (used && used < DELTA_HELP_LENGTH - 2)
 	{
@@ -6526,7 +6526,7 @@ static void delta_help_append_width(char *help, char const *text, long width)
 	}
 	while (*text && used < DELTA_HELP_LENGTH - 2)
 	{
-		long length = (long)strlen(text), take = length, at;
+		int32_t length = (int32_t)strlen(text), take = length, at;
 
 		if (length > width)
 		{
@@ -6561,9 +6561,9 @@ static struct widget_instance *delta_named(struct widget_instance *widget, char 
 }
 
 /* text cut to at most limit characters (UTF-8), ending "..." when cut */
-static void delta_fit(char const *text, long limit, char *fitted, long size)
+static void delta_fit(char const *text, int32_t limit, char *fitted, int32_t size)
 {
-	long characters = 0, at = 0, cut = 0;
+	int32_t characters = 0, at = 0, cut = 0;
 
 	while (text[at])
 	{
@@ -6586,7 +6586,7 @@ static void delta_fit(char const *text, long limit, char *fitted, long size)
 }
 
 /* a widget's text, cut to fit limit characters */
-static void delta_text_fit(struct widget_instance *widget, char const *text, long limit)
+static void delta_text_fit(struct widget_instance *widget, char const *text, int32_t limit)
 {
 	char fitted[256];
 
@@ -6595,9 +6595,9 @@ static void delta_text_fit(struct widget_instance *widget, char const *text, lon
 }
 
 /* how many characters UTF-8 text has */
-static long delta_length(char const *text)
+static int32_t delta_length(char const *text)
 {
-	long count = 0;
+	int32_t count = 0;
 
 	for (; *text; text++)
 		count += ((unsigned char)*text & 0xC0) != 0x80;
@@ -6679,7 +6679,7 @@ static void delta_slot(struct widget_instance *description, short slot, char con
 	char const *value, short style)
 {
 	struct widget_instance *widget = delta_named(description, "line_label_", slot);
-	long value_length = delta_length(value);
+	int32_t value_length = delta_length(value);
 
 	/* (the label's room: the panel's 40 characters, less the value's and
 	the place's) */
@@ -6947,7 +6947,7 @@ void game_report_utf8(const unsigned short *name, int length, char *text, int si
 
 void pc_menu_profiles_open(void)
 {
-	long active = player_ui_get_active_player_profile_index(0);
+	int32_t active = player_ui_get_active_player_profile_index(0);
 	short index;
 
 	profile_list_read(TRUE);
@@ -7121,7 +7121,7 @@ boolean pc_menu_profiles_delta_open(void)
 boolean pc_menu_event_function_invoke(
 	struct widget_instance *widget,
 	struct event_record *event,
-	long function_index,
+	int32_t function_index,
 	boolean *widget_deleted)
 {
 	short controller = event_controller(widget, event);
@@ -7384,7 +7384,7 @@ boolean pc_menu_event_function_invoke(
 
 void pc_menu_game_data_function_invoke(
 	struct widget_instance *widget,
-	long function)
+	int32_t function)
 {
 	char const *name = pc_menu_game_data_input_name(function);
 
@@ -7469,18 +7469,18 @@ static struct
 	boolean only_map;
 	/* the screen that map was chosen on, until the one after it is up
 	(workshop_play_drop_skipped) */
-	long skipped;
+	int32_t skipped;
 	char item[32];
-	unsigned long time;
+	uint32_t time;
 	/* when the main menu was first seen back (0: not yet) */
-	unsigned long settled;
+	uint32_t settled;
 	/* the item's maps lead the lists (mcc_maps_set_first_item) while the
 	screen opened, screen, is up or behind the one up */
 	boolean pinned;
-	long screen;
+	int32_t screen;
 	/* (the screen up when it was opened, and when) */
-	long from;
-	unsigned long pinned_time;
+	int32_t from;
+	uint32_t pinned_time;
 } workshop_play;
 
 void invite_prompt_ask(char const *title, char const *question, char const *detail,
@@ -7488,8 +7488,8 @@ void invite_prompt_ask(char const *title, char const *question, char const *deta
 void ui_widget_port_quit_to_main_menu(void);
 void ui_widget_port_end_network_game(void);
 void ui_widget_port_campaign_solo(void);
-long ui_widget_port_active_screen_tag(void);
-boolean ui_widget_port_screen_shown_or_behind(long tag);
+int32_t ui_widget_port_active_screen_tag(void);
+boolean ui_widget_port_screen_shown_or_behind(int32_t tag);
 boolean ui_widget_port_open_screen(char const *name);
 boolean browser_screen_create_game(void);
 boolean ui_widget_port_screen_press(short button);
@@ -7498,18 +7498,18 @@ short ui_widget_port_map_select_count(void);
 short ui_widget_port_mcc_campaign_count(void);
 char const *ui_widget_port_mcc_campaign_level(short row);
 void main_screen_shell_load(void);
-boolean ui_widget_port_history_set(long const *screens, short count, long opened);
-long ui_widget_port_history_top(void);
-boolean ui_widget_port_history_drop_top(long screen);
+boolean ui_widget_port_history_set(int32_t const *screens, short count, int32_t opened);
+int32_t ui_widget_port_history_top(void);
+boolean ui_widget_port_history_drop_top(int32_t screen);
 char const *pc_menus_main_menu_name(void);
 
 /* back from the screen PLAY opened goes where it goes from the menus'
 own: its history made theirs, down to the main menu (never none, which
 left the menus' world with no menu up: #1133). A screen of it not loaded:
 the main menu alone */
-static void workshop_play_history(long under)
+static void workshop_play_history(int32_t under)
 {
-	long screens[2];
+	int32_t screens[2];
 	short count = 0;
 
 	screens[count++] = tag_loaded('DeLa', pc_menus_main_menu_name());
@@ -7550,12 +7550,12 @@ static boolean workshop_play_open(void)
 	if (player_ui_get_active_player_profile_index(0) == NONE)
 	{
 		struct player_profile profile;
-		long profile_index = player_ui_get_player1_last_used_profile_index();
+		int32_t profile_index = player_ui_get_player1_last_used_profile_index();
 
 		/* (none used last: the first there is, as Online Games takes) */
 		if (profile_index == NONE || !TEST_FLAG(profile_index, _saved_game_file_index_valid_bit))
 		{
-			long profile_indices[MAXIMUM_PROFILES];
+			int32_t profile_indices[MAXIMUM_PROFILES];
 			word profile_count = NUMBEROF(profile_indices);
 
 			player_profiles_enumerate_available_to_local_player_index(0, &profile_count, profile_indices, FALSE);
@@ -7600,7 +7600,7 @@ or the difficulty) and never sees a list of one (#2933). Once the screen
 is up with that map the one chosen: Select Map with the item's map alone,
 or the level select on the item's level, the first of MCC's rows. Back
 from what follows skips it too (workshop_play_drop_skipped) */
-static void workshop_play_choose_only_map(long active)
+static void workshop_play_choose_only_map(int32_t active)
 {
 	char prefix[48];
 	char const *level;
@@ -7633,7 +7633,7 @@ static void workshop_play_choose_only_map(long active)
 of the history under it, so back goes where back from the skipped screen
 goes (Create Game's Multiplayer menu, the campaign's screen) and not to a
 list of one map (#3617). Once, on the first screen up after it */
-static void workshop_play_drop_skipped(long active)
+static void workshop_play_drop_skipped(int32_t active)
 {
 	if (workshop_play.skipped == NONE || active == NONE || active == workshop_play.skipped)
 		return;
@@ -7646,7 +7646,7 @@ static boolean workshop_play_hand_over(void)
 {
 	/* (the screen opened is known once it is up, in place of the one up
 	now: some open at once, some the next frame) */
-	long from = ui_widget_port_active_screen_tag();
+	int32_t from = ui_widget_port_active_screen_tag();
 
 	mcc_maps_set_first_item(workshop_play.item);
 	if (!workshop_play_open())
@@ -7732,8 +7732,8 @@ void pc_menu_workshop_play_update(void)
 	a game started from it, or if it never came up) */
 	if (workshop_play.pinned && workshop_play.state != _workshop_play_waiting)
 	{
-		long active = ui_widget_port_active_screen_tag();
-		long root = tag_loaded('DeLa', pc_menus_main_menu_name());
+		int32_t active = ui_widget_port_active_screen_tag();
+		int32_t root = tag_loaded('DeLa', pc_menus_main_menu_name());
 
 		if (workshop_play.screen == NONE && active != NONE && active != workshop_play.from)
 			workshop_play.screen = active;

@@ -222,10 +222,10 @@ void network_actors_drive(void);
 
 struct game_options
 {
-	unsigned long flags;
+	uint32_t flags;
 	short code_version;
 	short difficulty;
-	unsigned long random_seed;
+	uint32_t random_seed;
 	char map_name[256];
 };
 
@@ -275,15 +275,15 @@ char const *global_game_difficulty_level_names[NUMBER_OF_GAME_DIFFICULTY_LEVELS]
 
 static struct profile_section game_update_section = {"game_update", NONE, TRUE};
 
-static unsigned long game_loading_screen_hold_milliseconds(
+static uint32_t game_loading_screen_hold_milliseconds(
 	char const *map_name);
 static void game_loading_screen_hold_progress(
-	unsigned long hold_start,
-	unsigned long hold_milliseconds,
+	uint32_t hold_start,
+	uint32_t hold_milliseconds,
 	boolean loaded);
 static void game_loading_screen_hold(
-	unsigned long hold_start,
-	unsigned long hold_milliseconds);
+	uint32_t hold_start,
+	uint32_t hold_milliseconds);
 
 /* ---------- public code */
 
@@ -352,7 +352,7 @@ void game_initialize(
 	return;
 }
 
-void determinism_check_game_load(unsigned long *random_seed);
+void determinism_check_game_load(uint32_t *random_seed);
 
 void game_tick(
 	void)
@@ -897,7 +897,7 @@ void game_unload(
 {
 	if (cache_files_precache_in_progress())
 	{
-		long map_status;
+		int32_t map_status;
 
 		game_globals->map_load_in_progress = TRUE;
 		ui_widget_load_progress_widget();
@@ -978,10 +978,10 @@ static boolean game_precache_map(
 	boolean blocking,
 	boolean refusable)
 {
-	long map_status;
+	int32_t map_status;
 	/* port: display.loading_screen */
-	unsigned long hold_milliseconds = blocking ? game_loading_screen_hold_milliseconds(map_name) : 0;
-	unsigned long hold_start = system_milliseconds();
+	uint32_t hold_milliseconds = blocking ? game_loading_screen_hold_milliseconds(map_name) : 0;
+	uint32_t hold_start = system_milliseconds();
 
 	/* port: an MCC level's own loading screen, which shows while it is
 	converted (game_load: mcc_loading_begin), is the one held for the
@@ -1301,7 +1301,7 @@ void remove_quitting_players_from_game(
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long current_time;
+	int32_t current_time;
 
 	/* port: also in network co-op, which has no game engine. Without this a
 	player who left kept their unit, and it respawned. */
@@ -1312,7 +1312,7 @@ void remove_quitting_players_from_game(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long quit_time = player->quit_out_of_game_time;
+		int32_t quit_time = player->quit_out_of_game_time;
 
 		if (quit_time != NONE && !player->quit_out_of_game)
 		{
@@ -1320,7 +1320,7 @@ void remove_quitting_players_from_game(
 			ticks it missed to the host's, game_time_set_distributed) */
 			if (current_time >= quit_time)
 			{
-				long unit_index = player->unit_index;
+				int32_t unit_index = player->unit_index;
 
 				player->quit_out_of_game = TRUE;
 				if (unit_index != NONE)
@@ -1364,7 +1364,7 @@ the network, so a multiplayer game is held at most 5 seconds, far from the
 machines finish loading at their own times as it is. Never for the main
 menu's map, a saved film, or the dedicated server and the game list's probe,
 which show nothing. */
-static unsigned long game_loading_screen_hold_milliseconds(
+static uint32_t game_loading_screen_hold_milliseconds(
 	char const *map_name)
 {
 	double seconds, maximum = 30.0;
@@ -1399,14 +1399,14 @@ static unsigned long game_loading_screen_hold_milliseconds(
 	if (!(seconds > 0.0))
 		return 0;
 
-	return (unsigned long)(PIN(seconds, 0.0, maximum) * 1000.0);
+	return (uint32_t)(PIN(seconds, 0.0, maximum) * 1000.0);
 }
 
 /* while the loading screen is held, its picture moves on with the time held
 as with a load's progress: the slower of the two */
 static void game_loading_screen_hold_progress(
-	unsigned long hold_start,
-	unsigned long hold_milliseconds,
+	uint32_t hold_start,
+	uint32_t hold_milliseconds,
 	boolean loaded)
 {
 	real held;
@@ -1421,8 +1421,8 @@ static void game_loading_screen_hold_progress(
 
 /* the loading screen alone, held for a map already loaded */
 static void game_loading_screen_hold(
-	unsigned long hold_start,
-	unsigned long hold_milliseconds)
+	uint32_t hold_start,
+	uint32_t hold_milliseconds)
 {
 	game_globals->map_load_in_progress = TRUE;
 	game_globals->loading_progress = 0.0f;

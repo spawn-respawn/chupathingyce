@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __MESSAGE_ENCRYPTION_H
 #define __MESSAGE_ENCRYPTION_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -22,22 +23,22 @@ header included in hcex build.
 
 void reversible_crypt(
 	byte *data,
-	long data_size,
+	int32_t data_size,
 	byte const *key,
-	long key_size);
+	int32_t key_size);
 void tea_encipher(
-	unsigned long const input[2],
-	unsigned long output[2],
-	long const key[4]);
+	uint32_t const input[2],
+	uint32_t output[2],
+	int32_t const key[4]);
 void tea_decipher(
-	unsigned long const input[2],
-	unsigned long output[2],
-	long const key[4]);
+	uint32_t const input[2],
+	uint32_t output[2],
+	int32_t const key[4]);
 void message_encrypt(
 	word *msgptr,
-	unsigned long const key[2]);
+	uint32_t const key[2]);
 void message_decrypt(
 	word *msgptr,
-	unsigned long const key[2]);
+	uint32_t const key[2]);
 
 #endif // __MESSAGE_ENCRYPTION_H

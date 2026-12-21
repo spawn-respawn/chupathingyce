@@ -40,10 +40,10 @@ int platform_gamepad_in_use(void);
 #endif
 #ifdef HALO_LAUNCHER
 /* (sdl_platform.c's and dsound_sdl.c's: the desktop's) */
-int platform_display_resolutions(long *widths, long *heights, int maximum);
-int platform_display_native_size(long *width, long *height);
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum);
+int platform_display_native_size(int32_t *width, int32_t *height);
 int platform_refresh_rates_settable(void);
-int platform_window_sizes(long *widths, long *heights, int maximum);
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum);
 int platform_audio_device_names(const char **names, int maximum);
 int platform_audio_input_device_names(const char **names, int maximum);
 void platform_display_apply(void);
@@ -720,7 +720,7 @@ static void values_of(const struct settings_row *row, struct values *values)
 	case _kind_resolutions:
 	case _kind_window_sizes:
 	{
-		long widths[MAXIMUM_VALUES], heights[MAXIMUM_VALUES];
+		int32_t widths[MAXIMUM_VALUES], heights[MAXIMUM_VALUES];
 		int count = row->kind == _kind_resolutions ?
 			platform_display_resolutions(widths, heights, MAXIMUM_VALUES - 1) :
 			platform_window_sizes(widths, heights, MAXIMUM_VALUES - 1);
@@ -730,17 +730,17 @@ static void values_of(const struct settings_row *row, struct values *values)
 		the sizes listed shows as larger) */
 		if (row->kind == _kind_resolutions)
 		{
-			long native_width, native_height;
+			int32_t native_width, native_height;
 
 			if (platform_display_native_size(&native_width, &native_height))
-				snprintf(size, sizeof(size), "NATIVE %ldx%ld", native_width, native_height);
+				snprintf(size, sizeof(size), "NATIVE %dx%d", native_width, native_height);
 			else
 				snprintf(size, sizeof(size), "NATIVE");
 			values_add(values, "native", size);
 		}
 		for (index = 0; index < count; index++)
 		{
-			snprintf(size, sizeof(size), "%ldx%ld", widths[index], heights[index]);
+			snprintf(size, sizeof(size), "%dx%d", widths[index], heights[index]);
 			values_add(values, size, size);
 		}
 		break;
@@ -973,7 +973,7 @@ a frame (#2749: a fifth of a second a frame) */
 static struct
 {
 	int made;
-	unsigned long changes;
+	uint32_t changes;
 	int workshop_offered, steam_link, gamepad;
 	unsigned char shown[NUMBER_OF_SETTINGS_ROWS];
 	short counts[NUMBER_OF_SETTINGS_GROUPS];
@@ -982,7 +982,7 @@ static struct
 
 static void shown_rows_check(void)
 {
-	unsigned long changes = config_changes();
+	uint32_t changes = config_changes();
 	int steam_link = steam_link_action != NULL, row, group;
 #if defined(HALO_ANDROID) && defined(HALO_64BIT)
 	/* (FORGE's row: a controller in use) */
@@ -1901,10 +1901,10 @@ int settings_row_choice_default(const struct settings_row *row)
 		snprintf(value, sizeof(value), "%s", config_boolean("display.fullscreen") ? "borderless" : "windowed");
 	if (!value[0] && !strcmp(row->key, "display.window_size"))
 	{
-		long scale = config_integer("display.window_scale");
+		int32_t scale = config_integer("display.window_scale");
 
 		scale = scale < 1 ? 1 : scale;
-		snprintf(value, sizeof(value), "%ldx%ld", 640 * scale, 480 * scale);
+		snprintf(value, sizeof(value), "%dx%d", 640 * scale, 480 * scale);
 	}
 	return choice_of(row, value);
 }

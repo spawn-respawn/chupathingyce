@@ -114,7 +114,7 @@ static void forge_flyable_string(
 
 /* whether a model has a marker */
 static boolean forge_flyable_marker(
-	long model_index,
+	int32_t model_index,
 	char const *name)
 {
 	struct model *model = model_index != NONE ? model_definition_get(model_index) : NULL;
@@ -134,7 +134,7 @@ and the marker there): its seats and speeds changed, once */
 static void forge_flyable_tune_one(
 	short flyable)
 {
-	long tag_index = tag_loaded(VEHICLE_DEFINITION_TAG, forge_flyables[flyable].path);
+	int32_t tag_index = tag_loaded(VEHICLE_DEFINITION_TAG, forge_flyables[flyable].path);
 	struct unit_definition *definition;
 	byte *vehicle;
 	short seat_index;
@@ -207,7 +207,7 @@ static void forge_flyable_tune_one(
 /* (following_camera.c, each frame: the camera's alone) a unit's chase
 camera distance scale: one of these flown, its own; any other 1 */
 real forge_flyable_camera_scale(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 	short flyable = object && object->object.type == _object_type_vehicle ?
@@ -227,7 +227,7 @@ its height, a descent that sets it down gently */
 #define FORGE_FLYABLE_LIFT_DESCEND 0.5f
 
 real forge_flyable_lift(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real factor)
 {
 	struct object_datum *vehicle = object_get(vehicle_index);
@@ -250,13 +250,13 @@ work, the same on every machine; kept for the few a game has, by object
 
 static struct
 {
-	long object_index;
+	int32_t object_index;
 	real_point3d position;
 } forge_flyable_spots[FORGE_FLYABLE_SPOTS];
 static short forge_flyable_spot_next;
 
 void forge_flyable_sweep(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct object_datum *vehicle = object_get(vehicle_index);
 	struct location location;

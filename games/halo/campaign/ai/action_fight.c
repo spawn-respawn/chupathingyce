@@ -52,7 +52,7 @@ struct fight_vehicle_definition
 /* ---------- public code */
 
 boolean action_fight_setup(
-	long actor_index,
+	int32_t actor_index,
 	struct fight_state_data *state_data)
 {
 	match_assert("c:\\halo\\SOURCE\\ai\\action_fight.c", 30, state_data);
@@ -61,13 +61,13 @@ boolean action_fight_setup(
 }
 
 void action_fight_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
 
 void action_fight_end(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
@@ -76,7 +76,7 @@ void action_fight_end(
 
 void
 action_fight_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct fight_state_data *state_data = &actor->state.action_data.fight;
@@ -100,7 +100,7 @@ action_fight_update(
 
 void
 action_fight_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -124,7 +124,7 @@ action_fight_control(
 
 boolean
 action_fight_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition;
@@ -198,7 +198,7 @@ action_fight_perform(
 				short firing_position_index;
 				boolean position_flags;
 				real combat_position_time_lower_bound;
-				long previous_owner_actor_index;
+				int32_t previous_owner_actor_index;
 				short old_firing_position_index;
 				short new_firing_position_index;
 				struct firing_position candidate;

@@ -4,6 +4,7 @@ BITMAP_GROUP_RUNTIME.H
 
 #ifndef __BITMAP_GROUP_RUNTIME_H
 #define __BITMAP_GROUP_RUNTIME_H
+#include <stdint.h>
 #pragma once
 
 #include "bitmaps/bitmap_group.h"
@@ -11,7 +12,7 @@ BITMAP_GROUP_RUNTIME.H
 /* ---------- prototypes/BITMAP_GROUP.C */
 
 struct bitmap_data *bitmap_group_try_and_get_bitmap(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index);
 
 #endif // __BITMAP_GROUP_RUNTIME_H

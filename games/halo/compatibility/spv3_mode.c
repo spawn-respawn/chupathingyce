@@ -142,14 +142,14 @@ is off or it is not there */
 static boolean spv3_mode_map_path(
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	static char const *const endings[] = { ".yelo", ".map" };
-	long index;
+	int32_t index;
 
 	if (!spv3_mode_active() || !file || !file[0] || strpbrk(file, "\\/:@"))
 		return FALSE;
-	for (index = 0; index < (long)NUMBEROF(endings); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(endings); index++)
 	{
 		if (snprintf(path, (size_t)size, "d:\\%s\\%s%s", SPV3_MODE_FOLDER, file, endings[index]) < (int)size &&
 			spv3_file_exists(path))
@@ -168,7 +168,7 @@ the log, when it isn't there, and Custom Edition's places are read instead
 static boolean spv3_mode_resource_path(
 	char const *name,
 	char *path,
-	long size)
+	int32_t size)
 {
 	if (!spv3_mode_active())
 		return FALSE;
@@ -215,10 +215,10 @@ short lines: the file's name on a line of its own */
 static void spv3_level_missing_text(
 	char const *file,
 	wchar_t *text,
-	long size)
+	int32_t size)
 {
 	char line[160];
-	long index;
+	int32_t index;
 
 	snprintf(line, sizeof(line), "SPV3 can't find\r\n%.40s.yelo\r\nAdd SPV3 again in\r\nSetup to repair it.", file);
 	for (index = 0; line[index] && index < size - 1; index++)
@@ -241,7 +241,7 @@ static void spv3_level_missing(
 	/* (the dialog reads it after this returns) */
 	static wchar_t text[160];
 
-	spv3_level_missing_text(file, text, (long)NUMBEROF(text));
+	spv3_level_missing_text(file, text, (int32_t)NUMBEROF(text));
 	display_error_text_deferred(text, NONE);
 	main_goto_main_menu();
 }
@@ -267,7 +267,7 @@ static boolean spv3_level_name_valid(
 boolean spv3_mode_level_find(
 	char const *file,
 	char *name,
-	long size)
+	int32_t size)
 {
 	char path[256];
 
@@ -288,11 +288,11 @@ boolean spv3_mode_level_find(
 boolean spv3_mode_level_name(
 	char const *file,
 	char *name,
-	long size)
+	int32_t size)
 {
 	static char dropped[16][32];
-	static long dropped_count;
-	long logged;
+	static int32_t dropped_count;
+	int32_t logged;
 
 	if (spv3_mode_level_find(file, name, size))
 		return TRUE;
@@ -305,7 +305,7 @@ boolean spv3_mode_level_name(
 		if (!strncmp(dropped[logged], file ? file : "", sizeof(dropped[0]) - 1))
 			return FALSE;
 	}
-	if (dropped_count < (long)NUMBEROF(dropped))
+	if (dropped_count < (int32_t)NUMBEROF(dropped))
 	{
 		snprintf(dropped[dropped_count], sizeof(dropped[0]), "%s", file ? file : "");
 		dropped_count++;

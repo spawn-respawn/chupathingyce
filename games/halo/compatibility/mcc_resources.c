@@ -22,7 +22,7 @@
 #include "mcc_host_memory.h"
 #include "content_resource_map.h"
 #include "assets/asset_source.h"
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 /* Logging includes the game's allocation macros. This reader owns libc
  * allocations (including calloc), so keep their original matching frees. */
@@ -197,8 +197,8 @@ static int mcc_resource_check(void *context,struct mcc_resource_reference const 
     char name[288],group[288];
     if (ref->type!=probe->type) return 1;
     if (strlen(ref->tag_name)>255) return 0;
-    if (ref->type==1) snprintf(name,sizeof(name),"%s_%lu",ref->tag_name,(unsigned long)ref->first);
-    else snprintf(name,sizeof(name),"%s__%lu__%lu",ref->tag_name,(unsigned long)ref->first,(unsigned long)ref->second);
+    if (ref->type==1) snprintf(name,sizeof(name),"%s_%u",ref->tag_name,(uint32_t)ref->first);
+    else snprintf(name,sizeof(name),"%s__%u__%u",ref->tag_name,(uint32_t)ref->first,(uint32_t)ref->second);
     snprintf(group,sizeof(group),"%s%s",ref->tag_name,ref->type==1 ? "__pixels" : "__permutations");
     return mcc_resource_read(probe->file,name,ref->offset,ref->bytes,NULL,group) ||
         (probe->shared && ((probe->shared[0].stream && mcc_resource_read_from(&probe->shared[0],name,ref->offset,ref->bytes,NULL,group,1)) ||
@@ -433,7 +433,7 @@ int mcc_resources_fingerprint(struct mcc_runtime *runtime,unsigned char digest[3
     uint32_t offset,bytes;
     unsigned type;
     struct mcc_resource_file *resource;
-    long size;
+    int32_t size;
     if (!runtime || !runtime->source.read || runtime->source.size>0x7fffffffu) return 0;
     content_sha256_begin(&hash);
     content_sha256_add(&hash,"GulchCE MCC content v1",sizeof("GulchCE MCC content v1")-1);

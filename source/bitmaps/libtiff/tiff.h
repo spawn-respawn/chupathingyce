@@ -26,11 +26,12 @@
 
 #ifndef _TIFF_
 #define	_TIFF_
+#include <stdint.h>
 /** +EDIT */
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef unsigned int u_int;
-typedef unsigned long u_long;
+typedef uint32_t u_long;
 /** -EDIT */
 /*
  * Tag Image File Format (TIFF)
@@ -51,7 +52,7 @@ typedef unsigned long u_long;
 typedef	struct {
 	unsigned short tiff_magic;	/* magic number (defines byte order) */
 	unsigned short tiff_version;	/* TIFF version number */
-	unsigned long  tiff_diroff;	/* byte offset to first directory */
+	uint32_t  tiff_diroff;	/* byte offset to first directory */
 } TIFFHeader;
 
 /*
@@ -70,8 +71,8 @@ typedef	struct {
 typedef	struct {
 	unsigned short tdir_tag;	/* see below */
 	unsigned short tdir_type;	/* data type; see below */
-	unsigned long  tdir_count;	/* number of items; length in spec */
-	unsigned long  tdir_offset;	/* byte offset to field data */
+	uint32_t  tdir_count;	/* number of items; length in spec */
+	uint32_t  tdir_offset;	/* byte offset to field data */
 } TIFFDirEntry;
 
 /*

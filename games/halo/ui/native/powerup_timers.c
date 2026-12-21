@@ -37,7 +37,7 @@ drain and shows none. hud.c calls in here.
 
 /* port_config.c */
 int config_boolean(char const *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* ---------- private code */
 
@@ -45,7 +45,7 @@ static boolean powerup_timers_enabled(
 	void)
 {
 	static boolean enabled = FALSE;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	/* (read again when Settings changes it) */
 	if (read_at != config_changes())
@@ -58,15 +58,15 @@ static boolean powerup_timers_enabled(
 }
 
 /* whole seconds left of `ticks`, rounded up */
-static long powerup_timers_seconds(
-	long ticks)
+static int32_t powerup_timers_seconds(
+	int32_t ticks)
 {
 	return (ticks + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
 }
 
 /* the ticks left of a unit's overshield, or 0 for none (or none that drains) */
-static long powerup_timers_overshield_ticks(
-	long unit_index)
+static int32_t powerup_timers_overshield_ticks(
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	real above_full;
@@ -81,21 +81,21 @@ static long powerup_timers_overshield_ticks(
 	if (above_full <= 0.0f)
 		return 0;
 
-	return (long)(above_full / POWERUP_TIMERS_OVERSHIELD_DRAIN);
+	return (int32_t)(above_full / POWERUP_TIMERS_OVERSHIELD_DRAIN);
 }
 
 /* adds "<name> <seconds>" to `text`, after three spaces if it has some */
 static void powerup_timers_append(
 	wchar_t *text,
-	unsigned long size,
+	uint32_t size,
 	wchar_t const *name,
-	long ticks)
+	int32_t ticks)
 {
-	unsigned long length = ustrlen(text);
+	uint32_t length = ustrlen(text);
 
 	if (length + 1 >= size)
 		return;
-	usnprintf(text + length, size - length - 1, length ? L"   %s %ld" : L"%s %ld", name, powerup_timers_seconds(ticks));
+	usnprintf(text + length, size - length - 1, length ? L"   %s %d" : L"%s %d", name, powerup_timers_seconds(ticks));
 	text[size - 1] = 0;
 }
 
@@ -104,14 +104,14 @@ static void powerup_timers_append(
 void powerup_timers_draw(
 	short local_player_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
-	long font_index = hud_get_font_index();
+	int32_t player_index = local_player_get_player_index(local_player_index);
+	int32_t font_index = hud_get_font_index();
 	struct player_datum *player;
 	struct font_header *font;
 	real_argb_color color = *global_real_argb_white;
 	rectangle2d bounds;
 	wchar_t text[96];
-	long ticks;
+	int32_t ticks;
 	short height;
 
 	if (!powerup_timers_enabled() || player_index == NONE || font_index == NONE)

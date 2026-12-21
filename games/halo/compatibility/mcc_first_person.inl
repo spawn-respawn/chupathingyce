@@ -3,7 +3,7 @@
  * authoritative machine and clients applying an object deletion. */
 #include "mcc_cache.h"
 
-void mcc_first_person_weapon_deleted(long weapon_index)
+void mcc_first_person_weapon_deleted(int32_t weapon_index)
 {
     short local;
     if (!mcc_cache_tags_loaded() || weapon_index == NONE) return;

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __SCENARIO_DEFINITIONS_H
 #define __SCENARIO_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -67,7 +68,7 @@ enum netgame_flag_type
 struct scenario_object_palette_entry
 {
 	struct tag_reference reference;
-	unsigned long unused[8];
+	uint32_t unused[8];
 };
 
 struct scenario_object_datum
@@ -80,7 +81,7 @@ struct scenario_object_datum
 	real_euler_angles3d rotation;
 	word on_bsp_flags;
 	word misc_flags;
-	unsigned long unused;
+	uint32_t unused;
 };
 
 struct scenario_placeholder_datum
@@ -90,9 +91,9 @@ struct scenario_placeholder_datum
 
 struct scenario_object_permutation
 {
-	unsigned long change_colors[4];
+	uint32_t change_colors[4];
 	byte region_permutations[8];
-	unsigned long unused2[2];
+	uint32_t unused2[2];
 };
 
 struct scenario_weapon_datum
@@ -103,7 +104,7 @@ struct scenario_weapon_datum
 	short rounds_loaded;
 	word flags;
 	word pad;
-	unsigned long unused[3];
+	uint32_t unused[3];
 };
 
 struct scenario_object_name
@@ -130,13 +131,13 @@ typedef char player_starting_location_game_types_offset_assert[
 
 struct scenario_cutscene_camera_point
 {
-	long flags;
+	int32_t flags;
 	char name[TAG_STRING_LENGTH+1];
-	long pad;
+	int32_t pad;
 	real_point3d position;
 	real_euler_angles3d orientation;
 	real field_of_view;
-	long unused[9];
+	int32_t unused[9];
 };
 
 struct scenario_decal_palette_entry
@@ -146,8 +147,8 @@ struct scenario_decal_palette_entry
 
 struct scenario_structure_bsp_reference
 {
-	long file_offset;
-	long file_size;
+	int32_t file_offset;
+	int32_t file_size;
 	XPTR(void) base_address; /* tag data: an Xbox address */
 	byte unusedC[4];
 	struct tag_reference structure_bsp;
@@ -215,30 +216,30 @@ struct scenario_netgame_flag
 	real facing;
 	short type;
 	short team_index;
-	long unused[32];
+	int32_t unused[32];
 };
 
 struct scenario_netgame_equipment
 {
-	long flags;
+	int32_t flags;
 	short game_type[4];
 	short team_index;
 	short spawn_time;
-	long run_time_spawned_item_index;
-	long unused1[11];
+	int32_t run_time_spawned_item_index;
+	int32_t unused1[11];
 	real_point3d position;
 	real facing;
 	struct tag_reference item_collection;
-	long unused2[12];
+	int32_t unused2[12];
 };
 
 struct scenario_starting_equipment
 {
-	long flags;
+	int32_t flags;
 	short game_type[4];
-	long unused1[12];
+	int32_t unused1[12];
 	struct tag_reference item_collection[6];
-	long unused2[12];
+	int32_t unused2[12];
 };
 
 struct scenario
@@ -251,13 +252,13 @@ struct scenario
 	word flags;
 	struct tag_block scenario_references;
 	real local_north;
-	unsigned long header_unused[5];
-	long reference_unused[34];
+	uint32_t header_unused[5];
+	int32_t reference_unused[34];
 	struct tag_block predicted_ui_resources;
 	struct tag_block functions;
 	struct tag_data editor_scenario_data;
 	struct tag_block comments;
-	long user_edit_unused[56];
+	int32_t user_edit_unused[56];
 	struct tag_block object_names;					// scenario_object_name
 	struct tag_block scenery;
 	struct tag_block scenery_palette;
@@ -290,7 +291,7 @@ struct scenario
 	struct tag_block decals;
 	struct tag_block decal_palette;
 	struct tag_block detail_object_collection_palette;
-	long render_unused[21];
+	int32_t render_unused[21];
 	struct tag_block ai_actor_palette;
 	struct tag_block ai_encounters;						// encounter_definition
 	struct tag_block ai_command_lists;
@@ -304,11 +305,11 @@ struct scenario
 	struct tag_block hs_globals;
 	struct tag_block hs_references;
 	struct tag_block hs_source_files;
-	long scripting_unused[6];
+	int32_t scripting_unused[6];
 	struct tag_block cutscene_flags;
 	struct tag_block cutscene_camera_points;			// scenario_cutscene_camera_point
 	struct tag_block cutscene_chapter_titles;
-	long rapidly_dwindling_unused_space[27];
+	int32_t rapidly_dwindling_unused_space[27];
 	struct tag_reference custom_object_names;
 	struct tag_reference ingame_help_text;
 	struct tag_reference hud_messages;
@@ -317,7 +318,7 @@ struct scenario
 
 struct scenario_cutscene_flag
 {
-	long runtime_unused;
+	int32_t runtime_unused;
 	char name[TAG_STRING_LENGTH];
 	real_point3d position;
 	real_euler_angles2d facing;

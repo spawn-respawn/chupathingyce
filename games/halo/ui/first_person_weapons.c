@@ -214,7 +214,7 @@ struct animation_state_continuous
 struct animation_graph_sound_reference
 {
 	struct tag_reference sound;
-	long unused;
+	int32_t unused;
 };
 
 typedef char verify_animation_graph_sound_reference_size[
@@ -222,7 +222,7 @@ typedef char verify_animation_graph_sound_reference_size[
 
 struct animation_graph_first_person_weapon_animations
 {
-	long unused[4];
+	int32_t unused[4];
 	struct tag_block animations;		// animation_graph_animation_index
 };
 
@@ -248,8 +248,8 @@ struct first_person_weapon
 {
 	boolean visible;
 	byte reserved0001[3];
-	long unit_index;
-	long weapon_index;
+	int32_t unit_index;
+	int32_t weapon_index;
 	short state;
 	short ticks_until_pose;
 	short ticks_idle;
@@ -288,7 +288,7 @@ struct first_person_weapon
 	short shotgun_shells_to_reload;
 	short shotgun_reload_type;
 	short reserved1e96;
-	long current_sound_index;
+	int32_t current_sound_index;
 	short current_sound_state;
 	byte reserved1e9e[2];
 };
@@ -357,7 +357,7 @@ static void first_person_weapon_forget_weapon(
 	short local_player_index);
 static void first_person_weapon_new_unit(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 static void first_person_weapon_message(
 	short local_player_index,
 	short message_type);
@@ -366,34 +366,34 @@ static void first_person_weapon_next_state(
 static void first_person_weapon_update(
 	short local_player_index);
 static boolean model_build_remapping_table_for_animation_graph(
-	long model_index,
-	long animation_graph_index,
+	int32_t model_index,
+	int32_t animation_graph_index,
 	short *node_remapping_table);
 static void weapon_play_first_person_weapon_sound(
-	long weapon_index,
+	int32_t weapon_index,
 	short message_type);
-static long first_person_weapon_state_from_weapon_message(
+static int32_t first_person_weapon_state_from_weapon_message(
 	short message_type);
-static long first_person_animation_type_from_weapon_state(
+static int32_t first_person_animation_type_from_weapon_state(
 	short state);
 static void model_remap_node_matrices_to_match_animation_graph(
-	long model_index,
+	int32_t model_index,
 	struct real_matrix4x3 *model_node_matrices,
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	struct real_matrix4x3 const *node_matrices,
 	short const *node_remapping_table);
 static struct first_person_weapon *first_person_weapon_get(
 	short local_player_index);
 static short first_person_weapon_index_from_weapon_index(
-	long weapon_index);
+	int32_t weapon_index);
 static short first_person_weapon_index_from_unit_index(
-	long unit_index);
+	int32_t unit_index);
 
 #ifndef HALO_XBOX_CONSOLE
 /* port/linux/game/pal_tags.c's */
-boolean pal_tags_first_person_advance(short local_player_index, long graph_index, short animation_index,
+boolean pal_tags_first_person_advance(short local_player_index, int32_t graph_index, short animation_index,
 	short frame_index);
-real pal_tags_first_person_fraction(short local_player_index, long graph_index, short animation_index,
+real pal_tags_first_person_fraction(short local_player_index, int32_t graph_index, short animation_index,
 	short frame_index);
 #endif
 
@@ -406,14 +406,14 @@ heard or has no channel, by the clock), and the weapon's state went on
 differently with none. The state's current_sound_index holds the sound's
 definition, that the sound was begun. (A stale index, after a saved game is
 loaded, stops nothing: an index names its sound only.) */
-static long first_person_weapon_sound_indices[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+static int32_t first_person_weapon_sound_indices[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 
 /* ---------- public code */
 
 short animation_update_render_only(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	struct animation_state *state,
-	long *sound_index)
+	int32_t *sound_index)
 {
 	return animation_update_internal(
 		0,
@@ -471,8 +471,8 @@ void first_person_weapons_dispose_from_old_map(
 	return;
 }
 
-long first_person_weapon_get_local_index(
-	long weapon_index)
+int32_t first_person_weapon_get_local_index(
+	int32_t weapon_index)
 {
 	short local_player_index;
 
@@ -554,8 +554,8 @@ static boolean first_person_weapon_shown(
 	return TRUE;
 #else
 	extern int config_boolean(char const *name);
-	extern unsigned long config_changes(void);
-	static unsigned long read_at = (unsigned long)-1;
+	extern uint32_t config_changes(void);
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean shown = TRUE;
 
 	if (read_at != config_changes())
@@ -576,7 +576,7 @@ void first_person_weapon_draw(
 
 		if (local_player_get_player_index(render.local_player_index)!=NONE)
 		{
-			long unit_index= player_get(
+			int32_t unit_index= player_get(
 				local_player_get_player_index(render.local_player_index))->unit_index;
 
 			if (unit_index!=NONE &&
@@ -779,7 +779,7 @@ boolean first_person_weapon_screen_box(
 
 #endif
 short first_person_weapon_get_marker_by_name(
-	long weapon_index,
+	int32_t weapon_index,
 	char const *name,
 	struct object_marker *markers,
 	short maximum_marker_count)
@@ -847,7 +847,7 @@ void first_person_weapon_render_update(
 }
 
 short first_person_weapon_get_marker_by_name_render(
-	long weapon_index,
+	int32_t weapon_index,
 	char const *name,
 	struct object_marker *markers,
 	short maximum_marker_count)
@@ -865,7 +865,7 @@ short first_person_weapon_get_marker_by_name_render(
 }
 
 void first_person_weapon_center_flashlight(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward,
 	real_vector3d *up)
@@ -899,7 +899,7 @@ void first_person_weapon_center_flashlight(
 }
 
 boolean first_person_weapon_adjust_light(
-	long weapon_index,
+	int32_t weapon_index,
 	char const *marker_name,
 	real_point3d *position,
 	real_vector3d *forward,
@@ -907,7 +907,7 @@ boolean first_person_weapon_adjust_light(
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
 	struct unit_datum *unit= unit_get(weapon->object.parent_object_index);
-	long player_index= unit->unit.player_index;
+	int32_t player_index= unit->unit.player_index;
 	boolean adjusted= FALSE;
 
 	if (player_index!=NONE)
@@ -932,7 +932,7 @@ boolean first_person_weapon_adjust_light(
 }
 
 void first_person_weapon_message_from_unit(
-	long unit_index,
+	int32_t unit_index,
 	short message_type)
 {
 	short local_player_index= first_person_weapon_index_from_unit_index(unit_index);
@@ -957,7 +957,7 @@ void first_person_weapon_message_from_unit(
 }
 
 void first_person_weapon_message_from_weapon(
-	long weapon_index,
+	int32_t weapon_index,
 	short message_type)
 {
 	short local_player_index= first_person_weapon_index_from_weapon_index(weapon_index);
@@ -1013,12 +1013,12 @@ void first_person_weapons_update(
 
 	for (local_player_index=0; local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index= local_player_get_player_index(local_player_index);
+		int32_t player_index= local_player_get_player_index(local_player_index);
 
 		if (player_index!=NONE)
 		{
 			struct first_person_weapon *first_person_weapon= first_person_weapon_get(local_player_index);
-			long unit_index= player_get(player_index)->unit_index;
+			int32_t unit_index= player_get(player_index)->unit_index;
 
 			if (first_person_weapon->unit_index!=unit_index)
 			{
@@ -1340,7 +1340,7 @@ static void first_person_weapon_build_node_matrices(
 	(first_person_weapon_update) takes the facing change since the last
 	frame as a tick's worth: move the last facing on once a tick. */
 	{
-		static long last_render_ticks[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
+		static int32_t last_render_ticks[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
 
 		if (!halo_interpolation_enabled() || last_render_ticks[local_player_index] != game_time_get())
 		{
@@ -1867,7 +1867,7 @@ static void first_person_weapon_switch_weapons(
 	if (first_person_weapon->unit_index!=NONE)
 	{
 		struct unit_datum *unit= unit_get(first_person_weapon->unit_index);
-		long weapon_index= unit_inventory_get_weapon(
+		int32_t weapon_index= unit_inventory_get_weapon(
 			first_person_weapon->unit_index,
 			unit->unit.current_weapon_index);
 
@@ -1967,7 +1967,7 @@ static void first_person_weapon_switch_weapons(
 
 static void first_person_weapon_new_unit(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct first_person_weapon *first_person_weapon= first_person_weapon_get(local_player_index);
 
@@ -2092,7 +2092,7 @@ static void first_person_weapon_update(
 		struct weapon_datum *weapon= weapon_get(first_person_weapon->weapon_index);
 		struct weapon_definition *weapon_definition= HALO2_ELSE(HALO2_FIRST_PERSON_DEFINITION(weapon), weapon_definition_get((weapon)->definition_index));
 		struct animation_graph *animation_graph;
-		long sound_definition_index;
+		int32_t sound_definition_index;
 		short animation_update_result;
 		boolean moving;
 
@@ -2389,8 +2389,8 @@ static void first_person_weapon_update(
 }
 
 static boolean model_build_remapping_table_for_animation_graph(
-	long model_index,
-	long animation_graph_index,
+	int32_t model_index,
+	int32_t animation_graph_index,
 	short *node_remapping_table)
 {
 	struct model *model= model_definition_get(model_index);
@@ -2437,7 +2437,7 @@ static boolean model_build_remapping_table_for_animation_graph(
 }
 
 static void weapon_play_first_person_weapon_sound(
-	long weapon_index,
+	int32_t weapon_index,
 	short message_type)
 {
 	if (weapon_index!=NONE && message_type!=NONE && weapon_try_and_get(weapon_index))
@@ -2484,7 +2484,7 @@ static void weapon_play_first_person_weapon_sound(
 						/* port: a sound the graph has (a map's index) */
 						if (VALID_INDEX(sound_index, animation_graph->sound_references.count))
 						{
-							long definition_index= TAG_BLOCK_GET_ELEMENT(
+							int32_t definition_index= TAG_BLOCK_GET_ELEMENT(
 								&animation_graph->sound_references,
 								sound_index,
 								struct animation_graph_sound_reference)->sound.index;
@@ -2509,7 +2509,7 @@ static void weapon_play_first_person_weapon_sound(
 	return;
 }
 
-static long first_person_weapon_state_from_weapon_message(
+static int32_t first_person_weapon_state_from_weapon_message(
 	short message_type)
 {
 	switch (message_type)
@@ -2549,7 +2549,7 @@ static long first_person_weapon_state_from_weapon_message(
 	return NONE;
 }
 
-static long first_person_animation_type_from_weapon_state(
+static int32_t first_person_animation_type_from_weapon_state(
 	short state)
 {
 	switch (state)
@@ -2608,9 +2608,9 @@ static long first_person_animation_type_from_weapon_state(
 }
 
 static void model_remap_node_matrices_to_match_animation_graph(
-	long model_index,
+	int32_t model_index,
 	struct real_matrix4x3 *model_node_matrices,
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	struct real_matrix4x3 const *node_matrices,
 	short const *node_remapping_table)
 {
@@ -2646,17 +2646,17 @@ static struct first_person_weapon *first_person_weapon_get(
 }
 
 static short first_person_weapon_index_from_weapon_index(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	short local_player_index;
 
 	for (local_player_index=0; local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index= local_player_get_player_index(local_player_index);
+		int32_t player_index= local_player_get_player_index(local_player_index);
 
 		if (player_index!=NONE)
 		{
-			long unit_index= player_get(player_index)->unit_index;
+			int32_t unit_index= player_get(player_index)->unit_index;
 
 			if (unit_index!=NONE)
 			{
@@ -2675,13 +2675,13 @@ static short first_person_weapon_index_from_weapon_index(
 }
 
 static short first_person_weapon_index_from_unit_index(
-	long unit_index)
+	int32_t unit_index)
 {
 	short local_player_index;
 
 	for (local_player_index=0; local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index= local_player_get_player_index(local_player_index);
+		int32_t player_index= local_player_get_player_index(local_player_index);
 
 		if (player_index!=NONE && player_get(player_index)->unit_index==unit_index)
 		{

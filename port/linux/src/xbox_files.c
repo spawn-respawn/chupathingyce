@@ -128,9 +128,9 @@ static void trim_separators(char *path)
 }
 
 #if !defined(HALO_CONSOLE_MAP_FOLDERS) && !defined(HALO_SERVER)
-static BOOL child_path(const char *directory, const char *name, char *path, unsigned long size);
+static BOOL child_path(const char *directory, const char *name, char *path, uint32_t size);
 static void assets_move(const char *root, BOOL logs_before);
-static int map_file_family(const char *path, long *version);
+static int map_file_family(const char *path, int32_t *version);
 #endif
 
 const char *platform_data_root(void)
@@ -290,7 +290,7 @@ const char *platform_data_root(void)
 static void make_directories(const char *path)
 {
 	char partial[MAX_PATH];
-	unsigned long index;
+	uint32_t index;
 
 	snprintf(partial, sizeof(partial), "%s", path);
 	for (index = 1; partial[index]; index++)
@@ -350,7 +350,7 @@ const char *platform_folder(enum port_folder folder)
 }
 
 /* the executable's folder, without its separator; 0 when it is not known */
-static int executable_folder(char *path, unsigned long size)
+static int executable_folder(char *path, uint32_t size)
 {
 	char executable[MAX_PATH];
 	char *slash;
@@ -376,7 +376,7 @@ static int executable_folder(char *path, unsigned long size)
 	return 1;
 }
 
-int platform_logs_folder_early(char *path, unsigned long size)
+int platform_logs_folder_early(char *path, uint32_t size)
 {
 	const char *data = config_string("paths.data");
 	char folder[MAX_PATH];
@@ -414,12 +414,12 @@ the application had its own), copied into it (never moved: they may still
 use it) */
 static void copy_shared_saves(const char *shared, const char *root)
 {
-	unsigned long files = 0;
+	uint32_t files = 0;
 
 	switch (save_folder_copy_once(shared, root, &files))
 	{
 	case _save_folder_copy_copied:
-		platform_log("copied %lu files of saves (profiles, saved games, game types) from %s, "
+		platform_log("copied %u files of saves (profiles, saved games, game types) from %s, "
 			"the save folder shared with other builds; it is left as it was", files, shared);
 		break;
 	case _save_folder_copy_failed:
@@ -486,10 +486,10 @@ const char *platform_save_root(void)
 }
 
 /* whether an Xbox path is d:\<one of names>: its name, or NULL */
-static const char *d_file_name(const char *xbox_path, const char *const *names, unsigned long count)
+static const char *d_file_name(const char *xbox_path, const char *const *names, uint32_t count)
 {
 	const char *name = xbox_path;
-	unsigned long index;
+	uint32_t index;
 
 	if ((name[0] != 'd' && name[0] != 'D') || name[1] != ':')
 		return NULL;
@@ -543,12 +543,12 @@ does not see it and starts the level over, and a later run at that address
 finds it again. Nothing else the game keeps holds a pointer, and stays where
 it is. With the window at its linked address the name is the game's own.
 Returns xbox_path, or the renamed path in buffer. */
-static const char *window_save_path(const char *xbox_path, char *buffer, unsigned long buffer_size)
+static const char *window_save_path(const char *xbox_path, char *buffer, uint32_t buffer_size)
 {
 	static const char save_name[] = "savegame.bin";
 	const char *name = xbox_path;
 	const char *cursor;
-	unsigned long index;
+	uint32_t index;
 
 	if (PLATFORM_CONTIGUOUS_BASE == 0x80000000UL)
 		return xbox_path;
@@ -563,18 +563,18 @@ static const char *window_save_path(const char *xbox_path, char *buffer, unsigne
 		if (tolower((unsigned char)name[index]) != save_name[index])
 			return xbox_path;
 	}
-	snprintf(buffer, buffer_size, "%.*ssavegame-%08lx.bin", (int)(name - xbox_path), xbox_path,
-		(unsigned long)PLATFORM_CONTIGUOUS_BASE);
+	snprintf(buffer, buffer_size, "%.*ssavegame-%08x.bin", (int)(name - xbox_path), xbox_path,
+		(uint32_t)PLATFORM_CONTIGUOUS_BASE);
 	return buffer;
 }
 #endif
 
 /* MCC maps' folder in a path: maps_mcc, or GulchCE's mcc_maps (mcc_maps.h),
 its length when cursor starts with one and a separator follows; else 0 */
-static unsigned long mcc_folder_prefix(const char *cursor)
+static uint32_t mcc_folder_prefix(const char *cursor)
 {
 	static const char *const names[] = { "maps_mcc", "mcc_maps" };
-	unsigned long name, index;
+	uint32_t name, index;
 
 	for (name = 0; name < 2; name++)
 	{
@@ -589,10 +589,10 @@ static unsigned long mcc_folder_prefix(const char *cursor)
 /* maps_mcc\<Workshop item id>\... where the data root has no such package folder: the item's maps folder in the
 player's Steam library (steam_workshop.h). The rest of the path after the id in rest (PeterRichardsonGolf's and
 chester's, from GulchCE, on our path translation) */
-static int translate_workshop(const char *cursor, char *resolved, unsigned long size, const char **rest)
+static int translate_workshop(const char *cursor, char *resolved, uint32_t size, const char **rest)
 {
 	char id[STEAM_WORKSHOP_ID_SIZE], package[1024], data_folder[1100], local_name[256], folder[16];
-	unsigned long length = 0, prefix;
+	uint32_t length = 0, prefix;
 
 	while (*cursor == '\\' || *cursor == '/')
 		cursor++;
@@ -648,11 +648,11 @@ static int translate_workshop(const char *cursor, char *resolved, unsigned long 
 #ifdef HALO_ARK
 /* maps_ark\... where the data root has no such folder with the mode's maps: their folder in MCC's install in
 the player's Steam library (ark_files.h), read in place. The rest of the path after the folder in rest */
-static void translate_ark(const char *cursor, char *resolved, unsigned long size, const char **rest)
+static void translate_ark(const char *cursor, char *resolved, uint32_t size, const char **rest)
 {
 	static const char folder[] = ARK_FILES_FOLDER;
 	char found[1024];
-	unsigned long length = sizeof(folder) - 1;
+	uint32_t length = sizeof(folder) - 1;
 
 	while (*cursor == '\\' || *cursor == '/')
 		cursor++;
@@ -666,11 +666,11 @@ static void translate_ark(const char *cursor, char *resolved, unsigned long size
 
 /* maps_halo3\... the same way, for the mode's Halo 3: MCC's halo3/maps in place where the data root has no
 maps_halo3 with Halo 3's maps (ark_files.h) */
-static void translate_ark_halo3(const char *cursor, char *resolved, unsigned long size, const char **rest)
+static void translate_ark_halo3(const char *cursor, char *resolved, uint32_t size, const char **rest)
 {
 	static const char folder[] = ARK_FILES_HALO3_FOLDER;
 	char found[1024];
-	unsigned long length = sizeof(folder) - 1;
+	uint32_t length = sizeof(folder) - 1;
 
 	while (*cursor == '\\' || *cursor == '/')
 		cursor++;
@@ -687,11 +687,11 @@ static void translate_ark_halo3(const char *cursor, char *resolved, unsigned lon
 (maps_halo2_mcc, maps_halo2_xbox) or MCC's own folder of them in the player's Steam library (halo2_files.h),
 read in place. The rest of the path after the folder in rest. Halo 3
 mode's maps_halo3\... the same way */
-static void translate_game_folder(const char *cursor, char *resolved, unsigned long size, const char **rest,
-	const char *folder, int (*local)(void), int (*found_folder)(char *, unsigned long))
+static void translate_game_folder(const char *cursor, char *resolved, uint32_t size, const char **rest,
+	const char *folder, int (*local)(void), int (*found_folder)(char *, uint32_t))
 {
 	char found[1024];
-	unsigned long length = (unsigned long)strlen(folder);
+	uint32_t length = (uint32_t)strlen(folder);
 
 	while (*cursor == '\\' || *cursor == '/')
 		cursor++;
@@ -703,7 +703,7 @@ static void translate_game_folder(const char *cursor, char *resolved, unsigned l
 	*rest = cursor + length;
 }
 
-static void translate_halo2(const char *cursor, char *resolved, unsigned long size, const char **rest)
+static void translate_halo2(const char *cursor, char *resolved, uint32_t size, const char **rest)
 {
 	translate_game_folder(cursor, resolved, size, rest, HALO2_FILES_FOLDER, halo2_files_in_place, halo2_files_folder);
 	if (*rest != cursor)
@@ -714,7 +714,7 @@ static void translate_halo2(const char *cursor, char *resolved, unsigned long si
 /* mcc\... (the Halo content folder Halo 2 and Halo 3 modes' kit looks in for
 MCC's own bloodgulch.map, h2_level.c) where the data root has no mcc folder:
 MCC's install in the player's Steam library, read in place. Those modes only */
-static void translate_mcc_install(const char *cursor, char *resolved, unsigned long size, const char **rest)
+static void translate_mcc_install(const char *cursor, char *resolved, uint32_t size, const char **rest)
 {
 	const char *pack = config_string("game.pack_menus");
 	char found[1024], on_disk[256];
@@ -873,13 +873,13 @@ in folder: FALSE where the pack is no such game's or no folder of it is
 there. Of a pack with several, the first (game_assets_order) whose folder
 has file (its first part: a name in the folder) when one is given, else
 the first there; its game in game */
-static int game_assets_maps_folder(const char *pack, unsigned long pack_length, const char *file,
-	char *folder, unsigned long size, const char **found_game, char *alias_file)
+static int game_assets_maps_folder(const char *pack, uint32_t pack_length, const char *file,
+	char *folder, uint32_t size, const char **found_game, char *alias_file)
 {
 	const char *game;
 	char name[64], on_disk[256], assets[1100], candidate[1400], file_name[256];
 	int position, index, found = 0;
-	unsigned long length;
+	uint32_t length;
 
 	file_name[0] = 0;
 	if (file)
@@ -971,12 +971,12 @@ static int game_assets_maps_folder(const char *pack, unsigned long pack_length, 
 	return found;
 }
 
-int platform_game_assets_present(const char *pack, char *game, unsigned long game_size)
+int platform_game_assets_present(const char *pack, char *game, uint32_t game_size)
 {
 	char folder[1200];
 	const char *found_game = NULL;
 
-	if (!pack || !game_assets_maps_folder(pack, (unsigned long)strlen(pack), NULL, folder, sizeof(folder), &found_game,
+	if (!pack || !game_assets_maps_folder(pack, (uint32_t)strlen(pack), NULL, folder, sizeof(folder), &found_game,
 		NULL))
 		return 0;
 	snprintf(game, game_size, "%s", found_game ? found_game : "");
@@ -996,9 +996,9 @@ static __thread game_assets_alias_rest_t game_assets_alias_rest;
 
 /* d:\maps_<pack>\... of a game in assets_<game>: its assets_<game>/maps,
 where the data root has it. The rest of the path after the folder in rest */
-static void translate_game_assets(const char *cursor, char *resolved, unsigned long size, const char **rest)
+static void translate_game_assets(const char *cursor, char *resolved, uint32_t size, const char **rest)
 {
-	unsigned long length;
+	uint32_t length;
 
 	while (*cursor == '\\' || *cursor == '/')
 		cursor++;
@@ -1041,15 +1041,15 @@ FILE *platform_host_fopen(const char *path, const char *mode)
 
 /* each part of an Xbox path after a folder (resolved, size bytes) added to
 it, in the case each part has on disk */
-static void append_components(char *resolved, unsigned long size, const char *cursor)
+static void append_components(char *resolved, uint32_t size, const char *cursor)
 {
-	unsigned long length;
+	uint32_t length;
 
 	while (*cursor)
 	{
 		char component[256];
 		char on_disk[256];
-		unsigned long component_length = 0;
+		uint32_t component_length = 0;
 
 		while (*cursor == '\\' || *cursor == '/')
 			cursor++;
@@ -1086,7 +1086,7 @@ static void append_components(char *resolved, unsigned long size, const char *cu
 #ifndef HALO_CONSOLE_MAP_FOLDERS
 /* an entry of directory by its name, in the case it has on disk (or as
 named, when there is none), into path; whether it is there */
-static BOOL child_path(const char *directory, const char *name, char *path, unsigned long size)
+static BOOL child_path(const char *directory, const char *name, char *path, uint32_t size)
 {
 	char on_disk[256];
 	BOOL found = posix_find_entry_case_insensitive(directory, name, on_disk, sizeof(on_disk)) != 0;
@@ -1100,7 +1100,7 @@ name: maps_ce): its new one (root/assets_halo/ce) into new_path, its old
 one (root/maps_ce) into old_path, each in the case it has on disk. FALSE for
 a name that is no one's */
 static BOOL assets_places(const char *root, const char *name, size_t length, char *new_path, char *old_path,
-	unsigned long size)
+	uint32_t size)
 {
 	char game[GAME_ASSETS_NAME_LENGTH + 1], folder[GAME_ASSETS_NAME_LENGTH + 1], old[GAME_ASSETS_NAME_LENGTH + 1];
 	char game_path[1024];
@@ -1120,7 +1120,7 @@ part is a folder's old name: its host path, in the folder's new place when
 the file is there or the old place doesn't have it, else in the old place
 (a copy by hand, a move that was left: still read). FALSE for any other
 path */
-static BOOL assets_translate(const char *root, const char *cursor, char *host_path, unsigned long host_path_size)
+static BOOL assets_translate(const char *root, const char *cursor, char *host_path, uint32_t host_path_size)
 {
 	char new_path[1024], old_path[1024];
 	size_t length;
@@ -1216,7 +1216,7 @@ static BOOL assets_merge(const char *from, const char *to, const char *shown, co
 	size_t size)
 {
 	char name[256], on_disk[256], first[256] = "";
-	long entries = 0, clashes = 0, moved = 0;
+	int32_t entries = 0, clashes = 0, moved = 0;
 	void *directory;
 
 	/* (into a link: its folder may be on another drive, or another game's) */
@@ -1271,13 +1271,13 @@ static BOOL assets_merge(const char *from, const char *to, const char *shown, co
 		posix_directory_close(directory);
 	/* (empty now: rmdir takes nothing else) */
 	rmdir(from);
-	assets_moved_line(moves, size, "moved %s into %s (%ld of %ld)", shown, to_shown, moved, entries);
+	assets_moved_line(moves, size, "moved %s into %s (%d of %d)", shown, to_shown, moved, entries);
 	return TRUE;
 }
 
 /* the first thing in root that says OpenCE uses it too (custom_maps,
 game_assets.h), its name on disk into marker (size bytes); FALSE for none */
-static BOOL assets_opence_marker(const char *root, char *marker, unsigned long size)
+static BOOL assets_opence_marker(const char *root, char *marker, uint32_t size)
 {
 	int index;
 
@@ -1291,7 +1291,7 @@ static BOOL assets_opence_marker(const char *root, char *marker, unsigned long s
 
 /* the first thing in root that says it is a Halo PC or Custom Edition
 install (haloce.exe, Strings.dll, controls: game_assets.h), as above */
-static BOOL assets_halo_pc_marker(const char *root, char *marker, unsigned long size)
+static BOOL assets_halo_pc_marker(const char *root, char *marker, uint32_t size)
 {
 	int index;
 
@@ -1674,7 +1674,7 @@ static void assets_move(const char *root, BOOL logs_before)
 }
 #endif
 
-int platform_assets_folder(const char *root, const char *name, char *path, unsigned long size)
+int platform_assets_folder(const char *root, const char *name, char *path, uint32_t size)
 {
 	struct posix_file_information information;
 #ifndef HALO_CONSOLE_MAP_FOLDERS
@@ -1702,7 +1702,7 @@ int platform_assets_folder(const char *root, const char *name, char *path, unsig
 	return posix_stat(path, &information) == 0;
 }
 
-int platform_assets_folder_make(const char *root, const char *name, char *path, unsigned long size)
+int platform_assets_folder_make(const char *root, const char *name, char *path, uint32_t size)
 {
 	if (platform_assets_folder(root, name, path, size))
 		return 1;
@@ -1718,7 +1718,7 @@ int platform_assets_folder_make(const char *root, const char *name, char *path, 
 	return directory_exists(path);
 }
 
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size)
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size)
 {
 	char resolved[1024];
 #ifdef HALO_WINDOW_REBASE
@@ -1809,7 +1809,7 @@ void platform_translate_path(const char *xbox_path, char *host_path, unsigned lo
 /* a map file's family by its header (content_map_header.h; a compressed
 map's is none here, as the game can't read it from maps/); version its
 version as the header has it, 0 if it is not a cache file */
-static int map_file_family(const char *path, long *version)
+static int map_file_family(const char *path, int32_t *version)
 {
 	unsigned char header[8];
 	FILE *file = fopen(path, "rb");
@@ -1823,7 +1823,7 @@ static int map_file_family(const char *path, long *version)
 	if (fread(header, 1, sizeof(header), file) == sizeof(header) && content_map_probe(header, sizeof(header), &map))
 	{
 		if (version)
-			*version = (long)map.version;
+			*version = (int32_t)map.version;
 		if (!map.compressed)
 			family = map.family;
 	}
@@ -1850,11 +1850,11 @@ static BOOL name_ends_with(const char *name, const char *ending)
 /* the Halo PC maps in a folder (an Xbox path): how many, and the first
 few's names after names' (the maps named <name>@ce.map, <name>@md.map or
 <name>@pc.map, which are played from maps/ as Halo PC's, left out if asked) */
-static long pc_maps_in(const char *xbox_folder, BOOL skip_suffixed, char *names, unsigned long names_size)
+static int32_t pc_maps_in(const char *xbox_folder, BOOL skip_suffixed, char *names, uint32_t names_size)
 {
 	char folder[1024];
 	char name[256];
-	long count = 0;
+	int32_t count = 0;
 	void *directory;
 
 	platform_translate_path(xbox_folder, folder, sizeof(folder));
@@ -1947,7 +1947,7 @@ static const struct
 };
 
 /* the two folders' paths, and whether the old one can be moved to the new */
-static BOOL old_map_folder_movable(int index, char *from, char *to, unsigned long size)
+static BOOL old_map_folder_movable(int index, char *from, char *to, uint32_t size)
 {
 	struct posix_file_information information;
 	char parent[1024];
@@ -1969,7 +1969,7 @@ static BOOL old_map_folder_movable(int index, char *from, char *to, unsigned lon
 	return TRUE;
 }
 
-int platform_old_map_folders(char *description, unsigned long size)
+int platform_old_map_folders(char *description, uint32_t size)
 {
 	int count = 0;
 	int index;
@@ -2582,11 +2582,11 @@ BOOL platform_file_written(HANDLE handle, BOOL flush)
 	return TRUE;
 }
 
-void platform_file_copy_times(unsigned long *read_milliseconds, unsigned long *write_milliseconds)
+void platform_file_copy_times(uint32_t *read_milliseconds, uint32_t *write_milliseconds)
 {
 	pthread_mutex_lock(&copy_stream.lock);
-	*read_milliseconds = (unsigned long)(copy_stream.read_nanoseconds / 1000000ULL);
-	*write_milliseconds = (unsigned long)(copy_stream.write_nanoseconds / 1000000ULL);
+	*read_milliseconds = (uint32_t)(copy_stream.read_nanoseconds / 1000000ULL);
+	*write_milliseconds = (uint32_t)(copy_stream.write_nanoseconds / 1000000ULL);
 	pthread_mutex_unlock(&copy_stream.lock);
 }
 
@@ -2963,8 +2963,8 @@ BOOL WINAPI SetFileTime(HANDLE handle, CONST FILETIME *creation_time, CONST FILE
 	CONST FILETIME *last_write_time)
 {
 	struct platform_file *file = file_from_handle(handle);
-	unsigned long access_seconds = 0, access_nanoseconds = 0;
-	unsigned long write_seconds = 0, write_nanoseconds = 0;
+	uint32_t access_seconds = 0, access_nanoseconds = 0;
+	uint32_t write_seconds = 0, write_nanoseconds = 0;
 
 	(void)creation_time;
 	if (!file)
@@ -3205,9 +3205,9 @@ static void write_whole_step(const char *step, const char *path)
 #endif
 }
 
-static BOOL write_whole_all(int descriptor, const void *data, unsigned long size)
+static BOOL write_whole_all(int descriptor, const void *data, uint32_t size)
 {
-	unsigned long total = 0;
+	uint32_t total = 0;
 
 	while (total < size)
 	{
@@ -3217,16 +3217,16 @@ static BOOL write_whole_all(int descriptor, const void *data, unsigned long size
 			continue;
 		if (count <= 0)
 			return FALSE;
-		total += (unsigned long)count;
+		total += (uint32_t)count;
 	}
 	return TRUE;
 }
 
 /* whether the file at path holds exactly size bytes of data */
-static BOOL write_whole_matches(const char *path, const void *data, unsigned long size)
+static BOOL write_whole_matches(const char *path, const void *data, uint32_t size)
 {
 	char *contents = (char *)malloc(size + 1);
-	unsigned long total = 0;
+	uint32_t total = 0;
 	int descriptor;
 	BOOL matches;
 
@@ -3247,7 +3247,7 @@ static BOOL write_whole_matches(const char *path, const void *data, unsigned lon
 			continue;
 		if (count <= 0)
 			break;
-		total += (unsigned long)count;
+		total += (uint32_t)count;
 	}
 	close(descriptor);
 	matches = total == size && !memcmp(contents, data, size);
@@ -3255,7 +3255,7 @@ static BOOL write_whole_matches(const char *path, const void *data, unsigned lon
 	return matches;
 }
 
-int halo_file_write_whole(const char *xbox_path, const void *data, unsigned long size)
+int halo_file_write_whole(const char *xbox_path, const void *data, uint32_t size)
 {
 	char path[1024], temporary[1040];
 	int descriptor;
@@ -3472,8 +3472,8 @@ static BOOL find_next_place(struct platform_find *find)
 /* an entry of the place a find reads (name, its own spelling there): FALSE
 to skip it, else its path into full_path and the name the find gives it
 into shown */
-static BOOL find_entry_shown(struct platform_find *find, const char *name, char *full_path, unsigned long size,
-	char *shown, unsigned long shown_size)
+static BOOL find_entry_shown(struct platform_find *find, const char *name, char *full_path, uint32_t size,
+	char *shown, uint32_t shown_size)
 {
 	char on_disk[256];
 

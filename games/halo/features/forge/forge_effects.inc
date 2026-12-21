@@ -51,7 +51,7 @@ FORGE_AI_MAXIMUM_SOURCES, with room) */
 
 struct forge_effect_entry
 {
-	long tag_index;
+	int32_t tag_index;
 	char name[FORGE_NAME_SIZE];
 };
 
@@ -134,7 +134,7 @@ static short forge_effect_used_sources(
 /* whether a tag is offered: the map's own, or brought in from a mission the
 layout uses (forge_effect_palette.sources) */
 static boolean forge_effect_tag_offered(
-	long tag_index)
+	int32_t tag_index)
 {
 	char const *source = forge_ai_tags_source_map(tag_index);
 	short index;
@@ -152,13 +152,13 @@ static boolean forge_effect_tag_offered(
 /* a group's tags, by name ("<name> 2" for the second of one name);
 *brought: how many of them were brought in from a campaign map */
 static short forge_effect_palette_group(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	struct forge_effect_entry *entries,
 	short most,
 	short *brought)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 	short count = 0;
 	short index;
 
@@ -283,7 +283,7 @@ static void forge_effect_log(
 	char const *what,
 	struct forge_spawn const *spawn)
 {
-	platform_log("forge: %s the %s #%ld (%s, %s %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
+	platform_log("forge: %s the %s #%d (%s, %s %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
 		forge_spawn_kind_log_names[spawn->kind % NUMBER_OF_FORGE_MARKER_KINDS], spawn->id,
 		spawn->effect_tag_index != NONE ? tag_get_name(spawn->effect_tag_index) : "?",
 		spawn->kind == _forge_spawn_decal ? "size" : "repeat", spawn->effect_value, spawn->home.position.x,
@@ -313,7 +313,7 @@ static void forge_effect_release(
 yet */
 static void forge_effect_set(
 	struct forge_spawn *spawn,
-	long tag_index,
+	int32_t tag_index,
 	unsigned char value)
 {
 	spawn->effect_tag_index = tag_index;
@@ -385,7 +385,7 @@ static boolean forge_effect_from_record(
 	struct forge_transform home;
 	struct forge_spawn *spawn;
 	float angles[3];
-	long tag_index;
+	int32_t tag_index;
 	boolean decal = record->kind == _forge_record_decal;
 
 	if (record->path_index >= layout->path_count)
@@ -433,7 +433,7 @@ static void forge_effects_from_layout_brought_in(
 	for (index = 0; index < layout->record_count && index < FORGE_FILE_MAXIMUM_RECORDS; index++)
 	{
 		struct forge_file_record const *record = &layout->records[index];
-		long tag_index;
+		int32_t tag_index;
 
 		if ((record->kind != _forge_record_effect && record->kind != _forge_record_decal) ||
 			record->path_index >= layout->path_count)
@@ -563,7 +563,7 @@ decal datums that were not there before), at most FORGE_DECAL_MOST_PIECES */
 static void forge_decal_lay(
 	struct forge_spawn *spawn)
 {
-	static long before[FORGE_DECALS_MOST_SCANNED];
+	static int32_t before[FORGE_DECALS_MOST_SCANNED];
 	short before_count = 0;
 	struct data_iterator iterator;
 	real_point3d origin = spawn->home.position;
@@ -607,8 +607,8 @@ static void forge_effect_start(
 		&point, &forward, 1.f, 1.f, NULL, NULL, TRUE);
 	effects_port_harmless = harmless;
 	if (!spawn->effect_started)
-		platform_log("forge: the effect #%ld started (%s, tick %ld)", spawn->id, spawn->effect_index != NONE ? "made" : "none free",
-			(long)game_time_get());
+		platform_log("forge: the effect #%d started (%s, tick %d)", spawn->id, spawn->effect_index != NONE ? "made" : "none free",
+			(int32_t)game_time_get());
 	spawn->effect_started = TRUE;
 	spawn->effect_start_tick = game_time_get();
 }
@@ -651,13 +651,13 @@ void forge_effects_tick(
 			if (!spawn->effect_started)
 			{
 				forge_decal_lay(spawn);
-				platform_log("forge: the decal #%ld laid (%d pieces)", spawn->id, spawn->decal_piece_count);
+				platform_log("forge: the decal #%d laid (%d pieces)", spawn->id, spawn->decal_piece_count);
 				spawn->effect_started = TRUE;
 			}
 			continue;
 		}
 		if (!spawn->effect_started ||
-			(spawn->effect_value ? game_time_get() - spawn->effect_start_tick >= (long)spawn->effect_value * TICKS_PER_SECOND :
+			(spawn->effect_value ? game_time_get() - spawn->effect_start_tick >= (int32_t)spawn->effect_value * TICKS_PER_SECOND :
 				!(effect_data && datum_try_and_get(effect_data, spawn->effect_index))))
 		{
 			forge_effect_start(spawn);

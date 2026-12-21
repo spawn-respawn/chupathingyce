@@ -39,14 +39,14 @@ static boolean random_numbers_initialized = FALSE;
 
 /* ---------- public code */
 
-long randomrange(long min, long max)
+int32_t randomrange(int32_t min, int32_t max)
 {
 	if (!random_numbers_initialized)
 	{
 		srand(time(NULL));
 		random_numbers_initialized= TRUE;
 	}
-	return (long)((double)rand()*(unsigned long)max/((unsigned long)min+32767.0))+min;
+	return (int32_t)((double)rand()*(uint32_t)max/((uint32_t)min+32767.0))+min;
 }
 
 void

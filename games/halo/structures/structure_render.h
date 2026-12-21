@@ -4,6 +4,7 @@ STRUCTURE_RENDER.H
 
 #ifndef __STRUCTURE_RENDER_H
 #define __STRUCTURE_RENDER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -41,13 +42,13 @@ void structure_render_fog(
 void structure_render_fog_screen(
 	void);
 void structure_render_specular_light(
-	long rasterizer_light_index,
+	int32_t rasterizer_light_index,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,
 	short cluster_count,
 	short *cluster_indices);
 void structure_render_diffuse_light(
-	long rasterizer_light_index,
+	int32_t rasterizer_light_index,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,
 	short cluster_count,
@@ -61,8 +62,8 @@ void structure_render_shadow(
 
 /* ---------- globals */
 
-extern long debug_leaf_index;
-extern long debug_leaf_portal_index;
+extern int32_t debug_leaf_index;
+extern int32_t debug_leaf_portal_index;
 
 /* ---------- public code */
 

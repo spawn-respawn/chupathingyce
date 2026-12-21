@@ -18,9 +18,7 @@ window every MCC map seen uses) are loaded. The game's heap (debug_malloc,
 system_malloc, which must give Xbox addresses) is an arena above it,
 poisoned between allocations.
 
-The game's units are built as the 64-bit build builds them (long 32 bits,
-tools/lp64_rewrite.py), so what they call here takes int where the source
-says long. Bitmaps and sounds are not converted here (mcc_bitmaps.c,
+Bitmaps and sounds are not converted here (mcc_bitmaps.c,
 mcc_audio.c; the reader target covers their ranges): the validator is told
 their bitmaps are valid, so it goes on past them.
 

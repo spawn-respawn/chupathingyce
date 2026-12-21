@@ -307,8 +307,8 @@ struct input_blob
 	boolean accept;
 	boolean back;
 	byte pad16[2];
-	unsigned long unit_control_flags;
-	unsigned long player_control_flags;
+	uint32_t unit_control_flags;
+	uint32_t player_control_flags;
 };
 
 struct game_input_state
@@ -322,9 +322,9 @@ struct game_input_state
 
 struct mouse_state
 {
-	long x;
-	long y;
-	long wheel;
+	int32_t x;
+	int32_t y;
+	int32_t wheel;
 	byte buttons[NUMBER_OF_MOUSE_BUTTONS];
 };
 
@@ -339,10 +339,10 @@ typedef char mouse_state_buttons_offset_assert[
 
 struct player_control_globals_data
 {
-	unsigned long action_flags;
-	unsigned long action_test_flags;
-	unsigned long suppressed_action_flags;
-	unsigned long flags;
+	uint32_t action_flags;
+	uint32_t action_test_flags;
+	uint32_t suppressed_action_flags;
+	uint32_t flags;
 	struct player_control players[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 };
 
@@ -378,9 +378,9 @@ static void get_local_player_input_blob(
 static void handle_one_player_input(
 	short local_player_index,
 	real time_delta_sec);
-long player_control_get_desired_weapon(
+int32_t player_control_get_desired_weapon(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 static boolean player_control_camera_control_is_active(
 	void);
 
@@ -399,8 +399,8 @@ static real player_control_zoom_sensitivity(
 	boolean mouse)
 {
 	extern double config_real(char const *name);
-	extern unsigned long config_changes(void);
-	static unsigned long read_at = (unsigned long)-1;
+	extern uint32_t config_changes(void);
+	static uint32_t read_at = (uint32_t)-1;
 	static real sensitivities[2] = { 1.f, 1.f };
 
 	if (read_at != config_changes())
@@ -447,9 +447,9 @@ static real_euler_angles2d player_control_debug_camera_facing[MAXIMUM_NUMBER_OF_
 /* ---------- public code */
 
 short unit_get_local_player_index(
-	long unit_index)
+	int32_t unit_index)
 {
-	long player_index = unit_get(unit_index)->unit.player_index;
+	int32_t player_index = unit_get(unit_index)->unit.player_index;
 
 	if (player_index!=NONE)
 	{
@@ -529,7 +529,7 @@ void player_control_inhibit_buttons(
 	return;
 }
 
-long player_control_get_target_object_index(
+int32_t player_control_get_target_object_index(
 	short local_player_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
@@ -551,7 +551,7 @@ real player_control_get_field_of_view(
 	{
 		struct unit_datum *unit = unit_get(control->unit_index);
 		struct unit_definition *definition = unit_definition_get(unit->definition_index);
-		long weapon_index = unit_inventory_get_weapon(
+		int32_t weapon_index = unit_inventory_get_weapon(
 			control->unit_index,
 			unit->unit.current_weapon_index);
 
@@ -665,7 +665,7 @@ buttons still held as it closes are let go of first (ui_widget_delete). */
 static boolean player_control_port_menu_has_controller(
 	short local_player_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *player;
 	short gamepad_index;
 
@@ -701,7 +701,7 @@ static void handle_one_player_input(
 		0,
 		struct game_globals_player_control);
 	struct input_blob input;
-	long current_weapon_index;
+	int32_t current_weapon_index;
 
 	csmemset(
 		&input,
@@ -741,7 +741,7 @@ static void handle_one_player_input(
 		if (TEST_FLAG(input.player_control_flags, _player_control_debug_rotate_units_bit) ||
 			TEST_FLAG(input.player_control_flags, _player_control_debug_rotate_all_units_bit))
 		{
-			long unit_index = TEST_FLAG(
+			int32_t unit_index = TEST_FLAG(
 				input.player_control_flags,
 				_player_control_debug_rotate_all_units_bit)
 				? units_debug_get_next_unit(player->unit_index)
@@ -807,7 +807,7 @@ static void handle_one_player_input(
 
 		must_be_readied_weapon = unit_inventory_get_must_be_readied_weapon(
 			player->unit_index);
-		HALO2({ extern boolean h2_assault_carrier_swap(long, short, boolean); /* port: Halo 2's Assault, the carrier's weapon switch drops the bomb: his action asks for no weapon, which players.c takes as the drop on every machine, in place of the bomb chosen again (h2_assault.c) */ if (must_be_readied_weapon != NONE && h2_assault_carrier_swap(player->unit_index, must_be_readied_weapon, TEST_FLAG(input.player_control_flags, _player_control_rotate_weapons_bit))) { must_be_readied_weapon = NONE; player->desired_weapon_index = NONE; } })
+		HALO2({ extern boolean h2_assault_carrier_swap(int32_t, short, boolean); /* port: Halo 2's Assault, the carrier's weapon switch drops the bomb: his action asks for no weapon, which players.c takes as the drop on every machine, in place of the bomb chosen again (h2_assault.c) */ if (must_be_readied_weapon != NONE && h2_assault_carrier_swap(player->unit_index, must_be_readied_weapon, TEST_FLAG(input.player_control_flags, _player_control_rotate_weapons_bit))) { must_be_readied_weapon = NONE; player->desired_weapon_index = NONE; } })
 		if (must_be_readied_weapon != NONE &&
 			player->desired_weapon_index != must_be_readied_weapon)
 		{
@@ -863,10 +863,10 @@ static void handle_one_player_input(
 				player->magnetism_level < 0.0001f)
 			{
 				/* count ticks, not frames (see player_control_angle_step_ticks) */
-				long ticks;
+				int32_t ticks;
 
 				player_control_autolevel_time[local_player_index] += time_delta_sec * TICKS_PER_SECOND;
-				ticks = (long)player_control_autolevel_time[local_player_index];
+				ticks = (int32_t)player_control_autolevel_time[local_player_index];
 				player_control_autolevel_time[local_player_index] -= (real)ticks;
 				player->autolevel_ticks = (char)PIN(
 					player->autolevel_ticks + ticks,
@@ -888,7 +888,7 @@ static void handle_one_player_input(
 		}
 	}
 
-	HALO2_RANGE({ extern real h2_range_trigger_override(void); real range_trigger = h2_range_trigger_override(); if (range_trigger >= 0.0f && local_player_index == 0) { input.primary_trigger = range_trigger; SET_FLAG(input.unit_control_flags, _unit_control_weapon_primary_trigger_bit, range_trigger > 0.0f); } { extern unsigned long h2_range_control_flags(real *forward); real range_forward = 0.0f; unsigned long range_flags = h2_range_control_flags(&range_forward); if (local_player_index == 0) { input.unit_control_flags |= range_flags; if (range_forward != 0.0f) input.throttle.i = range_forward; } } }) player->control_flags = input.unit_control_flags;
+	HALO2_RANGE({ extern real h2_range_trigger_override(void); real range_trigger = h2_range_trigger_override(); if (range_trigger >= 0.0f && local_player_index == 0) { input.primary_trigger = range_trigger; SET_FLAG(input.unit_control_flags, _unit_control_weapon_primary_trigger_bit, range_trigger > 0.0f); } { extern uint32_t h2_range_control_flags(real *forward); real range_forward = 0.0f; uint32_t range_flags = h2_range_control_flags(&range_forward); if (local_player_index == 0) { input.unit_control_flags |= range_flags; if (range_forward != 0.0f) input.throttle.i = range_forward; } } }) player->control_flags = input.unit_control_flags;
 	player->throttle = input.throttle;
 	player->primary_trigger = input.primary_trigger;
 	match_assert_valid_real(
@@ -975,7 +975,7 @@ boolean player_control_update(
 	return FALSE;
 }
 
-long player_control_get_aiming_unit_index(
+int32_t player_control_get_aiming_unit_index(
 	short local_player_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
@@ -983,7 +983,7 @@ long player_control_get_aiming_unit_index(
 	return unit_get_aiming_unit_index(control->unit_index);
 }
 
-long player_control_get_unit_index(
+int32_t player_control_get_unit_index(
 	short local_player_index)
 {
 	match_assert("c:\\halo\\SOURCE\\game\\player_control.c", 0xB1,
@@ -1011,12 +1011,12 @@ real player_control_get_autoaim_level(
 	return player_control_globals->players[local_player_index].autoaim_level;
 }
 
-long player_control_get_desired_weapon(
+int32_t player_control_get_desired_weapon(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
-	long weapon_index = NONE;
+	int32_t weapon_index = NONE;
 
 	if (control->unit_index != unit_index ||
 		(weapon_index = unit_inventory_get_weapon(
@@ -1045,10 +1045,10 @@ void players_unzoom_all(
 }
 
 void player_control_unzoom(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long player_index = unit->unit.player_index;
+	int32_t player_index = unit->unit.player_index;
 
 	if (player_index != NONE)
 	{
@@ -1063,7 +1063,7 @@ void player_control_unzoom(
 		player's are here (port/linux/host/server_ce.c) */
 		else
 		{
-			void server_ce_unzoom(long player_index);
+			void server_ce_unzoom(int32_t player_index);
 
 			server_ce_unzoom(player_index);
 		}
@@ -1096,7 +1096,7 @@ real_vector3d *player_control_get_facing_direction(
 }
 
 void player_control_set_desired_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short desired_weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1114,7 +1114,7 @@ void player_control_set_desired_weapon(
 		/* port: (as player_control_unzoom's) */
 		else
 		{
-			void server_ce_set_desired_weapon(long player_index, short desired_weapon_index);
+			void server_ce_set_desired_weapon(int32_t player_index, short desired_weapon_index);
 
 			server_ce_set_desired_weapon(unit->unit.player_index, desired_weapon_index);
 		}
@@ -1181,7 +1181,7 @@ void player_control_set_facing(
 
 void player_control_new_unit(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
 
@@ -1220,7 +1220,7 @@ static void get_local_player_input_blob(
 	real time_delta_sec,
 	struct input_blob *input)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 
 	player_action_clear(input);
 	if (player_index != NONE)
@@ -1277,7 +1277,7 @@ static void get_local_player_input_blob(
 			}
 
 			input->throttle.i = input_state->forward_movement;
-			input->throttle.j = input_state->strafe; HALO2({ void h3_phys_throttle(real_vector2d *, short, long); /* port: Halo 3's stick in fifteenths (h3_spec_physics.c) */ h3_phys_throttle(&input->throttle, gamepad_index, player->unit_index); })
+			input->throttle.j = input_state->strafe; HALO2({ void h3_phys_throttle(real_vector2d *, short, int32_t); /* port: Halo 3's stick in fifteenths (h3_spec_physics.c) */ h3_phys_throttle(&input->throttle, gamepad_index, player->unit_index); })
 			{
 				real absolute_pitch = fabs(input_state->pitch);
 				real absolute_yaw = fabs(input_state->yaw);
@@ -1306,7 +1306,7 @@ static void get_local_player_input_blob(
 
 				if (player_control_camera_control_is_active())
 				{
-					long doubled_spin;
+					int32_t doubled_spin;
 					real yaw_spin_scale;
 					real pitch_spin_scale;
 					real_euler_angles2d look_delta;
@@ -1389,7 +1389,7 @@ static void get_local_player_input_blob(
 					else
 					{
 						control->look_acceleration_time = 0.f;
-					} HALO2({ void h2_spec_foot_look(long, short, real, real, real *); /* port: a Halo 2 player on foot turns by Halo 2's look ramp, before aim assist (h2_spec_play.c) */ h2_spec_foot_look(player->unit_index, local_player_index, clamped_yaw, time_delta_sec, &look_delta.yaw); })
+					} HALO2({ void h2_spec_foot_look(int32_t, short, real, real, real *); /* port: a Halo 2 player on foot turns by Halo 2's look ramp, before aim assist (h2_spec_play.c) */ h2_spec_foot_look(player->unit_index, local_player_index, clamped_yaw, time_delta_sec, &look_delta.yaw); })
 
 					{
 						real_euler_angles2d target_angular_position;
@@ -1447,7 +1447,7 @@ static void get_local_player_input_blob(
 						real facing_scale = time_delta_sec * TICKS_PER_SECOND;
 
 						input->facing_delta.yaw = facing_scale * look_delta.yaw;
-						input->facing_delta.pitch = facing_scale * look_delta.pitch; HALO2({ void h2_spec_seat_look(long, short, real, real, real *); /* port: a Halo 2 driver's look rate (h2_spec_play.c) */ h2_spec_seat_look(player->unit_index, local_player_index, clamped_yaw, facing_scale, &input->facing_delta.yaw); void vehphys1_seat_look(long, short, real, real, real *); /* port: a Halo 3 driver's look 2.0 -> 5.0 deg an update (h2_vehphys1.inc) */ vehphys1_seat_look(player->unit_index, local_player_index, clamped_yaw, facing_scale, &input->facing_delta.yaw); })
+						input->facing_delta.pitch = facing_scale * look_delta.pitch; HALO2({ void h2_spec_seat_look(int32_t, short, real, real, real *); /* port: a Halo 2 driver's look rate (h2_spec_play.c) */ h2_spec_seat_look(player->unit_index, local_player_index, clamped_yaw, facing_scale, &input->facing_delta.yaw); void vehphys1_seat_look(int32_t, short, real, real, real *); /* port: a Halo 3 driver's look 2.0 -> 5.0 deg an update (h2_vehphys1.inc) */ vehphys1_seat_look(player->unit_index, local_player_index, clamped_yaw, facing_scale, &input->facing_delta.yaw); })
 					}
 					{
 						/* direct mouse aim (port/linux/src/xinput_sdl.c) */
@@ -1528,7 +1528,7 @@ static void get_local_player_input_blob(
 				word buttons_to_reset =
 					control->inhibited_button_bit_vector &
 					control->reset_button_when_released_bit_vector;
-				long button_index;
+				int32_t button_index;
 
 				if (buttons_to_reset)
 				{
@@ -1608,7 +1608,7 @@ static void get_local_player_input_blob(
 				SET_FLAG(
 					input->unit_control_flags,
 					_unit_control_action_bit,
-					effective_buttons[_button_action_reload]); HALO2({ extern void h3_spec_seat_hold(long unit_index, long held_ticks, boolean action_only, unsigned long *unit_control_flags); h3_spec_seat_hold(player->unit_index, effective_buttons[_button_action_reload], input_abstraction_port_action_only(gamepad_index), &input->unit_control_flags); /* port: Halo 3 takes a seat once the button has been held, not at its press (h3_spec_rules.c) */ })
+					effective_buttons[_button_action_reload]); HALO2({ extern void h3_spec_seat_hold(int32_t unit_index, int32_t held_ticks, boolean action_only, uint32_t *unit_control_flags); h3_spec_seat_hold(player->unit_index, effective_buttons[_button_action_reload], input_abstraction_port_action_only(gamepad_index), &input->unit_control_flags); /* port: Halo 3 takes a seat once the button has been held, not at its press (h3_spec_rules.c) */ })
 				/* port: the keyboard's reload key (port/linux/include/
 				halo_keyboard.h), which the controller's X shares with the
 				action */
@@ -1627,7 +1627,7 @@ static void get_local_player_input_blob(
 					input->unit_control_flags,
 					_unit_control_swap_weapons_bit,
 					effective_buttons[_button_action_reload] >=
-						constants->minimum_weapon_swap_ticks HALO2(+ __extension__ ({ short h3_anim_swap_ticks_extra(long, short, short); /* port: Halo 3 swaps in the 12th update after RB */ h3_anim_swap_ticks_extra(player->unit_index, constants->minimum_weapon_swap_ticks, effective_buttons[_button_action_reload]); })));
+						constants->minimum_weapon_swap_ticks HALO2(+ __extension__ ({ short h3_anim_swap_ticks_extra(int32_t, short, short); /* port: Halo 3 swaps in the 12th update after RB */ h3_anim_swap_ticks_extra(player->unit_index, constants->minimum_weapon_swap_ticks, effective_buttons[_button_action_reload]); })));
 				SET_FLAG(
 					input->unit_control_flags,
 					_unit_control_integrated_light_bit,
@@ -1644,7 +1644,7 @@ static void get_local_player_input_blob(
 					input->player_control_flags,
 					_player_control_rotate_weapons_bit,
 					effective_buttons[_button_switch_weapon] == TRUE);
-				HALO2({ boolean h3_anim_switch_on_release(short gamepad_index, byte held, boolean *rotate); boolean h3_rotate = FALSE; /* port: spec h3/animation.md AN-9: Halo 3's switch begins on Y's release */ if (h3_anim_switch_on_release((short)gamepad_index, effective_buttons[_button_switch_weapon], &h3_rotate)) SET_FLAG(input->player_control_flags, _player_control_rotate_weapons_bit, h3_rotate); }) HALO2({ boolean h2_dual_wield_switch_button(long, short, byte, boolean *, boolean *, boolean *); boolean h2_rotate = FALSE, h2_take = FALSE, h2_drop = FALSE; /* port: Halo 2's Y while dual wielding: held over a weapon that pairs it asks the take in the action, else it drops the left weapon on its release (h2_dual_wield.c) */ if (h2_dual_wield_switch_button(player->unit_index, (short)gamepad_index, effective_buttons[_button_switch_weapon], &h2_rotate, &h2_take, &h2_drop)) SET_FLAG(input->player_control_flags, _player_control_rotate_weapons_bit, h2_rotate); SET_FLAG(input->unit_control_flags, _unit_control_dual_wield_bit, h2_take); SET_FLAG(input->unit_control_flags, _unit_control_drop_left_bit, h2_drop); })
+				HALO2({ boolean h3_anim_switch_on_release(short gamepad_index, byte held, boolean *rotate); boolean h3_rotate = FALSE; /* port: spec h3/animation.md AN-9: Halo 3's switch begins on Y's release */ if (h3_anim_switch_on_release((short)gamepad_index, effective_buttons[_button_switch_weapon], &h3_rotate)) SET_FLAG(input->player_control_flags, _player_control_rotate_weapons_bit, h3_rotate); }) HALO2({ boolean h2_dual_wield_switch_button(int32_t, short, byte, boolean *, boolean *, boolean *); boolean h2_rotate = FALSE, h2_take = FALSE, h2_drop = FALSE; /* port: Halo 2's Y while dual wielding: held over a weapon that pairs it asks the take in the action, else it drops the left weapon on its release (h2_dual_wield.c) */ if (h2_dual_wield_switch_button(player->unit_index, (short)gamepad_index, effective_buttons[_button_switch_weapon], &h2_rotate, &h2_take, &h2_drop)) SET_FLAG(input->player_control_flags, _player_control_rotate_weapons_bit, h2_rotate); SET_FLAG(input->unit_control_flags, _unit_control_dual_wield_bit, h2_take); SET_FLAG(input->unit_control_flags, _unit_control_drop_left_bit, h2_drop); })
 				SET_FLAG(
 					input->player_control_flags,
 					_player_control_rotate_grenades_bit,
@@ -1763,7 +1763,7 @@ static void get_local_player_input_blob(
 			_unit_control_user_animation2_bit,
 			input_key_is_down(_key_2) == TRUE);
 
-		if (magnitude_squared2d(&input->throttle) > 1.f HALO2(&& magnitude_squared2d(&input->throttle) > __extension__ ({ real h3_phys_throttle_most(long); /* port: Halo 3's full diagonal, 2.244 wu/s (h3_spec_physics.c) */ h3_phys_throttle_most(player->unit_index); })))
+		if (magnitude_squared2d(&input->throttle) > 1.f HALO2(&& magnitude_squared2d(&input->throttle) > __extension__ ({ real h3_phys_throttle_most(int32_t); /* port: Halo 3's full diagonal, 2.244 wu/s (h3_spec_physics.c) */ h3_phys_throttle_most(player->unit_index); })))
 		{
 			real scale = 1.f / square_root(magnitude_squared2d(&input->throttle));
 
@@ -1922,7 +1922,7 @@ come from its input blob; in network co-op the host's scripts count a
 client's too (port/linux/game/network_distributed.c), so Pillar of
 Autumn's tutorial goes on for whichever player does what it asks. */
 void player_control_action_test_note(
-	unsigned long unit_control_flags,
+	uint32_t unit_control_flags,
 	real_euler_angles2d const *facing_delta,
 	real_vector2d const *throttle,
 	real primary_trigger)
@@ -1989,7 +1989,7 @@ down. A press skips only once the button has been let go since the last
 revert. (Let go is read from the controllers and the keyboard themselves:
 the player's input has no accept on some frames while the button is still
 down) */
-static unsigned long player_control_skip_up_reverts;
+static uint32_t player_control_skip_up_reverts;
 
 static boolean player_control_skip_button_down(
 	void)
@@ -2013,7 +2013,7 @@ static boolean player_control_skip_button_down(
 static boolean player_control_skip_press_new(
 	boolean accept)
 {
-	unsigned long reverts = game_state_port_revert_count();
+	uint32_t reverts = game_state_port_revert_count();
 	extern boolean determinism_check_active(void);
 
 	/* port: a determinism check's game plays its cutscenes through
@@ -2366,7 +2366,7 @@ and buttons held for that many pad reads (xinput_sdl.c) */
 #include <string.h>
 void platform_log(char const *format, ...);
 
-static long aim_test_last = NONE, aim_test_ignored = NONE, aim_test_ignored_until, aim_test_repeats;
+static int32_t aim_test_last = NONE, aim_test_ignored = NONE, aim_test_ignored_until, aim_test_repeats;
 static real aim_test_last_body;
 
 void player_control_aim_test_command(
@@ -2391,7 +2391,7 @@ void player_control_aim_test_command(
 		/* (the first local player's facing, in degrees, and on the
 		desktop whether the mouse aims: run_mouse_look_test.sh) */
 		struct player_control *control = player_control_get(0);
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 		boolean alive = unit && !TEST_FLAG(unit->object.damage_flags, _object_dead_bit);
@@ -2407,10 +2407,10 @@ void player_control_aim_test_command(
 		/* ("object <name>": the player turned to face a named object - a
 		target a script waits to be shot, 04b's cables) */
 		char name[40] = "";
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct scenario *scenario = global_scenario_get();
-		long object_index = NONE;
+		int32_t object_index = NONE;
 		short n;
 
 		sscanf(arguments, " %*s %39s", name);
@@ -2445,7 +2445,7 @@ void player_control_aim_test_command(
 	else if (!strcmp(word, "point"))
 	{
 		/* ("point x y z": the player turned to a point of the world) */
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		real_point3d point, eye;
 		real_vector3d direction;
@@ -2480,13 +2480,13 @@ void player_control_aim_test_command(
 	}
 	else if (!strcmp(word, "face") || !strcmp(word, "near"))
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct observer_result const *camera = observer_get_camera(0);
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long nearest_index = NONE;
-		long living_count = 0, enemy_count = 0;
+		int32_t nearest_index = NONE;
+		int32_t living_count = 0, enemy_count = 0;
 		int team_counts[16] = { 0 };
 		real nearest_distance = 0.f;
 		real_vector3d nearest_direction = {0.f, 0.f, 0.f};
@@ -2570,7 +2570,7 @@ void player_control_aim_test_command(
 		}
 		if (nearest_index == NONE)
 		{
-			platform_log("aim test: no enemy to face (%ld living bipeds, %ld enemies of team %d; teams 0-7: %d %d %d %d %d %d %d %d)",
+			platform_log("aim test: no enemy to face (%d living bipeds, %d enemies of team %d; teams 0-7: %d %d %d %d %d %d %d %d)",
 				living_count, enemy_count, (int)player->team_index, team_counts[0], team_counts[1], team_counts[2], team_counts[3],
 				team_counts[4], team_counts[5], team_counts[6], team_counts[7]);
 			return;
@@ -2639,10 +2639,10 @@ void player_control_aim_test_command(
 			aim_test_repeats = 0;
 		aim_test_last = nearest_index;
 		aim_test_last_body = object_get(nearest_index)->object.body_vitality;
-		platform_log("aim test: facing %lx at %.2f (%s, body %.2f shield %.2f, parent %lx)", (unsigned long)nearest_index,
+		platform_log("aim test: facing %x at %.2f (%s, body %.2f shield %.2f, parent %x)", (uint32_t)nearest_index,
 			(double)nearest_distance, tag_get_name(object_get(nearest_index)->definition_index),
 			(double)object_get(nearest_index)->object.body_vitality, (double)object_get(nearest_index)->object.shield_vitality,
-			(unsigned long)object_get(nearest_index)->object.parent_object_index);
+			(uint32_t)object_get(nearest_index)->object.parent_object_index);
 	}
 	else if (!strcmp(word, "pad"))
 	{

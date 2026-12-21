@@ -85,18 +85,18 @@ void player_profiles_initialize(
 	void);
 void player_profiles_dispose(
 	void);
-long player_profile_get_random_color(
+int32_t player_profile_get_random_color(
 	void);
-long player_profile_get_random_good_color(
+int32_t player_profile_get_random_good_color(
 	void);
 boolean player_profile_get_enclosing_directory_path(
-	long profile,
+	int32_t profile,
 	char *full_path);
 boolean player_profile_get(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile);
 void player_profile_save(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile);
 void player_profile_get_highest_completed_solo_level(
 	struct player_profile *profile,
@@ -105,7 +105,7 @@ void player_profile_get_highest_completed_solo_level(
 word player_profile_number_of_available_primary_colors(
 	void);
 real_rgb_color player_profile_get_rgb_color(
-	long color_index);
+	int32_t color_index);
 void player_profile_save_level_completed(
 	short local_player_index);
 /* port: a level (of the campaign's ten) won on a difficulty, recorded in a
@@ -117,19 +117,19 @@ void player_profile_save_level_completed_at(
 void player_profiles_enumerate_available_to_local_player_index(
 	short local_player_index,
 	word *number_of_profiles,
-	long *player_profile_indices,
+	int32_t *player_profile_indices,
 	boolean include_default_profiles);
 
 void player_profile_delete(
-	long player_profile_index);
+	int32_t player_profile_index);
 boolean player_profile_get_from_path(
 	char *full_path,
 	struct player_profile *profile);
-long player_profile_new(
+int32_t player_profile_new(
 	short local_player_index,
 	wchar_t *name);
 real_argb_color player_profile_get_argb_color(
-	long color_index);
+	int32_t color_index);
 void player_profile_save_last_level_played(
 	short local_player_index);
 

@@ -68,7 +68,7 @@ boolean mcc_ui_coop_friendly_fire_shown(void)
 {
     return global_network_game_server_get() != NULL;
 }
-boolean pc_menu_tag(long tag_index);
+boolean pc_menu_tag(int32_t tag_index);
 boolean ui_widget_port_dispatch_event(struct widget_instance *widget, short type, short controller, boolean *deleted);
 
 static short mcc_settings_controller = NONE;
@@ -89,7 +89,7 @@ void mcc_ui_settings_close(short controller)
 
 static boolean mcc_ui_settings_begin(short controller)
 {
-    long index;
+    int32_t index;
     boolean fallback = FALSE;
     struct player_profile *profile;
     if (controller < 0 || controller >= 4 || local_player_count() != 1) return FALSE;
@@ -229,12 +229,12 @@ static boolean mcc_ui_request_team(short team, short controller)
 {
     struct network_game *game = network_game_get_game();
     short machine = network_game_client_get_local_machine_index();
-    long i;
+    int32_t i;
     if (!game || !game->variant.universal_variant.teams)
         return mcc_ui_failure(controller, L"This game does not use teams.");
     if (!mcc_ui_team_balance_allows(machine, controller, team))
         return mcc_ui_failure(controller, L"Teams are balanced. You can't switch now.");
-    for (i = 0; i < (long)NUMBEROF(game->players); i++) {
+    for (i = 0; i < (int32_t)NUMBEROF(game->players); i++) {
         struct network_player player = game->players[i];
         if (network_player_is_valid(&player) && player.machine_index == machine &&
             player.controller_index == controller) {
@@ -367,7 +367,7 @@ boolean mcc_ui_event_function(struct widget_instance *widget,
         }
         {
             struct mcc_ui_widget_prefix const *root = (void const *)widget_instance_get_topmost_parent(widget);
-            long root_tag = root->definition;
+            int32_t root_tag = root->definition;
             /* The native port-open helper always uses stack zero. Capture
              * the caller's history first and open on its actual controller;
              * a successful load synchronously frees the old widget tree. */

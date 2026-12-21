@@ -33,7 +33,7 @@ seconds (game.c), the menus' accept skips the rest of the wait
 /* sdl_platform.c */
 void platform_menus_set_active(int active);
 /* port_config.c */
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* ---------- constants */
 
@@ -53,7 +53,7 @@ static struct
 {
 	unsigned char frame[LOADING_SCREEN_HEIGHT][LOADING_SCREEN_WIDTH][4];
 	unsigned char last[LOADING_SCREEN_HEIGHT][LOADING_SCREEN_WIDTH][4];
-	unsigned long stepped_at;
+	uint32_t stepped_at;
 	boolean stepped;
 } loading_screen;
 
@@ -63,18 +63,18 @@ static struct
 coordinates in texels, as the Xbox's linear textures take them) */
 static void loading_screen_texel(
 	float coordinate,
-	long size,
-	long *texel,
+	int32_t size,
+	int32_t *texel,
 	float *fraction)
 {
 	float position = coordinate - 0.5f;
-	long first;
+	int32_t first;
 
 	if (position < 0.0f)
 		position = 0.0f;
 	if (position > (float)(size - 1))
 		position = (float)(size - 1);
-	first = (long)position;
+	first = (int32_t)position;
 	if (first > size - 2)
 		first = size > 1 ? size - 2 : 0;
 	*texel = first;
@@ -89,13 +89,13 @@ word there put the alpha where the red was: the Wii U's loading screen was
 cream and pink) */
 static float loading_screen_sample(
 	unsigned int const *pixels,
-	long width,
-	long height,
+	int32_t width,
+	int32_t height,
 	float u,
 	float v,
 	int shift)
 {
-	long x, y;
+	int32_t x, y;
 	float fx, fy;
 	unsigned int const *row0;
 	unsigned int const *row1;
@@ -120,7 +120,7 @@ static float loading_screen_last(
 	float v,
 	int channel)
 {
-	long x, y;
+	int32_t x, y;
 	float fx, fy;
 	float top, bottom;
 
@@ -146,7 +146,7 @@ void loading_screen_reset(
 boolean loading_screen_step_due(
 	void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (loading_screen.stepped && now - loading_screen.stepped_at < LOADING_SCREEN_STEP_MILLISECONDS)
 	{
@@ -166,22 +166,22 @@ static void loading_screen_compute(
 	float brightness,
 	float fade_alpha,
 	unsigned int const *picture,
-	long picture_width,
-	long picture_height,
+	int32_t picture_width,
+	int32_t picture_height,
 	unsigned int const *mask,
-	long mask_width,
-	long mask_height);
+	int32_t mask_width,
+	int32_t mask_height);
 
 void loading_screen_draw(
 	float progress,
 	float brightness,
 	float fade_alpha,
 	unsigned int const *picture,
-	long picture_width,
-	long picture_height,
+	int32_t picture_width,
+	int32_t picture_height,
 	unsigned int const *mask,
-	long mask_width,
-	long mask_height)
+	int32_t mask_width,
+	int32_t mask_height)
 {
 	loading_screen_compute(progress, brightness, fade_alpha, picture, picture_width, picture_height, mask, mask_width,
 		mask_height);
@@ -193,16 +193,16 @@ static void loading_screen_compute(
 	float brightness,
 	float fade_alpha,
 	unsigned int const *picture,
-	long picture_width,
-	long picture_height,
+	int32_t picture_width,
+	int32_t picture_height,
 	unsigned int const *mask,
-	long mask_width,
-	long mask_height)
+	int32_t mask_width,
+	int32_t mask_height)
 {
 	/* the glow's band: its texture's left edge this far across the 640
 	(draw_layer_int's mask_position) */
 	float mask_position = progress * 768.0f - 64.0f - 64.0f;
-	long x, y;
+	int32_t x, y;
 
 	csmemcpy(loading_screen.last, loading_screen.frame, sizeof(loading_screen.last));
 	if (fade_alpha < 0.0f)
@@ -260,9 +260,9 @@ static struct
 	boolean ready;
 	/* (config_changes when it was read: display.xbox_loading_picture or the
 	maps folder changed, the picture is read again) */
-	unsigned long read_at;
-	unsigned long started_at;
-	unsigned long stepped_at;
+	uint32_t read_at;
+	uint32_t started_at;
+	uint32_t stepped_at;
 } loading_screen_join;
 
 static void loading_screen_join_prepare(
@@ -270,7 +270,7 @@ static void loading_screen_join_prepare(
 {
 	char path[256];
 	FILE *file;
-	long x, y;
+	int32_t x, y;
 
 	loading_screen_join.ready = TRUE;
 	csmemset(loading_screen_join.picture, 0, sizeof(loading_screen_join.picture));
@@ -297,7 +297,7 @@ static void loading_screen_join_prepare(
 		if (fread(header, 1, sizeof(header), file) == sizeof(header) && header[2] == 2 && header[16] == 24 &&
 			(header[12] | header[13] << 8) == 320 && (header[14] | header[15] << 8) == 240)
 		{
-			fseek(file, (long)header[0], SEEK_CUR);
+			fseek(file, (int32_t)header[0], SEEK_CUR);
 			for (y = 0; y < 240; y++)
 			{
 				unsigned int *pixel = loading_screen_join.picture[240 - y - 1];
@@ -321,7 +321,7 @@ static void loading_screen_join_prepare(
 unsigned char const *loading_screen_join_frame(
 	boolean restart)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (!loading_screen_join.ready || loading_screen_join.read_at != config_changes())
 	{

@@ -67,31 +67,31 @@ struct animation_graph_node
 	short first_child_node_index;
 	short parent_node_index;
 	word pad;
-	unsigned long flags;
+	uint32_t flags;
 	real_vector3d base_vector;
 	real range;
-	long pad1;
+	int32_t pad1;
 };
 
 /* ---------- prototypes */
 
 static boolean biped_limp_noodle_valid_joint_rotation(
-	long biped_index,
-	long node_index,
+	int32_t biped_index,
+	int32_t node_index,
 	real_matrix4x3 *node_matrices,
 	real_point3d *current_world_position,
 	real_point3d const *new_world_position,
-	unsigned long *moved_node_flags);
+	uint32_t *moved_node_flags);
 static void biped_limp_noodle_move_relax_and_constrain_positions(
-	long biped_index,
+	int32_t biped_index,
 	real_matrix4x3 *node_matrices);
 static void biped_limp_noodle_adjust_orientations(
-	long biped_index,
+	int32_t biped_index,
 	real_matrix4x3 *node_matrices,
-	long node_count,
+	int32_t node_count,
 	real_point3d const *last_positions);
 static boolean biped_limp_noodle_nodes_valid(
-	long biped_index,
+	int32_t biped_index,
 	struct animation_graph const *animation_graph);
 /* ---------- globals */
 
@@ -100,8 +100,8 @@ static real_point3d last_positions[MAXIMUM_NODES_PER_ANIMATION];
 
 /* ---------- public code */
 
-long biped_limp_noodle_get_max_relaxation_iterations(
-	long biped_index)
+int32_t biped_limp_noodle_get_max_relaxation_iterations(
+	int32_t biped_index)
 {
 	return 20;
 }
@@ -109,12 +109,12 @@ long biped_limp_noodle_get_max_relaxation_iterations(
 /* ---------- private code */
 
 static boolean biped_limp_noodle_valid_joint_rotation(
-	long biped_index,
-	long node_index,
+	int32_t biped_index,
+	int32_t node_index,
 	real_matrix4x3 *node_matrices,
 	real_point3d *current_world_position,
 	real_point3d const *new_world_position,
-	unsigned long *moved_node_flags)
+	uint32_t *moved_node_flags)
 {
 	boolean moved = FALSE;
 	struct biped_datum *biped = biped_get(biped_index);
@@ -262,7 +262,7 @@ static boolean biped_limp_noodle_valid_joint_rotation(
 }
 
 static void biped_limp_noodle_move_relax_and_constrain_positions(
-	long biped_index,
+	int32_t biped_index,
 	real_matrix4x3 *node_matrices)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -273,11 +273,11 @@ static void biped_limp_noodle_move_relax_and_constrain_positions(
 	byte total_iterations;
 	byte current_iteration;
 	real relaxation_fraction;
-	unsigned long moved_node_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_NODES_PER_ANIMATION)];
+	uint32_t moved_node_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_NODES_PER_ANIMATION)];
 	short node_queue[MAXIMUM_NODES_PER_ANIMATION];
 	real_vector3d velocity;
 	struct collision_plane collision_planes[10];
-	long iteration;
+	int32_t iteration;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\units\\biped_limp_noodle.c",
@@ -394,8 +394,8 @@ static void biped_limp_noodle_move_relax_and_constrain_positions(
 					{
 						boolean embedded[2];
 						real push_distance[2];
-						long endpoint_index;
-						long embedded_count;
+						int32_t endpoint_index;
+						int32_t embedded_count;
 
 						embedded[0] = collision_test_sphere(
 							position,
@@ -592,16 +592,16 @@ void validate_real_vector3d_axes3(
 }
 
 static void biped_limp_noodle_adjust_orientations(
-	long biped_index,
+	int32_t biped_index,
 	real_matrix4x3 *node_matrices,
-	long node_count,
+	int32_t node_count,
 	real_point3d const *last_positions)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
 	struct animation_graph *animation_graph = animation_graph_definition_get(
 		definition->object.animation_graph.index);
-	long node_index;
+	int32_t node_index;
 
 	for (node_index = 0; node_index < animation_graph->nodes.count; node_index++)
 	{
@@ -695,7 +695,7 @@ static void biped_limp_noodle_adjust_orientations(
 }
 
 boolean biped_limp_noodle_relax_nodes_onto_environment(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
@@ -719,14 +719,14 @@ boolean biped_limp_noodle_relax_nodes_onto_environment(
 
 	if (!relaxation_complete)
 	{
-		long node_index;
+		int32_t node_index;
 		/* port: the limp body poses the graph's nodes, in the biped's node
 		matrices, which are its model's. A Halo PC map's graph may have
 		more nodes than its model (beavercreek_rev_beta's cyborg's has 20,
 		its model 19), which Halo PC's engine posed past the matrices: such
 		a body is posed in a copy of them with the graph's every node, the
 		extra ones where their parents are, and the model's taken back */
-		long model_node_count = definition->object.model.index == NONE ? 1 :
+		int32_t model_node_count = definition->object.model.index == NONE ? 1 :
 			model_definition_get(definition->object.model.index)->nodes.count;
 		real_matrix4x3 padded_matrices[MAXIMUM_NODES_PER_ANIMATION];
 		real_matrix4x3 *limp_matrices = node_matrices;
@@ -773,16 +773,16 @@ biped's node matrices, and every link names one of them (a map's counts and
 indices). The relaxation walks them without checking. Released bipeds have at
 most 41 nodes, as many as their models, and no bad links. */
 static boolean biped_limp_noodle_nodes_valid(
-	long biped_index,
+	int32_t biped_index,
 	struct animation_graph const *animation_graph)
 {
 	static boolean reported = FALSE;
 	struct object_datum *object = object_get(biped_index);
-	long node_count = animation_graph->nodes.count;
+	int32_t node_count = animation_graph->nodes.count;
 	boolean valid = node_count > 0 &&
 		node_count <= MAXIMUM_NODES_PER_ANIMATION &&
-		node_count <= object->object.node_matrices.size / (long)sizeof(real_matrix4x3);
-	long node_index;
+		node_count <= object->object.node_matrices.size / (int32_t)sizeof(real_matrix4x3);
+	int32_t node_index;
 
 	for (node_index = 0; valid && node_index < node_count; node_index++)
 	{
@@ -802,7 +802,7 @@ static boolean biped_limp_noodle_nodes_valid(
 	if (!valid && !reported)
 	{
 		reported = TRUE;
-		error(_error_silent, "### ERROR %s has %ld animation nodes or a bad node link; its body doesn't relax",
+		error(_error_silent, "### ERROR %s has %d animation nodes or a bad node link; its body doesn't relax",
 			tag_get_name(object->definition_index), node_count);
 	}
 

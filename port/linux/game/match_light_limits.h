@@ -19,6 +19,7 @@ goes undrawn.
 
 #ifndef __MATCH_LIGHT_LIMITS_H
 #define __MATCH_LIGHT_LIMITS_H
+#include <stdint.h>
 #pragma once
 
 struct match_light_limits
@@ -27,7 +28,7 @@ struct match_light_limits
 	int no_flashlights;
 };
 
-static struct match_light_limits match_light_limits_for(long player_count, long vehicle_count)
+static struct match_light_limits match_light_limits_for(int32_t player_count, int32_t vehicle_count)
 {
 	struct match_light_limits limits;
 

@@ -14,9 +14,9 @@
 Tokens are never reused, even across map resets, so a delayed consumer cannot
 take another request's work; no borrowed unit pointers survive a tick. */
 static struct sn_jobs navigation_jobs;
-static long navigation_units[SN_JOBS_CLIENTS_MAX]; /* the body its checks ignore */
+static int32_t navigation_units[SN_JOBS_CLIENTS_MAX]; /* the body its checks ignore */
 static uint64_t navigation_tokens[SN_JOBS_CLIENTS_MAX]; /* its latest request */
-static long navigation_polled[SN_JOBS_CLIENTS_MAX]; /* when its agent last asked */
+static int32_t navigation_polled[SN_JOBS_CLIENTS_MAX]; /* when its agent last asked */
 static uint64_t navigation_token;
 
 /* The scheduler's collision check for a client: the structure and scenery
@@ -25,7 +25,7 @@ static bool bot_nav_search_clear(void *context, uint32_t client, uint64_t token,
 	struct sn_point a, uint32_t ap, struct sn_point b, uint32_t bp)
 {
 	struct unit_datum *unit;
-	long unit_index;
+	int32_t unit_index;
 
 	(void)context;
 	if (client >= SN_JOBS_CLIENTS_MAX || token != navigation_tokens[client])
@@ -53,7 +53,7 @@ void bot_route_solver_ce_reset(void)
 void bot_route_solver_ce_update(void)
 {
 	struct sn_resource const *resource = navigation_world_resource();
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	uint32_t client;
 
 	if (!resource)
@@ -104,7 +104,7 @@ bool bot_route_solver_ce_refresh(uint32_t client, uint64_t token,
     return client < SN_JOBS_CLIENTS_MAX &&
         sn_jobs_refresh(&navigation_jobs, client, token, start, goal);
 }
-uint64_t bot_route_solver_ce_begin(uint32_t client, long unit_index,
+uint64_t bot_route_solver_ce_begin(uint32_t client, int32_t unit_index,
     struct sn_resource const *resource, struct sn_point start, struct sn_point goal,
     bool check_goal_segment)
 {
@@ -127,7 +127,7 @@ uint64_t bot_route_solver_ce_begin(uint32_t client, long unit_index,
         return 0;
     return navigation_tokens[client];
 }
-enum sn_status bot_route_solver_ce_poll(uint32_t client, uint64_t token, long unit_index,
+enum sn_status bot_route_solver_ce_poll(uint32_t client, uint64_t token, int32_t unit_index,
     struct sn_resource const *resource, struct sn_route *route,
     struct sn_jobs_diagnostics *diagnostics)
 {

@@ -70,41 +70,27 @@ segment sizes separately.
   translated addresses; a successful live Metal frame does not remove them.
 - **Build and allocation.** `source/cseries/xbox_address.h` defines a 4 GiB
   virtual address window, reserved in `port/linux/src/xbox_memory.c`. The
-  shared LP64 build still rewrites legacy sources in `tools/lp64_build.py`.
+  shared LP64 build compiles fixed-width sources directly.
   Do not remove the reservation while callers still use translated addresses.
 
-## Generated LP64 source boundary
+## Fixed-width game sources
 
-The LP64 desktop and server build graph compiles the 41 reusable engine C
-units directly with the target's native ABI. None of `engine/` enters the
-rewrite or MSVC semantics scan. The objects retain their link order and
-paths. The voice jitter buffer uses 32-bit milliseconds and counters so
-both sides of that boundary agree, including across clock wrap.
+The shared LP64 build compiles the checked-in game, platform, server and
+engine files directly. There is no generated C mirror, rewrite command or
+rewrite stamp. Old `build/<target>/lp64/` and `legacy-lp64/` directories
+are unused. The MSVC semantics headers still supply forward declarations
+and inline linkage; neither changes integer widths.
 
-The legacy mirror is now `build/<target>/legacy-lp64/`. A distinct path
-keeps stale generated engine headers in the old `lp64/` directory from
-shadowing source headers. The base input inventory dropped from 2,218 to
-2,103 files. Of those, 1,162 actually change under the token/format rewrite
-(708 under `games/`, 264 under `port/`, 173 under `source/`, 17 under
-`server/`). These are source inventory counts, not a count of linked units
-or a percentage of ABI removal. Optional platform roots add more files.
+Use `int32_t` for signed game indices (including `NONE`) and `uint32_t`
+for signatures, bit fields and wrapping clocks. Preserve the declared types
+of host APIs, including native file offsets, pointer-sized values and
+64-bit counters. New Xbox SDK declarations must also keep these widths;
+`tools/xdk_headers.py` maps the original PDB types when generating the header.
 
-The stock and Chupa datum providers now both compile `source/memory/data.c`
-and include `source/memory/data.h` directly. Handles are signed 32-bit values
-(including `NONE`); signatures are unsigned 32-bit values. Unlike the engine,
-these files still require Halo flags, translated row addresses, and rewritten
-dependencies such as `cseries.h`. List such modules in `DIRECT_GAME_FILES`.
-Configuration removes obsolete generated copies with the rewrite's matching
-`#line` marker. Verify both include spellings with `ninja -t deps`; the
-original header must appear, not a generated copy or an untracked system
-include.
-
-Run `python3 -m pytest -q tools/test_lp64_build.py tools/test_voice.py` to
-check the build boundary and jitter timing. For the next group, audit
-`long` fields, call signatures and matching format specifiers together.
-Use `python3 tools/lp64_rewrite.py --check FILE...` as a first check; even
-an unchanged implementation can still depend on rewritten headers. Verify
-the actual include graph before taking it out of the mirror.
+This removes source rewriting, not Xbox address translation. Both datum
+providers still handle guest addresses. The engine uses native C11; game
+units retain their ABI flags and forced headers. Check the build graph with
+`python3 -m pytest -q tools/test_lp64_build.py`.
 
 Run `CHUPA_TEST_BANKS=build/chupa-content python3 -m unittest tools.test_chupa_datum`
 after building the macOS shell. It relinks a control with the original datum
@@ -114,5 +100,5 @@ the native provider. This tests gameplay determinism, not save compatibility.
 The next useful gate is a converted-only playthrough with targeted legacy
 lookups disabled for one migrated category. Test pickup, expiration, respawn,
 level reload and fallback, not just a stationary match. Full removal requires a
-build without translation or layout rewriting that also passes save/load and
+build without address translation that also passes save/load and
 level-transition tests. Parsing old v5 data offline can remain a separate task.

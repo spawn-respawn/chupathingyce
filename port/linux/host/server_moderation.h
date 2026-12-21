@@ -12,6 +12,7 @@ own, stay as they are).
 
 #ifndef SERVER_MODERATION_H
 #define SERVER_MODERATION_H
+#include <stdint.h>
 
 #include "server_roles.h"
 #include "server_link.h"
@@ -22,23 +23,23 @@ void server_moderation_update(void);
 
 /* the moderator key a machine's game proved this session (32 bytes): TRUE
 if it did */
-boolean server_moderation_machine_key(long machine_index, unsigned char *key);
+boolean server_moderation_machine_key(int32_t machine_index, unsigned char *key);
 
 /* a notice in a machine's game (warning: shown as one; title "Kicked",
 "Banned", or NULL for a warning, whose game already begins it "Server
 warning: "; text why): TRUE if its game can show it (it speaks Delta Peer's
 moderation) */
-boolean server_moderation_notice(long machine_index, boolean warning, char const *title, char const *text);
+boolean server_moderation_notice(int32_t machine_index, boolean warning, char const *title, char const *text);
 
 /* a machine's local player (its controller) verified over Delta Peer
 (docs/delta/peer.md, "Verified names"): TRUE with their handle (empty: a copy
 with no profile), their device's platform name ("pc_windows") and the role
 their account has here (0 none) */
-boolean server_moderation_machine_profile(long machine_index, long local_player, char *handle, int handle_size,
+boolean server_moderation_machine_profile(int32_t machine_index, int32_t local_player, char *handle, int handle_size,
 	char const **platform, int *role);
 
 /* ... and their account (16 bytes) and handle, for sv_mod_add */
-boolean server_moderation_machine_account(long machine_index, long local_player, unsigned char *account, char *handle,
+boolean server_moderation_machine_account(int32_t machine_index, int32_t local_player, unsigned char *account, char *handle,
 	int handle_size);
 
 /* the roles changed (a moderator added or taken out, an account's role, the
@@ -48,11 +49,11 @@ void server_moderation_roles_changed(void);
 /* (server_commands.c's) a command line run for someone who is not the
 console: a moderator's game (via "game") */
 boolean server_commands_run_as(char const *text, char const *via, char const *name, int role,
-	unsigned int permissions, char *result, long result_size);
+	unsigned int permissions, char *result, int32_t result_size);
 
 /* (server_commands.c's) a machine's first player's number in sv_players
 (and name), 0 none; the machine of a player's number, -1 none */
-long server_commands_machine_player(long machine_index, char *name, long name_size);
-long server_commands_player_machine(long number);
+int32_t server_commands_machine_player(int32_t machine_index, char *name, int32_t name_size);
+int32_t server_commands_player_machine(int32_t number);
 
 #endif

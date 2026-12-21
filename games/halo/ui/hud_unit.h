@@ -1,5 +1,6 @@
 #ifndef __HUD_UNIT_H
 #define __HUD_UNIT_H
+#include <stdint.h>
 #pragma once
 
 struct player_datum;
@@ -28,7 +29,7 @@ void hud_play_unit_sounds(
 	struct player_datum const *player,
 	boolean show_hud);
 void hud_tick_shield(
-	long player_index,
+	int32_t player_index,
 	real amount);
 
 #ifdef HALO_GAME_BROWSER
@@ -39,10 +40,10 @@ void hud_render_progress_meter(
 #endif
 
 /* port: network co-op (port/linux/game/network_coop.c) */
-long hud_unit_port_script_flags(
+int32_t hud_unit_port_script_flags(
 	void);
 void hud_unit_port_set_script_flags(
-	long flags);
+	int32_t flags);
 void scripted_hud_show_health(
 	boolean show);
 void scripted_hud_blink_health(

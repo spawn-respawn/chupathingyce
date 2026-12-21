@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __WEAPON_DEFINITIONS_H
 #define __WEAPON_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -104,13 +105,13 @@ struct weapon_interface_definition
 	turning sway - Halo 2's "max turning acceleration" (low half) and
 	"max turning velocity" (high half), in hundredths; 0: the engine's own
 	(first_person_weapons.c) - in what was an unused word */
-	unsigned long port_first_person_sway_turning;
+	uint32_t port_first_person_sway_turning;
 	struct tag_reference hud_interface;
 };
 
 struct weapon_magazine_interface_definition
 {
-	long unused[2];
+	int32_t unused[2];
 	rectangle2d unused_rectangles[2];
 };
 
@@ -123,7 +124,7 @@ struct weapon_ammunition_object
 
 struct weapon_magazine_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	short rounds_recharged_per_second;
 	short rounds_total_initial;
 	short rounds_total_maximum;
@@ -136,13 +137,13 @@ struct weapon_magazine_definition
 	struct weapon_magazine_interface_definition interface_definition;
 	struct tag_reference reloading_effect;
 	struct tag_reference chambering_effect;
-	long unused[3];
+	int32_t unused[3];
 	struct tag_block ammunition_objects;
 };
 
 struct weapon_trigger_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	real initial_rate_of_fire;
 	real final_rate_of_fire;
 	real rate_of_fire_acceleration_time;
@@ -184,23 +185,23 @@ struct weapon_trigger_definition
 	real age_generated_per_round;
 	real heat_unused[1];
 	real overloading_time;
-	long overloading_unused[2];
+	int32_t overloading_unused[2];
 	/* port: (Halo 2's weapons, port/linux/game/h2_weapons.c) a burst, when
 	port_burst_tag is WEAPON_TRIGGER_BURST_TAG: a pull fires burst_shots
 	shots at the trigger's rate of fire, then the trigger recovers for
 	burst_recovery_time seconds (items/weapons.c) - in what were unused
 	words */
-	unsigned long port_burst_tag;
+	uint32_t port_burst_tag;
 	short burst_shots;
 	word burst_pad;
 	real burst_recovery_time;
 	/* port: (Halo 2's weapons) its tracking, when port_tracking_tag is
 	'h2tr' (port/linux/game/h2_projectiles.h: the rocket's lock-on, the
 	plasma pistol's biped tracking) - in what were unused words */
-	unsigned long port_tracking_tag;
+	uint32_t port_tracking_tag;
 	short port_tracking_type;
 	word port_tracking_pad;
-	long unused[3];
+	int32_t unused[3];
 	real runtime_illumination_recovery_time;
 	real runtime_ejection_port_recovery_time;
 	real runtime_rate_of_fire_acceleration_time;
@@ -212,7 +213,7 @@ struct weapon_trigger_definition
 
 struct _weapon_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	char label[32];
 	short secondary_trigger_mode;
 	short maximum_alternate_shots_loaded;
@@ -230,7 +231,7 @@ struct _weapon_definition
 	lunge's damage (a jpt! tag index, NONE: its melee's) - in what were
 	unused words */
 	real port_melee_pyramid[3];
-	long port_lunge_damage;
+	int32_t port_lunge_damage;
 	struct tag_reference overheated_effect;
 	struct tag_reference detonation_effect;
 	struct tag_reference melee_attack_damage;
@@ -239,8 +240,8 @@ struct _weapon_definition
 	animation graph an Elite holds it with (Halo 2's dervish set; tag
 	indices, 0 or NONE: none - first_person_weapons.c) - in what were unused
 	words */
-	long port_elite_first_person_model;
-	long port_elite_first_person_animations;
+	int32_t port_elite_first_person_model;
+	int32_t port_elite_first_person_animations;
 	struct tag_reference ai_firing_parameters;
 	real near_reticle_range;
 	real far_reticle_range;
@@ -258,14 +259,14 @@ struct _weapon_definition
 	movement sway - Halo 2's "max movement acceleration" (low half) and
 	"max movement velocity" (high half), in hundredths; 0: the engine's own
 	(first_person_weapons.c) - in what was an unused word */
-	unsigned long port_first_person_sway_movement;
+	uint32_t port_first_person_sway_movement;
 	real ai_minimum_target_range;
 	real ai_idle_look_time_modifier;
 	/* port: (a melee weapon's) the
 	explosion its strike makes where it lands - a jpt! tag index, its
 	area damage and acceleration done from the strike's point (units/units.c);
 	0 or NONE: none - in what was an unused word */
-	long port_melee_area_damage;
+	int32_t port_melee_area_damage;
 	real integrated_light_poweron_time;
 	real integrated_light_poweroff_time;
 	struct tag_reference integrated_light_on_effect;
@@ -292,7 +293,7 @@ struct _weapon_definition
 	/* port: (_weapon_h2_melee_bit) its lunge's self damage (a jpt! tag
 	index, NONE none: Halo 2's weap 0x1F4, the melee's melee_attack_response
 	its strikes') - in what was an unused word */
-	long port_lunge_response;
+	int32_t port_lunge_response;
 	short unused5;
 	short weapon_type;
 	struct tag_block predicted_resources;
@@ -309,7 +310,7 @@ struct weapon_definition
 
 /* ---------- prototypes/WEAPON_DEFINITIONS.C */
 
-real weapon_definition_get_damage_potential(long weapon_definition_index, real *rate_of_fire);
+real weapon_definition_get_damage_potential(int32_t weapon_definition_index, real *rate_of_fire);
 
 /* ---------- globals */
 

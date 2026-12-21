@@ -44,7 +44,7 @@ multiplayer map has some 100 to 300) */
 
 struct forge_map_made
 {
-	long object_index;
+	int32_t object_index;
 	unsigned short index;
 	unsigned char category;
 };
@@ -52,7 +52,7 @@ struct forge_map_made
 /* ---------- prototypes */
 
 /* game_engine.c's (port): the map's vehicle no longer put back on its pad */
-void game_engine_vehicle_home_forget(long object_index);
+void game_engine_vehicle_home_forget(int32_t object_index);
 
 /* ---------- globals */
 
@@ -70,7 +70,7 @@ static struct
 	short made_count;
 	boolean made_full_logged;
 	/* (the log's) the placements not made this map, a category each */
-	long skipped[NUMBER_OF_FORGE_CANVAS_CATEGORIES];
+	int32_t skipped[NUMBER_OF_FORGE_CANVAS_CATEGORIES];
 } forge_map_objects;
 
 /* each category's object type (the items' none: the netgame equipment) */
@@ -92,7 +92,7 @@ static char const *const forge_map_category_log_names[NUMBER_OF_FORGE_CANVAS_CAT
 TRUE when it is there */
 static boolean forge_map_canvas_search(
 	short category,
-	long index,
+	int32_t index,
 	short *at)
 {
 	short low = 0;
@@ -102,8 +102,8 @@ static boolean forge_map_canvas_search(
 	{
 		short middle = (short)((low + high) / 2);
 		struct forge_file_canvas_entry const *entry = &forge_map_objects.canvas.entries[middle];
-		long key = (long)entry->category * (FORGE_FILE_CANVAS_MAXIMUM_INDEX + 1) + entry->index;
-		long wanted = (long)category * (FORGE_FILE_CANVAS_MAXIMUM_INDEX + 1) + index;
+		int32_t key = (int32_t)entry->category * (FORGE_FILE_CANVAS_MAXIMUM_INDEX + 1) + entry->index;
+		int32_t wanted = (int32_t)category * (FORGE_FILE_CANVAS_MAXIMUM_INDEX + 1) + index;
 
 		if (key == wanted)
 		{
@@ -123,7 +123,7 @@ static boolean forge_map_canvas_search(
 whole unless kept, else when listed */
 static boolean forge_map_canvas_removed(
 	short category,
-	long index)
+	int32_t index)
 {
 	short at;
 	boolean listed;
@@ -141,7 +141,7 @@ static boolean forge_map_canvas_removed(
 entry out; another: an entry in, in order); FALSE when there is no room */
 static boolean forge_map_canvas_take_away(
 	short category,
-	long index)
+	int32_t index)
 {
 	struct forge_file_canvas *canvas = &forge_map_objects.canvas;
 	short at;
@@ -170,7 +170,7 @@ static boolean forge_map_canvas_take_away(
 static boolean forge_map_placement_find(
 	struct scenario_object_datum const *placement,
 	short *category,
-	long *index)
+	int32_t *index)
 {
 	struct scenario *scenario = global_scenario_index != NONE ? global_scenario_get() : NULL;
 	short at;
@@ -179,10 +179,10 @@ static boolean forge_map_placement_find(
 		return FALSE;
 	for (at = 0; at < NUMBER_OF_FORGE_CANVAS_CATEGORIES; at++)
 	{
-		long element_size;
+		int32_t element_size;
 		struct tag_block *block;
 		char const *first;
-		long offset;
+		int32_t offset;
 
 		if (forge_map_object_types[at] == NONE)
 			continue;
@@ -192,7 +192,7 @@ static boolean forge_map_placement_find(
 		first = (char const *)tag_block_get_element_with_size(block, 0, element_size);
 		if ((char const *)placement < first)
 			continue;
-		offset = (long)((char const *)placement - first);
+		offset = (int32_t)((char const *)placement - first);
 		if (offset % element_size || offset / element_size >= block->count)
 			continue;
 		*category = at;
@@ -204,7 +204,7 @@ static boolean forge_map_placement_find(
 
 /* the editor's table: which placement made an object (NONE: none) */
 static short forge_map_made_of_object(
-	long object_index)
+	int32_t object_index)
 {
 	short at;
 
@@ -220,8 +220,8 @@ static short forge_map_made_of_object(
 
 static void forge_map_made_add(
 	short category,
-	long index,
-	long object_index)
+	int32_t index,
+	int32_t object_index)
 {
 	short at;
 	short free_at = NONE;
@@ -291,7 +291,7 @@ static void forge_map_objects_capture(
 
 /* an item spawn's time between items (game_engine.c's rule), seconds */
 static unsigned short forge_map_item_spawn_seconds(
-	long equipment_index)
+	int32_t equipment_index)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct scenario_netgame_equipment const *equipment;
@@ -313,12 +313,12 @@ layout's (keep) at once, the budget's then. TRUE when it is no map
 object's (nothing to do) or it was taken; FALSE, said on the screen, when it
 could not be (the budget full, too many of the map's taken) */
 static boolean forge_map_object_take(
-	long object_index,
+	int32_t object_index,
 	boolean keep)
 {
 	short made = forge_map_made_of_object(object_index);
 	short category;
-	long index;
+	int32_t index;
 	char name[FORGE_NAME_SIZE];
 	struct object_datum *object;
 
@@ -355,7 +355,7 @@ static boolean forge_map_object_take(
 		if (placed && category == _forge_canvas_items)
 			placed->respawn_seconds = forge_map_item_spawn_seconds(index);
 	}
-	platform_log("forge: the map's %s (%s %ld) %s", name, forge_map_category_log_names[category], index,
+	platform_log("forge: the map's %s (%s %d) %s", name, forge_map_category_log_names[category], index,
 		keep ? "is the layout's now" : "taken away");
 	return TRUE;
 }
@@ -368,7 +368,7 @@ boolean forge_map_placement_skipped(
 	struct scenario_object_datum const *placement)
 {
 	short category;
-	long index;
+	int32_t index;
 
 	if (!forge_map_objects_active || (!forge_map_objects.canvas.entry_count && !forge_map_objects.canvas.categories))
 		return FALSE;
@@ -381,10 +381,10 @@ boolean forge_map_placement_skipped(
 /* (objects.c object_new_from_scenario) the object a placement made */
 void forge_map_placement_made(
 	struct scenario_object_datum const *placement,
-	long object_index)
+	int32_t object_index)
 {
 	short category;
-	long index;
+	int32_t index;
 
 	if (!forge_map_objects_active || !forge_globals.game_active || forge_globals.playing)
 		return;
@@ -395,7 +395,7 @@ void forge_map_placement_made(
 /* (game_engine.c game_engine_update_item_spawn) whether the session takes
 this item spawn away: it makes no item */
 boolean forge_map_item_spawn_skipped(
-	long equipment_index)
+	int32_t equipment_index)
 {
 	if (!forge_map_objects_active || !forge_map_canvas_removed(_forge_canvas_items, equipment_index))
 		return FALSE;
@@ -405,8 +405,8 @@ boolean forge_map_item_spawn_skipped(
 
 /* (game_engine.c game_engine_update_item_spawn) the item a spawn made */
 void forge_map_item_spawn_made(
-	long equipment_index,
-	long object_index)
+	int32_t equipment_index,
+	int32_t object_index)
 {
 	if (!forge_map_objects_active || equipment_index < 0 || equipment_index > FORGE_FILE_CANVAS_MAXIMUM_INDEX)
 		return;
@@ -460,7 +460,7 @@ static void forge_map_objects_log(
 	{
 		if (forge_map_objects.skipped[at] && length < (int)sizeof(line) - 40)
 		{
-			length += snprintf(line + length, sizeof(line) - (size_t)length, "%s%s %ld", length ? ", " : "",
+			length += snprintf(line + length, sizeof(line) - (size_t)length, "%s%s %d", length ? ", " : "",
 				forge_map_category_log_names[at], forge_map_objects.skipped[at]);
 		}
 	}

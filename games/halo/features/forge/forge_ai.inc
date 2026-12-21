@@ -116,7 +116,7 @@ retail mission, so the bsps are tried in turn (Assault on the Control
 Room's and Two Betrayals' start is not in the first), once a map: FALSE if
 none holds it (the bsp loaded as it was) */
 static short forge_campaign_start_bsp = NONE;
-static long forge_campaign_start_bsp_scenario = NONE;
+static int32_t forge_campaign_start_bsp_scenario = NONE;
 
 static boolean forge_campaign_start_bsp_loaded(
 	real_point3d const *point)
@@ -148,7 +148,7 @@ static boolean forge_campaign_start_bsp_loaded(
 		if (forge_campaign_point_in_bsp(point))
 		{
 			forge_campaign_start_bsp = bsp;
-			platform_log("forge: the mission's start is in structure bsp %d of %ld: loaded", bsp,
+			platform_log("forge: the mission's start is in structure bsp %d of %d: loaded", bsp,
 				scenario->structure_bsp_references.count);
 			return TRUE;
 		}
@@ -164,7 +164,7 @@ starting locations name no game type, so the engine rates none of them for
 a Forge game's: the player's by its number, any type, in the structure bsp
 it is in (forge_campaign_start_bsp_loaded). NONE: the map's own choice */
 static short forge_campaign_spawn_location(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location *location)
 {
 	struct scenario *scenario;
@@ -260,7 +260,7 @@ static short forge_ai_dead_only(
 player's own, an AI team, or the unit's own default */
 static short forge_ai_team_index(
 	short ai_team,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *object;
 
@@ -268,7 +268,7 @@ static short forge_ai_team_index(
 	{
 	case FORGE_AI_TEAM_PLAYER:
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 
 		return player_index != NONE ? (short)player_get(player_index)->team_index : (short)_game_team_player;
 	}
@@ -296,8 +296,8 @@ static short forge_ai_team_index(
 
 /* a unit's actor: its own, or its swarm's (a Flood infection form's), or
 NONE */
-static long forge_ai_actor(
-	long unit_index)
+static int32_t forge_ai_actor(
+	int32_t unit_index)
 {
 	struct object_datum *object = object_try_and_get(unit_index);
 	struct unit_datum *unit;
@@ -316,7 +316,7 @@ static void forge_ai_apply(
 	struct forge_placed const *placed)
 {
 	struct unit_datum *unit;
-	long actor_index;
+	int32_t actor_index;
 	short team;
 
 	if (!placed || !placed->ai || !forge_object_alive(placed->object_index))
@@ -351,10 +351,10 @@ equipment and an actor: a free one, or a swarm of its own for a swarm's
 variant (ai_attach_free does not take those: a Flood infection form), as a
 carrier's infection forms are made a swarm */
 static void forge_ai_attach(
-	long object_index,
-	long actor_variant_index)
+	int32_t object_index,
+	int32_t actor_variant_index)
 {
-	long actor_definition_index = actor_variant_definition_get(actor_variant_index)->actor_reference.index;
+	int32_t actor_definition_index = actor_variant_definition_get(actor_variant_index)->actor_reference.index;
 
 	/* (its variant's weapon, grenades, vitality, colors and camouflage, as
 	a mission's own characters are given them as they are placed) */
@@ -385,7 +385,7 @@ static void forge_ai_hold(
 	{
 		struct forge_placed const *placed = &forge_globals.placed[index];
 		struct unit_datum *unit;
-		long actor_index;
+		int32_t actor_index;
 		real_vector3d forward;
 
 		if (!placed->ai || !(placed->flags & FORGE_RECORD_AI_OFF) || !forge_object_alive(placed->object_index))
@@ -422,7 +422,7 @@ static void forge_ai_hold(
 	starts the allegiances over) */
 	if (forge_globals.ai_count > 0)
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		short team = player_index != NONE ? (short)player_get(player_index)->team_index : NONE;
 
 		if (team >= 0 && team < NUMBER_OF_SOLO_CAMPAIGN_TEAMS && team != _game_team_human &&
@@ -445,7 +445,7 @@ static short forge_ai_clear(
 {
 	short index;
 	short cleared = 0;
-	long cleared_ids[FORGE_MAXIMUM_OBJECTS];
+	int32_t cleared_ids[FORGE_MAXIMUM_OBJECTS];
 
 	forge_placed_update();
 	for (index = (short)(forge_globals.placed_count - 1); index >= 0; index--)
@@ -488,7 +488,7 @@ layout's). Never what the monitor holds */
 static void forge_ai_life_update(
 	void)
 {
-	long now;
+	int32_t now;
 	short index;
 	short bodies = 0;
 
@@ -503,7 +503,7 @@ static void forge_ai_life_update(
 	{
 		struct forge_placed *placed = &forge_globals.placed[index];
 		struct forge_placed kept;
-		long object_index;
+		int32_t object_index;
 		short refusal;
 		boolean held;
 
@@ -521,9 +521,9 @@ static void forge_ai_life_update(
 				placed->dead_tick = now + 1;
 			/* (its body: gone after a while) */
 			if (placed->object_index != NONE && !held &&
-				now + 1 - placed->dead_tick >= (long)FORGE_BODY_SECONDS * FORGE_TICKS_PER_SECOND)
+				now + 1 - placed->dead_tick >= (int32_t)FORGE_BODY_SECONDS * FORGE_TICKS_PER_SECOND)
 			{
-				platform_log("forge: %s (#%ld): its body cleared after %d s", forge_tag_leaf(placed->tag_index), placed->id,
+				platform_log("forge: %s (#%d): its body cleared after %d s", forge_tag_leaf(placed->tag_index), placed->id,
 					FORGE_BODY_SECONDS);
 				object_delete(placed->object_index);
 				placed->object_index = NONE;
@@ -531,7 +531,7 @@ static void forge_ai_life_update(
 			if (placed->object_index != NONE)
 				bodies++;
 			if (!(placed->flags & FORGE_RECORD_AI_RESPAWN) || !placed->has_home ||
-				now + 1 - placed->dead_tick < (long)placed->respawn_seconds * FORGE_TICKS_PER_SECOND)
+				now + 1 - placed->dead_tick < (int32_t)placed->respawn_seconds * FORGE_TICKS_PER_SECOND)
 			{
 				continue;
 			}
@@ -548,7 +548,7 @@ static void forge_ai_life_update(
 					object_delete(placed->object_index);
 				placed->object_index = NONE;
 				placed->waiting = TRUE;
-				platform_log("forge: %s (#%ld) waits to respawn: %d characters alive", forge_tag_leaf(placed->tag_index),
+				platform_log("forge: %s (#%d) waits to respawn: %d characters alive", forge_tag_leaf(placed->tag_index),
 					placed->id, forge_ai_maximum());
 			}
 			continue;
@@ -569,7 +569,7 @@ static void forge_ai_life_update(
 				forge_globals.placed[forge_globals.placed_count++] = kept;
 				forge_placed_update();
 			}
-			platform_log("forge: %s (#%ld) could not respawn (%d)", forge_tag_leaf(kept.tag_index), kept.id, (int)refusal);
+			platform_log("forge: %s (#%d) could not respawn (%d)", forge_tag_leaf(kept.tag_index), kept.id, (int)refusal);
 			continue;
 		}
 		{
@@ -585,10 +585,10 @@ static void forge_ai_life_update(
 			forge_ai_apply(entry);
 		}
 		if (kept.waiting)
-			platform_log("forge: %s (#%ld) placed: room for it at %.2f %.2f %.2f", forge_tag_leaf(kept.tag_index), kept.id,
+			platform_log("forge: %s (#%d) placed: room for it at %.2f %.2f %.2f", forge_tag_leaf(kept.tag_index), kept.id,
 				kept.home.position.x, kept.home.position.y, kept.home.position.z);
 		else
-			platform_log("forge: %s (#%ld) respawned after %d s at %.2f %.2f %.2f", forge_tag_leaf(kept.tag_index), kept.id,
+			platform_log("forge: %s (#%d) respawned after %d s at %.2f %.2f %.2f", forge_tag_leaf(kept.tag_index), kept.id,
 				(int)kept.respawn_seconds, kept.home.position.x, kept.home.position.y, kept.home.position.z);
 		/* (the entry moved to the end: this index holds the next one) */
 		index--;
@@ -612,7 +612,7 @@ static void forge_ai_life_update(
 		}
 		if (oldest == NONE)
 			break;
-		platform_log("forge: %s (#%ld): its body cleared, %d bodies past %d",
+		platform_log("forge: %s (#%d): its body cleared, %d bodies past %d",
 			forge_tag_leaf(forge_globals.placed[oldest].tag_index), forge_globals.placed[oldest].id, bodies,
 			FORGE_MAXIMUM_BODIES);
 		object_delete(forge_globals.placed[oldest].object_index);
@@ -664,7 +664,7 @@ static boolean forge_ai_property_apply(
 		return FALSE;
 	}
 	forge_ai_apply(placed);
-	platform_log("forge: #%ld's AI: team %s (engine team %d), AI %s, respawn %s%d s", placed->id,
+	platform_log("forge: #%d's AI: team %s (engine team %d), AI %s, respawn %s%d s", placed->id,
 		forge_ai_team_log_names[placed->ai_team % NUMBER_OF_FORGE_AI_TEAMS],
 		forge_ai_team_index(placed->ai_team, placed->object_index), (placed->flags & FORGE_RECORD_AI_OFF) ? "off" : "on",
 		(placed->flags & FORGE_RECORD_AI_RESPAWN) ? "after " : "never, ",
@@ -684,13 +684,13 @@ static void forge_ai_log(
 	{
 		struct forge_placed const *placed = &forge_globals.placed[index];
 		struct unit_datum *unit;
-		long actor_index;
+		int32_t actor_index;
 
 		if (!placed->ai)
 			continue;
 		unit = forge_object_alive(placed->object_index) ? unit_get(placed->object_index) : NULL;
 		actor_index = forge_ai_actor(placed->object_index);
-		platform_log("forge: ai %d: %s (id %ld) %s at %.2f %.2f %.2f, AI team %s, engine team %d, AI %s, actor %s "
+		platform_log("forge: ai %d: %s (id %d) %s at %.2f %.2f %.2f, AI team %s, engine team %d, AI %s, actor %s "
 			"(active %d, dormant %d, mode %d, action %d, combat %d), vitality %.2f, respawn %d s", listed,
 			forge_tag_leaf(placed->tag_index), placed->id,
 			placed->waiting ? "waiting" : forge_placed_dead(placed) ? "dead" : "alive",

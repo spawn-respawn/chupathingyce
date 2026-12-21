@@ -307,7 +307,7 @@ static struct
 	boolean view_chosen;
 	short view;
 	short listed;
-	long listed_players;
+	int32_t listed_players;
 	/* the empty OpenCE dedicated servers of the ALL and OPENCE views: their
 	row (NONE: none, or display.opence_empty_servers "shown"), how many, and
 	whether A opened it (closed each session) */
@@ -315,24 +315,24 @@ static struct
 	short empty_count;
 	boolean empty_open;
 	char status[96];
-	unsigned long status_time;
+	uint32_t status_time;
 	short sort;
 	/* a game picked: its invite, while its host's game is waited for */
 	boolean connecting;
 	char connecting_invite[BROWSER_INVITE_LENGTH + 1];
 	char connecting_name[64];
-	unsigned long connecting_time;
+	uint32_t connecting_time;
 	/* when the screen opened (the menu's A that opened it picks nothing) */
-	unsigned long opened_time;
+	uint32_t opened_time;
 	/* the last game's map asked of its family's folders, and the answer
 	(ce_map_state) */
 	char ce_map[BROWSER_MAP_LENGTH];
 	short ce_map_answer;
-	unsigned long ce_map_time;
+	uint32_t ce_map_time;
 	/* Link Profile's panel up, and what it shows (browser.c's, each frame);
 	when it last opened, closed or asked for a code */
 	boolean connect_open;
-	unsigned long connect_changed_time;
+	uint32_t connect_changed_time;
 	struct browser_connect connect;
 	/* the game being joined: whether its host's advertised map was checked
 	(wait_for_host) */
@@ -351,7 +351,7 @@ frame (a new one starts its loop from black), and debug.join_screen's
 preview (_join_screen_connecting or _join_screen_downloading, its start) */
 	boolean join_screen_up;
 	short join_preview;
-	unsigned long join_preview_time;
+	uint32_t join_preview_time;
 	/* a Custom Edition map the game being joined needs (_offer_*): its
 	file's name, the host's version of it (its header's checksum, 0 if not
 	known), "Don't ask again" ticked, and the download's progress */
@@ -363,7 +363,7 @@ preview (_join_screen_connecting or _join_screen_downloading, its start) */
 	/* (a stock map's panel: heading and two lines, from map_family_stock_need) */
 	char offer_stock_first[96];
 	char offer_stock_second[160];
-	unsigned long offer_version;
+	uint32_t offer_version;
 	/* (Chupathingy maps has it too, as the index held says: the offer names
 	it beside the community repositories) */
 	boolean offer_ours;
@@ -386,7 +386,7 @@ preview (_join_screen_connecting or _join_screen_downloading, its start) */
 	boolean offer_host_first;
 	struct map_download_progress offer_progress;
 	/* when it was offered (the A that joined, still held, answers nothing) */
-	unsigned long offer_time;
+	uint32_t offer_time;
 	/* a join left for want of that map (browser_screen_map_missing), to be
 	joined again once it is downloaded: its invite (empty: a game of the
 	local network) and its host's identifier (12 hex digits, as an invite
@@ -421,7 +421,7 @@ preview (_join_screen_connecting or _join_screen_downloading, its start) */
 	char playlist_invite[BROWSER_INVITE_LENGTH + 1];
 	char playlist_answered[33];
 	boolean playlist_dont_ask;
-	unsigned long playlist_time;
+	uint32_t playlist_time;
 	struct playlist_status playlist_status;
 	/* a game with a password picked (its listing's lock: browser.c's
 	browser_unlock_game): its panel up while the password is typed, the
@@ -432,7 +432,7 @@ preview (_join_screen_connecting or _join_screen_downloading, its start) */
 	char password_invite[BROWSER_INVITE_LENGTH + 1];
 	char password_name[64];
 	char password_text[PASSWORD_LENGTH + 1];
-	unsigned long password_time;
+	uint32_t password_time;
 	/* the on-screen keyboard up for it (a controller's A on the empty
 	box), and what it types */
 	boolean password_keyboard;
@@ -449,7 +449,7 @@ static void set_status(
 	browser_screen.status_time = system_milliseconds();
 }
 
-static void utf8_text(unsigned short const *name, long length, char *text, long size);
+static void utf8_text(unsigned short const *name, int32_t length, char *text, int32_t size);
 static void utf8_whole(char *text);
 
 /* a game's map: its file's name (the path's last part, without a Halo PC
@@ -457,7 +457,7 @@ map's @ce or @md), and its family (halo_map_families.h) */
 static short map_file(
 	char const *path,
 	char *file,
-	long size)
+	int32_t size)
 {
 	return map_family_parse_listed(path, file, size);
 }
@@ -479,7 +479,7 @@ for any other map, or outside Halo 3 mode */
 static boolean halo3_map_file(
 	char const *path,
 	char *file,
-	long size)
+	int32_t size)
 {
 	char pack[MAP_PACK_ID_LENGTH + 1];
 
@@ -507,17 +507,17 @@ static char const *campaign_name(
 	return level >= 0 ? campaign_names[level] : NULL;
 }
 
-static boolean mcc_map_item(char const *map, char *id, long size);
+static boolean mcc_map_item(char const *map, char *id, int32_t size);
 
 /* a game's map as players name it: an Xbox map's name in the menus, or a
 Custom Edition map's as the menus' map list names it */
 static char const *map_display_name(
 	char const *path,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char file[BROWSER_MAP_LENGTH];
-	long index;
+	int32_t index;
 	short family = map_file(path, file, sizeof(file));
 
 	/* (the Shadowrun mode's arenas: Halo Classic Hub's names) */
@@ -549,7 +549,7 @@ static char const *map_display_name(
 		char const *last = path;
 		char item_id[24], item_title[64] = "";
 		short catalog = mcc_maps_find(path);
-		long length;
+		int32_t length;
 
 		if (mcc_map_item(path, item_id, sizeof(item_id)) &&
 			!mcc_maps_workshop_title(item_id, item_title, sizeof(item_title)))
@@ -577,7 +577,7 @@ static char const *map_display_name(
 	{
 		wchar_t name[48];
 		unsigned short characters[48];
-		long length;
+		int32_t length;
 
 		ui_map_list_map_name(path, name, NUMBEROF(name));
 		for (length = 0; length < NUMBEROF(name) && name[length]; length++)
@@ -606,7 +606,7 @@ other as map_display_name names it */
 static char const *game_map_display_name(
 	struct browser_game const *game,
 	char *text,
-	long size)
+	int32_t size)
 {
 	if (map_family(game->map) == _map_family_pack && game->map_title[0])
 	{
@@ -626,7 +626,7 @@ static char const *game_map_display_name(
 
 /* (map_family_listed_mcc's levels: this machine's MCC catalog) */
 static char const *mcc_level_at(
-	long index,
+	int32_t index,
 	void *context)
 {
 	(void)context;
@@ -656,7 +656,7 @@ static struct
 	of Halo PC's own, or one that may be downloaded) */
 	boolean stock;
 	boolean downloadable;
-	unsigned long time;
+	uint32_t time;
 } opence_names[BROWSER_MAXIMUM_GAMES];
 
 /* whether a game is one OpenCE lists by a bare file name from network
@@ -670,12 +670,12 @@ static boolean opence_bare_name(
 }
 
 /* a bare name's slot in opence_names (NONE: never asked about) */
-static long opence_name_find(
+static int32_t opence_name_find(
 	char const *map)
 {
-	long entry;
+	int32_t entry;
 
-	for (entry = 0; entry < (long)NUMBEROF(opence_names); entry++)
+	for (entry = 0; entry < (int32_t)NUMBEROF(opence_names); entry++)
 	{
 		if (opence_names[entry].listed[0] && !csstrcasecmp(opence_names[entry].listed, map))
 			return entry;
@@ -685,23 +685,23 @@ static long opence_name_find(
 
 /* the answer for a bare name (opence_names), asked of the folders when
 never asked or old; past the last slot, the oldest name's slot taken */
-static long opence_name_entry(
+static int32_t opence_name_entry(
 	char const *map,
-	long version)
+	int32_t version)
 {
-	static long next;
+	static int32_t next;
 	/* (when the last asking ended) */
-	static unsigned long asked;
+	static uint32_t asked;
 #ifdef HALO_CUSTOM_EDITION
 	/* (whether Custom Edition's resource maps are there, the same for every
 	name: asked of their files once a CE_MAP_CHECK_INTERVAL, not again for
 	each name. A list's first names, all asked in the frame the screen
 	opened, asked it each time: nine files a name, #2932) */
 	static boolean resources_ready;
-	static unsigned long resources_time;
+	static uint32_t resources_time;
 	static boolean resources_known;
 #endif
-	long found = opence_name_find(map);
+	int32_t found = opence_name_find(map);
 
 	if (found != NONE && (system_milliseconds() - opence_names[found].time <= CE_MAP_CHECK_INTERVAL ||
 		system_milliseconds() - asked < CE_MAP_REFRESH_SPACING))
@@ -711,7 +711,7 @@ static long opence_name_entry(
 	if (found == NONE)
 	{
 		found = next;
-		next = (next + 1) % (long)NUMBEROF(opence_names);
+		next = (next + 1) % (int32_t)NUMBEROF(opence_names);
 	}
 	csstrncpy(opence_names[found].listed, map, sizeof(opence_names[found].listed) - 1);
 	opence_names[found].listed[sizeof(opence_names[found].listed) - 1] = 0;
@@ -748,13 +748,13 @@ shown by a name this machine may know better. All asked at once, the
 first list's names locked up the frame the screen opened in (#2932).
 spread FALSE: every name asked now, every game kept (a link's game, looked
 up once). The games kept, from the first */
-static long name_opence_mcc_maps(
+static int32_t name_opence_mcc_maps(
 	struct browser_game *games,
-	long count,
+	int32_t count,
 	boolean spread)
 {
-	long index, entry, kept = 0;
-	unsigned long started = system_milliseconds();
+	int32_t index, entry, kept = 0;
+	uint32_t started = system_milliseconds();
 	boolean asked_new = FALSE;
 
 	for (index = 0; index < count; index++)
@@ -785,7 +785,7 @@ for it says which (ce_map_ask_host) */
 static boolean opence_map_unknown(
 	struct browser_game const *game)
 {
-	long entry;
+	int32_t entry;
 
 	if (!opence_bare_name(game))
 		return FALSE;
@@ -883,7 +883,7 @@ Workshop item offered when the join is refused, mcc_identity.c) */
 static boolean ce_map_ask_host(
 	struct browser_game const *game)
 {
-	long entry;
+	int32_t entry;
 
 	/* (only OpenCE's bare names, each asked of the folders at most every
 	CE_MAP_CHECK_INTERVAL: opence_names) */
@@ -896,7 +896,7 @@ static boolean ce_map_ask_host(
 
 /* (network_client_manager.c: the game whose host's identifier the invite
 starts with, joined once it is advertised) */
-long network_game_client_join_invite_host(char const *invite);
+int32_t network_game_client_join_invite_host(char const *invite);
 boolean create_global_network_game_client(void);
 void game_connection_set(short connection);
 /* (interface/: the network, as System Link's list starts it, and a game of
@@ -905,7 +905,7 @@ boolean ui_online_games_start_network(void);
 boolean ui_widget_online_games_create_game(void);
 boolean ui_widget_online_games_create_game_from_list(void);
 
-static void utf8_name(unsigned short const *name, char *text, long size);
+static void utf8_name(unsigned short const *name, char *text, int32_t size);
 
 /* the first player in the game to be joined or made, with the profile
 System Link's Start would pick: the one last used, else the first saved.
@@ -913,14 +913,14 @@ System Link's Start would pick: the one last used, else the first saved.
 bit set: 0 is none, and player_profile_get made of it a profile named for
 whichever saved file came first, a game type on a new install.) Its index
 and profile, or NONE for none saved */
-static long first_player_profile(
+static int32_t first_player_profile(
 	struct player_profile *profile)
 {
-	long profile_index = player_ui_get_player1_last_used_profile_index();
+	int32_t profile_index = player_ui_get_player1_last_used_profile_index();
 
 	if (profile_index == NONE || !TEST_FLAG(profile_index, _saved_game_file_index_valid_bit))
 	{
-		long profile_indices[100];
+		int32_t profile_indices[100];
 		word profile_count = NUMBEROF(profile_indices);
 
 		player_profiles_enumerate_available_to_local_player_index(0, &profile_count, profile_indices, FALSE);
@@ -940,7 +940,7 @@ static void join_first_player(
 	void)
 {
 	struct player_profile profile;
-	long profile_index;
+	int32_t profile_index;
 
 	player_ui_local_player_joined_multiplayer_game(0);
 	profile_index = first_player_profile(&profile);
@@ -965,7 +965,7 @@ void platform_text_field(int typing);
 void platform_log(char const *format, ...);
 int config_boolean(char const *name);
 char const *config_string(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 void display_error_text_deferred(wchar_t const *text, short local_player_index);
 
 /* a game left for want of the map, which is not downloaded after all (the
@@ -1027,7 +1027,7 @@ static void rejoin_given_up(
 	/* (room for a Workshop item's whole title: the dialog wraps it) */
 	static wchar_t message[384];
 	char text[384];
-	long index;
+	int32_t index;
 	/* (what a failed download failed on: a map you can't copy in yourself
 	is never told to be copied) */
 	int refusal = browser_screen.offer == _offer_failed ? browser_screen.offer_progress.refusal :
@@ -1191,7 +1191,7 @@ void browser_screen_host_download_update(
 the player's install (never downloaded) */
 static void offer_stock(
 	char const *file,
-	unsigned long version)
+	uint32_t version)
 {
 	char blocker[160];
 
@@ -1222,7 +1222,7 @@ static void offer_stock(
 network.map_downloads says) */
 static void offer_map(
 	char const *file,
-	unsigned long version)
+	uint32_t version)
 {
 	csstrncpy(browser_screen.offer_file, file, sizeof(browser_screen.offer_file) - 1);
 	browser_screen.offer_file[sizeof(browser_screen.offer_file) - 1] = 0;
@@ -1295,7 +1295,7 @@ static void follow_workshop_check(
 {
 	char title[sizeof(browser_screen.offer_display)];
 	long long size;
-	long limit;
+	int32_t limit;
 	int state;
 
 	if (browser_screen.offer_workshop_check != WORKSHOP_CHECK_ASKING)
@@ -1614,7 +1614,7 @@ static void offer_button(
 }
 
 static char const *game_type_blocker(struct browser_game const *game);
-static char const *version_blocker(struct browser_game const *game, char *text, long size);
+static char const *version_blocker(struct browser_game const *game, char *text, int32_t size);
 
 /* a join that timed out: the host never answered, or it did but strict
 NATs kept the connection out (with what helps) */
@@ -1629,7 +1629,7 @@ static char const *no_answer_reason(
 static void join_selected(void);
 static void toggle_fold(void);
 static boolean fold_selected(void);
-static short find_game(char const *invite, long length);
+static short find_game(char const *invite, int32_t length);
 static void join_invite(char const *invite, unsigned short const *name, boolean open);
 static void password_open(struct browser_game const *game);
 static void fetch_games(void);
@@ -2095,14 +2095,14 @@ lobby opened */
 static void wait_for_host(
 	void)
 {
-	long joined;
+	int32_t joined;
 
 	/* (the map its host advertises, first: a Custom Edition map this
 	machine lacks offered for download before the game is joined) */
 	if (!browser_screen.connecting_map_checked)
 	{
 		struct network_invite_advertisement advertisement;
-		long found = network_game_client_invite_host_advertisement(browser_screen.connecting_invite, &advertisement);
+		int32_t found = network_game_client_invite_host_advertisement(browser_screen.connecting_invite, &advertisement);
 
 		if (found == 0)
 		{
@@ -2220,11 +2220,11 @@ static void wait_for_host(
 	}
 }
 
-static long compare_names(
+static int32_t compare_names(
 	unsigned short const *a,
 	unsigned short const *b)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < BROWSER_NAME_LENGTH; index++)
 	{
@@ -2232,7 +2232,7 @@ static long compare_names(
 		unsigned short y = b[index] >= 'a' && b[index] <= 'z' ? (unsigned short)(b[index] - 32) : b[index];
 
 		if (x != y || !x)
-			return (long)x - (long)y;
+			return (int32_t)x - (int32_t)y;
 	}
 	return 0;
 }
@@ -2295,18 +2295,18 @@ static boolean fold_selected(
 	return browser_screen.fold_row != NONE && browser_screen.selected == browser_screen.fold_row;
 }
 
-static long compare_games(
+static int32_t compare_games(
 	struct browser_game const *a,
 	struct browser_game const *b)
 {
-	long order;
+	int32_t order;
 
 	/* (the folded servers last, then by players, most first, whatever the
 	order: it breaks ties; empty OpenCE games after the other empty games) */
 	if (folded_game(a) != folded_game(b))
 		return folded_game(a) ? 1 : -1;
 	if (a->players != b->players)
-		return (long)b->players - (long)a->players;
+		return (int32_t)b->players - (int32_t)a->players;
 	if (empty_opence_game(a) != empty_opence_game(b))
 		return empty_opence_game(a) ? 1 : -1;
 	/* (closed games last, those of another version after them, whatever the order) */
@@ -2325,15 +2325,15 @@ static long compare_games(
 		/* (an Xbox map before Halo PC's of the same name, Custom Edition's
 		before HaloMD's) */
 		if (!order)
-			order = (long)map_family(a->map) - (long)map_family(b->map);
+			order = (int32_t)map_family(a->map) - (int32_t)map_family(b->map);
 		break;
 	}
-	case SORT_TYPE: order = (long)a->engine * 2 + a->teams - ((long)b->engine * 2 + b->teams); break;
+	case SORT_TYPE: order = (int32_t)a->engine * 2 + a->teams - ((int32_t)b->engine * 2 + b->teams); break;
 	case SORT_PING:
 		/* (measured, then estimated, then none) */
 		order = browser_ping_order(a->ping, a->ping_estimated, b->ping, b->ping_estimated);
 		break;
-	default: order = (long)b->players - (long)a->players; break;
+	default: order = (int32_t)b->players - (int32_t)a->players; break;
 	}
 	return order ? order : compare_names(a->name, b->name);
 }
@@ -2467,7 +2467,7 @@ the view shown, else ALL, with its empty servers opened if it is one of
 them. Its index, else NONE */
 static short find_game(
 	char const *invite,
-	long length)
+	int32_t length)
 {
 	short attempt, index;
 
@@ -2503,9 +2503,9 @@ static char const *game_type_blocker(
 	struct browser_game const *game)
 {
 #ifdef HALO_GAME_BROWSER
-	long last = game_engine_bomb;
+	int32_t last = game_engine_bomb;
 #else
-	long last = game_engine_race;
+	int32_t last = game_engine_race;
 #endif
 
 	/* (a game of OpenCE's own game types this build does not play, by the
@@ -2539,7 +2539,7 @@ build can: it is listed and marked, not hidden */
 static char const *version_blocker(
 	struct browser_game const *game,
 	char *text,
-	long size)
+	int32_t size)
 {
 	int state = browser_game_version_state(game);
 
@@ -2554,7 +2554,7 @@ when nothing (ce_map_state) */
 static char const *ce_map_blocker(
 	struct browser_game const *game,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char file[BROWSER_MAP_LENGTH], display[BROWSER_MAP_LENGTH];
 	short family = map_file(game->map, file, sizeof(file));
@@ -2578,7 +2578,7 @@ static char const *ce_map_blocker(
 		if (mcc_level_name(game->map))
 		{
 			char const *package = game->map + 9, *end = strpbrk(package, "\\/");
-			long digits = end ? (long)(end - package) : 0, index;
+			int32_t digits = end ? (int32_t)(end - package) : 0, index;
 			char path[BROWSER_MAP_LENGTH + 16];
 
 			for (index = 0; index < digits && package[index] >= '0' && package[index] <= '9'; index++)
@@ -2642,7 +2642,7 @@ static char const *ce_map_blocker(
 /* whether this copy is linked to a profile (browser.c), and its name */
 static boolean profile_linked(
 	char *handle,
-	long size)
+	int32_t size)
 {
 	return browser_profile_linked(handle, (int)size) != 0;
 }
@@ -2666,7 +2666,7 @@ static void open_link_profile(
 {
 	struct player_profile profile;
 	unsigned short name[BROWSER_PLAYER_NAME_LENGTH];
-	long index;
+	int32_t index;
 
 	csmemset(name, 0, sizeof(name));
 	/* (the profile join_first_player takes: no saved file that is not one) */
@@ -2784,7 +2784,7 @@ static void browser_screen_map_rejoin_set(void);
 
 void browser_screen_map_missing(
 	char const *file,
-	unsigned long version)
+	uint32_t version)
 {
 #if defined(HALO_CUSTOM_EDITION) && !defined(HALO_SERVER)
 	if (browser_screen.offer != _offer_none)
@@ -2869,9 +2869,9 @@ void browser_screen_workshop_missing(
 	/* (the host's name for it until Steam answers with its own title, never
 	the bare number; printable characters only) */
 	{
-		long index, used = 0;
+		int32_t index, used = 0;
 
-		for (index = 0; title && title[index] && used < (long)sizeof(browser_screen.offer_display) - 1; index++)
+		for (index = 0; title && title[index] && used < (int32_t)sizeof(browser_screen.offer_display) - 1; index++)
 		{
 			if ((unsigned char)title[index] >= ' ' && (unsigned char)title[index] < 0x7F)
 				browser_screen.offer_display[used++] = title[index];
@@ -2949,7 +2949,7 @@ boolean browser_screen_join_link_listed(
 {
 	char code[BROWSER_INVITE_LENGTH + 1];
 	char const *start = link;
-	long length = 0;
+	int32_t length = 0;
 
 	if (!link || !main_menu_is_active())
 		return FALSE;
@@ -2981,14 +2981,14 @@ clipboard's invite (invite_prompt.c) */
 boolean browser_screen_invite_game(
 	char const *link,
 	char *name,
-	long name_size,
+	int32_t name_size,
 	char *map,
-	long map_size)
+	int32_t map_size)
 {
 	static struct browser_game games[BROWSER_MAXIMUM_GAMES];
 	char invite[BROWSER_INVITE_LENGTH + 1];
 	char const *start;
-	long length = 0;
+	int32_t length = 0;
 	short count, index;
 
 	/* (halo://join/, or the site's join page) */
@@ -3031,7 +3031,7 @@ boolean browser_screen_playlist_offer(
 {
 	char invite[BROWSER_INVITE_LENGTH + 1];
 	char const *start = link;
-	long length = 0;
+	int32_t length = 0;
 	short index;
 
 	if (!link || !playlist_download_possible() || browser_screen.active)
@@ -3106,10 +3106,10 @@ pace, as the menus do */
 static void held_step(
 	short move)
 {
-	static unsigned long last_event_time, last_step_time;
+	static uint32_t last_event_time, last_step_time;
 	static short last_move;
 	static boolean repeating;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (move != last_move || now - last_event_time > STEP_RELEASE_GAP)
 	{
@@ -3262,9 +3262,9 @@ static char const *family_badge_tag(short family, char const *map);
 its map as listed, its name and tag as the list shows them, and what stops
 a join ("-" for nothing), as a line; FALSE past the last */
 boolean browser_screen_debug_game(
-	long index,
+	int32_t index,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char name[BROWSER_MAP_LENGTH], blocker[160];
 	struct browser_game const *game;
@@ -3285,7 +3285,7 @@ boolean browser_screen_debug_game(
 /* (the server monitor, net_monitor.c) the screen's index'th game as the
 screen lists it; FALSE past the last */
 boolean browser_screen_debug_listing(
-	long index,
+	int32_t index,
 	struct browser_game *game)
 {
 	if (index < 0 || index >= browser_screen.count)
@@ -3297,7 +3297,7 @@ boolean browser_screen_debug_listing(
 /* (the network test's browse:join) the screen's index'th game picked, as A
 on it does */
 void browser_screen_debug_join(
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= browser_screen.count)
 		return;
@@ -3517,7 +3517,7 @@ static char const *const sort_names[NUMBER_OF_SORTS] = { "PLAYERS", "NAME", "MAP
 static void utf8_name(
 	unsigned short const *name,
 	char *text,
-	long size)
+	int32_t size)
 {
 	utf8_text(name, BROWSER_NAME_LENGTH, text, size);
 }
@@ -3525,11 +3525,11 @@ static void utf8_name(
 /* UTF-16 text, up to length characters, as UTF-8 */
 static void utf8_text(
 	unsigned short const *name,
-	long length,
+	int32_t length,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long used = 0, index;
+	int32_t used = 0, index;
 
 	for (index = 0; index < length && name[index] && used < size - 4; index++)
 	{
@@ -3555,7 +3555,7 @@ static void utf8_text(
 static char const *type_name(
 	struct browser_game const *game,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char const *engine;
 	static char const *const difficulties[] = { "Easy", "Normal", "Heroic", "Legendary" };
@@ -3621,7 +3621,7 @@ static char const *host_tag(
 static char const *host_text(
 	struct browser_game const *game,
 	char *text,
-	long size)
+	int32_t size)
 {
 	/* (a Delta host that does not say its platform: none named) */
 	char const *platform = game->has_platform && game->host_platform > 0 &&
@@ -3675,9 +3675,9 @@ static char const *const platform_keys[] = { DELTA_PLATFORM_NAMES(PLATFORM_KEY) 
 static char const *machines_text(
 	struct browser_game const *game,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long used = 0;
+	int32_t used = 0;
 	int count = 0, kind;
 
 	text[0] = 0;
@@ -3719,7 +3719,7 @@ static boolean draw_picture(
 	short x1,
 	short y1)
 {
-	long bitmap_index = tag_loaded('bitm', tag);
+	int32_t bitmap_index = tag_loaded('bitm', tag);
 	struct bitmap_data *bitmap = bitmap_index != NONE ? bitmap_group_get_bitmap_from_sequence(bitmap_index, 0, frame) : NULL;
 
 	if (!bitmap)
@@ -3754,7 +3754,7 @@ subtitle (or none) in the color */
 static void draw_card(
 	char const *title,
 	char const *subtitle,
-	unsigned long rgb,
+	uint32_t rgb,
 	float x,
 	float y,
 	float width,
@@ -3773,7 +3773,7 @@ static void draw_card(
 	/* (too wide: in two lines, broken at the space nearest its middle) */
 	if (ui_overlay_text_width(UI_FONT_MENU, size, title) > room && strchr(title, ' '))
 	{
-		long length = (long)strlen(title), best = NONE, at;
+		int32_t length = (int32_t)strlen(title), best = NONE, at;
 
 		for (at = 0; at < length; at++)
 		{
@@ -4038,9 +4038,9 @@ static void text_with_button(
 static boolean mcc_map_item(
 	char const *map,
 	char *id,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	if (!map || strncmp(map, "mcc_maps\\", 9))
 		return FALSE;
@@ -4178,7 +4178,7 @@ static void dialog_frame(
 	char const *title)
 {
 	char capitals[64];
-	long index;
+	int32_t index;
 
 	ui_overlay_panel(x, y, width, height, TRUE);
 	if (!title)
@@ -4337,9 +4337,9 @@ void console_ring_picture(float fraction);
 
 /* (UTF-8) the start of the character at or before text[length]: a cut there
 never splits a character */
-static long utf8_boundary(
+static int32_t utf8_boundary(
 	char const *text,
-	long length)
+	int32_t length)
 {
 	while (length > 0 && ((unsigned char)text[length] & 0xC0) == 0x80)
 		length--;
@@ -4351,7 +4351,7 @@ buffer elsewhere) dropped */
 static void utf8_whole(
 	char *text)
 {
-	long length = (long)strlen(text), start, need;
+	int32_t length = (int32_t)strlen(text), start, need;
 	unsigned char lead;
 
 	if (!length)
@@ -4379,20 +4379,20 @@ static float draw_fitted_lines(
 
 	for (count = 0; count < lines && *cursor; count++)
 	{
-		long length = 0, fits = 0;
-		long rest = (long)strlen(cursor);
+		int32_t length = 0, fits = 0;
+		int32_t rest = (int32_t)strlen(cursor);
 
 		/* (the longest run of whole words that fits: a word too long for a
 		line alone is cut where it stops fitting) */
-		while (length < rest && length < (long)sizeof(line) - 4)
+		while (length < rest && length < (int32_t)sizeof(line) - 4)
 		{
-			long next = length;
+			int32_t next = length;
 
 			while (next < rest && cursor[next] == ' ')
 				next++;
 			while (next < rest && cursor[next] != ' ')
 				next++;
-			if (next >= (long)sizeof(line) - 8)
+			if (next >= (int32_t)sizeof(line) - 8)
 				break;
 			snprintf(line, sizeof(line), "%.*s", (int)next, cursor);
 			if (ui_overlay_text_width(UI_FONT_MENU, 15.0f, line) > width)
@@ -4406,9 +4406,9 @@ static float draw_fitted_lines(
 			length = 1;
 			while (length < rest && ((unsigned char)cursor[length] & 0xC0) == 0x80)
 				length++;
-			while (length < rest && length < (long)sizeof(line) - 8)
+			while (length < rest && length < (int32_t)sizeof(line) - 8)
 			{
-				long next = length + 1;
+				int32_t next = length + 1;
 
 				while (next < rest && ((unsigned char)cursor[next] & 0xC0) == 0x80)
 					next++;
@@ -4768,7 +4768,7 @@ static void draw_password(
 static void size_text(
 	unsigned long long bytes,
 	char *text,
-	long size)
+	int32_t size)
 {
 	if (bytes >= 1024ULL * 1024 * 1024)
 		snprintf(text, (size_t)size, "%.1f GB", bytes / (1024.0 * 1024 * 1024));
@@ -4782,7 +4782,7 @@ static void draw_playlist_offer(
 	struct playlist_status const *status = &browser_screen.playlist_status;
 	float center = CONNECT_X + CONNECT_WIDTH / 2;
 	char text[256], bytes[32];
-	long line;
+	int32_t line;
 	float y;
 
 	dialog_frame(CONNECT_X, CONNECT_Y, CONNECT_WIDTH, CONNECT_HEIGHT, "PLAYLIST MAPS");
@@ -4904,7 +4904,7 @@ static void draw_header(
 	float left,
 	float right)
 {
-	long players = 0, index;
+	int32_t players = 0, index;
 	char text[160];
 	float x, y;
 
@@ -4917,7 +4917,7 @@ static void draw_header(
 	dark halo keeps them clear of a bright background) */
 	x = PROMPTS_RIGHT;
 	y = 11;
-	snprintf(text, sizeof(text), "%ld", players);
+	snprintf(text, sizeof(text), "%d", players);
 	x -= ui_overlay_text_glow(UI_FONT_MENU, 9.5f, x, y, UI_ALIGN_RIGHT, COLOR_TEXT, COLOR_HALO, text) + 3;
 	x -= ui_overlay_text_glow(UI_FONT_MENU, 9.5f, x, y, UI_ALIGN_RIGHT, COLOR_HEAD, COLOR_HALO, "PLAYERS") + 10;
 	snprintf(text, sizeof(text), "%d", browser_screen.listed);
@@ -5227,7 +5227,7 @@ static void draw_empty_list(
 game on the internet */
 static boolean hosting_status(
 	char *text,
-	long size)
+	int32_t size)
 {
 	char link[160];
 
@@ -5313,7 +5313,7 @@ static void draw_map_picture(
 	char item_id[24];
 	short family = map_family(map);
 	short x0 = (short)x, y0 = (short)y, x1 = (short)(x + width), y1 = (short)(y + height);
-	long index;
+	int32_t index;
 
 	map_file(map, file, sizeof(file));
 	{
@@ -5397,7 +5397,7 @@ static void draw_map_picture(
 #endif
 		/* (a map pack's or a custom map's: the site's own picture of it, if
 		it has one) */
-		if (!drawn && ui_map_list_site_path(family, file, art_path, (long)sizeof(art_path)))
+		if (!drawn && ui_map_list_site_path(family, file, art_path, (int32_t)sizeof(art_path)))
 		{
 			unsigned char const *pixels;
 			int art_width, art_height, serial;
@@ -5447,7 +5447,7 @@ preview */
 char const *browser_screen_game_map_name(
 	struct browser_game const *game,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char const *name = game_map_display_name(game, text, size);
 
@@ -5460,7 +5460,7 @@ char const *browser_screen_game_map_name(
 char const *browser_screen_map_name(
 	char const *map,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char const *name = map_display_name(map, text, size);
 
@@ -5479,7 +5479,7 @@ static void draw_details(
 	short family = map_family(selected->map);
 	float y = DETAIL_Y + DETAIL_FIRST_LINE;
 	float x, line_y;
-	long index;
+	int32_t index;
 
 	/* the pictures, in framed insets: the menus' own, else the site's (a
 stock map's, while it loads or without one: map_art.c), else a card with
@@ -5612,14 +5612,14 @@ the map's name over its family's color (a custom map's) */
 	}
 	else
 	{
-		long kept = selected->roster_count < BROWSER_LISTED_ROSTER ? selected->roster_count : BROWSER_LISTED_ROSTER;
-		long places = ROSTER_COLUMNS * ROSTER_ROWS;
-		long shown = selected->roster_count > places ? places - 1 : kept;
+		int32_t kept = selected->roster_count < BROWSER_LISTED_ROSTER ? selected->roster_count : BROWSER_LISTED_ROSTER;
+		int32_t places = ROSTER_COLUMNS * ROSTER_ROWS;
+		int32_t shown = selected->roster_count > places ? places - 1 : kept;
 
 		for (index = 0; index < shown; index++)
 		{
 			struct browser_roster_player const *player = &selected->roster[index];
-			unsigned long color = !selected->teams || player->team < 0 ? COLOR_TEXT :
+			uint32_t color = !selected->teams || player->team < 0 ? COLOR_TEXT :
 				player->team == 0 ? COLOR_RED_TEAM : COLOR_BLUE_TEAM;
 
 			utf8_name(player->name, name, sizeof(name));
@@ -5903,7 +5903,7 @@ void browser_screen_render(
 	if (browser_screen.connecting && browser_screen.offer == _offer_none)
 	{
 		char line[160];
-		long dots = (long)((system_milliseconds() - browser_screen.connecting_time) / 400 % 4);
+		int32_t dots = (int32_t)((system_milliseconds() - browser_screen.connecting_time) / 400 % 4);
 		float x;
 
 		ui_overlay_layer(1);

@@ -89,7 +89,7 @@ and its two calls then do nothing */
 
 const char *config_string(char const *name);
 double config_real(char const *name);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 /* (sound_classes.c's) */
 extern char const *sound_class_names[];
 void platform_log(char const *format, ...);
@@ -157,12 +157,12 @@ static struct
 
 	/* the run, timed by the system's clock (the frame's seconds are not
 	the same on every platform's main loop) */
-	unsigned long clock;
+	uint32_t clock;
 	real timer;
 	/* whether the wait for the map to load has been said to be long */
 	boolean told_waiting, told_started;
 	short map_index;
-	long request_time;
+	int32_t request_time;
 	short spot_index;
 	short next_sound_index;
 	short event_count;
@@ -232,7 +232,7 @@ static void audio_probe_copy(char *destination, size_t size, char const *source)
 static boolean audio_probe_read(char const *path)
 {
 	char line[512];
-	long line_number = 0;
+	int32_t line_number = 0;
 	FILE *file = fopen(path, "r");
 
 	if (!file)
@@ -334,7 +334,7 @@ static boolean audio_probe_read(char const *path)
 			valid = FALSE;
 		}
 		if (!valid)
-			platform_log("audio probe: %s line %ld is not understood (or one too many)", path, line_number);
+			platform_log("audio probe: %s line %d is not understood (or one too many)", path, line_number);
 	}
 	fclose(file);
 	if (!audio_probe.map_count || !audio_probe.sound_count || !audio_probe.spot_count)
@@ -421,7 +421,7 @@ static void audio_probe_spot_start(void)
 	director_set_flying_camera(0, &spot->position, &forward);
 	audio_probe.timer = 0.0f;
 	audio_probe.next_sound_index = 0;
-	audio_probe_log("spot index=%d name=%s frame=%lu x=%.3f y=%.3f z=%.3f yaw=%.1f pitch=%.1f",
+	audio_probe_log("spot index=%d name=%s frame=%u x=%.3f y=%.3f z=%.3f yaw=%.1f pitch=%.1f",
 		audio_probe.spot_index, spot->name, audio_capture_frames(), spot->position.x, spot->position.y,
 		spot->position.z, spot->yaw, spot->pitch);
 	audio_probe_log_environment();
@@ -430,10 +430,10 @@ static void audio_probe_spot_start(void)
 static void audio_probe_play(struct audio_probe_sound const *sound)
 {
 	struct audio_probe_spot const *spot = &audio_probe.spots[audio_probe.spot_index];
-	long definition_index = tag_loaded(SOUND_DEFINITION_TAG, sound->tag);
+	int32_t definition_index = tag_loaded(SOUND_DEFINITION_TAG, sound->tag);
 	struct sound_location location;
 	real_vector3d ahead;
-	long sound_index;
+	int32_t sound_index;
 	struct observer_result const *camera;
 
 	if (definition_index == NONE)
@@ -445,7 +445,7 @@ static void audio_probe_play(struct audio_probe_sound const *sound)
 	pitch and gain the sound picks, on every platform */
 	{
 		struct sound_definition *definition = sound_definition_get(definition_index);
-		long range_index;
+		int32_t range_index;
 
 		for (range_index = 0; range_index < definition->pitch_ranges.count; range_index++)
 		{
@@ -463,7 +463,7 @@ static void audio_probe_play(struct audio_probe_sound const *sound)
 			sound_class_set_gain(sound_class_names[definition->sound_class], 1.0f, 0);
 		}
 	}
-	*get_global_local_random_seed_address() = AUDIO_PROBE_SEED + (unsigned long)audio_probe.event_count;
+	*get_global_local_random_seed_address() = AUDIO_PROBE_SEED + (uint32_t)audio_probe.event_count;
 
 	/* ahead of the camera (or around from ahead), level with it */
 	ahead.i = (real)cos((spot->yaw + sound->angle) * AUDIO_PROBE_RADIANS_PER_DEGREE);
@@ -480,7 +480,7 @@ static void audio_probe_play(struct audio_probe_sound const *sound)
 	sound_index = unattached_impulse_sound_new(definition_index, &location, 1.0f);
 	/* (and where the camera is, which is where the listener is) */
 	camera = observer_get_camera(0);
-	audio_probe_log("sound index=%d spot=%s label=%s frame=%lu distance=%.2f angle=%.0f started=%s camera=%.2f,%.2f,%.2f "
+	audio_probe_log("sound index=%d spot=%s label=%s frame=%u distance=%.2f angle=%.0f started=%s camera=%.2f,%.2f,%.2f "
 		"tag=%s", audio_probe.event_count, spot->name, sound->label, audio_capture_frames(), sound->distance, sound->angle,
 		sound_index != NONE ? "yes" : "no", camera->position.x, camera->position.y, camera->position.z, sound->tag);
 	audio_probe.event_count++;
@@ -496,7 +496,7 @@ static void audio_probe_map_done(void)
 {
 	if (audio_probe.capturing)
 	{
-		audio_probe_log("end frame=%lu", audio_capture_frames());
+		audio_probe_log("end frame=%u", audio_capture_frames());
 		audio_capture_stop();
 		audio_probe.capturing = FALSE;
 		platform_log("audio probe: the recording is %s-*.wav", audio_probe.prefix);
@@ -554,8 +554,8 @@ static struct
 	time it was at) */
 	boolean done;
 	char map[64];
-	long last_time;
-	unsigned long clock, started, last_position;
+	int32_t last_time;
+	uint32_t clock, started, last_position;
 	short count;
 	char prefix[96];
 	FILE *events;
@@ -567,7 +567,7 @@ static void play_capture_stop(char const *why)
 		return;
 	if (play_capture.events)
 	{
-		fprintf(play_capture.events, "end frame=%lu why=%s\n", audio_capture_frames(), why);
+		fprintf(play_capture.events, "end frame=%u why=%s\n", audio_capture_frames(), why);
 		fclose(play_capture.events);
 		play_capture.events = NULL;
 	}
@@ -578,11 +578,11 @@ static void play_capture_stop(char const *why)
 
 static void play_capture_update(boolean main_menu_loaded)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	boolean in_game = !main_menu_loaded && game_in_progress() && player_index != NONE;
-	long unit_index = in_game ? player_get(player_index)->unit_index : NONE;
+	int32_t unit_index = in_game ? player_get(player_index)->unit_index : NONE;
 	char const *map = in_game ? cache_file_loaded_map_name() : "";
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (!play_capture.checked)
 	{
@@ -639,7 +639,7 @@ static void play_capture_update(boolean main_menu_loaded)
 		play_capture.capturing = TRUE;
 		play_capture.started = now;
 		play_capture.last_position = 0;
-		fprintf(play_capture.events, "start platform=%s map=%s rate=%lu connection=%d seconds=%.0f\n",
+		fprintf(play_capture.events, "start platform=%s map=%s rate=%u connection=%d seconds=%.0f\n",
 			audio_capture_platform(), leaf, audio_capture_rate(), game_connection(), play_capture.seconds);
 		platform_log("audio capture: recording %s-*.wav for %.0f s", play_capture.prefix, play_capture.seconds);
 	}
@@ -651,22 +651,22 @@ static void play_capture_update(boolean main_menu_loaded)
 		struct observer_result const *camera = observer_get_camera(0);
 
 		play_capture.last_position = now;
-		fprintf(play_capture.events, "position frame=%lu time=%.1f alive=%d x=%.2f y=%.2f z=%.2f\n",
+		fprintf(play_capture.events, "position frame=%u time=%.1f alive=%d x=%.2f y=%.2f z=%.2f\n",
 			audio_capture_frames(), (now - play_capture.started) * 0.001f, unit_index != NONE,
 			camera->position.x, camera->position.y, camera->position.z);
 		fflush(play_capture.events);
 	}
-	if (now - play_capture.started >= (unsigned long)(play_capture.seconds * 1000.0f))
+	if (now - play_capture.started >= (uint32_t)(play_capture.seconds * 1000.0f))
 		play_capture_stop("its time is up");
 }
 
-void audio_probe_sound_started(short channel, short type, char const *name, long bytes, float gain,
+void audio_probe_sound_started(short channel, short type, char const *name, int32_t bytes, float gain,
 	float obstruction, float occlusion, int spatialized)
 {
 	if (!play_capture.capturing || !play_capture.events)
 		return;
-	fprintf(play_capture.events, "sound frame=%lu channel=%d type=%d gain=%.2f obstruction=%.2f occlusion=%.2f "
-		"spatialized=%d bytes=%ld name=%.32s\n", audio_capture_frames(), channel, type, gain, obstruction, occlusion,
+	fprintf(play_capture.events, "sound frame=%u channel=%d type=%d gain=%.2f obstruction=%.2f occlusion=%.2f "
+		"spatialized=%d bytes=%d name=%.32s\n", audio_capture_frames(), channel, type, gain, obstruction, occlusion,
 		spatialized, bytes, name);
 }
 
@@ -685,7 +685,7 @@ void audio_probe_update(
 		audio_capture_update();
 	(void)seconds;
 	{
-		unsigned long now = system_milliseconds();
+		uint32_t now = system_milliseconds();
 
 		if (audio_probe.clock)
 			audio_probe.timer += PIN((real)(now - audio_probe.clock) * 0.001f, 0.0f, 1.0f);
@@ -734,7 +734,7 @@ void audio_probe_update(
 		if (audio_probe.state == _audio_probe_loading && audio_probe.timer >= 60.0f && !audio_probe.told_waiting)
 		{
 			audio_probe.told_waiting = TRUE;
-			platform_log("audio probe: still waiting for %s after a minute (main menu %d, game %d, local player %ld)",
+			platform_log("audio probe: still waiting for %s after a minute (main menu %d, game %d, local player %d)",
 				audio_probe.maps[audio_probe.map_index], main_menu_loaded, game_in_progress(),
 				local_player_get_player_index(0));
 		}
@@ -772,7 +772,7 @@ void audio_probe_update(
 				audio_probe_finish();
 				return;
 			}
-			audio_probe_log("start platform=%s map=%s rate=%lu settle=%.2f tail=%.2f",
+			audio_probe_log("start platform=%s map=%s rate=%u settle=%.2f tail=%.2f",
 				audio_capture_platform(), audio_probe.maps[audio_probe.map_index], audio_capture_rate(),
 				audio_probe.settle, audio_probe.tail);
 			audio_probe.state = _audio_probe_spots;
@@ -819,8 +819,8 @@ static void audio_probe_log_environment(void)
 
 	if (!audio_probe.have_environment)
 		return;
-	audio_probe_log("environment frame=%lu room=%ld room_hf=%ld room_rolloff=%.3f decay_time=%.3f "
-		"decay_hf_ratio=%.3f reflections=%ld reflections_delay=%.4f reverb=%ld reverb_delay=%.4f "
+	audio_probe_log("environment frame=%u room=%d room_hf=%d room_rolloff=%.3f decay_time=%.3f "
+		"decay_hf_ratio=%.3f reflections=%d reflections_delay=%.4f reverb=%d reverb_delay=%.4f "
 		"diffusion=%.1f density=%.1f hf_reference=%.1f",
 		audio_capture_frames(), environment->room, environment->room_hf, environment->room_rolloff_factor,
 		environment->decay_time, environment->decay_hf_ratio, environment->reflections,
@@ -854,7 +854,7 @@ void audio_probe_environment_changed(struct audio_probe_environment const *envir
 	(void)environment;
 }
 
-void audio_probe_sound_started(short channel, short type, char const *name, long bytes, float gain,
+void audio_probe_sound_started(short channel, short type, char const *name, int32_t bytes, float gain,
 	float obstruction, float occlusion, int spatialized)
 {
 	(void)channel;

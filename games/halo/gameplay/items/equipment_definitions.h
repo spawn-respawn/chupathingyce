@@ -53,7 +53,7 @@ struct equipment_definition
 };
 
 /* Network messages require a checked full datum even on map-backed builds. */
-boolean equipment_read_network(long index, struct equipment_values *out);
+boolean equipment_read_network(int32_t index, struct equipment_values *out);
 
 /* ---------- globals */
 

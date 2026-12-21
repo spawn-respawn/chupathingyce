@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __NETWORK_CLIENT_MANAGER_H
 #define __NETWORK_CLIENT_MANAGER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -81,7 +82,7 @@ struct network_invite_advertisement
 	boolean in_progress;
 	/* its map's version (a Halo PC map's header checksum, which the host
 	advertises: cache_files_map_version; 0 for the Xbox's maps) */
-	unsigned long map_version;
+	uint32_t map_version;
 };
 
 /* the host of the game last joined, by its identifier (its XNADDR's abEnet,
@@ -89,10 +90,10 @@ as an invite's first 12 hex digits name it), into text (13 bytes): what
 network_game_client_join_invite_host joins it again by */
 void network_game_client_joined_host_identifier(
 	char *text,
-	long size);
+	int32_t size);
 /* 1: the game the invite's host advertises through the tunnel, written to
 advertisement; 0: not advertised yet; -1: not an invite */
-long network_game_client_invite_host_advertisement(
+int32_t network_game_client_invite_host_advertisement(
 	char const *invite,
 	struct network_invite_advertisement *advertisement);
 /* the roster preview of the game under way the invite's host advertises,
@@ -118,15 +119,15 @@ address (first byte highest), joined as the system link list joins it once
 its advertisement is heard, else, with direct, the host at that address and
 port without it; TRUE once the join is under way */
 boolean network_game_client_join_address(
-	unsigned long address,
+	uint32_t address,
 	word port,
 	boolean direct);
 /* ... whether that host's advertisement was heard */
 boolean network_game_client_address_advertised(
-	unsigned long address);
+	uint32_t address);
 /* ... the system link search also sent there (address 0: nowhere) */
 void network_game_client_search_address(
-	unsigned long address,
+	uint32_t address,
 	word port);
 /* ... where the advertisement about to be taken came from */
 void network_game_client_note_advertisement_source(
@@ -186,7 +187,7 @@ void network_game_client_new_advertised_game(
 void network_game_client_ponged(
 	struct network_game_client *client,
 	struct transport_address *source_address,
-	long timestamp);
+	int32_t timestamp);
 void network_game_client_accepted_into_game(
 	struct network_game_client *client,
 	struct transport_address *source_address,
@@ -214,7 +215,7 @@ boolean network_game_client_add_player_to_game(
 boolean network_game_client_remove_player(
 	struct network_game_client *client,
 	struct network_player *player,
-	long reason);
+	int32_t reason);
 boolean network_game_client_update_local_player_data(
 	struct network_game_client *client,
 	struct network_player *player);
@@ -242,18 +243,18 @@ struct network_game *network_game_client_get_game(
 	struct network_game_client *client);
 boolean network_game_client_server_has_started_game(
 	struct network_game_client *client);
-long network_game_client_get_next_update_number(
+int32_t network_game_client_get_next_update_number(
 	struct network_game_client *client);
-long unstrip_player_index(
-	long player_index);
+int32_t unstrip_player_index(
+	int32_t player_index);
 /* port: whether a host's map name (ending within size bytes) is one the
 game takes: any map file name Halo PC takes, no path out of the maps folder */
 boolean network_game_client_map_name_is_valid(
 	char const *map_name,
-	long size);
+	int32_t size);
 /* port: while this machine plays in a host's game, milliseconds since the
 host was last heard; NONE otherwise (the ping meter, latency_meter.c) */
-long network_game_client_silent_milliseconds(
+int32_t network_game_client_silent_milliseconds(
 	void);
 
 /* ---------- globals */
@@ -261,7 +262,7 @@ long network_game_client_silent_milliseconds(
 extern boolean allow_out_of_sync;
 /* the host's game time when it told this client to start a game in progress,
 16 bits of it (network_client_message_handler.c sets it) */
-extern long network_game_client_late_join_time;
+extern int32_t network_game_client_late_join_time;
 extern boolean network_game_client_dont_use_directly_in_use;
 extern struct network_game_client network_game_client_dont_use_directly;
 

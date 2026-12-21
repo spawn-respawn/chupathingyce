@@ -171,23 +171,23 @@ enum
 
 struct object_render_data
 {
-	long object_index;
+	int32_t object_index;
 	struct render_lighting *lighting;
 	boolean shadow;
 	boolean no_planar_fog;
 	word pad;
 	real_matrix4x3 shadow_matrix;
 	real shadow_bounding_radius;
-	long unused44;
+	int32_t unused44;
 };
 
 struct object_render_state
 {
 	struct datum_header header;
-	long object_index;
-	long refresh_frame_index;
-	long render_scene_index;
-	long render_frame_index;
+	int32_t object_index;
+	int32_t refresh_frame_index;
+	int32_t render_scene_index;
+	int32_t render_frame_index;
 	struct render_lighting lighting;
 	struct render_lighting desired_lighting;
 	real level_of_detail_pixels;
@@ -197,7 +197,7 @@ struct render_object_globals
 {
 	short rendered_object_count;
 	word pad;
-	long rendered_object_indices[MAXIMUM_RENDERED_OBJECTS];
+	int32_t rendered_object_indices[MAXIMUM_RENDERED_OBJECTS];
 };
 
 #ifndef HALO_64BIT
@@ -211,27 +211,27 @@ typedef char object_render_state_size_assert[
 #ifndef HALO_XBOX_CONSOLE
 /* the native builds render up to MAXIMUM_RENDERED_OBJECTS (objects.h) */
 typedef char render_object_globals_size_assert[
-	sizeof(struct render_object_globals) == 4 + MAXIMUM_RENDERED_OBJECTS * sizeof(long) ? 1 : -1];
+	sizeof(struct render_object_globals) == 4 + MAXIMUM_RENDERED_OBJECTS * sizeof(int32_t) ? 1 : -1];
 #else
 typedef char render_object_globals_size_assert[
-	sizeof(struct render_object_globals) == 0x404 ? 1 : -1]; HALO2(real const *h2_vehicle_render_values(long object_index, real const *values);)
+	sizeof(struct render_object_globals) == 0x404 ? 1 : -1]; HALO2(real const *h2_vehicle_render_values(int32_t object_index, real const *values);)
 #endif
 
 /* ---------- prototypes */
 
 static boolean object_is_first_person_camera(
-	long object_index);
+	int32_t object_index);
 static void find_rendered_objects(
 	void);
 static real object_get_level_of_detail_pixels(
-	long object_index);
+	int32_t object_index);
 /* port: whether this modifier shader's error is the first said for it */
 static boolean render_object_invalid_modifier_first(
-	long shader_index);
+	int32_t shader_index);
 static void render_object_list(
 	struct object_render_data *data,
 	struct render_model_effect const *parent_model_effect,
-	long object_index);
+	int32_t object_index);
 static void interpolate_real_rgb_color(
 	union real_rgb_color *color,
 	union real_rgb_color const *desired_color,
@@ -255,12 +255,12 @@ static void shadow_volume_plane_pair(
 static void render_object_shadow_end(
 	struct object_render_data *data);
 static void object_render_state_refresh(
-	long render_state_index,
-	long object_index,
+	int32_t render_state_index,
+	int32_t object_index,
 	real level_of_detail_pixels,
 	boolean rebuild);
-static long object_get_cached_render_state(
-	long object_index,
+static int32_t object_get_cached_render_state(
+	int32_t object_index,
 	real level_of_detail_pixels);
 static void render_object(
 	struct object_render_data *data);
@@ -268,20 +268,20 @@ static void process_rendered_objects(
 	struct object_render_data *data);
 
 short structure_visibility_find_objects(
-	long *object_indices,
+	int32_t *object_indices,
 	short maximum_object_count,
-	long (*get_first_object_function)(long *reference_index, short cluster_index),
-	long (*get_next_object_function)(long *reference_index),
-	void (*get_bounding_sphere_function)(long object_index, real_point3d *center, real *radius),
-	boolean (*unmarked_function)(long object_index),
-	boolean (*mark_function)(long object_index));
+	int32_t (*get_first_object_function)(int32_t *reference_index, short cluster_index),
+	int32_t (*get_next_object_function)(int32_t *reference_index),
+	void (*get_bounding_sphere_function)(int32_t object_index, real_point3d *center, real *radius),
+	boolean (*unmarked_function)(int32_t object_index),
+	boolean (*mark_function)(int32_t object_index));
 
 extern boolean debug_objects;
 extern short debug_rasterizer_light_count;
 
 /* port_config.c's (port) */
 int config_boolean(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* ---------- globals */
 
@@ -315,9 +315,9 @@ without teams, every player's biped but the viewer's own is drawn in red
 (its first change color, the player's color). Only the drawing: the game's
 colors are left alone */
 static real_rgb_color const *render_object_change_colors(
-	long object_index)
+	int32_t object_index)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean simple_colors = FALSE;
 	static real_rgb_color shown[NUMBER_OF_OBJECT_CHANGE_COLORS];
 	real_rgb_color const *colors = object_get_change_colors(object_index);
@@ -385,11 +385,11 @@ void render_objects_dispose(
 }
 
 struct render_lighting *object_get_cached_render_lighting(
-	long object_index,
+	int32_t object_index,
 	real level_of_detail_pixels)
 {
 	static struct render_lighting lighting_storage;
-	long render_state_index = object_get_cached_render_state(
+	int32_t render_state_index = object_get_cached_render_state(
 		object_index,
 		level_of_detail_pixels);
 
@@ -465,7 +465,7 @@ void render_object_shadows(
 
 		rasterizer_environment_shadows_begin();
 
-		data.shadow = TRUE; HALO2({ /* port: a Halo 2 level's view casts four objects' shadows at most (h2_shadows.h) */ extern void h2_shadows_view_begin(long const *object_indices, short object_count, real (*object_pixels)(long object_index), boolean (*object_is_first_person)(long object_index)); h2_shadows_view_begin(render_object_globals.rendered_object_indices, render_object_globals.rendered_object_count, object_get_level_of_detail_pixels, object_is_first_person_camera); })
+		data.shadow = TRUE; HALO2({ /* port: a Halo 2 level's view casts four objects' shadows at most (h2_shadows.h) */ extern void h2_shadows_view_begin(int32_t const *object_indices, short object_count, real (*object_pixels)(int32_t object_index), boolean (*object_is_first_person)(int32_t object_index)); h2_shadows_view_begin(render_object_globals.rendered_object_indices, render_object_globals.rendered_object_count, object_get_level_of_detail_pixels, object_is_first_person_camera); })
 		process_rendered_objects(&data);
 
 		rasterizer_environment_shadows_end();
@@ -479,9 +479,9 @@ void render_object_shadows(
 /* ---------- private code */
 
 static boolean object_is_first_person_camera(
-	long object_index)
+	int32_t object_index)
 {
-	long unit_index = (local_player_get_player_index(render.local_player_index) == NONE)
+	int32_t unit_index = (local_player_get_player_index(render.local_player_index) == NONE)
 		? NONE
 		: player_get(local_player_get_player_index(render.local_player_index))->unit_index;
 
@@ -513,7 +513,7 @@ static void find_rendered_objects(
 		cluster_get_next_noncollideable_object,
 		object_get_render_bounding_sphere,
 		object_unmarked_function,
-		object_mark_function); HALO2({ extern short h3_outside_objects_find(long *result, short maximum, boolean (*unmarked)(long object_index), boolean (*mark)(long object_index)); render_object_globals.rendered_object_count += h3_outside_objects_find(&render_object_globals.rendered_object_indices[render_object_globals.rendered_object_count], MAXIMUM_RENDERED_OBJECTS - render_object_globals.rendered_object_count, object_unmarked_function, object_mark_function); })
+		object_mark_function); HALO2({ extern short h3_outside_objects_find(int32_t *result, short maximum, boolean (*unmarked)(int32_t object_index), boolean (*mark)(int32_t object_index)); render_object_globals.rendered_object_count += h3_outside_objects_find(&render_object_globals.rendered_object_indices[render_object_globals.rendered_object_count], MAXIMUM_RENDERED_OBJECTS - render_object_globals.rendered_object_count, object_unmarked_function, object_mark_function); })
 
 #ifdef HALO_PORT_RAGDOLLS
 	/* port: the dead bodies' ragdolls, found in the clusters they lie in,
@@ -545,7 +545,7 @@ static void find_rendered_objects(
 
 			for (i = 0; i < render_object_globals.rendered_object_count; i++)
 			{
-				long object_index = render_object_globals.rendered_object_indices[i];
+				int32_t object_index = render_object_globals.rendered_object_indices[i];
 				struct object_datum *object = object_get(object_index);
 
 				if (!TEST_FLAG(_object_mask_scenery, object->object.type) ||
@@ -576,7 +576,7 @@ static void find_rendered_objects(
 
 			for (i = 0; i < render_object_globals.rendered_object_count; i++)
 			{
-				long object_index = render_object_globals.rendered_object_indices[i];
+				int32_t object_index = render_object_globals.rendered_object_indices[i];
 				struct object_datum *object = object_get(object_index);
 
 				if (object->object.first_child_object_index != NONE ||
@@ -598,7 +598,7 @@ static void find_rendered_objects(
 }
 
 static real object_get_level_of_detail_pixels(
-	long object_index)
+	int32_t object_index)
 {
 	real_point3d center;
 	real radius;
@@ -618,9 +618,9 @@ static real object_get_level_of_detail_pixels(
 said once: the first time, TRUE (a map's few; past the list's size, each is
 said again) */
 static boolean render_object_invalid_modifier_first(
-	long shader_index)
+	int32_t shader_index)
 {
-	static long said[32];
+	static int32_t said[32];
 	static short said_count = 0;
 	short index;
 
@@ -637,7 +637,7 @@ static boolean render_object_invalid_modifier_first(
 static void render_object_list(
 	struct object_render_data *data,
 	struct render_model_effect const *parent_model_effect,
-	long object_index)
+	int32_t object_index)
 {
 	while (object_index != NONE)
 	{
@@ -740,7 +740,7 @@ static void render_object_list(
 							model_effect.intensity = active_camouflage;
 							model_effect.parameter = super_amount;
 						}
-					} HALO2(if (object->object.shield_vitality > 1.f && TEST_FLAG(_object_mask_unit, object->object.type)) { extern long h2_bipeds_overshield_shader(long definition_index); extern void h2_bipeds_overshield_colour(float amount, float colour[3]); static real_rgb_color overshield_colors[32][4]; static real overshield_values[32][4]; static long overshield_slot = 0; long shader_index = h2_bipeds_overshield_shader(object->definition_index); if (shader_index != NONE) { long slot = overshield_slot++ & 31; float colour[3]; real camouflage = unit_get(object_index)->unit.active_camouflage; h2_bipeds_overshield_colour((object->object.shield_vitality - 1.f) * 0.5f, colour); overshield_colors[slot][0].red = colour[0]; overshield_colors[slot][0].green = colour[1]; overshield_colors[slot][0].blue = colour[2]; overshield_values[slot][0] = PIN(1.f - camouflage + 0.25f, 0.f, 1.f); overshield_values[slot][1] = overshield_values[slot][2] = overshield_values[slot][3] = 0.f; model_effect.modifier_shader = shader_definition_get(shader_index); model_effect.modifier_animation.colors = overshield_colors[slot]; model_effect.modifier_animation.values = overshield_values[slot]; } }) HALO2(if (model_effect.modifier_shader && TEST_FLAG(_object_mask_unit, object->object.type)) { extern boolean h3_gameplay_shield_look(void const *, real, long, real const *, real *, real *); static real_rgb_color shield_colors[32][4]; static real shield_values[32][4]; static long shield_slot = 0; long slot = shield_slot & 31; if (h3_gameplay_shield_look(model_effect.modifier_shader, object->object.shield_vitality, object->object.shield_damage_decay_timer, (real const *)model_effect.modifier_animation.values, (real *)&shield_colors[slot][0], shield_values[slot])) { shield_slot++; model_effect.modifier_animation.colors = shield_colors[slot]; model_effect.modifier_animation.values = shield_values[slot]; } })
+					} HALO2(if (object->object.shield_vitality > 1.f && TEST_FLAG(_object_mask_unit, object->object.type)) { extern int32_t h2_bipeds_overshield_shader(int32_t definition_index); extern void h2_bipeds_overshield_colour(float amount, float colour[3]); static real_rgb_color overshield_colors[32][4]; static real overshield_values[32][4]; static int32_t overshield_slot = 0; int32_t shader_index = h2_bipeds_overshield_shader(object->definition_index); if (shader_index != NONE) { int32_t slot = overshield_slot++ & 31; float colour[3]; real camouflage = unit_get(object_index)->unit.active_camouflage; h2_bipeds_overshield_colour((object->object.shield_vitality - 1.f) * 0.5f, colour); overshield_colors[slot][0].red = colour[0]; overshield_colors[slot][0].green = colour[1]; overshield_colors[slot][0].blue = colour[2]; overshield_values[slot][0] = PIN(1.f - camouflage + 0.25f, 0.f, 1.f); overshield_values[slot][1] = overshield_values[slot][2] = overshield_values[slot][3] = 0.f; model_effect.modifier_shader = shader_definition_get(shader_index); model_effect.modifier_animation.colors = overshield_colors[slot]; model_effect.modifier_animation.values = overshield_values[slot]; } }) HALO2(if (model_effect.modifier_shader && TEST_FLAG(_object_mask_unit, object->object.type)) { extern boolean h3_gameplay_shield_look(void const *, real, int32_t, real const *, real *, real *); static real_rgb_color shield_colors[32][4]; static real shield_values[32][4]; static int32_t shield_slot = 0; int32_t slot = shield_slot & 31; if (h3_gameplay_shield_look(model_effect.modifier_shader, object->object.shield_vitality, object->object.shield_damage_decay_timer, (real const *)model_effect.modifier_animation.values, (real *)&shield_colors[slot][0], shield_values[slot])) { shield_slot++; model_effect.modifier_animation.colors = shield_colors[slot]; model_effect.modifier_animation.values = shield_values[slot]; } })
 
 					if (TEST_FLAG(
 						definition->object.flags,
@@ -792,7 +792,7 @@ static void render_object_list(
 					render_model(
 						definition->object.model.index,
 						level_of_detail_pixels,
-						HALO2_ELSE(__extension__ ({ real_matrix4x3 *h3_held_weapon_drawn(long, real_matrix4x3 *); h3_held_weapon_drawn(object_index, object_get_node_matrices(object_index)); }), object_get_node_matrices(object_index)),
+						HALO2_ELSE(__extension__ ({ real_matrix4x3 *h3_held_weapon_drawn(int32_t, real_matrix4x3 *); h3_held_weapon_drawn(object_index, object_get_node_matrices(object_index)); }), object_get_node_matrices(object_index)),
 						object_get_region_permutations(object_index, &region_count),
 						render_object_change_colors(object_index),
 						object_get_function_values(object_index),
@@ -814,7 +814,7 @@ static void render_object_list(
 					render_model(
 						definition->object.model.index,
 						level_of_detail_pixels * 0.3f,
-						HALO2_ELSE(__extension__ ({ real_matrix4x3 *h3_held_weapon_drawn(long, real_matrix4x3 *); h3_held_weapon_drawn(object_index, object_get_node_matrices(object_index)); }), object_get_node_matrices(object_index)),
+						HALO2_ELSE(__extension__ ({ real_matrix4x3 *h3_held_weapon_drawn(int32_t, real_matrix4x3 *); h3_held_weapon_drawn(object_index, object_get_node_matrices(object_index)); }), object_get_node_matrices(object_index)),
 						object_get_region_permutations(object_index, &region_count),
 						render_object_change_colors(object_index),
 						object_get_function_values(object_index),
@@ -1077,24 +1077,24 @@ static void render_object_shadow_end(
 }
 
 static void object_render_state_refresh(
-	long render_state_index,
-	long object_index,
+	int32_t render_state_index,
+	int32_t object_index,
 	real level_of_detail_pixels,
 	boolean rebuild)
 {
 	struct object_render_state *state = object_render_state_get(render_state_index);
-	long scene_age = render.scene_index - state->render_scene_index;
-	long render_age = render.frame_index - state->render_frame_index;
+	int32_t scene_age = render.scene_index - state->render_scene_index;
+	int32_t render_age = render.frame_index - state->render_frame_index;
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 	/* The native builds draw several frames per tick
 	(port/linux/game/render_interpolation.c), and a refresh moves the lighting
 	a fixed step toward its target: refresh at the intervals in ticks the
 	Xbox refreshed at in frames, so lighting changes as fast as it did. */
-	long refresh_age = game_time_get() - state->refresh_frame_index;
+	int32_t refresh_age = game_time_get() - state->refresh_frame_index;
 #else
-	long refresh_age = render.frame_index - state->refresh_frame_index;
+	int32_t refresh_age = render.frame_index - state->refresh_frame_index;
 #endif
-	boolean refresh = FALSE; HALO2({ extern boolean h2_scripts_object_cinematic_lit(long object_index); if (h2_scripts_object_cinematic_lit(object_index)) rebuild = TRUE; } static long refresh_divisor = -1; static unsigned long settings_seen; extern volatile unsigned long halo_settings_generation; if (refresh_divisor < 0 || settings_seen != halo_settings_generation) { settings_seen = halo_settings_generation; const char *setting = getenv("HALO_LIGHTING_REFRESH_DIVISOR"); refresh_divisor = setting && atoi(setting) > 1 ? atoi(setting) : 1; })
+	boolean refresh = FALSE; HALO2({ extern boolean h2_scripts_object_cinematic_lit(int32_t object_index); if (h2_scripts_object_cinematic_lit(object_index)) rebuild = TRUE; } static int32_t refresh_divisor = -1; static uint32_t settings_seen; extern volatile uint32_t halo_settings_generation; if (refresh_divisor < 0 || settings_seen != halo_settings_generation) { settings_seen = halo_settings_generation; const char *setting = getenv("HALO_LIGHTING_REFRESH_DIVISOR"); refresh_divisor = setting && atoi(setting) > 1 ? atoi(setting) : 1; })
 
 	if (refresh_age < 0 || scene_age < 0)
 	{
@@ -1246,12 +1246,12 @@ static void object_render_state_refresh(
 	return;
 }
 
-static long object_get_cached_render_state(
-	long object_index,
+static int32_t object_get_cached_render_state(
+	int32_t object_index,
 	real level_of_detail_pixels)
 {
 	struct object_datum *object = object_get(object_index);
-	long render_state_index = NONE;
+	int32_t render_state_index = NONE;
 
 	if (object->object.cached_render_state_index != NONE &&
 		object_render_state_get(object->object.cached_render_state_index)->object_index ==
@@ -1266,7 +1266,7 @@ static long object_get_cached_render_state(
 		if (render_state_index == NONE)
 		{
 			real oldest_age = REAL_MIN;
-			long index;
+			int32_t index;
 
 			for (index = data_next_index(cached_object_render_states, NONE);
 				index != NONE;
@@ -1358,7 +1358,7 @@ static void render_object(
 				size_fraction = PIN(size_fraction, 0.f, 1.f);
 				darkness_fraction = PIN(darkness_fraction, 0.f, 1.f);
 
-				HALO2({ /* port: its place among a Halo 2 view's four shadows and its distance's fade (h2_shadows.h) */ extern float h2_shadows_view_alpha(long object_index); size_fraction *= h2_shadows_view_alpha(data->object_index); if (size_fraction <= 0.0f) return; })
+				HALO2({ /* port: its place among a Halo 2 view's four shadows and its distance's fade (h2_shadows.h) */ extern float h2_shadows_view_alpha(int32_t object_index); size_fraction *= h2_shadows_view_alpha(data->object_index); if (size_fraction <= 0.0f) return; })
 				if (render_object_shadow_begin(data, darkness_fraction * size_fraction))
 				{
 					render_object_list(data, NULL, data->object_index);
@@ -1451,7 +1451,7 @@ held weapon - alike), else by the object's own lighting at its place */
 #include "rasterizer/xbox/rasterizer_xbox.h"
 
 void render_object_alone(
-	long object_index,
+	int32_t object_index,
 	struct render_camera const *camera,
 	struct render_lighting const *lighting)
 {

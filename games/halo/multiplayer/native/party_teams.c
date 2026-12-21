@@ -72,12 +72,12 @@ static struct
 	boolean set;
 	boolean keep;
 	/* the lobby's players and parties at the last arrangement */
-	unsigned long lobby_signature;
+	uint32_t lobby_signature;
 	/* a game's players who have spawned (by absolute index), and the game
 	they are of */
 	boolean in_game;
 	boolean spawned[PARTY_TEAMS_PLAYERS];
-	unsigned long last_look;
+	uint32_t last_look;
 } party_teams;
 
 void party_teams_host_set(boolean keep)
@@ -132,7 +132,7 @@ static void machine_parties(int *parties)
 	}
 }
 
-static int party_of(int const *parties, long machine_index)
+static int party_of(int const *parties, int32_t machine_index)
 {
 	return machine_index >= 0 && machine_index < DELTA_PEER_MAXIMUM_MACHINES ? parties[machine_index] : -1;
 }
@@ -145,10 +145,10 @@ static boolean team_game(struct network_game const *game)
 boolean party_teams_pregame(struct network_game *game)
 {
 	struct party_teams_player players[PARTY_TEAMS_PLAYERS];
-	long list[PARTY_TEAMS_PLAYERS];
+	int32_t list[PARTY_TEAMS_PLAYERS];
 	int parties[DELTA_PEER_MAXIMUM_MACHINES];
 	struct party_teams_change change;
-	unsigned long signature = 2166136261UL;
+	uint32_t signature = 2166136261UL;
 	int count = 0, changes = 0, index;
 
 	if (!global_network_game_server_get() || !team_game(game) || !party_teams_host_on())
@@ -164,8 +164,8 @@ boolean party_teams_pregame(struct network_game *game)
 		players[count].team = player->team_index;
 		players[count].party = party_of(parties, player->machine_index);
 		players[count].movable = TRUE;
-		signature = (signature ^ (unsigned long)(index * 131 + player->machine_index)) * 16777619UL;
-		signature = (signature ^ (unsigned long)(players[count].party + 1)) * 16777619UL;
+		signature = (signature ^ (uint32_t)(index * 131 + player->machine_index)) * 16777619UL;
+		signature = (signature ^ (uint32_t)(players[count].party + 1)) * 16777619UL;
 		count++;
 	}
 	/* (only when the lobby's players or parties changed: a player's own
@@ -187,14 +187,14 @@ boolean party_teams_pregame(struct network_game *game)
 void party_teams_update(void)
 {
 	struct party_teams_player players[PARTY_TEAMS_PLAYERS];
-	long indexes[PARTY_TEAMS_PLAYERS];
+	int32_t indexes[PARTY_TEAMS_PLAYERS];
 	int parties[DELTA_PEER_MAXIMUM_MACHINES];
 	struct party_teams_change change;
 	struct network_game_server *server = global_network_game_server_get();
 	struct data_iterator iterator;
 	struct player_datum *player;
 	boolean in_game = game_engine_running() && player_data != NULL && server != NULL;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int count = 0, changes = 0;
 
 	/* (a game's players are its own; a new lobby arranges afresh) */
@@ -211,7 +211,7 @@ void party_teams_update(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (absolute >= 0 && absolute < PARTY_TEAMS_PLAYERS && player->unit_index != NONE)
 			party_teams.spawned[absolute] = TRUE;
@@ -226,7 +226,7 @@ void party_teams_update(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL && count < PARTY_TEAMS_PLAYERS)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (player->quit_out_of_game)
 			continue;

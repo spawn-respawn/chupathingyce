@@ -63,19 +63,19 @@ or they can't be read */
 static boolean opensauce_session_map_header(
 	char const *map_name,
 	unsigned char *header,
-	unsigned long size)
+	uint32_t size)
 {
 	char file[64], path[384];
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 	short family;
 	HANDLE handle;
 	boolean read;
 
 	if (!map_name || !map_name[0])
 		return FALSE;
-	family = map_family_parse(map_name, file, (long)sizeof(file));
+	family = map_family_parse(map_name, file, (int32_t)sizeof(file));
 	if (family == _map_family_xbox || family == _map_family_pack || !file[0] ||
-		!map_family_find(family, file, path, (long)sizeof(path)))
+		!map_family_find(family, file, path, (int32_t)sizeof(path)))
 	{
 		return FALSE;
 	}
@@ -165,7 +165,7 @@ int opensauce_maps_join_refusal(
 	another map's file, keeps the game's own words) */
 	if (!opensauce_session_map_flags(map_name, &flags, &multiplayer) || !flags)
 		return 0;
-	map_family_parse(map_name, file, (long)sizeof(file));
+	map_family_parse(map_name, file, (int32_t)sizeof(file));
 	snprintf(text, (size_t)size, "You need this exact version of %.63s.", file[0] ? file : map_name);
 	return 1;
 }
@@ -213,7 +213,7 @@ void opensauce_maps_session_now(
 	else if (client)
 	{
 		struct transport_address host;
-		unsigned long address;
+		uint32_t address;
 
 		memset(&host, 0, sizeof(host));
 		network_game_client_get_remote_server_address(client, &host);

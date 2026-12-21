@@ -996,8 +996,8 @@ extern boolean debug_fog_planes;
 extern boolean debug_inactive_objects;
 extern boolean debug_input;
 extern short debug_input_target;
-extern long debug_leaf_index;
-extern long debug_leaf_portal_index;
+extern int32_t debug_leaf_index;
+extern int32_t debug_leaf_portal_index;
 extern boolean debug_leaf_portals;
 extern boolean debug_lights;
 extern boolean debug_looping_sound;
@@ -1039,13 +1039,13 @@ extern boolean director_camera_switch_fast;
 extern boolean effects_corpse_nonviolent;
 extern boolean find_all_fucked_up_shit;
 extern short global_screenshot_count;
-extern long hs_model_animation_bullshit[4];
+extern int32_t hs_model_animation_bullshit[4];
 extern boolean hs_model_animation_compression_enabled;
-extern long hs_model_animation_data_compressed_size;
-extern long hs_model_animation_data_compression_savings_in_bytes;
-extern long hs_model_animation_data_compression_savings_in_bytes_at_import;
+extern int32_t hs_model_animation_data_compressed_size;
+extern int32_t hs_model_animation_data_compression_savings_in_bytes;
+extern int32_t hs_model_animation_data_compression_savings_in_bytes_at_import;
 extern real hs_model_animation_data_compression_savings_in_percent;
-extern long hs_model_animation_data_uncompressed_size;
+extern int32_t hs_model_animation_data_uncompressed_size;
 extern boolean loud_dialog_hack;
 extern real object_light_ambient_base;
 extern real object_light_ambient_scale;
@@ -1994,7 +1994,7 @@ static struct hs_external_global_definition sv_public_definition = {
 static short sv_tk_ban;
 static struct hs_external_global_definition sv_tk_ban_definition = {
 	"sv_tk_ban", _hs_type_short_integer, 0, &sv_tk_ban };
-static long sv_mapcycle_timeout;
+static int32_t sv_mapcycle_timeout;
 static struct hs_external_global_definition sv_mapcycle_timeout_definition = {
 	"sv_mapcycle_timeout", _hs_type_long_integer, 0, &sv_mapcycle_timeout };
 static short rasterizer_effects_level;

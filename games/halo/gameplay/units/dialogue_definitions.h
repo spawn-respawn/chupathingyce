@@ -40,7 +40,7 @@ short dialogue_get_vocalization_type_by_name(
 /* ---------- prototypes/UNIT_DIALOGUE.C */
 
 void unit_dialogue_determine_variant(
-	long unit_index);
+	int32_t unit_index);
 
 /* ---------- globals */
 

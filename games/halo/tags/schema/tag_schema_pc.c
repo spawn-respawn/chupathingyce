@@ -156,7 +156,7 @@ static struct tag_schema_group const *const tag_schema_pc_group_lists[] =
 
 /* (a gbxmodel is where a model is asked for: the port makes it one as the
 map loads, ce_models.c) */
-static unsigned long const tag_schema_pc_group_aliases[][2] =
+static uint32_t const tag_schema_pc_group_aliases[][2] =
 {
 	{ 'mode', 'mod2' },
 	{ 0, 0 }

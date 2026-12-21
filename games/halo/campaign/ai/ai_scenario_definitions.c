@@ -60,12 +60,12 @@ char const *global_ai_default_state_names[12] =
 
 /* ---------- public code */
 
-long scenario_get_encounter_by_name(
+int32_t scenario_get_encounter_by_name(
 	struct scenario *scenario,
 	char const *name)
 {
-	long encounter_index;
-	long result;
+	int32_t encounter_index;
+	int32_t result;
 
 	result = NONE;
 	for (encounter_index = 0; encounter_index < scenario->ai_encounters.count; encounter_index++)
@@ -86,12 +86,12 @@ long scenario_get_encounter_by_name(
 	return result;
 }
 
-long encounter_definition_get_squad_by_name(
+int32_t encounter_definition_get_squad_by_name(
 	struct encounter_definition *encounter,
 	char const *name)
 {
-	long result;
-	long squad_index;
+	int32_t result;
+	int32_t squad_index;
 
 	result = NONE;
 	for (squad_index = 0; squad_index < encounter->squads.count; squad_index++)
@@ -112,12 +112,12 @@ long encounter_definition_get_squad_by_name(
 	return result;
 }
 
-long encounter_definition_get_platoon_by_name(
+int32_t encounter_definition_get_platoon_by_name(
 	struct encounter_definition *encounter,
 	char const *name)
 {
-	long platoon_index;
-	long result;
+	int32_t platoon_index;
+	int32_t result;
 
 	result = NONE;
 	for (platoon_index = 0; platoon_index < encounter->platoons.count; platoon_index++)
@@ -143,7 +143,7 @@ short choose_random_array_element(
 	short element_size,
 	short element_count,
 	short weight_offset,
-	unsigned long const *excluded_elements)
+	uint32_t const *excluded_elements)
 {
 	byte const *weight;
 	short element_index;

@@ -72,9 +72,9 @@ enum
 /* (a field added to nv2a_pixel_shader_key needs a slot here: the key's last
 field is opensauce_lightmap, with no more than padding after it) */
 typedef char pixel_key_slots_assert[sizeof(struct nv2a_pixel_shader_key) -
-	offsetof(struct nv2a_pixel_shader_key, opensauce_lightmap) <= sizeof(unsigned long) ? 1 : -1];
+	offsetof(struct nv2a_pixel_shader_key, opensauce_lightmap) <= sizeof(uint32_t) ? 1 : -1];
 
-static unsigned char *slot_byte(struct nv2a_pixel_shader_key *key, unsigned long slot)
+static unsigned char *slot_byte(struct nv2a_pixel_shader_key *key, uint32_t slot)
 {
 	if (slot >= _slot_sampler_type && slot < _slot_sampler_type + 4)
 		return &key->sampler_type[slot - _slot_sampler_type];
@@ -101,21 +101,21 @@ static unsigned char *slot_byte(struct nv2a_pixel_shader_key *key, unsigned long
 	return NULL;
 }
 
-static unsigned long slot_get(const struct nv2a_pixel_shader_key *key, unsigned long slot)
+static uint32_t slot_get(const struct nv2a_pixel_shader_key *key, uint32_t slot)
 {
 	const unsigned char *byte;
 
 	if (slot < D3DRS_PS_MAX)
-		return (unsigned long)key->combiner_state[slot];
+		return (uint32_t)key->combiner_state[slot];
 	if (slot == _slot_texture_modes)
-		return (unsigned long)key->texture_modes;
+		return (uint32_t)key->texture_modes;
 	if (slot == _slot_alpha_test_function)
 		return key->alpha_test_function;
 	byte = slot_byte((struct nv2a_pixel_shader_key *)key, slot);
 	return byte ? *byte : 0;
 }
 
-static void slot_set(struct nv2a_pixel_shader_key *key, unsigned long slot, unsigned long value)
+static void slot_set(struct nv2a_pixel_shader_key *key, uint32_t slot, uint32_t value)
 {
 	unsigned char *byte;
 
@@ -131,15 +131,15 @@ static void slot_set(struct nv2a_pixel_shader_key *key, unsigned long slot, unsi
 
 /* ---------- hashes */
 
-unsigned long long xgpu_vertex_code_hash(const DWORD *words, unsigned long count)
+unsigned long long xgpu_vertex_code_hash(const DWORD *words, uint32_t count)
 {
 	unsigned long long hash = 14695981039346656037ULL;
-	unsigned long index;
+	uint32_t index;
 	int shift;
 
 	for (index = 0; index < count; index++)
 	{
-		unsigned long word = (unsigned long)words[index] & 0xffffffffUL;
+		uint32_t word = (uint32_t)words[index] & 0xffffffffUL;
 
 		for (shift = 0; shift < 32; shift += 8)
 			hash = (hash ^ ((word >> shift) & 0xff)) * 1099511628211ULL;
@@ -148,11 +148,11 @@ unsigned long long xgpu_vertex_code_hash(const DWORD *words, unsigned long count
 }
 
 /* (of a key in this machine's layout: the writer's, never written) */
-static unsigned long long bytes_hash(const void *data, unsigned long size)
+static unsigned long long bytes_hash(const void *data, uint32_t size)
 {
 	const unsigned char *bytes = data;
 	unsigned long long hash = 14695981039346656037ULL;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < size; index++)
 		hash = (hash ^ bytes[index]) * 1099511628211ULL;
@@ -165,12 +165,12 @@ struct pixel_numbers
 {
 	struct nv2a_pixel_shader_key *keys;
 	BOOL *given;
-	unsigned long count;
+	uint32_t count;
 };
 
-static BOOL numbers_grow(struct pixel_numbers *numbers, unsigned long number)
+static BOOL numbers_grow(struct pixel_numbers *numbers, uint32_t number)
 {
-	unsigned long count = numbers->count ? numbers->count : 256;
+	uint32_t count = numbers->count ? numbers->count : 256;
 	struct nv2a_pixel_shader_key *keys;
 	BOOL *given;
 
@@ -197,7 +197,7 @@ static BOOL pipeline_list_add(struct xgpu_pipeline_key_list *list, const struct 
 {
 	if (list->count == list->capacity)
 	{
-		unsigned long capacity = list->capacity ? list->capacity * 2 : 256;
+		uint32_t capacity = list->capacity ? list->capacity * 2 : 256;
 		struct xgpu_pipeline_key *keys = realloc(list->keys, capacity * sizeof(*keys));
 
 		if (!keys)
@@ -213,7 +213,7 @@ static BOOL list_add(struct xgpu_shader_key_list *list, const struct xgpu_progra
 {
 	if (list->count == list->capacity)
 	{
-		unsigned long capacity = list->capacity ? list->capacity * 2 : 256;
+		uint32_t capacity = list->capacity ? list->capacity * 2 : 256;
 		struct xgpu_program_key *keys = realloc(list->keys, capacity * sizeof(*keys));
 
 		if (!keys)
@@ -298,14 +298,14 @@ static BOOL read_program_key(const char **cursor, const char *line_end, const st
 		return FALSE;
 	memset(key, 0, sizeof(*key));
 	key->vertex_code = code;
-	key->flags = (unsigned long)flags;
-	key->packed_mask = (unsigned long)packed;
+	key->flags = (uint32_t)flags;
+	key->packed_mask = (uint32_t)packed;
 	key->pixel = numbers->keys[number];
 	return TRUE;
 }
 
 /* the keys (list) or the pipelines (pipelines) of a list's text */
-static BOOL parse(const char *text, unsigned long size, const char *map, struct xgpu_shader_key_list *list,
+static BOOL parse(const char *text, uint32_t size, const char *map, struct xgpu_shader_key_list *list,
 	struct xgpu_pipeline_key_list *pipelines)
 {
 	const char *at = text, *end = text + size;
@@ -341,7 +341,7 @@ static BOOL parse(const char *text, unsigned long size, const char *map, struct 
 			cursor++;
 			/* (checked before any narrowing: unsigned long is 32 bits on 64-bit Windows) */
 			if (read_number(&cursor, line_end, 10, &number) && number < PIXEL_NUMBER_LIMIT &&
-				numbers_grow(&numbers, (unsigned long)number))
+				numbers_grow(&numbers, (uint32_t)number))
 			{
 				struct nv2a_pixel_shader_key *key = &numbers.keys[number];
 
@@ -354,7 +354,7 @@ static BOOL parse(const char *text, unsigned long size, const char *map, struct 
 						break;
 					if (value <= 0xffffffffULL &&
 						(slot < D3DRS_PS_MAX || (slot >= _slot_texture_modes && slot <= _slot_last)))
-						slot_set(key, (unsigned long)slot, (unsigned long)value);
+						slot_set(key, (uint32_t)slot, (uint32_t)value);
 				}
 			}
 		}
@@ -379,7 +379,7 @@ static BOOL parse(const char *text, unsigned long size, const char *map, struct 
 			{
 				key.state = state;
 				key.stencil = stencil;
-				key.target = (unsigned long)target;
+				key.target = (uint32_t)target;
 				if (!pipeline_list_add(pipelines, &key))
 					break;
 			}
@@ -391,12 +391,12 @@ static BOOL parse(const char *text, unsigned long size, const char *map, struct 
 	return TRUE;
 }
 
-BOOL xgpu_shader_keys_parse(const char *text, unsigned long size, const char *map, struct xgpu_shader_key_list *list)
+BOOL xgpu_shader_keys_parse(const char *text, uint32_t size, const char *map, struct xgpu_shader_key_list *list)
 {
 	return parse(text, size, map, list, NULL);
 }
 
-BOOL xgpu_pipeline_keys_parse(const char *text, unsigned long size, const char *map, struct xgpu_pipeline_key_list *list)
+BOOL xgpu_pipeline_keys_parse(const char *text, uint32_t size, const char *map, struct xgpu_pipeline_key_list *list)
 {
 	return parse(text, size, map, NULL, list);
 }
@@ -420,18 +420,18 @@ struct writer_entry
 	struct writer_entry *next;
 	unsigned long long hash;
 	/* a pixel key's number, or for a key -1 */
-	long number;
+	int32_t number;
 	struct xgpu_program_key key;
 	/* a pipeline's (writer->pipelines) */
 	unsigned long long state, stencil;
-	unsigned long target;
+	uint32_t target;
 };
 
 struct xgpu_shader_key_writer
 {
 	FILE *file;
 	struct writer_entry *pixels[WRITER_BUCKETS], *keys[WRITER_BUCKETS], *pipelines[WRITER_BUCKETS];
-	unsigned long next_number;
+	uint32_t next_number;
 	BOOL dirty;
 };
 
@@ -462,7 +462,7 @@ static struct writer_entry *key_find(struct xgpu_shader_key_writer *writer, cons
 }
 
 static struct writer_entry *entry_add(struct writer_entry **buckets, const struct xgpu_program_key *key,
-	unsigned long long hash, long number)
+	unsigned long long hash, int32_t number)
 {
 	struct writer_entry *entry = calloc(1, sizeof(*entry));
 
@@ -479,7 +479,7 @@ static struct writer_entry *entry_add(struct writer_entry **buckets, const struc
 /* (a copy of key with its padding 0, so that equal keys hash alike) */
 static void key_copy(struct xgpu_program_key *to, const struct xgpu_program_key *from)
 {
-	unsigned long slot;
+	uint32_t slot;
 
 	memset(to, 0, sizeof(*to));
 	to->vertex_code = from->vertex_code;
@@ -499,24 +499,24 @@ static struct writer_entry *write_pixel(struct xgpu_shader_key_writer *writer, c
 {
 	unsigned long long pixel_hash = bytes_hash(&key->pixel, sizeof(key->pixel));
 	struct writer_entry *pixel = pixel_find(writer, &key->pixel, pixel_hash);
-	unsigned long slot;
+	uint32_t slot;
 
 	if (!pixel)
 	{
-		pixel = entry_add(writer->pixels, key, pixel_hash, (long)writer->next_number++);
+		pixel = entry_add(writer->pixels, key, pixel_hash, (int32_t)writer->next_number++);
 		if (!pixel)
 			return NULL;
 		if (to_file)
 		{
-			fprintf(writer->file, "p %ld", pixel->number);
+			fprintf(writer->file, "p %d", pixel->number);
 			for (slot = 0; slot <= _slot_last; slot++)
 			{
-				unsigned long value;
+				uint32_t value;
 
 				if (slot >= D3DRS_PS_MAX && slot < _slot_texture_modes)
 					continue;
 				if ((value = slot_get(&key->pixel, slot)) != 0)
-					fprintf(writer->file, " %lu:%lx", slot, value);
+					fprintf(writer->file, " %u:%x", slot, value);
 			}
 			fputc('\n', writer->file);
 		}
@@ -531,7 +531,7 @@ static void write_key(struct xgpu_shader_key_writer *writer, const struct xgpu_p
 
 	if (pixel && to_file)
 	{
-		fprintf(writer->file, "k %016llx %lx %lx %ld\n", key->vertex_code, key->flags, key->packed_mask,
+		fprintf(writer->file, "k %016llx %x %x %d\n", key->vertex_code, key->flags, key->packed_mask,
 			pixel->number);
 		writer->dirty = TRUE;
 	}
@@ -582,7 +582,7 @@ struct xgpu_shader_key_writer *xgpu_shader_key_writer_open(const char *path)
 	struct xgpu_pipeline_key_list pipelines = { NULL, 0, 0 };
 	BOOL fresh = TRUE, unfinished = FALSE;
 	FILE *file;
-	unsigned long index;
+	uint32_t index;
 
 	if (!writer)
 		return NULL;
@@ -590,20 +590,20 @@ struct xgpu_shader_key_writer *xgpu_shader_key_writer_open(const char *path)
 	started again) */
 	if ((file = fopen(path, "rb")) != NULL)
 	{
-		long size;
+		int32_t size;
 		char *text = NULL;
 
 		if (fseek(file, 0, SEEK_END) == 0 && (size = ftell(file)) > 0 && size < KEYS_FILE_LIMIT &&
 			fseek(file, 0, SEEK_SET) == 0 && (text = malloc((size_t)size)) != NULL &&
 			fread(text, 1, (size_t)size, file) == (size_t)size)
 		{
-			unsigned long whole = (unsigned long)size;
+			uint32_t whole = (uint32_t)size;
 
 			/* (a line cut short, by a crash as it was written, is not read,
 			and the next starts on a line of its own) */
 			while (whole && text[whole - 1] != '\n')
 				whole--;
-			unfinished = whole != (unsigned long)size;
+			unfinished = whole != (uint32_t)size;
 			fresh = !whole || !xgpu_shader_keys_parse(text, whole, NULL, &list);
 			if (!fresh)
 				xgpu_pipeline_keys_parse(text, whole, NULL, &pipelines);
@@ -671,7 +671,7 @@ void xgpu_shader_key_writer_add_pipeline(struct xgpu_shader_key_writer *writer, 
 		return;
 	if (!(pixel = write_pixel(writer, &entry->key, TRUE)))
 		return;
-	fprintf(writer->file, "s %016llx %lx %lx %ld %llx %llx %lx\n", entry->key.vertex_code, entry->key.flags,
+	fprintf(writer->file, "s %016llx %x %x %d %llx %llx %x\n", entry->key.vertex_code, entry->key.flags,
 		entry->key.packed_mask, pixel->number, entry->state, entry->stencil, entry->target);
 	writer->dirty = TRUE;
 }
@@ -687,7 +687,7 @@ void xgpu_shader_key_writer_flush(struct xgpu_shader_key_writer *writer)
 
 void xgpu_shader_key_writer_close(struct xgpu_shader_key_writer *writer)
 {
-	unsigned long bucket;
+	uint32_t bucket;
 
 	if (!writer)
 		return;
@@ -717,13 +717,13 @@ void xgpu_shader_key_writer_close(struct xgpu_shader_key_writer *writer)
 
 /* (tools/embed_assets.py's: the list deflated, and its size inflated) */
 extern const unsigned int xgpu_shader_keys_stock_data[];
-extern const unsigned long xgpu_shader_keys_stock_data_size;
-extern const unsigned long xgpu_shader_keys_stock_text_size;
+extern const uint32_t xgpu_shader_keys_stock_data_size;
+extern const uint32_t xgpu_shader_keys_stock_text_size;
 
-const char *xgpu_shader_keys_stock(unsigned long *size)
+const char *xgpu_shader_keys_stock(uint32_t *size)
 {
 	static char *text;
-	static unsigned long text_size;
+	static uint32_t text_size;
 	static BOOL tried;
 
 	if (!tried)
@@ -737,7 +737,7 @@ const char *xgpu_shader_keys_stock(unsigned long *size)
 			if (uncompress((Bytef *)text, &inflated, (const Bytef *)xgpu_shader_keys_stock_data,
 				(uLong)xgpu_shader_keys_stock_data_size) == Z_OK && inflated == xgpu_shader_keys_stock_text_size)
 			{
-				text_size = (unsigned long)inflated;
+				text_size = (uint32_t)inflated;
 			}
 			else
 			{

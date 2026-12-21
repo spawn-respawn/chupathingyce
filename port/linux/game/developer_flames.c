@@ -85,14 +85,14 @@ root, where port/linux/include/stdio.h's fopen puts every path) */
 /* the platform layer's */
 void platform_log(char const *format, ...);
 int config_boolean(char const *name);
-long config_integer(char const *name);
-unsigned long system_milliseconds(void);
+int32_t config_integer(char const *name);
+uint32_t system_milliseconds(void);
 /* render_particles.c's */
 boolean local_player_is_first_person(short local_player_index);
 /* object_lights.c's (the Light effects' glows) */
-long light_port_glow_definition_get(void);
-long light_port_glow_new(long object_index, real_point3d const *position);
-boolean light_port_glow_set(long light_index, long object_index, real_rgb_color const *color, real radius);
+int32_t light_port_glow_definition_get(void);
+int32_t light_port_glow_new(int32_t object_index, real_point3d const *position);
+boolean light_port_glow_set(int32_t light_index, int32_t object_index, real_rgb_color const *color, real radius);
 
 void developer_flames_tags_loaded(void);
 void developer_flames_tags_unloaded(void);
@@ -176,10 +176,10 @@ struct developer_flame
 struct developer_flames_wearer_state
 {
 	/* the player (its datum index), NONE: a free slot */
-	long player_index;
+	int32_t player_index;
 	/* whose flame (DEVELOPER_FLAMES_TESTER, _DEVELOPER or _OWNER) */
 	short role;
-	long unit_index;
+	int32_t unit_index;
 	boolean has_head;
 	boolean alive;
 	boolean drawn;
@@ -192,10 +192,10 @@ struct developer_flames_wearer_state
 /* ---------- globals */
 
 /* the flame's bitmap group in this map (NONE: none, or an MCC map) */
-static long flame_group_index = NONE;
+static int32_t flame_group_index = NONE;
 static struct
 {
-	long bitmap_count;
+	int32_t bitmap_count;
 	struct bitmap_data *bitmaps;
 	/* recolored: each role's copies drawn in its place, their pixels on its
 	ramp; else the map's own, tinted */
@@ -212,16 +212,16 @@ static short flames_live;
 static struct developer_flames_wearer_state wearers[DEVELOPER_FLAMES_WEARERS];
 /* the flames' shader: the game's additive effect, added */
 static struct shader_effect_definition flame_shader;
-static unsigned long flames_random_state = 0x9E3779B9UL;
-static long flames_frame = NONE;
-static unsigned long flames_time;
-static unsigned long wearers_checked;
+static uint32_t flames_random_state = 0x9E3779B9UL;
+static int32_t flames_frame = NONE;
+static uint32_t flames_time;
+static uint32_t wearers_checked;
 static boolean wearers_checked_once;
 /* the flames' lights this frame (their light indices), and the frame they
 were made for */
-static long flame_lights[FLAME_LIGHTS];
+static int32_t flame_lights[FLAME_LIGHTS];
 static short flame_light_count;
-static long flame_lights_frame = NONE;
+static int32_t flame_lights_frame = NONE;
 
 /* ---------- private code */
 
@@ -277,7 +277,7 @@ static int flames_test_card(
 	FILE *file;
 	int length[2], index;
 	size_t path_length;
-	unsigned long now = (unsigned long)time(NULL);
+	uint32_t now = (uint32_t)time(NULL);
 
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_LOCAL_PLAYERS)
 		return DEVELOPER_FLAMES_NONE;
@@ -324,7 +324,7 @@ static int flames_test_card(
 	card.on_delta = card.checked = card.name_shown = card.bound = 1;
 	card.capabilities = device.capabilities;
 	known[local_player_index] = developer_flames_card_role(&card);
-	platform_log("developer flames: local player %d's test card checks (capabilities 0x%08lx): flame %d",
+	platform_log("developer flames: local player %d's test card checks (capabilities 0x%08x): flame %d",
 		local_player_index, device.capabilities, known[local_player_index]);
 	return known[local_player_index];
 }
@@ -336,10 +336,10 @@ loses their flames */
 static void flames_check_wearers(
 	void)
 {
-	long found[DEVELOPER_FLAMES_WEARERS];
+	int32_t found[DEVELOPER_FLAMES_WEARERS];
 	short found_role[DEVELOPER_FLAMES_WEARERS];
 	short found_count = 0, index;
-	long player_index;
+	int32_t player_index;
 
 	for (player_index = data_next_index(player_data, NONE);
 		player_index != NONE && found_count < DEVELOPER_FLAMES_WEARERS;
@@ -414,7 +414,7 @@ static void flames_place_wearer(
 	struct developer_flames_wearer_state *wearer)
 {
 	struct player_datum *player = player_try_and_get(wearer->player_index);
-	long unit_index = player ? player->unit_index : NONE;
+	int32_t unit_index = player ? player->unit_index : NONE;
 	struct object_marker marker;
 
 	wearer->unit_index = unit_index;
@@ -482,9 +482,9 @@ the sprites aged and moved, and new ones started */
 static void flames_update(
 	void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	real dt;
-	long pool_limit, pool_live;
+	int32_t pool_limit, pool_live;
 	short index;
 
 	if (render.frame_index == flames_frame)
@@ -555,11 +555,11 @@ static void flames_update(
 }
 
 /* the unit this view's player looks out of in first person (NONE: none) */
-static long flames_view_unit(
+static int32_t flames_view_unit(
 	void)
 {
 	short local_player_index = render.local_player_index;
-	long player_index;
+	int32_t player_index;
 	struct player_datum *player;
 
 	if (local_player_index == NONE || !local_player_is_first_person(local_player_index))
@@ -598,7 +598,7 @@ void developer_flames_tags_loaded(
 	void)
 {
 	short name_index;
-	long group_index = NONE;
+	int32_t group_index = NONE;
 
 	flames_clear();
 	flame_group_index = NONE;
@@ -618,7 +618,7 @@ void developer_flames_tags_loaded(
 	}
 	{
 		struct bitmap_group *group = bitmap_group_get(group_index);
-		long index;
+		int32_t index;
 		short role;
 		boolean recolorable = group->bitmaps.count > 0 && group->bitmaps.count <= MAXIMUM_FLAME_BITMAPS;
 
@@ -663,8 +663,8 @@ void developer_flames_tags_loaded(
 		flame_shader = global_shader_effect_additive;
 		flame_shader.framebuffer_blend_function = FLAME_BLEND_ADD;
 		flame_group_index = group_index;
-		platform_log("developer flames: %s, %ld bitmaps (format %d), %s",
-			flame_bitmap_names[name_index - 1], (long)group->bitmaps.count, (int)flame_art.bitmaps[0].format,
+		platform_log("developer flames: %s, %d bitmaps (format %d), %s",
+			flame_bitmap_names[name_index - 1], (int32_t)group->bitmaps.count, (int)flame_art.bitmaps[0].format,
 			recolorable ? "colored copies" : "tinted");
 	}
 }
@@ -699,8 +699,8 @@ void developer_flames_bitmap_loaded(
 	if (!developer_flames_recolor(role, bitmap->format, (unsigned char *)xbox_pointer(bitmap->base_address),
 		bitmap->pixels_size))
 	{
-		platform_log("developer flames: bitmap %ld's pixels (format %d, %ld bytes) can't be recolored (flame %d)",
-			(long)(bitmap - flame_art.copies[role]), (int)bitmap->format, (long)bitmap->pixels_size, (int)role);
+		platform_log("developer flames: bitmap %d's pixels (format %d, %d bytes) can't be recolored (flame %d)",
+			(int32_t)(bitmap - flame_art.copies[role]), (int)bitmap->format, (int32_t)bitmap->pixels_size, (int)role);
 	}
 }
 
@@ -750,7 +750,7 @@ static void flames_render_role(
 		if (!flame->live || view_fade[flame->wearer] <= 0.0f || wearers[flame->wearer].role != role)
 			continue;
 		sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, flame->sequence_index, struct bitmap_group_sequence);
-		sprite_index = (short)((flame->first_sprite + (long)(flame->age * FLAME_FRAMES_PER_SECOND)) %
+		sprite_index = (short)((flame->first_sprite + (int32_t)(flame->age * FLAME_FRAMES_PER_SECOND)) %
 			sequence->sprites.count);
 		fade = view_fade[flame->wearer];
 		if (flame->age < FLAME_FADE_IN)
@@ -784,7 +784,7 @@ static void flames_render_role(
 	{
 		for (index = 0; index < sprite_data.group_count; index++)
 		{
-			long bitmap_index = (long)(sprite_data.groups[index].bitmap - flame_art.bitmaps);
+			int32_t bitmap_index = (int32_t)(sprite_data.groups[index].bitmap - flame_art.bitmaps);
 
 			if (bitmap_index >= 0 && bitmap_index < flame_art.bitmap_count)
 				sprite_data.groups[index].bitmap = &flame_art.copies[role][bitmap_index];
@@ -799,7 +799,7 @@ void developer_flames_render(
 {
 	real view_fade[DEVELOPER_FLAMES_WEARERS];
 	short shown[NUMBER_OF_DEVELOPER_FLAMES_ROLES];
-	long view_unit;
+	int32_t view_unit;
 	short index, role;
 
 	if (flame_group_index == NONE)
@@ -890,7 +890,7 @@ static real flames_light_fade(
 		local_player_index = local_player_get_next(local_player_index))
 	{
 		struct observer_result const *camera = observer_get_camera(local_player_index);
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_index == NONE ? NULL : player_try_and_get(player_index);
 		struct developer_flames_wearer wearer;
 		real fade;
@@ -976,7 +976,7 @@ void developer_flames_lights_update(
 		real_point3d position = state->head;
 		real_rgb_color color;
 		real flicker;
-		long light_index;
+		int32_t light_index;
 
 		/* (a flicker of two slow waves, each wearer's its own) */
 		flicker = 1.0f - FLAME_LIGHT_FLICKER * 0.5f * (1.0f + (real)sin(seconds * 11.0f + chosen[index] * 1.7f) *

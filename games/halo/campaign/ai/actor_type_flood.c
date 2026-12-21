@@ -59,7 +59,7 @@ enum
 /* ---------- prototypes */
 
 void flood_decide_action(
-	long actor_index);
+	int32_t actor_index);
 
 /* ---------- globals */
 
@@ -84,7 +84,7 @@ struct actor_type_definition actor_type_flood =
 /* ---------- private code */
 
 void flood_decide_action(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -158,7 +158,7 @@ void flood_decide_action(
 }
 
 boolean actor_type_flood_desire_shamble(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition const *variant =

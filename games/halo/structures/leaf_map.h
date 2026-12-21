@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __LEAF_MAP_H
 #define __LEAF_MAP_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -34,8 +35,8 @@ struct leaf_map
 
 struct leaf_portal
 {
-	long plane_index;
-	long leaf_indices[2];
+	int32_t plane_index;
+	int32_t leaf_indices[2];
 	struct tag_block vertices;			// real_point3d
 };
 
@@ -47,41 +48,41 @@ typedef char leaf_portal_size_assert[
 boolean leaf_map_initialize_from_bsp(
 	struct leaf_map *leaf_map,
 	struct bsp3d const *bsp,
-	long leaf_count);
+	int32_t leaf_count);
 void leaf_map_delete(
 	struct leaf_map *leaf_map);
 void leaf_map_close_portal(
 	struct leaf_map *leaf_map,
-	long portal_index);
+	int32_t portal_index);
 boolean leaf_map_leaf_is_closed(
 	struct leaf_map const *leaf_map,
-	long leaf_index);
+	int32_t leaf_index);
 void render_debug_leaf_portal(
 	struct leaf_map const *leaf_map,
-	long portal_designator);
+	int32_t portal_designator);
 void render_debug_leaf_portals(
 	struct leaf_map const *leaf_map,
-	long leaf_index);
+	int32_t leaf_index);
 void render_debug_leaf_faces(
 	struct leaf_map const *leaf_map,
-	long leaf_index);
+	int32_t leaf_index);
 boolean leaf_map_leaf_spans_polygon(
 	struct leaf_map const *leaf_map,
-	long leaf_index,
+	int32_t leaf_index,
 	real_plane3d const *plane,
 	short projection,
 	boolean sign,
-	long vertex_count,
+	int32_t vertex_count,
 	real_point2d const *vertices);
 void leaf_map_get_leaf_bounds(
 	struct leaf_map const *leaf_map,
-	long leaf_index,
+	int32_t leaf_index,
 	real_point3d *center,
 	real *radius);
 boolean leaf_map_closure(
 	struct leaf_map const *leaf_map,
-	long *marked_leaves,
-	long *result);
+	int32_t *marked_leaves,
+	int32_t *result);
 
 /* ---------- globals */
 

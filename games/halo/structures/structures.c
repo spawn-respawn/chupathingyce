@@ -99,8 +99,8 @@ struct structure_runtime_globals
 	boolean initialized;
 	boolean cluster_marker_initialized;
 	byte reserved0002[2];
-	long cluster_marker;
-	long cluster_magic_numbers[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+	int32_t cluster_marker;
+	int32_t cluster_magic_numbers[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 };
 
 struct structure_fog_plane_render
@@ -121,7 +121,7 @@ struct structure_cluster_graph
 	short transition_structure_bsp_index;
 	short first_runtime_decal_index;
 	word runtime_decal_count;
-	long unused[6];
+	int32_t unused[6];
 	struct tag_block predicted_resources;
 	struct tag_block subclusters;
 	word first_lens_flare_marker_index;
@@ -134,26 +134,26 @@ struct structure_cluster_graph
 struct structure_cluster_portal
 {
 	short cluster_indices[2];
-	long plane_index;
+	int32_t plane_index;
 	real_point3d centroid;
 	real bounding_radius;
-	unsigned long flags;
-	long unused[6];
+	uint32_t flags;
+	int32_t unused[6];
 	struct tag_block vertices;
 };
 
 struct structure_surface_reference
 {
-	long surface_index;
-	long bsp3d_node_index;
+	int32_t surface_index;
+	int32_t bsp3d_node_index;
 };
 
 struct environment_vertex_compressed
 {
 	real_point3d position;
-	unsigned long normal;
-	unsigned long binormal;
-	unsigned long tangent;
+	uint32_t normal;
+	uint32_t binormal;
+	uint32_t tangent;
 	real_point2d texcoord;
 };
 
@@ -364,7 +364,7 @@ boolean sphere_intersects_cluster_portal(
 	short projection;
 	boolean projection_sign;
 	short vertex_index;
-	long vertex_count = portal->vertices.count;
+	int32_t vertex_count = portal->vertices.count;
 
 	/* port: a portal (from the map) whose plane is no plane, or with more
 	vertices than projected_points holds, is not intersected */
@@ -376,7 +376,7 @@ boolean sphere_intersects_cluster_portal(
 	{
 		if (!structure_warned_about_portal_vertices)
 		{
-			error(_error_silent, "cluster portal #%d has %ld vertices (maximum %d)",
+			error(_error_silent, "cluster portal #%d has %d vertices (maximum %d)",
 				portal_index, vertex_count, MAXIMUM_VERTICES_PER_CLUSTER_PORTAL);
 			structure_warned_about_portal_vertices = TRUE;
 		}
@@ -516,11 +516,11 @@ static short structure_clusters_in_sphere_recursive(
 
 boolean structure_render_surface_from_point_and_leaf(
 	real_point3d const *point,
-	long leaf_index,
-	long plane_index,
+	int32_t leaf_index,
+	int32_t plane_index,
 	short *lightmap_index,
 	short *material_index,
-	long *surface_index,
+	int32_t *surface_index,
 	real *s,
 	real *t)
 {
@@ -529,7 +529,7 @@ boolean structure_render_surface_from_point_and_leaf(
 		&structure->leaves,
 		leaf_index & LONG_MAX,
 		struct structure_leaf);
-	long surface_reference_index;
+	int32_t surface_reference_index;
 	boolean found = FALSE;
 
 	for (surface_reference_index = leaf->first_surface_reference_index;
@@ -841,7 +841,7 @@ boolean structure_test_vector(
 	real_point3d *collision_point,
 	short *lightmap_index,
 	short *material_index,
-	long *surface_index,
+	int32_t *surface_index,
 	real *s,
 	real *t)
 {
@@ -934,12 +934,12 @@ boolean structure_test_vector(
 	return found;
 }
 
-long structure_get_planar_fog_definition_index(
+int32_t structure_get_planar_fog_definition_index(
 	struct structure_bsp const *structure,
 	short cluster_index,
 	boolean get_fog_from_sky)
 {
-	long fog_definition_index = NONE;
+	int32_t fog_definition_index = NONE;
 
 	if (cluster_index != NONE)
 	{
@@ -1010,7 +1010,7 @@ void structure_get_planar_fog(
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	boolean screen_fog = FALSE;
-	long fog_definition_index;
+	int32_t fog_definition_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\structures\\structures.c",

@@ -7,6 +7,7 @@ Debug monitor declarations the game and the platform layer use.
 
 #ifndef HALO_XDK_XBDM_H
 #define HALO_XDK_XBDM_H
+#include <stdint.h>
 
 #include "xdk_win32.h"
 
@@ -33,10 +34,10 @@ typedef struct _DMN_MODLOAD
 {
 	char Name[260];
 	void *BaseAddress;
-	unsigned long Size;
-	unsigned long TimeStamp;
-	unsigned long CheckSum;
-	unsigned long Flags;
+	uint32_t Size;
+	uint32_t TimeStamp;
+	uint32_t CheckSum;
+	uint32_t Flags;
 } DMN_MODLOAD, *PDMN_MODLOAD;
 
 /* A section of a loaded module, as DmWalkModuleSections reports it.
@@ -47,7 +48,7 @@ typedef struct _DMN_SECTIONLOAD
 {
 	char Name[260];
 	void *BaseAddress;
-	unsigned long Size;
+	uint32_t Size;
 	unsigned short Index;
 	unsigned short Flags;
 } DMN_SECTIONLOAD, *PDMN_SECTIONLOAD;

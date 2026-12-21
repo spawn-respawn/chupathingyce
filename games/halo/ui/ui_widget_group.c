@@ -105,7 +105,7 @@ symbols in this file:
 /* ---------- public code */
 
 void ui_load_tags_for_scenario(
-	long scenario_tag_index)
+	int32_t scenario_tag_index)
 {
 	struct scenario *scenario = SCENARIO_GET(scenario_tag_index);
 

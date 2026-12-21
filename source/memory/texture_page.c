@@ -94,7 +94,7 @@ static boolean texture_page_resort(
 	struct texture_page *texture_page);
 void qsort_2byte(
 	short *elements,
-	long element_count,
+	int32_t element_count,
 	boolean (*compare)(short, short));
 
 /* ---------- globals */
@@ -107,7 +107,7 @@ float texture_page_fraction_used(
 	struct texture_page *texture_page,
 	boolean use_sorted_pixel_count)
 {
-	long pixel_count = use_sorted_pixel_count ? texture_page->used_pixel_count : texture_page->texture_pixel_count;
+	int32_t pixel_count = use_sorted_pixel_count ? texture_page->used_pixel_count : texture_page->texture_pixel_count;
 
 	return (float)pixel_count/(texture_page->width*texture_page->height);
 }
@@ -175,20 +175,20 @@ void texture_page_textures_begin(
 
 struct texture_page_texture *texture_page_texture_get(
 	struct texture_page *texture_page,
-	long texture_index)
+	int32_t texture_index)
 {
 	texture_page_verify(texture_page);
 	return datum_get(texture_page->textures, texture_index);
 }
 
-long texture_page_texture_new(
+int32_t texture_page_texture_new(
 	struct texture_page *texture_page,
 	short width,
 	short height,
 	boolean immediate)
 {
-	long texture_index = NONE;
-	long texture_pixel_count;
+	int32_t texture_index = NONE;
+	int32_t texture_pixel_count;
 	struct texture_page_texture *texture;
 
 	texture_page_verify(texture_page);
@@ -279,7 +279,7 @@ boolean texture_page_textures_end(
 
 void texture_page_texture_delete(
 	struct texture_page *texture_page,
-	long texture_index)
+	int32_t texture_index)
 {
 	texture_page_verify(texture_page);
 	datum_delete(texture_page->textures, texture_index);
@@ -335,13 +335,13 @@ static boolean qsort_texture_indexes(
 	struct texture_page *texture_page_b;
 	struct texture_page_texture *texture_a;
 	struct texture_page_texture *texture_b;
-	long height_difference;
+	int32_t height_difference;
 
 	texture_page_a = texture_page_verify_and_return(bss_00456628);
 	texture_page_b = texture_page_verify_and_return(bss_00456628);
 	texture_a = datum_get(texture_page_b->textures, texture_index_a);
 	texture_b = datum_get(texture_page_a->textures, texture_index_b);
-	height_difference = (long)texture_b->height - (long)texture_a->height;
+	height_difference = (int32_t)texture_b->height - (int32_t)texture_a->height;
 
 	return height_difference > 0;
 }

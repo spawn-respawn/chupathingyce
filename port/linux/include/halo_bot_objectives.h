@@ -17,8 +17,8 @@ enum halo_bot_flag_state
 struct halo_bot_ctf_flag
 {
     short state;
-    long object_index;
-    long carrier_player_index;
+    int32_t object_index;
+    int32_t carrier_player_index;
     real_point3d stand;
     /* Only uncarried positions: this API does not reveal hidden carriers. */
     real_point3d position;
@@ -27,7 +27,7 @@ struct halo_bot_ctf_snapshot
 {
     boolean can_score;
     boolean flag_at_home_to_score;
-    long scores[HALO_BOT_CTF_TEAMS]; /* engine-awarded captures, for live validation */
+    int32_t scores[HALO_BOT_CTF_TEAMS]; /* engine-awarded captures, for live validation */
     /* Engine event counters wrap as bytes; 255 denotes an automatic return. */
     byte return_events[HALO_BOT_CTF_TEAMS];
     byte returners[HALO_BOT_CTF_TEAMS];

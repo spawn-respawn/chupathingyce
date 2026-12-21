@@ -4,6 +4,7 @@ MASS_POINT_DATUM.H
 
 #ifndef __MASS_POINT_DATUM_H
 #define __MASS_POINT_DATUM_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -15,7 +16,7 @@ MASS_POINT_DATUM.H
 
 struct mass_point_datum
 {
-	unsigned long flags;
+	uint32_t flags;
 	real_point3d position;
 	real_vector3d forward;
 	real_vector3d left;

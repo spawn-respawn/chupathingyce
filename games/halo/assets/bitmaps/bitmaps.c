@@ -321,7 +321,7 @@ by comes out with its bytes the other way around */
 
 /* ---------- prototypes */
 
-long bitmap_mipmap_get_pixel_count(
+int32_t bitmap_mipmap_get_pixel_count(
 	struct bitmap_data *bitmap,
 	short mipmap_index);
 static boolean bitmap_format_type_valid_width(
@@ -674,9 +674,9 @@ void *bitmap_2d_address(
 	short y,
 	short mipmap_index)
 {
-	long pixel_offset = 0;
+	int32_t pixel_offset = 0;
 	short width, height, minimum_dimension;
-	long bits_per_pixel;
+	int32_t bits_per_pixel;
 	short i;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x1A1, bitmap);
@@ -709,9 +709,9 @@ void *bitmap_3d_address(
 	short z,
 	short mipmap_index)
 {
-	long pixel_offset = 0;
+	int32_t pixel_offset = 0;
 	short width, height, depth, minimum_dimension;
-	long bits_per_pixel;
+	int32_t bits_per_pixel;
 	short i;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x1C7, bitmap);
@@ -747,9 +747,9 @@ void *bitmap_cube_map_address(
 	short face_index,
 	short mipmap_index)
 {
-	long pixel_offset = 0;
+	int32_t pixel_offset = 0;
 	short width, minimum_dimension;
-	long bits_per_pixel;
+	int32_t bits_per_pixel;
 	short i;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x1F0, bitmap);
@@ -809,7 +809,7 @@ void *bitmap_mipmap_address(
 pixel32 bitmap_format_to_a8r8g8b8(
 	short format,
 	void const *mipmap_address,
-	long pixel_index)
+	int32_t pixel_index)
 {
 	/* January relies on the fatal assertion for unsupported formats, as
 	 * bitmap_mipmap_address does for unsupported types; there is no fallback
@@ -911,7 +911,7 @@ byte palette_find_closest_match(
 	pixel32 color)
 {
 	short closest_match_index = NONE;
-	long closest_distance = 0;
+	int32_t closest_distance = 0;
 	short palette_index;
 
 	if ((color & 0xFF000000) <= 0x80000000)
@@ -922,19 +922,19 @@ byte palette_find_closest_match(
 	{
 		for (palette_index = 0; palette_index < NUMBER_OF_ENTRIES_IN_PALETTE; palette_index++)
 		{
-			long red_delta;
-			long green_delta;
-			long blue_delta;
-			long distance;
+			int32_t red_delta;
+			int32_t green_delta;
+			int32_t blue_delta;
+			int32_t distance;
 
 			if (palette[palette_index] == 0)
 			{
 				break;
 			}
 
-			red_delta = ABS((long)((palette[palette_index] >> 16) & 0xFF) - (long)((color >> 16) & 0xFF));
-			green_delta = ABS((long)((palette[palette_index] >> 8) & 0xFF) - (long)((color >> 8) & 0xFF));
-			blue_delta = ABS((long)(palette[palette_index] & 0xFF) - (long)(color & 0xFF));
+			red_delta = ABS((int32_t)((palette[palette_index] >> 16) & 0xFF) - (int32_t)((color >> 16) & 0xFF));
+			green_delta = ABS((int32_t)((palette[palette_index] >> 8) & 0xFF) - (int32_t)((color >> 8) & 0xFF));
+			blue_delta = ABS((int32_t)(palette[palette_index] & 0xFF) - (int32_t)(color & 0xFF));
 			distance = red_delta * red_delta + green_delta * green_delta + blue_delta * blue_delta;
 			if (palette_index == 0 || closest_distance > distance)
 			{
@@ -965,10 +965,10 @@ short bitmap_get_max_mipmap_count(
 	return mipmap_count;
 }
 
-long bitmap_get_pixel_count(
+int32_t bitmap_get_pixel_count(
 	struct bitmap_data *bitmap)
 {
-	long pixel_count = 0;
+	int32_t pixel_count = 0;
 	short mipmap_index;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x378, bitmap_verify(bitmap, FALSE));
@@ -981,10 +981,10 @@ long bitmap_get_pixel_count(
 	return pixel_count;
 }
 
-long bitmap_get_pixel_data_size(
+int32_t bitmap_get_pixel_data_size(
 	struct bitmap_data *bitmap)
 {
-	long pixel_count;
+	int32_t pixel_count;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x38A, bitmap_verify(bitmap, FALSE));
 
@@ -1038,11 +1038,11 @@ short bitmap_mipmap_get_depth(
 	return MAX((short)bitmap->depth>>mipmap_index, 1);
 }
 
-long bitmap_mipmap_get_pixel_count(
+int32_t bitmap_mipmap_get_pixel_count(
 	struct bitmap_data *bitmap,
 	short mipmap_index)
 {
-	long pixel_count;
+	int32_t pixel_count;
 	short width, height, depth;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x3CB, bitmap_verify(bitmap, FALSE));
@@ -1060,11 +1060,11 @@ long bitmap_mipmap_get_pixel_count(
 	return pixel_count;
 }
 
-long bitmap_mipmap_get_pixel_data_size(
+int32_t bitmap_mipmap_get_pixel_data_size(
 	struct bitmap_data *bitmap,
 	short mipmap_index)
 {
-	long pixel_count;
+	int32_t pixel_count;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x3E3, bitmap_verify(bitmap, FALSE));
 	match_vassert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x3E4, mipmap_index>=0 && mipmap_index<=(short)bitmap->mipmap_count, "mipmap_index>=0 && mipmap_index<=bitmap->mipmap_count");
@@ -1073,7 +1073,7 @@ long bitmap_mipmap_get_pixel_data_size(
 	return pixel_count*bitmap_format_get_bits_per_pixel(bitmap->format)/8;
 }
 
-long bitmap_mipmap_get_row_pitch(
+int32_t bitmap_mipmap_get_row_pitch(
 	struct bitmap_data *bitmap,
 	short mipmap_index)
 {
@@ -1123,7 +1123,7 @@ pixel32 bitmap_2d_get_pixel(
 	short x;
 	short y;
 	void *mipmap_address;
-	long offset;
+	int32_t offset;
 	pixel32 pixel;
 	byte *base;
 
@@ -1189,7 +1189,7 @@ pixel32 bitmap_2d_get_pixel(
 			byte *block_address = (byte *)mipmap_address + (block_y * width / 4 + block_x) * bytes_per_block;
 #ifdef HALO_BIG_ENDIAN
 			/* port: the block with its words in the console's byte order */
-			unsigned long block_copy[4];
+			uint32_t block_copy[4];
 #endif
 
 			x &= 3;
@@ -1294,7 +1294,7 @@ pixel32 bitmap_2d_get_pixel(
 
 		if (TEST_FLAG(bitmap->flags, _bitmap_swizzled_bit))
 		{
-			long result[2];
+			int32_t result[2];
 
 			match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x2C1, x>=0 && x<4096);
 			match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmaps.c", 0x2C2, y>=0 && y<4096);
@@ -1364,7 +1364,7 @@ void bitmap_3d_slice_extract(
 	short source_slice_index,
 	struct bitmap_data *slice_bitmap)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	void *source_address;
 	void *slice_address;
 
@@ -1395,7 +1395,7 @@ void bitmap_3d_slice_insert(
 	short destination_mipmap_index,
 	short destination_slice_index)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	void *source_address;
 	void *destination_address;
 
@@ -1426,7 +1426,7 @@ void bitmap_cube_map_face_extract(
 	short source_face_index,
 	struct bitmap_data *face_bitmap)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	void *source_address;
 	void *face_address;
 
@@ -1457,7 +1457,7 @@ void bitmap_cube_map_face_insert(
 	short destination_mipmap_index,
 	short destination_face_index)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	void *source_address;
 	void *destination_address;
 

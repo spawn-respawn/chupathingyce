@@ -1,5 +1,6 @@
 #ifndef MCC_SYNTAX_H
 #define MCC_SYNTAX_H
+#include <stdint.h>
 
 /* MCC Halo 1's cache syntax array uses signed 16-bit counts. Its final
  * addressable slot is 32766; this does not change the Xbox/CE 19001 limit. */
@@ -13,7 +14,7 @@ struct hs_syntax_node;
 
 /* Pre-publication validation: the caller owns and bounds the complete blob.
  * This also rejects cycles before the shared compiler follows sibling links. */
-boolean mcc_syntax_graph_valid(struct data_array const *syntax, long bytes);
+boolean mcc_syntax_graph_valid(struct data_array const *syntax, int32_t bytes);
 
 /* -1 for other formats; otherwise whether this active MCC scenario is sound. */
 int mcc_syntax_scenario_valid(struct scenario const *scenario);
@@ -24,7 +25,7 @@ int mcc_syntax_scenario_valid(struct scenario const *scenario);
 boolean mcc_syntax_functions_check(struct scenario *scenario,
     struct data_array *syntax,
     short (*node_refusal)(struct hs_syntax_node const *, char const **),
-    unsigned long *disabled_scripts, unsigned long *disabled_globals);
+    uint32_t *disabled_scripts, uint32_t *disabled_globals);
 
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks

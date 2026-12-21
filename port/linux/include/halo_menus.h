@@ -17,6 +17,7 @@ them.
 
 #ifndef HALO_MENUS_H
 #define HALO_MENUS_H
+#include <stdint.h>
 
 #define HALO_MENU_NONE (-1L)
 /* the port's event handler and game data functions (menu_functions.c) are
@@ -35,73 +36,73 @@ struct halo_menu_frame
 {
 	char const *png;
 	char const *map;
-	long index;
-	long width, height;
-	long x, y;
+	int32_t index;
+	int32_t width, height;
+	int32_t x, y;
 };
 
 struct halo_menu_bitmap
 {
 	char const *name;
 	/* its frames: frame_count from first_frame in the frames */
-	long first_frame, frame_count;
+	int32_t first_frame, frame_count;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 struct halo_menu_strings
 {
 	char const *name;
 	/* its strings: count from first in the strings */
-	long first, count;
+	int32_t first, count;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 struct halo_menu_handler
 {
 	char const *event, *run, *script, *open, *replace, *close, *widget, *focus, *reload, *sound, *otherwise, *label;
-	long back, branch;
-	long next;
+	int32_t back, branch;
+	int32_t next;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 struct halo_menu_input
 {
 	char const *input;
-	long next;
+	int32_t next;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 /* a child: a <widget> inside its parent (nested), or one named (<child>) */
 struct halo_menu_child
 {
-	long nested;
+	int32_t nested;
 	char const *widget;
-	long x, y;
+	int32_t x, y;
 	char const *controller;
-	long next;
+	int32_t next;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 struct halo_menu_conditional
 {
 	char const *widget;
-	long if_failed;
-	long next;
+	int32_t if_failed;
+	int32_t next;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 struct halo_menu_replace
 {
 	char const *search, *function;
-	long next;
+	int32_t next;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 struct halo_menu_widget
@@ -109,36 +110,36 @@ struct halo_menu_widget
 	char const *name, *type, *controller, *flags, *bitmap, *text, *strings, *values, *setting, *font, *color,
 		*align, *description, *string_list, *list_flags, *text_flags, *header_bitmap, *footer_bitmap,
 		*header_bounds, *footer_bounds;
-	long x, y, left, top, width, height, text_x, text_y, auto_close, auto_close_fade, string_index;
-	long has_width, has_height;
+	int32_t x, y, left, top, width, height, text_x, text_y, auto_close, auto_close_fade, string_index;
+	int32_t has_width, has_height;
 	/* indices in their arrays, or HALO_MENU_NONE */
-	long parent, first_child, first_handler, first_input, first_conditional, first_replace;
+	int32_t parent, first_child, first_handler, first_input, first_conditional, first_replace;
 	char const *file;
-	long line;
+	int32_t line;
 };
 
 struct halo_menus
 {
 	struct halo_menu_bitmap *bitmaps;
-	long bitmap_count;
+	int32_t bitmap_count;
 	struct halo_menu_frame *frames;
-	long frame_count;
+	int32_t frame_count;
 	struct halo_menu_strings *string_lists;
-	long string_list_count;
+	int32_t string_list_count;
 	char const **strings;
-	long string_count;
+	int32_t string_count;
 	struct halo_menu_widget *widgets;
-	long widget_count;
+	int32_t widget_count;
 	struct halo_menu_child *children;
-	long child_count;
+	int32_t child_count;
 	struct halo_menu_handler *handlers;
-	long handler_count;
+	int32_t handler_count;
 	struct halo_menu_input *inputs;
-	long input_count;
+	int32_t input_count;
 	struct halo_menu_conditional *conditionals;
-	long conditional_count;
+	int32_t conditional_count;
 	struct halo_menu_replace *replaces;
-	long replace_count;
+	int32_t replace_count;
 };
 
 /* the menus, read from the files (once; the same each call after); NULL if
@@ -146,9 +147,9 @@ there are none, or a file has an error (logged) */
 struct halo_menus const *halo_menus_load(void);
 /* text as UTF-16, its terminator included, "\n" written as the game's line
 breaks ("\r\n"): the number of characters written (at most capacity) */
-long halo_menus_utf16(char const *utf8, unsigned short *out, long capacity);
+int32_t halo_menus_utf16(char const *utf8, unsigned short *out, int32_t capacity);
 /* logs a problem in a file's element */
-void halo_menus_log(char const *file, long line, char const *message, char const *detail);
+void halo_menus_log(char const *file, int32_t line, char const *message, char const *detail);
 
 /* menu art: the D3D texture (as the game's bitmap holds it) a frame's PNG is
 drawn for, until halo_menus_art_forget */

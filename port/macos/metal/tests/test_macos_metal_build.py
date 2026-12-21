@@ -43,19 +43,18 @@ class MetalBuildTests(TestCase):
 
     def test_game_uses_macos_only_substitutions(self):
         build = object.__new__(MetalLp64Build)
-        build.lp64_dir = Path("build/macos/lp64")
         original = [
-            Lp64Unit(build.lp64_dir / "port/linux/src/d3d8_gl.c", "-DHALO_64BIT"),
-            Lp64Unit(build.lp64_dir / "port/linux/src/nv2a_vsh.c", "-DHALO_64BIT"),
+            Lp64Unit(Path("port/linux/src/d3d8_gl.c"), "-DHALO_64BIT"),
+            Lp64Unit(Path("port/linux/src/nv2a_vsh.c"), "-DHALO_64BIT"),
             Lp64Unit(Path("port/linux/src/posix_files.c"), "-std=gnu11", native=True),
         ]
         with patch.object(Lp64Build, "units", return_value=original):
             units = build.units(Lp64Host("macos", [], [], []), [])
         sources = {str(unit.source) for unit in units}
-        self.assertIn("build/macos/lp64/port/macos/metal/xbox_compat/xbox_device.c", sources)
-        self.assertIn(f"build/macos/lp64/{HALO_NATIVE_BSP_MESH}", sources)
-        self.assertNotIn("build/macos/lp64/port/linux/src/d3d8_gl.c", sources)
-        self.assertNotIn("build/macos/lp64/port/linux/src/nv2a_vsh.c", sources)
+        self.assertIn("port/macos/metal/xbox_compat/xbox_device.c", sources)
+        self.assertIn(str(HALO_NATIVE_BSP_MESH), sources)
+        self.assertNotIn("port/linux/src/d3d8_gl.c", sources)
+        self.assertNotIn("port/linux/src/nv2a_vsh.c", sources)
         self.assertTrue(all("port/macos/visr/" not in source for source in sources))
         native = next(unit for unit in units if unit.source.name == "posix_files.c")
         self.assertEqual(native.cflags, "-std=gnu11")
@@ -70,8 +69,7 @@ class MetalBuildTests(TestCase):
 class MetalSelectorTests(TestCase):
     def units(self):
         build = object.__new__(MetalLp64Build)
-        build.lp64_dir = Path("build/macos/lp64")
-        original = [Lp64Unit(build.lp64_dir / "port/linux/src/d3d8_gl.c", "-DHALO_64BIT")]
+        original = [Lp64Unit(Path("port/linux/src/d3d8_gl.c"), "-DHALO_64BIT")]
         with patch.object(Lp64Build, "units", return_value=original):
             return build.units(Lp64Host("macos", [], [], []), [])
 

@@ -162,7 +162,7 @@ struct motion_sensor_datum
 	struct tiny_point2d custom_blips[MAXIMUM_MOTION_SENSOR_BLIPS];
 	char custom_blip_goal_indices[MAXIMUM_MOTION_SENSOR_BLIPS];
 	real_point2d reference_point;
-	long blip_count;
+	int32_t blip_count;
 	real yaw;
 	byte custom_blip_count;
 	byte pad[3];
@@ -171,13 +171,13 @@ struct motion_sensor_datum
 struct motion_sensor_player
 {
 	struct motion_sensor_datum sensor_data[MOTION_SENSOR_HISTORY_COUNT];
-	long unit_indices[MAXIMUM_MOTION_SENSOR_BLIPS];
+	int32_t unit_indices[MAXIMUM_MOTION_SENSOR_BLIPS];
 };
 
 struct motion_sensor_globals_definition
 {
 	struct motion_sensor_player players[4];
-	long last_update_time;
+	int32_t last_update_time;
 	short active_sensor_index;
 	boolean update;
 	byte pad;
@@ -207,25 +207,25 @@ static void tiny_point2d_get(
 	struct tiny_point2d const *tiny_position,
 	real_point2d *position);
 static char blip_type_get(
-	long object_index,
-	long local_player_index);
+	int32_t object_index,
+	int32_t local_player_index);
 static void motion_sensor_blip_set_type_and_size(
 	struct motion_sensor_blip *blip,
-	long unit_index,
-	long local_player_index);
+	int32_t unit_index,
+	int32_t local_player_index);
 static real blip_size_get(
 	char size_type);
 static struct motion_sensor_player *get_motion_sensor_data(
 	short local_player_index);
 static boolean should_track_object(
-	long object_index);
+	int32_t object_index);
 static void blip_begin(
 	real_point2d const *reference,
-	long unused,
+	int32_t unused,
 	boolean in_multiplayer,
 	short local_player_index);
 static boolean should_draw_object(
-	long object_index);
+	int32_t object_index);
 static void render_blip(
 	struct motion_sensor_datum *sensor,
 	char blip_type,
@@ -268,7 +268,7 @@ real scale[] =
 	1.1f
 };
 
-long next_vertex_index= {0};
+int32_t next_vertex_index= {0};
 static struct motion_sensor_globals_definition *motion_sensor_globals = NULL;
 static real sweep_theta = 0.f;
 boolean debug_motion_sensor_draw_all_units= {0};
@@ -300,9 +300,9 @@ static void tiny_point2d_set(
 static void motion_sensor_update(
 	void)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[0x80];
-	long current_time;
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[0x80];
+	int32_t current_time;
 	short active_sensor_index;
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
@@ -359,9 +359,9 @@ static void motion_sensor_update(
 			struct motion_sensor_datum *sensor =
 				&motion_sensor_globals->players[local_player_index]
 					.sensor_data[active_sensor_index];
-			long player_index =
+			int32_t player_index =
 				local_player_get_player_index(local_player_index);
-			long unit_index = player_index == NONE
+			int32_t unit_index = player_index == NONE
 				? NONE
 				: player_get(
 					local_player_get_player_index(local_player_index))->unit_index;
@@ -413,7 +413,7 @@ static void motion_sensor_update(
 				{
 					short scan_player_index =
 						scan_players[player_scan_index];
-					long player_index =
+					int32_t player_index =
 						local_player_get_player_index(scan_player_index);
 
 					if (player_index != NONE &&
@@ -522,11 +522,11 @@ stack_buffer_checked_motion_sensor_update:
 static void update_motion_sensor(
 	short local_player_index)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct motion_sensor_player *player;
 	short active_sensor_index;
-	long unit_index;
+	int32_t unit_index;
 	struct motion_sensor_datum *sensor;
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
@@ -559,7 +559,7 @@ static void update_motion_sensor(
 					blip_index < MAXIMUM_MOTION_SENSOR_BLIPS;
 					blip_index++)
 				{
-					long object_index = player->unit_indices[blip_index];
+					int32_t object_index = player->unit_indices[blip_index];
 
 					if (unit_try_and_get(object_index))
 					{
@@ -603,8 +603,8 @@ static void update_motion_sensor(
 			{
 				real_point3d camera_position;
 				real_point2d custom_positions[MAXIMUM_MOTION_SENSOR_BLIPS];
-				long blip_index;
-				long out_of_range_count = 0;
+				int32_t blip_index;
+				int32_t out_of_range_count = 0;
 
 				sensor->custom_blip_count =
 					(byte)game_engine_player_get_custom_motion_sensor_positions(
@@ -654,8 +654,8 @@ static void render_motion_sensor(
 	boolean in_multiplayer,
 	point2d const *reference)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[0x80];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[0x80];
 	director_perspective perspective;
 	struct motion_sensor_player *player;
 	real relative_scale;
@@ -857,15 +857,15 @@ static void tiny_point2d_get(
 }
 
 static char blip_type_get(
-	long object_index,
-	long local_player_index)
+	int32_t object_index,
+	int32_t local_player_index)
 {
-	long local_player_team =
+	int32_t local_player_team =
 		player_get(local_player_get_player_index(local_player_index))->team_index;
-	long owner_player_index;
-	long controlling_local_player_index;
+	int32_t owner_player_index;
+	int32_t controlling_local_player_index;
 	struct unit_datum *unit;
-	long team_index;
+	int32_t team_index;
 	char blip_type;
 
 	if (object_index == NONE)
@@ -937,8 +937,8 @@ static char blip_type_get(
 
 static void motion_sensor_blip_set_type_and_size(
 	struct motion_sensor_blip *blip,
-	long unit_index,
-	long local_player_index)
+	int32_t unit_index,
+	int32_t local_player_index)
 {
 	char blip_size;
 
@@ -1003,7 +1003,7 @@ void motion_sensor_dispose_from_old_map(
 }
 
 static boolean should_track_object(
-	long object_index)
+	int32_t object_index)
 {
 	struct unit_datum *unit = unit_try_and_get(object_index);
 	boolean result = FALSE;
@@ -1020,7 +1020,7 @@ static boolean should_track_object(
  * The parameter name is provisional and describes that evidence. */
 static void blip_begin(
 	real_point2d const *reference,
-	long unused,
+	int32_t unused,
 	boolean in_multiplayer,
 	short local_player_index)
 {
@@ -1039,7 +1039,7 @@ static void blip_begin(
 }
 
 static boolean should_draw_object(
-	long object_index)
+	int32_t object_index)
 {
 	boolean result = FALSE;
 
@@ -1167,7 +1167,7 @@ motion_sensor_initialize_for_new_map(
 	void)
 {
 	struct motion_sensor_player *player;
-	long player_count;
+	int32_t player_count;
 
 	csmemset(motion_sensor_globals, 0, sizeof(*motion_sensor_globals));
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
@@ -1179,12 +1179,12 @@ motion_sensor_initialize_for_new_map(
 	do
 	{
 		struct motion_sensor_datum *sensor = player->sensor_data;
-		long sensor_count = NUMBEROF(player->sensor_data);
+		int32_t sensor_count = NUMBEROF(player->sensor_data);
 
 		do
 		{
 			struct motion_sensor_blip *blip = sensor->blips;
-			long blip_count = NUMBEROF(sensor->blips);
+			int32_t blip_count = NUMBEROF(sensor->blips);
 
 			do
 			{

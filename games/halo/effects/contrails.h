@@ -25,8 +25,8 @@ struct contrail_datum
 {
 	short identifier;
 	word flags;
-	long definition_index;
-	long object_index;
+	int32_t definition_index;
+	int32_t object_index;
 	short attachment_index;
 	short density_function_index;
 	real density;
@@ -38,7 +38,7 @@ struct contrail_datum
 	real frame_time;
 	real expired_dt;
 	short contrail_point_counts[4];
-	long first_contrail_point_indices[4];
+	int32_t first_contrail_point_indices[4];
 };
 
 struct contrail_point_datum
@@ -53,7 +53,7 @@ struct contrail_point_datum
 	struct location location;
 	real_point3d position;
 	real_vector3d velocity;
-	long next_contrail_point_index;
+	int32_t next_contrail_point_index;
 };
 
 typedef char verify_contrail_datum_size[
@@ -66,13 +66,13 @@ typedef char verify_contrail_point_datum_size[
 real contrail_scale_value(
 	real value,
 	real scale,
-	unsigned long flags,
+	uint32_t flags,
 	short flag_bit);
 real contrail_scale_random_value(
 	real value,
 	real lower_bound,
 	real upper_bound,
-	unsigned long flags,
+	uint32_t flags,
 	short flag_bit);
 void contrails_initialize(
 	void);
@@ -87,13 +87,13 @@ void contrails_disconnect_from_structure_bsp(
 void contrails_reconnect_to_structure_bsp(
 	void);
 void contrail_delete(
-	long contrail_index);
-long contrail_new(
-	long definition_index,
-	long object_index,
+	int32_t contrail_index);
+int32_t contrail_new(
+	int32_t definition_index,
+	int32_t object_index,
 	short attachment_index);
 void contrail_owner_collision(
-	long contrail_index,
+	int32_t contrail_index,
 	unsigned char object_dying,
 	real dt);
 void contrails_update(

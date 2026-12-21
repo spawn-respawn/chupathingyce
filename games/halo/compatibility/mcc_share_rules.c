@@ -34,8 +34,8 @@ static uint32_t admission_word(unsigned char const *at)
     return (uint32_t)at[0] | ((uint32_t)at[1] << 8) | ((uint32_t)at[2] << 16) | ((uint32_t)at[3] << 24);
 }
 
-int mcc_admission_take(struct mcc_admission *hold, unsigned long address, unsigned char const *body, size_t size,
-    unsigned char const *host, unsigned long now)
+int mcc_admission_take(struct mcc_admission *hold, uint32_t address, unsigned char const *body, size_t size,
+    unsigned char const *host, uint32_t now)
 {
     uint32_t op, generation;
     if (!hold || !body || size!=MCC_ADMISSION_SIZE) return -1;
@@ -79,7 +79,7 @@ int mcc_admission_take(struct mcc_admission *hold, unsigned long address, unsign
     }
 }
 
-int mcc_admission_holding(struct mcc_admission const *hold, unsigned long address, unsigned long now)
+int mcc_admission_holding(struct mcc_admission const *hold, uint32_t address, uint32_t now)
 {
     if (!hold || hold->address!=address) return 0;
     if (hold->state==MCC_ADMISSION_PENDING)

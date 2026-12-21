@@ -276,8 +276,8 @@ int control_account_line(const struct control_account *account, char *out, size_
 		control_key_text(account->key, key);
 	else
 		snprintf(key, sizeof(key), "-");
-	length = snprintf(out, size, "v1 account %s %s %s %lu %lu %s %s %s %lld %s %lld", account->name, account->id,
-		control_role_name(account->role), (unsigned long)account->kib, (unsigned long)account->passes, salt, hash, totp,
+	length = snprintf(out, size, "v1 account %s %s %s %u %u %s %s %s %lld %s %lld", account->name, account->id,
+		control_role_name(account->role), (uint32_t)account->kib, (uint32_t)account->passes, salt, hash, totp,
 		(long long)account->totp_last_step, key, (long long)account->created);
 	crypto_wipe(totp, sizeof(totp));
 	return length < 0 || (size_t)length >= size ? -1 : length;
@@ -453,7 +453,7 @@ int control_totp_code(const uint8_t secret[CONTROL_TOTP_SECRET_BYTES], int64_t s
 	offset = digest[19] & 0x0F;
 	number = ((uint32_t)(digest[offset] & 0x7F) << 24) | ((uint32_t)digest[offset + 1] << 16) |
 		((uint32_t)digest[offset + 2] << 8) | (uint32_t)digest[offset + 3];
-	snprintf(code, CONTROL_TOTP_DIGITS + 1, "%06lu", (unsigned long)(number % 1000000UL));
+	snprintf(code, CONTROL_TOTP_DIGITS + 1, "%06u", (uint32_t)(number % 1000000UL));
 	crypto_wipe(digest, sizeof(digest));
 	return 1;
 }

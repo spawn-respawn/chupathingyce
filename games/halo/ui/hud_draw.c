@@ -248,7 +248,7 @@ struct number_hud_element_definition
 	byte number_flags;
 	char fractional_digits;
 	byte pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct hud_number_definition
@@ -261,7 +261,7 @@ struct hud_number_definition
 	char decimal_point_width;
 	char colon_width;
 	short pad;
-	long unused[19];
+	int32_t unused[19];
 };
 
 struct rasterizer_meter_parameters
@@ -288,8 +288,8 @@ struct weapon_hud_overlay_item
 	short pad;
 	short sequence_index;
 	short type;
-	long flags;
-	long unused[14];
+	int32_t flags;
+	int32_t unused[14];
 };
 
 struct weapon_hud_overlay_definition
@@ -320,21 +320,21 @@ struct weapon_interface_state
 
 struct multitexture_overlay_hud_element_effector_definition
 {
-	long unused0[16];
+	int32_t unused0[16];
 	short destination_type;
 	short destination;
 	short source;
 	word pad46;
 	real in_bounds[2];
 	real out_bounds[2];
-	long unused58[16];
+	int32_t unused58[16];
 	real_rgb_color tint_color_lower_bounds;
 	real_rgb_color tint_color_upper_bounds;
 	short periodic_function;
 	word padB2;
 	real periodic_function_period;
 	real periodic_function_phase;
-	long unusedBC[8];
+	int32_t unusedBC[8];
 };
 
 struct multitexture_overlay_hud_element_definition
@@ -343,7 +343,7 @@ struct multitexture_overlay_hud_element_definition
 	short type;
 	short framebuffer_blend_function;
 	word pad06;
-	long unused08[8];
+	int32_t unused08[8];
 	word map_flags[3];
 	short map_blending_function[2];
 	short pad32;
@@ -352,9 +352,9 @@ struct multitexture_overlay_hud_element_definition
 	struct tag_reference map[3];
 	short map_clamp[3];
 	short pad9A;
-	long unused9C[46];
+	int32_t unused9C[46];
 	struct tag_block functions;
-	long unused160[32];
+	int32_t unused160[32];
 };
 
 typedef char number_hud_element_definition_size_assert[
@@ -373,7 +373,7 @@ typedef char multitexture_overlay_hud_element_definition_size_assert[
 /* ---------- prototypes */
 
 static real_rectangle2d const *get_sprite_clip_rect(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index,
 	short frame_index);
 static void hud_calculate_bitmap_bounds(
@@ -431,7 +431,7 @@ static boolean hud_bad_bitmap_reported = FALSE;
 /* Inspect the guarded caller's frame, not the return site of this helper.
  * A normal prologue would replace EBP and defeat the paired stack check. */
 #ifndef HALO_XBOX_CONSOLE
-__attribute__((noinline)) long get_return_eip(
+__attribute__((noinline)) int32_t get_return_eip(
 	void)
 {
 #ifdef _WIN64
@@ -441,14 +441,14 @@ __attribute__((noinline)) long get_return_eip(
 	function, into the guarded caller, and the guarded caller's own) */
 	void *frames[3];
 
-	return backtrace(frames, 3) == 3 ? (long)(__INTPTR_TYPE__)frames[2] : 0;
+	return backtrace(frames, 3) == 3 ? (int32_t)(__INTPTR_TYPE__)frames[2] : 0;
 #else
 	/* the caller's return address, as [ebp+4] is in the naked original */
-	return (long)(__INTPTR_TYPE__)__builtin_return_address(1);
+	return (int32_t)(__INTPTR_TYPE__)__builtin_return_address(1);
 #endif
 }
 #else
-__declspec(naked) long get_return_eip(
+__declspec(naked) int32_t get_return_eip(
 	void)
 {
 	__asm
@@ -472,7 +472,7 @@ arrows, the triangle over teammates: hud.c): a bitmap group forcing the high res
 its size, and one with the 0.5 HUD scale at half that (the elements of HUD
 interfaces have it from their placements: ce_hud.c) */
 real hud_bitmap_group_scale(
-	long bitmap_group_index)
+	int32_t bitmap_group_index)
 {
 	real scale = 1.0f;
 
@@ -498,7 +498,7 @@ static real hud_screen_effect_mask_bitmap_scale = 1.0f;
 
 void hud_set_screen_effect_mask(
 	struct bitmap_data const *mask,
-	long bitmap_group_index)
+	int32_t bitmap_group_index)
 {
 	hud_screen_effect_mask = mask;
 	hud_screen_effect_mask_bitmap_scale = mask ? hud_bitmap_group_scale(bitmap_group_index) : 1.0f;
@@ -512,14 +512,14 @@ real hud_screen_effect_mask_scale(
 #endif
 
 void hud_retrieve_bitmap_and_bounding_rect(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index,
 	short frame_index,
 	struct bitmap_data const **bitmap,
 	real_rectangle2d const **clip)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
@@ -535,7 +535,7 @@ void hud_retrieve_bitmap_and_bounding_rect(
 		{
 			struct bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(
 				&group->sequences, sequence_index, struct bitmap_group_sequence);
-			long sprite_count;
+			int32_t sprite_count;
 
 			frame_index &= 0x7FFF;
 			match_assert("c:\\halo\\SOURCE\\interface\\hud_draw.c", 205, frame_index >= 0);
@@ -560,8 +560,8 @@ void hud_retrieve_bitmap_and_bounding_rect(
 					if (!hud_bad_bitmap_reported)
 					{
 						hud_bad_bitmap_reported = TRUE;
-						error(_error_silent, "hud bitmap 0x%08lX sequence #%d has a bad sprite (not drawn)",
-							(unsigned long)bitmap_group_index, sequence_index);
+						error(_error_silent, "hud bitmap 0x%08X sequence #%d has a bad sprite (not drawn)",
+							(uint32_t)bitmap_group_index, sequence_index);
 					}
 				}
 			}
@@ -588,9 +588,9 @@ static boolean hud_draw_multitexture_overlay_get_current_weapon_definition(
 	struct weapon_interface_state *weapon_state)
 {
 	boolean result = FALSE;
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
-	long weapon_index;
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t weapon_index;
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
@@ -761,8 +761,8 @@ static void hud_draw_multitexture_overlay(
 	real theta,
 	pixel32 color)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct player_datum *player;
 	struct weapon_interface_state weapon_state;
 	struct dynamic_screen_vertex vertices[4];
@@ -918,7 +918,7 @@ static void hud_draw_multitexture_overlay(
 		{
 		case _hud_multitexture_overlay_effector_source_player_pitch:
 			{
-				long unit_index = local_player_get_player_index(local_player_index) == NONE ?
+				int32_t unit_index = local_player_get_player_index(local_player_index) == NONE ?
 					NONE :
 					player_get(local_player_get_player_index(local_player_index))->unit_index;
 				real_vector3d direction;
@@ -1156,8 +1156,8 @@ void hud_calculate_point(
 	real override_scale,
 	point2d *result)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	real_point2d point;
 	real scale;
 	short corner;
@@ -1271,7 +1271,7 @@ void hud_calculate_point(
 	return;
 }
 
-long get_flash_duration(
+int32_t get_flash_duration(
 	struct hud_color_definition const *hud_color)
 {
 	return fast_ftol(hud_color->flash_period * 30.0f);
@@ -1279,10 +1279,10 @@ long get_flash_duration(
 
 pixel32 get_flash_color(
 	struct hud_color_definition const *hud_color,
-	long reference_value)
+	int32_t reference_value)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	real_argb_color result;
 	real_argb_color base_color;
 	real_argb_color flash_color;
@@ -1386,14 +1386,14 @@ void hud_draw_weapon_overlays(
 	short local_player_index,
 	struct hud_absolute_placement_definition const *absolute_placement,
 	struct weapon_hud_overlay_definition const *overlays,
-	long type_flags,
-	long reference_time,
+	int32_t type_flags,
+	int32_t reference_time,
 	short draw_flags,
 	boolean in_multiplayer)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
-	long item_index;
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t item_index;
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
@@ -1429,8 +1429,8 @@ void hud_draw_weapon_overlays(
 				else if (!hud_bad_bitmap_reported)
 				{
 					hud_bad_bitmap_reported = TRUE;
-					error(_error_silent, "hud overlay bitmap 0x%08lX has no sequence #%d (not drawn)",
-						(unsigned long)overlays->bitmap.index, item->sequence_index);
+					error(_error_silent, "hud overlay bitmap 0x%08X has no sequence #%d (not drawn)",
+						(uint32_t)overlays->bitmap.index, item->sequence_index);
 				}
 			}
 
@@ -1534,7 +1534,7 @@ level, or a number is shown only when zoomed. */
 boolean hud_multitexture_overlays_follow_zoom(
 	struct tag_block const *multitexture_overlays)
 {
-	long overlay_index;
+	int32_t overlay_index;
 
 	for (overlay_index = 0; overlay_index < multitexture_overlays->count; overlay_index++)
 	{
@@ -1542,7 +1542,7 @@ boolean hud_multitexture_overlays_follow_zoom(
 			multitexture_overlays,
 			overlay_index,
 			struct multitexture_overlay_hud_element_definition);
-		long effector_index;
+		int32_t effector_index;
 
 		for (effector_index = 0; effector_index < overlay->functions.count; effector_index++)
 		{
@@ -1569,7 +1569,7 @@ split screen window its share) */
 void hud_zoomed_layout_begin(
 	rectangle2d *saved_window_bounds)
 {
-	long width = render.camera.window_bounds.x1 - render.camera.window_bounds.x0;
+	int32_t width = render.camera.window_bounds.x1 - render.camera.window_bounds.x0;
 	short inset = (short)((width - width * 640 / halo_screen_width()) / 2);
 
 	*saved_window_bounds = render.camera.window_bounds;
@@ -1624,7 +1624,7 @@ enum
 };
 
 int config_text(const char *name, char *text, size_t size);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 short main_get_window_count(void);
 void platform_log(char const *format, ...);
 
@@ -1632,7 +1632,7 @@ static void hud_safe_zone_margins(
 	short *columns,
 	short *lines)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static short mode = _hud_safe_zone_xbox;
 	static short custom_columns = HUD_SAFE_ZONE_XBOX_COLUMNS;
 	static short custom_lines = HUD_SAFE_ZONE_XBOX_LINES;
@@ -1734,10 +1734,10 @@ void hud_draw_static_element(
 	struct hud_absolute_placement_definition const *absolute_placement,
 	struct static_hud_element_definition const *static_element,
 	short draw_flags,
-	long flash_reference_time)
+	int32_t flash_reference_time)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct bitmap_group *bitmap_group;
 	struct bitmap_data *bitmap;
 	short overlay_index;
@@ -1865,8 +1865,8 @@ static void hud_draw_bitmap_internal(
 	real theta,
 	pixel32 color)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	real sin_theta;
 	real cos_theta;
 	struct dynamic_screen_vertex vertices[4];
@@ -1976,8 +1976,8 @@ static void hud_draw_bitmap_with_meter(
 	boolean is_interface_bitmap,
 	boolean is_crosshair_bitmap)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	real_rectangle2d default_clip;
 	real_vector2d xy_scale;
 	point2d point;
@@ -2038,13 +2038,13 @@ static void hud_draw_bitmap_with_meter(
 /* ---------- private code */
 
 static real_rectangle2d const *get_sprite_clip_rect(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index,
 	short frame_index)
 {
 	real_rectangle2d const *result = NULL;
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
@@ -2058,7 +2058,7 @@ static real_rectangle2d const *get_sprite_clip_rect(
 		{
 			struct bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(
 				&group->sequences, sequence_index, struct bitmap_group_sequence);
-			long sprite_count = sequence->sprites.count;
+			int32_t sprite_count = sequence->sprites.count;
 
 			if (sprite_count>0 && frame_index>=0)
 			{
@@ -2082,8 +2082,8 @@ static void hud_calculate_bitmap_bounds(
 	real_rectangle2d *bounds,
 	boolean is_interface_bitmap)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	real width;
 	real height;
 
@@ -2153,8 +2153,8 @@ void hud_draw_bitmap_direct(
 	pixel32 color,
 	boolean is_interface_bitmap)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	real_rectangle2d default_clip;
 	real_vector2d xy_scale;
 	real_rectangle2d bounds;
@@ -2252,8 +2252,8 @@ void hud_draw_meter(
 	real reference_time,
 	real reference_value)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct bitmap_group *bitmap_group;
 	struct bitmap_data *bitmap;
 
@@ -2429,12 +2429,12 @@ void hud_draw_numbers(
 	short value,
 	short decimal_value,
 	short draw_flags,
-	long flash_reference_time,
+	int32_t flash_reference_time,
 	real override_scale)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
-	long hud_number_index;
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t hud_number_index;
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 

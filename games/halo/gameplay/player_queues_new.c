@@ -162,7 +162,7 @@ struct server_update
 
 struct update
 {
-	long update_number;
+	int32_t update_number;
 	struct server_update update;
 };
 
@@ -170,7 +170,7 @@ struct update_server_queue_datum
 {
 	short identifier;
 	short pad;
-	long next_update_number;
+	int32_t next_update_number;
 	struct player_action current_action;
 };
 
@@ -178,8 +178,8 @@ struct update_client_queue_datum
 {
 	short identifier;
 	short pad;
-	unsigned long control_flags;
-	unsigned long latched_control_flags;
+	uint32_t control_flags;
+	uint32_t latched_control_flags;
 	real_euler_angles2d desired_facing;
 	real_vector2d throttle;
 	real primary_trigger;
@@ -192,7 +192,7 @@ struct update_client_queue_datum
 struct update_server_globals
 {
 	boolean initialized;
-	long next_update_number_to_build;
+	int32_t next_update_number_to_build;
 	struct data_array *queues;
 	struct update updates[MAXIMUM_SERVER_UPDATES];
 };
@@ -200,10 +200,10 @@ struct update_server_globals
 struct update_client_globals
 {
 	boolean initialized;
-	long next_update_number_to_dequeue;
-	long latest_update_number_received;
+	int32_t next_update_number_to_dequeue;
+	int32_t latest_update_number_received;
 	struct player_action_collection saved_action_collection;
-	long current_local_player;
+	int32_t current_local_player;
 	struct data_array *queues;
 	struct update updates[MAXIMUM_CLIENT_UPDATES];
 };
@@ -240,9 +240,9 @@ typedef char update_client_globals_queues_offset_assert[
 /* ---------- prototypes */
 
 static struct update *update_server_get_update(
-	long update_number);
+	int32_t update_number);
 static struct update *update_client_get_update(
-	long update_number);
+	int32_t update_number);
 static void update_server_take_local_actions(
 	void);
 
@@ -252,7 +252,7 @@ static void update_server_take_local_actions(
 last, and a client sends one a frame (several per tick): a button pressed
 in only one packet between two of the host's ticks would be lost. Every
 button seen since the host's last tick stays down for the next. */
-static unsigned long update_server_pending_control_flags[MAXIMUM_NUMBER_OF_PLAYERS];
+static uint32_t update_server_pending_control_flags[MAXIMUM_NUMBER_OF_PLAYERS];
 
 /* the distributed netcode (port/linux/NETCODE.md): the latest action the
 host relayed for each player, the update it is of, and the buttons of every
@@ -260,12 +260,12 @@ relayed update since this client's last tick */
 static struct
 {
 	boolean valid;
-	long update_number;
+	int32_t update_number;
 	struct player_action action;
-	unsigned long pending_control_flags;
+	uint32_t pending_control_flags;
 	/* (this client's game time when the latest came, and whether a
 	silence lets go of it: update_client_handle_relayed_action) */
-	long received_time;
+	int32_t received_time;
 	boolean let_go_when_silent;
 } update_client_relayed_actions[MAXIMUM_NUMBER_OF_PLAYERS];
 
@@ -275,8 +275,8 @@ time when it had it (update_server_next_update: a machine gone silent) */
 static struct
 {
 	boolean valid;
-	long tick;
-	long received_time;
+	int32_t tick;
+	int32_t received_time;
 } update_server_distributed_inputs[MAXIMUM_NUMBER_OF_PLAYERS];
 
 /* ... a client: each local player's last tick, its action, and the buttons
@@ -284,7 +284,7 @@ of the ticks up to it, newest first */
 static struct
 {
 	boolean valid;
-	long tick;
+	int32_t tick;
 	struct player_action action;
 	unsigned short control_flags[DISTRIBUTED_INPUT_HISTORY];
 } update_client_local_inputs[MAXIMUM_LOCAL_PLAYERS];
@@ -344,7 +344,7 @@ void update_server_start(
 	void)
 {
 	struct data_iterator iterator;
-	long queue_index;
+	int32_t queue_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\player_queues_new.c",
@@ -372,7 +372,7 @@ goes first, which datum_new_at_index would find in the way. The same player
 added again keeps its queue. TRUE when the slot is the player's already */
 static boolean update_queue_make_room(
 	struct data_array *queues,
-	long player_index)
+	int32_t player_index)
 {
 	short absolute_index = (short)player_index;
 	struct datum_header *header;
@@ -384,15 +384,15 @@ static boolean update_queue_make_room(
 		return FALSE;
 	if (header->identifier == (short)(player_index >> 16))
 		return TRUE;
-	datum_delete(queues, (long)header->identifier << 16 | (unsigned short)absolute_index);
+	datum_delete(queues, (int32_t)header->identifier << 16 | (unsigned short)absolute_index);
 
 	return FALSE;
 }
 
 void update_server_add_player(
-	long player_index)
+	int32_t player_index)
 {
-	long queue_index;
+	int32_t queue_index;
 
 	if (update_queue_make_room(update_server_globals.queues, player_index))
 		return;
@@ -408,7 +408,7 @@ void update_server_add_player(
 void update_server_next_update(
 	void)
 {
-	long update_number = update_server_globals.next_update_number_to_build;
+	int32_t update_number = update_server_globals.next_update_number_to_build;
 	struct update *update;
 	struct update_server_queue_datum *queue;
 	short queue_index;
@@ -426,7 +426,7 @@ void update_server_next_update(
 		from its client, taken as a client machine's player's are
 		(update_server_handle_distributed_input: port/linux/host/server_ce.c) */
 		{
-			void server_ce_take_actions(long update_number);
+			void server_ce_take_actions(int32_t update_number);
 
 			server_ce_take_actions(update_number);
 		}
@@ -493,11 +493,11 @@ void update_server_next_update(
 }
 
 void update_server_build_server_update(
-	long machine_index,
+	int32_t machine_index,
 	struct server_update *update,
-	long *update_number)
+	int32_t *update_number)
 {
-	long start_time = system_milliseconds();
+	int32_t start_time = system_milliseconds();
 	struct update_server_queue_datum *queue = NULL;
 
 	match_assert(
@@ -580,7 +580,7 @@ void update_client_start(
 	void)
 {
 	struct data_iterator iterator;
-	long queue_index;
+	int32_t queue_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\player_queues_new.c",
@@ -602,9 +602,9 @@ void update_client_start(
 }
 
 void update_client_add_player(
-	long player_index)
+	int32_t player_index)
 {
-	long queue_index;
+	int32_t queue_index;
 
 	if (update_queue_make_room(update_client_globals.queues, player_index))
 		return;
@@ -629,11 +629,11 @@ controller once a tick: holding a button through a let go (a plasma pistol's
 tap charging it, a pistol's or melee's next tap lost) did not happen there.
 The trigger stays as far down as it went while held (weapons with an analog
 rate of fire read that, not the flag). */
-static unsigned long update_client_tick_control_flags[MAXIMUM_LOCAL_PLAYERS];
-static unsigned long update_client_pending_down_flags[MAXIMUM_LOCAL_PLAYERS];
-static unsigned long update_client_pending_up_flags[MAXIMUM_LOCAL_PLAYERS];
+static uint32_t update_client_tick_control_flags[MAXIMUM_LOCAL_PLAYERS];
+static uint32_t update_client_pending_down_flags[MAXIMUM_LOCAL_PLAYERS];
+static uint32_t update_client_pending_up_flags[MAXIMUM_LOCAL_PLAYERS];
 static real update_client_pending_primary_triggers[MAXIMUM_LOCAL_PLAYERS];
-static long update_client_pending_game_time = NONE;
+static int32_t update_client_pending_game_time = NONE;
 
 void update_client_queue(
 	struct player_action const *action)
@@ -650,9 +650,9 @@ void update_client_queue(
 	}
 	if (update_client_globals.current_local_player < MAXIMUM_LOCAL_PLAYERS)
 	{
-		long local_player_index = update_client_globals.current_local_player;
+		int32_t local_player_index = update_client_globals.current_local_player;
 		struct player_action *saved = &update_client_globals.saved_action_collection.actions[local_player_index];
-		unsigned long tick_flags = update_client_tick_control_flags[local_player_index];
+		uint32_t tick_flags = update_client_tick_control_flags[local_player_index];
 		real *pending_primary_trigger = &update_client_pending_primary_triggers[local_player_index];
 
 		*saved = *action;
@@ -677,7 +677,7 @@ void update_client_queue_push(
 	if (update_client_pending_game_time != game_time_get() ||
 		game_time_get_paused() || game_time_held())
 	{
-		long local_player_index;
+		int32_t local_player_index;
 
 		update_client_pending_game_time = game_time_get();
 		/* (what the last tick had: the last action built before it) */
@@ -717,7 +717,7 @@ static short update_client_local_player_index(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long local_player = local_player_get_player_index(local_player_index);
+		int32_t local_player = local_player_get_player_index(local_player_index);
 
 		if (local_player != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(local_player) == player_index)
 			return local_player_index;
@@ -875,10 +875,10 @@ boolean update_client_dequeue(
 	return TRUE;
 }
 
-long update_client_get_maximum_possible_server_time(
+int32_t update_client_get_maximum_possible_server_time(
 	void)
 {
-	long update_number = update_client_globals.next_update_number_to_dequeue;
+	int32_t update_number = update_client_globals.next_update_number_to_dequeue;
 
 	while (update_number<=update_client_globals.latest_update_number_received)
 	{
@@ -901,8 +901,8 @@ void update_client_local_ticks(
 {
 	struct player_action_collection action_collection;
 	struct server_update update;
-	long update_number;
-	long machine_index = 0;
+	int32_t update_number;
+	int32_t machine_index = 0;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\player_queues_new.c",
@@ -920,12 +920,12 @@ void update_client_local_ticks(
 }
 
 void update_server_handle_client_update(
-	long machine_index,
+	int32_t machine_index,
 	struct player_action *actions)
 {
-	long *player_list = machine_get_player_list(machine_index);
-	long action_index = 0;
-	long player_index;
+	int32_t *player_list = machine_get_player_list(machine_index);
+	int32_t action_index = 0;
+	int32_t player_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\player_queues_new.c",
@@ -988,7 +988,7 @@ void update_client_build_client_update(
 
 void update_client_handle_server_update(
 	struct server_update *update,
-	long update_number)
+	int32_t update_number)
 {
 	struct update *client_update = update_client_get_update(update_number);
 
@@ -1054,9 +1054,9 @@ void update_queues_reset_and_fill_with_lies(
 	}
 	if (update_client_globals.initialized)
 	{
-		long game_time;
-		long update_number;
-		long update_index;
+		int32_t game_time;
+		int32_t update_number;
+		int32_t update_index;
 
 		csmemset(update_client_globals.updates, NONE, sizeof(update_client_globals.updates));
 		csmemset(
@@ -1100,10 +1100,10 @@ void update_queues_reset_and_fill_with_lies(
 	return;
 }
 
-long player_new_queue(
-	long player_index)
+int32_t player_new_queue(
+	int32_t player_index)
 {
-	long queue_index;
+	int32_t queue_index;
 
 	queue_index = datum_new_at_index(update_server_globals.queues, player_index);
 	match_assert(
@@ -1125,7 +1125,7 @@ static void update_server_take_local_actions(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct update_server_queue_datum *queue = player_index != NONE ?
 			(struct update_server_queue_datum *)datum_try_and_get(update_server_globals.queues, player_index) : NULL;
 
@@ -1155,11 +1155,11 @@ static boolean distributed_action_valid(
 first), added to pending; FALSE for a tick already had */
 static boolean distributed_add_new_ticks(
 	boolean *valid,
-	long *last,
-	long tick,
+	int32_t *last,
+	int32_t tick,
 	unsigned short const *control_flags,
 	short count,
-	unsigned long *pending)
+	uint32_t *pending)
 {
 	short index;
 
@@ -1176,14 +1176,14 @@ static boolean distributed_add_new_ticks(
 }
 
 void update_server_handle_distributed_input(
-	long player_index,
-	long tick,
+	int32_t player_index,
+	int32_t tick,
 	struct player_action const *action,
 	unsigned short const *control_flags,
 	short count)
 {
 	struct update_server_queue_datum *queue;
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	if (!update_server_globals.initialized || absolute_index < 0 || absolute_index >= MAXIMUM_NUMBER_OF_PLAYERS ||
 		count <= 0 || !distributed_action_valid(action))
@@ -1206,11 +1206,11 @@ void update_server_handle_distributed_input(
 
 #ifdef HALO_FEATURE_BOTS
 boolean update_server_set_player_action(
-	long player_index,
+	int32_t player_index,
 	struct player_action const *action)
 {
 	struct update_server_queue_datum *queue;
-	long absolute_index;
+	int32_t absolute_index;
 
 	if (!update_server_globals.initialized || player_index == NONE || !distributed_action_valid(action))
 		return FALSE;
@@ -1226,7 +1226,7 @@ boolean update_server_set_player_action(
 }
 #endif
 
-long update_server_ticked_update_number(
+int32_t update_server_ticked_update_number(
 	void)
 {
 	return update_server_globals.initialized && update_client_globals.initialized ?
@@ -1234,7 +1234,7 @@ long update_server_ticked_update_number(
 }
 
 struct player_action const *update_server_update_actions(
-	long update_number,
+	int32_t update_number,
 	short *count)
 {
 	struct update *update = update_server_globals.initialized ? update_server_get_update(update_number) : NULL;
@@ -1252,11 +1252,11 @@ action reaches the clients as any other player's input does
 (network_distributed.c's distributed_host_plan_players reads this update)
 and they drive their copy of the bot as the host does */
 void update_server_set_ticked_action(
-	long player_index,
+	int32_t player_index,
 	struct player_action const *action)
 {
-	long update_number = update_server_ticked_update_number();
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t update_number = update_server_ticked_update_number();
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct update *update;
 
 	if (game_connection() != _game_connection_network_server || update_number == NONE || !action)
@@ -1272,7 +1272,7 @@ void update_server_set_ticked_action(
 
 void update_client_handle_relayed_action(
 	short player_index,
-	long update_number,
+	int32_t update_number,
 	struct player_action const *action,
 	unsigned short const *control_flags,
 	short count,
@@ -1294,7 +1294,7 @@ void update_client_handle_relayed_action(
 
 boolean update_client_distributed_input(
 	short local_player_index,
-	long *tick,
+	int32_t *tick,
 	struct player_action *action,
 	unsigned short *control_flags)
 {
@@ -1313,7 +1313,7 @@ boolean update_client_distributed_input(
 /* ---------- private code */
 
 static struct update *update_server_get_update(
-	long update_number)
+	int32_t update_number)
 {
 	struct update *update;
 
@@ -1335,7 +1335,7 @@ static struct update *update_server_get_update(
 }
 
 static struct update *update_client_get_update(
-	long update_number)
+	int32_t update_number)
 {
 	if (update_number>=update_client_globals.next_update_number_to_dequeue &&
 		update_number<update_client_globals.next_update_number_to_dequeue+MAXIMUM_CLIENT_UPDATES)

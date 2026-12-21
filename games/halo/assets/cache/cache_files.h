@@ -10,6 +10,7 @@ header included in hcex build.
 
 /* ---------- headers */
 
+#include "cseries/cseries.h"
 #include "real_math.h"
 
 /* ---------- constants */
@@ -47,15 +48,15 @@ struct tag_iterator
 	byte reserved0[4];
 	/* port: a long, as the tags' count is (a short wrapped on a count past
 	0x7FFF, and the walk never ended); the struct keeps its size */
-	long absolute_index;
+	int32_t absolute_index;
 	byte reserved8[8];
-	long group_tag;
+	int32_t group_tag;
 };
 
 /* ---------- prototypes/CACHE_FILES.C */
 
 void *cache_files_tag_cache(
-	unsigned long *size);
+	uint32_t *size);
 
 const char *cache_files_map_directory(
 	void);
@@ -87,8 +88,8 @@ void cache_files_show_multiplayer_unavailable(
 boolean cache_files_map_host_refused(
 	char const *map_name,
 	char *message,
-	long size);
-unsigned long cache_files_map_version(
+	int32_t size);
+uint32_t cache_files_map_version(
 	char const *map_name);
 
 /* port: whether the loaded map is a Custom Edition or HaloMD map, whose
@@ -103,18 +104,18 @@ long cache_file_ce_own_tag_count(void);
 #else
 #define CACHE_FILE_TAGS_ARE_CE() FALSE
 #endif
-unsigned long cache_files_map_choose(
+uint32_t cache_files_map_choose(
 	char *map_name,
-	long size);
+	int32_t size);
 boolean cache_files_map_present(
 	char const *map_name,
-	unsigned long version);
+	uint32_t version);
 boolean cache_files_map_installed(
 	char const *map_name);
 
-unsigned long cache_files_get_checksum(
+uint32_t cache_files_get_checksum(
 	void);
-unsigned long tag_groups_checksum(
+uint32_t tag_groups_checksum(
 	void);
 void cache_files_enable_writes(
 	void);
@@ -124,7 +125,7 @@ void scenario_structure_bsp_unload(
 	struct scenario_structure_bsp_reference *reference);
 void scenario_tags_unload(
 	void);
-long scenario_tags_load(
+int32_t scenario_tags_load(
 	char const *scenario_name);
 boolean scenario_structure_bsp_load(
 	struct scenario_structure_bsp_reference *reference);
@@ -134,33 +135,33 @@ void tag_files_open(
 	void);
 boolean tag_block_resize(
 	struct tag_block *block,
-	long count);
+	int32_t count);
 boolean tag_data_resize(
 	struct tag_data *data,
-	long size);
-long tag_block_add_element(
+	int32_t size);
+int32_t tag_block_add_element(
 	struct tag_block *block);
 void tag_block_delete_element(
 	struct tag_block *block,
-	long element_index);
-long tag_load(
-	long group_tag,
+	int32_t element_index);
+int32_t tag_load(
+	int32_t group_tag,
 	char const *name,
-	unsigned long flags);
+	uint32_t flags);
 void tag_unload(
-	long tag_index);
+	int32_t tag_index);
 void tag_file_get_path(
-	long group_tag,
+	int32_t group_tag,
 	char const *name,
 	char *path);
 void tag_reference_set(
 	struct tag_reference *reference,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *name);
 void tag_iterator_new(
 	struct tag_iterator *iterator,
-	long group_tag);
-long tag_iterator_next(
+	int32_t group_tag);
+int32_t tag_iterator_next(
 	struct tag_iterator *iterator);
 
 /* ---------- prototypes/CACHE_FILES_WINDOWS.C */
@@ -211,7 +212,7 @@ Edition map's refusal is written to reason (when it has one) */
 boolean cache_files_map_loadable(
 	char const *map_name,
 	char *reason,
-	long reason_size);
+	int32_t reason_size);
 
 void cache_file_promote_read(
 	short request_index);
@@ -223,9 +224,9 @@ boolean cache_file_open(
 	char const *scenario_name,
 	struct cache_file_header *header);
 short cache_file_read(
-	long tag_index,
-	long offset,
-	long size,
+	int32_t tag_index,
+	int32_t offset,
+	int32_t size,
 	void *buffer,
 	boolean *completion_flag_reference,
 	boolean blocking);
@@ -244,12 +245,12 @@ x86 both are only the compiler's barriers. */
 #define CACHE_FILE_READ_SEEN() ((void)0)
 #endif
 
-unsigned long tag_get_group_tag(long tag_index);
+uint32_t tag_get_group_tag(int32_t tag_index);
 
 /* ---------- prototypes/XBOX_TEXTURE_CACHE.C */
 
 void texture_cache_bitmap_new(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	struct bitmap_data *bitmap);
 
 /* ---------- globals */

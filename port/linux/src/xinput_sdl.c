@@ -104,7 +104,7 @@ static BOOL reported_keyboard = FALSE;
 
 static pthread_mutex_t mouse_lock = PTHREAD_MUTEX_INITIALIZER;
 static float mouse_pending_x, mouse_pending_y;
-static unsigned long mouse_polls_unconsumed = 0;
+static uint32_t mouse_polls_unconsumed = 0;
 static float mouse_wheel_accumulated = 0.0f;
 /* the wheel's turn for the console's scrollback (halo_console_wheel_steps),
 whether the mouse is captured or not */
@@ -133,7 +133,7 @@ static float vertical_sensitivity = 1.0f;
 static float mouse_sensitivity(void)
 {
 	static float sensitivity;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -156,7 +156,7 @@ int halo_linux_mouse_look(short gamepad_index, float *yaw, float *pitch)
 	const float scale = 0.0022f;
 #endif
 	static int invert;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	float x, y;
 
 	*yaw = 0.0f;
@@ -202,7 +202,7 @@ magnetism leaves them be (player_control.c); the bullets' autoaim stays */
 int halo_linux_mouse_aiming(short gamepad_index)
 {
 	static int aim_assist;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	int aiming;
 
 	if (gamepad_index != 0)
@@ -599,7 +599,7 @@ int platform_guide_toggles(void)
 of them is down now */
 static BOOL guide_key_down(const struct platform_input_state *input)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static int keys[DELTA_KEYS_MOST], key_count;
 	int index;
 
@@ -682,7 +682,7 @@ static void guide_asks(const struct platform_input_state *input, SDL_Gamepad *ga
 	back_was_down = (pad->wButtons & XINPUT_GAMEPAD_BACK) != 0;
 #endif
 	back = delta_back_hold_step(&back_hold, (pad->wButtons & XINPUT_GAMEPAD_BACK) != 0,
-		!guide_capture && input->menus && config_boolean("delta.hold_back"), (unsigned long)SDL_GetTicks());
+		!guide_capture && input->menus && config_boolean("delta.hold_back"), (uint32_t)SDL_GetTicks());
 	if (back & DELTA_BACK_OPEN)
 		guide_toggles++;
 	if (back & DELTA_BACK_PASS)
@@ -703,7 +703,7 @@ static void guide_asks(const struct platform_input_state *input, SDL_Gamepad *ga
 		if (off < 0)
 			off = getenv("HALO_DELTA_BACK_START") && getenv("HALO_DELTA_BACK_START")[0] == '0';
 		pair = off ? 0 : delta_back_start_step(&back_start, back_was_down, (pad->wButtons & XINPUT_GAMEPAD_START) != 0,
-			typing_free && !console_is_active(), (unsigned long)SDL_GetTicks());
+			typing_free && !console_is_active(), (uint32_t)SDL_GetTicks());
 		if (pair & DELTA_BACK_START_OPEN)
 		{
 			platform_log("delta: Back and Start held: the Delta Guide");
@@ -723,7 +723,7 @@ static void guide_asks(const struct platform_input_state *input, SDL_Gamepad *ga
 config.toml changes (-1: none) */
 static int capture_key(int clip)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static int keys[2] = { -1, -1 };
 
 	if (read_at != config_changes())
@@ -942,15 +942,15 @@ static const char *const binding_settings[NUMBER_OF_HALO_KEYBOARD_ACTIONS] =
 
 /* the bindings, read again when config.toml changes; -1 for none */
 static int bindings[NUMBER_OF_HALO_KEYBOARD_ACTIONS][MAXIMUM_BINDINGS];
-static unsigned long bindings_read_at = (unsigned long)-1;
-static unsigned long keyboard_actions_held;
+static uint32_t bindings_read_at = (uint32_t)-1;
+static uint32_t keyboard_actions_held;
 /* the number keys 1 to 9 down with the actions (bit 0 for 1) */
-static unsigned long number_keys_held;
+static uint32_t number_keys_held;
 /* B and the menus' back keys down with the actions (halo_keyboard_game_menu_keys) */
-static unsigned long game_menu_keys_held;
+static uint32_t game_menu_keys_held;
 /* the letter keys down while the menus have the keyboard (bit 0 A to bit 25
 Z: halo_keyboard_menu_letters) */
-static unsigned long menu_letters_held;
+static uint32_t menu_letters_held;
 
 /* Forge's monitor's keys (halo_keyboard.h's halo_forge_key), read as the
 actions' are */
@@ -962,7 +962,7 @@ static const char *const forge_binding_settings[NUMBER_OF_HALO_FORGE_KEYS] =
 	"controls.forge_monitor",
 };
 static int forge_bindings[NUMBER_OF_HALO_FORGE_KEYS][MAXIMUM_BINDINGS];
-static unsigned long forge_keys_held;
+static uint32_t forge_keys_held;
 
 /* the setting that names an action's keys: [controls]', and for the actions
 only Halo 2 and Halo 3 modes have, the game's own table's (NULL: no such
@@ -1048,7 +1048,7 @@ void halo_input_shown_name(const char *binding, char *shown, size_t size)
 
 /* the key of an action, as the menus show it (halo_input_shown_name): its
 first binding; 0 for an action with none */
-int halo_keyboard_action_shown(int action, char *shown, unsigned long size)
+int halo_keyboard_action_shown(int action, char *shown, uint32_t size)
 {
 	char binding[64];
 	const char *text;
@@ -1259,7 +1259,7 @@ static BOOL forge_keys_wanted(void)
 	return FALSE;
 #else
 	static BOOL on;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -1294,10 +1294,10 @@ static BOOL keyboard_key_taken_by_shadowrun(int code)
 /* the text chat's keys held (say, say to team, the log), alone: at the
 carnage report, whose keys are the menus' (it takes A and B as they do),
 so that the players can talk there too */
-static unsigned long keyboard_chat_actions(const struct platform_input_state *input)
+static uint32_t keyboard_chat_actions(const struct platform_input_state *input)
 {
 	static const int actions[] = { HALO_KEYBOARD_CHAT_ALL, HALO_KEYBOARD_CHAT_TEAM, HALO_KEYBOARD_CHAT_LOG };
-	unsigned long held = 0;
+	uint32_t held = 0;
 	int index, slot;
 
 	bindings_read();
@@ -1314,7 +1314,7 @@ static unsigned long keyboard_chat_actions(const struct platform_input_state *in
 
 static void keyboard_controls(const struct platform_input_state *input, XINPUT_GAMEPAD *pad)
 {
-	unsigned long held = 0;
+	uint32_t held = 0;
 	int action, slot;
 	BOOL camera_free, camera_flying;
 
@@ -1381,12 +1381,12 @@ static void keyboard_controls(const struct platform_input_state *input, XINPUT_G
 	forge_keys_held = held;
 }
 
-unsigned long halo_forge_keys(void)
+uint32_t halo_forge_keys(void)
 {
 	return forge_keys_held;
 }
 
-int halo_forge_key_shown(int key, char *shown, unsigned long size)
+int halo_forge_key_shown(int key, char *shown, uint32_t size)
 {
 	char binding[64];
 	const char *text;
@@ -1438,32 +1438,32 @@ static void chat_escape_update(const struct platform_input_state *input)
 	chat_escape_held = held;
 }
 
-unsigned long halo_keyboard_actions(short controller_index)
+uint32_t halo_keyboard_actions(short controller_index)
 {
-	HALO2({ extern unsigned long halo2_test_keys; /* port, tests only: keys held by "@equip gp phys keys" (h3_spec_physics.c) */ if (controller_index == 0 && halo2_test_keys) return keyboard_actions_held | halo2_test_keys; })
+	HALO2({ extern uint32_t halo2_test_keys; /* port, tests only: keys held by "@equip gp phys keys" (h3_spec_physics.c) */ if (controller_index == 0 && halo2_test_keys) return keyboard_actions_held | halo2_test_keys; })
 	return controller_index == 0 ? keyboard_actions_held : 0;
 }
 
-unsigned long halo_keyboard_number_keys(void)
+uint32_t halo_keyboard_number_keys(void)
 {
 	return number_keys_held;
 }
 
-unsigned long halo_keyboard_game_menu_keys(void)
+uint32_t halo_keyboard_game_menu_keys(void)
 {
 	return game_menu_keys_held;
 }
 
-unsigned long halo_keyboard_menu_letters(void)
+uint32_t halo_keyboard_menu_letters(void)
 {
 	return menu_letters_held;
 }
 
 /* (the letters down, while the menus drive the controller with the
 keyboard and no text box takes them) */
-static unsigned long menu_letters(const struct platform_input_state *input)
+static uint32_t menu_letters(const struct platform_input_state *input)
 {
-	unsigned long letters = 0;
+	uint32_t letters = 0;
 	int letter;
 
 	if (text_typing)
@@ -1543,7 +1543,7 @@ another program writes them there; each line that appears is played as a
 menu: script from that moment (for a test that answers what the game shows,
 such as a dance-off's steps) */
 static char test_input_follow_path[256];
-static long test_input_follow_offset;
+static int32_t test_input_follow_offset;
 
 static void test_input_follow_poll(void)
 {
@@ -1563,7 +1563,7 @@ static void test_input_follow_poll(void)
 		if ((end = strrchr(text, '\n')) != NULL)
 		{
 			*end = 0;
-			test_input_follow_offset += (long)(end - text) + 1;
+			test_input_follow_offset += (int32_t)(end - text) + 1;
 			for (end = text; *end; end++)
 			{
 				if (*end == '\n' || *end == '\r')
@@ -2999,8 +2999,8 @@ already added up, with its own filter. */
 static struct
 {
 	struct gyro_aim_settings settings;
-	unsigned long read_at;
-} gyro = { { 0 }, (unsigned long)-1 };
+	uint32_t read_at;
+} gyro = { { 0 }, (uint32_t)-1 };
 
 /* (read again when the settings change) */
 static void gyro_settings_read(void)
@@ -3762,13 +3762,13 @@ DWORD WINAPI XInputGetState(HANDLE device, PXINPUT_STATE state)
 /* every rumble the port sends goes through here: input.controller_vibration
 (on by default) lets none reach the hardware while it is false. HALO_RUMBLE_LOG=1
 logs the first dropped call and then every 20th */
-static unsigned long rumble_suppressed;
+static uint32_t rumble_suppressed;
 static bool rumble_pad(SDL_Gamepad *gamepad, Uint16 low, Uint16 high, Uint32 milliseconds)
 {
 	if (!config_boolean("input.controller_vibration"))
 	{
 		if ((low || high) && (rumble_suppressed++ % 20) == 0 && getenv("HALO_RUMBLE_LOG"))
-			fprintf(stderr, "rumble: suppressed (input.controller_vibration=false) low=%u high=%u, %lu so far\n",
+			fprintf(stderr, "rumble: suppressed (input.controller_vibration=false) low=%u high=%u, %u so far\n",
 				(unsigned)low, (unsigned)high, rumble_suppressed);
 		return true;
 	}

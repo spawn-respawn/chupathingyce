@@ -17,8 +17,8 @@
 /* port: the bitmap's pixels for the CPU's lighting samples, where its 32-bit
 base address can name them: a 64-bit build's (cseries/xbox_address.h) are
 host memory, so its CPU lighting of MCC maps goes without them */
-long bitmap_format_to_d3d_format(short format, word flags);
-long bitmap_format_to_d3d_linear_format(short format, word flags);
+int32_t bitmap_format_to_d3d_format(short format, word flags);
+int32_t bitmap_format_to_d3d_linear_format(short format, word flags);
 
 static void mcc_texture_base(struct bitmap_data const *bitmap,void const *pixels)
 {
@@ -31,7 +31,7 @@ static void mcc_texture_base(struct bitmap_data const *bitmap,void const *pixels
 
 void *mcc_texture_cache_get(struct bitmap_data const *bitmap,boolean load)
 {
-    unsigned long format,size=0,bytes,pitch;
+    uint32_t format,size=0,bytes,pitch;
     boolean linear;
     int coverage;
     void const *pixels;
@@ -55,11 +55,11 @@ void *mcc_texture_cache_get(struct bitmap_data const *bitmap,boolean load)
     /* port: the Xbox texture cache's own Direct3D format table
     (xbox_texture_cache.c), with the v16u16 bit left out: MCC's bitmaps were
     never drawn as V16U16 */
-    format=((unsigned long)(linear ? bitmap_format_to_d3d_linear_format(bitmap->format,(word)(bitmap->flags&~(1<<5))) :
+    format=((uint32_t)(linear ? bitmap_format_to_d3d_linear_format(bitmap->format,(word)(bitmap->flags&~(1<<5))) :
         bitmap_format_to_d3d_format(bitmap->format,(word)(bitmap->flags&~(1<<5))))<<D3DFORMAT_FORMAT_SHIFT)|
         D3DFORMAT_BORDERSOURCE_COLOR|D3DFORMAT_DMACHANNEL_A;
     if (linear) {
-        pitch=(unsigned long)bitmap_mipmap_get_row_pitch((struct bitmap_data *)bitmap,0);
+        pitch=(uint32_t)bitmap_mipmap_get_row_pitch((struct bitmap_data *)bitmap,0);
         if (bitmap->width>4096 || bitmap->height>4096 || pitch>16384) {
             format|=(1<<D3DFORMAT_MIPMAP_SHIFT)|(2<<D3DFORMAT_DIMENSION_SHIFT);
             registered=mcc_texture_bridge_register_linear(bitmap,format,bitmap->width,bitmap->height,
@@ -84,7 +84,7 @@ void *mcc_texture_cache_get(struct bitmap_data const *bitmap,boolean load)
     registered=mcc_texture_bridge_register(bitmap,format,size,pixels,bytes);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
     if (registered && !linear && !coverage) {
-        unsigned long bc7_bytes;
+        uint32_t bc7_bytes;
         const void *bc7=mcc_cache_bitmap_bc7(bitmap,&bc7_bytes);
         if (bc7) mcc_texture_bridge_set_bc7(bitmap,bc7,bc7_bytes);
     }

@@ -68,7 +68,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include "content_bytes.h"
 
 /* (cache_files.c) */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 /* ---------- constants */
 
@@ -124,8 +124,8 @@ enum
 
 static struct
 {
-	long current;
-	long previous;
+	int32_t current;
+	int32_t previous;
 	/* game seconds: when the current one started, and its blend's length */
 	real start;
 	real blend;
@@ -139,10 +139,10 @@ static real image_effect_time(
 	return (real)game_time_get() / (real)TICKS_PER_SECOND;
 }
 
-static long image_effect_find(
+static int32_t image_effect_find(
 	char const *name)
 {
-	long index = name && *name ? tag_loaded(IMAGE_EFFECT_TAG, name) : NONE;
+	int32_t index = name && *name ? tag_loaded(IMAGE_EFFECT_TAG, name) : NONE;
 
 	if (name && *name && index == NONE)
 		stubbs_mode_log("no image effect '%s' in this map", name);
@@ -150,7 +150,7 @@ static long image_effect_find(
 }
 
 static byte const *image_effect_definition(
-	long index)
+	int32_t index)
 {
 	if (index == NONE || !tag_index_is_group(index, IMAGE_EFFECT_TAG))
 		return NULL;
@@ -160,7 +160,7 @@ static byte const *image_effect_definition(
 static struct bitmap_data const *image_effect_bitmap(
 	byte const *reference)
 {
-	long index = content_s32(reference + TAG_REFERENCE_INDEX_OFFSET);
+	int32_t index = content_s32(reference + TAG_REFERENCE_INDEX_OFFSET);
 	struct bitmap_group *group;
 
 	if (index == NONE || !tag_index_is_group(index, BITMAP_GROUP_TAG))
@@ -280,7 +280,7 @@ static boolean image_effect_pass_begin(
 	return TRUE;
 }
 
-static unsigned long image_effect_pixel(
+static uint32_t image_effect_pixel(
 	real alpha,
 	real red,
 	real green,
@@ -297,9 +297,9 @@ static unsigned long image_effect_pixel(
 
 /* r0 (inputs a b c d: a*b + c*d) out as the colour, alpha one */
 static void image_effect_set_pixel_shader(
-	unsigned long texture_modes,
-	unsigned long constant,
-	unsigned long inputs)
+	uint32_t texture_modes,
+	uint32_t constant,
+	uint32_t inputs)
 {
 	struct pixel_shader_definition pixel_shader;
 
@@ -408,14 +408,14 @@ static void image_effect_draw_stage(
 
 /* an image effect over the view, at a strength from 0 (none) to 1 */
 static void image_effect_draw(
-	long index,
+	int32_t index,
 	real strength)
 {
 	byte const *definition = image_effect_definition(index);
 	real grey_weight;
 	real_rgb_color multiply;
 	real time = image_effect_time();
-	long stage_count;
+	int32_t stage_count;
 	byte const *stages;
 	short stage_index;
 
@@ -473,11 +473,11 @@ static void image_effect_draw(
 
 /* the image effect the unit a player controls shows: its HUD's (Stubbs's:
 image_effects\zombie_color), outside cinematics */
-static long image_effect_of_player_unit(
+static int32_t image_effect_of_player_unit(
 	short local_player_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
-	long unit_index;
+	int32_t player_index = local_player_get_player_index(local_player_index);
+	int32_t unit_index;
 
 	if (player_index == NONE || cinematic_in_progress())
 		return NONE;
@@ -502,7 +502,7 @@ void stubbs_image_effect_start_blend(
 	char const *name,
 	real seconds)
 {
-	long index = image_effect_find(name);
+	int32_t index = image_effect_find(name);
 
 	if (index == image_effect.current)
 		return;

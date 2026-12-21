@@ -291,7 +291,7 @@ struct network_connection
 {
 	struct transport_endpoint *reliable_endpoint;
 	struct transport_endpoint *unreliable_endpoint;
-	unsigned long last_keep_alive_time;
+	uint32_t last_keep_alive_time;
 	network_connection_rejection_procedure connection_rejection_procedure;
 	struct circular_queue *reliable_incoming_queue;
 	struct circular_queue *unreliable_incoming_queue;
@@ -299,7 +299,7 @@ struct network_connection
 	and when it last moved: a peer that is not reading does not stall the
 	game, and is dropped after NETWORK_CONNECTION_WRITE_TIMEOUT */
 	struct circular_queue *reliable_outgoing_queue;
-	unsigned long reliable_outgoing_time;
+	uint32_t reliable_outgoing_time;
 	/* the endpoints' peers, from when they connected (the host looks its
 	clients up by theirs for every datagram, and a client asked for its
 	host's for every datagram it read) */
@@ -307,11 +307,11 @@ struct network_connection
 	struct transport_address unreliable_address;
 	boolean reliable_address_valid;
 	boolean unreliable_address_valid;
-	long datagrams_sent;
-	long datagrams_received;
-	long stream_messages_sent;
-	long stream_messages_received;
-	unsigned long flags;
+	int32_t datagrams_sent;
+	int32_t datagrams_received;
+	int32_t stream_messages_sent;
+	int32_t stream_messages_received;
+	uint32_t flags;
 	word well_known_port;
 	/* port: the port its datagram endpoint was bound to (0: not known),
 	for when the computer can't say (network_connection_get_datagram_port) */
@@ -332,7 +332,7 @@ where a datagram came from rather than port 0. Local to the queue; nothing
 of it is sent */
 struct queued_datagram_source
 {
-	unsigned long ipv4_address;
+	uint32_t ipv4_address;
 	word port;
 };
 
@@ -352,7 +352,7 @@ static boolean network_connection_idle_server_reliable_endpoint(
 	struct network_connection **new_client_connection);
 static void network_connection_log_traffic_event(
 	enum network_connection_traffic_event event,
-	long amount,
+	int32_t amount,
 	struct network_connection *connection);
 static boolean network_client_unreliable_connection_read(
 	struct network_connection *connection,
@@ -369,7 +369,7 @@ static boolean network_connection_flush_reliable(
 	struct network_connection *connection);
 static void network_connection_flush_reliable_last(
 	struct network_connection *connection);
-static long network_connection_datagram_size(
+static int32_t network_connection_datagram_size(
 	byte const *datagram);
 
 /* ---------- globals */
@@ -400,7 +400,7 @@ boolean network_connection_connected(
 
 static void network_connection_log_traffic_event(
 	enum network_connection_traffic_event event,
-	long amount,
+	int32_t amount,
 	struct network_connection *connection)
 {
 	match_assert(
@@ -674,7 +674,7 @@ boolean network_connection_going_stale(
 	return TEST_FLAG(connection->flags, _connection_going_stale_bit);
 }
 
-unsigned long network_connection_silent_milliseconds(
+uint32_t network_connection_silent_milliseconds(
 	struct network_connection *connection)
 {
 	/* (a difference, which the millisecond clock's wrap leaves right) */
@@ -732,7 +732,7 @@ static boolean network_client_unreliable_connection_read(
 				message_size,
 				*buffer_size);
 		}
-		else if (message_size + sizeof(source) <= (unsigned long)circular_queue_size(connection->unreliable_incoming_queue) &&
+		else if (message_size + sizeof(source) <= (uint32_t)circular_queue_size(connection->unreliable_incoming_queue) &&
 			circular_queue_dequeue_data(connection->unreliable_incoming_queue, message, message_size, TRUE) &&
 			circular_queue_dequeue_data(connection->unreliable_incoming_queue, &source, sizeof(source), TRUE))
 		{
@@ -778,7 +778,7 @@ void network_connection_delete(
 {
 	struct network_server_connection *server = (struct network_server_connection *)connection;
 	struct network_connection **client;
-	long client_index;
+	int32_t client_index;
 
 	if (connection)
 	{
@@ -867,7 +867,7 @@ boolean network_connection_write(
 	boolean reliable)
 {
 	message_header *header = message;
-	long result = 0;
+	int32_t result = 0;
 	boolean success;
 
 	match_assert(
@@ -924,7 +924,7 @@ boolean network_connection_write(
 	}
 	else if (reliable)
 	{
-		long bytes_written;
+		int32_t bytes_written;
 
 		match_vassert(
 			"c:\\halo\\SOURCE\\networking\\network_connection.c",
@@ -1096,9 +1096,9 @@ static boolean network_connection_idle_client_reliable_endpoint(
 	struct network_connection *connection)
 {
 	byte buffer[RELIABLE_READ_MAXIMUM_SIZE];
-	unsigned long start_time = system_milliseconds();
+	uint32_t start_time = system_milliseconds();
 	boolean success = TRUE;
-	long free_space;
+	int32_t free_space;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_connection.c",
@@ -1122,7 +1122,7 @@ static boolean network_connection_idle_client_reliable_endpoint(
 			!endpoint_blocking(connection->reliable_endpoint)) ||
 			endpoint_readable(connection->reliable_endpoint, 0)))
 	{
-		long bytes_read;
+		int32_t bytes_read;
 
 		if (free_space >= RELIABLE_READ_MAXIMUM_SIZE)
 		{
@@ -1210,12 +1210,12 @@ static boolean network_connection_bind_datagram_endpoint(
 }
 
 struct network_connection *network_connection_new(
-	unsigned long flags,
+	uint32_t flags,
 	word well_known_port)
 {
 	struct network_connection *connection = NULL;
-	long reliable_queue_size;
-	long unreliable_queue_size;
+	int32_t reliable_queue_size;
+	int32_t unreliable_queue_size;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_connection.c",
@@ -1504,7 +1504,7 @@ boolean network_server_close_client_connection(
 	struct network_connection *client_connection)
 {
 	struct network_server_connection *server = (struct network_server_connection *)server_connection;
-	long client_index;
+	int32_t client_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_connection.c",
@@ -1666,7 +1666,7 @@ static boolean network_connection_idle_server_reliable_endpoint(
 					stream failed is out of the set, and in the list until the
 					game closes it): with none free, one more is refused, not
 					accepted and let go with its socket */
-					long free_index;
+					int32_t free_index;
 
 					for (free_index = 0;
 						free_index < NETWORK_CONNECTION_MAXIMUM_CLIENTS && connection->client_list[free_index];
@@ -1714,7 +1714,7 @@ static boolean network_connection_idle_server_reliable_endpoint(
 				}
 				else
 				{
-					long client_index;
+					int32_t client_index;
 
 					for (client_index = 0; client_index < NETWORK_CONNECTION_MAXIMUM_CLIENTS; client_index++)
 					{
@@ -1761,15 +1761,15 @@ static boolean network_connection_idle_server_reliable_endpoint(
 
 /* port: until when every connection's silence is timed from now, after a
 stall of this machine's own (network_connection_idle) */
-static unsigned long network_connection_stall_until;
+static uint32_t network_connection_stall_until;
 
 boolean network_connection_idle(
 	struct network_connection *connection,
-	long timeout,
+	int32_t timeout,
 	struct network_connection **new_client_connection)
 {
 	byte buffer[DATAGRAM_MAXIMUM_SIZE + sizeof(struct queued_datagram_source)];
-	unsigned long current_time = system_milliseconds();
+	uint32_t current_time = system_milliseconds();
 	boolean success = TRUE;
 
 	match_assert(
@@ -1785,16 +1785,16 @@ boolean network_connection_idle(
 	timed from now, not from before it, so a joiner doesn't time its host
 	out the moment its load ends */
 	{
-		static unsigned long last_idle_time;
+		static uint32_t last_idle_time;
 
 		if (last_idle_time && current_time - last_idle_time > MILLISECONDS_PER_SECOND * 5)
 		{
-			error(_error_silent, "connections not looked at for %lu ms (a stall here): their silence is timed from now",
+			error(_error_silent, "connections not looked at for %u ms (a stall here): their silence is timed from now",
 				current_time - last_idle_time);
 			network_connection_stall_until = current_time + MILLISECONDS_PER_SECOND;
 		}
 		last_idle_time = current_time;
-		if ((long)(network_connection_stall_until - current_time) > 0)
+		if ((int32_t)(network_connection_stall_until - current_time) > 0)
 			connection->last_keep_alive_time = current_time;
 	}
 	if (timeout)
@@ -1804,7 +1804,7 @@ boolean network_connection_idle(
 		{
 			SET_FLAG(connection->flags, _connection_going_stale_bit, TRUE);
 		}
-		if (current_time - connection->last_keep_alive_time > (unsigned long)timeout)
+		if (current_time - connection->last_keep_alive_time > (uint32_t)timeout)
 		{
 			if (global_connection_dont_timeout)
 			{
@@ -1832,7 +1832,7 @@ boolean network_connection_idle(
 	if (TEST_FLAG(connection->flags, _connection_create_server_bit))
 	{
 		struct network_server_connection *server = (struct network_server_connection *)connection;
-		long client_index;
+		int32_t client_index;
 
 		/* what waits for each client's stream, whether or not the game
 		idles its connection yet */
@@ -1872,16 +1872,16 @@ boolean network_connection_idle(
 
 	if (success && connection->unreliable_endpoint)
 	{
-		long free_space = circular_queue_free_space(connection->unreliable_incoming_queue);
+		int32_t free_space = circular_queue_free_space(connection->unreliable_incoming_queue);
 		/* port: the datagrams that could not be read, skipped (one too large,
 		or empty, which anyone may send), up to this many a frame */
-		long skipped = 0;
+		int32_t skipped = 0;
 
 		while (success &&
 			free_space >= DATAGRAM_MAXIMUM_SIZE + sizeof(struct queued_datagram_source))
 		{
 			struct transport_address source_address;
-			long buffer_size;
+			int32_t buffer_size;
 			struct queued_datagram_source source;
 
 			if ((boolean)endpoint_connected(connection->unreliable_endpoint))
@@ -1939,7 +1939,7 @@ boolean network_connection_idle(
 			as more datagrams from wherever they said (the host knows its
 			clients by their addresses). Such a datagram, or one with nothing
 			after its header, is dropped (unlogged: anyone can send them) */
-			if (buffer_size < (long)sizeof(message_header) + 1 ||
+			if (buffer_size < (int32_t)sizeof(message_header) + 1 ||
 				network_connection_datagram_size(buffer) != buffer_size)
 			{
 				/* (dropped) */
@@ -2010,7 +2010,7 @@ static boolean network_connection_write_reliable(
 	void const *message,
 	word buffer_size)
 {
-	long bytes_sent = 0;
+	int32_t bytes_sent = 0;
 
 	if (!network_connection_flush_reliable(connection))
 	{
@@ -2022,7 +2022,7 @@ static boolean network_connection_write_reliable(
 	{
 		while (bytes_sent < buffer_size)
 		{
-			long sent = write_endpoint(
+			int32_t sent = write_endpoint(
 				connection->reliable_endpoint,
 				(byte const *)message + bytes_sent,
 				buffer_size - bytes_sent);
@@ -2072,7 +2072,7 @@ static boolean network_connection_flush_reliable(
 	struct network_connection *connection)
 {
 	struct circular_queue *queue = connection->reliable_outgoing_queue;
-	unsigned long current_time = system_milliseconds();
+	uint32_t current_time = system_milliseconds();
 
 	if (!queue || !connection->reliable_endpoint)
 	{
@@ -2082,8 +2082,8 @@ static boolean network_connection_flush_reliable(
 	while (circular_queue_size(queue) > 0)
 	{
 		byte buffer[RELIABLE_MESSAGE_MAXIMUM_SIZE];
-		long size = MIN(circular_queue_size(queue), (long)sizeof(buffer));
-		long sent;
+		int32_t size = MIN(circular_queue_size(queue), (int32_t)sizeof(buffer));
+		int32_t sent;
 
 		circular_queue_dequeue_data(queue, buffer, size, FALSE);
 		sent = write_endpoint(connection->reliable_endpoint, buffer, size);
@@ -2119,7 +2119,7 @@ not hold the game) */
 static void network_connection_flush_reliable_last(
 	struct network_connection *connection)
 {
-	unsigned long start_time = system_milliseconds();
+	uint32_t start_time = system_milliseconds();
 
 	/* (and not at all for a peer that has taken nothing lately: gone, its
 	connection dropped for it) */
@@ -2136,7 +2136,7 @@ static void network_connection_flush_reliable_last(
 /* the length a received datagram's header (in network byte order) says;
 NONE for one marked encrypted, which the game never sends (anyone may: the
 read asserts none is, network_client_unreliable_connection_read) */
-static long network_connection_datagram_size(
+static int32_t network_connection_datagram_size(
 	byte const *datagram)
 {
 	message_header header;

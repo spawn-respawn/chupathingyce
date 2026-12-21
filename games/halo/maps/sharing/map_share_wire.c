@@ -28,7 +28,7 @@ void map_share_put16(
 
 void map_share_put32(
 	unsigned char *at,
-	unsigned long value)
+	uint32_t value)
 {
 	at[0] = (unsigned char)value;
 	at[1] = (unsigned char)(value >> 8);
@@ -42,11 +42,11 @@ unsigned int map_share_get16(
 	return (unsigned int)at[0] | ((unsigned int)at[1] << 8);
 }
 
-unsigned long map_share_get32(
+uint32_t map_share_get32(
 	unsigned char const *at)
 {
-	return (unsigned long)at[0] | ((unsigned long)at[1] << 8) | ((unsigned long)at[2] << 16) |
-		((unsigned long)at[3] << 24);
+	return (uint32_t)at[0] | ((uint32_t)at[1] << 8) | ((uint32_t)at[2] << 16) |
+		((uint32_t)at[3] << 24);
 }
 
 short map_share_message_build(
@@ -54,7 +54,7 @@ short map_share_message_build(
 	unsigned char type,
 	unsigned char const *body,
 	short body_size,
-	long game_time)
+	int32_t game_time)
 {
 	short size = (short)(MAP_SHARE_DISTRIBUTED_HEADER_SIZE + body_size);
 	word header = 0;
@@ -65,7 +65,7 @@ short map_share_message_build(
 	csmemcpy(message, &header, sizeof(header));
 	message[2] = type;
 	message[3] = 1;
-	map_share_put32(message + 4, (unsigned long)game_time);
+	map_share_put32(message + 4, (uint32_t)game_time);
 	if (body_size > 0)
 		csmemcpy(message + MAP_SHARE_DISTRIBUTED_HEADER_SIZE, body, body_size);
 	return size;
@@ -97,10 +97,10 @@ int map_share_message_narrow(
 
 boolean map_share_message_parse(
 	void const *message,
-	long size,
+	int32_t size,
 	unsigned char *type,
 	unsigned char const **body,
-	long *body_size)
+	int32_t *body_size)
 {
 	unsigned char const *bytes = (unsigned char const *)message;
 
@@ -118,7 +118,7 @@ boolean map_share_level_parse(
 	unsigned char const *field,
 	char *level)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	while (length < MAP_SHARE_LEVEL_SIZE && field[length])
 		length++;
@@ -129,11 +129,11 @@ boolean map_share_level_parse(
 	return TRUE;
 }
 
-unsigned long map_share_hash_version(
+uint32_t map_share_hash_version(
 	unsigned char const *hash)
 {
-	unsigned long version = ((unsigned long)hash[0] << 24) | ((unsigned long)hash[1] << 16) |
-		((unsigned long)hash[2] << 8) | (unsigned long)hash[3];
+	uint32_t version = ((uint32_t)hash[0] << 24) | ((uint32_t)hash[1] << 16) |
+		((uint32_t)hash[2] << 8) | (uint32_t)hash[3];
 
 	return version ? version : 1;
 }

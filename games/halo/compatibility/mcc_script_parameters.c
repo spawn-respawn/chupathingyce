@@ -33,7 +33,7 @@ static struct mcc_script_signature mcc_signatures[MCC_PARAMETER_SCRIPTS];
 static short mcc_parameter_owners[MCC_PARAMETER_NODES];
 static short mcc_parameter_types[MCC_PARAMETER_NODES];
 static unsigned short mcc_parameter_seen[MCC_PARAMETER_NODES];
-static long mcc_parameter_walk[MCC_PARAMETER_NODES];
+static int32_t mcc_parameter_walk[MCC_PARAMETER_NODES];
 static unsigned mcc_signature_count, mcc_parameter_node_count;
 
 /* Preparation precedes active MCC state. Account for MCC's AI conversions
@@ -79,15 +79,15 @@ int mcc_parameter_compile(struct hs_syntax_node const *node)
 
 /* (hs_compile.c) a parameter node compiling found invalid: the first said,
  * the rest counted */
-void mcc_parameter_compile_skipped(struct hs_syntax_node const *node, long expression_index)
+void mcc_parameter_compile_skipped(struct hs_syntax_node const *node, int32_t expression_index)
 {
     static unsigned skipped;
     uintptr_t offset = (uintptr_t)node - (uintptr_t)DATA_ARRAY_DATA(hs_syntax_data);
     unsigned index = (unsigned)(offset / sizeof(*node));
     if (skipped++) return;
-    error(_error_silent, "mcc: script parameter node #%u skipped (flags %x, type %d, slot %ld, owner %d of %u nodes): "
-        "a script that reaches it stops", (unsigned)((unsigned long)expression_index & 0xFFFFu),
-        (unsigned)node->flags, (int)node->type, (long)node->data,
+    error(_error_silent, "mcc: script parameter node #%u skipped (flags %x, type %d, slot %d, owner %d of %u nodes): "
+        "a script that reaches it stops", (unsigned)((uint32_t)expression_index & 0xFFFFu),
+        (unsigned)node->flags, (int)node->type, (int32_t)node->data,
         index < mcc_parameter_node_count ? mcc_parameter_owners[index] : -2, mcc_parameter_node_count);
 }
 
@@ -98,14 +98,14 @@ int mcc_parameter_set_valid(struct hs_syntax_node const *node, struct hs_syntax_
     return hs_type_valid(type) && value && value->type == type && node->type == type;
 }
 
-static struct hs_syntax_node *mcc_parameter_node(struct hs_syntax_node *nodes, unsigned count, long handle)
+static struct hs_syntax_node *mcc_parameter_node(struct hs_syntax_node *nodes, unsigned count, int32_t handle)
 {
     unsigned index = (uint32_t)handle & 0xFFFFu;
     return handle != NONE && index < count && nodes[index].datum_header &&
         (uint16_t)nodes[index].datum_header == (uint16_t)((uint32_t)handle >> 16) ? nodes + index : NULL;
 }
 
-static int mcc_parameter_scope(struct hs_syntax_node *nodes, unsigned count, long root, short owner, unsigned stamp)
+static int mcc_parameter_scope(struct hs_syntax_node *nodes, unsigned count, int32_t root, short owner, unsigned stamp)
 {
     unsigned depth = 0;
     struct hs_syntax_node *node;
@@ -114,7 +114,7 @@ static int mcc_parameter_scope(struct hs_syntax_node *nodes, unsigned count, lon
     mcc_parameter_walk[depth++] = root;
     mcc_parameter_seen[(uint32_t)root & 0xFFFFu] = (unsigned short)stamp;
     while (depth) {
-        long handle = mcc_parameter_walk[--depth], links[2];
+        int32_t handle = mcc_parameter_walk[--depth], links[2];
         unsigned index = (uint32_t)handle & 0xFFFFu, i;
         node = nodes + index;
         if (node->flags & 0x10) {
@@ -196,7 +196,7 @@ int mcc_parameters_prepare(struct mcc_runtime *runtime, struct scenario *scenari
         for (i = 0; i < count; ++i) {
             struct hs_syntax_node *call = nodes + i, *argument;
             struct mcc_script_signature const *signature;
-            long next;
+            int32_t next;
             if (!call->datum_header) continue;
             if ((call->flags & 0x10) && mcc_parameter_owners[i] == NONE) goto fail;
             if ((call->flags & 3) != 2) continue;

@@ -9,26 +9,27 @@ flight) is moved out, and its piece is free again. Whole in this header.
 */
 #ifndef CE_SOUND_POOL_H
 #define CE_SOUND_POOL_H
+#include <stdint.h>
 
 #include <stdlib.h>
 
 struct ce_sound_pool_entry
 {
 	/* its piece of the file, while it is in it */
-	unsigned long base;
-	unsigned long length;
+	uint32_t base;
+	uint32_t length;
 	/* when it was last read (any clock that only goes up) */
-	unsigned long last_used;
+	uint32_t last_used;
 	int resident;
 	/* reads of it issued and not finished (the cache's thread finishes
 	them): never moved out while there are any */
-	long in_flight;
+	int32_t in_flight;
 	/* it could not be decoded again: not tried again this map */
 	int failed;
 };
 
 /* whether an entry may not be moved out now */
-typedef int (*ce_sound_pool_busy_proc)(long entry, void *context);
+typedef int (*ce_sound_pool_busy_proc)(int32_t entry, void *context);
 
 static struct ce_sound_pool_entry const *ce_sound_pool_sorting;
 
@@ -51,15 +52,15 @@ static inline int ce_sound_pool_reading(struct ce_sound_pool_entry const *entry)
 
 /* whether a read of size bytes at offset lies within [start, start + length):
 where it is from start, in *at */
-static inline int ce_sound_pool_read_within(unsigned long start, unsigned long length, long offset, long size,
-	unsigned long *at)
+static inline int ce_sound_pool_read_within(uint32_t start, uint32_t length, int32_t offset, int32_t size,
+	uint32_t *at)
 {
-	unsigned long from;
+	uint32_t from;
 
-	if (offset < 0 || size < 0 || (unsigned long)offset < start)
+	if (offset < 0 || size < 0 || (uint32_t)offset < start)
 		return 0;
-	from = (unsigned long)offset - start;
-	if (from > length || (unsigned long)size > length - from)
+	from = (uint32_t)offset - start;
+	if (from > length || (uint32_t)size > length - from)
 		return 0;
 	if (at)
 		*at = from;
@@ -68,19 +69,19 @@ static inline int ce_sound_pool_read_within(unsigned long start, unsigned long l
 
 static inline int ce_sound_pool_by_base(void const *a, void const *b)
 {
-	unsigned long base_a = ce_sound_pool_sorting[*(long const *)a].base;
-	unsigned long base_b = ce_sound_pool_sorting[*(long const *)b].base;
+	uint32_t base_a = ce_sound_pool_sorting[*(int32_t const *)a].base;
+	uint32_t base_b = ce_sound_pool_sorting[*(int32_t const *)b].base;
 
 	return base_a < base_b ? -1 : base_a > base_b ? 1 : 0;
 }
 
 /* the lowest gap of length bytes in [0, capacity) between the resident
 entries but `placing`, or -1 (order: scratch room for count entries) */
-static inline long ce_sound_pool_gap(struct ce_sound_pool_entry const *entries, long count, long placing,
-	unsigned long capacity, unsigned long length, long *order)
+static inline int32_t ce_sound_pool_gap(struct ce_sound_pool_entry const *entries, int32_t count, int32_t placing,
+	uint32_t capacity, uint32_t length, int32_t *order)
 {
-	long resident = 0, index;
-	unsigned long at = 0;
+	int32_t resident = 0, index;
+	uint32_t at = 0;
 
 	if (length > capacity)
 		return -1;
@@ -96,26 +97,26 @@ static inline long ce_sound_pool_gap(struct ce_sound_pool_entry const *entries, 
 		struct ce_sound_pool_entry const *entry = &entries[order[index]];
 
 		if (entry->base >= at && entry->base - at >= length)
-			return (long)at;
+			return (int32_t)at;
 		if (entry->base + entry->length > at)
 			at = entry->base + entry->length;
 	}
-	return at <= capacity && capacity - at >= length ? (long)at : -1;
+	return at <= capacity && capacity - at >= length ? (int32_t)at : -1;
 }
 
 /* entry `placing` put in the file: its base, or -1 if no room can be made.
 *evicted counts the entries moved out for it */
-static inline long ce_sound_pool_place(struct ce_sound_pool_entry *entries, long count, long placing,
-	unsigned long capacity, ce_sound_pool_busy_proc busy, void *context, long *evicted)
+static inline int32_t ce_sound_pool_place(struct ce_sound_pool_entry *entries, int32_t count, int32_t placing,
+	uint32_t capacity, ce_sound_pool_busy_proc busy, void *context, int32_t *evicted)
 {
-	long *order = malloc((size_t)(count ? count : 1) * sizeof(*order));
-	long base = -1;
+	int32_t *order = malloc((size_t)(count ? count : 1) * sizeof(*order));
+	int32_t base = -1;
 
 	if (!order)
 		return -1;
 	for (;;)
 	{
-		long index, oldest = -1;
+		int32_t index, oldest = -1;
 
 		base = ce_sound_pool_gap(entries, count, placing, capacity, entries[placing].length, order);
 		if (base >= 0)
@@ -139,7 +140,7 @@ static inline long ce_sound_pool_place(struct ce_sound_pool_entry *entries, long
 	free(order);
 	if (base >= 0)
 	{
-		entries[placing].base = (unsigned long)base;
+		entries[placing].base = (uint32_t)base;
 		entries[placing].resident = 1;
 	}
 	return base;

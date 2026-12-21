@@ -201,7 +201,7 @@ typedef char actor_stimulus_prop_dead_offset_assert[
 /* ---------- public code */
 
 void actor_stimulus_clear(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -210,15 +210,15 @@ void actor_stimulus_clear(
 }
 
 static void actor_stimulus_combat(
-	long actor_index,
+	int32_t actor_index,
 	short transition_type,
 	real_point3d const *guard_point,
-	long guard_point_surface_index,
+	int32_t guard_point_surface_index,
 	real guard_distance,
-	long guard_timer,
+	int32_t guard_timer,
 	real_vector3d const *transition_vector,
-	long prop_index,
-	long prop_look_timer,
+	int32_t prop_index,
+	int32_t prop_look_timer,
 	boolean prop_look_while_moving)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -266,9 +266,9 @@ static void actor_stimulus_combat(
 }
 
 void actor_stimulus_surprise(
-	long actor_index,
+	int32_t actor_index,
 	short surprise_level,
-	long prop_index,
+	int32_t prop_index,
 	real_vector3d const *surprise_vector)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -291,9 +291,9 @@ void actor_stimulus_surprise(
 }
 
 void actor_stimulus_suspicion(
-	long actor_index,
+	int32_t actor_index,
 	short suspicion_combat_status,
-	long suspicion_timer)
+	int32_t suspicion_timer)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	short current_status = actor->stimuli.suspicion_combat_status;
@@ -314,8 +314,8 @@ void actor_stimulus_suspicion(
 }
 
 void actor_stimulus_enter_combat_found_body(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct prop_datum *prop = prop_get(prop_index);
@@ -338,8 +338,8 @@ void actor_stimulus_enter_combat_found_body(
 }
 
 void actor_stimulus_enter_combat_perceived_enemy(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct prop_datum *prop = prop_get(prop_index);
 
@@ -359,8 +359,8 @@ void actor_stimulus_enter_combat_perceived_enemy(
 }
 
 void actor_stimulus_enter_combat_friend_in_combat(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct prop_datum *prop = prop_get(prop_index); HALO2({ extern boolean h2_ai_spec_no_friend_knowledge(long actor_index, long source_actor_index); if (h2_ai_spec_no_friend_knowledge(actor_index, prop->actor_index != NONE ? prop->actor_index : prop_index)) return; })
 
@@ -393,16 +393,16 @@ void actor_stimulus_enter_combat_friend_in_combat(
 }
 
 void actor_stimulus_noticed_danger_zone(
-	long actor_index,
+	int32_t actor_index,
 	short danger_type,
 	short danger_hostility,
-	long danger_object_index,
+	int32_t danger_object_index,
 	real_point3d const *position)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
 		actor_definition_get(actor->meta.definition_index);
-	long unit_index = actor->meta.unit_index;
+	int32_t unit_index = actor->meta.unit_index;
 	real_vector3d vector;
 	real distance;
 
@@ -413,7 +413,7 @@ void actor_stimulus_noticed_danger_zone(
 
 	if (danger_type == _actor_danger_zone_projectile)
 	{
-		long communication_hostility = NONE;
+		int32_t communication_hostility = NONE;
 
 		switch (danger_hostility)
 		{
@@ -469,8 +469,8 @@ void actor_stimulus_noticed_danger_zone(
 }
 
 void actor_stimulus_weapon_impact(
-	long actor_index,
-	long object_index,
+	int32_t actor_index,
+	int32_t object_index,
 	real_point3d const *position,
 	short count)
 {
@@ -543,8 +543,8 @@ void actor_stimulus_weapon_impact(
 }
 
 void actor_stimulus_weapon_detonation(
-	long actor_index,
-	long object_index,
+	int32_t actor_index,
+	int32_t object_index,
 	real_point3d const *position,
 	short count)
 {
@@ -614,8 +614,8 @@ void actor_stimulus_weapon_detonation(
 }
 
 void actor_stimulus_damage(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	real damage_fraction,
 	real_vector3d const *damage_velocity)
 {
@@ -696,8 +696,8 @@ void actor_stimulus_damage(
 } HALO2(extern boolean h2_ai_leader_killed(long actor_index, long dead_unit_index); extern boolean h2_ai_peer_deaths_own(void);)
 
 void actor_stimulus_prop_just_killed(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct prop_datum *prop = prop_get(prop_index);
@@ -706,7 +706,7 @@ void actor_stimulus_prop_just_killed(
 	if (!prop->enemy)
 	{
 		struct actor_definition *definition;
-		long killer_prop_index;
+		int32_t killer_prop_index;
 
 		actor = actor_get(actor_index);
 		definition = actor_definition_get(actor->meta.definition_index);
@@ -771,8 +771,8 @@ void actor_stimulus_prop_just_killed(
 }
 
 void actor_stimulus_prop_acknowledged(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	boolean reappearance,
 	boolean expected_acknowledgement)
 {
@@ -915,7 +915,7 @@ void actor_stimulus_prop_acknowledged(
 }
 
 void actor_stimulus_was_surprised(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -924,7 +924,7 @@ void actor_stimulus_was_surprised(
 }
 
 void actor_stimulus_vehicle_eviction(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -933,8 +933,8 @@ void actor_stimulus_vehicle_eviction(
 }
 
 void actor_stimulus_bumped(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct direction_specification direction;
 
@@ -950,8 +950,8 @@ void actor_stimulus_bumped(
 }
 
 void actor_stimulus_environmental_noise(
-	long actor_index,
-	long object_index,
+	int32_t actor_index,
+	int32_t object_index,
 	real_point3d const *position,
 	short count)
 {
@@ -975,8 +975,8 @@ void actor_stimulus_environmental_noise(
 }
 
 void actor_stimulus_heard_shooting(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct prop_datum *prop = prop_get(prop_index);
 
@@ -987,7 +987,7 @@ void actor_stimulus_heard_shooting(
 	else
 	{
 		struct unit_datum *unit = unit_get(prop->unit_index);
-		long player_index;
+		int32_t player_index;
 
 		actor_stimulus_enter_combat_friend_in_combat(actor_index, prop_index);
 		player_index = unit->unit.player_index;
@@ -1039,8 +1039,8 @@ void actor_stimulus_heard_shooting(
 }
 
 void actor_stimulus_prop_sighted(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	boolean initial_acknowledgement)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1066,7 +1066,7 @@ void actor_stimulus_prop_sighted(
 }
 
 void actor_stimulus_maneuvering(
-	long actor_index,
+	int32_t actor_index,
 	boolean advancing,
 	boolean flee)
 {
@@ -1097,7 +1097,7 @@ void actor_stimulus_maneuvering(
 }
 
 void actor_stimulus_abandon_stationary_facing(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1112,7 +1112,7 @@ void actor_stimulus_abandon_stationary_facing(
 				(short)(definition->defensive.change_facing_stand_time *
 					TICKS_PER_SECOND);
 			{
-				long prop_index = actor->target.target_prop_index;
+				int32_t prop_index = actor->target.target_prop_index;
 
 				if (prop_index != NONE && prop_get(prop_index)->distance < 4.0f)
 				{
@@ -1128,8 +1128,8 @@ void actor_stimulus_abandon_stationary_facing(
 }
 
 void actor_stimulus_prop_fleeing(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1148,7 +1148,7 @@ void actor_stimulus_prop_fleeing(
 		{
 			if (actor->stimuli.panic_type < _actor_panic_friend_same_type_killed)
 			{
-				long flee_prop_index = actor->target.target_prop_index;
+				int32_t flee_prop_index = actor->target.target_prop_index;
 
 				if (prop->actor_index != NONE)
 				{

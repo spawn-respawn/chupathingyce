@@ -225,7 +225,7 @@ static int utf8_valid(const unsigned char *at, const unsigned char *end)
 	while (at < end)
 	{
 		unsigned char c = *at;
-		unsigned long point;
+		uint32_t point;
 		int more, index;
 
 		if (c < 0x80)
@@ -337,10 +337,10 @@ static int json_string(struct json *json, struct json_name *string)
 
 /* a string's next character, decoded (UTF-8 already checked; \u escapes,
 a surrogate pair as one character), or -1 at its end */
-static long string_next(const unsigned char **at, const unsigned char *end)
+static int32_t string_next(const unsigned char **at, const unsigned char *end)
 {
 	const unsigned char *p = *at;
-	long point;
+	int32_t point;
 
 	if (p >= end)
 		return -1;
@@ -353,11 +353,11 @@ static long string_next(const unsigned char **at, const unsigned char *end)
 			*at = p + 2;
 			return (unsigned char)values[strchr(escapes, p[1]) - escapes];
 		}
-		point = (long)hex_value(p[2]) << 12 | hex_value(p[3]) << 8 | hex_value(p[4]) << 4 | hex_value(p[5]);
+		point = (int32_t)hex_value(p[2]) << 12 | hex_value(p[3]) << 8 | hex_value(p[4]) << 4 | hex_value(p[5]);
 		p += 6;
 		if (point >= 0xD800 && point <= 0xDBFF && end - p >= 6 && p[0] == '\\' && p[1] == 'u')
 		{
-			long low = (long)hex_value(p[2]) << 12 | hex_value(p[3]) << 8 | hex_value(p[4]) << 4 | hex_value(p[5]);
+			int32_t low = (int32_t)hex_value(p[2]) << 12 | hex_value(p[3]) << 8 | hex_value(p[4]) << 4 | hex_value(p[5]);
 
 			if (low >= 0xDC00 && low <= 0xDFFF)
 			{
@@ -371,11 +371,11 @@ static long string_next(const unsigned char **at, const unsigned char *end)
 	if (*p < 0x80)
 		point = *p++;
 	else if (*p < 0xE0)
-		point = (long)(*p & 0x1F) << 6 | (p[1] & 0x3F), p += 2;
+		point = (int32_t)(*p & 0x1F) << 6 | (p[1] & 0x3F), p += 2;
 	else if (*p < 0xF0)
-		point = (long)(*p & 0x0F) << 12 | (long)(p[1] & 0x3F) << 6 | (p[2] & 0x3F), p += 3;
+		point = (int32_t)(*p & 0x0F) << 12 | (int32_t)(p[1] & 0x3F) << 6 | (p[2] & 0x3F), p += 3;
 	else
-		point = (long)(*p & 0x07) << 18 | (long)(p[1] & 0x3F) << 12 | (long)(p[2] & 0x3F) << 6 | (p[3] & 0x3F),
+		point = (int32_t)(*p & 0x07) << 18 | (int32_t)(p[1] & 0x3F) << 12 | (int32_t)(p[2] & 0x3F) << 6 | (p[3] & 0x3F),
 			p += 4;
 	*at = p;
 	return point;
@@ -385,7 +385,7 @@ static long string_next(const unsigned char **at, const unsigned char *end)
 static int string_same(const struct json_name *a, const struct json_name *b)
 {
 	const unsigned char *pa = a->text, *pb = b->text;
-	long ca, cb;
+	int32_t ca, cb;
 
 	do
 	{
@@ -402,7 +402,7 @@ for one with any other character, or too long */
 static int string_ascii(const struct json_name *string, char *out, int size)
 {
 	const unsigned char *p = string->text;
-	long c;
+	int32_t c;
 	int used = 0;
 
 	while ((c = string_next(&p, string->text + string->length)) >= 0)
@@ -594,7 +594,7 @@ static int json_root(struct json *json, int depth, struct networks_root *root)
 			{
 				ok = depth + 1 <= JSON_DEPTH && json_number(json, 0, 0, 0xFFFFFFFFULL, &value);
 				if (ok)
-					root->until = (unsigned long)value;
+					root->until = (uint32_t)value;
 			}
 			else
 				ok = json_skip(json, depth + 1);
@@ -744,13 +744,13 @@ int networks_list_parse(const char *document, int size, struct networks_list *li
 		{
 			bit = 2, ok = json_number(json, 0, 1, NETWORKS_SERIAL_MOST, &value);
 			if (ok)
-				list->serial = (unsigned long)value;
+				list->serial = (uint32_t)value;
 		}
 		else if (string_is(&name, "issued"))
 		{
 			ok = json_number(json, 0, 0, 0xFFFFFFFFULL, &value);
 			if (ok)
-				list->issued = (unsigned long)value;
+				list->issued = (uint32_t)value;
 		}
 		else if (string_is(&name, "networks"))
 			bit = 4, ok = json_networks(json, 2, list);
@@ -1131,7 +1131,7 @@ static int issuer_signer(const struct networks_trust *trust, const unsigned char
 
 /* a network found (and the root key that signed): -1 when that key is past
 its until; roots and root_count get the network's root keys in date */
-static int in_date(const struct networks_trust *trust, int found, int root, unsigned long now,
+static int in_date(const struct networks_trust *trust, int found, int root, uint32_t now,
 	unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count)
 {
 	const struct networks_network *network;
@@ -1156,7 +1156,7 @@ static int in_date(const struct networks_trust *trust, int found, int root, unsi
 }
 
 int networks_issuer_network(const struct networks_trust *trust, const unsigned char *issuer, int issuer_size,
-	unsigned long now, unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count)
+	uint32_t now, unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count)
 {
 	int root = 0, found = issuer_signer(trust, issuer, issuer_size, &root);
 
@@ -1200,7 +1200,7 @@ static int home_key(const struct networks_memory *memory, const unsigned char *k
 is fully proven now: that root key in date, its signature good, the key
 not weak, the certificate in date */
 static int issuer_proven(const struct networks_trust *trust, const unsigned char *issuer, int network, int root,
-	unsigned long now)
+	uint32_t now)
 {
 	struct identity_issuer parsed;
 
@@ -1215,7 +1215,7 @@ static int issuer_proven(const struct networks_trust *trust, const unsigned char
 }
 
 int networks_issuer_lookup(const struct networks_trust *trust, struct networks_memory *memory,
-	const unsigned char *issuer, int issuer_size, unsigned long now, int machine,
+	const unsigned char *issuer, int issuer_size, uint32_t now, int machine,
 	unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count)
 {
 	struct identity_issuer parsed;

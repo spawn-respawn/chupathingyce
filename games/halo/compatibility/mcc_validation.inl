@@ -24,7 +24,7 @@ static struct {
 
 /* Only private readers and hash state cross this boundary. Parsing, engine
  * diagnostics, snapshots and publication remain on the main thread. */
-static unsigned long __stdcall mcc_validation_worker(void *unused)
+static uint32_t __stdcall mcc_validation_worker(void *unused)
 {
     int status=0;
     (void)unused;

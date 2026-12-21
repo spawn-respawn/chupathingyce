@@ -21,8 +21,7 @@ remote operation is part of this task.
   placements, transforms, undo/redo, a render overlay and checksum-bound JSON
   overlays. See `FORGE_IMPLEMENTATION_NOTES.md`. No nav-authoring tools exist.
 - Build instructions: `README.md`, `port/macos/README.md`, `port/linux/README.md`.
-  macOS builds rewrite legacy Halo sources under `build/macos/legacy-lp64`; source LSP
-  probes can report false layout mismatches against transformed headers.
+  macOS builds compile fixed-width game sources directly. Use target flags for layout checks.
 - Baseline: `ninja macos` and sanitized navigation, behavior-definition and
   traversal runners pass. Legally supplied Xbox maps, including Blood Gulch,
   exist outside the repository in the user's Application Support directory.
@@ -74,7 +73,7 @@ https://github.com/recastnavigation/recastnavigation/blob/main/License.txt
 Its build guide supports Windows/macOS/Linux and custom allocation hooks:
 https://github.com/recastnavigation/recastnavigation/blob/main/Docs/_2_BuildingAndIntegrating.md
 It would add C++ compilation/linking and allocation/build-memory management to a
-legacy C/gnu89, multi-platform, LP64-rewritten build. Exact generation memory
+legacy C/gnu89, multi-platform, fixed-width build. Exact generation memory
 needs depend on voxel resolution and map extents; no fabricated budget is claimed.
 **Do not add it in this first slice:** reuse CE's cooked walkable collision polygons
 and adjacency, behind an independent navigation resource interface. Recast remains

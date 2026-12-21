@@ -120,8 +120,8 @@ struct slayer_globals
 {
 	/* port: indexed by team (free for all gives every player a team) and by
 	absolute player index, so both follow the session player limit */
-	long team_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long individual_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t team_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t individual_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 };
 
 /* January's layout; the port's arrays are larger */
@@ -129,16 +129,16 @@ struct slayer_globals
 /* ---------- prototypes */
 
 static boolean target_is_eligible(
-	long player_index,
-	long current_target_player_index,
-	long candidate_player_index);
+	int32_t player_index,
+	int32_t current_target_player_index,
+	int32_t candidate_player_index);
 
 static void slayer_engine_adjust_score(
-	long player_index,
-	long score_delta);
+	int32_t player_index,
+	int32_t score_delta);
 
 static void find_next_target(
-	long player_index);
+	int32_t player_index);
 
 /* ---------- globals */
 
@@ -183,21 +183,21 @@ static void slayer_engine_post_rasterize(
 }
 
 static void slayer_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type)
 {
 	return;
 }
 
 static void slayer_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	return;
 }
 
 static void slayer_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	return;
 }
@@ -227,10 +227,10 @@ static void slayer_engine_update(
 }
 
 static void slayer_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	player->multiplayer_special = NONE;
 	/* port: a player joining the game in progress can take the slot of one
@@ -255,14 +255,14 @@ static void slayer_engine_game_starting(
 }
 
 static boolean slayer_engine_allow_pick_up(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	return TRUE;
 }
 
-static long slayer_get_score(
-	long player_index,
+static int32_t slayer_get_score(
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
@@ -275,7 +275,7 @@ static long slayer_get_score(
 }
 
 static boolean slayer_test_flag(
-	long flag)
+	int32_t flag)
 {
 	boolean result = FALSE;
 
@@ -290,7 +290,7 @@ static boolean slayer_test_flag(
 }
 
 static wchar_t *slayer_get_score_string(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer)
 {
 	usprintf(
@@ -305,7 +305,7 @@ static wchar_t *slayer_get_score_string(
 static wchar_t *slayer_get_score_header_string(
 	wchar_t *buffer)
 {
-	long string_list_index;
+	int32_t string_list_index;
 
 	/* port: bounded (a map's text, into its callers' score_string[256]) */
 	ustrncpy_terminated(buffer, GET_MULTIPLAYER_GAME_TEXT(_string_score), 256);
@@ -314,7 +314,7 @@ static wchar_t *slayer_get_score_header_string(
 }
 
 static wchar_t *slayer_get_team_score_string(
-	long team_index,
+	int32_t team_index,
 	wchar_t *buffer)
 {
 	usprintf(
@@ -328,9 +328,9 @@ static wchar_t *slayer_get_team_score_string(
 /* ---------- private code */
 
 static boolean target_is_eligible(
-	long player_index,
-	long current_target_player_index,
-	long candidate_player_index)
+	int32_t player_index,
+	int32_t current_target_player_index,
+	int32_t candidate_player_index)
 {
 	boolean eligible = FALSE;
 	struct player_datum *player = player_get(player_index);
@@ -348,8 +348,8 @@ static boolean target_is_eligible(
 }
 
 void update_speed_for_score(
-	long dead_player_index,
-	long killing_player_index)
+	int32_t dead_player_index,
+	int32_t killing_player_index)
 {
 	struct player_datum *killing_player = player_get(killing_player_index);
 	struct player_datum *dead_player = player_get(dead_player_index); HALO2({ extern boolean h2_rules_speed_for_score(void); /* port: no speed for a kill or a death on a Halo 2 or Halo 3 level (h2_rules.c) */ if (!h2_rules_speed_for_score()) return; })
@@ -390,8 +390,8 @@ void update_speed_for_score(
 }
 
 static void slayer_engine_adjust_score(
-	long player_index,
-	long score_delta)
+	int32_t player_index,
+	int32_t score_delta)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -403,12 +403,12 @@ static void slayer_engine_adjust_score(
 }
 
 static void find_next_target(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long current_target_player_index = player->multiplayer_special;
-	long next_target = NONE;
-	long eligible_player_count = 0;
+	int32_t current_target_player_index = player->multiplayer_special;
+	int32_t next_target = NONE;
+	int32_t eligible_player_count = 0;
 	struct data_iterator iterator;
 
 	data_iterator_new(&iterator, player_data);
@@ -425,7 +425,7 @@ static void find_next_target(
 
 	if (eligible_player_count > 0)
 	{
-		long chosen_player_offset = seed_random_range(
+		int32_t chosen_player_offset = seed_random_range(
 			get_global_random_seed_address(),
 			0,
 			(short)eligible_player_count);
@@ -466,9 +466,9 @@ static void find_next_target(
 }
 
 static void slayer_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	struct player_datum *dead_player = player_get(dead_player_index);
@@ -505,13 +505,13 @@ static void slayer_engine_player_killed_player(
 }
 
 static boolean slayer_engine_display_score(
-	long player_index,
-	long message,
-	long message_data,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data,
 	wchar_t *buffer,
-	long buffer_character_count)
+	int32_t buffer_character_count)
 {
-	long string_list_index;
+	int32_t string_list_index;
 	struct player_datum *target_player;
 	wchar_t string[128];
 	boolean result = TRUE;
@@ -595,7 +595,7 @@ static boolean slayer_engine_display_score(
 }
 
 static void slayer_player_update(
-	long index)
+	int32_t index)
 {
 	struct player_datum *player = player_get(index);
 
@@ -736,20 +736,20 @@ typedef char verify_slayer_network_state_size[
 	sizeof(struct slayer_network_state) <= GAME_ENGINE_MAXIMUM_NETWORK_STATE_SIZE ? 1 : -1];
 
 /* port/linux/game/network_distributed.c's */
-byte distributed_player_to_byte(long player_index);
-long distributed_player_from_byte(byte player_index);
+byte distributed_player_to_byte(int32_t player_index);
+int32_t distributed_player_from_byte(byte player_index);
 
 /* the distributed netcode (port/linux/game/network_distributed.c): the game
 type's state the host sends its clients, which take it as it is */
-long game_engine_slayer_write_network_state(
+int32_t game_engine_slayer_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct slayer_network_state state;
 	struct data_iterator iterator;
 	struct player_datum *player;
 
-	if (size < (long)sizeof(state))
+	if (size < (int32_t)sizeof(state))
 		return 0;
 	csmemset(&state, 0, sizeof(state));
 	state.globals = slayer_globals;
@@ -757,7 +757,7 @@ long game_engine_slayer_write_network_state(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)))
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (absolute_index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 		{
@@ -774,18 +774,18 @@ long game_engine_slayer_write_network_state(
 (game_engine_network_state_fold) */
 static struct game_engine_network_state_field const slayer_network_state_fields[] =
 {
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* globals.team_score */
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* globals.individual_score */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* globals.team_score */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* globals.individual_score */
 	{ sizeof(byte), TRUE, 0xFF, 0 }, /* targets (NO_PLAYER) */
 	{ sizeof(word), TRUE, 0, sizeof(word) }, /* speeds */
 };
 
-#define SLAYER_NETWORK_STATE_FIELDS ((long)(sizeof(slayer_network_state_fields) / sizeof(slayer_network_state_fields[0])))
+#define SLAYER_NETWORK_STATE_FIELDS ((int32_t)(sizeof(slayer_network_state_fields) / sizeof(slayer_network_state_fields[0])))
 #endif
 
 boolean game_engine_slayer_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct slayer_network_state state;
@@ -793,14 +793,14 @@ boolean game_engine_slayer_read_network_state(
 	struct player_datum *player;
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
-	long folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), slayer_network_state_fields,
+	int32_t folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), slayer_network_state_fields,
 		SLAYER_NETWORK_STATE_FIELDS, "slayer");
 
 	if (folded == FALSE)
 		return FALSE;
 	if (folded == NONE)
 #endif
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return FALSE;
 	else
 		csmemcpy(&state, buffer, sizeof(state));
@@ -808,8 +808,8 @@ boolean game_engine_slayer_read_network_state(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)))
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long target;
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t target;
 
 		if (absolute_index >= HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 			continue;
@@ -833,7 +833,7 @@ boolean game_engine_slayer_read_network_state(
 /* port: (game_engine.h) the state in the wire's byte order, either way */
 void game_engine_slayer_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct slayer_network_state *state = (struct slayer_network_state *)buffer;
 
@@ -845,9 +845,9 @@ void game_engine_slayer_network_state_byte_swap(
 		return;
 	}
 #endif
-	if (size != (long)sizeof(*state))
+	if (size != (int32_t)sizeof(*state))
 		return;
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, globals.team_score, globals.individual_score, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, globals.team_score, globals.individual_score, sizeof(int32_t));
 	GAME_ENGINE_NETWORK_STATE_SWAP(state, speeds, speeds, sizeof(word));
 }
 #endif

@@ -15,6 +15,7 @@ plays what its host sends.
 
 #ifndef OPENSAUCE_TRANSFORMS_H
 #define OPENSAUCE_TRANSFORMS_H
+#include <stdint.h>
 
 struct damage_data;
 
@@ -25,7 +26,7 @@ struct damage_data;
 /* the map's tags checked (opensauce_map.c): its transform collection read */
 void opensauce_transforms_tags_loaded(
 	void *tag_instances,
-	long tag_count);
+	int32_t tag_count);
 
 /* the map unloaded: no collection, no transform under way */
 void opensauce_transforms_map_unloaded(
@@ -44,39 +45,39 @@ void opensauce_transforms_update(
 /* a unit was damaged (damage.c, after unit_damage_aftermath): an actor whose
 vitality, or whose attacker, calls for a transform starts it */
 void opensauce_transforms_unit_damaged(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_data const *damage);
 
 /* a unit's custom animation reached a key frame, or its end (units.c): a
 transform's animation's key frame actions, and its stage's end */
 void opensauce_transforms_unit_animation_event(
-	long unit_index,
+	int32_t unit_index,
 	boolean ended);
 
 /* the scripts' (opensauce_scripts.c): ai_transform_actor and the rest, as
 OpenSauce's. A name empty or NULL picks at random */
 boolean opensauce_transforms_transform_actor(
-	long unit_index,
+	int32_t unit_index,
 	char const *transform_name,
 	char const *target_name);
 boolean opensauce_transforms_transform_actors(
-	long object_list_index,
-	long actor_variant_index,
+	int32_t object_list_index,
+	int32_t actor_variant_index,
 	char const *transform_name,
 	char const *target_name);
 boolean opensauce_transforms_actor_is_transforming(
-	long unit_index);
+	int32_t unit_index);
 
 #else
 
 static __inline void opensauce_transforms_game_state_loaded(void) { }
 static __inline void opensauce_transforms_update(void) { }
-static __inline void opensauce_transforms_unit_damaged(long unit_index, struct damage_data const *damage)
+static __inline void opensauce_transforms_unit_damaged(int32_t unit_index, struct damage_data const *damage)
 {
 	(void)unit_index;
 	(void)damage;
 }
-static __inline void opensauce_transforms_unit_animation_event(long unit_index, boolean ended)
+static __inline void opensauce_transforms_unit_animation_event(int32_t unit_index, boolean ended)
 {
 	(void)unit_index;
 	(void)ended;

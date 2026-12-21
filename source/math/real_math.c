@@ -1565,7 +1565,7 @@ boolean vector_intersects_pill2d(
 	return magnitude_squared2d(&closest_offset) <= pill_width * pill_width;
 }
 
-long vector_intersects_pill3d(
+int32_t vector_intersects_pill3d(
 	real_point3d const *point,
 	real_vector3d const *vector,
 	real_point3d const *pill_base,
@@ -1984,7 +1984,7 @@ byte quantize_real_to_byte_lower_bound(
 	byte test;
 
 	range = max - min;
-	test = (byte)(long)(((value - min) / range) * 255.f);
+	test = (byte)(int32_t)(((value - min) / range) * 255.f);
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\math\\real_math.c",
@@ -2024,7 +2024,7 @@ byte quantize_real_to_byte_upper_bound(
 	byte test;
 
 	range = max - min;
-	test = (byte)(long)(((value - min) / range) * 255.f);
+	test = (byte)(int32_t)(((value - min) / range) * 255.f);
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\math\\real_math.c",
@@ -2150,9 +2150,9 @@ real angle_between_normals3d(
 {
 	real result = 0.f;
 
-	if ((*(long *)&a->i) == (*(long *)&b->i)
-		&& (*(long *)&a->j) == (*(long *)&b->j)
-		&& (*(long *)&a->k) == (*(long *)&b->k))
+	if ((*(int32_t *)&a->i) == (*(int32_t *)&b->i)
+		&& (*(int32_t *)&a->j) == (*(int32_t *)&b->j)
+		&& (*(int32_t *)&a->k) == (*(int32_t *)&b->k))
 	{
 		return result;
 	}
@@ -2932,7 +2932,7 @@ boolean accerate_to_position3d(
 	real_point3d *position,
 	real_vector3d *velocity,
 	real_point3d const *target_position,
-	long unused,
+	int32_t unused,
 	real maximum_length)
 {
 	volatile real delta[3];

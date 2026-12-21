@@ -144,12 +144,12 @@ static struct
 	short checked;
 	/* the loaded map's graphs (tag indices) of pal_first_person_animations,
 	NONE where the map has not the graph or not the PAL frame count */
-	long first_person_graphs[NUMBEROF(pal_first_person_animations)];
+	int32_t first_person_graphs[NUMBEROF(pal_first_person_animations)];
 	/* each local player's first-person animation and how far through its
 	next frame it is (pal_tags_first_person_advance) */
 	struct
 	{
-		long graph_index;
+		int32_t graph_index;
 		short animation_index;
 		short frame_index;
 		real fraction;
@@ -161,10 +161,10 @@ static struct
 /* the NTSC maps' value (as bits) for a word holding exactly the PAL maps' */
 static void pal_tags_restore(
 	void *field,
-	unsigned long pal_bits,
-	unsigned long ntsc_bits)
+	uint32_t pal_bits,
+	uint32_t ntsc_bits)
 {
-	unsigned long bits;
+	uint32_t bits;
 
 	pal_tags.checked++;
 	csmemcpy(&bits, field, sizeof(bits));
@@ -176,10 +176,10 @@ static void pal_tags_restore(
 }
 
 static void *pal_tags_get(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *name)
 {
-	long index = tag_loaded(group_tag, name);
+	int32_t index = tag_loaded(group_tag, name);
 
 	return index == NONE ? NULL : tag_get(group_tag, index);
 }
@@ -257,8 +257,8 @@ static void pal_tags_restore_weapons(
 	static struct
 	{
 		char const *name;
-		unsigned long pal_initial, ntsc_initial;
-		unsigned long pal_final, ntsc_final;
+		uint32_t pal_initial, ntsc_initial;
+		uint32_t pal_final, ntsc_final;
 	} const weapons[] =
 	{
 		/* rounds a second: 7 to 10, 3 to 10 (x1.2) */
@@ -301,7 +301,7 @@ static void pal_tags_find_first_person_animations(
 
 	for (index = 0; index < NUMBEROF(pal_first_person_animations); index++)
 	{
-		long graph_index = tag_loaded(ANIMATION_GRAPH_TAG, pal_first_person_animations[index].graph);
+		int32_t graph_index = tag_loaded(ANIMATION_GRAPH_TAG, pal_first_person_animations[index].graph);
 		struct animation_graph *graph;
 
 		pal_tags.first_person_graphs[index] = NONE;
@@ -343,7 +343,7 @@ static void pal_tags_restore_warthog(
 /* the entry of pal_first_person_animations for an animation of the loaded
 map's graph, if it is one (a PAL map's) */
 static short pal_tags_first_person_entry(
-	long graph_index,
+	int32_t graph_index,
 	short animation_index)
 {
 	short index;
@@ -390,7 +390,7 @@ void pal_tags_loaded(
 /* the frames a first-person animation lasts for the game's timing: a PAL
 map's the NTSC maps' (weapons.c, weapon_get_first_person_animation_time) */
 short pal_tags_first_person_frames(
-	long graph_index,
+	int32_t graph_index,
 	short animation_index,
 	short frames)
 {
@@ -407,7 +407,7 @@ drawn between that frame and the next (pal_tags_first_person_fraction), so
 that it moves every tick rather than stopping on the frame it stays on */
 boolean pal_tags_first_person_advance(
 	short local_player_index,
-	long graph_index,
+	int32_t graph_index,
 	short animation_index,
 	short frame_index)
 {
@@ -443,7 +443,7 @@ PAL map's that pal_tags_first_person_advance slows, 0 for any other (or for
 this one just started over) (first_person_weapons.c) */
 real pal_tags_first_person_fraction(
 	short local_player_index,
-	long graph_index,
+	int32_t graph_index,
 	short animation_index,
 	short frame_index)
 {

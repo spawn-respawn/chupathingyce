@@ -29,7 +29,7 @@ void sound_cache_open(
 void sound_cache_idle(
 	void);
 void sound_cache_sound_new(
-	long cache_tag_index,
+	int32_t cache_tag_index,
 	struct sound_permutation *sound);
 void sound_cache_sound_delete(
 	struct sound_permutation *sound);

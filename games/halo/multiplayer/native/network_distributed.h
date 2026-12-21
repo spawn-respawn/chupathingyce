@@ -10,6 +10,7 @@ clients, and the clients' hits, reported to the host).
 
 #ifndef __NETWORK_DISTRIBUTED_H
 #define __NETWORK_DISTRIBUTED_H
+#include <stdint.h>
 #pragma once
 
 #include "bungie_net/common/message_header.h"
@@ -212,7 +213,7 @@ struct distributed_message_header
 	message_header header;
 	byte type;
 	byte count;
-	long game_time;
+	int32_t game_time;
 };
 
 /* a vector in 16-bit parts: a unit vector's of 1/32767, a velocity's of
@@ -260,77 +261,77 @@ unreliable ones gathered into one datagram a machine each tick */
 void distributed_send(void *message, byte type, short count, word size, short destination);
 void distributed_client_send_identity(void);
 /* ... unreliably to one client (the host) */
-void distributed_send_to_machine(long machine_index, void *message, byte type, short count, word size);
+void distributed_send_to_machine(int32_t machine_index, void *message, byte type, short count, word size);
 /* ... reliably to one client (the host) */
-void distributed_send_to_machine_reliably(long machine_index, void *message, byte type, short count, word size);
+void distributed_send_to_machine_reliably(int32_t machine_index, void *message, byte type, short count, word size);
 /* (the host) a text in one client's console and, on a client that shows
 its host's notices there, its chat (_distributed_message_notice, as OpenCE's
 servers send their server messages): printable ASCII, cut to the notice's
 159 characters */
-void distributed_send_notice_to_machine(long machine_index, char const *text);
+void distributed_send_notice_to_machine(int32_t machine_index, char const *text);
 /* (the host) a player's multi-kill as everyone's chat shows it, as the
 announcer names it (game_engine.c): two kills a Double Kill, three a Triple
 Kill, four or more a Killtacular; nothing on a client, or with the host's
 announcer setting off (chat.h's chat_host_announcer) */
-void distributed_announce_multiple_kills(long player_index, short multiple_kills);
+void distributed_announce_multiple_kills(int32_t player_index, short multiple_kills);
 /* (the host) a player's kills in a row among everyone's chat lines, as the
 announcer names them: five a Killing Spree, each five more Running Riot;
 nothing on a client, or with the announcer setting off */
-void distributed_announce_kills_in_a_row(long player_index, short kills_in_a_row);
+void distributed_announce_kills_in_a_row(int32_t player_index, short kills_in_a_row);
 /* the player at an absolute index, or NULL */
 struct player_datum *distributed_player(short player_index);
 /* a player's absolute index for a message, NO_PLAYER for none; and back */
-byte distributed_player_to_byte(long player_index);
-long distributed_player_from_byte(byte player_index);
+byte distributed_player_to_byte(int32_t player_index);
+int32_t distributed_player_from_byte(byte player_index);
 /* whether the player is one of this machine's */
-boolean distributed_player_is_local(long player_index);
+boolean distributed_player_is_local(int32_t player_index);
 /* the player's living unit, or NONE */
-long distributed_living_unit(struct player_datum const *player);
+int32_t distributed_living_unit(struct player_datum const *player);
 /* whether the player is one of that client machine's (the host) */
-boolean distributed_machine_has_player(long machine_index, short player_index);
+boolean distributed_machine_has_player(int32_t machine_index, short player_index);
 /* a correction made (this machine moved a unit or vehicle toward the
 host's word): what it moved (net_monitor.h's _net_monitor_*), how far
 (world units) and whether it moved all the way at once (a snap) */
 void distributed_count_correction(int kind, real distance, boolean snap);
 /* (the host) the client machines in the game, but for its own; their count */
-short distributed_client_machines(long *machine_indices, short maximum);
+short distributed_client_machines(int32_t *machine_indices, short maximum);
 /* (the host) how long a message takes that client and its answer back, in
 ticks (and its jitter), as its players' input messages tell */
-real distributed_machine_round_trip_ticks(long machine_index);
+real distributed_machine_round_trip_ticks(int32_t machine_index);
 /* (the host) that client's round trip, in ticks, smoothed, and its jitter
 apart (the default's, and half of it, before it is measured) */
-void distributed_machine_round_trip(long machine_index, real *average, real *deviation);
+void distributed_machine_round_trip(int32_t machine_index, real *average, real *deviation);
 /* (a client) the host's latest tick it has had a message of, NONE for none */
-long distributed_latest_host_time(void);
+int32_t distributed_latest_host_time(void);
 /* (a client) how long the host takes to have this machine's players and
 tell it back, in ticks (0 before it is measured) */
 real distributed_own_round_trip_ticks(void);
 /* (a client) milliseconds since the host's last message this game was
 taken, NONE before the first */
-long distributed_host_silent_milliseconds(void);
+int32_t distributed_host_silent_milliseconds(void);
 /* a player's ping (the round trip of its machine's messages to the host and
 back, as the host measures it) in milliseconds: 0 for the host's own
 players, NONE before it is known */
-long distributed_player_ping(short player_index);
+int32_t distributed_player_ping(short player_index);
 /* (the host) a client machine's round trip in milliseconds as it measures it,
 NONE before it is known */
-long distributed_machine_ping_milliseconds(long machine_index);
+int32_t distributed_machine_ping_milliseconds(int32_t machine_index);
 /* (the host, in its tick) the client machine a player is on, NONE for none
 (the host's own players') */
-long distributed_player_machine(short player_index);
+int32_t distributed_player_machine(short player_index);
 /* (the host, in its tick) whether the client's players can see the player
 (or the player is its own, or it has none alive to see with) */
-boolean distributed_machine_sees_player(long machine_index, short player_index);
+boolean distributed_machine_sees_player(int32_t machine_index, short player_index);
 /* what a message says, checked: a number finite; a point's parts finite
 and within bound of the origin; an object's index whole (its identifier
 never 0, which any object at the index matches) */
 boolean distributed_real_valid(real value);
 boolean distributed_point_valid(real_point3d const *point, real bound);
-boolean distributed_object_index_valid(long object_index);
+boolean distributed_object_index_valid(int32_t object_index);
 /* whether a tag index from the host really is a tag of that group */
-boolean distributed_tag_of_group(long tag_index, unsigned long group_tag);
+boolean distributed_tag_of_group(int32_t tag_index, uint32_t group_tag);
 /* the graph's animation, if a graph tag and animation index from the host are valid */
-struct animation *distributed_graph_animation(long animation_graph_index, short animation_index);
+struct animation *distributed_graph_animation(int32_t animation_graph_index, short animation_index);
 /* ... an orientation's two axes (unpacked): TRUE when they are one long
 and about square, then made exactly so */
 boolean distributed_axes_make_valid(real_vector3d *forward, real_vector3d *up);
@@ -380,7 +381,7 @@ void network_coop_host_tick(void);
 void network_coop_client_tick(void);
 /* the message handlers, and their entry sizes */
 word network_coop_presentation_entry_size(void);
-void network_coop_handle_presentation(void const *entries, long host_time);
+void network_coop_handle_presentation(void const *entries, int32_t host_time);
 word network_coop_event_entry_size(void);
 void network_coop_handle_events(void const *entries, short count);
 word network_coop_device_group_entry_size(void);
@@ -398,7 +399,7 @@ word network_actors_damage_entry_size(void);
 void network_actors_handle_damage(void const *entries, short count);
 void network_coop_handle_object_transforms(void const *entries, short count);
 word network_coop_skip_vote_entry_size(void);
-void network_coop_handle_skip_vote(long machine_index, void const *entries);
+void network_coop_handle_skip_vote(int32_t machine_index, void const *entries);
 /* game_sound.c: a sound the host's scripts played */
 enum
 {
@@ -406,7 +407,7 @@ enum
 	_coop_sound_looping_start,
 	_coop_sound_looping_stop,
 };
-void network_coop_note_sound(short kind, long definition_index, long object_index, real scale);
+void network_coop_note_sound(short kind, int32_t definition_index, int32_t object_index, real scale);
 
 /* ---------- prototypes/NETWORK_OBJECTS.C */
 
@@ -418,7 +419,7 @@ void network_objects_handle_damage_animations(void const *entries, short count);
 void network_objects_client_tick(void);
 /* (the host) a client has loaded the game and asks for the host's objects:
 again, having failed to make one of them */
-void network_objects_client_asked(long machine_index, boolean again);
+void network_objects_client_asked(int32_t machine_index, boolean again);
 void network_objects_handle_changes(void const *entries, short count);
 void network_objects_handle_synchronized(void);
 /* (a client) whether it has the host's objects, and their reset at a newer
@@ -428,16 +429,16 @@ void network_objects_checkpoint_reset(boolean synchronized_again);
 void network_objects_handle_states(void const *entries, short count);
 void network_objects_handle_inventories(void const *entries, short count);
 /* (a client) its own player picked up the weapon, to ready once its unit has it */
-void network_objects_client_picked_up_weapon(short local_player_index, long unit_index, long definition_index);
-void network_objects_handle_vehicle_prediction(long machine_index, void const *entries, short count);
+void network_objects_client_picked_up_weapon(short local_player_index, int32_t unit_index, int32_t definition_index);
+void network_objects_handle_vehicle_prediction(int32_t machine_index, void const *entries, short count);
 /* (the host) the vehicle predictions come in since the last tick, taken */
 void network_objects_apply_vehicle_predictions(void);
 word network_objects_entry_size(byte type);
 /* whether this client has the host's object at this index */
-boolean network_objects_client_has(long object_index);
+boolean network_objects_client_has(int32_t object_index);
 /* ... or, within blend_distance of it, half of the way there (drawn as it
 moves); TRUE when it was put there */
-boolean network_objects_reconcile(long object_index, real_point3d const *position, real_vector3d const *forward,
+boolean network_objects_reconcile(int32_t object_index, real_point3d const *position, real_vector3d const *forward,
 	real_vector3d const *up, real_vector3d const *velocity, real_vector3d const *angular_velocity,
 	real blend_distance);
 #if defined(HALO_GAME_BROWSER) && defined(HALO_CUSTOM_EDITION) && !defined(HALO_CONSOLE) && !defined(HALO_SWITCH_CONSOLE)
@@ -445,17 +446,17 @@ boolean network_objects_reconcile(long object_index, real_point3d const *positio
 made as the host's (NONE: it couldn't be), one deleted on its word, and each
 tick the others of the server's kinds removed */
 struct object_placement_data;
-long network_objects_foreign_new(struct object_placement_data *placement);
-void network_objects_foreign_delete(long object_index);
+int32_t network_objects_foreign_new(struct object_placement_data *placement);
+void network_objects_foreign_delete(int32_t object_index);
 void network_objects_foreign_tick(void);
 /* the unit's weapon slot holds this weapon (NONE: none), as the server says */
-void network_objects_foreign_set_weapon(long unit_index, short weapon_slot, long weapon_index);
+void network_objects_foreign_set_weapon(int32_t unit_index, short weapon_slot, int32_t weapon_index);
 #endif
 /* a unit in the vehicle's seat as the host has it (NONE: in none) */
-void network_objects_set_seat(long unit_index, long vehicle_index, short seat_index);
+void network_objects_set_seat(int32_t unit_index, int32_t vehicle_index, short seat_index);
 /* (the host) the ticks between sends to a machine of a unit at position, by
 how near that machine's players are (network_actors.c) */
-short network_objects_send_period(long machine_index, real_point3d const *position);
+short network_objects_send_period(int32_t machine_index, real_point3d const *position);
 
 /* ---------- prototypes/NETWORK_DAMAGE.C */
 
@@ -467,11 +468,11 @@ boolean network_damage_host_tables_allocate(void);
 void network_damage_host_tables_free(void);
 /* the host: a grenade a player's unit threw (units.c), whose damage that
 player's machine reports */
-void network_damage_note_grenade(long unit_index, short grenade_type);
+void network_damage_note_grenade(int32_t unit_index, short grenade_type);
 void network_damage_host_tick(void);
 void network_damage_client_tick(void);
 void network_damage_handle_events(void const *entries, short count);
-void network_damage_handle_reports(long machine_index, void const *entries, short count);
+void network_damage_handle_reports(int32_t machine_index, void const *entries, short count);
 word network_damage_entry_size(byte type);
 
 #ifdef HALO_BIG_ENDIAN
@@ -487,28 +488,28 @@ A little-endian build has none of this: its structures are the wire's. */
 
 /* count numbers of size bytes each (2 or 4; any other size is left as it
 is) at data, each reversed in place; data need not be aligned */
-void distributed_wire_swap(void *data, long count, long size);
+void distributed_wire_swap(void *data, int32_t count, int32_t size);
 /* a field of the structure at entry, its numbers of size bytes each */
 #define WIRE_SWAP_FIELD(entry, type, field, size) \
 	distributed_wire_swap((byte *)(entry) + offsetof(type, field), \
-		(long)(sizeof(((type *)0)->field) / (size)), (size))
+		(int32_t)(sizeof(((type *)0)->field) / (size)), (size))
 /* the fields from first to last of the structure at entry, all of them
 numbers of size bytes each, with no padding between them */
 #define WIRE_SWAP_FIELDS(entry, type, first, last, size) \
 	distributed_wire_swap((byte *)(entry) + offsetof(type, first), \
-		(long)((offsetof(type, last) + sizeof(((type *)0)->last) - offsetof(type, first)) / (size)), (size))
+		(int32_t)((offsetof(type, last) + sizeof(((type *)0)->last) - offsetof(type, first)) / (size)), (size))
 
 /* the entries of a module's kinds of message (count of them at entries, of
 size bytes in all: only whole entries are turned) between this machine's
 order and the wire's, either way (each entry's layout is fixed); FALSE for
 a kind not the module's */
-boolean network_objects_wire_entries(byte type, byte *entries, short count, long size);
-boolean network_damage_wire_entries(byte type, byte *entries, short count, long size);
-boolean network_actors_wire_entries(byte type, byte *entries, short count, long size);
-boolean network_coop_wire_entries(byte type, byte *entries, short count, long size);
+boolean network_objects_wire_entries(byte type, byte *entries, short count, int32_t size);
+boolean network_damage_wire_entries(byte type, byte *entries, short count, int32_t size);
+boolean network_actors_wire_entries(byte type, byte *entries, short count, int32_t size);
+boolean network_coop_wire_entries(byte type, byte *entries, short count, int32_t size);
 /* (game_engine.c) the game type's state the host sends (game_engine_write_
 network_state), between this machine's order and the wire's */
-void game_engine_network_state_byte_swap(byte *buffer, long size);
+void game_engine_network_state_byte_swap(byte *buffer, int32_t size);
 
 /* (network_distributed.c) a message of size bytes, its message header in
 this machine's order (the transport's on both sides), in the other order:
@@ -543,12 +544,12 @@ made with HALO_NETWORK_WIRE_CAPTURE writes their bytes, which are the wire's
 compares. */
 /* the field (of size bytes: a byte, a short or a long) given the next
 number */
-void wire_sample_set(void *field, long size);
-#define WIRE_SAMPLE(field) wire_sample_set(&(field), (long)sizeof(field))
+void wire_sample_set(void *field, int32_t size);
+#define WIRE_SAMPLE(field) wire_sample_set(&(field), (int32_t)sizeof(field))
 /* ... each element of an array of them */
-void wire_sample_array(void *array, long count, long size);
+void wire_sample_array(void *array, int32_t count, int32_t size);
 #define WIRE_SAMPLES(array) \
-	wire_sample_array(array, (long)(sizeof(array) / sizeof((array)[0])), (long)sizeof((array)[0]))
+	wire_sample_array(array, (int32_t)(sizeof(array) / sizeof((array)[0])), (int32_t)sizeof((array)[0]))
 #define WIRE_SAMPLE_VECTOR(vector) (WIRE_SAMPLE((vector).i), WIRE_SAMPLE((vector).j), WIRE_SAMPLE((vector).k))
 /* each module's sample entries of a kind (two, or one of a kind its
 handler reads one of): their bytes, 0 for a kind not the module's */
@@ -564,10 +565,10 @@ little-endian machine */
 #ifdef HALO_BIG_ENDIAN
 #define WIRE_MESSAGE(message, size) distributed_wire_copy(message, size, FALSE)
 #define WIRE_MESSAGE_OUT(message, size) ((message) = WIRE_MESSAGE(message, size))
-#define WIRE_HEADER_OUT(header) WIRE_SWAP_FIELD(header, struct distributed_message_header, game_time, sizeof(long))
+#define WIRE_HEADER_OUT(header) WIRE_SWAP_FIELD(header, struct distributed_message_header, game_time, sizeof(int32_t))
 #define WIRE_WORD_OUT(value) distributed_wire_swap(value, 1, sizeof(word))
 /* (the one prefix, the relayed actions' update: a long) */
-#define WIRE_PREFIX_OUT(prefix, size) distributed_wire_swap(prefix, (size) == sizeof(long) ? 1 : 0, sizeof(long))
+#define WIRE_PREFIX_OUT(prefix, size) distributed_wire_swap(prefix, (size) == sizeof(int32_t) ? 1 : 0, sizeof(int32_t))
 #define distributed_put(cursor, data, size) distributed_wire_put(cursor, data, size, size)
 #define distributed_take(cursor, end, data, size) distributed_wire_take(cursor, end, data, size, size)
 #define distributed_put_parts(cursor, data, size, part) distributed_wire_put(cursor, data, size, part)
@@ -589,11 +590,11 @@ size sent, 0 for none); and a message heard (from the machine, or the host,
 NONE): TRUE when it is one of the lobby kinds, handled (the chat bridge's,
 opence_wire_lobby.c's) or dropped (in a round, or not over the sender's
 stream) */
-int network_distributed_lobby_send(long machine_index, byte type, void const *body, int body_size);
+int network_distributed_lobby_send(int32_t machine_index, byte type, void const *body, int body_size);
 /* ... whether this machine is between a network game's rounds, in its lobby
 (the main menu's scene runs behind it as a game) or loading the next: no
 round is played */
 boolean network_distributed_between_rounds(void);
-boolean network_distributed_lobby_message(long machine_index, void const *message, word size, boolean from_stream);
+boolean network_distributed_lobby_message(int32_t machine_index, void const *message, word size, boolean from_stream);
 
 #endif // __NETWORK_DISTRIBUTED_H

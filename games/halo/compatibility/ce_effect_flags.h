@@ -19,6 +19,7 @@ way twice gives what reading them once does.
 
 #ifndef __CE_EFFECT_FLAGS_H
 #define __CE_EFFECT_FLAGS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -40,10 +41,10 @@ enum
 
 /* a Custom Edition, HaloMD or MCC effect's flags, as the Xbox's engine
 reads them */
-static inline unsigned long ce_effect_flags_from_gearbox(
-	unsigned long flags)
+static inline uint32_t ce_effect_flags_from_gearbox(
+	uint32_t flags)
 {
-	unsigned long result = flags & ~(unsigned long)CE_EFFECT_GEARBOX_REQUIRED_FOR_GAMEPLAY;
+	uint32_t result = flags & ~(uint32_t)CE_EFFECT_GEARBOX_REQUIRED_FOR_GAMEPLAY;
 
 	if (flags & CE_EFFECT_GEARBOX_MUST_BE_DETERMINISTIC)
 		result |= CE_EFFECT_XBOX_MUST_BE_DETERMINISTIC;

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __AI_GLOBALS_H
 #define __AI_GLOBALS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -19,7 +20,7 @@ struct ai_spatial_effect
 	short type;
 	short count;
 	real_point3d position;
-	long last_tick;
+	int32_t last_tick;
 };
 
 struct recent_conversation
@@ -27,19 +28,19 @@ struct recent_conversation
 	short scenario_conversation_index;
 	boolean unable_to_begin;
 	boolean finished_successfully;
-	long finish_time;
+	int32_t finish_time;
 	byte __unknown08[8];
 };
 
 struct ai_vehicle_enterable
 {
-	long vehicle_index;
+	int32_t vehicle_index;
 	real radius;
 	short team_bitmask;
 	short actor_type_bitmask;
 	short ai_indices_count;
 	word __pad0E;
-	long ai_indices[6];
+	int32_t ai_indices[6];
 };
 
 struct ai_globals
@@ -50,13 +51,13 @@ struct ai_globals
 	boolean time_given_this_frame;
 	short last_highest_service_timer;
 	short current_highest_service_timer;
-	long first_encounterless_actor_index;
+	int32_t first_encounterless_actor_index;
 	real major_upgrade_error;
 	boolean dialogue_triggers_enabled;
 	byte reserved011[0x3];
-	long last_chatter_time[2];
-	long last_talk_time[2];
-	long last_shout_time[2];
+	int32_t last_chatter_time[2];
+	int32_t last_talk_time[2];
+	int32_t last_shout_time[2];
 	short recent_conversation_count;
 	short recent_conversation_next_index;
 	struct recent_conversation recent_conversations[16];
@@ -69,7 +70,7 @@ struct ai_globals
 	struct ai_vehicle_enterable enterable_vehicles[32];
 	short mounted_weapon_unit_count;
 	byte reserved8BA[0x2];
-	long mounted_weapon_unit_indices[8];
+	int32_t mounted_weapon_unit_indices[8];
 };
 
 /* ---------- prototypes/EXAMPLE.C */

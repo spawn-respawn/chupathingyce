@@ -201,25 +201,25 @@ enum
 /* what was repaired, for the log */
 struct ce_repair_counts
 {
-	long predicted_resources_dropped;
-	long predicted_resources_salted;
-	long object_types;
-	long modifier_shaders;
-	long model_shaders;
-	long node_links;
-	long parent_groups;
-	long bc7_bitmaps;
-	long deterministic_effects;
-	long bitmaps_reduced;
-	long markers_repaired;
-	long parts_dropped;
-	long shader_types;
+	int32_t predicted_resources_dropped;
+	int32_t predicted_resources_salted;
+	int32_t object_types;
+	int32_t modifier_shaders;
+	int32_t model_shaders;
+	int32_t node_links;
+	int32_t parent_groups;
+	int32_t bc7_bitmaps;
+	int32_t deterministic_effects;
+	int32_t bitmaps_reduced;
+	int32_t markers_repaired;
+	int32_t parts_dropped;
+	int32_t shader_types;
 };
 
 /* ---------- globals */
 
 /* the object types' groups, by type (object_definitions.h, objects.c) */
-static unsigned long const ce_object_type_groups[] =
+static uint32_t const ce_object_type_groups[] =
 {
 	'bipd', 'vehi', 'weap', 'eqip', 'garb', 'proj', 'scen', 'mach', 'ctrl', 'lifi', 'plac', 'ssce',
 };
@@ -228,8 +228,8 @@ static unsigned long const ce_object_type_groups[] =
 has them) */
 static struct
 {
-	unsigned long group_tag;
-	unsigned long parent_group_tags[2];
+	uint32_t group_tag;
+	uint32_t parent_group_tags[2];
 } const ce_group_parents[] =
 {
 	{ 'bipd', { 'unit', 'obje' } },
@@ -260,17 +260,17 @@ static struct
 
 /* the loaded map's tags (ce_repairs_tags_loaded), for its BSPs' */
 static struct ce_tag_instance *ce_loaded_instances;
-static long ce_loaded_tag_count;
+static int32_t ce_loaded_tag_count;
 
-unsigned long ce_resources_allocate(unsigned long size);
-static long ce_overruns_repair(struct ce_image const *image, void *tag_instances, long tag_count,
-	unsigned long scenario_tag_index);
+uint32_t ce_resources_allocate(uint32_t size);
+static int32_t ce_overruns_repair(struct ce_image const *image, void *tag_instances, int32_t tag_count,
+	uint32_t scenario_tag_index);
 
 /* ---------- private code */
 
 static struct ce_tag_instance *ce_instance(
 	void *tag_instances,
-	long index)
+	int32_t index)
 {
 	return (struct ce_tag_instance *)((byte *)tag_instances + index * CE_TAG_INSTANCE_SIZE);
 }
@@ -279,17 +279,17 @@ static struct ce_tag_instance *ce_instance(
 took it), or NULL */
 static struct ce_tag_instance *ce_instance_by_index(
 	void *tag_instances,
-	long tag_count,
-	unsigned long tag_index)
+	int32_t tag_count,
+	uint32_t tag_index)
 {
-	if (tag_index == 0xffffffff || (tag_index & 0xffff) >= (unsigned long)tag_count)
+	if (tag_index == 0xffffffff || (tag_index & 0xffff) >= (uint32_t)tag_count)
 		return NULL;
-	return ce_instance(tag_instances, (long)(tag_index & 0xffff));
+	return ce_instance(tag_instances, (int32_t)(tag_index & 0xffff));
 }
 
 static boolean ce_is_of_group(
 	struct ce_tag_instance const *instance,
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	return instance->group_tag == group_tag || instance->parent_group_tags[0] == group_tag ||
 		instance->parent_group_tags[1] == group_tag;
@@ -306,16 +306,16 @@ in the image (no refusal: the checks refuse what they read) */
 static byte *ce_block(
 	struct ce_image const *image,
 	byte const *field,
-	unsigned long element_size,
-	long *count)
+	uint32_t element_size,
+	int32_t *count)
 {
-	long block_count = (long)ce_read_long(field);
+	int32_t block_count = (int32_t)ce_read_long(field);
 	byte *elements;
 
 	*count = 0;
 	if (block_count <= 0 || block_count > CE_MAXIMUM_ELEMENTS)
 		return NULL;
-	elements = ce_image_pointer(image, ce_read_long(field + 4), (unsigned long)block_count * element_size);
+	elements = ce_image_pointer(image, ce_read_long(field + 4), (uint32_t)block_count * element_size);
 	if (elements)
 		*count = block_count;
 	return elements;
@@ -328,16 +328,16 @@ static void ce_predicted_resources_repair(
 	struct ce_image const *image,
 	byte *field,
 	void *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	struct ce_repair_counts *counts)
 {
-	long count, index, kept = 0;
+	int32_t count, index, kept = 0;
 	byte *resources = ce_block(image, field, PREDICTED_RESOURCE_SIZE, &count);
 
 	/* (a block that lies over the tag header or tag index is let be:
 	ce_map_checks.h) */
 	if (!resources || !ce_tags_writable(field, 4) ||
-		!ce_tags_writable(resources, (unsigned long)count * PREDICTED_RESOURCE_SIZE))
+		!ce_tags_writable(resources, (uint32_t)count * PREDICTED_RESOURCE_SIZE))
 	{
 		return;
 	}
@@ -346,7 +346,7 @@ static void ce_predicted_resources_repair(
 		byte *resource = resources + index * PREDICTED_RESOURCE_SIZE;
 		short type = ce_read_short(resource);
 		short resource_index = ce_read_short(resource + 2);
-		unsigned long tag_index = ce_read_long(resource + 4);
+		uint32_t tag_index = ce_read_long(resource + 4);
 		struct ce_tag_instance *instance = ce_instance_by_index(tag_instances, tag_count, tag_index);
 		boolean valid = TRUE;
 
@@ -356,7 +356,7 @@ static void ce_predicted_resources_repair(
 				ce_image_pointer(image, instance->base_address, BITMAP_GROUP_BITMAPS_OFFSET + 4) : NULL;
 
 			valid = group && resource_index >= 0 &&
-				(unsigned long)resource_index < ce_read_long(group + BITMAP_GROUP_BITMAPS_OFFSET);
+				(uint32_t)resource_index < ce_read_long(group + BITMAP_GROUP_BITMAPS_OFFSET);
 		}
 		else if (type == PREDICTED_RESOURCE_SOUND)
 			valid = instance && instance->group_tag == 'snd!';
@@ -375,7 +375,7 @@ static void ce_predicted_resources_repair(
 		kept++;
 	}
 	if (kept != count)
-		ce_write_long(field, (unsigned long)kept);
+		ce_write_long(field, (uint32_t)kept);
 }
 
 /* an object tag's type made its group's, if it is not */
@@ -412,7 +412,7 @@ static void ce_modifier_shader_repair(
 	struct ce_image const *image,
 	struct ce_tag_instance const *instance,
 	void *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	struct ce_repair_counts *counts)
 {
 	byte *reference = ce_image_pointer(image, instance->base_address + OBJECT_MODIFIER_SHADER_OFFSET, 0x10);
@@ -445,18 +445,18 @@ static void ce_model_shaders_repair(
 	struct ce_image const *image,
 	struct ce_tag_instance const *instance,
 	void *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	struct ce_repair_counts *counts)
 {
 	byte *model = ce_image_pointer(image, instance->base_address, MODEL_HEADER_SIZE);
 	byte *shaders;
-	long count, index;
+	int32_t count, index;
 	struct ce_tag_instance *substitute = NULL;
 
 	if (!model)
 		return;
 	shaders = ce_block(image, model + MODEL_SHADERS_OFFSET, MODEL_SHADER_SIZE, &count);
-	if (shaders && !ce_tags_writable(shaders, (unsigned long)count * MODEL_SHADER_SIZE))
+	if (shaders && !ce_tags_writable(shaders, (uint32_t)count * MODEL_SHADER_SIZE))
 		return;
 	for (index = 0; index < count; index++)
 	{
@@ -473,7 +473,7 @@ static void ce_model_shaders_repair(
 		/* (the model's first shader that is one, else the map's first) */
 		if (!substitute)
 		{
-			long other;
+			int32_t other;
 
 			for (other = 0; other < count && !substitute; other++)
 			{
@@ -505,22 +505,22 @@ the nodes made the node's parent in that walk (none if it is not reached) */
 static void ce_node_links_repair(
 	struct ce_image const *image,
 	byte *field,
-	unsigned long node_size,
+	uint32_t node_size,
 	struct ce_repair_counts *counts)
 {
-	long node_count;
+	int32_t node_count;
 	byte *nodes = ce_block(image, field, node_size, &node_count);
 	boolean reached[CE_MAXIMUM_NODES];
 	short parents[CE_MAXIMUM_NODES];
 	short queue[CE_MAXIMUM_NODES];
-	long read_index = 0, write_index = 0, index;
+	int32_t read_index = 0, write_index = 0, index;
 
-	if (!nodes || node_count > CE_MAXIMUM_NODES || !ce_tags_writable(nodes, (unsigned long)node_count * node_size))
+	if (!nodes || node_count > CE_MAXIMUM_NODES || !ce_tags_writable(nodes, (uint32_t)node_count * node_size))
 		return;
 	for (index = 0; index < node_count; index++)
 	{
 		byte *links = nodes + index * node_size + NODE_LINKS_OFFSET;
-		long link;
+		int32_t link;
 
 		for (link = 0; link < 2; link++)
 		{
@@ -541,7 +541,7 @@ static void ce_node_links_repair(
 	{
 		short node_index = queue[read_index++];
 		byte *links = nodes + node_index * node_size + NODE_LINKS_OFFSET;
-		long link;
+		int32_t link;
 
 		/* (its next sibling, of its parent, then its first child) */
 		for (link = 0; link < 2; link++)
@@ -583,7 +583,7 @@ static void ce_model_markers_repair(
 	byte *model,
 	struct ce_repair_counts *counts)
 {
-	long marker_count, region_count, node_count, marker;
+	int32_t marker_count, region_count, node_count, marker;
 	byte *markers = ce_block(image, model + MODEL_MARKERS_OFFSET, MODEL_MARKER_SIZE, &marker_count);
 
 	ce_block(image, model + MODEL_REGIONS_OFFSET, MODEL_REGION_SIZE, &region_count);
@@ -594,7 +594,7 @@ static void ce_model_markers_repair(
 		return;
 	for (marker = 0; markers && marker < marker_count; marker++)
 	{
-		long count, index;
+		int32_t count, index;
 		byte *instances = ce_block(image, markers + marker * MODEL_MARKER_SIZE + MODEL_MARKER_INSTANCES_OFFSET,
 			MODEL_MARKER_INSTANCE_SIZE, &count);
 
@@ -627,7 +627,7 @@ static void ce_model_parts_repair(
 	byte *model,
 	struct ce_repair_counts *counts)
 {
-	long geometry_count, geometry;
+	int32_t geometry_count, geometry;
 	byte *geometries = ce_block(image, model + MODEL_GEOMETRIES_OFFSET, MODEL_GEOMETRY_SIZE, &geometry_count);
 
 	for (geometry = 0; geometries && geometry < geometry_count; geometry++)
@@ -636,7 +636,7 @@ static void ce_model_parts_repair(
 		/* (each part's number once those are dropped, NONE if it is: a
 		neighbour is a signed byte, and names one of the first 128) */
 		signed char numbers[128];
-		long count, index, kept = 0;
+		int32_t count, index, kept = 0;
 		byte *parts = ce_block(image, field, MODEL_PART_SIZE, &count);
 
 		if (!parts)
@@ -645,13 +645,13 @@ static void ce_model_parts_repair(
 		{
 			boolean dropped = !ce_read_long(parts + index * MODEL_PART_SIZE + MODEL_PART_VERTEX_COUNT_OFFSET);
 
-			if (index < (long)NUMBEROF(numbers))
+			if (index < (int32_t)NUMBEROF(numbers))
 				numbers[index] = dropped ? NONE : (signed char)kept;
 			if (!dropped)
 				kept++;
 		}
 		if (kept == count || !ce_tags_writable(field, 4) ||
-			!ce_tags_writable(parts, (unsigned long)count * MODEL_PART_SIZE))
+			!ce_tags_writable(parts, (uint32_t)count * MODEL_PART_SIZE))
 		{
 			continue;
 		}
@@ -660,7 +660,7 @@ static void ce_model_parts_repair(
 		for (index = 0; index < count; index++)
 		{
 			byte *part = parts + index * MODEL_PART_SIZE;
-			long side;
+			int32_t side;
 
 			if (!ce_read_long(part + MODEL_PART_VERTEX_COUNT_OFFSET))
 				continue;
@@ -671,13 +671,13 @@ static void ce_model_parts_repair(
 
 				/* (one past the parts is left to the checks, which refuse it) */
 				if (*neighbour >= 0 && *neighbour < count)
-					*neighbour = numbers[(long)*neighbour];
+					*neighbour = numbers[(int32_t)*neighbour];
 			}
 			if (kept != index)
 				memmove(parts + kept * MODEL_PART_SIZE, part, MODEL_PART_SIZE);
 			kept++;
 		}
-		ce_write_long(field, (unsigned long)kept);
+		ce_write_long(field, (uint32_t)kept);
 	}
 }
 
@@ -691,7 +691,7 @@ static void ce_shader_type_repair(
 {
 	static struct
 	{
-		unsigned long group_tag;
+		uint32_t group_tag;
 		short type;
 	} const types[] =
 	{
@@ -699,14 +699,14 @@ static void ce_shader_type_repair(
 		{ 'swat', 8 }, { 'sgla', 9 }, { 'smet', 10 }, { 'spla', 11 },
 	};
 	byte *shader;
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(types); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(types); index++)
 	{
 		if (types[index].group_tag == instance->group_tag)
 			break;
 	}
-	if (index >= (long)NUMBEROF(types))
+	if (index >= (int32_t)NUMBEROF(types))
 		return;
 	shader = ce_image_pointer(image, instance->base_address, SHADER_TYPE_OFFSET + sizeof(short));
 	if (!shader || ce_read_short(shader + SHADER_TYPE_OFFSET) == types[index].type ||
@@ -723,7 +723,7 @@ static void ce_parent_groups_repair(
 	struct ce_tag_instance *instance,
 	struct ce_repair_counts *counts)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < NUMBEROF(ce_group_parents); index++)
 	{
@@ -757,7 +757,7 @@ pixel (interface.c, ui_widget.c): the unit, weapon and grenade HUDs, the
 HUD's globals and its numbers, the menus' widgets, meters, the game's
 globals (the motion sensor's and the multiplayer HUD's) and the
 multiplayer map descriptions */
-static unsigned long const ce_interface_groups[] =
+static uint32_t const ce_interface_groups[] =
 {
 	'unhi', 'wphi', 'grhi', 'hudg', 'hud#', 'DeLa', 'metr', 'matg', 'mply',
 };
@@ -770,29 +770,29 @@ names: a protected map names every tag "<protected>" */
 static void ce_interface_bitmaps_find(
 	struct ce_image const *image,
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index;
+	int32_t index;
 
 	memset(ce_interface_bitmaps, 0, sizeof(ce_interface_bitmaps));
 	for (index = 0; index < tag_count; index++)
 	{
 		struct ce_tag_instance const *instance = ce_instance(tag_instances, index);
-		unsigned long start = instance->base_address, end = image->base + image->size;
-		long group, other;
+		uint32_t start = instance->base_address, end = image->base + image->size;
+		int32_t group, other;
 		byte *data;
-		unsigned long offset;
+		uint32_t offset;
 
-		for (group = 0; group < (long)NUMBEROF(ce_interface_groups); group++)
+		for (group = 0; group < (int32_t)NUMBEROF(ce_interface_groups); group++)
 		{
 			if (instance->group_tag == ce_interface_groups[group])
 				break;
 		}
-		if (group == (long)NUMBEROF(ce_interface_groups) || start < image->base || start >= end)
+		if (group == (int32_t)NUMBEROF(ce_interface_groups) || start < image->base || start >= end)
 			continue;
 		for (other = 0; other < tag_count; other++)
 		{
-			unsigned long other_start = ce_instance(tag_instances, other)->base_address;
+			uint32_t other_start = ce_instance(tag_instances, other)->base_address;
 
 			if (other_start > start && other_start < end)
 				end = other_start;
@@ -804,7 +804,7 @@ static void ce_interface_bitmaps_find(
 			continue;
 		for (offset = 0; offset + 16 <= end - start; offset += 4)
 		{
-			unsigned long tag_index;
+			uint32_t tag_index;
 			struct ce_tag_instance const *bitmap;
 
 			if (ce_read_long(data + offset) != 'bitm')
@@ -841,7 +841,7 @@ static void ce_bitmaps_repair(
 {
 	byte *group = ce_image_pointer(image, instance->base_address, BITMAP_GROUP_BITMAPS_OFFSET + 0xc);
 	byte *bitmaps;
-	long count, index;
+	int32_t count, index;
 #ifdef HALO_CONSOLE_CE_SHARED_TAG_CACHE
 	short group_type = group ? ce_read_short(group + BITMAP_GROUP_TYPE_OFFSET) : 0;
 	boolean interface_drawn = group && ce_bitmaps_reducing && ce_interface_bitmap(image, instance);
@@ -850,7 +850,7 @@ static void ce_bitmaps_repair(
 	if (!group)
 		return;
 	bitmaps = ce_block(image, group + BITMAP_GROUP_BITMAPS_OFFSET, BITMAP_DATA_SIZE, &count);
-	if (bitmaps && !ce_tags_writable(bitmaps, (unsigned long)count * BITMAP_DATA_SIZE))
+	if (bitmaps && !ce_tags_writable(bitmaps, (uint32_t)count * BITMAP_DATA_SIZE))
 		return;
 	for (index = 0; index < count; index++)
 	{
@@ -888,7 +888,7 @@ static void ce_effect_flags_repair(
 	struct ce_repair_counts *counts)
 {
 	byte *effect = ce_image_pointer(image, instance->base_address, CE_EFFECT_FLAGS_OFFSET + 4);
-	unsigned long flags;
+	uint32_t flags;
 
 	if (!effect || !ce_tags_writable(effect + CE_EFFECT_FLAGS_OFFSET, 4))
 		return;
@@ -913,16 +913,16 @@ static void ce_repairs_log(
 	}
 	/* (an old Halo PC mod's alone, so that other maps' line is as it was) */
 	if (counts->markers_repaired | counts->parts_dropped | counts->shader_types)
-		snprintf(models, sizeof(models), "; %ld model markers on a region or node past their model's given its "
-			"first, %ld parts without vertices dropped, %ld shaders given their group's type", counts->markers_repaired,
+		snprintf(models, sizeof(models), "; %d model markers on a region or node past their model's given its "
+			"first, %d parts without vertices dropped, %d shaders given their group's type", counts->markers_repaired,
 			counts->parts_dropped, counts->shader_types);
 	/* (a 64 MB console's alone: ce_bitmap_reduce.h) */
 	if (counts->bitmaps_reduced > 0)
-		snprintf(reduced, sizeof(reduced), "; %ld bitmaps without their top levels (a 64 MB console)",
+		snprintf(reduced, sizeof(reduced), "; %d bitmaps without their top levels (a 64 MB console)",
 			counts->bitmaps_reduced);
-	error(_error_silent, "%s map: %ld predicted resources dropped and %ld given their tags' salts, %ld object "
-		"types, %ld modifier shaders and %ld model shaders repaired, %ld node links looping back or out of the nodes, "
-		"%ld tags' parent groups, %ld BC7 bitmaps; %ld effects deterministic%s%s", ce_map_family_name(),
+	error(_error_silent, "%s map: %d predicted resources dropped and %d given their tags' salts, %d object "
+		"types, %d modifier shaders and %d model shaders repaired, %d node links looping back or out of the nodes, "
+		"%d tags' parent groups, %d BC7 bitmaps; %d effects deterministic%s%s", ce_map_family_name(),
 		counts->predicted_resources_dropped, counts->predicted_resources_salted, counts->object_types,
 		counts->modifier_shaders, counts->model_shaders, counts->node_links, counts->parent_groups,
 		counts->bc7_bitmaps, counts->deterministic_effects, models, reduced);
@@ -932,11 +932,11 @@ static void ce_repairs_log(
 
 /* the map's structure BSPs' tags given no address (one a map tool left:
 it is set as the BSP loads, cache_files.c); the number that had one */
-long ce_repairs_bsp_addresses(
+int32_t ce_repairs_bsp_addresses(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index, count = 0;
+	int32_t index, count = 0;
 
 	for (index = 0; index < tag_count; index++)
 	{
@@ -955,8 +955,8 @@ long ce_repairs_bsp_addresses(
 tag's handle) given the scenario's group if it has another; TRUE if it was */
 boolean ce_repairs_scenario_group(
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index)
+	int32_t tag_count,
+	uint32_t scenario_tag_index)
 {
 	struct ce_tag_instance *scenario = ce_instance_by_index(tag_instances, tag_count, scenario_tag_index);
 
@@ -973,11 +973,11 @@ resource maps' tags already copied in: ce_resources.c) */
 void ce_repairs_apply(
 	struct ce_image const *image,
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index)
+	int32_t tag_count,
+	uint32_t scenario_tag_index)
 {
 	struct ce_repair_counts counts;
-	long index;
+	int32_t index;
 
 	memset(&counts, 0, sizeof(counts));
 	/* (first: the repairs below find objects and shaders by their parents) */
@@ -1072,16 +1072,16 @@ copied in next, and a scenario of another group would be read as a tag of
 that group there (a sound's or a bitmap's), which nothing checked it as */
 void ce_repairs_scenario_loaded(
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index)
+	int32_t tag_count,
+	uint32_t scenario_tag_index)
 {
-	long bsps;
+	int32_t bsps;
 
 	if (ce_repairs_scenario_group(tag_instances, tag_count, scenario_tag_index))
 		error(_error_silent, "Custom Edition map: its scenario given the scenario's group");
 	bsps = ce_repairs_bsp_addresses(tag_instances, tag_count);
 	if (bsps)
-		error(_error_silent, "%s map: %ld structure BSP tags' addresses cleared, to be set as they load",
+		error(_error_silent, "%s map: %d structure BSP tags' addresses cleared, to be set as they load",
 			ce_map_family_name(), bsps);
 }
 
@@ -1089,8 +1089,8 @@ void ce_repairs_scenario_loaded(
 repaired in place, in its tag cache */
 void ce_repairs_tags_loaded(
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index)
+	int32_t tag_count,
+	uint32_t scenario_tag_index)
 {
 	struct ce_image image;
 
@@ -1104,10 +1104,10 @@ void ce_repairs_tags_loaded(
 	ce_tags_guard_begin_loaded(tag_instances, tag_count);
 	ce_repairs_apply(&image, tag_instances, tag_count, scenario_tag_index);
 	{
-		long moved = ce_overruns_repair(&image, tag_instances, tag_count, scenario_tag_index);
+		int32_t moved = ce_overruns_repair(&image, tag_instances, tag_count, scenario_tag_index);
 
 		if (moved)
-			error(_error_silent, "%s map: %ld blocks and data that ran on into the next tag given room of their own",
+			error(_error_silent, "%s map: %d blocks and data that ran on into the next tag given room of their own",
 				ce_map_family_name(), moved);
 	}
 	ce_tags_guard_end();
@@ -1115,18 +1115,18 @@ void ce_repairs_tags_loaded(
 
 /* the bytes at address that the map's data there has before the next tag's
 root (another tag's that lies in them): size bytes if none does */
-static unsigned long ce_bytes_before_a_root(
+static uint32_t ce_bytes_before_a_root(
 	void *tag_instances,
-	long tag_count,
-	unsigned long address,
-	unsigned long size)
+	int32_t tag_count,
+	uint32_t address,
+	uint32_t size)
 {
-	unsigned long before = size;
-	long index;
+	uint32_t before = size;
+	int32_t index;
 
 	for (index = 0; index < tag_count; index++)
 	{
-		unsigned long root = ce_instance(tag_instances, index)->base_address;
+		uint32_t root = ce_instance(tag_instances, index)->base_address;
 
 		if (root > address && root - address < before)
 			before = root - address;
@@ -1146,19 +1146,19 @@ not another tag's, and Halo PC's tag schema finds every tag's bytes its own
 static boolean ce_overrun_repair(
 	struct ce_image const *image,
 	void *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	byte *field,
-	unsigned long address_offset,
-	unsigned long size,
-	unsigned long other)
+	uint32_t address_offset,
+	uint32_t size,
+	uint32_t other)
 {
-	unsigned long address = ce_read_long(field + address_offset);
-	unsigned long before;
-	unsigned long room;
+	uint32_t address = ce_read_long(field + address_offset);
+	uint32_t before;
+	uint32_t room;
 	byte *from, *to;
 
 	if (!size || !address || !ce_image_pointer(image, address, size) ||
-		!ce_tags_writable(field + address_offset, sizeof(unsigned long)))
+		!ce_tags_writable(field + address_offset, sizeof(uint32_t)))
 	{
 		return FALSE;
 	}
@@ -1183,15 +1183,15 @@ static boolean ce_overrun_repair(
 /* the loaded map's blocks and data that run on into the next tag
 (ce_overrun_repair): the scenario's scripts' syntax and strings, and each
 unicode string list's strings; how many were moved */
-static long ce_overruns_repair(
+static int32_t ce_overruns_repair(
 	struct ce_image const *image,
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index)
+	int32_t tag_count,
+	uint32_t scenario_tag_index)
 {
 	struct ce_tag_instance *scenario = ce_instance_by_index(tag_instances, tag_count, scenario_tag_index);
-	long moved = 0;
-	long index;
+	int32_t moved = 0;
+	int32_t index;
 
 	if (scenario && scenario->group_tag == 'scnr')
 	{
@@ -1199,8 +1199,8 @@ static long ce_overruns_repair(
 
 		if (root)
 		{
-			unsigned long syntax = ce_read_long(root + SCENARIO_SYNTAX_DATA_OFFSET + 0x0c);
-			unsigned long strings = ce_read_long(root + SCENARIO_STRING_CONSTANTS_OFFSET + 0x0c);
+			uint32_t syntax = ce_read_long(root + SCENARIO_SYNTAX_DATA_OFFSET + 0x0c);
+			uint32_t strings = ce_read_long(root + SCENARIO_STRING_CONSTANTS_OFFSET + 0x0c);
 
 			moved += ce_overrun_repair(image, tag_instances, tag_count, root + SCENARIO_SYNTAX_DATA_OFFSET, 0x0c,
 				ce_read_long(root + SCENARIO_SYNTAX_DATA_OFFSET), strings);
@@ -1212,16 +1212,16 @@ static long ce_overruns_repair(
 	{
 		struct ce_tag_instance *instance = ce_instance(tag_instances, index);
 		byte *root;
-		long count;
+		int32_t count;
 
 		if (instance->group_tag != 'ustr')
 			continue;
 		root = ce_image_pointer(image, instance->base_address, 0x0c);
-		count = root ? (long)ce_read_long(root) : 0;
+		count = root ? (int32_t)ce_read_long(root) : 0;
 		if (count > 0 && count <= CE_MAXIMUM_ELEMENTS)
 		{
 			moved += ce_overrun_repair(image, tag_instances, tag_count, root, 0x04,
-				(unsigned long)count * UNICODE_STRING_SIZE, 0);
+				(uint32_t)count * UNICODE_STRING_SIZE, 0);
 		}
 	}
 	return moved;
@@ -1234,7 +1234,7 @@ void ce_repairs_bsp_loaded(
 {
 	struct ce_image image;
 	struct ce_repair_counts counts;
-	long index;
+	int32_t index;
 
 	if (!ce_loaded_instances)
 		return;

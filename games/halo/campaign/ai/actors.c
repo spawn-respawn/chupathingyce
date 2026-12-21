@@ -477,15 +477,15 @@ struct actor_iterator
 	boolean iterated_encounterless_list;
 	boolean active_only;
 	byte pad[2];
-	long index;
-	long next_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 struct encounter_actor_iterator
 {
-	long encounter_index;
-	long index;
-	long next_index;
+	int32_t encounter_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 typedef char encounter_actor_iterator_size_assert[
@@ -504,7 +504,7 @@ struct actor_variant_change_colors
 {
 	real_rgb_color color_lower_bound;
 	real_rgb_color color_upper_bound;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 typedef char actor_variant_change_colors_size_assert[
@@ -533,7 +533,7 @@ typedef char actor_datum_meta_first_prop_index_offset_assert[
 struct vehicle_definition
 {
 	struct unit_definition unit;
-	unsigned long flags;
+	uint32_t flags;
 	byte __unknown2F4[0x90];
 	real ai_destination_radius;
 };
@@ -554,14 +554,14 @@ typedef char ai_globals_service_data_grenades_enabled_offset_assert[
 
 /* January keeps this function private to ACTORS.C. */
 static void actor_input_update(
-	long actor_index);
+	int32_t actor_index);
 
 /* ---------- globals */
 
 struct data_array *swarm_data;
 struct data_array *swarm_component_data;
 struct data_array *actor_data;
-long global_updating_actor_index = NONE;
+int32_t global_updating_actor_index = NONE;
 
 short const global_movement_animation_states[NUMBER_OF_ACTOR_MOVEMENT_TYPES] =
 {
@@ -661,7 +661,7 @@ void actors_dispose_from_old_map(
 }
 
 void actor_set_team(
-	long actor_index,
+	int32_t actor_index,
 	short team_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -682,7 +682,7 @@ void actor_set_team(
 		}
 		else
 		{
-			long unit_index = actor->meta.swarm_unit_index;
+			int32_t unit_index = actor->meta.swarm_unit_index;
 
 			while (unit_index != NONE)
 			{
@@ -702,7 +702,7 @@ void actor_set_team(
 }
 
 real_argb_color const *actor_activation_debug_color(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -744,8 +744,8 @@ real_argb_color const *actor_activation_debug_color(
 }
 
 static void actor_verify_unit_activation(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	char const *name)
 {
 	struct object_header_datum *object_header = object_header_get(unit_index);
@@ -765,7 +765,7 @@ static void actor_verify_unit_activation(
 }
 
 void actor_verify_activation(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -788,7 +788,7 @@ void actor_verify_activation(
 		}
 		else
 		{
-			long unit_index = actor->meta.swarm_unit_index;
+			int32_t unit_index = actor->meta.swarm_unit_index;
 
 			while (unit_index != NONE)
 			{
@@ -808,7 +808,7 @@ void actor_verify_activation(
 }
 
 void actor_detach_from_unit(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -837,8 +837,8 @@ void actor_detach_from_unit(
 }
 
 void actor_swarm_detach_from_unit(
-	long actor_index,
-	long unit_index)
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct unit_datum *unit = unit_get(unit_index);
@@ -862,7 +862,7 @@ void actor_swarm_detach_from_unit(
 			{
 				if (swarm->unit_indices[unit_slot] == unit_index)
 				{
-					long component_index = swarm->component_indices[unit_slot];
+					int32_t component_index = swarm->component_indices[unit_slot];
 
 					swarm->unit_count--;
 					if (unit_slot < swarm->unit_count)
@@ -904,7 +904,7 @@ void actor_swarm_detach_from_unit(
 }
 
 void actor_swarm_cache_delete(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -928,12 +928,12 @@ void actor_swarm_cache_delete(
 }
 
 static void actor_swarm_component_refresh(
-	long unit_index,
-	long component_index)
+	int32_t unit_index,
+	int32_t component_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct swarm_component_datum *component = swarm_component_get(component_index);
-	long surface_index = NONE;
+	int32_t surface_index = NONE;
 
 	if (unit->object.type == _object_type_biped)
 	{
@@ -947,13 +947,13 @@ static void actor_swarm_component_refresh(
 }
 
 boolean actor_has_unlimited_grenades(
-	long actor_index)
+	int32_t actor_index)
 {
 	return TRUE;
 }
 
 boolean actor_is_noncombat(
-	long actor_index)
+	int32_t actor_index)
 {
 	boolean result = actor_get(actor_index)->state.mode < _actor_mode_combat;
 
@@ -961,7 +961,7 @@ boolean actor_is_noncombat(
 }
 
 boolean actor_in_combat(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -975,7 +975,7 @@ boolean actor_in_combat(
 }
 
 boolean actor_is_fighting(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = actor->state.combat_status >= _actor_combat_status_visible;
@@ -991,7 +991,7 @@ boolean actor_is_fighting(
 }
 
 boolean actor_attacking_target(
-	long actor_index,
+	int32_t actor_index,
 	real_vector3d *attack_vector)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1018,7 +1018,7 @@ boolean actor_attacking_target(
 }
 
 boolean actor_is_leaping(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -1031,11 +1031,11 @@ boolean actor_is_leaping(
 	return result;
 }
 
-long actor_get_weapon(
-	long actor_index)
+int32_t actor_get_weapon(
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (actor->input.vehicle_gunner && actor->input.vehicle_index != NONE)
 	{
@@ -1067,7 +1067,7 @@ long actor_get_weapon(
 }
 
 boolean actor_has_ranged_weapon(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = actor_get_weapon(actor_index) != NONE;
@@ -1085,11 +1085,11 @@ boolean actor_has_ranged_weapon(
 	return result;
 }
 
-long actor_target_unit_index(
-	long actor_index)
+int32_t actor_target_unit_index(
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (actor->target.target_prop_index != NONE)
 	{
@@ -1100,11 +1100,11 @@ long actor_target_unit_index(
 }
 
 void actor_derive_target_information(
-	long actor_index,
-	long target_actor_index)
+	int32_t actor_index,
+	int32_t target_actor_index)
 {
 	struct actor_datum *target_actor = actor_get(target_actor_index);
-	long target_prop_index = target_actor->target.target_prop_index;
+	int32_t target_prop_index = target_actor->target.target_prop_index;
 
 	if (target_prop_index != NONE)
 	{
@@ -1121,9 +1121,9 @@ void actor_derive_target_information(
 }
 
 void actor_switch_props(
-	long actor_index,
-	long old_prop_index,
-	long new_prop_index)
+	int32_t actor_index,
+	int32_t old_prop_index,
+	int32_t new_prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	short component_index;
@@ -1232,7 +1232,7 @@ void actor_switch_props(
 }
 
 void actor_flush_position_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1251,7 +1251,7 @@ void actor_flush_position_indices(
 }
 
 void actor_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1292,14 +1292,14 @@ void actor_flush_structure_indices(
 }
 
 void actor_handle_damage(
-	long actor_index,
-	long aggressor_unit_index,
+	int32_t actor_index,
+	int32_t aggressor_unit_index,
 	real damage_fraction,
 	real_vector3d *damage_velocity)
 {
 	if (aggressor_unit_index != NONE)
 	{
-		long prop_index = prop_get_base_by_unit_index(actor_index, aggressor_unit_index, TRUE, TRUE);
+		int32_t prop_index = prop_get_base_by_unit_index(actor_index, aggressor_unit_index, TRUE, TRUE);
 
 		if (prop_index != NONE)
 		{
@@ -1333,8 +1333,8 @@ void actor_handle_damage(
 }
 
 static void actor_freeze_unit(
-	long actor_index,
-	long unit_index)
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	struct unit_control_data control_data;
 
@@ -1356,7 +1356,7 @@ static void actor_freeze_unit(
 }
 
 static void actor_freeze(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1384,8 +1384,8 @@ static void actor_freeze(
 }
 
 void actor_change_encounter(
-	long actor_index,
-	long encounter_index,
+	int32_t actor_index,
+	int32_t encounter_index,
 	short squad_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1414,7 +1414,7 @@ void actor_change_encounter(
 }
 
 static void actor_update_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1436,7 +1436,7 @@ static void actor_update_end(
 }
 
 static boolean actor_get_timeslice(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -1476,7 +1476,7 @@ static boolean actor_get_timeslice(
 }
 
 static void actor_clear_output(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1492,7 +1492,7 @@ static void actor_clear_output(
 }
 
 void actor_find_pathfinding_location(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *actor_definition = actor_definition_get(actor->meta.definition_index);
@@ -1528,7 +1528,7 @@ void actor_find_pathfinding_location(
 }
 
 real actor_destination_tolerance(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	real tolerance = 0.5f;
@@ -1555,18 +1555,18 @@ real actor_destination_tolerance(
 
 	/* port: a Halo 2 level's actor on foot stops 0.2 wu from its destination, as in Halo 2
 	(port/linux/game/halo2/h2_ai_walk.inc, HALO_H2_WALK_ARRIVE) */
-	HALO2({ real h2_ai_destination_tolerance(long, real); if (HALO2_AI_ACTIVE()) tolerance = h2_ai_destination_tolerance(actor_index, tolerance); })
+	HALO2({ real h2_ai_destination_tolerance(int32_t, real); if (HALO2_AI_ACTIVE()) tolerance = h2_ai_destination_tolerance(actor_index, tolerance); })
 
 	return MAX(tolerance, 0.2f);
 }
 
 void actor_input_sample_position(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	struct actor_position_data *position)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long ultimate_parent_index;
+	int32_t ultimate_parent_index;
 
 	object_get_origin(unit_index, &position->body_position);
 	position->body_facing = unit->object.forward;
@@ -1579,7 +1579,7 @@ void actor_input_sample_position(
 }
 
 static void actor_input_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *actor_definition =
@@ -1628,7 +1628,7 @@ static void actor_input_update(
 	else
 	{
 		struct unit_datum *unit = unit_get(actor->meta.unit_index);
-		long vehicle_index = unit->object.parent_object_index;
+		int32_t vehicle_index = unit->object.parent_object_index;
 		struct object_datum *parent_object = vehicle_index == NONE
 			? NULL
 			: object_get(vehicle_index);
@@ -1837,7 +1837,7 @@ static void actor_input_update(
 		actor->input.delayed_attached_projectile_index = NONE;
 
 		{
-			long threat_index = unit->object.first_child_object_index;
+			int32_t threat_index = unit->object.first_child_object_index;
 
 			while (threat_index != NONE)
 			{
@@ -1992,7 +1992,7 @@ static void actor_input_update(
 }
 
 static void actor_clear_orders(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -2005,15 +2005,15 @@ static void actor_clear_orders(
 }
 
 static void actor_decision_loop(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	char message[1024];
 	char encounter_name[256];
 	short action_history[NUMBER_OF_DECISION_LOOP_HISTORY_ENTRIES];
 	boolean action_performed = FALSE;
-	long iteration = 0;
-	long history_index = 0;
+	int32_t iteration = 0;
+	int32_t history_index = 0;
 
 	csmemset(action_history, NONE, sizeof(action_history));
 
@@ -2059,7 +2059,7 @@ static void actor_decision_loop(
 
 	if (iteration >= MAXIMUM_DECISION_LOOP_ITERATIONS)
 	{
-		long entry_index;
+		int32_t entry_index;
 
 		sprintf(message, "actor-type %s ", actor_type_get_name(actor->meta.type));
 		entry_index = history_index;
@@ -2094,7 +2094,7 @@ static void actor_decision_loop(
 }
 
 void actors_handle_spatial_effect(
-	long object_index,
+	int32_t object_index,
 	short effect_type,
 	real_point3d const *position,
 	short volume,
@@ -2144,8 +2144,8 @@ void actors_handle_spatial_effect(
 }
 
 void actor_handle_communication(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	struct ai_information_packet *information)
 {
 	if (information)
@@ -2187,7 +2187,7 @@ void actor_handle_communication(
 }
 
 void actor_unit_control_crouch(
-	long actor_index,
+	int32_t actor_index,
 	boolean crouch)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -2201,7 +2201,7 @@ void actor_unit_control_crouch(
 }
 
 void actor_unit_control_jump(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -2211,7 +2211,7 @@ void actor_unit_control_jump(
 }
 
 void actor_unit_control_primary_trigger(
-	long actor_index,
+	int32_t actor_index,
 	boolean firing,
 	real analog_primary_trigger)
 {
@@ -2227,7 +2227,7 @@ void actor_unit_control_primary_trigger(
 }
 
 void actor_unit_control_secondary_trigger(
-	long actor_index,
+	int32_t actor_index,
 	boolean firing)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -2241,7 +2241,7 @@ void actor_unit_control_secondary_trigger(
 }
 
 void actor_unit_control_throw_grenade(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -2251,7 +2251,7 @@ void actor_unit_control_throw_grenade(
 }
 
 void actor_unit_control_exact_facing(
-	long actor_index,
+	int32_t actor_index,
 	boolean exact_facing)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -2265,7 +2265,7 @@ void actor_unit_control_exact_facing(
 }
 
 void actor_unit_control_stop_animation_impulse(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -2274,15 +2274,15 @@ void actor_unit_control_stop_animation_impulse(
 	return;
 }
 
-long actor_new(
-	long actor_variant_definition_index)
+int32_t actor_new(
+	int32_t actor_variant_definition_index)
 {
 	struct actor_variant_definition *actor_variant_definition;
 	struct actor_definition *actor_definition;
 	struct actor_debug_info *actor_debug_info;
 	struct actor_datum *actor;
-	long actor_definition_index;
-	long actor_index = NONE;
+	int32_t actor_definition_index;
+	int32_t actor_index = NONE;
 
 	/* port: a client of the distributed netcode runs no AI: it has the host's
 	actors' units, driven as the host sends them (port/linux/game/network_actors.c),
@@ -2450,8 +2450,8 @@ long actor_new(
 }
 
 void actor_customize_unit(
-	long actor_variant_definition_index,
-	long unit_index)
+	int32_t actor_variant_definition_index,
+	int32_t unit_index)
 {
 	struct actor_variant_definition *actor_variant_definition =
 		actor_variant_definition_get(actor_variant_definition_index);
@@ -2468,7 +2468,7 @@ void actor_customize_unit(
 			unit_index,
 			&actor_variant_definition->unit.maximum_body_vitality,
 			&actor_variant_definition->unit.maximum_shield_vitality);
-	} HALO2({ extern void h2_ai_spec_legendary_vitality(long unit_index, struct actor_variant_definition const *variant); h2_ai_spec_legendary_vitality(unit_index, actor_variant_definition); })
+	} HALO2({ extern void h2_ai_spec_legendary_vitality(int32_t unit_index, struct actor_variant_definition const *variant); h2_ai_spec_legendary_vitality(unit_index, actor_variant_definition); })
 
 	if (actor_variant_definition->unit.forced_shader_permutation_index)
 	{
@@ -2503,7 +2503,7 @@ void actor_customize_unit(
 
 	if (actor_variant_definition->ranged_combat.reference.index != NONE)
 	{
-		long weapon_index;
+		int32_t weapon_index;
 
 		object_placement_data_new(
 			&placement_data,
@@ -2547,7 +2547,7 @@ void actor_customize_unit(
 		}
 		else
 		{
-			long equipment_index;
+			int32_t equipment_index;
 
 			object_placement_data_new(
 				&placement_data,
@@ -2587,21 +2587,21 @@ void actor_customize_unit(
 	return;
 }
 
-long actor_create_for_unit(
+int32_t actor_create_for_unit(
 	boolean swarm,
-	long unit_index,
-	long actor_variant_definition_index,
-	long encounter_index,
+	int32_t unit_index,
+	int32_t actor_variant_definition_index,
+	int32_t encounter_index,
 	short squad_index,
 	boolean allow_addition_to_other_squads,
-	long disallow_actor_index,
+	int32_t disallow_actor_index,
 	boolean initially_braindead,
 	short initial_state,
 	short default_state,
 	short initial_command_list_index,
 	short noncombat_sequence_id)
 {
-	long actor_index = NONE;
+	int32_t actor_index = NONE;
 	struct actor_datum *actor;
 
 	if (unit_index != NONE && actor_variant_definition_index != NONE)
@@ -2746,10 +2746,10 @@ long actor_create_for_unit(
 	return actor_index;
 }
 
-long actor_place(
-	long actor_variant_definition_index,
-	long encounter_index,
-	long squad_index,
+int32_t actor_place(
+	int32_t actor_variant_definition_index,
+	int32_t encounter_index,
+	int32_t squad_index,
 	struct actor_starting_location *starting_location,
 	boolean upgrade_major,
 	short initial_variant)
@@ -2758,7 +2758,7 @@ long actor_place(
 	struct actor_definition *actor_definition;
 	struct object_placement_data placement_data;
 	char encounter_name[256];
-	long unit_index;
+	int32_t unit_index;
 
 	match_assert("c:\\halo\\SOURCE\\ai\\actors.c", 603, starting_location);
 	/* port: none on a client of the distributed netcode (actor_new) */
@@ -2837,7 +2837,7 @@ long actor_place(
 	}
 
 	{
-		long actor_index;
+		int32_t actor_index;
 		boolean swarm =
 			TEST_FLAG(actor_definition->flags, _actor_definition_swarm_actor_bit);
 		boolean initially_braindead = FALSE;
@@ -2926,8 +2926,8 @@ long actor_place(
 }
 
 short actors_spawn_from_unit(
-	long unit_index,
-	long actor_variant_definition_index,
+	int32_t unit_index,
+	int32_t actor_variant_definition_index,
 	short actor_count,
 	real throw_velocity)
 {
@@ -2937,7 +2937,7 @@ short actors_spawn_from_unit(
 	if (actor_variant_definition_index != NONE && actor_count > 0 && !network_game_distributed_client())
 	{
 		struct unit_datum *source_unit = unit_get(unit_index);
-		long source_actor_index = source_unit->unit.swarm_actor_index != NONE ?
+		int32_t source_actor_index = source_unit->unit.swarm_actor_index != NONE ?
 			source_unit->unit.swarm_actor_index :
 			source_unit->unit.actor_index;
 		short encounter_index;
@@ -2967,7 +2967,7 @@ short actors_spawn_from_unit(
 			for (spawn_index = 0; spawn_index < actor_count; spawn_index++)
 			{
 				struct object_placement_data placement_data;
-				long spawned_unit_index;
+				int32_t spawned_unit_index;
 				real angle = real_random_range(0.f, 2.f * _pi);
 
 				object_placement_data_new(
@@ -2987,7 +2987,7 @@ short actors_spawn_from_unit(
 				if (spawned_unit_index != NONE)
 				{
 					struct unit_datum *spawned_unit = unit_get(spawned_unit_index);
-					long actor_index;
+					int32_t actor_index;
 
 					if (spawned_unit->object.type == _object_type_biped)
 					{
@@ -3052,7 +3052,7 @@ short actors_spawn_from_unit(
 }
 
 void actor_set_dormant(
-	long actor_index,
+	int32_t actor_index,
 	boolean dormant)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3080,7 +3080,7 @@ void actor_set_dormant(
 			}
 			else
 			{
-				long unit_index = actor->meta.swarm_unit_index;
+				int32_t unit_index = actor->meta.swarm_unit_index;
 
 				while (unit_index != NONE)
 				{
@@ -3124,9 +3124,9 @@ void actor_set_dormant(
 }
 
 static void actor_swarm_component_setup(
-	long swarm_index,
-	long unit_index,
-	long component_index)
+	int32_t swarm_index,
+	int32_t unit_index,
+	int32_t component_index)
 {
 	struct swarm_datum *swarm = swarm_get(swarm_index);
 	struct swarm_component_datum *component = swarm_component_get(component_index);
@@ -3142,7 +3142,7 @@ static void actor_swarm_component_setup(
 }
 
 void actor_delete_props(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -3156,7 +3156,7 @@ void actor_delete_props(
 }
 
 void actor_delete(
-	long actor_index,
+	int32_t actor_index,
 	boolean died)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3215,14 +3215,14 @@ void actor_delete(
 	return;
 }
 
-long actor_swarm_cache_new(
-	long actor_index)
+int32_t actor_swarm_cache_new(
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
 	if (actor->meta.swarm_cache_index == NONE)
 	{
-		long swarm_index = datum_new(swarm_data);
+		int32_t swarm_index = datum_new(swarm_data);
 
 		actor->meta.swarm_cache_index = swarm_index;
 		if (swarm_index == NONE)
@@ -3232,7 +3232,7 @@ long actor_swarm_cache_new(
 		else
 		{
 			struct swarm_datum *swarm = swarm_get(swarm_index);
-			long unit_index = actor->meta.swarm_unit_index;
+			int32_t unit_index = actor->meta.swarm_unit_index;
 
 			match_assert("c:\\halo\\SOURCE\\ai\\actors.c", 1570, actor->meta.swarm_unit_count <= MAXIMUM_NUMBER_OF_UNITS_PER_SWARM);
 			swarm->actor_index = actor_index;
@@ -3241,7 +3241,7 @@ long actor_swarm_cache_new(
 			while (unit_index != NONE)
 			{
 				struct unit_datum *unit = unit_get(unit_index);
-				long component_index = datum_new(swarm_component_data);
+				int32_t component_index = datum_new(swarm_component_data);
 
 				if (component_index == NONE)
 				{
@@ -3259,7 +3259,7 @@ long actor_swarm_cache_new(
 }
 
 boolean actor_get_running_blind_vector(
-	long actor_index,
+	int32_t actor_index,
 	real_vector3d *run_vector)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3292,16 +3292,16 @@ boolean actor_get_running_blind_vector(
 }
 
 void actor_kill(
-	long actor_index,
+	int32_t actor_index,
 	boolean silent,
 	boolean delayed)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long encounter_index = actor->meta.encounter_index; HALO2({ extern void h2_ai_unit_killed_by_script(long unit_index); h2_ai_unit_killed_by_script(actor->meta.swarm ? NONE : actor->meta.unit_index); })
+	int32_t encounter_index = actor->meta.encounter_index; HALO2({ extern void h2_ai_unit_killed_by_script(int32_t unit_index); h2_ai_unit_killed_by_script(actor->meta.swarm ? NONE : actor->meta.unit_index); })
 
 	if (actor->meta.swarm)
 	{
-		long unit_index = actor->meta.swarm_unit_index;
+		int32_t unit_index = actor->meta.swarm_unit_index;
 
 		while (unit_index != NONE)
 		{
@@ -3356,12 +3356,12 @@ void actor_kill(
 }
 
 void actor_died(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *actor_variant_definition =
 		actor_variant_definition_get(actor->meta.variant_definition_index);
-	long encounter_index = actor->meta.encounter_index;
+	int32_t encounter_index = actor->meta.encounter_index;
 	struct unit_datum *unit;
 
 	if (actor->state.mode == _actor_mode_combat &&
@@ -3435,7 +3435,7 @@ void actor_died(
 	unit = unit_get(actor->meta.unit_index);
 	{
 		real grenade_roll = real_seed_random(get_global_random_seed_address());
-		long weapon_index = unit_inventory_get_weapon(
+		int32_t weapon_index = unit_inventory_get_weapon(
 			actor->meta.unit_index,
 			unit_get(actor->meta.unit_index)->unit.current_weapon_index); HALO2({ extern boolean h2_skull_on(short skull); if (h2_skull_on(9)) grenade_roll = 1.f; })
 
@@ -3496,8 +3496,8 @@ void actor_died(
 }
 
 void actor_swarm_unit_died(
-	long actor_index,
-	long unit_index)
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -3506,7 +3506,7 @@ void actor_swarm_unit_died(
 
 	if (actor->meta.swarm_unit_count == 0)
 	{
-		long encounter_index = actor->meta.encounter_index;
+		int32_t encounter_index = actor->meta.encounter_index;
 
 		match_assert("c:\\halo\\SOURCE\\ai\\actors.c", 2279, actor->meta.swarm_unit_index == NONE);
 		actor_delete(actor_index, TRUE);
@@ -3520,7 +3520,7 @@ void actor_swarm_unit_died(
 }
 
 void actor_braindead(
-	long actor_index,
+	int32_t actor_index,
 	boolean braindead)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3542,8 +3542,8 @@ void actor_braindead(
 }
 
 void actor_handle_unit_effect(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	short effect_type)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3562,7 +3562,7 @@ void actor_handle_unit_effect(
 	if (game_connection() == _game_connection_local && ai_debug.deaf)
 	{
 		deaf = TRUE;
-	} HALO2({ extern boolean h2_ai_spec_deaf_to(long actor_index, long prop_index, short effect_type); if (h2_ai_spec_deaf_to(actor_index, prop_index, effect_type)) deaf = TRUE; })
+	} HALO2({ extern boolean h2_ai_spec_deaf_to(int32_t actor_index, int32_t prop_index, short effect_type); if (h2_ai_spec_deaf_to(actor_index, prop_index, effect_type)) deaf = TRUE; })
 
 	if (prop->unit_effect == NONE || prop->unit_effect <= effect_type)
 	{
@@ -3628,7 +3628,7 @@ void actor_handle_unit_effect(
 }
 
 boolean actor_set_active(
-	long actor_index,
+	int32_t actor_index,
 	boolean active)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3685,8 +3685,8 @@ boolean actor_set_active(
 }
 
 boolean actor_swarm_attach_unit(
-	long actor_index,
-	long unit_index)
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	struct actor_datum *actor;
 	struct unit_datum *unit;
@@ -3697,7 +3697,7 @@ boolean actor_swarm_attach_unit(
 	succeeded = TRUE;
 	if (unit->unit.swarm_actor_index != actor_index)
 	{
-		long component_index = NONE;
+		int32_t component_index = NONE;
 
 		if (actor->meta.swarm_cache_index != NONE)
 		{
@@ -3797,8 +3797,8 @@ void actors_freeze(
 }
 
 static void actor_randomly_control_unit(
-	long actor_index,
-	long unit_index)
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	struct unit_control_data control_data;
 
@@ -3859,8 +3859,8 @@ void actors_move_randomly(
 }
 
 void actor_attach_unit(
-	long actor_index,
-	long unit_index)
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct unit_datum *unit = unit_get(unit_index);
@@ -3930,14 +3930,14 @@ void actor_attach_unit(
 }
 
 void actor_erase(
-	long actor_index,
+	int32_t actor_index,
 	boolean immediate)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
 	if (actor->meta.swarm)
 	{
-		long unit_index = actor->meta.swarm_unit_index;
+		int32_t unit_index = actor->meta.swarm_unit_index;
 
 		while (unit_index != NONE)
 		{
@@ -3958,7 +3958,7 @@ void actor_erase(
 	}
 	else
 	{
-		long unit_index = actor->meta.unit_index;
+		int32_t unit_index = actor->meta.unit_index;
 
 		actor_died(actor_index);
 		if (immediate)
@@ -3975,7 +3975,7 @@ void actor_erase(
 }
 
 static boolean actor_general_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = TRUE;
@@ -4117,7 +4117,7 @@ static boolean actor_general_update(
 }
 
 void actors_handle_unit_effect(
-	long unit_index,
+	int32_t unit_index,
 	short effect_type,
 	short volume)
 {
@@ -4126,9 +4126,9 @@ void actors_handle_unit_effect(
 	struct structure_bsp *structure_bsp;
 	struct actor_iterator iterator;
 	struct actor_datum *actor;
-	unsigned long audible_clusters[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+	uint32_t audible_clusters[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 	real_point3d origin;
-	long owner_actor_index;
+	int32_t owner_actor_index;
 
 	if (unit->unit.swarm_actor_index != NONE)
 	{
@@ -4141,7 +4141,7 @@ void actors_handle_unit_effect(
 
 	if (unit->object.parent_object_index != NONE)
 	{
-		long ultimate_parent_index = object_get_ultimate_parent(unit_index);
+		int32_t ultimate_parent_index = object_get_ultimate_parent(unit_index);
 
 		location = &object_get(ultimate_parent_index)->object.location;
 	}
@@ -4183,7 +4183,7 @@ void actors_handle_unit_effect(
 			if (actor_audibility_at_point(iterator.index, &sense_position, &origin, location, volume, 1.f, 0) >=
 				_ai_sound_volume_loud)
 			{
-				long prop_index = prop_get_base_by_unit_index(iterator.index, unit_index, TRUE, TRUE);
+				int32_t prop_index = prop_get_base_by_unit_index(iterator.index, unit_index, TRUE, TRUE);
 
 				if (prop_index != NONE)
 				{
@@ -4209,7 +4209,7 @@ void actors_handle_unit_effect(
 }
 
 static void actor_unit_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct unit_datum *unit = unit_get(actor->meta.unit_index);
@@ -4273,10 +4273,10 @@ static void actor_unit_control(
 	}
 
 	return;
-} HALO2(extern boolean h2_ai_command_scripts_run(long actor_index); static boolean actor_h2_command_scripts_run( long actor_index) { long updating_actor_index = global_updating_actor_index; boolean alive; global_updating_actor_index = NONE; alive = h2_ai_command_scripts_run(actor_index); global_updating_actor_index = alive ? updating_actor_index : NONE; return alive; })
+} HALO2(extern boolean h2_ai_command_scripts_run(int32_t actor_index); static boolean actor_h2_command_scripts_run( int32_t actor_index) { int32_t updating_actor_index = global_updating_actor_index; boolean alive; global_updating_actor_index = NONE; alive = h2_ai_command_scripts_run(actor_index); global_updating_actor_index = alive ? updating_actor_index : NONE; return alive; })
 
 static void actor_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -4338,7 +4338,7 @@ that looked dead. Not a swarm's, a unit feigning death, or a player's; and
 only off the Xbox's own maps, which play as retail (the same path is in the
 Xbox game, which no retail level is known to reach) */
 static boolean actors_port_unit_dead_without_dying(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_datum *actor)
 {
 	struct unit_datum *unit;

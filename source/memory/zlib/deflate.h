@@ -12,6 +12,7 @@
 
 #ifndef _DEFLATE_H
 #define _DEFLATE_H
+#include <stdint.h>
 
 #include "zutil.h"
 
@@ -139,7 +140,7 @@ typedef struct internal_state {
      *   hash_shift * MIN_MATCH >= hash_bits
      */
 
-    long block_start;
+    int32_t block_start;
     /* Window position at the beginning of the current output block. Gets
      * negative when the window is moved backwards.
      */

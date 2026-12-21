@@ -29,7 +29,7 @@ wchar_t const *network_game_get_random_player_name(
 	void)
 {
 	wchar_t const *player_name = L"";
-	long string_list_index = tag_loaded('ustr', "ui\\random_player_names");
+	int32_t string_list_index = tag_loaded('ustr', "ui\\random_player_names");
 
 	if (string_list_index != NONE)
 	{

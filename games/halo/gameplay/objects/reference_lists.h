@@ -6,6 +6,7 @@ file has inline function assertions.
 
 #ifndef __REFERENCE_LISTS_H
 #define __REFERENCE_LISTS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -23,8 +24,8 @@ struct data_reference
 {
 	short identifier;
 	word pad;
-	long datum_index;
-	long next_reference_index;
+	int32_t datum_index;
+	int32_t next_reference_index;
 };
 
 /* ---------- prototypes/EXAMPLE.C */
@@ -49,11 +50,11 @@ __inline struct data_array *reference_list_new(
 	return game_state_data_new(buffer, maximum_count, sizeof(struct data_reference));
 }
 
-__inline long reference_list_get_next_datum_index(
+__inline int32_t reference_list_get_next_datum_index(
 	struct data_array *array,
-	long *reference_index)
+	int32_t *reference_index)
 {
-	long result;
+	int32_t result;
 	struct data_reference *reference;
 
 	if (*reference_index!=NONE)
@@ -72,10 +73,10 @@ __inline long reference_list_get_next_datum_index(
 
 __inline void reference_list_add(
 	struct data_array *array,
-	long *first_reference_index,
-	long datum_index)
+	int32_t *first_reference_index,
+	int32_t datum_index)
 {
-	long reference_index = datum_new(array);
+	int32_t reference_index = datum_new(array);
 
 	if (reference_index!=NONE)
 	{
@@ -95,9 +96,9 @@ __inline void reference_list_add(
 
 __inline void reference_list_delete(
 	struct data_array *array,
-	long first_reference_index)
+	int32_t first_reference_index)
 {
-	long i;
+	int32_t i;
 	struct data_reference *reference;
 
 	for (i = first_reference_index; i!=NONE; i = reference->next_reference_index)

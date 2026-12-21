@@ -90,7 +90,7 @@ void duct_tape_logo_sync(
 
 int duct_tape_logo_toggle(
 	struct duct_tape_logo *logo,
-	unsigned long now)
+	uint32_t now)
 {
 	logo->target = !logo->target;
 	/* (back to the one shown, mid build-up: it just stops) */
@@ -101,7 +101,7 @@ int duct_tape_logo_toggle(
 
 int duct_tape_logo_step(
 	struct duct_tape_logo *logo,
-	unsigned long now,
+	uint32_t now,
 	int *frame,
 	int *drop)
 {
@@ -110,7 +110,7 @@ int duct_tape_logo_step(
 	*drop = 0;
 	if (logo->swapping)
 	{
-		unsigned long elapsed = now - logo->started;
+		uint32_t elapsed = now - logo->started;
 
 		if (elapsed >= DUCT_TAPE_LOGO_BUILD_UP)
 		{
@@ -122,9 +122,9 @@ int duct_tape_logo_step(
 		{
 			/* (slowly at first, a little faster at the end: t squared; at
 			most 2400 * 2400 * 10, which fits 32 bits) */
-			unsigned long scaled = elapsed * elapsed * DUCT_TAPE_LOGO_DROP;
+			uint32_t scaled = elapsed * elapsed * DUCT_TAPE_LOGO_DROP;
 
-			*drop = (int)(scaled / ((unsigned long)DUCT_TAPE_LOGO_BUILD_UP * DUCT_TAPE_LOGO_BUILD_UP));
+			*drop = (int)(scaled / ((uint32_t)DUCT_TAPE_LOGO_BUILD_UP * DUCT_TAPE_LOGO_BUILD_UP));
 		}
 	}
 	*frame = logo->shown ? DUCT_TAPE_LOGO_TAPE_FRAME : DUCT_TAPE_LOGO_HALO_FRAME;

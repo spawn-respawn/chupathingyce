@@ -190,7 +190,7 @@ Halo's) */
 static struct
 {
 	boolean active;
-	unsigned long opened_time;
+	uint32_t opened_time;
 	short local_player;
 	short page;
 	/* the row chosen on each page (0 BUTTON LAYOUT's, or SHOW's) */
@@ -205,7 +205,7 @@ static struct
 	short capture;
 	short capture_action;
 	short capture_button;
-	unsigned long capture_time;
+	uint32_t capture_time;
 
 	/* the keyboard's: the key asked for, and its slot */
 	short group;
@@ -640,10 +640,10 @@ static void press(
 static void held_press(
 	short button)
 {
-	static unsigned long last_event_time, last_press_time;
+	static uint32_t last_event_time, last_press_time;
 	static short last_button;
 	static boolean repeating;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (button != last_button || now - last_event_time > STEP_RELEASE_GAP)
 	{

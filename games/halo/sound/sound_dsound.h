@@ -28,16 +28,16 @@ struct sound_preferences;
 
 /* ---------- prototypes/SOUND_DSOUND_XBOX.C */
 
-unsigned long sound_samples_per_second(
+uint32_t sound_samples_per_second(
 	short sample_rate);
-long dsound_frequency_from_pitch(
-	long samples_per_second,
+int32_t dsound_frequency_from_pitch(
+	int32_t samples_per_second,
 	real pitch);
-long dsound_angle_from_angle(
+int32_t dsound_angle_from_angle(
 	real angle);
-long dsound_occlusion_from_occlusion(
+int32_t dsound_occlusion_from_occlusion(
 	real occlusion);
-long dsound_obstruction_from_obstruction(
+int32_t dsound_obstruction_from_obstruction(
 	real obstruction);
 struct IDirectSound *dsound_get(
 	void);

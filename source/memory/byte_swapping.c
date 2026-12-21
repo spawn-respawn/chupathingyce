@@ -64,8 +64,8 @@ static void _byte_swap_data(
 	struct byte_swap_definition *definition,
 	void *data,
 	byte_swap_code *codes,
-	long *size,
-	long *next_code);
+	int32_t *size,
+	int32_t *next_code);
 
 /* ---------- globals */
 
@@ -113,7 +113,7 @@ struct byte_swap_definition int64_bs_definition =
 
 void byte_swap_memory(
 	void *memory,
-	long count,
+	int32_t count,
 	byte_swap_code code)
 {
 	match_assert(
@@ -137,17 +137,17 @@ static void _byte_swap_data(
 	struct byte_swap_definition *definition,
 	void *data,
 	byte_swap_code *codes,
-	long *size,
-	long *next_code)
+	int32_t *size,
+	int32_t *next_code)
 {
-	long code;
-	long offset;
-	long code_index = 0;
-	register long array_count;
-	long repeat_count;
-	long local_size;
-	long local_code_count;
-	long external_size;
+	int32_t code;
+	int32_t offset;
+	int32_t code_index = 0;
+	register int32_t array_count;
+	int32_t repeat_count;
+	int32_t local_size;
+	int32_t local_code_count;
+	int32_t external_size;
 
 	if (definition->signature!=BYTE_SWAP_DEFINITION_SIGNATURE)
 	{
@@ -276,7 +276,7 @@ done:
 	return;
 }
 
-long byte_swap_codes_size(
+int32_t byte_swap_codes_size(
 	char *name,
 	byte_swap_code *codes)
 {
@@ -293,24 +293,24 @@ long byte_swap_codes_size(
 #ifdef HALO_64BIT
 	_byte_swap_data(&definition, NULL, codes, &size, &next_code);
 #else
-	_byte_swap_data(&definition, NULL, codes, (long *)&name, (long *)&codes);
+	_byte_swap_data(&definition, NULL, codes, (int32_t *)&name, (int32_t *)&codes);
 #endif
 
 #ifdef HALO_64BIT
 	return size;
 #else
-	return (long)name;
+	return (int32_t)name;
 #endif
 }
 
 void byte_swap_data(
 	struct byte_swap_definition *definition,
 	void *data,
-	long data_count)
+	int32_t data_count)
 {
 	byte_swap_code *next_code;
-	long calculated_size;
-	long index;
+	int32_t calculated_size;
+	int32_t index;
 
 	match_assert("c:\\halo\\SOURCE\\memory\\byte_swapping.c", 77, definition);
 
@@ -321,7 +321,7 @@ void byte_swap_data(
 			NULL,
 			definition->codes,
 			&calculated_size,
-			(long *)&next_code);
+			(int32_t *)&next_code);
 
 		match_vassert(
 			"c:\\halo\\SOURCE\\memory\\byte_swapping.c",
@@ -355,9 +355,9 @@ void byte_swap_data(
 
 void byte_swap_data_explicit(
 	char *name,
-	long size,
+	int32_t size,
 	byte_swap_code *codes,
-	long data_count,
+	int32_t data_count,
 	void *data)
 {
 	struct byte_swap_definition definition;

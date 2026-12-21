@@ -38,7 +38,7 @@ int config_boolean(const char *name);
 /* the embedded picture (tools/embed_assets.py); of size 0 in a checkout
 without it */
 extern const unsigned int loading_picture_data[];
-extern const unsigned long loading_picture_data_size;
+extern const uint32_t loading_picture_data_size;
 
 /* ---------- constants */
 
@@ -51,7 +51,7 @@ static void loading_picture_file(
 	char drive,
 	const char *name,
 	char *path,
-	long size)
+	int32_t size)
 {
 	const char *map_directory = cache_files_map_directory();
 
@@ -103,7 +103,7 @@ void loading_picture_initialize(
 
 void loading_picture_path(
 	char *path,
-	long size)
+	int32_t size)
 {
 	if (config_boolean("display.xbox_loading_picture"))
 	{

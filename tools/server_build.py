@@ -288,7 +288,7 @@ def generate_server_build(n: Writer, sln: Any) -> None:
         native_sources = SERVER_NATIVE_SOURCES + webui_build(n, rule_name, build_dir / "generated" / "webui_assets.c")
 
         if arch.lp64:
-            lp64 = Lp64Build(n, server_sln, rule_name, cc, extra_roots=[SERVER_PLATFORM_DIR, *module_folders])
+            lp64 = Lp64Build(n, server_sln, rule_name, cc)
             host = Lp64Host(
                 name=rule_name,
                 compressed_maps=True,
@@ -305,7 +305,7 @@ def generate_server_build(n: Writer, sln: Any) -> None:
                 # (Halo 2 mode's units, 64-bit servers only: configure.py --halo2)
                 halo2=getattr(sln, "halo2", False),
                 game_unit_sources=module_sources,
-                game_unit_flags=[f"-iquote {lp64.lp64(folder)}" for folder in module_folders],
+                game_unit_flags=[f"-iquote {folder}" for folder in module_folders],
             )
             objects = lp64.objects(host, generated, build_dir / "obj", lto_cflags)
         else:

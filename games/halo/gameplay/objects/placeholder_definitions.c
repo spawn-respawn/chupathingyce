@@ -36,20 +36,20 @@ void placeholder_dispose(
 }
 
 void placeholder_place(
-	long placeholder_index,
+	int32_t placeholder_index,
 	struct scenario_placeholder_datum *scenario_placeholder)
 {
 	return;
 }
 
 boolean placeholder_new(
-	long object_index)
+	int32_t object_index)
 {
 	return TRUE;
 }
 
 void placeholder_delete(
-	long placeholder_index)
+	int32_t placeholder_index)
 {
 	return;
 }

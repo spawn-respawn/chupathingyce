@@ -67,7 +67,7 @@ void circular_queue_reset(
 
 struct circular_queue *circular_queue_new(
 	char const *name,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	struct circular_queue *queue;
 
@@ -109,37 +109,37 @@ static struct chupa_byte_queue circular_queue_view(struct circular_queue *queue)
 	return view;
 }
 
-long circular_queue_size(struct circular_queue *queue)
+int32_t circular_queue_size(struct circular_queue *queue)
 {
 	struct chupa_byte_queue view = circular_queue_view(queue);
-	return (long)chupa_byte_queue_size(&view);
+	return (int32_t)chupa_byte_queue_size(&view);
 }
 
-long circular_queue_free_space(struct circular_queue *queue)
+int32_t circular_queue_free_space(struct circular_queue *queue)
 {
 	struct chupa_byte_queue view = circular_queue_view(queue);
-	return (long)chupa_byte_queue_free(&view);
+	return (int32_t)chupa_byte_queue_free(&view);
 }
 
-boolean circular_queue_queue_data(struct circular_queue *queue, void const *data, long data_size)
+boolean circular_queue_queue_data(struct circular_queue *queue, void const *data, int32_t data_size)
 {
 	struct chupa_byte_queue view = circular_queue_view(queue);
 
 	match_assert("c:\\halo\\SOURCE\\memory\\circular_queue.c", 116, data && data_size>0 && data_size<queue->buffer_size);
 	if (data_size <= 0 || !chupa_byte_queue_write(&view, data, (size_t)data_size))
 		return FALSE;
-	queue->write_offset = (long)view.write_offset;
+	queue->write_offset = (int32_t)view.write_offset;
 	return TRUE;
 }
 
-boolean circular_queue_dequeue_data(struct circular_queue *queue, void *data, long data_size, boolean advance)
+boolean circular_queue_dequeue_data(struct circular_queue *queue, void *data, int32_t data_size, boolean advance)
 {
 	struct chupa_byte_queue view = circular_queue_view(queue);
 
 	match_assert("c:\\halo\\SOURCE\\memory\\circular_queue.c", 153, data && data_size>0 && data_size<queue->buffer_size);
 	if (data_size <= 0 || !chupa_byte_queue_read(&view, data, (size_t)data_size, advance != FALSE))
 		return FALSE;
-	queue->read_offset = (long)view.read_offset;
+	queue->read_offset = (int32_t)view.read_offset;
 	return TRUE;
 }
 

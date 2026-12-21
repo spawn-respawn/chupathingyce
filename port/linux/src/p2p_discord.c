@@ -66,9 +66,9 @@ static struct
 	char application[32];
 	int handle;
 	int ready;
-	unsigned long attempt_time;
+	uint32_t attempt_time;
 	int attempted;
-	unsigned long nonce;
+	uint32_t nonce;
 	unsigned char input[BUFFER_SIZE];
 	int input_size;
 	unsigned char output[BUFFER_SIZE];
@@ -84,7 +84,7 @@ static struct
 	int join_player_count;
 	int join_maximum_player_count;
 	int changed;
-	unsigned long sent_time;
+	uint32_t sent_time;
 	int sent;
 
 	/* the Discord user signed in to the client (its READY), as told: an id
@@ -206,7 +206,7 @@ static void send_activity(void)
 		game.player_count = discord.join_player_count;
 		game.maximum_player_count = discord.join_maximum_player_count;
 	}
-	size = discord_activity_json(json, sizeof(json), ++discord.nonce, (unsigned long)posix_process_id(), &game,
+	size = discord_activity_json(json, sizeof(json), ++discord.nonce, (uint32_t)posix_process_id(), &game,
 		&discord.options, party, shared ? secret : NULL);
 	if (size < 0)
 		return;

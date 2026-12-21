@@ -119,7 +119,7 @@ int halo_list_links_valid(const struct chupa_datum_pool *lists, const struct chu
 		const struct object_list_header_datum *list = (void const *)(lists->records + i*lists->stride);
 		if (!list->identifier) continue;
 		if (list->reference_count < 0) return 0;
-		long id = list->first_reference_index;
+		int32_t id = list->first_reference_index;
 		while (id != NONE)
 		{
 			const struct data_reference *ref = chupa_datum_get(refs, id);
@@ -173,10 +173,10 @@ void object_lists_dispose_from_old_map(
 	return;
 }
 
-long object_list_new(
+int32_t object_list_new(
 	void)
 {
-	long list_index = datum_new(object_list_header_data);
+	int32_t list_index = datum_new(object_list_header_data);
 
 	if (list_index != NONE)
 	{
@@ -189,7 +189,7 @@ long object_list_new(
 }
 
 void object_list_delete(
-	long list_index)
+	int32_t list_index)
 {
 	if (list_index != NONE)
 	{
@@ -203,8 +203,8 @@ void object_list_delete(
 }
 
 void object_list_add(
-	long object_list_index,
-	long object_index)
+	int32_t object_list_index,
+	int32_t object_index)
 {
 	struct object_list_header_datum *list;
 
@@ -221,15 +221,15 @@ void object_list_add(
 	return;
 }
 
-long object_list_get_next(
-	long object_list_index,
-	long *reference_index)
+int32_t object_list_get_next(
+	int32_t object_list_index,
+	int32_t *reference_index)
 {
 	return reference_list_get_next_datum_index(object_list_data, reference_index);
 }
 
 void object_list_add_reference(
-	long object_list_index)
+	int32_t object_list_index)
 {
 	if (object_list_index!=NONE)
 	{
@@ -241,7 +241,7 @@ void object_list_add_reference(
 }
 
 void object_list_remove_reference(
-	long object_list_index)
+	int32_t object_list_index)
 {
 	if (object_list_index!=NONE)
 	{
@@ -256,7 +256,7 @@ void object_list_remove_reference(
 void object_list_gc(
 	void)
 {
-	long i;
+	int32_t i;
 
 	for (i = data_next_index(object_list_header_data, NONE);
 		i!=NONE; 
@@ -272,7 +272,7 @@ void object_list_gc(
 }
 
 short object_list_count(
-	long object_list_index)
+	int32_t object_list_index)
 {
 	short result = 0;
 
@@ -301,11 +301,11 @@ short object_list_count(
 		} \
 	} while (0)
 
-long object_list_get_first(
-	long object_list_index,
-	long *reference_index)
+int32_t object_list_get_first(
+	int32_t object_list_index,
+	int32_t *reference_index)
 {
-	long index = NONE; HALO2(if (object_list_index != NONE && !datum_try_and_get(object_list_header_data, object_list_index)) { boolean h2_scripts_level(void); void platform_log(const char *format, ...); char const *hs_runtime_get_executing_thread_name(void); static int logged; if (h2_scripts_level()) { if (logged++ < 8) platform_log("object lists: %08lx is no list (script %s): taken as empty", (unsigned long)object_list_index, hs_runtime_get_executing_thread_name()); *reference_index = NONE; return NONE; } })
+	int32_t index = NONE; HALO2(if (object_list_index != NONE && !datum_try_and_get(object_list_header_data, object_list_index)) { boolean h2_scripts_level(void); void platform_log(const char *format, ...); char const *hs_runtime_get_executing_thread_name(void); static int logged; if (h2_scripts_level()) { if (logged++ < 8) platform_log("object lists: %08x is no list (script %s): taken as empty", (uint32_t)object_list_index, hs_runtime_get_executing_thread_name()); *reference_index = NONE; return NONE; } })
 
 	if (object_list_index != NONE)
 	{

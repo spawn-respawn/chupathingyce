@@ -178,7 +178,7 @@ struct structure_visibility_cluster
 	short transition_structure_bsp_index;
 	short first_runtime_decal_index;
 	word runtime_decal_count;
-	long unused[6];
+	int32_t unused[6];
 	struct tag_block predicted_resources;
 	struct tag_block subclusters;
 	word first_lens_flare_marker_index;
@@ -196,8 +196,8 @@ struct structure_visibility_subcluster
 
 struct structure_visibility_surface_reference
 {
-	long surface_index;
-	long bsp3d_node_index;
+	int32_t surface_index;
+	int32_t bsp3d_node_index;
 };
 
 struct structure_visibility_surface
@@ -208,25 +208,25 @@ struct structure_visibility_surface
 struct structure_visibility_portal
 {
 	short cluster_indices[2];
-	long plane_index;
+	int32_t plane_index;
 	real_point3d centroid;
 	real bounding_radius;
-	unsigned long flags;
-	long unused[6];
+	uint32_t flags;
+	int32_t unused[6];
 	struct tag_block vertices;
 };
 
 struct structure_visibility_mirror
 {
 	real_plane3d plane;
-	long unused[5];
+	int32_t unused[5];
 	struct tag_reference shader;
 	struct tag_block points;
 };
 
 struct structure_visibility_globals
 {
-	unsigned long *visited_cluster_flags;
+	uint32_t *visited_cluster_flags;
 	short rendered_cluster_indices[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 };
 
@@ -254,7 +254,7 @@ typedef char structure_visibility_shader_environment_refraction_offset_assert[
 static short bounding_rectangles_intersect(
 	real_rectangle3d const *test_rectangle,
 	real_rectangle3d const *rectangle);
-static long planes_intersect_rectangle(
+static int32_t planes_intersect_rectangle(
 	real_rectangle3d const *bounds,
 	short cull_plane_count,
 	real_plane3d const *cull_planes);
@@ -287,21 +287,21 @@ static void structure_visibility_traverse_cluster(
 static void structure_visibility_find_clusters(
 	void);
 static short structure_visibility_build_surfaces_traverse_clusters(
-	long *surface_indices,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,
 	real_rectangle3d const *bounding_box,
 	short bounding_surface_count,
 	real_plane3d const *bounding_surfaces,
-	unsigned long *surface_flags,
+	uint32_t *surface_flags,
 	short cluster_count,
 	short const *cluster_indices);
 static short structure_visibility_build_surfaces_traverse_leaf(
-	long leaf_index,
+	int32_t leaf_index,
 	real_rectangle3d const *parent_bounds,
-	unsigned long *surface_flags,
-	long *surface_indices,
+	uint32_t *surface_flags,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *cull_sphere_center,
 	real cull_sphere_radius,
@@ -310,10 +310,10 @@ static short structure_visibility_build_surfaces_traverse_leaf(
 	real_plane3d const *cull_planes,
 	short intersection);
 static short structure_visibility_build_surfaces_traverse_node(
-	long node_index,
+	int32_t node_index,
 	real_rectangle3d const *parent_bounds,
-	unsigned long *surface_flags,
-	long *surface_indices,
+	uint32_t *surface_flags,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *cull_sphere_center,
 	real cull_sphere_radius,
@@ -369,7 +369,7 @@ void structure_visibility_find_camera(
 	const struct render_camera *camera)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
-	long leaf_index = bsp3d_test_point(
+	int32_t leaf_index = bsp3d_test_point(
 		&TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, struct collision_bsp)->bsp3d,
 		0,
 		&camera->position);
@@ -426,7 +426,7 @@ leaf_index_ready:
 static void structure_visibility_traverse_subclusters(
 	struct structure_bsp *structure)
 {
-	long rendered_cluster_index;
+	int32_t rendered_cluster_index;
 
 	profile_enter(render_structure_visibility_subcluster_traversal);
 	for (rendered_cluster_index = 0;
@@ -436,7 +436,7 @@ static void structure_visibility_traverse_subclusters(
 		struct rendered_cluster *rendered_cluster;
 		struct structure_visibility_cluster *cluster;
 		struct render_frustum *frustum;
-		long subcluster_index;
+		int32_t subcluster_index;
 
 		if (render.environment_surface_count >= MAXIMUM_RENDERED_ENVIRONMENT_SURFACES)
 		{
@@ -457,8 +457,8 @@ static void structure_visibility_traverse_subclusters(
 			subcluster_index++)
 		{
 			struct structure_visibility_subcluster *subcluster;
-			long *surface_index_buffer;
-			long surface_list_index;
+			int32_t *surface_index_buffer;
+			int32_t surface_list_index;
 
 			if (render.environment_surface_count >= MAXIMUM_RENDERED_ENVIRONMENT_SURFACES)
 			{
@@ -474,7 +474,7 @@ static void structure_visibility_traverse_subclusters(
 				continue;
 			}
 
-			surface_index_buffer = TAG_BLOCK_GET_ELEMENT(&subcluster->surface_indices, 0, long);
+			surface_index_buffer = TAG_BLOCK_GET_ELEMENT(&subcluster->surface_indices, 0, int32_t);
 			for (surface_list_index = 0;
 				(short)surface_list_index < subcluster->surface_indices.count;
 				surface_index_buffer++, surface_list_index++)
@@ -482,7 +482,7 @@ static void structure_visibility_traverse_subclusters(
 				/* port: a surface index (from the map) that is no surface is
 				skipped (the bsp's surfaces fit the flags, as
 				structure_bsp_port_verify checked) */
-				if ((unsigned long)*surface_index_buffer >= (unsigned long)structure->surfaces.count)
+				if ((uint32_t)*surface_index_buffer >= (uint32_t)structure->surfaces.count)
 				{
 					continue;
 				}
@@ -508,7 +508,7 @@ static void structure_visibility_traverse_subclusters(
 static void structure_visibility_traverse_surface_lists(
 	struct structure_bsp *structure)
 {
-	long rendered_cluster_index;
+	int32_t rendered_cluster_index;
 
 	profile_enter(render_structure_visibility_surface_traversal);
 	for (rendered_cluster_index = 0;
@@ -520,18 +520,18 @@ static void structure_visibility_traverse_surface_lists(
 			&structure->clusters,
 			rendered_cluster->cluster_index,
 			struct structure_visibility_cluster);
-		long *surface_index_buffer = (long *)xbox_pointer(cluster->surface_indices.address);
+		int32_t *surface_index_buffer = (int32_t *)xbox_pointer(cluster->surface_indices.address);
 		struct render_frustum *frustum = structures_use_pvs_for_vs || render.cluster_index == NONE
 			? &render.frustum
 			: &rendered_cluster->frustum;
-		long consumed_surface_index_count = 0;
+		int32_t consumed_surface_index_count = 0;
 
 		while (consumed_surface_index_count < cluster->surface_indices.count)
 		{
 			struct tag_block *materials;
 			struct structure_material *material;
-			long group_end;
-			long vertex_limit;
+			int32_t group_end;
+			int32_t vertex_limit;
 
 			/* port: a group (from the map) whose header is not all in the
 			list, or names no lightmap's material, ends the list; its
@@ -570,7 +570,7 @@ static void structure_visibility_traverse_surface_lists(
 
 			while (consumed_surface_index_count < group_end)
 			{
-				long surface_index;
+				int32_t surface_index;
 
 				if (render.environment_surface_count >= MAXIMUM_RENDERED_ENVIRONMENT_SURFACES)
 				{
@@ -582,15 +582,15 @@ static void structure_visibility_traverse_surface_lists(
 				match_assert(
 					"c:\\halo\\SOURCE\\structures\\structure_visibility.c",
 					0x1A0,
-					surface_index_buffer-(long *) xbox_pointer(cluster->surface_indices.address)<=cluster->surface_indices.count);
+					surface_index_buffer-(int32_t *) xbox_pointer(cluster->surface_indices.address)<=cluster->surface_indices.count);
 #else
 				match_assert(
 					"c:\\halo\\SOURCE\\structures\\structure_visibility.c",
 					0x1A0,
-					surface_index_buffer-(long *) cluster->surface_indices.address<=cluster->surface_indices.count);
+					surface_index_buffer-(int32_t *) cluster->surface_indices.address<=cluster->surface_indices.count);
 #endif
 				/* port: (as in structure_visibility_traverse_subclusters) */
-				if ((unsigned long)surface_index >= (unsigned long)structure->surfaces.count)
+				if ((uint32_t)surface_index >= (uint32_t)structure->surfaces.count)
 				{
 					consumed_surface_index_count++;
 					continue;
@@ -673,7 +673,7 @@ static short bounding_rectangles_intersect(
 	return result;
 }
 
-static long planes_intersect_rectangle(
+static int32_t planes_intersect_rectangle(
 	real_rectangle3d const *bounds,
 	short cull_plane_count,
 	real_plane3d const *cull_planes)
@@ -737,25 +737,25 @@ static long planes_intersect_rectangle(
 }
 
 short structure_visibility_find_objects(
-	long *result_indices,
+	int32_t *result_indices,
 	short maximum_count,
-	long (*cluster_get_first)(long *iterator, short cluster_index),
-	long (*cluster_get_next)(long *iterator),
-	void (*get_bounding_sphere)(long object_index, real_point3d *center, real *radius),
-	boolean (*unmarked)(long object_index),
-	boolean (*mark)(long object_index))
+	int32_t (*cluster_get_first)(int32_t *iterator, short cluster_index),
+	int32_t (*cluster_get_next)(int32_t *iterator),
+	void (*get_bounding_sphere)(int32_t object_index, real_point3d *center, real *radius),
+	boolean (*unmarked)(int32_t object_index),
+	boolean (*mark)(int32_t object_index))
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	short found_count = 0;
-	long rendered_cluster_index;
+	int32_t rendered_cluster_index;
 
 	for (rendered_cluster_index = 0;
 		(short)rendered_cluster_index < render.rendered_cluster_count;
 		rendered_cluster_index++)
 	{
 		struct rendered_cluster *rendered_cluster = rendered_cluster_get(rendered_cluster_index);
-		long iterator;
-		long object_index;
+		int32_t iterator;
+		int32_t object_index;
 
 		for (object_index = cluster_get_first(&iterator, rendered_cluster->cluster_index);
 			object_index != NONE;
@@ -1096,8 +1096,8 @@ boolean structure_visibility_find_mirror(
 		struct portal_hull projection_hull;
 		struct portal_hull mirror_hull;
 		struct portal_hull intersection_hull;
-		unsigned long *cluster_pvs;
-		long cluster_index;
+		uint32_t *cluster_pvs;
+		int32_t cluster_index;
 
 		render_frustum_get_projection_bounds(frustum, &projection_bounds);
 		projection_hull.vertex_count = NUMBER_OF_POINTS_PER_RECTANGLE;
@@ -1124,7 +1124,7 @@ boolean structure_visibility_find_mirror(
 					bit_index++, cluster_index++)
 				{
 					struct structure_visibility_cluster *cluster;
-					long mirror_index;
+					int32_t mirror_index;
 
 					if (!TEST_FLAG(*cluster_pvs, bit_index))
 					{
@@ -1230,27 +1230,27 @@ boolean structure_visibility_find_mirror(
 }
 
 static short structure_visibility_build_surfaces_traverse_clusters(
-	long *surface_indices,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,
 	real_rectangle3d const *bounding_box,
 	short bounding_surface_count,
 	real_plane3d const *bounding_surfaces,
-	unsigned long *surface_flags,
+	uint32_t *surface_flags,
 	short cluster_count,
 	short const *cluster_indices)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	short found_count = 0;
-	long cluster_list_index;
+	int32_t cluster_list_index;
 
 	for (cluster_list_index = 0;
 		(short)cluster_list_index < cluster_count && found_count < maximum_count;
 		cluster_list_index++)
 	{
 		struct structure_visibility_cluster *cluster;
-		long subcluster_index;
+		int32_t subcluster_index;
 
 		/* port: a cluster index that fits no cluster is skipped */
 		if (cluster_indices[(short)cluster_list_index] < 0 ||
@@ -1278,15 +1278,15 @@ static short structure_visibility_build_surfaces_traverse_clusters(
 
 			if (plane_intersection)
 			{
-				long *surface_index_buffer = TAG_BLOCK_GET_ELEMENT(&subcluster->surface_indices, 0, long);
-				long surface_list_index;
+				int32_t *surface_index_buffer = TAG_BLOCK_GET_ELEMENT(&subcluster->surface_indices, 0, int32_t);
+				int32_t surface_list_index;
 
 				for (surface_list_index = 0;
 					(short)surface_list_index < subcluster->surface_indices.count;
 					surface_index_buffer++, surface_list_index++)
 				{
 					/* port: (as in structure_visibility_traverse_subclusters) */
-					if ((unsigned long)*surface_index_buffer >= (unsigned long)structure->surfaces.count)
+					if ((uint32_t)*surface_index_buffer >= (uint32_t)structure->surfaces.count)
 					{
 						continue;
 					}
@@ -1313,10 +1313,10 @@ static short structure_visibility_build_surfaces_traverse_clusters(
 }
 
 static short structure_visibility_build_surfaces_traverse_leaf(
-	long leaf_index,
+	int32_t leaf_index,
 	real_rectangle3d const *parent_bounds,
-	unsigned long *surface_flags,
-	long *surface_indices,
+	uint32_t *surface_flags,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *cull_sphere_center,
 	real cull_sphere_radius,
@@ -1383,7 +1383,7 @@ static short structure_visibility_build_surfaces_traverse_leaf(
 
 	if (intersection)
 	{
-		long reference_index;
+		int32_t reference_index;
 
 		for (reference_index = leaf->first_surface_reference_index;
 			reference_index < leaf->surface_reference_count + leaf->first_surface_reference_index;
@@ -1393,10 +1393,10 @@ static short structure_visibility_build_surfaces_traverse_leaf(
 				&structure->surface_references,
 				reference_index,
 				struct structure_visibility_surface_reference);
-			long surface_index = reference->surface_index;
+			int32_t surface_index = reference->surface_index;
 
 			/* port: (as in structure_visibility_traverse_subclusters) */
-			if ((unsigned long)surface_index >= (unsigned long)structure->surfaces.count)
+			if ((uint32_t)surface_index >= (uint32_t)structure->surfaces.count)
 			{
 				continue;
 			}
@@ -1420,10 +1420,10 @@ static short structure_visibility_build_surfaces_traverse_leaf(
 }
 
 static short structure_visibility_build_surfaces_traverse_node(
-	long node_index,
+	int32_t node_index,
 	real_rectangle3d const *parent_bounds,
-	unsigned long *surface_flags,
-	long *surface_indices,
+	uint32_t *surface_flags,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *cull_sphere_center,
 	real cull_sphere_radius,
@@ -1566,7 +1566,7 @@ static short structure_visibility_build_surfaces_traverse_node(
 }
 
 short structure_visibility_build_surfaces(
-	long *surface_indices,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,
@@ -1577,7 +1577,7 @@ short structure_visibility_build_surfaces(
 	short const *cluster_indices)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
-	unsigned long surface_flags[MAXIMUM_SURFACES_PER_STRUCTURE / LONG_BITS];
+	uint32_t surface_flags[MAXIMUM_SURFACES_PER_STRUCTURE / LONG_BITS];
 	real_rectangle3d sphere_bounds;
 	struct location center_location;
 	short found_cluster_indices[MAXIMUM_CLUSTERS_PER_STRUCTURE];
@@ -1694,11 +1694,11 @@ static void structure_visibility_traverse_cluster(
 		clusters,
 		cluster_index,
 		struct structure_visibility_cluster);
-	unsigned long *cluster_pvs = structure_bsp_get_cluster_pvs(
+	uint32_t *cluster_pvs = structure_bsp_get_cluster_pvs(
 		structure,
 		(short)render.cluster_index);
 	struct rendered_cluster *rendered_cluster;
-	long portal_list_index;
+	int32_t portal_list_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\structures\\structure_visibility.c",
@@ -1866,9 +1866,9 @@ static void structure_visibility_find_clusters(
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	real_rectangle2d projection_bounds;
-	unsigned long visited_cluster_flags[MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
+	uint32_t visited_cluster_flags[MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
 	struct portal_hull screen_hull;
-	long rendered_cluster_index;
+	int32_t rendered_cluster_index;
 
 	if (render.cluster_index != NONE)
 	{
@@ -1976,7 +1976,7 @@ void structure_visibility_compute(
 	{
 		if (!warned_about_invalid_structure_bsp)
 		{
-			error(_error_silent, "structure bsp has %ld clusters and %ld surfaces (maximum %d and %d), or too little cluster data",
+			error(_error_silent, "structure bsp has %d clusters and %d surfaces (maximum %d and %d), or too little cluster data",
 				structure->clusters.count, structure->surfaces.count,
 				MAXIMUM_CLUSTERS_PER_STRUCTURE, MAXIMUM_SURFACES_PER_STRUCTURE);
 			warned_about_invalid_structure_bsp = TRUE;

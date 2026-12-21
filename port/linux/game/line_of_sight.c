@@ -469,12 +469,12 @@ enum line_of_sight_verdict line_of_sight_verdict(
 
 int line_of_sight_log_allowed(
 	struct line_of_sight_log_limit *limit,
-	long tick,
-	long window_ticks)
+	int32_t tick,
+	int32_t window_ticks)
 {
 	/* (a window ends at the tick its summary is due: ticks 1 to window_ticks
 	are one, as line_of_sight_summary_due sums them) */
-	long window = window_ticks > 0 && tick > 0 ? (tick + window_ticks - 1) / window_ticks : 0;
+	int32_t window = window_ticks > 0 && tick > 0 ? (tick + window_ticks - 1) / window_ticks : 0;
 
 	if (window != limit->window)
 	{
@@ -491,10 +491,10 @@ int line_of_sight_log_allowed(
 }
 
 int line_of_sight_summary_due(
-	long tick,
-	long window_ticks,
-	long refused_since,
-	long logged_since)
+	int32_t tick,
+	int32_t window_ticks,
+	int32_t refused_since,
+	int32_t logged_since)
 {
 	if (window_ticks <= 0 || tick % window_ticks != 0)
 		return 0;

@@ -44,7 +44,7 @@ changes at most four times a second */
 boolean network_game_server_send_game_settings_to_all_machines(
 	struct network_game_server *server,
 	void const *game,
-	long game_size);
+	int32_t game_size);
 boolean network_game_server_flush_game_data_pregame(
 	struct network_game_server *server);
 /* port: the record to machines it was held back from (network version 35's
@@ -62,7 +62,7 @@ boolean network_game_server_settings_waiting(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine);
 boolean network_game_server_machine_reports_static_damage(
-	long machine_index);
+	int32_t machine_index);
 boolean network_game_server_handle_client_message(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,

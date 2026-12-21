@@ -4,6 +4,7 @@ BYTE_SWAPPING.H
 
 #ifndef __BYTE_SWAPPING_H
 #define __BYTE_SWAPPING_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -43,23 +44,23 @@ PowerPC) has that order already */
 /* pointer-sized: a code table can embed a pointer to another definition */
 typedef __INTPTR_TYPE__ byte_swap_code;
 #else
-typedef long byte_swap_code;
+typedef int32_t byte_swap_code;
 #endif
 
 struct byte_swap_definition
 {
 	char *name;
-	long size;
+	int32_t size;
 	byte_swap_code *codes;
-	unsigned long signature;
+	uint32_t signature;
 	boolean verified;
 };
 
 /* ---------- prototypes/BYTE_SWAPPING.C */
 
-void byte_swap_memory(void *memory, long count, byte_swap_code code);
-long byte_swap_codes_size(char *name, byte_swap_code *codes);
-void byte_swap_data(struct byte_swap_definition *definition, void *data, long data_count);
-void byte_swap_data_explicit(char *name, long size, byte_swap_code *codes, long data_count, void *data);
+void byte_swap_memory(void *memory, int32_t count, byte_swap_code code);
+int32_t byte_swap_codes_size(char *name, byte_swap_code *codes);
+void byte_swap_data(struct byte_swap_definition *definition, void *data, int32_t data_count);
+void byte_swap_data_explicit(char *name, int32_t size, byte_swap_code *codes, int32_t data_count, void *data);
 
 #endif // __BYTE_SWAPPING_H

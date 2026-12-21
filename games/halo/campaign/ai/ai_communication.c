@@ -711,9 +711,9 @@ struct reply_usage
 	real delay_time;
 	real repeat_delay;
 	boolean (*reply_filter)(
-		long original_unit_index,
+		int32_t original_unit_index,
 		struct ai_information_packet *communication,
-		long reply_actor_index);
+		int32_t reply_actor_index);
 };
 
 typedef char dialogue_usage_size_assert[
@@ -737,7 +737,7 @@ struct scenario_conversation_participant_view
 	byte __unknown0C[0x0C];
 	short dialogue_variants[MAXIMUM_DIALOGUE_VARIANTS_PER_CONVERSATION_PARTICIPANT];
 	char ai_index_name[32];
-	long runtime_ai_index;
+	int32_t runtime_ai_index;
 	byte __unknown48[0x0C];
 };
 
@@ -747,7 +747,7 @@ struct scenario_conversation_line_view
 	short participant_index;
 	short address_type;
 	short address_participant_index;
-	long unknown08;
+	int32_t unknown08;
 	real delay_time;
 	byte __unknown10[0x0C];
 	struct tag_reference dialogue[MAXIMUM_DIALOGUE_VARIANTS_PER_CONVERSATION_PARTICIPANT];
@@ -755,8 +755,8 @@ struct scenario_conversation_line_view
 
 struct dialogue_event_status
 {
-	long last_time_spoken;
-	long disable_until_time;
+	int32_t last_time_spoken;
+	int32_t disable_until_time;
 };
 
 /* Function-local in the original; its construction code establishes this
@@ -774,16 +774,16 @@ struct ai_communication_possibility
 	short delay_time;
 	short ai_delay_time;
 	word pad12;
-	long protagonist_unit_index;
-	long protagonist_actor_index;
-	long recipient_unit_index;
-	long preselected_reply_actor_index;
+	int32_t protagonist_unit_index;
+	int32_t protagonist_actor_index;
+	int32_t recipient_unit_index;
+	int32_t preselected_reply_actor_index;
 	short protagonist_look_priority;
 	short recipient_look_priority;
 	short look_type;
 	word pad2A;
-	long look_unit_index;
-	long sound_definition_index;
+	int32_t look_unit_index;
+	int32_t sound_definition_index;
 	short dialogue_type_index;
 	word pad36;
 };
@@ -797,8 +797,8 @@ struct actor_iterator
 	boolean iterated_encounterless_list;
 	boolean active_only;
 	byte pad[2];
-	long index;
-	long next_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 typedef char ai_conversation_datum_view_size_assert[
@@ -863,43 +863,43 @@ typedef char ai_communication_actor_iterator_index_offset_assert[
 /* ---------- prototypes */
 
 static boolean reply_filter_close(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_not_close(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_searching(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_same_platoon(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_fighting(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_fighting_close(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_same_target(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_no_certain_target(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static boolean reply_filter_flee_leader(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index);
+	int32_t reply_actor_index);
 static short ai_communication_consider_speech(
-	long unit_index,
+	int32_t unit_index,
 	short communication_priority,
 	short speech_priority,
 	short delay_ticks,
@@ -907,13 +907,13 @@ static short ai_communication_consider_speech(
 	boolean allow_recent_disabling,
 	short *vocalization_type,
 	real *weight,
-	long *sound_definition_index_reference,
+	int32_t *sound_definition_index_reference,
 	char *debug_string);
 static real ai_communication_actor_talk_weight(
-	long actor_index,
-	long subject_unit_index,
+	int32_t actor_index,
+	int32_t subject_unit_index,
 	real_point3d const *subject_point,
-	long cause_unit_index,
+	int32_t cause_unit_index,
 	real_point3d const *cause_point,
 	real stimulus_range,
 	short ai_communication_type,
@@ -922,10 +922,10 @@ static real ai_communication_actor_talk_weight(
 	short vocalization_type,
 	short animation_type,
 	short flags);
-static long ai_communication_find_specific_actor_to_talk(
-	long ai_index,
-	long subject_unit_index,
-	long cause_unit_index,
+static int32_t ai_communication_find_specific_actor_to_talk(
+	int32_t ai_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	real maximum_distance,
 	short communication_type,
 	short communication_priority,
@@ -933,11 +933,11 @@ static long ai_communication_find_specific_actor_to_talk(
 	short vocalization_type,
 	short animation_type,
 	short flags);
-static long ai_communication_find_global_actor_to_talk(
+static int32_t ai_communication_find_global_actor_to_talk(
 	short team_index,
 	short find_actor_mode,
-	long subject_unit_index,
-	long cause_unit_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	real maximum_distance,
 	short communication_type,
 	short communication_priority,
@@ -946,30 +946,30 @@ static long ai_communication_find_global_actor_to_talk(
 	short animation_type,
 	short flags);
 static void ai_communication_look_secondary_at_unit(
-	long actor_index,
+	int32_t actor_index,
 	short type,
 	short priority,
-	long look_unit_index,
-	long prop_index);
+	int32_t look_unit_index,
+	int32_t prop_index);
 static void ai_communication_look_secondary_at_object(
-	long actor_index,
+	int32_t actor_index,
 	short type,
 	short priority,
-	long object_index);
+	int32_t object_index);
 static boolean ai_conversation_line_begin(
-	long conversation_index);
+	int32_t conversation_index);
 static boolean ai_conversation_line_perform(
-	long conversation_index);
+	int32_t conversation_index);
 static void ai_conversation_line_end(
-	long conversation_index);
+	int32_t conversation_index);
 static void actor_reset_idle_vocalization_timer(
-	long actor_index);
+	int32_t actor_index);
 static void ai_communication_handle_received_looking(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	struct ai_information_packet *information);
 static void ai_communication_update_speech_timers(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	short dialogue_type_index,
@@ -977,23 +977,23 @@ static void ai_communication_update_speech_timers(
 boolean sound_scripted_dialog_is_playing(
 	void);
 static boolean ai_conversation_find_participant(
-	long conversation_index,
+	int32_t conversation_index,
 	short participant_index,
 	boolean *found_specific_unit_reference,
 	boolean *try_alternate_reference,
 	boolean *success_with_better_player_rating_reference,
 	real *best_distance_reference);
 static boolean ai_conversation_begin(
-	long conversation_index,
+	int32_t conversation_index,
 	boolean *continue_trying);
-static long ai_communication_find_actor_to_reply_to_player(
-	long unit_index,
-	long target_unit_index,
+static int32_t ai_communication_find_actor_to_reply_to_player(
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short vocalization_type,
 	short damage_category,
 	real *reply_rating_reference);
 
-static long ai_conversation_new(
+static int32_t ai_conversation_new(
 	short scenario_conversation_index,
 	boolean scripted);
 static short ai_conversation_participant_count(
@@ -1644,7 +1644,7 @@ void ai_communication_initialize_for_new_map(
 	csmemset(ai_globals->last_shout_time, 0, sizeof(ai_globals->last_shout_time));
 
 	event_index = 0;
-	if (((long)global_dialogue_event_count << 1) > 0)
+	if (((int32_t)global_dialogue_event_count << 1) > 0)
 	{
 		do
 		{
@@ -1652,11 +1652,11 @@ void ai_communication_initialize_for_new_map(
 			global_dialogue_events[event_index].last_time_spoken = NONE;
 			event_index = (short)(event_index + 1);
 		}
-		while ((long)event_index < (long)global_dialogue_event_count << 1);
+		while ((int32_t)event_index < (int32_t)global_dialogue_event_count << 1);
 	}
 
 	event_index = 0;
-	if (((long)global_reply_event_count << 1) > 0)
+	if (((int32_t)global_reply_event_count << 1) > 0)
 	{
 		do
 		{
@@ -1664,7 +1664,7 @@ void ai_communication_initialize_for_new_map(
 			global_reply_events[event_index].last_time_spoken = NONE;
 			event_index = (short)(event_index + 1);
 		}
-		while ((long)event_index < (long)global_reply_event_count << 1);
+		while ((int32_t)event_index < (int32_t)global_reply_event_count << 1);
 	}
 
 	ai_globals->recent_conversation_count = 0;
@@ -1731,12 +1731,12 @@ short ai_communication_get_type_by_name(
 }
 
 static boolean reply_filter_close(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	struct prop_datum *prop;
-	long prop_index;
+	int32_t prop_index;
 	boolean result;
 
 	result = FALSE;
@@ -1763,12 +1763,12 @@ static boolean reply_filter_close(
 }
 
 static boolean reply_filter_not_close(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	struct prop_datum *prop;
-	long prop_index;
+	int32_t prop_index;
 	boolean result;
 
 	result = FALSE;
@@ -1795,9 +1795,9 @@ static boolean reply_filter_not_close(
 }
 
 static boolean reply_filter_searching(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	struct actor_datum *reply_actor;
 	boolean result;
@@ -1823,14 +1823,14 @@ static boolean reply_filter_searching(
 }
 
 static boolean reply_filter_same_platoon(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	struct unit_datum *original_unit;
 	struct actor_datum *original_actor;
 	struct actor_datum *reply_actor;
-	long original_actor_index;
+	int32_t original_actor_index;
 	boolean result;
 
 	result = FALSE;
@@ -1855,17 +1855,17 @@ static boolean reply_filter_same_platoon(
 }
 
 static boolean reply_filter_fighting(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	return actor_is_fighting(reply_actor_index);
 }
 
 static boolean reply_filter_fighting_close(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	boolean result;
 
@@ -1883,16 +1883,16 @@ static boolean reply_filter_fighting_close(
 }
 
 static boolean reply_filter_same_target(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	struct unit_datum *original_unit;
 	struct actor_datum *original_actor;
 	struct actor_datum *reply_actor;
 	struct prop_datum *original_prop;
 	struct prop_datum *reply_prop;
-	long original_actor_index;
+	int32_t original_actor_index;
 	boolean result;
 
 	result = FALSE;
@@ -1921,9 +1921,9 @@ static boolean reply_filter_same_target(
 }
 
 static boolean reply_filter_no_certain_target(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	struct actor_datum *reply_actor;
 	boolean result;
@@ -1943,9 +1943,9 @@ static boolean reply_filter_no_certain_target(
 }
 
 static boolean reply_filter_flee_leader(
-	long original_unit_index,
+	int32_t original_unit_index,
 	struct ai_information_packet *communication,
-	long reply_actor_index)
+	int32_t reply_actor_index)
 {
 	struct actor_datum *reply_actor;
 	boolean result;
@@ -1964,7 +1964,7 @@ static boolean reply_filter_flee_leader(
 }
 
 static short ai_communication_consider_speech(
-	long unit_index,
+	int32_t unit_index,
 	short communication_priority,
 	short speech_priority,
 	short delay_ticks,
@@ -1972,11 +1972,11 @@ static short ai_communication_consider_speech(
 	boolean allow_recent_disabling,
 	short *vocalization_type,
 	real *weight,
-	long *sound_definition_index_reference,
+	int32_t *sound_definition_index_reference,
 	char *debug_string)
 {
-	long last_speech_time;
-	long elapsed_time;
+	int32_t last_speech_time;
+	int32_t elapsed_time;
 	short play_type;
 	short timer_tolerance;
 	short speech_time;
@@ -2017,7 +2017,7 @@ static short ai_communication_consider_speech(
 	{
 		elapsed_time = game_time_get() - last_speech_time;
 		speech_time = (short)(elapsed_time < 0 ? 0 : elapsed_time);
-		timer_tolerance = (short)(long)(
+		timer_tolerance = (short)(int32_t)(
 			communication_timer_tolerances[communication_priority][0][2] * 30.0f +
 			(real)delay_ticks);
 		if (speech_time <= timer_tolerance)
@@ -2051,10 +2051,10 @@ static short ai_communication_consider_speech(
 }
 
 static real ai_communication_actor_talk_weight(
-	long actor_index,
-	long subject_unit_index,
+	int32_t actor_index,
+	int32_t subject_unit_index,
 	real_point3d const *subject_point,
-	long cause_unit_index,
+	int32_t cause_unit_index,
 	real_point3d const *cause_point,
 	real stimulus_range,
 	short ai_communication_type,
@@ -2163,7 +2163,7 @@ static real ai_communication_actor_talk_weight(
 		if (vocalization_type != NONE)
 		{
 			short vocalization_lookup_type = vocalization_type;
-			long sound_definition_index = NONE;
+			int32_t sound_definition_index = NONE;
 
 			if (ai_communication_consider_speech(
 				actor->meta.unit_index,
@@ -2204,7 +2204,7 @@ static real ai_communication_actor_talk_weight(
 				}
 				else
 				{
-					long prop_index;
+					int32_t prop_index;
 
 					prop_index = prop_get_base_by_unit_index(
 						actor_index,
@@ -2275,7 +2275,7 @@ static real ai_communication_actor_talk_weight(
 				}
 				else
 				{
-					long prop_index;
+					int32_t prop_index;
 
 					prop_index = prop_get_active_by_unit_index(
 						actor_index,
@@ -2323,10 +2323,10 @@ done:
 	return passes ? weight : 0.0f;
 }
 
-static long ai_communication_find_specific_actor_to_talk(
-	long ai_index,
-	long subject_unit_index,
-	long cause_unit_index,
+static int32_t ai_communication_find_specific_actor_to_talk(
+	int32_t ai_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	real maximum_distance,
 	short communication_type,
 	short communication_priority,
@@ -2338,7 +2338,7 @@ static long ai_communication_find_specific_actor_to_talk(
 	struct ai_script_actor_reference_iterator iterator;
 	real_point3d subject_point;
 	real_point3d cause_point;
-	long best_actor_index = NONE;
+	int32_t best_actor_index = NONE;
 	real best_weight = 0.0f;
 
 	if (ai_index != NONE)
@@ -2380,11 +2380,11 @@ static long ai_communication_find_specific_actor_to_talk(
 	return best_actor_index;
 }
 
-static long ai_communication_find_global_actor_to_talk(
+static int32_t ai_communication_find_global_actor_to_talk(
 	short team_index,
 	short find_actor_mode,
-	long subject_unit_index,
-	long cause_unit_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	real maximum_distance,
 	short communication_type,
 	short communication_priority,
@@ -2397,7 +2397,7 @@ static long ai_communication_find_global_actor_to_talk(
 	struct actor_datum *actor;
 	real_point3d subject_point;
 	real_point3d cause_point;
-	long best_actor_index = NONE;
+	int32_t best_actor_index = NONE;
 	real best_weight = 0.0f;
 
 	if (subject_unit_index != NONE)
@@ -2477,7 +2477,7 @@ static long ai_communication_find_global_actor_to_talk(
 }
 
 short actor_communication_team(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	short race = actor_type_get_race(actor->meta.type);
@@ -2496,11 +2496,11 @@ short actor_communication_team(
 }
 
 static void ai_communication_look_secondary_at_unit(
-	long actor_index,
+	int32_t actor_index,
 	short type,
 	short priority,
-	long look_unit_index,
-	long prop_index)
+	int32_t look_unit_index,
+	int32_t prop_index)
 {
 	struct direction_specification direction;
 	short prop_state;
@@ -2549,10 +2549,10 @@ static void ai_communication_look_secondary_at_unit(
 }
 
 static void ai_communication_look_secondary_at_object(
-	long actor_index,
+	int32_t actor_index,
 	short type,
 	short priority,
-	long object_index)
+	int32_t object_index)
 {
 	struct direction_specification direction;
 
@@ -2608,7 +2608,7 @@ short ai_conversation_status(
 	if (!status)
 	{
 		struct recent_conversation *recent_conversation;
-		long latest_finish_time = NONE;
+		int32_t latest_finish_time = NONE;
 		short latest_index = NONE;
 		short index;
 
@@ -2641,7 +2641,7 @@ short ai_conversation_status(
 }
 
 static void actor_reset_idle_vocalization_timer(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor;
 	struct actor_definition *definition;
@@ -2748,7 +2748,7 @@ void ai_conversation_advance(
 }
 
 void ai_conversation_finish(
-	long conversation_index,
+	int32_t conversation_index,
 	boolean unable_to_begin,
 	boolean success)
 {
@@ -2757,8 +2757,8 @@ void ai_conversation_finish(
 	struct ai_conversation *definition;
 	struct actor_datum *actor;
 	short recent_conversation_index;
-	long recent_conversation_count;
-	unsigned long participant_bitmask;
+	int32_t recent_conversation_count;
+	uint32_t participant_bitmask;
 	short participant_index;
 	short actor_action;
 
@@ -2812,7 +2812,7 @@ void ai_conversation_finish(
 
 		participant_index = 0;
 		/* port: the participants the conversation's arrays hold (a map's count) */
-		while ((long)participant_index < ai_conversation_participant_count(definition))
+		while ((int32_t)participant_index < ai_conversation_participant_count(definition))
 		{
 			participant_bitmask = conversation->participant_bitmask;
 			if ((participant_bitmask & FLAG(participant_index)) != 0 &&
@@ -2838,9 +2838,9 @@ void ai_conversation_finish(
 }
 
 real ai_communication_get_player_rating(
-	long unit_index,
+	int32_t unit_index,
 	boolean test_line_of_sight,
-	long *unit_index_reference,
+	int32_t *unit_index_reference,
 	real *distance_reference)
 {
 	struct data_iterator iterator;
@@ -2866,7 +2866,7 @@ real ai_communication_get_player_rating(
 	real_point3d const *player_head_position = &player_position;
 	real_vector3d vector;
 	real_vector3d aiming_vector;
-	long closest_unit_index = NONE;
+	int32_t closest_unit_index = NONE;
 	real best_rating = 0.0f;
 	real closest_distance = REAL_MAX;
 	boolean any_players = FALSE;
@@ -3037,7 +3037,7 @@ void ai_conversation_stop(
 }
 
 void actor_communication_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor;
 	boolean in_combat;
@@ -3056,7 +3056,7 @@ void actor_communication_update(
 		if (actor->control.idle_vocalization_timer > 0 &&
 			--actor->control.idle_vocalization_timer == 0)
 		{
-			long sound_definition_index = NONE;
+			int32_t sound_definition_index = NONE;
 			/* port: a short, as unit_test_speech reads and writes it (a long's
 			first two bytes are its high half on a big-endian machine) */
 			short vocalization_type = in_combat != FALSE;
@@ -3086,8 +3086,8 @@ void actor_communication_update(
 }
 
 static void ai_communication_handle_received_looking(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	struct ai_information_packet *information)
 {
 	struct prop_datum *prop;
@@ -3128,7 +3128,7 @@ static void ai_communication_handle_received_looking(
 }
 
 static void ai_communication_update_speech_timers(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	short dialogue_type_index,
@@ -3136,8 +3136,8 @@ static void ai_communication_update_speech_timers(
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct actor_datum *actor;
-	long time;
-	long notification_time;
+	int32_t time;
+	int32_t notification_time;
 
 	if (unit->unit.actor_index == NONE)
 	{
@@ -3215,7 +3215,7 @@ static void ai_communication_update_speech_timers(
 				{
 					if (usage->repeat_delay > 0.0f)
 					{
-						event->disable_until_time = (long)(
+						event->disable_until_time = (int32_t)(
 							usage->repeat_delay * TICKS_PER_SECOND +
 							notification_time);
 					}
@@ -3240,7 +3240,7 @@ static void ai_communication_update_speech_timers(
 				{
 					if (usage->repeat_delay > 0.0f)
 					{
-						event->disable_until_time = (long)(
+						event->disable_until_time = (int32_t)(
 							usage->repeat_delay * TICKS_PER_SECOND +
 							notification_time);
 					}
@@ -3253,7 +3253,7 @@ static void ai_communication_update_speech_timers(
 }
 
 static boolean ai_conversation_find_participant(
-	long conversation_index,
+	int32_t conversation_index,
 	short participant_index,
 	boolean *found_specific_unit_reference,
 	boolean *try_alternate_reference,
@@ -3273,7 +3273,7 @@ static boolean ai_conversation_find_participant(
 			participant_index,
 			struct scenario_conversation_participant_view);
 	short selected_variant_index = NONE;
-	long selected_actor_index = NONE;
+	int32_t selected_actor_index = NONE;
 	real best_player_distance = REAL_MAX;
 	boolean better_player_rating_found = FALSE;
 	boolean participant_found = FALSE;
@@ -3298,7 +3298,7 @@ static boolean ai_conversation_find_participant(
 		boolean use_specific_object = FALSE;
 		boolean use_ai_iterator = FALSE;
 		boolean first_participant;
-		long candidate_object_index = NONE;
+		int32_t candidate_object_index = NONE;
 		real best_rating = 0.0f;
 		short possible_actor_count = 0;
 		short nearby_unit_count;
@@ -3317,7 +3317,7 @@ static boolean ai_conversation_find_participant(
 			slot_index < ai_conversation_participant_count(conversation_definition);
 			slot_index = (short)(slot_index + 1))
 		{
-			long actor_index = conversation->actor_indices[slot_index];
+			int32_t actor_index = conversation->actor_indices[slot_index];
 
 			if (actor_index != NONE)
 			{
@@ -3360,8 +3360,8 @@ static boolean ai_conversation_find_participant(
 			real player_rating;
 			boolean selection_valid = TRUE;
 			struct actor_datum *candidate_actor;
-			long candidate_actor_index;
-			long player_target_unit_index;
+			int32_t candidate_actor_index;
+			int32_t player_target_unit_index;
 			short actor_variant_index;
 
 			if (use_specific_object)
@@ -3732,7 +3732,7 @@ static boolean ai_conversation_find_participant(
 }
 
 void ai_communication_started(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	struct ai_information_packet *information)
@@ -3875,20 +3875,20 @@ void ai_communication_started(
 }
 
 void ai_communication_notify(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	struct ai_information_packet *ai_information)
 {
-	long sound_volume;
+	int32_t sound_volume;
 	struct unit_datum *unit;
 	struct location const *sound_location;
 	short speaker_team;
-	long parent_object_index;
+	int32_t parent_object_index;
 	real_point3d speaker_head;
 	struct actor_iterator actors;
 	struct actor_datum *actor;
-	long prop_index;
+	int32_t prop_index;
 	struct prop_datum *prop;
 	struct actor_position_data sense_position;
 
@@ -3982,7 +3982,7 @@ void ai_communication_notify(
 }
 
 static boolean ai_conversation_begin(
-	long conversation_index,
+	int32_t conversation_index,
 	boolean *continue_trying)
 {
 	struct conversation_datum *conversation =
@@ -3992,7 +3992,7 @@ static boolean ai_conversation_begin(
 			&global_scenario_get()->ai_conversations,
 			conversation->scenario_conversation_index,
 			struct ai_conversation);
-	unsigned long better_player_rating_mask = 0;
+	uint32_t better_player_rating_mask = 0;
 	boolean try_alternate = FALSE;
 	boolean found_alternate = FALSE;
 	boolean found_specific_unit = FALSE;
@@ -4208,11 +4208,11 @@ static boolean ai_conversation_begin(
 						index < ai_conversation_participant_count(definition);
 						index = (short)(index + 1))
 					{
-						long actor_index = conversation->actor_indices[index];
+						int32_t actor_index = conversation->actor_indices[index];
 
 						if (actor_index != NONE)
 						{
-							long prop_index = prop_get_active_by_unit_index(
+							int32_t prop_index = prop_get_active_by_unit_index(
 								actor_index,
 								player->unit_index);
 
@@ -4281,7 +4281,7 @@ static boolean ai_conversation_begin(
 					index < ai_conversation_participant_count(definition);
 					index = (short)(index + 1))
 				{
-					long actor_index = conversation->actor_indices[index];
+					int32_t actor_index = conversation->actor_indices[index];
 
 					if (actor_index != NONE)
 					{
@@ -4396,15 +4396,15 @@ static boolean ai_conversation_begin(
 	return can_begin;
 }
 
-static long ai_communication_find_actor_to_reply_to_player(
-	long unit_index,
-	long target_unit_index,
+static int32_t ai_communication_find_actor_to_reply_to_player(
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short vocalization_type,
 	short damage_category,
 	real *reply_rating_reference)
 {
 	char debug_string[1024];
-	long actor_index = NONE;
+	int32_t actor_index = NONE;
 	real reply_rating = 1.0f;
 
 	if (ai_globals->dialogue_triggers_enabled && vocalization_type != NONE)
@@ -4540,7 +4540,7 @@ static long ai_communication_find_actor_to_reply_to_player(
 								struct dialogue_event_status *event = &global_reply_events[
 									reply_table_index * NUMBER_OF_AI_COMMUNICATION_TEAMS +
 									communication_team];
-								long time = game_time_get();
+								int32_t time = game_time_get();
 
 								if (event->last_time_spoken != NONE)
 								{
@@ -4560,7 +4560,7 @@ static long ai_communication_find_actor_to_reply_to_player(
 									!ai_debug.communication_timeout_disabled) &&
 									event->disable_until_time != NONE)
 								{
-									long disable_time = event->disable_until_time - time;
+									int32_t disable_time = event->disable_until_time - time;
 
 									if (disable_time > 0)
 									{
@@ -4655,11 +4655,11 @@ static long ai_communication_find_actor_to_reply_to_player(
 }
 
 void ai_communication_finished(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	boolean reply_to_player,
-	long preselected_reply_actor_index,
+	int32_t preselected_reply_actor_index,
 	struct ai_information_packet *information)
 {
 	if (ai_globals->dialogue_triggers_enabled && vocalization_type != NONE)
@@ -4695,7 +4695,7 @@ void ai_communication_finished(
 				struct actor_datum *speaker_actor = unit->unit.actor_index == NONE ?
 					NULL :
 					actor_get(unit->unit.actor_index);
-				long reply_unit_index = NONE;
+				int32_t reply_unit_index = NONE;
 				short speech_priority =
 					communication_speech_priorities[reply->communication_priority];
 				any_replies = TRUE;
@@ -4762,7 +4762,7 @@ void ai_communication_finished(
 
 						case _comm_protagonist_friend:
 						{
-							long reply_actor_index;
+							int32_t reply_actor_index;
 
 							if (speaker_actor && speaker_actor->meta.encounter_index != NONE)
 							{
@@ -4802,7 +4802,7 @@ void ai_communication_finished(
 
 						case _comm_protagonist_enemy:
 						{
-							long reply_actor_index = ai_communication_find_global_actor_to_talk(
+							int32_t reply_actor_index = ai_communication_find_global_actor_to_talk(
 								unit->object.owner_team_index,
 								_find_actor_mode_enemy,
 								unit_index,
@@ -4877,9 +4877,9 @@ void ai_communication_finished(
 										reply_unit->unit.actor_index))
 								{
 									short reply_vocalization_type = reply->vocalization_type;
-									long sound_definition_index = NONE;
+									int32_t sound_definition_index = NONE;
 									real weight = 1.0f;
-									short delay_ticks = (short)(long)(reply->delay_time * TICKS_PER_SECOND);
+									short delay_ticks = (short)(int32_t)(reply->delay_time * TICKS_PER_SECOND);
 									short play_type = ai_communication_consider_speech(
 										reply_unit_index,
 										reply->communication_priority,
@@ -4900,7 +4900,7 @@ void ai_communication_finished(
 										speech.vocalization_type = reply_vocalization_type;
 										speech.sound_definition_index = sound_definition_index;
 										speech.delay_time = delay_ticks;
-										speech.ai_notification_delay = (short)(long)(
+										speech.ai_notification_delay = (short)(int32_t)(
 											communication_notification_delays[reply->communication_priority] *
 											TICKS_PER_SECOND);
 										speech.pause_time = 24;
@@ -5001,7 +5001,7 @@ void ai_communication_finished(
 }
 
 void ai_conversation_actor_deleted(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct data_iterator iterator;
 	struct conversation_datum *conversation;
@@ -5019,7 +5019,7 @@ void ai_conversation_actor_deleted(
 			struct ai_conversation);
 		participant_index = 0;
 		/* port: the participants the conversation's arrays hold (a map's count) */
-		while ((long)participant_index < ai_conversation_participant_count(definition))
+		while ((int32_t)participant_index < ai_conversation_participant_count(definition))
 		{
 			if (conversation->actor_indices[participant_index] == actor_index)
 			{
@@ -5052,7 +5052,7 @@ void ai_conversation_actor_deleted(
 }
 
 void ai_conversation_unit_died(
-	long unit_index,
+	int32_t unit_index,
 	boolean deleted)
 {
 	struct data_iterator iterator;
@@ -5162,19 +5162,19 @@ void ai_conversation_unit_died(
 	return;
 }
 
-static long ai_conversation_new(
+static int32_t ai_conversation_new(
 	short scenario_conversation_index,
 	boolean scripted)
 {
 	struct data_iterator iterator;
 	struct conversation_datum *conversation;
-	long conversation_index = datum_new(conversation_data);
+	int32_t conversation_index = datum_new(conversation_data);
 
 	if (conversation_index == NONE && scripted)
 	{
 		boolean overwrite_scripted = TRUE;
-		long overwrite_creation_time = LONG_MAX;
-		long overwrite_conversation_index = NONE;
+		int32_t overwrite_creation_time = LONG_MAX;
+		int32_t overwrite_conversation_index = NONE;
 
 		data_iterator_new(&iterator, conversation_data);
 		while ((conversation = (struct conversation_datum *)
@@ -5230,7 +5230,7 @@ static long ai_conversation_new(
 }
 
 static boolean ai_conversation_line_begin(
-	long conversation_index)
+	int32_t conversation_index)
 {
 	struct conversation_datum *conversation;
 	struct ai_conversation *definition;
@@ -5238,7 +5238,7 @@ static boolean ai_conversation_line_begin(
 	struct scenario_conversation_line_view *line;
 	struct actor_datum *actor;
 	short participant_index;
-	long speaker_actor_index;
+	int32_t speaker_actor_index;
 	boolean result;
 
 	conversation = ai_conversation_driver_get(conversation_index);
@@ -5312,7 +5312,7 @@ static boolean ai_conversation_line_begin(
 				MAXIMUM_DIALOGUE_VARIANTS_PER_CONVERSATION_PARTICIPANT));
 		conversation->line_sound_index = line->dialogue[
 			conversation->dialogue_indices[line->participant_index]].index;
-		conversation->line_delay_timer = (short)(long)(line->delay_time * 30.0f);
+		conversation->line_delay_timer = (short)(int32_t)(line->delay_time * 30.0f);
 		conversation->line_flags = line->flags;
 		conversation->line_advance = FALSE;
 		conversation->line_finished = FALSE;
@@ -5324,16 +5324,16 @@ static boolean ai_conversation_line_begin(
 }
 
 static boolean ai_conversation_line_perform(
-	long conversation_index)
+	int32_t conversation_index)
 {
 	struct conversation_datum *conversation;
 	struct ai_conversation *definition;
 	struct actor_datum *actor;
 	struct unit_datum *unit;
-	long sound_definition_index;
-	long speaking_unit_index;
-	long speech_sound_definition_index;
-	long participant_actor_index;
+	int32_t sound_definition_index;
+	int32_t speaking_unit_index;
+	int32_t speech_sound_definition_index;
+	int32_t participant_actor_index;
 	short vocalization_type;
 	short play_type;
 	short participant_index;
@@ -5361,7 +5361,7 @@ static boolean ai_conversation_line_perform(
 				{
 					participant_index = 0;
 					/* port: the participants the conversation's arrays hold (a map's count) */
-					while ((long)participant_index < ai_conversation_participant_count(definition))
+					while ((int32_t)participant_index < ai_conversation_participant_count(definition))
 					{
 						participant_actor_index =
 							conversation->actor_indices[participant_index];
@@ -5422,7 +5422,7 @@ static boolean ai_conversation_line_perform(
 						else if (play_type > 0)
 						{
 							struct unit_speech_item speech_item;
-							long line_sound_index;
+							int32_t line_sound_index;
 
 							csmemset(&speech_item, 0, sizeof(speech_item));
 							line_sound_index = conversation->line_sound_index;
@@ -5521,7 +5521,7 @@ static boolean ai_conversation_line_perform(
 }
 
 static void ai_conversation_line_end(
-	long conversation_index)
+	int32_t conversation_index)
 {
 	struct conversation_datum *conversation;
 
@@ -5538,7 +5538,7 @@ boolean ai_conversation(
 	boolean scripted)
 {
 	struct scenario *scenario;
-	long conversation_index;
+	int32_t conversation_index;
 	boolean result;
 
 	scenario = global_scenario_get();
@@ -5628,7 +5628,7 @@ void ai_conversation_update(
 {
 	struct data_iterator iterator;
 	struct conversation_datum *conversation;
-	long time;
+	int32_t time;
 
 	time = game_time_get();
 	data_iterator_new(&iterator, conversation_data);
@@ -5724,8 +5724,8 @@ void ai_conversation_update(
 					conversation->actor_indices[participant_index] != NONE)
 				{
 					struct actor_datum *actor;
-					long actor_unit_index;
-					long speaker_unit_index;
+					int32_t actor_unit_index;
+					int32_t speaker_unit_index;
 
 					actor = actor_get(conversation->actor_indices[participant_index]);
 					actor->external_orders.conversation_index = iterator.datum_index;
@@ -5739,7 +5739,7 @@ void ai_conversation_update(
 					}
 					else
 					{
-						long address_unit_index;
+						int32_t address_unit_index;
 
 						address_unit_index = conversation->line_address_unit_index;
 						if (actor_unit_index == address_unit_index &&
@@ -5777,14 +5777,14 @@ void ai_conversation_update(
 
 void ai_communication_event(
 	short communication_type,
-	long subject_unit_index,
-	long cause_unit_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	short hostility,
 	short damage_type,
 	short information_type,
 	struct ai_information_data *information_data)
 {
-	long event_time = game_time_get();
+	int32_t event_time = game_time_get();
 	char requirements_string[1024];
 	char debug_string[1024];
 	char team_string[256];
@@ -5795,14 +5795,14 @@ void ai_communication_event(
 	boolean any_forced_possibility = FALSE;
 	struct unit_datum *subject_unit = NULL;
 	struct unit_datum *cause_unit = NULL;
-	long subject_encounter_index = NONE;
+	int32_t subject_encounter_index = NONE;
 	struct encounter_datum *subject_encounter = NULL;
-	long subject_actor_index = NONE;
+	int32_t subject_actor_index = NONE;
 	struct actor_datum *subject_actor = NULL;
-	long cause_actor_index = NONE;
+	int32_t cause_actor_index = NONE;
 	struct actor_datum *cause_actor = NULL;
-	long friend_actor_index = NONE;
-	long other_actor_index = NONE;
+	int32_t friend_actor_index = NONE;
+	int32_t other_actor_index = NONE;
 	short subject_team = NONE;
 	short cause_team = NONE;
 	short subject_race = 0;
@@ -6360,18 +6360,18 @@ void ai_communication_event(
 			else
 			{
 				short speech_priority = communication_speech_priorities[communication_priority];
-				long protagonist_actor_index = NONE;
-				long protagonist_unit_index = NONE;
+				int32_t protagonist_actor_index = NONE;
+				int32_t protagonist_unit_index = NONE;
 				struct actor_datum *protagonist_actor = NULL;
-				long recipient_unit_index = NONE;
+				int32_t recipient_unit_index = NONE;
 				short look_type = _ai_information_none;
-				long look_unit_index = NONE;
+				int32_t look_unit_index = NONE;
 				short protagonist_look_priority;
 				short recipient_look_priority = 0;
 				boolean *protagonist_groups = NULL;
 				boolean is_reply = FALSE;
 				boolean near_player = FALSE;
-				long reply_actor_index = NONE;
+				int32_t reply_actor_index = NONE;
 				short delay_time;
 				short ai_delay_time;
 				short candidate_delay = 0;
@@ -6762,7 +6762,7 @@ void ai_communication_event(
 										!ai_debug.communication_timeout_disabled) &&
 										event->disable_until_time != NONE)
 									{
-										long remaining = event->disable_until_time - event_time;
+										int32_t remaining = event->disable_until_time - event_time;
 
 										if (near_player)
 										{
@@ -6870,7 +6870,7 @@ void ai_communication_event(
 				{
 					short vocalization_type = usage->vocalization_type;
 					short animation_type = usage->animation_type;
-					long sound_definition_index = NONE;
+					int32_t sound_definition_index = NONE;
 					real speech_weight = 1.0f;
 					real animation_weight = 1.0f;
 					short play_type = _unit_play_speech_none;
@@ -7255,7 +7255,7 @@ static short ai_conversation_participant_count(
 
 		if (!reported)
 		{
-			error(_error_silent, "conversation %s has %ld participants (only %d are used)",
+			error(_error_silent, "conversation %s has %d participants (only %d are used)",
 				definition->name,
 				definition->participants.count,
 				MAXIMUM_PARTICIPANTS_PER_CONVERSATION);

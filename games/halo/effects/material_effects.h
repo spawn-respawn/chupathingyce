@@ -32,7 +32,7 @@ extern boolean debug_material_effects;
 boolean material_effect_visible(
 	real_point3d const *position);
 void material_effect_new(
-	long definition_index,
+	int32_t definition_index,
 	short effect_index,
 	short material_index,
 	real_point3d const *position,
@@ -40,7 +40,7 @@ void material_effect_new(
 	struct location const *location,
 	real scale);
 void material_effect_new_from_point(
-	long definition_index,
+	int32_t definition_index,
 	short effect_index,
 	real_point3d const *position,
 	real scale);

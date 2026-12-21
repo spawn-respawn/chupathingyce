@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __MODELS_H
 #define __MODELS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -54,7 +55,7 @@ void model_node_matrices_from_orientations(
 	union real_vector3d const *forward,
 	union real_vector3d const *up);
 short model_find_marker(
-	long model_index,
+	int32_t model_index,
 	char const *name);
 #ifdef HALO_CONSOLE_MARKER_LOOKUPS
 void model_marker_lookups_forget(void);
@@ -63,10 +64,10 @@ struct real_matrix4x3 *model_get_default_inverse_matrix(
 	struct model *model,
 	short node_index);
 short model_find_node(
-	long model_index,
+	int32_t model_index,
 	char const *name);
 short model_get_marker_by_name(
-	long model_index,
+	int32_t model_index,
 	char const *name,
 	byte const *region_permutations,
 	short const *node_remapping_table,
@@ -78,7 +79,7 @@ short model_get_marker_by_name(
 void model_build_tangent_matrices(
 	struct model *model);
 void render_model(
-	long model_index,
+	int32_t model_index,
 	real level_of_detail_pixels,
 	struct real_matrix4x3 const *node_matrices,
 	char const *region_permutation_indices,
@@ -88,9 +89,9 @@ void render_model(
 	union real_point3d const *centroid,
 	real radius,
 	struct render_model_effect const *model_effect,
-	long unique_identifier,
+	int32_t unique_identifier,
 	short forced_shader_permutation_index,
-	unsigned long flags);
+	uint32_t flags);
 boolean model_data_report_once(
 	void const *data);
 

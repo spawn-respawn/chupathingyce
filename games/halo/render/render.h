@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __RENDER_H
 #define __RENDER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -63,7 +64,7 @@ struct render_lighting
 	struct render_distant_light distant_lights[MAXIMUM_RENDERED_DISTANT_LIGHTS];
 	short point_light_count;
 	word pad1;
-	long point_light_indices[MAXIMUM_RENDERED_POINT_LIGHTS];
+	int32_t point_light_indices[MAXIMUM_RENDERED_POINT_LIGHTS];
 	real_argb_color reflection_tint_color;
 	real_vector3d shadow_vector;
 	real_rgb_color shadow_color;
@@ -90,33 +91,33 @@ struct rendered_cluster
 
 struct render_globals
 {
-	long frame_index;
-	long scene_index;
+	int32_t frame_index;
+	int32_t scene_index;
 	short local_player_index;
 	short window_index;
 	real time_delta_since_tick_sec;
 	struct render_camera camera;
 	struct render_frustum frustum;
 	struct render_fog fog;
-	long leaf_index;
-	long cluster_index;
+	int32_t leaf_index;
+	int32_t cluster_index;
 	boolean under_water;
 	boolean visible_sky_model;
 	short visible_sky_index;
 
 	// Bitvector of all clusters where bit set means the cluster is visible
-	unsigned long visible_cluster_flags[MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
+	uint32_t visible_cluster_flags[MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
 	struct rendered_cluster rendered_clusters[MAXIMUM_RENDERED_CLUSTERS];
 	short rendered_cluster_count;
 #ifndef HALO_XBOX_CONSOLE
-	unsigned long environment_surface_flags[MAXIMUM_SURFACES_PER_STRUCTURE];
+	uint32_t environment_surface_flags[MAXIMUM_SURFACES_PER_STRUCTURE];
 #else
 	/* port: a bit for each surface (every use is a bit vector's), not a
 	long: 16 KB of the console's image, not 512 */
-	unsigned long environment_surface_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_STRUCTURE)];
+	uint32_t environment_surface_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_STRUCTURE)];
 #endif
 	short environment_surface_count;
-	long environment_surface_indices[MAXIMUM_RENDERED_ENVIRONMENT_SURFACES];
+	int32_t environment_surface_indices[MAXIMUM_RENDERED_ENVIRONMENT_SURFACES];
 };
 
 /* ---------- prototypes/RENDER.C */
@@ -179,11 +180,11 @@ enum
 };
 
 void render_tuning_update(void);
-void render_tuning_count(short what, long count);
+void render_tuning_count(short what, int32_t count);
 boolean render_tuning_draws(short pass);
-short render_tuning_particle_thinning(long loose_particle_count);
+short render_tuning_particle_thinning(int32_t loose_particle_count);
 short render_tuning_particle_system_thinning(void);
-boolean render_tuning_particle_kept(long particle_index, short thinning);
+boolean render_tuning_particle_kept(int32_t particle_index, short thinning);
 real render_tuning_shadow_pixels(void);
 real render_tuning_object_cull_pixels(void);
 boolean render_tuning_network_game(void);
@@ -209,7 +210,7 @@ void render_objects_dispose_from_old_map(
 void render_objects_dispose(
 	void);
 struct render_lighting *object_get_cached_render_lighting(
-	long object_index,
+	int32_t object_index,
 	real level_of_detail_pixels);
 void render_objects(
 	void);

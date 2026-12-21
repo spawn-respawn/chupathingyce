@@ -28,7 +28,7 @@ static boolean warned_about_bsp2d_nodes;
 
 /* ---------- public code */
 
-static struct chupa_bsp2d_ref bsp2d_ref_from_halo(long index)
+static struct chupa_bsp2d_ref bsp2d_ref_from_halo(int32_t index)
 {
 	if (index == NONE)
 		return (struct chupa_bsp2d_ref){CHUPA_BSP2D_EMPTY, 0};
@@ -48,17 +48,17 @@ static bool bsp2d_read_node(const void *context, size_t index, struct chupa_bsp2
 	return true;
 }
 
-long bsp2d_test_point(
+int32_t bsp2d_test_point(
 	struct tag_block const *nodes,
 	real_point2d const *point,
-	long node_index)
+	int32_t node_index)
 {
 	struct chupa_bsp2d_ref result = chupa_bsp2d_query(bsp2d_ref_from_halo(node_index),
 		nodes->count > 0 ? (size_t)nodes->count : 0, MAXIMUM_BSP2D_TRAVERSAL_DEPTH,
 		point->x, point->y, bsp2d_read_node, nodes);
 
 	if (result.kind == CHUPA_BSP2D_LEAF)
-		return (long)result.index;
+		return (int32_t)result.index;
 	if (result.kind == CHUPA_BSP2D_INVALID && !warned_about_bsp2d_nodes)
 	{
 		error(_error_silent, "a bsp2d node is not one of the bsp's, or is more than %d deep",

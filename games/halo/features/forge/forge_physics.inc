@@ -155,8 +155,8 @@ standing on it or through it), not under the other in the air, only if going
 down that first one's underside is left before any surface is entered */
 static boolean forge_item_inside_solid(
 	real_point3d const *position,
-	long item_index,
-	unsigned long solid,
+	int32_t item_index,
+	uint32_t solid,
 	struct collision_result *left)
 {
 	struct collision_result entered;
@@ -189,15 +189,15 @@ static boolean forge_item_inside_solid(
 }
 
 static void forge_item_unburied(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
-	unsigned long solid = FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) |
+	uint32_t solid = FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) |
 		FLAG(_collision_test_objects_machines_bit) | FLAG(_collision_test_objects_controls_bit);
 	struct collision_result left;
 	real_point3d position;
 	real_point3d over;
-	long top_object_index = NONE;
+	int32_t top_object_index = NONE;
 	short pass;
 
 	if (!object || !(FLAG(object->object.type) & _object_mask_item) || object->object.parent_object_index != NONE)

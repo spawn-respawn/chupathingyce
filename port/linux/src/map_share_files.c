@@ -259,7 +259,7 @@ int map_share_part_write(void *part, unsigned int offset, const void *data, unsi
 {
 	FILE *file = (FILE *)part;
 
-	if (!file || fseek(file, (long)offset, SEEK_SET) != 0)
+	if (!file || fseek(file, (int32_t)offset, SEEK_SET) != 0)
 		return 0;
 	return fwrite(data, 1, size, file) == size;
 }

@@ -141,7 +141,7 @@ static int mcc_bitmap_specialize(struct mcc_runtime *runtime,struct mcc_textures
     memset(&copy->pixel_data,0,sizeof(copy->pixel_data));
     name=mcc_runtime_allocate(runtime,48);
     if (!name) return 0;
-    snprintf(name,48,"mcc_runtime\\bitmap_%08lx_%u",(unsigned long)*handle,channels);
+    snprintf(name,48,"mcc_runtime\\bitmap_%08x_%u",(uint32_t)*handle,channels);
     entry=(uint32_t *)(runtime->tag_index+runtime->report.tag_count*32);
     memcpy(entry,runtime->tag_index+(*handle&0xFFFF)*32,32);
     new_handle=(*handle&0xFFFF0000u)|runtime->report.tag_count;
@@ -371,9 +371,9 @@ static void mcc_meter_bleed(uint32_t *texels,unsigned width,unsigned height,unsi
             unsigned best=0;
             if (state[at]) continue;
             for (n=0;n<4;n++) {
-                long nx=(long)x+dx[n],ny=(long)y+dy[n];
+                int32_t nx=(int32_t)x+dx[n],ny=(int32_t)y+dy[n];
                 uint32_t other;
-                if (nx<0 || ny<0 || nx>=(long)width || ny>=(long)height) continue;
+                if (nx<0 || ny<0 || nx>=(int32_t)width || ny>=(int32_t)height) continue;
                 other=(uint32_t)ny*width+(uint32_t)nx;
                 /* (only texels covered before this pass: one texel a pass) */
                 if (!state[other] || state[other]>pass) continue;
@@ -421,7 +421,7 @@ static int mcc_bitmap_pack(struct bitmap_data *bitmap,unsigned char const *sourc
                 if (size>target_size-out) return 0;
                 if (!bytes) memcpy(target+out,source+at,size);
                 else {
-                    unsigned long masks[3];
+                    uint32_t masks[3];
                     if (width>8192 || height>8192 || depth>512) return 0;
                     /* (the Xbox's swizzled order: content_bitmap_format.h) */
                     content_swizzle_masks(width,height,depth,masks);
@@ -496,7 +496,7 @@ static int mcc_texture_prepare(struct mcc_runtime *runtime,struct mcc_textures *
     if ((bitmap->type==1 && (bitmap->width>512 || bitmap->height>512 || bitmap->depth>256)) ||
         (bitmap->type!=1 && bitmap->depth!=1)) return 0;
     if (texture->channels && (texture->channels&(texture->channels-1))) {
-        error(_error_silent,"mcc bitmap: tag %08lx has conflicting pixel-channel uses",texture->handle);
+        error(_error_silent,"mcc bitmap: tag %08x has conflicting pixel-channel uses",texture->handle);
         return 0;
     }
     mcc_bitmap_complete_mips(&normalized);
@@ -557,7 +557,7 @@ static int mcc_texture_prepare(struct mcc_runtime *runtime,struct mcc_textures *
     if (!hardware_size || allocation>MCC_BITMAP_ALLOCATION_LIMIT ||
         stream_offset>MCC_BITMAP_LIMIT || textures->end>MCC_BITMAP_STORAGE_LIMIT ||
         allocation>MCC_BITMAP_LIMIT-stream_offset || allocation>MCC_BITMAP_STORAGE_LIMIT-textures->end) {
-        error(_error_silent,"mcc bitmap: storage limit (used %lu, requested %lu)",textures->end,allocation);
+        error(_error_silent,"mcc bitmap: storage limit (used %u, requested %u)",textures->end,allocation);
         return 0;
     }
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
@@ -579,7 +579,7 @@ static int mcc_texture_prepare(struct mcc_runtime *runtime,struct mcc_textures *
         char const *name=mcc_runtime_pointer(runtime,entry[4],256);
         char resource_name[272],group_name[272];
         if (!name || !memchr(name,0,256)) goto failed;
-        snprintf(resource_name,sizeof(resource_name),"%s_%lu",name,(unsigned long)texture->resource_index);
+        snprintf(resource_name,sizeof(resource_name),"%s_%u",name,(uint32_t)texture->resource_index);
         snprintf(group_name,sizeof(group_name),"%s__pixels",name);
         if (!mcc_resources_read(runtime,1,resource_name,bitmap->pixels_offset,(uint32_t)raw_size,raw,group_name)) {
             error(_error_silent,"mcc bitmap: external '%s' does not match the selected MCC bitmaps.map",resource_name);
@@ -647,8 +647,8 @@ static int mcc_texture_prepare(struct mcc_runtime *runtime,struct mcc_textures *
     }
 #endif
     if (bitmap->mipmap_count!=normalized.mipmap_count)
-        error(_error_silent,non_power_two ? "mcc bitmap: tag %08lx retained linear base level (omitted levels %d through %d)" :
-            "mcc bitmap: tag %08lx omitted incomplete DXT1 mip tail (levels %d through %d)",
+        error(_error_silent,non_power_two ? "mcc bitmap: tag %08x retained linear base level (omitted levels %d through %d)" :
+            "mcc bitmap: tag %08x omitted incomplete DXT1 mip tail (levels %d through %d)",
             texture->handle,normalized.mipmap_count+1,bitmap->mipmap_count);
     bitmap->format=normalized.format;
     bitmap->flags=normalized.flags;
@@ -664,7 +664,7 @@ static int mcc_texture_prepare(struct mcc_runtime *runtime,struct mcc_textures *
     textures->stream_end=MAX(textures->stream_end,stream_offset+allocation);
     return 1;
 out_of_memory:
-    error(_error_silent,"mcc bitmap: out of memory for tag %08lx (stored %lu, texture %lu bytes)",
+    error(_error_silent,"mcc bitmap: out of memory for tag %08x (stored %u, texture %u bytes)",
         texture->handle,textures->end,allocation);
 failed:
     if (raw) free(raw);
@@ -718,16 +718,16 @@ int mcc_bitmaps_prepare(struct mcc_runtime *runtime)
     }
     for (index=0;index<textures->count;index++) {
         if (!mcc_texture_prepare(runtime,textures,&textures->items[index])) {
-            error(_error_silent,"mcc bitmaps: cannot convert texture %lu of tag %08lx; map refused",index,textures->items[index].handle);
+            error(_error_silent,"mcc bitmaps: cannot convert texture %u of tag %08x; map refused",index,textures->items[index].handle);
             return 0;
         }
         mcc_loading_update(MCC_LOADING_BITMAPS, index + 1, textures->count);
     }
-    error(_error_silent,"mcc bitmaps: %lu textures converted to %lu bytes",textures->count,textures->end);
+    error(_error_silent,"mcc bitmaps: %u textures converted to %u bytes",textures->count,textures->end);
     return 1;
 }
 
-int mcc_bitmaps_read(struct mcc_runtime *runtime,long tag,uint32_t offset,uint32_t bytes,void *out)
+int mcc_bitmaps_read(struct mcc_runtime *runtime,int32_t tag,uint32_t offset,uint32_t bytes,void *out)
 {
     struct mcc_textures *textures=runtime->bitmaps;
     uint32_t index;
@@ -759,7 +759,7 @@ static int mcc_texture_owns(struct mcc_texture const *texture,struct bitmap_data
 {
     return texture->pixels && (uint32_t)bitmap->tag_index==texture->handle &&
         (uint32_t)bitmap->pixels_offset==texture->offset && (uint32_t)bitmap->pixels_size==texture->size &&
-        bitmap_verify(bitmap,FALSE) && rasterizer_xbox_bitmap_get_pixel_data_size(bitmap)<=(long)texture->size;
+        bitmap_verify(bitmap,FALSE) && rasterizer_xbox_bitmap_get_pixel_data_size(bitmap)<=(int32_t)texture->size;
 }
 
 int mcc_bitmaps_valid(struct mcc_runtime *runtime,struct bitmap_data *bitmap)
@@ -789,7 +789,7 @@ static struct {
 int mcc_bitmaps_group_valid(struct mcc_runtime *runtime,void *address)
 {
     struct bitmap_group *group=address;
-    long i;
+    int32_t i;
     if (group->pixel_data.file_offset!=0) return 0;
     for (i=0;i<group->bitmaps.count;i++)
         if (!mcc_bitmaps_valid(runtime,(struct bitmap_data *)xbox_pointer(group->bitmaps.address)+i)) return 0;
@@ -798,7 +798,7 @@ int mcc_bitmaps_group_valid(struct mcc_runtime *runtime,void *address)
         if (sequence->first_bitmap_index<0 || sequence->bitmap_count<0 ||
             sequence->first_bitmap_index>group->bitmaps.count ||
             sequence->bitmap_count>group->bitmaps.count-sequence->first_bitmap_index) {
-            error(_error_silent,"mcc bitmap: sequence %ld outside converted bitmap group; disabled",i);
+            error(_error_silent,"mcc bitmap: sequence %d outside converted bitmap group; disabled",i);
             sequence->first_bitmap_index=sequence->bitmap_count=0;
         }
     }
@@ -883,12 +883,12 @@ void mcc_bitmaps_prepare_gpu(struct mcc_runtime *runtime)
 #ifndef HALO_GL_ES
     struct mcc_textures *textures=runtime ? runtime->bitmaps : NULL;
     struct mcc_texture **ordered;
-    long megabytes=config_integer("display.mcc_texture_prepare_mb");
-    unsigned long budget,spent=0,prepared=0;
+    int32_t megabytes=config_integer("display.mcc_texture_prepare_mb");
+    uint32_t budget,spent=0,prepared=0;
     uint32_t index,count=0;
     if (!textures || megabytes<=0 || config_boolean("debug.null_renderer") || mcc_bitmaps_server()) return;
     if (megabytes>512) megabytes=512;
-    budget=(unsigned long)megabytes*1024*1024;
+    budget=(uint32_t)megabytes*1024*1024;
     if (textures->count>SIZE_MAX/sizeof(*ordered)) return;
     ordered=malloc(textures->count*sizeof(*ordered));
     if (!ordered) return;
@@ -898,7 +898,7 @@ void mcc_bitmaps_prepare_gpu(struct mcc_runtime *runtime)
     }
     qsort(ordered,count,sizeof(*ordered),mcc_bitmap_prepare_order);
     for (index=0;index<count && budget-spent>=256*1024;index++) {
-        unsigned long charge;
+        uint32_t charge;
         if (!mcc_texture_cache_get(ordered[index]->bitmap,TRUE)) continue;
         charge=mcc_texture_bridge_prepare(ordered[index]->bitmap,budget-spent);
         spent+=charge;
@@ -906,7 +906,7 @@ void mcc_bitmaps_prepare_gpu(struct mcc_runtime *runtime)
         mcc_loading_pulse();
     }
     free(ordered);
-    error(_error_silent,"mcc textures: prepared %lu large textures (%lu KiB estimated GPU storage)",prepared,spent/1024);
+    error(_error_silent,"mcc textures: prepared %u large textures (%u KiB estimated GPU storage)",prepared,spent/1024);
 #else
     (void)runtime;
 #endif

@@ -274,7 +274,7 @@ boolean actor_type_get_swarm(
 }
 
 void actor_type_initialize(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_type_definition *actor_type_definition = actor_type_definition_get(actor_get(actor_index)->meta.type);
 
@@ -285,7 +285,7 @@ void actor_type_initialize(
 }
 
 void actor_type_decide_action(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_type_definition *actor_type_definition = actor_type_definition_get(actor_get(actor_index)->meta.type);
 
@@ -338,7 +338,7 @@ void actor_type_decide_action(
 }
 
 void actor_type_swarm_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_type_definition *actor_type_definition = actor_type_definition_get(actor_get(actor_index)->meta.type);
 
@@ -350,8 +350,8 @@ void actor_type_swarm_control(
 }
 
 void actor_type_swarm_aim_jump(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	real jump_magnitude,
 	real_vector3d *jump_velocity)
 {

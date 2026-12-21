@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __EVENT_MANAGER_H
 #define __EVENT_MANAGER_H
+#include <stdint.h>
 #pragma once
 
 #include "math/integer_math.h"
@@ -28,7 +29,7 @@ struct event_record
 			byte index;
 			byte value;
 		} button;
-		long value;
+		int32_t value;
 	} data;
 };
 
@@ -47,7 +48,7 @@ boolean get_next_event(
 	struct event_record *event,
 	short local_player_index);
 
-unsigned long event_manager_time_of_last_event(
+uint32_t event_manager_time_of_last_event(
 	void);
 
 void event_manager_flush(

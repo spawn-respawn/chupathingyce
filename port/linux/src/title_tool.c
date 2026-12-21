@@ -71,12 +71,12 @@ OUTLIER is left out */
 
 struct instance
 {
-	long title;
+	int32_t title;
 	int character;
 	/* where the letter starts and its baseline, and its move */
 	float x, y, dx, dy;
 	/* its samples: where (texel centers), what they cover, whether used */
-	long count;
+	int32_t count;
 	float *px, *py, *value;
 	unsigned char *keep;
 };
@@ -97,24 +97,24 @@ struct picture
 	float *coverage;
 	float color[3], opacity, baseline;
 	/* its letters: instances first .. first + letters */
-	long first, letters;
+	int32_t first, letters;
 };
 
 struct title_tool
 {
-	long count;
+	int32_t count;
 	struct picture *pictures;
 	struct instance *instances;
-	long instance_count;
+	int32_t instance_count;
 	struct shape shapes[256];
 };
 
 /* ---------- reading the map */
 
-static unsigned long u32(const unsigned char *bytes)
+static uint32_t u32(const unsigned char *bytes)
 {
-	return (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) | ((unsigned long)bytes[2] << 16) |
-		((unsigned long)bytes[3] << 24);
+	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
 }
 
 static unsigned int u16(const unsigned char *bytes)
@@ -124,18 +124,18 @@ static unsigned int u16(const unsigned char *bytes)
 
 /* the map's file, inflated (its 2 KB header stays as it is); NULL if it is
 not an Xbox map */
-static unsigned char *map_read(const char *path, unsigned long *size)
+static unsigned char *map_read(const char *path, uint32_t *size)
 {
 	FILE *file = fopen(path, "rb");
 	unsigned char *raw = NULL, *data = NULL;
-	long length;
-	unsigned long total;
+	int32_t length;
+	uint32_t total;
 	struct content_map_info map;
 	z_stream stream;
 
 	if (!file)
 		return NULL;
-	if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0x800 || (unsigned long)length > MAXIMUM_MAP_SIZE ||
+	if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0x800 || (uint32_t)length > MAXIMUM_MAP_SIZE ||
 		fseek(file, 0, SEEK_SET))
 	{
 		fclose(file);
@@ -187,8 +187,8 @@ static unsigned char *map_read(const char *path, unsigned long *size)
 }
 
 /* the tag data at a tag address, with size bytes there; NULL if outside */
-static const unsigned char *tag_read(const unsigned char *tags, unsigned long tags_size, unsigned long address,
-	unsigned long size)
+static const unsigned char *tag_read(const unsigned char *tags, uint32_t tags_size, uint32_t address,
+	uint32_t size)
 {
 	if (address < TAG_BASE || address - TAG_BASE > tags_size || size > tags_size - (address - TAG_BASE))
 		return NULL;
@@ -197,10 +197,10 @@ static const unsigned char *tag_read(const unsigned char *tags, unsigned long ta
 
 /* the first mip level of bitmap index of the bitmap group tag name (DXT3
 or DXT5), its size and format; NULL if the map has none */
-static const unsigned char *bitmap_find(const unsigned char *data, unsigned long size, const char *name, int index,
+static const unsigned char *bitmap_find(const unsigned char *data, uint32_t size, const char *name, int index,
 	int *width, int *height, int *format)
 {
-	unsigned long tags_offset = u32(data + 0x10), tags_size = u32(data + 0x14), instances, count, tag;
+	uint32_t tags_offset = u32(data + 0x10), tags_size = u32(data + 0x14), instances, count, tag;
 	const unsigned char *tags, *entry;
 
 	if (tags_offset > size || tags_size > size - tags_offset || tags_size < 0x10)
@@ -211,7 +211,7 @@ static const unsigned char *bitmap_find(const unsigned char *data, unsigned long
 	for (tag = 0; tag < count; tag++)
 	{
 		const unsigned char *tag_name, *header, *bitmap;
-		unsigned long name_length = strlen(name) + 1, offset, pixels_size;
+		uint32_t name_length = strlen(name) + 1, offset, pixels_size;
 
 		entry = tag_read(tags, tags_size, instances + tag * 0x20, 0x20);
 		if (!entry)
@@ -222,9 +222,9 @@ static const unsigned char *bitmap_find(const unsigned char *data, unsigned long
 		if (!tag_name || memcmp(tag_name, name, name_length))
 			continue;
 		header = tag_read(tags, tags_size, u32(entry + 0x14), 0x6C);
-		if (!header || index < 0 || (unsigned long)index >= u32(header + 0x60))
+		if (!header || index < 0 || (uint32_t)index >= u32(header + 0x60))
 			return NULL;
-		bitmap = tag_read(tags, tags_size, u32(header + 0x64) + (unsigned long)index * 0x30, 0x30);
+		bitmap = tag_read(tags, tags_size, u32(header + 0x64) + (uint32_t)index * 0x30, 0x30);
 		if (!bitmap)
 			return NULL;
 		*width = (int)u16(bitmap + 4);
@@ -234,7 +234,7 @@ static const unsigned char *bitmap_find(const unsigned char *data, unsigned long
 		*format = (int)u16(bitmap + 0xC);
 		if ((*format != FORMAT_DXT3 && *format != FORMAT_DXT5) || *width < 4 || *height < 4 || *width > 2048 || *height > 2048 ||
 			(*width & 3) || (*height & 3) || offset > size ||
-			pixels_size < (unsigned long)*width * (unsigned long)*height || pixels_size > size - offset)
+			pixels_size < (uint32_t)*width * (uint32_t)*height || pixels_size > size - offset)
 			return NULL;
 		return data + offset;
 	}
@@ -256,7 +256,7 @@ static unsigned char *dxt_decode(const unsigned char *blocks, int width, int hei
 		{
 			const unsigned char *block = blocks + ((size_t)by * (size_t)(width / 4) + (size_t)bx) * 16;
 			unsigned int c0 = u16(block + 8), c1 = u16(block + 10);
-			unsigned long bits = u32(block + 12);
+			uint32_t bits = u32(block + 12);
 			int palette[4][3], alphas[8];
 			unsigned long long codes = 0;
 
@@ -319,7 +319,7 @@ static int compare_floats(const void *a, const void *b)
 }
 
 /* the median of count values (which it sorts), as NumPy's */
-static float median(float *values, long count)
+static float median(float *values, int32_t count)
 {
 	if (count <= 0)
 		return 0;
@@ -351,7 +351,7 @@ static void morphology(const unsigned char *mask, unsigned char *out, int width,
 static int picture_read(struct picture *picture)
 {
 	int width = picture->width, height = picture->height, x, y, c;
-	long texels = (long)width * height, i, white = 0, dark = 0, solid_count = 0, count;
+	int32_t texels = (int32_t)width * height, i, white = 0, dark = 0, solid_count = 0, count;
 	const unsigned char *rgba = picture->texels;
 	unsigned char *eroded = malloc((size_t)texels), *solid;
 	float *values = malloc((size_t)texels * sizeof(float)), maximum_alpha = 0;
@@ -605,7 +605,7 @@ static float field_cubic(const float *field, float gx, float gy)
 
 /* where sample s of an instance falls in its shape's grid (moved by its
 move and (mx, my) more) */
-static void sample_position(const struct instance *instance, long s, float mx, float my, float *gx, float *gy)
+static void sample_position(const struct instance *instance, int32_t s, float mx, float my, float *gx, float *gy)
 {
 	*gx = (instance->px[s] - instance->x - instance->dx - mx - LEFT) * GRID;
 	*gy = (instance->py[s] - instance->y - instance->dy - my - TOP) * GRID;
@@ -616,7 +616,7 @@ static void shape_build(struct title_tool *tool, int character, const float *ker
 {
 	float *field = tool->shapes[character].field;
 	float *weight = calloc(FIELD_WIDTH * FIELD_HEIGHT, sizeof(float));
-	long i, s;
+	int32_t i, s;
 
 	if (!weight)
 		return;
@@ -667,7 +667,7 @@ static void instance_register(struct instance *instance, const float *field)
 {
 	float best = -1, best_x = 0, best_y = 0;
 	int mx, my;
-	long s;
+	int32_t s;
 
 	for (my = -MOVE_Y; my <= MOVE_Y; my++)
 	{
@@ -697,7 +697,7 @@ static void instance_register(struct instance *instance, const float *field)
 
 /* an instance's shape at sample s of another instance (or its own) */
 static float instance_cover(const struct title_tool *tool, const struct instance *shape_of,
-	const struct instance *at, long s)
+	const struct instance *at, int32_t s)
 {
 	float gx = (at->px[s] - shape_of->x - shape_of->dx - LEFT) * GRID - 0.5f;
 	float gy = (at->py[s] - shape_of->y - shape_of->dy - TOP) * GRID - 0.5f;
@@ -709,7 +709,7 @@ static int shapes_build(struct title_tool *tool)
 {
 	int radius, character, counts[256] = { 0 };
 	float *kernel = gaussian_kernel(SMOOTHING * GRID, &radius);
-	long i, s;
+	int32_t i, s;
 
 	if (!kernel)
 		return 0;
@@ -748,7 +748,7 @@ static int shapes_build(struct title_tool *tool)
 
 			for (side = -1; side <= 1; side += 2)
 			{
-				long other = i + side;
+				int32_t other = i + side;
 
 				if (other >= 0 && other < tool->instance_count && tool->instances[other].title == instance->title)
 				{
@@ -791,11 +791,11 @@ static int shapes_build(struct title_tool *tool)
 
 /* ---------- the tool */
 
-static int instances_add(struct title_tool *tool, long title, const struct title_tool_title *entry)
+static int instances_add(struct title_tool *tool, int32_t title, const struct title_tool_title *entry)
 {
 	struct picture *picture = &tool->pictures[title];
 	const char *text = entry->text;
-	long letters = 0, k, length = (long)strlen(text);
+	int32_t letters = 0, k, length = (int32_t)strlen(text);
 	struct instance *grown;
 
 	for (k = 0; k < length; k++)
@@ -813,7 +813,7 @@ static int instances_add(struct title_tool *tool, long title, const struct title
 		float high = k + 1 < letters ? entry->lefts[k + 1] - 0.25f : x + 40;
 		int row0 = (int)picture->baseline + TOP, column0 = (int)floorf(low), column1 = (int)ceilf(high);
 		int row, column, character = 0;
-		long letter = -1, at;
+		int32_t letter = -1, at;
 
 		for (at = 0; at < length; at++)
 		{
@@ -854,12 +854,12 @@ static int instances_add(struct title_tool *tool, long title, const struct title
 	return 1;
 }
 
-struct title_tool *title_tool_new(const char *path, const struct title_tool_title *titles, long count)
+struct title_tool *title_tool_new(const char *path, const struct title_tool_title *titles, int32_t count)
 {
-	unsigned long size = 0;
+	uint32_t size = 0;
 	unsigned char *data = map_read(path, &size);
 	struct title_tool *tool;
-	long index, found = 0;
+	int32_t index, found = 0;
 
 	if (!data)
 		return NULL;
@@ -898,7 +898,7 @@ struct title_tool *title_tool_new(const char *path, const struct title_tool_titl
 	return tool;
 }
 
-int title_tool_has(const struct title_tool *tool, long index)
+int title_tool_has(const struct title_tool *tool, int32_t index)
 {
 	return tool && index >= 0 && index < tool->count && tool->pictures[index].present;
 }
@@ -928,7 +928,7 @@ static float *enlarge(const float *image, int width, int height, int scale)
 	float *across = malloc((size_t)out_width * (size_t)height * 4 * sizeof(float));
 	float *result = malloc((size_t)out_width * (size_t)out_height * 4 * sizeof(float));
 	float *kernel = gaussian_kernel(PLATE_SMOOTHING, &radius);
-	long i;
+	int32_t i;
 
 	if (!premultiplied || !across || !result || !kernel)
 	{
@@ -938,7 +938,7 @@ static float *enlarge(const float *image, int width, int height, int scale)
 		free(kernel);
 		return NULL;
 	}
-	for (i = 0; i < (long)width * height; i++)
+	for (i = 0; i < (int32_t)width * height; i++)
 	{
 		float alpha = image[i * 4 + 3] / 255;
 
@@ -1010,7 +1010,7 @@ nearest texels not in it, then softened (tools/title_assets.py's fill_in) */
 static float *plate(const struct picture *picture)
 {
 	int width = picture->width, height = picture->height, x, y, c, r;
-	long texels = (long)width * height, i;
+	int32_t texels = (int32_t)width * height, i;
 	unsigned char *edge = malloc((size_t)texels);
 	float *filled = malloc((size_t)texels * 4 * sizeof(float)), *result = malloc((size_t)texels * 4 * sizeof(float));
 
@@ -1028,13 +1028,13 @@ static float *plate(const struct picture *picture)
 	{
 		for (x = 0; x < width; x++)
 		{
-			long best = -1, best_distance = 0;
+			int32_t best = -1, best_distance = 0;
 
 			if (!edge[y * width + x])
 				continue;
 			/* (the nearest texel not in it: searched in growing squares,
 			then the one found checked against the rest of its circle) */
-			for (r = 1; r < 64 && (best < 0 || (long)(r - 1) * (r - 1) <= best_distance); r++)
+			for (r = 1; r < 64 && (best < 0 || (int32_t)(r - 1) * (r - 1) <= best_distance); r++)
 			{
 				int dx, dy;
 
@@ -1043,21 +1043,21 @@ static float *plate(const struct picture *picture)
 					for (dx = -r; dx <= r; dx++)
 					{
 						int sx = x + dx, sy = y + dy;
-						long distance = (long)dx * dx + (long)dy * dy;
+						int32_t distance = (int32_t)dx * dx + (int32_t)dy * dy;
 
 						if ((dx != -r && dx != r && dy != -r && dy != r) || sx < 0 || sy < 0 || sx >= width ||
 							sy >= height || edge[sy * width + sx])
 							continue;
 						if (best < 0 || distance < best_distance)
 						{
-							best = (long)sy * width + sx;
+							best = (int32_t)sy * width + sx;
 							best_distance = distance;
 						}
 					}
 				}
 			}
 			for (c = 0; c < 4; c++)
-				filled[((long)y * width + x) * 4 + c] = best >= 0 ? picture->texels[best * 4 + c] : 0;
+				filled[((int32_t)y * width + x) * 4 + c] = best >= 0 ? picture->texels[best * 4 + c] : 0;
 		}
 	}
 	for (y = 0; y < height; y++)
@@ -1078,10 +1078,10 @@ static float *plate(const struct picture *picture)
 						int sx = x + dx < 0 ? 0 : x + dx >= width ? width - 1 : x + dx;
 						int sy = y + dy < 0 ? 0 : y + dy >= height ? height - 1 : y + dy;
 
-						sum += filled[((long)sy * width + sx) * 4 + c];
+						sum += filled[((int32_t)sy * width + sx) * 4 + c];
 					}
 				}
-				result[((long)y * width + x) * 4 + c] = sum / 9;
+				result[((int32_t)y * width + x) * 4 + c] = sum / 9;
 			}
 		}
 	}
@@ -1096,7 +1096,7 @@ static float *letters_draw(const struct title_tool *tool, const struct picture *
 {
 	int scale = picture->scale, out_width = picture->width * scale, out_height = picture->height * scale;
 	float *coverage = calloc((size_t)out_width * (size_t)out_height, sizeof(float));
-	long k;
+	int32_t k;
 
 	if (!coverage)
 		return NULL;
@@ -1186,19 +1186,19 @@ static void bleed(unsigned char *rgba, int width, int height)
 	}
 }
 
-unsigned char *title_tool_render(const struct title_tool *tool, long index, unsigned long *width,
-	unsigned long *height)
+unsigned char *title_tool_render(const struct title_tool *tool, int32_t index, uint32_t *width,
+	uint32_t *height)
 {
 	const struct picture *picture;
 	float *background, *base, *letters;
 	unsigned char *result;
-	long pixels, i;
+	int32_t pixels, i;
 	int c;
 
 	if (!title_tool_has(tool, index))
 		return NULL;
 	picture = &tool->pictures[index];
-	pixels = (long)picture->width * picture->scale * picture->height * picture->scale;
+	pixels = (int32_t)picture->width * picture->scale * picture->height * picture->scale;
 	base = plate(picture);
 	background = base ? enlarge(base, picture->width, picture->height, picture->scale) : NULL;
 	free(base);
@@ -1227,14 +1227,14 @@ unsigned char *title_tool_render(const struct title_tool *tool, long index, unsi
 	free(background);
 	free(letters);
 	bleed(result, picture->width * picture->scale, picture->height * picture->scale);
-	*width = (unsigned long)(picture->width * picture->scale);
-	*height = (unsigned long)(picture->height * picture->scale);
+	*width = (uint32_t)(picture->width * picture->scale);
+	*height = (uint32_t)(picture->height * picture->scale);
 	return result;
 }
 
 void title_tool_free(struct title_tool *tool)
 {
-	long i;
+	int32_t i;
 
 	if (!tool)
 		return;

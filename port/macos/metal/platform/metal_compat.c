@@ -6,13 +6,13 @@
 #include <time.h>
 
 int platform_renderer_metal(void) { return 1; }
-void render_interpolation_next_frame_due(unsigned long microseconds) { (void)microseconds; }
+void render_interpolation_next_frame_due(uint32_t microseconds) { (void)microseconds; }
 double halo_frame_trace_milliseconds(void) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     return (double)now.tv_sec * 1000.0 + (double)now.tv_nsec / 1000000.0;
 }
-void halo_model_counts_take(unsigned long drawn[5], unsigned long *culled) {
+void halo_model_counts_take(uint32_t drawn[5], uint32_t *culled) {
     int index;
     for (index = 0; index < 5; index++) drawn[index] = 0;
     *culled = 0;

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __COLLISIONS_H
 #define __COLLISIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -98,12 +99,12 @@ struct collision_result
 	real_plane3d plane;
 	short material_type;
 	word material_type_pad;
-	long object_index;
+	int32_t object_index;
 	short region_index;
 	short node_index;
 	short bsp_index;
-	long surface_index;
-	long plane_designator;
+	int32_t surface_index;
+	int32_t plane_designator;
 	byte flags;
 	byte breakable_surface_index;
 	short material_index;
@@ -122,32 +123,32 @@ typedef char collision_result_material_type_offset_assert[
 
 /* ---------- prototypes/COLLISIONS.C */
 
-long collision_model_get_material_type(
+int32_t collision_model_get_material_type(
 	struct collision_model const *model,
 	short material_index);
 boolean collision_test_point(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
-	long ignore_object_index);
+	int32_t ignore_object_index);
 boolean collision_test_pill(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision);
 boolean collision_test_pill_new(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision);
 boolean collision_test_vector(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision);
 #ifdef HALO_CONSOLE_COLLISION_CACHES
 /* port: the point physics' test, its particle or contrail point named by the
@@ -162,36 +163,36 @@ boolean collision_test_vector_keyed(
 /* port: whether collision_test_vector would hit anything (the sound
 obstruction rays), answered as soon as that is known (collisions.c) */
 boolean collision_test_vector_obstructed(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index);
+	int32_t ignore_object_index);
 #endif
 boolean collision_fix_pill(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *old_position,
 	real distance,
 	real height,
 	real width,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	real_point3d *new_position);
 short collision_move_pill(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *position,
 	real_vector3d const *velocity,
 	real height,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	real_point3d *clipped_position,
 	real_vector3d *clipped_velocity,
 	short maximum_collision_count,
 	struct collision_plane *collisions);
 short collision_move_sphere(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *position,
 	real_vector3d const *velocity,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	real_point3d *clipped_position,
 	real_vector3d *clipped_velocity,
 	short maximum_collision_count,
@@ -202,17 +203,17 @@ short collision_move_sphere(
 
 #ifdef COLLISIONS_EXTERNAL_COLLISION_TEST_LINE
 boolean collision_test_line(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point0,
 	real_point3d const *point1,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision);
 #else
 __inline boolean collision_test_line(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point0,
 	real_point3d const *point1,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision)
 {
 	real_vector3d vector;

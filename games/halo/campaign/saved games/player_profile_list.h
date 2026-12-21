@@ -7,6 +7,7 @@ dependency, so it builds alone.
 
 #ifndef __PLAYER_PROFILE_LIST_H
 #define __PLAYER_PROFILE_LIST_H
+#include <stdint.h>
 
 /* (saved_game_files.h's _saved_game_file_index_read_only_bit and
 _saved_game_file_index_valid_bit) */
@@ -16,9 +17,9 @@ _saved_game_file_index_valid_bit) */
 /* whether the list's entry is one of the built-in profiles (Default,
 Inverted): read only, and with no name of their own */
 static int player_profile_list_built_in(
-	long profile_index)
+	int32_t profile_index)
 {
-	unsigned long bits = (unsigned long)profile_index;
+	uint32_t bits = (uint32_t)profile_index;
 
 	return profile_index != -1 &&
 		(bits & (1UL << PLAYER_PROFILE_LIST_VALID_BIT)) != 0 &&
@@ -31,9 +32,9 @@ until a game is played with it), the first of the player's own instead of
 a built-in one, whose empty name multiplayer refuses (player_name_valid).
 -1 leaves the list where it is */
 static short player_profile_list_start(
-	long const *profile_indices,
+	int32_t const *profile_indices,
 	short count,
-	long last_used_profile_index)
+	int32_t last_used_profile_index)
 {
 	short index;
 
@@ -47,10 +48,10 @@ static short player_profile_list_start(
 	}
 	for (index = 0; index < count; index++)
 	{
-		long profile_index = profile_indices[index];
+		int32_t profile_index = profile_indices[index];
 
 		if (profile_index != -1 &&
-			((unsigned long)profile_index & (1UL << PLAYER_PROFILE_LIST_VALID_BIT)) != 0 &&
+			((uint32_t)profile_index & (1UL << PLAYER_PROFILE_LIST_VALID_BIT)) != 0 &&
 			!player_profile_list_built_in(profile_index))
 		{
 			return index;

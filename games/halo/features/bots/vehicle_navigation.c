@@ -68,8 +68,8 @@ one, so that looking ahead never cuts a corner the route turns */
 struct vehicle_driver
 {
 	short bot_number; /* 0: a free slot */
-	long vehicle_index;
-	long polled; /* the tick it was last asked after */
+	int32_t vehicle_index;
+	int32_t polled; /* the tick it was last asked after */
 	uint64_t token;
 	boolean searching;
 	boolean following;
@@ -77,14 +77,14 @@ struct vehicle_driver
 	struct sn_point goal;
 	struct sn_route route;
 	uint32_t waypoint;
-	long search_tick;
-	long progress_tick;
+	int32_t search_tick;
+	int32_t progress_tick;
 	struct sn_point progress_position;
 	short stalls;
 	short reverses;
-	long reverse_until;
+	int32_t reverse_until;
 	uint32_t deadline_waypoint;
-	long waypoint_deadline;
+	int32_t waypoint_deadline;
 };
 
 /* ---------- globals */
@@ -157,7 +157,7 @@ static bool vehicle_nav_search_clear(void *context, uint32_t client, uint64_t to
 	struct sn_point a, uint32_t ap, struct sn_point b, uint32_t bp)
 {
 	struct unit_datum *vehicle;
-	long vehicle_index;
+	int32_t vehicle_index;
 
 	(void)context;
 	if (client >= VEHICLE_NAVIGATION_DRIVERS_MAX || token != vehicle_drivers[client].token)
@@ -205,7 +205,7 @@ static enum bot_navigation_result vehicle_nav_search(struct vehicle_driver *driv
 	struct sn_jobs_request request;
 	struct sn_jobs_diagnostics diagnostics;
 	enum sn_status status;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (driver->searching && !sn_jobs_active(&vehicle_jobs, client, driver->token))
 		driver->searching = FALSE; /* (dropped by a reset: ask again) */
@@ -239,10 +239,10 @@ static enum bot_navigation_result vehicle_nav_search(struct vehicle_driver *driv
 	if (status != SN_FOUND || driver->route.count == 0)
 	{
 		platform_log("bots: bot %d vehicle search failed: %s start (%.1f %.1f %.1f) goal (%.1f %.1f %.1f) "
-			"rejected-edges %lu", driver->bot_number, sn_status_name(status),
+			"rejected-edges %u", driver->bot_number, sn_status_name(status),
 			diagnostics.start_point.x, diagnostics.start_point.y, diagnostics.start_point.z,
 			diagnostics.goal_point.x, diagnostics.goal_point.y, diagnostics.goal_point.z,
-			(unsigned long)diagnostics.rejected_edges);
+			(uint32_t)diagnostics.rejected_edges);
 		vehicle_nav_reset_path(driver, client);
 		return BOT_NAVIGATION_FAILED;
 	}
@@ -253,10 +253,10 @@ static enum bot_navigation_result vehicle_nav_search(struct vehicle_driver *driv
 	driver->stalls = 0;
 	driver->reverses = 0;
 	driver->waypoint_deadline = NONE;
-	platform_log("bots: bot %d vehicle route goal (%.1f %.1f %.1f) waypoints %lu search %ld ticks",
+	platform_log("bots: bot %d vehicle route goal (%.1f %.1f %.1f) waypoints %u search %d ticks",
 		driver->bot_number, driver->route.points[driver->route.count - 1].x,
 		driver->route.points[driver->route.count - 1].y, driver->route.points[driver->route.count - 1].z,
-		(unsigned long)driver->route.count, now - driver->search_tick);
+		(uint32_t)driver->route.count, now - driver->search_tick);
 	return BOT_NAVIGATION_MOVING;
 }
 
@@ -268,8 +268,8 @@ static enum bot_navigation_result vehicle_nav_stuck(struct vehicle_driver *drive
 
 	if (polygon != SN_NONE)
 		navigation_world_vehicle_block(polygon);
-	platform_log("bots: bot %d vehicle route blocked at polygon %ld (%s); choosing again",
-		driver->bot_number, polygon == SN_NONE ? -1L : (long)polygon, reason);
+	platform_log("bots: bot %d vehicle route blocked at polygon %d (%s); choosing again",
+		driver->bot_number, polygon == SN_NONE ? -1L : (int32_t)polygon, reason);
 	vehicle_nav_reset_path(driver, client);
 	return BOT_NAVIGATION_FAILED;
 }
@@ -281,12 +281,12 @@ static enum bot_navigation_result vehicle_nav_follow(struct vehicle_driver *driv
 	struct vehicle_steer_input input;
 	float half_width;
 	float half_length = 1.f;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	uint32_t index;
 	uint32_t polygon;
 	struct sn_point ground;
 	struct sn_point target;
-	long vehicle_index = driver->vehicle_index;
+	int32_t vehicle_index = driver->vehicle_index;
 
 	if (!sn_route_current(&driver->route, resource, 0))
 	{
@@ -334,7 +334,7 @@ static enum bot_navigation_result vehicle_nav_follow(struct vehicle_driver *driv
 	if (driver->waypoint_deadline == NONE || driver->deadline_waypoint != driver->waypoint)
 	{
 		driver->deadline_waypoint = driver->waypoint;
-		driver->waypoint_deadline = now + (long)((VEHICLE_NAVIGATION_WAYPOINT_SECONDS +
+		driver->waypoint_deadline = now + (int32_t)((VEHICLE_NAVIGATION_WAYPOINT_SECONDS +
 			VEHICLE_NAVIGATION_SECONDS_PER_UNIT * vehicle_nav_horizontal(origin,
 			driver->route.points[driver->waypoint])) * TICKS_PER_SECOND);
 	}
@@ -397,7 +397,7 @@ void vehicle_navigation_reset_all(void)
 void vehicle_navigation_update(void)
 {
 	struct sn_resource const *resource = navigation_world_vehicle_resource();
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	uint32_t client;
 
 	/* (VEHICLE_NAVIGATION_DRIVERS_MAX slots) a slot nobody asked after last
@@ -435,7 +435,7 @@ uint32_t vehicle_navigation_component(struct sn_point point)
 
 enum bot_navigation_result vehicle_navigation_drive(
 	short bot_number,
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct sn_point goal,
 	real arrival_distance,
 	boolean check_goal_segment,
@@ -446,7 +446,7 @@ enum bot_navigation_result vehicle_navigation_drive(
 	struct vehicle_driver *driver;
 	struct sn_point origin;
 	short slot;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!command)
 		return BOT_NAVIGATION_FAILED;

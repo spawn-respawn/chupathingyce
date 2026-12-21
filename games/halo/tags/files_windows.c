@@ -144,7 +144,7 @@ enum
 
 struct find_files_state
 {
-	unsigned long flags;
+	uint32_t flags;
 	short depth;
 	short location;
 	char path[MAXIMUM_FILENAME_LENGTH+1];
@@ -194,7 +194,7 @@ boolean file_location_is_valid(
 	return TRUE;
 }
 
-long file_compare_last_modification_dates(
+int32_t file_compare_last_modification_dates(
 	struct file_last_modification_date const *date0,
 	struct file_last_modification_date const *date1)
 {
@@ -202,7 +202,7 @@ long file_compare_last_modification_dates(
 }
 
 void find_files_start(
-	unsigned long flags,
+	uint32_t flags,
 	struct file_reference const *directory)
 {
 	struct file_reference_info const *info;
@@ -477,11 +477,11 @@ boolean file_rename(
 
 boolean file_open(
 	struct file_reference *file,
-	unsigned long flags)
+	uint32_t flags)
 {
 	struct file_reference_info *info = file_reference_get_info(file);
 	char full_path[MAXIMUM_FILENAME_LENGTH+1] = "";
-	unsigned long desired_access = 0;
+	uint32_t desired_access = 0;
 	void *file_handle;
 	boolean result = FALSE;
 
@@ -512,7 +512,7 @@ boolean file_open(
 		info->file_handle = file_handle;
 		result = TRUE;
 		if (TEST_FLAG(flags, _permission_append_bit) &&
-			SetFilePointer(file_handle, 0, NULL, FILE_END) == (unsigned long)NONE)
+			SetFilePointer(file_handle, 0, NULL, FILE_END) == (uint32_t)NONE)
 		{
 			CloseHandle(info->file_handle);
 			info->file_handle = NULL;
@@ -555,7 +555,7 @@ boolean file_get_last_modification_date(
 
 boolean file_get_size(
 	struct file_reference const *file,
-	unsigned long *size)
+	uint32_t *size)
 {
 	struct file_reference_info const *info =
 		file_reference_get_const_info(file);
@@ -626,7 +626,7 @@ boolean find_files_next(
 			if (csstrcmp(find_files_globals.data.cFileName, ".") &&
 				csstrcmp(find_files_globals.data.cFileName, ".."))
 			{
-				unsigned long flags = find_files_globals.flags;
+				uint32_t flags = find_files_globals.flags;
 
 				if (TEST_FLAG(flags, _find_files_enumerate_directories_bit))
 				{
@@ -705,7 +705,7 @@ boolean file_exists(
 	char full_path[MAXIMUM_FILENAME_LENGTH+1] = "";
 
 	file_location_get_full_path(info->location, info->path, full_path);
-	if (GetFileAttributesA(full_path) != (unsigned long)NONE)
+	if (GetFileAttributesA(full_path) != (uint32_t)NONE)
 	{
 		result = TRUE;
 	}
@@ -722,12 +722,12 @@ boolean file_read_only(
 {
 	char full_path[MAXIMUM_FILENAME_LENGTH+1];
 	struct file_reference_info *info = file_reference_get_info(file);
-	unsigned long attributes;
+	uint32_t attributes;
 	boolean read_only = FALSE;
 
 	file_location_get_full_path(info->location, info->path, full_path);
 	attributes = GetFileAttributesA(full_path);
-	if (attributes != (unsigned long)-1 && (attributes & FILE_ATTRIBUTE_READONLY) != 0)
+	if (attributes != (uint32_t)-1 && (attributes & FILE_ATTRIBUTE_READONLY) != 0)
 		read_only = TRUE;
 
 	return read_only;
@@ -756,14 +756,14 @@ boolean file_close(
 	return result;
 }
 
-unsigned long file_get_position(
+uint32_t file_get_position(
 	const struct file_reference *file)
 {
-	unsigned long position;
+	uint32_t position;
 	void *file_handle = file_reference_get_const_info(file)->file_handle;
 
 	position = SetFilePointer(file_handle, 0, NULL, FILE_CURRENT);
-	if (position == (unsigned long)NONE)
+	if (position == (uint32_t)NONE)
 	{
 		struct file_reference_info const *info =
 			file_reference_get_const_info(file);
@@ -778,13 +778,13 @@ unsigned long file_get_position(
 
 boolean file_set_position(
 	const struct file_reference *file,
-	unsigned long position)
+	uint32_t position)
 {
 	struct file_reference_info const *info =
 		file_reference_get_const_info(file);
 	boolean result;
 
-	result = SetFilePointer(info->file_handle, position, NULL, FILE_BEGIN) != (unsigned long)NONE;
+	result = SetFilePointer(info->file_handle, position, NULL, FILE_BEGIN) != (uint32_t)NONE;
 	if (!result)
 	{
 		struct file_reference_info const *error_info =
@@ -798,14 +798,14 @@ boolean file_set_position(
 	return result;
 }
 
-unsigned long file_get_eof(
+uint32_t file_get_eof(
 	const struct file_reference *file)
 {
-	unsigned long size;
+	uint32_t size;
 	void *file_handle = file_reference_get_const_info(file)->file_handle;
 
 	size = GetFileSize(file_handle, NULL);
-	if (size == (unsigned long)NONE)
+	if (size == (uint32_t)NONE)
 	{
 		struct file_reference_info const *info =
 			file_reference_get_const_info(file);
@@ -820,7 +820,7 @@ unsigned long file_get_eof(
 
 boolean file_set_eof(
 	const struct file_reference *file,
-	unsigned long position)
+	uint32_t position)
 {
 	struct file_reference_info const *info =
 		file_reference_get_const_info(file);
@@ -846,12 +846,12 @@ boolean file_set_eof(
 
 boolean file_read(
 	struct file_reference const *file,
-	unsigned long count,
+	uint32_t count,
 	void *buffer)
 {
 	struct file_reference_info const *info =
 		file_reference_get_const_info(file);
-	unsigned long bytes_read;
+	uint32_t bytes_read;
 	boolean result = FALSE;
 
 	match_assert(
@@ -881,12 +881,12 @@ boolean file_read(
 
 boolean file_write(
 	struct file_reference const *file,
-	unsigned long count,
+	uint32_t count,
 	void const *buffer)
 {
 	struct file_reference_info const *info =
 		file_reference_get_const_info(file);
-	unsigned long bytes_written;
+	uint32_t bytes_written;
 	boolean result = FALSE;
 
 	match_assert(
@@ -909,8 +909,8 @@ boolean file_write(
 
 boolean file_read_from_position(
 	struct file_reference const *file,
-	unsigned long position,
-	unsigned long count,
+	uint32_t position,
+	uint32_t count,
 	void *buffer)
 {
 	return file_set_position(file, position) && file_read(file, count, buffer);
@@ -918,8 +918,8 @@ boolean file_read_from_position(
 
 boolean file_write_to_position(
 	struct file_reference const *file,
-	unsigned long position,
-	unsigned long count,
+	uint32_t position,
+	uint32_t count,
 	void const *buffer)
 {
 	return file_set_position(file, position) && file_write(file, count, buffer);
@@ -933,7 +933,7 @@ static void file_error(
 {
 	struct file_reference_info const *info =
 		file_reference_get_const_info(file);
-	unsigned long error_code = GetLastError();
+	uint32_t error_code = GetLastError();
 
 	error(_error_silent, "%s('%s') error 0x%08x", function_name,
 		info->path, error_code);

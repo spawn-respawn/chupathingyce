@@ -9,6 +9,7 @@ Bring your own copy: none of its files ship.
 
 #ifndef SPV3_MODE_H
 #define SPV3_MODE_H
+#include <stdint.h>
 
 /* the pack id: maps_spv3, game.pack_menus = "spv3" */
 #define SPV3_MODE_PACK_ID "spv3"
@@ -46,11 +47,11 @@ boolean spv3_mode_own_ui_open(char const *map_name);
 /* a level SPV3's ui names with map_name (spv3a10) as this game names it
 (spv3a10@ce) into name: FALSE, the name said once in the log, unless it is
 a plain name of maps_spv3's .yelo levels */
-boolean spv3_mode_level_name(char const *file, char *name, long size);
+boolean spv3_mode_level_name(char const *file, char *name, int32_t size);
 
 /* the same, said nowhere: for a level's own scripts, which name the next
 level so too (map_name spv3a30 at the end of spv3a10) */
-boolean spv3_mode_level_find(char const *file, char *name, long size);
+boolean spv3_mode_level_find(char const *file, char *name, int32_t size);
 
 /* a change SPV3 mode made to what a map asks for (a camera point narrowed,
 camera_scripting.c; a grenade type passed over, units.c): counted and its

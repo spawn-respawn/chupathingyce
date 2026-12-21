@@ -533,8 +533,8 @@ static void rasterizer_screen_effect_set_texture_transforms(
 			(port/linux/game/render_interpolation.c): move the noise 30 times
 			a second, as the Xbox did once a frame, not every frame. */
 			{
-				unsigned long noise_seed =
-					(unsigned long)system_milliseconds() / (MILLISECONDS_PER_SECOND / TICKS_PER_SECOND) * 0x9E3779B1UL;
+				uint32_t noise_seed =
+					(uint32_t)system_milliseconds() / (MILLISECONDS_PER_SECOND / TICKS_PER_SECOND) * 0x9E3779B1UL;
 
 				noise_seed ^= noise_seed >> 16;
 				noise_seed *= 0x7FEB352DUL;
@@ -601,7 +601,7 @@ its last column and row into a margin beside the picture (the margin's
 pixels are that edge's own: the same pass, its texture coordinates held at
 the edge), and a read past the edge finds what the clamp would have given
 it. */
-void *xbox_memory_screen_effect_target(unsigned long *size);
+void *xbox_memory_screen_effect_target(uint32_t *size);
 
 static D3DTexture screen_effect_swizzled_texture;
 static D3DSurface *screen_effect_swizzled_surface = NULL;
@@ -620,7 +620,7 @@ static boolean rasterizer_screen_effect_swizzled_target(
 	void)
 {
 	void *memory;
-	unsigned long size;
+	uint32_t size;
 
 	if (screen_effect_swizzled_tried)
 		return screen_effect_swizzled_surface != NULL;
@@ -1346,8 +1346,8 @@ void _rasterizer_screen_effect(
 		short pixel_x1;
 		short pixel_y1;
 		real_rectangle2d vertex_bounds;
-		unsigned long light_enhancement_input;
-		unsigned long desaturation_input;
+		uint32_t light_enhancement_input;
+		uint32_t desaturation_input;
 
 		if (parameters->video_on)
 		{
@@ -1671,7 +1671,7 @@ void _rasterizer_screen_effect(
 				}
 				else if (pass == 1)
 				{
-					long video_overbright_scales[NUMBER_OF_RASTERIZER_SCREEN_EFFECT_VIDEO_OVERBRIGHT_MODES] =
+					int32_t video_overbright_scales[NUMBER_OF_RASTERIZER_SCREEN_EFFECT_VIDEO_OVERBRIGHT_MODES] =
 						{0x00, 0x10, 0x20};
 
 					pixel_shader.texture_modes = 0x00000421;
@@ -2161,8 +2161,8 @@ void _rasterizer_screen_flash(
 	real_argb_color flash_color;
 	pixel32 inverse_flash_pixel;
 	pixel32 flash_pixel;
-	unsigned long rgb_input;
-	unsigned long alpha_input;
+	uint32_t rgb_input;
+	uint32_t alpha_input;
 	short viewport_width;
 	short viewport_height;
 

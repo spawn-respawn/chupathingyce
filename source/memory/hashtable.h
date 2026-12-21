@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __HASHTABLE_H
 #define __HASHTABLE_H
+#include <stdint.h>
 #pragma once
 
 #include "math/real_math.h"
@@ -38,7 +39,7 @@ struct hashtable
 	void *user_data;
 	hashtable_hash_function hash_function;
 	hashtable_compare_function compare_function;
-	unsigned long *used_slots;
+	uint32_t *used_slots;
 	struct dynamic_array elements;
 };
 

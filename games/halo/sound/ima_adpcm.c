@@ -62,17 +62,17 @@ static struct bungie_ima_adpcm_header_byte_swap_data bungie_ima_adpcm_header_bs 
 
 /* ---------- public code */
 
-long compress_ima_adpcm_audio_data(
+int32_t compress_ima_adpcm_audio_data(
 	short *input_samples,
-	long input_sample_count,
+	int32_t input_sample_count,
 	byte *output_data,
-	long output_data_size)
+	int32_t output_data_size)
 {
-	long header_size = sizeof(struct bungie_ima_adpcm_header);
+	int32_t header_size = sizeof(struct bungie_ima_adpcm_header);
 	struct bungie_ima_adpcm_header *header;
 	int sample;
 	int step_size_index = 0;
-	long written = 0;
+	int32_t written = 0;
 
 	if (input_sample_count < 0)
 		return 0;
@@ -103,17 +103,17 @@ long compress_ima_adpcm_audio_data(
 }
 
 
-long decompress_ima_adpcm_audio_data(
+int32_t decompress_ima_adpcm_audio_data(
 	struct bungie_ima_adpcm_header const *input_header,
-	long input_data_size,
+	int32_t input_data_size,
 	short *output_samples,
-	long output_sample_count,
+	int32_t output_sample_count,
 	struct bungie_ima_adpcm_state *state)
 {
-	const long header_size = sizeof(*input_header);
+	const int32_t header_size = sizeof(*input_header);
 	const byte *input;
-	long sample_count;
-	long sample_index = 0;
+	int32_t sample_count;
+	int32_t sample_index = 0;
 	int sample;
 	int step_size_index = 0;
 
@@ -123,7 +123,7 @@ long decompress_ima_adpcm_audio_data(
 	if (sample_count < 0)
 		return 0;
 	if (!output_samples)
-		return sample_count <= LONG_MAX / (long)sizeof(short) ? sample_count * (long)sizeof(short) : 0;
+		return sample_count <= LONG_MAX / (int32_t)sizeof(short) ? sample_count * (int32_t)sizeof(short) : 0;
 
 	sample = input_header->initial_sample;
 	if (state && state->sample_count)

@@ -238,7 +238,7 @@ struct font_character
 	short bitmap_origin_y;
 	short hardware_character_index;
 	word pad;
-	long pixels_offset;
+	int32_t pixels_offset;
 };
 
 struct virtual_keyboard_globals
@@ -259,8 +259,8 @@ struct virtual_keyboard_globals
 	boolean first_key_replaces_buffer;
 	wchar_t *text_buffer;
 	wchar_t *cursor;
-	unsigned long time_of_last_event;
-	long caret_bitmap_index;
+	uint32_t time_of_last_event;
+	int32_t caret_bitmap_index;
 	wchar_t saved_text[MAXIMUM_VIRTUAL_KEYBOARD_SAVED_TEXT_LENGTH];
 };
 
@@ -370,7 +370,7 @@ static void virtual_keyboard_set_active(boolean active)
 boolean virtual_keyboard_initialize(
 	void)
 {
-	long keyboard_index;
+	int32_t keyboard_index;
 
 	virtual_keyboard_set_active(FALSE);
 	virtual_keyboard_globals.shift_active = FALSE;
@@ -686,7 +686,7 @@ footers draw theirs, right-aligned in these bounds: the keyboard's key cap,
 or the device's own button (port/linux/game/menu_tags.c). FALSE when the
 Xbox's picture is the prompt */
 boolean pc_menu_keyboard_prompt(
-	long which,
+	int32_t which,
 	short x0,
 	short y0,
 	short x1,
@@ -753,9 +753,9 @@ static boolean virtual_keyboard_background_prompts(
 	struct bitmap_data *bitmap)
 {
 	/* (looked up each time: ui.map is loaded again after a game) */
-	long background_tag = tag_loaded(BITMAP_GROUP_TAG, "ui\\bkd_virtual_keyboard");
+	int32_t background_tag = tag_loaded(BITMAP_GROUP_TAG, "ui\\bkd_virtual_keyboard");
 	short x = 0;
-	long which;
+	int32_t which;
 
 	if (background_tag == NONE || virtual_keyboard_globals.keyboard->background_bitmap_tag.index != background_tag ||
 		bitmap->width < 640 || bitmap->height < 480 ||
@@ -980,13 +980,13 @@ static void virtual_keyboard_render_internal(
 	{
 		struct virtual_keyboard_key *keys = xbox_pointer(virtual_keyboard_globals.keyboard->keys.address);
 		wchar_t string[24] = {0};
-		long key_index;
+		int32_t key_index;
 
 		for (key_index = 0; key_index < NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS; key_index++)
 		{
 			struct virtual_keyboard_key *key = &keys[key_index];
 			struct font_character *font_character;
-			long bitmap_index;
+			int32_t bitmap_index;
 			struct bitmap_data *bitmap;
 
 			string[0] = virtual_keyboard_get_character((word)key_index);
@@ -1035,7 +1035,7 @@ static void virtual_keyboard_render_internal(
 				wchar_t *label = unicode_string_list_get_string(
 					virtual_keyboard_globals.keyboard->special_key_labels_string_list_tag.index,
 					(short)(key_index - NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS));
-				long bitmap_index = NONE;
+				int32_t bitmap_index = NONE;
 				struct bitmap_data *bitmap = NULL;
 
 				switch (key_index)
@@ -1141,7 +1141,7 @@ static void virtual_keyboard_render_internal(
 	return;
 }
 
-static long virtual_keyboard_free_space_in_text_buffer(
+static int32_t virtual_keyboard_free_space_in_text_buffer(
 	void)
 {
 	return virtual_keyboard_globals.buffer_size -
@@ -1153,7 +1153,7 @@ static void virtual_keyboard_backspace(
 {
 	if (virtual_keyboard_globals.cursor > virtual_keyboard_globals.text_buffer)
 	{
-		long remaining_size = virtual_keyboard_globals.buffer_size -
+		int32_t remaining_size = virtual_keyboard_globals.buffer_size -
 			((byte *)virtual_keyboard_globals.cursor - (byte *)virtual_keyboard_globals.text_buffer);
 
 		if (remaining_size >= 0)
@@ -1223,7 +1223,7 @@ static boolean virtual_keyboard_select(
 		spaces before and after dropped, and one without a character it can
 		type (player_name_clean) empty, which is refused below */
 		if (!player_name_clean(virtual_keyboard_globals.text_buffer,
-			virtual_keyboard_globals.buffer_size / (long)sizeof(wchar_t)))
+			virtual_keyboard_globals.buffer_size / (int32_t)sizeof(wchar_t)))
 		{
 			virtual_keyboard_globals.text_buffer[0] = 0;
 		}
@@ -1349,7 +1349,7 @@ static boolean virtual_keyboard_select(
 			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
 		}
 		{
-			long move_size;
+			int32_t move_size;
 
 			if (virtual_keyboard_free_space_in_text_buffer() >= 2)
 			{
@@ -1361,7 +1361,7 @@ static boolean virtual_keyboard_select(
 				*virtual_keyboard_globals.cursor++ = virtual_keyboard_get_current_character();
 				if (ustrcmp(virtual_keyboard_globals.text_buffer, L".fortune") == 0)
 				{
-					unsigned long fortune_index = system_milliseconds() % NUMBER_OF_VIRTUAL_KEYBOARD_FORTUNES;
+					uint32_t fortune_index = system_milliseconds() % NUMBER_OF_VIRTUAL_KEYBOARD_FORTUNES;
 					fortune_index = MIN(fortune_index, NUMBER_OF_VIRTUAL_KEYBOARD_FORTUNES - 1);
 					virtual_keyboard_globals.caption_index = FIRST_VIRTUAL_KEYBOARD_FORTUNE_STRING_INDEX +
 						fortune_index;
@@ -1443,10 +1443,10 @@ static void virtual_keyboard_port_type(
 static void virtual_keyboard_process_internal(
 	void)
 {
-	static unsigned long time_of_last_tab= {0};
-	unsigned long time = system_milliseconds();
+	static uint32_t time_of_last_tab= {0};
+	uint32_t time = system_milliseconds();
 	struct event_record event;
-	long action = NONE;
+	int32_t action = NONE;
 	boolean handled = FALSE;
 
 	virtual_keyboard_port_type();
@@ -1623,11 +1623,11 @@ static rectangle2d const keyboard_back_legend_rect= {412, 368, 438, 462};
 static rectangle2d const keyboard_enter_legend_rect= {412, 468, 438, 572};
 
 /* (virtual_keyboard.h) */
-long virtual_keyboard_target_rectangles(
+int32_t virtual_keyboard_target_rectangles(
 	rectangle2d *rectangles,
-	long maximum)
+	int32_t maximum)
 {
-	long count = 0;
+	int32_t count = 0;
 	short key_index;
 
 	for (key_index = 0; key_index < NUMBER_OF_VIRTUAL_KEYS && count < maximum; key_index++)
@@ -1644,7 +1644,7 @@ long virtual_keyboard_target_rectangles(
 boolean virtual_keyboard_click(
 	short x,
 	short y,
-	long *hit)
+	int32_t *hit)
 {
 	short key_index, row, column;
 

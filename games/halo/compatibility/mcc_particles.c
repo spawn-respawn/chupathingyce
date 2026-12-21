@@ -14,17 +14,17 @@
 #include "mcc_cache.h"
 #include "mcc_particles.h"
 
-static short mcc_particle_system_local_player(long object_index)
+static short mcc_particle_system_local_player(int32_t object_index)
 {
-    long local;
+    int32_t local;
     if (object_index == NONE || !weapon_try_and_get(object_index)) return NONE;
     local = first_person_weapon_get_local_index(object_index);
     return local != NONE && director_get_perspective((short)local) == _director_perspective_first_person
         ? (short)local : NONE;
 }
 
-short mcc_particle_system_markers(long object_index, short attachment_index,
-    unsigned long flags, struct object_marker *markers, short maximum, short world_count)
+short mcc_particle_system_markers(int32_t object_index, short attachment_index,
+    uint32_t flags, struct object_marker *markers, short maximum, short world_count)
 {
     struct weapon_datum *weapon;
     struct tag_block *attachments;
@@ -43,7 +43,7 @@ short mcc_particle_system_markers(long object_index, short attachment_index,
     return first_person_weapon_get_marker_by_name(object_index, attachment->marker_name, markers, maximum);
 }
 
-boolean mcc_particle_system_visible(long object_index, unsigned long flags, short viewer)
+boolean mcc_particle_system_visible(int32_t object_index, uint32_t flags, short viewer)
 {
     short local;
     boolean first_person;

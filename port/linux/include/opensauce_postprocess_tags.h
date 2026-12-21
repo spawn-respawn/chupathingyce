@@ -13,6 +13,7 @@ which assert their sizes, read as facts.
 
 #ifndef OPENSAUCE_POSTPROCESS_TAGS_H
 #define OPENSAUCE_POSTPROCESS_TAGS_H
+#include <stdint.h>
 
 #include "tag_files/tag_groups.h"
 
@@ -41,7 +42,7 @@ struct opensauce_postprocess_technique
 	short value_type; \
 	short value_count; \
 	/* (runtime: the effect's handle of it) */ \
-	unsigned long value_handle; \
+	uint32_t value_handle; \
 	byte value[32]; \
 	short runtime_value; \
 	word runtime_flags; \
@@ -68,7 +69,7 @@ struct opensauce_postprocess_parameter
 	OPENSAUCE_POSTPROCESS_VALUE_FIELDS
 	struct tag_reference bitmap;
 	/* (runtime: the bitmap's data, or an external texture) */
-	unsigned long runtime[2];
+	uint32_t runtime[2];
 	word flags;
 	word pad;
 };
@@ -80,16 +81,16 @@ struct opensauce_shader_postprocess_generic
 	byte pad2[20];
 	struct tag_data shader_code_binary;
 	/* (runtime: the effect's handles of its standard variables) */
-	unsigned long handles[11];
+	uint32_t handles[11];
 	byte pad3[20];
 	struct tag_block techniques;
 	struct tag_block predicted_resources;
 	/* (runtime: the effect, its handle and its technique) */
 	word runtime_flags;
 	word pad4;
-	unsigned long runtime_effect;
-	unsigned long runtime_handle;
-	unsigned long runtime_technique;
+	uint32_t runtime_effect;
+	uint32_t runtime_handle;
+	uint32_t runtime_technique;
 	byte pad5[16];
 	/* (shader_postprocess_generic's own) */
 	word pad6[2];
@@ -113,14 +114,14 @@ struct opensauce_postprocess_shader_reference
 
 struct opensauce_postprocess_shader_index
 {
-	long shader;
+	int32_t shader;
 };
 
 struct opensauce_postprocess_exposed_parameter
 {
 	char exposed_name[32];
 	char parameter_name[32];
-	long shader_index;
+	int32_t shader_index;
 	byte runtime[12];
 };
 

@@ -29,18 +29,18 @@ union real_vector3d;
 void scripted_camera_enable(
 	boolean enabled);
 void scripted_camera_set_animation(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	char const *animation_name);
 void scripted_camera_set_first_person(
-	long object_index);
+	int32_t object_index);
 void scripted_camera_set_dead(
-	long object_index);
+	int32_t object_index);
 boolean scripted_camera_object_is_first_person_camera(
-	long object_index);
+	int32_t object_index);
 void scripted_camera_set(
 	short camera_point_index,
 	word transition_time,
-	long relative_object_index);
+	int32_t relative_object_index);
 void scripted_camera_set_absolute(
 	short camera_point_index,
 	word transition_time);
@@ -50,7 +50,7 @@ void scripted_camera_set_camera_point_relative(
 	union real_vector3d const *up,
 	real field_of_view,
 	word transition_time,
-	long relative_object_index);
+	int32_t relative_object_index);
 short scripted_camera_time(
 	void);
 /* port: the scripts' camera commands, which mark the cuts they make
@@ -60,16 +60,16 @@ void scripted_camera_control_from_script(
 void scripted_camera_set_from_script(
 	short camera_point_index,
 	word transition_time,
-	long relative_object_index);
+	int32_t relative_object_index);
 void scripted_camera_set_absolute_from_script(
 	short camera_point_index,
 	word transition_time);
 void scripted_camera_set_animation_from_script(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	char const *animation_name);
 void scripted_camera_set_first_person_from_script(
-	long unit_index);
-long scripted_camera_object_relative_to(
+	int32_t unit_index);
+int32_t scripted_camera_object_relative_to(
 	void);
 void scripted_camera_update(
 	struct dead_camera *camera,

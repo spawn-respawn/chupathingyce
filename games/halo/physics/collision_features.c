@@ -34,8 +34,8 @@ void collision_features_from_point(
 	real_point3d const *point,
 	real height,
 	real width,
-	long object_index,
-	long surface_index,
+	int32_t object_index,
+	int32_t surface_index,
 	byte flags,
 	byte breakable_surface_index,
 	short material_index,
@@ -90,8 +90,8 @@ void collision_features_from_line(
 	real_vector3d const *vector,
 	real height,
 	real width,
-	long object_index,
-	long surface_index,
+	int32_t object_index,
+	int32_t surface_index,
 	byte flags,
 	byte breakable_surface_index,
 	short material_index,
@@ -199,8 +199,8 @@ void collision_features_from_polygon(
 	real_plane3d const *plane,
 	real height,
 	real width,
-	long object_index,
-	long surface_index,
+	int32_t object_index,
+	int32_t surface_index,
 	byte flags,
 	byte breakable_surface_index,
 	short material_index,
@@ -262,11 +262,11 @@ void collision_features_from_polygon(
 
 void collision_features_from_vertex(
 	struct collision_bsp const *bsp,
-	long vertex_index,
+	int32_t vertex_index,
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features)
 {
 	struct collision_vertex const *vertex;
@@ -274,7 +274,7 @@ void collision_features_from_vertex(
 	struct collision_surface const *surface;
 	real_point3d point;
 	real_point3d const *feature_point;
-	long surface_index;
+	int32_t surface_index;
 
 	/* port: a vertex, edge or surface (from the map) that is not the bsp's
 	makes no feature (the retail ones all are) */
@@ -292,7 +292,7 @@ void collision_features_from_vertex(
 	edge is open (collision_features_from_edge); a vertex of no surface is
 	no feature */
 	{
-		long edge_surface_index = edge->surface_indices[0];
+		int32_t edge_surface_index = edge->surface_indices[0];
 
 		if (!collision_bsp_valid_surface_index(bsp, edge_surface_index))
 			edge_surface_index = edge->surface_indices[1];
@@ -327,11 +327,11 @@ void collision_features_from_vertex(
 
 void collision_features_from_edge(
 	struct collision_bsp const *bsp,
-	long edge_index,
+	int32_t edge_index,
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features)
 {
 	struct collision_edge const *edge;
@@ -348,9 +348,9 @@ void collision_features_from_edge(
 	boolean plane0_negated;
 	boolean plane1_negated;
 	boolean valid_edge;
-	long plane0_index;
-	long plane1_index;
-	long surface_index;
+	int32_t plane0_index;
+	int32_t plane1_index;
+	int32_t surface_index;
 
 	/* port: (as in collision_features_from_vertex) */
 	if (!collision_surface_edge_ring_continues(bsp, edge_index, 0))
@@ -435,11 +435,11 @@ void collision_features_from_edge(
 
 void collision_features_from_surface(
 	struct collision_bsp const *bsp,
-	long surface_index,
+	int32_t surface_index,
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features)
 {
 	struct collision_surface const *surface;
@@ -447,7 +447,7 @@ void collision_features_from_surface(
 	real_point3d points[MAXIMUM_VERTICES_PER_COLLISION_SURFACE];
 	short point_count;
 	short point_index;
-	long feature_surface_index;
+	int32_t feature_surface_index;
 
 	surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, struct collision_surface);
 	point_count = collision_surface_polygon(bsp, surface_index, points);
@@ -486,7 +486,7 @@ void collision_bsp_get_features_in_sphere(
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features)
 {
 	match_assert("c:\\halo\\SOURCE\\physics\\collision_features.c", 429, features->count[_collision_feature_sphere]>=0 && features->count[_collision_feature_sphere]<=MAXIMUM_COLLISION_FEATURES_PER_TEST);
@@ -494,7 +494,7 @@ void collision_bsp_get_features_in_sphere(
 	match_assert("c:\\halo\\SOURCE\\physics\\collision_features.c", 431, features->count[_collision_feature_prism]>=0 && features->count[_collision_feature_prism]<=MAXIMUM_COLLISION_FEATURES_PER_TEST);
 
 	{
-		long feature_index;
+		int32_t feature_index;
 		for (feature_index = 0; feature_index < result->vertex_count; feature_index++)
 		{
 			collision_features_from_vertex(bsp, result->vertex_indices[feature_index], matrix, height, width, object_index, features);
@@ -502,7 +502,7 @@ void collision_bsp_get_features_in_sphere(
 	}
 
 	{
-		long feature_index;
+		int32_t feature_index;
 		for (feature_index = 0; feature_index < result->edge_count; feature_index++)
 		{
 			collision_features_from_edge(bsp, result->edge_indices[feature_index], matrix, height, width, object_index, features);
@@ -510,7 +510,7 @@ void collision_bsp_get_features_in_sphere(
 	}
 
 	{
-		long feature_index;
+		int32_t feature_index;
 		for (feature_index = 0; feature_index < result->surface_count; feature_index++)
 		{
 			collision_features_from_surface(bsp, result->surface_indices[feature_index], matrix, height, width, object_index, features);
@@ -797,8 +797,8 @@ boolean collision_prism_test_point(
 	real_vector2d vector0;
 	real_vector2d vector1;
 	real distance;
-	long point_index;
-	long next_point_index;
+	int32_t point_index;
+	int32_t next_point_index;
 
 	distance = plane3d_distance_to_point(&prism->plane, point);
 	if (distance >= 0.0f)
@@ -1051,7 +1051,7 @@ boolean collision_prism_test_vector(
 		real_vector3d v3d;
 		real_point2d p2d;
 		real_vector2d v2d;
-		long point_index;
+		int32_t point_index;
 
 		point_from_line3d(point, &prism->plane.n, -d, &p3d);
 		point_from_line3d((real_point3d const *)vector, &prism->plane.n, -vn, (real_point3d *)&v3d);
@@ -1065,7 +1065,7 @@ boolean collision_prism_test_vector(
 			real_vector2d w;
 			real_vector2d x;
 
-			long next_point_index = point_index + 1 >= prism->point_count ? 0 : point_index + 1;
+			int32_t next_point_index = point_index + 1 >= prism->point_count ? 0 : point_index + 1;
 			real_point2d const *p0 = &prism->points[point_index];
 			real_point2d const *p1 = &prism->points[next_point_index];
 

@@ -27,6 +27,7 @@ Only the 2D bitmap's own fields are read; the header stands alone.
 
 #ifndef __CE_BITMAP_REDUCE_H
 #define __CE_BITMAP_REDUCE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -84,16 +85,16 @@ static inline int ce_bitmap_kept_whole(
 
 /* the bytes of a 2D bitmap's top level (bitmaps.c:
 bitmap_mipmap_get_pixel_data_size, its level 0), or 0 for a format of none */
-static inline long ce_bitmap_top_level_bytes(
+static inline int32_t ce_bitmap_top_level_bytes(
 	short width,
 	short height,
 	short format,
 	unsigned short flags)
 {
 	/* (each format's bits per pixel, 0 for none: content_bitmap_format.h) */
-	long bits = content_bitmap_format_bits(format);
-	long padded_width = width > 1 ? width : 1;
-	long padded_height = height > 1 ? height : 1;
+	int32_t bits = content_bitmap_format_bits(format);
+	int32_t padded_width = width > 1 ? width : 1;
+	int32_t padded_height = height > 1 ? height : 1;
 
 	if (bits <= 0)
 		return 0;
@@ -135,11 +136,11 @@ static inline int ce_bitmap_reduce(
 		return 0;
 	while (mipmap_count >= 1 && drops < CE_REDUCE_LEVELS_AT_MOST)
 	{
-		long level_bytes = ce_bitmap_top_level_bytes(width, height, format, flags);
+		int32_t level_bytes = ce_bitmap_top_level_bytes(width, height, format, flags);
 
 		if (level_bytes <= 0 || level_bytes >= pixels_size)
 			break;
-		if (!(level_bytes > CE_REDUCE_LEVEL_BYTES || (drops == 0 && (long)width * height >= CE_REDUCE_PIXELS)))
+		if (!(level_bytes > CE_REDUCE_LEVEL_BYTES || (drops == 0 && (int32_t)width * height >= CE_REDUCE_PIXELS)))
 			break;
 		pixels_offset += (int)level_bytes;
 		pixels_size -= (int)level_bytes;

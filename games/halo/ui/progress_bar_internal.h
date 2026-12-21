@@ -6,6 +6,7 @@ Xbox render-state helpers owned by PROGRESS_BAR.C.
 
 #ifndef __PROGRESS_BAR_INTERNAL_H
 #define __PROGRESS_BAR_INTERNAL_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -15,8 +16,8 @@ Xbox render-state helpers owned by PROGRESS_BAR.C.
 /* ---------- prototypes/PROGRESS_BAR.C */
 
 void SetTextureStageStateSmart(
-	unsigned long stage,
+	uint32_t stage,
 	D3DTEXTURESTAGESTATETYPE type,
-	unsigned long value);
+	uint32_t value);
 
 #endif /* __PROGRESS_BAR_INTERNAL_H */

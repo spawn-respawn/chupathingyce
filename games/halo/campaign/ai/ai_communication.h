@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __AI_COMMUNICATION_H
 #define __AI_COMMUNICATION_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -108,19 +109,19 @@ struct conversation_datum
 	boolean waiting_to_advance;
 	boolean told_to_advance;
 	byte reserved0A[2];
-	long creation_time;
-	long triggering_player_unit_index;
-	unsigned long participant_bitmask;
+	int32_t creation_time;
+	int32_t triggering_player_unit_index;
+	uint32_t participant_bitmask;
 	short dialogue_indices[8];
-	long actor_indices[8];
+	int32_t actor_indices[8];
 	short line_index;
 	short line_participant_index;
 	short line_delay_timer;
 	word line_flags;
-	long line_actor_index;
-	long line_unit_index;
-	long line_address_unit_index;
-	long line_sound_index;
+	int32_t line_actor_index;
+	int32_t line_unit_index;
+	int32_t line_address_unit_index;
+	int32_t line_sound_index;
 	boolean line_unspatialized;
 	boolean line_spoken;
 	boolean line_finished;
@@ -140,32 +141,32 @@ void ai_communication_dispose_from_old_map(
 void ai_communication_packet_new(
 	struct ai_information_packet *information);
 void ai_communication_started(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	struct ai_information_packet *information);
 void ai_communication_notify(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	struct ai_information_packet *information);
 void ai_communication_finished(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	short vocalization_type,
 	boolean reply_to_player,
-	long preselected_reply_actor_index,
+	int32_t preselected_reply_actor_index,
 	struct ai_information_packet *information);
 void actor_communication_update(
-	long actor_index);
+	int32_t actor_index);
 void ai_conversation_update(
 	void);
 void actor_handle_communication(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	struct ai_information_packet *information);
 short actor_communication_team(
-	long actor_index);
+	int32_t actor_index);
 short ai_conversation_status(
 	short scenario_conversation_index);
 boolean ai_conversation(
@@ -176,27 +177,27 @@ short ai_conversation_line(
 void ai_conversation_advance(
 	short scenario_conversation_index);
 void ai_conversation_finish(
-	long conversation_index,
+	int32_t conversation_index,
 	boolean abort,
 	boolean force);
 void ai_conversation_stop(
 	short scenario_conversation_index);
 void ai_conversation_actor_deleted(
-	long actor_index);
+	int32_t actor_index);
 real ai_communication_get_player_rating(
-	long unit_index,
+	int32_t unit_index,
 	boolean test_line_of_sight,
-	long *unit_index_reference,
+	int32_t *unit_index_reference,
 	real *distance_reference);
 short ai_communication_get_type_by_name(
 	char const *name);
 void ai_conversation_unit_died(
-	long unit_index,
+	int32_t unit_index,
 	boolean deleted);
 void ai_communication_event(
 	short communication_type,
-	long subject_unit_index,
-	long cause_unit_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	short hostility,
 	short damage_type,
 	short information_type,

@@ -40,19 +40,19 @@ void debug_pvs(
 void structure_visibility_find_camera(
 	struct render_camera const *camera);
 short structure_visibility_find_objects(
-	long *result_indices,
+	int32_t *result_indices,
 	short maximum_count,
-	long (*cluster_get_first)(long *iterator, short cluster_index),
-	long (*cluster_get_next)(long *iterator),
-	void (*get_bounding_sphere)(long object_index, real_point3d *center, real *radius),
-	boolean (*unmarked)(long object_index),
-	boolean (*mark)(long object_index));
+	int32_t (*cluster_get_first)(int32_t *iterator, short cluster_index),
+	int32_t (*cluster_get_next)(int32_t *iterator),
+	void (*get_bounding_sphere)(int32_t object_index, real_point3d *center, real *radius),
+	boolean (*unmarked)(int32_t object_index),
+	boolean (*mark)(int32_t object_index));
 boolean structure_visibility_find_mirror(
 	struct render_camera const *camera,
 	struct render_frustum const *frustum,
 	struct render_mirror *result);
 short structure_visibility_build_surfaces(
-	long *surface_indices,
+	int32_t *surface_indices,
 	short maximum_count,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,

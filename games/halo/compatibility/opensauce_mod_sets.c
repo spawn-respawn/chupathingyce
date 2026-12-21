@@ -58,10 +58,10 @@ OPENSAUCE_MOD_SET_HEADER_SIZE for all of it) into name
 _opensauce_mod_set_* */
 static short opensauce_mod_set_name(
 	unsigned char const *yelo,
-	unsigned long size,
+	uint32_t size,
 	char *name)
 {
-	unsigned long length;
+	uint32_t length;
 
 	name[0] = 0;
 	if (!yelo || size < OPENSAUCE_MOD_SET_HEADER_SIZE)
@@ -94,7 +94,7 @@ void opensauce_mod_set_check_started(
 
 boolean opensauce_mod_set_header(
 	unsigned char const *yelo,
-	unsigned long size)
+	uint32_t size)
 {
 	struct opensauce_mod_set *set = &opensauce_mod_sets.checking_set;
 

@@ -121,26 +121,26 @@ static struct
 struct survey_name_count
 {
 	char name[SURVEY_NAME_LENGTH];
-	long count;
+	int32_t count;
 };
 
 static struct
 {
 	struct survey_name_count functions[SURVEY_MAXIMUM_NAMES];
-	long function_count;
+	int32_t function_count;
 	struct survey_name_count globals[SURVEY_MAXIMUM_NAMES];
-	long global_count;
-	long resource_misses;
-	long corrections;
+	int32_t global_count;
+	int32_t resource_misses;
+	int32_t corrections;
 	char surveyed[64];
 	/* the map being checked has OpenSauce's header (opensauce_survey_map),
 	until its checks are done (opensauce_survey_checked) */
 	boolean checking;
 } survey_globals;
 
-static unsigned long survey_read32(
+static uint32_t survey_read32(
 	void const *data,
-	unsigned long offset);
+	uint32_t offset);
 
 /* ---------- public code */
 
@@ -184,19 +184,19 @@ void opensauce_survey_checked(
 
 /* ---------- the survey */
 
-static unsigned long survey_read32(
+static uint32_t survey_read32(
 	void const *data,
-	unsigned long offset)
+	uint32_t offset)
 {
 	unsigned char const *bytes = (unsigned char const *)data + offset;
 
-	return (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) | ((unsigned long)bytes[2] << 16) |
-		((unsigned long)bytes[3] << 24);
+	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
 }
 
 static unsigned short survey_read16(
 	void const *data,
-	unsigned long offset)
+	uint32_t offset)
 {
 	unsigned char const *bytes = (unsigned char const *)data + offset;
 
@@ -206,11 +206,11 @@ static unsigned short survey_read16(
 /* the bytes at a tag address, or NULL outside the tag data */
 static unsigned char const *survey_at(
 	void const *tags,
-	unsigned long tag_data_size,
-	unsigned long address,
-	unsigned long size)
+	uint32_t tag_data_size,
+	uint32_t address,
+	uint32_t size)
 {
-	unsigned long offset = address - SURVEY_TAG_BASE;
+	uint32_t offset = address - SURVEY_TAG_BASE;
 
 	if (address < SURVEY_TAG_BASE || offset > tag_data_size || size > tag_data_size - offset)
 		return NULL;
@@ -218,10 +218,10 @@ static unsigned char const *survey_at(
 }
 
 static void survey_group_text(
-	unsigned long group,
+	uint32_t group,
 	char text[5])
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < 4; index++)
 	{
@@ -235,9 +235,9 @@ static void survey_group_text(
 static boolean survey_group_is_stock(
 	char const *group)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(survey_stock_groups); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(survey_stock_groups); index++)
 	{
 		if (!memcmp(survey_stock_groups[index], group, 4))
 			return TRUE;
@@ -249,18 +249,18 @@ void opensauce_survey_map(
 	char const *map_name,
 	void const *cache_header,
 	void const *tags,
-	unsigned long tag_data_size,
-	unsigned long file_size)
+	uint32_t tag_data_size,
+	uint32_t file_size)
 {
 	unsigned char const *header = (unsigned char const *)cache_header;
 	unsigned char const *yelo = header + SURVEY_HEADER_YELO_OFFSET;
 	struct
 	{
 		char group[5];
-		long count;
+		int32_t count;
 	} groups[SURVEY_MAXIMUM_GROUPS];
-	long group_count = 0;
-	unsigned long instances, scenario_index, tag_count, index;
+	int32_t group_count = 0;
+	uint32_t instances, scenario_index, tag_count, index;
 	unsigned char const *scenario = NULL;
 	char line[512];
 
@@ -282,40 +282,40 @@ void opensauce_survey_map(
 	survey_globals.resource_misses = survey_globals.corrections = 0;
 
 	opensauce_survey_log("---- %s: map survey ----", map_name);
-	opensauce_survey_log("%s: cache version %lu, name %.32s, build %.32s, type %lu, file %lu bytes (header says %lu), "
-		"tag data %lu bytes at %lu", map_name, survey_read32(header, 4), (char const *)header + 0x20,
+	opensauce_survey_log("%s: cache version %u, name %.32s, build %.32s, type %u, file %u bytes (header says %u), "
+		"tag data %u bytes at %u", map_name, survey_read32(header, 4), (char const *)header + 0x20,
 		(char const *)header + 0x40, survey_read32(header, 0x60), file_size, survey_read32(header, 8), tag_data_size,
 		survey_read32(header, 0x10));
 	if (content_map_has_opensauce(header))
 	{
 		unsigned short flags = survey_read16(yelo, 6);
-		unsigned long upgrade_bits = survey_read32(yelo, 0x0C);
+		uint32_t upgrade_bits = survey_read32(yelo, 0x0C);
 		float upgrade;
-		long bit;
+		int32_t bit;
 
 		memcpy(&upgrade, &upgrade_bits, sizeof(upgrade));
 		line[0] = 0;
-		for (bit = 0; bit < (long)NUMBEROF(survey_yelo_flag_names); bit++)
+		for (bit = 0; bit < (int32_t)NUMBEROF(survey_yelo_flag_names); bit++)
 		{
 			if (flags & (1 << bit))
 				snprintf(line + strlen(line), sizeof(line) - strlen(line), "%s%s", line[0] ? ", " : "",
 					survey_yelo_flag_names[bit]);
 		}
 		opensauce_survey_log("%s: OpenSauce header v%u, flags 0x%04X (%s), memory upgrade %.2f, tag versions %u/%u, "
-			"mod name '%.32s', CheApe definitions %lu bytes at %lu", map_name, survey_read16(yelo, 4), flags,
+			"mod name '%.32s', CheApe definitions %u bytes at %u", map_name, survey_read16(yelo, 4), flags,
 			line[0] ? line : "none", upgrade, survey_read16(yelo, 8), survey_read16(yelo, 0x0A), (char const *)yelo + 0x40,
 			survey_read32(yelo, 0x10), survey_read32(yelo, 0x18));
 	}
 	else
 		opensauce_survey_log("%s: no OpenSauce header (a stock Custom Edition cache)", map_name);
-	opensauce_survey_log("%s: tag data %lu bytes of the game's tag cache's %lu (Custom Edition 0x01700000, OpenSauce "
-		"0x%08lX)", map_name, tag_data_size, opensauce_maps_header_tag_cache_size(cache_header, 0x01700000UL),
-		(unsigned long)OPENSAUCE_TAG_CACHE_SIZE);
+	opensauce_survey_log("%s: tag data %u bytes of the game's tag cache's %u (Custom Edition 0x01700000, OpenSauce "
+		"0x%08X)", map_name, tag_data_size, opensauce_maps_header_tag_cache_size(cache_header, 0x01700000UL),
+		(uint32_t)OPENSAUCE_TAG_CACHE_SIZE);
 
 	instances = survey_read32(tags, 0);
 	scenario_index = survey_read32(tags, 4) & 0xFFFF;
 	tag_count = survey_read32(tags, 12);
-	opensauce_survey_log("%s: %lu tags (Custom Edition's limit 5120, OpenSauce's %d), tag index at 0x%08lX", map_name,
+	opensauce_survey_log("%s: %u tags (Custom Edition's limit 5120, OpenSauce's %d), tag index at 0x%08X", map_name,
 		tag_count, OPENSAUCE_MAXIMUM_TAG_COUNT, instances);
 	/* (the count against the tag data first: its product with the instance
 	size would wrap in 32 bits) */
@@ -330,7 +330,7 @@ void opensauce_survey_map(
 		unsigned char const *instance = survey_at(tags, tag_data_size, instances + index * SURVEY_TAG_INSTANCE_SIZE,
 			SURVEY_TAG_INSTANCE_SIZE);
 		char group[5];
-		long found;
+		int32_t found;
 
 		if (!instance)
 			break;
@@ -349,30 +349,30 @@ void opensauce_survey_map(
 			scenario = survey_at(tags, tag_data_size, survey_read32(instance, 0x14), SURVEY_SCENARIO_READ_SIZE);
 	}
 	{
-		long stock = 0;
-		long other = 0;
+		int32_t stock = 0;
+		int32_t other = 0;
 
 		line[0] = 0;
-		for (index = 0; index < (unsigned long)group_count; index++)
+		for (index = 0; index < (uint32_t)group_count; index++)
 		{
 			if (survey_group_is_stock(groups[index].group))
 			{
 				stock += groups[index].count;
-				snprintf(line + strlen(line), sizeof(line) - strlen(line), "%s%s %ld", line[0] ? ", " : "",
+				snprintf(line + strlen(line), sizeof(line) - strlen(line), "%s%s %d", line[0] ? ", " : "",
 					groups[index].group, groups[index].count);
 			}
 		}
-		opensauce_survey_log("%s: stock tag groups (%ld tags): %s", map_name, stock, line);
-		for (index = 0; index < (unsigned long)group_count; index++)
+		opensauce_survey_log("%s: stock tag groups (%d tags): %s", map_name, stock, line);
+		for (index = 0; index < (uint32_t)group_count; index++)
 		{
-			long known;
+			int32_t known;
 			char const *name = "unknown";
 			char const *engine = "not read";
 
 			if (survey_group_is_stock(groups[index].group))
 				continue;
 			other += groups[index].count;
-			for (known = 0; known < (long)NUMBEROF(survey_opensauce_groups); known++)
+			for (known = 0; known < (int32_t)NUMBEROF(survey_opensauce_groups); known++)
 			{
 				if (!memcmp(survey_opensauce_groups[known].group, groups[index].group, 4))
 				{
@@ -380,10 +380,10 @@ void opensauce_survey_map(
 					engine = survey_opensauce_groups[known].engine;
 				}
 			}
-			opensauce_survey_log("%s: tag group %s (%s): %ld tags: %s", map_name, groups[index].group, name,
+			opensauce_survey_log("%s: tag group %s (%s): %d tags: %s", map_name, groups[index].group, name,
 				groups[index].count, engine);
 		}
-		opensauce_survey_log("%s: %ld tags of OpenSauce's and other groups outside Halo PC's", map_name, other);
+		opensauce_survey_log("%s: %d tags of OpenSauce's and other groups outside Halo PC's", map_name, other);
 	}
 	if (!scenario)
 	{
@@ -391,7 +391,7 @@ void opensauce_survey_map(
 		return;
 	}
 	{
-		unsigned long reference = survey_read32(scenario, 0);
+		uint32_t reference = survey_read32(scenario, 0);
 		char group[5];
 
 		survey_group_text(reference, group);
@@ -399,38 +399,38 @@ void opensauce_survey_map(
 			reference && reference != 0xFFFFFFFFUL ? group : "none");
 	}
 	{
-		long bsp_count = (long)survey_read32(scenario, SURVEY_SCENARIO_BSPS_OFFSET);
-		unsigned long bsp_address = survey_read32(scenario, SURVEY_SCENARIO_BSPS_OFFSET + 4);
-		unsigned long window_top = SURVEY_TAG_BASE + opensauce_maps_header_tag_cache_size(cache_header, 0x01700000UL);
-		long bsp;
+		int32_t bsp_count = (int32_t)survey_read32(scenario, SURVEY_SCENARIO_BSPS_OFFSET);
+		uint32_t bsp_address = survey_read32(scenario, SURVEY_SCENARIO_BSPS_OFFSET + 4);
+		uint32_t window_top = SURVEY_TAG_BASE + opensauce_maps_header_tag_cache_size(cache_header, 0x01700000UL);
+		int32_t bsp;
 
-		opensauce_survey_log("%s: %ld structure BSPs (Custom Edition's limit 16, OpenSauce's 32)", map_name, bsp_count);
+		opensauce_survey_log("%s: %d structure BSPs (Custom Edition's limit 16, OpenSauce's 32)", map_name, bsp_count);
 		for (bsp = 0; bsp_count > 0 && bsp < bsp_count && bsp < 64; bsp++)
 		{
 			unsigned char const *reference = survey_at(tags, tag_data_size, bsp_address + bsp * SURVEY_BSP_REFERENCE_SIZE,
 				SURVEY_BSP_REFERENCE_SIZE);
-			unsigned long base, size;
+			uint32_t base, size;
 
 			if (!reference)
 				break;
 			size = survey_read32(reference, 4);
 			base = survey_read32(reference, 8);
-			opensauce_survey_log("%s: BSP %ld: %lu bytes at file %lu, linked at 0x%08lX to 0x%08lX: %s", map_name, bsp, size,
+			opensauce_survey_log("%s: BSP %d: %u bytes at file %u, linked at 0x%08X to 0x%08X: %s", map_name, bsp, size,
 				survey_read32(reference, 0), base, (base + size) & 0xFFFFFFFFUL,
 				base >= SURVEY_TAG_BASE && base <= window_top && size <= window_top - base ? "inside the tag window" :
 					"OUTSIDE the tag window");
 		}
 	}
 	{
-		unsigned long syntax_size = survey_read32(scenario, SURVEY_SCENARIO_SYNTAX_OFFSET);
-		unsigned long strings_size = survey_read32(scenario, SURVEY_SCENARIO_STRINGS_OFFSET);
+		uint32_t syntax_size = survey_read32(scenario, SURVEY_SCENARIO_SYNTAX_OFFSET);
+		uint32_t strings_size = survey_read32(scenario, SURVEY_SCENARIO_STRINGS_OFFSET);
 		unsigned char const *syntax = survey_at(tags, tag_data_size,
 			survey_read32(scenario, SURVEY_SCENARIO_SYNTAX_OFFSET + 0x0C), 0x38);
 
-		opensauce_survey_log("%s: scripts: %ld scripts, %ld globals, syntax data %lu bytes (%u nodes; Custom Edition's "
-			"limit 19001, OpenSauce's 28501), strings %lu bytes", map_name,
-			(long)survey_read32(scenario, SURVEY_SCENARIO_SCRIPTS_OFFSET),
-			(long)survey_read32(scenario, SURVEY_SCENARIO_GLOBALS_OFFSET), syntax_size,
+		opensauce_survey_log("%s: scripts: %d scripts, %d globals, syntax data %u bytes (%u nodes; Custom Edition's "
+			"limit 19001, OpenSauce's 28501), strings %u bytes", map_name,
+			(int32_t)survey_read32(scenario, SURVEY_SCENARIO_SCRIPTS_OFFSET),
+			(int32_t)survey_read32(scenario, SURVEY_SCENARIO_GLOBALS_OFFSET), syntax_size,
 			syntax ? (unsigned)survey_read16(syntax, 0x20) : 0u, strings_size);
 	}
 }
@@ -439,10 +439,10 @@ void opensauce_survey_map(
 
 static void survey_count(
 	struct survey_name_count *names,
-	long *count,
+	int32_t *count,
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	if (!opensauce_survey_active() || !name)
 		return;
@@ -477,14 +477,14 @@ void opensauce_survey_note_missing_global(
 /* most used first */
 static void survey_sort_names(
 	struct survey_name_count *names,
-	long count)
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 1; index < count; index++)
 	{
 		struct survey_name_count name = names[index];
-		long place = index;
+		int32_t place = index;
 
 		while (place > 0 && names[place - 1].count < name.count)
 		{
@@ -496,25 +496,25 @@ static void survey_sort_names(
 }
 
 void opensauce_survey_scripts_summary(
-	long dropped_scripts,
-	long scripts,
-	long dropped_globals,
-	long globals)
+	int32_t dropped_scripts,
+	int32_t scripts,
+	int32_t dropped_globals,
+	int32_t globals)
 {
-	long index;
+	int32_t index;
 
 	if (!opensauce_survey_active())
 		return;
-	opensauce_survey_log("%s: scripts: %ld of %ld scripts and %ld of %ld globals dropped; %ld functions and %ld external "
+	opensauce_survey_log("%s: scripts: %d of %d scripts and %d of %d globals dropped; %d functions and %d external "
 		"globals the game lacks:", survey_globals.surveyed, dropped_scripts, scripts, dropped_globals, globals,
 		survey_globals.function_count, survey_globals.global_count);
 	survey_sort_names(survey_globals.functions, survey_globals.function_count);
 	survey_sort_names(survey_globals.globals, survey_globals.global_count);
 	for (index = 0; index < survey_globals.function_count; index++)
-		opensauce_survey_log("%s: missing function %s: %ld calls: not supported, scripts calling it dropped",
+		opensauce_survey_log("%s: missing function %s: %d calls: not supported, scripts calling it dropped",
 			survey_globals.surveyed, survey_globals.functions[index].name, survey_globals.functions[index].count);
 	for (index = 0; index < survey_globals.global_count; index++)
-		opensauce_survey_log("%s: missing global %s: %ld uses: not supported, scripts using it dropped",
+		opensauce_survey_log("%s: missing global %s: %d uses: not supported, scripts using it dropped",
 			survey_globals.surveyed, survey_globals.globals[index].name, survey_globals.globals[index].count);
 	survey_globals.function_count = survey_globals.global_count = 0;
 }

@@ -25,10 +25,10 @@ struct damage_data;
 /* ---------- the game's side (the game's thread, in the tick) */
 
 /* units.c's unit_died, not feigned: a body that may go limp */
-void ragdolls_unit_died(long unit_index);
+void ragdolls_unit_died(int32_t unit_index);
 /* damage.c's object_damage_aftermath: the blow, for the throw of a death
 that follows it, or to wake a ragdoll it strikes */
-void ragdolls_note_damage(long object_index, struct damage_data const *damage);
+void ragdolls_note_damage(int32_t object_index, struct damage_data const *damage);
 /* game_time.c, after each game tick: the ragdolls a tick on */
 void ragdolls_tick(void);
 /* a checkpoint revert or a saved game loaded (game_state.c): none left, the
@@ -41,9 +41,9 @@ void ragdolls_new_map(void);
 
 /* the ragdoll's pose over node_count matrices of the object's; FALSE:
 the object has none */
-boolean ragdolls_pose(long object_index, real_matrix4x3 *matrices, short node_count);
+boolean ragdolls_pose(int32_t object_index, real_matrix4x3 *matrices, short node_count);
 /* the ragdoll's pose to draw the object with, or NULL */
-real_matrix4x3 *ragdolls_drawn_pose(long object_index);
+real_matrix4x3 *ragdolls_drawn_pose(int32_t object_index);
 /* while a frame is drawn: each ragdoll's body's sphere is the ragdoll's
 (level of detail, lighting, culling), put back as it was at the frame's
 end, before any tick. TRUE: a ragdoll is kept this frame (FALSE: no object
@@ -53,8 +53,8 @@ void ragdolls_frame_end(void);
 /* (find_rendered_objects) the ragdolls whose bodies the clusters drawn did
 not find, found in the cluster each lies in and seen from there: at most
 maximum into result, each marked */
-short ragdolls_find_rendered(long *result, short maximum, boolean (*unmarked)(long object_index),
-	boolean (*mark)(long object_index));
+short ragdolls_find_rendered(int32_t *result, short maximum, boolean (*unmarked)(int32_t object_index),
+	boolean (*mark)(int32_t object_index));
 
 /* ---------- the console (hs.c): "ragdolls stats", and with debug.ragdolls
 the tests' "ragdolls boom|shoot|headshot|backshot|punch|ram|kill [count]

@@ -103,8 +103,8 @@ struct opensauce_build_info
 {
 	word pad;
 	short build_stage;
-	unsigned long revision;
-	unsigned long timestamp[2];
+	uint32_t revision;
+	uint32_t timestamp[2];
 	byte uuid[16];
 	byte pad2[16];
 };
@@ -114,7 +114,7 @@ struct opensauce_scripted_widget
 {
 	char name[32];
 	struct tag_reference definition;
-	unsigned long pad;
+	uint32_t pad;
 	byte pad2[24];
 };
 
@@ -159,9 +159,9 @@ struct opensauce_project_yellow
 	real gravity_scale;
 	real player_speed_scale;
 	byte pad3[20];
-	unsigned long networking_flags;
+	uint32_t networking_flags;
 	byte pad4[20];
-	unsigned long gameplay_flags;
+	uint32_t gameplay_flags;
 	byte pad5[20];
 	struct tag_block user_scripting;
 	byte pad6[92];
@@ -178,7 +178,7 @@ struct opensauce_project_yellow_globals
 {
 	short version;
 	word flags;
-	unsigned long base_address;
+	uint32_t base_address;
 	char mod_name[32];
 	struct tag_reference explicit_references;
 	byte pad[32];
@@ -742,7 +742,7 @@ static struct tag_schema_group const *const tag_schema_opensauce_group_lists[] =
 };
 
 /* (Halo PC's: tag_schema_pc.c) */
-static unsigned long const tag_schema_opensauce_group_aliases[][2] =
+static uint32_t const tag_schema_opensauce_group_aliases[][2] =
 {
 	{ 'mode', 'mod2' },
 	{ 0, 0 }
@@ -774,9 +774,9 @@ and units_grenade_count_upgrade), and a unit seat's animations are 33 (its
 boarding, ejecting and mounted animations after the game's 30:
 model_animation_definitions.hpp, which opensauce_units.c plays); any other
 field keeps the one the checks take (maximum) */
-static long tag_schema_opensauce_field_maximum(
+static int32_t tag_schema_opensauce_field_maximum(
 	struct tag_schema_field const *field,
-	long maximum)
+	int32_t maximum)
 {
 	if (!field->name)
 		return maximum;

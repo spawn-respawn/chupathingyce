@@ -93,8 +93,8 @@ static char error_message_buffer[512] = {0};
 boolean
 tiff_get_bounds(
 	struct file_reference *file,
-	unsigned long *width,
-	unsigned long *height)
+	uint32_t *width,
+	uint32_t *height)
 {
 #ifdef HALO_64BIT
 	return FALSE;
@@ -314,14 +314,14 @@ tiff_import(
 
 		if (tiff)
 		{
-			long scanline_size = TIFFScanlineSize(tiff);
+			int32_t scanline_size = TIFFScanlineSize(tiff);
 			word bits_per_sample;
 			word orientation;
 			word samples_per_pixel;
 			word planar_config;
 			word photometric;
-			unsigned long image_width;
-			unsigned long image_height;
+			uint32_t image_width;
+			uint32_t image_height;
 			rectangle2d bounds;
 
 			TIFFGetFieldDefaulted(tiff, TIFFTAG_BITSPERSAMPLE, &bits_per_sample);
@@ -505,8 +505,8 @@ has none of this module; what the rest of the game calls answers with nothing */
 
 boolean tiff_get_bounds(
 	struct file_reference *file,
-	unsigned long *width,
-	unsigned long *height)
+	uint32_t *width,
+	uint32_t *height)
 {
 	return 0;
 }

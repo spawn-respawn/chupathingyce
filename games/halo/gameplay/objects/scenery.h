@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __SCENERY_H
 #define __SCENERY_H
+#include <stdint.h>
 #pragma once
 
 #include "objects/object_types.h"
@@ -24,7 +25,7 @@ header included in hcex build.
 struct scenery_datum
 {
 	struct object_datum object;
-	unsigned long flags;
+	uint32_t flags;
 };
 
 struct scenario_scenery_datum;
@@ -43,23 +44,23 @@ void scenery_dispose_from_old_map(
 void scenery_dispose(
 	void);
 void scenery_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_scenery_datum *scenario_scenery);
 boolean scenery_new(
-	long object_index);
+	int32_t object_index);
 void scenery_delete(
-	long object_index);
+	int32_t object_index);
 boolean scenery_update(
-	long object_index);
+	int32_t object_index);
 short scenery_get_animation_time(
-	long object_index);
+	int32_t object_index);
 void scenery_animation_start(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	char const *animation_name);
 void scenery_animation_start_at_frame(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	short frame_index);
 

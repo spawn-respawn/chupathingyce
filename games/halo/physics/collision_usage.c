@@ -135,7 +135,7 @@ enum
 
 struct collision_log
 {
-	long calls;
+	int32_t calls;
 	__int64 elapsed_time;
 };
 
@@ -149,7 +149,7 @@ struct collision_period
 {
 	boolean reset_upon_next_use;
 	boolean valid;
-	long period_count;
+	int32_t period_count;
 	struct collision_function function[NUMBER_OF_COLLISION_FUNCTION_TYPES];
 };
 
@@ -232,8 +232,8 @@ static int collision_log_compare_overall_usage(
 {
 	struct collision_overall_usage const *left = left_pointer;
 	struct collision_overall_usage const *right = right_pointer;
-	long left_calls = left->total_all_periods.calls;
-	long right_calls = right->total_all_periods.calls;
+	int32_t left_calls = left->total_all_periods.calls;
+	int32_t right_calls = right->total_all_periods.calls;
 
 	if (left_calls > right_calls)
 	{

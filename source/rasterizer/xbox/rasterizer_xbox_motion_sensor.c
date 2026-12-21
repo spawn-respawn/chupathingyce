@@ -81,7 +81,7 @@ enum
 /* ---------- prototypes */
 
 struct bitmap_data *bitmap_group_try_and_get_bitmap(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index);
 
 #ifdef HALO_64BIT
@@ -108,7 +108,7 @@ void rasterizer_set_target(
 
 void rasterizer_set_target_as_texture(
 	short stage,
-	long target,
+	int32_t target,
 	boolean filtered);
 #endif
 
@@ -134,8 +134,8 @@ void rasterizer_set_pixel_shader(
 	struct pixel_shader_definition const *definition);
 
 void SetRenderStateSmart(
-	unsigned long state,
-	unsigned long value);
+	uint32_t state,
+	uint32_t value);
 
 static void motion_sensor_draw(
 	short layout_index,

@@ -35,8 +35,8 @@ enum
 
 struct collision_feature
 {
-	long object_index;
-	long surface_index;
+	int32_t object_index;
+	int32_t surface_index;
 	byte flags;
 	byte breakable_surface_index;
 	short material_index;
@@ -44,8 +44,8 @@ struct collision_feature
 
 struct collision_sphere
 {
-	long object_index;
-	long surface_index;
+	int32_t object_index;
+	int32_t surface_index;
 	byte flags;
 	byte breakable_surface_index;
 	short material_index;
@@ -55,8 +55,8 @@ struct collision_sphere
 
 struct collision_cylinder
 {
-	long object_index;
-	long surface_index;
+	int32_t object_index;
+	int32_t surface_index;
 	byte flags;
 	byte breakable_surface_index;
 	short material_index;
@@ -67,8 +67,8 @@ struct collision_cylinder
 
 struct collision_prism
 {
-	long object_index;
-	long surface_index;
+	int32_t object_index;
+	int32_t surface_index;
 	byte flags;
 	byte breakable_surface_index;
 	short material_index;
@@ -77,7 +77,7 @@ struct collision_prism
 	short projection_axis;
 	boolean projection_sign;
 	byte pad;
-	long point_count;
+	int32_t point_count;
 	real_point2d points[MAXIMUM_POINTS_PER_COLLISION_PRISM];
 };
 
@@ -94,8 +94,8 @@ struct collision_plane
 	real t;
 	real_point3d point;
 	real_plane3d plane;
-	long object_index;
-	long surface_index;
+	int32_t object_index;
+	int32_t surface_index;
 	byte flags;
 	byte breakable_surface_index;
 	short material_index;
@@ -125,8 +125,8 @@ void collision_features_from_point(
 	real_point3d const *point,
 	real height,
 	real width,
-	long object_index,
-	long surface_index,
+	int32_t object_index,
+	int32_t surface_index,
 	byte flags,
 	byte breakable_surface_index,
 	short material_index,
@@ -137,8 +137,8 @@ void collision_features_from_line(
 	real_vector3d const *vector,
 	real height,
 	real width,
-	long object_index,
-	long surface_index,
+	int32_t object_index,
+	int32_t surface_index,
 	byte flags,
 	byte breakable_surface_index,
 	short material_index,
@@ -150,8 +150,8 @@ void collision_features_from_polygon(
 	real_plane3d const *plane,
 	real height,
 	real width,
-	long object_index,
-	long surface_index,
+	int32_t object_index,
+	int32_t surface_index,
 	byte flags,
 	byte breakable_surface_index,
 	short material_index,
@@ -159,29 +159,29 @@ void collision_features_from_polygon(
 
 void collision_features_from_vertex(
 	struct collision_bsp const *bsp,
-	long vertex_index,
+	int32_t vertex_index,
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features);
 
 void collision_features_from_edge(
 	struct collision_bsp const *bsp,
-	long edge_index,
+	int32_t edge_index,
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features);
 
 void collision_features_from_surface(
 	struct collision_bsp const *bsp,
-	long surface_index,
+	int32_t surface_index,
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features);
 
 void collision_bsp_get_features_in_sphere(
@@ -190,7 +190,7 @@ void collision_bsp_get_features_in_sphere(
 	real_matrix4x3 const *matrix,
 	real height,
 	real width,
-	long object_index,
+	int32_t object_index,
 	struct collision_feature_list *features);
 
 boolean collision_features_test_point(
@@ -263,14 +263,14 @@ void render_debug_collision_features(
 boolean collision_test_sphere(
 	real_point3d const *center,
 	real radius,
-	long ignore_object_index);
+	int32_t ignore_object_index);
 boolean collision_get_features_in_sphere(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *center,
 	real enclosing_radius,
 	real height,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_feature_list *features);
 short collision_move_point(
 	real_point3d const *position,

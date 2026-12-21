@@ -34,6 +34,11 @@ typedef unsigned short wint_t;
 /* ---------- pointers inside Xbox data (the 64-bit build; a no-op for the
 32-bit ones) */
 
+/* xbox_address.h includes stdint.h. Disable glibc's extern-inline
+helpers before the first system header sees our MSVC inline policy. */
+#ifndef __APPLE__
+#define __NO_INLINE__ 1
+#endif
 #include "../../../source/cseries/xbox_address.h"
 
 /* ---------- the renderer's OpenGL ES path
@@ -77,12 +82,8 @@ implicitly declared function (its int result would truncate a pointer). */
 
 #if defined(__APPLE__) || defined(HALO_64BIT) || defined(HALO_ANDROID32)
 #ifndef __APPLE__
-/* glibc: no extern-inline helpers (__NO_INLINE__ below; its headers are
-read here first), and the ctype functions as functions, not macros, which
-the game declares itself; uintptr_t, which Apple's <sys/types.h> declares */
-#define __NO_INLINE__ 1
+/* Keep the ctype functions as functions, not macros. */
 #define __NO_CTYPE 1
-#include <stdint.h>
 #endif
 #include <stddef.h>
 #ifndef __wint_t_defined
@@ -90,10 +91,15 @@ the game declares itself; uintptr_t, which Apple's <sys/types.h> declares */
 #define _WINT_T 1
 typedef unsigned short wint_t;
 #endif
-/* the XDK's Winsock declares a 32-bit u_long; the host's is 64 */
+#endif
+#if defined(__APPLE__) || defined(HALO_64BIT) || defined(HALO_LINUX_PLATFORM_LAYER)
+/* Keep the host's u_long separate: even on ILP32 it can be unsigned
+long rather than the XDK's uint32_t (unsigned int). */
 #define u_long halo_host_u_long
 #include <sys/types.h>
 #undef u_long
+#endif
+#if defined(__APPLE__) || defined(HALO_64BIT)
 #ifdef __ANDROID__
 /* bionic declares POSIX's strnlen and random whatever the feature macros
 say; the game has its own, of other types (cseries.h, real_math.h) */
@@ -136,9 +142,9 @@ Clang only warns about the resulting `static static`. */
 linkage; the generated halo_msvc_semantics.h marks every inline function
 name `#pragma weak`, making those definitions pick-any like a COMDAT. */
 
-/* glibc spells its own extern-inline helpers with __inline; keep it from
-emitting them so the redefinition above cannot reach them. */
+#ifdef __APPLE__
 #define __NO_INLINE__ 1
+#endif
 
 /* ---------- __declspec(selectany) data (XDK D3DCONST tables) */
 

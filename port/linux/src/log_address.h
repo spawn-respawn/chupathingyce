@@ -25,6 +25,7 @@ Anything new that logs an address goes through log_address: never a
 
 #ifndef LOG_ADDRESS_H
 #define LOG_ADDRESS_H
+#include <stdint.h>
 
 enum
 {
@@ -45,12 +46,12 @@ int log_address_local(const unsigned char *bytes, int length);
 
 /* the same for an IPv4 address in network byte order (a sockaddr_in's), and
 a port in network byte order (0: none) */
-const char *log_address_ipv4(unsigned long network_address, unsigned short network_port, char *text, int size);
+const char *log_address_ipv4(uint32_t network_address, unsigned short network_port, char *text, int size);
 
 /* the same, for an internet play peer's address (p2p.c): a local network's
 as a tag too, only this machine's own (loopback, unspecified) whole. A
 peer's address is someone's whatever range it is in */
-const char *log_address_ipv4_peer(unsigned long network_address, unsigned short network_port, char *text, int size);
+const char *log_address_ipv4_peer(uint32_t network_address, unsigned short network_port, char *text, int size);
 
 /* the same for any address (4 or 16 bytes) as a peer's: every address a
 tag, but loopback and unspecified (what a mod's script prints:

@@ -56,14 +56,14 @@ key or the BACK or ENTER legend, which then acted */
 boolean virtual_keyboard_click(
 	short x,
 	short y,
-	long *hit);
+	int32_t *hit);
 
 /* lists the rectangles that virtual_keyboard_click hit-tests, for the debug
 view of the touch targets (debug.touch_targets); rectangles are the keys',
 then BACK and ENTER legends', in that order */
-long virtual_keyboard_target_rectangles(
+int32_t virtual_keyboard_target_rectangles(
 	rectangle2d *rectangles,
-	long maximum);
+	int32_t maximum);
 
 /* ---------- globals */
 

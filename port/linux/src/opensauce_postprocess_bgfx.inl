@@ -30,10 +30,10 @@ struct bgpp_program
 {
 	bgfx_program_handle_t program;
 	BOOL tried, failed;
-	unsigned long vertex_float_count, pixel_float_count;
+	uint32_t vertex_float_count, pixel_float_count;
 	unsigned char pixel_samplers[D3D9_SHADER_SAMPLERS];
 	/* both shaders' uniform blocks (bg_draw's budget) */
-	unsigned long uniform_bytes;
+	uint32_t uniform_bytes;
 };
 
 /* an effect's bgfx side, by ppgl.effects' index: its passes' programs and
@@ -44,7 +44,7 @@ struct bgpp_effect
 	struct bgpp_program programs[PPGL_MAXIMUM_PASSES];
 	const DWORD **resources;
 	bgfx_texture_handle_t *handles;
-	unsigned long parameter_count;
+	uint32_t parameter_count;
 };
 
 /* ---------- globals */
@@ -297,7 +297,7 @@ static char *bgpp_glsl(const char *source, BOOL pixel, const struct d3d9_glsl_va
 	struct xgpu_text text = { 0 };
 	const char *line = source, *prefix = pixel ? "p" : "v";
 	BOOL declared[16] = { FALSE };
-	unsigned long index;
+	uint32_t index;
 	char from[32], to[32];
 
 	while (*line)
@@ -305,17 +305,17 @@ static char *bgpp_glsl(const char *source, BOOL pixel, const struct d3d9_glsl_va
 		const char *end = strchr(line, '\n');
 		int length = end ? (int)(end - line) : (int)strlen(line);
 		char name[64];
-		unsigned long location, input;
+		uint32_t location, input;
 
 		if (sscanf(line, "uniform int %63[A-Za-z0-9_][", name) == 1 && strcmp(name + 1, "cb") == 0)
 		{
 			xgpu_text_append(&text, "uniform vec4 %scb_v4s[%d];\nint %scb[%d];\n", prefix,
 				D3D9_SHADER_BOOL_REGISTERS / 4, prefix, D3D9_SHADER_BOOL_REGISTERS);
 		}
-		else if (sscanf(line, "layout(location = %lu) in vec4 v%lu;", &location, &input) == 2 && !pixel)
+		else if (sscanf(line, "layout(location = %u) in vec4 v%u;", &location, &input) == 2 && !pixel)
 		{
 			/* (as v<location>_in: bg_vulkan_glsl names it bgfx's attribute) */
-			xgpu_text_append(&text, "layout(location = %lu) in vec4 v%lu_in;\n#define pp_v%lu v%lu_in\n", location,
+			xgpu_text_append(&text, "layout(location = %u) in vec4 v%u_in;\n#define pp_v%u v%u_in\n", location,
 				location, input, location);
 		}
 		else if ((sscanf(line, "in vec4 vr_%63[A-Za-z0-9_];", name) == 1 ||
@@ -332,7 +332,7 @@ static char *bgpp_glsl(const char *source, BOOL pixel, const struct d3d9_glsl_va
 				return NULL;
 			}
 			declared[index] = TRUE;
-			xgpu_text_append(&text, "layout(location = %lu) %.*s\n", BGPP_VARYING_LOCATION + index, length, line);
+			xgpu_text_append(&text, "layout(location = %u) %.*s\n", BGPP_VARYING_LOCATION + index, length, line);
 		}
 		else if (strncmp(line, "void main()", 11) == 0 && (length == 11))
 		{
@@ -342,7 +342,7 @@ static char *bgpp_glsl(const char *source, BOOL pixel, const struct d3d9_glsl_va
 			for (index = 0; pixel && index < varyings->count; index++)
 			{
 				if (!declared[index])
-					xgpu_text_append(&text, "layout(location = %lu) in vec4 vr_%s;\n",
+					xgpu_text_append(&text, "layout(location = %u) in vec4 vr_%s;\n",
 						BGPP_VARYING_LOCATION + index, varyings->names[index]);
 			}
 			xgpu_text_append(&text, "void main()\n{\n");
@@ -366,14 +366,14 @@ static char *bgpp_glsl(const char *source, BOOL pixel, const struct d3d9_glsl_va
 	}
 	for (index = 0; index < 16; index++)
 	{
-		snprintf(from, sizeof(from), "s%lu", index);
-		snprintf(to, sizeof(to), "pp_s%lu", index);
+		snprintf(from, sizeof(from), "s%u", index);
+		snprintf(to, sizeof(to), "pp_s%u", index);
 		bgpp_rename(&text, from, to);
 		if (!pixel)
 		{
 			/* (an input's uses; its own declaration is v<location>_in) */
-			snprintf(from, sizeof(from), "v%lu", index);
-			snprintf(to, sizeof(to), "pp_v%lu", index);
+			snprintf(from, sizeof(from), "v%u", index);
+			snprintf(to, sizeof(to), "pp_v%u", index);
 			bgpp_rename(&text, from, to);
 		}
 	}
@@ -417,7 +417,7 @@ static void bgpp_targets_release(void)
 	ppgl.width = ppgl.height = 0;
 }
 
-static bgfx_texture_handle_t bgpp_target_new(bgfx_texture_format_t format, unsigned long width, unsigned long height,
+static bgfx_texture_handle_t bgpp_target_new(bgfx_texture_format_t format, uint32_t width, uint32_t height,
 	bgfx_frame_buffer_handle_t *framebuffer)
 {
 	bgfx_texture_handle_t texture = bgfx_create_texture_2d((uint16_t)width, (uint16_t)height, false, 1, format,
@@ -431,7 +431,7 @@ static bgfx_texture_handle_t bgpp_target_new(bgfx_texture_format_t format, unsig
 
 /* the targets, of the back buffer's size and format (ppgl_targets_fit's);
 FALSE if one cannot be made */
-static BOOL bgpp_targets_fit(unsigned long width, unsigned long height, BOOL wide)
+static BOOL bgpp_targets_fit(uint32_t width, uint32_t height, BOOL wide)
 {
 	bgfx_texture_format_t format = wide ? BGFX_TEXTURE_FORMAT_RGBA16F : BGFX_TEXTURE_FORMAT_BGRA8;
 	int index;
@@ -478,7 +478,7 @@ static BOOL bgpp_targets_fit(unsigned long width, unsigned long height, BOOL wid
 
 /* a pass's view: into framebuffer, all of its width x height, emptied first
 or not; FALSE when a frame has no more views */
-static BOOL bgpp_view(bgfx_frame_buffer_handle_t framebuffer, unsigned long width, unsigned long height, BOOL clear)
+static BOOL bgpp_view(bgfx_frame_buffer_handle_t framebuffer, uint32_t width, uint32_t height, BOOL clear)
 {
 	if (bg.view + 2 >= BG_MAXIMUM_VIEWS)
 	{
@@ -603,7 +603,7 @@ static BOOL bgpp_prepare(void)
 
 /* ---------- effects */
 
-static struct bgpp_effect *bgpp_effect_get(long index)
+static struct bgpp_effect *bgpp_effect_get(int32_t index)
 {
 	struct ppgl_effect *effect = ppgl_effect_get(index);
 	struct bgpp_effect *own;
@@ -613,7 +613,7 @@ static struct bgpp_effect *bgpp_effect_get(long index)
 	own = &bgpp.effects[index];
 	if (!own->resources || own->parameter_count != effect->effect.parameter_count)
 	{
-		unsigned long parameter;
+		uint32_t parameter;
 
 		free(own->resources);
 		free(own->handles);
@@ -635,7 +635,7 @@ static struct bgpp_effect *bgpp_effect_get(long index)
 	return own;
 }
 
-static void bgpp_effect_release(long index)
+static void bgpp_effect_release(int32_t index)
 {
 	struct bgpp_effect *own = &bgpp.effects[index];
 	int pass;
@@ -651,10 +651,10 @@ static void bgpp_effect_release(long index)
 }
 
 /* a texture parameter set to one of the targets */
-static void bgpp_texture_set(struct ppgl_effect *effect, struct bgpp_effect *own, long parameter,
+static void bgpp_texture_set(struct ppgl_effect *effect, struct bgpp_effect *own, int32_t parameter,
 	bgfx_texture_handle_t texture)
 {
-	if (parameter < 0 || (unsigned long)parameter >= effect->effect.parameter_count)
+	if (parameter < 0 || (uint32_t)parameter >= effect->effect.parameter_count)
 		return;
 	own->resources[parameter] = NULL;
 	own->handles[parameter] = texture;
@@ -726,7 +726,7 @@ static uint32_t bgpp_sampler_flags(const struct d3d9_parameter *sampler, BOOL mi
 	{
 		0, 0, BGFX_SAMPLER_U_MIRROR, BGFX_SAMPLER_U_CLAMP, BGFX_SAMPLER_U_BORDER, BGFX_SAMPLER_U_MIRROR
 	};
-	unsigned long states[3], magnify, minify, mip, border;
+	uint32_t states[3], magnify, minify, mip, border;
 	uint32_t flags = 0;
 	int axis;
 
@@ -741,7 +741,7 @@ static uint32_t bgpp_sampler_flags(const struct d3d9_parameter *sampler, BOOL mi
 	mipmaps) */
 	for (axis = 0; axis < 3; axis++)
 	{
-		unsigned long address = states[axis] == D3D9_SAMPLER_STATE_UNSET || states[axis] > 5 ? 1 : states[axis];
+		uint32_t address = states[axis] == D3D9_SAMPLER_STATE_UNSET || states[axis] > 5 ? 1 : states[axis];
 
 		flags |= addresses[address] << (axis * 2);
 	}
@@ -756,7 +756,7 @@ static uint32_t bgpp_sampler_flags(const struct d3d9_parameter *sampler, BOOL mi
 	if (mip < 2)
 		flags |= BGFX_SAMPLER_MIP_POINT;
 	{
-		unsigned long luminance = ((border >> 16) & 0xff) + ((border >> 8) & 0xff) + (border & 0xff);
+		uint32_t luminance = ((border >> 16) & 0xff) + ((border >> 8) & 0xff) + (border & 0xff);
 
 		flags |= BGFX_SAMPLER_BORDER_COLOR((border >> 24) < 0x80 ? 0 : luminance >= 3 * 0x80 ? 2 : 1);
 	}
@@ -766,24 +766,24 @@ static uint32_t bgpp_sampler_flags(const struct d3d9_parameter *sampler, BOOL mi
 /* the texture a sampler register of a shader reads, set at its stage
 (ppgl_sampler_bind's) */
 static void bgpp_sampler_bind(struct ppgl_effect *effect, struct bgpp_effect *own, const struct d3d9_shader *shader,
-	unsigned long reg, unsigned char kind)
+	uint32_t reg, unsigned char kind)
 {
-	unsigned long index;
+	uint32_t index;
 	bgfx_texture_handle_t black = kind == 3 ? bgpp.black_cube : kind == 4 ? bgpp.black_volume : bgpp.black;
 
 	for (index = 0; index < shader->constant_count; index++)
 	{
 		const struct d3d9_constant *constant = &shader->constants[index];
-		long sampler, texture;
+		int32_t sampler, texture;
 
-		if (constant->regset != _d3d9_regset_sampler || reg < constant->reg || reg >= (unsigned long)constant->reg +
+		if (constant->regset != _d3d9_regset_sampler || reg < constant->reg || reg >= (uint32_t)constant->reg +
 			(constant->count ? constant->count : 1))
 		{
 			continue;
 		}
 		sampler = d3d9_effect_parameter_find(&effect->effect, constant->name);
 		texture = sampler >= 0 ? effect->effect.parameters[sampler].texture : -1;
-		if (sampler >= 0 && texture >= 0 && (unsigned long)texture < own->parameter_count)
+		if (sampler >= 0 && texture >= 0 && (uint32_t)texture < own->parameter_count)
 		{
 			bgfx_texture_handle_t handle = own->handles[texture];
 			BOOL mipmapped = FALSE;
@@ -792,7 +792,7 @@ static void bgpp_sampler_bind(struct ppgl_effect *effect, struct bgpp_effect *ow
 			if (own->resources[texture])
 			{
 				struct xgpu_texture_description description;
-				long override = -1;
+				int32_t override = -1;
 
 				handle = (bgfx_texture_handle_t)BGFX_INVALID_HANDLE;
 				if (!bg_texture_get(own->resources[texture], NULL, &description, &handle, &mipmapped, &override) ||
@@ -961,7 +961,7 @@ static int bgpp_available(void)
 
 static void bgpp_unload(void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < PPGL_MAXIMUM_EFFECTS; index++)
 		bgpp_effect_release(index);
@@ -970,16 +970,16 @@ static void bgpp_unload(void)
 	bg_depth_readable = FALSE;
 }
 
-static void bgpp_parameter_texture(long effect_index, const char *name, const void *texture)
+static void bgpp_parameter_texture(int32_t effect_index, const char *name, const void *texture)
 {
 	struct ppgl_effect *effect = ppgl_effect_get(effect_index);
 	struct bgpp_effect *own = bgpp_effect_get(effect_index);
-	long parameter;
+	int32_t parameter;
 
 	if (!effect || !own)
 		return;
 	parameter = d3d9_effect_parameter_find(&effect->effect, name);
-	if (parameter < 0 || (unsigned long)parameter >= own->parameter_count)
+	if (parameter < 0 || (uint32_t)parameter >= own->parameter_count)
 		return;
 	own->resources[parameter] = (const DWORD *)texture;
 	own->handles[parameter] = (bgfx_texture_handle_t)BGFX_INVALID_HANDLE;
@@ -1000,7 +1000,7 @@ static int bgpp_stage_begin(const struct opensauce_pp_frame *frame)
 	/* (the 3D view all of the back buffer: one window; split screen's
 	windows are left as they are) */
 	if (!bg_window_rect(target, frame->x0, frame->y0, frame->x1, frame->y1, rect) || rect[0] > 2 || rect[1] > 2 ||
-		rect[0] + rect[2] < (long)target->pixel_width - 2 || rect[1] + rect[3] < (long)target->pixel_height - 2)
+		rect[0] + rect[2] < (int32_t)target->pixel_width - 2 || rect[1] + rect[3] < (int32_t)target->pixel_height - 2)
 	{
 		ppgl_log_once(3, "the 3D view is not the whole screen (split screen): not drawn there");
 		return FALSE;
@@ -1048,7 +1048,7 @@ static void bgpp_effect_end(int drew, float fade)
 	ppgl_chain_scene_to_last(&ppgl.main_chain);
 }
 
-static int bgpp_shader_draw(long effect_index, const struct opensauce_pp_pass *passes, int pass_count,
+static int bgpp_shader_draw(int32_t effect_index, const struct opensauce_pp_pass *passes, int pass_count,
 	const short tessellation[2], const float x_bounds[2], const float y_bounds[2])
 {
 	struct ppgl_effect *effect = ppgl_effect_get(effect_index);
@@ -1063,11 +1063,11 @@ static int bgpp_shader_draw(long effect_index, const struct opensauce_pp_pass *p
 	if (!effect || !own || !ppgl.stage_active)
 		return FALSE;
 	technique = &effect->effect.techniques[effect->technique];
-	if ((unsigned long)pass_count != technique->pass_count)
+	if ((uint32_t)pass_count != technique->pass_count)
 	{
-		ppgl_log_once(4, "an effect's technique has %lu passes, its tag %d: drawn by its tag's", technique->pass_count,
+		ppgl_log_once(4, "an effect's technique has %u passes, its tag %d: drawn by its tag's", technique->pass_count,
 			pass_count);
-		if ((unsigned long)pass_count > technique->pass_count)
+		if ((uint32_t)pass_count > technique->pass_count)
 			pass_count = (int)technique->pass_count;
 	}
 	/* the standard values (c_shader_postprocess::SetVariables) */
@@ -1103,7 +1103,7 @@ static int bgpp_shader_draw(long effect_index, const struct opensauce_pp_pass *p
 		const struct d3d9_pass *effect_pass = &technique->passes[pass_index];
 		const struct d3d9_shader *vertex_shader, *pixel_shader;
 		float fix[4];
-		unsigned long sampler;
+		uint32_t sampler;
 
 		if (!program)
 			return FALSE;

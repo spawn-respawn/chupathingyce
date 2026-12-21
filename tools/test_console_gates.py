@@ -246,7 +246,7 @@ def test_workshop_play_hooks_are_the_guides():
                          ("void ui_widget_port_quit_to_main_menu(", "void ui_widget_port_end_network_game(",
                           "void ui_widget_port_campaign_solo(")),
                         ("games/halo/ui/ui_widget.c",
-                         ("long ui_widget_port_active_screen_tag(", "boolean ui_widget_port_screen_shown_or_behind(")),
+                         ("int32_t ui_widget_port_active_screen_tag(", "boolean ui_widget_port_screen_shown_or_behind(")),
                         ("games/halo/ui/native/menu_functions.c",
                          ("boolean pc_menu_workshop_play(", "void pc_menu_workshop_play_update("))):
         text = (ROOT / path).read_text(encoding="latin-1")

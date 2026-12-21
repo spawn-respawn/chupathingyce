@@ -19,6 +19,7 @@ no mode and no Hardcore, nothing here changes the game.
 
 #ifndef __HALO_GAME_MODES_H
 #define __HALO_GAME_MODES_H
+#include <stdint.h>
 
 #ifdef HALO_GAME_BROWSER
 
@@ -39,7 +40,7 @@ void game_mode_options_default(byte *options);
 engine, Headhunter on the King engine; none on any other, or with no
 options), and whether Hardcore is on
 (any engine but Bomb) */
-long game_mode_active(void);
+int32_t game_mode_active(void);
 boolean game_mode_hardcore(void);
 /* the game's starting grenades of a kind (_unit_grenade_human_fragmentation
 or _covenant_plasma): its further options' byte, 0 for the game's own count,
@@ -47,9 +48,9 @@ else one more than the count (game_engine.h's _starting_grenades_game) */
 byte game_mode_starting_grenades(long grenade_type);
 /* the modes a game of the variant and options needs of every machine
 (NETWORK_RULES_MODES_* bits; network_rules_modes_needed) */
-unsigned long game_mode_needed(struct game_variant const *variant, byte const *options);
+uint32_t game_mode_needed(struct game_variant const *variant, byte const *options);
 /* the kind byte of a listing (version 37) for the variant and options */
-long game_mode_kind(struct game_variant const *variant, byte const *options);
+int32_t game_mode_kind(struct game_variant const *variant, byte const *options);
 
 /* the variant's forced settings at the game's start, on every machine
 (SWAT: no shields), on the game's own copy of its variant */
@@ -64,7 +65,7 @@ boolean game_mode_hides_motion_sensor(void);
 boolean game_mode_no_aim_assist(void);
 /* Hardcore (the host): a player's kill of another restores the killer
 (game_engine_player_killed) */
-void game_mode_player_killed(long killing_player_index, long dead_player_index, boolean friendly_fire);
+void game_mode_player_killed(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire);
 
 /* the built-in game types of the layer (SWAT, Hardcore, HC CTF, HC Oddball,
 HC King, Headhunter, Team Hunter: the names game_engine_get_variant_by_name
@@ -82,11 +83,11 @@ struct game_mode_builtin
 	byte mode;
 	byte hardcore;
 };
-struct game_mode_builtin const *game_mode_builtin(long index);
+struct game_mode_builtin const *game_mode_builtin(int32_t index);
 /* the built-in of a name (its index), or NONE */
-long game_mode_builtin_named(char const *name);
+int32_t game_mode_builtin_named(char const *name);
 /* a built-in's PC options and further options */
-void game_mode_builtin_options(long index, struct game_variant const *variant, struct game_variant_options *options,
+void game_mode_builtin_options(int32_t index, struct game_variant const *variant, struct game_variant_options *options,
 	byte *modes);
 /* the further options a built-in's name gives (the defaults for a name
 that is none of the layer's) */

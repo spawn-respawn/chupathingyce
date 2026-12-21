@@ -72,7 +72,7 @@ def items(root=None):
 
     for text in texts:
         for block in _blocks(text, r"^struct distributed_\w+\s*\{"):
-            structs[re.match(r"struct (\w+)", block).group(1)] = block
+            structs[block.split()[1]] = block
         for block in _blocks(text, r"^enum\b[^;{]*\{"):
             if "_distributed_" not in block and "network_game_message_type" not in block:
                 continue
@@ -92,7 +92,14 @@ def items(root=None):
             break
         sent |= held
     for name in sent:
-        add(f"struct {name}", _hash(structs[name]))
+        # The recorded declarations use MSVC's spelling for 32-bit fields.
+        # Preserve their hashes across the source migration, not just the
+        # packet sizes: signedness, field names and order still matter.
+        if root is None and re.search(r"\blong\b", structs[name]):
+            raise ValueError(f"{name}: use a fixed-width wire type, not long")
+        declaration = re.sub(r"\buint32_t\b", "unsigned long", structs[name])
+        declaration = re.sub(r"\bint32_t\b", "long", declaration)
+        add(f"struct {name}", _hash(declaration))
     # the constants the structs' arrays are sized by, and the netcode's
     # DISTRIBUTED_ sizes in enums of no name, as their definitions' text, with
     # the names those use in turn
@@ -138,7 +145,10 @@ def items(root=None):
 
 def version(root=None):
     limits = ((Path(root) if root else ROOT) / "port/linux/include/halo_port_limits.h").read_text()
-    return int(re.search(r"#define HALO_PORT_NETWORK_VERSION (\d+)", limits).group(1))
+    match = re.search(r"#define HALO_PORT_NETWORK_VERSION (\d+)", limits)
+    if not match:
+        raise ValueError("missing HALO_PORT_NETWORK_VERSION")
+    return int(match.group(1))
 
 
 def recorded():

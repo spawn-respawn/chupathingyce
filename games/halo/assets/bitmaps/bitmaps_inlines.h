@@ -80,26 +80,26 @@ __inline pixel32 real_argb_color_to_pixel32(
 			color->blue));
 
 	{
-		long alpha;
-		long red;
-		long green;
-		long blue;
+		int32_t alpha;
+		int32_t red;
+		int32_t green;
+		int32_t blue;
 
 		result = (pixel32)(
-			(long)__builtin_rint((double)color->blue * scale) |
-			((long)__builtin_rint((double)color->green * scale) << 8) |
-			((long)__builtin_rint((double)color->red * scale) << 16) |
-			((long)__builtin_rint((double)color->alpha * scale) << 24));
+			(int32_t)__builtin_rint((double)color->blue * scale) |
+			((int32_t)__builtin_rint((double)color->green * scale) << 8) |
+			((int32_t)__builtin_rint((double)color->red * scale) << 16) |
+			((int32_t)__builtin_rint((double)color->alpha * scale) << 24));
 	}
 
 	{
 		pixel32 verify;
 
 		verify = (pixel32)(
-			((long)__builtin_rint((double)color->blue * scale) & 0xff) |
-			(((long)__builtin_rint((double)color->green * scale) & 0xff) << 8) |
-			(((long)__builtin_rint((double)color->red * scale) & 0xff) << 16) |
-			((long)__builtin_rint((double)color->alpha * scale) << 24));
+			((int32_t)__builtin_rint((double)color->blue * scale) & 0xff) |
+			(((int32_t)__builtin_rint((double)color->green * scale) & 0xff) << 8) |
+			(((int32_t)__builtin_rint((double)color->red * scale) & 0xff) << 16) |
+			((int32_t)__builtin_rint((double)color->alpha * scale) << 24));
 
 		match_assert(
 			"..\\bitmaps\\bitmaps_inlines.h",
@@ -119,9 +119,9 @@ __inline pixel32 real_rgb_color_to_pixel32(
 	match_assert_valid_real_rgb_color("..\\bitmaps\\bitmaps_inlines.h", 0xC9, color);
 
 	result = (pixel32)(
-		((long)__builtin_rint((double)color->blue * scale) & 0xff) |
-		(((long)__builtin_rint((double)color->green * scale) & 0xff) << 8) |
-		(((long)__builtin_rint((double)color->red * scale) & 0xff) << 16));
+		((int32_t)__builtin_rint((double)color->blue * scale) & 0xff) |
+		(((int32_t)__builtin_rint((double)color->green * scale) & 0xff) << 8) |
+		(((int32_t)__builtin_rint((double)color->red * scale) & 0xff) << 16));
 
 	return result;
 }
@@ -150,7 +150,7 @@ __inline pixel32 real_alpha_to_pixel32(
 		291,
 		alpha>=0.0f && alpha<=1.0f);
 
-	result = (pixel32)((long)__builtin_rint((double)alpha * scale) << 24);
+	result = (pixel32)((int32_t)__builtin_rint((double)alpha * scale) << 24);
 
 	return result;
 }

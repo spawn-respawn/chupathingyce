@@ -277,11 +277,11 @@ enum
 
 struct hud_message_definition
 {
-	long time;
+	int32_t time;
 	wchar_t text[63];
 	boolean valid;
 	boolean magic_number;
-	long item_definition_index;
+	int32_t item_definition_index;
 	short quantity;
 	char message_offset;
 	byte pad8B;
@@ -294,7 +294,7 @@ struct hud_state_message_definition
 	word element_start_index;
 	byte element_count;
 	byte pad25[3];
-	long unused28[6];
+	int32_t unused28[6];
 };
 
 enum
@@ -348,12 +348,12 @@ struct hud_message_text_definition
 	struct tag_data text_data;
 	struct tag_block elements;
 	struct tag_block messages;
-	long unused2C[21];
+	int32_t unused2C[21];
 };
 
 struct hud_timer_data_definition
 {
-	long reference_time;
+	int32_t reference_time;
 	short ticks;
 	short flash_cutoff;
 	point2d position;
@@ -372,7 +372,7 @@ struct hud_objective_runtime_definition
 struct hud_messaging_globals_definition
 {
 	struct hud_messaging_datum_definition message_data[NUMBER_OF_HUD_MESSAGING_DATUMS];
-	long flash_start_time;
+	int32_t flash_start_time;
 	boolean use_flash;
 	byte magic_number;
 	byte reserved1186[6];
@@ -389,7 +389,7 @@ struct number_hud_element_definition
 	byte number_flags;
 	char fractional_digits;
 	byte pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct hud_number_definition
@@ -402,7 +402,7 @@ struct hud_number_definition
 	char decimal_point_width;
 	char colon_width;
 	short pad;
-	long unused[19];
+	int32_t unused[19];
 };
 
 typedef char hud_timer_data_size_assert[
@@ -478,7 +478,7 @@ typedef char hud_globals_timer_definition_offset_assert[
 
 static struct hud_message_definition *find_free_hud_message(
 	struct hud_messaging_datum_definition *datum,
-	long item_definition_index,
+	int32_t item_definition_index,
 	char message_offset);
 static void render_state_text(
 	rectangle2d *bounds,
@@ -512,9 +512,9 @@ static char button_mappings[_icon_custom_1 - _icon_action] =
 	_icon_left_stick,
 	_icon_right_stick
 };
-long time_code_time = NONE;
-long time_code_stop_time = NONE;
-static long split_screen_hud_message_offset = 17;
+int32_t time_code_time = NONE;
+int32_t time_code_stop_time = NONE;
+static int32_t split_screen_hud_message_offset = 17;
 
 /* ---------- public code */
 
@@ -566,14 +566,14 @@ text, or buffer holding the new one */
 static wchar_t const *hud_message_port_key_verb(
 	wchar_t const *text,
 	wchar_t *buffer,
-	long count)
+	int32_t count)
 {
 	static wchar_t const click_in[] = L"Click in ";
 	static wchar_t const press[] = L"Press ";
-	long click_length = NUMBEROF(click_in) - 1;
-	long press_length = NUMBEROF(press) - 1;
-	long length = 0;
-	long index;
+	int32_t click_length = NUMBEROF(click_in) - 1;
+	int32_t press_length = NUMBEROF(press) - 1;
+	int32_t length = 0;
+	int32_t index;
 
 	while (text && text[length])
 		length++;
@@ -594,16 +594,16 @@ it, or a return): the first break's index, and the index just past the last
 one (0 with none) */
 static void hud_message_text_lines(
 	wchar_t const *text,
-	long *first_end,
-	long *last_start)
+	int32_t *first_end,
+	int32_t *last_start)
 {
-	long index;
+	int32_t index;
 
 	*first_end = NONE;
 	*last_start = 0;
 	for (index = 0; text[index]; index++)
 	{
-		long next = NONE;
+		int32_t next = NONE;
 
 		if (text[index] == L'|' && text[index + 1] == L'n')
 			next = index + 2;
@@ -635,13 +635,13 @@ static void hud_message_text_place_lines(
 	wchar_t const *text,
 	rectangle2d *text_bounds,
 	short start,
-	long first_end,
-	long last_start)
+	int32_t first_end,
+	int32_t last_start)
 {
 	real ink_x0;
 	real ink_x1;
 	wchar_t line[128];
-	long length = MIN(first_end, (long)NUMBEROF(line) - 1);
+	int32_t length = MIN(first_end, (int32_t)NUMBEROF(line) - 1);
 
 	csmemcpy(line, text, length * sizeof(wchar_t));
 	line[length] = 0;
@@ -687,8 +687,8 @@ static void hud_message_text_place(
 	short start = cursor_bounds->x0;
 	real ink_x0;
 	real ink_x1;
-	long first_end;
-	long last_start;
+	int32_t first_end;
+	int32_t last_start;
 
 	draw_string_set_indents(start - bounds->x0, 0);
 	draw_unicode_string_compute_bounds(bounds, text, text_bounds, cursor_bounds);
@@ -740,7 +740,7 @@ static void hud_message_port_medals(
 	short local_player_index,
 	struct hud_message_definition const *message,
 	rectangle2d *bounds,
-	long font_index,
+	int32_t font_index,
 	real alpha)
 {
 	struct font_header *font = font_definition_get(font_index);
@@ -752,8 +752,8 @@ static void hud_message_port_medals(
 	wchar_t line[NUMBEROF(message->text)];
 	real ink_x0;
 	real ink_x1;
-	long first_end;
-	long last_start;
+	int32_t first_end;
+	int32_t last_start;
 
 	if (!medal_hud_line_count(local_player_index, message->time, message->magic_number))
 		return;
@@ -763,7 +763,7 @@ static void hud_message_port_medals(
 	state at the text's end) */
 	if (last_start != 0)
 	{
-		long length = MIN(first_end, (long)NUMBEROF(line) - 1);
+		int32_t length = MIN(first_end, (int32_t)NUMBEROF(line) - 1);
 
 		csmemcpy(line, message->text, length * sizeof(wchar_t));
 		line[length] = 0;
@@ -819,8 +819,8 @@ static void render_state_bitmap(
 	pixel32 color,
 	struct icon_hud_element_definition const *icon)
 {
-	long bitmap_group_index = hud_globals->messaging.messaging_icons.index;
-	long frame_index = 0;
+	int32_t bitmap_group_index = hud_globals->messaging.messaging_icons.index;
+	int32_t frame_index = 0;
 	struct bitmap_data const *bitmap = NULL;
 	real_rectangle2d const *clip = NULL;
 	real scale;
@@ -967,7 +967,7 @@ void scripted_hud_set_state_message(
 void scripted_hud_set_flashing_state(
 	boolean flash)
 {
-	long time;
+	int32_t time;
 
 	network_coop_note_hud(_coop_hud_help_flash, flash);
 	if (flash && !hud_messaging_globals->use_flash)
@@ -1039,7 +1039,7 @@ void scripted_hud_set_timer_time(
 	word seconds)
 {
 	struct hud_timer_data_definition *timer;
-	long time;
+	int32_t time;
 
 	hud_messaging_globals->timer.ticks = 30 * (60 * minutes + seconds);
 	timer = &hud_messaging_globals->timer;
@@ -1202,7 +1202,7 @@ void scripted_hud_time_code_start(
 void scripted_hud_time_code_reset(
 	void)
 {
-	long time = game_time_get();
+	int32_t time = game_time_get();
 
 	time_code_time = time;
 	if (time_code_stop_time != NONE)
@@ -1220,11 +1220,11 @@ void hud_render_timer(
 	{
 		struct hud_absolute_placement_definition placement = { timer->corner };
 		struct number_hud_element_definition numbers;
-		long current_time = game_time_get();
+		int32_t current_time = game_time_get();
 		short flash = FALSE;
 		short digit_advance = 0;
 		short timer_ticks = scripted_hud_get_timer_ticks();
-		long hud_number_index;
+		int32_t hud_number_index;
 
 		numbers.digits = 2;
 		numbers.fractional_digits = 4;
@@ -1240,7 +1240,7 @@ void hud_render_timer(
 			struct hud_number_definition *hud_number =
 				HUD_NUMBER_DEFINITION_GET(hud_number_index);
 
-			digit_advance = (short)(long)((real)hud_number->screen_width * 2.0f);
+			digit_advance = (short)(int32_t)((real)hud_number->screen_width * 2.0f);
 		}
 
 		switch (timer->corner)
@@ -1287,7 +1287,7 @@ void hud_render_timer(
 		}
 		else
 		{
-			long reference_time = timer->reference_time;
+			int32_t reference_time = timer->reference_time;
 
 			timer->ticks = NONE;
 			numbers.colors = hud_globals->timer_definition.time_up_color;
@@ -1312,7 +1312,7 @@ void hud_render_timer(
 				2.0f);
 
 			offset_advance = (double)digit_advance * 2.5;
-			numbers.placement.offset.x = (short)(long)(
+			numbers.placement.offset.x = (short)(int32_t)(
 				(double)numbers.placement.offset.x + offset_advance);
 			hud_draw_numbers(
 				render.local_player_index,
@@ -1324,7 +1324,7 @@ void hud_render_timer(
 				timer->reference_time,
 				2.0f);
 
-			numbers.placement.offset.x = (short)(long)(
+			numbers.placement.offset.x = (short)(int32_t)(
 				(double)numbers.placement.offset.x + offset_advance);
 			hud_draw_numbers(
 				render.local_player_index,
@@ -1344,7 +1344,7 @@ void hud_render_timer(
 	debug.time_code */
 	if (time_code_time != NONE && config_boolean("debug.time_code"))
 	{
-		long stop_time = time_code_stop_time;
+		int32_t stop_time = time_code_stop_time;
 
 		if (stop_time == NONE)
 			stop_time = game_time_get();
@@ -1371,7 +1371,7 @@ screen */
 static real hud_port_digit_advance(
 	real scale)
 {
-	long hud_number_index = interface_get_tag_index(_interface_hud_digits);
+	int32_t hud_number_index = interface_get_tag_index(_interface_hud_digits);
 
 	if (hud_number_index == NONE)
 		return 0.0f;
@@ -1387,7 +1387,7 @@ static void hud_port_draw_number(
 	short value,
 	pixel32 color,
 	boolean flashing,
-	long flash_reference_time,
+	int32_t flash_reference_time,
 	real scale,
 	boolean two_digits)
 {
@@ -1397,8 +1397,8 @@ static void hud_port_draw_number(
 	csmemset(&placement, 0, sizeof(placement));
 	csmemset(&numbers, 0, sizeof(numbers));
 	placement.corner = _hud_anchor_center;
-	numbers.placement.offset.x = (short)(long)x;
-	numbers.placement.offset.y = (short)(long)y;
+	numbers.placement.offset.x = (short)(int32_t)x;
+	numbers.placement.offset.y = (short)(int32_t)y;
 	numbers.placement.scale.i = 1.0f;
 	numbers.placement.scale.j = 1.0f;
 	numbers.colors = hud_globals->timer_definition.color;
@@ -1417,7 +1417,7 @@ static void hud_port_draw_colon(
 	pixel32 color,
 	real scale)
 {
-	long hud_number_index = interface_get_tag_index(_interface_hud_digits);
+	int32_t hud_number_index = interface_get_tag_index(_interface_hud_digits);
 	struct hud_absolute_placement_definition placement;
 	struct hud_placement_definition offset;
 	struct bitmap_data const *bitmap = NULL;
@@ -1431,8 +1431,8 @@ static void hud_port_draw_colon(
 	csmemset(&placement, 0, sizeof(placement));
 	csmemset(&offset, 0, sizeof(offset));
 	placement.corner = _hud_anchor_center;
-	offset.offset.x = (short)(long)x;
-	offset.offset.y = (short)(long)y;
+	offset.offset.x = (short)(int32_t)x;
+	offset.offset.y = (short)(int32_t)y;
 	offset.scale.i = 1.0f;
 	offset.scale.j = 1.0f;
 	hud_calculate_point(local_player_index, &placement, &offset, NULL, local_player_count() > 1, scale, &point);
@@ -1453,11 +1453,11 @@ static real hud_port_half_height(
 
 void hud_render_round(
 	short local_player_index,
-	long ticks,
-	long warning_ticks,
-	long red_score,
+	int32_t ticks,
+	int32_t warning_ticks,
+	int32_t red_score,
 	pixel32 red_color,
-	long blue_score,
+	int32_t blue_score,
 	pixel32 blue_color)
 {
 	real advance = hud_port_digit_advance(1.0f);
@@ -1469,7 +1469,7 @@ void hud_render_round(
 	/* the clock: minutes and seconds, as the timer has them */
 	if (ticks != NONE)
 	{
-		long seconds = (MAX(ticks, 0) + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
+		int32_t seconds = (MAX(ticks, 0) + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
 		short minutes = (short)MIN(seconds / 60, 99);
 		real minute_digits = minutes > 9 ? 2.0f : 1.0f;
 		boolean flashing = ticks <= warning_ticks;
@@ -1502,7 +1502,7 @@ void hud_render_round(
 
 void hud_render_large_count(
 	short local_player_index,
-	long value)
+	int32_t value)
 {
 	/* (four times the digits, in the upper half of the view, flashing as
 	the timer does near its end) */
@@ -1521,7 +1521,7 @@ void hud_set_state_message(
 {
 	if (!hud_scripted_globals->show_hud_help_text)
 	{
-		long hud_messages_index = hud_globals->messaging.hud_messages.index;
+		int32_t hud_messages_index = hud_globals->messaging.hud_messages.index;
 
 		if (hud_messages_index != NONE)
 		{
@@ -1678,13 +1678,13 @@ void scripted_hud_messages_clear(
 	void)
 {
 	struct hud_messaging_datum_definition *datum = hud_messaging_globals->message_data;
-	long datum_count = NUMBER_OF_HUD_MESSAGING_DATUMS;
+	int32_t datum_count = NUMBER_OF_HUD_MESSAGING_DATUMS;
 
 	network_coop_note_hud(_coop_hud_messages_clear, 0);
 	do
 	{
 		struct hud_message_definition *message = datum->messages;
-		long message_count = NUMBER_OF_HUD_MESSAGES_PER_DATUM;
+		int32_t message_count = NUMBER_OF_HUD_MESSAGES_PER_DATUM;
 
 		do
 		{
@@ -1700,7 +1700,7 @@ void scripted_hud_messages_clear(
 	return;
 }
 
-long hud_get_font_index(
+int32_t hud_get_font_index(
 	void)
 {
 	if (local_player_count() > 1 &&
@@ -1767,7 +1767,7 @@ void hud_print_message(
 
 void hud_add_item_message(
 	short local_player_index,
-	long item_definition_index,
+	int32_t item_definition_index,
 	short quantity,
 	char message_offset)
 {
@@ -1795,7 +1795,7 @@ void hud_add_item_message(
 }
 
 void hud_broadcast_team_message(
-	long victim_player_index,
+	int32_t victim_player_index,
 	wchar_t const *message)
 {
 	if (game_engine_running())
@@ -1806,7 +1806,7 @@ void hud_broadcast_team_message(
 			local_player_index < MAXIMUM_LOCAL_PLAYERS;
 			local_player_index++)
 		{
-			long player_index = local_player_get_player_index(local_player_index);
+			int32_t player_index = local_player_get_player_index(local_player_index);
 
 			if (player_index != NONE &&
 				player_get(player_index)->team_index == player_get(victim_player_index)->team_index)
@@ -1823,11 +1823,11 @@ void hud_broadcast_team_message(
 
 static struct hud_message_definition *find_free_hud_message(
 	struct hud_messaging_datum_definition *datum,
-	long item_definition_index,
+	int32_t item_definition_index,
 	char message_offset)
 {
 	struct hud_message_definition *result = NULL;
-	long oldest_time = LONG_MAX;
+	int32_t oldest_time = LONG_MAX;
 	short oldest_message_index = 0;
 	short message_index = 0;
 
@@ -1862,11 +1862,11 @@ static struct hud_message_definition *find_free_hud_message(
 	return result;
 }
 
-static long compare_messages(
+static int32_t compare_messages(
 	struct hud_message_definition const *message_a,
 	struct hud_message_definition const *message_b)
 {
-	long difference = message_b->time - message_a->time;
+	int32_t difference = message_b->time - message_a->time;
 
 	if (!difference)
 	{
@@ -1885,7 +1885,7 @@ void hud_messaging_update(
 		local_player_index != NONE &&
 		game_engine_hud_draw_messages(local_player_get_player_index(local_player_index)))
 	{
-		long font_index = hud_get_font_index();
+		int32_t font_index = hud_get_font_index();
 		boolean split_screen = local_player_count() > 1;
 		point2d screen_point;
 		struct font_header *font;
@@ -1955,7 +1955,7 @@ void hud_messaging_update(
 			{
 				struct hud_color_definition *objective_color =
 					&hud_globals->messaging.objective_color;
-				long objective_start_time = game_time_get() +
+				int32_t objective_start_time = game_time_get() +
 					hud_messaging_globals->objective.uptime -
 					objective_color->custom.objective.up_ticks -
 					objective_color->custom.objective.fade_ticks;
@@ -2409,8 +2409,8 @@ void hud_messaging_update(
 			message_index++)
 		{
 			struct hud_message_definition *message = &datum->messages[message_index];
-			long now;
-			long elapsed;
+			int32_t now;
+			int32_t elapsed;
 			real_argb_color text_color;
 			rectangle2d message_bounds;
 

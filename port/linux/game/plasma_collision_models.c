@@ -18,7 +18,7 @@ void plasma_collision_model_depths(struct collision_model_instance const *instan
 {
 	real closest[PLASMA_COLLISION_RAYS];
 	struct collision_bsp_vector_cache cache;
-	unsigned long flags = FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_back_facing_surfaces_bit);
+	uint32_t flags = FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_back_facing_surfaces_bit);
 	int ray;
 	short node_index;
 	/* Invalid regions keep the original diagnostics and query behavior.

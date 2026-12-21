@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __BREAKABLE_SURFACES_H
 #define __BREAKABLE_SURFACES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -47,27 +48,27 @@ struct structure_breakable_surface
 {
 	real_point3d centroid;
 	real bounding_radius;
-	long collision_surface_index;
-	long unused[7];
+	int32_t collision_surface_index;
+	int32_t unused[7];
 };
 
 struct breakable_surface_particle_effect
 {
 	struct tag_reference particle;
-	unsigned long flags;
+	uint32_t flags;
 	real density;
 	real velocity_scale_lower_bound;
 	real velocity_scale_upper_bound;
 	real velocity_cone_angle;
 	real angular_velocity_lower_bound;
 	real angular_velocity_upper_bound;
-	unsigned long unused1[2];
+	uint32_t unused1[2];
 	real radius_lower_bound;
 	real radius_upper_bound;
-	unsigned long unused2[2];
+	uint32_t unused2[2];
 	real_argb_color tint_lower_bound;
 	real_argb_color tint_upper_bound;
-	unsigned long unused3[7];
+	uint32_t unused3[7];
 };
 
 /* ---------- prototypes/BREAKABLE_SURFACES.C */
@@ -99,7 +100,7 @@ boolean breakable_surface_extant(
 void breakable_surface_damage(
 	short breakable_surface_index,
 	struct damage_data *damage_data,
-	long seed_surface_index);
+	int32_t seed_surface_index);
 void breakable_surface_damage_area_of_effect(
 	const struct damage_data *damage_data);
 

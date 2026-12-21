@@ -12,6 +12,7 @@ sizes, and its actor_variant_transform_*.xml tag definitions, read as facts.
 
 #ifndef OPENSAUCE_TRANSFORM_TAGS_H
 #define OPENSAUCE_TRANSFORM_TAGS_H
+#include <stdint.h>
 
 #include "tag_files/tag_groups.h"
 
@@ -46,7 +47,7 @@ struct opensauce_transform_in_target
 	word pad3[2];
 	char transform_in_animation[32];
 	struct tag_block keyframe_actions;
-	unsigned long pad4;
+	uint32_t pad4;
 	short vitality_inheritance;
 	short vitality_override;
 	real shield_override;
@@ -109,9 +110,9 @@ struct opensauce_transform_collection_transform
 	real selection_chance[4];
 	struct tag_reference transform_out;
 	/* (runtime: OpenSauce's pointer to the tag's definition) */
-	unsigned long transform_out_definition;
+	uint32_t transform_out_definition;
 	struct tag_reference transform_in;
-	unsigned long transform_in_definition;
+	uint32_t transform_in_definition;
 	byte pad2[24];
 };
 

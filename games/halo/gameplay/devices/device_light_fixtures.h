@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __DEVICE_LIGHT_FIXTURES_H
 #define __DEVICE_LIGHT_FIXTURES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -52,7 +53,7 @@ struct _light_fixture_datum
 
 struct light_fixture_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _device_datum device;
 	struct _light_fixture_datum light_fixture;
@@ -69,11 +70,11 @@ void light_fixtures_initialize_for_new_map(
 void light_fixtures_dispose_from_old_map(
 	void);
 boolean light_fixture_new(
-	long object_index);
+	int32_t object_index);
 void light_fixture_delete(
-	long object_index);
+	int32_t object_index);
 boolean light_fixture_update(
-	long object_index);
+	int32_t object_index);
 
 /* ---------- globals */
 

@@ -16,12 +16,12 @@
 
 /* A passenger cannot choose a destination independently of its vehicle.
  * Halo Kart can seat an actor while its danger-avoidance action is active. */
-boolean mcc_seat_blocks_avoidance(long actor_index)
+boolean mcc_seat_blocks_avoidance(int32_t actor_index)
 {
     return mcc_cache_tags_loaded() && actor_get(actor_index)->input.vehicle_passenger;
 }
 
-struct unit_datum *mcc_seat_parent(long object_index)
+struct unit_datum *mcc_seat_parent(int32_t object_index)
 {
     struct unit_datum *unit;
     struct unit_definition *definition;
@@ -32,11 +32,11 @@ struct unit_datum *mcc_seat_parent(long object_index)
     return definition->unit.seats.count > 0 && definition->unit.seats.count <= 16 ? unit : NULL;
 }
 
-boolean mcc_seat_nearby(long player_index, long target_index, short *seat_index)
+boolean mcc_seat_nearby(int32_t player_index, int32_t target_index, short *seat_index)
 {
     struct player_datum *player;
     struct unit_datum *rider, *parent;
-    long ancestor;
+    int32_t ancestor;
     short depth;
     *seat_index = NONE;
     parent = mcc_seat_parent(target_index);
@@ -56,7 +56,7 @@ boolean mcc_seat_nearby(long player_index, long target_index, short *seat_index)
     return unit_find_nearby_seat(player->unit_index, target_index, seat_index) == _unit_nearby_seat_available;
 }
 
-boolean mcc_seat_action(long player_index, long target_index, short seat_index)
+boolean mcc_seat_action(int32_t player_index, int32_t target_index, short seat_index)
 {
     short nearby;
     if (!mcc_seat_parent(target_index)) return FALSE;
@@ -68,7 +68,7 @@ boolean mcc_seat_action(long player_index, long target_index, short seat_index)
     return TRUE;
 }
 
-boolean mcc_seat_update(long unit_index)
+boolean mcc_seat_update(int32_t unit_index)
 {
     struct unit_datum *rider, *parent;
     if (!mcc_cache_tags_loaded()) return FALSE;

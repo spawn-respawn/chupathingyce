@@ -338,7 +338,7 @@ struct effect_vector_field
 struct effect_datum
 {
 	struct effect_datum_header header;
-	long definition_index;
+	int32_t definition_index;
 	short scale_a_function_index;
 	short scale_b_function_index;
 	short change_color_index;
@@ -347,8 +347,8 @@ struct effect_datum
 	real_rgb_color color;
 	real_vector3d velocity;
 	struct effect_vector_field impulse_field;
-	long object_index;
-	long owner_object_index;
+	int32_t object_index;
+	int32_t owner_object_index;
 	real scale_a;
 	real scale_b;
 	short local_player_index;
@@ -356,7 +356,7 @@ struct effect_datum
 	real event_time;
 	real event_duration;
 	real last_event_fraction;
-	long location_datum_indices[MAXIMUM_EFFECT_LOCATIONS];
+	int32_t location_datum_indices[MAXIMUM_EFFECT_LOCATIONS];
 	byte particle_counts[MAXIMUM_EFFECT_EVENTS];
 };
 
@@ -389,30 +389,30 @@ struct effect_particles_definition
 	real_euler_angles2d direction;
 	real_vector3d offset;
 	real_vector3d runtime_direction;
-	long unused02c[10];
+	int32_t unused02c[10];
 	struct tag_reference particle;
-	unsigned long flags;
+	uint32_t flags;
 	short distribution_function;
 	short unused06a;
 	short count_lower_bound;
 	short count_upper_bound;
 	real distribution_radius_lower_bound;
 	real distribution_radius_upper_bound;
-	long unused078[3];
+	int32_t unused078[3];
 	real velocity_lower_bound;
 	real velocity_upper_bound;
 	real velocity_cone_angle;
 	real angular_velocity_lower_bound;
 	real angular_velocity_upper_bound;
-	long unused098[2];
+	int32_t unused098[2];
 	real radius_lower_bound;
 	real radius_upper_bound;
-	long unused0a8[2];
+	int32_t unused0a8[2];
 	real_argb_color tint_lower_bound;
 	real_argb_color tint_upper_bound;
-	long unused0d0[4];
-	unsigned long scale_a_flags;
-	unsigned long scale_b_flags;
+	int32_t unused0d0[4];
+	uint32_t scale_a_flags;
+	uint32_t scale_b_flags;
 };
 
 typedef char effect_particles_definition_size_assert[
@@ -431,7 +431,7 @@ struct effect_location_datum
 {
 	short identifier;
 	short node_designator;
-	long next_instance_location_index;
+	int32_t next_instance_location_index;
 	real_matrix4x3 matrix;
 };
 
@@ -466,7 +466,7 @@ typedef char effect_event_definition_size_assert[
 
 static struct effect_location_datum *effect_location_get_next_instance(
 	struct effect_datum const *effect,
-	long *location_datum_index,
+	int32_t *location_datum_index,
 	short camera_mode);
 // effect_marker_list_get_marker: the marker list is passed in ebx and the index in ax
 static void effect_marker_list_get_marker(
@@ -475,19 +475,19 @@ static void effect_marker_list_get_marker(
 	short effect_marker_index);
 
 static short effect_marker_list_get_markers_by_name(
-	long object_index,
+	int32_t object_index,
 	char const *name,
 	struct object_marker *markers,
 	short maximum_marker_count);
 
 // effects_object_is_corpse: object_index is passed in eax
 static boolean effects_object_is_corpse(
-	long object_index);
+	int32_t object_index);
 
 // effect_allocate: definition_index is passed in ebx
-static long effect_allocate(
-	long definition_index,
-	long owner_object_index,
+static int32_t effect_allocate(
+	int32_t definition_index,
+	int32_t owner_object_index,
 	boolean can_be_deterministic);
 
 // impulse_effect_initialize: effect is passed in ecx, color in eax, impulse_field in ebx
@@ -510,37 +510,37 @@ static void effect_generate_part(
 
 // effect_generate_parts: effect is passed in ebx
 static void effect_generate_parts(
-	struct effect_datum *effect); HALO2(boolean h2_effect_particle_in_distance(long const *mark, long const *distances, real_point3d const *point);) HALO2(boolean h2_effect_emission(short shape, real_euler_angles2d const *angles, real radius, real cone_angle, real_vector3d *offset, real_vector3d *direction);)
+	struct effect_datum *effect); HALO2(boolean h2_effect_particle_in_distance(int32_t const *mark, int32_t const *distances, real_point3d const *point);) HALO2(boolean h2_effect_emission(short shape, real_euler_angles2d const *angles, real radius, real cone_angle, real_vector3d *offset, real_vector3d *direction);)
 
 // effect_generate_particles: effect is passed in edi
 static void effect_generate_particles(
 	struct effect_datum *effect);
 
 static void effect_update(
-	long effect_index,
+	int32_t effect_index,
 	real dt);
 
 // effect_scale: effect is passed in edx
 static real effect_scale(
 	struct effect_datum const *effect,
 	real value,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags,
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags,
 	short bit_index);
 
 // effect_real_random_range: effect, both scale masks and the bit index are passed in registers
 static real effect_real_random_range(
-	unsigned long *seed,
+	uint32_t *seed,
 	struct effect_datum const *effect,
 	real lower_bound,
 	real upper_bound,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags,
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags,
 	short first_bit_index);
 
 // effect_random_translational_velocity: effect is passed in eax
 static void effect_random_translational_velocity(
-	unsigned long *seed,
+	uint32_t *seed,
 	struct effect_datum const *effect,
 	real_vector3d const *forward,
 	real_vector3d *direction,
@@ -548,18 +548,18 @@ static void effect_random_translational_velocity(
 	real lower_bound,
 	real upper_bound,
 	real cone_angle,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags);
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags);
 
 // effect_random_angular_velocity: effect and the b scale mask are passed in registers
 static void effect_random_angular_velocity(
-	unsigned long *seed,
+	uint32_t *seed,
 	struct effect_datum const *effect,
 	real_vector3d *velocity,
 	real lower_bound,
 	real upper_bound,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags);
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags);
 
 // effect_allowed_by_environment: all three arguments are passed in registers
 static boolean effect_allowed_by_environment(
@@ -582,7 +582,7 @@ static real effect_evaluate_function_integral(
 	real fraction);
 
 // effect_build_location: marker is passed in eax
-static long effect_build_location(
+static int32_t effect_build_location(
 	struct effect_datum *effect,
 	struct object_marker const *marker,
 	short location_index,
@@ -592,15 +592,15 @@ static long effect_build_location(
 static void effect_build_locations(
 	struct effect_datum *effect,
 	short (*get_markers_by_name)(
-		long object_index,
+		int32_t object_index,
 		char const *name,
 		struct object_marker *markers,
 		short maximum_marker_count));
 
-static unsigned long *effect_get_random_seed(
-	long definition_index);
+static uint32_t *effect_get_random_seed(
+	int32_t definition_index);
 static void effect_set_event(
-	long effect_index,
+	int32_t effect_index,
 	short event_index);
 
 /* ---------- globals */
@@ -651,17 +651,17 @@ HALO_MAP_CODEC(location, 0x31434c45, struct effect_location_datum, LOCATION_FIEL
 /* Check the same-map tag before using the asserting gameplay accessor.
  * Effects may outlive either object handle: effect_update tries the object
  * and deletes a detached effect; damage attribution tolerates a dead owner. */
-void *cache_files_tag_instances(long *count);
+void *cache_files_tag_instances(int32_t *count);
 
 int halo_effect_definitions_valid(const struct chupa_datum_pool *effects)
 {
-	long count;
+	int32_t count;
 	const struct cache_file_tag_instance *tags = cache_files_tag_instances(&count);
 	for (unsigned i = 0; i < effects->end; ++i)
 	{
 		const struct effect_datum *effect = (const void *)(effects->records + i*effects->stride);
 		if (!effect->header.identifier) continue;
-		long index = effect->definition_index;
+		int32_t index = effect->definition_index;
 		short slot = (short)index;
 		if (!tags || slot < 0 || slot >= count || tags[slot].group_tag != EFFECT_DEFINITION_TAG ||
 			!tags[slot].base_address || tags[slot].tag_index != index) return 0;
@@ -681,7 +681,7 @@ int halo_effect_attachments_valid(const struct chupa_datum_pool *effects,
 {
 	for (unsigned i = 0; i < NUMBEROF(object->object.attachment_types); ++i)
 	{
-		long id = object->object.attachment_indices[i];
+		int32_t id = object->object.attachment_indices[i];
 		if (object->object.attachment_types[i] != _object_attachment_type_effect || id == NONE) continue;
 		const struct effect_datum *effect = chupa_datum_get(effects, id);
 		if (!effect || !TEST_FLAG(effect->header.flags, _effect_loop_bit) ||
@@ -710,7 +710,7 @@ int halo_effect_links_valid(const struct chupa_datum_pool *pools)
 			effect->impulse_field.user_data) return 0;
 		for (unsigned j = 0; j < NUMBEROF(effect->location_datum_indices); ++j)
 		{
-			long id = effect->location_datum_indices[j];
+			int32_t id = effect->location_datum_indices[j];
 			while (id != NONE)
 			{
 				const struct effect_location_datum *location = chupa_datum_get(locations, id);
@@ -791,7 +791,7 @@ void effects_dispose(
 }
 
 void effect_delete(
-	long effect_index)
+	int32_t effect_index)
 {
 	struct effect_datum *effect = effect_try_and_get(effect_index);
 
@@ -803,14 +803,14 @@ void effect_delete(
 		/* port: no more locations than the effect holds (the map's count) */
 		short location_count = (short)MIN(
 			definition->locations.count,
-			(long)NUMBEROF(effect->location_datum_indices));
+			(int32_t)NUMBEROF(effect->location_datum_indices));
 
 		for (location_index = 0;
 			location_index < location_count;
 			location_index++)
 		{
 			struct effect_location_datum *location;
-			long location_datum_index;
+			int32_t location_datum_index;
 
 			/* datum_delete only clears the header identifier in the fixed data array;
 			January therefore reads the still-backed link while advancing the loop. */
@@ -829,10 +829,10 @@ void effect_delete(
 	return;
 }
 
-long effect_new_attached_from_markers(
-	long definition_index,
-	long owner_object_index,
-	long object_index,
+int32_t effect_new_attached_from_markers(
+	int32_t definition_index,
+	int32_t owner_object_index,
+	int32_t object_index,
 	short node_index,
 	short marker_count,
 	char const **marker_names,
@@ -843,7 +843,7 @@ long effect_new_attached_from_markers(
 	real_rgb_color const *color,
 	struct effect_vector_field const *impulse_field)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\effects\\effects.c",
@@ -924,9 +924,9 @@ long effect_new_attached_from_markers(
 	return effect_index;
 }
 
-long effect_new_unattached_from_markers(
-	long definition_index,
-	long owner_object_index,
+int32_t effect_new_unattached_from_markers(
+	int32_t definition_index,
+	int32_t owner_object_index,
 	real_vector3d const *translational_velocity,
 	short marker_count,
 	char const **marker_names,
@@ -938,7 +938,7 @@ long effect_new_unattached_from_markers(
 	struct effect_vector_field const *impulse_field,
 	boolean can_be_deterministic)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\effects\\effects.c",
@@ -1006,17 +1006,17 @@ long effect_new_unattached_from_markers(
 	return effect_index;
 }
 
-long effect_new_from_object(
-	long definition_index,
-	long owner_object_index,
-	long object_index,
+int32_t effect_new_from_object(
+	int32_t definition_index,
+	int32_t owner_object_index,
+	int32_t object_index,
 	short force_local_player_index,
 	real scale_a,
 	real scale_b,
 	real_rgb_color const *color,
 	struct effect_vector_field const *impulse_field)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\effects\\effects.c",
@@ -1083,14 +1083,14 @@ long effect_new_from_object(
 	return effect_index;
 }
 
-long effect_new_looping(
-	long definition_index,
-	long object_index,
+int32_t effect_new_looping(
+	int32_t definition_index,
+	int32_t object_index,
 	short scale_a_function_index,
 	short scale_b_function_index,
 	short change_color_index)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\effects\\effects.c",
@@ -1153,7 +1153,7 @@ long effect_new_looping(
 void effects_update(
 	real dt)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	profile_enter(effects_update_section);
 
@@ -1171,9 +1171,9 @@ void effects_update(
 
 void effects_start_on_first_person_weapon(
 	short local_player_index,
-	long object_index)
+	int32_t object_index)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	for (effect_index = data_next_index(effect_data, NONE);
 		effect_index != NONE;
@@ -1203,7 +1203,7 @@ void effects_start_on_first_person_weapon(
 void effects_stop_on_first_person_weapon(
 	short local_player_index)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	for (effect_index = data_next_index(effect_data, NONE);
 		effect_index != NONE;
@@ -1219,13 +1219,13 @@ void effects_stop_on_first_person_weapon(
 			/* port: no more locations than the effect holds (the map's count) */
 			short location_count = (short)MIN(
 				definition->locations.count,
-				(long)NUMBEROF(effect->location_datum_indices));
+				(int32_t)NUMBEROF(effect->location_datum_indices));
 
 			for (location_index = 0;
 				location_index < location_count;
 				location_index++)
 			{
-				long *location_datum_index =
+				int32_t *location_datum_index =
 					&effect->location_datum_indices[location_index];
 
 				while (*location_datum_index != NONE)
@@ -1261,7 +1261,7 @@ void effects_stop_on_first_person_weapon(
 void effects_information_get(
 	struct effects_information *information)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	information->effect_count = effect_data->actual_count;
 	information->location_count = effect_location_data->actual_count;
@@ -1293,7 +1293,7 @@ void effects_disconnect_from_structure_bsp(
 void effects_reconnect_to_structure_bsp(
 	void)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	for (effect_index = data_next_index(effect_data, NONE);
 		effect_index != NONE;
@@ -1303,7 +1303,7 @@ void effects_reconnect_to_structure_bsp(
 
 		if (effect->object_index == NONE)
 		{
-			long location_datum_index = effect->location_datum_indices[0];
+			int32_t location_datum_index = effect->location_datum_indices[0];
 			struct effect_location_datum *instance = NULL;
 
 			if (location_datum_index != NONE)
@@ -1338,7 +1338,7 @@ void effects_reconnect_to_structure_bsp(
 
 static struct effect_location_datum *effect_location_get_next_instance(
 	struct effect_datum const *effect,
-	long *location_datum_index,
+	int32_t *location_datum_index,
 	short camera_mode)
 {
 	struct effect_location_datum *location = NULL;
@@ -1388,7 +1388,7 @@ static struct effect_location_datum *effect_location_get_next_instance(
 }
 
 void effect_stop(
-	long effect_index,
+	int32_t effect_index,
 	boolean and_delete)
 {
 	struct effect_datum *effect = effect_try_and_get(effect_index);
@@ -1430,10 +1430,10 @@ unit (dangerous_effects_near_player's test, for one unit) */
 static boolean effect_dangerous_near_unit(
 	struct effect_datum *effect,
 	struct effect_definition const *definition,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *unit = object_get(unit_index);
-	long location_datum_index = effect->location_datum_indices[0];
+	int32_t location_datum_index = effect->location_datum_indices[0];
 	struct effect_location_datum *instance;
 
 	while ((instance = effect_location_get_next_instance(
@@ -1490,7 +1490,7 @@ static boolean effect_dangerous_near_unit(
 boolean dangerous_effects_near_player(
 	void)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	for (effect_index = data_next_index(effect_data, NONE);
 		effect_index != NONE;
@@ -1524,9 +1524,9 @@ boolean dangerous_effects_near_player(
 /* port: dangerous_effects_near_player for one unit, for the network co-op
 checkpoint rule (players_coop_safe_to_save) */
 boolean dangerous_effects_near_unit(
-	long unit_index)
+	int32_t unit_index)
 {
-	long effect_index;
+	int32_t effect_index;
 
 	for (effect_index = data_next_index(effect_data, NONE);
 		effect_index != NONE;
@@ -1608,7 +1608,7 @@ static void effect_marker_list_get_marker(
 }
 
 static short effect_marker_list_get_markers_by_name(
-	long object_index,
+	int32_t object_index,
 	char const *name,
 	struct object_marker *markers,
 	short maximum_marker_count)
@@ -1648,7 +1648,7 @@ static short effect_marker_list_get_markers_by_name(
 }
 
 static boolean effects_object_is_corpse(
-	long object_index)
+	int32_t object_index)
 {
 	boolean is_corpse = FALSE;
 	struct biped_datum *unit = biped_try_and_get(object_index);
@@ -1662,12 +1662,12 @@ static boolean effects_object_is_corpse(
 	return is_corpse;
 }
 
-static long effect_allocate(
-	long definition_index,
-	long owner_object_index,
+static int32_t effect_allocate(
+	int32_t definition_index,
+	int32_t owner_object_index,
 	boolean can_be_deterministic)
 {
-	long effect_index = NONE;
+	int32_t effect_index = NONE;
 
 	if (!game_in_editor() && definition_index != NONE)
 	{
@@ -1838,7 +1838,7 @@ static void effect_generate_part(
 		case OBJECT_DEFINITION_TAG:
 		{
 			struct object_placement_data data;
-			unsigned long *seed;
+			uint32_t *seed;
 
 			object_placement_data_new(
 				&data,
@@ -1969,7 +1969,7 @@ static void effect_generate_part(
 	}
 
 	return;
-} HALO2(static void effect_h2_acceleration( struct effect_datum *effect, struct effect_event_definition *event) { extern void h2_vehicle_effect_push(long object_index, real_point3d const *point, real_vector3d const *forward, real acceleration, real inner_cone, real outer_cone); short const *locations = (short const *)&event->unused018[4]; short i; if (*(unsigned long const *)&event->unused018[0] != H2_EFFECT_ACCELERATION_MARK || effect->object_index == NONE || effect->event_duration < 0.1f) { return; } for (i = 0; i < 2; i++) { long location_datum_index; struct effect_location_datum *instance; if (locations[i] < 0 || locations[i] >= (short)NUMBEROF(effect->location_datum_indices)) continue; location_datum_index = effect->location_datum_indices[locations[i]]; if ((instance = effect_location_get_next_instance( effect, &location_datum_index, _effect_camera_mode_independent_of_camera_mode)) != NULL) { real_point3d point = instance->matrix.position; real_vector3d forward = instance->matrix.forward; if (instance->node_designator != NONE) { real_matrix4x3 *node_matrix = effect_get_node_matrix(effect, instance->node_designator); matrix4x3_transform_point(node_matrix, &instance->matrix.position, &point); matrix4x3_transform_vector(node_matrix, &instance->matrix.forward, &forward); } h2_vehicle_effect_push(effect->object_index, &point, &forward, event->unused018[1], event->unused018[2], event->unused018[3]); } } }) HALO2(static void effect_h3_screen_effect( struct effect_datum *effect, struct effect_event_definition *event) { extern void h3_screen_effect_start(long first, long count, long object_index, float const *point); short const *values = (short const *)&event->unused018[1]; long location_datum_index; struct effect_location_datum *instance; if (*(unsigned long const *)&event->unused018[0] != H3_EFFECT_SCREEN_MARK || values[2] < 0 || values[2] >= (short)NUMBEROF(effect->location_datum_indices)) { return; } location_datum_index = effect->location_datum_indices[values[2]]; if ((instance = effect_location_get_next_instance( effect, &location_datum_index, _effect_camera_mode_independent_of_camera_mode)) != NULL) { real_point3d point = instance->matrix.position; if (instance->node_designator != NONE) matrix4x3_transform_point(effect_get_node_matrix(effect, instance->node_designator), &instance->matrix.position, &point); h3_screen_effect_start(values[0], values[1], effect->object_index, point.n); } })
+} HALO2(static void effect_h2_acceleration( struct effect_datum *effect, struct effect_event_definition *event) { extern void h2_vehicle_effect_push(int32_t object_index, real_point3d const *point, real_vector3d const *forward, real acceleration, real inner_cone, real outer_cone); short const *locations = (short const *)&event->unused018[4]; short i; if (*(uint32_t const *)&event->unused018[0] != H2_EFFECT_ACCELERATION_MARK || effect->object_index == NONE || effect->event_duration < 0.1f) { return; } for (i = 0; i < 2; i++) { int32_t location_datum_index; struct effect_location_datum *instance; if (locations[i] < 0 || locations[i] >= (short)NUMBEROF(effect->location_datum_indices)) continue; location_datum_index = effect->location_datum_indices[locations[i]]; if ((instance = effect_location_get_next_instance( effect, &location_datum_index, _effect_camera_mode_independent_of_camera_mode)) != NULL) { real_point3d point = instance->matrix.position; real_vector3d forward = instance->matrix.forward; if (instance->node_designator != NONE) { real_matrix4x3 *node_matrix = effect_get_node_matrix(effect, instance->node_designator); matrix4x3_transform_point(node_matrix, &instance->matrix.position, &point); matrix4x3_transform_vector(node_matrix, &instance->matrix.forward, &forward); } h2_vehicle_effect_push(effect->object_index, &point, &forward, event->unused018[1], event->unused018[2], event->unused018[3]); } } }) HALO2(static void effect_h3_screen_effect( struct effect_datum *effect, struct effect_event_definition *event) { extern void h3_screen_effect_start(int32_t first, int32_t count, int32_t object_index, float const *point); short const *values = (short const *)&event->unused018[1]; int32_t location_datum_index; struct effect_location_datum *instance; if (*(uint32_t const *)&event->unused018[0] != H3_EFFECT_SCREEN_MARK || values[2] < 0 || values[2] >= (short)NUMBEROF(effect->location_datum_indices)) { return; } location_datum_index = effect->location_datum_indices[values[2]]; if ((instance = effect_location_get_next_instance( effect, &location_datum_index, _effect_camera_mode_independent_of_camera_mode)) != NULL) { real_point3d point = instance->matrix.position; if (instance->node_designator != NONE) matrix4x3_transform_point(effect_get_node_matrix(effect, instance->node_designator), &instance->matrix.position, &point); h3_screen_effect_start(values[0], values[1], effect->object_index, point.n); } })
 
 static void effect_generate_parts(
 	struct effect_datum *effect)
@@ -1988,7 +1988,7 @@ static void effect_generate_parts(
 			&event->parts,
 			part_index,
 			struct effect_part_definition);
-		long location_datum_index;
+		int32_t location_datum_index;
 		struct effect_location_datum *instance;
 
 		/* port: and a location the effect holds */
@@ -2104,8 +2104,8 @@ static void effect_generate_particles(
 			particle_index,
 			struct effect_particles_definition);
 		short count_delta;
-		long last_particle_count;
-		long location_datum_index;
+		int32_t last_particle_count;
+		int32_t location_datum_index;
 		struct effect_location_datum *instance;
 
 		/* port: and a location the effect holds */
@@ -2123,11 +2123,11 @@ static void effect_generate_particles(
 			continue;
 		}
 
-		last_particle_count = (long)(effect_evaluate_function_integral(
+		last_particle_count = (int32_t)(effect_evaluate_function_integral(
 				particles->distribution_function,
 				last_event_fraction) *
 			effect->particle_counts[particle_index]);
-		count_delta = (short)((long)(effect_evaluate_function_integral(
+		count_delta = (short)((int32_t)(effect_evaluate_function_integral(
 				particles->distribution_function,
 				event_fraction) *
 			effect->particle_counts[particle_index]) -
@@ -2194,7 +2194,7 @@ static void effect_generate_particles(
 					particles->velocity_upper_bound,
 					particles->velocity_cone_angle,
 					particles->scale_a_flags,
-					particles->scale_b_flags); HALO2(if ((unsigned long)particles->unused078[0]==H2_EFFECT_SHAPE_MARK && __extension__ ({ int h2_particle_rules(void); h2_particle_rules(); })) { /* port: a Halo 2 emitter's shape gives its particle's place and way together */ real h2_speed= dot_product3d(&data.velocity, &data.direction); real_vector3d h2_offset; if (h2_effect_emission(particles->unused06a, &particles->direction, emission_radius, particles->velocity_cone_angle, &h2_offset, &data.direction)) { matrix4x3_transform_vector(&instance->matrix, &h2_offset, &h2_offset); scale_vector3d(&data.direction, h2_speed, &data.velocity); data.position.x= instance->matrix.position.x + h2_offset.i + relative_offset.i; data.position.y= instance->matrix.position.y + h2_offset.j + relative_offset.j; data.position.z= instance->matrix.position.z + h2_offset.k + relative_offset.k; } })
+					particles->scale_b_flags); HALO2(if ((uint32_t)particles->unused078[0]==H2_EFFECT_SHAPE_MARK && __extension__ ({ int h2_particle_rules(void); h2_particle_rules(); })) { /* port: a Halo 2 emitter's shape gives its particle's place and way together */ real h2_speed= dot_product3d(&data.velocity, &data.direction); real_vector3d h2_offset; if (h2_effect_emission(particles->unused06a, &particles->direction, emission_radius, particles->velocity_cone_angle, &h2_offset, &data.direction)) { matrix4x3_transform_vector(&instance->matrix, &h2_offset, &h2_offset); scale_vector3d(&data.direction, h2_speed, &data.velocity); data.position.x= instance->matrix.position.x + h2_offset.i + relative_offset.i; data.position.y= instance->matrix.position.y + h2_offset.j + relative_offset.j; data.position.z= instance->matrix.position.z + h2_offset.k + relative_offset.k; } })
 
 				matrix4x3_transform_normal(
 					&instance->matrix,
@@ -2397,7 +2397,7 @@ static boolean effect_location_potentially_visible_local(
 }
 
 static void effect_update(
-	long effect_index,
+	int32_t effect_index,
 	real dt)
 {
 	struct effect_datum *effect = effect_get(effect_index);
@@ -2411,7 +2411,7 @@ static void effect_update(
 		struct object_datum *object =
 			object_try_and_get(effect->object_index);
 		struct object_datum *parent;
-		long parent_object_index;
+		int32_t parent_object_index;
 
 		if (!object)
 		{
@@ -2637,14 +2637,14 @@ static void effect_update(
 
 			/* port: no more particles than the effect counts. A tag with more
 			is cut to that, and said once. */
-			if (event->particles.count > (long)NUMBEROF(effect->particle_counts))
+			if (event->particles.count > (int32_t)NUMBEROF(effect->particle_counts))
 			{
 				error(
 					_error_silent,
 					"effect %s has an event with %d particles (only %d are made)",
 					tag_get_name(effect->definition_index),
 					event->particles.count,
-					(long)NUMBEROF(effect->particle_counts));
+					(int32_t)NUMBEROF(effect->particle_counts));
 				event->particles.count = NUMBEROF(effect->particle_counts);
 			}
 
@@ -2656,14 +2656,14 @@ static void effect_update(
 					&event->particles,
 					particle_index,
 					struct effect_particles_definition);
-				byte count = (byte)(long)effect_real_random_range(
+				byte count = (byte)(int32_t)effect_real_random_range(
 					get_global_local_random_seed_address(),
 					effect,
 					particles->count_lower_bound,
 					particles->count_upper_bound,
 					particles->scale_a_flags,
 					particles->scale_b_flags,
-					_effect_particle_count_bit); HALO2(if ((unsigned long)particles->unused078[0]==H2_EFFECT_SHAPE_MARK && particles->unused078[1]!=0 && __extension__ ({ int h2_particle_rules(void); h2_particle_rules(); })) { real h2_chance; /* port: a Halo 2 emitter looped at under a particle a tick: this tick's one a chance of its rate */ csmemcpy(&h2_chance, &particles->unused078[1], sizeof(h2_chance)); if (real_local_random_range(0.0f, 1.0f)>=h2_chance) count= 0; })
+					_effect_particle_count_bit); HALO2(if ((uint32_t)particles->unused078[0]==H2_EFFECT_SHAPE_MARK && particles->unused078[1]!=0 && __extension__ ({ int h2_particle_rules(void); h2_particle_rules(); })) { real h2_chance; /* port: a Halo 2 emitter looped at under a particle a tick: this tick's one a chance of its rate */ csmemcpy(&h2_chance, &particles->unused078[1], sizeof(h2_chance)); if (real_local_random_range(0.0f, 1.0f)>=h2_chance) count= 0; })
 
 				effect->particle_counts[particle_index] = count;
 
@@ -2680,7 +2680,7 @@ static void effect_update(
 					}
 					else
 					{
-						effect->particle_counts[particle_index] = (byte)(long)
+						effect->particle_counts[particle_index] = (byte)(int32_t)
 							(((real)count - MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT) /
 							local_player_count() +
 							MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT);
@@ -2699,8 +2699,8 @@ static void effect_update(
 static real effect_scale(
 	struct effect_datum const *effect,
 	real value,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags,
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags,
 	short bit_index)
 {
 	real scaled_value = value;
@@ -2714,12 +2714,12 @@ static real effect_scale(
 }
 
 static real effect_real_random_range(
-	unsigned long *seed,
+	uint32_t *seed,
 	struct effect_datum const *effect,
 	real lower_bound,
 	real upper_bound,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags,
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags,
 	short first_bit_index)
 {
 	real base = effect_scale(
@@ -2739,7 +2739,7 @@ static real effect_real_random_range(
 }
 
 static void effect_random_translational_velocity(
-	unsigned long *seed,
+	uint32_t *seed,
 	struct effect_datum const *effect,
 	real_vector3d const *forward,
 	real_vector3d *direction,
@@ -2747,8 +2747,8 @@ static void effect_random_translational_velocity(
 	real lower_bound,
 	real upper_bound,
 	real cone_angle,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags)
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags)
 {
 	real magnitude = effect_real_random_range(
 		seed,
@@ -2789,13 +2789,13 @@ static void effect_random_translational_velocity(
 }
 
 static void effect_random_angular_velocity(
-	unsigned long *seed,
+	uint32_t *seed,
 	struct effect_datum const *effect,
 	real_vector3d *velocity,
 	real lower_bound,
 	real upper_bound,
-	unsigned long scale_a_flags,
-	unsigned long scale_b_flags)
+	uint32_t scale_a_flags,
+	uint32_t scale_b_flags)
 {
 	real magnitude = effect_real_random_range(
 		seed,
@@ -2943,19 +2943,19 @@ static real effect_evaluate_function_integral(
 	return integral;
 }
 
-static long effect_build_location(
+static int32_t effect_build_location(
 	struct effect_datum *effect,
 	struct object_marker const *marker,
 	short location_index,
 	boolean first_person_weapon)
 {
-	long location_datum_index = datum_new(effect_location_data);
+	int32_t location_datum_index = datum_new(effect_location_data);
 
 	if (location_datum_index != NONE)
 	{
 		struct effect_location_datum *location =
 			effect_location_get(location_datum_index);
-		long node_designator;
+		int32_t node_designator;
 
 		if (marker->node_index == NONE)
 			node_designator = NONE;
@@ -2977,7 +2977,7 @@ static long effect_build_location(
 static void effect_build_locations(
 	struct effect_datum *effect,
 	short (*get_markers_by_name)(
-		long object_index,
+		int32_t object_index,
 		char const *name,
 		struct object_marker *markers,
 		short maximum_marker_count))
@@ -2989,14 +2989,14 @@ static void effect_build_locations(
 
 	/* port: no more locations than the effect holds. A tag with more is
 	cut to that, and said once. */
-	if (definition->locations.count > (long)NUMBEROF(effect->location_datum_indices))
+	if (definition->locations.count > (int32_t)NUMBEROF(effect->location_datum_indices))
 	{
 		error(
 			_error_silent,
 			"effect %s has %d locations (only %d are used)",
 			tag_get_name(effect->definition_index),
 			definition->locations.count,
-			(long)NUMBEROF(effect->location_datum_indices));
+			(int32_t)NUMBEROF(effect->location_datum_indices));
 		definition->locations.count = NUMBEROF(effect->location_datum_indices);
 	}
 
@@ -3035,8 +3035,8 @@ static void effect_build_locations(
 	return;
 }
 
-static unsigned long *effect_get_random_seed(
-	long definition_index)
+static uint32_t *effect_get_random_seed(
+	int32_t definition_index)
 {
 	struct effect_definition *definition = effect_definition_get(definition_index);
 
@@ -3047,7 +3047,7 @@ static unsigned long *effect_get_random_seed(
 }
 
 static void effect_set_event(
-	long effect_index,
+	int32_t effect_index,
 	short event_index)
 {
 	struct effect_datum *effect = effect_try_and_get(effect_index);

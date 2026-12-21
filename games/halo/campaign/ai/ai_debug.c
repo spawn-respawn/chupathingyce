@@ -95,9 +95,9 @@ struct ai_debug_speech_list
 
 struct encounter_actor_iterator
 {
-	long encounter_index;
-	long actor_index;
-	long next_actor_index;
+	int32_t encounter_index;
+	int32_t actor_index;
+	int32_t next_actor_index;
 };
 
 struct actor_iterator
@@ -106,8 +106,8 @@ struct actor_iterator
 	boolean encounterless_actors_done;
 	boolean active_only;
 	word pad;
-	long actor_index;
-	long next_actor_index;
+	int32_t actor_index;
+	int32_t next_actor_index;
 };
 
 typedef char ai_debug_enterable_vehicle_size_assert[
@@ -132,20 +132,20 @@ static real_point3d *ai_debug_drawstack(
 	void);
 
 static void ai_debug_highlight_unit(
-	long unit_index,
+	int32_t unit_index,
 	boolean render_exclusive,
 	union real_argb_color const *color);
 
 static void ai_debug_render_surface(
 	struct structure_bsp const *structure_bsp,
-	long surface_index,
+	int32_t surface_index,
 	real offset,
 	union real_argb_color const *color);
 
 static void ai_debug_render_actor(
-	long actor_index,
+	int32_t actor_index,
 	boolean render_exclusive,
-	long *history_start_time);
+	int32_t *history_start_time);
 static void ai_debug_render_path_storage(
 	struct path_debug_storage *path);
 static void ai_debug_render_path_line(
@@ -168,7 +168,7 @@ static void ai_debug_render_spatial_effects(
 	void);
 static void ai_debug_select_this_actor(
 	void);
-static long ai_debug_get_this_actor(
+static int32_t ai_debug_get_this_actor(
 	void);
 static void ai_debug_render_speech(
 	void);
@@ -185,7 +185,7 @@ static void ai_debug_render_paths_failed(
 static void ai_debug_render_all_actors(
 	boolean render_inactive_actors);
 static void ai_debug_render_encounter(
-	long encounter_index);
+	int32_t encounter_index);
 static void ai_debug_render_path_node(
 	struct path_node *node,
 	real_point3d const *previous_point,
@@ -217,7 +217,7 @@ static short global_ai_debug_path_render_id = 0;
 real_point3d global_ai_debug_drawstack_next_position;
 real_point3d global_ai_debug_drawstack_last_position;
 real global_ai_debug_drawstack_height;
-long global_ai_debug_firing_position_color_count = NONE;
+int32_t global_ai_debug_firing_position_color_count = NONE;
 
 static char const *postcombat_type_strings[NUMBER_OF_ACTOR_POSTCOMBAT_ACTIONS] =
 {
@@ -234,9 +234,9 @@ static char const *postcombat_type_strings[NUMBER_OF_ACTOR_POSTCOMBAT_ACTIONS] =
 	"celebrate"
 };
 
-static long global_ai_debug_selected_squad_index = NONE;
-static long global_ai_debug_selected_squad_time = NONE;
-static unsigned long global_ai_debug_activation_cluster_bit_vector[16];
+static int32_t global_ai_debug_selected_squad_index = NONE;
+static int32_t global_ai_debug_selected_squad_time = NONE;
+static uint32_t global_ai_debug_activation_cluster_bit_vector[16];
 
 const real_argb_color global_ai_debug_firing_position_colors[] =
 {
@@ -366,7 +366,7 @@ void ai_debug_clear_storage(
 }
 
 void ai_debug_actor_deleted(
-	long actor_index)
+	int32_t actor_index)
 {
 	short path_index;
 
@@ -389,12 +389,12 @@ void ai_debug_actor_deleted(
 #ifndef HALO_CONSOLE_NO_DEBUG_TOOLS
 
 struct path_debug_storage *ai_debug_get_last_path(
-	long actor_index)
+	int32_t actor_index)
 {
 	short path_index;
 
 	short found_path_index = NONE;
-	long found_path_time = NONE;
+	int32_t found_path_time = NONE;
 
 	for (path_index = 0; path_index<MAXIMUM_AI_DEBUG_PATH_STORAGE; ++path_index)
 	{
@@ -704,7 +704,7 @@ static void ai_debug_render_path_node(
 }
 
 static void ai_debug_highlight_unit(
-	long unit_index,
+	int32_t unit_index,
 	boolean render_exclusive,
 	union real_argb_color const *color)
 {
@@ -750,13 +750,13 @@ static void ai_debug_highlight_unit(
 
 static void ai_debug_render_surface(
 	struct structure_bsp const *structure_bsp,
-	long surface_index,
+	int32_t surface_index,
 	real offset,
 	union real_argb_color const *color)
 {
 	struct collision_bsp const *collision_bsp = TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, struct collision_bsp);
 	struct collision_surface const *collision_surface;
-	long edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	/* port: a surface that is the bsp's (an actor's or biped's, from a
@@ -796,9 +796,9 @@ static void ai_debug_render_surface(
 }
 
 static void ai_debug_render_actor(
-	long actor_index,
+	int32_t actor_index,
 	boolean render_exclusive,
-	long *history_start_time)
+	int32_t *history_start_time)
 {
 	struct actor_datum* actor = actor_get(actor_index);
 	struct actor_debug_info *actor_debug_info = ACTOR_DEBUG_INFO_GET(actor_index);
@@ -1318,11 +1318,11 @@ static void ai_debug_render_actor(
 
 			{
 				real_argb_color const *actor_color = actor_activation_debug_color(actor_index);
-				long unit_index = actor->meta.unit_index;
+				int32_t unit_index = actor->meta.unit_index;
 				short unit_count = 0;
 				struct swarm_datum *swarm = NULL;
 				struct observer_result const *camera = observer_get_camera(0);
-				unsigned long const *pvs = players_get_combined_pvs();
+				uint32_t const *pvs = players_get_combined_pvs();
 
 				if (actor->meta.swarm && actor->meta.swarm_cache_index!=NONE)
 				{
@@ -1440,7 +1440,7 @@ static void ai_debug_render_actor(
 		if (ai_debug.render_support_surfaces)
 		{
 			struct swarm_datum *swarm = NULL;
-			long unit_index = NONE;
+			int32_t unit_index = NONE;
 			short unit_num = 0;
 
 			if (!actor->meta.swarm || actor->meta.swarm_cache_index==NONE)
@@ -1825,7 +1825,7 @@ static void ai_debug_render_actor(
 
 					if (ai_debug.render_props_unopposable && prop->unreachable_ticks>0)
 					{
-						long time = prop->last_unreachable_time!=NONE ? game_time_get()-prop->last_unreachable_time : NONE;
+						int32_t time = prop->last_unreachable_time!=NONE ? game_time_get()-prop->last_unreachable_time : NONE;
 
 						render_debug_string_at_point(
 							TRUE,
@@ -2217,7 +2217,7 @@ static void ai_debug_render_actor(
 			
 			if (prop->unreachable_ticks>0 && (!ai_debug.render_props || !ai_debug.render_props_unopposable))
 			{
-				long time = prop->last_unreachable_time!=NONE ? game_time_get()-prop->last_unreachable_time : NONE;
+				int32_t time = prop->last_unreachable_time!=NONE ? game_time_get()-prop->last_unreachable_time : NONE;
 
 				render_debug_string_at_point(
 					TRUE,
@@ -2355,7 +2355,7 @@ static void ai_debug_render_actor(
 			case _actor_action_search:
 			{
 				struct pursuit_location *pursuit_location = actor_get_pursuit_location(actor_index);
-				long delay = 0;
+				int32_t delay = 0;
 
 				match_assert("c:\\halo\\SOURCE\\ai\\ai_debug.c", 2773, pursuit_location != NULL);
 
@@ -3933,8 +3933,8 @@ static void ai_debug_render_path_nodes(
 						struct collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(
 								&collision_bsp->surfaces, node->surface_index,
 								struct collision_surface);
-							long edge_index = surface->first_edge_index;
-							long vertex_count = 0;
+							int32_t edge_index = surface->first_edge_index;
+							int32_t vertex_count = 0;
 							real scale;
 
 							do
@@ -4168,7 +4168,7 @@ void ai_debug_lineofsight_reset(
 }
 
 void ai_debug_idle_look_clear(
-	long unit_index)
+	int32_t unit_index)
 {
 	ai_debug.idle_look_valid = unit_index!=NONE;
 	ai_debug.idle_look_unit_index = unit_index;
@@ -4198,7 +4198,7 @@ void ai_debug_lineoffire_addpill(
 }
 
 void ai_debug_idle_look_addprop(
-	long prop_index,
+	int32_t prop_index,
 	real weight)
 {
 	match_assert("c:\\halo\\SOURCE\\ai\\ai_debug.c", 5062, ai_debug.idle_look_valid);
@@ -4214,17 +4214,17 @@ void ai_debug_idle_look_addprop(
 }
 
 static void ai_debug_communication_toggle_bits(
-	long name_count,
+	int32_t name_count,
 	char const **names,
-	unsigned long *vector,
-	unsigned long vector_size,
+	uint32_t *vector,
+	uint32_t vector_size,
 	short (*lookup)(char const *))
 {
 	short set_count = 0;
 	short clear_count = 0;
-	unsigned long new_vector[BIT_VECTOR_SIZE_IN_LONGS(2048)];
-	long name_index;
-	long bit_index;
+	uint32_t new_vector[BIT_VECTOR_SIZE_IN_LONGS(2048)];
+	int32_t name_index;
+	int32_t bit_index;
 
 	match_assert("c:\\halo\\SOURCE\\ai\\ai_debug.c", 4968, lookup);
 	match_assert("c:\\halo\\SOURCE\\ai\\ai_debug.c", 4969, vector_size <= 2048);
@@ -4277,7 +4277,7 @@ static void ai_debug_communication_toggle_bits(
 }
 
 void ai_debug_communication_suppress(
-	long name_count,
+	int32_t name_count,
 	char const **names)
 {
 	ai_debug_communication_toggle_bits(name_count, names, ai_debug.communication_suppress_vector,
@@ -4287,7 +4287,7 @@ void ai_debug_communication_suppress(
 }
 
 void ai_debug_communication_ignore(
-	long name_count,
+	int32_t name_count,
 	char const **names)
 {
 	ai_debug_communication_toggle_bits(name_count, names, ai_debug.communication_ignore_vector,
@@ -4297,7 +4297,7 @@ void ai_debug_communication_ignore(
 }
 
 void ai_debug_communication_focus(
-	long name_count,
+	int32_t name_count,
 	char const **names)
 {
 	ai_debug_communication_toggle_bits(name_count, names, ai_debug.communication_focus_vector,
@@ -4310,7 +4310,7 @@ static short ai_debug_lineofsight_findpoint(
 	real_point3d const *point,
 	short key)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index<ai_debug.lineofsight_point_count; index++)
 	{
@@ -4354,11 +4354,11 @@ static short ai_debug_lineofsight_findpoint(
 	return (short)index;
 }
 
-static long ai_debug_lineofsight_storeray(
+static int32_t ai_debug_lineofsight_storeray(
 	short start_index,
 	short end_index)
 {
-	long index = NONE;
+	int32_t index = NONE;
 
 	if (start_index!=NONE && end_index!=NONE)
 	{
@@ -4432,7 +4432,7 @@ void ai_debug_vocalize(
 
 			if (priority>0 && vocalization_type!=NONE)
 			{
-				long sound_definition_index = NONE;
+				int32_t sound_definition_index = NONE;
 				short speech_type = unit_test_speech(actor->meta.unit_index, priority, 1, 1, 0,
 					&vocalization_type, &sound_definition_index);
 
@@ -4538,11 +4538,11 @@ void ai_debug_speak(
 }
 
 char *ai_debug_describe_actor(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	boolean include_squad,
 	char *buffer,
-	long bufsize)
+	int32_t bufsize)
 {
 	char squad_string[256];
 	char unit_string[256];
@@ -4611,7 +4611,7 @@ char *ai_debug_describe_actor(
 }
 
 void ai_debug_select_encounter(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	if (ai_debug.selected_squad_index!=encounter_index)
 	{
@@ -4628,13 +4628,13 @@ void ai_debug_select_encounter(
 }
 
 void ai_debug_select_actor(
-	long encounter_index,
-	long actor_index)
+	int32_t encounter_index,
+	int32_t actor_index)
 {
 	if (ai_debug.selected_squad_index!=encounter_index || ai_debug.selected_actor_index!=actor_index)
 	{
 		struct ai_debug_actor_record *record;
-		long index;
+		int32_t index;
 
 		ai_debug_select_encounter(encounter_index);
 
@@ -4655,7 +4655,7 @@ void ai_debug_select_actor(
 void ai_debug_initialize_for_new_map(
 	void)
 {
-	long encounter_index = encounter_get_by_name(ai_debug.selected_squad_name);
+	int32_t encounter_index = encounter_get_by_name(ai_debug.selected_squad_name);
 
 	ai_debug_clear_storage();
 
@@ -4677,12 +4677,12 @@ void ai_debug_update(
 	{
 		if (!ai_debug.path_start_freeze)
 		{
-			long unit_index = player_control_get_unit_index(0);
+			int32_t unit_index = player_control_get_unit_index(0);
 			real_point3d point;
 
 			if (unit_index!=NONE && biped_try_and_get(unit_index))
 			{
-				long surface_index = biped_find_pathfinding_surface_index(unit_index, &point);
+				int32_t surface_index = biped_find_pathfinding_surface_index(unit_index, &point);
 
 				if (surface_index!=NONE)
 				{
@@ -4733,7 +4733,7 @@ void ai_debug_update(
 
 			if (ai_debug.path_attractor)
 			{
-				long unit_index = player_control_get_unit_index(0);
+				int32_t unit_index = player_control_get_unit_index(0);
 
 				if (unit_index!=NONE)
 				{
@@ -4781,7 +4781,7 @@ void ai_debug_update(
 	if (ai_debug.fix_defending_guard_firing_positions && game_in_editor())
 	{
 		struct scenario *scenario = global_scenario_get();
-		long squad_count = 0;
+		int32_t squad_count = 0;
 		short encounter_index;
 		short squad_index;
 
@@ -4819,7 +4819,7 @@ void ai_debug_update(
 	if (ai_debug.fix_actor_variants && game_in_editor())
 	{
 		struct scenario *scenario = global_scenario_get();
-		long location_count = 0;
+		int32_t location_count = 0;
 		short encounter_index;
 		short squad_index;
 		short location_index;
@@ -4921,7 +4921,7 @@ void ai_debug_change_selected_actor(
 void ai_debug_change_selected_encounter(
 	boolean forward)
 {
-	long encounter_index = forward ?
+	int32_t encounter_index = forward ?
 		data_next_index(encounter_data, ai_debug.selected_squad_index) :
 		data_prev_index(encounter_data, ai_debug.selected_squad_index);
 	struct encounter_datum *encounter = encounter_try_and_get(encounter_index);
@@ -4974,7 +4974,7 @@ void ai_debug_change_selected_encounter(
 }
 
 void ai_debug_teleport_to(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	if (encounter_index!=NONE)
 	{
@@ -5016,7 +5016,7 @@ void ai_debug_teleport_to(
 }
 
 struct path_debug_storage *ai_debug_get_path_storage(
-	long actor_index)
+	int32_t actor_index)
 {
 	short storage_index = NONE;
 	short index;
@@ -5040,7 +5040,7 @@ struct path_debug_storage *ai_debug_get_path_storage(
 	if (storage_index==NONE)
 	{
 		short oldest_index = NONE;
-		long oldest_time = LONG_MAX;
+		int32_t oldest_time = LONG_MAX;
 
 		for (index = 0; index<MAXIMUM_AI_DEBUG_PATH_STORAGE; index++)
 		{
@@ -5080,7 +5080,7 @@ static void ai_debug_render_lineoffire(
 	if (ai_debug.lineoffire_valid)
 	{
 		real_point3d end_point;
-		long index;
+		int32_t index;
 
 		point_from_line3d(
 			&ai_debug.lineoffire_start,
@@ -5156,9 +5156,9 @@ static void ai_debug_render_ballistic_lineoffire(
 static void ai_debug_render_lineofsight(
 	void)
 {
-	long index;
-	long pair_index;
-	long reference_count;
+	int32_t index;
+	int32_t pair_index;
+	int32_t reference_count;
 	real_argb_color const **colors[13] =
 	{
 		&global_real_argb_black,
@@ -5328,7 +5328,7 @@ static void ai_debug_render_idle_look(
 static void ai_debug_render_spatial_effects(
 	void)
 {
-	long time = game_time_get();
+	int32_t time = game_time_get();
 	short index = ai_globals->spatial_effects_first_index;
 
 	while (index!=ai_globals->spatial_effects_last_index)
@@ -5374,7 +5374,7 @@ static void ai_debug_render_spatial_effects(
 static void ai_debug_select_this_actor(
 	void)
 {
-	long actor_index = ai_debug_get_this_actor();
+	int32_t actor_index = ai_debug_get_this_actor();
 
 	if (actor_index!=NONE)
 	{
@@ -5706,11 +5706,11 @@ static void ai_debug_render_all_actors(
 }
 
 static void ai_debug_render_encounter(
-	long encounter_index)
+	int32_t encounter_index)
 {
-	long owner_actor_indices[NUMBER_OF_AI_DEBUG_ACTOR_RECORDS];
+	int32_t owner_actor_indices[NUMBER_OF_AI_DEBUG_ACTOR_RECORDS];
 	struct encounter_definition *definition;
-	long history_start_time;
+	int32_t history_start_time;
 	short index;
 
 	encounter_get(encounter_index);
@@ -5758,9 +5758,9 @@ static void ai_debug_render_encounter(
 		real_argb_color const *colors[MAXIMUM_NUMBER_OF_FIRING_POSITION_GROUPS];
 		boolean owner_flags[MAXIMUM_NUMBER_OF_FIRING_POSITION_GROUPS];
 		real_point3d corner[4];
-		long num_firing_position_colors = 0;
-		long *owner_actor_index;
-		long color_index;
+		int32_t num_firing_position_colors = 0;
+		int32_t *owner_actor_index;
+		int32_t color_index;
 		real_point3d point;
 
 		corner[0].z = corner[1].z = corner[2].z = corner[3].z = position->position.z+0.05f;
@@ -6063,7 +6063,7 @@ static void ai_debug_speech_update(
 	{
 		char const *name;
 		short vocalization_type = ai_debug.speak_vocalization_type;
-		long sound_definition_index = NONE;
+		int32_t sound_definition_index = NONE;
 		short speech_type = unit_test_speech(ai_debug.speak_unit_index, 3, 0, 0, 0,
 			&vocalization_type, &sound_definition_index);
 
@@ -6214,10 +6214,10 @@ static void ai_debug_render_path_line(
 	return;
 }
 
-static long ai_debug_get_this_actor(
+static int32_t ai_debug_get_this_actor(
 	void)
 {
-	long actor_index = NONE;
+	int32_t actor_index = NONE;
 	short local_player_index = NONE;
 	short index;
 
@@ -6233,7 +6233,7 @@ static long ai_debug_get_this_actor(
 	if (local_player_index!=NONE)
 	{
 		struct observer_result const *camera = observer_get_camera(local_player_index);
-		long ignore_object_index = NONE;
+		int32_t ignore_object_index = NONE;
 		real_vector3d vector;
 		struct collision_result collision;
 
@@ -6241,7 +6241,7 @@ static long ai_debug_get_this_actor(
 
 		if (!director_get_perspective(local_player_index))
 		{
-			long player_index = local_player_get_player_index(local_player_index);
+			int32_t player_index = local_player_get_player_index(local_player_index);
 
 			if (player_index!=NONE)
 			{
@@ -6285,7 +6285,7 @@ scripts read, all off) and the actor record, and has none of its displays:
 the calls the AI makes answer with nothing, the commands say so */
 
 void ai_debug_communication_suppress(
-	long name_count,
+	int32_t name_count,
 	char const **names)
 {
 	console_debug_tools_unavailable("ai_debug_communication_suppress");
@@ -6294,7 +6294,7 @@ void ai_debug_communication_suppress(
 }
 
 void ai_debug_communication_ignore(
-	long name_count,
+	int32_t name_count,
 	char const **names)
 {
 	console_debug_tools_unavailable("ai_debug_communication_ignore");
@@ -6303,7 +6303,7 @@ void ai_debug_communication_ignore(
 }
 
 void ai_debug_communication_focus(
-	long name_count,
+	int32_t name_count,
 	char const **names)
 {
 	console_debug_tools_unavailable("ai_debug_communication_focus");
@@ -6312,13 +6312,13 @@ void ai_debug_communication_focus(
 }
 
 struct path_debug_storage *ai_debug_get_last_path(
-	long actor_index)
+	int32_t actor_index)
 {
 	return NULL;
 }
 
 struct path_debug_storage *ai_debug_get_path_storage(
-	long actor_index)
+	int32_t actor_index)
 {
 	return NULL;
 }
@@ -6401,13 +6401,13 @@ void ai_debug_lineofsight(
 }
 
 void ai_debug_idle_look_clear(
-	long unit_index)
+	int32_t unit_index)
 {
 	return;
 }
 
 void ai_debug_idle_look_addprop(
-	long prop_index,
+	int32_t prop_index,
 	real weight)
 {
 	return;
@@ -6445,7 +6445,7 @@ void ai_debug_change_selected_encounter(
 }
 
 void ai_debug_teleport_to(
-	long ai_index)
+	int32_t ai_index)
 {
 	console_debug_tools_unavailable("ai_debug_teleport_to");
 
@@ -6461,24 +6461,24 @@ void ai_debug_change_selected_actor(
 }
 
 void ai_debug_select_encounter(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	return;
 }
 
 void ai_debug_select_actor(
-	long encounter_index,
-	long actor_index)
+	int32_t encounter_index,
+	int32_t actor_index)
 {
 	return;
 }
 
 char *ai_debug_describe_actor(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	boolean include_squad,
 	char *buffer,
-	long bufsize)
+	int32_t bufsize)
 {
 	if (buffer && bufsize > 0)
 		buffer[0] = '\0';

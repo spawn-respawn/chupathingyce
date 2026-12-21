@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __AIM_ASSIST_H
 #define __AIM_ASSIST_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -35,25 +36,25 @@ struct aim_assist_parameters
 boolean aim_assist_clear_line_of_sight(
 	real_point3d const *point0,
 	real_point3d const *point1,
-	long ignore_object_index,
-	long target_object_index);
+	int32_t ignore_object_index,
+	int32_t target_object_index);
 boolean aim_assist_compute_target(
 	struct aim_assist_parameters const *parameters,
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	struct aim_assist_target *target);
 boolean autoaim_target_within_angle(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long unit_index,
+	int32_t unit_index,
 	double maximum_angle);
 boolean autoaim_compute_target(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *target_position,
 	real_vector3d *target_direction,
 	real *target_distance,
@@ -62,18 +63,18 @@ boolean aim_assist(
 	struct aim_assist_parameters const *parameters,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	short ignore_team_index,
 	struct aim_assist_target *target);
-long player_aim_projectile(
-	long player_index,
+int32_t player_aim_projectile(
+	int32_t player_index,
 	real_point3d const *position,
 	real_vector3d *direction);
 /* port: expose target selection for independently calculated camera rays,
 without changing the original projectile adjustment or recording a shot. */
-long player_get_aim_assist_target(long player_index, real_point3d const *position,
+int32_t player_get_aim_assist_target(int32_t player_index, real_point3d const *position,
 	real_vector3d const *direction, real_point3d *target_position, real *autoaim_level);
-long local_player_aim_assist(
+int32_t local_player_aim_assist(
 	short local_player_index,
 	real *autoaim_level,
 	real *magnetism_level,

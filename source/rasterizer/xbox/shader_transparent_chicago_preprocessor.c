@@ -77,9 +77,9 @@ struct shader_transparent_chicago_definition
 
 struct shader_transparent_chicago_combiner_table
 {
-	unsigned long rgb_inputs[2][NUMBER_OF_SHADER_FUNCTIONS];
-	unsigned long alpha_inputs[NUMBER_OF_SHADER_FUNCTIONS];
-	unsigned long stage_increments[NUMBER_OF_SHADER_FUNCTIONS];
+	uint32_t rgb_inputs[2][NUMBER_OF_SHADER_FUNCTIONS];
+	uint32_t alpha_inputs[NUMBER_OF_SHADER_FUNCTIONS];
+	uint32_t stage_increments[NUMBER_OF_SHADER_FUNCTIONS];
 };
 
 /* ---------- prototypes */

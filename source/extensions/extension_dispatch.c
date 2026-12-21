@@ -76,7 +76,7 @@ static struct halo_extension const *const extensions[] =
 	NULL /* (an empty initializer list is not C89) */
 };
 
-#define EXTENSION_COUNT ((long)NUMBEROF(extensions) - 1)
+#define EXTENSION_COUNT ((int32_t)NUMBEROF(extensions) - 1)
 
 static struct halo_ruleset const *session_ruleset;
 static struct halo_editor const *editor_owner;
@@ -85,21 +85,21 @@ static struct halo_editor const *released_editor;
 
 /* each extension, as e; and each with the part, as e and part */
 #define EACH_EXTENSION(e) \
-	long extension_index; \
+	int32_t extension_index; \
 	struct halo_extension const *e; \
 	for (extension_index = 0; extension_index<EXTENSION_COUNT && (e = extensions[extension_index], TRUE); extension_index++)
 #define EACH_PART(e, part) \
 	EACH_EXTENSION(e) \
 		if (e->part)
 
-long halo_extensions_count(
+int32_t halo_extensions_count(
 	void)
 {
 	return EXTENSION_COUNT;
 }
 
 struct halo_extension const *halo_extensions_get(
-	long index)
+	int32_t index)
 {
 	return index >= 0 && index < EXTENSION_COUNT ? extensions[index] : NULL;
 }
@@ -168,7 +168,7 @@ boolean halo_extensions_world_test_point(union real_point3d const *point)
 	return FALSE;
 }
 
-boolean halo_extensions_world_test_vector(unsigned long flags, union real_point3d const *point,
+boolean halo_extensions_world_test_vector(uint32_t flags, union real_point3d const *point,
 	union real_vector3d const *vector, real radius, struct collision_result *result)
 {
 	boolean hit = FALSE;
@@ -201,7 +201,7 @@ struct halo_ruleset const *halo_extensions_active_ruleset(void)
 	return session_ruleset;
 }
 
-void halo_extensions_filter_player_action(long player_index, struct player_action *action)
+void halo_extensions_filter_player_action(int32_t player_index, struct player_action *action)
 {
 	struct halo_ruleset const *ruleset = halo_extensions_active_ruleset();
 
@@ -217,7 +217,7 @@ void halo_extensions_end_tick(void)
 		ruleset->end_tick();
 }
 
-boolean halo_extensions_player_killed(long killing_player_index, long dead_player_index)
+boolean halo_extensions_player_killed(int32_t killing_player_index, int32_t dead_player_index)
 {
 	struct halo_ruleset const *ruleset = halo_extensions_active_ruleset();
 
@@ -237,7 +237,7 @@ boolean halo_extensions_should_end_game(boolean *result)
 	return TRUE;
 }
 
-boolean halo_extensions_should_spawn_player(long player_index, boolean *result)
+boolean halo_extensions_should_spawn_player(int32_t player_index, boolean *result)
 {
 	struct halo_ruleset const *ruleset = halo_extensions_active_ruleset();
 
@@ -247,7 +247,7 @@ boolean halo_extensions_should_spawn_player(long player_index, boolean *result)
 	return TRUE;
 }
 
-boolean halo_extensions_player_change_color(long player_index, union real_rgb_color *color)
+boolean halo_extensions_player_change_color(int32_t player_index, union real_rgb_color *color)
 {
 	struct halo_ruleset const *ruleset = halo_extensions_active_ruleset();
 
@@ -257,7 +257,7 @@ boolean halo_extensions_player_change_color(long player_index, union real_rgb_co
 	return TRUE;
 }
 
-boolean halo_extensions_player_state_message(long player_index, wchar_t *message, long message_character_count,
+boolean halo_extensions_player_state_message(int32_t player_index, wchar_t *message, int32_t message_character_count,
 	boolean *result)
 {
 	struct halo_ruleset const *ruleset = halo_extensions_active_ruleset();
@@ -268,7 +268,7 @@ boolean halo_extensions_player_state_message(long player_index, wchar_t *message
 	return TRUE;
 }
 
-real halo_extensions_damage_multiplier(long damaging_player_index, long damaged_player_index)
+real halo_extensions_damage_multiplier(int32_t damaging_player_index, int32_t damaged_player_index)
 {
 	struct halo_ruleset const *ruleset = halo_extensions_active_ruleset();
 
@@ -276,7 +276,7 @@ real halo_extensions_damage_multiplier(long damaging_player_index, long damaged_
 		ruleset->damage_multiplier(damaging_player_index, damaged_player_index) : 1.f;
 }
 
-boolean halo_extensions_can_collect_items(long player_index)
+boolean halo_extensions_can_collect_items(int32_t player_index)
 {
 	struct halo_ruleset const *ruleset = halo_extensions_active_ruleset();
 
@@ -299,7 +299,7 @@ void halo_extensions_update_player_controllers(void)
 			e->player_controller->update();
 }
 
-boolean halo_extensions_player_is_computer_controlled(long player_index)
+boolean halo_extensions_player_is_computer_controlled(int32_t player_index)
 {
 	EACH_PART(e, player_controller)
 		if (e->player_controller->controls_player && e->player_controller->controls_player(player_index))
@@ -307,7 +307,7 @@ boolean halo_extensions_player_is_computer_controlled(long player_index)
 	return FALSE;
 }
 
-real halo_extensions_starting_location_rating(long player_index, union real_point3d const *position)
+real halo_extensions_starting_location_rating(int32_t player_index, union real_point3d const *position)
 {
 	real rating = 1.f;
 
@@ -436,7 +436,7 @@ void halo_extensions_editor_dispose_from_old_map(void)
 	editor_owner = released_editor = NULL;
 }
 
-void halo_extensions_object_placed_from_scenario(long object_index, struct scenario_object_datum *scenario_object)
+void halo_extensions_object_placed_from_scenario(int32_t object_index, struct scenario_object_datum *scenario_object)
 {
 	EACH_PART(e, editor)
 		if (e->editor->object_placed_from_scenario)

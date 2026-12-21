@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __ACTOR_DEFINITIONS_H
 #define __ACTOR_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -86,23 +87,23 @@ struct actor_perception_properties
 	real maximum_vision_distance;
 	real central_vision_angle;
 	real maximum_vision_angle;
-	unsigned long unused;
+	uint32_t unused;
 	real peripheral_vision_angle;
 	real peripheral_distance;
-	unsigned long unused4;
+	uint32_t unused4;
 	real_vector3d gun_offset_stand;
 	real_vector3d gun_offset_crouch;
 	real hearing_distance;
 	real notice_projectile_chance;
 	real notice_vehicle_chance;
-	unsigned long unused2[2];
+	uint32_t unused2[2];
 	real combat_awareness_time;
 	real guard_awareness_time;
 	real non_combat_awareness_time;
 	real runtime_awareness_delta_combat;
 	real runtime_awareness_delta_guard;
 	real runtime_awareness_delta_non_combat;
-	unsigned long unused3[2];
+	uint32_t unused3[2];
 };
 
 struct actor_moving_properties
@@ -156,10 +157,10 @@ struct actor_unopposable_properties
 	real trigger_time_upper_bound;
 	short casualties_trigger;
 	short retreating_friends_trigger;
-	unsigned long unused_trigger[3];
+	uint32_t unused_trigger[3];
 	real retreat_time_lower_bound;
 	real retreat_time_upper_bound;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 struct actor_panic_properties
@@ -172,7 +173,7 @@ struct actor_panic_properties
 	real panic_chance_leader_type_killed;
 	real panic_damage_threshold;
 	real surprise_distance;
-	unsigned long unused[7];
+	uint32_t unused[7];
 };
 
 struct actor_defensive_properties
@@ -183,7 +184,7 @@ struct actor_defensive_properties
 	real shield_fraction_hide;
 	real shield_fraction_emerge_attack;
 	real shield_fraction_emerge_pursue;
-	unsigned long unused[4];
+	uint32_t unused[4];
 	short defensive_crouch_type;
 	word pad;
 	real defensive_threshold_attacking;
@@ -201,7 +202,7 @@ struct actor_defensive_properties
 	real stalking_max_distance;
 	real stationary_facing_angle;
 	real change_facing_stand_time;
-	unsigned long unused3[1];
+	uint32_t unused3[1];
 };
 
 struct actor_pursuit_properties
@@ -214,7 +215,7 @@ struct actor_pursuit_properties
 	real pursuit_position_time_upper_bound;
 	short coordinated_pursuit_positions;
 	short uncoordinated_pursuit_positions;
-	unsigned long unused[8];
+	uint32_t unused[8];
 };
 
 struct actor_berserk_properties
@@ -232,7 +233,7 @@ struct actor_berserk_properties
 	real proximity_berserk_distance;
 	real suicide_sensing_distance;
 	real grenade_attached_chance;
-	unsigned long unused_berserk[3];
+	uint32_t unused_berserk[3];
 };
 
 struct actor_firing_position_properties
@@ -243,7 +244,7 @@ struct actor_firing_position_properties
 	real combat_position_time_upper_bound;
 	real old_avoidance_radius;
 	real friend_avoidance_radius;
-	unsigned long unused_firing_position[10];
+	uint32_t unused_firing_position[10];
 };
 
 struct actor_communication_properties
@@ -252,21 +253,21 @@ struct actor_communication_properties
 	real idle_noncombat_time_upper_bound;
 	real idle_combat_time_lower_bound;
 	real idle_combat_time_upper_bound;
-	unsigned long unused_communication[12];
+	uint32_t unused_communication[12];
 };
 
 struct actor_definition
 {
-	unsigned long flags;
-	unsigned long flags2;
-	unsigned long unused3[3];
+	uint32_t flags;
+	uint32_t flags2;
+	uint32_t unused3[3];
 	short type;
 	word pad;
 	struct actor_perception_properties perception;
 	struct actor_moving_properties moving;
 	struct actor_looking_properties looking;
 	struct tag_reference unused_ranged_weapon_reference;
-	unsigned long unused_ranged[67];
+	uint32_t unused_ranged[67];
 	struct tag_reference unused_grenade_reference;
 	struct actor_unopposable_properties unopposable;
 	struct actor_panic_properties panic;
@@ -275,9 +276,9 @@ struct actor_definition
 	struct actor_berserk_properties berserk;
 	struct actor_firing_position_properties firing_position;
 	struct actor_communication_properties communication;
-	unsigned long unused[32];
+	uint32_t unused[32];
 	struct tag_reference unused_major_upgrade_reference;
-	unsigned long unused2[12];
+	uint32_t unused2[12];
 };
 
 struct actor_movement_switching_properties
@@ -303,7 +304,7 @@ struct actor_burst_geometry
 	real burst_separation_lower_bound;
 	real burst_separation_upper_bound;
 	real burst_maximum_angular_velocity;
-	unsigned long unused;
+	uint32_t unused;
 };
 
 struct actor_firing_pattern
@@ -312,7 +313,7 @@ struct actor_firing_pattern
 	real burst_separation_modifier;
 	real rate_of_fire_modifier;
 	real error_angle_modifier;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 struct actor_ranged_combat_properties
@@ -355,7 +356,7 @@ struct actor_ranged_combat_properties
 	real berserk_firing_range_upper_bound;
 	real berserk_melee_range;
 	real berserk_melee_abort_range;
-	unsigned long unused3[2];
+	uint32_t unused3[2];
 };
 
 struct actor_grenade_combat_properties
@@ -373,7 +374,7 @@ struct actor_grenade_combat_properties
 	real throw_grenade_chance;
 	real throw_grenade_delay;
 	real encounter_grenade_timeout;
-	unsigned long unused2[5];
+	uint32_t unused2[5];
 };
 
 struct actor_item_properties
@@ -386,8 +387,8 @@ struct actor_item_properties
 	real weapon_loaded_upper_bound;
 	short weapon_ammo_lower_bound;
 	short weapon_ammo_upper_bound;
-	unsigned long weapon_unused[3];
-	unsigned long unused[4];
+	uint32_t weapon_unused[3];
+	uint32_t unused[4];
 };
 
 struct actor_unit_properties
@@ -397,22 +398,22 @@ struct actor_unit_properties
 	real shield_sapping_radius;
 	short forced_shader_permutation_index;
 	unsigned short pad;
-	unsigned long unused[4];
+	uint32_t unused[4];
 };
 
 struct actor_variant_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct tag_reference actor_reference;
 	struct tag_reference unit_reference;
 	struct tag_reference major_upgrade_reference;
-	unsigned long unused[6];
+	uint32_t unused[6];
 	struct actor_movement_switching_properties movement_switching;
 	struct actor_ranged_combat_properties ranged_combat;
 	struct actor_grenade_combat_properties grenade_combat;
 	struct actor_item_properties items;
 	struct actor_unit_properties unit;
-	unsigned long unused2[3];
+	uint32_t unused2[3];
 	struct tag_block change_colors;
 };
 

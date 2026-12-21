@@ -43,7 +43,7 @@ int platform_window_unfocused(void);
 
 /* ---------- globals */
 
-static unsigned long attract_mode_countdown_timer;
+static uint32_t attract_mode_countdown_timer;
 static char bss_00453ae8[128];
 
 static short data_002e4c84 = NONE;
@@ -70,9 +70,9 @@ boolean attract_mode_should_start(
 		!network_game_is_active() &&
 		!bink_playback_active())
 	{
-		unsigned long time_elapsed;
-		unsigned long current_time;
-		unsigned long time_since_last_event;
+		uint32_t time_elapsed;
+		uint32_t current_time;
+		uint32_t time_since_last_event;
 
 #ifdef HALO_GUIDE
 		/* port: the overlay takes input before the event manager sees it, so time

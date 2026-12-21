@@ -996,7 +996,7 @@ static void fork_append(char *text, int size, int *length, char const *what)
 	text[*length] = 0;
 }
 
-char const *network_rules_fork_refusal(int fork, long engine, int modded, unsigned flags, int option_value,
+char const *network_rules_fork_refusal(int fork, int32_t engine, int modded, unsigned flags, int option_value,
 	char *text, int size)
 {
 	struct network_rules_fork const *row = network_rules_fork_get(fork);
@@ -1011,7 +1011,7 @@ char const *network_rules_fork_refusal(int fork, long engine, int modded, unsign
 	for (index = 0; !found && index < (int)(sizeof(row->engines) / sizeof(row->engines[0])) && row->engines[index].name;
 		index++)
 	{
-		if (engine >= 0 && (unsigned long)engine == row->engines[index].value)
+		if (engine >= 0 && (uint32_t)engine == row->engines[index].value)
 			found = &row->engines[index];
 	}
 	for (index = 0; !found && modded && index < (int)(sizeof(row->flags) / sizeof(row->flags[0])) &&
@@ -1125,10 +1125,10 @@ int network_rules_address_is_local(uint32_t address)
 		(address & 0xFFFF0000u) == 0xA9FE0000u;
 }
 
-int network_rules_address_full(uint32_t address, uint32_t const *others, int count, long maximum)
+int network_rules_address_full(uint32_t address, uint32_t const *others, int count, int32_t maximum)
 {
 	int index;
-	long same = 0;
+	int32_t same = 0;
 
 	if (maximum <= 0 || network_rules_address_is_local(address))
 		return 0;
@@ -1335,7 +1335,7 @@ int network_rules_lobby_needs_both_teams(int teams, int start_alone, long player
 	return teams && (!start_alone || player_count > 1);
 }
 
-unsigned network_rules_join_retry_version(unsigned joined, int hosting, unsigned long waited)
+unsigned network_rules_join_retry_version(unsigned joined, int hosting, uint32_t waited)
 {
 	struct network_rules_layout layout;
 	unsigned newest;

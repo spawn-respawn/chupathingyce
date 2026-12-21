@@ -172,8 +172,8 @@ struct recorded_unit_control
 	short version3_field;
 	short unused_field10;
 	real_vector2d vector2d_field12;
-	long long_field20;
-	long version1_field;
+	int32_t long_field20;
+	int32_t version1_field;
 	real_vector3d vector3d_field28;
 	real_vector3d vector3d_field40;
 	real_vector3d vector3d_field52;
@@ -210,7 +210,7 @@ void recorded_animation_initialize_unit_control(
 	struct recorded_unit_control *unit_control,
 	byte **stream,
 	byte unit_control_data_version);
-long recorded_animation_unit_control_size(
+int32_t recorded_animation_unit_control_size(
 	byte unit_control_data_version);
 static boolean recorded_animation_stream_damaged(
 	void);
@@ -264,23 +264,23 @@ static short recording_short(void const *data)
 	return (short)(bytes[0] | (bytes[1] << 8));
 }
 
-static void recording_shorts(short *destination, void const *data, long count)
+static void recording_shorts(short *destination, void const *data, int32_t count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 		destination[index] = recording_short((byte const *)data + index * 2);
 }
 
-static void recording_reals(real *destination, void const *data, long count)
+static void recording_reals(real *destination, void const *data, int32_t count)
 {
 	byte const *bytes = data;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
-		unsigned long word = bytes[index * 4] | ((unsigned long)bytes[index * 4 + 1] << 8) |
-			((unsigned long)bytes[index * 4 + 2] << 16) | ((unsigned long)bytes[index * 4 + 3] << 24);
+		uint32_t word = bytes[index * 4] | ((uint32_t)bytes[index * 4 + 1] << 8) |
+			((uint32_t)bytes[index * 4 + 2] << 16) | ((uint32_t)bytes[index * 4 + 3] << 24);
 
 		memcpy(&destination[index], &word, 4);
 	}
@@ -416,10 +416,10 @@ boolean recorded_animation_initialize_event_stream(
 	byte unit_control_data_version,
 	byte const *playback_stream_end)
 {
-	long unit_control_size = recorded_animation_unit_control_size(unit_control_data_version);
+	int32_t unit_control_size = recorded_animation_unit_control_size(unit_control_data_version);
 
 	if (unit_control_size == NONE ||
-		playback_stream_end - *playback_stream < unit_control_size + (long)sizeof(*animation_state))
+		playback_stream_end - *playback_stream < unit_control_size + (int32_t)sizeof(*animation_state))
 	{
 		return FALSE;
 	}
@@ -457,7 +457,7 @@ void recorded_animation_initialize_event_stream_with_size(
 boolean recorded_animation_apply_event_stream(
 	struct animation_playback_controller *animation_state,
 	struct recorded_unit_control *control,
-	long *ticks,
+	int32_t *ticks,
 	byte const **playback_stream,
 	byte const *playback_stream_end)
 {
@@ -558,7 +558,7 @@ boolean recorded_animation_apply_event_stream(
 
 void byte_swap_recording_stream(
 	void *stream,
-	long stream_size,
+	int32_t stream_size,
 	byte unit_control_data_version)
 {
 	return;

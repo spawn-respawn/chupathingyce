@@ -182,10 +182,10 @@ static int mcc_audio_store(struct mcc_audio_storage *storage, struct mcc_pcm con
     if (!frames64 || frames64>MCC_AUDIO_FRAME_LIMIT) return 0;
     frames=(uint32_t)frames64; blocks=(frames+63)/64; size=blocks*36*channels;
     if (!mcc_audio_reserve(storage,size)) return 0;
-    kernel_floats=content_resample_kernel_floats((long)pcm->rate,(long)rate);
+    kernel_floats=content_resample_kernel_floats((int32_t)pcm->rate,(int32_t)rate);
     if (kernel_floats && kernel_floats<=MCC_AUDIO_KERNEL_FLOATS) kernels=malloc(kernel_floats*sizeof(float));
     sinc=(!kernel_floats || kernels) &&
-        content_resample_begin(&resample,(long)pcm->rate,(long)rate,kernels,kernels ? kernel_floats : 0);
+        content_resample_begin(&resample,(int32_t)pcm->rate,(int32_t)rate,kernels,kernels ? kernel_floats : 0);
     for (block=0;block<blocks;block++) {
         if (!(block & 255u)) mcc_loading_pulse();
         mcc_audio_frames(pcm,sinc ? &resample : NULL,kernels,channels,rate,frames,block*64,block_frames);
@@ -218,7 +218,7 @@ int mcc_audio_prepare(struct mcc_runtime *runtime)
     struct mcc_audio_tags *audio;
     struct mcc_audio_storage *storage;
     uint32_t index,converted=0;
-    long failed_range=NONE,failed_permutation=NONE,failed_codec=NONE;
+    int32_t failed_range=NONE,failed_permutation=NONE,failed_codec=NONE;
     char const *stage="sound header", *tag_name="(unavailable)";
     if (runtime->source.size>=MCC_AUDIO_BASE || !runtime->report.tag_count || runtime->report.tag_count>65535) return 0;
     audio=malloc(sizeof(*audio));
@@ -281,7 +281,7 @@ int mcc_audio_prepare(struct mcc_runtime *runtime)
                 stage="sample read";
                 if (external) {
                     stage="external samples (selected MCC sounds.map data does not match)";
-                    snprintf(resource_name,sizeof(resource_name),"%s__%lu__%lu",tag_name,range_index,permutation_index);
+                    snprintf(resource_name,sizeof(resource_name),"%s__%u__%u",tag_name,range_index,permutation_index);
                     snprintf(group_name,sizeof(group_name),"%s__permutations",tag_name);
                     ok=mcc_resources_read(runtime,2,resource_name,permutation->samples.file_offset,permutation->samples.size,data,group_name);
                 } else ok=mcc_runtime_read(runtime,permutation->samples.file_offset,permutation->samples.size,data);
@@ -310,17 +310,17 @@ int mcc_audio_prepare(struct mcc_runtime *runtime)
         audio->used+=storage->used;audio->capacity+=storage->capacity;
         audio->stream_end=MAX(audio->stream_end,storage->used);
     }
-    error(_error_silent,"mcc audio: %lu permutations converted, %lu ADPCM bytes",converted,audio->used);
+    error(_error_silent,"mcc audio: %u permutations converted, %u ADPCM bytes",converted,audio->used);
     return 1;
 failed:
-    error(_error_silent,"mcc audio: sound tag #%lu '%s', range %ld, permutation %ld, codec %ld: %s; map refused",
+    error(_error_silent,"mcc audio: sound tag #%u '%s', range %d, permutation %d, codec %d: %s; map refused",
         index,tag_name,failed_range,failed_permutation,failed_codec,stage);
     if (!runtime->failure[0]) snprintf(runtime->failure,sizeof(runtime->failure),
         "Its sounds are damaged or unsupported.");
     return 0;
 }
 
-static struct mcc_audio_storage *mcc_audio_tag_storage(struct mcc_runtime *runtime,long tag)
+static struct mcc_audio_storage *mcc_audio_tag_storage(struct mcc_runtime *runtime,int32_t tag)
 {
     struct mcc_audio_tags *audio=runtime->audio;
     uint32_t index=(uint32_t)tag&0xFFFFu;
@@ -328,7 +328,7 @@ static struct mcc_audio_storage *mcc_audio_tag_storage(struct mcc_runtime *runti
         &audio->items[index] : NULL;
 }
 
-int mcc_audio_read(struct mcc_runtime *runtime,long tag,uint32_t offset,uint32_t bytes,void *out)
+int mcc_audio_read(struct mcc_runtime *runtime,int32_t tag,uint32_t offset,uint32_t bytes,void *out)
 {
     struct mcc_audio_storage *storage=mcc_audio_tag_storage(runtime,tag);
     if (offset<MCC_AUDIO_BASE || offset>=MCC_AUDIO_BASE+MCC_AUDIO_LIMIT) return -1;
@@ -338,7 +338,7 @@ int mcc_audio_read(struct mcc_runtime *runtime,long tag,uint32_t offset,uint32_t
     return 1;
 }
 
-int mcc_audio_contains(struct mcc_runtime *runtime,long tag,uint32_t offset,uint32_t bytes)
+int mcc_audio_contains(struct mcc_runtime *runtime,int32_t tag,uint32_t offset,uint32_t bytes)
 {
     struct mcc_audio_storage *storage=mcc_audio_tag_storage(runtime,tag);
     return storage && offset>=MCC_AUDIO_BASE && offset-MCC_AUDIO_BASE<=storage->used &&

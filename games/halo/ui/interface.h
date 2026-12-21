@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __INTERFACE_H
 #define __INTERFACE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -49,7 +50,7 @@ void interface_initialize_for_new_map(
 	void);
 void interface_dispose_from_old_map(
 	void);
-long interface_get_tag_index(
+int32_t interface_get_tag_index(
 	short interface_tag_index);
 real_argb_color *interface_get_real_argb_color(
 	short interface_color_table_index,
@@ -59,7 +60,7 @@ void interface_set_bitmap_text_draw_mode(
 	short interface_font_index,
 	short style,
 	short justification,
-	unsigned long flags,
+	uint32_t flags,
 	short color_table_index,
 	short color_index);
 void interface_draw_screen(

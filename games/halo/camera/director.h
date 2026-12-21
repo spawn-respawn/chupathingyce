@@ -94,7 +94,7 @@ struct director
 	real camera_change_pause;
 	director_camera_update_proc camera_proc;
 	byte camera_data[0x40];
-	long bored_time;
+	int32_t bored_time;
 	boolean bored;
 	boolean inhibited_facing;
 	boolean inhibited_input;
@@ -140,10 +140,10 @@ scripts ask: lua_twiddlings.c) */
 boolean director_port_first_person(
 	short local_player_index);
 short director_desired_perspective(
-	long unit_index,
+	int32_t unit_index,
 	director_perspective *perspective);
 short director_camera_deterministic(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward);
 void director_set_mode(

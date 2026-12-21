@@ -310,7 +310,7 @@ struct shader_transparent_chicago_definition
 {
 	struct shader shader;
 	struct shader_transparent transparent;
-	unsigned long extra_flags;
+	uint32_t extra_flags;
 	byte reserved64[8];
 };
 
@@ -322,7 +322,7 @@ struct shader_transparent_chicago_extended_definition
 	struct shader shader;
 	struct shader_transparent transparent;
 	struct tag_block two_stage_maps;
-	unsigned long extra_flags;
+	uint32_t extra_flags;
 	byte reserved70[8];
 };
 
@@ -663,27 +663,27 @@ typedef char verify_shader_model_size[sizeof(struct shader_model_definition) == 
 struct weather_particle_type_definition
 {
 	char name[32];
-	unsigned long flags;
+	uint32_t flags;
 	real distance_fade[4];
 	real height_fade[4];
-	long unused44[24];
+	int32_t unused44[24];
 	real particle_count_lower_bound;
 	real particle_count_upper_bound;
 	struct tag_reference physics;
-	long unusedBC[4];
+	int32_t unusedBC[4];
 	real acceleration[4];
-	long unusedDC[8];
+	int32_t unusedDC[8];
 	real radius_lower_bound;
 	real radius_upper_bound;
 	real animation_rate_lower_bound;
 	real animation_rate_upper_bound;
 	real rotation_rate_lower_bound;
 	real rotation_rate_upper_bound;
-	long unused114[8];
+	int32_t unused114[8];
 	real_argb_color color_lower_bound;
 	real_argb_color color_upper_bound;
 	real runtime_one_over_sprite_width;
-	long unused158[15];
+	int32_t unused158[15];
 	struct tag_reference bitmap;
 	short render_mode;
 	short render_direction_source;
@@ -704,9 +704,9 @@ struct decal_shader_definition
 	short type;
 	short framebuffer_blend_function;
 	word pad2E;
-	long unused30[5];
+	int32_t unused30[5];
 	struct tag_reference map;
-	long unused54[5];
+	int32_t unused54[5];
 };
 
 struct decal_definition
@@ -718,25 +718,25 @@ struct decal_definition
 	struct tag_reference next_decal_in_chain;
 	real radius_lower_bound;
 	real radius_upper_bound;
-	long unused020[3];
+	int32_t unused020[3];
 	real intensity_lower_bound;
 	real intensity_upper_bound;
 	real_rgb_color color_lower_bound;
 	real_rgb_color color_upper_bound;
-	long unused04C[3];
+	int32_t unused04C[3];
 	short animation_loop_frame_index;
 	short animation_speed;
-	long unused05C[7];
+	int32_t unused05C[7];
 	real lifetime_lower_bound;
 	real lifetime_upper_bound;
 	real decay_time_lower_bound;
 	real decay_time_upper_bound;
-	long unused088[3];
+	int32_t unused088[3];
 	struct decal_shader_definition shader;
 	real runtime_maximum_sprite_extent;
 	word runtime_incremental_counter;
 	word pad102;
-	long unused104[2];
+	int32_t unused104[2];
 };
 
 typedef char verify_decal_definition_map_index_offset[
@@ -753,7 +753,7 @@ struct detail_object_type_definition
 	byte first_sprite_index;
 	byte sprite_count;
 	real color_override_factor;
-	long unused28[2];
+	int32_t unused28[2];
 	real near_fade_distance;
 	real far_fade_distance;
 	real size_min;
@@ -766,10 +766,10 @@ struct detail_object_collection_definition
 	short collection_type;
 	word pad02;
 	real global_z_offset;
-	long unused08[11];
+	int32_t unused08[11];
 	struct tag_reference map;
 	struct tag_block type_definitions;
-	long unused50[12];
+	int32_t unused50[12];
 };
 
 typedef char verify_detail_object_type_definition_size[sizeof(struct detail_object_type_definition) == 0x60 ? 1 : -1];
@@ -839,7 +839,7 @@ typedef char verify_lens_flare_size[sizeof(struct lens_flare_definition) == 0xF0
 
 struct light_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	real radius;
 	real radius_modifier_lower_bound;
 	real radius_modifier_upper_bound;
@@ -851,7 +851,7 @@ struct light_definition
 	real specular_radius_multiplier;
 	real runtime_sine_cutoff_angle;
 	byte reserved2C[0x8];
-	unsigned long color_interpolation_flags;
+	uint32_t color_interpolation_flags;
 	real_argb_color color_lower_bound;
 	real_argb_color color_upper_bound;
 	byte reserved58[0xC];
@@ -950,11 +950,11 @@ struct glow_definition
 	short boundary_effect;
 	short particle_distribution;
 	short trailing_particle_distribution;
-	unsigned long flags;
-	long unused02C[7];
+	uint32_t flags;
+	int32_t unused02C[7];
 	short render_mode;
 	short render_orientation;
-	long render_flags;
+	int32_t render_flags;
 	short particle_rotational_velocity_attachment_index;
 	short pad052;
 	real particle_rotational_velocity;
@@ -976,7 +976,7 @@ struct glow_definition
 	real maximum_distance_to_object;
 	real distance_to_object_scale_lower_bound;
 	real distance_to_object_scale_upper_bound;
-	long unused094[2];
+	int32_t unused094[2];
 	short particle_size_attachment_index;
 	short pad09E;
 	real particle_size_lower_bound;
@@ -996,7 +996,7 @@ struct glow_definition
 	real trailing_particle_velocity;
 	real trailing_particle_minimum_t;
 	real trailing_particle_maximum_t;
-	long unused110[13];
+	int32_t unused110[13];
 	struct tag_reference texture;
 };
 
@@ -1010,13 +1010,13 @@ struct flag_attachment_point
 {
 	short height_to_next_attachment;
 	short pad2;
-	long unused[4];
+	int32_t unused[4];
 	char marker_name[32];
 };
 
 struct flag_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	short trailing_edge_shape;
 	short trailing_edge_offset;
 	short attached_edge_shape;
@@ -1028,7 +1028,7 @@ struct flag_definition
 	struct tag_reference shader_red;
 	struct tag_reference physics;
 	real wind_noise;
-	long unused3C[2];
+	int32_t unused3C[2];
 	struct tag_reference shader_blue;
 	struct tag_block attachment_points;
 };
@@ -1091,7 +1091,7 @@ enum
 
 struct sky_shader_function
 {
-	long unused;
+	int32_t unused;
 	char global_function_name[TAG_STRING_LENGTH + 1];
 };
 
@@ -1116,7 +1116,7 @@ struct sky_definition
 	struct tag_reference animation_graph;
 	byte unused20[0x78];
 	struct tag_reference indoor_fog_screen;
-	long unusedA8;
+	int32_t unusedA8;
 	struct tag_block shader_functions;
 	struct tag_block animations;
 	struct tag_block lights;
@@ -1132,7 +1132,7 @@ typedef char verify_sky_size[sizeof(struct sky_definition) == 0xD0 ? 1 : -1];
 /* ---------- private code */
 
 static short integer_floor_log2(
-	unsigned long value)
+	uint32_t value)
 {
 	short result = 0;
 
@@ -1154,10 +1154,10 @@ typedef char bitmap_formats_assert[NUMBER_OF_BITMAP_FORMATS == CONTENT_BITMAP_FO
 than anything reads, never do) */
 static boolean file_contains(
 	struct tag_validation *validation,
-	long offset,
-	long size)
+	int32_t offset,
+	int32_t size)
 {
-	long file_length = tag_validate_file_length(validation);
+	int32_t file_length = tag_validate_file_length(validation);
 
 #ifdef HALO_HALO2
 	/* (a Halo 2 mode level's bitmaps left in the player's textures.dat:
@@ -1174,19 +1174,19 @@ every mipmap's width by height by depth, compressed sides rounded to 4, a
 cube map's six faces, at its format's bits a pixel), or NONE when they are
 more than the texture cache holds or a long counts. The bitmap's type,
 format and dimensions have been checked */
-static long bitmap_read_pixel_data_size(
+static int32_t bitmap_read_pixel_data_size(
 	struct bitmap_data const *bitmap)
 {
 	boolean compressed = TEST_FLAG(bitmap->flags, _bitmap_compressed_bit) != 0;
-	long bits_per_pixel = content_bitmap_format_bits(bitmap->format);
-	unsigned long pixel_count = 0;
+	int32_t bits_per_pixel = content_bitmap_format_bits(bitmap->format);
+	uint32_t pixel_count = 0;
 	short mipmap_index;
 
 	for (mipmap_index = 0; mipmap_index <= bitmap->mipmap_count; mipmap_index++)
 	{
-		unsigned long width = MAX(bitmap->width >> mipmap_index, 1);
-		unsigned long height = MAX(bitmap->height >> mipmap_index, 1);
-		unsigned long depth = MAX(bitmap->depth >> mipmap_index, 1);
+		uint32_t width = MAX(bitmap->width >> mipmap_index, 1);
+		uint32_t height = MAX(bitmap->height >> mipmap_index, 1);
+		uint32_t depth = MAX(bitmap->depth >> mipmap_index, 1);
 
 		if (compressed)
 		{
@@ -1197,10 +1197,10 @@ static long bitmap_read_pixel_data_size(
 	}
 	/* (at most 4096x4096x6 and a third again for mipmaps, so no overflow
 	yet; the bytes could overflow a long) */
-	if (!bits_per_pixel || pixel_count > (unsigned long)MAXIMUM_BITMAP_PIXELS_SIZE * 8 / bits_per_pixel)
+	if (!bits_per_pixel || pixel_count > (uint32_t)MAXIMUM_BITMAP_PIXELS_SIZE * 8 / bits_per_pixel)
 		return NONE;
 
-	return (long)(pixel_count * bits_per_pixel / 8);
+	return (int32_t)(pixel_count * bits_per_pixel / 8);
 }
 
 /* a bitmap of no pixels the game can read: one a8 pixel at the start of the
@@ -1274,13 +1274,13 @@ static boolean bitmap_data_check(
 	read it as swizzled, which shears it) */
 	if (TEST_FLAG(bitmap->flags, _bitmap_linear_bit))
 	{
-		long pitch = (long)bitmap->width * content_bitmap_format_bits(bitmap->format) / 8;
+		int32_t pitch = (int32_t)bitmap->width * content_bitmap_format_bits(bitmap->format) / 8;
 		boolean packed_rows = TEST_FLAG(tag_validate_layout_flags(validation), _tag_schema_layout_pc_header_bit);
 
 		if (compressed || bitmap->format == _bitmap_format_p8_bump || bitmap->type != _bitmap_type_2d ||
 			(pitch % BITMAP_PITCH_ALIGNMENT && !packed_rows) || pitch > MAXIMUM_BITMAP_PITCH)
 		{
-			tag_validate_correct(validation, "is linear, but of format %d, type %d, pitch %ld: not linear",
+			tag_validate_correct(validation, "is linear, but of format %d, type %d, pitch %d: not linear",
 				bitmap->format, bitmap->type, pitch);
 			SET_FLAG(bitmap->flags, _bitmap_linear_bit, FALSE);
 		}
@@ -1291,8 +1291,8 @@ static boolean bitmap_data_check(
 		!file_contains(validation, bitmap->pixels_offset, bitmap->pixels_size) ||
 		!file_contains(validation, bitmap->pixels_offset, bitmap_read_pixel_data_size(bitmap)))
 	{
-		tag_validate_correct(validation, "has %ld (reads %ld) bytes of pixels at %08lx, outside the map's %ld: none",
-			bitmap->pixels_size, bitmap_read_pixel_data_size(bitmap), (unsigned long)bitmap->pixels_offset,
+		tag_validate_correct(validation, "has %d (reads %d) bytes of pixels at %08x, outside the map's %d: none",
+			bitmap->pixels_size, bitmap_read_pixel_data_size(bitmap), (uint32_t)bitmap->pixels_offset,
 			tag_validate_file_length(validation));
 		bitmap_make_empty(bitmap);
 	}
@@ -1306,19 +1306,19 @@ static boolean bitmap_group_check(
 	void *base)
 {
 	struct bitmap_group *group = base;
-	long sequence_index;
+	int32_t sequence_index;
 
 	/* (the texture cache adds the pixel data's offset in the file to each
 	bitmap's own: the sum must be in the map, as bitmap_data_check has the
 	bitmap's alone) */
 	{
-		long file_length = tag_validate_file_length(validation);
-		long bitmap_index;
+		int32_t file_length = tag_validate_file_length(validation);
+		int32_t bitmap_index;
 
 		if (group->pixel_data.file_offset < 0 || group->pixel_data.file_offset > file_length)
 		{
-			tag_validate_correct(validation, "has its pixel data at %08lx, outside the map's %ld: 0",
-				(unsigned long)group->pixel_data.file_offset, file_length);
+			tag_validate_correct(validation, "has its pixel data at %08x, outside the map's %d: 0",
+				(uint32_t)group->pixel_data.file_offset, file_length);
 			group->pixel_data.file_offset = 0;
 		}
 		for (bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
@@ -1330,9 +1330,9 @@ static boolean bitmap_group_check(
 					bitmap_read_pixel_data_size(bitmap)))
 			{
 				tag_validate_correct(validation,
-					"has bitmap %ld with %ld (reads %ld) bytes of pixels at %08lx past its data at %08lx, outside the map's %ld: none",
+					"has bitmap %d with %d (reads %d) bytes of pixels at %08x past its data at %08x, outside the map's %d: none",
 					bitmap_index, bitmap->pixels_size, bitmap_read_pixel_data_size(bitmap),
-					(unsigned long)bitmap->pixels_offset, (unsigned long)group->pixel_data.file_offset, file_length);
+					(uint32_t)bitmap->pixels_offset, (uint32_t)group->pixel_data.file_offset, file_length);
 				bitmap_make_empty(bitmap);
 				/* (the group's offset is added by the game: its pixel at the
 				group's data, which is in the file unless the data starts at
@@ -1342,7 +1342,7 @@ static boolean bitmap_group_check(
 				moved to its start, and the bitmaps checked again) */
 				if (!file_contains(validation, group->pixel_data.file_offset, 1))
 				{
-					tag_validate_correct(validation, "has its pixel data at the end of the map's %ld: 0", file_length);
+					tag_validate_correct(validation, "has its pixel data at the end of the map's %d: 0", file_length);
 					group->pixel_data.file_offset = 0;
 					bitmap_index = -1;
 				}
@@ -1358,7 +1358,7 @@ static boolean bitmap_group_check(
 			sequence->first_bitmap_index + sequence->bitmap_count > group->bitmaps.count ||
 			(sequence->bitmap_count && sequence->first_bitmap_index >= group->bitmaps.count))
 		{
-			tag_validate_correct(validation, "has sequence %ld of bitmaps %d to %d of its %ld: none",
+			tag_validate_correct(validation, "has sequence %d of bitmaps %d to %d of its %d: none",
 				sequence_index, sequence->first_bitmap_index,
 				sequence->first_bitmap_index + sequence->bitmap_count, group->bitmaps.count);
 			sequence->first_bitmap_index = 0;
@@ -1397,7 +1397,7 @@ static boolean shader_type_check(
 /* the extra layers of a generic or chicago shader (NULL for any other) */
 static struct tag_block *shader_extra_layers(
 	struct tag_validation *validation,
-	long shader_index)
+	int32_t shader_index)
 {
 	struct shader_transparent_generic_definition *generic =
 		tag_validate_tag_get(validation, shader_index, 'sotr');
@@ -1420,11 +1420,11 @@ static struct tag_block *shader_extra_layers(
 does, as each is drawn by a recursion) */
 static boolean shader_layers_too_deep(
 	struct tag_validation *validation,
-	long shader_index,
+	int32_t shader_index,
 	short depth)
 {
 	struct tag_block *layers = shader_extra_layers(validation, shader_index);
-	long layer_index;
+	int32_t layer_index;
 
 	if (!layers || !layers->count)
 		return FALSE;
@@ -1449,7 +1449,7 @@ static void shader_transparent_check(
 	struct shader_transparent *transparent,
 	struct tag_reference const *first_map)
 {
-	long layer_index;
+	int32_t layer_index;
 
 	for (layer_index = 0; layer_index < transparent->extra_layers.count; layer_index++)
 	{
@@ -1457,7 +1457,7 @@ static void shader_transparent_check(
 
 		if (shader_layers_too_deep(validation, layer->index, MAXIMUM_SHADER_LAYER_DEPTH - 1))
 		{
-			tag_validate_correct(validation, "has layer %ld, whose layers nest deeper than %d: none",
+			tag_validate_correct(validation, "has layer %d, whose layers nest deeper than %d: none",
 				layer_index, MAXIMUM_SHADER_LAYER_DEPTH);
 			layer->index = NONE;
 		}
@@ -1525,7 +1525,7 @@ static boolean shader_transparent_chicago_extended_check(
 	this one's two stage maps' count is: the game never reads the maps) */
 	if (!pc && chicago->two_stage_maps.count)
 	{
-		tag_validate_correct(validation, "has %ld two stage maps, which the game reads as its flags: none",
+		tag_validate_correct(validation, "has %d two stage maps, which the game reads as its flags: none",
 			chicago->two_stage_maps.count);
 		chicago->two_stage_maps.count = 0;
 		chicago->two_stage_maps.address = XBOX_NULL;
@@ -1703,7 +1703,7 @@ static boolean particle_system_type_check(
 {
 	struct particle_system_type *type = base;
 	real loop_time;
-	long state_index;
+	int32_t state_index;
 
 	/* (a factor of its particles' radius: particle_system_update_particle) */
 	tag_validate_non_negative(validation, "particle radius", &type->variables.radius);
@@ -1727,7 +1727,7 @@ static boolean particle_system_type_check(
 		struct particle_system_type_particle_state *state =
 			(struct particle_system_type_particle_state *)xbox_pointer(type->particle_states.address) + state_index;
 		struct bitmap_group *bitmap = tag_validate_tag_get(validation, state->bitmaps.index, 'bitm');
-		long sequence_index = state->sequence_index +
+		int32_t sequence_index = state->sequence_index +
 			(type->complex_sprite_render_mode == _particle_system_type_complex_sprite_render_mode_rotational);
 
 		loop_time += state->duration_lower_bound + state->transition_time_lower_bound;
@@ -1737,7 +1737,7 @@ static boolean particle_system_type_check(
 			(!bitmap || state->sequence_index < 0 || sequence_index >= bitmap->sequences.count ||
 				((struct bitmap_group_sequence *)xbox_pointer(bitmap->sequences.address))[sequence_index].sprites.count <= 0))
 		{
-			tag_validate_correct(validation, "has particle state %ld of sequence %ld, which has no sprites: disabled",
+			tag_validate_correct(validation, "has particle state %d of sequence %d, which has no sprites: disabled",
 				state_index, sequence_index);
 			SET_FLAG(type->flags, _particle_system_type_disabled_bit, TRUE);
 		}
@@ -1953,8 +1953,8 @@ static boolean lightning_check(
 	void *base)
 {
 	struct lightning_definition *lightning = base;
-	long point_count = 0;
-	long marker_index;
+	int32_t point_count = 0;
+	int32_t marker_index;
 
 	for (marker_index = 0; marker_index < lightning->markers.count; marker_index++)
 	{
@@ -1963,7 +1963,7 @@ static boolean lightning_check(
 
 		if (marker->octaves_to_next_marker < 0 || marker->octaves_to_next_marker > MAXIMUM_LIGHTNING_OCTAVES)
 		{
-			tag_validate_correct(validation, "has marker %ld of %d octaves, not 0 to %d: cut", marker_index,
+			tag_validate_correct(validation, "has marker %d of %d octaves, not 0 to %d: cut", marker_index,
 				marker->octaves_to_next_marker, MAXIMUM_LIGHTNING_OCTAVES);
 			marker->octaves_to_next_marker = (short)PIN(marker->octaves_to_next_marker, 0, MAXIMUM_LIGHTNING_OCTAVES);
 		}
@@ -1974,7 +1974,7 @@ static boolean lightning_check(
 		}
 		if (point_count + (1L << marker->octaves_to_next_marker) > MAXIMUM_LIGHTNING_POINTS - 1)
 		{
-			tag_validate_correct(validation, "has marker %ld of %d octaves, more points than the game's %d: not connected",
+			tag_validate_correct(validation, "has marker %d of %d octaves, more points than the game's %d: not connected",
 				marker_index, marker->octaves_to_next_marker, MAXIMUM_LIGHTNING_POINTS);
 			SET_FLAG(marker->flags, _lightning_marker_not_connected_to_next_marker_bit, TRUE);
 			continue;

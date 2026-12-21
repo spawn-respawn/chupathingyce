@@ -6,6 +6,7 @@ Changing teams during a team game (team_change.c).
 
 #ifndef __TEAM_CHANGE_H
 #define __TEAM_CHANGE_H
+#include <stdint.h>
 
 /* the host's rule for its players' own changes */
 enum team_change_policy
@@ -38,23 +39,23 @@ boolean team_change_pause_offered(void);
 /* (the host's) an admin moves the player in the slot of the game's player
 list to a team (0 red, 1 blue), whatever the rule: enum delta_team_result,
 and what happened in text */
-int team_change_move(long list_index, short team, char *text, int size);
+int team_change_move(int32_t list_index, short team, char *text, int size);
 
 /* (the host's, party_teams.c) a player who has no unit now (waiting to
 spawn) put on a team, whatever the rule: TRUE if so */
-boolean team_change_party_move(long player_index, short team);
+boolean team_change_party_move(int32_t player_index, short team);
 
 /* (the host's, from game_engine_player_killed) whether the player's death
 is a team change's (nobody's kill, nothing counted, no penalty); and, for
 every death, the team change waiting for it made */
-boolean team_change_death(long dead_player_index);
-void team_change_player_died(long dead_player_index);
+boolean team_change_death(int32_t dead_player_index);
+void team_change_player_died(int32_t dead_player_index);
 
 /* (the host's, from a round-based game type's next round: game_engine_bomb.c)
 a change waiting for the player's death is made now: the host kills their
 unit as nobody's kill, and they respawn at once on the new team. TRUE if
 so (the player is not sent home) */
-boolean team_change_round_started(long player_index);
+boolean team_change_round_started(int32_t player_index);
 
 /* each frame (main.c): the host offers team changes over Delta Peer, and a
 client shows what its host answered */

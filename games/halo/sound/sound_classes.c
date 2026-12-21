@@ -379,7 +379,7 @@ void sound_classes_initialize_for_new_map(
 }
 
 void sound_classes_update(
-	long ticks)
+	int32_t ticks)
 {
 	if (ticks > 0)
 	{

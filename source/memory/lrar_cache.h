@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __LRAR_CACHE_H
 #define __LRAR_CACHE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -26,8 +27,8 @@ typedef void (*lrar_unlock_proc)(
 
 struct lrar_cache *lrar_new(
 	char const *name,
-	unsigned long minimum_address,
-	unsigned long maximum_address,
+	uint32_t minimum_address,
+	uint32_t maximum_address,
 	short block_count,
 	short alignment_bit,
 	short boundary_bit,
@@ -39,9 +40,9 @@ void lrar_flush(
 	struct lrar_cache *cache);
 short lrar_allocate(
 	struct lrar_cache *cache,
-	long size,
+	int32_t size,
 	void *user_data);
-unsigned long lrar_block_address(
+uint32_t lrar_block_address(
 	struct lrar_cache *cache,
 	short block_index);
 void lrar_deallocate(

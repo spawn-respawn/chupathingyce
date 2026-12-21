@@ -46,7 +46,7 @@ symbols in this file:
 
 /* ---------- globals */
 
-unsigned long const sound_sample_rate_samples_per_second[2] =
+uint32_t const sound_sample_rate_samples_per_second[2] =
 {
 	22050,
 	44100
@@ -57,7 +57,7 @@ real const oo_unsigned_char_max = 1.f / 255.f;
 /* ---------- public code */
 
 real sound_definition_get_maximum_distance(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_definition *definition = sound_definition_get(sound_index);
 	real maximum_distance = definition->maximum_distance;
@@ -69,7 +69,7 @@ real sound_definition_get_maximum_distance(
 }
 
 real sound_definition_get_minimum_distance(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_definition *definition = sound_definition_get(sound_index);
 	real minimum_distance = definition->minimum_distance;
@@ -164,7 +164,7 @@ void try_to_reset_permutations(
 	short permutation_count = range->actual_permutation_count;
 	/* port: the mask of no more permutations than it has bits, and the
 	previous one's bit only if there was one (NONE shifted by 255) */
-	unsigned long all_permutations_mask = permutation_count >= 32 ? 0xFFFFFFFFUL :
+	uint32_t all_permutations_mask = permutation_count >= 32 ? 0xFFFFFFFFUL :
 		permutation_count > 0 ? (FLAG(permutation_count) - 1) : 0;
 
 	if ((~range->played_permutation_mask & all_permutations_mask) == 0)
@@ -182,13 +182,13 @@ void try_to_reset_permutations(
 
 real sound_permutation_get_real_mouth_aperture(
 	struct sound_permutation *permutation,
-	long tick_index)
+	int32_t tick_index)
 {
 	/* port: and a size above none (the map's: a negative one pinned the
 	tick to before the data) */
 	if (permutation->mouth_data.size > 0)
 	{
-		long aperture = *sound_permutation_get_mouth_aperture(
+		int32_t aperture = *sound_permutation_get_mouth_aperture(
 			permutation,
 			PIN((short)tick_index, 0, permutation->mouth_data.size - 1));
 
@@ -204,8 +204,8 @@ real sound_permutation_get_real_mouth_aperture(
 			MAXIMUM_SILENT_MOUTHS = 32,
 		};
 		static struct sound_permutation *silent_mouths[MAXIMUM_SILENT_MOUTHS];
-		static long silent_mouth_count = 0;
-		long index;
+		static int32_t silent_mouth_count = 0;
+		int32_t index;
 
 		for (index = 0; index < silent_mouth_count; index++)
 		{

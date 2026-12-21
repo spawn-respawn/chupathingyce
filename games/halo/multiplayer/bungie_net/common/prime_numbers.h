@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PRIME_NUMBERS_H
 #define __PRIME_NUMBERS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -18,8 +19,8 @@ struct qword_value;
 
 /* ---------- prototypes/PRIME_NUMBERS.C */
 
-unsigned long randomprime(
-	unsigned long maximum);
+uint32_t randomprime(
+	uint32_t maximum);
 
 void probable_prime64(
 	struct qword_value *result);

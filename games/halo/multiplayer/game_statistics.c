@@ -28,8 +28,8 @@ symbols in this file:
 #include "shadowrun_mode.h" /* port: port/linux/game/shadowrun_mode.c */
 #include "shadowrun_abilities.h" /* port: port/linux/game/shadowrun_abilities.c */
 /* (game_engine_shadowrun.c: its engine's 0x98 and 0x9C money) */
-void game_engine_shadowrun_creature_killed(long dead_unit_index, long killing_object_index);
-void game_engine_shadowrun_assist(long player_index);
+void game_engine_shadowrun_creature_killed(int32_t dead_unit_index, int32_t killing_object_index);
+void game_engine_shadowrun_assist(int32_t player_index);
 #endif
 
 /* ---------- constants */
@@ -81,25 +81,25 @@ game_statistics_stop(
 }
 
 void game_statistics_record_damage(
-	long object_index,
+	int32_t object_index,
 	real damage,
-	long owner_player_index,
-	long owner_object_index,
+	int32_t owner_player_index,
+	int32_t owner_object_index,
 	short owner_team_index)
 {
 	return;
 }
 
 void game_statistics_record_kill(
-	long dead_unit_index,
-	long killing_player_index,
-	long killing_object_index,
+	int32_t dead_unit_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
 	short killing_team_index)
 {
 	if (game_statistics_active)
 	{
-		long dead_player_index = player_index_from_unit_index(dead_unit_index);
-		long statistic_index;
+		int32_t dead_player_index = player_index_from_unit_index(dead_unit_index);
+		int32_t statistic_index;
 		boolean magic_kill = FALSE;
 
 #ifdef HALO_GAME_BROWSER
@@ -108,10 +108,10 @@ void game_statistics_record_kill(
 		kill, counted apart from its kills (its player's 0xA8, not 0x98) */
 		if (shadowrun_mode_active())
 		{
-			long caster_player_index = shadowrun_abilities_creature_caster(killing_object_index);
+			int32_t caster_player_index = shadowrun_abilities_creature_caster(killing_object_index);
 
-			shadowrun_mode_log("kill: unit %08lX by player %08lX, object %08lX (its caster %08lX)", (unsigned long)dead_unit_index,
-				(unsigned long)killing_player_index, (unsigned long)killing_object_index, (unsigned long)caster_player_index);
+			shadowrun_mode_log("kill: unit %08X by player %08X, object %08X (its caster %08X)", (uint32_t)dead_unit_index,
+				(uint32_t)killing_player_index, (uint32_t)killing_object_index, (uint32_t)caster_player_index);
 
 			/* (its 0xA4A90: an enemy's creature killed pays, the engine's 0x98) */
 			game_engine_shadowrun_creature_killed(dead_unit_index, killing_object_index);
@@ -138,10 +138,10 @@ void game_statistics_record_kill(
 		if (statistic_index != NONE)
 		{
 			struct player_datum *dead_player = player_get(dead_player_index);
-			long dead_team_index = dead_player->team_index;
+			int32_t dead_team_index = dead_player->team_index;
 			boolean friendly_fire;
-			long assist_time;
-			long recent_kill_time;
+			int32_t assist_time;
+			int32_t recent_kill_time;
 			struct unit_datum *dead_unit;
 			struct unit_attacker *attackers;
 			struct unit_attacker *attacker;
@@ -149,10 +149,10 @@ void game_statistics_record_kill(
 			short best_attacker_index;
 			real best_damage;
 			short attacker_index;
-			long credited_player_index;
+			int32_t credited_player_index;
 			real assist_damage;
 			boolean credited_friendly_fire;
-			HALO2(long h2_assisted[MAXIMUM_ATTACKERS_PER_UNIT]; short h2_assisted_count = 0;)
+			HALO2(int32_t h2_assisted[MAXIMUM_ATTACKERS_PER_UNIT]; short h2_assisted_count = 0;)
 
 			dead_player = player_get(dead_player_index);
 			if (killing_player_index == dead_player_index)
@@ -183,7 +183,7 @@ void game_statistics_record_kill(
 
 				if ((killer_attacker_index == attacker_index ||
 					(friendly_fire && game_team_is_enemy(dead_team_index, (short)attacker->player_index))) &&
-					attacker->game_time_stamp > (unsigned long)recent_kill_time &&
+					attacker->game_time_stamp > (uint32_t)recent_kill_time &&
 					attacker->damage_inflicted > best_damage)
 				{
 					best_attacker_index = attacker_index;
@@ -211,7 +211,7 @@ void game_statistics_record_kill(
 				assist_damage = 0.f;
 			}
 
-			HALO2({ extern boolean h3_gameplay_death_is_own(long dead_unit_index); /* port: on a Halo 3 level a fall out of the level that nobody is credited with is the player's own death, a suicide (h3_gameplay.c) */ if (credited_player_index == NONE && h3_gameplay_death_is_own(dead_unit_index)) { credited_player_index = dead_player_index; dead_player->statistics.suicides++; } })
+			HALO2({ extern boolean h3_gameplay_death_is_own(int32_t dead_unit_index); /* port: on a Halo 3 level a fall out of the level that nobody is credited with is the player's own death, a suicide (h3_gameplay.c) */ if (credited_player_index == NONE && h3_gameplay_death_is_own(dead_unit_index)) { credited_player_index = dead_player_index; dead_player->statistics.suicides++; } })
 			if (credited_player_index != NONE)
 			{
 				struct player_datum *credited_player = player_get(credited_player_index);
@@ -261,7 +261,7 @@ void game_statistics_record_kill(
 				}
 			}
 
-			HALO2(if (credited_player_index != NONE && !credited_friendly_fire) { long h2_rules_vehicle_driver_assist(long killer_player_index, short dead_team_index); long h2_driver = h2_rules_vehicle_driver_assist(credited_player_index, (short)dead_team_index); short h2_i; for (h2_i = 0; h2_i < h2_assisted_count && h2_driver != NONE; h2_i++) if (h2_assisted[h2_i] == h2_driver) h2_driver = NONE; if (h2_driver != NONE && h2_driver != credited_player_index) player_get(h2_driver)->statistics.assists[statistic_index]++; } /* port: Halo 2's driver of the killer's vehicle gets an assist, on a Halo 2 level (h2_rules.c) */)
+			HALO2(if (credited_player_index != NONE && !credited_friendly_fire) { int32_t h2_rules_vehicle_driver_assist(int32_t killer_player_index, short dead_team_index); int32_t h2_driver = h2_rules_vehicle_driver_assist(credited_player_index, (short)dead_team_index); short h2_i; for (h2_i = 0; h2_i < h2_assisted_count && h2_driver != NONE; h2_i++) if (h2_assisted[h2_i] == h2_driver) h2_driver = NONE; if (h2_driver != NONE && h2_driver != credited_player_index) player_get(h2_driver)->statistics.assists[statistic_index]++; } /* port: Halo 2's driver of the killer's vehicle gets an assist, on a Halo 2 level (h2_rules.c) */)
 			game_engine_player_killed(
 				credited_player_index,
 				killing_object_index,

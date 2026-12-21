@@ -60,21 +60,21 @@ static struct
 {
 	/* (the host's) each player held, by absolute index: their datum index,
 	so a new game's player in the same slot is not */
-	long held[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t held[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	/* (the host's) when each was held (game time), and whether an OpenCE
 	player held was told so */
-	long held_at[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t held_at[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	boolean told[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	/* (the host's) the names of this game's players so far, and the game
 	time last seen (it goes back: a new game) */
 	wchar_t names[LATE_JOIN_NAMES_KEPT][LATE_JOIN_NAME_LENGTH];
-	long name_count;
-	long names_time;
+	int32_t name_count;
+	int32_t names_time;
 	boolean cleared;
 	/* (this machine's) when each local player was first seen with no unit
 	and no death, NONE if not */
-	long unspawned_since[MAXIMUM_LOCAL_PLAYERS];
-	long unspawned_player[MAXIMUM_LOCAL_PLAYERS];
+	int32_t unspawned_since[MAXIMUM_LOCAL_PLAYERS];
+	int32_t unspawned_player[MAXIMUM_LOCAL_PLAYERS];
 } late_join;
 
 /* ---------- private code */
@@ -82,11 +82,11 @@ static struct
 static void late_join_clear(
 	void)
 {
-	long index;
+	int32_t index;
 
 	if (late_join.cleared)
 		return;
-	for (index = 0; index < (long)NUMBEROF(late_join.held); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(late_join.held); index++)
 		late_join.held[index] = NONE;
 	for (index = 0; index < MAXIMUM_LOCAL_PLAYERS; index++)
 	{
@@ -97,17 +97,17 @@ static void late_join_clear(
 }
 
 static boolean late_join_marked(
-	long player_index)
+	int32_t player_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	late_join_clear();
-	return absolute >= 0 && absolute < (long)NUMBEROF(late_join.held) && late_join.held[absolute] == player_index;
+	return absolute >= 0 && absolute < (int32_t)NUMBEROF(late_join.held) && late_join.held[absolute] == player_index;
 }
 
 /* whether anyone not held plays this game (a player in it, not quit) */
 static boolean late_join_others_playing(
-	long self)
+	int32_t self)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -128,8 +128,8 @@ is (a new game forgets them) */
 static boolean late_join_name_seen(
 	wchar_t const *name)
 {
-	long now = game_time_get();
-	long index;
+	int32_t now = game_time_get();
+	int32_t index;
 
 	if (now < late_join.names_time)
 		late_join.name_count = 0;
@@ -147,15 +147,15 @@ static boolean late_join_name_seen(
 }
 
 void late_join_player_added(
-	long player_index)
+	int32_t player_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct player_datum *player;
 	wchar_t name[LATE_JOIN_NAME_LENGTH];
 	boolean seen;
 
 	late_join_clear();
-	if (player_index == NONE || absolute < 0 || absolute >= (long)NUMBEROF(late_join.held))
+	if (player_index == NONE || absolute < 0 || absolute >= (int32_t)NUMBEROF(late_join.held))
 		return;
 	/* (a slot's earlier player is forgotten whatever this one is) */
 	late_join.held[absolute] = NONE;
@@ -175,10 +175,10 @@ void late_join_player_added(
 }
 
 boolean late_join_holds(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
-	long absolute;
+	int32_t absolute;
 
 	if (!late_join_marked(player_index) || global_network_game_server_get() == NULL ||
 		!host_rules_host_late_join_hold())
@@ -210,11 +210,11 @@ boolean late_join_holds(
 }
 
 boolean late_join_waiting(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 	short local;
-	long now;
+	int32_t now;
 
 	late_join_clear();
 	if (player_index == NONE || !game_engine_running() || game_engine_showing_postgame())

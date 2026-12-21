@@ -29,7 +29,7 @@ enum
 /* ---------- public code */
 
 void action_sleep_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	*(short *)((byte *)actor_get(actor_index) + _actor_persistent_control_ticks_offset) = 0;
 }

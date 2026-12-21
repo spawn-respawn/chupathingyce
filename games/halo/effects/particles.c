@@ -190,20 +190,20 @@ static boolean new_particle_is_visible(
 	real radius);
 static void particle_effect_new(
 	struct particle_datum *particle,
-	unsigned long group_tag,
-	long effect_index,
+	uint32_t group_tag,
+	int32_t effect_index,
 	real scale);
 static void particle_die(
-	long particle_index);
+	int32_t particle_index);
 static boolean particle_next_sequence(
-	long particle_index);
+	int32_t particle_index);
 static boolean particle_next_frame(
-	long particle_index);
+	int32_t particle_index);
 static boolean particle_update_frame_time(
-	long particle_index,
+	int32_t particle_index,
 	real dt);
 static boolean particle_update_physics(
-	long particle_index,
+	int32_t particle_index,
 	real dt);
 
 /* ---------- globals */
@@ -220,9 +220,9 @@ once a tick, and a particle is deleted once it has gone unrendered for
 MAXIMUM_PARTICLE_UNRENDERED_FRAME_COUNT ticks, the frame index drawn at each
 of the last ones kept here. */
 static real particles_leftover_ticks = 0.f;
-static long particles_update_ticks = 0;
-static long particles_tick_frame_indices[MAXIMUM_PARTICLE_UNRENDERED_FRAME_COUNT + 1];
-static long particles_tick_frame_head = 0;
+static int32_t particles_update_ticks = 0;
+static int32_t particles_tick_frame_indices[MAXIMUM_PARTICLE_UNRENDERED_FRAME_COUNT + 1];
+static int32_t particles_tick_frame_head = 0;
 #endif
 
 /* port: a particle that is not attached to an object moves (and casts its
@@ -252,16 +252,16 @@ for the new one - a fresh spark rather than old smoke, which is fading
 anyway - found in a ring of the particles in the order they were made; the
 first-person weapon's are never the ones let go. Read each frame; how many
 lived is said every 10 s of play. */
-static long particles_limit;
+static int32_t particles_limit;
 /* the fewest particles a network game keeps (the Xbox's own limit) */
 #define PARTICLES_NETWORK_FLOOR 1024
-static long particles_refused;
-static long particles_retired;
-static long particles_made_order[HALO_PORT_MAXIMUM_PARTICLES];
-static long particles_made_oldest, particles_made_count;
+static int32_t particles_refused;
+static int32_t particles_retired;
+static int32_t particles_made_order[HALO_PORT_MAXIMUM_PARTICLES];
+static int32_t particles_made_oldest, particles_made_count;
 /* the particle particles_update is updating, which the effects of its own
 collision may make room for others with: never the one let go */
-static long particles_updating_index = NONE;
+static int32_t particles_updating_index = NONE;
 
 /* (room for one more under the limit: the oldest that is still alive let go) */
 static boolean particles_make_room(
@@ -269,7 +269,7 @@ static boolean particles_make_room(
 {
 	while (particles_made_count > 0)
 	{
-		long particle_index = particles_made_order[particles_made_oldest];
+		int32_t particle_index = particles_made_order[particles_made_oldest];
 		struct particle_datum *particle = datum_try_and_get(particle_data, particle_index);
 
 		particles_made_oldest = (particles_made_oldest + 1) % HALO_PORT_MAXIMUM_PARTICLES;
@@ -288,7 +288,7 @@ static boolean particles_make_room(
 
 /* (the particle made, the newest in the ring: a full ring forgets its oldest) */
 static void particles_made(
-	long particle_index)
+	int32_t particle_index)
 {
 	if (particles_made_count == HALO_PORT_MAXIMUM_PARTICLES)
 	{
@@ -300,7 +300,7 @@ static void particles_made(
 }
 
 static boolean particles_each_frame;
-static long particle_tick_owner[HALO_PORT_MAXIMUM_PARTICLES];
+static int32_t particle_tick_owner[HALO_PORT_MAXIMUM_PARTICLES];
 static real_point3d particle_tick_previous[HALO_PORT_MAXIMUM_PARTICLES];
 static short particle_tick_owed[HALO_PORT_MAXIMUM_PARTICLES];
 
@@ -333,7 +333,7 @@ void particles_initialize_for_new_map(
 	void)
 {
 	extern int config_boolean(const char *name);
-	long slot;
+	int32_t slot;
 
 	data_make_valid(particle_data);
 	particles_each_frame = config_boolean("display.particle_ticks") == 0;
@@ -362,7 +362,7 @@ void particles_dispose(
 }
 
 void particle_delete(
-	long particle_index)
+	int32_t particle_index)
 {
 	datum_delete(particle_data, particle_index);
 
@@ -372,7 +372,7 @@ void particle_delete(
 void particles_stop_on_first_person_weapon(
 	short local_player_index)
 {
-	long particle_index;
+	int32_t particle_index;
 
 	for (particle_index = data_next_index(particle_data, NONE);
 		particle_index != NONE;
@@ -400,7 +400,7 @@ void particles_disconnect_from_structure_bsp(
 void particles_reconnect_to_structure_bsp(
 	void)
 {
-	long particle_index;
+	int32_t particle_index;
 
 	for (particle_index = data_next_index(particle_data, NONE);
 		particle_index != NONE;
@@ -460,7 +460,7 @@ static boolean new_particle_is_visible(
 }
 
 real particle_get_radius(
-	long particle_index)
+	int32_t particle_index)
 {
 	struct particle_datum *particle = particle_get(particle_index);
 	struct particle_definition *definition = particle_definition_get(particle->definition_index);
@@ -481,8 +481,8 @@ boolean valid_real_argb_color(
 
 static void particle_effect_new(
 	struct particle_datum *particle,
-	unsigned long group_tag,
-	long effect_index,
+	uint32_t group_tag,
+	int32_t effect_index,
 	real scale)
 {
 	real_vector3d velocity;
@@ -541,7 +541,7 @@ static void particle_effect_new(
 }
 
 static void particle_die(
-	long particle_index)
+	int32_t particle_index)
 {
 	struct particle_datum *particle = particle_get(particle_index);
 	struct particle_definition *definition = particle_definition_get(particle->definition_index);
@@ -561,7 +561,7 @@ static void particle_die(
 }
 
 static boolean particle_next_sequence(
-	long particle_index)
+	int32_t particle_index)
 {
 	struct particle_datum *particle = particle_get(particle_index);
 	struct particle_definition *definition = particle_definition_get(particle->definition_index);
@@ -627,7 +627,7 @@ static boolean particle_next_sequence(
 }
 
 static boolean particle_next_frame(
-	long particle_index)
+	int32_t particle_index)
 {
 	struct particle_datum *particle = particle_get(particle_index);
 	struct particle_definition *definition = particle_definition_get(particle->definition_index);
@@ -679,7 +679,7 @@ static boolean particle_next_frame(
 }
 
 static boolean particle_update_frame_time(
-	long particle_index,
+	int32_t particle_index,
 	real dt)
 {
 	struct particle_datum *particle = particle_get(particle_index);
@@ -729,7 +729,7 @@ static boolean particle_update_frame_time(
 }
 
 static boolean particle_update_physics(
-	long particle_index,
+	int32_t particle_index,
 	real dt)
 {
 	struct particle_datum *particle = particle_get(particle_index);
@@ -744,7 +744,7 @@ HALO2(		{ extern boolean halo3_mode_active(void); extern int h2_particle_style_m
 		{
 			real_vector3d collision_normal;
 			short collision_material_type;
-			unsigned long collision_flags; HALO2({ void h2_particle_move(void const *, real_vector3d *, real); /* port: a Halo 2 particle's own gravity and drag (h2_particle_draw.c) */ h2_particle_move(definition, &particle->translational_velocity, dt); })
+			uint32_t collision_flags; HALO2({ void h2_particle_move(void const *, real_vector3d *, real); /* port: a Halo 2 particle's own gravity and drag (h2_particle_draw.c) */ h2_particle_move(definition, &particle->translational_velocity, dt); })
 
 			HALO2({ extern boolean halo3_mode_active(void); int h2_particle_style_motion(void const *, float *, float); /* port: a Halo 3 particle's own gravity and drag (a tag made by h2_effects.c alone: h2_particle_styles.c); a Halo 2 one's: h2_particle_move above, once a tick */ if (halo3_mode_active()) h2_particle_style_motion(definition, &particle->translational_velocity.i, dt); })
 
@@ -769,7 +769,7 @@ HALO2(		{ extern boolean halo3_mode_active(void); extern int h2_particle_style_m
 
 			if (TEST_FLAG(collision_flags, _point_physics_collided_with_structure_bit))
 			{
-				long collision_effect_index = definition->collision_effect.index;
+				int32_t collision_effect_index = definition->collision_effect.index;
 
 				if (collision_effect_index != NONE ||
 					definition->collision_material_effects.index)
@@ -922,7 +922,7 @@ void particle_new(
 	struct particle_datum *particle;
 	struct location location;
 	real_point3d position;
-	long particle_index; HALO2(if (__extension__ ({ boolean halo2_mode_active(void); halo2_mode_active(); }) && (data->velocity.i != data->velocity.i || data->velocity.j != data->velocity.j || data->velocity.k != data->velocity.k || data->position.x != data->position.x)) return;)
+	int32_t particle_index; HALO2(if (__extension__ ({ boolean halo2_mode_active(void); halo2_mode_active(); }) && (data->velocity.i != data->velocity.i || data->velocity.j != data->velocity.j || data->velocity.k != data->velocity.k || data->position.x != data->position.x)) return;)
 #ifdef HALO_CONSOLE_COLLISION_CACHES
 	struct point_leaf_cell seed;
 #endif
@@ -1173,7 +1173,7 @@ static real particle_first_frame_time(
 void particles_update(
 	real dt)
 {
-	long particle_index;
+	int32_t particle_index;
 
 	profile_enter(particles_update_section);
 
@@ -1183,18 +1183,18 @@ void particles_update(
 	render_interpolation_particles_due();
 
 	{
-		extern long config_integer(const char *name);
+		extern int32_t config_integer(const char *name);
 		extern int config_boolean(const char *name);
 		extern void platform_log(const char *format, ...);
-		static long counted_frames, counted_alive, counted_most;
+		static int32_t counted_frames, counted_alive, counted_most;
 		static real counted_seconds;
 
 #ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
 		{
 			/* (read again only when the settings change: halo_port_features.h) */
-			extern unsigned long config_changes(void);
-			static unsigned long limit_read_at = (unsigned long)-1;
-			static long limit;
+			extern uint32_t config_changes(void);
+			static uint32_t limit_read_at = (uint32_t)-1;
+			static int32_t limit;
 
 			if (limit_read_at != config_changes())
 			{
@@ -1214,12 +1214,12 @@ void particles_update(
 			(game_connection() == _game_connection_network_client ||
 			game_connection() == _game_connection_network_server))
 		{
-			static long said_for;
+			static int32_t said_for;
 
 			if (said_for != particles_limit)
 			{
 				said_for = particles_limit;
-				platform_log("tuning: display.particle_limit %ld held at %d in a network game (the Xbox's own)",
+				platform_log("tuning: display.particle_limit %d held at %d in a network game (the Xbox's own)",
 					particles_limit, PARTICLES_NETWORK_FLOOR);
 			}
 			particles_limit = PARTICLES_NETWORK_FLOOR;
@@ -1234,8 +1234,8 @@ void particles_update(
 		{
 			/* (read again only when the settings change: a string's
 			lookup each frame on the consoles) */
-			extern unsigned long config_changes(void);
-			static unsigned long plasma_sparks_read_at = (unsigned long)-1;
+			extern uint32_t config_changes(void);
+			static uint32_t plasma_sparks_read_at = (uint32_t)-1;
 
 			if (plasma_sparks_read_at != config_changes())
 			{
@@ -1245,13 +1245,13 @@ void particles_update(
 		}
 		counted_frames++;
 		counted_alive += particle_data->actual_count;
-		counted_most = MAX(counted_most, (long)particle_data->actual_count);
+		counted_most = MAX(counted_most, (int32_t)particle_data->actual_count);
 		counted_seconds += dt;
 		if (counted_seconds >= 10.0f)
 		{
 			if (counted_most > 0)
-				platform_log("particles: %.0f alive on average, %ld the most; past display.particle_limit (%ld), %ld of the "
-					"oldest let go for new ones, %ld not made", (double)counted_alive / counted_frames, counted_most,
+				platform_log("particles: %.0f alive on average, %d the most; past display.particle_limit (%d), %d of the "
+					"oldest let go for new ones, %d not made", (double)counted_alive / counted_frames, counted_most,
 					particles_limit, particles_retired, particles_refused);
 			counted_frames = counted_alive = counted_most = 0;
 			particles_refused = particles_retired = 0;
@@ -1261,13 +1261,13 @@ void particles_update(
 
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 	{
-		long tick;
+		int32_t tick;
 
 		particles_leftover_ticks += dt * TICKS_PER_SECOND;
-		particles_update_ticks = (long)particles_leftover_ticks;
+		particles_update_ticks = (int32_t)particles_leftover_ticks;
 		particles_leftover_ticks -= (real)particles_update_ticks;
 		for (tick = 0;
-			tick < MIN(particles_update_ticks, (long)NUMBEROF(particles_tick_frame_indices));
+			tick < MIN(particles_update_ticks, (int32_t)NUMBEROF(particles_tick_frame_indices));
 			tick++)
 		{
 			particles_tick_frame_head =
@@ -1318,7 +1318,7 @@ void particles_update(
 					/* the Xbox runs at the game's 30 Hz; the tick mode's tables are left out to save its memory */
 					particle_update_physics(particle_index, dt);
 #else
-					long slot = particle_index & 0xFFFF;
+					int32_t slot = particle_index & 0xFFFF;
 
 					if (particles_each_frame || particle->object_index != NONE ||
 						slot >= HALO_PORT_MAXIMUM_PARTICLES)
@@ -1332,11 +1332,11 @@ void particles_update(
 						/* (drawn since the tick before this frame's: the frame index
 						drawn at that tick, particles_tick_frame_indices, past the
 						ticks this frame has recorded) */
-						long seen_since = particles_tick_frame_indices[
+						int32_t seen_since = particles_tick_frame_indices[
 							(particles_tick_frame_head + NUMBEROF(particles_tick_frame_indices) -
-								MIN(particles_update_ticks, (long)NUMBEROF(particles_tick_frame_indices) - 1)) %
+								MIN(particles_update_ticks, (int32_t)NUMBEROF(particles_tick_frame_indices) - 1)) %
 							NUMBEROF(particles_tick_frame_indices)];
-						long ticks = particles_update_ticks;
+						int32_t ticks = particles_update_ticks;
 
 						if (particle_tick_owner[slot] == particle_index)
 							ticks += particle_tick_owed[slot];
@@ -1355,7 +1355,7 @@ void particles_update(
 						}
 					}
 #endif
-					HALO2({ void h2_particle_shed(long, real); /* port: a Halo 2 particle's attached particle system (h2_particle_draw.c) */ if (!was_new) h2_particle_shed(particle_index, dt); })
+					HALO2({ void h2_particle_shed(int32_t, real); /* port: a Halo 2 particle's attached particle system (h2_particle_draw.c) */ if (!was_new) h2_particle_shed(particle_index, dt); })
 				}
 			}
 		}
@@ -1370,12 +1370,12 @@ void particles_update(
 /* port: where a particle not attached to an object is drawn: between the
 positions of its last two ticks, by the time into the tick (particles_update) */
 void particle_render_position(
-	long particle_index,
+	int32_t particle_index,
 	real_point3d *position)
 {
 	struct particle_datum *particle = particle_get(particle_index);
 #ifndef HALO_XBOX_CONSOLE
-	long slot = particle_index & 0xFFFF;
+	int32_t slot = particle_index & 0xFFFF;
 #endif
 
 	*position = particle->position;

@@ -17,6 +17,7 @@ dependency but the C library.
 
 #ifndef __HOST_EVIDENCE_H
 #define __HOST_EVIDENCE_H
+#include <stdint.h>
 
 #include <stddef.h>
 
@@ -57,16 +58,16 @@ enum
 
 /* one refusal of a kind, of the machine at an index (anything out of range
 is ignored) */
-void host_evidence_note(long machine_index, enum host_evidence_kind kind);
+void host_evidence_note(int32_t machine_index, enum host_evidence_kind kind);
 
 /* a machine's counts back to zero (a new machine at its index); every
 machine's (a new game) */
-void host_evidence_reset_machine(long machine_index);
+void host_evidence_reset_machine(int32_t machine_index);
 void host_evidence_reset(void);
 
 /* a machine's count of a kind, and of every kind */
-unsigned long host_evidence_count(long machine_index, enum host_evidence_kind kind);
-unsigned long host_evidence_total(long machine_index);
+uint32_t host_evidence_count(int32_t machine_index, enum host_evidence_kind kind);
+uint32_t host_evidence_total(int32_t machine_index);
 
 /* a kind's name as the commands and the control API show it ("movement",
 "vehicle", "hit_report", "clock", "line_of_sight", "malformed",

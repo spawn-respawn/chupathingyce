@@ -49,7 +49,7 @@ Halo's death camera. director_desired_perspective asks this for drawing and
 for aiming alike (director_camera_deterministic), so both agree. */
 
 boolean stubbs_player_camera_following(
-	long unit_index,
+	int32_t unit_index,
 	short *perspective)
 {
 	struct unit_datum *unit;
@@ -139,8 +139,8 @@ static struct
 /* the units whose melee block names the combo's blows' damage */
 static struct stubbs_melee_definition
 {
-	long definition_index;
-	long damage_indices[NUMBER_OF_STUBBS_MELEE_BLOWS];
+	int32_t definition_index;
+	int32_t damage_indices[NUMBER_OF_STUBBS_MELEE_BLOWS];
 } stubbs_melee_definitions[MAXIMUM_STUBBS_MELEE_DEFINITIONS];
 static short stubbs_melee_definition_count;
 
@@ -149,9 +149,9 @@ whether the button was down last tick and whether it was pressed again
 once the blow landed (the next blow to follow) */
 static struct stubbs_melee_player
 {
-	long unit_index;
+	int32_t unit_index;
 	short blow;
-	long end_time;
+	int32_t end_time;
 	boolean pressed;
 	boolean queued;
 } stubbs_melee_players[MAXIMUM_STUBBS_MELEE_PLAYERS];
@@ -160,15 +160,15 @@ void stubbs_player_note_unit_definition(
 	void const *tag_instance,
 	void const *definition,
 	void const *tag_cache,
-	unsigned long tag_data_size)
+	uint32_t tag_data_size)
 {
 	unsigned char const *instance = tag_instance;
 	unsigned char const *unit = definition;
 	unsigned char const *base = tag_cache;
 	struct stubbs_melee_definition *noted;
-	long count = content_s32(unit + STUBBS_UNIT_MELEE_BLOCK_OFFSET);
-	unsigned long address = (unsigned long)content_s32(unit + STUBBS_UNIT_MELEE_BLOCK_OFFSET + 4);
-	unsigned long offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
+	int32_t count = content_s32(unit + STUBBS_UNIT_MELEE_BLOCK_OFFSET);
+	uint32_t address = (uint32_t)content_s32(unit + STUBBS_UNIT_MELEE_BLOCK_OFFSET + 4);
+	uint32_t offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
 	short blow;
 
 	/* (only a unit with every blow: Stubbs; the civilians have one) */
@@ -179,7 +179,7 @@ void stubbs_player_note_unit_definition(
 		return;
 	}
 	if (address < STUBBS_XBOX_TAG_CACHE_BASE || offset > tag_data_size ||
-		(unsigned long)count * STUBBS_UNIT_MELEE_ELEMENT_SIZE > tag_data_size - offset)
+		(uint32_t)count * STUBBS_UNIT_MELEE_ELEMENT_SIZE > tag_data_size - offset)
 	{
 		return;
 	}
@@ -190,7 +190,7 @@ void stubbs_player_note_unit_definition(
 		unsigned char const *reference = base + offset +
 			stubbs_melee_blows[blow].element * STUBBS_UNIT_MELEE_ELEMENT_SIZE + STUBBS_UNIT_MELEE_DAMAGE_OFFSET;
 
-		noted->damage_indices[blow] = (unsigned long)content_s32(reference) == 'jpt!' ?
+		noted->damage_indices[blow] = (uint32_t)content_s32(reference) == 'jpt!' ?
 			content_s32(reference + 0x0C) : NONE;
 	}
 }
@@ -198,7 +198,7 @@ void stubbs_player_note_unit_definition(
 static struct stubbs_melee_player *stubbs_melee_player_get(
 	struct unit_datum const *unit)
 {
-	long index;
+	int32_t index;
 
 	if (unit->unit.player_index == NONE)
 		return NULL;
@@ -233,7 +233,7 @@ static short stubbs_melee_blow_animation(
 }
 
 boolean stubbs_player_melee_begin(
-	long biped_index,
+	int32_t biped_index,
 	short *ticks,
 	short *attack_tick)
 {
@@ -300,15 +300,15 @@ boolean stubbs_player_melee_begin(
 		if (!reported[blow])
 		{
 			reported[blow] = TRUE;
-			stubbs_mode_log("the player's blow %d: %d ticks, the blow at %d, damage effect %08lX", blow + 1,
-				frame_count, key_frame, (unsigned long)stubbs_player_melee_damage(biped_index));
+			stubbs_mode_log("the player's blow %d: %d ticks, the blow at %d, damage effect %08X", blow + 1,
+				frame_count, key_frame, (uint32_t)stubbs_player_melee_damage(biped_index));
 		}
 	}
 	return TRUE;
 }
 
 void stubbs_player_melee_during_blow(
-	long biped_index,
+	int32_t biped_index,
 	boolean pressed,
 	boolean landed)
 {
@@ -324,7 +324,7 @@ void stubbs_player_melee_during_blow(
 }
 
 boolean stubbs_player_melee_queued(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct unit_datum *unit = unit_try_and_get(biped_index);
 	struct stubbs_melee_player *player = unit ? stubbs_melee_player_get(unit) : NULL;
@@ -337,8 +337,8 @@ boolean stubbs_player_melee_queued(
 	return queued;
 }
 
-long stubbs_player_melee_damage(
-	long unit_index)
+int32_t stubbs_player_melee_damage(
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct stubbs_melee_player const *player = unit ? stubbs_melee_player_get(unit) : NULL;
@@ -370,7 +370,7 @@ unit without one (the hand, a possessed body) walks. Crouching itself is
 his sprint button too, so a Stubbs player never crouches. */
 
 boolean stubbs_player_sprint(
-	long biped_index,
+	int32_t biped_index,
 	short *state_desired)
 {
 	struct unit_datum *unit = unit_try_and_get(biped_index);
@@ -408,7 +408,7 @@ boolean stubbs_player_sprint(
 }
 
 boolean stubbs_player_never_crouches(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct unit_datum *unit = unit_try_and_get(biped_index);
 
@@ -547,7 +547,7 @@ in the game state, Stubbs mode only, so a saved game loaded in the middle
 of a level names the attacks its scripts had shown by then */
 struct stubbs_player_hud_state
 {
-	unsigned long special_attacks_shown;
+	uint32_t special_attacks_shown;
 };
 typedef char stubbs_player_hud_state_size_assert[!(sizeof(struct stubbs_player_hud_state) & 3) ? 1 : -1];
 
@@ -556,15 +556,15 @@ static struct stubbs_player_hud_state *stubbs_hud_state = &stubbs_hud_state_outs
 
 void stubbs_player_hud_draw(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	rectangle2d window = render.camera.window_bounds;
 	real width = (real)(window.x1 - window.x0);
 	real height = (real)(window.y1 - window.y0);
 	real scale, x0, y0, bar_width, bar_height, border, health, hurt;
-	long font_index;
-	long script_flags;
+	int32_t font_index;
+	int32_t script_flags;
 
 	/* (not while a script holds the camera, as Halo's own HUD) */
 	{
@@ -628,7 +628,7 @@ void stubbs_player_hud_draw(
 		named, with how many the body has left; one he has none of is dim) */
 		{
 			static char const *const names[] = { "GAS", "GRENADE", "HAND", "HEAD" };
-			long origin_unit_index = unit->unit.player_index != NONE ?
+			int32_t origin_unit_index = unit->unit.player_index != NONE ?
 				stubbs_engine_player_origin_unit(unit->unit.player_index) : unit_index;
 			short index;
 			real x = x0;

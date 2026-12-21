@@ -120,9 +120,9 @@ static BOOL kind_compressed(unsigned char kind)
 
 /* ---------- geometry of a texture in memory */
 
-static unsigned long floor_log2(unsigned long value)
+static uint32_t floor_log2(uint32_t value)
 {
-	unsigned long result = 0;
+	uint32_t result = 0;
 
 	while (value > 1)
 	{
@@ -132,9 +132,9 @@ static unsigned long floor_log2(unsigned long value)
 	return result;
 }
 
-static unsigned long level_dimension(unsigned long base, unsigned long level)
+static uint32_t level_dimension(uint32_t base, uint32_t level)
 {
-	unsigned long value = base >> level;
+	uint32_t value = base >> level;
 
 	return value ? value : 1;
 }
@@ -145,7 +145,7 @@ static void texture_not_drawn(const char *why, const struct xgpu_texture_descrip
 {
 	char detail[96];
 
-	snprintf(detail, sizeof(detail), "%lux%lux%lu, %lu level(s)", description->width, description->height,
+	snprintf(detail, sizeof(detail), "%ux%ux%u, %u level(s)", description->width, description->height,
 		description->depth, description->levels);
 	METAL_REPORT(METAL_REPORT_INVALID_RESOURCE, why, 0, description->format, "not drawn", detail);
 }
@@ -183,12 +183,12 @@ void xgpu_texture_describe(DWORD format_word, DWORD size_word, struct xgpu_textu
 		description->depth = 1;
 }
 
-static unsigned long level_bytes(const struct xgpu_texture_description *description, unsigned long level)
+static uint32_t level_bytes(const struct xgpu_texture_description *description, uint32_t level)
 {
 	struct format_information information = format_information(description->format);
-	unsigned long width = level_dimension(description->width, level);
-	unsigned long height = level_dimension(description->height, level);
-	unsigned long depth = level_dimension(description->depth, level);
+	uint32_t width = level_dimension(description->width, level);
+	uint32_t height = level_dimension(description->height, level);
+	uint32_t depth = level_dimension(description->depth, level);
 
 	if (description->compressed)
 		return ((width + 3) / 4) * ((height + 3) / 4) * information.bytes * depth;
@@ -197,22 +197,22 @@ static unsigned long level_bytes(const struct xgpu_texture_description *descript
 	return width * height * depth * information.bytes;
 }
 
-unsigned long xgpu_texture_level_offset(const struct xgpu_texture_description *description, unsigned long level)
+uint32_t xgpu_texture_level_offset(const struct xgpu_texture_description *description, uint32_t level)
 {
-	unsigned long offset = 0;
-	unsigned long index;
+	uint32_t offset = 0;
+	uint32_t index;
 
 	for (index = 0; index < level && index < description->levels; index++)
 		offset += level_bytes(description, index);
 	return offset;
 }
 
-unsigned long xgpu_texture_face_size(const struct xgpu_texture_description *description)
+uint32_t xgpu_texture_face_size(const struct xgpu_texture_description *description)
 {
-	unsigned long size = xgpu_texture_level_offset(description, description->levels);
+	uint32_t size = xgpu_texture_level_offset(description, description->levels);
 
 	if (description->cube_map)
-		size = (size + D3DTEXTURE_CUBEFACE_ALIGNMENT - 1) & ~(unsigned long)(D3DTEXTURE_CUBEFACE_ALIGNMENT - 1);
+		size = (size + D3DTEXTURE_CUBEFACE_ALIGNMENT - 1) & ~(uint32_t)(D3DTEXTURE_CUBEFACE_ALIGNMENT - 1);
 	return size;
 }
 
@@ -225,7 +225,7 @@ static BOOL texture_size_supported(const struct xgpu_texture_description *descri
 	return description->width <= 4096 && description->height <= 4096;
 }
 
-unsigned long xgpu_texture_level_pitch(const struct xgpu_texture_description *description, unsigned long level)
+uint32_t xgpu_texture_level_pitch(const struct xgpu_texture_description *description, uint32_t level)
 {
 	struct format_information information = format_information(description->format);
 
@@ -238,8 +238,8 @@ unsigned long xgpu_texture_level_pitch(const struct xgpu_texture_description *de
 
 /* Decode the one level the texture cache has mapped. Halo PC rows are
 tight even when a guest Size word limits the level's mapped bytes. */
-static BOOL decode_level(const struct xgpu_texture_description *description, unsigned long level,
-	const unsigned char *source, const D3DCOLOR *palette, unsigned long *destination)
+static BOOL decode_level(const struct xgpu_texture_description *description, uint32_t level,
+	const unsigned char *source, const D3DCOLOR *palette, uint32_t *destination)
 {
 	const struct format_information information = format_information(description->format);
 	const BOOL linear = description->linear || description->pc_layout;
@@ -259,8 +259,8 @@ static BOOL decode_level(const struct xgpu_texture_description *description, uns
 		palette ? 256 * sizeof(*palette) : 0, destination, destination_bytes);
 }
 
-static void compressed_decode_level(unsigned char kind, const unsigned char *source, unsigned long width,
-	unsigned long height, unsigned long depth, unsigned long *destination)
+static void compressed_decode_level(unsigned char kind, const unsigned char *source, uint32_t width,
+	uint32_t height, uint32_t depth, uint32_t *destination)
 {
 	enum chupa_bc_format format = kind == _texel_bc7 ? CHUPA_BC7 :
 		kind == _texel_dxt1 ? CHUPA_BC1 : kind == _texel_dxt3 ? CHUPA_BC2 : CHUPA_BC3;
@@ -274,10 +274,10 @@ static void compressed_decode_level(unsigned char kind, const unsigned char *sou
 back through gpu_texture_read (on ES, uncompressed textures only) */
 static void texture_dump(gpu_texture texture, uint32_t type, const struct xgpu_texture_description *description)
 {
-	static unsigned long dump_index = 0;
+	static uint32_t dump_index = 0;
 	const char *directory = *config_string("debug.texture_dump_directory") ?
 		config_string("debug.texture_dump_directory") : NULL;
-	unsigned long width = description->width, height = description->height;
+	uint32_t width = description->width, height = description->height;
 	unsigned char header[18];
 	unsigned char *pixels;
 	char path[512];
@@ -293,7 +293,7 @@ static void texture_dump(gpu_texture texture, uint32_t type, const struct xgpu_t
 		free(pixels);
 		return;
 	}
-	snprintf(path, sizeof(path), "%s/tex%05lu_fmt%02x_%lux%lu.tga", directory, dump_index++,
+	snprintf(path, sizeof(path), "%s/tex%05u_fmt%02x_%ux%u.tga", directory, dump_index++,
 		(unsigned)description->format, width, height);
 	file = fopen(path, "wb");
 	if (file)
@@ -334,16 +334,16 @@ static const unsigned char custom_edition_channel_sources[NUMBER_OF_CUSTOM_EDITI
 
 /* moves each texel's channels to where the game samples them (port: in place
 of upstream's GL_TEXTURE_SWIZZLE_*); texels are 32-bit ARGB words */
-static void channels_reorder(unsigned long *texels, unsigned long count, unsigned char channel_order)
+static void channels_reorder(uint32_t *texels, uint32_t count, unsigned char channel_order)
 {
 	const unsigned char *sources = custom_edition_channel_sources[channel_order];
 	/* each channel's shift in an ARGB word, by red, green, blue, alpha */
 	static const unsigned char shifts[4] = { 16, 8, 0, 24 };
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++)
 	{
-		unsigned long texel = texels[index], reordered = 0, channel;
+		uint32_t texel = texels[index], reordered = 0, channel;
 
 		for (channel = 0; channel < 4; channel++)
 			reordered |= ((texel >> shifts[sources[channel]]) & 0xff) << shifts[channel];
@@ -357,13 +357,13 @@ static BOOL upload(gpu_texture texture, uint32_t type, const struct xgpu_texture
 	const unsigned char *base, const D3DCOLOR *palette, BOOL decode, unsigned char channel_order)
 {
 	struct format_information information = format_information(description->format);
-	unsigned long face_count = description->cube_map ? 6 : 1;
-	unsigned long face_size = xgpu_texture_face_size(description);
-	unsigned long largest = description->width * description->height * description->depth;
+	uint32_t face_count = description->cube_map ? 6 : 1;
+	uint32_t face_size = xgpu_texture_face_size(description);
+	uint32_t largest = description->width * description->height * description->depth;
 	BOOL decode_compressed = description->compressed && decode;
-	unsigned long *converted = description->compressed && !decode_compressed ? NULL :
-		malloc(largest * sizeof(unsigned long));
-	unsigned long face, level;
+	uint32_t *converted = description->compressed && !decode_compressed ? NULL :
+		malloc(largest * sizeof(uint32_t));
+	uint32_t face, level;
 
 	if (!converted && !(description->compressed && !decode_compressed))
 	{
@@ -375,9 +375,9 @@ static BOOL upload(gpu_texture texture, uint32_t type, const struct xgpu_texture
 		for (level = 0; level < description->levels; level++)
 		{
 			const unsigned char *source = base + face * face_size + xgpu_texture_level_offset(description, level);
-			unsigned long width = level_dimension(description->width, level);
-			unsigned long height = level_dimension(description->height, level);
-			unsigned long depth = level_dimension(description->depth, level);
+			uint32_t width = level_dimension(description->width, level);
+			uint32_t height = level_dimension(description->height, level);
+			uint32_t depth = level_dimension(description->depth, level);
 
 			/* (Halo PC's cube map: its levels one after another, each the six
 			faces', the second and third swapped) */
@@ -415,11 +415,11 @@ BOOL xgpu_mcc_native_bc7(void)
 }
 
 gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_texture_description *description,
-	const void *pixels, unsigned long bytes, const D3DCOLOR *palette)
+	const void *pixels, uint32_t bytes, const D3DCOLOR *palette)
 {
-	const unsigned long faces = description->cube_map ? 6 : 1;
-	const unsigned long face_bytes = xgpu_texture_face_size(description);
-	const unsigned long limit = device_capabilities.max_texture_size;
+	const uint32_t faces = description->cube_map ? 6 : 1;
+	const uint32_t face_bytes = xgpu_texture_face_size(description);
+	const uint32_t limit = device_capabilities.max_texture_size;
 	const struct format_information info = format_information(description->format);
 	if (!pixels || !face_bytes || face_bytes > bytes / faces ||
 		description->width > limit || description->height > limit ||
@@ -448,15 +448,15 @@ int xgpu_texture_mean_alpha(const DWORD *resource, float *alpha)
 	struct xgpu_texture_description description;
 	struct format_information information;
 	const unsigned char *source;
-	unsigned long *texels, count, index, sum = 0;
+	uint32_t *texels, count, index, sum = 0;
 
 	if (!resource || !resource[1])
 		return 0;
-	unsigned long bytes = 0;
+	uint32_t bytes = 0;
 	BOOL immutable = FALSE;
 #if defined(HALO_MACOS_METAL_EXPERIMENTAL) && HALO_MCC
 	const void *pixels;
-	long hud_asset;
+	int32_t hud_asset;
 	immutable = xgpu_mcc_texture_source(resource, &description, &pixels, &bytes, &hud_asset);
 	if (immutable)
 		source = pixels;
@@ -474,7 +474,7 @@ int xgpu_texture_mean_alpha(const DWORD *resource, float *alpha)
 	if (immutable && level_bytes(&description, 0) > bytes)
 		return 0;
 	/* (whole 4x4 blocks) */
-	texels = malloc(((description.width + 3) & ~3ul) * ((description.height + 3) & ~3ul) * sizeof(unsigned long));
+	texels = malloc(((description.width + 3) & ~3ul) * ((description.height + 3) & ~3ul) * sizeof(uint32_t));
 	if (!texels)
 		return 0;
 	if (description.compressed)
@@ -497,25 +497,25 @@ struct texture_entry
 {
 	struct texture_entry *next;
 	DWORD data, format_word, size_word;
-	unsigned long palette_hash;
+	uint32_t palette_hash;
 	gpu_texture texture;
 	uint32_t type;
 	struct xgpu_texture_description description;
-	unsigned long address, size;
-	unsigned long generation;
-	unsigned long last_used_frame;
+	uint32_t address, size;
+	uint32_t generation;
+	uint32_t last_used_frame;
 	uint64_t resident_bytes;
 	/* the high-res HUD texture drawn in its place (hud_hires.h), or -1 */
-	long override;
-	unsigned long override_settings;
+	int32_t override;
+	uint32_t override_settings;
 	/* debug.texture_override_directory's texture drawn in its place, or 0,
 	and its level count (texture_override.h) */
 	gpu_texture texture_override;
-	unsigned long texture_override_levels;
+	uint32_t texture_override_levels;
 	/* the newest generation of its pages (memory_watch_generation) as of the
 	memory watch serial read before it was found: the same while no watched
 	page has been written since (0: never found) */
-	unsigned long watched_serial, watched_generation;
+	uint32_t watched_serial, watched_generation;
 	/* texture holds BGRA8 although the texels are DXT: the device has no
 	S3TC, or the texels were once in a Custom Edition channel order */
 	BOOL decoded;
@@ -537,11 +537,11 @@ static struct
 {
 	DWORD data, format_word, size_word;
 	struct texture_entry *entry;
-	unsigned long watch_serial;
-	unsigned long drop_serial;
+	uint32_t watch_serial;
+	uint32_t drop_serial;
 } recent_textures[RECENT_TEXTURE_COUNT];
-static unsigned long texture_drop_serial = 1;
-static unsigned long texture_frame = 0;
+static uint32_t texture_drop_serial = 1;
+static uint32_t texture_frame = 0;
 
 /* Per-stage entry identities, not resolved texture handles. Only non-P8
 entries qualify: palettes still take the full content-hash path each draw.
@@ -551,7 +551,7 @@ static struct texture_stage_lookup
 {
 	DWORD data, format_word, size_word;
 	struct texture_entry *entry;
-	unsigned long watch_serial, drop_serial;
+	uint32_t watch_serial, drop_serial;
 } texture_stage_lookups[GPU_STAGE_COUNT];
 
 static struct texture_entry *texture_stage_find(int stage, DWORD data, DWORD format_word, DWORD size_word)
@@ -567,7 +567,7 @@ static struct texture_entry *texture_stage_find(int stage, DWORD data, DWORD for
 	return lookup->entry;
 }
 
-static void texture_stage_remember(int stage, struct texture_entry *entry, unsigned long watch_serial)
+static void texture_stage_remember(int stage, struct texture_entry *entry, uint32_t watch_serial)
 {
 	struct texture_stage_lookup *lookup;
 
@@ -585,14 +585,14 @@ static void texture_stage_remember(int stage, struct texture_entry *entry, unsig
 /* Conservatively charge BGRA8 storage, including mip levels, even when BC
    compression uses less. Render targets and embedded HUD art are separate. */
 static uint64_t texture_resident_bytes;
-static unsigned long texture_entry_count;
+static uint32_t texture_entry_count;
 #define TEXTURE_ENTRY_LIMIT 16384
 
 static BOOL texture_cache_room(uint64_t needed)
 {
-	long megabytes = config_integer("graphics.texture_cache_mb");
+	int32_t megabytes = config_integer("graphics.texture_cache_mb");
 	uint64_t limit;
-	unsigned long attempt;
+	uint32_t attempt;
 	if (megabytes < 16) megabytes = 16;
 	if (megabytes > 4096) megabytes = 4096;
 	limit = (uint64_t)megabytes * 1024 * 1024;
@@ -600,7 +600,7 @@ static BOOL texture_cache_room(uint64_t needed)
 	for (attempt = 0; attempt < 64; attempt++)
 	{
 		struct texture_entry **oldest = NULL;
-		unsigned long bucket;
+		uint32_t bucket;
 		if (texture_resident_bytes <= limit - needed && texture_entry_count < TEXTURE_ENTRY_LIMIT)
 			return TRUE;
 		for (bucket = 0; bucket < TEXTURE_BUCKET_COUNT; bucket++)
@@ -627,19 +627,19 @@ static BOOL texture_cache_room(uint64_t needed)
 
 /* (every bit of the three mixed into the top ones: textures are aligned,
 and few sizes and formats are common) */
-static unsigned long bucket_index(DWORD data, DWORD format_word, DWORD size_word)
+static uint32_t bucket_index(DWORD data, DWORD format_word, DWORD size_word)
 {
-	unsigned long hash = (unsigned long)data * 2654435761UL ^ (unsigned long)format_word * 2246822519UL ^
-		(unsigned long)size_word * 3266489917UL;
+	uint32_t hash = (uint32_t)data * 2654435761UL ^ (uint32_t)format_word * 2246822519UL ^
+		(uint32_t)size_word * 3266489917UL;
 
 	return ((hash & 0xffffffffUL) >> 20) % TEXTURE_BUCKET_COUNT;
 }
 
 /* palettized textures are cached per palette contents: the game rewrites
 palettes freely, and often cycles a texture through a few of them */
-static unsigned long palette_hash(const D3DCOLOR *palette)
+static uint32_t palette_hash(const D3DCOLOR *palette)
 {
-	unsigned long hash = 2166136261UL, index;
+	uint32_t hash = 2166136261UL, index;
 
 	if (!palette)
 		return 0;
@@ -656,17 +656,17 @@ extern D3DCOLOR global_vector_palette[256];
 struct texture_override_result
 {
 	uint64_t hash;
-	unsigned long width, height;
+	uint32_t width, height;
 	gpu_texture texture; /* 0: no file, or one that can't stand for this texture */
-	unsigned long levels;
+	uint32_t levels;
 };
 
 static struct texture_override_result *texture_override_results;
-static unsigned long texture_override_result_count, texture_override_result_capacity;
+static uint32_t texture_override_result_count, texture_override_result_capacity;
 
 /* the texture in directory/<hash>.rgba for a texture of this size, or 0 */
-static gpu_texture texture_override_load(const char *directory, uint64_t hash, unsigned long width,
-	unsigned long height, unsigned long *levels)
+static gpu_texture texture_override_load(const char *directory, uint64_t hash, uint32_t width,
+	uint32_t height, uint32_t *levels)
 {
 	struct texture_override_layout layout;
 	struct gpu_texture_description description = { 0 };
@@ -675,7 +675,7 @@ static gpu_texture texture_override_load(const char *directory, uint64_t hash, u
 	const char *problem;
 	gpu_texture texture;
 	FILE *file;
-	long size;
+	int32_t size;
 	uint32_t level;
 
 	snprintf(path, sizeof(path), "%s/%016llx.rgba", directory, (unsigned long long)hash);
@@ -716,7 +716,7 @@ static gpu_texture texture_override_load(const char *directory, uint64_t hash, u
 	}
 	free(bytes);
 	*levels = layout.levels;
-	platform_log("texture override %016llx: %ux%u, %u levels, in place of %lux%lu", (unsigned long long)hash,
+	platform_log("texture override %016llx: %ux%u, %u levels, in place of %ux%u", (unsigned long long)hash,
 		layout.width, layout.height, layout.levels, width, height);
 	return texture;
 }
@@ -724,11 +724,11 @@ static gpu_texture texture_override_load(const char *directory, uint64_t hash, u
 /* the override for a texture with these level 0 bytes and this size: read
 once, and remembered whether or not there is one, so that the game's texture
 cache loading the bitmap again doesn't read the file again */
-static gpu_texture texture_override_find(const char *directory, uint64_t hash, unsigned long width,
-	unsigned long height, unsigned long *levels)
+static gpu_texture texture_override_find(const char *directory, uint64_t hash, uint32_t width,
+	uint32_t height, uint32_t *levels)
 {
 	struct texture_override_result *result;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < texture_override_result_count; index++)
 	{
@@ -774,10 +774,10 @@ textures only: not linear ones, and P8 ones only with the bump maps' palette */
 static void texture_override_apply(struct texture_entry *entry, const D3DCOLOR *palette)
 {
 	static int logging = -1;
-	static unsigned long vector_palette_hash;
+	static uint32_t vector_palette_hash;
 	const char *directory = config_string("debug.texture_override_directory");
 	const struct xgpu_texture_description *description = &entry->description;
-	unsigned long level0_size;
+	uint32_t level0_size;
 	uint64_t hash;
 
 	if (!texture_upscale_state_enabled(&texture_upscale))
@@ -800,8 +800,8 @@ static void texture_override_apply(struct texture_entry *entry, const D3DCOLOR *
 		entry->texture_override = texture_override_find(directory, hash, description->width, description->height,
 			&entry->texture_override_levels);
 	if (logging)
-		platform_log("texture override %016llx at %08lx fmt %02lx %lux%lu: %s", (unsigned long long)hash,
-			(unsigned long)entry->data, (unsigned long)description->format, description->width, description->height,
+		platform_log("texture override %016llx at %08x fmt %02x %ux%u: %s", (unsigned long long)hash,
+			(uint32_t)entry->data, (uint32_t)description->format, description->width, description->height,
 			entry->texture_override ? "applied" : "none");
 }
 
@@ -870,16 +870,16 @@ static gpu_texture texture_get(const DWORD *resource, const D3DCOLOR *palette, u
 	DWORD data = resource[1], format_word = resource[3], size_word = resource[4];
 	struct texture_entry **bucket;
 	struct texture_entry *entry = NULL;
-	unsigned long generation;
+	uint32_t generation;
 	BOOL palettized = ((format_word & D3DFORMAT_FORMAT_MASK) >> D3DFORMAT_FORMAT_SHIFT) == 0x0b;
-	unsigned long hash = palettized ? palette_hash(palette) : 0;
+	uint32_t hash = palettized ? palette_hash(palette) : 0;
 
 	struct texture_entry *oldest_variant = NULL;
-	unsigned long variant_count = 0;
+	uint32_t variant_count = 0;
 	static int no_cache = -1;
-	unsigned long recent;
-	unsigned long watch_serial = memory_watch_serial();
-	unsigned long override_settings = hud_hires_settings();
+	uint32_t recent;
+	uint32_t watch_serial = memory_watch_serial();
+	uint32_t override_settings = hud_hires_settings();
 
 	if (!palettized)
 		entry = texture_stage_find(stage, data, format_word, size_word);
@@ -955,7 +955,7 @@ static gpu_texture texture_get(const DWORD *resource, const D3DCOLOR *palette, u
 		xgpu_texture_describe(format_word, size_word, &entry->description);
 		entry->type = entry->description.cube_map ? GPU_TEXTURE_CUBE :
 			entry->description.depth > 1 ? GPU_TEXTURE_3D : GPU_TEXTURE_2D;
-		entry->address = (unsigned long)XBOX_ADDRESS(PLATFORM_PHYSICAL_TO_VIRTUAL(data));
+		entry->address = (uint32_t)XBOX_ADDRESS(PLATFORM_PHYSICAL_TO_VIRTUAL(data));
 		/* (a size beyond D3DDevice_GetDeviceCaps' is never uploaded: its
 		byte counts would not fit in 32 bits) */
 		entry->size = texture_size_supported(&entry->description) ?
@@ -1014,7 +1014,7 @@ static gpu_texture texture_get(const DWORD *resource, const D3DCOLOR *palette, u
 	BOOL content_changed = !entry->generation || generation > entry->generation || no_cache;
 	if (content_changed || entry->override_settings != override_settings)
 	{
-		long previous_override = entry->override;
+		int32_t previous_override = entry->override;
 
 		/* (whose layout and channels, as the bitmap now here is laid out) */
 		entry->description.pc_layout = (resource[0] & D3DCOMMON_PORT_PC_LAYOUT) != 0;
@@ -1033,7 +1033,7 @@ static gpu_texture texture_get(const DWORD *resource, const D3DCOLOR *palette, u
 			entry->texture_override = 0;
 		if (entry->size && !palettized && !entry->description.cube_map && entry->description.depth == 1)
 		{
-			unsigned long levels;
+			uint32_t levels;
 
 			entry->override = hud_hires_override_find(entry->address, entry->description.width,
 				entry->description.height, entry->description.levels > 1 ?
@@ -1075,15 +1075,15 @@ static gpu_texture texture_get(const DWORD *resource, const D3DCOLOR *palette, u
 			if (config_boolean("debug.texture_log"))
 			{
 				const unsigned char *bytes = xbox_pointer(entry->address);
-				unsigned long index, ones = 0, zeros = 0;
+				uint32_t index, ones = 0, zeros = 0;
 
 				for (index = 0; index < entry->size; index++)
 				{
 					ones += bytes[index] == 0xff;
 					zeros += bytes[index] == 0;
 				}
-				platform_log("texture upload %08lx fmt %02lx %lux%lu size %lu gen %lu ff %lu%% 00 %lu%%",
-					(unsigned long)data, (unsigned long)entry->description.format, entry->description.width,
+				platform_log("texture upload %08x fmt %02x %ux%u size %u gen %u ff %u%% 00 %u%%",
+					(uint32_t)data, (uint32_t)entry->description.format, entry->description.width,
 					entry->description.height, entry->size, entry->generation,
 					ones * 100 / entry->size, zeros * 100 / entry->size);
 			}
@@ -1120,7 +1120,7 @@ gpu_texture xgpu_texture_stage_get(unsigned stage, const DWORD *resource, const 
 
 void xgpu_texture_cache_begin_frame(void)
 {
-	unsigned long index;
+	uint32_t index;
 
 	texture_frame++;
 	if (texture_frame % 600)

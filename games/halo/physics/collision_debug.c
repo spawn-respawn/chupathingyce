@@ -103,7 +103,7 @@ enum collision_surface_flags
 
 extern boolean collision_debug;
 extern boolean collision_debug_features;
-extern unsigned long collision_debug_flags;
+extern uint32_t collision_debug_flags;
 extern real_point3d collision_debug_phantom_bsp_point;
 extern boolean collision_debug_spray;
 
@@ -142,11 +142,11 @@ boolean collision_debug_flag_structure = TRUE;
 boolean collision_debug_flag_media = TRUE;
 boolean collision_debug_flag_objects = TRUE;
 real collision_debug_length = 100.0f;
-long collision_debug_ignore_object_index = NONE;
+int32_t collision_debug_ignore_object_index = NONE;
 
 static real_vector3d collision_debug_spray_normals[COLLISION_DEBUG_SPRAY_ROWS][COLLISION_DEBUG_SPRAY_COLUMNS] = { 0 };
 static real_point3d collision_debug_spray_points[COLLISION_DEBUG_SPRAY_ROWS][COLLISION_DEBUG_SPRAY_COLUMNS] = { 0 };
-static unsigned long collision_debug_spray_hit_flags[BIT_VECTOR_SIZE_IN_LONGS(COLLISION_DEBUG_SPRAY_COUNT)] = { 0 };
+static uint32_t collision_debug_spray_hit_flags[BIT_VECTOR_SIZE_IN_LONGS(COLLISION_DEBUG_SPRAY_COUNT)] = { 0 };
 real collision_debug_width = 0.0f;
 real collision_debug_height = 0.0f;
 boolean collision_debug_phantom_bsp = FALSE;
@@ -165,11 +165,11 @@ void collision_debug_render(
 
 	if (collision_debug || collision_debug_spray || collision_debug_features || collision_debug_phantom_bsp)
 	{
-		unsigned long flags;
+		uint32_t flags;
 		real length;
 		real_point3d point;
 		real_vector3d vector;
-		long ignore_object_index;
+		int32_t ignore_object_index;
 
 		flags = 0;
 		SET_FLAG(flags, _collision_test_front_facing_surfaces_bit, collision_debug_flag_front_facing_surfaces);

@@ -87,8 +87,8 @@ above them, and each map's cache at its build's address) */
 #else
 /* port: the console's, by its memory class (port/xbox/src/xbox_memory.c);
 a raised cache is kept in the low 128 MB */
-unsigned long xbox_memory_texture_cache_size(void);
-unsigned long xbox_memory_texture_cache_maximum_address(void);
+uint32_t xbox_memory_texture_cache_size(void);
+uint32_t xbox_memory_texture_cache_maximum_address(void);
 
 #define TEXTURE_CACHE_SIZE xbox_memory_texture_cache_size()
 #define TEXTURE_CACHE_MAXIMUM_ADDRESS xbox_memory_texture_cache_maximum_address()
@@ -103,9 +103,9 @@ console above the 64 MB baseline). The console makes it: on a 64 MB console
 as the Xbox did; above that, it may already have made it outside the memory
 the graphics chip needs in one piece, before the texture cache
 (port/xbox/src/xbox_memory.c), and frees it the same way */
-unsigned long xbox_memory_sound_cache_size(void);
-unsigned long xbox_memory_sound_cache_maximum_address(void);
-void *xbox_memory_sound_cache_allocate(unsigned long size, unsigned long address);
+uint32_t xbox_memory_sound_cache_size(void);
+uint32_t xbox_memory_sound_cache_maximum_address(void);
+void *xbox_memory_sound_cache_allocate(uint32_t size, uint32_t address);
 void xbox_memory_sound_cache_free(void *address);
 
 #undef SOUND_CACHE_SIZE
@@ -119,7 +119,7 @@ void xbox_memory_sound_cache_free(void *address);
 /* port: each cache logged as it is made, before the game's own log is up
 (port/xbox/src/xbox_memory.c): a console without the memory for one says
 which */
-void xbox_memory_allocation(char const *name, unsigned long size, void const *address);
+void xbox_memory_allocation(char const *name, uint32_t size, void const *address);
 
 #define PHYSICAL_MEMORY_LOG(name, size, address) xbox_memory_allocation(name, size, address)
 #else
@@ -156,10 +156,10 @@ void physical_memory_allocate(
 	match_assert(__FILE__, __LINE__, XBOX_ADDRESS(physical_memory_map_globals.game_state_base_address)==GAME_STATE_BASE_ADDRESS);
 #elif defined(HALO_WINDOW_REBASE)
 #line 46 "c:\\halo\\SOURCE\\cache\\physical_memory_map.c"
-	match_assert(__FILE__, __LINE__, (unsigned long)XBOX_ADDRESS(physical_memory_map_globals.game_state_base_address)==GAME_STATE_BASE_ADDRESS);
+	match_assert(__FILE__, __LINE__, (uint32_t)XBOX_ADDRESS(physical_memory_map_globals.game_state_base_address)==GAME_STATE_BASE_ADDRESS);
 #else
 #line 46 "c:\\halo\\SOURCE\\cache\\physical_memory_map.c"
-	match_assert(__FILE__, __LINE__, (unsigned long)physical_memory_map_globals.game_state_base_address==GAME_STATE_BASE_ADDRESS);
+	match_assert(__FILE__, __LINE__, (uint32_t)physical_memory_map_globals.game_state_base_address==GAME_STATE_BASE_ADDRESS);
 #endif
 
 	/* port: (room for the largest a released build's maps use:
@@ -171,10 +171,10 @@ void physical_memory_allocate(
 	match_assert(__FILE__, __LINE__, XBOX_ADDRESS(physical_memory_map_globals.tag_cache_base_address)==TAG_CACHE_BASE_ADDRESS);
 #elif defined(HALO_WINDOW_REBASE)
 #line 50 "c:\\halo\\SOURCE\\cache\\physical_memory_map.c"
-	match_assert(__FILE__, __LINE__, (unsigned long)XBOX_ADDRESS(physical_memory_map_globals.tag_cache_base_address)==TAG_CACHE_BASE_ADDRESS);
+	match_assert(__FILE__, __LINE__, (uint32_t)XBOX_ADDRESS(physical_memory_map_globals.tag_cache_base_address)==TAG_CACHE_BASE_ADDRESS);
 #else
 #line 50 "c:\\halo\\SOURCE\\cache\\physical_memory_map.c"
-	match_assert(__FILE__, __LINE__, (unsigned long)physical_memory_map_globals.tag_cache_base_address==TAG_CACHE_BASE_ADDRESS);
+	match_assert(__FILE__, __LINE__, (uint32_t)physical_memory_map_globals.tag_cache_base_address==TAG_CACHE_BASE_ADDRESS);
 #endif
 
 	physical_memory_map_globals.texture_cache_base_address = XPhysicalAlloc(TEXTURE_CACHE_SIZE, TEXTURE_CACHE_MAXIMUM_ADDRESS, 0, PAGE_READWRITE | PAGE_WRITECOMBINE);
@@ -206,7 +206,7 @@ void physical_memory_verify(
 	void)
 {
 	byte *address;
-	unsigned long page_status;
+	uint32_t page_status;
 
 	for (address = physical_memory_map_globals.tag_cache_base_address;
 		address < (byte *)physical_memory_map_globals.tag_cache_base_address + TAG_CACHE_REGION_SIZE;
@@ -275,7 +275,7 @@ void *physical_memory_get_sound_cache_base_address(
 console above its memory baseline), for the sound cache's pages and the
 sound channels' checks of a sound's place in it (physical_memory_map.h's
 SOUND_CACHE_SIZE) */
-unsigned long physical_memory_get_sound_cache_size(
+uint32_t physical_memory_get_sound_cache_size(
 	void)
 {
 	return SOUND_CACHE_SIZE;

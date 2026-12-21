@@ -83,7 +83,7 @@ static struct
 	/* (the host's, any host's) */
 	boolean joins_locked;
 	/* when nobody it keeps out could matter began (0: not now) */
-	unsigned long lock_empty_since;
+	uint32_t lock_empty_since;
 } host_rules;
 
 void host_rules_set_player_names(boolean allowed)
@@ -137,7 +137,7 @@ boolean host_rules_lock_has_players(void)
 while: a lock is for the players in the game, and never outlives them */
 static void host_rules_lock_update(void)
 {
-	unsigned long now;
+	uint32_t now;
 
 	if (!host_rules.joins_locked)
 		return;

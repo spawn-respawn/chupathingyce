@@ -39,12 +39,12 @@ void bitmap_copy(
 	short flags);
 void bitmap_tile_and_bevel_rectangle(
 	struct bitmap_data *destination,
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short sequence_index,
 	rectangle2d const *rectangle,
 	rectangle2d const *clip_rectangle,
 	pixel32 color,
-	long flags);
+	int32_t flags);
 void bitmap_draw_line(
 	struct bitmap_data *destination,
 	pixel32 color,

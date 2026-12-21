@@ -4,6 +4,7 @@ RASTERIZER_XBOX_VERTEX_SHADERS.H
 
 #ifndef __RASTERIZER_XBOX_VERTEX_SHADERS_H
 #define __RASTERIZER_XBOX_VERTEX_SHADERS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -19,8 +20,8 @@ struct vertex_shader_entry
 {
 	void const *declaration;
 	void const *code;
-	unsigned long handle;
-	long instruction_count;
+	uint32_t handle;
+	int32_t instruction_count;
 };
 
 /* ---------- prototypes/RASTERIZER_XBOX_VERTEX_SHADERS_INITIALIZE.C */

@@ -33,10 +33,10 @@ static int valid_slots(int count)
 	return count > 0 && count <= NETWORK_GAME_LAYOUT_PC_SLOTS;
 }
 
-unsigned long network_game_layout_size(int machines, int players)
+uint32_t network_game_layout_size(int machines, int players)
 {
-	return NETWORK_GAME_LAYOUT_MACHINES_OFFSET + (unsigned long)machines * NETWORK_GAME_LAYOUT_MACHINE_SIZE + 2 +
-		(unsigned long)players * NETWORK_GAME_LAYOUT_PLAYER_SIZE + NETWORK_GAME_LAYOUT_TAIL_SIZE;
+	return NETWORK_GAME_LAYOUT_MACHINES_OFFSET + (uint32_t)machines * NETWORK_GAME_LAYOUT_MACHINE_SIZE + 2 +
+		(uint32_t)players * NETWORK_GAME_LAYOUT_PLAYER_SIZE + NETWORK_GAME_LAYOUT_TAIL_SIZE;
 }
 
 static int read_short(const unsigned char *data)
@@ -386,19 +386,19 @@ int network_game_layout_failing_entry(const unsigned char *from, int from_machin
 
 /* ---------- the game types' states */
 
-unsigned long network_game_layout_fields_size(const struct network_game_layout_field *fields, int field_count,
+uint32_t network_game_layout_fields_size(const struct network_game_layout_field *fields, int field_count,
 	int slots)
 {
-	unsigned long size = 0;
+	uint32_t size = 0;
 	int index;
 
 	for (index = 0; index < field_count; index++)
-		size += (unsigned long)fields[index].element_size * (fields[index].per_slot ? (unsigned long)slots : 1);
+		size += (uint32_t)fields[index].element_size * (fields[index].per_slot ? (uint32_t)slots : 1);
 	return size;
 }
 
-int network_game_layout_fold_fields(const unsigned char *from, unsigned long from_size, int from_slots,
-	unsigned char *to, unsigned long to_size, int to_slots, const struct network_game_layout_field *fields,
+int network_game_layout_fold_fields(const unsigned char *from, uint32_t from_size, int from_slots,
+	unsigned char *to, uint32_t to_size, int to_slots, const struct network_game_layout_field *fields,
 	int field_count, int *dropped)
 {
 	int index;
@@ -414,7 +414,7 @@ int network_game_layout_fold_fields(const unsigned char *from, unsigned long fro
 	for (index = 0; index < field_count; index++)
 	{
 		const struct network_game_layout_field *field = &fields[index];
-		unsigned long size = field->element_size;
+		uint32_t size = field->element_size;
 		int element;
 
 		if (!field->per_slot)
@@ -432,7 +432,7 @@ int network_game_layout_fold_fields(const unsigned char *from, unsigned long fro
 				memset(to + element * size, field->blank, size);
 			else if (dropped)
 			{
-				unsigned long offset;
+				uint32_t offset;
 
 				for (offset = 0; offset < size && from[element * size + offset] == field->blank; offset++)
 					;
@@ -440,8 +440,8 @@ int network_game_layout_fold_fields(const unsigned char *from, unsigned long fro
 					(*dropped)++;
 			}
 		}
-		from += size * (unsigned long)from_slots;
-		to += size * (unsigned long)to_slots;
+		from += size * (uint32_t)from_slots;
+		to += size * (uint32_t)to_slots;
 	}
 	return NETWORK_GAME_LAYOUT_OK;
 }

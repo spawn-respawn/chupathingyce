@@ -4,6 +4,7 @@ PROFILE.H
 
 #ifndef __PROFILE_H
 #define __PROFILE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -71,23 +72,23 @@ struct profile_frame_info
 struct profile_section
 {
 	const char *name;
-	long section_index;
+	int32_t section_index;
 	boolean active;
 	short stack_depth;
-	long field_C;
+	int32_t field_C;
 	unsigned __int64 entry_timebase;
-	long recent_call_count;
+	int32_t recent_call_count;
 	byte reserved1C[4];
 	__int64 recent_elapsed_timebase;
-	long frame_call_count_history[MAXIMUM_PROFILE_HISTORY];
+	int32_t frame_call_count_history[MAXIMUM_PROFILE_HISTORY];
 	__int64 frame_elapsed_timebase_history[MAXIMUM_PROFILE_HISTORY];
-	long sample_count;
-	long frame_call_count;
+	int32_t sample_count;
+	int32_t frame_call_count;
 	__int64 frame_elapsed_timebase;
-	long total_call_count;
+	int32_t total_call_count;
 	byte reserved5DC[4];
 	__int64 total_elapsed_timebase;
-	long peak_call_count;
+	int32_t peak_call_count;
 	byte reserved5EC[4];
 	__int64 peak_elapsed_timebase;
 };
@@ -159,7 +160,7 @@ void profile_lapsed_frames(
 	boolean lapsed,
 	char const *reason);
 void profile_lapsed_msec(
-	long msec);
+	int32_t msec);
 void profile_frame_iterator_new(
 	struct profile_frame_iterator *iterator);
 boolean profile_frame_iterator_next(
@@ -172,7 +173,7 @@ void profile_frame_get_messages(
 	char **messages,
 	union point2d *locations,
 	union real_argb_color const **colors);
-long profile_frame_get_stalls(
+int32_t profile_frame_get_stalls(
 	struct profile_frame_iterator *iterator,
 	short *stall_index,
 	real *stall_msec);

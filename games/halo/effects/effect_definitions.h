@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __EFFECT_DEFINITIONS_H
 #define __EFFECT_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 #include "tag_files/tag_groups.h"
@@ -28,7 +29,7 @@ enum
 
 struct effect_definition
 {
-	long flags;
+	int32_t flags;
 	short loop_start_index;
 	short loop_stop_index;
 	real runtime_danger_radius;
@@ -42,7 +43,7 @@ typedef char effect_definition_size_assert[
 
 struct effect_event_definition
 {
-	long flags;
+	int32_t flags;
 	real skip_fraction;
 	real delay_lower_bound;
 	real delay_upper_bound;
@@ -62,10 +63,10 @@ struct effect_part_definition
 	short disposition;
 	short location_index;
 	word flags;
-	long unused008[3];
-	unsigned long runtime_base_class_tag;
+	int32_t unused008[3];
+	uint32_t runtime_base_class_tag;
 	struct tag_reference reference;
-	long unused028[6];
+	int32_t unused028[6];
 	real velocity_lower_bound;
 	real velocity_upper_bound;
 	real velocity_cone_angle;
@@ -73,9 +74,9 @@ struct effect_part_definition
 	real angular_velocity_upper_bound;
 	real radius_modifier_lower_bound;
 	real radius_modifier_upper_bound;
-	long unused05c;
-	unsigned long scale_a_flags;
-	unsigned long scale_b_flags;
+	int32_t unused05c;
+	uint32_t scale_a_flags;
+	uint32_t scale_b_flags;
 };
 
 typedef char effect_part_definition_size_assert[

@@ -26,6 +26,7 @@
 
 #ifndef _TIFFIOP_
 #define	_TIFFIOP_
+#include <stdint.h>
 /*
  * ``Library-private'' definitions.
  */
@@ -234,20 +235,20 @@ struct tiff {
 #define	TIFF_ISTILED		0x80	/* file is tile, not strip- based */
 #define	TIFF_MAPPED		0x100	/* file is mapped into memory */
 #define	TIFF_POSTENCODE		0x200	/* need call to postencode routine */
-	long	tif_diroff;		/* file offset of current directory */
-	long	tif_nextdiroff;		/* file offset of following directory */
+	int32_t	tif_diroff;		/* file offset of current directory */
+	int32_t	tif_nextdiroff;		/* file offset of following directory */
 	TIFFDirectory tif_dir;		/* internal rep of current directory */
 	TIFFHeader tif_header;		/* file's header block */
 	int const *tif_typeshift;	/* data type shift counts */
-	long const *tif_typemask;	/* data type masks */
-	long	tif_row;		/* current scanline */
+	int32_t const *tif_typemask;	/* data type masks */
+	int32_t	tif_row;		/* current scanline */
 	int	tif_curdir;		/* current directory (index) */
 	int	tif_curstrip;		/* current strip for read/write */
-	long	tif_curoff;		/* current offset for read/write */
+	int32_t	tif_curoff;		/* current offset for read/write */
 /* tiling support */
-	long 	tif_col;		/* current column (offset by row too) */
+	int32_t 	tif_col;		/* current column (offset by row too) */
 	int 	tif_curtile;		/* current tile for read/write */
-	long 	tif_tilesize;		/* # of bytes in a tile */
+	int32_t 	tif_tilesize;		/* # of bytes in a tile */
 /* compression scheme hooks */
 	int	(*tif_predecode)();	/* pre row/strip/tile decoding */
 	int	(*tif_preencode)();	/* pre row/strip/tile encoding */
@@ -266,12 +267,12 @@ struct tiff {
 	int	tif_scanlinesize;	/* # of bytes in a scanline */
 	int	tif_scanlineskew;	/* scanline skew for reading strips */
 	char	*tif_rawdata;		/* raw data buffer */
-	long	tif_rawdatasize;	/* # of bytes in raw data buffer */
+	int32_t	tif_rawdatasize;	/* # of bytes in raw data buffer */
 	char	*tif_rawcp;		/* current spot in raw buffer */
-	long	tif_rawcc;		/* bytes unread from raw buffer */
+	int32_t	tif_rawcc;		/* bytes unread from raw buffer */
 #ifdef MMAP_SUPPORT
 	char*	tif_base;		/* base of mapped file */
-	long	tif_size;		/* size of mapped file region (bytes) */
+	int32_t	tif_size;		/* size of mapped file region (bytes) */
 #endif
 };
 

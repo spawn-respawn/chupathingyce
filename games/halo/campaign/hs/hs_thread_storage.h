@@ -27,7 +27,7 @@ enum
 struct hs_stack_frame
 {
 	struct hs_stack_frame *previous;
-	long expression_index;
+	int32_t expression_index;
 	void *result;
 	short size;
 	byte data[2];
@@ -38,11 +38,11 @@ struct hs_thread_datum
 	short identifier;
 	byte type;
 	byte flags;
-	long script_index;
-	long sleep_until;
-	long previous_sleep_until;
+	int32_t script_index;
+	int32_t sleep_until;
+	int32_t previous_sleep_until;
 	struct hs_stack_frame *stack;
-	long result;
+	int32_t result;
 	/* sized by the limit the stack checks allow: with 0x200 here, a 64-bit
 	   script deeper than 0x200 bytes wrote over the next thread's datum */
 	byte stack_data[HS_THREAD_STACK_SIZE];

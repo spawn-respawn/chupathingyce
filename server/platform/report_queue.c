@@ -115,7 +115,7 @@ int server_report_json(const struct server_report *report, int site, char *out, 
 	if (!site && length < (size_t)size)
 	{
 		length += (size_t)snprintf(out + length, (size_t)size - length, ", \"id\": %u, \"reason_name\": \"%s\", "
-			"\"player\": %ld, \"closed\": %s, \"closed_by\": %s", report->id, server_report_reason_name(report->reason),
+			"\"player\": %d, \"closed\": %s, \"closed_by\": %s", report->id, server_report_reason_name(report->reason),
 			report->target_number, report->closed ? "true" : "false", closed_by);
 	}
 	if (length < (size_t)size)
@@ -375,7 +375,7 @@ static struct
 	and their count this game (in memory, never logged or sent) */
 	struct
 	{
-		unsigned long address;
+		uint32_t address;
 		long long times[SERVER_REPORTS_PER_MINUTE];
 		int count;
 	} addresses[SERVER_REPORTS_ADDRESSES_KEPT];

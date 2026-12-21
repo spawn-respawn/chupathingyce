@@ -30,10 +30,10 @@ static char const *const weapon_set_names[] =
 /* (a line of ASCII onto the text, after a line break, within its size) */
 static void line_add(
 	wchar_t *text,
-	long size,
+	int32_t size,
 	char const *line)
 {
-	long used = 0;
+	int32_t used = 0;
 
 	while (used < size && text[used])
 		used++;
@@ -53,14 +53,14 @@ static void line_add(
 rules added under the Xbox's description, as many as the card has room for,
 the card's text of size characters */
 void menu_style_gametype_rules(
-	long profile_index,
+	int32_t profile_index,
 	wchar_t *text,
-	long size)
+	int32_t size)
 {
 	struct game_variant variant;
 	char lines[4][48];
 	byte modes[NETWORK_RULES_EXTENDED_OPTIONS_SIZE];
-	long used, room, index;
+	int32_t used, room, index;
 
 	if (!pc_menus_chupathingy() || profile_index == NONE || !text)
 		return;
@@ -75,26 +75,26 @@ void menu_style_gametype_rules(
 		(game_mode_kind(&variant, modes) & 0x7F) == NETWORK_RULES_MODE_HEADHUNTER)
 	{
 		if (variant.universal_variant.score_to_win > 0)
-			snprintf(lines[0], sizeof(lines[0]), "Skulls to win: %ld", (long)variant.universal_variant.score_to_win);
+			snprintf(lines[0], sizeof(lines[0]), "Skulls to win: %d", (int32_t)variant.universal_variant.score_to_win);
 		else
 			snprintf(lines[0], sizeof(lines[0]), "No skull limit");
 	}
 	else
 #endif
 	if (variant.universal_variant.score_to_win > 0)
-		snprintf(lines[0], sizeof(lines[0]), "Score to win: %ld", (long)variant.universal_variant.score_to_win);
+		snprintf(lines[0], sizeof(lines[0]), "Score to win: %d", (int32_t)variant.universal_variant.score_to_win);
 	else
 		snprintf(lines[0], sizeof(lines[0]), "Score to win: None");
 	if (variant.universal_variant.lives > 0)
-		snprintf(lines[1], sizeof(lines[1]), "Lives: %ld", (long)variant.universal_variant.lives);
+		snprintf(lines[1], sizeof(lines[1]), "Lives: %d", (int32_t)variant.universal_variant.lives);
 	else
 		snprintf(lines[1], sizeof(lines[1]), "Lives: Unlimited");
 	if (variant.universal_variant.respawn_time)
-		snprintf(lines[2], sizeof(lines[2]), "Respawn: %lds", (long)variant.universal_variant.respawn_time / 30);
+		snprintf(lines[2], sizeof(lines[2]), "Respawn: %ds", (int32_t)variant.universal_variant.respawn_time / 30);
 	else
 		snprintf(lines[2], sizeof(lines[2]), "Respawn: Instant");
 	snprintf(lines[3], sizeof(lines[3]), "Weapons: %s", variant.universal_variant.weapon_set >= 0 &&
-		variant.universal_variant.weapon_set < (long)NUMBEROF(weapon_set_names) ?
+		variant.universal_variant.weapon_set < (int32_t)NUMBEROF(weapon_set_names) ?
 		weapon_set_names[variant.universal_variant.weapon_set] : "Custom");
 	/* (the description's lines, then a blank one where there is room) */
 	room = CARD_LINES - 1;
@@ -103,11 +103,11 @@ void menu_style_gametype_rules(
 		if (text[used] == L'\n')
 			room--;
 	}
-	if (room > (long)NUMBEROF(lines))
+	if (room > (int32_t)NUMBEROF(lines))
 	{
 		line_add(text, size, "");
 		room--;
 	}
-	for (index = 0; index < room && index < (long)NUMBEROF(lines); index++)
+	for (index = 0; index < room && index < (int32_t)NUMBEROF(lines); index++)
 		line_add(text, size, lines[index]);
 }

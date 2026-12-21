@@ -241,42 +241,42 @@ typedef char d3d_texture_size_assert[sizeof(D3DTexture) == 0x14 ? 1 : -1];
 struct cache_file_tag_header
 {
 	XPTR(struct cache_file_tag_instance) tag_instances;
-	long scenario_tag_index;
-	unsigned long checksum;
-	long tag_count;
-	long vertex_buffer_count;
+	int32_t scenario_tag_index;
+	uint32_t checksum;
+	int32_t tag_count;
+	int32_t vertex_buffer_count;
 	XPTR(D3DVertexBuffer) vertex_buffers;
-	long index_buffer_count;
+	int32_t index_buffer_count;
 	XPTR(D3DIndexBuffer) index_buffers;
-	unsigned long signature;
+	uint32_t signature;
 };
 
 struct cache_file_structure_bsp_header
 {
 	XPTR(void) base_address;
-	long vertex_buffer_count;
+	int32_t vertex_buffer_count;
 	XPTR(D3DVertexBuffer) vertex_buffers;
-	long lightmap_vertex_buffer_count;
+	int32_t lightmap_vertex_buffer_count;
 	XPTR(D3DVertexBuffer) lightmap_vertex_buffers;
-	unsigned long signature;
+	uint32_t signature;
 };
 
 struct cache_file_header
 {
-	unsigned long header_signature;
-	long version;
-	long file_length;
+	uint32_t header_signature;
+	int32_t version;
+	int32_t file_length;
 	byte reservedC[4];
-	long tag_data_offset;
-	long tag_data_size;
+	int32_t tag_data_offset;
+	int32_t tag_data_size;
 	byte reserved18[8];
 	char name[0x20];
 	char build[0x20];
 	short scenario_type;
 	short pad62;
-	unsigned long checksum;
+	uint32_t checksum;
 	byte reserved68[0x794];
-	unsigned long footer_signature;
+	uint32_t footer_signature;
 };
 
 struct cached_map_file
@@ -289,7 +289,7 @@ struct cached_map_file
 struct cache_file_request
 {
 	OVERLAPPED overlapped;
-	long size;
+	int32_t size;
 	void *buffer;
 	boolean blocking;
 	boolean pending;
@@ -304,7 +304,7 @@ short of resources for is tried again before it fails */
 typedef BOOL (WINAPI *cached_map_async_request_proc)(
 	HANDLE file,
 	void *buffer,
-	unsigned long size,
+	uint32_t size,
 	OVERLAPPED *overlapped,
 	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine);
 
@@ -376,40 +376,40 @@ static boolean cache_file_read_header_checked( /* port */
 	struct cache_file_header *header,
 	boolean fatal);
 static short cached_map_files_find_free_map(
-	long file_length,
+	int32_t file_length,
 	short scenario_type);
-static long cached_map_file_get_size(
+static int32_t cached_map_file_get_size(
 	short map_file_index);
 static HANDLE cached_map_file_get_handle(
 	short map_file_index);
 
 static void CALLBACK cache_file_blocking_io_completion_routine(
-	unsigned long error_code,
-	unsigned long bytes_transferred,
+	uint32_t error_code,
+	uint32_t bytes_transferred,
 	OVERLAPPED *overlapped);
 static boolean cached_map_issue_async_request(
 	cached_map_async_request_proc async_request_function,
 	HANDLE file,
 	OVERLAPPED *overlapped,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	volatile boolean *completion_flag,
 	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine);
 static boolean cached_map_issue_async_read(
 	HANDLE file,
 	OVERLAPPED *overlapped,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	volatile boolean *completion_flag,
 	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine);
 static boolean cached_map_issue_async_write(
 	HANDLE file,
 	OVERLAPPED *overlapped,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	volatile boolean *completion_flag,
 	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine);
 static boolean cached_map_block_on_async_request(
@@ -434,8 +434,8 @@ static void cache_files_verify_language(
 static void cache_files_open_cache_files(
 	void);
 static void CALLBACK cache_file_read_io_completion_routine(
-	unsigned long error_code,
-	unsigned long bytes_transferred,
+	uint32_t error_code,
+	uint32_t bytes_transferred,
 	OVERLAPPED *overlapped);
 static void cache_file_windows_thread_proc(
 	void);
@@ -515,25 +515,25 @@ static HANDLE ce_loaded_map_file;
 /* and its version: a check of another map (ce_map_open) sets
 ce_map_cache_version to that map's while it reads it, then back to this
 while the map loaded is still the one in use */
-static long ce_loaded_map_version;
+static int32_t ce_loaded_map_version;
 /* each request's file, if not the map's: a Custom Edition map's resource
 map, for its indexed tags' pixels and samples (port/linux/game/ce_resources.c) */
 static HANDLE ce_request_files[MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS];
 /* (a decoded sound's read, told when it finishes: ce_resources.c) */
-static long ce_request_sound_reads[MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS];
-HANDLE ce_resources_file_for_tag(long tag_index, long offset);
-boolean ce_resources_sound_read(long tag_index, long *offset, long size, long *read);
-void ce_resources_sound_read_finished(long read);
-boolean ce_map_check(HANDLE file, char const *map_name, long file_length, long tag_data_offset,
-	long tag_data_size);
+static int32_t ce_request_sound_reads[MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS];
+HANDLE ce_resources_file_for_tag(int32_t tag_index, int32_t offset);
+boolean ce_resources_sound_read(int32_t tag_index, int32_t *offset, int32_t size, int32_t *read);
+void ce_resources_sound_read_finished(int32_t read);
+boolean ce_map_check(HANDLE file, char const *map_name, int32_t file_length, int32_t tag_data_offset,
+	int32_t tag_data_size);
 boolean ce_map_check_stale(void);
-long ce_map_header_file_length(long version, long file_length, long tag_data_offset, long tag_data_size,
-	unsigned long file_size);
+int32_t ce_map_header_file_length(int32_t version, int32_t file_length, int32_t tag_data_offset, int32_t tag_data_size,
+	uint32_t file_size);
 /* the map open's checksum as Halo PC computes it (port/linux/game/ce_map_checks.c) */
-boolean ce_map_checked_crc32(unsigned long *crc);
+boolean ce_map_checked_crc32(uint32_t *crc);
 void ce_map_checked_crc32_forget(void);
 /* the version of the map checked or loaded (port/linux/game/ce_resources.c) */
-extern long ce_map_cache_version;
+extern int32_t ce_map_cache_version;
 
 /* ce_map_cache_version once a check is over: the loaded map's while one is
 in use (ce_loaded_map_file), else the version of the map in the slot */
@@ -547,8 +547,8 @@ static void ce_map_version_restore(
 }
 /* the last map refused (ce_map_check), its size and checksum */
 static char ce_refused_map_name[64];
-static unsigned long ce_refused_map_size;
-static unsigned long ce_refused_map_checksum;
+static uint32_t ce_refused_map_size;
+static uint32_t ce_refused_map_checksum;
 /* the last map whose header's length was read as its file's (ce_map_open),
 said once */
 static char ce_lengthened_map_name[64];
@@ -581,9 +581,9 @@ static boolean ce_map_open(
 	const char *map_name)
 {
 	char path[256], file_name[64];
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 	struct cache_file_header header;
-	unsigned long file_size;
+	uint32_t file_size;
 	HANDLE file;
 	short family;
 
@@ -668,22 +668,22 @@ static boolean ce_map_open(
 	engine did not read: beavercreek_rev_beta's; the file's own then, which
 	every offset in it is checked against: ce_map_check) */
 	if (bytes_read == sizeof(header) && !header.file_length && file_size <= 0x7fffffff)
-		header.file_length = (long)file_size;
+		header.file_length = (int32_t)file_size;
 	/* (one whose header gives a length short of where its tag data ends,
 	within the file, as a mod tool that grew the file left it: the file's
 	own then too, as Halo PC's engine read it, said once. The checks that
 	follow are the usual ones, against that length) */
 	if (bytes_read == sizeof(header) && file_size != INVALID_FILE_SIZE)
 	{
-		long file_length = ce_map_header_file_length(header.version, header.file_length, header.tag_data_offset,
+		int32_t file_length = ce_map_header_file_length(header.version, header.file_length, header.tag_data_offset,
 			header.tag_data_size, file_size);
 
 		if (file_length != header.file_length)
 		{
 			if (_stricmp(ce_lengthened_map_name, map_name))
 			{
-				error(_error_silent, "%s map %s: its header gives its length as %ld bytes, but its tag data ends "
-					"at %ld; read as the file's %ld bytes", map_family_kind(family), map_name, header.file_length,
+				error(_error_silent, "%s map %s: its header gives its length as %d bytes, but its tag data ends "
+					"at %d; read as the file's %d bytes", map_family_kind(family), map_name, header.file_length,
 					header.tag_data_offset + header.tag_data_size, file_length);
 				memset(ce_lengthened_map_name, 0, sizeof(ce_lengthened_map_name));
 				strncpy(ce_lengthened_map_name, map_name, sizeof(ce_lengthened_map_name) - 1);
@@ -732,13 +732,13 @@ static boolean ce_map_open(
 		HaloMD's maps mostly give none, 0. The header's is still the one sent
 		and compared online) */
 		{
-			unsigned long crc;
+			uint32_t crc;
 
 			if (ce_map_checked_crc32(&crc) && ce_map_file.header.checksum &&
-				crc != (unsigned long)(unsigned int)ce_map_file.header.checksum)
+				crc != (uint32_t)(unsigned int)ce_map_file.header.checksum)
 			{
-				error(_error_silent, "%s map %s: its checksum is %08lx; its header says %08lx",
-					map_family_kind(family), map_name, crc, (unsigned long)(unsigned int)ce_map_file.header.checksum);
+				error(_error_silent, "%s map %s: its checksum is %08x; its header says %08x",
+					map_family_kind(family), map_name, crc, (uint32_t)(unsigned int)ce_map_file.header.checksum);
 			}
 		}
 		/* (SPV3's ui: whether it is its own file, spv3_mode.c) */
@@ -830,7 +830,7 @@ void tags_header_register_vertex_and_index_buffers(
 {
 	/* port: a long, as the buffers' counts are (a short wrapped on a count
 	past 0x7FFF, and the loop never ended) */
-	long index;
+	int32_t index;
 
 	for (index = 0; index < header->vertex_buffer_count; index++)
 	{
@@ -865,10 +865,10 @@ again - a Halo 3 mission's part's models' buffers, written over those of the
 part before (Project Ark's h3_level_parts.inc) */
 void halo_tags_header_register_buffers_in(
 	struct cache_file_tag_header *header,
-	long first,
-	long count)
+	int32_t first,
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
 	if (!header || first < 0 || count <= 0)
 		return;
@@ -899,7 +899,7 @@ void tags_header_deregister_vertex_and_index_buffers(
 {
 	/* port: a long, as the buffers' counts are (a short wrapped on a count
 	past 0x7FFF, and the loop never ended) */
-	long index;
+	int32_t index;
 
 	for (index = 0; index < header->vertex_buffer_count; index++)
 	{
@@ -939,7 +939,7 @@ void structure_bsp_header_register_vertex_buffers(
 {
 	/* port: a long, as the buffers' counts are (a short wrapped on a count
 	past 0x7FFF, and the loop never ended) */
-	long index;
+	int32_t index;
 
 	for (index = 0; index < header->vertex_buffer_count; index++)
 	{
@@ -973,7 +973,7 @@ void structure_bsp_header_deregister_vertex_buffers(
 {
 	/* port: a long, as the buffers' counts are (a short wrapped on a count
 	past 0x7FFF, and the loop never ended) */
-	long index;
+	int32_t index;
 
 	rasterizer_globals.current_lock_operation = _rasterizer_lock_bsp_switch;
 
@@ -1100,7 +1100,7 @@ refused goes to debug.txt. An MCC level is left to its own checks
 boolean cache_files_map_loadable(
 	const char *map_name,
 	char *reason,
-	long reason_size)
+	int32_t reason_size)
 {
 	const char *cache_map_name;
 	struct cache_file_header header;
@@ -1184,7 +1184,7 @@ boolean cache_files_precache_map_begin(
 
 		if (cache_file_read_header_from_dvd(cache_map_name, &header))
 		{
-			long buffer_size = cache_copy_buffer_size(copy_map);
+			int32_t buffer_size = cache_copy_buffer_size(copy_map);
 			short map_file_index = cached_map_files_find_free_map(
 				header.file_length,
 				header.scenario_type);
@@ -1635,9 +1635,9 @@ boolean cache_file_open(
 }
 
 short cache_file_read(
-	long tag_index,
-	long offset,
-	long size,
+	int32_t tag_index,
+	int32_t offset,
+	int32_t size,
 	void *buffer,
 	boolean *completion_flag_reference,
 	boolean blocking)
@@ -1663,7 +1663,7 @@ short cache_file_read(
 	campaign map they came from (port/linux/game/forge_ai_tags.c), served at
 	once as an MCC map's are */
 	{
-		extern boolean forge_ai_tags_read(long tag_index, long offset, long size, void *buffer, boolean *read);
+		extern boolean forge_ai_tags_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer, boolean *read);
 		boolean read;
 
 		if (forge_ai_tags_read(tag_index, offset, size, buffer, &read))
@@ -1841,10 +1841,10 @@ static boolean cache_screen_shown = FALSE;
 
 static void cache_screen_extend(
 	HANDLE file,
-	long size)
+	int32_t size)
 {
-	const long step = 0x200000;
-	long length;
+	const int32_t step = 0x200000;
+	int32_t length;
 
 	for (length = step; length < size; length += step)
 	{
@@ -1880,15 +1880,15 @@ static void cache_files_verify_language(
 	void)
 {
 	struct file_reference reference;
-	long file_language;
-	long language = XGetLanguage();
-	long last_language = NONE;
+	int32_t file_language;
+	int32_t language = XGetLanguage();
+	int32_t last_language = NONE;
 
 	if (file_reference_create_from_path(&reference, "z:\\last_language.dat", FALSE))
 	{
 		if (file_open(&reference, FLAG(_permission_read_bit)))
 		{
-			if (file_read(&reference, sizeof(long), &file_language))
+			if (file_read(&reference, sizeof(int32_t), &file_language))
 			{
 				last_language = file_language;
 			}
@@ -1914,7 +1914,7 @@ static void cache_files_verify_language(
 		{
 			if (file_open(&reference, FLAG(_permission_write_bit)))
 			{
-				file_write(&reference, sizeof(long), &language);
+				file_write(&reference, sizeof(int32_t), &language);
 				file_close(&reference);
 			}
 		}
@@ -1963,7 +1963,7 @@ static void cache_files_open_cache_files(
 		map_file_index++)
 	{
 		struct cached_map_file *map_file = cached_map_file_get(map_file_index);
-		long size;
+		int32_t size;
 		HANDLE file;
 
 		valid = FALSE;
@@ -1980,10 +1980,10 @@ static void cache_files_open_cache_files(
 			NULL);
 		if (file != INVALID_HANDLE_VALUE)
 		{
-			CACHE_FILE_TRACE("cache file %d: created or opened, length %lu, wanted %ld", map_file_index,
+			CACHE_FILE_TRACE("cache file %d: created or opened, length %u, wanted %d", map_file_index,
 				GetFileSize(file, NULL), size);
 			if (GetLastError() == ERROR_ALREADY_EXISTS &&
-				GetFileSize(file, NULL) == (unsigned long)size)
+				GetFileSize(file, NULL) == (uint32_t)size)
 			{
 				valid = TRUE;
 			}
@@ -2120,9 +2120,9 @@ static boolean cached_map_file_current(
 	if (file != INVALID_HANDLE_VALUE)
 	{
 		FILETIME written;
-		unsigned long size = GetFileSize(file, NULL);
+		uint32_t size = GetFileSize(file, NULL);
 
-		if (size == INVALID_FILE_SIZE || size < (unsigned long)map_file->header.file_length)
+		if (size == INVALID_FILE_SIZE || size < (uint32_t)map_file->header.file_length)
 		{
 			current = FALSE;
 		}
@@ -2142,8 +2142,8 @@ static boolean cached_map_file_current(
 #endif
 
 static void CALLBACK cache_file_read_io_completion_routine(
-	unsigned long error_code,
-	unsigned long bytes_transferred,
+	uint32_t error_code,
+	uint32_t bytes_transferred,
 	OVERLAPPED *overlapped)
 {
 	struct cache_file_request *finished_request = (struct cache_file_request *)overlapped;
@@ -2166,12 +2166,12 @@ static void CALLBACK cache_file_read_io_completion_routine(
 	buffer's data is made visible to the game's thread first */
 	CACHE_FILE_READ_PUBLISH();
 	*(volatile boolean *)finished_request->overlapped.hEvent =
-		error_code == ERROR_SUCCESS && bytes_transferred == (unsigned long)finished_request->size ?
+		error_code == ERROR_SUCCESS && bytes_transferred == (uint32_t)finished_request->size ?
 			TRUE :
 			_cache_file_read_failed;
 #ifdef HALO_CUSTOM_EDITION
 	{
-		long *sound_read = &ce_request_sound_reads[finished_request - cache_request_get(0)];
+		int32_t *sound_read = &ce_request_sound_reads[finished_request - cache_request_get(0)];
 
 		ce_resources_sound_read_finished(*sound_read);
 		*sound_read = NONE;
@@ -2249,8 +2249,8 @@ static void cache_file_windows_thread_proc(
 				boolean read;
 
 				best_request->running = TRUE;
-				read = ark_direct_read((unsigned long)best_request->overlapped.Offset,
-					(unsigned long)best_request->size, best_request->buffer);
+				read = ark_direct_read((uint32_t)best_request->overlapped.Offset,
+					(uint32_t)best_request->size, best_request->buffer);
 				*(volatile boolean *)best_request->overlapped.hEvent = read ? TRUE : _cache_file_read_failed;
 				best_request->running = FALSE;
 				best_request->pending = FALSE;
@@ -2287,11 +2287,11 @@ static void cache_file_windows_thread_proc(
 				(volatile boolean *)best_request->overlapped.hEvent,
 				cache_file_read_io_completion_routine))
 			{
-				cache_file_read_io_completion_routine((unsigned long)best_request->overlapped.Internal, 0,
+				cache_file_read_io_completion_routine((uint32_t)best_request->overlapped.Internal, 0,
 					&best_request->overlapped);
 			}
 #ifdef HALO_CONSOLE_LOAD_TIMING
-				map_load_timing_read((unsigned long)best_request->size, map_load_timing_now() - read_start,
+				map_load_timing_read((uint32_t)best_request->size, map_load_timing_now() - read_start,
 					best_request->blocking);
 			}
 #endif
@@ -2380,7 +2380,7 @@ static boolean cache_file_read_header_checked(
 		NULL);
 	if (file != INVALID_HANDLE_VALUE)
 	{
-		unsigned long bytes_read;
+		uint32_t bytes_read;
 
 		if (ReadFile(
 			file,
@@ -2407,7 +2407,7 @@ static boolean cache_file_read_header_from_dvd(
 }
 
 static short cached_map_files_find_free_map(
-	long file_length,
+	int32_t file_length,
 	short scenario_type)
 {
 	short best_map_file_index = NONE;
@@ -2476,8 +2476,8 @@ find_in_range:
 	(the six take 732 MB of its 750). A retail map always fits its own */
 	if (best_map_file_index == NONE && first_map_file_index != 0)
 	{
-		error(_error_silent, "map of %08x bytes is larger than its type's cache files (%08lx bytes): it takes a campaign map's",
-			file_length, (unsigned long)cached_map_file_get_size(first_map_file_index));
+		error(_error_silent, "map of %08x bytes is larger than its type's cache files (%08x bytes): it takes a campaign map's",
+			file_length, (uint32_t)cached_map_file_get_size(first_map_file_index));
 		first_map_file_index = 0;
 		last_map_file_index = 1;
 		goto find_in_range;
@@ -2493,7 +2493,7 @@ find_in_range:
 	return best_map_file_index;
 }
 
-static long cached_map_file_get_size(
+static int32_t cached_map_file_get_size(
 	short map_file_index)
 {
 	match_assert(
@@ -2522,11 +2522,11 @@ static HANDLE cached_map_file_get_handle(
 }
 
 static void CALLBACK cache_file_blocking_io_completion_routine(
-	unsigned long error_code,
-	unsigned long bytes_transferred,
+	uint32_t error_code,
+	uint32_t bytes_transferred,
 	OVERLAPPED *overlapped)
 {
-	CACHE_FILE_TRACE("cache file io completion: error %lu, %lu bytes", error_code, bytes_transferred);
+	CACHE_FILE_TRACE("cache file io completion: error %u, %u bytes", error_code, bytes_transferred);
 	match_assert(
 		"c:\\halo\\SOURCE\\cache\\cache_files_windows.c",
 		1405,
@@ -2548,8 +2548,8 @@ static boolean cached_map_issue_async_request(
 	HANDLE file,
 	OVERLAPPED *overlapped,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	volatile boolean *completion_flag,
 	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine)
 {
@@ -2591,12 +2591,12 @@ static boolean cached_map_issue_async_request(
 	sees FALSE: nothing was issued, so no completion will come */
 	{
 #ifndef HALO_CONSOLE_IO_RETRY_FOREVER
-		unsigned long first_try = GetTickCount();
+		uint32_t first_try = GetTickCount();
 #endif
 
 		while (TRUE)
 		{
-			unsigned long error_code;
+			uint32_t error_code;
 
 #ifdef HALO_CONSOLE_WAIT_POLL
 			console_wait_poll();
@@ -2623,7 +2623,7 @@ static boolean cached_map_issue_async_request(
 #endif
 				)
 			{
-				error(_error_silent, "cache file: a %ld-byte request at %ld could not be issued (#%lu): failed",
+				error(_error_silent, "cache file: a %d-byte request at %d could not be issued (#%u): failed",
 					size, offset, error_code);
 				overlapped->Internal = error_code ? error_code : ERROR_INVALID_HANDLE;
 				return FALSE;
@@ -2639,8 +2639,8 @@ static boolean cached_map_issue_async_read(
 	HANDLE file,
 	OVERLAPPED *overlapped,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	volatile boolean *completion_flag,
 	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine)
 {
@@ -2659,8 +2659,8 @@ static boolean cached_map_issue_async_write(
 	HANDLE file,
 	OVERLAPPED *overlapped,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	volatile boolean *completion_flag,
 	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine)
 {

@@ -118,7 +118,7 @@ void mcc_loading_stage(enum mcc_loading_stage stage)
     mcc_loading_pulse();
 }
 
-void mcc_loading_update(enum mcc_loading_stage stage, unsigned long done, unsigned long total)
+void mcc_loading_update(enum mcc_loading_stage stage, uint32_t done, uint32_t total)
 {
     real progress;
     if (!mcc_loading.active || stage < 0 || stage >= MCC_LOADING_STAGES ||

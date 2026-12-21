@@ -9,7 +9,7 @@
 #include "mcc_cache.h"
 #include "mcc_hud_draw.h"
 
-static real mcc_terminal_scale(long index)
+static real mcc_terminal_scale(int32_t index)
 {
     struct font_header const *font;
     real height;
@@ -21,13 +21,13 @@ static real mcc_terminal_scale(long index)
     return height>15.0f ? 15.0f/height : 1.0f;
 }
 
-short mcc_terminal_line_height(long font, short height)
+short mcc_terminal_line_height(int32_t font, short height)
 {
     real scale=mcc_terminal_scale(font);
     return scale==1.0f ? height : (short)(height*scale+0.5f);
 }
 
-boolean mcc_terminal_draw(long font, rectangle2d const *bounds, char const *text)
+boolean mcc_terminal_draw(int32_t font, rectangle2d const *bounds, char const *text)
 {
     real scale=mcc_terminal_scale(font);
     real right,bottom;

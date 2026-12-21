@@ -92,7 +92,7 @@ struct ppgl_program
 	GLuint program;
 	BOOL failed;
 	GLint vertex_floats, pixel_floats, vertex_ints, pixel_ints, vertex_bools, pixel_bools, pixel_fix;
-	unsigned long vertex_float_count, pixel_float_count;
+	uint32_t vertex_float_count, pixel_float_count;
 	unsigned char pixel_samplers[D3D9_SHADER_SAMPLERS];
 };
 
@@ -101,21 +101,21 @@ struct ppgl_effect
 	BOOL used;
 	void *binary;
 	struct d3d9_effect effect;
-	long technique;
+	int32_t technique;
 	/* each parameter's value (its defaults' words, as D3DX keeps them) and
 	a texture parameter's texture */
 	uint32_t **values;
 	GLuint *textures;
 	GLenum *texture_targets;
 	BOOL *texture_mipmapped;
-	long semantics[NUMBER_OF_PPGL_SEMANTICS];
+	int32_t semantics[NUMBER_OF_PPGL_SEMANTICS];
 	struct ppgl_program programs[PPGL_MAXIMUM_PASSES];
 	char name[64];
 };
 
 struct ppgl_sampler
 {
-	unsigned long key;
+	uint32_t key;
 	GLuint sampler;
 };
 
@@ -137,17 +137,17 @@ static struct
 	secondary chain's two, of the back buffer's size and format */
 	GLuint main_textures[3], main_framebuffers[3];
 	GLuint secondary_textures[2], secondary_framebuffers[2];
-	unsigned long width, height;
+	uint32_t width, height;
 	GLenum format;
 	struct ppgl_chain main_chain, secondary_chain;
 	/* the G-buffer */
 	GLuint gbuffer_textures[3], gbuffer_framebuffer;
 	GLuint gbuffer_program;
 	GLint gbuffer_uniforms[6];
-	long gbuffer_serial;
+	int32_t gbuffer_serial;
 	/* the bloom's targets, an eighth of the size */
 	GLuint bloom_textures[2], bloom_framebuffers[2];
-	unsigned long bloom_width, bloom_height;
+	uint32_t bloom_width, bloom_height;
 	GLuint bloom_programs[3];
 	GLint bloom_uniforms[3][4];
 	/* OpenSauce's motion blur (PP_MotionBlur.fx), made at its first draw:
@@ -172,13 +172,13 @@ its program, its uniforms, and whether it failed */
 	BOOL stage_active;
 	struct opensauce_pp_frame frame;
 	struct render_target_entry *back_buffer;
-	long frame_serial;
-	unsigned long logged;
+	int32_t frame_serial;
+	uint32_t logged;
 } ppgl;
 
 /* ---------- private code */
 
-static void ppgl_log_once(unsigned long bit, const char *format, ...)
+static void ppgl_log_once(uint32_t bit, const char *format, ...)
 {
 	char text[512];
 	va_list arguments;
@@ -192,7 +192,7 @@ static void ppgl_log_once(unsigned long bit, const char *format, ...)
 	platform_log("OpenSauce post-processing: %s", text);
 }
 
-static GLuint ppgl_texture_new(GLenum format, unsigned long width, unsigned long height)
+static GLuint ppgl_texture_new(GLenum format, uint32_t width, uint32_t height)
 {
 	GLuint texture;
 	GLenum data_format = GL_RGBA, type = GL_UNSIGNED_BYTE;
@@ -246,7 +246,7 @@ static void ppgl_targets_release(void)
 }
 
 /* the targets, of the back buffer's size and format */
-static void ppgl_targets_fit(unsigned long width, unsigned long height, GLenum format)
+static void ppgl_targets_fit(uint32_t width, uint32_t height, GLenum format)
 {
 	int index;
 	GLenum draw_buffers[3] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2 };
@@ -618,7 +618,7 @@ static void ppgl_pass_state(void)
 	glDepthMask(GL_FALSE);
 }
 
-static void ppgl_triangle_draw(GLuint framebuffer, unsigned long width, unsigned long height)
+static void ppgl_triangle_draw(GLuint framebuffer, uint32_t width, uint32_t height)
 {
 	glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
 	glViewport(0, 0, (GLsizei)width, (GLsizei)height);
@@ -729,7 +729,7 @@ static void ppgl_gbuffer_make(void)
 
 /* ---------- effects */
 
-static struct ppgl_effect *ppgl_effect_get(long effect)
+static struct ppgl_effect *ppgl_effect_get(int32_t effect)
 {
 	if (effect < 0 || effect >= PPGL_MAXIMUM_EFFECTS || !ppgl.effects[effect].used)
 		return NULL;
@@ -738,7 +738,7 @@ static struct ppgl_effect *ppgl_effect_get(long effect)
 
 static void ppgl_effect_free(struct ppgl_effect *effect)
 {
-	unsigned long index;
+	uint32_t index;
 	int pass;
 
 	for (pass = 0; pass < PPGL_MAXIMUM_PASSES; pass++)
@@ -759,7 +759,7 @@ static void ppgl_effect_free(struct ppgl_effect *effect)
 
 /* a parameter's words written (as its type: a float from an integer's, an
 integer from a float's) */
-static void ppgl_value_write(struct ppgl_effect *effect, long parameter, int type, const void *values, int count)
+static void ppgl_value_write(struct ppgl_effect *effect, int32_t parameter, int type, const void *values, int count)
 {
 	const struct d3d9_parameter *description;
 	const uint32_t *words = values;
@@ -768,7 +768,7 @@ static void ppgl_value_write(struct ppgl_effect *effect, long parameter, int typ
 	if (parameter < 0 || !effect->values[parameter])
 		return;
 	description = &effect->effect.parameters[parameter];
-	for (index = 0; index < count && (unsigned long)index < description->default_count; index++)
+	for (index = 0; index < count && (uint32_t)index < description->default_count; index++)
 	{
 		uint32_t word = words[index];
 		BOOL given_float = type == _opensauce_pp_value_float || type == _opensauce_pp_value_argb_color ||
@@ -815,17 +815,17 @@ static float ppgl_value_float(const struct d3d9_parameter *description, uint32_t
 ones into floats (registers of four), the integer ones into ints, the
 booleans into bools */
 static void ppgl_constants_fill(struct ppgl_effect *effect, const struct d3d9_constant *constants,
-	unsigned long constant_count, float *floats, unsigned long float_registers, int *ints, int *bools)
+	uint32_t constant_count, float *floats, uint32_t float_registers, int *ints, int *bools)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < constant_count; index++)
 	{
 		const struct d3d9_constant *constant = &constants[index];
-		long parameter = d3d9_effect_parameter_find(&effect->effect, constant->name);
+		int32_t parameter = d3d9_effect_parameter_find(&effect->effect, constant->name);
 		const struct d3d9_parameter *description;
 		const uint32_t *words;
-		unsigned long rows, columns, elements, element, register_index = 0;
+		uint32_t rows, columns, elements, element, register_index = 0;
 
 		if (parameter < 0 || !effect->values[parameter])
 			continue;
@@ -840,14 +840,14 @@ static void ppgl_constants_fill(struct ppgl_effect *effect, const struct d3d9_co
 		for (element = 0; element < elements; element++)
 		{
 			const uint32_t *element_words = words + element * rows * columns;
-			unsigned long major, minor, majors, minors;
+			uint32_t major, minor, majors, minors;
 			BOOL by_columns = constant->klass == _d3d9_class_matrix_columns;
 
 			majors = by_columns ? columns : rows;
 			minors = by_columns ? rows : columns;
 			for (major = 0; major < majors; major++, register_index++)
 			{
-				unsigned long reg = constant->reg + register_index;
+				uint32_t reg = constant->reg + register_index;
 
 				if (register_index >= constant->count)
 					break;
@@ -893,7 +893,7 @@ static void ppgl_shader_registers(struct ppgl_effect *effect, const struct d3d9_
 	if (shader->has_preshader)
 	{
 		float inputs[D3D9_SHADER_FLOAT_REGISTERS * 4];
-		unsigned long input_registers = shader->preshader.input_components / 4;
+		uint32_t input_registers = shader->preshader.input_components / 4;
 
 		memset(inputs, 0, sizeof(inputs));
 		if (input_registers > D3D9_SHADER_FLOAT_REGISTERS)
@@ -913,14 +913,14 @@ static GLuint ppgl_sampler_get(const struct d3d9_parameter *sampler, BOOL mipmap
 	{
 		GL_REPEAT, GL_REPEAT, GL_MIRRORED_REPEAT, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_BORDER, GL_MIRRORED_REPEAT
 	};
-	unsigned long u = sampler->sampler_states[_d3d9_sampler_address_u];
-	unsigned long v = sampler->sampler_states[_d3d9_sampler_address_v];
-	unsigned long w = sampler->sampler_states[_d3d9_sampler_address_w];
-	unsigned long magnify = sampler->sampler_states[_d3d9_sampler_mag_filter];
-	unsigned long minify = sampler->sampler_states[_d3d9_sampler_min_filter];
-	unsigned long mip = sampler->sampler_states[_d3d9_sampler_mip_filter];
-	unsigned long border = sampler->sampler_states[_d3d9_sampler_border_color];
-	unsigned long key;
+	uint32_t u = sampler->sampler_states[_d3d9_sampler_address_u];
+	uint32_t v = sampler->sampler_states[_d3d9_sampler_address_v];
+	uint32_t w = sampler->sampler_states[_d3d9_sampler_address_w];
+	uint32_t magnify = sampler->sampler_states[_d3d9_sampler_mag_filter];
+	uint32_t minify = sampler->sampler_states[_d3d9_sampler_min_filter];
+	uint32_t mip = sampler->sampler_states[_d3d9_sampler_mip_filter];
+	uint32_t border = sampler->sampler_states[_d3d9_sampler_border_color];
+	uint32_t key;
 	GLuint object;
 	GLenum min_filter;
 	int index;
@@ -985,7 +985,7 @@ static struct ppgl_program *ppgl_program_get(struct ppgl_effect *effect, int pas
 	char *pixel_text, *vertex_text, error[256], what[128];
 	struct xgpu_text text = { 0 };
 	GLuint vertex_shader = 0, pixel_shader = 0;
-	unsigned long index;
+	uint32_t index;
 
 	if (program->program || program->failed)
 		return program->program ? program : NULL;
@@ -1040,7 +1040,7 @@ static struct ppgl_program *ppgl_program_get(struct ppgl_effect *effect, int pas
 	{
 		char name[8];
 
-		snprintf(name, sizeof(name), "s%lu", index);
+		snprintf(name, sizeof(name), "s%u", index);
 		if (program->pixel_samplers[index])
 			glUniform1i(glGetUniformLocation(program->program, name), (GLint)index);
 	}
@@ -1048,18 +1048,18 @@ static struct ppgl_program *ppgl_program_get(struct ppgl_effect *effect, int pas
 }
 
 /* the texture a sampler register of a shader reads, with its sampler */
-static void ppgl_sampler_bind(struct ppgl_effect *effect, const struct d3d9_shader *shader, unsigned long reg,
+static void ppgl_sampler_bind(struct ppgl_effect *effect, const struct d3d9_shader *shader, uint32_t reg,
 	unsigned char kind)
 {
-	unsigned long index;
+	uint32_t index;
 	GLenum target = kind == 3 ? GL_TEXTURE_CUBE_MAP : kind == 4 ? GL_TEXTURE_3D : GL_TEXTURE_2D;
 
 	for (index = 0; index < shader->constant_count; index++)
 	{
 		const struct d3d9_constant *constant = &shader->constants[index];
-		long sampler, texture;
+		int32_t sampler, texture;
 
-		if (constant->regset != _d3d9_regset_sampler || reg < constant->reg || reg >= (unsigned long)constant->reg +
+		if (constant->regset != _d3d9_regset_sampler || reg < constant->reg || reg >= (uint32_t)constant->reg +
 			(constant->count ? constant->count : 1))
 		{
 			continue;
@@ -1083,10 +1083,10 @@ static void ppgl_sampler_bind(struct ppgl_effect *effect, const struct d3d9_shad
 	}
 }
 
-static void ppgl_texture_set(struct ppgl_effect *effect, long parameter, GLenum target, GLuint texture,
+static void ppgl_texture_set(struct ppgl_effect *effect, int32_t parameter, GLenum target, GLuint texture,
 	BOOL mipmapped)
 {
-	if (parameter < 0 || (unsigned long)parameter >= effect->effect.parameter_count)
+	if (parameter < 0 || (uint32_t)parameter >= effect->effect.parameter_count)
 		return;
 	effect->textures[parameter] = texture;
 	effect->texture_targets[parameter] = target;
@@ -1185,12 +1185,12 @@ int halo_opensauce_pp_available(void)
 #endif
 }
 
-long halo_opensauce_pp_effect_load(const void *binary, unsigned long size, const char *name, const char *technique)
+int32_t halo_opensauce_pp_effect_load(const void *binary, uint32_t size, const char *name, const char *technique)
 {
 	struct ppgl_effect *effect = NULL;
 	char error[256];
-	long index;
-	unsigned long parameter;
+	int32_t index;
+	uint32_t parameter;
 	int semantic;
 
 	if (!halo_opensauce_pp_available() || !binary || !size)
@@ -1275,7 +1275,7 @@ long halo_opensauce_pp_effect_load(const void *binary, unsigned long size, const
 	return index;
 }
 
-int halo_opensauce_pp_parameter_exists(long effect_index, const char *name)
+int halo_opensauce_pp_parameter_exists(int32_t effect_index, const char *name)
 {
 	struct ppgl_effect *effect = ppgl_effect_get(effect_index);
 
@@ -1296,7 +1296,7 @@ void halo_opensauce_pp_unload(void)
 	}
 }
 
-void halo_opensauce_pp_parameter_set(long effect_index, const char *name, int type, const void *values, int count)
+void halo_opensauce_pp_parameter_set(int32_t effect_index, const char *name, int type, const void *values, int count)
 {
 	struct ppgl_effect *effect = ppgl_effect_get(effect_index);
 
@@ -1304,7 +1304,7 @@ void halo_opensauce_pp_parameter_set(long effect_index, const char *name, int ty
 		ppgl_value_write(effect, d3d9_effect_parameter_find(&effect->effect, name), type, values, count);
 }
 
-void halo_opensauce_pp_parameter_texture(long effect_index, const char *name, const void *texture)
+void halo_opensauce_pp_parameter_texture(int32_t effect_index, const char *name, const void *texture)
 {
 	struct ppgl_effect *effect = ppgl_effect_get(effect_index);
 	struct xgpu_texture_description description;
@@ -1420,7 +1420,7 @@ void halo_opensauce_pp_effect_end(int drew, float fade)
 	ppgl_chain_scene_to_last(&ppgl.main_chain);
 }
 
-int halo_opensauce_pp_shader_draw(long effect_index, const struct opensauce_pp_pass *passes, int pass_count,
+int halo_opensauce_pp_shader_draw(int32_t effect_index, const struct opensauce_pp_pass *passes, int pass_count,
 	const short tessellation[2], const float x_bounds[2], const float y_bounds[2])
 {
 	struct ppgl_effect *effect = ppgl_effect_get(effect_index);
@@ -1438,11 +1438,11 @@ int halo_opensauce_pp_shader_draw(long effect_index, const struct opensauce_pp_p
 	if (!effect || !ppgl.stage_active)
 		return FALSE;
 	technique = &effect->effect.techniques[effect->technique];
-	if ((unsigned long)pass_count != technique->pass_count)
+	if ((uint32_t)pass_count != technique->pass_count)
 	{
-		ppgl_log_once(4, "an effect's technique has %lu passes, its tag %d: drawn by its tag's", technique->pass_count,
+		ppgl_log_once(4, "an effect's technique has %u passes, its tag %d: drawn by its tag's", technique->pass_count,
 			pass_count);
-		if ((unsigned long)pass_count > technique->pass_count)
+		if ((uint32_t)pass_count > technique->pass_count)
 			pass_count = (int)technique->pass_count;
 	}
 	/* the standard values (c_shader_postprocess::SetVariables) */
@@ -1478,7 +1478,7 @@ int halo_opensauce_pp_shader_draw(long effect_index, const struct opensauce_pp_p
 		const struct d3d9_pass *effect_pass = &technique->passes[pass_index];
 		const struct d3d9_shader *vertex_shader, *pixel_shader;
 		float fix[4];
-		unsigned long sampler;
+		uint32_t sampler;
 
 		if (!program)
 			return FALSE;
@@ -1793,7 +1793,7 @@ void halo_opensauce_pp_stage_end(void)
 
 /* (no post-processing here: OpenGL ES, the consoles, the server) */
 int halo_opensauce_pp_available(void) { return 0; }
-long halo_opensauce_pp_effect_load(const void *binary, unsigned long size, const char *name, const char *technique)
+int32_t halo_opensauce_pp_effect_load(const void *binary, uint32_t size, const char *name, const char *technique)
 {
 	(void)binary;
 	(void)size;
@@ -1801,7 +1801,7 @@ long halo_opensauce_pp_effect_load(const void *binary, unsigned long size, const
 	(void)technique;
 	return -1;
 }
-int halo_opensauce_pp_parameter_exists(long effect, const char *name)
+int halo_opensauce_pp_parameter_exists(int32_t effect, const char *name)
 {
 	(void)effect;
 	(void)name;
@@ -1820,7 +1820,7 @@ void halo_opensauce_pp_effect_end(int drew, float fade)
 	(void)drew;
 	(void)fade;
 }
-void halo_opensauce_pp_parameter_set(long effect, const char *name, int type, const void *values, int count)
+void halo_opensauce_pp_parameter_set(int32_t effect, const char *name, int type, const void *values, int count)
 {
 	(void)effect;
 	(void)name;
@@ -1828,13 +1828,13 @@ void halo_opensauce_pp_parameter_set(long effect, const char *name, int type, co
 	(void)values;
 	(void)count;
 }
-void halo_opensauce_pp_parameter_texture(long effect, const char *name, const void *texture)
+void halo_opensauce_pp_parameter_texture(int32_t effect, const char *name, const void *texture)
 {
 	(void)effect;
 	(void)name;
 	(void)texture;
 }
-int halo_opensauce_pp_shader_draw(long effect, const struct opensauce_pp_pass *passes, int pass_count,
+int halo_opensauce_pp_shader_draw(int32_t effect, const struct opensauce_pp_pass *passes, int pass_count,
 	const short tessellation[2], const float x_bounds[2], const float y_bounds[2])
 {
 	(void)effect;

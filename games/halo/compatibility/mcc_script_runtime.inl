@@ -11,14 +11,14 @@
  * forwarding frames. Keep script-call frames (lexical parameters) intact and
  * only elide identical result types, so native casts and sleep remain valid.
  * All live state stays in the checkpointed thread buffer. */
-static boolean mcc_hs_if_tail(short function, long thread_index, boolean initialize)
+static boolean mcc_hs_if_tail(short function, int32_t thread_index, boolean initialize)
 {
     struct hs_thread_datum *thread;
     struct hs_syntax_node *call, *predicate, *condition, *branch;
-    long *state, selected, *destination;
+    int32_t *state, selected, *destination;
     if (!mcc_cache_tags_loaded() || function != _hs_function_if || initialize) return FALSE;
     thread = hs_thread_get(thread_index);
-    state = (long *)thread->stack->data;
+    state = (int32_t *)thread->stack->data;
     if (state[1] != NONE) return FALSE;
     call = hs_syntax_get(thread->stack->expression_index);
     predicate = call ? hs_syntax_get(call->data) : NULL;
@@ -39,7 +39,7 @@ static boolean mcc_hs_if_tail(short function, long thread_index, boolean initial
 static void mcc_hs_speed_reconcile(word designator, boolean write)
 {
     struct hs_global_datum *global;
-    union { long bits; real number; } value;
+    union { int32_t bits; real number; } value;
     if (!mcc_game_speed_global(designator)) return;
     global=datum_get(hs_global_data,designator+hs_external_global_count);
     value.bits=global->value;
@@ -47,13 +47,13 @@ static void mcc_hs_speed_reconcile(word designator, boolean write)
     value.number=game_time_get_speed();
     global->value=value.bits;
 }
-long hs_cast(long thread_index, short actual_type, short desired_type, long value);
-static void mcc_hs_release_thread(long thread_index);
+int32_t hs_cast(int32_t thread_index, short actual_type, short desired_type, int32_t value);
+static void mcc_hs_release_thread(int32_t thread_index);
 
-void mcc_script_finished_evaluate(short function, long thread_index, boolean initialize)
+void mcc_script_finished_evaluate(short function, int32_t thread_index, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread_index,initialize);
-    long target=NONE;
+    int32_t *args=hs_macro_function_evaluate(function,thread_index,initialize);
+    int32_t target=NONE;
     short script;
     if (!args) return;
     script=args[0] ? hs_find_script_by_name((char const *)xbox_pointer((unsigned int)args[0])) : NONE;
@@ -63,11 +63,11 @@ void mcc_script_finished_evaluate(short function, long thread_index, boolean ini
     hs_return(thread_index,target!=NONE && hs_thread_get(target)->sleep_until==NONE);
 }
 
-void mcc_sleep_forever_evaluate(short function, long thread_index, boolean initialize)
+void mcc_sleep_forever_evaluate(short function, int32_t thread_index, boolean initialize)
 {
     struct hs_thread_datum *thread=hs_thread_get(thread_index);
-    long *script=hs_stack_allocate(thread_index,sizeof(long));
-    long target=thread_index;
+    int32_t *script=hs_stack_allocate(thread_index,sizeof(int32_t));
+    int32_t target=thread_index;
     (void)function;
     if (!script) return;
     if (initialize) {
@@ -104,17 +104,17 @@ void mcc_sleep_forever_evaluate(short function, long thread_index, boolean initi
 }
 
 struct mcc_hs_arguments {
-    unsigned long magic;
+    uint32_t magic;
     short script, count, next, phase;
-    unsigned long references;
-    long expression, result;
-    long values[1];
+    uint32_t references;
+    int32_t expression, result;
+    int32_t values[1];
 };
 #define MCC_HS_ARGUMENT_MAGIC 0x5043434DUL
 
-static long mcc_hs_arguments_size(short count)
+static int32_t mcc_hs_arguments_size(short count)
 {
-    return (long)offsetof(struct mcc_hs_arguments, values) + count * (long)sizeof(long);
+    return (int32_t)offsetof(struct mcc_hs_arguments, values) + count * (int32_t)sizeof(int32_t);
 }
 
 static struct mcc_hs_arguments *mcc_hs_frame(struct hs_stack_frame *frame)
@@ -122,7 +122,7 @@ static struct mcc_hs_arguments *mcc_hs_frame(struct hs_stack_frame *frame)
     struct hs_syntax_node *call;
     struct mcc_hs_arguments *state;
     struct mcc_script_signature const *signature;
-    if (!frame || frame->size < (long)offsetof(struct mcc_hs_arguments, values) ||
+    if (!frame || frame->size < (int32_t)offsetof(struct mcc_hs_arguments, values) ||
         !(call = hs_syntax_get(frame->expression_index)) || (call->flags & 3) != 2 ||
         !(signature = mcc_parameters_signature(call->script_index)) || !signature->count) return NULL;
     state = (struct mcc_hs_arguments *)frame->data;
@@ -139,7 +139,7 @@ static void mcc_hs_release_arguments(struct mcc_hs_arguments *state)
     state->references = 0;
 }
 
-static void mcc_hs_release_thread(long thread_index)
+static void mcc_hs_release_thread(int32_t thread_index)
 {
     struct hs_thread_datum *thread = hs_thread_get(thread_index);
     struct hs_stack_frame *frame;
@@ -151,15 +151,15 @@ static void mcc_hs_release_thread(long thread_index)
     }
 }
 
-void mcc_executing_thread_evaluate(short function, long thread_index, boolean initialize)
+void mcc_executing_thread_evaluate(short function, int32_t thread_index, boolean initialize)
 {
     (void)function; (void)initialize;
     if (mcc_cache_tags_loaded()) hs_return(thread_index, thread_index);
 }
 
-void mcc_kill_thread_evaluate(short function, long thread_index, boolean initialize)
+void mcc_kill_thread_evaluate(short function, int32_t thread_index, boolean initialize)
 {
-    long *arguments, target;
+    int32_t *arguments, target;
     struct hs_thread_datum *thread;
     if (!mcc_cache_tags_loaded()) return;
     arguments = hs_macro_function_evaluate(function, thread_index, initialize);
@@ -167,7 +167,7 @@ void mcc_kill_thread_evaluate(short function, long thread_index, boolean initial
     target = arguments[0];
     /* Accept only salted live handles, not untrusted absolute slot indices.
      * A deleted console thread's handle must not kill its replacement. */
-    thread = target != NONE && (unsigned long)target >> 16 && hs_thread_data && hs_thread_data->valid ?
+    thread = target != NONE && (uint32_t)target >> 16 && hs_thread_data && hs_thread_data->valid ?
         datum_try_and_get(hs_thread_data, target) : NULL;
     if (thread) {
         mcc_hs_release_thread(target);
@@ -187,7 +187,7 @@ void mcc_kill_thread_evaluate(short function, long thread_index, boolean initial
     hs_return(thread_index, 0);
 }
 
-static long *mcc_hs_parameter_address(long thread_index, struct hs_syntax_node *node, short *type)
+static int32_t *mcc_hs_parameter_address(int32_t thread_index, struct hs_syntax_node *node, short *type)
 {
     struct hs_thread_datum *thread = hs_thread_get(thread_index);
     struct hs_stack_frame *frame;
@@ -208,9 +208,9 @@ static long *mcc_hs_parameter_address(long thread_index, struct hs_syntax_node *
     return NULL;
 }
 
-static boolean mcc_hs_parameter_evaluate(long thread_index, struct hs_syntax_node *node, long *destination)
+static boolean mcc_hs_parameter_evaluate(int32_t thread_index, struct hs_syntax_node *node, int32_t *destination)
 {
-    long *value;
+    int32_t *value;
     short type;
     if (mcc_parameter_type(node, NULL) == -1) return FALSE;
     value = mcc_hs_parameter_address(thread_index, node, &type);
@@ -227,7 +227,7 @@ static boolean mcc_hs_parameter_evaluate(long thread_index, struct hs_syntax_nod
     return TRUE;
 }
 
-static boolean mcc_hs_script_evaluate(short script_index, long thread_index, boolean initialize)
+static boolean mcc_hs_script_evaluate(short script_index, int32_t thread_index, boolean initialize)
 {
     struct mcc_script_signature const *signature = mcc_parameters_signature(script_index);
     struct hs_thread_datum *thread;
@@ -258,7 +258,7 @@ static boolean mcc_hs_script_evaluate(short script_index, long thread_index, boo
             state->references |= 1u << (state->next - 1);
         }
         if (state->next < state->count) {
-            long expression = state->expression;
+            int32_t expression = state->expression;
             short slot = state->next++;
             argument = hs_syntax_get(expression);
             if (!argument || argument->type != signature->types[slot]) { hs_syntax_error(thread_index); return TRUE; }
@@ -273,20 +273,20 @@ static boolean mcc_hs_script_evaluate(short script_index, long thread_index, boo
             hs_return(thread_index, state->result);
         } else hs_evaluate(thread_index, script->root_expression_index, &state->result);
     } else {
-        long result = state->result;
+        int32_t result = state->result;
         mcc_hs_release_arguments(state);
         hs_return(thread_index, result);
     }
     return TRUE;
 }
 
-static boolean mcc_hs_parameter_set(long thread_index, struct hs_syntax_node *variable, boolean initialize)
+static boolean mcc_hs_parameter_set(int32_t thread_index, struct hs_syntax_node *variable, boolean initialize)
 {
     short type;
-    long *destination, *value;
+    int32_t *destination, *value;
     if (mcc_parameter_type(variable, NULL) == -1) return FALSE;
     destination = mcc_hs_parameter_address(thread_index, variable, &type);
-    value = hs_stack_allocate(thread_index, sizeof(long));
+    value = hs_stack_allocate(thread_index, sizeof(int32_t));
     if (!value) return TRUE;
     if (!destination) { hs_syntax_error(thread_index); return TRUE; }
     if (initialize) hs_evaluate(thread_index, variable->next_node_index, value);

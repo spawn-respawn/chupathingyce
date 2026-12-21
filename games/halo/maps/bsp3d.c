@@ -49,22 +49,22 @@ enum
 typedef void (*bsp3d_line_leaf_proc)(
 	real_point3d const *point0,
 	real_point3d const *point1,
-	long leaf_index,
+	int32_t leaf_index,
 	void *context);
 
 typedef void (*bsp3d_polygon_leaf_proc)(
 	real_point3d const *vertices,
 	short vertex_count,
-	long leaf_index,
-	long plane_designator,
+	int32_t leaf_index,
+	int32_t plane_designator,
 	void *context);
 
 /* ---------- prototypes */
 
-static long bsp3d_clip_polygon_to_leaves_recursive(
+static int32_t bsp3d_clip_polygon_to_leaves_recursive(
 	struct bsp3d const *bsp,
-	long node_index,
-	long plane_designator,
+	int32_t node_index,
+	int32_t plane_designator,
 	real_point3d const *vertices,
 	short vertex_count,
 	real epsilon,
@@ -87,16 +87,16 @@ static __inline real bsp3d_polygon_plane_distance_to_point(
 
 /* ---------- globals */
 
-long node_count;
+int32_t node_count;
 
 /* port: whether a map's malformed bsp3d was reported (once) */
 static boolean warned_about_bsp3d_nodes;
 
 /* ---------- public code */
 
-long bsp3d_test_point(
+int32_t bsp3d_test_point(
 	struct bsp3d const *bsp,
-	long node_index,
+	int32_t node_index,
 	union real_point3d const *point)
 {
 	short depth = 0;
@@ -149,15 +149,15 @@ same leaf (physics/point_leaf_cache.c). The four nearest distances
 are kept in order (m0 <= m1 <= m2 <= m3) with the planes of the first three:
 every other plane is at least the fourth's distance away. (A plane whose
 distance is not a number sends every point the same way: it is passed over) */
-long bsp3d_test_point_nearest_planes(
+int32_t bsp3d_test_point_nearest_planes(
 	struct bsp3d const *bsp,
-	long node_index,
+	int32_t node_index,
 	union real_point3d const *point,
 	struct bsp3d_point_planes *planes)
 {
 	short depth = 0;
 	real m0 = REAL_MAX, m1 = REAL_MAX, m2 = REAL_MAX, m3 = REAL_MAX;
-	long p0 = 0, p1 = 0, p2 = 0;
+	int32_t p0 = 0, p1 = 0, p2 = 0;
 
 	do
 	{
@@ -194,7 +194,7 @@ long bsp3d_test_point_nearest_planes(
 		if (magnitude < m3)
 		{
 			/* (the plane's index, its complement for the back side) */
-			long designator = distance >= 0.f ? node->plane_designator : ~node->plane_designator;
+			int32_t designator = distance >= 0.f ? node->plane_designator : ~node->plane_designator;
 
 			if (magnitude < m2)
 			{
@@ -243,9 +243,9 @@ long bsp3d_test_point_nearest_planes(
 }
 #endif
 
-long bsp3d_clip_line_to_leaves(
+int32_t bsp3d_clip_line_to_leaves(
 	struct bsp3d const *bsp,
-	long node_index,
+	int32_t node_index,
 	real_point3d const *p0,
 	real_point3d const *p1,
 	bsp3d_line_leaf_proc handler,
@@ -256,7 +256,7 @@ long bsp3d_clip_line_to_leaves(
 	boolean p1_flags[2];
 	short child_index;
 
-	long intersected_leaf_count = 0;
+	int32_t intersected_leaf_count = 0;
 	struct bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&bsp->nodes, node_index, struct bsp3d_node);
 	real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&bsp->planes, node->plane_designator, real_plane3d);
 	real p0_d = bsp3d_plane_distance_to_point(plane, p0);
@@ -297,7 +297,7 @@ long bsp3d_clip_line_to_leaves(
 		{
 			real_point3d const *c0 = p0_flags[child_index == 0] ? &intersection : p0;
 			real_point3d const *c1 = p1_flags[child_index == 0] ? &intersection : p1;
-			long child = node->children[child_index];
+			int32_t child = node->children[child_index];
 
 			if (child & LONG_MIN)
 			{
@@ -321,16 +321,16 @@ long bsp3d_clip_line_to_leaves(
 	return intersected_leaf_count;
 }
 
-long bsp3d_clip_polygon_to_leaves(
+int32_t bsp3d_clip_polygon_to_leaves(
 	struct bsp3d const *bsp,
-	long node_index,
+	int32_t node_index,
 	real_point3d const *vertices,
 	short vertex_count,
 	real epsilon,
 	bsp3d_polygon_leaf_proc proc,
 	void *context)
 {
-	long result = bsp3d_clip_polygon_to_leaves_recursive(
+	int32_t result = bsp3d_clip_polygon_to_leaves_recursive(
 		bsp,
 		node_index,
 		NONE,
@@ -345,10 +345,10 @@ long bsp3d_clip_polygon_to_leaves(
 
 /* ---------- private code */
 
-static long bsp3d_clip_polygon_to_leaves_recursive(
+static int32_t bsp3d_clip_polygon_to_leaves_recursive(
 	struct bsp3d const *bsp,
-	long node_index,
-	long plane_designator,
+	int32_t node_index,
+	int32_t plane_designator,
 	real_point3d const *vertices,
 	short vertex_count,
 	real epsilon,
@@ -362,7 +362,7 @@ static long bsp3d_clip_polygon_to_leaves_recursive(
 	short vertex_index;
 	short child_index;
 
-	long intersected_leaf_count = 0;
+	int32_t intersected_leaf_count = 0;
 	struct bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(
 		&bsp->nodes,
 		node_index,

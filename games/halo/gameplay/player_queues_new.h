@@ -4,6 +4,7 @@ PLAYER_QUEUES_NEW.H
 
 #ifndef __PLAYER_QUEUES_NEW_H
 #define __PLAYER_QUEUES_NEW_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- structures */
@@ -21,15 +22,15 @@ void update_server_delete(
 void update_server_start(
 	void);
 void update_server_add_player(
-	long player_index);
+	int32_t player_index);
 void update_server_next_update(
 	void);
 void update_server_build_server_update(
-	long machine_index,
+	int32_t machine_index,
 	struct server_update *update,
-	long *update_number);
+	int32_t *update_number);
 void update_server_handle_client_update(
-	long machine_index,
+	int32_t machine_index,
 	struct player_action *actions);
 
 boolean update_client_new(
@@ -39,14 +40,14 @@ void update_client_delete(
 void update_client_start(
 	void);
 void update_client_add_player(
-	long player_index);
+	int32_t player_index);
 void update_client_queue(
 	struct player_action const *action);
 void update_client_queue_push(
 	void);
 boolean update_client_dequeue(
 	struct player_action *actions);
-long update_client_get_maximum_possible_server_time(
+int32_t update_client_get_maximum_possible_server_time(
 	void);
 void update_client_local_ticks(
 	short ticks);
@@ -54,7 +55,7 @@ void update_client_build_client_update(
 	struct player_action_collection *action_collection);
 void update_client_handle_server_update(
 	struct server_update *update,
-	long update_number);
+	int32_t update_number);
 
 void update_queues_reset_and_fill_with_lies(
 	void);
@@ -71,17 +72,17 @@ enum
 
 /* (the host) a client machine's player's action at the client's tick */
 void update_server_handle_distributed_input(
-	long player_index,
-	long tick,
+	int32_t player_index,
+	int32_t tick,
 	struct player_action const *action,
 	unsigned short const *control_flags,
 	short count);
 /* (the host) the update its last tick ran (NONE for none), and an update's
 actions (NULL once it is gone) */
-long update_server_ticked_update_number(
+int32_t update_server_ticked_update_number(
 	void);
 struct player_action const *update_server_update_actions(
-	long update_number,
+	int32_t update_number,
 	short *count);
 /* (the host) a player of its own machine's (the multiplayer bots, port/
 linux/game/mpbots.c) action as its tick ran it, in place of its queue's in
@@ -98,7 +99,7 @@ at least every third of a second while it has one (ours), so that a longer
 silence lets go of its trigger and buttons */
 void update_client_handle_relayed_action(
 	short player_index,
-	long update_number,
+	int32_t update_number,
 	struct player_action const *action,
 	unsigned short const *control_flags,
 	short count,
@@ -107,15 +108,15 @@ void update_client_handle_relayed_action(
 ticks up to it; FALSE before its first */
 boolean update_client_distributed_input(
 	short local_player_index,
-	long *tick,
+	int32_t *tick,
 	struct player_action *action,
 	unsigned short *control_flags);
-long player_new_queue(
-	long player_index);
+int32_t player_new_queue(
+	int32_t player_index);
 #ifdef HALO_FEATURE_BOTS
 /* Host-local actions for a bot that has a player queue. */
 boolean update_server_set_player_action(
-	long player_index,
+	int32_t player_index,
 	struct player_action const *action);
 #endif
 

@@ -162,7 +162,7 @@ struct glow_particle
 {
 	struct datum_header header;
 	short parent_marker_index;
-	long index;
+	int32_t index;
 	real initial_angle;
 	real_argb_color color;
 	real distance_to_object;
@@ -174,7 +174,7 @@ struct glow_particle
 	real_vector3d present_velocity;
 	short ticks_in_existence;
 	short lifetime;
-	unsigned long flags;
+	uint32_t flags;
 	real fade;
 	struct glow_particle *next;
 	struct glow_particle *previous;
@@ -188,7 +188,7 @@ struct glow_datum
 	short number_of_markers;
 	short pad6;
 	struct object_marker markers[MAXIMUM_GLOW_MARKERS];
-	long definition_index;
+	int32_t definition_index;
 	short bitmap_dimension;
 	short marker_order[MAXIMUM_GLOW_MARKERS];
 	real total_time;
@@ -207,11 +207,11 @@ struct glow_definition
 	short boundary_effect;
 	short particle_distribution;
 	short trailing_particle_distribution;
-	unsigned long flags;
-	long unused020[7];
+	uint32_t flags;
+	int32_t unused020[7];
 	short render_mode;
 	short render_orientation;
-	long render_flags;
+	int32_t render_flags;
 	short particle_rotational_velocity_attachment_index;
 	short pad052;
 	real particle_rotational_velocity;
@@ -233,7 +233,7 @@ struct glow_definition
 	real maximum_distance_to_object;
 	real distance_to_object_scale_lower_bound;
 	real distance_to_object_scale_upper_bound;
-	long unused094[2];
+	int32_t unused094[2];
 	short particle_size_attachment_index;
 	short pad09E;
 	real particle_size_lower_bound;
@@ -253,7 +253,7 @@ struct glow_definition
 	real trailing_particle_velocity;
 	real trailing_particle_minimum_t;
 	real trailing_particle_maximum_t;
-	long unused110[13];
+	int32_t unused110[13];
 	struct tag_reference texture;
 };
 
@@ -298,7 +298,7 @@ static void glow_trailing_particle_age(
 	struct glow_datum *glow,
 	struct glow_particle *particle);
 static void glow_normal_particle_update_color(
-	long object_index,
+	int32_t object_index,
 	struct glow_datum *glow,
 	struct glow_particle *particle);
 static void glow_normal_particle_update_size(
@@ -314,7 +314,7 @@ static void get_particle_world_position(
 	struct glow_particle *particle,
 	real rotation_per_unit_t);
 static void glow_normal_particle_update_position(
-	long object_index,
+	int32_t object_index,
 	struct glow_datum *glow,
 	struct glow_particle *particle,
 	real elapsed_time,
@@ -325,7 +325,7 @@ static struct glow_particle *glow_trailing_particle_new(
 	struct glow_datum *glow);
 static void glow_update(
 	struct glow_datum *glow,
-	long object_index);
+	int32_t object_index);
 
 /* ---------- globals */
 
@@ -480,10 +480,10 @@ void glow_dispose(
 	return;
 }
 
-long glow_new(
-	long definition_index)
+int32_t glow_new(
+	int32_t definition_index)
 {
-	long glow_index = NONE;
+	int32_t glow_index = NONE;
 
 	if (definition_index != NONE)
 	{
@@ -512,7 +512,7 @@ long glow_new(
 
 				glow->definition_index = definition_index;
 				glow->number_of_particles = definition->number_of_particles;
-				glow->bitmap_dimension = (short)(long)(
+				glow->bitmap_dimension = (short)(int32_t)(
 					(sprite->bounds.x1 - sprite->bounds.x0) * bitmap->width);
 			}
 		}
@@ -522,7 +522,7 @@ long glow_new(
 }
 
 void glow_delete(
-	long glow_index)
+	int32_t glow_index)
 {
 	struct glow_datum *glow = glow_get(glow_index);
 	struct glow_particle *particle = glow->head_particle;
@@ -639,8 +639,8 @@ static void glow_particle_left_out(
 }
 
 void glow_render(
-	long object_index,
-	long glow_index)
+	int32_t object_index,
+	int32_t glow_index)
 {
 	struct glow_datum *glow;
 	struct glow_definition *definition;
@@ -788,7 +788,7 @@ static void glow_trailing_particle_age(
 }
 
 static void glow_normal_particle_update_color(
-	long object_index,
+	int32_t object_index,
 	struct glow_datum *glow,
 	struct glow_particle *particle)
 {
@@ -851,7 +851,7 @@ static struct glow_particle *glow_particle_new(
 	struct glow_datum *glow)
 {
 	struct glow_particle *particle = NULL;
-	long particle_index = datum_new(glow_globals.glow_particle_data);
+	int32_t particle_index = datum_new(glow_globals.glow_particle_data);
 
 	if (particle_index != NONE)
 	{
@@ -1196,7 +1196,7 @@ static real glow_time_wrap_up(
 }
 
 static void glow_normal_particle_update_position(
-	long object_index,
+	int32_t object_index,
 	struct glow_datum *glow,
 	struct glow_particle *particle,
 	real elapsed_time,
@@ -1376,7 +1376,7 @@ static struct glow_particle *glow_trailing_particle_new(
 			definition->particle_size_upper_bound);
 		particle->initial_size /= glow->bitmap_dimension;
 
-		particle->lifetime = (short)(long)(definition->trailing_particle_lifetime * 30.0f);
+		particle->lifetime = (short)(int32_t)(definition->trailing_particle_lifetime * 30.0f);
 
 		scale = real_local_random_range(0.0f, 1.0f);
 		particle->color.alpha = 1.0f;
@@ -1392,7 +1392,7 @@ static struct glow_particle *glow_trailing_particle_new(
 
 static void glow_update(
 	struct glow_datum *glow,
-	long object_index)
+	int32_t object_index)
 {
 	struct glow_definition *definition = glow_definition_get(glow->definition_index);
 	struct glow_particle *particle;
@@ -1603,8 +1603,8 @@ static void glow_update(
 }
 
 void glow_submit(
-	long object_index,
-	long glow_index,
+	int32_t object_index,
+	int32_t glow_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {

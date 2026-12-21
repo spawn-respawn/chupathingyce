@@ -10,6 +10,7 @@ header included in hcex build.
 
 /* ---------- headers */
 
+#include "cseries/cseries.h"
 #include "math/real_math.h"
 #include "tag_files/tag_groups.h"
 
@@ -43,7 +44,7 @@ enum
 
 struct bitmap_data
 {
-	unsigned long signature;
+	uint32_t signature;
 	short width;
 	short height;
 	short depth;
@@ -53,10 +54,10 @@ struct bitmap_data
 	union point2d registration_point;
 	short mipmap_count;
 	short mipmap_pad;
-	long pixels_offset;
-	long pixels_size;
-	long tag_index;
-	long cache_block_index;
+	int32_t pixels_offset;
+	int32_t pixels_size;
+	int32_t tag_index;
+	int32_t cache_block_index;
 #ifdef HALO_64BIT
 	/* tag data: Xbox addresses (a D3D texture header, the pixels) */
 	XPTR(IDirect3DBaseTexture8) hardware_format;
@@ -71,7 +72,7 @@ struct bitmap_group_sprite
 {
 	short bitmap_index;
 	short bitmap_pad;
-	long unused;
+	int32_t unused;
 	real_rectangle2d bounds;
 	real_point2d registration_point;
 };
@@ -81,7 +82,7 @@ struct bitmap_group_sequence
 	char name[32];
 	short first_bitmap_index;
 	short bitmap_count;
-	long unused[4];
+	int32_t unused[4];
 	struct tag_block sprites;
 };
 
@@ -118,7 +119,7 @@ struct bitmap_group
 /* ---------- prototypes/BITMAP_GROUP.C */
 
 struct bitmap_data *bitmap_group_get_bitmap_from_sequence(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index,
 	short frame_index);
 

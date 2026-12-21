@@ -164,7 +164,7 @@ static int mcc_file_read(void *context, uint32_t offset, uint32_t bytes, void *o
 {
     FILE *stream = context;
     return stream && offset <= 0x7FFFFFFFu &&
-        !fseek(stream, (long)offset, SEEK_SET) && fread(out, 1, bytes, stream) == bytes;
+        !fseek(stream, (int32_t)offset, SEEK_SET) && fread(out, 1, bytes, stream) == bytes;
 }
 
 static FILE *mcc_open_explain(char const *name, struct mcc_cache_source *source,
@@ -173,7 +173,7 @@ static FILE *mcc_open_explain(char const *name, struct mcc_cache_source *source,
     char path[128];
     unsigned char header[MCC_CACHE_HEADER_BYTES];
     FILE *stream;
-    long size;
+    int32_t size;
     enum mcc_cache_status status=MCC_CACHE_READ_FAILED;
     if (reason && reason_size) snprintf(reason,reason_size,"The MCC package or level name is invalid.");
     if (!mcc_path(name, path)) return NULL;
@@ -230,7 +230,7 @@ boolean mcc_cache_available(char const *name)
     return TRUE;
 }
 
-unsigned long mcc_cache_checksum(char const *name)
+uint32_t mcc_cache_checksum(char const *name)
 {
     uint32_t checksum=0;
     name=mcc_identity_local_name(name);
@@ -244,7 +244,7 @@ unsigned long mcc_cache_checksum(char const *name)
 }
 
 int mcc_content_match(char const *name,unsigned char const digest[32],char paths[2][128],
-    char *reason,unsigned long reason_size)
+    char *reason,uint32_t reason_size)
 {
     struct mcc_cache_identity identity;
     struct mcc_cache_source source;
@@ -257,7 +257,7 @@ int mcc_content_match(char const *name,unsigned char const digest[32],char paths
     return result;
 }
 
-boolean mcc_cache_present(char const *name, unsigned long checksum, char *message, long size)
+boolean mcc_cache_present(char const *name, uint32_t checksum, char *message, int32_t size)
 {
     struct mcc_cache_identity identity;
     struct mcc_cache_source source;
@@ -318,7 +318,7 @@ static void mcc_cache_require_log(char const *name, char const *message)
         strspn(package, "0123456789") == strlen(package) ? "Workshop item" : "package", package, level, reason, path);
 }
 
-boolean mcc_cache_require(char const *name, unsigned long checksum)
+boolean mcc_cache_require(char const *name, uint32_t checksum)
 {
     char message[512];
     wchar_t text[512];
@@ -369,7 +369,7 @@ short mcc_cache_scenario_type(void)
     return mcc_loaded ? (short)mcc_loaded_cache.report.identity.scenario_type : NONE;
 }
 
-boolean mcc_cache_contains(void const *address, long bytes)
+boolean mcc_cache_contains(void const *address, int32_t bytes)
 {
     uintptr_t offset = (uintptr_t)address - (uintptr_t)mcc_loaded_cache.tags;
     return mcc_loaded && bytes > 0 && offset <= mcc_loaded_cache.capacity &&
@@ -438,9 +438,9 @@ struct cache_file_tag_header *mcc_cache_tags_load(char const *name, void *header
     if (!raw) goto failed;
     status = mcc_cache_load(&runtime->source, raw, identity.tag_data_size, &runtime->report);
     problem = mcc_status_explanation(status);
-    if (status != MCC_CACHE_OK) error(_error_silent,"mcc: %s (tag %lu, location %08lx)",
-        mcc_cache_status_string(status),(unsigned long)runtime->report.problem_tag,
-        (unsigned long)runtime->report.problem_location);
+    if (status != MCC_CACHE_OK) error(_error_silent,"mcc: %s (tag %u, location %08x)",
+        mcc_cache_status_string(status),(uint32_t)runtime->report.problem_tag,
+        (uint32_t)runtime->report.problem_location);
     if (status != MCC_CACHE_OK) goto failed;
     problem = "Its MCC resources could not be selected.";
     /* (a joined game's base resources: the sets that matched the host's SHA-256) */
@@ -458,9 +458,9 @@ struct cache_file_tag_header *mcc_cache_tags_load(char const *name, void *header
     runtime->tags = mcc_memory_reserve(runtime->report.tag_base, runtime->capacity);
     if (!runtime->tags) {
         snprintf(memory_problem, sizeof(memory_problem),
-            "the MCC tag address window at %08lx (%lu MiB) is unavailable: %s",
-            (unsigned long)runtime->report.tag_base,
-            (unsigned long)(runtime->capacity >> 20), strerror(errno));
+            "the MCC tag address window at %08x (%u MiB) is unavailable: %s",
+            (uint32_t)runtime->report.tag_base,
+            (uint32_t)(runtime->capacity >> 20), strerror(errno));
         problem = memory_problem;
         snprintf(runtime->failure,sizeof(runtime->failure),
             "The memory address range needed by this MCC map is unavailable. Restart Chupathingy and try again.");
@@ -514,8 +514,8 @@ struct cache_file_tag_header *mcc_cache_tags_load(char const *name, void *header
     mcc_loading_stage(MCC_LOADING_SCENARIO);
     mcc_bitmaps_prepare_gpu(runtime);
     mcc_campaign_begin();
-    error(_error_silent, "mcc: loaded %s (%lu tags, %lu bytes of runtime tags)", name,
-        (unsigned long)runtime->report.tag_count, (unsigned long)runtime->used);
+    error(_error_silent, "mcc: loaded %s (%u tags, %u bytes of runtime tags)", name,
+        (uint32_t)runtime->report.tag_count, (uint32_t)runtime->used);
     return (struct cache_file_tag_header *)runtime->tags;
 failed:
     error(_error_silent, "mcc: refused %s: %s", name ? name : "(unnamed)", problem);
@@ -530,7 +530,7 @@ failed:
     return NULL;
 }
 
-boolean mcc_cache_read(long tag, long offset, long bytes, void *out)
+boolean mcc_cache_read(int32_t tag, int32_t offset, int32_t bytes, void *out)
 {
     int result;
     if (!mcc_loaded || offset < 0 || bytes < 0 || !out) return FALSE;
@@ -539,7 +539,7 @@ boolean mcc_cache_read(long tag, long offset, long bytes, void *out)
     if (result < 0) result = mcc_runtime_read(&mcc_loaded_cache, (uint32_t)offset, (uint32_t)bytes, out);
     if (!result) {
         memset(out, 0, (size_t)bytes);
-        error(_error_silent, "mcc: I/O failed at %08lx (%ld bytes)", (unsigned long)offset, bytes);
+        error(_error_silent, "mcc: I/O failed at %08x (%d bytes)", (uint32_t)offset, bytes);
     }
     return result ? TRUE : FALSE;
 }
@@ -557,7 +557,7 @@ boolean mcc_cache_bsp_load(struct scenario_structure_bsp_reference const *refere
         if (!mcc_geometry_bsp_load(&mcc_loaded_cache, bsp->tag_handle, bsp->file_offset,
             bsp->size, xbox_pointer(reference->base_address), structure)) return FALSE;
         *header = xbox_pointer(reference->base_address);
-        if (!mcc_bsp_validate(&mcc_loaded_cache, (long)bsp->tag_handle, *header, (long)bsp->size)) {
+        if (!mcc_bsp_validate(&mcc_loaded_cache, (int32_t)bsp->tag_handle, *header, (int32_t)bsp->size)) {
             mcc_geometry_bsp_unload(&mcc_loaded_cache);
             return FALSE;
         }
@@ -574,7 +574,7 @@ boolean mcc_cache_bitmap_valid(struct bitmap_data *bitmap)
     return mcc_loaded && mcc_bitmaps_valid(&mcc_loaded_cache, bitmap);
 }
 
-boolean mcc_cache_bitmap_source_crc(struct bitmap_data const *bitmap,unsigned long *crc)
+boolean mcc_cache_bitmap_source_crc(struct bitmap_data const *bitmap,uint32_t *crc)
 {
     uint32_t value;
     if (!mcc_loaded || !mcc_bitmaps_source_crc(&mcc_loaded_cache,bitmap,&value)) return FALSE;
@@ -583,7 +583,7 @@ boolean mcc_cache_bitmap_source_crc(struct bitmap_data const *bitmap,unsigned lo
 }
 
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-const void *mcc_cache_bitmap_bc7(const struct bitmap_data *bitmap, unsigned long *bytes)
+const void *mcc_cache_bitmap_bc7(const struct bitmap_data *bitmap, uint32_t *bytes)
 {
     uint32_t size=0;
     const void *pixels=mcc_loaded ? mcc_bitmaps_bc7(&mcc_loaded_cache,bitmap,&size) : NULL;
@@ -592,7 +592,7 @@ const void *mcc_cache_bitmap_bc7(const struct bitmap_data *bitmap, unsigned long
 }
 #endif
 
-void const *mcc_cache_bitmap_pixels(struct bitmap_data const *bitmap,unsigned long *bytes,int *coverage)
+void const *mcc_cache_bitmap_pixels(struct bitmap_data const *bitmap,uint32_t *bytes,int *coverage)
 {
     uint32_t size=0;
     void const *pixels;

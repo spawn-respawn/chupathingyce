@@ -13,6 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef LUA_TWIDDLINGS_H
 #define LUA_TWIDDLINGS_H
+#include <stdint.h>
 
 #ifdef HALO_LUA
 
@@ -35,9 +36,9 @@ boolean twiddlings_write_string(unsigned int address, char const *text);
 /* the Halo PC address of a tag's instance in the tag index (Chimera's
 get_tag), by the tag's handle; 0 for none. Custom Edition maps' tags are
 at Halo PC's addresses here, so this is the address itself */
-unsigned int twiddlings_tag_instance_address(long tag_index);
+unsigned int twiddlings_tag_instance_address(int32_t tag_index);
 /* the same, by group and path (the path's case ignored); 0 for none */
-unsigned int twiddlings_tag_instance_address_by_name(unsigned long group_tag, char const *path);
+unsigned int twiddlings_tag_instance_address_by_name(uint32_t group_tag, char const *path);
 
 /* the loaded Custom Edition map's tag index as Halo PC has it, for the
 game's own checks of it (lua.twiddlings does not apply): its count (the
@@ -54,16 +55,16 @@ boolean twiddlings_tag_data_read(unsigned int address, void *value, unsigned int
 
 /* the stand-in address a script is given for an object (get_object), by
 its handle or its index alone: 0 for none (lua_twiddlings_objects.c) */
-unsigned int twiddlings_object_address(long object_index);
+unsigned int twiddlings_object_address(int32_t object_index);
 /* the same for a player (get_player), by handle or index */
-unsigned int twiddlings_player_address(long player_index);
+unsigned int twiddlings_player_address(int32_t player_index);
 /* the player whose place in the player list (Chimera's rcon id) is this,
 as a handle; NONE for none */
-long twiddlings_player_by_list_index(long list_index);
+int32_t twiddlings_player_by_list_index(int32_t list_index);
 /* get_player(index)'s address: that player's, or with none there yet, the
 slot's, which reads as that player once one is there (as the Chimera SPV3
 was written for gave a script that asks at the menus) */
-unsigned int twiddlings_player_slot_address(long list_index);
+unsigned int twiddlings_player_slot_address(int32_t list_index);
 
 /* (lua_twiddlings.c's) an access at the objects', the players' or the
 object table's addresses: -1 if the address is none of theirs, else whether

@@ -132,9 +132,9 @@ typedef void (*particle_system_particle_creation_proc)(
 /* ---------- prototypes */
 
 static void particle_system_delete(
-	long system_index);
+	int32_t system_index);
 static boolean particle_system_initialize(
-	long system_index);
+	int32_t system_index);
 static void particle_system_update_default(
 	struct particle_system_datum *system,
 	real delta_time);
@@ -148,9 +148,9 @@ static void particle_system_new_particle_default(
 	struct object_marker const *marker);
 static void particle_system_update(
 	real delta_time,
-	long system_index);
+	int32_t system_index);
 static void particle_system_render(
-	long system_index);
+	int32_t system_index);
 static void particle_system_next_type_state_index(
 	struct particle_system_datum const *system,
 	struct particle_type *type,
@@ -228,7 +228,7 @@ void particle_systems_initialize_for_new_map(
 }
 
 void particle_system_orphan(
-	long system_index)
+	int32_t system_index)
 {
 	struct particle_system_datum *system = particle_system_get(system_index);
 
@@ -243,7 +243,7 @@ void particle_systems_dispose_from_old_map(
 {
 	if (particle_systems && particle_systems->valid)
 	{
-		long system_index;
+		int32_t system_index;
 
 		for (system_index = data_next_index(particle_systems, NONE);
 			system_index != NONE;
@@ -274,7 +274,7 @@ void particle_systems_disconnect_from_structure_bsp(
 void particle_systems_reconnect_to_structure_bsp(
 	void)
 {
-	long system_index;
+	int32_t system_index;
 
 	for (system_index = data_next_index(particle_systems, NONE);
 		system_index != NONE;
@@ -302,7 +302,7 @@ void particle_systems_reconnect_to_structure_bsp(
 		/* port: no more types than the system holds (the map's count) */
 		for (type_index = 0; type_index < definition->types.count && type_index < MAXIMUM_PARTICLE_SYSTEM_TYPES_PER_SYSTEM; type_index++)
 		{
-			long *particle_index_reference = &system->types[type_index].first_particle_index;
+			int32_t *particle_index_reference = &system->types[type_index].first_particle_index;
 
 			while (*particle_index_reference != NONE)
 			{
@@ -342,8 +342,8 @@ static void particle_system_next_type_state_index(
 
 	if (next_state_index < 0 || next_state_index >= type_definition->type_states.count)
 	{
-		unsigned long flags = type_definition->flags;
-		long state_count;
+		uint32_t flags = type_definition->flags;
+		int32_t state_count;
 
 		if (!TEST_FLAG(flags, _particle_system_type_type_states_loop_bit) ||
 			system->object_index == NONE ||
@@ -382,8 +382,8 @@ static void particle_system_next_particle_state_index(
 
 	if (next_state_index < 0 || next_state_index >= type_definition->particle_states.count)
 	{
-		unsigned long flags = type_definition->flags;
-		long state_count;
+		uint32_t flags = type_definition->flags;
+		int32_t state_count;
 
 		if (TEST_FLAG(flags, _particle_system_type_particle_states_loop_bit) &&
 			(state_count = type_definition->particle_states.count) > 0)
@@ -411,14 +411,14 @@ static void particle_system_next_particle_state_index(
 	return;
 }
 
-long particle_system_new_unattached(
-	long definition_index,
+int32_t particle_system_new_unattached(
+	int32_t definition_index,
 	real_point3d const *position,
 	real_vector3d const *velocity,
 	real_argb_color const *color,
 	real scale)
 {
-	long system_index = datum_new(particle_systems);
+	int32_t system_index = datum_new(particle_systems);
 
 	if (system_index != NONE)
 	{
@@ -445,12 +445,12 @@ long particle_system_new_unattached(
 	return system_index;
 }
 
-long particle_system_new_attached(
-	long definition_index,
-	long object_index,
+int32_t particle_system_new_attached(
+	int32_t definition_index,
+	int32_t object_index,
 	short attachment_index)
 {
-	long system_index = datum_new(particle_systems);
+	int32_t system_index = datum_new(particle_systems);
 
 	if (system_index != NONE)
 	{
@@ -524,7 +524,7 @@ long particle_system_new_attached(
 /* ---------- private code */
 
 static void particle_system_delete(
-	long system_index)
+	int32_t system_index)
 {
 	struct particle_system_datum *system = particle_system_get(system_index);
 	struct particle_system_definition *definition = particle_system_definition_get(system->definition_index);
@@ -534,11 +534,11 @@ static void particle_system_delete(
 	for (type_index = 0; type_index < definition->types.count && type_index < MAXIMUM_PARTICLE_SYSTEM_TYPES_PER_SYSTEM; type_index++)
 	{
 		struct particle_type *type = &system->types[type_index];
-		long particle_index = type->first_particle_index;
+		int32_t particle_index = type->first_particle_index;
 
 		while (particle_index != NONE)
 		{
-			long next_particle_index = ps_particle_get(particle_index)->next_particle_index;
+			int32_t next_particle_index = ps_particle_get(particle_index)->next_particle_index;
 
 			datum_delete(system_particles, particle_index);
 			particle_index = next_particle_index;
@@ -551,7 +551,7 @@ static void particle_system_delete(
 }
 
 static boolean particle_system_initialize(
-	long system_index)
+	int32_t system_index)
 {
 	struct particle_system_datum *system = particle_system_get(system_index);
 	struct particle_system_definition *definition = particle_system_definition_get(system->definition_index);
@@ -698,7 +698,7 @@ static void particle_system_new_particles(
 	else
 	{
 		real particle_count = delta_time*type->variables.particle_creation_rate;
-		short whole_particle_count = (short)(long)particle_count;
+		short whole_particle_count = (short)(int32_t)particle_count;
 
 		target_particle_count = type->particle_count + whole_particle_count;
 		type->fractional_particle_count += particle_count - (real)whole_particle_count;
@@ -742,7 +742,7 @@ static void particle_system_new_particles(
 
 			while (type->particle_count < target_particle_count)
 			{
-				long particle_index;
+				int32_t particle_index;
 
 				if (!marker_count || particles_created >= 128)
 					break;
@@ -842,7 +842,7 @@ static void particle_system_new_particles(
 void particle_systems_update(
 	real delta_time)
 {
-	long system_index;
+	int32_t system_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\effects\\particle_systems.c",
@@ -882,7 +882,7 @@ static void particle_system_update_particle_default(
 	real const *state_variable;
 	struct point_physics_definition *physics;
 	struct point_physics_definition interpolated_physics;
-	unsigned long collision_flags;
+	uint32_t collision_flags;
 
 	if (particle->transition_state_index == NONE)
 	{
@@ -1098,7 +1098,7 @@ static void randomize_particle_variables(
 
 static void particle_system_update(
 	real delta_time,
-	long system_index)
+	int32_t system_index)
 {
 	struct particle_system_datum *system = particle_system_get(system_index);
 	struct particle_system_definition *system_definition = particle_system_definition_get(system->definition_index);
@@ -1439,7 +1439,7 @@ static void particle_system_update(
 }
 
 static void particle_system_render(
-	long system_index)
+	int32_t system_index)
 {
 	struct particle_system_datum *system = particle_system_get(system_index);
 	struct particle_system_definition *definition = particle_system_definition_get(system->definition_index);
@@ -1632,7 +1632,7 @@ static void particle_system_render(
 						if (type_definition->complex_sprite_render_mode ==
 							_particle_system_type_complex_sprite_render_mode_rotational)
 						{
-							unsigned long flags = FLAG(_build_sprite_rotational_viewer_space_bit);
+							uint32_t flags = FLAG(_build_sprite_rotational_viewer_space_bit);
 
 							if (TEST_FLAG(type_definition->flags, _particle_system_type_rotational_sprites_animate_sideways_bit))
 							{
@@ -1693,7 +1693,7 @@ static void particle_system_render(
 						if (type_definition->complex_sprite_render_mode ==
 							_particle_system_type_complex_sprite_render_mode_rotational)
 						{
-							unsigned long flags = FLAG(_build_sprite_rotational_viewer_space_bit);
+							uint32_t flags = FLAG(_build_sprite_rotational_viewer_space_bit);
 
 							if (TEST_FLAG(type_definition->flags, _particle_system_type_rotational_sprites_animate_sideways_bit))
 							{
@@ -1747,7 +1747,7 @@ void particle_systems_render(
 {
 	if (render_particle_systems_enabled)
 	{
-		long system_index;
+		int32_t system_index;
 
 		match_assert(
 			"c:\\halo\\SOURCE\\effects\\particle_systems.c",

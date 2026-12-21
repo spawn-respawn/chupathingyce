@@ -2,6 +2,7 @@
  * names, input state and mouse scaling. No game globals or profile I/O here. */
 #ifndef HALO_SDL_CONTROLS_H
 #define HALO_SDL_CONTROLS_H
+#include <stdint.h>
 #include "../include/halo_keyboard.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -129,10 +130,10 @@ static inline int halo_binding_held(const unsigned char *keys, const unsigned ch
 }
 
 
-static inline unsigned long halo_binding_actions(const unsigned char *keys, const unsigned char *buttons,
+static inline uint32_t halo_binding_actions(const unsigned char *keys, const unsigned char *buttons,
 	int wheel, int direction, int camera_free, const int bindings[][MAXIMUM_BINDINGS])
 {
-	unsigned long held = 0;
+	uint32_t held = 0;
 	int action, slot;
 	for (action = 0; action < NUMBER_OF_HALO_KEYBOARD_ACTIONS; action++)
 	{

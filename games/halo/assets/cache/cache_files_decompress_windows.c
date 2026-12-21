@@ -305,19 +305,19 @@ enum decompressor_timer
 
 struct cache_file_header
 {
-	unsigned long header_signature;
-	long version;
-	long size;
+	uint32_t header_signature;
+	int32_t version;
+	int32_t size;
 	byte reservedC[4];
-	long tag_data_offset;
-	long tag_data_size;
+	int32_t tag_data_offset;
+	int32_t tag_data_size;
 	byte reserved18[8];
 	char name[0x20];
 	char build[0x20];
 	byte reserved60[4];
-	unsigned long checksum;
+	uint32_t checksum;
 	byte reserved68[0x794];
-	unsigned long footer_signature;
+	uint32_t footer_signature;
 };
 
 struct cache_copy_read_request
@@ -334,10 +334,10 @@ struct simple_decompressor_definition
 {
 	char src_name[260];
 	struct cache_file_header header;
-	volatile unsigned long flags;
+	volatile uint32_t flags;
 	z_stream zlib_stream;
 	byte *zlib_buffer;
-	long zlib_buffer_size;
+	int32_t zlib_buffer_size;
 	byte *next_allocation;
 	HANDLE copy_start_event;
 	HANDLE copy_stop_event;
@@ -351,23 +351,23 @@ struct simple_decompressor_definition
 	byte pad0[3];
 	HANDLE destination_file;
 	HANDLE source_file;
-	long overlapped_in_use_flags[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)];
-	long overlapped_completed_flags[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)];
+	int32_t overlapped_in_use_flags[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)];
+	int32_t overlapped_completed_flags[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)];
 	OVERLAPPED overlapped[NUMBER_OF_OVERLAPPED_STRUCTURES];
 	struct cache_copy_read_request read_requests[NUMBER_OF_READ_BUFFERS];
 	struct cache_copy_write_request write_requests[NUMBER_OF_WRITE_BUFFERS];
 	byte pad1[2];
-	long read_file_size;
-	long async_read_bytes_left;
-	long read_bytes_left;
-	long async_write_bytes_left;
-	long write_bytes_left;
+	int32_t read_file_size;
+	int32_t async_read_bytes_left;
+	int32_t read_bytes_left;
+	int32_t async_write_bytes_left;
+	int32_t write_bytes_left;
 	volatile real read_progress;
-	long current_write_offset;
-	long current_read_offset;
+	int32_t current_write_offset;
+	int32_t current_read_offset;
 	struct cache_copy_read_request *current_request;
 	struct cache_copy_write_request *current_write_request;
-	long write_requests_pending;
+	int32_t write_requests_pending;
 	short next_read_sequence_index;
 	short current_read_sequence_index;
 	short current_write_buffer_index;
@@ -382,7 +382,7 @@ struct simple_decompressor_definition
 struct decompressor_runtime_globals
 {
 	char message[DECOMPRESSOR_MESSAGE_BUFFER_SIZE];
-	long times[NUMBER_OF_DECOMPRESSOR_TIMERS];
+	int32_t times[NUMBER_OF_DECOMPRESSOR_TIMERS];
 	LARGE_INTEGER timer_starts[NUMBER_OF_DECOMPRESSOR_TIMERS];
 	struct simple_decompressor_definition self;
 };
@@ -428,7 +428,7 @@ typedef char verify_decompressor_runtime_globals_size[
 
 static void cache_copy_print_timing(
 	void);
-static unsigned long cache_copy_get_flags(
+static uint32_t cache_copy_get_flags(
 	void);
 static voidpf cache_copy_compressed_alloc(
 	voidpf opaque,
@@ -438,12 +438,12 @@ static void cache_copy_compressed_free(
 	voidpf opaque,
 	voidpf address);
 static boolean any_bit_vector_flag_set(
-	long *bit_vector,
-	long size_in_longs);
+	int32_t *bit_vector,
+	int32_t size_in_longs);
 static void decompressor_timer_start(
-	long timer_index);
+	int32_t timer_index);
 static void decompressor_timer_stop(
-	long timer_index);
+	int32_t timer_index);
 static void decompressor_reset_timing(
 	void);
 static boolean cache_copy_stop_requested(
@@ -452,9 +452,9 @@ static void cache_copy_yield(
 	void);
 static void cache_copy_set_flag(
 	short flag);
-static long cache_copy_read_buffer_size(
+static int32_t cache_copy_read_buffer_size(
 	void);
-static long cache_copy_write_buffer_size(
+static int32_t cache_copy_write_buffer_size(
 	short write_buffer_index);
 static void *cache_copy_get_read_buffer(
 	struct simple_decompressor_definition *self,
@@ -479,25 +479,25 @@ static void cache_copy_wait_for_async_io(
 static void cache_copy_issue_read(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	short overlapped_index);
 static void cache_copy_issue_write(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	short write_buffer_index);
 static void cache_copy_issue_read_raw(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset);
+	int32_t size,
+	int32_t offset);
 static void cache_copy_issue_write_raw(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset);
+	int32_t size,
+	int32_t offset);
 static void cache_copy_issue_read_internal(
 	struct simple_decompressor_definition *self,
 	struct cache_copy_read_request *request,
@@ -522,18 +522,18 @@ static void cache_copy_issue_initial_reads(
 	struct simple_decompressor_definition *self);
 static void cache_copy_run_decompression(
 	struct simple_decompressor_definition *self);
-static unsigned long __stdcall simple_cache_copy_thread(
+static uint32_t __stdcall simple_cache_copy_thread(
 	void *parameter);
 void CALLBACK cache_copy_FileIOCompletionRoutine(
-	unsigned long error_code,
-	unsigned long bytes_transferred,
+	uint32_t error_code,
+	uint32_t bytes_transferred,
 	OVERLAPPED *overlapped);
 
 /* ---------- globals */
 
 static struct decompressor_runtime_globals decompressor_globals;
 static struct simple_decompressor_definition *global_self = &decompressor_globals.self;
-static long performance_frequency = 1;
+static int32_t performance_frequency = 1;
 /* January PDB: public, module 33 .bss+0xcc0; explicit zero avoids COMMON. */
 boolean decompressor_print_timing = FALSE;
 
@@ -545,7 +545,7 @@ static boolean cache_copy_stop_requested(
 	return WaitForSingleObject(global_self->copy_stop_event, 0) == 0;
 }
 
-long cache_copy_buffer_size(
+int32_t cache_copy_buffer_size(
 	boolean blocking)
 {
 	cache_copy_set_priority(blocking);
@@ -575,9 +575,9 @@ boolean cache_copy_compressed_file_complete(
 
 void cache_copy_begin(
 	void *buffer,
-	long size,
+	int32_t size,
 	HANDLE destination_file,
-	long destination_file_size,
+	int32_t destination_file_size,
 	const char *source_file_name)
 {
 	if (WaitForSingleObject(global_self->copy_complete_event, 0) == 0)
@@ -783,7 +783,7 @@ static void cache_copy_initialize_file_data(
 	bad file, not copied (the assertion goes on in a release build, and an
 	unopened file's size is -1, which it compared unsigned) */
 	if (self->source_file == INVALID_HANDLE_VALUE ||
-		self->read_bytes_left < (long)sizeof(self->header))
+		self->read_bytes_left < (int32_t)sizeof(self->header))
 	{
 		cache_copy_set_flag(_copy_bad_file_bit);
 	}
@@ -815,7 +815,7 @@ static void cache_copy_initialize_file_data(
 static void cache_copy_block_on_raw_read(
 	struct simple_decompressor_definition *self)
 {
-	unsigned long wait_result = WaitForSingleObjectEx(self->copy_stop_event, 5000, TRUE);
+	uint32_t wait_result = WaitForSingleObjectEx(self->copy_stop_event, 5000, TRUE);
 
 	match_assert(
 		"c:\\halo\\SOURCE\\cache\\cache_files_decompress_windows.c",
@@ -834,7 +834,7 @@ static void cache_copy_block_on_raw_read(
 static void cache_copy_block_on_raw_write(
 	struct simple_decompressor_definition *self)
 {
-	unsigned long wait_result;
+	uint32_t wait_result;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\cache\\cache_files_decompress_windows.c",
@@ -881,7 +881,7 @@ struct cache_copy_read_request *acquire_read_request(
 	return request;
 }
 
-static long cache_copy_read_buffer_size(
+static int32_t cache_copy_read_buffer_size(
 	void)
 {
 	return READ_BUFFER_SIZE;
@@ -913,7 +913,7 @@ static void *cache_copy_get_write_buffer(
 	return self->write_buffers[write_buffer_index];
 }
 
-static long cache_copy_write_buffer_size(
+static int32_t cache_copy_write_buffer_size(
 	short write_buffer_index)
 {
 	match_assert(
@@ -925,8 +925,8 @@ static long cache_copy_write_buffer_size(
 }
 
 static boolean any_bit_vector_flag_set(
-	long *bit_vector,
-	long size_in_longs)
+	int32_t *bit_vector,
+	int32_t size_in_longs)
 {
 	boolean flag_set = FALSE;
 	short index;
@@ -947,7 +947,7 @@ static void cache_copy_wait_for_async_io(
 			BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)) &&
 		retry_count--)
 	{
-		unsigned long wait_result = SleepEx(5000, TRUE);
+		uint32_t wait_result = SleepEx(5000, TRUE);
 
 		match_assert(
 			"c:\\halo\\SOURCE\\cache\\cache_files_decompress_windows.c",
@@ -973,7 +973,7 @@ static void cache_copy_set_flag(
 	return;
 }
 
-static unsigned long cache_copy_get_flags(
+static uint32_t cache_copy_get_flags(
 	void)
 {
 	return global_self->flags;
@@ -988,7 +988,7 @@ static void decompressor_reset_timing(
 }
 
 static void decompressor_timer_start(
-	long timer_index)
+	int32_t timer_index)
 {
 	QueryPerformanceCounter(&decompressor_globals.timer_starts[timer_index]);
 
@@ -996,7 +996,7 @@ static void decompressor_timer_start(
 }
 
 static void decompressor_timer_stop(
-	long timer_index)
+	int32_t timer_index)
 {
 	LARGE_INTEGER now;
 
@@ -1048,7 +1048,7 @@ short cache_copy_get_status(
 	after them, a copy that failed between the two reads (a map a tool
 	unpacked: no zlib stream) was taken for one that finished */
 	boolean complete = WaitForSingleObject(global_self->copy_complete_event, 0) == 0;
-	unsigned long flags = cache_copy_get_flags();
+	uint32_t flags = cache_copy_get_flags();
 	short status = 0;
 
 	match_assert(
@@ -1126,13 +1126,13 @@ void cache_copy_end(
 }
 
 void CALLBACK cache_copy_FileIOCompletionRoutine(
-	unsigned long error_code,
-	unsigned long bytes_transferred,
+	uint32_t error_code,
+	uint32_t bytes_transferred,
 	OVERLAPPED *overlapped)
 {
-	long *in_use_flags = global_self->overlapped_in_use_flags;
-	long *completed_flags = global_self->overlapped_completed_flags;
-	long overlapped_index = overlapped - global_self->overlapped;
+	int32_t *in_use_flags = global_self->overlapped_in_use_flags;
+	int32_t *completed_flags = global_self->overlapped_completed_flags;
+	int32_t overlapped_index = overlapped - global_self->overlapped;
 
 	if (!error_code)
 	{
@@ -1196,16 +1196,16 @@ void CALLBACK cache_copy_FileIOCompletionRoutine(
 static void cache_copy_issue_read(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	short overlapped_index)
 {
 	HANDLE file;
 	OVERLAPPED *overlapped;
-	long error;
+	int32_t error;
 	BOOL issued;
 #ifndef HALO_CONSOLE_IO_RETRY_FOREVER
-	unsigned long first_try;
+	uint32_t first_try;
 #endif
 
 	decompressor_timer_start(_decompressor_timer_read_file);
@@ -1267,17 +1267,17 @@ static void cache_copy_issue_read(
 static void cache_copy_issue_write(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset,
+	int32_t size,
+	int32_t offset,
 	short write_buffer_index)
 {
-	long overlapped_index;
+	int32_t overlapped_index;
 	HANDLE file;
 	OVERLAPPED *overlapped;
-	long error;
+	int32_t error;
 	BOOL issued;
 #ifndef HALO_CONSOLE_IO_RETRY_FOREVER
-	unsigned long first_try;
+	uint32_t first_try;
 #endif
 
 	decompressor_timer_start(_decompressor_timer_write_file);
@@ -1340,8 +1340,8 @@ static void cache_copy_issue_write(
 static void cache_copy_issue_read_raw(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset)
+	int32_t size,
+	int32_t offset)
 {
 	cache_copy_issue_read(self, buffer, size, offset, _raw_read_offset);
 
@@ -1351,8 +1351,8 @@ static void cache_copy_issue_read_raw(
 static void cache_copy_issue_write_raw(
 	struct simple_decompressor_definition *self,
 	void *buffer,
-	long size,
-	long offset)
+	int32_t size,
+	int32_t offset)
 {
 	cache_copy_issue_write(self, buffer, size, offset, NUMBER_OF_WRITE_BUFFERS);
 
@@ -1365,7 +1365,7 @@ static void cache_copy_issue_read_internal(
 	short read_buffer_index)
 {
 	void *buffer = cache_copy_get_read_buffer(self, request);
-	long size = self->read_bytes_left < FILE_BLOCK_SIZE ? self->read_bytes_left : FILE_BLOCK_SIZE;
+	int32_t size = self->read_bytes_left < FILE_BLOCK_SIZE ? self->read_bytes_left : FILE_BLOCK_SIZE;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\cache\\cache_files_decompress_windows.c",
@@ -1449,7 +1449,7 @@ static void cache_copy_issue_write_internal(
 	short write_buffer_index)
 {
 	void *buffer = cache_copy_get_write_buffer(self, write_buffer_index);
-	long size = self->write_bytes_left < cache_copy_write_buffer_size(write_buffer_index) ?
+	int32_t size = self->write_bytes_left < cache_copy_write_buffer_size(write_buffer_index) ?
 		self->write_bytes_left :
 		cache_copy_write_buffer_size(write_buffer_index);
 
@@ -1632,7 +1632,7 @@ static void cache_copy_run_decompression(
 
 	for (;;)
 	{
-		long zlib_result;
+		int32_t zlib_result;
 
 		SleepEx(0, TRUE);
 		cache_copy_update_write_buffers(self);
@@ -1724,9 +1724,9 @@ static void cache_copy_run_decompression(
 			error(_error_silent, "%s",
 				csprintf(
 					decompressor_globals.message,
-					"decompression ended after %lu of %ld bytes",
-					(unsigned long)zlib_stream->total_out,
-					self->header.size - (long)sizeof(self->header)));
+					"decompression ended after %u of %d bytes",
+					(uint32_t)zlib_stream->total_out,
+					self->header.size - (int32_t)sizeof(self->header)));
 			cache_copy_set_flag(_copy_bad_file_bit);
 
 			break;
@@ -1766,7 +1766,7 @@ static void cache_copy_run_decompression(
 	return;
 }
 
-static unsigned long __stdcall simple_cache_copy_thread(
+static uint32_t __stdcall simple_cache_copy_thread(
 	void *parameter)
 {
 	struct simple_decompressor_definition *self = global_self;
@@ -1807,7 +1807,7 @@ static unsigned long __stdcall simple_cache_copy_thread(
 
 				while (!cache_copy_stop_requested() && self->write_bytes_left > 0 && keep_going)
 				{
-					unsigned long wait_result;
+					uint32_t wait_result;
 
 					if (self->overlapped_in_use_flags[0])
 					{

@@ -619,10 +619,10 @@ struct network_game *network_game_server_get_game(struct network_game_server *se
 #ifdef HALO_PORT_GAME_REPORTS
 #include "../../../port/linux/src/browser.h"
 /* port/linux/game/game_stats.c's */
-void game_stats_player_killed(long killing_player_index, long dead_player_index, boolean friendly_fire);
-void game_stats_player_extra(long player_index, char *text, long size, short *multikills);
-void game_stats_game_extra(boolean host, char *text, long size);
-boolean game_stats_line_full(long player_index, boolean host);
+void game_stats_player_killed(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire);
+void game_stats_player_extra(int32_t player_index, char *text, int32_t size, short *multikills);
+void game_stats_game_extra(boolean host, char *text, int32_t size);
+boolean game_stats_line_full(int32_t player_index, boolean host);
 #endif
 #ifdef HALO_MEDAL_ICONS
 /* port: display.medals's kill feed (port/linux/game/medal_hud.c) */
@@ -658,15 +658,15 @@ boolean cache_file_tags_are_ce(void);
 /* network_game_globals.c's */
 boolean network_game_distributed_client(void);
 /* port/linux/game/network_distributed.c's */
-void network_distributed_player_killed(long *killing_player_index, long *killing_object_index,
-	long dead_player_index, boolean *friendly_fire);
-void distributed_announce_multiple_kills(long player_index, short multiple_kills);
-void distributed_announce_kills_in_a_row(long player_index, short kills_in_a_row);
+void network_distributed_player_killed(int32_t *killing_player_index, int32_t *killing_object_index,
+	int32_t dead_player_index, boolean *friendly_fire);
+void distributed_announce_multiple_kills(int32_t player_index, short multiple_kills);
+void distributed_announce_kills_in_a_row(int32_t player_index, short kills_in_a_row);
 /* port/linux/game/network_damage.c's */
-boolean network_damage_killer_score(long player_index, long *score);
+boolean network_damage_killer_score(int32_t player_index, int32_t *score);
 /* port/linux/game/team_change.c's */
-boolean team_change_death(long dead_player_index);
-void team_change_player_died(long dead_player_index);
+boolean team_change_death(int32_t dead_player_index);
+void team_change_player_died(int32_t dead_player_index);
 
 /* ---------- constants */
 
@@ -806,19 +806,19 @@ struct netgame_goal
 {
 	real_point3d position;
 	boolean in_use;
-	long player_index;
+	int32_t player_index;
 	short team_index;
-	long ignore_player_index;
+	int32_t ignore_player_index;
 	short nav_index;
 };
 
 struct game_engine_globals
 {
-	unsigned long flags;
-	long next_team_index;
+	uint32_t flags;
+	int32_t next_team_index;
 	real postgame_timer;
 	real postgame_progress;
-	long postgame_state;
+	int32_t postgame_state;
 	real hud_message_timers[MAXIMUM_LOCAL_PLAYERS];
 };
 
@@ -830,13 +830,13 @@ struct game_engine_stage
 
 struct statistic_buffer
 {
-	long player_index;
-	long score;
-	long custom;
-	long kills;
-	long deaths;
-	long assists;
-	long place;
+	int32_t player_index;
+	int32_t score;
+	int32_t custom;
+	int32_t kills;
+	int32_t deaths;
+	int32_t assists;
+	int32_t place;
 };
 
 typedef char verify_statistic_buffer_size[
@@ -862,9 +862,9 @@ typedef char verify_game_engine_stage_size[
 /* ---------- prototypes */
 
 void game_engine_playlist_next(
-	long parameter0,
-	long parameter1,
-	long playlist_type);
+	int32_t parameter0,
+	int32_t parameter1,
+	int32_t playlist_type);
 
 static void game_engine_build_lighting(
 	void);
@@ -882,17 +882,17 @@ int __cdecl sort_statistic_buffer_ranking(
 
 static void drawline(
 	wchar_t const *string,
-	long row_index,
+	int32_t row_index,
 	short justification);
 
 static boolean game_engine_infinite_grenades_internal(
 	void);
 
-static long select_players_to_display(
+static int32_t select_players_to_display(
 	enum postgame_statistic statistic,
-	long player_index,
+	int32_t player_index,
 	struct statistic_buffer *output,
-	long maximum_count);
+	int32_t maximum_count);
 
 static void netgame_flag_verify_no_team_duplicates(
 	short flag_type,
@@ -921,7 +921,7 @@ static void game_engine_post_rasterize_in_game(
 	void);
 
 static void game_engine_rasterize_in_game_score(
-	long player_index,
+	int32_t player_index,
 	real alpha);
 
 static void game_engine_predict_resources(
@@ -934,17 +934,17 @@ void game_engine_post_rasterize_post_game(
 	void);
 
 static boolean internal_rasterize_score(
-	long player_index,
-	long message,
-	long message_data,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data,
 	wchar_t *buffer,
-	long buffer_size);
+	int32_t buffer_size);
 
 static void game_engine_update_player_no_shield(
-	long player_index);
+	int32_t player_index);
 
 static void game_engine_update_teleporter(
-	long player_index);
+	int32_t player_index);
 
 static void game_engine_update_weapons(
 	void);
@@ -953,34 +953,34 @@ static void game_engine_update_item_spawn(
 	void);
 
 boolean team_has_players(
-	long team_index);
+	int32_t team_index);
 
 static struct statistic_buffer game_engine_get_player_place(
-	long player_index);
+	int32_t player_index);
 
-long postgame_statistic_get_rating(
-	long player_index,
+int32_t postgame_statistic_get_rating(
+	int32_t player_index,
 	enum postgame_statistic statistic,
 	boolean inverse);
 
-long populate_statistic_buffer(
+int32_t populate_statistic_buffer(
 	struct statistic_buffer *statistic_buffer,
 	enum postgame_statistic statistic,
 	boolean inverse);
 
 static boolean find_closest_player_callback(
-	long object_index,
+	int32_t object_index,
 	void *custom_data);
 
-static long find_closest_player_index(
-	long player_index);
+static int32_t find_closest_player_index(
+	int32_t player_index);
 
 static void internal_rasterize_target_name(
-	long player_index);
+	int32_t player_index);
 
-static long adjust_score_for_ranking(
-	long score,
-	long player_index);
+static int32_t adjust_score_for_ranking(
+	int32_t score,
+	int32_t player_index);
 
 /* ---------- globals */
 
@@ -994,7 +994,7 @@ struct game_engine *game_engine = NULL;
 
 extern struct game_engine_globals game_engine_globals;
 extern struct game_engine_stage global_stage;
-extern long timeout_for_endgame_sound;
+extern int32_t timeout_for_endgame_sound;
 
 /* whether a client has had the host's game type state this game (what
 changes in the first, from this machine's own start, it only takes: the
@@ -1003,12 +1003,12 @@ static boolean game_engine_network_state_read = FALSE;
 
 /* ---------- public code */
 
-long game_globals_get_weapon(
+int32_t game_globals_get_weapon(
 	struct game_globals *game_globals,
-	long weapon_list_index)
+	int32_t weapon_list_index)
 {
 	struct tag_reference *weapon;
-	long weapon_definition_index;
+	int32_t weapon_definition_index;
 
 	/* port: none past the globals' list (a Halo PC map's may be shorter
 	than the Xbox's: mermaids_plaza's ends before the grenades), as for a
@@ -1024,8 +1024,8 @@ long game_globals_get_weapon(
 	return weapon_definition_index;
 }
 
-long game_engine_get_team_score(
-	long team_index)
+int32_t game_engine_get_team_score(
+	int32_t team_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -1046,11 +1046,11 @@ long game_engine_get_team_score(
 #ifdef HALO_GAME_BROWSER
 /* every player's score added up: the dedicated server's sign that a game is
 being played (port/linux/host/dedicated.c) */
-long game_engine_total_score(
+int32_t game_engine_total_score(
 	void)
 {
 	struct data_iterator iterator;
-	long total = 0;
+	int32_t total = 0;
 
 	if (!game_engine || !game_engine->get_player_score)
 		return 0;
@@ -1071,7 +1071,7 @@ real linear_to_non_linear_alpha(
 }
 
 static void initialize_player_multiplayer_data(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -1083,7 +1083,7 @@ static void initialize_player_multiplayer_data(
 	csmemset(
 		&player->statistics.multiplayer_statistics,
 		0,
-		sizeof(long));
+		sizeof(int32_t));
 
 	return;
 }
@@ -1091,11 +1091,11 @@ static void initialize_player_multiplayer_data(
 /* port: English ordinal for a zero-based place past the string list's 16
 ("17th", "22nd", "111th"; "tied for 17th" when tied), in a static buffer */
 static wchar_t *place_ordinal_string(
-	long place,
+	int32_t place,
 	boolean tied)
 {
 	static wchar_t string[32];
-	long number = place + 1;
+	int32_t number = place + 1;
 	wchar_t const *suffix = L"th";
 
 	if (number % 100 < 11 || number % 100 > 13)
@@ -1128,8 +1128,8 @@ static wchar_t *place_ordinal_string(
 static wchar_t *get_place_string(
 	struct statistic_buffer *entry)
 {
-	long string_index = PIN(entry->place & 0x7F, 0, 15);
-	long string_list_index;
+	int32_t string_index = PIN(entry->place & 0x7F, 0, 15);
+	int32_t string_list_index;
 
 	/* port: places past the 16th are spelled out instead of clamped (the
 	caller's format string marks a tie) */
@@ -1144,12 +1144,12 @@ static wchar_t *get_place_string(
 	return L"";
 }
 
-static long game_engine_did_team_win(
-	long team_index)
+static int32_t game_engine_did_team_win(
+	int32_t team_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long result = FALSE;
+	int32_t result = FALSE;
 
 	data_iterator_new(&iterator, player_data);
 	player = (struct player_datum *)data_iterator_next(&iterator);
@@ -1179,10 +1179,10 @@ static long game_engine_did_team_win(
 
 /* port: the ticks left of the gametype's time limit (game_variant_options),
 none below zero. NONE without a time limit */
-static long game_engine_time_limit_ticks_left(
+static int32_t game_engine_time_limit_ticks_left(
 	void)
 {
-	long left;
+	int32_t left;
 
 	if (game_variant_options_get()->time_limit <= 0)
 		return NONE;
@@ -1193,13 +1193,13 @@ static long game_engine_time_limit_ticks_left(
 
 static void game_engine_generate_title_string(
 	wchar_t *title_string,
-	long player_index)
+	int32_t player_index)
 {
 	wchar_t *secondary_string;
 	wchar_t life_string[128];
 	wchar_t time_left_string[160];
 	wchar_t score_string[256];
-	long string_list_index;
+	int32_t string_list_index;
 	wchar_t *format_string;
 
 	player_get(player_index);
@@ -1211,7 +1211,7 @@ static void game_engine_generate_title_string(
 	if (global_variant.universal_variant.lives > 0)
 	{
 		struct player_datum *player = player_get(player_index);
-		long remaining_lives =
+		int32_t remaining_lives =
 			global_variant.universal_variant.lives - player->statistics.deaths;
 
 		switch (remaining_lives)
@@ -1269,7 +1269,7 @@ static void game_engine_generate_title_string(
 	if (game_variant_options_get()->time_limit > 0 &&
 		game_engine_globals.postgame_state == game_engine_mode_active)
 	{
-		long left = game_variant_options_get()->time_limit * 60L * TICKS_PER_SECOND - game_time_get();
+		int32_t left = game_variant_options_get()->time_limit * 60L * TICKS_PER_SECOND - game_time_get();
 		wchar_t time_string[32];
 
 		ticks_to_unicode_time_string(MAX(left, 0), NUMBEROF(time_string), time_string);
@@ -1285,7 +1285,7 @@ static void game_engine_generate_title_string(
 
 	if (game_engine_globals.postgame_state == game_engine_mode_postgame_delay)
 	{
-		long did_player_win = game_engine_did_player_win(player_index);
+		int32_t did_player_win = game_engine_did_player_win(player_index);
 		boolean has_teams = game_engine_has_teams();
 		wchar_t *outcome_string;
 
@@ -1372,8 +1372,8 @@ static void game_engine_generate_title_string(
 	{
 		wchar_t team0_name[8];
 		wchar_t team1_name[8];
-		long team0_score;
-		long team1_score;
+		int32_t team0_score;
+		int32_t team1_score;
 
 		game_engine->format_team_name(
 			0,
@@ -1507,14 +1507,14 @@ static void rasterize_in_game_score_draw_line(
 	wchar_t const *string,
 	boolean brighten,
 	real_argb_color *color,
-	long row_index)
+	int32_t row_index)
 {
 	rectangle2d bounds;
 	short narrow_tab_stops[3];
 	short wide_tab_stops[3];
 	short *tab_stops;
 	boolean splitscreen;
-	long font_index;
+	int32_t font_index;
 
 	/* port: at display.hud_safe_zone's edge ("xbox": the window's) */
 	hud_safe_zone_bounds(&bounds);
@@ -1545,8 +1545,8 @@ static void rasterize_in_game_score_draw_line(
 	if (font_index != NONE)
 	{
 		struct font_header *font = font_definition_get(font_index);
-		long row_offset = 4 * (splitscreen == FALSE) + 4;
-		long line_height = font->leading_height;
+		int32_t row_offset = 4 * (splitscreen == FALSE) + 4;
+		int32_t line_height = font->leading_height;
 
 		if (!splitscreen)
 			line_height += font->descending_height;
@@ -1591,8 +1591,8 @@ static boolean scoreboard_in_game_only(
 {
 #ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
 	/* (read again only when the settings change: halo_port_features.h) */
-	extern unsigned long config_changes(void);
-	static unsigned long read_at = (unsigned long)-1;
+	extern uint32_t config_changes(void);
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean in_game_only;
 
 	if (read_at != config_changes())
@@ -1606,16 +1606,16 @@ static boolean scoreboard_in_game_only(
 #endif
 }
 
-long populate_statistic_buffer(
+int32_t populate_statistic_buffer(
 	struct statistic_buffer *statistic_buffer,
 	enum postgame_statistic statistic,
 	boolean inverse)
 {
-	long player_count = 0;
+	int32_t player_count = 0;
 	boolean invert = statistic == _postgame_statistic_deaths ? !inverse : inverse;
 	struct data_iterator player_iterator;
 	struct player_datum *player;
-	long statistic_index;
+	int32_t statistic_index;
 
 	data_iterator_new(&player_iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&player_iterator)) != NULL)
@@ -1635,7 +1635,7 @@ long populate_statistic_buffer(
 
 	for (statistic_index = 0; statistic_index < player_count; statistic_index++)
 	{
-		long player_index = statistic_buffer[statistic_index].player_index;
+		int32_t player_index = statistic_buffer[statistic_index].player_index;
 
 		player = player_get(player_index);
 		switch (statistic)
@@ -1728,17 +1728,17 @@ long populate_statistic_buffer(
 
 
 
-static long select_players_to_display(
+static int32_t select_players_to_display(
 	enum postgame_statistic statistic,
-	long player_index,
+	int32_t player_index,
 	struct statistic_buffer *output,
-	long maximum_count)
+	int32_t maximum_count)
 {
 	struct statistic_buffer statistic_buffer[MULTIPLAYER_MAXIMUM_PLAYERS];
-	long player_count = populate_statistic_buffer(statistic_buffer, statistic, FALSE);
+	int32_t player_count = populate_statistic_buffer(statistic_buffer, statistic, FALSE);
 	boolean debug = rasterizer_debug_options.pad3 == 'E';
-	long local_player_count = 0;
-	long statistic_index;
+	int32_t local_player_count = 0;
+	int32_t statistic_index;
 
 	if (debug)
 	{
@@ -1759,9 +1759,9 @@ static long select_players_to_display(
 
 	if (player_count > maximum_count)
 	{
-		long outside_range_count = 0;
+		int32_t outside_range_count = 0;
 		struct statistic_buffer outside_range[MAXIMUM_LOCAL_PLAYERS];
-		long outside_range_index;
+		int32_t outside_range_index;
 
 		for (statistic_index = maximum_count; statistic_index < player_count; statistic_index++)
 		{
@@ -1783,7 +1783,7 @@ static long select_players_to_display(
 
 		for (outside_range_index = 0; outside_range_index < outside_range_count; outside_range_index++)
 		{
-			long insertion_index;
+			int32_t insertion_index;
 
 			for (insertion_index = maximum_count - 1; insertion_index >= 0; insertion_index--)
 			{
@@ -1813,12 +1813,12 @@ static long select_players_to_display(
 
 /* port: network co-op's scoreboard list (game_engine_rasterize_scoreboard):
 the players in the game, as they joined */
-static long populate_campaign_player_buffer(
+static int32_t populate_campaign_player_buffer(
 	struct statistic_buffer *statistic_buffer)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long player_count = 0;
+	int32_t player_count = 0;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL && player_count < MULTIPLAYER_MAXIMUM_PLAYERS)
@@ -1889,11 +1889,11 @@ static short scoreboard_logos_width = 0;
 #define SCOREBOARD_COLUMN_WIDTH (SCOREBOARD_BASE_COLUMN_WIDTH + scoreboard_platform_width)
 
 /* network_distributed.c's */
-long distributed_player_ping(short player_index);
+int32_t distributed_player_ping(short player_index);
 /* port_config.c's */
 int config_boolean(const char *name);
 const char *config_string(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 /* cinematics.c's */
 void draw_quad(rectangle2d *rectangle, pixel32 color);
 
@@ -1902,14 +1902,14 @@ text, its colour "red, green, blue, alpha" (0 to 255 each), or 0 for none */
 static pixel32 scoreboard_background_color(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static pixel32 color = 0;
 
 	/* (read again when Settings changes it) */
 	if (read_at != config_changes())
 	{
 		char const *text = config_string("display.scoreboard_background_color");
-		long parts[4] = { 16, 16, 16, 150 };
+		int32_t parts[4] = { 16, 16, 16, 150 };
 		short part;
 
 		read_at = config_changes();
@@ -1918,7 +1918,7 @@ static pixel32 scoreboard_background_color(
 			return color;
 		for (part = 0; part < 4 && text && *text; part++)
 		{
-			long value = 0;
+			int32_t value = 0;
 			boolean digits = FALSE;
 
 			while (*text == ' ' || *text == ',')
@@ -1945,18 +1945,18 @@ static void scoreboard_draw_row(
 	wchar_t const *string,
 	boolean brighten,
 	real_argb_color const *row_color,
-	long row_index,
+	int32_t row_index,
 	short top,
 	short left,
 	boolean tabs)
 {
 	rectangle2d bounds = render.camera.window_bounds;
-	long font_index = hud_get_font_index();
+	int32_t font_index = hud_get_font_index();
 	/* (brightened as a copy: the team colours serve every row) */
 	real_argb_color color = *row_color;
 	short tab_stops[4];
 	struct font_header *font;
-	long line_height;
+	int32_t line_height;
 
 	if (font_index == NONE)
 		return;
@@ -1997,14 +1997,14 @@ with its mark, the Delta, and 20 letters) */
 #define EVENT_PROFILE_NAME_LENGTH GAME_ENGINE_SHOWN_NAME_LENGTH
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 /* port/linux/game/profile_names.c's */
-boolean profile_names_player(long player_index, wchar_t *name, long size);
-boolean profile_names_verified(long player_index);
+boolean profile_names_player(int32_t player_index, wchar_t *name, int32_t size);
+boolean profile_names_verified(int32_t player_index);
 #endif
 
 /* port: whether the scoreboard marks a player as verified (the Delta mark
 in the platform logos' column: profile_names.c's profile_names_verified) */
 static boolean scoreboard_player_verified(
-	long player_index)
+	int32_t player_index)
 {
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 	return profile_names_verified(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
@@ -2020,7 +2020,7 @@ platform logo in the logos' column */
 static void scoreboard_draw_mark(
 	boolean brighten,
 	real_argb_color const *row_color,
-	long row_index,
+	int32_t row_index,
 	short top,
 	short left)
 {
@@ -2058,10 +2058,10 @@ they share it (port/linux/game/profile_names.c; in buffer, as long as the
 column), else their own; a bot's with BOT after it (its name cut short to
 fit) */
 static wchar_t const *scoreboard_player_name(
-	long player_index,
+	int32_t player_index,
 	struct player_datum const *player,
 	wchar_t *buffer,
-	long size)
+	int32_t size)
 {
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 	if (profile_names_player(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), buffer, size))
@@ -2072,10 +2072,10 @@ static wchar_t const *scoreboard_player_name(
 	if (scoreboard_player_bot(player) && size > 5)
 	{
 		static wchar_t const mark[] = { ' ', 'B', 'O', 'T', 0 };
-		long length = 0;
-		long index;
+		int32_t length = 0;
+		int32_t index;
 
-		while (length < size - 5 && length < (long)NUMBEROF(player->name) && player->name[length])
+		while (length < size - 5 && length < (int32_t)NUMBEROF(player->name) && player->name[length])
 			length++;
 		for (index = 0; index < length; index++)
 			buffer[index] = player->name[index];
@@ -2090,9 +2090,9 @@ static wchar_t const *scoreboard_player_name(
 /* port: a player's name as the scoreboard shows it (scoreboard_player_name),
 for the HUD's nameplates and the game types' lines (game_engine.h) */
 wchar_t const *game_engine_player_shown_name(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer,
-	long size)
+	int32_t size)
 {
 	return scoreboard_player_name(player_index, player_get(player_index), buffer, size);
 }
@@ -2113,7 +2113,7 @@ comes first: off, no logos whatever this says (game issue #1399) */
 static short scoreboard_platforms_style(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static short style = NONE;
 
 	/* (read again when Settings changes it) */
@@ -2138,7 +2138,7 @@ static short scoreboard_platforms_style(
 0 when its machine has not said it over Delta Peer, or this game is not on
 Delta (OpenCE's and the retail game's players show none) */
 static int scoreboard_player_platform(
-	long player_index)
+	int32_t player_index)
 {
 	if (!delta_peer_game_on_delta())
 		return 0;
@@ -2150,7 +2150,7 @@ Peer knows its machine (delta_peer_game_machine_is_legacy: the host's
 handshakes, or the host's roster on a client); never a player of this
 machine's own, a bot, or one of a game not on Delta */
 static boolean scoreboard_player_legacy(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum const *player = player_try_and_get(player_index);
 
@@ -2164,7 +2164,7 @@ menus') */
 static void scoreboard_draw_legacy(
 	boolean brighten,
 	real_argb_color const *row_color,
-	long row_index,
+	int32_t row_index,
 	short top,
 	short left)
 {
@@ -2188,11 +2188,11 @@ static void scoreboard_draw_platform(
 	short style,
 	boolean brighten,
 	real_argb_color const *row_color,
-	long row_index,
+	int32_t row_index,
 	short top,
 	short left)
 {
-	long font_index = hud_get_font_index();
+	int32_t font_index = hud_get_font_index();
 	struct font_header *font;
 	real line_height;
 	real size;
@@ -2235,12 +2235,12 @@ static void scoreboard_draw_platform(
 
 /* sdl_platform.c's: the wheel's and Page Up/Down's moves of the open
 scoreboard (notches and pages, down positive) */
-void platform_scoreboard_scroll(int open, long *notches, long *pages);
+void platform_scoreboard_scroll(int open, int32_t *notches, int32_t *pages);
 
 /* the scoreboard's scroll (entries of one list, or rows of the team
 columns), and whether it showed last frame (opened, it shows the viewer's
 own player) */
-static long scoreboard_scroll = 0;
+static int32_t scoreboard_scroll = 0;
 static boolean scoreboard_open = FALSE;
 
 #ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
@@ -2249,7 +2249,7 @@ static boolean scoreboard_open = FALSE;
 static boolean scoreboard_icons_shown(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean shown;
 
 	if (read_at != config_changes())
@@ -2268,7 +2268,7 @@ static boolean scoreboard_team_columns(
 	void)
 {
 	static short setting = NONE;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -2293,14 +2293,14 @@ static void game_engine_scoreboard_closed(
 }
 
 static void game_engine_rasterize_scoreboard(
-	long player_index,
+	int32_t player_index,
 	real alpha)
 {
 	struct statistic_buffer ranked[MULTIPLAYER_MAXIMUM_PLAYERS];
 	/* (the players of each column's list, as indices into ranked: a team
 	game's by team, else all in one list over both columns) */
 	short lists[2][MULTIPLAYER_MAXIMUM_PLAYERS];
-	long list_counts[2] = { 0, 0 };
+	int32_t list_counts[2] = { 0, 0 };
 	wchar_t row_string[256];
 	wchar_t score_string[256];
 	wchar_t title_string[80];
@@ -2314,16 +2314,16 @@ static void game_engine_rasterize_scoreboard(
 		game_connection() == _game_connection_network_server;
 	boolean campaign = !game_engine;
 	boolean team_columns;
-	long font_index = hud_get_font_index();
-	long string_list_index;
-	long line_height;
-	long rows;
-	long columns;
-	long ranked_count;
-	long total;
-	long page;
-	long shown_rows;
-	long index;
+	int32_t font_index = hud_get_font_index();
+	int32_t string_list_index;
+	int32_t line_height;
+	int32_t rows;
+	int32_t columns;
+	int32_t ranked_count;
+	int32_t total;
+	int32_t page;
+	int32_t shown_rows;
+	int32_t index;
 	short width;
 	short left;
 	short top;
@@ -2348,7 +2348,7 @@ static void game_engine_rasterize_scoreboard(
 	/* (laid out at full size, then drawn scaled about the title's top left:
 	the screen holds 1/SCOREBOARD_SCALE as much) */
 	width = (short)((bounds.x1 - bounds.x0) / SCOREBOARD_SCALE);
-	rows = (long)((bounds.y1 - SCOREBOARD_LAYOUT_TOP_ROWS * line_height) / SCOREBOARD_SCALE / line_height) - 2 -
+	rows = (int32_t)((bounds.y1 - SCOREBOARD_LAYOUT_TOP_ROWS * line_height) / SCOREBOARD_SCALE / line_height) - 2 -
 		SCOREBOARD_BOTTOM_ROWS;
 	rows = MAX(rows, 1);
 	if (campaign)
@@ -2429,8 +2429,8 @@ static void game_engine_rasterize_scoreboard(
 	/* (opened, at the viewer's own player's page; then where the wheel and
 	Page Up/Down take it) */
 	{
-		long notches = 0;
-		long pages = 0;
+		int32_t notches = 0;
+		int32_t pages = 0;
 
 		platform_scoreboard_scroll(TRUE, &notches, &pages);
 		if (!scoreboard_open)
@@ -2439,7 +2439,7 @@ static void game_engine_rasterize_scoreboard(
 			scoreboard_scroll = 0;
 			for (index = 0; index < 2; index++)
 			{
-				long position;
+				int32_t position;
 
 				for (position = 0; position < list_counts[index]; position++)
 				{
@@ -2472,7 +2472,7 @@ static void game_engine_rasterize_scoreboard(
 			if (background >> 24)
 			{
 				rectangle2d panel;
-				long panel_alpha = (long)((background >> 24) * PIN(alpha, 0.0f, 1.0f) + 0.5f);
+				int32_t panel_alpha = (int32_t)((background >> 24) * PIN(alpha, 0.0f, 1.0f) + 0.5f);
 
 				panel.x0 = (short)(block_left - padding);
 				/* (the ping, nearly as wide as its column, given room) */
@@ -2513,7 +2513,7 @@ static void game_engine_rasterize_scoreboard(
 		network ? L"Ping" : L"");
 	row_string[NUMBEROF(row_string) - 1] = 0;
 	{
-		long column;
+		int32_t column;
 
 		for (column = 0; column < columns; column++)
 		{
@@ -2538,10 +2538,10 @@ static void game_engine_rasterize_scoreboard(
 	/* each slot of the page: a team column's row, or a place in the list */
 	for (index = 0; index < rows * columns; index++)
 	{
-		long column = team_columns ? index % 2 : index / rows;
-		long row = team_columns ? index / 2 : index % rows;
-		long list = team_columns ? column : 0;
-		long position = scoreboard_scroll + (team_columns ? row : index);
+		int32_t column = team_columns ? index % 2 : index / rows;
+		int32_t row = team_columns ? index / 2 : index % rows;
+		int32_t list = team_columns ? column : 0;
+		int32_t position = scoreboard_scroll + (team_columns ? row : index);
 		struct statistic_buffer *entry;
 		struct player_datum *player;
 		wchar_t *status_string;
@@ -2574,7 +2574,7 @@ static void game_engine_rasterize_scoreboard(
 			usprintf(ping_string, L"BOT");
 		else if (network)
 		{
-			long ping = distributed_player_ping((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(entry->player_index));
+			int32_t ping = distributed_player_ping((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(entry->player_index));
 
 			/* (three digits at most: its column's width) */
 			if (ping == NONE)
@@ -2582,7 +2582,7 @@ static void game_engine_rasterize_scoreboard(
 			else if (ping > 999)
 				usprintf(ping_string, L"999+");
 			else
-				usprintf(ping_string, L"%ld", ping);
+				usprintf(ping_string, L"%d", ping);
 		}
 		shown_name = scoreboard_player_bot(player) ? player->name :
 			scoreboard_player_name(entry->player_index, player, profile_name, SCOREBOARD_PROFILE_NAME_LENGTH);
@@ -2639,12 +2639,12 @@ static void game_engine_rasterize_scoreboard(
 	/* (where the scroll is, and how to move it) */
 	if (total > page)
 	{
-		long first = scoreboard_scroll + 1;
-		long last = MIN(scoreboard_scroll + page, total);
+		int32_t first = scoreboard_scroll + 1;
+		int32_t last = MIN(scoreboard_scroll + page, total);
 
 		color.alpha = alpha;
 		color.red = color.green = color.blue = 0.6f;
-		usprintf(row_string, L"%ld-%ld of %ld   (Page Up / Page Down, mouse wheel)", first, last, total);
+		usprintf(row_string, L"%d-%d of %d   (Page Up / Page Down, mouse wheel)", first, last, total);
 		scoreboard_draw_row(row_string, FALSE, &color, 2 + rows, top, left, FALSE);
 	}
 	rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
@@ -2653,7 +2653,7 @@ static void game_engine_rasterize_scoreboard(
 }
 
 static void game_engine_rasterize_in_game_score(
-	long player_index,
+	int32_t player_index,
 	real alpha)
 {
 	wchar_t row_string[256];
@@ -2665,14 +2665,14 @@ static void game_engine_rasterize_in_game_score(
 	real_argb_color color;
 	boolean has_teams = game_engine_has_teams();
 	boolean is_current_player;
-	long entry_count;
-	long entry_index;
-	long string_list_index;
+	int32_t entry_count;
+	int32_t entry_index;
+	int32_t string_list_index;
 	wchar_t *column_name;
 	wchar_t *score_name;
 
-	HALO2({ /* port: a Halo 2 level's as Halo 2 lays it out (h2_hud.c) */ int h2_hud_draw_scores(long player_index, real alpha); if (h2_hud_draw_scores(player_index, alpha)) return; })
-	HALO2({ /* port: a Halo 3 level's is the map's own scoreboard screen (h3_hud_scoreboard.c) */ int h3_hud_scoreboard_draw(long player_index, float alpha); if (h3_hud_scoreboard_draw(player_index, alpha)) return; })
+	HALO2({ /* port: a Halo 2 level's as Halo 2 lays it out (h2_hud.c) */ int h2_hud_draw_scores(int32_t player_index, real alpha); if (h2_hud_draw_scores(player_index, alpha)) return; })
+	HALO2({ /* port: a Halo 3 level's is the map's own scoreboard screen (h3_hud_scoreboard.c) */ int h3_hud_scoreboard_draw(int32_t player_index, float alpha); if (h3_hud_scoreboard_draw(player_index, alpha)) return; })
 	/* port: a full-screen view's its own, as is the campaign's
 	(game_engine_rasterize_scoreboard) */
 	if (local_player_count() <= 1 || !game_engine)
@@ -2719,7 +2719,7 @@ static void game_engine_rasterize_in_game_score(
 
 	for (entry_index = 0; entry_index < entry_count; entry_index++)
 	{
-		long entry_player_index = entries[entry_index].player_index;
+		int32_t entry_player_index = entries[entry_index].player_index;
 		struct player_datum *player =
 			player_try_and_get(entry_player_index);
 		wchar_t *status_string;
@@ -2800,12 +2800,12 @@ static void game_engine_rasterize_in_game_score(
 
 static void drawline(
 	wchar_t const *string,
-	long row_index,
+	int32_t row_index,
 	short justification)
 {
 	rectangle2d bounds = render.camera.window_bounds;
-	long line_height = 18;
-	long line_spacing = 8;
+	int32_t line_height = 18;
+	int32_t line_spacing = 8;
 
 	offset_rectangle2d(
 		&bounds,
@@ -2868,12 +2868,12 @@ bounds' left */
 static short postgame_prompt_measure(
 	rectangle2d const *bounds,
 	wchar_t const *prompt,
-	long length)
+	int32_t length)
 {
 	wchar_t part[256];
 	rectangle2d drawn = *bounds;
 
-	length = MIN(length, (long)NUMBEROF(part) - 1);
+	length = MIN(length, (int32_t)NUMBEROF(part) - 1);
 	csmemcpy(part, prompt, length * sizeof(wchar_t));
 	part[length] = 0;
 	draw_string_and_hack_in_icons(&drawn, NULL, NULL, 0, part, FALSE);
@@ -2902,8 +2902,8 @@ static void postgame_prompt_note(
 	postgame_prompt.part_buttons[1] = postgame_prompt_token_button(second);
 	if (second)
 	{
-		long length = (long)(second - prompt);
-		long trimmed = length;
+		int32_t length = (int32_t)(second - prompt);
+		int32_t trimmed = length;
 		short first_end;
 		short second_start;
 
@@ -2981,9 +2981,9 @@ void game_engine_post_rasterize_post_game(
 	real_argb_color winner_color;
 	real_argb_color normal_color;
 	real_argb_color hilite_color;
-	long font_index;
-	long entry_count;
-	long entry_index;
+	int32_t font_index;
+	int32_t entry_count;
+	int32_t entry_index;
 
 	if (!game_engine)
 		return;
@@ -3082,11 +3082,11 @@ void game_engine_post_rasterize_post_game(
 	if (global_variant.universal_variant.teams)
 	{
 		short team_tab_stops[6] = { 50, 200, 300, 350, 410, 500 };
-		long team_order[2] = { 0, 1 };
+		int32_t team_order[2] = { 0, 1 };
 		wchar_t const *team_formats[2];
-		long string_list_index;
-		long team_row;
-		long red_team_won;
+		int32_t string_list_index;
+		int32_t team_row;
+		int32_t red_team_won;
 
 		red_team_won = game_engine_did_team_win(0);
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -3109,7 +3109,7 @@ void game_engine_post_rasterize_post_game(
 		draw_string_set_tab_stops(team_tab_stops, NUMBEROF(team_tab_stops));
 		for (team_row = 0; team_row < 2; team_row++)
 		{
-			long team_index = team_order[team_row];
+			int32_t team_index = team_order[team_row];
 
 			game_engine->format_team_name(
 				team_index,
@@ -3125,7 +3125,7 @@ void game_engine_post_rasterize_post_game(
 	}
 
 	{
-		long string_list_index;
+		int32_t string_list_index;
 		wchar_t const *column_strings[5];
 
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -3173,8 +3173,8 @@ void game_engine_post_rasterize_post_game(
 	entry_count = select_players_to_display(_postgame_statistic_ranking, NONE, entries, 12);
 	for (entry_index = 0; entry_index < entry_count; entry_index++)
 	{
-		long player_index = entries[entry_index].player_index;
-		long draw_row = entry_index + 8;
+		int32_t player_index = entries[entry_index].player_index;
+		int32_t draw_row = entry_index + 8;
 		struct player_datum *player = player_get(player_index);
 		real_argb_color team_colors[2];
 		wchar_t const *place_string;
@@ -3193,7 +3193,7 @@ void game_engine_post_rasterize_post_game(
 
 		if (global_variant.universal_variant.teams)
 		{
-			long team_index = player->team_index;
+			int32_t team_index = player->team_index;
 
 			team_colors[0].red = 0.8f;
 			team_colors[0].green = 0.4f;
@@ -3232,7 +3232,7 @@ void game_engine_post_rasterize_post_game(
 				row_string,
 				NUMBEROF(row_string),
 				L" \t \t \t \t%d/%d",
-				(long)player->statistics.kills[0],
+				(int32_t)player->statistics.kills[0],
 				game_engine_shadowrun_magic_kills(player_index));
 		}
 		else
@@ -3240,7 +3240,7 @@ void game_engine_post_rasterize_post_game(
 			row_string,
 			NUMBEROF(row_string),
 			L" \t \t \t \t%d",
-			(long)player->statistics.kills[0]);
+			(int32_t)player->statistics.kills[0]);
 		row_string[NUMBEROF(row_string) - 1] = 0;
 		drawline(row_string, draw_row, 0);
 		draw_string_set_color(&winner_color);
@@ -3251,7 +3251,7 @@ void game_engine_post_rasterize_post_game(
 			row_string,
 			NUMBEROF(row_string),
 			L" \t \t \t \t \t%d",
-			(long)player->statistics.assists[0]);
+			(int32_t)player->statistics.assists[0]);
 		row_string[NUMBEROF(row_string) - 1] = 0;
 		drawline(row_string, draw_row, 0);
 		draw_string_set_color(&winner_color);
@@ -3262,7 +3262,7 @@ void game_engine_post_rasterize_post_game(
 			row_string,
 			NUMBEROF(row_string),
 			L" \t \t \t \t \t \t%d",
-			(long)player->statistics.deaths);
+			(int32_t)player->statistics.deaths);
 		row_string[NUMBEROF(row_string) - 1] = 0;
 		drawline(row_string, draw_row, 0);
 		draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
@@ -3270,7 +3270,7 @@ void game_engine_post_rasterize_post_game(
 
 	{
 		real_argb_color prompt_color;
-		long string_list_index;
+		int32_t string_list_index;
 		wchar_t const *prompt;
 		struct network_game_server *server;
 		rectangle2d bounds;
@@ -3322,8 +3322,8 @@ position). With none, the search - every collideable object of every
 cluster the camera's cluster can see, then each biped's line of sight -
 chooses none, so it is not made. */
 static boolean find_closest_player_candidate_near(
-	long unit_index,
-	long player_index)
+	int32_t unit_index,
+	int32_t player_index)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -3343,11 +3343,11 @@ static boolean find_closest_player_candidate_near(
 	return FALSE;
 }
 
-static long find_closest_player_index(
-	long player_index)
+static int32_t find_closest_player_index(
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long best_object_index = NONE;
+	int32_t best_object_index = NONE;
 
 	if (player->local_player_index != NONE &&
 		player_control_get_autoaim_level(player->local_player_index) > 0.0f)
@@ -3359,11 +3359,11 @@ static long find_closest_player_index(
 	if (best_object_index == NONE &&
 		find_closest_player_candidate_near(player->unit_index, player_index))
 	{
-		long object_indices[32];
+		int32_t object_indices[32];
 		real_point3d camera_position;
 		real_vector3d facing_direction;
-		long object_count;
-		long object_index;
+		int32_t object_count;
+		int32_t object_index;
 
 		unit_get_camera_position(player->unit_index, &camera_position);
 		player_control_get_facing_direction(
@@ -3379,7 +3379,7 @@ static long find_closest_player_index(
 
 		for (object_index = 0; object_index < object_count; object_index++)
 		{
-			long candidate_object_index = object_indices[object_index];
+			int32_t candidate_object_index = object_indices[object_index];
 			struct unit_datum *candidate = unit_get(candidate_object_index);
 			real distance_squared = distance_squared3d(
 				&camera_position,
@@ -3412,12 +3412,12 @@ static long find_closest_player_index(
 	return best_object_index;
 }
 
-HALO2(extern boolean h2_rules_grenades_by_player_count(void); extern long h2_rules_test_player_count(long player_count);)
-long game_engine_remap_equipment(
-	long equipment_definition_index)
+HALO2(extern boolean h2_rules_grenades_by_player_count(void); extern int32_t h2_rules_test_player_count(int32_t player_count);)
+int32_t game_engine_remap_equipment(
+	int32_t equipment_definition_index)
 {
 	struct equipment_values pickup;
-	long weapon_list_index;
+	int32_t weapon_list_index;
 	boolean remap_equipment;
 
 	if (equipment_definition_index == NONE ||
@@ -3495,7 +3495,7 @@ int __cdecl sort_statistic_buffer(
 {
 	struct statistic_buffer const *entry0 = entry0_pointer;
 	struct statistic_buffer const *entry1 = entry1_pointer;
-	long result = 0;
+	int32_t result = 0;
 
 	if (entry0->score > entry1->score)
 		result = -1;
@@ -3511,7 +3511,7 @@ int __cdecl sort_statistic_buffer_ranking(
 {
 	struct statistic_buffer const *entry0 = entry0_pointer;
 	struct statistic_buffer const *entry1 = entry1_pointer;
-	long result = 0;
+	int32_t result = 0;
 
 	if (entry0->custom > entry1->custom)
 		result = -1;
@@ -3542,7 +3542,7 @@ static boolean is_place_tied(
 	return result;
 }
 
-static long place_get_position(
+static int32_t place_get_position(
 	struct statistic_buffer const *entry)
 {
 	return entry->place & ~FLAG(31);
@@ -3560,7 +3560,7 @@ static void get_selected_color(
 }
 
 static boolean can_delete_item(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	boolean result = TRUE;
 
@@ -3574,11 +3574,11 @@ static boolean can_delete_item(
 }
 
 static boolean multiplayer_message_internal(
-	long player_index,
-	long message,
-	long message_data,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	boolean result = FALSE;
 
@@ -3607,9 +3607,9 @@ static boolean multiplayer_message_internal(
 
 
 static void multiplayer_message(
-	long player_index,
-	long message,
-	long message_data)
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -3633,16 +3633,16 @@ static void multiplayer_message(
 }
 
 static void game_show_score_one_player(
-	long player_index,
-	long message,
-	long message_data)
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data)
 {
 #ifdef HALO_SERVER
 	/* port: a Custom Edition player's client is told the message, as Custom
 	Edition's own server tells it (port/linux/host/server_ce.c); the sounds the
 	message plays as it is shown here (a double kill's) are its client's
 	to play, not everyone's */
-	void server_ce_multiplayer_message(long player_index, long message, long message_data);
+	void server_ce_multiplayer_message(int32_t player_index, int32_t message, int32_t message_data);
 	void server_ce_showing_message(boolean showing);
 
 	if (message != NONE)
@@ -3659,8 +3659,8 @@ static void game_show_score_one_player(
 }
 
 void game_show_score_team(
-	long team_index,
-	long score)
+	int32_t team_index,
+	int32_t score)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -3681,16 +3681,16 @@ void game_show_score_team(
 }
 
 void game_show_score_you_ally_enemy(
-	long player_index,
-	long you_score,
-	long ally_score,
-	long enemy_score,
-	long other_player_index)
+	int32_t player_index,
+	int32_t you_score,
+	int32_t ally_score,
+	int32_t enemy_score,
+	int32_t other_player_index)
 {
 	struct player_datum *local_player;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long score;
+	int32_t score;
 
 	local_player = player_get(player_index);
 
@@ -3740,9 +3740,9 @@ void game_show_score_you_ally_enemy(
 }
 
 void game_show_score_extended(
-	long player_index,
-	long score,
-	long team_index)
+	int32_t player_index,
+	int32_t score,
+	int32_t team_index)
 {
 	if (player_index != NONE)
 	{
@@ -3765,11 +3765,11 @@ void game_show_score_extended(
 	return;
 }
 
-long players_in_game(
+int32_t players_in_game(
 	void)
 {
 	struct data_iterator iterator;
-	long player_count = 0;
+	int32_t player_count = 0;
 
 	data_iterator_new(&iterator, player_data);
 	while (data_iterator_next(&iterator))
@@ -3786,8 +3786,8 @@ static void game_engine_press_start_to_begin(
 
 static boolean goal_matches_player(
 	struct player_datum *player,
-	long player_index,
-	long goal_index)
+	int32_t player_index,
+	int32_t goal_index)
 {
 	boolean result = FALSE;
 
@@ -3818,18 +3818,18 @@ static boolean goal_matches_player(
 maximum of them: where the multiplayer bots go (port/linux/game/mpbots.c): the
 flag to take or the base to bring it to, the hill, the ball, the race's
 next point. How many. */
-long game_engine_port_player_goals(
-	long player_index,
+int32_t game_engine_port_player_goals(
+	int32_t player_index,
 	real_point3d *positions,
-	long maximum)
+	int32_t maximum)
 {
 	struct player_datum *player = player_try_and_get(player_index);
-	long goal_index;
-	long count = 0;
+	int32_t goal_index;
+	int32_t count = 0;
 
 	if (!player)
-		return 0; HALO2({ extern boolean territories_active(void); extern long territories_bot_goals(long, real_point3d *, long); if (territories_active()) return territories_bot_goals(player_index, positions, maximum); /* port: Territories (h2_territories.c): the territories the bot's side does not hold */ }) HALO2({ extern boolean assault_active(void); extern long assault_bot_goals(long, real_point3d *, long); if (assault_active()) return assault_bot_goals(player_index, positions, maximum); /* port: Assault (h2_assault.c): its bomb, the plates it arms at */ })
-	for (goal_index = 0; goal_index < (long)NUMBEROF(global_goal) && count < maximum; goal_index++)
+		return 0; HALO2({ extern boolean territories_active(void); extern int32_t territories_bot_goals(int32_t, real_point3d *, int32_t); if (territories_active()) return territories_bot_goals(player_index, positions, maximum); /* port: Territories (h2_territories.c): the territories the bot's side does not hold */ }) HALO2({ extern boolean assault_active(void); extern int32_t assault_bot_goals(int32_t, real_point3d *, int32_t); if (assault_active()) return assault_bot_goals(player_index, positions, maximum); /* port: Assault (h2_assault.c): its bomb, the plates it arms at */ })
+	for (goal_index = 0; goal_index < (int32_t)NUMBEROF(global_goal) && count < maximum; goal_index++)
 	{
 		if (goal_matches_player(player, player_index, goal_index))
 			positions[count++] = global_goal[goal_index].position;
@@ -3839,11 +3839,11 @@ long game_engine_port_player_goals(
 #endif
 
 static boolean nearby_vehicle(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location const *starting_location)
 {
 	struct location location;
-	long object_indices[16];
+	int32_t object_indices[16];
 	short object_count;
 	short object_index;
 
@@ -3890,7 +3890,7 @@ static boolean nearby_vehicle(
 }
 
 static real game_engine_get_friendly_bonus(
-	long player_index,
+	int32_t player_index,
 	real_point3d const *position)
 {
 	struct player_datum *player = player_get(player_index);
@@ -3928,7 +3928,7 @@ static real game_engine_get_friendly_bonus(
 }
 
 static real default_starting_location_rate_function(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location const *starting_location)
 {
 	struct player_datum *player = player_get(player_index);
@@ -3938,7 +3938,7 @@ static real default_starting_location_rate_function(
 		game_engine_test_flag(0) &&
 		player->team_index != starting_location->team_index)
 	{
-		rating = 0.0f; HALO2({ real h3_gameplay_neutral_start_rating(struct player_starting_location const *, long); /* port: a Halo 3 level's neutral starts serve either team (h3_gameplay.c) */ rating = h3_gameplay_neutral_start_rating(starting_location, player->team_index); })
+		rating = 0.0f; HALO2({ real h3_gameplay_neutral_start_rating(struct player_starting_location const *, int32_t); /* port: a Halo 3 level's neutral starts serve either team (h3_gameplay.c) */ rating = h3_gameplay_neutral_start_rating(starting_location, player->team_index); })
 	}
 
 	if (rating > 0.0f)
@@ -3966,10 +3966,10 @@ static real default_starting_location_rate_function(
 }
 
 static boolean test_any_gamepad_button(
-	long button_index)
+	int32_t button_index)
 {
 	boolean result = FALSE;
-	long gamepad_index;
+	int32_t gamepad_index;
 
 	for (gamepad_index = 0; gamepad_index < 4; gamepad_index++)
 	{
@@ -3988,15 +3988,15 @@ static boolean test_any_gamepad_button(
 
 /* port: the Shadowrun prototype's game type a map's ShadowRun starts serve
 (it has none of its own), else NONE: shadowrun_starts_prepare */
-static long shadowrun_starts_borrowing = NONE;
+static int32_t shadowrun_starts_borrowing = NONE;
 
 boolean match_game_type(
-	long game_type,
-	long count,
+	int32_t game_type,
+	int32_t count,
 	short const *game_types)
 {
 	boolean result;
-	long index;
+	int32_t index;
 
 #ifdef HALO_GAME_BROWSER
 	/* port: Bomb plays on a map as CTF does: the starting locations and
@@ -4009,7 +4009,7 @@ boolean match_game_type(
 		/* port: the Shadowrun prototype's maps mark its game type 6 (its
 		slot there) and every game type but it 15 (game_engine_shadowrun.c) */
 		boolean shadowrun = shadowrun_mode_active();
-		long tag_game_type = shadowrun && game_type == game_engine_shadowrun ? SHADOWRUN_TAG_GAME_TYPE : game_type;
+		int32_t tag_game_type = shadowrun && game_type == game_engine_shadowrun ? SHADOWRUN_TAG_GAME_TYPE : game_type;
 
 		result = FALSE;
 		for (index = 0; index < count; index++)
@@ -4060,10 +4060,10 @@ static boolean game_engine_infinite_grenades_internal(
 }
 
 static boolean find_closest_player_callback(
-	long object_index,
+	int32_t object_index,
 	void *custom_data)
 {
-	long excluded_player = *(long *)custom_data;
+	int32_t excluded_player = *(int32_t *)custom_data;
 	boolean result = FALSE;
 	struct object_datum *object = object_get(object_index);
 
@@ -4081,7 +4081,7 @@ static boolean find_closest_player_callback(
 static void game_engine_update_purge(
 	void)
 {
-	long cutoff_time = game_time_get() - 900;
+	int32_t cutoff_time = game_time_get() - 900;
 
 	/* (a client of the distributed netcode removes items when the host does,
 	port/linux/game/network_distributed.c) */
@@ -4097,7 +4097,7 @@ static void game_engine_update_purge(
 			if (item->item.last_owned_time < cutoff_time &&
 				!TEST_FLAG(item->item.flags, _item_attached_to_unit_bit))
 			{
-				long item_index = item_iterator.index;
+				int32_t item_index = item_iterator.index;
 				if (can_delete_item(item_index))
 					object_delete(item_iterator.index);
 			}
@@ -4127,7 +4127,7 @@ static void game_engine_update_purge(
 }
 
 void game_engine_flag_reset(
-	long weapon_index,
+	int32_t weapon_index,
 	real_point3d const *position)
 {
 	if (weapon_index != NONE)
@@ -4145,13 +4145,13 @@ void game_engine_flag_reset(
 }
 
 void ticks_to_unicode_time_string(
-	long ticks,
-	unsigned long character_count,
+	int32_t ticks,
+	uint32_t character_count,
 	wchar_t *string)
 {
-	long total_seconds;
-	long minutes;
-	long seconds;
+	int32_t total_seconds;
+	int32_t minutes;
+	int32_t seconds;
 	wchar_t minute_string[64];
 	wchar_t second_string[64];
 
@@ -4207,10 +4207,10 @@ boolean game_engine_get_current_stage(
 	return TRUE;
 }
 
-long list_index_to_weapon_definition_index(
-	long weapon_list_index)
+int32_t list_index_to_weapon_definition_index(
+	int32_t weapon_list_index)
 {
-	long weapon_definition_index = NONE;
+	int32_t weapon_definition_index = NONE;
 
 	if (weapon_list_index!=NONE)
 	{
@@ -4222,21 +4222,21 @@ long list_index_to_weapon_definition_index(
 	return weapon_definition_index;
 }
 
-long weapon_definition_index_to_list_index(
-	long weapon_definition_index)
+int32_t weapon_definition_index_to_list_index(
+	int32_t weapon_definition_index)
 {
 	struct game_globals *game_globals = scenario_get_game_globals();
 	struct tag_reference *weapons = game_globals->weapon_list.count ?
 		TAG_BLOCK_GET_ELEMENT(&game_globals->weapon_list, 0, struct tag_reference) :
 		NULL;
-	long result = NONE;
-	long weapon_list_index;
+	int32_t result = NONE;
+	int32_t weapon_list_index;
 
 	for (weapon_list_index = 0;
 		weapon_list_index < game_globals->weapon_list.count;
 		weapon_list_index++)
 	{
-		long definition_index = weapons[weapon_list_index].index;
+		int32_t definition_index = weapons[weapon_list_index].index;
 
 		if (weapon_definition_index == definition_index)
 		{
@@ -4249,9 +4249,9 @@ long weapon_definition_index_to_list_index(
 }
 
 void game_engine_state_message(
-	long player_index,
-	long state_message,
-	long state_message_player_index)
+	int32_t player_index,
+	int32_t state_message,
+	int32_t state_message_player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -4262,7 +4262,7 @@ void game_engine_state_message(
 }
 
 void game_engine_player_depower_active_camo(
-	long player_index)
+	int32_t player_index)
 {
 	if (player_index!=NONE)
 	{
@@ -4283,7 +4283,7 @@ void game_engine_player_depower_active_camo(
 real get_blink_alpha(
 	void)
 {
-	long phase = system_milliseconds()%2700;
+	int32_t phase = system_milliseconds()%2700;
 
 	return sin(phase * (3.14159265358979/2700.0));
 }
@@ -4294,8 +4294,8 @@ void game_engine_rasterize_message(
 {
 	rectangle2d bounds;
 	real_argb_color color;
-	long font_index;
-	long terminal_font_index;
+	int32_t font_index;
+	int32_t terminal_font_index;
 
 	if (local_player_count())
 		font_index = hud_globals->messaging.multi_player_font.index;
@@ -4350,14 +4350,14 @@ enum
 static void game_engine_rasterize_time_left(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static short mode = _match_timer_off;
 	static boolean bottom_right = FALSE;
 	rectangle2d bounds;
 	real_argb_color color;
 	wchar_t time_string[32];
-	long ticks;
-	long time_limit;
+	int32_t ticks;
+	int32_t time_limit;
 
 	if (read_at != config_changes())
 	{
@@ -4428,7 +4428,7 @@ static boolean game_engine_auto_scoreboard(
 		_auto_scoreboard_dead,
 		_auto_scoreboard_always,
 	};
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static short setting = _auto_scoreboard_off;
 
 	if (read_at != config_changes())
@@ -4449,8 +4449,8 @@ static boolean game_engine_auto_scoreboard(
 static void game_engine_post_rasterize_in_game(
 	void)
 {
-	long local_player_index;
-	long player_index;
+	int32_t local_player_index;
+	int32_t player_index;
 	struct player_datum *player;
 	struct gamepad_state const *gamepad;
 	real fade;
@@ -4516,10 +4516,10 @@ static void game_engine_post_rasterize_in_game(
 	return;
 }
 
-long game_engine_player_get_team_index(
-	long player_index)
+int32_t game_engine_player_get_team_index(
+	int32_t player_index)
 {
-	long team_index = 1;
+	int32_t team_index = 1;
 
 	match_assert("c:\\halo\\SOURCE\\game\\game_engine.c", 0xC11, game_engine);
 
@@ -4531,7 +4531,7 @@ long game_engine_player_get_team_index(
 }
 
 void game_engine_update_player_always_invis(
-	long player_index)
+	int32_t player_index)
 {
 	if (game_engine)
 	{
@@ -4547,7 +4547,7 @@ void game_engine_update_player_always_invis(
 }
 
 boolean game_engine_player_has_flag(
-	long player_index)
+	int32_t player_index)
 {
 	boolean has_flag = FALSE;
 
@@ -4558,11 +4558,11 @@ boolean game_engine_player_has_flag(
 		if (player->unit_index!=NONE)
 		{
 			struct unit_datum *unit = unit_get(player->unit_index);
-			long weapon_index;
+			int32_t weapon_index;
 
 			for (weapon_index = 0; weapon_index<MAXIMUM_WEAPONS_PER_UNIT; weapon_index++)
 			{
-				long weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
+				int32_t weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
 
 				if (weapon_object_index!=NONE && weapon_is_flag(weapon_object_index))
 				{
@@ -4577,8 +4577,8 @@ boolean game_engine_player_has_flag(
 }
 
 void game_show_score(
-	long player_index,
-	long score)
+	int32_t player_index,
+	int32_t score)
 {
 	game_show_score_extended(player_index, score, NONE);
 
@@ -4624,7 +4624,7 @@ boolean game_engine_showing_postgame(
 /* port: where the game is past its end (0 playing, 1 the delay before the
 scores, 2 and 3 the scores coming up and shown), for the server's Custom
 Edition players (port/linux/host/server_ce.c) */
-long game_engine_postgame_mode(
+int32_t game_engine_postgame_mode(
 	void)
 {
 	return game_engine != NULL ? game_engine_globals.postgame_state : game_engine_mode_active;
@@ -4690,7 +4690,7 @@ void game_engine_dispose(
 }
 
 static void game_engine_update_player_no_shield(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -4724,9 +4724,9 @@ boolean game_engine_flashlight_beams_hidden(
 static void game_engine_build_lighting(
 	void)
 {
-	long player_count = 0;
+	int32_t player_count = 0;
 #ifdef HALO_CONSOLE_MATCH_LIGHT_LIMITS
-	long object_count = 0;
+	int32_t object_count = 0;
 	struct match_light_limits limits;
 #endif
 
@@ -4759,7 +4759,7 @@ static void game_engine_build_lighting(
 		{
 			struct scenario *scenario = global_scenario_get();
 			/* port: a long counter, for a map's long count */
-			long flag_index;
+			int32_t flag_index;
 
 			for (flag_index = 0;
 				flag_index < scenario->netgame_flags.count;
@@ -4847,7 +4847,7 @@ void game_engine_game_starting(
 }
 
 void game_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	if (game_engine && game_engine->statistics_append)
 		game_engine->statistics_append(statistic);
@@ -4940,7 +4940,7 @@ void game_engine_nonplayer_post_rasterize(
 		case game_engine_mode_postgame_rasterize:
 			{
 				rectangle2d window_bounds;
-				long local_player_index;
+				int32_t local_player_index;
 
 				HALO2(int h2_menu_postgame_draw(void); int h3_report_draw(void); if (!h2_menu_postgame_draw() && !h3_report_draw()))
 				game_engine_post_rasterize_post_game();
@@ -4974,11 +4974,11 @@ void game_engine_nonplayer_post_rasterize(
 }
 
 static void game_engine_update_teleporter(
-	long player_index)
+	int32_t player_index)
 {
 	static int blocked_message_delay = 0;
-	static long fade_function = 0;
-	static long screen_flash_type = 6;
+	static int32_t fade_function = 0;
+	static int32_t screen_flash_type = 6;
 	static real max_intensity = 1.0f;
 	static real alpha = 0.5f;
 	static real red = 0.35f;
@@ -4991,8 +4991,8 @@ static void game_engine_update_teleporter(
 	struct scenario_netgame_flag *source_flag;
 	struct scenario_netgame_flag *destination_flag;
 	real_vector3d forward;
-	long source_flag_index;
-	long destination_flag_index;
+	int32_t source_flag_index;
+	int32_t destination_flag_index;
 
 	if (player->unit_index == NONE)
 		return;
@@ -5104,7 +5104,7 @@ static void game_engine_update_teleporter(
 
 					blocked_message_delay = 120;
 					{
-						long string_list_index =
+						int32_t string_list_index =
 							tag_loaded('ustr', "ui\\multiplayer_game_text");
 						wchar_t const *message;
 
@@ -5201,12 +5201,12 @@ enum
 
 static struct
 {
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	real_point3d position;
 	real_vector3d forward;
 	real_vector3d up;
-	long idle_since;
+	int32_t idle_since;
 	/* (the scenario name the map's scripts teleport; NONE when it had none) */
 	short name_index;
 } game_engine_vehicle_homes[MAXIMUM_VEHICLE_HOMES];
@@ -5221,7 +5221,7 @@ its children (which hold its own weapons too) */
 static boolean game_engine_vehicle_empty(
 	struct unit_datum *vehicle)
 {
-	long child_index;
+	int32_t child_index;
 
 	if (vehicle->unit.driver_object_index != NONE || vehicle->unit.gunner_object_index != NONE)
 		return FALSE;
@@ -5237,9 +5237,9 @@ static boolean game_engine_vehicle_empty(
 /* a living vehicle of the home's kind on its pad, but except, that no other
 home follows (one a map's script put there in place of the home's: another
 home's vehicle parked there is still that home's), else NONE */
-static long game_engine_vehicle_home_on_pad(
+static int32_t game_engine_vehicle_home_on_pad(
 	short home,
-	long except)
+	int32_t except)
 {
 	struct object_iterator iterator;
 
@@ -5272,7 +5272,7 @@ static long game_engine_vehicle_home_on_pad(
 /* the home follows this vehicle, which keeps (or takes) the home's name */
 static void game_engine_vehicle_home_follow(
 	short home,
-	long object_index)
+	int32_t object_index)
 {
 	game_engine_vehicle_homes[home].object_index = object_index;
 	if (game_engine_vehicle_homes[home].name_index == NONE)
@@ -5285,12 +5285,12 @@ static void game_engine_vehicle_home_follow(
 alive. A map script often destroys that one and creates it again under the
 same name, or in its place: that one is this home's vehicle, and a second is
 not put on the pad with it. */
-static long game_engine_vehicle_home_current(
+static int32_t game_engine_vehicle_home_current(
 	short home)
 {
-	long object_index = game_engine_vehicle_homes[home].object_index;
+	int32_t object_index = game_engine_vehicle_homes[home].object_index;
 	struct unit_datum *vehicle = unit_try_and_get(object_index);
-	long named_index;
+	int32_t named_index;
 
 	if (vehicle && !TEST_FLAG(vehicle->object.damage_flags, _object_dead_bit))
 		return object_index;
@@ -5315,7 +5315,7 @@ static long game_engine_vehicle_home_current(
 map's vehicle out of the map's own - deleted it, or made it one of the
 layout's -: its home goes, so that it is not put back on its pad */
 void game_engine_vehicle_home_forget(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 
@@ -5347,20 +5347,20 @@ enum
 };
 
 static boolean game_engine_time_remaining_shown_at(
-	long second)
+	int32_t second)
 {
 	return (second >= 1 && second <= GAME_ENGINE_TIME_REMAINING_SECONDS) ||
 		second == 30 || (second >= 60 && second <= 5 * 60 && second % 60 == 0) ||
 		second == 10 * 60 || second == 15 * 60 || second == 20 * 60;
 }
 
-static long game_engine_time_remaining_second = NONE;
+static int32_t game_engine_time_remaining_second = NONE;
 
 static void game_engine_update_time_remaining(
 	void)
 {
-	long left = game_engine_time_limit_ticks_left();
-	long second;
+	int32_t left = game_engine_time_limit_ticks_left();
+	int32_t second;
 
 	if (left == NONE || game_engine_globals.postgame_state != game_engine_mode_active ||
 		(!CACHE_FILE_TAGS_ARE_CE() && !mcc_cache_tags_loaded()))
@@ -5378,7 +5378,7 @@ static void game_engine_update_time_remaining(
 	{
 		wchar_t time_string[32];
 		wchar_t message[64];
-		long string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
+		int32_t string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
 		/* (Halo PC's words where a map's list has no string 189) */
 		wchar_t *remaining_string = string_list_index != NONE &&
 			unicode_string_list_definition_get(string_list_index)->strings.count > 189 ?
@@ -5405,8 +5405,8 @@ static void game_engine_update_time_remaining(
 static void game_engine_update_vehicle_respawn(
 	void)
 {
-	long respawn_ticks = game_variant_options_get()->vehicle_respawn_time * TICKS_PER_SECOND;
-	long now = game_time_get();
+	int32_t respawn_ticks = game_variant_options_get()->vehicle_respawn_time * TICKS_PER_SECOND;
+	int32_t now = game_time_get();
 	short index;
 
 	if (respawn_ticks <= 0 || network_game_distributed_client() || now % TICKS_PER_SECOND)
@@ -5434,7 +5434,7 @@ static void game_engine_update_vehicle_respawn(
 	}
 	for (index = 0; index < game_engine_vehicle_home_count; index++)
 	{
-		long object_index = game_engine_vehicle_home_current(index);
+		int32_t object_index = game_engine_vehicle_home_current(index);
 		struct unit_datum *vehicle = unit_try_and_get(object_index);
 		boolean waiting = TRUE;
 
@@ -5453,11 +5453,11 @@ static void game_engine_update_vehicle_respawn(
 		else if (now - game_engine_vehicle_homes[index].idle_since >= respawn_ticks)
 		{
 			struct object_placement_data placement_data;
-			long stale_index = game_engine_vehicle_homes[index].object_index;
-			long named_index = game_engine_vehicle_homes[index].name_index == NONE ? NONE :
+			int32_t stale_index = game_engine_vehicle_homes[index].object_index;
+			int32_t named_index = game_engine_vehicle_homes[index].name_index == NONE ? NONE :
 				object_index_from_name_index(game_engine_vehicle_homes[index].name_index);
 			struct unit_datum *named = unit_try_and_get(named_index);
-			long on_pad = game_engine_vehicle_home_on_pad(index, object_index);
+			int32_t on_pad = game_engine_vehicle_home_on_pad(index, object_index);
 
 			/* (a vehicle under the home's name that someone rides is theirs:
 			the home follows it, and waits for it) */
@@ -5665,9 +5665,9 @@ his next respawn: by the player's absolute index */
 static short game_engine_betrayal_penalty[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 
 void game_engine_player_killed(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	struct player_datum *dead_player = player_get(dead_player_index);
@@ -5675,7 +5675,7 @@ void game_engine_player_killed(
 	boolean same_player;
 	boolean valid_players;
 	boolean team_change;
-	long message = NONE;
+	int32_t message = NONE;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\game_engine.c",
@@ -5727,7 +5727,7 @@ void game_engine_player_killed(
 	/* the game list's statistics recorder (port/linux/game/game_stats.c):
 	who killed whom, as this machine's game has it; it changes nothing */
 	if (!team_change)
-		game_stats_player_killed(killing_player_index, dead_player_index, friendly_fire); HALO2({ extern void h3_gametypes_player_died(long dead_player_index); if (!team_change) h3_gametypes_player_died(dead_player_index); /* port: Halo 3's Infection (a human who dies comes back a zombie) and VIP (h3_gametypes.c) */ })
+		game_stats_player_killed(killing_player_index, dead_player_index, friendly_fire); HALO2({ extern void h3_gametypes_player_died(int32_t dead_player_index); if (!team_change) h3_gametypes_player_died(dead_player_index); /* port: Halo 3's Infection (a human who dies comes back a zombie) and VIP (h3_gametypes.c) */ })
 #endif
 	/* port: the dedicated server's Lua scripts' EVENT_KILL and EVENT_DIE
 	(port/linux/game/lua_sapp.c); nothing in any other build */
@@ -5795,7 +5795,7 @@ void game_engine_player_killed(
 	instead, on their next respawn (below). The Xbox gave it to the betrayed
 	player too (owner's call, 2026-11-03: someone killed them) */
 	if (!player_kill && !team_change && !(friendly_fire && valid_players && !same_player)
-		HALO2(&& __extension__ ({ extern boolean h3_gameplay_death_penalized(long killing_player_index, long dead_player_index) __attribute__((weak)); extern boolean h3_level_direct_loaded(void) __attribute__((weak)); !(h3_level_direct_loaded && h3_level_direct_loaded()) || !h3_gameplay_death_penalized || h3_gameplay_death_penalized(killing_player_index, dead_player_index); /* port: on a Halo 3 level a blast nobody owns is not a suicide (h3_gameplay.c) */ })))
+		HALO2(&& __extension__ ({ extern boolean h3_gameplay_death_penalized(int32_t killing_player_index, int32_t dead_player_index) __attribute__((weak)); extern boolean h3_level_direct_loaded(void) __attribute__((weak)); !(h3_level_direct_loaded && h3_level_direct_loaded()) || !h3_gameplay_death_penalized || h3_gameplay_death_penalized(killing_player_index, dead_player_index); /* port: on a Halo 3 level a blast nobody owns is not a suicide (h3_gameplay.c) */ })))
 		dead_player->respawn_timer += global_variant.universal_variant.suicide_penalty;
 
 	/* port: a team change waiting for the death (team_change.c): the player
@@ -5824,7 +5824,7 @@ void game_engine_player_killed(
 		{
 			struct network_game_server *server = global_network_game_server_get();
 			struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-			long list_index = dead_player->network_player_data.player_list_index;
+			int32_t list_index = dead_player->network_player_data.player_list_index;
 
 			dead_player->team_index = 1 - dead_player->team_index;
 			dead_player->network_player_data.team_index = (char)dead_player->team_index;
@@ -5839,7 +5839,7 @@ void game_engine_player_killed(
 	friendly fire penalty, on the team killer's next respawn (the dead's own,
 	if he has one waiting) */
 	{
-		long dead_absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+		int32_t dead_absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
 
 		if (dead_absolute < HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 		{
@@ -5849,8 +5849,8 @@ void game_engine_player_killed(
 		if (friendly_fire && valid_players && !same_player && global_variant.universal_variant.teams &&
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index) < HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 		{
-			long penalty = global_variant.universal_variant.suicide_penalty +
-				(long)(game_variant_options_get()->friendly_fire_penalty * TICKS_PER_SECOND);
+			int32_t penalty = global_variant.universal_variant.suicide_penalty +
+				(int32_t)(game_variant_options_get()->friendly_fire_penalty * TICKS_PER_SECOND);
 
 			game_engine_betrayal_penalty[DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index)] =
 				(short)MIN(penalty, 32767);
@@ -5861,7 +5861,7 @@ void game_engine_player_killed(
 	dead_player = player_get(dead_player_index);
 
 	/* (a team change's death says nothing: team_change.c tells the player) */
-	HALO2(extern boolean h2_hud_kill_told(long, long, long, boolean); if (!team_change && !dead_player->quit_out_of_game && h2_hud_kill_told(killing_player_index, killing_object_index, dead_player_index, friendly_fire)) return;) if (!team_change && !dead_player->quit_out_of_game)
+	HALO2(extern boolean h2_hud_kill_told(int32_t, int32_t, int32_t, boolean); if (!team_change && !dead_player->quit_out_of_game && h2_hud_kill_told(killing_player_index, killing_object_index, dead_player_index, friendly_fire)) return;) if (!team_change && !dead_player->quit_out_of_game)
 	{
 		if (killing_player_index == NONE)
 		{
@@ -6064,7 +6064,7 @@ boolean game_engine_can_score(
 }
 
 boolean game_engine_infinite_grenades(
-	long player_index)
+	int32_t player_index)
 {
 	boolean infinite_grenades = FALSE;
 
@@ -6075,7 +6075,7 @@ boolean game_engine_infinite_grenades(
 }
 
 boolean game_engine_has_shield(
-	long player_index)
+	int32_t player_index)
 {
 	boolean has_shield = TRUE;
 
@@ -6101,7 +6101,7 @@ void game_engine_motion_sensor_viewer(
 }
 
 boolean game_engine_draw_object_in_motion_sensor(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean draw_object = TRUE;
 
@@ -6117,7 +6117,7 @@ boolean game_engine_draw_object_in_motion_sensor(
 		game_variant_options_get()->radar_players == _radar_players_friends &&
 		game_engine_motion_sensor_local_player != NONE)
 	{
-		long player_index = local_player_get_player_index(game_engine_motion_sensor_local_player);
+		int32_t player_index = local_player_get_player_index(game_engine_motion_sensor_local_player);
 		struct player_datum *viewer = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 		draw_object = viewer && object_get(unit_index)->object.owner_team_index == viewer->team_index;
@@ -6127,7 +6127,7 @@ boolean game_engine_draw_object_in_motion_sensor(
 }
 
 boolean game_engine_hud_draw_motion_sensor(
-	long player_index)
+	int32_t player_index)
 {
 	boolean draw_motion_sensor = TRUE;
 
@@ -6165,7 +6165,7 @@ boolean game_engine_hud_draw_motion_sensor(
 }
 
 boolean game_engine_player_has_stealth_weapon(
-	long player_index)
+	int32_t player_index)
 {
 	boolean has_stealth_weapon = FALSE;
 
@@ -6175,11 +6175,11 @@ boolean game_engine_player_has_stealth_weapon(
 		if (player->unit_index != NONE)
 		{
 			struct unit_datum *unit = unit_get(player->unit_index);
-			long current_weapon_index = unit->unit.current_weapon_index;
+			int32_t current_weapon_index = unit->unit.current_weapon_index;
 
 			if (current_weapon_index != NONE)
 			{
-				long weapon_index =
+				int32_t weapon_index =
 					unit->unit.weapon_object_indices[current_weapon_index];
 				if (weapon_index != NONE)
 				{
@@ -6201,17 +6201,17 @@ boolean game_engine_player_has_stealth_weapon(
 }
 
 void game_engine_weapon_fired(
-	long player_index)
+	int32_t player_index)
 {
 	if (game_engine && player_index != NONE)
 	{
 		struct player_datum *player = player_get(player_index);
-		long unit_index = player->unit_index;
+		int32_t unit_index = player->unit_index;
 
 		if (unit_index != NONE)
 		{
 			struct unit_datum *unit = unit_get(unit_index);
-			long weapon_index = unit_inventory_get_weapon(
+			int32_t weapon_index = unit_inventory_get_weapon(
 				unit_index,
 				unit_get(unit_index)->unit.current_weapon_index);
 			real active_camouflage_decrease = 0.1f;
@@ -6247,8 +6247,8 @@ void game_engine_weapon_fired(
 wchar_t *get_place_name(
 	struct game_engine_place place)
 {
-	long lookup_index;
-	long string_list_index;
+	int32_t lookup_index;
+	int32_t string_list_index;
 
 	/* port: a session can have more places than the string list names */
 	match_vassert(
@@ -6291,19 +6291,19 @@ wchar_t *get_place_name(
 	return L"";
 }
 
-long find_netgame_flags(
+int32_t find_netgame_flags(
 	real_point3d const *position,
 	real radius,
 	real height,
 	short type,
 	short team_index,
-	long maximum_count,
-	long *flag_indices)
+	int32_t maximum_count,
+	int32_t *flag_indices)
 {
 	real radius_squared = radius * radius;
-	long found_count = 0;
+	int32_t found_count = 0;
 	/* port: a long counter, for a map's long count */
-	long flag_index;
+	int32_t flag_index;
 	struct scenario *scenario;
 
 	scenario = global_scenario_get();
@@ -6343,14 +6343,14 @@ long find_netgame_flags(
 	return found_count;
 }
 
-long find_netgame_flag(
+int32_t find_netgame_flag(
 	real_point3d const *position,
 	real radius,
 	real height,
 	short type,
 	short team_index)
 {
-	long flag_index = NONE;
+	int32_t flag_index = NONE;
 
 	find_netgame_flags(
 		position,
@@ -6368,12 +6368,12 @@ long find_netgame_flag(
    this build no longer reads them. their definition point here, with the playlist code, is inferred (the
    Aug-2001 users and the later builds' layout), not attested */
 void *global_autogenerate_list = NULL;
-long global_autogenerate_count = 0;
+int32_t global_autogenerate_count = 0;
 
 void game_engine_playlist_next(
-	long parameter0,
-	long parameter1,
-	long playlist_type)
+	int32_t parameter0,
+	int32_t parameter1,
+	int32_t playlist_type)
 {
 	char *map_name;
 	struct game_variant variant;
@@ -6445,7 +6445,7 @@ the host's word (port/linux/game/network_objects.c): the goals its game
 type's objective_weapon_update set at it each tick, which nothing else
 clears (ctf: its team's, and its carrier's goal; oddball: its team's) */
 void game_engine_objective_weapon_deleted(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	short team_index = weapon_get(weapon_index)->object.owner_team_index;
 
@@ -6464,7 +6464,7 @@ void game_engine_objective_weapon_deleted(
 	return;
 }
 
-long get_flag_definition_index(
+int32_t get_flag_definition_index(
 	void)
 {
 	struct game_globals *game_globals;
@@ -6486,7 +6486,7 @@ long get_flag_definition_index(
 	return multiplayer_information->flag.index;
 }
 
-long get_ball_definition_index(
+int32_t get_ball_definition_index(
 	void)
 {
 	struct game_globals *game_globals;
@@ -6564,9 +6564,9 @@ host's statistics and scores, network_distributed.c), each with what the
 game's statistics recorder adds (port/linux/game/game_stats.c: medals,
 weapons, sprees); the host also gives each player's machine's address, for
 its tag (browser.c). Returns the count. */
-long game_engine_report_lines(
+int32_t game_engine_report_lines(
 	struct browser_report_player *players,
-	long maximum)
+	int32_t maximum)
 {
 	static struct statistic_buffer ranking[MULTIPLAYER_MAXIMUM_PLAYERS];
 	/* (the recorder's parts of the lines that go in full: every player's
@@ -6579,9 +6579,9 @@ long game_engine_report_lines(
 #endif
 	static char extras[MAXIMUM_EXTRA_LINES][BROWSER_REPORT_EXTRA_SIZE];
 	struct network_game_server *server = global_network_game_server_get();
-	long count = populate_statistic_buffer(ranking, _postgame_statistic_ranking, FALSE);
-	long extra_lines = 0;
-	long index;
+	int32_t count = populate_statistic_buffer(ranking, _postgame_statistic_ranking, FALSE);
+	int32_t extra_lines = 0;
+	int32_t index;
 
 	if (count > maximum)
 		count = maximum;
@@ -6614,7 +6614,7 @@ long game_engine_report_lines(
 		address is never sent) */
 		if (server)
 		{
-			unsigned long network_game_server_machine_ipv4_address(struct network_game_server *server,
+			uint32_t network_game_server_machine_ipv4_address(struct network_game_server *server,
 				short machine_index);
 
 			line->address = network_game_server_machine_ipv4_address(server,
@@ -6680,7 +6680,7 @@ static void game_engine_report_game(
 {
 	static struct browser_report_player players[MULTIPLAYER_MAXIMUM_PLAYERS];
 	static char extra[BROWSER_REPORT_GAME_EXTRA_SIZE];
-	long count = game_engine_report_lines(players, MULTIPLAYER_MAXIMUM_PLAYERS);
+	int32_t count = game_engine_report_lines(players, MULTIPLAYER_MAXIMUM_PLAYERS);
 	boolean teams = global_variant.universal_variant.teams;
 
 	/* (a game everyone left, the dedicated server's to end: no report) */
@@ -6739,8 +6739,8 @@ void game_engine_end_game(
 }
 
 void game_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type)
 {
 	match_assert("c:\\halo\\SOURCE\\game\\game_engine.c", 0xA20, dead_player_index != NONE);
@@ -6756,7 +6756,7 @@ void game_engine_player_damaged_player(
 }
 
 static boolean game_engine_player_is_odd_man_out(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	boolean result = FALSE;
@@ -6789,7 +6789,7 @@ static boolean game_engine_player_is_odd_man_out(
 }
 
 boolean game_engine_player_is_out_of_lives(
-	long player_index)
+	int32_t player_index)
 {
 	boolean out_of_lives = FALSE;
 
@@ -6805,7 +6805,7 @@ boolean game_engine_player_is_out_of_lives(
 }
 
 short game_engine_player_get_custom_motion_sensor_positions(
-	long player_index,
+	int32_t player_index,
 	real_point2d *positions,
 	byte *goal_indices,
 	short maximum_count)
@@ -6815,10 +6815,10 @@ short game_engine_player_get_custom_motion_sensor_positions(
 	if (game_engine && global_variant.universal_variant.goal_radar == _radar_motion_tracker && player_index != NONE)
 	{
 		struct player_datum *player = player_get(player_index);
-		long goal_index;
+		int32_t goal_index;
 
 		/* port: every goal, one per player in the native builds' sessions */
-		for (goal_index = 0; goal_index < (long)NUMBEROF(global_goal); goal_index++)
+		for (goal_index = 0; goal_index < (int32_t)NUMBEROF(global_goal); goal_index++)
 		{
 			struct netgame_goal *goal = &global_goal[goal_index];
 
@@ -6844,12 +6844,12 @@ void game_engine_render_nav_points(
 			global_variant.universal_variant.goal_radar == _radar_nav_point_in_view) &&
 		local_player_index != NONE)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 
 		if (player_index != NONE)
 		{
 			struct player_datum *player = player_get(player_index);
-			long goal_index;
+			int32_t goal_index;
 
 			if (player->unit_index != NONE)
 			{
@@ -6857,7 +6857,7 @@ void game_engine_render_nav_points(
 
 				unit_get_head_position(player->unit_index, &head_position);
 		/* port: every goal, one per player in the native builds' sessions */
-		for (goal_index = 0; goal_index < (long)NUMBEROF(global_goal); goal_index++)
+		for (goal_index = 0; goal_index < (int32_t)NUMBEROF(global_goal); goal_index++)
 				{
 					if (goal_matches_player(player, player_index, goal_index))
 					{
@@ -6865,12 +6865,12 @@ void game_engine_render_nav_points(
 							local_player_index,
 							&head_position,
 							&global_goal[goal_index].position,
-							NONE); HALO2({ extern boolean territories_goal_color(long, long, unsigned long *); unsigned long h2_tint; h2_hud_nav_point_tint(territories_goal_color(player_index, goal_index, &h2_tint) ? (long)h2_tint : NONE); /* port: a territory's nav point in its holder's colour (h2_territories.c) */ h2_hud_nav_point_goal(player_index, global_goal[goal_index].ignore_player_index); /* port: Halo 2's arrow of its kind, red an enemy's (h2_hud.c) */ })
+							NONE); HALO2({ extern boolean territories_goal_color(int32_t, int32_t, uint32_t *); uint32_t h2_tint; h2_hud_nav_point_tint(territories_goal_color(player_index, goal_index, &h2_tint) ? (int32_t)h2_tint : NONE); /* port: a territory's nav point in its holder's colour (h2_territories.c) */ h2_hud_nav_point_goal(player_index, global_goal[goal_index].ignore_player_index); /* port: Halo 2's arrow of its kind, red an enemy's (h2_hud.c) */ })
 
 						/* port: nav points in view only have no arrow at the
 						screen's edge, and Headhunter's skull falls back to
 						King's crown in a view whose HUD has no skull */
-						HALO2(if (!__extension__ ({ extern int h3_hud_waypoints_goal(short, long, long, real_point3d const *, short, short, long, short); h3_hud_waypoints_goal(local_player_index, player_index, goal_index, &global_goal[goal_index].position, global_goal[goal_index].nav_index, global_goal[goal_index].team_index, global_goal[goal_index].player_index, render_type); /* port: a Halo 3 level's goals as its own waypoints (h3_hud_waypoints.c) */ })))
+						HALO2(if (!__extension__ ({ extern int h3_hud_waypoints_goal(short, int32_t, int32_t, real_point3d const *, short, short, int32_t, short); h3_hud_waypoints_goal(local_player_index, player_index, goal_index, &global_goal[goal_index].position, global_goal[goal_index].nav_index, global_goal[goal_index].team_index, global_goal[goal_index].player_index, render_type); /* port: a Halo 3 level's goals as its own waypoints (h3_hud_waypoints.c) */ })))
 						hud_render_nav_point(
 							local_player_index,
 							&global_goal[goal_index].position,
@@ -6888,7 +6888,7 @@ void game_engine_render_nav_points(
 }
 
 boolean game_engine_hud_draw_messages(
-	long player_index)
+	int32_t player_index)
 {
 	boolean draw_messages = TRUE;
 
@@ -6907,8 +6907,8 @@ boolean game_engine_hud_draw_messages(
 }
 
 boolean game_engine_force_autopickup(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	boolean force_autopickup = FALSE;
 
@@ -6924,20 +6924,20 @@ boolean game_engine_force_autopickup(
 }
 
 boolean game_engine_allow_pick_up(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	boolean allow_pick_up = TRUE;
 
 	if (game_engine && game_engine->allow_pick_up)
 		allow_pick_up = game_engine->allow_pick_up(unit_index, weapon_index);
 
-	HALO2({ extern boolean h3_gametypes_refuses_pick_up(long unit_index, long weapon_index); if (game_engine && HALO2_MODE() && h3_gametypes_refuses_pick_up(unit_index, weapon_index)) allow_pick_up = FALSE; /* port: Halo 3's Infection, a zombie picks up no weapon - the sword he holds is his to use (h3_gametypes.c) */ }) return allow_pick_up;
+	HALO2({ extern boolean h3_gametypes_refuses_pick_up(int32_t unit_index, int32_t weapon_index); if (game_engine && HALO2_MODE() && h3_gametypes_refuses_pick_up(unit_index, weapon_index)) allow_pick_up = FALSE; /* port: Halo 3's Infection, a zombie picks up no weapon - the sword he holds is his to use (h3_gametypes.c) */ }) return allow_pick_up;
 }
 
 boolean game_engine_picking_up(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	boolean allow_pick_up = TRUE;
 
@@ -6959,7 +6959,7 @@ boolean game_engine_picking_up(
 
 			if (game_engine->picking_up)
 			{
-				long player_index = player_index_from_unit_index(unit_index);
+				int32_t player_index = player_index_from_unit_index(unit_index);
 
 				allow_pick_up = game_engine->picking_up(
 					weapon_index,
@@ -6979,7 +6979,7 @@ boolean game_engine_picking_up(
 }
 
 boolean game_engine_test_flag(
-	long flag)
+	int32_t flag)
 {
 	boolean result = FALSE;
 
@@ -6990,8 +6990,8 @@ boolean game_engine_test_flag(
 }
 
 boolean game_engine_test_trait(
-	long trait,
-	long value)
+	int32_t trait,
+	int32_t value)
 {
 	boolean result = FALSE;
 
@@ -7002,7 +7002,7 @@ boolean game_engine_test_trait(
 }
 
 void game_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	if (game_engine)
 	{
@@ -7020,10 +7020,10 @@ void game_engine_prespawn_player_update(
 }
 
 static struct statistic_buffer game_engine_get_player_place(
-	long player_index)
+	int32_t player_index)
 {
 	struct statistic_buffer statistic_buffer[MULTIPLAYER_MAXIMUM_PLAYERS];
-	long place = 0;
+	int32_t place = 0;
 
 	populate_statistic_buffer(statistic_buffer, _postgame_statistic_ranking, FALSE);
 	while (TRUE)
@@ -8008,15 +8008,15 @@ struct game_variant *build_game_variant_team_rally(
 	return variant;
 }
 
-long postgame_statistic_get_rating(
-	long player_index,
+int32_t postgame_statistic_get_rating(
+	int32_t player_index,
 	enum postgame_statistic statistic,
 	boolean inverse)
 {
 	struct statistic_buffer statistic_buffer[MULTIPLAYER_MAXIMUM_PLAYERS];
-	long player_count = 0;
-	long rating;
-	long statistic_index;
+	int32_t player_count = 0;
+	int32_t rating;
+	int32_t statistic_index;
 
 	player_count = populate_statistic_buffer(statistic_buffer, statistic, inverse);
 	rating = 0;
@@ -8035,10 +8035,10 @@ long postgame_statistic_get_rating(
 	return rating;
 }
 
-long game_engine_did_player_win(
-	long player_index)
+int32_t game_engine_did_player_win(
+	int32_t player_index)
 {
-	long result = 0;
+	int32_t result = 0;
 
 	if (game_engine)
 	{
@@ -8062,7 +8062,7 @@ boolean multiple_teams_alive(
 	{
 		struct data_iterator iterator;
 		struct player_datum *player;
-		long team_index = NONE;
+		int32_t team_index = NONE;
 
 		data_iterator_new(&iterator, player_data);
 		player = (struct player_datum *)data_iterator_next(&iterator);
@@ -8099,7 +8099,7 @@ boolean multiple_teams_alive(
 }
 
 boolean team_has_players(
-	long team_index)
+	int32_t team_index)
 {
 	boolean result = FALSE;
 
@@ -8143,16 +8143,16 @@ done:
 	return result;
 }
 
-long game_engine_did_player_win_default(
-	long player_index)
+int32_t game_engine_did_player_win_default(
+	int32_t player_index)
 {
-	long result = 0;
+	int32_t result = 0;
 
 	if (global_variant.universal_variant.teams)
 	{
-		long team0_score = game_engine_get_team_score(0);
-		long team1_score = game_engine_get_team_score(1);
-		long winning_team_index;
+		int32_t team0_score = game_engine_get_team_score(0);
+		int32_t team1_score = game_engine_get_team_score(1);
+		int32_t winning_team_index;
 		struct player_datum *player = player_get(player_index);
 
 		if (multiple_teams_alive())
@@ -8184,10 +8184,10 @@ long game_engine_did_player_win_default(
 	return result;
 }
 
-static long game_engine_get_type(
+static int32_t game_engine_get_type(
 	void)
 {
-	long game_engine_type = NONE;
+	int32_t game_engine_type = NONE;
 
 	if (game_engine)
 		game_engine_type = game_engine->type;
@@ -8299,9 +8299,9 @@ void game_engine_set_goal_position(
 	real_point3d const *position,
 	real height,
 	char const *name,
-	long player_index,
+	int32_t player_index,
 	short team_index,
-	long ignore_player_index)
+	int32_t ignore_player_index)
 {
 	/* port: a goal of the table only */
 	if (!VALID_INDEX(goal_index, NUMBEROF(global_goal)))
@@ -8318,7 +8318,7 @@ void game_engine_set_goal_position(
 }
 
 boolean game_engine_man_out(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	boolean man_out = player->quit_out_of_game ||
@@ -8330,7 +8330,7 @@ boolean game_engine_man_out(
 
 real_rgb_color *game_engine_player_get_change_color(
 	real_rgb_color *change_color,
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	real_rgb_color result;
@@ -8344,7 +8344,7 @@ real_rgb_color *game_engine_player_get_change_color(
 	}
 	else
 	{
-		long color_index = player->network_player_data.primary_color_index;
+		int32_t color_index = player->network_player_data.primary_color_index;
 
 		if (debug_player_color != NONE)
 			color_index = debug_player_color;
@@ -8386,7 +8386,7 @@ boolean game_engine_allow_dynamic_lighting(
 }
 
 boolean game_engine_allow_integrated_lights(
-	long object_index)
+	int32_t object_index)
 {
 	boolean allow_integrated_lights = TRUE;
 
@@ -8470,7 +8470,7 @@ static struct game_variant *build_game_variant_headhunter_of(
 	struct game_variant *variant,
 	struct game_variant *(*build)(struct game_variant *variant),
 	wchar_t const *name,
-	long skulls_to_win)
+	int32_t skulls_to_win)
 {
 	struct game_variant result;
 
@@ -8591,8 +8591,8 @@ void game_engine_variant_cleanup(
 /* port: one of the globals' three multiplayer vehicles (0 warthog, 1 ghost,
 2 scorpion), or NONE for one the map's globals lack: a Custom Edition map's
 may have fewer, which the original read past the end of */
-static long game_engine_multiplayer_vehicle(
-	long index)
+static int32_t game_engine_multiplayer_vehicle(
+	int32_t index)
 {
 	struct game_globals *game_globals = scenario_get_game_globals();
 	struct game_globals_multiplayer_information *information;
@@ -8609,9 +8609,9 @@ static long game_engine_multiplayer_vehicle(
 }
 
 static void game_engine_predict_multiplayer_vehicle(
-	long index)
+	int32_t index)
 {
-	long definition_index = game_engine_multiplayer_vehicle(index);
+	int32_t definition_index = game_engine_multiplayer_vehicle(index);
 
 	if (definition_index != NONE)
 		object_definition_predict(definition_index);
@@ -8620,8 +8620,8 @@ static void game_engine_predict_multiplayer_vehicle(
 static void game_engine_predict_resources(
 	void)
 {
-	long weapon_indices[10];
-	long weapon_index;
+	int32_t weapon_indices[10];
+	int32_t weapon_index;
 
 	switch (global_variant.universal_variant.vehicle_set)
 	{
@@ -8706,8 +8706,8 @@ static void shadowrun_starts_prepare(
 {
 	short count = player_get_starting_location_count();
 	short index;
-	long folded = 0, own = 0, shadowrun = 0;
-	long game_type = game_engine_get_type();
+	int32_t folded = 0, own = 0, shadowrun = 0;
+	int32_t game_type = game_engine_get_type();
 
 	shadowrun_starts_borrowing = NONE;
 	if (!shadowrun_mode_active())
@@ -8715,7 +8715,7 @@ static void shadowrun_starts_prepare(
 	for (index = 0; index < count; index++)
 	{
 		struct player_starting_location *location = player_get_starting_location(index);
-		long entry;
+		int32_t entry;
 
 		if (location->team_index == 2 || location->team_index == 3)
 		{
@@ -8766,14 +8766,14 @@ static void shadowrun_starts_prepare(
 					location->game_types[3] = NONE;
 				}
 			}
-			shadowrun_mode_log("starts: game type %ld's %ld all at one point (%.2f %.2f %.2f): placeholders, left out",
+			shadowrun_mode_log("starts: game type %d's %d all at one point (%.2f %.2f %.2f): placeholders, left out",
 				game_type, own, first_own->position.x, first_own->position.y, first_own->position.z);
 			own = 0;
 		}
 	}
 	if (own == 0 && shadowrun > 0 && game_type != game_engine_shadowrun)
 		shadowrun_starts_borrowing = game_type;
-	shadowrun_mode_log("starts: %ld for game type %ld%s, %ld ShadowRun, %ld from teams 2 and 3 joined red and blue",
+	shadowrun_mode_log("starts: %d for game type %d%s, %d ShadowRun, %d from teams 2 and 3 joined red and blue",
 		own, game_type, shadowrun_starts_borrowing != NONE ? " (the ShadowRun ones serve it)" : "", shadowrun, folded);
 }
 
@@ -8791,8 +8791,8 @@ void game_engine_initialize_for_new_map(
 		{
 			shadowrun_item_spawns_reset();
 			shadowrun_layouts_apply();
-			shadowrun_mode_log("game: engine %ld, %s, to %ld", (long)global_variant.game_engine_index,
-				global_variant.universal_variant.teams ? "teams" : "free for all", (long)global_variant.universal_variant.score_to_win);
+			shadowrun_mode_log("game: engine %d, %s, to %d", (int32_t)global_variant.game_engine_index,
+				global_variant.universal_variant.teams ? "teams" : "free for all", (int32_t)global_variant.universal_variant.score_to_win);
 		}
 		shadowrun_starts_prepare();
 		/* port: (Shadowrun mode) CTF's flags where the map has none
@@ -8838,7 +8838,7 @@ void game_engine_initialize_for_new_map(
 }
 
 void game_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
 	initialize_player_multiplayer_data(player_index);
 	/* port: not the friendly fire penalty of the slot's last player */
@@ -8848,7 +8848,7 @@ void game_engine_player_added(
 	if (game_engine)
 	{
 		struct player_datum *player = player_get(player_index);
-		long *next_team_index = &game_engine_globals.next_team_index;
+		int32_t *next_team_index = &game_engine_globals.next_team_index;
 
 		if (global_variant.universal_variant.teams)
 		{
@@ -8872,7 +8872,7 @@ void game_engine_player_added(
 		{
 			/* port: a free-for-all team is the player's own slot, which stays
 			below the player limit and is the same on every machine */
-			long team_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+			int32_t team_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 			player->network_player_data.team_index =
 				(char)team_index;
@@ -8904,7 +8904,7 @@ void game_engine_player_added(
 }
 
 real game_engine_get_distance_rating_for_spawn(
-	long player_index,
+	int32_t player_index,
 	real_point3d const *position)
 {
 	boolean has_teams = game_engine ? global_variant.universal_variant.teams : FALSE;
@@ -8954,7 +8954,7 @@ real game_engine_get_distance_rating_for_spawn(
 
 
 real game_engine_get_starting_location_rating(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location const *starting_location)
 {
 	if (!match_game_type(game_engine_get_type(), 4, starting_location->game_types))
@@ -8970,7 +8970,7 @@ real game_engine_get_starting_location_rating(
 prototype's): a living unit back at a starting location, standing still,
 its body and shields whole */
 void game_engine_unit_to_starting_location(
-	long unit_index,
+	int32_t unit_index,
 	struct player_starting_location const *location)
 {
 	struct object_datum *unit = object_get(unit_index);
@@ -8998,7 +8998,7 @@ void game_engine_vehicle_placement_begin(
 /* a vehicle definition's type: the globals' multiplayer vehicles (warthog,
 ghost, scorpion), else by its tag's name; NONE for none of them */
 static short game_engine_variant_vehicle_type(
-	long definition_index)
+	int32_t definition_index)
 {
 	struct game_globals *game_globals = scenario_get_game_globals();
 	struct game_globals_multiplayer_information *information;
@@ -9046,7 +9046,7 @@ static short game_engine_nearest_team(
 	struct scenario *scenario = global_scenario_get();
 	real best = -1.0f;
 	short team = 0;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < scenario->players.count; index++)
 	{
@@ -9155,8 +9155,8 @@ hit of the object (its damage marked friendly: object_cause_damage): all of
 it, none, its shields only, or explosives' only. A player's own hit of
 himself, or of what is not a player's teammate's, is the game's own. */
 short game_engine_friendly_damage(
-	long attacker_player_index,
-	long object_index,
+	int32_t attacker_player_index,
+	int32_t object_index,
 	boolean explosive)
 {
 	struct game_variant_options const *options = game_variant_options_get();
@@ -9203,8 +9203,8 @@ short game_engine_friendly_damage(
 }
 
 real game_engine_get_damage_multiplier(
-	long damaging_player_index,
-	long damaged_player_index)
+	int32_t damaging_player_index,
+	int32_t damaged_player_index)
 {
 	real result = 1.0f;
 
@@ -9223,7 +9223,7 @@ real game_engine_get_damage_multiplier(
 		{
 			result *= 0.5f;
 		}
-		HALO2({ extern real h2_rules_carrier_damage_scale(long damaging_player_index); if (damaging_player_index != damaged_player_index) result *= h2_rules_carrier_damage_scale(damaging_player_index); /* port: Halo 2's flag and ball carriers deal extra damage (h2_rules.c) */ }) HALO2({ extern real h3_gametypes_damage_scale(long damaging_player_index, long damaged_player_index); result *= h3_gametypes_damage_scale(damaging_player_index, damaged_player_index); /* port: Halo 3's juggernaut and VIP traits (h3_gametypes.c) */ })
+		HALO2({ extern real h2_rules_carrier_damage_scale(int32_t damaging_player_index); if (damaging_player_index != damaged_player_index) result *= h2_rules_carrier_damage_scale(damaging_player_index); /* port: Halo 2's flag and ball carriers deal extra damage (h2_rules.c) */ }) HALO2({ extern real h3_gametypes_damage_scale(int32_t damaging_player_index, int32_t damaged_player_index); result *= h3_gametypes_damage_scale(damaging_player_index, damaged_player_index); /* port: Halo 3's juggernaut and VIP traits (h3_gametypes.c) */ })
 	}
 #ifdef HALO_GAME_BROWSER
 	/* port: a Bomb game type's player traits (game_engine_bomb.c) */
@@ -9233,10 +9233,10 @@ real game_engine_get_damage_multiplier(
 	return result;
 }
 
-long game_engine_remap_vehicle(
-	long vehicle_definition_index)
+int32_t game_engine_remap_vehicle(
+	int32_t vehicle_definition_index)
 {
-	long result = vehicle_definition_index; HALO2(extern long halo2_mode_rules_vehicle_set_remap(long, int, int, int); long h2_remapped = game_engine ? halo2_mode_rules_vehicle_set_remap(result, global_variant.universal_variant.vehicle_set, game_variant_options_get()->vehicle_set[0], game_variant_options_get()->vehicle_set[1]) : -2; if (h2_remapped != -2) return h2_remapped;)
+	int32_t result = vehicle_definition_index; HALO2(extern int32_t halo2_mode_rules_vehicle_set_remap(int32_t, int, int, int); int32_t h2_remapped = game_engine ? halo2_mode_rules_vehicle_set_remap(result, global_variant.universal_variant.vehicle_set, game_variant_options_get()->vehicle_set[0], game_variant_options_get()->vehicle_set[1]) : -2; if (h2_remapped != -2) return h2_remapped;)
 
 	HALO2(HALO2_HOOK_VEHICLE_REMAP(result)) if (mcc_vehicle_placement_rules())
 		return result;
@@ -9257,9 +9257,9 @@ long game_engine_remap_vehicle(
 	if (game_engine)
 	{
 		/* (port: NONE for one the map's globals lack) */
-		long vehicle0 = game_engine_multiplayer_vehicle(0);
-		long vehicle1 = game_engine_multiplayer_vehicle(1);
-		long vehicle2 = game_engine_multiplayer_vehicle(2);
+		int32_t vehicle0 = game_engine_multiplayer_vehicle(0);
+		int32_t vehicle1 = game_engine_multiplayer_vehicle(1);
+		int32_t vehicle2 = game_engine_multiplayer_vehicle(2);
 
 		/* (port: and the other types a gametype's sets name, which a map may
 		have: game_engine_variant_vehicle_type) */
@@ -9302,10 +9302,10 @@ long game_engine_remap_vehicle(
 	return result;
 }
 
-long game_engine_remap_weapon(
-	long weapon_definition_index)
+int32_t game_engine_remap_weapon(
+	int32_t weapon_definition_index)
 {
-	long weapon_list_index =
+	int32_t weapon_list_index =
 		weapon_definition_index_to_list_index(weapon_definition_index);
 
 	if (weapon_list_index == _weapon_list_ball ||
@@ -9327,7 +9327,7 @@ long game_engine_remap_weapon(
 	if ((weapon_list_index == _weapon_list_flamethrower || weapon_list_index == _weapon_list_gravity_rifle) &&
 		!shadowrun_mode_active())
 	{
-		long weapon_set = global_variant.universal_variant.weapon_set;
+		int32_t weapon_set = global_variant.universal_variant.weapon_set;
 
 		if ((CACHE_FILE_TAGS_ARE_CE() || mcc_cache_tags_loaded()) &&
 			(weapon_set == _game_engine_weapons_normal || weapon_set == _game_engine_weapons_no_grenades ||
@@ -9475,8 +9475,8 @@ long game_engine_remap_weapon(
 	return list_index_to_weapon_definition_index(weapon_list_index);
 }
 
-long game_engine_remap_object_definition(
-	long definition_index)
+int32_t game_engine_remap_object_definition(
+	int32_t definition_index)
 {
 	short object_type;
 
@@ -9510,11 +9510,11 @@ static void netgame_flag_verify_no_team_duplicates(
 {
 	struct scenario *scenario = global_scenario_get();
 	/* port: long counters, for a map's long count */
-	long flag_index;
+	int32_t flag_index;
 	/* port: no more lines than a few: a Halo PC map may have 32767 flags
 	(tag_schema_scenario.c), whose pairs of one team would be half a
 	billion lines, each written to debug.txt as the map loads */
-	long reported_count = 0;
+	int32_t reported_count = 0;
 
 	for (flag_index = 0;
 		flag_index < scenario->netgame_flags.count &&
@@ -9525,7 +9525,7 @@ static void netgame_flag_verify_no_team_duplicates(
 			&scenario->netgame_flags,
 			flag_index,
 			struct scenario_netgame_flag);
-		long duplicate_index;
+		int32_t duplicate_index;
 
 		if (flag_type != flag->type)
 			continue;
@@ -9556,7 +9556,7 @@ static void netgame_flag_verify_no_team_duplicates(
 }
 
 static void update_weapon_inventory(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon;
 
@@ -9656,7 +9656,7 @@ static void netgame_flag_verify_team_range(
 {
 	struct scenario *scenario = global_scenario_get();
 	/* port: a long counter, for a map's long count */
-	long flag_index;
+	int32_t flag_index;
 
 	for (flag_index = 0;
 		flag_index < scenario->netgame_flags.count;
@@ -9685,10 +9685,10 @@ static void netgame_verify_equipment(
 	short game_type,
 	char const *error_message)
 {
-	long matching_count = 0;
+	int32_t matching_count = 0;
 	struct scenario *scenario = global_scenario_get();
 	/* port: a long counter, for a map's long count */
-	long equipment_index;
+	int32_t equipment_index;
 
 	for (equipment_index = 0;
 		equipment_index < scenario->netgame_equipment.count;
@@ -9853,10 +9853,10 @@ static void game_engine_verify_current_map(
 }
 
 static void internal_rasterize_target_name(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
-	long target_player_index;
+	int32_t target_player_index;
 
 	player = player_get(player_index);
 	target_player_index = NONE;
@@ -9867,8 +9867,8 @@ static void internal_rasterize_target_name(
 	counts the tick, the one frame that reads the answer; the frames between
 	ticks threw their search away. */
 	{
-		static long last_game_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-		long *last_game_time = NULL;
+		static int32_t last_game_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+		int32_t *last_game_time = NULL;
 
 		if (player->local_player_index >= 0 &&
 			player->local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
@@ -9914,7 +9914,7 @@ static void internal_rasterize_target_name(
 	{
 		struct player_datum *target_player = player_get(player->player_display_index);
 		wchar_t target_name[EVENT_PROFILE_NAME_LENGTH] = { 0 }, shown[EVENT_PROFILE_NAME_LENGTH];
-		long hold_time = player->player_display_count;
+		int32_t hold_time = player->player_display_count;
 		real alpha;
 
 		if (hold_time >= 10)
@@ -9924,7 +9924,7 @@ static void internal_rasterize_target_name(
 			NUMBEROF(shown)), NUMBEROF(target_name) - 1);
 		target_name[NUMBEROF(target_name) - 1] = 0;
 		alpha = linear_to_non_linear_alpha(hold_time * 0.1f) * 0.5f;
-		HALO2({ boolean hud_h2_draw_aimed_player_name(long player_index); if (hud_h2_draw_aimed_player_name(player->player_display_index)) return; })
+		HALO2({ boolean hud_h2_draw_aimed_player_name(int32_t player_index); if (hud_h2_draw_aimed_player_name(player->player_display_index)) return; })
 		game_engine_rasterize_message(target_name, alpha);
 	}
 
@@ -9932,16 +9932,16 @@ static void internal_rasterize_target_name(
 }
 
 static boolean internal_rasterize_score(
-	long player_index,
-	long message,
-	long message_data,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	struct player_datum *player;
 	struct player_datum *other_player;
-	long score;
-	long string_list_index;
+	int32_t score;
+	int32_t string_list_index;
 	wchar_t const *format;
 	boolean result;
 	/* port: the kill feed's and the quit line's names, as the scoreboard
@@ -10281,7 +10281,7 @@ static boolean internal_rasterize_score(
 			buffer_size);
 		break;
 	case _game_engine_message_respawn_timer:
-		HALO2({ /* port: a Halo 2 level's "Respawn in 3", Halo 2's words (h2_hud.c) */ boolean h2_hud_respawn_line(long seconds, wchar_t *out, long out_count); if (h2_hud_respawn_line(message_data, buffer, buffer_size)) break; })
+		HALO2({ /* port: a Halo 2 level's "Respawn in 3", Halo 2's words (h2_hud.c) */ boolean h2_hud_respawn_line(int32_t seconds, wchar_t *out, int32_t out_count); if (h2_hud_respawn_line(message_data, buffer, buffer_size)) break; })
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
 		if (string_list_index != NONE)
 			format = unicode_string_list_get_string(string_list_index, 0x61);
@@ -10335,12 +10335,12 @@ static boolean internal_rasterize_score(
 	return result;
 }
 
-static long adjust_score_for_ranking(
-	long score,
-	long player_index)
+static int32_t adjust_score_for_ranking(
+	int32_t score,
+	int32_t player_index)
 {
 	struct player_datum *player;
-	long result = 0;
+	int32_t result = 0;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\game_engine.c",
@@ -10362,45 +10362,45 @@ static long adjust_score_for_ranking(
 	return result | score;
 }
 
-static long item_collection_get_total(
+static int32_t item_collection_get_total(
 	struct tag_block const *permutations)
 {
 	struct item_permutation_definition const *permutation =
 		(struct item_permutation_definition const *)xbox_pointer(permutations->address);
-	long permutation_count = permutations->count;
-	long result = 0;
-	long permutation_index;
+	int32_t permutation_count = permutations->count;
+	int32_t result = 0;
+	int32_t permutation_index;
 
 	for (permutation_index = 0;
 		permutation_index < permutation_count;
 		permutation_index++)
 	{
-		result = (long)(
+		result = (int32_t)(
 			(real)result + permutation[permutation_index].weight);
 	}
 
 	return result;
 }
 
-static long random_item(
-	long item_collection_index)
+static int32_t random_item(
+	int32_t item_collection_index)
 {
 	struct item_collection_definition *definition =
 		item_collection_definition_get(item_collection_index);
 	struct tag_block *permutations = &definition->permutations;
-	long permutation_count = permutations->count;
-	long remaining_weight = seed_random_range(
+	int32_t permutation_count = permutations->count;
+	int32_t remaining_weight = seed_random_range(
 		get_global_random_seed_address(),
 		0,
 		(short)item_collection_get_total(permutations));
 	struct item_permutation_definition const *permutation =
 		xbox_pointer(permutations->address);
-	long permutation_index = 0;
+	int32_t permutation_index = 0;
 
 	while (permutation_index < permutation_count)
 	{
 		remaining_weight =
-			(long)((real)remaining_weight -
+			(int32_t)((real)remaining_weight -
 				permutation[permutation_index].weight);
 		if (remaining_weight < 0)
 			return permutation[permutation_index].item.index;
@@ -10432,8 +10432,8 @@ fall a fifth of one, its high teleport powerup 1.66) */
 static struct
 {
 	boolean made;
-	long object_index;
-	long owned_time;
+	int32_t object_index;
+	int32_t owned_time;
 } shadowrun_item_spawns[SHADOWRUN_ITEM_SPAWN_SPOTS];
 
 /* (a new map's spots have made nothing yet) */
@@ -10444,10 +10444,10 @@ static void shadowrun_item_spawns_reset(
 }
 
 static boolean shadowrun_item_spawn_kept(
-	long equipment_index,
-	long definition_index,
+	int32_t equipment_index,
+	int32_t definition_index,
 	real_point3d const *position,
-	long respawn_period)
+	int32_t respawn_period)
 {
 	struct object_datum *object;
 	struct item_datum *item;
@@ -10481,8 +10481,8 @@ static boolean shadowrun_item_spawn_kept(
 }
 
 static void shadowrun_item_spawn_made(
-	long equipment_index,
-	long object_index)
+	int32_t equipment_index,
+	int32_t object_index)
 {
 	if (!shadowrun_mode_active() || equipment_index < 0 || equipment_index >= SHADOWRUN_ITEM_SPAWN_SPOTS)
 		return;
@@ -10497,7 +10497,7 @@ static void game_engine_update_item_spawn(
 {
 	struct scenario *scenario = global_scenario_get();
 	/* port: a long counter, for a map's long count */
-	long equipment_index;
+	int32_t equipment_index;
 
 	/* a client of the distributed netcode has the host's items
 	(port/linux/game/network_distributed.c) */
@@ -10522,7 +10522,7 @@ static void game_engine_update_item_spawn(
 			NUMBEROF(equipment->game_type),
 			equipment->game_type))
 		{
-			long respawn_period = 30 * TICKS_PER_SECOND;
+			int32_t respawn_period = 30 * TICKS_PER_SECOND;
 			short respawn_time = equipment->spawn_time;
 
 			if (respawn_time == 0)
@@ -10548,7 +10548,7 @@ static void game_engine_update_item_spawn(
 			if (host_rules_item_respawn_ticks() > 0)
 				respawn_period = host_rules_item_respawn_ticks();
 
-			if (HALO2_ELSE(__extension__ ({ extern int h3_gameplay_powerup_spawn_due(long, long, long); /* port: a Halo 3 level's powerup comes back its time after it is taken (h3_gameplay.c) */ int h3_due = h3_gameplay_powerup_spawn_due(equipment_index, equipment->item_collection.index, respawn_period); h3_due >= 0 ? h3_due != 0 : game_time_get() % respawn_period == 0; }), game_time_get() % respawn_period == 0)
+			if (HALO2_ELSE(__extension__ ({ extern int h3_gameplay_powerup_spawn_due(int32_t, int32_t, int32_t); /* port: a Halo 3 level's powerup comes back its time after it is taken (h3_gameplay.c) */ int h3_due = h3_gameplay_powerup_spawn_due(equipment_index, equipment->item_collection.index, respawn_period); h3_due >= 0 ? h3_due != 0 : game_time_get() % respawn_period == 0; }), game_time_get() % respawn_period == 0)
 #ifndef HALO_CONSOLE_NO_FORGE
 				/* port: an item spawn a Forge layout takes away
 				(port/linux/game/forge_map_objects.inc) makes nothing */
@@ -10556,10 +10556,10 @@ static void game_engine_update_item_spawn(
 #endif
 				)
 			{
-				long definition_index =
+				int32_t definition_index =
 					random_item(equipment->item_collection.index);
 				struct object_placement_data placement_data;
-				long object_index;
+				int32_t object_index;
 
 				/* port: the gametype's no weapons on the map */
 				if (definition_index != NONE && game_variant_options_get()->no_map_weapons &&
@@ -10601,7 +10601,7 @@ static void game_engine_update_item_spawn(
 					}
 					item->item.last_owned_time +=
 						respawn_period - 30 * TICKS_PER_SECOND;
-					shadowrun_item_spawn_made(equipment_index, object_index); HALO2({ void h3_gameplay_item_spawned(long); /* port: the map's own item, not a dropped one (h3_gameplay.c) */ h3_gameplay_item_spawned(object_index); void h3_gameplay_powerup_spawned(long, long); h3_gameplay_powerup_spawned(equipment_index, object_index); })
+					shadowrun_item_spawn_made(equipment_index, object_index); HALO2({ void h3_gameplay_item_spawned(int32_t); /* port: the map's own item, not a dropped one (h3_gameplay.c) */ h3_gameplay_item_spawned(object_index); void h3_gameplay_powerup_spawned(int32_t, int32_t); h3_gameplay_powerup_spawned(equipment_index, object_index); })
 #ifndef HALO_CONSOLE_NO_FORGE
 					if (forge_map_objects_active)
 						forge_map_item_spawn_made(equipment_index, object_index);
@@ -10615,12 +10615,12 @@ static void game_engine_update_item_spawn(
 }
 
 static void handle_custom_starting_equipment(
-	long unit_index,
-	long *fragmentation_grenade_count,
-	long *plasma_grenade_count)
+	int32_t unit_index,
+	int32_t *fragmentation_grenade_count,
+	int32_t *plasma_grenade_count)
 {
 	struct scenario *scenario = global_scenario_get();
-	long starting_equipment_index;
+	int32_t starting_equipment_index;
 
 	for (starting_equipment_index = 0;
 		starting_equipment_index < scenario->scenario_starting_equipment.count;
@@ -10637,7 +10637,7 @@ static void handle_custom_starting_equipment(
 			starting_equipment->game_type))
 		{
 			boolean first_weapon = TRUE;
-			long item_collection_index;
+			int32_t item_collection_index;
 
 			/* January visits the first five of the six item collections */
 			for (item_collection_index = 0;
@@ -10646,16 +10646,16 @@ static void handle_custom_starting_equipment(
 			{
 				if (starting_equipment->item_collection[item_collection_index].index != NONE)
 				{
-					long definition_index = random_item(
+					int32_t definition_index = random_item(
 						starting_equipment->item_collection[item_collection_index].index);
-					long weapon_index;
+					int32_t weapon_index;
 					struct object_placement_data placement_data;
 
 					object_placement_data_new(
 						&placement_data,
 						definition_index,
 						NONE);
-					HALO2({ extern void h3_gameplay_starting_weapon_place(long, struct object_placement_data *) __attribute__((weak)); if (h3_gameplay_starting_weapon_place) h3_gameplay_starting_weapon_place(unit_index, &placement_data); /* port: a Halo 3 level's starting weapon made where its player stands - at the origin, outside Guardian's map, it was not connected and not given (h3_gameplay.c) */ }) weapon_index = object_new(&placement_data);
+					HALO2({ extern void h3_gameplay_starting_weapon_place(int32_t, struct object_placement_data *) __attribute__((weak)); if (h3_gameplay_starting_weapon_place) h3_gameplay_starting_weapon_place(unit_index, &placement_data); /* port: a Halo 3 level's starting weapon made where its player stands - at the origin, outside Guardian's map, it was not connected and not given (h3_gameplay.c) */ }) weapon_index = object_new(&placement_data);
 					if (weapon_index != NONE)
 					{
 						struct object_datum *weapon = object_get_and_verify_type(
@@ -10703,7 +10703,7 @@ static void handle_custom_starting_equipment(
 /* port: a custom loadout's weapon's place in the globals' weapon list
 (game_engine_h's _loadout_weapon_*, from the assault rifle); random: one
 of those the map has */
-static long game_engine_loadout_weapon_definition(
+static int32_t game_engine_loadout_weapon_definition(
 	byte weapon)
 {
 	static short const list_indices[] =
@@ -10715,12 +10715,12 @@ static long game_engine_loadout_weapon_definition(
 
 	if (weapon == _loadout_weapon_random)
 	{
-		long available[NUMBEROF(list_indices)];
+		int32_t available[NUMBEROF(list_indices)];
 		short count = 0;
 
 		for (index = 0; index < NUMBEROF(list_indices); index++)
 		{
-			long definition_index = list_index_to_weapon_definition_index(list_indices[index]);
+			int32_t definition_index = list_index_to_weapon_definition_index(list_indices[index]);
 
 			if (definition_index != NONE)
 				available[count++] = definition_index;
@@ -10735,7 +10735,7 @@ static long game_engine_loadout_weapon_definition(
 /* port: the unit's weapons the loadout's (its others gone): the primary,
 then the secondary */
 static void game_engine_give_loadout(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct game_variant_options const *options = game_variant_options_get();
 	byte const weapons[2] = { options->primary_weapon, options->secondary_weapon };
@@ -10745,14 +10745,14 @@ static void game_engine_give_loadout(
 	unit_delete_all_weapons(unit_index);
 	for (index = 0; index < 2; index++)
 	{
-		long definition_index = game_engine_loadout_weapon_definition(weapons[index]);
+		int32_t definition_index = game_engine_loadout_weapon_definition(weapons[index]);
 		struct object_placement_data placement_data;
-		long weapon_index;
+		int32_t weapon_index;
 
 		if (definition_index == NONE)
 			continue;
 		object_placement_data_new(&placement_data, definition_index, NONE);
-		HALO2({ extern void h3_gameplay_starting_weapon_place(long, struct object_placement_data *) __attribute__((weak)); if (h3_gameplay_starting_weapon_place) h3_gameplay_starting_weapon_place(unit_index, &placement_data); /* port: a Halo 3 level's starting weapon made where its player stands - at the origin, outside Guardian's map, it was not connected and not given (h3_gameplay.c) */ }) weapon_index = object_new(&placement_data);
+		HALO2({ extern void h3_gameplay_starting_weapon_place(int32_t, struct object_placement_data *) __attribute__((weak)); if (h3_gameplay_starting_weapon_place) h3_gameplay_starting_weapon_place(unit_index, &placement_data); /* port: a Halo 3 level's starting weapon made where its player stands - at the origin, outside Guardian's map, it was not connected and not given (h3_gameplay.c) */ }) weapon_index = object_new(&placement_data);
 		if (weapon_index == NONE)
 			continue;
 		if (!first && unit_has_weapon_definition_index(unit_index, definition_index))
@@ -10767,9 +10767,9 @@ static void game_engine_give_loadout(
 /* port: (Shadowrun mode) Slayer's shop's start (game_engine_shadowrun.c):
 the globals' pistol alone, no grenades */
 static void game_engine_shadowrun_slayer_loadout(
-	long unit_index)
+	int32_t unit_index)
 {
-	long definition_index = list_index_to_weapon_definition_index(_weapon_list_pistol);
+	int32_t definition_index = list_index_to_weapon_definition_index(_weapon_list_pistol);
 	struct unit_datum *unit = unit_get(unit_index);
 	short grenade;
 
@@ -10779,7 +10779,7 @@ static void game_engine_shadowrun_slayer_loadout(
 	if (definition_index != NONE)
 	{
 		struct object_placement_data placement_data;
-		long weapon_index;
+		int32_t weapon_index;
 
 		object_placement_data_new(&placement_data, definition_index, NONE);
 		weapon_index = object_new(&placement_data);
@@ -10787,7 +10787,7 @@ static void game_engine_shadowrun_slayer_loadout(
 			object_delete(weapon_index);
 	}
 	{
-		static long said = NONE;
+		static int32_t said = NONE;
 
 		if (said != definition_index)
 		{
@@ -10801,9 +10801,9 @@ static void game_engine_shadowrun_slayer_loadout(
 /* port: the grenades of a kind a player spawns with: the gametype's own
 (its further options' starting grenades), up to what a player carries,
 else the count the game gave */
-static long game_engine_starting_grenade_count(
+static int32_t game_engine_starting_grenade_count(
 	byte starting_grenades,
-	long count,
+	int32_t count,
 	struct game_globals_grenade const *grenade)
 {
 	if (starting_grenades == _starting_grenades_game || starting_grenades >= NUMBER_OF_STARTING_GRENADES_VALUES)
@@ -10813,14 +10813,14 @@ static long game_engine_starting_grenade_count(
 #endif
 
 void game_engine_postspawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
-	long unit_index;
+	int32_t unit_index;
 	struct game_globals_grenade *fragmentation_grenade;
 	struct game_globals_grenade *plasma_grenade;
-	long fragmentation_grenade_count;
-	long plasma_grenade_count;
+	int32_t fragmentation_grenade_count;
+	int32_t plasma_grenade_count;
 
 	if (!game_engine)
 		return;
@@ -10858,9 +10858,9 @@ void game_engine_postspawn_player_update(
 	}
 
 	{
-		long starting_fragmentation_grenade_count =
+		int32_t starting_fragmentation_grenade_count =
 			fragmentation_grenade_count;
-		long starting_plasma_grenade_count = 0;
+		int32_t starting_plasma_grenade_count = 0;
 
 #ifdef HALO_CUSTOM_EDITION
 		/* port: Halo PC spawns a player with each grenade's multiplayer
@@ -10968,14 +10968,14 @@ void game_engine_postspawn_player_update(
 
 
 boolean game_engine_get_state_message(
-	long player_index,
+	int32_t player_index,
 	wchar_t *message,
-	long message_character_count)
+	int32_t message_character_count)
 {
 	struct player_datum *player;
-	long state_message_parameter;
-	long state_message;
-	long respawn_timer;
+	int32_t state_message_parameter;
+	int32_t state_message;
+	int32_t respawn_timer;
 	boolean result = FALSE;
 
 	if (game_engine)
@@ -11052,7 +11052,7 @@ boolean game_engine_get_state_message(
 does on the host (game_engine_should_spawn_player), for the hud's count and
 its sounds: it stops a tick short, where the host's unit ends it */
 void game_engine_client_respawn_countdown(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -11086,7 +11086,7 @@ with (network_distributed.c) before its own countdown ended, as it is when
 this machine's ticks run behind the host's: the countdown's last, higher
 beep played then, which the countdown would have played a tick before */
 void game_engine_client_respawned(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -11103,7 +11103,7 @@ void game_engine_client_respawned(
 }
 
 boolean game_engine_should_spawn_player(
-	long player_index)
+	int32_t player_index)
 {
 	boolean should_spawn = FALSE;
 
@@ -11156,7 +11156,7 @@ boolean game_engine_should_spawn_player(
 		}
 		else
 		{
-			long respawn_timer = player->respawn_timer;
+			int32_t respawn_timer = player->respawn_timer;
 
 			if (respawn_timer > 0)
 			{
@@ -11209,11 +11209,11 @@ boolean game_engine_should_spawn_player(
 }
 
 struct game_engine_place game_engine_get_place(
-	long player_index,
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player;
-	long group_count;
+	int32_t group_count;
 	boolean tied;
 	boolean all_tied;
 	struct game_engine_place result;
@@ -11229,8 +11229,8 @@ struct game_engine_place game_engine_get_place(
 		struct data_iterator iterator;
 		struct player_datum *other_player;
 		/* port: free-for-all team indices run up to the player limit */
-		unsigned long team_mask[BIT_VECTOR_SIZE_IN_LONGS(MULTIPLAYER_MAXIMUM_PLAYERS)] = { 0 };
-		long score = game_engine->get_player_score(player_index, score_type);
+		uint32_t team_mask[BIT_VECTOR_SIZE_IN_LONGS(MULTIPLAYER_MAXIMUM_PLAYERS)] = { 0 };
+		int32_t score = game_engine->get_player_score(player_index, score_type);
 
 		data_iterator_new(&iterator, player_data);
 		other_player = (struct player_datum *)data_iterator_next(&iterator);
@@ -11261,7 +11261,7 @@ struct game_engine_place game_engine_get_place(
 
 			if (different_player)
 			{
-				long other_score = game_engine->get_player_score(
+				int32_t other_score = game_engine->get_player_score(
 					iterator.datum_index,
 					score_type);
 
@@ -11310,7 +11310,7 @@ static void netgame_verify_spawn_points(
 	char const *error_message)
 {
 	short starting_location_count;
-	long matching_count;
+	int32_t matching_count;
 	short starting_location_index;
 
 	starting_location_count = player_get_starting_location_count();
@@ -11343,26 +11343,26 @@ static void netgame_verify_spawn_points(
 	return;
 }
 
-long game_engine_slayer_write_network_state(byte *buffer, long size);
-boolean game_engine_slayer_read_network_state(byte const *buffer, long size, boolean first);
-long game_engine_ctf_write_network_state(byte *buffer, long size);
-boolean game_engine_ctf_read_network_state(byte const *buffer, long size, boolean first);
-long game_engine_oddball_write_network_state(byte *buffer, long size);
-boolean game_engine_oddball_read_network_state(byte const *buffer, long size, boolean first);
-long game_engine_king_write_network_state(byte *buffer, long size);
-boolean game_engine_king_read_network_state(byte const *buffer, long size, boolean first);
-long game_engine_race_write_network_state(byte *buffer, long size);
-boolean game_engine_race_read_network_state(byte const *buffer, long size, boolean first);
+int32_t game_engine_slayer_write_network_state(byte *buffer, int32_t size);
+boolean game_engine_slayer_read_network_state(byte const *buffer, int32_t size, boolean first);
+int32_t game_engine_ctf_write_network_state(byte *buffer, int32_t size);
+boolean game_engine_ctf_read_network_state(byte const *buffer, int32_t size, boolean first);
+int32_t game_engine_oddball_write_network_state(byte *buffer, int32_t size);
+boolean game_engine_oddball_read_network_state(byte const *buffer, int32_t size, boolean first);
+int32_t game_engine_king_write_network_state(byte *buffer, int32_t size);
+boolean game_engine_king_read_network_state(byte const *buffer, int32_t size, boolean first);
+int32_t game_engine_race_write_network_state(byte *buffer, int32_t size);
+boolean game_engine_race_read_network_state(byte const *buffer, int32_t size, boolean first);
 #ifdef HALO_GAME_BROWSER
-long game_engine_bomb_write_network_state(byte *buffer, long size);
-boolean game_engine_bomb_read_network_state(byte const *buffer, long size, boolean first);
+int32_t game_engine_bomb_write_network_state(byte *buffer, int32_t size);
+boolean game_engine_bomb_read_network_state(byte const *buffer, int32_t size, boolean first);
 #endif
 
 /* the distributed netcode (port/linux/game/network_damage.c): a player's
 score as the game type has it (with its killing blows' messages), 0 for
 none */
-long game_engine_network_player_score(
-	long player_index)
+int32_t game_engine_network_player_score(
+	int32_t player_index)
 {
 	if (!game_engine || !game_engine->get_player_score)
 		return 0;
@@ -11372,14 +11372,14 @@ long game_engine_network_player_score(
 /* the distributed netcode (port/linux/game/network_distributed.c): the
 current game type's state (scores, and what else every machine must agree
 on), which the host sends its clients; the size written, 0 for none */
-long game_engine_write_network_state(
+int32_t game_engine_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
-	long postgame_state;
-	long written;
+	int32_t postgame_state;
+	int32_t written;
 
-	if (!game_engine || size < (long)sizeof(postgame_state))
+	if (!game_engine || size < (int32_t)sizeof(postgame_state))
 		return 0;
 	/* whether the game is over, then the game type's */
 	postgame_state = game_engine_globals.postgame_state;
@@ -11388,10 +11388,10 @@ long game_engine_write_network_state(
 	size -= sizeof(postgame_state);
 	switch (game_engine_get_type())
 	{
-	case game_engine_ctf: HALO2({ extern boolean assault_active(void); extern long assault_write_network_state(byte *, long); if (assault_active()) { written = assault_write_network_state(buffer, size); break; } /* port: Assault's state in CTF's place (h2_assault.c) */ }) written = game_engine_ctf_write_network_state(buffer, size); break;
+	case game_engine_ctf: HALO2({ extern boolean assault_active(void); extern int32_t assault_write_network_state(byte *, int32_t); if (assault_active()) { written = assault_write_network_state(buffer, size); break; } /* port: Assault's state in CTF's place (h2_assault.c) */ }) written = game_engine_ctf_write_network_state(buffer, size); break;
 	case game_engine_slayer: written = game_engine_slayer_write_network_state(buffer, size); break;
 	case game_engine_oddball: written = game_engine_oddball_write_network_state(buffer, size); break;
-	case game_engine_king: HALO2({ extern boolean territories_active(void); extern long territories_write_network_state(byte *, long); if (territories_active()) { written = territories_write_network_state(buffer, size); break; } /* port: Territories' state in King's place (h2_territories.c) */ }) written = game_engine_king_write_network_state(buffer, size); break;
+	case game_engine_king: HALO2({ extern boolean territories_active(void); extern int32_t territories_write_network_state(byte *, int32_t); if (territories_active()) { written = territories_write_network_state(buffer, size); break; } /* port: Territories' state in King's place (h2_territories.c) */ }) written = game_engine_king_write_network_state(buffer, size); break;
 	case game_engine_race: written = game_engine_race_write_network_state(buffer, size); break;
 #ifdef HALO_GAME_BROWSER
 	case game_engine_bomb: written = game_engine_bomb_write_network_state(buffer, size); break;
@@ -11408,10 +11408,10 @@ into this build's */
 
 static boolean game_engine_network_state_layout(
 	struct game_engine_network_state_field const *fields,
-	long field_count,
+	int32_t field_count,
 	struct network_game_layout_field *layout)
 {
-	long field_index;
+	int32_t field_index;
 
 	if (field_count <= 0 || field_count > GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS)
 		return FALSE;
@@ -11424,34 +11424,34 @@ static boolean game_engine_network_state_layout(
 	return TRUE;
 }
 
-long game_engine_network_state_fold(
+int32_t game_engine_network_state_fold(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	void *state,
-	long state_size,
+	int32_t state_size,
 	struct game_engine_network_state_field const *fields,
-	long field_count,
+	int32_t field_count,
 	char const *name)
 {
 	struct network_game_layout_field layout[GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS];
 	int dropped;
 
 	if (!game_engine_network_state_layout(fields, field_count, layout) ||
-		size != (long)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS))
+		size != (int32_t)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS))
 	{
 		return NONE;
 	}
-	if (state_size != (long)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ||
-		network_game_layout_fold_fields(buffer, (unsigned long)size, HALO_PORT_WIRE_NETWORK_PLAYERS,
-			(unsigned char *)state, (unsigned long)state_size, HALO_PORT_MAXIMUM_NETWORK_PLAYERS, layout,
+	if (state_size != (int32_t)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ||
+		network_game_layout_fold_fields(buffer, (uint32_t)size, HALO_PORT_WIRE_NETWORK_PLAYERS,
+			(unsigned char *)state, (uint32_t)state_size, HALO_PORT_MAXIMUM_NETWORK_PLAYERS, layout,
 			(int)field_count, &dropped))
 	{
 		return FALSE;
 	}
 	if (dropped)
 	{
-		static long told_types = 0;
-		long type = game_engine_get_type();
+		static int32_t told_types = 0;
+		int32_t type = game_engine_get_type();
 
 		if (type >= 0 && type < 32 && !(told_types & (1L << type)))
 		{
@@ -11463,37 +11463,37 @@ long game_engine_network_state_fold(
 	return TRUE;
 }
 
-long game_engine_network_state_fields_size(
+int32_t game_engine_network_state_fields_size(
 	struct game_engine_network_state_field const *fields,
-	long field_count)
+	int32_t field_count)
 {
 	struct network_game_layout_field layout[GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS];
 
 	if (!game_engine_network_state_layout(fields, field_count, layout))
 		return NONE;
-	return (long)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS);
+	return (int32_t)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS);
 }
 
 #ifdef HALO_BIG_ENDIAN
 boolean game_engine_network_state_fields_byte_swap(
 	byte *buffer,
-	long size,
-	long state_size,
+	int32_t size,
+	int32_t state_size,
 	struct game_engine_network_state_field const *fields,
-	long field_count)
+	int32_t field_count)
 {
 	struct network_game_layout_field layout[GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS];
-	long field_index;
+	int32_t field_index;
 
 	if (size == state_size || !game_engine_network_state_layout(fields, field_count, layout) ||
-		size != (long)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS))
+		size != (int32_t)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS))
 	{
 		return FALSE;
 	}
 	for (field_index = 0; field_index < field_count; field_index++)
 	{
 		struct game_engine_network_state_field const *field = &fields[field_index];
-		long bytes = (long)field->element_size * (field->per_slot ? HALO_PORT_WIRE_NETWORK_PLAYERS : 1);
+		int32_t bytes = (int32_t)field->element_size * (field->per_slot ? HALO_PORT_WIRE_NETWORK_PLAYERS : 1);
 
 		if (field->swap_size > 1)
 			distributed_wire_swap(buffer, bytes / field->swap_size, field->swap_size);
@@ -11507,13 +11507,13 @@ boolean game_engine_network_state_fields_byte_swap(
 /* a client: the host's */
 void game_engine_read_network_state(
 	byte const *buffer,
-	long size)
+	int32_t size)
 {
-	long postgame_state;
+	int32_t postgame_state;
 	boolean first;
 	boolean read;
 
-	if (!game_engine || size < (long)sizeof(postgame_state))
+	if (!game_engine || size < (int32_t)sizeof(postgame_state))
 		return;
 	csmemcpy(&postgame_state, buffer, sizeof(postgame_state));
 	buffer += sizeof(postgame_state);
@@ -11521,10 +11521,10 @@ void game_engine_read_network_state(
 	first = !game_engine_network_state_read;
 	switch (game_engine_get_type())
 	{
-	case game_engine_ctf: HALO2({ extern boolean assault_active(void); extern boolean assault_read_network_state(byte const *, long, boolean); if (assault_active()) { read = assault_read_network_state(buffer, size, first); break; } }) read = game_engine_ctf_read_network_state(buffer, size, first); break;
+	case game_engine_ctf: HALO2({ extern boolean assault_active(void); extern boolean assault_read_network_state(byte const *, int32_t, boolean); if (assault_active()) { read = assault_read_network_state(buffer, size, first); break; } }) read = game_engine_ctf_read_network_state(buffer, size, first); break;
 	case game_engine_slayer: read = game_engine_slayer_read_network_state(buffer, size, first); break;
 	case game_engine_oddball: read = game_engine_oddball_read_network_state(buffer, size, first); break;
-	case game_engine_king: HALO2({ extern boolean territories_active(void); extern boolean territories_read_network_state(byte const *, long, boolean); if (territories_active()) { read = territories_read_network_state(buffer, size, first); break; } }) read = game_engine_king_read_network_state(buffer, size, first); break;
+	case game_engine_king: HALO2({ extern boolean territories_active(void); extern boolean territories_read_network_state(byte const *, int32_t, boolean); if (territories_active()) { read = territories_read_network_state(buffer, size, first); break; } }) read = game_engine_king_read_network_state(buffer, size, first); break;
 	case game_engine_race: read = game_engine_race_read_network_state(buffer, size, first); break;
 #ifdef HALO_GAME_BROWSER
 	case game_engine_bomb: read = game_engine_bomb_read_network_state(buffer, size, first); break;
@@ -11540,13 +11540,13 @@ void game_engine_read_network_state(
 		states are folded into this build's slots (game_engine_network_state_
 		fold); one of a size neither the PCs' nor this build's is not read,
 		so its scores stay this machine's own (told once a game type) */
-		static long told_types = 0;
-		long type = game_engine_get_type();
+		static int32_t told_types = 0;
+		int32_t type = game_engine_get_type();
 
 		if (type >= 0 && type < 32 && !(told_types & (1L << type)))
 		{
 			told_types |= 1L << type;
-			error(3, "cross-play: the host's state of game type %ld (%ld bytes) is not one this build reads",
+			error(3, "cross-play: the host's state of game type %d (%d bytes) is not one this build reads",
 				type, size);
 		}
 #endif
@@ -11565,19 +11565,19 @@ between this machine's byte order and the wire's: whether the game is over,
 then the game type's */
 void game_engine_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
-	if (!game_engine || size < (long)sizeof(long))
+	if (!game_engine || size < (int32_t)sizeof(int32_t))
 		return;
-	distributed_wire_swap(buffer, 1, sizeof(long));
-	buffer += sizeof(long);
-	size -= sizeof(long);
+	distributed_wire_swap(buffer, 1, sizeof(int32_t));
+	buffer += sizeof(int32_t);
+	size -= sizeof(int32_t);
 	switch (game_engine_get_type())
 	{
-	case game_engine_ctf: HALO2({ extern boolean assault_active(void); extern void assault_network_state_byte_swap(byte *, long); if (assault_active()) { assault_network_state_byte_swap(buffer, size); break; } }) game_engine_ctf_network_state_byte_swap(buffer, size); break;
+	case game_engine_ctf: HALO2({ extern boolean assault_active(void); extern void assault_network_state_byte_swap(byte *, int32_t); if (assault_active()) { assault_network_state_byte_swap(buffer, size); break; } }) game_engine_ctf_network_state_byte_swap(buffer, size); break;
 	case game_engine_slayer: game_engine_slayer_network_state_byte_swap(buffer, size); break;
 	case game_engine_oddball: game_engine_oddball_network_state_byte_swap(buffer, size); break;
-	case game_engine_king: HALO2({ extern boolean territories_active(void); extern void territories_network_state_byte_swap(byte *, long); if (territories_active()) { territories_network_state_byte_swap(buffer, size); break; } }) game_engine_king_network_state_byte_swap(buffer, size); break;
+	case game_engine_king: HALO2({ extern boolean territories_active(void); extern void territories_network_state_byte_swap(byte *, int32_t); if (territories_active()) { territories_network_state_byte_swap(buffer, size); break; } }) game_engine_king_network_state_byte_swap(buffer, size); break;
 	case game_engine_race: game_engine_race_network_state_byte_swap(buffer, size); break;
 #ifdef HALO_GAME_BROWSER
 	case game_engine_bomb: game_engine_bomb_network_state_byte_swap(buffer, size); break;
@@ -11590,8 +11590,8 @@ void game_engine_network_state_byte_swap(
 /* (port) Halo 2 mode: an item collection's random choice for the mode's
 rules (h2_rules.c: a netgame item's respawn - Coagulation's random
 powerup), as Project Ark's game_engine.c gives it */
-long game_engine_random_item(
-	long item_collection_index)
+int32_t game_engine_random_item(
+	int32_t item_collection_index)
 {
 	return random_item(item_collection_index);
 }

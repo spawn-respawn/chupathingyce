@@ -41,7 +41,7 @@ static boolean warned_about_collision_model_regions;
 
 boolean collision_model_instance_new(
 	struct collision_model_instance *instance,
-	long object_index)
+	int32_t object_index)
 {
 	boolean result = FALSE;
 
@@ -50,7 +50,7 @@ boolean collision_model_instance_new(
 
 	if (object_definition->object.collision_model.index != NONE)
 	{
-		long node_count;
+		int32_t node_count;
 
 		instance->object_index = object_index;
 		instance->model = collision_model_definition_get(object_definition->object.collision_model.index);
@@ -64,12 +64,12 @@ boolean collision_model_instance_new(
 		/* port: a collision model (from the map) with more nodes than its
 		object has node matrices (its model's nodes: the retail collision
 		models have no more) tests only those the object has */
-		node_count = object->object.node_matrices.size / (long)sizeof(real_matrix4x3);
+		node_count = object->object.node_matrices.size / (int32_t)sizeof(real_matrix4x3);
 		if (instance->model->nodes.count > node_count)
 		{
 			if (!warned_about_collision_model_nodes)
 			{
-				error(_error_silent, "collision model %s has %ld nodes, its object %ld",
+				error(_error_silent, "collision model %s has %d nodes, its object %d",
 					tag_get_name(object_definition->object.collision_model.index),
 					instance->model->nodes.count,
 					node_count);
@@ -172,7 +172,7 @@ static LARGE_INTEGER collision_model_test_vector_time;
 
 boolean collision_model_test_vector(
 		struct collision_model_instance const *instance,
-		unsigned long flags,
+		uint32_t flags,
 		real_point3d const *point,
 		real_vector3d const *vector,
 		struct collision_model_test_vector_result *result)

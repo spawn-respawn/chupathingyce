@@ -122,8 +122,8 @@ static struct
 	enum direct_join_state state;
 	struct direct_address address;
 	/* IPv4, first byte highest, once known */
-	unsigned long ipv4;
-	unsigned long started;
+	uint32_t ipv4;
+	uint32_t started;
 	boolean direct_tried;
 	/* started by the console: its result said there too */
 	boolean console;
@@ -135,7 +135,7 @@ static struct
 } direct_join;
 
 /* when the DIRECT IP screen was last up (direct_join_screen_alive) */
-static unsigned long screen_alive_time;
+static uint32_t screen_alive_time;
 
 static struct
 {
@@ -283,12 +283,12 @@ Online Games' join: browser_screen.c's join_first_player) */
 static void join_first_player(void)
 {
 	struct player_profile profile;
-	long profile_index = player_ui_get_player1_last_used_profile_index();
+	int32_t profile_index = player_ui_get_player1_last_used_profile_index();
 
 	player_ui_local_player_joined_multiplayer_game(0);
 	if (profile_index == NONE || !TEST_FLAG(profile_index, _saved_game_file_index_valid_bit))
 	{
-		long profile_indices[100];
+		int32_t profile_indices[100];
 		word profile_count = NUMBEROF(profile_indices);
 
 		player_profiles_enumerate_available_to_local_player_index(0, &profile_count, profile_indices, FALSE);
@@ -533,7 +533,7 @@ static void command_line_connect(void)
 void direct_join_update(
 	void)
 {
-	unsigned long now;
+	uint32_t now;
 
 	/* (first: a join it starts is timed from now on) */
 	command_line_connect();
@@ -576,8 +576,8 @@ void direct_join_update(
 			platform_log("direct join: the host name was not found");
 			return;
 		}
-		direct_join.ipv4 = (unsigned long)bytes[0] << 24 | (unsigned long)bytes[1] << 16 |
-			(unsigned long)bytes[2] << 8 | (unsigned long)bytes[3];
+		direct_join.ipv4 = (uint32_t)bytes[0] << 24 | (uint32_t)bytes[1] << 16 |
+			(uint32_t)bytes[2] << 8 | (uint32_t)bytes[3];
 		look_for_host();
 		return;
 	}

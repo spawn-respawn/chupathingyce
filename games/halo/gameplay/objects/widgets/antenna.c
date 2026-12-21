@@ -66,7 +66,7 @@ struct antenna_shape
 /* ---------- prototypes */
 
 struct bitmap_data *bitmap_group_try_and_get_bitmap(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index);
 
 static void antenna_update_attachment(
@@ -76,11 +76,11 @@ static void antenna_update_attachment(
 	real_point3d *attachment_point,
 	real_vector3d *attachment_vector);
 static void antenna_record_shape(
-	long antenna_index,
+	int32_t antenna_index,
 	struct antenna_datum *antenna,
 	short count);
 static void antenna_render_proper(
-	long antenna_index,
+	int32_t antenna_index,
 	struct antenna_datum *antenna,
 	struct antenna_definition *definition);
 static void antenna_update(
@@ -134,17 +134,17 @@ void antennas_dispose(
 }
 
 void antenna_delete(
-	long antenna_index)
+	int32_t antenna_index)
 {
 	datum_delete(antenna_data, antenna_index);
 
 	return;
 }
 
-long antenna_new(
-	long definition_index)
+int32_t antenna_new(
+	int32_t definition_index)
 {
-	long antenna_index = NONE;
+	int32_t antenna_index = NONE;
 
 	if (definition_index != NONE)
 	{
@@ -171,7 +171,7 @@ long antenna_new(
 					vertex_count_reported = TRUE;
 					error(
 						_error_silent,
-						"### ERROR an antenna has %ld vertices; it isn't drawn",
+						"### ERROR an antenna has %d vertices; it isn't drawn",
 						definition->vertices.count);
 				}
 			}
@@ -263,8 +263,8 @@ long antenna_new(
 }
 
 void antenna_render(
-	long object_index,
-	long antenna_index,
+	int32_t object_index,
+	int32_t antenna_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {
@@ -295,7 +295,7 @@ void antenna_render(
 void antennas_update(
 	real delta)
 {
-	long antenna_index;
+	int32_t antenna_index;
 
 	for (antenna_index = data_next_index(antenna_data, NONE);
 		antenna_index != NONE;
@@ -374,11 +374,11 @@ static void antenna_update_attachment(
 was put at (antenna_update_attachment): a tick on from the last one, so a
 frame between the two is drawn from both (antenna_render_proper) */
 static void antenna_record_shape(
-	long antenna_index,
+	int32_t antenna_index,
 	struct antenna_datum *antenna,
 	short count)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(antenna_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(antenna_index);
 	struct antenna_shape *shape;
 	real_point3d const *base = &antenna->vertices[0].position;
 	short vertex_index;
@@ -414,7 +414,7 @@ static void antenna_record_shape(
 }
 
 static void antenna_render_proper(
-	long antenna_index,
+	int32_t antenna_index,
 	struct antenna_datum *antenna,
 	struct antenna_definition *definition)
 {
@@ -559,7 +559,7 @@ static void antenna_update(
 			vertex_index++)
 		{
 			struct antenna_vertex_datum *vertex = &antenna->vertices[vertex_index];
-			long definition_vertex_index =
+			int32_t definition_vertex_index =
 				vertex_index == definition->vertices.count ?
 					definition->vertices.count - 1 : vertex_index;
 			struct antenna_vertex_definition *definition_vertex = TAG_BLOCK_GET_ELEMENT(

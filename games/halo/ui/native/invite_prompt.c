@@ -55,7 +55,7 @@ char const *p2p_invite_link_digits(char const *text);
 int p2p_locked_invite_waiting(void);
 int p2p_locked_invite_unlock(char const *password);
 void p2p_locked_invite_cancel(void);
-boolean browser_screen_invite_game(char const *link, char *name, long name_size, char *map, long map_size);
+boolean browser_screen_invite_game(char const *link, char *name, int32_t name_size, char *map, int32_t map_size);
 boolean pc_menus_chupathingy(void);
 
 /* ---------- constants */
@@ -125,7 +125,7 @@ static struct
 	/* an invite waiting for an answer, and whether it is being asked */
 	boolean pending;
 	boolean active;
-	unsigned long opened_time;
+	uint32_t opened_time;
 	char invite[INVITE_TEXT_SIZE];
 	/* its game, if the game list knows it */
 	boolean known;
@@ -166,10 +166,10 @@ has */
 static void invite_code(
 	char const *text,
 	char *code,
-	long size)
+	int32_t size)
 {
 	char const *search = p2p_invite_link_digits(text);
-	long length = 0;
+	int32_t length = 0;
 
 	code[0] = 0;
 	if (!search)
@@ -211,7 +211,7 @@ static void invite_hash(
 none */
 static boolean invite_declined_path(
 	char *path,
-	long size)
+	int32_t size)
 {
 	char const *folder = platform_folder(_port_folder_private);
 

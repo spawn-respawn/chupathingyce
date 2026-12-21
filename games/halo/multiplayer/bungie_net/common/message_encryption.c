@@ -59,13 +59,13 @@ union message_header_value
 
 void reversible_crypt(
 	byte *data,
-	long data_size,
+	int32_t data_size,
 	byte const *key,
-	long key_size)
+	int32_t key_size)
 {
-	long data_index;
-	long key_index;
-	long key_step;
+	int32_t data_index;
+	int32_t key_index;
+	int32_t key_step;
 
 	data_index = 0;
 	key_index = 0;
@@ -86,18 +86,18 @@ void reversible_crypt(
 }
 
 void tea_encipher(
-	unsigned long const input[2],
-	unsigned long output[2],
-	long const key[4])
+	uint32_t const input[2],
+	uint32_t output[2],
+	int32_t const key[4])
 {
-	unsigned long value0;
-	unsigned long value1;
-	long sum;
-	unsigned long rounds;
-	long key0;
-	long key1;
-	long key2;
-	long key3;
+	uint32_t value0;
+	uint32_t value1;
+	int32_t sum;
+	uint32_t rounds;
+	int32_t key0;
+	int32_t key1;
+	int32_t key2;
+	int32_t key3;
 
 	value0 = input[0];
 	value1 = input[1];
@@ -121,18 +121,18 @@ void tea_encipher(
 }
 
 void tea_decipher(
-	unsigned long const input[2],
-	unsigned long output[2],
-	long const key[4])
+	uint32_t const input[2],
+	uint32_t output[2],
+	int32_t const key[4])
 {
-	unsigned long value0;
-	unsigned long value1;
-	long sum;
-	unsigned long rounds;
-	long key0;
-	long key1;
-	long key2;
-	long key3;
+	uint32_t value0;
+	uint32_t value1;
+	int32_t sum;
+	uint32_t rounds;
+	int32_t key0;
+	int32_t key1;
+	int32_t key2;
+	int32_t key3;
 
 	value0 = input[0];
 	value1 = input[1];
@@ -157,7 +157,7 @@ void tea_decipher(
 
 void message_encrypt(
 	word *msgptr,
-	unsigned long const key[2])
+	uint32_t const key[2])
 {
 	union message_header_value header;
 	word message_size;
@@ -165,8 +165,8 @@ void message_encrypt(
 	word block_count;
 	short remainder_size;
 	word *cursor;
-	long key_copy[4];
-	unsigned long block_index;
+	int32_t key_copy[4];
+	uint32_t block_index;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\message_encryption.c", 31, msgptr && key);
 	header.value = *msgptr;
@@ -184,14 +184,14 @@ void message_encrypt(
 			block_index = block_count;
 			do
 			{
-				tea_encipher((unsigned long *)cursor, (unsigned long *)cursor, key_copy);
+				tea_encipher((uint32_t *)cursor, (uint32_t *)cursor, key_copy);
 				cursor += TEA_BLOCK_SIZE / sizeof(word);
 			}
 			while (--block_index);
 		}
 		if (remainder_size)
 		{
-			reversible_crypt((byte *)cursor, (short)remainder_size, (byte const *)key, sizeof(unsigned long) * 2);
+			reversible_crypt((byte *)cursor, (short)remainder_size, (byte const *)key, sizeof(uint32_t) * 2);
 		}
 		flags |= MESSAGE_ENCRYPTED_FLAG;
 		match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\message_encryption.c", 76, (0<=flags) && ((flags)<=MESSAGE_FLAG_BITS_MASK));
@@ -203,7 +203,7 @@ void message_encrypt(
 
 void message_decrypt(
 	word *msgptr,
-	unsigned long const key[2])
+	uint32_t const key[2])
 {
 	union message_header_value header;
 	word message_size;
@@ -211,8 +211,8 @@ void message_decrypt(
 	word block_count;
 	short remainder_size;
 	word *cursor;
-	long key_copy[4];
-	unsigned long block_index;
+	int32_t key_copy[4];
+	uint32_t block_index;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\message_encryption.c", 88, msgptr && key);
 	header.value = *msgptr;
@@ -230,14 +230,14 @@ void message_decrypt(
 			block_index = block_count;
 			do
 			{
-				tea_decipher((unsigned long *)cursor, (unsigned long *)cursor, key_copy);
+				tea_decipher((uint32_t *)cursor, (uint32_t *)cursor, key_copy);
 				cursor += TEA_BLOCK_SIZE / sizeof(word);
 			}
 			while (--block_index);
 		}
 		if (remainder_size)
 		{
-			reversible_crypt((byte *)cursor, (short)remainder_size, (byte const *)key, sizeof(unsigned long) * 2);
+			reversible_crypt((byte *)cursor, (short)remainder_size, (byte const *)key, sizeof(uint32_t) * 2);
 		}
 		flags &= ~MESSAGE_ENCRYPTED_FLAG;
 		match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\message_encryption.c", 131, (0<=flags) && ((flags)<=MESSAGE_FLAG_BITS_MASK));

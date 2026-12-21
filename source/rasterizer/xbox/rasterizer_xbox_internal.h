@@ -51,14 +51,14 @@ void _rasterizer_windows_end(
 void _rasterizer_dispose(
 	void);
 void _rasterizer_set_vblank_callback(
-	void (*callback)(unsigned long));
+	void (*callback)(uint32_t));
 
 short rasterizer_get_stencil_mode(
 	void);
 void rasterizer_set_model_lighting(
 	struct render_lighting const *lighting);
 void rasterizer_set_model_lighting_point_light(
-	long light_index,
+	int32_t light_index,
 	short constant_index,
 	struct rasterizer_model_lighting_constants *lighting_constants);
 void rasterizer_set_model_lighting_distant_light(
@@ -95,9 +95,9 @@ void rasterizer_environment_fog_screen_window_end(
 void _rasterizer_environment_fog_screen_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void _rasterizer_environment_fog_screen_end(
 	void);
@@ -109,10 +109,10 @@ void rasterizer_environment_fog_screen_model_submit(
 	struct shader *shader,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index);
+	int32_t dynamic_vertex_buffer_index);
 void rasterizer_environment_fog_screen_dispose(
 	void);
 
@@ -121,9 +121,9 @@ void _rasterizer_environment_reflection_mirrors_begin(
 void _rasterizer_environment_reflection_mirror_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void _rasterizer_environment_reflection_mirrors_end(
 	void);
@@ -132,9 +132,9 @@ void _rasterizer_environment_reflections_begin(
 void _rasterizer_environment_reflection_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void _rasterizer_environment_reflections_end(
 	void);

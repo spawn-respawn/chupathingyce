@@ -183,11 +183,11 @@ struct game_looping_sound_datum
 {
 	struct datum_header header;
 	short state;
-	unsigned long flags;
+	uint32_t flags;
 	real scale;
-	long definition_index;
-	long object_index;
-	long last_audible_frame_index;
+	int32_t definition_index;
+	int32_t object_index;
+	int32_t last_audible_frame_index;
 	short function_index;
 	short node_index;
 	real_point3d position;
@@ -196,8 +196,8 @@ struct game_looping_sound_datum
 
 struct game_sound_globals
 {
-	long update_index;
-	long music_looping_sound_index;
+	int32_t update_index;
+	int32_t music_looping_sound_index;
 };
 
 typedef char game_looping_sound_datum_size_assert[
@@ -218,20 +218,20 @@ static void compute_combined_pas(
 static boolean location_potentially_audible(
 	struct location *location);
 static void update_potentially_audible_looping_sound(
-	long looping_sound_index,
+	int32_t looping_sound_index,
 	struct location const *location);
 static boolean looping_sound_definition_is_music(
-	long definition_index);
+	int32_t definition_index);
 static void scripted_music_stop_all(
 	void);
 static void scripted_looping_sound_stop_internal(
-	long sound_index,
+	int32_t sound_index,
 	boolean fixed_fadeout);
 /* ---------- globals */
 
 struct game_sound_globals *game_sound_globals;
 struct data_array *game_looping_sound_data;
-unsigned long combined_pas[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+uint32_t combined_pas[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 
 /* ---------- public code */
 
@@ -289,7 +289,7 @@ void game_sound_dispose_from_old_map(
 void game_sound_clear(
 	void)
 {
-	long looping_sound_index;
+	int32_t looping_sound_index;
 
 	for (looping_sound_index = data_next_index(game_looping_sound_data, NONE);
 		looping_sound_index != NONE;
@@ -320,9 +320,9 @@ void game_sound_clear(
 void game_sound_restore(
 	void)
 {
-	long looping_sound_index;
+	int32_t looping_sound_index;
 	struct tag_iterator iterator;
-	long sound_definition_index;
+	int32_t sound_definition_index;
 
 	for (looping_sound_index = data_next_index(game_looping_sound_data, NONE);
 		looping_sound_index != NONE;
@@ -358,14 +358,14 @@ void game_sound_restore(
 	return;
 }
 
-long game_looping_sound_new(
-	long object_index,
-	long definition_index,
+int32_t game_looping_sound_new(
+	int32_t object_index,
+	int32_t definition_index,
 	char const *marker_name,
 	short function_index)
 {
 	struct object_marker marker;
-	long looping_sound_index = NONE;
+	int32_t looping_sound_index = NONE;
 	struct game_looping_sound_datum *sound;
 
 	match_assert(
@@ -400,7 +400,7 @@ long game_looping_sound_new(
 }
 
 void game_looping_sound_delete(
-	long looping_sound_index)
+	int32_t looping_sound_index)
 {
 	struct game_looping_sound_datum *sound =
 		game_looping_sound_get(looping_sound_index);
@@ -420,9 +420,9 @@ void game_looping_sound_delete(
 	return;
 }
 
-long object_impulse_sound_new(
-	long object_index,
-	long definition_index,
+int32_t object_impulse_sound_new(
+	int32_t object_index,
+	int32_t definition_index,
 	short node_index,
 	real_point3d const *position,
 	real_vector3d const *forward,
@@ -430,7 +430,7 @@ long object_impulse_sound_new(
 {
 	struct sound_attachment_data attachment_data;
 	struct sound_source source;
-	long sound_index = NONE;
+	int32_t sound_index = NONE;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\sound\\game_sound.c",
@@ -463,8 +463,8 @@ long object_impulse_sound_new(
 	return sound_index;
 }
 
-long unattached_impulse_sound_new(
-	long definition_index,
+int32_t unattached_impulse_sound_new(
+	int32_t definition_index,
 	struct sound_location const *location,
 	real scale)
 {
@@ -493,8 +493,8 @@ long unattached_impulse_sound_new(
 		0);
 }
 
-long unspatialized_impulse_sound_new(
-	long definition_index,
+int32_t unspatialized_impulse_sound_new(
+	int32_t definition_index,
 	real scale)
 {
 	struct sound_source source;
@@ -525,18 +525,18 @@ enum
 	_coop_sound_looping_start,
 	_coop_sound_looping_stop,
 };
-void network_coop_note_sound(short kind, long definition_index, long object_index, real scale);
+void network_coop_note_sound(short kind, int32_t definition_index, int32_t object_index, real scale);
 
 void scripted_sound_new(
-	long definition_index,
-	long source_object_index,
+	int32_t definition_index,
+	int32_t source_object_index,
 	real scale)
 {
 	struct sound_definition *definition;
 	struct object_marker marker;
 	real_vector3d forward;
 	real_point3d position;
-	long impulse_sound_index;
+	int32_t impulse_sound_index;
 
 	/* port: a source object deleted since the script had it is none, as
 	if none were given (#1861) */
@@ -548,7 +548,7 @@ void scripted_sound_new(
 		definition = sound_definition_get(definition_index);
 		sound_stop_impulse(definition->scripting_sound_index);
 		definition->scripting_time = game_time_get()
-			+ (long)definition->longest_permutation_length * TICKS_PER_SECOND / 1000;
+			+ (int32_t)definition->longest_permutation_length * TICKS_PER_SECOND / 1000;
 		scale = PIN(scale, 0.f, 1.f);
 		if (source_object_index != NONE)
 		{
@@ -591,18 +591,18 @@ void scripted_sound_new(
 	return;
 }
 
-long scripted_sound_time(
-	long sound_index)
+int32_t scripted_sound_time(
+	int32_t sound_index)
 {
 	struct sound_definition *definition;
-	long time = 0;
+	int32_t time = 0;
 
 	if (sound_index != NONE)
 	{
 		definition = sound_definition_get(sound_index);
 		if (definition->scripting_time != NONE)
 		{
-			long remaining = definition->scripting_time - game_time_get();
+			int32_t remaining = definition->scripting_time - game_time_get();
 
 			time = MAX(remaining, 0);
 		}
@@ -612,7 +612,7 @@ long scripted_sound_time(
 }
 
 void scripted_sound_stop(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_definition *definition;
 
@@ -631,7 +631,7 @@ void scripted_sound_stop(
 }
 
 void scripted_foley_predict(
-	long definition_index)
+	int32_t definition_index)
 {
 	struct looping_sound_definition *definition;
 	short track_index;
@@ -675,7 +675,7 @@ void scripted_foley_predict(
 }
 
 void scripted_looping_sound_set_scale(
-	long sound_index,
+	int32_t sound_index,
 	real scale)
 {
 	struct looping_sound_definition *definition;
@@ -695,7 +695,7 @@ void scripted_looping_sound_set_scale(
 }
 
 void scripted_looping_sound_set_alternate(
-	long sound_index,
+	int32_t sound_index,
 	boolean alternate)
 {
 	struct looping_sound_definition *definition;
@@ -715,7 +715,7 @@ void scripted_looping_sound_set_alternate(
 }
 
 void unattached_looping_sound_stop(
-	long looping_sound_index)
+	int32_t looping_sound_index)
 {
 	struct game_looping_sound_datum *looping_sound =
 		game_looping_sound_get(looping_sound_index);
@@ -726,7 +726,7 @@ void unattached_looping_sound_stop(
 }
 
 static void scripted_looping_sound_stop_internal(
-	long sound_index,
+	int32_t sound_index,
 	boolean fixed_fadeout)
 {
 	struct looping_sound_definition *definition;
@@ -755,7 +755,7 @@ static void scripted_looping_sound_stop_internal(
 }
 
 void scripted_looping_sound_stop(
-	long sound_index)
+	int32_t sound_index)
 {
 	if (sound_index != NONE)
 		network_coop_note_sound(_coop_sound_looping_stop, sound_index, NONE, 0.0f);
@@ -765,12 +765,12 @@ void scripted_looping_sound_stop(
 }
 
 void scripted_looping_sound_start(
-	long sound_index,
-	long source_object_index,
+	int32_t sound_index,
+	int32_t source_object_index,
 	real gain)
 {
 	struct looping_sound_definition *definition;
-	long looping_sound_index;
+	int32_t looping_sound_index;
 	struct game_looping_sound_datum *looping_sound;
 
 	/* port: a source object deleted since the script had it is none, as
@@ -806,12 +806,12 @@ void scripted_looping_sound_start(
 	return;
 }
 
-long unattached_looping_sound_start(
-	long definition_index,
-	long source_object_index,
+int32_t unattached_looping_sound_start(
+	int32_t definition_index,
+	int32_t source_object_index,
 	real scale)
 {
-	long looping_sound_index;
+	int32_t looping_sound_index;
 	struct game_looping_sound_datum *looping_sound;
 
 	looping_sound_definition_get(definition_index);
@@ -833,10 +833,10 @@ long unattached_looping_sound_start(
 void game_sound_update(
 	real dt)
 {
-	long background_sound_definition_index;
+	int32_t background_sound_definition_index;
 	struct sound_environment_definition const *sound_environment;
 	boolean crossed_water_boundary;
-	long looping_sound_index;
+	int32_t looping_sound_index;
 	struct location location;
 
 	scenario_get_sound_environment(
@@ -919,7 +919,7 @@ void game_sound_update(
 }
 
 void game_sound_set_mouth_aperture(
-	long object_index,
+	int32_t object_index,
 	real mouth_aperture)
 {
 	if (game_looping_sound_data->valid)
@@ -944,21 +944,21 @@ tick's other frames. */
 static struct
 {
 	boolean valid;
-	long game_time;
+	int32_t game_time;
 	short local_player_index;
 	real_point3d position;
 	real obstruction;
 	real occlusion;
 } obstruction_cache[OBSTRUCTION_CACHE_SLOTS];
 
-static long obstruction_cache_slot(
+static int32_t obstruction_cache_slot(
 	short local_player_index,
 	real_point3d const *position)
 {
-	unsigned long const *words = (unsigned long const *)position;
+	uint32_t const *words = (uint32_t const *)position;
 
-	return (long)(((words[0] * 73856093UL) ^ (words[1] * 19349663UL) ^ (words[2] * 83492791UL) ^
-		(unsigned long)local_player_index) % OBSTRUCTION_CACHE_SLOTS);
+	return (int32_t)(((words[0] * 73856093UL) ^ (words[1] * 19349663UL) ^ (words[2] * 83492791UL) ^
+		(uint32_t)local_player_index) % OBSTRUCTION_CACHE_SLOTS);
 }
 #endif
 
@@ -987,8 +987,8 @@ void compute_sound_obstruction(
 {
 	struct observer_result const *camera = observer_get_camera(local_player_index);
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
-	long slot = obstruction_cache_slot(local_player_index, &source->location.position);
-	long now = game_time_get();
+	int32_t slot = obstruction_cache_slot(local_player_index, &source->location.position);
+	int32_t now = game_time_get();
 
 	if (obstruction_cache[slot].valid &&
 		obstruction_cache[slot].game_time == now &&
@@ -1173,7 +1173,7 @@ static boolean location_potentially_audible(
 }
 
 static boolean looping_sound_definition_is_music(
-	long definition_index)
+	int32_t definition_index)
 {
 	struct looping_sound_definition *definition =
 		looping_sound_definition_get(definition_index);
@@ -1197,7 +1197,7 @@ static boolean looping_sound_definition_is_music(
 }
 
 boolean track_object_impulse_sound(
-	long object_index,
+	int32_t object_index,
 	void const *attachment_data,
 	struct sound_source *source)
 {
@@ -1245,7 +1245,7 @@ boolean track_object_impulse_sound(
 }
 
 static void update_potentially_audible_looping_sound(
-	long looping_sound_index,
+	int32_t looping_sound_index,
 	struct location const *location)
 {
 	struct game_looping_sound_datum *sound = game_looping_sound_get(looping_sound_index);
@@ -1376,7 +1376,7 @@ static void update_potentially_audible_looping_sound(
 static void scripted_music_stop_all(
 	void)
 {
-	long looping_sound_index;
+	int32_t looping_sound_index;
 
 	for (looping_sound_index = data_next_index(game_looping_sound_data, NONE);
 		looping_sound_index != NONE;

@@ -69,8 +69,8 @@ targa_export(struct file_reference *file, struct bitmap_data *bitmap)
 {
 	char const *error_message = NULL;
 	struct targa_header header;
-	long row_size;
-	long y;
+	int32_t row_size;
+	int32_t y;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\targa_file.c", 36, file);
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\targa_file.c", 37, bitmap);
@@ -93,10 +93,10 @@ targa_export(struct file_reference *file, struct bitmap_data *bitmap)
 
 	if (file_write(file, sizeof(header), &header))
 	{
-		row_size = bitmap->width * sizeof(unsigned long);
+		row_size = bitmap->width * sizeof(uint32_t);
 		for (y = 0; y < bitmap->height; y++)
 		{
-			unsigned long *pixels = bitmap_2d_address(bitmap, 0, (short)y, 0);
+			uint32_t *pixels = bitmap_2d_address(bitmap, 0, (short)y, 0);
 
 			match_assert("c:\\halo\\SOURCE\\bitmaps\\targa_file.c", 67, pixels);
 			if (!file_write(file, row_size, pixels))

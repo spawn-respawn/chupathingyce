@@ -150,13 +150,13 @@ enum
 
 /* ---------- prototypes */
 
-static void opensauce_unit_data_get_integer_evaluate(short function_index, long thread_index, boolean initialize);
-static void opensauce_pp_evaluate(short function_index, long thread_index, boolean initialize);
+static void opensauce_unit_data_get_integer_evaluate(short function_index, int32_t thread_index, boolean initialize);
+static void opensauce_pp_evaluate(short function_index, int32_t thread_index, boolean initialize);
 static struct opensauce_pp_global *opensauce_pp_global_named(char const *name);
 static void opensauce_pp_global_command(char const *script, struct opensauce_pp_global *global, char const *rest);
 
 /* (hs_compile.c) */
-boolean hs_macro_function_parse(short function_index, long expression_index);
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
 
 /* ---------- globals */
 
@@ -224,7 +224,7 @@ static struct opensauce_pp_global opensauce_pp_globals[] =
 /* the post processing's state: kept for the map, cleared as another loads */
 static struct
 {
-	unsigned long map_checksum;
+	uint32_t map_checksum;
 	boolean loaded;
 	struct opensauce_pp_instance instances[OPENSAUCE_PP_INSTANCES];
 	struct opensauce_pp_value bloom[NUMBER_OF_OPENSAUCE_BLOOM_VALUES];
@@ -382,7 +382,7 @@ fourth grenade counts) */
 static boolean opensauce_unit_integer(
 	struct unit_datum const *unit,
 	char const *name,
-	long *value)
+	int32_t *value)
 {
 	struct _unit_datum const *data = &unit->unit;
 
@@ -418,17 +418,17 @@ static boolean opensauce_unit_integer(
 /* unit_data_get_integer <unit> <data_name>: -1 when it fails, as OpenSauce's */
 static void opensauce_unit_data_get_integer_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
-	long value = NONE;
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
+	int32_t value = NONE;
 
 	if (!arguments)
 		return;
 	{
 		char const *name = arguments[1] ? (char const *)xbox_pointer((unsigned int)arguments[1]) : "";
-		struct unit_datum const *unit = (long)arguments[0] != NONE ? unit_try_and_get((long)arguments[0]) : NULL;
+		struct unit_datum const *unit = (int32_t)arguments[0] != NONE ? unit_try_and_get((int32_t)arguments[0]) : NULL;
 
 		if (unit && !opensauce_unit_integer(unit, name, &value))
 		{
@@ -471,22 +471,22 @@ static void opensauce_pp_value_advance(
 /* the effect instance of an index a script gave, or NULL (logged once) */
 static struct opensauce_pp_instance *opensauce_pp_instance(
 	char const *function,
-	long index)
+	int32_t index)
 {
 	char key[96];
 
 	if (index >= 0 && index < OPENSAUCE_PP_INSTANCES)
 		return &opensauce_pp.instances[index];
-	snprintf(key, sizeof(key), "opensauce pp instance %ld", index);
-	lua_log_once(key, "execute_script: %s: effect instance %ld is past the %d kept: nothing", function, index,
+	snprintf(key, sizeof(key), "opensauce pp instance %d", index);
+	lua_log_once(key, "execute_script: %s: effect instance %d is past the %d kept: nothing", function, index,
 		OPENSAUCE_PP_INSTANCES);
 	return NULL;
 }
 
 static real opensauce_real_argument(
-	long argument)
+	int32_t argument)
 {
-	union { long bits; real value; } converted;
+	union { int32_t bits; real value; } converted;
 
 	converted.bits = argument;
 	return converted.value;
@@ -495,13 +495,13 @@ static real opensauce_real_argument(
 /* OpenSauce's post-processing functions: kept, never drawn */
 static void opensauce_pp_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
 	struct hs_function_definition const *function = hs_function_get(function_index);
 	char const *name = function->name;
-	union { real value; long bits; } result;
+	union { real value; int32_t bits; } result;
 	struct opensauce_pp_instance *instance;
 	char key[128];
 
@@ -521,12 +521,12 @@ static void opensauce_pp_evaluate(
 	}
 	else if (!strcmp(name, "pp_set_effect_instance_active"))
 	{
-		if ((instance = opensauce_pp_instance(name, (long)(short)arguments[0])) != NULL)
+		if ((instance = opensauce_pp_instance(name, (int32_t)(short)arguments[0])) != NULL)
 			instance->active = (boolean)arguments[1];
 	}
 	else if (!strcmp(name, "pp_set_effect_instance_fade"))
 	{
-		if ((instance = opensauce_pp_instance(name, (long)(short)arguments[0])) != NULL)
+		if ((instance = opensauce_pp_instance(name, (int32_t)(short)arguments[0])) != NULL)
 		{
 			instance->fade_start = opensauce_real_argument(arguments[1]);
 			instance->fade_end = opensauce_real_argument(arguments[2]);
@@ -539,12 +539,12 @@ static void opensauce_pp_evaluate(
 	}
 	else if (!strcmp(name, "pp_get_effect_instance_current_fade"))
 	{
-		if ((instance = opensauce_pp_instance(name, (long)(short)arguments[0])) != NULL)
+		if ((instance = opensauce_pp_instance(name, (int32_t)(short)arguments[0])) != NULL)
 			result.value = instance->fade_current;
 	}
 	else if (!strcmp(name, "pp_get_effect_instance_fade_direction"))
 	{
-		if ((instance = opensauce_pp_instance(name, (long)(short)arguments[0])) != NULL)
+		if ((instance = opensauce_pp_instance(name, (int32_t)(short)arguments[0])) != NULL)
 		{
 			result.bits = instance->fade_current == instance->fade_end ? NONE :
 				instance->fade_start < instance->fade_end ? 1 : 0;

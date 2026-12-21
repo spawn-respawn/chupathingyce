@@ -176,21 +176,21 @@ struct number_hud_element_definition
 	byte number_flags;
 	byte fractional_digits;
 	byte pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct hud_waypoint_arrow
 {
 	char name[0x20];
-	long unused0[2];
-	unsigned long color;
+	int32_t unused0[2];
+	uint32_t color;
 	real opacity;
 	real fade;
 	short sequence_indices[3];
 	short pad;
-	long unused1[4];
-	unsigned long flags;
-	long unused2[6];
+	int32_t unused1[4];
+	uint32_t flags;
+	int32_t unused2[6];
 };
 
 struct hud_nav_point_datum
@@ -199,7 +199,7 @@ struct hud_nav_point_datum
 	short type : 4;
 	short screen_type : 4;
 	float z_offset;
-	long reference_index;
+	int32_t reference_index;
 };
 
 struct hud_nav_point_player_datum
@@ -277,7 +277,7 @@ short find_nav_point(
 a team in its arrows' colors (game_engine_bomb.c); FALSE for none */
 boolean hud_nav_point_color(
 	char const *name,
-	unsigned long *color)
+	uint32_t *color)
 {
 	short index;
 
@@ -307,9 +307,9 @@ struct hud_nav_point_player_datum *get_nav_point_datum(
 
 static void hud_activate_nav_point(
 	short nav_index,
-	long player_index,
+	int32_t player_index,
 	short type,
-	long reference_index,
+	int32_t reference_index,
 	float vertical_offset)
 {
 	if (player_index!=NONE)
@@ -362,7 +362,7 @@ static void hud_activate_team_nav_point(
 	short nav_index,
 	short team_index,
 	short type,
-	long reference_index,
+	int32_t reference_index,
 	float vertical_offset)
 {
 	struct data_iterator player_iterator;
@@ -406,9 +406,9 @@ static void hud_activate_global_nav_point(
 }
 
 static void hud_deactivate_nav_point(
-	long player_index,
+	int32_t player_index,
 	short type,
-	long reference_index)
+	int32_t reference_index)
 {
 	if (player_index!=NONE)
 	{
@@ -442,7 +442,7 @@ static void hud_deactivate_nav_point(
 static void hud_deactivate_team_nav_point(
 	short team_index,
 	short type,
-	long reference_index)
+	int32_t reference_index)
 {
 	struct data_iterator player_iterator;
 	struct player_datum *player;
@@ -493,7 +493,7 @@ void hud_dispose_nav_points(
 
 void hud_activate_nav_point_with_game_engine_flag(
 	short nav_index,
-	long player_index,
+	int32_t player_index,
 	short flag_index,
 	float vertical_offset)
 {
@@ -504,7 +504,7 @@ void hud_activate_nav_point_with_game_engine_flag(
 
 void hud_activate_nav_point_with_flag(
 	short nav_index,
-	long player_index,
+	int32_t player_index,
 	short flag_index,
 	float vertical_offset)
 {
@@ -515,8 +515,8 @@ void hud_activate_nav_point_with_flag(
 
 void hud_activate_nav_point_with_object(
 	short nav_index,
-	long player_index,
-	long object_index,
+	int32_t player_index,
+	int32_t object_index,
 	float vertical_offset)
 {
 	hud_activate_nav_point(nav_index, player_index, _hud_nav_point_type_object, object_index, vertical_offset);
@@ -550,7 +550,7 @@ void hud_activate_team_nav_point_with_flag(
 void hud_activate_team_nav_point_with_object(
 	short nav_index,
 	short team_index,
-	long object_index,
+	int32_t object_index,
 	float vertical_offset)
 {
 	network_coop_note_nav_point(_coop_nav_point_team_object, nav_index, team_index, object_index, vertical_offset);
@@ -570,7 +570,7 @@ void hud_activate_global_nav_point_with_game_engine_flag(
 }
 
 void hud_deactivate_nav_point_with_game_engine_flag(
-	long player_unit_index,
+	int32_t player_unit_index,
 	short flag_index)
 {
 	hud_deactivate_nav_point(player_unit_index, _hud_nav_point_type_game_engine_flag, flag_index);
@@ -579,7 +579,7 @@ void hud_deactivate_nav_point_with_game_engine_flag(
 }
 
 void hud_deactivate_nav_point_with_flag(
-	long player_unit_index,
+	int32_t player_unit_index,
 	short flag_index)
 {
 	hud_deactivate_nav_point(player_unit_index, _hud_nav_point_type_flag, flag_index);
@@ -588,8 +588,8 @@ void hud_deactivate_nav_point_with_flag(
 }
 
 void hud_deactivate_nav_point_with_object(
-	long player_unit_index,
-	long object_index)
+	int32_t player_unit_index,
+	int32_t object_index)
 {
 	hud_deactivate_nav_point(player_unit_index, _hud_nav_point_type_object, object_index);
 
@@ -608,7 +608,7 @@ void hud_deactivate_team_nav_point_with_flag(
 
 void hud_deactivate_team_nav_point_with_object(
 	short team_index,
-	long object_index)
+	int32_t object_index)
 {
 	network_coop_note_nav_point(_coop_nav_point_team_object, NONE, team_index, object_index, 0.0f);
 	hud_deactivate_team_nav_point(team_index, _hud_nav_point_type_object, object_index);
@@ -618,11 +618,11 @@ void hud_deactivate_team_nav_point_with_object(
 
 void hud_unit_activate_nav_point_with_flag(
 	short nav_index,
-	long unit_index,
+	int32_t unit_index,
 	short flag_index,
 	float vertical_offset)
 {
-	long player_index = player_index_from_unit_index(unit_index);
+	int32_t player_index = player_index_from_unit_index(unit_index);
 
 	network_coop_note_nav_point(_coop_nav_point_unit_flag, nav_index, unit_index, flag_index, vertical_offset);
 	if (player_index!=NONE)
@@ -635,11 +635,11 @@ void hud_unit_activate_nav_point_with_flag(
 
 void hud_unit_activate_nav_point_with_object(
 	short nav_index,
-	long unit_index,
-	long object_index,
+	int32_t unit_index,
+	int32_t object_index,
 	float vertical_offset)
 {
-	long player_index = player_index_from_unit_index(unit_index);
+	int32_t player_index = player_index_from_unit_index(unit_index);
 
 	network_coop_note_nav_point(_coop_nav_point_unit_object, nav_index, unit_index, object_index, vertical_offset);
 	if (player_index!=NONE)
@@ -651,10 +651,10 @@ void hud_unit_activate_nav_point_with_object(
 }
 
 void hud_unit_deactivate_nav_point_with_flag(
-	long unit_index,
+	int32_t unit_index,
 	short flag_index)
 {
-	long player_index = player_index_from_unit_index(unit_index);
+	int32_t player_index = player_index_from_unit_index(unit_index);
 
 	network_coop_note_nav_point(_coop_nav_point_unit_flag, NONE, unit_index, flag_index, 0.0f);
 	if (player_index!=NONE)
@@ -666,10 +666,10 @@ void hud_unit_deactivate_nav_point_with_flag(
 }
 
 void hud_unit_deactivate_nav_point_with_object(
-	long unit_index,
-	long object_index)
+	int32_t unit_index,
+	int32_t object_index)
 {
-	long player_index = player_index_from_unit_index(unit_index);
+	int32_t player_index = player_index_from_unit_index(unit_index);
 
 	network_coop_note_nav_point(_coop_nav_point_unit_object, NONE, unit_index, object_index, 0.0f);
 	if (player_index!=NONE)
@@ -684,11 +684,11 @@ short hud_get_nav_point_render_type(
 	short local_player_index,
 	real_point3d const *head,
 	real_point3d const *position,
-	long reference_object_index)
+	int32_t reference_object_index)
 {
 	struct collision_result result;
 	real_vector3d vector;
-	long player_unit_index;
+	int32_t player_unit_index;
 	short render_type;
 
 	match_assert("c:\\halo\\SOURCE\\interface\\hud_nav_points.c", 510, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
@@ -814,7 +814,7 @@ static struct hud_waypoint_arrow *hud_nav_point_arrow(
 	struct bitmap_data const **bitmap,
 	real_rectangle2d const **clip)
 {
-	long bitmap_group_index = hud_globals->waypoint.arrow_bitmap.index;
+	int32_t bitmap_group_index = hud_globals->waypoint.arrow_bitmap.index;
 
 	while (nav_index >= 0 && nav_index < hud_globals->waypoint.arrows.count)
 	{
@@ -852,8 +852,8 @@ void hud_render_nav_point(
 	boolean in_view_only,
 	char const *fallback_name)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct hud_waypoint_arrow *arrow;
 	real_point3d view_point;
 	real distance;
@@ -878,7 +878,7 @@ void hud_render_nav_point(
 	view_point = *position;
 
 	{
-		long unit_index = local_player_get_player_index(local_player_index)==NONE ?
+		int32_t unit_index = local_player_get_player_index(local_player_index)==NONE ?
 			NONE :
 			player_get(local_player_get_player_index(local_player_index))->unit_index;
 		real_point3d cam_pos;
@@ -981,7 +981,7 @@ void hud_render_nav_point(
 	HALO2({ extern short h2_hud_nav_point_arrow(char const *); extern int h2_hud_nav_point_draw(short, short, short, real, real, real, real); short h2_arrow = h2_hud_nav_point_arrow(arrow->name); if (h2_arrow != NONE) { h2_hud_nav_point_draw(local_player_index, h2_arrow, waypoint_type, screen_position.x, screen_position.y, waypoint_type==_waypoint_off_screen ? edge_theta : 0.0f, distance); return; } /* port: a Halo 2 level's multiplayer goal as Halo 2's waypoint arrow of its kind, no distance (h2_hud.c) */ })
 
 	{
-		long bitmap_group_index = hud_globals->waypoint.arrow_bitmap.index;
+		int32_t bitmap_group_index = hud_globals->waypoint.arrow_bitmap.index;
 		struct bitmap_data const *bitmap = NULL;
 		real_rectangle2d const *clip = NULL;
 
@@ -1026,8 +1026,8 @@ void hud_render_nav_point(
 			hud_bitmap_group_scale's above, an MCC map's too: MCC's stock
 			arrows are twice the Xbox's with the 0.5 HUD scale. Its MCC scale
 			on top of that drew them at a quarter of their size) */
-			point.x = (short)(long)screen_position.x;
-			point.y = (short)(long)screen_position.y;
+			point.x = (short)(int32_t)screen_position.x;
+			point.y = (short)(int32_t)screen_position.y;
 			alpha = (byte)PIN(fast_ftol_C(arrow->opacity)*255, 0, 255);
 			pixel32_to_real_rgb_color(arrow->color, &rgb_temp);
 			fade = 1.0f-arrow->fade;
@@ -1069,11 +1069,11 @@ void hud_render_nav_point(
 
 				bitmap_extent =
 					((clip->x1-clip->x0)*(real)bitmap->width)*0.5f;
-				numbers.placement.offset.x = (short)(long)(
+				numbers.placement.offset.x = (short)(int32_t)(
 					bitmap_extent*arrow_scale*0.33000001f + (real)point.x);
 				bitmap_extent =
 					((clip->y1-clip->y0)*(real)bitmap->height)*0.5f;
-				numbers.placement.offset.y = (short)(long)(
+				numbers.placement.offset.y = (short)(int32_t)(
 					bitmap_extent*arrow_scale*0.66000003f + (real)point.y);
 				numbers.placement.offset.x -= render.camera.window_bounds.x0;
 				numbers.placement.offset.x += render.camera.viewport_bounds.x0;
@@ -1204,7 +1204,7 @@ void hud_render_nav_points(
 			and NONE is not one of the arrow's sequences. */
 			if (nav_point->screen_type==NONE)
 			{
-				long unit_index = local_player_get_player_index(local_player_index)==NONE ?
+				int32_t unit_index = local_player_get_player_index(local_player_index)==NONE ?
 					NONE :
 					player_get(local_player_get_player_index(local_player_index))->unit_index;
 
@@ -1248,10 +1248,10 @@ void hud_render_nav_points(
 static void hud_update_nav_point_local_player(
 	short local_player_index)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct hud_nav_point_player_datum *datum;
-	long unit_index;
+	int32_t unit_index;
 	short nav_point_index;
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
@@ -1275,7 +1275,7 @@ static void hud_update_nav_point_local_player(
 
 		if (unit_index!=NONE)
 		{
-			long reference_object_index = NONE;
+			int32_t reference_object_index = NONE;
 			real_point3d head_position;
 			real_point3d position;
 

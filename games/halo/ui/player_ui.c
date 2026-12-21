@@ -184,7 +184,7 @@ enum
 struct player_ui_local_player
 {
 	struct player_profile profile;
-	long active_profile_index;
+	int32_t active_profile_index;
 	boolean prejoined_multiplayer;
 };
 
@@ -207,7 +207,7 @@ struct player_ui_globals
 	short single_player_controller[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	struct game_variant multiplayer_variant;
 	boolean multiplayer_variant_specified;
-	long edit_profile_index;
+	int32_t edit_profile_index;
 	struct player_ui_edit_profile edit_profile;
 	boolean initialized;
 };
@@ -230,7 +230,7 @@ static void clear_profile_edit_data(
 
 /* ---------- globals */
 
-static long player1_last_used_profile_index = NONE;
+static int32_t player1_last_used_profile_index = NONE;
 struct player_ui_globals player_ui_globals = { 0 };
 /* port: the PC options (game_engine.h) of the gametype being edited, as
 edit_profile's variant, and of the multiplayer gametype */
@@ -280,7 +280,7 @@ void player_ui_dispose(
 void player_ui_initialize(
 	void)
 {
-	long local_player_index;
+	int32_t local_player_index;
 
 	csmemset(&player_ui_globals, 0, sizeof(player_ui_globals));
 	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
@@ -295,7 +295,7 @@ void player_ui_initialize(
 void player_ui_clear_multiplayer_joins(
 	void)
 {
-	long local_player_index;
+	int32_t local_player_index;
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
 	{
@@ -354,10 +354,10 @@ void player_ui_clear_multiplayer_variant(
 	return;
 }
 
-long player_ui_get_active_player_profile_index(
+int32_t player_ui_get_active_player_profile_index(
 	short local_player_index)
 {
-	long result;
+	int32_t result;
 
 	if (local_player_index >= 0 && local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
 		result = player_ui_globals.local_players[local_player_index].active_profile_index;
@@ -581,7 +581,7 @@ void player_ui_get_active_player_profile(
 void player_ui_activate_all_solo_levels(
 	void)
 {
-	long level_index;
+	int32_t level_index;
 
 	level_index = 0;
 	do
@@ -636,10 +636,10 @@ none */
 boolean player_ui_reset_campaign_progress(
 	boolean reset,
 	wchar_t *name,
-	long name_length)
+	int32_t name_length)
 {
 	struct player_profile profile;
-	long profile_index = player_ui_globals.local_players[0].active_profile_index;
+	int32_t profile_index = player_ui_globals.local_players[0].active_profile_index;
 	boolean active = profile_index != NONE;
 
 	if (active)
@@ -743,7 +743,7 @@ void player_ui_set_single_player_local_player_controller(
 	return;
 }
 
-long player_ui_get_player1_last_used_profile_index(
+int32_t player_ui_get_player1_last_used_profile_index(
 	void)
 {
 	if (!player1_profile_path[0] &&
@@ -806,7 +806,7 @@ boolean player_ui_edit_profile_is_default_profile(
 	result = FALSE;
 	if (player_ui_globals.edit_profile_index != NONE)
 	{
-		long type = saved_game_file_get_type(player_ui_globals.edit_profile_index);
+		int32_t type = saved_game_file_get_type(player_ui_globals.edit_profile_index);
 
 		if (type>=0 && type<=_saved_game_file_type_game_variant)
 			result = TEST_FLAG(player_ui_globals.edit_profile_index, _saved_game_file_index_read_only_bit);
@@ -842,9 +842,9 @@ void player_ui_remember_player1_profile(
 }
 
 void player_ui_begin_editing_profile(
-	long profile_index)
+	int32_t profile_index)
 {
-	long type;
+	int32_t type;
 
 	player_ui_globals.edit_profile_index = NONE;
 	/* A replacement native editor no longer belongs to MCC's pause UI. */
@@ -867,7 +867,7 @@ void player_ui_begin_editing_profile(
 			}
 			else
 			{
-				error(_error_silent, "failed to retrieve player profile #%08lX for editing", profile_index);
+				error(_error_silent, "failed to retrieve player profile #%08X for editing", profile_index);
 				return;
 			}
 			break;
@@ -890,13 +890,13 @@ void player_ui_begin_editing_profile(
 			}
 			else
 			{
-				error(_error_silent, "failed to retrieve playlist profile #%08lX for editing", profile_index);
+				error(_error_silent, "failed to retrieve playlist profile #%08X for editing", profile_index);
 				return;
 			}
 			break;
 
 		default:
-			error(_error_silent, "invalid profile index (#%08lX)", profile_index);
+			error(_error_silent, "invalid profile index (#%08X)", profile_index);
 			return;
 	}
 
@@ -963,7 +963,7 @@ boolean player_ui_save_profile(
 					player_ui_globals.edit_profile.original.variant.human_readable_game_description,
 					NUMBEROF(player_ui_globals.edit_profile.current.variant.human_readable_game_description)))
 				{
-					long new_profile_index;
+					int32_t new_profile_index;
 
 					SET_FLAG(
 						player_ui_globals.edit_profile.current.variant.flags,
@@ -1057,7 +1057,7 @@ boolean player_ui_edit_profile_name_is_dirty(
 	result = FALSE;
 	if (player_ui_globals.edit_profile_index != NONE)
 	{
-		long type = saved_game_file_get_type(player_ui_globals.edit_profile_index);
+		int32_t type = saved_game_file_get_type(player_ui_globals.edit_profile_index);
 
 		switch (type)
 		{
@@ -1102,7 +1102,7 @@ boolean player_ui_prompt_user_to_rename_edit_profile(
 	result = FALSE;
 	if (player_ui_globals.edit_profile_index != NONE)
 	{
-		long type = saved_game_file_get_type(player_ui_globals.edit_profile_index);
+		int32_t type = saved_game_file_get_type(player_ui_globals.edit_profile_index);
 
 		switch (type)
 		{
@@ -1168,8 +1168,8 @@ static void set_local_player_controls_from_player_profile(
 		180.0f, 200.0f, 220.0f, 240.0f, 260.0f
 	};
 	struct player_profile_controller_settings *controls;
-	long look_sensitivity;
-	long yaw_index;
+	int32_t look_sensitivity;
+	int32_t yaw_index;
 	short pitch_index;
 	short controller_index;
 
@@ -1352,7 +1352,7 @@ static void set_local_player_controls_from_player_profile(
 
 void player_ui_set_active_player_profile(
 	short local_player_index,
-	long profile_index,
+	int32_t profile_index,
 	struct player_profile *profile)
 {
 	match_assert(
@@ -1374,7 +1374,7 @@ void player_ui_set_active_player_profile(
 void player0_look_invert_pitch(
 	boolean invert)
 {
-	long string_list_index;
+	int32_t string_list_index;
 	wchar_t const *message;
 
 	player_ui_globals.local_players[0].profile.controller_settings.invert_look = invert;
@@ -1487,7 +1487,7 @@ left that one's index naming the next file, often the next profile made,
 which the profile in use was then saved over (taking its name, while its
 folder kept the new profile's name, which then read as in use). */
 void player_ui_saved_game_file_removed(
-	long removed_index)
+	int32_t removed_index)
 {
 	short local_player_index;
 
@@ -1521,7 +1521,7 @@ static void clear_profile_edit_data(
 
 /* port: the profile being edited, for chester's MCC Settings screens
 (port/linux/game/mcc_ui.c) */
-long player_ui_get_edit_profile_index(
+int32_t player_ui_get_edit_profile_index(
 	void)
 {
 	return player_ui_globals.edit_profile_index;

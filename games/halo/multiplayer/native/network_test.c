@@ -192,22 +192,22 @@ network_test_update, which does nothing there */
 #include <stdlib.h>
 
 /* players.c's (not in players.h) */
-boolean player_handle_powerup(long player_index, short powerup_type, short duration);
+boolean player_handle_powerup(int32_t player_index, short powerup_type, short duration);
 #include <string.h>
 
 /* the platform layer's (port/linux/src/port_config.c) */
 const char *config_string(char const *name);
 double config_real(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 int config_boolean(char const *name);
 void platform_log(char const *format, ...);
 /* damage.c's */
-void damage_kill_object_for_player(long object_index, long player_index);
+void damage_kill_object_for_player(int32_t object_index, int32_t player_index);
 /* network_distributed.c's */
-void network_distributed_statistics(long *sent, long *received, long *corrections);
-void network_distributed_item_statistics(long *creates, long *deletes, long *failures, long *removed);
-void network_damage_statistics(long *sent_reports, long *dealt_reports, long *rejected_reports, long *replayed_events);
-long network_damage_line_of_sight_refusals(void);
+void network_distributed_statistics(int32_t *sent, int32_t *received, int32_t *corrections);
+void network_distributed_item_statistics(int32_t *creates, int32_t *deletes, int32_t *failures, int32_t *removed);
+void network_damage_statistics(int32_t *sent_reports, int32_t *dealt_reports, int32_t *rejected_reports, int32_t *replayed_events);
+int32_t network_damage_line_of_sight_refusals(void);
 /* xinput_sdl.c's */
 void test_input_hold_action(int hold);
 void test_input_hold_melee(int hold);
@@ -280,8 +280,8 @@ static struct
 	real split_leave_seconds;
 	boolean split_rejoin;
 	boolean split_first;
-	long split_leave_time;
-	long split_rejoin_time;
+	int32_t split_leave_time;
+	int32_t split_rejoin_time;
 	short split_left;
 	boolean split_out[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	/* a game has run (a held start is asked again only before the first) */
@@ -302,11 +302,11 @@ static struct
 	char shoot_weapon[64];
 	struct
 	{
-		long player_index;
-		long target_index;
-		long damage_index;
-		long land_time;
-		long fired_host_time;
+		int32_t player_index;
+		int32_t target_index;
+		int32_t damage_index;
+		int32_t land_time;
+		int32_t fired_host_time;
 	} shots_in_flight[16];
 	real vehicle_time;
 	/* debug.network_test_enemy_entry, _rule; and the vehicle the first
@@ -314,14 +314,14 @@ static struct
 	real enemy_entry_time;
 	boolean enemy_entry_rule;
 	boolean enemy_entry_rule_set;
-	long enemy_entry_vehicle;
-	long enemy_entry_stood_at;
+	int32_t enemy_entry_vehicle;
+	int32_t enemy_entry_stood_at;
 	real pickup_time;
 	/* debug.network_test_pickup_every, debug.network_test_items; and the
 	game time the host's item spawns were logged at */
 	real pickup_every;
 	real items_interval;
-	long spawns_logged_time;
+	int32_t spawns_logged_time;
 	real bomb_interval;
 	boolean bomb_in_goal;
 	boolean bomb_throw;
@@ -348,12 +348,12 @@ static struct
 	boolean elevator_structure_bsp_set;
 	boolean elevator_riders_placed;
 	boolean elevators_listed;
-	long elevator_logged_tick;
-	long elevator_ticked;
-	long elevator_sent_tick;
-	long elevator_ready_tick;
-	long elevator_start_tick;
-	long elevator_settle_tick;
+	int32_t elevator_logged_tick;
+	int32_t elevator_ticked;
+	int32_t elevator_sent_tick;
+	int32_t elevator_ready_tick;
+	int32_t elevator_start_tick;
+	int32_t elevator_settle_tick;
 	real melee_interval;
 	real team_change_interval;
 	/* debug.network_test_pause: the pause menu opened then, once */
@@ -364,10 +364,10 @@ static struct
 	real moderate_time;
 	boolean moderated;
 	char pickup_weapon[64];
-	long score_to_win;
-	long logged_time;
+	int32_t score_to_win;
+	int32_t logged_time;
 	/* download: the host's checksum, and the download started */
-	unsigned long download_version;
+	uint32_t download_version;
 	boolean download_started;
 	/* browse:join: the first listed game joined (browse_joined: once) */
 	boolean browse_join;
@@ -622,7 +622,7 @@ static void network_test_read_settings(
 	network_test.moderate_time = (real)config_real("debug.network_test_moderate_time");
 	snprintf(network_test.pickup_weapon, sizeof(network_test.pickup_weapon), "%s",
 		config_string("debug.network_test_pickup_weapon"));
-	network_test.score_to_win = (long)config_integer("debug.network_test_score");
+	network_test.score_to_win = (int32_t)config_integer("debug.network_test_score");
 	snprintf(network_test.lobby_map, sizeof(network_test.lobby_map), "%s", config_string("debug.network_test_lobby_map"));
 	if (network_test.mode != _network_test_off)
 		platform_log("network test: %s", setting);
@@ -704,7 +704,7 @@ static void network_test_log_players(
 		data_iterator_new(&iterator, player_data);
 		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 			char name[13];
 			short index;
 
@@ -717,7 +717,7 @@ static void network_test_log_players(
 			for (index = 0; index < 12 && player->name[index]; index++)
 				name[index] = player->name[index] >= 32 && player->name[index] < 127 ? (char)player->name[index] : '?';
 			name[index] = 0;
-			platform_log("network test: player %ld is named %s", absolute_index, name);
+			platform_log("network test: player %d is named %s", absolute_index, name);
 		}
 	}
 	data_iterator_new(&iterator, player_data);
@@ -733,8 +733,8 @@ static void network_test_log_players(
 			struct object_datum *placed = object->object.parent_object_index != NONE ?
 				object_get(object->object.parent_object_index) : object;
 
-			network_test_append(line, (int)sizeof(line), &length, " player %ld: (%.3f %.3f %.3f) h%.2f/%.2f%s%s g%d/%d",
-				(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), placed->object.position.x,
+			network_test_append(line, (int)sizeof(line), &length, " player %d: (%.3f %.3f %.3f) h%.2f/%.2f%s%s g%d/%d",
+				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), placed->object.position.x,
 				placed->object.position.y, placed->object.position.z, object->object.body_vitality,
 				object->object.shield_vitality, placed != object ? " riding" : "",
 				TEST_FLAG(unit->unit.flags, _unit_active_camouflaged_bit) ? " camo" : "",
@@ -762,35 +762,35 @@ static void network_test_log_players(
 				sqrt(unit->unit.throttle.i * unit->unit.throttle.i + unit->unit.throttle.j * unit->unit.throttle.j));
 			for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 			{
-				long weapon_index = unit->unit.weapon_object_indices[slot];
+				int32_t weapon_index = unit->unit.weapon_object_indices[slot];
 
 				if (weapon_index != NONE)
 				{
 					struct weapon_datum *weapon = weapon_get(weapon_index);
 
-					network_test_append(line, (int)sizeof(line), &length, " %lx:%d",
-						(unsigned long)weapon->definition_index & 0xFFFF, weapon->weapon.magazines[0].rounds_total +
+					network_test_append(line, (int)sizeof(line), &length, " %x:%d",
+						(uint32_t)weapon->definition_index & 0xFFFF, weapon->weapon.magazines[0].rounds_total +
 						weapon->weapon.magazines[0].rounds_loaded);
 				}
 			}
 		}
 		else
 		{
-			network_test_append(line, (int)sizeof(line), &length, " player %ld: dead",
-				(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index));
+			network_test_append(line, (int)sizeof(line), &length, " player %d: dead",
+				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index));
 		}
 		/* the game type's score and the kills and deaths */
-		network_test_append(line, (int)sizeof(line), &length, " s%ld k%d d%d f%d t%ld m%d",
+		network_test_append(line, (int)sizeof(line), &length, " s%d k%d d%d f%d t%d m%d",
 			game_engine && game_engine->get_player_score ?
 				game_engine->get_player_score(iterator.datum_index, _get_score_individual) : -1L,
-			player->statistics.kills[0], player->statistics.deaths, player->statistics.friendly_fire_kills, (long)player->team_index,
+			player->statistics.kills[0], player->statistics.deaths, player->statistics.friendly_fire_kills, (int32_t)player->team_index,
 			(int)player->network_player_data.machine_index);
 	}
 	{
-		long sent, received, corrections;
+		int32_t sent, received, corrections;
 
 		struct object_iterator objects;
-		long ground_items = 0;
+		int32_t ground_items = 0;
 
 		object_iterator_new(&objects, _object_mask_weapon | _object_mask_equipment, 0);
 		while (object_iterator_next(&objects))
@@ -805,27 +805,27 @@ static void network_test_log_players(
 			}
 		}
 		network_distributed_statistics(&sent, &received, &corrections);
-		long creates, deletes, failures, removed;
+		int32_t creates, deletes, failures, removed;
 
-		long sent_reports, dealt_reports, rejected_reports, replayed_events;
+		int32_t sent_reports, dealt_reports, rejected_reports, replayed_events;
 
 		network_distributed_item_statistics(&creates, &deletes, &failures, &removed);
 		network_damage_statistics(&sent_reports, &dealt_reports, &rejected_reports, &replayed_events);
 		/* this machine's player and where its camera is (a player that never
 		spawns leaves it where it began) */
-		long local_player_index = local_player_get_player_index(0);
+		int32_t local_player_index = local_player_get_player_index(0);
 		struct observer_result const *camera = observer_get_camera(0);
 
-		platform_log("network test: tick %ld%s | items %ld (+%ld -%ld !%ld x%ld) | %s to %ld | sent %ld received %ld corrected %ld"
-			" | hits %ld dealt %ld rejected %ld replayed %ld | local %ld camera (%.1f %.1f %.1f) respawn %ld | sight %ld",
+		platform_log("network test: tick %d%s | items %d (+%d -%d !%d x%d) | %s to %d | sent %d received %d corrected %d"
+			" | hits %d dealt %d rejected %d replayed %d | local %d camera (%.1f %.1f %.1f) respawn %d | sight %d",
 			game_time_get(), line, ground_items, creates, deletes, failures, removed,
 			game_engine_can_score() ? "playing" : "game over",
-			game_engine_running() ? (long)game_engine_get_variant()->universal_variant.score_to_win : 0L,
+			game_engine_running() ? (int32_t)game_engine_get_variant()->universal_variant.score_to_win : 0L,
 			sent, received, corrections,
 			sent_reports, dealt_reports, rejected_reports, replayed_events,
-			local_player_index == NONE ? -1L : (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(local_player_index),
+			local_player_index == NONE ? -1L : (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(local_player_index),
 			camera ? camera->position.x : 0.0f, camera ? camera->position.y : 0.0f, camera ? camera->position.z : 0.0f,
-			local_player_index == NONE ? 0L : (long)player_get(local_player_index)->respawn_timer,
+			local_player_index == NONE ? 0L : (int32_t)player_get(local_player_index)->respawn_timer,
 			network_damage_line_of_sight_refusals());
 	}
 }
@@ -847,7 +847,7 @@ static real network_test_projectile_flight_ticks(
 	real timer_delta = lower > 0.0f && initial > 0.0f ? lower / initial : 0.0f;
 	real speed = initial;
 	real covered = 0.0f;
-	long tick;
+	int32_t tick;
 
 	for (tick = 0; tick < 10 * TICKS_PER_SECOND; tick++)
 	{
@@ -881,7 +881,7 @@ static void network_test_land_shots(
 
 	for (shot = 0; shot < NUMBEROF(network_test.shots_in_flight); shot++)
 	{
-		long player_index = network_test.shots_in_flight[shot].player_index;
+		int32_t player_index = network_test.shots_in_flight[shot].player_index;
 		struct player_datum *player;
 		struct object_datum *target_object;
 		struct damage_data damage;
@@ -896,7 +896,7 @@ static void network_test_land_shots(
 		if (!player || player->unit_index == NONE || !target_object ||
 			TEST_FLAG(target_object->object.damage_flags, _object_dead_bit))
 		{
-			platform_log("network test: the shot fired at host tick %ld is lost",
+			platform_log("network test: the shot fired at host tick %d is lost",
 				network_test.shots_in_flight[shot].fired_host_time);
 			continue;
 		}
@@ -914,7 +914,7 @@ static void network_test_land_shots(
 		damage.scale = 1.0f;
 		scenario_location_from_point(&damage.location, &damage.epicenter);
 		object_cause_damage(&damage, network_test.shots_in_flight[shot].target_index, NONE, NONE, NONE, NULL);
-		platform_log("network test: the shot fired at host tick %ld lands (host tick %ld)",
+		platform_log("network test: the shot fired at host tick %d lands (host tick %d)",
 			network_test.shots_in_flight[shot].fired_host_time, distributed_latest_host_time());
 	}
 }
@@ -935,10 +935,10 @@ static void network_test_shoot(
 		struct player_datum *target = NULL;
 		struct player_datum *candidate;
 		struct unit_datum *unit;
-		long weapon_index;
+		int32_t weapon_index;
 		struct weapon_definition *weapon;
 		struct weapon_trigger_definition *trigger;
-		long damage_index = NONE;
+		int32_t damage_index = NONE;
 		real reach = 0.0f;
 		boolean melee;
 		struct damage_data damage;
@@ -946,7 +946,7 @@ static void network_test_shoot(
 		real_vector3d direction;
 		boolean in_sight;
 		boolean walled;
-		long trigger_projectile_index = NONE;
+		int32_t trigger_projectile_index = NONE;
 
 		if (player->local_player_index == NONE || player->unit_index == NONE)
 			continue;
@@ -974,7 +974,7 @@ static void network_test_shoot(
 
 			for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 			{
-				long carried_index = unit->unit.weapon_object_indices[slot];
+				int32_t carried_index = unit->unit.weapon_object_indices[slot];
 
 				if (carried_index != NONE &&
 					strstr(tag_get_name(object_get(carried_index)->definition_index), network_test.shoot_weapon))
@@ -984,7 +984,7 @@ static void network_test_shoot(
 				}
 			}
 		}
-		HALO2(if (!strcmp(network_test.shoot_weapon, "left")) { long dual_wield_left_weapon(long unit_index); weapon_index = dual_wield_left_weapon(player->unit_index); }) /* port (Halo 2 mode, debug.network_test_shoot_weapon "left"): the weapon in the left hand, or no shot */
+		HALO2(if (!strcmp(network_test.shoot_weapon, "left")) { int32_t dual_wield_left_weapon(int32_t unit_index); weapon_index = dual_wield_left_weapon(player->unit_index); }) /* port (Halo 2 mode, debug.network_test_shoot_weapon "left"): the weapon in the left hand, or no shot */
 		if (weapon_index == NONE)
 			continue;
 		weapon = weapon_definition_get(object_get(weapon_index)->definition_index);
@@ -1069,7 +1069,7 @@ static void network_test_shoot(
 			real across_i;
 			real across_j;
 			real length;
-			unsigned long flags = FLAG(_collision_test_front_facing_surfaces_bit) |
+			uint32_t flags = FLAG(_collision_test_front_facing_surfaces_bit) |
 				FLAG(_collision_test_ignore_two_sided_surfaces_bit) | FLAG(_collision_test_ignore_invisible_surfaces_bit) |
 				FLAG(_collision_test_ignore_breakable_surfaces_bit) | FLAG(_collision_test_structure_bit) |
 				FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit);
@@ -1121,13 +1121,13 @@ static void network_test_shoot(
 			network_test.shots_in_flight[shot].player_index = iterator.datum_index;
 			network_test.shots_in_flight[shot].target_index = target->unit_index;
 			network_test.shots_in_flight[shot].damage_index = damage_index;
-			network_test.shots_in_flight[shot].land_time = game_time_get() + (long)ceil(ticks);
+			network_test.shots_in_flight[shot].land_time = game_time_get() + (int32_t)ceil(ticks);
 			network_test.shots_in_flight[shot].fired_host_time = distributed_latest_host_time();
-			platform_log("network test: player %ld fires at player %ld%s%s (host tick %ld), landing in %ld ticks",
-				(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index),
-				(long)(target - (struct player_datum *)xbox_pointer(player_data->data)),
+			platform_log("network test: player %d fires at player %d%s%s (host tick %d), landing in %d ticks",
+				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index),
+				(int32_t)(target - (struct player_datum *)xbox_pointer(player_data->data)),
 				in_sight ? "" : " through a wall", walled ? " (hidden)" : "", distributed_latest_host_time(),
-				(long)ceil(ticks));
+				(int32_t)ceil(ticks));
 			continue;
 		}
 		damage_data_new(&damage, damage_index);
@@ -1143,9 +1143,9 @@ static void network_test_shoot(
 		damage.direction = direction;
 		damage.scale = 1.0f;
 		scenario_location_from_point(&damage.location, &damage.epicenter);
-		HALO2(if (!__extension__ ({ struct damage_data; boolean h2_medals_test_head_shot(struct damage_data *, long); h2_medals_test_head_shot(&damage, target->unit_index); }))) object_cause_damage(&damage, target->unit_index, NONE, NONE, NONE, NULL);
-		platform_log("network test: player %ld shoots player %ld%s%s (host tick %ld)",
-			(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (long)(target - (struct player_datum *)xbox_pointer(player_data->data)),
+		HALO2(if (!__extension__ ({ struct damage_data; boolean h2_medals_test_head_shot(struct damage_data *, int32_t); h2_medals_test_head_shot(&damage, target->unit_index); }))) object_cause_damage(&damage, target->unit_index, NONE, NONE, NONE, NULL);
+		platform_log("network test: player %d shoots player %d%s%s (host tick %d)",
+			(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (int32_t)(target - (struct player_datum *)xbox_pointer(player_data->data)),
 			in_sight ? "" : " through a wall", walled ? " (hidden)" : "", distributed_latest_host_time());
 	}
 }
@@ -1219,8 +1219,8 @@ static void network_test_gather(
 				continue;
 		}
 		object_set_position(player->unit_index, &position, NULL, NULL);
-		platform_log("network test: the host brings player %ld near the first",
-			(long)(player - (struct player_datum *)xbox_pointer(player_data->data)));
+		platform_log("network test: the host brings player %d near the first",
+			(int32_t)(player - (struct player_datum *)xbox_pointer(player_data->data)));
 	}
 }
 
@@ -1247,7 +1247,7 @@ static void network_test_vehicle(
 	}
 	{
 		struct object_iterator vehicles;
-		long nearest_index = NONE;
+		int32_t nearest_index = NONE;
 		real nearest_distance = 0.0f;
 		real_point3d const *position = &object_get(last->unit_index)->object.position;
 		short seat_index;
@@ -1279,7 +1279,7 @@ static void network_test_vehicle(
 			if (unit_seat_is_driver(nearest_index, seat_index) &&
 				unit_enter_seat(last->unit_index, nearest_index, seat_index))
 			{
-				platform_log("network test: the last player drives vehicle %lx (%s, seat %d %s)", nearest_index,
+				platform_log("network test: the last player drives vehicle %x (%s, seat %d %s)", nearest_index,
 					tag_get_name(object_get(nearest_index)->definition_index), (int)seat_index,
 					TAG_BLOCK_GET_ELEMENT(&unit_definition_get(object_get(nearest_index)->definition_index)->unit.seats, seat_index,
 						struct unit_seat)->label);
@@ -1292,14 +1292,14 @@ static void network_test_vehicle(
 		{
 			if (unit_enter_seat(last->unit_index, nearest_index, seat_index))
 			{
-				platform_log("network test: the last player drives vehicle %lx (%s, seat %d %s, not a driver's)", nearest_index,
+				platform_log("network test: the last player drives vehicle %x (%s, seat %d %s, not a driver's)", nearest_index,
 					tag_get_name(object_get(nearest_index)->definition_index), (int)seat_index,
 					TAG_BLOCK_GET_ELEMENT(&unit_definition_get(object_get(nearest_index)->definition_index)->unit.seats, seat_index,
 						struct unit_seat)->label);
 				return;
 			}
 		}
-		platform_log("network test: the last player cannot drive vehicle %lx", nearest_index);
+		platform_log("network test: the last player cannot drive vehicle %x", nearest_index);
 	}
 }
 
@@ -1324,11 +1324,11 @@ static void network_test_first_and_last(
 
 /* ... the vehicle nearest the first player no one rides, the same on every
 machine (the lowest index) */
-static long network_test_enemy_entry_find_vehicle(
+static int32_t network_test_enemy_entry_find_vehicle(
 	void)
 {
 	struct object_iterator vehicles;
-	long found = NONE;
+	int32_t found = NONE;
 
 	object_iterator_new(&vehicles, _object_mask_vehicle, 0);
 	while (object_iterator_next(&vehicles))
@@ -1351,7 +1351,7 @@ static void network_test_enemy_entry_drive(
 	void)
 {
 	struct player_datum *first, *last;
-	long vehicle_index = network_test_enemy_entry_find_vehicle();
+	int32_t vehicle_index = network_test_enemy_entry_find_vehicle();
 	short seat_index;
 
 	network_test_first_and_last(&first, &last);
@@ -1365,12 +1365,12 @@ static void network_test_enemy_entry_drive(
 	{
 		if (unit_seat_is_driver(vehicle_index, seat_index) && unit_enter_seat(first->unit_index, vehicle_index, seat_index))
 		{
-			platform_log("network test: enemy entry: the first player (team %ld) drives vehicle %lx; the last is of team %ld",
-				(long)first->team_index, vehicle_index, (long)last->team_index);
+			platform_log("network test: enemy entry: the first player (team %d) drives vehicle %x; the last is of team %d",
+				(int32_t)first->team_index, vehicle_index, (int32_t)last->team_index);
 			return;
 		}
 	}
-	platform_log("network test: enemy entry: the first player cannot drive vehicle %lx", vehicle_index);
+	platform_log("network test: enemy entry: the first player cannot drive vehicle %x", vehicle_index);
 }
 
 /* ... every machine stands the last player at the entrance of the first
@@ -1379,7 +1379,7 @@ static void network_test_enemy_entry_approach(
 	void)
 {
 	struct player_datum *first, *last;
-	long vehicle_index;
+	int32_t vehicle_index;
 	short seat_index;
 
 	network_test_first_and_last(&first, &last);
@@ -1402,7 +1402,7 @@ static void network_test_enemy_entry_approach(
 		seat_index++)
 	{
 		real_point3d entrance, seat;
-		long occupant = NONE;
+		int32_t occupant = NONE;
 
 		if (unit_seat_is_driver(vehicle_index, seat_index))
 			continue;
@@ -1410,7 +1410,7 @@ static void network_test_enemy_entry_approach(
 		if (occupant == NONE && unit_get_seat_entrance_point(last->unit_index, vehicle_index, seat_index, &entrance, &seat, NULL))
 		{
 			object_set_position(last->unit_index, &entrance, NULL, NULL);
-			platform_log("network test: enemy entry: the last player stands at seat %d (%s) of vehicle %lx (the rule %s, "
+			platform_log("network test: enemy entry: the last player stands at seat %d (%s) of vehicle %x (the rule %s, "
 				"the seat %s)", (int)seat_index,
 				TAG_BLOCK_GET_ELEMENT(&unit_definition_get(object_get(vehicle_index)->definition_index)->unit.seats, seat_index,
 					struct unit_seat)->label, vehicle_index,
@@ -1419,7 +1419,7 @@ static void network_test_enemy_entry_approach(
 			return;
 		}
 	}
-	platform_log("network test: enemy entry: vehicle %lx has no free seat", vehicle_index);
+	platform_log("network test: enemy entry: vehicle %x has no free seat", vehicle_index);
 }
 
 /* ... and logs where the last player is */
@@ -1427,7 +1427,7 @@ static void network_test_enemy_entry_result(
 	void)
 {
 	struct player_datum *first, *last;
-	long parent;
+	int32_t parent;
 
 	network_test_first_and_last(&first, &last);
 	if (!last || last->unit_index == NONE)
@@ -1463,7 +1463,7 @@ static void network_test_vehicle_approach(
 	struct player_datum *player;
 	struct player_datum *last = NULL;
 	struct object_iterator vehicles;
-	long nearest_index = NONE;
+	int32_t nearest_index = NONE;
 	real nearest_distance = 0.0f;
 
 	data_iterator_new(&iterator, player_data);
@@ -1500,7 +1500,7 @@ static void network_test_vehicle_approach(
 				unit_get_seat_entrance_point(last->unit_index, nearest_index, seat_index, &entrance, &seat, NULL))
 			{
 				object_set_position(last->unit_index, &entrance, NULL, NULL);
-				platform_log("network test: the last player stands at vehicle %lx's driver's entrance (%.2f %.2f %.2f)",
+				platform_log("network test: the last player stands at vehicle %x's driver's entrance (%.2f %.2f %.2f)",
 					nearest_index, entrance.x, entrance.y, entrance.z);
 				return;
 			}
@@ -1527,7 +1527,7 @@ static boolean network_test_last_player_carries(
 	unit = unit_get(last->unit_index);
 	for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[slot];
+		int32_t weapon_index = unit->unit.weapon_object_indices[slot];
 
 		if (weapon_index != NONE && strstr(tag_get_name(object_get(weapon_index)->definition_index), text))
 			return TRUE;
@@ -1555,7 +1555,7 @@ static void network_test_second_weapon(
 	{
 		struct object_datum *weapon = object_get(weapons.index);
 		struct unit_datum *unit = unit_get(last->unit_index);
-		long current_index = unit->unit.weapon_object_indices[0];
+		int32_t current_index = unit->unit.weapon_object_indices[0];
 
 		if (filter && filter[0] && !strstr(tag_get_name(weapon->definition_index), filter))
 			continue;
@@ -1563,7 +1563,7 @@ static void network_test_second_weapon(
 			(current_index == NONE || object_get(current_index)->definition_index != weapon->definition_index) &&
 			unit_add_weapon_to_inventory(last->unit_index, weapons.index, TRUE))
 		{
-			platform_log("network test: the last player takes a second weapon (%lx)", weapon->definition_index);
+			platform_log("network test: the last player takes a second weapon (%x)", weapon->definition_index);
 			/* (and camouflage, as a powerup gives) */
 			player_handle_powerup(DATUM_INDEX_NEW(last - (struct player_datum *)xbox_pointer(player_data->data), last->identifier),
 				_player_powerup_active_camouflage, 10 * TICKS_PER_SECOND);
@@ -1582,14 +1582,14 @@ static void network_test_log_items(
 	void)
 {
 	struct object_iterator iterator;
-	long time = game_time_get();
-	long count = 0;
+	int32_t time = game_time_get();
+	int32_t count = 0;
 
 	if (network_test.mode != _network_test_join &&
 		(network_test.spawns_logged_time == NONE || time < network_test.spawns_logged_time))
 	{
 		struct scenario *scenario = global_scenario_get();
-		long index;
+		int32_t index;
 
 		network_test.spawns_logged_time = time;
 		for (index = 0; index < scenario->netgame_equipment.count; index++)
@@ -1597,8 +1597,8 @@ static void network_test_log_items(
 			struct scenario_netgame_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_equipment,
 				index, struct scenario_netgame_equipment);
 
-			platform_log("network test: spawn %ld %lx %d,%d,%d,%d %d %.2f %.2f %.2f %d %s", index,
-				(unsigned long)equipment->flags, equipment->game_type[0], equipment->game_type[1],
+			platform_log("network test: spawn %d %x %d,%d,%d,%d %d %.2f %.2f %.2f %d %s", index,
+				(uint32_t)equipment->flags, equipment->game_type[0], equipment->game_type[1],
 				equipment->game_type[2], equipment->game_type[3], equipment->spawn_time,
 				(double)equipment->position.x, (double)equipment->position.y, (double)equipment->position.z,
 				game_engine ? (int)game_engine->type : -1,
@@ -1609,16 +1609,16 @@ static void network_test_log_items(
 	while (object_iterator_next(&iterator))
 	{
 		struct object_datum *object = object_get(iterator.index);
-		long parent = object->object.parent_object_index;
+		int32_t parent = object->object.parent_object_index;
 
-		platform_log("network test: item %ld %ld %.2f %.2f %.2f %ld %d %s", time,
-			(long)iterator.absolute_index, (double)object->object.position.x,
+		platform_log("network test: item %d %d %.2f %.2f %.2f %d %d %s", time,
+			(int32_t)iterator.absolute_index, (double)object->object.position.x,
 			(double)object->object.position.y, (double)object->object.position.z,
-			parent != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(parent) : -1L,
+			parent != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(parent) : -1L,
 			TEST_FLAG(object->object.flags, _object_at_rest_bit) ? 1 : 0, tag_get_name(object->definition_index));
 		count++;
 	}
-	platform_log("network test: items %ld %ld", time, count);
+	platform_log("network test: items %d %d", time, count);
 }
 
 /* both machines stand the last player on the first weapon lying about that
@@ -1631,7 +1631,7 @@ static void network_test_pickup(
 	struct player_datum *player;
 	struct player_datum *last = NULL;
 	struct object_iterator weapons;
-	long nearest_index = NONE;
+	int32_t nearest_index = NONE;
 	real nearest_distance = 0.0f;
 	struct unit_datum *unit;
 
@@ -1656,7 +1656,7 @@ static void network_test_pickup(
 		}
 		for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 		{
-			long carried_index = unit->unit.weapon_object_indices[slot];
+			int32_t carried_index = unit->unit.weapon_object_indices[slot];
 
 			carried |= carried_index != NONE && object_get(carried_index)->definition_index == weapon->definition_index;
 		}
@@ -1675,7 +1675,7 @@ static void network_test_pickup(
 
 		position.z += 0.1f;
 		object_set_position(last->unit_index, &position, NULL, NULL);
-		platform_log("network test: the last player stands on weapon %lx (%lx)", nearest_index,
+		platform_log("network test: the last player stands on weapon %x (%x)", nearest_index,
 			object_get(nearest_index)->definition_index);
 	}
 }
@@ -1691,7 +1691,7 @@ static void network_test_bomb(
 	struct data_iterator iterator;
 	struct player_datum *player;
 	struct player_datum *last = NULL;
-	long bomb_index = game_engine_bomb_weapon();
+	int32_t bomb_index = game_engine_bomb_weapon();
 	real_point3d position;
 
 	data_iterator_new(&iterator, player_data);
@@ -1709,8 +1709,8 @@ static void network_test_bomb(
 		}
 		position.z += 0.1f;
 		object_set_position(last->unit_index, &position, NULL, NULL);
-		platform_log("network test: bomb: the last player carries it into the goal of team %ld (weapon in hand: %s)",
-			(long)((last->team_index + 1) % 2),
+		platform_log("network test: bomb: the last player carries it into the goal of team %d (weapon in hand: %s)",
+			(int32_t)((last->team_index + 1) % 2),
 			unit_inventory_get_weapon(last->unit_index, unit_get(last->unit_index)->unit.current_weapon_index) == bomb_index ?
 				"the bomb" : "another");
 		return;
@@ -1727,7 +1727,7 @@ static void network_test_bomb(
 		game_engine_bomb_goal((last->team_index + 1) % 2, &position))
 	{
 		game_engine_flag_reset(bomb_index, &position);
-		platform_log("network test: bomb: the bomb lies in the goal of team %ld", (long)((last->team_index + 1) % 2));
+		platform_log("network test: bomb: the bomb lies in the goal of team %d", (int32_t)((last->team_index + 1) % 2));
 	}
 	position = object_get(bomb_index)->object.position;
 	position.z += 0.1f;
@@ -1743,8 +1743,8 @@ static void network_test_bomb_save(
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long goal_team = game_engine_bomb_planted_goal();
-	long bomb_index = game_engine_bomb_weapon();
+	int32_t goal_team = game_engine_bomb_planted_goal();
+	int32_t bomb_index = game_engine_bomb_weapon();
 	real_point3d position;
 
 	if (goal_team == NONE || bomb_index == NONE)
@@ -1757,7 +1757,7 @@ static void network_test_bomb_save(
 		position = object_get(bomb_index)->object.position;
 		position.z += 0.1f;
 		object_set_position(player->unit_index, &position, NULL, NULL);
-		platform_log("network test: bomb: a player of team %ld stands on the planted bomb", goal_team);
+		platform_log("network test: bomb: a player of team %d stands on the planted bomb", goal_team);
 		return;
 	}
 }
@@ -1825,8 +1825,8 @@ static short network_test_place_others(
 		position.y = y;
 		position.z = z;
 		object_set_position(player->unit_index, &position, NULL, NULL);
-		platform_log("network test: place: the host put player %ld at (%.2f %.2f %.2f)",
-			(long)iterator.absolute_index, x, y, z);
+		platform_log("network test: place: the host put player %d at (%.2f %.2f %.2f)",
+			(int32_t)iterator.absolute_index, x, y, z);
 		placed++;
 	}
 	return placed;
@@ -1846,7 +1846,7 @@ static void network_test_place(
 	a new unit -, to fight on in the same place for a score) */
 	if (network_test.placed)
 	{
-		static long units[64];
+		static int32_t units[64];
 		struct data_iterator iterator;
 		struct player_datum *player;
 		boolean again = FALSE;
@@ -1870,12 +1870,12 @@ static void network_test_place(
 	at = strchr(network_test.place, '@');
 	if (at)
 		seconds = (float)atof(at + 1);
-	if (game_time_get() < (long)(seconds * TICKS_PER_SECOND))
+	if (game_time_get() < (int32_t)(seconds * TICKS_PER_SECOND))
 		return;
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS && text; local_player_index++)
 	{
 		float x, y, z, yaw, pitch;
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player;
 		real_point3d position;
 		real_vector3d facing;
@@ -1928,14 +1928,14 @@ seconds. While it moves, and the second after, every machine logs each tick
 where the node is and each player's height over it, with the elevator its
 biped has (c: found this tick), a: airborne, s: a support surface. A rider
 that falls through shows as a height that drops below 0 and stays down. */
-static long network_test_elevator_find(
+static int32_t network_test_elevator_find(
 	short pick,
 	boolean list)
 {
 	struct object_iterator iterator;
 	struct machine_datum *machine;
 	short ordinal = 0;
-	long found = NONE;
+	int32_t found = NONE;
 
 	object_iterator_new(&iterator, _object_mask_machine, 0);
 	while ((machine = (struct machine_datum *)object_iterator_next(&iterator)) != NULL)
@@ -1969,9 +1969,9 @@ static long network_test_elevator_find(
 static void network_test_elevator(
 	void)
 {
-	long interval = MAX(TICKS_PER_SECOND * 5, (long)(network_test.elevator_interval * TICKS_PER_SECOND));
-	long now = game_time_get();
-	long elevator_index;
+	int32_t interval = MAX(TICKS_PER_SECOND * 5, (int32_t)(network_test.elevator_interval * TICKS_PER_SECOND));
+	int32_t now = game_time_get();
+	int32_t elevator_index;
 	struct machine_datum *machine;
 	struct machine_definition *definition;
 	real_point3d const *node;
@@ -2007,7 +2007,7 @@ static void network_test_elevator(
 					structure_bsp_index < global_scenario_get()->structure_bsp_references.count;
 					structure_bsp_index++)
 				{
-					long found;
+					int32_t found;
 
 					scenario_switch_structure_bsp(structure_bsp_index);
 					found = network_test_elevator_find(network_test.elevator_pick, FALSE);
@@ -2056,7 +2056,7 @@ static void network_test_elevator(
 
 		for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 		{
-			long player_index = local_player_get_player_index(local_player_index);
+			int32_t player_index = local_player_get_player_index(local_player_index);
 			struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 			real_point3d position;
 
@@ -2100,7 +2100,7 @@ static void network_test_elevator(
 				return;
 		}
 		network_test.elevator_start_tick = now;
-		platform_log("network test: elevator: every player is in, tick %ld", now);
+		platform_log("network test: elevator: every player is in, tick %d", now);
 	}
 
 	/* (the host: to its other end, each interval) */
@@ -2119,7 +2119,7 @@ static void network_test_elevator(
 			device_group_set_desired_value(machine->device.position_group_index, target) :
 			device_set_desired_position(elevator_index, target);
 
-		platform_log("network test: elevator: tick %ld sent to %.0f%s (power was %.2f)", now, target,
+		platform_log("network test: elevator: tick %d sent to %.0f%s (power was %.2f)", now, target,
 			sent ? "" : " (refused)", power);
 	}
 
@@ -2142,8 +2142,8 @@ static void network_test_elevator(
 
 			if (!biped)
 				continue;
-			network_test_append(line, (int)sizeof(line), &length, " p%ld %.3f/%+.3f e%d%s%s%s",
-				(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), biped->object.position.z,
+			network_test_append(line, (int)sizeof(line), &length, " p%d %.3f/%+.3f e%d%s%s%s",
+				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), biped->object.position.z,
 				biped->object.position.z - node->z,
 				biped->biped.elevator_object_index == NONE ? -1 :
 					(int)DATUM_INDEX_TO_ABSOLUTE_INDEX(biped->biped.elevator_object_index),
@@ -2151,7 +2151,7 @@ static void network_test_elevator(
 				TEST_FLAG(biped->biped.flags, _biped_airborne_bit) ? "a" : "",
 				biped->biped.support_surface_index != NONE ? "s" : "");
 		}
-		platform_log("network test: elevator: tick %ld position %.4f node %.3f%s", now, machine->device.position,
+		platform_log("network test: elevator: tick %d position %.4f node %.3f%s", now, machine->device.position,
 			node->z, line);
 	}
 }
@@ -2161,7 +2161,7 @@ then, for 20 seconds (as cheat_active_camouflage gives it) */
 static void network_test_camouflage(
 	void)
 {
-	long start = (long)(network_test.camouflage_time * TICKS_PER_SECOND);
+	int32_t start = (int32_t)(network_test.camouflage_time * TICKS_PER_SECOND);
 	struct data_iterator iterator;
 	struct player_datum *player;
 
@@ -2190,12 +2190,12 @@ player does */
 static void network_test_melee(
 	void)
 {
-	long interval = MAX(TICKS_PER_SECOND * 6, (long)(network_test.melee_interval * TICKS_PER_SECOND));
-	long phase = game_time_get() % interval;
+	int32_t interval = MAX(TICKS_PER_SECOND * 6, (int32_t)(network_test.melee_interval * TICKS_PER_SECOND));
+	int32_t phase = game_time_get() % interval;
 	boolean host_strikes = (game_time_get() / interval) % 2 == 0;
 	boolean window = phase >= 2 * TICKS_PER_SECOND && phase < 5 * TICKS_PER_SECOND;
 	boolean striking = window && host_strikes == (network_test.mode == _network_test_host);
-	long local_player_index = local_player_get_player_index(0);
+	int32_t local_player_index = local_player_get_player_index(0);
 	struct data_iterator iterator;
 	struct player_datum *player;
 	struct player_datum *first = NULL;
@@ -2242,9 +2242,9 @@ static void network_test_melee(
 			return;
 		}
 		if (!logged)
-			platform_log("network test: melee: player %ld strikes player %ld",
-				(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(local_player_index),
-				(long)(target - (struct player_datum *)xbox_pointer(player_data->data)));
+			platform_log("network test: melee: player %d strikes player %d",
+				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(local_player_index),
+				(int32_t)(target - (struct player_datum *)xbox_pointer(player_data->data)));
 		logged = TRUE;
 		test_input_hold_melee(TRUE);
 	}
@@ -2260,19 +2260,19 @@ static void network_test_melee(
 falling damage, killing at once), or with a level whose globals have none
 (a Halo 2 level made in memory), the first damage effect killing at once */
 static void network_test_kill(
-	long unit_index,
-	long player_index)
+	int32_t unit_index,
+	int32_t player_index)
 {
 	struct tag_iterator tags;
 	struct damage_data damage;
 	struct player_datum *player = player_get(player_index);
-	long damage_index;
+	int32_t damage_index;
 
-	void network_damage_host_kill_for_player(long object_index, long player_index);
-	void network_damage_host_deal_for_player(struct damage_data *damage, long object_index);
+	void network_damage_host_kill_for_player(int32_t object_index, int32_t player_index);
+	void network_damage_host_deal_for_player(struct damage_data *damage, int32_t object_index);
 
 	/* (a Halo 2 level's test of a stuck plasma grenade's kill: its damage, HALO_H2_TEST_STICK) */
-	HALO2({ long h2_medals_test_stick_damage(long); long stuck = h2_medals_test_stick_damage(unit_index); if (stuck != NONE) { damage_data_new(&damage, stuck); SET_FLAG(damage.flags, _damage_from_weapon_bit, TRUE); SET_FLAG(damage.flags, _damage_kill_instantly_bit, TRUE); object_get_origin(unit_index, &damage.origin); damage.epicenter = damage.origin; damage.owner_player_index = player_index; damage.owner_object_index = player->unit_index; damage.owner_team_index = (short)player->team_index; network_damage_host_deal_for_player(&damage, unit_index); return; } })
+	HALO2({ int32_t h2_medals_test_stick_damage(int32_t); int32_t stuck = h2_medals_test_stick_damage(unit_index); if (stuck != NONE) { damage_data_new(&damage, stuck); SET_FLAG(damage.flags, _damage_from_weapon_bit, TRUE); SET_FLAG(damage.flags, _damage_kill_instantly_bit, TRUE); object_get_origin(unit_index, &damage.origin); damage.epicenter = damage.origin; damage.owner_player_index = player_index; damage.owner_object_index = player->unit_index; damage.owner_team_index = (short)player->team_index; network_damage_host_deal_for_player(&damage, unit_index); return; } })
 	/* (the host deals a client's player's damage only as that client's report: this is dealt as one) */
 	network_damage_host_kill_for_player(unit_index, player_index);
 	if (TEST_FLAG(object_get(unit_index)->object.damage_flags, _object_dead_bit))
@@ -2349,8 +2349,8 @@ slow frame that jumps past one second still leaves or joins */
 static void network_test_split_update(
 	void)
 {
-	long interval = (long)(network_test.split_leave_seconds * TICKS_PER_SECOND);
-	long now = game_time_get();
+	int32_t interval = (int32_t)(network_test.split_leave_seconds * TICKS_PER_SECOND);
+	int32_t now = game_time_get();
 	short controller;
 
 	/* (a joining machine's players are all joined in its lobby) */
@@ -2453,7 +2453,7 @@ static boolean network_test_join_game(void)
 	static boolean asked;
 	char const *address = getenv("HALO_NETWORK_TEST_ADDRESS");
 	unsigned int bytes[4];
-	unsigned long ipv4;
+	uint32_t ipv4;
 
 	if (!address || !address[0] ||
 		sscanf(address, "%u.%u.%u.%u", &bytes[0], &bytes[1], &bytes[2], &bytes[3]) != 4 ||
@@ -2461,8 +2461,8 @@ static boolean network_test_join_game(void)
 	{
 		return network_game_client_join_first_available_game();
 	}
-	ipv4 = (unsigned long)bytes[0] << 24 | (unsigned long)bytes[1] << 16 | (unsigned long)bytes[2] << 8 |
-		(unsigned long)bytes[3];
+	ipv4 = (uint32_t)bytes[0] << 24 | (uint32_t)bytes[1] << 16 | (uint32_t)bytes[2] << 8 |
+		(uint32_t)bytes[3];
 	if (!asked)
 	{
 		asked = TRUE;
@@ -2490,7 +2490,7 @@ void network_test_update(
 			game_time_get() >= TICKS_PER_SECOND && !game_time_get_paused())
 		{
 			game_time_set_paused(TRUE);
-			platform_log("network test: renderer regression menu paused at tick %ld", game_time_get());
+			platform_log("network test: renderer regression menu paused at tick %d", game_time_get());
 		}
 		return;
 	}
@@ -2546,7 +2546,7 @@ void network_test_update(
 			char path[256], map_name[80];
 
 			snprintf(map_name, sizeof(map_name), "%s@ce", network_test.map_name);
-			platform_log("network test: find %s: %s (version %08lx)", network_test.map_name,
+			platform_log("network test: find %s: %s (version %08x)", network_test.map_name,
 				map_family_find(_map_family_custom_edition, network_test.map_name, path, sizeof(path)) ? path : "no",
 				cache_files_map_version(map_name));
 			exit(0);
@@ -2570,7 +2570,7 @@ void network_test_update(
 			}
 			/* (each game's ping, every 5 seconds: its name and number only) */
 			else if (network_test.download_started && browser_screen_active() &&
-				(long)(network_test.menu_seconds / 5.0f) != (long)((network_test.menu_seconds - seconds) / 5.0f))
+				(int32_t)(network_test.menu_seconds / 5.0f) != (int32_t)((network_test.menu_seconds - seconds) / 5.0f))
 			{
 				static char const *const states[] = { "answered", "waiting", "offline", "none", "off" };
 				static struct browser_game games[BROWSER_MAXIMUM_GAMES];
@@ -2594,8 +2594,8 @@ void network_test_update(
 						games[index].locked ? ", password" : "");
 				}
 				{
-					boolean browser_screen_debug_game(long index, char *text, long size);
-					void browser_screen_debug_join(long index);
+					boolean browser_screen_debug_game(int32_t index, char *text, int32_t size);
+					void browser_screen_debug_join(int32_t index);
 					char line[384];
 
 					/* (as the screen shows each: its map's name and tag, and
@@ -2623,7 +2623,7 @@ void network_test_update(
 			network_test.menu_seconds += seconds;
 			if (network_test.menu_seconds > 3.0f)
 			{
-				void browser_screen_map_missing(char const *file, unsigned long version);
+				void browser_screen_map_missing(char const *file, uint32_t version);
 				boolean browser_screen_open_map_offer(void);
 
 				network_test.download_started = TRUE;
@@ -2658,7 +2658,7 @@ void network_test_update(
 	/* (a client's game left, as LEAVE GAME does) */
 	if (network_test.leave_seconds > 0.0f && !network_test.left && game_in_progress() && !main_menu_loaded &&
 		game_connection() == _game_connection_network_client &&
-		game_time_get() > (long)(network_test.leave_seconds * TICKS_PER_SECOND))
+		game_time_get() > (int32_t)(network_test.leave_seconds * TICKS_PER_SECOND))
 	{
 		void network_game_client_local_player_quit(short controller_index);
 
@@ -2692,29 +2692,29 @@ void network_test_update(
 			network_test_second_weapon(network_test.shoot_weapon);
 		}
 		if (network_test.shoot_interval > 0.0f &&
-			game_time_get() % MAX(1, (long)(network_test.shoot_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
+			game_time_get() % MAX(1, (int32_t)(network_test.shoot_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
 		{
 			network_test_shoot();
 		}
 		/* (the host brings the players near a second before they shoot;
 		not the last while the vehicle test has it) */
 		if ((network_test.mode == _network_test_host HALO2(|| (network_test.mode == _network_test_watch && getenv("HALO_NETWORK_TEST_GATHER")))) && network_test.shoot_interval > 0.0f && /* port (HALO_NETWORK_TEST_GATHER=1: a watching dedicated server gathers them too, tools/h2_loopback_match.py) */
-			(game_time_get() + TICKS_PER_SECOND) % MAX(1, (long)(network_test.shoot_interval * TICKS_PER_SECOND)) <
+			(game_time_get() + TICKS_PER_SECOND) % MAX(1, (int32_t)(network_test.shoot_interval * TICKS_PER_SECOND)) <
 				TICKS_PER_SECOND)
 		{
-			long vehicle_time = (long)(network_test.vehicle_time * TICKS_PER_SECOND);
+			int32_t vehicle_time = (int32_t)(network_test.vehicle_time * TICKS_PER_SECOND);
 
 			network_test_gather(network_test.vehicle_time > 0.0f && game_time_get() >= vehicle_time - 2 * TICKS_PER_SECOND);
 		}
 		if (network_test.items_interval > 0.0f &&
-			game_time_get() % MAX(1, (long)(network_test.items_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
+			game_time_get() % MAX(1, (int32_t)(network_test.items_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
 		{
 			network_test_log_items();
 		}
 		if (network_test.pickup_time > 0.0f)
 		{
-			long pickup_time = (long)(network_test.pickup_time * TICKS_PER_SECOND);
-			long every = (long)(network_test.pickup_every * TICKS_PER_SECOND);
+			int32_t pickup_time = (int32_t)(network_test.pickup_time * TICKS_PER_SECOND);
+			int32_t every = (int32_t)(network_test.pickup_every * TICKS_PER_SECOND);
 
 			/* (debug.network_test_pickup_every: the last of the pickups so far) */
 			if (every > 0 && game_time_get() > pickup_time)
@@ -2745,8 +2745,8 @@ void network_test_update(
 		/* (the teams' scores in a Bomb game, as each machine has them) */
 		if (game_engine_bomb_round() > 0)
 		{
-			long bomb_index = game_engine_bomb_weapon();
-			long carrier = NONE;
+			int32_t bomb_index = game_engine_bomb_weapon();
+			int32_t carrier = NONE;
 			struct data_iterator iterator;
 			struct player_datum *player;
 
@@ -2756,7 +2756,7 @@ void network_test_update(
 				if (bomb_index != NONE && player->unit_index != NONE && unit_has_weapon(player->unit_index, bomb_index))
 					carrier = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 			}
-			platform_log("network test: bomb: tick %ld red %ld blue %ld round %ld carrier %ld", game_time_get(),
+			platform_log("network test: bomb: tick %d red %d blue %d round %d carrier %d", game_time_get(),
 				game_engine_bomb_team_score(0), game_engine_bomb_team_score(1), game_engine_bomb_round(), carrier);
 		}
 		/* (debug.network_test_bomb_throw: the joining machine's player, the
@@ -2765,8 +2765,8 @@ void network_test_update(
 		down, picked up again) */
 		if (network_test.bomb_throw && network_test.bomb_interval > 0.0f && network_test.mode == _network_test_join)
 		{
-			long interval = MAX(TICKS_PER_SECOND * 5, (long)(network_test.bomb_interval * TICKS_PER_SECOND));
-			long phase = game_time_get() % interval;
+			int32_t interval = MAX(TICKS_PER_SECOND * 5, (int32_t)(network_test.bomb_interval * TICKS_PER_SECOND));
+			int32_t phase = game_time_get() % interval;
 			boolean hold = game_time_get() >= interval && phase < 4 * TICKS_PER_SECOND;
 
 			test_input_hold_fire(hold);
@@ -2775,8 +2775,8 @@ void network_test_update(
 		}
 		if (network_test.bomb_interval > 0.0f && game_engine_bomb_round() > 0)
 		{
-			long interval = MAX(TICKS_PER_SECOND * 5, (long)(network_test.bomb_interval * TICKS_PER_SECOND));
-			long phase = game_time_get() % interval;
+			int32_t interval = MAX(TICKS_PER_SECOND * 5, (int32_t)(network_test.bomb_interval * TICKS_PER_SECOND));
+			int32_t phase = game_time_get() % interval;
 
 			if (game_time_get() >= interval && phase < TICKS_PER_SECOND)
 				network_test_bomb(FALSE);
@@ -2789,7 +2789,7 @@ void network_test_update(
 #endif
 		if (network_test.fall_interval > 0.0f)
 		{
-			long interval = MAX(TICKS_PER_SECOND * 5, (long)(network_test.fall_interval * TICKS_PER_SECOND));
+			int32_t interval = MAX(TICKS_PER_SECOND * 5, (int32_t)(network_test.fall_interval * TICKS_PER_SECOND));
 
 			if (game_time_get() >= interval && game_time_get() % interval < TICKS_PER_SECOND)
 				network_test_fall();
@@ -2799,7 +2799,7 @@ void network_test_update(
 			network_test_camouflage();
 		if (network_test.mode == _network_test_host && network_test.vehicle_time > 0.0f)
 		{
-			long enter_time = (long)(network_test.vehicle_time * TICKS_PER_SECOND);
+			int32_t enter_time = (int32_t)(network_test.vehicle_time * TICKS_PER_SECOND);
 
 			if (game_time_get() >= enter_time && game_time_get() - enter_time < TICKS_PER_SECOND)
 				network_test_vehicle(TRUE);
@@ -2813,7 +2813,7 @@ void network_test_update(
 		at the entrance, the button held for three seconds */
 		if (network_test.vehicle_time > 0.0f)
 		{
-			long approach_time = (long)(network_test.vehicle_time * TICKS_PER_SECOND) + 20 * TICKS_PER_SECOND;
+			int32_t approach_time = (int32_t)(network_test.vehicle_time * TICKS_PER_SECOND) + 20 * TICKS_PER_SECOND;
 
 			if (game_time_get() >= approach_time && game_time_get() - approach_time < TICKS_PER_SECOND)
 				network_test_vehicle_approach();
@@ -2828,9 +2828,9 @@ void network_test_update(
 		8 seconds after that every machine says where the last player is */
 		if (network_test.enemy_entry_time > 0.0f)
 		{
-			long drive_time = (long)(network_test.enemy_entry_time * TICKS_PER_SECOND);
-			long approach_time = drive_time + 5 * TICKS_PER_SECOND;
-			long result_time = approach_time + 8 * TICKS_PER_SECOND;
+			int32_t drive_time = (int32_t)(network_test.enemy_entry_time * TICKS_PER_SECOND);
+			int32_t approach_time = drive_time + 5 * TICKS_PER_SECOND;
+			int32_t result_time = approach_time + 8 * TICKS_PER_SECOND;
 
 			if (network_test.mode == _network_test_host && game_time_get() >= drive_time &&
 				game_time_get() - drive_time < TICKS_PER_SECOND)
@@ -2859,7 +2859,7 @@ void network_test_update(
 		/* debug.network_test_pause: the first player's pause menu opened
 		that many seconds in, as START opens it (to see it) */
 		if (network_test.pause_time > 0.0f && !network_test.paused &&
-			game_time_get() >= (long)(network_test.pause_time * TICKS_PER_SECOND))
+			game_time_get() >= (int32_t)(network_test.pause_time * TICKS_PER_SECOND))
 		{
 			network_test.paused = TRUE;
 			platform_log("network test: the pause menu opens");
@@ -2871,9 +2871,9 @@ void network_test_update(
 		/* debug.network_test_moderate: the host's Moderation action on its
 		first other player, as the pause menu's MODERATION takes it */
 		if (network_test.mode == _network_test_host && network_test.moderate[0] && !network_test.moderated &&
-			game_time_get() >= (long)(network_test.moderate_time * TICKS_PER_SECOND))
+			game_time_get() >= (int32_t)(network_test.moderate_time * TICKS_PER_SECOND))
 		{
-			extern boolean moderation_screen_test_act(char const *action, char *status, long status_size);
+			extern boolean moderation_screen_test_act(char const *action, char *status, int32_t status_size);
 			char status[128];
 
 			network_test.moderated = TRUE;
@@ -2888,10 +2888,10 @@ void network_test_update(
 		(team_change.c); the joining machine's half an interval later */
 		if (network_test.team_change_interval > 0.0f && game_engine_can_score())
 		{
-			static long asked_period = 0;
-			long interval = MAX(1, (long)(network_test.team_change_interval * TICKS_PER_SECOND));
-			long offset = network_test.mode == _network_test_join ? interval / 2 : 0;
-			long period = MAX(0, game_time_get() - offset) / interval;
+			static int32_t asked_period = 0;
+			int32_t interval = MAX(1, (int32_t)(network_test.team_change_interval * TICKS_PER_SECOND));
+			int32_t offset = network_test.mode == _network_test_join ? interval / 2 : 0;
+			int32_t period = MAX(0, game_time_get() - offset) / interval;
 
 			if (period < asked_period)
 				asked_period = period;
@@ -2911,14 +2911,14 @@ void network_test_update(
 		server's watch too) */
 		if ((network_test.mode == _network_test_host || network_test.mode == _network_test_watch) &&
 			network_test.kill_interval > 0.0f &&
-			game_time_get() % MAX(1, (long)(network_test.kill_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
+			game_time_get() % MAX(1, (int32_t)(network_test.kill_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
 		{
 			struct data_iterator iterator;
 			struct player_datum *player;
 			struct player_datum *last = NULL;
 
 			struct player_datum *first = NULL;
-			long first_index = NONE;
+			int32_t first_index = NONE;
 
 			data_iterator_new(&iterator, player_data);
 			while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -2930,7 +2930,7 @@ void network_test_update(
 				}
 				last = player;
 			}
-			HALO2(if (getenv("HALO_H2_TEST_KILL_ALL") && first && first->unit_index != NONE) { struct data_iterator h2_iterator; struct player_datum *h2_player; data_iterator_new(&h2_iterator, player_data); while ((h2_player = (struct player_datum *)data_iterator_next(&h2_iterator)) != NULL) if (h2_player != first && h2_player != last && h2_player->unit_index != NONE) { platform_log("network test: the first player kills player %ld too", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(h2_iterator.datum_index)); damage_kill_object_for_player(h2_player->unit_index, first_index); } }) if (last && last != first && last->unit_index != NONE && first->unit_index != NONE)
+			HALO2(if (getenv("HALO_H2_TEST_KILL_ALL") && first && first->unit_index != NONE) { struct data_iterator h2_iterator; struct player_datum *h2_player; data_iterator_new(&h2_iterator, player_data); while ((h2_player = (struct player_datum *)data_iterator_next(&h2_iterator)) != NULL) if (h2_player != first && h2_player != last && h2_player->unit_index != NONE) { platform_log("network test: the first player kills player %d too", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(h2_iterator.datum_index)); damage_kill_object_for_player(h2_player->unit_index, first_index); } }) if (last && last != first && last->unit_index != NONE && first->unit_index != NONE)
 			{
 				/* killed by the first player: a kill that scores */
 				platform_log("network test: the first player kills the last");
@@ -2939,8 +2939,8 @@ void network_test_update(
 				{
 					struct object_iterator objects;
 					struct unit_datum *unit = unit_get(first->unit_index);
-					long held_index = unit->unit.weapon_object_indices[0];
-					long held_definition_index = held_index != NONE ? weapon_get(held_index)->definition_index : NONE;
+					int32_t held_index = unit->unit.weapon_object_indices[0];
+					int32_t held_definition_index = held_index != NONE ? weapon_get(held_index)->definition_index : NONE;
 
 					object_iterator_new(&objects, _object_mask_weapon, 0);
 					while (object_iterator_next(&objects))
@@ -3160,7 +3160,7 @@ void network_test_update(
 					maps' blacklist: said, and the game quit, as the menus' list
 					would stay) */
 					{
-						extern boolean cache_files_map_host_refused(char const *map_name, char *message, long size);
+						extern boolean cache_files_map_host_refused(char const *map_name, char *message, int32_t size);
 						extern void map_repo_game_refresh_wait(int milliseconds);
 						char refused[320];
 
@@ -3215,7 +3215,7 @@ void network_test_update(
 					/* (a game modes layer built-in: its PC options and further
 					options too, as choosing it in the menus gives them) */
 					{
-						long builtin = game_mode_builtin_named(variant_name);
+						int32_t builtin = game_mode_builtin_named(variant_name);
 
 						if (builtin != NONE)
 						{

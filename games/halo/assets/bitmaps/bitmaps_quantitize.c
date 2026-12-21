@@ -139,7 +139,7 @@ static void bitmap_quantitize_read_row(
 	byte const *source,
 	short pixel_count)
 {
-	long channel_count = pixel_count * CHANNEL_COUNT;
+	int32_t channel_count = pixel_count * CHANNEL_COUNT;
 
 	while (channel_count-- > 0)
 		*destination++ = *source++;

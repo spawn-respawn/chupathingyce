@@ -25,7 +25,7 @@ transform.
 
 /* ---------- instruction fields */
 
-static unsigned long field(const DWORD *instruction, int word, int low_bit, int bit_count)
+static uint32_t field(const DWORD *instruction, int word, int low_bit, int bit_count)
 {
 	return (instruction[word] >> low_bit) & ((1UL << bit_count) - 1);
 }
@@ -47,7 +47,7 @@ enum
 };
 
 /* output register addresses (o[]) */
-static const char *output_name(unsigned long address)
+static const char *output_name(uint32_t address)
 {
 	switch (address)
 	{
@@ -66,7 +66,7 @@ static const char *output_name(unsigned long address)
 	}
 }
 
-static void write_mask(unsigned long mask, char *out)
+static void write_mask(uint32_t mask, char *out)
 {
 	/* bit 3 is x */
 	int count = 0;
@@ -80,7 +80,7 @@ static void write_mask(unsigned long mask, char *out)
 
 struct operand_fields
 {
-	unsigned long negate, swizzle[4], index, mux;
+	uint32_t negate, swizzle[4], index, mux;
 };
 
 static void operand_fields(const DWORD *instruction, char which, struct operand_fields *fields)
@@ -121,7 +121,7 @@ static void operand(struct xgpu_text *text, const DWORD *instruction, char which
 {
 	static const char swizzle_names[] = "xyzw";
 	struct operand_fields fields;
-	unsigned long *swizzle = fields.swizzle, index, mux;
+	uint32_t *swizzle = fields.swizzle, index, mux;
 
 	operand_fields(instruction, which, &fields);
 	index = fields.index;
@@ -138,17 +138,17 @@ static void operand(struct xgpu_text *text, const DWORD *instruction, char which
 		if (index == 12)
 			xgpu_text_append(text, "oPos");
 		else
-			xgpu_text_append(text, "r%lu", index);
+			xgpu_text_append(text, "r%u", index);
 		break;
 	case _mux_input:
-		xgpu_text_append(text, "v%lu", field(instruction, 1, 9, 4));
+		xgpu_text_append(text, "v%u", field(instruction, 1, 9, 4));
 		break;
 	case _mux_constant:
 		if (relative)
-			xgpu_text_append(text, "c[int(clamp(nv2a_a0 + %lu.0, 0.0, %d.0))]", field(instruction, 1, 13, 8),
+			xgpu_text_append(text, "c[int(clamp(nv2a_a0 + %u.0, 0.0, %d.0))]", field(instruction, 1, 13, 8),
 				XGPU_VERTEX_CONSTANT_COUNT - 1);
 		else
-			xgpu_text_append(text, "c[%lu]", field(instruction, 1, 13, 8));
+			xgpu_text_append(text, "c[%u]", field(instruction, 1, 13, 8));
 		break;
 	default:
 		xgpu_text_append(text, "vec4(0.0)");
@@ -191,7 +191,7 @@ static BOOL xyz_unswizzled(const struct operand_fields *operand)
 static BOOL light_constant(const DWORD *instruction, const struct operand_fields *operand, int reg, BOOL negated)
 {
 	return operand->mux == _mux_constant && !field(instruction, 3, 1, 1) &&
-		field(instruction, 1, 13, 8) == (unsigned long)(XGPU_VERTEX_CONSTANT_BIAS + reg) &&
+		field(instruction, 1, 13, 8) == (uint32_t)(XGPU_VERTEX_CONSTANT_BIAS + reg) &&
 		operand->negate == (negated ? 1UL : 0UL) && xyz_unswizzled(operand);
 }
 
@@ -203,16 +203,16 @@ static BOOL light_temporary(const struct operand_fields *operand, BOOL negated)
 }
 
 /* any of x, y and z of temporary reg written by the instructions in [first, last) */
-static BOOL temporary_written(const DWORD *instructions, unsigned long first, unsigned long last, unsigned long reg)
+static BOOL temporary_written(const DWORD *instructions, uint32_t first, uint32_t last, uint32_t reg)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = first; index < last; index++)
 	{
 		const DWORD *instruction = instructions + index * 4;
-		unsigned long mac = field(instruction, 1, 21, 4);
-		unsigned long ilu = field(instruction, 1, 25, 3);
-		unsigned long temporary = field(instruction, 3, 20, 4);
+		uint32_t mac = field(instruction, 1, 21, 4);
+		uint32_t ilu = field(instruction, 1, 25, 3);
+		uint32_t temporary = field(instruction, 3, 20, 4);
 
 		if (mac != _mac_nop && mac != _mac_arl && temporary == reg && (field(instruction, 3, 24, 4) & 0xe))
 			return TRUE;
@@ -223,11 +223,11 @@ static BOOL temporary_written(const DWORD *instructions, unsigned long first, un
 	return FALSE;
 }
 
-BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instruction_count,
+BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, uint32_t instruction_count,
 	struct nv2a_vertex_lighting *lighting)
 {
-	unsigned long count, index, diffuse;
-	unsigned long distant[2], distant_register[2] = { 0, 0 }, point[2], point_register[2] = { 0, 0 };
+	uint32_t count, index, diffuse;
+	uint32_t distant[2], distant_register[2] = { 0, 0 }, point[2], point_register[2] = { 0, 0 };
 	BOOL cone[2] = { FALSE, FALSE }, translucency = FALSE, point_lights = FALSE;
 	int light;
 
@@ -243,9 +243,9 @@ BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instru
 	for (index = 0; index < count; index++)
 	{
 		const DWORD *instruction = instructions + index * 4;
-		unsigned long mac = field(instruction, 1, 21, 4);
-		unsigned long output_mask = field(instruction, 3, 12, 4);
-		unsigned long constant = field(instruction, 1, 13, 8);
+		uint32_t mac = field(instruction, 1, 21, 4);
+		uint32_t output_mask = field(instruction, 3, 12, 4);
+		uint32_t constant = field(instruction, 1, 13, 8);
 		struct operand_fields a, b, c;
 
 		operand_fields(instruction, 'A', &a);
@@ -285,7 +285,7 @@ BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instru
 			/* and its cone: the direction's dot product with the light's axis
 			reversed */
 			if (mac == _mac_dp3 && b.mux == _mux_constant && !field(instruction, 3, 1, 1) &&
-				constant == (unsigned long)(XGPU_VERTEX_CONSTANT_BIAS + (light ? -75 : -78)))
+				constant == (uint32_t)(XGPU_VERTEX_CONSTANT_BIAS + (light ? -75 : -78)))
 			{
 				if (!light_constant(instruction, &b, light ? -75 : -78, TRUE))
 					return FALSE;
@@ -302,7 +302,7 @@ BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instru
 		/* the world position: the first row of the world-to-clip product
 		(a dph, or a dp4), from a temporary unswizzled */
 		if (!lighting->world_found && (mac == _mac_dph || mac == _mac_dp4) && b.mux == _mux_constant &&
-			!field(instruction, 3, 1, 1) && constant == (unsigned long)(XGPU_VERTEX_CONSTANT_BIAS - 96) &&
+			!field(instruction, 3, 1, 1) && constant == (uint32_t)(XGPU_VERTEX_CONSTANT_BIAS - 96) &&
 			a.mux == _mux_temporary && a.index < 12 && !a.negate && xyz_unswizzled(&a))
 		{
 			lighting->world_found = TRUE;
@@ -330,7 +330,7 @@ BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instru
 	lighting->position_instruction = lighting->position_register = 0;
 	if (point_lights)
 	{
-		unsigned long last = point[0] > point[1] ? point[0] : point[1];
+		uint32_t last = point[0] > point[1] ? point[0] : point[1];
 
 		if (point[0] >= diffuse || point[1] >= diffuse || point_register[0] != point_register[1] ||
 			!cone[0] || !cone[1])
@@ -412,11 +412,11 @@ unchanged */
 int nv2a_vertex_extra_output = 0;
 #endif
 
-char *nv2a_vertex_shader_to_glsl(const DWORD *instructions, unsigned long instruction_count,
-	unsigned long packed_attribute_mask, const struct nv2a_vertex_lighting *lighting, BOOL plasma_model)
+char *nv2a_vertex_shader_to_glsl(const DWORD *instructions, uint32_t instruction_count,
+	uint32_t packed_attribute_mask, const struct nv2a_vertex_lighting *lighting, BOOL plasma_model)
 {
 	struct xgpu_text text = { 0 };
-	unsigned long index;
+	uint32_t index;
 	/* the Light effects' point lights (plasma_model_shader.c): a model
 	lighting program with two point lights */
 	struct nv2a_vertex_lighting plasma_lighting;
@@ -453,18 +453,18 @@ char *nv2a_vertex_shader_to_glsl(const DWORD *instructions, unsigned long instru
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
 	{
 		if (packed[index])
-			xgpu_text_append(&text, "layout(location = %lu) in uint v%lu_packed;\n", index, index);
+			xgpu_text_append(&text, "layout(location = %u) in uint v%u_packed;\n", index, index);
 		else
-			xgpu_text_append(&text, "layout(location = %lu) in vec4 v%lu_in;\n", index, index);
+			xgpu_text_append(&text, "layout(location = %u) in vec4 v%u_in;\n", index, index);
 	}
 
 	xgpu_text_append(&text, "void main()\n{\n");
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
 	{
 		if (packed[index])
-			xgpu_text_append(&text, "\tvec4 v%lu = unpack_normpacked3(v%lu_packed);\n", index, index);
+			xgpu_text_append(&text, "\tvec4 v%u = unpack_normpacked3(v%u_packed);\n", index, index);
 		else
-			xgpu_text_append(&text, "\tvec4 v%lu = v%lu_in;\n", index, index);
+			xgpu_text_append(&text, "\tvec4 v%u = v%u_in;\n", index, index);
 	}
 	xgpu_text_append(&text,
 		"\tvec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0), r3 = vec4(0.0);\n"
@@ -492,31 +492,31 @@ char *nv2a_vertex_shader_to_glsl(const DWORD *instructions, unsigned long instru
 	for (index = 0; index < instruction_count; index++)
 	{
 		const DWORD *instruction = instructions + index * 4;
-		unsigned long mac = field(instruction, 1, 21, 4);
-		unsigned long ilu = field(instruction, 1, 25, 3);
-		unsigned long mac_mask = field(instruction, 3, 24, 4);
-		unsigned long temporary = field(instruction, 3, 20, 4);
-		unsigned long ilu_mask = field(instruction, 3, 16, 4);
-		unsigned long output_mask = field(instruction, 3, 12, 4);
-		unsigned long output_is_register = field(instruction, 3, 11, 1);
-		unsigned long output_address = field(instruction, 3, 3, 8);
-		unsigned long output_from_ilu = field(instruction, 3, 2, 1);
+		uint32_t mac = field(instruction, 1, 21, 4);
+		uint32_t ilu = field(instruction, 1, 25, 3);
+		uint32_t mac_mask = field(instruction, 3, 24, 4);
+		uint32_t temporary = field(instruction, 3, 20, 4);
+		uint32_t ilu_mask = field(instruction, 3, 16, 4);
+		uint32_t output_mask = field(instruction, 3, 12, 4);
+		uint32_t output_is_register = field(instruction, 3, 11, 1);
+		uint32_t output_address = field(instruction, 3, 3, 8);
+		uint32_t output_from_ilu = field(instruction, 3, 2, 1);
 		int relative = (int)field(instruction, 3, 1, 1);
 		char mask[5];
 
-		xgpu_text_append(&text, "\t/* %lu */\n", index);
+		xgpu_text_append(&text, "\t/* %u */\n", index);
 		/* the lighting's normal and position, before the program reuses them */
 		if (lighting && index == lighting->normal_instruction)
 		{
-			xgpu_text_append(&text, "\txWorldNormal = vec4(r%lu.xyz, length(r%lu.xyz));\n",
+			xgpu_text_append(&text, "\txWorldNormal = vec4(r%u.xyz, length(r%u.xyz));\n",
 				lighting->normal_register, lighting->normal_register);
 		}
 		if (lighting && lighting->lights == 2 && index == lighting->position_instruction)
-			xgpu_text_append(&text, "\txWorldPosition = r%lu.xyz;\n", lighting->position_register);
+			xgpu_text_append(&text, "\txWorldPosition = r%u.xyz;\n", lighting->position_register);
 		if (lighting && lighting->lights != 2 && lighting->world_wanted && lighting->world_found &&
 			index == lighting->world_instruction)
 		{
-			xgpu_text_append(&text, "\txWorldPosition = r%lu.xyz;\n", lighting->world_register);
+			xgpu_text_append(&text, "\txWorldPosition = r%u.xyz;\n", lighting->world_register);
 		}
 		xgpu_text_append(&text, "\tA = "); operand(&text, instruction, 'A', relative); xgpu_text_append(&text, ";\n");
 		xgpu_text_append(&text, "\tB = "); operand(&text, instruction, 'B', relative); xgpu_text_append(&text, ";\n");
@@ -573,17 +573,17 @@ char *nv2a_vertex_shader_to_glsl(const DWORD *instructions, unsigned long instru
 			if (temporary == 12)
 				xgpu_text_append(&text, "\toPos.%s = mac.%s;\n", mask, mask);
 			else
-				xgpu_text_append(&text, "\tr%lu.%s = mac.%s;\n", temporary, mask, mask);
+				xgpu_text_append(&text, "\tr%u.%s = mac.%s;\n", temporary, mask, mask);
 		}
 		if (ilu != _ilu_nop && ilu_mask)
 		{
-			unsigned long ilu_temporary = mac != _mac_nop ? 1 : temporary;
+			uint32_t ilu_temporary = mac != _mac_nop ? 1 : temporary;
 
 			write_mask(ilu_mask, mask);
 			if (ilu_temporary == 12)
 				xgpu_text_append(&text, "\toPos.%s = ilu.%s;\n", mask, mask);
 			else
-				xgpu_text_append(&text, "\tr%lu.%s = ilu.%s;\n", ilu_temporary, mask, mask);
+				xgpu_text_append(&text, "\tr%u.%s = ilu.%s;\n", ilu_temporary, mask, mask);
 		}
 		if (output_mask && (output_from_ilu ? ilu : mac) != 0)
 		{

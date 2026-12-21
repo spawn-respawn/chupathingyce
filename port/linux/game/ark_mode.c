@@ -42,7 +42,7 @@ MCC's install (ark_files.c). Nothing of it loads yet: docs/ark-halo3.md.
 	"Pick another mode in the setup screen to play online."
 
 char const *config_string(char const *name);
-int ark_files_folder(char *path, unsigned long size);
+int ark_files_folder(char *path, uint32_t size);
 void platform_log(char const *format, ...);
 void platform_show_message(char const *title, char const *text);
 

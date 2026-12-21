@@ -92,7 +92,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 int config_boolean(char const *name);
 char const *config_string(char const *name);
 
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 /* (port/linux/src/log_address.h) */
 #define LOG_ADDRESS_SIZE 56
 const char *log_address_peer(const unsigned char *bytes, int length, int port, char *text, int size);
@@ -144,7 +144,7 @@ boolean lua_execute_script_running = FALSE;
 struct lua_script *lua_running_script = NULL;
 
 /* the objects scripts posed since the last tick */
-static long lua_posed_objects[LUA_MAXIMUM_POSED_OBJECTS];
+static int32_t lua_posed_objects[LUA_MAXIMUM_POSED_OBJECTS];
 static short lua_posed_object_count = 0;
 
 static struct
@@ -402,7 +402,7 @@ digit, a colon or a dot) */
 				text[used + found + 1] <= '9')
 			{
 				size_t at = used + found + 1;
-				long value = 0;
+				int32_t value = 0;
 
 				while (text[at] >= '0' && text[at] <= '9' && value <= 65535)
 					value = value * 10 + (text[at++] - '0');
@@ -550,7 +550,7 @@ int lua_script_pcall(
 	/* (a tick's budget: the calls between two ticks, not a script's first
 	run nor its map's load, which may set up much) */
 	boolean budgeted = script->loaded && !lua_globals.map_loading;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	unsigned int started = lua_clock(), limit = 0;
 	boolean by_budget = FALSE;
 	int result;
@@ -563,7 +563,7 @@ int lua_script_pcall(
 	}
 	/* (a new tick's worth of time, a new budget, ticks or not: a paused
 	game's frames too; what the last took, for the log when it closes) */
-	if (outermost && budgeted && (unsigned long)(now - script->window_start) >= LUA_TICK_MILLISECONDS)
+	if (outermost && budgeted && (uint32_t)(now - script->window_start) >= LUA_TICK_MILLISECONDS)
 	{
 		if (script->tick_spent > script->tick_peak)
 			script->tick_peak = script->tick_spent;
@@ -653,14 +653,14 @@ static char *lua_read_file(
 {
 	FILE *file;
 	char *buffer;
-	long length;
+	int32_t length;
 
 	/* (the game's fopen takes an Xbox path: port/linux/include/stdio.h) */
 	file = fopen(xbox_path, "rb");
 	if (!file)
 		return NULL;
 	if (fseek(file, 0, SEEK_END) != 0 || (length = ftell(file)) < 0 ||
-		(unsigned long)length > LUA_SCRIPT_FILE_LIMIT || fseek(file, 0, SEEK_SET) != 0)
+		(uint32_t)length > LUA_SCRIPT_FILE_LIMIT || fseek(file, 0, SEEK_SET) != 0)
 	{
 		fclose(file);
 		return NULL;
@@ -1010,7 +1010,7 @@ static unsigned long long lua_folder_size(
 	char const *folder,
 	int depth,
 	unsigned long long limit,
-	long *entries)
+	int32_t *entries)
 {
 	WIN32_FIND_DATAA data;
 	char pattern[LUA_PATH_LENGTH * 2 + 8];
@@ -1053,7 +1053,7 @@ may write (64 MB): its writes are refused then */
 static boolean lua_data_folder_full(
 	char const *folder)
 {
-	long entries = 0;
+	int32_t entries = 0;
 
 	return lua_folder_size(folder, 0, LUA_SCRIPT_DATA_LIMIT, &entries) > LUA_SCRIPT_DATA_LIMIT;
 }
@@ -2137,7 +2137,7 @@ short lua_scripting_hs_function_find(
 }
 
 void lua_scripting_note_posed(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 
@@ -2156,7 +2156,7 @@ void lua_scripting_note_posed(
 }
 
 boolean lua_scripting_object_posed(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 

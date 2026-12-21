@@ -130,14 +130,14 @@ struct opensauce_script_global
 {
 	char const *name;
 	short type;
-	long initial;
+	int32_t initial;
 };
 
 /* ---------- prototypes */
 
-boolean hs_macro_function_parse(short function_index, long expression_index);
-extern long const hs_function_table_count;
-static void opensauce_script_evaluate(short function_index, long thread_index, boolean initialize);
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
+extern int32_t const hs_function_table_count;
+static void opensauce_script_evaluate(short function_index, int32_t thread_index, boolean initialize);
 
 /* ---------- globals */
 
@@ -396,7 +396,7 @@ static struct
 {
 	char const *name;
 	short type;
-	long initial;
+	int32_t initial;
 	real initial_real;
 } const halo_pc_script_globals[] =
 {
@@ -479,8 +479,8 @@ enum
 
 struct opensauce_runtime_values
 {
-	unsigned long mark;
-	long integers[OPENSAUCE_RUNTIME_VALUE_COUNT];
+	uint32_t mark;
+	int32_t integers[OPENSAUCE_RUNTIME_VALUE_COUNT];
 	real vectors[OPENSAUCE_RUNTIME_VALUE_COUNT][3];
 };
 
@@ -520,7 +520,7 @@ static void opensauce_script_log_once(
 }
 
 static real opensauce_real_argument(
-	long argument)
+	int32_t argument)
 {
 	real value;
 
@@ -528,19 +528,19 @@ static real opensauce_real_argument(
 	return value;
 }
 
-static long opensauce_real_result(
+static int32_t opensauce_real_result(
 	real value)
 {
-	long bits;
+	int32_t bits;
 
 	memcpy(&bits, &value, sizeof(bits));
 	return bits;
 }
 
 static char const *opensauce_string_argument(
-	long argument)
+	int32_t argument)
 {
-	char const *string = argument ? (char const *)xbox_pointer((unsigned long)argument) : NULL;
+	char const *string = argument ? (char const *)xbox_pointer((uint32_t)argument) : NULL;
 
 	return string ? string : "";
 }
@@ -548,7 +548,7 @@ static char const *opensauce_string_argument(
 /* whether a real a script sets is a number (not NaN or infinite: no field
 takes one) */
 static boolean opensauce_real_settable(
-	long argument)
+	int32_t argument)
 {
 	real value = opensauce_real_argument(argument);
 
@@ -644,7 +644,7 @@ static real_vector3d *opensauce_object_vector(
 NULL if it has none of that name. Networked: whether a network game may set
 it */
 static real *opensauce_object_real(
-	long object_index,
+	int32_t object_index,
 	char const *name,
 	char const *subname,
 	boolean *networked,
@@ -722,7 +722,7 @@ static boolean opensauce_unit_integer(
 	struct opensauce_script_function *function,
 	struct unit_datum *unit,
 	char const *name,
-	long *value,
+	int32_t *value,
 	boolean set)
 {
 	char *byte_field = NULL;
@@ -786,13 +786,13 @@ static boolean opensauce_unit_integer(
 	/* (bytes and shorts read unsigned, as OpenSauce reads them:
 	UpdateTypeHolderFromPtrToData; a unit on foot has seat 65535, not -1,
 	and SPV3's scripts test for that) */
-	*value = byte_field ? (long)(unsigned char)*byte_field : (long)(unsigned short)*short_field;
+	*value = byte_field ? (int32_t)(unsigned char)*byte_field : (int32_t)(unsigned short)*short_field;
 	return TRUE;
 }
 
 /* the player in the players' list at list_index (network_player's): its
 index (NONE for none), and it (NULL) */
-static long opensauce_player_index_at(
+static int32_t opensauce_player_index_at(
 	short list_index)
 {
 	struct data_iterator iterator;
@@ -812,7 +812,7 @@ static long opensauce_player_index_at(
 static struct player_datum *opensauce_player_at(
 	short list_index)
 {
-	long player_index = opensauce_player_index_at(list_index);
+	int32_t player_index = opensauce_player_index_at(list_index);
 
 	return player_index != NONE ? datum_get(player_data, player_index) : NULL;
 }
@@ -868,8 +868,8 @@ static void opensauce_play_bink_movie(
 /* the functions made real: TRUE once the call's value is returned */
 static boolean opensauce_script_data(
 	struct opensauce_script_function *function,
-	long *arguments,
-	long *value)
+	int32_t *arguments,
+	int32_t *value)
 {
 	char const *name = function->definition.name;
 
@@ -880,7 +880,7 @@ static boolean opensauce_script_data(
 		if (arguments[1] != NONE && object_try_and_get(arguments[1]))
 		{
 			real_point3d destination, origin;
-			long reference, object_index;
+			int32_t reference, object_index;
 
 			object_get_origin(arguments[1], &destination);
 			for (object_index = object_list_get_first(arguments[0], &reference); object_index != NONE;
@@ -985,7 +985,7 @@ static boolean opensauce_script_data(
 		}
 		else if (!strcmp(name, "unit_data_get_integer") || !strcmp(name, "unit_data_set_integer"))
 		{
-			long integer = name[10] == 's' ? arguments[2] : 0;
+			int32_t integer = name[10] == 's' ? arguments[2] : 0;
 
 			if (!unit || !opensauce_unit_integer(function, unit, data_name, &integer, name[10] == 's'))
 				integer = NONE;
@@ -1029,7 +1029,7 @@ static boolean opensauce_script_data(
 		/* the widget the map lists under that name opened, as OpenSauce
 		opens it: on its own, over whatever was open (TRUE if it was) */
 		char const *widget_name = opensauce_string_argument(arguments[0]);
-		long tag_index = opensauce_map_scripted_widget(widget_name);
+		int32_t tag_index = opensauce_map_scripted_widget(widget_name);
 
 		*value = FALSE;
 		if (tag_index != NONE)
@@ -1095,7 +1095,7 @@ GameState.Scripting.inl, PostProcessingScripting.cpp) */
 
 /* a runtime integer or vector, NULL past the 64 (or before the map's are
 claimed), as OpenSauce's OperationValidate */
-static long *opensauce_runtime_integer(
+static int32_t *opensauce_runtime_integer(
 	short index)
 {
 	struct opensauce_runtime_values *values = opensauce_runtime.values;
@@ -1112,15 +1112,15 @@ static real *opensauce_runtime_vector(
 }
 
 /* (the integers wrap, as the 32-bit arithmetic OpenSauce's are does) */
-static long opensauce_wrap_add(long a, long b) { return (long)((unsigned long)a + (unsigned long)b); }
-static long opensauce_wrap_subtract(long a, long b) { return (long)((unsigned long)a - (unsigned long)b); }
-static long opensauce_wrap_multiply(long a, long b) { return (long)((unsigned long)a * (unsigned long)b); }
+static int32_t opensauce_wrap_add(int32_t a, int32_t b) { return (int32_t)((uint32_t)a + (uint32_t)b); }
+static int32_t opensauce_wrap_subtract(int32_t a, int32_t b) { return (int32_t)((uint32_t)a - (uint32_t)b); }
+static int32_t opensauce_wrap_multiply(int32_t a, int32_t b) { return (int32_t)((uint32_t)a * (uint32_t)b); }
 
 /* a division as OpenSauce's (none by 0, and the one quotient that overflows
 wrapped rather than trapping) */
-static long opensauce_divide(
-	long a,
-	long b)
+static int32_t opensauce_divide(
+	int32_t a,
+	int32_t b)
 {
 	if (b == -1)
 		return opensauce_wrap_subtract(0, a);
@@ -1130,12 +1130,12 @@ static long opensauce_divide(
 /* runtime_integer_operation: OpenSauce's IntegerDoOperation, its result
 (NONE for an operation it doesn't know, or a division by 0, or a shift by
 less than 0 or 32 or more) */
-static long opensauce_runtime_integer_operation(
+static int32_t opensauce_runtime_integer_operation(
 	short index,
 	char const *operation,
-	long operand)
+	int32_t operand)
 {
-	long *value = opensauce_runtime_integer(index);
+	int32_t *value = opensauce_runtime_integer(index);
 	boolean shift = operand >= 0 && operand < 32;
 
 	if (!value)
@@ -1153,14 +1153,14 @@ static long opensauce_runtime_integer_operation(
 		return *value = opensauce_divide(*value, operand);
 	if (!strcmp(operation, "++"))
 	{
-		long before = *value;
+		int32_t before = *value;
 
 		*value = opensauce_wrap_add(before, 1);
 		return before;
 	}
 	if (!strcmp(operation, "--"))
 	{
-		long before = *value;
+		int32_t before = *value;
 
 		*value = opensauce_wrap_subtract(before, 1);
 		return before;
@@ -1172,7 +1172,7 @@ static long opensauce_runtime_integer_operation(
 	if (!strcmp(operation, "^="))
 		return *value ^= operand;
 	if (!strcmp(operation, "<<=") && shift)
-		return *value = (long)((unsigned long)*value << operand);
+		return *value = (int32_t)((uint32_t)*value << operand);
 	if (!strcmp(operation, ">>=") && shift)
 		return *value = *value >> operand;
 	/* (those that don't) */
@@ -1191,7 +1191,7 @@ static long opensauce_runtime_integer_operation(
 	if (!strcmp(operation, "^"))
 		return *value ^ operand;
 	if (!strcmp(operation, "<<") && shift)
-		return (long)((unsigned long)*value << operand);
+		return (int32_t)((uint32_t)*value << operand);
 	if (!strcmp(operation, ">>") && shift)
 		return *value >> operand;
 	return NONE;
@@ -1344,7 +1344,7 @@ static boolean opensauce_runtime_vector_operation(
 
 /* runtime_vector_to_string's text, "x y z" as OpenSauce prints it ("" for
 none), in the game's memory, as a script's strings are */
-static long opensauce_runtime_vector_string(
+static int32_t opensauce_runtime_vector_string(
 	short index)
 {
 	static char *text = NULL;
@@ -1357,15 +1357,15 @@ static long opensauce_runtime_vector_string(
 	text[0] = 0;
 	if (vector)
 		snprintf(text, 128, "%f %f %f", (double)vector[0], (double)vector[1], (double)vector[2]);
-	return (long)xbox_address(text);
+	return (int32_t)xbox_address(text);
 }
 
 /* hex_string_to_long: the hexadecimal number the text starts with (after
 spaces, and an 0x), as sscanf's %x reads it, 0 if none */
-static long opensauce_hex_string(
+static int32_t opensauce_hex_string(
 	char const *text)
 {
-	unsigned long value = 0;
+	uint32_t value = 0;
 
 	while (*text == ' ' || *text == '\t')
 		text++;
@@ -1376,15 +1376,15 @@ static long opensauce_hex_string(
 		char digit = *text;
 
 		if (digit >= '0' && digit <= '9')
-			value = (value << 4) | (unsigned long)(digit - '0');
+			value = (value << 4) | (uint32_t)(digit - '0');
 		else if (digit >= 'a' && digit <= 'f')
-			value = (value << 4) | (unsigned long)(digit - 'a' + 10);
+			value = (value << 4) | (uint32_t)(digit - 'a' + 10);
 		else if (digit >= 'A' && digit <= 'F')
-			value = (value << 4) | (unsigned long)(digit - 'A' + 10);
+			value = (value << 4) | (uint32_t)(digit - 'A' + 10);
 		else
 			break;
 	}
-	return (long)value;
+	return (int32_t)value;
 }
 
 /* whether the game being played is a team game (OpenSauce reads its
@@ -1410,9 +1410,9 @@ this lifetime, spree count and last kill time are the Xbox's kills in a
 row, multiple kills and last kill time, at the same place in the player's
 statistics; its ping, the host's measure of the player's machine (0 here
 for the host's own players and in a game alone) */
-static long opensauce_player_integer(
+static int32_t opensauce_player_integer(
 	struct player_datum const *player,
-	long player_index,
+	int32_t player_index,
 	char const *name,
 	boolean team)
 {
@@ -1434,7 +1434,7 @@ static long opensauce_player_integer(
 		return player->statistics.last_kill_time;
 	if (!strcmp(name, "ping"))
 	{
-		long ping = distributed_player_ping((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+		int32_t ping = distributed_player_ping((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
 
 		return ping > 0 ? ping : 0;
 	}
@@ -1446,7 +1446,7 @@ scripting_player_data_get_object_by_name; only while it has a unit). Halo
 PC's target_player is the player's slayer target, the Xbox's
 multiplayer_special in a slayer game (another game type keeps something else
 there: none); its answer is that player's unit */
-static long opensauce_player_object(
+static int32_t opensauce_player_object(
 	struct player_datum const *player,
 	char const *name)
 {
@@ -1478,7 +1478,7 @@ WeaponDataFieldMagazineGetInteger): Halo PC's magazine fields are the
 Xbox's, in the same order. Readonly: its state */
 static short *opensauce_magazine_integer(
 	struct weapon_datum *weapon,
-	long magazine_index,
+	int32_t magazine_index,
 	char const *name,
 	char const *subname,
 	boolean *readonly)
@@ -1486,7 +1486,7 @@ static short *opensauce_magazine_integer(
 	struct weapon_magazine *magazine;
 
 	*readonly = FALSE;
-	if (magazine_index < 0 || magazine_index >= (long)NUMBEROF(weapon->weapon.magazines))
+	if (magazine_index < 0 || magazine_index >= (int32_t)NUMBEROF(weapon->weapon.magazines))
 		return NULL;
 	magazine = &weapon->weapon.magazines[magazine_index];
 	if (!strcmp(name, "state"))
@@ -1516,8 +1516,8 @@ static short *opensauce_magazine_integer(
 /* the functions ported: TRUE once the call's value is returned */
 static boolean opensauce_script_more(
 	struct opensauce_script_function *function,
-	long *arguments,
-	long *value)
+	int32_t *arguments,
+	int32_t *value)
 {
 	char const *name = function->definition.name;
 
@@ -1646,7 +1646,7 @@ static boolean opensauce_script_more(
 	}
 	else if (!strcmp(name, "player_local_get"))
 	{
-		long player_index = local_player_exists(0) ? local_player_get_player_index(0) : NONE;
+		int32_t player_index = local_player_exists(0) ? local_player_get_player_index(0) : NONE;
 		struct player_datum *player = player_index != NONE && player_data ? datum_try_and_get(player_data, player_index) :
 			NULL;
 
@@ -1680,7 +1680,7 @@ static boolean opensauce_script_more(
 	}
 	else if (!strncmp(name, "runtime_integer_", 16))
 	{
-		long *integer = opensauce_runtime_integer((short)arguments[0]);
+		int32_t *integer = opensauce_runtime_integer((short)arguments[0]);
 
 		*value = integer ? *integer : NONE;
 		if (!integer)
@@ -1766,8 +1766,8 @@ static boolean opensauce_script_more(
 		*value = 0;
 		if (arguments[1] >= 0 && arguments[1] < 32)
 		{
-			*value = (long)(name[8] == 'l' ? (unsigned long)arguments[0] << arguments[1] :
-				(unsigned long)arguments[0] >> arguments[1]);
+			*value = (int32_t)(name[8] == 'l' ? (uint32_t)arguments[0] << arguments[1] :
+				(uint32_t)arguments[0] >> arguments[1]);
 		}
 	}
 	else if (!strcmp(name, "bit_flags_test"))
@@ -1799,7 +1799,7 @@ static boolean opensauce_script_more(
 			opensauce_string_argument(arguments[2]), opensauce_string_argument(arguments[3]), &readonly) : NULL;
 
 		if (!set)
-			*value = field ? (long)(unsigned short)*field : NONE;
+			*value = field ? (int32_t)(unsigned short)*field : NONE;
 		else if (field && !readonly)
 			*field = (short)arguments[4];
 	}
@@ -1834,8 +1834,8 @@ static boolean opensauce_script_more(
 show, said once each */
 static void opensauce_script_missing(
 	struct opensauce_script_function *function,
-	long *arguments,
-	long *value)
+	int32_t *arguments,
+	int32_t *value)
 {
 	char const *name = function->definition.name;
 
@@ -1954,14 +1954,14 @@ static void opensauce_script_missing(
 
 static void opensauce_script_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct opensauce_script_function *function;
-	long index = function_index - hs_function_table_count - stubbs_function_count();
-	long *arguments;
-	long no_arguments[1] = { 0 };
-	long value = 0;
+	int32_t index = function_index - hs_function_table_count - stubbs_function_count();
+	int32_t *arguments;
+	int32_t no_arguments[1] = { 0 };
+	int32_t value = 0;
 
 	if (index < 0 || index >= opensauce_script_function_count())
 	{
@@ -2006,14 +2006,14 @@ static void opensauce_script_functions_prepare(
 
 /* ---------- public code */
 
-long opensauce_script_function_count(
+int32_t opensauce_script_function_count(
 	void)
 {
-	return opensauce_map_active() ? (long)NUMBEROF(opensauce_script_functions) : 0;
+	return opensauce_map_active() ? (int32_t)NUMBEROF(opensauce_script_functions) : 0;
 }
 
 struct hs_function_definition *opensauce_script_function_get(
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= opensauce_script_function_count())
 		return NULL;
@@ -2021,10 +2021,10 @@ struct hs_function_definition *opensauce_script_function_get(
 	return &opensauce_script_functions[index].definition;
 }
 
-long opensauce_script_function_find(
+int32_t opensauce_script_function_find(
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; name && index < opensauce_script_function_count(); index++)
 	{
@@ -2107,7 +2107,7 @@ boolean opensauce_script_global_boolean(
 	{
 		short identifier;
 		short unused;
-		long value;
+		int32_t value;
 	} *datum;
 	struct scenario *scenario;
 	short index = opensauce_script_global_find(name);
@@ -2145,7 +2145,7 @@ char const *opensauce_script_global_name(
 	return "";
 }
 
-long opensauce_script_global_initial(
+int32_t opensauce_script_global_initial(
 	short index)
 {
 	short own = opensauce_script_global_count_own();
@@ -2155,7 +2155,7 @@ long opensauce_script_global_initial(
 	if (index >= own && index < own + halo_pc_script_globals_used_count)
 	{
 		short global = halo_pc_script_globals_used[index - own];
-		long value = halo_pc_script_globals[global].initial;
+		int32_t value = halo_pc_script_globals[global].initial;
 
 		if (halo_pc_script_globals[global].type == _hs_type_real)
 			memcpy(&value, &halo_pc_script_globals[global].initial_real, sizeof(value));
@@ -2167,7 +2167,7 @@ long opensauce_script_global_initial(
 void opensauce_scripts_map_loaded(
 	void)
 {
-	unsigned long used = 0, capacity = 0, offset;
+	uint32_t used = 0, capacity = 0, offset;
 	byte *image;
 
 	opensauce_scripts_map_unloaded();

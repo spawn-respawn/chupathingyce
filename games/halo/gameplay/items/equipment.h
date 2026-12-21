@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __EQUIPMENT_H
 #define __EQUIPMENT_H
+#include <stdint.h>
 #pragma once
 
 #include "math/real_math.h"
@@ -40,9 +41,9 @@ struct scenario_equipment_datum
 
 /* ---------- prototypes/EQUIPMENT.C */
 
-void equipment_place(long equipment_index, struct scenario_equipment_datum *scenario_equipment);
-void equipment_definition_handle_pickup(long equipment_definition_index);
-void equipment_handle_pickup(long equipment_index);
+void equipment_place(int32_t equipment_index, struct scenario_equipment_datum *scenario_equipment);
+void equipment_definition_handle_pickup(int32_t equipment_definition_index);
+void equipment_handle_pickup(int32_t equipment_index);
 
 /* ---------- globals */
 

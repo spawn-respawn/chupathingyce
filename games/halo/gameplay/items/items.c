@@ -107,20 +107,20 @@ enum
 surface past 32767 is negative there (39748 is kept as its low 16 bits).
 read back unsigned, it is that surface. none stays none, and 65535 is
 none's pattern, so a surface that high is not recorded */
-static long item_rested_surface_index(
+static int32_t item_rested_surface_index(
 	struct item_datum const *item);
 static struct collision_surface const *item_rested_surface(
 	struct item_datum const *item);
 static void item_set_rested_surface(
 	struct item_datum *item,
-	long surface_index);
+	int32_t surface_index);
 
 /* ---------- globals */
 
 static struct profile_section item_update_section = { "item_update", NONE, TRUE };
 static real const item_maximum_impact_velocity = 0.1f;
 
-static long item_rested_surface_index(
+static int32_t item_rested_surface_index(
 	struct item_datum const *item)
 {
 	if (item->item.rested_surface_index == NONE)
@@ -132,7 +132,7 @@ static struct collision_surface const *item_rested_surface(
 	struct item_datum const *item)
 {
 	struct collision_bsp const *bsp = global_collision_bsp_get();
-	long surface_index = item_rested_surface_index(item);
+	int32_t surface_index = item_rested_surface_index(item);
 
 	if (!bsp || surface_index < 0 || surface_index >= bsp->surfaces.count)
 		return NULL;
@@ -141,7 +141,7 @@ static struct collision_surface const *item_rested_surface(
 
 static void item_set_rested_surface(
 	struct item_datum *item,
-	long surface_index)
+	int32_t surface_index)
 {
 	if (surface_index < 0 || surface_index >= 65535)
 		item->item.rested_surface_index = NONE;
@@ -176,7 +176,7 @@ void items_dispose(
 }
 
 void item_delete(
-	long item_index)
+	int32_t item_index)
 {
 	return;
 }
@@ -188,7 +188,7 @@ void verify_item_location(
 }
 
 boolean item_new(
-	long item_index)
+	int32_t item_index)
 {
 	struct item_datum *item = item_get(item_index);
 
@@ -217,8 +217,8 @@ boolean dangerous_items_near_player(
 }
 
 void item_in_unit_inventory(
-	long item_index,
-	long owner_unit_index)
+	int32_t item_index,
+	int32_t owner_unit_index)
 {
 	struct item_datum *item = item_get(item_index);
 
@@ -254,7 +254,7 @@ void item_in_unit_inventory(
 }
 
 void item_get_position_even_if_in_inventory(
-	long item_index,
+	int32_t item_index,
 	real_point3d *position)
 {
 	struct item_datum *item = item_try_and_get(item_index);
@@ -270,7 +270,7 @@ void item_get_position_even_if_in_inventory(
 
 	if (TEST_FLAG(item->item.flags, _item_attached_to_unit_bit))
 	{
-		long player_index = item->object.owner_player_index;
+		int32_t player_index = item->object.owner_player_index;
 		struct player_datum *player;
 		struct unit_datum *unit;
 
@@ -297,7 +297,7 @@ void item_get_position_even_if_in_inventory(
 }
 
 void item_detonate(
-	long item_index)
+	int32_t item_index)
 {
 	struct item_datum *item = item_get(item_index);
 	struct item_definition *definition = item_definition_get(item->definition_index);
@@ -325,7 +325,7 @@ void item_detonate(
 /* ---------- private code */
 
 static void item_adjust_for_angular_velocity_change(
-	long item_index)
+	int32_t item_index)
 {
 	struct item_datum *item = item_get(item_index);
 	real angular_velocity_magnitude = magnitude3d(&item->object.angular_velocity);
@@ -377,7 +377,7 @@ static void item_adjust_for_angular_velocity_change(
 }
 
 void item_accelerate(
-	long item_index,
+	int32_t item_index,
 	real_vector3d const *acceleration,
 	boolean detonates_explosives)
 {
@@ -525,7 +525,7 @@ void item_accelerate(
 }
 
 static void item_align_to_normal_and_point(
-	long item_index,
+	int32_t item_index,
 	real_vector3d const *normal,
 	real_point3d const *position,
 	real_point3d *new_position)
@@ -596,7 +596,7 @@ static void item_align_to_normal_and_point(
 }
 
 boolean item_update(
-	long item_index)
+	int32_t item_index)
 {
 	struct item_datum *item;
 	struct item_definition *definition;
@@ -662,7 +662,7 @@ boolean item_update(
 					item->item.ignore_object_index,
 					&collision))
 			{
-				long impulse_sound_index;
+				int32_t impulse_sound_index;
 				real impact_scale;
 
 				point_from_line3d(

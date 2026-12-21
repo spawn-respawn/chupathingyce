@@ -9,6 +9,7 @@ names in pdb_names.txt: do not edit, regenerate (see README.md).
 
 #ifndef HALO_XDK_PDB_H
 #define HALO_XDK_PDB_H
+#include <stdint.h>
 
 /* ---------- enumerations */
 
@@ -680,68 +681,68 @@ struct IDirectSoundBuffer {};
 #endif
 
 struct D3DBaseTexture {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
-    unsigned long Format;
-    unsigned long Size;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
+    uint32_t Format;
+    uint32_t Size;
 };
 
 struct D3DCubeTexture {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
-    unsigned long Format;
-    unsigned long Size;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
+    uint32_t Format;
+    uint32_t Size;
 };
 
 struct D3DIndexBuffer {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
 };
 
 struct D3DPalette {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
 };
 
 struct D3DResource {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
 };
 
 struct D3DSurface {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
-    unsigned long Format;
-    unsigned long Size;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
+    uint32_t Format;
+    uint32_t Size;
     struct D3DBaseTexture *Parent;
 };
 
 struct D3DTexture {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
-    unsigned long Format;
-    unsigned long Size;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
+    uint32_t Format;
+    uint32_t Size;
 };
 
 struct D3DVertexBuffer {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
 };
 
 struct D3DVolumeTexture {
-    unsigned long Common;
-    unsigned long Data;
-    unsigned long Lock;
-    unsigned long Format;
-    unsigned long Size;
+    uint32_t Common;
+    uint32_t Data;
+    uint32_t Lock;
+    uint32_t Format;
+    uint32_t Size;
 };
 
 struct D3DXVECTOR4 {
@@ -756,13 +757,13 @@ struct IDirectSoundStream {
 };
 
 struct IDirectSoundStreamVtbl {
-    unsigned long (__stdcall *AddRef)(struct IDirectSoundStream *);
-    unsigned long (__stdcall *Release)(struct IDirectSoundStream *);
-    long (__stdcall *GetInfo)(struct IDirectSoundStream *, struct _XMEDIAINFO *);
-    long (__stdcall *GetStatus)(struct IDirectSoundStream *, unsigned long *);
-    long (__stdcall *Process)(struct IDirectSoundStream *, const struct _XMEDIAPACKET *, const struct _XMEDIAPACKET *);
-    long (__stdcall *Discontinuity)(struct IDirectSoundStream *);
-    long (__stdcall *Flush)(struct IDirectSoundStream *);
+    uint32_t (__stdcall *AddRef)(struct IDirectSoundStream *);
+    uint32_t (__stdcall *Release)(struct IDirectSoundStream *);
+    int32_t (__stdcall *GetInfo)(struct IDirectSoundStream *, struct _XMEDIAINFO *);
+    int32_t (__stdcall *GetStatus)(struct IDirectSoundStream *, uint32_t *);
+    int32_t (__stdcall *Process)(struct IDirectSoundStream *, const struct _XMEDIAPACKET *, const struct _XMEDIAPACKET *);
+    int32_t (__stdcall *Discontinuity)(struct IDirectSoundStream *);
+    int32_t (__stdcall *Flush)(struct IDirectSoundStream *);
 };
 
 struct WSAData {
@@ -787,7 +788,7 @@ struct in_addr {
             unsigned short s_w1;
             unsigned short s_w2;
         } S_un_w;
-        unsigned long S_addr;
+        uint32_t S_addr;
     } S_un;
 };
 
@@ -831,33 +832,33 @@ struct _FLOATING_SAVE_AREA {
     unsigned short StatusWord;
     unsigned short TagWord;
     unsigned short ErrorOpcode;
-    unsigned long ErrorOffset;
-    unsigned long ErrorSelector;
-    unsigned long DataOffset;
-    unsigned long DataSelector;
-    unsigned long MXCsr;
-    unsigned long Reserved2;
+    uint32_t ErrorOffset;
+    uint32_t ErrorSelector;
+    uint32_t DataOffset;
+    uint32_t DataSelector;
+    uint32_t MXCsr;
+    uint32_t Reserved2;
     unsigned char RegisterArea[128];
     unsigned char XmmRegisterArea[128];
     unsigned char Reserved4[224];
-    unsigned long Cr0NpxState;
+    uint32_t Cr0NpxState;
 };
 
 struct _CONTEXT {
-    unsigned long ContextFlags;
+    uint32_t ContextFlags;
     struct _FLOATING_SAVE_AREA FloatSave;
-    unsigned long Edi;
-    unsigned long Esi;
-    unsigned long Ebx;
-    unsigned long Edx;
-    unsigned long Ecx;
-    unsigned long Eax;
-    unsigned long Ebp;
-    unsigned long Eip;
-    unsigned long SegCs;
-    unsigned long EFlags;
-    unsigned long Esp;
-    unsigned long SegSs;
+    uint32_t Edi;
+    uint32_t Esi;
+    uint32_t Ebx;
+    uint32_t Edx;
+    uint32_t Ecx;
+    uint32_t Eax;
+    uint32_t Ebp;
+    uint32_t Eip;
+    uint32_t SegCs;
+    uint32_t EFlags;
+    uint32_t Esp;
+    uint32_t SegSs;
 };
 
 struct _D3DBOX {
@@ -872,56 +873,56 @@ struct _D3DBOX {
 struct _D3DCAPS8 {
     enum _D3DDEVTYPE DeviceType;
     unsigned int AdapterOrdinal;
-    unsigned long Caps;
-    unsigned long Caps2;
-    unsigned long Caps3;
-    unsigned long PresentationIntervals;
-    unsigned long CursorCaps;
-    unsigned long DevCaps;
-    unsigned long PrimitiveMiscCaps;
-    unsigned long RasterCaps;
-    unsigned long ZCmpCaps;
-    unsigned long SrcBlendCaps;
-    unsigned long DestBlendCaps;
-    unsigned long AlphaCmpCaps;
-    unsigned long ShadeCaps;
-    unsigned long TextureCaps;
-    unsigned long TextureFilterCaps;
-    unsigned long CubeTextureFilterCaps;
-    unsigned long VolumeTextureFilterCaps;
-    unsigned long TextureAddressCaps;
-    unsigned long VolumeTextureAddressCaps;
-    unsigned long LineCaps;
-    unsigned long MaxTextureWidth;
-    unsigned long MaxTextureHeight;
-    unsigned long MaxVolumeExtent;
-    unsigned long MaxTextureRepeat;
-    unsigned long MaxTextureAspectRatio;
-    unsigned long MaxAnisotropy;
+    uint32_t Caps;
+    uint32_t Caps2;
+    uint32_t Caps3;
+    uint32_t PresentationIntervals;
+    uint32_t CursorCaps;
+    uint32_t DevCaps;
+    uint32_t PrimitiveMiscCaps;
+    uint32_t RasterCaps;
+    uint32_t ZCmpCaps;
+    uint32_t SrcBlendCaps;
+    uint32_t DestBlendCaps;
+    uint32_t AlphaCmpCaps;
+    uint32_t ShadeCaps;
+    uint32_t TextureCaps;
+    uint32_t TextureFilterCaps;
+    uint32_t CubeTextureFilterCaps;
+    uint32_t VolumeTextureFilterCaps;
+    uint32_t TextureAddressCaps;
+    uint32_t VolumeTextureAddressCaps;
+    uint32_t LineCaps;
+    uint32_t MaxTextureWidth;
+    uint32_t MaxTextureHeight;
+    uint32_t MaxVolumeExtent;
+    uint32_t MaxTextureRepeat;
+    uint32_t MaxTextureAspectRatio;
+    uint32_t MaxAnisotropy;
     float MaxVertexW;
     float GuardBandLeft;
     float GuardBandTop;
     float GuardBandRight;
     float GuardBandBottom;
     float ExtentsAdjust;
-    unsigned long StencilCaps;
-    unsigned long FVFCaps;
-    unsigned long TextureOpCaps;
-    unsigned long MaxTextureBlendStages;
-    unsigned long MaxSimultaneousTextures;
-    unsigned long VertexProcessingCaps;
-    unsigned long MaxActiveLights;
-    unsigned long MaxUserClipPlanes;
-    unsigned long MaxVertexBlendMatrices;
-    unsigned long MaxVertexBlendMatrixIndex;
+    uint32_t StencilCaps;
+    uint32_t FVFCaps;
+    uint32_t TextureOpCaps;
+    uint32_t MaxTextureBlendStages;
+    uint32_t MaxSimultaneousTextures;
+    uint32_t VertexProcessingCaps;
+    uint32_t MaxActiveLights;
+    uint32_t MaxUserClipPlanes;
+    uint32_t MaxVertexBlendMatrices;
+    uint32_t MaxVertexBlendMatrixIndex;
     float MaxPointSize;
-    unsigned long MaxPrimitiveCount;
-    unsigned long MaxVertexIndex;
-    unsigned long MaxStreams;
-    unsigned long MaxStreamStride;
-    unsigned long VertexShaderVersion;
-    unsigned long MaxVertexShaderConst;
-    unsigned long PixelShaderVersion;
+    uint32_t MaxPrimitiveCount;
+    uint32_t MaxVertexIndex;
+    uint32_t MaxStreams;
+    uint32_t MaxStreamStride;
+    uint32_t VertexShaderVersion;
+    uint32_t MaxVertexShaderConst;
+    uint32_t PixelShaderVersion;
     float MaxPixelShaderValue;
 };
 
@@ -965,114 +966,114 @@ struct _D3DPRESENT_PARAMETERS_ {
     unsigned int BackBufferHeight;
     enum _D3DFORMAT BackBufferFormat;
     unsigned int BackBufferCount;
-    unsigned long MultiSampleType;
+    uint32_t MultiSampleType;
     enum _D3DSWAPEFFECT SwapEffect;
     struct HWND__ *hDeviceWindow;
     int Windowed;
     int EnableAutoDepthStencil;
     enum _D3DFORMAT AutoDepthStencilFormat;
-    unsigned long Flags;
+    uint32_t Flags;
     unsigned int FullScreen_RefreshRateInHz;
     unsigned int FullScreen_PresentationInterval;
 };
 
 struct _D3DPixelShaderDef {
-    unsigned long PSAlphaInputs[8];
-    unsigned long PSFinalCombinerInputsABCD;
-    unsigned long PSFinalCombinerInputsEFG;
-    unsigned long PSConstant0[8];
-    unsigned long PSConstant1[8];
-    unsigned long PSAlphaOutputs[8];
-    unsigned long PSRGBInputs[8];
-    unsigned long PSCompareMode;
-    unsigned long PSFinalCombinerConstant0;
-    unsigned long PSFinalCombinerConstant1;
-    unsigned long PSRGBOutputs[8];
-    unsigned long PSCombinerCount;
-    unsigned long PSTextureModes;
-    unsigned long PSDotMapping;
-    unsigned long PSInputTexture;
-    unsigned long PSC0Mapping;
-    unsigned long PSC1Mapping;
-    unsigned long PSFinalCombinerConstants;
+    uint32_t PSAlphaInputs[8];
+    uint32_t PSFinalCombinerInputsABCD;
+    uint32_t PSFinalCombinerInputsEFG;
+    uint32_t PSConstant0[8];
+    uint32_t PSConstant1[8];
+    uint32_t PSAlphaOutputs[8];
+    uint32_t PSRGBInputs[8];
+    uint32_t PSCompareMode;
+    uint32_t PSFinalCombinerConstant0;
+    uint32_t PSFinalCombinerConstant1;
+    uint32_t PSRGBOutputs[8];
+    uint32_t PSCombinerCount;
+    uint32_t PSTextureModes;
+    uint32_t PSDotMapping;
+    uint32_t PSInputTexture;
+    uint32_t PSC0Mapping;
+    uint32_t PSC1Mapping;
+    uint32_t PSFinalCombinerConstants;
 };
 
 struct _D3DRECT {
-    long x1;
-    long y1;
-    long x2;
-    long y2;
+    int32_t x1;
+    int32_t y1;
+    int32_t x2;
+    int32_t y2;
 };
 
 struct _D3DSURFACE_DESC {
     enum _D3DFORMAT Format;
     enum _D3DRESOURCETYPE Type;
-    unsigned long Usage;
+    uint32_t Usage;
     unsigned int Size;
-    unsigned long MultiSampleType;
+    uint32_t MultiSampleType;
     unsigned int Width;
     unsigned int Height;
 };
 
 struct _D3DVIEWPORT8 {
-    unsigned long X;
-    unsigned long Y;
-    unsigned long Width;
-    unsigned long Height;
+    uint32_t X;
+    uint32_t Y;
+    uint32_t Width;
+    uint32_t Height;
     float MinZ;
     float MaxZ;
 };
 
 struct _DSBUFFERDESC {
-    unsigned long dwSize;
-    unsigned long dwFlags;
-    unsigned long dwBufferBytes;
+    uint32_t dwSize;
+    uint32_t dwFlags;
+    uint32_t dwBufferBytes;
     struct tWAVEFORMATEX *lpwfxFormat;
-    unsigned long dwMixBinMask;
-    unsigned long dwInputMixBinMask;
+    uint32_t dwMixBinMask;
+    uint32_t dwInputMixBinMask;
 };
 
 struct _DSCAPS {
-    unsigned long dwFree2DBuffers;
-    unsigned long dwFree3DBuffers;
-    unsigned long dwFreeBufferSGEs;
-    unsigned long dwMemoryAllocated;
+    uint32_t dwFree2DBuffers;
+    uint32_t dwFree3DBuffers;
+    uint32_t dwFreeBufferSGEs;
+    uint32_t dwMemoryAllocated;
 };
 
 struct _DSEFFECTIMAGELOC {
-    unsigned long dwI3DL2ReverbIndex;
-    unsigned long dwCrosstalkIndex;
+    uint32_t dwI3DL2ReverbIndex;
+    uint32_t dwCrosstalkIndex;
 };
 
 struct _DSI3DL2OBSTRUCTION {
-    long lHFLevel;
+    int32_t lHFLevel;
     float flLFRatio;
 };
 
 struct _DSI3DL2OCCLUSION {
-    long lHFLevel;
+    int32_t lHFLevel;
     float flLFRatio;
 };
 
 struct _DSI3DL2BUFFER {
-    long lDirect;
-    long lDirectHF;
-    long lRoom;
-    long lRoomHF;
+    int32_t lDirect;
+    int32_t lDirectHF;
+    int32_t lRoom;
+    int32_t lRoomHF;
     float flRoomRolloffFactor;
     struct _DSI3DL2OBSTRUCTION Obstruction;
     struct _DSI3DL2OCCLUSION Occlusion;
 };
 
 struct _DSI3DL2LISTENER {
-    long lRoom;
-    long lRoomHF;
+    int32_t lRoom;
+    int32_t lRoomHF;
     float flRoomRolloffFactor;
     float flDecayTime;
     float flDecayHFRatio;
-    long lReflections;
+    int32_t lReflections;
     float flReflectionsDelay;
-    long lReverb;
+    int32_t lReverb;
     float flReverbDelay;
     float flDiffusion;
     float flDensity;
@@ -1080,12 +1081,12 @@ struct _DSI3DL2LISTENER {
 };
 
 struct _DSSTREAMDESC {
-    unsigned long dwFlags;
-    unsigned long dwMaxAttachedPackets;
+    uint32_t dwFlags;
+    uint32_t dwMaxAttachedPackets;
     struct tWAVEFORMATEX *lpwfxFormat;
-    void (__stdcall *lpfnCallback)(void *, void *, unsigned long);
+    void (__stdcall *lpfnCallback)(void *, void *, uint32_t);
     void *lpvContext;
-    unsigned long dwMixBinMask;
+    uint32_t dwMixBinMask;
 };
 
 struct _EXCEPTION_POINTERS {
@@ -1094,27 +1095,27 @@ struct _EXCEPTION_POINTERS {
 };
 
 struct _FILETIME {
-    unsigned long dwLowDateTime;
-    unsigned long dwHighDateTime;
+    uint32_t dwLowDateTime;
+    uint32_t dwHighDateTime;
 };
 
 union _LARGE_INTEGER {
     struct {
 #ifdef HALO_BIG_ENDIAN
-        long HighPart;
-        unsigned long LowPart;
+        int32_t HighPart;
+        uint32_t LowPart;
 #else
-        unsigned long LowPart;
-        long HighPart;
+        uint32_t LowPart;
+        int32_t HighPart;
 #endif
     };
     struct {
 #ifdef HALO_BIG_ENDIAN
-        long HighPart;
-        unsigned long LowPart;
+        int32_t HighPart;
+        uint32_t LowPart;
 #else
-        unsigned long LowPart;
-        long HighPart;
+        uint32_t LowPart;
+        int32_t HighPart;
 #endif
     } u;
     __int64 QuadPart;
@@ -1125,10 +1126,10 @@ struct _LAUNCH_DATA {
 };
 
 struct _LD_LAUNCH_DASHBOARD {
-    unsigned long dwReason;
-    unsigned long dwContext;
-    unsigned long dwParameter1;
-    unsigned long dwParameter2;
+    uint32_t dwReason;
+    uint32_t dwContext;
+    uint32_t dwParameter1;
+    uint32_t dwParameter2;
     unsigned char Reserved[3056];
 };
 
@@ -1138,21 +1139,21 @@ struct _LIST_ENTRY {
 };
 
 struct _MEMORYSTATUS {
-    unsigned long dwLength;
-    unsigned long dwMemoryLoad;
-    unsigned long dwTotalPhys;
-    unsigned long dwAvailPhys;
-    unsigned long dwTotalPageFile;
-    unsigned long dwAvailPageFile;
-    unsigned long dwTotalVirtual;
-    unsigned long dwAvailVirtual;
+    uint32_t dwLength;
+    uint32_t dwMemoryLoad;
+    uint32_t dwTotalPhys;
+    uint32_t dwAvailPhys;
+    uint32_t dwTotalPageFile;
+    uint32_t dwAvailPageFile;
+    uint32_t dwTotalVirtual;
+    uint32_t dwAvailVirtual;
 };
 
 struct _OVERLAPPED {
-    unsigned long Internal;
-    unsigned long InternalHigh;
-    unsigned long Offset;
-    unsigned long OffsetHigh;
+    uint32_t Internal;
+    uint32_t InternalHigh;
+    uint32_t Offset;
+    uint32_t OffsetHigh;
     void *hEvent;
 };
 
@@ -1163,13 +1164,13 @@ struct _RTL_CRITICAL_SECTION {
             unsigned char Absolute;
             unsigned char Size;
             unsigned char Inserted;
-            long SignalState;
+            int32_t SignalState;
             struct _LIST_ENTRY WaitListHead;
         } Event;
-        unsigned long RawEvent[4];
+        uint32_t RawEvent[4];
     } Synchronization;
-    long LockCount;
-    long RecursionCount;
+    int32_t LockCount;
+    int32_t RecursionCount;
     void *OwningThread;
 };
 
@@ -1187,43 +1188,43 @@ struct _SYSTEMTIME {
 union _ULARGE_INTEGER {
     struct {
 #ifdef HALO_BIG_ENDIAN
-        unsigned long HighPart;
-        unsigned long LowPart;
+        uint32_t HighPart;
+        uint32_t LowPart;
 #else
-        unsigned long LowPart;
-        unsigned long HighPart;
+        uint32_t LowPart;
+        uint32_t HighPart;
 #endif
     };
     struct {
 #ifdef HALO_BIG_ENDIAN
-        unsigned long HighPart;
-        unsigned long LowPart;
+        uint32_t HighPart;
+        uint32_t LowPart;
 #else
-        unsigned long LowPart;
-        unsigned long HighPart;
+        uint32_t LowPart;
+        uint32_t HighPart;
 #endif
     } u;
     unsigned __int64 QuadPart;
 };
 
 struct _WIN32_FILE_ATTRIBUTE_DATA {
-    unsigned long dwFileAttributes;
+    uint32_t dwFileAttributes;
     struct _FILETIME ftCreationTime;
     struct _FILETIME ftLastAccessTime;
     struct _FILETIME ftLastWriteTime;
-    unsigned long nFileSizeHigh;
-    unsigned long nFileSizeLow;
+    uint32_t nFileSizeHigh;
+    uint32_t nFileSizeLow;
 };
 
 struct _WIN32_FIND_DATAA {
-    unsigned long dwFileAttributes;
+    uint32_t dwFileAttributes;
     struct _FILETIME ftCreationTime;
     struct _FILETIME ftLastAccessTime;
     struct _FILETIME ftLastWriteTime;
-    unsigned long nFileSizeHigh;
-    unsigned long nFileSizeLow;
-    unsigned long dwReserved0;
-    unsigned long dwReserved1;
+    uint32_t nFileSizeHigh;
+    uint32_t nFileSizeLow;
+    uint32_t dwReserved0;
+    uint32_t dwReserved1;
     char cFileName[260];
     char cAlternateFileName[14];
 };
@@ -1234,7 +1235,7 @@ struct _XCALCSIG_SIGNATURE {
 
 struct _XDEVICE_PREALLOC_TYPE {
     struct _XPP_DEVICE_TYPE *DeviceType;
-    unsigned long dwPreallocCount;
+    uint32_t dwPreallocCount;
 };
 
 struct _XGAME_FIND_DATA {
@@ -1244,10 +1245,10 @@ struct _XGAME_FIND_DATA {
 };
 
 struct _XINPUT_DEBUG_KEYQUEUE_PARAMETERS {
-    unsigned long dwFlags;
-    unsigned long dwQueueSize;
-    unsigned long dwRepeatDelay;
-    unsigned long dwRepeatInterval;
+    uint32_t dwFlags;
+    uint32_t dwQueueSize;
+    uint32_t dwRepeatDelay;
+    uint32_t dwRepeatInterval;
 };
 
 struct _XINPUT_DEBUG_KEYSTROKE {
@@ -1258,7 +1259,7 @@ struct _XINPUT_DEBUG_KEYSTROKE {
 
 #pragma pack(push, 2)
 struct _XINPUT_FEEDBACK_HEADER {
-    unsigned long dwStatus;
+    uint32_t dwStatus;
     void *hEvent;
     unsigned char Reserved[58];
 };
@@ -1287,23 +1288,23 @@ struct _XINPUT_GAMEPAD {
 
 #pragma pack(push, 2)
 struct _XINPUT_STATE {
-    unsigned long dwPacketNumber;
+    uint32_t dwPacketNumber;
     struct _XINPUT_GAMEPAD Gamepad;
 };
 #pragma pack(pop)
 
 struct _XMEDIAINFO {
-    unsigned long dwFlags;
-    unsigned long dwInputSize;
-    unsigned long dwOutputSize;
-    unsigned long dwMaxLookahead;
+    uint32_t dwFlags;
+    uint32_t dwInputSize;
+    uint32_t dwOutputSize;
+    uint32_t dwMaxLookahead;
 };
 
 struct _XMEDIAPACKET {
     void *pvBuffer;
-    unsigned long dwMaxSize;
-    unsigned long *pdwCompletedSize;
-    unsigned long *pdwStatus;
+    uint32_t dwMaxSize;
+    uint32_t *pdwCompletedSize;
+    uint32_t *pdwStatus;
     union {
         void *hCompletionEvent;
         void *pContext;
@@ -1312,7 +1313,7 @@ struct _XMEDIAPACKET {
 };
 
 struct _XPP_DEVICE_TYPE {
-    unsigned long Reserved[3];
+    uint32_t Reserved[3];
 };
 
 struct fd_set {
@@ -1336,8 +1337,8 @@ struct sockaddr_in {
 struct tWAVEFORMATEX {
     unsigned short wFormatTag;
     unsigned short nChannels;
-    unsigned long nSamplesPerSec;
-    unsigned long nAvgBytesPerSec;
+    uint32_t nSamplesPerSec;
+    uint32_t nAvgBytesPerSec;
     unsigned short nBlockAlign;
     unsigned short wBitsPerSample;
     unsigned short cbSize;
@@ -1345,15 +1346,15 @@ struct tWAVEFORMATEX {
 #pragma pack(pop)
 
 struct tagRECT {
-    long left;
-    long top;
-    long right;
-    long bottom;
+    int32_t left;
+    int32_t top;
+    int32_t right;
+    int32_t bottom;
 };
 
 struct timeval {
-    long tv_sec;
-    long tv_usec;
+    int32_t tv_sec;
+    int32_t tv_usec;
 };
 
 #pragma pack(push, 2)
@@ -1369,13 +1370,13 @@ typedef int BOOL;
 typedef unsigned char BYTE;
 typedef char CHAR;
 typedef struct _CONTEXT CONTEXT;
-typedef unsigned long D3DBACKBUFFER_TYPE;
+typedef uint32_t D3DBACKBUFFER_TYPE;
 typedef struct _D3DBOX D3DBOX;
 typedef struct D3DBaseTexture D3DBaseTexture;
-typedef void (*D3DCALLBACK)(unsigned long);
+typedef void (*D3DCALLBACK)(uint32_t);
 typedef enum _D3DCALLBACKTYPE D3DCALLBACKTYPE;
 typedef struct _D3DCAPS8 D3DCAPS8;
-typedef unsigned long D3DCOLOR;
+typedef uint32_t D3DCOLOR;
 typedef enum _D3DCUBEMAP_FACES D3DCUBEMAP_FACES;
 typedef struct D3DCubeTexture D3DCubeTexture;
 typedef enum _D3DDEVTYPE D3DDEVTYPE;
@@ -1387,14 +1388,14 @@ typedef struct _D3DLOCKED_RECT D3DLOCKED_RECT;
 typedef struct _D3DMATRIX D3DMATRIX;
 typedef enum _D3DPALETTESIZE D3DPALETTESIZE;
 typedef struct _D3DPixelShaderDef D3DPIXELSHADERDEF;
-typedef unsigned long D3DPOOL;
+typedef uint32_t D3DPOOL;
 typedef struct _D3DPRESENT_PARAMETERS_ D3DPRESENT_PARAMETERS;
 typedef enum _D3DPRIMITIVETYPE D3DPRIMITIVETYPE;
 typedef struct D3DPalette D3DPalette;
 typedef struct _D3DRECT D3DRECT;
 typedef enum _D3DRENDERSTATETYPE D3DRENDERSTATETYPE;
 typedef struct D3DResource D3DResource;
-typedef unsigned long D3DSHADERCONSTANTMODE;
+typedef uint32_t D3DSHADERCONSTANTMODE;
 typedef struct _D3DSURFACE_DESC D3DSURFACE_DESC;
 typedef struct D3DSurface D3DSurface;
 typedef enum _D3DTEXTURESTAGESTATETYPE D3DTEXTURESTAGESTATETYPE;
@@ -1411,8 +1412,8 @@ typedef struct _DSEFFECTIMAGELOC DSEFFECTIMAGELOC;
 typedef struct _DSI3DL2BUFFER DSI3DL2BUFFER;
 typedef struct _DSI3DL2LISTENER DSI3DL2LISTENER;
 typedef struct _DSSTREAMDESC DSSTREAMDESC;
-typedef unsigned long DWORD;
-typedef unsigned long DWORD_PTR;
+typedef uint32_t DWORD;
+typedef uint32_t DWORD_PTR;
 typedef struct Direct3D Direct3D;
 typedef struct _FILETIME FILETIME;
 typedef float FLOAT;
@@ -1421,7 +1422,7 @@ typedef void *HANDLE;
 typedef void *HGLOBAL;
 typedef struct HINSTANCE__ *HINSTANCE;
 typedef void *HLOCAL;
-typedef long HRESULT;
+typedef int32_t HRESULT;
 typedef struct HWND__ *HWND;
 typedef struct IDirectSoundBuffer IDirectSoundBuffer;
 typedef struct IDirectSoundStream IDirectSoundStream;
@@ -1430,7 +1431,7 @@ typedef int INT;
 typedef struct in_addr IN_ADDR;
 typedef union _LARGE_INTEGER LARGE_INTEGER;
 typedef struct _LAUNCH_DATA LAUNCH_DATA;
-typedef long LONG;
+typedef int32_t LONG;
 typedef __int64 LONGLONG;
 typedef const struct _DSBUFFERDESC *LPCDSBUFFERDESC;
 typedef const struct _DSEFFECTIMAGELOC *LPCDSEFFECTIMAGELOC;
@@ -1446,18 +1447,18 @@ typedef struct IDirectSoundBuffer *LPDIRECTSOUNDBUFFER;
 typedef struct IDirectSoundStream *LPDIRECTSOUNDSTREAM;
 typedef struct _DSCAPS *LPDSCAPS;
 typedef struct _DSEFFECTIMAGEDESC *LPDSEFFECTIMAGEDESC;
-typedef unsigned long *LPDWORD;
+typedef uint32_t *LPDWORD;
 typedef struct _FILETIME *LPFILETIME;
-typedef void (__stdcall *LPFNXMEDIAOBJECTCALLBACK)(void *, void *, unsigned long);
+typedef void (__stdcall *LPFNXMEDIAOBJECTCALLBACK)(void *, void *, uint32_t);
 typedef struct _GUID *LPGUID;
-typedef long *LPLONG;
+typedef int32_t *LPLONG;
 typedef struct _MEMORYSTATUS *LPMEMORYSTATUS;
 typedef struct _OVERLAPPED *LPOVERLAPPED;
-typedef void (__stdcall *LPOVERLAPPED_COMPLETION_ROUTINE)(unsigned long, unsigned long, struct _OVERLAPPED *);
+typedef void (__stdcall *LPOVERLAPPED_COMPLETION_ROUTINE)(uint32_t, uint32_t, struct _OVERLAPPED *);
 typedef void *LPSECURITY_ATTRIBUTES;
 typedef char *LPSTR;
 typedef struct _SYSTEMTIME *LPSYSTEMTIME;
-typedef unsigned long (__stdcall *LPTHREAD_START_ROUTINE)(void *);
+typedef uint32_t (__stdcall *LPTHREAD_START_ROUTINE)(void *);
 typedef struct IUnknown *LPUNKNOWN;
 typedef void *LPVOID;
 typedef struct _WIN32_FIND_DATAA *LPWIN32_FIND_DATAA;
@@ -1466,11 +1467,11 @@ typedef unsigned short *LPWSTR;
 typedef struct _XMEDIAINFO *LPXMEDIAINFO;
 typedef struct _MEMORYSTATUS MEMORYSTATUS;
 typedef struct _OVERLAPPED OVERLAPPED;
-typedef unsigned long *PDWORD;
+typedef uint32_t *PDWORD;
 typedef struct _EXCEPTION_POINTERS *PEXCEPTION_POINTERS;
 typedef struct _LAUNCH_DATA *PLAUNCH_DATA;
 typedef struct _LD_LAUNCH_DASHBOARD *PLD_LAUNCH_DASHBOARD;
-typedef long *PLONG;
+typedef int32_t *PLONG;
 typedef struct _RTL_CRITICAL_SECTION *PRTL_CRITICAL_SECTION;
 typedef union _ULARGE_INTEGER *PULARGE_INTEGER;
 typedef struct _XCALCSIG_SIGNATURE *PXCALCSIG_SIGNATURE;
@@ -1485,14 +1486,14 @@ typedef struct _XPP_DEVICE_TYPE *PXPP_DEVICE_TYPE;
 typedef struct tagRECT RECT;
 typedef struct _RTL_CRITICAL_SECTION RTL_CRITICAL_SECTION;
 typedef short SHORT;
-typedef unsigned long SIZE_T;
+typedef uint32_t SIZE_T;
 typedef unsigned int SOCKET;
 typedef struct _SYSTEMTIME SYSTEMTIME;
 typedef unsigned int UINT;
 typedef union _ULARGE_INTEGER ULARGE_INTEGER;
-typedef unsigned long ULONG;
+typedef uint32_t ULONG;
 typedef unsigned __int64 ULONGLONG;
-typedef unsigned long ULONG_PTR;
+typedef uint32_t ULONG_PTR;
 typedef struct tWAVEFORMATEX WAVEFORMATEX;
 typedef unsigned short WCHAR;
 typedef struct _WIN32_FILE_ATTRIBUTE_DATA WIN32_FILE_ATTRIBUTE_DATA;
@@ -1566,7 +1567,7 @@ typedef struct tWAVEFORMATEX tWAVEFORMATEX;
 typedef struct tagRECT tagRECT;
 typedef struct timeval timeval;
 typedef unsigned int u_int;
-typedef unsigned long u_long;
+typedef uint32_t u_long;
 typedef unsigned short u_short;
 typedef struct xbox_adpcmwaveformat_tag xbox_adpcmwaveformat_tag;
 
@@ -1576,237 +1577,237 @@ typedef struct xbox_adpcmwaveformat_tag xbox_adpcmwaveformat_tag;
 /* ---------- functions */
 
 int __stdcall CloseHandle(void *);
-long __stdcall CompareFileTime(const struct _FILETIME *, const struct _FILETIME *);
+int32_t __stdcall CompareFileTime(const struct _FILETIME *, const struct _FILETIME *);
 int __stdcall CopyFileA(const char *, const char *, int);
 int __stdcall CreateDirectoryA(const char *, void *);
 void *__stdcall CreateEventA(void *, int, int, const char *);
-void *__stdcall CreateFileA(const char *, unsigned long, unsigned long, void *, unsigned long, unsigned long, void *);
+void *__stdcall CreateFileA(const char *, uint32_t, uint32_t, void *, uint32_t, uint32_t, void *);
 void *__stdcall CreateMutexA(void *, int, const char *);
-void *__stdcall CreateThread(void *, unsigned long, unsigned long (__stdcall *)(void *), void *, unsigned long, unsigned long *);
-void __stdcall D3DCubeTexture_LockRect(struct D3DCubeTexture *, enum _D3DCUBEMAP_FACES, unsigned int, struct _D3DLOCKED_RECT *, const struct tagRECT *, unsigned long);
+void *__stdcall CreateThread(void *, uint32_t, uint32_t (__stdcall *)(void *), void *, uint32_t, uint32_t *);
+void __stdcall D3DCubeTexture_LockRect(struct D3DCubeTexture *, enum _D3DCUBEMAP_FACES, unsigned int, struct _D3DLOCKED_RECT *, const struct tagRECT *, uint32_t);
 void __stdcall D3DDevice_Begin(enum _D3DPRIMITIVETYPE);
 void __stdcall D3DDevice_BeginVisibilityTest(void);
 void __stdcall D3DDevice_BlockUntilVerticalBlank(void);
-void __stdcall D3DDevice_Clear(unsigned long, const struct _D3DRECT *, unsigned long, unsigned long, float, unsigned long);
-long __stdcall D3DDevice_CreateCubeTexture(unsigned int, unsigned int, unsigned long, enum _D3DFORMAT, unsigned long, struct D3DCubeTexture **);
-long __stdcall D3DDevice_CreateIndexBuffer(unsigned int, unsigned long, enum _D3DFORMAT, unsigned long, struct D3DIndexBuffer **);
-long __stdcall D3DDevice_CreatePalette(enum _D3DPALETTESIZE, struct D3DPalette **);
-long __stdcall D3DDevice_CreateTexture(unsigned int, unsigned int, unsigned int, unsigned long, enum _D3DFORMAT, unsigned long, struct D3DTexture **);
-long __stdcall D3DDevice_CreateVertexBuffer(unsigned int, unsigned long, unsigned long, unsigned long, struct D3DVertexBuffer **);
-long __stdcall D3DDevice_CreateVertexShader(const unsigned long *, const unsigned long *, unsigned long *, unsigned long);
-long __stdcall D3DDevice_CreateVolumeTexture(unsigned int, unsigned int, unsigned int, unsigned int, unsigned long, enum _D3DFORMAT, unsigned long, struct D3DVolumeTexture **);
-void __stdcall D3DDevice_DeleteVertexShader(unsigned long);
+void __stdcall D3DDevice_Clear(uint32_t, const struct _D3DRECT *, uint32_t, uint32_t, float, uint32_t);
+int32_t __stdcall D3DDevice_CreateCubeTexture(unsigned int, unsigned int, uint32_t, enum _D3DFORMAT, uint32_t, struct D3DCubeTexture **);
+int32_t __stdcall D3DDevice_CreateIndexBuffer(unsigned int, uint32_t, enum _D3DFORMAT, uint32_t, struct D3DIndexBuffer **);
+int32_t __stdcall D3DDevice_CreatePalette(enum _D3DPALETTESIZE, struct D3DPalette **);
+int32_t __stdcall D3DDevice_CreateTexture(unsigned int, unsigned int, unsigned int, uint32_t, enum _D3DFORMAT, uint32_t, struct D3DTexture **);
+int32_t __stdcall D3DDevice_CreateVertexBuffer(unsigned int, uint32_t, uint32_t, uint32_t, struct D3DVertexBuffer **);
+int32_t __stdcall D3DDevice_CreateVertexShader(const uint32_t *, const uint32_t *, uint32_t *, uint32_t);
+int32_t __stdcall D3DDevice_CreateVolumeTexture(unsigned int, unsigned int, unsigned int, unsigned int, uint32_t, enum _D3DFORMAT, uint32_t, struct D3DVolumeTexture **);
+void __stdcall D3DDevice_DeleteVertexShader(uint32_t);
 void __stdcall D3DDevice_DrawIndexedVertices(enum _D3DPRIMITIVETYPE, unsigned int, const unsigned short *);
 void __stdcall D3DDevice_DrawVertices(enum _D3DPRIMITIVETYPE, unsigned int, unsigned int);
 void __stdcall D3DDevice_End(void);
-long __stdcall D3DDevice_EndVisibilityTest(unsigned long);
-void __stdcall D3DDevice_GetBackBuffer(int, unsigned long, struct D3DSurface **);
-long __stdcall D3DDevice_GetDepthStencilSurface(struct D3DSurface **);
+int32_t __stdcall D3DDevice_EndVisibilityTest(uint32_t);
+void __stdcall D3DDevice_GetBackBuffer(int, uint32_t, struct D3DSurface **);
+int32_t __stdcall D3DDevice_GetDepthStencilSurface(struct D3DSurface **);
 void __stdcall D3DDevice_GetDeviceCaps(struct _D3DCAPS8 *);
 void __stdcall D3DDevice_GetTransform(enum _D3DTRANSFORMSTATETYPE, struct _D3DMATRIX *);
-void __stdcall D3DDevice_GetVertexShaderSize(unsigned long, unsigned int *);
-long __stdcall D3DDevice_GetVisibilityTestResult(unsigned long, unsigned int *, unsigned __int64 *);
-void __stdcall D3DDevice_InsertCallback(enum _D3DCALLBACKTYPE, void (*)(unsigned long), unsigned long);
+void __stdcall D3DDevice_GetVertexShaderSize(uint32_t, unsigned int *);
+int32_t __stdcall D3DDevice_GetVisibilityTestResult(uint32_t, unsigned int *, unsigned __int64 *);
+void __stdcall D3DDevice_InsertCallback(enum _D3DCALLBACKTYPE, void (*)(uint32_t), uint32_t);
 int __stdcall D3DDevice_IsBusy(void);
 void __stdcall D3DDevice_KickPushBuffer(void);
-void __stdcall D3DDevice_LoadVertexShader(unsigned long, unsigned long);
-long __stdcall D3DDevice_PersistDisplay(void);
+void __stdcall D3DDevice_LoadVertexShader(uint32_t, uint32_t);
+int32_t __stdcall D3DDevice_PersistDisplay(void);
 void __stdcall D3DDevice_Present(const struct tagRECT *, const struct tagRECT *, void *, void *);
-unsigned long __stdcall D3DDevice_Release(void);
-void __stdcall D3DDevice_SelectVertexShader(unsigned long, unsigned long);
-void __stdcall D3DDevice_SetFlickerFilter(unsigned long);
+uint32_t __stdcall D3DDevice_Release(void);
+void __stdcall D3DDevice_SelectVertexShader(uint32_t, uint32_t);
+void __stdcall D3DDevice_SetFlickerFilter(uint32_t);
 void __stdcall D3DDevice_SetIndices(struct D3DIndexBuffer *, unsigned int);
-void __stdcall D3DDevice_SetPalette(unsigned long, struct D3DPalette *);
+void __stdcall D3DDevice_SetPalette(uint32_t, struct D3DPalette *);
 void __stdcall D3DDevice_SetPixelShaderProgram(struct _D3DPixelShaderDef *);
-void __stdcall D3DDevice_SetRenderStateNotInline(enum _D3DRENDERSTATETYPE, unsigned long);
-void __stdcall D3DDevice_SetRenderState_BackFillMode(unsigned long);
-void __stdcall D3DDevice_SetRenderState_CullMode(unsigned long);
-void __fastcall D3DDevice_SetRenderState_Deferred(enum _D3DRENDERSTATETYPE, unsigned long);
-void __stdcall D3DDevice_SetRenderState_DoNotCullUncompressed(unsigned long);
-void __stdcall D3DDevice_SetRenderState_Dxt1NoiseEnable(unsigned long);
-void __stdcall D3DDevice_SetRenderState_EdgeAntiAlias(unsigned long);
-void __stdcall D3DDevice_SetRenderState_FillMode(unsigned long);
-void __stdcall D3DDevice_SetRenderState_FogColor(unsigned long);
-void __stdcall D3DDevice_SetRenderState_FrontFace(unsigned long);
-void __stdcall D3DDevice_SetRenderState_LineWidth(unsigned long);
-void __stdcall D3DDevice_SetRenderState_LogicOp(unsigned long);
-void __stdcall D3DDevice_SetRenderState_MultiSampleAntiAlias(unsigned long);
-void __stdcall D3DDevice_SetRenderState_MultiSampleMask(unsigned long);
-void __stdcall D3DDevice_SetRenderState_MultiSampleType(unsigned long);
-void __stdcall D3DDevice_SetRenderState_NormalizeNormals(unsigned long);
-void __stdcall D3DDevice_SetRenderState_OcclusionCullEnable(unsigned long);
-void __stdcall D3DDevice_SetRenderState_PSTextureModes(unsigned long);
-void __stdcall D3DDevice_SetRenderState_RopZCmpAlwaysRead(unsigned long);
-void __stdcall D3DDevice_SetRenderState_RopZRead(unsigned long);
-void __stdcall D3DDevice_SetRenderState_ShadowFunc(unsigned long);
-void __fastcall D3DDevice_SetRenderState_Simple(unsigned long, unsigned long);
-void __stdcall D3DDevice_SetRenderState_StencilCullEnable(unsigned long);
-void __stdcall D3DDevice_SetRenderState_StencilEnable(unsigned long);
-void __stdcall D3DDevice_SetRenderState_StencilFail(unsigned long);
-void __stdcall D3DDevice_SetRenderState_TextureFactor(unsigned long);
-void __stdcall D3DDevice_SetRenderState_TwoSidedLighting(unsigned long);
-void __stdcall D3DDevice_SetRenderState_VertexBlend(unsigned long);
-void __stdcall D3DDevice_SetRenderState_YuvEnable(unsigned long);
-void __stdcall D3DDevice_SetRenderState_ZBias(unsigned long);
-void __stdcall D3DDevice_SetRenderState_ZEnable(unsigned long);
+void __stdcall D3DDevice_SetRenderStateNotInline(enum _D3DRENDERSTATETYPE, uint32_t);
+void __stdcall D3DDevice_SetRenderState_BackFillMode(uint32_t);
+void __stdcall D3DDevice_SetRenderState_CullMode(uint32_t);
+void __fastcall D3DDevice_SetRenderState_Deferred(enum _D3DRENDERSTATETYPE, uint32_t);
+void __stdcall D3DDevice_SetRenderState_DoNotCullUncompressed(uint32_t);
+void __stdcall D3DDevice_SetRenderState_Dxt1NoiseEnable(uint32_t);
+void __stdcall D3DDevice_SetRenderState_EdgeAntiAlias(uint32_t);
+void __stdcall D3DDevice_SetRenderState_FillMode(uint32_t);
+void __stdcall D3DDevice_SetRenderState_FogColor(uint32_t);
+void __stdcall D3DDevice_SetRenderState_FrontFace(uint32_t);
+void __stdcall D3DDevice_SetRenderState_LineWidth(uint32_t);
+void __stdcall D3DDevice_SetRenderState_LogicOp(uint32_t);
+void __stdcall D3DDevice_SetRenderState_MultiSampleAntiAlias(uint32_t);
+void __stdcall D3DDevice_SetRenderState_MultiSampleMask(uint32_t);
+void __stdcall D3DDevice_SetRenderState_MultiSampleType(uint32_t);
+void __stdcall D3DDevice_SetRenderState_NormalizeNormals(uint32_t);
+void __stdcall D3DDevice_SetRenderState_OcclusionCullEnable(uint32_t);
+void __stdcall D3DDevice_SetRenderState_PSTextureModes(uint32_t);
+void __stdcall D3DDevice_SetRenderState_RopZCmpAlwaysRead(uint32_t);
+void __stdcall D3DDevice_SetRenderState_RopZRead(uint32_t);
+void __stdcall D3DDevice_SetRenderState_ShadowFunc(uint32_t);
+void __fastcall D3DDevice_SetRenderState_Simple(uint32_t, uint32_t);
+void __stdcall D3DDevice_SetRenderState_StencilCullEnable(uint32_t);
+void __stdcall D3DDevice_SetRenderState_StencilEnable(uint32_t);
+void __stdcall D3DDevice_SetRenderState_StencilFail(uint32_t);
+void __stdcall D3DDevice_SetRenderState_TextureFactor(uint32_t);
+void __stdcall D3DDevice_SetRenderState_TwoSidedLighting(uint32_t);
+void __stdcall D3DDevice_SetRenderState_VertexBlend(uint32_t);
+void __stdcall D3DDevice_SetRenderState_YuvEnable(uint32_t);
+void __stdcall D3DDevice_SetRenderState_ZBias(uint32_t);
+void __stdcall D3DDevice_SetRenderState_ZEnable(uint32_t);
 void __stdcall D3DDevice_SetRenderTarget(struct D3DSurface *, struct D3DSurface *);
-void __stdcall D3DDevice_SetShaderConstantMode(unsigned long);
+void __stdcall D3DDevice_SetShaderConstantMode(uint32_t);
 void __stdcall D3DDevice_SetSoftDisplayFilter(int);
 void __stdcall D3DDevice_SetStreamSource(unsigned int, struct D3DVertexBuffer *, unsigned int);
-void __stdcall D3DDevice_SetTexture(unsigned long, struct D3DBaseTexture *);
-void __stdcall D3DDevice_SetTextureState_BorderColor(unsigned long, unsigned long);
-void __stdcall D3DDevice_SetTextureState_BumpEnv(unsigned long, enum _D3DTEXTURESTAGESTATETYPE, unsigned long);
-void __stdcall D3DDevice_SetTextureState_ColorKeyColor(unsigned long, unsigned long);
-void __fastcall D3DDevice_SetTextureState_Deferred(unsigned long, enum _D3DTEXTURESTAGESTATETYPE, unsigned long);
-void __stdcall D3DDevice_SetTextureState_TexCoordIndex(unsigned long, unsigned long);
+void __stdcall D3DDevice_SetTexture(uint32_t, struct D3DBaseTexture *);
+void __stdcall D3DDevice_SetTextureState_BorderColor(uint32_t, uint32_t);
+void __stdcall D3DDevice_SetTextureState_BumpEnv(uint32_t, enum _D3DTEXTURESTAGESTATETYPE, uint32_t);
+void __stdcall D3DDevice_SetTextureState_ColorKeyColor(uint32_t, uint32_t);
+void __fastcall D3DDevice_SetTextureState_Deferred(uint32_t, enum _D3DTEXTURESTAGESTATETYPE, uint32_t);
+void __stdcall D3DDevice_SetTextureState_TexCoordIndex(uint32_t, uint32_t);
 void __stdcall D3DDevice_SetTransform(enum _D3DTRANSFORMSTATETYPE, const struct _D3DMATRIX *);
 void __stdcall D3DDevice_SetVertexData2f(int, float, float);
 void __stdcall D3DDevice_SetVertexData2s(int, short, short);
 void __stdcall D3DDevice_SetVertexData4f(int, float, float, float, float);
 void __stdcall D3DDevice_SetVertexData4ub(int, unsigned char, unsigned char, unsigned char, unsigned char);
-void __stdcall D3DDevice_SetVertexDataColor(int, unsigned long);
-void __stdcall D3DDevice_SetVertexShader(unsigned long);
-void __stdcall D3DDevice_SetVertexShaderConstant(int, const void *, unsigned long);
-void __stdcall D3DDevice_SetVerticalBlankCallback(void (*)(unsigned long));
+void __stdcall D3DDevice_SetVertexDataColor(int, uint32_t);
+void __stdcall D3DDevice_SetVertexShader(uint32_t);
+void __stdcall D3DDevice_SetVertexShaderConstant(int, const void *, uint32_t);
+void __stdcall D3DDevice_SetVerticalBlankCallback(void (*)(uint32_t));
 void __stdcall D3DDevice_SetViewport(const struct _D3DVIEWPORT8 *);
-void __stdcall D3DPalette_Lock(struct D3DPalette *, unsigned long **, unsigned long);
+void __stdcall D3DPalette_Lock(struct D3DPalette *, uint32_t **, uint32_t);
 void __stdcall D3DResource_BlockUntilNotBusy(struct D3DResource *);
 int __stdcall D3DResource_IsBusy(struct D3DResource *);
 void __stdcall D3DResource_Register(struct D3DResource *, void *);
-unsigned long __stdcall D3DResource_Release(struct D3DResource *);
+uint32_t __stdcall D3DResource_Release(struct D3DResource *);
 void __stdcall D3DSurface_GetDesc(struct D3DSurface *, struct _D3DSURFACE_DESC *);
-void __stdcall D3DSurface_LockRect(struct D3DSurface *, struct _D3DLOCKED_RECT *, const struct tagRECT *, unsigned long);
+void __stdcall D3DSurface_LockRect(struct D3DSurface *, struct _D3DLOCKED_RECT *, const struct tagRECT *, uint32_t);
 void __stdcall D3DTexture_GetLevelDesc(struct D3DTexture *, unsigned int, struct _D3DSURFACE_DESC *);
-long __stdcall D3DTexture_GetSurfaceLevel(struct D3DTexture *, unsigned int, struct D3DSurface **);
-void __stdcall D3DTexture_LockRect(struct D3DTexture *, unsigned int, struct _D3DLOCKED_RECT *, const struct tagRECT *, unsigned long);
-void __stdcall D3DVertexBuffer_Lock(struct D3DVertexBuffer *, unsigned int, unsigned int, unsigned char **, unsigned long);
-void __stdcall D3DVolumeTexture_LockBox(struct D3DVolumeTexture *, unsigned int, struct _D3DLOCKED_BOX *, const struct _D3DBOX *, unsigned long);
+int32_t __stdcall D3DTexture_GetSurfaceLevel(struct D3DTexture *, unsigned int, struct D3DSurface **);
+void __stdcall D3DTexture_LockRect(struct D3DTexture *, unsigned int, struct _D3DLOCKED_RECT *, const struct tagRECT *, uint32_t);
+void __stdcall D3DVertexBuffer_Lock(struct D3DVertexBuffer *, unsigned int, unsigned int, unsigned char **, uint32_t);
+void __stdcall D3DVolumeTexture_LockBox(struct D3DVolumeTexture *, unsigned int, struct _D3DLOCKED_BOX *, const struct _D3DBOX *, uint32_t);
 D3DXMATRIX *D3DXMatrixIdentity(D3DXMATRIX *);
 D3DXMATRIX *__stdcall D3DXMatrixOrthoLH(D3DXMATRIX *, float, float, float, float);
 D3DXMATRIX *__stdcall D3DXMatrixPerspectiveLH(D3DXMATRIX *, float, float, float, float);
 struct D3DXVECTOR4 *__stdcall D3DXVec4Transform(struct D3DXVECTOR4 *, const struct D3DXVECTOR4 *, const D3DXMATRIX *);
 int __stdcall DeleteFileA(const char *);
 struct Direct3D *__stdcall Direct3DCreate8(unsigned int);
-long __stdcall Direct3D_CreateDevice(unsigned int, enum _D3DDEVTYPE, void *, unsigned long, struct _D3DPRESENT_PARAMETERS_ *, struct D3DDevice **);
-void __stdcall Direct3D_SetPushBufferSize(unsigned long, unsigned long);
-long __stdcall DirectSoundCreate(struct _GUID *, struct IDirectSound **, struct IUnknown *);
-long __stdcall DirectSoundCreateBuffer(const struct _DSBUFFERDESC *, struct IDirectSoundBuffer **);
+int32_t __stdcall Direct3D_CreateDevice(unsigned int, enum _D3DDEVTYPE, void *, uint32_t, struct _D3DPRESENT_PARAMETERS_ *, struct D3DDevice **);
+void __stdcall Direct3D_SetPushBufferSize(uint32_t, uint32_t);
+int32_t __stdcall DirectSoundCreate(struct _GUID *, struct IDirectSound **, struct IUnknown *);
+int32_t __stdcall DirectSoundCreateBuffer(const struct _DSBUFFERDESC *, struct IDirectSoundBuffer **);
 void __stdcall DirectSoundDoWork(void);
 void __stdcall DirectSoundUseFullHRTF(void);
 void *__stdcall FindFirstFileA(const char *, struct _WIN32_FIND_DATAA *);
 int __stdcall FindNextFileA(void *, struct _WIN32_FIND_DATAA *);
 int __stdcall GetDiskFreeSpaceExA(const char *, union _ULARGE_INTEGER *, union _ULARGE_INTEGER *, union _ULARGE_INTEGER *);
-int __stdcall GetExitCodeThread(void *, unsigned long *);
-unsigned long __stdcall GetFileAttributesA(const char *);
+int __stdcall GetExitCodeThread(void *, uint32_t *);
+uint32_t __stdcall GetFileAttributesA(const char *);
 int __stdcall GetFileAttributesExA(const char *, enum _GET_FILEEX_INFO_LEVELS, void *);
-unsigned long __stdcall GetFileSize(void *, unsigned long *);
+uint32_t __stdcall GetFileSize(void *, uint32_t *);
 int __stdcall GetFileTime(void *, struct _FILETIME *, struct _FILETIME *, struct _FILETIME *);
-unsigned long __stdcall GetLastError(void);
+uint32_t __stdcall GetLastError(void);
 void __stdcall GetSystemTime(struct _SYSTEMTIME *);
-unsigned long __stdcall GetTickCount(void);
-void *__stdcall GlobalAlloc(unsigned int, unsigned long);
+uint32_t __stdcall GetTickCount(void);
+void *__stdcall GlobalAlloc(unsigned int, uint32_t);
 void __stdcall GlobalMemoryStatus(struct _MEMORYSTATUS *);
-void *__stdcall GlobalReAlloc(void *, unsigned long, unsigned int);
-long __stdcall IDirectSoundBuffer_Play(struct IDirectSoundBuffer *, unsigned long, unsigned long, unsigned long);
-unsigned long __stdcall IDirectSoundBuffer_Release(struct IDirectSoundBuffer *);
-long __stdcall IDirectSoundBuffer_SetBufferData(struct IDirectSoundBuffer *, void *, unsigned long);
-long __stdcall IDirectSoundBuffer_SetCurrentPosition(struct IDirectSoundBuffer *, unsigned long);
-long __stdcall IDirectSoundBuffer_SetLoopRegion(struct IDirectSoundBuffer *, unsigned long, unsigned long);
-long __stdcall IDirectSoundBuffer_SetPitch(struct IDirectSoundBuffer *, long);
-long __stdcall IDirectSoundBuffer_SetVolume(struct IDirectSoundBuffer *, long);
-long __stdcall IDirectSoundBuffer_Stop(struct IDirectSoundBuffer *);
-long __stdcall IDirectSoundStream_SetConeAngles(struct IDirectSoundStream *, unsigned long, unsigned long, unsigned long);
-long __stdcall IDirectSoundStream_SetConeOrientation(struct IDirectSoundStream *, float, float, float, unsigned long);
-long __stdcall IDirectSoundStream_SetConeOutsideVolume(struct IDirectSoundStream *, long, unsigned long);
-long __stdcall IDirectSoundStream_SetFrequency(struct IDirectSoundStream *, unsigned long);
-long __stdcall IDirectSoundStream_SetI3DL2Source(struct IDirectSoundStream *, const struct _DSI3DL2BUFFER *, unsigned long);
-long __stdcall IDirectSoundStream_SetMaxDistance(struct IDirectSoundStream *, float, unsigned long);
-long __stdcall IDirectSoundStream_SetMinDistance(struct IDirectSoundStream *, float, unsigned long);
-long __stdcall IDirectSoundStream_SetMixBinVolumes(struct IDirectSoundStream *, unsigned long, const long *);
-long __stdcall IDirectSoundStream_SetMixBins(struct IDirectSoundStream *, unsigned long);
-long __stdcall IDirectSoundStream_SetMode(struct IDirectSoundStream *, unsigned long, unsigned long);
-long __stdcall IDirectSoundStream_SetPosition(struct IDirectSoundStream *, float, float, float, unsigned long);
-long __stdcall IDirectSoundStream_SetVelocity(struct IDirectSoundStream *, float, float, float, unsigned long);
-long __stdcall IDirectSoundStream_SetVolume(struct IDirectSoundStream *, long);
-long __stdcall IDirectSound_CommitDeferredSettings(struct IDirectSound *);
-long __stdcall IDirectSound_CreateSoundBuffer(struct IDirectSound *, const struct _DSBUFFERDESC *, struct IDirectSoundBuffer **, struct IUnknown *);
-long __stdcall IDirectSound_CreateSoundStream(struct IDirectSound *, const struct _DSSTREAMDESC *, struct IDirectSoundStream **, struct IUnknown *);
-long __stdcall IDirectSound_DownloadEffectsImage(struct IDirectSound *, const void *, unsigned long, const struct _DSEFFECTIMAGELOC *, struct _DSEFFECTIMAGEDESC **);
-long __stdcall IDirectSound_GetCaps(struct IDirectSound *, struct _DSCAPS *);
-long __stdcall IDirectSound_GetSpeakerConfig(struct IDirectSound *, unsigned long *);
-unsigned long __stdcall IDirectSound_Release(struct IDirectSound *);
-long __stdcall IDirectSound_SetDistanceFactor(struct IDirectSound *, float, unsigned long);
-long __stdcall IDirectSound_SetI3DL2Listener(struct IDirectSound *, const struct _DSI3DL2LISTENER *, unsigned long);
-long __stdcall IDirectSound_SetMixBinHeadroom(struct IDirectSound *, unsigned long, unsigned long);
-long __stdcall IDirectSound_SetOrientation(struct IDirectSound *, float, float, float, float, float, float, unsigned long);
-long __stdcall IDirectSound_SetPosition(struct IDirectSound *, float, float, float, unsigned long);
-long __stdcall IDirectSound_SetRolloffFactor(struct IDirectSound *, float, unsigned long);
-long __stdcall IDirectSound_SetVelocity(struct IDirectSound *, float, float, float, unsigned long);
+void *__stdcall GlobalReAlloc(void *, uint32_t, unsigned int);
+int32_t __stdcall IDirectSoundBuffer_Play(struct IDirectSoundBuffer *, uint32_t, uint32_t, uint32_t);
+uint32_t __stdcall IDirectSoundBuffer_Release(struct IDirectSoundBuffer *);
+int32_t __stdcall IDirectSoundBuffer_SetBufferData(struct IDirectSoundBuffer *, void *, uint32_t);
+int32_t __stdcall IDirectSoundBuffer_SetCurrentPosition(struct IDirectSoundBuffer *, uint32_t);
+int32_t __stdcall IDirectSoundBuffer_SetLoopRegion(struct IDirectSoundBuffer *, uint32_t, uint32_t);
+int32_t __stdcall IDirectSoundBuffer_SetPitch(struct IDirectSoundBuffer *, int32_t);
+int32_t __stdcall IDirectSoundBuffer_SetVolume(struct IDirectSoundBuffer *, int32_t);
+int32_t __stdcall IDirectSoundBuffer_Stop(struct IDirectSoundBuffer *);
+int32_t __stdcall IDirectSoundStream_SetConeAngles(struct IDirectSoundStream *, uint32_t, uint32_t, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetConeOrientation(struct IDirectSoundStream *, float, float, float, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetConeOutsideVolume(struct IDirectSoundStream *, int32_t, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetFrequency(struct IDirectSoundStream *, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetI3DL2Source(struct IDirectSoundStream *, const struct _DSI3DL2BUFFER *, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetMaxDistance(struct IDirectSoundStream *, float, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetMinDistance(struct IDirectSoundStream *, float, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetMixBinVolumes(struct IDirectSoundStream *, uint32_t, const int32_t *);
+int32_t __stdcall IDirectSoundStream_SetMixBins(struct IDirectSoundStream *, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetMode(struct IDirectSoundStream *, uint32_t, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetPosition(struct IDirectSoundStream *, float, float, float, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetVelocity(struct IDirectSoundStream *, float, float, float, uint32_t);
+int32_t __stdcall IDirectSoundStream_SetVolume(struct IDirectSoundStream *, int32_t);
+int32_t __stdcall IDirectSound_CommitDeferredSettings(struct IDirectSound *);
+int32_t __stdcall IDirectSound_CreateSoundBuffer(struct IDirectSound *, const struct _DSBUFFERDESC *, struct IDirectSoundBuffer **, struct IUnknown *);
+int32_t __stdcall IDirectSound_CreateSoundStream(struct IDirectSound *, const struct _DSSTREAMDESC *, struct IDirectSoundStream **, struct IUnknown *);
+int32_t __stdcall IDirectSound_DownloadEffectsImage(struct IDirectSound *, const void *, uint32_t, const struct _DSEFFECTIMAGELOC *, struct _DSEFFECTIMAGEDESC **);
+int32_t __stdcall IDirectSound_GetCaps(struct IDirectSound *, struct _DSCAPS *);
+int32_t __stdcall IDirectSound_GetSpeakerConfig(struct IDirectSound *, uint32_t *);
+uint32_t __stdcall IDirectSound_Release(struct IDirectSound *);
+int32_t __stdcall IDirectSound_SetDistanceFactor(struct IDirectSound *, float, uint32_t);
+int32_t __stdcall IDirectSound_SetI3DL2Listener(struct IDirectSound *, const struct _DSI3DL2LISTENER *, uint32_t);
+int32_t __stdcall IDirectSound_SetMixBinHeadroom(struct IDirectSound *, uint32_t, uint32_t);
+int32_t __stdcall IDirectSound_SetOrientation(struct IDirectSound *, float, float, float, float, float, float, uint32_t);
+int32_t __stdcall IDirectSound_SetPosition(struct IDirectSound *, float, float, float, uint32_t);
+int32_t __stdcall IDirectSound_SetRolloffFactor(struct IDirectSound *, float, uint32_t);
+int32_t __stdcall IDirectSound_SetVelocity(struct IDirectSound *, float, float, float, uint32_t);
 void *__stdcall LocalFree(void *);
-unsigned long __stdcall LocalSize(void *);
+uint32_t __stdcall LocalSize(void *);
 int __stdcall MoveFileA(const char *, const char *);
 void __stdcall OutputDebugStringA(const char *);
 int __stdcall QueryPerformanceCounter(union _LARGE_INTEGER *);
 int __stdcall QueryPerformanceFrequency(union _LARGE_INTEGER *);
-int __stdcall ReadFile(void *, void *, unsigned long, unsigned long *, struct _OVERLAPPED *);
-int __stdcall ReadFileEx(void *, void *, unsigned long, struct _OVERLAPPED *, void (__stdcall *)(unsigned long, unsigned long, struct _OVERLAPPED *));
+int __stdcall ReadFile(void *, void *, uint32_t, uint32_t *, struct _OVERLAPPED *);
+int __stdcall ReadFileEx(void *, void *, uint32_t, struct _OVERLAPPED *, void (__stdcall *)(uint32_t, uint32_t, struct _OVERLAPPED *));
 int __stdcall ReleaseMutex(void *);
 int __stdcall RemoveDirectoryA(const char *);
 int __stdcall ResetEvent(void *);
-unsigned long __stdcall ResumeThread(void *);
+uint32_t __stdcall ResumeThread(void *);
 int __stdcall SetEndOfFile(void *);
 int __stdcall SetEvent(void *);
-int __stdcall SetFileAttributesA(const char *, unsigned long);
-unsigned long __stdcall SetFilePointer(void *, long, long *, unsigned long);
+int __stdcall SetFileAttributesA(const char *, uint32_t);
+uint32_t __stdcall SetFilePointer(void *, int32_t, int32_t *, uint32_t);
 int __stdcall SetFileTime(void *, const struct _FILETIME *, const struct _FILETIME *, const struct _FILETIME *);
-void __stdcall SetLastError(unsigned long);
+void __stdcall SetLastError(uint32_t);
 int __stdcall SetThreadPriority(void *, int);
-void __stdcall Sleep(unsigned long);
-unsigned long __stdcall SleepEx(unsigned long, int);
+void __stdcall Sleep(uint32_t);
+uint32_t __stdcall SleepEx(uint32_t, int);
 int __stdcall SwitchToThread(void);
 int __stdcall SystemTimeToFileTime(const struct _SYSTEMTIME *, struct _FILETIME *);
-int __stdcall VirtualProtect(void *, unsigned long, unsigned long, unsigned long *);
+int __stdcall VirtualProtect(void *, uint32_t, uint32_t, uint32_t *);
 int __stdcall WSACleanup(void);
 int __stdcall WSAGetLastError(void);
 void __stdcall WSASetLastError(int);
 int __stdcall WSAStartup(unsigned short, struct WSAData *);
-unsigned long __stdcall WaitForSingleObject(void *, unsigned long);
-unsigned long __stdcall WaitForSingleObjectEx(void *, unsigned long, int);
-int __stdcall WriteFile(void *, const void *, unsigned long, unsigned long *, struct _OVERLAPPED *);
-int __stdcall WriteFileEx(void *, const void *, unsigned long, struct _OVERLAPPED *, void (__stdcall *)(unsigned long, unsigned long, struct _OVERLAPPED *));
-void *__stdcall XCalculateSignatureBegin(unsigned long);
-unsigned long __stdcall XCalculateSignatureEnd(void *, struct _XCALCSIG_SIGNATURE *);
-unsigned long __stdcall XCalculateSignatureUpdate(void *, const unsigned char *, unsigned long);
-unsigned long __stdcall XCreateSaveGame(const char *, const unsigned short *, unsigned long, unsigned long, char *, unsigned int);
-unsigned long __stdcall XDeleteSaveGame(const char *, const unsigned short *);
+uint32_t __stdcall WaitForSingleObject(void *, uint32_t);
+uint32_t __stdcall WaitForSingleObjectEx(void *, uint32_t, int);
+int __stdcall WriteFile(void *, const void *, uint32_t, uint32_t *, struct _OVERLAPPED *);
+int __stdcall WriteFileEx(void *, const void *, uint32_t, struct _OVERLAPPED *, void (__stdcall *)(uint32_t, uint32_t, struct _OVERLAPPED *));
+void *__stdcall XCalculateSignatureBegin(uint32_t);
+uint32_t __stdcall XCalculateSignatureEnd(void *, struct _XCALCSIG_SIGNATURE *);
+uint32_t __stdcall XCalculateSignatureUpdate(void *, const unsigned char *, uint32_t);
+uint32_t __stdcall XCreateSaveGame(const char *, const unsigned short *, uint32_t, uint32_t, char *, unsigned int);
+uint32_t __stdcall XDeleteSaveGame(const char *, const unsigned short *);
 int __stdcall XFindClose(void *);
 void *__stdcall XFindFirstNicknameW(int, unsigned short *, unsigned int);
 void *__stdcall XFindFirstSaveGame(const char *, struct _XGAME_FIND_DATA *);
 int __stdcall XFindNextSaveGame(void *, struct _XGAME_FIND_DATA *);
-int __stdcall XGetDeviceChanges(struct _XPP_DEVICE_TYPE *, unsigned long *, unsigned long *);
-unsigned long __stdcall XGetLanguage(void);
-unsigned long __stdcall XGetLaunchInfo(unsigned long *, struct _LAUNCH_DATA *);
-void __stdcall XInitDevices(unsigned long, struct _XDEVICE_PREALLOC_TYPE *);
+int __stdcall XGetDeviceChanges(struct _XPP_DEVICE_TYPE *, uint32_t *, uint32_t *);
+uint32_t __stdcall XGetLanguage(void);
+uint32_t __stdcall XGetLaunchInfo(uint32_t *, struct _LAUNCH_DATA *);
+void __stdcall XInitDevices(uint32_t, struct _XDEVICE_PREALLOC_TYPE *);
 void __stdcall XInputClose(void *);
-unsigned long __stdcall XInputDebugGetKeystroke(struct _XINPUT_DEBUG_KEYSTROKE *);
-unsigned long __stdcall XInputDebugInitKeyboardQueue(struct _XINPUT_DEBUG_KEYQUEUE_PARAMETERS *);
-unsigned long __stdcall XInputGetState(void *, struct _XINPUT_STATE *);
-void *__stdcall XInputOpen(struct _XPP_DEVICE_TYPE *, unsigned long, unsigned long, struct _XINPUT_POLLING_PARAMETERS *);
-unsigned long __stdcall XInputSetState(void *, struct _XINPUT_FEEDBACK *);
-unsigned long __stdcall XLaunchNewImageA(const char *, struct _LAUNCH_DATA *);
+uint32_t __stdcall XInputDebugGetKeystroke(struct _XINPUT_DEBUG_KEYSTROKE *);
+uint32_t __stdcall XInputDebugInitKeyboardQueue(struct _XINPUT_DEBUG_KEYQUEUE_PARAMETERS *);
+uint32_t __stdcall XInputGetState(void *, struct _XINPUT_STATE *);
+void *__stdcall XInputOpen(struct _XPP_DEVICE_TYPE *, uint32_t, uint32_t, struct _XINPUT_POLLING_PARAMETERS *);
+uint32_t __stdcall XInputSetState(void *, struct _XINPUT_FEEDBACK *);
+uint32_t __stdcall XLaunchNewImageA(const char *, struct _LAUNCH_DATA *);
 int __stdcall XNetCleanup(void);
 int __stdcall XNetCreateKey(struct XNKID *, struct XNKEY *);
-unsigned long __stdcall XNetGetEthernetLinkStatus(void);
-unsigned long __stdcall XNetGetTitleXnAddr(struct XNADDR *);
+uint32_t __stdcall XNetGetEthernetLinkStatus(void);
+uint32_t __stdcall XNetGetTitleXnAddr(struct XNADDR *);
 int __stdcall XNetRandom(unsigned char *, unsigned int);
 int __stdcall XNetRegisterKey(const struct XNKID *, const struct XNKEY *);
 int __stdcall XNetStartup(const struct XNetStartupParams *);
 int __stdcall XNetUnregisterKey(const struct XNKID *);
 int __stdcall XNetXnAddrToInAddr(const struct XNADDR *, const struct XNKID *, struct in_addr *);
-void *__stdcall XPhysicalAlloc(unsigned long, unsigned long, unsigned long, unsigned long);
+void *__stdcall XPhysicalAlloc(uint32_t, uint32_t, uint32_t, uint32_t);
 void __stdcall XPhysicalFree(void *);
-void __stdcall XPhysicalProtect(void *, unsigned long, unsigned long);
-unsigned long __stdcall XQueryMemoryProtect(void *);
+void __stdcall XPhysicalProtect(void *, uint32_t, uint32_t);
+uint32_t __stdcall XQueryMemoryProtect(void *);
 int __stdcall XSetNicknameW(const unsigned short *, int);
 int __stdcall __WSAFDIsSet(unsigned int, struct fd_set *);
 unsigned int __stdcall accept(unsigned int, struct sockaddr *, int *);
@@ -1816,12 +1817,12 @@ int __stdcall connect(unsigned int, const struct sockaddr *, int);
 int __stdcall getpeername(unsigned int, struct sockaddr *, int *);
 int __stdcall getsockname(unsigned int, struct sockaddr *, int *);
 int __stdcall getsockopt(unsigned int, int, int, char *, int *);
-unsigned long __stdcall htonl(unsigned long);
+uint32_t __stdcall htonl(uint32_t);
 unsigned short __stdcall htons(unsigned short);
-unsigned long __stdcall inet_addr(const char *);
-int __stdcall ioctlsocket(unsigned int, long, unsigned long *);
+uint32_t __stdcall inet_addr(const char *);
+int __stdcall ioctlsocket(unsigned int, int32_t, uint32_t *);
 int __stdcall listen(unsigned int, int);
-unsigned long __stdcall ntohl(unsigned long);
+uint32_t __stdcall ntohl(uint32_t);
 unsigned short __stdcall ntohs(unsigned short);
 int __stdcall recv(unsigned int, char *, int, int);
 int __stdcall recvfrom(unsigned int, char *, int, int, struct sockaddr *, int *);
@@ -1834,6 +1835,6 @@ unsigned int __stdcall socket(int, int, int);
 
 /* functions the SDK defined inline (see xdk_d3d8.h) */
 
-void __stdcall D3DDevice_SetRenderState(enum _D3DRENDERSTATETYPE, unsigned long);
+void __stdcall D3DDevice_SetRenderState(enum _D3DRENDERSTATETYPE, uint32_t);
 
 #endif

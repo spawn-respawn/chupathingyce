@@ -147,22 +147,22 @@ enum
 static void contrail_next_frame(
 	struct contrail_datum *contrail);
 static short contrail_compute_new_point_count(
-	long contrail_index,
+	int32_t contrail_index,
 	real dt);
 static void contrail_add_points(
-	long contrail_index,
+	int32_t contrail_index,
 	short contrail_point_count,
 	boolean force);
 static void contrail_update_points(
-	long contrail_index,
+	int32_t contrail_index,
 	real dt);
 static void contrail_verify(
-	long contrail_index);
+	int32_t contrail_index);
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 static void contrail_remove_provisional_points(
-	long contrail_index);
+	int32_t contrail_index);
 static void contrail_add_provisional_points(
-	long contrail_index);
+	int32_t contrail_index);
 #endif
 
 /* ---------- globals */
@@ -172,7 +172,7 @@ static void contrail_add_provisional_points(
 real contrail_scale_value(
 	real value,
 	real scale,
-	unsigned long flags,
+	uint32_t flags,
 	short flag_bit)
 {
 	real result = scale;
@@ -187,7 +187,7 @@ real contrail_scale_random_value(
 	real value,
 	real lower_bound,
 	real upper_bound,
-	unsigned long flags,
+	uint32_t flags,
 	short flag_bit)
 {
 	real minimum = contrail_scale_value(
@@ -235,7 +235,7 @@ void contrails_initialize(
 
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 /* the emission clock (contrails_update): reset with each map */
-static long last_point_game_time = NONE;
+static int32_t last_point_game_time = NONE;
 #endif
 
 void contrails_initialize_for_new_map(
@@ -274,18 +274,18 @@ void contrails_dispose(
 }
 
 void contrail_delete(
-	long contrail_index)
+	int32_t contrail_index)
 {
 	struct contrail_datum *contrail = contrail_get(contrail_index);
 	short instance_index;
 
 	for (instance_index = 0; instance_index < MAXIMUM_CONTRAIL_INSTANCES; instance_index++)
 	{
-		long contrail_point_index = contrail->first_contrail_point_indices[instance_index];
+		int32_t contrail_point_index = contrail->first_contrail_point_indices[instance_index];
 
 		while (contrail_point_index != NONE)
 		{
-			long next_contrail_point_index = contrail_point_get(contrail_point_index)->next_contrail_point_index;
+			int32_t next_contrail_point_index = contrail_point_get(contrail_point_index)->next_contrail_point_index;
 
 			datum_delete(contrail_point_data, contrail_point_index);
 			contrail_point_index = next_contrail_point_index;
@@ -306,7 +306,7 @@ void contrails_disconnect_from_structure_bsp(
 void contrails_reconnect_to_structure_bsp(
 	void)
 {
-	long contrail_index;
+	int32_t contrail_index;
 
 	for (contrail_index = data_next_index(contrail_data, NONE);
 		contrail_index != NONE;
@@ -318,7 +318,7 @@ void contrails_reconnect_to_structure_bsp(
 
 		for (instance_index = 0; instance_index < MAXIMUM_CONTRAIL_INSTANCES; instance_index++)
 		{
-			long contrail_point_index = contrail->first_contrail_point_indices[instance_index];
+			int32_t contrail_point_index = contrail->first_contrail_point_indices[instance_index];
 
 			while (contrail_point_index != NONE)
 			{
@@ -335,12 +335,12 @@ void contrails_reconnect_to_structure_bsp(
 	return;
 }
 
-long contrail_new(
-	long definition_index,
-	long object_index,
+int32_t contrail_new(
+	int32_t definition_index,
+	int32_t object_index,
 	short attachment_index)
 {
-	long contrail_index = NONE;
+	int32_t contrail_index = NONE;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\effects\\contrails.c",
@@ -386,7 +386,7 @@ long contrail_new(
 			if (object_get_function_value(
 				contrail->object_index,
 				contrail->density_function_index,
-				&contrail->density) HALO2(&& __extension__ ({ extern boolean h3_contrail_on(long contrail_index, long const *window); h3_contrail_on(contrail_index, definition->reserved44); })))
+				&contrail->density) HALO2(&& __extension__ ({ extern boolean h3_contrail_on(int32_t contrail_index, int32_t const *window); h3_contrail_on(contrail_index, definition->reserved44); })))
 			{
 				SET_FLAG(contrail->flags, _contrail_active_bit, TRUE);
 				contrail_add_points(contrail_index, 1, TRUE);
@@ -400,7 +400,7 @@ long contrail_new(
 void contrails_update(
 	real dt)
 {
-	long contrail_index;
+	int32_t contrail_index;
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 	/* The native builds update contrails every frame, several frames per
 	tick (port/linux/game/render_interpolation.c), but objects and their
@@ -411,7 +411,7 @@ void contrails_update(
 	per tick, and aging every frame made trails thinner and dimmer above
 	30 fps. */
 	real point_dt;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	/* (by whole ticks of game time, not the frames' summed time: at 144 fps
 	that was 28 or 35 ms, uneven, and points with very short states, a far
@@ -421,7 +421,7 @@ void contrails_update(
 	as game_frame halves the frame's time) */
 	if (last_point_game_time != now)
 	{
-		long ticks = last_point_game_time == NONE ? 1 : now - last_point_game_time;
+		int32_t ticks = last_point_game_time == NONE ? 1 : now - last_point_game_time;
 
 		if (ticks <= 0 || ticks > TICKS_PER_SECOND)
 			ticks = 1;
@@ -466,7 +466,7 @@ void contrails_update(
 			boolean active = object_get_function_value(
 				contrail->object_index,
 				contrail->density_function_index,
-				&contrail->density); HALO2({ extern boolean h3_contrail_on(long contrail_index, long const *window); active = active && h3_contrail_on(contrail_index, definition->reserved44); })
+				&contrail->density); HALO2({ extern boolean h3_contrail_on(int32_t contrail_index, int32_t const *window); active = active && h3_contrail_on(contrail_index, definition->reserved44); })
 
 			if (active != TEST_FLAG(contrail->flags, _contrail_active_bit))
 			{
@@ -575,7 +575,7 @@ void contrails_update(
 }
 
 void contrail_owner_collision(
-	long contrail_index,
+	int32_t contrail_index,
 	unsigned char object_dying,
 	real dt)
 {
@@ -605,7 +605,7 @@ void contrail_owner_collision(
 /* ---------- private code */
 
 static void contrail_verify(
-	long contrail_index)
+	int32_t contrail_index)
 {
 	struct contrail_datum *contrail = contrail_get(contrail_index);
 	struct contrail_definition *definition = contrail_definition_get(contrail->definition_index);
@@ -636,7 +636,7 @@ static void contrail_verify(
 				object->object.attachment_indices[contrail->attachment_index] == contrail_index,
 				csprintf(
 					temporary,
-					"contrail %s (%ld) has an object that thinks it's attached to %ld",
+					"contrail %s (%d) has an object that thinks it's attached to %d",
 					tag_get_name(contrail->definition_index),
 					contrail_index,
 					object->object.attachment_indices[contrail->attachment_index]));
@@ -648,7 +648,7 @@ static void contrail_verify(
 		instance_index++)
 	{
 		short contrail_point_count = 0;
-		long contrail_point_index = contrail->first_contrail_point_indices[instance_index];
+		int32_t contrail_point_index = contrail->first_contrail_point_indices[instance_index];
 
 		while (contrail_point_index != NONE)
 		{
@@ -672,12 +672,12 @@ static void contrail_verify(
 }
 
 static void contrail_update_points(
-	long contrail_index,
+	int32_t contrail_index,
 	real dt)
 {
 	struct contrail_datum *contrail = contrail_get(contrail_index);
 	struct contrail_definition *definition = contrail_definition_get(contrail->definition_index);
-	long contrail_point_indices[MAXIMUM_CONTRAIL_POINTS];
+	int32_t contrail_point_indices[MAXIMUM_CONTRAIL_POINTS];
 	short instance_index;
 
 	for (instance_index = 0;
@@ -685,7 +685,7 @@ static void contrail_update_points(
 		instance_index++)
 	{
 		short contrail_point_count = 0;
-		long contrail_point_index = contrail->first_contrail_point_indices[instance_index];
+		int32_t contrail_point_index = contrail->first_contrail_point_indices[instance_index];
 
 		while (contrail_point_index != NONE)
 		{
@@ -833,14 +833,14 @@ of its newest point moved there, made again each frame and taken off before
 anything is emitted. It draws no random numbers and is not aged; with
 display.interpolation off none is made. */
 static void contrail_remove_provisional_points(
-	long contrail_index)
+	int32_t contrail_index)
 {
 	struct contrail_datum *contrail = contrail_get(contrail_index);
 	short instance_index;
 
 	for (instance_index = 0; instance_index < MAXIMUM_CONTRAIL_INSTANCES; instance_index++)
 	{
-		long contrail_point_index = contrail->first_contrail_point_indices[instance_index];
+		int32_t contrail_point_index = contrail->first_contrail_point_indices[instance_index];
 
 		if (contrail_point_index != NONE &&
 			TEST_FLAG(contrail_point_get(contrail_point_index)->flags, _contrail_point_provisional_bit))
@@ -856,7 +856,7 @@ static void contrail_remove_provisional_points(
 }
 
 static void contrail_add_provisional_points(
-	long contrail_index)
+	int32_t contrail_index)
 {
 	struct contrail_datum *contrail = contrail_get(contrail_index);
 	struct object_datum *object;
@@ -877,10 +877,10 @@ static void contrail_add_provisional_points(
 		NUMBEROF(markers));
 	for (marker_index = 0; marker_index < marker_count; marker_index++)
 	{
-		long head_index = contrail->first_contrail_point_indices[marker_index];
+		int32_t head_index = contrail->first_contrail_point_indices[marker_index];
 		struct contrail_point_datum *head;
 		struct contrail_point_datum *contrail_point;
-		long contrail_point_index;
+		int32_t contrail_point_index;
 		short identifier;
 
 		if (head_index == NONE)
@@ -941,7 +941,7 @@ static void contrail_next_frame(
 }
 
 static short contrail_compute_new_point_count(
-	long contrail_index,
+	int32_t contrail_index,
 	real dt)
 {
 	struct contrail_datum *contrail = contrail_get(contrail_index);
@@ -974,7 +974,7 @@ static short contrail_compute_new_point_count(
 }
 
 static void contrail_add_points(
-	long contrail_index,
+	int32_t contrail_index,
 	short contrail_point_count,
 	boolean force)
 {
@@ -1047,7 +1047,7 @@ static void contrail_add_points(
 					contrail_point_index <= new_contrail_point_count;
 					contrail_point_index++)
 				{
-					long new_contrail_point_index = datum_new(contrail_point_data);
+					int32_t new_contrail_point_index = datum_new(contrail_point_data);
 
 					if (new_contrail_point_index != NONE)
 					{

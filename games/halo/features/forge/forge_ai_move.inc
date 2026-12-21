@@ -121,35 +121,35 @@ static char const *const forge_ai_fly_log_names[NUMBER_OF_FORGE_AI_FLY_PHASES] =
 
 struct forge_ai_mover
 {
-	long actor_index;
-	long unit_index;
-	long placed_id;
+	int32_t actor_index;
+	int32_t unit_index;
+	int32_t placed_id;
 	struct forge_ai_move_settings settings;
 	real_point3d home;
 	/* the goal and the way to it */
 	short goal_kind;
 	real_point3d goal;
-	long goal_surface_index;
-	long goal_tick;
+	int32_t goal_surface_index;
+	int32_t goal_tick;
 	short route_cursor;
-	long wait_until;
-	long hop_index;
-	long cross_until;
+	int32_t wait_until;
+	int32_t hop_index;
+	int32_t cross_until;
 	/* headway: where it was when last it made some */
 	real_point3d headway_position;
-	long headway_tick;
+	int32_t headway_tick;
 	/* a goal left for a while (stuck): until when */
-	long blocked_until;
+	int32_t blocked_until;
 	/* (VEHICLES) the vehicle it was sent to, when it looks again */
-	long vehicle_index;
-	long board_tick;
+	int32_t vehicle_index;
+	int32_t board_tick;
 	/* this frame's table: still the layout's */
 	boolean seen;
 	/* (the log's) what it last did */
 	short logged_goal;
-	long hops_taken;
-	long moves_failed;
-	long moves;
+	int32_t hops_taken;
+	int32_t moves_failed;
+	int32_t moves;
 	/* (a vehicle the engine's AI has no driving for: a Warthog, a
 	Scorpion) the way found on the navigation's copy closed for vehicles, its
 	steps, the one driven to, and when it was found */
@@ -157,26 +157,26 @@ struct forge_ai_mover
 	short drive_step_count;
 	short drive_step;
 	real_point3d drive_steps[4];
-	long drive_tick;
+	int32_t drive_tick;
 };
 
 struct forge_ai_pilot
 {
-	long vehicle_index;
-	long placed_id;
+	int32_t vehicle_index;
+	int32_t placed_id;
 	short route;
 	short cursor;
 	short phase;
-	long phase_tick;
+	int32_t phase_tick;
 	boolean riders_loaded;
 	boolean seen;
 	short logged_phase;
-	long landings;
+	int32_t landings;
 	/* (cruising) the nearest it came to its point, when, and a climb over
 	what stopped it until when */
 	real best_distance;
-	long progress_tick;
-	long climb_until;
+	int32_t progress_tick;
+	int32_t climb_until;
 };
 
 /* ---------- globals */
@@ -189,11 +189,11 @@ static struct
 	struct forge_ai_pilot pilots[FORGE_AI_PILOTS];
 	/* (the actors' hook: whether any is moved this game) */
 	boolean active;
-	long knowledge_logged;
+	int32_t knowledge_logged;
 	/* (the console's "forge ai move" log, the tests') */
-	long arrivals;
-	long pursuits;
-	long boardings;
+	int32_t arrivals;
+	int32_t pursuits;
+	int32_t boardings;
 } forge_ai_move;
 
 /* ---------- private code */
@@ -210,11 +210,11 @@ static real forge_ai_distance2d(
 }
 
 /* a hash of a few numbers: the patrol's spots, the same from run to run */
-static unsigned long forge_ai_hash(
-	unsigned long a,
-	unsigned long b)
+static uint32_t forge_ai_hash(
+	uint32_t a,
+	uint32_t b)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 
 	hash = (hash ^ a) * 16777619UL;
 	hash = (hash ^ b) * 16777619UL;
@@ -224,14 +224,14 @@ static unsigned long forge_ai_hash(
 
 /* the walkable surface under a point and the ground there (NONE: none
 known) */
-static long forge_ai_ground(
+static int32_t forge_ai_ground(
 	real_point3d const *point,
 	real_point3d *ground)
 {
 #if HALO_AI_NAV
 	real_point3d raised = *point;
 	real_point3d found;
-	long surface_index;
+	int32_t surface_index;
 
 	raised.z += 0.5f;
 	surface_index = ai_nav_ground_surface(&raised, &found);
@@ -267,7 +267,7 @@ static short forge_ai_route_markers(
 }
 
 static boolean forge_ai_vehicle_flyable(
-	long vehicle_index,
+	int32_t vehicle_index,
 	short *flyable_index)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
@@ -288,7 +288,7 @@ static boolean forge_ai_vehicle_flyable(
 }
 
 static struct forge_ai_mover *forge_ai_mover_of_actor(
-	long actor_index)
+	int32_t actor_index)
 {
 	short index;
 
@@ -302,7 +302,7 @@ static struct forge_ai_mover *forge_ai_mover_of_actor(
 
 /* whether a unit is alive and an enemy of the team */
 static boolean forge_ai_enemy_unit(
-	long unit_index,
+	int32_t unit_index,
 	short team_index)
 {
 	struct object_datum *object = object_try_and_get(unit_index);
@@ -320,7 +320,7 @@ enemy it perceived in the last 20 seconds (where it last knew it); with
 none, when it hunts, the nearest enemy biped on the map (its search).
 FALSE for none */
 static boolean forge_ai_enemy_goal(
-	long actor_index,
+	int32_t actor_index,
 	boolean hunt,
 	real leash,
 	real_point3d const *leash_center,
@@ -330,7 +330,7 @@ static boolean forge_ai_enemy_goal(
 	struct prop_iterator props;
 	struct prop_datum *prop;
 	real best = REAL_MAX;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	boolean found = FALSE;
 
 	prop_iterator_new(&props, actor_index);
@@ -407,7 +407,7 @@ static void forge_ai_goal_choose(
 	short route = mover->settings.route ? (short)(mover->settings.route - 1) : NONE;
 	short point_count = route != NONE ? forge_ai_route_markers(route, _forge_spawn_ai_route, points, FORGE_FILE_MAXIMUM_ROUTE_POINTS) : 0;
 	short area_count = route != NONE ? forge_ai_route_markers(route, _forge_spawn_ai_area, areas, FORGE_FILE_MAXIMUM_AI_AREAS) : 0;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real_point3d target;
 	real_point3d const *center = NULL;
 	real leash = FORGE_AI_PATROL_LEASH;
@@ -465,7 +465,7 @@ static void forge_ai_goal_choose(
 		mover->goal_kind = _forge_ai_goal_area;
 		for (tries = 0; tries < 6; tries++)
 		{
-			unsigned long hash = forge_ai_hash((unsigned long)mover->placed_id, (unsigned long)(mover->route_cursor * 8 + tries));
+			uint32_t hash = forge_ai_hash((uint32_t)mover->placed_id, (uint32_t)(mover->route_cursor * 8 + tries));
 			real angle = (real)(hash & 0xFFFF) * (real)(2.0 * 3.14159265358979 / 65536.0);
 			real reach = radius * (0.3f + 0.7f * (real)((hash >> 16) & 0xFF) / 255.f);
 			real_point3d spot = middle;
@@ -493,7 +493,7 @@ copy closed for vehicles, as near as the search reaches: its steps. As
 the multiplayer bots drive, by path.c */
 static boolean forge_ai_drive_plan(
 	struct forge_ai_mover *mover,
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 #if HALO_AI_NAV
 	static struct path_state state;
@@ -501,7 +501,7 @@ static boolean forge_ai_drive_plan(
 	struct path_result result;
 	struct structure_bsp *structure = ai_nav_structure(TRUE);
 	real_point3d start, ground;
-	long start_surface;
+	int32_t start_surface;
 	short step;
 
 	object_get_origin(vehicle_index, &start);
@@ -535,7 +535,7 @@ static boolean forge_ai_drive_plan(
 character driving a vehicle the AI has no driving for steered along its
 way as a player drives: facing the next step, the throttle forward */
 void forge_ai_move_actor_output(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct forge_ai_mover *mover;
 	struct actor_datum *actor;
@@ -572,7 +572,7 @@ void forge_ai_move_actor_output(
 navigation's copy of the walkable surfaces (ramps open, the ground under machines
 and roofs closed; a vehicle's, closed for vehicles too) */
 void forge_ai_move_path_structure(
-	long actor_index,
+	int32_t actor_index,
 	struct path_state *state)
 {
 #if HALO_AI_NAV
@@ -593,14 +593,14 @@ void forge_ai_move_path_structure(
 a Forge character's movement: the engine's own orders kept while it fights
 a target it sees, enters a vehicle, or rides; else to its goal */
 void forge_ai_move_actor_control(
-	long actor_index)
+	int32_t actor_index)
 {
 #if HALO_AI_NAV
 	struct forge_ai_mover *mover;
 	struct actor_datum *actor;
-	long now;
+	int32_t now;
 	real_point3d position;
-	long surface_index;
+	int32_t surface_index;
 	boolean driving;
 	real arrive;
 
@@ -708,7 +708,7 @@ void forge_ai_move_actor_control(
 	/* (the way: a hop's entrance first when the goal is in another region) */
 	{
 		real_point3d waypoint = mover->goal;
-		long waypoint_surface = mover->goal_surface_index;
+		int32_t waypoint_surface = mover->goal_surface_index;
 
 		surface_index = actor->input.pathfinding_surface_index;
 		if (!driving && surface_index != NONE && waypoint_surface != NONE && ai_nav_map_ready() &&
@@ -716,7 +716,7 @@ void forge_ai_move_actor_control(
 			ai_nav_region(surface_index) != ai_nav_region(waypoint_surface))
 		{
 			real cost;
-			long hop_index = ai_nav_route_kinds(surface_index, &position, waypoint_surface, &mover->goal, now, &cost,
+			int32_t hop_index = ai_nav_route_kinds(surface_index, &position, waypoint_surface, &mover->goal, now, &cost,
 				(1UL << _ai_nav_hop_jump_up) | (1UL << _ai_nav_hop_drop) | (1UL << _ai_nav_hop_gap));
 			struct ai_nav_hop const *hop = hop_index >= 0 ? ai_nav_hop_get(hop_index) : NULL;
 
@@ -741,7 +741,7 @@ void forge_ai_move_actor_control(
 			if (mover->logged_goal != mover->goal_kind)
 			{
 				mover->logged_goal = mover->goal_kind;
-				platform_log("forge: ai move: #%ld (%s, driving %s) goes for its %s at %.1f %.1f %.1f", mover->placed_id,
+				platform_log("forge: ai move: #%d (%s, driving %s) goes for its %s at %.1f %.1f %.1f", mover->placed_id,
 					forge_ai_behavior_log_names[mover->settings.behavior % NUMBER_OF_FORGE_FILE_AI_BEHAVIORS],
 					forge_tag_leaf(object_get(actor->input.vehicle_index)->definition_index),
 					forge_ai_goal_log_names[mover->goal_kind], mover->goal.x, mover->goal.y, mover->goal.z);
@@ -768,7 +768,7 @@ void forge_ai_move_actor_control(
 			mover->logged_goal = mover->goal_kind;
 			if (mover->goal_kind == _forge_ai_goal_enemy)
 				forge_ai_move.pursuits++;
-			platform_log("forge: ai move: #%ld (%s%s) goes for its %s at %.1f %.1f %.1f from %.1f %.1f %.1f", mover->placed_id,
+			platform_log("forge: ai move: #%d (%s%s) goes for its %s at %.1f %.1f %.1f from %.1f %.1f %.1f", mover->placed_id,
 				forge_ai_behavior_log_names[mover->settings.behavior % NUMBER_OF_FORGE_FILE_AI_BEHAVIORS], driving ? ", driving" : "",
 				forge_ai_goal_log_names[mover->goal_kind], mover->goal.x, mover->goal.y, mover->goal.z, position.x, position.y,
 				position.z);
@@ -779,7 +779,7 @@ void forge_ai_move_actor_control(
 			/* (no path found to it: the log says so, once a goal) */
 			if (!mover->moves_failed++ || !(mover->moves_failed % 300))
 			{
-				platform_log("forge: ai move: #%ld%s finds no path to %.1f %.1f %.1f (surface %ld, from %ld)", mover->placed_id,
+				platform_log("forge: ai move: #%d%s finds no path to %.1f %.1f %.1f (surface %d, from %d)", mover->placed_id,
 					driving ? " (driving)" : "", waypoint.x, waypoint.y, waypoint.z, waypoint_surface, surface_index);
 			}
 		}
@@ -798,8 +798,8 @@ static void forge_ai_board_update(
 {
 	struct actor_datum *actor = actor_get(mover->actor_index);
 	struct object_iterator iterator;
-	long now = game_time_get();
-	long best_vehicle = NONE;
+	int32_t now = game_time_get();
+	int32_t best_vehicle = NONE;
 	real best = FORGE_AI_BOARD_DISTANCE;
 
 	if (!(mover->settings.options & FORGE_FILE_AI_OPTION_VEHICLES) || actor->input.vehicle_index != NONE ||
@@ -848,7 +848,7 @@ static void forge_ai_board_update(
 	{
 		mover->vehicle_index = best_vehicle;
 		forge_ai_move.boardings++;
-		platform_log("forge: ai move: #%ld goes to board %s at %.1f units", mover->placed_id,
+		platform_log("forge: ai move: #%d goes to board %s at %.1f units", mover->placed_id,
 			forge_tag_leaf(object_get(best_vehicle)->definition_index), best);
 	}
 }
@@ -859,7 +859,7 @@ static void forge_ai_board_update(
 throttle, climb or descend (the human plane's lift: jump climbs, crouch
 descends, neither holds) */
 static void forge_ai_fly_control(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real_point3d const *toward,
 	real throttle,
 	short lift)
@@ -953,7 +953,7 @@ static void forge_ai_pilot_load(
 	if (loaded)
 		pilot->riders_loaded = TRUE;
 	if (loaded)
-		platform_log("forge: ai move: %d riders in %s #%ld", loaded, forge_tag_leaf(craft->definition_index), pilot->placed_id);
+		platform_log("forge: ai move: %d riders in %s #%d", loaded, forge_tag_leaf(craft->definition_index), pilot->placed_id);
 }
 
 /* its riders out (a landing) */
@@ -987,7 +987,7 @@ static void forge_ai_pilot_update(
 	struct unit_datum *craft = unit_get(pilot->vehicle_index);
 	real_point3d position = craft->object.position;
 	real height = forge_ai_fly_height(&position);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short flyable = 0;
 	struct forge_spawn const *point;
 	real_point3d target;
@@ -1089,7 +1089,7 @@ static void forge_ai_pilot_update(
 			pilot->landings++;
 			pilot->phase = _forge_ai_fly_unload;
 			pilot->phase_tick = now;
-			platform_log("forge: ai move: %s #%ld landed at %.1f %.1f %.1f (%.1f over the ground), %d riders out",
+			platform_log("forge: ai move: %s #%d landed at %.1f %.1f %.1f (%.1f over the ground), %d riders out",
 				forge_tag_leaf(craft->definition_index), pilot->placed_id, position.x, position.y, position.z, height, unloaded);
 		}
 		break;
@@ -1106,7 +1106,7 @@ static void forge_ai_pilot_update(
 	if (pilot->logged_phase != pilot->phase)
 	{
 		pilot->logged_phase = pilot->phase;
-		platform_log("forge: ai move: %s #%ld %s, route %d point %d of %d, at %.1f %.1f %.1f (%.1f over the ground)",
+		platform_log("forge: ai move: %s #%d %s, route %d point %d of %d, at %.1f %.1f %.1f (%.1f over the ground)",
 			forge_tag_leaf(craft->definition_index), pilot->placed_id, forge_ai_fly_log_names[pilot->phase], pilot->route + 1,
 			pilot->cursor + 1, point_count, position.x, position.y, position.z, height);
 	}
@@ -1122,7 +1122,7 @@ static void forge_ai_move_update(
 {
 	short index;
 	short kept;
-	long biped = NONE;
+	int32_t biped = NONE;
 
 	forge_ai_move.active = FALSE;
 	if (!forge_globals.game_active || !forge_connection_local())
@@ -1178,7 +1178,7 @@ static void forge_ai_move_update(
 			continue;
 		}
 		{
-			long actor_index = forge_ai_actor(placed->object_index);
+			int32_t actor_index = forge_ai_actor(placed->object_index);
 			struct forge_ai_mover *mover;
 
 			if (actor_index == NONE)
@@ -1237,7 +1237,7 @@ static void forge_ai_move_update(
 	if (ai_nav_map_ready() && !forge_ai_move.knowledge_logged)
 	{
 		forge_ai_move.knowledge_logged = TRUE;
-		platform_log("forge: ai move: the map's navigation is ready (%ld hops)", ai_nav_hop_count());
+		platform_log("forge: ai move: the map's navigation is ready (%d hops)", ai_nav_hop_count());
 	}
 #endif
 	if (game_time_get_paused())
@@ -1252,7 +1252,7 @@ static void forge_ai_move_update(
 record (version 12): a character's, a vehicle's route */
 static void forge_ai_move_capture(
 	struct forge_placed const *placed,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	struct forge_file_record *record)
 {
 	record->ai_behavior = 0;
@@ -1331,7 +1331,7 @@ static boolean forge_ai_move_property_apply(
 	default:
 		return FALSE;
 	}
-	platform_log("forge: ai move: #%ld behavior %s, route %d, vehicles %s", placed->id,
+	platform_log("forge: ai move: #%d behavior %s, route %d, vehicles %s", placed->id,
 		forge_ai_behavior_log_names[placed->move.behavior % NUMBER_OF_FORGE_FILE_AI_BEHAVIORS], (int)placed->move.route,
 		(placed->move.options & FORGE_FILE_AI_OPTION_VEHICLES) ? "on" : "off");
 	return TRUE;
@@ -1343,7 +1343,7 @@ static void forge_ai_move_log(
 {
 	short index;
 
-	platform_log("forge: ai move: %d moving, %d flown; %ld arrivals, %ld pursuits, %ld boardings", forge_ai_move.mover_count,
+	platform_log("forge: ai move: %d moving, %d flown; %d arrivals, %d pursuits, %d boardings", forge_ai_move.mover_count,
 		forge_ai_move.pilot_count, forge_ai_move.arrivals, forge_ai_move.pursuits, forge_ai_move.boardings);
 	for (index = 0; index < forge_ai_move.mover_count; index++)
 	{
@@ -1368,7 +1368,7 @@ static void forge_ai_move_log(
 				(int)actor->control.moving, (int)actor->control.movement_complete, (int)actor->control.movement_thwarted,
 				actor->output.throttle.i, actor->output.throttle.j, actor->output.throttle.k, (int)actor->meta.dormant);
 		}
-		platform_log("forge: ai move:   #%ld %s at %.1f %.1f %.1f, %s, goal %s %.1f %.1f %.1f, %ld hops, %ld of %ld moves "
+		platform_log("forge: ai move:   #%d %s at %.1f %.1f %.1f, %s, goal %s %.1f %.1f %.1f, %d hops, %d of %d moves "
 			"with no path%s%s", 
 			mover->placed_id, forge_tag_leaf(unit->definition_index), origin.x, origin.y, origin.z, forge_ai_behavior_log_names[mover->settings.behavior % NUMBER_OF_FORGE_FILE_AI_BEHAVIORS],
 			forge_ai_goal_log_names[mover->goal_kind % NUMBER_OF_FORGE_AI_GOALS], mover->goal.x, mover->goal.y, mover->goal.z,
@@ -1381,7 +1381,7 @@ static void forge_ai_move_log(
 
 		if (!craft)
 			continue;
-		platform_log("forge: ai move:   %s #%ld at %.1f %.1f %.1f, %s, route %d point %d, %ld landings",
+		platform_log("forge: ai move:   %s #%d at %.1f %.1f %.1f, %s, route %d point %d, %d landings",
 			forge_tag_leaf(craft->definition_index), pilot->placed_id, craft->object.position.x, craft->object.position.y,
 			craft->object.position.z, forge_ai_fly_log_names[pilot->phase % NUMBER_OF_FORGE_AI_FLY_PHASES], pilot->route + 1,
 			pilot->cursor + 1, pilot->landings);

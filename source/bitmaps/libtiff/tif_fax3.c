@@ -35,10 +35,10 @@ static char rcsid[] = "$Header: /usr/people/sam/tiff/libtiff/RCS/tif_fax3.c,v 1.
 #include <stdio.h>
 #include <assert.h>
 #include "tif_fax3.h"
-extern void *debug_malloc(unsigned int, int, const char *, long);
-extern void debug_free(void *, const char *, long);
-extern void *csmemset(void *, long, unsigned long);
-extern void *csmemcpy(void *, const void *, unsigned long);
+extern void *debug_malloc(unsigned int, int, const char *, int32_t);
+extern void debug_free(void *, const char *, int32_t);
+extern void *csmemset(void *, int32_t, uint32_t);
+extern void *csmemcpy(void *, const void *, uint32_t);
 /* The January object owns every fax lookup table in writable .data. */
 #define const
 #define	G3CODES
@@ -236,7 +236,7 @@ Fax3SetupState(tif, space)
 	TIFFDirectory *td = &tif->tif_dir;
 	Fax3BaseState *sp;
 	int cc = space;
-	long rowbytes, rowpixels;
+	int32_t rowbytes, rowpixels;
 
 	if (td->td_bitspersample != 1) {
 		TIFFError(tif->tif_name,
@@ -536,7 +536,7 @@ done:
 		skiptoeol(tif, 0);
 	if (tif->tif_options & FAX3_BYTEALIGN)
 		sp->b.bit = 0;
-	if ((tif->tif_options & FAX3_WORDALIGN) && ((long)tif->tif_rawcp & 1))
+	if ((tif->tif_options & FAX3_WORDALIGN) && ((int32_t)tif->tif_rawcp & 1))
 		(void) fetchByte(tif, sp);
 	return (x == npels);
 }

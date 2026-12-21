@@ -85,11 +85,11 @@ static struct
 
 static void ascii_name(
 	wchar_t const *name,
-	long length,
+	int32_t length,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < length && name[index] && index < size - 1; index++)
 		text[index] = player_name_character_ascii(name[index]);
@@ -99,13 +99,13 @@ static void ascii_name(
 /* a machine's local player's verified handle and account, when they
 proved one bound to this server (server_moderation.c hears of no other) */
 static void player_identity(
-	long machine_index,
-	long local_player,
+	int32_t machine_index,
+	int32_t local_player,
 	struct server_report_player *player)
 {
 	unsigned char account[16];
 	char handle[SERVER_REPORT_HANDLE_SIZE];
-	long index;
+	int32_t index;
 
 	player->delta = delta_peer_game_moderation_capable((int)machine_index) ? 1 : 0;
 	if (!server_moderation_machine_account(machine_index, local_player, account, handle, sizeof(handle)))
@@ -116,8 +116,8 @@ static void player_identity(
 }
 
 /* the player at an absolute index of player_data, NONE none */
-static long player_at(
-	long absolute)
+static int32_t player_at(
+	int32_t absolute)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -134,24 +134,24 @@ static long player_at(
 }
 
 /* a machine's first player in the game (its lowest controller), NONE none */
-static long machine_player(
-	long machine_index)
+static int32_t machine_player(
+	int32_t machine_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long found = NONE;
-	long controller = 0x7FFFFFFF;
+	int32_t found = NONE;
+	int32_t controller = 0x7FFFFFFF;
 
 	if (!player_data)
 		return NONE;
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		if ((long)player->network_player_data.machine_index == machine_index && !player->quit_out_of_game &&
-			(long)player->network_player_data.controller_index < controller)
+		if ((int32_t)player->network_player_data.machine_index == machine_index && !player->quit_out_of_game &&
+			(int32_t)player->network_player_data.controller_index < controller)
 		{
 			found = iterator.datum_index;
-			controller = (long)player->network_player_data.controller_index;
+			controller = (int32_t)player->network_player_data.controller_index;
 		}
 	}
 	return found;
@@ -159,9 +159,9 @@ static long machine_player(
 
 /* who a machine's local player is, for the counts */
 static void who_is(
-	long machine_index,
-	long local_player,
-	long player_index,
+	int32_t machine_index,
+	int32_t local_player,
+	int32_t player_index,
 	struct server_report_who *who)
 {
 	char handle[SERVER_REPORT_HANDLE_SIZE];
@@ -193,7 +193,7 @@ static int hook_report(
 	struct player_datum *target;
 	struct dedicated_status status;
 	struct server_report_who reporter_who, target_who;
-	long target_index, reporter_index;
+	int32_t target_index, reporter_index;
 	int limit;
 	long long now = (long long)time(NULL);
 	int index;
@@ -208,8 +208,8 @@ static int hook_report(
 	if (target_index == NONE)
 		return _delta_report_no_player;
 	target = player_get(target_index);
-	if ((long)target->network_player_data.machine_index != (long)wire->target_machine ||
-		(long)wire->target_machine == (long)machine_index)
+	if ((int32_t)target->network_player_data.machine_index != (int32_t)wire->target_machine ||
+		(int32_t)wire->target_machine == (int32_t)machine_index)
 	{
 		return _delta_report_no_player;
 	}
@@ -219,9 +219,9 @@ static int hook_report(
 	/* (counted by who reports and who is reported: a verified account, else
 	the player this game. A player back after leaving, or a new one in a
 	slot someone left, is someone else; a verified one never is) */
-	who_is(machine_index, (long)player_get(reporter_index)->network_player_data.controller_index, reporter_index,
+	who_is(machine_index, (int32_t)player_get(reporter_index)->network_player_data.controller_index, reporter_index,
 		&reporter_who);
-	who_is((long)wire->target_machine, (long)target->network_player_data.controller_index, target_index, &target_who);
+	who_is((int32_t)wire->target_machine, (int32_t)target->network_player_data.controller_index, target_index, &target_who);
 	limit = server_reports_limit_check(&reporter_who, &target_who, now);
 	if (limit != SERVER_REPORT_LIMIT_OK)
 		return limit == SERVER_REPORT_LIMIT_ALREADY ? _delta_report_already : _delta_report_too_soon;

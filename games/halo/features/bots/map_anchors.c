@@ -57,7 +57,7 @@ struct map_anchor
 	short game_types[4];
 	real_point3d position;
 	real facing;
-	long tag_index; /* equipment's item collection */
+	int32_t tag_index; /* equipment's item collection */
 	uint32_t polygon;
 	uint32_t component;
 	struct sn_point ground;
@@ -132,11 +132,11 @@ void map_anchors_update(
 }
 
 boolean map_anchors_team_base(
-	long team_index,
+	int32_t team_index,
 	real_point3d *position)
 {
 	struct scenario *scenario = global_scenario_get();
-	long index;
+	int32_t index;
 
 	if (!scenario || !position)
 		return FALSE;
@@ -162,7 +162,7 @@ static void map_anchors_collect(
 {
 	struct scenario *scenario = global_scenario_get();
 	struct map_anchor anchor;
-	long index;
+	int32_t index;
 
 	if (!scenario)
 		return;
@@ -274,11 +274,11 @@ static void map_anchors_report(
 
 		if (anchor->polygon != SN_NONE)
 			placed++;
-		platform_log("anchors: %s type %d team %d at (%.2f %.2f %.2f) facing %.2f polygon %ld "
-			"component %ld %s", map_anchor_kind_name(anchor), anchor->type, anchor->team_index,
+		platform_log("anchors: %s type %d team %d at (%.2f %.2f %.2f) facing %.2f polygon %d "
+			"component %d %s", map_anchor_kind_name(anchor), anchor->type, anchor->team_index,
 			anchor->position.x, anchor->position.y, anchor->position.z, anchor->facing,
-			anchor->polygon == SN_NONE ? -1L : (long)anchor->polygon,
-			anchor->component == SN_NONE ? -1L : (long)anchor->component,
+			anchor->polygon == SN_NONE ? -1L : (int32_t)anchor->polygon,
+			anchor->component == SN_NONE ? -1L : (int32_t)anchor->component,
 			map_anchor_item_name(anchor));
 	}
 	platform_log("anchors: %d anchors, %d on walkable polygons", map_anchors_globals.count, placed);
@@ -321,9 +321,9 @@ static void map_anchors_report(
 			fprintf(file, "\"walkable\": null}");
 		else
 		{
-			fprintf(file, "\"walkable\": {\"polygon\": %lu, \"component\": %lu, "
-				"\"ground\": [%.4f, %.4f, %.4f]}}", (unsigned long)anchor->polygon,
-				(unsigned long)anchor->component, anchor->ground.x, anchor->ground.y, anchor->ground.z);
+			fprintf(file, "\"walkable\": {\"polygon\": %u, \"component\": %u, "
+				"\"ground\": [%.4f, %.4f, %.4f]}}", (uint32_t)anchor->polygon,
+				(uint32_t)anchor->component, anchor->ground.x, anchor->ground.y, anchor->ground.z);
 		}
 		fprintf(file, index + 1 < map_anchors_globals.count ? ",\n" : "\n");
 	}

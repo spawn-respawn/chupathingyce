@@ -133,13 +133,13 @@ struct collision_bsp_test_pill_new_context
 	real radius;
 	real *t;
 	real_vector3d *normal;
-	long last_leaf_index;
+	int32_t last_leaf_index;
 	byte last_contents;
 	byte pad2[3];
-	long last_plane_designator;
+	int32_t last_plane_designator;
 	/* port: how many more of the bsp's nodes the test enters
 	(collision_bsp3d_enter_node) */
-	long nodes_left;
+	int32_t nodes_left;
 };
 
 #ifndef HALO_64BIT
@@ -154,8 +154,8 @@ struct test_pill_data
 	real_vector3d const *vector;
 	real radius;
 	struct collision_bsp_test_pill_result *result;
-	long stack_depth;
-	long plane_stack[MAXIMUM_BSP3D_DEPTH];
+	int32_t stack_depth;
+	int32_t plane_stack[MAXIMUM_BSP3D_DEPTH];
 	short projection_axis;
 	boolean projection_sign;
 	byte pad;
@@ -163,8 +163,8 @@ struct test_pill_data
 	real_vector2d vector2d;
 	/* port: how many more of the bsp's nodes, and of its bsp2d's in this
 	bsp2d test, the test enters (collision_bsp3d_enter_node) */
-	long nodes_left;
-	long bsp2d_nodes_left;
+	int32_t nodes_left;
+	int32_t bsp2d_nodes_left;
 };
 
 #ifndef HALO_64BIT
@@ -181,15 +181,15 @@ struct test_sphere_data
 	real_point3d const *center;
 	real radius;
 	struct collision_bsp_test_sphere_result *result;
-	long stack_depth;
-	long plane_stack[MAXIMUM_BSP3D_DEPTH];
+	int32_t stack_depth;
+	int32_t plane_stack[MAXIMUM_BSP3D_DEPTH];
 	short projection_axis;
 	boolean projection_sign;
 	byte pad2;
 	real_point2d center2d;
 	/* port: (as in test_pill_data) */
-	long nodes_left;
-	long bsp2d_nodes_left;
+	int32_t nodes_left;
+	int32_t bsp2d_nodes_left;
 };
 #ifndef HALO_64BIT
 
@@ -207,13 +207,13 @@ struct collision_leaf
 {
 	word flags;
 	short bsp2d_reference_count;
-	long first_bsp2d_reference_index;
+	int32_t first_bsp2d_reference_index;
 };
 
 struct bsp2d_reference
 {
-	long plane_designator;
-	long root_index;
+	int32_t plane_designator;
+	int32_t root_index;
 };
 
 typedef char collision_leaf_size_assert[
@@ -223,7 +223,7 @@ typedef char bsp2d_reference_size_assert[
 
 struct collision_bsp_test_vector_context
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct collision_bsp const *bsp;
 	short breakable_surface_count;
 	short pad;
@@ -231,12 +231,12 @@ struct collision_bsp_test_vector_context
 	real_point3d const *point;
 	real_vector3d const *vector;
 	struct collision_bsp_test_vector_result *result;
-	long last_leaf_index;
+	int32_t last_leaf_index;
 	byte last_contents;
 	byte pad2[3];
-	long last_plane_index;
+	int32_t last_plane_index;
 	/* port: (as in collision_bsp_test_pill_new_context) */
-	long nodes_left;
+	int32_t nodes_left;
 	/* port: only an explicit synchronous batch reuses node/point data. */
 	struct collision_bsp_vector_cache *cache;
 };
@@ -258,42 +258,42 @@ static boolean collision_surface_test_point(
 	struct collision_bsp const *bsp,
 	short breakable_surface_count,
 	byte const *breakable_surface_flags,
-	long surface_index,
+	int32_t surface_index,
 	short projection,
 	boolean sign,
 	real_point2d const *point);
 static boolean collision_bsp3d_enter_node(
 	struct collision_bsp const *bsp,
-	long node_index,
+	int32_t node_index,
 	short depth,
-	long *nodes_left);
+	int32_t *nodes_left);
 static boolean collision_bsp2d_enter_node(
 	struct collision_bsp const *bsp,
-	long node_index,
+	int32_t node_index,
 	short depth,
-	long *nodes_left);
+	int32_t *nodes_left);
 static boolean collision_bsp_valid_leaf(
 	struct collision_bsp const *bsp,
-	long leaf_index);
+	int32_t leaf_index);
 static boolean collision_bsp_test_pill_new_recursive(
 	struct collision_bsp_test_pill_new_context *data,
-	long node_index,
+	int32_t node_index,
 	real t0,
 	real t1,
 	short depth);
-static long collision_leaf_test_vector(
+static int32_t collision_leaf_test_vector(
 	struct collision_bsp const *bsp,
 	short breakable_surface_count,
 	byte const *breakable_surface_flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long leaf_index,
-	long plane_index,
+	int32_t leaf_index,
+	int32_t plane_index,
 	real t,
 	boolean test_surface);
 static boolean collision_bsp_test_vector_recursive(
 	struct collision_bsp_test_vector_context *data,
-	long node_index,
+	int32_t node_index,
 	real t0,
 	real t1,
 	short depth);
@@ -313,33 +313,33 @@ static boolean pill_test_vector(
 	real *edge_t);
 static boolean collision_surface_test_pill(
 	struct test_pill_data *data,
-	long surface_index);
+	int32_t surface_index);
 static boolean bsp2d_test_pill_recursive(
 	struct test_pill_data *data,
-	long child_index,
+	int32_t child_index,
 	short depth);
 static boolean bsp3d_test_pill_recursive(
 	struct test_pill_data *data,
-	long child_index,
+	int32_t child_index,
 	short depth);
 static void add_feature(
-	long *count,
-	long *indices,
-	long index);
+	int32_t *count,
+	int32_t *indices,
+	int32_t index);
 static void collision_surface_test_sphere(
 	struct test_sphere_data *data,
-	long surface_index);
+	int32_t surface_index);
 static void bsp2d_test_sphere_recursive(
 	struct test_sphere_data *data,
-	long child_index,
+	int32_t child_index,
 	short depth);
 static void bsp3d_test_sphere_recursive(
 	struct test_sphere_data *data,
-	long node_index,
+	int32_t node_index,
 	short depth);
 void render_debug_collision_edge(
 	struct collision_bsp *bsp,
-	long edge_index,
+	int32_t edge_index,
 	real_matrix4x3 const *matrix,
 	real_argb_color const *color);
 
@@ -362,7 +362,7 @@ what collision_surface_polygon's callers hold: the retail rings all close
 within 3 to 8 edges), ends there */
 boolean collision_surface_edge_ring_continues(
 	struct collision_bsp const *bsp,
-	long edge_index,
+	int32_t edge_index,
 	short edge_count)
 {
 	if (edge_index >= 0 &&
@@ -384,7 +384,7 @@ boolean collision_surface_edge_ring_continues(
 
 boolean collision_bsp_valid_surface_index(
 	struct collision_bsp const *bsp,
-	long surface_index)
+	int32_t surface_index)
 {
 	if (surface_index >= 0 && surface_index < bsp->surfaces.count)
 	{
@@ -393,7 +393,7 @@ boolean collision_bsp_valid_surface_index(
 
 	if (!warned_about_collision_surface_index)
 	{
-		error(_error_silent, "collision surface #%ld is not one of the bsp's %ld",
+		error(_error_silent, "collision surface #%d is not one of the bsp's %d",
 			surface_index,
 			bsp->surfaces.count);
 		warned_about_collision_surface_index = TRUE;
@@ -404,12 +404,12 @@ boolean collision_bsp_valid_surface_index(
 
 short collision_surface_edge_count(
 	struct collision_bsp const *bsp,
-	long surface_index)
+	int32_t surface_index)
 {
 	short edge_count = 0;
 	struct collision_surface const *surface;
-	long first_edge_index;
-	long edge_index;
+	int32_t first_edge_index;
+	int32_t edge_index;
 
 	/* port: a surface (from the map) that is no surface, or whose first
 	edge is no edge, has none */
@@ -449,13 +449,13 @@ short collision_surface_edge_count(
 
 short collision_surface_polygon(
 	struct collision_bsp const *bsp,
-	long surface_index,
+	int32_t surface_index,
 	real_point3d *points)
 {
 	short point_count = 0;
 	struct collision_surface const *surface;
-	long first_edge_index;
-	long edge_index;
+	int32_t first_edge_index;
+	int32_t edge_index;
 
 	/* port: (as in collision_surface_edge_count: no more points than
 	MAXIMUM_VERTICES_PER_COLLISION_SURFACE are written) */
@@ -502,7 +502,7 @@ short collision_surface_polygon(
 
 void render_debug_collision_vertex(
 	struct collision_bsp *bsp,
-	long vertex_index,
+	int32_t vertex_index,
 	real_matrix4x3 const *matrix,
 	real scale,
 	real_argb_color const *color)
@@ -532,7 +532,7 @@ void render_debug_collision_vertex(
 
 void render_debug_collision_edge(
 	struct collision_bsp *bsp,
-	long edge_index,
+	int32_t edge_index,
 	real_matrix4x3 const *matrix,
 	real_argb_color const *color)
 {
@@ -578,13 +578,13 @@ void render_debug_collision_edge(
 
 void render_debug_collision_surface(
 	struct collision_bsp *bsp,
-	long surface_index,
+	int32_t surface_index,
 	real_matrix4x3 const *matrix,
 	real_argb_color const *color)
 {
 	struct collision_surface const *surface;
-	long first_edge_index;
-	long edge_index;
+	int32_t first_edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	/* port: (as in collision_surface_edge_count) */
@@ -628,7 +628,7 @@ void render_debug_collision_bsp(
 	struct collision_bsp *bsp,
 	real_matrix4x3 const *matrix)
 {
-	long edge_index;
+	int32_t edge_index;
 
 	for (edge_index = 0; edge_index < bsp->edges.count; edge_index++)
 	{
@@ -644,7 +644,7 @@ void render_debug_collision_bsp(
 
 real collision_edge_length(
 	struct collision_bsp const *bsp,
-	long edge_index)
+	int32_t edge_index)
 {
 	struct collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(
 		&bsp->edges,
@@ -664,12 +664,12 @@ real collision_edge_length(
 
 real collision_surface_perimeter(
 	struct collision_bsp const *bsp,
-	long surface_index)
+	int32_t surface_index)
 {
 	real perimeter = 0.f;
 	struct collision_surface const *surface;
-	long first_edge_index;
-	long edge_index;
+	int32_t first_edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	/* port: (as in collision_surface_edge_count) */
@@ -715,7 +715,7 @@ real collision_surface_perimeter(
 
 real collision_surface_area(
 	struct collision_bsp const *bsp,
-	long surface_index)
+	int32_t surface_index)
 {
 	real_plane3d plane;
 	real_vector3d p_vector;
@@ -729,7 +729,7 @@ real collision_surface_area(
 	boolean reverse;
 	boolean owner;
 	real area = 0.f;
-	long edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	/* port: (as in collision_surface_edge_count) */
@@ -812,7 +812,7 @@ real collision_surface_area(
 
 real_point3d *collision_surface_project_point2d(
 	struct collision_bsp const *bsp,
-	long surface_index,
+	int32_t surface_index,
 	short projection,
 	boolean sign,
 	real_point2d const *point,
@@ -833,14 +833,14 @@ real_point3d *collision_surface_project_point2d(
 
 boolean collision_surface_test_point2d(
 	struct collision_bsp const *bsp,
-	long surface_index,
+	int32_t surface_index,
 	short projection,
 	boolean sign,
 	real_point2d const *point)
 {
 	struct collision_surface const *surface;
-	long first_edge_index;
-	long edge_index;
+	int32_t first_edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	/* port: (as in collision_surface_edge_count: no point is in a surface
@@ -900,15 +900,15 @@ boolean collision_surface_test_point2d(
 
 boolean collision_surface_find_closest_point2d(
 	struct collision_bsp const *bsp,
-	long surface_index,
+	int32_t surface_index,
 	short projection,
 	boolean sign,
 	real_point2d const *point,
 	real_point2d *result)
 {
 	struct collision_surface const *surface;
-	long first_edge_index;
-	long edge_index;
+	int32_t first_edge_index;
+	int32_t edge_index;
 	boolean previous_before;
 	boolean previous_after;
 	boolean first_before;
@@ -1017,7 +1017,7 @@ boolean collision_surface_find_closest_point2d(
 
 boolean collision_surface_test_line2d(
 	struct collision_bsp const *bsp,
-	long surface_index,
+	int32_t surface_index,
 	short projection,
 	boolean sign,
 	real_point2d const *point,
@@ -1025,8 +1025,8 @@ boolean collision_surface_test_line2d(
 	struct collision_surface_test_line2d_result *result)
 {
 	struct collision_surface const *surface;
-	long first_edge_index;
-	long edge_index;
+	int32_t first_edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	result->enter_t = REAL_MIN;
@@ -1198,7 +1198,7 @@ boolean collision_bsp_test_sphere(
 /* port: a render-only batch may prove a common prefix of the tree. Keep the
 same traversal, leaf order, intersection tests and remaining safety budgets. */
 static boolean collision_bsp_test_vector_at_node(
-	unsigned long flags,
+	uint32_t flags,
 	struct collision_bsp const *bsp,
 	short breakable_surface_count,
 	byte const *breakable_surface_flags,
@@ -1206,7 +1206,7 @@ static boolean collision_bsp_test_vector_at_node(
 	real_vector3d const *vector,
 	real maximum_t,
 	struct collision_bsp_test_vector_result *result,
-	long start_node,
+	int32_t start_node,
 	short start_depth,
 	struct collision_bsp_vector_cache *cache)
 {
@@ -1245,7 +1245,7 @@ static boolean collision_bsp_test_vector_at_node(
 
 /* port: stock callers always start at the root, as before. */
 boolean collision_bsp_test_vector(
-	unsigned long flags,
+	uint32_t flags,
 	struct collision_bsp const *bsp,
 	short breakable_surface_count,
 	byte const *breakable_surface_flags,
@@ -1261,7 +1261,7 @@ boolean collision_bsp_test_vector(
 /* port: only callers that proved the entire segment stays in this subtree
 may skip its prefix. No global state or change to simulation callers. */
 boolean collision_bsp_test_vector_from_node(
-	unsigned long flags,
+	uint32_t flags,
 	struct collision_bsp const *bsp,
 	short breakable_surface_count,
 	byte const *breakable_surface_flags,
@@ -1269,7 +1269,7 @@ boolean collision_bsp_test_vector_from_node(
 	real_vector3d const *vector,
 	real maximum_t,
 	struct collision_bsp_test_vector_result *result,
-	long start_node,
+	int32_t start_node,
 	short start_depth,
 	struct collision_bsp_vector_cache *cache)
 {
@@ -1288,9 +1288,9 @@ node with two parents, would make it never end) ends the test there. The
 retail bsps are all trees */
 static boolean collision_bsp3d_enter_node(
 	struct collision_bsp const *bsp,
-	long node_index,
+	int32_t node_index,
 	short depth,
-	long *nodes_left)
+	int32_t *nodes_left)
 {
 	if (node_index < bsp->bsp3d.nodes.count &&
 		depth < MAXIMUM_BSP3D_TRAVERSAL_DEPTH &&
@@ -1314,9 +1314,9 @@ MAXIMUM_BSP2D_TRAVERSAL_DEPTH deep, where the retail bsp2ds are at most 8:
 `nodes_left` is the bsp2d's node count when a bsp2d test begins) */
 static boolean collision_bsp2d_enter_node(
 	struct collision_bsp const *bsp,
-	long node_index,
+	int32_t node_index,
 	short depth,
-	long *nodes_left)
+	int32_t *nodes_left)
 {
 	if (node_index < bsp->bsp2d.nodes.count &&
 		depth < MAXIMUM_BSP2D_TRAVERSAL_DEPTH &&
@@ -1339,7 +1339,7 @@ static boolean collision_bsp2d_enter_node(
 references are all the bsp's (a test skips one that is not) */
 static boolean collision_bsp_valid_leaf(
 	struct collision_bsp const *bsp,
-	long leaf_index)
+	int32_t leaf_index)
 {
 	struct collision_leaf const *leaf;
 
@@ -1362,7 +1362,7 @@ static boolean collision_bsp_valid_leaf(
 
 	if (!warned_about_collision_leaf)
 	{
-		error(_error_silent, "collision leaf #%ld is not one of the bsp's %ld, or its references are not the bsp's",
+		error(_error_silent, "collision leaf #%d is not one of the bsp's %d, or its references are not the bsp's",
 			leaf_index,
 			bsp->leaves.count);
 		warned_about_collision_leaf = TRUE;
@@ -1372,9 +1372,9 @@ static boolean collision_bsp_valid_leaf(
 }
 
 static void add_feature(
-	long *count,
-	long *indices,
-	long index)
+	int32_t *count,
+	int32_t *indices,
+	int32_t index)
 {
 	short feature_index;
 
@@ -1395,11 +1395,11 @@ static void add_feature(
 
 static void collision_surface_test_sphere(
 	struct test_sphere_data *data,
-	long surface_index)
+	int32_t surface_index)
 {
 	struct collision_surface const *surface;
 	byte breakable_surface_index;
-	long edge_index;
+	int32_t edge_index;
 	real radius_squared;
 	boolean hit_feature = FALSE;
 	short edge_count;
@@ -1424,7 +1424,7 @@ static void collision_surface_test_sphere(
 		breakable_surface_index = surface->breakable_surface_index;
 		if (breakable_surface_index < data->breakable_surface_count &&
 			!BIT_VECTOR_TEST_FLAG(
-				(long const *)data->breakable_surface_flags,
+				(int32_t const *)data->breakable_surface_flags,
 				breakable_surface_index))
 		{
 			return;
@@ -1441,7 +1441,7 @@ static void collision_surface_test_sphere(
 			edge_index,
 			struct collision_edge);
 		boolean reverse = edge->surface_indices[1] == surface_index;
-		long vertex_index = edge->vertex_indices[reverse];
+		int32_t vertex_index = edge->vertex_indices[reverse];
 		struct collision_vertex const *vertex = TAG_BLOCK_GET_ELEMENT(
 			&data->bsp->vertices,
 			vertex_index,
@@ -1563,13 +1563,13 @@ static boolean collision_surface_test_point(
 	struct collision_bsp const *bsp,
 	short breakable_surface_count,
 	byte const *breakable_surface_flags,
-	long surface_index,
+	int32_t surface_index,
 	short projection,
 	boolean sign,
 	real_point2d const *point)
 {
 	struct collision_surface const *surface;
-	long edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	/* port: (as in collision_surface_test_point2d) */
@@ -1592,7 +1592,7 @@ static boolean collision_surface_test_point(
 
 		if (breakable_surface_index < breakable_surface_count &&
 			!BIT_VECTOR_TEST_FLAG(
-				(long const *)breakable_surface_flags,
+				(int32_t const *)breakable_surface_flags,
 				breakable_surface_index))
 		{
 			return FALSE;
@@ -1681,7 +1681,7 @@ static boolean sphere_test_vector(
 
 static boolean collision_bsp_test_pill_new_recursive(
 	struct collision_bsp_test_pill_new_context *data,
-	long node_index,
+	int32_t node_index,
 	real t0,
 	real t1,
 	short depth)
@@ -1800,7 +1800,7 @@ static boolean collision_bsp_test_pill_new_recursive(
 
 static void bsp2d_test_sphere_recursive(
 	struct test_sphere_data *data,
-	long child_index,
+	int32_t child_index,
 	short depth)
 {
 	while (!(child_index & LONG_MIN))
@@ -1836,14 +1836,14 @@ static void bsp2d_test_sphere_recursive(
 	return;
 }
 
-static long collision_leaf_test_vector(
+static int32_t collision_leaf_test_vector(
 	struct collision_bsp const *bsp,
 	short breakable_surface_count,
 	byte const *breakable_surface_flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long leaf_index,
-	long plane_index,
+	int32_t leaf_index,
+	int32_t plane_index,
 	real t,
 	boolean test_surface)
 {
@@ -1851,7 +1851,7 @@ static long collision_leaf_test_vector(
 		&bsp->leaves,
 		leaf_index,
 		struct collision_leaf);
-	long reference_index;
+	int32_t reference_index;
 
 	for (
 		reference_index = leaf->first_bsp2d_reference_index;
@@ -1877,7 +1877,7 @@ static long collision_leaf_test_vector(
 			boolean projection_sign;
 			real_point3d hit_point;
 			real_point2d point2d;
-			long surface_index;
+			int32_t surface_index;
 
 			if (absolute_k >= absolute_j && absolute_k >= absolute_i)
 				projection = _z;
@@ -2007,7 +2007,7 @@ static boolean pill_test_vector(
 
 static void bsp3d_test_sphere_recursive(
 	struct test_sphere_data *data,
-	long node_index,
+	int32_t node_index,
 	short depth)
 {
 	while (!(node_index & LONG_MIN))
@@ -2067,12 +2067,12 @@ static void bsp3d_test_sphere_recursive(
 	if (node_index != NONE &&
 		collision_bsp_valid_leaf(data->bsp, node_index & LONG_MAX))
 	{
-		long leaf_index = node_index & LONG_MAX;
+		int32_t leaf_index = node_index & LONG_MAX;
 		struct collision_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(
 			&data->bsp->leaves,
 			leaf_index,
 			struct collision_leaf);
-		long reference_index;
+		int32_t reference_index;
 
 		if (data->result->leaf_count < 256)
 		{
@@ -2143,7 +2143,7 @@ static void bsp3d_test_sphere_recursive(
 
 static boolean collision_bsp_test_vector_recursive(
 	struct collision_bsp_test_vector_context *data,
-	long node_index,
+	int32_t node_index,
 	real t0,
 	real t1,
 	short depth)
@@ -2158,7 +2158,7 @@ static boolean collision_bsp_test_vector_recursive(
 		real distance1;
 		boolean reaches_back;
 		boolean reaches_front;
-		unsigned long cache_slot; /* port: batch-only node/point reuse */
+		uint32_t cache_slot; /* port: batch-only node/point reuse */
 
 		/* port: (collision_bsp3d_enter_node: the test ends with no more
 		hits) */
@@ -2168,7 +2168,7 @@ static boolean collision_bsp_test_vector_recursive(
 		}
 		/* port: identical BSP and origin throughout the batch. Keep the
 		original checked lookup and arithmetic on a miss or a stock query. */
-		cache_slot = (unsigned long)node_index % COLLISION_VECTOR_CACHE_NODES;
+		cache_slot = (uint32_t)node_index % COLLISION_VECTOR_CACHE_NODES;
 		if (data->cache && data->cache->nodes[cache_slot].index_plus_one == node_index + 1)
 		{
 			node = data->cache->nodes[cache_slot].node;
@@ -2254,10 +2254,10 @@ static boolean collision_bsp_test_vector_recursive(
 	}
 	else
 	{
-		long leaf_index = NONE;
+		int32_t leaf_index = NONE;
 		byte contents = _contents_solid;
 		boolean test_surface = FALSE;
-		long test_leaf_index;
+		int32_t test_leaf_index;
 
 		/* port: a leaf (from the map) that is no leaf is solid
 		(collision_bsp_valid_leaf) */
@@ -2303,7 +2303,7 @@ static boolean collision_bsp_test_vector_recursive(
 
 		if (test_leaf_index != NONE)
 		{
-			long surface_index = collision_leaf_test_vector(
+			int32_t surface_index = collision_leaf_test_vector(
 				data->bsp,
 				data->breakable_surface_count,
 				data->breakable_surface_flags,
@@ -2364,11 +2364,11 @@ static boolean collision_bsp_test_vector_recursive(
 
 static boolean collision_surface_test_pill(
 	struct test_pill_data *data,
-	long surface_index)
+	int32_t surface_index)
 {
 	boolean hit = FALSE;
 	struct collision_surface const *surface;
-	long edge_index;
+	int32_t edge_index;
 	short edge_count = 0;
 
 	/* port: (as in collision_surface_test_sphere) */
@@ -2459,7 +2459,7 @@ static boolean collision_surface_test_pill(
 
 static boolean bsp2d_test_pill_recursive(
 	struct test_pill_data *data,
-	long child_index,
+	int32_t child_index,
 	short depth)
 {
 	boolean hit = FALSE;
@@ -2503,7 +2503,7 @@ static boolean bsp2d_test_pill_recursive(
 
 static boolean bsp3d_test_pill_recursive(
 	struct test_pill_data *data,
-	long child_index,
+	int32_t child_index,
 	short depth)
 {
 	boolean hit = FALSE;
@@ -2563,12 +2563,12 @@ static boolean bsp3d_test_pill_recursive(
 		child_index != NONE &&
 		collision_bsp_valid_leaf(data->bsp, child_index & LONG_MAX))
 	{
-		long leaf_index = child_index & LONG_MAX;
+		int32_t leaf_index = child_index & LONG_MAX;
 		struct collision_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(
 			&data->bsp->leaves,
 			leaf_index,
 			struct collision_leaf);
-		long reference_index;
+		int32_t reference_index;
 
 		for (
 			reference_index = leaf->first_bsp2d_reference_index;
@@ -2611,7 +2611,7 @@ static boolean bsp3d_test_pill_recursive(
 						real_point3d pill_point;
 						real plane_distance;
 						real_point2d p2d;
-						long surface_index;
+						int32_t surface_index;
 						real_point3d start_point;
 						real_point3d sweep_point;
 						real negative_distance;

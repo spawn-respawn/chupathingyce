@@ -13,6 +13,7 @@ an address. Plain types only.
 
 #ifndef SERVER_REPORTS_H
 #define SERVER_REPORTS_H
+#include <stdint.h>
 
 enum
 {
@@ -64,7 +65,7 @@ struct server_report
 	struct server_report_player target;
 	struct server_report_player reporter;
 	/* the target's number in sv_players when reported (0: gone) */
-	long target_number;
+	int32_t target_number;
 	char map[SERVER_REPORT_MAP_SIZE];
 	char game_type[SERVER_REPORT_GAME_TYPE_SIZE];
 	/* the clip's token (32 hex digits), empty without one: made by
@@ -120,10 +121,10 @@ struct server_report_who
 {
 	int has_account;
 	unsigned char account[16];
-	long player;
+	int32_t player;
 	/* the machine's address (0 not known): for an unverified reporter's
 	address limit alone, in memory only */
-	unsigned long address;
+	uint32_t address;
 };
 
 /* whether a report from reporter of target may be taken now

@@ -56,14 +56,14 @@ enum
 struct aiff_container_chunk
 {
 	tag signature;
-	long data_size;
+	int32_t data_size;
 	tag form_type;
 };
 
 struct aiff_chunk
 {
 	tag signature;
-	long data_size;
+	int32_t data_size;
 };
 
 struct aiff_common_chunk
@@ -163,7 +163,7 @@ boolean sound_file_aiff_info_get(
 	struct aiff_chunk chunk;
 	struct aiff_common_chunk common;
 	boolean result= FALSE;
-	long position= AIFF_CONTAINER_HEADER_SIZE;
+	int32_t position= AIFF_CONTAINER_HEADER_SIZE;
 
 	if (file_open((struct file_reference *)file, FLAG(_permission_read_bit)))
 	{
@@ -222,12 +222,12 @@ boolean sound_file_aiff_info_get(
 
 boolean sound_file_aiff_raw_data_get(
 	struct file_reference const *file,
-	long *size,
+	int32_t *size,
 	void *data)
 {
 	struct aiff_chunk chunk;
 	boolean result= FALSE;
-	long position= AIFF_CONTAINER_HEADER_SIZE;
+	int32_t position= AIFF_CONTAINER_HEADER_SIZE;
 
 	if (file_open((struct file_reference *)file, FLAG(_permission_read_bit)))
 	{
@@ -256,7 +256,7 @@ boolean sound_file_aiff_raw_data_get(
 
 void sound_file_aiff_format(
 	struct sound_file_info const *info,
-	long *size,
+	int32_t *size,
 	void *data)
 {
 	return;

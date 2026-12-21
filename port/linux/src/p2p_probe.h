@@ -16,6 +16,7 @@ byte order, as p2p.h's.
 
 #ifndef __HALO_LINUX_P2P_PROBE_H
 #define __HALO_LINUX_P2P_PROBE_H
+#include <stdint.h>
 
 enum
 {
@@ -69,7 +70,7 @@ enum
 
 struct p2p_probe_address
 {
-	unsigned long address;
+	uint32_t address;
 	unsigned short port;
 };
 
@@ -77,10 +78,10 @@ struct p2p_probe_address
 
 /* a probe datagram (P2P_PROBE_PACKET_SIZE bytes); returns its size */
 int p2p_probe_put_packet(unsigned char *packet, int type, unsigned short sequence, const unsigned char *id,
-	unsigned long clock);
+	uint32_t clock);
 /* the reverse: 1 if it is one (of a known type, exactly the size), else 0 */
 int p2p_probe_get_packet(const unsigned char *packet, int size, int *type, unsigned short *sequence,
-	unsigned char *id, unsigned long *clock);
+	unsigned char *id, uint32_t *clock);
 
 /* PROBE: returns its size */
 int p2p_probe_put_request(unsigned char *message, const unsigned char *id, const unsigned char *reply,
@@ -110,9 +111,9 @@ struct p2p_probe_host_slot
 	unsigned char id[P2P_PROBE_ID_SIZE];
 	struct p2p_probe_address addresses[P2P_PROBE_MAXIMUM_ADDRESSES];
 	int count;
-	unsigned long created;
-	unsigned long answered;
-	unsigned long punched;
+	uint32_t created;
+	uint32_t answered;
+	uint32_t punched;
 	int punch_rounds;
 	int pongs;
 	int pinged;
@@ -124,23 +125,23 @@ struct p2p_probe_host
 	/* new probes allowed (P2P_PROBE_HOST_BURST at most, one more each
 	P2P_PROBE_HOST_INTERVAL), as of when */
 	int budget;
-	unsigned long budget_time;
+	uint32_t budget_time;
 	int budget_started;
 	/* counts, for the log (never an address) */
-	unsigned long admitted, refused, pongs, dropped;
+	uint32_t admitted, refused, pongs, dropped;
 };
 
 /* a PROBE heard: 1 if it is to be answered now (new and within the budget,
 or the same id again and its answer is due), else 0 */
-int p2p_probe_host_request(struct p2p_probe_host *host, unsigned long now, const unsigned char *id,
+int p2p_probe_host_request(struct p2p_probe_host *host, uint32_t now, const unsigned char *id,
 	const struct p2p_probe_address *addresses, int count);
 /* a datagram with the magic heard: 1 if *answer (P2P_PROBE_PACKET_SIZE
 bytes) is to go back to its source, else 0 */
-int p2p_probe_host_packet(struct p2p_probe_host *host, unsigned long now, const unsigned char *packet, int size,
+int p2p_probe_host_packet(struct p2p_probe_host *host, uint32_t now, const unsigned char *packet, int size,
 	unsigned char *answer);
 /* the PUNCHes due now, into packets and to (at most maximum); returns
 their count. Expired probes are let go */
-int p2p_probe_host_due(struct p2p_probe_host *host, unsigned long now, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
+int p2p_probe_host_due(struct p2p_probe_host *host, uint32_t now, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
 	struct p2p_probe_address *to, int maximum);
 
 /* ---------- the prober */
@@ -162,20 +163,20 @@ struct p2p_probe_target
 	unsigned char token[P2P_PROBE_TOKEN_SIZE];
 	unsigned char id[P2P_PROBE_ID_SIZE];
 	int state;
-	unsigned long wanted_time;
-	unsigned long started;
-	unsigned long requested;
+	uint32_t wanted_time;
+	uint32_t started;
+	uint32_t requested;
 	int requests;
-	unsigned long pinged;
+	uint32_t pinged;
 	unsigned short sequence;
 	struct p2p_probe_address addresses[P2P_PROBE_MAXIMUM_ADDRESSES];
 	int count;
 	int pongs;
 	/* the lowest round trip of this measurement, and the last measurement's
 	(-1: none) */
-	long best;
-	long ping;
-	unsigned long measured;
+	int32_t best;
+	int32_t ping;
+	uint32_t measured;
 };
 
 struct p2p_probe_prober
@@ -187,22 +188,22 @@ struct p2p_probe_prober
 
 /* the target of a host hash and token, made if want (forgetting the one
 asked about longest ago if the table is full): NULL if none */
-struct p2p_probe_target *p2p_probe_target(struct p2p_probe_prober *prober, unsigned long now,
+struct p2p_probe_target *p2p_probe_target(struct p2p_probe_prober *prober, uint32_t now,
 	const unsigned char *host_hash, const unsigned char *token, int want);
 /* what the prober is to do now: a target to (re)send a PROBE for (its id
 filled from random, 16 bytes, when it starts), returned with *action 1; or
 the PINGs due, returned with *action 2 (packets and to, count in
 *packet_count); NULL when nothing is due. Call until NULL. */
-struct p2p_probe_target *p2p_probe_prober_next(struct p2p_probe_prober *prober, unsigned long now,
+struct p2p_probe_target *p2p_probe_prober_next(struct p2p_probe_prober *prober, uint32_t now,
 	const unsigned char *random, int *action, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
 	struct p2p_probe_address *to, int maximum, int *packet_count);
 /* a PROBE_ANSWER whose signature and key were checked (p2p_probe.c's
 caller), for the target with that id */
-void p2p_probe_prober_answer(struct p2p_probe_prober *prober, unsigned long now, const unsigned char *id,
+void p2p_probe_prober_answer(struct p2p_probe_prober *prober, uint32_t now, const unsigned char *id,
 	const struct p2p_probe_address *addresses, int count);
 /* a datagram with the magic from an address: 1 if it was a PONG of a
 target's */
-int p2p_probe_prober_packet(struct p2p_probe_prober *prober, unsigned long now, const unsigned char *packet,
-	int size, unsigned long address, unsigned short port);
+int p2p_probe_prober_packet(struct p2p_probe_prober *prober, uint32_t now, const unsigned char *packet,
+	int size, uint32_t address, unsigned short port);
 
 #endif

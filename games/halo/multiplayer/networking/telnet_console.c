@@ -93,17 +93,17 @@ struct telnet_console_globals
 
 /* the platform layer's (port/linux/src/port_config.c) */
 int config_boolean(const char *name);
-long config_integer(const char *name);
+int32_t config_integer(const char *name);
 
 static boolean telnet_client_write(
 	struct telnet_client *client,
 	char const *string,
-	long length);
+	int32_t length);
 static void telnet_client_disconnect(
 	struct telnet_client *client);
 static boolean process_telnet_client_buffer(
 	char *buffer,
-	long size,
+	int32_t size,
 	struct telnet_client *client);
 
 /* ---------- globals */
@@ -204,7 +204,7 @@ void telnet_console_process(
 	if (telnet_console_globals.initialized)
 	{
 		char buffer[32];
-		long count;
+		int32_t count;
 
 		if (endpoint_readable(telnet_console_globals.listening_endpoint, 0))
 		{
@@ -218,7 +218,7 @@ void telnet_console_process(
 			}
 			if (endpoint)
 			{
-				long client_index;
+				int32_t client_index;
 
 				for (client_index = 0; client_index<MAXIMUM_TELNET_CLIENTS; client_index++)
 				{
@@ -287,13 +287,13 @@ here again. TRUE when all of it was sent. */
 static boolean telnet_client_write(
 	struct telnet_client *client,
 	char const *string,
-	long length)
+	int32_t length)
 {
-	long written = 0;
+	int32_t written = 0;
 
 	while (client->endpoint && written<length)
 	{
-		long result = write_endpoint(client->endpoint, string+written, length-written);
+		int32_t result = write_endpoint(client->endpoint, string+written, length-written);
 
 		if (result>0)
 		{
@@ -342,9 +342,9 @@ static boolean telnet_line_is_http(
 	{
 		"GET ", "POST ", "PUT ", "HEAD ", "DELETE ", "OPTIONS ", "PATCH ", "CONNECT ", "TRACE ",
 	};
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(methods); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(methods); index++)
 	{
 		if (!csstrncmp(line, methods[index], csstrlen(methods[index])))
 			return TRUE;
@@ -355,16 +355,16 @@ static boolean telnet_line_is_http(
 /* FALSE when the client was lost (it is then dropped) */
 static boolean process_telnet_client_buffer(
 	char *buffer,
-	long size,
+	int32_t size,
 	struct telnet_client *client)
 {
-	long index;
+	int32_t index;
 
 	/* (a script run, or an error, prints to the client, which may lose it) */
 	for (index = 0; client->endpoint && index<size; index++)
 	{
 		char *character = buffer+index;
-		long length;
+		int32_t length;
 
 		if ((unsigned char)*character>0x7f)
 			continue;

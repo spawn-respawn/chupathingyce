@@ -48,7 +48,7 @@ builds and its own Custom Edition sound path.
 #include <string.h>
 
 /* the game's (port) */
-char *tag_get_name(long tag_index);
+char *tag_get_name(int32_t tag_index);
 short game_connection(void);
 int config_boolean(const char *name);
 void platform_log(char const *format, ...);
@@ -71,17 +71,17 @@ static struct
 	boolean map_loaded;
 	boolean enabled;
 	char map_name[64];
-	unsigned long kept_bytes;
+	uint32_t kept_bytes;
 	/* how many times the mods had been found when they last were here
 	(port_mods_scans) */
-	unsigned long scans;
+	uint32_t scans;
 	/* the groups' updates say what they did at the console (not as the
 	Mods menu applies them) */
 	boolean say;
 	/* how many of the map's sounds the mods play */
-	long sound_count;
+	int32_t sound_count;
 	/* how many of the map's HUD bitmaps they draw high-res pictures of */
-	long hud_picture_count;
+	int32_t hud_picture_count;
 	/* why nothing is played on this map, or NULL (said once a map) */
 	char const *held;
 	/* the memory budget's refusal, said once a map */
@@ -105,17 +105,17 @@ static void mods_update(
 
 /* ---------- public code */
 
-unsigned long mods_read_be16(
+uint32_t mods_read_be16(
 	byte const *bytes)
 {
-	return ((unsigned long)bytes[0] << 8) | bytes[1];
+	return ((uint32_t)bytes[0] << 8) | bytes[1];
 }
 
-unsigned long mods_read_be32(
+uint32_t mods_read_be32(
 	byte const *bytes)
 {
-	return ((unsigned long)bytes[0] << 24) | ((unsigned long)bytes[1] << 16) |
-		((unsigned long)bytes[2] << 8) | bytes[3];
+	return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) |
+		((uint32_t)bytes[2] << 8) | bytes[3];
 }
 
 short mods_read_short(
@@ -137,9 +137,9 @@ real mods_read_real(
 
 /* whether `size` bytes at `offset` lie within `file_size` */
 boolean mods_in_file(
-	unsigned long offset,
-	unsigned long size,
-	unsigned long file_size)
+	uint32_t offset,
+	uint32_t size,
+	uint32_t file_size)
 {
 	return offset <= file_size && size <= file_size - offset;
 }
@@ -152,7 +152,7 @@ boolean mods_finite_real(
 
 boolean mods_tag_file_header_valid(
 	byte const *file,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	short version)
 {
 	return mods_read_be32(file + MOD_TAG_FILE_GROUP_OFFSET) == group_tag &&
@@ -161,8 +161,8 @@ boolean mods_tag_file_header_valid(
 		mods_read_short(file + MOD_TAG_FILE_VERSION_OFFSET) == version;
 }
 
-long mods_tag_file_find(
-	long tag_index,
+int32_t mods_tag_file_find(
+	int32_t tag_index,
 	char const *extension)
 {
 	char const *name = tag_get_name(tag_index);
@@ -179,11 +179,11 @@ long mods_tag_file_find(
 }
 
 byte *mods_tag_file_read(
-	long file,
-	unsigned long *size,
+	int32_t file,
+	uint32_t *size,
 	char const **reason)
 {
-	unsigned long stamp[2];
+	uint32_t stamp[2];
 	byte *data;
 
 	*reason = "it cannot be read";
@@ -212,14 +212,14 @@ byte *mods_tag_file_read(
 }
 
 boolean mods_memory_take(
-	unsigned long size)
+	uint32_t size)
 {
 	if (size > MAXIMUM_KEPT_BYTES - mods_globals.kept_bytes)
 	{
 		/* (said once a map: the files after it are left out the same way) */
 		if (!mods_globals.budget_told)
 		{
-			platform_log("mods: %lu KB kept is all the mods may keep in memory (%lu KB more asked): the rest of their files are left out",
+			platform_log("mods: %u KB kept is all the mods may keep in memory (%u KB more asked): the rest of their files are left out",
 				mods_globals.kept_bytes / 1024, size / 1024);
 			mods_globals.budget_told = TRUE;
 		}
@@ -230,14 +230,14 @@ boolean mods_memory_take(
 	return TRUE;
 }
 
-unsigned long mods_memory_left(
+uint32_t mods_memory_left(
 	void)
 {
 	return MAXIMUM_KEPT_BYTES - mods_globals.kept_bytes;
 }
 
 void mods_memory_give(
-	unsigned long size)
+	uint32_t size)
 {
 	mods_globals.kept_bytes -= MIN(size, mods_globals.kept_bytes);
 
@@ -287,7 +287,7 @@ void mods_tags_loaded(
 	if (port_mods_played())
 	{
 		mods_update(FALSE, TRUE);
-		platform_log("mods: %ld of %s's sounds are the mods'", mods_globals.sound_count, mods_globals.map_name);
+		platform_log("mods: %d of %s's sounds are the mods'", mods_globals.sound_count, mods_globals.map_name);
 	}
 	else
 	{
@@ -351,7 +351,7 @@ void mods_reload(
 		console_warning("the mods are off until mods_enable true, or the map changes");
 		return;
 	}
-	console_printf(FALSE, "mods: %ld played", port_mods_scan());
+	console_printf(FALSE, "mods: %d played", port_mods_scan());
 	mods_globals.scans = port_mods_scans();
 	mods_globals.say = TRUE;
 	mods_update(FALSE, FALSE);
@@ -418,8 +418,8 @@ void mods_enable(
 void mods_list(
 	void)
 {
-	long count = port_mods_count();
-	long index;
+	int32_t count = port_mods_count();
+	int32_t index;
 
 	if (!count)
 	{
@@ -443,7 +443,7 @@ void mods_list(
 		}
 		else if (mods_globals.enabled)
 		{
-			console_printf(FALSE, "mods: on %s, %ld sounds are theirs (%lu KB kept)",
+			console_printf(FALSE, "mods: on %s, %d sounds are theirs (%u KB kept)",
 				mods_globals.map_name, mods_globals.sound_count, mods_globals.kept_bytes / 1024);
 		}
 		else

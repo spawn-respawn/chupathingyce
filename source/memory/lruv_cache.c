@@ -118,10 +118,10 @@ enum
 
 struct lruv_cache_hole
 {
-	long block_index;
-	unsigned long last_used_tick;
-	long first_page_index;
-	long page_count;
+	int32_t block_index;
+	uint32_t last_used_tick;
+	int32_t first_page_index;
+	int32_t page_count;
 };
 
 /* ---------- prototypes */
@@ -130,16 +130,16 @@ static void lruv_cache_verify(
 	struct lruv_cache *cache,
 	boolean verify_blocks);
 
-static long lruv_cache_bytes_to_pages(
+static int32_t lruv_cache_bytes_to_pages(
 	struct lruv_cache *cache,
-	long size);
+	int32_t size);
 
 /* ---------- globals */
 
 /* ---------- public code */
 
-long lruv_allocation_size(
-	long maximum_block_count)
+int32_t lruv_allocation_size(
+	int32_t maximum_block_count)
 {
 	return sizeof(struct lruv_cache) + data_allocation_size(
 		(short)maximum_block_count,
@@ -170,9 +170,9 @@ boolean lruv_has_locked_proc(
 void lruv_initialize(
 	struct lruv_cache *cache,
 	const char *name,
-	long page_count,
-	long page_size_bits,
-	long maximum_block_count,
+	int32_t page_count,
+	int32_t page_size_bits,
+	int32_t maximum_block_count,
 	lruv_delete_block_proc delete_block_proc,
 	lruv_locked_block_proc locked_block_proc)
 {
@@ -229,7 +229,7 @@ void lruv_idle(
 
 void lruv_block_delete(
 	struct lruv_cache *cache,
-	long block_index)
+	int32_t block_index)
 {
 	struct lruv_cache_block *block;
 	struct lruv_cache_block *next_block;
@@ -277,7 +277,7 @@ void lruv_block_delete(
 
 void lruv_block_touch(
 	struct lruv_cache *cache,
-	long block_index)
+	int32_t block_index)
 {
 	struct lruv_cache_block *block;
 
@@ -294,7 +294,7 @@ unsigned int lruv_block_get_address(
 void *lruv_block_get_address(
 #endif
 	struct lruv_cache *cache,
-	long block_index)
+	int32_t block_index)
 {
 	struct lruv_cache_block *block;
 
@@ -310,7 +310,7 @@ void *lruv_block_get_address(
 
 boolean lruv_block_touched(
 	struct lruv_cache *cache,
-	long block_index)
+	int32_t block_index)
 {
 	struct lruv_cache_block *block;
 
@@ -339,7 +339,7 @@ void lruv_cache_get_page_usage(
 			usage |= 8;
 		if (block->last_used_tick == cache->tick)
 			usage |= 2;
-		if ((unsigned long)(block->last_used_tick + 30) < (unsigned long)cache->tick)
+		if ((uint32_t)(block->last_used_tick + 30) < (uint32_t)cache->tick)
 			usage |= 4;
 
 		csmemset(
@@ -353,7 +353,7 @@ void lruv_cache_get_page_usage(
 
 void lruv_resize(
 	struct lruv_cache *cache,
-	long new_page_count)
+	int32_t new_page_count)
 {
 	struct data_iterator iterator;
 	struct lruv_cache_block *block;
@@ -379,19 +379,19 @@ void lruv_resize(
 void lruv_debug_to_file(
 	const char *path,
 	const char *allocation_name,
-	long allocation_size,
+	int32_t allocation_size,
 	struct lruv_cache *cache,
 	lruv_debug_header_proc header_proc,
 	lruv_debug_block_name_proc block_name_proc)
 {
 	FILE *stream;
 	struct lruv_cache_block *block;
-	long page_size;
-	long allocation_page_count;
-	long page_index;
-	long block_index;
-	long page_count;
-	unsigned long age;
+	int32_t page_size;
+	int32_t allocation_page_count;
+	int32_t page_index;
+	int32_t block_index;
+	int32_t page_count;
+	uint32_t age;
 	boolean locked;
 	const char *block_name;
 
@@ -442,8 +442,8 @@ void lruv_debug_to_file(
 					page_count = block->page_count;
 					locked = cache->locked_block_proc &&
 						cache->locked_block_proc(block_index);
-					if ((unsigned long)(block->last_used_tick + 1) >=
-						(unsigned long)cache->tick)
+					if ((uint32_t)(block->last_used_tick + 1) >=
+						(uint32_t)cache->tick)
 					{
 						locked = TRUE;
 					}
@@ -481,9 +481,9 @@ void lruv_debug_to_file(
 
 struct lruv_cache *lruv_new(
 	const char *name,
-	long page_count,
-	long page_size_bits,
-	long maximum_block_count,
+	int32_t page_count,
+	int32_t page_size_bits,
+	int32_t maximum_block_count,
 	lruv_delete_block_proc delete_block_proc,
 	lruv_locked_block_proc locked_block_proc)
 {
@@ -534,13 +534,13 @@ game state's (a saved game doesn't carry it), and is checked before use
 static struct lruv_search_window
 {
 	struct lruv_cache *cache;
-	long blocks;
-	long cursor_block_index;
+	int32_t blocks;
+	int32_t cursor_block_index;
 } lruv_search_windows[4];
 
 void lruv_set_search_window(
 	struct lruv_cache *cache,
-	long blocks)
+	int32_t blocks)
 {
 	short index;
 	short free_index = NONE;
@@ -579,9 +579,9 @@ static struct lruv_search_window *lruv_search_window_get(
 }
 #endif
 
-long lruv_block_new(
+int32_t lruv_block_new(
 	struct lruv_cache *cache,
-	long size)
+	int32_t size)
 {
 	struct lruv_cache_hole holes[MAXIMUM_LRUV_CACHE_HOLES];
 	struct lruv_cache_hole best_hole;
@@ -593,17 +593,17 @@ long lruv_block_new(
 	short hole_index;
 	short hole_read_index;
 	short hole_write_index;
-	long desired_page_count;
-	long page_index;
-	long block_index;
-	long pending_block_index;
-	long page_count;
-	unsigned long last_used_tick;
+	int32_t desired_page_count;
+	int32_t page_index;
+	int32_t block_index;
+	int32_t pending_block_index;
+	int32_t page_count;
+	uint32_t last_used_tick;
 	boolean locked;
-	long oldest_unlocked_block_index;
-	unsigned long oldest_unlocked_tick;
+	int32_t oldest_unlocked_block_index;
+	uint32_t oldest_unlocked_tick;
 	boolean found_hole;
-	long new_block_index;
+	int32_t new_block_index;
 #define index datum_index
 
 	desired_page_count = lruv_cache_bytes_to_pages(cache, size);
@@ -620,7 +620,7 @@ long lruv_block_new(
 	/* (lruv_set_search_window, above) */
 	struct lruv_search_window *window = lruv_search_window_get(cache);
 	boolean windowed = window != NULL;
-	long window_blocks_after_hole = 0;
+	int32_t window_blocks_after_hole = 0;
 
 walk:
 #endif
@@ -679,11 +679,11 @@ walk:
 				page_count = block->page_count;
 				locked = cache->locked_block_proc &&
 					cache->locked_block_proc(block_index);
-				if ((unsigned long)block->last_used_tick == (unsigned long)cache->tick)
+				if ((uint32_t)block->last_used_tick == (uint32_t)cache->tick)
 					locked = TRUE;
 				else if (!locked &&
 					(oldest_unlocked_block_index == NONE ||
-					(unsigned long)block->last_used_tick < oldest_unlocked_tick))
+					(uint32_t)block->last_used_tick < oldest_unlocked_tick))
 				{
 					oldest_unlocked_block_index = block_index;
 					oldest_unlocked_tick = block->last_used_tick;
@@ -759,11 +759,11 @@ walk:
 		They are deleted in the array's order, as the pass deleted them; more
 		than MAXIMUM_LRUV_CACHE_HOLES of them fall back to the pass (from
 		Lord BirchWood's Vita port) */
-		long hole_blocks[MAXIMUM_LRUV_CACHE_HOLES];
+		int32_t hole_blocks[MAXIMUM_LRUV_CACHE_HOLES];
 		short hole_block_count = 0;
 		boolean listed = TRUE;
-		long hole_end_page_index = best_hole.first_page_index + desired_page_count;
-		long list_index = best_hole.block_index == NONE ?
+		int32_t hole_end_page_index = best_hole.first_page_index + desired_page_count;
+		int32_t list_index = best_hole.block_index == NONE ?
 			cache->first_block_index :
 			((struct lruv_cache_block *)datum_get(cache->blocks, best_hole.block_index))->next_block_index;
 
@@ -944,12 +944,12 @@ walk:
 
 /* ---------- private code */
 
-static long lruv_cache_bytes_to_pages(
+static int32_t lruv_cache_bytes_to_pages(
 	struct lruv_cache *cache,
-	long size)
+	int32_t size)
 {
-	long page_count;
-	long page_size;
+	int32_t page_count;
+	int32_t page_size;
 
 	page_size = 1 << cache->page_size_bits;
 	page_count = size >> cache->page_size_bits;
@@ -963,7 +963,7 @@ static void lruv_cache_verify(
 	struct lruv_cache *cache,
 	boolean verify_blocks)
 {
-	long block_index;
+	int32_t block_index;
 	struct lruv_cache_block *block;
 	struct lruv_cache_block *next_block;
 	struct lruv_cache_block *previous_block;

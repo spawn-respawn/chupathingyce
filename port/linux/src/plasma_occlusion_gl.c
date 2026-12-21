@@ -8,7 +8,7 @@
 
 static int model_bindings_known;
 
-void plasma_occlusion_model_initialize(unsigned long program, struct plasma_occlusion_uniforms *uniforms)
+void plasma_occlusion_model_initialize(uint32_t program, struct plasma_occlusion_uniforms *uniforms)
 {
 	int slot;
 	char name[40];
@@ -30,9 +30,9 @@ void plasma_occlusion_model_initialize(unsigned long program, struct plasma_occl
 static GLuint model_texture_get(DWORD const *resource)
 {
 	static struct { DWORD const *resource; GLuint texture; } resolved[16];
-	static unsigned long view;
+	static uint32_t view;
 	static int count;
-	unsigned long current = plasma_occlusion_view_serial();
+	uint32_t current = plasma_occlusion_view_serial();
 	GLuint texture;
 	GLint active;
 	GLenum target;
@@ -59,8 +59,8 @@ static GLuint model_texture_get(DWORD const *resource)
 static void model_bind_textures(const GLuint textures[2], GLuint sampler)
 {
 	static GLuint bound[2], bound_sampler;
-	static unsigned long view;
-	unsigned long current = plasma_occlusion_view_serial();
+	static uint32_t view;
+	uint32_t current = plasma_occlusion_view_serial();
 	GLint active;
 	int slot;
 	if (view != current) { view = current; model_bindings_known = 0; }

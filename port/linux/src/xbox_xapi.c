@@ -75,16 +75,16 @@ static unsigned long long save_name_hash(LPCWSTR name)
 	return hash;
 }
 
-static void save_directory_for(LPCSTR root, LPCWSTR name, char *directory, unsigned long size)
+static void save_directory_for(LPCSTR root, LPCWSTR name, char *directory, uint32_t size)
 {
 	unsigned long long hash = save_name_hash(name);
-	unsigned long length = (unsigned long)strlen(root);
+	uint32_t length = (uint32_t)strlen(root);
 	const char *separator = (length && (root[length - 1] == '\\' || root[length - 1] == '/')) ? "" : "\\";
 
 	snprintf(directory, size, "%s%s" SAVE_DATA_DIRECTORY "\\%012llX\\", root, separator, hash & 0xffffffffffffULL);
 }
 
-static BOOL save_read_name(const char *directory, WCHAR *name, unsigned long name_count)
+static BOOL save_read_name(const char *directory, WCHAR *name, uint32_t name_count)
 {
 	char meta_path[MAX_PATH + 32];
 	HANDLE file;
@@ -108,7 +108,7 @@ DWORD WINAPI XCreateSaveGame(LPCSTR root_path_name, LPCWSTR save_game_name, DWOR
 	char directory[MAX_PATH];
 	char data_directory[MAX_PATH];
 	char meta_path[MAX_PATH + 32];
-	unsigned long root_length = (unsigned long)strlen(root_path_name);
+	uint32_t root_length = (uint32_t)strlen(root_path_name);
 	DWORD attributes;
 	HANDLE file;
 	DWORD written;
@@ -252,7 +252,7 @@ HANDLE WINAPI XFindFirstSaveGame(LPCSTR root_path_name, PXGAME_FIND_DATA find_ga
 {
 	struct save_game_find *find = calloc(1, sizeof(*find));
 	struct platform_handle *handle;
-	unsigned long root_length = (unsigned long)strlen(root_path_name);
+	uint32_t root_length = (uint32_t)strlen(root_path_name);
 	char pattern[MAX_PATH + 4];
 	WIN32_FIND_DATAA entry;
 
@@ -334,24 +334,24 @@ HANDLE WINAPI XFindFirstNicknameW(BOOL this_title_only, LPWSTR nickname, UINT si
 
 struct sha1_context
 {
-	unsigned long state[5];
+	uint32_t state[5];
 	unsigned long long length;
 	unsigned char buffer[64];
-	unsigned long buffered;
+	uint32_t buffered;
 };
 
 #define SHA1_ROTATE(value, bits) (((value) << (bits)) | ((value) >> (32 - (bits))))
 
 static void sha1_block(struct sha1_context *context, const unsigned char *block)
 {
-	unsigned long words[80];
-	unsigned long a, b, c, d, e;
+	uint32_t words[80];
+	uint32_t a, b, c, d, e;
 	int index;
 
 	for (index = 0; index < 16; index++)
 	{
-		words[index] = ((unsigned long)block[index * 4] << 24) | ((unsigned long)block[index * 4 + 1] << 16) |
-			((unsigned long)block[index * 4 + 2] << 8) | block[index * 4 + 3];
+		words[index] = ((uint32_t)block[index * 4] << 24) | ((uint32_t)block[index * 4 + 1] << 16) |
+			((uint32_t)block[index * 4 + 2] << 8) | block[index * 4 + 3];
 	}
 	for (; index < 80; index++)
 		words[index] = SHA1_ROTATE(words[index - 3] ^ words[index - 8] ^ words[index - 14] ^ words[index - 16], 1);
@@ -363,7 +363,7 @@ static void sha1_block(struct sha1_context *context, const unsigned char *block)
 	e = context->state[4];
 	for (index = 0; index < 80; index++)
 	{
-		unsigned long f, k, temporary;
+		uint32_t f, k, temporary;
 
 		if (index < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
 		else if (index < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
@@ -393,12 +393,12 @@ static void sha1_initialize(struct sha1_context *context)
 	context->state[4] = 0xc3d2e1f0;
 }
 
-static void sha1_update(struct sha1_context *context, const unsigned char *data, unsigned long size)
+static void sha1_update(struct sha1_context *context, const unsigned char *data, uint32_t size)
 {
 	context->length += size;
 	while (size)
 	{
-		unsigned long count = 64 - context->buffered;
+		uint32_t count = 64 - context->buffered;
 
 		if (count > size)
 			count = size;

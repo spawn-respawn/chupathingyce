@@ -4,19 +4,19 @@
 
 boolean mcc_grenades_active(void);
 short mcc_grenades_type_count(void);
-short mcc_grenades_get(long unit,short type);
-void mcc_grenades_set(long unit,short type,short count);
-short mcc_grenades_total(long unit);
-short mcc_grenades_next(long unit,short current,short delta);
-short mcc_grenades_add(long unit,short type,short count);
+short mcc_grenades_get(int32_t unit,short type);
+void mcc_grenades_set(int32_t unit,short type,short count);
+short mcc_grenades_total(int32_t unit);
+short mcc_grenades_next(int32_t unit,short current,short delta);
+short mcc_grenades_add(int32_t unit,short type,short count);
 /* Clear/reset affect only the independently owned extra-slot state. */
-void mcc_grenades_clear(long unit);
+void mcc_grenades_clear(int32_t unit);
 void mcc_grenades_reset(void);
-void mcc_grenades_initialize_unit(long unit);
-boolean mcc_grenades_pickup(long unit,long equipment);
-void mcc_grenades_move_to_hand(long unit);
-void mcc_grenades_drop_extra(long unit,void (*drop_item)(long,long));
-void mcc_grenades_hud(short local_player,long unit);
+void mcc_grenades_initialize_unit(int32_t unit);
+boolean mcc_grenades_pickup(int32_t unit,int32_t equipment);
+void mcc_grenades_move_to_hand(int32_t unit);
+void mcc_grenades_drop_extra(int32_t unit,void (*drop_item)(int32_t,int32_t));
+void mcc_grenades_hud(short local_player,int32_t unit);
 
 /* Stable little-endian snapshot: GMC4, version u16=1, record count u16;
  * records are full salted handle u32, slot2 u8, slot3 u8, zero u16.

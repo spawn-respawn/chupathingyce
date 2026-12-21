@@ -217,8 +217,8 @@ symbols in this file:
 
 struct memory_status
 {
-	unsigned long minimum_available_memory;
-	unsigned long maximum_available_memory;
+	uint32_t minimum_available_memory;
+	uint32_t maximum_available_memory;
 };
 
 /* ---------- prototypes */
@@ -234,13 +234,13 @@ extern boolean debug_sound_environment;
 
 /* ---------- globals */
 
-long global_scenario_index = NONE;
+int32_t global_scenario_index = NONE;
 short global_structure_bsp_index = NONE;
 #ifdef HALO_CONSOLE_COLLISION_CACHES
 /* port: one more each time the structure bsp is loaded or let go of, for what
 keeps answers of the bsp's tests (collisions.c's obstruction rays): a bsp of
 another map may be read at the same address */
-unsigned long scenario_structure_bsp_generation = 1;
+uint32_t scenario_structure_bsp_generation = 1;
 #endif
 
 static scenario_structure_bsp_connection_proc scenario_structure_bsp_reconnect_proc_table[] =
@@ -276,7 +276,7 @@ static scenario_structure_bsp_connection_proc scenario_structure_bsp_disconnect_
 
 static struct memory_status scenario_memory_status =
 {
-	(unsigned long)-1,
+	(uint32_t)-1,
 	0,
 };
 
@@ -456,7 +456,7 @@ struct game_globals *scenario_get_game_globals(
 	return global_game_globals;
 }
 
-long global_structure_bsp_tag_index_get(
+int32_t global_structure_bsp_tag_index_get(
 	void)
 {
 	struct scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(
@@ -535,11 +535,11 @@ boolean scenario_location_deafening(
 	return deafening;
 }
 
-long scenario_get_sky_definition_index(
+int32_t scenario_get_sky_definition_index(
 	short sky_index)
 {
 	struct scenario *scenario = global_scenario_get();
-	long definition_index = NONE;
+	int32_t definition_index = NONE;
 
 	if (sky_index >= 0 && sky_index < scenario->sky_references.count)
 	{
@@ -557,7 +557,7 @@ long scenario_get_sky_definition_index(
 	/* port: a Forge layout's sky in place of the map's
 	(port/linux/game/forge_environment.inc) */
 	{
-		long forge_sky_definition_index(long definition_index);
+		int32_t forge_sky_definition_index(int32_t definition_index);
 
 		definition_index = forge_sky_definition_index(definition_index);
 	}
@@ -569,7 +569,7 @@ long scenario_get_sky_definition_index(
 struct sky *scenario_get_sky(
 	short sky_index)
 {
-	long definition_index = scenario_get_sky_definition_index(sky_index);
+	int32_t definition_index = scenario_get_sky_definition_index(sky_index);
 	struct sky *sky = NULL;
 
 	if (definition_index != NONE)
@@ -603,7 +603,7 @@ short global_structure_bsp_index_get(
 	return global_structure_bsp_index;
 }
 
-long scenario_leaf_index_from_point(
+int32_t scenario_leaf_index_from_point(
 	const union real_point3d *point)
 {
 	return bsp3d_test_point(global_bsp3d_get(), 0, point);
@@ -635,7 +635,7 @@ short scenario_get_fog_region_index(
 	struct structure_cluster *cluster;
 	struct structure_fog_plane *fog_plane;
 	struct fog_definition *fog;
-	long fog_index;
+	int32_t fog_index;
 
 	if (location->cluster_index != NONE)
 	{
@@ -694,7 +694,7 @@ boolean scenario_location_underwater(
 	boolean result = FALSE;
 	short fog_region_index;
 	short weather_palette_index;
-	long fog_index;
+	int32_t fog_index;
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 	struct structure_fog_region *fog_region;
 	struct structure_cluster *cluster;
@@ -743,7 +743,7 @@ real scenario_location_water_depth(
 	real result = REAL_MIN;
 	short fog_reference;
 	short fog_palette_index;
-	long fog_index;
+	int32_t fog_index;
 	struct structure_bsp *structure_bsp;
 	struct structure_cluster *cluster;
 	struct structure_fog_plane *fog_plane;
@@ -829,7 +829,7 @@ short scenario_object_name_index_from_string(
 
 short scenario_get_structure_reference_index_from_tag_index(
 	struct scenario *scenario,
-	long structure_bsp_index)
+	int32_t structure_bsp_index)
 {
 	const char *structure_bsp_name = tag_get_name(structure_bsp_index);
 	short structure_bsp_reference_index;
@@ -863,7 +863,7 @@ point_leaf_cache.c, the walk's own answer: the point physics' points (#2054) */
 void scenario_location_from_point_keyed(
 	struct location *location,
 	const real_point3d *point,
-	long key)
+	int32_t key)
 {
 	location->leaf_index = point_leaf_cache_leaf_from_point(key, point);
 	scenario_location_from_leaf(location);
@@ -902,9 +902,9 @@ void scenario_location_from_point(
 static void scenario_location_from_leaf(
 	struct location *location)
 {
-	long cluster_index;
+	int32_t cluster_index;
 #else
-	long cluster_index;
+	int32_t cluster_index;
 
 	location->leaf_index = bsp3d_test_point(
 		global_bsp3d_get(),
@@ -963,7 +963,7 @@ boolean scenario_test_pvs(
 	short cluster_index1)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	unsigned long *pvs = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index0);
+	uint32_t *pvs = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index0);
 
 	match_assert("c:\\halo\\SOURCE\\scenario\\scenario.c", 468,
 		cluster_index1>=0 && cluster_index1<structure_bsp->clusters.count);
@@ -991,7 +991,7 @@ boolean scenario_location_potentially_visible(
 
 boolean scenario_trigger_volume_test_object(
 	short trigger_volume_index,
-	long object_index)
+	int32_t object_index)
 {
 	boolean result = FALSE;
 
@@ -1067,7 +1067,7 @@ boolean scenario_trigger_volume_test_point(
 
 		if (!reported)
 		{
-			error(_error_silent, "trigger volume #%d isn't the scenario's (it has %ld)",
+			error(_error_silent, "trigger volume #%d isn't the scenario's (it has %d)",
 				trigger_volume_index,
 				global_scenario_get()->trigger_volumes.count);
 			reported = TRUE;
@@ -1117,7 +1117,7 @@ boolean scenario_trigger_volume_test_point(
 	}
 }
 
-long scenario_fog_region_get_fog_index(
+int32_t scenario_fog_region_get_fog_index(
 	short fog_region_index)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
@@ -1293,8 +1293,8 @@ boolean scenario_test_pas(
 	short cluster_index1)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	unsigned long *pvs0 = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index0);
-	unsigned long *pvs1 = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index1);
+	uint32_t *pvs0 = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index0);
+	uint32_t *pvs1 = structure_bsp_get_cluster_pvs(structure_bsp, cluster_index1);
 
 	return bit_vector_and((short)structure_bsp->clusters.count, pvs0, pvs1, NULL);
 }
@@ -1396,17 +1396,17 @@ missing_tag_loop:
 }
 
 void scenario_get_sound_environment(
-	long *background_sound_index,
+	int32_t *background_sound_index,
 	struct sound_environment_definition const **sound_environment_out,
 	boolean *crossed_water_boundary)
 {
 	struct structure_bsp *structure_bsp;
-	long local_player_index;
-	long player_index;
-	long fog_index;
-	long sound_environment_index;
-	long selected_sound_environment_index;
-	long selected_background_sound_index;
+	int32_t local_player_index;
+	int32_t player_index;
+	int32_t fog_index;
+	int32_t sound_environment_index;
+	int32_t selected_sound_environment_index;
+	int32_t selected_background_sound_index;
 	short best_priority;
 	boolean water_boundary;
 	struct observer_result const *camera;
@@ -1560,7 +1560,7 @@ void scenario_get_atmospheric_fog(
 	real_point3d *camera_point,
 	struct render_fog *render_fog)
 {
-	long tag_reference_index;
+	int32_t tag_reference_index;
 	struct sky *sky;
 	struct atmospheric_fog_state *fog_state;
 	struct tag_reference *reference;

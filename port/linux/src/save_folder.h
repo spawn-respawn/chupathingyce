@@ -8,6 +8,7 @@ its own (xbox_files.c, platform_save_root). No SDL or game dependency.
 
 #ifndef __HALO_SAVE_FOLDER_H
 #define __HALO_SAVE_FOLDER_H
+#include <stdint.h>
 
 enum save_folder_system
 {
@@ -37,20 +38,20 @@ enum save_folder_copy_result
 set): %APPDATA%/ChupathingyCE on Windows, $XDG_DATA_HOME/chupathingyce or
 ~/.local/share/chupathingyce on Linux. 0 when the environment gives none. */
 int save_folder_default(enum save_folder_system system, const char *appdata, const char *data_home,
-	const char *home, char *path, unsigned long size);
+	const char *home, char *path, uint32_t size);
 
 /* the folder the game shared with other builds before, the same way:
 %APPDATA%/halo, $XDG_DATA_HOME/halo-linux or ~/.local/share/halo-linux */
 int save_folder_shared(enum save_folder_system system, const char *appdata, const char *data_home,
-	const char *home, char *path, unsigned long size);
+	const char *home, char *path, uint32_t size);
 
 /* the save root: override (paths.saves, or HALO_SAVE_ROOT) as it is when
 set, else save_folder_default. shared gets the folder to copy the saves
 from once (save_folder_shared, for save_folder_copy_once), or "" for an
 override, which is never copied into. 0 when there is no save root. */
 int save_folder_choose(enum save_folder_system system, const char *override, const char *appdata,
-	const char *data_home, const char *home, char *root, unsigned long root_size, char *shared,
-	unsigned long shared_size);
+	const char *data_home, const char *home, char *root, uint32_t root_size, char *shared,
+	uint32_t shared_size);
 
 /* once per save root (the marker): copies the saves in the shared folder
 into the save root, which is made if it is not there, unless the save root
@@ -61,6 +62,6 @@ interrupted copy leaves nothing half done. The map cache (z/cache*.map),
 which the game rebuilds, is not copied. files_copied, if not NULL, gets the
 number of files copied. */
 enum save_folder_copy_result save_folder_copy_once(const char *shared, const char *save_root,
-	unsigned long *files_copied);
+	uint32_t *files_copied);
 
 #endif

@@ -205,64 +205,64 @@ enum
    SDK's own field names are kept for the members this file touches. */
 typedef struct BINK
 {
-	unsigned long Width;
-	unsigned long Height;
-	unsigned long Frames;
-	unsigned long FrameNum;
-	unsigned long LastFrameNum;
+	uint32_t Width;
+	uint32_t Height;
+	uint32_t Frames;
+	uint32_t FrameNum;
+	uint32_t LastFrameNum;
 } *HBINK;
 
 typedef struct BINKSUMMARY
 {
-	unsigned long Width;
-	unsigned long Height;
-	unsigned long TotalTime;
-	unsigned long FileFrameRate;
-	unsigned long FileFrameRateDiv;
-	unsigned long FrameRate;
-	unsigned long FrameRateDiv;
-	unsigned long TotalOpenTime;
-	unsigned long TotalFrames;
-	unsigned long TotalPlayedFrames;
-	unsigned long SkippedFrames;
-	unsigned long SkippedBlits;
-	unsigned long SoundSkips;
-	unsigned long TotalBlitTime;
-	unsigned long TotalReadTime;
-	unsigned long TotalVideoDecompTime;
-	unsigned long TotalAudioDecompTime;
-	unsigned long TotalIdleReadTime;
-	unsigned long TotalBackReadTime;
-	unsigned long TotalReadSpeed;
-	unsigned long SlowestFrameTime;
-	unsigned long Slowest2FrameTime;
-	unsigned long SlowestFrameNum;
-	unsigned long Slowest2FrameNum;
-	unsigned long AverageDataRate;
-	unsigned long AverageFrameSize;
-	unsigned long HighestMemAmount;
-	unsigned long TotalIOMemory;
-	unsigned long HighestIOUsed;
-	unsigned long Highest1SecRate;
-	unsigned long Highest1SecFrame;
+	uint32_t Width;
+	uint32_t Height;
+	uint32_t TotalTime;
+	uint32_t FileFrameRate;
+	uint32_t FileFrameRateDiv;
+	uint32_t FrameRate;
+	uint32_t FrameRateDiv;
+	uint32_t TotalOpenTime;
+	uint32_t TotalFrames;
+	uint32_t TotalPlayedFrames;
+	uint32_t SkippedFrames;
+	uint32_t SkippedBlits;
+	uint32_t SoundSkips;
+	uint32_t TotalBlitTime;
+	uint32_t TotalReadTime;
+	uint32_t TotalVideoDecompTime;
+	uint32_t TotalAudioDecompTime;
+	uint32_t TotalIdleReadTime;
+	uint32_t TotalBackReadTime;
+	uint32_t TotalReadSpeed;
+	uint32_t SlowestFrameTime;
+	uint32_t Slowest2FrameTime;
+	uint32_t SlowestFrameNum;
+	uint32_t Slowest2FrameNum;
+	uint32_t AverageDataRate;
+	uint32_t AverageFrameSize;
+	uint32_t HighestMemAmount;
+	uint32_t TotalIOMemory;
+	uint32_t HighestIOUsed;
+	uint32_t Highest1SecRate;
+	uint32_t Highest1SecFrame;
 } BINKSUMMARY;
 
 typedef struct BINKREALTIME
 {
-	unsigned long FrameNum;
-	unsigned long FrameRate;
-	unsigned long FrameRateDiv;
-	unsigned long Frames;
-	unsigned long FramesTime;
-	unsigned long FramesVideoDecompTime;
-	unsigned long FramesAudioDecompTime;
-	unsigned long FramesReadTime;
-	unsigned long FramesIdleReadTime;
-	unsigned long FramesThreadReadTime;
-	unsigned long FramesBlitTime;
-	unsigned long ReadBufferSize;
-	unsigned long ReadBufferUsed;
-	unsigned long FramesDataRate;
+	uint32_t FrameNum;
+	uint32_t FrameRate;
+	uint32_t FrameRateDiv;
+	uint32_t Frames;
+	uint32_t FramesTime;
+	uint32_t FramesVideoDecompTime;
+	uint32_t FramesAudioDecompTime;
+	uint32_t FramesReadTime;
+	uint32_t FramesIdleReadTime;
+	uint32_t FramesThreadReadTime;
+	uint32_t FramesBlitTime;
+	uint32_t ReadBufferSize;
+	uint32_t ReadBufferUsed;
+	uint32_t FramesDataRate;
 } BINKREALTIME;
 
 struct bink_playback_globals
@@ -270,38 +270,38 @@ struct bink_playback_globals
 	boolean initialized;
 	boolean needs_decode;
 	byte pad_0002[2];
-	unsigned long flags;
+	uint32_t flags;
 	HBINK bink;
 	short width;
 	short height;
 	boolean texture_locked;
 	byte pad_0011[3];
-	long surface_pitch;
-	unsigned long surface_type;
-	unsigned long bytes_per_pixel;
+	int32_t surface_pitch;
+	uint32_t surface_type;
+	uint32_t bytes_per_pixel;
 	D3DTexture *texture;
 
 	/* frame statistics for debug_bink (BinkGetSummary deltas) */
-	long total_skipped_frames;
-	long total_skipped_blits;
-	long frame_count_at_last_summary;
-	long rendered_frame_count;
-	long skipped_frames;
-	long skipped_blits;
-	long frames_since_last_summary;
+	int32_t total_skipped_frames;
+	int32_t total_skipped_blits;
+	int32_t frame_count_at_last_summary;
+	int32_t rendered_frame_count;
+	int32_t skipped_frames;
+	int32_t skipped_blits;
+	int32_t frames_since_last_summary;
 
 	struct rasterizer_dynamic_screen_geometry_parameters screen_geometry;
 	byte *memory_pool_base;
-	long memory_pool_offset;
-	long memory_pool_size;
+	int32_t memory_pool_offset;
+	int32_t memory_pool_size;
 };
 
 typedef void *(__stdcall *rad_memory_allocate_proc)(
-	unsigned long size);
+	uint32_t size);
 typedef void (__stdcall *rad_memory_free_proc)(
 	void *memory);
 typedef void *(__stdcall *bink_sound_system_open_proc)(
-	unsigned long param);
+	uint32_t param);
 
 #ifndef HALO_64BIT
 typedef char bink_playback_globals_size_assert[
@@ -342,47 +342,47 @@ void __stdcall RADSetMemory(
 	rad_memory_free_proc release);
 void __stdcall BinkClose(
 	HBINK bink);
-long __stdcall BinkDoFrame(
+int32_t __stdcall BinkDoFrame(
 	HBINK bink);
 void __stdcall BinkNextFrame(
 	HBINK bink);
-long __stdcall BinkWait(
+int32_t __stdcall BinkWait(
 	HBINK bink);
-long __stdcall BinkCopyToBuffer(
+int32_t __stdcall BinkCopyToBuffer(
 	HBINK bink,
 	void *destination,
-	long destination_pitch,
-	unsigned long destination_height,
-	unsigned long destination_x,
-	unsigned long destination_y,
-	unsigned long flags);
+	int32_t destination_pitch,
+	uint32_t destination_height,
+	uint32_t destination_x,
+	uint32_t destination_y,
+	uint32_t flags);
 void * __stdcall BinkOpenDirectSound(
-	unsigned long param);
-long __stdcall BinkSetSoundSystem(
+	uint32_t param);
+int32_t __stdcall BinkSetSoundSystem(
 	bink_sound_system_open_proc open,
-	unsigned long param);
+	uint32_t param);
 void __stdcall BinkSetIOSize(
-	unsigned long io_size);
+	uint32_t io_size);
 HBINK __stdcall BinkOpen(
 	const char *name,
-	unsigned long flags);
+	uint32_t flags);
 void __stdcall BinkGetSummary(
 	HBINK bink,
 	BINKSUMMARY *summary);
 void __stdcall BinkGetRealtime(
 	HBINK bink,
 	BINKREALTIME *realtime,
-	unsigned long frame_count);
+	uint32_t frame_count);
 
 static void bink_get_memory_available(
 	const char *string);
 static void *bink_alloc_permanent(
-	unsigned long size_in_bytes,
-	unsigned long alignment_in_bytes);
+	uint32_t size_in_bytes,
+	uint32_t alignment_in_bytes);
 static boolean is_all_bink_memory_free(
 	void);
 static void * __stdcall bink_alloc(
-	unsigned long size_in_bytes);
+	uint32_t size_in_bytes);
 static void __stdcall bink_free(
 	void *memory);
 void bink_decompress_audio_frame(
@@ -405,7 +405,7 @@ static void bink_playback_update__internal(
 
 /* ---------- globals */
 
-static unsigned long bink_available_memory_kilobytes= NONE;
+static uint32_t bink_available_memory_kilobytes= NONE;
 static boolean bink_saved_frame_rate_throttle= TRUE;
 
 /* January .bss +0x00: the allocation table handed to bink */
@@ -417,7 +417,7 @@ static D3DBaseTexture bink_texture = { 0 };
 boolean debug_bink = FALSE;
 struct bink_playback_globals bink_globals = { 0 };
 /* January .bss +0x160: entries used in bink_pointer_blocks */
-static long bink_pointer_block_count = 0;
+static int32_t bink_pointer_block_count = 0;
 
 /* ---------- public code */
 
@@ -454,7 +454,7 @@ void bink_playback_stop(
 	void)
 {
 	boolean saved_frame_rate_throttle;
-	unsigned long flags;
+	uint32_t flags;
 
 	if (!bink_globals.initialized)
 		return;
@@ -546,7 +546,7 @@ skip_decode:
 
 void bink_playback_start(
 	const char *full_pathname,
-	unsigned long flags)
+	uint32_t flags)
 {
 	bink_get_memory_available("begin bink_playback_start");
 
@@ -597,7 +597,7 @@ void bink_playback_start(
 			if (dsound)
 			{
 				bink_get_memory_available("begin BinkSoundUseDirectSound");
-				if (BinkSetSoundSystem(BinkOpenDirectSound, (unsigned long)POINTER_BITS(dsound)))
+				if (BinkSetSoundSystem(BinkOpenDirectSound, (uint32_t)POINTER_BITS(dsound)))
 				{
 					sound_initialized= TRUE;
 				}
@@ -621,9 +621,9 @@ void bink_playback_start(
 
 		if (bink_globals.bink)
 		{
-			long frame_buffer_size= (bink_globals.bink->Height*bink_globals.bink->Width*sizeof(pixel32)+CPU_PAGE_SIZE-1)&~(CPU_PAGE_SIZE-1);
+			int32_t frame_buffer_size= (bink_globals.bink->Height*bink_globals.bink->Width*sizeof(pixel32)+CPU_PAGE_SIZE-1)&~(CPU_PAGE_SIZE-1);
 			byte *frame_buffer= bink_alloc_permanent(frame_buffer_size, BINK_FRAME_BUFFER_ALIGNMENT);
-			long byte_index;
+			int32_t byte_index;
 
 			bink_get_memory_available("begin XPhysicalProtect");
 			XPhysicalProtect(frame_buffer, frame_buffer_size, PAGE_READWRITE|PAGE_WRITECOMBINE);
@@ -897,19 +897,19 @@ static void bink_get_memory_available(
 }
 
 static void *bink_alloc_permanent(
-	unsigned long size_in_bytes,
-	unsigned long alignment_in_bytes)
+	uint32_t size_in_bytes,
+	uint32_t alignment_in_bytes)
 {
 	byte *address= bink_globals.memory_pool_base + (bink_globals.memory_pool_size-size_in_bytes);
 
-	if (alignment_in_bytes && ((unsigned long)POINTER_BITS(address)&(alignment_in_bytes-1)))
+	if (alignment_in_bytes && ((uint32_t)POINTER_BITS(address)&(alignment_in_bytes-1)))
 	{
 		match_assert(
 			"c:\\halo\\SOURCE\\bink\\bink_playback.c",
 			691,
 			alignment_in_bytes>0 && (alignment_in_bytes&(alignment_in_bytes-1))==0);
-		size_in_bytes+= (alignment_in_bytes-(unsigned long)POINTER_BITS(address))&(alignment_in_bytes-1);
-		address-= (alignment_in_bytes-(unsigned long)POINTER_BITS(address))&(alignment_in_bytes-1);
+		size_in_bytes+= (alignment_in_bytes-(uint32_t)POINTER_BITS(address))&(alignment_in_bytes-1);
+		address-= (alignment_in_bytes-(uint32_t)POINTER_BITS(address))&(alignment_in_bytes-1);
 	}
 
 	match_assert(
@@ -930,7 +930,7 @@ static void *bink_alloc_permanent(
 }
 
 static void * __stdcall bink_alloc(
-	unsigned long size_in_bytes)
+	uint32_t size_in_bytes)
 {
 	void *result= NULL;
 	boolean can_allocate;
@@ -1006,7 +1006,7 @@ static void * __stdcall bink_alloc(
 static void __stdcall bink_free(
 	void *memory)
 {
-	long block_index;
+	int32_t block_index;
 
 	bink_get_memory_available("begin bink_free");
 

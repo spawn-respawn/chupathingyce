@@ -27,7 +27,7 @@ symbols in this file:
 
 /* ---------- public code */
 
-real weapon_definition_get_damage_potential(long weapon_definition_index, real *rate_of_fire)
+real weapon_definition_get_damage_potential(int32_t weapon_definition_index, real *rate_of_fire)
 {
 	struct weapon_definition *weapon = weapon_definition_get(weapon_definition_index);
 	struct weapon_trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&weapon->weapon.triggers, 0, struct weapon_trigger_definition);

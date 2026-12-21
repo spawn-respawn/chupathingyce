@@ -7,6 +7,7 @@ docs/delta/peer.md, Chat).
 
 #ifndef __CHAT_H
 #define __CHAT_H
+#include <stdint.h>
 
 /* each frame, from the main loop (main.c): the host's routing, the lines
 heard, the keys */
@@ -65,12 +66,12 @@ void chat_note(char const *text);
 first entry (size bytes; NULL or 0 for a malformed message, dropped and
 logged once), from a machine (the host's, NONE on a client), and whether it
 came over the sender's stream (anything else is dropped) */
-void chat_bridge_message(long machine_index, int type, void const *entry, int size, int from_stream);
+void chat_bridge_message(int32_t machine_index, int type, void const *entry, int size, int from_stream);
 /* (network_distributed.c) one of OpenCE's lobby chat messages, between a
 network game's rounds (DELTA_CHAT_BRIDGE_LOBBY_UP, _DOWN or _CONFIG): its
 entry (size bytes), from a machine (the host's, NONE on a client), over the
 sender's stream (network_distributed_lobby_message takes no other) */
-void chat_bridge_lobby_message(long machine_index, int type, void const *entry, int size);
+void chat_bridge_lobby_message(int32_t machine_index, int type, void const *entry, int size);
 
 /* (network_distributed.c, a client) the host's notice for the console
 (_distributed_message_notice), printable ASCII: also a system line of the

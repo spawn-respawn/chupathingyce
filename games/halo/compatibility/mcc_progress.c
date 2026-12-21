@@ -35,7 +35,7 @@ static int mcc_progress_level(char const *level)
     return size > 9 && size < 64 && !strncmp(level, "mcc_maps\\", 9);
 }
 
-static int mcc_progress_path(long profile, char path[300])
+static int mcc_progress_path(int32_t profile, char path[300])
 {
     char directory[257];
     size_t size;
@@ -137,7 +137,7 @@ static unsigned mcc_progress_read(FILE *file, char const *level, int *count, int
     return flags;
 }
 
-static boolean mcc_progress_save(long profile, char const *level, short difficulty)
+static boolean mcc_progress_save(int32_t profile, char const *level, short difficulty)
 {
     char path[300];
     unsigned char record[MCC_PROGRESS_RECORD_BYTES];
@@ -166,7 +166,7 @@ static boolean mcc_progress_save(long profile, char const *level, short difficul
 void mcc_progress_complete(char const *level, short difficulty)
 {
     short player;
-    long profile;
+    int32_t profile;
     for (player = 0; player < player_spawn_count && player < 4; player++)
     {
         profile = player_ui_get_active_player_profile_index(player);

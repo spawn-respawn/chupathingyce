@@ -56,7 +56,7 @@ static struct
 {
 	char map[MAP_FILE_LENGTH + 4];
 	short answer;
-	unsigned long time;
+	uint32_t time;
 } ce_map_check;
 #endif
 

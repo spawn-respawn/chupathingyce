@@ -260,7 +260,7 @@ static word const tile_rectangle_flag_offsets[NUMBER_OF_BITMAP_BEVEL_PIECES] =
 	_bitmap_bevel_part_edge,
 };
 
-static long tile_rectangle_flags[NUMBER_OF_BITMAP_BEVEL_PIECES] =
+static int32_t tile_rectangle_flags[NUMBER_OF_BITMAP_BEVEL_PIECES] =
 {
 	FLAG(_bitmap_bevel_center_bit),
 	FLAG(_bitmap_bevel_left_bit) | FLAG(_bitmap_bevel_top_bit) |
@@ -380,7 +380,7 @@ void bitmap_fill_rectangle(
 	short x_minimum, x_maximum, y_minimum, y_maximum;
 	short width, y;
 	short mode = 0;
-	long pixel = 0;
+	int32_t pixel = 0;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\bitmaps\\bitmap_drawing.c",
@@ -788,12 +788,12 @@ void bitmap_copy(
 
 void bitmap_tile_and_bevel_rectangle(
 	struct bitmap_data *destination,
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short sequence_index,
 	rectangle2d const *rectangle,
 	rectangle2d const *clip_rectangle,
 	pixel32 color,
-	long flags)
+	int32_t flags)
 {
 	rectangle2d destination_rectangle;
 	rectangle2d bevel_bounds;
@@ -990,7 +990,7 @@ void bitmap_tile_and_bevel_rectangle(
 							(bevel_width + bitmap->width - 1) / bitmap->width);
 						short rows = (short)(
 							(bevel_height + bitmap->height - 1) / bitmap->height);
-						long copy_flags = 0;
+						int32_t copy_flags = 0;
 						short x, y;
 
 						if (TEST_FLAG(
@@ -1047,7 +1047,7 @@ void bitmap_draw_line(
 	short alpha = color >> 24;
 	short inverse_alpha = 255 - alpha;
 	short mode = 0;
-	long pixel = 0;
+	int32_t pixel = 0;
 	point2d point0, point1;
 	struct bitmap_line_state state;
 

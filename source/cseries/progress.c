@@ -34,7 +34,7 @@ void progress_new(
 	struct progress_data *data,
 	const struct progress_callback *callback,
 	const char *description,
-	long total)
+	int32_t total)
 {
 	csmemset(data, 0, sizeof(*data));
 
@@ -52,11 +52,11 @@ void progress_new(
 
 void progress_update(
 	struct progress_data *data,
-	long status,
-	long completed,
+	int32_t status,
+	int32_t completed,
 	boolean force_update)
 {
-	unsigned long milliseconds;
+	uint32_t milliseconds;
 
 	match_assert("c:\\halo\\SOURCE\\cseries\\progress.c", 35, data);
 

@@ -12,6 +12,7 @@ off unless set. Nothing here has a dependency but the C library.
 
 #ifndef __CONDUCT_RULES_H
 #define __CONDUCT_RULES_H
+#include <stdint.h>
 
 #include <stddef.h>
 
@@ -51,7 +52,7 @@ enum
 values alone) */
 struct conduct_input
 {
-	unsigned long control_flags;
+	uint32_t control_flags;
 	float yaw;
 	float pitch;
 	float throttle_i;
@@ -95,6 +96,6 @@ int conduct_input_active(struct conduct_input const *previous, struct conduct_in
 /* what a player idle so long (milliseconds without input) calls for, with
 the limit in minutes (0: off): a warning CONDUCT_AFK_WARNING_MILLISECONDS
 before the limit (if the limit is longer than that), a kick at it */
-int conduct_afk_action(int minutes, unsigned long idle_milliseconds);
+int conduct_afk_action(int minutes, uint32_t idle_milliseconds);
 
 #endif

@@ -28,7 +28,7 @@ static void debug_key_profile_reset(boolean key_is_down);
 /* ---------- globals */
 
 // Debug-key bitvector. January PDB: public, module 233 .bss; NULL avoids COMMON.
-long *global_debug_key_down = NULL;
+int32_t *global_debug_key_down = NULL;
 
 struct debug_key global_debug_key_list[10] =
 {
@@ -49,7 +49,7 @@ struct debug_key global_debug_key_list[10] =
 void debug_keys_initialize(
 	void)
 {
-	long key_count;
+	int32_t key_count;
 
 	for (key_count = 0; global_debug_key_list[key_count].name; key_count++)
 	{
@@ -59,7 +59,7 @@ void debug_keys_initialize(
 		}
 	}
 
-	global_debug_key_down = (long *)match_malloc("c:\\halo\\SOURCE\\main\\debug_keys.c", 88, BIT_VECTOR_SIZE_IN_BYTES(key_count));
+	global_debug_key_down = (int32_t *)match_malloc("c:\\halo\\SOURCE\\main\\debug_keys.c", 88, BIT_VECTOR_SIZE_IN_BYTES(key_count));
 	match_assert("c:\\halo\\SOURCE\\main\\debug_keys.c", 89, global_debug_key_down);
 	memset(global_debug_key_down, 0, BIT_VECTOR_SIZE_IN_BYTES(key_count));
 
@@ -82,7 +82,7 @@ void debug_keys_update(
 	void)
 {
 	boolean modifier_down[NUMBER_OF_DEBUG_KEY_MODIFIERS];
-	long key_index;
+	int32_t key_index;
 
 	const boolean shift_down = input_key_is_down(_key_shift);
 	const boolean control_down = input_key_is_down(_key_control);

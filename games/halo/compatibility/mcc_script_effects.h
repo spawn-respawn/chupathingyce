@@ -9,10 +9,10 @@ enum mcc_script_effect {
 #define MCC_EFFECT_MASK 127u
 void mcc_script_effects_begin(void);
 void mcc_script_effects_dispose(void);
-unsigned long mcc_script_effects_snapshot(void);
-void mcc_script_effects_restore(unsigned long flags);
+uint32_t mcc_script_effects_snapshot(void);
+void mcc_script_effects_restore(uint32_t flags);
 boolean mcc_script_effect_enabled(short effect);
-boolean mcc_script_effects_bump(long source, long target);
+boolean mcc_script_effects_bump(int32_t source, int32_t target);
 boolean mcc_script_effects_host_movement(void);
 boolean mcc_script_effects_preserve_body(void);
 #if defined(HALO_MCC) && !HALO_MCC

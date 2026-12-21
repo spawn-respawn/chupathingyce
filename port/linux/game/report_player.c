@@ -47,8 +47,8 @@ static char const *const reasons[] =
 static struct
 {
 	short step;
-	long player;
-	long machine;
+	int32_t player;
+	int32_t machine;
 	char name[48];
 	int reason;
 	char title[64];
@@ -61,11 +61,11 @@ static struct
 	unsigned int results_before;
 	boolean clip;
 	char clip_path[512];
-	unsigned long sent_time;
+	uint32_t sent_time;
 	/* the clip's upload being watched */
 	boolean uploading;
 	char message[64];
-	unsigned long message_time;
+	uint32_t message_time;
 } report;
 
 /* ---------- private code */
@@ -103,14 +103,14 @@ static void send_report(short clip_choice)
 /* ---------- public code */
 
 boolean report_player_available(
-	long machine_index)
+	int32_t machine_index)
 {
 	return delta_peer_game_report_ready() && machine_index >= 0 && machine_index != DELTA_WIRE_NO_MACHINE;
 }
 
 void report_player_begin(
-	long player_list_index,
-	long machine_index,
+	int32_t player_list_index,
+	int32_t machine_index,
 	char const *name)
 {
 	report.player = player_list_index;
@@ -241,8 +241,8 @@ void report_player_update(
 
 #else
 
-boolean report_player_available(long machine_index) { (void)machine_index; return FALSE; }
-void report_player_begin(long player_list_index, long machine_index, char const *name)
+boolean report_player_available(int32_t machine_index) { (void)machine_index; return FALSE; }
+void report_player_begin(int32_t player_list_index, int32_t machine_index, char const *name)
 {
 	(void)player_list_index;
 	(void)machine_index;

@@ -108,9 +108,9 @@ Configuration (port/linux/src/port_config.c): bots.count (0..31), bots.skill.
 /* network_game_globals.c's */
 boolean network_game_distributed_client(void);
 /* port/linux/game/network_distributed.c's */
-short distributed_client_machines(long *machine_indices, short maximum);
+short distributed_client_machines(int32_t *machine_indices, short maximum);
 /* port/linux/src/port_config.c's */
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 int config_boolean(char const *name);
 char const *config_string(char const *name);
 /* port/linux/src/platform.h's */
@@ -295,15 +295,15 @@ struct bot_pending_action
 	real move_yaw;
 	real move_speed;
 	real trigger;
-	unsigned long control_flags;
+	uint32_t control_flags;
 };
 
 struct bot
 {
 	boolean active;
 	short slot;
-	long player_index;
-	long unit_index; /* the unit this life's state is for */
+	int32_t player_index;
+	int32_t unit_index; /* the unit this life's state is for */
 	boolean profiles_assigned;
 	uint32_t base_profile;
 	uint32_t active_profile;
@@ -318,22 +318,22 @@ struct bot
 	/* perception */
 	/* port: a new life's bearings: until aware_time the bot looks about
 	(bot_orient) and notices no enemy it has not been hurt by */
-	long aware_time;
-	long orient_start_time;
+	int32_t aware_time;
+	int32_t orient_start_time;
 	real orient_yaw;
 	real orient_direction;
-	long target_player_index;
+	int32_t target_player_index;
 	boolean target_visible;
-	long target_first_seen_time;
-	long target_last_seen_time;
+	int32_t target_first_seen_time;
+	int32_t target_last_seen_time;
 	real_point3d target_last_position;
 	short target_source;
 	short visible_enemy_count;
 	/* where the target actually was the last time it was seen, for noticing a
 	teleport (the destination is map knowledge, as for a player) */
 	real_point3d target_observed_position;
-	long target_observed_time;
-	long target_observed_player_index;
+	int32_t target_observed_time;
+	int32_t target_observed_player_index;
 
 	/* decisions */
 	engine_ai_utility_selector selector;
@@ -348,44 +348,44 @@ struct bot
 	struct bot_ambition objective;
 	struct bot_ambition_identity running_objective_identity;
 	boolean running_objective_claim;
-	long objective_deadline;
-	long objective_retry_time;
-	long objective_unreachable_index;
+	int32_t objective_deadline;
+	int32_t objective_retry_time;
+	int32_t objective_unreachable_index;
 	short objective_retry_kind;
 
 	/* combat */
 	real_euler_angles2d facing;
 	real_euler_angles2d aim_error;
-	long aim_error_time;
+	int32_t aim_error_time;
 	real strafe_sign;
-	long strafe_change_time;
-	long burst_change_time;
+	int32_t strafe_change_time;
+	int32_t burst_change_time;
 	boolean burst_firing;
 	struct bot_combat_state combat;
 	enum bot_combat_action combat_choice;
 	float combat_scores[BOT_COMBAT_ACTION_COUNT];
 	real_euler_angles2d grenade_aim;
 	boolean grenade_aim_active;
-	long grenade_aim_until;
+	int32_t grenade_aim_until;
 	struct bot_danger danger;
-	long danger_until;
-	long danger_scan_time;
-	long fire_weapon_index;
+	int32_t danger_until;
+	int32_t danger_scan_time;
+	int32_t fire_weapon_index;
 	struct engine_ai_fire_control fire_control;
 	boolean charging;
-	long charge_target_index;
-	long next_charge_time;
+	int32_t charge_target_index;
+	int32_t next_charge_time;
 	/* port: the friendly-fire gates' work since the last status line */
-	long fire_held_ticks;
-	long throws_refused;
-	long retreat_start_time;
-	long retreat_cooldown_time;
+	int32_t fire_held_ticks;
+	int32_t throws_refused;
+	int32_t retreat_start_time;
+	int32_t retreat_cooldown_time;
 	boolean moved_last_tick;
-	long crouch_until;
-	long crouch_next_time;
+	int32_t crouch_until;
+	int32_t crouch_next_time;
 	/* port: the trigger and controls of its last action, for scenarios */
 	real last_trigger;
-	unsigned long last_control_flags;
+	uint32_t last_control_flags;
 
 	/* navigation */
 	boolean searching;
@@ -394,51 +394,51 @@ struct bot
 	struct engine_ai_nav_search search;
 	struct engine_ai_traversal_state traversal;
 	real_point3d progress_position;
-	long progress_time;
+	int32_t progress_time;
 	short stuck_count;
 	boolean jump_requested;
 	struct bot_navigation_agent navigation_agent;
-	long surface_nav_wait_time;
+	int32_t surface_nav_wait_time;
 	boolean surface_fallback_logged;
 	/* port: movement recovery is independent of behavior/path cancellation. */
-	long movement_check_time;
-	long movement_escape_until;
+	int32_t movement_check_time;
+	int32_t movement_escape_until;
 	real_point3d movement_position;
 	real movement_escape_yaw;
 
 	/* Bounded opportunity search; handles are revalidated before use. */
-	long opportunity_index;
-	long opportunity_team_index;
+	int32_t opportunity_index;
+	int32_t opportunity_team_index;
 	boolean opportunity_vehicle;
 	boolean opportunity_powerup;
-	long unreachable_item_index;
-	long unreachable_item_until;
+	int32_t unreachable_item_index;
+	int32_t unreachable_item_until;
 	struct
 	{
-		long object_index; /* NONE: empty */
-		long seen_time;
+		int32_t object_index; /* NONE: empty */
+		int32_t seen_time;
 		real_point3d position; /* last seen, never a live tracking point */
 	} known_items[BOT_KNOWN_ITEMS];
 	real_point3d opportunity_position; /* last known item position */
 	short opportunity_seat;
-	long opportunity_scan_time;
-	long opportunity_end_time;
-	long interaction_time;
-	long observed_vehicle_index;
-	long observed_weapons[MAXIMUM_WEAPONS_PER_UNIT];
-	long vehicle_progress_time;
+	int32_t opportunity_scan_time;
+	int32_t opportunity_end_time;
+	int32_t interaction_time;
+	int32_t observed_vehicle_index;
+	int32_t observed_weapons[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t vehicle_progress_time;
 	real_point3d vehicle_progress_position;
 	/* port: a driver waits for boarding teammates until then (NONE: not set
 	for this seat), and drives to a place in the field */
-	long vehicle_wait_until;
+	int32_t vehicle_wait_until;
 	boolean vehicle_wait_logged;
 	boolean vehicle_goal_valid;
-	long vehicle_goal_time;
+	int32_t vehicle_goal_time;
 	real_point3d vehicle_goal;
 	/* port: the chauffeur. A driver's pickup (a teammate's player, NONE), until
 	when it is offered, and who declined last; a rider's offered vehicle. */
-	long pickup_player_index;
-	long pickup_until;
+	int32_t pickup_player_index;
+	int32_t pickup_until;
 	boolean pickup_meet; /* no way to them by vehicle: they walk to it */
 	/* port: where the driver stops for its objective, and the places tried */
 	boolean vehicle_drop_off_valid;
@@ -451,12 +451,12 @@ struct bot
 	boolean vehicle_chase_valid;
 	real_point3d vehicle_chase;
 	real_point3d vehicle_chase_target;
-	long vehicle_chase_blocked_until;
-	long pickup_scan_time;
-	long pickup_declined_player_index;
-	long pickup_declined_until;
-	long ride_vehicle_index;
-	long ride_until;
+	int32_t vehicle_chase_blocked_until;
+	int32_t pickup_scan_time;
+	int32_t pickup_declined_player_index;
+	int32_t pickup_declined_until;
+	int32_t ride_vehicle_index;
+	int32_t ride_until;
 
 	struct bot_pending_action pending;
 };
@@ -538,7 +538,7 @@ static void bot_think(struct bot *bot);
 static void bot_submit_action(struct bot *bot);
 static void bot_drop_opportunity(struct bot *bot, char const *reason);
 static boolean bot_carries_flag(struct unit_datum const *unit);
-static real bot_weapon_utility(long weapon_index);
+static real bot_weapon_utility(int32_t weapon_index);
 static real bot_unit_weapon_utility(struct unit_datum const *unit);
 static real bot_unit_vitality(struct unit_datum const *unit);
 static boolean bot_movement_heading_clear(struct bot const *bot, real yaw,
@@ -585,7 +585,7 @@ void bots_initialize_for_new_map(
 {
 	char const *skill_name = config_string("bots.skill");
 	short skill_index;
-	long count = config_integer("bots.count");
+	int32_t count = config_integer("bots.count");
 
 	csmemset(&bots_globals.bots, 0, sizeof(bots_globals.bots));
 	csmemset(&bots_globals.navigation, 0, sizeof(bots_globals.navigation));
@@ -694,7 +694,7 @@ boolean bots_navigation_requested(void)
 }
 
 boolean bots_player_is_bot(
-	long player_index)
+	int32_t player_index)
 {
 	short bot_index;
 
@@ -776,16 +776,16 @@ static real bot_random_range(
 	return minimum + (maximum - minimum) * bot_random(bot);
 }
 
-static long bot_seconds_to_ticks(
+static int32_t bot_seconds_to_ticks(
 	real seconds)
 {
-	return (long)(seconds * TICKS_PER_SECOND + 0.5f);
+	return (int32_t)(seconds * TICKS_PER_SECOND + 0.5f);
 }
 
 /* ---------- private code: the world as a bot may know it */
 
 static struct unit_datum *bot_living_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 
@@ -820,7 +820,7 @@ static struct unit_datum *bot_weapon_unit(struct bot const *bot)
 	return unit;
 }
 
-static long bot_equipped_weapon(struct bot const *bot)
+static int32_t bot_equipped_weapon(struct bot const *bot)
 {
 	struct unit_datum const *unit = bot_weapon_unit(bot);
 	short slot = unit ? unit->unit.current_weapon_index : NONE;
@@ -829,7 +829,7 @@ static long bot_equipped_weapon(struct bot const *bot)
 		unit->unit.weapon_object_indices[slot] : NONE;
 }
 
-static real bot_weapon_attribute(struct bot const *bot, long weapon_index,
+static real bot_weapon_attribute(struct bot const *bot, int32_t weapon_index,
 	enum bot_weapon_attribute attribute)
 {
 	struct weapon_datum *weapon = weapon_try_and_get(weapon_index);
@@ -855,7 +855,7 @@ static real bot_current_weapon_attribute(struct bot const *bot, enum bot_weapon_
 	return bot_weapon_attribute(bot, bot_equipped_weapon(bot), attribute);
 }
 
-static real bot_weapon_preference(struct bot const *bot, long weapon_index)
+static real bot_weapon_preference(struct bot const *bot, int32_t weapon_index)
 {
 	return bot_weapon_utility(weapon_index) *
 		bot_weapon_attribute(bot, weapon_index, BOT_WEAPON_DESIRABILITY);
@@ -871,7 +871,7 @@ static real bot_preferred_range(struct bot const *bot, boolean minimum)
 }
 
 /* the machine of the bot in a slot */
-static long bot_machine_index(
+static int32_t bot_machine_index(
 	short slot)
 {
 	return BOT_MACHINE_INDEX - slot / MAXIMUM_LOCAL_PLAYERS;
@@ -889,10 +889,10 @@ static struct player_datum *bot_player(
 }
 
 static boolean bot_line_clear(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *from,
 	real_point3d const *to,
-	long ignore_object_index)
+	int32_t ignore_object_index)
 {
 	struct collision_result collision;
 	real_vector3d vector;
@@ -904,7 +904,7 @@ static boolean bot_line_clear(
 }
 
 static void bot_aim_point(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *point)
 {
 	unit_get_head_position(unit_index, point);
@@ -914,9 +914,9 @@ static void bot_aim_point(
 
 static boolean bot_players_are_enemies(
 	struct player_datum const *player,
-	long player_index,
+	int32_t player_index,
 	struct player_datum const *other,
-	long other_index)
+	int32_t other_index)
 {
 	if (player_index == other_index)
 		return FALSE;
@@ -958,7 +958,7 @@ static boolean bot_navigation_walkable(
 	real_point3d const *b)
 {
 	real horizontal = bot_horizontal_distance(a, b);
-	short steps = (short)PIN((long)(horizontal / BOT_NAV_PROBE_STEP) + 1, 1, 64);
+	short steps = (short)PIN((int32_t)(horizontal / BOT_NAV_PROBE_STEP) + 1, 1, 64);
 	real_point3d probe;
 	real ground_z;
 	real end_z;
@@ -1132,8 +1132,8 @@ static void bot_navigation_build(
 	navigation->graph.node_count = navigation->node_count;
 	navigation->graph.link_count = link_count;
 	navigation->graph.revision = bots_globals.epoch;
-	platform_log("bots: navigation graph of %lu nodes and %lu links",
-		(unsigned long)navigation->node_count, (unsigned long)link_count);
+	platform_log("bots: navigation graph of %u nodes and %u links",
+		(uint32_t)navigation->node_count, (uint32_t)link_count);
 }
 
 static struct engine_ai_nav_graph const *bot_navigation_graph(
@@ -1146,7 +1146,7 @@ static struct engine_ai_nav_graph const *bot_navigation_graph(
 
 /* the nearest node the point can walk to (of the few nearest), else the
 nearest; NONE for none */
-static long bot_navigation_nearest_node(
+static int32_t bot_navigation_nearest_node(
 	real_point3d const *point)
 {
 	struct bot_navigation const *navigation = &bots_globals.navigation;
@@ -1180,9 +1180,9 @@ static long bot_navigation_nearest_node(
 	for (index = 0; index < nearest_count; index++)
 	{
 		if (bot_navigation_walkable(point, &navigation->nodes[nearest[index]]))
-			return (long)nearest[index];
+			return (int32_t)nearest[index];
 	}
-	return nearest_count > 0 ? (long)nearest[0] : NONE;
+	return nearest_count > 0 ? (int32_t)nearest[0] : NONE;
 }
 
 /* a link a bot could not get along: off, in a new revision of the graph
@@ -1196,9 +1196,9 @@ static void bot_navigation_disable_link(
 		return;
 	navigation->links[link_index].enabled = false;
 	navigation->graph.revision++;
-	platform_log("bots: link %lu (node %lu to %lu) is not walkable: off", (unsigned long)link_index,
-		(unsigned long)navigation->links[link_index].source_node,
-		(unsigned long)navigation->links[link_index].destination_node);
+	platform_log("bots: link %u (node %u to %u) is not walkable: off", (uint32_t)link_index,
+		(uint32_t)navigation->links[link_index].source_node,
+		(uint32_t)navigation->links[link_index].destination_node);
 }
 
 static void bot_navigation_reset(
@@ -1215,7 +1215,7 @@ static void bot_navigation_reset(
 
 static boolean bot_can_see(
 	struct bot const *bot,
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *eye,
 	real_point3d const *point)
 {
@@ -1241,11 +1241,11 @@ static void bot_perceive(
 	struct player_datum const *player,
 	struct unit_datum const *unit)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct data_iterator iterator;
 	struct player_datum *other;
 	real_point3d eye;
-	long best_index = NONE;
+	int32_t best_index = NONE;
 	real best_distance = 0.f;
 	real_point3d best_position;
 	short attacker_index;
@@ -1311,7 +1311,7 @@ static void bot_perceive(
 			struct player_datum *attacking_player;
 
 			if (attacker->player_index == NONE ||
-				now - (long)attacker->game_time_stamp > BOT_ATTACKER_AWARENESS_TICKS ||
+				now - (int32_t)attacker->game_time_stamp > BOT_ATTACKER_AWARENESS_TICKS ||
 				bot_scenario_ignores_player(attacker->player_index))
 			{
 				continue;
@@ -1344,8 +1344,8 @@ static void bot_perceive(
 			now - bot->target_observed_time <= 2 &&
 			distance3d(&best_position, &bot->target_observed_position) > BOT_TELEPORT_DISTANCE)
 		{
-			platform_log("bots: bot %d saw enemy %ld teleport to (%.1f %.1f %.1f)", bot->slot + 1,
-				(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(best_index),
+			platform_log("bots: bot %d saw enemy %d teleport to (%.1f %.1f %.1f)", bot->slot + 1,
+				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(best_index),
 				best_position.x, best_position.y, best_position.z);
 		}
 		bot->target_observed_player_index = best_index;
@@ -1382,7 +1382,7 @@ static void bot_perceive(
 		(bot->target_player_index == NONE || bot->target_source == _bot_target_shared))
 	{
 		real_point3d origin;
-		long shared_index;
+		int32_t shared_index;
 		real_point3d shared_position;
 
 		object_get_origin(bot->unit_index, &origin);
@@ -1629,7 +1629,7 @@ static void bot_engage(struct bot *bot, real_point3d const *eye,
 	struct bot_skill const *skill = bot_base_profile(bot);
 	struct unit_datum const *unit = bot_living_unit(bot->unit_index);
 	struct bot_combat_inputs inputs;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real_euler_angles2d aim = bot_angles_to(eye, &bot->target_last_position);
 	real distance = distance3d(eye, &bot->target_last_position);
 	real offset;
@@ -1699,7 +1699,7 @@ static void bot_fight_close_movement(struct bot *bot, real distance, real toward
 	struct engine_ai_behavior_intent_emitter *emitter)
 {
 	struct bot_skill const *skill = bot_active_profile(bot);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	bot_navigation_agent_reset_path(&bot->navigation_agent);
 	if (now >= bot->strafe_change_time)
@@ -1777,7 +1777,7 @@ static engine_ai_behavior_result bot_leaf_retreat(
 	struct engine_ai_behavior_intent_emitter *emitter)
 {
 	struct unit_datum *unit = bot_living_unit(bot->unit_index);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real_point3d eye;
 	real_point3d origin;
 	real away;
@@ -1808,7 +1808,7 @@ static engine_ai_behavior_result bot_leaf_retreat(
 
 /* A coarse utility estimate, only for usable weapons. Empty battery or
    ammunition weapons must not lure a bot away from a usable loadout. */
-static real bot_weapon_utility(long weapon_index)
+static real bot_weapon_utility(int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_try_and_get(weapon_index);
 	struct weapon_definition *definition;
@@ -1839,7 +1839,7 @@ static real bot_weapon_utility(long weapon_index)
 
 /* An empty slot is useful; otherwise only a clear upgrade over the selected
    weapon warrants a swap. Duplicate definitions are handled as ammo by Halo. */
-static boolean bot_wants_weapon(struct bot *bot, long weapon_index)
+static boolean bot_wants_weapon(struct bot *bot, int32_t weapon_index)
 {
 	struct unit_datum *unit = bot_living_unit(bot->unit_index);
 	struct weapon_datum *candidate = weapon_try_and_get(weapon_index);
@@ -1852,7 +1852,7 @@ static boolean bot_wants_weapon(struct bot *bot, long weapon_index)
 		return FALSE;
 	for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 	{
-		long held_index = unit->unit.weapon_object_indices[slot];
+		int32_t held_index = unit->unit.weapon_object_indices[slot];
 		if (held_index == NONE)
 			empty = TRUE;
 		else if (weapon_get(held_index)->definition_index == candidate->definition_index)
@@ -1869,11 +1869,11 @@ static boolean bot_wants_weapon(struct bot *bot, long weapon_index)
 
 /* Only empty compatible seats, no eviction. Prefer a gunner with a friendly
    driver, then a ground-vehicle driver. Aircraft need a separate controller. */
-static short bot_vehicle_seat(struct bot *bot, long vehicle_index)
+static short bot_vehicle_seat(struct bot *bot, int32_t vehicle_index)
 {
 	struct unit_datum *vehicle = vehicle_try_and_get(vehicle_index);
 	struct player_datum const *player = bot_player(bot);
-	long team_index = player ? player->team_index : NONE;
+	int32_t team_index = player ? player->team_index : NONE;
 	short bot_number = (short)(bot->slot + 1);
 	struct unit_definition *definition;
 	short seat_count;
@@ -1903,7 +1903,7 @@ static short bot_vehicle_seat(struct bot *bot, long vehicle_index)
 	for (seat_index = 0; seat_index < seat_count; seat_index++)
 	{
 		struct unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat);
-		long occupant = NONE;
+		int32_t occupant = NONE;
 		short priority = TEST_FLAG(seat->flags, _unit_seat_driver_bit) ? 2 :
 			(TEST_FLAG(seat->flags, _unit_seat_gunner_bit) ? 3 : 1);
 		if (!TEST_FLAG(seat->flags, _unit_seat_driver_bit) && !driver_coming &&
@@ -1926,14 +1926,14 @@ static short bot_vehicle_seat(struct bot *bot, long vehicle_index)
    longer drives off to fetch teammates, nor waits for a full vehicle. */
 static boolean bot_vehicle_should_wait(
 	struct bot *bot,
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct player_datum *player = bot_player(bot);
 	struct unit_datum *vehicle = vehicle_try_and_get(vehicle_index);
 	struct unit_definition *definition;
 	struct data_iterator iterator;
 	struct player_datum *teammate;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!player || !vehicle || !game_engine_has_teams() ||
 		bot->vehicle_wait_until == NONE || now >= bot->vehicle_wait_until)
@@ -1960,7 +1960,7 @@ static boolean bot_vehicle_should_wait(
 		{
 			struct unit_seat *seat = TAG_BLOCK_GET_ELEMENT(
 				&definition->unit.seats, seat_index, struct unit_seat);
-			long occupant = NONE;
+			int32_t occupant = NONE;
 
 			if (!TEST_FLAG(seat->flags, _unit_seat_driver_bit) &&
 				unit_can_enter_seat(teammate->unit_index, vehicle_index, seat_index, &occupant))
@@ -1973,7 +1973,7 @@ static boolean bot_vehicle_should_wait(
 /* ---------- private code: the chauffeur */
 
 /* the active bot playing this player, NULL if none (BOTS_MAXIMUM looked at) */
-static struct bot *bot_from_player(long player_index)
+static struct bot *bot_from_player(int32_t player_index)
 {
 	short bot_index;
 
@@ -1989,7 +1989,7 @@ static struct bot *bot_from_player(long player_index)
 
 /* C policy's equivalent of independent base/active difficulty overrides.
    Existing action cooldowns are retained; only reaction memory is invalidated. */
-boolean bots_set_player_difficulty(long player_index, short base, short active)
+boolean bots_set_player_difficulty(int32_t player_index, short base, short active)
 {
 	struct bot *bot = bot_from_player(player_index);
 
@@ -2037,7 +2037,7 @@ static boolean bot_destination(struct bot const *bot, real_point3d *destination)
 
 /* whether a teammate on foot could take one of the vehicle's free seats
 other than the driver's (none claimed by another bot) */
-static boolean bot_ride_seat_open(struct bot *driver, long vehicle_index, long rider_player_index)
+static boolean bot_ride_seat_open(struct bot *driver, int32_t vehicle_index, int32_t rider_player_index)
 {
 	struct unit_datum *vehicle = vehicle_try_and_get(vehicle_index);
 	struct player_datum *rider = player_try_and_get(rider_player_index);
@@ -2051,7 +2051,7 @@ static boolean bot_ride_seat_open(struct bot *driver, long vehicle_index, long r
 	for (seat_index = 0; seat_index < MIN(definition->unit.seats.count, BOT_MANAGER_SEATS); seat_index++)
 	{
 		struct unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat);
-		long occupant = NONE;
+		int32_t occupant = NONE;
 
 		if (TEST_FLAG(seat->flags, _unit_seat_driver_bit))
 			continue;
@@ -2072,16 +2072,16 @@ bot's with none, is taken to be the driver's destination. Once a second,
 over the player table (its capacity). */
 static void bot_choose_pickup(
 	struct bot *bot,
-	long vehicle_index,
+	int32_t vehicle_index,
 	real_point3d const *destination)
 {
 	struct player_datum *player = bot_player(bot);
 	struct unit_datum *vehicle = vehicle_try_and_get(vehicle_index);
 	struct data_iterator iterator;
 	struct player_datum *teammate;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real best_saving = BOT_RIDE_MINIMUM_SAVING;
-	long best_index = NONE;
+	int32_t best_index = NONE;
 	real driver_direct;
 
 	if (!player || !vehicle || !destination || !game_engine_has_teams() || now < bot->pickup_scan_time)
@@ -2139,8 +2139,8 @@ static void bot_choose_pickup(
 			rider->ride_until = bot->pickup_until;
 		}
 	}
-	platform_log("bots: bot %d picks up teammate %ld (saves %.0f s)", bot->slot + 1,
-		(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(best_index), best_saving);
+	platform_log("bots: bot %d picks up teammate %d (saves %.0f s)", bot->slot + 1,
+		(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(best_index), best_saving);
 }
 
 /* the driver's pickup, while it is still on foot and the offer stands */
@@ -2148,7 +2148,7 @@ static struct unit_datum *bot_pickup_unit(struct bot *bot)
 {
 	struct player_datum *rider;
 	struct unit_datum *unit;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (bot->pickup_player_index == NONE)
 		return NULL;
@@ -2176,7 +2176,7 @@ static boolean bot_await_ride(struct bot *bot, struct unit_datum const *unit)
 {
 	struct unit_datum *vehicle;
 	struct player_datum const *player = bot_player(bot);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real distance;
 	short seat;
 
@@ -2411,8 +2411,8 @@ static boolean bot_vehicle_field_goal(
 	real_point3d *goal)
 {
 	struct player_datum const *player = bot_player(bot);
-	long now = game_time_get();
-	long team_index;
+	int32_t now = game_time_get();
+	int32_t team_index;
 	real_point3d home;
 	real_point3d enemy;
 	real_point3d desired;
@@ -2516,7 +2516,7 @@ static void bot_drop_opportunity(struct bot *bot, char const *reason)
 {
 	if (bot->opportunity_index == NONE)
 		return;
-	platform_log("bots: bot %d team %ld gave up %s %ld (%s)", bot->slot + 1,
+	platform_log("bots: bot %d team %d gave up %s %d (%s)", bot->slot + 1,
 		bot->opportunity_team_index,
 		bot->opportunity_vehicle ? "vehicle" : (bot->opportunity_powerup ? "powerup" : "weapon"),
 		bot->opportunity_index, reason);
@@ -2535,7 +2535,7 @@ static void bot_drop_opportunity(struct bot *bot, char const *reason)
    A claim lost to another bot (only after an expiry) ends the pursuit. */
 static void bot_maintain_opportunity(struct bot *bot)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	struct object_datum *object;
 
@@ -2592,23 +2592,23 @@ static void bot_maintain_opportunity(struct bot *bot)
 static void bot_observe_inventory(struct bot *bot, struct unit_datum const *unit)
 {
 	short slot;
-	long vehicle_index = unit->object.parent_object_index;
+	int32_t vehicle_index = unit->object.parent_object_index;
 
 	for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[slot];
+		int32_t weapon_index = unit->unit.weapon_object_indices[slot];
 		if (weapon_index != bot->observed_weapons[slot])
 		{
 			if (weapon_index != NONE)
-				platform_log("bots: bot %d inventory slot %d now weapon %lx", bot->slot + 1,
-					slot, (unsigned long)weapon_get(weapon_index)->definition_index & 0xffff);
+				platform_log("bots: bot %d inventory slot %d now weapon %x", bot->slot + 1,
+					slot, (uint32_t)weapon_get(weapon_index)->definition_index & 0xffff);
 			bot->observed_weapons[slot] = weapon_index;
 		}
 	}
 	if (vehicle_index != bot->observed_vehicle_index)
 	{
-		platform_log("bots: bot %d %s vehicle %ld seat %d", bot->slot + 1,
-			vehicle_index == NONE ? "left" : "entered", (long)vehicle_index,
+		platform_log("bots: bot %d %s vehicle %d seat %d", bot->slot + 1,
+			vehicle_index == NONE ? "left" : "entered", (int32_t)vehicle_index,
 			(short)unit->unit.parent_seat_index);
 		bot->observed_vehicle_index = vehicle_index;
 		bot->vehicle_progress_time = NONE;
@@ -2628,7 +2628,7 @@ static void bot_observe_inventory(struct bot *bot, struct unit_datum const *unit
 	}
 }
 
-static boolean bot_friendly_driver(struct bot *bot, long vehicle_index)
+static boolean bot_friendly_driver(struct bot *bot, int32_t vehicle_index)
 {
 	struct unit_datum *vehicle = vehicle_try_and_get(vehicle_index);
 	struct unit_datum *driver;
@@ -2645,7 +2645,7 @@ static boolean bot_friendly_driver(struct bot *bot, long vehicle_index)
 
 /* port: powerups worth a detour: overshield, camouflage, speed and vision
    always; health only when hurt. Grenade pickups are left to chance. */
-static boolean bot_wants_powerup(struct bot *bot, long equipment_index)
+static boolean bot_wants_powerup(struct bot *bot, int32_t equipment_index)
 {
 	struct item_datum *item = equipment_try_and_get(equipment_index);
 	struct unit_datum *unit = bot_living_unit(bot->unit_index);
@@ -2675,13 +2675,13 @@ static boolean bot_wants_powerup(struct bot *bot, long equipment_index)
    gone when the bot arrives. */
 static boolean bot_item_known(
 	struct bot *bot,
-	long object_index,
+	int32_t object_index,
 	real_point3d const *eye,
 	real_point3d *point,
 	real distance,
 	short *sight_checks)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real_point3d raised = *point;
 	short index;
 	short known = NONE;
@@ -2837,7 +2837,7 @@ static void bot_find_opportunity(struct bot *bot, boolean vehicles_only)
 	if (bot->opportunity_index != NONE)
 	{
 		bot->decide_now = TRUE;
-		platform_log("bots: bot %d team %ld seeking %s %ld", bot_number, bot->opportunity_team_index,
+		platform_log("bots: bot %d team %d seeking %s %d", bot_number, bot->opportunity_team_index,
 			bot->opportunity_vehicle ? "vehicle" : (bot->opportunity_powerup ? "powerup" : "weapon"),
 			bot->opportunity_index);
 	}
@@ -2869,7 +2869,7 @@ static boolean bot_carries_flag(struct unit_datum const *unit)
 	if (!unit) return FALSE;
 	for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 	{
-		long index = unit->unit.weapon_object_indices[slot];
+		int32_t index = unit->unit.weapon_object_indices[slot];
 		if (weapon_try_and_get(index) && weapon_is_flag(index)) return TRUE;
 	}
 	return FALSE;
@@ -2931,7 +2931,7 @@ static engine_ai_behavior_result bot_leaf_objective(struct bot *bot,
 	struct bot_navigation_command command;
 	struct sn_point goal;
 	enum bot_navigation_result result;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	boolean pickup;
 	if (!bot->objective_valid || !bot_manager_goal_claimed((short)(bot->slot + 1), &bot->objective))
 		return ENGINE_AI_BEHAVIOR_FAILURE;
@@ -2994,7 +2994,7 @@ static engine_ai_behavior_result bot_leaf_scavenge(struct bot *bot,
 	struct sn_point nav_goal;
 	struct bot_navigation_command command;
 	enum bot_navigation_result navigation_result;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	char const *reason = "taken or gone";
 
 	if (bot->opportunity_index == NONE)
@@ -3081,7 +3081,7 @@ static engine_ai_behavior_result bot_leaf_vehicle(struct bot *bot,
 	struct unit_seat *seat;
 	real_point3d eye;
 	boolean drive_wanted = FALSE;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!unit || unit->object.parent_object_index == NONE)
 		return ENGINE_AI_BEHAVIOR_FAILURE;
@@ -3109,7 +3109,7 @@ static engine_ai_behavior_result bot_leaf_vehicle(struct bot *bot,
 		boolean unit_goal = FALSE;
 		boolean objective_goal = FALSE;
 		boolean chase_goal = FALSE;
-		long vehicle_index = unit->object.parent_object_index;
+		int32_t vehicle_index = unit->object.parent_object_index;
 
 		if (bot->vehicle_wait_until == NONE)
 			bot->vehicle_wait_until = now + BOT_VEHICLE_BOARD_WAIT_TICKS;
@@ -3230,13 +3230,13 @@ static engine_ai_behavior_result bot_leaf_vehicle(struct bot *bot,
 			{
 				/* (they walk to it instead, for as long as that takes them,
 				within the offer) */
-				long walk = bot_seconds_to_ticks(bot_horizontal_distance(&vehicle->object.position,
+				int32_t walk = bot_seconds_to_ticks(bot_horizontal_distance(&vehicle->object.position,
 					&pickup->object.position) / BOT_RIDE_WALK_SPEED + BOT_RIDE_BOARD_SECONDS);
 
 				bot->pickup_meet = TRUE;
 				bot->pickup_until = MIN(bot->pickup_until, now + walk);
-				platform_log("bots: bot %d cannot drive to teammate %ld; waits for them",
-					bot->slot + 1, (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(bot->pickup_player_index));
+				platform_log("bots: bot %d cannot drive to teammate %d; waits for them",
+					bot->slot + 1, (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(bot->pickup_player_index));
 			}
 			else if (objective_goal && !unit_goal)
 				bot_vehicle_drop_off_failed(bot);
@@ -3367,7 +3367,7 @@ static engine_ai_behavior_result bot_leaf_roam_spawn_graph(
 	struct engine_ai_behavior_intent_emitter *emitter)
 {
 	struct engine_ai_nav_graph const *graph = bot_navigation_graph();
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real_point3d origin;
 	real_point3d const *target;
 	uint32_t target_node;
@@ -3380,7 +3380,7 @@ static engine_ai_behavior_result bot_leaf_roam_spawn_graph(
 
 	if (!bot->searching && !bot->following)
 	{
-		long start = bot_navigation_nearest_node(&origin);
+		int32_t start = bot_navigation_nearest_node(&origin);
 		uint32_t attempt;
 
 		if (start == NONE)
@@ -3498,7 +3498,7 @@ static engine_ai_behavior_result bot_leaf_roam(
 {
 	struct bot_navigation_command command;
 	enum bot_navigation_result navigation_result;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (bot->surface_fallback_logged && navigation_world_resource())
 	{
@@ -3548,7 +3548,7 @@ static void bot_update_danger(struct bot *bot)
     struct bot_danger observed = {0};
     struct unit_datum *unit = bot_living_unit(bot->unit_index);
     real_point3d origin, eye;
-    long now = game_time_get();
+    int32_t now = game_time_get();
     if (!unit || unit->object.parent_object_index != NONE || bots_globals.navigation_only ||
         !(bots_globals.combat_enabled_mask & (1u << (BOT_COMBAT_AVOID - 1))))
     {
@@ -3821,7 +3821,7 @@ static void bot_score_objectives(struct bot *bot, struct player_datum const *pla
 	{
 		struct bot_ambition candidate;
 		uint32_t leaf = bot_decision_objective_leaf(kind);
-		long excluded = game_time_get() < bot->objective_retry_time ?
+		int32_t excluded = game_time_get() < bot->objective_retry_time ?
 			bot->objective_unreachable_index : NONE;
 		if (!bot_manager_find_ambition(player->team_index, bot->player_index,
 			(short)(bot->slot + 1), kind, excluded, origin, FALSE, &candidate))
@@ -4114,7 +4114,7 @@ sphere. */
 static boolean bot_lane_near_unit(
 	real_point3d const *start,
 	real_point3d const *end,
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum const *unit,
 	real margin,
 	real spread)
@@ -4149,7 +4149,7 @@ missing or implausible velocity fails closed (TRUE). */
 static boolean bot_blast_reaches(
 	real_point3d const *aim,
 	real_point3d const *target,
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum const *unit)
 {
 	real_point3d const *center = &unit->object.bounding_sphere_center;
@@ -4229,7 +4229,7 @@ static boolean bot_attack_safe(
 	real_vector3d direction;
 	real range;
 	real reach;
-	long vehicle_index = NONE;
+	int32_t vehicle_index = NONE;
 	short examined;
 
 	if (!player || !unit || !valid_real(bot->facing.yaw) || !valid_real(bot->facing.pitch) ||
@@ -4403,15 +4403,15 @@ static void bot_hold_fire(
    pauses, but release if the target changes or disappears. */
 static boolean bot_weapon_fire(struct bot *bot, struct weapon_trigger_definition const *trigger)
 {
-	long now = game_time_get();
-	long period = bot_seconds_to_ticks(bot_random_range(bot, 0.35f, 0.55f));
-	long hold_ticks = 1;
+	int32_t now = game_time_get();
+	int32_t period = bot_seconds_to_ticks(bot_random_range(bot, 0.35f, 0.55f));
+	int32_t hold_ticks = 1;
 	boolean wants_fire = bot->pending.trigger > 0.f;
 	boolean tap = trigger->charging_time > 0.f || TEST_FLAG(trigger->flags, _weapon_trigger_latched_bit);
 	boolean pressed;
 
 	if (trigger->initial_rate_of_fire > 0.f && valid_real(trigger->initial_rate_of_fire))
-		period = MAX(period, (long)ceil((real)TICKS_PER_SECOND /
+		period = MAX(period, (int32_t)ceil((real)TICKS_PER_SECOND /
 			PIN(trigger->initial_rate_of_fire, 0.1f, 30.f)));
 	if (bot->charging)
 	{
@@ -4433,7 +4433,7 @@ static boolean bot_weapon_fire(struct bot *bot, struct weapon_trigger_definition
 		if (target_unit && bot->target_visible && target_unit->object.shield_vitality > 0.5f &&
 			distance > 6.f && distance < 25.f)
 		{
-			hold_ticks = (long)ceil(trigger->charging_time * TICKS_PER_SECOND) + 2;
+			hold_ticks = (int32_t)ceil(trigger->charging_time * TICKS_PER_SECOND) + 2;
 			bot->charging = TRUE;
 			bot->charge_target_index = bot->target_player_index;
 			bot->next_charge_time = now + bot_seconds_to_ticks(bot_random_range(bot, 5.f, 9.f));
@@ -4458,7 +4458,7 @@ static void bot_control_weapon(struct bot *bot, struct player_action *action)
 	struct weapon_datum *weapon;
 	struct weapon_definition *definition;
 	struct weapon_trigger_definition *trigger;
-	long weapon_index;
+	int32_t weapon_index;
 	short slot;
 
 	if (!unit)
@@ -4485,7 +4485,7 @@ static void bot_control_weapon(struct bot *bot, struct player_action *action)
 		bot_other_weapon_slot(slot) != NONE)
 	{
 		short other = bot_other_weapon_slot(slot);
-		long other_weapon = unit->unit.weapon_object_indices[other];
+		int32_t other_weapon = unit->unit.weapon_object_indices[other];
 
 		if (other_weapon != NONE && bot_weapon_attribute(bot, weapon_index, BOT_WEAPON_CAN_SWAP) > 0.f &&
 			bot_weapon_preference(bot, other_weapon) > bot_weapon_preference(bot, weapon_index) * 1.35f)
@@ -4548,7 +4548,7 @@ static void bot_keep_moving(
 {
 	struct unit_datum *unit = bot_living_unit(bot->unit_index);
 	real_point3d origin;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!unit || unit->object.parent_object_index != NONE)
 		return;
@@ -4701,7 +4701,7 @@ static void bot_steer_movement(
 not a target and never authorizes fire; other behaviors keep facing priority. */
 static void bot_hear_human_alert(
 	struct bot *bot,
-	long team_index)
+	int32_t team_index)
 {
 	real_point3d origin;
 	real_point3d alert;
@@ -4871,7 +4871,7 @@ static void bot_scenario_report(
 
 static void bot_reset_life(
 	struct bot *bot,
-	long unit_index)
+	int32_t unit_index)
 {
 	engine_ai_behavior_callbacks callbacks;
 	struct player_datum *player = bot_player(bot);
@@ -4979,18 +4979,18 @@ static void bot_reset_life(
 		}
 	}
 	bot_manager_release_bot(player ? player->team_index : NONE, (short)(bot->slot + 1));
-	platform_log("bots: bot %d team %ld cleared item claims (new life)", bot->slot + 1,
+	platform_log("bots: bot %d team %d cleared item claims (new life)", bot->slot + 1,
 		player ? player->team_index : NONE);
 }
 
 /* Find a parked, empty ground vehicle with a driver and gunner seat. This
    fixture deliberately does not create vehicles or bypass the bot's entry. */
-static long bot_sandbox_vehicle(struct bot *bot, short *driver_seat, short *gunner_seat)
+static int32_t bot_sandbox_vehicle(struct bot *bot, short *driver_seat, short *gunner_seat)
 {
 	struct object_iterator iterator;
 	real_point3d origin;
 	real nearest = 100000.f;
-	long best = NONE;
+	int32_t best = NONE;
 	short examined = 0;
 
 	object_get_origin(bot->unit_index, &origin);
@@ -5034,7 +5034,7 @@ static void bot_debug_sandbox(struct bot *bot)
 	struct player_datum const *bot_player_datum = bot_player(bot);
 	short driver = NONE;
 	short gunner = NONE;
-	long vehicle_index;
+	int32_t vehicle_index;
 	struct unit_datum *vehicle;
 	real_point3d point;
 	real_point3d host_point;
@@ -5079,7 +5079,7 @@ static void bot_debug_sandbox(struct bot *bot)
 	bot_drop_opportunity(bot, "sandbox fixture");
 	bot->opportunity_scan_time = game_time_get() + TICKS_PER_SECOND;
 	bots_globals.sandbox_done = TRUE;
-	platform_log("bots: sandbox host drives vehicle %ld; Bot 2 approaches gunner seat %d normally",
+	platform_log("bots: sandbox host drives vehicle %d; Bot 2 approaches gunner seat %d normally",
 		vehicle_index, gunner);
 }
 
@@ -5096,8 +5096,8 @@ static bool bot_behavior_ambition_gate(void *context, uint32_t leaf)
 	struct bot_ambition goal;
 	real_point3d origin;
 	enum bot_ambition_kind kind;
-	long now = game_time_get();
-	long excluded = now < bot->objective_retry_time ? bot->objective_unreachable_index : NONE;
+	int32_t now = game_time_get();
+	int32_t excluded = now < bot->objective_retry_time ? bot->objective_unreachable_index : NONE;
 
 	if (!bot_decision_is_objective_leaf(leaf))
 		return bot_leaf_viable(bot, leaf) != 0;
@@ -5135,7 +5135,7 @@ static void bot_decide(
 	struct player_datum const *player,
 	struct unit_datum const *unit)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	boolean first = bot->chosen_leaf == _bot_leaf_none;
 	boolean force = bot->decide_now || (!first && !bot_leaf_viable(bot, bot->chosen_leaf));
 	uint32_t chosen = ENGINE_AI_UTILITY_NONE;
@@ -5163,7 +5163,7 @@ static void bot_decide(
 	leaf = chosen < BOT_BEHAVIOR_COUNT ? chosen + 1 : _bot_leaf_none;
 	if (leaf != bot->chosen_leaf && bots_globals.log_decisions)
 	{
-		platform_log("bots: bot %d tick %ld %s -> %s (conf %.2f) retreat %.2f fight %.2f roam %.2f scavenge %.2f vehicle %.2f, target %s",
+		platform_log("bots: bot %d tick %d %s -> %s (conf %.2f) retreat %.2f fight %.2f roam %.2f scavenge %.2f vehicle %.2f, target %s",
 			bot->slot + 1, game_time_get(), bot_leaf_names[bot->chosen_leaf], bot_leaf_names[leaf], bot->confidence,
 			bot->scores[_bot_leaf_retreat - 1], bot->scores[_bot_leaf_fight - 1], bot->scores[_bot_leaf_roam - 1],
 			bot->scores[_bot_leaf_acquire_weapon - 1] + bot->scores[_bot_leaf_acquire_equipment - 1] +
@@ -5222,7 +5222,7 @@ meanwhile (bot_perceive); being hurt ends it at once. */
 static boolean bot_orient(
 	struct bot *bot)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real seconds;
 
 	if (now >= bot->aware_time)
@@ -5386,11 +5386,11 @@ static void bot_think(
 			bot_behavior_nodes[bot->behavior.running_node].leaf_id : 0;
 
 		object_get_origin(bot->unit_index, &origin);
-		platform_log("bots: bot %d at (%.1f %.1f %.1f) yaw %.0f %s (conf %.2f), target %ld%s, shield %.2f, kills %d deaths %d"
-			", betrayals %d, held fire %ld ticks, refused %ld throws",
+		platform_log("bots: bot %d at (%.1f %.1f %.1f) yaw %.0f %s (conf %.2f), target %d%s, shield %.2f, kills %d deaths %d"
+			", betrayals %d, held fire %d ticks, refused %d throws",
 			bot->slot + 1, origin.x, origin.y, origin.z, RADIANS_TO_DEGREES(bot->facing.yaw),
 			bot_leaf_names[leaf < NUMBEROF(bot_leaf_names) ? leaf : 0], bot->confidence,
-			(long)(bot->target_player_index == NONE ? -1 : DATUM_INDEX_TO_ABSOLUTE_INDEX(bot->target_player_index)),
+			(int32_t)(bot->target_player_index == NONE ? -1 : DATUM_INDEX_TO_ABSOLUTE_INDEX(bot->target_player_index)),
 			bot->target_visible ? " (seen)" : "", unit->object.shield_vitality,
 			player->statistics.kills[0], player->statistics.deaths,
 			player->statistics.friendly_fire_kills, bot->fire_held_ticks, bot->throws_refused);
@@ -5406,7 +5406,7 @@ static void bot_think(
 static boolean bots_host_may_have_bots(
 	void)
 {
-	long machine_indices[1];
+	int32_t machine_indices[1];
 
 	/* port: only Slayer and standard two-team CTF have goal execution. */
 	if (!game_engine_get_variant() ||
@@ -5453,9 +5453,9 @@ static void bots_refresh(
 }
 
 static short bots_free_machine_slots(
-	long machine_index)
+	int32_t machine_index)
 {
-	long *player_list = machine_get_player_list(machine_index);
+	int32_t *player_list = machine_get_player_list(machine_index);
 	short index;
 	short count = 0;
 
@@ -5473,7 +5473,7 @@ static char bots_choose_team(
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long counts[2] = { 0, 0 };
+	int32_t counts[2] = { 0, 0 };
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -5544,12 +5544,12 @@ static void bot_name_set(
 }
 
 /* Rank this bot among the teammates that got a bot slot before it. */
-static long bots_team_rank(
+static int32_t bots_team_rank(
 	struct bot *bot)
 {
 	struct player_datum *player = bot_player(bot);
 	short index;
-	long rank = 0;
+	int32_t rank = 0;
 
 	if (!player)
 		return NONE;
@@ -5588,7 +5588,7 @@ static char bots_match_team(short bot_index)
 /* port: local player admission alternates teams even when a network_player
 supplied a team. Restore the lobby's selection after admission, before the
 player is published to the update pipeline or gets a body. */
-static void bots_player_added(long player_index, short bot_index)
+static void bots_player_added(int32_t player_index, short bot_index)
 {
 	game_engine_player_added(player_index);
 	if (((lobby_friendly_count != NONE && game_connection() == _game_connection_local) ||
@@ -5608,11 +5608,11 @@ static boolean bot_join(
 	struct bot *bot,
 	short bot_index)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct network_player network_player;
-	long player_index;
+	int32_t player_index;
 	char name[12];
-	long machine_index = bot_machine_index(bot_index);
+	int32_t machine_index = bot_machine_index(bot_index);
 
 	if (bots_free_machine_slots(machine_index) == 0)
 		return FALSE;
@@ -5651,13 +5651,13 @@ static boolean bot_join(
 	engine_ai_rng32_seed(&bot->rng, bots_globals.epoch * 7919u + (uint64_t)now, (uint64_t)bot_index);
 	{
 		struct player_datum *player = bot_player(bot);
-		long team_index = game_engine_has_teams() && player ? player->team_index : NONE;
-		long team_rank = team_index != NONE ? bots_team_rank(bot) : NONE;
+		int32_t team_index = game_engine_has_teams() && player ? player->team_index : NONE;
+		int32_t team_rank = team_index != NONE ? bots_team_rank(bot) : NONE;
 
 		bot_navigation_agent_initialize(&bot->navigation_agent, bot_index + 1, team_index, team_rank);
 		if (bot->navigation_agent.lane_assigned)
 		{
-			platform_log("bots: bot %d assigned team %ld lane %d squad %ld side %d phase %d",
+			platform_log("bots: bot %d assigned team %d lane %d squad %d side %d phase %d",
 				bot_index + 1, team_index, bot->navigation_agent.lane_index,
 				bot->navigation_agent.squad_index, bot->navigation_agent.lane_side,
 				bot->navigation_agent.lane_phase);
@@ -5665,7 +5665,7 @@ static boolean bot_join(
 	}
 	engine_ai_behavior_begin(&bot->behavior, &bot_behavior);
 	bots_globals.had_bots = TRUE;
-	platform_log("bots: %s joined (%s) at tick %ld", name, bots_globals.skill->name, now);
+	platform_log("bots: %s joined (%s) at tick %d", name, bots_globals.skill->name, now);
 	return TRUE;
 }
 
@@ -5680,7 +5680,7 @@ static void bot_leave(
 	bot_drop_opportunity(bot, "left match");
 	bot_manager_release_bot(player ? player->team_index : NONE, (short)(bot->slot + 1));
 	machine_remove_player(bot->player_index);
-	platform_log("bots: bot %d team %ld cleared item claims (left match)", bot->slot + 1,
+	platform_log("bots: bot %d team %d cleared item claims (left match)", bot->slot + 1,
 		player ? player->team_index : NONE);
 	bot->active = FALSE;
 	platform_log("bots: a bot left (solo Slayer host gate no longer permits bots)");
@@ -5688,7 +5688,7 @@ static void bot_leave(
 
 /* ---------- scenario fixture (bot_scenario.h) */
 
-long bots_scenario_player_index(
+int32_t bots_scenario_player_index(
 	short slot)
 {
 	struct bot *bot;
@@ -5801,7 +5801,7 @@ of the field. Halo's own Team Slayer spawns anywhere a team's starting
 locations allow, which on most maps puts both teams in both bases. Only
 this host's game is changed: bots never play with other machines. */
 static real bots_starting_location_rating(
-	long player_index,
+	int32_t player_index,
 	union real_point3d const *position)
 {
 	struct player_datum *player;

@@ -61,7 +61,7 @@ struct bot_scenario_observation
 	char const *leaf_name;
 	float scores[BOT_SCENARIO_SCORES];
 	real confidence;
-	long target_player_index;
+	int32_t target_player_index;
 	short target_source;
 	boolean target_visible;
 	boolean aware; /* past its spawn orientation */
@@ -73,7 +73,7 @@ struct bot_scenario_observation
 	real move_yaw;
 	real move_speed;
 	real trigger;
-	unsigned long control_flags;
+	uint32_t control_flags;
 	real strafe_sign;
 	boolean route_searching;
 	boolean route_following;
@@ -95,7 +95,7 @@ boolean bot_scenario_enabled(void);
 short bot_scenario_bot_count(void);
 char bot_scenario_team(short slot);
 /* the host's own players and the bots no trial uses: no bot sees them */
-boolean bot_scenario_ignores_player(long player_index);
+boolean bot_scenario_ignores_player(int32_t player_index);
 /* each tick, before the bots decide: the arena, trials, targets and damage */
 void bot_scenario_update(void);
 /* how the bot in the slot plays this tick: the action, or the goal */
@@ -119,7 +119,7 @@ extern struct halo_editor const bot_scenario_editor;
 /* ---------- prototypes/BOTS.C (called by bot_scenario.c) */
 
 /* the player of the active bot in the slot; NONE if there is none */
-long bots_scenario_player_index(short slot);
+int32_t bots_scenario_player_index(short slot);
 /* a fresh life's state for the bot in the slot (a trial's start): facing
 yaw, alert at once (no spawn orientation), its random numbers from seed */
 boolean bots_scenario_prepare(short slot, real yaw, uint32_t seed);

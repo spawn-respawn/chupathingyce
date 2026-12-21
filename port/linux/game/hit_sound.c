@@ -46,8 +46,8 @@ int posix_make_directory(const char *path);
 /* dsound_sdl.c's */
 void *dsound_voice_open(void);
 void dsound_voice_close(void *voice);
-int dsound_voice_submit(void *voice, const short *samples, unsigned long frames);
-unsigned long dsound_voice_queued(void *voice);
+int dsound_voice_submit(void *voice, const short *samples, uint32_t frames);
+uint32_t dsound_voice_queued(void *voice);
 void dsound_voice_place(void *voice, int mode, const float *position, float minimum_distance, float maximum_distance,
 	float gain);
 void hit_sound_map_loaded(boolean map_has_ting);
@@ -64,11 +64,11 @@ static struct
 {
 	/* a multiplayer map without a ting is loaded: the tone is wanted */
 	boolean wanted;
-	unsigned long read_at;
+	uint32_t read_at;
 	short *samples;
-	long frames;
+	int32_t frames;
 	void *voice;
-} hit_sound = { FALSE, (unsigned long)-1 };
+} hit_sound = { FALSE, (uint32_t)-1 };
 
 /* the engine's free (debug_free, through cseries.h) halts on a null pointer,
 where the C library's does nothing: every free here goes through this, so a
@@ -79,11 +79,11 @@ static void memory_release(void *pointer)
 		free(pointer);
 }
 
-static boolean file_read(HANDLE file, unsigned long offset, void *buffer, unsigned long size)
+static boolean file_read(HANDLE file, uint32_t offset, void *buffer, uint32_t size)
 {
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 
-	return SetFilePointer(file, (long)offset, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
+	return SetFilePointer(file, (int32_t)offset, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
 		ReadFile(file, buffer, size, &bytes_read, NULL) && bytes_read == size;
 }
 
@@ -92,7 +92,7 @@ mixer's rate, at most HIT_SOUND_MAXIMUM_SECONDS */
 static boolean tone_make(const unsigned char *data, struct hit_sound_samples const *samples)
 {
 	short *mono = malloc((size_t)HIT_SOUND_MAXIMUM_SOURCE_FRAMES * sizeof(short));
-	long frames = 0;
+	int32_t frames = 0;
 	int rate = samples->rate;
 
 	/* (Ogg Vorbis: only its first seconds decoded) */
@@ -100,7 +100,7 @@ static boolean tone_make(const unsigned char *data, struct hit_sound_samples con
 		frames = hit_sound_ogg_mono(data, samples->size, mono, HIT_SOUND_MAXIMUM_SOURCE_FRAMES, &rate);
 	else if (mono)
 		frames = hit_sound_mono(data, samples->size, samples->compression, samples->channels, mono,
-			(long)rate * HIT_SOUND_MAXIMUM_SECONDS);
+			(int32_t)rate * HIT_SOUND_MAXIMUM_SECONDS);
 	if (!mono || frames <= 0)
 	{
 		memory_release(mono);
@@ -127,7 +127,7 @@ static boolean ting_load_from(const char *path)
 	struct content_resource_entry *entries = NULL;
 	char *paths = NULL;
 	unsigned char *bytes = NULL;
-	unsigned long file_size, paths_size, index;
+	uint32_t file_size, paths_size, index;
 	boolean made = FALSE;
 	HANDLE file;
 
@@ -159,7 +159,7 @@ static boolean ting_load_from(const char *path)
 		struct content_resource_entry const *entry = &entries[index];
 		struct hit_sound_samples samples;
 		unsigned char resource[HIT_SOUND_SOUND_SIZE + 4 * HIT_SOUND_PITCH_RANGE_SIZE + HIT_SOUND_PERMUTATION_SIZE];
-		unsigned long length = entry->size < sizeof(resource) ? entry->size : (unsigned long)sizeof(resource);
+		uint32_t length = entry->size < sizeof(resource) ? entry->size : (uint32_t)sizeof(resource);
 
 		if (entry->path_offset >= paths_size || entry->offset > file_size || entry->size > file_size - entry->offset)
 			continue;
@@ -207,7 +207,7 @@ static boolean file_load(void)
 	const char *value = config_string("audio.hit_sound_file");
 	char folder[1024], path[1024];
 	unsigned char *data = NULL;
-	long size = -1;
+	int32_t size = -1;
 	boolean made = FALSE;
 	FILE *file;
 
@@ -233,13 +233,13 @@ static boolean file_load(void)
 		{
 			struct hit_sound_samples samples;
 
-			if (hit_sound_wav(data, (unsigned long)size, &samples))
+			if (hit_sound_wav(data, (uint32_t)size, &samples))
 				made = tone_make(data + samples.offset, &samples);
 			else if (size >= 4 && !memcmp(data, "OggS", 4))
 			{
 				memset(&samples, 0, sizeof(samples));
 				samples.compression = HIT_SOUND_COMPRESSION_OGG;
-				samples.size = (unsigned long)size;
+				samples.size = (uint32_t)size;
 				made = tone_make(data, &samples);
 			}
 		}
@@ -305,7 +305,7 @@ void hit_sound_play(void)
 	if (!hit_sound.voice || dsound_voice_queued(hit_sound.voice))
 		return;
 	dsound_voice_place(hit_sound.voice, 0, NULL, 0.0f, 0.0f, (float)PIN(config_real("audio.effects_volume"), 0.0, 1.0));
-	dsound_voice_submit(hit_sound.voice, hit_sound.samples, (unsigned long)hit_sound.frames);
+	dsound_voice_submit(hit_sound.voice, hit_sound.samples, (uint32_t)hit_sound.frames);
 }
 
 #endif

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PREDICTED_RESOURCES_H
 #define __PREDICTED_RESOURCES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -24,7 +25,7 @@ struct predicted_resource
 {
 	short type;
 	short resource_index;
-	long tag_index;
+	int32_t tag_index;
 };
 
 /* ---------- prototypes/PREDICTED_RESOURCES.C */

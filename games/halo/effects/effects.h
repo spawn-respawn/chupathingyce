@@ -38,7 +38,7 @@ void effects_dispose_from_old_map(
 void effects_dispose(
 	void);
 void effect_delete(
-	long effect_index);
+	int32_t effect_index);
 void effects_stop_on_first_person_weapon(
 	short local_player_index);
 void effects_information_get(
@@ -48,31 +48,31 @@ void effects_disconnect_from_structure_bsp(
 void effects_reconnect_to_structure_bsp(
 	void);
 void effect_stop(
-	long effect_index,
+	int32_t effect_index,
 	boolean and_delete);
 boolean dangerous_effects_near_player(
 	void);
 boolean dangerous_effects_near_unit(
-	long unit_index);
-long effect_new_looping(
-	long definition_index,
-	long object_index,
+	int32_t unit_index);
+int32_t effect_new_looping(
+	int32_t definition_index,
+	int32_t object_index,
 	short scale_a_function_index,
 	short scale_b_function_index,
 	short change_color_index);
-long effect_new_from_object(
-	long definition_index,
-	long owner_object_index,
-	long object_index,
+int32_t effect_new_from_object(
+	int32_t definition_index,
+	int32_t owner_object_index,
+	int32_t object_index,
 	short force_local_player_index,
 	real scale_a,
 	real scale_b,
 	real_rgb_color const *color,
 	struct effect_vector_field const *impulse_field);
-long effect_new_attached_from_markers(
-	long definition_index,
-	long owner_object_index,
-	long object_index,
+int32_t effect_new_attached_from_markers(
+	int32_t definition_index,
+	int32_t owner_object_index,
+	int32_t object_index,
 	short node_index,
 	short marker_count,
 	char const **marker_names,
@@ -82,9 +82,9 @@ long effect_new_attached_from_markers(
 	real scale_b,
 	real_rgb_color const *color,
 	struct effect_vector_field const *impulse_field);
-long effect_new_unattached_from_markers(
-	long definition_index,
-	long owner_object_index,
+int32_t effect_new_unattached_from_markers(
+	int32_t definition_index,
+	int32_t owner_object_index,
 	real_vector3d const *translational_velocity,
 	short marker_count,
 	char const **marker_names,
@@ -99,7 +99,7 @@ void effects_update(
 	real dt);
 void effects_start_on_first_person_weapon(
 	short local_player_index,
-	long object_index);
+	int32_t object_index);
 
 /* ---------- globals */
 

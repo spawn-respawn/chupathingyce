@@ -23,7 +23,7 @@ header included in hcex build.
 
 void weather_particle_system_new(
 	short local_player_index,
-	long definition_index,
+	int32_t definition_index,
 	real scale);
 void weather_particle_systems_render(
 	void);

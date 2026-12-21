@@ -208,12 +208,12 @@ typedef char verify_scenario_netgame_flag_size[
 
 struct race_globals
 {
-	unsigned long lap_completed_value;
-	long first_flag[MULTIPLAYER_MAXIMUM_PLAYERS];
-	long lap_bit_vector[MULTIPLAYER_MAXIMUM_PLAYERS];
-	long rally_flag;
-	long team_laps[MULTIPLAYER_MAXIMUM_PLAYERS];
-	long persistent_team_score;
+	uint32_t lap_completed_value;
+	int32_t first_flag[MULTIPLAYER_MAXIMUM_PLAYERS];
+	int32_t lap_bit_vector[MULTIPLAYER_MAXIMUM_PLAYERS];
+	int32_t rally_flag;
+	int32_t team_laps[MULTIPLAYER_MAXIMUM_PLAYERS];
+	int32_t persistent_team_score;
 	boolean vehicles_have_been_added;
 	byte padCD[3];
 };
@@ -224,28 +224,28 @@ struct race_globals
 
 static void delete_race_vehicles(
 	void);
-static long race_get_vehicle_to_spawn(
-	long vehicle_number);
+static int32_t race_get_vehicle_to_spawn(
+	int32_t vehicle_number);
 static void race_complete_lap(
-	long player_index);
+	int32_t player_index);
 static boolean can_touch_team(
-	long player_index,
-	long team_index);
-static long new_rally_flag(
-	long old_flag);
+	int32_t player_index,
+	int32_t team_index);
+static int32_t new_rally_flag(
+	int32_t old_flag);
 static void race_touch_flag(
-	long player_index,
-	long netgame_flag_index);
+	int32_t player_index,
+	int32_t netgame_flag_index);
 static boolean race_team_can_win_game(
-	long team_index);
+	int32_t team_index);
 static void build_player_speeds(
 	void);
-static long count_bits_32(
-	unsigned long flags);
-static long find_closest_vehicle(
+static int32_t count_bits_32(
+	uint32_t flags);
+static int32_t find_closest_vehicle(
 	real_point3d const *point,
-	long *ignore_these,
-	long ignore_these_count);
+	int32_t *ignore_these,
+	int32_t ignore_these_count);
 static void spawn_race_vehicles(
 	void);
 static void race_engine_dispose(
@@ -255,13 +255,13 @@ static boolean race_engine_initialize_for_new_map(
 static void race_engine_dispose_from_old_map(
 	void);
 static void race_engine_player_added(
-	long player_index);
+	int32_t player_index);
 static void race_engine_game_ending(
 	void);
 static void race_engine_game_starting(
 	void);
 static void race_engine_statistics_append(
-	long statistic);
+	int32_t statistic);
 static void race_engine_handle_client_message(
 	void *message);
 static void race_engine_handle_server_message(
@@ -271,49 +271,49 @@ static void race_engine_pregame_post_rasterize(
 static void race_engine_post_rasterize(
 	void);
 static void race_engine_player_update(
-	long player_index);
+	int32_t player_index);
 static void race_engine_weapon_update(
-	long item_index,
+	int32_t item_index,
 	struct weapon_datum *weapon);
 static void race_engine_player_damaged_player(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire);
 static void race_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire);
 static boolean race_engine_display_score(
-	long player_index,
-	long message,
-	long message_player_index,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_player_index,
 	wchar_t *buffer,
-	long buffer_size);
+	int32_t buffer_size);
 static void race_engine_prespawn_player_update(
-	long player_index);
+	int32_t player_index);
 static boolean race_goal_matches_player(
-	long player_index,
-	long goal_index);
-static long race_engine_get_score(
-	long player_index,
+	int32_t player_index,
+	int32_t goal_index);
+static int32_t race_engine_get_score(
+	int32_t player_index,
 	enum get_score_type score_type);
 static wchar_t *race_get_score_string(
-	long player_index,
+	int32_t player_index,
 	wchar_t *string);
 static wchar_t *race_get_score_header_string(
 	wchar_t *string);
 static wchar_t *race_get_team_score_string(
-	long team_index,
+	int32_t team_index,
 	wchar_t *string);
-static long race_engine_did_player_win(
-	long player_index);
+static int32_t race_engine_did_player_win(
+	int32_t player_index);
 static void race_engine_update(
 	void);
 
 /* ---------- globals */
 
-extern long timeout_for_endgame_sound;
+extern int32_t timeout_for_endgame_sound;
 
 static struct race_globals race_globals = { 0 };
 
@@ -324,11 +324,11 @@ static struct race_globals race_globals = { 0 };
 absolute player index), each team's laps, the flags of a whole lap and
 the rally flag */
 void game_engine_race_get_state(
-	long const **first_flags,
-	long const **lap_flags,
-	long const **team_laps,
-	unsigned long *lap_completed_value,
-	long *rally_flag)
+	int32_t const **first_flags,
+	int32_t const **lap_flags,
+	int32_t const **team_laps,
+	uint32_t *lap_completed_value,
+	int32_t *rally_flag)
 {
 	*first_flags = race_globals.first_flag;
 	*lap_flags = race_globals.lap_bit_vector;
@@ -351,7 +351,7 @@ static struct
 	byte best_laps[MULTIPLAYER_MAXIMUM_PLAYERS];
 } race_events;
 
-static void race_show_lap(long player_index);
+static void race_show_lap(int32_t player_index);
 
 /* ---------- public code */
 
@@ -365,9 +365,9 @@ static void delete_race_vehicles(
 	void)
 {
 	struct object_iterator iterator;
-	long vehicle_indices[MAXIMUM_RACE_VEHICLES_TO_DELETE];
-	long vehicle_count = 0;
-	long itr;
+	int32_t vehicle_indices[MAXIMUM_RACE_VEHICLES_TO_DELETE];
+	int32_t vehicle_count = 0;
+	int32_t itr;
 
 	object_iterator_new(&iterator, _object_mask_vehicle, 0);
 	while (object_iterator_next(&iterator))
@@ -382,8 +382,8 @@ static void delete_race_vehicles(
 	return;
 }
 
-static long race_get_vehicle_to_spawn(
-	long vehicle_number)
+static int32_t race_get_vehicle_to_spawn(
+	int32_t vehicle_number)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct game_globals *game_globals = scenario_get_game_globals();
@@ -404,7 +404,7 @@ static long race_get_vehicle_to_spawn(
 		&multiplayer_information->vehicles,
 		_multiplayer_vehicle_scorpion,
 		struct game_globals_vehicle);
-	long vehicle_definition_index = NONE;
+	int32_t vehicle_definition_index = NONE;
 
 	switch (game_engine_get_variant()->universal_variant.vehicle_set)
 	{
@@ -436,9 +436,9 @@ void race_flags_make_unique(
 	void)
 {
 	struct scenario *scenario = global_scenario_get();
-	unsigned long used_flags = 0;
+	uint32_t used_flags = 0;
 	/* port: a long counter, for a map's long count */
-	long itr;
+	int32_t itr;
 
 	for (itr = 0; itr < scenario->netgame_flags.count; itr++)
 	{
@@ -453,7 +453,7 @@ void race_flags_make_unique(
 		{
 			if (TEST_FLAG(used_flags, flag->team_index))
 			{
-				long free_index;
+				int32_t free_index;
 
 				for (free_index = 0; free_index < MAXIMUM_RACE_FLAGS; free_index++)
 				{
@@ -484,9 +484,9 @@ static void race_engine_dispose_from_old_map(
 }
 
 static void race_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	player_get(player_index)->multiplayer_special = 0;
 	/* port: not the laps of a player who quit from the slot (as slayer's):
@@ -517,7 +517,7 @@ static void race_engine_game_starting(
 }
 
 static void race_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	return;
 }
@@ -547,13 +547,13 @@ static void race_engine_post_rasterize(
 }
 
 static void race_complete_lap(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long lap_time = game_time_get() - player->multiplayer_special;
+	int32_t lap_time = game_time_get() - player->multiplayer_special;
 	struct data_iterator iterator;
 	struct player_datum *team_player;
-	long team_score;
+	int32_t team_score;
 
 	race_globals.lap_bit_vector[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = 0;
 	player->statistics.multiplayer_statistics.race_statistics.last_lap_time = (short)lap_time;
@@ -588,7 +588,7 @@ static void race_complete_lap(
 	{
 		if (player->team_index == team_player->team_index)
 		{
-			long laps = team_player->statistics.multiplayer_statistics.race_statistics.laps;
+			int32_t laps = team_player->statistics.multiplayer_statistics.race_statistics.laps;
 
 			switch (game_engine_get_variant()->game_engine_variant.race.team_scoring)
 			{
@@ -622,7 +622,7 @@ static void race_complete_lap(
 /* port: what a lap shows every machine's players (the host's from the lap,
 a client's from the host's state) */
 static void race_show_lap(
-	long player_index)
+	int32_t player_index)
 {
 	game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_timer_end);
 	if (game_engine_get_variant()->game_engine_variant.race.race_type == _race_type_flag_rally)
@@ -648,12 +648,12 @@ static void race_show_lap(
 }
 
 static boolean can_touch_team(
-	long player_index,
-	long team_index)
+	int32_t player_index,
+	int32_t team_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-	unsigned long untouched_flags = race_globals.lap_completed_value &
+	int32_t absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	uint32_t untouched_flags = race_globals.lap_completed_value &
 		~race_globals.lap_bit_vector[absolute_player_index];
 	boolean can_touch = TRUE;
 
@@ -680,7 +680,7 @@ static boolean can_touch_team(
 	}
 	else if (game_engine_get_variant()->game_engine_variant.race.race_type == _race_type_normal)
 	{
-		long itr;
+		int32_t itr;
 
 		for (itr = 0; itr < MAXIMUM_RACE_FLAGS; itr++)
 		{
@@ -708,14 +708,14 @@ static boolean can_touch_team(
 	return can_touch;
 }
 
-static long new_rally_flag(
-	long old_flag)
+static int32_t new_rally_flag(
+	int32_t old_flag)
 {
-	long new_flag = NONE;
+	int32_t new_flag = NONE;
 	struct scenario *scenario = global_scenario_get();
-	long count = count_bits_32(race_globals.lap_completed_value);
-	long random_index;
-	long itr;
+	int32_t count = count_bits_32(race_globals.lap_completed_value);
+	int32_t random_index;
+	int32_t itr;
 
 	if (old_flag != NONE)
 		count--;
@@ -751,20 +751,20 @@ static long new_rally_flag(
 }
 
 static void race_touch_flag(
-	long player_index,
-	long netgame_flag_index)
+	int32_t player_index,
+	int32_t netgame_flag_index)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct scenario_netgame_flag *flag = TAG_BLOCK_GET_ELEMENT(
 		&scenario->netgame_flags,
 		netgame_flag_index,
 		struct scenario_netgame_flag);
-	long team_index = flag->team_index;
+	int32_t team_index = flag->team_index;
 
 	if (can_touch_team(player_index, team_index))
 	{
-		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-		long *lap_bit_vector = &race_globals.lap_bit_vector[absolute_player_index];
+		int32_t absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		int32_t *lap_bit_vector = &race_globals.lap_bit_vector[absolute_player_index];
 
 		game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_timer);
 		race_events.touches[absolute_player_index]++;
@@ -805,14 +805,14 @@ static void race_touch_flag(
 }
 
 static void race_engine_weapon_update(
-	long item_index,
+	int32_t item_index,
 	struct weapon_datum *weapon)
 {
 	return;
 }
 
 static boolean race_team_can_win_game(
-	long team_index)
+	int32_t team_index)
 {
 	boolean can_win = TRUE;
 
@@ -843,7 +843,7 @@ static void build_player_speeds(
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long maximum_laps = 0;
+	int32_t maximum_laps = 0;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)))
@@ -857,7 +857,7 @@ static void build_player_speeds(
 	while ((player = data_iterator_next(&iterator)))
 	{
 		real speed_multiplier = 1.0f;
-		long laps_behind = maximum_laps -
+		int32_t laps_behind = maximum_laps -
 			player->statistics.multiplayer_statistics.race_statistics.laps;
 
 		if (game_engine_get_variant()->game_engine_variant.race.race_type == _race_type_flag_rally)
@@ -875,32 +875,32 @@ static void build_player_speeds(
 }
 
 static void race_engine_player_damaged_player(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	return;
 }
 
 static void race_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	return;
 }
 
 static boolean race_engine_display_score(
-	long player_index,
-	long message,
-	long message_player_index,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_player_index,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	boolean result = TRUE;
 	struct player_datum *other_player = NULL;
-	long string_list_index;
+	int32_t string_list_index;
 	wchar_t *string;
 	/* port: (the name the scoreboard shows: game_engine_player_shown_name) */
 	wchar_t shown_name[GAME_ENGINE_SHOWN_NAME_LENGTH];
@@ -1134,14 +1134,14 @@ static boolean race_engine_display_score(
 }
 
 static void race_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	return;
 }
 
 static boolean race_goal_matches_player(
-	long player_index,
-	long goal_index)
+	int32_t player_index,
+	int32_t goal_index)
 {
 	struct player_datum *player = player_get(player_index);
 	boolean result = FALSE;
@@ -1161,11 +1161,11 @@ static boolean race_goal_matches_player(
 	return result;
 }
 
-static long count_bits_32(
-	unsigned long flags)
+static int32_t count_bits_32(
+	uint32_t flags)
 {
-	long count = 0;
-	long bit;
+	int32_t count = 0;
+	int32_t bit;
 
 	for (bit = 0; bit < LONG_BITS; bit++)
 	{
@@ -1176,12 +1176,12 @@ static long count_bits_32(
 	return count;
 }
 
-static long race_engine_get_score(
-	long player_index,
+static int32_t race_engine_get_score(
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
-	long score;
+	int32_t score;
 
 	if (score_type == _get_score_team)
 	{
@@ -1191,8 +1191,8 @@ static long race_engine_get_score(
 	{
 		/* port: lap_bit_vector is kept per player; January read it by team
 		index, which picks another player's flags */
-		long laps = player->statistics.multiplayer_statistics.race_statistics.laps;
-		long flags_touched = count_bits_32(
+		int32_t laps = player->statistics.multiplayer_statistics.race_statistics.laps;
+		int32_t flags_touched = count_bits_32(
 			race_globals.lap_bit_vector[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)]);
 
 		score = laps * (MAXIMUM_RACE_FLAGS + 1) + flags_touched;
@@ -1202,7 +1202,7 @@ static long race_engine_get_score(
 }
 
 static wchar_t *race_get_score_string(
-	long player_index,
+	int32_t player_index,
 	wchar_t *string)
 {
 	struct player_datum *player;
@@ -1222,7 +1222,7 @@ static wchar_t *race_get_score_header_string(
 	short string_index =
 		game_engine_get_variant()->game_engine_variant.race.race_type == _race_type_flag_rally ?
 			178 : 25;
-	long string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
+	int32_t string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
 	wchar_t *header_string;
 
 	if (string_list_index != NONE)
@@ -1237,7 +1237,7 @@ static wchar_t *race_get_score_header_string(
 }
 
 static wchar_t *race_get_team_score_string(
-	long team_index,
+	int32_t team_index,
 	wchar_t *string)
 {
 	usprintf(string, L"%d", race_globals.team_laps[team_index]);
@@ -1245,8 +1245,8 @@ static wchar_t *race_get_team_score_string(
 	return string;
 }
 
-static long race_engine_did_player_win(
-	long player_index)
+static int32_t race_engine_did_player_win(
+	int32_t player_index)
 {
 	if (game_engine_has_teams())
 	{
@@ -1275,13 +1275,13 @@ static long race_engine_did_player_win(
 	return game_engine_did_player_win_default(player_index);
 }
 
-static long find_closest_vehicle(
+static int32_t find_closest_vehicle(
 	real_point3d const *point,
-	long *ignore_these,
-	long ignore_these_count)
+	int32_t *ignore_these,
+	int32_t ignore_these_count)
 {
 	real closest_distance = 1000000.0f;
-	long closest_flag_index = NONE;
+	int32_t closest_flag_index = NONE;
 	struct scenario *scenario = global_scenario_get();
 	struct game_globals *game_globals = scenario_get_game_globals();
 	struct game_globals_multiplayer_information *multiplayer_information =
@@ -1289,7 +1289,7 @@ static long find_closest_vehicle(
 			&game_globals->multiplayer_information,
 			0,
 			struct game_globals_multiplayer_information);
-	long flag_index;
+	int32_t flag_index;
 
 	for (flag_index = 0; flag_index < scenario->netgame_flags.count; flag_index++)
 	{
@@ -1301,7 +1301,7 @@ static long find_closest_vehicle(
 		if (flag->type == _netgame_flag_race_vehicle)
 		{
 			boolean ignored = FALSE;
-			long itr;
+			int32_t itr;
 
 			for (itr = 0; itr < ignore_these_count; itr++)
 			{
@@ -1336,19 +1336,19 @@ static void spawn_race_vehicles(
 	void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long flag_indices[MAXIMUM_RACE_VEHICLES] = { NONE };
-	long vehicle_count = 0;
+	int32_t flag_indices[MAXIMUM_RACE_VEHICLES] = { NONE };
+	int32_t vehicle_count = 0;
 	struct data_iterator iterator;
 	struct player_datum *player;
 	struct object_placement_data placement_data;
-	long itr;
+	int32_t itr;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)))
 	{
 		struct unit_datum *unit =
 			player->unit_index != NONE ? unit_get(player->unit_index) : NULL;
-		long flag_index;
+		int32_t flag_index;
 
 		if (vehicle_count == MAXIMUM_RACE_VEHICLES)
 			break;
@@ -1379,7 +1379,7 @@ static void spawn_race_vehicles(
 			&scenario->netgame_flags,
 			flag_indices[itr],
 			struct scenario_netgame_flag);
-		long vehicle_definition_index = race_get_vehicle_to_spawn(itr);
+		int32_t vehicle_definition_index = race_get_vehicle_to_spawn(itr);
 
 		if (vehicle_definition_index != NONE)
 		{
@@ -1395,7 +1395,7 @@ static void spawn_race_vehicles(
 }
 
 static void race_engine_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -1410,7 +1410,7 @@ static void race_engine_player_update(
 		player->unit_index != NONE && game_engine_can_score())
 	{
 		struct unit_datum *unit = unit_get(player->unit_index);
-		long netgame_flag_index;
+		int32_t netgame_flag_index;
 
 		if (unit->object.parent_object_index != NONE)
 		{
@@ -1504,9 +1504,9 @@ static void race_engine_update(
 static boolean race_engine_initialize_for_new_map(
 	void)
 {
-	long lowest_flag_index = MAXIMUM_RACE_FLAGS;
+	int32_t lowest_flag_index = MAXIMUM_RACE_FLAGS;
 	struct scenario *scenario = global_scenario_get();
-	long itr;
+	int32_t itr;
 
 	race_flags_make_unique();
 
@@ -1634,13 +1634,13 @@ typedef char verify_race_network_state_size[
 (game_engine_network_state_fold) */
 static struct game_engine_network_state_field const race_network_state_fields[] =
 {
-	{ sizeof(long), FALSE, 0, sizeof(long) }, /* globals.lap_completed_value */
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* globals.first_flag */
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* globals.lap_bit_vector */
-	{ sizeof(long), FALSE, 0, sizeof(long) }, /* globals.rally_flag */
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* globals.team_laps (by team: a player's in free for all) */
-	{ sizeof(long), FALSE, 0, sizeof(long) }, /* globals.persistent_team_score */
-	{ sizeof(long), FALSE, 0, 0 }, /* globals.vehicles_have_been_added and its padding */
+	{ sizeof(int32_t), FALSE, 0, sizeof(int32_t) }, /* globals.lap_completed_value */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* globals.first_flag */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* globals.lap_bit_vector */
+	{ sizeof(int32_t), FALSE, 0, sizeof(int32_t) }, /* globals.rally_flag */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* globals.team_laps (by team: a player's in free for all) */
+	{ sizeof(int32_t), FALSE, 0, sizeof(int32_t) }, /* globals.persistent_team_score */
+	{ sizeof(int32_t), FALSE, 0, 0 }, /* globals.vehicles_have_been_added and its padding */
 	{ sizeof(byte), TRUE, 0, 0 }, /* touches */
 	{ sizeof(byte), TRUE, 0, 0 }, /* laps */
 	{ sizeof(byte), TRUE, 0, 0 }, /* best_laps */
@@ -1649,18 +1649,18 @@ static struct game_engine_network_state_field const race_network_state_fields[] 
 	{ sizeof(short), TRUE, 0, sizeof(short) }, /* laps_completed */
 };
 
-#define RACE_NETWORK_STATE_FIELDS ((long)(sizeof(race_network_state_fields) / sizeof(race_network_state_fields[0])))
+#define RACE_NETWORK_STATE_FIELDS ((int32_t)(sizeof(race_network_state_fields) / sizeof(race_network_state_fields[0])))
 #endif
 
-long game_engine_race_write_network_state(
+int32_t game_engine_race_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct race_network_state state;
 	struct data_iterator iterator;
 	struct player_datum *player;
 
-	if (size < (long)sizeof(state))
+	if (size < (int32_t)sizeof(state))
 		return 0;
 	csmemset(&state, 0, sizeof(state));
 	state.globals = race_globals;
@@ -1670,7 +1670,7 @@ long game_engine_race_write_network_state(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)))
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct race_statistics *statistics = &player->statistics.multiplayer_statistics.race_statistics;
 
 		if (absolute_index >= MULTIPLAYER_MAXIMUM_PLAYERS)
@@ -1685,24 +1685,24 @@ long game_engine_race_write_network_state(
 
 boolean game_engine_race_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct race_network_state state;
 	boolean vehicles_have_been_added = race_globals.vehicles_have_been_added;
-	unsigned long lap_completed_value = race_globals.lap_completed_value;
+	uint32_t lap_completed_value = race_globals.lap_completed_value;
 	struct data_iterator iterator;
 	struct player_datum *player;
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
-	long folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), race_network_state_fields,
+	int32_t folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), race_network_state_fields,
 		RACE_NETWORK_STATE_FIELDS, "race");
 
 	if (folded == FALSE)
 		return FALSE;
 	if (folded == NONE)
 #endif
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return FALSE;
 	else
 		csmemcpy(&state, buffer, sizeof(state));
@@ -1716,7 +1716,7 @@ boolean game_engine_race_read_network_state(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)))
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct race_statistics *statistics = &player->statistics.multiplayer_statistics.race_statistics;
 		short laps;
 
@@ -1747,7 +1747,7 @@ boolean game_engine_race_read_network_state(
 /* port: (game_engine.h) the state in the wire's byte order, either way */
 void game_engine_race_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct race_network_state *state = (struct race_network_state *)buffer;
 
@@ -1759,9 +1759,9 @@ void game_engine_race_network_state_byte_swap(
 		return;
 	}
 #endif
-	if (size != (long)sizeof(*state))
+	if (size != (int32_t)sizeof(*state))
 		return;
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, globals.lap_completed_value, globals.persistent_team_score, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, globals.lap_completed_value, globals.persistent_team_score, sizeof(int32_t));
 	/* (the events are bytes) */
 	GAME_ENGINE_NETWORK_STATE_SWAP(state, last_lap_times, laps_completed, sizeof(short));
 }

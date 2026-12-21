@@ -461,8 +461,8 @@ struct actor_danger_zone_view
 	boolean communicated;
 	boolean attached_to_us;
 	byte __unknown00B;
-	long object_index;
-	long owner_unit_index;
+	int32_t object_index;
+	int32_t owner_unit_index;
 	real danger_radius;
 	real_point3d initial_position;
 	real_vector3d initial_velocity;
@@ -486,20 +486,20 @@ struct actor_perception_actor_view
 	byte __unknown009[0xA];
 	boolean dormant;
 	byte __unknown014[4];
-	long unit_index;
+	int32_t unit_index;
 	byte __unknown01C[8];
-	long swarm_unit_index;
-	long swarm_cache_index;
+	int32_t swarm_unit_index;
+	int32_t swarm_cache_index;
 	byte __unknown02C[8];
-	long encounter_index;
+	int32_t encounter_index;
 	byte __unknown038[2];
 	short encounter_squad_index;
 	short encounter_platoon_index;
 	short team;
 	byte __unknown040[0x14];
-	long preferred_target_prop_index;
-	long definition_index;
-	long variant_definition_index;
+	int32_t preferred_target_prop_index;
+	int32_t definition_index;
+	int32_t variant_definition_index;
 	byte __unknown060[0xA];
 	short combat_status;
 	short friend_state;
@@ -507,19 +507,19 @@ struct actor_perception_actor_view
 	short suspicion_combat_status;
 	short target_combat_status;
 	short transient_combat_status;
-	long transient_combat_status_time;
-	long combat_status_timer;
-	long certain_combat_status_timer;
-	long combat_status_decay_timer;
-	long uncertain_combat_status_timer;
+	int32_t transient_combat_status_time;
+	int32_t combat_status_timer;
+	int32_t certain_combat_status_timer;
+	int32_t combat_status_decay_timer;
+	int32_t uncertain_combat_status_timer;
 	boolean combat_status_high;
 	byte __unknown08D[0x1B];
 	short friend_fighting_count;
 	byte __unknown0AA[0x9A];
-	long body_leaf_index;
+	int32_t body_leaf_index;
 	short body_cluster_index;
 	byte __unknown14A[0xE];
-	long vehicle_index;
+	int32_t vehicle_index;
 	boolean in_midair;
 	boolean underwater;
 	byte __unknown15E[3];
@@ -532,7 +532,7 @@ struct actor_perception_actor_view
 	byte __unknown1D6[2];
 	union
 	{
-		long danger_relationship_handle;
+		int32_t danger_relationship_handle;
 
 		struct
 		{
@@ -556,8 +556,8 @@ struct actor_perception_actor_view
 	} target;
 	};
 	byte __unknown26A[2];
-	long target_last_visible_time;
-	long target_prop_index;
+	int32_t target_last_visible_time;
+	int32_t target_prop_index;
 	byte __unknown274[8];
 	boolean target_outside_active_area;
 	byte __unknown27D[3];
@@ -566,34 +566,34 @@ struct actor_perception_actor_view
 	short active_threat_count;
 	byte __unknown30A[0x40];
 	short pending_combat_status;
-	long pending_combat_status_time;
+	int32_t pending_combat_status_time;
 	byte __unknown350[0x27];
 	boolean sighted_friendly_player;
 	boolean berserk;
 	byte __unknown379[0x27];
-	long corpse_ignore_time;
+	int32_t corpse_ignore_time;
 	byte __unknown3A4[4];
 	short unopposable_retreat_timer;
 	byte __unknown3AA[2];
-	long unopposable_retreat_prop_index;
+	int32_t unopposable_retreat_prop_index;
 };
 
 struct actor_perception_prop_view
 {
 	byte __unknown000[4];
-	long owner_actor_index;
+	int32_t owner_actor_index;
 	byte __unknown008[4];
-	long orphan_prop_index;
+	int32_t orphan_prop_index;
 	short type;
 	short team_index;
 	boolean swarm;
 	byte __unknown015[3];
-	long unit_index;
-	long actor_index;
+	int32_t unit_index;
+	int32_t actor_index;
 	real suicide_radius;
 	short state;
 	short timer;
-	long swarm_unit_selected_time;
+	int32_t swarm_unit_selected_time;
 	real awareness;
 	short perception_result;
 	short visibility_result;
@@ -610,7 +610,7 @@ struct actor_perception_prop_view
 	real target_weight;
 	real look_interest;
 	real last_idle_look_interest;
-	long last_idle_look_time;
+	int32_t last_idle_look_time;
 	boolean enemy;
 	boolean ally;
 	boolean ally_status_changed;
@@ -628,13 +628,13 @@ struct actor_perception_prop_view
 	short dead_ticks;
 	short visible_ticks;
 	byte __unknown07A[2];
-	long last_perceived_time;
+	int32_t last_perceived_time;
 	real_point3d last_perceived_body_position;
-	long last_visible_time;
+	int32_t last_visible_time;
 	real_point3d last_visible_head_position;
 	short unreachable_ticks;
 	byte __unknown09E[2];
-	long last_unreachable_time;
+	int32_t last_unreachable_time;
 	boolean unopposable_enemy;
 	byte __unknown0A5[1];
 	short unopposable_casualties_inflicted;
@@ -644,7 +644,7 @@ struct actor_perception_prop_view
 	short unopposable_trigger_threshold;
 	short ticks_since_definitely_located;
 	byte __unknown0B2[2];
-	long definite_knowledge_source_actor;
+	int32_t definite_knowledge_source_actor;
 	boolean definitely_located;
 	boolean tried_to_uncover;
 	boolean tried_to_search;
@@ -653,12 +653,12 @@ struct actor_perception_prop_view
 	real_point3d center_of_mass;
 	real_vector3d velocity;
 	real_vector3d actor_to_prop;
-	long pathfinding_surface_index;
+	int32_t pathfinding_surface_index;
 	real_point3d pathfinding_point;
 	struct location body_location;
 	real_point3d head_position;
-	long vehicle_index;
-	long attached_to_unit_index;
+	int32_t vehicle_index;
+	int32_t attached_to_unit_index;
 	boolean underwater;
 	byte __unknown119[3];
 	real distance;
@@ -697,9 +697,9 @@ struct actor_perception_encounter_view
 	boolean stand_down;
 	boolean enemy_target;
 	byte __unknown046[0xA];
-	long postcombat_timer;
+	int32_t postcombat_timer;
 	byte __unknown054[4];
-	long corpse_ignore_time;
+	int32_t corpse_ignore_time;
 };
 
 struct actor_perception_unit_view
@@ -722,7 +722,7 @@ struct actor_perception_target_unit_view
 struct actor_perception_status_unit_view
 {
 	byte __unknown000[0x1B4];
-	unsigned long status_flags;
+	uint32_t status_flags;
 };
 
 struct actor_target_weight_weapon_definition_view
@@ -760,15 +760,15 @@ struct actor_perception_responsible_unit_view
 struct actor_orphan_prop_view
 {
 	byte __unknown000[4];
-	long owner_actor_index;
-	long next_prop_index;
-	long related_prop_index;
+	int32_t owner_actor_index;
+	int32_t next_prop_index;
+	int32_t related_prop_index;
 	short type;
 	short team_index;
 	boolean swarm;
 	byte __unknown015[3];
-	long unit_index;
-	long actor_index;
+	int32_t unit_index;
+	int32_t actor_index;
 	byte __unknown020[4];
 	short state;
 	byte __unknown026[0x16];
@@ -780,14 +780,14 @@ struct actor_orphan_prop_view
 	byte __unknown0A5[0xB];
 	short ticks_since_definitely_located;
 	byte __unknown0B2[2];
-	long definite_knowledge_source_actor;
+	int32_t definite_knowledge_source_actor;
 	boolean definitely_located;
 };
 
 struct actor_perception_refresh_entry
 {
-	long unit_index;
-	long prop_index;
+	int32_t unit_index;
+	int32_t prop_index;
 	real priority;
 };
 
@@ -811,7 +811,7 @@ struct actor_perception_refresh_locals
 	struct actor_perception_actor_view *actor;
 	short visible_ticks;
 	byte __unknown016[2];
-	long unit_index;
+	int32_t unit_index;
 	struct prop_iterator iterator;
 	struct actor_perception_actor_view *current_actor;
 
@@ -825,7 +825,7 @@ struct actor_perception_refresh_locals
 	byte __unknown02D[3];
 	boolean dead;
 	byte __unknown031[3];
-	unsigned long *cluster_pvs;
+	uint32_t *cluster_pvs;
 };
 
 /* These two make the out-of-bounds read in actor_emotion_update analysable
@@ -1053,7 +1053,7 @@ typedef char actor_perception_refresh_list_size_assert[
  */
 struct actor_perception_definition_view
 {
-	unsigned long flags;
+	uint32_t flags;
 	byte __unknown004[0x18];
 	real maximum_vision_angle;
 	real central_vision_angle;
@@ -1064,35 +1064,35 @@ struct actor_perception_definition_view
 
 /* ---------- prototypes */
 
-static long actor_perception_qsort_compare_optional_props(
+static int32_t actor_perception_qsort_compare_optional_props(
 	void const *a,
 	void const *b);
 
-static long actor_perception_unit_from_swarm(
-	long swarm_actor_index,
-	long actor_index,
-	long existing_unit_index,
+static int32_t actor_perception_unit_from_swarm(
+	int32_t swarm_actor_index,
+	int32_t actor_index,
+	int32_t existing_unit_index,
 	boolean mark,
 	struct actor_position_data const *position);
 
 static boolean actor_perception_assess_vehicle_danger(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	boolean mark,
 	struct actor_position_data const *position);
 
 static void actor_perception_refresh(
-	long actor_index);
+	int32_t actor_index);
 
 static void actor_perception_refresh_test_object(
-	long actor_index,
-	long object_index,
+	int32_t actor_index,
+	int32_t object_index,
 	struct actor_perception_refresh_list *friend_list,
 	struct actor_perception_refresh_list *enemy_list);
 
 static boolean actor_perception_assess_suicide_danger(
-	long actor_index,
-	long object_index,
+	int32_t actor_index,
+	int32_t object_index,
 	real suicide_radius,
 	real distance,
 	boolean enemy,
@@ -1130,15 +1130,15 @@ short const global_acknowledgement_speeds[4][4] =
 	{ 0, 3, 4, 4 }
 };
 
-static long last_refresh_overflow_warning_time = NONE;
+static int32_t last_refresh_overflow_warning_time = NONE;
 
 /* ---------- public code */
 
 boolean actor_perception_desire_prop(
-	long actor_index,
+	int32_t actor_index,
 	short desired_target_state,
-	long unit_index,
-	long prop_actor_index,
+	int32_t unit_index,
+	int32_t prop_actor_index,
 	boolean in_use,
 	boolean player,
 	boolean enemy,
@@ -1193,7 +1193,7 @@ boolean actor_perception_desire_prop(
 			struct encounter_datum *encounter =
 				encounter_get(actor->meta.encounter_index);
 			struct unit_datum *unit = unit_get(unit_index);
-			long ignore_time = encounter->corpse_ignore_time;
+			int32_t ignore_time = encounter->corpse_ignore_time;
 			boolean inactive_encounter;
 
 			if (ignore_time <= actor->emotions.corpse_ignore_time)
@@ -1287,8 +1287,8 @@ done:
 }
 
 void actor_perception_acknowledge(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	boolean had_orphan,
 	boolean expected_acknowledgement)
 {
@@ -1316,8 +1316,8 @@ void actor_perception_acknowledge(
 }
 
 short actor_get_perception_knowledge(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	short knowledge_type = NONE;
@@ -1366,7 +1366,7 @@ short actor_get_perception_knowledge(
 }
 
 void actor_get_vision_distances(
-	long actor_index,
+	int32_t actor_index,
 	real maximum_vision_distance,
 	real perception_factor,
 	real horizontal_angle,
@@ -1450,7 +1450,7 @@ void actor_get_vision_distances(
 }
 
 void actor_situation_update_target_status(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_perception_actor_view *actor =
 		(struct actor_perception_actor_view *)actor_get(actor_index);
@@ -1560,7 +1560,7 @@ void actor_situation_update_target_status(
 }
 
 void actor_situation_combat_status_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1641,12 +1641,12 @@ void actor_situation_combat_status_update(
 }
 
 void actor_situation_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct prop_iterator iterator;
 	struct prop_datum *prop;
-	long best_prop_index = NONE;
+	int32_t best_prop_index = NONE;
 	real best_target_weight = 0.0f;
 	boolean charging =
 		actor->emotions.berserk ||
@@ -1858,7 +1858,7 @@ void actor_situation_update(
 
 	if (best_prop_index != actor->target.target_prop_index)
 	{
-		long old_target_prop_index = actor->target.target_prop_index;
+		int32_t old_target_prop_index = actor->target.target_prop_index;
 
 		actor->target.target_type = _actor_target_none;
 		actor->target.target_prop_index = best_prop_index;
@@ -1894,8 +1894,8 @@ void actor_situation_update(
 }
 
 boolean actor_perception_friend_prop_is_attacking(
-	long actor_index,
-	long friend_prop_index,
+	int32_t actor_index,
+	int32_t friend_prop_index,
 	real_vector3d *attack_vector)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -2049,8 +2049,8 @@ done:
 }
 
 real actor_compute_prop_target_weight(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct prop_datum *prop = prop_get(prop_index);
@@ -2062,8 +2062,8 @@ real actor_compute_prop_target_weight(
 	short knowledge_weight = 0;
 	struct
 	{
-		long target_weight;
-		long preferred_weight;
+		int32_t target_weight;
+		int32_t preferred_weight;
 		real bonus_weight;
 	} weights;
 
@@ -2256,11 +2256,11 @@ range_weight_done:
 
 
 
-static long actor_emotion_assess_unopposable_danger(
-	long prop_index)
+static int32_t actor_emotion_assess_unopposable_danger(
+	int32_t prop_index)
 {
 	struct prop_datum *prop;
-	long priority;
+	int32_t priority;
 
 	prop = prop_get(prop_index);
 	priority = 0;
@@ -2295,25 +2295,25 @@ struct actor_emotion_target
 {
 	short priority;
 	short pad;
-	long prop_index;
-	long unit_index;
+	int32_t prop_index;
+	int32_t unit_index;
 	struct actor_emotion_prop_view *prop;
 	short count;
 	short pad2;
 	real minimum_distance_squared;
-	long closest_unit_index;
+	int32_t closest_unit_index;
 };
 
 struct actor_emotion_actor_view
 {
 	byte __unknown000[0x58];
-	long definition_index;
+	int32_t definition_index;
 	byte __unknown05C[0x348];
-	long last_emotion_target_time;
+	int32_t last_emotion_target_time;
 	short emotion_target_ticks;
 	byte __unknown3AA[2];
-	long emotion_target_prop_index;
-	long emotion_target_time;
+	int32_t emotion_target_prop_index;
+	int32_t emotion_target_time;
 };
 
 struct actor_emotion_definition_view
@@ -2335,8 +2335,8 @@ struct actor_emotion_definition_view
 struct actor_emotion_prop_view
 {
 	byte __unknown000[0x18];
-	long unit_index;
-	long actor_index;
+	int32_t unit_index;
+	int32_t actor_index;
 	byte __unknown020[4];
 	short state;
 	byte __unknown026[0xC];
@@ -2384,8 +2384,8 @@ typedef char actor_emotion_prop_driver_offset_assert[
 
 static short actor_emotion_get_unopposable_enemy(
 	struct actor_emotion_target *targets,
-	long unit_index,
-	long actor_index,
+	int32_t unit_index,
+	int32_t actor_index,
 	short *target_count,
 	short maximum_target_count)
 {
@@ -2422,7 +2422,7 @@ static short actor_emotion_get_unopposable_enemy(
 
 
 short actor_visibility_at_point(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_position_data const *position,
 	real_point3d const *target_position,
 	char lighting,
@@ -2431,7 +2431,7 @@ short actor_visibility_at_point(
 	boolean target_is_player,
 	short perception_knowledge)
 {
-	long result = 0;
+	int32_t result = 0;
 
 	if (line_of_sight == 0 || line_of_sight == 1)
 	{
@@ -2632,7 +2632,7 @@ perception_factor_ready:
 }
 
 short actor_audibility_at_point(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_position_data const *position,
 	real_point3d const *source_position,
 	struct location const *source_location,
@@ -2737,13 +2737,13 @@ short actor_audibility_at_point(
 }
 
 static void actor_emotion_unopposable_retreat(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_emotion_target targets[16];
 	struct actor_emotion_actor_view *actor;
 	short target_count;
 	short target_index;
-	long target_prop_index;
+	int32_t target_prop_index;
 	struct actor_emotion_definition_view *definition;
 	struct actor_emotion_prop_view *prop;
 
@@ -2962,7 +2962,7 @@ static void actor_emotion_unopposable_retreat(
 	}
 	else
 	{
-		long best_prop_index = NONE;
+		int32_t best_prop_index = NONE;
 		short best_priority = 5;
 
 		for (target_index = 0;
@@ -2999,7 +2999,7 @@ static void actor_emotion_unopposable_retreat(
 }
 
 void actor_berserk(
-	long actor_index,
+	int32_t actor_index,
 	boolean berserk)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3011,7 +3011,7 @@ void actor_berserk(
 
 		if (actor->meta.swarm)
 		{
-			long object_index;
+			int32_t object_index;
 
 			for (object_index = actor->meta.swarm_unit_index;
 				object_index != NONE;)
@@ -3042,32 +3042,32 @@ void actor_berserk(
 	return;
 }
 
-long actor_perception_find_killer_prop_index(
-	long actor_index,
-	long prop_index,
+int32_t actor_perception_find_killer_prop_index(
+	int32_t actor_index,
+	int32_t prop_index,
 	boolean enemies_only)
 {
 	struct prop_datum *prop = prop_get(prop_index);
 	struct unit_datum *unit = unit_get(prop->unit_index);
-	long killer_prop_index = NONE;
-	long most_recent_damage_time = 0;
+	int32_t killer_prop_index = NONE;
+	int32_t most_recent_damage_time = 0;
 	short attacker_index;
 
 	for (attacker_index = 0;
 		attacker_index < MAXIMUM_ATTACKERS_PER_UNIT;
 		attacker_index++)
 	{
-		long *attacker_object_index =
+		int32_t *attacker_object_index =
 			&unit->unit.attackers[attacker_index].object_index;
-		long damage_time = attacker_object_index[-2];
-		long unit_index =
+		int32_t damage_time = attacker_object_index[-2];
+		int32_t unit_index =
 			ai_get_responsible_unit(
 				*attacker_object_index,
 				TRUE);
 
 		if (unit_index != NONE)
 		{
-			long current_prop_index =
+			int32_t current_prop_index =
 				prop_get_active_by_unit_index(
 					actor_index,
 					unit_index);
@@ -3094,18 +3094,18 @@ long actor_perception_find_killer_prop_index(
 	return killer_prop_index;
 }
 
-long actor_perception_find_recent_damaging_prop_index(
-	long actor_index,
+int32_t actor_perception_find_recent_damaging_prop_index(
+	int32_t actor_index,
 	boolean enemies_only)
 {
 	struct actor_perception_actor_view *actor =
 		(struct actor_perception_actor_view *)actor_get(actor_index);
-	long damaging_prop_index = NONE;
+	int32_t damaging_prop_index = NONE;
 
 	if (actor->unit_index != NONE)
 	{
 		struct unit_datum *unit = unit_get(actor->unit_index);
-		unsigned long most_recent_damage_time = 0;
+		uint32_t most_recent_damage_time = 0;
 		short attacker_index;
 
 		for (attacker_index = 0;
@@ -3114,14 +3114,14 @@ long actor_perception_find_recent_damaging_prop_index(
 		{
 			struct unit_attacker *attacker =
 				&unit->unit.attackers[attacker_index];
-			long unit_index =
+			int32_t unit_index =
 				ai_get_responsible_unit(
 					attacker->object_index,
 					TRUE);
 
 			if (unit_index != NONE)
 			{
-				long current_prop_index =
+				int32_t current_prop_index =
 					prop_get_active_by_unit_index(
 						actor_index,
 						unit_index);
@@ -3158,7 +3158,7 @@ long actor_perception_find_recent_damaging_prop_index(
 }
 
 void actor_perception_forget_recent_damage(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct prop_iterator iterator;
 	struct prop_datum *prop;
@@ -3176,7 +3176,7 @@ void actor_perception_forget_recent_damage(
 }
 
 void actor_perception_retreat_successful(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct prop_iterator iterator;
 	struct prop_datum *prop;
@@ -3196,8 +3196,8 @@ void actor_perception_retreat_successful(
 }
 
 boolean actor_compute_prop_unopposable(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_perception_actor_view *actor =
 		(struct actor_perception_actor_view *)actor_get(actor_index);
@@ -3251,8 +3251,8 @@ boolean actor_compute_prop_unopposable(
 }
 
 void actor_perception_find_prop_pathfinding_location(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_perception_prop_view *prop =
 		(struct actor_perception_prop_view *)prop_get(prop_index);
@@ -3285,8 +3285,8 @@ void actor_perception_find_prop_pathfinding_location(
 }
 
 void actor_perception_tried_to_uncover(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	if (prop_index != NONE)
 	{
@@ -3305,8 +3305,8 @@ void actor_perception_tried_to_uncover(
 }
 
 void actor_perception_tried_to_search(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	if (prop_index != NONE)
 	{
@@ -3325,8 +3325,8 @@ void actor_perception_tried_to_search(
 }
 
 void actor_perception_abandoned_search(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	if (prop_index == NONE)
 	{
@@ -3359,7 +3359,7 @@ void actor_perception_abandoned_search(
 }
 
 void actor_emotion_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -3724,8 +3724,8 @@ void actor_emotion_update(
 
 
 void actor_perception_unreachable(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	boolean unreachable)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3753,8 +3753,8 @@ void actor_perception_unreachable(
 }
 
 boolean actor_perception_become_acknowledged(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	boolean *expected_acknowledgement_out)
 {
 	struct prop_datum *prop = prop_get(prop_index);
@@ -3810,8 +3810,8 @@ boolean actor_perception_become_acknowledged(
 }
 
 void prop_status_refresh(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	struct actor_position_data *position)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3826,7 +3826,7 @@ void prop_status_refresh(
 				encounter_get(actor->meta.encounter_index);
 		struct prop_datum *prop = prop_get(prop_index);
 		struct unit_datum *unit = unit_get(prop->unit_index);
-		long game_time = game_time_get();
+		int32_t game_time = game_time_get();
 		boolean blind =
 			(encounter != NULL && encounter->blind) ||
 			actor->state.mode == _actor_mode_asleep;
@@ -3865,7 +3865,7 @@ void prop_status_refresh(
 
 					if (DATUM_INDEX_TO_ABSOLUTE_INDEX(prop_actor->meta.encounter_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->external_orders.desired_target_ai_index))
 					{
-						switch ((unsigned long)actor->external_orders.desired_target_ai_index >> 30)
+						switch ((uint32_t)actor->external_orders.desired_target_ai_index >> 30)
 						{
 						case _ai_reference_type_encounter:
 							prop->preferred_target = TRUE;
@@ -3878,7 +3878,7 @@ void prop_status_refresh(
 						 * platoon references with meta.platoon_index and squad references with
 						 * meta.squad_index. */
 						case _ai_reference_type_squad:
-							if ((short)(((unsigned long)actor->external_orders.desired_target_ai_index >> 16) & UNSIGNED_CHAR_MAX) ==
+							if ((short)(((uint32_t)actor->external_orders.desired_target_ai_index >> 16) & UNSIGNED_CHAR_MAX) ==
 								prop_actor->meta.platoon_index)
 							{
 								prop->preferred_target = TRUE;
@@ -3886,7 +3886,7 @@ void prop_status_refresh(
 							break;
 
 						case _ai_reference_type_platoon:
-							if ((short)(((unsigned long)actor->external_orders.desired_target_ai_index >> 16) & UNSIGNED_CHAR_MAX) ==
+							if ((short)(((uint32_t)actor->external_orders.desired_target_ai_index >> 16) & UNSIGNED_CHAR_MAX) ==
 								prop_actor->meta.squad_index)
 							{
 								prop->preferred_target = TRUE;
@@ -4077,7 +4077,7 @@ void prop_status_refresh(
 			boolean noticed = FALSE;
 			boolean dead;
 			boolean really_dead;
-			long unit_actor_index;
+			int32_t unit_actor_index;
 			boolean swarm;
 			boolean noncombat;
 			boolean in_combat;
@@ -4291,7 +4291,7 @@ void prop_status_refresh(
 				}
 				else
 				{
-					long sound_unit_index =
+					int32_t sound_unit_index =
 						prop->vehicle_index != NONE ?
 							prop->vehicle_index :
 							prop->unit_index;
@@ -4431,8 +4431,8 @@ void prop_status_refresh(
 }
 
 boolean actor_expected_acknowledgement(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_perception_actor_view *actor =
 		(struct actor_perception_actor_view *)actor_get(actor_index);
@@ -4494,9 +4494,9 @@ boolean actor_expected_acknowledgement(
 }
 
 void actor_perception_find_sense_position(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *position,
-	long unused,
+	int32_t unused,
 	struct actor_position_data *sense_position)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -4506,7 +4506,7 @@ void actor_perception_find_sense_position(
 		struct swarm_datum *swarm =
 			swarm_get(actor->meta.swarm_cache_index);
 		real best_distance_squared = FLT_MAX;
-		long best_unit_index = NONE;
+		int32_t best_unit_index = NONE;
 		short unit_index;
 
 #line 1637 "c:\\halo\\SOURCE\\ai\\actor_perception.c"
@@ -4554,15 +4554,15 @@ void actor_perception_find_sense_position(
 	return;
 }
 
-static long actor_perception_unit_from_swarm(
-	long swarm_actor_index,
-	long actor_index,
-	long existing_unit_index,
+static int32_t actor_perception_unit_from_swarm(
+	int32_t swarm_actor_index,
+	int32_t actor_index,
+	int32_t existing_unit_index,
 	boolean mark,
 	struct actor_position_data const *position)
 {
 	struct actor_datum *swarm_actor = actor_get(swarm_actor_index);
-	long best_unit_index = NONE;
+	int32_t best_unit_index = NONE;
 
 #line 1677 "c:\\halo\\SOURCE\\ai\\actor_perception.c"
 	assert(swarm_actor->meta.swarm);
@@ -4607,7 +4607,7 @@ static long actor_perception_unit_from_swarm(
 	}
 	else
 	{
-		long unit_index = swarm_actor->meta.swarm_unit_index;
+		int32_t unit_index = swarm_actor->meta.swarm_unit_index;
 		real best_distance_squared = FLT_MAX;
 
 		while (unit_index != NONE)
@@ -4651,8 +4651,8 @@ static long actor_perception_unit_from_swarm(
 }
 
 void prop_position_refresh(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	struct actor_position_data *position,
 	boolean refresh_position,
 	boolean refresh_vehicle)
@@ -4661,7 +4661,7 @@ void prop_position_refresh(
 
 	if (actor->meta.active)
 	{
-		long current_prop_index = prop_index;
+		int32_t current_prop_index = prop_index;
 		struct prop_datum *prop = prop_get(current_prop_index);
 		struct unit_datum *unit = unit_get(prop->unit_index);
 
@@ -4709,11 +4709,11 @@ void prop_position_refresh(
 			prop->actor_index != NONE &&
 			refresh_vehicle)
 		{
-			long current_time = game_time_get();
+			int32_t current_time = game_time_get();
 
 			if (prop->swarm_unit_selected_time + 90 <= current_time)
 			{
-				long new_unit_index;
+				int32_t new_unit_index;
 
 				prop->swarm_unit_selected_time = current_time;
 				new_unit_index =
@@ -4790,7 +4790,7 @@ void prop_position_refresh(
 
 		prop->child_units_attached = 0;
 		{
-			long child_object_index = unit->object.first_child_object_index;
+			int32_t child_object_index = unit->object.first_child_object_index;
 
 			while (child_object_index != NONE)
 			{
@@ -4827,8 +4827,8 @@ update_actor_to_prop:
 }
 
 static boolean actor_perception_assess_vehicle_danger(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	boolean mark,
 	struct actor_position_data const *position)
 {
@@ -4923,7 +4923,7 @@ static boolean actor_perception_assess_vehicle_danger(
 }
 
 static void actor_perception_refresh_danger_zone(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct object_datum *object;
@@ -4998,7 +4998,7 @@ static void actor_perception_refresh_danger_zone(
 			if (!perceived)
 			{
 				struct unit_datum *vehicle = (struct unit_datum *)object;
-				long prop_index;
+				int32_t prop_index;
 
 				if (vehicle->unit.driver_object_index != NONE &&
 					(prop_index = prop_get_active_by_unit_index(
@@ -5030,7 +5030,7 @@ static void actor_perception_refresh_danger_zone(
 					}
 					else
 					{
-						long ultimate_parent_index =
+						int32_t ultimate_parent_index =
 							object_get_ultimate_parent(
 								actor->danger_zone.object_index);
 
@@ -5173,7 +5173,7 @@ static void actor_perception_refresh_danger_zone(
 			perceived = actor->danger_zone.currently_perceived;
 			if (!perceived)
 			{
-				long prop_index =
+				int32_t prop_index =
 					prop_get_active_by_unit_index(
 						actor_index,
 						actor->danger_zone.object_index);
@@ -5225,8 +5225,8 @@ static void actor_perception_refresh_danger_zone(
 
 
 static void actor_perception_refresh_test_object(
-	long actor_index,
-	long object_index,
+	int32_t actor_index,
+	int32_t object_index,
 	struct actor_perception_refresh_list *enemy_list,
 	struct actor_perception_refresh_list *friend_list)
 {
@@ -5256,9 +5256,9 @@ static void actor_perception_refresh_test_object(
 				real_point3d origin;
 				real distance_squared;
 				real suicide_radius;
-				long unit_index = object_index;
-				long unit_actor_index;
-				long prop_index;
+				int32_t unit_index = object_index;
+				int32_t unit_actor_index;
+				int32_t prop_index;
 				short dead_ticks;
 				boolean player;
 				boolean enemy;
@@ -5443,7 +5443,7 @@ static void actor_perception_refresh_test_object(
 									actor->danger_zone
 										.current_distance_from_actor)))
 					{
-						long owner_unit_index;
+						int32_t owner_unit_index;
 						struct object_datum *owner_object = NULL;
 
 						csmemset(
@@ -5518,15 +5518,15 @@ object_done:
 }
 
 boolean actor_perception_create_orphan_from_friend(
-	long actor_index,
-	long unit_index,
-	long source_actor_index,
-	long friend_prop_index)
+	int32_t actor_index,
+	int32_t unit_index,
+	int32_t source_actor_index,
+	int32_t friend_prop_index)
 {
 	struct actor_orphan_prop_view *current_prop;
 	struct actor_position_data position;
-	long current_prop_index;
-	long current_orphan_index;
+	int32_t current_prop_index;
+	int32_t current_orphan_index;
 	boolean result;
 
 	HALO2({ extern boolean h2_ai_spec_no_friend_knowledge(long actor_index, long source_actor_index); if (h2_ai_spec_no_friend_knowledge(actor_index, source_actor_index)) return FALSE; })
@@ -5711,12 +5711,12 @@ done:
 
 
 static void actor_perception_refresh(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 	struct actor_datum *actor = actor_get(actor_index);
-	unsigned long *pvs = NULL;
-	unsigned long swarm_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+	uint32_t *pvs = NULL;
+	uint32_t swarm_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 	struct actor_perception_refresh_list enemies;
 	struct actor_perception_refresh_list friends;
 	struct prop_iterator iterator;
@@ -5742,7 +5742,7 @@ static void actor_perception_refresh(
 
 			if (cluster_index != NONE)
 			{
-				unsigned long *cluster_pvs =
+				uint32_t *cluster_pvs =
 					structure_bsp_get_cluster_pvs(structure_bsp, cluster_index);
 
 				bit_vector_or(
@@ -5833,7 +5833,7 @@ static void actor_perception_refresh(
 					 * swarm unit list (actor+0x24 through the actor_get(actor_index) pointer),
 					 * not the uncached swarm actor's list. A corrected build should start from
 					 * swarm_actor->meta.swarm_unit_index. */
-					long unit_index = actor->meta.swarm_unit_index;
+					int32_t unit_index = actor->meta.swarm_unit_index;
 
 					while (unit_index != NONE)
 					{
@@ -5905,8 +5905,8 @@ static void actor_perception_refresh(
 		{
 			if (BIT_VECTOR_TEST_FLAG(pvs, cluster_index))
 			{
-				long reference_index;
-				long object_index;
+				int32_t reference_index;
+				int32_t object_index;
 
 				for (object_index = cluster_get_first_collideable_object(&reference_index, cluster_index);
 					object_index != NONE;
@@ -5940,7 +5940,7 @@ static void actor_perception_refresh(
 			{
 				if (enemies.entries[entry_index].prop_index == NONE)
 				{
-					long prop_index =
+					int32_t prop_index =
 						prop_new_unacknowledged(
 							actor_index,
 							enemies.entries[entry_index].unit_index,
@@ -6001,7 +6001,7 @@ static void actor_perception_refresh(
 			{
 				if (friends.entries[entry_index].prop_index == NONE)
 				{
-					long prop_index =
+					int32_t prop_index =
 						prop_new_unacknowledged(
 							actor_index,
 							friends.entries[entry_index].unit_index,
@@ -6048,7 +6048,7 @@ static void actor_perception_refresh(
 	return;
 }
 boolean actor_emotion_flee_with_friends(
-	long actor_index,
+	int32_t actor_index,
 	real *desire_to_flee)
 {
 	struct actor_perception_actor_view *actor =
@@ -6105,8 +6105,8 @@ boolean actor_emotion_flee_with_friends(
 }
 
 boolean actor_situation_try_new_target(
-	long actor_index,
-	long new_prop_index)
+	int32_t actor_index,
+	int32_t new_prop_index)
 {
 	struct actor_perception_actor_view *actor =
 		(struct actor_perception_actor_view *)actor_get(actor_index);
@@ -6149,7 +6149,7 @@ boolean actor_situation_try_new_target(
 
 /* ---------- private code */
 
-static long actor_perception_qsort_compare_optional_props(
+static int32_t actor_perception_qsort_compare_optional_props(
 	void const *a,
 	void const *b)
 {
@@ -6166,8 +6166,8 @@ static long actor_perception_qsort_compare_optional_props(
 }
 
 static boolean actor_perception_assess_suicide_danger(
-	long actor_index,
-	long object_index,
+	int32_t actor_index,
+	int32_t object_index,
 	real suicide_radius,
 	real distance,
 	boolean enemy,
@@ -6212,13 +6212,13 @@ static boolean actor_perception_assess_suicide_danger(
 } HALO2(boolean actor_perception_h2_prop_timer( void) { extern boolean h2_ai_running(void); extern boolean h2_ai_loaded; static int on = -1; if (on < 0) on = !(getenv("HALO_H2_PROP_TIMER") && atoi(getenv("HALO_H2_PROP_TIMER")) == 0); return on && h2_ai_loaded; })
 
 void actor_perception_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
 	short highest_prop_timer = 1;
 	boolean prop_serviced = FALSE;
-	long interesting_orphan_index = NONE;
+	int32_t interesting_orphan_index = NONE;
 	real nearest_orphan_distance = REAL_MAX;
 	struct prop_iterator iterator;
 	struct prop_datum *prop;
@@ -6675,7 +6675,7 @@ void actor_perception_update(
 						(real_point2d const *)&prop->last_perceived_body_position,
 						(real_point2d const *)&prop->body_position) > 1.0f)
 				{
-					long orphan_prop_index = NONE;
+					int32_t orphan_prop_index = NONE;
 
 					if (actor_perception_desire_prop(
 							actor_index,

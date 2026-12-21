@@ -12,6 +12,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef STUBBS_CAMPAIGN_H
 #define STUBBS_CAMPAIGN_H
+#include <stdint.h>
 
 /* (HALO_CONSOLE_NO_STUBBS: which build has Stubbs mode, read here so
 every unit sees the same side of the switch) */
@@ -57,7 +58,7 @@ boolean stubbs_campaign_map_completed(short difficulty);
 profile's finished difficulties of a level (a flag each), and whether the
 level may be picked (finished, the one after the last finished, or the
 first) */
-unsigned long stubbs_campaign_level_flags(short local_player_index, short level);
+uint32_t stubbs_campaign_level_flags(short local_player_index, short level);
 boolean stubbs_campaign_level_available(short local_player_index, short level);
 
 /* a level won (main.c's main_won_map_private): the level is kept as
@@ -76,7 +77,7 @@ boolean stubbs_campaign_event_function(struct widget_instance *widget, struct ev
 halo_console_features.h, and may not build this part's file: each hook
 is an empty one here) */
 static __inline void stubbs_campaign_initialize(void) { }
-static __inline unsigned long stubbs_campaign_level_flags(short local_player_index, short level)
+static __inline uint32_t stubbs_campaign_level_flags(short local_player_index, short level)
 { (void)local_player_index; (void)level; return 0; }
 static __inline boolean stubbs_campaign_level_available(short local_player_index, short level)
 { (void)local_player_index; (void)level; return FALSE; }

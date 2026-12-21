@@ -59,7 +59,7 @@ typedef void (*stub_game_engine_callback)(void);
 struct stub_game_engine
 {
 	char const *name;
-	long type;
+	int32_t type;
 	stub_game_engine_callback callbacks[NUMBER_OF_STUB_GAME_ENGINE_CALLBACKS];
 };
 #ifndef HALO_64BIT

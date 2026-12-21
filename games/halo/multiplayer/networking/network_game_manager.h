@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __NETWORK_GAME_MANAGER_H
 #define __NETWORK_GAME_MANAGER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -32,7 +33,7 @@ struct network_machine
 
 struct network_game_map
 {
-	long version;
+	int32_t version;
 	char name[0x80];
 };
 
@@ -84,8 +85,8 @@ struct network_game
 	short player_count;
 	struct network_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short __unknown426;
-	unsigned long random_seed;
-	long number_of_games_played;
+	uint32_t random_seed;
+	int32_t number_of_games_played;
 	/* port: the gametype's PC options (game_engine.h) */
 	struct game_variant_options variant_options;
 	struct network_game_local_data local_data;

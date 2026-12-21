@@ -29,7 +29,7 @@ enum
 
 struct transport_endpoint
 {
-	long socket;
+	int32_t socket;
 	char flags;
 	char type;
 	short error;
@@ -44,33 +44,33 @@ typedef struct connect_process_input *transport_connect_process_ref;
 /* ---------- prototypes/TRANSPORT_ENDPOINT_WINSOCK.C, TRANSPORT_ENDPOINT_SET_WINSOCK.C */
 
 struct transport_endpoint *create_transport_endpoint(
-	long type);
+	int32_t type);
 struct transport_endpoint_set *create_endpoint_set(
 	short maximum_endpoints);
-long read_endpoint(
+int32_t read_endpoint(
 	struct transport_endpoint *endpoint,
 	void *buffer,
-	long size);
-long read_from_endpoint(
+	int32_t size);
+int32_t read_from_endpoint(
 	struct transport_endpoint *endpoint,
 	void *buffer,
-	long size,
+	int32_t size,
 	struct transport_address *source_address);
-long write_endpoint(
+int32_t write_endpoint(
 	struct transport_endpoint *endpoint,
 	void const *buffer,
-	long size);
-long write_to_endpoint(
+	int32_t size);
+int32_t write_to_endpoint(
 	struct transport_endpoint *endpoint,
 	void const *buffer,
-	long length,
+	int32_t length,
 	struct transport_address const *destination_address);
 boolean endpoint_readable(
 	struct transport_endpoint *endpoint,
 	word timeout);
-long endpoint_connected(
+int32_t endpoint_connected(
 	struct transport_endpoint const *endpoint);
-long endpoint_listening(
+int32_t endpoint_listening(
 	struct transport_endpoint const *endpoint);
 boolean endpoint_blocking(
 	struct transport_endpoint const *endpoint);
@@ -88,7 +88,7 @@ void cancel_connect_process(
 	transport_connect_process_ref input);
 short set_endpoint_blocking(
 	struct transport_endpoint *endpoint,
-	long blocking);
+	int32_t blocking);
 /* port: before its bind, the endpoint does not share its port with another
 socket of the computer (a bind to one in use fails, _transport_error_bind_endpoint) */
 void set_endpoint_exclusive(
@@ -115,7 +115,7 @@ void rewind_endpoint_set(
 	struct transport_endpoint_set *set);
 struct transport_endpoint *get_next_endpoint_from_set(
 	struct transport_endpoint_set *set);
-long count_endpoints_in_set(
+int32_t count_endpoints_in_set(
 	struct transport_endpoint_set *set);
 short add_endpoint_to_set(
 	struct transport_endpoint *endpoint,
@@ -128,6 +128,6 @@ short delete_endpoint_set(
 void delete_transport_endpoint(
 	struct transport_endpoint *endpoint);
 char const *winsock_error_to_string(
-	long error);
+	int32_t error);
 
 #endif // __TRANSPORT_ENDPOINT_H

@@ -32,16 +32,16 @@ its, and are parked with it. */
 #ifdef HALO_MCC_PAUSE_MENUS
 #define MCC_PAUSE_MAX_ART 64
 struct mcc_pause_instance {
-    long group, parents[2], handle;
+    int32_t group, parents[2], handle;
     char *name;
     void *data;
-    unsigned long unused[2];
+    uint32_t unused[2];
 };
 typedef char mcc_pause_instance_size[sizeof(struct mcc_pause_instance)==32?1:-1];
 struct mcc_pause_art {
     short width, height;
     enum mcc_pause_art_kind kind;
-    long handle, asset;
+    int32_t handle, asset;
     boolean borrowed;
     char name[64];
     struct bitmap_group group;
@@ -50,20 +50,20 @@ struct mcc_pause_art {
 };
 static struct {
     struct mcc_pause_instance *original, *table;
-    long original_count, art_count;
+    int32_t original_count, art_count;
     struct mcc_pause_art art[MCC_PAUSE_MAX_ART];
     boolean failed;
 } pause_runtime;
 
-void *cache_files_tag_instances(long *count);
-void cache_files_set_tag_instances(void *instances, long count);
+void *cache_files_tag_instances(int32_t *count);
+void cache_files_set_tag_instances(void *instances, int32_t count);
 char const *config_string(char const *name);
 void platform_log(char const *format, ...);
-void xgpu_mcc_texture_unbind(unsigned long const *resource);
-long hud_hires_asset_count(void);
-char const *hud_hires_asset_tag(long asset);
-void hud_hires_register_placeholder(long asset, unsigned long const *texture);
-boolean pc_menu_tag(long tag);
+void xgpu_mcc_texture_unbind(uint32_t const *resource);
+int32_t hud_hires_asset_count(void);
+char const *hud_hires_asset_tag(int32_t asset);
+void hud_hires_register_placeholder(int32_t asset, uint32_t const *texture);
+boolean pc_menu_tag(int32_t tag);
 int config_boolean(char const *name);
 
 /* The native menu loader owns these redraw textures until after MCC pause
@@ -74,7 +74,7 @@ static boolean mcc_pause_borrow_art(struct mcc_pause_art *art)
     static char const *names[] = {"pc\\pause\\pausebox_left", "pc\\pause\\pausebox_center", "pc\\pause\\pausebox_right",
         "pc\\pause\\objectives_left", "pc\\pause\\objectives_center", "pc\\pause\\objectives_right"};
     char const *name;
-    long tag, frame = 0, count = 1;
+    int32_t tag, frame = 0, count = 1;
     struct bitmap_group const *group;
     if (art->kind == MCC_PAUSE_ART_ALERT) name = "pc\\bitmaps\\alert_bkd";
     else if (art->kind >= MCC_PAUSE_ART_FOOTER_LEFT && art->kind <= MCC_PAUSE_ART_OBJECTIVES_RIGHT) {
@@ -105,7 +105,7 @@ static short mcc_pause_power_two(short value)
  * padding permits the native widget renderer's ordinary texel clipping. */
 static boolean mcc_pause_inside(short x, short y, short w, short h, short inset)
 {
-    long dx,dy,r=7-inset;
+    int32_t dx,dy,r=7-inset;
     if(x<inset || y<inset || x>=w-inset || y>=h-inset) return FALSE;
     if(r<=0) return TRUE;
     dx=x<7 ? 7-x : x>=w-7 ? x-(w-8) : 0;
@@ -115,13 +115,13 @@ static boolean mcc_pause_inside(short x, short y, short w, short h, short inset)
 
 /* Antialias the stock two-unit outline at the logical resolution. The
  * Xbox highlight has a dark translucent fill and a ten-unit corner radius. */
-static unsigned long mcc_pause_highlight_pixel(short x, short y, short width, short height)
+static uint32_t mcc_pause_highlight_pixel(short x, short y, short width, short height)
 {
-    long sx, sy, alpha = 0, red = 0, green = 0, blue = 0;
+    int32_t sx, sy, alpha = 0, red = 0, green = 0, blue = 0;
     for (sy = 0; sy < 8; sy++) for (sx = 0; sx < 8; sx++) {
-        long px = x * 16 + sx * 2 + 1, py = y * 16 + sy * 2 + 1;
-        long dx = px < 160 ? 160 - px : px > width * 16 - 160 ? px - (width * 16 - 160) : 0;
-        long dy = py < 160 ? 160 - py : py > height * 16 - 160 ? py - (height * 16 - 160) : 0;
+        int32_t px = x * 16 + sx * 2 + 1, py = y * 16 + sy * 2 + 1;
+        int32_t dx = px < 160 ? 160 - px : px > width * 16 - 160 ? px - (width * 16 - 160) : 0;
+        int32_t dy = py < 160 ? 160 - py : py > height * 16 - 160 ? py - (height * 16 - 160) : 0;
         boolean inside = dx * dx + dy * dy <= 160 * 160;
         boolean fill = px >= 32 && py >= 32 && px < (width - 2) * 16 && py < (height - 2) * 16 &&
             dx * dx + dy * dy <= 128 * 128;
@@ -131,14 +131,14 @@ static unsigned long mcc_pause_highlight_pixel(short x, short y, short width, sh
         green += fill ? 13 * 187 : 149 * 255;
         blue += fill ? 32 * 187 : 255 * 255;
     }
-    return alpha ? ((unsigned long)(alpha / 64) << 24) | ((red / alpha) << 16) |
+    return alpha ? ((uint32_t)(alpha / 64) << 24) | ((red / alpha) << 16) |
         ((green / alpha) << 8) | (blue / alpha) : 0;
 }
 
-static long mcc_pause_art_add(short width, short height, enum mcc_pause_art_kind kind)
+static int32_t mcc_pause_art_add(short width, short height, enum mcc_pause_art_kind kind)
 {
     struct mcc_pause_art *art;
-    long i;
+    int32_t i;
     if(width<=0 || height<=0 || width>1024 || height>512) goto failed;
     for(i=0;i<pause_runtime.art_count;i++) {
         art=&pause_runtime.art[i];
@@ -165,7 +165,7 @@ static long mcc_pause_art_add(short width, short height, enum mcc_pause_art_kind
     }
     for(i=0;i<art->sequence.bitmap_count;i++) {
         struct bitmap_data *bitmap=&art->frames[i];
-        unsigned long *pixels;
+        uint32_t *pixels;
         short x,y;
         bitmap->signature='bitm';bitmap->width=kind==MCC_PAUSE_ART_DIM?4:mcc_pause_power_two(width);
         bitmap->height=kind==MCC_PAUSE_ART_DIM?4:mcc_pause_power_two(height);bitmap->depth=1;
@@ -178,7 +178,7 @@ static long mcc_pause_art_add(short width, short height, enum mcc_pause_art_kind
         memset(bitmap->base_address,0,bitmap->pixels_size);
         pixels=bitmap->base_address;
         for(y=0;y<(kind==MCC_PAUSE_ART_DIM?4:height);y++) for(x=0;x<(kind==MCC_PAUSE_ART_DIM?4:width);x++) {
-            unsigned long color=0;
+            uint32_t color=0;
             if(kind==MCC_PAUSE_ART_DIM) color=0x80000000UL;
             else if((kind==MCC_PAUSE_ART_PANEL || kind==MCC_PAUSE_ART_FOOTER_PANEL ||
                 kind==MCC_PAUSE_ART_OBJECTIVES_PANEL || kind==MCC_PAUSE_ART_CAMPAIGN_PANEL) && mcc_pause_inside(x,y,width,height,0))
@@ -188,9 +188,9 @@ static long mcc_pause_art_add(short width, short height, enum mcc_pause_art_kind
              * Scale only the body, leaving its header, footer and outline intact. */
             if(color==0xC00A2649UL && (kind==MCC_PAUSE_ART_FOOTER_PANEL ||
                 kind==MCC_PAUSE_ART_OBJECTIVES_PANEL || kind==MCC_PAUSE_ART_CAMPAIGN_PANEL)) {
-                long top=kind==MCC_PAUSE_ART_OBJECTIVES_PANEL?29:2;
-                long bottom=kind==MCC_PAUSE_ART_FOOTER_PANEL?height-28:height-2;
-                long span=bottom-top, position=y-top;
+                int32_t top=kind==MCC_PAUSE_ART_OBJECTIVES_PANEL?29:2;
+                int32_t bottom=kind==MCC_PAUSE_ART_FOOTER_PANEL?height-28:height-2;
+                int32_t span=bottom-top, position=y-top;
                 if(span>0) {
                     if(position<0) position=0;
                     if(position>span) position=span;
@@ -222,7 +222,7 @@ failed:
 
 void mcc_pause_runtime_unload(void)
 {
-    long i,j;
+    int32_t i,j;
     extern void mcc_ui_settings_close(short);
     mcc_ui_settings_close(NONE);
     if(pause_runtime.table) {
@@ -249,7 +249,7 @@ void mcc_pause_runtime_unload(void)
 boolean mcc_pause_runtime_load(void)
 {
     struct mcc_pause_assets assets;
-    long i,total,font,small;
+    int32_t i,total,font,small;
     if(!mcc_cache_tags_loaded()) return FALSE;
     if(pause_runtime.table) return TRUE;
     pause_runtime.original=cache_files_tag_instances(&pause_runtime.original_count);
@@ -283,7 +283,7 @@ boolean mcc_pause_runtime_load(void)
     memcpy(pause_runtime.table,pause_runtime.original,pause_runtime.original_count*sizeof(*pause_runtime.table));
     for(i=pause_runtime.original_count;i<total;i++) {
         struct mcc_pause_instance *entry=&pause_runtime.table[i];
-        long ordinal=i-pause_runtime.original_count;
+        int32_t ordinal=i-pause_runtime.original_count;
         memset(entry,0,sizeof(*entry));
         entry->parents[0]=entry->parents[1]=NONE;
         if(ordinal<pause_runtime.art_count) {
@@ -296,7 +296,7 @@ boolean mcc_pause_runtime_load(void)
         }
     }
     cache_files_set_tag_instances(pause_runtime.table,total);
-    platform_log("mcc: native pause menus added (%ld widgets/strings, %ld art groups)",mcc_pause_tag_count(),pause_runtime.art_count);
+    platform_log("mcc: native pause menus added (%d widgets/strings, %d art groups)",mcc_pause_tag_count(),pause_runtime.art_count);
     return TRUE;
 failed:
     platform_log("mcc: native pause menus could not be built");
@@ -306,7 +306,7 @@ failed:
 
 boolean mcc_pause_runtime_active(void) {return mcc_cache_tags_loaded();}
 
-long mcc_pause_runtime_screen(short local_count, boolean first_player)
+int32_t mcc_pause_runtime_screen(short local_count, boolean first_player)
 {
     boolean network,host,teams=FALSE;
     if(!mcc_cache_tags_loaded() || !pause_runtime.table || !global_scenario) return NONE;
@@ -331,7 +331,7 @@ boolean mcc_pause_runtime_active(void)
     return FALSE;
 }
 
-long mcc_pause_runtime_screen(short local_count, boolean first_player)
+int32_t mcc_pause_runtime_screen(short local_count, boolean first_player)
 {
     (void)local_count; (void)first_player;
     return NONE;

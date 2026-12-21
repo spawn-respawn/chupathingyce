@@ -40,8 +40,8 @@ enum
 
 struct new_particle_data
 {
-	long definition_index;
-	long object_index;
+	int32_t definition_index;
+	int32_t object_index;
 	short node_index;
 	short local_player_index;
 	boolean attached_to_local_player;
@@ -61,12 +61,12 @@ struct particle_datum
 {
 	struct datum_header header;
 	word flags;
-	long definition_index;
-	long object_index;
+	int32_t definition_index;
+	int32_t object_index;
 	short node_index;
 	byte state;
 	byte local_player_index;
-	long last_rendered_frame_index;
+	int32_t last_rendered_frame_index;
 	real age;
 	real lifespan;
 	real frame_time;
@@ -85,11 +85,11 @@ struct particle_datum
 
 struct particle_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct tag_reference bitmap;
 	struct tag_reference physics;
 	struct tag_reference collision_material_effects;
-	long reserved34;
+	int32_t reserved34;
 	real life_span_lower_bound;
 	real life_span_upper_bound;
 	real fade_in_time;
@@ -97,21 +97,21 @@ struct particle_definition
 	struct tag_reference collision_effect;
 	struct tag_reference effect;
 	real minimum_pixels;
-	long reserved6C[2];
+	int32_t reserved6C[2];
 	real radius_lower_bound;
 	real radius_upper_bound;
-	long reserved7C;
+	int32_t reserved7C;
 	real frames_per_second_lower_bound;
 	real frames_per_second_upper_bound;
 	real frames_per_second_contact_deterioration;
 	real lod_falloff;
 	real lod_cutoff;
-	long reserved94;
+	int32_t reserved94;
 	short first_sequence_index;
 	short initial_sequence_count;
 	short looping_sequence_count;
 	short final_sequence_count;
-	long reservedA0[2];
+	int32_t reservedA0[2];
 	real runtime_oo_width;
 	short sprite_orientation;
 	word padAE;
@@ -167,15 +167,15 @@ void particles_dispose_from_old_map(
 void particles_dispose(
 	void);
 void particle_delete(
-	long particle_index);
+	int32_t particle_index);
 void particles_stop_on_first_person_weapon(
 	short local_player_index);
 real particle_get_radius(
-	long particle_index);
+	int32_t particle_index);
 /* port: where a particle not attached to an object is drawn this frame
 (particles.c: it moves once a tick, and is drawn between its ticks) */
 void particle_render_position(
-	long particle_index,
+	int32_t particle_index,
 	real_point3d *position);
 boolean valid_real_argb_color(
 	real_argb_color const *color);

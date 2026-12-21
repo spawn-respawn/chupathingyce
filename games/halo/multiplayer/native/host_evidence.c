@@ -11,7 +11,7 @@ The host's refusals of each client machine, counted (host_evidence.h).
 
 /* ---------- globals */
 
-static unsigned long host_evidence_counts[HOST_EVIDENCE_MACHINES][NUMBER_OF_HOST_EVIDENCE_KINDS];
+static uint32_t host_evidence_counts[HOST_EVIDENCE_MACHINES][NUMBER_OF_HOST_EVIDENCE_KINDS];
 
 static char const *const host_evidence_kind_names[NUMBER_OF_HOST_EVIDENCE_KINDS] =
 {
@@ -27,7 +27,7 @@ static char const *const host_evidence_kind_names[NUMBER_OF_HOST_EVIDENCE_KINDS]
 /* ---------- private code */
 
 static int machine_valid(
-	long machine_index)
+	int32_t machine_index)
 {
 	return machine_index >= 0 && machine_index < HOST_EVIDENCE_MACHINES;
 }
@@ -35,10 +35,10 @@ static int machine_valid(
 /* ---------- public code */
 
 void host_evidence_note(
-	long machine_index,
+	int32_t machine_index,
 	enum host_evidence_kind kind)
 {
-	unsigned long *count;
+	uint32_t *count;
 
 	if (!machine_valid(machine_index) || (int)kind < 0 || kind >= NUMBER_OF_HOST_EVIDENCE_KINDS)
 		return;
@@ -48,7 +48,7 @@ void host_evidence_note(
 }
 
 void host_evidence_reset_machine(
-	long machine_index)
+	int32_t machine_index)
 {
 	if (machine_valid(machine_index))
 		memset(host_evidence_counts[machine_index], 0, sizeof(host_evidence_counts[machine_index]));
@@ -60,8 +60,8 @@ void host_evidence_reset(
 	memset(host_evidence_counts, 0, sizeof(host_evidence_counts));
 }
 
-unsigned long host_evidence_count(
-	long machine_index,
+uint32_t host_evidence_count(
+	int32_t machine_index,
 	enum host_evidence_kind kind)
 {
 	if (!machine_valid(machine_index) || (int)kind < 0 || kind >= NUMBER_OF_HOST_EVIDENCE_KINDS)
@@ -69,10 +69,10 @@ unsigned long host_evidence_count(
 	return host_evidence_counts[machine_index][kind];
 }
 
-unsigned long host_evidence_total(
-	long machine_index)
+uint32_t host_evidence_total(
+	int32_t machine_index)
 {
-	unsigned long total = 0;
+	uint32_t total = 0;
 	int kind;
 
 	if (!machine_valid(machine_index))

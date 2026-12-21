@@ -41,8 +41,8 @@ skull off, then the ones game.mcc_skulls names on, as MCC's menu would. */
 void mcc_skulls_begin(void);
 void mcc_skulls_dispose(void);
 /* The checkpoint and network state (mcc_campaign_snapshot/restore). */
-unsigned long mcc_skulls_snapshot(void);
-void mcc_skulls_restore(unsigned long mask);
+uint32_t mcc_skulls_snapshot(void);
+void mcc_skulls_restore(uint32_t mask);
 
 /* TRUE while an MCC map is loaded and the skull is on. */
 boolean mcc_skull_active(short skull);
@@ -65,15 +65,15 @@ short mcc_skulls_actor_grenades(short team_index, short count);
 boolean mcc_skulls_actor_cloaked(short team_index);
 /* Famine: halves the ammunition of an AI unit's weapons as it dies, before
 they drop (unit_died). */
-void mcc_skulls_unit_dropping_weapons(long unit_index);
+void mcc_skulls_unit_dropping_weapons(int32_t unit_index);
 /* Black Eye: a player's melee hit on a living enemy unit recharges the
 player's shields (object_cause_damage); and whether the player's unit may
 recharge its shields on its own at all (objects_update_shields' caller). */
-void mcc_skulls_melee_hit(long attacker_index, long victim_index);
-boolean mcc_skulls_shields_recharge(long object_index);
+void mcc_skulls_melee_hit(int32_t attacker_index, int32_t victim_index);
+boolean mcc_skulls_shields_recharge(int32_t object_index);
 /* Recession: how many rounds (or how much battery) one of a player's shots
 costs instead of one (weapons.c). */
-short mcc_skulls_rounds_per_shot(long weapon_index, short rounds);
+short mcc_skulls_rounds_per_shot(int32_t weapon_index, short rounds);
 /* Iron: TRUE if the dead solo player's level restarts instead of reverting
 to the last checkpoint (main_lost_map_private). */
 boolean mcc_skulls_restart_on_death(void);

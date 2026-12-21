@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __MODEL_ANIMATION_DEFINITIONS_H
 #define __MODEL_ANIMATION_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 
@@ -70,7 +71,7 @@ struct animation
 	short frame_count;
 	short frame_size;
 	short frame_info_type;
-	unsigned long node_list_checksum;
+	uint32_t node_list_checksum;
 	short node_count;
 	short private_loop_frame_index;
 	real weight;
@@ -85,13 +86,13 @@ struct animation
 	short runtime_parent_animation_index;
 	real runtime_normalized_weight;
 	struct tag_data frame_info;
-	unsigned long nodes_with_translation_flags[2];
-	long unused_translation[2];
-	unsigned long nodes_with_rotation_flags[2];
-	long unused_rotation[2];
+	uint32_t nodes_with_translation_flags[2];
+	int32_t unused_translation[2];
+	uint32_t nodes_with_rotation_flags[2];
+	int32_t unused_rotation[2];
 	unsigned int nodes_with_scale_flags[2];
-	long unused_scale[1];
-	long compressed_data_offset;
+	int32_t unused_scale[1];
+	int32_t compressed_data_offset;
 	struct tag_data default_data;
 	struct tag_data data;
 };
@@ -109,7 +110,7 @@ struct animation_graph_object_overlay
 	short function_index;
 	short mode;
 	word pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct animation_aiming_screen_bounds
@@ -138,7 +139,7 @@ struct animation_graph_ik_point
 struct animation_graph_weapon_type
 {
 	char label[TAG_STRING_LENGTH+1];
-	long unused[4];
+	int32_t unused[4];
 	struct tag_block animations;
 };
 
@@ -148,7 +149,7 @@ struct animation_graph_weapon_class
 	char grip_marker_name[TAG_STRING_LENGTH+1];
 	char hand_marker_name[TAG_STRING_LENGTH+1];
 	struct animation_aiming_screen_bounds aiming_screen_bounds;
-	long unused[8];
+	int32_t unused[8];
 	struct tag_block animations;		// animation_graph_animation_index
 	struct tag_block ik_points;			// animation_graph_ik_point
 	struct tag_block weapon_types;		// animation_graph_weapon_type
@@ -158,7 +159,7 @@ struct animation_graph_unit_seat
 {
 	char label[TAG_STRING_LENGTH+1];
 	struct animation_aiming_screen_bounds looking_screen_bounds;
-	long unused[2];
+	int32_t unused[2];
 	struct tag_block animations;		// animation_graph_animation_index
 	struct tag_block ik_points;			// animation_graph_ik_point
 	struct tag_block weapon_classes;	// animation_graph_weapon_class
@@ -243,23 +244,23 @@ void quaternion_compress_6byte(
 	struct compressed_quaternion_6byte *compressed);
 
 short animation_graph_get_animation_by_name(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	char const *animation_name);
 void animation_frame_get_xy_translation(
 	struct animation const *animation,
 	short frame_index,
 	real_vector2d *translation);
 short animation_choose_random_permutation_internal(
-	long render_or_affects_game_state,
-	long animation_graph_index,
+	int32_t render_or_affects_game_state,
+	int32_t animation_graph_index,
 	short animation_index);
 short animation_update_internal(
-	long render_or_affects_game_state,
-	long animation_graph_index,
+	int32_t render_or_affects_game_state,
+	int32_t animation_graph_index,
 	struct animation_state *state,
-	long *sound_index);
+	int32_t *sound_index);
 void animation_graph_node_matrices_from_orientations(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	struct real_matrix4x3 *node_matrices,
 	struct real_orientation const *node_orientations,
 	real_point3d const *origin,

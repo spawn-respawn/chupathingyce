@@ -27,6 +27,7 @@ any thread.
 
 #ifndef MAP_REPO_H
 #define MAP_REPO_H
+#include <stdint.h>
 
 #include "map_index.h"
 
@@ -49,7 +50,7 @@ struct map_repo_transport
 	*status (0 for none) and why in why. The index and the mirror list come
 	this way, as large as they may be (MAP_*_DOCUMENT_SIZE); get has its
 	own limit */
-	int (*get_document)(void *context, const char *url, const char *name, char *buffer, long maximum, long *size,
+	int (*get_document)(void *context, const char *url, const char *name, char *buffer, int32_t maximum, int32_t *size,
 		int *status, char *why, int why_size);
 	/* a GET of url into the file at path (made anew), at most maximum bytes:
 	1 with the bytes received in *received and their SHA-256 in sha256,
@@ -63,9 +64,9 @@ struct map_repo_transport
 	/* the bytes kept as the file name (MAP_REPO_*_FILE, in the save root)
 	read into buffer, at most size: their count, or -1 (NULL: nothing is
 	kept between runs) */
-	long (*load)(void *context, const char *name, char *buffer, long size);
+	int32_t (*load)(void *context, const char *name, char *buffer, int32_t size);
 	/* data (size bytes) kept as the file name, replacing it whole */
-	void (*save)(void *context, const char *name, const char *data, long size);
+	void (*save)(void *context, const char *name, const char *data, int32_t size);
 };
 
 /* what is kept between runs, in the save root: the index and the mirror

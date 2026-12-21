@@ -26,6 +26,7 @@
 
 #ifndef _TIFFIO_
 #define	_TIFFIO_
+#include <stdint.h>
 /*
  * TIFF I/O Library Definitions.
  */
@@ -92,15 +93,15 @@ extern	int TIFFGetFieldDefaulted(TIFF*, int, ...);
 extern	int TIFFVGetFieldDefaulted(TIFF*, int, va_list);
 extern	int TIFFReadDirectory(TIFF*);
 extern	int TIFFScanlineSize(TIFF*);
-extern	unsigned long TIFFStripSize(TIFF*);
-extern	unsigned long TIFFVStripSize(TIFF*, unsigned long);
-extern	unsigned long TIFFTileRowSize(TIFF*);
-extern	unsigned long TIFFTileSize(TIFF*);
-extern	unsigned long TIFFVTileSize(TIFF*, unsigned long);
+extern	uint32_t TIFFStripSize(TIFF*);
+extern	uint32_t TIFFVStripSize(TIFF*, uint32_t);
+extern	uint32_t TIFFTileRowSize(TIFF*);
+extern	uint32_t TIFFTileSize(TIFF*);
+extern	uint32_t TIFFVTileSize(TIFF*, uint32_t);
 extern	int TIFFFileno(TIFF*);
 extern	int TIFFGetMode(TIFF*);
 extern	int TIFFIsTiled(TIFF*);
-extern	long TIFFCurrentRow(TIFF*);
+extern	int32_t TIFFCurrentRow(TIFF*);
 extern	int TIFFCurrentDirectory(TIFF*);
 extern	int TIFFCurrentStrip(TIFF*);
 extern	int TIFFCurrentTile(TIFF*);
@@ -115,10 +116,10 @@ extern	TIFF* TIFFFdOpen(const int, const char*, const char*);
 extern	const char* TIFFFileName(TIFF*);
 extern	void TIFFError(const char*, const char*, ...);
 extern	void TIFFWarning(const char*, const char*, ...);
-extern	void TIFFPrintDirectory(TIFF*, FILE*, long = 0);
+extern	void TIFFPrintDirectory(TIFF*, FILE*, int32_t = 0);
 extern	int TIFFReadScanline(TIFF*, unsigned char*, unsigned, unsigned = 0);
 extern	int TIFFWriteScanline(TIFF*, unsigned char*, unsigned, unsigned = 0);
-extern	int TIFFReadRGBAImage(TIFF*, unsigned long, unsigned long, unsigned long*, int stop = 0);
+extern	int TIFFReadRGBAImage(TIFF*, uint32_t, uint32_t, uint32_t*, int stop = 0);
 #else
 extern	TIFF* TIFFOpen(char*, char*);
 extern	TIFF* TIFFFdOpen(int, char*, char*);
@@ -127,16 +128,16 @@ extern	void TIFFError(char*, char*, ...);
 extern	TIFFErrorHandler TIFFSetErrorHandler(TIFFErrorHandler handler);
 extern	void TIFFWarning(char*, char*, ...);
 extern	TIFFErrorHandler TIFFSetWarningHandler(TIFFErrorHandler handler);
-extern	void TIFFPrintDirectory(TIFF*, FILE*, long);
+extern	void TIFFPrintDirectory(TIFF*, FILE*, int32_t);
 extern	int TIFFReadScanline(TIFF*, unsigned char*, unsigned, unsigned);
 extern	int TIFFWriteScanline(TIFF*, unsigned char*, unsigned, unsigned);
-extern	int TIFFReadRGBAImage(TIFF*, unsigned long, unsigned long, unsigned long*, int stop);
+extern	int TIFFReadRGBAImage(TIFF*, uint32_t, uint32_t, uint32_t*, int stop);
 #endif
-extern	unsigned int TIFFComputeTile(TIFF*, unsigned long, unsigned long, unsigned int, unsigned long);
-extern	int TIFFCheckTile(TIFF*, unsigned long, unsigned long, unsigned long, unsigned);
+extern	unsigned int TIFFComputeTile(TIFF*, uint32_t, uint32_t, unsigned int, uint32_t);
+extern	int TIFFCheckTile(TIFF*, uint32_t, uint32_t, uint32_t, unsigned);
 extern	unsigned int TIFFNumberOfTiles(TIFF*);
-extern	int TIFFReadTile(TIFF*, unsigned char*, unsigned long, unsigned long, unsigned long, unsigned);
-extern	unsigned int TIFFComputeStrip(TIFF*, unsigned long, unsigned int);
+extern	int TIFFReadTile(TIFF*, unsigned char*, uint32_t, uint32_t, uint32_t, unsigned);
+extern	unsigned int TIFFComputeStrip(TIFF*, uint32_t, unsigned int);
 extern	unsigned int TIFFNumberOfStrips(TIFF*);
 extern	int TIFFReadEncodedStrip(TIFF*, unsigned, unsigned char*, unsigned);
 extern	int TIFFReadRawStrip(TIFF*, unsigned, unsigned char*, unsigned);
@@ -147,9 +148,9 @@ extern	int TIFFWriteRawStrip(TIFF*, unsigned, unsigned char*, unsigned);
 extern	int TIFFWriteEncodedTile(TIFF*, unsigned, unsigned char*, unsigned);
 extern	int TIFFWriteRawTile(TIFF*, unsigned, unsigned char*, unsigned);
 extern	int TIFFSwabShort(unsigned short *);
-extern	int TIFFSwabLong(unsigned long *);
+extern	int TIFFSwabLong(uint32_t *);
 extern	int TIFFSwabArrayOfShort(unsigned short *, int);
-extern	int TIFFSwabArrayOfLong(unsigned long *, int);
+extern	int TIFFSwabArrayOfLong(uint32_t *, int);
 extern	int TIFFReverseBits(unsigned char *, int);
 #if defined(__cplusplus)
 }
@@ -165,7 +166,7 @@ extern	int TIFFFileno();
 extern	int TIFFGetMode();
 extern	int TIFFIsTiled();
 extern	unsigned int TIFFComputeTile();
-extern	long TIFFCurrentRow();
+extern	int32_t TIFFCurrentRow();
 extern	int TIFFCurrentDirectory();
 extern	int TIFFCurrentStrip();
 extern	int TIFFCurrentTile();
@@ -191,11 +192,11 @@ extern	int TIFFReadEncodedTile();
 extern	int TIFFReadRGBAImage();
 extern	int TIFFReadRawTile();
 extern	int TIFFScanlineSize();
-extern	unsigned long TIFFStripSize();
-extern	unsigned long TIFFVStripSize();
-extern	unsigned long TIFFTileRowSize();
-extern	unsigned long TIFFTileSize();
-extern	unsigned long TIFFVTileSize();
+extern	uint32_t TIFFStripSize();
+extern	uint32_t TIFFVStripSize();
+extern	uint32_t TIFFTileRowSize();
+extern	uint32_t TIFFTileSize();
+extern	uint32_t TIFFVTileSize();
 extern	int TIFFSetDirectory();
 extern	int TIFFSetField();
 extern	int TIFFVSetField();

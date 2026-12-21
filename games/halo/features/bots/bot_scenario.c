@@ -33,7 +33,7 @@ no trial uses stay where they spawned, unseen by the subjects.
 #include "navigation/surface_navigation.h"
 
 /* port/linux/src/port_config.c's */
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 int config_boolean(char const *name);
 char const *config_string(char const *name);
 /* port/linux/src/platform.h's */
@@ -223,7 +223,7 @@ struct bot_scenario_setup
 	real goal_x, goal_y;
 	boolean pickup_wanted;
 	real pickup_x, pickup_y;
-	long duration_ticks;
+	int32_t duration_ticks;
 	short camera;
 };
 
@@ -231,32 +231,32 @@ struct bot_scenario_setup
 for what did not happen */
 struct bot_scenario_metrics
 {
-	long first_visible;
-	long first_on_target;
-	long first_fire;
-	long first_hit;
-	long first_shared;
-	long first_retreat;
-	long lost_sight;
-	long reacquired;
-	long unseen_since;
-	long arrived;
-	long died;
-	long killed_target;
-	long visible_ticks;
-	long fire_ticks;
-	long hits;
-	long crouch_ticks;
-	long jumps;
-	long strafe_changes;
-	long leaf_changes;
-	long retreat_ticks;
-	long hidden_updates;
-	long unseen_exact_ticks; /* unseen, yet its idea of the target is where it is */
-	long stalled_ticks;
-	long aim_samples;
-	long kills;
-	long route_ticks;
+	int32_t first_visible;
+	int32_t first_on_target;
+	int32_t first_fire;
+	int32_t first_hit;
+	int32_t first_shared;
+	int32_t first_retreat;
+	int32_t lost_sight;
+	int32_t reacquired;
+	int32_t unseen_since;
+	int32_t arrived;
+	int32_t died;
+	int32_t killed_target;
+	int32_t visible_ticks;
+	int32_t fire_ticks;
+	int32_t hits;
+	int32_t crouch_ticks;
+	int32_t jumps;
+	int32_t strafe_changes;
+	int32_t leaf_changes;
+	int32_t retreat_ticks;
+	int32_t hidden_updates;
+	int32_t unseen_exact_ticks; /* unseen, yet its idea of the target is where it is */
+	int32_t stalled_ticks;
+	int32_t aim_samples;
+	int32_t kills;
+	int32_t route_ticks;
 	real damage_dealt;
 	real damage_taken;
 	real max_retreat_score;
@@ -270,7 +270,7 @@ struct bot_scenario_metrics
 	boolean belief_valid;
 	char const *last_leaf;
 	real last_strafe;
-	long last_target;
+	int32_t last_target;
 	real_point3d last_position;
 	real_point3d last_belief;
 };
@@ -278,18 +278,18 @@ struct bot_scenario_metrics
 /* a bot's state in the trial that is not its decisions' */
 struct bot_scenario_agent
 {
-	long player_index;
-	long unit_index;
+	int32_t player_index;
+	int32_t unit_index;
 	real vitality; /* shields + body after last tick's restore */
 	short step;
 	boolean holding;
-	long hold_start;
-	long seen_since;
+	int32_t hold_start;
+	int32_t seen_since;
 	boolean fired;
 	boolean dead;
 	boolean hurt;
 	real_euler_angles2d aim_error;
-	long aim_error_time;
+	int32_t aim_error_time;
 };
 
 /* ---------- globals */
@@ -379,23 +379,23 @@ static struct
 
 	/* the run */
 	short phase;
-	long phase_time;
+	int32_t phase_time;
 	short scenario_cursor;
 	short skill_cursor;
 	short trial_cursor;
-	long trial_number;
-	long trial_start;
+	int32_t trial_number;
+	int32_t trial_start;
 	uint32_t trial_seed;
 	uint32_t random;
 	struct bot_scenario_setup setup;
 	struct bot_scenario_agent agents[BOT_SCENARIO_BOTS_MAX];
 	struct bot_scenario_metrics metrics[BOT_SCENARIO_BOTS_MAX];
-	long pickup_weapon_index;
+	int32_t pickup_weapon_index;
 	char const *end_reason;
-	long end_tick;
+	int32_t end_tick;
 	double milliseconds_sum;
 	double milliseconds_maximum;
-	long milliseconds_ticks;
+	int32_t milliseconds_ticks;
 	FILE *log;
 	char status[BOT_SCENARIO_LINE_MAX];
 
@@ -429,9 +429,9 @@ static real bot_scenario_random_range(real minimum, real maximum)
 	return minimum + (maximum - minimum) * (real)((double)bot_scenario_next_random() / 4294967296.0);
 }
 
-static long bot_scenario_ticks(real seconds)
+static int32_t bot_scenario_ticks(real seconds)
 {
-	return (long)(seconds * TICKS_PER_SECOND + 0.5f);
+	return (int32_t)(seconds * TICKS_PER_SECOND + 0.5f);
 }
 
 static real bot_scenario_angle_normalize(real angle)
@@ -460,7 +460,7 @@ static boolean bot_scenario_active_trial(void)
 		bot_scenario.phase == _phase_result);
 }
 
-static struct unit_datum *bot_scenario_living_unit(long unit_index)
+static struct unit_datum *bot_scenario_living_unit(int32_t unit_index)
 {
 	struct unit_datum *unit;
 
@@ -473,9 +473,9 @@ static struct unit_datum *bot_scenario_living_unit(long unit_index)
 }
 
 /* the living unit of the bot in the slot, NULL if it has none */
-static struct unit_datum *bot_scenario_slot_unit(short slot, long *unit_index)
+static struct unit_datum *bot_scenario_slot_unit(short slot, int32_t *unit_index)
 {
-	long player_index = bots_scenario_player_index(slot);
+	int32_t player_index = bots_scenario_player_index(slot);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct unit_datum *unit = player ? bot_scenario_living_unit(player->unit_index) : NULL;
 
@@ -484,7 +484,7 @@ static struct unit_datum *bot_scenario_slot_unit(short slot, long *unit_index)
 	return unit;
 }
 
-static short bot_scenario_slot_of_player(long player_index)
+static short bot_scenario_slot_of_player(int32_t player_index)
 {
 	short slot;
 
@@ -498,13 +498,13 @@ static short bot_scenario_slot_of_player(long player_index)
 	return NONE;
 }
 
-static void bot_scenario_chest(long unit_index, real_point3d *point)
+static void bot_scenario_chest(int32_t unit_index, real_point3d *point)
 {
 	unit_get_head_position(unit_index, point);
 	point->z -= 0.12f;
 }
 
-static boolean bot_scenario_line_clear(real_point3d const *from, real_point3d const *to, long ignore_index)
+static boolean bot_scenario_line_clear(real_point3d const *from, real_point3d const *to, int32_t ignore_index)
 {
 	struct collision_result collision;
 	real_vector3d vector;
@@ -544,12 +544,12 @@ static void bot_scenario_log_point(real_point3d const *point)
 	fputc(']', bot_scenario.log);
 }
 
-static void bot_scenario_log_tick(long tick)
+static void bot_scenario_log_tick(int32_t tick)
 {
 	if (tick == NONE)
 		fputs("null", bot_scenario.log);
 	else
-		fprintf(bot_scenario.log, "%ld", tick);
+		fprintf(bot_scenario.log, "%d", tick);
 }
 
 static void bot_scenario_log_open(void)
@@ -582,8 +582,8 @@ static void bot_scenario_log_open(void)
 		fprintf(bot_scenario.log, "{\"type\":\"run\",\"version\":1,\"map\":\"%s\",\"center\":", safe);
 	}
 	bot_scenario_log_point(&bot_scenario.center);
-	fprintf(bot_scenario.log, ",\"seed\":%lu,\"trials\":%d,\"ticks_per_second\":%d,\"skills\":[",
-		(unsigned long)bot_scenario.seed, bot_scenario.trials, TICKS_PER_SECOND);
+	fprintf(bot_scenario.log, ",\"seed\":%u,\"trials\":%d,\"ticks_per_second\":%d,\"skills\":[",
+		(uint32_t)bot_scenario.seed, bot_scenario.trials, TICKS_PER_SECOND);
 	for (index = 0; index < bot_scenario.skill_count; index++)
 		fprintf(bot_scenario.log, "%s\"%s\"", index ? "," : "", bot_scenario_skill_names[bot_scenario.skills[index]]);
 	fputs("],\"scenarios\":[", bot_scenario.log);
@@ -614,9 +614,9 @@ static void bot_scenario_log_close(void)
 
 /* ---------- private code: the settings */
 
-static boolean bot_scenario_token_equal(char const *token, long length, char const *name)
+static boolean bot_scenario_token_equal(char const *token, int32_t length, char const *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < length; index++)
 	{
@@ -641,14 +641,14 @@ static short bot_scenario_parse_list(char const *text, char const *const *names,
 	boolean const *allowed, short *list, short maximum)
 {
 	short count = 0;
-	long position = 0;
+	int32_t position = 0;
 
 	if (!text)
 		return 0;
 	while (text[position] && position < 256 && count < maximum)
 	{
-		long start;
-		long length;
+		int32_t start;
+		int32_t length;
 		short name_index;
 
 		while (text[position] == ',' || text[position] == ' ')
@@ -1008,7 +1008,7 @@ static void bot_scenario_collision_result(real_point3d const *point, real_vector
 	scenario_location_from_point(&result->location, &result->point);
 }
 
-static boolean bot_scenario_test_vector(unsigned long flags, real_point3d const *point,
+static boolean bot_scenario_test_vector(uint32_t flags, real_point3d const *point,
 	real_vector3d const *vector, real radius, struct collision_result *result)
 {
 	real t = result->t;
@@ -1384,7 +1384,7 @@ static short bot_scenario_role_count(short scenario)
 
 static void bot_scenario_hold_action(short slot, struct player_action *action)
 {
-	long unit_index;
+	int32_t unit_index;
 	struct unit_datum *unit = bot_scenario_slot_unit(slot, &unit_index);
 
 	csmemset(action, 0, sizeof(*action));
@@ -1403,11 +1403,11 @@ static void bot_scenario_hold_action(short slot, struct player_action *action)
 
 /* a loose weapon (nobody's, on the map) of a kind the subject does not carry,
 moved to the pickup's place; NONE if there is none (at most 256 examined) */
-static long bot_scenario_place_pickup(struct unit_datum const *subject)
+static int32_t bot_scenario_place_pickup(struct unit_datum const *subject)
 {
 	struct object_iterator iterator;
 	short examined = 0;
-	long best = NONE;
+	int32_t best = NONE;
 
 	object_iterator_new(&iterator, _object_mask_weapon, 0);
 	while (examined++ < 256 && object_iterator_next(&iterator))
@@ -1495,13 +1495,13 @@ static void bot_scenario_log_trial(void)
 
 	if (!bot_scenario.log)
 		return;
-	fprintf(bot_scenario.log, "{\"type\":\"trial\",\"trial\":%ld,\"scenario\":\"%s\",\"name\":\"%s\","
-		"\"skill\":\"%s\",\"variant\":%d,\"variant_name\":\"%s\",\"seed\":%lu,\"tick\":%ld,"
-		"\"duration_ticks\":%ld,\"roles\":[",
+	fprintf(bot_scenario.log, "{\"type\":\"trial\",\"trial\":%d,\"scenario\":\"%s\",\"name\":\"%s\","
+		"\"skill\":\"%s\",\"variant\":%d,\"variant_name\":\"%s\",\"seed\":%u,\"tick\":%d,"
+		"\"duration_ticks\":%d,\"roles\":[",
 		bot_scenario.trial_number, bot_scenario_definitions[setup->scenario].id,
 		bot_scenario_definitions[setup->scenario].name,
 		bot_scenario_skill_names[bot_scenario.skills[bot_scenario.skill_cursor]], setup->variant,
-		setup->variant_name, (unsigned long)bot_scenario.trial_seed, bot_scenario.trial_start,
+		setup->variant_name, (uint32_t)bot_scenario.trial_seed, bot_scenario.trial_start,
 		setup->duration_ticks);
 	for (slot = 0; slot < setup->role_count; slot++)
 	{
@@ -1524,8 +1524,8 @@ static void bot_scenario_log_trial(void)
 	}
 	else
 		fputs("null", bot_scenario.log);
-	fprintf(bot_scenario.log, ",\"pickup_weapon\":%ld}\n",
-		bot_scenario.pickup_weapon_index == NONE ? -1L : (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(bot_scenario.pickup_weapon_index));
+	fprintf(bot_scenario.log, ",\"pickup_weapon\":%d}\n",
+		bot_scenario.pickup_weapon_index == NONE ? -1L : (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(bot_scenario.pickup_weapon_index));
 }
 
 /* The last trials' bodies and dropped weapons on the arena go, so that no
@@ -1570,7 +1570,7 @@ static void bot_scenario_clear_arena(void)
 static boolean bot_scenario_place(void)
 {
 	struct bot_scenario_setup *setup = &bot_scenario.setup;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short slot;
 
 	for (slot = 0; slot < setup->role_count; slot++)
@@ -1641,17 +1641,17 @@ static boolean bot_scenario_place(void)
 	bot_scenario.end_tick = NONE;
 	bot_scenario.camera_valid = FALSE;
 	bot_scenario_log_trial();
-	platform_log("bot scenario: trial %ld %s (%s), %s, %s, seed %lu", bot_scenario.trial_number,
+	platform_log("bot scenario: trial %d %s (%s), %s, %s, seed %u", bot_scenario.trial_number,
 		bot_scenario_definitions[setup->scenario].id, bot_scenario_definitions[setup->scenario].name,
 		bot_scenario_skill_names[bot_scenario.skills[bot_scenario.skill_cursor]], setup->variant_name,
-		(unsigned long)bot_scenario.trial_seed);
+		(uint32_t)bot_scenario.trial_seed);
 	return TRUE;
 }
 
 /* ---------- private code: the scripted targets */
 
 /* the nearest living subject the target at `eye` can see, NONE if none */
-static short bot_scenario_target_subject(short slot, real_point3d const *eye, long ignore_index,
+static short bot_scenario_target_subject(short slot, real_point3d const *eye, int32_t ignore_index,
 	real_point3d *chest, boolean *visible)
 {
 	short best = NONE;
@@ -1662,7 +1662,7 @@ static short bot_scenario_target_subject(short slot, real_point3d const *eye, lo
 	for (other = 0; other < bot_scenario.setup.role_count; other++)
 	{
 		struct bot_scenario_role const *role = &bot_scenario.setup.roles[other];
-		long unit_index;
+		int32_t unit_index;
 		real_point3d point;
 		real distance;
 		boolean clear;
@@ -1689,7 +1689,7 @@ static short bot_scenario_target_subject(short slot, real_point3d const *eye, lo
 }
 
 /* whether any subject of the other team sees the target (its decisions say so) */
-static boolean bot_scenario_seen_by_subject(long player_index)
+static boolean bot_scenario_seen_by_subject(int32_t player_index)
 {
 	short slot;
 
@@ -1714,8 +1714,8 @@ static void bot_scenario_puppet_action(short slot, struct player_action *action)
 {
 	struct bot_scenario_role const *role = &bot_scenario.setup.roles[slot];
 	struct bot_scenario_agent *agent = &bot_scenario.agents[slot];
-	long now = game_time_get();
-	long unit_index;
+	int32_t now = game_time_get();
+	int32_t unit_index;
 	struct unit_datum *unit = bot_scenario_slot_unit(slot, &unit_index);
 	struct bot_scenario_step const *step;
 	real_point3d origin;
@@ -1817,11 +1817,11 @@ static void bot_scenario_puppet_action(short slot, struct player_action *action)
 
 /* ---------- private code: a running trial */
 
-static void bot_scenario_log_event(char const *type, long attacker, short victim, real amount)
+static void bot_scenario_log_event(char const *type, int32_t attacker, short victim, real amount)
 {
 	if (!bot_scenario.log)
 		return;
-	fprintf(bot_scenario.log, "{\"type\":\"%s\",\"trial\":%ld,\"t\":%ld,\"attacker\":%d,\"victim\":%d,\"amount\":",
+	fprintf(bot_scenario.log, "{\"type\":\"%s\",\"trial\":%d,\"t\":%d,\"attacker\":%d,\"victim\":%d,\"amount\":",
 		type, bot_scenario.trial_number, game_time_get() - bot_scenario.trial_start,
 		(int)bot_scenario_slot_of_player(attacker), victim);
 	bot_scenario_log_real(amount);
@@ -1829,10 +1829,10 @@ static void bot_scenario_log_event(char const *type, long attacker, short victim
 }
 
 /* the player who hurt the unit last, NONE if nobody */
-static long bot_scenario_last_attacker(struct unit_datum const *unit)
+static int32_t bot_scenario_last_attacker(struct unit_datum const *unit)
 {
-	unsigned long latest = 0;
-	long player_index = NONE;
+	uint32_t latest = 0;
+	int32_t player_index = NONE;
 	short index;
 
 	for (index = 0; index < MAXIMUM_ATTACKERS_PER_UNIT; index++)
@@ -1852,7 +1852,7 @@ static long bot_scenario_last_attacker(struct unit_datum const *unit)
 tick (attributed to the unit's last attacker), sustained bots restored */
 static void bot_scenario_track_damage(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short slot;
 
 	for (slot = 0; slot < bot_scenario.setup.role_count; slot++)
@@ -1860,7 +1860,7 @@ static void bot_scenario_track_damage(void)
 		struct bot_scenario_role const *role = &bot_scenario.setup.roles[slot];
 		struct bot_scenario_agent *agent = &bot_scenario.agents[slot];
 		struct unit_datum *unit;
-		long unit_index;
+		int32_t unit_index;
 		real vitality;
 
 		if (!role->used || agent->dead)
@@ -1870,7 +1870,7 @@ static void bot_scenario_track_damage(void)
 		{
 			/* (dead: its old unit tells who killed it) */
 			struct unit_datum *corpse = agent->unit_index != NONE ? unit_try_and_get(agent->unit_index) : NULL;
-			long killer = corpse ? bot_scenario_last_attacker(corpse) : NONE;
+			int32_t killer = corpse ? bot_scenario_last_attacker(corpse) : NONE;
 			short killer_slot = bot_scenario_slot_of_player(killer);
 
 			agent->dead = TRUE;
@@ -1887,7 +1887,7 @@ static void bot_scenario_track_damage(void)
 		vitality = unit->object.body_vitality + unit->object.shield_vitality;
 		if (vitality < agent->vitality - 0.001f)
 		{
-			long attacker = bot_scenario_last_attacker(unit);
+			int32_t attacker = bot_scenario_last_attacker(unit);
 			short attacker_slot = bot_scenario_slot_of_player(attacker);
 			real amount = agent->vitality - vitality;
 
@@ -1921,7 +1921,7 @@ static void bot_scenario_log_puppets(void)
 		return;
 	for (slot = 0; slot < bot_scenario.setup.role_count; slot++)
 	{
-		long unit_index;
+		int32_t unit_index;
 		real_point3d origin;
 
 		if (!bot_scenario.setup.roles[slot].used || !bot_scenario.setup.roles[slot].puppet ||
@@ -1930,7 +1930,7 @@ static void bot_scenario_log_puppets(void)
 			continue;
 		}
 		bot_scenario_chest(unit_index, &origin);
-		fprintf(bot_scenario.log, "{\"type\":\"target\",\"trial\":%ld,\"t\":%ld,\"slot\":%d,\"chest\":",
+		fprintf(bot_scenario.log, "{\"type\":\"target\",\"trial\":%d,\"t\":%d,\"slot\":%d,\"chest\":",
 			bot_scenario.trial_number, game_time_get() - bot_scenario.trial_start, slot);
 		bot_scenario_log_point(&origin);
 		fprintf(bot_scenario.log, ",\"step\":%d,\"fire\":%d}\n", bot_scenario.agents[slot].step,
@@ -1942,7 +1942,7 @@ static void bot_scenario_log_puppets(void)
 static char const *bot_scenario_end_condition(void)
 {
 	struct bot_scenario_setup const *setup = &bot_scenario.setup;
-	long elapsed = game_time_get() - bot_scenario.trial_start;
+	int32_t elapsed = game_time_get() - bot_scenario.trial_start;
 	struct bot_scenario_metrics const *subject = &bot_scenario.metrics[0];
 	short slot;
 	short puppets = 0;
@@ -2007,8 +2007,8 @@ static void bot_scenario_log_result(void)
 
 	if (!bot_scenario.log)
 		return;
-	fprintf(bot_scenario.log, "{\"type\":\"result\",\"trial\":%ld,\"scenario\":\"%s\",\"skill\":\"%s\","
-		"\"variant\":%d,\"variant_name\":\"%s\",\"reason\":\"%s\",\"ticks\":%ld,\"ai_ms_mean\":",
+	fprintf(bot_scenario.log, "{\"type\":\"result\",\"trial\":%d,\"scenario\":\"%s\",\"skill\":\"%s\","
+		"\"variant\":%d,\"variant_name\":\"%s\",\"reason\":\"%s\",\"ticks\":%d,\"ai_ms_mean\":",
 		bot_scenario.trial_number, bot_scenario_definitions[setup->scenario].id,
 		bot_scenario_skill_names[bot_scenario.skills[bot_scenario.skill_cursor]], setup->variant,
 		setup->variant_name, bot_scenario.end_reason ? bot_scenario.end_reason : "?",
@@ -2047,9 +2047,9 @@ static void bot_scenario_log_result(void)
 		bot_scenario_log_tick(m->died);
 		fputs(",\"killed_target\":", bot_scenario.log);
 		bot_scenario_log_tick(m->killed_target);
-		fprintf(bot_scenario.log, ",\"visible_ticks\":%ld,\"fire_ticks\":%ld,\"hits\":%ld,\"kills\":%ld,"
-			"\"crouch_ticks\":%ld,\"jumps\":%ld,\"strafe_changes\":%ld,\"leaf_changes\":%ld,\"retreat_ticks\":%ld,"
-			"\"hidden_updates\":%ld,\"unseen_exact_ticks\":%ld,\"stalled_ticks\":%ld,\"route_ticks\":%ld,"
+		fprintf(bot_scenario.log, ",\"visible_ticks\":%d,\"fire_ticks\":%d,\"hits\":%d,\"kills\":%d,"
+			"\"crouch_ticks\":%d,\"jumps\":%d,\"strafe_changes\":%d,\"leaf_changes\":%d,\"retreat_ticks\":%d,"
+			"\"hidden_updates\":%d,\"unseen_exact_ticks\":%d,\"stalled_ticks\":%d,\"route_ticks\":%d,"
 			"\"damage_dealt\":",
 			m->visible_ticks, m->fire_ticks, m->hits, m->kills, m->crouch_ticks, m->jumps, m->strafe_changes,
 			m->leaf_changes, m->retreat_ticks, m->hidden_updates, m->unseen_exact_ticks, m->stalled_ticks,
@@ -2113,8 +2113,8 @@ void bot_scenario_initialize_for_new_map(void)
 	char const *ids[BOT_SCENARIO_COUNT];
 	char const *path = config_string("debug.bot_scenario_log");
 	char const *camera = config_string("debug.bot_scenario_camera");
-	long trials = config_integer("debug.bot_scenario_trials");
-	long crowd = config_integer("debug.bot_scenario_crowd");
+	int32_t trials = config_integer("debug.bot_scenario_trials");
+	int32_t crowd = config_integer("debug.bot_scenario_crowd");
 	short index;
 	short maximum = 0;
 
@@ -2169,9 +2169,9 @@ void bot_scenario_initialize_for_new_map(void)
 			config_string("debug.bot_scenario"));
 		return;
 	}
-	platform_log("bot scenario: %d scenarios x %d skills x %d trials, %d bots, seed %lu, camera %s",
+	platform_log("bot scenario: %d scenarios x %d skills x %d trials, %d bots, seed %u, camera %s",
 		bot_scenario.scenario_count, bot_scenario.skill_count, bot_scenario.trials, bot_scenario.bot_count,
-		(unsigned long)bot_scenario.seed, camera && camera[0] ? camera : "follow");
+		(uint32_t)bot_scenario.seed, camera && camera[0] ? camera : "follow");
 }
 
 void bot_scenario_dispose_from_old_map(void)
@@ -2197,7 +2197,7 @@ char bot_scenario_team(short slot)
 	return (char)(slot & 1);
 }
 
-boolean bot_scenario_ignores_player(long player_index)
+boolean bot_scenario_ignores_player(int32_t player_index)
 {
 	short slot;
 
@@ -2210,7 +2210,7 @@ boolean bot_scenario_ignores_player(long player_index)
 
 void bot_scenario_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!bot_scenario.enabled || !game_engine_running())
 		return;
@@ -2250,7 +2250,7 @@ void bot_scenario_update(void)
 			bot_scenario_set_phase(_phase_settle);
 		else if (now - bot_scenario.phase_time > BOT_SCENARIO_GATHER_TICKS)
 		{
-			platform_log("bot scenario: trial %ld skipped: its bots did not spawn", bot_scenario.trial_number);
+			platform_log("bot scenario: trial %d skipped: its bots did not spawn", bot_scenario.trial_number);
 			if (bot_scenario_advance())
 				bot_scenario_begin_trial();
 			else
@@ -2269,7 +2269,7 @@ void bot_scenario_update(void)
 		{
 			bot_scenario.end_tick = now;
 			bot_scenario_log_result();
-			platform_log("bot scenario: trial %ld %s ended: %s after %.1f s", bot_scenario.trial_number,
+			platform_log("bot scenario: trial %d %s ended: %s after %.1f s", bot_scenario.trial_number,
 				bot_scenario_definitions[bot_scenario.setup.scenario].id, bot_scenario.end_reason,
 				(real)(now - bot_scenario.trial_start) / TICKS_PER_SECOND);
 			bot_scenario_set_phase(_phase_result);
@@ -2282,7 +2282,7 @@ void bot_scenario_update(void)
 				bot_scenario_begin_trial();
 			else
 			{
-				platform_log("bot scenario: complete, %ld trials", bot_scenario.trial_number);
+				platform_log("bot scenario: complete, %d trials", bot_scenario.trial_number);
 				bot_scenario_log_close();
 				bot_scenario_set_phase(_phase_done);
 				if (bot_scenario.exit_when_done)
@@ -2333,13 +2333,13 @@ short bot_scenario_control(short slot, struct player_action *action, real_point3
 void bot_scenario_observe(struct bot_scenario_observation const *observation)
 {
 	short slot = observation->slot;
-	long now = game_time_get();
-	long elapsed = now - bot_scenario.trial_start;
+	int32_t now = game_time_get();
+	int32_t elapsed = now - bot_scenario.trial_start;
 	struct bot_scenario_metrics *metrics;
-	long unit_index;
+	int32_t unit_index;
 	struct unit_datum *unit;
 	struct player_datum *target;
-	long target_unit_index = NONE;
+	int32_t target_unit_index = NONE;
 	real_point3d origin;
 	real_point3d eye;
 	real_point3d truth;
@@ -2491,7 +2491,7 @@ void bot_scenario_observe(struct bot_scenario_observation const *observation)
 
 	if (!bot_scenario.log)
 		return;
-	fprintf(bot_scenario.log, "{\"type\":\"tick\",\"trial\":%ld,\"t\":%ld,\"slot\":%d,\"pos\":",
+	fprintf(bot_scenario.log, "{\"type\":\"tick\",\"trial\":%d,\"t\":%d,\"slot\":%d,\"pos\":",
 		bot_scenario.trial_number, elapsed, slot);
 	bot_scenario_log_point(&origin);
 	fprintf(bot_scenario.log, ",\"yaw\":%.2f,\"pitch\":%.2f,\"leaf\":\"%s\",\"scores\":[%.3f,%.3f,%.3f,%.3f,%.3f,%.3f],"
@@ -2543,7 +2543,7 @@ void bot_scenario_end_tick(double milliseconds)
 	bot_scenario.milliseconds_maximum = MAX(bot_scenario.milliseconds_maximum, milliseconds);
 	bot_scenario.milliseconds_ticks++;
 	if (bot_scenario.log && bot_scenario.setup.scenario == _scenario_crowd)
-		fprintf(bot_scenario.log, "{\"type\":\"perf\",\"trial\":%ld,\"t\":%ld,\"ms\":%.4f}\n",
+		fprintf(bot_scenario.log, "{\"type\":\"perf\",\"trial\":%d,\"t\":%d,\"ms\":%.4f}\n",
 			bot_scenario.trial_number, game_time_get() - bot_scenario.trial_start, milliseconds);
 }
 
@@ -2602,7 +2602,7 @@ static void bot_scenario_camera_goal(real_point3d *position, real_point3d *focus
 {
 	short camera = bot_scenario.phase == _phase_arena || bot_scenario.phase == _phase_done ?
 		_camera_overview : bot_scenario.setup.camera;
-	long subject_index;
+	int32_t subject_index;
 	struct unit_datum *subject = bot_scenario_slot_unit(0, &subject_index);
 
 	*snap = FALSE;
@@ -2610,7 +2610,7 @@ static void bot_scenario_camera_goal(real_point3d *position, real_point3d *focus
 	{
 		real_point3d origin;
 		real_point3d other;
-		long other_index;
+		int32_t other_index;
 		boolean have_other = FALSE;
 		real_vector3d along;
 		real length;
@@ -2731,18 +2731,18 @@ static uint64_t bot_scenario_world_edit_revision(void)
 }
 
 /* the console's small terminal font, else the HUD's */
-static long bot_scenario_font(void)
+static int32_t bot_scenario_font(void)
 {
-	long font_index = interface_get_tag_index(_interface_font_terminal);
+	int32_t font_index = interface_get_tag_index(_interface_font_terminal);
 
 	return font_index != NONE ? font_index : hud_get_font_index();
 }
 
 static void bot_scenario_draw_text(char const *text, short x, short y, real_argb_color const *color)
 {
-	long font_index = bot_scenario_font();
+	int32_t font_index = bot_scenario_font();
 	wchar_t wide[256];
-	long index;
+	int32_t index;
 	rectangle2d bounds;
 
 	if (font_index == NONE)
@@ -2769,7 +2769,7 @@ static char const *bot_scenario_source_name(short source)
 	}
 }
 
-static void bot_scenario_format_tick(char *text, long size, char const *label, long tick)
+static void bot_scenario_format_tick(char *text, int32_t size, char const *label, int32_t tick)
 {
 	if (tick == NONE)
 		snprintf(text, (size_t)size, "%s -", label);
@@ -2793,8 +2793,8 @@ static void bot_scenario_editor_render(void)
 	char text[BOT_SCENARIO_LINE_MAX];
 	short line_height = 16;
 	short y = 12;
-	long subject_index;
-	long font_index;
+	int32_t subject_index;
+	int32_t font_index;
 
 	if (!bot_scenario_camera_active() || render.local_player_index != 0)
 		return;
@@ -2897,7 +2897,7 @@ static void bot_scenario_editor_render(void)
 		snprintf(text, sizeof(text), "%s  %s  %s  %s", a, b, c, d);
 		bot_scenario_draw_text(text, 16, y, &white);
 		y = (short)(y + line_height);
-		snprintf(text, sizeof(text), "hits %ld  damage %.2f  taken %.2f  aim error %.1f deg",
+		snprintf(text, sizeof(text), "hits %d  damage %.2f  taken %.2f  aim error %.1f deg",
 			metrics->hits, metrics->damage_dealt, metrics->damage_taken,
 			metrics->aim_samples > 0 ? metrics->aim_error_sum / (real)metrics->aim_samples : 0.f);
 		bot_scenario_draw_text(text, 16, y, &white);
@@ -2909,11 +2909,11 @@ static void bot_scenario_editor_render(void)
 		snprintf(text, sizeof(text), "%s  %s  %s  %s", a, b, c, d);
 		bot_scenario_draw_text(text, 16, y, &white);
 		y = (short)(y + line_height);
-		snprintf(text, sizeof(text), "unseen target: known exactly %.1fs, moved %ld times",
+		snprintf(text, sizeof(text), "unseen target: known exactly %.1fs, moved %d times",
 			(real)metrics->unseen_exact_ticks / TICKS_PER_SECOND, metrics->hidden_updates);
 		bot_scenario_draw_text(text, 16, y, &white);
 		y = (short)(y + line_height);
-		snprintf(text, sizeof(text), "strafe changes %ld  crouch %.1fs  jumps %ld",
+		snprintf(text, sizeof(text), "strafe changes %d  crouch %.1fs  jumps %d",
 			metrics->strafe_changes, (real)metrics->crouch_ticks / TICKS_PER_SECOND, metrics->jumps);
 		bot_scenario_draw_text(text, 16, y, &white);
 		y = (short)(y + line_height);
@@ -2953,7 +2953,7 @@ void bot_scenario_dispose_from_old_map(void) {}
 boolean bot_scenario_enabled(void) { return FALSE; }
 short bot_scenario_bot_count(void) { return 0; }
 char bot_scenario_team(short slot) { return (char)(slot & 1); }
-boolean bot_scenario_ignores_player(long player_index) { (void)player_index; return FALSE; }
+boolean bot_scenario_ignores_player(int32_t player_index) { (void)player_index; return FALSE; }
 void bot_scenario_update(void) {}
 short bot_scenario_control(short slot, struct player_action *action, real_point3d *goal)
 {

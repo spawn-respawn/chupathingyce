@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __DAMAGE_RESISTANCES_H
 #define __DAMAGE_RESISTANCES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -21,14 +22,14 @@ header included in hcex build.
 struct damage_resistance_material
 {
 	char name[TAG_STRING_LENGTH+1];
-	unsigned long flags;
+	uint32_t flags;
 	short material_type;
 	word pad;
 	real shield_leak_fraction;
 	real shield_damage_multiplier;
 	real shield_unused[3];
 	real body_damage_multiplier;
-	long body_unused[2];
+	int32_t body_unused[2];
 };
 
 typedef char damage_resistance_material_size_assert[
@@ -46,7 +47,7 @@ falls to a stage's health its looping effect starts and, a fuse at or over
 none, it blows up that many seconds on; at none it blows up in death_delay */
 struct h2_explosive_port
 {
-	unsigned long mark;
+	uint32_t mark;
 	real death_delay;
 	real stage_health[3];
 	real stage_fuse[3];
@@ -58,12 +59,12 @@ struct h2_explosive_port
 
 struct damage_resistance
 {
-	unsigned long flags;
+	uint32_t flags;
 	short indirect_damage_material_index;
 	word pad2;
 	real maximum_body_vitality;
 	real body_system_shock;
-	long body_vitality_unused[6];
+	int32_t body_vitality_unused[6];
 	/* port: a Halo 2 level's body regeneration (h2_damage.c; its
 	builder writes them, every other map's are the tag's unused zeros) */
 	real port_body_minimum_stun_damage;
@@ -72,8 +73,8 @@ struct damage_resistance
 	real port_body_recharge_fraction;
 	real body_stun_unused[3];
 	real friendly_damage_resistance;
-	long friendly_damage_unused[2];
-	long body_unused[8];
+	int32_t friendly_damage_unused[2];
+	int32_t body_unused[8];
 	struct tag_reference localized_damage_effect;
 	real area_damage_effect_threshold;
 	struct tag_reference area_damage_effect;
@@ -85,24 +86,24 @@ struct damage_resistance
 	real maximum_shield_vitality;
 	word pad0;
 	short shield_material_type;
-	long shield_vitality_unused[6];
+	int32_t shield_vitality_unused[6];
 	short shield_failure_function;
 	word pad1;
 	real shield_failure_threshold;
 	real maximum_shield_failure;
-	long shield_failure_unused[4];
+	int32_t shield_failure_unused[4];
 	real minimum_shield_stun_damage;
 	real shield_stun_time;
 	real shield_recharge_time;
 	real shield_recharge_unused[4];
-	long shield_unused[24];
+	int32_t shield_unused[24];
 	real shield_damaged_effect_threshold;
 	struct tag_reference shield_damaged_effect;
 	struct tag_reference shield_depleted_effect;
 	struct tag_reference shield_recharging_effect;
-	unsigned long unused2[2];
+	uint32_t unused2[2];
 	real runtime_shield_recharge_velocity;
-	unsigned long unused[28];
+	uint32_t unused[28];
 	struct tag_block materials;	// damage_resistance_material
 	struct tag_block regions;
 	struct tag_block modifiers;

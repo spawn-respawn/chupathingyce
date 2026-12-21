@@ -28,11 +28,11 @@ static int picture_rectangle(struct ui_point_view const *view, int *left, int *t
 		area_height = view->area_height;
 	}
 	*width = area_width;
-	*height = (int)((long)area_width * view->gl_height / view->gl_width);
+	*height = (int)((int32_t)area_width * view->gl_height / view->gl_width);
 	if (*height > area_height)
 	{
 		*height = area_height;
-		*width = (int)((long)area_height * view->gl_width / view->gl_height);
+		*width = (int)((int32_t)area_height * view->gl_width / view->gl_height);
 	}
 	*left = area_left + (area_width - *width) / 2;
 	*top = area_top + (area_height - *height) / 2;

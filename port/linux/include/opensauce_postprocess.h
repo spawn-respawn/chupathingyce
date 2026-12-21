@@ -17,6 +17,7 @@ display.opensauce_effects turns it off (config_opensauce_effects).
 
 #ifndef OPENSAUCE_POSTPROCESS_H
 #define OPENSAUCE_POSTPROCESS_H
+#include <stdint.h>
 
 /* ---------- constants */
 
@@ -78,7 +79,7 @@ struct opensauce_pp_frame
 	/* the 3D view's bounds in the game's units of the screen */
 	short x0, y0, x1, y1;
 	/* counts the frames (the G-buffer is made once each) */
-	long frame_serial;
+	int32_t frame_serial;
 };
 
 /* a pass of a shader's technique, as its tag has it */
@@ -94,9 +95,9 @@ int halo_opensauce_pp_available(void);
 /* a shader's compiled effect loaded, with its technique by name: a handle
 (0 or more), or -1 if it does not read or translate (said in the log by
 name) */
-long halo_opensauce_pp_effect_load(const void *binary, unsigned long size, const char *name, const char *technique);
+int32_t halo_opensauce_pp_effect_load(const void *binary, uint32_t size, const char *name, const char *technique);
 /* whether an effect has a parameter of the name */
-int halo_opensauce_pp_parameter_exists(long effect, const char *name);
+int halo_opensauce_pp_parameter_exists(int32_t effect, const char *name);
 /* every effect let go (the map unloads) */
 void halo_opensauce_pp_unload(void);
 /* a stage begun over the 3D view: FALSE if nothing can be drawn now */
@@ -108,13 +109,13 @@ void halo_opensauce_pp_effect_end(int drew, float fade);
 /* a parameter of an effect set by name, as D3DX sets one: values as
 32-bit words (floats, or ints for the integers and booleans), count of
 them */
-void halo_opensauce_pp_parameter_set(long effect, const char *name, int type, const void *values, int count);
+void halo_opensauce_pp_parameter_set(int32_t effect, const char *name, int type, const void *values, int count);
 /* a texture parameter set by name to a bitmap's texture (the game's
 D3DBaseTexture), NULL for none */
-void halo_opensauce_pp_parameter_texture(long effect, const char *name, const void *texture);
+void halo_opensauce_pp_parameter_texture(int32_t effect, const char *name, const void *texture);
 /* a shader drawn with its passes over a quad (tessellation and bounds as
 the effect instance's); FALSE if it could not be */
-int halo_opensauce_pp_shader_draw(long effect, const struct opensauce_pp_pass *passes, int pass_count,
+int halo_opensauce_pp_shader_draw(int32_t effect, const struct opensauce_pp_pass *passes, int pass_count,
 	const short tessellation[2], const float x_bounds[2], const float y_bounds[2]);
 /* the bloom of shader_postprocess_globals (OpenSauce's own shader, made
 natively): size, exposure, mix amount, minimum and maximum colors */
@@ -141,7 +142,7 @@ struct render_frustum;
 
 /* a map's tags loaded: its collection and globals read (OpenSauce maps
 only: opensauce_map.c) */
-void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count);
+void opensauce_postprocess_tags_loaded(void *tag_instances, int32_t tag_count);
 /* the map unloaded */
 void opensauce_postprocess_map_unloaded(void);
 /* a render stage of the 3D view (games/halo/render/render.c): pre_alpha_
@@ -156,7 +157,7 @@ void opensauce_postprocess_objects_drawn(const struct render_frustum *frustum);
 void opensauce_postprocess_set_instance_active(short instance, int active);
 void opensauce_postprocess_set_instance_fade(short instance, float start, float end, float time);
 float opensauce_postprocess_instance_current_fade(short instance);
-void opensauce_postprocess_set_variable_integer(short effect, short variable, long value, float time);
+void opensauce_postprocess_set_variable_integer(short effect, short variable, int32_t value, float time);
 void opensauce_postprocess_set_variable_real(short effect, short variable, const float values[4], float time);
 void opensauce_postprocess_bloom_set_maximum_color(const float color[3], float time);
 void opensauce_postprocess_bloom_set_exposure(float exposure, float time);
@@ -189,7 +190,7 @@ int opensauce_postprocess_drawn(void);
 
 #else
 
-static __inline void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
+static __inline void opensauce_postprocess_tags_loaded(void *tag_instances, int32_t tag_count)
 {
 	(void)tag_instances;
 	(void)tag_count;

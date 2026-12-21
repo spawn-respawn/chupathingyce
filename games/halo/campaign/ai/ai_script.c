@@ -573,20 +573,20 @@ struct actor_iterator
 	boolean iterated_encounterless_list;
 	boolean active_only;
 	byte pad[2];
-	long index;
-	long next_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 struct encounter_actor_iterator
 {
-	long encounter_index;
-	long index;
-	long next_index;
+	int32_t encounter_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 struct ai_script_vehicle_candidate
 {
-	long actor_index;
+	int32_t actor_index;
 	real distance_squared;
 	boolean already_going_to_vehicle;
 	byte pad[3];
@@ -622,48 +622,48 @@ typedef char ai_script_vehicle_candidate_state_offset_assert[
 	offsetof(struct ai_script_vehicle_candidate, already_going_to_vehicle) == 0x8 ? 1 : -1];
 /* ---------- prototypes */
 
-static long ai_scripting_assess_status(
-	long actor_index);
+static int32_t ai_scripting_assess_status(
+	int32_t actor_index);
 static void ai_scripting_teleport_starting_location_private(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean only_if_unsupported);
 static void ai_scripting_kill_internal(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean silent);
-static long ai_scripting_count_internal(
-	long ai_reference,
+static int32_t ai_scripting_count_internal(
+	int32_t ai_reference,
 	short count_type,
-	long *original_count_reference,
+	int32_t *original_count_reference,
 	real *strength_reference);
 static int ai_scripting_vehicle_candidate_qsort(
 	void const *candidate0,
 	void const *candidate1);
 static void ai_scripting_go_to_vehicle_internal(
-	long ai_reference,
-	long unit_index,
+	int32_t ai_reference,
+	int32_t unit_index,
 	char const *seat_substring_name,
 	boolean override_previous_vehicles);
 static short ai_scripting_migrate_find_target_squad(
-	long source_encounter_index,
+	int32_t source_encounter_index,
 	short source_squad_index,
 	struct actor_definition *source_actor_definition,
 	struct actor_variant_definition *source_variant_definition,
 	boolean same_encounter,
-	long target_ai_reference,
+	int32_t target_ai_reference,
 	char const *debug_description);
 static void ai_scripting_migrate_internal(
-	long source_ai_reference,
-	long target_ai_reference,
+	int32_t source_ai_reference,
+	int32_t target_ai_reference,
 	boolean generate_stimulus,
 	boolean advancing_stimulus);
 static void ai_scripting_migrate_by_unit_internal(
-	long unit_index,
-	long target_ai_reference,
+	int32_t unit_index,
+	int32_t target_ai_reference,
 	boolean generate_stimulus,
 	boolean advancing_stimulus);
 static short ai_scripting_command_list_status_internal(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control);
@@ -699,10 +699,10 @@ void ai_script_dispose_from_old_map(
 }
 
 void ai_index_to_string(
-	long ai_reference,
+	int32_t ai_reference,
 	struct scenario *scenario,
 	char *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	if (ai_reference == NONE)
 	{
@@ -715,7 +715,7 @@ void ai_index_to_string(
 			ai_reference & UNSIGNED_SHORT_MAX,
 			struct encounter_definition);
 
-		switch ((unsigned long)ai_reference >> 30)
+		switch ((uint32_t)ai_reference >> 30)
 		{
 		case _ai_reference_type_encounter:
 			_snprintf(buffer, buffer_size, "%s", encounter_definition->name);
@@ -754,9 +754,9 @@ void ai_index_to_string(
 boolean ai_index_from_string(
 	struct scenario *scenario,
 	char const *ai_string,
-	long *ai_index_reference)
+	int32_t *ai_index_reference)
 {
-	long ai_reference = NONE;
+	int32_t ai_reference = NONE;
 	boolean success;
 	char const *separator;
 
@@ -771,19 +771,19 @@ boolean ai_index_from_string(
 		separator = strrchr(ai_string, ai_script_squad_separator);
 		if (!separator)
 		{
-			long encounter_index = scenario_get_encounter_by_name(scenario, ai_string);
+			int32_t encounter_index = scenario_get_encounter_by_name(scenario, ai_string);
 
 			if (encounter_index != NONE)
 				ai_reference = encounter_index & UNSIGNED_SHORT_MAX;
 		}
 		else
 		{
-			long encounter_name_length = separator - ai_string;
+			int32_t encounter_name_length = separator - ai_string;
 
 			if (encounter_name_length <= TAG_STRING_LENGTH)
 			{
 				char encounter_name[TAG_STRING_LENGTH+1];
-				long encounter_index;
+				int32_t encounter_index;
 
 				csstrncpy(encounter_name, ai_string, encounter_name_length);
 				encounter_name[encounter_name_length] = 0;
@@ -795,7 +795,7 @@ boolean ai_index_from_string(
 						&scenario->ai_encounters,
 						encounter_index,
 						struct encounter_definition);
-					long squad_index = encounter_definition_get_squad_by_name(
+					int32_t squad_index = encounter_definition_get_squad_by_name(
 						encounter_definition,
 						separator + 1);
 
@@ -807,7 +807,7 @@ boolean ai_index_from_string(
 					}
 					else
 					{
-						long platoon_index = encounter_definition_get_platoon_by_name(
+						int32_t platoon_index = encounter_definition_get_platoon_by_name(
 							encounter_definition,
 							separator + 1);
 
@@ -831,7 +831,7 @@ boolean ai_index_from_string(
 }
 
 void ai_index_squad_iterator_new(
-	long ai_reference,
+	int32_t ai_reference,
 	struct ai_script_squad_iterator *iterator)
 {
 	struct scenario *scenario = global_scenario_try_and_get();
@@ -849,14 +849,14 @@ void ai_index_squad_iterator_new(
 			iterator->encounter_index & UNSIGNED_SHORT_MAX,
 			struct encounter_definition);
 
-		switch ((unsigned long)ai_reference >> 30)
+		switch ((uint32_t)ai_reference >> 30)
 		{
 		case _ai_reference_type_encounter:
 		case _ai_reference_type_platoon:
 			iterator->squad_index = NONE;
 			iterator->next_squad_index = 0;
 			iterator->last_squad_index = encounter_definition->squads.count - 1;
-			if (((unsigned long)ai_reference >> 30) == _ai_reference_type_encounter)
+			if (((uint32_t)ai_reference >> 30) == _ai_reference_type_encounter)
 				iterator->required_platoon_index = NONE;
 			else
 				iterator->required_platoon_index = (ai_reference >> 16) & UNSIGNED_CHAR_MAX;
@@ -930,7 +930,7 @@ struct squad_datum *ai_index_squad_iterator_next(
 }
 
 void ai_index_platoon_iterator_new(
-	long ai_reference,
+	int32_t ai_reference,
 	struct ai_script_platoon_iterator *iterator)
 {
 	struct scenario *scenario = global_scenario_try_and_get();
@@ -948,7 +948,7 @@ void ai_index_platoon_iterator_new(
 			iterator->encounter_index & UNSIGNED_SHORT_MAX,
 			struct encounter_definition);
 
-		switch ((unsigned long)ai_reference >> 30)
+		switch ((uint32_t)ai_reference >> 30)
 		{
 		case _ai_reference_type_encounter:
 			iterator->platoon_index = 0;
@@ -956,9 +956,9 @@ void ai_index_platoon_iterator_new(
 			break;
 		case _ai_reference_type_platoon:
 		case _ai_reference_type_squad:
-			if (((unsigned long)ai_reference >> 30) == _ai_reference_type_squad)
+			if (((uint32_t)ai_reference >> 30) == _ai_reference_type_squad)
 			{
-				long squad_index = (ai_reference >> 16) & UNSIGNED_CHAR_MAX;
+				int32_t squad_index = (ai_reference >> 16) & UNSIGNED_CHAR_MAX;
 
 				if (VALID_INDEX(squad_index, encounter_definition->squads.count))
 				{
@@ -1015,7 +1015,7 @@ struct platoon_datum *ai_index_platoon_iterator_next(
 }
 
 void ai_index_actor_iterator_new(
-	long ai_reference,
+	int32_t ai_reference,
 	struct ai_script_actor_reference_iterator *iterator)
 {
 	struct scenario *scenario = global_scenario_try_and_get();
@@ -1036,7 +1036,7 @@ void ai_index_actor_iterator_new(
 		iterator->platoon_index = NONE;
 		iterator->squad_index = NONE;
 
-		switch ((unsigned long)ai_reference >> 30)
+		switch ((uint32_t)ai_reference >> 30)
 		{
 		case _ai_reference_type_encounter:
 			break;
@@ -1087,10 +1087,10 @@ struct actor_datum *ai_index_actor_iterator_next(
 	return actor;
 }
 
-long object_list_from_ai_reference(
-	long ai_reference)
+int32_t object_list_from_ai_reference(
+	int32_t ai_reference)
 {
-	long object_list_index = NONE;
+	int32_t object_list_index = NONE;
 
 	if (ai_reference != NONE)
 	{
@@ -1105,7 +1105,7 @@ long object_list_from_ai_reference(
 				actor;
 				actor = ai_index_actor_iterator_next(&iterator))
 			{
-				long swarm_unit_index;
+				int32_t swarm_unit_index;
 
 				if (actor->meta.unit_index != NONE)
 					object_list_add(object_list_index, actor->meta.unit_index);
@@ -1144,7 +1144,7 @@ short ai_scripting_conversation_status(
 }
 
 void ai_scripting_retreat(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	ai_scripting_maneuver(ai_reference);
 
@@ -1152,7 +1152,7 @@ void ai_scripting_retreat(
 }
 
 void ai_scripting_maneuver(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1180,7 +1180,7 @@ void ai_scripting_maneuver(
 }
 
 void ai_scripting_attack(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1208,7 +1208,7 @@ void ai_scripting_attack(
 }
 
 void ai_scripting_defend(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1236,7 +1236,7 @@ void ai_scripting_defend(
 }
 
 void ai_scripting_maneuver_enable(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean enable)
 {
 	if (ai_debug.print_scripting)
@@ -1265,7 +1265,7 @@ void ai_scripting_maneuver_enable(
 }
 
 void ai_scripting_berserk(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean berserk)
 {
 	if (ai_debug.print_scripting)
@@ -1294,7 +1294,7 @@ void ai_scripting_berserk(
 }
 
 void ai_scripting_playfight(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean playfight)
 {
 	if (ai_debug.print_scripting)
@@ -1312,7 +1312,7 @@ void ai_scripting_playfight(
 }
 
 void ai_scripting_braindead(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean braindead)
 {
 	if (ai_debug.print_scripting)
@@ -1341,7 +1341,7 @@ void ai_scripting_braindead(
 }
 
 void ai_scripting_allow_charge(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean allow)
 {
 	struct ai_script_actor_reference_iterator iterator;
@@ -1367,7 +1367,7 @@ void ai_scripting_allow_charge(
 }
 
 void ai_scripting_allow_dormant(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean allow)
 {
 	struct ai_script_squad_iterator iterator;
@@ -1393,7 +1393,7 @@ void ai_scripting_allow_dormant(
 }
 
 void ai_scripting_timer_start(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1421,7 +1421,7 @@ void ai_scripting_timer_start(
 }
 
 void ai_scripting_timer_expire(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1449,7 +1449,7 @@ void ai_scripting_timer_expire(
 }
 
 void ai_scripting_follow_target_disable(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1466,7 +1466,7 @@ void ai_scripting_follow_target_disable(
 }
 
 void ai_scripting_automatic_migration_target(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean automatic)
 {
 	if (ai_debug.print_scripting)
@@ -1495,7 +1495,7 @@ void ai_scripting_automatic_migration_target(
 }
 
 void ai_scripting_follow_target_players(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1512,7 +1512,7 @@ void ai_scripting_follow_target_players(
 }
 
 void ai_scripting_follow_distance(
-	long ai_reference,
+	int32_t ai_reference,
 	real distance)
 {
 	if (ai_debug.print_scripting)
@@ -1530,8 +1530,8 @@ void ai_scripting_follow_distance(
 }
 
 void ai_scripting_follow_target_unit(
-	long ai_reference,
-	long unit_index)
+	int32_t ai_reference,
+	int32_t unit_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1560,8 +1560,8 @@ void ai_scripting_follow_target_unit(
 }
 
 void ai_scripting_follow_target_ai(
-	long ai_reference,
-	long target_ai_reference)
+	int32_t ai_reference,
+	int32_t target_ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1592,7 +1592,7 @@ void ai_scripting_follow_target_ai(
 }
 
 void ai_scripting_force_active(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean force)
 {
 	if (ai_debug.print_scripting)
@@ -1605,7 +1605,7 @@ void ai_scripting_force_active(
 
 	if (ai_globals->ai_initialized_for_map && ai_reference != NONE)
 	{
-		long encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
+		int32_t encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
 		struct scenario *scenario = global_scenario_get();
 
 		if (VALID_INDEX(encounter_index, scenario->ai_encounters.count))
@@ -1627,11 +1627,11 @@ void ai_scripting_deselect(
 }
 
 void ai_scripting_attach_units(
-	long object_list_index,
-	long ai_reference)
+	int32_t object_list_index,
+	int32_t ai_reference)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	while (unit_index != NONE)
 	{
@@ -1643,11 +1643,11 @@ void ai_scripting_attach_units(
 }
 
 void ai_scripting_magically_see_units(
-	long ai_reference,
-	long object_list_index)
+	int32_t ai_reference,
+	int32_t object_list_index)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	while (unit_index != NONE)
 	{
@@ -1659,7 +1659,7 @@ void ai_scripting_magically_see_units(
 }
 
 void ai_scripting_set_respawn(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean respawn)
 {
 	if (ai_debug.print_scripting)
@@ -1685,7 +1685,7 @@ void ai_scripting_set_respawn(
 }
 
 void ai_scripting_set_deaf(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean deaf)
 {
 	if (ai_debug.print_scripting)
@@ -1711,7 +1711,7 @@ void ai_scripting_set_deaf(
 }
 
 void ai_scripting_set_blind(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean blind)
 {
 	if (ai_debug.print_scripting)
@@ -1737,7 +1737,7 @@ void ai_scripting_set_blind(
 }
 
 struct ai_vehicle_enterable *ai_scripting_find_vehicle_enterable(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct ai_vehicle_enterable *vehicle_enterable = NULL;
 
@@ -1778,7 +1778,7 @@ struct ai_vehicle_enterable *ai_scripting_find_vehicle_enterable(
 }
 
 void ai_scripting_vehicle_enterable_distance(
-	long unit_index,
+	int32_t unit_index,
 	real distance)
 {
 	if (ai_debug.print_scripting)
@@ -1801,7 +1801,7 @@ void ai_scripting_vehicle_enterable_distance(
 }
 
 void ai_scripting_vehicle_enterable_team(
-	long unit_index,
+	int32_t unit_index,
 	short team_index)
 {
 	if (ai_debug.print_scripting)
@@ -1825,7 +1825,7 @@ void ai_scripting_vehicle_enterable_team(
 }
 
 void ai_scripting_vehicle_enterable_actor_type(
-	long unit_index,
+	int32_t unit_index,
 	short actor_type)
 {
 	if (ai_debug.print_scripting)
@@ -1849,8 +1849,8 @@ void ai_scripting_vehicle_enterable_actor_type(
 }
 
 void ai_scripting_vehicle_enterable_actors(
-	long unit_index,
-	long ai_reference)
+	int32_t unit_index,
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1893,7 +1893,7 @@ void ai_scripting_vehicle_enterable_actors(
 }
 
 void ai_scripting_vehicle_enterable_disable(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1929,7 +1929,7 @@ void ai_scripting_vehicle_enterable_disable(
 }
 
 void ai_scripting_detach_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1943,7 +1943,7 @@ void ai_scripting_detach_unit(
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
 	{
-		long actor_index = unit_get(unit_index)->unit.actor_index;
+		int32_t actor_index = unit_get(unit_index)->unit.actor_index;
 		if (actor_index != NONE)
 			actor_delete(actor_index, FALSE);
 	}
@@ -1952,10 +1952,10 @@ void ai_scripting_detach_unit(
 }
 
 void ai_scripting_detach_units(
-	long object_list_index)
+	int32_t object_list_index)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	while (unit_index != NONE)
 	{
@@ -1967,7 +1967,7 @@ void ai_scripting_detach_units(
 }
 
 void ai_scripting_kill(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -1990,7 +1990,7 @@ void ai_scripting_kill(
 }
 
 void ai_scripting_kill_silent(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -2013,29 +2013,29 @@ void ai_scripting_kill_silent(
 }
 
 short ai_scripting_swarm_count(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	return ai_scripting_count_internal(ai_reference, _ai_count_swarm, NULL, NULL);
 }
 
 short ai_scripting_nonswarm_count(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	return ai_scripting_count_internal(ai_reference, _ai_count_nonswarm, NULL, NULL);
 }
 
 short ai_scripting_living_count(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	return ai_scripting_count_internal(ai_reference, _ai_count_living, NULL, NULL);
 }
 
 real ai_scripting_living_fraction(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	real result = 0.0f;
-	long original_count;
-	long count = ai_scripting_count_internal(
+	int32_t original_count;
+	int32_t count = ai_scripting_count_internal(
 		ai_reference,
 		_ai_count_living,
 		&original_count,
@@ -2048,7 +2048,7 @@ real ai_scripting_living_fraction(
 }
 
 real ai_scripting_strength(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	real strength = 0.0f;
 	ai_scripting_count_internal(ai_reference, _ai_count_living, NULL, &strength);
@@ -2056,7 +2056,7 @@ real ai_scripting_strength(
 }
 
 boolean ai_scripting_is_attacking(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	struct ai_script_platoon_iterator iterator;
 	struct platoon_datum *platoon;
@@ -2083,7 +2083,7 @@ boolean ai_scripting_is_attacking(
 }
 
 short ai_scripting_going_to_vehicle(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct actor_iterator iterator;
 	struct actor_datum *actor;
@@ -2106,12 +2106,12 @@ short ai_scripting_going_to_vehicle(
 }
 
 static short ai_scripting_migrate_find_target_squad(
-	long source_encounter_index,
+	int32_t source_encounter_index,
 	short source_squad_index,
 	struct actor_definition *source_actor_definition,
 	struct actor_variant_definition *source_variant_definition,
 	boolean same_encounter,
-	long target_ai_reference,
+	int32_t target_ai_reference,
 	char const *debug_description)
 {
 	struct scenario *scenario = global_scenario_get();
@@ -2264,7 +2264,7 @@ static short ai_scripting_migrate_find_target_squad(
 
 			if (source_variant_definition)
 			{
-				long actor_definition_index = source_variant_definition->actor_reference.index;
+				int32_t actor_definition_index = source_variant_definition->actor_reference.index;
 
 				actor_name = actor_definition_index == NONE ?
 					"<none>" :
@@ -2339,15 +2339,15 @@ static short ai_scripting_migrate_find_target_squad(
 }
 
 static void ai_scripting_migrate_internal(
-	long source_ai_reference,
-	long target_ai_reference,
+	int32_t source_ai_reference,
+	int32_t target_ai_reference,
 	boolean generate_stimulus,
 	boolean advancing_stimulus)
 {
 	if (source_ai_reference != NONE && target_ai_reference != NONE)
 	{
-		long source_encounter_index = source_ai_reference & UNSIGNED_SHORT_MAX;
-		long target_encounter_index = target_ai_reference & UNSIGNED_SHORT_MAX;
+		int32_t source_encounter_index = source_ai_reference & UNSIGNED_SHORT_MAX;
+		int32_t target_encounter_index = target_ai_reference & UNSIGNED_SHORT_MAX;
 
 		if (source_encounter_index != NONE && target_encounter_index != NONE)
 		{
@@ -2500,7 +2500,7 @@ static void ai_scripting_migrate_internal(
 					 * migrations (the later HCEA build clears it unconditionally). A corrected build would
 					 * presumably test the type of source_ai_reference instead.
 					 */
-					if (((unsigned long)source_encounter_index >> 30) == _ai_reference_type_encounter)
+					if (((uint32_t)source_encounter_index >> 30) == _ai_reference_type_encounter)
 					{
 						source_encounter->is_prevehicle_encounter = FALSE;
 					}
@@ -2563,8 +2563,8 @@ static void ai_scripting_migrate_internal(
 }
 
 void ai_scripting_migrate(
-	long source_ai_reference,
-	long target_ai_reference)
+	int32_t source_ai_reference,
+	int32_t target_ai_reference)
 {
 	if (ai_debug.print_migration || ai_debug.print_scripting)
 	{
@@ -2599,13 +2599,13 @@ void ai_scripting_migrate(
 }
 
 static void ai_scripting_migrate_by_unit_internal(
-	long unit_index,
-	long target_ai_reference,
+	int32_t unit_index,
+	int32_t target_ai_reference,
 	boolean generate_stimulus,
 	boolean advancing_stimulus)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long actor_index = unit->unit.actor_index != NONE ?
+	int32_t actor_index = unit->unit.actor_index != NONE ?
 		unit->unit.actor_index :
 		unit->unit.swarm_actor_index;
 
@@ -2615,7 +2615,7 @@ static void ai_scripting_migrate_by_unit_internal(
 		struct actor_definition *actor_definition = actor_definition_get(actor->meta.definition_index);
 		struct actor_variant_definition *actor_variant_definition =
 			actor_variant_definition_get(actor->meta.variant_definition_index);
-		long target_encounter_index = target_ai_reference & UNSIGNED_SHORT_MAX;
+		int32_t target_encounter_index = target_ai_reference & UNSIGNED_SHORT_MAX;
 		boolean same_encounter = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) ==
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(target_encounter_index);
 		short target_squad_index = ai_scripting_migrate_find_target_squad(
@@ -2642,8 +2642,8 @@ static void ai_scripting_migrate_by_unit_internal(
 }
 
 void ai_scripting_migrate_by_unit(
-	long object_list_index,
-	long target_ai_reference)
+	int32_t object_list_index,
+	int32_t target_ai_reference)
 {
 	if (ai_debug.print_migration || ai_debug.print_scripting)
 	{
@@ -2663,8 +2663,8 @@ void ai_scripting_migrate_by_unit(
 
 	if (object_list_index != NONE && target_ai_reference != NONE)
 	{
-		long reference_index;
-		long unit_index = object_list_get_first(object_list_index, &reference_index);
+		int32_t reference_index;
+		int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 		while (unit_index != NONE)
 		{
@@ -2672,7 +2672,7 @@ void ai_scripting_migrate_by_unit(
 
 			if (unit)
 			{
-				long child_object_index;
+				int32_t child_object_index;
 
 				ai_scripting_migrate_by_unit_internal(
 					unit_index,
@@ -2707,8 +2707,8 @@ void ai_scripting_migrate_by_unit(
 }
 
 void ai_scripting_migrate_and_speak(
-	long source_ai_reference,
-	long target_ai_reference,
+	int32_t source_ai_reference,
+	int32_t target_ai_reference,
 	char const *speech_type)
 {
 	boolean advancing_stimulus;
@@ -2899,7 +2899,7 @@ void ai_scripting_conversation_advance(
 }
 
 void ai_scripting_stop_looking(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -2912,7 +2912,7 @@ void ai_scripting_stop_looking(
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
 	{
-		long actor_index = unit_get(unit_index)->unit.actor_index;
+		int32_t actor_index = unit_get(unit_index)->unit.actor_index;
 		if (actor_index != NONE)
 			actor_look_secondary_stop(actor_index);
 	}
@@ -2921,8 +2921,8 @@ void ai_scripting_stop_looking(
 }
 
 void ai_scripting_go_to_vehicle(
-	long ai_reference,
-	long unit_index,
+	int32_t ai_reference,
+	int32_t unit_index,
 	char const *seat_substring_name)
 {
 	if (ai_debug.print_scripting)
@@ -2948,8 +2948,8 @@ void ai_scripting_go_to_vehicle(
 }
 
 void ai_scripting_go_to_vehicle_override(
-	long ai_reference,
-	long unit_index,
+	int32_t ai_reference,
+	int32_t unit_index,
 	char const *seat_substring_name)
 {
 	if (ai_debug.print_scripting)
@@ -2988,11 +2988,11 @@ void ai_scripting_erase_all(
 }
 
 void ai_scripting_select(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
-		long encounter_index;
+		int32_t encounter_index;
 
 		if (ai_reference == NONE)
 			encounter_index = NONE;
@@ -3006,7 +3006,7 @@ void ai_scripting_select(
 }
 
 short ai_scripting_status(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	short status = 0;
 	struct ai_script_actor_reference_iterator iterator;
@@ -3031,7 +3031,7 @@ short ai_scripting_status(
 }
 
 void ai_scripting_spawn_actor(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3043,12 +3043,12 @@ void ai_scripting_spawn_actor(
 
 	if (ai_globals->ai_initialized_for_map && ai_reference != NONE)
 	{
-		long encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
-		short squad_index = ((unsigned long)ai_reference >> 30) == _ai_reference_type_squad ?
-			((unsigned long)ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
+		int32_t encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
+		short squad_index = ((uint32_t)ai_reference >> 30) == _ai_reference_type_squad ?
+			((uint32_t)ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
 
 		if (squad_index == NONE &&
-			((unsigned long)ai_reference >> 30) == _ai_reference_type_platoon)
+			((uint32_t)ai_reference >> 30) == _ai_reference_type_platoon)
 		{
 			struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
 				&global_scenario_get()->ai_encounters,
@@ -3065,7 +3065,7 @@ void ai_scripting_spawn_actor(
 					search_index,
 					struct squad_definition);
 
-				if (squad_definition->platoon_index == (((unsigned long)ai_reference >> 16) & UNSIGNED_CHAR_MAX))
+				if (squad_definition->platoon_index == (((uint32_t)ai_reference >> 16) & UNSIGNED_CHAR_MAX))
 				{
 					squad_index = search_index;
 					break;
@@ -3081,8 +3081,8 @@ void ai_scripting_spawn_actor(
 }
 
 void ai_scripting_vehicle_encounter(
-	long unit_index,
-	long ai_reference)
+	int32_t unit_index,
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3116,7 +3116,7 @@ void ai_scripting_vehicle_encounter(
 					struct encounter_definition);
 				short squad_index = 0;
 
-				switch ((unsigned long)ai_reference >> 30)
+				switch ((uint32_t)ai_reference >> 30)
 				{
 				case _ai_reference_type_encounter:
 					break;
@@ -3194,8 +3194,8 @@ void ai_scripting_vehicle_encounter(
 }
 
 void ai_scripting_attach_unit(
-	long unit_index,
-	long ai_reference)
+	int32_t unit_index,
+	int32_t ai_reference)
 {
 	struct scenario *scenario = global_scenario_get();
 
@@ -3216,7 +3216,7 @@ void ai_scripting_attach_unit(
 		unit_index != NONE &&
 		ai_reference != NONE)
 	{
-		long encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
+		int32_t encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
 
 		if (VALID_INDEX(encounter_index, scenario->ai_encounters.count))
 		{
@@ -3224,16 +3224,16 @@ void ai_scripting_attach_unit(
 				&global_scenario_get()->ai_encounters,
 				DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter_index),
 				struct encounter_definition);
-			long squad_index = 0;
+			int32_t squad_index = 0;
 
-			if (((unsigned long)ai_reference >> 30) == _ai_reference_type_squad)
+			if (((uint32_t)ai_reference >> 30) == _ai_reference_type_squad)
 			{
 				squad_index = (ai_reference >> 16) & UNSIGNED_CHAR_MAX;
 			}
-			else if (((unsigned long)ai_reference >> 30) == _ai_reference_type_platoon)
+			else if (((uint32_t)ai_reference >> 30) == _ai_reference_type_platoon)
 			{
-				long platoon_index = (ai_reference >> 16) & UNSIGNED_CHAR_MAX;
-				long search_index;
+				int32_t platoon_index = (ai_reference >> 16) & UNSIGNED_CHAR_MAX;
+				int32_t search_index;
 
 				for (search_index = 0;
 					search_index < encounter_definition->squads.count;
@@ -3258,7 +3258,7 @@ void ai_scripting_attach_unit(
 					struct squad_definition);
 
 				/* port: an entry the palette has (a map's index), as the others here */
-				long actor_variant_index = NONE;
+				int32_t actor_variant_index = NONE;
 
 				if (VALID_INDEX(squad_definition->actor_palette_index, scenario->ai_actor_palette.count))
 				{
@@ -3283,14 +3283,14 @@ void ai_scripting_attach_unit(
 					port/linux/game/stubbs_horde.c) */
 					if (actor_variant_index == NONE)
 						actor_variant_index = stubbs_horde_palette_variant_for_unit(unit_index);
-					error(_error_silent, "ai_attach: Stubbs mode: %s/%s takes actor variant %08lX for unit tag %08lX",
-						encounter_definition->name, squad_definition->name, (unsigned long)actor_variant_index,
-						(unsigned long)unit_get(unit_index)->definition_index);
+					error(_error_silent, "ai_attach: Stubbs mode: %s/%s takes actor variant %08X for unit tag %08X",
+						encounter_definition->name, squad_definition->name, (uint32_t)actor_variant_index,
+						(uint32_t)unit_get(unit_index)->definition_index);
 				}
 #endif
 				if (actor_variant_index != NONE)
 				{
-					long actor_definition_index = actor_variant_definition_get(
+					int32_t actor_definition_index = actor_variant_definition_get(
 						actor_variant_index)->actor_reference.index;
 
 					if (actor_definition_index != NONE)
@@ -3406,7 +3406,7 @@ void ai_scripting_allegiance(
 }
 
 void ai_scripting_renew(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	struct ai_script_actor_reference_iterator iterator;
 	struct actor_datum *actor;
@@ -3457,11 +3457,11 @@ void ai_scripting_renew(
 }
 
 void ai_scripting_braindead_by_unit(
-	long object_list_index,
+	int32_t object_list_index,
 	boolean braindead)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	if (ai_debug.print_scripting)
 	{
@@ -3478,7 +3478,7 @@ void ai_scripting_braindead_by_unit(
 
 		if (unit)
 		{
-			long child_object_index;
+			int32_t child_object_index;
 
 			if (unit->unit.actor_index != NONE)
 			{
@@ -3519,7 +3519,7 @@ void ai_scripting_braindead_by_unit(
 }
 
 void ai_scripting_force_active_by_unit(
-	long unit_index,
+	int32_t unit_index,
 	boolean force)
 {
 	if (ai_debug.print_scripting)
@@ -3534,7 +3534,7 @@ void ai_scripting_force_active_by_unit(
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
 	{
-		long actor_index = unit_get(unit_index)->unit.actor_index;
+		int32_t actor_index = unit_get(unit_index)->unit.actor_index;
 
 		if (actor_index != NONE)
 		{
@@ -3567,8 +3567,8 @@ void ai_scripting_force_active_by_unit(
 }
 
 void ai_scripting_attach_free(
-	long unit_index,
-	long actor_variant_definition_index)
+	int32_t unit_index,
+	int32_t actor_variant_definition_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3586,7 +3586,7 @@ void ai_scripting_attach_free(
 		unit_index != NONE &&
 		actor_variant_definition_index != NONE)
 	{
-		long actor_definition_index =
+		int32_t actor_definition_index =
 			actor_variant_definition_get(actor_variant_definition_index)->actor_reference.index;
 
 		if (actor_definition_index != NONE)
@@ -3624,8 +3624,8 @@ void ai_scripting_attach_free(
 }
 
 void ai_scripting_try_to_fight(
-	long ai_reference,
-	long target_ai_reference)
+	int32_t ai_reference,
+	int32_t target_ai_reference)
 {
 	struct ai_script_actor_reference_iterator iterator;
 	struct actor_datum *actor;
@@ -3658,7 +3658,7 @@ void ai_scripting_try_to_fight(
 }
 
 void ai_scripting_set_return_state(
-	long ai_reference,
+	int32_t ai_reference,
 	short default_state)
 {
 	if (ai_debug.print_scripting)
@@ -3702,8 +3702,8 @@ void ai_scripting_set_return_state(
 }
 
 void ai_scripting_magically_see_unit(
-	long ai_reference,
-	long unit_index)
+	int32_t ai_reference,
+	int32_t unit_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3729,7 +3729,7 @@ void ai_scripting_magically_see_unit(
 			actor;
 			actor = ai_index_actor_iterator_next(&iterator))
 		{
-			long prop_index;
+			int32_t prop_index;
 
 			if (actor->meta.encounter_index != NONE)
 				encounter_force_activate(actor->meta.encounter_index);
@@ -3744,8 +3744,8 @@ void ai_scripting_magically_see_unit(
 }
 
 void ai_scripting_magically_see_encounter(
-	long ai_reference,
-	long target_ai_reference)
+	int32_t ai_reference,
+	int32_t target_ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3787,8 +3787,8 @@ void ai_scripting_magically_see_encounter(
 }
 
 void ai_scripting_link_activation(
-	long ai_reference,
-	long link_ai_reference)
+	int32_t ai_reference,
+	int32_t link_ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3820,7 +3820,7 @@ void ai_scripting_link_activation(
 }
 
 void ai_scripting_free(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3857,10 +3857,10 @@ void ai_scripting_free(
 }
 
 void ai_scripting_free_units(
-	long object_list_index)
+	int32_t object_list_index)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 	short freed_count = 0;
 
 	if (ai_debug.print_scripting)
@@ -3895,7 +3895,7 @@ void ai_scripting_free_units(
 }
 
 void ai_scripting_exit_vehicle(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	struct ai_script_actor_reference_iterator iterator;
 	struct actor_datum *actor;
@@ -3921,7 +3921,7 @@ void ai_scripting_exit_vehicle(
 }
 
 void ai_scripting_magically_see_players(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -3949,7 +3949,7 @@ void ai_scripting_magically_see_players(
 }
 
 void ai_scripting_set_current_state(
-	long ai_reference,
+	int32_t ai_reference,
 	short current_state)
 {
 	if (ai_debug.print_scripting)
@@ -3978,7 +3978,7 @@ void ai_scripting_set_current_state(
 }
 
 void ai_scripting_command_list(
-	long ai_reference,
+	int32_t ai_reference,
 	short command_list_index)
 {
 	struct ai_script_actor_reference_iterator iterator;
@@ -4014,7 +4014,7 @@ void ai_scripting_command_list(
 }
 
 void ai_scripting_command_list_by_unit(
-	long unit_index,
+	int32_t unit_index,
 	short command_list_index)
 {
 	if (ai_debug.print_scripting)
@@ -4049,7 +4049,7 @@ void ai_scripting_command_list_by_unit(
 }
 
 void ai_scripting_try_to_fight_nothing(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	struct ai_script_actor_reference_iterator iterator;
 	struct actor_datum *actor;
@@ -4074,7 +4074,7 @@ void ai_scripting_try_to_fight_nothing(
 }
 
 void ai_scripting_try_to_fight_player(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	struct ai_script_actor_reference_iterator iterator;
 	struct actor_datum *actor;
@@ -4099,11 +4099,11 @@ void ai_scripting_try_to_fight_player(
 }
 
 void ai_scripting_ignore(
-	long object_list_index,
+	int32_t object_list_index,
 	boolean ignore)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	if (ai_debug.print_scripting)
 	{
@@ -4128,11 +4128,11 @@ void ai_scripting_ignore(
 }
 
 void ai_scripting_prefer_target(
-	long object_list_index,
+	int32_t object_list_index,
 	boolean prefer)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	if (ai_debug.print_scripting)
 	{
@@ -4157,7 +4157,7 @@ void ai_scripting_prefer_target(
 }
 
 static void ai_scripting_teleport_starting_location_private(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean only_if_unsupported)
 {
 	struct ai_script_actor_reference_iterator iterator;
@@ -4213,7 +4213,7 @@ static void ai_scripting_teleport_starting_location_private(
 }
 
 void ai_scripting_teleport_starting_location_if_unsupported(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -4233,7 +4233,7 @@ void ai_scripting_teleport_starting_location_if_unsupported(
 }
 
 void ai_scripting_teleport_starting_location(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -4253,7 +4253,7 @@ void ai_scripting_teleport_starting_location(
 }
 
 void ai_scripting_command_list_advance(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	struct ai_script_actor_reference_iterator iterator;
 
@@ -4273,7 +4273,7 @@ void ai_scripting_command_list_advance(
 }
 
 void ai_scripting_erase(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -4285,9 +4285,9 @@ void ai_scripting_erase(
 
 	if (ai_reference != NONE)
 	{
-		long squad_index = ((unsigned long)ai_reference >> 30) == _ai_reference_type_squad ?
+		int32_t squad_index = ((uint32_t)ai_reference >> 30) == _ai_reference_type_squad ?
 			(ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
-		long platoon_index = ((unsigned long)ai_reference >> 30) == _ai_reference_type_platoon ?
+		int32_t platoon_index = ((uint32_t)ai_reference >> 30) == _ai_reference_type_platoon ?
 			(ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
 
 		ai_erase(ai_reference & UNSIGNED_SHORT_MAX, platoon_index, squad_index, FALSE);
@@ -4297,7 +4297,7 @@ void ai_scripting_erase(
 }
 
 void ai_scripting_place(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -4309,9 +4309,9 @@ void ai_scripting_place(
 
 	if (ai_reference != NONE)
 	{
-		long squad_index = ((unsigned long)ai_reference >> 30) == _ai_reference_type_squad ?
+		int32_t squad_index = ((uint32_t)ai_reference >> 30) == _ai_reference_type_squad ?
 			(ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
-		long platoon_index = ((unsigned long)ai_reference >> 30) == _ai_reference_type_platoon ?
+		int32_t platoon_index = ((uint32_t)ai_reference >> 30) == _ai_reference_type_platoon ?
 			(ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
 
 		encounter_create(ai_reference & UNSIGNED_SHORT_MAX, platoon_index, squad_index);
@@ -4325,8 +4325,8 @@ void ai_scripting_place(
 }
 
 void ai_scripting_look_at_object(
-	long unit_index,
-	long object_index)
+	int32_t unit_index,
+	int32_t object_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -4339,7 +4339,7 @@ void ai_scripting_look_at_object(
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index) && object_index != NONE)
 	{
-		long actor_index = unit_get(unit_index)->unit.actor_index;
+		int32_t actor_index = unit_get(unit_index)->unit.actor_index;
 
 		if (actor_index != NONE)
 		{
@@ -4360,10 +4360,10 @@ void ai_scripting_look_at_object(
 }
 
 void ai_scripting_set_team(
-	long ai_reference,
+	int32_t ai_reference,
 	short team_index)
 {
-	long encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
+	int32_t encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
 	struct encounter_actor_iterator iterator;
 	struct actor_datum *actor;
 
@@ -4383,7 +4383,7 @@ void ai_scripting_set_team(
 }
 
 void ai_scripting_command_list_advance_by_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (ai_debug.print_scripting)
 	{
@@ -4414,8 +4414,8 @@ void ai_scripting_command_list_advance_by_unit(
 }
 
 static short ai_scripting_command_list_status_internal(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control)
@@ -4452,12 +4452,12 @@ static short ai_scripting_command_list_status_internal(
 }
 
 short ai_scripting_command_list_status(
-	long object_list_index)
+	int32_t object_list_index)
 {
 	short result = 0;
-	long game_time = game_time_get();
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t game_time = game_time_get();
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	while (unit_index != NONE)
 	{
@@ -4560,8 +4560,8 @@ static int ai_scripting_vehicle_candidate_qsort(
 }
 
 static void ai_scripting_go_to_vehicle_internal(
-	long ai_reference,
-	long unit_index,
+	int32_t ai_reference,
+	int32_t unit_index,
 	char const *seat_substring_name,
 	boolean override_previous_vehicles)
 {
@@ -4657,8 +4657,8 @@ static void ai_scripting_go_to_vehicle_internal(
 	return;
 }
 
-static long ai_scripting_assess_status(
-	long actor_index)
+static int32_t ai_scripting_assess_status(
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -4684,7 +4684,7 @@ static long ai_scripting_assess_status(
 }
 
 static void ai_scripting_kill_internal(
-	long ai_reference,
+	int32_t ai_reference,
 	boolean silent)
 {
 	struct ai_script_actor_reference_iterator iterator;
@@ -4699,14 +4699,14 @@ static void ai_scripting_kill_internal(
 	return;
 }
 
-static long ai_scripting_count_internal(
-	long ai_reference,
+static int32_t ai_scripting_count_internal(
+	int32_t ai_reference,
 	short count_type,
-	long *original_count_reference,
+	int32_t *original_count_reference,
 	real *strength_reference)
 {
-	long count = 0;
-	long original_count = 0;
+	int32_t count = 0;
+	int32_t original_count = 0;
 	real strength = 0.0f;
 
 	match_assert(
@@ -4718,11 +4718,11 @@ static long ai_scripting_count_internal(
 	{
 		struct scenario *scenario = global_scenario_get();
 
-		switch ((unsigned long)ai_reference >> 30)
+		switch ((uint32_t)ai_reference >> 30)
 		{
 		case 0:
 		{
-			long encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
+			int32_t encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
 			if (VALID_INDEX(encounter_index, scenario->ai_encounters.count))
 			{
 				struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -4750,7 +4750,7 @@ static long ai_scripting_count_internal(
 		}
 		case 1:
 		{
-			long encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
+			int32_t encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
 			if (VALID_INDEX(encounter_index, scenario->ai_encounters.count))
 			{
 				struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -4784,7 +4784,7 @@ static long ai_scripting_count_internal(
 		}
 		case 2:
 		{
-			long encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
+			int32_t encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
 			if (VALID_INDEX(encounter_index, scenario->ai_encounters.count))
 			{
 				struct encounter_datum *encounter = encounter_get(encounter_index);

@@ -19,7 +19,7 @@ STRUCTURE_BSP_DEFINITIONS.C
 
 /* port: the pvs of a cluster (from the map) that is not one of the bsp's,
 or whose pvs is not in the map's cluster data: no cluster is visible */
-static unsigned long structure_bsp_empty_cluster_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+static uint32_t structure_bsp_empty_cluster_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 
 /* ---------- public code */
 
@@ -31,18 +31,18 @@ Every retail bsp does. Cheap enough to check where the bsp is used */
 boolean structure_bsp_port_verify(
 	struct structure_bsp const *structure_bsp)
 {
-	long cluster_count = structure_bsp->clusters.count;
+	int32_t cluster_count = structure_bsp->clusters.count;
 
 	return structure_bsp->collision_bsp.count > 0 &&
 		cluster_count > 0 &&
 		cluster_count <= MAXIMUM_CLUSTERS_PER_STRUCTURE &&
 		structure_bsp->surfaces.count >= 0 &&
 		structure_bsp->surfaces.count <= MAXIMUM_SURFACES_PER_STRUCTURE &&
-		structure_bsp->cluster_data.size >= cluster_count * (long)BIT_VECTOR_SIZE_IN_BYTES(cluster_count) &&
+		structure_bsp->cluster_data.size >= cluster_count * (int32_t)BIT_VECTOR_SIZE_IN_BYTES(cluster_count) &&
 		structure_bsp->sound_cluster_data.size >= cluster_count * (cluster_count - 1) / 2;
 }
 
-unsigned long *structure_bsp_get_cluster_pvs(
+uint32_t *structure_bsp_get_cluster_pvs(
 	struct structure_bsp *structure_bsp,
 	short cluster_index)
 {
@@ -54,16 +54,16 @@ unsigned long *structure_bsp_get_cluster_pvs(
 	if (cluster_index < 0 ||
 		cluster_index >= structure_bsp->clusters.count ||
 		structure_bsp->clusters.count > MAXIMUM_CLUSTERS_PER_STRUCTURE ||
-		(cluster_index + 1) * (long)BIT_VECTOR_SIZE_IN_BYTES(structure_bsp->clusters.count) >
+		(cluster_index + 1) * (int32_t)BIT_VECTOR_SIZE_IN_BYTES(structure_bsp->clusters.count) >
 			structure_bsp->cluster_data.size)
 	{
 		return structure_bsp_empty_cluster_pvs;
 	}
 
 	// Get pointer to bitvector starting at the cluster index
-	return (unsigned long *)(
+	return (uint32_t *)(
 		(byte *)xbox_pointer(structure_bsp->cluster_data.address) +
-		sizeof(unsigned long) * cluster_index *
+		sizeof(uint32_t) * cluster_index *
 		BIT_VECTOR_SIZE_IN_LONGS(structure_bsp->clusters.count));
 }
 
@@ -72,7 +72,7 @@ the surface: the map's lightmaps and materials are searched as they are
 given, and what a malformed map's search ends on is not used */
 boolean structure_bsp_find_material_for_surface(
 	struct structure_bsp *structure,
-	long surface_index,
+	int32_t surface_index,
 	short *lightmap_index,
 	short *material_index)
 {
@@ -185,7 +185,7 @@ boolean structure_bsp_find_material_for_surface(
 }
 
 void vertex_type_from_shader_tag(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	short *vertex_type,
 	short *lightmap_vertex_type,
 	boolean compressed)
@@ -212,7 +212,7 @@ byte *structure_bsp_get_cluster_encoded_sound_data(
 	short row_index,
 	short column_index)
 {
-	long offset = row_index * (structure_bsp->clusters.count-1)-row_index*(row_index+1)/2+column_index-1;
+	int32_t offset = row_index * (structure_bsp->clusters.count-1)-row_index*(row_index+1)/2+column_index-1;
 
 	match_assert("c:\\halo\\SOURCE\\structures\\structure_bsp_definitions.c", 1202, row_index<column_index);
 	match_assert("c:\\halo\\SOURCE\\structures\\structure_bsp_definitions.c", 1203, offset>=0 && offset<structure_bsp->sound_cluster_data.size);
@@ -274,9 +274,9 @@ byte structure_bsp_get_cluster_encoded_sound_distance(
 /* port: where a structure bsp keeps its clusters' visibility (bit vectors of
 the map's little-endian longs in tag data), for a big-endian machine's map
 loader to make them the machine's longs (port/console/game/tag_byte_swap.c) */
-unsigned long structure_bsp_cluster_data_offset(
+uint32_t structure_bsp_cluster_data_offset(
 	void)
 {
-	return (unsigned long)offsetof(struct structure_bsp, cluster_data);
+	return (uint32_t)offsetof(struct structure_bsp, cluster_data);
 }
 #endif

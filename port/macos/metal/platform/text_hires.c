@@ -57,7 +57,7 @@ static struct
 	/* the height of the tag's capitals, which it is sized to */
 	float cap_height;
 } fonts[MAXIMUM_FONTS];
-static long font_count;
+static int32_t font_count;
 
 /* the player's font files (0 small, 1 large), as the settings were when
 last read: their paths ("" for the built-in fonts) and data (NULL when
@@ -67,12 +67,12 @@ static struct
 	char path[1024];
 	unsigned char *data;
 } player_fonts[2];
-static unsigned long player_fonts_read_at = (unsigned long)-1;
+static uint32_t player_fonts_read_at = (uint32_t)-1;
 
 static struct
 {
-	long font;          /* -1: free */
-	unsigned long code;
+	int32_t font;          /* -1: free */
+	uint32_t code;
 	short x, y, width, height;
 	short left, top;    /* the glyph's corner, in pixels from the pen on the baseline */
 	float advance;      /* in units of the 480 lines */
@@ -82,7 +82,7 @@ static unsigned char *atlas;
 static float atlas_scale;   /* the pixels per unit its glyphs have */
 static int pack_x, pack_y, pack_row_height;
 static int dirty_top = ATLAS_SIZE, dirty_bottom;
-static unsigned long placeholder_data, placeholder_width, placeholder_height;
+static uint32_t placeholder_data, placeholder_width, placeholder_height;
 static gpu_texture atlas_texture;
 
 /* tag names compared as the game does, ignoring case (and without the POSIX
@@ -100,7 +100,7 @@ static int names_differ(const char *a, const char *b)
 static int text_enabled(void)
 {
 	static int enabled;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -120,7 +120,7 @@ int text_hires_enabled(void)
 /* the atlas emptied: every glyph to be rasterized again */
 static void atlas_reset(float scale)
 {
-	long index;
+	int32_t index;
 
 	if (!atlas)
 		atlas = malloc(ATLAS_SIZE * ATLAS_SIZE);
@@ -134,7 +134,7 @@ static void atlas_reset(float scale)
 	dirty_bottom = ATLAS_SIZE;
 }
 
-int text_hires_font_file(int large, char *path, unsigned long size)
+int text_hires_font_file(int large, char *path, uint32_t size)
 {
 	const char *value = large && *config_string("display.high_res_font_large") ?
 		config_string("display.high_res_font_large") : config_string("display.high_res_font");
@@ -162,7 +162,7 @@ static unsigned char *read_font_file(const char *path)
 {
 	FILE *file = fopen(path, "rb");
 	unsigned char *data = NULL;
-	long size = -1;
+	int32_t size = -1;
 	stbtt_fontinfo info;
 	int x0, y0, x1, y1;
 
@@ -210,7 +210,7 @@ static const struct text_hires_embedded *embedded_font(const char *tag_name)
 
 /* the font of a slot read (again), from the player's file for its role or
 else its built-in one: its scale 0 when it has none */
-static void font_load(long font)
+static void font_load(int32_t font)
 {
 	const struct text_hires_embedded *embedded = embedded_font(fonts[font].tag);
 	int large, x0, y0, x1, y1;
@@ -254,7 +254,7 @@ static void player_fonts_check(void)
 {
 	char paths[2][1024];
 	int role, changed = 0;
-	long font;
+	int32_t font;
 
 	if (player_fonts_read_at == config_changes())
 		return;
@@ -281,9 +281,9 @@ static void player_fonts_check(void)
 	atlas_scale = -1.0f;
 }
 
-long text_hires_font(char const *tag_name, float cap_height, float oversample)
+int32_t text_hires_font(char const *tag_name, float cap_height, float oversample)
 {
-	long font;
+	int32_t font;
 
 	if (!text_enabled() || !tag_name || cap_height <= 0.0f)
 		return -1;
@@ -306,7 +306,7 @@ long text_hires_font(char const *tag_name, float cap_height, float oversample)
 	return fonts[font].scale > 0.0f ? font : -1;
 }
 
-int text_hires_covers(long font, unsigned long code)
+int text_hires_covers(int32_t font, uint32_t code)
 {
 	if (font < 0 || font >= font_count || fonts[font].scale <= 0.0f)
 		return 0;
@@ -314,12 +314,12 @@ int text_hires_covers(long font, unsigned long code)
 	return code < 32 || code == ' ' || stbtt_FindGlyphIndex(&fonts[font].info, (int)code) != 0;
 }
 
-int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *glyph)
+int text_hires_glyph(int32_t font, uint32_t code, struct text_hires_glyph *glyph)
 {
 	float scale = halo_screen_pixel_scale();
 	float pixel_scale;
-	unsigned long slot;
-	long probe;
+	uint32_t slot;
+	int32_t probe;
 
 	player_fonts_check();
 	if (font < 0 || font >= font_count || fonts[font].scale <= 0.0f || !placeholder_data || scale <= 0.0f)
@@ -328,7 +328,7 @@ int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *gly
 		atlas_reset(scale);
 	if (!atlas)
 		return 0;
-	slot = ((unsigned long)font * 2654435761UL ^ code * 40503UL) & (GLYPH_CACHE_SIZE - 1);
+	slot = ((uint32_t)font * 2654435761UL ^ code * 40503UL) & (GLYPH_CACHE_SIZE - 1);
 	for (probe = 0; probe < GLYPH_CACHE_SIZE; probe++, slot = (slot + 1) & (GLYPH_CACHE_SIZE - 1))
 	{
 		if (glyphs[slot].font == -1 || (glyphs[slot].font == font && glyphs[slot].code == code))
@@ -408,14 +408,14 @@ int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *gly
 	return 1;
 }
 
-void text_hires_register_atlas(const unsigned long *texture, unsigned long width, unsigned long height)
+void text_hires_register_atlas(const uint32_t *texture, uint32_t width, uint32_t height)
 {
 	placeholder_data = texture ? texture[1] : 0;
 	placeholder_width = width;
 	placeholder_height = height;
 }
 
-unsigned int text_hires_atlas_texture(unsigned long data)
+unsigned int text_hires_atlas_texture(uint32_t data)
 {
 	if (!data || data != placeholder_data || !atlas)
 		return 0;
@@ -443,9 +443,9 @@ unsigned int text_hires_atlas_texture(unsigned long data)
 
 		if (texels)
 		{
-			long index;
+			int32_t index;
 
-			for (index = 0; index < (long)ATLAS_SIZE * ATLAS_SIZE; index++)
+			for (index = 0; index < (int32_t)ATLAS_SIZE * ATLAS_SIZE; index++)
 			{
 				texels[index * 4 + 0] = texels[index * 4 + 1] = texels[index * 4 + 2] = 255;
 				texels[index * 4 + 3] = atlas[index];

@@ -2,7 +2,7 @@
 and macOS (``ninja freebsd64``).
 
 The 64-bit Linux build's game and platform layer (tools/linux64_build.py,
-tools/lp64_build.py: HALO_64BIT and the `long` rewrite), compiled as native
+tools/lp64_build.py: HALO_64BIT and fixed-width game types), compiled as native
 x86-64 code with the host's own C library, the ports' SDL3 and desktop
 OpenGL. It links build/<host>/halo.
 

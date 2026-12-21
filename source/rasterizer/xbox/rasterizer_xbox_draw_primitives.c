@@ -269,9 +269,9 @@ struct rasterizer_triangle
 
 struct dynamic_vertex_group
 {
-	long vertex_count;
-	long maximum_vertex_count;
-	long total_vertex_count;
+	int32_t vertex_count;
+	int32_t maximum_vertex_count;
+	int32_t total_vertex_count;
 	/* (a ring: rd_buffer_make, render_device.h) */
 	rd_buffer d3d_vertex_buffer;
 	boolean first_lock;
@@ -282,8 +282,8 @@ struct dynamic_vertex_buffer
 {
 	short type;
 	word pad02;
-	long vertex_start_index;
-	long vertex_count;
+	int32_t vertex_start_index;
+	int32_t vertex_count;
 	byte *vertices;
 };
 
@@ -291,21 +291,21 @@ struct dynamic_vertices_globals
 {
 	struct dynamic_vertex_group groups[NUMBER_OF_RASTERIZER_VERTEX_TYPES];
 	struct dynamic_vertex_buffer buffers[RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS];
-	long buffer_count;
+	int32_t buffer_count;
 };
 
 struct dynamic_triangle_buffer
 {
-	long triangle_start_index;
-	long triangle_count;
+	int32_t triangle_start_index;
+	int32_t triangle_count;
 	short *triangles;
 };
 
 struct dynamic_triangles_globals
 {
 	struct dynamic_triangle_buffer buffers[RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLE_BUFFERS];
-	long buffer_count;
-	long triangle_count;
+	int32_t buffer_count;
+	int32_t triangle_count;
 	rd_buffer d3d_index_buffer;
 	boolean first_lock;
 	byte pad300d[3];
@@ -333,7 +333,7 @@ static DRAW_PRIMITIVES_NOINLINE rd_layout draw_primitives_layout(
 static DRAW_PRIMITIVES_NOINLINE void draw_primitives_stream(
 	short vertex_type,
 	rd_buffer buffer,
-	long vertex_size,
+	int32_t vertex_size,
 	uint32_t byte_order);
 static void draw_primitives_data_error(
 	char const *problem);
@@ -341,11 +341,11 @@ static boolean draw_primitives_vertex_buffer_valid(
 	struct vertex_buffer const *vertex_buffer);
 static boolean draw_primitives_triangle_buffer_valid(
 	struct triangle_buffer const *triangle_buffer,
-	long *triangle_count);
+	int32_t *triangle_count);
 static boolean draw_primitives_dynamic_triangle_count_valid(
 	struct dynamic_triangle_buffer const *dynamic_triangle_buffer,
-	long first_triangle_index,
-	long *triangle_count);
+	int32_t first_triangle_index,
+	int32_t *triangle_count);
 
 /* ---------- globals */
 
@@ -373,7 +373,7 @@ static boolean dynamic_vertices_overflow_warning = FALSE;
 /* port: the dynamic triangles the index buffer holds: the Xbox's, or more on
 a console above its memory baseline (halo_console_memory.h), set as the
 buffer is made */
-static long dynamic_triangles_maximum = RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLES;
+static int32_t dynamic_triangles_maximum = RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLES;
 
 
 /* ---------- public code */
@@ -409,7 +409,7 @@ boolean rasterizer_dynamic_geometry_initialize(
 		vertex_type++)
 	{
 		struct dynamic_vertex_group *group = &dynamic_vertices.groups[vertex_type];
-		long count;
+		int32_t count;
 
 		switch (vertex_type)
 		{
@@ -479,7 +479,7 @@ boolean rasterizer_dynamic_geometry_initialize(
 void rasterizer_dynamic_geometry_begin(
 	void)
 {
-	long vertex_type;
+	int32_t vertex_type;
 
 	if (rasterizer_debug_options.splitscreen_VB_optimization_enabled)
 	{
@@ -543,7 +543,7 @@ void rasterizer_dynamic_geometry_dispose(
 	void)
 {
 	struct dynamic_vertex_group *group;
-	long vertex_type;
+	int32_t vertex_type;
 
 	match_assert(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -576,10 +576,10 @@ void rasterizer_dynamic_geometry_dispose(
 	return;
 }
 
-long _rasterizer_dynamic_triangles_new(
-	long count)
+int32_t _rasterizer_dynamic_triangles_new(
+	int32_t count)
 {
-	long dynamic_triangle_buffer_index = NONE;
+	int32_t dynamic_triangle_buffer_index = NONE;
 
 	match_assert(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -626,7 +626,7 @@ long _rasterizer_dynamic_triangles_new(
 }
 
 short *_rasterizer_dynamic_triangles_lock(
-	long dynamic_triangle_buffer_index)
+	int32_t dynamic_triangle_buffer_index)
 {
 	short *triangles = NULL;
 
@@ -685,7 +685,7 @@ short *_rasterizer_dynamic_triangles_lock(
 }
 
 void _rasterizer_dynamic_triangles_unlock(
-	long dynamic_triangle_buffer_index)
+	int32_t dynamic_triangle_buffer_index)
 {
 	match_assert(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -718,16 +718,16 @@ void _rasterizer_dynamic_triangles_unlock(
 }
 
 void _rasterizer_dynamic_triangles_delete(
-	long triangle_buffer_index)
+	int32_t triangle_buffer_index)
 {
 	return;
 }
 
-long _rasterizer_dynamic_vertices_new(
+int32_t _rasterizer_dynamic_vertices_new(
 	short type,
-	long count)
+	int32_t count)
 {
-	long dynamic_vertex_buffer_index = NONE;
+	int32_t dynamic_vertex_buffer_index = NONE;
 	struct dynamic_vertex_group *group;
 
 	match_assert(
@@ -756,7 +756,7 @@ long _rasterizer_dynamic_vertices_new(
 			dynamic_vertices.buffer_count<RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS-1)
 		{
 			struct dynamic_vertex_buffer *dynamic_vertex_buffer;
-			long vertex_size = rasterizer_geometry_get_vertex_size(type);
+			int32_t vertex_size = rasterizer_geometry_get_vertex_size(type);
 
 			dynamic_vertex_buffer_index = dynamic_vertices.buffer_count;
 			dynamic_vertex_buffer = &dynamic_vertices.buffers[dynamic_vertices.buffer_count];
@@ -776,9 +776,9 @@ long _rasterizer_dynamic_vertices_new(
 		{
 			error(_error_silent,
 				"### ERROR too many dynamic vertices requested from rasterizer "
-				"(type %d: %ld of %ld used, %ld requested; %ld of %d buffers)",
-				(int)type, (long)group->vertex_count, (long)group->maximum_vertex_count, (long)count,
-				(long)dynamic_vertices.buffer_count, RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS);
+				"(type %d: %d of %d used, %d requested; %d of %d buffers)",
+				(int)type, (int32_t)group->vertex_count, (int32_t)group->maximum_vertex_count, (int32_t)count,
+				(int32_t)dynamic_vertices.buffer_count, RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS);
 			dynamic_vertices_overflow_warning = TRUE;
 		}
 	}
@@ -787,7 +787,7 @@ long _rasterizer_dynamic_vertices_new(
 }
 
 short _rasterizer_dynamic_vertices_get_type(
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	short type = NONE;
 
@@ -818,7 +818,7 @@ short _rasterizer_dynamic_vertices_get_type(
 }
 
 void *_rasterizer_dynamic_vertices_lock(
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	void *vertices = NULL;
 
@@ -837,7 +837,7 @@ void *_rasterizer_dynamic_vertices_lock(
 		struct dynamic_vertex_buffer *dynamic_vertex_buffer;
 		struct dynamic_vertex_group *group;
 		rd_buffer d3d_vertex_buffer;
-		long vertex_size;
+		int32_t vertex_size;
 
 		match_assert(
 			RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -902,7 +902,7 @@ void *_rasterizer_dynamic_vertices_lock(
 }
 
 void _rasterizer_dynamic_vertices_unlock(
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	match_assert(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -953,7 +953,7 @@ void _rasterizer_dynamic_vertices_unlock(
 }
 
 void _rasterizer_dynamic_vertices_delete(
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	return;
 }
@@ -961,18 +961,18 @@ void _rasterizer_dynamic_vertices_delete(
 /* port: how many more dynamic vertex buffers a frame may have
 (_rasterizer_dynamic_vertices_new keeps the last one back): each sprite
 group a run of particles makes takes one (render_particles) */
-long rasterizer_dynamic_vertex_buffer_free_count(
+int32_t rasterizer_dynamic_vertex_buffer_free_count(
 	void)
 {
-	long free_count = (RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS - 1) - dynamic_vertices.buffer_count;
+	int32_t free_count = (RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS - 1) - dynamic_vertices.buffer_count;
 
 	return free_count > 0 ? free_count : 0;
 }
 
 void rasterizer_draw_dynamic_vertices(
-	long first_primitive_index,
-	long primitive_count,
-	long dynamic_vertex_buffer_index,
+	int32_t first_primitive_index,
+	int32_t primitive_count,
+	int32_t dynamic_vertex_buffer_index,
 	short vertices_per_primitive)
 {
 
@@ -987,8 +987,8 @@ void rasterizer_draw_dynamic_vertices(
 		struct dynamic_vertex_group *group;
 		rd_buffer d3d_vertex_buffer;
 		uint32_t d3d_primitive_type;
-		long vertex_size;
-		long local_primitive_count;
+		int32_t vertex_size;
+		int32_t local_primitive_count;
 
 		if (dynamic_vertex_buffer_index==NONE)
 		{
@@ -1081,10 +1081,10 @@ void rasterizer_draw_dynamic_vertices(
 }
 
 void rasterizer_draw_dynamic_triangles_dynamic_vertices(
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
+	int32_t dynamic_vertex_buffer_index)
 {
 
 	match_assert(
@@ -1098,8 +1098,8 @@ void rasterizer_draw_dynamic_triangles_dynamic_vertices(
 		struct dynamic_vertex_buffer *dynamic_vertex_buffer;
 		struct dynamic_vertex_group *group;
 		rd_buffer d3d_vertex_buffer;
-		long vertex_size;
-		long local_triangle_count;
+		int32_t vertex_size;
+		int32_t local_triangle_count;
 
 		if (dynamic_triangle_buffer_index==NONE)
 		{
@@ -1184,9 +1184,9 @@ void rasterizer_draw_dynamic_triangles_dynamic_vertices(
 }
 
 void rasterizer_draw_dynamic_triangles_static_vertices(
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 
@@ -1198,8 +1198,8 @@ void rasterizer_draw_dynamic_triangles_static_vertices(
 	while (triangle_count>0)
 	{
 		struct dynamic_triangle_buffer *dynamic_triangle_buffer;
-		long vertex_size;
-		long local_triangle_count;
+		int32_t vertex_size;
+		int32_t local_triangle_count;
 
 		if (dynamic_triangle_buffer_index==NONE)
 		{
@@ -1289,9 +1289,9 @@ void rasterizer_draw_dynamic_triangles_static_vertices(
 }
 
 void rasterizer_draw_dynamic_triangles_static_vertices2(
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer0,
 	struct vertex_buffer const *vertex_buffer1)
 {
@@ -1304,9 +1304,9 @@ void rasterizer_draw_dynamic_triangles_static_vertices2(
 	while (triangle_count>0)
 	{
 		struct dynamic_triangle_buffer *dynamic_triangle_buffer;
-		long vertex_size0;
-		long vertex_size1;
-		long local_triangle_count;
+		int32_t vertex_size0;
+		int32_t vertex_size1;
+		int32_t local_triangle_count;
 
 		if (dynamic_triangle_buffer_index==NONE)
 		{
@@ -1415,11 +1415,11 @@ void rasterizer_draw_dynamic_triangles_static_vertices2(
 
 void rasterizer_draw_static_triangles_dynamic_vertices(
 	struct triangle_buffer const *triangle_buffer,
-	long first_triangle_index,
-	long triangle_count,
-	long dynamic_vertex_buffer_index)
+	int32_t first_triangle_index,
+	int32_t triangle_count,
+	int32_t dynamic_vertex_buffer_index)
 {
-	long local_triangle_vertex_indices_offset = 0;
+	int32_t local_triangle_vertex_indices_offset = 0;
 
 	match_assert(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -1431,8 +1431,8 @@ void rasterizer_draw_static_triangles_dynamic_vertices(
 		struct dynamic_vertex_buffer *dynamic_vertex_buffer;
 		struct dynamic_vertex_group *group;
 		rd_buffer d3d_vertex_buffer;
-		long vertex_size;
-		long local_triangle_count;
+		int32_t vertex_size;
+		int32_t local_triangle_count;
 
 		if (!triangle_buffer)
 		{
@@ -1541,11 +1541,11 @@ void rasterizer_draw_static_triangles_dynamic_vertices(
 
 void rasterizer_draw_static_triangles_static_vertices(
 	struct triangle_buffer const *triangle_buffer,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
-	long local_triangle_vertex_indices_offset = 0;
+	int32_t local_triangle_vertex_indices_offset = 0;
 
 	match_assert(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -1554,8 +1554,8 @@ void rasterizer_draw_static_triangles_static_vertices(
 
 	while (triangle_count>0)
 	{
-		long vertex_size;
-		long local_triangle_count;
+		int32_t vertex_size;
+		int32_t local_triangle_count;
 
 		if (!triangle_buffer)
 		{
@@ -1649,11 +1649,11 @@ void rasterizer_draw_static_triangles_static_vertices(
 
 void rasterizer_draw(
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	match_assert(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
@@ -1671,7 +1671,7 @@ void rasterizer_draw(
 		RASTERIZER_XBOX_DRAW_PRIMITIVES_FILE,
 		1150,
 		!vertex_buffer || dynamic_vertex_buffer_index==NONE);
-	HALO2(unsigned long h2_reflected_draw_begin(boolean); void h2_reflected_draw_end(unsigned long); unsigned long h2_cull = h2_reflected_draw_begin(vertex_buffer && (vertex_buffer->type==_rasterizer_vertex_type_model_compressed || vertex_buffer->type==_rasterizer_vertex_type_model_uncompressed)); /* port: a left hand's reflected gun (h2_dual_fp.c) */)
+	HALO2(uint32_t h2_reflected_draw_begin(boolean); void h2_reflected_draw_end(uint32_t); uint32_t h2_cull = h2_reflected_draw_begin(vertex_buffer && (vertex_buffer->type==_rasterizer_vertex_type_model_compressed || vertex_buffer->type==_rasterizer_vertex_type_model_uncompressed)); /* port: a left hand's reflected gun (h2_dual_fp.c) */)
 	if (triangle_buffer)
 	{
 		if (vertex_buffer)
@@ -1826,7 +1826,7 @@ static DRAW_PRIMITIVES_NOINLINE rd_layout draw_primitives_layout(
 static DRAW_PRIMITIVES_NOINLINE void draw_primitives_stream(
 	short vertex_type,
 	rd_buffer buffer,
-	long vertex_size,
+	int32_t vertex_size,
 	uint32_t byte_order)
 {
 	struct rd_stream stream;
@@ -1874,7 +1874,7 @@ static boolean draw_primitives_vertex_buffer_valid(
 /* (the static draws start at triangle 0) */
 static boolean draw_primitives_triangle_buffer_valid(
 	struct triangle_buffer const *triangle_buffer,
-	long *triangle_count)
+	int32_t *triangle_count)
 {
 	if (!VALID_INDEX(triangle_buffer->type, NUMBER_OF_TRIANGLE_BUFFER_TYPES))
 	{
@@ -1892,10 +1892,10 @@ static boolean draw_primitives_triangle_buffer_valid(
 
 static boolean draw_primitives_dynamic_triangle_count_valid(
 	struct dynamic_triangle_buffer const *dynamic_triangle_buffer,
-	long first_triangle_index,
-	long *triangle_count)
+	int32_t first_triangle_index,
+	int32_t *triangle_count)
 {
-	long available_count = dynamic_triangle_buffer->triangle_count - first_triangle_index;
+	int32_t available_count = dynamic_triangle_buffer->triangle_count - first_triangle_index;
 
 	if (first_triangle_index<0 || *triangle_count>available_count)
 	{

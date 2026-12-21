@@ -336,9 +336,9 @@ struct connect_process_input
 struct transport_endpoint_winsock_globals
 {
 	char const *error_string;
-	long unknown4;
+	int32_t unknown4;
 	struct endpoint_thread_reference endpoint_threads[MAXIMUM_ENDPOINT_THREADS];
-	long last_error;
+	int32_t last_error;
 };
 
 /* ---------- prototypes */
@@ -351,7 +351,7 @@ static boolean add_connect_thread(
 	struct thread_reference *thread);
 static void mark_connection_thread_as_terminated(
 	struct thread_reference *thread);
-static unsigned long __stdcall connect_async_thread_proc(
+static uint32_t __stdcall connect_async_thread_proc(
 	void *input_pointer);
 static void connection_thread_list_maintenance(
 	void);
@@ -365,7 +365,7 @@ static struct transport_endpoint_winsock_globals transport_endpoint_globals = {0
 static boolean add_connect_thread(
 	struct thread_reference *thread)
 {
-	long endpoint_thread_index = 0;
+	int32_t endpoint_thread_index = 0;
 
 	while (transport_endpoint_globals.endpoint_threads[endpoint_thread_index].thread &&
 		endpoint_thread_index < MAXIMUM_ENDPOINT_THREADS)
@@ -389,7 +389,7 @@ static boolean add_connect_thread(
 static void mark_connection_thread_as_terminated(
 	struct thread_reference *thread)
 {
-	long endpoint_thread_index;
+	int32_t endpoint_thread_index;
 
 	match_assert(TRANSPORT_ENDPOINT_WINSOCK_FILE, 0x4F, thread);
 
@@ -410,7 +410,7 @@ static void mark_connection_thread_as_terminated(
 static void connection_thread_list_maintenance(
 	void)
 {
-	long endpoint_thread_index = 0;
+	int32_t endpoint_thread_index = 0;
 
 	do
 	{
@@ -432,7 +432,7 @@ static void connection_thread_list_maintenance(
 }
 
 struct transport_endpoint *create_transport_endpoint(
-	long type)
+	int32_t type)
 {
 	struct transport_endpoint *ep = NULL;
 
@@ -457,7 +457,7 @@ struct transport_endpoint *create_transport_endpoint(
 	return ep;
 }
 
-long get_endpoint_type(
+int32_t get_endpoint_type(
 	struct transport_endpoint const *ep)
 {
 	match_assert(TRANSPORT_ENDPOINT_WINSOCK_FILE, 0x12C, ep);
@@ -466,12 +466,12 @@ long get_endpoint_type(
 	return ep->type;
 }
 
-long read_endpoint(
+int32_t read_endpoint(
 	struct transport_endpoint *ep,
 	void *buffer,
-	long length)
+	int32_t length)
 {
-	long result;
+	int32_t result;
 
 	match_assert(
 		TRANSPORT_ENDPOINT_WINSOCK_FILE,
@@ -517,12 +517,12 @@ long read_endpoint(
 	return result;
 }
 
-long write_endpoint(
+int32_t write_endpoint(
 	struct transport_endpoint *ep,
 	void const *buffer,
-	long length)
+	int32_t length)
 {
-	long result;
+	int32_t result;
 
 	match_assert(
 		TRANSPORT_ENDPOINT_WINSOCK_FILE,
@@ -568,7 +568,7 @@ long write_endpoint(
 	return result;
 }
 
-long endpoint_connected(
+int32_t endpoint_connected(
 	struct transport_endpoint const *ep)
 {
 	match_assert(TRANSPORT_ENDPOINT_WINSOCK_FILE, 0x426, ep);
@@ -576,7 +576,7 @@ long endpoint_connected(
 	return ep->flags & 1;
 }
 
-long endpoint_listening(
+int32_t endpoint_listening(
 	struct transport_endpoint const *ep)
 {
 	match_assert(TRANSPORT_ENDPOINT_WINSOCK_FILE, 0x42E, ep);
@@ -657,7 +657,7 @@ short get_endpoint_error(
 }
 
 char const *winsock_error_to_string(
-	long error_code)
+	int32_t error_code)
 {
 	char const *error_string;
 
@@ -677,7 +677,7 @@ char const *winsock_error_to_string(
 #ifdef HALO_64BIT
 	case 0: /* (int)WSA_INVALID_EVENT */
 #else
-	case (long)WSA_INVALID_EVENT:
+	case (int32_t)WSA_INVALID_EVENT:
 #endif
 		error_string = "WSA_INVALID_EVENT";
 		break;
@@ -686,7 +686,7 @@ char const *winsock_error_to_string(
 		error_string = "WSA_MAXIMUM_WAIT_EVENTS";
 		break;
 
-	case (long)WSA_WAIT_FAILED:
+	case (int32_t)WSA_WAIT_FAILED:
 		error_string = "WSA_WAIT_FAILED";
 		break;
 
@@ -1021,7 +1021,7 @@ char const *winsock_error_to_string(
 	return transport_endpoint_globals.error_string;
 }
 
-long endpoint_equivalent(
+int32_t endpoint_equivalent(
 	struct transport_endpoint const *a,
 	struct transport_endpoint const *b)
 {
@@ -1038,10 +1038,10 @@ short get_endpoint_address(
 	struct transport_endpoint *ep,
 	struct transport_address *address)
 {
-	long error = _transport_error_none;
+	int32_t error = _transport_error_none;
 	int address_length = sizeof(struct sockaddr_in);
 	struct sockaddr_in socket_address;
-	unsigned long network_address;
+	uint32_t network_address;
 	word network_port;
 
 	match_assert(TRANSPORT_ENDPOINT_WINSOCK_FILE, 0xF7, ep && address);
@@ -1093,7 +1093,7 @@ short get_endpoint_address(
 
 short set_endpoint_blocking(
 	struct transport_endpoint *ep,
-	long blocking)
+	int32_t blocking)
 {
 	short error = _transport_error_none;
 
@@ -1253,7 +1253,7 @@ short connect_endpoint(
 	{
 		struct sockaddr_in socket_address;
 		boolean blocking;
-		long error;
+		int32_t error;
 
 		if (ep->socket == INVALID_SOCKET)
 		{
@@ -1272,14 +1272,14 @@ short connect_endpoint(
 			error = WSAGetLastError();
 			if (error == WSAEWOULDBLOCK)
 			{
-				unsigned long timeout = system_milliseconds() + 10 * MILLISECONDS_PER_SECOND;
+				uint32_t timeout = system_milliseconds() + 10 * MILLISECONDS_PER_SECOND;
 				struct timeval timeval;
 
 				do
 				{
 					fd_set writeable;
 					fd_set failed;
-					long ready;
+					int32_t ready;
 
 					/* (set each time: select may leave what is left of it) */
 					timeval.tv_sec = 1;
@@ -1310,7 +1310,7 @@ short connect_endpoint(
 					progress is, until the timeout (a connection made after a
 					SYN sent again takes a second or three) */
 					if ((error == WSAEINPROGRESS || error == WSAEWOULDBLOCK) &&
-						(long)(system_milliseconds() - timeout) > 0)
+						(int32_t)(system_milliseconds() - timeout) > 0)
 					{
 						break;
 					}
@@ -1343,7 +1343,7 @@ short connect_endpoint(
 	return result;
 }
 
-static unsigned long __stdcall connect_async_thread_proc(
+static uint32_t __stdcall connect_async_thread_proc(
 	void *input_pointer)
 {
 	struct connect_process_input *input = input_pointer;
@@ -1494,7 +1494,7 @@ void cancel_connect_process(
 short listen_endpoint(
 	struct transport_endpoint *ep)
 {
-	long error = _transport_error_none;
+	int32_t error = _transport_error_none;
 
 	match_assert(TRANSPORT_ENDPOINT_WINSOCK_FILE, 0x2B0, ep);
 	match_assert(TRANSPORT_ENDPOINT_WINSOCK_FILE, 0x2B1, transport_initialized);
@@ -1557,15 +1557,15 @@ struct transport_endpoint *accept_endpoint(
 	return ep;
 }
 
-long read_from_endpoint(
+int32_t read_from_endpoint(
 	struct transport_endpoint *ep,
 	void *buffer,
-	long length,
+	int32_t length,
 	struct transport_address *src_addr)
 {
 	struct sockaddr_in socket_address;
 	int address_length = sizeof(socket_address);
-	long result;
+	int32_t result;
 
 	match_assert(
 		TRANSPORT_ENDPOINT_WINSOCK_FILE,
@@ -1651,14 +1651,14 @@ long read_from_endpoint(
 	return result;
 }
 
-long write_to_endpoint(
+int32_t write_to_endpoint(
 	struct transport_endpoint *ep,
 	void const *buffer,
-	long length,
+	int32_t length,
 	struct transport_address const *dest_addr)
 {
 	struct sockaddr_in socket_address;
-	long result;
+	int32_t result;
 
 	match_assert(
 		TRANSPORT_ENDPOINT_WINSOCK_FILE,

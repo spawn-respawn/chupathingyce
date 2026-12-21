@@ -10,12 +10,12 @@
 #include "items/weapons.h"
 #include "items/weapon_definitions.h"
 
-void mcc_movement_apply(long unit_index, real_vector3d *desired)
+void mcc_movement_apply(int32_t unit_index, real_vector3d *desired)
 {
     struct unit_datum *unit;
     struct weapon_datum *weapon;
     struct _weapon_definition const *definition;
-    long weapon_index;
+    int32_t weapon_index;
     boolean zoomed;
     real forward, sideways;
     if (!mcc_cache_tags_loaded() || !desired || !(unit=unit_try_and_get(unit_index)) ||

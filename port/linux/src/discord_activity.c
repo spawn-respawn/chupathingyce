@@ -333,7 +333,7 @@ static void party_size(struct text *text, const struct discord_activity_game *ga
 	raw(text, numbers);
 }
 
-int discord_activity_json(char *json, int size, unsigned long nonce, unsigned long process_id,
+int discord_activity_json(char *json, int size, uint32_t nonce, uint32_t process_id,
 	const struct discord_activity_game *game, const struct discord_activity_options *options, const char *party,
 	const char *join_secret)
 {
@@ -348,10 +348,10 @@ int discord_activity_json(char *json, int size, unsigned long nonce, unsigned lo
 	with a party to join) */
 	joinable = options->show_join && options->presence == DISCORD_PRESENCE_FULL && party && party[0] &&
 		discord_activity_joinable(join_secret);
-	snprintf(number, sizeof(number), "%lu", nonce);
+	snprintf(number, sizeof(number), "%u", nonce);
 	raw(&text, "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"");
 	raw(&text, number);
-	snprintf(number, sizeof(number), "%lu", process_id);
+	snprintf(number, sizeof(number), "%u", process_id);
 	raw(&text, "\",\"args\":{\"pid\":");
 	raw(&text, number);
 	if (options->presence == DISCORD_PRESENCE_OFF)
@@ -510,22 +510,22 @@ int discord_activity_player_shares(const struct discord_activity_game *game)
 		game->player_count > 0;
 }
 
-int discord_activity_subscribe_json(char *json, int size, unsigned long nonce, const char *event)
+int discord_activity_subscribe_json(char *json, int size, uint32_t nonce, const char *event)
 {
-	int written = snprintf(json, (size_t)size, "{\"cmd\":\"SUBSCRIBE\",\"evt\":\"%s\",\"nonce\":\"%lu\"}",
+	int written = snprintf(json, (size_t)size, "{\"cmd\":\"SUBSCRIBE\",\"evt\":\"%s\",\"nonce\":\"%u\"}",
 		event, nonce);
 
 	return written < 0 || written >= size ? -1 : written;
 }
 
-int discord_activity_accept_json(char *json, int size, unsigned long nonce, const char *user_id)
+int discord_activity_accept_json(char *json, int size, uint32_t nonce, const char *user_id)
 {
 	int written;
 
 	if (!user_id || !user_id[0] || strspn(user_id, "0123456789") != strlen(user_id))
 		return -1;
 	written = snprintf(json, (size_t)size,
-		"{\"cmd\":\"SEND_ACTIVITY_JOIN_INVITE\",\"args\":{\"user_id\":\"%s\"},\"nonce\":\"%lu\"}", user_id, nonce);
+		"{\"cmd\":\"SEND_ACTIVITY_JOIN_INVITE\",\"args\":{\"user_id\":\"%s\"},\"nonce\":\"%u\"}", user_id, nonce);
 	return written < 0 || written >= size ? -1 : written;
 }
 

@@ -24,7 +24,7 @@
 #include <string.h>
 #include <stdio.h>
 
-boolean hs_macro_function_parse(short index, long expression);
+boolean hs_macro_function_parse(short index, int32_t expression);
 
 boolean mcc_script_ai_cast(short actual_type, short desired_type)
 {
@@ -40,12 +40,12 @@ int mcc_script_parse_ai(struct hs_syntax_node *node, char const *text)
         ai_index_from_string(global_scenario_get(), text + node->source_offset, &node->data);
 }
 
-long mcc_script_cast_ai(short desired_type, long reference)
+int32_t mcc_script_cast_ai(short desired_type, int32_t reference)
 {
-    long list = object_list_from_ai_reference(reference), cursor, result = NONE;
+    int32_t list = object_list_from_ai_reference(reference), cursor, result = NONE;
     if (desired_type == _hs_type_object_list) return list;
     if (list != NONE) {
-        long first = object_list_get_first(list, &cursor);
+        int32_t first = object_list_get_first(list, &cursor);
         struct object_datum *object = object_try_and_get(first);
         if (object && HS_TYPE_IS_OBJECT(desired_type) &&
             TEST_FLAG(hs_object_type_masks[desired_type - _hs_type_object], object->object.type))
@@ -61,18 +61,18 @@ boolean mcc_script_can_cast(short actual_type,short desired_type)
         actual_type==_hs_type_short_integer && desired_type==_hs_type_long_integer);
 }
 
-long mcc_script_cast(short actual_type,short desired_type,long value)
+int32_t mcc_script_cast(short actual_type,short desired_type,int32_t value)
 {
     /* Widen globals as well as parameters; sign extension is required. */
-    if (actual_type==_hs_type_short_integer) return (long)(short)value;
+    if (actual_type==_hs_type_short_integer) return (int32_t)(short)value;
     return mcc_script_cast_ai(desired_type,value);
 }
 
-static void mcc_distance_evaluate(short function, long thread, boolean initialize)
+static void mcc_distance_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *arguments = hs_macro_function_evaluate(function, thread, initialize);
-    union { real value; long bits; } result;
-    long object, reference;
+    int32_t *arguments = hs_macro_function_evaluate(function, thread, initialize);
+    union { real value; int32_t bits; } result;
+    int32_t object, reference;
     real_point3d destination, origin;
     if (!arguments) return;
     result.value = -1.0f;
@@ -102,9 +102,9 @@ static struct {
         NULL, 2, { _hs_type_object_list } }, _hs_type_object
 };
 
-static void mcc_mission_segment_evaluate(short function, long thread, boolean initialize)
+static void mcc_mission_segment_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *arguments = hs_macro_function_evaluate(function, thread, initialize);
+    int32_t *arguments = hs_macro_function_evaluate(function, thread, initialize);
     char const *segment;
     if (!arguments) return;
     /* (a string argument is its Xbox address, as print_if's: on a 64-bit
@@ -135,9 +135,9 @@ static struct hs_function_definition mcc_core_segment_definition = {
     NULL, 1, { _hs_type_string }
 };
 
-static void mcc_equipment_evaluate(short function, long thread, boolean initialize)
+static void mcc_equipment_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *arguments = hs_macro_function_evaluate(function, thread, initialize);
+    int32_t *arguments = hs_macro_function_evaluate(function, thread, initialize);
     if (!arguments) return;
     mcc_player_add_equipment(arguments[0], (short)arguments[1], (boolean)arguments[2]);
     hs_return(thread, 0);
@@ -154,14 +154,14 @@ static struct {
 
 /* MCC integer arithmetic retains the 32-bit result for LONG_MIN without
  * invoking C signed-overflow undefined behavior. */
-static void mcc_abs_integer_evaluate(short function, long thread, boolean initialize)
+static void mcc_abs_integer_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *arguments = hs_macro_function_evaluate(function, thread, initialize);
-    unsigned long value;
+    int32_t *arguments = hs_macro_function_evaluate(function, thread, initialize);
+    uint32_t value;
     if (!arguments) return;
-    value = (unsigned long)arguments[0];
+    value = (uint32_t)arguments[0];
     if (arguments[0] < 0) value = 0u - value;
-    hs_return(thread, (long)value);
+    hs_return(thread, (int32_t)value);
 }
 
 static struct hs_function_definition mcc_abs_integer_definition = {
@@ -214,7 +214,7 @@ boolean mcc_script_call_valid(struct hs_syntax_node const *call, struct data_arr
 {
     struct hs_function_definition *function = mcc_script_function(call->function_index);
     struct hs_syntax_node *node;
-    long next;
+    int32_t next;
     short argument;
     if (!function || !(call->flags & 8) || (call->flags & 3) ||
         !(node = datum_try_and_get(syntax, call->data))) return FALSE;
@@ -239,7 +239,7 @@ boolean mcc_script_call_valid(struct hs_syntax_node const *call, struct data_arr
     return next == NONE;
 }
 
-static char const *mcc_script_string(char const *strings, uint32_t bytes, long offset)
+static char const *mcc_script_string(char const *strings, uint32_t bytes, int32_t offset)
 {
     return offset >= 0 && (uint32_t)offset < bytes && memchr(strings + offset, 0, bytes - offset) ?
         strings + offset : NULL;
@@ -254,7 +254,7 @@ static short mcc_local_global(struct mcc_runtime *runtime, struct scenario *scen
     extern short const hs_external_global_count;
     struct hs_global *old,*globals;
     struct hs_syntax_node *nodes=(struct hs_syntax_node *)(syntax+1),*initializer;
-    long count=scenario->hs_globals.count,i,slot;
+    int32_t count=scenario->hs_globals.count,i,slot;
     if (count<0 || count>=1024-hs_external_global_count) return NONE;
     old=mcc_runtime_pointer(runtime,(uint32_t)(uintptr_t)scenario->hs_globals.address,
         (uint32_t)count*sizeof(*old));
@@ -287,7 +287,7 @@ static short mcc_local_global(struct mcc_runtime *runtime, struct scenario *scen
 
 static boolean mcc_boolean_result(struct hs_syntax_node *node,boolean value)
 {
-    union { real number;long bits; } result;
+    union { real number;int32_t bits; } result;
     switch (node->type) {
     case _hs_type_void: result.bits=0;break;
     case _hs_type_boolean: case _hs_type_short_integer: case _hs_type_long_integer:
@@ -308,9 +308,9 @@ int mcc_scripts_prepare(struct mcc_runtime *runtime)
     struct data_array *syntax;
     struct hs_syntax_node *nodes;
     char const *strings;
-    long i, missing = 0;
+    int32_t i, missing = 0;
     short developer=NONE, score=NONE, speed=NONE, scratch[6]={NONE,NONE,NONE,NONE,NONE,NONE};
-    long scratch_strings=NONE;
+    int32_t scratch_strings=NONE;
     static char const scratch_names[6][17]={"__mcc_scratch_f0","__mcc_scratch_f1",
         "__mcc_scratch_f2","__mcc_scratch_f3","__mcc_scratch_f4","__mcc_scratch_f5"};
     memcpy(&address, runtime->tag_index + (runtime->report.scenario_handle & 0xFFFFu) * 32 + 20, 4);
@@ -356,7 +356,7 @@ int mcc_scripts_prepare(struct mcc_runtime *runtime)
                         if (!mcc_boolean_result(node,TRUE)) return FALSE;
                         continue;
                     }
-                    error(_error_silent,"mcc: %s supports only a literal enable (syntax node %ld)",target_name,i);
+                    error(_error_silent,"mcc: %s supports only a literal enable (syntax node %d)",target_name,i);
                     return FALSE;
                 }
                 /* (a skull's set, debug_ice_cream_flavor_status_*, is an
@@ -427,7 +427,7 @@ int mcc_scripts_prepare(struct mcc_runtime *runtime)
                     if (!expanded) return FALSE;
                     /* The final 1 KiB belongs to console source, not map strings. */
                     scratch_strings=scenario->hs_string_constants.size-1024;
-                    memcpy(expanded,strings,(unsigned long)scratch_strings);
+                    memcpy(expanded,strings,(uint32_t)scratch_strings);
                     memcpy(expanded+scratch_strings,scratch_names,sizeof(scratch_names));
                     memset(expanded+scratch_strings+sizeof(scratch_names),0,1024);
                     strings=expanded;scenario->hs_string_constants.address=xbox_address(expanded);

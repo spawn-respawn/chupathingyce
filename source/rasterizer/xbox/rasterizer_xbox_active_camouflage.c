@@ -210,19 +210,19 @@ struct shader_model_definition
 #ifndef HALO_64BIT
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader *shader;
 	short shader_permutation_index;
 	word pad12;
 	struct render_model_effect effect;
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
 	struct triangle_buffer const *triangle_buffer;
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffer;
 	struct bitmap_data const *lightmap;
 	real_matrix4x3 const *node_matrices;
@@ -233,10 +233,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	boolean sort_last;
 	boolean cortana_hack;
 	byte pad9E[2];

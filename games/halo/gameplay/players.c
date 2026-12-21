@@ -302,11 +302,11 @@ symbols in this file:
 /* network_game_globals.c's */
 boolean network_game_distributed_client(void);
 /* port/linux/game/network_distributed.c's */
-void network_distributed_player_picked_up(long player_index, short kind, long definition_index, short count);
+void network_distributed_player_picked_up(int32_t player_index, short kind, int32_t definition_index, short count);
 /* port/linux/game/network_objects.c's */
-void network_objects_client_picked_up_weapon(short local_player_index, long unit_index, long definition_index);
+void network_objects_client_picked_up_weapon(short local_player_index, int32_t unit_index, int32_t definition_index);
 /* game_sound.c's */
-long unspatialized_impulse_sound_new(long sound_definition_index, real scale);
+int32_t unspatialized_impulse_sound_new(int32_t sound_definition_index, real scale);
 
 /* what a player picked up, for the distributed netcode's client whose
 player it is: the host decides the pickup, the client shows it
@@ -324,7 +324,7 @@ enum
 	if ((player)->local_player_index == NONE) \
 		network_distributed_player_picked_up(player_index, kind, definition_index, count)
 
-static void network_player_log_idle_action(long player_index, unsigned long control_flags);
+static void network_player_log_idle_action(int32_t player_index, uint32_t control_flags);
 
 /* whether this machine decides pickups: not a client of the distributed
 netcode, whose players' weapons, grenades and power-ups are the host's
@@ -403,7 +403,7 @@ struct _players_vehicle_datum
 
 struct players_vehicle_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _unit_datum unit;
 	struct _players_vehicle_datum vehicle;
@@ -439,52 +439,52 @@ static boolean players_respawn_network_coop(
 	void);
 static struct player_starting_location const *players_coop_spawn_location(
 	struct player_starting_location *location);
-static long is_player_in_trigger(
+static int32_t is_player_in_trigger(
 	short bsp_switch_trigger_volume_index,
-	long object_index);
+	int32_t object_index);
 static void player_reset_action_result(
-	long player_index);
+	int32_t player_index);
 static boolean player_handle_weapon_swap(
-	long player_index);
+	int32_t player_index);
 static void player_over_shield_screen_effect(
-	long player_index);
+	int32_t player_index);
 static void player_active_camo_screen_effect(
-	long player_index);
+	int32_t player_index);
 static void player_health_pack_screen_effect(
-	long player_index);
+	int32_t player_index);
 static void player_powerup_on(
-	long player_index,
+	int32_t player_index,
 	short powerup_type);
 static void player_powerup_additional(
-	long player_index,
+	int32_t player_index,
 	short powerup_type);
 static void player_powerup_off(
-	long player_index,
+	int32_t player_index,
 	short powerup_type);
 static void player_set_action_result(
-	long player_index,
+	int32_t player_index,
 	short action_result,
-	long object_index,
+	int32_t object_index,
 	short seat_index);
 static boolean player_handle_action(
-	long player_index);
+	int32_t player_index);
 static void player_update_powerups(
-	long player_index);
+	int32_t player_index);
 static void player_examine_nearby_vehicle(
-	long player_index,
-	long vehicle_index);
+	int32_t player_index,
+	int32_t vehicle_index);
 static void player_examine_nearby_item(
-	long player_index,
-	long item_index);
+	int32_t player_index,
+	int32_t item_index);
 static void player_examine_nearby_objects(
-	long player_index);
+	int32_t player_index);
 static void player_teleport_on_bsp_switch(
-	long player_index,
-	long source_unit_index,
+	int32_t player_index,
+	int32_t source_unit_index,
 	real_point3d const *position);
 static void player_handle_powerup_equipment(
-	long player_index,
-	long equipment_index);
+	int32_t player_index,
+	int32_t equipment_index);
 
 /* ---------- globals */
 
@@ -494,18 +494,18 @@ spawnable_since: when the player became somewhere others can spawn beside
 (player_spawnable_beside); they wait a while after (players_coop_room_to_spawn). */
 static struct
 {
-	long spawnable_since[NETWORK_GAME_MAXIMUM_PLAYER_COUNT];
+	int32_t spawnable_since[NETWORK_GAME_MAXIMUM_PLAYER_COUNT];
 	/* when the dead started waiting for a safe teammate to respawn beside */
-	long respawn_wait_since;
+	int32_t respawn_wait_since;
 	/* when each player's unit left the loaded structure BSP */
-	long stranded_since[NETWORK_GAME_MAXIMUM_PLAYER_COUNT];
+	int32_t stranded_since[NETWORK_GAME_MAXIMUM_PLAYER_COUNT];
 	/* the structure BSP loaded, and when it last switched, by a trigger,
 	a script or a skipped cutscene (players_coop_bsp_switch_ready) */
 	short structure_bsp_index;
-	long bsp_switch_time;
+	int32_t bsp_switch_time;
 	/* when each local player was last told the host's crossing switches
 	the BSP (players_coop_show_host_wait) */
-	long host_wait_message_times[MAXIMUM_LOCAL_PLAYERS];
+	int32_t host_wait_message_times[MAXIMUM_LOCAL_PLAYERS];
 	/* where each player last stood on the ground, and on which BSP: where
 	everyone comes back when the last checkpoint was on another one */
 	short ground_structure_bsp_index;
@@ -526,7 +526,7 @@ static struct
 struct players_globals *players_globals;
 struct data_array *team_data;
 struct data_array *player_data;
-static long machine_to_player_table[MAXIMUM_NETWORK_MACHINE_COUNT][MAXIMUM_LOCAL_PLAYERS] = { 0 };
+static int32_t machine_to_player_table[MAXIMUM_NETWORK_MACHINE_COUNT][MAXIMUM_LOCAL_PLAYERS] = { 0 };
 static boolean players_lost_map_started = FALSE;
 static short over_shield_screen_flash_fade_function = 0;
 static real over_shield_screen_flash_alpha = 0.f;
@@ -661,14 +661,14 @@ void players_dispose(
 	return;
 }
 
-long *machine_get_player_list(
-	long machine_index)
+int32_t *machine_get_player_list(
+	int32_t machine_index)
 {
 	return machine_to_player_table[DATUM_INDEX_TO_ABSOLUTE_INDEX(machine_index)];
 }
 
 boolean local_player_exists(
-	long local_player_index)
+	int32_t local_player_index)
 {
 	boolean result;
 	struct player_datum *player;
@@ -690,11 +690,11 @@ boolean local_player_exists(
 	return result;
 }
 
-long find_unused_local_player_index(
+int32_t find_unused_local_player_index(
 	void)
 {
-	long index;
-	long result;
+	int32_t index;
+	int32_t result;
 
 	result = NONE;
 	for (index = 0; index < MAXIMUM_LOCAL_PLAYERS; index++)
@@ -722,7 +722,7 @@ long find_unused_local_player_index(
 }
 
 void player_delete(
-	long player_index)
+	int32_t player_index)
 {
 	short local_player_index;
 
@@ -761,7 +761,7 @@ short players_get_respawn_failure(
 	return players_globals->respawn_failure;
 }
 
-long local_player_get_player_index(
+int32_t local_player_get_player_index(
 	short local_player_index)
 {
 	match_assert(
@@ -777,9 +777,9 @@ long local_player_get_player_index(
 
 void local_player_set_player_index(
 	short local_player_index,
-	long player_index)
+	int32_t player_index)
 {
-	long previous_player_index;
+	int32_t previous_player_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\players.c",
@@ -836,10 +836,10 @@ short local_player_get_next(
 	return result;
 }
 
-long player_index_from_unit_index(
-	long unit_index)
+int32_t player_index_from_unit_index(
+	int32_t unit_index)
 {
-	long player_index;
+	int32_t player_index;
 	struct player_datum *player;
 	struct data_iterator iterator;
 
@@ -857,13 +857,13 @@ long player_index_from_unit_index(
 }
 
 void player_died(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 	struct player_datum *other_player;
 	struct data_iterator iterator;
 
-	player = player_get(player_index); HALO2(if (halo2_mode_active() && player->unit_index != NONE && object_try_and_get(player->unit_index)) { struct object_datum *h2_dead = object_get(player->unit_index); platform_log("players: player %ld died at %.1f %.1f %.1f (body %.2f shield %.2f, deathless %d, parent %08lx)", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), h2_dead->object.position.x, h2_dead->object.position.y, h2_dead->object.position.z, h2_dead->object.body_vitality, h2_dead->object.shield_vitality, (int)__extension__ ({ extern unsigned char halo2_cheat_deathless(void); halo2_cheat_deathless(); }), (unsigned long)h2_dead->object.parent_object_index); })
+	player = player_get(player_index); HALO2(if (halo2_mode_active() && player->unit_index != NONE && object_try_and_get(player->unit_index)) { struct object_datum *h2_dead = object_get(player->unit_index); platform_log("players: player %d died at %.1f %.1f %.1f (body %.2f shield %.2f, deathless %d, parent %08x)", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), h2_dead->object.position.x, h2_dead->object.position.y, h2_dead->object.position.z, h2_dead->object.body_vitality, h2_dead->object.shield_vitality, (int)__extension__ ({ extern unsigned char halo2_cheat_deathless(void); halo2_cheat_deathless(); }), (uint32_t)h2_dead->object.parent_object_index); })
 	player->dead_unit_index = player->unit_index;
 	player->unit_index = NONE;
 	if (player->local_player_index != NONE)
@@ -888,10 +888,10 @@ void player_died(
 
 void players_set_local_player_unit(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
-	long old_unit_index;
-	long player_index;
+	int32_t old_unit_index;
+	int32_t player_index;
 	struct player_datum *player;
 	struct unit_datum *unit;
 
@@ -930,13 +930,13 @@ boolean players_are_all_dead(
 	return players_globals->all_dead;
 }
 
-unsigned long const *players_get_combined_pvs_local(
+uint32_t const *players_get_combined_pvs_local(
 	void)
 {
 	return players_globals->combined_pvs_local;
 }
 
-unsigned long const *players_get_combined_pvs(
+uint32_t const *players_get_combined_pvs(
 	void)
 {
 	return players_globals->combined_pvs;
@@ -965,7 +965,7 @@ static boolean player_is_in_the_air(
 	struct object_datum *root_object;
 	struct players_vehicle_datum *vehicle;
 	struct unit_definition *vehicle_definition;
-	long root_object_index;
+	int32_t root_object_index;
 
 	if (player->unit_index == NONE)
 		return FALSE;
@@ -1043,7 +1043,7 @@ void player_control_fix_for_loaded_game_state(
 	void)
 {
 	struct player_datum *player;
-	long player_index;
+	int32_t player_index;
 	short controller_local_player_index;
 	short local_player_index;
 
@@ -1174,9 +1174,9 @@ struct player_starting_location *player_get_starting_location(
 	return starting_location;
 }
 
-static long is_player_in_trigger(
+static int32_t is_player_in_trigger(
 	short bsp_switch_trigger_volume_index,
-	long object_index)
+	int32_t object_index)
 {
 	struct scenario_bsp_switch_trigger_volume *bsp_switch_trigger_volume;
 
@@ -1216,18 +1216,18 @@ boolean valid_real_vector2d(
 }
 
 static boolean machine_add_player(
-	long machine_index,
-	long player_index)
+	int32_t machine_index,
+	int32_t player_index)
 {
-	long *machine_player_list;
-	long machine_player_index;
+	int32_t *machine_player_list;
+	int32_t machine_player_index;
 
 	/* port: a machine the table has (a network player's comes from the
 	host's game record) */
 	if (DATUM_INDEX_TO_ABSOLUTE_INDEX(machine_index) < 0 ||
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(machine_index) >= MAXIMUM_NETWORK_MACHINE_COUNT)
 	{
-		error(_error_silent, "failed to create a player: no machine #%ld", machine_index);
+		error(_error_silent, "failed to create a player: no machine #%d", machine_index);
 		return FALSE;
 	}
 	machine_player_list =
@@ -1249,7 +1249,7 @@ static boolean machine_add_player(
 		(player_new makes none), rather than the process ended (240: "failed
 		to create a player"). A network client makes the players the host's
 		messages name, and those need not keep to four a machine */
-		error(_error_silent, "failed to create a player: machine #%ld has no room for another", machine_index);
+		error(_error_silent, "failed to create a player: machine #%d has no room for another", machine_index);
 		return FALSE;
 	}
 
@@ -1261,10 +1261,10 @@ static boolean machine_add_player(
 fills the list from its first free entry, and the old players' entries left
 it full, or its players taken for the old ones */
 void machine_remove_player(
-	long player_index)
+	int32_t player_index)
 {
-	long machine_index;
-	long machine_player_index;
+	int32_t machine_index;
+	int32_t machine_player_index;
 
 	if (player_index == NONE)
 		return;
@@ -1287,9 +1287,9 @@ void machine_remove_player(
 	return;
 }
 
-long player_new(
-	long machine_index,
-	long player_index,
+int32_t player_new(
+	int32_t machine_index,
+	int32_t player_index,
 	short local_player_index,
 	struct network_player const *network_player)
 {
@@ -1351,7 +1351,7 @@ in world units (a biped is about 0.7 tall) */
 /* port: TRUE if another player's unit stands on the starting location
 (find_best_starting_location_index's pick for a map with no game engine) */
 static boolean starting_location_taken(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location const *starting_location)
 {
 	struct data_iterator iterator;
@@ -1375,8 +1375,8 @@ static boolean starting_location_taken(
 	return FALSE;
 }
 
-long find_best_starting_location_index(
-	long player_index)
+int32_t find_best_starting_location_index(
+	int32_t player_index)
 {
 	struct scenario *scenario;
 	struct encounter_definition *encounter;
@@ -1385,7 +1385,7 @@ long find_best_starting_location_index(
 	short starting_location_index;
 	short best_starting_location_index;
 	real starting_location_rating;
-	real best_starting_location_rating; HALO2({ extern boolean h2_rules_spawn_location(long player_index, long *location_index); long h2_location; if (h2_rules_spawn_location(player_index, &h2_location)) return h2_location; })
+	real best_starting_location_rating; HALO2({ extern boolean h2_rules_spawn_location(int32_t player_index, int32_t *location_index); int32_t h2_location; if (h2_rules_spawn_location(player_index, &h2_location)) return h2_location; })
 
 	scenario = global_scenario_get();
 	starting_location_count = scenario->players.count;
@@ -1452,7 +1452,7 @@ long find_best_starting_location_index(
 campaign Spartan is always green because its tag fixes that colour, which
 overrides the colour the unit is created with; this replaces fixed colours. */
 static void players_coop_color_unit(
-	long unit_index,
+	int32_t unit_index,
 	real_rgb_color const *color)
 {
 	struct object_datum *object = object_get(unit_index);
@@ -1474,7 +1474,7 @@ static void players_coop_color_unit(
 }
 
 static void player_spawn(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 	struct game_globals *game_globals;
@@ -1488,11 +1488,11 @@ static void player_spawn(
 	struct object_placement_data placement_data;
 	real_rgb_color change_color;
 	real_rgb_color change_color_storage;
-	long saved_unit_index;
-	long weapon_index;
-	long unit_definition_index;
-	long unit_index;
-	long starting_equipment_count;
+	int32_t saved_unit_index;
+	int32_t weapon_index;
+	int32_t unit_definition_index;
+	int32_t unit_index;
+	int32_t starting_equipment_count;
 	short starting_location_index;
 
 	HALO2_HOOK_PLAYER_SPAWN(); player = player_get(player_index);
@@ -1553,7 +1553,7 @@ static void player_spawn(
 		or (each that fits blocked) none this tick */
 		if (!starting_location)
 		{
-			extern short forge_spawn_location(long player_index, struct player_starting_location *location);
+			extern short forge_spawn_location(int32_t player_index, struct player_starting_location *location);
 			short forge_spawn = forge_spawn_location(player_index, &spawn_location);
 
 			/* (1 found, 2 wait) */
@@ -1634,7 +1634,7 @@ static void player_spawn(
 						{
 							scenario = global_scenario_get();
 							starting_equipment_count =
-								*(long *)((byte *)scenario + 0x348);
+								*(int32_t *)((byte *)scenario + 0x348);
 							if (starting_equipment_count > 1 &&
 								*(short *)((byte *)player2 + 0xAA) > 0)
 							{
@@ -1675,8 +1675,8 @@ client's player takes the unit the host spawned it with (the host's object,
 at the host's index, with the host's weapons), as player_spawn gives a
 player the unit it makes */
 void network_player_attach_unit(
-	long player_index,
-	long unit_index)
+	int32_t player_index,
+	int32_t unit_index)
 {
 	struct player_datum *player = player_get(player_index);
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1702,13 +1702,13 @@ void network_player_attach_unit(
 /* ... and shows what the host says its player picked up (the host decides
 pickups): the HUD's message, the pickup's sound, a powerup's screen flash */
 void network_player_show_pickup(
-	long player_index,
+	int32_t player_index,
 	short kind,
-	long definition_index,
+	int32_t definition_index,
 	short count)
 {
 	struct player_datum *player = player_get(player_index);
-	boolean tag_index_is_group(long tag_index, long group_tag);
+	boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 	struct equipment_values pickup;
 
 	if (player->local_player_index == NONE)
@@ -1772,16 +1772,16 @@ nothing here to do (to pick up, swap for, enter): what the host has around
 them, to the log, at most every few seconds (a client sees what to pick up
 where the host has nothing) */
 static void network_player_log_idle_action(
-	long player_index,
-	unsigned long control_flags)
+	int32_t player_index,
+	uint32_t control_flags)
 {
 	/* (a time past this game's is the last game's: game time restarts) */
-	static long logged_times[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	static int32_t logged_times[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	struct player_datum *player = player_get(player_index);
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct object_iterator iterator;
 	struct unit_datum *unit;
-	long nearest_index = NONE;
+	int32_t nearest_index = NONE;
 	real nearest_distance = 0.0f;
 
 	if (game_connection() != _game_connection_network_server ||
@@ -1810,8 +1810,8 @@ static void network_player_log_idle_action(
 			nearest_distance = distance;
 		}
 	}
-	error(2, "distributed: player %ld pressed action with nothing to pick up here: unit %lx at %.2f %.2f %.2f, "
-		"nearest item %lx %s at %.2f",
+	error(2, "distributed: player %d pressed action with nothing to pick up here: unit %x at %.2f %.2f %.2f, "
+		"nearest item %x %s at %.2f",
 		absolute_index, player->unit_index, unit->object.position.x, unit->object.position.y, unit->object.position.z,
 		nearest_index, nearest_index != NONE ? tag_get_name(object_get(nearest_index)->definition_index) : "",
 		nearest_distance);
@@ -1820,7 +1820,7 @@ static void network_player_log_idle_action(
 	too fast (player_examine_nearby_vehicle) */
 	{
 		struct object_iterator vehicles;
-		long vehicle_index = NONE;
+		int32_t vehicle_index = NONE;
 		real vehicle_distance = 0.0f;
 
 		object_iterator_new(&vehicles, _object_mask_vehicle, 0);
@@ -1853,7 +1853,7 @@ static void network_player_log_idle_action(
 							distance3d(&seat, &unit->object.bounding_sphere_center)));
 				}
 			}
-			error(2, "distributed: ... nearest vehicle %lx %s at %.2f %.2f %.2f (%.2f away), seat entrance %.2f away, "
+			error(2, "distributed: ... nearest vehicle %x %s at %.2f %.2f %.2f (%.2f away), seat entrance %.2f away, "
 				"unit speed %.3f, vehicle turning %.3f, up %.2f",
 				vehicle_index, tag_get_name(vehicle->definition_index), vehicle->object.position.x,
 				vehicle->object.position.y, vehicle->object.position.z, vehicle_distance, entrance_distance,
@@ -1865,7 +1865,7 @@ static void network_player_log_idle_action(
 
 /* ... and gives up the one it has (the host's unit for it is another) */
 void network_player_detach_unit(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	struct unit_datum *unit = player->unit_index != NONE ?
@@ -1884,13 +1884,13 @@ void network_player_detach_unit(
 /* Exact: January emits this private dead-unit replacement helper from the
    reconstructed player_teleport_internal caller below. */
 static void player_pseudo_kill(
-	long player_index,
-	long replacement_dead_unit_index)
+	int32_t player_index,
+	int32_t replacement_dead_unit_index)
 {
 	struct player_datum *player;
 	struct unit_datum *unit;
-	long dead_unit_index;
-	long weapon_index;
+	int32_t dead_unit_index;
+	int32_t weapon_index;
 
 	player = player_get(player_index);
 	if (player->unit_index != NONE)
@@ -1932,7 +1932,7 @@ static void player_pseudo_kill(
    combined-PVS calculation used by the game loop. */
 /* Residual instruction scheduling is recorded in the matching log. */
 static void players_compute_combined_pvs(
-	unsigned long *combined_pvs,
+	uint32_t *combined_pvs,
 	boolean local_player_only)
 {
 	struct data_iterator iterator;
@@ -1940,9 +1940,9 @@ static void players_compute_combined_pvs(
 	struct object_datum *root_object;
 	struct structure_bsp *structure_bsp;
 	struct structure_leaf *leaf;
-	long leaf_index;
+	int32_t leaf_index;
 	short activating_cluster_index;
-	long root_object_index;
+	int32_t root_object_index;
 	short cluster_index;
 
 	structure_bsp = global_structure_bsp_get();
@@ -2025,7 +2025,7 @@ static void players_compute_combined_pvs(
 }
 
 static boolean player_handle_action(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 	struct unit_datum *unit;
@@ -2081,7 +2081,7 @@ static boolean player_handle_action(
 	case _player_action_result_enter_vehicle:
 	case _player_action_result_evict_from_vehicle:
 	{
-		long nearby_unit_index;
+		int32_t nearby_unit_index;
 		/* port: MCC biped seats use host-validated interaction. */
 		if (mcc_seat_action(player_index, player->action_object_index, player->action_seat_index))
 			break;
@@ -2150,12 +2150,12 @@ static boolean player_handle_action(
 
 /* Matching status is tracked in the Players object log. */
 static boolean player_teleport_internal(
-	long player_index,
-	long source_unit_index,
+	int32_t player_index,
+	int32_t source_unit_index,
 	real_point3d const *position)
 {
 	struct player_datum *player = player_get(player_index);
-	long player_unit_index = player->unit_index;
+	int32_t player_unit_index = player->unit_index;
 	struct biped_datum *biped = biped_get(player_unit_index);
 	boolean result = FALSE;
 
@@ -2166,7 +2166,7 @@ static boolean player_teleport_internal(
 	if (source_unit_index != NONE &&
 		object_get_ultimate_parent(source_unit_index) != source_unit_index)
 	{
-		long source_root_object_index = object_get_ultimate_parent(source_unit_index);
+		int32_t source_root_object_index = object_get_ultimate_parent(source_unit_index);
 		struct object_datum *source_root_object;
 		real_vector3d best_adjustment_vector;
 		real collision_radius;
@@ -2335,7 +2335,7 @@ static boolean player_teleport_internal(
 
 		if (source_unit_index != NONE)
 		{
-			long respawn_effect_index = TAG_BLOCK_GET_ELEMENT(
+			int32_t respawn_effect_index = TAG_BLOCK_GET_ELEMENT(
 				&scenario_get_game_globals()->player_information,
 				0,
 				struct game_globals_player_information)->coop_respawn_effect.index;
@@ -2370,13 +2370,13 @@ static boolean player_teleport_internal(
 }
 
 boolean player_teleport(
-	long player_index,
-	long source_unit_index,
+	int32_t player_index,
+	int32_t source_unit_index,
 	real_point3d const *position)
 {
 	struct player_datum *player;
 	struct biped_datum *biped;
-	long unit_index;
+	int32_t unit_index;
 	boolean result;
 
 	player = player_get(player_index);
@@ -2405,8 +2405,8 @@ void players_debug_render(
 	real pill_height;
 	real pill_width;
 	short local_player_index;
-	long player_index;
-	long biped_index;
+	int32_t player_index;
+	int32_t biped_index;
 	struct player_datum *player;
 	struct unit_datum *unit;
 	struct biped_definition *biped_definition;
@@ -2486,7 +2486,7 @@ void players_debug_render(
 }
 
 static void player_update_powerups(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 	short powerup_index;
@@ -2509,10 +2509,10 @@ void debug_player_teleport(
 	short local_player_index,
 	short target_local_player_index)
 {
-	long player_index;
-	long unit_index;
-	long target_player_index;
-	long target_unit_index;
+	int32_t player_index;
+	int32_t unit_index;
+	int32_t target_player_index;
+	int32_t target_unit_index;
 	struct player_datum *player;
 	struct unit_datum *target_unit;
 
@@ -2557,8 +2557,8 @@ boolean players_respawn_coop(
 	struct player_datum *player;
 	struct biped_datum *biped;
 	struct players_vehicle_datum *vehicle;
-	long respawn_unit_index;
-	long root_object_index;
+	int32_t respawn_unit_index;
+	int32_t root_object_index;
 	boolean result;
 	boolean dangerous;
 
@@ -2675,7 +2675,7 @@ that was on another BSP. */
 static boolean players_coop_room_to_spawn(
 	void);
 static boolean player_place_beside_teammate(
-	long player_index);
+	int32_t player_index);
 
 /* How long into a level the extra players wait before spawning. The opening
 cutscene starts a tick or so in, and the first player may still be somewhere
@@ -2715,7 +2715,7 @@ static boolean players_coop_may_spawn(
 /* TRUE if this player hasn't spawned on the level yet and is being held
 back (players_coop_extras_held); they spectate a teammate meanwhile */
 boolean players_coop_waiting_to_start(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_try_and_get(player_index);
 
@@ -2735,7 +2735,7 @@ teammate standing on the ground */
 /* TRUE if an enemy projectile (a grenade, a plasma bolt) is flying near the
 unit. Players' own shots and needles stuck in a body don't count. */
 static boolean players_coop_danger_near(
-	long unit_index)
+	int32_t unit_index)
 {
 	real_point3d const *center = &object_get(unit_index)->object.bounding_sphere_center;
 	real radius_squared = COOP_RESPAWN_DANGER_RADIUS * COOP_RESPAWN_DANGER_RADIUS;
@@ -2758,7 +2758,7 @@ static boolean players_coop_danger_near(
 /* TRUE if the unit (or the vehicle it rides) is inside the loaded structure
 BSP. In network co-op players can be left outside it after a BSP switch. */
 static boolean players_coop_unit_in_structure(
-	long unit_index)
+	int32_t unit_index)
 {
 	return object_get(object_get_ultimate_parent(unit_index))->object.location.cluster_index != NONE;
 }
@@ -2766,9 +2766,9 @@ static boolean players_coop_unit_in_structure(
 /* TRUE if a living player's unit is on solid ground: inside the structure
 BSP, not airborne and not in a moving vehicle */
 static boolean players_coop_unit_grounded(
-	long unit_index)
+	int32_t unit_index)
 {
-	long root_index = object_get_ultimate_parent(unit_index);
+	int32_t root_index = object_get_ultimate_parent(unit_index);
 
 	if (!players_coop_unit_in_structure(unit_index))
 		return FALSE;
@@ -2790,7 +2790,7 @@ static boolean players_coop_unit_grounded(
 /* TRUE if it is safe to respawn beside a living player's unit: grounded,
 not under attack, and no enemy projectile nearby */
 static boolean players_coop_unit_safe(
-	long unit_index)
+	int32_t unit_index)
 {
 	return players_coop_unit_grounded(unit_index) && !ai_port_enemies_attacking_unit(unit_index) &&
 		!players_coop_danger_near(unit_index);
@@ -2799,12 +2799,12 @@ static boolean players_coop_unit_safe(
 /* the unit of a living player that passes `test`, the host's first (the
 team follows the host: its players are the host machine's local ones), or
 NONE */
-static long players_coop_unit_where(
-	boolean (*test)(long unit_index))
+static int32_t players_coop_unit_where(
+	boolean (*test)(int32_t unit_index))
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long found_index = NONE;
+	int32_t found_index = NONE;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
@@ -2822,7 +2822,7 @@ static long players_coop_unit_where(
 
 /* the teammate a network co-op respawn is for, while player_spawn makes
 the player (players_respawn_network_coop), else NONE */
-static long players_coop_spawn_beside_index = NONE;
+static int32_t players_coop_spawn_beside_index = NONE;
 
 /* how far behind the teammate a respawn starts (world units) past what it
 rides (its bounding sphere) */
@@ -2863,7 +2863,7 @@ static boolean players_respawn_network_coop(
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long safe_unit_index;
+	int32_t safe_unit_index;
 	boolean result = TRUE;
 
 	if (!players_coop_state.respawn_wait_since)
@@ -2913,11 +2913,11 @@ static boolean players_respawn_network_coop(
 vehicle it rides if a player drives it (a Warthog). NONE while scripts hold
 the controls (Pillar of Autumn's cryo tube) or while it rides an AI vehicle
 (Silent Cartographer's Pelican), which would put the new player inside. */
-static long player_spawnable_beside(
+static int32_t player_spawnable_beside(
 	struct player_datum const *player)
 {
-	long vehicle_index;
-	long driver_index;
+	int32_t vehicle_index;
+	int32_t driver_index;
 
 	if (player->unit_index == NONE || !player_input_enabled() || !players_coop_unit_in_structure(player->unit_index))
 		return NONE;
@@ -2938,7 +2938,7 @@ when that was on another structure BSP (everyone died before the next one),
 where they last stood on the ground on this one. NULL if the player has
 neither (they joined since); they come back beside a teammate. */
 static real_point3d const *players_checkpoint_position(
-	long player_index)
+	int32_t player_index)
 {
 	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
@@ -2955,7 +2955,7 @@ static real_point3d const *players_checkpoint_position(
 
 /* TRUE if a biped stands on something (not airborne), in the BSP or not */
 static boolean players_coop_unit_grounded_anywhere(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct biped_datum *biped = biped_try_and_get(unit_index);
 
@@ -2972,7 +2972,7 @@ it last stood on for a moment after it steps off), or anything under its
 feet, as a vehicle's roof, scenery, a machine or a teammate. The biped keeps
 no other note of what it stands on, so the host looks straight down. */
 static boolean players_coop_unit_on_object(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct biped_datum *biped = biped_try_and_get(unit_index);
 	struct collision_result collision;
@@ -3002,10 +3002,10 @@ static boolean players_coop_unit_on_object(
 forever: on foot, or in a vehicle that is empty or player-driven. AI-driven
 vehicles are ignored because the intro Pelicans fly outside the BSP. */
 static boolean players_coop_unit_stranded(
-	long unit_index)
+	int32_t unit_index)
 {
-	long vehicle_index = object_get_ultimate_parent(unit_index);
-	long driver_index;
+	int32_t vehicle_index = object_get_ultimate_parent(unit_index);
+	int32_t driver_index;
 
 	if (players_coop_unit_in_structure(unit_index))
 		return FALSE;
@@ -3042,8 +3042,8 @@ through each other until they are apart). Only where the alternative is a
 player outside the loaded structure BSP, where they would fall out of the
 world. From the OpenH1 team's fix (g0atbutt, OpenH1 b3694d50). */
 static boolean players_coop_teleport_stacked(
-	long player_index,
-	long source_unit_index,
+	int32_t player_index,
+	int32_t source_unit_index,
 	real_point3d const *position)
 {
 	boolean result;
@@ -3071,8 +3071,8 @@ static void players_coop_rescue_stranded(
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
 	{
-		long *since = &players_coop_state.stranded_since[DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index)];
-		long teammate_index;
+		int32_t *since = &players_coop_state.stranded_since[DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index)];
+		int32_t teammate_index;
 		boolean rescued;
 
 		if (player->unit_index == NONE || !player_input_enabled() || !players_coop_unit_stranded(player->unit_index))
@@ -3111,15 +3111,15 @@ static void players_coop_rescue_stranded(
 
 /* port: the unit of the host's first player in the level (on the host, its
 local players), or NONE */
-static long players_coop_host_unit(
+static int32_t players_coop_host_unit(
 	void)
 {
 	short local_player_index;
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
-		long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+		int32_t player_index = local_player_get_player_index(local_player_index);
+		int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 
 		if (unit_index != NONE && players_coop_unit_in_structure(unit_index))
 			return unit_index;
@@ -3136,7 +3136,7 @@ boolean players_coop_bring_to_host(
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long arrived_unit_indices[NETWORK_GAME_MAXIMUM_PLAYER_COUNT + 1];
+	int32_t arrived_unit_indices[NETWORK_GAME_MAXIMUM_PLAYER_COUNT + 1];
 	short arrived_count = 0;
 	short missed_count = 0;
 
@@ -3160,7 +3160,7 @@ boolean players_coop_bring_to_host(
 			continue;
 		for (arrived_index = 0; arrived_index < arrived_count; arrived_index++)
 		{
-			long beside_index = arrived_unit_indices[arrived_index];
+			int32_t beside_index = arrived_unit_indices[arrived_index];
 
 			if (player_teleport(iterator.datum_index, beside_index, &object_get(beside_index)->object.bounding_sphere_center))
 				break;
@@ -3194,7 +3194,7 @@ static void players_coop_note_on_foot(
 	while ((player = data_iterator_next(&iterator)) != NULL)
 	{
 		short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long *since = &players_coop_state.spawnable_since[index];
+		int32_t *since = &players_coop_state.spawnable_since[index];
 
 		if (player_spawnable_beside(player) == NONE)
 			*since = 0;
@@ -3222,7 +3222,7 @@ static boolean players_coop_room_to_spawn(
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
 	{
-		long since = players_coop_state.spawnable_since[DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index)];
+		int32_t since = players_coop_state.spawnable_since[DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index)];
 
 		if (player_spawnable_beside(player) != NONE && since != 0 && game_time_get() + 1 - since >= COOP_DISEMBARK_TICKS)
 			return TRUE;
@@ -3236,7 +3236,7 @@ or in a player-driven vehicle (player_spawnable_beside). player_teleport tries
 a few spots around each. Teammates are tried in turn so a big lobby spreads
 out. FALSE if nobody has room; the player stays where they spawned. */
 static boolean player_place_beside_teammate(
-	long player_index)
+	int32_t player_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *other;
@@ -3398,7 +3398,7 @@ boolean player_position_switches_bsp(
 /* port: the trigger that switches away from the loaded structure BSP the
 unit stands in, or NONE */
 static short players_coop_bsp_switch_trigger(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct scenario *scenario = global_scenario_get();
 	short index;
@@ -3427,7 +3427,7 @@ COOP_BSP_SWITCH_WAIT_TICKS no longer holds the team. */
 static boolean players_coop_bsp_switch_ready(
 	void)
 {
-	long since = game_time_get() - players_coop_state.bsp_switch_time;
+	int32_t since = game_time_get() - players_coop_state.bsp_switch_time;
 	struct data_iterator iterator;
 	struct player_datum *player;
 
@@ -3454,7 +3454,7 @@ static boolean players_coop_host_alive(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 
 		if (player_index != NONE && player_get(player_index)->unit_index != NONE)
 			return TRUE;
@@ -3470,9 +3470,9 @@ back drags the others through the level. With none of the host's players
 alive anyone's does, so the team never waits on the host's respawn. Never
 while the unit's machine still loads the host's BSP. */
 static boolean players_coop_bsp_switch_allowed(
-	long unit_index)
+	int32_t unit_index)
 {
-	long player_index = unit_get(unit_index)->unit.player_index;
+	int32_t player_index = unit_get(unit_index)->unit.player_index;
 
 	return network_coop_player_has_structure_bsp(player_index) &&
 		(player_get(player_index)->local_player_index != NONE || !players_coop_host_alive());
@@ -3488,9 +3488,9 @@ static void players_coop_show_host_wait(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
-		long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
-		long *time = &players_coop_state.host_wait_message_times[local_player_index];
+		int32_t player_index = local_player_get_player_index(local_player_index);
+		int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+		int32_t *time = &players_coop_state.host_wait_message_times[local_player_index];
 
 		if (unit_index == NONE || players_coop_bsp_switch_trigger(unit_index) == NONE)
 		{
@@ -3505,14 +3505,14 @@ static void players_coop_show_host_wait(
 }
 
 static void player_teleport_on_bsp_switch(
-	long player_index,
-	long source_unit_index,
+	int32_t player_index,
+	int32_t source_unit_index,
 	real_point3d const *position)
 {
 	struct player_datum *player;
 	struct biped_datum *biped;
 	struct biped_datum *source_biped;
-	long unit_index;
+	int32_t unit_index;
 	boolean outside_switch_trigger;
 	boolean teleport_succeeded;
 
@@ -3603,11 +3603,11 @@ void players_reconnect_to_structure_bsp(
 	struct scenario_bsp_switch_trigger_volume *bsp_switch;
 	struct scenario_cutscene_flag *cutscene_flag;
 	real_point3d teleport_position;
-	long source_unit_index;
+	int32_t source_unit_index;
 	boolean teleport_position_valid;
 	boolean found_player;
 	short cutscene_flag_index;
-	long player_unit_index;
+	int32_t player_unit_index;
 	short pass;
 
 	/* port: also on a network co-op host, whose other players are remote */
@@ -3669,7 +3669,7 @@ void players_reconnect_to_structure_bsp(
 						real_point3d biped_base;
 						real biped_height;
 						real biped_width;
-						long cluster_index;
+						int32_t cluster_index;
 
 						biped_get_physics_pill(
 							player->unit_index,
@@ -3754,12 +3754,12 @@ void players_reconnect_to_structure_bsp(
 }
 
 boolean unit_should_autopick_weapon(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon;
 	struct weapon_definition *weapon_definition;
-	long weapon_count;
+	int32_t weapon_count;
 	boolean result;
 
 	weapon = weapon_try_and_get(weapon_index);
@@ -3787,10 +3787,10 @@ boolean unit_should_autopick_weapon(
 	return result;
 }
 
-static long players_compute_local_player_count(
+static int32_t players_compute_local_player_count(
 	void)
 {
-	long local_player_count = 0;
+	int32_t local_player_count = 0;
 	short local_player_index;
 
 	for (local_player_index = 0;
@@ -3806,7 +3806,7 @@ static long players_compute_local_player_count(
 
 /* Reset the per-tick interaction proposal before scanning nearby objects. */
 static void player_reset_action_result(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -3817,9 +3817,9 @@ static void player_reset_action_result(
 	return;
 }
 
-HALO2(boolean h2_dual_wield_ready_right(long unit_index, long weapon_index);)
+HALO2(boolean h2_dual_wield_ready_right(int32_t unit_index, int32_t weapon_index);)
 static boolean player_handle_weapon_swap(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 	struct unit_datum *unit;
@@ -3847,7 +3847,7 @@ static boolean player_handle_weapon_swap(
 				TRUE))
 		{
 			weapon = weapon_get(player->action_object_index);
-			HALO2({ void h3_anim_pickup_swapped(long, long); /* port: the new weapon's first round */ h3_anim_pickup_swapped(player->unit_index, player->action_object_index); })
+			HALO2({ void h3_anim_pickup_swapped(int32_t, int32_t); /* port: the new weapon's first round */ h3_anim_pickup_swapped(player->unit_index, player->action_object_index); })
 			hud_picked_up_weapon(
 				player->local_player_index,
 				weapon->definition_index);
@@ -3877,7 +3877,7 @@ static boolean player_handle_weapon_swap(
 }
 
 boolean player_handle_powerup(
-	long player_index,
+	int32_t player_index,
 	short powerup_type,
 	short duration)
 {
@@ -3890,7 +3890,7 @@ boolean player_handle_powerup(
 
 	if (powerup_type == _player_powerup_active_camouflage)
 	{
-		long unit_index = player->unit_index;
+		int32_t unit_index = player->unit_index;
 
 		unit = unit_get(unit_index);
 		if (TEST_FLAG(unit->unit.flags, _unit_active_camouflaged_bit))
@@ -3908,7 +3908,7 @@ boolean player_handle_powerup(
 }
 
 void player_handle_powerup_minor(
-	long player_index,
+	int32_t player_index,
 	short powerup_type,
 	short duration)
 {
@@ -3928,7 +3928,7 @@ void player_handle_powerup_minor(
 }
 
 static void player_over_shield_screen_effect(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -3965,7 +3965,7 @@ static void player_over_shield_screen_effect(
 }
 
 static void player_active_camo_screen_effect(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -4002,7 +4002,7 @@ static void player_active_camo_screen_effect(
 }
 
 static void player_health_pack_screen_effect(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -4033,7 +4033,7 @@ static void player_health_pack_screen_effect(
 /* HCEA authenticates this helper and both callers. Keep the ordinary call
    topology even when VC7 chooses to inline one call site. */
 static void player_powerup_on(
-	long player_index,
+	int32_t player_index,
 	short powerup_type)
 {
 	struct player_datum *player;
@@ -4054,7 +4054,7 @@ static void player_powerup_on(
 
 /* HCEA authenticates the additional/off helpers and their call topology. */
 static void player_powerup_additional(
-	long player_index,
+	int32_t player_index,
 	short powerup_type)
 {
 	struct player_datum *player;
@@ -4073,7 +4073,7 @@ static void player_powerup_additional(
 }
 
 static void player_powerup_off(
-	long player_index,
+	int32_t player_index,
 	short powerup_type)
 {
 	struct player_datum *player;
@@ -4092,9 +4092,9 @@ static void player_powerup_off(
 }
 
 static void player_set_action_result(
-	long player_index,
+	int32_t player_index,
 	short action_result,
-	long object_index,
+	int32_t object_index,
 	short seat_index)
 {
 	struct player_datum *player;
@@ -4133,8 +4133,8 @@ static void player_set_action_result(
 }
 
 static void player_examine_nearby_unit(
-	long player_index,
-	long unit_index)
+	int32_t player_index,
+	int32_t unit_index)
 {
 	/* port: the legacy biped interaction remains empty outside MCC. */
 	short seat_index;
@@ -4143,11 +4143,11 @@ static void player_examine_nearby_unit(
 	return;
 }
 
-HALO2(boolean h2_spec_flip_level(void); boolean h2_spec_flip_reach(long unit_index, long vehicle_index);) /* port: Halo 2's flip offer (h2_spec_play.c) */
+HALO2(boolean h2_spec_flip_level(void); boolean h2_spec_flip_reach(int32_t unit_index, int32_t vehicle_index);) /* port: Halo 2's flip offer (h2_spec_play.c) */
 
 static void player_examine_nearby_vehicle(
-	long player_index,
-	long vehicle_index)
+	int32_t player_index,
+	int32_t vehicle_index)
 {
 	struct player_datum *player;
 	struct players_vehicle_datum *vehicle;
@@ -4230,7 +4230,7 @@ static void player_examine_nearby_vehicle(
 			}
 		}
 		else if (!TEST_FLAG(vehicle->vehicle.flags, _vehicle_upending_bit) &&
-			(HALO2(h2_spec_flip_level() ? h2_spec_flip_reach(player->unit_index, vehicle_index) : /* port: a Halo 2 level offers the flip driver or not, within 0.2 wu of touching */) vehicle->unit.driver_object_index == NONE) HALO2(&& __extension__ ({ /* port: a Halo 3 vehicle is righted from the side its underside faces (spec h3/vehicles.md V2-F3) */ boolean h3_spec_vehicle_flip_allowed(long vehicle_index, long unit_index); h3_spec_vehicle_flip_allowed(vehicle_index, player_get(player_index)->unit_index); })))
+			(HALO2(h2_spec_flip_level() ? h2_spec_flip_reach(player->unit_index, vehicle_index) : /* port: a Halo 2 level offers the flip driver or not, within 0.2 wu of touching */) vehicle->unit.driver_object_index == NONE) HALO2(&& __extension__ ({ /* port: a Halo 3 vehicle is righted from the side its underside faces (spec h3/vehicles.md V2-F3) */ boolean h3_spec_vehicle_flip_allowed(int32_t vehicle_index, int32_t unit_index); h3_spec_vehicle_flip_allowed(vehicle_index, player_get(player_index)->unit_index); })))
 		{
 			player_set_action_result(
 				player_index,
@@ -4244,15 +4244,15 @@ static void player_examine_nearby_vehicle(
 }
 
 static void player_examine_nearby_item(
-	long player_index,
-	long item_index)
+	int32_t player_index,
+	int32_t item_index)
 {
 	struct player_datum *player;
 	struct unit_datum *unit;
 	struct item_datum *item;
 	struct item_datum *equipment;
 	struct equipment_values pickup;
-	long current_equipment_index;
+	int32_t current_equipment_index;
 
 	/* port: a player a server script keeps from picking anything up
 	(block_all_objects, port/linux/game/lua_sapp.c) */
@@ -4274,7 +4274,7 @@ static void player_examine_nearby_item(
 	{
 		short inventory_index;
 		short ammunition_count;
-		long inventory_item_index;
+		int32_t inventory_item_index;
 
 		for (inventory_index = 0;
 			inventory_index < MAXIMUM_WEAPONS_PER_UNIT;
@@ -4309,7 +4309,7 @@ static void player_examine_nearby_item(
 		if (pickup.powerup_type == _equipment_powerup_grenade)
 		{
 			/* A successful pickup deletes the object. */
-			long definition_index = equipment->definition_index;
+			int32_t definition_index = equipment->definition_index;
 			if (players_decide_pickups() && unit_add_grenade_to_inventory(player->unit_index, item_index))
 			{
 				hud_picked_up_grenade(
@@ -4340,14 +4340,14 @@ static void player_examine_nearby_item(
 		struct weapon_datum *current_weapon;
 		struct weapon_definition *weapon_definition;
 		struct weapon_definition *current_weapon_definition;
-		long current_weapon_index;
-		long weapon_count;
-		long weapon_item_index;
+		int32_t current_weapon_index;
+		int32_t weapon_count;
+		int32_t weapon_item_index;
 		boolean weapon_trigger_active;
 		boolean current_weapon_does_not_count;
 		/* port: the weapons a player carries: Halo's two, or Shadowrun
 		mode's weapon slots (shadowrun_mode.c) */
-		long weapon_limit = shadowrun_mode_weapon_slots();
+		int32_t weapon_limit = shadowrun_mode_weapon_slots();
 
 		weapon_item_index = item_index;
 		weapon = weapon_try_and_get(weapon_item_index);
@@ -4356,8 +4356,8 @@ static void player_examine_nearby_item(
 			/* port: (Shadowrun mode) said once a weapon, for its QA */
 			if (weapon && shadowrun_mode_active())
 			{
-				static long said[8] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
-				long said_index;
+				static int32_t said[8] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
+				int32_t said_index;
 
 				for (said_index = 0; said_index < 8 && said[said_index] != weapon->definition_index && said[said_index] != NONE; said_index++)
 					;
@@ -4452,8 +4452,8 @@ static void player_examine_nearby_item(
 }
 
 static void player_examine_nearby_device(
-	long player_index,
-	long device_index)
+	int32_t player_index,
+	int32_t device_index)
 {
 	struct player_datum *player;
 	struct unit_datum *unit;
@@ -4483,15 +4483,15 @@ static void player_examine_nearby_device(
 }
 
 static void player_handle_powerup_equipment(
-	long player_index,
-	long equipment_index)
+	int32_t player_index,
+	int32_t equipment_index)
 {
 	struct player_datum *player;
 	struct item_datum *equipment;
 	struct equipment_values powerup;
 	short powerup_type;
 	short duration;
-	long powerup_index;
+	int32_t powerup_index;
 
 	player = player_get(player_index);
 	equipment = equipment_get(equipment_index);
@@ -4504,7 +4504,7 @@ static void player_handle_powerup_equipment(
 	if (duration <= 0)
 		return;
 
-	HALO2(extern boolean h3_gameplay_powerup_take(long, long, long); /* port: a Halo 3 level's custom powerup (h3_gameplay.c) */ if (h3_gameplay_powerup_take(player_index, player->unit_index, equipment->definition_index)) { } else) if (powerup_type == _equipment_powerup_double_speed)
+	HALO2(extern boolean h3_gameplay_powerup_take(int32_t, int32_t, int32_t); /* port: a Halo 3 level's custom powerup (h3_gameplay.c) */ if (h3_gameplay_powerup_take(player_index, player->unit_index, equipment->definition_index)) { } else) if (powerup_type == _equipment_powerup_double_speed)
 	{
 		players_globals->double_speed_ticks += duration;
 		game_set_players_are_double_speed(TRUE);
@@ -4565,8 +4565,8 @@ SAPP's): the powerup given to the player as if they had picked it up (and
 the powerup gone); FALSE when it isn't a powerup this game has, the player
 has no unit, or the powerup did nothing (a full overshield) */
 boolean player_take_powerup(
-	long player_index,
-	long equipment_index)
+	int32_t player_index,
+	int32_t equipment_index)
 {
 	struct player_datum *player = player_data ? (struct player_datum *)datum_try_and_get(player_data, player_index) : NULL;
 	struct item_datum *equipment = equipment_try_and_get(equipment_index);
@@ -4589,7 +4589,7 @@ boolean player_take_powerup(
 }
 
 void players_handle_deleted_object(
-	long deleted_object_index)
+	int32_t deleted_object_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -4610,12 +4610,12 @@ void players_handle_deleted_object(
 }
 
 static void player_examine_nearby_objects(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 	struct unit_datum *unit;
 	struct object_datum *object;
-	long object_indices[16];
+	int32_t object_indices[16];
 	short object_count;
 	short object_number;
 
@@ -4647,8 +4647,8 @@ static void player_examine_nearby_objects(
 					break;
 
 				case _object_type_weapon:
-				case _object_type_equipment: HALO2({ void h3_gameplay_item_reached(long, long); /* port: a Halo 3 level's loose item stays while a player is at it (h3_gameplay.c) */ h3_gameplay_item_reached(player->unit_index, object_indices[object_number]); })
-					HALO2(if (__extension__ ({ extern boolean h3_gameplay_powerup_reach_rules(long); h3_gameplay_powerup_reach_rules(object_indices[object_number]); })) break; /* port: a Halo 3 level's powerup is taken by Halo 3's own reach, after this loop (h3_gameplay.c) */)
+				case _object_type_equipment: HALO2({ void h3_gameplay_item_reached(int32_t, int32_t); /* port: a Halo 3 level's loose item stays while a player is at it (h3_gameplay.c) */ h3_gameplay_item_reached(player->unit_index, object_indices[object_number]); })
+					HALO2(if (__extension__ ({ extern boolean h3_gameplay_powerup_reach_rules(int32_t); h3_gameplay_powerup_reach_rules(object_indices[object_number]); })) break; /* port: a Halo 3 level's powerup is taken by Halo 3's own reach, after this loop (h3_gameplay.c) */)
 					player_examine_nearby_item(player_index, object_indices[object_number]);
 					break;
 
@@ -4657,22 +4657,22 @@ static void player_examine_nearby_objects(
 					break;
 				}
 			}
-			HALO2({ extern long h3_gameplay_powerup_in_reach(long, short); long h3_item; short h3_n = 0; while ((h3_item = h3_gameplay_powerup_in_reach(player->unit_index, h3_n++)) != NONE) player_examine_nearby_item(player_index, h3_item); /* port: a Halo 3 level's powerups in Halo 3's reach of the player (h3_gameplay.c) */ })
-			HALO2(if (h2_spec_flip_level()) { long h2_far[16]; short h2_far_count = objects_in_sphere(0, _object_mask_vehicle, &unit->object.location, &unit->object.bounding_sphere_center, unit->object.bounding_sphere_radius + 0.2f, h2_far, NUMBEROF(h2_far)), h2_k, h2_n; real h2_flipping_angle = (_pi * 0.5f) - TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, struct game_globals_player_control)->minimum_vehicle_flipping_angle; for (h2_k = 0; h2_k < h2_far_count; h2_k++) { for (h2_n = 0; h2_n < object_count && object_indices[h2_n] != h2_far[h2_k]; h2_n++) ; if (h2_n == object_count && object_get(h2_far[h2_k])->object.up.k <= (real)cos(h2_flipping_angle)) player_examine_nearby_vehicle(player_index, h2_far[h2_k]); } } /* (port: a Halo 2 level's overturned vehicles up to 0.2 wu past the bounding spheres' touch, for the flip alone) */)
-			HALO2({ extern boolean h3_gameplay_vehicle_reach(void) __attribute__((weak)); if (h3_gameplay_vehicle_reach && h3_gameplay_vehicle_reach()) { long h3_far[16]; short h3_far_count = objects_in_sphere(0, _object_mask_vehicle, &unit->object.location, &unit->object.bounding_sphere_center, unit->object.bounding_sphere_radius + 1.0f, h3_far, NUMBEROF(h3_far)), h3_k, h3_n; for (h3_k = 0; h3_k < h3_far_count; h3_k++) { for (h3_n = 0; h3_n < object_count && object_indices[h3_n] != h3_far[h3_k]; h3_n++) ; if (h3_n == object_count) player_examine_nearby_vehicle(player_index, h3_far[h3_k]); } } /* (port, Halo 3 mode, vehicles pass 2: a Halo 3 level's vehicles looked at 1 world unit past the bounding spheres' touch - the disc offers a seat within its own entry radius of the entrance, the Banshee's boarding 2.5: here a Banshee's rear boarding entrance lay outside the spheres' touch and no board was offered; unit_find_nearby_seat still holds each seat to its radius) */ })
+			HALO2({ extern int32_t h3_gameplay_powerup_in_reach(int32_t, short); int32_t h3_item; short h3_n = 0; while ((h3_item = h3_gameplay_powerup_in_reach(player->unit_index, h3_n++)) != NONE) player_examine_nearby_item(player_index, h3_item); /* port: a Halo 3 level's powerups in Halo 3's reach of the player (h3_gameplay.c) */ })
+			HALO2(if (h2_spec_flip_level()) { int32_t h2_far[16]; short h2_far_count = objects_in_sphere(0, _object_mask_vehicle, &unit->object.location, &unit->object.bounding_sphere_center, unit->object.bounding_sphere_radius + 0.2f, h2_far, NUMBEROF(h2_far)), h2_k, h2_n; real h2_flipping_angle = (_pi * 0.5f) - TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, struct game_globals_player_control)->minimum_vehicle_flipping_angle; for (h2_k = 0; h2_k < h2_far_count; h2_k++) { for (h2_n = 0; h2_n < object_count && object_indices[h2_n] != h2_far[h2_k]; h2_n++) ; if (h2_n == object_count && object_get(h2_far[h2_k])->object.up.k <= (real)cos(h2_flipping_angle)) player_examine_nearby_vehicle(player_index, h2_far[h2_k]); } } /* (port: a Halo 2 level's overturned vehicles up to 0.2 wu past the bounding spheres' touch, for the flip alone) */)
+			HALO2({ extern boolean h3_gameplay_vehicle_reach(void) __attribute__((weak)); if (h3_gameplay_vehicle_reach && h3_gameplay_vehicle_reach()) { int32_t h3_far[16]; short h3_far_count = objects_in_sphere(0, _object_mask_vehicle, &unit->object.location, &unit->object.bounding_sphere_center, unit->object.bounding_sphere_radius + 1.0f, h3_far, NUMBEROF(h3_far)), h3_k, h3_n; for (h3_k = 0; h3_k < h3_far_count; h3_k++) { for (h3_n = 0; h3_n < object_count && object_indices[h3_n] != h3_far[h3_k]; h3_n++) ; if (h3_n == object_count) player_examine_nearby_vehicle(player_index, h3_far[h3_k]); } } /* (port, Halo 3 mode, vehicles pass 2: a Halo 3 level's vehicles looked at 1 world unit past the bounding spheres' touch - the disc offers a seat within its own entry radius of the entrance, the Banshee's boarding 2.5: here a Banshee's rear boarding entrance lay outside the spheres' touch and no board was offered; unit_find_nearby_seat still holds each seat to its radius) */ })
 		}
 	}
 
 	return;
 }
 
-static long create_weapon(
+static int32_t create_weapon(
 	struct scenario_starting_profile_weapon const *starting_weapon,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_placement_data placement_data;
 	struct weapon_datum *weapon;
-	long weapon_index;
+	int32_t weapon_index;
 
 	weapon_index = NONE;
 	if (starting_weapon->weapon.index != NONE)
@@ -4713,14 +4713,14 @@ static long create_weapon(
 }
 
 void player_add_equipment(
-	long unit_index,
+	int32_t unit_index,
 	short starting_profile_index,
 	boolean reset_equipment)
 {
 	struct unit_datum *unit;
 	struct scenario_starting_profile *starting_profile;
 	struct scenario *scenario;
-	long weapon_index;
+	int32_t weapon_index;
 	short grenade_index;
 
 	if (unit_index != NONE && starting_profile_index != NONE)
@@ -4799,7 +4799,7 @@ void player_add_equipment(
 }
 
 void player_aiming_vector_from_facing(
-	long player_index,
+	int32_t player_index,
 	real_vector3d *aiming_vector,
 	real_euler_angles2d const *facing)
 {
@@ -4869,7 +4869,7 @@ void players_update_before_game(
 	struct unit_datum *unit;
 	struct player_action *action;
 	struct unit_control_data control_data;
-	long weapon_index;
+	int32_t weapon_index;
 	short action_index;
 
 	profile_enter(PLAYERS_UPDATE_BEFORE_GAME_PROFILE);
@@ -4989,7 +4989,7 @@ void players_update_before_game(
 				unit = unit_get(player->unit_index);
 				if (!players_globals->input_disabled)
 				{
-					network_player_log_idle_action(iterator.datum_index, action->control_flags); HALO2({ void h2_spec_player_action(long, long, void *); /* port: a Halo 2 player's action (h2_spec_play.c) */ h2_spec_player_action(iterator.datum_index, player->unit_index, action); }) HALO2({ void h2_dual_wield_player_action(long, long, unsigned long); /* port: the left-hand take asked in the action (h2_dual_wield.c) */ h2_dual_wield_player_action(iterator.datum_index, player->unit_index, action->control_flags); })
+					network_player_log_idle_action(iterator.datum_index, action->control_flags); HALO2({ void h2_spec_player_action(int32_t, int32_t, void *); /* port: a Halo 2 player's action (h2_spec_play.c) */ h2_spec_player_action(iterator.datum_index, player->unit_index, action); }) HALO2({ void h2_dual_wield_player_action(int32_t, int32_t, uint32_t); /* port: the left-hand take asked in the action (h2_dual_wield.c) */ h2_dual_wield_player_action(iterator.datum_index, player->unit_index, action->control_flags); })
 					/* port: not for the keyboard's action key, which only acts
 					(units.h, UNIT_CONTROL_PORT_ACTION_ONLY_BIT) */
 					if (TEST_FLAG(action->control_flags, _unit_control_action_bit) &&
@@ -5025,7 +5025,7 @@ void players_update_before_game(
 					weapon_index = unit_inventory_get_weapon(
 						player->unit_index,
 						unit_get(player->unit_index)->unit.current_weapon_index);
-					HALO2({ extern boolean h2_assault_carrier_action(long, long, unsigned long *, real *, short *); /* port: Halo 2's Assault, the bomb carrier's controls as Halo 2's - the weapon swap drops the bomb, the trigger swings it, no grenades - in place of the rule below (h2_assault.c) */ if (h2_assault_carrier_action(player->unit_index, weapon_index, &action->control_flags, &action->primary_trigger, &action->desired_weapon_index)) weapon_index = NONE; })
+					HALO2({ extern boolean h2_assault_carrier_action(int32_t, int32_t, uint32_t *, real *, short *); /* port: Halo 2's Assault, the bomb carrier's controls as Halo 2's - the weapon swap drops the bomb, the trigger swings it, no grenades - in place of the rule below (h2_assault.c) */ if (h2_assault_carrier_action(player->unit_index, weapon_index, &action->control_flags, &action->primary_trigger, &action->desired_weapon_index)) weapon_index = NONE; })
 					if (weapon_index != NONE && weapon_must_be_readied(weapon_index))
 					{
 						if (TEST_FLAG(action->control_flags, _unit_control_weapon_primary_trigger_bit) ||
@@ -5061,7 +5061,7 @@ void players_update_before_game(
 					/* port: a melee-only Bomb game's unseen fists only strike
 					(game_engine_bomb.c) */
 					{
-						long held_index = unit_inventory_get_weapon(player->unit_index, unit->unit.current_weapon_index);
+						int32_t held_index = unit_inventory_get_weapon(player->unit_index, unit->unit.current_weapon_index);
 
 						if (held_index != NONE && game_engine_bomb_hides_weapon(weapon_get(held_index)->definition_index))
 						{
@@ -5090,7 +5090,7 @@ void players_update_before_game(
 						"c:\\halo\\SOURCE\\game\\players.c",
 						0x2E5,
 						(NONE == control_data.zoom_level) || ((control_data.zoom_level >= 0)));
-					HALO2({ void h2_spec_player_control(long, long, void *); /* port: a Halo 2 player's control (h2_spec_play.c) */ h2_spec_player_control(iterator.datum_index, player->unit_index, &control_data); })
+					HALO2({ void h2_spec_player_control(int32_t, int32_t, void *); /* port: a Halo 2 player's control (h2_spec_play.c) */ h2_spec_player_control(iterator.datum_index, player->unit_index, &control_data); })
 					unit_control(player->unit_index, &control_data);
 				}
 				else if (unit->unit.swarm_actor_index == NONE &&
@@ -5133,10 +5133,10 @@ void players_update_before_game(
 client of the distributed netcode calls with the host's telefrag kill,
 port/linux/game/network_damage.c) */
 void players_show_telefragged(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long message_list_index;
+	int32_t message_list_index;
 
 	if (player->local_player_index == NONE)
 		return;
@@ -5163,8 +5163,8 @@ void players_update_after_game(
 	struct object_datum *root_object;
 	struct scenario *scenario;
 	struct scenario_bsp_switch_trigger_volume *bsp_switch_trigger_volume;
-	long telefrag_ticks;
-	long root_object_index;
+	int32_t telefrag_ticks;
+	int32_t root_object_index;
 	short bsp_switch_trigger_volume_index;
 
 	profile_enter(PLAYERS_UPDATE_AFTER_GAME_PROFILE);
@@ -5345,10 +5345,10 @@ ban command (typed in ASCII) can name it by: a visible one of ASCII, or a
 Latin letter with a mark (player_name_character_ascii). */
 boolean player_name_clean(
 	wchar_t *name,
-	long count)
+	int32_t count)
 {
-	long read;
-	long written = 0;
+	int32_t read;
+	int32_t written = 0;
 	boolean visible = FALSE;
 
 	name[count - 1] = 0;
@@ -5387,10 +5387,10 @@ boolean player_name_clean(
 character the ban command can name it by */
 boolean player_name_valid(
 	wchar_t const *name,
-	long count)
+	int32_t count)
 {
 	wchar_t cleaned[32];
-	long index;
+	int32_t index;
 
 	if (count > NUMBEROF(cleaned))
 		count = NUMBEROF(cleaned);

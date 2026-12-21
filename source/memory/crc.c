@@ -25,15 +25,15 @@ symbols in this file:
 /* ---------- public code */
 
 void crc_new(
-	unsigned long *crc_reference)
+	uint32_t *crc_reference)
 {
 	*crc_reference = chupa_crc32_begin();
 }
 
 void crc_checksum_buffer(
-	unsigned long *crc_reference,
+	uint32_t *crc_reference,
 	void const *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\crc.c", 42, buffer_size>=0);
 

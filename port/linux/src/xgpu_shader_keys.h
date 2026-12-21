@@ -19,6 +19,7 @@ load on.
 
 #ifndef __HALO_LINUX_XGPU_SHADER_KEYS_H
 #define __HALO_LINUX_XGPU_SHADER_KEYS_H
+#include <stdint.h>
 
 #include "xgpu.h"
 
@@ -41,25 +42,25 @@ struct xgpu_program_key
 	/* xgpu_vertex_code_hash of the vertex program's words */
 	unsigned long long vertex_code;
 	/* the declaration's packed attributes (nv2a_vertex_shader_to_glsl) */
-	unsigned long packed_mask;
-	unsigned long flags;
+	uint32_t packed_mask;
+	uint32_t flags;
 	struct nv2a_pixel_shader_key pixel;
 };
 
 struct xgpu_shader_key_list
 {
 	struct xgpu_program_key *keys;
-	unsigned long count, capacity;
+	uint32_t count, capacity;
 };
 
 /* FNV-1a, 64 bits, of the program's words as little-endian bytes (the same
 on every machine: the words are the Xbox's values) */
-unsigned long long xgpu_vertex_code_hash(const DWORD *words, unsigned long count);
+unsigned long long xgpu_vertex_code_hash(const DWORD *words, uint32_t count);
 
 /* adds to list the keys of text (size bytes) for map: those under its "map"
 line, and those before any "map" line (a map's own file has none); FALSE
 for a text that is not a key list of this format */
-BOOL xgpu_shader_keys_parse(const char *text, unsigned long size, const char *map, struct xgpu_shader_key_list *list);
+BOOL xgpu_shader_keys_parse(const char *text, uint32_t size, const char *map, struct xgpu_shader_key_list *list);
 void xgpu_shader_key_list_free(struct xgpu_shader_key_list *list);
 
 /* a map's own list, written as its draws are made (one line a key it has
@@ -82,23 +83,23 @@ struct xgpu_pipeline_key
 	and its front and back stencil (the back's in the high 32 bits) */
 	unsigned long long state, stencil;
 	/* the kinds of target (d3d8_bgfx.inl's bg_target_kinds) */
-	unsigned long target;
+	uint32_t target;
 };
 
 struct xgpu_pipeline_key_list
 {
 	struct xgpu_pipeline_key *keys;
-	unsigned long count, capacity;
+	uint32_t count, capacity;
 };
 
 /* as xgpu_shader_keys_parse, the list's pipelines */
-BOOL xgpu_pipeline_keys_parse(const char *text, unsigned long size, const char *map, struct xgpu_pipeline_key_list *list);
+BOOL xgpu_pipeline_keys_parse(const char *text, uint32_t size, const char *map, struct xgpu_pipeline_key_list *list);
 void xgpu_pipeline_key_list_free(struct xgpu_pipeline_key_list *list);
 /* a pipeline into a map's own list, if it has not had it */
 void xgpu_shader_key_writer_add_pipeline(struct xgpu_shader_key_writer *writer, const struct xgpu_pipeline_key *key);
 
 /* the stock maps' list (port/assets/shaders/stock.keys), embedded in the
 game by tools/embed_assets.py: its text, or NULL with *size 0 */
-const char *xgpu_shader_keys_stock(unsigned long *size);
+const char *xgpu_shader_keys_stock(uint32_t *size);
 
 #endif

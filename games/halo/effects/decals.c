@@ -283,9 +283,9 @@ struct decal_shader_definition
 	short type;
 	short framebuffer_blend_function;
 	word pad02E;
-	long unused030[5];
+	int32_t unused030[5];
 	struct tag_reference map;
-	long unused054[5];
+	int32_t unused054[5];
 };
 
 struct decal_definition
@@ -297,25 +297,25 @@ struct decal_definition
 	struct tag_reference next_decal_in_chain;   /* 0x008 */
 	real radius_lower_bound;                    /* 0x018 */
 	real radius_upper_bound;                    /* 0x01C */
-	long unused020[3];
+	int32_t unused020[3];
 	real intensity_lower_bound;                 /* 0x02C */
 	real intensity_upper_bound;                 /* 0x030 */
 	real_rgb_color color_lower_bound;           /* 0x034 */
 	real_rgb_color color_upper_bound;           /* 0x040 */
-	long unused04C[3];
+	int32_t unused04C[3];
 	short animation_loop_frame_index;
 	short animation_speed;
-	long unused05C[7];
+	int32_t unused05C[7];
 	real lifetime_lower_bound;                  /* 0x078 */
 	real lifetime_upper_bound;                  /* 0x07C */
 	real decay_time_lower_bound;                /* 0x080 */
 	real decay_time_upper_bound;                /* 0x084 */
-	long unused088[3];
+	int32_t unused088[3];
 	struct decal_shader_definition shader;      /* 0x094 */
 	real runtime_maximum_sprite_extent;         /* 0x0FC */
 	word runtime_incremental_counter;
 	word pad102;
-	long unused104[2];
+	int32_t unused104[2];
 };
 
 typedef char decal_definition_size_check[
@@ -338,7 +338,7 @@ struct decal_geometry
 	short decal_vertex_count;
 	short decal_surface_vertex_counts[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
 	short decal_surface_count;
-	long decal_surface_indices[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
+	int32_t decal_surface_indices[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
 };
 
 typedef char decal_geometry_size_check[
@@ -388,7 +388,7 @@ struct decal_datum
 	short cluster_index;
 	short layer;
 	real_point3d position;
-	long creation_time;
+	int32_t creation_time;
 	byte sequence_index;
 	byte unused_was_frames_remaining;
 	byte sprite_index;
@@ -399,9 +399,9 @@ struct decal_datum
 	byte intensity;
 	byte unused;
 	short quad_count;
-	long definition_index;
-	long previous_decal_index;
-	long next_decal_index;
+	int32_t definition_index;
+	int32_t previous_decal_index;
+	int32_t next_decal_index;
 };
 
 typedef char decal_size_check[
@@ -409,25 +409,25 @@ typedef char decal_size_check[
 
 struct decal_globals
 {
-	long first_decal_indices[NUMBER_OF_DECAL_LAYERS][MAXIMUM_CLUSTERS_PER_STRUCTURE];
-	long first_disconnected_decal_index;
-	long locked_count;
-	long permanent_count;
+	int32_t first_decal_indices[NUMBER_OF_DECAL_LAYERS][MAXIMUM_CLUSTERS_PER_STRUCTURE];
+	int32_t first_disconnected_decal_index;
+	int32_t locked_count;
+	int32_t permanent_count;
 };
 
 /* ---------- prototypes */
 
 static void decal_check(
-	long decal_index,
+	int32_t decal_index,
 	boolean layer_check);
 static void decal_update(
-	long decal_index);
+	int32_t decal_index);
 static void decal_set_first_decal_index(
 	short cluster_index,
 	short layer,
-	long decal_index);
+	int32_t decal_index);
 static void decal_reinsert(
-	long decal_index,
+	int32_t decal_index,
 	short cluster_index,
 	short layer);
 static void decal_sprite_get_bounds(
@@ -445,24 +445,24 @@ static void decal_projection_create(
 static void decal_clip_to_surface(
 	struct decal_geometry *geometry,
 	struct decal_projection const *projection,
-	long surface_index,
+	int32_t surface_index,
 	boolean update_surface_queue,
 	real radius,
 	short type,
-	long *surface_queue,
+	int32_t *surface_queue,
 	short *surface_queue_write_index,
-	long *deviant_surface_list,
+	int32_t *deviant_surface_list,
 	short *deviant_surface_count);
-static long decal_insert(
-	long cache_index,
+static int32_t decal_insert(
+	int32_t cache_index,
 	short cluster_index,
 	short layer,
-	long next_decal_index,
+	int32_t next_decal_index,
 	boolean permanent);
 /* port: whether a collision edge's vertices (from the map) are the bsp's */
 static boolean decal_collision_edge_vertices_valid(
 	struct collision_bsp const *collision_bsp,
-	long edge_index);
+	int32_t edge_index);
 
 /* ---------- globals */
 
@@ -622,7 +622,7 @@ void decals_unlock(
 	return;
 }
 
-long decal_get_first_decal_index(
+int32_t decal_get_first_decal_index(
 	short cluster_index,
 	short layer)
 {
@@ -635,7 +635,7 @@ long decal_get_first_decal_index(
 }
 
 void decal_new_from_media_collision(
-	long decal_definition_index,
+	int32_t decal_definition_index,
 	struct collision_result const *collision,
 	real_vector3d const *velocity,
 	real radius_modifier,
@@ -699,9 +699,9 @@ void render_debug_decals(
 				{
 					if (other_decal_surface_index!=decal_surface_index)
 					{
-						long other_surface_index =
+						int32_t other_surface_index =
 							decal_geometry.decal_surface_indices[other_decal_surface_index];
-						long surface_index =
+						int32_t surface_index =
 							decal_geometry.decal_surface_indices[decal_surface_index];
 
 						if (surface_index==other_surface_index)
@@ -730,7 +730,7 @@ void render_debug_decals(
 
 				for (layer = 0; layer<NUMBER_OF_DECAL_LAYERS; layer++)
 				{
-					long decal_index = decal_get_first_decal_index(cluster_index, layer);
+					int32_t decal_index = decal_get_first_decal_index(cluster_index, layer);
 
 					while (decal_index!=NONE)
 					{
@@ -841,10 +841,10 @@ pixel32 real_a_rgb_color_to_pixel32(
 
 #ifndef HALO_XBOX_CONSOLE
 	result = (pixel32)(
-		((long)__builtin_rint((double)color->blue * scale) & 0xff) |
-		(((long)__builtin_rint((double)color->green * scale) & 0xff) << 8) |
-		(((long)__builtin_rint((double)color->red * scale) & 0xff) << 16) |
-		((long)__builtin_rint((double)alpha * scale) << 24));
+		((int32_t)__builtin_rint((double)color->blue * scale) & 0xff) |
+		(((int32_t)__builtin_rint((double)color->green * scale) & 0xff) << 8) |
+		(((int32_t)__builtin_rint((double)color->red * scale) & 0xff) << 16) |
+		((int32_t)__builtin_rint((double)alpha * scale) << 24));
 #else
 	__asm
 	{
@@ -911,7 +911,7 @@ void decals_delete_permanent_from_cluster(
 
 		for (layer = 0; layer<NUMBER_OF_DECAL_LAYERS; layer++)
 		{
-			long decal_index;
+			int32_t decal_index;
 
 			if (cluster_index==NONE)
 			{
@@ -927,7 +927,7 @@ void decals_delete_permanent_from_cluster(
 			while (decal_index!=NONE)
 			{
 				struct decal_datum *decal = DECAL_GET(decal_index);
-				long next_decal_index = decal->next_decal_index;
+				int32_t next_decal_index = decal->next_decal_index;
 
 				match_assert("c:\\halo\\SOURCE\\effects\\decals.c", 920, decal->cluster_index==cluster_index);
 
@@ -980,7 +980,7 @@ void decal_delete_permanent(
 }
 
 void decal_delete(
-	long decal_index)
+	int32_t decal_index)
 {
 	struct decal_datum *decal= DECAL_GET(decal_index);
 
@@ -1139,13 +1139,13 @@ static void decal_projection_create(
 static void decal_clip_to_surface(
 	struct decal_geometry *geometry,
 	struct decal_projection const *projection,
-	long surface_index,
+	int32_t surface_index,
 	boolean update_surface_queue,
 	real radius,
 	short type,
-	long *surface_queue,
+	int32_t *surface_queue,
 	short *surface_queue_write_index,
-	long *deviant_surface_list,
+	int32_t *deviant_surface_list,
 	short *deviant_surface_count)
 {
 	match_assert(
@@ -1210,13 +1210,13 @@ static void decal_clip_to_surface(
 			surface_angle<=DEGREES_TO_RADIANS(
 				decal_wrap_parameters[type].minimum_wrap_angle))
 		{
-			long edge_index = surface->first_edge_index;
+			int32_t edge_index = surface->first_edge_index;
 			short edge_iteration = 0;
 			real_point2d surface_point2d;
 			real_point2d surface_point2d_previous;
 			real_point2d const *input_points = projection->decal_points2d;
 			short decal_point_count = 4;
-			long clip_flags = 0;
+			int32_t clip_flags = 0;
 
 			do
 			{
@@ -1304,7 +1304,7 @@ static void decal_clip_to_surface(
 							&projection->basis.position,
 							radius * decal_wrap_parameters[type].radius_exclusion_multiplier))
 						{
-							long adjacent_surface_index =
+							int32_t adjacent_surface_index =
 								edge->surface_indices[!surface_on_right];
 							short queue_index = 0;
 
@@ -1400,7 +1400,7 @@ static void decal_clip_to_surface(
 		}
 		else
 		{
-			long edge_index = surface->first_edge_index;
+			int32_t edge_index = surface->first_edge_index;
 			short edge_count = 0;
 			boolean ring_closed = TRUE;
 
@@ -1446,7 +1446,7 @@ static void decal_clip_to_surface(
 						&projection->basis.position,
 						radius * decal_wrap_parameters[type].radius_exclusion_multiplier))
 					{
-						long adjacent_surface_index =
+						int32_t adjacent_surface_index =
 							edge->surface_indices[!surface_on_right];
 						short queue_index = 0;
 
@@ -1507,14 +1507,14 @@ void decals_disconnect_from_structure_bsp(
 
 			for (layer= 0; layer<NUMBER_OF_DECAL_LAYERS; layer++)
 			{
-				long first_decal_index= decal_get_first_decal_index(cluster_index, layer);
-				long decal_index= first_decal_index;
-				long iteration_count= 0;
+				int32_t first_decal_index= decal_get_first_decal_index(cluster_index, layer);
+				int32_t decal_index= first_decal_index;
+				int32_t iteration_count= 0;
 
 				while (decal_index!=NONE)
 				{
 					struct decal_datum *decal= DECAL_GET(decal_index);
-					long next_decal_index= decal->next_decal_index;
+					int32_t next_decal_index= decal->next_decal_index;
 
 					if (iteration_count++>MAXIMUM_DECALS_PER_MAP)
 					{
@@ -1556,8 +1556,8 @@ void decals_reconnect_to_structure_bsp(
 
 	if (global_decal_data->valid)
 	{
-		long decal_index;
-		long iteration_count= 0;
+		int32_t decal_index;
+		int32_t iteration_count= 0;
 
 		match_assert("c:\\halo\\SOURCE\\effects\\decals.c", 641, decal_globals);
 
@@ -1566,7 +1566,7 @@ void decals_reconnect_to_structure_bsp(
 		while (decal_index!=NONE)
 		{
 			struct decal_datum *decal= DECAL_GET(decal_index);
-			long next_decal_index= decal->next_decal_index;
+			int32_t next_decal_index= decal->next_decal_index;
 			struct location location;
 
 			if (iteration_count++>MAXIMUM_DECALS_PER_MAP)
@@ -1615,7 +1615,7 @@ void decals_reconnect_to_structure_bsp(
 }
 
 void decal_new_from_collision(
-	long decal_definition_index,
+	int32_t decal_definition_index,
 	struct collision_result const *collision,
 	real_vector3d const *velocity,
 	real radius_modifier,
@@ -1867,9 +1867,9 @@ void decal_new_from_collision(
 
 		{
 			struct decal_projection projection;
-			long surface_queue[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
-			long deviant_surface_list[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
-			long deviant_surface_bunch[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
+			int32_t surface_queue[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
+			int32_t deviant_surface_list[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
+			int32_t deviant_surface_bunch[MAXIMUM_DECAL_SURFACE_QUEUE_SIZE];
 			struct decal_render_vertex render_vertices[MAXIMUM_DECAL_VERTICES];
 			short surface_queue_write_index;
 			real_rectangle3d normal_bounds;
@@ -1919,7 +1919,7 @@ void decal_new_from_collision(
 						!deviant_surface_bunch_size && deviant_surface_index<deviant_surface_count;
 						deviant_surface_index++)
 					{
-						long deviant_surface = deviant_surface_list[deviant_surface_index];
+						int32_t deviant_surface = deviant_surface_list[deviant_surface_index];
 
 						if (deviant_surface!=NONE)
 						{
@@ -1944,7 +1944,7 @@ void decal_new_from_collision(
 								next_deviant_surface_index<deviant_surface_count;
 								next_deviant_surface_index++)
 							{
-								long next_deviant_surface = deviant_surface_list[next_deviant_surface_index];
+								int32_t next_deviant_surface = deviant_surface_list[next_deviant_surface_index];
 
 								if (next_deviant_surface!=NONE)
 								{
@@ -1972,7 +1972,7 @@ void decal_new_from_collision(
 							}
 
 							{
-								long closest_surface_index = NONE;
+								int32_t closest_surface_index = NONE;
 								real closest_minimum_distance;
 								real closest_maximum_distance;
 								real_plane3d closest_plane;
@@ -1984,12 +1984,12 @@ void decal_new_from_collision(
 									bunch_index<deviant_surface_bunch_size;
 									bunch_index++)
 								{
-									long bunch_surface_index = deviant_surface_bunch[bunch_index];
+									int32_t bunch_surface_index = deviant_surface_bunch[bunch_index];
 									struct collision_surface *bunch_surface = TAG_BLOCK_GET_ELEMENT(
 										&collision_bsp->surfaces,
 										bunch_surface_index,
 										struct collision_surface);
-									long edge_index = bunch_surface->first_edge_index;
+									int32_t edge_index = bunch_surface->first_edge_index;
 									short edge_count = 0;
 
 									do
@@ -2141,8 +2141,8 @@ void decal_new_from_collision(
 				real_vector3d offset = { 0.0f, 0.0f, 0.0f };
 				short decal_quad_count = 0;
 				short decal_surface_index;
-				long cache_size;
-				long cache_index;
+				int32_t cache_size;
+				int32_t cache_index;
 
 				if (normal_bounds.x1 - normal_bounds.x0<=0.5f &&
 					normal_bounds.y1 - normal_bounds.y0<=0.5f &&
@@ -2169,7 +2169,7 @@ void decal_new_from_collision(
 
 				if (cache_index!=NONE)
 				{
-					long decal_index = decal_insert(
+					int32_t decal_index = decal_insert(
 						cache_index,
 						collision->location.cluster_index,
 						definition->layer,
@@ -2194,8 +2194,8 @@ void decal_new_from_collision(
 								struct decal_vertex *decal_vertex =
 									&decal_geometry.decal_vertices[decal_vertex_index];
 								real_point2d texcoord;
-								long u;
-								long v;
+								int32_t u;
+								int32_t v;
 
 								texcoord.x = PIN((sprite_bounds.x1 - sprite_bounds.x0) * decal_vertex->texcoord.x + sprite_bounds.x0, 0.0f, 1.0f);
 								texcoord.y = PIN((sprite_bounds.y1 - sprite_bounds.y0) * decal_vertex->texcoord.y + sprite_bounds.y0, 0.0f, 1.0f);
@@ -2331,7 +2331,7 @@ void decal_new_from_collision(
 }
 
 void decal_new(
-	long decal_definition_index,
+	int32_t decal_definition_index,
 	real_point3d const *origin,
 	real_vector3d const *velocity,
 	real radius_modifier,
@@ -2341,8 +2341,8 @@ void decal_new(
 {
 	if (decals_enabled)
 	{
-		unsigned long *local_random_seed_address= get_global_local_random_seed_address();
-		unsigned long local_random_seed= 0;
+		uint32_t *local_random_seed_address= get_global_local_random_seed_address();
+		uint32_t local_random_seed= 0;
 		struct collision_result collision;
 
 		if (permanent)
@@ -2351,9 +2351,9 @@ void decal_new(
 			match_assert("c:\\halo\\SOURCE\\effects\\decals.c", 1534, origin);
 
 			local_random_seed= *local_random_seed_address;
-			*local_random_seed_address= ((unsigned long const *)origin)[2]
-				^ ((unsigned long const *)origin)[1]
-				^ ((unsigned long const *)origin)[0]
+			*local_random_seed_address= ((uint32_t const *)origin)[2]
+				^ ((uint32_t const *)origin)[1]
+				^ ((uint32_t const *)origin)[0]
 				^ 0xdeadc0de;
 		}
 
@@ -2407,7 +2407,7 @@ void decal_new(
 /* ---------- private code */
 
 static void decal_update(
-	long decal_index)
+	int32_t decal_index)
 {
 	struct decal_datum *decal = DECAL_GET(decal_index);
 	real elapsed = (game_time_get() - decal->creation_time) * SECONDS_PER_TICK;
@@ -2458,7 +2458,7 @@ static void decal_update(
 	return;
 }
 static void decal_check(
-	long decal_index,
+	int32_t decal_index,
 	boolean layer_check)
 {
 	struct decal_datum *decal = DECAL_GET(decal_index);
@@ -2485,11 +2485,11 @@ static void decal_check(
 }
 
 static void decal_reinsert(
-	long decal_index,
+	int32_t decal_index,
 	short cluster_index,
 	short layer)
 {
-	long first_decal_index= decal_get_first_decal_index(cluster_index, layer);
+	int32_t first_decal_index= decal_get_first_decal_index(cluster_index, layer);
 	struct decal_datum *decal = DECAL_GET(decal_index);
 
 	decal->previous_decal_index= NONE;
@@ -2507,15 +2507,15 @@ static void decal_reinsert(
 	return;
 }
 
-static long decal_insert(
-	long cache_index,
+static int32_t decal_insert(
+	int32_t cache_index,
 	short cluster_index,
 	short layer,
-	long next_decal_index,
+	int32_t next_decal_index,
 	boolean permanent)
 {
 	struct data_iterator iterator;
-	long decal_index = datum_new_at_index(global_decal_data, cache_index);
+	int32_t decal_index = datum_new_at_index(global_decal_data, cache_index);
 
 	match_assert("c:\\halo\\SOURCE\\effects\\decals.c", 479,
 		cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
@@ -2620,7 +2620,7 @@ static long decal_insert(
 static void decal_set_first_decal_index(
 	short cluster_index,
 	short layer,
-	long decal_index)
+	int32_t decal_index)
 {
 	match_assert("c:\\halo\\SOURCE\\effects\\decals.c", 216,
 		cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
@@ -2636,7 +2636,7 @@ static void decal_set_first_decal_index(
 ends its surface's ring (reported once; the retail ones all are) */
 static boolean decal_collision_edge_vertices_valid(
 	struct collision_bsp const *collision_bsp,
-	long edge_index)
+	int32_t edge_index)
 {
 	struct collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(
 		&collision_bsp->edges,
@@ -2651,7 +2651,7 @@ static boolean decal_collision_edge_vertices_valid(
 
 	if (!decal_collision_edge_vertices_reported)
 	{
-		error(_error_silent, "collision edge #%ld's vertices are not the bsp's", edge_index);
+		error(_error_silent, "collision edge #%d's vertices are not the bsp's", edge_index);
 		decal_collision_edge_vertices_reported = TRUE;
 	}
 

@@ -191,7 +191,7 @@ enum camera_control_flags
 
 static void director_process_variables(
 	short local_player_index,
-	unsigned long control_flags,
+	uint32_t control_flags,
 	real speed_delta);
 static boolean director_update_controls(
 	short local_player_index,
@@ -428,7 +428,7 @@ director_perspective director_get_perspective(
 }
 
 short director_desired_perspective(
-	long unit_index,
+	int32_t unit_index,
 	director_perspective *perspective)
 {
 	short following = FALSE;
@@ -452,7 +452,7 @@ short director_desired_perspective(
 				if (TEST_FLAG(seat->flags, _unit_seat_third_person_camera_bit))
 					following = TRUE;
 				HALO2({ /* port: every seat of a Halo 3 vehicle is third person (the Mongoose's
-					passenger seat, its stand-in's, was first person) */ boolean h3_vehicle_seat_third_person(long vehicle_index);
+					passenger seat, its stand-in's, was first person) */ boolean h3_vehicle_seat_third_person(int32_t vehicle_index);
 					if (h3_vehicle_seat_third_person(unit->object.parent_object_index)) following = TRUE; })
 				if (third_person_on_enter)
 				{
@@ -488,7 +488,7 @@ short director_desired_perspective(
 	/* port: a Halo 3 turret carried off its mount (missile pod,
 	flamethrower) seen from behind, as Halo 3 shows it: no first-person model
 	for it in the maps (h3_weapon_camera.c) */
-	HALO2({ boolean h3_weapon_camera_following(long unit_index); if (h3_weapon_camera_following(unit_index)) {
+	HALO2({ boolean h3_weapon_camera_following(int32_t unit_index); if (h3_weapon_camera_following(unit_index)) {
 		*perspective = _director_perspective_third_person; following = TRUE; } })
 	/* port: Stubbs mode's camera behind Stubbs, the same for drawing and
 	aiming (port/linux/game/stubbs_player.c) */
@@ -644,7 +644,7 @@ static void director_initialize_variables(
 
 static void director_process_variables(
 	short local_player_index,
-	unsigned long control_flags,
+	uint32_t control_flags,
 	real speed_delta)
 {
 	short variable_index;
@@ -769,14 +769,14 @@ static void director_rotate_cameras(
 	return;
 }
 
-HALO2(boolean h3_chase_camera_cut(long unit_index);)
+HALO2(boolean h3_chase_camera_cut(int32_t unit_index);)
 static void director_choose_game_perspective(
 	short local_player_index,
 	boolean force)
 {
 	director_perspective perspective;
 	short following;
-	long unit_index;
+	int32_t unit_index;
 	struct director *director = director_get(local_player_index);
 
 	unit_index = player_control_get_unit_index(local_player_index);
@@ -857,7 +857,7 @@ static void director_choose_camera_game(
 	}
 	else
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_get(player_index);
 		/* port: and a network co-op player who hasn't spawned yet, waiting for
 		the level's first checkpoint, watches too */
@@ -881,13 +881,13 @@ static void director_choose_camera_game(
 				living player once the death camera is done
 				(port/linux/game/follow_camera.c) */
 				boolean coop = coop_spectating();
-				long watched_unit_index = coop ? coop_spectate_unit(local_player_index) :
+				int32_t watched_unit_index = coop ? coop_spectate_unit(local_player_index) :
 					follow_camera_unit(local_player_index);
 				/* port: NONE asks dead_camera_new for the body. A respawn and
 				another death can fall between frames, leaving the camera on
 				the last teammate. In co-op, compare the actual target in
 				either case. */
-				long target_unit_index = watched_unit_index != NONE ? watched_unit_index : player->dead_unit_index;
+				int32_t target_unit_index = watched_unit_index != NONE ? watched_unit_index : player->dead_unit_index;
 
 				if (director->camera_proc != (director_camera_update_proc)dead_camera_update ||
 					(coop && ((struct dead_camera *)director->camera_data)->unit_index != target_unit_index) ||
@@ -973,7 +973,7 @@ static boolean director_update_controls(
 	struct camera_control *controls)
 {
 	boolean switch_camera = FALSE;
-	long player_index;
+	int32_t player_index;
 	struct director *director = director_get(local_player_index);
 
 	csmemset(controls, 0, sizeof(*controls));
@@ -1057,7 +1057,7 @@ static boolean director_update_controls(
 				director->debug_controls = !director->debug_controls;
 			if (keys.middle || director->debug_controls)
 			{
-				unsigned long control_flags = 0;
+				uint32_t control_flags = 0;
 				real_vector2d throttle;
 				real_euler_angles2d facing_delta;
 
@@ -1283,7 +1283,7 @@ void director_initialize_for_saved_game(
 }
 
 short director_camera_deterministic(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward)
 {

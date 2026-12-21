@@ -32,9 +32,9 @@ enum
 };
 static struct occlusion_field
 {
-	long identity;
-	unsigned long used, updated, window, admitted, traced;
-	unsigned long scene_revision;
+	int32_t identity;
+	uint32_t used, updated, window, admitted, traced;
+	uint32_t scene_revision;
 	struct plasma_collision_scene scene;
 	int fading, texture_mask;
 	real admission;
@@ -45,7 +45,7 @@ static struct occlusion_field
 	IDirect3DVolumeTexture8 *texture[3];
 	/* Exact last successful uploads, bounded to 384 KiB across all fields.
 	   Identical texels need no memory-watch fault, decoding or GPU upload. */
-	unsigned long uploaded[3][OCC_COUNT];
+	uint32_t uploaded[3][OCC_COUNT];
 	int uploaded_mask;
 	int directional;
 	real direction[3];
@@ -53,16 +53,16 @@ static struct occlusion_field
 } fields[OCC_LIGHTS];
 static struct
 {
-	long identity, rasterizer;
+	int32_t identity, rasterizer;
 } submitted[OCC_SUBMITTED];
 /* Only overflow identities need admission history; no engine pointers persist. */
 static struct
 {
-	long identity;
-	unsigned long seen;
+	int32_t identity;
+	uint32_t seen;
 	int valid;
 } overflow[OCC_SUBMITTED];
-static void remember_overflow(long identity, unsigned long now)
+static void remember_overflow(int32_t identity, uint32_t now)
 {
 	int i, oldest = 0;
 	for (i = 0; i < OCC_SUBMITTED; i++)
@@ -87,8 +87,8 @@ static void remember_overflow(long identity, unsigned long now)
 static int submitted_count;
 static int updates_this_window;
 static int fields_dirty;
-static unsigned long current_window;
-static long model_slots[2] = {NONE, NONE};
+static uint32_t current_window;
+static int32_t model_slots[2] = {NONE, NONE};
 static int enabled(void)
 {
 	return ((lighting_config_boolean("display.plasma_lighting") || authored_emitter_lighting_enabled() || covenant_emitter_lighting_enabled()) &&
@@ -194,12 +194,12 @@ static real sample_history_rows(const real *rows, int x, int y, struct sample_ax
 
 /* One depth ray per cubemap texel serves every radial cell on that ray.
    Interpolate visibility comparisons, never distances across a doorway. */
-static void trace_depths(real const extent, real_point3d const *from, long ignore, int vehicles, int resolution, real depths[6][OCC_SIZE * OCC_SIZE])
+static void trace_depths(real const extent, real_point3d const *from, int32_t ignore, int vehicles, int resolution, real depths[6][OCC_SIZE * OCC_SIZE])
 {
 	real_vector3d vectors[PLASMA_COLLISION_RAYS];
 	real hits[PLASMA_COLLISION_RAYS];
 	int face, x, y, axis, count = 0;
-	unsigned long flags =
+	uint32_t flags =
 		FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
 		FLAG(_collision_test_back_facing_surfaces_bit) | FLAG(_collision_test_objects_bit) |
 		FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_objects_machines_bit);
@@ -390,7 +390,7 @@ static real filter_visibility(real history, real target, real clear_alpha, real 
 	if (value < 1.0e-20f) value = 0;
 	return value;
 }
-static int upload(IDirect3DVolumeTexture8 **texture, unsigned long const *pixels)
+static int upload(IDirect3DVolumeTexture8 **texture, uint32_t const *pixels)
 {
 	D3DLOCKED_BOX box;
 	if (!*texture && D3DDevice_CreateVolumeTexture(OCC_SIZE, OCC_SIZE, OCC_SIZE, 1, 0, D3DFMT_A8R8G8B8,
@@ -405,11 +405,11 @@ static int upload(IDirect3DVolumeTexture8 **texture, unsigned long const *pixels
    path. Clang otherwise inlines this back into field_for, reserving/probing
    its large stack frame even on a cache hit. All ports build with Clang.
    This runs at most once per admitted field in a view. */
-static __attribute__((noinline)) struct occlusion_field *update_field(struct occlusion_field *field, long rasterizer_index, unsigned long now)
+static __attribute__((noinline)) struct occlusion_field *update_field(struct occlusion_field *field, int32_t rasterizer_index, uint32_t now)
 {
 	struct rasterizer_light_submit_parameters *light;
 	int i, x, y, z, stationary, vehicles, resolution, retraced = FALSE;
-	unsigned long scene_revision;
+	uint32_t scene_revision;
 	real elapsed, extent, specular, clear_alpha, block_alpha, admission;
 	real previous[OCC_COUNT];
 	real projected[OCC_COUNT];
@@ -527,11 +527,11 @@ static __attribute__((noinline)) struct occlusion_field *update_field(struct occ
 	field->valid = 1;
 	return field;
 }
-static struct occlusion_field *field_for(long rasterizer_index)
+static struct occlusion_field *field_for(int32_t rasterizer_index)
 {
 	struct occlusion_field *field = NULL;
-	unsigned long now = GetTickCount();
-	long identity = NONE;
+	uint32_t now = GetTickCount();
+	int32_t identity = NONE;
 	int i;
 	if (!enabled() || rasterizer_index < 0 || rasterizer_index >= rasterizer_lights.light_count)
 		return NULL;
@@ -578,7 +578,7 @@ static struct occlusion_field *field_for(long rasterizer_index)
 /* Convert four neighbouring receiver samples together. Keep the scalar order
    of interpolation, admission, angular mask and radial falloff; no approximate
    reciprocals or square roots. Other architectures retain the same formulas. */
-static void texture_row(unsigned long *pixels, real const *a, real const *b, real blend,
+static void texture_row(uint32_t *pixels, real const *a, real const *b, real blend,
 	real admission, int radial, int directional, real const axis[3], real dy, real dz, real height_scale)
 {
 	int x;
@@ -629,7 +629,7 @@ static void texture_row(unsigned long *pixels, real const *a, real const *b, rea
 			value *= directional == 3 ? plasma_prong_falloff_factor(axis, dx, dy, dz) : directional == 2 ?
 				needler_falloff_factor(dz * height_scale) : ammo_counter_falloff_factor(axis, dx, dy, dz);
 		if (radial) value *= remaining * remaining;
-		pixels[x] = (unsigned long)(255 * value + 0.5f) * 0x01010101UL;
+		pixels[x] = (uint32_t)(255 * value + 0.5f) * 0x01010101UL;
 	}
 #endif
 }
@@ -639,7 +639,7 @@ static void texture_row(unsigned long *pixels, real const *a, real const *b, rea
 /* Keep the pixel/row scratch out of cache hits, including under LTO. */
 static __attribute__((noinline)) void *prepare_field_texture(struct occlusion_field *field, int pass, int directional, real const axis[3])
 {
-	unsigned long pixels[OCC_COUNT];
+	uint32_t pixels[OCC_COUNT];
 	real rows[OCC_COUNT];
 	struct sample_axis half_axes[3][OCC_SIZE];
 	int x, y, z, i;
@@ -655,7 +655,7 @@ static __attribute__((noinline)) void *prepare_field_texture(struct occlusion_fi
 	if (!pass && !directional)
 	{
 		for (i = 0; i < OCC_COUNT; i++)
-			pixels[i] = (unsigned long)(255 * (1 - field->admission + field->admission * field->visibility[i]) + 0.5f) * 0x01010101UL;
+			pixels[i] = (uint32_t)(255 * (1 - field->admission + field->admission * field->visibility[i]) + 0.5f) * 0x01010101UL;
 	}
 	else if (!pass || scale == 0.5f || scale == 1.0f)
 	{
@@ -702,7 +702,7 @@ static __attribute__((noinline)) void *prepare_field_texture(struct occlusion_fi
 							ammo_counter_falloff_factor(axis, dx, dy, dz);
 					if (pass)
 						value *= remaining * remaining;
-					pixels[i] = (unsigned long)(255 * value + 0.5f) * 0x01010101UL;
+					pixels[i] = (uint32_t)(255 * value + 0.5f) * 0x01010101UL;
 				}
 	}
 	if (!(field->uploaded_mask & (1 << pass)) || memcmp(field->uploaded[pass], pixels, sizeof(pixels)))
@@ -720,7 +720,7 @@ static __attribute__((noinline)) void *prepare_field_texture(struct occlusion_fi
 	field->texture_mask |= 1 << pass;
 	return field->texture[pass];
 }
-static void *field_texture(struct occlusion_field *field, int pass, long rasterizer)
+static void *field_texture(struct occlusion_field *field, int pass, int32_t rasterizer)
 {
 	real axis[3], origin[3], radius;
 	int directional = covenant_emitter_lighting_cone(rasterizer, axis, origin, &radius);
@@ -775,11 +775,11 @@ void plasma_occlusion_window(void)
 	updates_this_window = 0;
 	model_slots[0] = model_slots[1] = NONE;
 }
-unsigned long plasma_occlusion_view_serial(void)
+uint32_t plasma_occlusion_view_serial(void)
 {
 	return current_window;
 }
-void plasma_occlusion_submit(long light, long rasterizer_index)
+void plasma_occlusion_submit(int32_t light, int32_t rasterizer_index)
 {
 	if ((((lighting_config_boolean("display.plasma_lighting") || authored_emitter_lighting_enabled()) && lighting_config_boolean("display.plasma_occlusion")) ||
 		plasma_lighting_vehicle_occlusion(light) || covenant_emitter_lighting_vehicle_occlusion(light) ||
@@ -791,12 +791,12 @@ void plasma_occlusion_submit(long light, long rasterizer_index)
 		submitted[submitted_count++].rasterizer = rasterizer_index;
 	}
 }
-void plasma_occlusion_model_slot(long rasterizer_index, short slot)
+void plasma_occlusion_model_slot(int32_t rasterizer_index, short slot)
 {
 	if (slot >= 0 && slot < 2)
 		model_slots[slot] = rasterizer_index;
 }
-void *plasma_occlusion_texture(long rasterizer_index, int specular)
+void *plasma_occlusion_texture(int32_t rasterizer_index, int specular)
 {
 	struct occlusion_field *field = field_for(rasterizer_index);
 	void *texture = field_texture(field, specular ? 2 : 1, rasterizer_index);

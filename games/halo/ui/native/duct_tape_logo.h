@@ -16,6 +16,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef __DUCT_TAPE_LOGO_H
 #define __DUCT_TAPE_LOGO_H
+#include <stdint.h>
 
 /* ---------- constants */
 
@@ -61,7 +62,7 @@ struct duct_tape_logo
 	int target;
 	/* whether a swap is building up, and since when (milliseconds) */
 	int swapping;
-	unsigned long started;
+	uint32_t started;
 };
 
 /* ---------- prototypes */
@@ -85,10 +86,10 @@ void duct_tape_logo_sync(struct duct_tape_logo *logo, int setting);
 
 /* the code was entered: swap to the other logo, starting now. The one it
 swaps to, for the setting */
-int duct_tape_logo_toggle(struct duct_tape_logo *logo, unsigned long now);
+int duct_tape_logo_toggle(struct duct_tape_logo *logo, uint32_t now);
 
 /* (each frame) the frame to draw and how far down: 1 on the frame the
 swap happens (the click) */
-int duct_tape_logo_step(struct duct_tape_logo *logo, unsigned long now, int *frame, int *drop);
+int duct_tape_logo_step(struct duct_tape_logo *logo, uint32_t now, int *frame, int *drop);
 
 #endif

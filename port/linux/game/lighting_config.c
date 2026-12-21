@@ -15,7 +15,7 @@ or a draw asks for its parts many times a frame. */
 
 int config_boolean(const char *name);
 const char *config_string(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 #if defined(HALO_ANDROID)
 /* (d3d8_gl.c's: whether bgfx draws) */
 int halo_ml_renderer_bgfx(void);
@@ -89,7 +89,7 @@ static int renderer_key(void)
 
 int lighting_config_level(void)
 {
-	static unsigned long changes;
+	static uint32_t changes;
 	static int ready, level, software;
 
 	if (!ready || changes != config_changes() || software != renderer_key())

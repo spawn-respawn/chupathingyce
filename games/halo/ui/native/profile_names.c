@@ -51,7 +51,7 @@ struct network_game_client *global_network_game_client_get(void);
 struct network_game *network_game_client_get_game(struct network_game_client *client);
 short network_game_client_get_local_machine_index(void);
 /* (cseries_windows.h's) */
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 /* the mark after another network's player's name where their domain has no
 room ("Milenko:" for Milenko:example.org) */
@@ -68,10 +68,10 @@ enum
 static void wide_from_utf8(
 	char const *text,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	unsigned char const *cursor = (unsigned char const *)text;
-	long used = 0;
+	int32_t used = 0;
 
 	while (*cursor && used < size - 1)
 	{
@@ -101,10 +101,10 @@ static void wide_from_utf8(
 	name[used] = 0;
 }
 
-static long wide_length(
+static int32_t wide_length(
 	wchar_t const *text)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	while (text[length])
 		length++;
@@ -115,7 +115,7 @@ static long wide_length(
 and the HUD's fonts, measured at 640x480): a column of size - 1 characters
 holds a name of as many tenths of ten as its Halo names have characters, so
 a name of wide letters ("WWWW") is cut sooner than one of narrow ones */
-static long character_width(
+static int32_t character_width(
 	wchar_t character)
 {
 	if (character == 'M' || character == 'W' || character == 'm' || character == 'w' || character == '@' ||
@@ -138,10 +138,10 @@ static long character_width(
 	return 10;
 }
 
-static long text_width(
+static int32_t text_width(
 	wchar_t const *text)
 {
-	long width = 0;
+	int32_t width = 0;
 
 	while (*text)
 		width += character_width(*text++);
@@ -153,11 +153,11 @@ tenths of a lowercase letter) and size - 1 characters */
 static void fit_room(
 	wchar_t const *text,
 	wchar_t *out,
-	long size,
-	long room)
+	int32_t size,
+	int32_t room)
 {
-	long length = wide_length(text), index, used = 0, width = 0;
-	long ellipsis = 3 * character_width('.');
+	int32_t length = wide_length(text), index, used = 0, width = 0;
+	int32_t ellipsis = 3 * character_width('.');
 
 	if (size <= 0)
 		return;
@@ -187,7 +187,7 @@ static void fit_room(
 static void fit(
 	wchar_t const *text,
 	wchar_t *out,
-	long size)
+	int32_t size)
 {
 	fit_room(text, out, size, (size - 1) * 10);
 }
@@ -206,7 +206,7 @@ static boolean same_name(
 	char const *name,
 	char const *handle)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; name[index] && handle[index]; index++)
 	{
@@ -232,7 +232,7 @@ static boolean verified_name(
 	static char const digits[] = "0123456789abcdef";
 	char hex[2 * PLAYER_ID_SIZE + 1];
 	struct delta_profile_card card;
-	long index;
+	int32_t index;
 
 	clan_tag[0] = 0;
 	*looks_like = FALSE;
@@ -269,17 +269,17 @@ static boolean verified_name(
 }
 
 static boolean profile_names_player_unmarked(struct delta_peer_identity const *identity, char const *text,
-	char const *clan, wchar_t *name, long size);
+	char const *clan, wchar_t *name, int32_t size);
 
 /* a player's name masked: "Player 4" (their place in the game's list) */
 static boolean masked_name(
-	long player_index,
+	int32_t player_index,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	wchar_t text[24];
 
-	usnprintf(text, NUMBEROF(text), L"Player %ld", player_index + 1);
+	usnprintf(text, NUMBEROF(text), L"Player %d", player_index + 1);
 	text[NUMBEROF(text) - 1] = 0;
 	fit(text, name, size);
 	return TRUE;
@@ -288,12 +288,12 @@ static boolean masked_name(
 /* the game's wide name as UTF-8 */
 static void utf8_from_name(
 	wchar_t const *name,
-	long length,
+	int32_t length,
 	char *out,
 	int size)
 {
 	int used = 0;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < length && name[index] && used < size - 4; index++)
 	{
@@ -325,10 +325,10 @@ static boolean impersonates(
 	struct network_player const *player)
 {
 	char text[64];
-	long index;
+	int32_t index;
 
 	utf8_from_name(player->name, NUMBEROF(player->name), text, (int)sizeof(text));
-	for (index = 0; index < (long)NUMBEROF(game->players); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players); index++)
 	{
 		struct network_player const *verified = &game->players[index];
 		struct delta_peer_identity identity;
@@ -353,13 +353,13 @@ left at its front (identity_unverified_name), so " @Name" can't pass for a
 handle, nor a typed Delta for the mark. FALSE: the game name as it is */
 static boolean unverified_name(
 	struct network_game const *game,
-	long player_index,
+	int32_t player_index,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	struct network_player const *player = &game->players[player_index];
 	unsigned short shown[NUMBEROF(player->name) + 1];
-	long length, index;
+	int32_t length, index;
 
 	if (impersonates(game, player))
 		return masked_name(player_index, name, size);
@@ -369,7 +369,7 @@ static boolean unverified_name(
 		(int)NUMBEROF(shown));
 	for (index = 0; index < length && player->name[index] == (wchar_t)shown[index]; index++)
 		;
-	if (index == length && (index == (long)NUMBEROF(player->name) || !player->name[index]))
+	if (index == length && (index == (int32_t)NUMBEROF(player->name) || !player->name[index]))
 		return FALSE;
 	/* (a name of nothing but marks and dots: by its place) */
 	if (!length)
@@ -381,9 +381,9 @@ static boolean unverified_name(
 }
 
 boolean profile_names_player(
-	long player_index,
+	int32_t player_index,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	struct network_game *game;
 	struct network_player const *player;
@@ -397,7 +397,7 @@ boolean profile_names_player(
 		return FALSE;
 	}
 	game = current_game();
-	if (!game || player_index < 0 || player_index >= (long)NUMBEROF(game->players))
+	if (!game || player_index < 0 || player_index >= (int32_t)NUMBEROF(game->players))
 		return FALSE;
 	player = &game->players[player_index];
 	if (!network_player_is_valid(player))
@@ -417,7 +417,7 @@ boolean profile_names_player(
 }
 
 boolean profile_names_verified(
-	long player_index)
+	int32_t player_index)
 {
 	struct network_game *game;
 	struct network_player const *player;
@@ -431,7 +431,7 @@ boolean profile_names_verified(
 		return FALSE;
 	}
 	game = current_game();
-	if (!game || player_index < 0 || player_index >= (long)NUMBEROF(game->players))
+	if (!game || player_index < 0 || player_index >= (int32_t)NUMBEROF(game->players))
 		return FALSE;
 	player = &game->players[player_index];
 	/* (a verified player shown by their name: not one the site marked as
@@ -442,7 +442,7 @@ boolean profile_names_verified(
 }
 
 int profile_names_flame_role(
-	long player_index)
+	int32_t player_index)
 {
 	struct network_game *game;
 	struct network_player const *player;
@@ -458,7 +458,7 @@ int profile_names_flame_role(
 	if (!card.option_on || !card.names_on || !card.on_delta)
 		return DEVELOPER_FLAMES_NONE;
 	game = current_game();
-	if (!game || player_index < 0 || player_index >= (long)NUMBEROF(game->players))
+	if (!game || player_index < 0 || player_index >= (int32_t)NUMBEROF(game->players))
 		return DEVELOPER_FLAMES_NONE;
 	player = &game->players[player_index];
 	/* (a card this copy checked, its player shown by their verified name
@@ -473,7 +473,7 @@ int profile_names_flame_role(
 	/* (bound proofs only: an unbound card could be another game's, replayed
 	by the host) */
 	card.bound = identity.bound;
-	card.capabilities = (unsigned long)identity.capabilities;
+	card.capabilities = (uint32_t)identity.capabilities;
 	return developer_flames_card_role(&card);
 }
 
@@ -484,7 +484,7 @@ static boolean profile_names_player_unmarked(
 	char const *text,
 	char const *clan,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	wchar_t whole[NETWORKS_NAME_MOST + 8];
 
@@ -495,7 +495,7 @@ static boolean profile_names_player_unmarked(
 	if (identity->other_network && identity->network[0])
 	{
 		wchar_t own[24], cut[24];
-		long room = (size - 1) * 10, used, index;
+		int32_t room = (size - 1) * 10, used, index;
 
 		wide_from_utf8(text, own, NUMBEROF(own));
 		used = wide_length(own);
@@ -519,7 +519,7 @@ static boolean profile_names_player_unmarked(
 	if (clan[0])
 	{
 		wchar_t tag[24];
-		long used;
+		int32_t used;
 
 		wide_from_utf8(clan, tag, NUMBEROF(tag));
 		whole[0] = '[';
@@ -533,7 +533,7 @@ static boolean profile_names_player_unmarked(
 		if (wide_length(whole) > size - 1 || text_width(whole) > (size - 1) * 10)
 		{
 			wchar_t prefix[24];
-			long index;
+			int32_t index;
 
 			for (index = 0; index < used; index++)
 				prefix[index] = whole[index];
@@ -569,11 +569,11 @@ static int local_account_choice(
 		char path[256];
 		int choice;
 		unsigned char account[PLAYER_ID_SIZE];
-		unsigned long read_time;
+		uint32_t read_time;
 		boolean read;
 	} cache[4];
 	char folder[256];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (local_player < 0 || local_player >= (int)NUMBEROF(cache))
 		return 0;
@@ -614,12 +614,12 @@ int profile_names_local_account(
 {
 	struct network_game *game = current_game();
 	short own = network_game_client_get_local_machine_index();
-	long index;
+	int32_t index;
 	boolean playing = FALSE;
 
 	if (!game || own < 0)
 		return 0;
-	for (index = 0; index < (long)NUMBEROF(game->players) && !playing; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players) && !playing; index++)
 	{
 		struct network_player const *player = &game->players[index];
 
@@ -630,7 +630,7 @@ int profile_names_local_account(
 }
 
 boolean profile_names_local_guest(
-	long local_player)
+	int32_t local_player)
 {
 	unsigned char account[PLAYER_ID_SIZE];
 
@@ -638,13 +638,13 @@ boolean profile_names_local_guest(
 }
 
 boolean profile_names_local_game_name(
-	long local_player,
+	int32_t local_player,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	unsigned char account[PLAYER_ID_SIZE];
 	char text[32];
-	long index;
+	int32_t index;
 	int choice;
 
 	if (!name || size < 2)

@@ -210,7 +210,7 @@ enum
 struct decal_vertex
 {
 	real_point3d position;
-	unsigned long texcoord;
+	uint32_t texcoord;
 };
 
 struct decal_datum
@@ -220,7 +220,7 @@ struct decal_datum
 	short cluster_index;
 	short layer;
 	real_point3d position;
-	long creation_time;
+	int32_t creation_time;
 	byte sequence_index;
 	byte unused_was_frames_remaining;
 	byte sprite_index;
@@ -231,9 +231,9 @@ struct decal_datum
 	byte intensity;
 	byte unused;
 	short quad_count;
-	long definition_index;
-	long previous_decal_index;
-	long next_decal_index;
+	int32_t definition_index;
+	int32_t previous_decal_index;
+	int32_t next_decal_index;
 };
 
 typedef char verify_decal_datum_size[
@@ -267,15 +267,15 @@ typedef char verify_decal_definition_map_index_offset[
 /* ---------- prototypes */
 
 static void rasterizer_decal_vertices_purge_proc(
-	long decal_index);
+	int32_t decal_index);
 static boolean rasterizer_decal_vertices_locked_proc(
-	long decal_index);
+	int32_t decal_index);
 
 /* ---------- globals */
 
 extern struct data_array *global_decal_data;
 static short local_layer = 0;
-static long rasterizer_decal_cached_bitmap_group_index = 0;
+static int32_t rasterizer_decal_cached_bitmap_group_index = 0;
 static short rasterizer_decal_cached_bitmap_index = 0;
 static short local_framebuffer_blend_function = 0;
 static rd_buffer local_vertex_buffer = { 0 };
@@ -285,7 +285,7 @@ static boolean permanent_decal_reported = FALSE;
 static boolean local_filthy_decal_fog_hack_enabled = FALSE;
 extern struct pixel_shader_definition pixel_shader;
 
-static long last_decal_index_queried_by_lruv_cache = NONE;
+static int32_t last_decal_index_queried_by_lruv_cache = NONE;
 
 /* ---------- public code */
 
@@ -296,11 +296,11 @@ void rasterizer_decal_vertices_end_update(
 }
 
 void *_rasterizer_decal_vertices_lock(
-	long cache_index,
-	long cache_size)
+	int32_t cache_index,
+	int32_t cache_size)
 {
 	void *vertex_data = NULL;
-	unsigned long vertex_data_offset;
+	uint32_t vertex_data_offset;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_decals.c",
@@ -317,7 +317,7 @@ void *_rasterizer_decal_vertices_lock(
 #ifdef HALO_64BIT
 	vertex_data_offset = lruv_block_get_address(
 #else
-	vertex_data_offset = (unsigned long)lruv_block_get_address(
+	vertex_data_offset = (uint32_t)lruv_block_get_address(
 #endif
 		local_vertex_cache,
 		cache_index);
@@ -465,8 +465,8 @@ void _rasterizer_decals_dispose(
 	return;
 }
 
-long _rasterizer_decal_vertices_new(
-	long cache_size)
+int32_t _rasterizer_decal_vertices_new(
+	int32_t cache_size)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_decals.c",
@@ -481,7 +481,7 @@ long _rasterizer_decal_vertices_new(
 }
 
 void _rasterizer_decal_vertices_delete(
-	long cache_index)
+	int32_t cache_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_decals.c",
@@ -616,7 +616,7 @@ void _rasterizer_decals_draw(
 	short cluster_index)
 {
 	HALO2(HALO2_DRAW_LABEL("decal", NULL))
-	long decal_index;
+	int32_t decal_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_decals.c",
@@ -634,9 +634,9 @@ void _rasterizer_decals_draw(
 		struct decal_definition *definition = decal_definition_get(decal->definition_index);
 		struct decal_shader_definition *shader = &definition->shader;
 		short framebuffer_blend_function = shader->framebuffer_blend_function;
-		unsigned long vertex_data_offset;
+		uint32_t vertex_data_offset;
 		pixel32 color;
-		unsigned long intensity;
+		uint32_t intensity;
 
 		if (local_framebuffer_blend_function != framebuffer_blend_function)
 		{
@@ -716,7 +716,7 @@ void _rasterizer_decals_draw(
 #ifdef HALO_64BIT
 		vertex_data_offset = lruv_block_get_address(local_vertex_cache, decal_index);
 #else
-		vertex_data_offset = (unsigned long)lruv_block_get_address(local_vertex_cache, decal_index);
+		vertex_data_offset = (uint32_t)lruv_block_get_address(local_vertex_cache, decal_index);
 #endif
 		color = decal->color;
 		intensity = (decal->intensity * (color >> 24) + 127) >> 8;
@@ -794,7 +794,7 @@ void _rasterizer_decals_flush(
 /* ---------- private code */
 
 static void rasterizer_decal_vertices_purge_proc(
-	long decal_index)
+	int32_t decal_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_decals.c",
@@ -838,7 +838,7 @@ static void rasterizer_decal_vertices_purge_proc(
 }
 
 static boolean rasterizer_decal_vertices_locked_proc(
-	long decal_index)
+	int32_t decal_index)
 {
 	struct decal_datum *decal;
 	boolean locked;

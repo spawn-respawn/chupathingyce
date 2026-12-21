@@ -121,12 +121,12 @@ enum
 /* ---------- prototypes */
 
 static real action_charge_find_target_range(
-	long actor_index,
+	int32_t actor_index,
 	short goal,
 	struct charge_state_data *state_data);
 
 static boolean action_charge_valid_melee_destination(
-	long actor_index,
+	int32_t actor_index,
 	short goal,
 	real_point3d *melee_target_point);
 
@@ -135,7 +135,7 @@ static boolean action_charge_valid_melee_destination(
 /* ---------- public code */
 
 void action_charge_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -155,7 +155,7 @@ void action_charge_begin(
 }
 
 static real action_charge_find_target_range(
-	long actor_index,
+	int32_t actor_index,
 	short goal,
 	struct charge_state_data *state_data)
 {
@@ -208,7 +208,7 @@ static real action_charge_find_target_range(
 }
 
 void action_charge_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -224,7 +224,7 @@ void action_charge_update(
 }
 
 void action_charge_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct charge_state_data *state_data = &actor->state.action_data.charge;
@@ -304,7 +304,7 @@ void action_charge_control(
 }
 
 boolean action_charge_is_leaping(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct charge_state_data *state_data = &actor->state.action_data.charge;
@@ -321,7 +321,7 @@ boolean action_charge_is_leaping(
 
 
 boolean action_charge_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -518,7 +518,7 @@ boolean action_charge_perform(
 
 	if (state_data->launched_melee_attack)
 	{
-		long unit_index = actor->meta.unit_index;
+		int32_t unit_index = actor->meta.unit_index;
 
 		state_data->finished_melee_attack = unit_index == NONE || !unit_is_busy(unit_index);
 	}
@@ -727,7 +727,7 @@ boolean action_charge_perform(
 	}
 
 	{
-		long time = game_time_get();
+		int32_t time = game_time_get();
 		real target_range;
 
 		if ((state_data->goal == _charge_goal_melee || state_data->goal == _charge_goal_melee_leaping) &&
@@ -838,7 +838,7 @@ boolean action_charge_perform(
 }
 
 static boolean action_charge_valid_melee_destination(
-	long actor_index,
+	int32_t actor_index,
 	short goal,
 	real_point3d *melee_target_point)
 {
@@ -897,7 +897,7 @@ static boolean action_charge_valid_melee_destination(
 }
 
 boolean action_charge_setup(
-	long actor_index,
+	int32_t actor_index,
 	short goal,
 	struct charge_state_data *state_data)
 {

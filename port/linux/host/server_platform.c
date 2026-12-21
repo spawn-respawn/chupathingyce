@@ -165,7 +165,7 @@ static BOOL readable(const char *path)
 }
 
 /* the playlist's path in the data folder (as dedicated.c reads it, d:\<name>) */
-static void playlist_path(const char *playlist, char *path, unsigned long size)
+static void playlist_path(const char *playlist, char *path, uint32_t size)
 {
 	char xbox_path[512];
 	char *cursor;
@@ -255,7 +255,7 @@ static void server_check_data(void)
 owner chooses one (the setup's choice is kept, as sv_playlist_use's, while
 HALO_DEDICATED is this): free_for_all.txt, else the first of the data
 folder's playlists by name; 0 if there is none */
-static int setup_playlist(char *playlist, unsigned long size)
+static int setup_playlist(char *playlist, uint32_t size)
 {
 	char folder[1024];
 	char path[1024];
@@ -525,7 +525,7 @@ BOOL platform_sdl_initialize(void)
 }
 
 /* no disc image to offer: a server is given its maps */
-BOOL platform_offer_game_data(char *destination, unsigned long size)
+BOOL platform_offer_game_data(char *destination, uint32_t size)
 {
 	(void)destination;
 	(void)size;
@@ -538,7 +538,7 @@ display to wait for would spin; the director paces it (dedicated.c) */
 int halo_interpolation_enabled(void)
 {
 	static int enabled;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -550,7 +550,7 @@ int halo_interpolation_enabled(void)
 
 /* ---------- no window */
 
-BOOL platform_screen_mode(long *width, long *height)
+BOOL platform_screen_mode(int32_t *width, int32_t *height)
 {
 	(void)width;
 	(void)height;
@@ -558,7 +558,7 @@ BOOL platform_screen_mode(long *width, long *height)
 }
 
 /* (Video Setup's lists: a server has no display) */
-int platform_display_resolutions(long *widths, long *heights, int maximum)
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum)
 {
 	(void)widths;
 	(void)heights;
@@ -566,7 +566,7 @@ int platform_display_resolutions(long *widths, long *heights, int maximum)
 	return 0;
 }
 
-int platform_window_sizes(long *widths, long *heights, int maximum)
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum)
 {
 	(void)widths;
 	(void)heights;
@@ -574,7 +574,7 @@ int platform_window_sizes(long *widths, long *heights, int maximum)
 	return 0;
 }
 
-BOOL platform_video_initialize(unsigned long width, unsigned long height)
+BOOL platform_video_initialize(uint32_t width, uint32_t height)
 {
 	(void)width;
 	(void)height;
@@ -668,7 +668,7 @@ int platform_movie_skip_pressed(void)
 	return 0;
 }
 
-void platform_scoreboard_scroll(int open, long *notches, long *pages)
+void platform_scoreboard_scroll(int open, int32_t *notches, int32_t *pages)
 {
 	(void)open;
 	if (notches)

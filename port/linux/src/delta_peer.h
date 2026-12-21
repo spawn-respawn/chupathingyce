@@ -27,6 +27,7 @@ game state; its limits only make a host take fewer players.
 
 #ifndef HALO_DELTA_PEER_H
 #define HALO_DELTA_PEER_H
+#include <stdint.h>
 
 #include "delta_wire.h"
 #include "halo_console_features.h"
@@ -349,7 +350,7 @@ struct delta_peer_env
 	proof no older than age seconds, the signature): 1 and who it proves in
 	identity, else 0 */
 	int (*identity_check)(void *context, const struct delta_wire_id_proof *proof, const unsigned char *nonce,
-		const char *binding, int binding_length, int machine_index, unsigned long age,
+		const char *binding, int binding_length, int machine_index, uint32_t age,
 		struct delta_peer_identity *identity);
 	/* (may be NULL: this machine proves no one) a proof of this machine's
 	local player for the nonce and binding, as machine_index: 1 and it in
@@ -1034,8 +1035,8 @@ struct delta_peer
 	delta_u32 client_voice_said_time;
 	struct delta_rate client_voice_rate;
 	/* frames relayed (host) and heard (client), for the log and the tests */
-	unsigned long voice_relayed;
-	unsigned long voice_heard;
+	uint32_t voice_relayed;
+	uint32_t voice_heard;
 	/* verified names: the cards (the host's: of its own players and its
 	clients'; a client's: relayed and checked), a number raised with each
 	change; the host's nonce for its game (made once a host starts) and
@@ -1063,7 +1064,7 @@ struct delta_peer
 	struct delta_peer_client_badge client_badge;
 
 	/* counted for the tests and the log */
-	unsigned long dropped;
+	uint32_t dropped;
 };
 
 /* ---------- sessions (delta_peer.c) */

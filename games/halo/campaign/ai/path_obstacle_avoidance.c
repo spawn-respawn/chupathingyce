@@ -136,8 +136,8 @@ struct structure_bsp;
 struct path_test_pill2d_result
 {
 	real distance;
-	long surface_index;
-	long edge_index;
+	int32_t surface_index;
+	int32_t edge_index;
 	short disc_index;
 	short obstacle_index;
 };
@@ -168,7 +168,7 @@ static short heap_remove(
 static short path_add_step(
 	struct obstacle_path *path,
 	real_point2d const *point,
-	long surface_index,
+	int32_t surface_index,
 	short obstacle_index,
 	byte obstacle_direction_index,
 	real previous_distance,
@@ -180,9 +180,9 @@ static void path_new(
 	boolean ignore_broken_surfaces,
 	real radius,
 	real_point2d const *start,
-	long start_surface_index,
+	int32_t start_surface_index,
 	real_point2d const *goal,
-	long goal_surface_index,
+	int32_t goal_surface_index,
 	boolean finishing_path,
 	boolean ignore_optional);
 static boolean path_test_pill2d(
@@ -191,7 +191,7 @@ static boolean path_test_pill2d(
 	struct obstacles const *obstacles,
 	short ignore_disc_index,
 	real_point2d const *point,
-	long surface_index,
+	int32_t surface_index,
 	real_vector2d const *direction,
 	real radius,
 	real distance,
@@ -211,9 +211,9 @@ static boolean path_find(
 	struct obstacles const *obstacles,
 	real radius,
 	real_point2d const *start,
-	long start_surface_index,
+	int32_t start_surface_index,
 	real_point2d const *goal,
-	long goal_surface_index,
+	int32_t goal_surface_index,
 	boolean finishing_path,
 	boolean ignore_optional);
 
@@ -317,7 +317,7 @@ static void error_heap(
 		union
 		{
 			real value;
-			long bits;
+			int32_t bits;
 		} cost;
 
 		cost.value= heap_cost(path, heap_index);
@@ -462,7 +462,7 @@ void render_debug_path(
 	if (path->step_count>0)
 	{
 		struct collision_bsp *bsp= TAG_BLOCK_GET_ELEMENT(&path->structure->collision_bsp, 0, struct collision_bsp);
-		long on_path[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_OBSTACLE_AVOIDANCE_STEPS)];
+		int32_t on_path[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_OBSTACLE_AVOIDANCE_STEPS)];
 		short step_index;
 
 		{
@@ -510,7 +510,7 @@ void render_debug_path(
 static short path_add_step(
 	struct obstacle_path *path,
 	real_point2d const *point,
-	long surface_index,
+	int32_t surface_index,
 	short obstacle_index,
 	byte obstacle_direction_index,
 	real previous_distance,
@@ -607,9 +607,9 @@ static void path_new(
 	boolean ignore_broken_surfaces,
 	real radius,
 	real_point2d const *start,
-	long start_surface_index,
+	int32_t start_surface_index,
 	real_point2d const *goal,
-	long goal_surface_index,
+	int32_t goal_surface_index,
 	boolean finishing_path,
 	boolean ignore_optional)
 {
@@ -644,7 +644,7 @@ static boolean path_test_pill2d(
 	struct obstacles const *obstacles,
 	short ignore_disc_index,
 	real_point2d const *point,
-	long surface_index,
+	int32_t surface_index,
 	real_vector2d const *direction,
 	real radius,
 	real distance,
@@ -738,7 +738,7 @@ static void path_add_steps(
 	short seed_disc_index)
 {
 	struct obstacle_path_step *step= path_get_step(path, step_index);
-	long visited[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_DISC_COUNT)];
+	int32_t visited[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_DISC_COUNT)];
 	short stack[MAXIMUM_DISC_COUNT];
 	short stack_top;
 
@@ -861,9 +861,9 @@ static boolean path_find(
 	struct obstacles const *obstacles,
 	real radius,
 	real_point2d const *start,
-	long start_surface_index,
+	int32_t start_surface_index,
 	real_point2d const *goal,
-	long goal_surface_index,
+	int32_t goal_surface_index,
 	boolean finishing_path,
 	boolean ignore_optional)
 {
@@ -903,7 +903,7 @@ boolean path_avoid_obstacles(
 	struct obstacle_path local_obstacle_path;
 	struct path_step temporary_steps[MAXIMUM_OBSTACLE_AVOIDANCE_STEPS];
 	real_point3d last_step_end_point;
-	long previous_surface_index;
+	int32_t previous_surface_index;
 	short step_index;
 
 	if (state->debug && !state->debug->use_stored_obstacles)
@@ -919,9 +919,9 @@ boolean path_avoid_obstacles(
 		boolean last_step= step_index==input_step_count-1;
 		boolean finishing= last_step && *steps_finish_path;
 		real_point3d const *start_point;
-		long start_surface_index;
+		int32_t start_surface_index;
 		real_point3d const *goal_point;
-		long goal_surface_index;
+		int32_t goal_surface_index;
 		real_vector3d movement_direction;
 		boolean compute_obstacles;
 		boolean path_found;

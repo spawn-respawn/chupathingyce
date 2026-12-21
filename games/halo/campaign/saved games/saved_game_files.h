@@ -45,9 +45,9 @@ void saved_game_files_dispose(
 	void);
 boolean saved_game_file_close(
 	struct file_reference *saved_game_file,
-	long profile_index);
+	int32_t profile_index);
 /* port: Halo 2 mode's count of the changes to the profiles, and its bump */
-HALO2(unsigned long saved_game_files_profiles_changes(void);)
+HALO2(uint32_t saved_game_files_profiles_changes(void);)
 HALO2(void saved_game_files_profiles_changed(void);)
 void saved_game_files_notify_memory_units_changed(
 	void);
@@ -76,48 +76,48 @@ void saved_game_file_generate_checksum(
 	word buffer_size,
 	struct _XCALCSIG_SIGNATURE *checksum);
 wchar_t *saved_game_file_get_display_name(
-	long profile_index);
+	int32_t profile_index);
 boolean saved_game_file_open(
 	struct file_reference *saved_game_file,
-	long profile_index);
+	int32_t profile_index);
 boolean synchronize_metadata_display_name_with_profile_name(
-	long profile_index,
+	int32_t profile_index,
 	wchar_t *game_display_name);
 #ifdef HALO_PORT_SAFE_SAVES
 /* port: a saved game file's block written whole or not at all, and with
 keep_backup the good one it replaces kept beside it (halo_port_features.h) */
 boolean saved_game_file_write_block(
-	long profile_index,
+	int32_t profile_index,
 	void const *block,
 	boolean keep_backup);
 #endif
 boolean saved_game_file_get_path_to_enclosing_directory(
-	long profile_index,
+	int32_t profile_index,
 	char *directory_path);
-long create_enumerated_saved_game_file(
+int32_t create_enumerated_saved_game_file(
 	word saved_game_file_type,
 	short local_player_index,
 	wchar_t *display_name);
 boolean delete_enumerated_saved_game_file(
-	long profile_index);
-long saved_game_file_index_after_removal(
-	long profile_index,
-	long removed_index);
+	int32_t profile_index);
+int32_t saved_game_file_index_after_removal(
+	int32_t profile_index,
+	int32_t removed_index);
 void saved_game_file_get_useable_untitled_profile_name(
 	wchar_t *display_name);
 void saved_game_files_enumerate_available_to_local_player_index(
 	short player_index,
 	word saved_game_file_type,
 	word *number_of_profiles,
-	long *player_profile_indices,
+	int32_t *player_profile_indices,
 	boolean include_default_profiles);
-long saved_game_file_find_profile_index_for_directory_path(
+int32_t saved_game_file_find_profile_index_for_directory_path(
 	char const *directory_path,
 	short type);
 void saved_game_files_delete_all_custom_profiles(
 	void);
 word saved_game_file_get_type(
-	long profile_index);
+	int32_t profile_index);
 void enumerate_memory_units_test(
 	void);
 
@@ -128,7 +128,7 @@ void enumerate_memory_units_test(
 removed or added, the memory units listed again): a profile index read
 before it may name another file after (player_profile.c's profiles held in
 memory) */
-extern volatile long saved_game_files_generation;
+extern volatile int32_t saved_game_files_generation;
 #endif
 
 /* ---------- public code */

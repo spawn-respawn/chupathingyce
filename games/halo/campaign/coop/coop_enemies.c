@@ -53,7 +53,7 @@ Only the host runs the AI, so all of this is the host's.
 #include <string.h>
 
 /* port_config.c's */
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 char const *config_string(char const *name);
 
 /* ---------- constants */
@@ -121,21 +121,21 @@ enum
 have begun to get out */
 struct coop_riding_vehicle
 {
-	long vehicle_index;
-	long seated_unit_indices[MAXIMUM_SEATED_RIDERS];
+	int32_t vehicle_index;
+	int32_t seated_unit_indices[MAXIMUM_SEATED_RIDERS];
 	short seat_indices[MAXIMUM_SEATED_RIDERS];
 	short seated_count;
 	boolean releasing;
 	short released_count;
-	long next_release_time;
+	int32_t next_release_time;
 };
 
 /* a rider left without a seat, to place once its vehicle's get out */
 struct coop_kept_rider
 {
-	long vehicle_index;
-	long variant_definition_index;
-	long encounter_index;
+	int32_t vehicle_index;
+	int32_t variant_definition_index;
+	int32_t encounter_index;
 	short squad_index;
 };
 
@@ -228,7 +228,7 @@ static boolean coop_enemies_occupied(
 {
 	real_point3d body = { floor->x, floor->y, floor->z + SPREAD_STEP_HEIGHT };
 	struct location location;
-	long object_indices[32];
+	int32_t object_indices[32];
 	short object_count;
 	short index;
 
@@ -291,7 +291,7 @@ static boolean coop_enemies_spot_free(
 }
 
 static struct coop_riding_vehicle *coop_enemies_riding_vehicle(
-	long vehicle_index,
+	int32_t vehicle_index,
 	boolean create)
 {
 	short index;
@@ -312,7 +312,7 @@ static struct coop_riding_vehicle *coop_enemies_riding_vehicle(
 static void coop_enemies_forget_vehicle(
 	short vehicle_number)
 {
-	long vehicle_index = coop_enemies.vehicles[vehicle_number].vehicle_index;
+	int32_t vehicle_index = coop_enemies.vehicles[vehicle_number].vehicle_index;
 	short index, kept = 0;
 
 	for (index = 0; index < coop_enemies.rider_count; index++)
@@ -357,7 +357,7 @@ static void coop_enemies_rider_place(
 {
 	struct object_datum *object = object_get(vehicle->vehicle_index);
 	struct unit_definition *definition = unit_definition_get(object->definition_index);
-	long out_unit_indices[MAXIMUM_SEATED_RIDERS];
+	int32_t out_unit_indices[MAXIMUM_SEATED_RIDERS];
 	short out_count = 0;
 	short index, round;
 	real angle;
@@ -436,11 +436,11 @@ void coop_enemies_reset(
 }
 
 short coop_enemies_extra_count(
-	long encounter_index,
+	int32_t encounter_index,
 	short count)
 {
 	struct encounter_datum *encounter;
-	long extra, room;
+	int32_t extra, room;
 	short players;
 
 	if (count <= 0 || !coop_enemies_on())
@@ -449,14 +449,14 @@ short coop_enemies_extra_count(
 	if (!game_team_is_enemy(_game_team_player, encounter->team_index))
 		return 0;
 	if (coop_enemies.mode == _coop_enemies_multiplier)
-		extra = (long)count * (coop_enemies.multiplier - 1);
+		extra = (int32_t)count * (coop_enemies.multiplier - 1);
 	else
 	{
 		players = coop_enemies_player_count();
 		if (players <= 1)
 			return 0;
-		extra = ((long)count * coop_enemies.percent * (players - 1) + 50) / 100;
-		extra = MIN(extra, (long)count * (COOP_ENEMIES_MAXIMUM_GROWTH - 1));
+		extra = ((int32_t)count * coop_enemies.percent * (players - 1) + 50) / 100;
+		extra = MIN(extra, (int32_t)count * (COOP_ENEMIES_MAXIMUM_GROWTH - 1));
 	}
 	room = MAXIMUM_ACTORS - COOP_ENEMIES_LEVEL_ACTORS - actor_data->actual_count;
 	return (short)PIN(extra, 0, MAX(room, 0));
@@ -465,7 +465,7 @@ short coop_enemies_extra_count(
 boolean coop_enemies_spread_position(
 	real_point3d const *origin,
 	short number,
-	long *taken,
+	int32_t *taken,
 	real_point3d *position)
 {
 	real_point3d from = *origin;
@@ -544,8 +544,8 @@ boolean coop_enemies_fallback_position(
 }
 
 void coop_enemies_rider_seated(
-	long vehicle_index,
-	long unit_index)
+	int32_t vehicle_index,
+	int32_t unit_index)
 {
 	struct coop_riding_vehicle *vehicle;
 	struct unit_datum *unit;
@@ -584,8 +584,8 @@ void coop_enemies_rider_seated(
 }
 
 boolean coop_enemies_rider_unseated(
-	long vehicle_index,
-	long unit_index)
+	int32_t vehicle_index,
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct actor_datum *actor;
@@ -620,7 +620,7 @@ boolean coop_enemies_rider_unseated(
 void coop_enemies_update(
 	void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short vehicle_number;
 
 	if (!coop_enemies_host())

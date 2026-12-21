@@ -6,6 +6,7 @@ January unit-HUD tag layout, corroborated by HCEX PDB member records.
 
 #ifndef __UNIT_HUD_INTERFACE_DEFINITION_H
 #define __UNIT_HUD_INTERFACE_DEFINITION_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -59,17 +60,17 @@ struct static_hud_element_definition
 	short sequence_index;
 	short pad;
 	struct tag_block multitexture_overlays;
-	long unused0[1];
+	int32_t unused0[1];
 };
 
 struct meter_hud_element_definition
 {
 	struct hud_placement_definition placement;
 	struct tag_reference meter_bitmap;
-	unsigned long min_color;
-	unsigned long max_color;
-	unsigned long flash_color;
-	unsigned long empty_color;
+	uint32_t min_color;
+	uint32_t max_color;
+	uint32_t flash_color;
+	uint32_t empty_color;
 	byte meter_flags;
 	byte minimum_value;
 	short sequence_index;
@@ -78,36 +79,36 @@ struct meter_hud_element_definition
 	short value_scale;
 	real opacity;
 	real fade;
-	unsigned long disabled_color;
+	uint32_t disabled_color;
 	/* port: Chimera's and MCC's "min alpha", the shape's alpha a meter's
 	pixels need to be drawn, in what the Xbox's and Halo PC's tags left
 	empty (zero in their maps; halopc-restored's meters set it). It was
 	read here as a block of multitexture overlays, which no meter has */
 	real min_alpha;
-	long unused0[3];
+	int32_t unused0[3];
 };
 
 struct shield_meter_extras_definition
 {
-	unsigned long overcharge_min_color;
-	unsigned long overcharge_max_color;
-	unsigned long overcharge_flash_color;
-	unsigned long overcharge_empty_color;
+	uint32_t overcharge_min_color;
+	uint32_t overcharge_max_color;
+	uint32_t overcharge_flash_color;
+	uint32_t overcharge_empty_color;
 };
 
 struct health_meter_extras_definition
 {
-	unsigned long mid_color;
+	uint32_t mid_color;
 	real max_cutoff;
 	real min_cutoff;
-	long pad;
+	int32_t pad;
 };
 
 struct auxilary_meter_extras_definition
 {
 	real min_cutoff;
-	unsigned long flags;
-	long pad[2];
+	uint32_t flags;
+	int32_t pad[2];
 };
 
 struct metered_panel_definition
@@ -120,21 +121,21 @@ struct metered_panel_definition
 		struct health_meter_extras_definition health_extras;
 		struct auxilary_meter_extras_definition aux_extras;
 	};
-	long unused[4];
+	int32_t unused[4];
 };
 
 struct motion_sensor_panel_definition
 {
 	struct static_hud_element_definition background;
 	struct static_hud_element_definition foreground;
-	long unused[8];
+	int32_t unused[8];
 };
 
 struct auxilary_panel_definition
 {
 	struct hud_absolute_placement_definition absolute_placement;
 	struct tag_block auxilary_overlays;
-	long unused[4];
+	int32_t unused[4];
 };
 
 struct auxilary_overlay_definition
@@ -142,16 +143,16 @@ struct auxilary_overlay_definition
 	struct static_hud_element_definition static_element;
 	short type;
 	word flags;
-	long unused0[6];
+	int32_t unused0[6];
 };
 
 struct auxilary_meter_definition
 {
 	short type;
 	short pad;
-	long unused0[4];
+	int32_t unused0[4];
 	struct metered_panel_definition panel;
-	long unused1[16];
+	int32_t unused1[16];
 };
 
 struct unit_hud_interface_definition
@@ -165,8 +166,8 @@ struct unit_hud_interface_definition
 	struct auxilary_panel_definition auxilary_panel;
 	struct tag_block warning_sounds;
 	struct tag_block auxilary_meters;
-	long unused1[89];
-	long unused2[12];
+	int32_t unused1[89];
+	int32_t unused2[12];
 };
 
 typedef char static_hud_element_definition_size_assert[

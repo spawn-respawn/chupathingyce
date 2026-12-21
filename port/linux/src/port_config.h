@@ -15,6 +15,7 @@ Settings are named "section.key", as in the file: "display.vsync".
 
 #ifndef PORT_CONFIG_H
 #define PORT_CONFIG_H
+#include <stdint.h>
 
 #include <stddef.h>
 
@@ -26,7 +27,7 @@ made, nor an old one completed, and config_write changes nothing on the
 disk (the dedicated server's --version, cmd and token, which only print or
 ask the running server: server_platform.c) */
 void config_read_only(void);
-long config_integer(const char *name);
+int32_t config_integer(const char *name);
 double config_real(const char *name);
 /* never NULL; "" when unset */
 const char *config_string(const char *name);
@@ -127,7 +128,7 @@ void config_metal_ask_answer(int use_opengl);
 #endif
 /* how many times config_write has changed a setting: what keeps one reads
 it again when this moves */
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* ---------- display.preset: one preset for how the game looks and what
 it costs to draw ("xbox", "chupathingy", "performance"), port_config.c's

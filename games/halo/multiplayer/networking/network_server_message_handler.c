@@ -297,16 +297,16 @@ static boolean network_game_server_join_word_dropped(
 	return word < 0 || !opence_wire_join_word_taken((unsigned)word, announce, 1);
 }
 int delta_legacy_announce(void);
-void network_distributed_handle_message(long machine_index, word const *message, word size);
-void network_distributed_handle_stream_message(long machine_index, word const *message, word size);
-boolean network_distributed_lobby_message(long machine_index, void const *message, word size, boolean from_stream);
+void network_distributed_handle_message(int32_t machine_index, word const *message, word size);
+void network_distributed_handle_stream_message(int32_t machine_index, word const *message, word size);
+boolean network_distributed_lobby_message(int32_t machine_index, void const *message, word size, boolean from_stream);
 /* (port: network_distributed.c's) whether a client's message on its stream
 is one the host takes at the round's carnage report (postgame): a chat line */
 boolean network_distributed_postgame_message(void const *message, word size);
-boolean network_distributed_mcc_share_message(long machine_index, void const *message, word size);
-boolean network_distributed_mcc_admission_message(long machine_index, void const *message, word size);
+boolean network_distributed_mcc_share_message(int32_t machine_index, void const *message, word size);
+boolean network_distributed_mcc_admission_message(int32_t machine_index, void const *message, word size);
 /* (the host's budget for a client machine's lobby messages) */
-boolean network_distributed_lobby_message_allowed(long machine_index);
+boolean network_distributed_lobby_message_allowed(int32_t machine_index);
 
 /* ---------- constants */
 
@@ -355,7 +355,7 @@ static char const *transport_error_message_text(
 	byte const *error_message)
 {
 	static char text[TRANSPORT_ERROR_MESSAGE_TEXT_LENGTH + 1];
-	long index;
+	int32_t index;
 
 	for (index = 0; index < TRANSPORT_ERROR_MESSAGE_TEXT_LENGTH && error_message[index]; index++)
 		text[index] = error_message[index] >= 0x20 && error_message[index] < 0x7F ? (char)error_message[index] : '?';
@@ -429,14 +429,14 @@ struct message_client_broadcast_game_search
 
 struct message_client_ping
 {
-	long timestamp;
+	int32_t timestamp;
 	short port;
 	byte padding[2];
 };
 
 struct message_client_game_update
 {
-	unsigned long update_number;
+	uint32_t update_number;
 	short unknown;
 	short player_count;
 	/* a machine's players, which 16 players / 4 machines only happened to give */
@@ -445,7 +445,7 @@ struct message_client_game_update
 
 struct message_server_pong
 {
-	long timestamp;
+	int32_t timestamp;
 };
 
 struct message_server_game_advertise
@@ -501,7 +501,7 @@ struct message_client_game_start_request
 
 struct message_client_graceful_game_exit_pregame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_client_map_is_precached_pregame
@@ -511,22 +511,22 @@ struct message_client_map_is_precached_pregame
 
 struct message_client_loaded
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_client_switch_to_pregame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_client_graceful_game_exit_postgame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_machine_accepted
 {
-	long random_seed;
+	int32_t random_seed;
 	short machine_index;
 	byte padding[2];
 };
@@ -550,7 +550,7 @@ struct message_server_game_settings_update
 struct message_server_remove_player_ingame
 {
 	struct network_player player;
-	long game_time;
+	int32_t game_time;
 };
 
 /* ---------- prototypes */
@@ -644,12 +644,12 @@ line of text (player_name_clean); one with nothing left that the host's
 ban command can type the default given */
 static void network_game_server_clean_name(
 	wchar_t *name,
-	long count,
+	int32_t count,
 	wchar_t const *default_name)
 {
 	if (!player_name_clean(name, count))
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < count - 1 && default_name[index]; index++)
 			name[index] = default_name[index];
@@ -672,19 +672,19 @@ name the ban command would read as the same */
 static boolean network_game_server_player_name_taken(
 	struct network_game_server *server,
 	wchar_t const *name,
-	long own_index)
+	int32_t own_index)
 {
 	struct network_game *game = network_game_server_get_game(server);
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(game->players); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players); index++)
 	{
 		wchar_t const *other = game->players[index].name;
-		long character;
+		int32_t character;
 
 		if (index == own_index || !network_player_is_valid(&game->players[index]))
 			continue;
-		for (character = 0; character < (long)NUMBEROF(game->players[index].name); character++)
+		for (character = 0; character < (int32_t)NUMBEROF(game->players[index].name); character++)
 		{
 			if (!name[character] || !other[character])
 			{
@@ -706,25 +706,25 @@ always single out: kept to text that draws, with something it can type
 static void network_game_server_clean_player_name(
 	struct network_game_server *server,
 	struct network_player *player,
-	long own_index)
+	int32_t own_index)
 {
 	wchar_t base[NUMBEROF(player->name)];
-	long number;
+	int32_t number;
 
 	network_game_server_clean_name(player->name, NUMBEROF(player->name), L"Player");
 	csmemcpy(base, player->name, sizeof(base));
 	for (number = 2; number < 100 && network_game_server_player_name_taken(server, player->name, own_index); number++)
 	{
 		wchar_t suffix[4];
-		long suffix_length = number < 10 ? 2 : 3;
-		long length = ustrlen(base);
+		int32_t suffix_length = number < 10 ? 2 : 3;
+		int32_t length = ustrlen(base);
 
 		suffix[0] = L' ';
 		suffix[1] = number < 10 ? (wchar_t)(L'0' + number) : (wchar_t)(L'0' + number / 10);
 		suffix[2] = (wchar_t)(L'0' + number % 10);
 		suffix[suffix_length] = 0;
-		if (length > (long)NUMBEROF(player->name) - 1 - suffix_length)
-			length = (long)NUMBEROF(player->name) - 1 - suffix_length;
+		if (length > (int32_t)NUMBEROF(player->name) - 1 - suffix_length)
+			length = (int32_t)NUMBEROF(player->name) - 1 - suffix_length;
 		csmemcpy(player->name, base, length * sizeof(wchar_t));
 		while (length > 0 && player->name[length - 1] == L' ')
 			length--;
@@ -753,9 +753,9 @@ left out (the host writes its log a line at a time) */
 static boolean network_game_server_datagram_event_logged(
 	void)
 {
-	static unsigned long last_time = 0;
-	static long left_out_count = 0;
-	unsigned long now = system_milliseconds();
+	static uint32_t last_time = 0;
+	static int32_t left_out_count = 0;
+	uint32_t now = system_milliseconds();
 
 	if (last_time && now - last_time < MILLISECONDS_PER_SECOND)
 	{
@@ -763,7 +763,7 @@ static boolean network_game_server_datagram_event_logged(
 		return FALSE;
 	}
 	if (left_out_count)
-		network_event("(%ld more stray datagrams not logged)", left_out_count);
+		network_event("(%d more stray datagrams not logged)", left_out_count);
 	left_out_count = 0;
 	last_time = now ? now : 1;
 	return TRUE;
@@ -842,13 +842,13 @@ static struct network_game network_game_server_wire_record;
 
 static void const *network_game_server_wire_game(
 	void const *game,
-	long *game_size)
+	int32_t *game_size)
 {
 #ifdef HALO_PORT_CONSOLE_LIMITS
 	int clamped;
 	struct network_game *wire = (struct network_game *)network_game_server_wire_buffer;
 
-	if (*game_size != (long)sizeof(struct network_game))
+	if (*game_size != (int32_t)sizeof(struct network_game))
 		return game;
 #ifdef HALO_BIG_ENDIAN
 	/* (widened by its bytes as the wire has them, little-endian) */
@@ -864,14 +864,14 @@ static void const *network_game_server_wire_game(
 		*game_size = 0;
 		return game;
 	}
-	*game_size = (long)sizeof(network_game_server_wire_buffer);
+	*game_size = (int32_t)sizeof(network_game_server_wire_buffer);
 	map_family_wire_name(((struct network_game const *)game)->map.name, wire->map.name, sizeof(wire->map.name));
 
 	return wire;
 #else
 	struct network_game *wire = &network_game_server_wire_record;
 
-	if (*game_size != (long)sizeof(*wire))
+	if (*game_size != (int32_t)sizeof(*wire))
 		return game;
 	csmemcpy(wire, game, sizeof(*wire));
 	map_family_wire_name(((struct network_game const *)game)->map.name, wire->map.name, sizeof(wire->map.name));
@@ -953,9 +953,9 @@ had the join mark (delta_compat.h: it will say HELLO) */
 static struct network_game_server_settings_machine
 {
 	struct network_connection *connection;
-	unsigned long since;
-	long size;
-	long options;
+	uint32_t since;
+	int32_t size;
+	int32_t options;
 	boolean owed;
 	boolean marked;
 	/* port: the number this host announced when the size was decided, and
@@ -968,11 +968,11 @@ static struct network_game_server_settings_machine
 network_game_server_settings_machine_joined */
 static boolean network_game_server_join_marked;
 
-static long network_game_server_settings_slot(
+static int32_t network_game_server_settings_slot(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < MAXIMUM_NETWORK_MACHINE_COUNT; slot++)
 	{
@@ -984,7 +984,7 @@ static long network_game_server_settings_slot(
 
 /* the network version the machine's HELLO said (0: none, or no Delta) */
 static unsigned network_game_server_machine_delta_version(
-	long machine_index)
+	int32_t machine_index)
 {
 #ifdef HALO_GAME_BROWSER
 	if (machine_index == NONE)
@@ -1007,7 +1007,7 @@ static void network_game_server_settings_machine_joined(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine)
 {
-	long slot = network_game_server_settings_slot(server, machine);
+	int32_t slot = network_game_server_settings_slot(server, machine);
 
 	if (slot != NONE)
 	{
@@ -1020,19 +1020,19 @@ static void network_game_server_settings_machine_joined(
 
 /* the size of the record the machine takes, 0 while it is waited for (and
 its options' bytes in *options, if asked) */
-static long network_game_server_settings_layout(
+static int32_t network_game_server_settings_layout(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
-	long *options)
+	int32_t *options)
 {
-	long slot = network_game_server_settings_slot(server, machine);
+	int32_t slot = network_game_server_settings_slot(server, machine);
 	struct network_game_server_settings_machine *entry;
 	struct network_connection *connection = network_game_server_get_client_connection(machine);
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	unsigned announce = (unsigned)delta_legacy_announce();
 	unsigned delta_version = 0;
 	boolean waiting = FALSE;
-	long machine_index = NONE;
+	int32_t machine_index = NONE;
 
 	/* port: an MCC map's record goes out only with the host's content
 	identity: held (owed, network_game_server_settings_frame) until the
@@ -1096,14 +1096,14 @@ static long network_game_server_settings_layout(
 		*options = entry->options;
 	if (entry->size && announce >= 35)
 	{
-		network_event("machine #%ld takes the game settings record of %ld bytes (this host's network version %u, "
+		network_event("machine #%d takes the game settings record of %d bytes (this host's network version %u, "
 			"its HELLO's %u: 0 for none; join mark %s)", machine_index, entry->size, announce, delta_version,
 			entry->marked ? "yes" : "no");
 	}
 	return entry->size;
 }
 
-static long network_game_server_settings_size(
+static int32_t network_game_server_settings_size(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine)
 {
@@ -1117,13 +1117,13 @@ static boolean network_game_server_send_settings_pieces(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
 	void const *wire,
-	long wire_size,
-	long size,
-	long options)
+	int32_t wire_size,
+	int32_t size,
+	int32_t options)
 {
 	struct message_server_game_settings_update message;
 	unsigned char further[NETWORK_GAME_SERVER_SETTINGS_EXTENDED_SIZE - NETWORK_GAME_SERVER_SETTINGS_SIZE];
-	long offset;
+	int32_t offset;
 
 	/* (a record of another layout goes as it is) */
 	if (wire_size != NETWORK_GAME_SERVER_SETTINGS_SIZE)
@@ -1141,7 +1141,7 @@ static boolean network_game_server_send_settings_pieces(
 
 		message.total_size = (word)size;
 		message.offset = (word)offset;
-		message.length = (word)MIN((long)sizeof(message.data), size - offset);
+		message.length = (word)MIN((int32_t)sizeof(message.data), size - offset);
 		message.pad = 0;
 		csmemset(message.data, 0, sizeof(message.data));
 		if (size == wire_size)
@@ -1151,8 +1151,8 @@ static boolean network_game_server_send_settings_pieces(
 				(int)message.length, message.data);
 		/* port: an MCC map's Workshop tail and digests in 43's record
 		(mcc_identity.c) */
-		mcc_identity_host_overlay((char const *)wire + offsetof(struct network_game, map.name), size, (long)offsetof(struct network_game, map.name),
-			offset, (long)message.length, (unsigned char *)message.data);
+		mcc_identity_host_overlay((char const *)wire + offsetof(struct network_game, map.name), size, (int32_t)offsetof(struct network_game, map.name),
+			offset, (int32_t)message.length, (unsigned char *)message.data);
 		encoded_message = create_network_game_message(_message_server_game_settings_update, &message, sizeof(message));
 		if (!encoded_message || !network_game_server_send_message_to_client_machine(server, machine, encoded_message))
 			return FALSE;
@@ -1164,11 +1164,11 @@ boolean network_game_server_send_game_settings_to_client_machine(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
 	void const *game,
-	long game_size)
+	int32_t game_size)
 {
-	long options = 0;
-	long size = network_game_server_settings_layout(server, machine, &options);
-	long slot;
+	int32_t options = 0;
+	int32_t size = network_game_server_settings_layout(server, machine, &options);
+	int32_t slot;
 
 	/* (waited for: sent once its size is known) */
 	if (!size)
@@ -1190,7 +1190,7 @@ record (the game does not start until none does) */
 void network_game_server_settings_frame(
 	struct network_game_server *server)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < MAXIMUM_NETWORK_MACHINE_COUNT; slot++)
 	{
@@ -1211,7 +1211,7 @@ void network_game_server_settings_frame(
 		if (!network_game_server_send_game_settings_to_client_machine(server, machine,
 			network_game_server_get_game(server), sizeof(struct network_game)))
 		{
-			network_event("failed to send machine #%ld its game settings", slot);
+			network_event("failed to send machine #%d its game settings", slot);
 		}
 	}
 }
@@ -1226,7 +1226,7 @@ boolean network_game_server_settings_waiting(
 boolean network_game_server_settings_owed(
 	struct network_game_server *server)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < MAXIMUM_NETWORK_MACHINE_COUNT; slot++)
 	{
@@ -1246,7 +1246,7 @@ not, nor Delta machines that read 35's record from this host
 (network_rules_host_static_damage_reported); for the others this host deals
 it itself (network_damage.c) */
 boolean network_game_server_machine_reports_static_damage(
-	long machine_index)
+	int32_t machine_index)
 {
 	return network_rules_host_static_damage_reported((unsigned)delta_legacy_announce(),
 		network_game_server_machine_delta_version(machine_index)) != 0;
@@ -1255,12 +1255,12 @@ boolean network_game_server_machine_reports_static_damage(
 /* the client machines in the game, as the message handlers number them
 (the distributed netcode sends each its own datagram); their count */
 short network_distributed_server_machines(
-	long *machine_indices,
+	int32_t *machine_indices,
 	short maximum)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	short count = 0;
-	long client_index;
+	int32_t client_index;
 
 	if (!server)
 		return 0;
@@ -1269,7 +1269,7 @@ short network_distributed_server_machines(
 		struct network_game_server_client_machine *machine =
 			network_game_server_get_client_machine_at_index(server, client_index);
 		struct network_connection *connection;
-		long game_machine_index;
+		int32_t game_machine_index;
 
 		if (!network_game_server_client_machine_is_joined_to_game(server, machine) ||
 			network_game_server_machine_is_loading_late(server, machine))
@@ -1293,10 +1293,10 @@ short network_distributed_server_machines(
 /* the client machine of a machine in the game, at its slot (NULL if none) */
 static struct network_game_server_client_machine *network_game_server_client_machine_in_game(
 	struct network_game_server *server,
-	long machine_index)
+	int32_t machine_index)
 {
 	struct network_game_server_client_machine *machine;
-	long game_machine_index;
+	int32_t game_machine_index;
 
 	if (!VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT))
 		return NULL;
@@ -1310,7 +1310,7 @@ static struct network_game_server_client_machine *network_game_server_client_mac
 /* the distributed netcode's per-tick state (port/linux/game/network_distributed.c),
 unreliably (a lost one is overtaken by the next) to one machine in the game */
 boolean network_distributed_server_send_to_machine(
-	long machine_index,
+	int32_t machine_index,
 	void *message,
 	word size)
 {
@@ -1345,7 +1345,7 @@ boolean network_distributed_server_send_to_machine(
 /* reliably to one machine in the game (the host's objects, to a client
 that has loaded) */
 boolean network_distributed_server_send_to_machine_reliably(
-	long machine_index,
+	int32_t machine_index,
 	void *message,
 	word size)
 {
@@ -1376,7 +1376,7 @@ boolean network_distributed_server_send_to_all_reliably(
 {
 	struct network_game_server *server = global_network_game_server_get();
 	boolean result = TRUE;
-	long machine_index;
+	int32_t machine_index;
 
 	if (!server)
 		return FALSE;
@@ -1408,7 +1408,7 @@ boolean network_game_server_send_message_to_all_machines(
 	byte message_buffer[NETWORK_MESSAGE_BUFFER_SIZE];
 	boolean result = TRUE;
 	word message_length;
-	long machine_index;
+	int32_t machine_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_server_message_handler.c",
@@ -1506,15 +1506,15 @@ enum
 };
 
 static boolean network_game_settings_update_pending = FALSE;
-static unsigned long network_game_settings_update_time = 0;
+static uint32_t network_game_settings_update_time = 0;
 
 boolean network_game_server_send_game_settings_to_all_machines(
 	struct network_game_server *server,
 	void const *game,
-	long game_size)
+	int32_t game_size)
 {
-	long machine_index;
-	long wire_size = game_size;
+	int32_t machine_index;
+	int32_t wire_size = game_size;
 	void const *wire;
 	boolean result = TRUE;
 
@@ -1537,7 +1537,7 @@ boolean network_game_server_send_game_settings_to_all_machines(
 		struct network_game_server_client_machine *machine =
 			network_game_server_get_client_machine_at_index(server, machine_index);
 		struct network_connection *connection;
-		long size, options = 0;
+		int32_t size, options = 0;
 
 		if (!network_game_server_client_machine_is_joined_to_game(server, machine) ||
 			network_game_server_machine_is_loading_late(server, machine))
@@ -1653,7 +1653,7 @@ boolean network_game_server_handle_client_message(
 							packet_type == _message_client_remove_player_request_ingame) &&
 						!network_game_server_client_machine_is_local(server, machine))
 					{
-						long machine_index = NONE;
+						int32_t machine_index = NONE;
 
 						network_game_server_get_client_machine(server, machine, &machine_index);
 						if (!network_distributed_lobby_message_allowed(machine_index))
@@ -1855,10 +1855,10 @@ boolean network_game_server_handle_client_message(
 				map_share_host.c) */
 				if (network_game_server_client_machine_is_joined_to_game(server, machine))
 				{
-					long machine_index;
+					int32_t machine_index;
 
 					network_game_server_get_client_machine(server, machine, &machine_index);
-					HALO2(if (__extension__ ({ boolean h2_emblem_net_lobby_message(long, void const *, long); h2_emblem_net_lobby_message(machine_index, message, message_buffer_size); })) break;) if (map_share_host_message(machine_index, message, message_buffer_size))
+					HALO2(if (__extension__ ({ boolean h2_emblem_net_lobby_message(int32_t, void const *, int32_t); h2_emblem_net_lobby_message(machine_index, message, message_buffer_size); })) break;) if (map_share_host_message(machine_index, message, message_buffer_size))
 						break;
 					/* (port: OpenCE's MCC package request, 103: declined,
 					mcc_network_messages.h) */
@@ -1875,7 +1875,7 @@ boolean network_game_server_handle_client_message(
 				network_distributed.h) */
 				if (network_game_server_client_machine_is_joined_to_game(server, machine))
 				{
-					long machine_index;
+					int32_t machine_index;
 
 					if (network_game_server_get_client_machine(server, machine, &machine_index) &&
 						network_distributed_lobby_message(machine_index, message, message_buffer_size, TRUE))
@@ -1892,7 +1892,7 @@ boolean network_game_server_handle_client_message(
 						(network_game_server_get_state(server, NULL) == _network_game_server_state_postgame &&
 							network_distributed_postgame_message(message, message_buffer_size))))
 				{
-					long machine_index;
+					int32_t machine_index;
 
 					network_game_server_get_client_machine(server, machine, &machine_index);
 					/* (port: from its stream, which only it can send on) */
@@ -2122,7 +2122,7 @@ boolean network_game_server_handle_datagram(
 					the game update's case above) */
 					if (client_machine && network_game_server_client_machine_is_loaded(server, client_machine))
 					{
-						long machine_index;
+						int32_t machine_index;
 
 						network_game_server_get_client_machine(server, client_machine, &machine_index);
 						network_distributed_handle_message(machine_index, message, datagram_size);
@@ -2177,12 +2177,12 @@ static void network_game_server_queue_client_player(
 	struct network_game_server_client_machine *client_machine,
 	struct network_player *player)
 {
-	long machine_index;
+	int32_t machine_index;
 
 	network_game_server_get_client_machine(server, client_machine, &machine_index);
 	if (player->machine_index != machine_index)
 	{
-		network_event("client machine #%ld tried to add a player of another machine", machine_index);
+		network_event("client machine #%d tried to add a player of another machine", machine_index);
 		return;
 	}
 	network_game_server_clean_player_name(server, player, NONE);
@@ -2198,8 +2198,8 @@ static boolean network_game_server_handle_message_client_broadcast_game_search(
 	/* port: the advertisement is broadcast (to every internet play peer
 	too): one each so often answers every machine searching, and a flood of
 	searches no more */
-	static unsigned long last_advertised_time = 0;
-	unsigned long now = system_milliseconds();
+	static uint32_t last_advertised_time = 0;
+	uint32_t now = system_milliseconds();
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_server_message_handler.c",
@@ -2425,10 +2425,10 @@ static boolean network_game_server_handle_message_client_ping(
 	machine). A searching client pings once a second */
 	static struct
 	{
-		unsigned long address;
-		unsigned long time;
+		uint32_t address;
+		uint32_t time;
 	} replied[MAXIMUM_PING_REPLY_ADDRESSES];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short index;
 	short slot = NONE;
 
@@ -2601,7 +2601,7 @@ static boolean network_game_server_handle_message_client_join_game_request(
 						struct message_server_machine_accepted acceptance;
 						struct network_message *reply;
 						struct network_machine *client_machine;
-						long machine_index = NONE;
+						int32_t machine_index = NONE;
 
 						client_machine = network_game_server_get_client_machine(
 							server,
@@ -3045,7 +3045,7 @@ static boolean network_game_server_handle_message_client_player_settings_request
 			_network_game_packet_class_client_pregame))
 		{
 			struct network_game *game = network_game_server_get_game(server);
-			long machine_index;
+			int32_t machine_index;
 
 			/* port: a machine's own player, of its slot (the settings come
 			from the wire, and the Xbox game took any machine's, and wrote a
@@ -3063,7 +3063,7 @@ static boolean network_game_server_handle_message_client_player_settings_request
 			if (player.machine_index != machine_index)
 			{
 				network_event(
-					"client machine #%ld tried to update a player of another machine",
+					"client machine #%d tried to update a player of another machine",
 					machine_index);
 			}
 			else if (network_game_update_player(game, &player))
@@ -3559,14 +3559,14 @@ structure (message_server_game_advertise_packet), little-endian as the PCs
 and the original Xbox lay it out; between this machine's order and the
 wire's, either way. Its nonces, keys and address are bytes (the address and
 its port in network order, as the transport has them) */
-void distributed_wire_swap(void *data, long count, long size);
+void distributed_wire_swap(void *data, int32_t count, int32_t size);
 
 static void message_server_game_advertise_byte_swap(
 	struct message_server_game_advertise *advertisement)
 {
 	distributed_wire_swap(&advertisement->port, 3, sizeof(word));
 	distributed_wire_swap(advertisement->game_name, NUMBEROF(advertisement->game_name), sizeof(wchar_t));
-	distributed_wire_swap(&advertisement->map.version, 1, sizeof(long));
+	distributed_wire_swap(&advertisement->map.version, 1, sizeof(int32_t));
 	/* (the engine type, the counts, the variant's setting and the flags) */
 	distributed_wire_swap(&advertisement->engine_type, 6, sizeof(short));
 }
@@ -3582,7 +3582,7 @@ unsigned network_game_server_machine_joined_number(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine)
 {
-	long slot = network_game_server_settings_slot(server, machine);
+	int32_t slot = network_game_server_settings_slot(server, machine);
 
 	return slot == NONE ? 0 : network_game_server_settings_machines[slot].joined_number;
 }
@@ -3596,8 +3596,8 @@ boolean network_game_server_machine_without_delta(
 	struct network_game_server_client_machine *machine)
 {
 #ifdef HALO_GAME_BROWSER
-	long slot = network_game_server_settings_slot(server, machine);
-	long machine_index = NONE;
+	int32_t slot = network_game_server_settings_slot(server, machine);
+	int32_t machine_index = NONE;
 
 	return slot != NONE && delta_peer_hosting_delta() && !network_game_server_settings_machines[slot].marked &&
 		network_game_server_get_client_machine(server, machine, &machine_index) &&

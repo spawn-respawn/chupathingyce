@@ -7,6 +7,7 @@ or the Xbox's with display.xbox_loading_picture on.
 
 #ifndef __LOADING_PICTURE_H
 #define __LOADING_PICTURE_H
+#include <stdint.h>
 
 #ifndef HALO_CONSOLE_NO_LOADING_PICTURE
 
@@ -19,7 +20,7 @@ void loading_picture_initialize(
 it: an uncompressed 24-bit TGA of 320 by 240 */
 void loading_picture_path(
 	char *path,
-	long size);
+	int32_t size);
 
 #endif
 

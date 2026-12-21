@@ -91,7 +91,7 @@ boolean local_player_is_first_person(
 
 	if (!result)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_get(player_index);
 
 		if (player->unit_index != NONE)
@@ -148,29 +148,29 @@ stable, so a group's particles keep the order they were listed in, which
 qsort never promised. */
 static void rendered_particles_sort(
 	struct rendered_particle_datum *particles,
-	long count)
+	int32_t count)
 {
 	static struct rendered_particle_datum scratch[MAXIMUM_RENDERED_PARTICLES];
 	struct rendered_particle_datum *from = particles;
 	struct rendered_particle_datum *to = scratch;
-	long index;
+	int32_t index;
 	short pass;
 
 	/* (least significant first: the flag, the cluster's two bytes, the
 	definition's two; the signed values offset so that they sort as numbers) */
 	for (pass = 0; pass < 5; pass++)
 	{
-		long counts[256];
-		long total = 0;
+		int32_t counts[256];
+		int32_t total = 0;
 		short digit;
 
 		csmemset(counts, 0, sizeof(counts));
 		for (index = 0; index < count; index++)
 		{
 			struct rendered_particle_datum const *particle = &from[index];
-			unsigned long key = pass == 0 ? (unsigned long)(particle->attached_to_first_person_weapon != 0) :
-				pass < 3 ? (unsigned long)(word)(particle->cluster_index ^ 0x8000) >> (8 * (pass - 1)) :
-				(unsigned long)(word)(particle->definition_index ^ 0x8000) >> (8 * (pass - 3));
+			uint32_t key = pass == 0 ? (uint32_t)(particle->attached_to_first_person_weapon != 0) :
+				pass < 3 ? (uint32_t)(word)(particle->cluster_index ^ 0x8000) >> (8 * (pass - 1)) :
+				(uint32_t)(word)(particle->definition_index ^ 0x8000) >> (8 * (pass - 3));
 
 			counts[key & 0xFF]++;
 		}
@@ -183,7 +183,7 @@ static void rendered_particles_sort(
 			continue;
 		for (digit = 0; digit < 256; digit++)
 		{
-			long here = counts[digit];
+			int32_t here = counts[digit];
 
 			counts[digit] = total;
 			total += here;
@@ -191,9 +191,9 @@ static void rendered_particles_sort(
 		for (index = 0; index < count; index++)
 		{
 			struct rendered_particle_datum const *particle = &from[index];
-			unsigned long key = pass == 0 ? (unsigned long)(particle->attached_to_first_person_weapon != 0) :
-				pass < 3 ? (unsigned long)(word)(particle->cluster_index ^ 0x8000) >> (8 * (pass - 1)) :
-				(unsigned long)(word)(particle->definition_index ^ 0x8000) >> (8 * (pass - 3));
+			uint32_t key = pass == 0 ? (uint32_t)(particle->attached_to_first_person_weapon != 0) :
+				pass < 3 ? (uint32_t)(word)(particle->cluster_index ^ 0x8000) >> (8 * (pass - 1)) :
+				(uint32_t)(word)(particle->definition_index ^ 0x8000) >> (8 * (pass - 3));
 
 			to[counts[key & 0xFF]++] = *particle;
 		}
@@ -287,14 +287,14 @@ equals is not) */
 static short render_particles_run_key(
 	real particle_depth,
 	real const *depths,
-	long depth_count)
+	int32_t depth_count)
 {
-	long low = 0;
-	long high = depth_count;
+	int32_t low = 0;
+	int32_t high = depth_count;
 
 	while (low < high)
 	{
-		long middle = (low + high) / 2;
+		int32_t middle = (low + high) / 2;
 
 		if (depths[middle] < particle_depth)
 		{
@@ -324,7 +324,7 @@ its order, as the Xbox built it. counts holds one a depth, and one more. */
 static short render_particles_cut_run(
 	short const *keys,
 	short particle_count,
-	long depth_count,
+	int32_t depth_count,
 	short maximum_part_count,
 	short *counts,
 	short *order,
@@ -333,7 +333,7 @@ static short render_particles_cut_run(
 	short particle_index;
 	short part_count = 0;
 	short order_count = 0;
-	long key;
+	int32_t key;
 
 	for (key = 0; key <= depth_count; key++)
 	{
@@ -394,13 +394,13 @@ fewer, less this run built whole and the later runs built whole, and no
 more than the frame's cut_budget), each charged the most groups a part of
 it makes (part_group_bound); one, the run whole, when there is none */
 static short render_particles_maximum_part_count(
-	long free_group_count,
-	long free_vertex_buffer_count,
-	long part_group_bound,
-	long later_group_count,
-	long cut_budget)
+	int32_t free_group_count,
+	int32_t free_vertex_buffer_count,
+	int32_t part_group_bound,
+	int32_t later_group_count,
+	int32_t cut_budget)
 {
-	long room = MIN(free_group_count, free_vertex_buffer_count) - part_group_bound - later_group_count;
+	int32_t room = MIN(free_group_count, free_vertex_buffer_count) - part_group_bound - later_group_count;
 	short maximum_part_count = 1;
 
 	room = MIN(room, cut_budget);
@@ -415,17 +415,17 @@ static short render_particles_maximum_part_count(
 /* port: the most transparent groups, and dynamic vertex buffers, one part
 of a run of particles of this definition makes: one a bitmap its sprites
 are on, at most a build_sprites_begin call's (render_sprite.c) */
-static long render_particles_part_group_bound(
+static int32_t render_particles_part_group_bound(
 	struct particle_definition const *definition)
 {
-	long bound = 1;
+	int32_t bound = 1;
 
 	if (definition->bitmap.index != NONE)
 	{
 		struct bitmap_group const *bitmap_group = bitmap_group_get(definition->bitmap.index);
 
-		bound = PIN((long)bitmap_group->bitmaps.count, 1,
-			(long)NUMBEROF(((struct build_sprite_data *)0)->groups));
+		bound = PIN((int32_t)bitmap_group->bitmaps.count, 1,
+			(int32_t)NUMBEROF(((struct build_sprite_data *)0)->groups));
 	}
 
 	return bound;
@@ -661,7 +661,7 @@ void render_particles(
 	real_vector3d direction;
 	/* port: the loose particles in view (on no object, nor the first-person
 	weapon's), and one in how many of them tuning.particle_thinning draws */
-	long loose_particle_count = 0;
+	int32_t loose_particle_count = 0;
 	short thinning = 1;
 
 	rendered_particle_count = 0;
@@ -670,7 +670,7 @@ void render_particles(
 	if (render_particles_enabled)
 	{
 		short local_player_index = render.local_player_index;
-		long particle_index;
+		int32_t particle_index;
 
 		if (local_player_index == NONE ||
 			!local_player_is_first_person(local_player_index))
@@ -774,10 +774,10 @@ void render_particles(
 				that the effects after these (plasma, contrails, particle
 				systems) still have theirs. A part is charged the most groups it
 				can make (render_particles_part_group_bound). */
-				long depth_count = rasterizer_transparent_geometry_sort_depths(
+				int32_t depth_count = rasterizer_transparent_geometry_sort_depths(
 					render_particles_depths, NUMBEROF(render_particles_depths));
-				long whole_group_count = 0;
-				long cut_budget;
+				int32_t whole_group_count = 0;
+				int32_t cut_budget;
 
 				for (group_index = 0; group_index < group_count; group_index++)
 				{
@@ -795,7 +795,7 @@ void render_particles(
 						particle_definition_get(
 							rendered_particle->definition_index);
 					short particle_count = group_particle_counts[group_index];
-					long part_group_bound = render_particles_part_group_bound(definition);
+					int32_t part_group_bound = render_particles_part_group_bound(definition);
 					short part_count;
 					short part_index;
 					short run_index;
@@ -887,7 +887,7 @@ void render_particles(
 									real fade;
 									real scale;
 									real remaining_life;
-									unsigned long flags;
+									uint32_t flags;
 									word particle_flags;
 
 									fade = 1.0f;

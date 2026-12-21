@@ -50,10 +50,10 @@ static int searched;
 static int found_local;
 static char found[ARK_FILES_PATH_SIZE];
 
-static unsigned long read_le32(const unsigned char *bytes)
+static uint32_t read_le32(const unsigned char *bytes)
 {
-	return (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) | ((unsigned long)bytes[2] << 16) |
-		((unsigned long)bytes[3] << 24);
+	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
 }
 
 static int holds_ark(const char *folder)
@@ -79,10 +79,10 @@ static int holds_ark(const char *folder)
 	return result;
 }
 
-static unsigned long read_be32(const unsigned char *bytes)
+static uint32_t read_be32(const unsigned char *bytes)
 {
-	return ((unsigned long)bytes[0] << 24) | ((unsigned long)bytes[1] << 16) | ((unsigned long)bytes[2] << 8) |
-		(unsigned long)bytes[3];
+	return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) |
+		(uint32_t)bytes[3];
 }
 
 /* Halo 3's own levels by their files' names, its campaign's and its
@@ -255,7 +255,7 @@ static void halo3_search(void)
 			"MCC's install");
 }
 
-int ark_files_halo3_folder(char *path, unsigned long size)
+int ark_files_halo3_folder(char *path, uint32_t size)
 {
 	if (!halo3_searched)
 		halo3_search();
@@ -273,7 +273,7 @@ int ark_files_halo3_local(void)
 	return halo3_found_local;
 }
 
-int ark_files_folder(char *path, unsigned long size)
+int ark_files_folder(char *path, uint32_t size)
 {
 	if (!searched)
 		search();
@@ -293,7 +293,7 @@ int ark_files_local(void)
 
 #else
 
-int ark_files_folder(char *path, unsigned long size)
+int ark_files_folder(char *path, uint32_t size)
 {
 	(void)path;
 	(void)size;
@@ -305,7 +305,7 @@ int ark_files_local(void)
 	return 0;
 }
 
-int ark_files_halo3_folder(char *path, unsigned long size)
+int ark_files_halo3_folder(char *path, uint32_t size)
 {
 	(void)path;
 	(void)size;

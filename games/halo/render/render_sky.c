@@ -190,7 +190,7 @@ void render_sky(
 			{
 				/* port: no more animations than render_sky_globals holds (a
 				map's count) */
-				short animation_count = (short)MIN(sky->animations.count, (long)NUMBEROF(render_sky_globals));
+				short animation_count = (short)MIN(sky->animations.count, (int32_t)NUMBEROF(render_sky_globals));
 
 				animation_graph = animation_graph_definition_get(sky->animation_graph.index);
 				if (sky->animations.count>animation_count)
@@ -249,7 +249,7 @@ void render_sky(
 		draw_model:
 #endif
 			/* port: no more than region_scales holds (a map's count) */
-			if (sky->render_model_regions.count>(long)NUMBEROF(region_scales))
+			if (sky->render_model_regions.count>(int32_t)NUMBEROF(region_scales))
 			{
 				render_sky_data_error("shader functions");
 			}
@@ -341,7 +341,7 @@ void render_sky(
 			view_matrix.position.z = render.camera.position.z * 0.9990234375f;
 			{
 				/* port: no more nodes than node_matrices holds (a map's count) */
-				long node_count = MIN(model->nodes.count, MAXIMUM_NODES_PER_ANIMATION);
+				int32_t node_count = MIN(model->nodes.count, MAXIMUM_NODES_PER_ANIMATION);
 
 				view_matrix.scale = 1.f / 1024.f;
 				for (i = 0; i < node_count; i++)

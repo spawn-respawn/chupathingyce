@@ -152,7 +152,7 @@ typedef char verify_playlist_profile_data_size[
 
 struct playlist_profile_write_request
 {
-	long playlist_profile_index;
+	int32_t playlist_profile_index;
 	struct game_variant variant;
 };
 
@@ -190,15 +190,15 @@ typedef char verify_playlist_profile_globals_size[
 static void playlist_profile_create_default_profiles_on_disk(
 	void);
 static boolean playlist_profile_read(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant);
-static unsigned long __stdcall playlist_profile_write_thread_proc(
+static uint32_t __stdcall playlist_profile_write_thread_proc(
 	void *input);
 static void playlist_profile_write(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant);
 static boolean playlist_profile_read_block(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	byte *block);
 static boolean playlist_profile_options_from_block(
 	byte const *block,
@@ -259,7 +259,7 @@ struct playlist_profile_port_default
 	wchar_t const *name;
 	/* (the game modes layer's built-ins: game_mode_builtin's index, whose
 	PC options and further options the file holds; NONE for the others) */
-	long mode_builtin;
+	int32_t mode_builtin;
 };
 
 static struct playlist_profile_port_default const playlist_profile_port_defaults_list[] =
@@ -298,7 +298,7 @@ static struct playlist_profile_port_default const playlist_profile_shadowrun_def
 (ui\\default_multiplayer_game_setting_names): Halo's 26, after the Shadowrun
 prototype's own first in Shadowrun mode (its executable's list, 0x174A40,
 has 27: ShadowRun, then Halo's) */
-static long playlist_profile_map_default_count(
+static int32_t playlist_profile_map_default_count(
 	void)
 {
 	return NUMBER_OF_DEFAULT_PLAYLIST_PROFILES + (shadowrun_mode_active() ? 1 : 0);
@@ -306,11 +306,11 @@ static long playlist_profile_map_default_count(
 
 /* port: the port's own built-ins after them (in Shadowrun mode its own
 one, Assault: Bomb's slot is its game type's) */
-static long playlist_profile_port_default_count(
+static int32_t playlist_profile_port_default_count(
 	void)
 {
 #ifdef HALO_GAME_BROWSER
-	return shadowrun_mode_active() ? (long)NUMBEROF(playlist_profile_shadowrun_defaults) : NUMBER_OF_PORT_DEFAULT_PLAYLIST_PROFILES;
+	return shadowrun_mode_active() ? (int32_t)NUMBEROF(playlist_profile_shadowrun_defaults) : NUMBER_OF_PORT_DEFAULT_PLAYLIST_PROFILES;
 #else
 	return shadowrun_mode_active() ? 0 : NUMBER_OF_PORT_DEFAULT_PLAYLIST_PROFILES;
 #endif
@@ -318,7 +318,7 @@ static long playlist_profile_port_default_count(
 
 /* port: the map's default profile_index, built */
 static struct game_variant *playlist_profile_map_default_build(
-	long profile_index,
+	int32_t profile_index,
 	struct game_variant *variant)
 {
 	if (shadowrun_mode_active())
@@ -334,7 +334,7 @@ static struct game_variant *playlist_profile_map_default_build(
 port's own (NULL for none) */
 wchar_t const *playlist_profile_default_name(
 	short profile_index,
-	long string_list_index)
+	int32_t string_list_index)
 {
 #ifdef HALO_GAME_BROWSER
 	if (profile_index >= playlist_profile_map_default_count() &&
@@ -390,7 +390,7 @@ void playlist_profiles_dispose(
 }
 
 void playlist_profile_delete(
-	long playlist_profile_index)
+	int32_t playlist_profile_index)
 {
 #ifdef HALO_GAME_BROWSER
 	/* port: its game type file goes with it (gametype_files.c) */
@@ -402,7 +402,7 @@ void playlist_profile_delete(
 	{
 		error(
 			_error_silent,
-			"playlist_profile_delete() failed (profile index= #0x%lX)",
+			"playlist_profile_delete() failed (profile index= #0x%X)",
 			playlist_profile_index);
 	}
 
@@ -418,7 +418,7 @@ word playlist_profile_number_of_default_profiles_on_disk(
 void playlist_profiles_enumerate_available_to_local_player_index(
 	short local_player_index,
 	word *number_of_profiles,
-	long *playlist_profile_indices)
+	int32_t *playlist_profile_indices)
 {
 	if (playlist_profile_default_data.first_time == TRUE)
 	{
@@ -436,13 +436,13 @@ void playlist_profiles_enumerate_available_to_local_player_index(
 	return;
 }
 
-long playlist_profile_new(
+int32_t playlist_profile_new(
 	short local_player_index,
 	wchar_t *name)
 {
 	struct game_variant temporary;
 	struct file_reference file;
-	long playlist_profile_index = create_enumerated_saved_game_file(
+	int32_t playlist_profile_index = create_enumerated_saved_game_file(
 		_saved_game_file_type_game_variant,
 		local_player_index,
 		name);
@@ -571,7 +571,7 @@ boolean playlist_profile_get_from_path(
 }
 
 boolean playlist_profile_get_display_name(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	wchar_t *display_name)
 {
 	wchar_t *name = saved_game_file_get_display_name(playlist_profile_index);
@@ -588,7 +588,7 @@ boolean playlist_profile_get_display_name(
 }
 
 boolean playlist_profile_get(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant)
 {
 	boolean success = FALSE;
@@ -611,7 +611,7 @@ boolean playlist_profile_get(
 }
 
 void playlist_profile_save(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant)
 {
 	struct game_variant_options options;
@@ -631,7 +631,7 @@ void playlist_profile_save(
 /* port: a gametype's PC options: the file's, else the defaults of its
 variant (game_variant_options_default) */
 boolean playlist_profile_get_options(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant_options *options)
 {
 	byte block[SAVED_GAME_FILE_BLOCK_SIZE];
@@ -651,7 +651,7 @@ boolean playlist_profile_get_options(
 /* port: a gametype's further options (the game modes layer's, docs/modes.md):
 the file's (a version 2 block), else the defaults (none) */
 boolean playlist_profile_get_mode_options(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	byte *modes)
 {
 	byte block[SAVED_GAME_FILE_BLOCK_SIZE];
@@ -671,7 +671,7 @@ boolean playlist_profile_get_mode_options(
 /* port: a gametype saved with its PC options (its further options the
 defaults: playlist_profile_save_with_modes keeps them) */
 void playlist_profile_save_with_options(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant,
 	struct game_variant_options const *options)
 {
@@ -681,7 +681,7 @@ void playlist_profile_save_with_options(
 /* port: a gametype saved with its PC options and further options (NULL:
 the defaults) */
 void playlist_profile_save_with_modes(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant,
 	struct game_variant_options const *options,
 	byte const *modes)
@@ -757,13 +757,13 @@ static void playlist_profile_create_default_profiles_on_disk(
 	struct game_variant variant;
 	struct file_reference file;
 	char path[MAXIMUM_FILENAME_LENGTH+1];
-	long string_list_index = tag_loaded(
+	int32_t string_list_index = tag_loaded(
 		UNICODE_STRING_LIST_TAG,
 		"ui\\default_multiplayer_game_setting_names");
 
 	if (string_list_index != NONE)
 	{
-		long profile_index;
+		int32_t profile_index;
 
 		for (profile_index = 0;
 			profile_index < playlist_profile_map_default_count() + playlist_profile_port_default_count();
@@ -869,7 +869,7 @@ static void playlist_profile_create_default_profiles_on_disk(
 }
 
 static boolean playlist_profile_read(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant)
 {
 	byte block[SAVED_GAME_FILE_BLOCK_SIZE];
@@ -987,7 +987,7 @@ static boolean playlist_profile_read(
 	return success;
 }
 
-static unsigned long __stdcall playlist_profile_write_thread_proc(
+static uint32_t __stdcall playlist_profile_write_thread_proc(
 	void *input)
 {
 	struct playlist_profile_write_request *request = input;
@@ -1005,7 +1005,7 @@ static unsigned long __stdcall playlist_profile_write_thread_proc(
 
 	if (saved_game_files_take_mutex())
 	{
-		long playlist_profile_index = request->playlist_profile_index;
+		int32_t playlist_profile_index = request->playlist_profile_index;
 		boolean failed = FALSE;
 		struct game_variant *variant = &request->variant;
 
@@ -1073,7 +1073,7 @@ static unsigned long __stdcall playlist_profile_write_thread_proc(
 }
 
 static void playlist_profile_write(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	struct game_variant *variant)
 {
 	match_assert(
@@ -1110,7 +1110,7 @@ static void playlist_profile_write(
 
 /* port: a gametype file's block, read whole */
 static boolean playlist_profile_read_block(
-	long playlist_profile_index,
+	int32_t playlist_profile_index,
 	byte *block)
 {
 	struct file_reference file;
@@ -1138,7 +1138,7 @@ static boolean playlist_profile_read_block(
 
 struct playlist_profile_options_header
 {
-	unsigned long magic;
+	uint32_t magic;
 	word version;
 	word size;
 };
@@ -1150,7 +1150,7 @@ static boolean playlist_profile_options_from_block(
 {
 	struct playlist_profile_options_header header;
 	byte const *data = block + PLAYLIST_PROFILE_OPTIONS_OFFSET;
-	unsigned long size;
+	uint32_t size;
 	XCALCSIG_SIGNATURE checksum;
 
 	csmemcpy(&header, data, sizeof(header));
@@ -1198,7 +1198,7 @@ static void playlist_profile_options_to_block(
 	struct playlist_profile_options_header header;
 	byte *data = block + PLAYLIST_PROFILE_OPTIONS_OFFSET;
 	byte defaults[PLAYLIST_PROFILE_MODE_OPTIONS_SIZE];
-	unsigned long size;
+	uint32_t size;
 
 	/* (version 1, the PC options alone, when the further options are the
 	defaults: builds before the modes read only that, and would lose the PC

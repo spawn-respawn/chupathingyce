@@ -174,8 +174,8 @@ struct recorded_unit_control
 	short version3_field;
 	short unused_field10;
 	real_vector2d vector2d_field12;
-	long long_field20;
-	long version1_field;
+	int32_t long_field20;
+	int32_t version1_field;
 	real_vector3d vector3d_field28;
 	real_vector3d vector3d_field40;
 	real_vector3d vector3d_field52;
@@ -213,7 +213,7 @@ void recorded_animation_initialize_unit_control(
 	struct recorded_unit_control *unit_control,
 	byte **stream,
 	byte unit_control_data_version);
-long recorded_animation_unit_control_size(
+int32_t recorded_animation_unit_control_size(
 	byte unit_control_data_version);
 static boolean recorded_animation_stream_damaged_v1(
 	void);
@@ -397,7 +397,7 @@ boolean recorded_animation_initialize_event_stream_v1(
 	byte unit_control_data_version,
 	byte const *playback_stream_end)
 {
-	long unit_control_size = recorded_animation_unit_control_size(unit_control_data_version);
+	int32_t unit_control_size = recorded_animation_unit_control_size(unit_control_data_version);
 
 	if (unit_control_size == NONE ||
 		playback_stream_end - *playback_stream < unit_control_size)
@@ -417,7 +417,7 @@ boolean recorded_animation_initialize_event_stream_v1(
 boolean recorded_animation_apply_event_stream_v1(
 	struct animation_playback_controller *animation_state,
 	struct recorded_unit_control *control,
-	long *ticks,
+	int32_t *ticks,
 	byte const **playback_stream,
 	byte const *playback_stream_end)
 {
@@ -430,7 +430,7 @@ boolean recorded_animation_apply_event_stream_v1(
 	match_assert("c:\\halo\\SOURCE\\cutscene\\recorded_animation_playback_v1.c", 0xA5, *playback_stream);
 
 	/* port: an event header inside the stream */
-	if (playback_stream_end - *playback_stream < (long)sizeof(*anim_event_v1))
+	if (playback_stream_end - *playback_stream < (int32_t)sizeof(*anim_event_v1))
 		return recorded_animation_stream_damaged_v1();
 
 	anim_event_v1 = (struct recorded_animation_event_v1 const *)*playback_stream;
@@ -442,7 +442,7 @@ boolean recorded_animation_apply_event_stream_v1(
 		/* port: an event the table has, all inside the stream, and the
 		next event's header too */
 		if (!VALID_INDEX(anim_event_v1->type, (short)NUMBEROF(apply_funcs)) ||
-			playback_stream_end - *playback_stream < event_sizes_v1[anim_event_v1->type] + (long)sizeof(*anim_event_v1))
+			playback_stream_end - *playback_stream < event_sizes_v1[anim_event_v1->type] + (int32_t)sizeof(*anim_event_v1))
 		{
 			return recorded_animation_stream_damaged_v1();
 		}
@@ -472,7 +472,7 @@ boolean recorded_animation_apply_event_stream_v1(
 
 void byte_swap_recording_stream_v1(
 	void *stream,
-	long stream_size,
+	int32_t stream_size,
 	byte unit_control_data_version)
 {
 	return;

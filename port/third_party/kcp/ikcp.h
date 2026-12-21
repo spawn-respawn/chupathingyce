@@ -12,6 +12,7 @@
 #ifndef _IKCP_H_
 #define _IKCP_H_
 
+#include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -29,8 +30,8 @@
 	typedef int ISTDINT32;
 #elif defined(_WIN32) || defined(WIN32) || defined(__i386__) || \
 	defined(__i386) || defined(_M_X86)
-	typedef unsigned long ISTDUINT32;
-	typedef long ISTDINT32;
+	typedef uint32_t ISTDUINT32;
+	typedef int32_t ISTDINT32;
 #elif defined(__MACOS__)
 	typedef UInt32 ISTDUINT32;
 	typedef SInt32 ISTDINT32;
@@ -50,8 +51,8 @@
 	typedef uint32_t ISTDUINT32;
 	typedef int32_t ISTDINT32;
 #else 
-	typedef unsigned long ISTDUINT32; 
-	typedef long ISTDINT32;
+	typedef uint32_t ISTDUINT32;
+	typedef int32_t ISTDINT32;
 #endif
 #endif
 
@@ -406,7 +407,7 @@ void ikcp_update(ikcpcb *kcp, IUINT32 current);
 IUINT32 ikcp_check(const ikcpcb *kcp, IUINT32 current);
 
 // when you receive a low-level packet (e.g., UDP packet), call this
-int ikcp_input(ikcpcb *kcp, const char *data, long size);
+int ikcp_input(ikcpcb *kcp, const char *data, int32_t size);
 
 // flush pending data
 void ikcp_flush(ikcpcb *kcp);

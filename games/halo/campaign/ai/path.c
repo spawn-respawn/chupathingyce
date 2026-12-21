@@ -186,7 +186,7 @@ enum
 
 struct path_edge
 {
-	long adjacent_surface_index;
+	int32_t adjacent_surface_index;
 	byte adjacent_pathfinding_surface;
 	byte pad05[3];
 	real_point3d base_point;
@@ -249,17 +249,17 @@ static void path_heap_insert(
 	short quantized_cost_estimate);
 static boolean surface_is_broken(
 	struct structure_bsp const *structure,
-	long surface_index);
+	int32_t surface_index);
 static boolean path_state_begin(
 	struct path_state *state);
 static real closest_available_point_on_surface(
 	struct structure_bsp const *structure,
-	long surface_index,
+	int32_t surface_index,
 	real_point3d const *point,
 	real_point3d *closest_point);
 static short build_path_edges_for_surface(
 	struct structure_bsp const *structure,
-	long surface_index,
+	int32_t surface_index,
 	struct path_edge *edges);
 static boolean path_state_traverse(
 	struct path_state *state);
@@ -296,7 +296,7 @@ void path_input_new(
 	struct path_input *input,
 	real pathfinding_radius,
 	boolean ignore_broken_surfaces,
-	long ignore_source_object_index)
+	int32_t ignore_source_object_index)
 {
 	csmemset(input, 0, sizeof(*input));
 	input->pathfinding_radius = pathfinding_radius;
@@ -308,7 +308,7 @@ void path_input_new(
 
 void path_input_set_target_object(
 	struct path_input *input,
-	long target_object_index)
+	int32_t target_object_index)
 {
 	input->ignore_target_object_index = target_object_index;
 	return;
@@ -317,7 +317,7 @@ void path_input_set_target_object(
 void path_input_set_start(
 	struct path_input *input,
 	const real_point3d *start_point,
-	long start_surface_index)
+	int32_t start_surface_index)
 {
 	input->start_valid = TRUE;
 	input->start_point = *start_point;
@@ -329,7 +329,7 @@ void path_input_set_attractor(
 	struct path_input *input,
 	real_point3d const *attractor_point,
 	real attractor_radius,
-	long attractor_object_index,
+	int32_t attractor_object_index,
 	real attractor_weight)
 {
 	input->attractor_valid = TRUE;
@@ -365,7 +365,7 @@ void path_state_new(
 void path_state_destination(
 	struct path_state *state,
 	real_point3d const *destination_point,
-	long destination_surface_index,
+	int32_t destination_surface_index,
 	real destination_accept_radius)
 {
 	state->destination_valid = TRUE;
@@ -636,7 +636,7 @@ static void path_heap_insert(
 
 static boolean surface_is_broken(
 	struct structure_bsp const *structure,
-	long surface_index)
+	int32_t surface_index)
 {
 	struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(
 		&structure->collision_bsp,
@@ -651,8 +651,8 @@ static boolean surface_is_broken(
 	broken = FALSE;
 	if (TEST_FLAG(surface->flags, _collision_surface_breakable_bit))
 	{
-		long const *breakable_surface_flags =
-			(long const *)breakable_surface_flags_get();
+		int32_t const *breakable_surface_flags =
+			(int32_t const *)breakable_surface_flags_get();
 
 		broken = !BIT_VECTOR_TEST_FLAG(
 			breakable_surface_flags,
@@ -680,7 +680,7 @@ struct path_node *path_get_node(
 
 short path_node_from_hash_table(
 	struct path_state *state,
-	long surface_index)
+	int32_t surface_index)
 {
 	short node_index;
 	short slot;
@@ -779,7 +779,7 @@ boolean path_3d_build_path(
 boolean path_state_approach_point(
 	struct path_state *state,
 	real_point2d const *end_point,
-	long end_surface_index,
+	int32_t end_surface_index,
 	boolean *straight_line_reference,
 	real_point3d *approach_point_reference)
 {
@@ -887,7 +887,7 @@ boolean path_state_build_path(
 
 		if (node_index != NONE)
 		{
-			long depth_plus_one = node->depth + 1;
+			int32_t depth_plus_one = node->depth + 1;
 			boolean path_build_success;
 
 			smoothed_step_count = 0;
@@ -1077,7 +1077,7 @@ static boolean path_state_begin(
 			0,
 			struct collision_bsp);
 		real distance_to_destination;
-		long quantized_cost_estimate;
+		int32_t quantized_cost_estimate;
 
 		match_assert(
 			"c:\\halo\\SOURCE\\ai\\path.c",
@@ -1092,7 +1092,7 @@ static boolean path_state_begin(
 				&destination->point);
 
 			distance_to_destination = square_root(distance_squared);
-			quantized_cost_estimate = (long)(distance_to_destination / PATH_COST_ESTIMATE_GRANULARITY);
+			quantized_cost_estimate = (int32_t)(distance_to_destination / PATH_COST_ESTIMATE_GRANULARITY);
 			if (quantized_cost_estimate >= SHORT_MAX)
 			{
 				error(
@@ -1174,7 +1174,7 @@ static boolean path_state_begin(
 
 static real closest_available_point_on_surface(
 	struct structure_bsp const *structure,
-	long surface_index,
+	int32_t surface_index,
 	real_point3d const *point,
 	real_point3d *closest_point)
 {
@@ -1204,7 +1204,7 @@ static real closest_available_point_on_surface(
 
 static short build_path_edges_for_surface(
 	struct structure_bsp const *structure,
-	long surface_index,
+	int32_t surface_index,
 	struct path_edge *edges)
 {
 	byte const *pathfinding_surfaces = xbox_pointer(structure->pathfinding_surfaces.address);
@@ -1214,7 +1214,7 @@ static short build_path_edges_for_surface(
 		struct collision_bsp);
 	short edge_count = 0;
 	struct collision_surface const *surface;
-	long edge_index;
+	int32_t edge_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\ai\\path.c",
@@ -1260,7 +1260,7 @@ static short build_path_edges_for_surface(
 			if (!reported)
 			{
 				reported = TRUE;
-				error(_error_silent, "collision edge #%ld's vertices are not the bsp's", edge_index);
+				error(_error_silent, "collision edge #%d's vertices are not the bsp's", edge_index);
 			}
 			break;
 		}
@@ -1391,7 +1391,7 @@ real path_attractor_weight(
 boolean path_state_estimated_distance(
 	struct path_state *state,
 	real_point3d const *end_point,
-	long end_surface_index,
+	int32_t end_surface_index,
 	real *distance_reference,
 	real *closest_approach_to_attractor_reference,
 	real_vector3d *estimated_direction_reference)
@@ -1555,7 +1555,7 @@ static boolean path_state_traverse(
 		{
 			struct path_edge const *edge = &edges[edge_index];
 			boolean passable = TRUE;
-			long adjacent_surface_index = edge->adjacent_surface_index;
+			int32_t adjacent_surface_index = edge->adjacent_surface_index;
 			real_point3d entry_point;
 			real linear_distance;
 			real path_distance_from_origin;
@@ -1564,7 +1564,7 @@ static boolean path_state_traverse(
 			real cumulative_cost;
 			real total_cost_estimate;
 			real distance_to_destination;
-			long quantized_cost_estimate;
+			int32_t quantized_cost_estimate;
 			short new_node_index = NONE;
 			struct path_node *new_node;
 			struct path_node previous_node_values;
@@ -1641,7 +1641,7 @@ static boolean path_state_traverse(
 				0x3ED,
 				total_cost_estimate - cheapest_node->total_cost_estimate >= -PATH_COST_ESTIMATE_GRANULARITY);
 			quantized_cost_estimate =
-				(long)(total_cost_estimate / PATH_COST_ESTIMATE_GRANULARITY);
+				(int32_t)(total_cost_estimate / PATH_COST_ESTIMATE_GRANULARITY);
 			if (quantized_cost_estimate >= SHORT_MAX)
 			{
 				if (!reported_cost_overflow)

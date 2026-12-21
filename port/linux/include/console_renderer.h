@@ -32,6 +32,7 @@ What the device side gives the console:
 
 #ifndef __CONSOLE_RENDERER_H
 #define __CONSOLE_RENDERER_H
+#include <stdint.h>
 
 /* ---------- start-up */
 
@@ -59,12 +60,12 @@ struct console_texture;
 
 /* a texture of this kind, format and size with `levels` mip levels; NULL if
 there is no memory for it */
-struct console_texture *console_texture_create(int kind, int format, unsigned long width, unsigned long height,
-	unsigned long depth, unsigned long levels);
+struct console_texture *console_texture_create(int kind, int format, uint32_t width, uint32_t height,
+	uint32_t depth, uint32_t levels);
 /* a level of a face (0 but for cube maps): rows of texels (ARGB words in
 the processor's order) or of DXT blocks, packed, slices one after another
 for a volume */
-void console_texture_level(struct console_texture *texture, unsigned long face, unsigned long level, const void *data);
+void console_texture_level(struct console_texture *texture, uint32_t face, uint32_t level, const void *data);
 /* freed once the GPU is done with it */
 void console_texture_delete(struct console_texture *texture);
 
@@ -73,7 +74,7 @@ void console_texture_delete(struct console_texture *texture);
 struct console_target;
 
 /* a color (depth 0) or depth and stencil target of this many pixels */
-struct console_target *console_target_create(unsigned long width, unsigned long height, int depth);
+struct console_target *console_target_create(uint32_t width, uint32_t height, int depth);
 /* a color target's pixels as a texture to sample, copied out of the tile
 memory first if it has been drawn into since */
 struct console_texture *console_target_texture(struct console_target *target);
@@ -122,7 +123,7 @@ enum
 
 /* vectors of four floats from `first` of a uniform (its registers in
 order) */
-void console_uniform_set(int uniform, unsigned long first, const float *vectors, unsigned long count);
+void console_uniform_set(int uniform, uint32_t first, const float *vectors, uint32_t count);
 
 /* ---------- state */
 
@@ -172,11 +173,11 @@ struct console_state
 	unsigned char color_write;
 	unsigned char wireframe;
 	/* ARGB */
-	unsigned long blend_color;
+	uint32_t blend_color;
 	/* in the depth buffer's units of 2^-24, and per unit of slope */
 	float depth_bias, slope_bias;
 	/* in the targets' pixels, and the depth range */
-	unsigned long viewport[4];
+	uint32_t viewport[4];
 	float depth_near, depth_far;
 };
 
@@ -199,9 +200,9 @@ struct console_sampler
 	unsigned char magnify, minify, mip;
 	unsigned char anisotropy;
 	/* ARGB */
-	unsigned long border;
+	uint32_t border;
 	float lod_bias;
-	unsigned long top_level;
+	uint32_t top_level;
 };
 
 /* ---------- draws */
@@ -243,8 +244,8 @@ struct console_stream
 	stride; little_endian for the map's own vertices, as its cache file has
 	them, else the processor's order */
 	const void *data;
-	unsigned long size;
-	unsigned long stride;
+	uint32_t size;
+	uint32_t stride;
 	unsigned char little_endian;
 };
 
@@ -259,13 +260,13 @@ struct console_draw
 	struct console_shader *vertex_shader, *pixel_shader;
 	const struct console_state *state;
 	const struct console_sampler *samplers;
-	unsigned long sampler_count;
+	uint32_t sampler_count;
 	/* the streams and the registers they feed; the vertex shader's other
 	registers hold constant values (for every vertex) */
 	const struct console_stream *streams;
-	unsigned long stream_count;
+	uint32_t stream_count;
 	const struct console_element *elements;
-	unsigned long element_count;
+	uint32_t element_count;
 	const float (*constant_values)[4];
 	unsigned short constant_registers;
 	/* the stable identity of the elements' layout (the same value, the same
@@ -275,12 +276,12 @@ struct console_draw
 	int primitive;
 	/* vertices from 0 (from each stream's data), or indices into them: 16
 	bits, the processor's order */
-	unsigned long vertex_count;
+	uint32_t vertex_count;
 	/* the lowest vertex the draw reads (its smallest index; 0 for a draw
 	without indices) */
-	unsigned long vertex_first;
+	uint32_t vertex_first;
 	const unsigned short *indices;
-	unsigned long index_count;
+	uint32_t index_count;
 	/* the indices are the game's to keep while the GPU reads them (in the
 	Xbox window, not rewritten): read where they are */
 	unsigned char indices_resident;
@@ -295,18 +296,18 @@ cleared: flags 1 color, 2 depth, 4 stencil. With color, the channels to
 clear are named as the Xbox names them (0x10 red, 0x20 green, 0x40 blue,
 0x80 alpha: D3DCLEAR_TARGET_R to _A); none named is all four. A renderer
 that cannot clear some channels alone clears all of them */
-void console_clear(unsigned long flags, const unsigned long *rectangles, unsigned long rectangle_count,
-	unsigned long color, float depth, unsigned long stencil);
+void console_clear(uint32_t flags, const uint32_t *rectangles, uint32_t rectangle_count,
+	uint32_t color, float depth, uint32_t stencil);
 
 /* ---------- visibility tests (lens flares, The Library's lights) */
 
 /* a test's draws begin, and end with the slot its count goes to; counts
 come a frame or more later and are never waited for */
 void console_query_begin(void);
-void console_query_end(unsigned long slot);
+void console_query_end(uint32_t slot);
 /* nonzero, with its count of samples, once the slot's latest finished test
 is known (each count is given once); zero, leaving *samples, otherwise */
-int console_query_result(unsigned long slot, unsigned long *samples);
+int console_query_result(uint32_t slot, uint32_t *samples);
 
 /* ---------- the frame */
 
@@ -316,10 +317,10 @@ void console_present(struct console_target *picture);
 /* size bytes (a multiple of 4) copied for this frame's draws, from data,
 or left for the caller to fill when data is NULL: memory the GPU reads,
 valid until the frame two on. NULL if the frame's space is used up */
-void *console_frame_copy(const void *data, unsigned long size);
+void *console_frame_copy(const void *data, uint32_t size);
 
 /* the CPU's writes to [data, data + size) made visible to the GPU (written
 back from its cache), for memory the GPU reads in place */
-void console_memory_written(const void *data, unsigned long size);
+void console_memory_written(const void *data, uint32_t size);
 
 #endif

@@ -21,20 +21,20 @@
 #endif
 
 struct mcc_network_inventory {
-    long unit;
+    int32_t unit;
     byte counts[2];
     byte reserved[2];
 };
 typedef char mcc_network_inventory_size[sizeof(struct mcc_network_inventory) == 8 ? 1 : -1];
 struct mcc_network_history {
-    long unit;
+    int32_t unit;
     byte counts[2];
-    long changed[2];
-    long sent;
+    int32_t changed[2];
+    int32_t sent;
 };
 static struct mcc_network_history mcc_network_sent[MAXIMUM_TRACKED_OBJECTS];
 static struct mcc_network_history mcc_network_own[MAXIMUM_TRACKED_OBJECTS];
-static long mcc_network_last_tick = NONE;
+static int32_t mcc_network_last_tick = NONE;
 #ifdef HALO_GAME_BROWSER
 /* (where a client's Delta Peer hands its host's grenade counts, below) */
 static const struct delta_peer_grenades_client mcc_network_grenades_client;
@@ -42,7 +42,7 @@ static const struct delta_peer_grenades_client mcc_network_grenades_client;
 
 void mcc_network_new_game(void)
 {
-    long slot;
+    int32_t slot;
 #ifdef HALO_GAME_BROWSER
     delta_peer_game_set_grenades_client(&mcc_network_grenades_client);
 #endif
@@ -57,7 +57,7 @@ void mcc_network_new_game(void)
     }
 }
 
-static void mcc_network_observe_clock(long now)
+static void mcc_network_observe_clock(int32_t now)
 {
     /* Checkpoint restores rewind simulation time but not these private caches. */
     if (mcc_network_last_tick != NONE && now < mcc_network_last_tick)
@@ -68,7 +68,7 @@ static void mcc_network_observe_clock(long now)
 word mcc_network_inventory_entry_size(void) { return sizeof(struct mcc_network_inventory); }
 word mcc_network_campaign_entry_size(void) { return MCC_CAMPAIGN_SNAPSHOT_BYTES; }
 
-static void mcc_network_campaign_tick(long now)
+static void mcc_network_campaign_tick(int32_t now)
 {
     /* port: (mcc_network_messages.h) */
     if (!network_distributed_mcc_session()) return;
@@ -92,10 +92,10 @@ void mcc_network_handle_campaign(void const *entries, short count)
 
 /* the next unit whose third and fourth counts are due to the clients (changed,
  * or not said for a second), from the iterator on: FALSE when none is left */
-static boolean mcc_network_next_due(struct object_iterator *iterator, long now, byte counts[2])
+static boolean mcc_network_next_due(struct object_iterator *iterator, int32_t now, byte counts[2])
 {
     while (object_iterator_next(iterator)) {
-        long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator->index);
+        int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator->index);
         struct mcc_network_history *previous;
         if (slot < 0 || slot >= MAXIMUM_TRACKED_OBJECTS || !distributed_object_index_valid(iterator->index)) continue;
         counts[0] = (byte)mcc_grenades_get(iterator->index, 2);
@@ -115,7 +115,7 @@ static boolean mcc_network_next_due(struct object_iterator *iterator, long now, 
  * that agreed to grenade_counts (docs/delta/peer.md, Grenade counts). A machine
  * without it (OpenCE's, an older build) is sent nothing, and the game's own
  * messages are unchanged */
-static void mcc_network_host_delta_grenades(long now)
+static void mcc_network_host_delta_grenades(int32_t now)
 {
     static struct delta_wire_grenade_counts message;
     struct object_iterator iterator;
@@ -145,7 +145,7 @@ void mcc_network_host_tick(void)
     } message;
     struct object_iterator iterator;
     short count = 0;
-    long now = game_time_get();
+    int32_t now = game_time_get();
     short limit = MIN(64, DATAGRAM_ENTRIES(struct mcc_network_inventory));
     byte counts[2];
     /* port: (mcc_network_messages.h) */
@@ -180,9 +180,9 @@ void mcc_network_host_tick(void)
         (word)(sizeof(message.header) + count * sizeof(message.entries[0])), _distributed_to_clients);
 }
 
-static struct mcc_network_history *mcc_network_note_own(long unit_index, boolean compare)
+static struct mcc_network_history *mcc_network_note_own(int32_t unit_index, boolean compare)
 {
-    long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index);
+    int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index);
     struct mcc_network_history *own;
     short type;
     if (slot < 0 || slot >= MAXIMUM_TRACKED_OBJECTS) return NULL;
@@ -205,9 +205,9 @@ void mcc_network_client_tick(void)
     if (!mcc_grenades_active() || game_connection() != _game_connection_network_client) return;
     mcc_network_observe_clock(game_time_get());
     for (local = 0; local < MAXIMUM_LOCAL_PLAYERS; ++local) {
-        long player_index = local_player_get_player_index(local);
+        int32_t player_index = local_player_get_player_index(local);
         struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-        long unit = distributed_living_unit(player);
+        int32_t unit = distributed_living_unit(player);
         if (unit != NONE) mcc_network_note_own(unit, TRUE);
     }
 }
@@ -215,7 +215,7 @@ void mcc_network_client_tick(void)
 /* a unit's third and fourth counts as the host has them: taken, but for the
  * local player's own unit right after it threw one (its own count, lower,
  * stands until the host's could have heard of the throw) */
-static void mcc_network_take_counts(long unit_index, byte const counts[2])
+static void mcc_network_take_counts(int32_t unit_index, byte const counts[2])
 {
     struct unit_datum *unit;
     struct mcc_network_history *own = NULL;
@@ -233,7 +233,7 @@ static void mcc_network_take_counts(long unit_index, byte const counts[2])
     for (type = 0; type < 2; ++type) {
         short current = mcc_grenades_get(unit_index, (short)(type + 2));
         if (!own || counts[type] < current || own->changed[type] == NONE ||
-            game_time_get() - own->changed[type] > (long)ceil(round_trip) + 5)
+            game_time_get() - own->changed[type] > (int32_t)ceil(round_trip) + 5)
             mcc_grenades_set(unit_index, (short)(type + 2), counts[type]);
     }
     if (own) mcc_network_note_own(unit_index, FALSE);
@@ -267,7 +267,7 @@ static void mcc_network_delta_grenades(void *context, const struct delta_wire_gr
         byte counts[2];
         counts[0] = message->entries[entry].counts[0];
         counts[1] = message->entries[entry].counts[1];
-        mcc_network_take_counts((long)message->entries[entry].object, counts);
+        mcc_network_take_counts((int32_t)message->entries[entry].object, counts);
     }
 }
 

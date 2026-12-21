@@ -77,7 +77,7 @@ void xbox_dashboard_launch(
 	void)
 {
 	LAUNCH_DATA launch_data = {0};
-	long abort_error;
+	int32_t abort_error;
 
 	clean_up_for_image_launch();
 

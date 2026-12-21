@@ -148,7 +148,7 @@ void rumble_player_impulse(
 	struct rumble_definition *impulse = player->impulses;
 	real longest = player->impulse_time[0];
 	real motor_scale;
-	long impulse_index;
+	int32_t impulse_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\player_rumble.c",
@@ -218,7 +218,7 @@ void rumble_player_clear(
 void rumble_clear_all_now(
 	void)
 {
-	long gamepad_index;
+	int32_t gamepad_index;
 
 	csmemset(rumble_globals, 0, sizeof(*rumble_globals));
 
@@ -255,7 +255,7 @@ void rumble_dispose_from_old_map(
 	void)
 {
 	short gamepad_index;
-	long index;
+	int32_t index;
 
 	for (gamepad_index = 0;
 		gamepad_index < MAXIMUM_LOCAL_PLAYERS;
@@ -281,7 +281,7 @@ void rumble_update(
 	void)
 {
 	short local_player_index;
-	long impulse_index;
+	int32_t impulse_index;
 
 	for (local_player_index = 0;
 		local_player_index < MAXIMUM_LOCAL_PLAYERS;
@@ -290,7 +290,7 @@ void rumble_update(
 		struct rumble_player *player =
 			&rumble_globals->players[local_player_index];
 		struct rumble_motor_values motors = rumble_calculate(player);
-		long player_index;
+		int32_t player_index;
 
 		for (impulse_index = 0;
 			impulse_index < MAXIMUM_RUMBLE_IMPULSES;
@@ -302,7 +302,7 @@ void rumble_update(
 		player_index = local_player_get_player_index(local_player_index);
 		if (player_index != NONE)
 		{
-			long controller_index = player_get(player_index)->local_player_index;
+			int32_t controller_index = player_get(player_index)->local_player_index;
 
 			if (controller_index != NONE)
 			{
@@ -341,8 +341,8 @@ static struct rumble_motor_values rumble_calculate(
 	struct rumble_motor_values values;
 	real motors[NUMBER_OF_RUMBLE_MOTORS];
 	real value;
-	long impulse_index;
-	long motor_index;
+	int32_t impulse_index;
+	int32_t motor_index;
 
 	motors[0] = player->continuous_left;
 	motors[1] = player->continuous_right;

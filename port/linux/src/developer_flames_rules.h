@@ -21,6 +21,7 @@ the simulation.
 
 #ifndef DEVELOPER_FLAMES_RULES_H
 #define DEVELOPER_FLAMES_RULES_H
+#include <stdint.h>
 
 /* the marks (identity.h's IDENTITY_MARK_*, the registry's
 device_account_marks) */
@@ -52,7 +53,7 @@ enum
 
 /* the role a certificate's capabilities give: its highest mark (unknown
 marks and the capabilities' own bits are ignored) */
-static inline int developer_flames_role_of(unsigned long capabilities)
+static inline int developer_flames_role_of(uint32_t capabilities)
 {
 	if (capabilities & DEVELOPER_FLAMES_MARK_OWNER)
 		return DEVELOPER_FLAMES_OWNER;
@@ -77,7 +78,7 @@ struct developer_flames_card
 	(DELTA_WIRE_IDENTITY_BOUND): an unbound card could be another game's,
 	replayed by the host */
 	int bound;
-	unsigned long capabilities;
+	uint32_t capabilities;
 };
 
 /* whose flame a player's helmet has (DEVELOPER_FLAMES_NONE: none) */
@@ -123,7 +124,7 @@ static inline float developer_flames_wearer_fade(const struct developer_flames_w
 whole budget, and the game's particles under three quarters of their limit
 (pool_limit 0 or less: no limit), so a flame never crowds out the map's own
 effects */
-static inline int developer_flames_may_spawn(int helmet_live, int all_live, long pool_live, long pool_limit)
+static inline int developer_flames_may_spawn(int helmet_live, int all_live, int32_t pool_live, int32_t pool_limit)
 {
 	if (helmet_live >= DEVELOPER_FLAMES_PER_HELMET || all_live >= DEVELOPER_FLAMES_MOST)
 		return 0;
@@ -187,7 +188,7 @@ static inline void developer_flames_ramp(const unsigned int stops[4][4], unsigne
 }
 
 /* (a value held to 0 to 255) */
-static inline unsigned int developer_flames_byte(long value)
+static inline unsigned int developer_flames_byte(int32_t value)
 {
 	return value < 0 ? 0 : value > 255 ? 255 : (unsigned int)value;
 }
@@ -324,9 +325,9 @@ static inline void developer_flames_recolor_block(int role, unsigned char *block
 swizzling doesn't matter) put on a role's colors in place, alpha kept: 1,
 or 0 for a format with no color of its own (a luminance or palette format,
 which developer_flames_tint colors) or a size that isn't whole texels */
-static inline int developer_flames_recolor(int role, int format, unsigned char *pixels, long size)
+static inline int developer_flames_recolor(int role, int format, unsigned char *pixels, int32_t size)
 {
-	long offset;
+	int32_t offset;
 	unsigned int r, g, b;
 
 	if (!pixels || size <= 0)

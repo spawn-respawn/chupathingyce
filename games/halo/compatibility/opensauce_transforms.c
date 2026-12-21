@@ -163,10 +163,10 @@ typedef char verify_transform_bits_are_spare[NUMBER_OF_OBJECT_DATA_FLAGS <= _obj
 struct transform_state
 {
 	/* NONE: free */
-	long unit_index;
+	int32_t unit_index;
 	short instigator_team;
 	short instigator_squad;
-	long instigator_encounter;
+	int32_t instigator_encounter;
 	short entry_index;
 	short transform_index;
 	short target_index;
@@ -178,11 +178,11 @@ struct transform_state
 static struct
 {
 	void *tag_instances;
-	long tag_count;
+	int32_t tag_count;
 	struct opensauce_transform_collection const *collection;
 	struct transform_state states[MAXIMUM_TRANSFORMS_UNDER_WAY];
-	unsigned long seed;
-	long logged;
+	uint32_t seed;
+	int32_t logged;
 	boolean full_logged;
 } transforms;
 
@@ -225,11 +225,11 @@ static boolean transforms_decide_here(
 
 /* a tag's root by its handle, if it is one of group */
 static void const *transforms_tag_get(
-	long tag_index,
-	unsigned long group_tag)
+	int32_t tag_index,
+	uint32_t group_tag)
 {
 	byte const *instance;
-	unsigned long instance_group, instance_index, address;
+	uint32_t instance_group, instance_index, address;
 
 	if (tag_index == NONE || !transforms.tag_instances || (tag_index & 0xFFFF) >= transforms.tag_count)
 		return NULL;
@@ -237,15 +237,15 @@ static void const *transforms_tag_get(
 	memcpy(&instance_group, instance, sizeof(instance_group));
 	memcpy(&instance_index, instance + 0x0C, sizeof(instance_index));
 	memcpy(&address, instance + 0x14, sizeof(address));
-	if (instance_group != group_tag || (long)instance_index != tag_index || !address)
+	if (instance_group != group_tag || (int32_t)instance_index != tag_index || !address)
 		return NULL;
 	return xbox_pointer(address);
 }
 
 static char const *transforms_tag_name(
-	long tag_index)
+	int32_t tag_index)
 {
-	unsigned long name;
+	uint32_t name;
 
 	if (tag_index == NONE || !transforms.tag_instances || (tag_index & 0xFFFF) >= transforms.tag_count)
 		return "none";
@@ -256,12 +256,12 @@ static char const *transforms_tag_name(
 
 static void const *transforms_block_element(
 	struct tag_block const *block,
-	long index,
-	unsigned long size)
+	int32_t index,
+	uint32_t size)
 {
 	if (index < 0 || index >= block->count || !block->address)
 		return NULL;
-	return (byte const *)xbox_pointer((unsigned long)block->address) + index * size;
+	return (byte const *)xbox_pointer((uint32_t)block->address) + index * size;
 }
 
 static struct opensauce_transform_collection_entry const *transforms_entry_get(
@@ -293,9 +293,9 @@ static struct opensauce_transform_in const *transforms_in_get(
 
 /* the collection's entry for an actor variant, NONE if it has none */
 static short transforms_find_entry(
-	long actor_variant_index)
+	int32_t actor_variant_index)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < transforms.collection->actor_variant_transforms.count; index++)
 	{
@@ -308,7 +308,7 @@ static short transforms_find_entry(
 }
 
 static struct transform_state *transforms_find_state(
-	long unit_index)
+	int32_t unit_index)
 {
 	short index;
 
@@ -321,7 +321,7 @@ static struct transform_state *transforms_find_state(
 }
 
 static struct transform_state *transforms_allocate_state(
-	long unit_index)
+	int32_t unit_index)
 {
 	short index;
 
@@ -355,7 +355,7 @@ static void transforms_free_state(
 /* a unit an actor of which may start a transform (OpenSauce's UnitIsValid):
 alive, not seated, not transforming, with an actor */
 static struct unit_datum *transforms_unit_valid(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 
@@ -370,13 +370,13 @@ static struct unit_datum *transforms_unit_valid(
 
 /* the unit's children that are units (riders, or any), up to maximum */
 static short transforms_child_units(
-	long unit_index,
+	int32_t unit_index,
 	boolean seated_only,
-	long *children,
+	int32_t *children,
 	short *seats,
 	short maximum)
 {
-	long child_index = object_get(unit_index)->object.first_child_object_index;
+	int32_t child_index = object_get(unit_index)->object.first_child_object_index;
 	short count = 0;
 
 	while (child_index != NONE && count < maximum)
@@ -398,10 +398,10 @@ static short transforms_child_units(
 
 /* the unit's children that have an actor: deleted, or detached */
 static void transforms_child_actors(
-	long unit_index,
+	int32_t unit_index,
 	boolean delete_them)
 {
-	long children[MAXIMUM_TRANSFORM_CHILDREN];
+	int32_t children[MAXIMUM_TRANSFORM_CHILDREN];
 	short count = transforms_child_units(unit_index, FALSE, children, NULL, MAXIMUM_TRANSFORM_CHILDREN);
 	short index;
 
@@ -499,7 +499,7 @@ static short transforms_find(
 	short candidates[MAXIMUM_CANDIDATE_TRANSFORMS];
 	short count = 0;
 	short difficulty = game_difficulty_level_get();
-	long index;
+	int32_t index;
 
 	if (difficulty < 0 || difficulty >= 4)
 		difficulty = _game_difficulty_level_normal;
@@ -550,7 +550,7 @@ static boolean transforms_select_instigated(
 	void const *data)
 {
 	struct transforms_damage_test const *test = data;
-	long index;
+	int32_t index;
 
 	(void)transform;
 	if (!transforms_damage_criteria(out, test))
@@ -613,17 +613,17 @@ static boolean transforms_select_update(
 /* ---------- private code: attachments */
 
 static void transforms_destroy_attachments(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_transform_out const *out)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < out->attachments.count; index++)
 	{
 		struct opensauce_transform_out_attachment const *attachment = transforms_block_element(&out->attachments,
 			index, sizeof(struct opensauce_transform_out_attachment));
-		long children[MAXIMUM_TRANSFORM_CHILDREN];
-		long child_index;
+		int32_t children[MAXIMUM_TRANSFORM_CHILDREN];
+		int32_t child_index;
 		short count = 0, child;
 
 		if (!attachment || attachment->object_type.index == NONE)
@@ -641,17 +641,17 @@ static void transforms_destroy_attachments(
 }
 
 static void transforms_attach_object(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_transform_out_attachment const *attachment,
 	short marker_index,
 	short team,
 	real scale)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long model_index = unit_definition_get(unit->definition_index)->object.model.index;
+	int32_t model_index = unit_definition_get(unit->definition_index)->object.model.index;
 	char marker[64];
 	struct object_placement_data placement;
-	long object_index;
+	int32_t object_index;
 
 	if (marker_index == NONE)
 		snprintf(marker, sizeof(marker), "%.32s", attachment->destination_marker);
@@ -675,11 +675,11 @@ static void transforms_attach_object(
 }
 
 static void transforms_attach_objects(
-	long unit_index,
+	int32_t unit_index,
 	short instigator_team,
 	struct opensauce_transform_out const *out)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < out->attachments.count; index++)
 	{
@@ -711,11 +711,11 @@ static void transforms_attach_objects(
 /* ---------- private code: key frame actions */
 
 static void transforms_keyframe_action(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_transform_keyframe_action const *action)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long riders[MAXIMUM_TRANSFORM_CHILDREN];
+	int32_t riders[MAXIMUM_TRANSFORM_CHILDREN];
 	short rider_count = 0, index;
 
 	if (action->target == _effect_target_riders || action->rider_handling != _rider_handling_none)
@@ -725,7 +725,7 @@ static void transforms_keyframe_action(
 	if (action->damage_effect.index != NONE)
 	{
 		struct damage_data damage;
-		long targets[MAXIMUM_TRANSFORM_CHILDREN];
+		int32_t targets[MAXIMUM_TRANSFORM_CHILDREN];
 		short target_count = 0;
 
 		if (action->target == _effect_target_self)
@@ -780,11 +780,11 @@ static void transforms_keyframe_action(
 }
 
 static void transforms_keyframe_actions(
-	long unit_index,
+	int32_t unit_index,
 	struct tag_block const *actions,
 	short keyframe)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < actions->count; index++)
 	{
@@ -799,7 +799,7 @@ static void transforms_keyframe_actions(
 /* ---------- private code: the stages */
 
 static void transforms_log_start(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_transform_collection_transform const *transform,
 	char const *cause)
 {
@@ -823,7 +823,7 @@ static void transforms_log_start(
 /* the old actor frozen, its transform_out animation started (OpenSauce's
 TransformOut) */
 static void transforms_out(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_transform_out const *out,
 	struct transform_state *state)
 {
@@ -844,7 +844,7 @@ static void transforms_out(
 /* the transform ended where it stands: its unit let go (a unit dead or
 without its actor, a state that can't go on) */
 static void transforms_abandon(
-	long unit_index,
+	int32_t unit_index,
 	struct transform_state *state)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
@@ -873,14 +873,14 @@ static void transforms_abandon(
 /* the new actor's (OpenSauce's CreateUnitActor): its unit's inventory, and
 an actor made for it as the target says */
 static void transforms_create_actor(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_transform_in_target const *target,
-	long old_actor_index,
-	long instigator_encounter,
+	int32_t old_actor_index,
+	int32_t instigator_encounter,
 	short instigator_squad)
 {
 	struct actor_datum *old_actor = old_actor_index != NONE ? actor_try_and_get(old_actor_index) : NULL;
-	long encounter_index = NONE;
+	int32_t encounter_index = NONE;
 	short squad_index = NONE;
 	short initial_state = 0;
 	short return_state = NONE;
@@ -927,9 +927,9 @@ static void transforms_create_actor(
 
 /* a new unit where the old one stands, as it moves (OpenSauce's
 CreateUnitNew); NONE if there is no room */
-static long transforms_new_unit(
-	long unit_index,
-	long unit_definition_index,
+static int32_t transforms_new_unit(
+	int32_t unit_index,
+	int32_t unit_definition_index,
 	short team)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -951,7 +951,7 @@ static long transforms_new_unit(
 name one), the new actor made, its transform_in animation started
 (OpenSauce's TransformIn) */
 static void transforms_in(
-	long unit_index,
+	int32_t unit_index,
 	struct transform_state *state)
 {
 	struct opensauce_transform_collection_transform const *transform =
@@ -961,7 +961,7 @@ static void transforms_in(
 	struct opensauce_transform_in_target const *target;
 	struct actor_variant_definition const *variant;
 	struct unit_datum *unit, *new_unit;
-	long new_unit_index, old_actor_index;
+	int32_t new_unit_index, old_actor_index;
 	boolean delete_unit = FALSE;
 	real old_health, old_shield;
 	char animation[TAG_STRING_LENGTH + 1];
@@ -976,7 +976,7 @@ static void transforms_in(
 		short difficulty = game_difficulty_level_get();
 		real test = transforms_random();
 		real lower = 0.f;
-		long index;
+		int32_t index;
 
 		if (difficulty < 0 || difficulty >= 4)
 			difficulty = _game_difficulty_level_normal;
@@ -1034,7 +1034,7 @@ static void transforms_in(
 		}
 		if (TEST_FLAG(target->flags, _target_inherit_seated_units_bit))
 		{
-			long riders[MAXIMUM_TRANSFORM_CHILDREN];
+			int32_t riders[MAXIMUM_TRANSFORM_CHILDREN];
 			short seats[MAXIMUM_TRANSFORM_CHILDREN];
 			short count = transforms_child_units(unit_index, TRUE, riders, seats, MAXIMUM_TRANSFORM_CHILDREN);
 			short index;
@@ -1098,7 +1098,7 @@ static void transforms_in(
 
 /* the new actor let go (OpenSauce's TransformEnd) */
 static void transforms_end(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1113,12 +1113,12 @@ static void transforms_end(
 /* a transform started on a unit: its state filled in, its old actor's
 transform_out begun. FALSE if none may start (twenty under way) */
 static boolean transforms_start(
-	long unit_index,
+	int32_t unit_index,
 	short entry_index,
 	short transform_index,
 	short target_index,
 	short instigator_team,
-	long instigator_encounter,
+	int32_t instigator_encounter,
 	short instigator_squad,
 	char const *cause)
 {
@@ -1145,7 +1145,7 @@ static boolean transforms_start(
 
 /* the transforms under way, a step each */
 static void transforms_step(
-	long *stepped,
+	int32_t *stepped,
 	short *stepped_count)
 {
 	short index;
@@ -1153,7 +1153,7 @@ static void transforms_step(
 	for (index = 0; index < MAXIMUM_TRANSFORMS_UNDER_WAY; index++)
 	{
 		struct transform_state *state = &transforms.states[index];
-		long unit_index = state->unit_index;
+		int32_t unit_index = state->unit_index;
 		struct unit_datum *unit;
 
 		if (unit_index == NONE)
@@ -1207,10 +1207,10 @@ static void transforms_step(
 
 void opensauce_transforms_tags_loaded(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index;
-	long entries = 0, transform_count = 0;
+	int32_t index;
+	int32_t entries = 0, transform_count = 0;
 
 	opensauce_transforms_map_unloaded();
 	if (!opensauce_map_active() || !tag_instances || tag_count <= 0)
@@ -1221,12 +1221,12 @@ void opensauce_transforms_tags_loaded(
 	for (index = 0; index < tag_count && !transforms.collection; index++)
 	{
 		byte const *instance = (byte const *)tag_instances + index * TAG_INSTANCE_SIZE;
-		unsigned long group, handle;
+		uint32_t group, handle;
 
 		memcpy(&group, instance, sizeof(group));
 		memcpy(&handle, instance + 0x0C, sizeof(handle));
 		if (group == 'avtc')
-			transforms.collection = transforms_tag_get((long)handle, 'avtc');
+			transforms.collection = transforms_tag_get((int32_t)handle, 'avtc');
 	}
 	if (!transforms.collection)
 	{
@@ -1245,7 +1245,7 @@ void opensauce_transforms_tags_loaded(
 		}
 	}
 	transforms.seed = 0x61767463UL;
-	transforms_log("%ld actor variants transform (%ld transforms)", entries, transform_count);
+	transforms_log("%d actor variants transform (%d transforms)", entries, transform_count);
 }
 
 void opensauce_transforms_map_unloaded(
@@ -1264,7 +1264,7 @@ void opensauce_transforms_game_state_loaded(
 {
 	struct object_iterator iterator;
 	struct unit_datum *unit;
-	long ended = 0;
+	int32_t ended = 0;
 
 	transforms_clear_states();
 	if (!transforms.collection)
@@ -1279,13 +1279,13 @@ void opensauce_transforms_game_state_loaded(
 		}
 	}
 	if (ended)
-		transforms_log("a game state loaded: %ld transforms under way ended where they stood", ended);
+		transforms_log("a game state loaded: %d transforms under way ended where they stood", ended);
 }
 
 void opensauce_transforms_update(
 	void)
 {
-	long stepped[MAXIMUM_TRANSFORMS_UNDER_WAY];
+	int32_t stepped[MAXIMUM_TRANSFORMS_UNDER_WAY];
 	short stepped_count = 0;
 	struct object_iterator iterator;
 	struct unit_datum *unit;
@@ -1298,7 +1298,7 @@ void opensauce_transforms_update(
 	object_iterator_new(&iterator, _object_mask_unit, 0);
 	while ((unit = object_iterator_next(&iterator)) != NULL)
 	{
-		long unit_index = iterator.index;
+		int32_t unit_index = iterator.index;
 		struct actor_datum *actor;
 		struct opensauce_transform_collection_entry const *entry;
 		short entry_index, transform_index, index;
@@ -1320,7 +1320,7 @@ void opensauce_transforms_update(
 }
 
 void opensauce_transforms_unit_damaged(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_data const *damage)
 {
 	struct unit_datum *unit;
@@ -1329,7 +1329,7 @@ void opensauce_transforms_unit_damaged(
 	struct opensauce_transform_collection_entry const *entry;
 	struct transforms_damage_test test;
 	short entry_index, transform_index;
-	long instigator_encounter = NONE;
+	int32_t instigator_encounter = NONE;
 	short instigator_squad = NONE;
 	short instigator_team;
 
@@ -1363,7 +1363,7 @@ void opensauce_transforms_unit_damaged(
 	instigator_team = instigator ? instigator->object.owner_team_index : GAME_TEAM_NONE;
 	if (instigator)
 	{
-		long instigator_actor_index = instigator->unit.swarm_actor_index != NONE ?
+		int32_t instigator_actor_index = instigator->unit.swarm_actor_index != NONE ?
 			instigator->unit.swarm_actor_index : instigator->unit.actor_index;
 		struct actor_datum *instigator_actor = instigator_actor_index != NONE ?
 			actor_try_and_get(instigator_actor_index) : NULL;
@@ -1379,7 +1379,7 @@ void opensauce_transforms_unit_damaged(
 }
 
 void opensauce_transforms_unit_animation_event(
-	long unit_index,
+	int32_t unit_index,
 	boolean ended)
 {
 	struct unit_datum *unit;
@@ -1431,7 +1431,7 @@ void opensauce_transforms_unit_animation_event(
 }
 
 boolean opensauce_transforms_transform_actor(
-	long unit_index,
+	int32_t unit_index,
 	char const *transform_name,
 	char const *target_name)
 {
@@ -1440,7 +1440,7 @@ boolean opensauce_transforms_transform_actor(
 	struct opensauce_transform_collection_entry const *entry;
 	struct opensauce_transform_collection_transform const *transform;
 	short entry_index, transform_index = NONE, target_index = NONE;
-	long index;
+	int32_t index;
 
 	if (!transforms_decide_here() || unit_index == NONE)
 		return FALSE;
@@ -1508,13 +1508,13 @@ boolean opensauce_transforms_transform_actor(
 }
 
 boolean opensauce_transforms_transform_actors(
-	long object_list_index,
-	long actor_variant_index,
+	int32_t object_list_index,
+	int32_t actor_variant_index,
 	char const *transform_name,
 	char const *target_name)
 {
-	long reference, object_index;
-	long units[MAXIMUM_TRANSFORMS_UNDER_WAY * 4];
+	int32_t reference, object_index;
+	int32_t units[MAXIMUM_TRANSFORMS_UNDER_WAY * 4];
 	short count = 0, index;
 	boolean success = FALSE;
 
@@ -1543,7 +1543,7 @@ boolean opensauce_transforms_transform_actors(
 }
 
 boolean opensauce_transforms_actor_is_transforming(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
 

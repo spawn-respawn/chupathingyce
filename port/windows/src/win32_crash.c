@@ -77,7 +77,7 @@ an application's own code) */
 
 void platform_log(const char *format, ...);
 /* xbox_files.c's: the logs folder, before the game knows its data root */
-int platform_logs_folder_early(char *path, unsigned long size);
+int platform_logs_folder_early(char *path, uint32_t size);
 /* errors.c's: debug.txt, whose first lines (its reference address) place
 the addresses here in the build */
 void write_to_error_file(char *string, unsigned char date);

@@ -175,8 +175,8 @@ enum
 struct rasterizer_memory_usage_report
 {
 	char const *name;
-	long allocation;
-	long shared;
+	int32_t allocation;
+	int32_t shared;
 };
 
 struct rasterizer_frame_statistics_private_globals_definition
@@ -187,7 +187,7 @@ struct rasterizer_frame_statistics_private_globals_definition
 	unsigned __int64 fps_accumulation_frame_index;
 	FILE *profile_log_file;
 	byte reserved75C[4];
-	unsigned long fps_sample_times[MAXIMUM_FPS_SAMPLE_COUNT];
+	uint32_t fps_sample_times[MAXIMUM_FPS_SAMPLE_COUNT];
 };
 
 typedef char verify_rasterizer_frame_statistics_temp_buffer_offset[
@@ -231,7 +231,7 @@ static struct rasterizer_frame_statistics_private_globals_definition rasterizer_
 static short fps_sample_count = 0;
 static short profile_accumulation_index = 0;
 static real profile_accumulated_time = 0.0f;
-static long profile_accumulated_pushbuffer_size = 0;
+static int32_t profile_accumulated_pushbuffer_size = 0;
 
 char const *profile_log_path = "d:\\r-prof.txt";
 
@@ -298,21 +298,21 @@ void rasterizer_frame_statistics_get_fps(
 {
 	if (rasterizer_debug_options.statistics_mode && frame_statistics)
 	{
-		unsigned long current_time = system_milliseconds();
+		uint32_t current_time = system_milliseconds();
 		short sample_count = fps_sample_count;
 
 		if (sample_count)
 		{
-			unsigned long minimum_frame_time = current_time - rasterizer_fps_sample_times[0];
-			unsigned long maximum_frame_time = current_time - rasterizer_fps_sample_times[0];
-			unsigned long window_time;
+			uint32_t minimum_frame_time = current_time - rasterizer_fps_sample_times[0];
+			uint32_t maximum_frame_time = current_time - rasterizer_fps_sample_times[0];
+			uint32_t window_time;
 			short index;
 
 			for (index = fps_sample_count - 1; index > 0; index--)
 			{
 				if (index > 1)
 				{
-					unsigned long frame_time =
+					uint32_t frame_time =
 						rasterizer_fps_sample_times[index - 1] - rasterizer_fps_sample_times[index];
 
 					minimum_frame_time = MIN(frame_time, minimum_frame_time);
@@ -374,11 +374,11 @@ static boolean eat_my_shorts(
 	return FALSE;
 }
 
-long rasterizer_frame_statistics_count_static_vertices(
+int32_t rasterizer_frame_statistics_count_static_vertices(
 	struct triangle_buffer const *triangle_buffer,
 	struct vertex_buffer const *vertex_buffer)
 {
-	long vertex_count = 0;
+	int32_t vertex_count = 0;
 
 	if (triangle_buffer && vertex_buffer)
 	{
@@ -397,8 +397,8 @@ long rasterizer_frame_statistics_count_static_vertices(
 			if (rasterizer_frame_statistics_temp_buffer_get())
 #endif
 			{
-				long index_count = triangle_buffer->count * NUMBER_OF_VERTICES_PER_TRIANGLE;
-				long index;
+				int32_t index_count = triangle_buffer->count * NUMBER_OF_VERTICES_PER_TRIANGLE;
+				int32_t index;
 				word last_vertex_index = (word)NONE;
 
 				memcpy(
@@ -423,12 +423,12 @@ long rasterizer_frame_statistics_count_static_vertices(
 	return vertex_count;
 }
 
-long rasterizer_frame_statistics_count_dynamic_vertices(
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count)
+int32_t rasterizer_frame_statistics_count_dynamic_vertices(
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count)
 {
-	long vertex_count = 0;
+	int32_t vertex_count = 0;
 
 	if (dynamic_triangle_buffer_index >= 0)
 	{
@@ -436,9 +436,9 @@ long rasterizer_frame_statistics_count_dynamic_vertices(
 
 		if (triangles)
 		{
-			long index_count = triangle_count * NUMBER_OF_VERTICES_PER_TRIANGLE;
+			int32_t index_count = triangle_count * NUMBER_OF_VERTICES_PER_TRIANGLE;
 			word last_vertex_index = (word)NONE;
-			long index;
+			int32_t index;
 
 			match_assert(
 				"c:\\halo\\SOURCE\\rasterizer\\rasterizer_frame_statistics.c",
@@ -506,7 +506,7 @@ void rasterizer_frame_statistics_draw(
 		real_argb_color statistics_color_plain = { 1.0f, 0.66f, 1.0f, 0.66f };
 		real_argb_color statistics_color_bold = { 1.0f, 1.0f, 1.0f, 1.0f };
 		real_argb_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long environment_vertices =
+		int32_t environment_vertices =
 			rasterizer_frame_statistics.lightmap_dynamic_vertex_count +
 			rasterizer_frame_statistics.shadow_vertex_count +
 			rasterizer_frame_statistics.environment_dynamic_vertex_count +
@@ -517,7 +517,7 @@ void rasterizer_frame_statistics_draw(
 			rasterizer_frame_statistics.reflection_dynamic_vertex_count +
 			rasterizer_frame_statistics.transparent_geometry_dynamic_vertex_count +
 			rasterizer_frame_statistics.environment_fog_dynamic_vertex_count;
-		long environment_triangles =
+		int32_t environment_triangles =
 			rasterizer_frame_statistics.lightmap_dynamic_triangle_count +
 			rasterizer_frame_statistics.shadow_triangle_count +
 			rasterizer_frame_statistics.environment_dynamic_triangle_count +
@@ -528,7 +528,7 @@ void rasterizer_frame_statistics_draw(
 			rasterizer_frame_statistics.reflection_dynamic_triangle_count +
 			rasterizer_frame_statistics.transparent_geometry_dynamic_triangle_count +
 			rasterizer_frame_statistics.environment_fog_dynamic_triangle_count;
-		long environment_primitives =
+		int32_t environment_primitives =
 			rasterizer_frame_statistics.lightmap_dynamic_draw_count +
 			rasterizer_frame_statistics.shadow_draw_count +
 			rasterizer_frame_statistics.environment_dynamic_draw_count +
@@ -539,22 +539,22 @@ void rasterizer_frame_statistics_draw(
 			rasterizer_frame_statistics.reflection_dynamic_draw_count +
 			rasterizer_frame_statistics.transparent_geometry_dynamic_draw_count +
 			rasterizer_frame_statistics.environment_fog_dynamic_draw_count;
-		long model_vertices =
+		int32_t model_vertices =
 			rasterizer_frame_statistics.model_vertex_count +
 			rasterizer_frame_statistics.transparent_model_vertex_count;
-		long model_triangles =
+		int32_t model_triangles =
 			rasterizer_frame_statistics.model_triangle_count +
 			rasterizer_frame_statistics.transparent_model_triangle_count;
-		long model_primitives =
+		int32_t model_primitives =
 			rasterizer_frame_statistics.model_draw_count +
 			rasterizer_frame_statistics.transparent_model_submit_count;
-		long total_vertices =
+		int32_t total_vertices =
 			environment_vertices + model_vertices +
 			rasterizer_frame_statistics.model_shadow_vertex_count;
-		long total_triangles =
+		int32_t total_triangles =
 			environment_triangles + model_triangles +
 			rasterizer_frame_statistics.model_shadow_triangle_count;
-		long total_primitives =
+		int32_t total_primitives =
 			environment_primitives + model_primitives +
 			rasterizer_frame_statistics.model_shadow_draw_count;
 		rectangle2d bounds;
@@ -809,8 +809,8 @@ void rasterizer_frame_statistics_draw(
 		}
 		else if (rasterizer_debug_options.statistics_mode == _rasterizer_statistics_mode_memory)
 		{
-			long total_allocation = 0;
-			long total_unique_allocation = 0;
+			int32_t total_allocation = 0;
+			int32_t total_unique_allocation = 0;
 			MEMORYSTATUS memory_status;
 			struct rasterizer_memory_usage_report memory_usage[NUMBER_OF_MEMORY_USAGE_REPORTS] =
 			{

@@ -2,6 +2,7 @@
  * cache, allocator, conversion flag, resource offset or map identity. */
 #ifndef MCC_RUNTIME_H
 #define MCC_RUNTIME_H
+#include <stdint.h>
 
 #include "mcc_cache_format.h"
 struct bitmap_data;
@@ -46,19 +47,19 @@ int mcc_geometry_bsp_load(struct mcc_runtime *runtime, uint32_t handle,
 void mcc_geometry_bsp_unload(struct mcc_runtime *runtime);
 /* Exact MCC-owned hardware/payload identities, used by its tag validator. */
 void *mcc_geometry_buffer_data(struct mcc_runtime *runtime, void const *hardware,
-    int index_buffer, unsigned long *bytes);
-int mcc_geometry_contains(struct mcc_runtime *runtime, void const *address, unsigned long bytes);
+    int index_buffer, uint32_t *bytes);
+int mcc_geometry_contains(struct mcc_runtime *runtime, void const *address, uint32_t bytes);
 short mcc_geometry_part_palette(struct mcc_runtime *runtime, void const *vertex_buffer,
     unsigned char const **nodes);
 
 int mcc_audio_prepare(struct mcc_runtime *runtime);
-int mcc_audio_read(struct mcc_runtime *runtime, long tag, uint32_t offset, uint32_t bytes, void *out);
-int mcc_audio_contains(struct mcc_runtime *runtime, long tag, uint32_t offset, uint32_t bytes);
+int mcc_audio_read(struct mcc_runtime *runtime, int32_t tag, uint32_t offset, uint32_t bytes, void *out);
+int mcc_audio_contains(struct mcc_runtime *runtime, int32_t tag, uint32_t offset, uint32_t bytes);
 void mcc_audio_dispose(struct mcc_runtime *runtime);
 int mcc_bitmaps_prepare(struct mcc_runtime *runtime);
 void mcc_bitmaps_prepare_gpu(struct mcc_runtime *runtime);
 int mcc_hud_bitmaps_prepare(struct mcc_runtime *runtime);
-int mcc_bitmaps_read(struct mcc_runtime *runtime, long tag, uint32_t offset,
+int mcc_bitmaps_read(struct mcc_runtime *runtime, int32_t tag, uint32_t offset,
     uint32_t bytes, void *out);
 int mcc_bitmaps_contains(struct mcc_runtime *runtime, uint32_t offset, uint32_t bytes);
 int mcc_bitmaps_valid(struct mcc_runtime *runtime, struct bitmap_data *bitmap);

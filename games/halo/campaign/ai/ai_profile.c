@@ -123,8 +123,8 @@ struct actor_iterator
 	boolean iterated_encounterless_list;
 	boolean active_only;
 	byte pad[2];
-	long index;
-	long next_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 typedef short (*ai_meter_sample_proc)(
@@ -572,7 +572,7 @@ static void ai_profile_render_spray(
 			{
 				if (actor->meta.swarm)
 				{
-					long unit_index = actor->meta.swarm_unit_index;
+					int32_t unit_index = actor->meta.swarm_unit_index;
 
 					while (unit_index != NONE)
 					{

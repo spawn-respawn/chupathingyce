@@ -4,17 +4,18 @@ SORT.H
 
 #ifndef __SORT_H
 #define __SORT_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- prototypes/SORT.C */
 
 void qsort_2byte(
 	word *elements,
-	unsigned long element_count,
+	uint32_t element_count,
 	boolean (*compare)(word, word));
 void qsort_4byte(
-	long *elements,
-	unsigned long element_count,
-	boolean (*compare)(long, long));
+	int32_t *elements,
+	uint32_t element_count,
+	boolean (*compare)(int32_t, int32_t));
 
 #endif // __SORT_H

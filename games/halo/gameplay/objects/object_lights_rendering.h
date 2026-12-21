@@ -26,11 +26,11 @@ void lights_render_diffuse(
 void lights_render_specular(
 	void);
 boolean lights_distant_lighting_at_point(
-	long flags,
+	int32_t flags,
 	union real_point3d const *position,
 	struct render_lighting *lighting);
 void lights_prepare_for_object_static(
-	long object_index,
+	int32_t object_index,
 	struct render_lighting *lighting);
 
 /* ---------- globals */

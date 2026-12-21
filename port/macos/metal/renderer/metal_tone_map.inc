@@ -8,7 +8,7 @@ static struct {
     float peak_in_display_whites;
 } hdr_display = {1.0f, 1.0f, 1.0f, 1.0f};
 
-void macos_metal_hdr_display(float headroom, long paper_nits, long peak_nits, long ui_nits)
+void macos_metal_hdr_display(float headroom, int32_t paper_nits, int32_t peak_nits, int32_t ui_nits)
 {
     if (!isfinite(headroom) || headroom <= 1.0f) {
         hdr_display.peak_in_paper_whites = hdr_display.ui_over_paper = 1.0f;

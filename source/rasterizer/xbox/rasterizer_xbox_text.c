@@ -65,7 +65,7 @@ struct rasterizer_text_vertex
 	real y;
 	real u;
 	real v;
-	unsigned long color;
+	uint32_t color;
 };
 
 struct bitmap_data;
@@ -84,9 +84,9 @@ struct rasterizer_text_begin_parameters
 	real second_constants[6];
 	real_rgb_color const *constant_color[3];
 	real_argb_color color;
-	unsigned long reserved74;
+	uint32_t reserved74;
 	real const *constant_alpha[3];
-	unsigned long reserved84;
+	uint32_t reserved84;
 	short framebuffer_blend_function;
 	boolean point_filtering;
 	byte pad8B;
@@ -95,7 +95,7 @@ struct rasterizer_text_begin_parameters
 /* ---------- prototypes */
 
 void rasterizer_error(
-	long error_result,
+	int32_t error_result,
 	char const *format,
 	...);
 
@@ -253,7 +253,7 @@ void rasterizer_text_begin(
 		map_index = 0;
 map_loop:
 		{
-			long map_array_index;
+			int32_t map_array_index;
 			short map_stage;
 			struct bitmap_data const *bitmap;
 

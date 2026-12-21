@@ -4,6 +4,7 @@ DEVICE_MACHINES.H
 
 #ifndef __DEVICE_MACHINES_H
 #define __DEVICE_MACHINES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -38,18 +39,18 @@ void machines_initialize_for_new_map(
 void machines_dispose_from_old_map(
 	void);
 void machine_place(
-	long machine_index,
+	int32_t machine_index,
 	struct scenario_machine_datum *scenario_machine);
 boolean machine_new(
-	long machine_index);
+	int32_t machine_index);
 void machine_delete(
-	long machine_index);
+	int32_t machine_index);
 void machine_bumped(
-	long machine_index,
-	long biped_index);
+	int32_t machine_index,
+	int32_t biped_index);
 void machine_try_to_open_with_damage(
-	long machine_index);
+	int32_t machine_index);
 boolean machine_update(
-	long machine_index);
+	int32_t machine_index);
 
 #endif // __DEVICE_MACHINES_H

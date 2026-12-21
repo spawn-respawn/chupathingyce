@@ -71,14 +71,14 @@ it logs names an address.
 
 /* the platform layer's */
 const char *config_string(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 void platform_log(char const *format, ...);
 int p2p_join_invite(const char *text);
 /* network_client_manager.c's */
-long network_game_client_map_fetch_state(void);
+int32_t network_game_client_map_fetch_state(void);
 short network_game_client_map_fetch_rejection(void);
-boolean network_game_client_join_address(unsigned long address, word port, boolean direct);
-long network_game_client_join_invite_host(char const *invite);
+boolean network_game_client_join_address(uint32_t address, word port, boolean direct);
+int32_t network_game_client_join_invite_host(char const *invite);
 /* network_game_globals.c's */
 boolean network_distributed_client_send_reliably(void *message, word size);
 void game_connection_set(short connection);
@@ -86,7 +86,7 @@ void game_connection_set(short connection);
 /* (ui_widget_event_handler_functions.c's: the network searching anew, the
 host's game left; platform.h's) */
 boolean ui_online_games_start_network(void);
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 #endif
 
 /* ---------- constants */
@@ -142,8 +142,8 @@ static struct
 	/* (the blacklist refused the map offered) */
 	boolean blocked;
 	short state;
-	unsigned long state_time;
-	unsigned long started;
+	uint32_t state_time;
+	uint32_t started;
 	/* the request, and whether it went (or the host answered) in the old
 	8-byte form, a chupa-43a host's at 42 or later */
 	unsigned char request[MAP_SHARE_REQUEST_SIZE];
@@ -151,13 +151,13 @@ static struct
 	real menu_seconds;
 	char target[160];
 	boolean invite;
-	unsigned long address;
+	uint32_t address;
 	word port;
 	boolean direct_tried;
 	boolean joined;
-	unsigned long held[MAXIMUM_HELD];
+	uint32_t held[MAXIMUM_HELD];
 	short held_count;
-	unsigned long maximum;
+	uint32_t maximum;
 	char folder[512];
 	char result_path[600];
 	/* the map come for (its file's name), empty for any */
@@ -167,35 +167,35 @@ static struct
 	boolean record_changed;
 	char level[MAP_SHARE_LEVEL_SIZE];
 	char file[MAP_SHARE_LEVEL_SIZE];
-	unsigned long version;
+	uint32_t version;
 	short players;
 	/* the offer */
 	boolean offered;
-	unsigned long size;
+	uint32_t size;
 	byte hash[MAP_SHARE_HASH_SIZE];
 	/* the stream */
 	struct transport_endpoint *endpoint;
 	byte input[INPUT_SIZE];
-	long input_used;
-	unsigned long last_received;
-	unsigned long last_sent;
-	unsigned long last_piece;
-	unsigned long last_progress;
+	int32_t input_used;
+	uint32_t last_received;
+	uint32_t last_sent;
+	uint32_t last_piece;
+	uint32_t last_progress;
 	boolean hello_answered;
 	boolean have_all;
 	byte *hashes;
-	unsigned long hash_count;
-	unsigned long piece_count;
+	uint32_t hash_count;
+	uint32_t piece_count;
 	boolean hashes_checked;
-	unsigned long next_piece;
+	uint32_t next_piece;
 	struct
 	{
 		boolean used;
-		unsigned long piece;
-		unsigned long received;
+		uint32_t piece;
+		uint32_t received;
 		byte *data;
 	} slots[OUTSTANDING];
-	unsigned long had;
+	uint32_t had;
 	void *part;
 	char part_path[600];
 	char final_path[600];
@@ -210,12 +210,12 @@ static struct
 
 /* ---------- private code */
 
-static void fetch_joined_update(unsigned long now);
+static void fetch_joined_update(uint32_t now);
 
-static unsigned long fetch_now(
+static uint32_t fetch_now(
 	void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	return now ? now : 1;
 }
@@ -269,10 +269,10 @@ static void fetch_progress(
 /* text as a JSON string's insides */
 static void fetch_json_text(
 	char *out,
-	long size,
+	int32_t size,
 	char const *text)
 {
-	long used = 0;
+	int32_t used = 0;
 
 	for (; *text && used < size - 7; text++)
 	{
@@ -341,7 +341,7 @@ static boolean fetch_network_still_ours(
 {
 	struct network_game_client *client = global_network_game_client_get();
 	struct transport_address host;
-	long state = network_game_client_map_fetch_state();
+	int32_t state = network_game_client_map_fetch_state();
 
 	if (!client || global_network_game_server_get())
 		return FALSE;
@@ -380,7 +380,7 @@ static void fetch_finish(
 	{
 		if (!strcmp(result, "fetched"))
 		{
-			platform_log("map download: %s.map from the host is whole (%lu bytes, every piece checked): checking it",
+			platform_log("map download: %s.map from the host is whole (%u bytes, every piece checked): checking it",
 				fetch.wanted, fetch.size);
 			map_download_host_received(fetch.hash);
 		}
@@ -400,12 +400,12 @@ static void fetch_finish(
 	}
 	version[0] = 0;
 	if (fetch.record)
-		snprintf(version, sizeof(version), "%08lx", fetch.version);
+		snprintf(version, sizeof(version), "%08x", fetch.version);
 	fetch_json_text(level, sizeof(level), fetch.level);
 	fetch_json_text(detail_text, sizeof(detail_text), detail ? detail : "");
 	snprintf(json, sizeof(json),
 		"{\"result\": \"%s\", \"reason\": \"%s\", \"detail\": \"%s\", \"level\": \"%s\", \"name\": \"%s\", "
-		"\"version\": \"%s\", \"size\": %lu, \"map_hash\": \"%s\", \"file\": \"%s%s\", \"players\": %d, "
+		"\"version\": \"%s\", \"size\": %u, \"map_hash\": \"%s\", \"file\": \"%s%s\", \"players\": %d, "
 		"\"seconds\": %.1f, \"machine\": \"%s\"}\n",
 		result, reason ? reason : "", detail_text, level, fetch.file, version, fetch.offered ? fetch.size : 0UL, hash,
 		!strcmp(result, "fetched") ? fetch.file : "", !strcmp(result, "fetched") ? ".map" : "", (int)fetch.players,
@@ -428,7 +428,7 @@ static void fetch_read_settings(
 	char const *folder = config_string("debug.map_fetch_folder");
 	char const *result = config_string("debug.map_fetch_result");
 	char const *wanted = config_string("debug.map_fetch_name");
-	long maximum = config_integer("debug.map_fetch_maximum");
+	int32_t maximum = config_integer("debug.map_fetch_maximum");
 	unsigned int parts[4];
 	unsigned int port = 0;
 	char tail;
@@ -440,7 +440,7 @@ static void fetch_read_settings(
 		snprintf(fetch.result_path, sizeof(fetch.result_path), "%s", result);
 	else
 		snprintf(fetch.result_path, sizeof(fetch.result_path), "%s/result.json", folder[0] ? folder : ".");
-	fetch.maximum = (unsigned long)(maximum <= 0 ? 512 : MIN(maximum, 512)) << 20;
+	fetch.maximum = (uint32_t)(maximum <= 0 ? 512 : MIN(maximum, 512)) << 20;
 	if (fetch.maximum > MAP_LIMIT)
 		fetch.maximum = MAP_LIMIT;
 	/* a.b.c.d[:port], else an invite */
@@ -449,8 +449,8 @@ static void fetch_read_settings(
 				port > 0 && port < 65536)) &&
 		parts[0] < 256 && parts[1] < 256 && parts[2] < 256 && parts[3] < 256)
 	{
-		fetch.address = ((unsigned long)parts[0] << 24) | ((unsigned long)parts[1] << 16) |
-			((unsigned long)parts[2] << 8) | (unsigned long)parts[3];
+		fetch.address = ((uint32_t)parts[0] << 24) | ((uint32_t)parts[1] << 16) |
+			((uint32_t)parts[2] << 8) | (uint32_t)parts[3];
 		fetch.port = (word)port;
 	}
 	else
@@ -459,7 +459,7 @@ static void fetch_read_settings(
 	while (*held && fetch.held_count < MAXIMUM_HELD)
 	{
 		char *end;
-		unsigned long version;
+		uint32_t version;
 
 		if (!((*held >= '0' && *held <= '9') || (*held >= 'a' && *held <= 'f') || (*held >= 'A' && *held <= 'F')))
 		{
@@ -475,7 +475,7 @@ static void fetch_read_settings(
 }
 
 static boolean fetch_held(
-	unsigned long version)
+	uint32_t version)
 {
 	short index;
 
@@ -488,9 +488,9 @@ static boolean fetch_held(
 }
 
 static void fetch_join(
-	unsigned long now)
+	uint32_t now)
 {
-	long state = network_game_client_map_fetch_state();
+	int32_t state = network_game_client_map_fetch_state();
 	short rejection = network_game_client_map_fetch_rejection();
 
 	if (rejection)
@@ -506,7 +506,7 @@ static void fetch_join(
 		fetch_state(_fetch_waiting_for_record);
 		return;
 	}
-	if ((long)(now - fetch.started) > JOIN_TIMEOUT)
+	if ((int32_t)(now - fetch.started) > JOIN_TIMEOUT)
 	{
 		fetch_finish("failed", "not reachable", "the host did not take the join in 20 seconds");
 		return;
@@ -515,14 +515,14 @@ static void fetch_join(
 		return;
 	if (fetch.invite)
 	{
-		long joined = network_game_client_join_invite_host(fetch.target);
+		int32_t joined = network_game_client_join_invite_host(fetch.target);
 
 		if (joined < 0)
 			fetch_finish("failed", "refused", "the invite's game cannot be joined");
 	}
 	else
 	{
-		boolean direct = !fetch.direct_tried && (long)(now - fetch.started) > DIRECT_JOIN_AFTER;
+		boolean direct = !fetch.direct_tried && (int32_t)(now - fetch.started) > DIRECT_JOIN_AFTER;
 
 		if (network_game_client_join_address(fetch.address, fetch.port, direct))
 			platform_log("map fetch: joining the host");
@@ -591,28 +591,28 @@ static void fetch_ask(
 	csmemcpy(fetch.request, body, sizeof(fetch.request));
 	fetch.short_form = FALSE;
 	fetch_send(MAP_SHARE_MESSAGE_REQUEST, body, sizeof(body));
-	platform_log("map fetch: asked for %s (version %08lx)", fetch.level, fetch.version);
+	platform_log("map fetch: asked for %s (version %08x)", fetch.level, fetch.version);
 	fetch_state(_fetch_asked);
 }
 
 static boolean fetch_frame(
 	byte type,
 	void const *body,
-	long size)
+	int32_t size)
 {
 	byte frame[5 + 64];
-	long written = 0;
+	int32_t written = 0;
 
-	if (size > (long)sizeof(frame) - 5)
+	if (size > (int32_t)sizeof(frame) - 5)
 		return FALSE;
-	map_share_put32(frame, (unsigned long)(1 + size));
+	map_share_put32(frame, (uint32_t)(1 + size));
 	frame[4] = type;
 	if (size)
 		csmemcpy(frame + 5, body, size);
 	/* (the frames sent are small: a blocking moment at most) */
 	while (written < 5 + size)
 	{
-		long result = write_endpoint(fetch.endpoint, frame + written, 5 + size - written);
+		int32_t result = write_endpoint(fetch.endpoint, frame + written, 5 + size - written);
 
 		if (result == _transport_result_operation_would_block)
 			continue;
@@ -695,12 +695,12 @@ static void fetch_ask_pieces(
 /* a block of a piece asked for: FALSE ends the fetch (said) */
 static boolean fetch_block(
 	byte const *body,
-	long size)
+	int32_t size)
 {
-	unsigned long piece;
-	unsigned long offset;
-	unsigned long piece_size;
-	long length = size - 9;
+	uint32_t piece;
+	uint32_t offset;
+	uint32_t piece_size;
+	int32_t length = size - 9;
 	short index;
 
 	if (size < 10 || body[0] != 0)
@@ -717,14 +717,14 @@ static boolean fetch_block(
 		fetch_finish("failed", "bad data", "the host sent a block that was not asked for");
 		return FALSE;
 	}
-	piece_size = MIN(fetch.size - piece * MAP_SHARE_PIECE_SIZE, (unsigned long)MAP_SHARE_PIECE_SIZE);
-	if (offset != fetch.slots[index].received || offset + (unsigned long)length > piece_size)
+	piece_size = MIN(fetch.size - piece * MAP_SHARE_PIECE_SIZE, (uint32_t)MAP_SHARE_PIECE_SIZE);
+	if (offset != fetch.slots[index].received || offset + (uint32_t)length > piece_size)
 	{
 		fetch_finish("failed", "bad data", "the host sent a block out of order");
 		return FALSE;
 	}
 	csmemcpy(fetch.slots[index].data + offset, body + 9, length);
-	fetch.slots[index].received += (unsigned long)length;
+	fetch.slots[index].received += (uint32_t)length;
 	if (fetch.slots[index].received < piece_size)
 		return TRUE;
 	{
@@ -771,7 +771,7 @@ static boolean fetch_block(
 static boolean fetch_handle_frame(
 	byte type,
 	byte const *body,
-	long size)
+	int32_t size)
 {
 	if (!fetch.hello_answered)
 	{
@@ -806,15 +806,15 @@ static boolean fetch_handle_frame(
 		break;
 	case MAP_SHARE_FRAME_HASHES:
 	{
-		unsigned long first;
-		unsigned long count;
+		uint32_t first;
+		uint32_t count;
 
 		if (size < 7 || body[0] != 0 || fetch.hashes_checked)
 			break;
 		first = map_share_get32(body + 1);
 		count = map_share_get16(body + 5);
 		if (first != fetch.hash_count || !count || count > MAP_SHARE_HASHES_PER_FRAME ||
-			size != 7 + (long)count * MAP_SHARE_HASH_SIZE || first + count > fetch.piece_count)
+			size != 7 + (int32_t)count * MAP_SHARE_HASH_SIZE || first + count > fetch.piece_count)
 		{
 			fetch_finish("failed", "bad data", "the host's piece hashes were out of order");
 			return FALSE;
@@ -838,7 +838,7 @@ static boolean fetch_handle_frame(
 				fetch_finish("failed", "failed", "the part file could not be made");
 				return FALSE;
 			}
-			platform_log("map fetch: %lu piece hashes check; downloading %lu bytes", fetch.piece_count, fetch.size);
+			platform_log("map fetch: %u piece hashes check; downloading %u bytes", fetch.piece_count, fetch.size);
 #ifdef HALO_HOST_MAP_DOWNLOADS
 			if (fetch.player)
 				map_download_host_progress(MAP_DOWNLOAD_RECEIVING, 0, fetch.size);
@@ -863,12 +863,12 @@ static boolean fetch_handle_frame(
 }
 
 static void fetch_stream(
-	unsigned long now)
+	uint32_t now)
 {
 	for (;;)
 	{
-		long result = read_endpoint(fetch.endpoint, fetch.input + fetch.input_used, INPUT_SIZE - fetch.input_used);
-		long offset = 0;
+		int32_t result = read_endpoint(fetch.endpoint, fetch.input + fetch.input_used, INPUT_SIZE - fetch.input_used);
+		int32_t offset = 0;
 
 		if (result == 0 || (result < 0 && result != _transport_result_operation_would_block))
 		{
@@ -879,19 +879,19 @@ static void fetch_stream(
 			fetch.input_used += result;
 		while (fetch.input_used - offset >= 4)
 		{
-			unsigned long length = map_share_get32(fetch.input + offset);
+			uint32_t length = map_share_get32(fetch.input + offset);
 
 			if (!length || length > MAP_SHARE_FRAME_MAXIMUM)
 			{
 				fetch_finish("failed", "bad data", "the host sent a frame out of range");
 				return;
 			}
-			if ((unsigned long)(fetch.input_used - offset - 4) < length)
+			if ((uint32_t)(fetch.input_used - offset - 4) < length)
 				break;
 			fetch.last_received = now;
-			if (!fetch_handle_frame(fetch.input[offset + 4], fetch.input + offset + 5, (long)length - 1))
+			if (!fetch_handle_frame(fetch.input[offset + 4], fetch.input + offset + 5, (int32_t)length - 1))
 				return;
-			offset += 4 + (long)length;
+			offset += 4 + (int32_t)length;
 		}
 		if (offset)
 		{
@@ -903,11 +903,11 @@ static void fetch_stream(
 	}
 	/* (blocks handled above may have come after now: the time again) */
 	now = fetch_now();
-	if ((long)(now - fetch.last_received) > SILENCE_TIMEOUT)
+	if ((int32_t)(now - fetch.last_received) > SILENCE_TIMEOUT)
 		fetch_finish("failed", "timed out", "the host's stream went silent for 30 seconds");
-	else if ((long)(now - fetch.last_piece) > PIECE_TIMEOUT)
+	else if ((int32_t)(now - fetch.last_piece) > PIECE_TIMEOUT)
 		fetch_finish("failed", "timed out", "no piece of the map came for a minute");
-	else if ((long)(now - fetch.last_sent) >= KEEP_ALIVE_INTERVAL && !fetch_frame(MAP_SHARE_FRAME_KEEP_ALIVE, NULL, 0))
+	else if ((int32_t)(now - fetch.last_sent) >= KEEP_ALIVE_INTERVAL && !fetch_frame(MAP_SHARE_FRAME_KEEP_ALIVE, NULL, 0))
 		fetch_finish("failed", "failed", "the host closed the stream");
 }
 
@@ -939,7 +939,7 @@ void map_share_fetch_update(
 	boolean main_menu_loaded,
 	real seconds)
 {
-	unsigned long now = fetch_now();
+	uint32_t now = fetch_now();
 
 	switch (fetch.state)
 	{
@@ -972,7 +972,7 @@ void map_share_fetch_update(
 		fetch_join(now);
 		break;
 	case _fetch_leaving:
-		if ((long)(now - fetch.state_time) >= LEAVE_DELAY)
+		if ((int32_t)(now - fetch.state_time) >= LEAVE_DELAY)
 		{
 			dispose_global_network_game_client();
 			platform_log("map fetch: left");
@@ -990,7 +990,7 @@ void map_share_fetch_update(
 /* each frame once joined: dropped by the host, the map changed, or a wait
 run out, else the next step */
 static void fetch_joined_update(
-	unsigned long now)
+	uint32_t now)
 {
 	if (network_game_client_map_fetch_state() < 2)
 	{
@@ -1010,7 +1010,7 @@ static void fetch_joined_update(
 	{
 		if (fetch.record)
 			fetch_ask();
-		else if ((long)(now - fetch.state_time) > RECORD_TIMEOUT)
+		else if ((int32_t)(now - fetch.state_time) > RECORD_TIMEOUT)
 			fetch_finish("failed", "timed out", "the host sent no game record");
 	}
 	else if (fetch.state == _fetch_asked)
@@ -1018,7 +1018,7 @@ static void fetch_joined_update(
 		if (fetch.offered)
 			fetch_connect();
 		else if (!fetch.short_form && network_distributed_share_extra(FALSE) &&
-			(long)(now - fetch.state_time) > SHORT_FORM_DELAY)
+			(int32_t)(now - fetch.state_time) > SHORT_FORM_DELAY)
 		{
 			/* (no answer to the longer form: a chupa-43a host reads only the
 			old one; asked once more in it) */
@@ -1026,13 +1026,13 @@ static void fetch_joined_update(
 			fetch_send(MAP_SHARE_MESSAGE_REQUEST, fetch.request, sizeof(fetch.request));
 			platform_log("map fetch: no answer yet; asked again in the older form");
 		}
-		else if ((long)(now - fetch.state_time) > OFFER_TIMEOUT)
+		else if ((int32_t)(now - fetch.state_time) > OFFER_TIMEOUT)
 			fetch_finish("failed", "timed out", "the host did not answer the request in 30 seconds");
 	}
 	else if (fetch.state == _fetch_streaming)
 		fetch_stream(now);
 	if ((fetch.state == _fetch_asked || fetch.state == _fetch_streaming) && fetch.offered &&
-		(long)(fetch_now() - fetch.last_progress) >= PROGRESS_INTERVAL)
+		(int32_t)(fetch_now() - fetch.last_progress) >= PROGRESS_INTERVAL)
 	{
 		fetch_progress(MAP_SHARE_PROGRESS_DOWNLOADING);
 	}
@@ -1044,7 +1044,7 @@ static void fetch_joined_update(
 boolean map_share_player_start(
 	char const *host,
 	char const *file,
-	unsigned long version)
+	uint32_t version)
 {
 	short fetching;
 
@@ -1089,7 +1089,7 @@ boolean map_share_player_busy(
 void map_share_player_update(
 	void)
 {
-	unsigned long now;
+	uint32_t now;
 
 	if (!fetch.player)
 		return;
@@ -1107,7 +1107,7 @@ void map_share_player_update(
 	case _fetch_leaving:
 		/* (a moment for the last progress to reach the host, then the game
 		left: the network searching again, for the game to be joined) */
-		if ((long)(now - fetch.state_time) >= LEAVE_DELAY)
+		if ((int32_t)(now - fetch.state_time) >= LEAVE_DELAY)
 		{
 			short fetching = fetch.fetching;
 
@@ -1131,7 +1131,7 @@ void map_share_player_update(
 
 boolean map_share_fetch_game_record(
 	char const *wire_level,
-	unsigned long version,
+	uint32_t version,
 	short player_count)
 {
 	char level[MAP_SHARE_LEVEL_SIZE];
@@ -1147,7 +1147,7 @@ boolean map_share_fetch_game_record(
 		csmemcpy(fetch.level, level, sizeof(level));
 		fetch.version = version;
 		fetch.record = TRUE;
-		platform_log("map fetch: the host's game is on %s (version %08lx), %d players", level, version,
+		platform_log("map fetch: the host's game is on %s (version %08x), %d players", level, version,
 			(int)player_count);
 	}
 	fetch.players = player_count;
@@ -1156,12 +1156,12 @@ boolean map_share_fetch_game_record(
 
 boolean map_share_client_message(
 	void const *message,
-	long size,
+	int32_t size,
 	boolean reliable)
 {
 	unsigned char type;
 	unsigned char const *body;
-	long body_size;
+	int32_t body_size;
 
 	unsigned char narrow[MAP_SHARE_RECEIVE_LIMIT];
 	int narrow_size;
@@ -1225,7 +1225,7 @@ boolean map_share_client_message(
 		{
 			char text[160];
 
-			snprintf(text, sizeof(text), "the map is %lu MB, more than the %d MB any map may be", fetch.size >> 20,
+			snprintf(text, sizeof(text), "the map is %u MB, more than the %d MB any map may be", fetch.size >> 20,
 				MAP_LIMIT >> 20);
 			fetch_finish("failed", "too large", text);
 			return TRUE;
@@ -1252,7 +1252,7 @@ boolean map_share_client_message(
 			}
 			if (fetch.size > fetch.maximum)
 			{
-				snprintf(text, sizeof(text), "the map is %lu MB, more than the %lu MB you allow", fetch.size >> 20,
+				snprintf(text, sizeof(text), "the map is %u MB, more than the %u MB you allow", fetch.size >> 20,
 					fetch.maximum >> 20);
 				fetch_finish("failed", "too large", text);
 				return TRUE;
@@ -1271,7 +1271,7 @@ boolean map_share_client_message(
 			fetch_finish("failed", "failed", "out of memory");
 			return TRUE;
 		}
-		platform_log("map fetch: the host offered %lu bytes", fetch.size);
+		platform_log("map fetch: the host offered %u bytes", fetch.size);
 		fetch_progress(MAP_SHARE_PROGRESS_DOWNLOADING);
 	}
 	return TRUE;

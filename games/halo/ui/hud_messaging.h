@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __HUD_MESSAGING_H
 #define __HUD_MESSAGING_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -30,7 +31,7 @@ void hud_messaging_dispose(
 /* port: network co-op (port/linux/game/network_coop.c) */
 struct hud_timer_state
 {
-	long reference_time;
+	int32_t reference_time;
 	short ticks;
 	short flash_cutoff;
 	short x, y;
@@ -84,15 +85,15 @@ void hud_render_timer(
 #ifdef HALO_GAME_BROWSER
 void hud_render_round(
 	short local_player_index,
-	long ticks,
-	long warning_ticks,
-	long red_score,
-	unsigned long red_color,
-	long blue_score,
-	unsigned long blue_color);
+	int32_t ticks,
+	int32_t warning_ticks,
+	int32_t red_score,
+	uint32_t red_color,
+	int32_t blue_score,
+	uint32_t blue_color);
 void hud_render_large_count(
 	short local_player_index,
-	long value);
+	int32_t value);
 #endif
 /* port: the characters a HUD message line keeps: hud_print_message copies
 at most 63 with ustrncpy, so a longer message would have no terminator */
@@ -102,11 +103,11 @@ void hud_print_message(
 	wchar_t const *message);
 void hud_add_item_message(
 	short local_player_index,
-	long item_definition_index,
+	int32_t item_definition_index,
 	short quantity,
 	char message_offset);
 void hud_broadcast_team_message(
-	long victim_player_index,
+	int32_t victim_player_index,
 	wchar_t const *message);
 void hud_messaging_update(
 	short local_player_index);
@@ -134,9 +135,9 @@ void hud_set_state_text(
 	wchar_t const *message);
 wchar_t *hud_messaging_get_objective(
 	void);
-long hud_get_small_font_index(
+int32_t hud_get_small_font_index(
 	void);
-long hud_get_font_index(
+int32_t hud_get_font_index(
 	void);
 union real_argb_color *hud_get_text_color(
 	union real_argb_color *result);

@@ -10,6 +10,7 @@ header included in hcex build.
 
 /* ---------- headers */
 
+#include "cseries/cseries.h"
 #include "math/integer_math.h"
 
 /* ---------- constants */
@@ -101,15 +102,15 @@ void *bitmap_mipmap_address(
 pixel32 bitmap_format_to_a8r8g8b8(
 	short format,
 	void const *mipmap_address,
-	long pixel_index);
+	int32_t pixel_index);
 byte palette_find_closest_match(
 	pixel32 const *palette,
 	pixel32 color);
 short bitmap_get_max_mipmap_count(
 	struct bitmap_data *bitmap);
-long bitmap_get_pixel_count(
+int32_t bitmap_get_pixel_count(
 	struct bitmap_data *bitmap);
-long bitmap_get_pixel_data_size(
+int32_t bitmap_get_pixel_data_size(
 	struct bitmap_data *bitmap);
 short bitmap_mipmap_get_width(
 	struct bitmap_data *bitmap,
@@ -120,10 +121,10 @@ short bitmap_mipmap_get_height(
 short bitmap_mipmap_get_depth(
 	struct bitmap_data *bitmap,
 	short mipmap_index);
-long bitmap_mipmap_get_pixel_data_size(
+int32_t bitmap_mipmap_get_pixel_data_size(
 	struct bitmap_data *bitmap,
 	short mipmap_index);
-long bitmap_mipmap_get_row_pitch(
+int32_t bitmap_mipmap_get_row_pitch(
 	struct bitmap_data *bitmap,
 	short mipmap_index);
 
@@ -148,13 +149,13 @@ boolean valid_real_rgb_color(
 
 union real_rgb_color *rgb_colors_interpolate(
 	union real_rgb_color *rgb_result,
-	unsigned long flags,
+	uint32_t flags,
 	union real_rgb_color const *rgb_lower_bound,
 	union real_rgb_color const *rgb_upper_bound,
 	real u);
 union real_rgb_color *rgb_colors_interpolate_and_scale(
 	union real_rgb_color *rgb_result,
-	unsigned long flags,
+	uint32_t flags,
 	union real_argb_color const *argb_lower_bound,
 	union real_argb_color const *argb_upper_bound,
 	union real_rgb_color const *rgb_scale,

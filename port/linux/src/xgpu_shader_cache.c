@@ -47,7 +47,7 @@ struct cached_shader
 	GLuint shader;
 	/* the text, while it waits to be compiled (warming) */
 	char *source;
-	unsigned long length;
+	uint32_t length;
 	/* in the file already */
 	BOOL saved;
 #ifdef HALO_SHADER_PREP
@@ -73,13 +73,13 @@ static struct
 	BOOL initialized;
 	char path[1024];
 	FILE *file;
-	unsigned long file_bytes;
+	uint32_t file_bytes;
 	BOOL full;
 	struct cached_shader *shaders[SHADER_BUCKETS];
 	struct cached_pair *pairs[PAIR_BUCKETS];
 	/* a shader's GL name to its entry, for the pairs program_get links */
 	struct cached_shader **by_name;
-	unsigned long by_name_count;
+	uint32_t by_name_count;
 } cache;
 
 static unsigned long long milliseconds(void)
@@ -91,10 +91,10 @@ static unsigned long long milliseconds(void)
 }
 
 /* FNV-1a, 64 bits, of the text, the type mixed in */
-static unsigned long long text_hash(GLenum type, const char *text, unsigned long length)
+static unsigned long long text_hash(GLenum type, const char *text, uint32_t length)
 {
 	unsigned long long hash = 14695981039346656037ULL ^ (unsigned long long)type;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < length; index++)
 		hash = (hash ^ (unsigned char)text[index]) * 1099511628211ULL;
@@ -128,14 +128,14 @@ static struct cached_shader *shader_add(unsigned long long hash, GLenum type)
 
 static void shader_name_set(struct cached_shader *entry)
 {
-	unsigned long name = entry->shader;
+	uint32_t name = entry->shader;
 
 	/* (GL names are small numbers, given out in turn) */
 	if (!name || name > 0x100000)
 		return;
 	if (name >= cache.by_name_count)
 	{
-		unsigned long count = cache.by_name_count ? cache.by_name_count : 1024;
+		uint32_t count = cache.by_name_count ? cache.by_name_count : 1024;
 		struct cached_shader **grown;
 
 		while (count <= name)
@@ -211,7 +211,7 @@ static void file_rewrite(void)
 {
 	char temporary[1100];
 	FILE *file;
-	unsigned long bucket;
+	uint32_t bucket;
 	BOOL success;
 
 	snprintf(temporary, sizeof(temporary), "%s.tmp", cache.path);
@@ -328,7 +328,7 @@ static void file_open_for_appending(void)
 	if (!cache.file)
 		return;
 	fseek(cache.file, 0, SEEK_END);
-	cache.file_bytes = (unsigned long)ftell(cache.file);
+	cache.file_bytes = (uint32_t)ftell(cache.file);
 	if (cache.file_bytes == 0 && fwrite(SHADER_CACHE_HEADER, 1, 8, cache.file) == 8)
 		cache.file_bytes = 8;
 }
@@ -340,15 +340,15 @@ static void file_flush(void)
 		fflush(cache.file);
 }
 
-static BOOL file_has_room(unsigned long bytes)
+static BOOL file_has_room(uint32_t bytes)
 {
 	if (!cache.file || cache.full)
 		return FALSE;
 	if (cache.file_bytes + bytes > SHADER_CACHE_MAXIMUM_BYTES)
 	{
 		cache.full = TRUE;
-		platform_log("shader cache: %s is full (%lu MB): new shaders are no longer added", cache.path,
-			(unsigned long)(SHADER_CACHE_MAXIMUM_BYTES >> 20));
+		platform_log("shader cache: %s is full (%u MB): new shaders are no longer added", cache.path,
+			(uint32_t)(SHADER_CACHE_MAXIMUM_BYTES >> 20));
 		return FALSE;
 	}
 	cache.file_bytes += bytes;
@@ -384,7 +384,7 @@ static void cache_initialize(void)
 
 GLuint xgpu_shader_cache_compile(GLenum type, const char *source, const char *what)
 {
-	unsigned long length = (unsigned long)strlen(source);
+	uint32_t length = (uint32_t)strlen(source);
 	unsigned long long hash = text_hash(type, source, length);
 	struct cached_shader *entry;
 
@@ -441,7 +441,7 @@ BOOL xgpu_parallel_compile;
 
 GLuint xgpu_shader_cache_submit(GLenum type, const char *source)
 {
-	unsigned long length = (unsigned long)strlen(source);
+	uint32_t length = (uint32_t)strlen(source);
 	unsigned long long hash = text_hash(type, source, length);
 	struct cached_shader *entry;
 
@@ -519,16 +519,16 @@ int xgpu_program_finish(GLuint program, BOOL wait)
 
 #ifdef HALO_CONSOLE_CACHE_SCREEN
 /* (d3d8_gl.c: the ring, for the seconds the box takes over these) */
-void console_warm_screen(unsigned long done, unsigned long total);
+void console_warm_screen(uint32_t done, uint32_t total);
 #endif
 
 void xgpu_shader_cache_warm(void (*linked)(GLuint vertex_shader, GLuint fragment_shader, GLuint program))
 {
 #ifdef HALO_CONSOLE_CACHE_SCREEN
-	unsigned long total_steps = 0;
+	uint32_t total_steps = 0;
 #endif
 	unsigned long long start = milliseconds();
-	unsigned long bucket, shaders = 0, programs = 0, failed = 0, pair_count = 0, index;
+	uint32_t bucket, shaders = 0, programs = 0, failed = 0, pair_count = 0, index;
 	struct
 	{
 		struct cached_shader *vertex, *fragment;
@@ -655,7 +655,7 @@ void xgpu_shader_cache_warm(void (*linked)(GLuint vertex_shader, GLuint fragment
 	free(pending);
 	if (shaders || programs)
 	{
-		platform_log("shader cache: %lu shaders and %lu programs made ready in %llu ms%s (%s)", shaders, programs,
+		platform_log("shader cache: %u shaders and %u programs made ready in %llu ms%s (%s)", shaders, programs,
 			milliseconds() - start, failed ? ", some failed" : "", cache.path);
 	}
 }

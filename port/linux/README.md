@@ -144,8 +144,8 @@ Linux executable and library they make, fails on any version later than
 
 `ninja linux64` builds the same game as native x86-64 code,
 `build/linux64/chupathingy`, the way the macOS build does (the 64-bit build in
-[port/macos/README.md](../macos/README.md): `HALO_64BIT` and the `long`
-rewrite, `tools/lp64_build.py`). It needs the 64-bit glibc and SDL3
+[port/macos/README.md](../macos/README.md): `HALO_64BIT` and fixed-width
+game types, `tools/lp64_build.py`). It needs the 64-bit glibc and SDL3
 development files (`libsdl3-dev` on Debian 13 and Ubuntu 25.04 or later,
 `sdl3` on Arch Linux) instead of the 32-bit ones, and the 64-bit OpenGL and
 sound libraries to start. An SDL3 built by hand is found through

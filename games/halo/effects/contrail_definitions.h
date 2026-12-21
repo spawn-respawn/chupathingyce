@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __CONTRAIL_DEFINITIONS_H
 #define __CONTRAIL_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -65,11 +66,11 @@ struct contrail_point_state
 	real transition_duration_lower_bound;
 	real transition_duration_upper_bound;
 	struct tag_reference physics;
-	long reserved20[8];
+	int32_t reserved20[8];
 	real width;
 	real_argb_color color_lower_bound;
 	real_argb_color color_upper_bound;
-	unsigned long scale_flags;
+	uint32_t scale_flags;
 };
 
 struct contrail_shader
@@ -99,7 +100,7 @@ struct contrail_definition
 	struct tag_reference bitmap;
 	short first_sequence_index;
 	short sequence_count;
-	long reserved44[16];
+	int32_t reserved44[16];
 	struct contrail_shader shader;
 	struct tag_block states;
 };

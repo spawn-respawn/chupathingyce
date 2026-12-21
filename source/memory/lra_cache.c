@@ -61,14 +61,14 @@ static void lra_default_update_proc(
 	void **address,
 	void *new_address);
 #else
-	long *address,
-	long new_address);
+	int32_t *address,
+	int32_t new_address);
 #endif
 static void lra_default_delete_proc(
 #ifdef HALO_64BIT
 	void **address);
 #else
-	long *address);
+	int32_t *address);
 #endif
 static void lra_block_delete(
 	struct lra_block *block,
@@ -78,7 +78,7 @@ static void verify_lra_cache_block(
 	struct lra_cache *cache);
 static void verify_lra_cache(
 	struct lra_cache *cache);
-static long lra_block_offset(
+static int32_t lra_block_offset(
 	struct lra_cache *cache,
 	struct lra_block *block);
 
@@ -86,7 +86,7 @@ static long lra_block_offset(
 
 /* ---------- public code */
 
-long lra_full(
+int32_t lra_full(
 	struct lra_cache *cache)
 {
 	if (cache->last_block && cache->last_block->next)
@@ -99,7 +99,7 @@ long lra_full(
 
 struct lra_cache *lra_new(
 	char const *name,
-	long size,
+	int32_t size,
 	lra_update_proc update_proc,
 	lra_delete_proc delete_proc,
 	void *base_address)
@@ -129,7 +129,7 @@ struct lra_cache *lra_new(
 #ifdef HALO_64BIT
 			match_assert("c:\\halo\\SOURCE\\memory\\lra_cache.c", 107, !(POINTER_BITS(base_address)&3));
 #else
-			match_assert("c:\\halo\\SOURCE\\memory\\lra_cache.c", 107, !((long)base_address&3));
+			match_assert("c:\\halo\\SOURCE\\memory\\lra_cache.c", 107, !((int32_t)base_address&3));
 #endif
 
 			csmemset(cache, 0, sizeof(struct lra_cache));
@@ -240,11 +240,11 @@ void lra_unlock(
 
 void *lra_allocate(
 	struct lra_cache *cache,
-	long size,
+	int32_t size,
 #ifdef HALO_64BIT
 	void **address)
 #else
-	long *address)
+	int32_t *address)
 #endif
 {
 	void *result = NULL;
@@ -263,7 +263,7 @@ void *lra_allocate(
 
 		do
 		{
-			long write_offset = last_block ? lra_block_offset(cache, last_block)+last_block->size : 0;
+			int32_t write_offset = last_block ? lra_block_offset(cache, last_block)+last_block->size : 0;
 
 			if (next_block)
 			{
@@ -320,7 +320,7 @@ void *lra_allocate(
 #ifdef HALO_64BIT
 				cache->update_proc(address, result);
 #else
-				cache->update_proc(address, (long)result);
+				cache->update_proc(address, (int32_t)result);
 #endif
 
 				if (last_block)
@@ -343,8 +343,8 @@ static void lra_default_update_proc(
 	void **address,
 	void *new_address)
 #else
-	long *address,
-	long new_address)
+	int32_t *address,
+	int32_t new_address)
 #endif
 {
 	*address = new_address;
@@ -356,7 +356,7 @@ static void lra_default_delete_proc(
 #ifdef HALO_64BIT
 	void **address)
 #else
-	long *address)
+	int32_t *address)
 #endif
 {
 	*address = 0;
@@ -381,7 +381,7 @@ static void verify_lra_cache_block(
 	struct lra_block *block,
 	struct lra_cache *cache)
 {
-	long block_offset;
+	int32_t block_offset;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\memory\\lra_cache.c",
@@ -391,7 +391,7 @@ static void verify_lra_cache_block(
 			(block_offset=(char *)block-(char *)cache->base_address)>=0 &&
 			block->size+block_offset<=cache->size &&
 			(block_offset=(block->next ? (char *)block->next-(char *)cache->base_address : 0))>=0 &&
-			(unsigned long)(block_offset+sizeof(struct lra_block))<=(unsigned long)cache->size,
+			(uint32_t)(block_offset+sizeof(struct lra_block))<=(uint32_t)cache->size,
 		csprintf(temporary, "lra cache %s @%p block @%p appears to be corrupt", cache->name, cache, block));
 
 	return;
@@ -419,11 +419,11 @@ static void verify_lra_cache(
 	return;
 }
 
-static long lra_block_offset(
+static int32_t lra_block_offset(
 	struct lra_cache *cache,
 	struct lra_block *block)
 {
 	verify_lra_cache_block(block, cache);
 
-	return (long)((char *)block - (char *)cache->base_address);
+	return (int32_t)((char *)block - (char *)cache->base_address);
 }

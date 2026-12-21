@@ -30,7 +30,7 @@ enum
 
 struct sound_environment_definition
 {
-	long unknown;
+	int32_t unknown;
 	short priority;
 	short unused0;
 	real room_intensity;

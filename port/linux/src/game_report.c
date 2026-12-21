@@ -117,7 +117,7 @@ static size_t line_size(const struct browser_report_player *player)
 	return GAME_REPORT_LINE_SIZE + (line_has_extra(player) ? strlen(player->extra) + 4 : 0);
 }
 
-unsigned long game_report_size(const char *prefix, const struct browser_report_player *players, int count,
+uint32_t game_report_size(const char *prefix, const struct browser_report_player *players, int count,
 	const char *extra)
 {
 	size_t size = 256 + (prefix ? strlen(prefix) : 0) + (extra ? strlen(extra) + 4 : 0);
@@ -125,7 +125,7 @@ unsigned long game_report_size(const char *prefix, const struct browser_report_p
 
 	for (index = 0; index < count; index++)
 		size += line_size(&players[index]);
-	return (unsigned long)size;
+	return (uint32_t)size;
 }
 
 char *game_report_json(const char *prefix, int teams, int red_score, int blue_score, int duration_seconds,

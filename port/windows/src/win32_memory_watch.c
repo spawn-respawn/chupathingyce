@@ -12,13 +12,14 @@ In the 64-bit build (HALO_64BIT) the window is in the Xbox address space
 the 32-bit build, and host pointers are converted at the edges.
 */
 
+#include <stdint.h>
 #include <windows.h>
 
 /* the Xbox memory window (port/linux/src/platform.h: the desktop builds');
 with HALO_WINDOW_REBASE wherever port/linux/src/xbox_memory.c found room
 for it, pages named by host address as there */
 #ifdef HALO_WINDOW_REBASE
-extern unsigned long platform_contiguous_base;
+extern uint32_t platform_contiguous_base;
 #define PLATFORM_CONTIGUOUS_BASE platform_contiguous_base
 #else
 #define PLATFORM_CONTIGUOUS_BASE 0x80000000UL
@@ -37,16 +38,16 @@ extern unsigned long platform_contiguous_base;
 
 /* the Xbox address of a host pointer, or 0 (outside the window) for one
 outside the Xbox address space */
-static unsigned long watch_address(const void *pointer)
+static uint32_t watch_address(const void *pointer)
 {
 	unsigned long long offset = (unsigned long long)(ULONG_PTR)pointer - XBOX_ADDRESS_SPACE_BASE;
 
-	return offset < XBOX_ADDRESS_SPACE_SIZE ? (unsigned long)offset : 0;
+	return offset < XBOX_ADDRESS_SPACE_SIZE ? (uint32_t)offset : 0;
 }
 #define WATCH_ADDRESS(pointer) watch_address(pointer)
 #define WATCH_POINTER(address) xbox_pointer(address)
 #else
-#define WATCH_ADDRESS(pointer) ((unsigned long)(pointer))
+#define WATCH_ADDRESS(pointer) ((uint32_t)(pointer))
 #define WATCH_POINTER(address) ((void *)(address))
 #endif
 
@@ -61,17 +62,17 @@ static volatile LONG page_generation[WATCH_PAGE_COUNT];
 static volatile LONG current_generation = 1;
 static BOOL watch_active = FALSE;
 
-static BOOL in_window(unsigned long address)
+static BOOL in_window(uint32_t address)
 {
 	return address >= PLATFORM_CONTIGUOUS_BASE && address - PLATFORM_CONTIGUOUS_BASE < PLATFORM_CONTIGUOUS_SIZE;
 }
 
-static unsigned long page_index(unsigned long address)
+static uint32_t page_index(uint32_t address)
 {
 	return (address - PLATFORM_CONTIGUOUS_BASE) / WATCH_PAGE_SIZE;
 }
 
-static void mark_written(unsigned long page)
+static void mark_written(uint32_t page)
 {
 	DWORD previous;
 
@@ -92,7 +93,7 @@ static LONG CALLBACK watch_handler(EXCEPTION_POINTERS *exception)
 	if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2 &&
 		record->ExceptionInformation[0] != 8)
 	{
-		unsigned long address = WATCH_ADDRESS((void *)record->ExceptionInformation[1]);
+		uint32_t address = WATCH_ADDRESS((void *)record->ExceptionInformation[1]);
 
 		if (in_window(address) && page_protected[page_index(address)] == 1)
 		{
@@ -113,9 +114,9 @@ void memory_watch_initialize(void)
 		watch_active = TRUE;
 }
 
-void memory_watch_protect(unsigned long address, unsigned long size)
+void memory_watch_protect(uint32_t address, uint32_t size)
 {
-	unsigned long first, last, page;
+	uint32_t first, last, page;
 
 	if (!watch_active || !size || !in_window(address))
 		return;
@@ -128,7 +129,7 @@ void memory_watch_protect(unsigned long address, unsigned long size)
 	{
 		if (page_protected[page] != 1)
 		{
-			unsigned long begin = page, retry;
+			uint32_t begin = page, retry;
 			DWORD previous;
 
 			/* A texture spans hundreds of adjacent pages: one protection
@@ -152,14 +153,14 @@ void memory_watch_protect(unsigned long address, unsigned long size)
 	}
 }
 
-unsigned long memory_watch_serial(void)
+uint32_t memory_watch_serial(void)
 {
-	return (unsigned long)current_generation;
+	return (uint32_t)current_generation;
 }
 
-unsigned long memory_watch_generation(unsigned long address, unsigned long size)
+uint32_t memory_watch_generation(uint32_t address, uint32_t size)
 {
-	unsigned long first, last, page, newest = 0;
+	uint32_t first, last, page, newest = 0;
 
 	if (!size || !in_window(address))
 		return 0;
@@ -169,16 +170,16 @@ unsigned long memory_watch_generation(unsigned long address, unsigned long size)
 		last = WATCH_PAGE_COUNT - 1;
 	for (page = first; page <= last; page++)
 	{
-		if ((unsigned long)page_generation[page] > newest)
-			newest = (unsigned long)page_generation[page];
+		if ((uint32_t)page_generation[page] > newest)
+			newest = (uint32_t)page_generation[page];
 	}
 	return newest;
 }
 
-void memory_watch_prepare_write(void *address, unsigned long size)
+void memory_watch_prepare_write(void *address, uint32_t size)
 {
-	unsigned long start = WATCH_ADDRESS(address);
-	unsigned long first, last, page;
+	uint32_t start = WATCH_ADDRESS(address);
+	uint32_t first, last, page;
 
 	if (!watch_active || !size)
 		return;
@@ -197,10 +198,10 @@ void memory_watch_prepare_write(void *address, unsigned long size)
 	}
 }
 
-void memory_watch_forget(void *address, unsigned long size)
+void memory_watch_forget(void *address, uint32_t size)
 {
-	unsigned long start = WATCH_ADDRESS(address);
-	unsigned long first, last, page;
+	uint32_t start = WATCH_ADDRESS(address);
+	uint32_t first, last, page;
 
 	if (!size || !in_window(start))
 		return;

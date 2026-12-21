@@ -194,14 +194,14 @@ static short missing_maps_line_count;
 /* the folder the game looked for the maps in, as the player finds it */
 static void missing_maps_folder(
 	char *folder,
-	long size)
+	int32_t size)
 {
 #ifdef HALO_XBOX_CONSOLE
 	/* (the title's own folder: d:\ is where its executable is) */
 	csstrncpy(folder, "D:\\maps", size - 1);
 	folder[size - 1] = 0;
 #else
-	extern void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+	extern void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 	char path[MISSING_MAPS_LINE_LENGTH * 2];
 
 	platform_translate_path("d:\\maps", path, sizeof(path));
@@ -216,7 +216,7 @@ static void missing_maps_folder(
 
 		if (getcwd(working, sizeof(working)))
 		{
-			unsigned long length = (unsigned long)strlen(working);
+			uint32_t length = (uint32_t)strlen(working);
 
 			while (length > 1 && (working[length - 1] == '/' || working[length - 1] == '\\'))
 				working[--length] = 0;
@@ -230,7 +230,7 @@ static void missing_maps_folder(
 		path[sizeof(path) - 1] = 0;
 	}
 	if (console_path_shown)
-		console_path_shown(path, folder, (unsigned long)size);
+		console_path_shown(path, folder, (uint32_t)size);
 	else
 	{
 		csstrncpy(folder, path, size - 1);
@@ -270,12 +270,12 @@ static void missing_maps_add_wrapped(
 	short columns)
 {
 	char piece[MISSING_MAPS_LINE_LENGTH];
-	long length = (long)strlen(text);
+	int32_t length = (int32_t)strlen(text);
 
 	while (length > columns && missing_maps_line_count < MISSING_MAPS_LINES)
 	{
-		long cut = columns;
-		long index;
+		int32_t cut = columns;
+		int32_t index;
 
 		for (index = columns; index > columns / 2; index--)
 		{
@@ -307,16 +307,16 @@ struct missing_maps_rectangle
 /* (taken from the heap when the screen is shown, which it is only on a
 console without maps, and kept: the screen never returns) */
 static struct missing_maps_rectangle *missing_maps_rectangles;
-static long missing_maps_rectangle_count;
+static int32_t missing_maps_rectangle_count;
 /* (the size they were laid out for: 0 before the first) */
-static long missing_maps_layout_width;
-static long missing_maps_layout_height;
+static int32_t missing_maps_layout_width;
+static int32_t missing_maps_layout_height;
 
-static long missing_maps_rectangle_add(
-	long x0,
-	long y0,
-	long x1,
-	long y1,
+static int32_t missing_maps_rectangle_add(
+	int32_t x0,
+	int32_t y0,
+	int32_t x1,
+	int32_t y1,
 	pixel32 color)
 {
 	struct missing_maps_rectangle *rectangle;
@@ -337,8 +337,8 @@ static long missing_maps_rectangle_add(
 of pixels, a run the same as the one above it making that one taller */
 static void missing_maps_layout_text(
 	char const *text,
-	long x,
-	long y,
+	int32_t x,
+	int32_t y,
 	short scale,
 	pixel32 color)
 {
@@ -349,7 +349,7 @@ static void missing_maps_layout_text(
 		/* (the row above's runs, by their first column: their end and their
 		rectangle, NONE for none) */
 		short open_end[MISSING_MAPS_GLYPH_WIDTH];
-		long open_rectangle[MISSING_MAPS_GLYPH_WIDTH];
+		int32_t open_rectangle[MISSING_MAPS_GLYPH_WIDTH];
 		short row, column;
 
 		if (character < MISSING_MAPS_FIRST_CHARACTER ||
@@ -366,7 +366,7 @@ static void missing_maps_layout_text(
 		for (row = 0; row < MISSING_MAPS_GLYPH_ROWS; row++)
 		{
 			short end[MISSING_MAPS_GLYPH_WIDTH];
-			long rectangle[MISSING_MAPS_GLYPH_WIDTH];
+			int32_t rectangle[MISSING_MAPS_GLYPH_WIDTH];
 
 			for (column = 0; column < MISSING_MAPS_GLYPH_WIDTH; column++)
 			{
@@ -419,12 +419,12 @@ static void missing_maps_layout_text(
 /* the lines laid out as rectangles for a screen of width by height, once
 (again only if the size changes) */
 static void missing_maps_layout(
-	long width,
-	long height)
+	int32_t width,
+	int32_t height)
 {
-	long block_height = 0;
-	long block_width = 0;
-	long x, y;
+	int32_t block_height = 0;
+	int32_t block_width = 0;
+	int32_t x, y;
 	short line_index;
 
 	if (width == missing_maps_layout_width && height == missing_maps_layout_height)
@@ -435,7 +435,7 @@ static void missing_maps_layout(
 	for (line_index = 0; line_index < missing_maps_line_count; line_index++)
 	{
 		struct missing_maps_line const *line = &missing_maps_lines[line_index];
-		long line_width = (long)strlen(line->text) * MISSING_MAPS_CELL_WIDTH * line->scale;
+		int32_t line_width = (int32_t)strlen(line->text) * MISSING_MAPS_CELL_WIDTH * line->scale;
 
 		block_height += MISSING_MAPS_CELL_HEIGHT * line->scale;
 		block_width = MAX(block_width, line_width);
@@ -450,7 +450,7 @@ static void missing_maps_layout(
 		missing_maps_layout_text(line->text, x, y, line->scale, line->color);
 		y += MISSING_MAPS_CELL_HEIGHT * line->scale;
 	}
-	error(_error_silent, "missing maps screen: %ld rectangles for %ldx%ld", missing_maps_rectangle_count, width, height);
+	error(_error_silent, "missing maps screen: %d rectangles for %dx%d", missing_maps_rectangle_count, width, height);
 
 	return;
 }
@@ -460,9 +460,9 @@ static void missing_maps_draw_rectangles(
 	void)
 {
 	D3DRECT batch[MISSING_MAPS_CLEAR_BATCH];
-	long count = 0;
+	int32_t count = 0;
 	pixel32 color = 0;
-	long index;
+	int32_t index;
 
 	for (index = 0; index <= missing_maps_rectangle_count; index++)
 	{
@@ -487,8 +487,8 @@ static void missing_maps_draw_rectangles(
 /* the screen's surface (the game's primary target, which it presents), its
 size in the renderer's units, the whole of it the viewport */
 static boolean missing_maps_frame_begin(
-	long *width,
-	long *height)
+	int32_t *width,
+	int32_t *height)
 {
 	D3DSurface *surface = rasterizer_get_target(MISSING_MAPS_TARGET_RENDER_PRIMARY, 0);
 	D3DSURFACE_DESC description;
@@ -498,8 +498,8 @@ static boolean missing_maps_frame_begin(
 		return FALSE;
 	IDirect3DDevice8_SetRenderTarget(global_d3d_device, surface, NULL);
 	IDirect3DSurface8_GetDesc(surface, &description);
-	*width = description.Width ? (long)description.Width : 640;
-	*height = description.Height ? (long)description.Height : 480;
+	*width = description.Width ? (int32_t)description.Width : 640;
+	*height = description.Height ? (int32_t)description.Height : 480;
 	viewport.X = 0;
 	viewport.Y = 0;
 	viewport.Width = *width;
@@ -515,7 +515,7 @@ static boolean missing_maps_frame_begin(
 static void missing_maps_draw(
 	void)
 {
-	long width, height;
+	int32_t width, height;
 
 	if (!missing_maps_frame_begin(&width, &height))
 		return;
@@ -558,7 +558,7 @@ void missing_maps_screen(
 	char line[MISSING_MAPS_LINE_LENGTH];
 	/* (the body's letters at twice their size: 46 to a line of 640) */
 	short const columns = (short)((640 - 2 * 24) / (MISSING_MAPS_CELL_WIDTH * 2));
-	unsigned long pass;
+	uint32_t pass;
 
 	if (!missing_maps_rectangles)
 		missing_maps_rectangles = system_malloc(MISSING_MAPS_RECTANGLES * sizeof(*missing_maps_rectangles));

@@ -933,8 +933,8 @@ symbols in this file:
 #include "saved games/player_profile_list.h" /* port: the profile list's start */
 /* port: (saved games/playlist_profile.h's, whose other prototypes this unit
 declares its own way) */
-boolean playlist_profile_get_options(long playlist_profile_index, struct game_variant_options *options);
-boolean playlist_profile_get_mode_options(long playlist_profile_index, byte *modes);
+boolean playlist_profile_get_options(int32_t playlist_profile_index, struct game_variant_options *options);
+boolean playlist_profile_get_mode_options(int32_t playlist_profile_index, byte *modes);
 #include "text/unicode.h"
 #include "halo_menus.h" /* port: PC_MENU_FUNCTION_BASE */
 #include "halo_console_features.h" /* port: HALO_GUIDE */
@@ -1017,13 +1017,13 @@ struct game_variant_data
 #endif
 struct event_handler_globals
 {
-	long function_count;
+	int32_t function_count;
 	char const **function_names;
-	long unknown08;
-	long profile_index;
+	int32_t unknown08;
+	int32_t profile_index;
 	char *single_player_levels[NUMBER_OF_SINGLE_PLAYER_LEVELS];
-	long last_player1_profile_index;
-	long unknown3C;
+	int32_t last_player1_profile_index;
+	int32_t unknown3C;
 	char *multiplayer_levels[13];
 	short unknown74;
 };
@@ -1034,24 +1034,24 @@ struct event_handler_globals
 struct playlist_profile_item_options_prefix
 {
 	byte unknown00[0x20];
-	unsigned long flags;
+	uint32_t flags;
 	byte unknown24[0x20];
-	long weapon_set;
-	long vehicle_set;
+	int32_t weapon_set;
+	int32_t vehicle_set;
 };
 
 /* ---------- prototypes */
 
 void game_engine_playlist_next(
-	long,
-	long,
-	long);
+	int32_t,
+	int32_t,
+	int32_t);
 void playlist_profile_delete(
-	long profile_index);
+	int32_t profile_index);
 boolean virtual_keyboard_launch(
 	void *text,
-	long maximum_length,
-	long keyboard_type);
+	int32_t maximum_length,
+	int32_t keyboard_type);
 void *network_game_client_get_game(
 	void *client);
 short network_game_client_get_machine_index(
@@ -1092,9 +1092,9 @@ void playlist_profiles_enumerate_available_to_local_player_index(
 #if defined(__BIG_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
 	word *profile_count,
 #else
-	long *profile_count,
+	int32_t *profile_count,
 #endif
-	long *profile_indices);
+	int32_t *profile_indices);
 extern byte cached_variant_profile[0x144];
 static boolean new_campaign_chosen(
 	struct widget_instance *widget,
@@ -1125,7 +1125,7 @@ static boolean ui_widget_port_map_hostable(
 	return FALSE;
 }
 
-long playlist_profile_new(
+int32_t playlist_profile_new(
 	short local_player_index,
 	wchar_t *name);
 struct game_variant_data *build_game_variant_slayer(
@@ -1388,7 +1388,7 @@ static boolean player_profile_save_changes(
 	struct event_record *event,
 	boolean *widget_deleted);
 /* the layout spinner's index that stands for a kept Bumper Jumper, or NONE */
-static long g_button_preset_kept_index = NONE;
+static int32_t g_button_preset_kept_index = NONE;
 extern struct widget_instance *g_list_widget_watched;
 extern boolean g_list_widget_watched_stepped;
 
@@ -1836,11 +1836,11 @@ struct event_handler_globals event_handler_functions =
 port/linux/game/stubbs_campaign.c) */
 boolean shadowrun_mode_active(void);
 char const *shadowrun_mode_campaign_level(void);
-char const *shadowrun_mode_campaign_row_level(long row);
+char const *shadowrun_mode_campaign_row_level(int32_t row);
 short shadowrun_mode_campaign_rows(void);
 
 static char *ui_single_player_level(
-	long level_index)
+	int32_t level_index)
 {
 	/* (Stubbs's twelve: the last two are past Halo's ten, never read) */
 	if (stubbs_mode_active())
@@ -1857,11 +1857,11 @@ static char *ui_single_player_level(
 filled anew for a name it lacks (a game's map the list hasn't been shown
 since, or one new in maps\ce): NONE if none does. A name looked for in vain
 isn't looked for again until another is */
-long ui_map_list_lookup(
+int32_t ui_map_list_lookup(
 	char const *map_name)
 {
 	static char missing[64];
-	long row;
+	int32_t row;
 
 	if (!map_name)
 		return NONE;
@@ -1917,7 +1917,7 @@ static boolean new_campaign_decision(
 		{
 			if (new_campaign_profile_name[0])
 			{
-				long profile_index;
+				int32_t profile_index;
 
 				player_ui_set_single_player_local_player_controller(0, event_handler_functions.unknown74);
 				profile_index = player_profile_new(event_handler_functions.unknown74, new_campaign_profile_name);
@@ -1970,7 +1970,7 @@ static boolean create_and_begin_editing_new_gametype_profile(
 	boolean *widget_deleted)
 {
 	boolean result;
-	long profile_index;
+	int32_t profile_index;
 	wchar_t name[128];
 	struct game_variant_data source_variant;
 	struct game_variant_data variant;
@@ -2035,7 +2035,7 @@ static boolean system_link_direct_ip_chosen(
 }
 
 /* port: (tag_files.h's) */
-char *tag_get_name(long tag_index);
+char *tag_get_name(int32_t tag_index);
 
 /* port: its screen, opened as X's handler opens it (menu_tags.c): B comes
 back to System Link */
@@ -2079,7 +2079,7 @@ static boolean network_game_join_game_from_server_list(
 	boolean result;
 	byte *server;
 	struct widget_instance *topmost_parent;
-	long focused_child_parent_widget_tag;
+	int32_t focused_child_parent_widget_tag;
 	register short zero;
 
 	zero = 0;
@@ -2605,7 +2605,7 @@ static boolean delete_playlist_profile_final(
 	boolean *widget_deleted)
 {
 	boolean result = FALSE;
-	long profile_index = event_handler_functions.profile_index;
+	int32_t profile_index = event_handler_functions.profile_index;
 
 	if ((profile_index & 0xF) == 1)
 	{
@@ -2613,7 +2613,7 @@ static boolean delete_playlist_profile_final(
 		result = TRUE;
 	}
 	else
-		error(2, "#0x%08lX is not a playlist profile index", profile_index);
+		error(2, "#0x%08X is not a playlist profile index", profile_index);
 	return result;
 }
 
@@ -2712,7 +2712,7 @@ static boolean delete_player_profile_final(
 	boolean *widget_deleted)
 {
 	boolean result = FALSE;
-	long profile_index = event_handler_functions.profile_index;
+	int32_t profile_index = event_handler_functions.profile_index;
 
 	if (!(profile_index & 0x40000000))
 	{
@@ -2722,7 +2722,7 @@ static boolean delete_player_profile_final(
 			result = TRUE;
 		}
 		else
-			error(2, "#0x%08lX is not a player profile index", profile_index);
+			error(2, "#0x%08X is not a player profile index", profile_index);
 	}
 	else
 	{
@@ -2759,9 +2759,9 @@ static boolean netgame_unjoin_player(
 		{
 			struct network_game *game = network_game_client_get_game(client);
 			short machine_index;
-			long machine_player_count;
+			int32_t machine_player_count;
 			struct network_player *player;
-			long player_index;
+			int32_t player_index;
 			struct network_player *test_player;
 
 			player = NULL;
@@ -2772,7 +2772,7 @@ static boolean netgame_unjoin_player(
 			{
 				/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
 				test_player = game->players;
-				for (player_index = 0; player_index < (long)NUMBEROF(game->players); player_index++, test_player++)
+				for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++, test_player++)
 				{
 					if (network_player_is_valid(test_player) &&
 						(short)test_player->machine_index == (short)machine_index)
@@ -2847,7 +2847,7 @@ static boolean new_campaign_if_no_custom_player_profiles_exist(
 	boolean *widget_deleted)
 {
 	word profile_count = 1;
-	long profile_index;
+	int32_t profile_index;
 	boolean result;
 	player_profiles_enumerate_available_to_local_player_index(NONE, &profile_count, &profile_index, FALSE);
 	if ((short)profile_count > 0)
@@ -2999,9 +2999,9 @@ static boolean delete_player_profile_request(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	long definition_tag_index = widget->definition_tag_index;
+	int32_t definition_tag_index = widget->definition_tag_index;
 	struct ui_widget_definition *definition = ui_widget_definition_get(definition_tag_index);
-	long profile_index;
+	int32_t profile_index;
 
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4111,
 		definition->type == 0 && definition->child_count >= 3,
@@ -3020,7 +3020,7 @@ static boolean delete_player_profile_request(
 		widget->parameters.list.selected_index >= 0 &&
 		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
 		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
-	profile_index = ((long *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
 	event_handler_functions.profile_index = profile_index;
 	if (profile_index != NONE)
 		return TRUE;
@@ -3070,7 +3070,7 @@ static boolean playlist_profile_set_game_engine(
 	byte *profile = (byte *)player_ui_get_edit_playlist_profile();
 	struct widget_instance *list_widget = widget->parent;
 	boolean result = TRUE;
-	long game_engine;
+	int32_t game_engine;
 
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1958,
 		list_widget != NULL && list_widget->type == 3,
@@ -3096,12 +3096,12 @@ static boolean playlist_profile_set_game_engine(
 			break;
 		default:
 			error(2, "unknown game engine option selected");
-			game_engine = *(long *)(profile + 0x18);
+			game_engine = *(int32_t *)(profile + 0x18);
 			break;
 		}
-		if (game_engine != *(long *)(profile + 0x18))
+		if (game_engine != *(int32_t *)(profile + 0x18))
 			memset(profile + 0x4C, 0, 0x18);
-		*(long *)(profile + 0x18) = game_engine;
+		*(int32_t *)(profile + 0x18) = game_engine;
 	}
 	else
 	{
@@ -3119,7 +3119,7 @@ static boolean multiplayer_game_swap_teams(
 	struct network_player player;
 	short machine_index;
 	struct network_game *game;
-	long player_index;
+	int32_t player_index;
 
 	match_assert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1572, event);
 	game = network_game_get_game();
@@ -3129,7 +3129,7 @@ static boolean multiplayer_game_swap_teams(
 		if ((short)machine_index != NONE)
 		{
 			/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
-			for (player_index = 0; player_index < (long)NUMBEROF(game->players); player_index++)
+			for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++)
 			{
 				if (network_player_is_valid(&game->players[player_index]) &&
 					(short)game->players[player_index].machine_index == (short)machine_index &&
@@ -3157,14 +3157,14 @@ static boolean network_game_start_faster(
 {
 	void *client = global_network_game_client_get();
 	short machine_index;
-	long player_index;
+	int32_t player_index;
 
 	if (client)
 	{
 		struct network_game *game = network_game_client_get_game(client);
 		machine_index = network_game_client_get_machine_index(client);
 		/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
-		for (player_index = 0; player_index < (long)NUMBEROF(game->players); player_index++)
+		for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++)
 		{
 			if (network_player_is_valid(&game->players[player_index]) &&
 				(short)game->players[player_index].machine_index == (short)machine_index &&
@@ -3186,14 +3186,14 @@ static boolean network_game_start_slower(
 {
 	void *client = global_network_game_client_get();
 	short machine_index;
-	long player_index;
+	int32_t player_index;
 
 	if (client)
 	{
 		struct network_game *game = network_game_client_get_game(client);
 		machine_index = network_game_client_get_machine_index(client);
 		/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
-		for (player_index = 0; player_index < (long)NUMBEROF(game->players); player_index++)
+		for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++)
 		{
 			if (network_player_is_valid(&game->players[player_index]) &&
 				(short)game->players[player_index].machine_index == (short)machine_index &&
@@ -3216,7 +3216,7 @@ static boolean create_and_begin_editing_new_player_profile(
 	wchar_t name[128];
 	short controller_index = event->controller_index;
 	boolean result = FALSE;
-	long profile_index;
+	int32_t profile_index;
 	struct player_profile *profile;
 
 	if (controller_index == NONE)
@@ -3384,10 +3384,10 @@ static boolean playlist_profile_begin_editing(
 	boolean *widget_deleted)
 {
 	boolean result = FALSE;
-	long profile_index;
+	int32_t profile_index;
 
 	{
-		long definition_tag_index = widget->definition_tag_index;
+		int32_t definition_tag_index = widget->definition_tag_index;
 		struct ui_widget_definition *definition;
 		event_handler_functions.profile_index = NONE;
 		definition = ui_widget_definition_get(definition_tag_index);
@@ -3409,7 +3409,7 @@ static boolean playlist_profile_begin_editing(
 		widget->parameters.list.selected_index >= 0 &&
 		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
 		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
-	profile_index = ((long *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
 	if (profile_index != NONE)
 	{
 		if (profile_index & 0x80000000)
@@ -3434,13 +3434,13 @@ static boolean player_profile_begin_editing(
 	boolean *widget_deleted)
 {
 	boolean result = FALSE;
-	long profile_index;
+	int32_t profile_index;
 
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3667,
 		widget->type == 0,
 		"expected the player profile select screen to be a container widget");
 	{
-		long definition_tag_index = widget->child->definition_tag_index;
+		int32_t definition_tag_index = widget->child->definition_tag_index;
 		struct ui_widget_definition *definition;
 		event_handler_functions.profile_index = NONE;
 		definition = ui_widget_definition_get(definition_tag_index);
@@ -3456,7 +3456,7 @@ static boolean player_profile_begin_editing(
 		widget->parameters.list.selected_index >= 0 &&
 		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
 		"invalid player profile specified from 'player profile list' list widget");
-	profile_index = ((long *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
 	if (profile_index != NONE)
 	{
 		if (profile_index & 0x80000000)
@@ -3481,10 +3481,10 @@ static boolean delete_playlist_profile_request(
 	boolean *widget_deleted)
 {
 	boolean result = FALSE;
-	long profile_index;
+	int32_t profile_index;
 
 	{
-		long definition_tag_index = widget->definition_tag_index;
+		int32_t definition_tag_index = widget->definition_tag_index;
 		struct ui_widget_definition *definition = ui_widget_definition_get(definition_tag_index);
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4157,
 			definition->type == 0 && definition->child_count >= 3,
@@ -3504,7 +3504,7 @@ static boolean delete_playlist_profile_request(
 		widget->parameters.list.selected_index >= 0 &&
 		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
 		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
-	profile_index = ((long *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
 	event_handler_functions.profile_index = profile_index;
 	if (profile_index != NONE)
 	{
@@ -3529,7 +3529,7 @@ static boolean player_profile_color_picker_menu_initialize(
 	word color_count = player_profile_number_of_available_primary_colors();
 	struct player_profile *profile = player_ui_get_edit_player_profile();
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
-	long index;
+	int32_t index;
 
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3576,
 		definition->type == 2,
@@ -3548,13 +3548,13 @@ static boolean player_profile_color_picker_menu_initialize(
 	if (profile)
 	{
 		short color = profile->primary_color_index;
-		long result;
+		int32_t result;
 
 		if (color < 0)
 			result = 0;
 		else
 		{
-			long maximum_color = (unsigned short)color_count - 1;
+			int32_t maximum_color = (unsigned short)color_count - 1;
 			result = color;
 			if (result > maximum_color)
 				result = maximum_color;
@@ -3601,13 +3601,13 @@ static boolean playlist_profile_initialize_game_engine(
 	boolean *widget_deleted)
 {
 	wchar_t *profile = player_ui_get_edit_playlist_profile();
-	long game_engine;
+	int32_t game_engine;
 
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2738,
 		widget->type == 3, "expected a column list for the list of available game engines");
 	if (profile)
 	{
-		game_engine = *(long *)((byte *)profile + 0x18);
+		game_engine = *(int32_t *)((byte *)profile + 0x18);
 		switch (game_engine)
 		{
 		case 4:
@@ -3681,8 +3681,8 @@ static boolean multiplayer_profiles_list_initialize(
 {
 	struct ui_widget_definition *definition;
 	char directory_path[256];
-	long *profile_indices;
-	long profile_index;
+	int32_t *profile_indices;
+	int32_t profile_index;
 	word list_item_index;
 
 	event_handler_functions.profile_index = NONE;
@@ -3696,7 +3696,7 @@ static boolean multiplayer_profiles_list_initialize(
 		"expected 3 list items for 'multiplayer settings list' widget");
 	/* port: room for 100 profile indices, a long each (400 bytes on the Xbox;
 	twice that where a long is 8 bytes) */
-	widget->parameters.list.list_items = ui_widget_realloc(widget->parameters.list.list_items, (word)(100 * sizeof(long)),
+	widget->parameters.list.list_items = ui_widget_realloc(widget->parameters.list.list_items, (word)(100 * sizeof(int32_t)),
 		"c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1390);
 	profile_indices = widget->parameters.list.list_items;
 	if (profile_indices)
@@ -3706,15 +3706,15 @@ static boolean multiplayer_profiles_list_initialize(
 		enumeration writes (a long's low half only on a little-endian one) */
 		word profile_count;
 #else
-		long profile_count;
+		int32_t profile_count;
 #endif
 
 		profile_count = 100;
 		playlist_profiles_enumerate_available_to_local_player_index(0, &profile_count, profile_indices);
 		if ((word)profile_count < 3)
 		{
-			long *profile_index_pointer;
-			long remaining_profile_count;
+			int32_t *profile_index_pointer;
+			int32_t remaining_profile_count;
 
 			profile_index_pointer = profile_indices + (word)profile_count;
 			remaining_profile_count = (word)(3 - (word)profile_count);
@@ -3758,7 +3758,7 @@ static boolean ui_widget_function_denied(
 	struct widget_instance *widget,
 	word function_index)
 {
-	extern boolean pc_menu_tag(long tag_index);
+	extern boolean pc_menu_tag(int32_t tag_index);
 	static short const main_menu_functions[] =
 	{
 		41, /* mp profile change name */
@@ -3827,7 +3827,7 @@ boolean ui_widget_event_handler_function_invoke(
 	if (function_index >= PC_MENU_FUNCTION_BASE && function_index < 0x8000)
 	{
 		extern boolean pc_menu_event_function_invoke(struct widget_instance *widget, struct event_record *event,
-			long function_index, boolean *widget_deleted);
+			int32_t function_index, boolean *widget_deleted);
 
 		return pc_menu_event_function_invoke(widget, event, function_index - PC_MENU_FUNCTION_BASE, widget_deleted);
 	}
@@ -3856,7 +3856,7 @@ boolean ui_widget_event_handler_function_invoke(
 		if (map_name && !csstrcmp(map_name, "ui"))
 		{
 			extern boolean pc_menu_event_function_invoke(struct widget_instance *widget, struct event_record *event,
-				long function_index, boolean *widget_deleted);
+				int32_t function_index, boolean *widget_deleted);
 
 			return pc_menu_event_function_invoke(widget, event, 0, widget_deleted);
 		}
@@ -3878,14 +3878,14 @@ boolean ui_widget_event_handler_function_invoke(
 			{ 108, "mouse emit accept event" },
 			{ 109, "mouse emit back event" },
 		};
-		extern char const *pc_menu_function_name(long function_index);
+		extern char const *pc_menu_function_name(int32_t function_index);
 		extern boolean pc_menu_event_function_invoke(struct widget_instance *widget, struct event_record *event,
-			long function_index, boolean *widget_deleted);
-		long button_function;
-		long port_index;
+			int32_t function_index, boolean *widget_deleted);
+		int32_t button_function;
+		int32_t port_index;
 		char const *name;
 
-		for (button_function = 0; button_function < (long)NUMBEROF(pc_button_functions); button_function++)
+		for (button_function = 0; button_function < (int32_t)NUMBEROF(pc_button_functions); button_function++)
 		{
 			if (pc_button_functions[button_function].pc_function_index != function_index)
 				continue;
@@ -3910,11 +3910,11 @@ widgets ran. FALSE if there is no such function, no screen, or it failed */
 boolean ui_widget_port_run_function(
 	char const *name)
 {
-	extern char const *pc_menu_function_name(long function_index);
+	extern char const *pc_menu_function_name(int32_t function_index);
 	extern struct widget_instance *ui_widget_port_top_screen(void);
 	struct widget_instance *widget = ui_widget_port_top_screen();
 	boolean deleted = FALSE;
-	long index;
+	int32_t index;
 
 	if (!widget || !name)
 		return FALSE;
@@ -3937,7 +3937,7 @@ boolean ui_widget_port_run_function(
 /* port: a function's name, as the tags name it, by its index (NULL past the
 last), for the menus' files (port/linux/game/menu_tags.c) */
 char const *ui_widget_event_handler_function_name(
-	long function_index)
+	int32_t function_index)
 {
 	return function_index >= 0 && function_index < NUMBEROF(event_handler_function_list.names) ?
 		event_handler_function_list.names[function_index] : NULL;
@@ -3998,7 +3998,7 @@ short ui_widget_port_new_profile_finish(
 {
 	short controller = event_handler_functions.unknown74;
 	struct player_profile profile;
-	long profile_index;
+	int32_t profile_index;
 	wchar_t name[128];
 
 	event_handler_functions.unknown74 = NONE;
@@ -4124,10 +4124,10 @@ static boolean playlist_profile_change_item_options(
 		switch (option_spinner->parameters.list.selected_index)
 		{
 		case 0:
-			*(long *)(profile + 0x20) |= 4;
+			*(int32_t *)(profile + 0x20) |= 4;
 			break;
 		case 1:
-			*(long *)(profile + 0x20) &= ~4;
+			*(int32_t *)(profile + 0x20) &= ~4;
 			break;
 		default:
 			error(2, "unknown option selected in 'infinite grenades' option spinner list");
@@ -4142,11 +4142,11 @@ static boolean playlist_profile_change_item_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2621, option_spinner, "expected 'vehicle set' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x48) = 0; break;
-		case 1: *(long *)(profile + 0x48) = 1; break;
-		case 2: *(long *)(profile + 0x48) = 2; break;
-		case 3: *(long *)(profile + 0x48) = 3; break;
-		case 4: *(long *)(profile + 0x48) = 4; break;
+		case 0: *(int32_t *)(profile + 0x48) = 0; break;
+		case 1: *(int32_t *)(profile + 0x48) = 1; break;
+		case 2: *(int32_t *)(profile + 0x48) = 2; break;
+		case 3: *(int32_t *)(profile + 0x48) = 3; break;
+		case 4: *(int32_t *)(profile + 0x48) = 4; break;
 		default:
 			error(2, "unknown option selected in 'vehicle set' option spinner list");
 			break;
@@ -4160,17 +4160,17 @@ static boolean playlist_profile_change_item_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2635, option_spinner, "expected 'weapon set' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x44) = 0; break;
-		case 1: *(long *)(profile + 0x44) = 1; break;
-		case 2: *(long *)(profile + 0x44) = 2; break;
-		case 3: *(long *)(profile + 0x44) = 3; break;
-		case 4: *(long *)(profile + 0x44) = 4; break;
-		case 5: *(long *)(profile + 0x44) = 5; break;
-		case 6: *(long *)(profile + 0x44) = 6; break;
-		case 7: *(long *)(profile + 0x44) = 7; break;
-		case 8: *(long *)(profile + 0x44) = 8; break;
-		case 9: *(long *)(profile + 0x44) = 9; break;
-		case 10: *(long *)(profile + 0x44) = 10; break;
+		case 0: *(int32_t *)(profile + 0x44) = 0; break;
+		case 1: *(int32_t *)(profile + 0x44) = 1; break;
+		case 2: *(int32_t *)(profile + 0x44) = 2; break;
+		case 3: *(int32_t *)(profile + 0x44) = 3; break;
+		case 4: *(int32_t *)(profile + 0x44) = 4; break;
+		case 5: *(int32_t *)(profile + 0x44) = 5; break;
+		case 6: *(int32_t *)(profile + 0x44) = 6; break;
+		case 7: *(int32_t *)(profile + 0x44) = 7; break;
+		case 8: *(int32_t *)(profile + 0x44) = 8; break;
+		case 9: *(int32_t *)(profile + 0x44) = 9; break;
+		case 10: *(int32_t *)(profile + 0x44) = 10; break;
 		default:
 			error(2, "unknown option selected in 'weapon set' option spinner list");
 			break;
@@ -4185,10 +4185,10 @@ static boolean playlist_profile_change_item_options(
 		switch (option_spinner->parameters.list.selected_index)
 		{
 		case 0:
-			*(long *)(profile + 0x20) &= ~0x20;
+			*(int32_t *)(profile + 0x20) &= ~0x20;
 			return TRUE;
 		case 1:
-			*(long *)(profile + 0x20) |= 0x20;
+			*(int32_t *)(profile + 0x20) |= 0x20;
 			return TRUE;
 		default:
 			error(2, "unknown option selected in 'starting equipment' option spinner list");
@@ -4220,9 +4220,9 @@ static boolean playlist_profile_change_indicator_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2690, option_spinner, "expected 'radar display' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x24) = 0; break;
-		case 1: *(long *)(profile + 0x24) = 1; break;
-		case 2: *(long *)(profile + 0x24) = 2; break;
+		case 0: *(int32_t *)(profile + 0x24) = 0; break;
+		case 1: *(int32_t *)(profile + 0x24) = 1; break;
+		case 2: *(int32_t *)(profile + 0x24) = 2; break;
 		default:
 			error(2, "unknown option selected in 'radar display' option spinner list");
 			break;
@@ -4237,10 +4237,10 @@ static boolean playlist_profile_change_indicator_options(
 		switch (option_spinner->parameters.list.selected_index)
 		{
 		case 0:
-			*(long *)(profile + 0x20) |= 1;
+			*(int32_t *)(profile + 0x20) |= 1;
 			break;
 		case 1:
-			*(long *)(profile + 0x20) &= ~1;
+			*(int32_t *)(profile + 0x20) &= ~1;
 			break;
 		default:
 			error(2, "unknown option selected in 'other players on radar' option spinner list");
@@ -4256,10 +4256,10 @@ static boolean playlist_profile_change_indicator_options(
 		switch (option_spinner->parameters.list.selected_index)
 		{
 		case 0:
-			*(long *)(profile + 0x20) |= 2;
+			*(int32_t *)(profile + 0x20) |= 2;
 			return TRUE;
 		case 1:
-			*(long *)(profile + 0x20) &= ~2;
+			*(int32_t *)(profile + 0x20) &= ~2;
 			return TRUE;
 		default:
 			error(2, "unknown option selected in 'friends on screen' option spinner list");
@@ -4304,12 +4304,12 @@ static boolean playlist_profile_change_ctf_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2053, option_spinner, "expected 'single flag' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x50) = 0; break;
-		case 1: *(long *)(profile + 0x50) = 0x708; break;
-		case 2: *(long *)(profile + 0x50) = 0xE10; break;
-		case 3: *(long *)(profile + 0x50) = 0x1518; break;
-		case 4: *(long *)(profile + 0x50) = 0x2328; break;
-		case 5: *(long *)(profile + 0x50) = 0x4650; break;
+		case 0: *(int32_t *)(profile + 0x50) = 0; break;
+		case 1: *(int32_t *)(profile + 0x50) = 0x708; break;
+		case 2: *(int32_t *)(profile + 0x50) = 0xE10; break;
+		case 3: *(int32_t *)(profile + 0x50) = 0x1518; break;
+		case 4: *(int32_t *)(profile + 0x50) = 0x2328; break;
+		case 5: *(int32_t *)(profile + 0x50) = 0x4650; break;
 		default: error(2, "unknown option selected in 'single flag' option spinner list"); break;
 		}
 
@@ -4347,11 +4347,11 @@ static boolean playlist_profile_change_ctf_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2090, option_spinner, "expected 'captures to win' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x40) = 1; break;
-		case 1: *(long *)(profile + 0x40) = 3; break;
-		case 2: *(long *)(profile + 0x40) = 5; break;
-		case 3: *(long *)(profile + 0x40) = 10; break;
-		case 4: *(long *)(profile + 0x40) = 15; break;
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 3; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
 		default: error(2, "unknown option selected in 'captures to win' option spinner list"); break;
 		}
 		ui_widgets_pop_stack(widget->local_player_index);
@@ -4382,9 +4382,9 @@ static boolean playlist_profile_change_racing_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2410, option_spinner, "expected 'team scoring' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x50) = 0; break;
-		case 1: *(long *)(profile + 0x50) = 1; break;
-		case 2: *(long *)(profile + 0x50) = 2; break;
+		case 0: *(int32_t *)(profile + 0x50) = 0; break;
+		case 1: *(int32_t *)(profile + 0x50) = 1; break;
+		case 2: *(int32_t *)(profile + 0x50) = 2; break;
 		default: error(2, "unknown option selected in 'team scoring' option spinner list"); break;
 		}
 		list_item = list_item->next;
@@ -4395,9 +4395,9 @@ static boolean playlist_profile_change_racing_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2422, option_spinner, "expected 'race type' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x4C) = 0; break;
-		case 1: *(long *)(profile + 0x4C) = 1; break;
-		case 2: *(long *)(profile + 0x4C) = 2; break;
+		case 0: *(int32_t *)(profile + 0x4C) = 0; break;
+		case 1: *(int32_t *)(profile + 0x4C) = 1; break;
+		case 2: *(int32_t *)(profile + 0x4C) = 2; break;
 		default: error(2, "unknown option selected in 'race type' option spinner list"); break;
 		}
 		list_item = list_item->next;
@@ -4408,12 +4408,12 @@ static boolean playlist_profile_change_racing_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2434, option_spinner, "expected 'laps to win' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x40) = 1; break;
-		case 1: *(long *)(profile + 0x40) = 3; break;
-		case 2: *(long *)(profile + 0x40) = 5; break;
-		case 3: *(long *)(profile + 0x40) = 10; break;
-		case 4: *(long *)(profile + 0x40) = 15; break;
-		case 5: *(long *)(profile + 0x40) = 25; break;
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 3; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
+		case 5: *(int32_t *)(profile + 0x40) = 25; break;
 		default: error(2, "unknown option selected in 'laps to win' option spinner list"); break;
 		}
 		list_item = list_item->next;
@@ -4467,11 +4467,11 @@ static boolean playlist_profile_change_koth_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2139, option_spinner, "expected 'score to win' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x40) = 1; break;
-		case 1: *(long *)(profile + 0x40) = 2; break;
-		case 2: *(long *)(profile + 0x40) = 5; break;
-		case 3: *(long *)(profile + 0x40) = 10; break;
-		case 4: *(long *)(profile + 0x40) = 15; break;
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 2; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
 		default: error(2, "unknown option selected in 'score to win' option spinner list"); break;
 		}
 		list_item = list_item->next;
@@ -4501,7 +4501,7 @@ options' byte at offset, NONE or OFF the spinner's first item. A list
 without the row (no row past the last) is left as it is */
 static void playlist_profile_mode_row(
 	struct widget_instance *list_item,
-	long offset,
+	int32_t offset,
 	boolean save)
 {
 	byte *modes = player_ui_get_edit_mode_options();
@@ -4574,18 +4574,18 @@ static boolean playlist_profile_change_slayer_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2222, option_spinner, "expected 'kills to win' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x40) = 5; break;
-		case 1: *(long *)(profile + 0x40) = 10; break;
-		case 2: *(long *)(profile + 0x40) = 15; break;
-		case 3: *(long *)(profile + 0x40) = 25; break;
-		case 4: *(long *)(profile + 0x40) = 50; break;
+		case 0: *(int32_t *)(profile + 0x40) = 5; break;
+		case 1: *(int32_t *)(profile + 0x40) = 10; break;
+		case 2: *(int32_t *)(profile + 0x40) = 15; break;
+		case 3: *(int32_t *)(profile + 0x40) = 25; break;
+		case 4: *(int32_t *)(profile + 0x40) = 50; break;
 		/* port: higher, for big games (ui_widget.c's kills_to_win_extra_strings) */
-		case 5: *(long *)(profile + 0x40) = 75; break;
-		case 6: *(long *)(profile + 0x40) = 100; break;
-		case 7: *(long *)(profile + 0x40) = 150; break;
-		case 8: *(long *)(profile + 0x40) = 200; break;
-		case 9: *(long *)(profile + 0x40) = 250; break;
-		case 10: *(long *)(profile + 0x40) = 500; break;
+		case 5: *(int32_t *)(profile + 0x40) = 75; break;
+		case 6: *(int32_t *)(profile + 0x40) = 100; break;
+		case 7: *(int32_t *)(profile + 0x40) = 150; break;
+		case 8: *(int32_t *)(profile + 0x40) = 200; break;
+		case 9: *(int32_t *)(profile + 0x40) = 250; break;
+		case 10: *(int32_t *)(profile + 0x40) = 500; break;
 		default: error(2, "unknown option selected in 'kills to win' option spinner list"); break;
 		}
 		list_item = list_item->next;
@@ -4616,13 +4616,13 @@ it, with the first unused untitled name ("New001") and its controls, as
 Settings makes one (pc_menu_profile_edit_begin). A new install has only the
 built-in ones, and the screens that ask for a profile had no way to make one.
 Its index (profile the new one), else NONE */
-static long player_profile_port_own_from_built_in(
+static int32_t player_profile_port_own_from_built_in(
 	short controller_index,
 	struct player_profile *profile)
 {
 	wchar_t name[128];
 	struct player_profile own;
-	long profile_index;
+	int32_t profile_index;
 
 	saved_game_file_get_useable_untitled_profile_name(name);
 	name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH - 1] = L'\0';
@@ -4646,7 +4646,7 @@ static boolean player_profile_set_for_game_1wide(
 	struct widget_instance *spinner_list;
 	struct ui_widget_definition *definition;
 	short controller_index;
-	long *available_profiles;
+	int32_t *available_profiles;
 
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1834, event && event->controller_index != NONE, "setting a player profile requires a valid controller index");
 	controller_index = event->controller_index;
@@ -4666,7 +4666,7 @@ static boolean player_profile_set_for_game_1wide(
 	}
 	if (player_profile_get(available_profiles[spinner_list->parameters.list.selected_index], &profile))
 	{
-		long profile_index = available_profiles[spinner_list->parameters.list.selected_index];
+		int32_t profile_index = available_profiles[spinner_list->parameters.list.selected_index];
 
 		/* port: a built-in one, Default or Inverted, has no name: the player's
 		own made from it */
@@ -4810,7 +4810,7 @@ static boolean solo_level_initialize_list_coop(
 
 		for (level = 0; level < STUBBS_CAMPAIGN_LEVEL_COUNT; level++)
 		{
-			unsigned long flags = stubbs_campaign_level_flags(0, level) | stubbs_campaign_level_flags(1, level);
+			uint32_t flags = stubbs_campaign_level_flags(0, level) | stubbs_campaign_level_flags(1, level);
 
 			single_player_level_data[level].map_name = ui_single_player_level(level);
 			if (stubbs_campaign_level_available(0, level) || stubbs_campaign_level_available(1, level))
@@ -4834,14 +4834,14 @@ static boolean solo_level_initialize_list_coop(
 		player_profile_get_highest_completed_solo_level(&profile1, &highest_levels[1], &highest_difficulties[1]);
 	}
 	{
-		long level_index;
+		int32_t level_index;
 
 		for (level_index = 0; level_index < 10; level_index++)
 		{
 			single_player_level_data[level_index].map_name = ui_single_player_level(level_index);
 			if (profile0.single_player_map_flags[level_index] || level_index == highest_levels[0] + 1 || profile1.single_player_map_flags[level_index] || level_index == highest_levels[1] + 1 || level_index == 0)
 			{
-				unsigned long level_flags;
+				uint32_t level_flags;
 
 				level_flags = (char)profile0.single_player_map_flags[level_index] | (char)profile1.single_player_map_flags[level_index];
 				single_player_level_data[level_index].unknown5 = (level_flags >> 1) & 1;
@@ -4902,7 +4902,7 @@ static boolean player_profile_change_advanced_controller_settings(
 		if (!option_spinner)
 			return TRUE;
 		{
-			long selected_index = option_spinner->parameters.list.selected_index;
+			int32_t selected_index = option_spinner->parameters.list.selected_index;
 			if (selected_index >= 0 && selected_index <= 9)
 				profile->controller_settings.look_sensitivity = (byte)(option_spinner->parameters.list.selected_index + 1);
 			else
@@ -5084,8 +5084,8 @@ static boolean player_profiles_list_initialize(
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
 	word profile_count;
-	long last_profile_index;
-	long profile_index;
+	int32_t last_profile_index;
+	int32_t profile_index;
 	boolean include_default;
 	short required_profile_count;
 
@@ -5100,7 +5100,7 @@ static boolean player_profiles_list_initialize(
 		"expected either 1 or 3 list items for 'player settings list' widget");
 	/* port: room for 100 profile indices, a long each (400 bytes on the Xbox;
 	twice that where a long is 8 bytes) */
-	widget->parameters.list.list_items = ui_widget_realloc(widget->parameters.list.list_items, (word)(100 * sizeof(long)),
+	widget->parameters.list.list_items = ui_widget_realloc(widget->parameters.list.list_items, (word)(100 * sizeof(int32_t)),
 		"c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1693);
 	if (widget->parameters.list.list_items)
 	{
@@ -5121,16 +5121,16 @@ static boolean player_profiles_list_initialize(
 			include_default);
 		if (definition->child_count == required_profile_count && (word)profile_count < (word)required_profile_count)
 		{
-			long remaining_profile_count;
-			long profile_offset;
+			int32_t remaining_profile_count;
+			int32_t profile_offset;
 
-			profile_offset = (word)profile_count * sizeof(long);
+			profile_offset = (word)profile_count * sizeof(int32_t);
 			remaining_profile_count = (word)(required_profile_count - (word)profile_count);
 			do
 			{
-				*(long *)((byte *)widget->parameters.list.list_items + profile_offset) = NONE;
+				*(int32_t *)((byte *)widget->parameters.list.list_items + profile_offset) = NONE;
 				profile_count++;
-				profile_offset += sizeof(long);
+				profile_offset += sizeof(int32_t);
 			} while (--remaining_profile_count);
 		}
 		widget->parameters.list.number_of_items = (word)profile_count;
@@ -5165,8 +5165,8 @@ static boolean player_profile_set_for_game_3wide(
 	struct player_profile profile;
 	struct ui_widget_definition *definition;
 	struct widget_instance *spinner;
-	long profile_index;
-	long *profile_indices;
+	int32_t profile_index;
+	int32_t *profile_indices;
 
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1763,
 		event && event->controller_index != NONE,
@@ -5245,7 +5245,7 @@ static boolean playlist_profile_initialize_indicator_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3460, option_spinner, "expected 'radar display' option spinner list");
-		switch (*(long *)(profile + 0x24))
+		switch (*(int32_t *)(profile + 0x24))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -5259,7 +5259,7 @@ static boolean playlist_profile_initialize_indicator_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3472, option_spinner, "expected 'other players on radar' option spinner list");
-		switch (*(long *)(profile + 0x20) & 1)
+		switch (*(int32_t *)(profile + 0x20) & 1)
 		{
 		case 0: option_spinner->parameters.list.selected_index = 1; break;
 		case 1: option_spinner->parameters.list.selected_index = 0; break;
@@ -5272,7 +5272,7 @@ static boolean playlist_profile_initialize_indicator_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3484, option_spinner, "expected 'friends on screen' option spinner list");
-		switch ((*(unsigned long *)(profile + 0x20) >> 1) & 1)
+		switch ((*(uint32_t *)(profile + 0x20) >> 1) & 1)
 		{
 		case 0: option_spinner->parameters.list.selected_index = 1; return TRUE;
 		case 1: option_spinner->parameters.list.selected_index = 0; break;
@@ -5522,7 +5522,7 @@ static boolean playlist_profile_initialize_racing_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3172, option_spinner, "expected 'team scoring' option spinner list");
-		switch (*(long *)(profile + 0x50))
+		switch (*(int32_t *)(profile + 0x50))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -5536,7 +5536,7 @@ static boolean playlist_profile_initialize_racing_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3184, option_spinner, "expected 'race type' option spinner list");
-		switch (*(long *)(profile + 0x4C))
+		switch (*(int32_t *)(profile + 0x4C))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -5550,7 +5550,7 @@ static boolean playlist_profile_initialize_racing_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3196, option_spinner, "expected 'laps to win' option spinner list");
-		switch (*(long *)(profile + 0x40))
+		switch (*(int32_t *)(profile + 0x40))
 		{
 		case 1: option_spinner->parameters.list.selected_index = 0; break;
 		case 3: option_spinner->parameters.list.selected_index = 1; break;
@@ -5637,7 +5637,7 @@ static boolean playlist_profile_initialize_slayer_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2986, option_spinner, "expected 'kills to win' option spinner list");
-		switch (*(long *)(profile + 0x40))
+		switch (*(int32_t *)(profile + 0x40))
 		{
 		case 5: option_spinner->parameters.list.selected_index = 0; break;
 		case 10: option_spinner->parameters.list.selected_index = 1; break;
@@ -5708,7 +5708,7 @@ static boolean playlist_profile_initialize_ctf_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2818, option_spinner, "expected 'single flag' option spinner list");
-		switch (*(long *)(profile + 0x50))
+		switch (*(int32_t *)(profile + 0x50))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 0x708: option_spinner->parameters.list.selected_index = 1; break;
@@ -5751,7 +5751,7 @@ static boolean playlist_profile_initialize_ctf_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2855, option_spinner, "expected 'captures to win' option spinner list");
-		switch (*(long *)(profile + 0x40))
+		switch (*(int32_t *)(profile + 0x40))
 		{
 		case 1: option_spinner->parameters.list.selected_index = 0; return TRUE;
 		case 3: option_spinner->parameters.list.selected_index = 1; return TRUE;
@@ -5797,7 +5797,7 @@ static boolean playlist_profile_initialize_koth_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2904, option_spinner, "expected 'score to win' option spinner list");
-		switch (*(long *)(profile + 0x40))
+		switch (*(int32_t *)(profile + 0x40))
 		{
 		case 1: option_spinner->parameters.list.selected_index = 0; break;
 		case 2: option_spinner->parameters.list.selected_index = 1; break;
@@ -5843,7 +5843,7 @@ static boolean playlist_profile_initialize_oddball_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3035, option_spinner, "expected 'trait with ball' option spinner list");
-		switch (*(long *)(profile + 0x54))
+		switch (*(int32_t *)(profile + 0x54))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -5858,7 +5858,7 @@ static boolean playlist_profile_initialize_oddball_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3048, option_spinner, "expected 'trait without ball' option spinner list");
-		switch (*(long *)(profile + 0x58))
+		switch (*(int32_t *)(profile + 0x58))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -5873,7 +5873,7 @@ static boolean playlist_profile_initialize_oddball_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3061, option_spinner, "expected 'speed with ball' option spinner list");
-		switch (*(long *)(profile + 0x50))
+		switch (*(int32_t *)(profile + 0x50))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 1; break;
 		case 1: option_spinner->parameters.list.selected_index = 0; break;
@@ -5887,7 +5887,7 @@ static boolean playlist_profile_initialize_oddball_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3073, option_spinner, "expected 'ball type' option spinner list");
-		switch (*(long *)(profile + 0x5C))
+		switch (*(int32_t *)(profile + 0x5C))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -5914,8 +5914,8 @@ static boolean playlist_profile_initialize_oddball_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3096, option_spinner, "expected 'ball spawn count' option spinner list");
-		if (*(long *)(profile + 0x60) > 0 && *(long *)(profile + 0x60) <= 16)
-			option_spinner->parameters.list.selected_index = (short)(*(long *)(profile + 0x60) - 1);
+		if (*(int32_t *)(profile + 0x60) > 0 && *(int32_t *)(profile + 0x60) <= 16)
+			option_spinner->parameters.list.selected_index = (short)(*(int32_t *)(profile + 0x60) - 1);
 		else
 			option_spinner->parameters.list.selected_index = 0;
 
@@ -5925,7 +5925,7 @@ static boolean playlist_profile_initialize_oddball_rules(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3123, option_spinner, "expected 'score to win' option spinner list");
-		switch (*(long *)(profile + 0x40))
+		switch (*(int32_t *)(profile + 0x40))
 		{
 		case 1: option_spinner->parameters.list.selected_index = 0; break;
 		case 2: option_spinner->parameters.list.selected_index = 1; break;
@@ -5960,7 +5960,7 @@ static boolean playlist_profile_initialize_player_options(
 	byte *profile;
 	struct widget_instance *list_item;
 	struct widget_instance *option_spinner;
-	long maximum_health;
+	int32_t maximum_health;
 
 	profile = (byte *)player_ui_get_edit_playlist_profile();
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3237, widget->type == 3, "expected column list for multiplayer game settings widget");
@@ -5972,7 +5972,7 @@ static boolean playlist_profile_initialize_player_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3247, option_spinner, "expected 'number of lives' option spinner list");
-		switch (*(long *)(profile + 0x38))
+		switch (*(int32_t *)(profile + 0x38))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -5987,7 +5987,7 @@ static boolean playlist_profile_initialize_player_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3260, option_spinner, "expected 'maximum health' option spinner list");
-		maximum_health = -5 - (long)(*(float *)(profile + 0x3C) * -10.0f);
+		maximum_health = -5 - (int32_t)(*(float *)(profile + 0x3C) * -10.0f);
 		switch (maximum_health)
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
@@ -6005,7 +6005,7 @@ static boolean playlist_profile_initialize_player_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3275, option_spinner, "expected 'shields' option spinner list");
-		switch ((*(unsigned long *)(profile + 0x20) >> 3) & 1)
+		switch ((*(uint32_t *)(profile + 0x20) >> 3) & 1)
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 1: option_spinner->parameters.list.selected_index = 1; break;
@@ -6018,7 +6018,7 @@ static boolean playlist_profile_initialize_player_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3287, option_spinner, "expected 'respawn time' option spinner list");
-		switch (*(long *)(profile + 0x30))
+		switch (*(int32_t *)(profile + 0x30))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 150: option_spinner->parameters.list.selected_index = 1; break;
@@ -6033,7 +6033,7 @@ static boolean playlist_profile_initialize_player_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3300, option_spinner, "expected 'respawn time growth' option spinner list");
-		switch (*(long *)(profile + 0x2C))
+		switch (*(int32_t *)(profile + 0x2C))
 		{
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
 		case 150: option_spinner->parameters.list.selected_index = 1; break;
@@ -6061,7 +6061,7 @@ static boolean playlist_profile_initialize_player_options(
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3324, option_spinner, "expected 'invisible players' option spinner list");
-		switch ((*(unsigned long *)(profile + 0x20) >> 4) & 1)
+		switch ((*(uint32_t *)(profile + 0x20) >> 4) & 1)
 		{
 		case 0: option_spinner->parameters.list.selected_index = 1; break;
 		case 1: option_spinner->parameters.list.selected_index = 0; break;
@@ -6073,7 +6073,7 @@ static boolean playlist_profile_initialize_player_options(
 		option_spinner = list_item->child;
 		while (option_spinner && option_spinner->type != 2)
 			option_spinner = option_spinner->next;
-		switch (*(long *)(profile + 0x34))
+		switch (*(int32_t *)(profile + 0x34))
 		{
 		default: option_spinner->parameters.list.selected_index = 0; break;
 		case 0: option_spinner->parameters.list.selected_index = 0; break;
@@ -6097,7 +6097,7 @@ static boolean playlist_profile_change_oddball_rules(
 	byte *profile;
 	struct widget_instance *list_item;
 	struct widget_instance *option_spinner;
-	long selected_index;
+	int32_t selected_index;
 
 	profile = (byte *)player_ui_get_edit_playlist_profile();
 	if (profile)
@@ -6110,10 +6110,10 @@ static boolean playlist_profile_change_oddball_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2272, option_spinner, "expected 'trait with ball' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x54) = 0; break;
-		case 1: *(long *)(profile + 0x54) = 1; break;
-		case 2: *(long *)(profile + 0x54) = 2; break;
-		case 3: *(long *)(profile + 0x54) = 3; break;
+		case 0: *(int32_t *)(profile + 0x54) = 0; break;
+		case 1: *(int32_t *)(profile + 0x54) = 1; break;
+		case 2: *(int32_t *)(profile + 0x54) = 2; break;
+		case 3: *(int32_t *)(profile + 0x54) = 3; break;
 		default: error(2, "unknown option selected in 'trait with ball' option spinner list"); break;
 		}
 
@@ -6125,10 +6125,10 @@ static boolean playlist_profile_change_oddball_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2285, option_spinner, "expected 'trait without ball' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x58) = 0; break;
-		case 1: *(long *)(profile + 0x58) = 1; break;
-		case 2: *(long *)(profile + 0x58) = 2; break;
-		case 3: *(long *)(profile + 0x58) = 3; break;
+		case 0: *(int32_t *)(profile + 0x58) = 0; break;
+		case 1: *(int32_t *)(profile + 0x58) = 1; break;
+		case 2: *(int32_t *)(profile + 0x58) = 2; break;
+		case 3: *(int32_t *)(profile + 0x58) = 3; break;
 		default: error(2, "unknown option selected in 'trait without ball' option spinner list"); break;
 		}
 
@@ -6140,9 +6140,9 @@ static boolean playlist_profile_change_oddball_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2298, option_spinner, "expected 'speed with ball' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x50) = 1; break;
-		case 1: *(long *)(profile + 0x50) = 0; break;
-		case 2: *(long *)(profile + 0x50) = 2; break;
+		case 0: *(int32_t *)(profile + 0x50) = 1; break;
+		case 1: *(int32_t *)(profile + 0x50) = 0; break;
+		case 2: *(int32_t *)(profile + 0x50) = 2; break;
 		default: error(2, "unknown option selected in 'speed with ball' option spinner list"); break;
 		}
 
@@ -6154,9 +6154,9 @@ static boolean playlist_profile_change_oddball_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2310, option_spinner, "expected 'ball type' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x5C) = 0; break;
-		case 1: *(long *)(profile + 0x5C) = 1; break;
-		case 2: *(long *)(profile + 0x5C) = 2; break;
+		case 0: *(int32_t *)(profile + 0x5C) = 0; break;
+		case 1: *(int32_t *)(profile + 0x5C) = 1; break;
+		case 2: *(int32_t *)(profile + 0x5C) = 2; break;
 		default: error(2, "unknown option selected in 'ball type' option spinner list"); break;
 		}
 
@@ -6181,7 +6181,7 @@ static boolean playlist_profile_change_oddball_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2333, option_spinner, "expected 'ball spawn count' option spinner list");
 		selected_index = option_spinner->parameters.list.selected_index;
 		if (selected_index >= 0 && selected_index <= 15)
-			*(long *)(profile + 0x60) = selected_index + 1;
+			*(int32_t *)(profile + 0x60) = selected_index + 1;
 		else
 			error(2, "unknown option selected in 'ball spawn count' option spinner list");
 
@@ -6193,11 +6193,11 @@ static boolean playlist_profile_change_oddball_rules(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2360, option_spinner, "expected 'score to win' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x40) = 1; break;
-		case 1: *(long *)(profile + 0x40) = 2; break;
-		case 2: *(long *)(profile + 0x40) = 5; break;
-		case 3: *(long *)(profile + 0x40) = 10; break;
-		case 4: *(long *)(profile + 0x40) = 15; break;
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 2; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
 		default: error(2, "unknown option selected in 'score to win' option spinner list"); break;
 		}
 
@@ -6243,10 +6243,10 @@ static boolean playlist_profile_change_player_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2485, option_spinner, "expected 'number of lives' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x38) = 0; break;
-		case 1: *(long *)(profile + 0x38) = 1; break;
-		case 2: *(long *)(profile + 0x38) = 3; break;
-		case 3: *(long *)(profile + 0x38) = 5; break;
+		case 0: *(int32_t *)(profile + 0x38) = 0; break;
+		case 1: *(int32_t *)(profile + 0x38) = 1; break;
+		case 2: *(int32_t *)(profile + 0x38) = 3; break;
+		case 3: *(int32_t *)(profile + 0x38) = 5; break;
 		default: error(2, "unknown option selected in 'number of lives' option spinner list"); break;
 		}
 
@@ -6275,8 +6275,8 @@ static boolean playlist_profile_change_player_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2513, option_spinner, "expected 'shields' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(unsigned long *)(profile + 0x20) &= ~8UL; break;
-		case 1: *(unsigned long *)(profile + 0x20) |= 8UL; break;
+		case 0: *(uint32_t *)(profile + 0x20) &= ~8UL; break;
+		case 1: *(uint32_t *)(profile + 0x20) |= 8UL; break;
 		default: error(2, "unknown option selected in 'shields' option spinner list"); break;
 		}
 
@@ -6288,10 +6288,10 @@ static boolean playlist_profile_change_player_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2524, option_spinner, "expected 'respawn time' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x30) = 0; break;
-		case 1: *(long *)(profile + 0x30) = 150; break;
-		case 2: *(long *)(profile + 0x30) = 300; break;
-		case 3: *(long *)(profile + 0x30) = 450; break;
+		case 0: *(int32_t *)(profile + 0x30) = 0; break;
+		case 1: *(int32_t *)(profile + 0x30) = 150; break;
+		case 2: *(int32_t *)(profile + 0x30) = 300; break;
+		case 3: *(int32_t *)(profile + 0x30) = 450; break;
 		default: error(2, "unknown option selected in 'respawn time' option spinner list"); break;
 		}
 
@@ -6303,10 +6303,10 @@ static boolean playlist_profile_change_player_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2537, option_spinner, "expected 'respawn time growth' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(long *)(profile + 0x2C) = 0; break;
-		case 1: *(long *)(profile + 0x2C) = 150; break;
-		case 2: *(long *)(profile + 0x2C) = 300; break;
-		case 3: *(long *)(profile + 0x2C) = 450; break;
+		case 0: *(int32_t *)(profile + 0x2C) = 0; break;
+		case 1: *(int32_t *)(profile + 0x2C) = 150; break;
+		case 2: *(int32_t *)(profile + 0x2C) = 300; break;
+		case 3: *(int32_t *)(profile + 0x2C) = 450; break;
 		default: error(2, "unknown option selected in 'respawn time growth' option spinner list"); break;
 		}
 
@@ -6331,8 +6331,8 @@ static boolean playlist_profile_change_player_options(
 		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2561, option_spinner, "expected 'invisible players' option spinner list");
 		switch (option_spinner->parameters.list.selected_index)
 		{
-		case 0: *(unsigned long *)(profile + 0x20) |= 0x10UL; break;
-		case 1: *(unsigned long *)(profile + 0x20) &= ~0x10UL; break;
+		case 0: *(uint32_t *)(profile + 0x20) |= 0x10UL; break;
+		case 1: *(uint32_t *)(profile + 0x20) &= ~0x10UL; break;
 		default: error(2, "unknown option selected in 'invisible players' option spinner list"); break;
 		}
 
@@ -6345,10 +6345,10 @@ static boolean playlist_profile_change_player_options(
 			match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2574, option_spinner, "expected 'suicide penalty' option spinner list");
 			switch (option_spinner->parameters.list.selected_index)
 			{
-			case 0: *(long *)(profile + 0x34) = 0; break;
-			case 1: *(long *)(profile + 0x34) = 150; break;
-			case 2: *(long *)(profile + 0x34) = 300; break;
-			case 3: *(long *)(profile + 0x34) = 450; break;
+			case 0: *(int32_t *)(profile + 0x34) = 0; break;
+			case 1: *(int32_t *)(profile + 0x34) = 150; break;
+			case 2: *(int32_t *)(profile + 0x34) = 300; break;
+			case 3: *(int32_t *)(profile + 0x34) = 450; break;
 			default: error(2, "unknown option selected in 'suicide penalty' option spinner list"); break;
 			}
 #ifdef HALO_GAME_BROWSER
@@ -6412,7 +6412,7 @@ static boolean multiplayer_level_select(
 	struct widget_instance *level_select_screen;
 	struct widget_instance *level_list;
 	struct ui_widget_definition *definition;
-	long level_index;
+	int32_t level_index;
 
 	definition = ui_widget_definition_get(widget->definition_tag_index);
 	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1280,
@@ -6515,7 +6515,7 @@ static boolean multiplayer_level_select(
 }
 
 boolean playlist_profile_get(
-	long profile_index,
+	int32_t profile_index,
 	struct game_variant *profile);
 
 static boolean multiplayer_profile_set_for_game(
@@ -6532,7 +6532,7 @@ static boolean multiplayer_profile_set_for_game(
 	struct widget_instance *profile_select_screen;
 	struct widget_instance *profile_list;
 	struct ui_widget_definition *definition;
-	long profile_index;
+	int32_t profile_index;
 	void *server;
 	FILE *file;
 
@@ -6558,7 +6558,7 @@ static boolean multiplayer_profile_set_for_game(
 		profile_list->parameters.list.selected_index >= 0 &&
 		profile_list->parameters.list.selected_index < (unsigned short)profile_list->parameters.list.number_of_items,
 		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
-	profile_index = ((long *)profile_list->parameters.list.list_items)[profile_list->parameters.list.selected_index];
+	profile_index = ((int32_t *)profile_list->parameters.list.list_items)[profile_list->parameters.list.selected_index];
 	if (profile_index == NONE)
 	{
 		ui_play_audio_feedback_sound(4);
@@ -6621,7 +6621,7 @@ game's level if there is one, else the last one available
 static boolean solo_level_initialize_list_stubbs(
 	struct widget_instance *widget)
 {
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 	short level;
 	short selected = 0;
 
@@ -6637,7 +6637,7 @@ static boolean solo_level_initialize_list_stubbs(
 	}
 	for (level = 0; level < STUBBS_CAMPAIGN_LEVEL_COUNT; level++)
 	{
-		unsigned long flags = stubbs_campaign_level_flags(0, level);
+		uint32_t flags = stubbs_campaign_level_flags(0, level);
 
 		single_player_level_data[level].map_name = ui_single_player_level(level);
 		if (stubbs_campaign_level_available(0, level))
@@ -6677,8 +6677,8 @@ static boolean solo_level_initialize_list_single_player(
 	short highest_level;
 	short highest_difficulty;
 	struct ui_widget_definition *definition;
-	long profile_index;
-	long level_index;
+	int32_t profile_index;
+	int32_t level_index;
 
 	if (player_spawn_count >= 2)
 	{
@@ -6707,7 +6707,7 @@ static boolean solo_level_initialize_list_single_player(
 	player_profile_get_highest_completed_solo_level(&profile, &highest_level, &highest_difficulty);
 	for (level_index = 0; level_index < 10; level_index++)
 	{
-		unsigned long level_flags;
+		uint32_t level_flags;
 
 		single_player_level_data[level_index].map_name =
 			ui_single_player_level(level_index);
@@ -6890,7 +6890,7 @@ void ui_widget_port_campaign_solo(
 /* the gametypes (the built-in ones and those saved): their count, and the
 one used last (else 0) */
 short ui_widget_port_gametypes(
-	long *indices,
+	int32_t *indices,
 	short maximum,
 	short *last_used)
 {
@@ -6902,7 +6902,7 @@ short ui_widget_port_gametypes(
 	*last_used = 0;
 	if (saved_game_file_retrieve_last_used_multiplayer_variant_directory(directory_path))
 	{
-		long profile_index = saved_game_file_find_profile_index_for_directory_path(directory_path, 1);
+		int32_t profile_index = saved_game_file_find_profile_index_for_directory_path(directory_path, 1);
 
 		for (index = 0; profile_index != NONE && index < (short)count; index++)
 		{
@@ -7017,7 +7017,7 @@ boolean ui_widget_port_console_cooperative_difficulty(
 	struct widget_instance *widget,
 	boolean *widget_deleted)
 {
-	long list_tag;
+	int32_t list_tag;
 	struct widget_instance *list;
 	char map_name[NUMBEROF(console_cooperative_level)];
 	short difficulty;
@@ -7051,7 +7051,7 @@ boolean ui_widget_port_console_cooperative_difficulty(
 /* the gametype chosen (as multiplayer_profile_set_for_game), the server's
 if there is one */
 boolean ui_widget_port_gametype_choose(
-	long profile_index)
+	int32_t profile_index)
 {
 	struct game_variant profile;
 	char directory_path[256];
@@ -7089,7 +7089,7 @@ name one the host's ban command can name, as player_profile_set_for_game_1wide
 asks), joining it (the lobby's "net splitscreen prejoin players" adds it) */
 boolean ui_widget_port_multiplayer_player(
 	short controller_index,
-	long profile_index)
+	int32_t profile_index)
 {
 	struct player_profile profile;
 

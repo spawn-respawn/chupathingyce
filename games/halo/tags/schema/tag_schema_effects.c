@@ -182,30 +182,30 @@ struct effect_particles_definition
 	real_euler_angles2d direction;
 	real_vector3d offset;
 	real_vector3d runtime_direction;
-	long unused02c[10];
+	int32_t unused02c[10];
 	struct tag_reference particle;
-	unsigned long flags;
+	uint32_t flags;
 	short distribution_function;
 	short unused06a;
 	short count_lower_bound;
 	short count_upper_bound;
 	real distribution_radius_lower_bound;
 	real distribution_radius_upper_bound;
-	long unused078[3];
+	int32_t unused078[3];
 	real velocity_lower_bound;
 	real velocity_upper_bound;
 	real velocity_cone_angle;
 	real angular_velocity_lower_bound;
 	real angular_velocity_upper_bound;
-	long unused098[2];
+	int32_t unused098[2];
 	real radius_lower_bound;
 	real radius_upper_bound;
-	long unused0a8[2];
+	int32_t unused0a8[2];
 	real_argb_color tint_lower_bound;
 	real_argb_color tint_upper_bound;
-	long unused0d0[4];
-	unsigned long scale_a_flags;
-	unsigned long scale_b_flags;
+	int32_t unused0d0[4];
+	uint32_t scale_a_flags;
+	uint32_t scale_b_flags;
 };
 
 struct effect_location_definition
@@ -220,14 +220,14 @@ struct camera_track_control_point
 {
 	real_vector3d position;
 	real_quaternion orientation;
-	long unused[8];
+	int32_t unused[8];
 };
 
 struct camera_track_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct tag_block control_points;
-	long unused[8];
+	int32_t unused[8];
 };
 
 typedef char verify_camera_track_control_point_size[sizeof(struct camera_track_control_point) == 0x3C ? 1 : -1];
@@ -269,7 +269,7 @@ struct number_hud_element_definition
 	byte number_flags;
 	char fractional_digits;
 	byte pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct hud_number_definition
@@ -282,7 +282,7 @@ struct hud_number_definition
 	char decimal_point_width;
 	char colon_width;
 	short pad;
-	long unused[19];
+	int32_t unused[19];
 };
 
 struct weapon_hud_overlay_item
@@ -293,8 +293,8 @@ struct weapon_hud_overlay_item
 	short pad;
 	short sequence_index;
 	short type;
-	long flags;
-	long unused[14];
+	int32_t flags;
+	int32_t unused[14];
 };
 
 struct weapon_hud_overlay_definition
@@ -305,21 +305,21 @@ struct weapon_hud_overlay_definition
 
 struct multitexture_overlay_hud_element_effector_definition
 {
-	long unused0[16];
+	int32_t unused0[16];
 	short destination_type;
 	short destination;
 	short source;
 	word pad46;
 	real in_bounds[2];
 	real out_bounds[2];
-	long unused58[16];
+	int32_t unused58[16];
 	real_rgb_color tint_color_lower_bounds;
 	real_rgb_color tint_color_upper_bounds;
 	short periodic_function;
 	word padB2;
 	real periodic_function_period;
 	real periodic_function_phase;
-	long unusedBC[8];
+	int32_t unusedBC[8];
 };
 
 struct multitexture_overlay_hud_element_definition
@@ -328,7 +328,7 @@ struct multitexture_overlay_hud_element_definition
 	short type;
 	short framebuffer_blend_function;
 	word pad06;
-	long unused08[8];
+	int32_t unused08[8];
 	word map_flags[3];
 	short map_blending_function[2];
 	short pad32;
@@ -337,9 +337,9 @@ struct multitexture_overlay_hud_element_definition
 	struct tag_reference map[3];
 	short map_clamp[3];
 	short pad9A;
-	long unused9C[46];
+	int32_t unused9C[46];
 	struct tag_block functions;
-	long unused160[32];
+	int32_t unused160[32];
 };
 
 typedef char verify_number_hud_element_definition_size[sizeof(struct number_hud_element_definition) == 0x54 ? 1 : -1];
@@ -366,9 +366,9 @@ struct grenade_hud_interface_definition
 	struct grenade_count_panel_definition grenade_count_panel;
 	struct weapon_hud_overlay_definition overlays;
 	struct tag_block warning_sounds;
-	long unused0[17];
+	int32_t unused0[17];
 	struct tag_reference messaging_icon_bitmap;
-	long unused1[12];
+	int32_t unused1[12];
 };
 
 struct weapon_hud_element_header
@@ -377,21 +377,21 @@ struct weapon_hud_element_header
 	short runtime_flags;
 	short use_on_map_type;
 	short pad;
-	long unused[7];
+	int32_t unused[7];
 };
 
 struct weapon_hud_static_element
 {
 	struct weapon_hud_element_header header;
 	struct static_hud_element_definition static_element;
-	long unused[10];
+	int32_t unused[10];
 };
 
 struct weapon_hud_meter_element
 {
 	struct weapon_hud_element_header header;
 	struct meter_hud_element_definition meter_element;
-	long unused[10];
+	int32_t unused[10];
 };
 
 struct weapon_hud_number_element
@@ -400,7 +400,7 @@ struct weapon_hud_number_element
 	struct number_hud_element_definition number_element;
 	word weapon_flags;
 	short pad;
-	long unused[9];
+	int32_t unused[9];
 };
 
 struct weapon_hud_overlays_element
@@ -409,9 +409,9 @@ struct weapon_hud_overlays_element
 	short runtime_flags;
 	short use_on_map_type;
 	short pad;
-	long unused[7];
+	int32_t unused[7];
 	struct weapon_hud_overlay_definition overlays;
-	long unused2[10];
+	int32_t unused2[10];
 };
 
 struct weapon_hud_crosshair_definition
@@ -426,9 +426,9 @@ struct weapon_hud_crosshairs_element
 	short runtime_flags;
 	short use_on_map_type;
 	short pad;
-	long unused[7];
+	int32_t unused[7];
 	struct weapon_hud_crosshair_definition crosshairs;
-	long unused2[10];
+	int32_t unused2[10];
 };
 
 struct weapon_hud_crosshair_item
@@ -437,8 +437,8 @@ struct weapon_hud_crosshair_item
 	struct hud_color_definition colors;
 	short frame_rate;
 	short sequence_index;
-	unsigned long flags;
-	long unused[8];
+	uint32_t flags;
+	int32_t unused[8];
 };
 
 typedef char verify_grenade_hud_interface_definition_size[sizeof(struct grenade_hud_interface_definition) == 0x1F8 ? 1 : -1];
@@ -454,7 +454,7 @@ typedef char verify_weapon_hud_interface_definition_size[sizeof(struct weapon_hu
 struct hud_sound_definition
 {
 	struct tag_reference sound;
-	unsigned long state_flags;
+	uint32_t state_flags;
 	real scale;
 	byte reserved[32];
 };
@@ -463,15 +463,15 @@ struct hud_sound_definition
 struct hud_waypoint_arrow
 {
 	char name[0x20];
-	long unused0[2];
-	unsigned long color;
+	int32_t unused0[2];
+	uint32_t color;
 	real opacity;
 	real fade;
 	short sequence_indices[3];
 	short pad;
-	long unused1[4];
-	unsigned long flags;
-	long unused2[6];
+	int32_t unused1[4];
+	uint32_t flags;
+	int32_t unused2[6];
 };
 
 /* hud_messaging.c's */
@@ -482,7 +482,7 @@ struct hud_state_message_definition
 	word element_start_index;
 	byte element_count;
 	byte pad25[3];
-	long unused28[6];
+	int32_t unused28[6];
 };
 
 struct hud_state_message_element
@@ -496,7 +496,7 @@ struct hud_message_text_definition
 	struct tag_data text_data;
 	struct tag_block elements;
 	struct tag_block messages;
-	long unused2C[21];
+	int32_t unused2C[21];
 };
 
 typedef char verify_hud_sound_definition_size[sizeof(struct hud_sound_definition) == 0x38 ? 1 : -1];
@@ -515,7 +515,7 @@ struct font_character
 	short bitmap_origin_y;
 	short hardware_character_index;
 	word pad;
-	long pixels_offset;
+	int32_t pixels_offset;
 };
 
 /* (a character table's entry) */
@@ -530,7 +530,7 @@ typedef char verify_font_header_size[sizeof(struct font_header) == 0x9C ? 1 : -1
 /* ui_widget.c's */
 struct ui_widget_event_handler_reference
 {
-	long flags;
+	int32_t flags;
 	short event_type;
 	short function;
 	struct tag_reference widget_tag;
@@ -542,7 +542,7 @@ struct ui_widget_child_reference
 {
 	struct tag_reference widget_tag;
 	char name[32];
-	long flags;
+	int32_t flags;
 	short custom_controller_index;
 	short vertical_offset;
 	short horizontal_offset;
@@ -553,7 +553,7 @@ struct ui_widget_conditional_reference
 {
 	struct tag_reference widget_tag;
 	char name[32];
-	long flags;
+	int32_t flags;
 	short custom_controller_index;
 	byte unknown036[0x50 - 0x36];
 };
@@ -576,9 +576,9 @@ struct ui_widget_definition
 	short controller_index;
 	char name[32];
 	rectangle2d bounds;
-	long flags;
-	long milliseconds_to_auto_close;
-	long auto_close_fade_time;
+	int32_t flags;
+	int32_t milliseconds_to_auto_close;
+	int32_t auto_close_fade_time;
 	struct tag_reference background_bitmap;
 	struct tag_block game_data_inputs;
 	struct tag_block event_handlers;
@@ -594,7 +594,7 @@ struct ui_widget_definition
 	short horizontal_offset;
 	short vertical_offset;
 	byte unknown134[0x150 - 0x134];
-	long list_flags;
+	int32_t list_flags;
 	struct tag_reference list_header_bitmap;
 	struct tag_reference list_footer_bitmap;
 	rectangle2d list_header_bounds;
@@ -661,7 +661,7 @@ struct multiplayer_scenario_description_entry
 	struct tag_reference descriptive_bitmap;
 	struct tag_reference displayed_map_name;
 	char scenario_tag_path[32];
-	long pad;
+	int32_t pad;
 };
 
 struct multiplayer_scenario_description
@@ -681,18 +681,18 @@ struct tag_reference_element
 /* physics.c's (and damage.c's, bipeds.c's) */
 struct game_globals_falling_damage
 {
-	long unused0[2];
+	int32_t unused0[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference maximum_distance_damage;
 	struct tag_reference vehicle_hit_environment_damage_effect;
 	struct tag_reference vehicle_killed_unit_damage_effect;
 	struct tag_reference vehicle_collision_damage;
 	struct tag_reference flaming_death_damage;
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -702,20 +702,20 @@ struct game_globals_falling_damage
 struct breakable_surface_particle_effect
 {
 	struct tag_reference particle;
-	unsigned long flags;
+	uint32_t flags;
 	real density;
 	real velocity_scale_lower_bound;
 	real velocity_scale_upper_bound;
 	real velocity_cone_angle;
 	real angular_velocity_lower_bound;
 	real angular_velocity_upper_bound;
-	unsigned long unused1[2];
+	uint32_t unused1[2];
 	real radius_lower_bound;
 	real radius_upper_bound;
-	unsigned long unused2[2];
+	uint32_t unused2[2];
 	real_argb_color tint_lower_bound;
 	real_argb_color tint_upper_bound;
-	unsigned long unused3[7];
+	uint32_t unused3[7];
 };
 
 typedef char verify_game_globals_falling_damage_size[sizeof(struct game_globals_falling_damage) == 0x98 ? 1 : -1];
@@ -2121,7 +2121,7 @@ static boolean effect_part_check(
 	struct tag_validation *validation,
 	void *base)
 {
-	static unsigned long const base_classes[] = { 'pctl', 'snd!', 'obje', 'deca', 'jpt!', 'ligh' };
+	static uint32_t const base_classes[] = { 'pctl', 'snd!', 'obje', 'deca', 'jpt!', 'ligh' };
 	struct effect_part_definition *part = base;
 	short index;
 
@@ -2133,7 +2133,7 @@ static boolean effect_part_check(
 		{
 			if (part->runtime_base_class_tag != base_classes[index])
 			{
-				tag_validate_correct(validation, "has a part of base class %08lx for a tag of '%c%c%c%c'",
+				tag_validate_correct(validation, "has a part of base class %08x for a tag of '%c%c%c%c'",
 					part->runtime_base_class_tag,
 					(char)(base_classes[index] >> 24), (char)(base_classes[index] >> 16),
 					(char)(base_classes[index] >> 8), (char)base_classes[index]);
@@ -2151,33 +2151,33 @@ static boolean effect_part_check(
 /* the tag index of the tag of group_tag whose root is at root, from the
 tags' header (where the tags start: the region the checks may look in
 begins with it), or NONE */
-static long tag_index_get(
+static int32_t tag_index_get(
 	struct tag_validation *validation,
 	void const *root,
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	/* (cache_files.c's struct cache_file_tag_instance and the start of its
 	struct cache_file_tag_header, as tag_validate.c has them) */
 	struct tag_instance
 	{
-		unsigned long group_tag;
-		unsigned long parent_group_tags[2];
-		long tag_index;
+		uint32_t group_tag;
+		uint32_t parent_group_tags[2];
+		int32_t tag_index;
 		XPTR(char) name;
 		XPTR(void) base_address;
-		unsigned long unused[2];
+		uint32_t unused[2];
 	};
 	struct tag_header
 	{
 		XPTR(struct tag_instance) instances;
-		long scenario_tag_index;
-		unsigned long checksum;
-		long tag_count;
+		int32_t scenario_tag_index;
+		uint32_t checksum;
+		int32_t tag_count;
 	};
 	__UINTPTR_TYPE__ low = 0;
 	__UINTPTR_TYPE__ high = POINTER_BITS(root);
 	struct tag_header const *header;
-	long index;
+	int32_t index;
 
 	if (!tag_validate_contains(validation, root, 1))
 		return NONE;
@@ -2195,7 +2195,7 @@ static long tag_index_get(
 	if (!tag_validate_contains(validation, header, sizeof(*header)) ||
 		header->tag_count <= 0 || header->tag_count > UNSIGNED_SHORT_MAX ||
 		!tag_validate_contains(validation, xbox_pointer(header->instances),
-			(unsigned long)header->tag_count * sizeof(struct tag_instance)))
+			(uint32_t)header->tag_count * sizeof(struct tag_instance)))
 	{
 		return NONE;
 	}
@@ -2222,10 +2222,10 @@ static boolean sound_check(
 	void *base)
 {
 	struct sound_definition *definition = base;
-	long tag_index = NONE;
+	int32_t tag_index = NONE;
 	boolean tag_index_known = FALSE;
-	long block_size = SOUND_COMPRESSED_BLOCK_SIZE * (definition->encoding == _sound_encoding_stereo ? 2 : 1);
-	long range_index;
+	int32_t block_size = SOUND_COMPRESSED_BLOCK_SIZE * (definition->encoding == _sound_encoding_stereo ? 2 : 1);
+	int32_t range_index;
 
 	/* (the flag the Custom Edition loader gives a sound it split, which an
 	impulse sound then plays through: no other map's, ce_resources.c clears
@@ -2241,20 +2241,20 @@ static boolean sound_check(
 			(definition->longest_permutation_length &&
 				definition->promotion_count > LONG_MAX / definition->longest_permutation_length)))
 	{
-		tag_validate_correct(validation, "promotes after %d of its %ld milliseconds: none",
+		tag_validate_correct(validation, "promotes after %d of its %d milliseconds: none",
 			definition->promotion_count, definition->longest_permutation_length);
 		definition->promotion_sound.index = NONE;
 	}
 	for (range_index = 0; range_index < definition->pitch_ranges.count; range_index++)
 	{
 		struct sound_pitch_range *range = (struct sound_pitch_range *)xbox_pointer(definition->pitch_ranges.address) + range_index;
-		long most = range->permutations.count;
-		long permutation_index;
+		int32_t most = range->permutations.count;
+		int32_t permutation_index;
 
 		if (range->permutations.count &&
 			(range->actual_permutation_count < 1 || range->actual_permutation_count > most))
 		{
-			tag_validate_correct(validation, "has pitch range %ld choosing from %d of %ld permutations",
+			tag_validate_correct(validation, "has pitch range %d choosing from %d of %d permutations",
 				range_index, range->actual_permutation_count, range->permutations.count);
 			range->actual_permutation_count = (short)PIN(range->actual_permutation_count, 1, most);
 		}
@@ -2264,7 +2264,7 @@ static boolean sound_check(
 				(struct sound_permutation *)xbox_pointer(range->permutations.address) + permutation_index;
 
 			/* (cache_tag_index and runtime_tag_index) */
-			if (tag_validate_tag_get(validation, (long)permutation->unknown2, SOUND_DEFINITION_TAG) != base ||
+			if (tag_validate_tag_get(validation, (int32_t)permutation->unknown2, SOUND_DEFINITION_TAG) != base ||
 				permutation->unknown3 != permutation->unknown2)
 			{
 				if (!tag_index_known)
@@ -2272,17 +2272,17 @@ static boolean sound_check(
 					tag_index = tag_index_get(validation, base, SOUND_DEFINITION_TAG);
 					tag_index_known = TRUE;
 				}
-				tag_validate_correct(validation, "has permutation %ld of pitch range %ld of tag %08lx, not %08lx",
+				tag_validate_correct(validation, "has permutation %d of pitch range %d of tag %08x, not %08x",
 					permutation_index, range_index, permutation->unknown2, tag_index);
-				permutation->unknown2 = (unsigned long)tag_index;
-				permutation->unknown3 = (unsigned long)tag_index;
+				permutation->unknown2 = (uint32_t)tag_index;
+				permutation->unknown3 = (uint32_t)tag_index;
 			}
 			/* (only that permutation: one of no samples is not loaded,
 			xbox_sound_cache.c) */
 			if (definition->compression == _sound_compression_xbox_adpcm &&
 				permutation->samples.size > 0 && permutation->samples.size < block_size)
 			{
-				tag_validate_correct(validation, "has permutation %ld of pitch range %ld of %ld bytes: not played",
+				tag_validate_correct(validation, "has permutation %d of pitch range %d of %d bytes: not played",
 					permutation_index, range_index, permutation->samples.size);
 				permutation->samples.size = 0;
 			}
@@ -2295,7 +2295,7 @@ static boolean sound_check(
 /* the bitmap group bitmap_index names, if it is one */
 static struct bitmap_group *bitmap_group_get_checked(
 	struct tag_validation *validation,
-	long bitmap_index)
+	int32_t bitmap_index)
 {
 	return tag_validate_tag_get(validation, bitmap_index, 'bitm');
 }
@@ -2304,12 +2304,12 @@ static struct bitmap_group *bitmap_group_get_checked(
 group (bitmap_group.c, bitmap_group_get_bitmap_from_sequence) */
 static boolean bitmap_from_sequence_exists(
 	struct tag_validation *validation,
-	long bitmap_index,
+	int32_t bitmap_index,
 	short sequence_index,
 	short frame_index)
 {
 	struct bitmap_group *group = bitmap_group_get_checked(validation, bitmap_index);
-	long index = NONE;
+	int32_t index = NONE;
 
 	if (!group)
 		return FALSE;
@@ -2349,7 +2349,7 @@ sequence (hud_draw.c, hud_retrieve_bitmap_and_bounding_rect and
 get_sprite_clip_rect) */
 static boolean hud_bitmap_exists(
 	struct tag_validation *validation,
-	long bitmap_index,
+	int32_t bitmap_index,
 	short sequence_index,
 	short frame_index,
 	boolean *sprite_exists)
@@ -2392,7 +2392,7 @@ static boolean multitexture_overlay_check(
 {
 	struct multitexture_overlay_hud_element_definition *overlay = base;
 	boolean map_exists[MAXIMUM_MULTITEXTURE_OVERLAY_MAPS];
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_MULTITEXTURE_OVERLAY_MAPS; index++)
 		map_exists[index] = bitmap_from_sequence_exists(validation, overlay->map[index].index, 0, 0);
@@ -2406,7 +2406,7 @@ static boolean multitexture_overlay_check(
 				effector->destination_type == _hud_multitexture_overlay_effector_type_vertical_offset) &&
 			map_index >= 0 && map_index < MAXIMUM_MULTITEXTURE_OVERLAY_MAPS && !map_exists[map_index])
 		{
-			tag_validate_correct(validation, "has function %ld offsetting map %d, which has no bitmap: a tint",
+			tag_validate_correct(validation, "has function %d offsetting map %d, which has no bitmap: a tint",
 				index, map_index);
 			effector->destination_type = _hud_multitexture_overlay_effector_type_tint;
 		}
@@ -2564,18 +2564,18 @@ static boolean hud_message_text_check(
 {
 	struct hud_message_text_definition *definition = base;
 	wchar_t *text = xbox_pointer(definition->text_data.address);
-	long length;
-	long message_index;
+	int32_t length;
+	int32_t message_index;
 
 	if (definition->text_data.size % sizeof(wchar_t))
 	{
-		tag_validate_correct(validation, "has %ld bytes of text: cut to whole characters",
+		tag_validate_correct(validation, "has %d bytes of text: cut to whole characters",
 			definition->text_data.size);
 		definition->text_data.size -= definition->text_data.size % sizeof(wchar_t);
 		if (!definition->text_data.size)
 			definition->text_data.address = XBOX_NULL;
 	}
-	length = definition->text_data.size / (long)sizeof(wchar_t);
+	length = definition->text_data.size / (int32_t)sizeof(wchar_t);
 	if (length && text[length - 1])
 	{
 		tag_validate_correct(validation, "has text with no terminator: terminated");
@@ -2585,17 +2585,17 @@ static boolean hud_message_text_check(
 	{
 		struct hud_state_message_definition *message =
 			(struct hud_state_message_definition *)xbox_pointer(definition->messages.address) + message_index;
-		long position = message->text_start_index;
+		int32_t position = message->text_start_index;
 		short element_index;
 
 		for (element_index = 0; element_index < message->element_count; element_index++)
 		{
-			long index = message->element_start_index + element_index;
+			int32_t index = message->element_start_index + element_index;
 			struct hud_state_message_element *element;
 
 			if (index >= definition->elements.count)
 			{
-				tag_validate_correct(validation, "has message %ld with elements past its %ld: cut to %d elements",
+				tag_validate_correct(validation, "has message %d with elements past its %d: cut to %d elements",
 					message_index, definition->elements.count, element_index);
 				message->element_count = (byte)element_index;
 				break;
@@ -2603,21 +2603,21 @@ static boolean hud_message_text_check(
 			element = (struct hud_state_message_element *)xbox_pointer(definition->elements.address) + index;
 			if (element->type == _hud_message_type_icon && element->data >= NUMBER_OF_HUD_ICON_TYPES)
 			{
-				tag_validate_correct(validation, "has element %ld an icon of type %d: 0", index, element->data);
+				tag_validate_correct(validation, "has element %d an icon of type %d: 0", index, element->data);
 				element->data = 0;
 			}
 			if (element->type != _hud_message_type_text)
 				continue;
 			if ((!element->data && position >= length) || (element->data && position + element->data > length))
 			{
-				tag_validate_correct(validation, "has message %ld with text past its text: cut to %d elements",
+				tag_validate_correct(validation, "has message %d with text past its text: cut to %d elements",
 					message_index, element_index);
 				message->element_count = (byte)element_index;
 				break;
 			}
 			if (element->data && text[position + element->data - 1])
 			{
-				tag_validate_correct(validation, "has message %ld with text %d not terminated: terminated",
+				tag_validate_correct(validation, "has message %d with text %d not terminated: terminated",
 					message_index, element_index);
 				text[position + element->data - 1] = 0;
 			}
@@ -2635,7 +2635,7 @@ static boolean hud_globals_check(
 	void *base)
 {
 	struct hud_globals_definition *definition = base;
-	long arrow_index;
+	int32_t arrow_index;
 
 	for (arrow_index = 0;
 		arrow_index < definition->waypoint.arrows.count && definition->waypoint.arrow_bitmap.index != NONE;
@@ -2652,7 +2652,7 @@ static boolean hud_globals_check(
 					&sprite_exists) &&
 				!sprite_exists)
 			{
-				tag_validate_correct(validation, "has arrow %ld with no sprite in sequence %d: no arrow bitmap",
+				tag_validate_correct(validation, "has arrow %d with no sprite in sequence %d: no arrow bitmap",
 					arrow_index, arrow->sequence_indices[type]);
 				definition->waypoint.arrow_bitmap.index = NONE;
 				break;
@@ -2675,7 +2675,7 @@ static boolean font_check(
 	void *base)
 {
 	struct font_header *font = base;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < font->characters.count; index++)
 	{
@@ -2688,10 +2688,10 @@ static boolean font_check(
 			character->bitmap_height > HARDWARE_CHARACTER_CACHE_BITMAP_HEIGHT ||
 			(has_pixels &&
 				(character->pixels_offset < 0 || character->pixels_offset > font->pixels.size ||
-					(long)character->bitmap_width * character->bitmap_height >
+					(int32_t)character->bitmap_width * character->bitmap_height >
 						font->pixels.size - character->pixels_offset)))
 		{
-			tag_validate_correct(validation, "has character %ld of %d by %d pixels at %ld of its %ld: none",
+			tag_validate_correct(validation, "has character %d of %d by %d pixels at %d of its %d: none",
 				index, character->bitmap_width, character->bitmap_height, character->pixels_offset,
 				font->pixels.size);
 			character->bitmap_width = 0;
@@ -2726,10 +2726,10 @@ after a '|' as part of it, ends in it; if not, *bad is the character to
 end it at */
 static boolean unicode_string_ends(
 	wchar_t const *string,
-	long length,
-	long *bad)
+	int32_t length,
+	int32_t *bad)
 {
-	long index = 0;
+	int32_t index = 0;
 
 	while (index < length)
 	{
@@ -2758,10 +2758,10 @@ static boolean unicode_string_ends(
 so that it is read to an end in it: whether it had to */
 static boolean unicode_string_end(
 	wchar_t *string,
-	long length)
+	int32_t length)
 {
 	boolean ended = FALSE;
-	long bad;
+	int32_t bad;
 
 	while (length > 0 && !unicode_string_ends(string, length, &bad))
 	{
@@ -2780,16 +2780,16 @@ static boolean unicode_string_list_entry_check(
 {
 	struct string_list_entry *entry = base;
 	wchar_t *string = xbox_pointer(entry->string.address);
-	long length;
+	int32_t length;
 
 	if (entry->string.size % sizeof(wchar_t))
 	{
-		tag_validate_correct(validation, "has %ld bytes: cut to whole characters", entry->string.size);
+		tag_validate_correct(validation, "has %d bytes: cut to whole characters", entry->string.size);
 		entry->string.size -= entry->string.size % sizeof(wchar_t);
 		if (!entry->string.size)
 			entry->string.address = XBOX_NULL;
 	}
-	length = entry->string.size / (long)sizeof(wchar_t);
+	length = entry->string.size / (int32_t)sizeof(wchar_t);
 	if (length && string[length - 1])
 	{
 		tag_validate_correct(validation, "is not terminated: terminated");
@@ -2866,7 +2866,7 @@ struct widget_walk_storage
 	byte states[MAXIMUM_WIDGET_WALK_TAGS];
 	byte heights[MAXIMUM_WIDGET_WALK_TAGS];
 	unsigned short seen[MAXIMUM_WIDGET_WALK_TAGS];
-	long seen_count;
+	int32_t seen_count;
 	struct widget_walk_frame frames[MAXIMUM_WIDGET_DEPTH + 1];
 };
 
@@ -2913,7 +2913,7 @@ static boolean ui_widget_check(
 	void *base)
 {
 	short depth = 0;
-	long index;
+	int32_t index;
 
 #ifdef HALO_XBOX_CONSOLE
 	if (!widget_walk_storage)
@@ -2966,7 +2966,7 @@ static boolean ui_widget_check(
 		}
 		if (ring || widget_walk.states[child_index] == _widget_walk_open)
 		{
-			tag_validate_correct(validation, "has a widget loading itself through %08lx: none", reference->index);
+			tag_validate_correct(validation, "has a widget loading itself through %08x: none", reference->index);
 			reference->index = NONE;
 			continue;
 		}
@@ -2974,7 +2974,7 @@ static boolean ui_widget_check(
 		{
 			if (depth + 1 + widget_walk.heights[child_index] > MAXIMUM_WIDGET_DEPTH)
 			{
-				tag_validate_correct(validation, "has widgets loading more than %d deep through %08lx: none",
+				tag_validate_correct(validation, "has widgets loading more than %d deep through %08x: none",
 					MAXIMUM_WIDGET_DEPTH, reference->index);
 				reference->index = NONE;
 				continue;
@@ -2984,7 +2984,7 @@ static boolean ui_widget_check(
 		}
 		if (depth + 1 > MAXIMUM_WIDGET_DEPTH)
 		{
-			tag_validate_correct(validation, "has widgets loading more than %d deep through %08lx: none",
+			tag_validate_correct(validation, "has widgets loading more than %d deep through %08x: none",
 				MAXIMUM_WIDGET_DEPTH, reference->index);
 			reference->index = NONE;
 			continue;
@@ -3012,7 +3012,7 @@ static boolean virtual_keyboard_check(
 
 	if (keyboard->keys.count < NUMBER_OF_VIRTUAL_KEYS)
 	{
-		tag_validate_refuse(validation, "has %ld keys, not the game's %d", keyboard->keys.count,
+		tag_validate_refuse(validation, "has %d keys, not the game's %d", keyboard->keys.count,
 			NUMBER_OF_VIRTUAL_KEYS);
 		return FALSE;
 	}

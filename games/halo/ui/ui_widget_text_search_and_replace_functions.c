@@ -32,7 +32,7 @@ symbols in this file:
 /* Fields shared by every widget instance and evidenced by ui_widget.c. */
 struct widget_instance_prefix
 {
-	long definition_tag_index;
+	int32_t definition_tag_index;
 	char const *name;
 	short local_player_index;
 };

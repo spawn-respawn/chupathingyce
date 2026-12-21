@@ -111,10 +111,10 @@ boolean stubbs_multiplayer_remote_machine_refused(
 
 short stubbs_multiplayer_profile_list_start(
 	short local_player_index,
-	long const *profile_indices,
+	int32_t const *profile_indices,
 	short count)
 {
-	long taken;
+	int32_t taken;
 	short index;
 
 	if (!stubbs_mode_active() || local_player_index <= 0 || !profile_indices)
@@ -122,10 +122,10 @@ short stubbs_multiplayer_profile_list_start(
 	taken = player_ui_get_active_player_profile_index(0);
 	for (index = 0; index < count; index++)
 	{
-		long profile_index = profile_indices[index];
+		int32_t profile_index = profile_indices[index];
 
 		if (profile_index != NONE && profile_index != taken &&
-			((unsigned long)profile_index & (1UL << PLAYER_PROFILE_LIST_VALID_BIT)) != 0 &&
+			((uint32_t)profile_index & (1UL << PLAYER_PROFILE_LIST_VALID_BIT)) != 0 &&
 			!player_profile_list_built_in(profile_index))
 		{
 			return index;

@@ -66,13 +66,13 @@ enum
 struct riff_container_chunk
 {
 	tag signature;
-	long data_size;
+	int32_t data_size;
 	tag form_type;
 };
 
 struct riff_chunk
 {
-	long data_size;
+	int32_t data_size;
 	tag type;
 };
 
@@ -80,8 +80,8 @@ struct riff_format_chunk
 {
 	short format_tag;
 	short channel_count;
-	long samples_per_second;
-	long average_bytes_per_second;
+	int32_t samples_per_second;
+	int32_t average_bytes_per_second;
 	short block_alignment;
 	short significant_bits_per_sample;
 	short extra_data_size;
@@ -137,7 +137,7 @@ static byte_swap_code riff_chunk_length_bs_codes[4]=
 static struct byte_swap_definition riff_chunk_length_bs_definition=
 {
 	"riff chunk length",
-	sizeof(long),
+	sizeof(int32_t),
 	riff_chunk_length_bs_codes,
 	BYTE_SWAP_DEFINITION_SIGNATURE,
 	FALSE,
@@ -188,7 +188,7 @@ boolean sound_file_wave_info_get(
 	struct riff_chunk chunk;
 	struct riff_format_chunk format;
 	boolean result= FALSE;
-	long position= RIFF_CONTAINER_HEADER_SIZE;
+	int32_t position= RIFF_CONTAINER_HEADER_SIZE;
 
 	if (file_open((struct file_reference *)file, FLAG(_permission_read_bit)))
 	{
@@ -230,12 +230,12 @@ boolean sound_file_wave_info_get(
 
 boolean sound_file_wave_raw_data_get(
 	struct file_reference const *file,
-	long *size,
+	int32_t *size,
 	void *data)
 {
 	struct riff_chunk chunk;
 	boolean result= FALSE;
-	long position= RIFF_CONTAINER_HEADER_SIZE;
+	int32_t position= RIFF_CONTAINER_HEADER_SIZE;
 
 	if (file_open((struct file_reference *)file, FLAG(_permission_read_bit)))
 	{
@@ -265,12 +265,12 @@ boolean sound_file_wave_raw_data_get(
 
 void sound_file_wave_format(
 	struct sound_file_info const *info,
-	long *size,
+	int32_t *size,
 	void *data)
 {
 	if (info->significant_bits_per_sample==8)
 	{
-		long sample_index;
+		int32_t sample_index;
 		byte *source;
 		short *destination;
 

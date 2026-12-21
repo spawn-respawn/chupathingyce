@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __TEXTURE_CACHE_H
 #define __TEXTURE_CACHE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -41,7 +42,7 @@ void texture_cache_return_memory(
 void texture_cache_flush(
 	void);
 void *texture_cache_steal_memory(
-	long size);
+	int32_t size);
 void texture_cache_debug_render(
 	void);
 

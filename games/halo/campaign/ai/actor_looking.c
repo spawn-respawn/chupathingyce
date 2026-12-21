@@ -271,7 +271,7 @@ typedef char actor_looking_prop_shooting_offset_must_be_0x12F[
 /* ---------- prototypes */
 
 static struct actor_idle_looking *actor_look_get_looking_definition(
-	long actor_index);
+	int32_t actor_index);
 static boolean actor_look_valid_aim_vector(
 	real yaw_deviation,
 	real_vector3d const *facing_vector,
@@ -283,13 +283,13 @@ static boolean actor_look_valid_look_vector(
 	real_vector3d const *attempted_looking_vector,
 	real_vector3d const *look_vector);
 static boolean actor_look_idle_find_prop(
-	long actor_index,
+	int32_t actor_index,
 	boolean free_facing,
 	boolean aim_at_prop,
 	struct direction_specification *direction,
 	boolean *interesting_prop);
-static long actor_look_idle_timer(
-	long actor_index,
+static int32_t actor_look_idle_timer(
+	int32_t actor_index,
 	struct actor_idle_looking *looking_definition,
 	short timer_type,
 	boolean interesting_direction);
@@ -303,18 +303,18 @@ static boolean actor_look_find_random_vector(
 	real pitch_maximum,
 	real_vector3d *result_vector);
 static boolean actor_look_decode_direction(
-	long actor_index,
+	int32_t actor_index,
 	struct direction_specification *specification,
 	real_vector3d *direction);
 static boolean actor_look_idle_new_major_direction(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_idle_looking *looking_definition,
 	real_vector3d const *base_vector,
 	boolean free_facing,
 	boolean major_is_aiming,
 	boolean minor_variation);
 static void actor_look_idle_new_minor_direction(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_idle_looking *looking_definition,
 	real_vector3d const *base_vector);
 
@@ -360,7 +360,7 @@ real const global_secondary_look_times[NUMBER_OF_SECONDARY_LOOK_TYPES] =
 /* ---------- code */
 
 void actor_look_secondary_stop(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -386,8 +386,8 @@ void actor_look_secondary_stop(
 }
 
 real actor_look_compute_prop_interest(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct prop_datum *prop = prop_get(prop_index);
@@ -461,11 +461,11 @@ real actor_look_compute_prop_interest(
 }
 
 static struct actor_idle_looking *actor_look_get_looking_definition(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
-	long idle_look_type = actor->orders.look.idle_look_type;
+	int32_t idle_look_type = actor->orders.look.idle_look_type;
 
 	if (idle_look_type != _idle_look_guarding)
 	{
@@ -479,7 +479,7 @@ static struct actor_idle_looking *actor_look_get_looking_definition(
 }
 
 boolean actor_look_secondary(
-	long actor_index,
+	int32_t actor_index,
 	short type,
 	short priority,
 	struct direction_specification const *direction)
@@ -488,7 +488,7 @@ boolean actor_look_secondary(
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
 	boolean locked_aiming;
 	real duration;
-	long ticks;
+	int32_t ticks;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\ai\\actor_looking.c",
@@ -520,7 +520,7 @@ boolean actor_look_secondary(
 		if (type < _secondary_look_communicating_prop &&
 			((!prop->enemy && !prop->dead) || (prop->dead && actor->state.mode >= _actor_mode_combat)))
 		{
-			long game_time = game_time_get();
+			int32_t game_time = game_time_get();
 
 			if (locked_aiming)
 				return FALSE;
@@ -661,7 +661,7 @@ static boolean actor_look_valid_look_vector(
 }
 
 void actor_looking_test_validity(
-	long actor_index,
+	int32_t actor_index,
 	real_vector3d const *vector,
 	boolean *aiming_valid,
 	boolean *looking_valid)
@@ -697,7 +697,7 @@ void actor_looking_test_validity(
 }
 
 static boolean actor_look_idle_find_prop(
-	long actor_index,
+	int32_t actor_index,
 	boolean free_facing,
 	boolean aim_at_prop,
 	struct direction_specification *direction,
@@ -705,11 +705,11 @@ static boolean actor_look_idle_find_prop(
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
-	long best_prop_index = NONE;
+	int32_t best_prop_index = NONE;
 	real best_weight = 0.0f;
 	struct prop_datum *best_prop = NULL;
 	boolean best_interesting = FALSE;
-	long game_time = game_time_get();
+	int32_t game_time = game_time_get();
 	real aiming_cosine = definition->looking.runtime_maximum_aiming_deviation_cosine.yaw;
 	real looking_cosine = definition->looking.runtime_maximum_looking_deviation_cosine.yaw;
 	real look_delta_deviations[2];
@@ -821,8 +821,8 @@ static boolean actor_look_idle_find_prop(
 	return FALSE;
 }
 
-static long actor_look_idle_timer(
-	long actor_index,
+static int32_t actor_look_idle_timer(
+	int32_t actor_index,
 	struct actor_idle_looking *looking_definition,
 	short timer_type,
 	boolean interesting_direction)
@@ -833,7 +833,7 @@ static long actor_look_idle_timer(
 	real time_lower_bound = 0.0f;
 	real time_upper_bound = 0.0f;
 	real time;
-	long ticks;
+	int32_t ticks;
 
 	switch (timer_type)
 	{
@@ -1004,7 +1004,7 @@ __inline boolean valid_real_normal2d(
 }
 
 static boolean actor_look_decode_direction(
-	long actor_index,
+	int32_t actor_index,
 	struct direction_specification *specification,
 	real_vector3d *direction)
 {
@@ -1212,7 +1212,7 @@ static boolean actor_look_decode_direction(
 }
 
 static boolean actor_look_idle_new_major_direction(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_idle_looking *looking_definition,
 	real_vector3d const *base_vector,
 	boolean free_facing,
@@ -1294,7 +1294,7 @@ static boolean actor_look_idle_new_major_direction(
 }
 
 static void actor_look_idle_new_minor_direction(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_idle_looking *looking_definition,
 	real_vector3d const *base_vector)
 {
@@ -1354,7 +1354,7 @@ static void actor_look_idle_new_minor_direction(
 }
 
 void actor_look_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
@@ -1967,7 +1967,7 @@ update_facing:
 }
 
 void actor_look_affect_movement(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct direction_specification *movement_direction = &actor->orders.look.primary_direction;

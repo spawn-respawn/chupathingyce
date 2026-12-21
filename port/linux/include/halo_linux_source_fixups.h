@@ -6,9 +6,10 @@ The port's functions that the game's sources call, declared for them.
 
 #ifndef __HALO_LINUX_SOURCE_FIXUPS_H
 #define __HALO_LINUX_SOURCE_FIXUPS_H
+#include <stdint.h>
 
 /* MCC weapon-deletion notification (port/linux/game/mcc_first_person.inl). */
-void mcc_first_person_weapon_deleted(long weapon_index);
+void mcc_first_person_weapon_deleted(int32_t weapon_index);
 
 /* frames between the 30 Hz ticks (port/linux/game/render_interpolation.c);
 the platform layer reads the display.interpolation setting */
@@ -27,56 +28,56 @@ void render_interpolation_frame_begin(void);
 void render_interpolation_frame_end(void);
 float render_interpolation_fraction(void);
 unsigned char render_interpolation_drawing(void);
-struct real_matrix4x3 *render_interpolation_object_node_matrices(long object_index);
-float *render_interpolation_object_function_values(long object_index);
-union real_rgb_color *render_interpolation_object_change_colors(long object_index);
-unsigned char render_interpolation_unit_camouflage(long unit_index, float *amount, float *super_amount);
+struct real_matrix4x3 *render_interpolation_object_node_matrices(int32_t object_index);
+float *render_interpolation_object_function_values(int32_t object_index);
+union real_rgb_color *render_interpolation_object_change_colors(int32_t object_index);
+unsigned char render_interpolation_unit_camouflage(int32_t unit_index, float *amount, float *super_amount);
 struct new_particle_data;
-unsigned char render_interpolation_particle_later(struct new_particle_data const *data, long object_index,
+unsigned char render_interpolation_particle_later(struct new_particle_data const *data, int32_t object_index,
 	short node_index, float fraction);
 void render_interpolation_particles_due(void);
-void render_interpolation_object_point(long object_index, union real_point3d *point);
+void render_interpolation_object_point(int32_t object_index, union real_point3d *point);
 union real_vector3d;
-void render_interpolation_flashlight(long light_index, long unit_index, union real_vector3d *forward,
+void render_interpolation_flashlight(int32_t light_index, int32_t unit_index, union real_vector3d *forward,
 	union real_vector3d *up);
 struct observer_result const *render_interpolation_camera(short local_player_index,
 	struct observer_result const *observer);
 union real_vector3d;
-void render_interpolation_view_turn(long unit_index, union real_point3d *position, union real_vector3d *forward,
+void render_interpolation_view_turn(int32_t unit_index, union real_point3d *position, union real_vector3d *forward,
 	union real_vector3d *up);
 struct real_orientation;
 struct real_orientation const *render_interpolation_first_person_pose(short local_player_index,
-	struct real_orientation const *orientations, short node_count, long weapon_index, long graph_index);
-float render_interpolation_game_time_sec(long ticks);
-float render_interpolation_ticks_since(long now, long then);
+	struct real_orientation const *orientations, short node_count, int32_t weapon_index, int32_t graph_index);
+float render_interpolation_game_time_sec(int32_t ticks);
+float render_interpolation_ticks_since(int32_t now, int32_t then);
 
 /* the width of the screen the game draws, 480 lines tall: the device's or
 the display's shape, or 640 (port/linux/src/d3d8_gl.c) */
-long halo_screen_width(void);
+int32_t halo_screen_width(void);
 /* the screen's pixels to the Xbox's one (port/linux/src/d3d8_gl.c) */
 float halo_screen_scale(void);
 /* takes up a new width between frames (F11); returns the width */
-long halo_screen_commit(void);
+int32_t halo_screen_commit(void);
 /* the shadow maps' pixels for each of their 128 texels each way, a power of
 two (display.shadow_resolution) */
-long halo_shadow_map_scale(void);
+int32_t halo_shadow_map_scale(void);
 /* while TRUE, drawing shifts right to center 640-column layouts */
 void halo_screen_ui_offset(unsigned char centered);
 /* the centering offset of a view view_width wide (the screen's units): a
 split screen view narrower than the screen (three or four players' quarters)
 has its share of the 640 columns, centered in it; the whole screen's for a
 view as wide as the screen or 0 */
-long halo_screen_ui_view_offset(long view_width);
+int32_t halo_screen_ui_view_offset(int32_t view_width);
 /* the drawing's shift for a view view_width wide (halo_screen_ui_offset's
 TRUE for a view as wide as the screen) */
-void halo_screen_ui_offset_view(long view_width);
+void halo_screen_ui_offset_view(int32_t view_width);
 #ifdef HALO_CONSOLE_ANAMORPHIC_SCREEN
 /* a console's 640 pixels stretched to a 16:9 television (halo_console_features.h):
 the present flags that ask for the mode, the interface's units for one of the
 pixels' columns and back, and the mode in debug.txt once the device is made */
-unsigned long halo_screen_present_flags(void);
-long halo_screen_interface_x(long physical_x);
-long halo_screen_physical_x(long interface_x);
+uint32_t halo_screen_present_flags(void);
+int32_t halo_screen_interface_x(int32_t physical_x);
+int32_t halo_screen_physical_x(int32_t interface_x);
 void halo_screen_device_report(void);
 /* the stretched picture's width for each of the 640 pixels' columns, 1 while
 the interface is drawn in its own wider units (rasterizer_xbox.c) */
@@ -84,7 +85,7 @@ float rasterizer_screen_pixel_aspect(void);
 #endif
 /* names a model lighting vertex program, whose draws can be lit for each
 pixel (port/linux/src/d3d8_gl.c, display.per_pixel_lighting) */
-void halo_vertex_shader_lighting(unsigned long handle);
+void halo_vertex_shader_lighting(uint32_t handle);
 /* display.anti_aliasing's pass over a window's 3D view, before the HUD and
 menus (games/halo/render/render.c): the window's bounds on the screen */
 void halo_screen_anti_alias(short x0, short y0, short x1, short y1);
@@ -148,7 +149,7 @@ bolt's) */
 #endif
 /* the loading screen's picture, RGBA bytes with its top row first, over the
 whole back buffer (port/linux/src/d3d8_gl.c, port/linux/game/loading_screen.c) */
-void halo_draw_picture(const unsigned char *rgba, long width, long height);
+void halo_draw_picture(const unsigned char *rgba, int32_t width, int32_t height);
 #ifdef HALO_SWITCH_CONSOLE
 /* whether the zoom's blur is drawn on a small copy of the screen and blended
 over it once (source/rasterizer/xbox/rasterizer_xbox_screen_effect.c), and
@@ -164,7 +165,7 @@ unsigned char halo_screen_fast_blur(void);
 /* the file at path (an Xbox path) made to hold size bytes of data whole, or
 left as it was: TRUE once it does (port/linux/src/xbox_files.c,
 halo_port_features.h) */
-int halo_file_write_whole(const char *path, const void *data, unsigned long size);
+int halo_file_write_whole(const char *path, const void *data, uint32_t size);
 #endif
 /* the mouse in the menus (games/halo/ui/ui_widget.c) */
 #include "halo_ui_pointer.h"

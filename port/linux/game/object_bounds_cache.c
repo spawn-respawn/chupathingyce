@@ -21,17 +21,17 @@ of the game state, whose layout the saved games share.)
 
 struct object_bounds
 {
-	long object_index;
-	long epoch;
+	int32_t object_index;
+	int32_t epoch;
 	real_point3d center;
 	real radius;
 };
 
 static struct object_bounds object_bounds[MAXIMUM_OBJECTS_PER_MAP];
-static long object_bounds_epoch = 1;
+static int32_t object_bounds_epoch = 1;
 
 void object_bounds_cache_update(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *center,
 	real radius)
 {
@@ -52,7 +52,7 @@ void object_bounds_cache_invalidate(
 /* whether the object's bounding sphere is known to be out of the reach of
 the point (collision's own test on the copy); FALSE when it is not known */
 boolean object_bounds_cache_out_of_reach(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *point,
 	real radius)
 {
@@ -65,7 +65,7 @@ boolean object_bounds_cache_out_of_reach(
 /* whether the vector from the point is known to miss the object's bounding
 sphere (collision's own test on the copy); FALSE when it is not known */
 boolean object_bounds_cache_missed_by_vector(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *point,
 	real_vector3d const *vector)
 {
@@ -92,35 +92,35 @@ attached to it). From GulchCE by chestahh (granted 2026-11-26). */
 
 struct cluster_object_list
 {
-	long epoch;
-	unsigned long changes;
+	int32_t epoch;
+	uint32_t changes;
 	/* the object types listed (_collision_test_objects_all_types_flags's
 	bits) */
-	unsigned long types;
+	uint32_t types;
 	/* when last asked for (cluster_object_lists_asked) */
-	unsigned long asked;
-	long count;
-	long capacity;
-	long *objects;
+	uint32_t asked;
+	int32_t count;
+	int32_t capacity;
+	int32_t *objects;
 };
 
 #define CLUSTER_OBJECTS_LISTS 2
 
 static struct cluster_object_list cluster_object_lists[MAXIMUM_CLUSTERS_PER_STRUCTURE][CLUSTER_OBJECTS_LISTS];
-static unsigned long cluster_object_lists_asked;
+static uint32_t cluster_object_lists_asked;
 
 /* the cluster's collideable objects that are not bipeds, in its list's order,
 for a vector that tests for no bipeds (count set); NULL when the vector tests
 for bipeds, or the list is not to be had (the cluster's list walked then) */
-long const *object_bounds_cache_cluster_objects(
+int32_t const *object_bounds_cache_cluster_objects(
 	short cluster_index,
-	unsigned long flags,
-	long *count)
+	uint32_t flags,
+	int32_t *count)
 {
 	struct cluster_object_list *entry;
-	unsigned long changes;
-	unsigned long types = flags & _collision_test_objects_all_types_flags;
-	long list;
+	uint32_t changes;
+	uint32_t types = flags & _collision_test_objects_all_types_flags;
+	int32_t list;
 
 	if (TEST_FLAG(flags, _collision_test_objects_bipeds_bit) ||
 		cluster_index < 0 || cluster_index >= MAXIMUM_CLUSTERS_PER_STRUCTURE)
@@ -143,8 +143,8 @@ long const *object_bounds_cache_cluster_objects(
 	changes = cluster_port_collideable_object_changes(cluster_index);
 	if (entry->epoch != object_bounds_epoch || entry->changes != changes || entry->types != types || !entry->objects)
 	{
-		long reference_index;
-		long object_index;
+		int32_t reference_index;
+		int32_t object_index;
 
 		entry->count = 0;
 		entry->types = types;
@@ -161,8 +161,8 @@ long const *object_bounds_cache_cluster_objects(
 				continue;
 			if (entry->count >= entry->capacity)
 			{
-				long capacity = entry->capacity ? 2 * entry->capacity : 64;
-				long *objects = (long *)realloc(entry->objects, capacity * sizeof(long));
+				int32_t capacity = entry->capacity ? 2 * entry->capacity : 64;
+				int32_t *objects = (int32_t *)realloc(entry->objects, capacity * sizeof(int32_t));
 
 				if (!objects)
 				{
@@ -176,7 +176,7 @@ long const *object_bounds_cache_cluster_objects(
 		}
 		if (!entry->objects)
 		{
-			entry->objects = (long *)malloc(64 * sizeof(long));
+			entry->objects = (int32_t *)malloc(64 * sizeof(int32_t));
 			if (!entry->objects)
 				return NULL;
 			entry->capacity = 64;

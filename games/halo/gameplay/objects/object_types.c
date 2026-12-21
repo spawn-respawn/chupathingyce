@@ -175,58 +175,58 @@ DECLARE_OBJECT_TYPE_LIFECYCLE(placeholder);
 #undef DECLARE_OBJECT_TYPE_LIFECYCLE
 
 void vehicle_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 
 void weapon_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 
 void equipment_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 
 boolean scenery_new(
-	long object_index);
+	int32_t object_index);
 void scenery_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 void scenery_delete(
-	long object_index);
+	int32_t object_index);
 boolean scenery_update(
-	long object_index);
+	int32_t object_index);
 
 boolean machine_new(
-	long object_index);
+	int32_t object_index);
 void machine_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 void machine_delete(
-	long object_index);
+	int32_t object_index);
 boolean machine_update(
-	long object_index);
+	int32_t object_index);
 
 boolean control_new(
-	long object_index);
+	int32_t object_index);
 void control_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 void control_delete(
-	long object_index);
+	int32_t object_index);
 boolean control_update(
-	long object_index);
+	int32_t object_index);
 
 void light_fixture_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 
 boolean placeholder_new(
-	long object_index);
+	int32_t object_index);
 void placeholder_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object);
 void placeholder_delete(
-	long object_index);
+	int32_t object_index);
 
 /* ---------- globals */
 
@@ -677,11 +677,11 @@ void object_types_dispose_from_old_map(
 }
 
 short object_definition_index_to_object_type(
-	long definition_index)
+	int32_t definition_index)
 {
 	short object_type;
 	short result;
-	long group_tag = tag_get_group_tag(definition_index);
+	int32_t group_tag = tag_get_group_tag(definition_index);
 	result = NONE;
 
 	for (object_type = 0; object_type < NUMBER_OF_OBJECT_TYPES; object_type++)
@@ -697,7 +697,7 @@ short object_definition_index_to_object_type(
 }
 
 void object_type_adjust_placement(
-	long object_index,
+	int32_t object_index,
 	struct object_placement_data *data)
 {
 	short i;
@@ -716,7 +716,7 @@ void object_type_adjust_placement(
 }
 
 boolean object_type_new(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 
@@ -738,7 +738,7 @@ boolean object_type_new(
 }
 
 void object_type_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object)
 {
 	short i;
@@ -757,7 +757,7 @@ void object_type_place(
 }
 
 void object_type_delete(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 
@@ -777,7 +777,7 @@ void object_type_delete(
 }
 
 boolean object_type_update(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 	boolean result;
@@ -797,7 +797,7 @@ boolean object_type_update(
 }
 
 void object_type_export_function_values(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 	struct object_type_definition *definition = object_type_definition_get(object_get(object_index)->object.type);
@@ -820,15 +820,15 @@ their parts (units and projectiles), as type flags. The definitions are
 constant, so the mask is too. objects_fix_for_deleted_object calls the
 handlers of these types only: for any other object the call found no
 handler and did nothing (from Lord BirchWood's Vita port) */
-unsigned long object_types_handling_deleted_objects(
+uint32_t object_types_handling_deleted_objects(
 	void)
 {
-	static unsigned long mask;
+	static uint32_t mask;
 	static boolean known;
 
 	if (!known)
 	{
-		unsigned long types = 0;
+		uint32_t types = 0;
 		short type;
 
 		for (type = 0; type < NUMBER_OF_OBJECT_TYPES; type++)
@@ -853,8 +853,8 @@ unsigned long object_types_handling_deleted_objects(
 #endif
 
 void object_type_handle_deleted_object(
-	long object_index,
-	long deleted_object_index)
+	int32_t object_index,
+	int32_t deleted_object_index)
 {
 	short i;
 	struct object_type_definition *definition = object_type_definition_get(object_get(object_index)->object.type);
@@ -872,9 +872,9 @@ void object_type_handle_deleted_object(
 }
 
 void object_type_handle_region_destroyed(
-	long object_index,
+	int32_t object_index,
 	short region_index,
-	unsigned long damage_flags)
+	uint32_t damage_flags)
 {
 	short i;
 	struct object_type_definition *definition = object_type_definition_get(object_get(object_index)->object.type);
@@ -892,7 +892,7 @@ void object_type_handle_region_destroyed(
 }
 
 boolean object_type_handle_parent_destroyed(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 	boolean result;
@@ -913,7 +913,7 @@ boolean object_type_handle_parent_destroyed(
 }
 
 void object_type_preprocess_node_orientations(
-	long object_index,
+	int32_t object_index,
 	struct real_orientation *node_orientations)
 {
 	short i;
@@ -932,7 +932,7 @@ void object_type_preprocess_node_orientations(
 }
 
 void object_type_postprocess_node_matrices(
-	long object_index,
+	int32_t object_index,
 	struct real_matrix4x3 *node_matrices)
 {
 	short i;
@@ -951,7 +951,7 @@ void object_type_postprocess_node_matrices(
 }
 
 void object_type_disconnect_from_structure_bsp(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 	struct object_type_definition *definition = object_type_definition_get(object_get(object_index)->object.type);
@@ -969,7 +969,7 @@ void object_type_disconnect_from_structure_bsp(
 }
 
 void object_type_reset(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 	struct object_type_definition *definition = object_type_definition_get(object_get(object_index)->object.type);
@@ -987,7 +987,7 @@ void object_type_reset(
 }
 
 void object_type_render_debug(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 	struct object_type_definition *definition = object_type_definition_get(object_get(object_index)->object.type);
@@ -1005,9 +1005,9 @@ void object_type_render_debug(
 }
 
 void object_type_notify_impulse_sound(
-	long object_index,
-	long sound_index,
-	long source_object_index)
+	int32_t object_index,
+	int32_t sound_index,
+	int32_t source_object_index)
 {
 	short i;
 	struct object_type_definition *definition = object_type_definition_get(object_get(object_index)->object.type);
@@ -1027,7 +1027,7 @@ void object_type_notify_impulse_sound(
 struct tag_block *scenario_get_object_type_scenario_datums(
 	struct scenario *scenario,
 	short object_type,
-	long *size)
+	int32_t *size)
 {
 	struct object_type_definition *definition = object_type_definition_get(object_type);
 
@@ -1105,7 +1105,7 @@ void object_types_place_objects(
 			if (definition->placement_tag_block_offset!=NONE &&
 				definition->palette_tag_block_offset!=NONE)
 			{
-				long element_size;
+				int32_t element_size;
 				struct tag_block *scenario_datums = scenario_get_object_type_scenario_datums(
 					scenario,
 					object_type,
@@ -1245,7 +1245,7 @@ void object_types_place_all(
 			if (definition->placement_tag_block_offset!=NONE &&
 				definition->palette_tag_block_offset!=NONE)
 			{
-				long element_size;
+				int32_t element_size;
 				short scenario_datum_index;
 				struct tag_block *scenario_datums = scenario_get_object_type_scenario_datums(
 					scenario,
@@ -1319,7 +1319,7 @@ void object_names_postprocess(
 			if (definition->placement_tag_block_offset!=NONE &&
 				definition->palette_tag_block_offset!=NONE)
 			{
-				long element_size;
+				int32_t element_size;
 				short scenario_datum_index;
 				struct tag_block *scenario_datums = scenario_get_object_type_scenario_datums(
 					scenario,
@@ -1364,8 +1364,8 @@ void object_names_postprocess(
 #define valid_realcmp(a, b) \
 	(valid_real((a) - (b)) && fabs((a) - (b)) < 0.001f)
 
-long object_type_synchronize(
-	long object_index,
+int32_t object_type_synchronize(
+	int32_t object_index,
 	struct scenario_object_datum *scenario_object,
 	struct tag_block *palette,
 	short object_type,
@@ -1389,7 +1389,7 @@ long object_type_synchronize(
 	{
 		if (object_index==NONE)
 		{
-			long definition_index = TAG_BLOCK_GET_ELEMENT(
+			int32_t definition_index = TAG_BLOCK_GET_ELEMENT(
 				palette,
 				scenario_object->palette_entry_index,
 				struct scenario_object_palette_entry)->reference.index;

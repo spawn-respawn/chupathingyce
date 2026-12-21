@@ -211,7 +211,11 @@ class Writer:
             base = BASIC.get(index & 0xFF)
             if base is None:
                 raise PdbError(f"basic type {index:#x}")
-            if base == "wchar_t":
+            if base == "long":
+                base = "int32_t"
+            elif base == "unsigned long":
+                base = "uint32_t"
+            elif base == "wchar_t":
                 base = "unsigned short"  # the Xbox's 16-bit wchar_t, which C spells so
             return join(base, "*" + inner if (index >> 8) & 7 else inner)
         record = pdb.record(index)
@@ -455,6 +459,7 @@ class Writer:
             "",
             "#ifndef HALO_XDK_PDB_H",
             "#define HALO_XDK_PDB_H",
+            "#include <stdint.h>",
             "",
             "/* ---------- enumerations */",
             "",
@@ -556,7 +561,7 @@ def literal(value: int) -> str:
 # on the Xbox, so on a big-endian console (the Xbox 360) the high half comes
 # first for QuadPart and its halves to agree
 HALVES = re.compile(
-    r"^(?P<indent>[ \t]*)struct \{\n(?P<low>[ \t]*unsigned long LowPart;\n)(?P<high>[ \t]*(?:unsigned )?long HighPart;\n)"
+    r"^(?P<indent>[ \t]*)struct \{\n(?P<low>[ \t]*uint32_t LowPart;\n)(?P<high>[ \t]*u?int32_t HighPart;\n)"
     r"(?P=indent)\}", re.M)
 
 

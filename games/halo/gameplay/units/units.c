@@ -724,13 +724,13 @@ symbols in this file:
 
 /* port: the control and animation impulses the host's actors give their
 units go to the clients' copies (port/linux/game/network_actors.c) */
-void network_actors_note_control(long unit_index, struct unit_control_data const *control_data);
-void network_actors_note_impulse(long unit_index, short animation_impulse, real_vector2d const *alignment_vector);
-void network_actors_note_melee(long unit_index, real_vector2d const *alignment_vector);
-void network_actors_note_leap(long unit_index, real_vector2d const *alignment_vector);
+void network_actors_note_control(int32_t unit_index, struct unit_control_data const *control_data);
+void network_actors_note_impulse(int32_t unit_index, short animation_impulse, real_vector2d const *alignment_vector);
+void network_actors_note_melee(int32_t unit_index, real_vector2d const *alignment_vector);
+void network_actors_note_leap(int32_t unit_index, real_vector2d const *alignment_vector);
 /* port/linux/game/network_objects.c: the host's pick of a flinch or death animation */
-short network_objects_damage_animation(long unit_index, short type, short animation_index);
-void network_actors_note_user_animation(long unit_index, long animation_graph_index, short animation_index,
+short network_objects_damage_animation(int32_t unit_index, short type, short animation_index);
+void network_actors_note_user_animation(int32_t unit_index, int32_t animation_graph_index, short animation_index,
 	boolean interpolate);
 
 /* ---------- constants */
@@ -857,7 +857,7 @@ typedef char unit_control_data_size_assert[
 struct unit_initial_weapon
 {
 	struct tag_reference weapon;
-	long unused[5];
+	int32_t unused[5];
 };
 
 typedef char unit_initial_weapon_size_assert[
@@ -868,7 +868,7 @@ typedef char unit_initial_weapon_size_assert[
 struct game_globals_falling_damage
 {
 	byte unused0[0x48];
-	long unknown48;
+	int32_t unknown48;
 	byte unused4c[0x20];
 	struct tag_reference flaming_death_damage_effect;
 	byte unused1[0x1C];
@@ -881,19 +881,19 @@ typedef char game_globals_flaming_death_offset_check[
 /* ---------- prototypes */
 
 void unit_detach_from_parent(
-	long unit_index);
+	int32_t unit_index);
 void unit_start_flaming_to_death(
-	long unit_index,
-	long attacker_object_index);
+	int32_t unit_index,
+	int32_t attacker_object_index);
 void unit_flame_to_death(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_unsuspecting(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *point);
 void unit_cause_melee_damage(
-	long unit_index,
+	int32_t unit_index,
 	boolean melee_hit,
-	long target_object_index,
+	int32_t target_object_index,
 	short node_index,
 	short region_index,
 	short material_index,
@@ -903,7 +903,7 @@ static char const *base_seat_label_get(short base_seat_index);
 static short seat_label_to_base_seat_index(char const *seat_label);
 static char const *base_weapon_label_get(short base_weapon_index);
 
-static void unit_refresh_illumination(long unit_index);
+static void unit_refresh_illumination(int32_t unit_index);
 
 static boolean unit_euler_axis_doplan(
 	struct unit_acceleration_plan *plan,
@@ -925,19 +925,19 @@ static void unit_euler_axis_couple(
 	real maximum_acceleration);
 
 static void unit_melee_sound(
-	long unit_index,
+	int32_t unit_index,
 	short material_type,
-	long damage_effect_index);
+	int32_t damage_effect_index);
 static void unit_update_driver_and_gunner(
-	long unit_index);
+	int32_t unit_index);
 static short unit_first_free_weapon_index(
-	long unit_index);
+	int32_t unit_index);
 
 static short unit_animation_impulse_get_index(
 	short animation_impulse,
 	short *interpolation_frame_count);
 static boolean unit_can_play_animation_impulse(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse);
 
 static boolean unit_animation_aiming_screen(
@@ -954,28 +954,28 @@ static boolean unit_animation_state_interruptable(
 	short desired_state);
 static boolean unit_animation_state_loops(
 	struct unit_animation *animation);
-static long unit_animation_state_get_aiming_screen_index(
+static int32_t unit_animation_state_get_aiming_screen_index(
 	short state);
 static void unit_set_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index);
 static short unit_animation_update(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	struct animation_state *animation);
 static char const *unit_get_current_weapon_label(
-	long unit_index);
+	int32_t unit_index);
 static void unit_align_facing(
-	long unit_index,
+	int32_t unit_index,
 	real_vector2d const *alignment_vector);
 
-static short unit_weapon_next_index(long unit_index, short current_index, short delta);
+static short unit_weapon_next_index(int32_t unit_index, short current_index, short delta);
 static void unit_ready_desired_weapon(
-	long unit_index,
+	int32_t unit_index,
 	boolean immediate);
 
-static void unit_throw_grenade_move_to_hand(long unit_index);
+static void unit_throw_grenade_move_to_hand(int32_t unit_index);
 
 
 static boolean unit_animation_weapon_ik(
@@ -985,45 +985,45 @@ static boolean unit_animation_vehicle_ik(
 static boolean unit_animation_busy(struct unit_animation *animation);
 
 static boolean unit_set_or_test_seat_and_weapon_label(
-	long object_index,
+	int32_t object_index,
 	char const *seat_label,
 	char const *weapon_label,
 	boolean change_flag);
 
 static boolean unit_animation_set_state(
-	long unit_index,
+	int32_t unit_index,
 	short new_state);
 
-static boolean unit_vectors_are_valid(long unit_index);
-static void unit_throw_grenade_release(long unit_index, boolean premature);
-static boolean unit_weapon_prevents_grenade_throwing(long unit_index, long weapon_index);
+static boolean unit_vectors_are_valid(int32_t unit_index);
+static void unit_throw_grenade_release(int32_t unit_index, boolean premature);
+static boolean unit_weapon_prevents_grenade_throwing(int32_t unit_index, int32_t weapon_index);
 
-static void unit_seat_update(long object_index);
+static void unit_seat_update(int32_t object_index);
 
-static char const *unit_get_seat_label(long object_index);
+static char const *unit_get_seat_label(int32_t object_index);
 
-static void unit_cause_continuous_melee_damage(long unit_index);
+static void unit_cause_continuous_melee_damage(int32_t unit_index);
 
-static long unit_get_weapon(struct unit_datum *unit, short index);
-static void unit_drop_item(long unit_index, long item_index);
+static int32_t unit_get_weapon(struct unit_datum *unit, short index);
+static void unit_drop_item(int32_t unit_index, int32_t item_index);
 /* port/linux/game/network_objects.c's */
 boolean network_objects_creating_host_object(void);
 /* port/linux/game/network_damage.c's */
-void network_damage_note_grenade(long unit_index, short grenade_type);
+void network_damage_note_grenade(int32_t unit_index, short grenade_type);
 /* network_game_globals.c's */
 boolean network_game_distributed_client(void);
 static void unit_drop_grenades(
-	long unit_index);
+	int32_t unit_index);
 static void unit_drop_inventory_weapons(
-	long unit_index);
+	int32_t unit_index);
 
-static void unit_verify_vectors(long unit_index, char const *debugstring);
-static void unit_running_blind(long unit_index, real_vector3d *run_vector);
+static void unit_verify_vectors(int32_t unit_index, char const *debugstring);
+static void unit_running_blind(int32_t unit_index, real_vector3d *run_vector);
 
-static boolean unit_integrated_night_vision_is_active(long unit_index);
+static boolean unit_integrated_night_vision_is_active(int32_t unit_index);
 
 void unit_detach_from_parent(
-	long unit_index);
+	int32_t unit_index);
 
 extern char const *base_seat_labels[NUMBER_OF_UNIT_BASE_SEATS];
 
@@ -1084,7 +1084,7 @@ void units_dispose(
 }
 
 void unit_kill(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 
@@ -1099,7 +1099,7 @@ void unit_kill(
 }
 
 void unit_kill_silent(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 
@@ -1114,7 +1114,7 @@ void unit_kill_silent(
 }
 
 void unit_kill_no_statistics(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1124,16 +1124,16 @@ void unit_kill_no_statistics(
 }
 
 void unit_delete(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (mcc_grenades_active()) mcc_grenades_clear(unit_index);
 	return;
 }
 
 void unit_handle_region_destroyed(
-	long object_index,
+	int32_t object_index,
 	short region_index,
-	unsigned long damage_flags)
+	uint32_t damage_flags)
 {
 	struct unit_datum *unit = unit_get(object_index);
 
@@ -1173,12 +1173,12 @@ enum
 };
 
 void unit_export_function_values(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(
 		unit->definition_index);
-	long function_index;
+	int32_t function_index;
 
 	for (function_index = 0;
 		function_index < NUMBEROF(unit->object.incoming_function_values);
@@ -1255,9 +1255,9 @@ void unit_export_function_values(
 }
 
 void unit_persistent_control(
-	long unit_index,
-	long control_ticks,
-	unsigned long persistent_control_flags)
+	int32_t unit_index,
+	int32_t control_ticks,
+	uint32_t persistent_control_flags)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1270,8 +1270,8 @@ void unit_persistent_control(
 }
 
 boolean unit_get_seat_entrance_point(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index,
 	real_point3d *entry_position,
 	real_point3d *exit_position,
@@ -1386,7 +1386,7 @@ boolean unit_get_seat_entrance_point(
 }
 
 boolean unit_get_melee_range_and_ticks(
-	long unit_index,
+	int32_t unit_index,
 	boolean secondary,
 	short *melee_tick,
 	real *attack_time,
@@ -1400,7 +1400,7 @@ boolean unit_get_melee_range_and_ticks(
 	struct animation_graph *animation_graph;
 	struct animation_graph_unit_seat *animation_seat;
 	struct animation_graph_weapon_class *weapon_class;
-	long weapon_class_animation_index;
+	int32_t weapon_class_animation_index;
 	short animation_index;
 
 	model_definition_get(unit_definition->object.model.index);
@@ -1456,8 +1456,8 @@ boolean unit_get_melee_range_and_ticks(
 }
 
 boolean unit_set_user_animation(
-	long unit_index,
-	long animation_index,
+	int32_t unit_index,
+	int32_t animation_index,
 	short index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1471,7 +1471,7 @@ boolean unit_set_user_animation(
 }
 
 short unit_get_animation_frames_remaining(
-	long unit_index,
+	int32_t unit_index,
 	short *animation_state)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1486,7 +1486,7 @@ short unit_get_animation_frames_remaining(
 }
 
 short unit_get_zoom_level(
-	long unit_index)
+	int32_t unit_index)
 {
 	return unit_get(unit_index)->unit.current_zoom_level;
 }
@@ -1495,7 +1495,7 @@ short unit_get_zoom_level(
 a frame is drawn, between the last two ticks
 (port/linux/game/render_interpolation.c) */
 real unit_get_drawn_camouflage(
-	long unit_index,
+	int32_t unit_index,
 	real *super_amount)
 {
 	struct unit_datum *unit;
@@ -1514,12 +1514,12 @@ real unit_get_drawn_camouflage(
 }
 
 real unit_get_zoom_magnification(
-	long unit_index,
+	int32_t unit_index,
 	short zoom_level)
 {
 	real magnification = 1.f;
 	struct unit_datum *unit = unit_get(unit_index);
-	long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+	int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
 
 	if (weapon_index!=NONE)
 	{
@@ -1531,13 +1531,13 @@ real unit_get_zoom_magnification(
 
 
 boolean unit_controllable(
-	long unit_index)
+	int32_t unit_index)
 {
 	return TEST_FLAG(unit_get(unit_index)->unit.flags, _unit_controllable_bit);
 }
 
 boolean unit_is_busy(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1545,7 +1545,7 @@ boolean unit_is_busy(
 }
 
 void unit_set_enterable_by_player(
-	long unit_index,
+	int32_t unit_index,
 	boolean enterable_by_player)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
@@ -1559,7 +1559,7 @@ void unit_set_enterable_by_player(
 }
 
 void unit_aim_without_turning(
-	long unit_index,
+	int32_t unit_index,
 	boolean aim_without_turning)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
@@ -1573,7 +1573,7 @@ void unit_aim_without_turning(
 }
 
 void unit_set_controllable(
-	long unit_index,
+	int32_t unit_index,
 	boolean controllable)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1584,7 +1584,7 @@ void unit_set_controllable(
 }
 
 void unit_set_possessed(
-	long unit_index,
+	int32_t unit_index,
 	boolean possessed)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1595,7 +1595,7 @@ void unit_set_possessed(
 }
 
 void unit_scripting_can_blink(
-	long unit_index,
+	int32_t unit_index,
 	boolean can_blink)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
@@ -1607,10 +1607,10 @@ void unit_scripting_can_blink(
 	}
 
 	return;
-} HALO2(static struct { real energy; boolean on; boolean seen; long last_tick; } h2_arbiter_camo[4]; real h2_arbiter_camo_energy( long player_index) { boolean h2_scripts_level(void); struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL; short slot = (short)(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) & 3); if (!player || player->unit_index == NONE || !h2_scripts_level_fast() || !strstr(tag_get_name(object_get(player->unit_index)->definition_index), "\\elite_mp")) { return -1.f; } return h2_arbiter_camo[slot].seen ? h2_arbiter_camo[slot].energy : 1.f; })
+} HALO2(static struct { real energy; boolean on; boolean seen; int32_t last_tick; } h2_arbiter_camo[4]; real h2_arbiter_camo_energy( int32_t player_index) { boolean h2_scripts_level(void); struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL; short slot = (short)(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) & 3); if (!player || player->unit_index == NONE || !h2_scripts_level_fast() || !strstr(tag_get_name(object_get(player->unit_index)->definition_index), "\\elite_mp")) { return -1.f; } return h2_arbiter_camo[slot].seen ? h2_arbiter_camo[slot].energy : 1.f; })
 
 void unit_set_desired_flashlight_state(
-	long unit_index,
+	int32_t unit_index,
 	boolean desired_state)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
@@ -1632,11 +1632,11 @@ void unit_set_desired_flashlight_state(
 }
 
 void units_set_desired_flashlight_state(
-	long object_list_index,
+	int32_t object_list_index,
 	boolean desired_state)
 {
-	long reference_index;
-	long unit_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t unit_index = object_list_get_first(object_list_index, &reference_index);
 
 	while (unit_index!=NONE)
 	{
@@ -1661,7 +1661,7 @@ void units_set_desired_flashlight_state(
 }
 
 boolean unit_driven_by_ai(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1674,7 +1674,7 @@ boolean unit_driven_by_ai(
 }
 
 boolean unit_gunned_by_ai(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1687,7 +1687,7 @@ boolean unit_gunned_by_ai(
 }
 
 short unit_test_spawning(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short spawned_actor_count = 0;
@@ -1718,10 +1718,10 @@ short unit_test_spawning(
 	return spawned_actor_count;
 }
 
-long unit_scripting_unit_riders(
-	long unit_index)
+int32_t unit_scripting_unit_riders(
+	int32_t unit_index)
 {
-	long object_list_index = NONE;
+	int32_t object_list_index = NONE;
 
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
@@ -1732,7 +1732,7 @@ long unit_scripting_unit_riders(
 
 		if (object_list_index!=NONE)
 		{
-			long child_object_index = unit->object.first_child_object_index;
+			int32_t child_object_index = unit->object.first_child_object_index;
 
 			while (child_object_index!=NONE)
 			{
@@ -1757,9 +1757,9 @@ long unit_scripting_unit_riders(
 }
 
 boolean unit_scripting_vehicle_test_seat_list(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name,
-	long object_list_index)
+	int32_t object_list_index)
 {
 	boolean result = FALSE;
 
@@ -1787,8 +1787,8 @@ boolean unit_scripting_vehicle_test_seat_list(
 					if (unit->object.parent_object_index==vehicle_index &&
 						unit->unit.parent_seat_index==seat_index)
 					{
-						long reference_index;
-						long object_index = object_list_get_first(object_list_index, &reference_index);
+						int32_t reference_index;
+						int32_t object_index = object_list_get_first(object_list_index, &reference_index);
 
 						while (object_index!=NONE && iterator.index!=object_index)
 						{
@@ -1813,9 +1813,9 @@ boolean unit_scripting_vehicle_test_seat_list(
 }
 
 boolean unit_scripting_vehicle_test_seat(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name,
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean result = FALSE;
 
@@ -1847,7 +1847,7 @@ boolean unit_scripting_vehicle_test_seat(
 }
 
 boolean unit_seat_filled(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index)
 {
 	struct object_iterator iterator;
@@ -1869,7 +1869,7 @@ boolean unit_seat_filled(
 }
 
 boolean unit_seat_is_driver(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index)
 {
 	struct unit_definition *unit_definition = unit_definition_get(unit_get(unit_index)->definition_index);
@@ -1885,7 +1885,7 @@ boolean unit_seat_is_driver(
 }
 
 boolean unit_seat_is_gunner(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index)
 {
 	struct unit_definition *unit_definition = unit_definition_get(unit_get(unit_index)->definition_index);
@@ -1901,7 +1901,7 @@ boolean unit_seat_is_gunner(
 }
 
 boolean unit_seat_allow_noncombatants(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index)
 {
 	struct unit_definition *unit_definition = unit_definition_get(unit_get(unit_index)->definition_index);
@@ -1917,7 +1917,7 @@ boolean unit_seat_allow_noncombatants(
 }
 
 void unit_delete_current_equipment(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1931,7 +1931,7 @@ void unit_delete_current_equipment(
 }
 
 void unit_delete_all_weapons(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short weapon_index;
@@ -1959,15 +1959,15 @@ void unit_delete_all_weapons(
 }
 
 short unit_get_weapon_count(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long weapon_count = 0;
+	int32_t weapon_count = 0;
 	short weapon_index;
 
 	for (weapon_index = 0; weapon_index<MAXIMUM_WEAPONS_PER_UNIT; ++weapon_index)
 	{
-		long weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
+		int32_t weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
 
 		if (weapon_object_index!=NONE)
 		{
@@ -1986,13 +1986,13 @@ short unit_get_weapon_count(
 }
 
 boolean unit_approve_weapon_pickup(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct weapon_datum *weapon = weapon_get(weapon_index);
-	long *inventory_weapon_index;
-	long remaining_weapon_count;
+	int32_t *inventory_weapon_index;
+	int32_t remaining_weapon_count;
 	boolean approved;
 
 	approved = TRUE;
@@ -2014,15 +2014,15 @@ boolean unit_approve_weapon_pickup(
 }
 
 boolean unit_approve_weapon_swap(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	boolean approved;
 	short inventory_index;
 
-	HALO2({ int h2_dual_wield_approve_swap(long, long); int h2_answer = h2_dual_wield_approve_swap(unit_index, weapon_index); /* port: a Halo 2 dual wielder's right hand, by retail Halo 2's rules for each hand (h2_dual_wield.c) */ if (h2_answer >= 0) return (boolean)h2_answer; })
+	HALO2({ int h2_dual_wield_approve_swap(int32_t, int32_t); int h2_answer = h2_dual_wield_approve_swap(unit_index, weapon_index); /* port: a Halo 2 dual wielder's right hand, by retail Halo 2's rules for each hand (h2_dual_wield.c) */ if (h2_answer >= 0) return (boolean)h2_answer; })
 	approved = TRUE;
 	if (unit_get_current_weapon_index(unit_index)!=NONE)
 	{
@@ -2030,7 +2030,7 @@ boolean unit_approve_weapon_swap(
 			inventory_index<MAXIMUM_WEAPONS_PER_UNIT;
 			++inventory_index)
 		{
-			long inventory_weapon_index =
+			int32_t inventory_weapon_index =
 				unit->unit.weapon_object_indices[inventory_index];
 
 			if (inventory_weapon_index!=NONE)
@@ -2055,15 +2055,15 @@ boolean unit_approve_weapon_swap(
 }
 
 boolean unit_has_weapon_definition_index(
-	long unit_index,
-	long weapon_definition_index)
+	int32_t unit_index,
+	int32_t weapon_definition_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short weapon_index;
 
 	for (weapon_index = 0; weapon_index<MAXIMUM_WEAPONS_PER_UNIT; ++weapon_index)
 	{
-		long weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
+		int32_t weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
 
 		if (weapon_object_index!=NONE && weapon_get(weapon_object_index)->definition_index==weapon_definition_index)
 		{
@@ -2075,16 +2075,16 @@ boolean unit_has_weapon_definition_index(
 }
 
 boolean unit_has_weapon_with_flag(
-	long unit_index,
-	long flag_index)
+	int32_t unit_index,
+	int32_t flag_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	boolean has_weapon = FALSE;
-	long weapon_index;
+	int32_t weapon_index;
 
 	for (weapon_index = 0; weapon_index<MAXIMUM_WEAPONS_PER_UNIT; ++weapon_index)
 	{
-		long weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
+		int32_t weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
 
 		if (weapon_object_index!=NONE && TEST_FLAG(weapon_get(weapon_object_index)->weapon.flags, flag_index))
 		{
@@ -2097,7 +2097,7 @@ boolean unit_has_weapon_with_flag(
 }
 
 short unit_get_grenade_count(
-	long unit_index,
+	int32_t unit_index,
 	short grenade_type)
 {
 	if (mcc_grenades_active()) return mcc_grenades_get(unit_index, grenade_type);
@@ -2118,7 +2118,7 @@ short unit_get_grenade_count(
 }
 
 short unit_get_current_grenade_type(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (mcc_grenades_active())
 	{
@@ -2133,7 +2133,7 @@ short unit_get_current_grenade_type(
 }
 
 short unit_inventory_next_grenade(
-	long unit_index,
+	int32_t unit_index,
 	short current_index,
 	short delta)
 {
@@ -2179,7 +2179,7 @@ short unit_inventory_next_grenade(
 }
 
 short unit_inventory_get_must_be_readied_weapon(
-	long unit_index)
+	int32_t unit_index)
 {
 	short must_be_readied_weapon_index = NONE;
 	struct unit_datum *unit = unit_get(unit_index);
@@ -2187,7 +2187,7 @@ short unit_inventory_get_must_be_readied_weapon(
 
 	for (index = 0; index<MAXIMUM_WEAPONS_PER_UNIT; ++index)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[index];
+		int32_t weapon_index = unit->unit.weapon_object_indices[index];
 
 		if (weapon_index!=NONE && weapon_must_be_readied(weapon_index))
 		{
@@ -2200,7 +2200,7 @@ short unit_inventory_get_must_be_readied_weapon(
 }
 
 short unit_add_grenade_type_to_inventory(
-	long unit_index,
+	int32_t unit_index,
 	short grenade_type,
 	short grenade_count)
 {
@@ -2247,8 +2247,8 @@ short unit_add_grenade_type_to_inventory(
 }
 
 boolean unit_add_grenade_to_inventory(
-	long unit_index,
-	long equipment_index)
+	int32_t unit_index,
+	int32_t equipment_index)
 {
 	if (mcc_grenades_active()) return mcc_grenades_pickup(unit_index, equipment_index);
 	struct item_datum *equipment = equipment_get(equipment_index);
@@ -2256,7 +2256,7 @@ boolean unit_add_grenade_to_inventory(
 	if (!equipment_read(equipment->definition_index, &pickup)) return FALSE;
 	struct unit_datum *unit = unit_get(unit_index);
 	struct game_globals_grenade *grenade;
-	long local_player_index;
+	int32_t local_player_index;
 	boolean result = FALSE;
 	static boolean grenade_type_reported = FALSE;
 
@@ -2272,8 +2272,8 @@ boolean unit_add_grenade_to_inventory(
 		if (!grenade_type_reported)
 		{
 			grenade_type_reported = TRUE;
-			error(_error_silent, "### ERROR equipment %08lx has grenade type %d; it can't be picked up",
-				(unsigned long)equipment->definition_index, pickup.grenade_type);
+			error(_error_silent, "### ERROR equipment %08x has grenade type %d; it can't be picked up",
+				(uint32_t)equipment->definition_index, pickup.grenade_type);
 		}
 		return FALSE;
 	}
@@ -2306,15 +2306,15 @@ boolean unit_add_grenade_to_inventory(
 }
 
 boolean unit_add_equipment_to_inventory(
-	long unit_index,
-	long equipment_index,
+	int32_t unit_index,
+	int32_t equipment_index,
 	short replace)
 {
 	struct item_datum *equipment = equipment_get(equipment_index);
 	struct equipment_values pickup;
 	if (!equipment_read(equipment->definition_index, &pickup)) return FALSE;
 	struct unit_datum *unit = unit_get(unit_index);
-	long local_player_index;
+	int32_t local_player_index;
 	boolean result = FALSE;
 
 	match_assert(
@@ -2361,10 +2361,10 @@ boolean unit_add_equipment_to_inventory(
 }
 
 void unit_scripting_doesnt_drop_items(
-	long object_list_index)
+	int32_t object_list_index)
 {
-	long reference_index;
-	long object_index = object_list_get_first(object_list_index, &reference_index);
+	int32_t reference_index;
+	int32_t object_index = object_list_get_first(object_list_index, &reference_index);
 
 	while (object_index!=NONE)
 	{
@@ -2382,7 +2382,7 @@ void unit_scripting_doesnt_drop_items(
 }
 
 void unit_scripting_set_emotion_animation(
-	long unit_index,
+	int32_t unit_index,
 	char const *animation_name)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
@@ -2405,7 +2405,7 @@ void unit_scripting_set_emotion_animation(
 }
 
 void unit_scripting_suspended(
-	long unit_index,
+	int32_t unit_index,
 	boolean suspended)
 {
 	/* port: co-op players the scripts can't name go with player0 */
@@ -2450,8 +2450,8 @@ boolean any_unit_is_dangerous(
 }
 
 boolean unit_custom_animation_at_frame(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	boolean interpolate,
 	short frame_index)
@@ -2475,17 +2475,17 @@ boolean unit_custom_animation_at_frame(
 	return success;
 }
 
-long unit_get_current_equipment(
-	long unit_index)
+int32_t unit_get_current_equipment(
+	int32_t unit_index)
 {
 	return unit_get(unit_index)->unit.equipment_object_index;
 }
 
 void unit_drop_current_equipment(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long equipment_index = unit->unit.equipment_object_index;
+	int32_t equipment_index = unit->unit.equipment_object_index;
 
 	if (equipment_index!=NONE)
 	{
@@ -2497,8 +2497,8 @@ void unit_drop_current_equipment(
 }
 
 boolean unit_can_use_weapon(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	boolean can_use_weapon;
 	char const *seat_label;
@@ -2525,10 +2525,10 @@ boolean unit_can_use_weapon(
 }
 
 boolean unit_overcharged(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+	int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
 
 	if (weapon_index!=NONE)
 	{
@@ -2545,11 +2545,11 @@ boolean unit_solo_player_integrated_night_vision_is_active(
 
 	if (local_player_count()==1)
 	{
-		long player_index = local_player_get_player_index(local_player_get_next(NONE));
+		int32_t player_index = local_player_get_player_index(local_player_get_next(NONE));
 
 		if (player_index!=NONE)
 		{
-			long unit_index = player_get(player_index)->unit_index;
+			int32_t unit_index = player_get(player_index)->unit_index;
 
 			if (unit_index!=NONE)
 			{
@@ -2564,7 +2564,7 @@ boolean unit_solo_player_integrated_night_vision_is_active(
 // HCEX_Release.pdb and the September 2001 map both name this private
 // helper unit_add_initial_weapons (file-static; no cachebeta public).
 static void unit_add_initial_weapons(
-	long unit_index)
+	int32_t unit_index)
 {
 	short initial_weapon_index;
 	struct object_placement_data placement_data;
@@ -2586,7 +2586,7 @@ static void unit_add_initial_weapons(
 
 		if (initial_weapon->weapon.index!=NONE)
 		{
-			long weapon_index;
+			int32_t weapon_index;
 
 			object_placement_data_new(
 				&placement_data,
@@ -2612,7 +2612,7 @@ static void unit_add_initial_weapons(
 }
 
 boolean unit_new(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean result;
 	short seat_index;
@@ -2765,11 +2765,11 @@ boolean unit_new(
 }
 
 boolean unit_has_weapon(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long index;
+	int32_t index;
 	boolean has_weapon = FALSE;
 
 	for (index = 0; index<MAXIMUM_WEAPONS_PER_UNIT; ++index)
@@ -2785,7 +2785,7 @@ boolean unit_has_weapon(
 }
 
 void unit_set_mouth_aperture(
-	long unit_index,
+	int32_t unit_index,
 	real mouth_aperture)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -2797,7 +2797,7 @@ void unit_set_mouth_aperture(
 }
 
 void unit_destroy(
-	long unit_index)
+	int32_t unit_index)
 {
 	object_destroy(unit_index);
 	unit_test_spawning(unit_index);
@@ -2806,12 +2806,12 @@ void unit_destroy(
 }
 
 static void unit_drop_inventory_weapons(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct weapon_datum *weapon;
-	long *weapon_object_index;
-	long weapon_index;
+	int32_t *weapon_object_index;
+	int32_t weapon_index;
 	short inventory_index;
 
 	unit = unit_get(unit_index);
@@ -2851,19 +2851,19 @@ static void unit_drop_inventory_weapons(
 }
 
 void unit_died(
-	long unit_index,
+	int32_t unit_index,
 	boolean feigned)
 {
 	struct unit_datum *unit;
 	struct unit_datum *fresh_unit;
 	struct unit_definition *unit_definition;
 	struct actor_datum *actor;
-	long equipment_index;
+	int32_t equipment_index;
 
-	unit = unit_get(unit_index); HALO2({ void h2_spec_vehicle_died(long, boolean); /* port: Halo 2's vehicle destruction rules (h2_spec_play.c) */ h2_spec_vehicle_died(unit_index, feigned); })
+	unit = unit_get(unit_index); HALO2({ void h2_spec_vehicle_died(int32_t, boolean); /* port: Halo 2's vehicle destruction rules (h2_spec_play.c) */ h2_spec_vehicle_died(unit_index, feigned); })
 	if (!feigned)
 	{
-		unit->unit.feign_death_timer = 0; HALO2(if (unit->object.type == _object_type_vehicle) { /* port: a Halo 3 vehicle's riders on its destruction */ void h3_spec_vehicle_died(long vehicle_index); h3_spec_vehicle_died(unit_index); })
+		unit->unit.feign_death_timer = 0; HALO2(if (unit->object.type == _object_type_vehicle) { /* port: a Halo 3 vehicle's riders on its destruction */ void h3_spec_vehicle_died(int32_t vehicle_index); h3_spec_vehicle_died(unit_index); })
 	}
 	else
 	{
@@ -2950,7 +2950,7 @@ void unit_died(
 	unit->unit.speech.queued.priority = 0;
 	/* port: MCC's Famine skull halves what an AI's weapons drop with (mcc_skulls.c) */
 	mcc_skulls_unit_dropping_weapons(unit_index);
-	unit_drop_inventory_weapons(unit_index); HALO2({ void h2_dual_wield_unit_died(long); /* port: a dual wielder drops its left weapon too (h2_dual_wield.c) */ h2_dual_wield_unit_died(unit_index); })
+	unit_drop_inventory_weapons(unit_index); HALO2({ void h2_dual_wield_unit_died(int32_t); /* port: a dual wielder drops its left weapon too (h2_dual_wield.c) */ h2_dual_wield_unit_died(unit_index); })
 	fresh_unit = unit_get(unit_index);
 	if (fresh_unit->unit.equipment_object_index != NONE)
 	{
@@ -2973,21 +2973,21 @@ void unit_died(
 }
 
 static void unit_drop_grenades(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct object_placement_data placement_data;
-	unsigned long grenade_count_negative_base;
+	uint32_t grenade_count_negative_base;
 	char *grenade_count;
-	long grenade_object_index;
-	long grenade_type_count;
+	int32_t grenade_object_index;
+	int32_t grenade_type_count;
 	struct game_globals_grenade *grenade;
 
 	if (mcc_grenades_active()) mcc_grenades_drop_extra(unit_index, unit_drop_item);
 	unit = unit_get(unit_index);
 	grenade_count = unit->unit.grenade_counts;
 	grenade_count_negative_base =
-		0u - (unsigned long)POINTER_BITS(unit->unit.grenade_counts);
+		0u - (uint32_t)POINTER_BITS(unit->unit.grenade_counts);
 	grenade_type_count = NUMBER_OF_UNIT_GRENADE_TYPES;
 	do
 	{
@@ -2996,7 +2996,7 @@ static void unit_drop_grenades(
 		(Stubbs the Zombie's have none) is not dropped
 		(port/linux/game/stubbs_mode.c); Halo's globals have every one */
 		if (stubbs_mode_active() &&
-			(long)(grenade_count_negative_base + (unsigned long)POINTER_BITS(grenade_count)) >=
+			(int32_t)(grenade_count_negative_base + (uint32_t)POINTER_BITS(grenade_count)) >=
 				scenario_get_game_globals()->grenades.count)
 		{
 			grenade_count++;
@@ -3005,7 +3005,7 @@ static void unit_drop_grenades(
 #endif
 		grenade = TAG_BLOCK_GET_ELEMENT(
 			&scenario_get_game_globals()->grenades,
-			grenade_count_negative_base + (unsigned long)POINTER_BITS(grenade_count),
+			grenade_count_negative_base + (uint32_t)POINTER_BITS(grenade_count),
 			struct game_globals_grenade);
 		while (*grenade_count > 0)
 		{
@@ -3030,7 +3030,7 @@ static void unit_drop_grenades(
 }
 
 void unit_get_facing_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *facing_vector)
 {
 	object_get_orientation(unit_index, facing_vector, NULL);
@@ -3039,7 +3039,7 @@ void unit_get_facing_vector(
 }
 
 void unit_get_center_of_mass(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *center_of_mass)
 {
 	struct object_marker body_marker;
@@ -3051,7 +3051,7 @@ void unit_get_center_of_mass(
 }
 
 void unit_get_aiming_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *aiming_vector)
 {
 	*aiming_vector = unit_get(unit_index)->unit.aiming_vector;
@@ -3060,7 +3060,7 @@ void unit_get_aiming_vector(
 }
 
 boolean unit_can_see_point(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *point,
 	real field_of_view)
 {
@@ -3086,8 +3086,8 @@ boolean unit_can_see_point(
 }
 
 boolean unit_has_animation_to_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index)
 {
 	struct unit_datum *target_unit = unit_get(target_unit_index);
@@ -3117,16 +3117,16 @@ boolean unit_has_animation_to_enter_seat(
 }
 
 boolean unit_can_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index,
-	long *occupant_unit_index)
+	int32_t *occupant_unit_index)
 {
 	struct unit_datum *unit;
 	struct unit_datum *target_unit;
-	long occupant_index = NONE;
+	int32_t occupant_index = NONE;
 	boolean result = TRUE;
-	long child_object_index;
+	int32_t child_object_index;
 
 	/* port: OpenSauce's seat access and boarding seats, on an OpenSauce map
 	only (port/linux/game/opensauce_units.c) */
@@ -3138,10 +3138,10 @@ boolean unit_can_enter_seat(
 	if (unit_index==target_unit_index)
 	{
 		result = FALSE;
-	} HALO2({ extern boolean h3_gametypes_refuses_seat(long unit_index, long target_unit_index, short seat_index); if (h3_gametypes_refuses_seat(unit_index, target_unit_index, seat_index)) result = FALSE; /* port: Halo 3's zombies and juggernaut take no seat, its VIP a passenger's only (h3_gametypes.c) */ })
-	HALO2({ extern boolean h2_assault_refuses_seat(long unit_index, long target_unit_index, short seat_index); if (h2_assault_refuses_seat(unit_index, target_unit_index, seat_index)) result = FALSE; /* port: Halo 2's Assault, the bomb carrier takes no driver's or gunner's seat (h2_assault.c) */ })
+	} HALO2({ extern boolean h3_gametypes_refuses_seat(int32_t unit_index, int32_t target_unit_index, short seat_index); if (h3_gametypes_refuses_seat(unit_index, target_unit_index, seat_index)) result = FALSE; /* port: Halo 3's zombies and juggernaut take no seat, its VIP a passenger's only (h3_gametypes.c) */ })
+	HALO2({ extern boolean h2_assault_refuses_seat(int32_t unit_index, int32_t target_unit_index, short seat_index); if (h2_assault_refuses_seat(unit_index, target_unit_index, seat_index)) result = FALSE; /* port: Halo 2's Assault, the bomb carrier takes no driver's or gunner's seat (h2_assault.c) */ })
 
-	child_object_index = target_unit->object.first_child_object_index; HALO2({ extern boolean h3_spec_carrier_refuses_seat(long unit_index, long target_unit_index, short seat_index); if (h3_spec_carrier_refuses_seat(unit_index, target_unit_index, seat_index)) result = FALSE; /* port: Halo 3's ball, flag and bomb carriers ride as passengers only (h3_spec_rules.c) */ }) HALO2({ extern boolean h3_spec_turret_refuses_seat(long target_unit_index); if (h3_spec_turret_refuses_seat(target_unit_index)) result = FALSE; /* port: a broken Halo 3 turret seats nobody (h3_spec_vehicles.c) */ })
+	child_object_index = target_unit->object.first_child_object_index; HALO2({ extern boolean h3_spec_carrier_refuses_seat(int32_t unit_index, int32_t target_unit_index, short seat_index); if (h3_spec_carrier_refuses_seat(unit_index, target_unit_index, seat_index)) result = FALSE; /* port: Halo 3's ball, flag and bomb carriers ride as passengers only (h3_spec_rules.c) */ }) HALO2({ extern boolean h3_spec_turret_refuses_seat(int32_t target_unit_index); if (h3_spec_turret_refuses_seat(target_unit_index)) result = FALSE; /* port: a broken Halo 3 turret seats nobody (h3_spec_vehicles.c) */ })
 
 	while (child_object_index!=NONE)
 	{
@@ -3165,7 +3165,7 @@ boolean unit_can_enter_seat(
 				rides in may be taken (source/networking/opence_wire.h) */
 				!opence_wire_enemy_seat_allowed(
 					opence_wire_rule_in_play(_opence_wire_rule_enemy_vehicle_entry),
-					target_unit->object.type==_object_type_vehicle) HALO2(&& !__extension__ ({ boolean unit_boarding_seat_beside_enemies(long, short); unit_boarding_seat_beside_enemies(target_unit_index, seat_index); })))
+					target_unit->object.type==_object_type_vehicle) HALO2(&& !__extension__ ({ boolean unit_boarding_seat_beside_enemies(int32_t, short); unit_boarding_seat_beside_enemies(target_unit_index, seat_index); })))
 			{
 				result = FALSE;
 			}
@@ -3183,7 +3183,7 @@ boolean unit_can_enter_seat(
 }
 
 static void unit_adjust_for_seat_change(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -3197,8 +3197,8 @@ static void unit_adjust_for_seat_change(
 }
 
 boolean unit_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index)
 {
 	boolean result = FALSE;
@@ -3210,7 +3210,7 @@ boolean unit_enter_seat(
 		struct unit_definition *unit_definition;
 		struct animation_graph *animation_graph;
 		struct animation_graph_unit_seat *animation_seat;
-		long animation_graph_index;
+		int32_t animation_graph_index;
 
 		{
 			struct unit_datum *target_unit = unit_get(target_unit_index);
@@ -3223,7 +3223,7 @@ boolean unit_enter_seat(
 			real_point3d origin;
 			struct object_marker seat_marker;
 			struct unit_datum *updated_unit;
-			long weapon_index;
+			int32_t weapon_index;
 			char const *weapon_label;
 
 			match_assert(
@@ -3311,10 +3311,10 @@ boolean unit_enter_seat(
 				object_offset_interpolation(unit_index, &offset);
 				object_compute_node_matrices_recursive(unit_index);
 			}
-		} HALO2(if (unit->unit.player_index != NONE && unit_seat_boarding_target(target_unit_index, seat_index) != NONE) { extern void h2_medals_boarded(long player_index); h2_medals_boarded(unit->unit.player_index); })
+		} HALO2(if (unit->unit.player_index != NONE && unit_seat_boarding_target(target_unit_index, seat_index) != NONE) { extern void h2_medals_boarded(int32_t player_index); h2_medals_boarded(unit->unit.player_index); })
 
 		ai_handle_enter_vehicle(unit_index, target_unit_index);
-		unit_unzoom(unit_index); HALO2({ extern void h2_vehicle_physics_rider_push(long vehicle_index, real_point3d const *at, boolean entering); real_point3d at; h2_vehicle_physics_rider_push(target_unit_index, object_get_origin(unit_index, &at), TRUE); })
+		unit_unzoom(unit_index); HALO2({ extern void h2_vehicle_physics_rider_push(int32_t vehicle_index, real_point3d const *at, boolean entering); real_point3d at; h2_vehicle_physics_rider_push(target_unit_index, object_get_origin(unit_index, &at), TRUE); })
 		result = TRUE;
 	}
 
@@ -3322,10 +3322,10 @@ boolean unit_enter_seat(
 }
 
 void unit_exit_seat_end(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long parent_unit_index = unit->object.parent_object_index; HALO2(if (parent_unit_index!=NONE && unit->unit.parent_seat_index!=NONE) { extern void h2_vehicle_physics_rider_push(long vehicle_index, real_point3d const *at, boolean entering); real_point3d at; h2_vehicle_physics_rider_push(parent_unit_index, object_get_origin(unit_index, &at), FALSE); })
+	int32_t parent_unit_index = unit->object.parent_object_index; HALO2(if (parent_unit_index!=NONE && unit->unit.parent_seat_index!=NONE) { extern void h2_vehicle_physics_rider_push(int32_t vehicle_index, real_point3d const *at, boolean entering); real_point3d at; h2_vehicle_physics_rider_push(parent_unit_index, object_get_origin(unit_index, &at), FALSE); })
 
 	if (parent_unit_index!=NONE && unit->unit.parent_seat_index!=NONE)
 	{
@@ -3443,8 +3443,8 @@ void unit_exit_seat_end(
 }
 
 void unit_impulse(
-	long unit_index,
-	long impulse_index,
+	int32_t unit_index,
+	int32_t impulse_index,
 	real_vector3d const *impulse,
 	real magnitude)
 {
@@ -3465,7 +3465,7 @@ void unit_impulse(
 }
 
 void unit_animation_start_action(
-	long unit_index,
+	int32_t unit_index,
 	short action)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -3482,8 +3482,8 @@ void unit_animation_start_action(
 		struct animation_graph_unit_seat *unit_seat = TAG_BLOCK_GET_ELEMENT(&animation_graph->unit_seats, unit->unit.animation.seat_index, struct animation_graph_unit_seat);
 		struct animation_graph_weapon_class *weapon_class = TAG_BLOCK_GET_ELEMENT(&unit_seat->weapon_classes, unit->unit.animation.weapon_index, struct animation_graph_weapon_class);
 		struct animation_graph_weapon_type *weapon_type = TAG_BLOCK_GET_ELEMENT(&weapon_class->weapon_types, unit->unit.animation.weapon_type_index, struct animation_graph_weapon_type);
-		long action_index = action;
-		long animation_graph_index;
+		int32_t action_index = action;
+		int32_t animation_graph_index;
 		short animation_index = NONE;
 		short weapon_class_animation_index = NONE;
 		short weapon_type_animation_index = NONE;
@@ -3567,7 +3567,7 @@ with a pistol: the player's biped has no melee of its own unarmed, so its
 blow showed nothing. Only the action's animation is the pistol's: its weapon
 class stays unarmed. */
 void unit_animation_start_unarmed_melee(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
@@ -3629,7 +3629,7 @@ void unit_animation_start_unarmed_melee(
 }
 
 static void unit_animation_start_overlay_action(
-	long unit_index,
+	int32_t unit_index,
 	short overlay_action)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -3678,7 +3678,7 @@ static void unit_animation_start_overlay_action(
 
 				if (animation_index != NONE)
 				{
-					long graph_index = unit_definition->object.animation_graph.index;
+					int32_t graph_index = unit_definition->object.animation_graph.index;
 
 					unit->unit.animation.overlay_action_animation.index = animation_choose_random_permutation_internal(TRUE, graph_index, animation_index);
 					unit->unit.animation.overlay_action_animation.frame_index = 0;
@@ -3702,7 +3702,7 @@ static void unit_animation_start_overlay_action(
 }
 
 void unit_handle_weapon_state_change(
-	long unit_index,
+	int32_t unit_index,
 	short weapon_state)
 {
 	short action = NONE;
@@ -3751,7 +3751,7 @@ void unit_handle_weapon_state_change(
 }
 
 void unit_scripting_set_seat(
-	long unit_index,
+	int32_t unit_index,
 	char const *seat_label)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
@@ -3765,12 +3765,12 @@ void unit_scripting_set_seat(
 }
 
 void unit_handle_deleted_object(
-	long unit_index,
-	long deleted_object_index)
+	int32_t unit_index,
+	int32_t deleted_object_index)
 {
 	struct unit_datum *unit;
 	short weapon_index;
-	long *weapon_object_index;
+	int32_t *weapon_object_index;
 
 	unit = unit_get(unit_index);
 	if (unit->unit.grenade_object_index==deleted_object_index)
@@ -3830,7 +3830,7 @@ void unit_handle_deleted_object(
 }
 
 void unit_get_looking_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *looking_vector)
 {
 	*looking_vector = unit_get(unit_index)->unit.looking_vector;
@@ -3838,11 +3838,11 @@ void unit_get_looking_vector(
 	return;
 }
 
-long unit_scripting_unit_driver(
-	long unit_index)
+int32_t unit_scripting_unit_driver(
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
-	long driver_object_index = NONE;
+	int32_t driver_object_index = NONE;
 
 	if (unit)
 	{
@@ -3852,11 +3852,11 @@ long unit_scripting_unit_driver(
 	return driver_object_index;
 }
 
-long unit_scripting_unit_gunner(
-	long unit_index)
+int32_t unit_scripting_unit_gunner(
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
-	long gunner_object_index = NONE;
+	int32_t gunner_object_index = NONE;
 
 	if (unit)
 	{
@@ -3867,7 +3867,7 @@ long unit_scripting_unit_gunner(
 }
 
 void unit_shield_sapping_update(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition =
@@ -3939,13 +3939,13 @@ void unit_shield_sapping_update(
 }
 
 void unit_detach_from_parent(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
 	if (unit->object.parent_object_index != NONE)
 	{
-		long parent_index = unit->object.parent_object_index;
+		int32_t parent_index = unit->object.parent_object_index;
 		real_point3d parent_origin;
 		real_point3d unit_origin;
 		real_vector3d velocity;
@@ -3984,12 +3984,12 @@ void unit_detach_from_parent(
 	return;
 }
 
-long units_debug_get_next_unit(
-	long current_object_index)
+int32_t units_debug_get_next_unit(
+	int32_t current_object_index)
 {
 	struct object_iterator iterator;
 	struct unit_datum *unit;
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (current_object_index != NONE)
 	{
@@ -4033,12 +4033,12 @@ long units_debug_get_next_unit(
 	return result;
 }
 
-long units_debug_get_closest_unit(
-	long reference_object_index)
+int32_t units_debug_get_closest_unit(
+	int32_t reference_object_index)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long closest_index = NONE;
+	int32_t closest_index = NONE;
 	real closest_distance = REAL_MAX;
 
 	object_iterator_new(&iterator, _object_mask_biped, 0);
@@ -4075,7 +4075,7 @@ long units_debug_get_closest_unit(
 }
 
 boolean unit_get_current_flashlight_state(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean flashlight_on = FALSE;
 
@@ -4089,7 +4089,7 @@ boolean unit_get_current_flashlight_state(
 }
 
 void unit_start_running_blindly(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -4130,7 +4130,7 @@ randomize_angle:
 }
 
 void unit_stop_running_blindly(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -4139,10 +4139,10 @@ void unit_stop_running_blindly(
 	return;
 }
 
-long unit_get_aiming_unit_index(
-	long unit_index)
+int32_t unit_get_aiming_unit_index(
+	int32_t unit_index)
 {
-	long aiming_unit_index = unit_index;
+	int32_t aiming_unit_index = unit_index;
 
 	if (unit_index!=NONE)
 	{
@@ -4165,7 +4165,7 @@ long unit_get_aiming_unit_index(
 }
 
 void unit_set_emotion(
-	long unit_index,
+	int32_t unit_index,
 	word emotion_index)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
@@ -4179,7 +4179,7 @@ void unit_set_emotion(
 }
 
 boolean unit_is_playing_custom_animation(
-	long unit_index)
+	int32_t unit_index)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
@@ -4191,7 +4191,7 @@ boolean unit_is_playing_custom_animation(
 }
 
 short unit_get_custom_animation_time(
-	long unit_index)
+	int32_t unit_index)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
@@ -4210,8 +4210,8 @@ short unit_get_custom_animation_time(
 }
 
 boolean unit_start_user_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	boolean interpolate)
 {
@@ -4324,7 +4324,7 @@ boolean unit_start_user_animation(
 }
 
 boolean unit_set_seat(
-	long unit_index,
+	int32_t unit_index,
 	char const *seat_label)
 {
 	boolean seat_set = FALSE;
@@ -4338,7 +4338,7 @@ boolean unit_set_seat(
 }
 
 boolean unit_flying_through_air(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	boolean flying_through_air = FALSE;
@@ -4352,7 +4352,7 @@ boolean unit_flying_through_air(
 }
 
 void unit_stop_custom_animation(
-	long unit_index)
+	int32_t unit_index)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index) && unit_get(unit_index)->unit.animation.state==_unit_state_user_animation)
@@ -4368,7 +4368,7 @@ void unit_stop_custom_animation(
 host's does when its timer runs out (unit_update); a client's copy when the
 host's word on it says it is alive again (network_actors.c). */
 void unit_port_resurrect(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short new_state = TEST_FLAG(unit->unit.animation.flags, _unit_animation_fallen_on_front_bit) ?
@@ -4393,12 +4393,12 @@ switches to the host's pick */
 (the host's pick, port/linux/game/network_objects.c): it is switched to the
 host's if its own has only just begun. FALSE if it plays none. */
 boolean unit_port_correct_damage_animation(
-	long unit_index,
+	int32_t unit_index,
 	short type,
 	short animation_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long animation_graph_index = unit_definition_get(unit->definition_index)->object.animation_graph.index;
+	int32_t animation_graph_index = unit_definition_get(unit->definition_index)->object.animation_graph.index;
 
 	if (type == _unit_damage_animation_soft_ping)
 	{
@@ -4427,8 +4427,8 @@ boolean unit_port_correct_damage_animation(
 /* port: a co-op client plays the custom animation the host's unit started
 (network_coop.c): exactly that animation, not another random permutation */
 void unit_port_play_user_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index,
 	boolean interpolate,
 	short frame_index)
@@ -4457,19 +4457,19 @@ void unit_port_play_user_animation(
 unit readies its weapon at once (an energy sword not readied goes off), and
 a rider moved to the new unit stands idle */
 void unit_port_ready_desired_weapon(
-	long unit_index)
+	int32_t unit_index)
 {
 	unit_ready_desired_weapon(unit_index, TRUE);
 }
 
 void unit_port_animation_set_idle(
-	long unit_index)
+	int32_t unit_index)
 {
 	unit_animation_set_state(unit_index, _unit_state_idle);
 }
 
 boolean unit_melee_attack_begin(
-	long unit_index,
+	int32_t unit_index,
 	boolean continuous,
 	real_vector2d const *alignment_vector)
 {
@@ -4551,7 +4551,7 @@ boolean unit_melee_attack_begin(
 					if (unit->unit.player_index == NONE)
 						network_actors_note_melee(unit_index, alignment_vector);
 				}
-				result = TRUE; HALO2({ extern void h3_sound1_unit_event(long, short); /* port: a Halo 3 weapon's own melee sound (h3_sound1.c) */ h3_sound1_unit_event(unit_index, 11); })
+				result = TRUE; HALO2({ extern void h3_sound1_unit_event(int32_t, short); /* port: a Halo 3 weapon's own melee sound (h3_sound1.c) */ h3_sound1_unit_event(unit_index, 11); })
 			}
 		}
 		break;
@@ -4561,7 +4561,7 @@ boolean unit_melee_attack_begin(
 }
 
 boolean unit_leap_begin(
-	long unit_index,
+	int32_t unit_index,
 	real_vector2d const *alignment_vector)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -4617,13 +4617,13 @@ boolean unit_leap_begin(
 }
 
 boolean unit_throw_grenade_begin(
-	long unit_index,
+	int32_t unit_index,
 	real_vector2d const *alignment_vector)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition =
 		unit_definition_get(unit->definition_index);
-	long weapon_index = unit_get_current_weapon_index(unit_index);
+	int32_t weapon_index = unit_get_current_weapon_index(unit_index);
 	boolean result = FALSE;
 
 	if (unit_get_grenade_count(
@@ -4737,7 +4737,7 @@ boolean unit_throw_grenade_begin(
 void scripting_magic_melee_attack(
 	void)
 {
-	long unit_index = player_get(0)->unit_index;
+	int32_t unit_index = player_get(0)->unit_index;
 
 	/* port: a script's (magic_melee_attack) while the player has no unit
 	(Stubbs's a10_plaza tutorial can call it then) does nothing, where it
@@ -4750,8 +4750,8 @@ void scripting_magic_melee_attack(
 }
 
 void unit_impact_melee_damage(
-	long unit_index,
-	long target_object_index,
+	int32_t unit_index,
+	int32_t target_object_index,
 	short node_index,
 	short region_index,
 	short material_index,
@@ -4800,7 +4800,7 @@ void unit_impact_melee_damage(
 			target_object->object.type) &&
 		!TEST_FLAG(target_object->object.damage_flags, _object_dead_bit))
 	{
-		long parent_object_index = target_object->object.parent_object_index;
+		int32_t parent_object_index = target_object->object.parent_object_index;
 
 		while (parent_object_index!=NONE)
 		{
@@ -4849,7 +4849,7 @@ void unit_impact_melee_damage(
 }
 
 static void unit_ping_animation(
-	long unit_index,
+	int32_t unit_index,
 	boolean killed,
 	boolean feign_death,
 	boolean suppress_random_death_frame,
@@ -4867,13 +4867,13 @@ enum
 struct scenario_unit_datum
 {
 	real body_vitality;
-	unsigned long flags;
+	uint32_t flags;
 };
 typedef char scenario_unit_datum_size_check[
 	sizeof(struct scenario_unit_datum) == 0x08 ? 1 : -1];
 
 void unit_place(
-	long unit_index,
+	int32_t unit_index,
 	struct scenario_unit_datum const *scenario_unit)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -4900,9 +4900,9 @@ void unit_place(
 
 		if (unit->unit.animation.state==_unit_state_dying)
 		{
-			unsigned long object_flags;
-			unsigned long unit_flags;
-			long death_frame_index;
+			uint32_t object_flags;
+			uint32_t unit_flags;
+			int32_t death_frame_index;
 			struct animation_graph *animation_graph;
 			struct animation *animation;
 
@@ -4944,8 +4944,8 @@ void unit_place(
 }
 
 void unit_scripting_enter_vehicle(
-	long unit_index,
-	long vehicle_index,
+	int32_t unit_index,
+	int32_t vehicle_index,
 	char const *seat_name)
 {
 	/* port: a unit or vehicle deleted since the script had it is none (#1861) */
@@ -5001,7 +5001,7 @@ void unit_scripting_enter_vehicle(
 }
 
 boolean unit_try_and_exit_seat(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	boolean result = FALSE;
@@ -5058,10 +5058,10 @@ boolean unit_try_and_exit_seat(
 }
 
 short vehicle_scripting_unload(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name)
 {
-	long unloaded_count = 0;
+	int32_t unloaded_count = 0;
 
 	/* port: a vehicle deleted since the script had it is none (#1861) */
 	if (object_try_and_get(vehicle_index))
@@ -5103,13 +5103,13 @@ short vehicle_scripting_unload(
 }
 
 void unit_scripting_exit_vehicle(
-	long unit_index)
+	int32_t unit_index)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
 	{
 		struct unit_datum *unit = unit_get(unit_index);
-		long vehicle_index = unit->object.parent_object_index;
+		int32_t vehicle_index = unit->object.parent_object_index;
 
 		if (unit->object.parent_object_index!=NONE && unit->unit.parent_seat_index!=NONE)
 		{
@@ -5171,7 +5171,7 @@ static boolean unit_air_turn_aim(
 #endif
 
 void unit_adjust_projectile_ray(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *origin,
 	real_vector3d *direction,
 	real *velocity,
@@ -5223,7 +5223,7 @@ void unit_adjust_projectile_ray(
 }
 
 void unit_render_debug(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct unit_definition *unit_definition;
@@ -5267,7 +5267,7 @@ void unit_render_debug(
 
 	if (debug_objects_unit_seats)
 	{
-		long player_unit_index =
+		int32_t player_unit_index =
 			player_get(local_player_get_player_index(render.local_player_index))->unit_index;
 
 		if (player_unit_index!=NONE)
@@ -5329,7 +5329,7 @@ void unit_render_debug(
 }
 
 void unit_abort_animation(
-	long unit_index)
+	int32_t unit_index)
 {
 	unit_animation_set_state(unit_index, _unit_state_idle);
 
@@ -5337,8 +5337,8 @@ void unit_abort_animation(
 }
 
 short unit_find_nearby_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short *parent_seat_index)
 {
 	enum
@@ -5385,7 +5385,7 @@ short unit_find_nearby_seat(
 				real seat_distance = distance3d(
 					&seat_position,
 					&unit->object.bounding_sphere_center);
-				real distance = MIN(entrance_distance, seat_distance); HALO2({ extern boolean h3_gameplay_seat_by_entrance(void) __attribute__((weak)); if (h3_gameplay_seat_by_entrance && h3_gameplay_seat_by_entrance()) distance = entrance_distance; /* (port, Halo 3 mode, vehicles pass 2: a Halo 3 seat is near by its entry marker alone, as the disc's entry radius is the entry marker's - the seat's own place counted too, a player at the Warthog's back was nearer the driver's seat in the middle than the turret's entrance, and got the driver's) */ }) HALO2({ extern boolean h3_gameplay_seat_faced(long, struct unit_seat const *, real_point3d const *) __attribute__((weak)); extern real h3_gameplay_seat_candidate(long, long, struct unit_seat const *) __attribute__((weak)); real h3_entry = h3_gameplay_seat_candidate ? h3_gameplay_seat_candidate(unit_index, target_unit_index, seat) : -1.f; if (h3_entry >= 0.f) distance = h3_entry; if (h3_gameplay_seat_faced && !h3_gameplay_seat_faced(unit_index, seat, &unit_entrance_position)) distance = REAL_MAX; /* (port: a Halo 3 seat is offered only if its entrance is within its facing angle of the unit's facing, as the disc's) */ }) HALO2({ boolean h2_spec_seat_faced(long, struct unit_seat const *, real_point3d const *); if (!h2_spec_seat_faced(unit_index, seat, &unit_entrance_position)) distance = REAL_MAX; /* (port: a Halo 2 seat is offered to a player who faces its entrance, within the seat's own angle - h2_spec_play.c) */ }) HALO2(if (h2_boarding_rules() && unit_seat_occupant(target_unit_index, seat_index) != NONE) { short h2_boarding_index = unit_seat_boarding_seat_nearest(unit_index, target_unit_index, seat_index); real_point3d h2_boarding_entrance, h2_boarding_seat_position; if (h2_boarding_index != NONE && unit_get_seat_entrance_point(unit_index, target_unit_index, h2_boarding_index, &h2_boarding_entrance, &h2_boarding_seat_position, NULL)) distance = MIN(distance, distance3d(&h2_boarding_entrance, &unit->object.bounding_sphere_center) * unit_seat_entry_radius_h2(seat) / unit_seat_entry_radius_h2(TAG_BLOCK_GET_ELEMENT(&target_unit_definition->unit.seats, h2_boarding_index, struct unit_seat))); /* (port: within the boarding seat's own entry radius - a Halo 3 Banshee's 2.5 -, measured against the seat's; the same on a Halo 2 level, whose boarding seats carry their target's) */ })
+				real distance = MIN(entrance_distance, seat_distance); HALO2({ extern boolean h3_gameplay_seat_by_entrance(void) __attribute__((weak)); if (h3_gameplay_seat_by_entrance && h3_gameplay_seat_by_entrance()) distance = entrance_distance; /* (port, Halo 3 mode, vehicles pass 2: a Halo 3 seat is near by its entry marker alone, as the disc's entry radius is the entry marker's - the seat's own place counted too, a player at the Warthog's back was nearer the driver's seat in the middle than the turret's entrance, and got the driver's) */ }) HALO2({ extern boolean h3_gameplay_seat_faced(int32_t, struct unit_seat const *, real_point3d const *) __attribute__((weak)); extern real h3_gameplay_seat_candidate(int32_t, int32_t, struct unit_seat const *) __attribute__((weak)); real h3_entry = h3_gameplay_seat_candidate ? h3_gameplay_seat_candidate(unit_index, target_unit_index, seat) : -1.f; if (h3_entry >= 0.f) distance = h3_entry; if (h3_gameplay_seat_faced && !h3_gameplay_seat_faced(unit_index, seat, &unit_entrance_position)) distance = REAL_MAX; /* (port: a Halo 3 seat is offered only if its entrance is within its facing angle of the unit's facing, as the disc's) */ }) HALO2({ boolean h2_spec_seat_faced(int32_t, struct unit_seat const *, real_point3d const *); if (!h2_spec_seat_faced(unit_index, seat, &unit_entrance_position)) distance = REAL_MAX; /* (port: a Halo 2 seat is offered to a player who faces its entrance, within the seat's own angle - h2_spec_play.c) */ }) HALO2(if (h2_boarding_rules() && unit_seat_occupant(target_unit_index, seat_index) != NONE) { short h2_boarding_index = unit_seat_boarding_seat_nearest(unit_index, target_unit_index, seat_index); real_point3d h2_boarding_entrance, h2_boarding_seat_position; if (h2_boarding_index != NONE && unit_get_seat_entrance_point(unit_index, target_unit_index, h2_boarding_index, &h2_boarding_entrance, &h2_boarding_seat_position, NULL)) distance = MIN(distance, distance3d(&h2_boarding_entrance, &unit->object.bounding_sphere_center) * unit_seat_entry_radius_h2(seat) / unit_seat_entry_radius_h2(TAG_BLOCK_GET_ELEMENT(&target_unit_definition->unit.seats, h2_boarding_index, struct unit_seat))); /* (port: within the boarding seat's own entry radius - a Halo 3 Banshee's 2.5 -, measured against the seat's; the same on a Halo 2 level, whose boarding seats carry their target's) */ })
 
 				if (distance < HALO2_ELSE(unit_seat_entry_radius_h2(seat), 1.f) &&
 					(!TEST_FLAG(seat->flags, _unit_seat_requires_driver_bit) ||
@@ -5397,7 +5397,7 @@ short unit_find_nearby_seat(
 						NULL,
 						FALSE) HALO2(|| (h2_boarding_rules() && unit_seat_occupant(target_unit_index, seat_index) != NONE && unit_seat_boarding_seat_nearest(unit_index, target_unit_index, seat_index) != NONE && unit_set_or_test_seat_and_weapon_label(unit_index, TAG_BLOCK_GET_ELEMENT(&target_unit_definition->unit.seats, unit_seat_boarding_seat_nearest(unit_index, target_unit_index, seat_index), struct unit_seat)->label, NULL, FALSE)))))
 				{
-					long occupant_unit_index = NONE;
+					int32_t occupant_unit_index = NONE;
 					short seat_state = _unit_nearby_seat_none;
 
 					if (unit_can_enter_seat(
@@ -5462,7 +5462,7 @@ short unit_find_nearby_seat(
 }
 
 short vehicle_scripting_find_available_seats(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_substring_name,
 	short seat_desire_type,
 	short *seat_indices,
@@ -5539,11 +5539,11 @@ short vehicle_scripting_find_available_seats(
 }
 
 short vehicle_scripting_load_magic(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name,
-	long object_list_index)
+	int32_t object_list_index)
 {
-	long loaded_count = 0;
+	int32_t loaded_count = 0;
 
 	/* port: a vehicle deleted since the script had it is none (#1861) */
 	if (object_try_and_get(vehicle_index))
@@ -5552,11 +5552,11 @@ short vehicle_scripting_load_magic(
 		struct unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
 		short available_seat_indices[16];
 		short available_seat_count;
-		long reference_index;
-		long unit_index;
+		int32_t reference_index;
+		int32_t unit_index;
 		/* port: the riders left without a seat that network co-op keeps
 		(coop_enemies.c), erased once the list is gone through */
-		long unseated_actor_indices[64];
+		int32_t unseated_actor_indices[64];
 		short unseated_count = 0;
 		short unseated_number;
 
@@ -5578,7 +5578,7 @@ short vehicle_scripting_load_magic(
 			{
 				struct unit_datum *unit = (struct unit_datum *)object;
 				short available_seat_index;
-				long loaded_before = loaded_count;
+				int32_t loaded_before = loaded_count;
 
 				for (available_seat_index = 0;
 					available_seat_index<available_seat_count;
@@ -5648,7 +5648,7 @@ short vehicle_scripting_load_magic(
 }
 
 void unit_open(
-	long unit_index)
+	int32_t unit_index)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
@@ -5661,7 +5661,7 @@ void unit_open(
 }
 
 void unit_close(
-	long unit_index)
+	int32_t unit_index)
 {
 	/* port: a unit deleted since the script had it is none (#1861) */
 	if (object_try_and_get(unit_index))
@@ -5682,7 +5682,7 @@ void scripting_set_magic_base_seat(
 }
 
 boolean unit_update(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
@@ -5695,13 +5695,13 @@ boolean unit_update(
 	/* port: the bipeds' unit part (halo_perf_log.h: a vehicle's is not timed) */
 	HALO_PERF_BEGIN(_halo_perf_bipeds_unit);
 
-	unit_verify_vectors(unit_index, "unit-update-begin"); HALO2({ void h2_spec_vehicle_unit_update(long); /* port: Halo 2's vehicle boost each unit update (h2_spec_play.c) */ h2_spec_vehicle_unit_update(unit_index); })
+	unit_verify_vectors(unit_index, "unit-update-begin"); HALO2({ void h2_spec_vehicle_unit_update(int32_t); /* port: Halo 2's vehicle boost each unit update (h2_spec_play.c) */ h2_spec_vehicle_unit_update(unit_index); })
 
 	++unit->unit.timer;
 
 	if (unit_globals->used_time!=0 || unit->unit.timer <= unit_globals->next_timer)
 	{
-		long timer;
+		int32_t timer;
 
 		if (unit_globals->highest_timer>unit->unit.timer)
 		{
@@ -5782,7 +5782,7 @@ boolean unit_update(
 					);
 					unit->unit.control_flags |= driver_unit->unit.control_flags&UNIT_CONTROL_DRIVER_MASK;
 					unit->unit.desired_facing_vector = driver_unit->unit.desired_facing_vector;
-					unit->unit.throttle = driver_unit->unit.throttle; HALO2({ boolean h3_vehicle_stalled(long vehicle_index); /* port: a stalled Halo 3 vehicle takes no stick and no boost from its driver (h3_vehicle_stall.c) */ if (h3_vehicle_stalled(unit_index)) { unit->unit.throttle = *global_zero_vector3d; unit->unit.control_flags &= ~(unsigned long)FLAG(_unit_control_crouch_modifier_bit); } })
+					unit->unit.throttle = driver_unit->unit.throttle; HALO2({ boolean h3_vehicle_stalled(int32_t vehicle_index); /* port: a stalled Halo 3 vehicle takes no stick and no boost from its driver (h3_vehicle_stall.c) */ if (h3_vehicle_stalled(unit_index)) { unit->unit.throttle = *global_zero_vector3d; unit->unit.control_flags &= ~(uint32_t)FLAG(_unit_control_crouch_modifier_bit); } })
 				}
 			}
 
@@ -5847,7 +5847,7 @@ boolean unit_update(
 				if (unit->unit.cause_for_camo_regrowth==cause_for_camo_regrowth_shot_fired)
 				{
 					boolean set = FALSE;
-					long weapon_index = unit_get_current_weapon_index(unit_index);
+					int32_t weapon_index = unit_get_current_weapon_index(unit_index);
 
 					if (weapon_index!=NONE)
 					{
@@ -5961,12 +5961,12 @@ boolean unit_update(
 			else if (unit->unit.desired_weapon_index!=unit->unit.current_weapon_index &&
 				!unit_animation_busy(&unit->unit.animation))
 			{
-				long weapon_index = unit_get_desired_weapon_index(unit_index);
+				int32_t weapon_index = unit_get_desired_weapon_index(unit_index);
 
-				if (weapon_index!=NONE && unit_can_use_weapon(unit_index, weapon_index) HALO2(&& __extension__ ({ boolean h3_anim_switch_put_away(long); /* port: the old weapon's put-away plays first */ !h3_anim_switch_put_away(unit_index); })))
+				if (weapon_index!=NONE && unit_can_use_weapon(unit_index, weapon_index) HALO2(&& __extension__ ({ boolean h3_anim_switch_put_away(int32_t); /* port: the old weapon's put-away plays first */ !h3_anim_switch_put_away(unit_index); })))
 				{
 					unit_ready_desired_weapon(unit_index, TRUE);
-					HALO2({ void h3_anim_switch_ready(long); h3_anim_switch_ready(unit_index); })
+					HALO2({ void h3_anim_switch_ready(int32_t); h3_anim_switch_ready(unit_index); })
 				}
 			}
 
@@ -6005,7 +6005,7 @@ boolean unit_update(
 
 			if (unit->unit.desired_zoom_level!=unit->unit.current_zoom_level)
 			{
-				long local_player_index;
+				int32_t local_player_index;
 
 				unit->unit.current_zoom_level = unit->unit.desired_zoom_level;
 
@@ -6025,13 +6025,13 @@ boolean unit_update(
 
 				if (local_player_index!=NONE)
 				{
-					long weapon_index = unit_get_current_weapon_index(unit_index);
+					int32_t weapon_index = unit_get_current_weapon_index(unit_index);
 
 					if (weapon_index!=NONE)
 					{
 						struct weapon_datum *weapon = weapon_get(weapon_index);
 						struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-						long sound_index = unit->unit.current_zoom_level==NONE ? weapon_definition->weapon.zoom_out_sound.index : weapon_definition->weapon.zoom_in_sound.index;
+						int32_t sound_index = unit->unit.current_zoom_level==NONE ? weapon_definition->weapon.zoom_out_sound.index : weapon_definition->weapon.zoom_in_sound.index;
 						real scale = 1.f;
 
 						if (unit->unit.current_zoom_level!=NONE && weapon_definition->weapon.zoom_level_count>1)
@@ -6167,7 +6167,7 @@ boolean unit_update(
 
 		if (!jetpack_cheat_active)
 		{
-			boolean throw_grenade = TEST_FLAG(unit->unit.control_flags, _unit_control_throw_grenade_bit); HALO2({ extern boolean h2_burst_holds_grenade(long, boolean); if (h2_burst_holds_grenade(unit_index, throw_grenade)) throw_grenade = FALSE; }) HALO2({ extern boolean h2_dual_wield_holds_grenade(long); /* port: no grenades while dual wielding, LT fires the left weapon (h2_dual_wield.c) */ if (h2_dual_wield_holds_grenade(unit_index)) throw_grenade = FALSE; })
+			boolean throw_grenade = TEST_FLAG(unit->unit.control_flags, _unit_control_throw_grenade_bit); HALO2({ extern boolean h2_burst_holds_grenade(int32_t, boolean); if (h2_burst_holds_grenade(unit_index, throw_grenade)) throw_grenade = FALSE; }) HALO2({ extern boolean h2_dual_wield_holds_grenade(int32_t); /* port: no grenades while dual wielding, LT fires the left weapon (h2_dual_wield.c) */ if (h2_dual_wield_holds_grenade(unit_index)) throw_grenade = FALSE; })
 
 			switch (unit->unit.grenade_throw_state)
 			{
@@ -6178,7 +6178,7 @@ boolean unit_update(
 				}
 				break;
 			case _unit_grenade_throw_wind_up:
-				if (unit->object.animation.state.frame_index>=2 HALO2(|| (unit->object.animation.state.frame_index>=1 && __extension__ ({ boolean h3_anim_throw_rules(long); /* port: the grenade in the hand in update 1 */ h3_anim_throw_rules(unit_index); }))))
+				if (unit->object.animation.state.frame_index>=2 HALO2(|| (unit->object.animation.state.frame_index>=1 && __extension__ ({ boolean h3_anim_throw_rules(int32_t); /* port: the grenade in the hand in update 1 */ h3_anim_throw_rules(unit_index); }))))
 				{
 					unit_throw_grenade_move_to_hand(unit_index);
 				}
@@ -6195,7 +6195,7 @@ boolean unit_update(
 				{
 					unit_throw_grenade_release(unit_index, TRUE);
 				}
-				HALO2(else { boolean h3_anim_throw_release(long); /* port: released on the throw's key frame, update 8 */ if (h3_anim_throw_release(unit_index)) unit_throw_grenade_release(unit_index, FALSE); })
+				HALO2(else { boolean h3_anim_throw_release(int32_t); /* port: released on the throw's key frame, update 8 */ if (h3_anim_throw_release(unit_index)) unit_throw_grenade_release(unit_index, FALSE); })
 				break;
 			default:
 				break;
@@ -6204,7 +6204,7 @@ boolean unit_update(
 
 		if (unit->unit.current_weapon_index!=NONE)
 		{
-			long flags = 0;
+			int32_t flags = 0;
 			real primary_trigger = unit->unit.primary_trigger;
 
 			if (unit->unit.current_weapon_index==unit->unit.desired_weapon_index)
@@ -6259,7 +6259,7 @@ boolean unit_update(
 	}
 
 
-	HALO2({ void h2_dual_wield_unit_update(long); /* port: Halo 2's left weapon's controls after the right one's (h2_dual_wield.c) */ h2_dual_wield_unit_update(unit_index); }) match_assert_valid_real_vector3d_axes2("c:\\halo\\SOURCE\\units\\units.c", 1155, &unit->object.forward, &unit->object.up);
+	HALO2({ void h2_dual_wield_unit_update(int32_t); /* port: Halo 2's left weapon's controls after the right one's (h2_dual_wield.c) */ h2_dual_wield_unit_update(unit_index); }) match_assert_valid_real_vector3d_axes2("c:\\halo\\SOURCE\\units\\units.c", 1155, &unit->object.forward, &unit->object.up);
 	match_assert_valid_real_normal3d("c:\\halo\\SOURCE\\units\\units.c", 1156, &unit->unit.aiming_vector);
 	match_assert_valid_real_normal3d("c:\\halo\\SOURCE\\units\\units.c", 1157, &unit->unit.looking_vector);
 
@@ -6268,11 +6268,11 @@ boolean unit_update(
 		static boolean powered_seats_reported = FALSE;
 		short seat_index;
 
-		if (unit_definition->unit.powered_seats.count>(long)NUMBEROF(unit->unit.seat_power) &&
+		if (unit_definition->unit.powered_seats.count>(int32_t)NUMBEROF(unit->unit.seat_power) &&
 			!powered_seats_reported)
 		{
 			powered_seats_reported = TRUE;
-			error(_error_silent, "### ERROR %s has %ld powered seats; only the first %d get power",
+			error(_error_silent, "### ERROR %s has %d powered seats; only the first %d get power",
 				tag_get_name(unit->definition_index), unit_definition->unit.powered_seats.count,
 				(int)NUMBEROF(unit->unit.seat_power));
 		}
@@ -6287,7 +6287,7 @@ boolean unit_update(
 
 		/* port: no more powered seats than the unit keeps power for (a map's
 		count; the rest wrote past the unit) */
-		for (seat_index = 0; seat_index<MIN(unit_definition->unit.powered_seats.count, (long)NUMBEROF(unit->unit.seat_power)); ++seat_index)
+		for (seat_index = 0; seat_index<MIN(unit_definition->unit.powered_seats.count, (int32_t)NUMBEROF(unit->unit.seat_power)); ++seat_index)
 		{
 			boolean v96 = FALSE;
 			struct powered_seat_definition *powered_seat = TAG_BLOCK_GET_ELEMENT(&unit_definition->unit.powered_seats, seat_index, struct powered_seat_definition);
@@ -6307,7 +6307,7 @@ boolean unit_update(
 			{
 				v96 = unit->unit.gunner_object_index!=NONE && unit->unit.gunner_object_index!=unit->unit.driver_object_index;
 			}
-			HALO2({ boolean h3_vehicle_stalled(long vehicle_index); /* port: a stalled Halo 3 vehicle has no power, at once (h3_vehicle_stall.c) */ if (seat_index==0 && h3_vehicle_stalled(unit_index)) { v96 = FALSE; unit->unit.seat_power[0] = 0.f; } })
+			HALO2({ boolean h3_vehicle_stalled(int32_t vehicle_index); /* port: a stalled Halo 3 vehicle has no power, at once (h3_vehicle_stall.c) */ if (seat_index==0 && h3_vehicle_stalled(unit_index)) { v96 = FALSE; unit->unit.seat_power[0] = 0.f; } })
 
 			if (TEST_FLAG(unit->object.damage_flags, _object_dead_bit) || !v96)
 			{
@@ -6370,8 +6370,8 @@ boolean unit_update(
 
 			if (unit->unit.player_index !=NONE)
 			{
-				long current_time = game_time_get();
-				static long last_time = NONE;
+				int32_t current_time = game_time_get();
+				static int32_t last_time = NONE;
 
 				if (current_time >= last_time+TICKS_PER_SECOND)
 				{
@@ -6426,7 +6426,7 @@ boolean unit_update(
 
 		if (active && TEST_FLAG(unit->unit.control_flags, _unit_control_integrated_light_bit))
 		{
-			long effect_index;
+			int32_t effect_index;
 			struct game_globals *game_globals;
 			struct game_globals_first_person_interface *game_globals_first_person_interface;
 
@@ -6548,12 +6548,12 @@ boolean unit_update(
 
 
 void unit_unzoom(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean play_sound;
 	boolean current_weapon_zooms;
-	long current_weapon_index;
-	long local_player_index;
+	int32_t current_weapon_index;
+	int32_t local_player_index;
 
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -6576,7 +6576,7 @@ void unit_unzoom(
 		{
 			struct weapon_datum *weapon = weapon_get(current_weapon_index);
 			struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-			long zoom_out_sound_index = weapon_definition->weapon.zoom_out_sound.index;
+			int32_t zoom_out_sound_index = weapon_definition->weapon.zoom_out_sound.index;
 
 			play_sound = zoom_out_sound_index!=NONE;
 
@@ -6596,20 +6596,20 @@ void unit_unzoom(
 }
 
 void unit_record_damage(
-	long unit_index,
+	int32_t unit_index,
 	real damage_amount,
 	short damage_type,
 	boolean notify_ai,
-	long attacker_player_index,
+	int32_t attacker_player_index,
 	short attacker_team,
-	long killing_object_index)
+	int32_t killing_object_index)
 {
 	struct unit_datum *unit;
 	struct unit_datum *attacker_unit;
-	long attacker_unit_index;
-	long player_unit_index;
-	long controlling_unit_index;
-	long game_time;
+	int32_t attacker_unit_index;
+	int32_t player_unit_index;
+	int32_t controlling_unit_index;
+	int32_t game_time;
 	short attacker_index;
 	short preserved_attacker_index;
 	short best_new_attacker_index;
@@ -6756,7 +6756,7 @@ void unit_record_damage(
 }
 
 static void unit_ping_animation(
-	long unit_index,
+	int32_t unit_index,
 	boolean killed,
 	boolean feign_death,
 	boolean suppress_random_death_frame,
@@ -6782,7 +6782,7 @@ static void unit_ping_animation(
 	struct animation *animation;
 	short quarter_frame_count;
 	short random_frame;
-	long front_animation_index;
+	int32_t front_animation_index;
 	word animation_flags;
 
 	unit = unit_get(unit_index);
@@ -6833,7 +6833,7 @@ static void unit_ping_animation(
 		hard_ping = TRUE;
 		ping = TRUE;
 	}
-	HALO2({ boolean h3_anim_no_flinch(long); /* port: Halo 3's Spartans never flinch */ if (!killed && h3_anim_no_flinch(unit_index)) ping = hard_ping = FALSE; })
+	HALO2({ boolean h3_anim_no_flinch(int32_t); /* port: Halo 3's Spartans never flinch */ if (!killed && h3_anim_no_flinch(unit_index)) ping = hard_ping = FALSE; })
 
 	if (damage_part==NONE)
 	{
@@ -6860,11 +6860,11 @@ static void unit_ping_animation(
 	if (game_engine_running() &&
 		damage_part==_unit_damage_part_head &&
 		hard_ping &&
-		killed HALO2(&& !__extension__ ({ boolean h3_phys_deaths_by_side(long); /* port: a Halo 3 Spartan's death by the side, head hits too (h3_spec_physics.c) */ h3_phys_deaths_by_side(unit_index); })))
+		killed HALO2(&& !__extension__ ({ boolean h3_phys_deaths_by_side(int32_t); /* port: a Halo 3 Spartan's death by the side, head hits too (h3_spec_physics.c) */ h3_phys_deaths_by_side(unit_index); })))
 	{
 		damage_direction = _unit_damage_direction_left;
 	}
-	HALO2({ void h3_anim_ping_rules(long, boolean, boolean *, boolean *, short *); /* port: Halo 3's hit reactions and deaths per character */ h3_anim_ping_rules(unit_index, killed, &ping, &hard_ping, &damage_direction); }) HALO2({ void h3_phys_death_rules(long, boolean, boolean *); /* port: h_kill is the blast death (h3_spec_physics.c) */ h3_phys_death_rules(unit_index, killed, &hard_ping); })
+	HALO2({ void h3_anim_ping_rules(int32_t, boolean, boolean *, boolean *, short *); /* port: Halo 3's hit reactions and deaths per character */ h3_anim_ping_rules(unit_index, killed, &ping, &hard_ping, &damage_direction); }) HALO2({ void h3_phys_death_rules(int32_t, boolean, boolean *); /* port: h_kill is the blast death (h3_spec_physics.c) */ h3_phys_death_rules(unit_index, killed, &hard_ping); })
 
 	if (!ping && !killed)
 	{
@@ -6896,8 +6896,8 @@ static void unit_ping_animation(
 				damage_part);
 
 			{
-				long animation_graph_index;
-				long selected_damage_animation_index;
+				int32_t animation_graph_index;
+				int32_t selected_damage_animation_index;
 
 				if (damage_animation_index>=0 &&
 					damage_animation_index<
@@ -7001,10 +7001,10 @@ static void unit_ping_animation(
 				biped = biped_get(unit_index);
 				biped_definition = biped_definition_get(biped->definition_index);
 
-				if (HALO2_ELSE(__extension__ ({ boolean h2_spec_death_airborne(long, boolean); /* port: Halo 2's airborne death rule (h2_spec_play.c) */ h2_spec_death_airborne(unit_index, TEST_FLAG(biped->biped.flags, _biped_airborne_bit)); }), TEST_FLAG(biped->biped.flags, _biped_airborne_bit)) &&
+				if (HALO2_ELSE(__extension__ ({ boolean h2_spec_death_airborne(int32_t, boolean); /* port: Halo 2's airborne death rule (h2_spec_play.c) */ h2_spec_death_airborne(unit_index, TEST_FLAG(biped->biped.flags, _biped_airborne_bit)); }), TEST_FLAG(biped->biped.flags, _biped_airborne_bit)) &&
 					!TEST_FLAG(
 						biped_definition->biped.flags,
-						_biped_has_no_dying_airborne_bit) HALO2(&& __extension__ ({ boolean unit_halo3_dying_airborne_animated(long); unit_halo3_dying_airborne_animated(unit_index); })))
+						_biped_has_no_dying_airborne_bit) HALO2(&& __extension__ ({ boolean unit_halo3_dying_airborne_animated(int32_t); unit_halo3_dying_airborne_animated(unit_index); })))
 				{
 					animation_state = _unit_state_dying_airborne;
 
@@ -7023,8 +7023,8 @@ static void unit_ping_animation(
 				damage_part);
 
 			{
-				long animation_graph_index;
-				long selected_damage_animation_index;
+				int32_t animation_graph_index;
+				int32_t selected_damage_animation_index;
 
 				if (damage_animation_index>=0 &&
 					damage_animation_index<
@@ -7039,7 +7039,7 @@ static void unit_ping_animation(
 				{
 					selected_damage_animation_index = NONE;
 				}
-				HALO2({ long h2_spec_damage_animation_gut(long, void *, short, short, long); /* port: a missing cell falls back to the gut of the same direction (h2_spec_play.c) */ selected_damage_animation_index = h2_spec_damage_animation_gut(unit_index, animation_graph, damage_animation_type, damage_direction, selected_damage_animation_index); })
+				HALO2({ int32_t h2_spec_damage_animation_gut(int32_t, void *, short, short, int32_t); /* port: a missing cell falls back to the gut of the same direction (h2_spec_play.c) */ selected_damage_animation_index = h2_spec_damage_animation_gut(unit_index, animation_graph, damage_animation_type, damage_direction, selected_damage_animation_index); })
 				animation_graph_index =
 					unit_definition->object.animation_graph.index;
 
@@ -7210,9 +7210,9 @@ apply_alignment:
 }
 
 void unit_damage_aftermath(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_data *damage_data,
-	unsigned long damage_flags,
+	uint32_t damage_flags,
 	real shield_damage,
 	real body_damage,
 	real body_damage_multiplier,
@@ -7230,7 +7230,7 @@ void unit_damage_aftermath(
 	unit_definition = unit_definition_get(unit->definition_index);
 	damage_definition = &damage_effect_definition_get(
 		damage_data->definition_index)->damage;
-	HALO2({ void h3_anim_hit_note(long, unsigned long, long, unsigned long, real, real, real_vector3d const *); /* port: the hit's kind and owner for Halo 3's reactions and AI rules (h3_anim.c) */ h3_anim_hit_note(unit_index, damage_data->flags, damage_data->owner_object_index, damage_flags, shield_damage, body_damage, &damage_data->direction); })
+	HALO2({ void h3_anim_hit_note(int32_t, uint32_t, int32_t, uint32_t, real, real, real_vector3d const *); /* port: the hit's kind and owner for Halo 3's reactions and AI rules (h3_anim.c) */ h3_anim_hit_note(unit_index, damage_data->flags, damage_data->owner_object_index, damage_flags, shield_damage, body_damage, &damage_data->direction); })
 	total_damage = shield_damage + body_damage;
 	lethal = TEST_FLAG(
 		damage_flags,
@@ -7372,7 +7372,7 @@ void unit_damage_aftermath(
 		damage_direction.i = damage_data->direction.i;
 		damage_direction.j = damage_data->direction.j;
 		unit_forward.i = unit->object.forward.i;
-		unit_forward.j = unit->object.forward.j; HALO2({ void h2_spec_death_facing(long, real_vector2d *); /* port: Halo 2's death facing (h2_spec_play.c) */ h2_spec_death_facing(unit_index, &unit_forward); })
+		unit_forward.j = unit->object.forward.j; HALO2({ void h2_spec_death_facing(int32_t, real_vector2d *); /* port: Halo 2's death facing (h2_spec_play.c) */ h2_spec_death_facing(unit_index, &unit_forward); })
 		resists_pings = FALSE;
 		animation_flag = FALSE;
 		direction_valid = FALSE;
@@ -7407,7 +7407,7 @@ void unit_damage_aftermath(
 			animation_flag = TRUE;
 		}
 
-		HALO2({ void h2_spec_death_cause(long, boolean, boolean, short, real, boolean); /* port: Halo 2's death animation choice by cause (h2_spec_play.c) */ h2_spec_death_cause(unit_index, lethal, TEST_FLAG(damage_data->flags, _damage_area_of_effect_bit), damage_definition->category, angle, direction_valid); })
+		HALO2({ void h2_spec_death_cause(int32_t, boolean, boolean, short, real, boolean); /* port: Halo 2's death animation choice by cause (h2_spec_play.c) */ h2_spec_death_cause(unit_index, lethal, TEST_FLAG(damage_data->flags, _damage_area_of_effect_bit), damage_definition->category, angle, direction_valid); })
 		unit_ping_animation(
 			unit_index,
 			lethal,
@@ -7428,8 +7428,8 @@ void unit_damage_aftermath(
 #endif
 
 	{
-		long owner_player_index = damage_data->owner_player_index;
-		long player_index = unit->unit.player_index;
+		int32_t owner_player_index = damage_data->owner_player_index;
+		int32_t player_index = unit->unit.player_index;
 
 		if (owner_player_index != NONE && player_index != NONE)
 		{
@@ -7571,7 +7571,7 @@ void unit_damage_aftermath(
 }
 
 void unit_flame_to_death(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct game_globals_falling_damage *falling_damage;
 	struct unit_datum *unit;
@@ -7639,7 +7639,7 @@ void unit_flame_to_death(
 }
 
 void unit_get_head_position(
-	long unit_index,
+	int32_t unit_index,
 	union real_point3d *head_position)
 {
 	struct object_marker head_marker;
@@ -7651,7 +7651,7 @@ void unit_get_head_position(
 }
 
 void unit_get_camera_position(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *camera_position)
 {
 	struct object_marker marker;
@@ -7705,7 +7705,7 @@ void unit_get_camera_position(
 }
 
 void unit_estimate_position(
-	long unit_index,
+	int32_t unit_index,
 	short estimate_mode,
 	real_point3d const *body_position,
 	real_vector3d *desired_facing,
@@ -7774,7 +7774,7 @@ apply_delta:
 }
 
 void unit_debug_ninja_rope(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct collision_result collision;
 	real_point3d origin;
@@ -7817,7 +7817,7 @@ void unit_debug_ninja_rope(
 }
 
 boolean unit_clip_to_aiming_bounds(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *vector,
 	boolean use_aiming_screen)
 {
@@ -7903,8 +7903,8 @@ boolean unit_clip_to_aiming_bounds(
 	return result;
 }
 
-long unit_inventory_get_weapon(
-	long unit_index, 
+int32_t unit_inventory_get_weapon(
+	int32_t unit_index,
 	short index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -7913,13 +7913,13 @@ long unit_inventory_get_weapon(
 }
 
 static void unit_ready_desired_weapon(
-	long unit_index,
+	int32_t unit_index,
 	boolean immediate)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-	long desired_weapon_index = unit_get_desired_weapon_index(unit_index);
-	long current_weapon_index = unit_get_current_weapon_index(unit_index);
+	int32_t desired_weapon_index = unit_get_desired_weapon_index(unit_index);
+	int32_t current_weapon_index = unit_get_current_weapon_index(unit_index);
 
 	/* port: a current weapon no longer attached to the unit (a co-op
 	client's, which the host's updates gave to another unit or dropped) is
@@ -7986,7 +7986,7 @@ static void unit_ready_desired_weapon(
 }
 
 short unit_inventory_next_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short current_index,
 	short delta)
 {
@@ -7996,14 +7996,14 @@ short unit_inventory_next_weapon(
 		delta);
 }
 
-HALO2(boolean h2_dual_wield_stays_dropped(long weapon_index); /* port: Halo 2: a dual-wieldable weapon out of rounds stays where it is dropped */)
+HALO2(boolean h2_dual_wield_stays_dropped(int32_t weapon_index); /* port: Halo 2: a dual-wieldable weapon out of rounds stays where it is dropped */)
 boolean unit_drop_current_weapon(
-	long unit_index,
+	int32_t unit_index,
 	boolean immediate)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-	long current_weapon_index = unit_get_current_weapon_index(unit_index);
+	int32_t current_weapon_index = unit_get_current_weapon_index(unit_index);
 	short next_index = unit_weapon_next_index(unit_index, unit->unit.current_weapon_index, 1);
 
 	boolean result = FALSE;
@@ -8034,11 +8034,11 @@ boolean unit_drop_current_weapon(
 in hand is still being put away for it (a network player's choice gets to
 the host before the switch is done), not that one, their backup */
 boolean unit_drop_selected_weapon(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short slot = unit->unit.desired_weapon_index;
-	long weapon_index = unit_inventory_get_weapon(unit_index, slot);
+	int32_t weapon_index = unit_inventory_get_weapon(unit_index, slot);
 
 	if (weapon_index == NONE || slot == unit->unit.current_weapon_index ||
 		TEST_FLAG(weapon_definition_get(weapon_get(weapon_index)->definition_index)->weapon.flags,
@@ -8059,8 +8059,8 @@ boolean unit_drop_selected_weapon(
 }
 
 boolean unit_drop_weapon(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short slot;
@@ -8130,7 +8130,7 @@ static char const *base_weapon_label_get(
 }
 
 static void unit_refresh_illumination(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_datum *parent_unit = unit_try_and_get(unit->object.parent_object_index);
@@ -8152,7 +8152,7 @@ static void unit_refresh_illumination(
 }
 
 static short unit_weapon_next_index(
-	long unit_index,
+	int32_t unit_index,
 	short current_index,
 	short delta)
 {
@@ -8172,7 +8172,7 @@ static short unit_weapon_next_index(
 	
 	do
 	{
-		long current_weapon_index = unit->unit.weapon_object_indices[inventory_index];
+		int32_t current_weapon_index = unit->unit.weapon_object_indices[inventory_index];
 
 		if (current_weapon_index != NONE && unit_can_use_weapon(unit_index, current_weapon_index))
 		{
@@ -8210,14 +8210,14 @@ static short unit_weapon_next_index(
 }
 
 static void unit_throw_grenade_move_to_hand(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (mcc_grenades_active() && unit_get(unit_index)->unit.current_grenade_index >= 2)
 	{
 		mcc_grenades_move_to_hand(unit_index);
 		return;
 	}
-	long object_index;
+	int32_t object_index;
 
 	struct object_placement_data placement_data;
 	struct object_marker marker;
@@ -8322,7 +8322,7 @@ static boolean unit_animation_state_interruptable(
 	case _unit_state_dying_airborne:
 	case _unit_state_dying:
 		{
-			long state = desired_state;
+			int32_t state = desired_state;
 
 			if (state<_unit_state_dying_airborne ||
 				state>_unit_state_dying)
@@ -8504,7 +8504,7 @@ static boolean unit_animation_busy(
 }
 
 static boolean unit_set_or_test_seat_and_weapon_label(
-	long object_index,
+	int32_t object_index,
 	char const *seat_label,
 	char const *weapon_label,
 	boolean change_flag)
@@ -8541,7 +8541,7 @@ static boolean unit_set_or_test_seat_and_weapon_label(
 					{
 						if (change_flag)
 						{
-							long anim_2 =
+							int32_t anim_2 =
 								unit_seat->animations.count <= 2 ?
 								NONE :
 								animation_graph_animation_index_get(&unit_seat->animations)[2].animation_index;
@@ -8549,14 +8549,14 @@ static boolean unit_set_or_test_seat_and_weapon_label(
 							
 							if (anim_2==NONE)
 							{
-								long anim_3 =
+								int32_t anim_3 =
 									unit_seat->animations.count <= 3 ?
 									NONE :
 									animation_graph_animation_index_get(&unit_seat->animations)[3].animation_index;
 								
 								if (anim_3==NONE)
 								{
-									long anim_4 =
+									int32_t anim_4 =
 										unit_seat->animations.count <= 4 ?
 										NONE :
 										animation_graph_animation_index_get(&unit_seat->animations)[4].animation_index;
@@ -8666,7 +8666,7 @@ store_result:
 	return result;
 }
 void unit_set_actively_controlled(
-	long unit_index,
+	int32_t unit_index,
 	boolean actively_controlled)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -8688,7 +8688,7 @@ void unit_set_actively_controlled(
 
 	for (weapon_index = 0; weapon_index<MAXIMUM_WEAPONS_PER_UNIT; ++weapon_index)
 	{
-		long weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
+		int32_t weapon_object_index = unit->unit.weapon_object_indices[weapon_index];
 
 		if (weapon_object_index!=NONE)
 		{
@@ -8701,11 +8701,11 @@ void unit_set_actively_controlled(
 	return;
 }
 static void unit_update_driver_and_gunner(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-	long child_object_index = unit->object.first_child_object_index;
+	int32_t child_object_index = unit->object.first_child_object_index;
 
 	while (child_object_index!=NONE)
 	{
@@ -8749,7 +8749,7 @@ static void unit_update_driver_and_gunner(
 	return;
 }
 static short unit_first_free_weapon_index(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short result = NONE;
@@ -8767,9 +8767,9 @@ static short unit_first_free_weapon_index(
 	return result;
 }
 boolean unit_add_weapon_to_inventory(
-	long unit_index,
-	long weapon_index,
-	long is_starting_weapon)
+	int32_t unit_index,
+	int32_t weapon_index,
+	int32_t is_starting_weapon)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct unit_datum *unit = unit_get(unit_index);
@@ -8956,7 +8956,7 @@ static short unit_animation_impulse_get_index(
 	return index;
 }
 static boolean unit_can_play_animation_impulse(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -8993,7 +8993,7 @@ static boolean unit_can_play_animation_impulse(
 				parent_unit = unit_try_and_get(unit->object.parent_object_index);
 				if (parent_unit!=NULL)
 				{
-					long impulse_index;
+					int32_t impulse_index;
 
 					parent_unit_definition = unit_definition_get(parent_unit->definition_index);
 					seat = TAG_BLOCK_GET_ELEMENT(
@@ -9012,7 +9012,7 @@ static boolean unit_can_play_animation_impulse(
 		}
 		else
 		{
-			long impulse_index = animation_impulse;
+			int32_t impulse_index = animation_impulse;
 
 			if (impulse_index>=12 &&
 				impulse_index<=13)
@@ -9031,7 +9031,7 @@ static boolean unit_can_play_animation_impulse(
 }
 
 boolean unit_test_animation_impulse(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -9077,7 +9077,7 @@ boolean unit_test_animation_impulse(
 }
 
 boolean unit_start_animation_impulse(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse,
 	real_vector2d *alignment_vector)
 {
@@ -9089,7 +9089,7 @@ boolean unit_start_animation_impulse(
 	short interpolation_frame_count;
 	short animation_type;
 	short animation_index;
-	long animation_graph_index;
+	int32_t animation_graph_index;
 	boolean result = FALSE;
 
 	if (unit_can_play_animation_impulse(unit_index, animation_impulse))
@@ -9155,12 +9155,12 @@ boolean unit_start_animation_impulse(
 	return result;
 }
 static void unit_melee_sound(
-	long unit_index,
+	int32_t unit_index,
 	short material_type,
-	long damage_effect_index)
+	int32_t damage_effect_index)
 {
 	struct material_definition *material_definition =
-		scenario_material_definition_get(material_type); HALO2({ struct unit_datum *unit = unit_get(unit_index); long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index); if (weapon_index!=NONE && TEST_FLAG(weapon_definition_get(weapon_get(weapon_index)->definition_index)->weapon.flags, _weapon_melee_lunges_bit)) { extern boolean h2_sound_play_at(char const *h2_name, real_point3d const *position); boolean character = (material_type>=11 && material_type<=26) || material_type==30 || material_type==32; if (h2_sound_play_at(character ? "weapons\\energy_sword\\sword_impact_character" : "weapons\\energy_sword\\sword_impact_env", &unit->object.bounding_sphere_center)) { return; } } })
+		scenario_material_definition_get(material_type); HALO2({ struct unit_datum *unit = unit_get(unit_index); int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index); if (weapon_index!=NONE && TEST_FLAG(weapon_definition_get(weapon_get(weapon_index)->definition_index)->weapon.flags, _weapon_melee_lunges_bit)) { extern boolean h2_sound_play_at(char const *h2_name, real_point3d const *position); boolean character = (material_type>=11 && material_type<=26) || material_type==30 || material_type==32; if (h2_sound_play_at(character ? "weapons\\energy_sword\\sword_impact_character" : "weapons\\energy_sword\\sword_impact_env", &unit->object.bounding_sphere_center)) { return; } } })
 
 	if (material_definition->melee_hit_sound.index!=NONE)
 	{
@@ -9193,9 +9193,9 @@ static void unit_melee_sound(
 	return;
 }
 void unit_cause_melee_damage(
-	long unit_index,
+	int32_t unit_index,
 	boolean melee_hit,
-	long target_object_index,
+	int32_t target_object_index,
 	short node_index,
 	short region_index,
 	short material_index,
@@ -9209,7 +9209,7 @@ void unit_cause_melee_damage(
 	{
 		struct object_marker marker;
 		real_point3d melee_position;
-		long damage_effect_index;
+		int32_t damage_effect_index;
 
 		if (object_get_marker_by_name(unit_index, "melee", &marker, 1)==1)
 		{
@@ -9249,7 +9249,7 @@ void unit_cause_melee_damage(
 
 		damage_effect_index = unit_definition->unit.melee_damage.index;
 		{
-			long weapon_index = unit_inventory_get_weapon(
+			int32_t weapon_index = unit_inventory_get_weapon(
 				unit_index,
 				unit_get(unit_index)->unit.current_weapon_index);
 
@@ -9298,7 +9298,7 @@ void unit_cause_melee_damage(
 
 			if (!melee_hit && damage_data.material_type!=NONE)
 			{
-				long hit_material_type = damage_data.material_type;
+				int32_t hit_material_type = damage_data.material_type;
 
 				unit_melee_sound(
 					unit_index,
@@ -9324,7 +9324,7 @@ enum
 /* the globals' first multiplayer weapon, NONE where there is none: a
 campaign map's globals list no multiplayer weapons (and its player starts
 some levels unarmed, a10's), so its unarmed blow stays the game's, none */
-static long unarmed_melee_weapon_definition_index(
+static int32_t unarmed_melee_weapon_definition_index(
 	void)
 {
 	struct game_globals *game_globals = scenario_get_game_globals();
@@ -9337,11 +9337,11 @@ static long unarmed_melee_weapon_definition_index(
 none): its own, else (a player's biped has none: players always had a
 weapon) the blow of the globals' first multiplayer weapon, the assault
 rifle's. network_damage.c takes it as the player's. */
-long unit_unarmed_melee_damage(
-	long unit_index)
+int32_t unit_unarmed_melee_damage(
+	int32_t unit_index)
 {
 	struct unit_definition *unit_definition = unit_definition_get(unit_get(unit_index)->definition_index);
-	long weapon_definition_index;
+	int32_t weapon_definition_index;
 
 	if (unit_definition->unit.melee_damage.index!=NONE)
 		return unit_definition->unit.melee_damage.index;
@@ -9352,21 +9352,21 @@ long unit_unarmed_melee_damage(
 
 HALO2(boolean h2_spec_melee_objects(void);)
 void unit_cause_player_melee_damage(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct unit_definition *unit_definition;
 	real_vector3d *facing;
-	long best_object_index;
+	int32_t best_object_index;
 	short hit_material_type;
 	short breakable_surface_index;
-	long breakable_surface_seed_surface_index;
-	long melee_response_effect_index;
+	int32_t breakable_surface_seed_surface_index;
+	int32_t melee_response_effect_index;
 	real_point3d ray_origin;
 	short best_object_type;
 	real best_object_fraction;
-	long outer_index;
-	long outer_count;
+	int32_t outer_index;
+	int32_t outer_count;
 #ifdef HALO_GAME_BROWSER
 	real melee_reach;
 #endif
@@ -9414,8 +9414,8 @@ void unit_cause_player_melee_damage(
 		outer_count = 5;
 		do
 		{
-			long inner_index = -2;
-			long inner_count = 5;
+			int32_t inner_index = -2;
+			int32_t inner_count = 5;
 
 			do
 			{
@@ -9428,7 +9428,7 @@ void unit_cause_player_melee_damage(
 					((real)inner_component_i + (real)outer_index * perpendicular.j) * 0.1f;
 				ray.k = unit->unit.aiming_vector.k * 0.8f +
 					((real)outer_index * perpendicular.k + (real)inner_index * cross.k) * 0.1f;
-				HALO2({ boolean h2_spec_melee_pyramid_ray(long, long, long, real_vector3d *); /* port: a Halo 2 weapon's strike reaches over its damage pyramid (h2_spec_play.c) */ h2_spec_melee_pyramid_ray(unit_index, outer_index, inner_index, &ray); })
+				HALO2({ boolean h2_spec_melee_pyramid_ray(int32_t, int32_t, int32_t, real_vector3d *); /* port: a Halo 2 weapon's strike reaches over its damage pyramid (h2_spec_play.c) */ h2_spec_melee_pyramid_ray(unit_index, outer_index, inner_index, &ray); })
 #ifdef HALO_GAME_BROWSER
 				/* port: a Bomb game type's melee reach trait (game_engine_bomb.c) */
 				if (melee_reach!=1.f)
@@ -9460,9 +9460,9 @@ void unit_cause_player_melee_damage(
 						}
 						break;
 
-					case _collision_result_object: HALO2({ void h2_glass_melee_ray(struct collision_result const *, long); h2_glass_melee_ray(&collision, inner_index * inner_index + outer_index * outer_index); })
+					case _collision_result_object: HALO2({ void h2_glass_melee_ray(struct collision_result const *, int32_t); h2_glass_melee_ray(&collision, inner_index * inner_index + outer_index * outer_index); })
 					{
-						long hit_object_index = collision.object_index;
+						int32_t hit_object_index = collision.object_index;
 						struct object_datum *hit_object = object_get(hit_object_index);
 
 						if (hit_object->object.type!=_object_type_weapon &&
@@ -9515,12 +9515,12 @@ void unit_cause_player_melee_damage(
 	{
 		short index = unit_get(unit_index)->unit.current_weapon_index;
 		struct unit_datum *current_unit;
-		long melee_damage_effect_index = NONE;
+		int32_t melee_damage_effect_index = NONE;
 
 		current_unit = unit_get(unit_index);
 		if (index!=NONE)
 		{
-			long weapon_index;
+			int32_t weapon_index;
 
 			match_assert(
 				"c:\\halo\\SOURCE\\units\\units.c",
@@ -9537,14 +9537,14 @@ void unit_cause_player_melee_damage(
 				melee_response_effect_index =
 					weapon_definition->weapon.melee_attack_response.index;
 			}
-		} HALO2({ long h2_sword_strike_damage(long, long, long *, boolean); /* port: Halo 2's energy sword: its lunge's blow on the one it lunged at and its battery (h2_sword.c) */ melee_damage_effect_index = h2_sword_strike_damage(unit_index, melee_damage_effect_index, &best_object_index, breakable_surface_index!=NONE); })
+		} HALO2({ int32_t h2_sword_strike_damage(int32_t, int32_t, int32_t *, boolean); /* port: Halo 2's energy sword: its lunge's blow on the one it lunged at and its battery (h2_sword.c) */ melee_damage_effect_index = h2_sword_strike_damage(unit_index, melee_damage_effect_index, &best_object_index, breakable_surface_index!=NONE); })
 
 #ifdef HALO_GAME_BROWSER
 		/* port: the Shadowrun prototype's Spirit Animal: its blow while it
 		lasts (its 0x163B6F: its magic3 tag's 0x84 "spiritanimal") */
 		if (shadowrun_mode_active())
 		{
-			long spirit_damage_index = shadowrun_abilities_spirit_animal_melee(unit_index);
+			int32_t spirit_damage_index = shadowrun_abilities_spirit_animal_melee(unit_index);
 
 			if (spirit_damage_index!=NONE)
 				melee_damage_effect_index = spirit_damage_index;
@@ -9565,7 +9565,7 @@ void unit_cause_player_melee_damage(
 		response */
 		if (melee_damage_effect_index==NONE)
 		{
-			long weapon_definition_index = unarmed_melee_weapon_definition_index();
+			int32_t weapon_definition_index = unarmed_melee_weapon_definition_index();
 
 			melee_damage_effect_index = unit_unarmed_melee_damage(unit_index);
 			if (weapon_definition_index!=NONE && melee_response_effect_index==NONE)
@@ -9607,7 +9607,7 @@ void unit_cause_player_melee_damage(
 			damage_data.origin = ray_origin;
 			damage_data.epicenter = unit->object.bounding_sphere_center;
 			damage_data.direction = unit->unit.aiming_vector;
-			damage_data.material_type = hit_material_type; HALO2({ void h2_glass_melee_apply(struct damage_data const *, long); h2_glass_melee_apply(&damage_data, best_object_index); })
+			damage_data.material_type = hit_material_type; HALO2({ void h2_glass_melee_apply(struct damage_data const *, int32_t); h2_glass_melee_apply(&damage_data, best_object_index); })
 
 			if (best_object_index==NONE)
 			{
@@ -9648,7 +9648,7 @@ void unit_cause_player_melee_damage(
 					{
 						damage_data.scale = 1.f;
 					}
-					HALO2({ real h2_spec_melee_lunge_scale(long, real, real); /* port: a Halo 2 player's lunge does not make his strike a running one (h2_spec_play.c) */ damage_data.scale = h2_spec_melee_lunge_scale(unit_index, damage_data.scale, player_information->run_forward_speed); })
+					HALO2({ real h2_spec_melee_lunge_scale(int32_t, real, real); /* port: a Halo 2 player's lunge does not make his strike a running one (h2_spec_play.c) */ damage_data.scale = h2_spec_melee_lunge_scale(unit_index, damage_data.scale, player_information->run_forward_speed); })
 				}
 
 				if (unit->object.type==_object_type_biped &&
@@ -9656,7 +9656,7 @@ void unit_cause_player_melee_damage(
 				{
 					damage_data.scale = 1.5f;
 				}
-				HALO2({ real h2_spec_melee_speed_scale(long, real); /* port: a Halo 2 player's strike by his motion at the press (h2_spec_play.c, MELEE_SPEED) */ damage_data.scale = h2_spec_melee_speed_scale(unit_index, damage_data.scale); })
+				HALO2({ real h2_spec_melee_speed_scale(int32_t, real); /* port: a Halo 2 player's strike by his motion at the press (h2_spec_play.c, MELEE_SPEED) */ damage_data.scale = h2_spec_melee_speed_scale(unit_index, damage_data.scale); })
 
 				HALO2({ void h3_phys_not_blast(boolean); /* port: a melee blow, not a blast (h3_spec_physics.c) */ h3_phys_not_blast(TRUE); })
 				if (object_get(best_object_index)->object.type==_object_type_biped)
@@ -9730,7 +9730,7 @@ void unit_cause_player_melee_damage(
 }
 
 static void unit_align_facing(
-	long unit_index,
+	int32_t unit_index,
 	real_vector2d const *alignment_vector)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -9780,8 +9780,8 @@ static void unit_align_facing(
 	return;
 }
 void unit_start_flaming_to_death(
-	long unit_index,
-	long attacker_object_index)
+	int32_t unit_index,
+	int32_t attacker_object_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -9795,7 +9795,7 @@ void unit_start_flaming_to_death(
 	{
 		short random_delay =
 			seed_random_range(get_global_random_seed_address(), 60, 150);
-		long delay;
+		int32_t delay;
 
 		if (random_delay<1)
 		{
@@ -10486,10 +10486,10 @@ static short unit_animation_compute_interpolation_frame_count(
 
 	return result;
 }
-static long unit_animation_state_get_aiming_screen_index(
+static int32_t unit_animation_state_get_aiming_screen_index(
 	short state)
 {
-	long result = NONE;
+	int32_t result = NONE;
 
 	switch (state)
 	{
@@ -10528,8 +10528,8 @@ static long unit_animation_state_get_aiming_screen_index(
 	return result;
 }
 static void unit_set_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -10573,14 +10573,14 @@ static void unit_set_animation(
 }
 
 static short unit_animation_update(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	struct animation_state *animation)
 {
-	long sound_index; HALO2(short h2_index = animation->index; short h2_frame = animation->frame_index;)
+	int32_t sound_index; HALO2(short h2_index = animation->index; short h2_frame = animation->frame_index;)
 	short result;
 
-	HALO2({ short h3_anim_base_steps(long, struct animation_state const *); static boolean h3_inner; /* port: a moving unit's cycle stepped by its playback rate - 0, 1 or 2 whole frames, each frame's events once (h3_anim.c) */ if (!h3_inner) { short h3_steps = h3_anim_base_steps(unit_index, animation); if (h3_steps <= 0) return 0; if (h3_steps > 1) { h3_inner = TRUE; unit_animation_update(unit_index, animation_graph_index, animation); h3_inner = FALSE; } } })
+	HALO2({ short h3_anim_base_steps(int32_t, struct animation_state const *); static boolean h3_inner; /* port: a moving unit's cycle stepped by its playback rate - 0, 1 or 2 whole frames, each frame's events once (h3_anim.c) */ if (!h3_inner) { short h3_steps = h3_anim_base_steps(unit_index, animation); if (h3_steps <= 0) return 0; if (h3_steps > 1) { h3_inner = TRUE; unit_animation_update(unit_index, animation_graph_index, animation); h3_inner = FALSE; } } })
 
 #if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
 	/* port: Stubbs's animations' effects (Stubbs mode only: port/linux/game/stubbs_engine.c) */
@@ -10591,7 +10591,7 @@ static short unit_animation_update(
 		1,
 		animation_graph_index,
 		animation,
-		&sound_index); HALO2({ extern void h2_unit_animation_effect(long unit_index, long animation_graph_index, short animation_index, short frame_index); h2_unit_animation_effect(unit_index, animation_graph_index, h2_index, h2_frame); })
+		&sound_index); HALO2({ extern void h2_unit_animation_effect(int32_t unit_index, int32_t animation_graph_index, short animation_index, short frame_index); h2_unit_animation_effect(unit_index, animation_graph_index, h2_index, h2_frame); })
 
 	if (sound_index!=NONE)
 	{
@@ -10608,9 +10608,9 @@ static short unit_animation_update(
 }
 
 static char const *unit_get_current_weapon_label(
-	long unit_index)
+	int32_t unit_index)
 {
-	long weapon_index = unit_inventory_get_weapon(
+	int32_t weapon_index = unit_inventory_get_weapon(
 		unit_index,
 		unit_get(unit_index)->unit.current_weapon_index);
 	char const *weapon_label;
@@ -10621,14 +10621,14 @@ static char const *unit_get_current_weapon_label(
 	}
 	else
 	{
-		weapon_label = weapon_get_label(weapon_index); HALO2({ char const *h2_dual_wield_label(long, char const *); /* port: a dual wielder's "dual <label>" type (h2_dual_wield.c) */ weapon_label = h2_dual_wield_label(unit_index, weapon_label); })
+		weapon_label = weapon_get_label(weapon_index); HALO2({ char const *h2_dual_wield_label(int32_t, char const *); /* port: a dual wielder's "dual <label>" type (h2_dual_wield.c) */ weapon_label = h2_dual_wield_label(unit_index, weapon_label); })
 	}
 
 	return weapon_label;
 }
 
 short unit_update_animation(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_animation_update_data *data)
 {
 	struct unit_datum *unit;
@@ -10726,7 +10726,7 @@ short unit_update_animation(
 		if (unit->unit.flaming_death_delay>0)
 		{
 			desired_base_seat_index = _unit_base_seat_flaming;
-		} HALO2(if ((desired_base_seat_index == _unit_base_seat_stand || desired_base_seat_index == _unit_base_seat_crouch || desired_base_seat_index == _unit_base_seat_berserk) && __extension__ ({ boolean h3_ai_unit_berserk_seat(long); boolean halo3_mode_active(void); halo3_mode_active() && h3_ai_unit_berserk_seat(unit_index); }) && unit_set_or_test_seat_and_weapon_label(unit_index, base_seat_label_get(_unit_base_seat_berserk), unit_get_current_weapon_label(unit_index), FALSE)) desired_base_seat_index = _unit_base_seat_berserk;)
+		} HALO2(if ((desired_base_seat_index == _unit_base_seat_stand || desired_base_seat_index == _unit_base_seat_crouch || desired_base_seat_index == _unit_base_seat_berserk) && __extension__ ({ boolean h3_ai_unit_berserk_seat(int32_t); boolean halo3_mode_active(void); halo3_mode_active() && h3_ai_unit_berserk_seat(unit_index); }) && unit_set_or_test_seat_and_weapon_label(unit_index, base_seat_label_get(_unit_base_seat_berserk), unit_get_current_weapon_label(unit_index), FALSE)) desired_base_seat_index = _unit_base_seat_berserk;)
 
 		if (unit->unit.animation.base_seat_index!=desired_base_seat_index)
 		{
@@ -10775,7 +10775,7 @@ short unit_update_animation(
 			switch (unit->unit.animation.state)
 			{
 			case _unit_state_throw_grenade:
-				HALO2(if (__extension__ ({ boolean h3_anim_throw_rules(long); h3_anim_throw_rules(unit_index); })) break; /* (port: a Halo 3 throw lets go in the grenade's own update, h3_anim.c) */)
+				HALO2(if (__extension__ ({ boolean h3_anim_throw_rules(int32_t); h3_anim_throw_rules(unit_index); })) break; /* (port: a Halo 3 throw lets go in the grenade's own update, h3_anim.c) */)
 				/* port: a seat's grenade planted, OpenSauce's seat damage
 				(only on an OpenSauce map: port/linux/game/opensauce_units.c) */
 				if (!opensauce_units_seated_grenade_release(unit_index))
@@ -10789,7 +10789,7 @@ short unit_update_animation(
 			case _unit_state_melee_attack:
 			case _unit_state_melee_airborne:
 			case _unit_state_leap_melee:
-				HALO2(if (__extension__ ({ boolean h3_ai3_blow_owns(long); boolean h2_ai_melee_owns(long); /* port: a Halo 3 Brute's blow is area damage over five updates (h3_spec_ai3.c); a Halo 2 AI's strike is its weapon's, applied by h2_ai_melee.c */ h3_ai3_blow_owns(unit_index) || h2_ai_melee_owns(unit_index); })) { unit->unit.melee_attack_state = 0; break; })
+				HALO2(if (__extension__ ({ boolean h3_ai3_blow_owns(int32_t); boolean h2_ai_melee_owns(int32_t); /* port: a Halo 3 Brute's blow is area damage over five updates (h3_spec_ai3.c); a Halo 2 AI's strike is its weapon's, applied by h2_ai_melee.c */ h3_ai3_blow_owns(unit_index) || h2_ai_melee_owns(unit_index); })) { unit->unit.melee_attack_state = 0; break; })
 				unit_cause_melee_damage(
 					unit_index,
 					FALSE,
@@ -10977,9 +10977,9 @@ short unit_update_animation(
 }
 
 static boolean unit_animation_set_state(
-	long unit_index,
+	int32_t unit_index,
 	short new_state)
-{ HALO2(if (__extension__ ({ boolean unit_animation_state_halo3_unset(long); unit_animation_state_halo3_unset(unit_index); })) return FALSE;)
+{ HALO2(if (__extension__ ({ boolean unit_animation_state_halo3_unset(int32_t); unit_animation_state_halo3_unset(unit_index); })) return FALSE;)
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition =
 		unit_definition_get(unit->definition_index);
@@ -10996,7 +10996,7 @@ static boolean unit_animation_set_state(
 			&unit_seat->weapon_classes,
 			unit->unit.animation.weapon_index,
 			struct animation_graph_weapon_class);
-	long animation_graph_index;
+	int32_t animation_graph_index;
 	short interpolation_frame_count;
 	boolean old_state_is_none;
 	boolean changed_state;
@@ -11269,7 +11269,7 @@ static boolean unit_animation_set_state(
 				(short)unit_animation_state_get_aiming_screen_index(
 					unit->unit.animation.state))
 		{
-			long animation_index;
+			int32_t animation_index;
 
 			if (aiming_screen_animation_index >= 0 &&
 				aiming_screen_animation_index <
@@ -11314,7 +11314,7 @@ static boolean unit_animation_set_state(
 
 			if (old_state_is_none)
 			{
-			long animation_index;
+			int32_t animation_index;
 
 			if (_unit_seat_animation_looking >= 0 &&
 				_unit_seat_animation_looking <
@@ -11371,7 +11371,7 @@ done:
 /* port: the nodes a unit's orientations hold: its model's, no more than a
 model can have (object_new sizes them from the model) */
 short unit_animation_model_node_count(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *object = object_get(unit_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
@@ -11422,7 +11422,7 @@ struct animation *unit_animation_get_fitting(
 }
 
 void unit_preprocess_node_orientations(
-	long unit_index,
+	int32_t unit_index,
 	struct real_orientation *node_orientations)
 {
 	struct unit_datum *unit;
@@ -11440,7 +11440,7 @@ void unit_preprocess_node_orientations(
 	/* port: every animation below is one the graph has and that fits the
 	model (unit_animation_get_fitting) */
 	model_node_count = unit_animation_model_node_count(unit_index);
-	HALO2({ void h3_anim_blend_walk(long, struct real_orientation *); /* port: the walk cycle blended into the run (drawing only, h3_anim.c) */ h3_anim_blend_walk(unit_index, node_orientations); })
+	HALO2({ void h3_anim_blend_walk(int32_t, struct real_orientation *); /* port: the walk cycle blended into the run (drawing only, h3_anim.c) */ h3_anim_blend_walk(unit_index, node_orientations); })
 
 	if (unit->unit.animation.action_animation.index != NONE &&
 		(animation = unit_animation_get_fitting(animation_graph,
@@ -11543,7 +11543,7 @@ void unit_preprocess_node_orientations(
 			_unit_animation_showing_acceleration_bit))
 		{
 			short animation_index;
-			long acceleration_index;
+			int32_t acceleration_index;
 
 			for (acceleration_index = 0;
 				acceleration_index < _unit_seat_animation_push_impact -
@@ -11645,7 +11645,7 @@ void unit_preprocess_node_orientations(
 				unit->unit.animation.aiming_screen_bounds.y1 =
 					aiming_bounds->positive_pitch_frame_count *
 					aiming_bounds->positive_pitch_delta;
-				HALO2({ void h3_anim_pose_screen(long, real *, real *, boolean); /* port: the upper body's pose clamps (pose only) */ h3_anim_pose_screen(unit_index, &relative_aiming_angles.yaw, &relative_aiming_angles.pitch, FALSE); })
+				HALO2({ void h3_anim_pose_screen(int32_t, real *, real *, boolean); /* port: the upper body's pose clamps (pose only) */ h3_anim_pose_screen(unit_index, &relative_aiming_angles.yaw, &relative_aiming_angles.pitch, FALSE); })
 				aiming_screen_apply(
 					animation,
 					aiming_bounds,
@@ -11715,7 +11715,7 @@ void unit_preprocess_node_orientations(
 					unit->unit.animation.looking_screen_bounds.y1 =
 						looking_bounds->positive_pitch_frame_count *
 						looking_bounds->positive_pitch_delta;
-					HALO2({ void h3_anim_pose_screen(long, real *, real *, boolean); /* port: the head's pose clamps (pose only) */ h3_anim_pose_screen(unit_index, &relative_looking_angles.yaw, &relative_looking_angles.pitch, TRUE); })
+					HALO2({ void h3_anim_pose_screen(int32_t, real *, real *, boolean); /* port: the head's pose clamps (pose only) */ h3_anim_pose_screen(unit_index, &relative_looking_angles.yaw, &relative_looking_angles.pitch, TRUE); })
 					aiming_screen_apply(
 						animation,
 						looking_bounds,
@@ -11731,7 +11731,7 @@ void unit_preprocess_node_orientations(
 }
 
 void unit_postprocess_node_matrices(
-	long unit_index,
+	int32_t unit_index,
 	real_matrix4x3 *node_matrices)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -11746,7 +11746,7 @@ void unit_postprocess_node_matrices(
 	struct tag_block *ik_points;
 	struct tag_block *weapon_ik_points;
 	short ik_point_index;
-	long ik_element_index;
+	int32_t ik_element_index;
 	boolean weapon_ik_active;
 
 	if (!TEST_FLAG(unit_definition->unit.flags, _unit_simple_creature_bit) &&
@@ -11798,7 +11798,7 @@ void unit_postprocess_node_matrices(
 			weapon_ik_active = unit_animation_weapon_ik(animation);
 			if (weapon_ik_active)
 			{
-				long weapon_ik_point_index = 0;
+				int32_t weapon_ik_point_index = 0;
 				weapon_ik_points = &weapon_class->ik_points;
 				if (weapon_ik_points->count>0)
 				{
@@ -11835,7 +11835,7 @@ void unit_postprocess_node_matrices(
 }
 
 void unit_control(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_control_data const *control_data)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -11924,7 +11924,7 @@ void unit_control(
 }
 
 static boolean unit_vectors_are_valid(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -11939,7 +11939,7 @@ static boolean unit_vectors_are_valid(
 }
 
 static void unit_throw_grenade_release(
-	long unit_index,
+	int32_t unit_index,
 	boolean premature)
 {
 	real_vector3d initial_velocity;
@@ -11965,9 +11965,9 @@ static void unit_throw_grenade_release(
 		}
 		if (unit->unit.grenade_object_index!=NONE)
 		{
-			long grenade_index = unit->unit.grenade_object_index;
+			int32_t grenade_index = unit->unit.grenade_object_index;
 			
-			object_detach(grenade_index); HALO2({ extern void h3_gameplay_camo_ding(long, int); h3_gameplay_camo_ding(unit_index, 1); /* port: a Halo 3 player's grenade throw costs camouflage (h3_gameplay.c) */ })
+			object_detach(grenade_index); HALO2({ extern void h3_gameplay_camo_ding(int32_t, int); h3_gameplay_camo_ding(unit_index, 1); /* port: a Halo 3 player's grenade throw costs camouflage (h3_gameplay.c) */ })
 			
 			// Get new grenade origin from the actor
 			if (unit->unit.actor_index!=NONE)
@@ -12065,7 +12065,7 @@ static void unit_throw_grenade_release(
 }
 
 static void unit_seat_update(
-	long object_index)
+	int32_t object_index)
 {
 	real_vector3d *acceleration_scale;
 	real_vector3d new_velocity;
@@ -12133,7 +12133,7 @@ static void unit_seat_update(
 }
 
 static char const *unit_get_seat_label(
-	long object_index)
+	int32_t object_index)
 {
 	char const *result;
 
@@ -12155,11 +12155,11 @@ static char const *unit_get_seat_label(
 	return result;
 }
 
-static long unit_get_weapon(
+static int32_t unit_get_weapon(
 	struct unit_datum *unit,
 	short index)
 {
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (index!=NONE)
 	{
@@ -12171,8 +12171,8 @@ static long unit_get_weapon(
 }
 
 static void unit_drop_item(
-	long unit_index,
-	long item_index)
+	int32_t unit_index,
+	int32_t item_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct item_datum *item = item_get(item_index);
@@ -12240,11 +12240,11 @@ static void unit_drop_item(
 	}
 
 	return;
-} HALO2(void unit_drop_item_h2(long unit_index, long item_index) { /* port: the left weapon dropped (h2_dual_wield.c) */ unit_drop_item(unit_index, item_index); }) HALO2(boolean unit_set_or_test_seat_and_weapon_label_h2(long unit_index, char const *seat_label, char const *weapon_label, boolean change_flag) { /* port: dual wielding (h2_dual_wield.c) */ return unit_set_or_test_seat_and_weapon_label(unit_index, seat_label, weapon_label, change_flag); })
+} HALO2(void unit_drop_item_h2(int32_t unit_index, int32_t item_index) { /* port: the left weapon dropped (h2_dual_wield.c) */ unit_drop_item(unit_index, item_index); }) HALO2(boolean unit_set_or_test_seat_and_weapon_label_h2(int32_t unit_index, char const *seat_label, char const *weapon_label, boolean change_flag) { /* port: dual wielding (h2_dual_wield.c) */ return unit_set_or_test_seat_and_weapon_label(unit_index, seat_label, weapon_label, change_flag); })
 
 // TODO: Fix
 static void unit_cause_continuous_melee_damage(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
@@ -12339,7 +12339,7 @@ static void unit_cause_continuous_melee_damage(
 }
 
 static void unit_verify_vectors(
-	long unit_index,
+	int32_t unit_index,
 	char const *debugstring)
 {
 	char buffer[512];
@@ -12418,48 +12418,48 @@ static void unit_verify_vectors(
 		error(
 			_error_silent,
 			"  object: pos %08X %08X %08X, fwd %08X %08X %08X, up %08X %08X %08X",
-			*(long *)&unit->object.position.x,
-			*(long *)&unit->object.position.y,
-			*(long *)&unit->object.position.z,
-			*(long *)&unit->object.forward.i,
-			*(long *)&unit->object.forward.j,
-			*(long *)&unit->object.forward.k,
-			*(long *)&unit->object.up.i,
-			*(long *)&unit->object.up.j,
-			*(long *)&unit->object.up.k
+			*(int32_t *)&unit->object.position.x,
+			*(int32_t *)&unit->object.position.y,
+			*(int32_t *)&unit->object.position.z,
+			*(int32_t *)&unit->object.forward.i,
+			*(int32_t *)&unit->object.forward.j,
+			*(int32_t *)&unit->object.forward.k,
+			*(int32_t *)&unit->object.up.i,
+			*(int32_t *)&unit->object.up.j,
+			*(int32_t *)&unit->object.up.k
 		);
 		error(
 			_error_silent,
 			"  desired facing %08X %08X %08X, aiming %08X %08X %08X, looking %08X %08X %08X",
-			*(long *)&unit->unit.desired_facing_vector.i,
-			*(long *)&unit->unit.desired_facing_vector.j,
-			*(long *)&unit->unit.desired_facing_vector.k,
-			*(long *)&unit->unit.desired_aiming_vector.i,
-			*(long *)&unit->unit.desired_aiming_vector.j,
-			*(long *)&unit->unit.desired_aiming_vector.k,
-			*(long *)&unit->unit.desired_looking_vector.i,
-			*(long *)&unit->unit.desired_looking_vector.j,
-			*(long *)&unit->unit.desired_looking_vector.k
+			*(int32_t *)&unit->unit.desired_facing_vector.i,
+			*(int32_t *)&unit->unit.desired_facing_vector.j,
+			*(int32_t *)&unit->unit.desired_facing_vector.k,
+			*(int32_t *)&unit->unit.desired_aiming_vector.i,
+			*(int32_t *)&unit->unit.desired_aiming_vector.j,
+			*(int32_t *)&unit->unit.desired_aiming_vector.k,
+			*(int32_t *)&unit->unit.desired_looking_vector.i,
+			*(int32_t *)&unit->unit.desired_looking_vector.j,
+			*(int32_t *)&unit->unit.desired_looking_vector.k
 		);
 		error(
 			_error_silent,
 			"  aiming vector %08X %08X %08X velocity %08X %08X %08X",
-			*(long *)&unit->unit.aiming_vector.i,
-			*(long *)&unit->unit.aiming_vector.j,
-			*(long *)&unit->unit.aiming_vector.k,
-			*(long *)&unit->unit.aiming_velocity.i,
-			*(long *)&unit->unit.aiming_velocity.j,
-			*(long *)&unit->unit.aiming_velocity.k
+			*(int32_t *)&unit->unit.aiming_vector.i,
+			*(int32_t *)&unit->unit.aiming_vector.j,
+			*(int32_t *)&unit->unit.aiming_vector.k,
+			*(int32_t *)&unit->unit.aiming_velocity.i,
+			*(int32_t *)&unit->unit.aiming_velocity.j,
+			*(int32_t *)&unit->unit.aiming_velocity.k
 		);
 		error(
 			_error_silent,
 			"  looking vector %08X %08X %08X velocity %08X %08X %08X",
-			*(long *)&unit->unit.looking_vector.i,
-			*(long *)&unit->unit.looking_vector.j,
-			*(long *)&unit->unit.looking_vector.k,
-			*(long *)&unit->unit.looking_velocity.i,
-			*(long *)&unit->unit.looking_velocity.j,
-			*(long *)&unit->unit.looking_velocity.k
+			*(int32_t *)&unit->unit.looking_vector.i,
+			*(int32_t *)&unit->unit.looking_vector.j,
+			*(int32_t *)&unit->unit.looking_vector.k,
+			*(int32_t *)&unit->unit.looking_velocity.i,
+			*(int32_t *)&unit->unit.looking_velocity.j,
+			*(int32_t *)&unit->unit.looking_velocity.k
 		);
 
 		match_vassert(
@@ -12474,7 +12474,7 @@ static void unit_verify_vectors(
 }
 
 static void unit_running_blind(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *run_vector)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -12562,7 +12562,7 @@ static void unit_running_blind(
 }
 
 boolean unit_unsuspecting(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *point)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
@@ -12599,13 +12599,13 @@ boolean unit_unsuspecting(
 }
 
 static boolean unit_integrated_night_vision_is_active(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean active = FALSE;
 
 	if (unit_get(unit_index)->unit.current_zoom_level!=NONE)
 	{
-		long current_weapon_index = unit_get_current_weapon_index(unit_index);
+		int32_t current_weapon_index = unit_get_current_weapon_index(unit_index);
 
 		if (current_weapon_index!=NONE)
 		{
@@ -12628,12 +12628,12 @@ static boolean unit_integrated_night_vision_is_active(
 unit carries the host's weapons, the same objects, moved in and out as the
 host's unit had them (the host has applied the game's rules) */
 
-void unit_network_forget_weapon(long unit_index, short slot);
+void unit_network_forget_weapon(int32_t unit_index, short slot);
 
 /* the weapon into the slot, as unit_add_weapon_to_inventory puts one in */
 void unit_network_add_weapon(
-	long unit_index,
-	long weapon_index,
+	int32_t unit_index,
+	int32_t weapon_index,
 	short slot)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -12652,11 +12652,11 @@ void unit_network_add_weapon(
 /* the slot's weapon out onto the ground, as unit_drop_current_weapon drops
 one (where the host has it the objects' states say) */
 void unit_network_drop_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short slot)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long weapon_index = unit->unit.weapon_object_indices[slot];
+	int32_t weapon_index = unit->unit.weapon_object_indices[slot];
 
 	if (weapon_index == NONE)
 		return;
@@ -12668,7 +12668,7 @@ void unit_network_drop_weapon(
 
 /* the slot emptied, its weapon about to be deleted */
 void unit_network_forget_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short slot)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -12687,7 +12687,7 @@ so that no unit holds a weapon that is out in the world (its next drop
 reconnected it to the map twice, which halted debug builds). FALSE when
 no unit holds it */
 boolean unit_release_item(
-	long item_index)
+	int32_t item_index)
 {
 	struct object_iterator iterator;
 	struct unit_datum *unit;
@@ -12728,7 +12728,7 @@ centre, so a unit looking down at a taller attacker in front of it was
 taken from behind once the bipeds' centres were Halo 2's, the pelvis: 06a
 hall_c's Flood killed the deathless harness player through its cheat) */
 boolean unit_unsuspecting_h2(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d const *direction)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
@@ -12748,11 +12748,11 @@ boolean unit_unsuspecting_h2(
 }
 
 /* port: the unit riding a vehicle's seat, NONE for none */
-long unit_seat_occupant(
-	long vehicle_index,
+int32_t unit_seat_occupant(
+	int32_t vehicle_index,
 	short seat_index)
 {
-	long child_index = object_get(vehicle_index)->object.first_child_object_index;
+	int32_t child_index = object_get(vehicle_index)->object.first_child_object_index;
 
 	while (child_index != NONE)
 	{
@@ -12769,7 +12769,7 @@ long unit_seat_occupant(
 /* port: (Halo 2's boarding, a made Halo 2 level's vehicles: h2_vehicles.c)
 the seat a vehicle's boarding seat boards, NONE if it is no boarding seat */
 short unit_seat_boarding_target(
-	long vehicle_index,
+	int32_t vehicle_index,
 	short seat_index)
 {
 	struct unit_definition *definition = unit_definition_get(object_get(vehicle_index)->definition_index);
@@ -12778,7 +12778,7 @@ short unit_seat_boarding_target(
 	if (seat_index >= 0 && seat_index < definition->unit.seats.count)
 	{
 		struct unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat);
-		unsigned long word = (unsigned long)seat->unused[0];
+		uint32_t word = (uint32_t)seat->unused[0];
 
 		if (((word & 0xFFFFFF00UL) == UNIT_SEAT_BOARDING_MAGIC || (word & 0xFFFFFF00UL) == UNIT_SEAT_BEATING_MAGIC) &&
 			(short)(word & 0xFF) < definition->unit.seats.count && (short)(word & 0xFF) != seat_index)
@@ -12798,7 +12798,7 @@ seat or weapon class for it - a Halo 3 Hunter's graph has no class of the
 weapon it is given - keeps its state instead of halting on the -1 index
 (HALO_H3_ANIMATION_GUARD=0: as before) */
 boolean unit_animation_state_halo3_unset(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean h3_level_direct_loaded(void);
 	static int guard = -1;
@@ -12835,7 +12835,7 @@ Without its seat's airborne_dead such a unit dies as on the ground - its
 kill animation from the graph's deaths. HALO_H3_DEATH_AIRBORNE_ANY=1: as
 before */
 boolean unit_halo3_dying_airborne_animated(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean h3_level_direct_loaded(void);
 	static int any = -1;
@@ -12891,7 +12891,7 @@ real unit_seat_entry_radius_h2(
 {
 	real entry_radius = 1.f;
 
-	if ((unsigned long)seat->unused[2] == UNIT_SEAT_H2_FLAGS_MAGIC)
+	if ((uint32_t)seat->unused[2] == UNIT_SEAT_H2_FLAGS_MAGIC)
 	{
 		real h2_radius;
 
@@ -12910,7 +12910,7 @@ static boolean unit_entering_ignores_enemies = FALSE;
 what it is for - and a boarder moves into the seat it boarded beside the
 vehicle's other riders */
 boolean unit_boarding_seat_beside_enemies(
-	long target_unit_index,
+	int32_t target_unit_index,
 	short seat_index)
 {
 	return h2_boarding_rules() && (unit_entering_ignores_enemies || unit_seat_boarding_target(target_unit_index, seat_index) != NONE);
@@ -12919,19 +12919,19 @@ boolean unit_boarding_seat_beside_enemies(
 /* port: (a made Halo 2 level's tank) whether a boarding seat is one on its
 hull, whose boarder beats on the hatch (UNIT_SEAT_BEATING_MAGIC) */
 boolean unit_seat_boarding_beats(
-	long vehicle_index,
+	int32_t vehicle_index,
 	short seat_index)
 {
 	struct unit_definition *definition = unit_definition_get(object_get(vehicle_index)->definition_index);
 
 	return seat_index >= 0 && seat_index < definition->unit.seats.count &&
-		((unsigned long)TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat)->unused[0] & 0xFFFFFF00UL) ==
+		((uint32_t)TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat)->unused[0] & 0xFFFFFF00UL) ==
 		UNIT_SEAT_BEATING_MAGIC;
 }
 
 /* port: the boarding seat that boards a vehicle's seat, NONE for none */
 short unit_seat_boarding_seat(
-	long vehicle_index,
+	int32_t vehicle_index,
 	short seat_index)
 {
 	struct unit_definition *definition = unit_definition_get(object_get(vehicle_index)->definition_index);
@@ -12950,8 +12950,8 @@ short unit_seat_boarding_seat(
 entrance is nearest the unit (Halo 2's Ghost: from behind, ghost_b_b, or
 from the side, ghost_b_l), NONE for none */
 short unit_seat_boarding_seat_nearest(
-	long unit_index,
-	long vehicle_index,
+	int32_t unit_index,
+	int32_t vehicle_index,
 	short seat_index)
 {
 	struct unit_definition *definition = unit_definition_get(object_get(vehicle_index)->definition_index);
@@ -12983,8 +12983,8 @@ short unit_seat_boarding_seat_nearest(
 }
 
 boolean unit_enter_seat_ignoring_enemies(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index)
 {
 	boolean entered;
@@ -13006,8 +13006,8 @@ board animation is shorter) */
 #define UNIT_BOARDING_MAXIMUM_TICKS 90
 
 boolean unit_boarding_allowed(
-	long unit_index,
-	long occupant_index)
+	int32_t unit_index,
+	int32_t occupant_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_datum *occupant;
@@ -13036,7 +13036,7 @@ boolean unit_boarding_allowed(
 		{
 			struct unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&vehicle_definition->unit.seats, boarding_seat_index, struct unit_seat);
 
-			if ((unsigned long)seat->unused2[1] == UNIT_SEAT_BOARDING_SPEED_MAGIC)
+			if ((uint32_t)seat->unused2[1] == UNIT_SEAT_BOARDING_SPEED_MAGIC)
 			{
 				real maximum;
 				real_vector3d relative;
@@ -13055,8 +13055,8 @@ boolean unit_boarding_allowed(
 /* (each boarder's start: the absolute object index's, with the unit) */
 static struct
 {
-	long unit_index;
-	long since;
+	int32_t unit_index;
+	int32_t since;
 	boolean struck;     /* (the rider thrown out already) */
 } unit_boarders[MAXIMUM_OBJECTS_PER_MAP];
 
@@ -13069,8 +13069,8 @@ network_objects_set_seat) */
 void player_control_set_facing(short local_player_index, real_vector3d const *facing_direction);
 
 void unit_boarding_face_vehicle(
-	long unit_index,
-	long vehicle_index)
+	int32_t unit_index,
+	int32_t vehicle_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct object_datum *vehicle = object_get(vehicle_index);
@@ -13092,9 +13092,9 @@ then out of it: unit_boarding_victims_update) */
 enum { UNIT_BOARDING_MAXIMUM_VICTIMS = 16 };
 static struct
 {
-	long unit_index;
-	long vehicle_index;
-	long out_tick;
+	int32_t unit_index;
+	int32_t vehicle_index;
+	int32_t out_tick;
 	short animation_index;  /* (its ejection, in its graph) */
 } unit_boarding_victims[UNIT_BOARDING_MAXIMUM_VICTIMS];
 
@@ -13102,7 +13102,7 @@ static struct
 frame - its root node's way from the frame before -, turned from the rider's axes to the world's, as a seat's exit
 animation's (unit_update's exiting seat); FALSE: none */
 static boolean unit_boarding_ejection_motion(
-	long unit_index,
+	int32_t unit_index,
 	short animation_index,
 	real_vector3d *motion)
 {
@@ -13133,8 +13133,8 @@ level), pushed a little away from the vehicle's side and up, as before: it
 lands on its feet beside the vehicle (no push on the vehicle: the rider
 leaves it, as any exit does) */
 static void unit_boarding_victim_out(
-	long occupant_index,
-	long vehicle_index,
+	int32_t occupant_index,
+	int32_t vehicle_index,
 	short animation_index)
 {
 	struct unit_datum *occupant;
@@ -13152,8 +13152,8 @@ static void unit_boarding_victim_out(
 		occupant->object.translational_velocity.i = vehicle->object.translational_velocity.i + motion.i;
 		occupant->object.translational_velocity.j = vehicle->object.translational_velocity.j + motion.j;
 		occupant->object.translational_velocity.k = vehicle->object.translational_velocity.k + motion.k;
-		platform_log("boarding: unit %08lx out of %08lx, its ejection's motion %.3f %.3f %.3f a tick", (unsigned long)occupant_index,
-			(unsigned long)vehicle_index, motion.i, motion.j, motion.k);
+		platform_log("boarding: unit %08x out of %08x, its ejection's motion %.3f %.3f %.3f a tick", (uint32_t)occupant_index,
+			(uint32_t)vehicle_index, motion.i, motion.j, motion.k);
 		return;
 	}
 	vector_from_points3d(&vehicle->object.position, &occupant->object.position, &away);
@@ -13163,22 +13163,22 @@ static void unit_boarding_victim_out(
 	occupant->object.translational_velocity.i = vehicle->object.translational_velocity.i + away.i * 0.04f;
 	occupant->object.translational_velocity.j = vehicle->object.translational_velocity.j + away.j * 0.04f;
 	occupant->object.translational_velocity.k = vehicle->object.translational_velocity.k + 0.02f;
-	platform_log("boarding: unit %08lx out of %08lx", (unsigned long)occupant_index, (unsigned long)vehicle_index);
+	platform_log("boarding: unit %08x out of %08x", (uint32_t)occupant_index, (uint32_t)vehicle_index);
 }
 
 /* port: the rider of a seat thrown out by a boarder: Halo 2's ejection of its
 seat (in the seat's user0: h2_animation.c) played where it sits, then out
 (unit_boarding_victims_update); without one, out at once */
 static void unit_boarding_eject(
-	long occupant_index,
-	long vehicle_index,
+	int32_t occupant_index,
+	int32_t vehicle_index,
 	char const *seat_label)
 {
 	struct unit_datum *occupant = unit_get(occupant_index);
-	long graph_index = unit_definition_get(occupant->definition_index)->object.animation_graph.index;
+	int32_t graph_index = unit_definition_get(occupant->definition_index)->object.animation_graph.index;
 	char ejection[TAG_STRING_LENGTH + 1];
 	short frames = 0, ejection_index = NONE;
-	long k;
+	int32_t k;
 
 	ejection[0] = 0;
 	if (graph_index != NONE)
@@ -13213,7 +13213,7 @@ static void unit_boarding_eject(
 	for (k = 0; k < UNIT_BOARDING_MAXIMUM_VICTIMS && unit_boarding_victims[k].unit_index != NONE &&
 		unit_boarding_victims[k].unit_index != occupant_index && unit_boarding_victims[k].unit_index != 0; k++)
 		;
-	if (ejection[0] && k < UNIT_BOARDING_MAXIMUM_VICTIMS && __extension__ ({ extern boolean h2_board_net_start_animation(long unit_index, long graph_index, char const *name); h2_board_net_start_animation(occupant_index, graph_index, ejection); }))
+	if (ejection[0] && k < UNIT_BOARDING_MAXIMUM_VICTIMS && __extension__ ({ extern boolean h2_board_net_start_animation(int32_t unit_index, int32_t graph_index, char const *name); h2_board_net_start_animation(occupant_index, graph_index, ejection); }))
 	{
 		unit_boarding_victims[k].unit_index = occupant_index;
 		unit_boarding_victims[k].vehicle_index = vehicle_index;
@@ -13222,19 +13222,19 @@ static void unit_boarding_eject(
 	}
 	else
 		unit_boarding_victim_out(occupant_index, vehicle_index, NONE);
-	platform_log("boarding: unit %08lx thrown out of '%s' of %08lx%s%s", (unsigned long)occupant_index, seat_label,
-		(unsigned long)vehicle_index, ejection[0] ? ", playing " : "", ejection);
+	platform_log("boarding: unit %08x thrown out of '%s' of %08x%s%s", (uint32_t)occupant_index, seat_label,
+		(uint32_t)vehicle_index, ejection[0] ? ", playing " : "", ejection);
 }
 
 /* port: the riders whose ejection has played: out of their seats */
 static void unit_boarding_victims_update(
 	void)
 {
-	long k, now = game_time_get();
+	int32_t k, now = game_time_get();
 
 	for (k = 0; k < UNIT_BOARDING_MAXIMUM_VICTIMS; k++)
 	{
-		long unit_index = unit_boarding_victims[k].unit_index;
+		int32_t unit_index = unit_boarding_victims[k].unit_index;
 		struct unit_datum *unit;
 
 		if (unit_index == NONE || unit_index == 0)
@@ -13264,7 +13264,7 @@ void units_boarding_update(
 {
 	struct object_iterator iterator;
 	struct unit_datum *unit;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (network_game_distributed_client())
 		{ extern void h2_board_net_client_tick(void); h2_board_net_client_tick(); return; }
@@ -13272,13 +13272,13 @@ void units_boarding_update(
 	object_iterator_new(&iterator, _object_mask_biped, 0);
 	while ((unit = (struct unit_datum *)object_iterator_next(&iterator)) != NULL)
 	{
-		long unit_index = iterator.index;
-		long vehicle_index = unit->object.parent_object_index;
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index) % MAXIMUM_OBJECTS_PER_MAP;
+		int32_t unit_index = iterator.index;
+		int32_t vehicle_index = unit->object.parent_object_index;
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index) % MAXIMUM_OBJECTS_PER_MAP;
 		short target;
 		boolean struck = FALSE;
-		extern long h3_spec_boarding_strike_ticks(long vehicle_index);
-		long h3_strike_ticks = vehicle_index != NONE ? h3_spec_boarding_strike_ticks(vehicle_index) : 0;
+		extern int32_t h3_spec_boarding_strike_ticks(int32_t vehicle_index);
+		int32_t h3_strike_ticks = vehicle_index != NONE ? h3_spec_boarding_strike_ticks(vehicle_index) : 0;
 
 		if (vehicle_index == NONE || unit->unit.parent_seat_index == NONE ||
 			(target = unit_seat_boarding_target(vehicle_index, unit->unit.parent_seat_index)) == NONE)
@@ -13289,7 +13289,7 @@ void units_boarding_update(
 		h2_vehicle_damage.c) */
 		if (unit_seat_boarding_beats(vehicle_index, unit->unit.parent_seat_index))
 		{
-			extern void h2_vehicle_hull_boarder(long unit_index, long vehicle_index, short seat_index, short target_seat_index);
+			extern void h2_vehicle_hull_boarder(int32_t unit_index, int32_t vehicle_index, short seat_index, short target_seat_index);
 
 			if (unit->unit.animation.state != _unit_state_entering_seat)
 				h2_vehicle_hull_boarder(unit_index, vehicle_index, unit->unit.parent_seat_index, target);
@@ -13319,7 +13319,7 @@ void units_boarding_update(
 			if (animation && !unit_boarders[absolute].struck && (h3_strike_ticks > 0 ? now - unit_boarders[absolute].since >= h3_strike_ticks :
 				animation->private_key_frame_index > 0 && unit->object.animation.state.frame_index >= animation->private_key_frame_index))
 			{
-				long occupant_index = unit_seat_occupant(vehicle_index, target);
+				int32_t occupant_index = unit_seat_occupant(vehicle_index, target);
 
 				unit_boarders[absolute].struck = TRUE;
 				if (occupant_index != NONE &&
@@ -13331,7 +13331,7 @@ void units_boarding_update(
 
 					csstrncpy(seat_label, seat->label, TAG_STRING_LENGTH);
 					seat_label[TAG_STRING_LENGTH] = 0;
-					{ extern void h3_spec_boarding_hit(long boarder_index, long occupant_index); h3_spec_boarding_hit(unit_index, occupant_index); /* (Halo 3's boarding hit on the one thrown out: h3_spec_vehicles.c) */ }
+					{ extern void h3_spec_boarding_hit(int32_t boarder_index, int32_t occupant_index); h3_spec_boarding_hit(unit_index, occupant_index); /* (Halo 3's boarding hit on the one thrown out: h3_spec_vehicles.c) */ }
 					unit_boarding_eject(occupant_index, vehicle_index, seat_label);
 				}
 			}
@@ -13344,7 +13344,7 @@ void units_boarding_update(
 		{
 			struct unit_definition *definition = unit_definition_get(object_get(vehicle_index)->definition_index);
 			struct unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, target, struct unit_seat);
-			long occupant_index = unit_seat_occupant(vehicle_index, target);
+			int32_t occupant_index = unit_seat_occupant(vehicle_index, target);
 			char seat_label[TAG_STRING_LENGTH + 1];
 
 			csstrncpy(seat_label, seat->label, TAG_STRING_LENGTH);
@@ -13354,15 +13354,15 @@ void units_boarding_update(
 				!game_team_is_enemy(unit->object.owner_team_index, object_get(occupant_index)->object.owner_team_index))
 			{
 				unit_exit_seat_end(unit_index);
-				platform_log("boarding: unit %08lx gives up '%s' of %08lx (an ally took it)", (unsigned long)unit_index, seat_label,
-					(unsigned long)vehicle_index);
+				platform_log("boarding: unit %08x gives up '%s' of %08x (an ally took it)", (uint32_t)unit_index, seat_label,
+					(uint32_t)vehicle_index);
 				continue;
 			}
 			/* (no key frame struck: the rider thrown out now) */
 			if (occupant_index != NONE && !unit_boarders[absolute].struck)
 			{
 				unit_boarders[absolute].struck = TRUE;
-				{ extern void h3_spec_boarding_hit(long boarder_index, long occupant_index); h3_spec_boarding_hit(unit_index, occupant_index); }
+				{ extern void h3_spec_boarding_hit(int32_t boarder_index, int32_t occupant_index); h3_spec_boarding_hit(unit_index, occupant_index); }
 				unit_boarding_eject(occupant_index, vehicle_index, seat_label);
 				occupant_index = unit_seat_occupant(vehicle_index, target);
 			}
@@ -13370,7 +13370,7 @@ void units_boarding_update(
 			seat, a little) */
 			if (occupant_index != NONE && now - unit_boarders[absolute].since < UNIT_BOARDING_MAXIMUM_TICKS + 30)
 			{
-				long k;
+				int32_t k;
 				boolean ejecting = FALSE;
 
 				for (k = 0; k < UNIT_BOARDING_MAXIMUM_VICTIMS; k++)
@@ -13386,11 +13386,11 @@ void units_boarding_update(
 			unit_exit_seat_end(unit_index);
 			{
 				/* (Halo 3's Warthog: the hijacker drops off beside it and has to get in himself: h3_spec_vehicles.c) */
-				extern boolean h3_spec_boarding_enters_seat(long vehicle_index);
+				extern boolean h3_spec_boarding_enters_seat(int32_t vehicle_index);
 
 				if (!h3_spec_boarding_enters_seat(vehicle_index))
 				{
-					platform_log("boarding: unit %08lx drops off beside '%s' of %08lx", (unsigned long)unit_index, seat_label, (unsigned long)vehicle_index);
+					platform_log("boarding: unit %08x drops off beside '%s' of %08x", (uint32_t)unit_index, seat_label, (uint32_t)vehicle_index);
 					continue;
 				}
 			}
@@ -13399,7 +13399,7 @@ void units_boarding_update(
 				unit_boarding_face_vehicle(unit_index, vehicle_index);
 				/* (the seat's enter played from there: Halo 2's board ends
 				with the boarder standing at the seat's door) */
-				platform_log("boarding: unit %08lx boards '%s' of %08lx", (unsigned long)unit_index, seat_label, (unsigned long)vehicle_index);
+				platform_log("boarding: unit %08x boards '%s' of %08x", (uint32_t)unit_index, seat_label, (uint32_t)vehicle_index);
 			}
 		}
 	}
@@ -13411,8 +13411,8 @@ void units_boarding_update(
 weapon's, or on an OpenSauce map a seated unit's seat's (OpenSauce's seat
 damage: port/linux/game/opensauce_units.c) */
 static boolean unit_weapon_prevents_grenade_throwing(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	short seat_prevents = opensauce_units_seat_prevents_grenade(unit_index, weapon_index);
 
@@ -13424,22 +13424,22 @@ static boolean unit_weapon_prevents_grenade_throwing(
 /* port: for OpenSauce's unit extensions (port/linux/game/opensauce_units.c),
 the animation functions of this file it needs */
 boolean unit_animation_state_interruptable_external(
-	long unit_index,
+	int32_t unit_index,
 	short desired_state)
 {
 	return unit_animation_state_interruptable(&unit_get(unit_index)->unit.animation, desired_state);
 }
 
 boolean unit_animation_set_state_external(
-	long unit_index,
+	int32_t unit_index,
 	short new_state)
 {
 	return unit_animation_set_state(unit_index, new_state);
 }
 
 void unit_set_animation_external(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index)
 {
 	unit_set_animation(unit_index, animation_graph_index, animation_index);

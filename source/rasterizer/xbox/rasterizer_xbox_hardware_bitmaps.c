@@ -369,7 +369,7 @@ static void rasterizer_bitmap_3d_changed(
 	short depth;
 	short mipmap_index;
 	short slice_index;
-	long slice_size;
+	int32_t slice_size;
 	byte *source;
 	byte *destination;
 	boolean success = TRUE;

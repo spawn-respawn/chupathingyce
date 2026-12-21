@@ -7,6 +7,7 @@ Spectating in network co-op, and the cutscene skip vote's line
 
 #ifndef __COOP_SPECTATE_H
 #define __COOP_SPECTATE_H
+#include <stdint.h>
 
 struct dead_camera;
 
@@ -20,7 +21,7 @@ boolean coop_spectating(
 
 /* the unit a dead local player watches (A switches teammate), or NONE if
 the player is alive or nobody else is */
-long coop_spectate_unit(
+int32_t coop_spectate_unit(
 	short local_player_index);
 
 /* TRUE if the teammate this local player is spectating (while dead or not

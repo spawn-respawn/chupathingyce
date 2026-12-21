@@ -4,6 +4,7 @@ MAIN.H
 
 #ifndef __MAIN_H
 #define __MAIN_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -149,8 +150,8 @@ void main_run_demos(
 	void);
 
 void compute_window_bounds(
-	long player_index,
-	long num_players,
+	int32_t player_index,
+	int32_t num_players,
 	rectangle2d *pixel_bounds,
 	rectangle2d *safe_frame_bounds);
 
@@ -226,7 +227,7 @@ void main_crash(
 	char const *str);
 
 void main_vertical_blank_interrupt_handler(
-	unsigned long);
+	uint32_t);
 
 void main_loop(void);
 

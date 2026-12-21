@@ -48,7 +48,7 @@ void editor_camera_set_position_and_roll(
 	real_point3d const *point,
 	real_euler_angles3d const *angles);
 void editor_camera_set_unit_focus(
-	long unit_index);
+	int32_t unit_index);
 void editor_camera_bump_speed(
 	void);
 boolean editor_camera_use_roll(
@@ -56,10 +56,10 @@ boolean editor_camera_use_roll(
 void editor_camera_set_mode(
 	short mode);
 
-long editor_camera_get_speed(
+int32_t editor_camera_get_speed(
 	void);
 
-long editor_camera_get_unit_focus(
+int32_t editor_camera_get_unit_focus(
 	void);
 
 short editor_camera_get_mode(

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __SHADERS_H
 #define __SHADERS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -70,7 +71,7 @@ void shader_environment_texture_animation_evaluate(
 	real *u_offset,
 	real *v_offset);
 void numeric_countdown_timer_set(
-	long milliseconds,
+	int32_t milliseconds,
 	boolean auto_start);
 short numeric_countdown_timer_get(
 	short digit_index);

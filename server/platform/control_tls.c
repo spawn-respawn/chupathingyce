@@ -688,7 +688,7 @@ int control_tls_handshake(struct control_tls_connection *connection)
 	return result ? result_of(connection, result) : CONTROL_TLS_DONE;
 }
 
-long control_tls_read(struct control_tls_connection *connection, void *buffer, size_t size)
+int32_t control_tls_read(struct control_tls_connection *connection, void *buffer, size_t size)
 {
 	int result;
 
@@ -708,7 +708,7 @@ long control_tls_read(struct control_tls_connection *connection, void *buffer, s
 	}
 }
 
-long control_tls_write(struct control_tls_connection *connection, const void *data, size_t size)
+int32_t control_tls_write(struct control_tls_connection *connection, const void *data, size_t size)
 {
 	int result = mbedtls_ssl_write(&connection->ssl, data, size);
 

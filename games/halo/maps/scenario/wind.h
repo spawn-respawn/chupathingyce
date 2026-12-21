@@ -25,12 +25,12 @@ void scenario_get_wind(
 	struct location const *location,
 	real_point3d const *position,
 	real_vector3d *wind_vector,
-	long flags);
+	int32_t flags);
 void scenario_get_water_current(
 	struct location const *location,
 	real_point3d const *position,
 	real_vector3d *wind_vector,
-	long flags);
+	int32_t flags);
 
 /* ---------- globals */
 

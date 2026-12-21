@@ -85,7 +85,7 @@ symbols in this file:
 void data_encode_new(
 	struct data_encoding_state *state,
 	void *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\data_encoding.c", 25, buffer);
 	match_assert("c:\\halo\\SOURCE\\memory\\data_encoding.c", 26, buffer_size>=0);
@@ -101,9 +101,9 @@ boolean data_encode_memory(
 	struct data_encoding_state *state,
 	void const *source,
 	short element_count,
-	long element_size)
+	int32_t element_size)
 {
-	long memory_size;
+	int32_t memory_size;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\memory\\data_encoding.c",
@@ -157,8 +157,8 @@ boolean data_encode_memory(
 
 boolean data_encode_integer(
 	struct data_encoding_state *state,
-	long value,
-	long maximum_value)
+	int32_t value,
+	int32_t maximum_value)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\data_encoding.c", 84, maximum_value>0);
 
@@ -190,7 +190,7 @@ boolean data_encode_integer(
 	}
 	else
 	{
-		long long_value;
+		int32_t long_value;
 
 		long_value = value;
 		data_encode_memory(state, &long_value, 1, -sizeof(long_value));
@@ -233,9 +233,9 @@ boolean data_encode_structures(
 
 boolean data_encode_array(
 	struct data_encoding_state *state,
-	long element_size,
+	int32_t element_size,
 	void const *source_array,
-	long element_count,
+	int32_t element_count,
 	struct byte_swap_definition *bs_definition)
 {
 	match_assert(
@@ -292,7 +292,7 @@ boolean data_encode_array(
 	}
 	case -4:
 	{
-		long long_count;
+		int32_t long_count;
 
 		long_count = element_count;
 		data_encode_memory(state, &long_count, 1, -sizeof(long_count));
@@ -347,7 +347,7 @@ boolean data_encode_string(
 void data_decode_new(
 	struct data_encoding_state *state,
 	void const *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\data_encoding.c", 204, buffer);
 	match_assert("c:\\halo\\SOURCE\\memory\\data_encoding.c", 205, buffer_size>=0);
@@ -392,10 +392,10 @@ void *data_decode_structures(
 void *data_decode_memory(
 	struct data_encoding_state *state,
 	short count,
-	long element_size)
+	int32_t element_size)
 {
 	void *memory = NULL;
-	long memory_size;
+	int32_t memory_size;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\memory\\data_encoding.c",
@@ -460,10 +460,10 @@ short data_decode_short(
 	return (value = data_decode_memory(state, 1, -sizeof(*value))) ? *value : 0;
 }
 
-long data_decode_long(
+int32_t data_decode_long(
 	struct data_encoding_state *state)
 {
-	long *value;
+	int32_t *value;
 
 	return (value = data_decode_memory(state, 1, -sizeof(*value))) ? *value : 0;
 }
@@ -476,9 +476,9 @@ __int64 data_decode_int64(
 	return (value = data_decode_memory(state, 1, -sizeof(*value))) ? *value : 0;
 }
 
-long data_decode_integer(
+int32_t data_decode_integer(
 	struct data_encoding_state *state,
-	long maximum_value)
+	int32_t maximum_value)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\data_encoding.c", 321, maximum_value>0);
 
@@ -492,12 +492,12 @@ long data_decode_integer(
 
 void *data_decode_array(
 	struct data_encoding_state *state,
-	long element_size,
-	long *element_count_reference,
-	long maximum_element_count,
+	int32_t element_size,
+	int32_t *element_count_reference,
+	int32_t maximum_element_count,
 	struct byte_swap_definition *bs_definition)
 {
-	long element_count;
+	int32_t element_count;
 	void *array = NULL;
 
 	match_assert(
@@ -526,7 +526,7 @@ void *data_decode_array(
 		element_count = data_decode_long(state);
 		break;
 	case -8:
-		element_count = (long)data_decode_int64(state);
+		element_count = (int32_t)data_decode_int64(state);
 		break;
 	default:
 		display_assert(NULL, "c:\\halo\\SOURCE\\memory\\data_encoding.c", 370, TRUE);

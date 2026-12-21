@@ -220,7 +220,7 @@ typedef char rasterizer_profile_frame_state_last_callback_index_offset_assert[
 
 struct rasterizer_profile_state
 {
-	long profile_flags;
+	int32_t profile_flags;
 	/* Set by the D3D callback and drained by the CPU frame-begin path. */
 	volatile short callback_errors;
 	byte reserved06[6];
@@ -239,9 +239,9 @@ static void profile_assert(
 	short profile,
 	const char *message);
 static void callback_function(
-	unsigned long context);
+	uint32_t context);
 static void frame_callback_function(
-	unsigned long context);
+	uint32_t context);
 
 /* ---------- globals */
 
@@ -301,8 +301,8 @@ static short rasterizer_profile_error_count = 0;
 boolean rasterizer_profile_initialize(
 	void)
 {
-	long profile_count;
-	long profile_index;
+	int32_t profile_count;
+	int32_t profile_index;
 
 	profile_count = NUMBER_OF_RASTERIZER_PROFILES;
 	profile_index = 0;
@@ -527,10 +527,10 @@ real rasterizer_profile_query(
 	return result;
 }
 
-long rasterizer_profile_query_pushbuffer(
+int32_t rasterizer_profile_query_pushbuffer(
 	short profile)
 {
-	long result = 0;
+	int32_t result = 0;
 
 	if (rasterizer_profile_enabled())
 	{
@@ -556,7 +556,7 @@ long rasterizer_profile_query_pushbuffer(
 
 		if (TEST_FLAG(rasterizer_profile_state.profile_flags, profile))
 		{
-			result = (long)MIN(rasterizer_profile_elapsed_state.pushbuffer_elapsed_times[profile], LONG_MAX);
+			result = (int32_t)MIN(rasterizer_profile_elapsed_state.pushbuffer_elapsed_times[profile], LONG_MAX);
 		}
 		else
 		{
@@ -577,7 +577,7 @@ void rasterizer_profile_frame_end(
 			455,
 			global_d3d_device);
 
-		rasterizer_profile_frame_state.total = (long)MIN(-rasterizer_profile_frame_state.overhead, LONG_MAX);
+		rasterizer_profile_frame_state.total = (int32_t)MIN(-rasterizer_profile_frame_state.overhead, LONG_MAX);
 
 		D3DDevice_InsertCallback(D3DCALLBACK_WRITE, frame_callback_function, rasterizer_profile_frame_state.callback_index*2+1);
 
@@ -645,7 +645,7 @@ static void profile_assert(
 }
 
 static void callback_function(
-	unsigned long context)
+	uint32_t context)
 {
 	LARGE_INTEGER counter;
 	boolean begin = TEST_FLAG(context, _rasterizer_profile_callback_begin_bit);
@@ -686,7 +686,7 @@ static void callback_function(
 }
 
 static void frame_callback_function(
-	unsigned long context)
+	uint32_t context)
 {
 	LARGE_INTEGER counter;
 	short callback_index = (short)(context>>1);

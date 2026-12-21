@@ -236,7 +236,7 @@ struct firing_position_pre_evaluator
 {
 	short evaluation_mode_mask;
 	void (*evaluation_function)(
-		long actor_index,
+		int32_t actor_index,
 		struct firing_position_evaluation_context *evaluation_context,
 		short firing_position_count,
 		struct firing_position *firing_positions);
@@ -245,8 +245,8 @@ struct firing_position_pre_evaluator
 struct firing_position_post_evaluator
 {
 	short evaluation_mode_mask;
-	long (*evaluation_function)(
-		long actor_index,
+	int32_t (*evaluation_function)(
+		int32_t actor_index,
 		struct firing_position_evaluation_context *evaluation_context,
 		struct firing_position *firing_position);
 };
@@ -323,79 +323,79 @@ static boolean firing_position_reject(
 	struct firing_position *firing_position);
 
 static void pre_evaluator_global(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions);
 static void pre_evaluator_attack(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions);
 
 static void pre_evaluator_combatmove(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions);
 static void pre_evaluator_guard(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions);
 static void pre_evaluator_panic(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions);
 static void pre_evaluator_pursuit(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions);
 
-static long post_evaluator_global(
-	long actor_index,
+static int32_t post_evaluator_global(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
-static long post_evaluator_attack(
-	long actor_index,
+static int32_t post_evaluator_attack(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
-static long post_evaluator_uncover(
-	long actor_index,
+static int32_t post_evaluator_uncover(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
-static long post_evaluator_hide(
-	long actor_index,
+static int32_t post_evaluator_hide(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
-static long post_evaluator_pursuit(
-	long actor_index,
+static int32_t post_evaluator_pursuit(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
 
 static void firing_position_pre_evaluate(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions);
 static boolean firing_position_post_evaluate(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
 static boolean firing_positions_get_post_evaluation_bound(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context);
 static boolean firing_position_compare(
-	long index1,
-	long index2);
+	int32_t index1,
+	int32_t index2);
 static void firing_position_compute_line_of_sight(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
 static boolean firing_position_forced_evaluation(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position);
 
@@ -454,7 +454,7 @@ static boolean firing_position_reject(
 }
 
 static void pre_evaluator_guard(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions)
@@ -489,7 +489,7 @@ static void pre_evaluator_guard(
 }
 
 static void pre_evaluator_combatmove(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions)
@@ -593,8 +593,8 @@ static void pre_evaluator_combatmove(
 	return;
 }
 
-static long post_evaluator_global(
-	long actor_index,
+static int32_t post_evaluator_global(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
@@ -640,16 +640,16 @@ static long post_evaluator_global(
 	return firing_position->valid;
 }
 
-static long post_evaluator_pursuit(
-	long actor_index,
+static int32_t post_evaluator_pursuit(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
 	struct actor_datum *actor= actor_get(actor_index);
-	long current_time= game_time_get();
-	long last_examined_time= NONE;
+	int32_t current_time= game_time_get();
+	int32_t last_examined_time= NONE;
 	short examining_actor_count= 0;
-	long result= FALSE;
+	int32_t result= FALSE;
 
 	if (firing_position)
 	{
@@ -719,8 +719,8 @@ static long post_evaluator_pursuit(
 	return result;
 }
 
-static long post_evaluator_hide(
-	long actor_index,
+static int32_t post_evaluator_hide(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
@@ -779,8 +779,8 @@ static long post_evaluator_hide(
 	return firing_position->valid;
 }
 
-static long post_evaluator_uncover(
-	long actor_index,
+static int32_t post_evaluator_uncover(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
@@ -831,8 +831,8 @@ static long post_evaluator_uncover(
 	return firing_position->valid;
 }
 
-static long post_evaluator_attack(
-	long actor_index,
+static int32_t post_evaluator_attack(
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
@@ -886,7 +886,7 @@ static long post_evaluator_attack(
 }
 
 static void firing_position_pre_evaluate(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions)
@@ -905,7 +905,7 @@ static void firing_position_pre_evaluate(
 }
 
 static boolean firing_position_post_evaluate(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
@@ -935,7 +935,7 @@ static boolean firing_position_post_evaluate(
 }
 
 static boolean firing_positions_get_post_evaluation_bound(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context)
 {
 	struct firing_position_post_evaluator const *evaluator= global_post_evaluator_table;
@@ -961,8 +961,8 @@ static boolean firing_positions_get_post_evaluation_bound(
 }
 
 static boolean firing_position_compare(
-	long index1,
-	long index2)
+	int32_t index1,
+	int32_t index2)
 {
 	struct firing_position *firing_position1= &global_temporary_sort_firing_position_array[index1];
 	struct firing_position *firing_position2= &global_temporary_sort_firing_position_array[index2];
@@ -1005,13 +1005,13 @@ static boolean firing_position_compare(
 
 /* ---------- public code */
 
-long actor_get_firing_position_group(
-	long actor_index,
+int32_t actor_get_firing_position_group(
+	int32_t actor_index,
 	short evaluation_mode,
 	short group_selection_mode)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long result = 0;
+	int32_t result = 0;
 
 	if (actor->meta.encounter_index != NONE)
 	{
@@ -1064,11 +1064,11 @@ long actor_get_firing_position_group(
 }
 
 void actor_clear_discarded_firing_positions(
-	long actor_index,
+	int32_t actor_index,
 	boolean clear_temporary_only)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long index;
+	int32_t index;
 
 	actor->firing_positions.next_discarded_firing_positions_entry = 0;
 	for (index = 0; index < NUMBER_OF_DISCARDED_FIRING_POSITIONS_PER_ACTOR; index++)
@@ -1084,7 +1084,7 @@ void actor_clear_discarded_firing_positions(
 }
 
 void actor_discard_firing_position(
-	long actor_index,
+	int32_t actor_index,
 	short firing_position_index,
 	boolean temporary)
 {
@@ -1120,7 +1120,7 @@ void actor_discard_firing_position(
 }
 
 boolean actor_firing_position_discarded(
-	long actor_index,
+	int32_t actor_index,
 	short firing_position_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1148,7 +1148,7 @@ boolean actor_firing_position_discarded(
 /* January's two always-owned pre-evaluator table entries. HCEA corroborates
  * the algorithm; January supplies diagnostics, typed object mask and scores. */
 static void pre_evaluator_global(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions)
@@ -1348,7 +1348,7 @@ static void pre_evaluator_global(
 
 
 static void pre_evaluator_pursuit(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions)
@@ -1410,7 +1410,7 @@ static void pre_evaluator_pursuit(
 }
 
 static void pre_evaluator_panic(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions)
@@ -1503,7 +1503,7 @@ static void pre_evaluator_panic(
 }
 
 static void firing_position_compute_line_of_sight(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
@@ -1544,8 +1544,8 @@ static void firing_position_compute_line_of_sight(
 	}
 	else
 	{
-		long line_of_sight_mode= _ai_line_of_sight_normal;
-		long estimate_mode;
+		int32_t line_of_sight_mode= _ai_line_of_sight_normal;
+		int32_t estimate_mode;
 		real_vector3d *desired_facing;
 		real_vector3d *desired_gun_offset;
 		real_vector3d facing;
@@ -1591,7 +1591,7 @@ static void firing_position_compute_line_of_sight(
 			desired_gun_offset,
 			&estimated_position);
 		{
-			long evaluation_mode= evaluation_context->evaluation_mode;
+			int32_t evaluation_mode= evaluation_context->evaluation_mode;
 
 			if (evaluation_mode>_firing_point_evaluation_mode_fight &&
 				evaluation_mode<=_firing_point_evaluation_mode_uncover)
@@ -1614,7 +1614,7 @@ static void firing_position_compute_line_of_sight(
 }
 
 static boolean firing_position_forced_evaluation(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *firing_position)
 {
@@ -1654,9 +1654,9 @@ static boolean firing_position_forced_evaluation(
 }
 
 boolean actor_nearby_firing_positions(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *test_point,
-	long test_surface_index,
+	int32_t test_surface_index,
 	short group_selection_mode)
 {
 	struct actor_datum *actor= actor_get(actor_index);
@@ -1678,7 +1678,7 @@ boolean actor_nearby_firing_positions(
 			&global_scenario_get()->ai_encounters,
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index),
 			struct encounter_definition);
-		long firing_position_groups= actor_get_firing_position_group(
+		int32_t firing_position_groups= actor_get_firing_position_group(
 			actor_index,
 			_firing_point_evaluation_mode_fight,
 			group_selection_mode);
@@ -1749,10 +1749,10 @@ boolean actor_nearby_firing_positions(
 }
 
 short actor_select_firing_position(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *best_firing_position,
-	long *current_owner,
+	int32_t *current_owner,
 	struct path_state *area_path_state,
 	boolean *area_path_state_valid)
 {
@@ -1785,8 +1785,8 @@ short actor_select_firing_position(
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index),
 			struct encounter_definition);
 		struct firing_position firing_positions[MAXIMUM_NUMBER_OF_FIRING_POSITIONS_PER_ENCOUNTER];
-		long sorted_indices[MAXIMUM_NUMBER_OF_FIRING_POSITIONS_PER_ENCOUNTER];
-		long owner_actor_indices[MAXIMUM_NUMBER_OF_FIRING_POSITIONS_PER_ENCOUNTER];
+		int32_t sorted_indices[MAXIMUM_NUMBER_OF_FIRING_POSITIONS_PER_ENCOUNTER];
+		int32_t owner_actor_indices[MAXIMUM_NUMBER_OF_FIRING_POSITIONS_PER_ENCOUNTER];
 		short firing_position_count= 0;
 		boolean any_in_range= FALSE;
 
@@ -1837,7 +1837,7 @@ short actor_select_firing_position(
 		}
 		else
 		{
-			long target_prop_index= NONE;
+			int32_t target_prop_index= NONE;
 
 			if (actor->state.action==_actor_action_flee &&
 				actor->state.action_data.flee.flee_prop_index!=NONE)
@@ -2034,7 +2034,7 @@ short actor_select_firing_position(
 								}
 								if (dangerous)
 								{
-									long unit_index= prop->vehicle_index!=NONE ? prop->vehicle_index : prop->unit_index;
+									int32_t unit_index= prop->vehicle_index!=NONE ? prop->vehicle_index : prop->unit_index;
 
 									evaluation_context->attack_vectors[evaluation_context->attack_vector_count].type=
 										_firing_position_attack_vector_dangerous_enemy;
@@ -2257,7 +2257,7 @@ short actor_select_firing_position(
 				path_input_set_search_bounds(&input, evaluation_context->maximum_search_range);
 				if (evaluation_context->attractor_enable && evaluation_context->has_target)
 				{
-					long object_index= NONE;
+					int32_t object_index= NONE;
 
 					if (evaluation_context->target_prop_index!=NONE)
 					{
@@ -2492,10 +2492,10 @@ short actor_select_firing_position(
 }
 
 short actor_active_select_firing_position(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	struct firing_position *best_firing_position,
-	long *current_owner,
+	int32_t *current_owner,
 	struct path_state *area_path_state,
 	boolean *area_path_state_valid)
 {
@@ -2504,9 +2504,9 @@ short actor_active_select_firing_position(
 
 	if (actor->meta.encounter_index!=NONE)
 	{
-		unsigned long currently_allowed_groups;
-		unsigned long groups_when_not_searching;
-		unsigned long total_groups;
+		uint32_t currently_allowed_groups;
+		uint32_t groups_when_not_searching;
+		uint32_t total_groups;
 
 		currently_allowed_groups= actor_get_firing_position_group(
 			actor_index,
@@ -2615,10 +2615,10 @@ short actor_active_select_firing_position(
 }
 
 short actor_change_firing_position(
-	long actor_index,
+	int32_t actor_index,
 	short firing_position_index,
 	struct firing_position *firing_position,
-	long previous_owner,
+	int32_t previous_owner,
 	struct path_state *cached_path_state,
 	boolean cached_path_available)
 {
@@ -2679,7 +2679,7 @@ short actor_change_firing_position(
 }
 
 static void pre_evaluator_attack(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_evaluation_context *evaluation_context,
 	short firing_position_count,
 	struct firing_position *firing_positions)

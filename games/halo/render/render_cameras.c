@@ -795,8 +795,8 @@ boolean render_camera_build_clipped_frustum_bounds(
 		clip->x0 < clip->x1 &&
 		clip->y0 < clip->y1)
 	{
-		long viewport_height = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
-		long viewport_width = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
+		int32_t viewport_height = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
+		int32_t viewport_width = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
 #ifdef HALO_CONSOLE_ANAMORPHIC_SCREEN
 		real aspect_ratio = (real)viewport_height / ((real)viewport_width * rasterizer_screen_pixel_aspect());
 #else
@@ -1117,9 +1117,9 @@ void render_camera_build_frustum(
 		{
 			reported = TRUE;
 			/* (in thousandths, whole numbers: a value that is not a number still prints) */
-			error(2, "### ERROR a camera is not numbers (near %ld far %ld fov %ld, x1000); built with the game's defaults",
-				(long)(camera->z_near * 1000.0f), (long)(camera->z_far * 1000.0f),
-				(long)(camera->vertical_field_of_view * 1000.0f));
+			error(2, "### ERROR a camera is not numbers (near %d far %d fov %d, x1000); built with the game's defaults",
+				(int32_t)(camera->z_near * 1000.0f), (int32_t)(camera->z_far * 1000.0f),
+				(int32_t)(camera->vertical_field_of_view * 1000.0f));
 		}
 		if (!render_camera_real_finite(safe.z_near) || !(safe.z_near >= 0.0f) ||
 			!render_camera_real_finite(safe.z_far) || !(safe.z_far > safe.z_near))
@@ -1152,9 +1152,9 @@ static void render_camera_build_frustum_checked(
 	struct render_frustum *frustum,
 	boolean build_projection)
 {
-	long viewport_width_integer =
+	int32_t viewport_width_integer =
 		camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
-	long viewport_height_integer =
+	int32_t viewport_height_integer =
 		camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
 	real viewport_width = (real)viewport_width_integer;
 	real viewport_height = (real)viewport_height_integer;
@@ -1186,7 +1186,7 @@ static void render_camera_build_frustum_checked(
 		union
 		{
 			real value;
-			unsigned long bits;
+			uint32_t bits;
 		} field_of_view;
 
 		field_of_view.value = camera->vertical_field_of_view;
@@ -1444,7 +1444,7 @@ static void render_camera_warn_once(
 		error(
 			_error_silent,
 			"### ERROR cameras: frustum-integrity condition #%d violated by %f",
-			(long)id,
+			(int32_t)id,
 			(double)value);
 		render_camera_warning_values[id] = value;
 	}

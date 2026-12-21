@@ -84,10 +84,10 @@ static void follower_seat_name(
 /* ---------- public code */
 
 boolean coop_scripts_any_player_will_do(
-	long object_list_index)
+	int32_t object_list_index)
 {
-	long reference_index;
-	long object_index;
+	int32_t reference_index;
+	int32_t object_index;
 	boolean any = FALSE;
 
 	if (!coop_scripts_host())
@@ -105,11 +105,11 @@ boolean coop_scripts_any_player_will_do(
 
 void coop_scripts_gather_in_volume(
 	short trigger_volume_index,
-	long object_list_index)
+	int32_t object_list_index)
 {
-	long reference_index;
-	long object_index;
-	long inside_index = NONE;
+	int32_t reference_index;
+	int32_t object_index;
+	int32_t inside_index = NONE;
 
 	for (object_index = object_list_get_first(object_list_index, &reference_index);
 		object_index != NONE && inside_index == NONE;
@@ -135,13 +135,13 @@ void coop_scripts_gather_in_volume(
 /* the units of the players following player0, if `unit_index` is
 player0's; how many */
 static short players_following(
-	long unit_index,
-	long *unit_indices,
+	int32_t unit_index,
+	int32_t *unit_indices,
 	short maximum_count)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short player_count = 0;
 	short position;
 	short count = 0;
@@ -196,8 +196,8 @@ static boolean line_of_sight_clear(
 
 /* Facing to copy: an arrived player who is on foot. A vehicle as the source
 would search around the vehicle and ignore the point. */
-static long facing_unit(
-	long const *arrived_unit_indices,
+static int32_t facing_unit(
+	int32_t const *arrived_unit_indices,
 	short arrived_count)
 {
 	short index;
@@ -212,8 +212,8 @@ static long facing_unit(
 }
 
 static boolean teleport_to(
-	long player_index,
-	long face_unit,
+	int32_t player_index,
+	int32_t face_unit,
 	real_point3d const *point,
 	boolean stack)
 {
@@ -229,7 +229,7 @@ static boolean teleport_to(
 }
 
 boolean coop_scripts_unit_near(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *destination)
 {
 	if (unit_index == NONE || !destination)
@@ -240,9 +240,9 @@ boolean coop_scripts_unit_near(
 }
 
 boolean coop_scripts_arrive_at(
-	long player_index,
+	int32_t player_index,
 	real_point3d const *destination,
-	long const *arrived_unit_indices,
+	int32_t const *arrived_unit_indices,
 	short arrived_count)
 {
 	static real const ring_radius[] = { 1.5f, 3.f, 4.5f, 6.f, 7.5f };
@@ -258,8 +258,8 @@ boolean coop_scripts_arrive_at(
 		{ 0.70710677f, -0.70710677f }
 	};
 	struct player_datum *player;
-	long face_unit;
-	long unit_index;
+	int32_t face_unit;
+	int32_t unit_index;
 	real_point3d original;
 	short index;
 	short radius_index;
@@ -315,15 +315,15 @@ boolean coop_scripts_arrive_at(
 }
 
 void coop_scripts_teleport_followers(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *destination)
 {
-	long followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long arrived[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t arrived[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short count = players_following(unit_index, followers, NUMBEROF(followers));
 	short arrived_count = 0;
 	short index;
-	long player0_index;
+	int32_t player0_index;
 
 	if (count == 0 || !destination)
 		return;
@@ -344,7 +344,7 @@ void coop_scripts_teleport_followers(
 	}
 	for (index = 0; index < count; index++)
 	{
-		long player_index = player_index_from_unit_index(followers[index]);
+		int32_t player_index = player_index_from_unit_index(followers[index]);
 
 		if (player_index != NONE &&
 			coop_scripts_arrive_at(player_index, destination, arrived, arrived_count) &&
@@ -356,10 +356,10 @@ void coop_scripts_teleport_followers(
 }
 
 void coop_scripts_suspend_followers(
-	long unit_index,
+	int32_t unit_index,
 	boolean suspended)
 {
-	long followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short count = players_following(unit_index, followers, NUMBEROF(followers));
 	short index;
 
@@ -368,10 +368,10 @@ void coop_scripts_suspend_followers(
 }
 
 void coop_scripts_exit_followers(
-	long unit_index,
-	long vehicle_index)
+	int32_t unit_index,
+	int32_t vehicle_index)
 {
-	long followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short count = players_following(unit_index, followers, NUMBEROF(followers));
 	short index;
 
@@ -383,11 +383,11 @@ void coop_scripts_exit_followers(
 }
 
 void coop_scripts_board_followers(
-	long unit_index,
-	long vehicle_index,
+	int32_t unit_index,
+	int32_t vehicle_index,
 	char const *seat_name)
 {
-	long followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short count = players_following(unit_index, followers, NUMBEROF(followers));
 	char follower_seat[64];
 	short index;
@@ -399,7 +399,7 @@ void coop_scripts_board_followers(
 	collected after the tick's threads have run) */
 	for (index = 0; index < count; index++)
 	{
-		long list_index = object_list_new();
+		int32_t list_index = object_list_new();
 
 		if (list_index == NONE)
 			break;
@@ -434,11 +434,11 @@ boolean coop_scripts_safe_to_save(
 }
 
 void coop_scripts_player_add_equipment(
-	long unit_index,
+	int32_t unit_index,
 	short starting_profile_index,
 	boolean reset_equipment)
 {
-	long followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t followers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short count = players_following(unit_index, followers, NUMBEROF(followers));
 	short index;
 

@@ -17,6 +17,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef __OPENCE_WELCOME_H
 #define __OPENCE_WELCOME_H
+#include <stdint.h>
 
 /* ---------- constants */
 
@@ -51,7 +52,7 @@ struct opence_welcome
 	/* sent (or never to be: a Delta machine), and waiting since it spawned */
 	unsigned char done[OPENCE_WELCOME_MACHINES];
 	unsigned char waiting[OPENCE_WELCOME_MACHINES];
-	unsigned long spawned_at[OPENCE_WELCOME_MACHINES];
+	uint32_t spawned_at[OPENCE_WELCOME_MACHINES];
 };
 
 /* ---------- prototypes */
@@ -68,7 +69,7 @@ above); spawned, whether its player is alive in the game now; now, the
 milliseconds. 1 once per join, for an OpenCE machine only; a machine whose
 players have all left is forgotten, so its next join is told again */
 int opence_welcome_due(struct opence_welcome *welcome, int machine, int present, int kind, int spawned,
-	unsigned long now);
+	uint32_t now);
 
 /* whether a line may be sent as it is: 1 to 63 characters of printable
 ASCII without '|' (OpenCE's chat's own rule) */

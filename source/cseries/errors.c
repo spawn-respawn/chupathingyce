@@ -89,8 +89,8 @@ void log_paths_redact_line(char *line, size_t size);
 
 struct error_suppression_globals
 {
-	long last_error_time;
-	long error_count;
+	int32_t last_error_time;
+	int32_t error_count;
 };
 
 /* ---------- globals */
@@ -98,7 +98,7 @@ struct error_suppression_globals
 static boolean data_002dcd2c = TRUE;
 static struct error_suppression_globals bss_0031df2c = { 0, 0 };
 boolean find_all_fucked_up_shit = FALSE;
-long fucked_up_shit_count = 0;
+int32_t fucked_up_shit_count = 0;
 
 /* ---------- public code */
 
@@ -140,16 +140,16 @@ char *error_get(
 /* port: what stopped the game (errors.h) */
 static char error_halt_reason[256];
 static char error_halt_file[160];
-static long error_halt_line = 0;
+static int32_t error_halt_line = 0;
 
 void error_halt_place_set(
 	char const *reason,
 	char const *file,
-	long line)
+	int32_t line)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; reason && reason[index] && index < (long)sizeof(error_halt_reason) - 1; index++)
+	for (index = 0; reason && reason[index] && index < (int32_t)sizeof(error_halt_reason) - 1; index++)
 	{
 		error_halt_reason[index] = reason[index];
 	}
@@ -159,7 +159,7 @@ void error_halt_place_set(
 		index--;
 	}
 	error_halt_reason[index] = 0;
-	for (index = 0; file && file[index] && index < (long)sizeof(error_halt_file) - 1; index++)
+	for (index = 0; file && file[index] && index < (int32_t)sizeof(error_halt_file) - 1; index++)
 	{
 		error_halt_file[index] = file[index];
 	}
@@ -179,7 +179,7 @@ void error_halt_place_clear(
 
 char const *error_halt_place(
 	char const **file,
-	long *line)
+	int32_t *line)
 {
 	if (file)
 	{
@@ -263,9 +263,9 @@ static void debug_file_port_echo(
 	char const *string)
 {
 	char line[1024];
-	long length = 0;
+	int32_t length = 0;
 
-	while (length < (long)sizeof(line) - 1 && string[length] && string[length] != '\r' && string[length] != '\n')
+	while (length < (int32_t)sizeof(line) - 1 && string[length] && string[length] != '\r' && string[length] != '\n')
 	{
 		line[length] = string[length];
 		length++;
@@ -277,10 +277,10 @@ static void debug_file_port_echo(
 #endif
 
 static FILE *debug_file_port = NULL;
-static long debug_file_port_size = 0;
+static int32_t debug_file_port_size = 0;
 static char debug_file_port_last_line[1024];
-static unsigned long debug_file_port_repeat_count = 0;
-static volatile long debug_file_port_lock = 0;
+static uint32_t debug_file_port_repeat_count = 0;
+static volatile int32_t debug_file_port_lock = 0;
 /* (write_to_error_file's header again, atop the file begun again) */
 static boolean debug_file_port_rolled = FALSE;
 
@@ -290,7 +290,7 @@ static void write_to_debug_file(
 {
 	FILE *file;
 	char prefix[32];
-	long spin;
+	int32_t spin;
 
 	/* (a moment's wait for another thread's line; a crash report written
 	while this thread held the lock goes on without it) */
@@ -332,7 +332,7 @@ static void write_to_debug_file(
 		/* (the host's time_t: 64 bits, which time() writes whole) */
 		time_t timeptr;
 #else
-		long timeptr;
+		int32_t timeptr;
 #endif
 		struct tm *_time;
 
@@ -360,16 +360,16 @@ static void write_to_debug_file(
 	{
 		char repeated[64];
 
-		sprintf(repeated, "last line repeated %lu times\r\n", debug_file_port_repeat_count);
+		sprintf(repeated, "last line repeated %u times\r\n", debug_file_port_repeat_count);
 		debug_file_port_write(file, prefix, repeated);
 		debug_file_port_repeat_count = 0;
 		file = debug_file_port;
 	}
 	if (file)
 	{
-		long index;
+		int32_t index;
 
-		for (index = 0; index < (long)sizeof(debug_file_port_last_line) - 1 && string[index]; index++)
+		for (index = 0; index < (int32_t)sizeof(debug_file_port_last_line) - 1 && string[index]; index++)
 		{
 			debug_file_port_last_line[index] = string[index];
 		}
@@ -413,11 +413,11 @@ static void debug_file_port_write(
 		debug_file_port_size = 0;
 		debug_file_port_rolled = TRUE;
 		fprintf(file, "%s%s", prefix, rolled);
-		debug_file_port_size += (long)(csstrlen(prefix) + csstrlen(rolled));
+		debug_file_port_size += (int32_t)(csstrlen(prefix) + csstrlen(rolled));
 	}
 	fprintf(file, "%s%s", prefix, string);
 	fflush(file);
-	debug_file_port_size += (long)(csstrlen(prefix) + csstrlen(string));
+	debug_file_port_size += (int32_t)(csstrlen(prefix) + csstrlen(string));
 }
 
 #endif
@@ -439,15 +439,15 @@ enum
 const char *config_string(const char *name); /* (port_config.h) */
 
 static char error_log_buffer[ERROR_LOG_BUFFER_SIZE];
-static long error_log_buffer_size = 0;
-static unsigned long error_log_oldest_time = 0;
-static volatile long error_log_lock = 0;
-static long error_log_every_line = -1;
+static int32_t error_log_buffer_size = 0;
+static uint32_t error_log_oldest_time = 0;
+static volatile int32_t error_log_lock = 0;
+static int32_t error_log_every_line = -1;
 
 void error_log_flush(
 	void)
 {
-	long spin;
+	int32_t spin;
 
 	/* (a moment's wait for another thread; a crash report written while
 	this thread held the lock goes on without it) */
@@ -475,7 +475,7 @@ void error_log_update(
 	void)
 {
 	if (error_log_buffer_size > 0 &&
-		(unsigned long)(system_milliseconds() - error_log_oldest_time) >= ERROR_LOG_FLUSH_INTERVAL)
+		(uint32_t)(system_milliseconds() - error_log_oldest_time) >= ERROR_LOG_FLUSH_INTERVAL)
 	{
 		error_log_flush();
 	}
@@ -485,9 +485,9 @@ void error_log_update(
 
 static void error_log_append(
 	char const *text,
-	long length)
+	int32_t length)
 {
-	long spin;
+	int32_t spin;
 
 	if (error_log_every_line < 0)
 	{
@@ -528,7 +528,7 @@ void write_to_error_file(
 	boolean date)
 {
 	char line[1024];
-	long time_value;
+	int32_t time_value;
 #ifdef ERROR_LOG_HOME_FOLDER
 	char redacted[2048];
 #endif
@@ -573,14 +573,14 @@ void write_to_error_file(
 		write_to_debug_file(string, date);
 #else
 		char text[1100];
-		long length = 0;
+		int32_t length = 0;
 
 		if (date)
 		{
 #ifdef HALO_CONSOLE_WIDE_TIME_T
 			time_t timeptr;
 #else
-			long timeptr;
+			int32_t timeptr;
 #endif
 			struct tm *_time;
 
@@ -606,7 +606,7 @@ void write_to_error_file(
 		/* (a line is cut to fit, as the buffer's) */
 		strncpy(text + length, string, sizeof(text) - 1 - length);
 		text[sizeof(text) - 1] = 0;
-		error_log_append(text, (long)strlen(text));
+		error_log_append(text, (int32_t)strlen(text));
 #endif
 	}
 #ifdef HALO_SERVER
@@ -652,13 +652,13 @@ of their own every 1000, and the rest when the line is written again,
 its place is taken by another, an EXCEPTION line comes or the game quits,
 so none goes uncounted. An EXCEPTION line is always written */
 static void error_repeats_told(
-	unsigned long repeats,
+	uint32_t repeats,
 	char const *text)
 {
 	char line[200];
 	size_t length = strcspn(text, "\r\n");
 
-	snprintf(line, sizeof(line), "(the line \"%.*s%s\" was said %lu more times)\r\n",
+	snprintf(line, sizeof(line), "(the line \"%.*s%s\" was said %u more times)\r\n",
 		(int)MIN(length, 80), text, length > 80 ? "..." : "", repeats);
 	write_to_error_file(line, TRUE);
 
@@ -671,9 +671,9 @@ enum
 };
 static struct
 {
-	unsigned long hash;
-	unsigned long repeats;
-	long seen;
+	uint32_t hash;
+	uint32_t repeats;
+	int32_t seen;
 	char text[160];
 } error_recent_lines[ERROR_RECENT_LINES];
 
@@ -697,9 +697,9 @@ static void error_repeats_flush(
 static boolean error_repeat_held(
 	char const *string)
 {
-	static unsigned long next;
-	unsigned long hash = 2166136261UL;
-	long now = system_milliseconds();
+	static uint32_t next;
+	uint32_t hash = 2166136261UL;
+	int32_t now = system_milliseconds();
 	char const *c;
 	int k;
 
@@ -716,7 +716,7 @@ static boolean error_repeat_held(
 		if (error_recent_lines[k].hash == hash && strlen(string) < sizeof(error_recent_lines[k].text) &&
 			!strncmp(error_recent_lines[k].text, string, sizeof(error_recent_lines[k].text) - 1))
 		{
-			if ((unsigned long)(now - error_recent_lines[k].seen) < 5000)
+			if ((uint32_t)(now - error_recent_lines[k].seen) < 5000)
 			{
 				error_recent_lines[k].seen = now;
 				if (++error_recent_lines[k].repeats % 1000 == 0)
@@ -750,7 +750,7 @@ void error(
 {
 	char string[1024];
 	char *newline;
-	long new_size;
+	int32_t new_size;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\cseries\\errors.c",
@@ -759,9 +759,9 @@ void error(
 
 	if (error_globals.overflow_suppression && priority == _error_silent)
 	{
-		long time = system_milliseconds();
+		int32_t time = system_milliseconds();
 
-		if ((unsigned long)(time - bss_0031df2c.last_error_time) > 900)
+		if ((uint32_t)(time - bss_0031df2c.last_error_time) > 900)
 		{
 			bss_0031df2c.error_count = 0;
 		}
@@ -817,10 +817,10 @@ void error(
 			new_size = csstrlen(string);
 			if (error_globals.message_buffer_size+new_size >= ERROR_MESSAGE_BUFFER_MAXIMUM_SIZE)
 			{
-				long old_size;
-				long copy_size;
-				long prefix_size = csstrlen("[...too many errors to print...]\r\n");
-				long offset = prefix_size+1024+new_size;
+				int32_t old_size;
+				int32_t copy_size;
+				int32_t prefix_size = csstrlen("[...too many errors to print...]\r\n");
+				int32_t offset = prefix_size+1024+new_size;
 
 				if (offset < 0)
 				{

@@ -119,8 +119,8 @@ Use a Clang/GCC-style toolchain (`CC` defaults to `clang`, `AR` to `ar`).
 Consumers compile with `-Iengine` and link `build/engine/libchupa_engine.a`
 (and `-lm` where the host requires it for navigation). Halo builds the
 same sources for each target rather than linking this host archive. The
-shared LP64 build compiles them directly as C11, without the Halo source
-rewrite, prefix or MSVC semantics headers. Use explicit widths for shared
+shared LP64 build compiles them directly as C11, without the Halo
+prefix or MSVC semantics headers. Use explicit widths for shared
 storage and wrapping clocks, including the voice jitter buffer.
 Run `python3 configure.py` without `--engine-only` to restore the Halo targets.
 

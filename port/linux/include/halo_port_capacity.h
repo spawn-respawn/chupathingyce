@@ -14,6 +14,7 @@ client's own objects take the upper half of the object array).
 
 #ifndef __HALO_PORT_CAPACITY_H
 #define __HALO_PORT_CAPACITY_H
+#include <stdint.h>
 
 /* a console's memory class (HALO_CONSOLE_MEMORY_EXTRAS: the sizes below
 that a console above its baseline raises) */
@@ -254,7 +255,7 @@ same. */
 
 #if (defined(HALO_ANDROID) && !defined(HALO_64BIT) && defined(HALO_WINDOW_REBASE)) || \
 	defined(HALO_CONSOLE_WINDOW_MAXIMUM)
-extern unsigned long platform_contiguous_size;
+extern uint32_t platform_contiguous_size;
 #define HALO_PORT_TEXTURE_CACHE_SIZE \
 	(platform_contiguous_size > 0x08000000UL ? platform_contiguous_size / 2 : 0x2C00000UL) /* (0x1600000) */
 #define HALO_PORT_TEXTURE_CACHE_MAXIMUM_SIZE 0x8000000

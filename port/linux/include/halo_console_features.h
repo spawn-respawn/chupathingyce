@@ -660,6 +660,7 @@ compile lines: source/cseries/xbox_address.h).
 
 #ifndef __HALO_CONSOLE_FEATURES_H
 #define __HALO_CONSOLE_FEATURES_H
+#include <stdint.h>
 
 #ifdef HALO_SWITCH_CONSOLE
 #define HALO_CONSOLE_PARTICLE_TICKS 1
@@ -758,7 +759,7 @@ int halo_interpolation_enabled(void);
 #endif
 #ifdef HALO_CONSOLE_FLICKER_FILTER
 /* (defined by the port) */
-long halo_console_flicker_filter(void);
+int32_t halo_console_flicker_filter(void);
 #endif
 
 /* (the desktop builds copy maps to the Xbox's cache files too: a map pack's

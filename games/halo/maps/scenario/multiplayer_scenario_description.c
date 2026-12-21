@@ -38,7 +38,7 @@ symbols in this file:
 struct multiplayer_scenario_description_item *multiplayer_scenario_description_get_list(
 	short *count)
 {
-	long scenario_list_index;
+	int32_t scenario_list_index;
 	struct multiplayer_scenario_description_item *result;
 
 	match_assert("c:\\halo\\SOURCE\\scenario\\multiplayer_scenario_description.c", 60, count);
@@ -64,10 +64,10 @@ struct multiplayer_scenario_description_item *multiplayer_scenario_description_g
 boolean map_name_from_multiplayer_scenario_description_item(
 	struct multiplayer_scenario_description_item const *item,
 	char *map_name,
-	unsigned long map_name_size)
+	uint32_t map_name_size)
 {
 	char const *scenario_tag_path;
-	long character_index;
+	int32_t character_index;
 
 	match_assert("c:\\halo\\SOURCE\\scenario\\multiplayer_scenario_description.c", 88, item);
 	scenario_tag_path = item->scenario_tag_path;

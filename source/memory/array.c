@@ -92,7 +92,7 @@ static struct profile_section data_00308bc0[3] =
 
 void dynamic_array_new(
 	struct dynamic_array *array,
-	long element_size)
+	int32_t element_size)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\memory\\array.c",
@@ -112,7 +112,7 @@ void dynamic_array_new(
 
 boolean dynamic_array_resize(
 	struct dynamic_array *array,
-	long count)
+	int32_t count)
 {
 	boolean result = FALSE;
 
@@ -197,10 +197,10 @@ void dynamic_array_delete(
 	return;
 }
 
-long dynamic_array_add_element(
+int32_t dynamic_array_add_element(
 	struct dynamic_array *array)
 {
-	long index = NONE;
+	int32_t index = NONE;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\memory\\array.c",
@@ -222,7 +222,7 @@ long dynamic_array_add_element(
 	profile_enter(data_00308bc0[1]);
 	if (array->count < LONG_MAX)
 	{
-		long new_count = array->count + 1;
+		int32_t new_count = array->count + 1;
 		void *elements = debug_realloc(
 			array->elements,
 			new_count * array->element_size,
@@ -246,8 +246,8 @@ long dynamic_array_add_element(
 
 void *dynamic_array_get_element(
 	struct dynamic_array *array,
-	long index,
-	long element_size)
+	int32_t index,
+	int32_t element_size)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\memory\\array.c",
@@ -279,7 +279,7 @@ void *dynamic_array_get_element(
 
 void dynamic_array_delete_element(
 	struct dynamic_array *array,
-	long index)
+	int32_t index)
 {
 	char *element;
 	void *elements;

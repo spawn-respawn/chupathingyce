@@ -36,25 +36,25 @@ struct light_volume_datum
 {
 	struct datum_header header;
 	short __unknown2;
-	long definition_index;
+	int32_t definition_index;
 };
 
 struct light_volume_frame
 {
-	long unknown0[4];
+	int32_t unknown0[4];
 	real offset_from_marker;
 	real offset_exponent;
 	real length;
-	long unknown1[8];
+	int32_t unknown1[8];
 	real radius_hither;
 	real radius_yon;
 	real radius_exponent;
-	long unknown48[8];
+	int32_t unknown48[8];
 	real_argb_color color_hither;
 	real_argb_color color_yon;
 	real color_exponent;
 	real brightness_exponent;
-	long unknown90[8];
+	int32_t unknown90[8];
 };
 
 struct light_volume_definition
@@ -62,24 +62,24 @@ struct light_volume_definition
 	char attachment_marker[32];
 	short type;
 	word flags;
-	long unknown24[4];
+	int32_t unknown24[4];
 	real near_fade_distance;
 	real far_fade_distance;
 	real perpendicular_brightness_scale;
 	real parallel_brightness_scale;
 	short brightness_scale_source;
 	word pad46;
-	long unknown48[5];
+	int32_t unknown48[5];
 	struct tag_reference map;
 	short sequence_index;
 	short count;
-	long unknown70[18];
+	int32_t unknown70[18];
 	short frame_animation_source;
 	word padBA;
-	long unknownBC[9];
-	long unknownE0[16];
+	int32_t unknownBC[9];
+	int32_t unknownE0[16];
 	struct tag_block frames;
-	long unknown12C[8];
+	int32_t unknown12C[8];
 };
 
 struct light_volume_globals
@@ -127,17 +127,17 @@ void light_volumes_initialize_for_new_map(
 void light_volumes_dispose_from_old_map(
 	void);
 
-long light_volume_new(
-	long definition_index);
+int32_t light_volume_new(
+	int32_t definition_index);
 
 void light_volume_delete(
-	long light_volume_index);
+	int32_t light_volume_index);
 void light_volume_render(
-	long object_index,
-	long light_volume_index);
+	int32_t object_index,
+	int32_t light_volume_index);
 void light_volume_submit(
-	long object_index,
-	long light_volume_index,
+	int32_t object_index,
+	int32_t light_volume_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 

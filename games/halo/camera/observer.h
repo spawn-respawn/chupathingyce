@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __OBSERVER_H
 #define __OBSERVER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -57,7 +58,7 @@ struct observer_result
 
 struct observer_command
 {
-	long flags;
+	int32_t flags;
 	union
 	{
 		struct

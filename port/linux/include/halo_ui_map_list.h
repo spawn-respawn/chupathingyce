@@ -11,6 +11,7 @@ place of the game's fixed thirteen.
 
 #ifndef HALO_UI_MAP_LIST_H
 #define HALO_UI_MAP_LIST_H
+#include <stdint.h>
 
 struct bitmap_data;
 
@@ -62,7 +63,7 @@ void ui_map_list_view_set(short source, short sort, char const *search);
 /* whether the lists offer MCC maps now: not while hosting a network game */
 boolean ui_map_list_mcc_offered(void);
 /* changes with each new view or list, for a list widget to take its rows again */
-unsigned long ui_map_list_view_serial(void);
+uint32_t ui_map_list_view_serial(void);
 /* whether the list has maps of a source (all: any) */
 boolean ui_map_list_source_present(short source);
 /* their words, the same in every menu set: "All", "Xbox", "CE", "MD",
@@ -83,25 +84,25 @@ levels a co-op host picks, alone), which a search looks past; and a row's
 set (NONE: none, a level the campaign set's) */
 #define UI_MAP_LIST_SET_CAMPAIGN (-2)
 short ui_map_list_set_count(void);
-void ui_map_list_set_names(short set, char *name, long name_size, char *tag, long tag_size);
+void ui_map_list_set_names(short set, char *name, int32_t name_size, char *tag, int32_t tag_size);
 void ui_map_list_set_view(short set);
 short ui_map_list_set_viewed(void);
-short ui_map_list_row_set(long row);
+short ui_map_list_row_set(int32_t row);
 /* a row's map as Select Map details it (UTF-8): its name (without its tag),
 its description (the card's text), whether every player has it without a
 download (the Xbox's own maps and Halo PC's own), its author (a pack's map
 the library knows), and its file as the game opens it (none: FALSE) */
-void ui_map_list_row_title(long row, char *name, long size);
-void ui_map_list_row_description(long row, char *text, long size);
-boolean ui_map_list_row_stock(long row);
-boolean ui_map_list_row_author(long row, char *author, long size);
-boolean ui_map_list_row_path(long row, char *path, long size);
+void ui_map_list_row_title(int32_t row, char *name, int32_t size);
+void ui_map_list_row_description(int32_t row, char *text, int32_t size);
+boolean ui_map_list_row_stock(int32_t row);
+boolean ui_map_list_row_author(int32_t row, char *author, int32_t size);
+boolean ui_map_list_row_path(int32_t row, char *path, int32_t size);
 /* the rows that are multiplayer maps */
-long ui_map_list_count(void);
+int32_t ui_map_list_count(void);
 /* those and then the campaign's levels, for hosting network co-op from the
 Xbox's map list (builds with HALO_GAME_BROWSER; the maps alone on others) */
-long ui_map_list_count_with_campaign(void);
-boolean ui_map_list_row_is_campaign(long row);
+int32_t ui_map_list_count_with_campaign(void);
+boolean ui_map_list_row_is_campaign(int32_t row);
 /* a co-op game's Select Map (ONLINE CO-OP's): the campaign's levels alone,
 no multiplayer map (ui_map_list_count then 0, the levels from row 0), on
 only while that list is up (ui_widget_port_level_list_deleted turns it
@@ -114,20 +115,20 @@ boolean ui_map_list_coop_only_shown(void);
 the map packs', then Custom Edition's, HaloMD's and Halo PC's), found with
 the list, and the map name of each, in that order (NULL past them); their
 rows come after all the others */
-long ui_map_list_custom_campaign_count(void);
-char const *ui_map_list_custom_campaign_name(long index);
+int32_t ui_map_list_custom_campaign_count(void);
+char const *ui_map_list_custom_campaign_name(int32_t index);
 /* every row, those the view leaves out too (ui_map_list_names has them all) */
-long ui_map_list_count_all(void);
+int32_t ui_map_list_count_all(void);
 /* the rows' map names, for the list widget's items */
 char **ui_map_list_names(void);
 /* the row of a map's name, or NONE */
-long ui_map_list_find(char const *map_name);
+int32_t ui_map_list_find(char const *map_name);
 /* as ui_map_list_find, the list filled anew for a name it lacks
 (ui_widget_event_handler_functions.c, which has the Xbox's names) */
-long ui_map_list_lookup(char const *map_name);
+int32_t ui_map_list_lookup(char const *map_name);
 /* a row's string list index for one of its strings: an Xbox map's own in
 ui.map, or one of this list's (ui_map_list_text) */
-short ui_map_list_string_index(long row, short kind);
+short ui_map_list_string_index(int32_t row, short kind);
 /* a string of the menus' own past the rows' (a game type's name ui.map
 lacks), for a text box's string list index */
 enum
@@ -140,7 +141,7 @@ enum
 short ui_map_list_text_index(short text);
 /* a row's bitmap frame: an Xbox map's in ui.map, or one of this list's
 (ui_map_list_picture) */
-short ui_map_list_picture_index(long row);
+short ui_map_list_picture_index(int32_t row);
 /* the bitmap of a frame of this list's, or NULL for ui.map's */
 struct bitmap_data *ui_map_list_picture(short frame_index);
 /* Halo PC's picture of a row of its profile settings (frame of its ui.map's
@@ -161,11 +162,11 @@ waits) once had, and the same drawn in a card's box as the menus' cards draw
 their pictures (FALSE until had: the unknown level's picture shows) */
 short ui_map_list_site_picture(short frame_index);
 boolean ui_map_list_site_picture_pixels(short frame_index, unsigned char const **pixels, int *width, int *height, int *serial);
-boolean ui_map_list_site_path(short family, char const *file, char *path, long size);
+boolean ui_map_list_site_path(short family, char const *file, char *path, int32_t size);
 struct rasterizer_dynamic_screen_geometry_parameters;
 union rectangle2d;
 boolean ui_map_list_site_picture_draw(short frame_index, union rectangle2d const *box, union rectangle2d const *parent_clip,
-	unsigned long color, struct rasterizer_dynamic_screen_geometry_parameters *parameters);
+	uint32_t color, struct rasterizer_dynamic_screen_geometry_parameters *parameters);
 /* the frame of the unknown level's picture, drawn when an MCC map has none */
 short ui_map_list_unknown_picture(void);
 #ifndef HALO_GAME_BROWSER
@@ -181,16 +182,16 @@ file's name (the server browser's): its name (Halo PC's own, HaloMD's mod
 list's, or the file's made readable; every build), Halo PC's picture of it
 (one of Halo PC's own maps; else NULL), and whether its family's folders have it (builds with
 HALO_CUSTOM_EDITION) */
-void ui_map_list_family_name(short family, char const *file, wchar_t *name, long size);
+void ui_map_list_family_name(short family, char const *file, wchar_t *name, int32_t size);
 struct bitmap_data *ui_map_list_family_picture(short family, char const *file);
 boolean ui_map_list_family_present(short family, char const *file);
 
 /* the same by a game's map's name (<file>, <file>@ce, <file>@<pack>: a map
 pack's needs its pack's name), and its tag and what the tag stands for (a
 pack's map's its pack's: CE+, Halo CE+); builds with HALO_MAP_LIST */
-void ui_map_list_map_name(char const *map, wchar_t *name, long size);
+void ui_map_list_map_name(char const *map, wchar_t *name, int32_t size);
 boolean ui_map_list_map_present(char const *map);
-void ui_map_list_map_tag(char const *map, char *tag, long tag_size, char *title, long title_size);
+void ui_map_list_map_tag(char const *map, char *tag, int32_t tag_size, char *title, int32_t title_size);
 
 /* (ui_map_list.c) Halo 2 mode's maps among the menus' (port/linux/game/
 halo2_mode.c): the refresh's rows of them, and whether a row is one, shown

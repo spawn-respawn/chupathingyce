@@ -68,7 +68,7 @@ struct packed_vertex_shader
 	short vertex_shader_index;
 	boolean loaded;
 	byte pad03;
-	unsigned long offset;
+	uint32_t offset;
 };
 
 struct rasterizer_vertex_shader_runtime_globals
@@ -81,7 +81,7 @@ struct rasterizer_vertex_shader_runtime_globals
 /* ---------- prototypes */
 
 void rasterizer_error(
-	long error_result,
+	int32_t error_result,
 	char const *format,
 	...);
 
@@ -168,8 +168,8 @@ void rasterizer_set_vertex_shader_permutation(
 	short const *translation_table;
 	short permutation_count;
 	short packed_shader_index;
-	long offset;
-	unsigned long handle;
+	int32_t offset;
+	uint32_t handle;
 
 	success = TRUE;
 	translation_table = NULL;
@@ -267,7 +267,7 @@ void rasterizer_set_vertex_shader_permutation(
 			offset = 0;
 			for (packed_shader_index = 0; packed_shader_index < 3; packed_shader_index++)
 			{
-				long size;
+				int32_t size;
 
 				if (IDirect3DDevice8_GetVertexShaderSize(
 					global_d3d_device,

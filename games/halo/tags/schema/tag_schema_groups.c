@@ -52,9 +52,9 @@ enum
 	STUBBS_MAXIMUM_SHADERS_PER_MODEL = 64,
 };
 
-static long tag_schema_stubbs_field_maximum(
+static int32_t tag_schema_stubbs_field_maximum(
 	struct tag_schema_field const *field,
-	long maximum)
+	int32_t maximum)
 {
 	struct tag_schema_definition const *element = field->definition;
 

@@ -43,10 +43,10 @@ static char data_002b7f88[] = "$Header: /usr/people/sam/tiff/libtiff/RCS/tif_dir
 #include "tiffioP.h"
 #include "prototypes.h"
 
-void debug_free(void *pointer, const char *file, long line);
+void debug_free(void *pointer, const char *file, int32_t line);
 
 #undef SeekOK
-#define SeekOK(fd, off) (lseek(fd, (long)off, L_SET) == (long)off)
+#define SeekOK(fd, off) (lseek(fd, (int32_t)off, L_SET) == (int32_t)off)
 
 static
 DECLARE2(setString, char**, cpp, char*, cp)
@@ -61,7 +61,7 @@ DECLARE2(setString, char**, cpp, char*, cp)
 }
 
 static
-DECLARE3(setShortArray, u_short**, wpp, u_short*, wp, long, n)
+DECLARE3(setShortArray, u_short**, wpp, u_short*, wp, int32_t, n)
 {
 	if (*wpp)
 		debug_free((char *)*wpp, "c:\\halo\\SOURCE\\bitmaps\\libtiff\\tif_dir.c", 81), *wpp = 0;
@@ -71,7 +71,7 @@ DECLARE3(setShortArray, u_short**, wpp, u_short*, wp, long, n)
 }
 
 static
-DECLARE3(setLongArray, u_long**, wpp, u_long*, wp, long, n)
+DECLARE3(setLongArray, u_long**, wpp, u_long*, wp, int32_t, n)
 {
 	if (*wpp)
 		free((char *)*wpp), *wpp = 0;
@@ -81,7 +81,7 @@ DECLARE3(setLongArray, u_long**, wpp, u_long*, wp, long, n)
 }
 
 static
-DECLARE3(setFloatArray, float**, wpp, float*, wp, long, n)
+DECLARE3(setFloatArray, float**, wpp, float*, wp, int32_t, n)
 {
 	if (*wpp)
 		free((char *)*wpp), *wpp = 0;
@@ -171,7 +171,7 @@ TIFFSetField1(tif, tag, ap)
 {
 	TIFFDirectory *td = &tif->tif_dir;
 	int i, status = 1;
-	long v;
+	int32_t v;
 
 	switch (tag) {
 	case TIFFTAG_SUBFILETYPE:
@@ -245,7 +245,7 @@ TIFFSetField1(tif, tag, ap)
 		v = va_arg(ap, int);
 		if (v < ORIENTATION_TOPLEFT || ORIENTATION_LEFTBOT < v) {
 			TIFFWarning(tif->tif_name,
-			    "Bad value %ld for \"%s\" tag ignored",
+			    "Bad value %d for \"%s\" tag ignored",
 			    v, TIFFFieldWithTag(tag)->field_name);
 		} else
 			td->td_orientation = v;
@@ -257,7 +257,7 @@ TIFFSetField1(tif, tag, ap)
 			goto badvalue;
 		if (v > 4) {
 			TIFFError(tif->tif_name,
-			    "Cannot handle %ld-channel data", v); 
+			    "Cannot handle %d-channel data", v);
 			status = 0;
 		} else
 			td->td_samplesperpixel = v;
@@ -463,7 +463,7 @@ TIFFSetField1(tif, tag, ap)
 	va_end(ap);
 	return (status);
 badvalue:
-	TIFFError(tif->tif_name, "%ld: Bad value for \"%s\"", v,
+	TIFFError(tif->tif_name, "%d: Bad value for \"%s\"", v,
 	    TIFFFieldWithTag(tag)->field_name);
 	va_end(ap);
 	return (0);
@@ -944,7 +944,7 @@ TIFFSetDirectory(tif, dirn)
 	int dirn;
 {
 	u_short dircount;
-	long nextdir;
+	int32_t nextdir;
 	int n;
 
 	nextdir = tif->tif_header.tiff_diroff;

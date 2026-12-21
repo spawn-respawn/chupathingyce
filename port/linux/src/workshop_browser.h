@@ -52,6 +52,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef WORKSHOP_BROWSER_H
 #define WORKSHOP_BROWSER_H
+#include <stdint.h>
 
 enum
 {
@@ -165,7 +166,7 @@ struct workshop_browser_item
 	/* SUBSCRIBE pressed this run, and when (the downloader's word from
 before it, a failure, not taken for the new try's) */
 	int subscribed;
-	unsigned long asked_time;
+	uint32_t asked_time;
 	/* the Steam bridge's: subscribed in Steam, and a download's bytes (or percent of 100) */
 	int steam_subscribed;
 	unsigned long long downloaded;

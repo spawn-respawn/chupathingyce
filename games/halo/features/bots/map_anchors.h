@@ -22,6 +22,6 @@ void map_anchors_reset(void);
 
 /* The CTF flag of a team (0 red, 1 blue), whatever the game type: the map's
  * base for that team. FALSE when the map has none for it. */
-boolean map_anchors_team_base(long team_index, real_point3d *position);
+boolean map_anchors_team_base(int32_t team_index, real_point3d *position);
 
 #endif /* HALO_MAP_ANCHORS_H */

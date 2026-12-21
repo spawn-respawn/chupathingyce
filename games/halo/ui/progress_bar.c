@@ -203,7 +203,7 @@ enum
 
 struct progress_bar_globals
 {
-	unsigned long start_time;
+	uint32_t start_time;
 	real initial_progress;
 	D3DXMATRIX saved_projection;
 	D3DXMATRIX saved_world;
@@ -217,7 +217,7 @@ struct progress_bar_globals
 
 struct progress_bar_mode
 {
-	long state;
+	int32_t state;
 	boolean capture_frame;
 	unsigned char padding0[3];
 	IDirect3DTexture8 *texture0;
@@ -253,7 +253,7 @@ struct tga_image
 	short width;
 	short height;
 	unsigned char padding[2];
-	unsigned long *pixels;
+	uint32_t *pixels;
 };
 
 /* ---------- prototypes */
@@ -318,7 +318,7 @@ void tgaLoadImageData(
 
 extern struct pixel_shader_definition blur_shader;
 extern struct pixel_shader_definition regular_shader;
-extern unsigned long current_time;
+extern uint32_t current_time;
 
 static boolean progress_bar_rendering_enabled= TRUE;
 
@@ -1521,18 +1521,18 @@ void tgaLoadImageData(
 	FILE *file,
 	struct tga_image *image)
 {
-	long y;
+	int32_t y;
 
 	for (y= 0; y<image->height; y++)
 	{
-		long x;
-		unsigned long *pixel;
+		int32_t x;
+		uint32_t *pixel;
 
 		pixel= image->pixels + (image->height - y - 1)*image->width;
 		for (x= 0; x<image->width; x++)
 		{
 			unsigned char color[3];
-			unsigned long intensity;
+			uint32_t intensity;
 
 			fread(color, 1, 3, file);
 			intensity= color[0];
@@ -1546,7 +1546,7 @@ void tgaLoadImageData(
 
 void tgaLoad(
 	const char *path,
-	unsigned long *pixels)
+	uint32_t *pixels)
 {
 	struct tga_image image;
 	FILE *file;
@@ -1629,7 +1629,7 @@ void progress_bar_enable(
 
 void SetRenderStateSmart(
 	D3DRENDERSTATETYPE state,
-	unsigned long value)
+	uint32_t value)
 {
 	if (state < D3DRS_SIMPLE_MAX)
 	{
@@ -1757,9 +1757,9 @@ void SetRenderStateSmart(
 }
 
 void SetTextureStageStateSmart(
-	unsigned long stage,
+	uint32_t stage,
 	D3DTEXTURESTAGESTATETYPE type,
-	unsigned long value)
+	uint32_t value)
 {
 	if (type < D3DTSS_DEFERRED_MAX)
 	{
@@ -1788,8 +1788,8 @@ void SetTextureStageStateSmart(
 void progress_bar_eachframe(
 	void)
 {
-	unsigned long time= GetTickCount();
-	long sound_index;
+	uint32_t time= GetTickCount();
+	int32_t sound_index;
 
 	if (progress_bar_restart)
 	{
@@ -2014,8 +2014,8 @@ static void progress_bar_render(
 	real_rgb_color color;
 	D3DSurface *back_buffer;
 	real t;
-	long sound_index;
-	long stage;
+	int32_t sound_index;
+	int32_t stage;
 
 #ifndef HALO_XBOX_CONSOLE
 	/* port: a step each refresh, as the Xbox's (loading_screen.c); the
@@ -2041,7 +2041,7 @@ static void progress_bar_render(
 		if (progress_bar_globals.sounds[sound_index])
 		{
 			IDirectSoundBuffer_SetVolume(progress_bar_globals.sounds[sound_index],
-				(long)((real)pow(sin(t*3.1415), 0.3f)*volumes[sound_index] - 5000.f));
+				(int32_t)((real)pow(sin(t*3.1415), 0.3f)*volumes[sound_index] - 5000.f));
 		}
 	}
 
@@ -2145,8 +2145,8 @@ static void progress_bar_create_mask_texture(
 	void)
 {
 	D3DLOCKED_RECT locked_rect;
-	unsigned long *pixel;
-	long x, y;
+	uint32_t *pixel;
+	int32_t x, y;
 
 	/* port: a console short of memory may not get it (a stock 64 MB
 	Xbox at its limit): the loading screen then goes without its glow */
@@ -2185,7 +2185,7 @@ static void progress_bar_make_stuff_ready(
 	IDirect3DSurface8 *front_buffer;
 	IDirect3DSurface8 *back_buffer;
 	IDirect3DSurface8 *depth_buffer;
-	long sound_index;
+	int32_t sound_index;
 
 	D3DXMatrixIdentity(&progress_bar_globals.world);
 	D3DXMatrixIdentity(&progress_bar_globals.view);
@@ -2308,7 +2308,7 @@ static void progress_bar_load_loading_texture(
 #endif
 	struct tga_image image;
 	D3DLOCKED_RECT locked_rect;
-	unsigned long *pixels;
+	uint32_t *pixels;
 	FILE *file;
 	boolean picture_read= FALSE;
 
@@ -2364,7 +2364,7 @@ static void progress_bar_load_loading_texture(
 	loading screen: warthog-xbox #171) */
 	if (!picture_read)
 	{
-		long row;
+		int32_t row;
 
 		for (row= 0; row<240; row++)
 			csmemset((byte *)pixels + row*locked_rect.Pitch, 0, 320*sizeof(*pixels));

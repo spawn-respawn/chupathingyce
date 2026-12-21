@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __ACTOR_TYPES_H
 #define __ACTOR_TYPES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -77,12 +78,12 @@ enum actor_race
 
 union real_vector3d;
 
-typedef void (*actor_initialize_proc)(long actor_index);
-typedef void (*actor_decide_action_proc)(long actor_index);
-typedef void (*actor_swarm_control_proc)(long actor_index);
+typedef void (*actor_initialize_proc)(int32_t actor_index);
+typedef void (*actor_decide_action_proc)(int32_t actor_index);
+typedef void (*actor_swarm_control_proc)(int32_t actor_index);
 typedef void (*actor_swarm_aim_jump_proc)(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	float jump_magnitude,
 	union real_vector3d *jump_velocity);
 
@@ -128,14 +129,14 @@ byte actor_type_get_pursuit_controller(
 boolean actor_type_get_swarm(
 	short actor_type);
 void actor_type_initialize(
-	long actor_index);
+	int32_t actor_index);
 void actor_type_decide_action(
-	long actor_index);
+	int32_t actor_index);
 void actor_type_swarm_control(
-	long actor_index);
+	int32_t actor_index);
 void actor_type_swarm_aim_jump(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	float jump_magnitude,
 	union real_vector3d *jump_velocity);
 

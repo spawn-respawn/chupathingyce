@@ -31,7 +31,7 @@ symbols in this file:
 /* ---------- public code */
 
 boolean garbage_update(
-	long garbage_index)
+	int32_t garbage_index)
 {
 	struct garbage_datum *garbage = garbage_get(garbage_index);
 	boolean active;
@@ -46,7 +46,7 @@ boolean garbage_update(
 }
 
 boolean garbage_new(
-	long garbage_index)
+	int32_t garbage_index)
 {
 	struct garbage_datum *garbage = garbage_get(garbage_index);
 

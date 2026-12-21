@@ -49,7 +49,7 @@ typedef char action_uncover_ai_debug_printing_offset_must_be_0xA4[
 /* ---------- public code */
 
 boolean action_uncover_setup_target(
-	long actor_index,
+	int32_t actor_index,
 	boolean able_to_search,
 	struct uncover_state_data *state_data)
 {
@@ -68,7 +68,7 @@ boolean action_uncover_setup_target(
 }
 
 boolean action_uncover_setup_pursuit(
-	long actor_index,
+	int32_t actor_index,
 	short firing_position_index,
 	struct uncover_state_data *state_data)
 {
@@ -105,7 +105,7 @@ boolean action_uncover_setup_pursuit(
 }
 
 boolean action_uncover_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct uncover_state_data *state_data = &actor->state.action_data.uncover;
@@ -116,7 +116,7 @@ boolean action_uncover_perform(
 		!state_data->uncover_done)
 	{
 		boolean position_flags;
-		long previous_owner_actor_index;
+		int32_t previous_owner_actor_index;
 		short selected_firing_position_index;
 		struct firing_position candidate;
 		char temporary[256];
@@ -186,7 +186,7 @@ boolean action_uncover_perform(
 }
 
 void action_uncover_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
@@ -256,7 +256,7 @@ void action_uncover_control(
 }
 
 void action_uncover_flush_position_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct uncover_state_data *state_data = &actor_get(actor_index)->state.action_data.uncover;
 
@@ -269,7 +269,7 @@ void action_uncover_flush_position_indices(
 }
 
 void action_uncover_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct uncover_state_data *state_data = &actor_get(actor_index)->state.action_data.uncover;
 
@@ -279,7 +279,7 @@ void action_uncover_flush_structure_indices(
 }
 
 void action_uncover_modify_color(
-	long actor_index,
+	int32_t actor_index,
 	real_argb_color *color)
 {
 	struct uncover_state_data *state_data = &actor_get(actor_index)->state.action_data.uncover;
@@ -296,7 +296,7 @@ void action_uncover_modify_color(
 }
 
 void action_uncover_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	char temporary[256];
 	struct actor_datum *actor = actor_get(actor_index);
@@ -315,7 +315,7 @@ void action_uncover_begin(
 		get_global_random_seed_address(),
 		lower_bound,
 		upper_bound);
-	state_data->uncover_desired_time = (long)(uncover_time*TICKS_PER_SECOND);
+	state_data->uncover_desired_time = (int32_t)(uncover_time*TICKS_PER_SECOND);
 	state_data->uncover_remaining_time = state_data->uncover_desired_time;
 
 	if (ACTION_UNCOVER_DEBUG_PRINTING_ENABLED())
@@ -351,7 +351,7 @@ void action_uncover_begin(
 }
 
 void action_uncover_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	char actor_name[256];
 	char reason[256];

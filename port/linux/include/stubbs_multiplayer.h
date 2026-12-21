@@ -14,6 +14,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef STUBBS_MULTIPLAYER_H
 #define STUBBS_MULTIPLAYER_H
+#include <stdint.h>
 
 /* (HALO_CONSOLE_NO_STUBBS: which build has Stubbs mode, read here so
 every unit sees the same side of the switch) */
@@ -53,7 +54,7 @@ boolean stubbs_multiplayer_remote_machine_refused(void);
 file indices, -1 an empty slot): the first profile of his own that isn't
 the one player 1 chose, else an empty slot, else -1 to leave the list
 where Halo put it (on player 1's), in Stubbs mode only */
-short stubbs_multiplayer_profile_list_start(short local_player_index, long const *profile_indices, short count);
+short stubbs_multiplayer_profile_list_start(short local_player_index, int32_t const *profile_indices, short count);
 
 #else
 /* (a console leaves Stubbs mode out, HALO_CONSOLE_NO_STUBBS in
@@ -65,7 +66,7 @@ static __inline boolean stubbs_multiplayer_profile_chosen(struct widget_instance
 { (void)widget; (void)event; (void)widget_deleted; (void)result; return FALSE; }
 static __inline boolean stubbs_multiplayer_join_refused(char const *map_name) { (void)map_name; return FALSE; }
 static __inline boolean stubbs_multiplayer_remote_machine_refused(void) { return FALSE; }
-static __inline short stubbs_multiplayer_profile_list_start(short local_player_index, long const *profile_indices,
+static __inline short stubbs_multiplayer_profile_list_start(short local_player_index, int32_t const *profile_indices,
 	short count)
 { (void)local_player_index; (void)profile_indices; (void)count; return -1; }
 #endif

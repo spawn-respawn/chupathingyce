@@ -173,13 +173,13 @@ typedef char verify_scenario_netgame_flags_offset[
 static void point3d_to_point2d(
 	real_point3d const *points,
 	real_point2d *points2d,
-	long point_count);
+	int32_t point_count);
 static void find_hill(
 	void);
-static long find_next_hill(
-	long hill_id);
+static int32_t find_next_hill(
+	int32_t hill_id);
 static boolean player_inside_hill(
-	long player_index);
+	int32_t player_index);
 static void king_calculate_hill_state(
 	void);
 
@@ -198,8 +198,8 @@ Headhunter's: opence_wire.h), each found here as the first is (find_hill).
 Our hosts play one hill: none */
 struct king_hill_shape
 {
-	long hill_id;
-	long point_count;
+	int32_t hill_id;
+	int32_t point_count;
 	real_point3d points[MAXIMUM_HILL_POINTS];
 	real_point2d convex_hull[MAXIMUM_HILL_POINTS];
 	real_point3d center;
@@ -209,7 +209,7 @@ struct king_hill_shape
 
 static struct
 {
-	long count;
+	int32_t count;
 	struct king_hill_shape shapes[OPENCE_WIRE_KING_EXTRA_HILLS];
 } king_extra_hills;
 #endif
@@ -218,8 +218,8 @@ static struct
 /* port: King of the Hill's scores (by team, a free-for-all's player its
 own) and its hill, as Custom Edition's clients are told them
 (port/linux/host/server_ce.c) */
-long const *game_engine_king_get_state(
-	long *hill_id)
+int32_t const *game_engine_king_get_state(
+	int32_t *hill_id)
 {
 	*hill_id = king_globals.hill_id;
 	return king_globals.score;
@@ -254,7 +254,7 @@ static void king_engine_game_ending(
 }
 
 static void king_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	return;
 }
@@ -281,12 +281,12 @@ static void king_engine_pregame_post_rasterize(
 an OpenCE host's others) */
 static void king_draw_hill(
 	real_point3d const *hill_points,
-	long hill_point_count)
+	int32_t hill_point_count)
 {
 	struct game_globals *game_globals;
 	struct game_globals_multiplayer_information *multiplayer_information;
-	long shader_index;
-	long point_index;
+	int32_t shader_index;
+	int32_t point_index;
 	real hill_perimeter;
 	real accumulated_distance;
 	real inverse_segment_count;
@@ -371,7 +371,7 @@ static void king_engine_post_rasterize(
 	/* port: and an OpenCE host's other hills (its Multi-Hill King, its
 	Headhunter's two) */
 	{
-		long hill_index;
+		int32_t hill_index;
 
 		for (hill_index = 0; hill_index < king_extra_hills.count; hill_index++)
 		{
@@ -385,19 +385,19 @@ static void king_engine_post_rasterize(
 }
 
 static void king_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type)
 {
 	return;
 }
 
 static void king_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
-{ HALO2(if (killing_player_index != NONE && dead_player_index != NONE) { extern void h2_medals_king_kill(long killing_player_index, long dead_player_index, boolean friendly_fire, boolean killer_on_hill, boolean dead_on_hill); h2_medals_king_kill(killing_player_index, dead_player_index, friendly_fire, king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index)], king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index)]); })
+{ HALO2(if (killing_player_index != NONE && dead_player_index != NONE) { extern void h2_medals_king_kill(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire, boolean killer_on_hill, boolean dead_on_hill); h2_medals_king_kill(killing_player_index, dead_player_index, friendly_fire, king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index)], king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index)]); })
 #ifdef HALO_GAME_BROWSER
 	/* port: Headhunter's skulls: delivered by one killed on a hill, else
 	dropped where they fell (port/linux/game/headhunter.c) */
@@ -415,8 +415,8 @@ static void king_engine_player_killed_player(
 /* port: no Headhunter skull is picked up as a weapon (the host decides
 pickups; a client's agrees, so it shows none held) */
 static boolean king_engine_allow_pick_up(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	(void)unit_index;
 	return !headhunter_enabled() || headhunter_allow_pick_up(weapon_index);
@@ -424,15 +424,15 @@ static boolean king_engine_allow_pick_up(
 #endif
 
 static void king_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	return;
 }
 
 static void king_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	/* port: not the time of a player who quit from the slot (as slayer's) */
 	king_globals.on_the_hill[slot] = FALSE;
@@ -462,7 +462,7 @@ static void king_engine_game_starting(
 }
 
 static wchar_t *king_get_score_string(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer)
 {
 	struct player_datum *player = player_get(player_index);
@@ -481,7 +481,7 @@ static wchar_t *king_get_score_string(
 }
 
 static wchar_t *king_get_team_score_string(
-	long team_index,
+	int32_t team_index,
 	wchar_t *buffer)
 {
 #ifdef HALO_GAME_BROWSER
@@ -501,7 +501,7 @@ static boolean king_engine_initialize_for_new_map(
 {
 	struct scenario *scenario = global_scenario_get();
 	/* port: a long counter, for a map's long count */
-	long flag_index;
+	int32_t flag_index;
 
 	csmemset(&king_globals, 0, sizeof(king_globals));
 	king_engine_num_hills = 0;
@@ -544,7 +544,7 @@ static boolean king_engine_initialize_for_new_map(
 	}
 
 	king_globals.hill_id = 0;
-	king_globals.hill_timer = HILL_MOVE_TIME; HALO2({ extern long h3_gameplay_hill_move_ticks(long ticks); king_globals.hill_timer = h3_gameplay_hill_move_ticks(king_globals.hill_timer); /* port: a Halo 3 level's hill moves at Halo 3's times (h3_gameplay.c) */ })
+	king_globals.hill_timer = HILL_MOVE_TIME; HALO2({ extern int32_t h3_gameplay_hill_move_ticks(int32_t ticks); king_globals.hill_timer = h3_gameplay_hill_move_ticks(king_globals.hill_timer); /* port: a Halo 3 level's hill moves at Halo 3's times (h3_gameplay.c) */ })
 	king_globals.hill_previous_controller = NONE;
 	king_globals.hill_state = king_hill_uncontrolled;
 	find_hill();
@@ -559,7 +559,7 @@ static boolean king_engine_initialize_for_new_map(
 }
 
 static void king_engine_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -571,7 +571,7 @@ static void king_engine_player_update(
 
 		if (game_engine_can_score() && player_inside_hill(player_index))
 		{
-			king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = TRUE; HALO2(if (!network_game_distributed_client() && __extension__ ({ extern boolean h2_rules_king_uncontested(void); extern boolean h3_spec_king_uncontested(void); h2_rules_king_uncontested() || h3_spec_king_uncontested(); /* (port: and Halo 3's Team King, h3_spec_rules.c) */ })) { struct data_iterator h2_iterator; struct player_datum *h2_other; boolean h2_contested = FALSE; data_iterator_new(&h2_iterator, player_data); while ((h2_other = (struct player_datum *)data_iterator_next(&h2_iterator)) != NULL) if (h2_other->team_index != player->team_index && player_inside_hill(h2_iterator.datum_index)) h2_contested = TRUE; if (h2_contested) { extern void h3_spec_king_contested(long player_index); h3_spec_king_contested(player_index); game_engine_state_message(player_index, king_message_you_are_on_the_hill, player_index); return; } /* port: Halo 2's King: a hill with two sides in it counts for nobody (h2_rules.c) */ })
+			king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = TRUE; HALO2(if (!network_game_distributed_client() && __extension__ ({ extern boolean h2_rules_king_uncontested(void); extern boolean h3_spec_king_uncontested(void); h2_rules_king_uncontested() || h3_spec_king_uncontested(); /* (port: and Halo 3's Team King, h3_spec_rules.c) */ })) { struct data_iterator h2_iterator; struct player_datum *h2_other; boolean h2_contested = FALSE; data_iterator_new(&h2_iterator, player_data); while ((h2_other = (struct player_datum *)data_iterator_next(&h2_iterator)) != NULL) if (h2_other->team_index != player->team_index && player_inside_hill(h2_iterator.datum_index)) h2_contested = TRUE; if (h2_contested) { extern void h3_spec_king_contested(int32_t player_index); h3_spec_king_contested(player_index); game_engine_state_message(player_index, king_message_you_are_on_the_hill, player_index); return; } /* port: Halo 2's King: a hill with two sides in it counts for nobody (h2_rules.c) */ })
 			/* (a client of the distributed netcode has the host's scores,
 			game_engine_king_read_network_state, and shows who is on the
 			hill as it sees them) */
@@ -582,8 +582,8 @@ static void king_engine_player_update(
 			if (!network_game_distributed_client() && !headhunter_enabled() &&
 				king_globals.score_tick[player->team_index] < game_time_get())
 			{
-				long score_to_win;
-				long score;
+				int32_t score_to_win;
+				int32_t score;
 
 				king_globals.score[player->team_index]++;
 				king_globals.score_tick[player->team_index] = game_time_get();
@@ -634,15 +634,15 @@ static void king_engine_player_update(
 }
 
 static boolean king_engine_display_score(
-	long player_index,
-	long message,
-	long message_player_index,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_player_index,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	struct player_datum *player = player_get(player_index);
 	boolean result = TRUE;
-	long string_list_index;
+	int32_t string_list_index;
 	wchar_t *string;
 	/* port: (the name the scoreboard shows: game_engine_player_shown_name) */
 	wchar_t shown_name[GAME_ENGINE_SHOWN_NAME_LENGTH];
@@ -668,7 +668,7 @@ static boolean king_engine_display_score(
 	case king_message_you_are_on_the_hill:
 		{
 			struct player_datum *other_player = player_get(message_player_index);
-			long score = king_globals.score[other_player->team_index]/TICKS_PER_SECOND;
+			int32_t score = king_globals.score[other_player->team_index]/TICKS_PER_SECOND;
 
 			if (message == king_message_you_are_on_the_hill)
 			{
@@ -732,8 +732,8 @@ static boolean king_engine_display_score(
 	return result;
 }
 
-static long king_get_score(
-	long player_index,
+static int32_t king_get_score(
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
@@ -748,9 +748,9 @@ static long king_get_score(
 /* port: whether a player is on a hill in play, as king_engine_player_update
 found them this tick (Headhunter's deliveries: headhunter.c) */
 boolean game_engine_king_player_on_hill(
-	long player_index)
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	return VALID_INDEX(slot, MAXIMUM_KING_SCORE_SLOTS) && king_globals.on_the_hill[slot];
 }
@@ -758,9 +758,9 @@ boolean game_engine_king_player_on_hill(
 /* port: (the host) score added to a player's team's (their own in a free
 for all), which its clients take with king_globals, and to their time on
 the hill, which is their own score; the team's score after */
-long game_engine_king_add_score(
-	long player_index,
-	long score)
+int32_t game_engine_king_add_score(
+	int32_t player_index,
+	int32_t score)
 {
 	struct player_datum *player = player_get(player_index);
 	struct king_statistics *statistics = &player->statistics.multiplayer_statistics.king_statistics;
@@ -792,14 +792,14 @@ void render_dynamic_quad_initialize(
 
 void render_dynamic_quad(
 	struct model_vertex_uncompressed *verts,
-	long shader_index,
+	int32_t shader_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation,
 	real u_scale,
 	real v_scale)
 {
-	long triangle_buffer_index;
-	long vertex_buffer_index;
+	int32_t triangle_buffer_index;
+	int32_t vertex_buffer_index;
 
 	rasterizer_globals.current_lock_operation = _rasterizer_lock_koth;
 	triangle_buffer_index = rasterizer_dynamic_triangles_new(2);
@@ -906,7 +906,7 @@ void render_dynamic_quad(
 static wchar_t *king_get_score_header_string(
 	wchar_t *buffer)
 {
-	long string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
+	int32_t string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
 	wchar_t const *string;
 
 #ifdef HALO_GAME_BROWSER
@@ -931,8 +931,8 @@ static wchar_t *king_get_score_header_string(
 }
 
 static boolean king_engine_goal_matches_player(
-	long player_index,
-	long goal_index)
+	int32_t player_index,
+	int32_t goal_index)
 {
 	boolean matches = !king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)];
 
@@ -951,9 +951,9 @@ static void king_engine_update(
 		--king_globals.hill_timer == 0)
 	{
 		/* port: the hill in play before it moves (Headhunter's word of it) */
-		long previous_hill_id = king_globals.hill_id;
+		int32_t previous_hill_id = king_globals.hill_id;
 
-		king_globals.hill_timer = HILL_MOVE_TIME; HALO2({ extern long h3_gameplay_hill_move_ticks(long ticks); king_globals.hill_timer = h3_gameplay_hill_move_ticks(king_globals.hill_timer); /* port: a Halo 3 level's hill moves at Halo 3's times (h3_gameplay.c) */ })
+		king_globals.hill_timer = HILL_MOVE_TIME; HALO2({ extern int32_t h3_gameplay_hill_move_ticks(int32_t ticks); king_globals.hill_timer = h3_gameplay_hill_move_ticks(king_globals.hill_timer); /* port: a Halo 3 level's hill moves at Halo 3's times (h3_gameplay.c) */ })
 		king_globals.hill_id = find_next_hill(king_globals.hill_id);
 		find_hill();
 		game_engine_play_multiplayer_sound(_multiplayer_sound_hill_move);
@@ -1025,9 +1025,9 @@ static void king_engine_update(
 static void point3d_to_point2d(
 	real_point3d const *points,
 	real_point2d *points2d,
-	long point_count)
+	int32_t point_count)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < point_count; i++)
 	{
@@ -1042,8 +1042,8 @@ static void point3d_to_point2d(
 hull), its hull in the plane, its middle, top and bottom; *point_count 0
 for none (and the rest left) */
 static void king_find_hill_shape(
-	long hill_id,
-	long *hill_point_count,
+	int32_t hill_id,
+	int32_t *hill_point_count,
 	real_point3d *hill_points,
 	real_point2d *convex_hull,
 	real_point3d *hill_center,
@@ -1051,14 +1051,14 @@ static void king_find_hill_shape(
 	real *hill_bottom)
 {
 	struct scenario *scenario = global_scenario_get();
-	long flag_indices[MAXIMUM_HILL_POINTS];
+	int32_t flag_indices[MAXIMUM_HILL_POINTS];
 	real_point3d points[MAXIMUM_HILL_POINTS];
 	real_point2d points2d[MAXIMUM_HILL_POINTS];
 	short hull_indices[MAXIMUM_HILL_POINTS];
 	real_point3d minimum, maximum;
-	long point_count;
+	int32_t point_count;
 	short hull_point_count;
-	long i;
+	int32_t i;
 
 	point_count = find_netgame_flags(
 		NULL,
@@ -1123,7 +1123,7 @@ static void king_find_hill_shape(
 		*hill_top = maximum.z + 0.8f;
 		hill_center->x = (maximum.x + minimum.x)*0.5f;
 		hill_center->y = (maximum.y + minimum.y)*0.5f;
-		hill_center->z = (maximum.z + minimum.z)*0.5f; HALO2({ extern boolean h2_rules_level(void); long all_indices[64]; long all_count; real bottom = minimum.z; real top = maximum.z; if (h2_rules_level()) { all_count = find_netgame_flags(NULL, 0.0f, 0.0f, _netgame_flag_hill, (short)hill_id, NUMBEROF(all_indices), all_indices); for (i = 0; i < all_count; i++) { struct scenario_netgame_flag *flag = TAG_BLOCK_GET_ELEMENT( &scenario->netgame_flags, all_indices[i], struct scenario_netgame_flag); bottom = MIN(bottom, flag->position.z); top = MAX(top, flag->position.z); } *hill_bottom = bottom - 0.1f; *hill_top = top + 0.8f; { void platform_log(char const *format, ...); platform_log("king: hill %ld at (%.2f %.2f %.2f) of %ld points, %d corners, heights %.2f..%.2f", hill_id, hill_center->x, hill_center->y, hill_center->z, all_count, hull_point_count, bottom, top); } } })
+		hill_center->z = (maximum.z + minimum.z)*0.5f; HALO2({ extern boolean h2_rules_level(void); int32_t all_indices[64]; int32_t all_count; real bottom = minimum.z; real top = maximum.z; if (h2_rules_level()) { all_count = find_netgame_flags(NULL, 0.0f, 0.0f, _netgame_flag_hill, (short)hill_id, NUMBEROF(all_indices), all_indices); for (i = 0; i < all_count; i++) { struct scenario_netgame_flag *flag = TAG_BLOCK_GET_ELEMENT( &scenario->netgame_flags, all_indices[i], struct scenario_netgame_flag); bottom = MIN(bottom, flag->position.z); top = MAX(top, flag->position.z); } *hill_bottom = bottom - 0.1f; *hill_top = top + 0.8f; { void platform_log(char const *format, ...); platform_log("king: hill %d at (%.2f %.2f %.2f) of %d points, %d corners, heights %.2f..%.2f", hill_id, hill_center->x, hill_center->y, hill_center->z, all_count, hull_point_count, bottom, top); } } })
 	}
 
 	return;
@@ -1142,7 +1142,7 @@ static void find_hill(
 top (player_inside_hill's test, for any hill) */
 static boolean king_point_inside_hill(
 	real_point3d const *position,
-	long hill_point_count,
+	int32_t hill_point_count,
 	real_point2d const *convex_hull,
 	real hill_top,
 	real hill_bottom)
@@ -1161,7 +1161,7 @@ static boolean king_point_inside_hill(
 }
 
 static boolean player_inside_hill(
-	long player_index)
+	int32_t player_index)
 {
 	boolean inside = FALSE;
 
@@ -1179,7 +1179,7 @@ static boolean player_inside_hill(
 #ifdef HALO_GAME_BROWSER
 			/* port: or one of an OpenCE host's others */
 			{
-				long hill_index;
+				int32_t hill_index;
 
 				for (hill_index = 0; !inside && hill_index < king_extra_hills.count; hill_index++)
 				{
@@ -1204,8 +1204,8 @@ static void king_calculate_hill_state(
 	if (game_engine_has_teams())
 	{
 		struct data_iterator player_iterator;
-		long red_count = 0;
-		long blue_count = 0;
+		int32_t red_count = 0;
+		int32_t blue_count = 0;
 
 		data_iterator_new(&player_iterator, player_data);
 		player = (struct player_datum *)data_iterator_next(&player_iterator);
@@ -1258,8 +1258,8 @@ static void king_calculate_hill_state(
 	else
 	{
 		struct data_iterator player_iterator;
-		long player_count = 0;
-		long controller;
+		int32_t player_count = 0;
+		int32_t controller;
 
 		data_iterator_new(&player_iterator, player_data);
 		player = (struct player_datum *)data_iterator_next(&player_iterator);
@@ -1311,12 +1311,12 @@ static void king_calculate_hill_state(
 	return;
 }
 
-static long find_next_hill(
-	long hill_id)
+static int32_t find_next_hill(
+	int32_t hill_id)
 {
 	/* port: with no other hill (a map with one), the same hill. January left
 	it unset, and king_engine_update could loop looking for a hill */
-	long next_hill_id = hill_id;
+	int32_t next_hill_id = hill_id;
 	short start_index = random_range(0, king_engine_num_hills);
 	short i;
 
@@ -1385,23 +1385,23 @@ typedef char verify_king_network_state_size[
 (game_engine_network_state_fold) */
 static struct game_engine_network_state_field const king_network_state_fields[] =
 {
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* score (by team: a player's in free for all) */
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* score_tick */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* score (by team: a player's in free for all) */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* score_tick */
 	{ sizeof(boolean), TRUE, 0, 0 }, /* on_the_hill */
 	/* the hill, from hill_point_count to hill_timer: every part a long or a
 	real */
-	{ sizeof(struct king_globals) - offsetof(struct king_globals, hill_point_count), FALSE, 0, sizeof(long) },
+	{ sizeof(struct king_globals) - offsetof(struct king_globals, hill_point_count), FALSE, 0, sizeof(int32_t) },
 };
 
-#define KING_NETWORK_STATE_FIELDS ((long)(sizeof(king_network_state_fields) / sizeof(king_network_state_fields[0])))
+#define KING_NETWORK_STATE_FIELDS ((int32_t)(sizeof(king_network_state_fields) / sizeof(king_network_state_fields[0])))
 #endif
 
 /* the size of a host's King state this build reads: its own, or (the
 console's limits) a PC host's at the network's 128 slots */
 static boolean king_network_state_size_read(
-	long size)
+	int32_t size)
 {
-	if (size == (long)sizeof(struct king_globals))
+	if (size == (int32_t)sizeof(struct king_globals))
 		return TRUE;
 #ifdef HALO_PORT_CONSOLE_LIMITS
 	if (size == game_engine_network_state_fields_size(king_network_state_fields, KING_NETWORK_STATE_FIELDS))
@@ -1419,11 +1419,11 @@ byte swap alike). The plain part is the same as a one-hill game's (in
 Headhunter, the bytes of who is on the hill count skulls: a client of ours
 never reads them). NONE for a size this build doesn't read. Our hosts never
 send the block (game_engine_king_write_network_state) */
-static long king_network_state_plain_size(
+static int32_t king_network_state_plain_size(
 	byte const *buffer,
-	long size)
+	int32_t size)
 {
-	long plain_size = size - OPENCE_WIRE_KING_HILLS_SIZE;
+	int32_t plain_size = size - OPENCE_WIRE_KING_HILLS_SIZE;
 
 	if (king_network_state_size_read(size))
 		return size;
@@ -1444,11 +1444,11 @@ static long king_network_state_plain_size(
 
 /* the distributed netcode (port/linux/game/network_distributed.c): the game
 type's state the host sends its clients */
-long game_engine_king_write_network_state(
+int32_t game_engine_king_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
-	if (size < (long)sizeof(king_globals))
+	if (size < (int32_t)sizeof(king_globals))
 		return 0;
 	csmemcpy(buffer, &king_globals, sizeof(king_globals));
 #ifdef HALO_GAME_BROWSER
@@ -1467,11 +1467,11 @@ plain state of plain_size bytes (none without one), each found by its id as
 the first is; a hill already found is kept */
 static void king_read_extra_hills(
 	byte const *buffer,
-	long size,
-	long plain_size)
+	int32_t size,
+	int32_t plain_size)
 {
 	struct opence_wire_king_hills hills;
-	long hill_index;
+	int32_t hill_index;
 
 	if (size == plain_size || opence_wire_king_state_plain(buffer, size, plain_size, &hills) != plain_size)
 		hills.count = 0;
@@ -1499,11 +1499,11 @@ static void king_read_extra_hills(
 /* a client: the sounds of a team's score passing from previous_score to
 score (the host's as king_engine_player_update plays them each tick) */
 static void king_client_score_sounds(
-	long team_index,
-	long previous_score,
-	long score)
+	int32_t team_index,
+	int32_t previous_score,
+	int32_t score)
 {
-	long score_to_win = game_engine_get_variant()->universal_variant.score_to_win*TICKS_PER_MINUTE; HALO2(if (__extension__ ({ int h3_net_score_seconds(void); h3_net_score_seconds(); })) score_to_win /= 60;)
+	int32_t score_to_win = game_engine_get_variant()->universal_variant.score_to_win*TICKS_PER_MINUTE; HALO2(if (__extension__ ({ int h3_net_score_seconds(void); h3_net_score_seconds(); })) score_to_win /= 60;)
 
 	if (score <= previous_score || previous_score < 0)
 		return;
@@ -1552,14 +1552,14 @@ drawing indexes by), and who is on the hill and the hill's state (which
 king_calculate_hill_state keeps from what it sees, sounding as it changes) */
 boolean game_engine_king_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct king_globals state;
-	long team_index;
-	long whole_size = size;
+	int32_t team_index;
+	int32_t whole_size = size;
 #ifdef HALO_PORT_CONSOLE_LIMITS
-	long folded;
+	int32_t folded;
 #endif
 
 	/* (an OpenCE host's game of more than one hill: its block of hills past
@@ -1580,11 +1580,11 @@ boolean game_engine_king_read_network_state(
 		return FALSE;
 	if (folded == NONE)
 #endif
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return FALSE;
 	else
 		csmemcpy(&state, buffer, sizeof(state));
-	for (team_index = 0; team_index < (long)NUMBEROF(state.score); team_index++)
+	for (team_index = 0; team_index < (int32_t)NUMBEROF(state.score); team_index++)
 	{
 		if (!first)
 			king_client_score_sounds(team_index, king_globals.score[team_index], state.score[team_index]);
@@ -1611,7 +1611,7 @@ boolean game_engine_king_read_network_state(
 /* port: (game_engine.h) the state in the wire's byte order, either way */
 void game_engine_king_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct king_globals *state = (struct king_globals *)buffer;
 
@@ -1628,12 +1628,12 @@ void game_engine_king_network_state_byte_swap(
 		return;
 	}
 #endif
-	if (size != (long)sizeof(*state))
+	if (size != (int32_t)sizeof(*state))
 		return;
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, score, score_tick, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, score, score_tick, sizeof(int32_t));
 	/* (who is on the hill: booleans, bytes; then the hill, every part of it
 	a long or a real) */
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, hill_point_count, hill_timer, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, hill_point_count, hill_timer, sizeof(int32_t));
 }
 #endif
 
@@ -1642,19 +1642,19 @@ void game_engine_king_network_state_byte_swap(
 game/ce_game.c): ticks, by team (a free-for-all's player its own), count
 of them */
 void game_engine_king_set_scores(
-	long const *scores,
-	long count)
+	int32_t const *scores,
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < count && index < (long)NUMBEROF(king_globals.score); index++)
+	for (index = 0; index < count && index < (int32_t)NUMBEROF(king_globals.score); index++)
 		king_globals.score[index] = scores[index];
 }
 
 /* port: and its hill (0 to 15), found here as a client of the distributed
 netcode finds the host's; sound: the hill's move is heard */
 void game_engine_king_set_hill(
-	long hill_id,
+	int32_t hill_id,
 	boolean sound)
 {
 	if (hill_id == king_globals.hill_id)
@@ -1684,7 +1684,7 @@ boolean king_bot_hill(
 boolean king_bot_hill_reach(
 	real *radius)
 {
-	long point_index;
+	int32_t point_index;
 	real most = 0.f;
 
 	if (game_engine != &king_engine || king_globals.hill_point_count <= 0)
@@ -1703,10 +1703,10 @@ boolean king_bot_hill_reach(
 }
 
 boolean king_bot_player_on_hill(
-	long player_absolute_index)
+	int32_t player_absolute_index)
 {
 	return game_engine == &king_engine && player_absolute_index >= 0 &&
-		player_absolute_index < (long)NUMBEROF(king_globals.on_the_hill) &&
+		player_absolute_index < (int32_t)NUMBEROF(king_globals.on_the_hill) &&
 		king_globals.on_the_hill[player_absolute_index];
 }
 #endif

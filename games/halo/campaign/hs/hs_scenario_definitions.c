@@ -77,11 +77,11 @@ symbols in this file:
 static void hs_syntax_data_byte_swap(
 	void *owner,
 	void *data,
-	long size);
+	int32_t size);
 
 static struct tag_field hs_script_fields[6];
 static struct tag_field hs_global_fields[7];
-static unsigned long hs_reference_group_tags[3];
+static uint32_t hs_reference_group_tags[3];
 static struct tag_field hs_reference_fields[3];
 static struct tag_field hs_source_fields[3];
 static byte_swap_code hs_data_array_codes[14];
@@ -156,7 +156,7 @@ struct tag_block_definition hs_globals_block =
 	NULL,
 };
 
-static unsigned long hs_reference_group_tags[3] = { 0, NONE, 0 };
+static uint32_t hs_reference_group_tags[3] = { 0, NONE, 0 };
 
 static struct tag_field hs_reference_fields[3] =
 {
@@ -281,9 +281,9 @@ struct tag_data_definition hs_string_data_definition =
 static void hs_syntax_data_byte_swap(
 	void *owner,
 	void *data,
-	long size)
+	int32_t size)
 {
-	long data_size;
+	int32_t data_size;
 
 	if (size)
 	{
@@ -303,7 +303,7 @@ static void hs_syntax_data_byte_swap(
 
 		if (data_size>=0 && (data_size%sizeof(struct hs_syntax_node))==0)
 		{
-			long syntax_node_count= data_size/sizeof(struct hs_syntax_node);
+			int32_t syntax_node_count= data_size/sizeof(struct hs_syntax_node);
 
 			byte_swap_data(&hs_data_array_definition, data, 1);
 			data= (byte *)data+sizeof(struct data_array);

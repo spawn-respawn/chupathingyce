@@ -381,34 +381,34 @@ static void updater_partial_path(char *path, size_t size, const char *name)
 
 /* ---------- the zip file (the release's), stored or deflated entries */
 
-static unsigned long zip_word(const unsigned char *bytes)
+static uint32_t zip_word(const unsigned char *bytes)
 {
-	return (unsigned long)bytes[0] | (unsigned long)bytes[1] << 8;
+	return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8;
 }
 
-static unsigned long zip_long(const unsigned char *bytes)
+static uint32_t zip_long(const unsigned char *bytes)
 {
 	return zip_word(bytes) | zip_word(bytes + 2) << 16;
 }
 
 /* an entry's data, unpacked, to the file at path; why it could not be is
 written to reason */
-static int zip_extract_entry(SDL_IOStream *zip, unsigned long local_offset, int method,
-	unsigned long packed_size, unsigned long size, unsigned long crc, const char *path,
+static int zip_extract_entry(SDL_IOStream *zip, uint32_t local_offset, int method,
+	uint32_t packed_size, uint32_t size, uint32_t crc, const char *path,
 	char *reason, size_t reason_size)
 {
 	unsigned char header[30];
 	unsigned char input[16384], output[16384];
 	SDL_IOStream *file;
 	z_stream stream;
-	unsigned long remaining = packed_size, written = 0, checksum = crc32(0L, Z_NULL, 0);
+	uint32_t remaining = packed_size, written = 0, checksum = crc32(0L, Z_NULL, 0);
 	int succeeded = 0, ended = 0;
 
 	if (SDL_SeekIO(zip, (Sint64)local_offset, SDL_IO_SEEK_SET) < 0 ||
 		SDL_ReadIO(zip, header, sizeof(header)) != sizeof(header) || zip_long(header) != 0x04034b50 ||
 		SDL_SeekIO(zip, (Sint64)(zip_word(header + 26) + zip_word(header + 28)), SDL_IO_SEEK_CUR) < 0)
 	{
-		snprintf(reason, reason_size, "its header at %lu could not be read (%s)", local_offset, SDL_GetError());
+		snprintf(reason, reason_size, "its header at %u could not be read (%s)", local_offset, SDL_GetError());
 		return 0;
 	}
 	file = SDL_IOFromFile(path, "wb");
@@ -430,25 +430,25 @@ static int zip_extract_entry(SDL_IOStream *zip, unsigned long local_offset, int 
 
 		if (count && SDL_ReadIO(zip, input, count) != count)
 		{
-			snprintf(reason, reason_size, "the download ended %lu bytes early (%s)", remaining, SDL_GetError());
+			snprintf(reason, reason_size, "the download ended %u bytes early (%s)", remaining, SDL_GetError());
 			break;
 		}
-		remaining -= (unsigned long)count;
+		remaining -= (uint32_t)count;
 		if (method == 0)
 		{
 			/* (no more than the entry says it holds) */
 			if (count > size - written)
 			{
-				snprintf(reason, reason_size, "it unpacks to more than %lu bytes", size);
+				snprintf(reason, reason_size, "it unpacks to more than %u bytes", size);
 				break;
 			}
 			if (SDL_WriteIO(file, input, count) != count)
 			{
-				snprintf(reason, reason_size, "could not write %s after %lu bytes (%s)", path, written, SDL_GetError());
+				snprintf(reason, reason_size, "could not write %s after %u bytes (%s)", path, written, SDL_GetError());
 				break;
 			}
 			checksum = crc32(checksum, input, (uInt)count);
-			written += (unsigned long)count;
+			written += (uint32_t)count;
 		}
 		else
 		{
@@ -469,18 +469,18 @@ static int zip_extract_entry(SDL_IOStream *zip, unsigned long local_offset, int 
 				/* (no more than the entry says it holds) */
 				if (produced > size - written)
 				{
-					snprintf(reason, reason_size, "it unpacks to more than %lu bytes", size);
+					snprintf(reason, reason_size, "it unpacks to more than %u bytes", size);
 					result = Z_ERRNO;
 					break;
 				}
 				if (SDL_WriteIO(file, output, produced) != produced)
 				{
-					snprintf(reason, reason_size, "could not write %s after %lu bytes (%s)", path, written, SDL_GetError());
+					snprintf(reason, reason_size, "could not write %s after %u bytes (%s)", path, written, SDL_GetError());
 					result = Z_ERRNO;
 					break;
 				}
 				checksum = crc32(checksum, output, (uInt)produced);
-				written += (unsigned long)produced;
+				written += (uint32_t)produced;
 			} while (stream.avail_out == 0 && result != Z_STREAM_END);
 			if (result == Z_STREAM_END)
 				ended = 1;
@@ -488,7 +488,7 @@ static int zip_extract_entry(SDL_IOStream *zip, unsigned long local_offset, int 
 			{
 				if (result != Z_ERRNO)
 				{
-					snprintf(reason, reason_size, "zlib stopped with %d after %lu of %lu bytes (%s)", result, written, size,
+					snprintf(reason, reason_size, "zlib stopped with %d after %u of %u bytes (%s)", result, written, size,
 						stream.msg ? stream.msg : "no message");
 				}
 				break;
@@ -500,9 +500,9 @@ static int zip_extract_entry(SDL_IOStream *zip, unsigned long local_offset, int 
 		if (ended || !remaining)
 		{
 			if (written != size)
-				snprintf(reason, reason_size, "it unpacked to %lu bytes, not %lu", written, size);
+				snprintf(reason, reason_size, "it unpacked to %u bytes, not %u", written, size);
 			else if (checksum != crc)
-				snprintf(reason, reason_size, "its CRC is %08lx, not %08lx", checksum, crc);
+				snprintf(reason, reason_size, "its CRC is %08x, not %08x", checksum, crc);
 			else
 				succeeded = 1;
 			break;
@@ -587,7 +587,7 @@ static int zip_extract(SDL_IOStream *zip, char names[][256], int *executable, in
 	unsigned char tail[65536 + 22];
 	Sint64 size;
 	size_t tail_size, index;
-	unsigned long entries = 0, directory_offset = 0, entry, allowed = 0;
+	uint32_t entries = 0, directory_offset = 0, entry, allowed = 0;
 	int found = 0, succeeded = 0;
 
 	*name_count = 0;
@@ -618,7 +618,7 @@ static int zip_extract(SDL_IOStream *zip, char names[][256], int *executable, in
 	{
 		unsigned char header[46];
 		char name[256];
-		unsigned long name_length;
+		uint32_t name_length;
 
 		if (SDL_ReadIO(zip, header, sizeof(header)) != sizeof(header) || zip_long(header) != 0x02014b50)
 			goto done;
@@ -633,7 +633,7 @@ static int zip_extract(SDL_IOStream *zip, char names[][256], int *executable, in
 	}
 	if (allowed > MAXIMUM_UPDATE_FILES)
 	{
-		snprintf(error, error_size, "the release has %lu files, and this build can install at most %d",
+		snprintf(error, error_size, "the release has %u files, and this build can install at most %d",
 			allowed, MAXIMUM_UPDATE_FILES);
 		platform_log("update: %s", error);
 		goto done;
@@ -644,7 +644,7 @@ static int zip_extract(SDL_IOStream *zip, char names[][256], int *executable, in
 	{
 		unsigned char header[46];
 		char name[256];
-		unsigned long name_length, extra_length, comment_length;
+		uint32_t name_length, extra_length, comment_length;
 		Sint64 next;
 		char path[1200];
 		char reason[512] = "";

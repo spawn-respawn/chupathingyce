@@ -14,7 +14,7 @@
 enum { COUNTER_SIZE = 16, COUNTER_COUNT = 4096, COUNTER_LIGHTS = 8 };
 static struct counter_texture
 {
-	long rasterizer;
+	int32_t rasterizer;
 	int used, mask, profile;
 	float axis[3];
 	float specular_scale;
@@ -54,12 +54,12 @@ float plasma_prong_falloff_factor(const float axis[3], float x, float y, float z
 	return t*t*(3.0f - 2.0f*t);
 }
 
-void *ammo_counter_falloff_texture(long rasterizer, int radial, float transform[4])
+void *ammo_counter_falloff_texture(int32_t rasterizer, int radial, float transform[4])
 {
 	float axis[3], origin[3], radius, scale = 1.0f;
 	struct counter_texture *counter = NULL;
 	D3DLOCKED_BOX box;
-	unsigned long pixels[COUNTER_COUNT];
+	uint32_t pixels[COUNTER_COUNT];
 	int i, x, y, z;
 	int profile = covenant_emitter_lighting_cone(rasterizer, axis, origin, &radius);
 	if (!profile) profile = plasma_lighting_prong_cone(rasterizer, axis, origin, &radius);
@@ -120,7 +120,7 @@ void *ammo_counter_falloff_texture(long rasterizer, int radial, float transform[
 					ammo_counter_falloff_factor(axis, dx, dy, dz);
 				float remaining = MAX(0.0f, 1.0f - dx*dx - dy*dy - dz*dz);
 				if (radial) value *= remaining*remaining;
-				pixels[(z*COUNTER_SIZE+y)*COUNTER_SIZE+x] = (unsigned long)(255.0f*value+0.5f)*0x01010101UL;
+				pixels[(z*COUNTER_SIZE+y)*COUNTER_SIZE+x] = (uint32_t)(255.0f*value+0.5f)*0x01010101UL;
 			}
 	rasterizer_xbox_bitmap_swizzle3d_long(box.pBits, pixels, COUNTER_SIZE, COUNTER_SIZE, COUNTER_SIZE);
 	if (IDirect3DVolumeTexture8_UnlockBox(counter->texture[radial], 0) < 0)

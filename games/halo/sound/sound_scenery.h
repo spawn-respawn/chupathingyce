@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __SOUND_SCENERY_H
 #define __SOUND_SCENERY_H
+#include <stdint.h>
 #pragma once
 
 #include "objects/object_types.h"
@@ -23,9 +24,9 @@ header included in hcex build.
 /* ---------- prototypes/EXAMPLE.C */
 
 boolean sound_scenery_new(
-	long object_index);
+	int32_t object_index);
 void sound_scenery_delete(
-	long object_index);
+	int32_t object_index);
 
 /* ---------- globals */
 

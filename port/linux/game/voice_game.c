@@ -66,10 +66,10 @@ none. Nothing is ever recorded.
 #include <string.h>
 
 int config_boolean(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 char const *config_string(char const *name);
 int config_write(char const *name, char const *value);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 void platform_log(char const *format, ...);
 
 enum
@@ -89,18 +89,18 @@ static struct
 	unsigned char party[DELTA_WIRE_VOICE_PARTY_TAG_SIZE];
 	/* this copy's: the channel, the controls, and who was heard */
 	boolean ready;
-	unsigned long settings_read;
+	uint32_t settings_read;
 	int channel;
-	unsigned long actions_held;
+	uint32_t actions_held;
 	boolean dpad_left_held;
 	int role;
 	signed char heard_player[MACHINES];
-	unsigned long heard_time[MACHINES];
+	uint32_t heard_time[MACHINES];
 } voice_game;
 
 /* ---------- the host's */
 
-static long clamp_long(long value, long minimum, long maximum)
+static int32_t clamp_long(int32_t value, int32_t minimum, int32_t maximum)
 {
 	return value < minimum ? minimum : value > maximum ? maximum : value;
 }
@@ -157,7 +157,7 @@ static boolean voice_in_game(void)
 
 /* a player of the game's list's unit's place: FALSE if it has none (dead,
 or no game) */
-static boolean player_place(long list_index, real_point3d *place)
+static boolean player_place(int32_t list_index, real_point3d *place)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -183,7 +183,7 @@ static void host_world(void)
 {
 	static struct delta_peer_voice_world world;
 	struct network_game *game = network_game_get_game();
-	long index;
+	int32_t index;
 
 	csmemset(&world, 0, sizeof(world));
 	world.in_game = voice_in_game() ? 1 : 0;
@@ -194,7 +194,7 @@ static void host_world(void)
 		struct network_player *player = (struct network_player *)&game->players[index];
 		struct delta_peer_voice_member *member;
 		real_point3d place;
-		long machine = player->machine_index;
+		int32_t machine = player->machine_index;
 
 		if (!network_player_is_valid(player) || machine < 0 || machine >= MACHINES || world.members[machine].present)
 			continue;
@@ -366,7 +366,7 @@ static void heard(void *context, struct delta_wire_voice_down const *down, unsig
 {
 	struct network_game *game = network_game_get_game();
 	short machine = down->speaker_machine;
-	long player = down->speaker_player;
+	int32_t player = down->speaker_player;
 
 	(void)context;
 	if (machine < 0 || machine >= MACHINES)
@@ -389,8 +389,8 @@ keyboard or controller; none while a menu, the Guide or a chat line has
 the input */
 static void controls(boolean *push, boolean *next)
 {
-	unsigned long held = halo_keyboard_actions(0);
-	unsigned long pressed = held & ~voice_game.actions_held;
+	uint32_t held = halo_keyboard_actions(0);
+	uint32_t pressed = held & ~voice_game.actions_held;
 	struct gamepad_state const *pad;
 	boolean left = FALSE;
 
@@ -419,7 +419,7 @@ static void controls(boolean *push, boolean *next)
 static void local_update(int role)
 {
 	struct delta_wire_voice_config config;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean push, next, configured;
 	int channel, hears;
 	struct voice_frame frame;

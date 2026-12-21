@@ -98,14 +98,14 @@ static char rcsid[] = "$Header: /usr/people/sam/tiff/libtiff/RCS/mkg3states.c,v 
 #define MODE_ERROR	11
 #define MODE_ERROR_1	12
 
-unsigned long
-DECLARE1(append_0, unsigned long, prefix)
+uint32_t
+DECLARE1(append_0, uint32_t, prefix)
 {
     return (prefix + (1L<<16));
 }
 
-unsigned long
-DECLARE1(append_1, unsigned long, prefix)
+uint32_t
+DECLARE1(append_1, uint32_t, prefix)
 {
     static unsigned short prefix_bit[16] = {
 	0x8000, 0x4000, 0x2000, 0x1000,
@@ -122,9 +122,9 @@ DECLARE1(append_1, unsigned long, prefix)
 
 short
 #if defined(__STDC__) || defined(__EXTENDED__) || USE_CONST
-DECLARE3(search_table, unsigned long, prefix, tableentry const*, tab, int, n)
+DECLARE3(search_table, uint32_t, prefix, tableentry const*, tab, int, n)
 #else
-DECLARE3(search_table, unsigned long, prefix, tableentry*, tab, int, n)
+DECLARE3(search_table, uint32_t, prefix, tableentry*, tab, int, n)
 #endif
 {
     unsigned short len = (prefix >> 16) & 0xf;
@@ -140,13 +140,13 @@ DECLARE3(search_table, unsigned long, prefix, tableentry*, tab, int, n)
 
 #define	NCODES(a)	(sizeof (a) / sizeof (a[0]))
 short
-DECLARE1(white_run_length, unsigned long, prefix)
+DECLARE1(white_run_length, uint32_t, prefix)
 {
     return (search_table(prefix, TIFFFaxWhiteCodes, NCODES(TIFFFaxWhiteCodes)));
 }
 
 short
-DECLARE1(black_run_length, unsigned long, prefix)
+DECLARE1(black_run_length, uint32_t, prefix)
 {
     return (search_table(prefix, TIFFFaxBlackCodes, NCODES(TIFFFaxBlackCodes)));
 }
@@ -158,7 +158,7 @@ typedef	unsigned char NullModeTable[MAX_NULLPREFIX][256];
 typedef	unsigned char HorizModeTable[MAX_HORIZPREFIX][256];
 
   /* the bit string corresponding to this row of the decoding table */
-long	null_mode_prefix[MAX_NULLPREFIX];
+int32_t	null_mode_prefix[MAX_NULLPREFIX];
 NullModeTable null_mode;		/* MODE_*, indexed by bit and byte */
 NullModeTable null_mode_next_state;	/* next row of decoding tables to use */
   /* number of prefixes or rows in the G4 decoding tables */
@@ -191,7 +191,7 @@ short	null_mode_prefix_count = 0;
 /* invalid code encountered */
 #define	UNCOMP_INVALID	14
 
-long	uncomp_mode_prefix[MAX_NULLPREFIX];
+int32_t	uncomp_mode_prefix[MAX_NULLPREFIX];
 NullModeTable uncomp_mode;
 NullModeTable uncomp_mode_next_state;
 short	uncomp_mode_prefix_count = 0;
@@ -228,7 +228,7 @@ DECLARE1(horiz_mode_code_white, short, runlen)
  */
 HorizModeTable horiz_mode_next_state;
 		/* prefixes corresponding to the rows of the decoding table */
-long	horiz_mode_prefix[MAX_HORIZPREFIX];
+int32_t	horiz_mode_prefix[MAX_HORIZPREFIX];
 		/* color of next run, BLACK or WHITE */
 char	horiz_mode_color[MAX_HORIZPREFIX];
 short	horiz_mode_prefix_count = 0;
@@ -238,9 +238,9 @@ static	unsigned char bit_mask[8] =
 
 #if USE_PROTOTYPES
 void	build_null_mode_tables(void);
-short	find_horiz_mode_prefix(long, char);
-short	find_null_mode_prefix(long);
-short	null_mode_type(long);
+short	find_horiz_mode_prefix(int32_t, char);
+short	find_null_mode_prefix(int32_t);
+short	null_mode_type(int32_t);
 void	build_horiz_mode_tables(void);
 short	horiz_mode_code_black(short);
 short	horiz_mode_code_white(short);
@@ -446,7 +446,7 @@ write_tables(fd)
 }
 
 short
-DECLARE1(find_null_mode_prefix, long, prefix)
+DECLARE1(find_null_mode_prefix, int32_t, prefix)
 {
     short j1;
 
@@ -460,14 +460,14 @@ DECLARE1(find_null_mode_prefix, long, prefix)
 	exit(1);
     }
     if (verbose)
-	fprintf(stderr, "adding null mode prefix[%d] 0x%lx\n",
+	fprintf(stderr, "adding null mode prefix[%d] 0x%x\n",
 	    (int) null_mode_prefix_count, prefix);
     null_mode_prefix[null_mode_prefix_count++] = prefix;
     return (null_mode_prefix_count-1);
 }
 
 short
-DECLARE2(find_horiz_mode_prefix, long, prefix, char, color)
+DECLARE2(find_horiz_mode_prefix, int32_t, prefix, char, color)
 {
     short j1;
 
@@ -483,7 +483,7 @@ DECLARE2(find_horiz_mode_prefix, long, prefix, char, color)
     }
     /* OK, there's room... */
     if (verbose)
-	fprintf(stderr, "\nhoriz mode prefix %d, color %c = 0x%lx ",
+	fprintf(stderr, "\nhoriz mode prefix %d, color %c = 0x%x ",
 	    (int) horiz_mode_prefix_count, "WB"[color], prefix);
     horiz_mode_prefix[horiz_mode_prefix_count] = prefix;
     horiz_mode_color[horiz_mode_prefix_count] = color;
@@ -492,7 +492,7 @@ DECLARE2(find_horiz_mode_prefix, long, prefix, char, color)
 }
 
 short
-DECLARE1(find_uncomp_mode_prefix, long, prefix)
+DECLARE1(find_uncomp_mode_prefix, int32_t, prefix)
 {
     short j1;
 
@@ -506,14 +506,14 @@ DECLARE1(find_uncomp_mode_prefix, long, prefix)
 	exit(1);
     }
     if (verbose)
-	fprintf(stderr, "adding uncomp mode prefix[%d] 0x%lx\n",
+	fprintf(stderr, "adding uncomp mode prefix[%d] 0x%x\n",
 	    (int) uncomp_mode_prefix_count, prefix);
     uncomp_mode_prefix[uncomp_mode_prefix_count++] = prefix;
     return (uncomp_mode_prefix_count-1);
 }
 
 short
-DECLARE1(null_mode_type, long, prefix)
+DECLARE1(null_mode_type, int32_t, prefix)
 {
     switch (prefix) {
     case 0x18000L: return (MODE_VERT_V0);	/* 1 */
@@ -540,7 +540,7 @@ DECLARE1(null_mode_type, long, prefix)
 }
 
 short
-DECLARE1(uncomp_mode_type, long, prefix)
+DECLARE1(uncomp_mode_type, int32_t, prefix)
 {
     short code;
     short len;
@@ -579,7 +579,7 @@ build_null_mode_tables()
 	for (byte = 0; byte < 256; byte++) {
 	    short firstbit;
 	    short bit;
-	    long curprefix;
+	    int32_t curprefix;
 	    char found_code = FALSE;
 
 	    if (prefix < 8) {
@@ -651,7 +651,7 @@ build_horiz_mode_tables()
 	    short bit;
 	    short firstbit;
 	    char color;
-	    unsigned long curprefix;
+	    uint32_t curprefix;
 
 	    if (prefix < 8) {
 		color = WHITE;
@@ -742,7 +742,7 @@ build_uncomp_mode_tables()
 	for (byte = 0; byte < 256; byte++) {
 	    short firstbit;
 	    short bit;
-	    long curprefix;
+	    int32_t curprefix;
 	    char found_code = FALSE;
 
 	    if (prefix < 8) {

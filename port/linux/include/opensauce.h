@@ -11,6 +11,7 @@ is used for a map without an OpenSauce header.
 
 #ifndef OPENSAUCE_H
 #define OPENSAUCE_H
+#include <stdint.h>
 
 #ifndef HALO_CUSTOM_EDITION
 /* (no OpenSauce maps without Custom Edition's: as it is) */
@@ -115,8 +116,8 @@ project_yellow and project_yellow_globals read and what the game honors of
 them put in place, the rest logged once */
 void opensauce_map_tags_loaded(
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index);
+	int32_t tag_count,
+	uint32_t scenario_tag_index);
 
 /* gravity set to the game's own times scale, as OpenSauce's
 physics_set_gravity does: put back when the map unloads */
@@ -156,7 +157,7 @@ boolean opensauce_map_stun_jumping_penalty(
 (display_scripted_ui_widget): from its project_yellow's scripted widgets, or
 its project_yellow_globals', as OpenSauce finds it; NONE if neither has one
 of that name with a definition, or the map isn't OpenSauce's */
-long opensauce_map_scripted_widget(
+int32_t opensauce_map_scripted_widget(
 	char const *name);
 
 /* the loaded map's project_yellow gameplay flags (bit 0: multiteam vehicles

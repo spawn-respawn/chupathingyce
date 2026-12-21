@@ -8,6 +8,7 @@ there.
 
 #ifndef __REPORT_PLAYER_H
 #define __REPORT_PLAYER_H
+#include <stdint.h>
 
 enum
 {
@@ -25,13 +26,13 @@ enum
 /* whether this machine's host takes reports, and a player of a machine
 other than this one's can be reported */
 boolean report_player_available(
-	long machine_index);
+	int32_t machine_index);
 
 /* a report of a player (the game's player list index, their machine and
 name in UTF-8) begun: its reason is asked first */
 void report_player_begin(
-	long player_list_index,
-	long machine_index,
+	int32_t player_list_index,
+	int32_t machine_index,
 	char const *name);
 
 /* the step now, its title, and its choices (the count) */

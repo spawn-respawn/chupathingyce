@@ -51,11 +51,11 @@ struct draw_profile
 	int enabled;
 	uint64_t nanoseconds[DRAW_PROFILE_STAGES];
 	uint64_t worst[DRAW_PROFILE_STAGES];
-	unsigned long calls[DRAW_PROFILE_STAGES];
+	uint32_t calls[DRAW_PROFILE_STAGES];
 	/* setVertexBytes of the attribute table: made, and skipped when unchanged */
-	unsigned long attribute_table_binds;
-	unsigned long shader_lookups, pipeline_lookups, depth_lookups;
-	unsigned long cache_hits[DRAW_CACHE_DOMAINS], cache_misses[DRAW_CACHE_DOMAINS];
+	uint32_t attribute_table_binds;
+	uint32_t shader_lookups, pipeline_lookups, depth_lookups;
+	uint32_t cache_hits[DRAW_CACHE_DOMAINS], cache_misses[DRAW_CACHE_DOMAINS];
 };
 
 static inline int draw_profile_reuse(struct draw_profile *profile, enum draw_profile_cache domain, int hit)

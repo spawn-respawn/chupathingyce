@@ -14,6 +14,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef PREVIEW_CACHE_H
 #define PREVIEW_CACHE_H
+#include <stdint.h>
 
 #include "retry_backoff.h"
 
@@ -33,7 +34,7 @@ struct preview_cache_picture
 	char id[PREVIEW_CACHE_ID_SIZE];
 	unsigned char *pixels;
 	int width, height, serial;
-	unsigned long used;
+	uint32_t used;
 };
 
 struct preview_cache_failure
@@ -52,9 +53,9 @@ struct preview_cache
 	/* the item waiting on something else (Steam's details) for where to
 	get its picture, and the caller's count of changes then */
 	char waiting[PREVIEW_CACHE_ID_SIZE];
-	unsigned long waiting_changes;
+	uint32_t waiting_changes;
 	int serial;
-	unsigned long tick;
+	uint32_t tick;
 };
 
 /* an item's picture: RGBA pixels (still the cache's), its size, and a
@@ -68,11 +69,11 @@ int preview_cache_put(struct preview_cache *cache, const char *id, unsigned char
 /* id's picture failed at now (milliseconds, the caller's clock): for good
 (permanent), else with an HTTP status (0: no answer) and the seconds its
 Retry-After said (0: none), asked again after a wait */
-void preview_cache_fail(struct preview_cache *cache, const char *id, unsigned long now, int permanent, int status,
-	long retry_after);
+void preview_cache_fail(struct preview_cache *cache, const char *id, uint32_t now, int permanent, int status,
+	int32_t retry_after);
 /* whether id's picture may be asked for at now: never failed, or failed
 for a while and its wait is over */
-int preview_cache_ready(const struct preview_cache *cache, const char *id, unsigned long now);
+int preview_cache_ready(const struct preview_cache *cache, const char *id, uint32_t now);
 /* whether an HTTP status is worth asking again after (0: no answer, 408,
 429, 5xx): the rest are for good */
 int preview_cache_transient(int status);
@@ -96,8 +97,8 @@ int preview_cache_download(long long length, long long got, int ended_badly, lon
 
 /* id can't be asked for until something changes: the caller's count of
 changes (the list's, Steam's details') is changes now. One item at a time */
-void preview_cache_wait(struct preview_cache *cache, const char *id, unsigned long changes);
+void preview_cache_wait(struct preview_cache *cache, const char *id, uint32_t changes);
 /* whether id is still waiting: nothing changed since (changes the same) */
-int preview_cache_waiting(const struct preview_cache *cache, const char *id, unsigned long changes);
+int preview_cache_waiting(const struct preview_cache *cache, const char *id, uint32_t changes);
 
 #endif

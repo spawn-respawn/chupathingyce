@@ -116,14 +116,14 @@ much of the way to it each tick takes */
 
 struct stubbs_unit_definition
 {
-	long definition_index;
+	int32_t definition_index;
 	short special_attack_count;
 	struct stubbs_special_attack special_attacks[STUBBS_MAXIMUM_SPECIAL_ATTACKS];
 };
 
 struct stubbs_unit_count
 {
-	long unit_index;
+	int32_t unit_index;
 	char counts[STUBBS_MAXIMUM_SPECIAL_ATTACKS];
 	/* brains credit toward the next one, in seconds */
 	real credit[STUBBS_MAXIMUM_SPECIAL_ATTACKS];
@@ -131,19 +131,19 @@ struct stubbs_unit_count
 
 struct stubbs_local_player
 {
-	long origin_unit_index;
+	int32_t origin_unit_index;
 	/* the unit thrown that the player drives (the hand or the head), and
 	which attack it was */
-	long hand_unit_index;
+	int32_t hand_unit_index;
 	short thrown_attack;
-	long possessed_unit_index;
+	int32_t possessed_unit_index;
 	/* a throw begun: its attack (NONE for none), the unit throwing and the
 	ticks until the object leaves */
 	short throw_attack;
 	short throw_ticks;
-	long throw_unit_index;
+	int32_t throw_unit_index;
 	/* the last gut grenade thrown, while it is out */
-	long grenade_index;
+	int32_t grenade_index;
 };
 
 /* a local player's buttons held at his last input (the hand's, and the
@@ -152,12 +152,12 @@ game's, so not in the game state */
 struct stubbs_local_input
 {
 	boolean hand_button_down;
-	unsigned long attack_buttons_down;
+	uint32_t attack_buttons_down;
 	/* what he pressed since the last tick, and where his stick is: read
 	each frame, acted on once a tick (stubbs_engine_update), so a throw's
 	timing and the head's steering are the same at any frame rate */
 	boolean hand_pressed;
-	unsigned long attack_pressed;
+	uint32_t attack_pressed;
 	real_vector2d throttle;
 };
 
@@ -187,11 +187,11 @@ static struct stubbs_local_input stubbs_local_inputs[MAXIMUM_STUBBS_LOCAL_PLAYER
 Halo's layout), and the thrown bipeds a player will drive */
 static struct
 {
-	long definition_index;
+	int32_t definition_index;
 	unsigned char *definition;
 } stubbs_bipeds_noted[MAXIMUM_STUBBS_UNITS_NOTED];
 static short stubbs_biped_noted_count;
-static long stubbs_driven_bipeds[MAXIMUM_STUBBS_UNITS_NOTED];
+static int32_t stubbs_driven_bipeds[MAXIMUM_STUBBS_UNITS_NOTED];
 static short stubbs_driven_biped_count;
 
 /* ---------- private code */
@@ -216,7 +216,7 @@ static void stubbs_engine_forget_players(
 }
 
 static struct stubbs_unit_definition const *stubbs_unit_definition_get(
-	long definition_index)
+	int32_t definition_index)
 {
 	short index;
 
@@ -229,7 +229,7 @@ static struct stubbs_unit_definition const *stubbs_unit_definition_get(
 }
 
 static struct stubbs_special_attack const *stubbs_unit_special_attack_get(
-	long unit_index,
+	int32_t unit_index,
 	short special_attack)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
@@ -246,7 +246,7 @@ static struct stubbs_special_attack const *stubbs_unit_special_attack_get(
 /* the count a unit starts with for one of its special attacks, from its
 definition (0 for one it hasn't) */
 static short stubbs_unit_initial_count(
-	long unit_index,
+	int32_t unit_index,
 	short special_attack)
 {
 	struct stubbs_special_attack const *attack = stubbs_unit_special_attack_get(unit_index, special_attack);
@@ -255,7 +255,7 @@ static short stubbs_unit_initial_count(
 }
 
 static struct stubbs_unit_count *stubbs_unit_count_get(
-	long unit_index,
+	int32_t unit_index,
 	boolean add)
 {
 	short index;
@@ -287,16 +287,16 @@ static struct stubbs_unit_count *stubbs_unit_count_get(
 }
 
 static boolean stubbs_unit_alive(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
 
 	return unit && !TEST_FLAG(unit->object.damage_flags, _object_dead_bit);
 }
 
-static long stubbs_effect_new_on_unit(
-	long effect_index,
-	long unit_index)
+static int32_t stubbs_effect_new_on_unit(
+	int32_t effect_index,
+	int32_t unit_index)
 {
 	if (effect_index == NONE || !object_try_and_get(unit_index))
 		return NONE;
@@ -304,7 +304,7 @@ static long stubbs_effect_new_on_unit(
 }
 
 static short stubbs_local_player_from_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	short index;
 
@@ -325,7 +325,7 @@ static short stubbs_local_player_from_unit(
 without his head: the attack's region of his model (armleft, head) has a
 "~damaged" permutation, the stump, shown while that part is away */
 static void stubbs_attack_region_shown(
-	long unit_index,
+	int32_t unit_index,
 	char const *region_name,
 	boolean on_body)
 {
@@ -350,7 +350,7 @@ static void stubbs_attack_region_shown(
 }
 
 static void stubbs_hand_on_arm(
-	long unit_index,
+	int32_t unit_index,
 	boolean on_arm)
 {
 	struct stubbs_special_attack const *attack = stubbs_unit_special_attack_get(unit_index,
@@ -367,7 +367,7 @@ static void stubbs_hand_return(
 	boolean delete_hand)
 {
 	struct stubbs_local_player *local = &stubbs_local_players[local_player_index];
-	long hand_unit_index = local->hand_unit_index;
+	int32_t hand_unit_index = local->hand_unit_index;
 	short thrown_attack = local->thrown_attack;
 
 	local->hand_unit_index = NONE;
@@ -429,7 +429,7 @@ static void stubbs_hand_return(
 /* black with Stubbs's body: the hand thrown (special attack 2) */
 static boolean stubbs_hand_throw(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct stubbs_local_player *local = &stubbs_local_players[local_player_index];
 	struct stubbs_special_attack const *attack = stubbs_unit_special_attack_get(unit_index,
@@ -441,11 +441,11 @@ static boolean stubbs_hand_throw(
 	real_vector3d forward;
 	real_point3d head;
 	real speed_per_tick;
-	long hand_unit_index;
+	int32_t hand_unit_index;
 
 	if (!attack || attack->object_group != 'bipd' || attack->object_definition_index == NONE)
 	{
-		stubbs_mode_log("no hand for unit tag %08lX", (unsigned long)unit->definition_index);
+		stubbs_mode_log("no hand for unit tag %08X", (uint32_t)unit->definition_index);
 		return FALSE;
 	}
 	if (unit->object.parent_object_index != NONE || !stubbs_unit_alive(unit_index))
@@ -520,9 +520,9 @@ definition's "uses player physics" flag set, at its offset in the layout
 the definition is in now */
 static void stubbs_driven_biped_flag(
 	unsigned char *definition,
-	unsigned long flags_offset)
+	uint32_t flags_offset)
 {
-	unsigned long flags;
+	uint32_t flags;
 
 	csmemcpy(&flags, definition + flags_offset, 4);
 	flags |= FLAG(_biped_uses_player_physics_bit);
@@ -530,7 +530,7 @@ static void stubbs_driven_biped_flag(
 }
 
 static void stubbs_driven_biped_add(
-	long definition_index)
+	int32_t definition_index)
 {
 	short index;
 
@@ -554,7 +554,7 @@ puts Stubbs's attacks in slots Halo's bipeds have but never play on their
 own), played over his legs as unit_animation_start_action plays its own:
 the ticks to its key frame, or NONE when the unit has no such animation */
 short stubbs_engine_unit_play_class_animation(
-	long unit_index,
+	int32_t unit_index,
 	short slot)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -563,7 +563,7 @@ short stubbs_engine_unit_play_class_animation(
 	struct animation_graph_unit_seat *seat;
 	struct animation_graph_weapon_class *weapon_class;
 	struct animation const *animation;
-	long graph_index = unit_definition->object.animation_graph.index;
+	int32_t graph_index = unit_definition->object.animation_graph.index;
 	short animation_index;
 
 	if (graph_index == NONE)
@@ -598,7 +598,7 @@ short stubbs_engine_unit_play_class_animation(
 /* where a thrown attack's object leaves the thrower: its marker, else just
 in front of his eyes */
 static void stubbs_attack_origin(
-	long unit_index,
+	int32_t unit_index,
 	struct stubbs_special_attack const *attack,
 	real_vector3d const *forward,
 	real_point3d *origin)
@@ -619,7 +619,7 @@ static void stubbs_attack_origin(
 /* A with Stubbs's body: his flatulence, its ready effect (the gas and its
 blast) on him, his attack-0 over his legs (animated) */
 static boolean stubbs_flatulence(
-	long unit_index,
+	int32_t unit_index,
 	boolean animated)
 {
 	struct stubbs_special_attack const *attack = stubbs_unit_special_attack_get(unit_index,
@@ -643,14 +643,14 @@ animated (a script's unit_special_attack): no throw played, and the caller
 has it leave at once */
 static boolean stubbs_attack_begin(
 	short local_player_index,
-	long unit_index,
+	int32_t unit_index,
 	short special_attack,
 	boolean animated)
 {
 	struct stubbs_local_player *local = &stubbs_local_players[local_player_index];
 	struct stubbs_special_attack const *attack = stubbs_unit_special_attack_get(unit_index, special_attack);
 	struct unit_datum *unit = unit_get(unit_index);
-	unsigned long group = special_attack == _stubbs_special_attack_head ? 'vehi' : 'proj';
+	uint32_t group = special_attack == _stubbs_special_attack_head ? 'vehi' : 'proj';
 	short ticks = 0;
 
 	if (!attack || attack->object_group != group || attack->object_definition_index == NONE ||
@@ -669,8 +669,8 @@ static boolean stubbs_attack_begin(
 	local->throw_attack = special_attack;
 	local->throw_ticks = ticks > 0 ? ticks : STUBBS_THROW_DEFAULT_TICKS;
 	local->throw_unit_index = unit_index;
-	stubbs_mode_log("special attack %d begun at tick %ld: it leaves in %d ticks", special_attack,
-		(long)game_time_get(), (int)local->throw_ticks);
+	stubbs_mode_log("special attack %d begun at tick %d: it leaves in %d ticks", special_attack,
+		(int32_t)game_time_get(), (int)local->throw_ticks);
 	return TRUE;
 }
 
@@ -681,13 +681,13 @@ static void stubbs_attack_throw(
 {
 	struct stubbs_local_player *local = &stubbs_local_players[local_player_index];
 	short special_attack = local->throw_attack;
-	long unit_index = local->throw_unit_index;
+	int32_t unit_index = local->throw_unit_index;
 	struct stubbs_special_attack const *attack;
 	struct unit_datum *unit;
 	struct object_placement_data placement;
 	real_vector3d aim, forward, velocity;
 	real speed_per_tick;
-	long object_index;
+	int32_t object_index;
 
 	local->throw_attack = NONE;
 	local->throw_unit_index = NONE;
@@ -747,7 +747,7 @@ static void stubbs_attack_throw(
 		stubbs_attack_region_shown(unit_index, attack->region_name, FALSE);
 		players_set_local_player_unit(local_player_index, object_index);
 		player_control_set_facing(local_player_index, &forward);
-		stubbs_mode_log("the head rolled at tick %ld (%s)", (long)game_time_get(),
+		stubbs_mode_log("the head rolled at tick %d (%s)", (int32_t)game_time_get(),
 			tag_get_name(attack->object_definition_index));
 	}
 	else
@@ -756,7 +756,7 @@ static void stubbs_attack_throw(
 		object_get(object_index)->object.translational_velocity = placement.translational_velocity;
 		local->origin_unit_index = unit_index;
 		local->grenade_index = object_index;
-		stubbs_mode_log("a gut grenade thrown at tick %ld (%s)", (long)game_time_get(),
+		stubbs_mode_log("a gut grenade thrown at tick %d (%s)", (int32_t)game_time_get(),
 			tag_get_name(attack->object_definition_index));
 	}
 }
@@ -766,7 +766,7 @@ faces, toward the roll's speed (the head is a vehicle with no driver, and
 Halo's vehicles move only by a driver's power) */
 static void stubbs_head_roll(
 	short local_player_index,
-	long head_unit_index,
+	int32_t head_unit_index,
 	real_vector2d const *throttle)
 {
 	struct object_datum *head = object_get(head_unit_index);
@@ -785,7 +785,7 @@ static void stubbs_head_roll(
 }
 
 /* the last gut grenade, while it is still out */
-static long stubbs_grenade_out(
+static int32_t stubbs_grenade_out(
 	struct stubbs_local_player *local)
 {
 	struct object_datum *object = local->grenade_index != NONE ? object_try_and_get(local->grenade_index) : NULL;
@@ -804,7 +804,7 @@ static long stubbs_grenade_out(
 /* ---------- public code */
 
 boolean stubbs_engine_unit_is_thrown(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 	short index;
@@ -819,7 +819,7 @@ boolean stubbs_engine_unit_is_thrown(
 	return FALSE;
 }
 
-long stubbs_engine_hand_unit(
+int32_t stubbs_engine_hand_unit(
 	short local_player_index)
 {
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_STUBBS_LOCAL_PLAYERS ||
@@ -832,7 +832,7 @@ long stubbs_engine_hand_unit(
 
 void stubbs_engine_hand_rides(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_STUBBS_LOCAL_PLAYERS ||
 		stubbs_local_players[local_player_index].hand_unit_index == NONE ||
@@ -847,14 +847,14 @@ void stubbs_engine_note_unit_definition(
 	void const *tag_instance,
 	void const *definition,
 	void const *tag_cache,
-	unsigned long tag_data_size)
+	uint32_t tag_data_size)
 {
 	unsigned char const *instance = tag_instance;
 	unsigned char const *unit = definition;
 	unsigned char const *base = tag_cache;
 	struct stubbs_unit_definition *noted;
-	long count;
-	unsigned long address, offset;
+	int32_t count;
+	uint32_t address, offset;
 	short index;
 
 	if (!stubbs_unit_definitions_noted)
@@ -868,8 +868,8 @@ void stubbs_engine_note_unit_definition(
 	}
 	stubbs_unit_definitions_noted = TRUE;
 	{
-		long definition_index = content_s32(instance + 0x0C);
-		unsigned long group = (unsigned long)content_s32(instance);
+		int32_t definition_index = content_s32(instance + 0x0C);
+		uint32_t group = (uint32_t)content_s32(instance);
 
 		if (group == 'bipd' && stubbs_biped_noted_count < MAXIMUM_STUBBS_UNITS_NOTED)
 		{
@@ -884,14 +884,14 @@ void stubbs_engine_note_unit_definition(
 		}
 	}
 	count = content_s32(unit + STUBBS_UNIT_SPECIAL_ATTACKS_OFFSET);
-	address = (unsigned long)content_s32(unit + STUBBS_UNIT_SPECIAL_ATTACKS_OFFSET + 4);
+	address = (uint32_t)content_s32(unit + STUBBS_UNIT_SPECIAL_ATTACKS_OFFSET + 4);
 	if (count <= 0 || stubbs_unit_definition_count >= MAXIMUM_STUBBS_UNIT_DEFINITIONS)
 		return;
 	if (count > STUBBS_MAXIMUM_SPECIAL_ATTACKS)
 		count = STUBBS_MAXIMUM_SPECIAL_ATTACKS;
 	offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
 	if (address < STUBBS_XBOX_TAG_CACHE_BASE || offset > tag_data_size ||
-		(unsigned long)count * STUBBS_SPECIAL_ATTACK_SIZE > tag_data_size - offset)
+		(uint32_t)count * STUBBS_SPECIAL_ATTACK_SIZE > tag_data_size - offset)
 	{
 		return;
 	}
@@ -906,7 +906,7 @@ void stubbs_engine_note_unit_definition(
 		short cost;
 
 		/* (a tag reference: its group, name, name length and tag index) */
-		attack->object_group = (unsigned long)content_s32(element + STUBBS_SPECIAL_ATTACK_OBJECT_OFFSET);
+		attack->object_group = (uint32_t)content_s32(element + STUBBS_SPECIAL_ATTACK_OBJECT_OFFSET);
 		attack->object_definition_index = content_s32(element + STUBBS_SPECIAL_ATTACK_OBJECT_OFFSET + 0x0C);
 		attack->regrow_effect_index = content_s32(element + STUBBS_SPECIAL_ATTACK_REGROW_EFFECT_OFFSET + 0x0C);
 		attack->ready_effect_index = content_s32(element + STUBBS_SPECIAL_ATTACK_READY_EFFECT_OFFSET + 0x0C);
@@ -930,7 +930,7 @@ void stubbs_engine_note_unit_definition(
 		if (attack->object_group == 'bipd' && attack->object_definition_index != NONE)
 			stubbs_driven_biped_add(attack->object_definition_index);
 	}
-	stubbs_mode_log("unit tag %08lX has %ld special attacks", (unsigned long)noted->definition_index, count);
+	stubbs_mode_log("unit tag %08X has %d special attacks", (uint32_t)noted->definition_index, count);
 }
 
 void stubbs_engine_state_initialize(
@@ -965,14 +965,14 @@ void stubbs_engine_tags_new_map(void)
 
 void stubbs_engine_player_input(
 	short local_player_index,
-	unsigned long *player_control_flags,
-	unsigned long hand_button,
-	unsigned long *unit_control_flags,
+	uint32_t *player_control_flags,
+	uint32_t hand_button,
+	uint32_t *unit_control_flags,
 	real_vector2d const *throttle)
 {
 	struct stubbs_local_input *held;
-	long player_index;
-	unsigned long attack_buttons = *unit_control_flags &
+	int32_t player_index;
+	uint32_t attack_buttons = *unit_control_flags &
 		(FLAG(_unit_control_jump_bit) | FLAG(_unit_control_throw_grenade_bit) | FLAG(_unit_control_integrated_light_bit));
 
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_STUBBS_LOCAL_PLAYERS)
@@ -1006,9 +1006,9 @@ static void stubbs_engine_player_update(
 	struct stubbs_local_player *local = &stubbs_local_players[local_player_index];
 	struct stubbs_local_input *held = &stubbs_local_inputs[local_player_index];
 	boolean hand_pressed = held->hand_pressed;
-	unsigned long attack_pressed = held->attack_pressed;
-	long player_index;
-	long unit_index;
+	uint32_t attack_pressed = held->attack_pressed;
+	int32_t player_index;
+	int32_t unit_index;
 
 	held->hand_pressed = FALSE;
 	held->attack_pressed = 0;
@@ -1098,8 +1098,8 @@ void stubbs_engine_update(
 }
 
 boolean stubbs_engine_player_unit_died(
-	long unit_index,
-	long player_index)
+	int32_t unit_index,
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	short local_player_index = player->local_player_index;
@@ -1126,8 +1126,8 @@ boolean stubbs_engine_player_unit_died(
 	return TRUE;
 }
 
-long stubbs_engine_player_origin_unit(
-	long player_index)
+int32_t stubbs_engine_player_origin_unit(
+	int32_t player_index)
 {
 	struct player_datum *player = player_try_and_get(player_index);
 	short local_player_index;
@@ -1145,7 +1145,7 @@ long stubbs_engine_player_origin_unit(
 }
 
 boolean stubbs_engine_special_attack(
-	long unit_index,
+	int32_t unit_index,
 	short special_attack,
 	boolean animated)
 {
@@ -1168,7 +1168,7 @@ boolean stubbs_engine_special_attack(
 	by local player) */
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_STUBBS_LOCAL_PLAYERS)
 	{
-		stubbs_mode_log("special attack %d by a script: unit 0x%04lX is no player's", special_attack,
+		stubbs_mode_log("special attack %d by a script: unit 0x%04X is no player's", special_attack,
 			unit_index & 0xFFFF);
 		return FALSE;
 	}
@@ -1187,7 +1187,7 @@ boolean stubbs_engine_special_attack(
 }
 
 short stubbs_engine_special_attack_get_count(
-	long unit_index,
+	int32_t unit_index,
 	short special_attack)
 {
 	struct stubbs_unit_count *count = stubbs_unit_count_get(unit_index, FALSE);
@@ -1200,7 +1200,7 @@ short stubbs_engine_special_attack_get_count(
 }
 
 short stubbs_engine_special_attack_get_maximum(
-	long unit_index,
+	int32_t unit_index,
 	short special_attack)
 {
 	struct stubbs_special_attack const *attack = stubbs_unit_special_attack_get(unit_index, special_attack);
@@ -1209,7 +1209,7 @@ short stubbs_engine_special_attack_get_maximum(
 }
 
 void stubbs_engine_special_attack_credit(
-	long unit_index,
+	int32_t unit_index,
 	real credit)
 {
 	struct stubbs_unit_count *counts = stubbs_unit_count_get(unit_index, TRUE);
@@ -1235,7 +1235,7 @@ void stubbs_engine_special_attack_credit(
 }
 
 void stubbs_engine_special_attack_set_count(
-	long unit_index,
+	int32_t unit_index,
 	short special_attack,
 	short count)
 {
@@ -1251,8 +1251,8 @@ void stubbs_engine_special_attack_set_count(
 }
 
 void stubbs_engine_player_move_origin(
-	long from_unit_index,
-	long to_unit_index)
+	int32_t from_unit_index,
+	int32_t to_unit_index)
 {
 	short local_player_index = stubbs_local_player_from_unit(from_unit_index);
 
@@ -1266,14 +1266,14 @@ names in its place, or NONE (stubbs_mode.c) */
 struct stubbs_animation_sound_reference
 {
 	struct tag_reference sound;
-	long effect;
+	int32_t effect;
 };
 typedef char stubbs_animation_sound_reference_size_assert[
 	sizeof(struct stubbs_animation_sound_reference) == 0x14 ? 1 : -1];
 
 void stubbs_engine_animation_effect(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	struct animation_state const *state)
 {
 	struct animation_graph const *graph;

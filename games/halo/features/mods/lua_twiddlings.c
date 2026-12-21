@@ -72,7 +72,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 extern struct game_variant game_variant_global;
 
 /* (hs_compile.c) */
-boolean hs_macro_function_parse(short function_index, long expression_index);
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
 int config_boolean(char const *name);
 
 /* ---------- constants */
@@ -144,9 +144,9 @@ static boolean twiddlings_retail_race(enum twiddlings_access access, short index
 	unsigned int size);
 static boolean twiddlings_gravity(enum twiddlings_access access, short index, unsigned int offset, void *value,
 	unsigned int size);
-static void twiddlings_set_digital_forward_throttle_evaluate(short function_index, long thread_index,
+static void twiddlings_set_digital_forward_throttle_evaluate(short function_index, int32_t thread_index,
 	boolean initialize);
-static void twiddlings_get_digital_forward_throttle_evaluate(short function_index, long thread_index,
+static void twiddlings_get_digital_forward_throttle_evaluate(short function_index, int32_t thread_index,
 	boolean initialize);
 
 /* ---------- globals */
@@ -273,7 +273,7 @@ static boolean twiddlings_tag_cache(
 	unsigned int *end)
 {
 #ifdef HALO_CUSTOM_EDITION
-	unsigned long size = 0;
+	uint32_t size = 0;
 	void *cache;
 
 	if (!cache_file_tags_are_ce())
@@ -300,7 +300,7 @@ static boolean twiddlings_tag_index_cache(
 	unsigned int *base,
 	unsigned int *end)
 {
-	unsigned long size = 0;
+	uint32_t size = 0;
 	void *cache;
 
 	if (twiddlings_tag_cache(base, end))
@@ -623,9 +623,9 @@ static boolean twiddlings_race(
 	unsigned int size)
 {
 	byte made[PC_RACE_GLOBALS_SIZE];
-	long const *first_flags, *lap_flags, *team_laps;
-	unsigned long lap_completed;
-	long rally;
+	int32_t const *first_flags, *lap_flags, *team_laps;
+	uint32_t lap_completed;
+	int32_t rally;
 	unsigned int field;
 	short player;
 
@@ -701,7 +701,7 @@ static boolean twiddlings_retail_race(
 /* a local player's index as a script gives it: FALSE (logged) when none */
 static boolean twiddlings_local_player_index(
 	char const *function,
-	long value,
+	int32_t value,
 	short *index)
 {
 	char key[96];
@@ -711,22 +711,22 @@ static boolean twiddlings_local_player_index(
 		*index = (short)value;
 		return TRUE;
 	}
-	snprintf(key, sizeof(key), "twiddlings %s %ld", function, value);
-	lua_log_once(key, "execute_script: %s: there is no local player %ld", function, value);
+	snprintf(key, sizeof(key), "twiddlings %s %d", function, value);
+	lua_log_once(key, "execute_script: %s: there is no local player %d", function, value);
 	return FALSE;
 }
 
 static void twiddlings_set_digital_forward_throttle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
 	short index;
 
 	if (!arguments)
 		return;
-	if (twiddlings_local_player_index("set_digital_forward_throttle", (long)(short)arguments[0], &index))
+	if (twiddlings_local_player_index("set_digital_forward_throttle", (int32_t)(short)arguments[0], &index))
 	{
 		real throttle;
 
@@ -738,18 +738,18 @@ static void twiddlings_set_digital_forward_throttle_evaluate(
 
 static void twiddlings_get_digital_forward_throttle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
-	union { real value; long bits; } result;
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
+	union { real value; int32_t bits; } result;
 	short index;
 
 	if (!arguments)
 		return;
 	result.bits = 0;
 	result.value = 0.f;
-	if (twiddlings_local_player_index("get_digital_forward_throttle", (long)(short)arguments[0], &index))
+	if (twiddlings_local_player_index("get_digital_forward_throttle", (int32_t)(short)arguments[0], &index))
 		result.value = input_abstraction_script_movement_get(index, _input_script_digital_forward_throttle);
 	hs_return(thread_index, result.bits);
 }
@@ -937,7 +937,7 @@ boolean twiddlings_write_string(
 }
 
 unsigned int twiddlings_tag_instance_address(
-	long tag_index)
+	int32_t tag_index)
 {
 	unsigned int base, end, instances, count, absolute_index, instance;
 
@@ -959,7 +959,7 @@ unsigned int twiddlings_tag_instance_address(
 
 boolean twiddlings_tag_index_count(
 	unsigned int *count,
-	long *scenario_tag_index)
+	int32_t *scenario_tag_index)
 {
 	unsigned int base, end, instances;
 
@@ -970,7 +970,7 @@ boolean twiddlings_tag_index_count(
 	if (cache_file_tags_are_ce() && *count > (unsigned int)cache_file_ce_own_tag_count())
 		*count = (unsigned int)cache_file_ce_own_tag_count();
 #endif
-	*scenario_tag_index = (long)*(int const *)twiddlings_pointer(base + 0x4);
+	*scenario_tag_index = (int32_t)*(int const *)twiddlings_pointer(base + 0x4);
 	return TRUE;
 }
 
@@ -992,7 +992,7 @@ boolean twiddlings_tag_data_read(
 
 boolean twiddlings_tag_entry(
 	unsigned int index,
-	unsigned long *group,
+	uint32_t *group,
 	unsigned int *data,
 	char const **path)
 {
@@ -1002,7 +1002,7 @@ boolean twiddlings_tag_entry(
 		return FALSE;
 	instance = instances + index * TAG_INSTANCE_SIZE;
 	*group = *(unsigned int const *)twiddlings_pointer(instance + TAG_INSTANCE_GROUP_OFFSET);
-	if (*group == (unsigned long)CONVERTED_MODEL_GROUP)
+	if (*group == (uint32_t)CONVERTED_MODEL_GROUP)
 		*group = PC_GBXMODEL_GROUP;
 	*data = *(unsigned int const *)twiddlings_pointer(instance + 0x14);
 	name = *(unsigned int const *)twiddlings_pointer(instance + TAG_INSTANCE_NAME_OFFSET);
@@ -1027,7 +1027,7 @@ boolean twiddlings_tag_entry(
 }
 
 unsigned int twiddlings_tag_instance_address_by_name(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path)
 {
 	unsigned int base, end, instances, count, index;

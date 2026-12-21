@@ -49,14 +49,14 @@ symbols in this file:
 
 void
 action_wait_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
 
 boolean
 action_wait_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct wait_state_data *state_data = &actor->state.action_data.wait;
@@ -116,7 +116,7 @@ action_wait_perform(
 
 void
 action_wait_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -149,7 +149,7 @@ action_wait_control(
 }
 
 boolean action_wait_setup(
-	long actor_index,
+	int32_t actor_index,
 	boolean was_actively_searching,
 	struct wait_state_data *state_data)
 {
@@ -175,7 +175,7 @@ boolean action_wait_setup(
 
 void
 action_wait_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 

@@ -243,7 +243,7 @@ symbols in this file:
 #endif
 
 /* port/linux/game/pal_tags.c's */
-short pal_tags_first_person_frames(long graph_index, short animation_index, short frames);
+short pal_tags_first_person_frames(int32_t graph_index, short animation_index, short frames);
 
 #include "muzzle_lighting.h" /* port: port/linux/game/muzzle_lighting.c */
 #include "mcc_skulls.h" /* port: MCC's skulls on MCC maps */
@@ -358,13 +358,13 @@ struct weapon_interface_state
 
 struct animation_graph_weapon_animations
 {
-	long unused1[4];
+	int32_t unused1[4];
 	struct tag_block animations;
 };
 
 struct animation_graph_first_person_weapon_animations
 {
-	long unused1[4];
+	int32_t unused1[4];
 	struct tag_block animations;
 };
 
@@ -373,7 +373,7 @@ struct trigger_firing_effect
 {
 	short shots_lower_bound;
 	short shots_upper_bound;
-	long unused[8];
+	int32_t unused[8];
 	struct tag_reference effects[NUMBER_OF_TRIGGER_FIRING_EFFECTS];
 	struct tag_reference damage_effects[NUMBER_OF_TRIGGER_FIRING_EFFECTS];
 };
@@ -398,93 +398,93 @@ static struct weapon_magazine *weapon_magazine_get(
 	struct weapon_datum *weapon,
 	short magazine_index);
 static real weapon_trigger_get_charged_fraction(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 
 static boolean weapon_busy(
-	long weapon_index);
+	int32_t weapon_index);
 /* port: read by weapon_export_function_values (Halo PC's firing-on inputs) */
 boolean weapon_reloading(
-	long weapon_index);
+	int32_t weapon_index);
 static boolean weapon_magazine_state_change_ok(
-	long weapon_index);
-static long weapon_get_effect_object_index(
-	long weapon_index);
-static long weapon_get_owner_object_index(
-	long weapon_index);
-static long weapon_get_projectile_owner_object_index(
-	long weapon_index);
+	int32_t weapon_index);
+static int32_t weapon_get_effect_object_index(
+	int32_t weapon_index);
+static int32_t weapon_get_owner_object_index(
+	int32_t weapon_index);
+static int32_t weapon_get_projectile_owner_object_index(
+	int32_t weapon_index);
 static boolean weapon_trigger_can_fire_again(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_magazine_idle(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index);
-static long weapon_effect_looping_new(
-	long weapon_index,
-	long effect_index);
+static int32_t weapon_effect_looping_new(
+	int32_t weapon_index,
+	int32_t effect_index);
 static void weapon_detonate(
-	long weapon_index);
+	int32_t weapon_index);
 static void weapon_trigger_change_state(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	short new_state,
 	short new_state_timer);
 static void weapon_trigger_start_ejection_port(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	boolean chamber);
 static void weapon_state_key_frame(
-	long weapon_index);
+	int32_t weapon_index);
 static boolean weapon_magazine_state_interruptable(
 	short old_state,
 	short new_state);
-static long weapon_effect_new(
-	long weapon_index,
-	long effect_index,
+static int32_t weapon_effect_new(
+	int32_t weapon_index,
+	int32_t effect_index,
 	real effect_scale,
 	real effect_error);
 static void weapon_magazine_start_chamber(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index);
 static void weapon_magazine_finish_chamber(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index);
 static void weapon_trigger_fully_charged(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_trigger_idle(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_trigger_locked(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_trigger_recover(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_trigger_finish_tracking(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_reset(
-	long weapon_index);
+	int32_t weapon_index);
 
 static boolean weapon_state_interruptable(
 	short old_state,
 	short new_state);
 static boolean weapon_set_state(
-	long weapon_index,
+	int32_t weapon_index,
 	short new_state,
 	boolean immediate);
 
 static void weapon_magazine_finish_reload(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index);
 static void weapon_magazine_start_reload(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index,
 	boolean unknown);
 static void weapon_state_next(
-	long weapon_index);
+	int32_t weapon_index);
 
 static void projectile_distribute(
 	real_vector3d *forward,
@@ -494,23 +494,23 @@ static void projectile_distribute(
 	short projectile_index,
 	short projectile_count);
 static void trigger_create_projectiles(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_trigger_fire(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_trigger_begin_firing(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	boolean force);
 static void weapon_trigger_overload(
-	long weapon_index,
-	long trigger_index);
+	int32_t weapon_index,
+	int32_t trigger_index);
 static void weapon_trigger_release_charge(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 static void weapon_trigger_overcharged(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index);
 
 /* ---------- globals */
@@ -539,7 +539,7 @@ void weapons_initialize_for_new_map(
 	void)
 {
 	struct tag_iterator iterator;
-	long weapon_definition_index;
+	int32_t weapon_definition_index;
 
 	/* port: a weapon holds two magazines and two triggers. A weapon tag with
 	more is cut down to two here, before any weapon is made, or every loop
@@ -555,16 +555,16 @@ void weapons_initialize_for_new_map(
 		if (weapon_definition->weapon.magazines.count<0 ||
 			weapon_definition->weapon.magazines.count>MAXIMUM_NUMBER_OF_MAGAZINES_PER_WEAPON)
 		{
-			error(_error_silent, "weapon tag 0x%08lX has %ld magazines (cut to %d)",
-				(unsigned long)weapon_definition_index, weapon_definition->weapon.magazines.count, MAXIMUM_NUMBER_OF_MAGAZINES_PER_WEAPON);
+			error(_error_silent, "weapon tag 0x%08X has %d magazines (cut to %d)",
+				(uint32_t)weapon_definition_index, weapon_definition->weapon.magazines.count, MAXIMUM_NUMBER_OF_MAGAZINES_PER_WEAPON);
 			weapon_definition->weapon.magazines.count= weapon_definition->weapon.magazines.count<0 ? 0 : MAXIMUM_NUMBER_OF_MAGAZINES_PER_WEAPON;
 		}
 
 		if (weapon_definition->weapon.triggers.count<0 ||
 			weapon_definition->weapon.triggers.count>MAXIMUM_NUMBER_OF_TRIGGERS_PER_WEAPON)
 		{
-			error(_error_silent, "weapon tag 0x%08lX has %ld triggers (cut to %d)",
-				(unsigned long)weapon_definition_index, weapon_definition->weapon.triggers.count, MAXIMUM_NUMBER_OF_TRIGGERS_PER_WEAPON);
+			error(_error_silent, "weapon tag 0x%08X has %d triggers (cut to %d)",
+				(uint32_t)weapon_definition_index, weapon_definition->weapon.triggers.count, MAXIMUM_NUMBER_OF_TRIGGERS_PER_WEAPON);
 			weapon_definition->weapon.triggers.count= weapon_definition->weapon.triggers.count<0 ? 0 : MAXIMUM_NUMBER_OF_TRIGGERS_PER_WEAPON;
 		}
 
@@ -574,8 +574,8 @@ void weapons_initialize_for_new_map(
 
 			if (!weapon_trigger_magazine_valid(weapon_definition, trigger_definition))
 			{
-				error(_error_silent, "weapon tag 0x%08lX trigger #%d has bad magazine #%d (it won't fire)",
-					(unsigned long)weapon_definition_index, trigger_index, trigger_definition->magazine_index);
+				error(_error_silent, "weapon tag 0x%08X trigger #%d has bad magazine #%d (it won't fire)",
+					(uint32_t)weapon_definition_index, trigger_index, trigger_definition->magazine_index);
 			}
 		}
 	}
@@ -601,7 +601,7 @@ until that read finishes. Warm only the projectile trails of a weapon that
 has been created or readied, before its first shot. Keep ordinary
 streaming nonblocking and leave the original trail tags and lifetime alone. */
 static void weapon_precache_projectile_trails(
-	long definition_index)
+	int32_t definition_index)
 {
 	if (definition_index != NONE)
 	{
@@ -648,7 +648,7 @@ static void weapon_precache_projectile_trails(
 #endif
 
 void weapon_place(
-	long weapon_index,
+	int32_t weapon_index,
 	struct scenario_weapon_datum *scenario_weapon)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -673,7 +673,7 @@ void weapon_place(
 }
 
 void weapon_ready(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum* weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -700,7 +700,7 @@ void weapon_ready(
 }
 
 boolean weapon_put_away(
-	long weapon_index,
+	int32_t weapon_index,
 	boolean immediate)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -726,7 +726,7 @@ boolean weapon_put_away(
 }
 
 boolean weapon_aim(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	real_point3d const *origin,
 	real_point3d const *target_point,
@@ -755,7 +755,7 @@ boolean weapon_aim(
 }
 
 boolean weapon_is_flag(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -764,7 +764,7 @@ boolean weapon_is_flag(
 }
 
 boolean weapon_must_be_readied(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -773,7 +773,7 @@ boolean weapon_must_be_readied(
 }
 
 boolean weapon_overcharged(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 
@@ -781,7 +781,7 @@ boolean weapon_overcharged(
 }
 
 void weapon_stop_reload(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	weapon_reset(weapon_index);
 
@@ -789,7 +789,7 @@ void weapon_stop_reload(
 }
 
 char const *weapon_get_label(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	char const *label = "";
 
@@ -812,7 +812,7 @@ char const *weapon_get_label(
 }
 
 boolean weapon_useful(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 
@@ -823,7 +823,7 @@ boolean weapon_useful(
 }
 
 void weapon_set_integrated_light_power(
-	long weapon_index,
+	int32_t weapon_index,
 	real light_power)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -834,7 +834,7 @@ void weapon_set_integrated_light_power(
 }
 
 boolean weapon_prevents_grenade_throwing(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	boolean result = TRUE;
 
@@ -852,7 +852,7 @@ boolean weapon_prevents_grenade_throwing(
 }
 
 boolean weapon_prevents_melee_attack(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	boolean result = TRUE;
 
@@ -870,7 +870,7 @@ boolean weapon_prevents_melee_attack(
 }
 
 void weapon_melee_attack(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	return;
 }
@@ -896,7 +896,7 @@ static boolean weapon_tracking_fix(
 }
 
 boolean weapon_new(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -943,7 +943,7 @@ boolean weapon_new(
 }
 
 void weapon_set_total_rounds(
-	long weapon_index,
+	int32_t weapon_index,
 	short *rounds_array)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -967,7 +967,7 @@ void weapon_set_total_rounds(
 }
 
 void weapon_delete(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	/* port: release MCC first-person references before the object disappears. */
 	mcc_first_person_weapon_deleted(weapon_index);
@@ -992,14 +992,14 @@ void weapon_delete(
 }
 
 void weapon_export_function_values(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition= weapon_definition_get(weapon->definition_index);
 	struct object_datum *object= (struct object_datum *)weapon;
 	real *function_values;
 	short *function_modes;
-	long function_index;
+	int32_t function_index;
 
 	while (TEST_FLAG(object->object.flags, _object_invisible_bit) && object->object.parent_object_index!=NONE)
 	{
@@ -1177,15 +1177,15 @@ void weapon_export_function_values(
 
 HALO2(extern boolean h2_rules_ammo_from_loaded(void);)
 boolean weapon_handle_potential_inventory_item(
-	long weapon_index,
-	long item_object_index,
+	int32_t weapon_index,
+	int32_t item_object_index,
 	short local_player_index,
 	short *rounds_picked_up)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	struct item_datum *item = item_get(item_object_index);
-	long item_definition_index = item->definition_index;
+	int32_t item_definition_index = item->definition_index;
 	boolean handled = FALSE;
 	short magazine_index;
 
@@ -1263,16 +1263,16 @@ boolean weapon_handle_potential_inventory_item(
 }
 
 short animation_choose_random_permutation(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	short animation_index)
 {
 	return animation_choose_random_permutation_internal(TRUE, animation_graph_index, animation_index);
 }
 
 short animation_update(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	struct animation_state *state,
-	long *sound_index)
+	int32_t *sound_index)
 {
 	return animation_update_internal(TRUE, animation_graph_index, state, sound_index);
 }
@@ -1291,7 +1291,7 @@ short animation_convert_frame_to_pal(
 }
 
 boolean weapon_reloading(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -1307,7 +1307,7 @@ boolean weapon_reloading(
 }
 
 short weapon_rotate_zoom_level(
-	long weapon_index,
+	int32_t weapon_index,
 	short zoom_level)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1325,7 +1325,7 @@ short weapon_rotate_zoom_level(
 }
 
 real weapon_get_zoom_magnification(
-	long weapon_index,
+	int32_t weapon_index,
 	short zoom_level)
 {
 	real magnification = 1.0f;
@@ -1348,7 +1348,7 @@ real weapon_get_zoom_magnification(
 }
 
 real weapon_get_field_of_view(
-	long weapon_index,
+	int32_t weapon_index,
 	real field_of_view,
 	short zoom_level)
 {
@@ -1367,7 +1367,7 @@ real weapon_get_field_of_view(
 }
 
 void weapon_build_weapon_interface_state(
-	long weapon_index,
+	int32_t weapon_index,
 	struct weapon_interface_state *state)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1390,7 +1390,7 @@ void weapon_build_weapon_interface_state(
 	{
 		struct weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
 		struct weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.magazines, magazine_index, struct weapon_magazine_definition);
-		long reloading;
+		int32_t reloading;
 
 		if (!magazine)
 			continue;
@@ -1407,7 +1407,7 @@ void weapon_build_weapon_interface_state(
 }
 
 void weapon_set_current_amount(
-	long weapon_index,
+	int32_t weapon_index,
 	real amount)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1460,7 +1460,7 @@ void weapon_set_current_amount(
 }
 
 short weapon_get_first_person_animation_time(
-	long weapon_index,
+	int32_t weapon_index,
 	short mode,
 	short animation_type,
 	short shotgun_reload_type)
@@ -1542,7 +1542,7 @@ short weapon_get_first_person_animation_time(
 }
 
 real weapon_estimate_time_to_target(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	real distance)
 {
@@ -1561,7 +1561,7 @@ real weapon_estimate_time_to_target(
 }
 
 boolean weapon_can_be_fired(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -1588,7 +1588,7 @@ boolean weapon_can_be_fired(
 }
 
 real weapon_compute_movement_penalty(
-	long weapon_index,
+	int32_t weapon_index,
 	boolean forward,
 	boolean airborne)
 {
@@ -1618,7 +1618,7 @@ real weapon_compute_movement_penalty(
 }
 
 void weapon_owner_update(
-	long weapon_index,
+	int32_t weapon_index,
 	word control_flags,
 	real primary_trigger)
 {
@@ -1633,14 +1633,14 @@ void weapon_owner_update(
 }
 
 static void weapon_magazine_finish_reload(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 	struct weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.magazines, magazine_index, struct weapon_magazine_definition);
-	long rounds_to_load;
+	int32_t rounds_to_load;
 	short rounds_loaded;
 
 	if (!magazine)
@@ -1674,7 +1674,7 @@ static void weapon_magazine_finish_reload(
 }
 
 static void weapon_magazine_start_chamber(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1707,7 +1707,7 @@ static void weapon_magazine_start_chamber(
 }
 
 static void weapon_magazine_finish_chamber(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1726,7 +1726,7 @@ static void weapon_magazine_finish_chamber(
 }
 
 static void weapon_trigger_fully_charged(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1755,7 +1755,7 @@ static void weapon_trigger_fully_charged(
 }
 
 static void weapon_trigger_idle(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1774,7 +1774,7 @@ static void weapon_trigger_idle(
 }
 
 static void weapon_trigger_locked(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	weapon_trigger_change_state(weapon_index, trigger_index, _trigger_locked, NONE);
@@ -1782,7 +1782,7 @@ static void weapon_trigger_locked(
 }
 
 static void weapon_trigger_recover(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1803,7 +1803,7 @@ static void weapon_trigger_recover(
 }
 
 static void weapon_trigger_finish_tracking(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -1823,7 +1823,7 @@ static void weapon_trigger_finish_tracking(
 }
 
 static void weapon_magazine_start_reload(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index,
 	boolean unknown)
 {
@@ -1873,7 +1873,7 @@ static void weapon_magazine_start_reload(
 }
 
 static void weapon_state_next(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 
@@ -1965,7 +1965,7 @@ cuts it already; this keeps every loop in the weapon anyway). */
 static short weapon_magazine_count(
 	struct weapon_definition const *weapon_definition)
 {
-	long count = weapon_definition->weapon.magazines.count;
+	int32_t count = weapon_definition->weapon.magazines.count;
 
 	return (short)(count<0 ? 0 : MIN(count, MAXIMUM_NUMBER_OF_MAGAZINES_PER_WEAPON));
 }
@@ -1973,7 +1973,7 @@ static short weapon_magazine_count(
 static short weapon_trigger_count(
 	struct weapon_definition const *weapon_definition)
 {
-	long count = weapon_definition->weapon.triggers.count;
+	int32_t count = weapon_definition->weapon.triggers.count;
 
 	return (short)(count<0 ? 0 : MIN(count, MAXIMUM_NUMBER_OF_TRIGGERS_PER_WEAPON));
 }
@@ -1989,7 +1989,7 @@ static boolean weapon_trigger_magazine_valid(
 }
 
 static real weapon_trigger_get_charged_fraction(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
@@ -2013,7 +2013,7 @@ static real weapon_trigger_get_charged_fraction(
 }
 
 static boolean weapon_busy(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	return
@@ -2025,7 +2025,7 @@ static boolean weapon_busy(
 }
 
 static boolean weapon_magazine_state_change_ok(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 
@@ -2035,11 +2035,11 @@ static boolean weapon_magazine_state_change_ok(
 		weapon->weapon.state == _weapon_state_idle;
 }
 
-static long weapon_get_effect_object_index(
-	long weapon_index)
+static int32_t weapon_get_effect_object_index(
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
-	long result = weapon_index;
+	int32_t result = weapon_index;
 
 	if (TEST_FLAG(weapon->object.flags, _object_invisible_bit) && weapon->object.parent_object_index!=NONE)
 	{
@@ -2049,11 +2049,11 @@ static long weapon_get_effect_object_index(
 	return result;
 }
 
-static long weapon_get_owner_object_index(
-	long weapon_index)
+static int32_t weapon_get_owner_object_index(
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (weapon->object.parent_object_index!=NONE && unit_try_and_get(weapon->object.parent_object_index))
 	{
@@ -2063,13 +2063,13 @@ static long weapon_get_owner_object_index(
 	return result;
 }
 
-static long weapon_get_projectile_owner_object_index(
-	long weapon_index)
+static int32_t weapon_get_projectile_owner_object_index(
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
-	long parent_object_index = weapon->object.parent_object_index;
+	int32_t parent_object_index = weapon->object.parent_object_index;
 	struct unit_datum *unit = NULL;
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (parent_object_index != NONE)
 	{
@@ -2086,7 +2086,7 @@ static long weapon_get_projectile_owner_object_index(
 }
 
 static boolean weapon_trigger_can_fire_again(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -2136,7 +2136,7 @@ static boolean weapon_trigger_can_fire_again(
 }
 
 static void weapon_magazine_idle(
-	long weapon_index,
+	int32_t weapon_index,
 	short magazine_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -2156,16 +2156,16 @@ static void weapon_magazine_idle(
 	return;
 }
 
-static long weapon_effect_looping_new(
-	long weapon_index,
-	long effect_index)
+static int32_t weapon_effect_looping_new(
+	int32_t weapon_index,
+	int32_t effect_index)
 {
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (effect_index != NONE)
 	{
 		struct weapon_datum *weapon = weapon_get(weapon_index);
-		long effect_object_index = weapon_index;
+		int32_t effect_object_index = weapon_index;
 
 		if (TEST_FLAG(weapon->object.flags, _object_invisible_bit) &&
 			weapon->object.parent_object_index != NONE)
@@ -2182,7 +2182,7 @@ static long weapon_effect_looping_new(
 }
 
 static void weapon_detonate(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -2198,7 +2198,7 @@ static void weapon_detonate(
 }
 
 static void weapon_trigger_change_state(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	short new_state,
 	short new_state_timer)
@@ -2227,7 +2227,7 @@ static void weapon_trigger_change_state(
 }
 
 static void weapon_trigger_start_ejection_port(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	boolean chamber)
 {
@@ -2256,7 +2256,7 @@ static void weapon_trigger_start_ejection_port(
 }
 
 static void weapon_state_key_frame(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 
@@ -2293,19 +2293,19 @@ static boolean weapon_magazine_state_interruptable(
 	return interruptable;
 }
 
-static long weapon_effect_new(
-	long weapon_index,
-	long effect_index,
+static int32_t weapon_effect_new(
+	int32_t weapon_index,
+	int32_t effect_index,
 	real effect_scale,
 	real effect_error)
 {
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (effect_index!=NONE)
 	{
-		long effect_object_index = weapon_get_effect_object_index(weapon_index);
-		long object_index = weapon_get_owner_object_index(weapon_index);
-		long group_tag = tag_get_group_tag(effect_index);
+		int32_t effect_object_index = weapon_get_effect_object_index(weapon_index);
+		int32_t object_index = weapon_get_owner_object_index(weapon_index);
+		int32_t group_tag = tag_get_group_tag(effect_index);
 
 		if (group_tag!=EFFECT_DEFINITION_TAG)
 		{
@@ -2328,7 +2328,7 @@ static long weapon_effect_new(
 
 // TODO: finish
 static void weapon_reset(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	short magazine_index;
 
@@ -2373,7 +2373,7 @@ static boolean weapon_state_interruptable(
 	short new_state)
 {
 	boolean interruptable = FALSE;
-	long state = old_state;
+	int32_t state = old_state;
 
 	if (state!=_weapon_state_idle)
 	{
@@ -2389,7 +2389,7 @@ static boolean weapon_state_interruptable(
 }
 
 void weapon_preprocess_node_orientations(
-	long weapon_index,
+	int32_t weapon_index,
 	struct real_orientation *node_orientations)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -2403,7 +2403,7 @@ void weapon_preprocess_node_orientations(
 }
 
 static boolean weapon_set_state(
-	long weapon_index,
+	int32_t weapon_index,
 	short new_state,
 	boolean immediate)
 {
@@ -2413,7 +2413,7 @@ static boolean weapon_set_state(
 
 	if (immediate || weapon_state_interruptable(weapon->weapon.state, new_state))
 	{
-		long owner_object_index;
+		int32_t owner_object_index;
 
 		if (weapon_definition->object.animation_graph.index!=NONE)
 		{
@@ -2450,7 +2450,7 @@ static boolean weapon_set_state(
 
 					if (animation_index!=NONE || new_state==_weapon_state_idle)
 					{
-						long graph_index = weapon_definition->object.animation_graph.index;
+						int32_t graph_index = weapon_definition->object.animation_graph.index;
 
 						weapon->object.animation.state.index = animation_choose_random_permutation_internal(TRUE, graph_index, animation_index);
 						weapon->object.animation.state.frame_index = 0;
@@ -2527,14 +2527,14 @@ static void projectile_distribute(
 }
 
 static void trigger_create_projectiles(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
 	struct weapon_trigger *trigger= weapon_trigger_get(weapon, trigger_index);
 	struct weapon_definition *weapon_definition= weapon_definition_get(weapon->definition_index);
 	struct weapon_trigger_definition *trigger_definition= TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.triggers, trigger_index, struct weapon_trigger_definition);
-	long owner_object_index= weapon_get_owner_object_index(weapon_index);
+	int32_t owner_object_index= weapon_get_owner_object_index(weapon_index);
 	char const *trigger_marker_names[MAXIMUM_NUMBER_OF_TRIGGERS_PER_WEAPON];
 	struct object_marker markers[MAXIMUM_MARKERS_PER_OBJECT];
 	short marker_count;
@@ -2566,8 +2566,8 @@ static void trigger_create_projectiles(
 		real velocity= 0.0f;
 		real error= 0.0f;
 		struct unit_datum *unit= unit_try_and_get(owner_object_index);
-		long target_object_index= NONE;
-		long projectile_definition_index;
+		int32_t target_object_index= NONE;
+		int32_t projectile_definition_index;
 		short projectile_count;
 		/* port: H1A camera rays are independently calculated and cover checked. */
 		boolean mcc_ray = mcc_projectile_ray(weapon_index, owner_object_index, trigger_index, TRUE,
@@ -2579,8 +2579,8 @@ static void trigger_create_projectiles(
 			!TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
 		{
 			struct unit_definition *unit_definition= unit_definition_get(unit->definition_index);
-			long player_index= unit->unit.player_index;
-			long actor_index= unit->unit.actor_index;
+			int32_t player_index= unit->unit.player_index;
+			int32_t actor_index= unit->unit.actor_index;
 			boolean adjust_origin;
 			boolean use_aiming_vector;
 
@@ -2668,7 +2668,7 @@ static void trigger_create_projectiles(
 
 		if (projectile_definition_index!=NONE)
 		{
-			long projectile_owner_object_index= weapon_get_projectile_owner_object_index(weapon_index);
+			int32_t projectile_owner_object_index= weapon_get_projectile_owner_object_index(weapon_index);
 			real_vector3d first_projectile_forward;
 			short projectile_index;
 
@@ -2677,7 +2677,7 @@ static void trigger_create_projectiles(
 				struct object_placement_data data;
 				boolean tracer= FALSE;
 				boolean inside_bsp;
-				long projectile_object_index;
+				int32_t projectile_object_index;
 
 				object_placement_data_new(&data, trigger_definition->projectile.index, projectile_owner_object_index);
 				data.position= origin;
@@ -2736,7 +2736,7 @@ static void trigger_create_projectiles(
 				if (cache_file_tags_are_ce() &&
 					projectile_definition_combines_parent_velocity(projectile_definition_get(projectile_definition_index)))
 				{
-					long parent_index = object_get_ultimate_parent(
+					int32_t parent_index = object_get_ultimate_parent(
 						owner_object_index != NONE ? owner_object_index : weapon_index);
 
 					data.translational_velocity = object_get(parent_index)->object.translational_velocity;
@@ -2777,7 +2777,7 @@ static void trigger_create_projectiles(
 			{
 				/* port: Delta Stats' recorder, on the host (port/linux/game/
 				game_events.c): the shots its owner fired, for their accuracy */
-				void game_events_shots(long owner_object_index, long weapon_definition_index, short count);
+				void game_events_shots(int32_t owner_object_index, int32_t weapon_definition_index, short count);
 
 				game_events_shots(owner_object_index, weapon->definition_index, projectile_count);
 			}
@@ -2790,16 +2790,16 @@ static void trigger_create_projectiles(
 }
 
 static void weapon_trigger_fire(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
 	struct weapon_trigger *trigger= weapon_trigger_get(weapon, trigger_index);
 	struct weapon_definition *weapon_definition= weapon_definition_get(weapon->definition_index);
 	struct weapon_trigger_definition *trigger_definition= TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.triggers, trigger_index, struct weapon_trigger_definition);
-	long owner_object_index= weapon_get_owner_object_index(weapon_index);
-	long damage_effect_index= NONE;
-	long effect_index= NONE;
+	int32_t owner_object_index= weapon_get_owner_object_index(weapon_index);
+	int32_t damage_effect_index= NONE;
+	int32_t effect_index= NONE;
 	real effect_error= 0.0f;
 	real effect_scale= 0.0f;
 	boolean fired= FALSE;
@@ -2961,7 +2961,7 @@ static void weapon_trigger_fire(
 	{
 		if (TEST_FLAG(weapon->item.flags, _item_belongs_to_player_bit) && game_engine_running())
 		{
-			long player_index= player_index_from_unit_index(owner_object_index);
+			int32_t player_index= player_index_from_unit_index(owner_object_index);
 
 			if (player_index!=NONE)
 			{
@@ -3073,7 +3073,7 @@ static void weapon_trigger_fire(
 }
 
 static void weapon_trigger_begin_firing(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	boolean force)
 {
@@ -3154,8 +3154,8 @@ static void weapon_trigger_begin_firing(
 }
 
 static void weapon_trigger_overload(
-	long weapon_index,
-	long trigger_index)
+	int32_t weapon_index,
+	int32_t trigger_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
 	struct weapon_trigger *trigger= weapon_trigger_get(weapon, trigger_index);
@@ -3173,7 +3173,7 @@ static void weapon_trigger_overload(
 }
 
 static void weapon_trigger_release_charge(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
@@ -3203,7 +3203,7 @@ static void weapon_trigger_release_charge(
 }
 
 static void weapon_trigger_overcharged(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
@@ -3226,7 +3226,7 @@ static void weapon_trigger_overcharged(
 }
 
 boolean weapon_update(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon= weapon_get(weapon_index);
 	struct weapon_definition *weapon_definition= weapon_definition_get(weapon->definition_index);

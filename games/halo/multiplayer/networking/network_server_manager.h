@@ -55,7 +55,7 @@ void network_game_server_port_clear_queued_players(
 void network_game_generate_join_game_token(
 	byte *join_token);
 void network_game_server_kick_machine(
-	long machine_index,
+	int32_t machine_index,
 	boolean kept_out);
 /* port: the dedicated server's kick and ban (port/linux/host/server_commands.c):
 the client machine at the index refused with the rejection code and
@@ -66,7 +66,7 @@ network_game_server_accept_client_machine_into_game refused */
 short network_game_server_last_refusal_code(
 	void);
 boolean network_game_server_drop_machine(
-	long machine_index,
+	int32_t machine_index,
 	short rejection_code);
 /* the host's ban command (console.c, hs.c) */
 enum
@@ -78,7 +78,7 @@ machine's) and the most players (0: every player the build holds), for
 every game the server sets up */
 void network_game_server_port_set_settings(
 	wchar_t const *name,
-	long maximum_players);
+	int32_t maximum_players);
 /* port: a co-op level was won (main.c). Ends the round for everyone as in
 multiplayer; the next round is on next_map (NULL repeats the level). */
 void network_game_server_port_cooperative_won(
@@ -125,20 +125,20 @@ never the host's own; the kick lets it join again at once, the ban is
 bans.txt's line (minutes 0: for ever) as the commands' are; the reason may
 be NULL or empty. FALSE if the machine is not one to drop */
 boolean network_game_server_host_kick_machine(
-	long machine_index,
+	int32_t machine_index,
 	char const *reason);
 boolean network_game_server_host_ban_machine(
-	long machine_index,
-	long minutes,
+	int32_t machine_index,
+	int32_t minutes,
 	char const *reason);
 short network_game_server_matching_player_names(
 	char const *text,
 	char (*names)[NETWORK_GAME_SERVER_NAME_TEXT_SIZE],
 	short maximum_count);
-unsigned long network_game_server_machine_address(
-	long machine_index);
+uint32_t network_game_server_machine_address(
+	int32_t machine_index);
 char const *network_game_server_machine_hardware_id(
-	long machine_index);
+	int32_t machine_index);
 void network_game_server_update_ticks(
 	struct network_game_server *server,
 	short tick_count);
@@ -146,22 +146,22 @@ void network_game_server_update_ticks(
 of its own, with no connection (network_server_manager.c, "virtual
 machines"; port/linux/host/server_ce.c): added (its index, NONE if none), its
 player added, removed, and whether a machine is one */
-long network_game_server_port_add_virtual_machine(
+int32_t network_game_server_port_add_virtual_machine(
 	wchar_t const *name,
-	unsigned long address);
+	uint32_t address);
 boolean network_game_server_port_add_virtual_player(
-	long machine_index,
+	int32_t machine_index,
 	wchar_t const *name,
 	short primary_color_index);
 void network_game_server_port_remove_virtual_machine(
-	long machine_index);
+	int32_t machine_index);
 boolean network_game_server_port_machine_is_virtual(
-	long machine_index);
+	int32_t machine_index);
 /* port: the machines in the game (the test host's lobby: network_test.c) */
-long network_game_server_machine_count(struct network_game_server *server);
+int32_t network_game_server_machine_count(struct network_game_server *server);
 /* port: how many machines in the game hosted here lack a Delta capability
 (0 when no game is hosted here) */
-long network_game_server_machines_lacking(short capability);
+int32_t network_game_server_machines_lacking(short capability);
 /* port: a dedicated server's playlist was read (MCC maps' games at the MCC number) */
 void network_game_server_mcc_playlist_changed(void);
 boolean network_game_server_change_map_name(

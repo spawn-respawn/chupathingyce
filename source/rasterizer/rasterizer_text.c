@@ -89,12 +89,12 @@ struct text_hires_glyph
 };
 
 #define TEXT_HIRES_FIT_LETTERS 52
-long text_hires_font(char const *tag_name, float cap_height, short const *letter_widths, float oversample);
+int32_t text_hires_font(char const *tag_name, float cap_height, short const *letter_widths, float oversample);
 int text_hires_enabled(void);
-int text_hires_covers(long font, unsigned long code);
-int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *glyph);
-void text_hires_register_atlas(unsigned long const *texture, unsigned long width, unsigned long height);
-int text_hires_font_measures(long font, float *scale, float *width, int *large);
+int text_hires_covers(int32_t font, uint32_t code);
+int text_hires_glyph(int32_t font, uint32_t code, struct text_hires_glyph *glyph);
+void text_hires_register_atlas(uint32_t const *texture, uint32_t width, uint32_t height);
+int text_hires_font_measures(int32_t font, float *scale, float *width, int *large);
 
 /* ---------- constants */
 
@@ -134,7 +134,7 @@ struct font_character
 	short bitmap_origin_y;
 	short hardware_character_index;
 	short pad;
-	long pixels_offset;
+	int32_t pixels_offset;
 };
 
 struct parse_string_state;
@@ -143,7 +143,7 @@ typedef void (*draw_character_proc)(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -190,7 +190,7 @@ static void rasterizer_draw_character(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -201,15 +201,15 @@ static void rasterizer_draw_character_with_dropshadow(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
 	short y,
 	short dx,
 	short dy);
-static long hires_text_font_get(
-	long font_index,
+static int32_t hires_text_font_get(
+	int32_t font_index,
 	real oversample);
 static void rasterizer_text_draw_scaled_character(
 	struct dynamic_screen_vertex const *vertices);
@@ -217,7 +217,7 @@ static void rasterizer_draw_hires_character(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -228,7 +228,7 @@ static void rasterizer_draw_hires_character_with_dropshadow(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -237,9 +237,9 @@ static void rasterizer_draw_hires_character_with_dropshadow(
 	short dy);
 
 HALO2(/* port: a Halo 2 level's text in Halo 2's own font at the display's pixels (below) */
-static boolean h2_text_begin(long font_index, struct bitmap_data **bitmap);
+static boolean h2_text_begin(int32_t font_index, struct bitmap_data **bitmap);
 static void h2_text_collect_character(struct parse_string_state *state, struct font_header *font, struct font_character *font_character,
-	unsigned long color, short x0, short y0, short x, short y, short dx, short dy);
+	uint32_t color, short x0, short y0, short x, short y, short dx, short dy);
 static void h2_text_flush(boolean drop_shadow);)
 
 /* ---------- globals */
@@ -254,7 +254,7 @@ static struct bitmap_data *hires_text_atlas = NULL;
 are never taken */
 #define hires_text_atlas ((struct bitmap_data *)NULL)
 #endif
-static long hires_text_font = NONE;
+static int32_t hires_text_font = NONE;
 /* port: the high-res text's fonts of the map's font tags (forgotten with
 its tags, by rasterizer_text_cache_flush: the next map's may be at the same
 addresses) */
@@ -263,7 +263,7 @@ static struct
 	struct font_header *font;
 	real oversample;
 	boolean console;
-	long hires_font;
+	int32_t hires_font;
 } hires_text_fonts[MAXIMUM_HIRES_TEXT_FONTS];
 static short hires_text_next_font = 0;
 /* port: the console's lines drawn in the console's own high-res font
@@ -330,7 +330,7 @@ rasterizer_text_cache_initialize(
 			if (hires_text_atlas)
 			{
 				text_hires_register_atlas(
-					(unsigned long const *)xbox_pointer(hires_text_atlas->hardware_format),
+					(uint32_t const *)xbox_pointer(hires_text_atlas->hardware_format),
 					HIRES_TEXT_ATLAS_BITMAP_SIZE,
 					HIRES_TEXT_ATLAS_BITMAP_SIZE);
 			}
@@ -365,7 +365,7 @@ rasterizer_text_cache_flush(
 	void)
 {
 	struct hardware_character *hardware_character;
-	long hardware_character_count;
+	int32_t hardware_character_count;
 
 	if (hardware_character_cache.initialized)
 	{
@@ -413,7 +413,7 @@ rasterizer_draw_character(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -477,8 +477,8 @@ rasterizer_draw_string(
 
 		if (bitmap && string[0])
 		{
-			long length = strlen(string);
-			long vertex_count;
+			int32_t length = strlen(string);
+			int32_t vertex_count;
 			draw_character_proc draw_character;
 
 			if (drop_shadow)
@@ -496,7 +496,7 @@ rasterizer_draw_string(
 			hires_text_font = hires_text_atlas ? hires_text_font_get(draw_string_get_font(), MAX(text_scale, 1.0f)) : NONE;
 			if (hires_text_font != NONE)
 			{
-				long character_index;
+				int32_t character_index;
 
 				for (character_index = 0; character_index < length; character_index++)
 				{
@@ -608,8 +608,8 @@ rasterizer_draw_unicode_string(
 
 		if (bitmap && string[0])
 		{
-			long length = ustrlen(string);
-			long vertex_count;
+			int32_t length = ustrlen(string);
+			int32_t vertex_count;
 			draw_character_proc draw_character;
 
 			if (drop_shadow)
@@ -627,7 +627,7 @@ rasterizer_draw_unicode_string(
 			hires_text_font = hires_text_atlas ? hires_text_font_get(draw_string_get_font(), MAX(text_scale, 1.0f)) : NONE;
 			if (hires_text_font != NONE)
 			{
-				long character_index;
+				int32_t character_index;
 
 				for (character_index = 0; character_index < length; character_index++)
 				{
@@ -718,7 +718,7 @@ rasterizer_draw_character_with_dropshadow(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -733,7 +733,7 @@ rasterizer_draw_character_with_dropshadow(
 		struct dynamic_screen_vertex vertices[NUMBER_OF_VERTICES_PER_QUADRILATERAL];
 		real x_offset = 1.0f;
 		real y_offset = 1.0f;
-		unsigned long shadow_color = global_shadow_color
+		uint32_t shadow_color = global_shadow_color
 			? global_shadow_color
 			: (color & 0xFF000000);
 		real left = (real)x0;
@@ -744,7 +744,7 @@ rasterizer_draw_character_with_dropshadow(
 
 		while (TRUE)
 		{
-			unsigned long vertex_color;
+			uint32_t vertex_color;
 			short u0, v0;
 
 			hardware_character_cache_get_origin(font_character->hardware_character_index, &u0, &v0);
@@ -835,8 +835,8 @@ static void rasterizer_text_draw_scaled_character(
 /* port: the high-res text's font for a font tag, sized by the height of its
 capital H (its rows with ink) and fitted to the widths of its letters, its
 glyphs drawn with oversample times the pixels (for text scaled up), or NONE */
-static long hires_text_font_get(
-	long font_index,
+static int32_t hires_text_font_get(
+	int32_t font_index,
 	real oversample)
 {
 	struct font_header *font;
@@ -847,7 +847,7 @@ static long hires_text_font_get(
 	short top = NONE;
 	short bottom = NONE;
 	short row;
-	long hires_font;
+	int32_t hires_font;
 
 	/* (asked first, so that the fonts found while it was on are not drawn
 	once it is off, and none is kept as having no high-res font while it is
@@ -918,7 +918,7 @@ static void rasterizer_text_lay_out_character(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -944,10 +944,10 @@ boolean rasterizer_text_lay_out(
 	real *width,
 	boolean *large)
 {
-	long font = hires_text_atlas ? hires_text_font_get(draw_string_get_font(), 1.0f) : NONE;
+	int32_t font = hires_text_atlas ? hires_text_font_get(draw_string_get_font(), 1.0f) : NONE;
 	float font_scale, font_width;
 	int font_large;
-	long index;
+	int32_t index;
 
 	if (font == NONE || !string || !text_hires_font_measures(font, &font_scale, &font_width, &font_large))
 		return FALSE;
@@ -968,7 +968,7 @@ boolean rasterizer_text_lay_out(
 
 /* port: the font tag's character's ink in its bitmap's columns x0 to x1 and
 rows y0 to y1 (its pixels' coverage, added) */
-static long font_character_ink(
+static int32_t font_character_ink(
 	struct font_header *font,
 	struct font_character *font_character,
 	short x0,
@@ -978,7 +978,7 @@ static long font_character_ink(
 {
 	byte const *pixels = font_character_pixels(font, font_character);
 	short row, column;
-	long ink = 0;
+	int32_t ink = 0;
 
 	for (row = MAX(y0, 0); row < MIN(y1, font_character->bitmap_height); row++)
 	{
@@ -1000,7 +1000,7 @@ static boolean font_character_cut(
 	short y0,
 	short y1)
 {
-	long all = font_character_ink(font, font_character, 0, font_character->bitmap_width, 0, font_character->bitmap_height);
+	int32_t all = font_character_ink(font, font_character, 0, font_character->bitmap_width, 0, font_character->bitmap_height);
 
 	return font_character_ink(font, font_character, x0, x1, y0, y1) * 8 > all;
 }
@@ -1014,8 +1014,8 @@ the glyph. */
 static void rasterizer_draw_hires_glyph(
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
-	unsigned long shadow_color,
+	uint32_t color,
+	uint32_t shadow_color,
 	boolean shadow,
 	short x0,
 	short y0,
@@ -1088,7 +1088,7 @@ static void rasterizer_draw_hires_glyph(
 	for (pass = shadow ? 0 : 1; pass < 2; pass++)
 	{
 		real offset = pass ? 0.0f : 1.0f;
-		unsigned long vertex_color = pass ? color : shadow_color;
+		uint32_t vertex_color = pass ? color : shadow_color;
 
 		vertices[0].color = vertices[1].color = vertices[2].color = vertices[3].color = vertex_color;
 		vertices[0].position.x = vertices[3].position.x = left + offset;
@@ -1109,7 +1109,7 @@ static void rasterizer_draw_hires_character(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -1126,7 +1126,7 @@ static void rasterizer_draw_hires_character_with_dropshadow(
 	struct parse_string_state *state,
 	struct font_header *font,
 	struct font_character *font_character,
-	unsigned long color,
+	uint32_t color,
 	short x0,
 	short y0,
 	short x,
@@ -1134,7 +1134,7 @@ static void rasterizer_draw_hires_character_with_dropshadow(
 	short dx,
 	short dy)
 {
-	unsigned long shadow_color = global_shadow_color ?
+	uint32_t shadow_color = global_shadow_color ?
 		global_shadow_color :
 		(color & 0xFF000000);
 
@@ -1385,8 +1385,8 @@ boolean rasterizer_text_ink_span(
 	real *x0,
 	real *x1)
 {
-	long saved_font = hires_text_font;
-	long character_index;
+	int32_t saved_font = hires_text_font;
+	int32_t character_index;
 
 	/* (the font rasterizer_draw_unicode_string would draw it with) */
 	hires_text_font = hires_text_atlas ? hires_text_font_get(draw_string_get_font(), MAX(text_scale, 1.0f)) : NONE;
@@ -1413,16 +1413,16 @@ then handed to h2_font.c, which places them again by the font file's own
 advances at the display's pixels and draws them from its page: the same
 lines and places, the letters a texel a pixel. */
 struct h2_font_atlas;
-struct h2_font_atlas const *h2_font_tag_atlas(long font_index, struct bitmap_data **page, real *pixels);
+struct h2_font_atlas const *h2_font_tag_atlas(int32_t font_index, struct bitmap_data **page, real *pixels);
 void h2_font_text_begin(struct h2_font_atlas const *atlas, real pixels, real space_width);
-void h2_font_text_character(long character, real width, real pen_x, real baseline, real const *clip, unsigned long color,
-	unsigned long shadow_color, short justification);
-void h2_font_text_flush(void (*quad)(real const *bounds, real const *texels, unsigned long color), boolean shadow);
+void h2_font_text_character(int32_t character, real width, real pen_x, real baseline, real const *clip, uint32_t color,
+	uint32_t shadow_color, short justification);
+void h2_font_text_flush(void (*quad)(real const *bounds, real const *texels, uint32_t color), boolean shadow);
 extern short draw_string_line_justification;
 
 static boolean h2_text_drawing = FALSE;
 
-static boolean h2_text_begin(long font_index, struct bitmap_data **bitmap)
+static boolean h2_text_begin(int32_t font_index, struct bitmap_data **bitmap)
 {
 	struct bitmap_data *page = NULL;
 	real pixels = 1.0f;
@@ -1443,7 +1443,7 @@ static boolean h2_text_begin(long font_index, struct bitmap_data **bitmap)
 baseline, and the box's edges where the cut took a part of it that shows,
 as rasterizer_draw_hires_glyph has them) */
 static void h2_text_collect_character(struct parse_string_state *state, struct font_header *font, struct font_character *font_character,
-	unsigned long color, short x0, short y0, short x, short y, short dx, short dy)
+	uint32_t color, short x0, short y0, short x, short y, short dx, short dy)
 {
 	real clip[4];
 
@@ -1459,7 +1459,7 @@ static void h2_text_collect_character(struct parse_string_state *state, struct f
 		global_shadow_color ? global_shadow_color : (color & 0xFF000000), draw_string_line_justification);
 }
 
-static void h2_text_quad(real const *bounds, real const *texels, unsigned long color)
+static void h2_text_quad(real const *bounds, real const *texels, uint32_t color)
 {
 	struct dynamic_screen_vertex vertices[NUMBER_OF_VERTICES_PER_QUADRILATERAL];
 

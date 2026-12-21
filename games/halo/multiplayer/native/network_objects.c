@@ -86,9 +86,9 @@ same datum index (identifier and all), so that any message can name one:
 #include "../../../../port/linux/src/delta_peer.h"
 
 /* (Delta Peer's object sync, below) */
-static void delta_host_vitals_pass(long machine_index);
-static void delta_host_send_names(boolean everything, long machine_index);
-static void distributed_client_delete(long object_index);
+static void delta_host_vitals_pass(int32_t machine_index);
+static void delta_host_send_names(boolean everything, int32_t machine_index);
+static void distributed_client_delete(int32_t object_index);
 #endif
 #include "mcc_network.h"
 
@@ -98,15 +98,15 @@ static void distributed_client_delete(long object_index);
 extern real global_gravity;
 
 /* units.c's */
-void unit_network_add_weapon(long unit_index, long weapon_index, short slot);
-void unit_network_drop_weapon(long unit_index, short slot);
-void unit_network_forget_weapon(long unit_index, short slot);
+void unit_network_add_weapon(int32_t unit_index, int32_t weapon_index, short slot);
+void unit_network_drop_weapon(int32_t unit_index, short slot);
+void unit_network_forget_weapon(int32_t unit_index, short slot);
 /* players.c's */
-void network_player_detach_unit(long player_index);
+void network_player_detach_unit(int32_t player_index);
 /* render_interpolation.c's */
-void render_interpolation_correct_object(long object_index, real_vector3d const *offset);
+void render_interpolation_correct_object(int32_t object_index, real_vector3d const *offset);
 /* cache_files.c's */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 /* the vehicle tag's speeds (world units a tick), as actor_moving.c reads
 them: its layout is not the public header's */
@@ -307,8 +307,8 @@ struct distributed_object_change
 	(actor_customize_unit): the Elite major's and commander's armor are 1
 	and 2. Builds before it sent 0 here. */
 	byte forced_shader_permutation_index;
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	short owner_team_index;
 	short variant_number;
 	real_point3d position;
@@ -322,7 +322,7 @@ struct distributed_object_change
 
 struct distributed_object_state
 {
-	long object_index;
+	int32_t object_index;
 	byte flags;
 	byte pad;
 	/* the client's tick, its low 16 bits: a vehicle prediction's, and
@@ -337,11 +337,11 @@ struct distributed_object_state
 
 struct distributed_inventory
 {
-	long unit_index;
+	int32_t unit_index;
 	char grenade_counts[NUMBER_OF_UNIT_GRENADE_TYPES];
 	char current_weapon_index;
 	byte pad;
-	long weapon_indices[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t weapon_indices[MAXIMUM_WEAPONS_PER_UNIT];
 	/* each weapon's magazines */
 	short rounds_total[MAXIMUM_WEAPONS_PER_UNIT][2];
 	short rounds_loaded[MAXIMUM_WEAPONS_PER_UNIT][2];
@@ -373,32 +373,32 @@ struct distributed_inventory_message
 
 /* the host: the objects it has told its clients of, by absolute index
 (the object's datum index), NONE for none */
-static long objects_host_told[MAXIMUM_TRACKED_OBJECTS];
+static int32_t objects_host_told[MAXIMUM_TRACKED_OBJECTS];
 /* ... the next object at rest to send, round them all */
-static long objects_host_resting_cursor;
+static int32_t objects_host_resting_cursor;
 /* ... past the highest of them */
-static long objects_host_told_count;
+static int32_t objects_host_told_count;
 /* ... whether each was moving at the last tick, and when each last came to
 rest (NONE: not since it was told of), to send it to every client
 (REST_STATE_REPEATS) */
 static boolean objects_host_state_moving[MAXIMUM_TRACKED_OBJECTS];
-static long objects_host_rest_times[MAXIMUM_TRACKED_OBJECTS];
+static int32_t objects_host_rest_times[MAXIMUM_TRACKED_OBJECTS];
 /* ... where each was at the last tick, and which object that was (NONE:
 none yet): one at rest that a script moves (objects_attach and
 objects_detach, object_teleport) stays at rest, and is sent as moving */
 static real_point3d objects_host_last_positions[MAXIMUM_TRACKED_OBJECTS];
 static real_vector3d objects_host_last_forwards[MAXIMUM_TRACKED_OBJECTS];
-static long objects_host_last_objects[MAXIMUM_TRACKED_OBJECTS];
+static int32_t objects_host_last_objects[MAXIMUM_TRACKED_OBJECTS];
 /* ... what each unit's inventory was last sent as (in all, and its weapons
 and grenades), when to every client, and when its ammunition alone last
 changed (NONE: not since); when it last carried anything (NONE: never) */
 static struct
 {
-	unsigned long checksum;
-	unsigned long weapons_checksum;
-	long time;
-	long ammunition_time;
-	long carried_time;
+	uint32_t checksum;
+	uint32_t weapons_checksum;
+	int32_t time;
+	int32_t ammunition_time;
+	int32_t carried_time;
 } objects_host_inventories[MAXIMUM_TRACKED_OBJECTS];
 /* ... each client machine, found once a tick: where its players' living
 units are, those units, and the vehicles they drive (with the player's
@@ -407,16 +407,16 @@ with none (dead or joining, it watches one of them) */
 static struct
 {
 	short count;
-	long indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short player_unit_count;
 	real_point3d player_unit_origins[MAXIMUM_TRACKED_PLAYERS];
 	struct
 	{
 		short unit_count;
-		long unit_indices[MAXIMUM_LOCAL_PLAYERS];
+		int32_t unit_indices[MAXIMUM_LOCAL_PLAYERS];
 		real_point3d origins[MAXIMUM_LOCAL_PLAYERS];
 		short vehicle_count;
-		long vehicle_indices[MAXIMUM_LOCAL_PLAYERS];
+		int32_t vehicle_indices[MAXIMUM_LOCAL_PLAYERS];
 		short vehicle_player_indices[MAXIMUM_LOCAL_PLAYERS];
 	} machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 } objects_host_viewers;
@@ -424,8 +424,8 @@ static struct
 had then (another machine in its place has others) */
 static struct
 {
-	long time;
-	long player_indices[MAXIMUM_LOCAL_PLAYERS];
+	int32_t time;
+	int32_t player_indices[MAXIMUM_LOCAL_PLAYERS];
 	/* (the host's checkpoint epoch then: network_distributed_epoch) */
 	unsigned int epoch;
 } objects_host_machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
@@ -440,25 +440,25 @@ and of the one before */
 static struct
 {
 	boolean valid;
-	long machine_index;
+	int32_t machine_index;
 	struct distributed_object_state state;
-	long accepted_vehicle_index;
+	int32_t accepted_vehicle_index;
 	word accepted_time;
-	long accepted_host_time;
+	int32_t accepted_host_time;
 	real_point3d accepted_host_position;
 	word anchor_time;
-	long anchor_host_time;
+	int32_t anchor_host_time;
 	real_point3d anchor_position;
 	real_vector3d accepted_velocity;
-	long speed_time;
+	int32_t speed_time;
 	real speeds[2];
 	/* the vehicle it last had on the ground (NONE: none), how high, and how
 	fast up it went as it left it, and when (network_objects_note_vehicle_ground) */
-	long ground_vehicle_index;
-	long ground_time;
+	int32_t ground_vehicle_index;
+	int32_t ground_time;
 	/* the vehicle whose copy was at rest when it last took its word (NONE:
 	none), and where it came to rest */
-	long rest_vehicle_index;
+	int32_t rest_vehicle_index;
 	real_point3d rest_position;
 	real ground_height;
 	real ground_rise_speed;
@@ -499,38 +499,38 @@ static union
 	struct objects_client_tables
 	{
 		/* a client: the host's objects it has, by absolute index */
-		long has[MAXIMUM_TRACKED_OBJECTS];
+		int32_t has[MAXIMUM_TRACKED_OBJECTS];
 		/* ... the bipeds, no player's, the host said were dead while they
 		lived here, and when it first did (DEAD_BIPED_FALLBACK_TICKS) */
 		struct
 		{
-			long object_index;
-			long time;
+			int32_t object_index;
+			int32_t time;
 		} dead[MAXIMUM_TRACKED_OBJECTS];
 		/* ... where the host last had each unsteered vehicle, and when, and
 		for how many ticks that step may be carried
 		(distributed_client_note_unsteered_path) */
 		struct
 		{
-			long object_index;
-			long time;
-			long coast_ticks;
+			int32_t object_index;
+			int32_t time;
+			int32_t coast_ticks;
 			real_point3d position;
 		} unsteered_path[MAXIMUM_TRACKED_OBJECTS];
 		/* ... its own objects made since the last tick (of any kind: those of
 		the kinds the host has go); objects_client_check_all looks through
 		all the objects instead (the host's all told, too many made, or made
 		where it cannot say) */
-		long new_objects[MAXIMUM_CLIENT_NEW_OBJECTS];
+		int32_t new_objects[MAXIMUM_CLIENT_NEW_OBJECTS];
 		/* ... the host's latest damage animation pick of each type for each
 		unit, by absolute index: its number, and when it came (NONE once
 		played) */
 		struct
 		{
-			long unit_index;
+			int32_t unit_index;
 			short animation_index[NUMBER_OF_UNIT_DAMAGE_ANIMATIONS];
 			byte number[NUMBER_OF_UNIT_DAMAGE_ANIMATIONS];
-			long time[NUMBER_OF_UNIT_DAMAGE_ANIMATIONS];
+			int32_t time[NUMBER_OF_UNIT_DAMAGE_ANIMATIONS];
 		} damage_animations[MAXIMUM_TRACKED_OBJECTS];
 	} client;
 } objects_role_memory;
@@ -543,7 +543,7 @@ memory since (as network_objects_new_game empties them) */
 static void objects_client_tables_empty(
 	void)
 {
-	long absolute_index;
+	int32_t absolute_index;
 
 	objects_role_memory_hosted = FALSE;
 	csmemset(&objects_role_memory.client, 0, sizeof(objects_role_memory.client));
@@ -575,13 +575,13 @@ static boolean objects_client_check_all;
 /* ... the lowest of its own indices that may be free (those below it
 taken), and the object array's count when it last made an object (NONE:
 not known; another count, an object deleted since: from the first) */
-static long objects_client_local_free_index;
-static long objects_client_object_count;
+static int32_t objects_client_local_free_index;
+static int32_t objects_client_object_count;
 /* ... where the vehicles its own players drive were at its last ticks */
 static struct distributed_own_vehicle
 {
-	long time;
-	long vehicle_index;
+	int32_t time;
+	int32_t vehicle_index;
 	real_point3d position;
 } objects_client_own_vehicles[MAXIMUM_LOCAL_PLAYERS][OWN_VEHICLE_POSITION_TICKS];
 /* ... what its own players' units carried at the last tick, and when they
@@ -589,28 +589,28 @@ last threw a grenade of each kind, and fired or reloaded each weapon
 (NONE: not while it has had it) */
 static struct distributed_own_inventory
 {
-	long unit_index;
+	int32_t unit_index;
 	char grenade_counts[NUMBER_OF_UNIT_GRENADE_TYPES];
-	long grenade_times[NUMBER_OF_UNIT_GRENADE_TYPES];
-	long weapon_indices[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t grenade_times[NUMBER_OF_UNIT_GRENADE_TYPES];
+	int32_t weapon_indices[MAXIMUM_WEAPONS_PER_UNIT];
 	short rounds[MAXIMUM_WEAPONS_PER_UNIT][2][2];
-	long fired_times[MAXIMUM_WEAPONS_PER_UNIT];
-	long weapon_times[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t fired_times[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t weapon_times[MAXIMUM_WEAPONS_PER_UNIT];
 } objects_client_own_inventories[MAXIMUM_LOCAL_PLAYERS];
 /* ... the weapon each of them last picked up (the host said so), its unit
 and when, until it is readied (definition NONE: none) */
 static struct distributed_picked_up_weapon
 {
-	long unit_index;
-	long definition_index;
-	long time;
+	int32_t unit_index;
+	int32_t definition_index;
+	int32_t time;
 } objects_client_picked_up_weapons[MAXIMUM_LOCAL_PLAYERS];
 /* ... the host's inventories that named a unit or a weapon it did not have
 yet (each unit's latest), and when they came */
 static struct distributed_pending_inventory
 {
 	struct distributed_inventory inventory;
-	long time;
+	int32_t time;
 } objects_client_pending_inventories[MAXIMUM_PENDING_INVENTORIES];
 static short objects_client_pending_inventory_count;
 /* ... whether it failed to make one of the host's objects since it last
@@ -619,17 +619,17 @@ static boolean objects_client_ask_again;
 /* ... all of them (the host said so), when it last asked for them and how
 long until it asks again */
 static boolean objects_client_synchronized;
-static long objects_client_ready_time;
-static long objects_client_ready_interval;
+static int32_t objects_client_ready_time;
+static int32_t objects_client_ready_interval;
 /* ... when it last failed to make one (NONE: not since the host last told
 it all), and how long it waits after the next failure */
-static long objects_client_failed_time;
-static long objects_client_retry_ticks;
+static int32_t objects_client_failed_time;
+static int32_t objects_client_retry_ticks;
 /* ... past loading: its own objects from the upper half */
 static boolean objects_client_local_allocation;
 static short objects_client_local_identifier;
 /* ... making the host's object at the host's index, NONE for none */
-static long objects_client_creating_index = NONE;
+static int32_t objects_client_creating_index = NONE;
 static boolean objects_client_creating;
 /* ... deleting one on the host's word */
 static boolean objects_client_deleting;
@@ -637,10 +637,10 @@ static boolean objects_client_deleting;
 /* for the automated tests' reports (network_test.c) */
 static struct
 {
-	long creates;
-	long deletes;
-	long create_failures;
-	long own_objects_removed;
+	int32_t creates;
+	int32_t deletes;
+	int32_t create_failures;
+	int32_t own_objects_removed;
 } objects_statistics;
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
@@ -652,14 +652,14 @@ MAXIMUM_TRACKED_OBJECTS is not made here at all. Logged as the highest
 grows past each 256, and for each game */
 static struct
 {
-	long highest;
-	long logged_highest;
-	long in_own_half;
-	long past_capacity;
+	int32_t highest;
+	int32_t logged_highest;
+	int32_t in_own_half;
+	int32_t past_capacity;
 } objects_cross_play;
 
 static void objects_cross_play_host_index(
-	long absolute_index)
+	int32_t absolute_index)
 {
 	if (absolute_index >= MAXIMUM_TRACKED_OBJECTS)
 		objects_cross_play.past_capacity++;
@@ -671,7 +671,7 @@ static void objects_cross_play_host_index(
 	if (absolute_index / 256 > objects_cross_play.logged_highest / 256)
 	{
 		objects_cross_play.logged_highest = absolute_index;
-		error(3, "cross-play: the host's objects reach index %ld (this build: its own from %d, %d in all)",
+		error(3, "cross-play: the host's objects reach index %d (this build: its own from %d, %d in all)",
 			absolute_index, (int)LOCAL_OBJECTS_FIRST_INDEX, (int)MAXIMUM_TRACKED_OBJECTS);
 	}
 }
@@ -681,7 +681,7 @@ static void objects_cross_play_new_game(
 {
 	if (objects_cross_play.highest > 0)
 	{
-		error(3, "cross-play: last game's host objects: highest index %ld, %ld creates in this build's own half, %ld past its %d; %ld made, %ld failed",
+		error(3, "cross-play: last game's host objects: highest index %d, %d creates in this build's own half, %d past its %d; %d made, %d failed",
 			objects_cross_play.highest, objects_cross_play.in_own_half, objects_cross_play.past_capacity,
 			(int)MAXIMUM_TRACKED_OBJECTS, objects_statistics.creates, objects_statistics.create_failures);
 	}
@@ -690,10 +690,10 @@ static void objects_cross_play_new_game(
 #endif
 
 void network_distributed_item_statistics(
-	long *creates,
-	long *deletes,
-	long *failures,
-	long *removed)
+	int32_t *creates,
+	int32_t *deletes,
+	int32_t *failures,
+	int32_t *removed)
 {
 	*creates = objects_statistics.creates;
 	*deletes = objects_statistics.deletes;
@@ -712,16 +712,16 @@ void network_distributed_item_statistics(
 
 /* the datum index a new object takes: the host's, for its object a client
 makes, or a client's own from the upper half; NONE for the first free */
-long network_objects_new_object_index(
+int32_t network_objects_new_object_index(
 	void)
 {
-	long object_index = objects_client_creating_index;
+	int32_t object_index = objects_client_creating_index;
 #ifdef CHUPA_SHELL
-	long object_count = chupa_objects.store.headers.live;
+	int32_t object_count = chupa_objects.store.headers.live;
 #else
-	long object_count = object_header_data->actual_count;
+	int32_t object_count = object_header_data->actual_count;
 #endif
-	long absolute_index;
+	int32_t absolute_index;
 
 	/* (every object is made just after this: one more since the last, and
 	none has been deleted, the indices below the lowest free one are still
@@ -752,7 +752,7 @@ long network_objects_new_object_index(
 			/* (any identifier but 0, which marks a free datum) */
 			if (++objects_client_local_identifier == 0)
 				objects_client_local_identifier = 1;
-			object_index = ((long)objects_client_local_identifier << 16) | absolute_index;
+			object_index = ((int32_t)objects_client_local_identifier << 16) | absolute_index;
 			/* (of the kinds the host has, it goes: looked at next tick) */
 			if (objects_client_new_object_count < MAXIMUM_CLIENT_NEW_OBJECTS)
 				objects_client_new_objects[objects_client_new_object_count++] = object_index;
@@ -779,9 +779,9 @@ boolean network_objects_creating_host_object(
 /* whether the object may be deleted: not the host's on a client, but on
 the host's word */
 boolean network_objects_may_delete(
-	long object_index)
+	int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 
 	return objects_client_deleting || !network_game_distributed_client() ||
 		absolute_index < 0 || absolute_index >= MAXIMUM_TRACKED_OBJECTS ||
@@ -802,13 +802,13 @@ each has drawn different random numbers. Keep the first choice for each
 placement, including the variant the model's regions resolved to. */
 struct scenery_permutation
 {
-	long definition_index;
+	int32_t definition_index;
 	short variant_number;
 	byte region_permutations[MAXIMUM_REGIONS_PER_OBJECT];
 };
 
 static struct scenery_permutation scenery_permutations[MAXIMUM_SCENERY_DATUMS_PER_SCENARIO];
-static long scenery_permutation_count;
+static int32_t scenery_permutation_count;
 
 static void scenery_permutations_new_game(void)
 {
@@ -826,7 +826,7 @@ static void scenery_permutations_new_game(void)
 
 void network_objects_preserve_scenery_permutations(
 	short scenery_index,
-	long object_index)
+	int32_t object_index)
 {
 	struct scenery_permutation *choice;
 	struct object_datum *object;
@@ -863,7 +863,7 @@ void network_objects_placed(
 /* ---------- common */
 
 static boolean distributed_object_networked(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_header_datum *header = object_header_try_and_get(object_index);
 
@@ -873,9 +873,9 @@ static boolean distributed_object_networked(
 }
 
 boolean network_objects_client_has(
-	long object_index)
+	int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 
 	/* (only a client's: the host's memory of them is its lists',
 	objects_role_memory) */
@@ -963,7 +963,7 @@ there (no physics of its own) and moved only to where the host has it. In
 multiplayer an empty vehicle (one bailed out of, or tumbling) keeps its own
 physics between updates. */
 static boolean distributed_vehicle_unsteered(
-	long object_index)
+	int32_t object_index)
 {
 	struct unit_datum *vehicle;
 
@@ -976,7 +976,7 @@ static boolean distributed_vehicle_unsteered(
 
 /* the object if it is a body (a dead biped), else NULL */
 static struct biped_datum *distributed_body_get(
-	long object_index)
+	int32_t object_index)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get_and_verify_type(object_index,
 		_object_mask_biped);
@@ -991,7 +991,7 @@ moved the host's body would have unfixed it here (that push reaches only the
 machines that see the body's player, network_damage.c); it lies limp again
 where it comes to rest (units.c). */
 static void distributed_body_unfix_pose(
-	long object_index)
+	int32_t object_index)
 {
 	if (distributed_body_get(object_index))
 		biped_stop_limp_body_physics(object_index);
@@ -1003,7 +1003,7 @@ not airborne, which only its physics clears, and rest stops its physics
 (bipeds.c); left airborne, it would keep the pose of its fall, in the air,
 and never lie limp. */
 static void distributed_body_set_at_rest(
-	long object_index,
+	int32_t object_index,
 	boolean at_rest)
 {
 	struct biped_datum *biped = distributed_body_get(object_index);
@@ -1019,7 +1019,7 @@ static void distributed_body_set_at_rest(
 /* whether this machine's player drives the unit: it is their biped, or the
 vehicle they drive */
 static boolean distributed_unit_driven_here(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1032,7 +1032,7 @@ static boolean distributed_unit_driven_here(
 closing on it: an unsteered vehicle, and anything in a co-op cutscene
 (where it keeps up with the host's camera). */
 static boolean distributed_object_follows_host(
-	long object_index)
+	int32_t object_index)
 {
 	return (network_coop_active() && cinematic_in_progress()) || distributed_vehicle_unsteered(object_index);
 }
@@ -1043,9 +1043,9 @@ children's (a held weapon, the units seated in a vehicle, what is attached)
 waited for their next update, and a frame drawn before it showed them left
 behind, then jumping after. They are worked out again now, the whole chain */
 static void network_objects_children_follow(
-	long object_index)
+	int32_t object_index)
 {
-	long child_index;
+	int32_t child_index;
 
 	for (child_index = object_get(object_index)->object.first_child_object_index;
 		child_index != NONE;
@@ -1057,7 +1057,7 @@ static void network_objects_children_follow(
 
 /* (the transform checked) */
 static void distributed_object_move(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *forward,
 	real_vector3d const *up,
@@ -1086,7 +1086,7 @@ static void distributed_object_move(
 
 /* moves the object where the host has it, drawn gliding from where it was */
 static void network_objects_correct(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *forward,
 	real_vector3d const *up,
@@ -1101,7 +1101,7 @@ static void network_objects_correct(
 }
 
 boolean network_objects_reconcile(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *forward,
 	real_vector3d const *up,
@@ -1176,7 +1176,7 @@ static void distributed_object_state_unpack(
 }
 
 static void distributed_state_from_object(
-	long object_index,
+	int32_t object_index,
 	struct distributed_object_state *state)
 {
 	struct object_datum *object = object_get(object_index);
@@ -1202,10 +1202,10 @@ static void distributed_state_from_object(
 }
 
 /* the vehicle the player's unit drives, or NONE */
-static long distributed_driven_vehicle(
+static int32_t distributed_driven_vehicle(
 	struct player_datum const *player)
 {
-	long unit_index = distributed_living_unit(player);
+	int32_t unit_index = distributed_living_unit(player);
 	struct unit_datum *vehicle;
 
 	if (unit_index == NONE || object_get(unit_index)->object.parent_object_index == NONE)
@@ -1237,7 +1237,7 @@ enum
 the pick's, so a client tells a pick sent again from a new one */
 struct distributed_damage_animation
 {
-	long unit_index;
+	int32_t unit_index;
 	short animation_index;
 	byte type;
 	byte number;
@@ -1256,15 +1256,15 @@ static struct
 	short sends;
 } host_damage_animations[MAXIMUM_QUEUED_DAMAGE_ANIMATIONS];
 static short host_damage_animation_count;
-static byte host_damage_animation_number; HALO2(/* port (Halo 2 mode, port/linux/game/halo2/h2_board_net.c - one line, so that the mode-off build's line numbers stay): a player's unit's boarding animation the host started (its ejection, its blow or grenade on a hull), queued with the picks as an entry of type 0xB0, no damage animation's: a build without it lets the entry go */ void network_objects_h2_board_animation(long unit_index, short animation_index) { if (game_connection() == _game_connection_network_server && host_damage_animation_count < MAXIMUM_QUEUED_DAMAGE_ANIMATIONS) { struct distributed_damage_animation *animation = &host_damage_animations[host_damage_animation_count].animation; animation->unit_index = unit_index; animation->animation_index = animation_index; animation->type = 0xB0; animation->number = ++host_damage_animation_number; host_damage_animations[host_damage_animation_count++].sends = DAMAGE_ANIMATION_SENDS; } })
+static byte host_damage_animation_number; HALO2(/* port (Halo 2 mode, port/linux/game/halo2/h2_board_net.c - one line, so that the mode-off build's line numbers stay): a player's unit's boarding animation the host started (its ejection, its blow or grenade on a hull), queued with the picks as an entry of type 0xB0, no damage animation's: a build without it lets the entry go */ void network_objects_h2_board_animation(int32_t unit_index, short animation_index) { if (game_connection() == _game_connection_network_server && host_damage_animation_count < MAXIMUM_QUEUED_DAMAGE_ANIMATIONS) { struct distributed_damage_animation *animation = &host_damage_animations[host_damage_animation_count].animation; animation->unit_index = unit_index; animation->animation_index = animation_index; animation->type = 0xB0; animation->number = ++host_damage_animation_number; host_damage_animations[host_damage_animation_count++].sends = DAMAGE_ANIMATION_SENDS; } })
 
 
 /* whether the animation is one of the unit's graph */
 static boolean distributed_unit_has_animation(
-	long unit_index,
+	int32_t unit_index,
 	short animation_index)
 {
-	long graph_index = unit_definition_get(unit_get(unit_index)->definition_index)->object.animation_graph.index;
+	int32_t graph_index = unit_definition_get(unit_get(unit_index)->definition_index)->object.animation_graph.index;
 
 	return graph_index != NONE && animation_index >= 0 &&
 		animation_index < animation_graph_definition_get(graph_index)->animations.count;
@@ -1273,12 +1273,12 @@ static boolean distributed_unit_has_animation(
 /* units.c, as a unit flinches or dies: the host notes the animation it
 picked; a client takes the host's pick when it has one */
 short network_objects_damage_animation(
-	long unit_index,
+	int32_t unit_index,
 	short type,
 	short animation_index)
 {
 	short connection = game_connection();
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index);
 
 	if (type < 0 || type >= NUMBER_OF_UNIT_DAMAGE_ANIMATIONS)
 		return animation_index;
@@ -1297,7 +1297,7 @@ short network_objects_damage_animation(
 	else if (connection == _game_connection_network_client && absolute_index >= 0 &&
 		absolute_index < MAXIMUM_TRACKED_OBJECTS && client_damage_animations[absolute_index].unit_index == unit_index)
 	{
-		long *time = &client_damage_animations[absolute_index].time[type];
+		int32_t *time = &client_damage_animations[absolute_index].time[type];
 
 		if (*time != NONE && game_time_get() - *time < DAMAGE_ANIMATION_KEPT_TICKS)
 		{
@@ -1345,8 +1345,8 @@ void network_objects_handle_damage_animations(
 	for (index = 0; index < count; index++)
 	{
 		struct distributed_damage_animation const *animation = &animations[index];
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(animation->unit_index);
-		short type; HALO2(if (animation->type == 0xB0) { extern void h2_board_net_handle_animation(long unit_index, short animation_index, byte number); h2_board_net_handle_animation(animation->unit_index, animation->animation_index, animation->number); continue; })
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(animation->unit_index);
+		short type; HALO2(if (animation->type == 0xB0) { extern void h2_board_net_handle_animation(int32_t unit_index, short animation_index, byte number); h2_board_net_handle_animation(animation->unit_index, animation->animation_index, animation->number); continue; })
 
 		if (!distributed_object_index_valid(animation->unit_index) || absolute_index >= MAXIMUM_TRACKED_OBJECTS ||
 			animation->type >= NUMBER_OF_UNIT_DAMAGE_ANIMATIONS || !network_objects_client_has(animation->unit_index) ||
@@ -1379,7 +1379,7 @@ void network_objects_handle_damage_animations(
 /* ---------- the host */
 
 static void distributed_change_from_object(
-	long object_index,
+	int32_t object_index,
 	struct distributed_object_change *change)
 {
 	struct object_datum *object = object_get(object_index);
@@ -1422,7 +1422,7 @@ static void distributed_host_update_objects(
 	short count = 0;
 	short limit = MIN(MAXIMUM_ENTRIES_PER_MESSAGE, RELIABLE_ENTRIES(struct distributed_object_change));
 	struct object_iterator iterator;
-	long absolute_index;
+	int32_t absolute_index;
 
 	/* (none set past those told of) */
 	csmemset(seen, 0, objects_host_told_count * sizeof(seen[0]));
@@ -1501,7 +1501,7 @@ enum
 };
 
 static short distributed_object_send_rank(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 
@@ -1517,15 +1517,15 @@ and word that that is all of them; asked again, only the word (they are on
 their way ahead of it), unless it failed to make one since it last asked
 (again) */
 void network_objects_client_asked(
-	long machine_index,
+	int32_t machine_index,
 	boolean again)
 {
 	struct distributed_object_change_message message;
 	short count = 0;
 	short limit = MIN(MAXIMUM_ENTRIES_PER_MESSAGE, RELIABLE_ENTRIES(struct distributed_object_change));
-	long absolute_index;
+	int32_t absolute_index;
 	short rank;
-	long *player_list;
+	int32_t *player_list;
 
 	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES)
 		return;
@@ -1541,7 +1541,7 @@ void network_objects_client_asked(
 	{
 		objects_host_machines[machine_index].time = game_time_get();
 		objects_host_machines[machine_index].epoch = network_distributed_epoch();
-		error(_error_log, "network: the host's objects (a full snapshot) to machine %ld, epoch %u", machine_index,
+		error(_error_log, "network: the host's objects (a full snapshot) to machine %d, epoch %u", machine_index,
 			network_distributed_epoch());
 		csmemcpy(objects_host_machines[machine_index].player_indices, player_list,
 			sizeof(objects_host_machines[machine_index].player_indices));
@@ -1567,7 +1567,7 @@ void network_objects_client_asked(
 	{
 		for (absolute_index = 0; absolute_index < objects_host_told_count; absolute_index++)
 		{
-			long object_index = objects_host_told[absolute_index];
+			int32_t object_index = objects_host_told[absolute_index];
 
 			if (object_index == NONE || distributed_object_send_rank(object_index) != rank)
 				continue;
@@ -1592,10 +1592,10 @@ void network_objects_client_asked(
 /* the host's object at an absolute index whose state goes to its clients
 (not players' living units, which have their own messages, nor what is
 attached or carried), NONE for none */
-static long distributed_host_placed_object(
-	long absolute_index)
+static int32_t distributed_host_placed_object(
+	int32_t absolute_index)
 {
-	long object_index = objects_host_told[absolute_index];
+	int32_t object_index = objects_host_told[absolute_index];
 	struct object_datum *object;
 
 	if (object_index == NONE || !object_try_and_get(object_index))
@@ -1632,7 +1632,7 @@ static void distributed_host_find_viewers(
 	while ((player = data_iterator_next(&iterator)) != NULL &&
 		objects_host_viewers.player_unit_count < MAXIMUM_TRACKED_PLAYERS)
 	{
-		long unit_index = distributed_living_unit(player);
+		int32_t unit_index = distributed_living_unit(player);
 
 		if (unit_index != NONE)
 		{
@@ -1642,7 +1642,7 @@ static void distributed_host_find_viewers(
 	}
 	for (machine_number = 0; machine_number < objects_host_viewers.count; machine_number++)
 	{
-		long *player_list = machine_get_player_list(objects_host_viewers.indices[machine_number]);
+		int32_t *player_list = machine_get_player_list(objects_host_viewers.indices[machine_number]);
 		short local_player_index;
 
 		objects_host_viewers.machines[machine_number].unit_count = 0;
@@ -1651,8 +1651,8 @@ static void distributed_host_find_viewers(
 		{
 			struct player_datum *player = player_list[local_player_index] != NONE ?
 				player_try_and_get(player_list[local_player_index]) : NULL;
-			long unit_index = distributed_living_unit(player);
-			long vehicle_index = unit_index != NONE ? distributed_driven_vehicle(player) : NONE;
+			int32_t unit_index = distributed_living_unit(player);
+			int32_t vehicle_index = unit_index != NONE ? distributed_driven_vehicle(player) : NONE;
 			short count;
 
 			if (unit_index == NONE)
@@ -1724,7 +1724,7 @@ static short distributed_host_object_period(
 
 /* ... for other units sent by a machine's index (network_actors.c) */
 short network_objects_send_period(
-	long machine_index,
+	int32_t machine_index,
 	real_point3d const *position)
 {
 	short machine_number;
@@ -1749,9 +1749,9 @@ enum
 /* whether an object at rest is due to every client again: it came to rest
 this tick, or REST_STATE_REPEAT_TICKS after one of its sends */
 static boolean distributed_host_rest_state_due(
-	long absolute_index)
+	int32_t absolute_index)
 {
-	long since = game_time_get() - objects_host_rest_times[absolute_index];
+	int32_t since = game_time_get() - objects_host_rest_times[absolute_index];
 
 	return objects_host_rest_times[absolute_index] != NONE &&
 		since < REST_STATE_REPEATS * REST_STATE_REPEAT_TICKS && since % REST_STATE_REPEAT_TICKS == 0;
@@ -1762,8 +1762,8 @@ it (Coldsnap's Pelicans carry their cargo by attaching and detaching it
 each tick, and the object is never woken), so that it goes out as a moving
 one does, not only in its turn round those at rest, many seconds apart */
 static boolean distributed_host_moved_at_rest(
-	long absolute_index,
-	long object_index)
+	int32_t absolute_index,
+	int32_t object_index)
 {
 	struct object_datum const *object = object_get(object_index);
 	boolean moved = FALSE;
@@ -1800,16 +1800,16 @@ static void distributed_host_send_states(
 	struct distributed_object_state_message message;
 	short limit = MIN(MAXIMUM_ENTRIES_PER_MESSAGE, DATAGRAM_ENTRIES(struct distributed_object_state));
 	short resting = 0;
-	long told_count = objects_host_told_count;
-	long state_count = 0;
-	long absolute_index;
-	long step;
+	int32_t told_count = objects_host_told_count;
+	int32_t state_count = 0;
+	int32_t absolute_index;
+	int32_t step;
 	short machine_number;
 
 	/* the moving ones, and those at rest now that were not */
 	for (absolute_index = 0; absolute_index < told_count; absolute_index++)
 	{
-		long object_index = distributed_host_placed_object(absolute_index);
+		int32_t object_index = distributed_host_placed_object(absolute_index);
 		boolean was_moving = objects_host_state_moving[absolute_index];
 		boolean at_rest;
 		boolean new_item;
@@ -1841,7 +1841,7 @@ static void distributed_host_send_states(
 	/* those at rest from the cursor on, round to it */
 	for (step = 0; step < told_count && resting < RESTING_STATES_PER_TICK; step++)
 	{
-		long object_index;
+		int32_t object_index;
 
 		absolute_index = (objects_host_resting_cursor + step) % told_count;
 		object_index = distributed_host_placed_object(absolute_index);
@@ -1854,9 +1854,9 @@ static void distributed_host_send_states(
 	}
 	for (machine_number = 0; machine_number < objects_host_viewers.count; machine_number++)
 	{
-		long machine_index = objects_host_viewers.indices[machine_number];
+		int32_t machine_index = objects_host_viewers.indices[machine_number];
 		short count = 0;
-		long index;
+		int32_t index;
 
 		for (index = 0; index < state_count; index++)
 		{
@@ -1918,7 +1918,7 @@ static void distributed_host_send_states(
 }
 
 static void distributed_inventory_from_unit(
-	long unit_index,
+	int32_t unit_index,
 	struct distributed_inventory *inventory)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1930,7 +1930,7 @@ static void distributed_inventory_from_unit(
 	inventory->current_weapon_index = (char)unit->unit.current_weapon_index;
 	for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[weapon_slot];
+		int32_t weapon_index = unit->unit.weapon_object_indices[weapon_slot];
 		struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
 
 		inventory->weapon_indices[weapon_slot] = NONE;
@@ -1949,20 +1949,20 @@ static void distributed_inventory_from_unit(
 
 				/* (so written that one not a number is none) */
 				age = age > 1.0f ? 1.0f : age >= 0.0f ? age : 0.0f;
-				inventory->age[weapon_slot] = (word)(long)floor(age * AGE_SCALE + 0.5f);
+				inventory->age[weapon_slot] = (word)(int32_t)floor(age * AGE_SCALE + 0.5f);
 			}
 		}
 	}
 }
 
 /* the bytes' checksum (FNV-1a) */
-static unsigned long distributed_checksum(
+static uint32_t distributed_checksum(
 	void const *data,
-	long size)
+	int32_t size)
 {
 	byte const *bytes = (byte const *)data;
-	unsigned long checksum = 2166136261UL;
-	long index;
+	uint32_t checksum = 2166136261UL;
+	int32_t index;
 
 	for (index = 0; index < size; index++)
 		checksum = (checksum ^ bytes[index]) * 16777619UL;
@@ -1997,8 +1997,8 @@ static void distributed_host_send_inventories(
 	real_point3d *origins = host_send_lists.inventories.origins;
 	struct distributed_inventory_message message;
 	short limit = MIN(MAXIMUM_ENTRIES_PER_MESSAGE, DATAGRAM_ENTRIES(struct distributed_inventory));
-	long inventory_count = 0;
-	long round = game_time_get() / INVENTORY_INTERVAL_TICKS;
+	int32_t inventory_count = 0;
+	int32_t round = game_time_get() / INVENTORY_INTERVAL_TICKS;
 	struct object_iterator iterator;
 	short machine_number;
 
@@ -2006,12 +2006,12 @@ static void distributed_host_send_inventories(
 	while (object_iterator_next(&iterator) && inventory_count < MAXIMUM_TRACKED_OBJECTS)
 	{
 		struct unit_datum *unit = unit_get(iterator.index);
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
 		struct distributed_inventory *inventory = &inventories[inventory_count];
 		short weapon_slot;
 		boolean carries = unit->unit.grenade_counts[0] || unit->unit.grenade_counts[1];
-		unsigned long checksum;
-		unsigned long weapons_checksum;
+		uint32_t checksum;
+		uint32_t weapons_checksum;
 		byte kind;
 
 		for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
@@ -2038,7 +2038,7 @@ static void distributed_host_send_inventories(
 		checksum = distributed_checksum(inventory, sizeof(*inventory));
 		/* (its weapons, the one in hand and its grenades: the bytes up to the
 		ammunition) */
-		weapons_checksum = distributed_checksum(inventory, (long)offsetof(struct distributed_inventory, rounds_total));
+		weapons_checksum = distributed_checksum(inventory, (int32_t)offsetof(struct distributed_inventory, rounds_total));
 		if (objects_host_inventories[absolute_index].weapons_checksum != weapons_checksum ||
 			(!changes_only && game_time_get() - objects_host_inventories[absolute_index].time >= INVENTORY_REFRESH_TICKS))
 		{
@@ -2077,15 +2077,15 @@ static void distributed_host_send_inventories(
 	}
 	for (machine_number = 0; machine_number < objects_host_viewers.count; machine_number++)
 	{
-		long machine_index = objects_host_viewers.indices[machine_number];
+		int32_t machine_index = objects_host_viewers.indices[machine_number];
 		short count = 0;
-		long index;
+		int32_t index;
 
 		for (index = 0; index < inventory_count; index++)
 		{
 			if (kinds[index] != _host_inventory_to_all)
 			{
-				long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(inventories[index].unit_index);
+				int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(inventories[index].unit_index);
 				boolean own = FALSE;
 				short unit_number;
 
@@ -2131,7 +2131,7 @@ static void distributed_host_send_inventories(
 /* (the host) the vehicles a client's own players drive: the latest of
 each, taken at the next tick */
 void network_objects_handle_vehicle_prediction(
-	long machine_index,
+	int32_t machine_index,
 	void const *entries,
 	short count)
 {
@@ -2167,7 +2167,7 @@ from the host's copy */
 static void network_objects_note_vehicle_ground(
 	short player_index)
 {
-	long vehicle_index = objects_host_vehicle_predictions[player_index].accepted_vehicle_index;
+	int32_t vehicle_index = objects_host_vehicle_predictions[player_index].accepted_vehicle_index;
 	struct vehicle_datum *vehicle = vehicle_index != NONE ?
 		(struct vehicle_datum *)object_try_and_get_and_verify_type(vehicle_index, _object_mask_vehicle) : NULL;
 	struct unit_datum *driver;
@@ -2203,7 +2203,7 @@ VEHICLE_PREDICTION_CEILING_LEAD_TICKS, and jitter, which are the client's
 ahead): no flying, nor hovering */
 static boolean network_objects_vehicle_below_ceiling(
 	short player_index,
-	long vehicle_index,
+	int32_t vehicle_index,
 	real_point3d const *position)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
@@ -2250,7 +2250,7 @@ client's ticks the host has it at is noted, to tell the client. */
 void network_objects_apply_vehicle_predictions(
 	void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short player_index;
 
 	for (player_index = 0; player_index < MAXIMUM_TRACKED_PLAYERS; player_index++)
@@ -2305,7 +2305,7 @@ void network_objects_apply_vehicle_predictions(
 			real_vector3d const *host_velocity = &vehicle->object.translational_velocity;
 			real host_speed = (real)sqrt(host_velocity->i * host_velocity->i + host_velocity->j * host_velocity->j +
 				host_velocity->k * host_velocity->k);
-			long *speed_time = &objects_host_vehicle_predictions[player_index].speed_time;
+			int32_t *speed_time = &objects_host_vehicle_predictions[player_index].speed_time;
 			real *speeds = objects_host_vehicle_predictions[player_index].speeds;
 
 			/* (so written that a tag's speed not a number is none) */
@@ -2343,7 +2343,7 @@ void network_objects_apply_vehicle_predictions(
 			now - objects_host_vehicle_predictions[player_index].anchor_host_time < VEHICLE_PREDICTION_REFERENCE_TICKS;
 		if (anchored)
 		{
-			long host_ticks = now - objects_host_vehicle_predictions[player_index].accepted_host_time;
+			int32_t host_ticks = now - objects_host_vehicle_predictions[player_index].accepted_host_time;
 			real reach = (speed + PREDICTED_VEHICLE_SPEED_MARGIN) * (real)host_ticks + HOST_VEHICLE_BLEND_DISTANCE;
 			real_point3d const *from = &objects_host_vehicle_predictions[player_index].accepted_host_position;
 
@@ -2361,7 +2361,7 @@ void network_objects_apply_vehicle_predictions(
 			{
 				/* (a client's clock that jumped counts no more than the
 				host's ticks since and the jitter) */
-				long ticks = MIN((long)(short)(word)((word)state->time - objects_host_vehicle_predictions[player_index].anchor_time),
+				int32_t ticks = MIN((int32_t)(short)(word)((word)state->time - objects_host_vehicle_predictions[player_index].anchor_time),
 					now - objects_host_vehicle_predictions[player_index].anchor_host_time + VEHICLE_PREDICTION_JITTER_TICKS);
 
 				reach = (speed + PREDICTED_VEHICLE_SPEED_MARGIN) * (real)ticks + HOST_VEHICLE_BLEND_DISTANCE;
@@ -2489,7 +2489,7 @@ enum
 /* the host's: each unit's vitality as last sent (object NONE: none) */
 struct delta_host_vital
 {
-	long object_index;
+	int32_t object_index;
 	word body;
 	word shield;
 	byte flags;
@@ -2497,13 +2497,13 @@ struct delta_host_vital
 };
 
 static struct delta_host_vital delta_host_vitals[MAXIMUM_TRACKED_OBJECTS];
-static long delta_host_vitals_time;
-static long delta_host_vitals_refresh_time;
-static long delta_host_vitals_cursor;
+static int32_t delta_host_vitals_time;
+static int32_t delta_host_vitals_refresh_time;
+static int32_t delta_host_vitals_cursor;
 static int delta_host_object_clients;
 static struct delta_wire_object_name delta_host_names[DELTA_WIRE_MAXIMUM_OBJECT_NAMES];
 static int delta_host_name_count;
-static long delta_host_names_time;
+static int32_t delta_host_names_time;
 /* the host's: each name it had an object of this game, and that unit's
 vitals as last seen (for a name it removed) */
 static struct
@@ -2521,15 +2521,15 @@ static struct delta_host_vital delta_client_vitals_heard[MAXIMUM_TRACKED_OBJECTS
 static boolean delta_client_pass_heard;
 /* ... its ticks, and the host's deletes of named objects it holds (with the
 tick each came after) */
-static long delta_client_ticks;
+static int32_t delta_client_ticks;
 static struct
 {
-	long object_index;
-	long tick;
+	int32_t object_index;
+	int32_t tick;
 } delta_client_deletes[DELTA_DEFERRED_DELETES];
 static short delta_client_delete_count;
-static long delta_client_hold_ticks;
-static long delta_client_pass_tick;
+static int32_t delta_client_hold_ticks;
+static int32_t delta_client_pass_tick;
 /* the client's: the host's named objects, as OBJECT_NAMES said them */
 static struct delta_wire_object_name delta_client_names[DELTA_WIRE_MAXIMUM_OBJECT_NAMES];
 static int delta_client_name_count;
@@ -2537,14 +2537,14 @@ static int delta_client_name_count;
 (holder NONE: none), with the tick it gave that copy the host's vitals */
 static struct
 {
-	long holder;
-	long tick;
+	int32_t holder;
+	int32_t tick;
 } delta_client_removing[DELTA_WIRE_MAXIMUM_OBJECT_NAMES];
 
 static void delta_objects_reset(
 	void)
 {
-	long absolute_index;
+	int32_t absolute_index;
 
 	for (absolute_index = 0; absolute_index < MAXIMUM_TRACKED_OBJECTS; absolute_index++)
 	{
@@ -2573,7 +2573,7 @@ static void delta_objects_reset(
 /* (a unit whose vitality the game's own messages carry: a player's, or the
 AI's) */
 static boolean delta_unit_carried(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -2581,7 +2581,7 @@ static boolean delta_unit_carried(
 }
 
 static void delta_vital_from_unit(
-	long unit_index,
+	int32_t unit_index,
 	struct delta_wire_unit_vital *vital)
 {
 	struct damage_network_state damage;
@@ -2611,9 +2611,9 @@ static void delta_host_send_vitals(
 	boolean everything)
 {
 	static struct delta_wire_unit_vitals message;
-	static long due[DELTA_VITALS_DATAGRAMS * DELTA_WIRE_MAXIMUM_UNIT_VITALS];
+	static int32_t due[DELTA_VITALS_DATAGRAMS * DELTA_WIRE_MAXIMUM_UNIT_VITALS];
 	struct object_iterator iterator;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short due_count = 0;
 	boolean urgent = FALSE;
 	boolean refresh;
@@ -2674,7 +2674,7 @@ static void delta_host_send_vitals(
 	if (refresh)
 	{
 		short added = 0;
-		long looked;
+		int32_t looked;
 
 		delta_host_vitals_refresh_time = now;
 		for (looked = 0; looked < MAXIMUM_TRACKED_OBJECTS && added < DELTA_VITALS_REFRESH_COUNT &&
@@ -2707,7 +2707,7 @@ them, the last datagram marked: a client that came late (or loaded the map
 after the host) sees each unit as the host has it before its own copies of
 what the host deleted go (delta_client_holds_removal) */
 static void delta_host_vitals_pass(
-	long machine_index)
+	int32_t machine_index)
 {
 	static struct delta_wire_unit_vitals message;
 	struct object_iterator iterator;
@@ -2752,7 +2752,7 @@ static void delta_host_note_names(
 
 	for (name_index = 0; name_index < name_count; name_index++)
 	{
-		long object_index = object_index_from_name_index(name_index);
+		int32_t object_index = object_index_from_name_index(name_index);
 
 		if (object_index == NONE || !distributed_object_networked(object_index))
 			continue;
@@ -2777,12 +2777,12 @@ static void delta_host_note_names(
 
 static void delta_host_send_names(
 	boolean everything,
-	long machine_index)
+	int32_t machine_index)
 {
 	static struct delta_wire_object_name names[DELTA_WIRE_MAXIMUM_OBJECT_NAMES];
 	static struct delta_wire_object_names message;
 	short name_count = delta_scenario_name_count();
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	int count = 0;
 	short name_index;
 	int first;
@@ -2792,7 +2792,7 @@ static void delta_host_send_names(
 	object of and has none of now) */
 	for (name_index = 0; name_index < name_count; name_index++)
 	{
-		long object_index = object_index_from_name_index(name_index);
+		int32_t object_index = object_index_from_name_index(name_index);
 
 		csmemset(&names[count], 0, sizeof(names[count]));
 		names[count].name = (unsigned short)name_index;
@@ -2865,13 +2865,13 @@ static void delta_client_vitals(
 	for (index = 0; index < vitals->count; index++)
 	{
 		struct delta_wire_unit_vital const *vital = &vitals->entries[index];
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX((long)vital->object);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX((int32_t)vital->object);
 		struct delta_host_vital *heard;
 
-		if ((long)vital->object == NONE || absolute_index >= MAXIMUM_TRACKED_OBJECTS)
+		if ((int32_t)vital->object == NONE || absolute_index >= MAXIMUM_TRACKED_OBJECTS)
 			continue;
 		heard = &delta_client_vitals_heard[absolute_index];
-		heard->object_index = (long)vital->object;
+		heard->object_index = (int32_t)vital->object;
 		heard->flags = vital->flags;
 		heard->body = vital->body;
 		heard->shield = vital->shield;
@@ -2886,12 +2886,12 @@ not a player's unit, whose the game's own messages carry) */
 static void delta_client_apply_vitals(
 	void)
 {
-	long absolute_index;
+	int32_t absolute_index;
 
 	for (absolute_index = 0; absolute_index < MAXIMUM_TRACKED_OBJECTS; absolute_index++)
 	{
 		struct delta_host_vital *heard = &delta_client_vitals_heard[absolute_index];
-		long unit_index = heard->object_index;
+		int32_t unit_index = heard->object_index;
 		struct damage_network_state damage;
 
 		if (unit_index == NONE)
@@ -2935,7 +2935,7 @@ only. */
 given (one being deleted) */
 static boolean delta_client_host_names(
 	short name_index,
-	long except_index)
+	int32_t except_index)
 {
 	int index;
 
@@ -2943,7 +2943,7 @@ static boolean delta_client_host_names(
 	{
 		if ((short)delta_client_names[index].name == name_index &&
 			!(delta_client_names[index].flags & DELTA_WIRE_NAME_REMOVED) &&
-			(long)delta_client_names[index].object != except_index)
+			(int32_t)delta_client_names[index].object != except_index)
 		{
 			return TRUE;
 		}
@@ -2952,7 +2952,7 @@ static boolean delta_client_host_names(
 }
 
 static boolean delta_script_biped(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct unit_datum *unit;
@@ -2965,7 +2965,7 @@ static boolean delta_script_biped(
 
 /* (one of the client's own it keeps: the host has none by its name) */
 static boolean delta_client_keeps_own(
-	long object_index)
+	int32_t object_index)
 {
 	return delta_peer_game_objects_ready() && delta_script_biped(object_index) &&
 		!delta_client_host_names(object_get(object_index)->object.name_index, NONE);
@@ -2975,7 +2975,7 @@ static boolean delta_client_keeps_own(
 the client would keep, or one that died: a body the host cleared up stays
 gone) */
 static short delta_client_kept_name(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object;
 
@@ -2991,7 +2991,7 @@ static short delta_client_kept_name(
 host has no other by that name and nothing here holds it */
 static void delta_client_place_own(
 	short name_index,
-	long deleted_index)
+	int32_t deleted_index)
 {
 	struct scenario *scenario = global_scenario_get();
 
@@ -3012,7 +3012,7 @@ scenario name (what a map's scripts read) while the host agreed to object
 sync, so that the vitals heard with it (UNIT_VITALS of the tick before, often
 in the same frame) are there for a tick of the client's scripts first */
 static boolean delta_client_defer_delete(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 
@@ -3036,8 +3036,8 @@ static void delta_client_apply_deletes(
 
 	for (index = 0; index < delta_client_delete_count; index++)
 	{
-		long object_index = delta_client_deletes[index].object_index;
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+		int32_t object_index = delta_client_deletes[index].object_index;
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 
 		if (delta_client_ticks - delta_client_deletes[index].tick < 2)
 		{
@@ -3080,12 +3080,12 @@ static boolean delta_client_holds_removal(
 /* ... a copy takes the host's name, if the scenario has it for an object of
 its type and nothing else holds it now */
 static void delta_client_name_object(
-	long object_index,
+	int32_t object_index,
 	short name_index)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct object_datum *object;
-	long holder_index;
+	int32_t holder_index;
 
 	if (!network_objects_client_has(object_index) || object_index_from_name_index(name_index) == object_index)
 		return;
@@ -3117,7 +3117,7 @@ static void delta_client_apply_names(
 	for (index = 0; index < delta_client_name_count; index++)
 	{
 		if (!(delta_client_names[index].flags & DELTA_WIRE_NAME_REMOVED))
-			delta_client_name_object((long)delta_client_names[index].object, (short)delta_client_names[index].name);
+			delta_client_name_object((int32_t)delta_client_names[index].object, (short)delta_client_names[index].name);
 	}
 }
 
@@ -3137,7 +3137,7 @@ static void delta_client_apply_removed(
 	for (index = 0; index < delta_client_name_count; index++)
 	{
 		struct delta_wire_object_name const *name = &delta_client_names[index];
-		long holder_index;
+		int32_t holder_index;
 
 		if (!(name->flags & DELTA_WIRE_NAME_REMOVED) || name->name >= (unsigned short)name_count)
 			continue;
@@ -3188,13 +3188,13 @@ static void delta_client_names_heard(
 
 /* (a copy just made: its name, if the host's said it already) */
 static void delta_client_name_new(
-	long object_index)
+	int32_t object_index)
 {
 	int index;
 
 	for (index = 0; index < delta_client_name_count; index++)
 	{
-		if ((long)delta_client_names[index].object == object_index &&
+		if ((int32_t)delta_client_names[index].object == object_index &&
 			!(delta_client_names[index].flags & DELTA_WIRE_NAME_REMOVED))
 		{
 			delta_client_name_object(object_index, (short)delta_client_names[index].name);
@@ -3229,7 +3229,7 @@ void network_objects_host_tick(
 
 /* the item out of whatever unit has it */
 static void distributed_client_release_item(
-	long item_index,
+	int32_t item_index,
 	boolean deleting)
 {
 	struct object_iterator iterator;
@@ -3259,7 +3259,7 @@ in no cluster of this one, but still active, and the next update of it read
 the map it isn't in (a biped's physics asserts on its cluster). It waits,
 inactive, for the host's next word on it to put it right */
 static void distributed_client_rest_off_map(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 
@@ -3273,7 +3273,7 @@ static void distributed_client_rest_off_map(
 /* deletes an object (the host's, on its word, or one the host has not
 told of), undoing what refers to it first */
 static void distributed_client_delete(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 
@@ -3289,7 +3289,7 @@ static void distributed_client_delete(
 	if (TEST_FLAG(_object_mask_unit, object->object.type))
 	{
 		struct unit_datum *unit = unit_get(object_index);
-		long child_index;
+		int32_t child_index;
 		short weapon_slot;
 
 		/* (the host's weapons it carries out: deleted with it otherwise, one
@@ -3298,7 +3298,7 @@ static void distributed_client_delete(
 		with its unit) */
 		for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 		{
-			long weapon_index = unit->unit.weapon_object_indices[weapon_slot];
+			int32_t weapon_index = unit->unit.weapon_object_indices[weapon_slot];
 
 			if (weapon_index != NONE && network_objects_client_has(weapon_index))
 			{
@@ -3310,7 +3310,7 @@ static void distributed_client_delete(
 		/* (its riders out first: they are deleted with it otherwise) */
 		while (child_index != NONE)
 		{
-			long next_index = object_get(child_index)->object.next_object_index;
+			int32_t next_index = object_get(child_index)->object.next_object_index;
 
 			if (TEST_FLAG(_object_mask_unit, object_get(child_index)->object.type) &&
 				unit_get(child_index)->unit.parent_seat_index != NONE)
@@ -3370,10 +3370,10 @@ static void distributed_client_create_failed(
 /* whether the object is this machine's own player's unit or the vehicle it
 drives (where they are is its own) */
 static boolean distributed_client_own_object(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
-	long unit_index = object_index;
+	int32_t unit_index = object_index;
 
 	if (!TEST_FLAG(_object_mask_unit, object->object.type))
 		return FALSE;
@@ -3390,7 +3390,7 @@ static boolean distributed_client_change_valid(
 	real_vector3d *forward,
 	real_vector3d *up)
 {
-	long group_tag;
+	int32_t group_tag;
 	short type;
 	short team_count = MAXIMUM_TRACKED_PLAYERS;
 
@@ -3443,7 +3443,7 @@ static boolean distributed_client_change_valid(
 /* the host's word on an object made or found here: how it looks, whether
 carried, whether dead */
 static void distributed_client_apply_change(
-	long object_index,
+	int32_t object_index,
 	struct distributed_object_change const *change)
 {
 	struct object_datum *object = object_get(object_index);
@@ -3467,7 +3467,7 @@ static void distributed_client_apply_change(
 	/* (a permutation the model has, or none: the model's renderer takes it
 as it is) */
 	{
-		long model_index = object_definition_get(object->definition_index)->object.model.index;
+		int32_t model_index = object_definition_get(object->definition_index)->object.model.index;
 		struct model *model = model_index != NONE ? model_definition_get(model_index) : NULL;
 		short region_index;
 
@@ -3523,11 +3523,11 @@ as it is) */
 static void distributed_client_create(
 	struct distributed_object_change const *change)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(change->object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(change->object_index);
 	struct datum_header const *header;
 	struct object_placement_data placement;
 	real_vector3d forward, up;
-	long object_index;
+	int32_t object_index;
 #ifdef HALO_GAME_BROWSER
 	short kept_name = NONE;
 #endif
@@ -3543,7 +3543,7 @@ static void distributed_client_create(
 		absolute_index * object_header_data->size);
 	if (header->identifier)
 	{
-		long existing_index = ((long)header->identifier << 16) | absolute_index;
+		int32_t existing_index = ((int32_t)header->identifier << 16) | absolute_index;
 		struct object_datum *existing = object_try_and_get(existing_index);
 
 		/* placed here when the map loaded, as on the host, or told of
@@ -3631,7 +3631,7 @@ void network_objects_handle_changes(
 	for (index = 0; index < count; index++)
 	{
 		struct distributed_object_change const *change = &changes[index];
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(change->object_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(change->object_index);
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
 		if (change->change == _object_change_create && change->object_index != NONE && absolute_index >= 0)
@@ -3684,14 +3684,14 @@ moved by how far that is from where this machine had it at that tick, if
 further than a tolerance, keeping what it has done since (no rubber band a
 round trip long); FALSE without that tick */
 static boolean distributed_client_correct_own_vehicle(
-	long vehicle_index,
-	long player_index,
+	int32_t vehicle_index,
+	int32_t player_index,
 	struct distributed_object_state const *state)
 {
 	struct player_datum *player = player_try_and_get(player_index);
 	short local_player_index = player ? player->local_player_index : NONE;
-	long now = game_time_get();
-	long time = now - (long)(word)((word)now - (word)state->time);
+	int32_t now = game_time_get();
+	int32_t time = now - (int32_t)(word)((word)now - (word)state->time);
 	struct object_datum *object = object_get(vehicle_index);
 	real_vector3d error;
 	real_vector3d forward, up;
@@ -3750,9 +3750,9 @@ host says is dead, alive here: its killing blow, unreliable, kills it; lost,
 nothing else would. Killed with nothing to show or count of it once the host
 has said so for a while. */
 static void distributed_client_dead_biped(
-	long object_index)
+	int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(object_index,
 		_object_mask_biped);
 
@@ -3774,7 +3774,7 @@ static void distributed_client_dead_biped(
 /* client: a vehicle the host says is dead is destroyed here too, with its
 explosion. No killing blow comes for vehicles, only for bipeds. */
 static void distributed_client_dead_vehicle(
-	long object_index)
+	int32_t object_index)
 {
 	struct unit_datum *vehicle = (struct unit_datum *)object_try_and_get_and_verify_type(object_index,
 		_object_mask_vehicle);
@@ -3793,15 +3793,15 @@ host's previous position does not. Kept only for that gap: a late next
 position must not drive the vehicle on, and the host's word that it is at
 rest stops it. */
 static void distributed_client_note_unsteered_path(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *host_position,
 	boolean host_at_rest)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	struct object_datum *object;
-	long now;
-	long since;
-	long coast_ticks;
+	int32_t now;
+	int32_t since;
+	int32_t coast_ticks;
 	real_vector3d step;
 
 	if (absolute_index < 0 || absolute_index >= MAXIMUM_TRACKED_OBJECTS || !host_position)
@@ -3972,11 +3972,11 @@ player's: local_player_index); compared with what it carried at the last,
 when it threw a grenade and fired or reloaded a weapon, noted too */
 static void distributed_client_note_own_inventory(
 	struct distributed_own_inventory *own,
-	long unit_index,
+	int32_t unit_index,
 	boolean compare)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short grenade_type;
 	short weapon_slot;
 
@@ -4000,7 +4000,7 @@ static void distributed_client_note_own_inventory(
 	}
 	for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[weapon_slot];
+		int32_t weapon_index = unit->unit.weapon_object_indices[weapon_slot];
 		struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
 		short magazine;
 
@@ -4041,7 +4041,7 @@ static void distributed_client_note_own_inventory(
 to go) since this machine last did that with its own player's unit (at
 time, NONE for never): what the host says of it then has what it did */
 static boolean distributed_client_own_settled(
-	long time)
+	int32_t time)
 {
 	real round_trip = distributed_own_round_trip_ticks();
 
@@ -4052,7 +4052,7 @@ static boolean distributed_client_own_settled(
 		round_trip = (real)DEFAULT_OWN_ROUND_TRIP_TICKS;
 	if (round_trip > (real)MAXIMUM_OWN_ROUND_TRIP_TICKS)
 		round_trip = (real)MAXIMUM_OWN_ROUND_TRIP_TICKS;
-	return game_time_get() - time > (long)ceil(round_trip) + INVENTORY_INTERVAL_TICKS + OWN_INVENTORY_MARGIN_TICKS;
+	return game_time_get() - time > (int32_t)ceil(round_trip) + INVENTORY_INTERVAL_TICKS + OWN_INVENTORY_MARGIN_TICKS;
 }
 
 /* the host's inventory kept until the unit or a weapon it names comes (or
@@ -4104,7 +4104,7 @@ static boolean distributed_client_inventory_ready(
 	}
 	for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 	{
-		long weapon_index = inventory->weapon_indices[weapon_slot];
+		int32_t weapon_index = inventory->weapon_indices[weapon_slot];
 
 		if (weapon_index != NONE &&
 			(!network_objects_client_has(weapon_index) || !object_try_and_get_and_verify_type(weapon_index, _object_mask_weapon)))
@@ -4154,8 +4154,8 @@ static void distributed_client_apply_inventory(
 	their rules: the host has applied them) */
 	for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 	{
-		long wanted_index = inventory->weapon_indices[weapon_slot];
-		long weapon_index = unit->unit.weapon_object_indices[weapon_slot];
+		int32_t wanted_index = inventory->weapon_indices[weapon_slot];
+		int32_t weapon_index = unit->unit.weapon_object_indices[weapon_slot];
 
 		if (weapon_index == wanted_index)
 			continue;
@@ -4188,7 +4188,7 @@ static void distributed_client_apply_inventory(
 	to see what it did with the weapon; then whatever the host's is */
 	for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[weapon_slot];
+		int32_t weapon_index = unit->unit.weapon_object_indices[weapon_slot];
 		struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
 		struct weapon_definition *definition;
 		short magazine;
@@ -4263,8 +4263,8 @@ static void distributed_client_apply_inventory(
 /* a client's own player picked up a weapon (network_player_show_pickup) */
 void network_objects_client_picked_up_weapon(
 	short local_player_index,
-	long unit_index,
-	long definition_index)
+	int32_t unit_index,
+	int32_t definition_index)
 {
 	struct distributed_picked_up_weapon *picked_up;
 
@@ -4288,9 +4288,9 @@ static void distributed_client_ready_picked_up_weapons(
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
 		struct distributed_picked_up_weapon *picked_up = &objects_client_picked_up_weapons[local_player_index];
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-		long unit_index = distributed_living_unit(player);
+		int32_t unit_index = distributed_living_unit(player);
 		struct unit_datum *unit;
 		short weapon_slot;
 
@@ -4306,7 +4306,7 @@ static void distributed_client_ready_picked_up_weapons(
 		{
 			short current_slot = unit->unit.current_weapon_index;
 			short matched_slot = NONE;
-			long current_weapon_index = unit_inventory_get_weapon(unit_index, current_slot);
+			int32_t current_weapon_index = unit_inventory_get_weapon(unit_index, current_slot);
 			struct weapon_datum *current_weapon = current_weapon_index != NONE ?
 				weapon_try_and_get(current_weapon_index) : NULL;
 
@@ -4318,7 +4318,7 @@ static void distributed_client_ready_picked_up_weapons(
 			}
 			for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 			{
-				long weapon_index = unit->unit.weapon_object_indices[weapon_slot];
+				int32_t weapon_index = unit->unit.weapon_object_indices[weapon_slot];
 				struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
 
 				if (weapon && weapon_slot != current_slot &&
@@ -4362,7 +4362,7 @@ static void distributed_client_apply_pending_inventories(
 	while (index < objects_client_pending_inventory_count)
 	{
 		struct distributed_pending_inventory *pending = &objects_client_pending_inventories[index];
-		long age = game_time_get() - pending->time;
+		int32_t age = game_time_get() - pending->time;
 
 		if (age < 0 || age > PENDING_INVENTORY_TICKS)
 		{
@@ -4383,12 +4383,12 @@ static void distributed_client_apply_pending_inventories(
 }
 
 void network_objects_set_seat(
-	long unit_index,
-	long vehicle_index,
+	int32_t unit_index,
+	int32_t vehicle_index,
 	short seat_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
-	long occupant_index = NONE; HALO2(extern boolean h2_board_net_seat_boarded(long unit_index, long vehicle_index, short seat_index); extern void h2_board_net_seat_taken(long unit_index, long vehicle_index, short seat_index); boolean h2_boarded = h2_board_net_seat_boarded(unit_index, vehicle_index, seat_index);)
+	int32_t occupant_index = NONE; HALO2(extern boolean h2_board_net_seat_boarded(int32_t unit_index, int32_t vehicle_index, short seat_index); extern void h2_board_net_seat_taken(int32_t unit_index, int32_t vehicle_index, short seat_index); boolean h2_boarded = h2_board_net_seat_boarded(unit_index, vehicle_index, seat_index);)
 
 	if (!unit)
 		return;
@@ -4424,8 +4424,8 @@ void network_objects_set_seat(
 		/* (and not one the unit carries, however far down: a ring of
 		parents would turn every walk up them forever) */
 		{
-			long ancestor_index = vehicle->object.parent_object_index;
-			long steps;
+			int32_t ancestor_index = vehicle->object.parent_object_index;
+			int32_t steps;
 
 			for (steps = 0; ancestor_index != NONE; steps++)
 			{
@@ -4462,9 +4462,9 @@ static void distributed_client_send_vehicles(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-		long vehicle_index = player ? distributed_driven_vehicle(player) : NONE;
+		int32_t vehicle_index = player ? distributed_driven_vehicle(player) : NONE;
 		struct distributed_own_vehicle *own =
 			&objects_client_own_vehicles[local_player_index][game_time_get() & (OWN_VEHICLE_POSITION_TICKS - 1)];
 
@@ -4497,9 +4497,9 @@ static void distributed_client_note_own_inventories(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-		long unit_index = distributed_living_unit(player);
+		int32_t unit_index = distributed_living_unit(player);
 
 		if (unit_index == NONE)
 			objects_client_own_inventories[local_player_index].unit_index = NONE;
@@ -4526,7 +4526,7 @@ static void distributed_client_remove_own_objects(
 		object_iterator_new(&iterator, NETWORKED_OBJECT_TYPES, 0);
 		while (object_iterator_next(&iterator))
 		{
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
 
 			if (!distributed_object_networked(iterator.index) || objects_client_has[absolute_index] == iterator.index)
 				continue;
@@ -4541,7 +4541,7 @@ static void distributed_client_remove_own_objects(
 	}
 	for (index = 0; index < objects_client_new_object_count; index++)
 	{
-		long object_index = objects_client_new_objects[index];
+		int32_t object_index = objects_client_new_objects[index];
 
 		if (!distributed_object_networked(object_index) ||
 			objects_client_has[DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index)] == object_index)
@@ -4585,7 +4585,7 @@ static void distributed_client_carry_unsteered_vehicles(
 		}
 		/* (the step of the last gap only: past that, hold for the host) */
 		{
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
 
 			if (absolute_index < 0 || absolute_index >= MAXIMUM_TRACKED_OBJECTS ||
 				objects_client_unsteered_path[absolute_index].object_index != iterator.index ||
@@ -4681,7 +4681,7 @@ void network_objects_client_tick(
 void network_objects_new_game(
 	void)
 {
-	long absolute_index;
+	int32_t absolute_index;
 	short machine_index;
 	short local_player_index;
 	short index;
@@ -4761,11 +4761,11 @@ datum indices: its objects are made here in the client's own half, and kept
 as the host's (objects_client_has) so the game itself deletes none of them;
 the map's own of the kinds the server has go (network_objects_foreign_tick) */
 
-long network_objects_foreign_new(
+int32_t network_objects_foreign_new(
 	struct object_placement_data *placement)
 {
-	long object_index;
-	long absolute_index;
+	int32_t object_index;
+	int32_t absolute_index;
 
 	objects_client_creating_index = NONE;
 	objects_client_creating = TRUE;
@@ -4787,9 +4787,9 @@ long network_objects_foreign_new(
 }
 
 void network_objects_foreign_delete(
-	long object_index)
+	int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 
 	if (!object_try_and_get(object_index))
 		return;
@@ -4802,9 +4802,9 @@ void network_objects_foreign_delete(
 /* the unit's weapon slot holds weapon_index (NONE: none), as the server
 says: the one there dropped, the new one out of the world into its hand */
 void network_objects_foreign_set_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short weapon_slot,
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
 
@@ -4840,7 +4840,7 @@ void network_objects_foreign_tick(
 
 /* (effects.c's) */
 extern struct data_array *effect_data;
-void effect_delete(long effect_index);
+void effect_delete(int32_t effect_index);
 
 boolean network_objects_client_synchronized(
 	void)
@@ -4899,7 +4899,7 @@ boolean network_objects_wire_entries(
 	byte type,
 	byte *entries,
 	short count,
-	long size)
+	int32_t size)
 {
 	short index;
 
@@ -4909,10 +4909,10 @@ boolean network_objects_wire_entries(
 	{
 		struct distributed_object_change *changes = (struct distributed_object_change *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*changes) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*changes) <= size; index++)
 		{
 			WIRE_SWAP_FIELDS(&changes[index], struct distributed_object_change, object_index, definition_index,
-				sizeof(long));
+				sizeof(int32_t));
 			WIRE_SWAP_FIELDS(&changes[index], struct distributed_object_change, owner_team_index, variant_number,
 				sizeof(short));
 			/* (the position, the axes, the velocities and the colors) */
@@ -4926,9 +4926,9 @@ boolean network_objects_wire_entries(
 	{
 		struct distributed_object_state *states = (struct distributed_object_state *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*states) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*states) <= size; index++)
 		{
-			WIRE_SWAP_FIELD(&states[index], struct distributed_object_state, object_index, sizeof(long));
+			WIRE_SWAP_FIELD(&states[index], struct distributed_object_state, object_index, sizeof(int32_t));
 			WIRE_SWAP_FIELD(&states[index], struct distributed_object_state, time, sizeof(short));
 			WIRE_SWAP_FIELD(&states[index], struct distributed_object_state, position, sizeof(real));
 			WIRE_SWAP_FIELDS(&states[index], struct distributed_object_state, forward, angular_velocity,
@@ -4940,10 +4940,10 @@ boolean network_objects_wire_entries(
 	{
 		struct distributed_inventory *inventories = (struct distributed_inventory *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*inventories) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*inventories) <= size; index++)
 		{
-			WIRE_SWAP_FIELD(&inventories[index], struct distributed_inventory, unit_index, sizeof(long));
-			WIRE_SWAP_FIELD(&inventories[index], struct distributed_inventory, weapon_indices, sizeof(long));
+			WIRE_SWAP_FIELD(&inventories[index], struct distributed_inventory, unit_index, sizeof(int32_t));
+			WIRE_SWAP_FIELD(&inventories[index], struct distributed_inventory, weapon_indices, sizeof(int32_t));
 			WIRE_SWAP_FIELDS(&inventories[index], struct distributed_inventory, rounds_total, age, sizeof(short));
 		}
 		return TRUE;
@@ -4952,9 +4952,9 @@ boolean network_objects_wire_entries(
 	{
 		struct distributed_damage_animation *animations = (struct distributed_damage_animation *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*animations) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*animations) <= size; index++)
 		{
-			WIRE_SWAP_FIELD(&animations[index], struct distributed_damage_animation, unit_index, sizeof(long));
+			WIRE_SWAP_FIELD(&animations[index], struct distributed_damage_animation, unit_index, sizeof(int32_t));
 			WIRE_SWAP_FIELD(&animations[index], struct distributed_damage_animation, animation_index,
 				sizeof(short));
 		}

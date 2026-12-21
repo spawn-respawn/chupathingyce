@@ -66,7 +66,7 @@ steer straight. check_goal_segment FALSE for a goal that is a unit's
 position (its body stands there). */
 enum bot_navigation_result vehicle_navigation_drive(
 	short bot_number,
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct sn_point goal,
 	real arrival_distance,
 	boolean check_goal_segment,

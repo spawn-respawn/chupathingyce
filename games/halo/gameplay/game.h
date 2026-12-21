@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __GAME_H
 #define __GAME_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -114,9 +115,9 @@ struct game_statistics
 	short friendly_fire_kills;
 	short deaths;
 	short suicides;
-	long shots_fired;
-	long shots_hit;
-	long seconds_online;
+	int32_t shots_fired;
+	int32_t shots_hit;
+	int32_t seconds_online;
 	short killed_teammate_since_last_death;
 	short custom_data_size;
 	union multiplayer_statistics multiplayer_statistics;
@@ -128,9 +129,9 @@ struct game_statistics
 void game_statistics_start(
 	void);
 void game_statistics_record_kill(
-	long dead_unit_index,
-	long killing_player_index,
-	long killing_object_index,
+	int32_t dead_unit_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
 	short killing_team_index);
 
 /* ---------- prototypes/GAME.C */
@@ -197,9 +198,9 @@ void game_time_initialize_for_new_map(void);
 void game_time_dispose_from_old_map(void);
 void game_time_dispose(void);
 void game_time_end(void);
-long game_time_get(void);
+int32_t game_time_get(void);
 short game_time_get_elapsed(void);
-long local_time_get(void);
+int32_t local_time_get(void);
 short local_time_get_elapsed(void);
 boolean game_predicting(void);
 boolean game_in_progress(void);
@@ -207,14 +208,14 @@ boolean game_map_loaded(void);
 boolean game_time_get_paused(void);
 /* whether a client's clock waits for the host's first game update */
 boolean game_time_held(void);
-long game_time_client_catch_up_ticks(void);
+int32_t game_time_client_catch_up_ticks(void);
 void game_time_set_paused(boolean paused);
 real game_time_get_speed(void);
 void game_time_set_speed(real speed);
 void game_time_start(void);
 /* the game time set, before the first tick (a distributed game joined in
 progress: the host's) */
-void game_time_set_distributed(long time);
+void game_time_set_distributed(int32_t time);
 void game_time_update(real time_delta_sec);
 
 /* ---------- prototypes/MAIN.C */

@@ -181,7 +181,7 @@ struct data_array *chupa_lightning_slot(void)
 	return lightning_globals.lightning_data;
 }
 
-static struct lightning_datum *lightning_get(long index)
+static struct lightning_datum *lightning_get(int32_t index)
 {
 	return chupa_datum_get(&lightnings, (uint32_t)index);
 }
@@ -236,13 +236,13 @@ void lightnings_dispose_from_old_map(
 	return;
 }
 
-long lightning_new(
-	long definition_index)
+int32_t lightning_new(
+	int32_t definition_index)
 {
 #ifdef CHUPA_SHELL
-	long lightning_index = (int32_t)chupa_datum_new(&lightnings);
+	int32_t lightning_index = (int32_t)chupa_datum_new(&lightnings);
 #else
-	long lightning_index = datum_new(lightning_globals.lightning_data);
+	int32_t lightning_index = datum_new(lightning_globals.lightning_data);
 #endif
 
 	if (lightning_index != NONE)
@@ -252,7 +252,7 @@ long lightning_new(
 }
 
 void lightning_delete(
-	long lightning_index)
+	int32_t lightning_index)
 {
 	if (lightning_index != NONE)
 	{
@@ -337,8 +337,8 @@ static struct
 } lightning_shapes[LIGHTNING_SHAPE_SLOTS][LIGHTNING_SHAPE_WINDOWS];
 
 void lightning_submit(
-	long object_index,
-	long widget_index,
+	int32_t object_index,
+	int32_t widget_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {
@@ -454,7 +454,7 @@ static void lightning_submit_shape(
 							rasterizer_globals.current_lock_operation = _rasterizer_lock_lightning;
 							if (point_count > 2)
 							{
-								long vertex_buffer_index;
+								int32_t vertex_buffer_index;
 
 								point_count++;
 								vertex_buffer_index = rasterizer_dynamic_vertices_new(

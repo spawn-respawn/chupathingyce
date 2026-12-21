@@ -59,7 +59,7 @@ enum
 struct forge_marker_vertex
 {
 	real_point3d point;
-	unsigned long color;
+	uint32_t color;
 };
 
 struct forge_marker
@@ -81,27 +81,27 @@ struct forge_marker
 
 /* ---------- private code */
 
-static unsigned long forge_marker_pixel(
+static uint32_t forge_marker_pixel(
 	struct forge_marker const *marker,
 	real light,
 	real alpha)
 {
 	real boost = marker->lit ? 1.35f : 1.f;
-	unsigned long r = (unsigned long)(PIN(marker->red * light * boost, 0.f, 1.f) * 255.f + 0.5f);
-	unsigned long g = (unsigned long)(PIN(marker->green * light * boost, 0.f, 1.f) * 255.f + 0.5f);
-	unsigned long b = (unsigned long)(PIN(marker->blue * light * boost, 0.f, 1.f) * 255.f + 0.5f);
-	unsigned long a = (unsigned long)(PIN(alpha, 0.f, 1.f) * 255.f + 0.5f);
+	uint32_t r = (uint32_t)(PIN(marker->red * light * boost, 0.f, 1.f) * 255.f + 0.5f);
+	uint32_t g = (uint32_t)(PIN(marker->green * light * boost, 0.f, 1.f) * 255.f + 0.5f);
+	uint32_t b = (uint32_t)(PIN(marker->blue * light * boost, 0.f, 1.f) * 255.f + 0.5f);
+	uint32_t a = (uint32_t)(PIN(alpha, 0.f, 1.f) * 255.f + 0.5f);
 
 	return (a << 24) | (r << 16) | (g << 8) | b;
 }
 
 static void forge_marker_triangle(
 	struct forge_marker_vertex *vertices,
-	long *count,
+	int32_t *count,
 	real_point3d const *a,
 	real_point3d const *b,
 	real_point3d const *c,
-	unsigned long color)
+	uint32_t color)
 {
 	if (*count + 3 > FORGE_MARKER_TRIANGLES * 3)
 		return;
@@ -118,11 +118,11 @@ static void forge_marker_triangle(
 /* a ring's quads, flat, from radius inner to outer */
 static void forge_marker_ring(
 	struct forge_marker_vertex *vertices,
-	long *count,
+	int32_t *count,
 	real_point3d const *center,
 	real inner,
 	real outer,
-	unsigned long color)
+	uint32_t color)
 {
 	short side;
 
@@ -163,8 +163,8 @@ static void forge_marker_draw(
 	real_vector3d forward = marker->forward;
 	real_vector3d left;
 	real_point3d center = marker->position;
-	long count = 0;
-	long buffer;
+	int32_t count = 0;
+	int32_t buffer;
 
 	forward.k = 0.f;
 	if (normalize3d(&forward) == 0.f)
@@ -387,13 +387,13 @@ static boolean forge_markers_shown(
 
 /* the marker the crosshair is on (its id; NONE), and how far along the
 crosshair's line */
-static long forge_marker_under_crosshair(
+static int32_t forge_marker_under_crosshair(
 	real *distance)
 {
 	real_point3d position;
 	real_vector3d forward;
 	real nearest = forge_grab_range();
-	long nearest_id = NONE;
+	int32_t nearest_id = NONE;
 	short index;
 
 	if (!forge_markers_shown() || !forge_camera_get(&position, &forward))
@@ -446,8 +446,8 @@ static void forge_markers_render_routes(
 		struct forge_marker_vertex vertices[6];
 		real_point3d a, b, a0, a1, b0, b1;
 		real_vector3d along, side, unused;
-		long count = 0;
-		long buffer;
+		int32_t count = 0;
+		int32_t buffer;
 		short other;
 		void *locked;
 
@@ -506,7 +506,7 @@ static void forge_markers_render_routes(
 static void forge_markers_render(
 	void)
 {
-	long under;
+	int32_t under;
 	short index;
 	short drawn = 0;
 
@@ -603,7 +603,7 @@ static void forge_markers_render(
 /* a marker taken (RT on it): held where it is along the crosshair, facing
 as it faces */
 static void forge_marker_grab(
-	long id,
+	int32_t id,
 	real distance)
 {
 	struct forge_spawn *spawn = forge_spawn_of_id(id);
@@ -632,11 +632,11 @@ static void forge_marker_held_update(
 	machines, controls -, so that it stands on a crate or a ledge's object where
 	the crosshair meets it, as an object put there would; never a PHASED
 	object, which a player falls through, nor the monitor's own unit) */
-	unsigned long flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
+	uint32_t flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
 		FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) |
 		FLAG(_collision_test_objects_machines_bit) | FLAG(_collision_test_objects_controls_bit);
-	long player_index = local_player_get_player_index(forge_globals.local_player_index);
-	long ignored = forge_globals.unit_index != NONE ? forge_globals.unit_index :
+	int32_t player_index = local_player_get_player_index(forge_globals.local_player_index);
+	int32_t ignored = forge_globals.unit_index != NONE ? forge_globals.unit_index :
 		player_index != NONE ? player_get(player_index)->unit_index : NONE;
 
 	if (!forge_spawn_of_id(forge_globals.held_marker_id))

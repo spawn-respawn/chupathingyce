@@ -74,32 +74,32 @@ typedef char verify_ce_structure_lightmap_size[sizeof(struct structure_lightmap)
 
 /* ---------- prototypes */
 
-unsigned long ce_resources_allocate(unsigned long size);
+uint32_t ce_resources_allocate(uint32_t size);
 #ifdef HALO_CONSOLE_CE_SHARED_TAG_CACHE
 extern int platform_ce_alias;
 #endif
-unsigned long ce_resources_free_mark(void);
-void ce_resources_free_to(unsigned long mark);
-void rasterizer_geometry_compress_vertices(short type, long count, void *compressed, long compressed_size,
-	void *uncompressed, long uncompressed_size);
+uint32_t ce_resources_free_mark(void);
+void ce_resources_free_to(uint32_t mark);
+void rasterizer_geometry_compress_vertices(short type, int32_t count, void *compressed, int32_t compressed_size,
+	void *uncompressed, int32_t uncompressed_size);
 
 /* ---------- globals */
 
 /* the contiguous memory of the loaded BSP's vertices, freed with it */
 static void **ce_bsp_vertex_memory;
-static long ce_bsp_vertex_memory_count;
+static int32_t ce_bsp_vertex_memory_count;
 /* the tag cache's room before the loaded BSP's vertex buffers took theirs */
-static unsigned long ce_bsp_free_mark;
+static uint32_t ce_bsp_free_mark;
 
 /* ---------- private code */
 
 /* a new vertex buffer over data (an Xbox address in contiguous memory): its
 address, or 0 */
-static unsigned long ce_vertex_buffer(
-	unsigned long data)
+static uint32_t ce_vertex_buffer(
+	uint32_t data)
 {
-	unsigned long address = ce_resources_allocate(3 * sizeof(unsigned long));
-	unsigned long *buffer;
+	uint32_t address = ce_resources_allocate(3 * sizeof(uint32_t));
+	uint32_t *buffer;
 
 	if (!address)
 		return 0;
@@ -116,12 +116,12 @@ each vertex, vertex_size bytes apart) put within [-1, 1], as the vertex
 compressor asserts they are within a hundredth of; not a number: 0 */
 static void ce_unit_vectors(
 	byte *vertices,
-	long count,
-	unsigned long vertex_size,
-	unsigned long vectors_offset,
+	int32_t count,
+	uint32_t vertex_size,
+	uint32_t vectors_offset,
 	short vector_count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -146,13 +146,13 @@ of the kind ce_bsp_loaded converts; the room the conversion takes of the tag
 cache in *bytes */
 boolean ce_bsp_check(
 	struct ce_image const *image,
-	unsigned long *bytes)
+	uint32_t *bytes)
 {
 	byte const *header = ce_image_pointer(image, image->base, CE_BSP_HEADER_SIZE);
-	unsigned long words[6];
+	uint32_t words[6];
 	byte *structure, *lightmaps;
-	long lightmap_count, lightmap_index;
-	unsigned long materials_walked = 0;
+	int32_t lightmap_count, lightmap_index;
+	uint32_t materials_walked = 0;
 
 	*bytes = 0;
 	if (!header)
@@ -163,7 +163,7 @@ boolean ce_bsp_check(
 		return ce_refuse("a structure BSP's header is not a Custom Edition one");
 	structure = ce_image_pointer(image, words[0], sizeof(struct structure_bsp));
 	if (!structure || words[0] % 4)
-		return ce_refuse("a structure BSP's structure (%08lx) is not in it", words[0]);
+		return ce_refuse("a structure BSP's structure (%08x) is not in it", words[0]);
 	if (!ce_image_block(image, &((struct structure_bsp *)structure)->lightmaps, sizeof(struct structure_lightmap),
 		CE_MAXIMUM_BSP_LIGHTMAPS, "a structure BSP's lightmaps", &lightmap_count, &lightmaps))
 	{
@@ -174,7 +174,7 @@ boolean ce_bsp_check(
 than sphere_intersects_cluster_portal projects into an array on the stack */
 	{
 		byte *clusters, *portals, *vertices;
-		long cluster_count, portal_count, portal_index, vertex_count;
+		int32_t cluster_count, portal_count, portal_index, vertex_count;
 
 		if (!ce_image_block(image, &((struct structure_bsp *)structure)->clusters, CE_CLUSTER_SIZE,
 			CE_MAXIMUM_CLUSTERS, "a structure BSP's clusters", &cluster_count, &clusters) ||
@@ -192,7 +192,7 @@ than sphere_intersects_cluster_portal projects into an array on the stack */
 			if (cluster_indices[0] < 0 || cluster_indices[0] >= cluster_count || cluster_indices[1] < 0 ||
 				cluster_indices[1] >= cluster_count)
 			{
-				return ce_refuse("a structure BSP's portal joins clusters %d and %d of %ld", cluster_indices[0],
+				return ce_refuse("a structure BSP's portal joins clusters %d and %d of %d", cluster_indices[0],
 					cluster_indices[1], cluster_count);
 			}
 			if (!ce_image_block(image, portal + CE_CLUSTER_PORTAL_VERTICES_OFFSET, CE_PORTAL_VERTEX_SIZE,
@@ -207,32 +207,32 @@ than sphere_intersects_cluster_portal projects into an array on the stack */
 		struct structure_lightmap *lightmap = (struct structure_lightmap *)(lightmaps +
 			lightmap_index * sizeof(struct structure_lightmap));
 		byte *materials;
-		long material_count, material_index;
+		int32_t material_count, material_index;
 
 		if (!ce_image_block(image, &lightmap->materials, sizeof(struct structure_material),
 			CE_MAXIMUM_LIGHTMAP_MATERIALS, "a structure BSP's lightmap materials", &material_count, &materials))
 		{
 			return FALSE;
 		}
-		materials_walked += (unsigned long)material_count;
+		materials_walked += (uint32_t)material_count;
 		if (materials_walked > CE_MAXIMUM_BSP_MATERIALS)
 		{
-			return ce_refuse("a structure BSP's lightmaps name more than %lu materials in all",
-				(unsigned long)CE_MAXIMUM_BSP_MATERIALS);
+			return ce_refuse("a structure BSP's lightmaps name more than %u materials in all",
+				(uint32_t)CE_MAXIMUM_BSP_MATERIALS);
 		}
 		for (material_index = 0; material_index < material_count; material_index++)
 		{
 			struct structure_material *material = (struct structure_material *)(materials +
 				material_index * sizeof(struct structure_material));
-			long vertex_count = material->vertices.count;
-			long lightmap_vertex_count = material->lightmap_vertices.count;
-			unsigned long data_size, needed;
+			int32_t vertex_count = material->vertices.count;
+			int32_t lightmap_vertex_count = material->lightmap_vertices.count;
+			uint32_t data_size, needed;
 			byte *data;
 
 			if (vertex_count < 0 || vertex_count > CE_MAXIMUM_MATERIAL_VERTICES ||
 				(lightmap_vertex_count && lightmap_vertex_count != vertex_count))
 			{
-				return ce_refuse("a structure BSP's material has %ld vertices and %ld lightmap vertices",
+				return ce_refuse("a structure BSP's material has %d vertices and %d lightmap vertices",
 					vertex_count, lightmap_vertex_count);
 			}
 			if (!vertex_count)
@@ -244,11 +244,11 @@ than sphere_intersects_cluster_portal projects into an array on the stack */
 			{
 				return FALSE;
 			}
-			needed = (unsigned long)vertex_count * ENVIRONMENT_VERTEX_UNCOMPRESSED_SIZE +
-				(unsigned long)lightmap_vertex_count * LIGHTMAP_VERTEX_UNCOMPRESSED_SIZE;
+			needed = (uint32_t)vertex_count * ENVIRONMENT_VERTEX_UNCOMPRESSED_SIZE +
+				(uint32_t)lightmap_vertex_count * LIGHTMAP_VERTEX_UNCOMPRESSED_SIZE;
 			if (data_size < needed)
 			{
-				return ce_refuse("a structure BSP's material's vertices (%lu bytes) are fewer than its counts (%lu)",
+				return ce_refuse("a structure BSP's material's vertices (%u bytes) are fewer than its counts (%u)",
 					data_size, needed);
 			}
 			if (!ce_room_add(bytes, (lightmap_vertex_count ? 2 : 1) * CE_BUFFER_HEADER_ROOM,
@@ -259,8 +259,8 @@ than sphere_intersects_cluster_portal projects into an array on the stack */
 #ifdef HALO_CONSOLE_CE_SHARED_TAG_CACHE
 			/* (on a 64 MB console the compressed vertices are in the tag cache
 			too: port/xbox's xbox_ce_files.c) */
-			if (platform_ce_alias && !ce_room_add(bytes, ((unsigned long)vertex_count *
-				ENVIRONMENT_VERTEX_COMPRESSED_SIZE + (unsigned long)lightmap_vertex_count *
+			if (platform_ce_alias && !ce_room_add(bytes, ((uint32_t)vertex_count *
+				ENVIRONMENT_VERTEX_COMPRESSED_SIZE + (uint32_t)lightmap_vertex_count *
 				LIGHTMAP_VERTEX_COMPRESSED_SIZE + 15) & ~15UL, "a structure BSP's vertices"))
 			{
 				return FALSE;
@@ -275,24 +275,24 @@ than sphere_intersects_cluster_portal projects into an array on the stack */
 void ce_bsp_loaded(
 	struct structure_bsp *structure)
 {
-	long materials = 0;
-	long lightmap_index;
+	int32_t materials = 0;
+	int32_t lightmap_index;
 
 	ce_bsp_free_mark = ce_resources_free_mark();
 	for (lightmap_index = 0; lightmap_index < structure->lightmaps.count; lightmap_index++)
 	{
 		struct structure_lightmap *lightmap = TAG_BLOCK_GET_ELEMENT(&structure->lightmaps, lightmap_index,
 			struct structure_lightmap);
-		long material_index;
+		int32_t material_index;
 
 		for (material_index = 0; material_index < lightmap->materials.count; material_index++)
 		{
 			struct structure_material *material = TAG_BLOCK_GET_ELEMENT(&lightmap->materials, material_index,
 				struct structure_material);
-			long vertex_count = material->vertices.count;
-			long lightmap_vertex_count = material->lightmap_vertices.count;
-			long environment_size = vertex_count * ENVIRONMENT_VERTEX_COMPRESSED_SIZE;
-			long size = environment_size + lightmap_vertex_count * LIGHTMAP_VERTEX_COMPRESSED_SIZE;
+			int32_t vertex_count = material->vertices.count;
+			int32_t lightmap_vertex_count = material->lightmap_vertices.count;
+			int32_t environment_size = vertex_count * ENVIRONMENT_VERTEX_COMPRESSED_SIZE;
+			int32_t size = environment_size + lightmap_vertex_count * LIGHTMAP_VERTEX_COMPRESSED_SIZE;
 			byte *uncompressed;
 			byte *compressed;
 
@@ -303,12 +303,12 @@ void ce_bsp_loaded(
 			uncompressed = vertex_count <= CE_MAXIMUM_MATERIAL_VERTICES &&
 				(!lightmap_vertex_count || lightmap_vertex_count == vertex_count) ?
 				ce_loaded_bsp_pointer(material->uncompressed_vertex_data.address,
-					(unsigned long)vertex_count * ENVIRONMENT_VERTEX_UNCOMPRESSED_SIZE +
-					(unsigned long)lightmap_vertex_count * LIGHTMAP_VERTEX_UNCOMPRESSED_SIZE) : NULL;
+					(uint32_t)vertex_count * ENVIRONMENT_VERTEX_UNCOMPRESSED_SIZE +
+					(uint32_t)lightmap_vertex_count * LIGHTMAP_VERTEX_UNCOMPRESSED_SIZE) : NULL;
 			if (!uncompressed)
 			{
-				ce_contained("a structure BSP material's %ld vertices at %08lx are outside its tag cache", vertex_count,
-					(unsigned long)material->uncompressed_vertex_data.address);
+				ce_contained("a structure BSP material's %d vertices at %08x are outside its tag cache", vertex_count,
+					(uint32_t)material->uncompressed_vertex_data.address);
 				continue;
 			}
 			compressed = XPhysicalAlloc(size, -1, 0, PAGE_READWRITE);
@@ -362,14 +362,14 @@ void ce_bsp_loaded(
 			materials++;
 		}
 	}
-	error(_error_silent, "Custom Edition maps: %ld BSP materials' vertices compressed", materials);
+	error(_error_silent, "Custom Edition maps: %d BSP materials' vertices compressed", materials);
 }
 
 /* the BSP unloaded (cache_files.c) */
 void ce_bsp_unloaded(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < ce_bsp_vertex_memory_count; index++)
 		XPhysicalFree(ce_bsp_vertex_memory[index]);

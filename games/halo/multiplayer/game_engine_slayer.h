@@ -4,6 +4,7 @@ GAME_ENGINE_SLAYER.H
 
 #ifndef __GAME_ENGINE_SLAYER_H
 #define __GAME_ENGINE_SLAYER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -13,8 +14,8 @@ GAME_ENGINE_SLAYER.H
 /* ---------- prototypes/GAME_ENGINE_SLAYER.C */
 
 void update_speed_for_score(
-	long dead_player_index,
-	long killing_player_index);
+	int32_t dead_player_index,
+	int32_t killing_player_index);
 
 /* ---------- globals */
 

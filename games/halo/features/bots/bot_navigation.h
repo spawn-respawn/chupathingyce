@@ -33,9 +33,9 @@ struct bot_navigation_agent
 	/* Two bots form a squad in one of three lanes. Pairs begin at different
 	depths, and alternate between those points as they patrol. */
 	short bot_number;
-	long team_index;
-	long team_rank;
-	long squad_index;
+	int32_t team_index;
+	int32_t team_rank;
+	int32_t squad_index;
 	short lane_index;
 	short lane_phase;
 	short lane_side;
@@ -47,14 +47,14 @@ struct bot_navigation_agent
 	struct sn_point progress_position;
 	uint32_t waypoint;
 	real reach_distance_squared; /* active profile, already squared */
-	long progress_tick;
-	long search_tick; /* when the current search began, for its log line */
-	long next_request_tick; /* request timer, separate from follower/decision cadence */
-	long waypoint_deadline; /* the current waypoint must be reached by then */
+	int32_t progress_tick;
+	int32_t search_tick; /* when the current search began, for its log line */
+	int32_t next_request_tick; /* request timer, separate from follower/decision cadence */
+	int32_t waypoint_deadline; /* the current waypoint must be reached by then */
 	uint32_t deadline_waypoint;
-	long occupant_wait_ticks; /* at this waypoint, waiting for the live check */
+	int32_t occupant_wait_ticks; /* at this waypoint, waiting for the live check */
 	uint32_t jump_waypoint; /* last waypoint for which a jump was requested */
-	long jump_tick;
+	int32_t jump_tick;
 	boolean jump_active;
 	boolean jump_airborne;
 	short stuck_count;
@@ -85,7 +85,7 @@ enum bot_navigation_result
  * the average of each team's starting locations. FALSE for another team, or a
  * map with neither. */
 boolean bot_navigation_team_bases(
-	long team_index,
+	int32_t team_index,
 	real_point3d *home,
 	real_point3d *enemy);
 
@@ -103,8 +103,8 @@ void bot_navigation_update(void);
 void bot_navigation_agent_initialize(
 	struct bot_navigation_agent *agent,
 	short bot_number,
-	long team_index,
-	long team_rank);
+	int32_t team_index,
+	int32_t team_rank);
 
 /* Cancel one route without changing the agent's assigned lane or patrol phase. */
 void bot_navigation_agent_reset_path(
@@ -120,7 +120,7 @@ void bot_navigation_agent_reset_path(
  * within the current convex floor polygon and after a capsule check. */
 enum bot_navigation_result bot_navigation_agent_move_to(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct sn_point goal,
 	real speed,
 	real arrival_distance,
@@ -130,7 +130,7 @@ enum bot_navigation_result bot_navigation_agent_move_to(
  * lanes are not available. ARRIVED advances the lane patrol phase. */
 enum bot_navigation_result bot_navigation_agent_roam(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct engine_ai_rng32_state *rng,
 	struct bot_navigation_command *command);
 

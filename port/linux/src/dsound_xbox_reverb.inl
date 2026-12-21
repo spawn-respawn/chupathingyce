@@ -96,12 +96,12 @@ static const float reverb_reflection_taps[REVERB_CHANNELS] = { 0.1052f, 0.0673f,
 static const float reverb_comb_parts[REVERB_CHANNELS] = { 0.2469f, 0.2209f, 0.2311f, 0.2608f };
 static const float reverb_comb_seconds[REVERB_CHANNELS] = { 0.003651f, 0.003515f, 0.003673f, 0.003946f };
 static const float reverb_comb_gains[REVERB_CHANNELS] = { -0.4f, 0.4f, -0.4f, -0.4f };
-static const long reverb_comb_sizes[REVERB_CHANNELS] = { 680, 612, 640, 720 };
+static const int32_t reverb_comb_sizes[REVERB_CHANNELS] = { 680, 612, 640, 720 };
 /* the lines' lengths (58, 70.3, 85.2 and 103.3 ms) */
-static const long reverb_line_lengths[REVERB_LINES] = { 1392, 1684, 2044, 2476 };
+static const int32_t reverb_line_lengths[REVERB_LINES] = { 1392, 1684, 2044, 2476 };
 /* the taps of the input into the lines, after the reverb delay; which pair
 of them goes into each line, with what signs (times the diffusion) */
-static const long reverb_onset_taps[REVERB_LINES] = { 0, 58, 134, 232 };
+static const int32_t reverb_onset_taps[REVERB_LINES] = { 0, 58, 134, 232 };
 static const float reverb_onset_signs[2 * REVERB_LINES] = { 1, -1, -1, 1, 1, 1, -1, -1 };
 /* the chain's two taps on each of its delays, in parts of its length (the
 second goes on into the next delay) */
@@ -119,8 +119,8 @@ struct reverb_filter
 
 struct reverb_parameters
 {
-	long reflections_delay, reflection_taps[REVERB_CHANNELS], comb_delays[REVERB_CHANNELS];
-	long late_delay, chain[REVERB_CHAIN][2], loop_length;
+	int32_t reflections_delay, reflection_taps[REVERB_CHANNELS], comb_delays[REVERB_CHANNELS];
+	int32_t late_delay, chain[REVERB_CHAIN][2], loop_length;
 	float reflections_gains[REVERB_CHANNELS], late_gain;
 	float input_gain, onset_gains[2 * REVERB_LINES], loop_input, network_input;
 	struct reverb_filter lines[REVERB_LINES], chain_filter, loop_filter;
@@ -131,24 +131,24 @@ static struct
 	/* the bus of the current mix */
 	float send[MIX_CHUNK_FRAMES];
 	/* the environment serial and properties of the parameters faded to */
-	unsigned long serial;
+	uint32_t serial;
 	DSI3DL2LISTENER properties;
 	/* the parameters fading from and to, and the frames of the fade left
 	(none: from is to) */
 	struct reverb_parameters from, to;
-	unsigned long fade;
+	uint32_t fade;
 	/* the delays a change leaves in place (delays_from) for delay_hold
 	frames before they cross to the new environment's over
 	REVERB_FADE_FRAMES (delay_fade): the gains and filters are the new
 	environment's at once (fade), its delays only after the hold */
 	struct reverb_parameters delays_from;
-	unsigned long delay_hold, delay_fade;
+	uint32_t delay_hold, delay_fade;
 	/* the output's level, 1 while audio.reverb is on, moving to 0 when it
 	is turned off; whether the buffers are silent; and the frames since the
 	send or the output was last over REVERB_QUIET_PEAK */
 	float level;
 	BOOL silent;
-	unsigned long quiet;
+	uint32_t quiet;
 
 	/* whether the next output frame is the second of a reverb frame, and
 	that frame's channels */
@@ -163,7 +163,7 @@ static struct
 	float combs[REVERB_CHANNELS][REVERB_COMB_SIZE];
 	float lines[REVERB_LINES][2476];
 	float loops[2][REVERB_LOOP_SIZE];
-	long input_at, loop_at, comb_at[REVERB_CHANNELS], line_at[REVERB_LINES];
+	int32_t input_at, loop_at, comb_at[REVERB_CHANNELS], line_at[REVERB_LINES];
 	/* the filters' last outputs */
 	float line_state[REVERB_LINES], chain_state[REVERB_CHAIN - 1], loop_state[2];
 } reverb;
@@ -175,24 +175,24 @@ static float clamp_real(float value, float minimum, float maximum)
 
 /* the DSP's: a float to a whole number, towards 0; a delay up to a whole
 word, and down */
-static long reverb_whole(double value)
+static int32_t reverb_whole(double value)
 {
-	return (long)value;
+	return (int32_t)value;
 }
 
-static long reverb_word_up(long samples)
+static int32_t reverb_word_up(int32_t samples)
 {
 	return (samples + 1) & ~3L;
 }
 
-static long reverb_word_down(long samples)
+static int32_t reverb_word_down(int32_t samples)
 {
 	return samples & ~3L;
 }
 
 /* 10^(millibels / 2000), as the conversion works it out (in single
 precision) */
-static float reverb_gain(long millibels)
+static float reverb_gain(int32_t millibels)
 {
 	return (float)pow(10.0, (double)((float)millibels * 0.0005f));
 }
@@ -200,7 +200,7 @@ static float reverb_gain(long millibels)
 /* the one-pole filter whose gain is 10^(level / 2000) at low frequencies
 and 10^((level + high) / 2000) at hertz, at the reverb's rate; levels at or
 under -10000 silence it */
-static struct reverb_filter reverb_filter_set(long level, long high, float hertz)
+static struct reverb_filter reverb_filter_set(int32_t level, int32_t high, float hertz)
 {
 	struct reverb_filter filter = { 0.0f, 0.0f };
 	double cosine, power, root;
@@ -227,10 +227,10 @@ static struct reverb_filter reverb_filter_set(long level, long high, float hertz
 /* the filter of a delay of samples in the environment of properties: what
 decays it 60 dB in the decay time, and its high frequencies in the decay
 time times the HF ratio (held to 1) */
-static struct reverb_filter reverb_decay_filter(long samples, const DSI3DL2LISTENER *properties)
+static struct reverb_filter reverb_decay_filter(int32_t samples, const DSI3DL2LISTENER *properties)
 {
 	double loss = (double)samples * 4.16666662e-05f / properties->flDecayTime * -6000.0;
-	long level = reverb_whole(loss);
+	int32_t level = reverb_whole(loss);
 
 	if (properties->flDecayHFRatio < 1.0f)
 		loss /= properties->flDecayHFRatio;
@@ -245,7 +245,7 @@ static void reverb_parameters_set(struct reverb_parameters *parameters, const DS
 	(and more so as the density is less) */
 	float length = (float)((2.0 - (double)0.01f * properties->flDensity) * 5.0 * (properties->flDecayTime - 1.0));
 	double scale;
-	long reverb_delay, previous = 0, chain_length;
+	int32_t reverb_delay, previous = 0, chain_length;
 	int index;
 
 	length = length < 1.0f ? 1.0f : length > 60.0f ? 60.0f : length;
@@ -256,7 +256,7 @@ static void reverb_parameters_set(struct reverb_parameters *parameters, const DS
 	parameters->late_delay = reverb_delay + parameters->reflections_delay;
 	for (index = 0; index < REVERB_CHANNELS; index++)
 	{
-		long comb = reverb_word_up(reverb_whole(((double)properties->flReverbDelay * reverb_comb_parts[index] +
+		int32_t comb = reverb_word_up(reverb_whole(((double)properties->flReverbDelay * reverb_comb_parts[index] +
 			reverb_comb_seconds[index]) * 24000.0));
 
 		parameters->reflection_taps[index] = parameters->reflections_delay +
@@ -271,9 +271,9 @@ static void reverb_parameters_set(struct reverb_parameters *parameters, const DS
 	chain_length = reverb_word_down(reverb_whole(scale * 24000.0));
 	for (index = 0; index < REVERB_CHAIN; index++)
 	{
-		long first = reverb_word_down(reverb_whole(scale * reverb_chain_taps[index][0] * 24000.0));
-		long second = reverb_word_down(reverb_whole(scale * reverb_chain_taps[index][1] * 24000.0));
-		long span = (first > second ? first : second) - previous;
+		int32_t first = reverb_word_down(reverb_whole(scale * reverb_chain_taps[index][0] * 24000.0));
+		int32_t second = reverb_word_down(reverb_whole(scale * reverb_chain_taps[index][1] * 24000.0));
+		int32_t span = (first > second ? first : second) - previous;
 
 		if (span > REVERB_INPUT_SIZE - 1)
 		{
@@ -309,7 +309,7 @@ static void reverb_parameters_set(struct reverb_parameters *parameters, const DS
 /* a new environment, faded to unless the reverb is silent. The game sets the
 same one again several times a second in some places (Derelict), which
 changes nothing */
-static void reverb_update(const DSI3DL2LISTENER *properties, unsigned long serial)
+static void reverb_update(const DSI3DL2LISTENER *properties, uint32_t serial)
 {
 	BOOL reflections_off, held;
 
@@ -376,9 +376,9 @@ static void reverb_initialize(void)
 }
 
 /* the delays' hold and crossfade moved on frames (output frames) */
-static void reverb_delays_step(unsigned long frames)
+static void reverb_delays_step(uint32_t frames)
 {
-	unsigned long step;
+	uint32_t step;
 
 	step = frames < reverb.delay_hold ? frames : reverb.delay_hold;
 	reverb.delay_hold -= step;
@@ -403,7 +403,7 @@ longer than the line wrapping round it (from a block on, a delay up to size +
 taps a frame, and a division takes tens of cycles on the consoles' and
 phones' slower cores (only a delay past size + 15, which no environment
 sets, takes one) */
-static float reverb_tap(const float *line, long size, long at, long delay)
+static float reverb_tap(const float *line, int32_t size, int32_t at, int32_t delay)
 {
 	if (delay < 16)
 		delay = 16;
@@ -416,20 +416,20 @@ static float reverb_tap(const float *line, long size, long at, long delay)
 }
 
 /* the tap crossfaded from the from delay to the to delay by fade (0 to 1) */
-static float reverb_read(const float *line, long size, long at, long from, long to, float fade)
+static float reverb_read(const float *line, int32_t size, int32_t at, int32_t from, int32_t to, float fade)
 {
 	float sample = reverb_tap(line, size, at, from);
 
 	return from == to ? sample : sample + (reverb_tap(line, size, at, to) - sample) * fade;
 }
 
-static void reverb_write(float *line, long at, float value)
+static void reverb_write(float *line, int32_t at, float value)
 {
 	line[at] = flush_denormal(value);
 }
 
 /* a cursor moved on a frame */
-static long reverb_next(long at, long size)
+static int32_t reverb_next(int32_t at, int32_t size)
 {
 	return at + 1 < size ? at + 1 : 0;
 }
@@ -445,7 +445,7 @@ static float reverb_filter(struct reverb_filter from, struct reverb_filter to, f
 arithmetic comes to then (from and delays_from are to) without its work */
 #define REVERB_INLINE static inline __attribute__((always_inline))
 
-REVERB_INLINE float reverb_read_at(const float *line, long size, long at, long from, long to, float fade, int steady)
+REVERB_INLINE float reverb_read_at(const float *line, int32_t size, int32_t at, int32_t from, int32_t to, float fade, int steady)
 {
 	return steady ? reverb_tap(line, size, at, to) : reverb_read(line, size, at, from, to, fade);
 }
@@ -486,7 +486,7 @@ REVERB_INLINE void reverb_frame_body(float input, float fade, float *channels, i
 	float dfade = steady || reverb.delay_hold ? 0.0f : 1.0f - (float)reverb.delay_fade / REVERB_FADE_FRAMES;
 	float onset[2 * REVERB_LINES], taps[REVERB_LINES], chain[REVERB_CHAIN][2], sums[2], loops[2];
 	float reflections, network_input, loop_input, mean = 0.0f, late_gain;
-	long at = reverb.input_at;
+	int32_t at = reverb.input_at;
 	int index;
 
 	/* the reflections: each channel's comb */
@@ -506,7 +506,7 @@ REVERB_INLINE void reverb_frame_body(float input, float fade, float *channels, i
 	/* the lines' ends, with the input's onset taps in pairs */
 	for (index = 0; index < 2 * REVERB_LINES; index++)
 	{
-		long tap = reverb_onset_taps[index % REVERB_LINES];
+		int32_t tap = reverb_onset_taps[index % REVERB_LINES];
 
 		onset[index] = reverb_read_at(reverb.input, REVERB_INPUT_SIZE, at, dfrom->late_delay + tap, to->late_delay + tap,
 			dfade, steady);
@@ -588,10 +588,10 @@ static void reverb_frame(float send)
 
 /* adds the reverberation of send to output, its level moving to
 target_level */
-static void reverb_process(const float *send, float *output, unsigned long frames, float target_level)
+static void reverb_process(const float *send, float *output, uint32_t frames, float target_level)
 {
 	float peak = 0.0f;
-	unsigned long frame;
+	uint32_t frame;
 
 	reverb.silent = FALSE;
 	for (frame = 0; frame < frames; frame++)
@@ -640,9 +640,9 @@ static void reverb_process(const float *send, float *output, unsigned long frame
 }
 
 /* whether anything is sent to the reverb in send */
-static BOOL reverb_sent(const float *send, unsigned long frames)
+static BOOL reverb_sent(const float *send, uint32_t frames)
 {
-	unsigned long frame;
+	uint32_t frame;
 
 	for (frame = 0; frame < frames; frame++)
 	{

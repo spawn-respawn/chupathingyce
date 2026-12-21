@@ -32,22 +32,22 @@ void rasterizer_model_draw(
 	struct shader *shader,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index);
+	int32_t dynamic_vertex_buffer_index);
 void rasterizer_model_transparent_geometry_submit(
 	struct shader *shader,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index,
+	int32_t dynamic_vertex_buffer_index,
 	union real_point3d const *centroid,
 	struct render_sort_filth *sort_filth);
 void rasterizer_debug_model_vertices(
-	long object_index,
+	int32_t object_index,
 	struct render_skinning const *skinning,
 	struct model_geometry_part const *part);
 

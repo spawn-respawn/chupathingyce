@@ -65,7 +65,7 @@ static struct
 	/* the list in use (serial 0: none) */
 	struct networks_list list;
 	struct networks_trust trust;
-	unsigned long generation;
+	uint32_t generation;
 	/* (the issuer certificates seen, their networks, and the looking's
 	limits) */
 	struct networks_memory memory;
@@ -110,7 +110,7 @@ static void networks_remake(void)
 			networks.trust.networks[index].domain, networks.trust.networks[index].source == 2 ? " (local)" : "");
 	if (used >= (int)sizeof(names))
 		used = (int)sizeof(names) - 1;
-	platform_log("networks: home %s; list %lu; %d other%s%s%s", networks.home, networks.list.serial,
+	platform_log("networks: home %s; list %u; %d other%s%s%s", networks.home, networks.list.serial,
 		networks.trust.count - 1, networks.trust.count == 2 ? "" : "s", networks.trust.count > 1 ? ": " : "", names);
 }
 
@@ -290,7 +290,7 @@ static void *networks_thread(void *unused)
 		looked at again in a minute) */
 		int interval = !config_boolean("network.online") ? 60 * 1000 :
 			networks_fetch() ? NETWORKS_REFRESH_INTERVAL : NETWORKS_RETRY_INTERVAL;
-		struct timespec wait = { interval / 1000, (long)(interval % 1000) * 1000000L };
+		struct timespec wait = { interval / 1000, (int32_t)(interval % 1000) * 1000000L };
 
 		while (nanosleep(&wait, &wait) != 0)
 			;
@@ -326,7 +326,7 @@ const unsigned char (*networks_home_roots(int *count))[NETWORKS_KEY_SIZE]
 	return (const unsigned char (*)[NETWORKS_KEY_SIZE])networks.home_roots;
 }
 
-int networks_check_issuer(const unsigned char *issuer, int machine, unsigned long now, char *domain,
+int networks_check_issuer(const unsigned char *issuer, int machine, uint32_t now, char *domain,
 	unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count)
 {
 	int index;
@@ -348,7 +348,7 @@ int networks_check_issuer(const unsigned char *issuer, int machine, unsigned lon
 	}
 	else if (index == NETWORKS_TWO_NETWORKS)
 	{
-		static unsigned long said;
+		static uint32_t said;
 
 		if (said != networks.memory.changes)
 		{
@@ -366,9 +366,9 @@ int networks_check_issuer(const unsigned char *issuer, int machine, unsigned lon
 	return index < 0 ? 0 : index == 0 ? 1 : 2;
 }
 
-unsigned long networks_generation(void)
+uint32_t networks_generation(void)
 {
-	unsigned long generation;
+	uint32_t generation;
 
 	pthread_once(&networks_once, networks_load);
 	pthread_mutex_lock(&networks_lock);

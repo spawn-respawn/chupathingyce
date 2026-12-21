@@ -31,7 +31,7 @@ static char rcsid[] = "$Header: /usr/people/sam/tiff/libtiff/RCS/tif_close.c,v 1
  */
 #include "tiffioP.h"
 
-void debug_free(void *pointer, const char *file, long line);
+void debug_free(void *pointer, const char *file, int32_t line);
 
 #if USE_PROTOTYPES
 extern	int TIFFFreeDirectory(TIFF*);

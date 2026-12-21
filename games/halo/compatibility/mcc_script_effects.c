@@ -26,17 +26,17 @@ static struct {
     {"cheat_deathless_player", &cheat.deathless_player}
 };
 static boolean mcc_effects_owned;
-static unsigned long mcc_effects_original, mcc_effects_remote;
+static uint32_t mcc_effects_original, mcc_effects_remote;
 
-static unsigned long mcc_effects_native(void)
+static uint32_t mcc_effects_native(void)
 {
-    unsigned long flags=0;
+    uint32_t flags=0;
     short i;
     for (i=0;i<MCC_EFFECT_COUNT;i++) if (*mcc_effects[i].value) flags|=1u<<i;
     return flags;
 }
 
-static void mcc_effects_set_native(unsigned long flags)
+static void mcc_effects_set_native(uint32_t flags)
 {
     short i;
     for (i=0;i<MCC_EFFECT_COUNT;i++) *mcc_effects[i].value=(flags&(1u<<i))!=0;
@@ -58,13 +58,13 @@ void mcc_script_effects_dispose(void)
     mcc_effects_remote=0;
 }
 
-unsigned long mcc_script_effects_snapshot(void)
+uint32_t mcc_script_effects_snapshot(void)
 {
     if (!mcc_effects_owned || !mcc_cache_tags_loaded()) return 0;
     return game_connection()==_game_connection_network_client ? mcc_effects_remote : mcc_effects_native();
 }
 
-void mcc_script_effects_restore(unsigned long flags)
+void mcc_script_effects_restore(uint32_t flags)
 {
     if (!mcc_effects_owned || !mcc_cache_tags_loaded() || (flags&~MCC_EFFECT_MASK)) return;
     mcc_effects_remote=flags;
@@ -93,13 +93,13 @@ boolean mcc_script_effects_preserve_body(void)
     return mcc_cache_tags_loaded();
 }
 
-boolean mcc_script_effects_bump(long source, long target)
+boolean mcc_script_effects_bump(int32_t source, int32_t target)
 {
     struct biped_datum *from, *to;
     struct player_datum *player;
-    void network_player_detach_unit(long index);
-    void network_player_attach_unit(long index,long unit);
-    long owner;
+    void network_player_detach_unit(int32_t index);
+    void network_player_attach_unit(int32_t index,int32_t unit);
+    int32_t owner;
     if (!mcc_cache_tags_loaded()) return FALSE;
     /* Consume the MCC branch even on clients: they must never use the local
      * possession helper, including with a modified native cheat flag. */

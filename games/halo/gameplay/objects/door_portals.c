@@ -134,11 +134,11 @@ normal with the portal's) covers nothing */
 struct door_portals_cluster_portal
 {
 	short cluster_indices[2];
-	long plane_index;
+	int32_t plane_index;
 	real_point3d centroid;
 	real bounding_radius;
-	unsigned long flags;
-	long unused[6];
+	uint32_t flags;
+	int32_t unused[6];
 	struct tag_block vertices;
 };
 
@@ -155,16 +155,16 @@ typedef char verify_door_portals_cluster_size[sizeof(struct door_portals_cluster
 end of its travel whether it was paired there and the portals it covers */
 struct door_portals_door
 {
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	real_point3d position;
 	void const *structure;
 	/* the frame it was last seen in */
-	unsigned long frame;
+	uint32_t frame;
 	boolean paired[2];
 	/* the end it rests at (NONE: moving) and the game tick it came to rest */
 	short rest_end;
-	long rest_since;
+	int32_t rest_since;
 	short portal_count[2];
 	short portals[2][DOOR_PORTALS_PER_DOOR];
 };
@@ -173,16 +173,16 @@ static struct
 {
 	struct door_portals_door doors[DOOR_PORTALS_MAXIMUM_DOORS];
 	short door_count;
-	unsigned long frame;
+	uint32_t frame;
 	/* the portals shut this frame */
-	unsigned long shut[DOOR_PORTALS_MAXIMUM_PORTALS / 32];
+	uint32_t shut[DOOR_PORTALS_MAXIMUM_PORTALS / 32];
 	short shut_count;
 	/* for each rasterizer light this frame, its row of blocked (plus one;
 	0: none), and in each row the clusters the light reaches only through a
 	shut portal */
 	unsigned char light_rows[MAXIMUM_LIGHTS_PER_WINDOW];
 	short blocked_count;
-	unsigned long blocked[DOOR_PORTALS_BLOCKED_LIGHTS][DOOR_PORTALS_CLUSTER_WORDS];
+	uint32_t blocked[DOOR_PORTALS_BLOCKED_LIGHTS][DOOR_PORTALS_CLUSTER_WORDS];
 	/* a door's polygons, while it is paired */
 	real_point3d points[DOOR_PORTALS_MAXIMUM_POINTS];
 	short point_counts[DOOR_PORTALS_MAXIMUM_POLYGONS];
@@ -332,11 +332,11 @@ static real door_portals_coverage(
 /* a door's collision polygons where its nodes are now, into door_portals'
 points; how many */
 static short door_portals_polygons(
-	long object_index)
+	int32_t object_index)
 {
 	struct collision_model_instance instance;
 	short polygon_count = 0;
-	long point_count = 0;
+	int32_t point_count = 0;
 	short node_index;
 
 	if (!collision_model_instance_new(&instance, object_index))
@@ -346,7 +346,7 @@ static short door_portals_polygons(
 		struct collision_node const *node =
 			TAG_BLOCK_GET_ELEMENT(&instance.model->nodes, node_index, struct collision_node);
 		struct collision_bsp const *bsp;
-		long surface_index;
+		int32_t surface_index;
 		short permutation;
 
 		if (node->region_index < 0 || node->region_index >= MAXIMUM_REGIONS_PER_OBJECT || node->bsps.count <= 0)
@@ -382,7 +382,7 @@ static short door_portals_polygons(
 
 /* the portals a door covers, resting at an end of its travel */
 static void door_portals_pair(
-	long object_index,
+	int32_t object_index,
 	struct door_portals_door *door,
 	short end)
 {
@@ -390,7 +390,7 @@ static void door_portals_pair(
 	struct bsp3d *bsp = global_bsp3d_get();
 	struct object_datum *object = object_get(object_index);
 	short polygon_count = door_portals_polygons(object_index);
-	long portal_index;
+	int32_t portal_index;
 
 	door->portal_count[end] = 0;
 	if (!polygon_count || !structure || !bsp)
@@ -414,7 +414,7 @@ static void door_portals_pair(
 			polygon_count);
 		if (coverage > 0.0f && config_boolean("debug.door_portals_log"))
 		{
-			platform_log("door portals: %s at (%.2f %.2f %.2f), position %d: portal %ld (clusters %d %d) %.0f%% covered",
+			platform_log("door portals: %s at (%.2f %.2f %.2f), position %d: portal %d (clusters %d %d) %.0f%% covered",
 				tag_get_name(object->definition_index), object->object.position.x, object->object.position.y,
 				object->object.position.z, end, portal_index, portal->cluster_indices[0], portal->cluster_indices[1],
 				coverage * 100.0f);
@@ -427,7 +427,7 @@ static void door_portals_pair(
 /* the door entry of an object: its own, or a new one (one not seen for a
 frame, or one past the doors kept), or NULL when none is free */
 static struct door_portals_door *door_portals_door_get(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 	short free_index = NONE;
@@ -470,8 +470,8 @@ void door_portals_update(
 	struct machine_datum *machine;
 #ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
 	/* (read again only when the settings change: halo_port_features.h) */
-	extern unsigned long config_changes(void);
-	static unsigned long doors_block_light_read_at = (unsigned long)-1;
+	extern uint32_t config_changes(void);
+	static uint32_t doors_block_light_read_at = (uint32_t)-1;
 	static boolean doors_block_light;
 
 	if (doors_block_light_read_at != config_changes())
@@ -579,14 +579,14 @@ static void door_portals_flood(
 	real_point3d const *position,
 	real radius,
 	boolean shut,
-	unsigned long *reached,
+	uint32_t *reached,
 	boolean *met_shut)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	short stack[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 	short next[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 	short depth = 0;
-	long cluster_count = structure ? MIN(structure->clusters.count, MAXIMUM_CLUSTERS_PER_STRUCTURE) : 0;
+	int32_t cluster_count = structure ? MIN(structure->clusters.count, MAXIMUM_CLUSTERS_PER_STRUCTURE) : 0;
 
 	if (met_shut)
 		*met_shut = FALSE;
@@ -631,13 +631,13 @@ static void door_portals_flood(
 }
 
 void door_portals_light(
-	long rasterizer_light_index,
+	int32_t rasterizer_light_index,
 	short cluster_index,
 	real_point3d const *center,
 	real radius)
 {
-	unsigned long closed[DOOR_PORTALS_CLUSTER_WORDS];
-	unsigned long *open;
+	uint32_t closed[DOOR_PORTALS_CLUSTER_WORDS];
+	uint32_t *open;
 	boolean met_shut, any = FALSE;
 	short index;
 
@@ -666,7 +666,7 @@ void door_portals_light(
 }
 
 boolean door_portals_light_blocked(
-	long rasterizer_light_index,
+	int32_t rasterizer_light_index,
 	short cluster_index)
 {
 	short row;
@@ -681,7 +681,7 @@ boolean door_portals_light_blocked(
 }
 
 short door_portals_light_filter(
-	long rasterizer_light_index,
+	int32_t rasterizer_light_index,
 	short count,
 	short *clusters)
 {

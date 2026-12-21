@@ -194,7 +194,7 @@ static int mcc_hud_default(struct mcc_runtime *r,struct hud_globals_definition *
         error(_error_silent,"mcc hud: omitted unarmed HUD represented by an empty definition");
     }
     globals->defaults.default_weapon_hud.group_tag='wphi';
-    globals->defaults.default_weapon_hud.index=(long)*empty;
+    globals->defaults.default_weapon_hud.index=(int32_t)*empty;
     return 1;
 }
 

@@ -122,7 +122,7 @@ struct pp_parameter
 	real update_time;
 	/* an overridden one's start and target (as the type's words) and how
 	far between them it is */
-	unsigned long start[4], target[4];
+	uint32_t start[4], target[4];
 	struct pp_linear interpolation;
 };
 
@@ -130,11 +130,11 @@ struct pp_parameter
 whose effect it draws with) */
 struct pp_shader
 {
-	long tag_index;
+	int32_t tag_index;
 	struct opensauce_shader_postprocess_generic const *tag;
 	struct opensauce_shader_postprocess_generic const *root;
 	struct opensauce_postprocess_technique const *technique;
-	long effect;
+	int32_t effect;
 	boolean loaded, valid;
 };
 
@@ -180,7 +180,7 @@ struct pp_bloom_values
 /* ---------- globals */
 
 int config_opensauce_effects(void);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 static struct
 {
@@ -206,18 +206,18 @@ static struct
 	/* pp_unload: nothing drawn until pp_load */
 	boolean unloaded;
 	/* the frame's */
-	unsigned long last_milliseconds;
+	uint32_t last_milliseconds;
 	boolean timing;
 	real elapsed;
 	struct opensauce_pp_frame frame;
 	boolean frame_valid;
 	float last_clip_from_world[4][4];
 	boolean last_clip_valid;
-	long frame_serial;
+	int32_t frame_serial;
 	/* the motion blur's vignette (c_shader_instance_motionblur's): toward 1
 	while the player has control on foot, else 0, over a quarter second */
 	real motion_blur_vignette;
-	unsigned long motion_blur_milliseconds;
+	uint32_t motion_blur_milliseconds;
 	boolean motion_blur_timing;
 	/* the objects' depth kept this frame (opensauce_postprocess_objects_drawn):
 	without it the blur isn't drawn, as it would smear the weapon */
@@ -237,24 +237,24 @@ static void pp_log(char const *format, ...)
 	error(_error_silent, "OpenSauce post-processing: %s", text);
 }
 
-static void *pp_tag_root(struct tag_block const *block_owner_unused, unsigned long address)
+static void *pp_tag_root(struct tag_block const *block_owner_unused, uint32_t address)
 {
 	(void)block_owner_unused;
 	return address ? xbox_pointer(address) : NULL;
 }
 
-static void *pp_block_element(struct tag_block const *block, long index, unsigned long size)
+static void *pp_block_element(struct tag_block const *block, int32_t index, uint32_t size)
 {
 	if (index < 0 || index >= block->count || !block->address)
 		return NULL;
-	return (byte *)xbox_pointer((unsigned long)block->address) + index * size;
+	return (byte *)xbox_pointer((uint32_t)block->address) + index * size;
 }
 
 /* a tag's root by its handle, if it is one of group */
-static void *pp_tag_get(void *tag_instances, long tag_count, long tag_index, unsigned long group_tag)
+static void *pp_tag_get(void *tag_instances, int32_t tag_count, int32_t tag_index, uint32_t group_tag)
 {
 	byte const *instance;
-	unsigned long instance_group, instance_index, address;
+	uint32_t instance_group, instance_index, address;
 
 	if (tag_index == NONE || (tag_index & 0xFFFF) >= tag_count)
 		return NULL;
@@ -262,14 +262,14 @@ static void *pp_tag_get(void *tag_instances, long tag_count, long tag_index, uns
 	memcpy(&instance_group, instance, sizeof(instance_group));
 	memcpy(&instance_index, instance + 0x0C, sizeof(instance_index));
 	memcpy(&address, instance + 0x14, sizeof(address));
-	if (instance_group != group_tag || (long)instance_index != tag_index)
+	if (instance_group != group_tag || (int32_t)instance_index != tag_index)
 		return NULL;
 	return pp_tag_root(NULL, address);
 }
 
-static char const *pp_tag_name(void *tag_instances, long tag_count, long tag_index)
+static char const *pp_tag_name(void *tag_instances, int32_t tag_count, int32_t tag_index)
 {
-	unsigned long name;
+	uint32_t name;
 
 	if (tag_index == NONE || (tag_index & 0xFFFF) >= tag_count)
 		return "";
@@ -312,13 +312,13 @@ static short pp_parameter_words(struct opensauce_postprocess_parameter const *ta
 
 /* a parameter's lower and upper bounds as words (s_shader_postprocess_
 value_union; a boolean's are its enabled and the opposite) */
-static void pp_parameter_bounds(struct opensauce_postprocess_parameter const *tag, unsigned long lower[4],
-	unsigned long upper[4])
+static void pp_parameter_bounds(struct opensauce_postprocess_parameter const *tag, uint32_t lower[4],
+	uint32_t upper[4])
 {
 	byte const *value = tag->value;
 
-	memset(lower, 0, sizeof(unsigned long) * 4);
-	memset(upper, 0, sizeof(unsigned long) * 4);
+	memset(lower, 0, sizeof(uint32_t) * 4);
+	memset(upper, 0, sizeof(uint32_t) * 4);
 	switch (tag->value_type)
 	{
 	case _opensauce_pp_value_boolean:
@@ -337,7 +337,7 @@ static void pp_parameter_bounds(struct opensauce_postprocess_parameter const *ta
 	}
 }
 
-static real pp_word_real(unsigned long word)
+static real pp_word_real(uint32_t word)
 {
 	real value;
 
@@ -345,9 +345,9 @@ static real pp_word_real(unsigned long word)
 	return value;
 }
 
-static unsigned long pp_real_word(real value)
+static uint32_t pp_real_word(real value)
 {
-	unsigned long word;
+	uint32_t word;
 
 	memcpy(&word, &value, sizeof(word));
 	return word;
@@ -356,8 +356,8 @@ static unsigned long pp_real_word(real value)
 /* lower to upper by interpolation (each component's), into out: a
 boolean's lower past halfway (Interpolation.hpp's rule), an integer
 truncated */
-static void pp_values_between(short type, short words, unsigned long const lower[4], unsigned long const upper[4],
-	real const interpolation[4], unsigned long out[4])
+static void pp_values_between(short type, short words, uint32_t const lower[4], uint32_t const upper[4],
+	real const interpolation[4], uint32_t out[4])
 {
 	short index;
 
@@ -369,8 +369,8 @@ static void pp_values_between(short type, short words, unsigned long const lower
 			out[index] = interpolation[index] > 0.5f ? lower[index] : upper[index];
 			break;
 		case _opensauce_pp_value_integer:
-			out[index] = (unsigned long)(long)((real)((long)upper[index] - (long)lower[index]) * interpolation[index] +
-				(real)(long)lower[index]);
+			out[index] = (uint32_t)(int32_t)((real)((int32_t)upper[index] - (int32_t)lower[index]) * interpolation[index] +
+				(real)(int32_t)lower[index]);
 			break;
 		default:
 			out[index] = pp_real_word((pp_word_real(upper[index]) - pp_word_real(lower[index])) * interpolation[index] +
@@ -397,7 +397,7 @@ target its default (the upper bound; a boolean's enabled), reached
 linearly */
 static void pp_parameter_override(struct pp_parameter *parameter)
 {
-	unsigned long lower[4], upper[4];
+	uint32_t lower[4], upper[4];
 	struct opensauce_postprocess_parameter const *tag = parameter->tag;
 
 	if (parameter->overridden || tag->value_type == _opensauce_pp_value_texture ||
@@ -461,13 +461,13 @@ static void pp_parameter_update(struct pp_parameter *parameter, real delta)
 }
 
 /* a parameter's value now, as its type's words */
-static void pp_parameter_value(struct pp_parameter const *parameter, unsigned long out[4])
+static void pp_parameter_value(struct pp_parameter const *parameter, uint32_t out[4])
 {
 	struct opensauce_postprocess_parameter const *tag = parameter->tag;
-	unsigned long lower[4], upper[4];
+	uint32_t lower[4], upper[4];
 	short words = pp_parameter_words(tag);
 
-	memset(out, 0, sizeof(unsigned long) * 4);
+	memset(out, 0, sizeof(uint32_t) * 4);
 	if (parameter->overridden)
 	{
 		real interpolation[4];
@@ -482,14 +482,14 @@ static void pp_parameter_value(struct pp_parameter const *parameter, unsigned lo
 	if (parameter->process == _pp_parameter_animated)
 		pp_values_between(tag->value_type, words, lower, upper, parameter->animation, out);
 	else
-		memcpy(out, upper, sizeof(unsigned long) * 4);
+		memcpy(out, upper, sizeof(uint32_t) * 4);
 }
 
 /* a parameter given to its shader's effect */
-static void pp_parameter_apply(struct pp_parameter const *parameter, long effect)
+static void pp_parameter_apply(struct pp_parameter const *parameter, int32_t effect)
 {
 	struct opensauce_postprocess_parameter const *tag = parameter->tag;
-	unsigned long value[4];
+	uint32_t value[4];
 
 	if (parameter->process == _pp_parameter_texture)
 	{
@@ -507,7 +507,7 @@ static void pp_parameter_apply(struct pp_parameter const *parameter, long effect
 	if (tag->value_type == _opensauce_pp_value_argb_color)
 	{
 		/* (ARGB in the tag, as Direct3D's color: red, green, blue, alpha) */
-		unsigned long rgba[4];
+		uint32_t rgba[4];
 
 		rgba[0] = value[1];
 		rgba[1] = value[2];
@@ -533,7 +533,7 @@ static struct pp_parameter *pp_instance_parameter(struct pp_shader_instance *ins
 }
 
 /* the collection's shader with a tag handle */
-static short pp_shader_find(long tag_index)
+static short pp_shader_find(int32_t tag_index)
 {
 	short index;
 
@@ -554,7 +554,7 @@ static struct opensauce_postprocess_technique const *pp_technique_choose(
 
 	for (bit = _pp_technique_sm_3_0_bit; bit >= _pp_technique_sm_1_0_bit; bit--)
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < root->techniques.count; index++)
 		{
@@ -598,15 +598,15 @@ static void pp_prepare(void)
 		if (other == index && shader->root->shader_code_binary.size > 0)
 		{
 			shader->effect = halo_opensauce_pp_effect_load(
-				xbox_pointer((unsigned long)shader->root->shader_code_binary.address),
-				(unsigned long)shader->root->shader_code_binary.size, "", shader->technique->name);
+				xbox_pointer((uint32_t)shader->root->shader_code_binary.address),
+				(uint32_t)shader->root->shader_code_binary.size, "", shader->technique->name);
 		}
 		shader->loaded = TRUE;
 		shader->valid = shader->effect != NONE;
 		/* (every parameter its tag sets the effect must have) */
 		if (shader->valid && shader->tag)
 		{
-			long parameter_index;
+			int32_t parameter_index;
 
 			for (parameter_index = 0; parameter_index < shader->tag->parameters.count; parameter_index++)
 			{
@@ -672,7 +672,7 @@ static void pp_prepare(void)
 /* whether the local player is in a vehicle */
 static boolean pp_player_in_vehicle(void)
 {
-	long player_index = player_data ? local_player_get_player_index(0) : NONE;
+	int32_t player_index = player_data ? local_player_get_player_index(0) : NONE;
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 
@@ -684,9 +684,9 @@ UpdateShaderInstance): toward 1 while the local player has control (a unit,
 no cinematic) and is on foot, else toward 0, a quarter second either way */
 static real pp_motion_blur_vignette(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	real delta = pp.motion_blur_timing ? (real)(now - pp.motion_blur_milliseconds) / 1000.0f : 0.0f;
-	long player_index = player_data ? local_player_get_player_index(0) : NONE;
+	int32_t player_index = player_data ? local_player_get_player_index(0) : NONE;
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	boolean control = player && player->unit_index != NONE && !cinematic_in_progress() && !pp_player_in_vehicle();
 	real target = control ? 1.0f : 0.0f;
@@ -730,7 +730,7 @@ static boolean pp_instance_active(struct pp_instance const *instance)
 {
 	struct opensauce_postprocess_effect_instance const *tag = instance->tag;
 	boolean active = instance->active;
-	long index;
+	int32_t index;
 
 	if (!instance->active)
 		return FALSE;
@@ -757,7 +757,7 @@ static boolean pp_instance_active(struct pp_instance const *instance)
 
 static boolean pp_instance_initially_active(struct opensauce_postprocess_effect_instance const *tag)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < tag->activation_controls.count; index++)
 	{
@@ -773,7 +773,7 @@ static boolean pp_instance_initially_active(struct opensauce_postprocess_effect_
 /* the frame's time and every value's update (c_system_internal::Update) */
 static void pp_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	real delta = pp.timing ? (real)(now - pp.last_milliseconds) / 1000.0f : 0.0f;
 	short index;
 
@@ -831,7 +831,7 @@ static boolean pp_instance_draw(struct pp_instance const *instance)
 		struct opensauce_pp_pass passes[MAXIMUM_PP_PASSES];
 		short tessellation[2];
 		short pass_count = 0, parameter_index;
-		long pass_index;
+		int32_t pass_index;
 
 		if (!shader_instance->active)
 			continue;
@@ -930,9 +930,9 @@ int opensauce_postprocess_drawn(void)
 		halo_opensauce_pp_available();
 }
 
-void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
+void opensauce_postprocess_tags_loaded(void *tag_instances, int32_t tag_count)
 {
-	long tag_index;
+	int32_t tag_index;
 	struct opensauce_shader_postprocess_globals const *globals = NULL;
 
 	opensauce_postprocess_map_unloaded();
@@ -942,14 +942,14 @@ void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 	for (tag_index = 0; tag_index < tag_count; tag_index++)
 	{
 		byte const *instance = (byte const *)tag_instances + tag_index * TAG_INSTANCE_SIZE;
-		unsigned long group, handle;
+		uint32_t group, handle;
 
 		memcpy(&group, instance, sizeof(group));
 		memcpy(&handle, instance + 0x0C, sizeof(handle));
 		if (group == 'efpc' && !pp.collection)
-			pp.collection = pp_tag_get(tag_instances, tag_count, (long)handle, 'efpc');
+			pp.collection = pp_tag_get(tag_instances, tag_count, (int32_t)handle, 'efpc');
 		else if (group == 'sppg' && !globals)
-			globals = pp_tag_get(tag_instances, tag_count, (long)handle, 'sppg');
+			globals = pp_tag_get(tag_instances, tag_count, (int32_t)handle, 'sppg');
 	}
 	if (globals && globals->bloom_globals.count > 0)
 	{
@@ -975,7 +975,7 @@ void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 	if (pp.collection)
 	{
 		struct opensauce_effect_postprocess_collection const *collection = pp.collection;
-		long index;
+		int32_t index;
 
 		pp.has_collection = TRUE;
 		/* the shaders, each with the root of its bases */
@@ -1007,7 +1007,7 @@ void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 			struct opensauce_postprocess_collection_effect const *collection_effect =
 				pp_block_element(&collection->effects, index, sizeof(*collection_effect));
 			struct pp_effect *effect = &pp.effects[pp.effect_count++];
-			long shader_index, variable_index;
+			int32_t shader_index, variable_index;
 
 			memset(effect, 0, sizeof(*effect));
 			effect->collection_effect = collection_effect;
@@ -1024,7 +1024,7 @@ void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 					pp_block_element(&effect->tag->shaders, shader_reference_index->shader, sizeof(*shader_reference)) :
 					NULL;
 				struct pp_shader_instance *instance = &effect->instances[effect->instance_count++];
-				long parameter_index;
+				int32_t parameter_index;
 
 				memset(instance, 0, sizeof(*instance));
 				instance->active = TRUE;
@@ -1051,7 +1051,7 @@ void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 			{
 				struct opensauce_postprocess_script_variable const *variable =
 					pp_block_element(&collection_effect->script_variables, variable_index, sizeof(*variable));
-				long exposed_index;
+				int32_t exposed_index;
 
 				effect->script_variable_count = (short)(variable_index + 1);
 				if (!variable)
@@ -1285,11 +1285,11 @@ float opensauce_postprocess_instance_current_fade(short instance)
 /* a script variable set (c_effect_internal::SetScriptedVariable): its
 parameter from where it is now to the value, over the time. The effect's
 index is checked against the instances' count, as OpenSauce checks it */
-static void pp_variable_set(short effect, short variable, unsigned long const value[4], float time)
+static void pp_variable_set(short effect, short variable, uint32_t const value[4], float time)
 {
 	struct pp_parameter *parameter;
 	real interpolation[4];
-	unsigned long current[4];
+	uint32_t current[4];
 	short index;
 
 	if (effect < 0 || effect >= pp.instance_count || effect >= pp.effect_count)
@@ -1307,11 +1307,11 @@ static void pp_variable_set(short effect, short variable, unsigned long const va
 	pp_linear_begin(&parameter->interpolation, time);
 }
 
-void opensauce_postprocess_set_variable_integer(short effect, short variable, long value, float time)
+void opensauce_postprocess_set_variable_integer(short effect, short variable, int32_t value, float time)
 {
-	unsigned long words[4] = { 0, 0, 0, 0 };
+	uint32_t words[4] = { 0, 0, 0, 0 };
 
-	words[0] = (unsigned long)value;
+	words[0] = (uint32_t)value;
 	if (effect >= 0 && effect < pp.effect_count && variable >= 0 && variable < pp.effects[effect].script_variable_count &&
 		pp.effects[effect].script_variables[variable] &&
 		pp.effects[effect].script_variables[variable]->tag->value_type != _opensauce_pp_value_integer)
@@ -1323,7 +1323,7 @@ void opensauce_postprocess_set_variable_integer(short effect, short variable, lo
 
 void opensauce_postprocess_set_variable_real(short effect, short variable, float const values[4], float time)
 {
-	unsigned long words[4];
+	uint32_t words[4];
 	short index;
 
 	if (effect >= 0 && effect < pp.effect_count && variable >= 0 && variable < pp.effects[effect].script_variable_count &&
@@ -1430,7 +1430,7 @@ static boolean pp_effect_index_valid(short effect)
 short opensauce_postprocess_variable_index(short effect, char const *name)
 {
 	struct opensauce_postprocess_collection_effect const *collection_effect;
-	long index;
+	int32_t index;
 
 	if (!pp_effect_index_valid(effect) || !(collection_effect = pp.effects[effect].collection_effect))
 		return NONE;
@@ -1464,7 +1464,7 @@ int opensauce_postprocess_effect_valid(short effect)
 
 void opensauce_postprocess_set_variable_boolean(short effect, short variable, int value, float time)
 {
-	unsigned long words[4] = { 0, 0, 0, 0 };
+	uint32_t words[4] = { 0, 0, 0, 0 };
 
 	words[0] = value ? 1 : 0;
 	if (effect >= 0 && effect < pp.effect_count && variable >= 0 && variable < pp.effects[effect].script_variable_count &&

@@ -272,7 +272,7 @@ struct distributed_coop_presentation
 	/* ticks since the fade began, capped at SHORT_MAX */
 	short fade_elapsed;
 	/* the host's game time when the fade began; a new value means a new fade */
-	long fade_start_time;
+	int32_t fade_start_time;
 	real_point3d camera_position;
 	struct distributed_vector camera_forward;
 	struct distributed_vector camera_up;
@@ -281,11 +281,11 @@ struct distributed_coop_presentation
 	byte skip_votes;
 	byte skip_voters;
 	/* the scripts' HUD settings (hud_unit.c, hud_weapon.c) */
-	long unit_hud_flags;
-	long weapon_hud_flags;
+	int32_t unit_hud_flags;
+	int32_t weapon_hud_flags;
 	/* the script timer (hud_messaging.c); the clocks agree, so its
 	reference time means the same on every machine */
-	long timer_reference_time;
+	int32_t timer_reference_time;
 	short timer_ticks;
 	short timer_flash_cutoff;
 	short timer_x;
@@ -299,7 +299,7 @@ struct distributed_coop_presentation
 	/* the object the camera films (camera_object_get) and the camera's
 	offset from it: a client puts its camera by its own copy, which its
 	timing may have a tick from the host's */
-	long camera_object_index;
+	int32_t camera_object_index;
 	real_vector3d camera_object_offset;
 	/* whether the scripts' screen shake is running on the host. A client
 	whose shake outlives it (the stop was skipped with a cutscene, or lost)
@@ -317,8 +317,8 @@ struct distributed_coop_presentation
 	real players_maximum_shield_vitality;
 	/* which teams are allies and friends (game_allegiance.c): the scripts
 	make them, so a client's would leave the marines its enemies */
-	unsigned long ally_teams[GAME_ALLEGIANCE_BITVECTOR_LONGS];
-	unsigned long friendly_teams[GAME_ALLEGIANCE_BITVECTOR_LONGS];
+	uint32_t ally_teams[GAME_ALLEGIANCE_BITVECTOR_LONGS];
+	uint32_t friendly_teams[GAME_ALLEGIANCE_BITVECTOR_LONGS];
 };
 
 struct distributed_coop_presentation_message
@@ -349,10 +349,10 @@ struct distributed_coop_event
 	short name_index;
 	byte interpolate;
 	byte pad;
-	long object_index;
-	long target;
-	long tag_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t target;
+	int32_t tag_index;
+	int32_t definition_index;
 	real reals[3];
 };
 
@@ -369,8 +369,8 @@ struct distributed_coop_device_group
 {
 	short group_index;
 	short name_index;
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	byte role;
 	byte flags;
 	/* counts the host's immediate sets (wraps at 256) */
@@ -409,8 +409,8 @@ struct distributed_coop_object_transform
 {
 	short name_index;
 	short pad;
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	real_point3d position;
 	struct distributed_vector forward;
 	struct distributed_vector up;
@@ -432,8 +432,8 @@ struct distributed_coop_object_look
 {
 	short name_index;
 	short pad;
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	byte region_permutations[MAXIMUM_REGIONS_PER_OBJECT];
 	real scale;
 };
@@ -473,17 +473,17 @@ static struct
 	boolean watching_host_valid;
 	real_point3d watching_host_position;
 	real_vector3d watching_host_forward;
-	long heard_time;
-	long fade_start_time;
+	int32_t heard_time;
+	int32_t fade_start_time;
 	/* the host's presentations as they arrived, by the host's tick; the
 	newest tick heard and the tick last played (nothing is played until
 	one has been heard) */
 	struct distributed_coop_presentation buffered[PRESENTATION_BUFFER_COUNT];
-	long buffered_times[PRESENTATION_BUFFER_COUNT];
+	int32_t buffered_times[PRESENTATION_BUFFER_COUNT];
 	boolean heard_any;
 	boolean playing;
-	long newest_time;
-	long played_time;
+	int32_t newest_time;
+	int32_t played_time;
 } coop_presentation;
 
 /* host: events still to be sent; client: the last one applied */
@@ -542,7 +542,7 @@ since would lack is sent again (refresh), and on the join every device that
 has moved since the map loaded too (joined). */
 static struct
 {
-	long machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short machine_count;
 	boolean joined;
 	boolean refresh;
@@ -564,7 +564,7 @@ enum
 
 static struct
 {
-	long definition_indices[CLIENT_SCRIPT_SOUND_COUNT];
+	int32_t definition_indices[CLIENT_SCRIPT_SOUND_COUNT];
 	short next;
 } client_script_sounds;
 
@@ -580,10 +580,10 @@ static struct
 	boolean offered;
 	short votes;
 	short voters;
-	long client_heard_times[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
-	long client_vote_times[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t client_heard_times[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t client_vote_times[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	/* host: no voting before this game time (set after a skip) */
-	long cooldown_until;
+	int32_t cooldown_until;
 	/* host: the vote passed and main_skip_cinematic was called once */
 	boolean requested;
 	/* host: the save the script makes as the cutscene becomes skippable is
@@ -595,7 +595,7 @@ static struct
 
 static void client_play_presentation(void);
 /* unit_scripting_commands.c */
-void unit_scripting_set_current_vitality_of(long unit_index, real body_vitality, real shield_vitality); HALO2(static boolean h2_versus_glass_host(void); static boolean h2_versus_glass_client(void); static void h2_versus_glass_tick(void); static void h2_versus_glass_refresh_mark(short index); boolean h2_glass_net_set_broken(short index); static boolean h2_versus_devices_host(void); static boolean h2_versus_devices_client(void); static short h2_device_refreshes = DEVICE_GROUP_REFRESHES_PER_TICK; /* port (Halo 2 mode: a versus game's glass, at the file's end - one line, so that the mode-off build's line numbers stay) */)
+void unit_scripting_set_current_vitality_of(int32_t unit_index, real body_vitality, real shield_vitality); HALO2(static boolean h2_versus_glass_host(void); static boolean h2_versus_glass_client(void); static void h2_versus_glass_tick(void); static void h2_versus_glass_refresh_mark(short index); boolean h2_glass_net_set_broken(short index); static boolean h2_versus_devices_host(void); static boolean h2_versus_devices_client(void); static short h2_device_refreshes = DEVICE_GROUP_REFRESHES_PER_TICK; /* port (Halo 2 mode: a versus game's glass, at the file's end - one line, so that the mode-off build's line numbers stay) */)
 
 /* ---------- private code */
 
@@ -633,7 +633,7 @@ whether to resend this tick (host_resend) */
 static void host_resend_update(
 	void)
 {
-	long machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short count = distributed_client_machines(machines, HALO_PORT_MAXIMUM_NETWORK_MACHINES);
 	short index, known;
 
@@ -653,9 +653,9 @@ static void host_resend_update(
 
 /* whether the object is a player's unit or carries one (scripts never delete those) */
 static boolean object_holds_player(
-	long object_index)
+	int32_t object_index)
 {
-	long child_index;
+	int32_t child_index;
 
 	if (player_index_from_unit_index(object_index) != NONE)
 		return TRUE;
@@ -685,11 +685,11 @@ static short object_name_type(
 types in type_mask, and returns its index (or NONE). An unnamed object sits
 at the same object index on every machine; if its salt differs here,
 matching the absolute index is enough, as long as the tag matches too. */
-static long object_find(
+static int32_t object_find(
 	short name_index,
-	long object_index,
-	long definition_index,
-	unsigned long type_mask)
+	int32_t object_index,
+	int32_t definition_index,
+	uint32_t type_mask)
 {
 	struct object_datum *object;
 
@@ -856,7 +856,7 @@ static short device_group_find(
 	struct distributed_coop_device_group const *entry)
 {
 	struct device_datum *device;
-	long device_index;
+	int32_t device_index;
 	real value;
 	word flags;
 	boolean runtime;
@@ -974,8 +974,8 @@ struct distributed_coop_device_state
 	short name_index;
 	byte moving;
 	byte pad;
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	real position;
 	real power;
 };
@@ -997,7 +997,7 @@ travel, 0 to 1) */
 index, and whether they have changed since the map placed it */
 static struct
 {
-	long object_index;
+	int32_t object_index;
 	boolean moved;
 	real position;
 	real power;
@@ -1064,7 +1064,7 @@ static void host_send_device_states(
 index, and whether it has moved since the map placed it */
 static struct
 {
-	long object_index;
+	int32_t object_index;
 	boolean moved;
 	real_point3d position;
 	real_vector3d forward;
@@ -1128,7 +1128,7 @@ static void host_send_object_transforms(
 whether that has changed since it was made */
 static struct
 {
-	long object_index;
+	int32_t object_index;
 	boolean changed;
 	byte region_permutations[MAXIMUM_REGIONS_PER_OBJECT];
 	real scale;
@@ -1163,15 +1163,15 @@ static boolean host_tables_take(
 	if (!host_devices_table)
 	{
 		if (!host_tables.told)
-			error(_error_silent, "co-op: no room for the host's device groups (%lu KB): devices not sent",
-				(unsigned long)sizeof(*host_devices_table) / 1024);
+			error(_error_silent, "co-op: no room for the host's device groups (%u KB): devices not sent",
+				(uint32_t)sizeof(*host_devices_table) / 1024);
 		host_tables.told = TRUE;
 		return FALSE;
 	}
 	csmemset(host_devices_table, 0, sizeof(*host_devices_table));
 	host_tables.taken = TRUE;
-	error(_error_silent, "co-op: the host's device groups taken from the heap (%lu KB)",
-		(unsigned long)sizeof(*host_devices_table) / 1024);
+	error(_error_silent, "co-op: the host's device groups taken from the heap (%u KB)",
+		(uint32_t)sizeof(*host_devices_table) / 1024);
 	return TRUE;
 }
 
@@ -1182,7 +1182,7 @@ static void *host_object_table_grow(
 	void *table,
 	short old_capacity,
 	short capacity,
-	unsigned long entry_size)
+	uint32_t entry_size)
 {
 	byte *grown = system_malloc(capacity * entry_size);
 
@@ -1240,8 +1240,8 @@ static boolean host_objects_fit(
 	host_sent_looks = looks;
 	host_tables.object_capacity = capacity;
 	host_tables.object_peak = MAX(host_tables.object_peak, capacity);
-	error(_error_silent, "co-op: the host's object tables grown to %d objects (%lu KB)", (int)capacity,
-		(unsigned long)(capacity * (sizeof(*host_sent_devices) + sizeof(*host_sent_transforms) +
+	error(_error_silent, "co-op: the host's object tables grown to %d objects (%u KB)", (int)capacity,
+		(uint32_t)(capacity * (sizeof(*host_sent_devices) + sizeof(*host_sent_transforms) +
 			sizeof(*host_sent_looks))) / 1024);
 	return TRUE;
 }
@@ -1408,8 +1408,8 @@ enum
 
 static struct
 {
-	long parent_index;
-	long child_index;
+	int32_t parent_index;
+	int32_t child_index;
 	short parent_marker_index;
 	short child_marker_index;
 } host_attachments[MAXIMUM_ATTACHMENTS];
@@ -1431,8 +1431,8 @@ static struct
 	{
 		short kind;
 		short nav_index;
-		long target;
-		long marker;
+		int32_t target;
+		int32_t marker;
 		real vertical_offset;
 	} nav_points[MAXIMUM_NAV_POINTS];
 } host_hud_state;
@@ -1454,11 +1454,11 @@ enum
 
 static struct
 {
-	long definition_index;
-	long object_index;
+	int32_t definition_index;
+	int32_t object_index;
 	real scale;
-	long start_time;
-	long play_once_ticks;
+	int32_t start_time;
+	int32_t play_once_ticks;
 } host_looping_sounds[MAXIMUM_LOOPING_SOUNDS];
 static short host_looping_sound_count;
 
@@ -1470,7 +1470,7 @@ resends would start it again from the beginning, over and over. The host's
 stop forgets it, so the scripts can start it again. */
 static struct
 {
-	long definition_indices[MAXIMUM_LOOPING_SOUNDS];
+	int32_t definition_indices[MAXIMUM_LOOPING_SOUNDS];
 	short count;
 } client_looping_sounds;
 
@@ -1514,9 +1514,9 @@ it began, has no say until it shows it) */
 static void host_count_skip_votes(
 	void)
 {
-	long machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short machine_count = distributed_client_machines(machine_indices, HALO_PORT_MAXIMUM_NETWORK_MACHINES);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	boolean skippable = cinematic_in_progress() && cinematic_can_be_skipped();
 	boolean was_offered = skip_vote.offered;
 	short index;
@@ -1547,8 +1547,8 @@ static void host_count_skip_votes(
 	skip_vote.votes = skip_vote.voted ? 1 : 0;
 	for (index = 0; index < machine_count; index++)
 	{
-		long heard_time = skip_vote.client_heard_times[machine_indices[index]];
-		long vote_time = skip_vote.client_vote_times[machine_indices[index]];
+		int32_t heard_time = skip_vote.client_heard_times[machine_indices[index]];
+		int32_t vote_time = skip_vote.client_vote_times[machine_indices[index]];
 
 		if (heard_time == NONE || now - heard_time > SKIP_VOTE_HELD_TICKS)
 			continue;
@@ -1576,10 +1576,10 @@ camera films when the scripts don't name it */
 close to it (a camera riding along with a drop pod or a Pelican), else the
 one the scripts set it relative to; NONE for a camera on its own. The last
 one is kept while it stays close, so the camera doesn't jump between two. */
-static long camera_object_get(
+static int32_t camera_object_get(
 	struct observer_result const *camera)
 {
-	static long filmed = NONE;
+	static int32_t filmed = NONE;
 	real nearest = CAMERA_OBJECT_DISTANCE * CAMERA_OBJECT_DISTANCE;
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -1613,7 +1613,7 @@ static void host_presentation(
 	struct hud_timer_state timer;
 	real_rgb_color fade_color;
 	boolean fading_out;
-	long elapsed;
+	int32_t elapsed;
 
 	csmemset(presentation, 0, sizeof(*presentation));
 	SET_FLAG(presentation->flags, _presentation_cinematic_bit, cinematic_in_progress());
@@ -1875,7 +1875,7 @@ static void client_apply_unit_animation(
 static void client_apply_scenery_animation(
 	struct distributed_coop_event const *event)
 {
-	long scenery_index = object_find(event->name_index, event->object_index, event->definition_index,
+	int32_t scenery_index = object_find(event->name_index, event->object_index, event->definition_index,
 		_object_mask_scenery);
 	struct animation *animation = distributed_graph_animation(event->tag_index, event->value);
 
@@ -1886,7 +1886,7 @@ static void client_apply_scenery_animation(
 
 /* index of the looping sound in client_looping_sounds, or NONE */
 static short client_looping_sound_find(
-	long definition_index)
+	int32_t definition_index)
 {
 	short index;
 
@@ -1899,7 +1899,7 @@ static short client_looping_sound_find(
 }
 
 static void client_looping_sound_started(
-	long definition_index)
+	int32_t definition_index)
 {
 	struct looping_sound_definition *definition = looping_sound_definition_get(definition_index);
 
@@ -1913,7 +1913,7 @@ static void client_looping_sound_started(
 }
 
 static void client_looping_sound_forget(
-	long definition_index)
+	int32_t definition_index)
 {
 	short index = client_looping_sound_find(definition_index);
 
@@ -1924,7 +1924,7 @@ static void client_looping_sound_forget(
 static void client_apply_sound(
 	struct distributed_coop_event const *event)
 {
-	long object_index = event->object_index != NONE && network_objects_client_has(event->object_index) ?
+	int32_t object_index = event->object_index != NONE && network_objects_client_has(event->object_index) ?
 		event->object_index : NONE;
 	real scale = PIN(event->reals[0], 0.0f, 1.0f);
 
@@ -1964,7 +1964,7 @@ static void client_apply_sound(
 static void client_apply_effect(
 	struct distributed_coop_event const *event)
 {
-	long object_index;
+	int32_t object_index;
 	struct object_datum *object;
 	struct model *model;
 
@@ -1990,10 +1990,10 @@ static void client_apply_effect(
 /* the name of a marker of the object's model by its index there; "" (the
 object's origin) for NONE or one it lacks */
 static char const *object_marker_name(
-	long object_index,
+	int32_t object_index,
 	short marker_index)
 {
-	long model_index = object_definition_get(object_get(object_index)->definition_index)->object.model.index;
+	int32_t model_index = object_definition_get(object_get(object_index)->definition_index)->object.model.index;
 	struct model *model = model_index != NONE ? model_definition_get(model_index) : NULL;
 
 	if (!model || marker_index < 0 || marker_index >= model->markers.count)
@@ -2004,10 +2004,10 @@ static char const *object_marker_name(
 /* the index of a marker of the object's model by its name, NONE for "" or
 one it lacks */
 static short object_marker_index(
-	long object_index,
+	int32_t object_index,
 	char const *marker_name)
 {
-	long model_index = object_definition_get(object_get(object_index)->definition_index)->object.model.index;
+	int32_t model_index = object_definition_get(object_get(object_index)->definition_index)->object.model.index;
 
 	return model_index != NONE && marker_name && marker_name[0] ? model_find_marker(model_index, marker_name) : NONE;
 }
@@ -2019,10 +2019,10 @@ markers. */
 static void client_apply_attach(
 	struct distributed_coop_event const *event)
 {
-	long parent_index = object_find(event->name_index, event->object_index, event->definition_index, _object_mask_all);
-	long child_index = object_find((short)PIN(event->reals[0], -1.0f, 32767.0f), event->target, event->tag_index,
+	int32_t parent_index = object_find(event->name_index, event->object_index, event->definition_index, _object_mask_all);
+	int32_t child_index = object_find((short)PIN(event->reals[0], -1.0f, 32767.0f), event->target, event->tag_index,
 		_object_mask_all);
-	long ancestor_index;
+	int32_t ancestor_index;
 
 	if (parent_index == NONE || child_index == NONE || parent_index == child_index)
 		return;
@@ -2073,7 +2073,7 @@ static void client_stop_script_sounds(
 
 	for (index = 0; index < CLIENT_SCRIPT_SOUND_COUNT; index++)
 	{
-		long definition_index = client_script_sounds.definition_indices[index];
+		int32_t definition_index = client_script_sounds.definition_indices[index];
 
 		if (definition_index != NONE && distributed_tag_of_group(definition_index, SOUND_DEFINITION_TAG))
 			sound_stop_impulse(sound_definition_get(definition_index)->scripting_sound_index);
@@ -2176,7 +2176,7 @@ static short coop_player_count(
 }
 
 static boolean tag_name_has(
-	long definition_index,
+	int32_t definition_index,
 	char const *text)
 {
 	return definition_index != NONE && strstr(tag_get_name(definition_index), text) != NULL;
@@ -2309,8 +2309,8 @@ a ride: one Warthog for every four players, at most five. They go side by
 side, alternately left and right, each only where no wall stands between it
 and the first, and reach the clients as any vehicle does. */
 void network_coop_vehicle_dropped(
-	long vehicle_index,
-	long carrier_index)
+	int32_t vehicle_index,
+	int32_t carrier_index)
 {
 	struct object_datum const *vehicle = object_get(vehicle_index);
 	short wanted = (short)MIN((coop_player_count() + PLAYERS_PER_DROPPED_VEHICLE - 1) / PLAYERS_PER_DROPPED_VEHICLE,
@@ -2355,7 +2355,7 @@ every player should have, so in co-op a player's is set on every player's
 unit, and a maximum is kept for those spawned later and sent to the
 clients. FALSE if the unit isn't a co-op player's, for the caller to set. */
 boolean network_coop_set_players_vitality(
-	long unit_index,
+	int32_t unit_index,
 	boolean maximum,
 	real body,
 	real shield)
@@ -2401,7 +2401,7 @@ void network_coop_note_device_snap(
 
 /* index of the looping sound in host_looping_sounds, or NONE */
 static short host_looping_sound_find(
-	long definition_index)
+	int32_t definition_index)
 {
 	short index;
 
@@ -2415,7 +2415,7 @@ static short host_looping_sound_find(
 
 /* the longest a sound of a looping sound's track can play, in
 milliseconds (0 for none), capped */
-static long play_once_part_milliseconds(
+static int32_t play_once_part_milliseconds(
 	struct tag_reference const *reference)
 {
 	if (reference->index == NONE)
@@ -2428,11 +2428,11 @@ static long play_once_part_milliseconds(
 cutscene's music or dialogue) can take: of its tracks, which play together,
 the longest start, plus the longer loop, plus the longer stop. 0 for a
 sound that loops, or has no length */
-static long play_once_ticks(
-	long definition_index)
+static int32_t play_once_ticks(
+	int32_t definition_index)
 {
 	struct looping_sound_definition *definition = looping_sound_definition_get(definition_index);
-	long longest = 0;
+	int32_t longest = 0;
 	short track_index;
 
 	if (!TEST_FLAG(definition->flags, _looping_sound_fake_impulse_sound_bit))
@@ -2441,7 +2441,7 @@ static long play_once_ticks(
 	{
 		struct looping_sound_track *track =
 			TAG_BLOCK_GET_ELEMENT(&definition->tracks, track_index, struct looping_sound_track);
-		long length = play_once_part_milliseconds(&track->start_sound) +
+		int32_t length = play_once_part_milliseconds(&track->start_sound) +
 			MAX(play_once_part_milliseconds(&track->loop_sound), play_once_part_milliseconds(&track->alternate_loop_sound)) +
 			MAX(play_once_part_milliseconds(&track->stop_sound), play_once_part_milliseconds(&track->alternate_stop_sound));
 
@@ -2477,8 +2477,8 @@ static void host_send_looping_sounds(
 
 	while (index < host_looping_sound_count)
 	{
-		long definition_index = host_looping_sounds[index].definition_index;
-		long play_once = host_looping_sounds[index].play_once_ticks;
+		int32_t definition_index = host_looping_sounds[index].definition_index;
+		int32_t play_once = host_looping_sounds[index].play_once_ticks;
 		struct distributed_coop_event *event;
 
 		if (looping_sound_definition_get(definition_index)->runtime_scripting_sound_index == NONE)
@@ -2493,7 +2493,7 @@ static void host_send_looping_sounds(
 		}
 		if (play_once > 0 && host_plays_no_sound())
 		{
-			long played = game_time_get() - host_looping_sounds[index].start_time;
+			int32_t played = game_time_get() - host_looping_sounds[index].start_time;
 
 			if (played >= play_once + PLAY_ONCE_END_MARGIN_TICKS)
 			{
@@ -2525,8 +2525,8 @@ static void host_send_looping_sounds(
 
 void network_coop_note_sound(
 	short kind,
-	long definition_index,
-	long object_index,
+	int32_t definition_index,
+	int32_t object_index,
 	real scale)
 {
 	struct distributed_coop_event *event = event_new(_coop_event_sound);
@@ -2607,8 +2607,8 @@ void network_coop_note_player_effect(
 static void send_nav_point(
 	short kind,
 	short nav_index,
-	long target,
-	long marker,
+	int32_t target,
+	int32_t marker,
 	real vertical_offset)
 {
 	struct distributed_coop_event *event = event_new(_coop_event_nav_point);
@@ -2644,8 +2644,8 @@ static boolean host_nav_point_object_dead(
 void network_coop_note_nav_point(
 	short kind,
 	short nav_index,
-	long target,
-	long marker,
+	int32_t target,
+	int32_t marker,
 	real vertical_offset)
 {
 	short index;
@@ -2723,8 +2723,8 @@ static void host_send_hud_state(
 }
 
 void network_coop_note_unit_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index,
 	boolean interpolate)
 {
@@ -2739,7 +2739,7 @@ void network_coop_note_unit_animation(
 }
 
 void network_coop_note_unit_open(
-	long unit_index,
+	int32_t unit_index,
 	boolean open)
 {
 	struct distributed_coop_event *event = event_new(_coop_event_unit_open);
@@ -2754,7 +2754,7 @@ void network_coop_note_unit_open(
 frame in the same call, so the start is still queued and unsent: the frame
 goes into it */
 void network_coop_note_unit_animation_frame(
-	long unit_index,
+	int32_t unit_index,
 	short frame_index)
 {
 	short index;
@@ -2775,8 +2775,8 @@ void network_coop_note_unit_animation_frame(
 }
 
 void network_coop_note_scenery_animation(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	short animation_index,
 	short frame_index)
 {
@@ -2796,9 +2796,9 @@ void network_coop_note_scenery_animation(
 /* An attach (with the markers' indexes) or a detach (NONE markers). */
 static void send_attach(
 	byte type,
-	long parent_index,
+	int32_t parent_index,
 	short parent_marker_index,
-	long child_index,
+	int32_t child_index,
 	short child_marker_index)
 {
 	struct object_datum *parent = object_try_and_get(parent_index);
@@ -2820,7 +2820,7 @@ static void send_attach(
 
 /* the child's attachment in host_attachments, or NONE */
 static short host_attachment_find(
-	long child_index)
+	int32_t child_index)
 {
 	short index;
 
@@ -2856,9 +2856,9 @@ static void host_send_attachments(
 }
 
 void network_coop_note_attach(
-	long parent_index,
+	int32_t parent_index,
 	char const *parent_marker_name,
-	long child_index,
+	int32_t child_index,
 	char const *child_marker_name)
 {
 	short parent_marker_index, child_marker_index;
@@ -2884,8 +2884,8 @@ void network_coop_note_attach(
 }
 
 void network_coop_note_detach(
-	long parent_index,
-	long child_index)
+	int32_t parent_index,
+	int32_t child_index)
 {
 	short index;
 
@@ -2898,7 +2898,7 @@ void network_coop_note_detach(
 }
 
 void network_coop_note_effect(
-	long effect_definition_index,
+	int32_t effect_definition_index,
 	short cutscene_flag_index)
 {
 	struct distributed_coop_event *event = event_new(_coop_event_effect);
@@ -2956,12 +2956,12 @@ static void host_send_broken_surfaces(
 }
 
 void network_coop_note_object_effect(
-	long effect_definition_index,
-	long object_index,
+	int32_t effect_definition_index,
+	int32_t object_index,
 	char const *marker_name)
 {
 	struct object_datum *object = object_try_and_get(object_index);
-	long model_index = object ? object_definition_get(object->definition_index)->object.model.index : NONE;
+	int32_t model_index = object ? object_definition_get(object->definition_index)->object.model.index : NONE;
 	short marker_index = model_index != NONE ? model_find_marker(model_index, marker_name) : NONE;
 	struct distributed_coop_event *event;
 
@@ -3000,9 +3000,9 @@ revert is stamped with the restored time, since the script's game_reverted
 compares the stamp with the clock: otherwise it would play the cinematic
 it was meant to skip. */
 void network_coop_reverted(
-	long now)
+	int32_t now)
 {
-	long ticks;
+	int32_t ticks;
 
 	if (!coop_host())
 		return;
@@ -3022,7 +3022,7 @@ void network_coop_reverted(
 	}
 	/* (the dropships' riders kept are of the game state reverted from) */
 	coop_enemies_reset();
-	error(_error_silent, "co-op: reverted %ld ticks, clock kept at %ld", ticks, now);
+	error(_error_silent, "co-op: reverted %d ticks, clock kept at %d", ticks, now);
 	event_new(_coop_event_reverted);
 }
 
@@ -3140,7 +3140,7 @@ void network_coop_note_player_structure_bsp(
 }
 
 boolean network_coop_player_has_structure_bsp(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -3174,7 +3174,7 @@ void network_coop_handle_device_states(
 	for (index = 0; index < count; index++)
 	{
 		struct distributed_coop_device_state const *state = &states[index];
-		long device_index = object_find(state->name_index, state->object_index, state->definition_index,
+		int32_t device_index = object_find(state->name_index, state->object_index, state->definition_index,
 			_object_mask_device);
 		struct device_datum *device;
 		real difference;
@@ -3202,9 +3202,9 @@ children's (a held weapon, the units seated in a vehicle, what is attached)
 waited for their next update, and a frame drawn before it showed them left
 behind, then jumping after. They are worked out again now, the whole chain */
 static void network_coop_children_follow(
-	long object_index)
+	int32_t object_index)
 {
-	long child_index;
+	int32_t child_index;
 
 	for (child_index = object_get(object_index)->object.first_child_object_index;
 		child_index != NONE;
@@ -3226,7 +3226,7 @@ void network_coop_handle_object_transforms(
 	for (index = 0; index < count; index++)
 	{
 		struct distributed_coop_object_transform const *transform = &transforms[index];
-		long object_index = object_find(transform->name_index, transform->object_index, transform->definition_index,
+		int32_t object_index = object_find(transform->name_index, transform->object_index, transform->definition_index,
 			COOP_MOVED_OBJECTS);
 		real_vector3d forward, up;
 
@@ -3260,9 +3260,9 @@ void network_coop_handle_object_looks(
 	for (index = 0; index < count; index++)
 	{
 		struct distributed_coop_object_look const *look = &looks[index];
-		long object_index = object_find(look->name_index, look->object_index, look->definition_index, _object_mask_all);
+		int32_t object_index = object_find(look->name_index, look->object_index, look->definition_index, _object_mask_all);
 		struct object_datum *object = object_index != NONE ? object_get(object_index) : NULL;
-		long model_index = object ? object_definition_get(object->definition_index)->object.model.index : NONE;
+		int32_t model_index = object ? object_definition_get(object->definition_index)->object.model.index : NONE;
 		struct model *model = model_index != NONE ? model_definition_get(model_index) : NULL;
 		short region_index;
 
@@ -3302,7 +3302,7 @@ word network_coop_skip_vote_entry_size(
 
 /* host: a client's skip vote */
 void network_coop_handle_skip_vote(
-	long machine_index,
+	int32_t machine_index,
 	void const *entries)
 {
 	struct distributed_coop_skip_vote const *vote = entries;
@@ -3371,7 +3371,7 @@ void network_coop_handle_object_names(
 		byte *differing = &client_names_differing[name_index / 8];
 		byte bit = (byte)(1 << (name_index % 8));
 		boolean host_has = (names->present[name_index / 8] & bit) != 0;
-		long object_index = object_index_from_name_index(name_index);
+		int32_t object_index = object_index_from_name_index(name_index);
 		short type = object_name_type(name_index);
 
 		if (type < 0 || type >= NUMBER_OF_OBJECT_TYPES || TEST_FLAG(NETWORKED_OBJECT_TYPES, type) ||
@@ -3424,7 +3424,7 @@ void network_coop_handle_events(
 in its turn (client_play_presentation) */
 void network_coop_handle_presentation(
 	void const *entries,
-	long host_time)
+	int32_t host_time)
 {
 	short slot;
 
@@ -3551,7 +3551,7 @@ static void client_play_presentation(
 	void)
 {
 	struct distributed_coop_presentation const *presentation = NULL;
-	long lag, best_time = NONE;
+	int32_t lag, best_time = NONE;
 	short index;
 
 	if (!coop_presentation.heard_any)
@@ -3568,7 +3568,7 @@ static void client_play_presentation(
 	coop_presentation.playing = TRUE;
 	for (index = 0; index < PRESENTATION_BUFFER_COUNT; index++)
 	{
-		long time = coop_presentation.buffered_times[index];
+		int32_t time = coop_presentation.buffered_times[index];
 
 		if (time <= coop_presentation.played_time && time > coop_presentation.played_time - PRESENTATION_BUFFER_COUNT &&
 			time > best_time)
@@ -3587,7 +3587,7 @@ boolean network_coop_wire_entries(
 	byte type,
 	byte *entries,
 	short count,
-	long size)
+	int32_t size)
 {
 	short index;
 
@@ -3597,27 +3597,27 @@ boolean network_coop_wire_entries(
 	{
 		struct distributed_coop_presentation *presentations = (struct distributed_coop_presentation *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*presentations) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*presentations) <= size; index++)
 		{
 			struct distributed_coop_presentation *presentation = &presentations[index];
 
 			WIRE_SWAP_FIELDS(presentation, struct distributed_coop_presentation, fade_ticks, fade_elapsed,
 				sizeof(short));
-			WIRE_SWAP_FIELD(presentation, struct distributed_coop_presentation, fade_start_time, sizeof(long));
+			WIRE_SWAP_FIELD(presentation, struct distributed_coop_presentation, fade_start_time, sizeof(int32_t));
 			WIRE_SWAP_FIELD(presentation, struct distributed_coop_presentation, camera_position, sizeof(real));
 			/* (the camera's axes, then its field of view) */
 			WIRE_SWAP_FIELDS(presentation, struct distributed_coop_presentation, camera_forward,
 				camera_field_of_view, sizeof(short));
 			WIRE_SWAP_FIELDS(presentation, struct distributed_coop_presentation, unit_hud_flags,
-				timer_reference_time, sizeof(long));
+				timer_reference_time, sizeof(int32_t));
 			WIRE_SWAP_FIELDS(presentation, struct distributed_coop_presentation, timer_ticks, timer_corner,
 				sizeof(short));
-			WIRE_SWAP_FIELD(presentation, struct distributed_coop_presentation, camera_object_index, sizeof(long));
+			WIRE_SWAP_FIELD(presentation, struct distributed_coop_presentation, camera_object_index, sizeof(int32_t));
 			WIRE_SWAP_FIELD(presentation, struct distributed_coop_presentation, camera_object_offset, sizeof(real));
 			WIRE_SWAP_FIELD(presentation, struct distributed_coop_presentation, activating_cluster, sizeof(short));
 			/* (the players' vitality, then the teams' allegiances) */
 			WIRE_SWAP_FIELDS(presentation, struct distributed_coop_presentation, players_maximum_body_vitality,
-				friendly_teams, sizeof(long));
+				friendly_teams, sizeof(int32_t));
 		}
 		return TRUE;
 	}
@@ -3625,10 +3625,10 @@ boolean network_coop_wire_entries(
 	{
 		struct distributed_coop_event *events = (struct distributed_coop_event *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*events) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*events) <= size; index++)
 		{
 			WIRE_SWAP_FIELDS(&events[index], struct distributed_coop_event, number, name_index, sizeof(short));
-			WIRE_SWAP_FIELDS(&events[index], struct distributed_coop_event, object_index, reals, sizeof(long));
+			WIRE_SWAP_FIELDS(&events[index], struct distributed_coop_event, object_index, reals, sizeof(int32_t));
 		}
 		return TRUE;
 	}
@@ -3636,12 +3636,12 @@ boolean network_coop_wire_entries(
 	{
 		struct distributed_coop_device_group *groups = (struct distributed_coop_device_group *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*groups) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*groups) <= size; index++)
 		{
 			WIRE_SWAP_FIELDS(&groups[index], struct distributed_coop_device_group, group_index, name_index,
 				sizeof(short));
 			WIRE_SWAP_FIELDS(&groups[index], struct distributed_coop_device_group, object_index, definition_index,
-				sizeof(long));
+				sizeof(int32_t));
 			WIRE_SWAP_FIELD(&groups[index], struct distributed_coop_device_group, value, sizeof(real));
 		}
 		return TRUE;
@@ -3650,7 +3650,7 @@ boolean network_coop_wire_entries(
 	{
 		struct distributed_coop_object_names *names = (struct distributed_coop_object_names *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*names) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*names) <= size; index++)
 		{
 			WIRE_SWAP_FIELDS(&names[index], struct distributed_coop_object_names, structure_bsp_index, name_count,
 				sizeof(short));
@@ -3661,11 +3661,11 @@ boolean network_coop_wire_entries(
 	{
 		struct distributed_coop_object_transform *transforms = (struct distributed_coop_object_transform *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*transforms) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*transforms) <= size; index++)
 		{
 			WIRE_SWAP_FIELD(&transforms[index], struct distributed_coop_object_transform, name_index, sizeof(short));
 			WIRE_SWAP_FIELDS(&transforms[index], struct distributed_coop_object_transform, object_index,
-				definition_index, sizeof(long));
+				definition_index, sizeof(int32_t));
 			WIRE_SWAP_FIELD(&transforms[index], struct distributed_coop_object_transform, position, sizeof(real));
 			WIRE_SWAP_FIELDS(&transforms[index], struct distributed_coop_object_transform, forward, up,
 				sizeof(short));
@@ -3676,11 +3676,11 @@ boolean network_coop_wire_entries(
 	{
 		struct distributed_coop_object_look *looks = (struct distributed_coop_object_look *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*looks) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*looks) <= size; index++)
 		{
 			WIRE_SWAP_FIELD(&looks[index], struct distributed_coop_object_look, name_index, sizeof(short));
 			WIRE_SWAP_FIELDS(&looks[index], struct distributed_coop_object_look, object_index, definition_index,
-				sizeof(long));
+				sizeof(int32_t));
 			WIRE_SWAP_FIELD(&looks[index], struct distributed_coop_object_look, scale, sizeof(real));
 		}
 		return TRUE;
@@ -3689,12 +3689,12 @@ boolean network_coop_wire_entries(
 	{
 		struct distributed_coop_device_state *states = (struct distributed_coop_device_state *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*states) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*states) <= size; index++)
 		{
 			WIRE_SWAP_FIELD(&states[index], struct distributed_coop_device_state, name_index, sizeof(short));
 			/* (the object, its definition, its position and its power) */
 			WIRE_SWAP_FIELDS(&states[index], struct distributed_coop_device_state, object_index, power,
-				sizeof(long));
+				sizeof(int32_t));
 		}
 		return TRUE;
 	}
@@ -3702,7 +3702,7 @@ boolean network_coop_wire_entries(
 	{
 		struct rasterizer_screen_effect_port_state *states = (struct rasterizer_screen_effect_port_state *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*states) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*states) <= size; index++)
 		{
 			WIRE_SWAP_FIELDS(&states[index], struct rasterizer_screen_effect_port_state, convolution_extra_passes,
 				video_overbright_mode, sizeof(short));

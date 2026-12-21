@@ -69,12 +69,12 @@ Called each frame from the main loop (main.c).
 #include <string.h>
 
 /* game_engine.c's */
-long game_engine_report_lines(struct browser_report_player *players, long maximum);
+int32_t game_engine_report_lines(struct browser_report_player *players, int32_t maximum);
 struct game_variant *game_engine_get_variant(void);
 #ifdef HALO_GAME_BROWSER
 /* Delta Stats' recorder (game_events.c) */
 void game_events_update(void);
-void game_events_player_killed(long killing_player_index, long dead_player_index, boolean friendly_fire);
+void game_events_player_killed(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire);
 #define stats_send_client_report browser_client_report
 #else
 /* a console's report of the game (port/console/reports/console_reports.h),
@@ -101,13 +101,13 @@ struct network_game *network_game_server_get_game(struct network_game_server *se
 is not on Chupathingy */
 int delta_peer_player_platform(int player_index);
 /* this file's, game_engine.c's too */
-void game_stats_game_extra(boolean host, char *text, long size);
+void game_stats_game_extra(boolean host, char *text, int32_t size);
 /* the platform layer's */
 void platform_log(char const *format, ...);
 int config_boolean(char const *name);
 #ifdef HALO_GAME_BROWSER
 const char *updater_version(void);
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 #endif
 
 /* ---------- constants */
@@ -144,7 +144,7 @@ from behind, which only the host's Delta Stats has: event_log.c) */
 
 struct stats_weapon
 {
-	long definition_index;
+	int32_t definition_index;
 	short kills;
 };
 
@@ -160,10 +160,10 @@ struct stats_player
 	only these players' lines go in full in the host's report */
 	boolean delta;
 	wchar_t name[12];
-	long team_index;
+	int32_t team_index;
 	short color;
-	long first_tick;
-	long last_tick;
+	int32_t first_tick;
+	int32_t last_tick;
 	/* the statistics as they stood last (a departed player's: when they left) */
 	struct game_statistics statistics;
 	/* from the kills this machine saw: sprees and multikills
@@ -184,18 +184,18 @@ struct stats_player
 static struct
 {
 	boolean recording;
-	long last_tick;
+	int32_t last_tick;
 	/* the tick this machine's recording started at (a client that joined
 	late saw only what came after) */
-	long first_tick;
+	int32_t first_tick;
 	struct stats_player players[MAXIMUM_STATS_PLAYERS];
 	short departed_count;
 	struct stats_player departed[MAXIMUM_DEPARTED_PLAYERS];
 	/* the damage of the kill being counted (damage.c; NONE: unknown, as for
 	a client's first kill, which damage.c did not see) */
-	long kill_damage;
+	int32_t kill_damage;
 	boolean over;
-	unsigned long over_time;
+	uint32_t over_time;
 	boolean client_reported;
 	/* a console's claim of its line (console_claims_game_ended) */
 	boolean console_claimed;
@@ -216,7 +216,7 @@ static boolean stats_network_game(
 }
 
 static void stats_reset(
-	long tick)
+	int32_t tick)
 {
 	csmemset(game_stats.players, 0, sizeof(game_stats.players));
 	csmemset(game_stats.departed, 0, sizeof(game_stats.departed));
@@ -240,7 +240,7 @@ static void stats_reset(
 static void stats_check_game(
 	void)
 {
-	long tick = game_time_get();
+	int32_t tick = game_time_get();
 
 	if (!game_stats.recording || tick < game_stats.last_tick)
 		stats_reset(tick);
@@ -266,9 +266,9 @@ static void stats_depart(
 
 /* the player of an index, as tracked (NULL for none) */
 static struct stats_player *stats_player(
-	long player_index)
+	int32_t player_index)
 {
-	long absolute_index;
+	int32_t absolute_index;
 
 	if (player_index == NONE)
 		return NULL;
@@ -285,8 +285,8 @@ static void stats_track_players(
 	boolean seen[MAXIMUM_STATS_PLAYERS];
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long tick = game_time_get();
-	long index;
+	int32_t tick = game_time_get();
+	int32_t index;
 
 	csmemset(seen, 0, sizeof(seen));
 	data_iterator_new(&iterator, player_data);
@@ -337,7 +337,7 @@ static void stats_track_players(
 }
 
 static char const *stats_weapon_name(
-	long definition_index)
+	int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 
@@ -373,7 +373,7 @@ static boolean stats_weapon_has(
 by default: retail Halo shows none): its icon (medal_hud.c), else, in a
 build without the icons, its name as a line of the HUD's messages */
 static void stats_medal_popup(
-	long player_index,
+	int32_t player_index,
 	int medal)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
@@ -422,12 +422,12 @@ and a kill that counts (not a betrayal or a suicide) is the killer's, with
 its medals (medal_rules.h) and its weapon */
 static void stats_count_kill(
 	struct stats_player *killer,
-	long killer_index,
+	int32_t killer_index,
 	struct stats_player *dead,
-	long dead_index,
+	int32_t dead_index,
 	boolean counts,
-	long definition_index,
-	long tick)
+	int32_t definition_index,
+	int32_t tick)
 {
 	char const *weapon = stats_weapon_name(definition_index);
 	struct player_datum *killer_player = killer_index != NONE ? player_get(killer_index) : NULL;
@@ -479,15 +479,15 @@ static void stats_count_kill(
 }
 
 /* text appended to a buffer, as far as it fits */
-static long stats_append(
+static int32_t stats_append(
 	char *text,
-	long size,
-	long used,
+	int32_t size,
+	int32_t used,
 	char const *format,
 	...)
 {
 	va_list arguments;
-	long written;
+	int32_t written;
 
 	if (used >= size - 1)
 		return used;
@@ -500,13 +500,13 @@ static long stats_append(
 }
 
 /* a tag's path as a JSON string's body (backslashes escaped) */
-static long stats_append_path(
+static int32_t stats_append_path(
 	char *text,
-	long size,
-	long used,
+	int32_t size,
+	int32_t used,
 	char const *path)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	for (; *path && length < WEAPON_KEY_LENGTH && used < size - 3; path++, length++)
 	{
@@ -536,18 +536,18 @@ static boolean stats_feed_complete(
 }
 
 /* a player's recorded parts, JSON members (into text) */
-static long stats_player_members(
+static int32_t stats_player_members(
 	struct stats_player const *player,
 	char *text,
-	long size,
-	long used)
+	int32_t size,
+	int32_t used)
 {
 	short index;
 	boolean any;
 
-	used = stats_append(text, size, used, "\"joined\": %ld", player->first_tick / TICKS_PER_SECOND);
+	used = stats_append(text, size, used, "\"joined\": %d", player->first_tick / TICKS_PER_SECOND);
 	if (player->quit && !player->departed)
-		used = stats_append(text, size, used, ", \"left\": %ld", player->last_tick / TICKS_PER_SECOND);
+		used = stats_append(text, size, used, ", \"left\": %d", player->last_tick / TICKS_PER_SECOND);
 	if (!stats_feed_complete(player))
 		return stats_append(text, size, used, ", \"feed_incomplete\": true");
 	used = stats_append(text, size, used, ", \"best_spree\": %d, \"medals\": {", player->medal.best_spree);
@@ -574,25 +574,25 @@ static long stats_player_members(
 /* a departed player, as a JSON object: in full only a Chupathingy player's,
 on the host's report (full); anyone else's is their name, team, kills and
 deaths */
-static long stats_departed_json(
+static int32_t stats_departed_json(
 	struct stats_player const *player,
 	boolean full,
 	char *text,
-	long size,
-	long used)
+	int32_t size,
+	int32_t used)
 {
 	char name[96];
 
 	game_report_json_name(name, sizeof(name), (unsigned short const *)player->name, BROWSER_PLAYER_NAME_LENGTH);
 	if (!full)
 	{
-		return stats_append(text, size, used, "{\"name\": %s, \"team\": %ld, \"kills\": %d, \"deaths\": %d}",
+		return stats_append(text, size, used, "{\"name\": %s, \"team\": %d, \"kills\": %d, \"deaths\": %d}",
 			name, player->team_index, player->statistics.kills[0], player->statistics.deaths);
 	}
 	used = stats_append(text, size, used,
-		"{\"name\": %s, \"team\": %ld, \"color\": %d, \"kills\": %d, \"assists\": %d, \"deaths\": %d, "
-		"\"betrayals\": %d, \"suicides\": %d, \"shots_fired\": %ld, \"shots_hit\": %ld, \"multikills\": %d, "
-		"\"left\": %ld, ",
+		"{\"name\": %s, \"team\": %d, \"color\": %d, \"kills\": %d, \"assists\": %d, \"deaths\": %d, "
+		"\"betrayals\": %d, \"suicides\": %d, \"shots_fired\": %d, \"shots_hit\": %d, \"multikills\": %d, "
+		"\"left\": %d, ",
 		name, player->team_index, player->color, player->statistics.kills[0], player->statistics.assists[0],
 		player->statistics.deaths, player->statistics.friendly_fire_kills, player->statistics.suicides,
 		player->statistics.shots_fired, player->statistics.shots_hit,
@@ -608,7 +608,7 @@ static struct browser_report_player stats_lines[MAXIMUM_STATS_PLAYERS];
 
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 /* port/linux/game/profile_names.c's */
-boolean profile_names_local_guest(long local_player);
+boolean profile_names_local_guest(int32_t local_player);
 #endif
 
 /* whether a local player's Halo profile plays as a guest (not connected to
@@ -636,8 +636,8 @@ static void stats_client_report(
 	struct game_variant *variant = game_engine_get_variant();
 	boolean teams = variant->universal_variant.teams;
 	char name[96], host[96];
-	long count;
-	long used = 0;
+	int32_t count;
+	int32_t used = 0;
 	struct player_datum const *reporter = NULL;
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -667,7 +667,7 @@ static void stats_client_report(
 		"\"map\": \"");
 	used = stats_append_path(extra, sizeof(extra), used, game->map.name);
 	used = stats_append(extra, sizeof(extra), used,
-		"\", \"engine\": %d, \"score_limit\": %d, \"host\": %s, \"reporter\": %s, \"client_joined\": %ld, "
+		"\", \"engine\": %d, \"score_limit\": %d, \"host\": %s, \"reporter\": %s, \"client_joined\": %d, "
 		"\"build\": \"%s%s\", \"network_version\": %d, ",
 		(int)variant->game_engine_index, (int)variant->universal_variant.score_to_win, host, name,
 		game_stats.first_tick / TICKS_PER_SECOND,
@@ -677,7 +677,7 @@ static void stats_client_report(
 		"", console_reports_build(),
 #endif
 		delta_legacy_announce());
-	game_stats_game_extra(FALSE, extra + used, (long)sizeof(extra) - used);
+	game_stats_game_extra(FALSE, extra + used, (int32_t)sizeof(extra) - used);
 	/* (told only when one is sent: none without a list server, with
 	reports of joined games off, or for a game not joined by its invite) */
 	if (stats_send_client_report(
@@ -689,7 +689,7 @@ static void stats_client_report(
 		(int)count,
 		extra))
 	{
-		platform_log("Game list: the joined game's report is on its way (%ld players)", count);
+		platform_log("Game list: the joined game's report is on its way (%d players)", count);
 	}
 }
 
@@ -710,7 +710,7 @@ static void stats_console_claim(
 	struct data_iterator iterator;
 	struct player_datum *player;
 	char invite[BROWSER_INVITE_LENGTH + 1];
-	long count, index;
+	int32_t count, index;
 
 	if (!game)
 		return;
@@ -758,11 +758,11 @@ static void stats_service_record(
 	struct network_game *network = server ? network_game_server_get_game(server) :
 		client ? network_game_client_get_game(client) : NULL;
 	boolean teams = game_engine_get_variant()->universal_variant.teams;
-	long red = teams ? game_engine_get_team_score(0) : 0;
-	long blue = teams ? game_engine_get_team_score(1) : 0;
+	int32_t red = teams ? game_engine_get_team_score(0) : 0;
+	int32_t blue = teams ? game_engine_get_team_score(1) : 0;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long count;
+	int32_t count;
 
 	if (!network)
 		return;
@@ -775,7 +775,7 @@ static void stats_service_record(
 		struct service_record_weapon weapons[MAXIMUM_PLAYER_WEAPONS];
 		struct service_record_game game;
 		char folder[512], path[1024];
-		long profile, index;
+		int32_t profile, index;
 		short medal;
 
 		if (player->local_player_index == NONE || !tracked || !tracked->used)
@@ -835,7 +835,7 @@ static void stats_service_record(
 		}
 		service_record_add_game(&record, &game);
 		if (service_record_save(path, &record))
-			platform_log("Service record: game %ld added", record.games);
+			platform_log("Service record: game %d added", record.games);
 		else
 			platform_log("Service record: could not be saved");
 	}
@@ -846,7 +846,7 @@ static void stats_service_record(
 
 /* damage.c: the damage of the kill about to be counted (NONE once it is) */
 void game_stats_kill_damage(
-	long definition_index)
+	int32_t definition_index)
 {
 	game_stats.kill_damage = definition_index;
 }
@@ -855,13 +855,13 @@ void game_stats_kill_damage(
 (NONE for no player's kill), a betrayal or not, as this machine's game has
 it (a client's: the host's killer) */
 void game_stats_player_killed(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	struct stats_player *dead;
 	struct stats_player *killer;
-	long tick;
+	int32_t tick;
 
 	if (!stats_network_game() || !game_engine_can_score())
 		return;
@@ -884,9 +884,9 @@ joined, and, if every kill of theirs was seen, their medals, weapons and best
 spree; multikills, the count of multikills where every kill was seen (the
 game's own count otherwise) */
 void game_stats_player_extra(
-	long player_index,
+	int32_t player_index,
 	char *text,
-	long size,
+	int32_t size,
 	short *multikills)
 {
 	struct stats_player *player = stats_player(player_index);
@@ -904,7 +904,7 @@ browser_report_player's minimal): this machine's own players' always; on
 the host's report (host), a Chupathingy player's too; on a client's, no one
 else's */
 boolean game_stats_line_full(
-	long player_index,
+	int32_t player_index,
 	boolean host)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
@@ -925,9 +925,9 @@ saw) */
 void game_stats_game_extra(
 	boolean host,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long used = 0;
+	int32_t used = 0;
 	short index;
 
 	text[0] = 0;
@@ -957,10 +957,10 @@ void game_stats_game_extra(
 			used = stats_append(text, size, used, "%s, ", bomb);
 		/* (the game modes layer's: new members only, docs/modes.md) */
 		{
-			long game_mode_active(void);
+			int32_t game_mode_active(void);
 			boolean game_mode_hardcore(void);
 			static char const *const mode_names[] = { NULL, "swat", "infection", "gun_game" };
-			long mode = game_mode_active();
+			int32_t mode = game_mode_active();
 
 			if (mode > 0 && mode < 4)
 				used = stats_append(text, size, used, "\"mode\": \"%s\", ", mode_names[mode]);
@@ -976,7 +976,7 @@ void game_stats_game_extra(
 		host ? "host" : "synced");
 	for (index = 0; index < game_stats.departed_count; index++)
 	{
-		long before = used;
+		int32_t before = used;
 
 		if (index)
 			used = stats_append(text, size, used, ", ");

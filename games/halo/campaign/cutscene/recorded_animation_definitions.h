@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __RECORDED_ANIMATION_DEFINITIONS_H
 #define __RECORDED_ANIMATION_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -30,7 +31,7 @@ struct recorded_animation_definition
 	byte pad;
 	short length_in_ticks;
 	word pad2;
-	unsigned long pad3;
+	uint32_t pad3;
 	struct tag_data event_stream;
 };
 

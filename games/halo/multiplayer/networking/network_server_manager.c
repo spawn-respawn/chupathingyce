@@ -503,7 +503,7 @@ symbols in this file:
 #include "map_share.h" /* port: map sharing's downloading machines (port/linux/game/map_share_host.c) */
 /* port: OpenCE's MCC admission holds (port/linux/game/network_distributed.c,
 mcc_network_messages.h) */
-boolean network_distributed_mcc_admission_holding(long machine_index);
+boolean network_distributed_mcc_admission_holding(int32_t machine_index);
 #define NETWORK_GAME_SERVER_MACHINE_DOWNLOADING(machine_index) \
 	(map_share_host_downloading(machine_index) || network_distributed_mcc_admission_holding(machine_index))
 #else
@@ -657,13 +657,13 @@ typedef char network_game_server_pregame_state_assert[_network_game_server_state
 
 struct countdown_timer
 {
-	long time_remaining;
-	unsigned long last_update_time;
+	int32_t time_remaining;
+	uint32_t last_update_time;
 };
 
 struct message_server_game_over
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_begin_game
@@ -678,22 +678,22 @@ struct message_server_begin_game
 struct message_server_remove_player_ingame
 {
 	struct network_player player;
-	long reason;
+	int32_t reason;
 };
 
 struct message_server_graceful_game_exit_pregame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_switch_to_pregame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_graceful_game_exit_postgame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_machine_rejected
@@ -709,7 +709,7 @@ struct message_server_pregame_countdown
 struct message_server_pregame_keep_alive
 {
 	/* (a short on the Xbox, a long on the wire: network_messages.c) */
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_postgame_keep_alive
@@ -719,7 +719,7 @@ struct message_server_postgame_keep_alive
 
 struct message_client_game_update
 {
-	unsigned long update_number;
+	uint32_t update_number;
 	short unknown04;
 	short player_count;
 	struct player_action actions[MAXIMUM_PLAYERS_PER_MACHINE];
@@ -727,9 +727,9 @@ struct message_client_game_update
 
 struct message_server_game_update
 {
-	long update_number;
-	long random_seed;
-	long game_time;
+	int32_t update_number;
+	int32_t random_seed;
+	int32_t game_time;
 	word unknown0C;
 	word player_count;
 	byte player_updates[MAXIMUM_NETWORK_PLAYER_COUNT * PLAYER_UPDATE_SIZE];
@@ -741,9 +741,9 @@ typedef char network_machine_size_assert[
 struct network_game_server_client_machine
 {
 	struct network_connection *connection;
-	unsigned long last_received_update_sequence_number;
+	uint32_t last_received_update_sequence_number;
 	/* when it was last heard from (the lockstep netcode's stall_start_time) */
-	unsigned long last_heard_time;
+	uint32_t last_heard_time;
 	short machine_index;
 	word flags;
 };
@@ -751,7 +751,7 @@ struct network_game_server_client_machine
 struct network_game_server_countdown_state
 {
 	struct countdown_timer timer;
-	long last_countdown_message_time;
+	int32_t last_countdown_message_time;
 	boolean active;
 	boolean paused;
 	boolean adjusted_time_this_tick;
@@ -765,9 +765,9 @@ struct network_game_server
 	word flags;
 	struct network_game game;
 	struct network_game_server_client_machine client_machines[MAXIMUM_NETWORK_MACHINE_COUNT];
-	long next_update_number;
-	long time_of_last_keep_alive;
-	unsigned long time_of_first_client_loading_completion;
+	int32_t next_update_number;
+	int32_t time_of_last_keep_alive;
+	uint32_t time_of_first_client_loading_completion;
 	struct network_game_server_countdown_state countdown_state;
 	struct network_player queued_player;
 	boolean queued_player_valid;
@@ -776,7 +776,7 @@ struct network_game_server
 	/* in-game joins waiting behind queued_player (the Xbox game keeps one
 	and drops any other that arrives meanwhile) */
 	struct network_player waiting_players[MAXIMUM_NETWORK_PLAYER_COUNT];
-	long waiting_player_count;
+	int32_t waiting_player_count;
 };
 
 /* the layout follows the session limits (port/linux/include/halo_port_limits.h) */
@@ -799,17 +799,17 @@ typedef char network_game_server_countdown_state_offset_assert[
 
 void countdown_timer_increment(
 	struct countdown_timer *timer,
-	long adjustment,
-	long maximum);
+	int32_t adjustment,
+	int32_t maximum);
 
 static boolean network_game_server_setup_game_from_playlist(
 	struct network_game_server *server);
 static boolean network_game_server_machine_has_waiting_players(
 	struct network_game_server *server,
-	long machine_index);
+	int32_t machine_index);
 static boolean network_game_server_machine_has_players(
 	struct network_game_server *server,
-	long machine_index);
+	int32_t machine_index);
 static void network_game_server_refuse_late_joiner(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
@@ -886,7 +886,7 @@ static struct network_player network_game_server_start_players[MAXIMUM_NETWORK_P
 /* port: each joined client machine's IPv4 address (0: none), by slot, which
 a datagram is matched to without asking every connection for its address
 (network_game_server_get_client_machine_at_address) */
-static unsigned long network_game_server_client_machine_addresses[MAXIMUM_NETWORK_MACHINE_COUNT];
+static uint32_t network_game_server_client_machine_addresses[MAXIMUM_NETWORK_MACHINE_COUNT];
 
 /* port: the port the last datagram of each joined client machine came from
 (0: none yet), which the host answers its per-tick datagrams at: a second
@@ -915,22 +915,22 @@ frozen machine's, sent again; a guess) */
 struct network_game_server_datagram_port_move
 {
 	/* when an update in sequence last came from the noted port */
-	unsigned long noted_port_time;
+	uint32_t noted_port_time;
 	/* when the datagrams last moved (moved: once at least) */
-	unsigned long moved_time;
+	uint32_t moved_time;
 	boolean moved;
 	/* the port being proven, its game updates so far, and its latest
 	update number */
 	word candidate_port;
 	short candidate_updates;
-	unsigned long candidate_update_number;
+	uint32_t candidate_update_number;
 };
 static struct network_game_server_datagram_port_move network_game_server_datagram_port_moves[MAXIMUM_NETWORK_MACHINE_COUNT];
 
 /* port: a port being proven is proven again in a new round (the host's
 update numbers start again at 0) */
 static void network_game_server_forget_datagram_port_candidate(
-	long index)
+	int32_t index)
 {
 	network_game_server_datagram_port_moves[index].candidate_port = 0;
 	network_game_server_datagram_port_moves[index].candidate_updates = 0;
@@ -939,7 +939,7 @@ static void network_game_server_forget_datagram_port_candidate(
 
 /* port: the slot's datagrams have no port yet (a machine new to the slot) */
 static void network_game_server_forget_datagram_port(
-	long index)
+	int32_t index)
 {
 	network_game_server_client_machine_datagram_ports[index] = 0;
 	csmemset(&network_game_server_datagram_port_moves[index], 0,
@@ -949,14 +949,14 @@ static void network_game_server_forget_datagram_port(
 /* port: the update number up to which a machine that has loaded (at the
 start, or joining the game in progress) gets the host's game update every
 tick; after that once a second (network_game_server_update_ticks) */
-static long network_game_server_frequent_updates_until[MAXIMUM_NETWORK_MACHINE_COUNT];
+static int32_t network_game_server_frequent_updates_until[MAXIMUM_NETWORK_MACHINE_COUNT];
 
 /* port: the client machines that have slowed this countdown (once each:
 network_game_server_client_machine_may_slow_countdown) */
 static boolean network_game_server_countdown_slowed[MAXIMUM_NETWORK_MACHINE_COUNT];
 
 /* port/linux/game/network_distributed.c's (the host's bans: bans.txt) */
-boolean network_distributed_banned(unsigned long address, char const *hardware_id);
+boolean network_distributed_banned(uint32_t address, char const *hardware_id);
 #ifdef HALO_GAME_BROWSER
 /* (port/linux/game/host_rules.c's: whether the host takes no new machines now) */
 boolean host_rules_joins_locked(void);
@@ -964,15 +964,15 @@ boolean host_rules_joins_locked(void);
 int p2p_hosting_has_password(void);
 #endif
 /* (its budget for a client machine's lobby messages, full again) */
-void network_distributed_lobby_budget_reset(long machine_index);
-void network_distributed_machine_gone(long machine_index);
+void network_distributed_lobby_budget_reset(int32_t machine_index);
+void network_distributed_machine_gone(int32_t machine_index);
 /* (its limit on the machines of one address: network.max_machines_per_address,
 a dedicated server's max_machines_per_address) */
-boolean network_distributed_address_full(unsigned long address, unsigned long const *others, short count);
-long network_distributed_address_limit(void);
-void network_distributed_ban(long machine_index, unsigned long address, char const *names);
-void network_distributed_ban_until(long machine_index, unsigned long address, char const *names, char const *reason,
-	unsigned long until);
+boolean network_distributed_address_full(uint32_t address, uint32_t const *others, short count);
+int32_t network_distributed_address_limit(void);
+void network_distributed_ban(int32_t machine_index, uint32_t address, char const *names);
+void network_distributed_ban_until(int32_t machine_index, uint32_t address, char const *names, char const *reason,
+	uint32_t until);
 void network_distributed_kick(char const *names);
 void network_distributed_kick_reason(char const *names, char const *reason);
 /* port/linux/src/p2p.c's */
@@ -1009,17 +1009,17 @@ static short network_game_server_kick_rejection_codes[MAXIMUM_NETWORK_MACHINE_CO
 /* port: each client machine's hardware id as it told it joining, hex only
 (p2p_hardware_id_sanitize), by slot */
 static char network_game_server_hardware_ids[MAXIMUM_NETWORK_MACHINE_COUNT][P2P_HARDWARE_ID_SIZE];
-static unsigned long network_game_server_kicked_addresses[MAXIMUM_KICKED_ADDRESSES];
-static long network_game_server_kicked_address_next;
+static uint32_t network_game_server_kicked_addresses[MAXIMUM_KICKED_ADDRESSES];
+static int32_t network_game_server_kicked_address_next;
 
 /* port: when each client machine joined (system_milliseconds): one that has
 added no player this long after holds the lobby's countdown (a machine's
 player is asked for as it joins) */
-static unsigned long network_game_server_client_machine_join_times[MAXIMUM_NETWORK_MACHINE_COUNT];
+static uint32_t network_game_server_client_machine_join_times[MAXIMUM_NETWORK_MACHINE_COUNT];
 /* port: when each machine said its level was loaded (Shadowrun, Halo 2
 and Halo 3 modes: its first frames, a slow GPU's pipelines made in them,
 are given longer) */
-static unsigned long network_game_server_client_machine_loaded_times[MAXIMUM_NETWORK_MACHINE_COUNT];
+static uint32_t network_game_server_client_machine_loaded_times[MAXIMUM_NETWORK_MACHINE_COUNT];
 #define NETWORK_GAME_SERVER_FIRST_FRAMES_GRACE 60000UL
 /* port: a machine joining the game in progress, in its pregame screen:
 when the host last took a team pick of its players, and last sent it its
@@ -1027,8 +1027,8 @@ players because it asked (system_milliseconds, 0 for not yet), and whether
 an answer waits for that limit (network_game_server_late_joiner_player_settings):
 one pick every few seconds, and at most one answer a second, however often
 it asks */
-static unsigned long network_game_server_late_joiner_pick_times[MAXIMUM_NETWORK_MACHINE_COUNT];
-static unsigned long network_game_server_late_joiner_reply_times[MAXIMUM_NETWORK_MACHINE_COUNT];
+static uint32_t network_game_server_late_joiner_pick_times[MAXIMUM_NETWORK_MACHINE_COUNT];
+static uint32_t network_game_server_late_joiner_reply_times[MAXIMUM_NETWORK_MACHINE_COUNT];
 static boolean network_game_server_late_joiner_reply_due[MAXIMUM_NETWORK_MACHINE_COUNT];
 enum
 {
@@ -1057,25 +1057,25 @@ enum
 };
 static struct
 {
-	unsigned long address;
+	uint32_t address;
 	short count;
 } network_game_server_ingame_additions[MAXIMUM_NETWORK_PLAYER_COUNT];
 
 static short *network_game_server_ingame_addition_count(
-	unsigned long address,
+	uint32_t address,
 	boolean create)
 {
-	long index;
+	int32_t index;
 
 	if (!address)
 		return NULL;
-	for (index = 0; index < (long)NUMBEROF(network_game_server_ingame_additions); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(network_game_server_ingame_additions); index++)
 	{
 		if (network_game_server_ingame_additions[index].address == address)
 			return &network_game_server_ingame_additions[index].count;
 	}
 	/* (more addresses than players: the game is full anyway) */
-	for (index = 0; create && index < (long)NUMBEROF(network_game_server_ingame_additions); index++)
+	for (index = 0; create && index < (int32_t)NUMBEROF(network_game_server_ingame_additions); index++)
 	{
 		if (!network_game_server_ingame_additions[index].address)
 		{
@@ -1093,11 +1093,11 @@ command */
 static void network_game_server_player_name_text(
 	struct network_player const *player,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(player->name) && player->name[index] && index < size - 1; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(player->name) && player->name[index] && index < size - 1; index++)
 		text[index] = player_name_character_ascii(player->name[index]);
 	text[index] = 0;
 }
@@ -1128,7 +1128,7 @@ short network_game_server_matching_player_names(
 {
 	struct network_game_server *server = global_network_game_server_get();
 	short count = 0;
-	long index;
+	int32_t index;
 
 	if (!server)
 		return 0;
@@ -1152,11 +1152,11 @@ short network_game_server_matching_player_names(
 kick warnings and bans.txt's players=) */
 static void network_game_server_machine_player_names(
 	struct network_game_server *server,
-	long machine_index,
+	int32_t machine_index,
 	char *names,
-	long names_size)
+	int32_t names_size)
 {
-	long index;
+	int32_t index;
 
 	names[0] = 0;
 	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT; index++)
@@ -1181,16 +1181,16 @@ start with its own name); FALSE (said) if there is none */
 static boolean network_game_server_named_machine(
 	char const *command,
 	char const *text,
-	long *machine_index,
+	int32_t *machine_index,
 	char *names,
-	long names_size)
+	int32_t names_size)
 {
 	struct network_game_server *server = global_network_game_server_get();
-	long found_index = NONE;
-	long match_count = 0;
-	long exact_index = NONE;
-	long exact_count = 0;
-	long index;
+	int32_t found_index = NONE;
+	int32_t match_count = 0;
+	int32_t exact_index = NONE;
+	int32_t exact_count = 0;
+	int32_t index;
 
 	names[0] = 0;
 	if (!server)
@@ -1221,7 +1221,7 @@ static boolean network_game_server_named_machine(
 	if (exact_count > 1)
 	{
 		/* (the host numbers players of the same name: network_server_message_handler.c) */
-		console_warning("%s: %ld players are named \"%s\"", command, exact_count, text);
+		console_warning("%s: %d players are named \"%s\"", command, exact_count, text);
 		return FALSE;
 	}
 	if (exact_count == 1)
@@ -1236,7 +1236,7 @@ static boolean network_game_server_named_machine(
 	}
 	if (match_count > 1)
 	{
-		console_warning("%s: %ld players' names begin with \"%s\": give more of it", command, match_count, text);
+		console_warning("%s: %d players' names begin with \"%s\": give more of it", command, match_count, text);
 		return FALSE;
 	}
 	if (match_count == 0)
@@ -1262,7 +1262,7 @@ bans.txt (network_distributed_ban), and kept out */
 boolean network_game_server_ban_player(
 	char const *text)
 {
-	long machine_index;
+	int32_t machine_index;
 	char names[96];
 
 	if (!network_game_server_named_machine("ban", text, &machine_index, names, sizeof(names)))
@@ -1279,7 +1279,7 @@ at once */
 boolean network_game_server_kick_player(
 	char const *text)
 {
-	long machine_index;
+	int32_t machine_index;
 	char names[96];
 
 	if (!network_game_server_named_machine("kick", text, &machine_index, names, sizeof(names)))
@@ -1294,7 +1294,7 @@ boolean network_game_server_kick_player(
 machine's, joined to the game (never the host's own) */
 static boolean network_game_server_host_may_drop(
 	struct network_game_server *server,
-	long machine_index)
+	int32_t machine_index)
 {
 	return server && VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) &&
 		network_game_server_client_machine_is_joined_to_game(server, &server->client_machines[machine_index]) &&
@@ -1305,7 +1305,7 @@ static boolean network_game_server_host_may_drop(
 as the kick command, of a machine rather than a name, with a reason (NULL
 or empty: none) */
 boolean network_game_server_host_kick_machine(
-	long machine_index,
+	int32_t machine_index,
 	char const *reason)
 {
 	struct network_game_server *server = global_network_game_server_get();
@@ -1325,15 +1325,15 @@ machine, for so many minutes (0: for ever, as the command's), with a reason
 (NULL or empty: none); bans.txt's line as the dedicated server's sv_ban
 writes it, "banned by the host[ for <time>][: <reason>]" */
 boolean network_game_server_host_ban_machine(
-	long machine_index,
-	long minutes,
+	int32_t machine_index,
+	int32_t minutes,
 	char const *reason)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	char names[96];
 	char text[128];
 	char duration[32] = "";
-	unsigned long until = 0;
+	uint32_t until = 0;
 
 	if (!network_game_server_host_may_drop(server, machine_index))
 		return FALSE;
@@ -1341,12 +1341,12 @@ boolean network_game_server_host_ban_machine(
 	if (minutes > 0)
 	{
 		if (minutes % (24 * 60) == 0)
-			snprintf(duration, sizeof(duration), " for %ldd", minutes / (24 * 60));
+			snprintf(duration, sizeof(duration), " for %dd", minutes / (24 * 60));
 		else if (minutes % 60 == 0)
-			snprintf(duration, sizeof(duration), " for %ldh", minutes / 60);
+			snprintf(duration, sizeof(duration), " for %dh", minutes / 60);
 		else
-			snprintf(duration, sizeof(duration), " for %ldm", minutes);
-		until = (unsigned long)time(NULL) + (unsigned long)minutes * 60UL;
+			snprintf(duration, sizeof(duration), " for %dm", minutes);
+		until = (uint32_t)time(NULL) + (uint32_t)minutes * 60UL;
 	}
 	snprintf(text, sizeof(text), "banned by the host%s%s%s", duration, reason && reason[0] ? ": " : "",
 		reason && reason[0] ? reason : "");
@@ -1372,7 +1372,7 @@ void network_game_server_set_machine_hardware_id(
 
 /* port: ... and as the distributed netcode logs it (empty if none told) */
 char const *network_game_server_machine_hardware_id(
-	long machine_index)
+	int32_t machine_index)
 {
 	return VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) ?
 		network_game_server_hardware_ids[machine_index] : "";
@@ -1380,8 +1380,8 @@ char const *network_game_server_machine_hardware_id(
 
 /* port: a joined client machine's IPv4 address (host byte order; 0 if
 none), for the distributed netcode's log of cheaters */
-unsigned long network_game_server_machine_address(
-	long machine_index)
+uint32_t network_game_server_machine_address(
+	int32_t machine_index)
 {
 	return VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) ?
 		network_game_server_client_machine_addresses[machine_index] : 0;
@@ -1393,7 +1393,7 @@ server next looks at its machines, not while its messages are read. Its
 address kept out of this server's games (kept_out), else it may join
 again, as a kick's */
 void network_game_server_kick_machine(
-	long machine_index,
+	int32_t machine_index,
 	boolean kept_out)
 {
 	struct network_game_server *server = global_network_game_server_get();
@@ -1409,7 +1409,7 @@ void network_game_server_kick_machine(
 }
 
 boolean network_game_server_drop_machine(
-	long machine_index,
+	int32_t machine_index,
 	short rejection_code)
 {
 	struct network_game_server *server = global_network_game_server_get();
@@ -1429,7 +1429,7 @@ boolean network_game_server_drop_machine(
 the game has no room for) */
 static boolean network_game_server_machine_may_add_player_ingame(
 	struct network_game_server *server,
-	long machine_index)
+	int32_t machine_index)
 {
 	short *count;
 
@@ -1444,7 +1444,7 @@ static boolean network_game_server_machine_may_add_player_ingame(
 	count = network_game_server_ingame_addition_count(network_game_server_client_machine_addresses[machine_index], FALSE);
 	if (count && *count >= MAXIMUM_INGAME_ADDITIONS_PER_ADDRESS)
 	{
-		network_event("client machine #%ld added too many players in game", machine_index);
+		network_event("client machine #%d added too many players in game", machine_index);
 		return FALSE;
 	}
 
@@ -1607,8 +1607,8 @@ boolean network_game_server_machine_without_delta(struct network_game_server *se
 #ifdef HALO_GAME_BROWSER
 boolean dedicated_server_active(void); /* (port/linux/host/dedicated.c) */
 boolean server_matchmaking_pregame(struct network_game *game); /* (port/linux/host/server_matchmaking.c) */
-long dedicated_playlist_count(void);
-char const *dedicated_playlist_map(long entry);
+int32_t dedicated_playlist_count(void);
+char const *dedicated_playlist_map(int32_t entry);
 #else
 /* (no dedicated server in a build without the game browser: port/linux/host is
 left out) */
@@ -1626,7 +1626,7 @@ static int network_game_server_mcc_asked = -1;
 static void network_game_server_port_cooperative_apply(struct network_game_server *server, short difficulty);
 /* (when the number changed: the record is sent again a little later, which
 the Delta machines that follow it read at the new number; 0 for none) */
-static unsigned long network_game_server_mcc_resend_time;
+static uint32_t network_game_server_mcc_resend_time;
 static int network_game_server_mcc_resends;
 /* (every 2 seconds for 20, while HOST_NUMBER goes every second: a client
 that lost one, or a record, takes a later; one that still has the map
@@ -1645,7 +1645,7 @@ static void network_game_server_mcc_version(
 	who joined at the one before) */
 	if (!mcc && dedicated_server_active())
 	{
-		long entry;
+		int32_t entry;
 
 		for (entry = 0; entry < dedicated_playlist_count(); entry++)
 		{
@@ -1693,12 +1693,12 @@ game is played at: how many machines in it would not follow (no Delta with
 mcc_maps), which leave. The host is asked first (invite_prompt_ask), unless
 it is a dedicated server or a test, or the build has no game browser, whose
 overlay asks */
-static long network_game_server_mcc_would_drop(
+static int32_t network_game_server_mcc_would_drop(
 	struct network_game_server *server,
 	char const *map_name)
 {
 	boolean want = mcc_level_name(map_name);
-	long index, count = 0;
+	int32_t index, count = 0;
 
 #ifndef HALO_GAME_BROWSER
 	return 0;
@@ -1732,8 +1732,8 @@ static char network_game_server_mcc_confirm_map[NETWORK_GAME_MAP_NAME_LENGTH];
 static boolean network_game_server_mcc_confirmed;
 /* (the hosting the question was asked in: a yes after the host left its
 lobby, or hosts another, changes nothing) */
-static unsigned long network_game_server_mcc_session;
-static unsigned long network_game_server_mcc_confirm_session;
+static uint32_t network_game_server_mcc_session;
+static uint32_t network_game_server_mcc_confirm_session;
 static struct network_game_server *network_game_server_mcc_confirm_server;
 /* (whether the question is out: asked and not yet answered or taken back) */
 static boolean network_game_server_mcc_asking;
@@ -1780,7 +1780,7 @@ static boolean network_game_server_mcc_confirm(
 	extern void invite_prompt_ask(char const *title, char const *question, char const *detail,
 		void (*answer_function)(boolean yes));
 	char detail[96];
-	long count;
+	int32_t count;
 
 	if (network_game_server_mcc_confirmed || !(count = network_game_server_mcc_would_drop(server, map_name)))
 		return FALSE;
@@ -1790,10 +1790,10 @@ static boolean network_game_server_mcc_confirm(
 	network_game_server_mcc_asking = TRUE;
 	csstrncpy(network_game_server_mcc_confirm_map, map_name, sizeof(network_game_server_mcc_confirm_map) - 1);
 	network_game_server_mcc_confirm_map[sizeof(network_game_server_mcc_confirm_map) - 1] = 0;
-	snprintf(detail, sizeof(detail), "%ld player%s without MCC maps will leave.", count, count == 1 ? "" : "s");
+	snprintf(detail, sizeof(detail), "%d player%s without MCC maps will leave.", count, count == 1 ? "" : "s");
 	invite_prompt_ask("MAP", mcc_level_name(map_name) ? "Switch to this MCC map?" : "Switch away from MCC?",
 		detail, network_game_server_mcc_confirm_answer);
-	network_event("asking the host before the lobby's map changes to %s (%ld would leave)", map_name, count);
+	network_event("asking the host before the lobby's map changes to %s (%d would leave)", map_name, count);
 	return TRUE;
 }
 #else
@@ -2002,12 +2002,12 @@ starts the count over) */
 static boolean network_game_server_network_lost(
 	struct network_game_server *server)
 {
-	static unsigned long down_time;
-	static unsigned long checked_time;
+	static uint32_t down_time;
+	static uint32_t checked_time;
 	static boolean asked;
 	static boolean available_asked;
-	static unsigned long asked_time;
-	unsigned long now = system_milliseconds();
+	static uint32_t asked_time;
+	uint32_t now = system_milliseconds();
 	boolean in_game = server->state == _network_game_server_state_ingame ||
 		server->state == _network_game_server_state_postgame;
 	boolean recent = checked_time && now - checked_time <= 2000;
@@ -2076,7 +2076,7 @@ static int network_game_server_listing_bots(
 	struct network_game_server *server)
 {
 	int bots = 0;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT; index++)
 	{
@@ -2086,7 +2086,7 @@ static int network_game_server_listing_bots(
 			continue;
 #if HALO_MPBOTS
 		{
-			int mpbots_machine_is_bot(long machine_index);
+			int mpbots_machine_is_bot(int32_t machine_index);
 
 			if (mpbots_machine_is_bot(player->machine_index))
 			{
@@ -2302,10 +2302,10 @@ boolean network_game_server_idle(
 		{
 			/* (who is in it, for the list's roster) */
 			static struct browser_roster_player roster[BROWSER_HOSTED_ROSTER];
-			long roster_count = 0;
-			long index;
+			int32_t roster_count = 0;
+			int32_t index;
 
-			for (index = 0; index < (long)NUMBEROF(game->players) && roster_count < BROWSER_HOSTED_ROSTER; index++)
+			for (index = 0; index < (int32_t)NUMBEROF(game->players) && roster_count < BROWSER_HOSTED_ROSTER; index++)
 			{
 				struct network_player const *player = &game->players[index];
 
@@ -2377,13 +2377,13 @@ exit:
 void countdown_timer_update(
 	struct countdown_timer *timer)
 {
-	unsigned long update_time = system_milliseconds();
+	uint32_t update_time = system_milliseconds();
 	/* (the time since, which the milliseconds' wrap leaves right: not
 	which time is greater) */
-	unsigned long elapsed_time = update_time - timer->last_update_time;
+	uint32_t elapsed_time = update_time - timer->last_update_time;
 
-	if (elapsed_time < (unsigned long)timer->time_remaining)
-		timer->time_remaining -= (long)elapsed_time;
+	if (elapsed_time < (uint32_t)timer->time_remaining)
+		timer->time_remaining -= (int32_t)elapsed_time;
 	else
 		timer->time_remaining = 0;
 
@@ -2392,15 +2392,15 @@ void countdown_timer_update(
 	return;
 }
 
-long countdown_timer_get_time_remaining(
+int32_t countdown_timer_get_time_remaining(
 	struct countdown_timer *timer)
 {
-	long time_remaining;
-	unsigned long update_time = system_milliseconds();
-	unsigned long elapsed_time = update_time - timer->last_update_time;
+	int32_t time_remaining;
+	uint32_t update_time = system_milliseconds();
+	uint32_t elapsed_time = update_time - timer->last_update_time;
 
-	if (elapsed_time < (unsigned long)timer->time_remaining)
-		timer->time_remaining -= (long)elapsed_time;
+	if (elapsed_time < (uint32_t)timer->time_remaining)
+		timer->time_remaining -= (int32_t)elapsed_time;
 	else
 		timer->time_remaining = 0;
 
@@ -2415,8 +2415,8 @@ long countdown_timer_get_time_remaining(
 
 void countdown_timer_increment(
 	struct countdown_timer *timer,
-	long adjustment,
-	long maximum)
+	int32_t adjustment,
+	int32_t maximum)
 {
 	countdown_timer_update(timer);
 
@@ -2442,13 +2442,13 @@ void countdown_timer_increment(
 
 void countdown_timer_decrement(
 	struct countdown_timer *timer,
-	long adjustment)
+	int32_t adjustment)
 {
-	unsigned long update_time = system_milliseconds();
-	unsigned long elapsed_time = update_time - timer->last_update_time;
+	uint32_t update_time = system_milliseconds();
+	uint32_t elapsed_time = update_time - timer->last_update_time;
 
-	if (elapsed_time < (unsigned long)timer->time_remaining)
-		timer->time_remaining -= (long)elapsed_time;
+	if (elapsed_time < (uint32_t)timer->time_remaining)
+		timer->time_remaining -= (int32_t)elapsed_time;
 	else
 		timer->time_remaining = 0;
 
@@ -2547,10 +2547,10 @@ seconds at most), so none is sent the round's settings. Whether to wait */
 static boolean network_game_server_opence_round_start(
 	struct network_game_server *server)
 {
-	static unsigned long waiting_since;
+	static uint32_t waiting_since;
 	boolean on = (boolean)opence_wire_host_round_rule(&server->game.variant);
 	boolean dropping = FALSE;
-	long index;
+	int32_t index;
 
 	/* (co-op, a game of no engine, plays no rule) */
 	if (server->game.variant.game_engine_index == game_engine_none)
@@ -2573,8 +2573,8 @@ static boolean network_game_server_opence_round_start(
 			}
 			if (network_game_server_drop_machine(machine->machine_index, _rejection_code_version_too_old))
 			{
-				network_event("dropping client machine %lx: the round plays OpenCE's enemy vehicle entry, which it did "
-					"not offer", (long)machine->machine_index);
+				network_event("dropping client machine %x: the round plays OpenCE's enemy vehicle entry, which it did "
+					"not offer", (int32_t)machine->machine_index);
 				dropping = TRUE;
 			}
 		}
@@ -2599,11 +2599,11 @@ left out of the game for still loading. Nothing is sent: only the log says it */
 static struct
 {
 	/* when the start was sent (system_milliseconds, 0: no wait timed) */
-	unsigned long started;
-	unsigned long slowest;
+	uint32_t started;
+	uint32_t slowest;
 	/* the machine that took longest so far (NONE: none yet), and whether it
 	was the server's own */
-	long slowest_machine;
+	int32_t slowest_machine;
 	boolean slowest_local;
 } network_game_server_load_times = { 0, 0, NONE, FALSE };
 
@@ -2617,12 +2617,12 @@ static void network_game_server_load_times_start(
 }
 
 static real network_game_server_load_times_seconds(
-	unsigned long milliseconds)
+	uint32_t milliseconds)
 {
 	return (real)milliseconds / 1000.0f;
 }
 
-static unsigned long network_game_server_load_times_elapsed(
+static uint32_t network_game_server_load_times_elapsed(
 	void)
 {
 	return network_game_server_load_times.started ? system_milliseconds() - network_game_server_load_times.started : 0;
@@ -2631,12 +2631,12 @@ static unsigned long network_game_server_load_times_elapsed(
 /* the machine's players' names, ", " between them, else "machine <n>" */
 static void network_game_server_load_times_names(
 	struct network_game_server *server,
-	long machine_index,
+	int32_t machine_index,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long index;
-	long length = 0;
+	int32_t index;
+	int32_t length = 0;
 
 	text[0] = 0;
 	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT && length < size - 1; index++)
@@ -2654,15 +2654,15 @@ static void network_game_server_load_times_names(
 		length += written;
 	}
 	if (!text[0])
-		snprintf(text, (size_t)size, "machine %ld", machine_index);
+		snprintf(text, (size_t)size, "machine %d", machine_index);
 }
 
 static void network_game_server_load_times_machine_loaded(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
-	long still_loading)
+	int32_t still_loading)
 {
-	unsigned long elapsed = network_game_server_load_times_elapsed();
+	uint32_t elapsed = network_game_server_load_times_elapsed();
 	boolean local = network_game_server_client_machine_is_local(server, machine);
 	char names[128];
 
@@ -2685,7 +2685,7 @@ static void network_game_server_load_times_machine_loaded(
 		network_event("load times: %s loaded the map in %.1f s%s", names,
 			network_game_server_load_times_seconds(elapsed), still_loading ? "" : ", the last");
 	else
-		network_event("load times: %s (machine %ld) loaded the map in %.1f s%s", names, (long)machine->machine_index,
+		network_event("load times: %s (machine %d) loaded the map in %.1f s%s", names, (int32_t)machine->machine_index,
 			network_game_server_load_times_seconds(elapsed), still_loading ? "" : ", the last");
 }
 
@@ -2710,14 +2710,14 @@ static void network_game_server_load_times_done(
 
 static void network_game_server_load_times_left_out(
 	struct network_game_server *server,
-	long machine_index)
+	int32_t machine_index)
 {
 	char names[128];
 
 	if (!network_game_server_load_times.started)
 		return;
 	network_game_server_load_times_names(server, machine_index, names, sizeof(names));
-	network_event("load times: %s (machine %ld) still hadn't loaded the map after %.1f s: left out of the game",
+	network_event("load times: %s (machine %d) still hadn't loaded the map after %.1f s: left out of the game",
 		names, machine_index, network_game_server_load_times_seconds(network_game_server_load_times_elapsed()));
 }
 
@@ -2779,7 +2779,7 @@ static void network_game_server_send_player_quit_messages_ingame(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine)
 {
-	long player_index;
+	int32_t player_index;
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x267,
 		_network_game_server_state_ingame == server->state);
@@ -2906,9 +2906,9 @@ boolean network_game_server_graceful_shutdown(
 
 void countdown_timer_set_time_remaining(
 	struct countdown_timer *timer,
-	long time_remaining)
+	int32_t time_remaining)
 {
-	unsigned long update_time = system_milliseconds();
+	uint32_t update_time = system_milliseconds();
 
 	timer->time_remaining = time_remaining;
 	timer->last_update_time = update_time;
@@ -3004,7 +3004,7 @@ boolean network_game_server_accept_client_machine_into_game(
 	struct network_game_server_client_machine *machine)
 {
 	boolean success = FALSE;
-	long machine_index;
+	int32_t machine_index;
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x3DA, server);
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x3DB, machine);
@@ -3017,7 +3017,7 @@ boolean network_game_server_accept_client_machine_into_game(
 	/* port: not a machine of an address dropped for cheating */
 	{
 		struct transport_address address = { { { 0 } } };
-		long index;
+		int32_t index;
 
 		network_connection_get_address(machine->connection, &address, FALSE);
 		for (index = 0; index < MAXIMUM_KICKED_ADDRESSES && address.address.long_words[0]; index++)
@@ -3078,7 +3078,7 @@ boolean network_game_server_accept_client_machine_into_game(
 		/* (and none in Halo 2 mode, which hosts no online games yet:
 		port/linux/game/halo2_mode.c) */
 		if (halo2_mode_active() && !network_game_server_client_machine_is_local(server, machine) &&
-			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS && halo2_mode_remote_machine_refused((unsigned long)address.address.long_words[0]))
+			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS && halo2_mode_remote_machine_refused((uint32_t)address.address.long_words[0]))
 		{
 			network_game_server_refusal_code = _rejection_code_game_is_closed;
 			return FALSE;
@@ -3106,9 +3106,9 @@ boolean network_game_server_accept_client_machine_into_game(
 			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS &&
 			network_distributed_address_limit() > 0)
 		{
-			unsigned long others[MAXIMUM_NETWORK_MACHINE_COUNT];
+			uint32_t others[MAXIMUM_NETWORK_MACHINE_COUNT];
 			short count = 0;
-			long other_index;
+			int32_t other_index;
 
 			for (other_index = 0; other_index < MAXIMUM_NETWORK_MACHINE_COUNT; other_index++)
 			{
@@ -3124,7 +3124,7 @@ boolean network_game_server_accept_client_machine_into_game(
 			}
 			if (network_distributed_address_full(address.address.long_words[0], others, count))
 			{
-				network_event("refusing a machine @ %s: %ld machines of its address are in the game already "
+				network_event("refusing a machine @ %s: %d machines of its address are in the game already "
 					"(network.max_machines_per_address)",
 					transport_address_to_string(&address), network_distributed_address_limit());
 				network_game_server_refusal_code = NETWORK_GAME_SERVER_REJECTION_CODE_ADDRESS_FULL;
@@ -3187,7 +3187,7 @@ boolean network_game_server_accept_client_machine_into_game(
 				game: the client's port is fixed, and internet play gives each
 				machine its own address. */
 				{
-					long other_index;
+					int32_t other_index;
 
 					for (other_index = 0; other_index < MAXIMUM_NETWORK_MACHINE_COUNT; other_index++)
 					{
@@ -3207,7 +3207,7 @@ boolean network_game_server_accept_client_machine_into_game(
 							of the same address, another machine) */
 							!network_game_server_client_machine_is_virtual(other))
 						{
-							network_event("machine #%ld joined from the address of machine #%ld, which is dropped",
+							network_event("machine #%d joined from the address of machine #%d, which is dropped",
 								machine_index, other_index);
 							network_game_server_drop_client_machine(server, other);
 						}
@@ -3267,7 +3267,7 @@ boolean network_game_server_switch_machine_from_postgame_to_pregame(
 void network_game_server_all_machines_have_loaded(
 	struct network_game_server *server)
 {
-	long client_machine_index;
+	int32_t client_machine_index;
 
 	network_event("all machines have successfully loaded");
 	network_game_server_load_times_done(server);
@@ -3305,8 +3305,8 @@ void network_game_server_client_machine_game_loading_complete(
 	struct network_game_server_client_machine *machine)
 {
 	boolean all_machines_loaded = TRUE;
-	long client_machine_index;
-	long loading_machine_count = 0;
+	int32_t client_machine_index;
+	int32_t loading_machine_count = 0;
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x4ED, server);
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x4EE, machine);
@@ -3345,7 +3345,7 @@ void network_game_server_client_machine_game_loading_complete(
 	lines as 128 machines load, and the host writes its log a line at a time */
 	if (loading_machine_count)
 	{
-		network_event("still waiting for machines to finish loading (%ld left)", loading_machine_count);
+		network_event("still waiting for machines to finish loading (%d left)", loading_machine_count);
 	}
 	network_game_server_load_times_machine_loaded(server, machine, loading_machine_count);
 
@@ -3360,7 +3360,7 @@ the last it waited for, left it waiting out the wait for the others) */
 static void network_game_server_check_loading_complete(
 	struct network_game_server *server)
 {
-	long client_machine_index;
+	int32_t client_machine_index;
 
 	if (server->state != _network_game_server_state_pregame ||
 		!server->sent_start_game_message ||
@@ -3390,7 +3390,7 @@ static boolean network_game_server_same_player(
 static boolean network_game_server_player_among(
 	struct network_player const *player,
 	struct network_player *players,
-	long count);
+	int32_t count);
 
 /* port: the players of the machines that left while the game loaded: every
 machine spawned them from the settings the game started with, and none was
@@ -3399,8 +3399,8 @@ they quit now */
 static void network_game_server_remove_players_gone_while_loading(
 	struct network_game_server *server)
 {
-	long count = (long)NUMBEROF(server->game.players);
-	long index;
+	int32_t count = (int32_t)NUMBEROF(server->game.players);
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -3450,7 +3450,7 @@ void network_game_server_handle_client_update_packet(
 	else
 	{
 		struct player_action actions[MAXIMUM_PLAYERS_PER_MACHINE] = { 0 };
-		long player_index;
+		int32_t player_index;
 
 		for (player_index = 0;
 			player_index < message_packet->player_count;
@@ -3484,8 +3484,8 @@ boolean network_game_server_add_player_to_game(
 		/* port: the smaller team (the Xbox game took turns with a counter of
 		its own, which a failed add or an earlier game moved on) */
 		{
-			long player_count_by_team[NUMBER_OF_MULTIPLAYER_TEAMS] = { 0, 0 };
-			long player_index;
+			int32_t player_count_by_team[NUMBER_OF_MULTIPLAYER_TEAMS] = { 0, 0 };
+			int32_t player_index;
 
 			for (player_index = 0; player_index < MAXIMUM_NETWORK_PLAYER_COUNT; player_index++)
 			{
@@ -3551,13 +3551,13 @@ void network_game_server_update_ticks(
 		case _network_game_server_state_ingame:
 		{
 			struct network_game_server_client_machine *client_machine = NULL;
-			long client_machine_index;
+			int32_t client_machine_index;
 			short tick_index;
 
 			for (tick_index = 0; tick_index < tick_count; tick_index++)
 			{
 				struct message_server_game_update game_update;
-				long update_number = server->next_update_number++;
+				int32_t update_number = server->next_update_number++;
 				void *message;
 
 				update_server_next_update();
@@ -3621,7 +3621,7 @@ void network_game_server_update_ticks(
 			network_game_server_delta_refusals) */
 			if (network_game_server_delta_only(server))
 			{
-				long machine_index = server->queued_player_valid ? server->queued_player.machine_index :
+				int32_t machine_index = server->queued_player_valid ? server->queued_player.machine_index :
 					server->waiting_player_count > 0 ? server->waiting_players[0].machine_index : NONE;
 
 				if (VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) &&
@@ -3806,9 +3806,9 @@ boolean network_game_server_client_machine_is_loaded(
 one being added) */
 static boolean network_game_server_machine_has_waiting_players(
 	struct network_game_server *server,
-	long machine_index)
+	int32_t machine_index)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < server->waiting_player_count; index++)
 	{
@@ -3821,9 +3821,9 @@ static boolean network_game_server_machine_has_waiting_players(
 /* whether players of the machine are in the game */
 static boolean network_game_server_machine_has_players(
 	struct network_game_server *server,
-	long machine_index)
+	int32_t machine_index)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT; index++)
 	{
@@ -3866,14 +3866,14 @@ static struct network_player (*late_joiner_players)[NUMBEROF(((struct network_ga
 static boolean network_game_server_late_joiners_allocate(
 	void)
 {
-	unsigned long size = MAXIMUM_NETWORK_MACHINE_COUNT * sizeof(*late_joiner_players);
+	uint32_t size = MAXIMUM_NETWORK_MACHINE_COUNT * sizeof(*late_joiner_players);
 
 	if (late_joiner_players)
 		return TRUE;
 	late_joiner_players = system_malloc(size);
 	if (!late_joiner_players)
 	{
-		error(_error_silent, "network server: no memory for the late joiners' players (%lu KB)", size / 1024);
+		error(_error_silent, "network server: no memory for the late joiners' players (%u KB)", size / 1024);
 		return FALSE;
 	}
 	csmemset(late_joiner_players, 0, size);
@@ -3901,9 +3901,9 @@ static boolean network_game_server_same_player(
 static boolean network_game_server_player_among(
 	struct network_player const *player,
 	struct network_player *players,
-	long count)
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -3918,9 +3918,9 @@ controller (a client finds the player to remove by those alone) */
 static boolean network_game_server_player_seat_among(
 	struct network_player const *player,
 	struct network_player *players,
-	long count)
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -3946,7 +3946,7 @@ static void network_game_server_tell_late_joiner_of_quitters(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
 	struct network_player *started,
-	long count)
+	int32_t count)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -3956,7 +3956,7 @@ static void network_game_server_tell_late_joiner_of_quitters(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct network_player quitter = player->network_player_data;
 		struct message_server_remove_player_ingame remove_player;
 		void *message;
@@ -3979,7 +3979,7 @@ static void network_game_server_tell_late_joiner_of_quitters(
 			sizeof(remove_player));
 		if (message)
 			network_game_server_send_message_to_client_machine(server, machine, message);
-		network_event("told machine #%d of a player who quit before it joined (slot %ld, machine #%d / controller #%d)",
+		network_event("told machine #%d of a player who quit before it joined (slot %d, machine #%d / controller #%d)",
 			machine->machine_index, slot, quitter.machine_index, quitter.controller_index);
 	}
 }
@@ -4000,27 +4000,27 @@ or a bot's (virtual), one that joined a Delta host without Delta
 (network_game_server_late_joiner_expects_players: game issue #2067). When
 its first player was added
 (system_milliseconds, 0 for not yet) */
-long config_integer(const char *name);
-unsigned long config_changes(void);
+int32_t config_integer(const char *name);
+uint32_t config_changes(void);
 
 /* (network.late_join_wait, in seconds, 0 to 30: read when Settings
 changes it) */
-static long network_game_server_late_join_wait_milliseconds(
+static int32_t network_game_server_late_join_wait_milliseconds(
 	void)
 {
-	static long milliseconds = 5000;
-	static unsigned long read_at = (unsigned long)-1;
+	static int32_t milliseconds = 5000;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
-		long seconds = config_integer("network.late_join_wait");
+		int32_t seconds = config_integer("network.late_join_wait");
 
 		read_at = config_changes();
 		milliseconds = (seconds < 0 ? 0 : seconds > 30 ? 30 : seconds) * 1000;
 	}
 	return milliseconds;
 }
-static unsigned long network_game_server_late_joiner_first_added[MAXIMUM_NETWORK_MACHINE_COUNT];
+static uint32_t network_game_server_late_joiner_first_added[MAXIMUM_NETWORK_MACHINE_COUNT];
 #ifdef HALO_GAME_BROWSER
 int delta_peer_game_machine_local_players(int machine_index); /* (port/linux/src/delta_peer_game.c) */
 #else
@@ -4030,9 +4030,9 @@ int delta_peer_game_machine_local_players(int machine_index); /* (port/linux/src
 /* the players of the machine in the game */
 static short network_game_server_machine_player_count(
 	struct network_game_server *server,
-	long machine_index)
+	int32_t machine_index)
 {
-	long index;
+	int32_t index;
 	short count = 0;
 
 	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT; index++)
@@ -4070,9 +4070,9 @@ static void network_game_server_start_late_joiner(
 	struct network_message *message;
 
 	{
-		long slot = machine - server->client_machines;
-		unsigned long now = system_milliseconds();
-		long wait_milliseconds = network_game_server_late_join_wait_milliseconds();
+		int32_t slot = machine - server->client_machines;
+		uint32_t now = system_milliseconds();
+		int32_t wait_milliseconds = network_game_server_late_join_wait_milliseconds();
 
 		/* (the time for its other players to join: above) */
 		if (slot >= 0 && slot < MAXIMUM_NETWORK_MACHINE_COUNT)
@@ -4082,7 +4082,7 @@ static void network_game_server_start_late_joiner(
 			if (wait_milliseconds > 0 &&
 				!network_game_server_client_machine_is_virtual(machine) &&
 				!network_game_server_machine_without_delta(server, machine) &&
-				now - network_game_server_late_joiner_first_added[slot] < (unsigned long)wait_milliseconds &&
+				now - network_game_server_late_joiner_first_added[slot] < (uint32_t)wait_milliseconds &&
 				network_game_server_machine_player_count(server, machine->machine_index) < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS &&
 				network_game_server_late_joiner_expects_players(server, machine))
 			{
@@ -4131,8 +4131,8 @@ static void network_game_server_start_late_joiner(
 		csmemcpy(late_joiner_players[machine->machine_index], server->game.players,
 			sizeof(late_joiner_players[machine->machine_index]));
 	}
-	network_event("machine #%d joins the game in progress at game tick #%ld", machine->machine_index,
-		(long)(unsigned short)begin_game.unused);
+	network_event("machine #%d joins the game in progress at game tick #%d", machine->machine_index,
+		(int32_t)(unsigned short)begin_game.unused);
 }
 
 /* whether the machine is joining the game in progress and not started yet
@@ -4162,7 +4162,7 @@ static void network_game_server_show_late_joiner_players(
 		network_event("failed to send machine #%d its players before it joins the game in progress", machine->machine_index);
 }
 
-long team_change_late_joiner(long list_index, short team);
+int32_t team_change_late_joiner(int32_t list_index, short team);
 
 /* port: a player of a machine joining the game in progress, not started
 yet, changes their settings in its pregame screen (X#83): their team, as
@@ -4177,8 +4177,8 @@ boolean network_game_server_late_joiner_player_settings(
 	struct network_player const *player)
 {
 	struct network_player const *record;
-	unsigned long now;
-	long slot;
+	uint32_t now;
+	int32_t slot;
 
 	if (!network_game_server_late_joiner_not_started(server, machine))
 		return FALSE;
@@ -4207,7 +4207,7 @@ boolean network_game_server_late_joiner_player_settings(
 		/* (one pick every few seconds a machine: each would flip the
 		teams and resend the record) */
 		if (network_game_server_late_joiner_pick_times[slot] &&
-			now - network_game_server_late_joiner_pick_times[slot] < (unsigned long)LATE_JOINER_PICK_INTERVAL)
+			now - network_game_server_late_joiner_pick_times[slot] < (uint32_t)LATE_JOINER_PICK_INTERVAL)
 		{
 			answer = "too soon";
 		}
@@ -4235,8 +4235,8 @@ waited for the limit above (one a second a machine) */
 static void network_game_server_late_joiner_replies(
 	struct network_game_server *server)
 {
-	unsigned long now = system_milliseconds();
-	long slot;
+	uint32_t now = system_milliseconds();
+	int32_t slot;
 
 	for (slot = 0; slot < MAXIMUM_NETWORK_MACHINE_COUNT; slot++)
 	{
@@ -4251,7 +4251,7 @@ static void network_game_server_late_joiner_replies(
 			continue;
 		}
 		if (network_game_server_late_joiner_reply_times[slot] &&
-			now - network_game_server_late_joiner_reply_times[slot] < (unsigned long)LATE_JOINER_REPLY_INTERVAL)
+			now - network_game_server_late_joiner_reply_times[slot] < (uint32_t)LATE_JOINER_REPLY_INTERVAL)
 		{
 			continue;
 		}
@@ -4266,7 +4266,7 @@ waited for their settings record's size (above), once it is known */
 static void network_game_server_start_waiting_late_joiners(
 	struct network_game_server *server)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < MAXIMUM_NETWORK_MACHINE_COUNT; slot++)
 	{
@@ -4295,9 +4295,9 @@ for 15 seconds: a pregame keep-alive every 5 */
 static void network_game_server_keep_late_joiners_alive(
 	struct network_game_server *server)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	struct message_server_pregame_keep_alive message_packet = { 0 };
-	long client_machine_index;
+	int32_t client_machine_index;
 
 	if (now - server->time_of_last_keep_alive <= 5UL * MILLISECONDS_PER_SECOND)
 		return;
@@ -4348,8 +4348,8 @@ void network_game_server_late_joiner_loaded(
 		machine->machine_index >= 0 && machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
 	{
 		struct network_player *started = late_joiner_players[machine->machine_index];
-		long count = (long)NUMBEROF(server->game.players);
-		long index;
+		int32_t count = (int32_t)NUMBEROF(server->game.players);
+		int32_t index;
 
 		/* the players who quit before it was started */
 		network_game_server_tell_late_joiner_of_quitters(server, machine, started, count);
@@ -4405,7 +4405,7 @@ void network_game_server_queue_player_for_addition(
 	started, and that waits for the machine's queued players (the repeats
 	among them, which fail to join) */
 	{
-		long index;
+		int32_t index;
 
 		if (server->queued_player_valid &&
 			server->queued_player.machine_index == player->machine_index &&
@@ -4421,7 +4421,7 @@ void network_game_server_queue_player_for_addition(
 				return;
 			}
 		}
-		for (index = 0; index < (long)NUMBEROF(server->game.players); index++)
+		for (index = 0; index < (int32_t)NUMBEROF(server->game.players); index++)
 		{
 			if (network_player_is_valid(&server->game.players[index]) &&
 				server->game.players[index].machine_index == player->machine_index &&
@@ -4518,7 +4518,7 @@ boolean network_game_server_adjust_machine_settings(
 
 void network_game_server_begin_game_start_countdown(
 	struct network_game_server *server,
-	long time_remaining)
+	int32_t time_remaining)
 {
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x5ED, server);
 
@@ -4566,11 +4566,11 @@ boolean server_needs_more_teams(
 	client's first settings put its player on the host's team for a few
 	seconds, and the start came then) */
 	if (network_rules_lobby_needs_both_teams(server->game.variant.universal_variant.teams != 0,
-		network_game_solo_game(), (long)server->game.player_count))
+		network_game_solo_game(), (int32_t)server->game.player_count))
 	{
 		short player_count_by_team[NUMBER_OF_MULTIPLAYER_TEAMS] = { 0, 0 };
-		long player_index;
-		long team_index;
+		int32_t player_index;
+		int32_t team_index;
 
 		for (player_index = 0;
 			player_index < MAXIMUM_NETWORK_PLAYER_COUNT;
@@ -4604,7 +4604,7 @@ boolean server_needs_more_teams(
 boolean server_has_a_player_on_each_machine(
 	struct network_game_server *server)
 {
-	long client_machine_index;
+	int32_t client_machine_index;
 
 	for (client_machine_index = 0;
 		client_machine_index < MAXIMUM_NETWORK_MACHINE_COUNT;
@@ -4617,7 +4617,7 @@ boolean server_has_a_player_on_each_machine(
 		if (network_game_server_client_machine_is_joined_to_game(server, client_machine))
 		{
 			boolean has_a_player = FALSE;
-			long player_index;
+			int32_t player_index;
 
 			for (player_index = 0;
 				player_index < MAXIMUM_NETWORK_PLAYER_COUNT;
@@ -4658,11 +4658,11 @@ boolean server_has_enough_machines(
 	struct network_game_server *server)
 {
 	boolean has_enough_machines;
-	long minimum_machine_count =
+	int32_t minimum_machine_count =
 		network_game_solo_game() ||
 		network_game_is_splitscreen_local() ? 1 : 2;
-	long machine_count = 0;
-	long client_machine_index;
+	int32_t machine_count = 0;
+	int32_t client_machine_index;
 
 #ifdef HALO_SERVER
 	{
@@ -4725,12 +4725,12 @@ boolean server_ok_to_countdown(
 		{
 			last_reason = reason;
 			network_event(
-				"lobby countdown %s: machines %s, a player on each machine %s, teams %s, players %ld of %ld, paused %s%s%s%s%s",
+				"lobby countdown %s: machines %s, a player on each machine %s, teams %s, players %d of %d, paused %s%s%s%s%s",
 				ok ? "ready" : "held",
 				enough_machines ? "yes" : "NO",
 				a_player_on_each ? "yes" : "NO",
 				teams_full ? "yes" : "NO",
-				(long)server->game.player_count, (long)server->game.minimum_players,
+				(int32_t)server->game.player_count, (int32_t)server->game.minimum_players,
 				server->countdown_state.paused ? "yes" : "no",
 				!ok ? " (failed:" : "",
 				(reason & 1) ? " machines" : "",
@@ -4773,7 +4773,7 @@ void network_game_generate_join_game_token(
 	{
 		char *build_timestamp = __DATE__ __TIME__;
 		int i, j, length = strlen(build_timestamp);
-		unsigned long tags_checksum = tag_groups_checksum();
+		uint32_t tags_checksum = tag_groups_checksum();
 
 		/* Release builds also incorporate compilation time and tag checksum. */
 		for (i = 0; i < sizeof(join_token); i++)
@@ -4800,7 +4800,7 @@ void network_game_generate_join_game_token(
 struct network_machine *network_game_server_get_client_machine(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *client_machine,
-	long *machine_index)
+	int32_t *machine_index)
 {
 	struct network_machine *machine;
 
@@ -4828,7 +4828,7 @@ struct network_connection *network_game_server_get_machine_connection(
 	struct network_machine *machine)
 {
 	struct network_connection *connection = NULL;
-	long index;
+	int32_t index;
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x72F,
 		server && network_machine_is_valid(machine));
@@ -4847,7 +4847,7 @@ struct network_connection *network_game_server_get_machine_connection(
 
 struct network_game_server_client_machine *network_game_server_get_client_machine_at_index(
 	struct network_game_server *server,
-	long index)
+	int32_t index)
 {
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x741,
 		server && (index<MAXIMUM_NETWORK_MACHINE_COUNT));
@@ -4861,7 +4861,7 @@ struct network_game_server_client_machine *network_game_server_get_client_machin
 
 struct network_game_server_client_machine *network_game_server_get_client_machine_at_address(
 	struct network_game_server *server,
-	unsigned long ip_address)
+	uint32_t ip_address)
 {
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x74D, server && ip_address);
 
@@ -4881,12 +4881,12 @@ proven is no machine's. Without a port, the machine of the address that is
 not the host's own, as before. */
 struct network_game_server_client_machine *network_game_server_get_client_machine_at_datagram_source(
 	struct network_game_server *server,
-	unsigned long ip_address,
+	uint32_t ip_address,
 	word port)
 {
 	struct network_game_server_client_machine *first = NULL;
 	struct network_game_server_client_machine *local = NULL;
-	long i;
+	int32_t i;
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x74D, server && ip_address);
 
@@ -4933,14 +4933,14 @@ again by another, falls behind) */
 boolean network_game_server_datagram_update_in_band(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
-	unsigned long update_number)
+	uint32_t update_number)
 {
-	unsigned long latest;
-	unsigned long earliest;
+	uint32_t latest;
+	uint32_t earliest;
 
 	if (server->next_update_number <= 0)
 		return FALSE;
-	latest = (unsigned long)server->next_update_number;
+	latest = (uint32_t)server->next_update_number;
 	earliest = latest > DATAGRAM_UPDATE_NUMBER_BAND ? latest - DATAGRAM_UPDATE_NUMBER_BAND : 0;
 	if (earliest < machine->last_received_update_sequence_number)
 		earliest = machine->last_received_update_sequence_number;
@@ -4973,19 +4973,19 @@ are stale or guessed wide; a machine nothing in band comes from is timed
 out. */
 struct network_game_server_client_machine *network_game_server_take_datagram_port(
 	struct network_game_server *server,
-	unsigned long ip_address,
+	uint32_t ip_address,
 	word port,
-	unsigned long update_number)
+	uint32_t update_number)
 {
 	struct network_game_server_client_machine *machine = NULL;
 	struct network_game_server_client_machine *local = NULL;
 	struct network_game_server_client_machine *unproven = NULL;
 	struct network_game_server_datagram_port_move *move;
-	unsigned long now;
-	long candidate_count = 0;
-	long unproven_count = 0;
-	long index;
-	long i;
+	uint32_t now;
+	int32_t candidate_count = 0;
+	int32_t unproven_count = 0;
+	int32_t index;
+	int32_t i;
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x74D, server && ip_address);
 
@@ -5047,7 +5047,7 @@ struct network_game_server_client_machine *network_game_server_take_datagram_por
 		if (!machine || network_game_server_client_machine_datagram_ports[machine - server->client_machines])
 			return NULL;
 	}
-	index = (long)(machine - server->client_machines);
+	index = (int32_t)(machine - server->client_machines);
 
 	/* (in sequence; one that isn't changes nothing, so a stray can't undo
 	a port being proven) */
@@ -5092,7 +5092,7 @@ struct network_game_server_client_machine *network_game_server_take_datagram_por
 	address: the join rule drops the earlier) */
 	if (unproven_count > 1)
 	{
-		network_event("client machine #%d's datagrams taken from port %d of %ld machines of one address with no port yet "
+		network_event("client machine #%d's datagrams taken from port %d of %d machines of one address with no port yet "
 			"(copies on this computer)", machine->machine_index, port, unproven_count);
 	}
 	network_game_server_client_machine_datagram_ports[index] = port;
@@ -5112,7 +5112,7 @@ void network_game_server_note_datagram_port(
 	struct network_game_server_client_machine *client_machine,
 	word port)
 {
-	long index = (long)(client_machine - server->client_machines);
+	int32_t index = (int32_t)(client_machine - server->client_machines);
 
 	if (port && index >= 0 && index < MAXIMUM_NETWORK_MACHINE_COUNT)
 	{
@@ -5126,7 +5126,7 @@ word network_game_server_get_datagram_port(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *client_machine)
 {
-	long index = (long)(client_machine - server->client_machines);
+	int32_t index = (int32_t)(client_machine - server->client_machines);
 
 	return index >= 0 && index < MAXIMUM_NETWORK_MACHINE_COUNT ?
 		network_game_server_client_machine_datagram_ports[index] : 0;
@@ -5188,7 +5188,7 @@ boolean network_game_server_change_map_name(
 	struct network_game_server *server,
 	char const *map_name)
 {
-	long client_machine_index;
+	int32_t client_machine_index;
 
 	match_assert(
 		NETWORK_SERVER_MANAGER_FILE,
@@ -5254,7 +5254,7 @@ boolean network_game_server_change_map_name(
 	server->game.map.name[NETWORK_GAME_MAP_NAME_LENGTH - 1] = 0;
 	/* port: a Halo PC map by its own name, and its version, which says
 	which file of that name it is (cache_files_map_choose) */
-	server->game.map.version = (long)cache_files_map_choose(server->game.map.name, NETWORK_GAME_MAP_NAME_LENGTH);
+	server->game.map.version = (int32_t)cache_files_map_choose(server->game.map.name, NETWORK_GAME_MAP_NAME_LENGTH);
 	/* (renamed so: this machine plays it by that name too, the file of its
 	version, as its clients do) */
 	if (csstrcmp(server->game.map.name, map_name))
@@ -5377,7 +5377,7 @@ boolean network_game_server_remove_client_machine_from_game(
 			{
 				/* players this machine queued to join in game go with it: a
 				machine that joins later may get its index */
-				long waiting_index = 0;
+				int32_t waiting_index = 0;
 
 				if (server->queued_player_valid &&
 					server->queued_player.machine_index == client->machine_index)
@@ -5471,7 +5471,7 @@ static boolean network_game_server_client_machine_timed_out(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine)
 {
-	unsigned long silence = system_milliseconds() - machine->last_heard_time;
+	uint32_t silence = system_milliseconds() - machine->last_heard_time;
 
 	if (!network_game_server_client_machine_is_joined_to_game(server, machine))
 		return silence > NETWORK_GAME_SERVER_JOIN_TIMEOUT;
@@ -5600,7 +5600,7 @@ static void dump_network_game_data(
 	network_event("%snetwork_game_data", prefix);
 	network_event("%smachine_count %d", prefix, network_game_data->machine_count);
 	{
-		long itr;
+		int32_t itr;
 		for (itr = 0; itr < MAXIMUM_NETWORK_MACHINE_COUNT; itr++)
 		{
 			/* the native builds log only the slots in use, a line each: each
@@ -5619,7 +5619,7 @@ static void dump_network_game_data(
 
 	network_event("%splayer_count %d", prefix, network_game_data->player_count);
 	{
-		long itr;
+		int32_t itr;
 		for (itr = 0; itr < MAXIMUM_NETWORK_PLAYER_COUNT; itr++)
 		{
 			if (network_game_data->players[itr].machine_index == NONE)
@@ -5649,7 +5649,7 @@ static void network_game_server_dump(
 	struct network_game_server *server)
 {
 #ifdef DEBUG
-	long itr;
+	int32_t itr;
 
 	network_event("*************BEGIN*************");
 	network_event("\tconnection %x", server->connection);
@@ -5761,7 +5761,7 @@ void network_game_server_update_countdown(
 			}
 			else
 			{
-				unsigned long now = system_milliseconds();
+				uint32_t now = system_milliseconds();
 
 				if (countdown_event == _network_game_server_countdown_event_start_immediately)
 				{
@@ -5791,7 +5791,7 @@ void network_game_server_update_countdown(
 						network_game_solo_game() ||
 						other_players)
 					{
-						unsigned long countdown;
+						uint32_t countdown;
 
 						if (network_game_is_splitscreen_local())
 							countdown = NETWORK_GAME_SPLITSCREEN_COUNTDOWN_TIME;
@@ -5860,12 +5860,12 @@ void get_unique_random_name(
 	struct network_player *player)
 {
 	wchar_t const *name;
-	long duplicate_count;
-	long attempt_count = 0;
+	int32_t duplicate_count;
+	int32_t attempt_count = 0;
 
 	do
 	{
-		long player_index;
+		int32_t player_index;
 
 		name = network_game_get_random_player_name();
 		duplicate_count = 0;
@@ -5894,15 +5894,15 @@ void get_unique_random_name(
 	if (duplicate_count != 0)
 	{
 		wchar_t base_name[NETWORK_PLAYER_NAME_LENGTH];
-		long number;
+		int32_t number;
 
 		csmemcpy(base_name, player->name, sizeof(base_name));
 		for (number = 2; number < 1000 && !player_name_is_unique(server, player->name); number++)
 		{
 			wchar_t digits[4];
-			long digit_count = 0;
-			long base_length = (long)ustrlen(base_name);
-			long value;
+			int32_t digit_count = 0;
+			int32_t base_length = (int32_t)ustrlen(base_name);
+			int32_t value;
 
 			for (value = number; value; value /= 10)
 			{
@@ -5925,13 +5925,13 @@ void get_unique_random_color(
 	struct network_game_server *server,
 	struct network_player *player)
 {
-	long attempt_count = 0;
-	long color_index;
+	int32_t attempt_count = 0;
+	int32_t color_index;
 	boolean unique;
 
 	do
 	{
-		long player_index;
+		int32_t player_index;
 
 		color_index = attempt_count < MAXIMUM_GOOD_COLOR_ATTEMPTS
 			? player_profile_get_random_good_color()
@@ -5964,7 +5964,7 @@ static boolean player_name_is_unique(
 	struct network_game_server *server,
 	wchar_t const *name)
 {
-	long player_index;
+	int32_t player_index;
 
 	for (player_index = 0;
 		player_index < MAXIMUM_NETWORK_PLAYER_COUNT;
@@ -6007,7 +6007,7 @@ native builds hold) */
 static struct
 {
 	wchar_t name[NETWORK_GAME_NAME_LENGTH];
-	long maximum_players;
+	int32_t maximum_players;
 } network_game_server_port_settings;
 
 static void network_game_server_port_settings_apply(
@@ -6050,7 +6050,7 @@ static void network_game_server_port_multiplayer_maximum(
 
 void network_game_server_port_set_settings(
 	wchar_t const *name,
-	long maximum_players)
+	int32_t maximum_players)
 {
 	struct network_game_server *server = global_network_game_server_get();
 
@@ -6147,7 +6147,7 @@ static void network_game_server_cooperative_round(
 	server->game.variant_options.friendly_fire = friendly_fire;
 	csstrncpy(server->game.map.name, network_game_server_cooperative_next_map, sizeof(server->game.map.name) - 1);
 	server->game.map.name[sizeof(server->game.map.name) - 1] = 0;
-	server->game.map.version = (long)cache_files_map_choose(server->game.map.name, sizeof(server->game.map.name));
+	server->game.map.version = (int32_t)cache_files_map_choose(server->game.map.name, sizeof(server->game.map.name));
 	main_set_multiplayer_map_name(server->game.map.name);
 	server->game.maximum_teams = 1;
 #ifdef HALO_CONSOLE_COOP_PLAYERS
@@ -6307,7 +6307,7 @@ static boolean network_game_server_setup_game_from_playlist(
 		network_game_generate_local_machine_name(machine_name);
 		ustrncpy(server->game.name, machine_name, NETWORK_GAME_NAME_LENGTH - 1);
 		server->game.name[NETWORK_GAME_NAME_LENGTH - 1] = L'\0';
-		server->game.map.version = (long)cache_files_map_choose(server->game.map.name, sizeof(server->game.map.name));
+		server->game.map.version = (int32_t)cache_files_map_choose(server->game.map.name, sizeof(server->game.map.name));
 		server->game.minimum_players = network_game_solo_game() ? 1 : 2;
 		server->game.maximum_players = MAXIMUM_HOSTED_PLAYER_COUNT;
 		network_game_server_port_settings_apply(server);
@@ -6363,11 +6363,11 @@ static boolean network_game_server_add_new_client(
 					/* port: the connections of an address that have not joined
 					yet (each holds a machine's slot until the join timeout):
 					a few, so that one machine does not take them all */
-					long waiting_count = 0;
-					long other_index;
+					int32_t waiting_count = 0;
+					int32_t other_index;
 					/* port: the machines connected already (a game of this
 					machine alone takes its own, the first) */
-					long connected_count = 0;
+					int32_t connected_count = 0;
 					extern boolean determinism_check_active(void);
 
 					for (other_index = 0; other_index < MAXIMUM_NETWORK_MACHINE_COUNT; other_index++)
@@ -6508,7 +6508,7 @@ static boolean network_game_server_handle_client_machines(
 {
 	boolean success = TRUE;
 	int i;
-	unsigned long start_time = system_milliseconds();
+	uint32_t start_time = system_milliseconds();
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x827, server);
 
@@ -6531,7 +6531,7 @@ static boolean network_game_server_handle_client_machines(
 				network_game_server_kick_pending[machine_index] = _kick_none;
 #ifdef HALO_SERVER
 				{
-					void server_ce_machine_dropped(long machine_index);
+					void server_ce_machine_dropped(int32_t machine_index);
 
 					server_ce_machine_dropped(machine_index);
 				}
@@ -6570,7 +6570,7 @@ static boolean network_game_server_handle_client_machines(
 			word message_buffer[MAXIMUM_NETWORK_MESSAGE_SIZE / sizeof(word)];
 			word *message = message_buffer;
 			word message_buffer_size = sizeof(message_buffer);
-			unsigned long machine_start_time = system_milliseconds();
+			uint32_t machine_start_time = system_milliseconds();
 
 			while (success && network_connection_read(
 				client_machine->connection,
@@ -6626,7 +6626,7 @@ static boolean network_game_server_handle_client_machines(
 
 				/* (port: how long, and in which step: joining, loading or
 				playing, warthog-xbox #210) */
-				network_event("client machine %x timed out: nothing heard for %lu ms (%s)", machine_index,
+				network_event("client machine %x timed out: nothing heard for %u ms (%s)", machine_index,
 					system_milliseconds() - client_machine->last_heard_time,
 					!network_game_server_client_machine_is_joined_to_game(server, client_machine) ? "joining" :
 					TEST_FLAG(client_machine->flags, _network_client_machine_level_loaded_bit) ? "in the game" :
@@ -6644,7 +6644,7 @@ static boolean network_game_server_handle_client_machines(
 				short machine_index = client_machine->machine_index;
 				struct message_server_machine_rejected rejection;
 				struct network_message *message;
-				unsigned long address = network_game_server_client_machine_addresses[machine_index];
+				uint32_t address = network_game_server_client_machine_addresses[machine_index];
 				boolean kept_out = network_game_server_kick_pending[machine_index] == _kick_kept_out;
 
 				rejection.reason = network_game_server_kick_rejection_codes[machine_index];
@@ -6728,11 +6728,11 @@ static void network_game_server_reject_connection_game_is_full(
 static boolean network_game_server_idle_postgame_tasks(
 	struct network_game_server *server)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean success = TRUE;
 
 	/* (the time since, which the milliseconds' wrap leaves right) */
-	if (now - (unsigned long)server->time_of_last_keep_alive > 5UL * MILLISECONDS_PER_SECOND)
+	if (now - (uint32_t)server->time_of_last_keep_alive > 5UL * MILLISECONDS_PER_SECOND)
 	{
 		struct message_server_postgame_keep_alive message_packet = { 0 };
 		struct network_message *message;
@@ -6743,7 +6743,7 @@ static boolean network_game_server_idle_postgame_tasks(
 			sizeof(message_packet));
 		network_game_server_send_message_to_all_machines(server, message);
 
-		server->time_of_last_keep_alive = (long)now;
+		server->time_of_last_keep_alive = (int32_t)now;
 	}
 
 	return success;
@@ -6757,8 +6757,8 @@ fetch, a server monitor) holds the start no more than the wait */
 static boolean network_game_server_joiner_players_due(
 	struct network_game_server *server)
 {
-	unsigned long now = system_milliseconds();
-	long i;
+	uint32_t now = system_milliseconds();
+	int32_t i;
 
 	for (i = 0; i < MAXIMUM_NETWORK_MACHINE_COUNT; i++)
 	{
@@ -6772,7 +6772,7 @@ static boolean network_game_server_joiner_players_due(
 			!network_game_server_machine_has_players(server, machine_index) &&
 			!network_game_server_machine_has_waiting_players(server, machine_index) &&
 			now - network_game_server_client_machine_join_times[machine_index] <
-				(unsigned long)NETWORK_GAME_SERVER_JOINER_PLAYERS_WAIT)
+				(uint32_t)NETWORK_GAME_SERVER_JOINER_PLAYERS_WAIT)
 		{
 			return TRUE;
 		}
@@ -6783,7 +6783,7 @@ static boolean network_game_server_joiner_players_due(
 static boolean network_game_server_have_all_machines_have_precached(
 	struct network_game_server *server)
 {
-	long i;
+	int32_t i;
 	boolean all_machines_have_precached = TRUE;
 
 	for (i = 0; i < MAXIMUM_NETWORK_MACHINE_COUNT; i++)
@@ -6830,20 +6830,20 @@ until it left (#1049). After network.pregame_load_timeout seconds past the
 countdown's end (90 by default, at most an hour, 0 for no limit), each
 machine still not loaded is dropped, as a machine that times out is, and the
 game starts with the others. The host's own machine is never dropped. */
-static unsigned long network_game_server_pregame_load_held_since;
+static uint32_t network_game_server_pregame_load_held_since;
 
-static unsigned long network_game_server_pregame_load_timeout_milliseconds(
+static uint32_t network_game_server_pregame_load_timeout_milliseconds(
 	void)
 {
-	static unsigned long milliseconds = 90UL * MILLISECONDS_PER_SECOND;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t milliseconds = 90UL * MILLISECONDS_PER_SECOND;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
-		long seconds = config_integer("network.pregame_load_timeout");
+		int32_t seconds = config_integer("network.pregame_load_timeout");
 
 		read_at = config_changes();
-		milliseconds = (unsigned long)(seconds < 0 ? 0 : seconds > 3600 ? 3600 : seconds) * MILLISECONDS_PER_SECOND;
+		milliseconds = (uint32_t)(seconds < 0 ? 0 : seconds > 3600 ? 3600 : seconds) * MILLISECONDS_PER_SECOND;
 	}
 	return milliseconds;
 }
@@ -6856,9 +6856,9 @@ static void network_game_server_pregame_load_timeout(
 	struct network_game_server *server,
 	boolean held)
 {
-	unsigned long now = system_milliseconds();
-	unsigned long timeout = network_game_server_pregame_load_timeout_milliseconds();
-	long i;
+	uint32_t now = system_milliseconds();
+	uint32_t timeout = network_game_server_pregame_load_timeout_milliseconds();
+	int32_t i;
 
 	if (!held || !timeout || network_game_server_have_all_machines_have_precached(server))
 	{
@@ -6887,7 +6887,7 @@ static void network_game_server_pregame_load_timeout(
 			continue;
 		}
 		/* (its index, never its address: the log may be shared) */
-		network_event("machine #%d has not loaded the map %lu seconds after the countdown ended; "
+		network_event("machine #%d has not loaded the map %u seconds after the countdown ended; "
 			"dropping it (network.pregame_load_timeout)", machine_index, timeout / MILLISECONDS_PER_SECOND);
 		if (!network_game_server_drop_client_machine(server, machine))
 			network_event("failed to remove client machine %x from game", machine_index);
@@ -6897,12 +6897,12 @@ static void network_game_server_pregame_load_timeout(
 static boolean network_game_server_idle_pregame_tasks(
 	struct network_game_server *server)
 {
-	long now = (long)system_milliseconds();
+	int32_t now = (int32_t)system_milliseconds();
 	boolean success = TRUE;
 
 	if (server->sent_start_game_message == FALSE)
 	{
-		long itr;
+		int32_t itr;
 
 #ifdef HALO_GAME_BROWSER
 		/* port: a party kept on one team where the teams stay even
@@ -6922,7 +6922,7 @@ static boolean network_game_server_idle_pregame_tasks(
 			for (;;)
 			{
 				short count[2] = { 0, 0 };
-				long last[2] = { NONE, NONE };
+				int32_t last[2] = { NONE, NONE };
 				short bigger;
 
 				for (itr = 0; itr < MAXIMUM_NETWORK_PLAYER_COUNT; itr++)
@@ -7014,8 +7014,8 @@ static boolean network_game_server_idle_pregame_tasks(
 				if ((success = network_game_server_start_network_game(server)) != TRUE)
 					network_event("network_game_server_start_network_game() failed");
 			}
-			else if ((long)((unsigned long)now -
-				(unsigned long)server->countdown_state.last_countdown_message_time) >
+			else if ((int32_t)((uint32_t)now -
+				(uint32_t)server->countdown_state.last_countdown_message_time) >
 				MILLISECONDS_PER_SECOND)
 			{
 				send_countdown_update = TRUE;
@@ -7030,7 +7030,7 @@ static boolean network_game_server_idle_pregame_tasks(
 
 				if (ok_to_countdown)
 				{
-					long time_remaining = countdown_timer_get_time_remaining(
+					int32_t time_remaining = countdown_timer_get_time_remaining(
 						&server->countdown_state.timer);
 
 					message_packet.seconds_to_start =
@@ -7062,7 +7062,7 @@ static boolean network_game_server_idle_pregame_tasks(
 		else
 		{
 			network_game_server_pregame_load_timeout(server, FALSE);
-			if ((unsigned long)now - (unsigned long)server->time_of_last_keep_alive >
+			if ((uint32_t)now - (uint32_t)server->time_of_last_keep_alive >
 				5UL * MILLISECONDS_PER_SECOND)
 			{
 				struct message_server_pregame_keep_alive message_packet = { 0 };
@@ -7084,7 +7084,7 @@ static boolean network_game_server_idle_pregame_tasks(
 		client drops a connection it hears nothing on for 15 seconds, less than
 		the wait for the others: keep their connections alive (a client in game
 		ignores a pregame keep-alive) */
-		if ((unsigned long)now - (unsigned long)server->time_of_last_keep_alive >
+		if ((uint32_t)now - (uint32_t)server->time_of_last_keep_alive >
 			5UL * MILLISECONDS_PER_SECOND)
 		{
 			struct message_server_pregame_keep_alive message_packet = { 0 };
@@ -7166,7 +7166,7 @@ boolean network_game_server_reset_to_pregame(
 	 * VC7 converts the unsigned result back to the same signed bit pattern.
 	 */
 	server->game.number_of_games_played =
-		(long)((unsigned long)server->game.number_of_games_played + 1);
+		(int32_t)((uint32_t)server->game.number_of_games_played + 1);
 
 	if (server->state == _network_game_server_state_postgame)
 	{
@@ -7347,7 +7347,7 @@ void network_game_server_dedicated_start_countdown(
 countdown, when one may run; TRUE if it started */
 boolean network_game_server_dedicated_start_countdown_now(
 	struct network_game_server *server,
-	long milliseconds)
+	int32_t milliseconds)
 {
 	if (!server ||
 		server->state != _network_game_server_state_pregame ||
@@ -7371,11 +7371,11 @@ order (the game keeps its addresses swapped, transport_endpoint_winsock.c):
 an internet player's virtual address (port/linux/src/p2p.c); 0 for the
 host's own or one not connected (the game list's confirmed players,
 game_engine.c) */
-unsigned long network_game_server_machine_ipv4_address(
+uint32_t network_game_server_machine_ipv4_address(
 	struct network_game_server *server,
 	short machine_index)
 {
-	long index;
+	int32_t index;
 
 	if (!server)
 		return 0;
@@ -7412,7 +7412,7 @@ static void network_game_server_delta_frame(
 	static struct delta_peer_game_machine machines[MAXIMUM_NETWORK_MACHINE_COUNT];
 	static signed char player_machines[DELTA_PEER_MAXIMUM_PLAYERS];
 	int count = 0;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_NETWORK_MACHINE_COUNT && count < DELTA_PEER_MAXIMUM_MACHINES; index++)
 	{
@@ -7445,7 +7445,7 @@ static void network_game_server_delta_frame(
 	if (shadowrun_network_console_host())
 	{
 		unsigned char link_indices[DELTA_PEER_MAXIMUM_MACHINES];
-		unsigned long link_addresses[DELTA_PEER_MAXIMUM_MACHINES];
+		uint32_t link_addresses[DELTA_PEER_MAXIMUM_MACHINES];
 		int link_count = 0;
 
 		for (index = 0; index < count; index++)
@@ -7453,7 +7453,7 @@ static void network_game_server_delta_frame(
 			if (machines[index].local)
 				continue;
 			link_indices[link_count] = machines[index].machine_index;
-			link_addresses[link_count] = (unsigned long)machines[index].ipv4;
+			link_addresses[link_count] = (uint32_t)machines[index].ipv4;
 			link_count++;
 		}
 		shadowrun_network_console_link_host_frame(link_indices, link_addresses, link_count);
@@ -7462,7 +7462,7 @@ static void network_game_server_delta_frame(
 }
 
 void network_distributed_host_notice(char const *text);
-void distributed_send_notice_to_machine(long machine_index, char const *text);
+void distributed_send_notice_to_machine(int32_t machine_index, char const *text);
 
 /* whether the game is played only between Delta machines: a Bomb game type,
 or a pack's map of a build the cache files do not list (cache_files.c,
@@ -7504,7 +7504,7 @@ key's memory class) while the 2005 build's content is merged into the
 arenas (shadowrun_content.c, unless HALO_SHADOWRUN_CONTENT=2004): more than
 its memory loads */
 static boolean network_game_server_shadowrun_memory_short(
-	long machine_index)
+	int32_t machine_index)
 {
 	char const *content = getenv("HALO_SHADOWRUN_CONTENT");
 	int memory_class = delta_peer_game_machine_memory_class((int)machine_index);
@@ -7517,13 +7517,13 @@ static boolean network_game_server_shadowrun_memory_short(
 static void network_game_server_delta_refusals(
 	struct network_game_server *server)
 {
-	static unsigned long refused_addresses[MAXIMUM_NETWORK_MACHINE_COUNT];
-	long index;
+	static uint32_t refused_addresses[MAXIMUM_NETWORK_MACHINE_COUNT];
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_NETWORK_MACHINE_COUNT; index++)
 	{
 		struct network_game_server_client_machine *machine = &server->client_machines[index];
-		unsigned long address;
+		uint32_t address;
 		/* (port: a Delta machine whose HELLO is under its platform's floor
 		in the legacy table in use (docs/delta/versioning.md, "Platform
 		floors"), in any game: judged by that alone) */
@@ -7569,7 +7569,7 @@ static void network_game_server_delta_refusals(
 				refused_addresses[index] = 0;
 				continue;
 			}
-			address = (unsigned long)network_game_server_machine_ipv4_address(server, machine->machine_index);
+			address = (uint32_t)network_game_server_machine_ipv4_address(server, machine->machine_index);
 			if (refused_addresses[index] == address && address)
 				continue;
 			refused_addresses[index] = address;
@@ -7580,7 +7580,7 @@ static void network_game_server_delta_refusals(
 					SHADOWRUN_MODE_NEEDS_128_MB_XBOX : SHADOWRUN_MODE_NEEDS_SHADOWTHINGY);
 				if (network_game_server_drop_machine(machine->machine_index, _rejection_code_version_too_old))
 				{
-					network_event("shadowrun: client machine #%ld %s: dropped", (long)machine->machine_index,
+					network_event("shadowrun: client machine #%d %s: dropped", (int32_t)machine->machine_index,
 						memory_short ? "is a 64 MB Xbox, and the 2005 content is merged" :
 						"lacks the Shadowrun capability");
 				}
@@ -7661,7 +7661,7 @@ static void network_game_server_delta_refusals(
 		{
 			continue;
 		}
-		address = (unsigned long)network_game_server_machine_ipv4_address(server, machine->machine_index);
+		address = (uint32_t)network_game_server_machine_ipv4_address(server, machine->machine_index);
 		/* (once: the drop takes effect when the server next looks at its
 		machines) */
 		if (refused_addresses[index] == address && address)
@@ -7675,8 +7675,8 @@ static void network_game_server_delta_refusals(
 		{
 			char names[96];
 			char notice[160];
-			long length = 0;
-			long player_index;
+			int32_t length = 0;
+			int32_t player_index;
 
 			names[0] = 0;
 			for (player_index = 0; player_index < MAXIMUM_NETWORK_PLAYER_COUNT; player_index++)
@@ -7686,13 +7686,13 @@ static void network_game_server_delta_refusals(
 
 				if (!network_player_is_valid(player) || player->machine_index != machine->machine_index)
 					continue;
-				if (length && length + 2 < (long)sizeof(names))
+				if (length && length + 2 < (int32_t)sizeof(names))
 				{
 					names[length++] = ',';
 					names[length++] = ' ';
 				}
 				for (character = 0; character < NUMBEROF(player->name) && player->name[character] &&
-					length < (long)sizeof(names) - 1; character++)
+					length < (int32_t)sizeof(names) - 1; character++)
 				{
 					names[length++] = player->name[character] >= 0x20 && player->name[character] < 0x7F ?
 						(char)player->name[character] : '?';
@@ -7703,8 +7703,8 @@ static void network_game_server_delta_refusals(
 			{
 				snprintf(notice, sizeof(notice), "%s left: needs a newer build for their platform",
 					names[0] ? names : "A player");
-				network_event("client machine #%ld says network version %d, under its platform's floor (%d): dropped",
-					(long)machine->machine_index, delta_peer_game_machine_legacy_version(machine->machine_index),
+				network_event("client machine #%d says network version %d, under its platform's floor (%d): dropped",
+					(int32_t)machine->machine_index, delta_peer_game_machine_legacy_version(machine->machine_index),
 					delta_platform_floor(delta_peer_game_machine_platform(machine->machine_index)));
 			}
 			else if (number_changed)
@@ -7712,8 +7712,8 @@ static void network_game_server_delta_refusals(
 				snprintf(notice, sizeof(notice), "%s left: %s", names[0] ? names : "A player",
 					mcc_map ? "Needs MCC maps (this game now plays an MCC map)" :
 						"this game now plays at another version");
-				network_event("client machine #%ld joined at network version %u, and the game is now at %d: dropped",
-					(long)machine->machine_index, joined_number, delta_legacy_announce());
+				network_event("client machine #%d joined at network version %u, and the game is now at %d: dropped",
+					(int32_t)machine->machine_index, joined_number, delta_legacy_announce());
 			}
 			else if (mode_refusal != NETWORK_RULES_MODE_PLAYS)
 			{
@@ -7723,24 +7723,24 @@ static void network_game_server_delta_refusals(
 				{
 					snprintf(notice, sizeof(notice), "%s can't play %s: it needs network version %d or later",
 						names[0] ? names : "A player", mode_name, NETWORK_RULES_MODES_VERSION);
-					network_event("modes: client machine #%ld has no Delta and the host announces %d, before %d: "
-						"it would read a record without the mode: dropped", (long)machine->machine_index,
+					network_event("modes: client machine #%d has no Delta and the host announces %d, before %d: "
+						"it would read a record without the mode: dropped", (int32_t)machine->machine_index,
 						delta_legacy_announce(), NETWORK_RULES_MODES_VERSION);
 				}
 				else
 				{
 					snprintf(notice, sizeof(notice), "%s can't play %s: their build doesn't have it",
 						names[0] ? names : "A player", mode_name);
-					network_event("modes: client machine #%ld lacks game_modes or the mode (%s): dropped",
-						(long)machine->machine_index, mode_name);
+					network_event("modes: client machine #%d lacks game_modes or the mode (%s): dropped",
+						(int32_t)machine->machine_index, mode_name);
 				}
 			}
 			else if (mcc_map)
 			{
 				snprintf(notice, sizeof(notice), "%s cannot play this MCC map: it plays only with copies that "
 					"have MCC maps (Chupathingy 0.9.1 or later on a computer)", names[0] ? names : "A player");
-				network_event("mcc: client machine #%ld is a Delta machine without mcc_maps: dropped",
-					(long)machine->machine_index);
+				network_event("mcc: client machine #%d is a Delta machine without mcc_maps: dropped",
+					(int32_t)machine->machine_index);
 			}
 			else if (opensauce_map)
 			{
@@ -7749,8 +7749,8 @@ static void network_game_server_delta_refusals(
 				map_family_parse(server->game.map.name, file, sizeof(file));
 				snprintf(notice, sizeof(notice), "%s cannot play %s: this map needs Chupathingy",
 					names[0] ? names : "A player", file);
-				network_event("map: client machine #%ld is not a Delta machine, and %s is an OpenSauce map: dropped",
-					(long)machine->machine_index, server->game.map.name);
+				network_event("map: client machine #%d is not a Delta machine, and %s is an OpenSauce map: dropped",
+					(int32_t)machine->machine_index, server->game.map.name);
 			}
 			else if (pack_map)
 			{
@@ -7759,8 +7759,8 @@ static void network_game_server_delta_refusals(
 				map_family_parse(server->game.map.name, file, sizeof(file));
 				snprintf(notice, sizeof(notice), "%s cannot play %s: this map plays only with Chupathingy players",
 					names[0] ? names : "A player", file);
-				network_event("map: client machine #%ld is not a Delta machine, and %s is a pack's map of an "
-					"unlisted build: dropped", (long)machine->machine_index, server->game.map.name);
+				network_event("map: client machine #%d is not a Delta machine, and %s is a pack's map of an "
+					"unlisted build: dropped", (int32_t)machine->machine_index, server->game.map.name);
 			}
 			/* (the game type's own name, in ASCII: Bomb, Grifball) */
 			else
@@ -7778,8 +7778,8 @@ static void network_game_server_delta_refusals(
 				gametype[character] = 0;
 				snprintf(notice, sizeof(notice), "%s cannot play %s: it is played only between Chupathingy builds with Bomb",
 					names[0] ? names : "A player", gametype[0] ? gametype : "Bomb");
-				network_event("bomb: client machine #%ld has no bomb capability (OpenCE, or an older build): dropped",
-					(long)machine->machine_index);
+				network_event("bomb: client machine #%d has no bomb capability (OpenCE, or an older build): dropped",
+					(int32_t)machine->machine_index);
 			}
 			network_distributed_host_notice(notice);
 		}
@@ -7792,7 +7792,7 @@ Delta handshake's window (it may yet be one to drop) */
 static boolean network_game_server_delta_ready(
 	struct network_game_server *server)
 {
-	long index;
+	int32_t index;
 
 	if (!network_game_server_delta_only(server))
 		return TRUE;
@@ -7819,8 +7819,8 @@ static boolean network_game_server_delta_ready(
 progress: FALSE with no host */
 boolean network_game_server_map_share_game(
 	char *map_name,
-	long size,
-	unsigned long *version,
+	int32_t size,
+	uint32_t *version,
 	boolean *in_progress)
 {
 	struct network_game_server *server = global_network_game_server_get();
@@ -7829,7 +7829,7 @@ boolean network_game_server_map_share_game(
 		return FALSE;
 	csstrncpy(map_name, server->game.map.name, size - 1);
 	map_name[size - 1] = 0;
-	*version = (unsigned long)server->game.map.version;
+	*version = (uint32_t)server->game.map.version;
 	*in_progress = server->state == _network_game_server_state_ingame;
 	return TRUE;
 }
@@ -7841,8 +7841,8 @@ its connection comes from (IPv4, first byte highest). Map sharing's, and
 MCC's admission's (network_distributed.c), which a build without the game
 browser has too */
 boolean network_game_server_map_share_machine(
-	long machine_index,
-	unsigned long *address)
+	int32_t machine_index,
+	uint32_t *address)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game_server_client_machine *machine;
@@ -7867,10 +7867,10 @@ boolean network_game_server_map_share_machine(
 #include "mcc_ui_network.inl"
 #endif
 
-long network_game_server_machine_count(
+int32_t network_game_server_machine_count(
 	struct network_game_server *server)
 {
-	return server ? (long)server->game.machine_count : 0;
+	return server ? (int32_t)server->game.machine_count : 0;
 }
 
 /* ---------- virtual machines (port)
@@ -7889,7 +7889,7 @@ static boolean network_game_server_client_machine_is_virtual(
 }
 
 boolean network_game_server_port_machine_is_virtual(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct network_game_server *server = global_network_game_server_get();
 
@@ -7902,13 +7902,13 @@ boolean network_game_server_port_machine_is_virtual(
 one), named, at the address its client comes from (host byte order, for
 the address limit and the log); its index, or NONE: no free slot, the game
 closed or full */
-long network_game_server_port_add_virtual_machine(
+int32_t network_game_server_port_add_virtual_machine(
 	wchar_t const *name,
-	unsigned long address)
+	uint32_t address)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_machine new_machine;
-	long index;
+	int32_t index;
 
 	if (!server || !TEST_FLAG(server->flags, _network_game_server_game_open_bit) ||
 		!network_game_has_free_player_slot(&server->game))
@@ -7946,7 +7946,7 @@ long network_game_server_port_add_virtual_machine(
 	network_game_server_late_joiner_pick_times[index] = 0;
 	network_game_server_late_joiner_reply_times[index] = 0;
 	network_game_server_late_joiner_reply_due[index] = FALSE;
-	network_event("server added virtual machine #%ld to the game", index);
+	network_event("server added virtual machine #%d to the game", index);
 	return index;
 }
 
@@ -7954,7 +7954,7 @@ long network_game_server_port_add_virtual_machine(
 the settings sent; in game queued, as a joining machine's player is, and
 every machine told once it is in. FALSE: not added (the game full) */
 boolean network_game_server_port_add_virtual_player(
-	long machine_index,
+	int32_t machine_index,
 	wchar_t const *name,
 	short primary_color_index)
 {
@@ -7977,7 +7977,7 @@ boolean network_game_server_port_add_virtual_player(
 		if (!network_game_server_add_player_to_game(server, &server->client_machines[machine_index], &player))
 			return FALSE;
 		if (!network_game_server_send_game_data_pregame(server))
-			network_event("server failed to send pregame game data for virtual machine #%ld", machine_index);
+			network_event("server failed to send pregame game data for virtual machine #%d", machine_index);
 		return TRUE;
 	}
 	if (network_game_server_get_state(server, NULL) == _network_game_server_state_ingame)
@@ -7991,13 +7991,13 @@ boolean network_game_server_port_add_virtual_player(
 /* the virtual machine out of the game, its player with it (every machine
 told it quit, in game; the lobby's settings sent again) */
 void network_game_server_port_remove_virtual_machine(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct network_game_server *server = global_network_game_server_get();
 
 	if (!network_game_server_port_machine_is_virtual(machine_index))
 		return;
-	network_event("server removes virtual machine #%ld from the game", machine_index);
+	network_event("server removes virtual machine #%d from the game", machine_index);
 	if (!network_game_server_remove_machine_from_game(server, &server->game.machines[machine_index]))
 		network_game_server_remove_client_machine_from_game(server, &server->client_machines[machine_index]);
 	network_game_server_client_machine_addresses[machine_index] = 0;
@@ -8007,11 +8007,11 @@ void network_game_server_port_remove_virtual_machine(
 /* port: how many machines in the game this machine hosts lack a Delta
 capability (a machine without Delta lacks them all): 0 when it hosts no
 game. OpenSauce's biped seats ask it (port/linux/game/opensauce_units.c) */
-long network_game_server_machines_lacking(
+int32_t network_game_server_machines_lacking(
 	short capability)
 {
 	struct network_game_server *server = global_network_game_server_get();
-	long index, count = 0;
+	int32_t index, count = 0;
 
 	if (!server)
 		return 0;

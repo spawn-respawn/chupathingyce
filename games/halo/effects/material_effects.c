@@ -85,7 +85,7 @@ boolean material_effect_visible(
 }
 
 void material_effect_new(
-	long definition_index,
+	int32_t definition_index,
 	short effect_index,
 	short material_index,
 	real_point3d const *position,
@@ -148,7 +148,7 @@ void material_effect_new(
 }
 
 void material_effect_new_from_point(
-	long definition_index,
+	int32_t definition_index,
 	short effect_index,
 	real_point3d const *position,
 	real scale)
@@ -176,15 +176,15 @@ void material_effect_new_from_point(
 			NONE,
 			&collision))
 		{
-			long material_type;
+			int32_t material_type;
 
 			/* The January build consumes the complete 32-bit material slot here
 			(port: its two halves put together in the Xbox's order, for any byte
 			order). */
 			material_type = scenario_location_underwater(&collision.location, &collision.point, NULL)
 				? _material_effect_underwater_material_type
-				: (long)((unsigned long)(word)collision.material_type |
-					((unsigned long)collision.material_type_pad << 16));
+				: (int32_t)((uint32_t)(word)collision.material_type |
+					((uint32_t)collision.material_type_pad << 16));
 			material_effect_new(
 				definition_index,
 				effect_index,

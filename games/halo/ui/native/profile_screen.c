@@ -247,8 +247,8 @@ static struct
 	short dialog;
 	/* Online Games opened it: back there when it closes */
 	boolean from_online_games;
-	unsigned long opened_time;
-	unsigned long dialog_time;
+	uint32_t opened_time;
+	uint32_t dialog_time;
 	short section;
 	/* (the screen of code's) in the section's rows, and which */
 	boolean in_panel;
@@ -257,8 +257,8 @@ static struct
 	struct browser_profile_status status;
 	struct delta_profile profile;
 	int profile_serial;
-	unsigned long asked_time;
-	unsigned long last_load_time;
+	uint32_t asked_time;
+	uint32_t last_load_time;
 	/* Link Profile's panel */
 	struct browser_connect connect;
 	/* a QR code of a page of the site, and its address */
@@ -279,7 +279,7 @@ static struct
 	} targets[MAXIMUM_TARGETS];
 	/* the Chupathingy menus' Profiles: the summary their DELTA row
 	shows asked for (profile_screen_profiles_row) */
-	unsigned long summary_time;
+	uint32_t summary_time;
 	/* the clan dialog's row, and where it is (its rows, the question
 	before leaving, a request sent) */
 	short dialog_row;
@@ -294,10 +294,10 @@ static struct
 	struct browser_approve approve;
 	/* when the device to approve first showed: A and B only after
 	DIALOG_SETTLE, so a press meant for the code doesn't answer it */
-	unsigned long approve_shown_time;
+	uint32_t approve_shown_time;
 	/* the emblem the Chupathingy menus' panel asked for (where, and when) */
 	float card_x, card_y, card_size;
-	unsigned long card_time;
+	uint32_t card_time;
 	/* the emblem's pixels, and which emblem they are */
 	unsigned char *emblem_pixels;
 	int emblem_serial;
@@ -316,7 +316,7 @@ or as asked) */
 static void refresh(
 	boolean force)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (force || !profile_screen.asked_time)
 	{
@@ -602,7 +602,7 @@ static short stale_line(
 {
 	if (profile_screen.status.state != BROWSER_PROFILE_FAILED || !profile_screen.status.has_profile)
 		return count;
-	return add_line(lines, count, maximum, _profile_line_warn, "Offline \xC2\xB7 %lu min old",
+	return add_line(lines, count, maximum, _profile_line_warn, "Offline \xC2\xB7 %u min old",
 		(profile_screen.status.age_seconds + 59) / 60);
 }
 
@@ -1054,8 +1054,8 @@ static void open_link(
 {
 	struct player_profile profile;
 	unsigned short name[BROWSER_PLAYER_NAME_LENGTH];
-	long profile_index = player_ui_get_active_player_profile_index(0);
-	long index;
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t index;
 
 	csmemset(name, 0, sizeof(name));
 	if (profile_index == NONE)
@@ -1631,10 +1631,10 @@ static void press(
 static void held_press(
 	short button)
 {
-	static unsigned long last_event_time, last_press_time;
+	static uint32_t last_event_time, last_press_time;
 	static short last_button;
 	static boolean repeating;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (button != last_button || now - last_event_time > STEP_RELEASE_GAP)
 	{
@@ -1655,7 +1655,7 @@ static void held_press(
 static void press(
 	short button)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (now - profile_screen.dialog_time < DIALOG_SETTLE)
 		return;
@@ -1945,7 +1945,7 @@ static void fitted_text(
 	char const *text)
 {
 	char line[192];
-	long length = (long)strlen(text);
+	int32_t length = (int32_t)strlen(text);
 
 	if (ui_overlay_text_width(font, size, text) <= width)
 	{
@@ -1981,13 +1981,13 @@ static float wrapped_text(
 
 	while (*text && lines < maximum_lines)
 	{
-		long length = (long)strlen(text), fit = length, at;
+		int32_t length = (int32_t)strlen(text), fit = length, at;
 
 		/* (the most that fits, broken at a space) */
 		if (ui_overlay_text_width(font, size, text) > width)
 		{
 			fit = 0;
-			for (at = 1; at <= length && at < (long)sizeof(line); at++)
+			for (at = 1; at <= length && at < (int32_t)sizeof(line); at++)
 			{
 				if (text[at] != ' ' && text[at] != 0)
 					continue;
@@ -1997,7 +1997,7 @@ static float wrapped_text(
 				fit = at;
 			}
 			if (!fit)
-				fit = MIN(length, (long)sizeof(line) - 1);
+				fit = MIN(length, (int32_t)sizeof(line) - 1);
 		}
 		snprintf(line, sizeof(line), "%.*s", (int)fit, text);
 		ui_overlay_text(font, size, x, y, UI_ALIGN_LEFT, color, line);
@@ -2036,8 +2036,8 @@ static void draw_spartan(
 	float width,
 	float height)
 {
-	long profile_index = player_ui_get_active_player_profile_index(0);
-	long bitmap_index = tag_loaded('bitm', "ui\\shell\\bitmaps\\colors_sm");
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t bitmap_index = tag_loaded('bitm', "ui\\shell\\bitmaps\\colors_sm");
 	struct player_profile profile;
 	struct bitmap_data *bitmap;
 	short frame = 0;
@@ -2125,7 +2125,7 @@ static void draw_header(
 	float right)
 {
 	char text[160], site[128];
-	long index;
+	int32_t index;
 	float x;
 
 	ui_overlay_band(left, right, BAND_Y, BAR_Y);

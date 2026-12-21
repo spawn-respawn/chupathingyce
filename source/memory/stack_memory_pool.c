@@ -130,13 +130,13 @@ symbols in this file:
 
 struct stack_memory_pool_block
 {
-	unsigned long size_and_flags;
-	long slot_index;
+	uint32_t size_and_flags;
+	int32_t slot_index;
 	struct stack_memory_pool_block *previous;
 	struct stack_memory_pool_block *next;
 	char const *file;
-	unsigned long line;
-	unsigned long header_signature;
+	uint32_t line;
+	uint32_t header_signature;
 	byte data[1];
 };
 
@@ -144,14 +144,14 @@ struct stack_memory_pool
 {
 	char const *name;
 	byte *base_address;
-	long size;
-	long maximum_block_count;
-	long next_block_index;
-	long bytes_used;
-	long maximum_bytes_used;
-	unsigned long block_count;
-	unsigned long maximum_block_count_used;
-	long largest_block_size;
+	int32_t size;
+	int32_t maximum_block_count;
+	int32_t next_block_index;
+	int32_t bytes_used;
+	int32_t maximum_bytes_used;
+	uint32_t block_count;
+	uint32_t maximum_block_count_used;
+	int32_t largest_block_size;
 	boolean disable_compaction;
 	byte unused29[3];
 	struct stack_memory_pool_block *first_block;
@@ -162,24 +162,24 @@ struct stack_memory_pool
 /* ---------- prototypes */
 
 static void memory_block_set_size_and_index(
-	long slot_index,
+	int32_t slot_index,
 	struct stack_memory_pool_block *block,
-	long block_size);
-static unsigned long memory_block_get_real_size(
+	int32_t block_size);
+static uint32_t memory_block_get_real_size(
 	struct stack_memory_pool_block *block);
-static unsigned long memory_block_get_user_size(
+static uint32_t memory_block_get_user_size(
 	struct stack_memory_pool_block *block);
-static long memory_block_get_pool_index(
+static int32_t memory_block_get_pool_index(
 	struct stack_memory_pool_block *block);
-static unsigned long stack_memory_pool_free_space_at_end_of_pool(
+static uint32_t stack_memory_pool_free_space_at_end_of_pool(
 	struct stack_memory_pool *pool);
-static long stack_memory_pool_find_first_unused_memory_block(
+static int32_t stack_memory_pool_find_first_unused_memory_block(
 	struct stack_memory_pool *pool);
 static void stack_memory_pool_set_next_block_index(
 	struct stack_memory_pool *pool);
 static void *stack_memory_pool_find_space_between_blocks(
 	struct stack_memory_pool *pool,
-	unsigned long allocation_size,
+	uint32_t allocation_size,
 	struct stack_memory_pool_block **previous_block);
 static boolean memory_block_valid(
 	struct stack_memory_pool_block *block);
@@ -207,25 +207,25 @@ static void stack_memory_pool_unlock_block(
 	struct stack_memory_pool_block *block);
 static struct stack_memory_pool_block *stack_memory_pool_allocate(
 	struct stack_memory_pool *pool,
-	unsigned long size,
+	uint32_t size,
 	char const *file,
-	unsigned long line);
+	uint32_t line);
 static struct stack_memory_pool_block *stack_memory_pool_new_block(
-	long allocation_size,
+	int32_t allocation_size,
 	struct stack_memory_pool *pool,
 	char const *file,
-	unsigned long line);
+	uint32_t line);
 static struct stack_memory_pool_block *stack_memory_pool_new_block_clear(
-	long allocation_size,
+	int32_t allocation_size,
 	struct stack_memory_pool *pool,
 	char const *file,
-	unsigned long line);
+	uint32_t line);
 static struct stack_memory_pool_block *stack_memory_pool_resize_block(
 	struct stack_memory_pool *pool,
 	struct stack_memory_pool_block *reference,
-	unsigned long new_size,
+	uint32_t new_size,
 	char const *file,
-	unsigned long line);
+	uint32_t line);
 
 /* ---------- globals */
 
@@ -240,13 +240,13 @@ void stack_memory_pool_reset(
 	int saved_size;
 	int saved_maximum_block_count;
 #else
-	unsigned long *pool_data = (unsigned long *)pool;
-	unsigned long saved_name;
-	unsigned long saved_base_address;
-	unsigned long saved_size;
-	unsigned long saved_maximum_block_count;
-	unsigned long *blocks;
-	unsigned long blocks_address;
+	uint32_t *pool_data = (uint32_t *)pool;
+	uint32_t saved_name;
+	uint32_t saved_base_address;
+	uint32_t saved_size;
+	uint32_t saved_maximum_block_count;
+	uint32_t *blocks;
+	uint32_t blocks_address;
 #endif
 
 	if (!pool)
@@ -266,7 +266,7 @@ void stack_memory_pool_reset(
 	saved_base_address = pool_data[1];
 	saved_maximum_block_count = pool_data[3];
 	blocks = pool_data + 13;
-	blocks_address = (unsigned long)blocks;
+	blocks_address = (uint32_t)blocks;
 	saved_size = pool_data[2];
 #endif
 
@@ -300,7 +300,7 @@ void dispose_handle(
 	struct stack_memory_pool *pool,
 	struct stack_memory_pool_block *block)
 {
-	unsigned long block_size;
+	uint32_t block_size;
 
 	if (!stack_memory_pool_valid_block(pool, block))
 	{
@@ -346,7 +346,7 @@ void unlock_handle(
 {
 	struct stack_memory_pool_block *pool_block;
 	struct stack_memory_pool_block *block;
-	unsigned long block_index;
+	uint32_t block_index;
 
 	block_index = 0;
 	block = NULL;
@@ -393,7 +393,7 @@ void dispose_pointer(
 	void *p)
 {
 	struct stack_memory_pool_block *block;
-	unsigned long block_size;
+	uint32_t block_size;
 
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x197, p);
 #ifdef HALO_64BIT
@@ -422,8 +422,8 @@ void dispose_pointer(
 /* port: the pool's high-water marks (console.widget_pool_log) */
 void stack_memory_pool_usage(
 	struct stack_memory_pool *pool,
-	long *maximum_bytes_used,
-	unsigned long *maximum_blocks_used)
+	int32_t *maximum_bytes_used,
+	uint32_t *maximum_blocks_used)
 {
 	*maximum_bytes_used = pool->maximum_bytes_used;
 	*maximum_blocks_used = pool->maximum_block_count_used;
@@ -432,9 +432,9 @@ void stack_memory_pool_usage(
 /* Exact January reconstruction: 0x70 padded bytes and one relocation. */
 struct stack_memory_pool_block *pool_new_handle(
 	struct stack_memory_pool *pool,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block;
 
@@ -447,7 +447,7 @@ struct stack_memory_pool_block *pool_new_handle(
 			pool->maximum_bytes_used = pool->bytes_used;
 		if (pool->block_count > pool->maximum_block_count_used)
 			pool->maximum_block_count_used = pool->block_count;
-		if ((block->size_and_flags&0x7FFFFFFF) > (unsigned long)pool->largest_block_size)
+		if ((block->size_and_flags&0x7FFFFFFF) > (uint32_t)pool->largest_block_size)
 			pool->largest_block_size = block->size_and_flags&0x7FFFFFFF;
 		return block;
 	}
@@ -458,9 +458,9 @@ struct stack_memory_pool_block *pool_new_handle(
 /* Exact January reconstruction: 0xB0 padded bytes and seven relocations. */
 struct stack_memory_pool_block *pool_new_handle_clear(
 	struct stack_memory_pool *pool,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block;
 
@@ -473,7 +473,7 @@ struct stack_memory_pool_block *pool_new_handle_clear(
 			pool->maximum_bytes_used = pool->bytes_used;
 		if (pool->block_count > pool->maximum_block_count_used)
 			pool->maximum_block_count_used = pool->block_count;
-		if ((block->size_and_flags&0x7FFFFFFF) > (unsigned long)pool->largest_block_size)
+		if ((block->size_and_flags&0x7FFFFFFF) > (uint32_t)pool->largest_block_size)
 			pool->largest_block_size = block->size_and_flags&0x7FFFFFFF;
 		return block;
 	}
@@ -484,13 +484,13 @@ struct stack_memory_pool_block *pool_new_handle_clear(
 boolean pool_resize_handle(
 	struct stack_memory_pool *pool,
 	struct stack_memory_pool_block **h,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block;
 	struct stack_memory_pool_block *new_block;
-	unsigned long old_block_size;
+	uint32_t old_block_size;
 	boolean result;
 
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0xC1, h);
@@ -519,7 +519,7 @@ boolean pool_resize_handle(
 				pool->maximum_bytes_used = pool->bytes_used;
 			if (
 				(new_block->size_and_flags&0x7FFFFFFF) >
-				(unsigned long)pool->largest_block_size)
+				(uint32_t)pool->largest_block_size)
 				pool->largest_block_size = memory_block_get_real_size(new_block);
 		}
 		else
@@ -533,9 +533,9 @@ boolean pool_resize_handle(
 
 void *pool_new_pointer(
 	struct stack_memory_pool *pool,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block;
 	void *pointer = NULL;
@@ -556,7 +556,7 @@ void *pool_new_pointer(
 			pool->maximum_bytes_used = pool->bytes_used;
 		if (pool->block_count > pool->maximum_block_count_used)
 			pool->maximum_block_count_used = pool->block_count;
-		if ((block->size_and_flags&0x7FFFFFFF) > (unsigned long)pool->largest_block_size)
+		if ((block->size_and_flags&0x7FFFFFFF) > (uint32_t)pool->largest_block_size)
 			pool->largest_block_size = block->size_and_flags&0x7FFFFFFF;
 	}
 
@@ -565,9 +565,9 @@ void *pool_new_pointer(
 
 void *pool_new_pointer_clear(
 	struct stack_memory_pool *pool,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block;
 	void *pointer = NULL;
@@ -583,7 +583,7 @@ void *pool_new_pointer_clear(
 			pool->maximum_bytes_used = pool->bytes_used;
 		if (pool->block_count > pool->maximum_block_count_used)
 			pool->maximum_block_count_used = pool->block_count;
-		if ((block->size_and_flags&0x7FFFFFFF) > (unsigned long)pool->largest_block_size)
+		if ((block->size_and_flags&0x7FFFFFFF) > (uint32_t)pool->largest_block_size)
 			pool->largest_block_size = block->size_and_flags&0x7FFFFFFF;
 	}
 
@@ -593,13 +593,13 @@ void *pool_new_pointer_clear(
 void *pool_resize_pointer(
 	struct stack_memory_pool *pool,
 	void *pointer,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block;
 	struct stack_memory_pool_block *new_block;
-	long old_block_size;
+	int32_t old_block_size;
 	boolean locked;
 
 	if (pointer)
@@ -616,7 +616,7 @@ void *pool_resize_pointer(
 	old_block_size = 0;
 	if (block)
 	{
-		block = (struct stack_memory_pool_block *)((byte *)block-sizeof(unsigned long));
+		block = (struct stack_memory_pool_block *)((byte *)block-sizeof(uint32_t));
 		match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x22F, block);
 		old_block_size = block->size_and_flags&0x7FFFFFFF;
 	}
@@ -648,7 +648,7 @@ void *pool_resize_pointer(
 			pool->maximum_block_count_used = pool->block_count;
 		if (
 			(new_block->size_and_flags&0x7FFFFFFF) >
-			(unsigned long)pool->largest_block_size)
+			(uint32_t)pool->largest_block_size)
 		{
 			pool->largest_block_size =
 				new_block->size_and_flags&0x7FFFFFFF;
@@ -662,40 +662,40 @@ void *pool_resize_pointer(
 /* ---------- private code */
 
 static void memory_block_set_size_and_index(
-	long slot_index,
+	int32_t slot_index,
 	struct stack_memory_pool_block *block,
-	long block_size)
+	int32_t block_size)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x21F, block);
 	block->size_and_flags = block_size;
 	block->slot_index = slot_index;
 	block->header_signature = 'fryd';
-	*(unsigned long *)((byte *)block+block_size-sizeof(unsigned long)) = 'chkn';
+	*(uint32_t *)((byte *)block+block_size-sizeof(uint32_t)) = 'chkn';
 	return;
 }
 
-static unsigned long memory_block_get_real_size(
+static uint32_t memory_block_get_real_size(
 	struct stack_memory_pool_block *block)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x22F, block);
 	return block->size_and_flags&0x7FFFFFFF;
 }
 
-static unsigned long memory_block_get_user_size(
+static uint32_t memory_block_get_user_size(
 	struct stack_memory_pool_block *block)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x237, block);
 	return memory_block_get_real_size(block)-sizeof(*block);
 }
 
-static long memory_block_get_pool_index(
+static int32_t memory_block_get_pool_index(
 	struct stack_memory_pool_block *block)
 {
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x24A, block);
 	return block->slot_index;
 }
 
-static unsigned long stack_memory_pool_free_space_at_end_of_pool(
+static uint32_t stack_memory_pool_free_space_at_end_of_pool(
 	struct stack_memory_pool *pool)
 {
 	struct stack_memory_pool_block *block;
@@ -710,17 +710,17 @@ static unsigned long stack_memory_pool_free_space_at_end_of_pool(
 	block = pool->last_block;
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x22F, block);
 #ifdef HALO_64BIT
-	return pool->size-(block->size_and_flags&0x7FFFFFFF)+(unsigned long)((byte *)pool->base_address-(byte *)pool->last_block);
+	return pool->size-(block->size_and_flags&0x7FFFFFFF)+(uint32_t)((byte *)pool->base_address-(byte *)pool->last_block);
 #else
-	return pool->size-(block->size_and_flags&0x7FFFFFFF)+(unsigned long)pool->base_address-(unsigned long)pool->last_block;
+	return pool->size-(block->size_and_flags&0x7FFFFFFF)+(uint32_t)pool->base_address-(uint32_t)pool->last_block;
 #endif
 }
 
-static long stack_memory_pool_find_first_unused_memory_block(
+static int32_t stack_memory_pool_find_first_unused_memory_block(
 	struct stack_memory_pool *pool)
 {
-	unsigned long block_index;
-	long result;
+	uint32_t block_index;
+	int32_t result;
 
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x310, pool);
 	block_index = 0;
@@ -740,7 +740,7 @@ static long stack_memory_pool_find_first_unused_memory_block(
 static void stack_memory_pool_set_next_block_index(
 	struct stack_memory_pool *pool)
 {
-	long block_index;
+	int32_t block_index;
 
 	match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x321, pool);
 	block_index = pool->next_block_index;
@@ -761,7 +761,7 @@ static void stack_memory_pool_set_next_block_index(
 
 static void *stack_memory_pool_find_space_between_blocks(
 	struct stack_memory_pool *pool,
-	unsigned long allocation_size,
+	uint32_t allocation_size,
 	struct stack_memory_pool_block **previous_block)
 {
 	struct stack_memory_pool_block *block;
@@ -770,7 +770,7 @@ static void *stack_memory_pool_find_space_between_blocks(
 
 	if (
 		pool->first_block &&
-		(unsigned long)((byte *)pool->first_block-pool->base_address) >=
+		(uint32_t)((byte *)pool->first_block-pool->base_address) >=
 		allocation_size)
 	{
 		result = pool->base_address;
@@ -785,7 +785,7 @@ static void *stack_memory_pool_find_space_between_blocks(
 			{
 				match_assert("c:\\halo\\SOURCE\\memory\\stack_memory_pool.c", 0x22F, block);
 				if (
-					(unsigned long)(
+					(uint32_t)(
 						(byte *)next_block-
 						((byte *)block+(block->size_and_flags&0x7FFFFFFF))) >=
 					allocation_size)
@@ -807,7 +807,7 @@ static void *stack_memory_pool_find_space_between_blocks(
 static boolean memory_block_valid(
 	struct stack_memory_pool_block *block)
 {
-	unsigned long block_size;
+	uint32_t block_size;
 
 	if (!block)
 		return FALSE;
@@ -836,7 +836,7 @@ static boolean memory_block_valid(
 		}
 		else
 		{
-			if (*(unsigned long *)((byte *)block+block_size-sizeof(unsigned long)) != 'chkn')
+			if (*(uint32_t *)((byte *)block+block_size-sizeof(uint32_t)) != 'chkn')
 			{
 				display_assert(
 					"!\"wrote beyond the valid address space for this block\"",
@@ -905,7 +905,7 @@ static void stack_memory_pool_compact(
 {
 	struct stack_memory_pool_block *block;
 	byte *previous_block;
-	unsigned long previous_size;
+	uint32_t previous_size;
 	boolean locked;
 
 	match_assert(
@@ -932,10 +932,10 @@ static void stack_memory_pool_compact(
 		locked = (block->size_and_flags>>31)&1;
 		if (!locked)
 		{
-			long gap = (byte *)block-previous_size-previous_block;
+			int32_t gap = (byte *)block-previous_size-previous_block;
 			if (gap > 0)
 			{
-				unsigned long block_size = block->size_and_flags&0x7FFFFFFF;
+				uint32_t block_size = block->size_and_flags&0x7FFFFFFF;
 				csmemmove(previous_block+previous_size, block, block_size);
 				block = (struct stack_memory_pool_block *)(previous_block+previous_size);
 				if (block->previous)
@@ -954,7 +954,7 @@ static boolean stack_memory_pool_valid_block(
 	struct stack_memory_pool_block *block)
 {
 	struct stack_memory_pool_block *pool_block;
-	unsigned long block_index;
+	uint32_t block_index;
 	boolean valid = FALSE;
 
 	match_assert(
@@ -987,7 +987,7 @@ static void stack_memory_pool_dispose_block(
 	struct stack_memory_pool *pool,
 	struct stack_memory_pool_block *block)
 {
-	long block_index;
+	int32_t block_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\memory\\stack_memory_pool.c",
@@ -1036,9 +1036,9 @@ static void stack_memory_pool_unlock_block(
 
 static struct stack_memory_pool_block *stack_memory_pool_allocate(
 	struct stack_memory_pool *pool,
-	unsigned long size,
+	uint32_t size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block = NULL;
 
@@ -1049,11 +1049,11 @@ static struct stack_memory_pool_block *stack_memory_pool_allocate(
 	if (
 		size > 0 &&
 		size <= 0x7FFFFFFF &&
-		size < (unsigned long)pool->size)
+		size < (uint32_t)pool->size)
 	{
 		struct stack_memory_pool_block *free_space_in_pool_previous = NULL;
 		void *free_space = NULL;
-		unsigned long free_space_at_end_of_pool;
+		uint32_t free_space_at_end_of_pool;
 
 		size += sizeof(*block);
 #ifdef HALO_64BIT
@@ -1079,7 +1079,7 @@ static struct stack_memory_pool_block *stack_memory_pool_allocate(
 		{
 			if (pool->next_block_index == NONE)
 			{
-				long block_index;
+				int32_t block_index;
 
 				block_index = stack_memory_pool_find_first_unused_memory_block(pool);
 				pool->next_block_index = block_index;
@@ -1181,19 +1181,19 @@ static struct stack_memory_pool_block *stack_memory_pool_allocate(
 }
 
 static struct stack_memory_pool_block *stack_memory_pool_new_block(
-	long allocation_size,
+	int32_t allocation_size,
 	struct stack_memory_pool *pool,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	return stack_memory_pool_allocate(pool, allocation_size, file, line);
 }
 
 static struct stack_memory_pool_block *stack_memory_pool_new_block_clear(
-	long allocation_size,
+	int32_t allocation_size,
 	struct stack_memory_pool *pool,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *block;
 
@@ -1213,9 +1213,9 @@ static struct stack_memory_pool_block *stack_memory_pool_new_block_clear(
 static struct stack_memory_pool_block *stack_memory_pool_resize_block(
 	struct stack_memory_pool *pool,
 	struct stack_memory_pool_block *reference,
-	unsigned long new_size,
+	uint32_t new_size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	struct stack_memory_pool_block *new_block = NULL;
 

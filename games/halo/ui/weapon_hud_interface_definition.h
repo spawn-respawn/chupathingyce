@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __WEAPON_HUD_INTERFACE_DEFINITION_H
 #define __WEAPON_HUD_INTERFACE_DEFINITION_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -26,7 +27,7 @@ struct weapon_flash_state_definition
 	short loaded_ammo;
 	short heat;
 	short age;
-	long unused[8];
+	int32_t unused[8];
 };
 
 struct weapon_hud_interface_definition
@@ -39,12 +40,12 @@ struct weapon_hud_interface_definition
 	struct tag_block numbers;
 	struct tag_block crosshairs;
 	struct tag_block overlays;
-	unsigned long valid_crosshair_types_flags;
+	uint32_t valid_crosshair_types_flags;
 	struct tag_block warning_sounds;
 	struct tag_block screen_effects;
-	long unused1[33];
+	int32_t unused1[33];
 	struct icon_hud_element_definition messaging_icon;
-	long unused2[12];
+	int32_t unused2[12];
 };
 
 /* ---------- prototypes/EXAMPLE.C */

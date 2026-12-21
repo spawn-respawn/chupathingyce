@@ -439,7 +439,7 @@ void bitmap_fill(
 	pixel32 fill_color)
 {
 	pixel32 *pixels = bitmap_2d_address(bitmap, 0, 0, 0);
-	long pixel_count = bitmap_get_pixel_count(bitmap);
+	int32_t pixel_count = bitmap_get_pixel_count(bitmap);
 
 	while (pixel_count-- > 0)
 		*pixels++ = fill_color;
@@ -450,13 +450,13 @@ void bitmap_alpha_to_rgb(
 	struct bitmap_data *bitmap)
 {
 	pixel32 *pixels = bitmap_2d_address(bitmap, 0, 0, 0);
-	long pixel_count = bitmap_get_pixel_count(bitmap);
+	int32_t pixel_count = bitmap_get_pixel_count(bitmap);
 
 	while (pixel_count-- > 0)
 	{
 		/* byte is a character type, so this representation access is defined. */
 		byte alpha = ((byte *)pixels)[3];
-		unsigned long expanded = alpha;
+		uint32_t expanded = alpha;
 		expanded = (expanded << 8) | alpha;
 		expanded = (expanded << 8) | alpha;
 		expanded = (expanded << 8) | alpha;
@@ -508,7 +508,7 @@ struct bitmap_data *bitmap_clone(
 	{
 		void *source_pixels = bitmap_mipmap_address(source_bitmap, 0);
 		void *cloned_pixels = bitmap_mipmap_address(cloned_bitmap, 0);
-		long pixel_data_size = bitmap_get_pixel_data_size(source_bitmap);
+		int32_t pixel_data_size = bitmap_get_pixel_data_size(source_bitmap);
 
 		match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmap_utilities.c", 0x8D,
 			bitmap_get_pixel_data_size(cloned_bitmap)==pixel_data_size);
@@ -602,11 +602,11 @@ static struct bitmap_data *bitmap_2d_shrink(
 		{
 			for (x = 0; x < width; x++)
 			{
-				long alpha = 0;
-				long red = 0;
-				long green = 0;
-				long blue = 0;
-				long count = 0;
+				int32_t alpha = 0;
+				int32_t red = 0;
+				int32_t green = 0;
+				int32_t blue = 0;
+				int32_t count = 0;
 				short i, j;
 				pixel32 *destination_pixel = bitmap_2d_address(
 					destination_bitmap, x, y, 0);
@@ -617,7 +617,7 @@ static struct bitmap_data *bitmap_2d_shrink(
 					{
 						pixel32 pixel = *(pixel32 *)bitmap_2d_address(
 							source_bitmap, x * x_step + i, y * y_step + j, 0);
-						long pixel_alpha = pixel >> 24;
+						int32_t pixel_alpha = pixel >> 24;
 
 						if (pixel_alpha || !ignore_transparent_pixels)
 						{
@@ -684,11 +684,11 @@ static struct bitmap_data *bitmap_3d_shrink(
 			{
 				for (x = 0; x < width; x++)
 				{
-					long alpha = 0;
-					long red = 0;
-					long green = 0;
-					long blue = 0;
-					long count = 0;
+					int32_t alpha = 0;
+					int32_t red = 0;
+					int32_t green = 0;
+					int32_t blue = 0;
+					int32_t count = 0;
 					short i, j, k;
 					pixel32 *destination_pixel = bitmap_3d_address(
 						destination_bitmap, x, y, z, 0);
@@ -701,7 +701,7 @@ static struct bitmap_data *bitmap_3d_shrink(
 							{
 								pixel32 pixel = *(pixel32 *)bitmap_3d_address(
 									source_bitmap, x * x_step + i, y * y_step + j, z * z_step + k, 0);
-								long pixel_alpha = pixel >> 24;
+								int32_t pixel_alpha = pixel >> 24;
 
 								if (pixel_alpha || !ignore_transparent_pixels)
 								{
@@ -811,15 +811,15 @@ void bitmap_fade(
 
 	if (fade_amount > 0.f)
 	{
-		long alpha = (long)floor(PIN(fade_amount, 0.f, 1.f) * 256.f + 0.5f);
-		long inverse_alpha = 256 - alpha;
-		long faded_alpha = ((fade_color >> 24) & 0xFF) * alpha;
-		long faded_red = ((fade_color >> 16) & 0xFF) * alpha;
-		long faded_green = ((fade_color >> 8) & 0xFF) * alpha;
-		long faded_blue = (fade_color & 0xFF) * alpha;
+		int32_t alpha = (int32_t)floor(PIN(fade_amount, 0.f, 1.f) * 256.f + 0.5f);
+		int32_t inverse_alpha = 256 - alpha;
+		int32_t faded_alpha = ((fade_color >> 24) & 0xFF) * alpha;
+		int32_t faded_red = ((fade_color >> 16) & 0xFF) * alpha;
+		int32_t faded_green = ((fade_color >> 8) & 0xFF) * alpha;
+		int32_t faded_blue = (fade_color & 0xFF) * alpha;
 		pixel32 *pixels = bitmap_mipmap_address(bitmap, 0);
-		long pixel_count = bitmap_get_pixel_count(bitmap);
-		long index;
+		int32_t pixel_count = bitmap_get_pixel_count(bitmap);
+		int32_t index;
 
 		for (index = 0; index < pixel_count; index++)
 		{
@@ -920,7 +920,7 @@ static void bitmap_2d_smooth(
 	short filter_size,
 	short const *filter_coefficients)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	pixel32 *source_pixels;
 	pixel32 *temporary_pixels;
 
@@ -944,10 +944,10 @@ static void bitmap_2d_smooth(
 			{
 				for (x = 0; x < bitmap->width; x++)
 				{
-					long alpha = 0;
-					long red = 0;
-					long green = 0;
-					long blue = 0;
+					int32_t alpha = 0;
+					int32_t red = 0;
+					int32_t green = 0;
+					int32_t blue = 0;
 					short filter_index;
 
 					for (filter_index = -filter_size;
@@ -977,10 +977,10 @@ static void bitmap_2d_smooth(
 			{
 				for (x = 0; x < bitmap->width; x++)
 				{
-					long alpha = 0;
-					long red = 0;
-					long green = 0;
-					long blue = 0;
+					int32_t alpha = 0;
+					int32_t red = 0;
+					int32_t green = 0;
+					int32_t blue = 0;
 					short filter_index;
 
 					for (filter_index = -filter_size;
@@ -1034,7 +1034,7 @@ static void bitmap_3d_smooth(
 	short filter_size,
 	short const *filter_coefficients)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	pixel32 *source_pixels;
 	pixel32 *temporary_pixels;
 
@@ -1062,10 +1062,10 @@ static void bitmap_3d_smooth(
 				{
 					for (x = 0; x < bitmap->width; x++)
 					{
-						long alpha = 0;
-						long red = 0;
-						long green = 0;
-						long blue = 0;
+						int32_t alpha = 0;
+						int32_t red = 0;
+						int32_t green = 0;
+						int32_t blue = 0;
 						short filter_index;
 
 						for (filter_index = -filter_size;
@@ -1099,10 +1099,10 @@ static void bitmap_3d_smooth(
 				{
 					for (x = 0; x < bitmap->width; x++)
 					{
-						long alpha = 0;
-						long red = 0;
-						long green = 0;
-						long blue = 0;
+						int32_t alpha = 0;
+						int32_t red = 0;
+						int32_t green = 0;
+						int32_t blue = 0;
 						short filter_index;
 
 						for (filter_index = -filter_size;
@@ -1136,10 +1136,10 @@ static void bitmap_3d_smooth(
 				{
 					for (x = 0; x < bitmap->width; x++)
 					{
-						long alpha = 0;
-						long red = 0;
-						long green = 0;
-						long blue = 0;
+						int32_t alpha = 0;
+						int32_t red = 0;
+						int32_t green = 0;
+						int32_t blue = 0;
 						short filter_index;
 
 						for (filter_index = -filter_size;
@@ -1279,7 +1279,7 @@ static void bitmap_2d_sharpen(
 	short const *positive_table,
 	short const *negative_table)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	byte *temporary_pixels;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmap_utilities.c", 0x38C, bitmap_verify(bitmap, TRUE));
@@ -1447,7 +1447,7 @@ static void bitmap_2d_alpha_bleed(
 	struct bitmap_data *bitmap,
 	short passes)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	pixel32 *temporary_pixels;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmap_utilities.c", 0x41D, bitmap_verify(bitmap, TRUE));
@@ -1604,7 +1604,7 @@ static void bitmap_2d_height_map(
 	struct bitmap_data *bitmap,
 	real bump_height)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	pixel32 *temporary_pixels;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmap_utilities.c", 0x4CF, bitmap_verify(bitmap, TRUE));
@@ -1776,7 +1776,7 @@ void bitmap_vector_map(
 static void bitmap_2d_vector_map(
 	struct bitmap_data *bitmap)
 {
-	long pixel_data_size;
+	int32_t pixel_data_size;
 	pixel32 *temporary_pixels;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmap_utilities.c", 0x583, bitmap_verify(bitmap, TRUE));
@@ -2111,7 +2111,7 @@ static void bitmap_2d_uncompress_from_mipmap(
 	byte *block;
 #ifdef HALO_BIG_ENDIAN
 	/* port: each block with its words in the console's byte order */
-	unsigned long block_copy[4];
+	uint32_t block_copy[4];
 #endif
 	short height;
 	short x, y;
@@ -2337,9 +2337,9 @@ union hsv_color *rgb_color_to_hsv_color(
 	union rgb_color const *rgb,
 	union hsv_color *hsv)
 {
-	real red = (real)(long)rgb->red * (1.0f / 65535.0f);
-	real green = (real)(long)rgb->green * (1.0f / 65535.0f);
-	real blue = (real)(long)rgb->blue * (1.0f / 65535.0f);
+	real red = (real)(int32_t)rgb->red * (1.0f / 65535.0f);
+	real green = (real)(int32_t)rgb->green * (1.0f / 65535.0f);
+	real blue = (real)(int32_t)rgb->blue * (1.0f / 65535.0f);
 	real value;
 	real minimum;
 	real delta;
@@ -2416,9 +2416,9 @@ union hsv_color *rgb_color_to_hsv_color(
 			hue += 1.0f;
 	}
 
-	hsv->hue = (word)(long)(hue * 65536.0f);
-	hsv->saturation = (word)(long)(saturation * 65535.0f);
-	hsv->value = (word)(long)(value * 65535.0f);
+	hsv->hue = (word)(int32_t)(hue * 65536.0f);
+	hsv->saturation = (word)(int32_t)(saturation * 65535.0f);
+	hsv->value = (word)(int32_t)(value * 65535.0f);
 	return hsv;
 }
 
@@ -2436,13 +2436,13 @@ union rgb_color *hsv_color_to_rgb_color(
 	real red;
 	real green;
 	real blue;
-	long truncated_sector;
-	long sector;
+	int32_t truncated_sector;
+	int32_t sector;
 
-	scaled_hue = (real)(long)hsv->hue * (1.0f / 65536.0f);
+	scaled_hue = (real)(int32_t)hsv->hue * (1.0f / 65536.0f);
 	scaled_hue *= 6.0f;
-	saturation = (real)(long)hsv->saturation * (1.0f / 65535.0f);
-	value = (real)(long)hsv->value * (1.0f / 65535.0f);
+	saturation = (real)(int32_t)hsv->saturation * (1.0f / 65535.0f);
+	value = (real)(int32_t)hsv->value * (1.0f / 65535.0f);
 
 	if (!rgb)
 	{
@@ -2467,7 +2467,7 @@ union rgb_color *hsv_color_to_rgb_color(
 		red = green = blue = value;
 	else
 	{
-		truncated_sector = (long)scaled_hue;
+		truncated_sector = (int32_t)scaled_hue;
 		sector = (real)truncated_sector > scaled_hue ? truncated_sector - 1 : truncated_sector;
 		fraction = scaled_hue - (real)sector;
 		p = (1.0f - saturation) * value;
@@ -2509,9 +2509,9 @@ union rgb_color *hsv_color_to_rgb_color(
 		}
 	}
 
-	rgb->red = (word)(long)(red * 65535.0f);
-	rgb->green = (word)(long)(green * 65535.0f);
-	rgb->blue = (word)(long)(blue * 65535.0f);
+	rgb->red = (word)(int32_t)(red * 65535.0f);
+	rgb->green = (word)(int32_t)(green * 65535.0f);
+	rgb->blue = (word)(int32_t)(blue * 65535.0f);
 	return rgb;
 }
 
@@ -2607,8 +2607,8 @@ union real_rgb_color *real_hsv_color_to_real_rgb_color(
 	real p;
 	real q;
 	real t;
-	long truncated_sector;
-	long sector;
+	int32_t truncated_sector;
+	int32_t sector;
 
 	if (!rgb)
 	{
@@ -2635,7 +2635,7 @@ union real_rgb_color *real_hsv_color_to_real_rgb_color(
 		return rgb;
 	}
 
-	truncated_sector = (long)scaled_hue;
+	truncated_sector = (int32_t)scaled_hue;
 	sector = (real)truncated_sector > scaled_hue ? truncated_sector - 1 : truncated_sector;
 	scaled_hue -= sector;
 	p = (1.0f - source->saturation) * source->value;
@@ -2683,10 +2683,10 @@ union real_argb_color *argb_color_to_real_argb_color(
 	union argb_color const *source,
 	union real_argb_color *result)
 {
-	result->alpha = (real)(long)source->alpha * oo_unsigned_short_max;
-	result->red = (real)(long)source->red * oo_unsigned_short_max;
-	result->green = (real)(long)source->green * oo_unsigned_short_max;
-	result->blue = (real)(long)source->blue * oo_unsigned_short_max;
+	result->alpha = (real)(int32_t)source->alpha * oo_unsigned_short_max;
+	result->red = (real)(int32_t)source->red * oo_unsigned_short_max;
+	result->green = (real)(int32_t)source->green * oo_unsigned_short_max;
+	result->blue = (real)(int32_t)source->blue * oo_unsigned_short_max;
 	return result;
 }
 
@@ -2694,9 +2694,9 @@ union real_rgb_color *rgb_color_to_real_rgb_color(
 	union rgb_color const *source,
 	union real_rgb_color *result)
 {
-	result->red = (real)(long)source->red * oo_unsigned_short_max;
-	result->green = (real)(long)source->green * oo_unsigned_short_max;
-	result->blue = (real)(long)source->blue * oo_unsigned_short_max;
+	result->red = (real)(int32_t)source->red * oo_unsigned_short_max;
+	result->green = (real)(int32_t)source->green * oo_unsigned_short_max;
+	result->blue = (real)(int32_t)source->blue * oo_unsigned_short_max;
 	return result;
 }
 
@@ -2704,10 +2704,10 @@ union real_argb_color *pixel32_to_real_argb_color(
 	pixel32 color,
 	union real_argb_color *result)
 {
-	unsigned long alpha = color >> 24;
-	unsigned long red = (color >> 16) & 0xFF;
-	unsigned long green = (color >> 8) & 0xFF;
-	unsigned long blue = color & 0xFF;
+	uint32_t alpha = color >> 24;
+	uint32_t red = (color >> 16) & 0xFF;
+	uint32_t green = (color >> 8) & 0xFF;
+	uint32_t blue = color & 0xFF;
 
 	result->alpha = alpha * (1.0f / 255.0f);
 	result->red = red * (1.0f / 255.0f);
@@ -2720,9 +2720,9 @@ union real_rgb_color *pixel32_to_real_rgb_color(
 	pixel32 color,
 	union real_rgb_color *result)
 {
-	unsigned long red = (color >> 16) & 0xFF;
-	unsigned long green = (color >> 8) & 0xFF;
-	unsigned long blue = color & 0xFF;
+	uint32_t red = (color >> 16) & 0xFF;
+	uint32_t green = (color >> 8) & 0xFF;
+	uint32_t blue = color & 0xFF;
 
 	result->red = red * (1.0f / 255.0f);
 	result->green = green * (1.0f / 255.0f);
@@ -2744,7 +2744,7 @@ boolean valid_real_rgb_color(
 
 union real_rgb_color *rgb_colors_interpolate(
 	union real_rgb_color *rgb_result,
-	unsigned long flags,
+	uint32_t flags,
 	union real_rgb_color const *rgb_lower_bound,
 	union real_rgb_color const *rgb_upper_bound,
 	real interpolation_factor)
@@ -2806,7 +2806,7 @@ union real_rgb_color *rgb_colors_interpolate(
 
 union real_rgb_color *rgb_colors_interpolate_and_scale(
 	union real_rgb_color *rgb_result,
-	unsigned long flags,
+	uint32_t flags,
 	union real_argb_color const *argb_lower_bound,
 	union real_argb_color const *argb_upper_bound,
 	union real_rgb_color const *rgb_scale,

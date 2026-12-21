@@ -520,10 +520,10 @@ void guide_layout_modal(struct guide_rect area, int qr, struct guide_modal_layou
 }
 
 int guide_layout_marquee(const char *text, float width, float size, guide_layout_measure measure, void *context,
-	unsigned long elapsed, char *out, int out_size)
+	uint32_t elapsed, char *out, int out_size)
 {
 	int length = (int)strlen(text), last = 0, start, step, steps, end;
-	unsigned long travel, cycle;
+	uint32_t travel, cycle;
 
 	if (out_size <= 0)
 		return 0;
@@ -550,7 +550,7 @@ int guide_layout_marquee(const char *text, float width, float size, guide_layout
 		if (((unsigned char)text[start] & 0xC0) != 0x80)
 			steps++;
 	}
-	travel = (unsigned long)steps * GUIDE_MARQUEE_STEP;
+	travel = (uint32_t)steps * GUIDE_MARQUEE_STEP;
 	cycle = GUIDE_MARQUEE_HOLD + travel + GUIDE_MARQUEE_HOLD;
 	elapsed %= cycle;
 	step = elapsed < GUIDE_MARQUEE_HOLD ? 0 : elapsed >= GUIDE_MARQUEE_HOLD + travel ? steps :

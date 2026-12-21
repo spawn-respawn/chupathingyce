@@ -104,7 +104,7 @@ struct message_finalize_key_agreement
 
 union key_agreement_packet_value
 {
-	long value;
+	int32_t value;
 	short encoded;
 };
 
@@ -124,7 +124,7 @@ static boolean key_agreement_encode_packet(
 	void *encoded_packet,
 	short *encoded_packet_size,
 	short packet_type,
-	long packet_version);
+	int32_t packet_version);
 static word *key_agreement_build_message(
 	short packet_type,
 	void const *packet,
@@ -201,7 +201,7 @@ static byte key_agreement_message_buffer[KEY_AGREEMENT_MESSAGE_BUFFER_SIZE];
 
 /* ---------- public code */
 
-long is_message_encryption_key_message(
+int32_t is_message_encryption_key_message(
 	word const *msgptr,
 	word message_size,
 	byte *packet_type)
@@ -388,7 +388,7 @@ static boolean key_agreement_encode_packet(
 	void *encoded_packet,
 	short *encoded_packet_size,
 	short packet_type,
-	long packet_version)
+	int32_t packet_version)
 {
 	return data_packet_group_encode_packet(
 		&key_agreement_packets_group,

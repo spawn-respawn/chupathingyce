@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PROJECTILES_H
 #define __PROJECTILES_H
+#include <stdint.h>
 #pragma once
 
 #include "items/items.h"
@@ -25,12 +26,12 @@ struct projectile_definition;
 
 struct _projectile_datum
 {
-	unsigned long flags;
+	uint32_t flags;
 	short action;
 	short hit_material_type;
-	long ignore_object_index;
-	long target_object_index;
-	long tracer_attachment_index;
+	int32_t ignore_object_index;
+	int32_t target_object_index;
+	int32_t tracer_attachment_index;
 	real detonation_timer;
 	real detonation_timer_delta;
 	real arming_time;
@@ -47,7 +48,7 @@ struct _projectile_datum
 
 struct projectile_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _item_datum item;
 	struct _projectile_datum projectile;
@@ -77,22 +78,22 @@ void projectiles_dispose_from_old_map(
 void projectiles_dispose(
 	void);
 void projectile_kill_tracer(
-	long projectile_index);
+	int32_t projectile_index);
 void projectiles_delete_all(
 	void);
 void projectile_delete(
-	long projectile_index);
+	int32_t projectile_index);
 /* port: (projectiles.c) */
 void projectile_detonate_soon(
-	long projectile_index);
+	int32_t projectile_index);
 boolean dangerous_projectiles_near_player(
 	void);
 real projectile_estimate_time_to_target(
 	struct projectile_definition const *definition,
 	real target_distance);
 void projectile_set_target_object_index(
-	long projectile_index,
-	long target_object_index);
+	int32_t projectile_index,
+	int32_t target_object_index);
 real projectile_get_ballistic_acceleration(
 	struct projectile_definition const *definition);
 boolean projectile_aim(
@@ -125,7 +126,7 @@ boolean projectile_aim_ballistic(
 	real *result_vertical_velocity,
 	real *result_horizontal_velocity);
 void projectile_accelerate(
-	long projectile_index,
+	int32_t projectile_index,
 	union real_vector3d const *acceleration);
 /* port: Halo PC's (projectiles.c) */
 boolean projectile_definition_combines_parent_velocity(

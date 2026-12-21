@@ -114,12 +114,12 @@ struct rasterizer_debug_data
 	boolean initialized;
 	byte pad1[3];
 	struct rasterizer_debug_primitive *opaque_triangles;
-	long opaque_triangle_count;
+	int32_t opaque_triangle_count;
 	struct rasterizer_debug_primitive *opaque_lines;
-	long opaque_line_count;
+	int32_t opaque_line_count;
 	struct rasterizer_debug_primitive *non_opaque_primitives;
-	long non_opaque_primitive_count;
-	long primitive_count;
+	int32_t non_opaque_primitive_count;
+	int32_t primitive_count;
 	boolean geometry_buffer_full_warning;
 };
 #ifndef HALO_64BIT
@@ -143,8 +143,8 @@ typedef char rasterizer_debug_primitive_size_assert[
 
 /* ---------- prototypes */
 
-long rasterizer_debug_new_primitive(
-	long *primitive_count);
+int32_t rasterizer_debug_new_primitive(
+	int32_t *primitive_count);
 void rasterizer_debug_test(
 	void);
 static int __cdecl rasterizer_debug_compare_primitives(
@@ -164,10 +164,10 @@ static struct rasterizer_debug_data debug_data;
 
 /* ---------- public code */
 
-long rasterizer_debug_new_primitive(
-	long *primitive_count)
+int32_t rasterizer_debug_new_primitive(
+	int32_t *primitive_count)
 {
-	long primitive_index = NONE;
+	int32_t primitive_index = NONE;
 
 	if (*primitive_count<MAXIMUM_DEBUG_PRIMITIVES &&
 		debug_data.primitive_count<MAXIMUM_DEBUG_PRIMITIVES)
@@ -320,7 +320,7 @@ static int __cdecl rasterizer_debug_compare_primitives(
 {
 	struct rasterizer_debug_primitive const *primitive0 = primitive0_pointer;
 	struct rasterizer_debug_primitive const *primitive1 = primitive1_pointer;
-	long result = 0;
+	int32_t result = 0;
 
 	if (!primitive0->opaque && !primitive1->opaque)
 	{
@@ -402,7 +402,7 @@ void rasterizer_debug_draw(
 
 		if (debug_data.opaque_triangle_count>0)
 		{
-			long vertex_buffer_index = rasterizer_dynamic_vertices_new(
+			int32_t vertex_buffer_index = rasterizer_dynamic_vertices_new(
 				_rasterizer_vertex_type_debug,
 				debug_data.opaque_triangle_count*NUMBER_OF_VERTICES_PER_TRIANGLE);
 
@@ -413,9 +413,9 @@ void rasterizer_debug_draw(
 
 				if (vertices)
 				{
-					long triangle_count = debug_data.opaque_triangle_count;
-					long vertex_index = 0;
-					long primitive_index;
+					int32_t triangle_count = debug_data.opaque_triangle_count;
+					int32_t vertex_index = 0;
+					int32_t primitive_index;
 
 					for (primitive_index = 0; primitive_index<triangle_count; primitive_index++)
 					{
@@ -454,7 +454,7 @@ void rasterizer_debug_draw(
 
 		if (success && debug_data.opaque_line_count>0)
 		{
-			long vertex_buffer_index = rasterizer_dynamic_vertices_new(
+			int32_t vertex_buffer_index = rasterizer_dynamic_vertices_new(
 				_rasterizer_vertex_type_debug,
 				debug_data.opaque_line_count*NUMBER_OF_VERTICES_PER_LINE);
 
@@ -465,9 +465,9 @@ void rasterizer_debug_draw(
 
 				if (vertices)
 				{
-					long line_count = debug_data.opaque_line_count;
-					long vertex_index = 0;
-					long primitive_index;
+					int32_t line_count = debug_data.opaque_line_count;
+					int32_t vertex_index = 0;
+					int32_t primitive_index;
 
 					for (primitive_index = 0; primitive_index<line_count; primitive_index++)
 					{
@@ -505,13 +505,13 @@ void rasterizer_debug_draw(
 		}
 
 		{
-			long primitive_index;
+			int32_t primitive_index;
 
 			for (primitive_index = 0; success && primitive_index<debug_data.non_opaque_primitive_count; primitive_index++)
 			{
 				struct rasterizer_debug_primitive const *primitive =
 					&debug_data.non_opaque_primitives[primitive_index];
-				long vertex_buffer_index = rasterizer_dynamic_vertices_new(
+				int32_t vertex_buffer_index = rasterizer_dynamic_vertices_new(
 					_rasterizer_vertex_type_debug,
 					primitive->vertex_count);
 
@@ -584,7 +584,7 @@ void rasterizer_debug_line_shaded(
 		if (color0->alpha>0.0f || color1->alpha>0.0f)
 		{
 			boolean opaque = color0->alpha==1.0f && color1->alpha==1.0f;
-			long primitive_index = rasterizer_debug_new_primitive(opaque ?
+			int32_t primitive_index = rasterizer_debug_new_primitive(opaque ?
 				&debug_data.opaque_line_count :
 				&debug_data.non_opaque_primitive_count);
 
@@ -650,7 +650,7 @@ void rasterizer_debug_triangle_shaded(
 		if (color0->alpha>0.0f || color1->alpha>0.0f || color2->alpha>0.0f)
 		{
 			boolean opaque = color0->alpha==1.0f && color1->alpha==1.0f && color2->alpha==1.0f;
-			long primitive_index = rasterizer_debug_new_primitive(opaque ?
+			int32_t primitive_index = rasterizer_debug_new_primitive(opaque ?
 				&debug_data.opaque_triangle_count :
 				&debug_data.non_opaque_primitive_count);
 

@@ -450,7 +450,7 @@ static void hrtf_place(float right, float up, float ahead, float distance, float
 it is read; at most HRTF_FRAMES - 2), interpolated (Catmull-Rom) */
 static float hrtf_read(const float *newest, float delay)
 {
-	unsigned long whole = (unsigned long)delay;
+	uint32_t whole = (uint32_t)delay;
 	const float *at = newest - whole;
 	float t = delay - (float)whole;
 	float newer = at[1];
@@ -492,13 +492,13 @@ at the same level and each ear's delay the same all through. The same sums
 as hrtf_process's, in the same order (no FMA: -ffp-contract=off), so the
 same samples; the bands' low passes side by side and the ears' sums side by
 side, which the compiler puts in vector registers, and nothing stepped */
-static void hrtf_run_held(const float *direct, float *output, unsigned long first, unsigned long last,
+static void hrtf_run_held(const float *direct, float *output, uint32_t first, uint32_t last,
 	float line[2][HRTF_FRAMES + MIX_CHUNK_FRAMES], const struct hrtf_parameters *now, float mix,
 	float b0[HRTF_BANDS - 1], float b1[HRTF_BANDS - 1], float a1[HRTF_BANDS - 1], float a2[HRTF_BANDS - 1],
 	float s0[HRTF_BANDS - 1], float s1[HRTF_BANDS - 1])
 {
 	float weights[HRTF_BANDS][2];
-	unsigned long frame;
+	uint32_t frame;
 	int ear, band;
 
 	for (band = 0; band < HRTF_BANDS; band++)
@@ -557,8 +557,8 @@ over the mix, each ear's line one run of frames (the voice's last and
 these), so that it keeps to registers. The frames after a ramp's end (most
 of a mix: a ramp is PARAMETER_RAMP_FRAMES, and only when the voice moves)
 take hrtf_run_held, which steps nothing */
-static void hrtf_process(struct sdl_stream *stream, const float *direct, float *output, unsigned long frames,
-	unsigned long ramp_frames, const struct hrtf_parameters *target, float mix, float ramp_mix, float mix_end)
+static void hrtf_process(struct sdl_stream *stream, const float *direct, float *output, uint32_t frames,
+	uint32_t ramp_frames, const struct hrtf_parameters *target, float mix, float ramp_mix, float mix_end)
 {
 	float line[2][HRTF_FRAMES + MIX_CHUNK_FRAMES];
 	struct hrtf_parameters now = stream->hrtf_current, ramp;
@@ -566,7 +566,7 @@ static void hrtf_process(struct sdl_stream *stream, const float *direct, float *
 	float b0[HRTF_BANDS - 1], b1[HRTF_BANDS - 1], a1[HRTF_BANDS - 1], a2[HRTF_BANDS - 1];
 	float s0[HRTF_BANDS - 1], s1[HRTF_BANDS - 1];
 	float share = ramp_frames ? 1.0f / (float)ramp_frames : 0.0f;
-	unsigned long frame;
+	uint32_t frame;
 	int ear, band;
 
 	for (ear = 0; ear < 2; ear++)

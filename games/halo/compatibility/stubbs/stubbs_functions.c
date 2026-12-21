@@ -54,8 +54,8 @@ and return none, 0 or false.
 
 #include <string.h>
 
-boolean hs_macro_function_parse(short function_index, long expression_index);
-extern long const hs_function_table_count;
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
+extern int32_t const hs_function_table_count;
 
 enum
 {
@@ -73,7 +73,7 @@ struct stubbs_function
 	boolean logged;
 };
 
-static void stubbs_function_evaluate(short function_index, long thread_index, boolean initialize);
+static void stubbs_function_evaluate(short function_index, int32_t thread_index, boolean initialize);
 
 #define STUBBS_FUNCTION(name, return_type, count, halo_name, ...) \
 	{ { return_type, 0, name, hs_macro_function_parse, stubbs_function_evaluate, \
@@ -194,9 +194,9 @@ Each takes its arguments as the calls in Stubbs's maps pass them, and does
 what its name and its uses there say (Sigmmma's reclaimer has no script
 docs): */
 
-static long stubbs_objects_each(long object_list, void (*each)(long object_index))
+static int32_t stubbs_objects_each(int32_t object_list, void (*each)(int32_t object_index))
 {
-	long reference, object_index;
+	int32_t reference, object_index;
 
 	for (object_index = object_list_get_first(object_list, &reference); object_index != NONE;
 		object_index = object_list_get_next(object_list, &reference))
@@ -214,12 +214,12 @@ has returned the call's value. Each argument is a script value's 32 bits
 static boolean stubbs_function_routed(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	static long no_arguments[1];
-	long *arguments;
-	long value = 0;
+	static int32_t no_arguments[1];
+	int32_t *arguments;
+	int32_t value = 0;
 	real seconds;
 
 	if (_stricmp(name, "map_completed") && _stricmp(name, "hud_show_special_attack") &&
@@ -247,12 +247,12 @@ static boolean stubbs_function_routed(
 		stubbs_player_hud_show_special_attack((short)arguments[0], (boolean)(arguments[1] & 0xFF));
 	/* (image_effect_set <name>) */
 	else if (!_stricmp(name, "image_effect_set"))
-		stubbs_image_effect_set((char const *)xbox_pointer((unsigned long)arguments[0]));
+		stubbs_image_effect_set((char const *)xbox_pointer((uint32_t)arguments[0]));
 	/* (image_effect_start_blend <name> <seconds>) */
 	else if (!_stricmp(name, "image_effect_start_blend"))
 	{
 		memcpy(&seconds, &arguments[1], sizeof(seconds));
-		stubbs_image_effect_start_blend((char const *)xbox_pointer((unsigned long)arguments[0]), seconds);
+		stubbs_image_effect_start_blend((char const *)xbox_pointer((uint32_t)arguments[0]), seconds);
 	}
 	/* the special attacks (stubbs_engine.c): (unit_special_attack <unit>
 	<index>) throws one at once, (unit_special_attack_animated <unit>
@@ -297,11 +297,11 @@ home. (players_current), what each drives now, is Halo's players.
 returns TRUE once it has returned the call's value */
 static boolean stubbs_function_players(
 	char const *name,
-	long thread_index)
+	int32_t thread_index)
 {
 	boolean origin = !_stricmp(name, "players_origin");
-	long object_list_index;
-	long player_index;
+	int32_t object_list_index;
+	int32_t player_index;
 
 	if (!origin && _stricmp(name, "players_nonorigin"))
 		return FALSE;
@@ -310,7 +310,7 @@ static boolean stubbs_function_players(
 		player_index = data_next_index(player_data, player_index))
 	{
 		struct player_datum *player = player_get(player_index);
-		long origin_unit_index = stubbs_engine_player_origin_unit(player_index);
+		int32_t origin_unit_index = stubbs_engine_player_origin_unit(player_index);
 
 		if (origin)
 		{
@@ -328,11 +328,11 @@ static boolean stubbs_function_players(
 static boolean stubbs_function_native(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments;
-	long value = 0;
+	int32_t *arguments;
+	int32_t value = 0;
 
 	if (_stricmp(name, "objects_cannot_take_damage") &&
 		_stricmp(name, "objects_destroy") && _stricmp(name, "modulo") && _stricmp(name, "ai_set_team"))
@@ -405,23 +405,23 @@ enum
 stick's larger direction, so a diagonal is one step, never two) */
 #define STUBBS_DANCE_STEP_THRESHOLD 0.5f
 
-static unsigned long stubbs_action_flags;
+static uint32_t stubbs_action_flags;
 /* each local player's grenade, hand and head buttons last tick (the abandon
 test wants a new press, not the first one still held) */
-static unsigned long stubbs_action_held[4];
+static uint32_t stubbs_action_held[4];
 /* (player_action_test_enable <local player> <boolean>): a local player
 whose input the tests don't count */
-static unsigned long stubbs_action_players_disabled;
+static uint32_t stubbs_action_players_disabled;
 
 #ifndef HALO_CONSOLE_NO_STUBBS /* (the header's empty ones on a console) */
 void stubbs_functions_action_note(
 	short local_player_index,
-	unsigned long unit_control_flags,
+	uint32_t unit_control_flags,
 	boolean switch_grenades,
 	real throttle_forward,
 	real throttle_left)
 {
-	unsigned long flags = 0;
+	uint32_t flags = 0;
 	real forward = throttle_forward < 0.f ? -throttle_forward : throttle_forward;
 	real left = throttle_left < 0.f ? -throttle_left : throttle_left;
 
@@ -448,7 +448,7 @@ void stubbs_functions_action_note(
 		flags |= FLAG(throttle_left > 0.f ? _stubbs_action_dance_left_bit : _stubbs_action_dance_right_bit);
 	if (local_player_index >= 0 && local_player_index < (short)NUMBEROF(stubbs_action_held))
 	{
-		unsigned long specials = flags &
+		uint32_t specials = flags &
 			(FLAG(_stubbs_action_grenade_bit) | FLAG(_stubbs_action_hand_bit) | FLAG(_stubbs_action_head_bit));
 
 		if (specials & ~stubbs_action_held[local_player_index])
@@ -533,10 +533,10 @@ static struct
 static boolean stubbs_function_action_test(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments;
+	int32_t *arguments;
 	short index;
 
 	/* (player_action_test_enable <local player> <boolean>) */
@@ -588,8 +588,8 @@ struct stubbs_object_flag_list
 {
 	struct
 	{
-		long object_index;
-		unsigned long flags; /* (none: a free slot) */
+		int32_t object_index;
+		uint32_t flags; /* (none: a free slot) */
 	} entries[MAXIMUM_STUBBS_OBJECT_FLAGS];
 };
 
@@ -597,11 +597,11 @@ static struct stubbs_object_flag_list *stubbs_object_flags;
 static boolean stubbs_object_flags_full_logged;
 
 static void stubbs_object_flag_set(
-	long object_index,
+	int32_t object_index,
 	short bit,
 	boolean set)
 {
-	long index, free_index = NONE;
+	int32_t index, free_index = NONE;
 
 	if (!stubbs_object_flags || object_index == NONE)
 		return;
@@ -639,10 +639,10 @@ static void stubbs_object_flag_set(
 
 #ifndef HALO_CONSOLE_NO_STUBBS /* (the header's empty one on a console) */
 boolean stubbs_functions_object_cannot(
-	long object_index,
+	int32_t object_index,
 	short what)
 {
-	long index;
+	int32_t index;
 
 	if (!stubbs_object_flags || object_index == NONE || !game_in_progress())
 		return FALSE;
@@ -660,7 +660,7 @@ boolean stubbs_functions_object_cannot(
 
 /* (a region's index in the object's model, by name: NONE for none) */
 static short stubbs_object_region_index(
-	long object_index,
+	int32_t object_index,
 	char const *name)
 {
 	struct object_datum *object = object_try_and_get(object_index);
@@ -702,11 +702,11 @@ static short stubbs_object_flag_bit_of_function(
 static boolean stubbs_function_object_flags(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments;
-	long value = 0;
+	int32_t *arguments;
+	int32_t value = 0;
 	short bit = stubbs_object_flag_bit_of_function(name);
 
 	if (bit == NONE && _stricmp(name, "object_region_destroyed") && _stricmp(name, "unit_taking_damage"))
@@ -716,7 +716,7 @@ static boolean stubbs_function_object_flags(
 		return TRUE;
 	if (bit != NONE)
 	{
-		long reference, object_index;
+		int32_t reference, object_index;
 
 		for (object_index = object_list_get_first(arguments[0], &reference); object_index != NONE;
 			object_index = object_list_get_next(arguments[0], &reference))
@@ -730,7 +730,7 @@ static boolean stubbs_function_object_flags(
 	{
 		struct object_datum *object = arguments[0] != NONE ? object_try_and_get(arguments[0]) : NULL;
 		short region_index = object ? stubbs_object_region_index(arguments[0],
-			(char const *)xbox_pointer((unsigned long)arguments[1])) : NONE;
+			(char const *)xbox_pointer((uint32_t)arguments[1])) : NONE;
 
 		value = region_index != NONE && TEST_FLAG(object->object.regions_destroyed_flags, region_index) ? TRUE : FALSE;
 	}
@@ -776,7 +776,7 @@ static void stubbs_apply_impulse(
 	short flag_index,
 	real speed,
 	real rate,
-	long damage_definition_index)
+	int32_t damage_definition_index)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct scenario_cutscene_flag const *flag;
@@ -860,10 +860,10 @@ static void stubbs_apply_impulse(
 static boolean stubbs_function_push(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments;
+	int32_t *arguments;
 	real speed, rate;
 
 	if (_stricmp(name, "apply_impulse"))
@@ -879,7 +879,7 @@ static boolean stubbs_function_push(
 }
 
 /* (cache_files.c) */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 /* ---------- the scripts' weapons and effects
 
@@ -896,14 +896,14 @@ b10's match. As in the retail game, the effect starts on the object (no
 marker), at full scale. */
 
 static void stubbs_unit_delete_weapons(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short slot;
 
 	for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[slot];
+		int32_t weapon_index = unit->unit.weapon_object_indices[slot];
 
 		if (weapon_index == NONE)
 			continue;
@@ -920,10 +920,10 @@ static void stubbs_unit_delete_weapons(
 static boolean stubbs_function_spawn(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments;
+	int32_t *arguments;
 	boolean set_weapon = !_stricmp(name, "unit_set_weapon");
 
 	if (!set_weapon && _stricmp(name, "effect_new_on_object"))
@@ -933,8 +933,8 @@ static boolean stubbs_function_spawn(
 		return TRUE;
 	if (set_weapon)
 	{
-		long unit_index = arguments[0];
-		long definition_index = arguments[1];
+		int32_t unit_index = arguments[0];
+		int32_t definition_index = arguments[1];
 
 		/* (with none, the weapons go; with a weapon tag, they go and it
 		comes) */
@@ -947,7 +947,7 @@ static boolean stubbs_function_spawn(
 			tag_index_is_group(definition_index, WEAPON_DEFINITION_TAG))
 		{
 			struct object_placement_data placement;
-			long weapon_index;
+			int32_t weapon_index;
 
 			object_placement_data_new(&placement, definition_index, unit_index);
 			weapon_index = object_new(&placement);
@@ -975,10 +975,10 @@ without leaves the screen at once. */
 static boolean stubbs_function_title(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments;
+	int32_t *arguments;
 	short slot;
 
 	if (_stricmp(name, "cinematic_clear_title"))
@@ -1045,7 +1045,7 @@ struct stubbs_activation_list
 	{
 		short type;
 		short pad;
-		long index;
+		int32_t index;
 	} entries[MAXIMUM_STUBBS_ACTIVATIONS];
 };
 
@@ -1054,11 +1054,11 @@ static struct stubbs_activation_list *stubbs_activations;
 static boolean stubbs_function_activation(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	static long no_arguments[1];
-	long *arguments;
+	static int32_t no_arguments[1];
+	int32_t *arguments;
 	short type;
 
 	if (!_stricmp(name, "object_activation_add_camera"))
@@ -1121,12 +1121,12 @@ enum
 static boolean stubbs_function_flee(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct ai_script_actor_reference_iterator iterator;
 	struct actor_datum *actor;
-	long *arguments;
+	int32_t *arguments;
 	boolean end = !_stricmp(name, "ai_end_flee");
 	boolean with_chance = !_stricmp(name, "ai_begin_flee_with_cower_chance");
 
@@ -1196,7 +1196,7 @@ void stubbs_functions_activation_initialize_for_new_map(
 }
 
 void stubbs_functions_activation_pvs(
-	unsigned long *pvs)
+	uint32_t *pvs)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
@@ -1207,7 +1207,7 @@ void stubbs_functions_activation_pvs(
 	while (index < stubbs_activations->count)
 	{
 		short cluster_index = NONE;
-		long entry_index = stubbs_activations->entries[index].index;
+		int32_t entry_index = stubbs_activations->entries[index].index;
 
 		if (stubbs_activations->entries[index].type == _stubbs_activation_camera_point)
 		{
@@ -1251,9 +1251,9 @@ descriptions); the levels wait on them (b30, c40: how close an object is to
 a camera point; a50, b30, c10: who is in a volume; most levels: what kind of
 unit the player is) */
 
-static long stubbs_real_bits(real value)
+static int32_t stubbs_real_bits(real value)
 {
-	long bits;
+	int32_t bits;
 
 	memcpy(&bits, &value, sizeof(bits));
 	return bits;
@@ -1263,11 +1263,11 @@ static long stubbs_real_bits(real value)
 static boolean stubbs_function_query(
 	char const *name,
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments;
-	long value = 0;
+	int32_t *arguments;
+	int32_t value = 0;
 
 	if (_stricmp(name, "objects_in_volume") && _stricmp(name, "object_is_instance") &&
 		_stricmp(name, "object_distance_to_camera_point") && _stricmp(name, "objects_distance") &&
@@ -1282,7 +1282,7 @@ static boolean stubbs_function_query(
 	include objects within the specified volume" */
 	if (!_stricmp(name, "objects_in_volume"))
 	{
-		long reference, object_index;
+		int32_t reference, object_index;
 		short volume = (short)arguments[1];
 
 		value = object_list_new();
@@ -1326,7 +1326,7 @@ static boolean stubbs_function_query(
 	for none) */
 	else if (!_stricmp(name, "objects_distance"))
 	{
-		long reference, object_index;
+		int32_t reference, object_index;
 		real shortest = -1.f;
 		real_point3d origin, other;
 
@@ -1382,16 +1382,16 @@ static void stubbs_functions_prepare(
 	}
 }
 
-long stubbs_function_count(
+int32_t stubbs_function_count(
 	void)
 {
 	if (shadowrun_mode_active())
 		return shadowrun_function_count();
-	return stubbs_mode_active() ? (long)(sizeof(stubbs_functions) / sizeof(*stubbs_functions)) : 0;
+	return stubbs_mode_active() ? (int32_t)(sizeof(stubbs_functions) / sizeof(*stubbs_functions)) : 0;
 }
 
 struct hs_function_definition *stubbs_function_get(
-	long index)
+	int32_t index)
 {
 	if (shadowrun_mode_active())
 		return shadowrun_function_get(index);
@@ -1401,10 +1401,10 @@ struct hs_function_definition *stubbs_function_get(
 	return &stubbs_functions[index].definition;
 }
 
-long stubbs_function_find(
+int32_t stubbs_function_find(
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	if (shadowrun_mode_active())
 		return shadowrun_function_find(name);
@@ -1418,12 +1418,12 @@ long stubbs_function_find(
 
 static void stubbs_function_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct stubbs_function *function;
-	long index = function_index - hs_function_table_count;
-	long value = 0;
+	int32_t index = function_index - hs_function_table_count;
+	int32_t value = 0;
 
 	if (index < 0 || index >= stubbs_function_count())
 	{
@@ -1498,7 +1498,7 @@ boolean stubbs_functions_name_placed_on_demand(
 	struct scenario_object_name *name;
 	struct tag_block *placements;
 	struct scenario_object_datum *placement;
-	long placement_size;
+	int32_t placement_size;
 
 	if (!scenario || !VALID_INDEX(object_name_index, scenario->object_names.count))
 		return FALSE;

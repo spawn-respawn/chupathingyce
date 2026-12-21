@@ -105,7 +105,7 @@ void machines_dispose_from_old_map(
 }
 
 void machine_place(
-	long machine_index,
+	int32_t machine_index,
 	struct scenario_machine_datum *scenario_machine)
 {
 	struct machine_datum *machine = machine_get(machine_index);
@@ -126,13 +126,13 @@ void machine_place(
 	if (TEST_FLAG(scenario_machine->flags, _machine_opened_by_melee_attack_bit))
 	{
 		machine->machine.flags |= FLAG(_machine_opened_by_melee_attack_bit);
-	} HALO2(if (HALO2_MODE()) { void device_h2_placement_scale(long device_index, void const *scenario_device); if (TEST_FLAG(scenario_machine->flags, _machine_does_not_close_automatically_bit)) machine->machine.flags |= FLAG(_machine_does_not_close_automatically_bit); if (TEST_FLAG(scenario_machine->flags, _machine_one_sided_for_player_bit)) machine->machine.flags |= FLAG(_machine_one_sided_for_player_bit); device_h2_placement_scale(machine_index, scenario_machine); })
+	} HALO2(if (HALO2_MODE()) { void device_h2_placement_scale(int32_t device_index, void const *scenario_device); if (TEST_FLAG(scenario_machine->flags, _machine_does_not_close_automatically_bit)) machine->machine.flags |= FLAG(_machine_does_not_close_automatically_bit); if (TEST_FLAG(scenario_machine->flags, _machine_one_sided_for_player_bit)) machine->machine.flags |= FLAG(_machine_one_sided_for_player_bit); device_h2_placement_scale(machine_index, scenario_machine); })
 
 	return;
 }
 
 boolean machine_new(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct machine_datum *machine = machine_get(machine_index);
 	struct machine_values definition;
@@ -161,21 +161,21 @@ boolean machine_new(
 }
 
 void machine_delete(
-	long machine_index)
+	int32_t machine_index)
 {
 	return;
 }
 
 void machine_bumped(
-	long machine_index,
-	long biped_index)
+	int32_t machine_index,
+	int32_t biped_index)
 {
 	(void)machine_get(machine_index);
 	return;
 }
 
 void machine_try_to_open_with_damage(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct machine_datum *machine = machine_get(machine_index);
 
@@ -185,17 +185,17 @@ void machine_try_to_open_with_damage(
 	}
 
 	return;
-} HALO2(unsigned long h2_vehicle_physics_definition_flags(long definition_index); static boolean machine_door_h2_opener( long machine_index, long unit_index) { struct machine_datum *machine = machine_get(machine_index); struct unit_datum *unit = unit_get(unit_index); struct unit_definition *unit_definition = unit_definition_get(unit->definition_index); if (unit->object.type == _object_type_vehicle && !TEST_FLAG(h2_vehicle_physics_definition_flags(unit->definition_index), 20)) { return FALSE; } if (TEST_FLAG(*((byte *)unit + 0xb6), _object_function2_active_bit) || TEST_FLAG(*(unsigned long *)((byte *)unit_definition + 0x17c), _object_runtime_unit_cannot_open_doors_automatically_bit)) { return FALSE; } if ((TEST_FLAG(machine->machine.flags, _machine_one_sided_bit) || (TEST_FLAG(machine->machine.flags, _machine_one_sided_for_player_bit) && unit->unit.player_index != NONE)) && machine->device.position == 0.0f) { struct object_marker marker; real_point3d at; real_vector3d forward, to_unit; if (object_get_marker_by_name(machine_index, "one_way", &marker, 1) > 0) { at = marker.matrix.position; forward = marker.matrix.forward; } else { at = machine->object.bounding_sphere_center; forward = machine->object.forward; } vector_from_points3d(&at, &unit->object.bounding_sphere_center, &to_unit); if (dot_product3d(&forward, &to_unit) > 0.0f) return FALSE; } return TRUE; })
+} HALO2(uint32_t h2_vehicle_physics_definition_flags(int32_t definition_index); static boolean machine_door_h2_opener( int32_t machine_index, int32_t unit_index) { struct machine_datum *machine = machine_get(machine_index); struct unit_datum *unit = unit_get(unit_index); struct unit_definition *unit_definition = unit_definition_get(unit->definition_index); if (unit->object.type == _object_type_vehicle && !TEST_FLAG(h2_vehicle_physics_definition_flags(unit->definition_index), 20)) { return FALSE; } if (TEST_FLAG(*((byte *)unit + 0xb6), _object_function2_active_bit) || TEST_FLAG(*(uint32_t *)((byte *)unit_definition + 0x17c), _object_runtime_unit_cannot_open_doors_automatically_bit)) { return FALSE; } if ((TEST_FLAG(machine->machine.flags, _machine_one_sided_bit) || (TEST_FLAG(machine->machine.flags, _machine_one_sided_for_player_bit) && unit->unit.player_index != NONE)) && machine->device.position == 0.0f) { struct object_marker marker; real_point3d at; real_vector3d forward, to_unit; if (object_get_marker_by_name(machine_index, "one_way", &marker, 1) > 0) { at = marker.matrix.position; forward = marker.matrix.forward; } else { at = machine->object.bounding_sphere_center; forward = machine->object.forward; } vector_from_points3d(&at, &unit->object.bounding_sphere_center, &to_unit); if (dot_product3d(&forward, &to_unit) > 0.0f) return FALSE; } return TRUE; })
 
 boolean machine_update(
-	long machine_index)
+	int32_t machine_index)
 {
 	boolean activate;
 	struct machine_values definition;
-	long *object_index;
+	int32_t *object_index;
 	short object_count;
 	real_vector3d elevator_offset;
-	long object_indices[16];
+	int32_t object_indices[16];
 	struct machine_datum *machine = machine_get(machine_index);
 
 	if (!machine_read(machine->definition_index, &definition)) return FALSE;
@@ -238,7 +238,7 @@ boolean machine_update(
 			NUMBEROF(object_indices));
 		if (object_count > 0)
 		{
-			long remaining_object_count;
+			int32_t remaining_object_count;
 
 			object_index = object_indices;
 			remaining_object_count = (unsigned short)object_count;
@@ -254,7 +254,7 @@ boolean machine_update(
 #else
 				if (TEST_FLAG(*((byte *)unit + 0xb6), _object_function2_active_bit) ||
 #endif
-					TEST_FLAG(*(unsigned long *)((byte *)unit_definition + 0x17c), _object_runtime_unit_cannot_open_doors_automatically_bit))
+					TEST_FLAG(*(uint32_t *)((byte *)unit_definition + 0x17c), _object_runtime_unit_cannot_open_doors_automatically_bit))
 				{
 					can_open = FALSE;
 				}
@@ -346,7 +346,7 @@ boolean machine_elevator_networked(
 }
 
 boolean machine_elevator_sample(
-	long machine_index,
+	int32_t machine_index,
 	real_point3d *sample)
 {
 	struct machine_datum *machine = machine_get(machine_index);
@@ -367,14 +367,14 @@ boolean machine_elevator_sample(
 bipeds riding it moved by the node's movement since the sample, and the
 node's position kept */
 void machine_elevator_carry_riders(
-	long machine_index,
+	int32_t machine_index,
 	real_point3d const *sample)
 {
 	struct machine_datum *machine = machine_get(machine_index);
 	struct machine_values definition;
 	real_point3d const *node_position;
 	real_vector3d elevator_offset;
-	long elevator_object_indices[2048];
+	int32_t elevator_object_indices[2048];
 	short object_count;
 
 	if (!machine_read(machine->definition_index, &definition) ||
@@ -399,15 +399,15 @@ void machine_elevator_carry_riders(
 			NUMBEROF(elevator_object_indices));
 		if (object_count > 0)
 		{
-			long *elevator_object_index = elevator_object_indices;
-			long remaining_object_count = (unsigned short)object_count;
+			int32_t *elevator_object_index = elevator_object_indices;
+			int32_t remaining_object_count = (unsigned short)object_count;
 
 			do
 			{
-				long biped_index = *elevator_object_index;
+				int32_t biped_index = *elevator_object_index;
 				struct biped_datum *biped = biped_get(biped_index);
 
-				if (biped->biped.elevator_object_index == machine_index HALO2(&& !__extension__ ({ boolean h2_machine_rider_carries(long biped_index, long machine_index); h2_machine_rider_carries(biped_index, machine_index); })))
+				if (biped->biped.elevator_object_index == machine_index HALO2(&& !__extension__ ({ boolean h2_machine_rider_carries(int32_t biped_index, int32_t machine_index); h2_machine_rider_carries(biped_index, machine_index); })))
 				{
 					real_point3d new_position;
 
@@ -434,7 +434,7 @@ group each tick, so 08b's boss script, waiting for e13_rotors out of four
 position windows before Tartarus's jump, waited on the blades' turn.
 HALO_H2_GEAR_POSITION_OLD=1: the turn, as before */
 boolean machine_port_gear_position(
-	long device_index,
+	int32_t device_index,
 	real *position)
 {
 	struct machine_datum *machine;

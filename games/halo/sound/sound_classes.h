@@ -6,6 +6,7 @@ file has inline function assertions.
 
 #ifndef __SOUND_CLASSES_H
 #define __SOUND_CLASSES_H
+#include <stdint.h>
 #pragma once
 
 #include "real_math.h"
@@ -37,7 +38,7 @@ struct sound_class_definition
 {
 	short maximum_number_per_definition;
 	short maximum_number_per_object;
-	long preemption_time;
+	int32_t preemption_time;
 	boolean speech;
 	byte pad_9;
 	short priority;
@@ -81,7 +82,7 @@ void sound_classes_dispose_from_old_map(
 void sound_classes_dispose(
 	void);
 void sound_classes_update(
-	long ticks);
+	int32_t ticks);
 void debug_sound_classes_set_wet(
 	char const *name,
 	real wet);

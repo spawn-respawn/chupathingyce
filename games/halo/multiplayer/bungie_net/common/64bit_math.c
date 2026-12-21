@@ -48,9 +48,9 @@ void add64(
 	struct qword_value const *b,
 	struct qword_value *result)
 {
-	long carry;
-	long value;
-	long i;
+	int32_t carry;
+	int32_t value;
+	int32_t i;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\64bit_math.c", 33, a && b && result);
 
@@ -88,10 +88,10 @@ void multiply64(
 	struct qword_value const *b,
 	struct qword_value *result)
 {
-	unsigned long accumulator[7] = { 0, 1, 2, 3, 4, 5, 6 };
-	unsigned long product;
-	unsigned long i;
-	unsigned long j;
+	uint32_t accumulator[7] = { 0, 1, 2, 3, 4, 5, 6 };
+	uint32_t product;
+	uint32_t i;
+	uint32_t j;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\64bit_math.c", 95, a && b && result);
 
@@ -122,9 +122,9 @@ void divide64(
 	word work[8];
 	struct qword_value current;
 	struct qword_value difference;
-	unsigned long carry;
-	unsigned long i;
-	unsigned long bit;
+	uint32_t carry;
+	uint32_t i;
+	uint32_t bit;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\64bit_math.c", 124, numerator && denominator);
 
@@ -167,7 +167,7 @@ static void negate64(
 	struct qword_value const *a,
 	struct qword_value *result)
 {
-	unsigned long carry = 0;
+	uint32_t carry = 0;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\64bit_math.c", 58, a && result);
 

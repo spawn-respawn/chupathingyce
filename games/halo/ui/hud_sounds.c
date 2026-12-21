@@ -29,7 +29,7 @@ symbols in this file:
 struct hud_sound_definition
 {
 	struct tag_reference sound;
-	unsigned long state_flags;
+	uint32_t state_flags;
 	real scale;
 	/* Reserved by the tag format; the original block accessor proves the 0x38-byte element size. */
 	byte reserved[32];
@@ -43,18 +43,18 @@ struct hud_sound_definition
 
 void hud_play_sound(
 	short local_player_index,
-	unsigned long state_flags,
+	uint32_t state_flags,
 	struct tag_block const *sounds,
-	long *sound_indices,
+	int32_t *sound_indices,
 	word *played_flags,
 	short maximum_sound_count)
 {
-	long absolute_sound_index = 0;
+	int32_t absolute_sound_index = 0;
 	short sound_index = 0;
 	/* port: no more sounds than the caller holds handles for (the map's
 	count; retail unit huds have up to 5 of 12). The rest are not played,
 	and that is said once. */
-	long sound_count = MIN(sounds->count, (long)maximum_sound_count);
+	int32_t sound_count = MIN(sounds->count, (int32_t)maximum_sound_count);
 
 	if (sounds->count > sound_count)
 	{

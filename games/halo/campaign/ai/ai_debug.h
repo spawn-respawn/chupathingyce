@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __AI_DEBUG_H
 #define __AI_DEBUG_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -181,9 +182,9 @@ struct ai_debug_state
 	real path_attractor_radius;
 	real path_attractor_weight;
 	real path_accept_radius;
-	unsigned long communication_suppress_vector[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_AI_DEBUG_COMMUNICATION_TYPES)];
-	unsigned long communication_ignore_vector[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_AI_DEBUG_COMMUNICATION_TYPES)];
-	unsigned long communication_focus_vector[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_AI_DEBUG_VOCALIZATION_TYPES)];
+	uint32_t communication_suppress_vector[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_AI_DEBUG_COMMUNICATION_TYPES)];
+	uint32_t communication_ignore_vector[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_AI_DEBUG_COMMUNICATION_TYPES)];
+	uint32_t communication_focus_vector[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_AI_DEBUG_VOCALIZATION_TYPES)];
 	char __unknown80[4];
 	boolean communication_focus_enable;
 	boolean communication_random_disabled;
@@ -296,35 +297,35 @@ struct ai_debug_state
 	boolean render_vector_avoidance_objects;
 	boolean render_vector_avoidance_intermediate;
 	boolean render_postcombat;
-	long last_render_id;
+	int32_t last_render_id;
 	boolean lineoffire_valid;
 	boolean lineoffire_success;
 	char __unknownFA[2];
 	real_point3d lineoffire_start;
 	real_vector3d lineoffire_vector;
-	long lineoffire_pill_count;
+	int32_t lineoffire_pill_count;
 	boolean lineoffire_pill_hit[MAXIMUM_AI_DEBUG_LINEOFFIRE_PILLS];
 	real_point3d lineoffire_pill_start[MAXIMUM_AI_DEBUG_LINEOFFIRE_PILLS];
 	real_vector3d lineoffire_pill_vector[MAXIMUM_AI_DEBUG_LINEOFFIRE_PILLS];
 	real lineoffire_pill_radius[MAXIMUM_AI_DEBUG_LINEOFFIRE_PILLS];
 	boolean lineofsight_overflowed;
 	char __unknown2E9[3];
-	long lineofsight_point_count;
+	int32_t lineofsight_point_count;
 	real_point3d lineofsight_point[MAXIMUM_AI_DEBUG_LINEOFSIGHT_POINTS];
 	short lineofsight_point_reference_count[MAXIMUM_AI_DEBUG_LINEOFSIGHT_POINTS];
 	short lineofsight_point_key[MAXIMUM_AI_DEBUG_LINEOFSIGHT_POINTS];
-	long lineofsight_pair_count;
+	int32_t lineofsight_pair_count;
 	struct ai_debug_lineofsight_pair lineofsight_pair[MAXIMUM_AI_DEBUG_LINEOFSIGHT_PAIRS];
 	boolean ballistic_lineoffire_valid;
 	boolean ballistic_lineoffire_success;
 	char __unknown4C2F6[2];
 	real_point3d ballistic_lineoffire_start;
 	real_vector3d ballistic_lineoffire_vector;
-	long ballistic_lineoffire_pill_count;
+	int32_t ballistic_lineoffire_pill_count;
 	real_point3d ballistic_lineoffire_pill_start[MAXIMUM_AI_DEBUG_LINEOFFIRE_PILLS];
 	real_vector3d ballistic_lineoffire_pill_end[MAXIMUM_AI_DEBUG_LINEOFFIRE_PILLS];
 	real ballistic_lineoffire_pill_radius[MAXIMUM_AI_DEBUG_LINEOFFIRE_PILLS];
-	long ballistic_lineoffire_point_count;
+	int32_t ballistic_lineoffire_point_count;
 	// the bound is not provable from the object -- nothing references the end of
 	// this array. 64 leaves the 16 bytes below, which are equally unaccounted for.
 	real_point3d ballistic_lineoffire_point[64];
@@ -332,12 +333,12 @@ struct ai_debug_state
 	boolean path_start_valid;
 	char __unknown4C7E9[3];
 	real_point3d path_start_point;
-	long path_start_surface_index;
-	long path_start_unit_index;
+	int32_t path_start_surface_index;
+	int32_t path_start_unit_index;
 	boolean path_end_valid;
 	char __unknown4C801[3];
 	real_point3d path_end_point;
-	long path_end_surface_index;
+	int32_t path_end_surface_index;
 	real field_4C814;
 	boolean field_4C818;
 	char __unknown4C819[3];
@@ -356,7 +357,7 @@ struct ai_debug_state
 	displays' records (almost 200 KB); their only writers are the AI's
 	(actor_firing_position.c) and ai_debug.c's displays */
 #endif
-	long field_859F4;
+	int32_t field_859F4;
 	boolean field_859F8;
 	boolean field_859F9;
 	char __unknown859FA[2];
@@ -364,16 +365,16 @@ struct ai_debug_state
 	real_vector3d field_85A08;
 	boolean idle_look_valid;
 	char __unknown85A15[3];
-	long idle_look_unit_index;
+	int32_t idle_look_unit_index;
 	short idle_look_prop_count;
 	char __unknown85A1E[2];
-	long idle_look_prop_index[MAXIMUM_AI_DEBUG_IDLE_LOOK_PROPS];
+	int32_t idle_look_prop_index[MAXIMUM_AI_DEBUG_IDLE_LOOK_PROPS];
 	real idle_look_prop_weight[MAXIMUM_AI_DEBUG_IDLE_LOOK_PROPS];
 	boolean speak_valid;
 	boolean field_85B21;
 	boolean field_85B22;
 	char __unknown85B23[1];
-	long speak_unit_index;
+	int32_t speak_unit_index;
 	short field_85B28;
 	short speak_vocalization_type;
 };
@@ -421,8 +422,8 @@ typedef char ai_debug_state_field_7D380_offset_assert[
 #endif
 struct actor_debug_info
 {
-	long last_render_id;
-	long last_path_refresh;
+	int32_t last_render_id;
+	int32_t last_path_refresh;
 	short firing_decision;
 	real shooting_rof;
 	real_point3d burst_last_known_position;
@@ -430,7 +431,7 @@ struct actor_debug_info
 	real_vector3d burst_lead_vector;
 	struct
 	{
-		long time;
+		int32_t time;
 		boolean aligned;
 		boolean aligned_immediately;
 		real_vector3d weapon_vector;
@@ -438,7 +439,7 @@ struct actor_debug_info
 		real threshold;
 		real alignment;
 	} burst_alignment;
-	long last_projectile_aiming_time;
+	int32_t last_projectile_aiming_time;
 	boolean field_60;
 	real_point3d field_64;
 	real_vector3d field_70;
@@ -456,7 +457,7 @@ struct actor_debug_info
 	short field_BA;
 	short field_BC;
 	real field_C0;
-	long last_vehicle_avoidance_time;
+	int32_t last_vehicle_avoidance_time;
 	real_point3d field_C8;
 	real_point3d field_D4;
 	real field_E0;
@@ -464,7 +465,7 @@ struct actor_debug_info
 	real field_F0;
 	boolean field_F4;
 	real_point3d field_F8;
-	long last_melee_time;
+	int32_t last_melee_time;
 	real_point3d field_108;
 	real_vector3d field_114;
 	real_point3d field_120;
@@ -474,7 +475,7 @@ struct actor_debug_info
 	real_point3d field_13C;
 	real field_148;
 	real field_14C;
-	long grenade_eval_time;
+	int32_t grenade_eval_time;
 	short grenade_decision;
 	short grenade_encounter_timeout_ticks;
 	short grenade_enemy_count;
@@ -482,7 +483,7 @@ struct actor_debug_info
 	real grenade_current_damage;
 	real grenade_random_value;
 	real grenade_random_chance;
-	long danger_avoidance_time;
+	int32_t danger_avoidance_time;
 	short danger_decision;
 	boolean danger_abandoned_path;
 	real danger_far_dist;
@@ -490,14 +491,14 @@ struct actor_debug_info
 	real danger_zone_dist;
 	real danger_zone_radius;
 	real danger_intersect_time;
-	long dive_decision_time;
+	int32_t dive_decision_time;
 	short dive_decision;
-	long charge_last_time;
+	int32_t charge_last_time;
 	short charge_decision;
 	real field_194;
 	boolean field_198;
 	short flying_error_ticks;
-	long field_19C;
+	int32_t field_19C;
 	struct vector_avoidance_data avoidance_data;
 	short avoidance_type[ACTOR_MAXIMUM_AVOIDANCE_RAYS];
 	real collision_t[ACTOR_MAXIMUM_AVOIDANCE_RAYS];
@@ -508,7 +509,7 @@ struct actor_debug_info
 	real_point3d field_6358[8][2];
 	real_vector3d field_6418[8][2];
 	real field_64D8[8];
-	long field_64F8;
+	int32_t field_64F8;
 	real field_64FC;
 	short field_6500;
 	real field_6504;
@@ -530,7 +531,7 @@ struct actor_debug_info
 	real field_6558;
 	real_vector3d avoidance_vector;
 	real field_6568;
-	long vision_last_time;
+	int32_t vision_last_time;
 	real vision_last_maximum_distance;
 	real vision_last_perception_factor;
 	short perception_awareness_speed;
@@ -552,7 +553,7 @@ void ai_debug_clear_storage(
 	void);
 
 void ai_debug_actor_deleted(
-	long actor_index);
+	int32_t actor_index);
 
 void ai_debug_initialize_for_new_map(
 	void);
@@ -574,29 +575,29 @@ void ai_debug_speak_list(
 void ai_debug_change_selected_encounter(
 	boolean a1);
 void ai_debug_teleport_to(
-	long ai_index);
+	int32_t ai_index);
 
 void ai_debug_change_selected_actor(
 	boolean a1);
 
 void ai_debug_select_encounter(
-	long encounter_index);
+	int32_t encounter_index);
 void ai_debug_select_actor(
-	long encounter_index,
-	long actor_index);
+	int32_t encounter_index,
+	int32_t actor_index);
 
 char *ai_debug_describe_actor(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	boolean include_squad,
 	char *buffer,
-	long bufsize);
+	int32_t bufsize);
 
 struct path_debug_storage *ai_debug_get_last_path(
-	long actor_index);
+	int32_t actor_index);
 
 struct path_debug_storage *ai_debug_get_path_storage(
-	long actor_index);
+	int32_t actor_index);
 
 void ai_debug_sound_point_set(
 	void);
@@ -627,10 +628,10 @@ void ai_debug_lineofsight(
 	short end_key);
 
 void ai_debug_idle_look_clear(
-	long unit_index);
+	int32_t unit_index);
 
 void ai_debug_idle_look_addprop(
-	long prop_index,
+	int32_t prop_index,
 	real weight);
 
 void ai_debug_speak(

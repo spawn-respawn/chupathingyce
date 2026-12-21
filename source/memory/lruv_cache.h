@@ -21,41 +21,41 @@ header included in hcex build.
 struct data_array;
 
 typedef void (*lruv_delete_block_proc)(
-	long block_index);
+	int32_t block_index);
 
 typedef boolean (*lruv_locked_block_proc)(
-	long block_index);
+	int32_t block_index);
 
 typedef void (*lruv_debug_header_proc)(
 	FILE *stream);
 
 typedef const char *(*lruv_debug_block_name_proc)(
-	long block_index);
+	int32_t block_index);
 
 struct lruv_cache
 {
 	char name[32];
 	lruv_delete_block_proc delete_block_proc;
 	lruv_locked_block_proc locked_block_proc;
-	long page_count;
-	long page_size_bits;
-	long tick;
-	long first_block_index;
-	long last_block_index;
+	int32_t page_count;
+	int32_t page_size_bits;
+	int32_t tick;
+	int32_t first_block_index;
+	int32_t last_block_index;
 	struct data_array *blocks;
-	unsigned long signature;
+	uint32_t signature;
 };
 
 struct lruv_cache_block
 {
 	short identifier;
 	short flags;
-	long page_count;
-	long first_page_index;
-	long next_block_index;
-	long previous_block_index;
-	long last_used_tick;
-	long user_data;
+	int32_t page_count;
+	int32_t first_page_index;
+	int32_t next_block_index;
+	int32_t previous_block_index;
+	int32_t last_used_tick;
+	int32_t user_data;
 };
 
 #ifndef HALO_64BIT
@@ -67,13 +67,13 @@ typedef char lruv_cache_block_size_assert[
 
 /* ---------- prototypes/LRUV_CACHE.C */
 
-long lruv_allocation_size(long maximum_block_count);
+int32_t lruv_allocation_size(int32_t maximum_block_count);
 void lruv_initialize(
 	struct lruv_cache *cache,
 	const char *name,
-	long page_count,
-	long page_size_bits,
-	long maximum_block_count,
+	int32_t page_count,
+	int32_t page_size_bits,
+	int32_t maximum_block_count,
 	lruv_delete_block_proc delete_block_proc,
 	lruv_locked_block_proc locked_block_proc);
 
@@ -87,9 +87,9 @@ boolean lruv_has_locked_proc(
 
 struct lruv_cache *lruv_new(
 	const char *name,
-	long page_count,
-	long page_size_bits,
-	long maximum_block_count,
+	int32_t page_count,
+	int32_t page_size_bits,
+	int32_t maximum_block_count,
 	lruv_delete_block_proc delete_block_proc,
 	lruv_locked_block_proc locked_block_proc);
 
@@ -101,7 +101,7 @@ void lruv_delete(
 before the whole cache (an approximate LRU); 0, the whole cache always */
 void lruv_set_search_window(
 	struct lruv_cache *cache,
-	long blocks);
+	int32_t blocks);
 #endif
 
 void lruv_idle(
@@ -109,11 +109,11 @@ void lruv_idle(
 
 void lruv_block_delete(
 	struct lruv_cache *cache,
-	long block_index);
+	int32_t block_index);
 
 void lruv_block_touch(
 	struct lruv_cache *cache,
-	long block_index);
+	int32_t block_index);
 
 #ifdef HALO_64BIT
 /* a byte offset into the cache's own memory */
@@ -122,15 +122,15 @@ unsigned int lruv_block_get_address(
 void *lruv_block_get_address(
 #endif
 	struct lruv_cache *cache,
-	long block_index);
+	int32_t block_index);
 
 boolean lruv_block_touched(
 	struct lruv_cache *cache,
-	long block_index);
+	int32_t block_index);
 
-long lruv_block_new(
+int32_t lruv_block_new(
 	struct lruv_cache *cache,
-	long size);
+	int32_t size);
 
 void lruv_cache_get_page_usage(
 	struct lruv_cache *cache,
@@ -138,12 +138,12 @@ void lruv_cache_get_page_usage(
 
 void lruv_resize(
 	struct lruv_cache *cache,
-	long new_page_count);
+	int32_t new_page_count);
 
 void lruv_debug_to_file(
 	const char *path,
 	const char *allocation_name,
-	long allocation_size,
+	int32_t allocation_size,
 	struct lruv_cache *cache,
 	lruv_debug_header_proc header_proc,
 	lruv_debug_block_name_proc block_name_proc);

@@ -1,5 +1,6 @@
 #ifndef HUD_BUTTON_LAYOUT_H
 #define HUD_BUTTON_LAYOUT_H
+#include <stdint.h>
 
 /* Half-alpha bounds in the embedded 8x artwork. Match the visible Xbox
  * A/B/X/Y face (21x26), rather than its transparent texture padding.
@@ -27,7 +28,7 @@ static void hud_button_face_bounds(short style, short index,
 
 /* HUD controller indices 14/15 animate a stick press; 16/17 show a stick.
  * Follow the original three-frame sequence and its authored tick divisor. */
-static short hud_button_control_slot(short index, long frame)
+static short hud_button_control_slot(short index, int32_t frame)
 {
     if (index == 6 || index == 7) return index;
     if (index == 16 || index == 17) return index - 8;

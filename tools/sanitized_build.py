@@ -39,8 +39,7 @@ def commands(build):
     target = f"build/{build}/chupathingy"
     lines = subprocess.run(["ninja", "-t", "commands", target], cwd=ROOT, check=True, capture_output=True,
                            text=True).stdout.splitlines()
-    compiles = [shlex.split(line) for line in lines if " -c " in line and not line.startswith(("python", '"'))
-                and "lp64_rewrite" not in line]
+    compiles = [shlex.split(line) for line in lines if " -c " in line and not line.startswith(("python", '"'))]
     link = shlex.split(lines[-1])
     return compiles, link
 

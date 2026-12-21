@@ -48,7 +48,7 @@ static int ends_with(const char *name, const char *ending)
 }
 
 static int folder_path(enum save_folder_system system, const char *appdata, const char *data_home,
-	const char *home, const char *windows_name, const char *linux_name, char *path, unsigned long size)
+	const char *home, const char *windows_name, const char *linux_name, char *path, uint32_t size)
 {
 	int length;
 
@@ -64,24 +64,24 @@ static int folder_path(enum save_folder_system system, const char *appdata, cons
 		length = snprintf(path, size, "%s/.local/share/%s", home, linux_name);
 	else
 		return 0;
-	return length > 0 && (unsigned long)length < size;
+	return length > 0 && (uint32_t)length < size;
 }
 
 int save_folder_default(enum save_folder_system system, const char *appdata, const char *data_home,
-	const char *home, char *path, unsigned long size)
+	const char *home, char *path, uint32_t size)
 {
 	return folder_path(system, appdata, data_home, home, "ChupathingyCE", "chupathingyce", path, size);
 }
 
 int save_folder_shared(enum save_folder_system system, const char *appdata, const char *data_home,
-	const char *home, char *path, unsigned long size)
+	const char *home, char *path, uint32_t size)
 {
 	return folder_path(system, appdata, data_home, home, "halo", "halo-linux", path, size);
 }
 
 int save_folder_choose(enum save_folder_system system, const char *override, const char *appdata,
-	const char *data_home, const char *home, char *root, unsigned long root_size, char *shared,
-	unsigned long shared_size)
+	const char *data_home, const char *home, char *root, uint32_t root_size, char *shared,
+	uint32_t shared_size)
 {
 	if (shared_size)
 		shared[0] = '\0';
@@ -89,7 +89,7 @@ int save_folder_choose(enum save_folder_system system, const char *override, con
 	{
 		int length = snprintf(root, root_size, "%s", override);
 
-		return length > 0 && (unsigned long)length < root_size;
+		return length > 0 && (uint32_t)length < root_size;
 	}
 	if (!save_folder_default(system, appdata, data_home, home, root, root_size))
 		return 0;
@@ -118,11 +118,11 @@ static int directory_exists(const char *path)
 	return exists(path, &is_directory) && is_directory;
 }
 
-static int join(char *path, unsigned long size, const char *folder, const char *name)
+static int join(char *path, uint32_t size, const char *folder, const char *name)
 {
 	int length = snprintf(path, size, "%s/%s", folder, name);
 
-	return length > 0 && (unsigned long)length < size;
+	return length > 0 && (uint32_t)length < size;
 }
 
 /* makes path and every missing folder along it; 1 when it is there */
@@ -258,7 +258,7 @@ beside its place first. top: from is the shared folder itself, whose z/
 is copied without what the game rebuilds (rebuilt_file); in_z: from is that
 z/. 1 on success */
 static int copy_tree(const char *from, const char *to, int merge, int top, int in_z,
-	unsigned long *files_copied)
+	uint32_t *files_copied)
 {
 	void *directory;
 	char name[256];
@@ -347,7 +347,7 @@ static int write_marker(const char *folder)
 }
 
 enum save_folder_copy_result save_folder_copy_once(const char *shared, const char *save_root,
-	unsigned long *files_copied)
+	uint32_t *files_copied)
 {
 	char marker[PATH_SIZE];
 	char copying[PATH_SIZE];

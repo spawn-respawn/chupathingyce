@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __GAME_GLOBALS_H
 #define __GAME_GLOBALS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -133,12 +134,12 @@ struct game_globals_rasterizer_data
 	struct tag_reference linear_corner_fade;
 	struct tag_reference active_camouflage_distortion;
 	struct tag_reference glow;
-	long unused1[15];
+	int32_t unused1[15];
 	struct tag_reference default_textures[3];
 	struct tag_reference test[4];
 	struct tag_reference screen_effect_video_scanline_map;
 	struct tag_reference screen_effect_video_noise_map;
-	long unused2[13];
+	int32_t unused2[13];
 	word active_camouflage_flags;
 	word pad;
 	real active_camouflage_refraction_amount;
@@ -153,7 +154,7 @@ struct game_globals_rasterizer_data
 struct game_globals_player_information
 {
 	struct tag_reference player_unit;
-	long unused1[7];
+	int32_t unused1[7];
 	real walking_speed;
 	real double_speed_multiplier;
 	real run_forward_speed;
@@ -166,7 +167,7 @@ struct game_globals_player_information
 	real sneak_acceleration;
 	real airborne_acceleration;
 	real multiplayer_only_speed_muliplier;
-	long movement_unused[3];
+	int32_t movement_unused[3];
 	real_vector3d grenade_origin;
 	real grenade_unused[3];
 	real stun_movement_penalty;
@@ -178,9 +179,9 @@ struct game_globals_player_information
 	real first_person_idle_time_lower_bound;
 	real first_person_idle_time_upper_bound;
 	real first_person_idle_skip_fraction;
-	long unused_first_person_unused[4];
+	int32_t unused_first_person_unused[4];
 	struct tag_reference coop_respawn_effect;
-	long unused2[11];
+	int32_t unused2[11];
 };
 
 struct game_globals_first_person_interface
@@ -193,7 +194,7 @@ struct game_globals_first_person_interface
 	point2d hud_body_meter_origin;
 	struct tag_reference night_vision_off_on_effect;
 	struct tag_reference night_vision_on_off_effect;
-	unsigned long unused[22];
+	uint32_t unused[22];
 };
 
 struct game_globals_difficulty_information
@@ -249,13 +250,13 @@ typedef char verify_game_globals_multiplayer_sounds_offset[offsetof(struct game_
 struct game_globals_interface_tag_references
 {
 	struct tag_reference interface_tag_references[NUMBER_OF_INTERFACE_TAGS];
-	long unused0[12];
+	int32_t unused0[12];
 };
 
 struct game_globals
 {
-	unsigned long flags;
-	long unused0[61];
+	uint32_t flags;
+	int32_t unused0[61];
 	struct tag_block sounds;
 	struct tag_block camera;
 	struct tag_block player_control; // game_globals_player_control
