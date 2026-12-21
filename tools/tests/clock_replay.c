@@ -251,9 +251,56 @@ static void stale_handle(unsigned char *data, size_t size, const struct chupa_da
     exit(159);
 }
 
-/* Move the three AI arrays within the owned arena. Only map descriptors
+/* Real EFX1/ELC1 rows on a50. DPM1 starts with a 20-byte header, then
+ * full handles and projected fields. Change an unrelated live accumulator
+ * to catch partial publication even when the rest of the state matches. */
+static void probe_effects(const unsigned char *wire, unsigned char *check, size_t bytes)
+{
+    size_t length;
+    memcpy(check, wire, bytes);
+    unsigned char *effect = find_region(check, bytes, halo_effect_codec.schema, &length);
+    if (length < 28 + halo_effect_codec.bytes || halo_effect_codec.bytes != 236) exit(186);
+    uint32_t id;
+    memcpy(&id, effect+20, 4);
+    unsigned char *row = datum_get(halo_map_arrays[HALO_EFFECTS].live, id);
+    if (!row || halo_effect_codec.stride != HALO_EFFECT_STRIDE) exit(187);
+    /* Native LP64 user_data lives at byte 48. Never emit it. */
+    void *opaque = row;
+    memcpy(row+48, &opaque, sizeof(opaque));
+    if (halo_simulation_save(check, bytes)) exit(188);
+    memset(row+48, 0, sizeof(opaque));
+    unsigned char *last = row + HALO_EFFECT_STRIDE - 1;
+    unsigned char saved = *last;
+    *last ^= 1;
+    for (unsigned i = 0; i < 7; ++i) {
+        memcpy(check, wire, bytes);
+        const struct chupa_datum_codec *codec = (i == 2 || i == 3 || i == 6) ? &halo_location_codec : &halo_effect_codec;
+        unsigned char *region = find_region(check, bytes, codec->schema, &length);
+        if (length < 28 + codec->bytes) exit(189);
+        unsigned char *fields = region+24;
+        if (i == 0) fields[4] ^= 1;              /* definition generation */
+        if (i == 1) memset(fields+62, 255, 2);   /* event -1 */
+        if (i == 2) region[22] ^= 1;             /* stale location */
+        if (i == 3) memcpy(fields+2, region+20, 4); /* self cycle */
+        if (i == 4) {
+            /* Stale generations for all attachment roots, without changing
+             * a single object or breaking the effect/location chains. */
+            for (size_t at = 20; at+8+codec->bytes <= length; at += 4+codec->bytes)
+                region[at+2] ^= 1;
+        }
+        if (i == 5) memset(fields+60, 127, 2);  /* invalid local player */
+        if (i == 6) { fields[0] = 64; fields[1] = 128; } /* first-person node past array */
+        stamp(region, length);
+        stamp(check, bytes);
+        if (halo_simulation_restore(check, bytes) || *last != (saved ^ 1)) exit(190+i);
+    }
+    *last = saved;
+    if (halo_simulation_save(check, bytes) != bytes || memcmp(check, wire, bytes)) exit(197);
+}
+
+/* Move the map arrays within the owned arena. Only map descriptors
  * survive; the checkpoint must supply counters, generations and live rows. */
-static void relocate_ai(enum halo_map_id id, struct data_array **provider)
+static void relocate_array(enum halo_map_id id, struct data_array **provider)
 {
     struct halo_map_array *binding = &halo_map_arrays[id];
     size_t size = HALO_DATUM_HEADER + (size_t)binding->stride * binding->count;
@@ -276,13 +323,20 @@ void campaign_checkpoint(int tick)
     size_t bytes = halo_simulation_save(wire, capacity);
     if (!bytes) exit(181);
     extern struct data_array *actor_data, *swarm_data, *swarm_component_data;
-    relocate_ai(HALO_ACTORS, &actor_data);
-    relocate_ai(HALO_SWARMS, &swarm_data);
-    relocate_ai(HALO_COMPONENTS, &swarm_component_data);
+    extern struct data_array *effect_data, *effect_location_data;
+    uint16_t effects, locations;
+    memcpy(&effects, (unsigned char *)effect_data+HALO_DATUM_COUNTS+4, 2);
+    memcpy(&locations, (unsigned char *)effect_location_data+HALO_DATUM_COUNTS+4, 2);
+    if (getenv("CHUPA_NIGHT_APPROACH")) probe_effects(wire, check, bytes);
+    relocate_array(HALO_ACTORS, &actor_data);
+    relocate_array(HALO_SWARMS, &swarm_data);
+    relocate_array(HALO_COMPONENTS, &swarm_component_data);
+    relocate_array(HALO_EFFECTS, &effect_data);
+    relocate_array(HALO_LOCATIONS, &effect_location_data);
     relocate_objects();
     if (!halo_simulation_restore(wire, bytes)) exit(182);
     if (halo_simulation_save(check, capacity) != bytes || memcmp(wire, check, bytes)) exit(183);
-    fprintf(stderr, "campaign CST1 restored %d %zu\n", tick, bytes);
+    fprintf(stderr, "campaign CST1 restored %d %zu effects=%u locations=%u\n", tick, bytes, effects, locations);
     free(check);
     free(wire);
 }

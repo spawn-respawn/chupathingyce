@@ -625,6 +625,74 @@ static struct profile_section effects_update_section = {"effects_update", NONE, 
 /* ---------- public code */
 
 #ifdef CHUPA_SHELL
+#include "map_fields.h"
+#include "models/model_animation_definitions.h"
+
+typedef char effect_checkpoint_size_assert[sizeof(struct effect_datum) == HALO_EFFECT_STRIDE ? 1 : -1];
+typedef char location_checkpoint_size_assert[sizeof(struct effect_location_datum) == HALO_LOCATION_STRIDE ? 1 : -1];
+
+/* Explicit fields, not the LP64 impulse pointers, unused short or gaps.
+ * The event's particle accumulators are state, including the last byte. */
+#define EFFECT_FIELDS(F, T) \
+	F(T, header.flags) F(T, definition_index) F(T, scale_a_function_index) \
+	F(T, scale_b_function_index) F(T, change_color_index) F(T, location) \
+	F(T, color) F(T, velocity) F(T, object_index) F(T, owner_object_index) \
+	F(T, scale_a) F(T, scale_b) F(T, local_player_index) F(T, event_index) \
+	F(T, event_time) F(T, event_duration) F(T, last_event_fraction) \
+	F(T, location_datum_indices) F(T, particle_counts)
+HALO_MAP_CODEC(effect, 0x31584645, struct effect_datum, EFFECT_FIELDS)
+#undef EFFECT_FIELDS
+
+#define LOCATION_FIELDS(F, T) \
+	F(T, node_designator) F(T, next_instance_location_index) F(T, matrix)
+HALO_MAP_CODEC(location, 0x31434c45, struct effect_location_datum, LOCATION_FIELDS)
+#undef LOCATION_FIELDS
+
+/* Check the same-map tag before using the asserting gameplay accessor.
+ * Effects may outlive either object handle: effect_update tries the object
+ * and deletes a detached effect; damage attribution tolerates a dead owner. */
+void *cache_files_tag_instances(long *count);
+
+int halo_effect_definitions_valid(const struct chupa_datum_pool *effects)
+{
+	long count;
+	const struct cache_file_tag_instance *tags = cache_files_tag_instances(&count);
+	for (unsigned i = 0; i < effects->end; ++i)
+	{
+		const struct effect_datum *effect = (const void *)(effects->records + i*effects->stride);
+		if (!effect->header.identifier) continue;
+		long index = effect->definition_index;
+		short slot = (short)index;
+		if (!tags || slot < 0 || slot >= count || tags[slot].group_tag != EFFECT_DEFINITION_TAG ||
+			!tags[slot].base_address || tags[slot].tag_index != index) return 0;
+		const struct effect_definition *definition = effect_definition_get(index);
+		if (effect->event_index < 0 || effect->event_index >= definition->events.count ||
+			definition->locations.count < 0) return 0;
+		for (unsigned j = definition->locations.count; j < NUMBEROF(effect->location_datum_indices); ++j)
+			if (effect->location_datum_indices[j] != NONE) return 0;
+	}
+	return 1;
+}
+
+/* An object's attachment slot owns a looping effect. Other effects may
+ * mention the same object without being owned by its attachment list. */
+int halo_effect_attachments_valid(const struct chupa_datum_pool *effects,
+	const struct object_datum *object, uint32_t owner)
+{
+	for (unsigned i = 0; i < NUMBEROF(object->object.attachment_types); ++i)
+	{
+		long id = object->object.attachment_indices[i];
+		if (object->object.attachment_types[i] != _object_attachment_type_effect || id == NONE) continue;
+		const struct effect_datum *effect = chupa_datum_get(effects, id);
+		if (!effect || !TEST_FLAG(effect->header.flags, _effect_loop_bit) ||
+			(uint32_t)effect->object_index != owner) return 0;
+		for (unsigned j = 0; j < i; ++j)
+			if (object->object.attachment_types[j] == _object_attachment_type_effect &&
+				object->object.attachment_indices[j] == id) return 0;
+	}
+	return 1;
+}
+
 int halo_effect_links_valid(const struct chupa_datum_pool *pools)
 {
 	const struct chupa_datum_pool *effects = pools + HALO_EFFECTS;
@@ -635,6 +703,8 @@ int halo_effect_links_valid(const struct chupa_datum_pool *pools)
 	{
 		const struct effect_datum *effect = (const void *)(effects->records + i*effects->stride);
 		if (!effect->header.identifier) continue;
+		if (effect->local_player_index != NONE &&
+			!VALID_INDEX(effect->local_player_index, MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)) return 0;
 		/* Never import or persist executable addresses or opaque contexts. */
 		if (effect->impulse_field.translational_function || effect->impulse_field.angular_function ||
 			effect->impulse_field.user_data) return 0;
@@ -645,7 +715,15 @@ int halo_effect_links_valid(const struct chupa_datum_pool *pools)
 			{
 				const struct effect_location_datum *location = chupa_datum_get(locations, id);
 				unsigned slot = chupa_entity_slot(id);
-				if (!location || seen[slot]) return 0;
+				if (!location || slot >= NUMBEROF(seen) || seen[slot]) return 0;
+				/* First-person matrices are a fixed per-player array, not
+				 * part of the object's variable-length node storage. */
+				if (location->node_designator != NONE &&
+					TEST_FLAG(location->node_designator, _effect_location_first_person_bit))
+				{
+					unsigned node = location->node_designator & (FLAG(_effect_location_first_person_bit) - 1);
+					if (effect->local_player_index == NONE || node >= MAXIMUM_NODES_PER_ANIMATION) return 0;
+				}
 				seen[slot] = 1;
 				++total;
 				id = location->next_instance_location_index;

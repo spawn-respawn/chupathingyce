@@ -16,7 +16,8 @@ def instrument_clock(output, objects, original, *, campaign, probe):
     obj = output.with_suffix('.o')
     command[command.index('-o')+1] = str(obj)
     command[command.index('-MF')+1] = str(obj)+'.d'
-    flags = ['-Dgame_time_update=campaign_time_update'] if campaign else []
+    flags = ['-Dgame_time_update=campaign_time_update',
+             '-Dgame_time_initialize_for_new_map=campaign_start_clock'] if campaign else []
     if not probe:
         command.remove('-DCHUPA_SHELL')
     callback = 'campaign_tick' if campaign else 'clock_replay_tick'
