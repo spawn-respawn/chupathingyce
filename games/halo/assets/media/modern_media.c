@@ -1,6 +1,6 @@
 #include "bitmap_catalog.h"
 #include "sample_catalog.h"
-#include "../../engine/assets/media.h"
+#include "../../../../engine/assets/media.h"
 #include <stdlib.h>
 
 int bitmap_catalog_ktx2(struct bitmap_catalog *out, uint32_t key, struct chupa_asset_source pixels)

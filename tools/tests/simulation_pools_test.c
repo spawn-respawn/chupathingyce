@@ -1,4 +1,4 @@
-#include "../../games/halo_chupa/simulation_pools.h"
+#include "../../games/halo/state/simulation_pools.h"
 #include "../../games/halo/gameplay/devices/device_group_store.h"
 #include "../../engine/serialization/crc32.h"
 #include <assert.h>

@@ -1,7 +1,7 @@
 #ifndef CHUPA_HALO_CONTROLS_H
 #define CHUPA_HALO_CONTROLS_H
 #include "platform/sdl_host.h"
-#include "../../port/linux/include/halo_keyboard.h"
+#include "../../../../port/linux/include/halo_keyboard.h"
 
 typedef struct SDL_Window SDL_Window;
 typedef union SDL_Event SDL_Event;

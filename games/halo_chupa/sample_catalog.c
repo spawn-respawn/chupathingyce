@@ -1,5 +1,5 @@
 /* Decode v5 sound definitions once. Playback and codec selection stay with the caller. */
-#include "sample_catalog.h"
+#include "v5_media.h"
 #include "v5_tags.h"
 #include <stdlib.h>
 

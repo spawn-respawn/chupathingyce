@@ -1,8 +1,8 @@
 #ifndef HALO_MAP_ARRAYS_H
 #define HALO_MAP_ARRAYS_H
 
-#include "../../engine/memory/arena.h"
-#include "../../engine/entities/datum.h"
+#include "../../../engine/memory/arena.h"
+#include "../../../engine/entities/datum.h"
 #include <stdint.h>
 
 /* Explicit allocation-site IDs, not names or allocation order. The image

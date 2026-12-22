@@ -24,7 +24,7 @@ class ResourceCatalogs(unittest.TestCase):
             subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
                             f'tools/tests/{kind}_catalog_test.c', f'games/halo_chupa/{kind}_catalog.c',
                             'engine/assets/asset_source.c',
-                            *(['games/halo_chupa/media_catalog.c'] if kind in ('bitmap', 'sample') else []),
+                            *(['games/halo/assets/media/media_catalog.c'] if kind in ('bitmap', 'sample') else []),
                             *(['engine/physics/bsp_query.c', '-lm'] if kind == 'bsp' else []),
                             '-o', binary], cwd=ROOT, check=True, timeout=30)
             subprocess.run([binary], check=True, timeout=10)

@@ -1,7 +1,7 @@
 #ifndef HALO_LIVE_OBJECTS_H
 #define HALO_LIVE_OBJECTS_H
 
-#include "../halo/gameplay/objects/object_header.h"
+#include "../gameplay/objects/object_header.h"
 #include "object_store.h"
 
 /* Keep the game's pointer-bearing header ABI. Only a handle owns a block;

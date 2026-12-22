@@ -1,5 +1,20 @@
 # Halo
 
+This is the one Halo implementation. Native targets select host C11 sources
+explicitly; legacy builds must not auto-discover them.
+
+- `state/` owns Halo simulation storage, checkpoint schemas and save-image
+  projections. The synthetic object-store pilot lives only in `tools/tests/pilot/`.
+- `assets/media/` owns level-local resource keys and catalog policy. Standard
+  format readers belong in `engine/assets/` and `engine/platform/`.
+- `main/preview/` owns the Blood Gulch preview shared by the viewer and
+  frontend, not a second production simulation. `tools/native_world/` probes
+  the same resources without SDL or the compatibility shell.
+- `tools/halo_import/` owns the offline Xbox map importer. The remaining
+  `games/halo_chupa/` files are temporary CHB1 shell and v5 readers. Retire
+  those readers as their callers switch inputs; don't add gameplay there
+  or make the native targets depend on them.
+
 Game code and formats that do not make sense without Halo belong here:
 
 - `gameplay/`: session and player simulation, objects, items, units, and tag-backed devices.

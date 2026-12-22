@@ -1,7 +1,7 @@
 #include "world_checkpoint.h"
-#include "../../engine/assets/content_bytes.h"
-#include "../../engine/serialization/datum_checkpoint.h"
-#include "../../engine/serialization/schema.h"
+#include "../../../engine/assets/content_bytes.h"
+#include "../../../engine/serialization/datum_checkpoint.h"
+#include "../../../engine/serialization/schema.h"
 
 /* DPM1 owns the first two bytes (generation). Project only named fields. */
 #define FIELD(type, name) {offsetof(struct type, name) - 2, sizeof(((struct type *)0)->name)}

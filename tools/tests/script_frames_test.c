@@ -1,4 +1,4 @@
-#include "../../games/halo_chupa/script_frames.h"
+#include "../../games/halo/state/script_frames.h"
 #include <assert.h>
 #include <string.h>
 

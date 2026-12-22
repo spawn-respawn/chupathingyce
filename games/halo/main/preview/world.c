@@ -1,8 +1,8 @@
 #include "world.h"
 #include "encounter.h"
-#include "../halo_chupa/controls.h"
+#include "controls.h"
 #include <SDL3/SDL.h>
-#include "../halo_chupa/sound.h"
+#include "sound.h"
 #include "assets/content_bytes.h"
 #include "core/fixed_step.h"
 #include "physics/walker.h"

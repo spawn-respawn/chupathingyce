@@ -391,7 +391,10 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             variants.remove(unit.source.name)
             original = arch_obj_dir / unit.source.with_suffix(".o")
             obj = arch_obj_dir / "chupa" / unit.source.with_suffix(".o")
-            flags = f"{unit.cflags} -DCHUPA_SHELL -Igames/halo_chupa"
+            flags = f"{unit.cflags} -DCHUPA_SHELL -Igames/halo/state"
+            if unit.source.name in {"cache_files.c", "cache_files_windows.c", "xbox_files.c",
+                                    "ui_map_list.c", "game_engine.c"}:
+                flags += " -Igames/halo_chupa"
             if unit.source.name == "shell_xbox.c":
                 flags += " -Dmain=halo_shell_main"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
@@ -400,10 +403,16 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             converted[converted.index(original)] = obj
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
-        for module in ("shell", "media_catalog", "bitmap_catalog", "sample_catalog", "model_catalog", "object_catalog", "bsp_catalog",
-                       "simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames"):
-            obj = arch_obj_dir / f"chupa/{module}.o"
-            n.build(outputs=obj, rule=f"{name}_cc", inputs=f"games/halo_chupa/{module}.c",
+        host_units = [
+            *(Path("games/halo_chupa") / f"{name}.c" for name in
+              ("shell", "bitmap_catalog", "sample_catalog", "model_catalog", "object_catalog", "bsp_catalog")),
+            Path("games/halo/assets/media/media_catalog.c"),
+            *(Path("games/halo/state") / f"{name}.c" for name in
+              ("simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames")),
+        ]
+        for source in host_units:
+            obj = arch_obj_dir / f"chupa/{source.stem}.o"
+            n.build(outputs=obj, rule=f"{name}_cc", inputs=source,
                     variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
             converted.append(obj)
         dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"

@@ -1,4 +1,4 @@
-#include "../../games/halo_chupa/object_store.h"
+#include "pilot/object_store.h"
 #include <assert.h>
 #include <string.h>
 

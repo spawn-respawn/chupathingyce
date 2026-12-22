@@ -1,7 +1,7 @@
 #ifndef HALO_MAP_FIELDS_H
 #define HALO_MAP_FIELDS_H
 
-#include "../../engine/serialization/datum_checkpoint.h"
+#include "../../../engine/serialization/datum_checkpoint.h"
 #include <stddef.h>
 #include <string.h>
 

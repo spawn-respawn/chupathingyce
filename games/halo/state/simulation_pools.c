@@ -1,7 +1,7 @@
 #include "simulation_pools.h"
-#include "../halo/gameplay/devices/device_group.h"
-#include "../../engine/assets/content_bytes.h"
-#include "../../engine/serialization/schema.h"
+#include "../gameplay/devices/device_group.h"
+#include "../../../engine/assets/content_bytes.h"
+#include "../../../engine/serialization/schema.h"
 
 static const struct chupa_field group_fields[] = {
     {offsetof(struct device_group_datum, flags)-2, 2},

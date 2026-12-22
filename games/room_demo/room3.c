@@ -1,6 +1,6 @@
 #include "room3.h"
 #ifdef CHUPA_HALO_HOST
-#include "../halo_chupa/controls.h"
+#include "../halo/main/preview/controls.h"
 #include <SDL3/SDL.h>
 #endif
 #include "viewer.h"
