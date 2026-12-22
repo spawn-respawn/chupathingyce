@@ -324,6 +324,7 @@ void campaign_checkpoint(int tick)
     if (!bytes) exit(181);
     extern struct data_array *actor_data, *swarm_data, *swarm_component_data;
     extern struct data_array *effect_data, *effect_location_data;
+    extern struct data_array *particle_data, *contrail_data, *contrail_point_data;
     uint16_t effects, locations;
     memcpy(&effects, (unsigned char *)effect_data+HALO_DATUM_COUNTS+4, 2);
     memcpy(&locations, (unsigned char *)effect_location_data+HALO_DATUM_COUNTS+4, 2);
@@ -333,12 +334,53 @@ void campaign_checkpoint(int tick)
     relocate_array(HALO_COMPONENTS, &swarm_component_data);
     relocate_array(HALO_EFFECTS, &effect_data);
     relocate_array(HALO_LOCATIONS, &effect_location_data);
+    relocate_array(HALO_PARTICLES, &particle_data);
+    relocate_array(HALO_CONTRAILS, &contrail_data);
+    relocate_array(HALO_CONTRAIL_POINTS, &contrail_point_data);
     relocate_objects();
     if (!halo_simulation_restore(wire, bytes)) exit(182);
     if (halo_simulation_save(check, capacity) != bytes || memcmp(wire, check, bytes)) exit(183);
     fprintf(stderr, "campaign CST1 restored %d %zu effects=%u locations=%u\n", tick, bytes, effects, locations);
     free(check);
     free(wire);
+}
+
+/* Use loaded tag identities, never guessed generations. Cache entries are
+ * eight 32-bit words on disk and in this converted tag provider. */
+static int32_t checkpoint_tag(uint32_t group)
+{
+    extern void *cache_files_tag_instances(int32_t *);
+    int32_t count;
+    const unsigned char *tags = cache_files_tag_instances(&count);
+    for (int32_t i = 0; tags && i < count; ++i) {
+        int32_t id;
+        memcpy(&id, tags + 32*i + 12, 4);
+        if (halo_checkpoint_tag_valid(id, group)) return id;
+    }
+    exit(201);
+}
+
+static int32_t seed_trail(void)
+{
+    struct data_array *particles = halo_map_arrays[HALO_PARTICLES].live;
+    struct data_array *trails = halo_map_arrays[HALO_CONTRAILS].live;
+    struct data_array *points = halo_map_arrays[HALO_CONTRAIL_POINTS].live;
+    int32_t p = datum_new(particles), t = datum_new(trails), id = datum_new(points);
+    if (p == -1 || t == -1 || id == -1) exit(202);
+    unsigned char *particle = datum_get(particles, p), *trail = datum_get(trails, t);
+    unsigned char *point = datum_get(points, id);
+    int32_t part = checkpoint_tag(0x70617274), cont = checkpoint_tag(0x636f6e74);
+    memcpy(particle+4, &part, 4);
+    memset(particle+8, 255, 4);
+    particle[14] = 4; /* final sequence selected */
+    memcpy(trail+4, &cont, 4);
+    memset(trail+8, 255, 4);
+    trail[44] = 1;
+    memset(trail+52, 255, 16);
+    memcpy(trail+52, &id, 4);
+    point[3] = 255; /* no state yet */
+    memset(point+52, 255, 4);
+    return id;
 }
 
 static void logical_checkpoint(void)
@@ -421,6 +463,7 @@ static void logical_checkpoint(void)
     swarm[26] ^= 1;
     if (halo_simulation_save(snapshot, capacity)) exit(169);
     swarm[26] ^= 1;
+    int32_t point_id = seed_trail();
     size_t bytes = halo_simulation_save(snapshot, capacity);
     if (!bytes || !halo_simulation_restore(base, baseline) || game_time_get() != 120 ||
         global[4] != initial || chupa_datum_get(chupa_widgets(), head)) exit(154);
@@ -445,6 +488,11 @@ static void logical_checkpoint(void)
             memcmp(check, base, baseline)) exit(170+i);
         stale_handle(snapshot, bytes, ai[i], handles[i] ^ 0x10000u);
     }
+    /* The head still refers to the original point generation. */
+    stale_handle(snapshot, bytes, &halo_contrail_point_codec, point_id);
+    if (halo_simulation_restore(snapshot, bytes) || halo_simulation_save(check, capacity) != baseline ||
+        memcmp(check, base, baseline)) exit(203);
+    stale_handle(snapshot, bytes, &halo_contrail_point_codec, point_id ^ 0x10000u);
     stale_handle(snapshot, bytes, &halo_reference_codec, ref);
     if (halo_simulation_restore(snapshot, bytes) || halo_simulation_save(check, capacity) != baseline ||
         memcmp(check, base, baseline)) exit(162);

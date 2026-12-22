@@ -532,14 +532,14 @@ static int map_bind(struct chupa_region *region, struct map_region *r, enum halo
 
 enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_THREADS,
 	REGION_ACTORS, REGION_SWARMS, REGION_COMPONENTS, REGION_EFFECTS, REGION_LOCATIONS,
-	REGION_OBJECTS, REGION_COUNT };
+	REGION_PARTICLES, REGION_TRAILS, REGION_POINTS, REGION_OBJECTS, REGION_COUNT };
 
 struct simulation_checkpoint
 {
 	struct chupa_state state;
 	struct chupa_region regions[REGION_COUNT];
 	struct map_region lists, refs, threads;
-	struct map_region actors, swarms, components, effects, locations;
+	struct map_region actors, swarms, components, effects, locations, particles, trails, points;
 	struct chupa_datum_pool globals;
 	struct halo_pool_region global_region;
 	struct chupa_sim_clock clock;
@@ -575,7 +575,10 @@ static int checkpoint_maps_valid(const struct simulation_checkpoint *c, int stag
 	view[HALO_EFFECTS] = staged ? c->effects.candidate : c->effects.live;
 	view[HALO_LOCATIONS] = staged ? c->locations.candidate : c->locations.live;
 	return halo_actor_links_valid(view) && halo_effect_links_valid(view) &&
-		halo_effect_definitions_valid(&view[HALO_EFFECTS]);
+		halo_effect_definitions_valid(&view[HALO_EFFECTS]) &&
+		halo_particles_valid(staged ? &c->particles.candidate : &c->particles.live) &&
+		halo_contrails_valid(staged ? &c->trails.candidate : &c->trails.live,
+			staged ? &c->points.candidate : &c->points.live);
 }
 
 static int checkpoint_links_valid(const void *context)
@@ -592,6 +595,9 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 	static byte staged_globals[1024 * 8];
 	static union { double align; byte rows[HALO_PORT_MAXIMUM_EFFECTS * HALO_EFFECT_STRIDE]; } staged_effects;
 	static union { int align; byte rows[HALO_PORT_MAXIMUM_EFFECT_LOCATIONS * HALO_LOCATION_STRIDE]; } staged_locations;
+	static union { int align; byte rows[HALO_PORT_MAXIMUM_PARTICLES * 112]; } staged_particles;
+	static union { int align; byte rows[HALO_PORT_MAXIMUM_CONTRAILS * 68]; } staged_trails;
+	static union { int align; byte rows[HALO_PORT_MAXIMUM_CONTRAIL_POINTS * 56]; } staged_points;
 	static struct actor_datum staged_actors[MAXIMUM_ACTORS];
 	static struct swarm_datum staged_swarms[MAXIMUM_SWARMS];
 	static struct swarm_component_datum staged_components[MAXIMUM_SWARM_COMPONENTS];
@@ -624,6 +630,12 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 			&halo_effect_codec, staged_effects.rows, sizeof(staged_effects.rows)) ||
 		!map_bind(&regions[REGION_LOCATIONS], &checkpoint->locations, HALO_LOCATIONS,
 			&halo_location_codec, staged_locations.rows, sizeof(staged_locations.rows))) return 0;
+	if (!map_bind(&regions[REGION_PARTICLES], &checkpoint->particles, HALO_PARTICLES,
+			&halo_particle_codec, staged_particles.rows, sizeof(staged_particles.rows)) ||
+		!map_bind(&regions[REGION_TRAILS], &checkpoint->trails, HALO_CONTRAILS,
+			&halo_contrail_codec, staged_trails.rows, sizeof(staged_trails.rows)) ||
+		!map_bind(&regions[REGION_POINTS], &checkpoint->points, HALO_CONTRAIL_POINTS,
+			&halo_contrail_point_codec, staged_points.rows, sizeof(staged_points.rows))) return 0;
 	checkpoint->objects.actors = &checkpoint->actors.candidate;
 	checkpoint->objects.swarms = &checkpoint->swarms.candidate;
 	checkpoint->objects.live_effects = &checkpoint->effects.live;

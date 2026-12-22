@@ -307,6 +307,53 @@ static char const *particle_effect_marker_names[NUMBER_OF_PARTICLE_EFFECT_MARKER
 	"gravity"
 };
 
+#ifdef CHUPA_SHELL
+#include "map_fields.h"
+#include "models/model_animation_definitions.h"
+
+#define PARTICLE_DATUM_FIELDS(F, T) \
+	F(T, flags) \
+	F(T, definition_index) \
+	F(T, object_index) \
+	F(T, node_index) \
+	F(T, state) \
+	F(T, local_player_index) \
+	F(T, last_rendered_frame_index) \
+	F(T, age) \
+	F(T, lifespan) \
+	F(T, frame_time) \
+	F(T, frame_span) \
+	F(T, sequence_index) \
+	F(T, frame_index) \
+	F(T, location) \
+	F(T, position) \
+	F(T, direction) \
+	F(T, translational_velocity) \
+	F(T, rotation) \
+	F(T, angular_velocity) \
+	F(T, radius) \
+	F(T, color)
+HALO_MAP_CODEC(particle, 0x31545250, struct particle_datum, PARTICLE_DATUM_FIELDS)
+#undef PARTICLE_DATUM_FIELDS
+
+int halo_particles_valid(const struct chupa_datum_pool *particles)
+{
+	for (unsigned i = 0; i < particles->end; ++i)
+	{
+		const struct particle_datum *p = (const void *)(particles->records + i*particles->stride);
+		if (!p->header.identifier) continue;
+		/* Selecting the final sequence advances state past the last enum. */
+		if (!halo_checkpoint_tag_valid(p->definition_index, PARTICLE_TAG) ||
+			p->state > NUMBER_OF_PARTICLE_STATES || p->flags >> NUMBER_OF_PARTICLE_FLAGS) return 0;
+		if (p->object_index == NONE) continue;
+		if (!VALID_INDEX(p->node_index, MAXIMUM_NODES_PER_ANIMATION)) return 0;
+		if (TEST_FLAG(p->flags, _particle_datum_attached_to_local_player_bit) &&
+			p->local_player_index >= MAXIMUM_NUMBER_OF_LOCAL_PLAYERS) return 0;
+	}
+	return 1;
+}
+#endif
+
 /* ---------- public code */
 
 void particles_initialize(

@@ -166,6 +166,74 @@ static void contrail_add_provisional_points(
 
 /* ---------- globals */
 
+#ifdef CHUPA_SHELL
+#include "map_fields.h"
+
+#define CONTRAIL_DATUM_FIELDS(F, T) \
+	F(T, flags) \
+	F(T, definition_index) \
+	F(T, object_index) \
+	F(T, attachment_index) \
+	F(T, density_function_index) \
+	F(T, density) \
+	F(T, sequence_index) \
+	F(T, frame_index) \
+	F(T, texture_offset_u) \
+	F(T, texture_offset_v) \
+	F(T, time_until_point) \
+	F(T, frame_time) \
+	F(T, expired_dt) \
+	F(T, contrail_point_counts) \
+	F(T, first_contrail_point_indices)
+HALO_MAP_CODEC(contrail, 0x314c5443, struct contrail_datum, CONTRAIL_DATUM_FIELDS)
+#undef CONTRAIL_DATUM_FIELDS
+
+#define CONTRAIL_POINT_DATUM_FIELDS(F, T) \
+	F(T, flags) \
+	F(T, state_index) \
+	F(T, time) \
+	F(T, delta) \
+	F(T, density) \
+	F(T, width) \
+	F(T, location) \
+	F(T, position) \
+	F(T, velocity) \
+	F(T, next_contrail_point_index)
+HALO_MAP_CODEC(contrail_point, 0x31505443, struct contrail_point_datum, CONTRAIL_POINT_DATUM_FIELDS)
+#undef CONTRAIL_POINT_DATUM_FIELDS
+
+int halo_contrails_valid(const struct chupa_datum_pool *trails, const struct chupa_datum_pool *points)
+{
+	byte seen[MAXIMUM_CONTRAIL_POINTS] = {0};
+	unsigned total = 0;
+	if (points->capacity > NUMBEROF(seen)) return 0;
+	for (unsigned i = 0; i < trails->end; ++i)
+	{
+		const struct contrail_datum *trail = (const void *)(trails->records + i*trails->stride);
+		if (!trail->identifier) continue;
+		if (!halo_checkpoint_tag_valid(trail->definition_index, CONTRAIL_DEFINITION_TAG)) return 0;
+		const struct contrail_definition *definition = contrail_definition_get(trail->definition_index);
+		for (unsigned j = 0; j < NUMBEROF(trail->first_contrail_point_indices); ++j)
+		{
+			int32_t id = trail->first_contrail_point_indices[j];
+			int remaining = trail->contrail_point_counts[j];
+			while (id != NONE)
+			{
+				const struct contrail_point_datum *point = chupa_datum_get(points, id);
+				if (!point || remaining <= 0 || seen[(uint16_t)id]) return 0;
+				if (point->state_index != NONE && !VALID_INDEX(point->state_index, definition->states.count)) return 0;
+				seen[(uint16_t)id] = 1;
+				++total;
+				--remaining;
+				id = point->next_contrail_point_index;
+			}
+			if (remaining) return 0;
+		}
+	}
+	return total == points->live;
+}
+#endif
+
 /* ---------- public code */
 
 real contrail_scale_value(
