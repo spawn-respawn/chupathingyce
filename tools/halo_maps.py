@@ -279,6 +279,25 @@ def export(source, output, *, names=None, ktx2=False):
         counts = Counter(row['type'] for row in rows if 'file' in row)
         summary[path.name] = {'sha256': digest, 'index': index, 'converted': counts,
                               'inventory': Counter(row['type'] for row in rows)}
+        if ktx2:
+            images = [image for row in rows for image in row.get('images', [])]
+            # Count logical chains, not deduplicated files. Only 2D DXT can
+            # bypass the current reflection atlas transform without changes.
+            raw = blocks = candidates = 0
+            for image in images:
+                if image.get('ktx2') and image['type'] == '2d' and image['format'] in (14, 15, 16):
+                    candidates += 1
+                    with (output / image['ktx2']).open('rb') as stream:
+                        levels = struct.unpack_from('<I', stream.read(44), 40)[0]
+                    for level in range(levels):
+                        w = max(1, image['width'] >> level)
+                        h = max(1, image['height'] >> level)
+                        raw += w*h*4
+                        blocks += visuals.bitmap_bytes(w, h, image['format'])
+            summary[path.name]['ktx2'] = {
+                'images': len(images), 'converted': sum('ktx2' in image for image in images),
+                'bc2dCandidates': candidates, 'candidateRgbaBytes': raw, 'estimatedBcBytes': blocks,
+            }
         print(path.name, len(rows), dict(counts), flush=True)
     (output / 'manifest.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
 
