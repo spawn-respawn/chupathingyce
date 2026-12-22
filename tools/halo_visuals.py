@@ -100,6 +100,33 @@ class Visuals:
         return {'class': kind, 'parameters': self.parameters(block, textures),
                 'preview': primary, 'scale': scale}
 
+    def ktx2(self, record):
+        """Repack authored face-major Xbox images into smallest-mip-first RGBA8."""
+        w, h, depth, kind, fmt, flags = struct.unpack_from('<6H', self.raw, record+4)
+        levels = struct.unpack_from('<H', self.raw, record+20)[0] + 1
+        start, size = struct.unpack_from('<II', self.raw, record+24)
+        faces = 6 if kind == 2 else 1
+        if (kind not in (0, 2) or depth != 1 or (faces == 6 and w != h) or not w*h
+                or w*h*faces > 16777216 or max(w, h) > 16384 or levels > max(w, h).bit_length()
+                or size % faces or start+size > len(self.raw)):
+            raise ValueError('unsupported KTX2 shape')
+        chain = []
+        offset = 0
+        for i in range(levels):
+            width, height = max(1, w >> i), max(1, h >> i)
+            length = bitmap_bytes(width, height, fmt)
+            if offset+length > size//faces:
+                raise ValueError('truncated authored mip chain')
+            pixels = bytearray()
+            for face in range(faces):
+                pos = start + face*(size//faces) + offset
+                png, = decode(self.raw[pos:pos+length], width, height, 1, fmt, flags)
+                with Image.open(io.BytesIO(png)) as image:
+                    pixels.extend(image.convert('RGBA').tobytes())
+            offset += length
+            chain.append(pixels)
+        return rgba_ktx2(w, h, faces, chain)
+
     def bitmap(self, offset, save):
         images = []
         for b in self.cache.array(offset+96, 48):
@@ -129,13 +156,40 @@ def encode(doc):
     return json.dumps(doc, indent=2, allow_nan=False).encode()
 
 
+STRIDES = {0:1, 1:1, 2:1, 3:2, 6:2, 8:2, 9:2, 10:4, 11:4, 17:1}
+
+
+def bitmap_bytes(w, h, fmt):
+    if fmt in (14, 15, 16):
+        return ((w+3)//4) * ((h+3)//4) * (8 if fmt == 14 else 16)
+    if fmt not in STRIDES:
+        raise ValueError(f'unknown pixel format {fmt}')
+    return w*h*STRIDES[fmt]
+
+
+def rgba_ktx2(w, h, faces, chain):
+    # VK_FORMAT_R8G8B8A8_UNORM. Preserve channel values; material usage owns color transforms.
+    dfd = struct.pack('<IIHH4B3I', 92, 0, 2, 88, 1, 1, 1, 0, 0, 4, 0)
+    for i, channel in enumerate((0, 1, 2, 15)):
+        dfd += struct.pack('<HBBIII', i*8, 7, channel, 0, 0, 255)
+    index_end = 80 + 24*len(chain)
+    header = b'\xabKTX 20\xbb\r\n\x1a\n' + struct.pack(
+        '<13I2Q', 37, 1, w, h, 0, 0, faces, len(chain), 0, index_end, len(dfd), 0, 0, 0, 0)
+    data = bytearray(header + bytes(24*len(chain)) + dfd)
+    for i in reversed(range(len(chain))):
+        length = len(chain[i])
+        struct.pack_into('<3Q', data, 80+24*i, len(data), length, length)
+        data.extend(chain[i])
+    return data
+
+
 def decode(raw, w, h, depth, fmt, flags):
     if fmt in (14, 15, 16):
         if depth != 1:
             raise ValueError('compressed volume')
         yield glb.encode_png({14:'dxt1', 15:'dxt3', 16:'dxt5'}[fmt], (w,h), raw)
         return
-    stride = {0:1, 1:1, 2:1, 3:2, 6:2, 8:2, 9:2, 10:4, 11:4, 17:1}.get(fmt)
+    stride = STRIDES.get(fmt)
     if not stride:
         raise ValueError(f'unknown pixel format {fmt}')
     pixels = np.frombuffer(raw, dtype=f'<u{stride}', count=w*h*depth)

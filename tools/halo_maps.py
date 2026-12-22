@@ -152,7 +152,7 @@ def store(root, data, ext):
     return path
 
 
-def process(cache, root):
+def process(cache, root, *, ktx2=False):
     rows = [{'type': kind, 'path': name} for kind, name, _ in cache.tags]
     decoder = visuals.Visuals(cache)
     textures = {}
@@ -170,6 +170,16 @@ def process(cache, root):
             try:
                 if kind == 'bitm':
                     images = decoder.bitmap(p, save_png)
+                    if ktx2:
+                        for image, record in zip(images, cache.array(p+96, 48), strict=True):
+                            if image['type'] == 'volume':
+                                continue
+                            try:
+                                payload = decoder.ktx2(record)
+                            except (ValueError, struct.error, OSError) as exc:
+                                image['ktx2_error'] = str(exc)
+                            else:
+                                image['ktx2'] = store(root, payload, '.ktx2').relative_to(root).as_posix()
                     textures[i] = row['images'] = images
                     row['file'] = images[0]['files'][0]
                     continue
@@ -241,11 +251,15 @@ def browse(root):
                 shutil.copyfileobj(src, target)
 
 
-def export(source, output):
+def export(source, output, *, names=None, ktx2=False):
     source, output = source.resolve(strict=True), output.resolve()
     if output == source or source in output.parents:
         raise ValueError('output must be outside source')
     maps = sorted(p for p in source.glob('*.map') if p.is_file() and not p.is_symlink())
+    if names:
+        maps = [p for p in maps if p.stem in names]
+        if {p.stem for p in maps} != set(names):
+            raise ValueError('unknown map name')
     if not maps:
         raise ValueError('no maps found')
     output.mkdir(parents=True, exist_ok=False)
@@ -259,7 +273,7 @@ def export(source, output):
         digest = hashlib.sha256(packed).hexdigest()
         if digest != hashlib.sha256(path.read_bytes()).hexdigest():
             raise OSError(f'copy verification failed: {path.name}')
-        rows = process(Cache(packed), output)
+        rows = process(Cache(packed), output, ktx2=ktx2)
         index = path.name + '.json'
         (output / index).write_text(json.dumps(rows, indent=2), encoding='utf-8')
         counts = Counter(row['type'] for row in rows if 'file' in row)
@@ -274,7 +288,9 @@ if __name__ == '__main__':
     parser.add_argument('maps', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--editable', action='store_true', help='also create named, editable copies')
+    parser.add_argument('--names', nargs='+', help='map basenames without .map')
+    parser.add_argument('--ktx2', action='store_true', help='also export authored 2D and cube mip chains')
     args = parser.parse_args()
-    export(args.maps, args.output)
+    export(args.maps, args.output, names=args.names, ktx2=args.ktx2)
     if args.editable:
         browse(args.output)
