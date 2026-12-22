@@ -494,6 +494,78 @@ boolean debug_decals;
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+#include "map_fields.h"
+
+#define DECAL_DATUM_FIELDS(F, T) \
+	F(T, flags) \
+	F(T, cluster_index) \
+	F(T, layer) \
+	F(T, position) \
+	F(T, creation_time) \
+	F(T, sequence_index) \
+	F(T, sprite_index) \
+	F(T, bitmap_index) \
+	F(T, lifetime) \
+	F(T, decay_time) \
+	F(T, color) \
+	F(T, intensity) \
+	F(T, quad_count) \
+	F(T, definition_index) \
+	F(T, previous_decal_index) \
+	F(T, next_decal_index)
+HALO_MAP_CODEC(decal, 0x314c4344, struct decal_datum, DECAL_DATUM_FIELDS)
+#undef DECAL_DATUM_FIELDS
+
+int rasterizer_decal_storage_valid(int32_t id, size_t bytes);
+static struct decal_globals staged_decal_globals;
+
+/* Heads and counters are derived, not additional wire state. Require one
+ * head per nonempty list and visit every row exactly once. Disconnected
+ * decals share one list across all layers. */
+int halo_decals_valid(const struct chupa_datum_pool *pool, int staged)
+{
+	struct decal_globals *roots = &staged_decal_globals;
+	unsigned total = 0;
+	if (!decal_globals) return 0;
+	memset(roots->first_decal_indices, 255, sizeof(roots->first_decal_indices));
+	roots->first_disconnected_decal_index = NONE;
+	roots->locked_count = roots->permanent_count = 0;
+	for (unsigned i = 0; i < pool->end; ++i)
+	{
+		const struct decal_datum *head = (const void *)(pool->records + i*pool->stride);
+		if (!head->identifier || head->previous_decal_index != NONE) continue;
+		int cluster = head->cluster_index, layer = head->layer;
+		if (!VALID_INDEX(layer, NUMBER_OF_DECAL_LAYERS) ||
+			(cluster != NONE && !VALID_INDEX(cluster, MAXIMUM_CLUSTERS_PER_STRUCTURE))) return 0;
+		int32_t *root = cluster == NONE ? &roots->first_disconnected_decal_index :
+			&roots->first_decal_indices[layer][cluster];
+		if (*root != NONE) return 0;
+		*root = ((uint32_t)(uint16_t)head->identifier << 16) | i;
+		int32_t previous = NONE, id = *root;
+		while (id != NONE)
+		{
+			const struct decal_datum *d = chupa_datum_get(pool, id);
+			if (!d || ++total > pool->live || d->previous_decal_index != previous ||
+				d->cluster_index != cluster || !VALID_INDEX(d->layer, NUMBER_OF_DECAL_LAYERS) ||
+				(cluster != NONE && d->layer != layer) || d->quad_count <= 0 ||
+				!halo_checkpoint_tag_valid(d->definition_index, DECAL_GROUP_TAG) ||
+				!rasterizer_decal_storage_valid(id, d->quad_count * sizeof(struct decal_quad))) return 0;
+			if (TEST_FLAG(d->flags, _decal_locked_bit)) ++roots->locked_count;
+			if (TEST_FLAG(d->flags, _decal_permanent_bit)) ++roots->permanent_count;
+			previous = id;
+			id = d->next_decal_index;
+		}
+	}
+	return total == pool->live && (staged || !memcmp(roots, decal_globals, sizeof(*roots)));
+}
+
+void halo_decals_publish(void)
+{
+	*decal_globals = staged_decal_globals;
+}
+#endif
+
 void decals_initialize(
 	void)
 {
@@ -2598,8 +2670,8 @@ static int32_t decal_insert(
 				decal_set_first_decal_index(cluster_index, layer, decal_index);
 			}
 
+			new_decal->previous_decal_index = next->previous_decal_index;
 			next->previous_decal_index = decal_index;
-			new_decal->previous_decal_index = decal_index;
 			new_decal->next_decal_index = next_decal_index;
 			new_decal->cluster_index = cluster_index;
 			new_decal->layer = layer;

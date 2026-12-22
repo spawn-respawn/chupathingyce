@@ -564,13 +564,15 @@ static int map_bind(struct chupa_region *region, struct map_region *r, enum halo
 
 enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_THREADS,
 	REGION_ACTORS, REGION_SWARMS, REGION_COMPONENTS, REGION_EFFECTS, REGION_LOCATIONS,
-	REGION_PARTICLES, REGION_TRAILS, REGION_POINTS, REGION_OBJECTS, REGION_COUNT };
+	REGION_PARTICLES, REGION_TRAILS, REGION_POINTS, REGION_EXTRA,
+	REGION_OBJECTS = REGION_EXTRA + HALO_MAP_COUNT - HALO_PARTICLE_SYSTEMS, REGION_COUNT };
 
 struct simulation_checkpoint
 {
 	struct chupa_state state;
 	struct chupa_region regions[REGION_COUNT];
 	struct map_region lists, refs, threads;
+	struct map_region extra[HALO_MAP_COUNT - HALO_PARTICLE_SYSTEMS];
 	struct map_region actors, swarms, components, effects, locations, particles, trails, points;
 	struct chupa_datum_pool globals;
 	struct halo_pool_region global_region;
@@ -598,6 +600,33 @@ static void threads_publish(void *context)
 	map_publish(&c->threads);
 }
 
+/* These seven providers are consecutive in the map ID table. The save
+ * path uses the glow scratch as a handle projection, never mutating live
+ * pointers. The restore path decodes into the same exclusive scratch. */
+static int checkpoint_extra_bind(struct simulation_checkpoint *c)
+{
+	static union { double align; byte rows[HALO_PORT_MAXIMUM_PARTICLE_SYSTEMS * 344]; } systems;
+	static union { double align; byte rows[HALO_PORT_MAXIMUM_SYSTEM_PARTICLES * 128]; } particles;
+	static union { double align; byte rows[2048 * 56]; } decals;
+	static union { double align; byte rows[2 * 5820]; } flags;
+	static union { double align; byte rows[12 * 700]; } antennas;
+	static union { double align; byte rows[8 * 616]; } glows;
+	static union { double align; byte rows[512 * 112]; } sparks;
+#define BIND_EXTRA(id, codec, buffer) \
+	if (!map_bind(&c->regions[REGION_EXTRA + (id) - HALO_PARTICLE_SYSTEMS], \
+		&c->extra[(id) - HALO_PARTICLE_SYSTEMS], id, &halo_##codec##_codec, \
+		buffer.rows, sizeof(buffer.rows))) return 0
+	BIND_EXTRA(HALO_PARTICLE_SYSTEMS, particle_system, systems);
+	BIND_EXTRA(HALO_SYSTEM_PARTICLES, ps_particle, particles);
+	BIND_EXTRA(HALO_DECALS, decal, decals);
+	BIND_EXTRA(HALO_FLAGS, flag, flags);
+	BIND_EXTRA(HALO_ANTENNAS, antenna, antennas);
+	BIND_EXTRA(HALO_GLOWS, glow, glows);
+	BIND_EXTRA(HALO_GLOW_PARTICLES, glow_particle, sparks);
+#undef BIND_EXTRA
+	return 1;
+}
+
 static int checkpoint_maps_valid(const struct simulation_checkpoint *c, int staged)
 {
 	struct chupa_datum_pool view[HALO_MAP_COUNT] = {0};
@@ -606,7 +635,17 @@ static int checkpoint_maps_valid(const struct simulation_checkpoint *c, int stag
 	view[HALO_COMPONENTS] = staged ? c->components.candidate : c->components.live;
 	view[HALO_EFFECTS] = staged ? c->effects.candidate : c->effects.live;
 	view[HALO_LOCATIONS] = staged ? c->locations.candidate : c->locations.live;
-	return halo_actor_links_valid(view) && halo_effect_links_valid(view) &&
+	for (unsigned id = HALO_PARTICLE_SYSTEMS; id < HALO_MAP_COUNT; ++id)
+	{
+		const struct map_region *r = &c->extra[id - HALO_PARTICLE_SYSTEMS];
+		view[id] = staged ? r->candidate : r->live;
+	}
+	return halo_widget_children_valid(staged ? &pools[HALO_WIDGETS].candidate : pools[HALO_WIDGETS].live, view) &&
+		halo_systems_valid(&view[HALO_PARTICLE_SYSTEMS], &view[HALO_SYSTEM_PARTICLES]) &&
+		halo_flags_valid(&view[HALO_FLAGS]) && halo_antennas_valid(&view[HALO_ANTENNAS]) &&
+		halo_glow_links_valid(view, !staged) && halo_glows_valid(view) &&
+		halo_decals_valid(&view[HALO_DECALS], staged) &&
+		halo_actor_links_valid(view) && halo_effect_links_valid(view) &&
 		halo_effect_definitions_valid(&view[HALO_EFFECTS]) &&
 		halo_particles_valid(staged ? &c->particles.candidate : &c->particles.live) &&
 		halo_contrails_valid(staged ? &c->trails.candidate : &c->trails.live,
@@ -616,7 +655,7 @@ static int checkpoint_maps_valid(const struct simulation_checkpoint *c, int stag
 static int checkpoint_links_valid(const void *context)
 {
 	const struct simulation_checkpoint *checkpoint = context;
-	return simulation_links_valid(pools) && checkpoint_maps_valid(checkpoint, 1) &&
+	return halo_pool_links_valid(pools) && checkpoint_maps_valid(checkpoint, 1) &&
 		halo_list_links_valid(&checkpoint->lists.candidate, &checkpoint->refs.candidate);
 }
 
@@ -668,6 +707,7 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 			&halo_contrail_codec, staged_trails.rows, sizeof(staged_trails.rows)) ||
 		!map_bind(&regions[REGION_POINTS], &checkpoint->points, HALO_CONTRAIL_POINTS,
 			&halo_contrail_point_codec, staged_points.rows, sizeof(staged_points.rows))) return 0;
+	if (!checkpoint_extra_bind(checkpoint)) return 0;
 	checkpoint->objects.actors = &checkpoint->actors.candidate;
 	checkpoint->objects.swarms = &checkpoint->swarms.candidate;
 	checkpoint->objects.live_effects = &checkpoint->effects.live;
@@ -685,7 +725,14 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 size_t halo_simulation_save(unsigned char *out, size_t capacity)
 {
 	struct simulation_checkpoint checkpoint;
-	if (!simulation_bind(&checkpoint) || !checkpoint_maps_valid(&checkpoint, 0) ||
+	if (!simulation_bind(&checkpoint)) return 0;
+	for (unsigned id = HALO_GLOWS; id <= HALO_GLOW_PARTICLES; ++id)
+	{
+		struct map_region *r = &checkpoint.extra[id - HALO_PARTICLE_SYSTEMS];
+		memcpy(r->candidate.records, r->live.records, (size_t)r->live.capacity * r->live.stride);
+		r->live.records = r->candidate.records;
+	}
+	if (!checkpoint_maps_valid(&checkpoint, 0) ||
 		!halo_list_links_valid(&checkpoint.lists.live, &checkpoint.refs.live)) return 0;
 	return chupa_state_save(&checkpoint.state, out, capacity);
 }
@@ -693,7 +740,10 @@ size_t halo_simulation_save(unsigned char *out, size_t capacity)
 int halo_simulation_restore(const unsigned char *in, size_t bytes)
 {
 	struct simulation_checkpoint checkpoint;
-	return simulation_bind(&checkpoint) && chupa_state_restore(&checkpoint.state, in, bytes);
+	if (!simulation_bind(&checkpoint) || !chupa_state_restore(&checkpoint.state, in, bytes)) return 0;
+	halo_decals_publish();
+	halo_glow_rebind();
+	return 1;
 }
 
 static int image_pool_stage(void *context, const unsigned char *in, size_t bytes)

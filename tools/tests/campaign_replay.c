@@ -19,6 +19,8 @@ extern int determinism_check_ticks_done(void);
 extern void campaign_time_update(real delta);
 extern struct data_array *effect_data, *effect_location_data;
 extern struct data_array *particle_data, *contrail_data, *contrail_point_data;
+extern struct data_array *particle_systems, *system_particles, *global_decal_data, *flag_data, *antenna_data;
+extern struct { struct data_array *glow_data, *glow_particle_data; } glow_globals;
 
 /* Seed cosmetic effects before the map builds looping attachments. The
  * input recording seeds gameplay only; never reseed during restoration. */
@@ -110,6 +112,13 @@ void campaign_tick(void)
         crc = counters(crc, particle_data);
         crc = counters(crc, contrail_data);
         crc = counters(crc, contrail_point_data);
+        crc = counters(crc, particle_systems);
+        crc = counters(crc, system_particles);
+        crc = counters(crc, global_decal_data);
+        crc = counters(crc, flag_data);
+        crc = counters(crc, antenna_data);
+        crc = counters(crc, glow_globals.glow_data);
+        crc = counters(crc, glow_globals.glow_particle_data);
 #ifdef CHUPA_SHELL
         const struct chupa_datum_pool *headers = &chupa_objects.store.headers;
         HASH(headers->cursor);

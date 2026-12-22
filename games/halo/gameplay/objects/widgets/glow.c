@@ -338,10 +338,64 @@ struct
 /* ---------- public code */
 
 #ifdef CHUPA_SHELL
+#include "map_fields.h"
+
+#define GLOW_FIELDS(F, T) \
+	F(T, initialized) F(T, number_of_markers) F(T, definition_index) \
+	F(T, bitmap_dimension) F(T, marker_order) F(T, total_time) \
+	F(T, marker_time_index) F(T, number_of_particles) F(T, accumulated_trailing_particle_generation_ticks) \
+	F(T, markers[0].node_index) F(T, markers[0].node_matrix) F(T, markers[0].matrix) \
+	F(T, markers[1].node_index) F(T, markers[1].node_matrix) F(T, markers[1].matrix) \
+	F(T, markers[2].node_index) F(T, markers[2].node_matrix) F(T, markers[2].matrix) \
+	F(T, markers[3].node_index) F(T, markers[3].node_matrix) F(T, markers[3].matrix) \
+	F(T, markers[4].node_index) F(T, markers[4].node_matrix) F(T, markers[4].matrix)
+#define GLOW_FIELDS_LINKS(F, T) \
+	F(T, head_particle) F(T, tail_particle)
+HALO_MAP_LINK_CODEC(glow, 0x31574c47, struct glow_datum, GLOW_FIELDS, GLOW_FIELDS_LINKS)
+#undef GLOW_FIELDS_LINKS
+#undef GLOW_FIELDS
+
+#define GLOW_PARTICLE_FIELDS(F, T) \
+	F(T, parent_marker_index) F(T, index) F(T, initial_angle) \
+	F(T, color) F(T, distance_to_object) F(T, initial_size) \
+	F(T, present_size) F(T, t) F(T, position) \
+	F(T, initial_velocity) F(T, present_velocity) F(T, ticks_in_existence) \
+	F(T, lifetime) F(T, flags) F(T, fade)
+#define GLOW_PARTICLE_FIELDS_LINKS(F, T) \
+	F(T, next) F(T, previous)
+HALO_MAP_LINK_CODEC(glow_particle, 0x31504c47, struct glow_particle, GLOW_PARTICLE_FIELDS, GLOW_PARTICLE_FIELDS_LINKS)
+#undef GLOW_PARTICLE_FIELDS_LINKS
+#undef GLOW_PARTICLE_FIELDS
+
+/* Called on projected copies or decoded candidates, after link validation. */
+int halo_glows_valid(const struct chupa_datum_pool *arrays)
+{
+	const struct chupa_datum_pool *glows = arrays + HALO_GLOWS;
+	for (unsigned i = 0; i < glows->end; ++i)
+	{
+		const struct glow_datum *g = (const void *)(glows->records + i*glows->stride);
+		if (!g->header.identifier) continue;
+		if (!halo_checkpoint_tag_valid(g->definition_index, GLOW_TAG) ||
+			(unsigned)g->number_of_markers > MAXIMUM_GLOW_MARKERS ||
+			(unsigned)g->number_of_particles > MAXIMUM_GLOW_PARTICLES) return 0;
+		for (int j = 0; j < g->number_of_markers; ++j)
+			if (!VALID_INDEX(g->marker_order[j], g->number_of_markers)) return 0;
+		for (uintptr_t id = (uintptr_t)g->head_particle; id; )
+		{
+			const struct glow_particle *p = chupa_datum_get(arrays + HALO_GLOW_PARTICLES, id);
+			if (!p || !VALID_INDEX(p->parent_marker_index, MAXIMUM_GLOW_MARKERS)) return 0;
+			id = (uintptr_t)p->next;
+		}
+	}
+	return 1;
+}
+#endif
+
+#ifdef CHUPA_SHELL
 /* The image uses zero or a full particle handle in each pointer slot.
  * Translate live references by address arithmetic, never by following an
  * unchecked pointer. On restore, resolve only after validating every chain. */
-static int glow_encode(struct glow_particle **field, const struct chupa_datum_pool *particles)
+static int glow_encode_link(struct glow_particle **field, const struct chupa_datum_pool *particles)
 {
 	uintptr_t delta, handle;
 	const struct glow_particle *particle;
@@ -366,8 +420,8 @@ int halo_glow_links_valid(const struct chupa_datum_pool *pools, int capture)
 		for (unsigned j = 0; j < particles->end; ++j)
 		{
 			struct glow_particle *p = (void *)(particles->records + j*particles->stride);
-			if (p->header.identifier && (!glow_encode(&p->next, particles) ||
-				!glow_encode(&p->previous, particles))) return 0;
+			if (p->header.identifier && (!glow_encode_link(&p->next, particles) ||
+				!glow_encode_link(&p->previous, particles))) return 0;
 		}
 	}
 	for (unsigned i = 0; i < glows->end; ++i)
@@ -375,8 +429,8 @@ int halo_glow_links_valid(const struct chupa_datum_pool *pools, int capture)
 		struct glow_datum *glow = (void *)(glows->records + i*glows->stride);
 		uintptr_t id, previous = 0;
 		if (!glow->header.identifier) continue;
-		if (capture && (!glow_encode(&glow->head_particle, particles) ||
-			!glow_encode(&glow->tail_particle, particles))) return 0;
+		if (capture && (!glow_encode_link(&glow->head_particle, particles) ||
+			!glow_encode_link(&glow->tail_particle, particles))) return 0;
 		id = (uintptr_t)glow->head_particle;
 		while (id)
 		{

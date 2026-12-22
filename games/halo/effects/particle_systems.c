@@ -209,6 +209,77 @@ struct data_array *system_particles;
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+#include "map_fields.h"
+
+/* Interpolation records are contiguous real scalars. Skip reserved39 in
+ * every type and the unused bytes of the physics union. */
+#define PS_TYPE(F, T, I) \
+	F(T, types[I].state_index) F(T, types[I].transition_state_index) F(T, types[I].time_left_in_state) \
+	F(T, types[I].state_length) F(T, types[I].variables) F(T, types[I].fractional_particle_count) \
+	F(T, types[I].states_moving_forward) F(T, types[I].particle_count) F(T, types[I].first_particle_index)
+#define PARTICLE_SYSTEM_FIELDS(F, T) \
+	F(T, flags) F(T, definition_index) F(T, object_index) \
+	F(T, attachment_index) F(T, function_index) F(T, scale) \
+	F(T, location) F(T, position) F(T, velocity) \
+	F(T, color) F(T, lighting) F(T, physics_state.explosion.grounded) \
+	PS_TYPE(F, T, 0) PS_TYPE(F, T, 1) PS_TYPE(F, T, 2) PS_TYPE(F, T, 3)
+HALO_MAP_CODEC(particle_system, 0x31595350, struct particle_system_datum, PARTICLE_SYSTEM_FIELDS)
+#undef PARTICLE_SYSTEM_FIELDS
+#undef PS_TYPE
+
+#define PS_PARTICLE_FIELDS(F, T) \
+	F(T, states_moving_forward) F(T, valid) F(T, next_particle_index) \
+	F(T, state_index) F(T, transition_state_index) F(T, time_left_in_state) \
+	F(T, state_length) F(T, location) F(T, position) \
+	F(T, velocity) F(T, axis) F(T, rotation) \
+	F(T, sprite_index) F(T, randomized_variables) F(T, transition_randomized_variables)
+HALO_MAP_CODEC(ps_particle, 0x31505350, struct ps_particle_datum, PS_PARTICLE_FIELDS)
+#undef PS_PARTICLE_FIELDS
+
+static int system_state_valid(short current, short next, int count)
+{
+	return (current == NONE || VALID_INDEX(current, count)) &&
+		(next == NONE || (current != NONE && VALID_INDEX(next, count)));
+}
+
+int halo_systems_valid(const struct chupa_datum_pool *systems, const struct chupa_datum_pool *particles)
+{
+	byte seen[MAXIMUM_SYSTEM_PARTICLES] = {0};
+	unsigned total = 0;
+	if (particles->capacity > NUMBEROF(seen)) return 0;
+	for (unsigned i = 0; i < systems->end; ++i)
+	{
+		const struct particle_system_datum *system = (const void *)(systems->records + i*systems->stride);
+		if (!system->header.identifier) continue;
+		if (!halo_checkpoint_tag_valid(system->definition_index, PARTICLE_SYSTEM_DEFINITION_TAG)) return 0;
+		struct particle_system_definition *definition = particle_system_definition_get(system->definition_index);
+		if ((unsigned)definition->types.count > NUMBEROF(system->types)) return 0;
+		for (int j = 0; j < definition->types.count; ++j)
+		{
+			const struct particle_type *type = &system->types[j];
+			const struct particle_system_type *def = TAG_BLOCK_GET_ELEMENT(&definition->types, j, struct particle_system_type);
+			if (!def->type_states.count && !type->particle_count) continue;
+			if (!system_state_valid(type->state_index, type->transition_state_index, def->type_states.count)) return 0;
+			int remaining = type->particle_count;
+			int32_t id = type->first_particle_index;
+			while (id != NONE)
+			{
+				const struct ps_particle_datum *p = chupa_datum_get(particles, id);
+				if (!p || remaining <= 0 || seen[(uint16_t)id] ||
+					!system_state_valid(p->state_index, p->transition_state_index, def->particle_states.count)) return 0;
+				seen[(uint16_t)id] = 1;
+				++total;
+				--remaining;
+				id = p->next_particle_index;
+			}
+			if (remaining) return 0;
+		}
+	}
+	return total == particles->live;
+}
+#endif
+
 void particle_systems_initialize(
 	void)
 {

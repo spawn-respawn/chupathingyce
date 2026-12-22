@@ -41,6 +41,14 @@ extern const struct chupa_datum_codec halo_actor_codec, halo_swarm_codec, halo_c
 extern const struct chupa_datum_codec halo_list_codec, halo_reference_codec;
 int halo_list_links_valid(const struct chupa_datum_pool *lists, const struct chupa_datum_pool *refs);
 extern const struct chupa_datum_codec halo_particle_codec, halo_contrail_codec, halo_contrail_point_codec;
+extern const struct chupa_datum_codec halo_particle_system_codec, halo_ps_particle_codec, halo_decal_codec;
+extern const struct chupa_datum_codec halo_flag_codec, halo_antenna_codec, halo_glow_codec, halo_glow_particle_codec;
+int halo_systems_valid(const struct chupa_datum_pool *systems, const struct chupa_datum_pool *particles);
+int halo_decals_valid(const struct chupa_datum_pool *decals, int staged);
+void halo_decals_publish(void);
+int halo_flags_valid(const struct chupa_datum_pool *flags);
+int halo_antennas_valid(const struct chupa_datum_pool *antennas);
+int halo_glows_valid(const struct chupa_datum_pool *arrays);
 int halo_particles_valid(const struct chupa_datum_pool *particles);
 int halo_contrails_valid(const struct chupa_datum_pool *trails, const struct chupa_datum_pool *points);
 int halo_checkpoint_tag_valid(int32_t index, uint32_t group);

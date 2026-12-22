@@ -325,6 +325,8 @@ void campaign_checkpoint(int tick)
     extern struct data_array *actor_data, *swarm_data, *swarm_component_data;
     extern struct data_array *effect_data, *effect_location_data;
     extern struct data_array *particle_data, *contrail_data, *contrail_point_data;
+    extern struct data_array *particle_systems, *system_particles, *global_decal_data, *flag_data, *antenna_data;
+    extern struct { struct data_array *glow_data, *glow_particle_data; } glow_globals;
     uint16_t effects, locations;
     memcpy(&effects, (unsigned char *)effect_data+HALO_DATUM_COUNTS+4, 2);
     memcpy(&locations, (unsigned char *)effect_location_data+HALO_DATUM_COUNTS+4, 2);
@@ -337,6 +339,13 @@ void campaign_checkpoint(int tick)
     relocate_array(HALO_PARTICLES, &particle_data);
     relocate_array(HALO_CONTRAILS, &contrail_data);
     relocate_array(HALO_CONTRAIL_POINTS, &contrail_point_data);
+    relocate_array(HALO_PARTICLE_SYSTEMS, &particle_systems);
+    relocate_array(HALO_SYSTEM_PARTICLES, &system_particles);
+    relocate_array(HALO_DECALS, &global_decal_data);
+    relocate_array(HALO_FLAGS, &flag_data);
+    relocate_array(HALO_ANTENNAS, &antenna_data);
+    relocate_array(HALO_GLOWS, &glow_globals.glow_data);
+    relocate_array(HALO_GLOW_PARTICLES, &glow_globals.glow_particle_data);
     relocate_objects();
     if (!halo_simulation_restore(wire, bytes)) exit(182);
     if (halo_simulation_save(check, capacity) != bytes || memcmp(wire, check, bytes)) exit(183);
@@ -383,6 +392,65 @@ static int32_t seed_trail(void)
     return id;
 }
 
+/* Fill every projected byte, including the tails of nested arrays. Decode
+ * to separate, poisoned storage. Only generation and named fields survive.
+ * These are wire fixtures, not gameplay rows with valid references. */
+static void probe_extra_codecs(const unsigned char *base, size_t bytes, unsigned char *bad,
+    unsigned char *check, size_t capacity)
+{
+    const struct chupa_datum_codec *codecs[] = {
+        &halo_particle_system_codec, &halo_ps_particle_codec, &halo_decal_codec,
+        &halo_flag_codec, &halo_antenna_codec, &halo_glow_codec, &halo_glow_particle_codec
+    };
+    const unsigned widths[] = {333,126,52,5817,654,585,98};
+    unsigned char before[5820], after[5820], wire[5900], again[5900];
+    for (unsigned i = 0; i < sizeof(codecs)/sizeof(*codecs); ++i) {
+        const struct chupa_datum_codec *codec = codecs[i];
+        struct chupa_datum_pool live, staged;
+        if (codec->bytes != widths[i] || codec->stride != halo_map_arrays[HALO_PARTICLE_SYSTEMS+i].stride ||
+            !chupa_datum_init(&live, before, sizeof(before), 1, codec->stride, 7) ||
+            !chupa_datum_init(&staged, after, sizeof(after), 1, codec->stride, 8)) exit(210+i);
+        uint32_t handle = chupa_datum_new(&live);
+        memset(before+2, 0x5a, codec->stride-2);
+        size_t row_bytes = chupa_datum_save(&live, codec, wire, sizeof(wire));
+        memset(after, 0xa5, sizeof(after));
+        if (!row_bytes || !chupa_datum_stage(&staged, codec, wire, row_bytes) ||
+            chupa_datum_get(&staged, handle) != after ||
+            chupa_datum_save(&staged, codec, again, sizeof(again)) != row_bytes || memcmp(wire, again, row_bytes)) exit(217+i);
+        unsigned projected = 0;
+        for (unsigned j = 2; j < codec->stride; ++j) {
+            if (after[j] == 0x5a) ++projected;
+            else if (after[j]) exit(224+i);
+        }
+        if (projected != widths[i]) exit(231+i);
+
+        /* Substitute a well-formed DPM1 with an invalid tag, missing owner
+         * or disconnected chain. Both CRCs are valid. A different live
+         * clock makes even partial publication observable. */
+        memcpy(bad, base, bytes);
+        size_t old;
+        unsigned char *region = find_region(bad, bytes, codec->schema, &old);
+        uint16_t count = halo_map_arrays[HALO_PARTICLE_SYSTEMS+i].count;
+        size_t storage = (size_t)count*codec->stride;
+        unsigned char *rows = malloc(storage);
+        if (!rows || !chupa_datum_init(&live, rows, storage, count, codec->stride, 7) ||
+            chupa_datum_new(&live) == UINT32_MAX) exit(238);
+        uint32_t length = (uint32_t)chupa_datum_save(&live, codec, wire, sizeof(wire));
+        free(rows);
+        size_t changed = bytes - old + length;
+        if (!length || changed > capacity) exit(239);
+        memmove(region+length, region+old, bytes-(size_t)(region-bad)-old);
+        memcpy(region-4, &length, 4);
+        memcpy(region, wire, length);
+        stamp(bad, changed);
+        chupa_clock_commit(&(struct chupa_sim_clock){.initialized=1, .local_time=17, .server_time=18});
+        if (halo_simulation_restore(bad, changed) || game_time_get() != 17) exit(240+i);
+        if (!halo_simulation_restore(base, bytes) || halo_simulation_save(check, capacity) != bytes ||
+            memcmp(check, base, bytes)) exit(247);
+
+    }
+}
+
 static void logical_checkpoint(void)
 {
     const size_t capacity = chupa_objects.store.blocks.capacity + 65536;
@@ -393,6 +461,8 @@ static void logical_checkpoint(void)
     uint32_t digest = object_digest(), external = map_digest();
     size_t baseline = halo_simulation_save(base, capacity);
     if (!baseline || halo_simulation_save(check, baseline-1)) exit(151);
+
+    probe_extra_codecs(base, baseline, snapshot, check, capacity);
 
     /* Attach a real volume to an existing object. Preserve the old chain. */
     unsigned first = chupa_objects.store.blocks.first;
