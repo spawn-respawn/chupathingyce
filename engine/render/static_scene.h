@@ -3,7 +3,8 @@
 
 #include "scene3.h"
 
-struct chupa_texture3 { const uint8_t *rgba; uint32_t width, height; };
+/* Tightly packed RGBA8 levels, largest first. With <=1 level Metal generates mips. */
+struct chupa_texture3 { const uint8_t *rgba; uint32_t width, height, levels; };
 enum chupa_blend3 { CHUPA_SOLID, CHUPA_ALPHA, CHUPA_ADDITIVE, CHUPA_MULTIPLY,
 	CHUPA_MAXIMUM, CHUPA_ALPHA_ADD, CHUPA_BLEND_COUNT };
 struct chupa_surface3

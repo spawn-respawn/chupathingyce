@@ -110,6 +110,11 @@ class Visuals:
                 or w*h*faces > 16777216 or max(w, h) > 16384 or levels > max(w, h).bit_length()
                 or size % faces or start+size > len(self.raw)):
             raise ValueError('unsupported KTX2 shape')
+        # rasterizer_xbox_bitmap_get_max_mipmap_count: compressed tails
+        # below one block on both axes are not stored, even if the tag counts
+        # them. Reading alignment padding as 2x2/1x1 produces black cliffs.
+        if fmt in (14, 15, 16):
+            levels = min(levels, max(1, w//4, h//4).bit_length())
         chain = []
         offset = 0
         for i in range(levels):
@@ -120,9 +125,8 @@ class Visuals:
             pixels = bytearray()
             for face in range(faces):
                 pos = start + face*(size//faces) + offset
-                png, = decode(self.raw[pos:pos+length], width, height, 1, fmt, flags)
-                with Image.open(io.BytesIO(png)) as image:
-                    pixels.extend(image.convert('RGBA').tobytes())
+                image, = decode_images(self.raw[pos:pos+length], width, height, 1, fmt, flags)
+                pixels.extend(image.tobytes())
             offset += length
             chain.append(pixels)
         return rgba_ktx2(w, h, faces, chain)
@@ -184,10 +188,17 @@ def rgba_ktx2(w, h, faces, chain):
 
 
 def decode(raw, w, h, depth, fmt, flags):
+    for image in decode_images(raw, w, h, depth, fmt, flags):
+        buf = io.BytesIO()
+        image.save(buf, 'PNG', compress_level=2)
+        yield buf.getvalue()
+
+
+def decode_images(raw, w, h, depth, fmt, flags):
     if fmt in (14, 15, 16):
         if depth != 1:
             raise ValueError('compressed volume')
-        yield glb.encode_png({14:'dxt1', 15:'dxt3', 16:'dxt5'}[fmt], (w,h), raw)
+        yield glb.decode_image({14:'dxt1', 15:'dxt3', 16:'dxt5'}[fmt], (w,h), raw)
         return
     stride = STRIDES.get(fmt)
     if not stride:
@@ -225,9 +236,7 @@ def decode(raw, w, h, depth, fmt, flags):
                     mask = (1 << bits)-1
                     rgba[..., channel] = ((layer >> shift) & mask)*255//mask
                     shift += bits
-        buf = io.BytesIO()
-        Image.fromarray(rgba).save(buf, 'PNG', compress_level=2)
-        yield buf.getvalue()
+        yield Image.fromarray(rgba)
 
 
 def animation(out, anim):

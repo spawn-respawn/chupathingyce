@@ -8,7 +8,7 @@ int main(void)
 	struct chupa_vertex3 vertices[4] = {0};
 	uint32_t indices[] = {0,1,2,0,2,3};
 	const uint8_t white[] = {255,255,255,255};
-	struct chupa_texture3 texture = {white,1,1};
+	struct chupa_texture3 texture = {white,1,1,1};
 	struct chupa_primitive3 primitives[] = {
 		{.count=3, .material.blend=CHUPA_ALPHA},
 		{.first=3, .count=3},
@@ -28,6 +28,9 @@ int main(void)
 		.textures=&texture, .texture_count=1, .primitives=primitives, .primitive_count=3,
 		.instances=instances, .instance_count=4, .streams[CHUPA_PLANES]={plane,1},
 	};
+	texture.levels = 2;
+	assert(!chupa_submission3_create(&scene,NULL));
+	texture.levels = 1;
 	instances[0].world[15] = INFINITY;
 	assert(!chupa_submission3_create(&scene,NULL));
 	instances[0].world[15] = 1;

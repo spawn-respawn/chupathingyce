@@ -156,7 +156,8 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
         n.build(outputs=output / 'halo_bindings.o', rule='room_cc', inputs=bindings,
                 variables={'room_flags': '-Iport/linux/src'})
         objects.append(output / 'halo_bindings.o')
-        objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
+        objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o',
+                                                                        'media_catalog.o', 'modern_media.o'))
         sources.extend(["games/halo/main/preview/world.c", "games/halo/main/preview/encounter.c",
                         "games/halo/main/preview/controls.c", "games/halo/main/preview/sound.c", "port/third_party/tomlc17/tomlc17.c"])
     for name in sources:

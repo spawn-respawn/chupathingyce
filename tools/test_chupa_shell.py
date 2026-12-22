@@ -21,8 +21,9 @@ class ResourceCatalogs(unittest.TestCase):
     def check_catalog(self, kind):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp)/'catalog'
+            directory = 'games/halo/assets/media/v5' if kind in ('bitmap', 'sample') else 'games/halo_chupa'
             subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
-                            f'tools/tests/{kind}_catalog_test.c', f'games/halo_chupa/{kind}_catalog.c',
+                            f'tools/tests/{kind}_catalog_test.c', f'{directory}/{kind}_catalog.c',
                             'engine/assets/asset_source.c',
                             *(['games/halo/assets/media/media_catalog.c'] if kind in ('bitmap', 'sample') else []),
                             *(['engine/physics/bsp_query.c', '-lm'] if kind == 'bsp' else []),
@@ -236,7 +237,17 @@ class ConvertedShell(unittest.TestCase):
         # Derive expected categories independently of the renderer. Old GLBs bind only vehicles.
         tags = (self.root/'bloodgulch/tags').read_bytes()
         categories = {tags[36+32*int(tag):40+32*int(tag)] for tag, _, _ in slots}
-        log = self.local_game(CHUPA_LIVE_LEVELS=str(levels), CHUPA_LIVE_TRACE='1', MTL_DEBUG_LAYER='1')
+        log = self.local_game(CHUPA_LIVE_LEVELS=str(levels), CHUPA_LIVE_TRACE='1', MTL_DEBUG_LAYER='1',
+                              CHUPA_TEXTURE_TRACE='1')
+        if any(image.get('mimeType') == 'image/ktx2' for image in doc['images']):
+            levels_uploaded = 1  # white fallback
+            with (levels/name).open('rb') as stream:
+                for image in doc['images']:
+                    self.assertEqual(image['mimeType'], 'image/ktx2')
+                    view = doc['bufferViews'][image['bufferView']]
+                    stream.seek(20+size+8+view.get('byteOffset', 0)+40)
+                    levels_uploaded += struct.unpack('<I', stream.read(4))[0]
+            self.assertIn(f"Metal textures: count={len(doc['images'])+1} uploaded_levels={levels_uploaded} ", log)
         self.assertNotIn('Chupa live disabled:', log, log[-2000:])
         frames = dict(re.findall(r'Chupa live: bloodgulch tick=(\d+) eye=(\S+) '
                                  r'draws=[1-9]\d* vehicles=[1-9]\d*', log))

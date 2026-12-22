@@ -1,6 +1,7 @@
 /* Opt-in, single-player view on the existing SDL window. The game owns input,
  * simulation, the fallback OpenGL frame and the window for its entire lifetime. */
 #include "../../engine/platform/glb.h"
+#include "../../games/halo/assets/media/bitmap_catalog.h"
 #include "../../engine/entities/snapshot.h"
 #ifdef CHUPA_SHELL
 #include "../../games/halo_chupa/chupa_library.h"
@@ -138,7 +139,7 @@ static bool open_level(const char *root, const char *map)
 	if (length < 0 || (size_t)length >= sizeof(path)) return SDL_SetError("Level path too long");
 	struct chupa_scene3 scene;
 	struct chupa_glb_motion motion;
-	const char *error = chupa_glb_load_motion(path,&scene,&motion);
+	const char *error = chupa_glb_load_images(path,&scene,&motion,halo_texture_ktx2);
 	if (error) return SDL_SetError("%s: %s",path,error);
 	host.window = platform_sdl_window();
 	if (host.window && bind_slots(&scene))

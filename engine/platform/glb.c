@@ -112,7 +112,7 @@ static bool load_streams(const cgltf_data *data, struct chupa_scene3 *scene)
 	return true;
 }
 
-static bool load_images(const cgltf_data *data, struct chupa_scene3 *scene)
+static bool load_images(const cgltf_data *data, struct chupa_scene3 *scene, chupa_glb_ktx2 *decode)
 {
 	scene->textures = calloc(data->images_count+1, sizeof(*scene->textures));
 	uint8_t *white = malloc(4);
@@ -122,16 +122,23 @@ static bool load_images(const cgltf_data *data, struct chupa_scene3 *scene)
 		return false;
 	}
 	memset(white, 255, 4);
-	scene->textures[scene->texture_count++] = (struct chupa_texture3){white,1,1};
+	scene->textures[scene->texture_count++] = (struct chupa_texture3){white,1,1,1};
 	size_t remaining = PIXEL_LIMIT;
 	for (size_t i = 0; i < data->images_count; i++)
 	{
 		const cgltf_image *image = &data->images[i];
 		const cgltf_buffer_view *v = image->buffer_view;
-		if (image->uri || !v || !image->mime_type ||
-			(strcmp(image->mime_type,"image/png") && strcmp(image->mime_type,"image/jpeg")))
-			return false;
+		if (image->uri || !v || !image->mime_type) return false;
 		const uint8_t *bytes = cgltf_buffer_view_data(v);
+		if (decode && !strcmp(image->mime_type,"image/ktx2"))
+		{
+			if (!decode((uint32_t)i,bytes,v->size,&remaining,&scene->textures[scene->texture_count]))
+				return false;
+			scene->texture_count++;
+			continue;
+		}
+		if (strcmp(image->mime_type,"image/png") && strcmp(image->mime_type,"image/jpeg"))
+			return false;
 		int width, height, channels;
 		if (!stbi_info_from_memory(bytes, (int)v->size, &width, &height, &channels) ||
 			width <= 0 || height <= 0 || (size_t)width > remaining/(size_t)height)
@@ -143,7 +150,7 @@ static bool load_images(const cgltf_data *data, struct chupa_scene3 *scene)
 			return false;
 		}
 		remaining -= (size_t)width*height;
-		scene->textures[scene->texture_count++] = (struct chupa_texture3){pixels, width, height};
+		scene->textures[scene->texture_count++] = (struct chupa_texture3){pixels, width, height, 1};
 	}
 	return true;
 }
@@ -396,6 +403,15 @@ const char *chupa_glb_load(const char *path, struct chupa_scene3 *out)
 
 const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, struct chupa_glb_motion *motion)
 {
+	return chupa_glb_load_images(path,out,motion,NULL);
+}
+
+static const char *source_images(const struct chupa_asset_source *, uint64_t, size_t,
+	struct chupa_scene3 *, struct chupa_glb_motion *, chupa_glb_ktx2 *);
+
+const char *chupa_glb_load_images(const char *path, struct chupa_scene3 *out,
+	struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode)
+{
 	if (motion) *motion = (struct chupa_glb_motion){0};
 	*out = (struct chupa_scene3){0};
 	/* Resolve host paths here, outside any game-specific stdio redirects. */
@@ -403,7 +419,7 @@ const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, st
 	if (!file) return "cannot open GLB";
 	struct chupa_asset_source source;
 	const char *error = chupa_asset_file_source(file,&source) ?
-		chupa_glb_source(&source,0,(size_t)source.bytes,out,motion) : "cannot size GLB";
+		source_images(&source,0,(size_t)source.bytes,out,motion,decode) : "cannot size GLB";
 	if (fclose(file) && !error)
 	{
 		chupa_glb_free(out);
@@ -416,6 +432,12 @@ const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, st
 const char *chupa_glb_source(const struct chupa_asset_source *source, uint64_t offset, size_t bytes,
 	struct chupa_scene3 *out, struct chupa_glb_motion *motion)
 {
+	return source_images(source,offset,bytes,out,motion,NULL);
+}
+
+static const char *source_images(const struct chupa_asset_source *source, uint64_t offset, size_t bytes,
+	struct chupa_scene3 *out, struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode)
+{
 	if (motion) *motion = (struct chupa_glb_motion){0};
 	*out = (struct chupa_scene3){0};
 	if (!source || !bytes || bytes > FILE_LIMIT || !chupa_asset_range_valid(source->bytes,offset,bytes))
@@ -423,13 +445,19 @@ const char *chupa_glb_source(const struct chupa_asset_source *source, uint64_t o
 	void *buffer = malloc(bytes);
 	if (!buffer) return "cannot allocate GLB input";
 	const char *error = chupa_asset_read(source,offset,buffer,bytes) ?
-		chupa_glb_memory(buffer,bytes,out,motion) : "cannot read GLB";
+		chupa_glb_memory_images(buffer,bytes,out,motion,decode) : "cannot read GLB";
 	free(buffer);
 	return error;
 }
 
 const char *chupa_glb_memory(const void *source, size_t bytes, struct chupa_scene3 *out,
 	struct chupa_glb_motion *motion)
+{
+	return chupa_glb_memory_images(source,bytes,out,motion,NULL);
+}
+
+const char *chupa_glb_memory_images(const void *source, size_t bytes, struct chupa_scene3 *out,
+	struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode)
 {
 	if (motion) *motion = (struct chupa_glb_motion){0};
 	*out = (struct chupa_scene3){0};
@@ -457,11 +485,11 @@ const char *chupa_glb_memory(const void *source, size_t bytes, struct chupa_scen
 			goto done;
 		}
 	}
-	error = "invalid or oversized image (embedded PNG/JPEG only)";
+	error = "invalid or oversized embedded image";
 	for (size_t i=0; i<data->data_extensions_count; i++)
 		if (!strcmp(data->data_extensions[i].name,"CHUPA_display_space"))
 			out->display_space = true;
-	if (!load_images(data,out) || !load_streams(data,out))
+	if (!load_images(data,out,decode) || !load_streams(data,out))
 		goto done;
 	error = "unsupported mesh or material (triangles, UV0 and optional lightmap UV1)";
 	first = calloc(data->meshes_count,sizeof(*first));

@@ -1,6 +1,7 @@
 #include "room3.h"
 #ifdef CHUPA_HALO_HOST
 #include "../halo/main/preview/controls.h"
+#include "../halo/assets/media/bitmap_catalog.h"
 #include <SDL3/SDL.h>
 #endif
 #include "viewer.h"
@@ -54,7 +55,7 @@ static struct chupa_renderer3 *upload(struct chupa_host *host, const struct chup
 			p[0] = p[1] = p[2] = value;
 			p[3] = 255;
 		}
-	struct chupa_texture3 texture = {&pixels[0][0][0], TEXELS, TEXELS};
+	struct chupa_texture3 texture = {&pixels[0][0][0], TEXELS, TEXELS, 1};
 	return chupa_renderer3_open(host, mesh, texture, smoke);
 }
 
@@ -300,7 +301,11 @@ bool room3_glb(const char *path, bool smoke, unsigned clip)
 	struct chupa_camera3 camera;
 	struct glb_player player = {.clip=clip};
 	struct chupa_glb_motion *motion = &player.motion;
+#ifdef CHUPA_HALO_HOST
+	const char *error = chupa_glb_load_images(path,&scene,motion,halo_texture_ktx2);
+#else
 	const char *error = chupa_glb_load_motion(path,&scene,motion);
+#endif
 	bool animated = motion->joint_count != 0;
 	if (!error && clip && clip >= motion->clip_count) error = "clip index out of range";
 	if (!error && animated)

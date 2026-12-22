@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 /* Immutable source spans. No decoding, allocation or retained source pointers.
- * Only 2D, unsupercompressed RGBA8 and interleaved signed PCM16LE. */
+ * Only 2D or six square faces, unsupercompressed RGBA8 and interleaved signed PCM16LE. */
 enum { CHUPA_MIP_LIMIT = 15 };
 struct chupa_mip {
     uint32_t offset, bytes;
@@ -13,7 +13,7 @@ struct chupa_mip {
 };
 struct chupa_texture_info {
     struct chupa_mip mips[CHUPA_MIP_LIMIT];
-    uint16_t count;
+    uint16_t count, faces; /* Each mip span includes all faces in file order. */
     bool srgb;
 };
 struct chupa_pcm_info {

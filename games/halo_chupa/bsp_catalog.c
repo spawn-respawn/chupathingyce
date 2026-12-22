@@ -1,7 +1,7 @@
 /* Scenario structures and portable CBSP share eight packed geometry tables.
  * Keep views into the immutable bank; only material IDs require repacking. */
 #include "bsp_catalog.h"
-#include "v5_tags.h"
+#include "../halo/assets/media/v5/v5_tags.h"
 #include "../../engine/physics/bsp_query.h"
 #include <stdlib.h>
 

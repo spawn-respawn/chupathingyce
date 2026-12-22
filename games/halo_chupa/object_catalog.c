@@ -1,5 +1,5 @@
 #include "object_catalog.h"
-#include "v5_tags.h"
+#include "../halo/assets/media/v5/v5_tags.h"
 #include <math.h>
 #include <stdlib.h>
 

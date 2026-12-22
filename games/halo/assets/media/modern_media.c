@@ -1,6 +1,7 @@
 #include "bitmap_catalog.h"
 #include "sample_catalog.h"
 #include "../../../../engine/assets/media.h"
+#include "../../../../engine/render/static_scene.h"
 #include <stdlib.h>
 
 int bitmap_catalog_ktx2(struct bitmap_catalog *out, uint32_t key, struct chupa_asset_source pixels)
@@ -13,12 +14,66 @@ int bitmap_catalog_ktx2(struct bitmap_catalog *out, uint32_t key, struct chupa_a
         const struct chupa_mip *m = &info.mips[i];
         rows[i] = (struct chupa_bitmap){
             .tag = key, .image = i, .offset = m->offset, .bytes = m->bytes,
-            .width = m->width, .height = m->height, .depth = 1,
+            .width = m->width, .height = m->height, .depth = 1, .type = info.faces == 6 ? 2 : 0,
             .format = info.srgb ? CHUPA_RGBA8_SRGB : CHUPA_RGBA8_LINEAR
         };
     }
     *out = (struct bitmap_catalog){pixels, rows, info.count};
     return 1;
+}
+
+/* Keep the established shader's 3x2 atlas convention (halo_preview.cube_atlas).
+ * Xbox +X,+Y,-X,-Y,+Z,-Z -> engine +X,-X,+Y,-Y,+Z,-Z. Transform each
+ * mip independently, including the one-texel faces. Keep all four channels. */
+static void cube_atlas(uint8_t *dst, const uint8_t *src, uint32_t n)
+{
+    static const uint8_t order[6] = {1, 3, 0, 2, 4, 5};
+    for (unsigned i = 0; i < 6; i++) {
+        const uint8_t *face = src + order[i] * n * n * 4;
+        for (uint32_t y = 0; y < n; y++) {
+            uint8_t *row = dst + ((i/3*n + y)*3*n + i%3*n)*4;
+            for (uint32_t x = 0; x < n; x++) {
+                uint32_t p = x*n + y;
+                if (i != 5) p = n*n - 1 - p;
+                memcpy(row + x*4, face + p*4, 4);
+            }
+        }
+    }
+}
+
+bool halo_texture_ktx2(uint32_t key, const void *bytes, size_t size,
+                       size_t *remaining_pixels, struct chupa_texture3 *out)
+{
+    struct bitmap_catalog catalog = {0};
+    if (!bytes || !out || !remaining_pixels ||
+        !bitmap_catalog_ktx2(&catalog, key, chupa_asset_memory(bytes, size))) return false;
+
+    const struct chupa_bitmap *base = catalog.entries;
+    bool cube = base->type == 2;
+    uint32_t w = base->width * (cube ? 3u : 1u);
+    uint32_t h = base->height * (cube ? 2u : 1u);
+    bool ok = false;
+    size_t total = 0;
+    for (uint32_t i = 0; i < catalog.count; i++) total += catalog.entries[i].bytes;
+    /* Odd cube sides would not halve to the Metal atlas dimensions. */
+    if (w > 16384 || h > 16384 || total/4 > *remaining_pixels ||
+        (cube && (base->width & (base->width - 1)))) goto done;
+    uint8_t *pixels = malloc(total);
+    if (!pixels) goto done;
+    uint8_t *dst = pixels;
+    for (uint32_t i = 0; i < catalog.count; i++) {
+        const struct chupa_bitmap *m = &catalog.entries[i];
+        const uint8_t *src = (const uint8_t *)bytes + m->offset;
+        if (cube) cube_atlas(dst, src, m->width);
+        else memcpy(dst, src, m->bytes);
+        dst += m->bytes;
+    }
+    *out = (struct chupa_texture3){pixels, w, h, catalog.count};
+    *remaining_pixels -= total/4;
+    ok = true;
+done:
+    bitmap_catalog_close(&catalog);
+    return ok;
 }
 
 int sample_catalog_wave(struct sample_catalog *out, uint32_t key, struct chupa_asset_source samples)

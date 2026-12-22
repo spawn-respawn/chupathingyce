@@ -1,4 +1,4 @@
-#include "../../games/halo_chupa/banks.h"
+#include "../../games/halo/assets/media/v5/banks.h"
 #include "../../games/halo_chupa/bsp_catalog.h"
 #include "../../engine/physics/bsp_query.h"
 #include <assert.h>

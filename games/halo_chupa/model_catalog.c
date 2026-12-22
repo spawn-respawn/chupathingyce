@@ -1,6 +1,6 @@
 /* Decode model skeletons and animation directories without mapping Xbox structs. */
 #include "model_catalog.h"
-#include "v5_tags.h"
+#include "../halo/assets/media/v5/v5_tags.h"
 #include "../../engine/assets/asset_source.h"
 #include <math.h>
 #include <stdlib.h>

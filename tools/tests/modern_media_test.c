@@ -1,6 +1,8 @@
 #include "../../games/halo/assets/media/bitmap_catalog.h"
 #include "../../games/halo/assets/media/sample_catalog.h"
+#include "../../engine/render/static_scene.h"
 #include <assert.h>
+#include <stdlib.h>
 
 static void texture(void)
 {
@@ -29,6 +31,42 @@ static void texture(void)
     assert(!bitmap_catalog_read(&catalog, b->offset, 5, pixels));
     assert(!bitmap_catalog_read(&catalog, 219, 1, pixels));
     bitmap_catalog_close(&catalog);
+    /* Reuse the fixture header for a cube with individually marked texels. */
+    unsigned char cube[340] = {0};
+    memcpy(cube, data, 220);
+    cube[36] = 6;
+    cube[80] = 244;
+    cube[88] = cube[96] = 96;
+    cube[112] = cube[120] = 24;
+    for (unsigned i = 0; i < 6; i++) {
+        cube[220+4*i] = 100+i;
+        for (unsigned j = 0; j < 4; j++) {
+            cube[244+16*i+4*j] = 10*i+j;
+            cube[244+16*i+4*j+3] = 200+i;
+        }
+    }
+    struct chupa_texture3 texture = {0};
+    size_t remaining = 29;
+    assert(!halo_texture_ktx2(7, cube, sizeof(cube), &remaining, &texture));
+    assert(!texture.rgba && remaining == 29);
+    remaining = 30;
+    assert(halo_texture_ktx2(7, cube, sizeof(cube), &remaining, &texture));
+    assert(!remaining && texture.width == 6 && texture.height == 4 && texture.levels == 2);
+    const unsigned char expected[] = {
+        13,11,33,31,3,1, 12,10,32,30,2,0,
+        23,21,43,41,50,52, 22,20,42,40,51,53,
+        101,103,100,102,104,105
+    };
+    for (unsigned i = 0; i < sizeof(expected); i++) assert(texture.rgba[4*i] == expected[i]);
+    assert(texture.rgba[3] == 201 && texture.rgba[95] == 205);
+    free((void *)texture.rgba);
+    struct chupa_asset_source faces = chupa_asset_memory(cube, sizeof(cube));
+    cube[24] = 1;
+    assert(!bitmap_catalog_ktx2(&catalog, 7, faces));
+    cube[24] = 2;
+    faces.bytes--;
+    assert(!bitmap_catalog_ktx2(&catalog, 7, faces));
+
     data[12] = 43;
     data[142] = 2;
     data[207] |= 16;

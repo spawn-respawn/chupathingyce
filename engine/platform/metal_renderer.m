@@ -166,6 +166,7 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 					desc.pixelFormat = MTLPixelFormatRGBA8Unorm;
 					break;
 				}
+			if (t.levels > 1) desc.mipmapLevelCount = t.levels;
 			desc.usage = MTLTextureUsageShaderRead;
 			id<MTLTexture> texture = [device newTextureWithDescriptor:desc];
 			if (!texture)
@@ -173,9 +174,26 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 				SDL_SetError("Metal texture allocation failed");
 				return NULL;
 			}
-			[texture replaceRegion:MTLRegionMake2D(0,0,t.width,t.height) mipmapLevel:0
-				withBytes:t.rgba bytesPerRow:t.width*4];
+			const uint8_t *pixels = t.rgba;
+			for (uint32_t level = 0; level < (t.levels ? t.levels : 1); level++)
+			{
+				uint32_t w = MAX(1u,t.width >> level), h = MAX(1u,t.height >> level);
+				[texture replaceRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:level
+					withBytes:pixels bytesPerRow:w*4];
+				pixels += w*h*4;
+			}
 			[r->textures addObject:texture];
+		}
+		if (SDL_getenv("CHUPA_TEXTURE_TRACE"))
+		{
+			NSUInteger allocated = 0, uploaded = 0;
+			for (size_t i = 0; i < scene->texture_count; i++)
+			{
+				allocated += r->textures[i].allocatedSize;
+				uploaded += MAX(1u, scene->textures[i].levels);
+			}
+			SDL_Log("Metal textures: count=%zu uploaded_levels=%lu allocated_bytes=%lu",
+				scene->texture_count, (unsigned long)uploaded, (unsigned long)allocated);
 		}
 		if (readback)
 			r->probeBuffer = [device newBufferWithLength:CHUPA_PROBE_WIDTH*4 options:MTLResourceStorageModeShared];
@@ -191,9 +209,9 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 			SDL_SetError("Metal mipmap encoder unavailable");
 			return NULL;
 		}
-		for (id<MTLTexture> texture in r->textures)
-			if (texture.mipmapLevelCount > 1)
-				[mipmaps generateMipmapsForTexture:texture];
+		for (size_t i = 0; i < scene->texture_count; i++)
+			if (scene->textures[i].levels <= 1 && r->textures[i].mipmapLevelCount > 1)
+				[mipmaps generateMipmapsForTexture:r->textures[i]];
 		[mipmaps endEncoding];
 		[upload commit];
 		if (!create_pipeline(r, device, scene->streams[CHUPA_PLANES].count != 0))

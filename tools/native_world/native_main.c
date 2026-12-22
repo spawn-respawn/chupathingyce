@@ -29,7 +29,7 @@ static bool inspect(void *context, const struct world_resource *r)
         return true;
     case WORLD_GLB: {
         if (s->scene.instance_count) return false;
-        const char *error = chupa_glb_memory(r->data, r->size, &s->scene, &s->motion);
+        const char *error = chupa_glb_memory_images(r->data, r->size, &s->scene, &s->motion, halo_texture_ktx2);
         if (error) {
             fprintf(stderr, "%s: %s\n", r->id, error);
             return false;

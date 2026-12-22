@@ -4,8 +4,8 @@
 #define CHUPA_BANKS_H
 #include <stdint.h>
 #include <string.h>
-#include "../../engine/serialization/content_sha256.h"
-#include "../../engine/assets/content_bytes.h"
+#include "../../../../../engine/serialization/content_sha256.h"
+#include "../../../../../engine/assets/content_bytes.h"
 
 enum { PIXELS, SAMPLES, STRUCTURES, TAGS, BANK_COUNT };
 enum { BANK_BASE = 2048, BANK_LIMIT = 0x11600000, TAG_LIMIT = 0x1600000 };

@@ -342,7 +342,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if live:
             # Native ABI: never feed GPU headers or the GLB importer through the Xbox rewrite.
             for filename in ("port/macos/chupa_live.c", "engine/platform/glb.c", "engine/platform/glb_motion.c",
-                             "engine/platform/metal_renderer.m"):
+                             "engine/platform/metal_renderer.m", "games/halo/assets/media/modern_media.c",
+                             "games/halo/assets/media/media_catalog.c"):
                 source = Path(filename)
                 obj = arch_obj_dir / "live" / source.with_suffix(".o")
                 flags = (f"{target} -std=c11 -O2 -Wall -Iengine -Iport/third_party/stb -I{build_dir} "
@@ -405,8 +406,10 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
         host_units = [
             *(Path("games/halo_chupa") / f"{name}.c" for name in
-              ("shell", "bitmap_catalog", "sample_catalog", "model_catalog", "object_catalog", "bsp_catalog")),
-            Path("games/halo/assets/media/media_catalog.c"),
+              ("shell", "model_catalog", "object_catalog", "bsp_catalog")),
+            Path("games/halo/assets/media/v5/bitmap_catalog.c"),
+            Path("games/halo/assets/media/v5/sample_catalog.c"),
+            *([] if live else [Path("games/halo/assets/media/media_catalog.c")]),
             *(Path("games/halo/state") / f"{name}.c" for name in
               ("simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames")),
         ]

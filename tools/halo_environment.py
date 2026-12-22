@@ -41,8 +41,11 @@ def append_sky(root, out, filename, sky_id=1):
         if base:
             tex = sky.doc['textures'][base['index']]
             img = sky.doc['images'][tex['source']]
-            source = out.add('images', {**img, 'bufferView': view(img['bufferView'])})
-            base['index'] = out.add('textures', {'source': source})
+            if out.ktx2 is not None:
+                base['index'] = halo_preview.source_texture(root, out, (params['preview'],))
+            else:
+                source = out.add('images', {**img, 'bufferView': view(img['bufferView'])})
+                base['index'] = out.add('textures', {'source': source})
         if kind in ('schi', 'sotr'):
             halo_preview.transparent(out, mat, kind, attrs)
         halo_preview.surface(out, mat, 'sky', [sky_id])

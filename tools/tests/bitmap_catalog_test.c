@@ -1,6 +1,6 @@
 /* Synthetic v5 fixture: two adjacent images and an empty middle slot. */
-#include "../../games/halo_chupa/v5_media.h"
-#include "../../games/halo_chupa/banks.h"
+#include "../../games/halo/assets/media/v5/v5_media.h"
+#include "../../games/halo/assets/media/v5/banks.h"
 #include <assert.h>
 
 int main(void)
