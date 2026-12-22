@@ -2,7 +2,7 @@
 #define HALO_SCRIPT_FRAMES_H
 
 #include <stdint.h>
-#include "../../engine/entities/datum.h"
+#include "../../../engine/entities/datum.h"
 
 /* LP64 inline thread shape. Game-side assertions guard these offsets.
  * Stack frames need not be aligned, including on arm64 macOS. */

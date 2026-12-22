@@ -1,6 +1,6 @@
 #include "controls.h"
-#include "../../port/linux/src/halo_controls.h"
-#include "../../port/third_party/tomlc17/tomlc17.h"
+#include "../../../../port/linux/src/halo_controls.h"
+#include "../../../../port/third_party/tomlc17/tomlc17.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

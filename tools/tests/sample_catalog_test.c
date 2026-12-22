@@ -1,5 +1,5 @@
 /* Two pitch ranges, a linked pair, an empty record and a final sample. */
-#include "../../games/halo_chupa/sample_catalog.h"
+#include "../../games/halo_chupa/v5_media.h"
 #include "../../games/halo_chupa/banks.h"
 #include <assert.h>
 

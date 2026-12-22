@@ -45,7 +45,7 @@ class MotionTest(unittest.TestCase):
             binary = Path(tmp) / 'encounter'
             flags = ['-fsanitize=address,undefined'] if os.environ.get('SANITIZE') else []
             subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
-                            *flags, '-Iengine', 'tools/tests/encounter.c', 'games/room_demo/encounter.c',
+                            *flags, '-Iengine', 'tools/tests/encounter.c', 'games/halo/main/preview/encounter.c',
                             'engine/physics/bsp_query.c', '-lm', '-o', binary], cwd=ROOT, check=True)
             subprocess.run([binary], input=ramp(0), check=True, timeout=15)
 

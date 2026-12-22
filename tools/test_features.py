@@ -99,6 +99,19 @@ def test_source_ownership():
     assert Path("games/room_demo/main.c") not in shared | engine
 
 
+def test_halo_host_ownership():
+    # Explicit C11 targets only: neither guest units nor port-wide auto-discovery.
+    implicit = set(source_layout.halo_sources()) | set(source_layout.halo_semantics_inputs())
+    implicit.update(source_layout.halo_port_game_sources("port/linux/game"))
+    for root in source_layout.HALO_HOST_ROOTS:
+        assert any(root.glob("*.c"))
+        for path in root.rglob("*"):
+            if path.suffix not in {".c", ".h", ".inl"}:
+                continue
+            assert path not in implicit
+            assert "halo_chupa/" not in path.read_text(), path
+
+
 def test_drop_in(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     module = Path("games/halo/features/experiment")

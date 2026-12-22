@@ -1,8 +1,8 @@
 #ifndef HALO_SIMULATION_POOLS_H
 #define HALO_SIMULATION_POOLS_H
 
-#include "../../engine/serialization/datum_checkpoint.h"
-#include "../../engine/state/registry.h"
+#include "../../../engine/serialization/datum_checkpoint.h"
+#include "../../../engine/state/registry.h"
 
 /* Same-map tick barriers only. The enclosing world owns the tag namespace.
  * These pools are a partial checkpoint, not a replacement for world saves. */

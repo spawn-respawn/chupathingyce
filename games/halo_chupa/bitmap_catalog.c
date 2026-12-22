@@ -1,5 +1,5 @@
 /* Only this adapter needs v5 bitmap field offsets. No guest address survives open. */
-#include "bitmap_catalog.h"
+#include "v5_media.h"
 #include "v5_tags.h"
 #include <stdlib.h>
 

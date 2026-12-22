@@ -32,7 +32,7 @@ static inline struct device_group_datum *device_group_resolve(struct device_grou
 	return chupa_datum_get(&store->pool, device_group_handle(store, slot));
 }
 
-#include "../../../halo_chupa/simulation_pools.h"
+#include "../../state/simulation_pools.h"
 enum
 {
 	DEVICE_GROUP_COUNTS = HALO_DATUM_COUNTS,

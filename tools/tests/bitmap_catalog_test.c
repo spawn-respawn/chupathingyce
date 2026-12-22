@@ -1,5 +1,5 @@
 /* Synthetic v5 fixture: two adjacent images and an empty middle slot. */
-#include "../../games/halo_chupa/bitmap_catalog.h"
+#include "../../games/halo_chupa/v5_media.h"
 #include "../../games/halo_chupa/banks.h"
 #include <assert.h>
 

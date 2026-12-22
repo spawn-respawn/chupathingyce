@@ -1,8 +1,7 @@
 #ifndef CHUPA_HALO_OBJECT_STORE_H
 #define CHUPA_HALO_OBJECT_STORE_H
 
-#include "../../engine/entities/datum.h"
-#include "../../engine/memory/block_pool.h"
+#include "../../../games/halo/state/object_store.h"
 
 /* Prototype only. The header handle also owns its block; no back-pointer.
  * Payloads are pointer-free bytes, NOT legacy object_datum images. */
@@ -11,11 +10,6 @@ struct halo_object_header {
     uint8_t flags, type;
     int16_t cluster;
     uint16_t size;
-};
-
-struct halo_object_store {
-    struct chupa_datum_pool headers;
-    struct chupa_block_pool blocks;
 };
 
 int halo_objects_init(struct halo_object_store *store, struct halo_object_header *headers,

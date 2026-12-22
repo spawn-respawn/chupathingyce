@@ -18,6 +18,9 @@ NATIVE_HALO_ROOTS = (
     HALO_ROOT / "multiplayer/native", HALO_ROOT / "ui/native",
 )
 SDL_HOST_ROOT = ENGINE_ROOT / "platform"
+# Host C11 units are selected explicitly by their consumers, never by a
+# recursive guest build or the MSVC semantics scanner.
+HALO_HOST_ROOTS = tuple(HALO_ROOT / name for name in ("state", "assets/media", "main/preview"))
 
 
 def halo_source_roots(legacy_root=LEGACY_ROOT):
@@ -77,7 +80,7 @@ def halo_sources(legacy_root=LEGACY_ROOT, *, checkout=Path("."), excluded=()):
         for root in halo_source_roots(legacy_root)
         for path in (checkout / root).rglob("*.c")
         if not any(path.relative_to(checkout).is_relative_to(native_root)
-                   for native_root in (*NATIVE_HALO_ROOTS, SDL_HOST_ROOT))
+                   for native_root in (*NATIVE_HALO_ROOTS, *HALO_HOST_ROOTS, SDL_HOST_ROOT))
     )
     return sorted((path for path in paths if path.as_posix() not in excluded), key=_halo_link_order)
 
@@ -86,9 +89,10 @@ def halo_semantics_inputs(checkout=Path("."), *, roots=halo_source_roots()):
     return sorted(path.relative_to(checkout) for root in roots
                   for path in (checkout / root).rglob("*")
                   if path.suffix in (".c", ".h", ".inl") and path.is_file()
-                  and not path.relative_to(checkout).is_relative_to(HALO_ARK_ROOT))
+                  and not any(path.relative_to(checkout).is_relative_to(skip)
+                              for skip in (HALO_ARK_ROOT, *HALO_HOST_ROOTS)))
 
 
 def halo_semantics_scan(*flags, roots=halo_source_roots()):
     scan = " ".join(f"{flag} {root}" for flag in flags for root in roots)
-    return f"{scan} --exclude-root {HALO_ARK_ROOT}"
+    return scan + "".join(f" --exclude-root {root}" for root in (HALO_ARK_ROOT, *HALO_HOST_ROOTS))

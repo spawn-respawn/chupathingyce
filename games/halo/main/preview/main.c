@@ -2,8 +2,8 @@
 #include "controls.h"
 #include "assets/content_bytes.h"
 #include "sound.h"
-#include "../room_demo/world.h"
-#include "../../port/linux/src/halo_input_codes.h"
+#include "world.h"
+#include "../../../../port/linux/src/halo_input_codes.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>

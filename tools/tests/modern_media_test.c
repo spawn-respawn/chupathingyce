@@ -1,5 +1,5 @@
-#include "../../games/halo_chupa/bitmap_catalog.h"
-#include "../../games/halo_chupa/sample_catalog.h"
+#include "../../games/halo/assets/media/bitmap_catalog.h"
+#include "../../games/halo/assets/media/sample_catalog.h"
 #include <assert.h>
 
 static void texture(void)

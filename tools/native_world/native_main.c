@@ -1,7 +1,7 @@
 /* Headless asset/simulation admission. No shell startup or compatibility image. */
-#include "bitmap_catalog.h"
-#include "sample_catalog.h"
-#include "../room_demo/encounter.h"
+#include "../../games/halo/assets/media/bitmap_catalog.h"
+#include "../../games/halo/assets/media/sample_catalog.h"
+#include "../../games/halo/main/preview/encounter.h"
 #include "platform/glb.h"
 #include "platform/world_catalog.h"
 #include <stdlib.h>

@@ -45,11 +45,11 @@ def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None, vul
     n.build(outputs="engine", rule="phony", inputs=archive)
     if sys.platform in ('darwin', 'linux'):
         generate_world_build(n, build_dir, archive)
-        if Path("games/halo_chupa/import.c").is_file():
+        if Path("tools/halo_import/import.c").is_file():
             n.rule(name="chupa_import_cc", command="$engine_cc -std=gnu11 -O2 -Wall -Wextra -Werror "
                    "-MMD -MF $out.d $in -lz -o $out", depfile="$out.d", deps="gcc")
             n.build(outputs=build_dir/"chupa-import", rule="chupa_import_cc",
-                    inputs=["games/halo_chupa/import.c", build_dir/"native_world/content_sha256.o"])
+                    inputs=["tools/halo_import/import.c", build_dir/"native_world/content_sha256.o"])
             n.build(outputs="chupa-import", rule="phony", inputs=build_dir/"chupa-import")
     if not room_sdl_prefix and sys.platform == "darwin" and Path("games/room_demo/main.c").is_file():
         for prefix in (Path("/opt/homebrew/opt/sdl3"), Path("/usr/local/opt/sdl3"), Path("/usr/local")):
@@ -79,8 +79,8 @@ def generate_world_build(n, build_dir, archive):
     # Strict host entry point: no LP64 game units, shell, tags, SDL or renderer.
     # Share only the portable catalog and SHA objects with the query probe.
     native = [output / 'world_catalog.o', output / 'content_sha256.o']
-    for source in ('games/halo_chupa/native_main.c', 'games/halo_chupa/media_catalog.c',
-                   'games/halo_chupa/modern_media.c', 'games/room_demo/encounter.c',
+    for source in ('tools/native_world/native_main.c', 'games/halo/assets/media/media_catalog.c',
+                   'games/halo/assets/media/modern_media.c', 'games/halo/main/preview/encounter.c',
                    'engine/platform/glb.c', 'engine/platform/glb_motion.c'):
         obj = output / Path(source).with_suffix('.o').name
         includes = '-Iport/third_party/stb' if source.endswith('/glb.c') else ''
@@ -147,7 +147,7 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     if metal or vulkan:
         sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
                         "games/room_demo/room3.c", "games/room_demo/animation.c"])
-    halo = (metal or vulkan) and Path("games/halo_chupa/main.c").is_file()
+    halo = (metal or vulkan) and Path("games/halo/main/preview/main.c").is_file()
     if halo:
         bindings = output / 'halo_bindings.c'
         n.rule(name='halo_bindings', command='$python $in $out', description='HALO CONTROLS $out')
@@ -157,8 +157,8 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
                 variables={'room_flags': '-Iport/linux/src'})
         objects.append(output / 'halo_bindings.o')
         objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
-        sources.extend(["games/room_demo/world.c", "games/room_demo/encounter.c",
-                        "games/halo_chupa/controls.c", "games/halo_chupa/sound.c", "port/third_party/tomlc17/tomlc17.c"])
+        sources.extend(["games/halo/main/preview/world.c", "games/halo/main/preview/encounter.c",
+                        "games/halo/main/preview/controls.c", "games/halo/main/preview/sound.c", "port/third_party/tomlc17/tomlc17.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
@@ -180,12 +180,11 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     if halo:
         from .version import commit, version
         watermark = shlex.quote(f'-DCHUPA_BUILD="{version()} ({commit()[:7]})"')
-        frontend = output / "games/halo_chupa/main.o"
-        n.build(outputs=frontend, rule="room_cc", inputs="games/halo_chupa/main.c",
+        frontend = output / "games/halo/main/preview/main.o"
+        n.build(outputs=frontend, rule="room_cc", inputs="games/halo/main/preview/main.c",
                 variables={"room_flags": f"-Iport/third_party/stb {watermark}"})
         app = build_dir / "chupa-preview"
-        shared = [obj for obj in objects if not obj.is_relative_to(output / "games/room_demo")
-                  or obj.stem in ("world", "encounter")]
+        shared = [obj for obj in objects if not obj.is_relative_to(output / "games/room_demo")]
         n.build(outputs=app, rule="room_link", inputs=[frontend, *shared, archive])
         n.build(outputs="chupa-preview", rule="phony", inputs=app)
         capture = build_dir / 'bg-demo' / 'spawn.bmp'

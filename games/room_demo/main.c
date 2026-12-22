@@ -8,7 +8,7 @@
 #if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
 #include "room3.h"
 #ifdef CHUPA_HALO_HOST
-#include "world.h"
+#include "../halo/main/preview/world.h"
 #endif
 #endif
 #include <stdio.h>

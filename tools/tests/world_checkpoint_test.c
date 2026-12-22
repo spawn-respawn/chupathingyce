@@ -1,4 +1,4 @@
-#include "../../games/halo_chupa/world_checkpoint.h"
+#include "pilot/world_checkpoint.h"
 #include "../../engine/assets/content_bytes.h"
 #include "../../engine/serialization/crc32.h"
 #include "../../engine/serialization/schema.h"

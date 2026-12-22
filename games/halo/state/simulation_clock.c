@@ -1,7 +1,7 @@
 #include "simulation_clock.h"
-#include "../../engine/assets/content_bytes.h"
-#include "../../engine/memory/arena.h"
-#include "../../engine/serialization/crc32.h"
+#include "../../../engine/assets/content_bytes.h"
+#include "../../../engine/memory/arena.h"
+#include "../../../engine/serialization/crc32.h"
 #include <math.h>
 #include <stdalign.h>
 #include <string.h>

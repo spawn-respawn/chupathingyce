@@ -6,7 +6,7 @@
 #include "simulation_pools.h"
 #include "map_arrays.h"
 #include "ai/actors.h"
-#include "../../engine/serialization/crc32.h"
+#include "../../../engine/serialization/crc32.h"
 
 struct hob_header {
     byte magic[4];
