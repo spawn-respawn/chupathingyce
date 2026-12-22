@@ -11,8 +11,9 @@ header included in hcex build.
 
 /* ---------- headers */
 
+#include "cseries/cseries.h"
 #include "game/game.h"
-#include "networking/network_connection.h"
+#include "networking/network_connection.h" /* MAXIMUM_NUMBER_OF_LOCAL_PLAYERS */
 
 /* ---------- constants */
 
@@ -477,6 +478,7 @@ boolean player_name_valid(
 
 extern struct data_array *player_data;
 extern struct players_globals *players_globals;
+struct player_datum *player_rows(void);
 
 extern real player_look_yaw_rate[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 extern real player_look_pitch_rate[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];

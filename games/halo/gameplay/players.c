@@ -525,6 +525,15 @@ static struct
 
 struct players_globals *players_globals;
 struct data_array *team_data;
+
+struct player_datum *player_rows(void)
+{
+#ifdef CHUPA_SHELL
+	return (struct player_datum *)(player_data + 1);
+#else
+	return (struct player_datum *)xbox_pointer(player_data->data);
+#endif
+}
 struct data_array *player_data;
 static int32_t machine_to_player_table[MAXIMUM_NETWORK_MACHINE_COUNT][MAXIMUM_LOCAL_PLAYERS] = { 0 };
 static boolean players_lost_map_started = FALSE;
@@ -571,16 +580,16 @@ static real_point3d const adjustment_weights[9] =
 void players_initialize(
 	void)
 {
-	player_data = game_state_data_new(
+	player_data = game_state_owned_data_new(HALO_PLAYERS,
 		"players",
 		/* a player's datum index is also its action slot in every update */
 		NETWORK_GAME_MAXIMUM_PLAYER_COUNT,
 		sizeof(struct player_datum));
-	team_data = game_state_data_new(
+	team_data = game_state_owned_data_new(HALO_TEAMS,
 		"teams",
 		16,
 		0x40);
-	players_globals = (struct players_globals *)game_state_malloc(
+	players_globals = (struct players_globals *)game_state_owned_malloc(HALO_PLAIN_PLAYERS,
 		"players globals",
 		NULL,
 		sizeof(struct players_globals));

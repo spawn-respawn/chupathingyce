@@ -18,8 +18,21 @@ enum halo_map_id {
     HALO_FLAGS,
     HALO_ANTENNAS,
     HALO_GLOWS, HALO_GLOW_PARTICLES,
+    /* The following providers have image projections but no CST1 region yet. */
+    HALO_CST_ARRAY_COUNT,
+    HALO_PLAYERS = HALO_CST_ARRAY_COUNT, HALO_TEAMS,
+    HALO_PROPS, HALO_ENCOUNTERS, HALO_PURSUITS, HALO_CONVERSATIONS, HALO_RECORDINGS,
     HALO_MAP_COUNT
 };
+
+enum halo_plain_id {
+    HALO_PLAIN_PLAYERS, HALO_PLAIN_CONTROL, HALO_PLAIN_ALLEGIANCE, HALO_PLAIN_AI,
+    HALO_PLAIN_SQUADS, HALO_PLAIN_PLATOONS, HALO_PLAIN_DIALOGUE, HALO_PLAIN_REPLIES,
+    HALO_PLAIN_COUNT
+};
+
+void *game_state_owned_malloc(enum halo_plain_id id, const char *name, const char *type,
+                              int32_t bytes);
 
 struct halo_map_array {
     struct data_array *live, *image;

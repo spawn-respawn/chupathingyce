@@ -121,7 +121,8 @@ static struct game_allegiance_globals *game_allegiance_globals = NULL;
 void game_allegiance_initialize(
 	void)
 {
-	game_allegiance_globals = game_state_malloc(
+	game_allegiance_globals = game_state_owned_malloc(
+		HALO_PLAIN_ALLEGIANCE,
 		"game allegiance globals",
 		NULL,
 		sizeof(*game_allegiance_globals));

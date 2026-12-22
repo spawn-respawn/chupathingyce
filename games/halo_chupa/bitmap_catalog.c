@@ -63,37 +63,3 @@ int bitmap_catalog_open(struct bitmap_catalog *out, const unsigned char *tags,
     *out = catalog;
     return 1;
 }
-
-void bitmap_catalog_close(struct bitmap_catalog *catalog)
-{
-    free(catalog->entries);
-    *catalog = (struct bitmap_catalog){0};
-}
-
-const struct chupa_bitmap *bitmap_catalog_find(const struct bitmap_catalog *catalog,
-                                               uint32_t tag, uint32_t image)
-{
-    uint32_t lo = 0, hi = catalog->count;
-    while (lo < hi) {
-        uint32_t mid = lo+(hi-lo)/2;
-        const struct chupa_bitmap *b = &catalog->entries[mid];
-        if (b->tag == tag && b->image == image) return b;
-        if (b->tag < tag || (b->tag == tag && b->image < image)) lo = mid+1;
-        else hi = mid;
-    }
-    return NULL;
-}
-
-int bitmap_catalog_read(const struct bitmap_catalog *catalog, uint32_t offset, uint32_t size, void *out)
-{
-    uint32_t lo = 0, hi = catalog->count;
-    while (lo < hi) {
-        uint32_t mid = lo+(hi-lo)/2;
-        const struct chupa_bitmap *b = &catalog->entries[mid];
-        if (offset < b->offset) hi = mid;
-        else if (offset-b->offset >= b->bytes) lo = mid+1;
-        else return size && size <= b->bytes-(offset-b->offset) &&
-                    chupa_asset_read(&catalog->pixels,offset,out,size);
-    }
-    return 0;
-}

@@ -96,7 +96,8 @@ void props_initialize(
 	void)
 {
 	/* port: the native builds' larger pool (halo_port_capacity.h) */
-	prop_data = game_state_data_new("prop", HALO_PORT_MAXIMUM_PROPS, sizeof(struct prop_datum));
+	prop_data = game_state_owned_data_new(HALO_PROPS,
+		"prop", HALO_PORT_MAXIMUM_PROPS, sizeof(struct prop_datum));
 
 	match_assert("c:\\halo\\SOURCE\\ai\\props.c", 0x24, prop_data);
 

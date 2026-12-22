@@ -14,6 +14,8 @@ POOLS = (*CHECKPOINT, 'engine/state/registry.c', 'engine/serialization/schema.c'
          'games/halo_chupa/simulation_pools.c')
 
 FIXTURES = [
+    ('modern_media', ('engine/assets/asset_source.c', 'engine/assets/media.c',
+                      'games/halo_chupa/modern_media.c', 'games/halo_chupa/media_catalog.c')),
     ('datum', ('engine/memory/arena.c', *CHECKPOINT)),
     ('device_groups', POOLS),
     ('simulation_pools', POOLS),

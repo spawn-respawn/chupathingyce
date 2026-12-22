@@ -111,11 +111,7 @@ boolean profile_names_local_game_name(int32_t local_player, wchar_t *name, int32
 #include "map_share.h" /* port: the map bot's machine name */
 #endif
 
-#ifdef HALO_64BIT
-/* (declared for the 64-bit build, which takes no implicit declarations; the
-32-bit build calls it as it did) */
 void player_delete(int32_t player_index);
-#endif
 
 /* ---------- constants */
 
@@ -156,7 +152,7 @@ static boolean network_game_player_slot_held(
 	{
 		return FALSE;
 	}
-	player = (struct player_datum *)((byte *)xbox_pointer(player_data->data) + player_data->size * slot);
+	player = (struct player_datum *)((byte *)player_rows() + player_data->size * slot);
 	if (((struct datum_header *)player)->identifier == 0)
 		return FALSE;
 	return !network_game_player_slot_reusable(player);
@@ -578,7 +574,7 @@ boolean network_game_spawn_player(
 		and the objects forget him (network_game_player_forget) */
 		if (player_data && player_data->valid && player->player_list_index < player_data->maximum_count)
 		{
-			struct player_datum *quitter = (struct player_datum *)((byte *)xbox_pointer(player_data->data) +
+			struct player_datum *quitter = (struct player_datum *)((byte *)player_rows() +
 				player_data->size * player->player_list_index);
 
 			/* (the host's choice stands: a client whose clock has not yet
