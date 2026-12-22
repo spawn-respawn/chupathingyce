@@ -98,6 +98,10 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<I', data, 40)[0], 2)
         self.assertEqual(data[220:252], bytes([0, 255, 0, 255])*8)
         self.assertEqual(data[252:], bytes([255, 0, 0, 255])*32)
+        bc = halo_visuals.Visuals(SimpleNamespace(data=bytes(record)+blocks)).ktx2(0, bc1=True)
+        self.assertEqual(struct.unpack_from('<I', bc, 12)[0], 133)
+        self.assertEqual(struct.unpack_from('<6Q', bc, 80), (184, 16, 16, 176, 8, 8))
+        self.assertEqual(bc[176:], blocks[16:]+blocks[:16])
 
     def test_visual_formats(self):
         def pixels(raw, fmt, width=1, height=1, depth=1, flags=0):

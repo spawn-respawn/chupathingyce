@@ -100,7 +100,7 @@ class Visuals:
         return {'class': kind, 'parameters': self.parameters(block, textures),
                 'preview': primary, 'scale': scale}
 
-    def ktx2(self, record):
+    def ktx2(self, record, *, bc1=False):
         """Repack authored face-major Xbox images into smallest-mip-first RGBA8."""
         w, h, depth, kind, fmt, flags = struct.unpack_from('<6H', self.raw, record+4)
         levels = struct.unpack_from('<H', self.raw, record+20)[0] + 1
@@ -115,6 +115,8 @@ class Visuals:
         # them. Reading alignment padding as 2x2/1x1 produces black cliffs.
         if fmt in (14, 15, 16):
             levels = min(levels, max(1, w//4, h//4).bit_length())
+        if bc1 and (fmt != 14 or faces != 1 or flags & 8):
+            raise ValueError('expected linear 2D DXT1 blocks')
         chain = []
         offset = 0
         for i in range(levels):
@@ -125,10 +127,18 @@ class Visuals:
             pixels = bytearray()
             for face in range(faces):
                 pos = start + face*(size//faces) + offset
+                if bc1:
+                    pixels.extend(self.raw[pos:pos+length])
+                    continue
                 image, = decode_images(self.raw[pos:pos+length], width, height, 1, fmt, flags)
                 pixels.extend(image.tobytes())
             offset += length
             chain.append(pixels)
+        if bc1:
+            # VK_FORMAT_BC1_RGBA_UNORM_BLOCK: retain DXT1 punch-through alpha.
+            dfd = struct.pack('<IIHH4B3I', 44, 0, 2, 40, 128, 1, 1, 0, 0x303, 8, 0)
+            dfd += struct.pack('<HBBIII', 0, 63, 1, 0, 0, 0xffffffff)
+            return pack_ktx2(w, h, faces, chain, 133, dfd, 8)
         return rgba_ktx2(w, h, faces, chain)
 
     def bitmap(self, offset, save):
@@ -176,11 +186,16 @@ def rgba_ktx2(w, h, faces, chain):
     dfd = struct.pack('<IIHH4B3I', 92, 0, 2, 88, 1, 1, 1, 0, 0, 4, 0)
     for i, channel in enumerate((0, 1, 2, 15)):
         dfd += struct.pack('<HBBIII', i*8, 7, channel, 0, 0, 255)
+    return pack_ktx2(w, h, faces, chain, 37, dfd, 4)
+
+
+def pack_ktx2(w, h, faces, chain, vk_format, dfd, alignment):
     index_end = 80 + 24*len(chain)
     header = b'\xabKTX 20\xbb\r\n\x1a\n' + struct.pack(
-        '<13I2Q', 37, 1, w, h, 0, 0, faces, len(chain), 0, index_end, len(dfd), 0, 0, 0, 0)
+        '<13I2Q', vk_format, 1, w, h, 0, 0, faces, len(chain), 0, index_end, len(dfd), 0, 0, 0, 0)
     data = bytearray(header + bytes(24*len(chain)) + dfd)
     for i in reversed(range(len(chain))):
+        data.extend(bytes(-len(data) % alignment))
         length = len(chain[i])
         struct.pack_into('<3Q', data, 80+24*i, len(data), length, length)
         data.extend(chain[i])

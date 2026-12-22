@@ -152,7 +152,7 @@ def store(root, data, ext):
     return path
 
 
-def process(cache, root, *, ktx2=False):
+def process(cache, root, *, ktx2=False, bc1=False):
     rows = [{'type': kind, 'path': name} for kind, name, _ in cache.tags]
     decoder = visuals.Visuals(cache)
     textures = {}
@@ -180,6 +180,9 @@ def process(cache, root, *, ktx2=False):
                                 image['ktx2_error'] = str(exc)
                             else:
                                 image['ktx2'] = store(root, payload, '.ktx2').relative_to(root).as_posix()
+                                if bc1 and image['type'] == '2d' and image['format'] == 14:
+                                    blocks = decoder.ktx2(record, bc1=True)
+                                    image['bc1'] = store(root, blocks, '.ktx2').relative_to(root).as_posix()
                     textures[i] = row['images'] = images
                     row['file'] = images[0]['files'][0]
                     continue
@@ -251,7 +254,7 @@ def browse(root):
                 shutil.copyfileobj(src, target)
 
 
-def export(source, output, *, names=None, ktx2=False):
+def export(source, output, *, names=None, ktx2=False, bc1=False):
     source, output = source.resolve(strict=True), output.resolve()
     if output == source or source in output.parents:
         raise ValueError('output must be outside source')
@@ -273,13 +276,13 @@ def export(source, output, *, names=None, ktx2=False):
         digest = hashlib.sha256(packed).hexdigest()
         if digest != hashlib.sha256(path.read_bytes()).hexdigest():
             raise OSError(f'copy verification failed: {path.name}')
-        rows = process(Cache(packed), output, ktx2=ktx2)
+        rows = process(Cache(packed), output, ktx2=ktx2 or bc1, bc1=bc1)
         index = path.name + '.json'
         (output / index).write_text(json.dumps(rows, indent=2), encoding='utf-8')
         counts = Counter(row['type'] for row in rows if 'file' in row)
         summary[path.name] = {'sha256': digest, 'index': index, 'converted': counts,
                               'inventory': Counter(row['type'] for row in rows)}
-        if ktx2:
+        if ktx2 or bc1:
             images = [image for row in rows for image in row.get('images', [])]
             # Count logical chains, not deduplicated files. Only 2D DXT can
             # bypass the current reflection atlas transform without changes.
@@ -309,7 +312,8 @@ if __name__ == '__main__':
     parser.add_argument('--editable', action='store_true', help='also create named, editable copies')
     parser.add_argument('--names', nargs='+', help='map basenames without .map')
     parser.add_argument('--ktx2', action='store_true', help='also export authored 2D and cube mip chains')
+    parser.add_argument('--bc1', action='store_true', help='also retain 2D DXT1 blocks alongside RGBA KTX2')
     args = parser.parse_args()
-    export(args.maps, args.output, names=args.names, ktx2=args.ktx2)
+    export(args.maps, args.output, names=args.names, ktx2=args.ktx2, bc1=args.bc1)
     if args.editable:
         browse(args.output)
