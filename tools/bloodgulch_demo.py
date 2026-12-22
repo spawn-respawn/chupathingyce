@@ -36,7 +36,9 @@ if __name__ == '__main__':
     parser.add_argument('--capture', type=Path)
     args = parser.parse_args()
     try:
-        viewer = args.viewer or Path('build/chupa' if args.menu else 'build/room_demo/chupa-room')
+        if not args.menu and not args.viewer:
+            parser.error('provide a --world viewer with --viewer or use --menu')
+        viewer = args.viewer or Path('build/chupa')
         default = (os.environ.get('CHUPA_CONTENT', 'build/chupa-content') if args.menu else
                    os.environ.get('CHUPA_BLOODGULCH', 'build/bg-demo/standalone'))
         run(args.root or Path(default), viewer, args.capture, args.menu)

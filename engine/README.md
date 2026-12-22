@@ -1,7 +1,6 @@
 # Chupa engine
 
-Chupa is a standalone game engine in development. Halo and the room demo are
-consumers; reusable runtime facilities belong here, while game rules and content
+Chupa is a standalone game engine in development. Halo is a consumer; reusable runtime facilities belong here, while game rules and content
 formats stay with their games.
 
 Standalone engine modules do not include Halo headers or depend on game
@@ -46,7 +45,7 @@ lookup, and MCC's alternate block semantics stay with the callers.
   The optional `platform/glb.c` host importer uses cgltf and stb_image; the
   backends live in `platform/metal_renderer.m` and `platform/vulkan_renderer.c`.
   No platform adapter is
-  linked into the standalone archive. See the [viewer](../games/room_demo/README.md).
+  linked into the standalone archive.
 - `render/submission3.h`: portable scene validation and draw selection. Upload
   vertices, optional 32-bit indices, skin influences and textures once per backend.
   Primitive ranges address indices when present, vertices otherwise. Start each
@@ -122,12 +121,12 @@ same sources for each target rather than linking this host archive. The
 shared LP64 build compiles them directly as C11, without the Halo
 prefix or MSVC semantics headers. Use explicit widths for shared
 storage and wrapping clocks, including the voice jitter buffer.
+On native macOS arm64, add `--with-blood` to enable experimental Blood input
+(macOS 15 minimum). The standalone archive includes the Blood implementation.
 Run `python3 configure.py` without `--engine-only` to restore the Halo targets.
 
 The byte queue uses caller-owned storage; the fixed-step clock bounds
-catch-up after a stall. The [room demo](../games/room_demo/README.md) uses the
-clock, room geometry, and swept collision through the optional SDL3 host
-adapter in `platform/`. SDL is not a dependency of the engine archive.
+catch-up after a stall. SDL is not a dependency of the engine archive.
 
 ## Reusable AI and navigation primitives
 

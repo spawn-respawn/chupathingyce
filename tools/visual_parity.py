@@ -155,9 +155,11 @@ if __name__ == '__main__':
     p.add_argument('--levels',type=Path,default=Path('build/halo-assets/world-09/levels'))
     p.add_argument('--budgets',type=Path,help='JSON object mapping each camera key to its maximum RGB MAE')
     p.add_argument('--max-mae',type=float,help='fail comparison if any RGB MAE exceeds this value (0–255)')
-    p.add_argument('--viewer',type=Path,default=Path('build/room_demo/chupa-room'))
+    p.add_argument('--viewer',type=Path,default=os.getenv('CHUPA_GLB_VIEWER'))
     p.add_argument('--names',nargs='+',default=['bloodgulch','damnation','chillout'])
     args = p.parse_args()
+    if args.reference and not args.viewer:
+        p.error("comparison requires --viewer or CHUPA_GLB_VIEWER")
     if len(set(args.names)) != len(args.names):
         p.error('duplicate map')
     if (args.max_mae is not None or args.budgets) and not args.reference:

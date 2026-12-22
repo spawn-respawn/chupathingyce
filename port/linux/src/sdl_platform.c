@@ -11,6 +11,9 @@ and the debug keyboard that the game's console reads.
 
 #include "platform.h"
 #include "sdl_platform.h"
+#ifdef CHUPA_BLOOD_INPUT
+#include "../../../engine/input/blood_abi.h"
+#endif
 #include "gl.h"
 /* (bgfx's switch, and the older drivers' path: XGPU_GL_LEGACY_AT_RUN_TIME) */
 #include "xgpu.h"
@@ -3878,8 +3881,13 @@ void platform_pump_events(void)
 				mouse_needs_warp = TRUE;
 			}
 #endif
+#ifdef CHUPA_BLOOD_INPUT
+			input_state.mouse_dx += chupa_blood_input_mouse_delta(event.motion.xrel);
+			input_state.mouse_dy += chupa_blood_input_mouse_delta(event.motion.yrel);
+#else
 			input_state.mouse_dx += event.motion.xrel;
 			input_state.mouse_dy += event.motion.yrel;
+#endif
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		case SDL_EVENT_MOUSE_BUTTON_UP:
