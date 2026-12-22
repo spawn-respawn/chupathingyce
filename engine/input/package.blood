@@ -1,0 +1,10 @@
+Package {
+    name: "chupa_input_blood"
+    version: "0.1.0"
+    entry: "chupa.input"
+    ffi: Ffi { symbols: [
+        "chupa_blood_stick_dead_zone",
+        "chupa_blood_input_key_axis",
+        "chupa_blood_input_mouse_delta",
+    ] }
+}

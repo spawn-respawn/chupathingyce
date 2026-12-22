@@ -45,12 +45,13 @@ class VisualTests(unittest.TestCase):
             parity.check_budgets(results, {})
 
     @unittest.skipUnless(os.getenv('CHUPA_REFERENCE'), 'requires local reference captures')
+    @unittest.skipUnless(os.getenv('CHUPA_GLB_VIEWER'), 'requires external GLB viewer')
     def test_views(self):
         with tempfile.TemporaryDirectory() as root:
             budget = 'visual_budgets_vulkan.json' if sys.platform == 'linux' else 'visual_budgets.json'
             parity.compare(SimpleNamespace(reference=Path(os.environ['CHUPA_REFERENCE']),
                 levels=Path('build/halo-assets/world-09/levels'), output=Path(root),
-                names=['bloodgulch', 'chillout', 'damnation'], viewer=Path('build/room_demo/chupa-room'),
+                names=['bloodgulch', 'chillout', 'damnation'], viewer=Path(os.environ['CHUPA_GLB_VIEWER']),
                 budgets=Path('tools')/budget, max_mae=None))
 
     @unittest.skipUnless(os.getenv('CHUPA_TEST_LIVE') == '1', 'requires --chupa-live game and local assets')

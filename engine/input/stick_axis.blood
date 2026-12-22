@@ -1,0 +1,51 @@
+namespace chupa.input
+
+// Zero the center, then rescale the rest to the full signed 16-bit range.
+// Negative dead zones are treated as zero.
+@export("chupa_blood_stick_dead_zone")
+pub fn dead_zone(value: i64, dead_range: i64) -> i64 {
+    let dead = if dead_range < 0 { 0 } else { dead_range }
+    if value > dead {
+        (value - dead) * 32767 / (32767 - dead)
+    } else if value < -dead {
+        (value + dead) * -32768 / (-32768 + dead)
+    } else {
+        0
+    }
+}
+
+@export("chupa_blood_input_key_axis")
+pub fn key_axis(positive: i64, negative: i64) -> i64 {
+    if positive == negative { 0 } else if positive != 0 { 1 } else { -1 }
+}
+
+// Preserve SDL's floating-point delta exactly; sensitivity policy belongs to
+// a later, deliberately migrated input layer.
+@export("chupa_blood_input_mouse_delta")
+pub fn mouse_delta(delta: f32) -> f32 {
+    delta
+}
+
+test "mouse delta preserves fractional and large movement" {
+    assert mouse_delta(2.75) == 2.75
+    assert mouse_delta(0.9) == 0.9
+    assert mouse_delta(-0.75) == -0.75
+    assert mouse_delta(-3.5) == -3.5
+    assert mouse_delta(1000.0) == 1000.0
+    assert mouse_delta(-1000.0) == -1000.0
+}
+
+test "keyboard axis cancels opposing keys" {
+    assert key_axis(0, 0) == 0
+    assert key_axis(1, 0) == 1
+    assert key_axis(0, 1) == -1
+    assert key_axis(1, 1) == 0
+}
+
+test "stick dead zone centers and rescales both sides" {
+    assert dead_zone(0, 1000) == 0
+    assert dead_zone(1000, 1000) == 0
+    assert dead_zone(32767, 1000) == 32767
+    assert dead_zone(-32768, 1000) == -32768
+    assert dead_zone(1000, -5) > 0
+}

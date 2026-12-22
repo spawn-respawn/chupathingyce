@@ -9,6 +9,7 @@
 import argparse
 import io
 import os
+import platform
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -53,9 +54,7 @@ if console_only and not console_ports:
 parser = argparse.ArgumentParser()
 parser.add_argument("--engine-only", action="store_true", help="skip Halo and build the standalone engine")
 parser.add_argument("--chupa-live", action="store_true", help="enable Chupa live view in the macOS OpenGL game")
-parser.add_argument("--room-vulkan", action="store_true", help="build Linux room-demo with SDL GPU Vulkan and glslangValidator")
-parser.add_argument("--room-sdl-prefix", type=Path, metavar="DIR",
-                    help="enable the room-demo target with a native SDL3 installation (macOS/Linux)")
+parser.add_argument("--with-blood", action="store_true", help="link the experimental Blood input backend (macOS arm64)")
 parser.add_argument(
     "--linux-cc",
     metavar="BINARY",
@@ -222,15 +221,10 @@ if args.ark and args.halo2:
     parser.error("--ark and --halo2 are two builds of Project Ark's mode: pick one")
 if args.room_vulkan and (not args.room_sdl_prefix or sys.platform != "linux"):
     parser.error("--room-vulkan requires Linux and --room-sdl-prefix")
+if args.with_blood and (sys.platform != "darwin" or platform.machine() != "arm64" or args.portable):
+    parser.error("--with-blood currently requires native macOS arm64 (not --portable)")
 if args.chupa_live and (args.engine_only or sys.platform != "darwin" or args.macos_metal):
     parser.error("--chupa-live requires the macOS game build with --no-macos-metal")
-if args.room_sdl_prefix:
-    if console_only or sys.platform not in ("darwin", "linux"):
-        parser.error("--room-sdl-prefix requires a native macOS or Linux checkout")
-    args.room_sdl_prefix = args.room_sdl_prefix.resolve()
-    if not (args.room_sdl_prefix / "include/SDL3/SDL.h").is_file():
-        parser.error("--room-sdl-prefix must contain include/SDL3/SDL.h")
-
 # (a release's build updates itself, so it must check the updates'
 # signatures: never one whose update keys are all zero)
 if not args.engine_only and release_build() and not header_keys():
@@ -291,7 +285,7 @@ n.variable("python", f'"{sys.executable}"')
 n.newline()
 
 if not console_only:
-    generate_engine_build(n, sln.build_dir, sln.compiler_launcher, args.room_sdl_prefix, args.room_vulkan)
+    generate_engine_build(n, sln.build_dir, sln.compiler_launcher, with_blood=args.with_blood)
 if not console_only and not args.engine_only:
     # (the Linux targets are Linux's: the other Unix hosts' are their own,
     # `ninja freebsd64`: tools/unix64_build.py)

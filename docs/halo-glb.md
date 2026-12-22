@@ -109,7 +109,7 @@ Only imported levels are playable. The original multiplayer screens and lobby re
 
 ### Portable Blood Gulch demo
 
-On a Metal or Vulkan room-demo build, use your Xbox v5 visual library to prepare a fresh converted directory once:
+Use your Xbox v5 visual library to prepare a fresh converted directory once:
 
 ```sh
 .venv/bin/python tools/halo_levels.py build/halo-assets/new build/bg-demo/standalone --names bloodgulch --encounter
@@ -119,9 +119,7 @@ python3 tools/world_catalog.py build/bg-demo/standalone
 The encounter uses `catalog.json`, `bloodgulch-00.glb`, `bloodgulch-00-00.cbsp`, `bloodgulch-00.spawn` and `objects.json`. Use a fresh output directory for `--encounter`, which includes collision and embeds the pickup, first-person model and target in the GLB. A `--collision` export alone still runs the older walk-only demo. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
 
 ```sh
-ninja bloodgulch_demo                     # native smoke + build/bg-demo/spawn.bmp
-python3 tools/bloodgulch_demo.py           # interactive; or run the next command directly
-build/room_demo/chupa-room --world build/bg-demo/standalone world/bloodgulch.map
+python3 tools/bloodgulch_demo.py --viewer /path/to/world-viewer  # optional external --world host
 SANITIZE=1 python3 tools/test_bsp_motion.py # compile and test just the physics, no Ninja
 ninja native_world                         # headless probe alone (macOS/Linux)
 build/native_world/chupa-world build/bg-demo/standalone world/bloodgulch.map 96 -150 3
@@ -151,8 +149,6 @@ This separate offline export writes `objects.json` plus deduplicated node-local 
 
 ```sh
 .venv/bin/python tools/halo_levels.py build/halo-assets/new build/halo-assets/levels
-ninja room_demo
-build/room_demo/chupa-room --glb build/halo-assets/levels/bloodgulch-00.glb
 ```
 
 Add `--collision` to write one `.cbsp` per collision BSP, independently of render triangle count, and `.spawn` files for sections with player starts. Each 28-byte little-endian `<4f6h` record holds source XYZ, facing in radians, team, BSP and four mode selectors; the index also contains named fields. Each section's `index.json` entry gains a `collision` list with filenames, SHA-256 digests and ordered shader type/path pairs (or null).
@@ -180,14 +176,14 @@ Optional named GLB buffer views store little-endian float32 records: `CHUPA_plan
 
 Metal adds up to 16 nearby point lights and a single directional light to baked lighting. The first matching sky light supplies direction and color; a fallback light is used otherwise. Directional lighting skips surfaces with baked lighting to avoid counting the sun twice. A 2048² depth pass shadows the directional contribution from opaque and masked rigid casters, not skinned geometry or point lights. Weather and attached effects use procedural billboards, not the complete event and particle state machines. Marker placement uses bind transforms where available, falling back to object origins.
 
-Run `CHUPA_TEST_METAL=1 pytest -q tools/test_glb_scene.py` after building the viewer to check synthetic pixels including point lighting, shadow occlusion, a combiner stage and zone fog. These checks do not compare against game captures.
+Run `CHUPA_TEST_METAL=1 pytest -q tools/test_glb_scene.py` with `CHUPA_GLB_VIEWER` set to an external `--glb-smoke` executable to check synthetic pixels including point lighting, shadow occlusion, a combiner stage and zone fog. These checks do not compare against game captures.
 
 ## macOS OpenGL visual comparisons
 
 Use the normal macOS port built with `python3 configure.py --no-macos-metal` and `ninja macos` (a separate checkout keeps other build settings intact). The reference must log an OpenGL 4.x context. Setting `HALO_RENDERER=gl` alone cannot switch a native Metal build. Apple's OpenGL version string may itself contain the word Metal.
 
 ```sh
-ninja room_demo
+export CHUPA_GLB_VIEWER=/path/to/external-glb-smoke-viewer
 .venv/bin/python tools/visual_parity.py build/halo-assets/gl-new --binary build/macos/chupathingy
 .venv/bin/python tools/visual_parity.py build/halo-assets/check-new \
   --reference build/halo-assets/gl-new --levels build/halo-assets/world-09/levels \

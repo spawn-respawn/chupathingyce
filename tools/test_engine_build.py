@@ -43,26 +43,3 @@ def test_engine_build_without_halo(tmp_path):
                         "build/engine/libchupa_engine.a", *math_lib, "-o", str(executable)], cwd=tmp_path,
                        check=True, timeout=60)
         subprocess.run([str(executable)], cwd=tmp_path, check=True, timeout=30)
-
-    # Opt in when native SDL is available. Still no Halo files in this checkout.
-    prefix = os.environ.get("CHUPA_TEST_SDL_PREFIX")
-    if prefix:
-        shutil.copytree(ROOT / "games/room_demo", tmp_path / "games/room_demo")
-        vulkan = sys.platform == "linux" and os.environ.get("CHUPA_TEST_VULKAN") == "1"
-        if sys.platform == "darwin" or vulkan:
-            stb = Path("port/third_party/stb/stb_image.h")
-            (tmp_path / stb.parent).mkdir(parents=True)
-            shutil.copy2(ROOT / stb, tmp_path / stb)
-        subprocess.run([sys.executable, "configure.py", "--engine-only", "--room-sdl-prefix", prefix,
-                        *(["--room-vulkan"] if vulkan else [])],
-                       cwd=tmp_path, check=True, timeout=60, env={**os.environ, "CC": f'"{cc}"', "AR": f'"{ar}"'})
-        subprocess.run([ninja, "room-demo"], cwd=tmp_path, check=True, timeout=60)
-        command = ["build/room_demo/chupa-room", "--smoke"]
-        env = {**os.environ, "SDL_VIDEODRIVER": "dummy"}
-        subprocess.run(command, cwd=tmp_path, check=True, timeout=30, env=env)
-        if vulkan or (sys.platform == "darwin" and os.environ.get("CHUPA_TEST_METAL") == "1"):
-            for mode in ("--gpu-smoke", "--animation-smoke"):
-                subprocess.run([command[0], mode], cwd=tmp_path, check=True, timeout=30)
-        (tmp_path / "games/room_demo/assets/room.txt").write_text("300 70 invalid")
-        rejected = subprocess.run(command, cwd=tmp_path, check=False, timeout=30, env=env, capture_output=True, text=True)
-        assert rejected.returncode == 1 and "cannot load room geometry" in rejected.stderr

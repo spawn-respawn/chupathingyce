@@ -51,8 +51,10 @@ from .version import version
 PORT_DIR = Path("port/macos")
 PORT_CONFIG = PORT_DIR / "port.json"
 METAL_DIR = PORT_DIR / "metal"
-# the oldest macOS the build runs on
+# the normal game stays compatible with Ventura and Sonoma. Blood's current
+# staticlib target requires a newer deployment target, only for opted-in builds.
 MACOS_MINIMUM = "13.0"
+MACOS_BLOOD_MINIMUM = "15.0"
 # SDL3 and the other libraries, from Homebrew
 HOMEBREW = Path("/opt/homebrew")
 # an application for other Macs (configure.py --portable) is built with an
@@ -293,7 +295,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
 
     def emit(arch: str, arch_obj_dir: Path, arch_output: Path) -> None:
         """the game for one architecture: its objects and its executable"""
-        target = f"--target={arch}-apple-macos{MACOS_MINIMUM}"
+        blood_enabled = getattr(getattr(sln, "args", None), "with_blood", False)
+        minimum = MACOS_BLOOD_MINIMUM if blood_enabled else MACOS_MINIMUM
+        target = f"--target={arch}-apple-macos{minimum}"
         excluded = set(lp64_excluded()) | set(config.get("exclude_sources", []))
         if metal:
             excluded.update({"port/linux/src/gl_functions.c", "port/linux/src/plasma_occlusion_gl.c"})
@@ -315,7 +319,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             jolt=getattr(sln, "with_ragdolls", True),
             # (Halo 2 mode's units: configure.py --halo2)
             halo2=getattr(sln, "halo2", False),
-            target_flags=[target],
+            target_flags=[target, *(["-DCHUPA_BLOOD_INPUT=1"] if blood_enabled else [])],
             game_flags=[*MACOS_GAME_FLAGS, *(["-DCHUPA_LIVE"] if live else [])],
             posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",
@@ -370,13 +374,15 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
             bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
         link_inputs = [*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries]
+        blood_link_inputs = [sln.build_dir / "engine/libchupa_blood_input.a"] if blood_enabled else []
         link_flags: dict[str, NinjaPathOrPaths | None] = {
             "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
             "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []),
                               f"-L{HOMEBREW / 'lib'}", *(f"-l{lib}" for lib in libraries),
                               *(f"-framework {fw}" for fw in frameworks)]),
         }
-        n.build(outputs=arch_output, rule=f"{name}_link", inputs=objects, implicit=link_inputs, variables=link_flags)
+        n.build(outputs=arch_output, rule=f"{name}_link", inputs=[*objects, *blood_link_inputs], implicit=link_inputs,
+                variables=link_flags)
 
         # Reuse the real game, compiling just its storage boundary and entry point twice.
         variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
@@ -419,7 +425,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                     variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
             converted.append(obj)
         dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
-        n.build(outputs=dest, rule=f"{name}_link", inputs=converted,
+        n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, *blood_link_inputs],
                 implicit=link_inputs, variables=link_flags)
 
     if len(architectures) == 1:

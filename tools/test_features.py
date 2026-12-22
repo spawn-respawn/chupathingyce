@@ -96,7 +96,6 @@ def test_source_ownership():
     assert Path("games/halo/tags/validation/tag_validate.c") in native
     assert Path("engine/memory/byte_queue.c") in shared & engine
     assert Path("engine/platform/sdl_host.c") not in shared | engine
-    assert Path("games/room_demo/main.c") not in shared | engine
 
 
 def test_halo_host_ownership():

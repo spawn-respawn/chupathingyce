@@ -244,8 +244,10 @@ def test_glb_gpu(tmp_path):
         raise SkipTest('needs CHUPA_TEST_METAL=1 or CHUPA_TEST_VULKAN=1 and a display')
     path = tmp_path / 'scene.glb'
     fixture(path)
-    subprocess.run(['ninja', 'room_demo'], cwd=ROOT, check=True, timeout=60)
-    result = subprocess.run([ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path], cwd=tmp_path,
+    if not os.environ.get('CHUPA_GLB_VIEWER'):
+        raise SkipTest('set CHUPA_GLB_VIEWER to a --glb-smoke executable')
+    viewer = Path(os.environ['CHUPA_GLB_VIEWER']).resolve(strict=True)
+    result = subprocess.run([viewer, '--glb-smoke', path], cwd=tmp_path,
                             check=True, capture_output=True, text=True, timeout=30)
     assert '3 draws, 6 triangles' in result.stdout
     rgb = list(map(int, result.stdout.split('center RGB ')[1].split()))
@@ -257,7 +259,7 @@ def test_glb_gpu(tmp_path):
     for mode in ('lightmap', 'incident', 'mask', 'blend', 'emission', 'fog', 'reflection', 'curve', 'layer',
                  'combiner', 'detail', 'point', 'sun', 'shadow', 'zone', 'volume'):
         fixture(path, mode)
-        result = subprocess.run([ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path], cwd=tmp_path,
+        result = subprocess.run([viewer, '--glb-smoke', path], cwd=tmp_path,
                                 check=True, capture_output=True, text=True, timeout=30)
         samples[mode] = list(map(int, result.stdout.split('center RGB ')[1].splitlines()[0].split()))
     assert all(abs(a-b) <= 2 for a,b in zip(samples['lightmap'], [188,61,9], strict=True))
@@ -276,7 +278,7 @@ def test_glb_gpu(tmp_path):
     assert samples['sun'][0] > samples['shadow'][0] >= rgb[0]-2
 
     fixture(path, animated=True)
-    command = [ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path, '--clip']
+    command = [viewer, '--glb-smoke', path, '--clip']
     for clip in (0, 1):
         result = subprocess.run([*command, str(clip)], cwd=tmp_path, check=True, capture_output=True,
                                 text=True, timeout=30)
