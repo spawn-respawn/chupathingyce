@@ -69,12 +69,28 @@ def generate_world_build(n, build_dir, archive):
     for source in ('tools/native_world/main.c', 'engine/platform/world_catalog.c',
                    'port/linux/game/content_sha256.c'):
         obj = output / Path(source).with_suffix('.o').name
-        n.build(outputs=obj, rule='engine_cc', inputs=source, variables={'host_flags': flags})
+        n.build(outputs=obj, rule='engine_cc', inputs=source, variables={'host_flags': flags + ' -DCHUPA_NATIVE_ONLY'})
         objects.append(obj)
     executable = output / 'chupa-world'
     n.rule(name='world_link', command='$engine_cc -o $out $in -lm', description='WORLD LINK $out')
     n.build(outputs=executable, rule='world_link', inputs=[*objects, archive])
     n.build(outputs='native_world', rule='phony', inputs=executable)
+
+    # Strict host entry point: no LP64 game units, shell, tags, SDL or renderer.
+    # Share only the portable catalog and SHA objects with the query probe.
+    native = [output / 'world_catalog.o', output / 'content_sha256.o']
+    for source in ('games/halo_chupa/native_main.c', 'games/halo_chupa/media_catalog.c',
+                   'games/halo_chupa/modern_media.c', 'games/room_demo/encounter.c',
+                   'engine/platform/glb.c', 'engine/platform/glb_motion.c'):
+        obj = output / Path(source).with_suffix('.o').name
+        includes = '-Iport/third_party/stb' if source.endswith('/glb.c') else ''
+        n.build(outputs=obj, rule='engine_cc', inputs=source, variables={'host_flags': includes})
+        native.append(obj)
+    native.extend(build_dir / 'engine/obj' / name for name in (
+        'assets/asset_source.o', 'assets/media.o', 'physics/bsp_query.o',
+        'animation/pose.o', 'animation/quaternion_blend.o'))
+    n.build(outputs=build_dir / 'chupa-native', rule='world_link', inputs=native)
+    n.build(outputs='chupa-native', rule='phony', inputs=build_dir / 'chupa-native')
 
 
 def embed_metal(n, output, rule):

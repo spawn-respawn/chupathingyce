@@ -378,6 +378,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
                     "game_engine.c", "equipment.c", "device_machines.c", "devices.c", "data.c", "game_time.c",
                     "game_state.c", "light_volumes.c", "lightning.c", "widgets.c",
+                    "players.c", "player_control.c", "game_allegiance.c", "ai.c", "props.c", "encounters.c", "ai_communication.c", "recorded_animations.c",
                     "objects.c", "network_objects.c", "lua_twiddlings_objects.c", "actors.c",
                     "hs_runtime.c", "effects.c", "particles.c", "contrails.c", "particle_systems.c", "decals.c", "flags.c", "antenna.c", "glow.c", "object_lists.c"}
         converted = [live_variants.get(obj, obj) for obj in objects]
@@ -396,7 +397,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             converted[converted.index(original)] = obj
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
-        for module in ("shell", "bitmap_catalog", "sample_catalog", "model_catalog", "object_catalog", "bsp_catalog",
+        for module in ("shell", "media_catalog", "bitmap_catalog", "sample_catalog", "model_catalog", "object_catalog", "bsp_catalog",
                        "simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames"):
             obj = arch_obj_dir / f"chupa/{module}.o"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=f"games/halo_chupa/{module}.c",

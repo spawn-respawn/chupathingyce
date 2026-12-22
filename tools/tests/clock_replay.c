@@ -11,6 +11,14 @@
 #include <stdio.h>
 #include <string.h>
 
+/* This macOS probe retains poisoned copies of the relocated arrays. Don't
+ * charge that second set to the shipping arena. */
+__attribute__((constructor)) static void reserve_relocation_space(void)
+{
+    static unsigned char storage[18 * 1024 * 1024];
+    halo_map_arena = (struct chupa_arena){storage, sizeof(storage), 0};
+}
+
 extern void determinism_check_tick_end(void);
 extern unsigned char determinism_check_replaying(void);
 extern int32_t determinism_check_ticks_done(void);
@@ -305,7 +313,11 @@ static void relocate_array(enum halo_map_id id, struct data_array **provider)
     struct halo_map_array *binding = &halo_map_arrays[id];
     size_t size = HALO_DATUM_HEADER + (size_t)binding->stride * binding->count;
     unsigned char *fresh = chupa_arena_allocate(&halo_map_arena, size, 8);
-    if (!fresh || *provider != binding->live) exit(184);
+    if (!fresh || *provider != binding->live) {
+        fprintf(stderr, "relocation failed: id=%u used=%zu request=%zu\n",
+                (unsigned)id, halo_map_arena.used, size);
+        exit(184);
+    }
     memcpy(fresh, binding->live, HALO_DATUM_HEADER);
     memset(fresh+HALO_DATUM_COUNTS, 0, 8);
     memset(fresh+HALO_DATUM_HEADER, 0, size-HALO_DATUM_HEADER);
@@ -685,9 +697,37 @@ void clock_replay_tick(void)
         if (old == -1 || other == -1 || !halo_map_owns(datum_get(actors, other))) exit(121);
         datum_delete(actors, old);
         probe_glow();
+        /* New providers must actually own live rows, not just register slots.
+         * Disturb the allocator and plain state independently of the file. */
+        extern struct data_array *player_data, *team_data;
+        extern struct players_globals *players_globals;
+        extern struct squad_datum *squad_array;
+        extern struct platoon_datum *platoon_array;
+        extern struct ai_globals *ai_globals;
+        extern struct dialogue_event_status *global_dialogue_events, *global_reply_events;
+        void *globals[] = {players_globals, squad_array, platoon_array, ai_globals,
+                           global_dialogue_events, global_reply_events};
+        unsigned char saved_values[sizeof(globals) / sizeof(globals[0])];
+        for (unsigned i = 0; i < sizeof(saved_values); ++i) {
+            if (!halo_map_owns(globals[i])) exit(201);
+            unsigned char *value = globals[i];
+            saved_values[i] = *value;
+            *value ^= 1;
+        }
+        if (player_data != halo_map_arrays[HALO_PLAYERS].live ||
+            team_data != halo_map_arrays[HALO_TEAMS].live) exit(202);
+        int32_t next_team = datum_new(team_data);
+        if (next_team == -1 || !halo_map_owns(datum_get(team_data, next_team))) exit(203);
+        relocate_array(HALO_PLAYERS, &player_data);
+        relocate_array(HALO_TEAMS, &team_data);
         relocate_objects();
         if (!game_state_read_from_file()) exit(93);
         if (object_digest() != digest || map_digest() != map_crc) exit(117);
+        for (unsigned i = 0; i < sizeof(saved_values); ++i)
+            if (*(unsigned char *)globals[i] != saved_values[i]) exit(204);
+        if (datum_new(team_data) != next_team) exit(205);
+        /* Restore allocator counters too before continuing replay. */
+        if (!game_state_read_from_file() || map_digest() != map_crc) exit(206);
         /* Continue the actual replay from HOB1, not the file's payload. */
         relocate_objects();
         if (!halo_objects_restore(wire, size_wire) || object_digest() != digest) exit(141);

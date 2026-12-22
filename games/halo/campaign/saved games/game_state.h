@@ -12,6 +12,7 @@ header included in hcex build.
 #ifdef CHUPA_SHELL
 #include "map_arrays.h"
 #else
+#define game_state_owned_malloc(id, name, type, bytes) game_state_malloc(name, type, bytes)
 #define game_state_owned_data_new(id, name, count, stride) game_state_data_new(name, count, stride)
 #endif
 

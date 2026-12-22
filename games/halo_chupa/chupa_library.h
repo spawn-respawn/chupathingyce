@@ -12,7 +12,8 @@ int chupa_level_read(int offset, int size, void *data);
 void chupa_level_close(void);
 
 /* Level-local keys, not Xbox datum handles. Offsets are relative to pixels.
- * Type, format and flags retain their v5 numeric meanings. */
+ * Legacy entries retain their v5 numbers; native RGBA8 uses distinct IDs. */
+enum { CHUPA_RGBA8_LINEAR = 0x8000, CHUPA_RGBA8_SRGB };
 struct chupa_bitmap {
     uint32_t tag, image, offset, bytes;
     uint16_t width, height, depth, type, format, flags, mipmaps;

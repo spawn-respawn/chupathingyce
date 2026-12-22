@@ -607,16 +607,20 @@ short const global_post_combat_translation_table[NUMBER_OF_POST_COMBAT_BEHAVIOR_
 void encounters_initialize(
 	void)
 {
-	encounter_data = game_state_data_new("encounter", MAXIMUM_ENCOUNTERS, sizeof(struct encounter_datum));
+	encounter_data = game_state_owned_data_new(HALO_ENCOUNTERS,
+		"encounter", MAXIMUM_ENCOUNTERS, sizeof(struct encounter_datum));
 	match_assert("c:\\halo\\SOURCE\\ai\\encounters.c", 110, encounter_data);
 
-	squad_array = (struct squad_datum *)game_state_malloc("squad", "squad", MAXIMUM_SQUADS_PER_MAP * sizeof(struct squad_datum));
+	squad_array = game_state_owned_malloc(HALO_PLAIN_SQUADS,
+		"squad", "squad", MAXIMUM_SQUADS_PER_MAP * sizeof(struct squad_datum));
 	match_assert("c:\\halo\\SOURCE\\ai\\encounters.c", 113, squad_array);
 
-	platoon_array = (struct platoon_datum *)game_state_malloc("platoon", "platoon", MAXIMUM_PLATOONS_PER_MAP * sizeof(struct platoon_datum));
+	platoon_array = game_state_owned_malloc(HALO_PLAIN_PLATOONS,
+		"platoon", "platoon", MAXIMUM_PLATOONS_PER_MAP * sizeof(struct platoon_datum));
 	match_assert("c:\\halo\\SOURCE\\ai\\encounters.c", 116, platoon_array);
 
-	pursuit_data = game_state_data_new("ai pursuit", MAXIMUM_EXAMINED_PURSUIT_POSITIONS_PER_MAP, sizeof(struct pursuit_datum));
+	pursuit_data = game_state_owned_data_new(HALO_PURSUITS,
+		"ai pursuit", MAXIMUM_EXAMINED_PURSUIT_POSITIONS_PER_MAP, sizeof(struct pursuit_datum));
 	match_assert("c:\\halo\\SOURCE\\ai\\encounters.c", 119, pursuit_data);
 
 	return;

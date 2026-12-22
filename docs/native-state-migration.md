@@ -51,9 +51,11 @@ The converted shell releases its unclaimed UI preload when `init.txt` starts a c
 
 ### Xbox window removal ledger
 
-**Coverage is not a percentage of ABI removal.** All 19 native map arrays participate in CST1. The 25-region total also includes the clock, four standalone pools and HOB1.
+**26 native arrays; 19 in CST1.** The 25-region checkpoint also includes the clock, four standalone pools and HOB1. The additional authoritative arrays (players, teams, props, encounters, pursuits, conversations and recorded animations) and eight plain allocations (player globals, control, allegiance, AI globals, squads, platoons and dialogue/reply scheduling) use the arena and same-build file projection only. Blood Gulch uses 8,308,992 arena bytes. The campaign relocation probe reserves extra test-only space for poisoned copies.
 
-Outside that set, ten other direct datum allocations need classification or migration: players, teams, props, encounters, pursuits, conversations, recorded animations, lights, looping sounds and cached render states. Derived caches may be rebuilt rather than saved. This inventory excludes plain allocations such as squads, platoons and AI globals, and is not a count of all remaining address dependencies.
+Treat cached render states as derived, network queues as transient and rumble as cosmetic. Leave lights and looping sounds on their existing providers pending a review of gameplay handles and timing; do not checkpoint renderer caches by default.
+
+`ninja chupa-native` builds a headless C11 probe without the Xbox window. Run `build/chupa-native build/bg-demo/standalone world/bloodgulch.map` for GLB, encounter JSON, spawn and collision admission, or `--ktx2 FILE` / `--wave FILE` for standalone RGBA8 mip chains and PCM16 audio. It does not run the converted gameplay shell or bind those standalone media to the scene.
 
 | Dependency | Remaining work |
 | --- | --- |

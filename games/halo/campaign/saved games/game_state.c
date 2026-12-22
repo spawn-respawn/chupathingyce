@@ -533,14 +533,14 @@ static int map_bind(struct chupa_region *region, struct map_region *r, enum halo
 enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_THREADS,
 	REGION_ACTORS, REGION_SWARMS, REGION_COMPONENTS, REGION_EFFECTS, REGION_LOCATIONS,
 	REGION_PARTICLES, REGION_TRAILS, REGION_POINTS, REGION_EXTRA,
-	REGION_OBJECTS = REGION_EXTRA + HALO_MAP_COUNT - HALO_PARTICLE_SYSTEMS, REGION_COUNT };
+	REGION_OBJECTS = REGION_EXTRA + HALO_CST_ARRAY_COUNT - HALO_PARTICLE_SYSTEMS, REGION_COUNT };
 
 struct simulation_checkpoint
 {
 	struct chupa_state state;
 	struct chupa_region regions[REGION_COUNT];
 	struct map_region lists, refs, threads;
-	struct map_region extra[HALO_MAP_COUNT - HALO_PARTICLE_SYSTEMS];
+	struct map_region extra[HALO_CST_ARRAY_COUNT - HALO_PARTICLE_SYSTEMS];
 	struct map_region actors, swarms, components, effects, locations, particles, trails, points;
 	struct chupa_datum_pool globals;
 	struct halo_pool_region global_region;
@@ -603,7 +603,7 @@ static int checkpoint_maps_valid(const struct simulation_checkpoint *c, int stag
 	view[HALO_COMPONENTS] = staged ? c->components.candidate : c->components.live;
 	view[HALO_EFFECTS] = staged ? c->effects.candidate : c->effects.live;
 	view[HALO_LOCATIONS] = staged ? c->locations.candidate : c->locations.live;
-	for (unsigned id = HALO_PARTICLE_SYSTEMS; id < HALO_MAP_COUNT; ++id)
+	for (unsigned id = HALO_PARTICLE_SYSTEMS; id < HALO_CST_ARRAY_COUNT; ++id)
 	{
 		const struct map_region *r = &c->extra[id - HALO_PARTICLE_SYSTEMS];
 		view[id] = staged ? r->candidate : r->live;
@@ -772,8 +772,35 @@ static void map_array_copy(struct data_array *to, struct data_array const *from)
 	}
 }
 
+/* Plain allocations retain same-build image slots, not live mirrors. */
+static struct {
+	void *live, *image;
+	int32_t bytes;
+} plain[HALO_PLAIN_COUNT];
+
+void *game_state_owned_malloc(enum halo_plain_id id, const char *name, const char *type,
+	int32_t bytes)
+{
+	if ((unsigned)id >= HALO_PLAIN_COUNT || plain[id].live || bytes <= 0)
+		system_exit(-1);
+	void *image = game_state_malloc(name, type, bytes);
+	void *live = chupa_arena_allocate(&halo_map_arena, bytes, 8);
+	if (!live || !image)
+		system_exit(-1);
+	memcpy(live, image, bytes);
+	plain[id].live = live;
+	plain[id].image = image;
+	plain[id].bytes = bytes;
+	return live;
+}
+
 static boolean game_state_capture_native(void)
 {
+	for (int capture_span = 0; capture_span < HALO_PLAIN_COUNT; ++capture_span)
+	{
+		if (!plain[capture_span].live) return FALSE;
+		memcpy(plain[capture_span].image, plain[capture_span].live, plain[capture_span].bytes);
+	}
 	struct chupa_datum_pool captured[HALO_MAP_COUNT] = {0};
 	if (!simulation_pools_bind() || !chupa_clock_capture() || !halo_objects_capture_image()) return FALSE;
 	for (int id = 0; id < HALO_MAP_COUNT; ++id)
@@ -1461,6 +1488,9 @@ boolean game_state_image_accept(
 	struct chupa_datum_pool incoming_pools[HALO_MAP_COUNT] = {0};
 	int owned_count = 0;
 	boolean headers_registered = FALSE, blocks_registered = FALSE;
+	for (int validate_span = 0; validate_span < HALO_PLAIN_COUNT; ++validate_span)
+		if (!plain[validate_span].live || !game_state_image_contains(plain[validate_span].image, plain[validate_span].bytes))
+			return game_state_image_refuse("native state", "invalid gameplay span");
 	if (!image || !slot || !game_state_image_contains(slot, CHUPA_CLOCK_BYTES) || !simulation_pools_bind())
 		return game_state_image_refuse("native state", "has invalid slots");
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
@@ -1585,6 +1615,8 @@ boolean game_state_image_accept(
 		return FALSE;
 #ifdef CHUPA_SHELL
 	if (!chupa_state_publish(&native)) return FALSE;
+	for (int restore_span = 0; restore_span < HALO_PLAIN_COUNT; ++restore_span)
+		memcpy(plain[restore_span].live, plain[restore_span].image, plain[restore_span].bytes);
 	halo_objects_publish_image();
 	for (int id = 0; id < HALO_MAP_COUNT; ++id)
 		map_array_copy(halo_map_arrays[id].live, halo_map_arrays[id].image);
@@ -1852,6 +1884,7 @@ void game_state_initialize(
 {
 #ifdef CHUPA_SHELL
 	halo_map_arena.used = 0;
+	memset(plain, 0, sizeof(plain));
 	memset(halo_map_arrays, 0, sizeof(halo_map_arrays));
 	game_state_allocation_count = 0;
 #endif

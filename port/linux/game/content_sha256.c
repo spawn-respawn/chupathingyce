@@ -10,7 +10,9 @@ update_manifest.c; content_sha256.h's names).
 */
 
 #include "content_sha256.h"
+#ifndef CHUPA_NATIVE_ONLY
 #include "mcc_sha256.h"
+#endif
 #if !defined(HALO_CONSOLE) && !defined(HALO_XBOX_CONSOLE)
 #include <stdlib.h>
 #endif
@@ -382,6 +384,7 @@ void content_sha256(const void *data, size_t size, unsigned char digest[CONTENT_
 	content_sha256_end(&context, digest);
 }
 
+#ifndef CHUPA_NATIVE_ONLY
 /* mcc_sha256.h's add, which took an int: zero or less adds nothing */
 void mcc_sha256_add(struct content_sha256 *context, void const *data, int size)
 {
@@ -389,3 +392,4 @@ void mcc_sha256_add(struct content_sha256 *context, void const *data, int size)
 		return;
 	content_sha256_add(context, data, (size_t)size);
 }
+#endif

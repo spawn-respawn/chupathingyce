@@ -454,7 +454,8 @@ short unit_get_local_player_index(
 void player_control_initialize(
 	void)
 {
-	player_control_globals = game_state_malloc(
+	player_control_globals = game_state_owned_malloc(
+		HALO_PLAIN_CONTROL,
 		"player control globals",
 		NULL,
 		sizeof(*player_control_globals));

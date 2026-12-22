@@ -1560,7 +1560,7 @@ void ai_communication_initialize(
 
 	if (global_dialogue_events == NULL)
 	{
-		global_dialogue_events = (struct dialogue_event_status *)game_state_malloc(
+		global_dialogue_events = game_state_owned_malloc(HALO_PLAIN_DIALOGUE,
 			"ai communication dialogue",
 			NULL,
 			16 * global_dialogue_event_count);
@@ -1582,7 +1582,7 @@ void ai_communication_initialize(
 
 	if (global_reply_events == NULL)
 	{
-		global_reply_events = (struct dialogue_event_status *)game_state_malloc(
+		global_reply_events = game_state_owned_malloc(HALO_PLAIN_REPLIES,
 			"ai communication replies",
 			NULL,
 			16 * global_reply_event_count);
@@ -1619,7 +1619,7 @@ void ai_communication_initialize(
 		communication_table_index++;
 	}
 
-	conversation_data = game_state_data_new("ai conversation", 8, 100);
+	conversation_data = game_state_owned_data_new(HALO_CONVERSATIONS, "ai conversation", 8, 100);
 	match_assert(
 		"c:\\halo\\SOURCE\\ai\\ai_communication.c",
 		0x2A8,

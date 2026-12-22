@@ -501,7 +501,8 @@ struct tag_enum_definition ai_sound_volume_enum =
 void ai_initialize(
 	void)
 {
-	ai_globals = game_state_malloc("ai globals", NULL, sizeof(struct ai_globals));
+	ai_globals = game_state_owned_malloc(HALO_PLAIN_AI,
+		"ai globals", NULL, sizeof(struct ai_globals));
 	match_assert("c:\\halo\\SOURCE\\ai\\ai.c", 0x8C, ai_globals);
 
 	csmemset(ai_globals, 0, sizeof(struct ai_globals));

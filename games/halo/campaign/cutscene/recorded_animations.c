@@ -221,7 +221,7 @@ short debug_recording_newlines = 10;
 void recorded_animations_initialize(
 	void)
 {
-	animation_threads = game_state_data_new(
+	animation_threads = game_state_owned_data_new(HALO_RECORDINGS,
 		"recorded animations",
 		64,
 		sizeof(struct animation_thread));

@@ -819,7 +819,7 @@ static void network_test_shoot(
 		scenario_location_from_point(&damage.location, &damage.epicenter);
 		object_cause_damage(&damage, target->unit_index, NONE, NONE, NONE, NULL);
 		platform_log("network test: player %d shoots player %d%s",
-			(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (int32_t)(target - (struct player_datum *)xbox_pointer(player_data->data)),
+			(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (int32_t)(target - player_rows()),
 			in_sight ? "" : " through a wall");
 	}
 }
@@ -894,7 +894,7 @@ static void network_test_gather(
 		}
 		object_set_position(player->unit_index, &position, NULL, NULL);
 		platform_log("network test: the host brings player %d near the first",
-			(int32_t)(player - (struct player_datum *)xbox_pointer(player_data->data)));
+			(int32_t)(player - player_rows()));
 	}
 }
 
@@ -1039,7 +1039,7 @@ static void network_test_second_weapon(
 		{
 			platform_log("network test: the last player takes a second weapon (%x)", weapon->definition_index);
 			/* (and camouflage, as a powerup gives) */
-			player_handle_powerup(DATUM_INDEX_NEW(last - (struct player_datum *)xbox_pointer(player_data->data), last->identifier),
+			player_handle_powerup(DATUM_INDEX_NEW(last - player_rows(), last->identifier),
 				_player_powerup_active_camouflage, 10 * TICKS_PER_SECOND);
 			return;
 		}
@@ -1409,7 +1409,7 @@ static void network_test_melee(
 		if (!logged)
 			platform_log("network test: melee: player %d strikes player %d",
 				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(local_player_index),
-				(int32_t)(target - (struct player_datum *)xbox_pointer(player_data->data)));
+				(int32_t)(target - player_rows()));
 		logged = TRUE;
 		test_input_hold_melee(TRUE);
 	}

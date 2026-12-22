@@ -11,6 +11,7 @@ struct sample_catalog {
     uint32_t count;
 };
 
+int sample_catalog_wave(struct sample_catalog *out, uint32_t key, struct chupa_asset_source samples);
 int sample_catalog_open(struct sample_catalog *out, const unsigned char *tags, uint32_t bytes,
                         uint32_t bank_start, struct chupa_asset_source samples);
 void sample_catalog_close(struct sample_catalog *catalog);
