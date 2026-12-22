@@ -74,6 +74,19 @@ def fixture(root):
 
 
 class ExportTest(unittest.TestCase):
+    def test_ktx2_authored_mips(self):
+        record = bytearray(48)
+        struct.pack_into('<6H', record, 4, 2, 2, 1, 2, 11, 0)
+        struct.pack_into('<H', record, 20, 1)
+        struct.pack_into('<II', record, 24, 48, 120)
+        for face in range(6):
+            record.extend(bytes([0, 0, face, 255])*4 + bytes([0, 0, 10+face, 255]))
+        data = halo_visuals.Visuals(SimpleNamespace(data=bytes(record))).ktx2(0)
+        self.assertEqual(struct.unpack_from('<II', data, 36), (6, 2))
+        self.assertEqual(struct.unpack_from('<6Q', data, 80), (244, 96, 96, 220, 24, 24))
+        self.assertEqual(data[220:244:4], bytes(range(10, 16)))
+        self.assertEqual(data[244::16], bytes(range(6)))
+
     def test_visual_formats(self):
         def pixels(raw, fmt, width=1, height=1, depth=1, flags=0):
             data = halo_visuals.decode(raw, width, height, depth, fmt, flags)
