@@ -1,6 +1,6 @@
 /* Native ABI side of the original Halo shell. No DVD or map cache is mounted. */
-#include "banks.h"
-#include "v5_media.h"
+#include "../halo/assets/media/v5/banks.h"
+#include "../halo/assets/media/v5/v5_media.h"
 #include "bsp_catalog.h"
 #include "model_catalog.h"
 #include "object_catalog.h"

@@ -145,6 +145,19 @@ def vectors(bits):
     return xyz / lengths[:,None]
 
 
+def ktx2_sources(rows):
+    # A shared PNG need not imply identical authored lower levels.
+    sources = {}
+    for row in rows:
+        for image in row.get('images', []):
+            if 'ktx2' in image:
+                key = tuple(image['files'])
+                sources.setdefault(key, set()).add(image['ktx2'])
+    if not sources:
+        raise ValueError('rebuild library with halo_maps --ktx2')
+    return {key: next(iter(names)) for key, names in sources.items() if len(names) == 1}
+
+
 class Section:
     def __init__(self, cache, reference, rows, root):
         start, size, magic = struct.unpack_from('<III', cache.data, reference)
@@ -182,6 +195,10 @@ class Section:
     def texture(self, filename):
         if filename in self.textures:
             return self.textures[filename]
+        if self.out.ktx2 is not None:
+            slot = halo_preview.source_texture(self.root, self.out, (filename,))
+            self.textures[filename] = slot
+            return slot
         data = halo_preview.object_file(self.root, filename).read_bytes()
         source = self.out.add('images', {'mimeType': 'image/png', 'bufferView': self.out.view(data)})
         self.textures[filename] = self.out.add('textures', {'source': source})
@@ -278,7 +295,9 @@ class Section:
         indices = self.out.accessor(faces[:,[0,2,1]].ravel(), 'SCALAR', integer=True)
         return {'attributes': attrs, 'indices': indices, 'material': material}
 
-    def build(self, cache=None, scenario=None, live=False, encounter=None):
+    def build(self, cache=None, scenario=None, live=False, encounter=None, ktx2=False):
+        if ktx2:
+            self.out.ktx2 = ktx2_sources(self.rows)
         p = self.pointer(0, 648)
         surfaces = self.records(p+248, 6)
         halo_preview.extension(self.out,'CHUPA_display_space')
@@ -305,6 +324,10 @@ class Section:
                 halo_encounter.bind(self, cache, scenario, encounter)
             if live:
                 self.stats['liveSlots'] = self.add_live_slots(cache, live_nodes)
+        if ktx2:
+            self.stats.update(self.out.ktx2_stats)
+            if any(img['mimeType'] != 'image/ktx2' for img in self.out.doc['images']):
+                raise ValueError('unconverted level image')
         return self.out.finish()
 
     def add_live_slots(self, cache, live_nodes):
@@ -378,7 +401,7 @@ def starting_locations(cache, scenario):
     return starts
 
 
-def export(root, output, names=None, live=False, collision=False, encounter=False):
+def export(root, output, names=None, live=False, collision=False, encounter=False, ktx2=False):
     if encounter:
         if live or names != ['bloodgulch']:
             raise ValueError('--encounter requires --names bloodgulch without --live')
@@ -423,7 +446,7 @@ def export(root, output, names=None, live=False, collision=False, encounter=Fals
                 entry['collision'] = halo_collision.export(section, output, Path(filename).stem)
             if encounter:
                 entry['objects'] = 'objects.json'
-            data = section.build(cache, scenario, live, output / 'objects.json' if encounter else None)
+            data = section.build(cache, scenario, live, output / 'objects.json' if encounter else None, ktx2)
             if data is None:
                 catalog.append({**entry, 'triangles': 0, 'lightmaps': 0})
                 continue
@@ -442,7 +465,8 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('--names', nargs='+', help='only export these map basenames')
     parser.add_argument('--live', action='store_true', help='bind scenery, devices, vehicles and power-ups to live entities')
+    parser.add_argument('--ktx2', action='store_true', help='embed RGBA8 KTX2 for the native Halo renderer')
     parser.add_argument('--collision', action='store_true', help='write standalone collision BSP sidecars')
     parser.add_argument('--encounter', action='store_true', help='export Blood Gulch pickup and target demo')
     args = parser.parse_args()
-    export(args.library, args.output, args.names, args.live, args.collision, args.encounter)
+    export(args.library, args.output, args.names, args.live, args.collision, args.encounter, args.ktx2)

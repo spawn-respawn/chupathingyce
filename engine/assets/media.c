@@ -9,7 +9,9 @@ static bool mip_index(const struct chupa_asset_source *source, struct chupa_text
         unsigned char row[24];
         if (!chupa_asset_read(source, 80 + i * 24, row, sizeof(row))) return false;
         uint32_t offset = content_u32le(row);
-        uint32_t bytes = width * height * 4;
+        uint64_t length = (uint64_t)width * height * 4 * info->faces;
+        if (length > UINT32_MAX) return false;
+        uint32_t bytes = (uint32_t)length;
         if (content_u32le(row + 4) || content_u32le(row + 12) || content_u32le(row + 20) ||
             content_u32le(row + 8) != bytes || content_u32le(row + 16) != bytes ||
             offset % 4 || offset < metadata_end || !chupa_asset_range_valid(end, offset, bytes)) {
@@ -32,10 +34,11 @@ bool chupa_ktx2(const struct chupa_asset_source *source, struct chupa_texture_in
         !chupa_asset_read(source, 0, h, sizeof(h)) || memcmp(h, magic, sizeof(magic))) return false;
     uint32_t format = content_u32le(h + 12);
     uint32_t width = content_u32le(h + 20), height = content_u32le(h + 24);
+    uint32_t faces = content_u32le(h + 36);
     uint32_t count = content_u32le(h + 40);
     if ((format != 37 && format != 43) || content_u32le(h + 16) != 1 ||
         !width || !height || width > 16384 || height > 16384 || !count || count > CHUPA_MIP_LIMIT ||
-        content_u32le(h + 28) || content_u32le(h + 32) || content_u32le(h + 36) != 1 ||
+        content_u32le(h + 28) || content_u32le(h + 32) || (faces != 1 && (faces != 6 || width != height)) ||
         content_u32le(h + 44) || memcmp(h + 64, (unsigned char[16]){0}, 16)) return false;
 
     uint32_t start = 80 + 24 * count;
@@ -49,7 +52,7 @@ bool chupa_ktx2(const struct chupa_asset_source *source, struct chupa_texture_in
     uint32_t end = start + 92;
     uint32_t kv = content_u32le(h + 56), bytes = content_u32le(h + 60);
     if (kv != (bytes ? end : 0) || bytes % 4 || bytes > UINT32_MAX - end) return false;
-    struct chupa_texture_info info = {.count = (uint16_t)count, .srgb = format == 43};
+    struct chupa_texture_info info = {.count = (uint16_t)count, .faces = (uint16_t)faces, .srgb = format == 43};
     if (!mip_index(source, &info, width, height, end + bytes)) return false;
     *out = info;
     return true;

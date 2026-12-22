@@ -31,6 +31,9 @@ class Glb:
         self.binary = bytearray()
         self.programs = []
         self.shared_images = {}
+        self.ktx2: dict[tuple[str, ...], str] | None = None
+        self.ktx2_slots = {}
+        self.ktx2_stats = {'ktx2Images': 0, 'ktx2Sources': 0, 'ktx2Cubes': 0, 'ktx2Levels': 0}
         self.doc: dict[str, Any] = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': []}],
                         'nodes': [], 'meshes': [{'primitives': []}], 'accessors': [], 'bufferViews': []}
 
@@ -123,7 +126,7 @@ def bitmap_png(path):
     return encode_png(fmt, size, raw, opaque=True)
 
 
-def encode_png(fmt, size, raw, *, opaque=False):
+def decode_image(fmt, size, raw):
     bcn = {'dxt1': 1, 'dxt3': 2, 'dxt5': 3}
     if fmt in bcn:
         image = Image.frombytes('RGBA', size, bytes(raw), 'bcn', (bcn[fmt], fmt.upper()))
@@ -131,6 +134,11 @@ def encode_png(fmt, size, raw, *, opaque=False):
         image = Image.frombytes('RGBA', size, bytes(raw), 'raw', 'BGRA')
     else:
         raise ValueError(f'unsupported bitmap format: {fmt}')
+    return image
+
+
+def encode_png(fmt, size, raw, *, opaque=False):
+    image = decode_image(fmt, size, raw)
     png = io.BytesIO()
     if opaque or fmt == 'x8r8g8b8':
         image = image.convert('RGB')

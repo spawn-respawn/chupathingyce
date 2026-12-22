@@ -67,7 +67,7 @@ static struct chupa_renderer3 *upload_tower(struct chupa_host *host, bool smoke)
 		}
 	}
 	const uint8_t white[] = {255,255,255,255};
-	struct chupa_texture3 texture = {white,1,1};
+	struct chupa_texture3 texture = {white,1,1,1};
 	size_t split = mesh.count-CHUPA_BOX_VERTICES;
 	struct chupa_primitive3 primitives[] = {
 		{0,split,{{-.5f,-.55f,0},{.5f,.55f,2.66f}},{.base_color={1,1,1},.opacity=1}},

@@ -1,5 +1,6 @@
 """Build editable Blender previews from a completed halo_maps export, never from tags."""
 import argparse
+import hashlib
 import io
 import json
 import math
@@ -12,12 +13,14 @@ from PIL import Image
 
 if __package__:
     from . import halo_glb as glb
+    from . import halo_visuals
 else:
     import halo_glb as glb
+    import halo_visuals
 
 
 def object_file(root, name):
-    if not re.fullmatch(r'objects/[0-9a-f]{2}/[0-9a-f]{64}\.(png|glb|json)', name):
+    if not re.fullmatch(r'objects/[0-9a-f]{2}/[0-9a-f]{64}\.(png|glb|json|ktx2)', name):
         raise ValueError('invalid object name')
     return root / name
 
@@ -65,7 +68,38 @@ def attach(model, library):
     return True
 
 
+def ktx_texture(out, data, authored):
+    source = out.add('images', {'mimeType': 'image/ktx2', 'bufferView': out.view(data)})
+    faces, levels = struct.unpack_from('<II', data, 36)
+    out.ktx2_stats['ktx2Images'] += 1
+    out.ktx2_stats['ktx2Sources'] += int(authored)
+    out.ktx2_stats['ktx2Cubes'] += int(faces == 6)
+    out.ktx2_stats['ktx2Levels'] += levels
+    return out.add('textures', {'source': source})
+
+
+def source_texture(root, out, files):
+    if files in out.ktx2_slots:
+        return out.ktx2_slots[files]
+    name = out.ktx2.get(files)
+    if name:
+        data = object_file(root, name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != Path(name).stem or struct.unpack_from('<I', data, 36)[0] != len(files):
+            raise ValueError(f'KTX2 source mismatch: {name}')
+        slot = ktx_texture(out, data, True)
+    elif len(files) == 1:
+        with Image.open(object_file(root, files[0])) as src:
+            slot = texture(out, src)['index']
+    else:
+        raise ValueError('missing or ambiguous authored cube')
+    out.ktx2_slots[files] = slot
+    return slot
+
+
 def texture(out, image):
+    if out.ktx2 is not None:
+        data = halo_visuals.rgba_ktx2(image.width, image.height, 1, [image.convert('RGBA').tobytes()])
+        return {'index': ktx_texture(out, data, False)}
     stream = io.BytesIO()
     image.save(stream, 'PNG', compress_level=2)
     source = out.add('images', {'mimeType': 'image/png', 'bufferView': out.view(stream.getvalue())})
@@ -195,6 +229,8 @@ def cube_atlas(root, ref):
 
 def shared_image(root, out, ref):
     key = ref['images'][0]['files'][0]
+    if out.ktx2 is not None:
+        return source_texture(root, out, (key,))
     if key not in out.shared_images:
         out.shared_images[key] = texture(out, image(root,ref))['index']
     return out.shared_images[key]
@@ -286,7 +322,8 @@ def effects(root, out, mat, params, atlases):
         return
     key = tuple(ref['images'][0]['files'])
     if key not in atlases:
-        tex = texture(out, cube_atlas(root, ref))['index']
+        tex = (source_texture(root, out, key) if out.ktx2 is not None else
+               texture(out, cube_atlas(root, ref))['index'])
         atlases[key] = out.doc['textures'][tex]['source']
     mask = int(kind == 'senv' and attrs['environment_shader']['type']['name'] == 'normal')
     if kind == 'senv' and reflection['reflection_type']['name'] == 'bumped_cubemap':

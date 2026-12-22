@@ -1,4 +1,5 @@
 #include "world.h"
+#include "../../assets/media/bitmap_catalog.h"
 #include "encounter.h"
 #include "controls.h"
 #include <SDL3/SDL.h>
@@ -45,7 +46,7 @@ static bool import_resource(void *context, const struct world_resource *r)
         return true;
     case WORLD_GLB: {
         if (level->geometry) return false;
-        const char *error = chupa_glb_memory(r->data,r->size,&level->scene,NULL);
+        const char *error = chupa_glb_memory_images(r->data,r->size,&level->scene,NULL,halo_texture_ktx2);
         if (error) fprintf(stderr,"%s: %s\n",r->id,error);
         level->geometry = !error;
         return !error;

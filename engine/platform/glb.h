@@ -17,6 +17,15 @@ const char *chupa_glb_source(const struct chupa_asset_source *source, uint64_t o
 /* Borrow verified file bytes only for the duration of import. */
 const char *chupa_glb_memory(const void *source, size_t bytes, struct chupa_scene3 *out,
     struct chupa_glb_motion *motion);
+/* Optional embedded image/ktx2 decoder. On success transfer one malloc'd
+ * packed RGBA chain to the scene and debit every level from remaining_pixels.
+ * No external paths are resolved. */
+typedef bool chupa_glb_ktx2(uint32_t image, const void *bytes, size_t size,
+    size_t *remaining_pixels, struct chupa_texture3 *out);
+const char *chupa_glb_memory_images(const void *source, size_t bytes, struct chupa_scene3 *out,
+    struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode);
+const char *chupa_glb_load_images(const char *path, struct chupa_scene3 *out,
+    struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode);
 void chupa_glb_free(struct chupa_scene3 *scene);
 
 /* Optional animation output. All arrays survive parser teardown. A rigid

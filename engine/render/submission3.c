@@ -60,6 +60,8 @@ static bool valid_scene(const struct chupa_scene3 *scene)
 		struct chupa_texture3 t = scene->textures[texture];
 		if (!t.rgba || !t.width || !t.height || t.width > 16384 || t.height > 16384)
 			return false;
+		uint32_t extent = t.width > t.height ? t.width : t.height;
+		if (t.levels > 15 || (t.levels && !(extent >> (t.levels-1)))) return false;
 	}
 	for (size_t i = 0; i < scene->primitive_count; i++)
 	{
