@@ -35,8 +35,8 @@ Counts are lexical references, **not** runtime calls, distinct allocations or a 
 | source/extensions | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | source/input | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
 | source/memory | 1 | 18 | 3 | 0 | 35 | 0 | 0 | 0 |
-| source/rasterizer | 7 | 35 | 0 | 0 | 76 | 0 | 0 | 2 |
+| source/rasterizer | 7 | 35 | 0 | 0 | 77 | 0 | 0 | 2 |
 | source/shaders | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 |
 | source/text | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | source/tool | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 0 |
-| **Total** | 167 | 790 | 72 | 166 | 565 | 21 | 28 | 42 |
+| **Total** | 167 | 790 | 72 | 166 | 566 | 21 | 28 | 42 |

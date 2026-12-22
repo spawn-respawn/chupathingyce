@@ -217,6 +217,27 @@ struct data_array *flag_data;
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+#include "map_fields.h"
+
+#define FLAG_FIELDS(F, T) \
+	F(T, noop) F(T, initialized) F(T, update_state) \
+	F(T, updates_since_last_render) F(T, object_index) F(T, definition_index) \
+	F(T, first_attachment) F(T, vertices) F(T, cells)
+HALO_MAP_CODEC(flag, 0x31474c46, struct flag_datum_prefix, FLAG_FIELDS)
+#undef FLAG_FIELDS
+
+int halo_flags_valid(const struct chupa_datum_pool *flags)
+{
+	for (unsigned i = 0; i < flags->end; ++i)
+	{
+		const struct flag_datum_prefix *f = (const void *)(flags->records + i*flags->stride);
+		if (f->header.identifier && !halo_checkpoint_tag_valid(f->definition_index, FLAG_TAG)) return 0;
+	}
+	return 1;
+}
+#endif
+
 void flags_initialize(
 	void)
 {

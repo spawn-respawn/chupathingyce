@@ -479,6 +479,18 @@ void _rasterizer_decals_dispose(
 	return;
 }
 
+#ifdef HALO_64BIT
+/* Decal handles are allocated by this external vertex cache. Do not use
+ * lruv_block_get_address here: it updates usage and asserts on stale IDs. */
+int rasterizer_decal_storage_valid(int32_t id, size_t bytes)
+{
+	if (!local_vertex_cache || !local_vertex_cache->blocks->valid || !bytes) return 0;
+	const struct lruv_cache_block *block = datum_try_and_get(local_vertex_cache->blocks, id);
+	return block && block->page_count > 0 && block->page_count <= DECAL_VERTEX_CACHE_PAGE_COUNT &&
+		bytes <= (size_t)block->page_count << DECAL_VERTEX_CACHE_PAGE_SIZE_BITS;
+}
+#endif
+
 int32_t _rasterizer_decal_vertices_new(
 	int32_t cache_size)
 {

@@ -51,7 +51,7 @@ The converted shell releases its unclaimed UI preload when `init.txt` starts a c
 
 ### Xbox window removal ledger
 
-**Coverage is not a percentage of ABI removal.** Twelve of the 19 native map arrays participate in CST1. The seven remaining arrays form five groups: particle systems and system particles; decals; flags; antennas; glow and glow particles. Decal chains also require external cluster and disconnected-list heads. The 18-region total also includes the clock, four standalone pools and HOB1.
+**Coverage is not a percentage of ABI removal.** All 19 native map arrays participate in CST1. The 25-region total also includes the clock, four standalone pools and HOB1.
 
 Outside that set, ten other direct datum allocations need classification or migration: players, teams, props, encounters, pursuits, conversations, recorded animations, lights, looping sounds and cached render states. Derived caches may be rebuilt rather than saved. This inventory excludes plain allocations such as squads, platoons and AI globals, and is not a count of all remaining address dependencies.
 
@@ -65,7 +65,18 @@ Outside that set, ten other direct datum allocations need classification or migr
 
 ### Retiring the save image
 
-Keep legacy file capture separate from new logical regions. The 18-region replay includes PRT1, CTL1 and CTP1 for particles, contrails and points. Their respective payloads are 110, 66 and 54 bytes per occupied row plus DPM1 handles. Check loaded tag identity, particle state and attached node bounds, point generations, chain counts and exclusive ownership before publication. Blood Gulch seeds all three pools and rejects a stale point with repaired checksums before a valid round trip. Campaign tests relocate all three arrays and compare allocation counters. The earlier 15-region replay restored 69,012 bytes on Blood Gulch without calling the file save/restore path. The test also stages a synthetic swarm-owned biped, a two-frame call and an object list, then rejects stale actor, cache, component, widget and list reference generations and an invalid result destination with valid checksums without changing any region. The tick-120 probe waits for the recorder to start outside the UI, whose independent clock can also reach tick 120. Before disabling file capture, stage the remaining external references with HOB1. Retain physical allocation order and holes. Add logical regions for remaining AI state and effects with their references. Require full-world same-map replay parity without the image, then decide whether an isolated old-save importer is needed. The synthetic object pilot's packed restore is not a substitute for this test.
+The last seven map arrays use 809,352 bytes of reusable row staging on the expanded macOS build, plus candidate decal roots/counters. Wire sizes below exclude the four-byte handle and DPM1 overhead. The [field audit](checkpoint-fields.md) distinguishes scalar candidates from custom projections.
+
+| Regions | Bytes per row | Restore boundary |
+| --- | --- | --- |
+| PSY1 / PSP1 | 333 / 126 | Four type records, physics state, interpolation and randomized values. Check loaded definitions, state ranges, counts and exclusive generation-checked particle chains. |
+| DCL1 | 52 | Rebuild cluster/layer and disconnected heads, locked and permanent counts from validated chains. **Vertex data is not serialized**: the same rasterizer cache block generation and sufficient storage must still exist. |
+| FLG1 / ANT1 | 5,817 / 654 | Preserve cloth vertices/cells and antenna vertices without vertex padding. Validate widget children against staged rows, not the old live providers. |
+| GLW1 / GLP1 | 585 / 98 | Project marker matrices without alignment gaps. Encode bidirectional links as four-byte handles in scratch, verify exclusive ownership, and rebind only after all candidates publish. |
+
+The campaign probes relocate these seven providers and compare allocator counters. Separate synthetic rows exercise each codec with nonzero payloads; the Blood Gulch transaction rejects invalid tags, unowned rows and malformed chains with valid checksums. These tests do not establish rendered parity or restore external caches.
+
+Keep legacy file capture separate from new logical regions. The coordinated replay includes PRT1, CTL1 and CTP1 for particles, contrails and points. Their respective payloads are 110, 66 and 54 bytes per occupied row plus DPM1 handles. Check loaded tag identity, particle state and attached node bounds, point generations, chain counts and exclusive ownership before publication. Blood Gulch seeds all three pools and rejects a stale point with repaired checksums before a valid round trip. Campaign tests relocate all three arrays and compare allocation counters. The earlier 15-region replay restored 69,012 bytes on Blood Gulch without calling the file save/restore path. The test also stages a synthetic swarm-owned biped, a two-frame call and an object list, then rejects stale actor, cache, component, widget and list reference generations and an invalid result destination with valid checksums without changing any region. The tick-120 probe waits for the recorder to start outside the UI, whose independent clock can also reach tick 120. Before disabling file capture, stage the remaining external references with HOB1. Retain physical allocation order and holes. Add logical regions for remaining AI and player state and resolve external cache dependencies. Require full-world same-map replay parity without the image, then decide whether an isolated old-save importer is needed. The synthetic object pilot's packed restore is not a substitute for this test.
 
 ## Mutable state: keep the legacy image contract separate
 

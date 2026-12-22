@@ -95,7 +95,7 @@ def projection(name, row):
 def audit():
     lines = ['# Checkpoint field audit', '',
              'After `ninja build/chupa`, run `python3 tools/checkpoint_fields.py --check` on macOS. Use `--write` to refresh or `--emit NAME` for a candidate field table. No generated source is used by the build.', '',
-             'Clang layout of the converted providers, including private rows. Candidates exclude the two-byte generation, explicit padding and unused fields. Counts do not include custom fields. Review references, tag bounds and active lengths before registering a codec; these are not restored regions.', '',
+             'Clang layout of the converted providers, including private rows. Candidates exclude the two-byte generation, explicit padding and unused fields. Counts do not include custom fields. These scalar candidates are not the final wire widths. The registered codecs also project reviewed nested fields and link handles; see [the migration ledger](native-state-migration.md#retiring-the-save-image).', '',
              '| Row | Native bytes | Candidate bytes | Omitted | Requires custom review |',
              '| --- | ---: | ---: | --- | --- |']
     details = []

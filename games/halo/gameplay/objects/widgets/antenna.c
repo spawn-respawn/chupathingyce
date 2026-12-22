@@ -95,6 +95,36 @@ static struct antenna_shape antenna_shapes[MAXIMUM_ANTENNAS];
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+#include "map_fields.h"
+
+#define ANTENNA_VERTEX(F, T, I) F(T, vertices[I].position) F(T, vertices[I].velocity) \
+	F(T, vertices[I].sprite_scale) F(T, vertices[I].sprite_index)
+#define ANTENNA_FIELDS(F, T) \
+	F(T, initialized) F(T, disabled) F(T, updates_since_last_render) \
+	F(T, definition_index) F(T, object_index) F(T, last_attachment_location) \
+	ANTENNA_VERTEX(F, T, 0) ANTENNA_VERTEX(F, T, 1) ANTENNA_VERTEX(F, T, 2) \
+	ANTENNA_VERTEX(F, T, 3) ANTENNA_VERTEX(F, T, 4) ANTENNA_VERTEX(F, T, 5) \
+	ANTENNA_VERTEX(F, T, 6) ANTENNA_VERTEX(F, T, 7) ANTENNA_VERTEX(F, T, 8) \
+	ANTENNA_VERTEX(F, T, 9) ANTENNA_VERTEX(F, T, 10) ANTENNA_VERTEX(F, T, 11) \
+	ANTENNA_VERTEX(F, T, 12) ANTENNA_VERTEX(F, T, 13) ANTENNA_VERTEX(F, T, 14) \
+	ANTENNA_VERTEX(F, T, 15) ANTENNA_VERTEX(F, T, 16) ANTENNA_VERTEX(F, T, 17) \
+	ANTENNA_VERTEX(F, T, 18) ANTENNA_VERTEX(F, T, 19) ANTENNA_VERTEX(F, T, 20)
+HALO_MAP_CODEC(antenna, 0x31544e41, struct antenna_datum, ANTENNA_FIELDS)
+#undef ANTENNA_FIELDS
+#undef ANTENNA_VERTEX
+
+int halo_antennas_valid(const struct chupa_datum_pool *antennas)
+{
+	for (unsigned i = 0; i < antennas->end; ++i)
+	{
+		const struct antenna_datum *a = (const void *)(antennas->records + i*antennas->stride);
+		if (a->identifier && !halo_checkpoint_tag_valid(a->definition_index, ANTENNA_TAG)) return 0;
+	}
+	return 1;
+}
+#endif
+
 void antennas_initialize(
 	void)
 {
