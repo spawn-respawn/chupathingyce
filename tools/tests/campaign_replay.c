@@ -18,6 +18,7 @@ extern void determinism_check_tick_end(void);
 extern int determinism_check_ticks_done(void);
 extern void campaign_time_update(real delta);
 extern struct data_array *effect_data, *effect_location_data;
+extern struct data_array *particle_data, *contrail_data, *contrail_point_data;
 
 /* Seed cosmetic effects before the map builds looping attachments. The
  * input recording seeds gameplay only; never reseed during restoration. */
@@ -106,6 +107,9 @@ void campaign_tick(void)
         crc = counters(crc, swarm_component_data);
         crc = counters(crc, effect_data);
         crc = counters(crc, effect_location_data);
+        crc = counters(crc, particle_data);
+        crc = counters(crc, contrail_data);
+        crc = counters(crc, contrail_point_data);
 #ifdef CHUPA_SHELL
         const struct chupa_datum_pool *headers = &chupa_objects.store.headers;
         HASH(headers->cursor);

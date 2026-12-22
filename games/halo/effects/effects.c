@@ -653,18 +653,23 @@ HALO_MAP_CODEC(location, 0x31434c45, struct effect_location_datum, LOCATION_FIEL
  * and deletes a detached effect; damage attribution tolerates a dead owner. */
 void *cache_files_tag_instances(int32_t *count);
 
-int halo_effect_definitions_valid(const struct chupa_datum_pool *effects)
+int halo_checkpoint_tag_valid(int32_t index, uint32_t group)
 {
 	int32_t count;
 	const struct cache_file_tag_instance *tags = cache_files_tag_instances(&count);
+	short slot = (short)index;
+	return tags && slot >= 0 && slot < count && tags[slot].group_tag == group &&
+		tags[slot].base_address && tags[slot].tag_index == index;
+}
+
+int halo_effect_definitions_valid(const struct chupa_datum_pool *effects)
+{
 	for (unsigned i = 0; i < effects->end; ++i)
 	{
 		const struct effect_datum *effect = (const void *)(effects->records + i*effects->stride);
 		if (!effect->header.identifier) continue;
 		int32_t index = effect->definition_index;
-		short slot = (short)index;
-		if (!tags || slot < 0 || slot >= count || tags[slot].group_tag != EFFECT_DEFINITION_TAG ||
-			!tags[slot].base_address || tags[slot].tag_index != index) return 0;
+		if (!halo_checkpoint_tag_valid(index, EFFECT_DEFINITION_TAG)) return 0;
 		const struct effect_definition *definition = effect_definition_get(index);
 		if (effect->event_index < 0 || effect->event_index >= definition->events.count ||
 			definition->locations.count < 0) return 0;
