@@ -6,7 +6,7 @@ header included in hcex build.
 
 #ifndef __CACHE_FILES_DECOMPRESS_WINDOWS_H
 #define __CACHE_FILES_DECOMPRESS_WINDOWS_H
-#include <stdint.h>
+#include "cseries/cseries.h"
 #pragma once
 
 /* ---------- constants */
