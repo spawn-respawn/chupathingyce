@@ -1,0 +1,6 @@
+Package {
+    name: "chupa_animation_blood"
+    version: "0.1.0"
+    entry: "chupa.animation"
+    ffi: Ffi { symbols: ["chupa_blood_animation_quaternion_blend"] }
+}

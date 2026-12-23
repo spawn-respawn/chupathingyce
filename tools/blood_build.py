@@ -1,6 +1,8 @@
 """Shared Ninja rules for optional Blood static-library packages."""
 
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,6 +35,33 @@ def merge_static_archives(n, *, name, output, inputs):
     return output
 
 
+def combined(output, inputs):
+    """Stage a common namespace root without changing source package ownership."""
+    output = Path(output).resolve()
+    with tempfile.TemporaryDirectory(prefix="chupa-blood-") as temporary:
+        root = Path(temporary)
+        symbols = []
+        for source in map(Path, inputs):
+            if source.name == "package.blood":
+                symbols.extend(re.findall(r'"chupa_blood_\w+"', source.read_text()))
+            else:
+                shutil.copyfile(source, root / f"{source.parent.name}_{source.name}")
+        (root / "root.blood").write_text("namespace chupa\n")
+        (root / "package.blood").write_text(
+            'Package {\n name: "chupa_engine"\n version: "0.1.0"\n entry: "chupa"\n'
+            ' ffi: Ffi { symbols: [' + ", ".join(symbols) + '] }\n}\n')
+        subprocess.run(["blood", "build", "--emit", "staticlib", "--release", "--opt=2",
+                        "--lto=off", "--target=arm64-apple-macos15.0",
+                        "--rt-prefix=chupa_engine", "-o", output], cwd=root, check=True)
+        # A narrower entry silently omits sibling namespaces, even if their
+        # symbols appear in the manifest. Check the complete public ABI.
+        exported = subprocess.check_output(["nm", "-gU", output], text=True)
+        missing = {name.strip('"') for name in symbols} - set(
+            re.findall(r" T _(chupa_blood_\w+)", exported))
+        if missing:
+            output.unlink()
+            raise RuntimeError(f"Blood omitted exports: {sorted(missing)}")
+
 
 def merge(output, inputs):
     """Flatten Blood archives under unique member names before merging."""
@@ -56,3 +85,5 @@ def merge(output, inputs):
 
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "merge":
     merge(sys.argv[2], sys.argv[3:])
+elif __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "combined":
+    combined(sys.argv[2], sys.argv[3:])

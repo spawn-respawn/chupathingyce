@@ -43,15 +43,23 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         blood_input = package_archive(n, name="chupa.input", package=Path("engine/input"),
                                       output=output / "libchupa_blood_input.a",
                                       target="arm64-apple-macos15.0", rt_prefix="chupa_input")
-        blood_math = package_archive(n, name="chupa.math", package=Path("engine/math"),
-                                     output=output / "libchupa_blood_math.a",
-                                     target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
-        blood_archives = [blood_input, blood_math]
+        package_archive(n, name="chupa.math", package=Path("engine/math"),
+                        output=output / "libchupa_blood_math.a",
+                        target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
+        # Keep the standalone targets available for compiler/ABI comparisons.
+        combined = output / "libchupa_blood.a"
+        sources = sorted(path for module in ("input", "math", "animation")
+                         for path in (ENGINE_ROOT / module).glob("*.blood"))
+        n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
+               description="BLOOD chupa $out", pool="console")
+        n.build(outputs=combined, rule="blood_engine", inputs=sources,
+                implicit=[Path("tools/blood_build.py")])
+        blood_archives = [combined]
 
     objects = []
     for source in engine_sources():
         obj = output / "obj" / source.relative_to(ENGINE_ROOT).with_suffix(".o")
-        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1"}
+        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1"}
                      if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
         objects.append(obj)
