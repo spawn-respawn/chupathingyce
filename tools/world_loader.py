@@ -12,6 +12,32 @@ else:
     import world_catalog
 
 
+def read_hulls(data, ref):
+    if len(data) < 16 or data[:4] != b'HULL':
+        raise ValueError(f'invalid hull catalog: {ref}')
+    version, count = struct.unpack_from('<II', data, 4)
+    if version != 1:
+        raise ValueError(f'invalid hull catalog: {ref}')
+    header = 16 + count * 32
+    if count > 65535 or header > len(data):
+        raise ValueError(f'invalid hull catalog: {ref}')
+    cursor = header
+    records = []
+    for i in range(count):
+        tag, node, bsp, size = struct.unpack_from('<4I', data, 16 + i * 32)
+        offset, reserved = struct.unpack_from('<2Q', data, 16 + i * 32 + 16)
+        if size < 44 or offset != cursor or reserved or cursor + size > len(data):
+            raise ValueError(f'invalid hull record: {ref}')
+        payload = data[cursor:cursor + size]
+        tables = halo_collision.read(payload)
+        records.append({'tag': tag, 'node': node, 'bsp': bsp, 'offset': offset,
+                        'size': size, 'tables': tables})
+        cursor += size
+    if cursor != len(data):
+        raise ValueError(f'invalid hull catalog: {ref}')
+    return records
+
+
 def fetch(root, assets, ref, kind):
     entry = assets.get(ref)
     if not entry or entry.get('kind') != kind:
@@ -33,6 +59,8 @@ def fetch(root, assets, ref, kind):
         if not data or len(data) % 28:
             raise ValueError('invalid spawn records')
         return list(struct.iter_unpack('<4f6h', data))
+    if kind == 'hulls':
+        return read_hulls(data, ref)
     tables = halo_collision.read(data)
     shaders = entry.get('shaders')
     if not isinstance(shaders, list) or len(shaders) * 2 != len(tables['materials']):
@@ -72,8 +100,12 @@ def load(root, world):
             starts = section.get('spawns')
             if starts is not None and starts != name + '/spawns':
                 raise ValueError('invalid spawn binding')
+            hull_ref = section.get('hulls')
+            if hull_ref is not None and hull_ref != name + '/hulls':
+                raise ValueError('invalid hull binding')
             result[name] = {
                 'objects': None if objects is None else fetch(root, assets, objects, 'json'),
+                'hulls': None if hull_ref is None else fetch(root, assets, hull_ref, 'hulls'),
                 'starts': [] if starts is None else fetch(root, assets, starts, 'spawn'),
                 'geometry': None if geometry is None else fetch(root, assets, geometry, 'glb'),
                 'collision': [fetch(root, assets, ref, 'cbsp') for ref in collision],

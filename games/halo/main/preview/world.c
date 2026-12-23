@@ -59,6 +59,8 @@ static bool import_resource(void *context, const struct world_resource *r)
         return bsp_open(&level->collision,level->bytes,r->size);
     case WORLD_OBJECTS:
         return level->geometry && encounter_load(&level->encounter,r->data,r->size,&level->scene);
+    case WORLD_HULLS:
+        return true;
     case WORLD_SPAWNS: {
         unsigned index = level->encounter.spawn;
         if (index >= r->size/28) return false;

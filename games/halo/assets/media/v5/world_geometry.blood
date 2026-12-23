@@ -558,6 +558,120 @@ fn world_build(tags: [u8], bsp_geometry: [u8], environment: [u8], mut out: [u8],
         }
         sk += 1
     }
+    let plan = encounter_plan(tags)?
+    let enc_count: u32 = if plan.found { 3 } else { 0 }
+    let enc_models: [u32; 3] = [plan.pickup_model, plan.actor_model, plan.first_model]
+    let enc_x: [f64; 3] = [plan.pickup_x, plan.pickup_x, 0.0]
+    let enc_y: [f64; 3] = [plan.pickup_y, plan.pickup_y - 2.6, 0.0]
+    let enc_z: [f64; 3] = [plan.pickup_z, plan.pickup_z, -500.0]
+    let enc_yaw: [f64; 3] = [plan.pickup_yaw, 1.5707963267948966, 0.0]
+    let ei: u32 = 0
+    while ei < enc_count {
+        let model_slot = enc_models[ei.to_u64()]
+        if model_slot >= tag_count ||
+            !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+            fail CatalogError.Malformed { at: model_slot.to_u64() }
+        }
+        let model_entry = 36 + model_slot.to_u64() * 32
+        let model_root = bsp_resolve(tags, 0, tags.len(), tags_base,
+            word(tags, model_entry + 20)?, 232)?
+        let model_u_raw = std.f32.from_bits(word(tags, model_root + 48)?)
+        let model_v_raw = std.f32.from_bits(word(tags, model_root + 52)?)
+        if !model_u_raw.is_finite() || !model_v_raw.is_finite() {
+            fail CatalogError.Malformed { at: model_root + 48 }
+        }
+        let model_u = if model_u_raw == 0.0 { 1.0 } else { model_u_raw.to_f64() }
+        let model_v = if model_v_raw == 0.0 { 1.0 } else { model_v_raw.to_f64() }
+        let matrix = world_matrix(enc_yaw[ei.to_u64()], 0.0, 0.0)
+        let tx = enc_x[ei.to_u64()] * 3.048
+        let ty = enc_z[ei.to_u64()] * 3.048
+        let tz = -enc_y[ei.to_u64()] * 3.048
+        let regions_count = word(tags, model_root + 196)?
+        if regions_count != 0 {
+            let regions = bsp_resolve(tags, 0, tags.len(), tags_base,
+                word(tags, model_root + 200)?, regions_count.to_u64() * 76)?
+            let geoms_count = word(tags, model_root + 208)?
+            let geoms = if geoms_count != 0 {
+                bsp_resolve(tags, 0, tags.len(), tags_base,
+                    word(tags, model_root + 212)?, geoms_count.to_u64() * 48)?
+            } else { 0 }
+            let shaders_count = word(tags, model_root + 220)?
+            let shaders = if shaders_count != 0 {
+                bsp_resolve(tags, 0, tags.len(), tags_base,
+                    word(tags, model_root + 224)?, shaders_count.to_u64() * 32)?
+            } else { 0 }
+            let ri: u32 = 0
+            while ri < regions_count {
+                let region_at = regions + ri.to_u64() * 76
+                let perm_count = word(tags, region_at + 64)?
+                if perm_count != 0 {
+                    let perm = bsp_resolve(tags, 0, tags.len(), tags_base,
+                        word(tags, region_at + 68)?, 88)?
+                    let mut_g: i32 = -1
+                    let lod: i32 = 4
+                    while lod >= 0 {
+                        let candidate = world_s16(word16(tags, perm + 64 + lod.to_u64() * 2)?)
+                        if mut_g < 0 && candidate >= 0 { mut_g = candidate }
+                        lod -= 1
+                    }
+                    if mut_g >= 0 {
+                        let g = mut_g.to_u32()
+                        if g >= geoms_count { fail CatalogError.Malformed { at: region_at } }
+                        let geometry = geoms + g.to_u64() * 48
+                        let parts_count = word(tags, geometry + 36)?
+                        if parts_count != 0 {
+                            let parts = bsp_resolve(tags, 0, tags.len(), tags_base,
+                                word(tags, geometry + 40)?, parts_count.to_u64() * 104)?
+                            let pi: u32 = 0
+                            while pi < parts_count {
+                                let part = parts + pi.to_u64() * 104
+                                let shader_slot = word16(tags, part + 4)?.to_u32()
+                                if shader_slot >= shaders_count {
+                                    fail CatalogError.Malformed { at: part + 4 }
+                                }
+                                let shader_tag = word(tags, shaders + shader_slot.to_u64() * 32 + 12)? & 65535
+                                if shader_tag >= tag_count { fail CatalogError.Malformed { at: part } }
+                                let vc = word(tags, part + 88)?
+                                let strip_field = word(tags, part + 72)?
+                                if vc == 0 || vc > 65535 || strip_field == 0 ||
+                                    strip_field > 1048576 { fail CatalogError.Malformed { at: part + 72 } }
+                                let strip_count = strip_field + 2
+                                let tri_desc = bsp_resolve(tags, 0, tags.len(), tags_base,
+                                    word(tags, part + 80)?, 8)?
+                                let strip_at = bsp_resolve(tags, 0, tags.len(), tags_base,
+                                    word(tags, tri_desc + 4)?, strip_count.to_u64() * 2)?
+                                let vert_desc = bsp_resolve(tags, 0, tags.len(), tags_base,
+                                    word(tags, part + 100)?, 8)?
+                                let vertex_at = bsp_resolve(tags, 0, tags.len(), tags_base,
+                                    word(tags, vert_desc + 4)?, vc.to_u64() * 32)?
+                                let tri_count = world_strip_count(tags, strip_at, strip_count, vc)?
+                                if write {
+                                    let prim_at = prim_base + prim_cursor.to_u64() * 32
+                                    let vert_out = vert_base + vert_cursor.to_u64() * 56
+                                    let index_out = index_base + index_cursor.to_u64() * 4
+                                    if !world_write_part(tags, vertex_at, vc, strip_at,
+                                        strip_count, tri_count, model_u, model_v, matrix,
+                                        tx, ty, tz, shader_tag, 0, mut out, prim_at,
+                                        vert_cursor, index_cursor, vert_out, index_out, true)? {
+                                        fail CatalogError.Malformed { at: part }
+                                    }
+                                    prim_cursor += 1
+                                    vert_cursor += vc
+                                    index_cursor += tri_count * 3
+                                }
+                                model_prims += 1
+                                model_verts += vc
+                                model_indices += tri_count * 3
+                                pi += 1
+                            }
+                        }
+                    }
+                }
+                ri += 1
+            }
+        }
+        ei += 1
+    }
     if write && (prim_cursor != info.prims + model_prims ||
         vert_cursor != info.vertices + model_verts ||
         index_cursor != info.indices + model_indices) {
@@ -575,6 +689,113 @@ fn world_build(tags: [u8], bsp_geometry: [u8], environment: [u8], mut out: [u8],
     }
     WorldCounts { model_prims: model_prims, model_verts: model_verts,
         model_indices: model_indices, total: total }
+}
+
+
+fn world_model_prims(tags: [u8], tags_base: u32, model_slot: u32) -> u32 fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    if model_slot >= tag_count ||
+        !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+        fail CatalogError.Malformed { at: model_slot.to_u64() }
+    }
+    let entry = 36 + model_slot.to_u64() * 32
+    let model_root = bsp_resolve(tags, 0, tags.len(), tags_base, word(tags, entry + 20)?, 232)?
+    let regions_count = word(tags, model_root + 196)?
+    let geoms_count = word(tags, model_root + 208)?
+    let geoms = if geoms_count != 0 {
+        bsp_resolve(tags, 0, tags.len(), tags_base,
+            word(tags, model_root + 212)?, geoms_count.to_u64() * 48)?
+    } else { 0 }
+    let shaders_count = word(tags, model_root + 220)?
+    let shaders = if shaders_count != 0 {
+        bsp_resolve(tags, 0, tags.len(), tags_base,
+            word(tags, model_root + 224)?, shaders_count.to_u64() * 32)?
+    } else { 0 }
+    let count: u32 = 0
+    if regions_count == 0 { return 0 }
+    let regions = bsp_resolve(tags, 0, tags.len(), tags_base,
+        word(tags, model_root + 200)?, regions_count.to_u64() * 76)?
+    let ri: u32 = 0
+    while ri < regions_count {
+        let region_at = regions + ri.to_u64() * 76
+        let perm_count = word(tags, region_at + 64)?
+        if perm_count != 0 {
+            let perm = bsp_resolve(tags, 0, tags.len(), tags_base,
+                word(tags, region_at + 68)?, 88)?
+            let g_i: i32 = -1
+            let lod: i32 = 4
+            let mut_g = g_i
+            while lod >= 0 {
+                let candidate = world_s16(word16(tags, perm + 64 + lod.to_u64() * 2)?)
+                if mut_g < 0 && candidate >= 0 { mut_g = candidate }
+                lod -= 1
+            }
+            if mut_g >= 0 {
+                let g = mut_g.to_u32()
+                if g >= geoms_count { fail CatalogError.Malformed { at: region_at } }
+                let geometry = geoms + g.to_u64() * 48
+                let parts_count = word(tags, geometry + 36)?
+                if parts_count != 0 {
+                    let parts = bsp_resolve(tags, 0, tags.len(), tags_base,
+                        word(tags, geometry + 40)?, parts_count.to_u64() * 104)?
+                    let pi: u32 = 0
+                    while pi < parts_count {
+                        let part = parts + pi.to_u64() * 104
+                        let shader_slot = word16(tags, part + 4)?.to_u32()
+                        if shader_slot >= shaders_count { fail CatalogError.Malformed { at: part + 4 } }
+                        let shader_tag = word(tags, shaders + shader_slot.to_u64() * 32 + 12)? & 65535
+                        if shader_tag >= tag_count { fail CatalogError.Malformed { at: part } }
+                        let vc = word(tags, part + 88)?
+                        let strip_field = word(tags, part + 72)?
+                        if vc == 0 || vc > 65535 || strip_field == 0 || strip_field > 1048576 {
+                            fail CatalogError.Malformed { at: part + 72 }
+                        }
+                        count += 1
+                        pi += 1
+                    }
+                }
+            }
+        }
+        ri += 1
+    }
+    count
+}
+
+@export("chupa_blood_halo_world_bindings")
+pub fn ffi_world_bindings(tags: [u8], geometry: [u8], mut out: [u8]) -> u64 {
+    let info = try { glb_geometry_info(geometry)? }
+        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
+            return 0xffffffffffffffff }
+    let plan = try { encounter_plan(tags)? }
+        catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+    if !plan.found { return 0 }
+    let base = word(tags, 0) ?? return 0xffffffffffffffff
+    if base < 36 { return 0xffffffffffffffff }
+    let tags_base = base - 36
+    let c1 = try { world_model_prims(tags, tags_base, plan.pickup_model)? }
+        catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+    let c2 = try { world_model_prims(tags, tags_base, plan.actor_model)? }
+        catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+    let c3 = try { world_model_prims(tags, tags_base, plan.first_model)? }
+        catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+    let sum = c1.to_u64() + c2.to_u64() + c3.to_u64()
+    if info.prims.to_u64() < sum || c1 == 0 || c2 == 0 || c3 == 0 {
+        return 0xffffffffffffffff
+    }
+    let start = info.prims.to_u64() - sum
+    if out.len() < 36 { return 36 }
+    if !world_put_f32(mut out, 0, 1.0) ||
+        !world_put_f32(mut out, 4, start.to_f64().to_f32()) ||
+        !world_put_f32(mut out, 8, c1.to_f64().to_f32()) ||
+        !world_put_f32(mut out, 12, 2.0) ||
+        !world_put_f32(mut out, 16, (start + c1.to_u64()).to_f64().to_f32()) ||
+        !world_put_f32(mut out, 20, c2.to_f64().to_f32()) ||
+        !world_put_f32(mut out, 24, 3.0) ||
+        !world_put_f32(mut out, 28, (start + c1.to_u64() + c2.to_u64()).to_f64().to_f32()) ||
+        !world_put_f32(mut out, 32, c3.to_f64().to_f32()) {
+        return 0xffffffffffffffff
+    }
+    36
 }
 
 @export("chupa_blood_halo_world_geometry")

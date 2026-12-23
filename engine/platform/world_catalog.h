@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-enum world_kind { WORLD_SECTION, WORLD_GLB, WORLD_CBSP, WORLD_SPAWNS, WORLD_OBJECTS };
+enum world_kind { WORLD_SECTION, WORLD_GLB, WORLD_CBSP, WORLD_SPAWNS, WORLD_OBJECTS, WORLD_HULLS };
 struct world_resource {
     enum world_kind kind;
     const char *id;

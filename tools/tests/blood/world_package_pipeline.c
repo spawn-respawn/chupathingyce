@@ -15,6 +15,9 @@ extern uint64_t chupa_blood_halo_world_spawns(
 extern uint64_t chupa_blood_halo_object_hulls(
     const unsigned char *tags, size_t tags_bytes,
     unsigned char *out, size_t out_bytes);
+extern uint64_t chupa_blood_halo_world_encounter(
+    const unsigned char *tags, size_t tags_bytes,
+    unsigned char *out, size_t out_bytes);
 extern uint64_t chupa_blood_halo_world_manifest(
     const unsigned char *world, size_t world_bytes,
     const unsigned char *section, size_t section_bytes,
@@ -24,6 +27,10 @@ extern uint64_t chupa_blood_halo_world_manifest(
     const unsigned char *collision, size_t collision_bytes,
     const unsigned char *spawns_name, size_t spawns_name_bytes,
     const unsigned char *spawns, size_t spawns_bytes,
+    const unsigned char *objects_name, size_t objects_name_bytes,
+    const unsigned char *objects, size_t objects_bytes,
+    const unsigned char *hulls_name, size_t hulls_name_bytes,
+    const unsigned char *hulls, size_t hulls_bytes,
     unsigned char *out, size_t out_bytes);
 
 static unsigned char *read_all(const char *path, size_t *bytes)
@@ -107,13 +114,14 @@ int main(int argc, char **argv)
         goto fail;
 
     uint64_t hulls_bytes = chupa_blood_halo_object_hulls(tags, tags_bytes, NULL, 0);
+    unsigned char *hulls = NULL;
     if (hulls_bytes) {
-        unsigned char *hulls = malloc((size_t)hulls_bytes);
+        hulls = malloc((size_t)hulls_bytes);
         if (!hulls || chupa_blood_halo_object_hulls(tags, tags_bytes, hulls,
             (size_t)hulls_bytes) != hulls_bytes) { free(hulls); goto fail; }
-        int ok = write_file(directory, "hulls.bin", hulls, (size_t)hulls_bytes);
-        free(hulls);
-        if (!ok) goto fail;
+        if (!write_file(directory, "hulls.bin", hulls, (size_t)hulls_bytes)) {
+            free(hulls); goto fail;
+        }
     }
 
     uint64_t spawns_bytes = chupa_blood_halo_world_spawns(tags, tags_bytes, 0, NULL, 0);
@@ -125,6 +133,18 @@ int main(int argc, char **argv)
             (size_t)spawns_bytes) != spawns_bytes) { free(spawns); goto fail; }
         if (!write_file(directory, "world.spawn", spawns, (size_t)spawns_bytes)) {
             free(spawns); goto fail;
+        }
+    }
+
+    uint64_t objects_bytes = chupa_blood_halo_world_encounter(tags, tags_bytes, NULL, 0);
+    if (objects_bytes == UINT64_MAX) goto fail;
+    unsigned char *objects = NULL;
+    if (objects_bytes) {
+        objects = malloc((size_t)objects_bytes);
+        if (!objects || chupa_blood_halo_world_encounter(tags, tags_bytes, objects,
+            (size_t)objects_bytes) != objects_bytes) { free(objects); goto fail; }
+        if (!write_file(directory, "objects.json", objects, (size_t)objects_bytes)) {
+            free(objects); goto fail;
         }
     }
 
@@ -142,7 +162,11 @@ int main(int argc, char **argv)
         (const unsigned char *)collision_name, strlen(collision_name),
         collision, collision_bytes,
         (const unsigned char *)"world.spawn", spawns ? strlen("world.spawn") : 0,
-        spawns, (size_t)spawns_bytes, NULL, 0);
+        spawns, (size_t)spawns_bytes,
+        (const unsigned char *)"objects.json", objects ? strlen("objects.json") : 0,
+        objects, (size_t)objects_bytes,
+        (const unsigned char *)"hulls.bin", hulls ? strlen("hulls.bin") : 0,
+        hulls, (size_t)hulls_bytes, NULL, 0);
     unsigned char *manifest = manifest_bytes ? malloc((size_t)manifest_bytes) : NULL;
     if (!manifest || chupa_blood_halo_world_manifest(
         (const unsigned char *)world, (size_t)wn,
@@ -152,11 +176,17 @@ int main(int argc, char **argv)
         (const unsigned char *)collision_name, strlen(collision_name),
         collision, collision_bytes,
         (const unsigned char *)"world.spawn", spawns ? strlen("world.spawn") : 0,
-        spawns, (size_t)spawns_bytes, manifest, (size_t)manifest_bytes) != manifest_bytes) {
-        free(manifest); free(spawns); goto fail;
+        spawns, (size_t)spawns_bytes,
+        (const unsigned char *)"objects.json", objects ? strlen("objects.json") : 0,
+        objects, (size_t)objects_bytes,
+        (const unsigned char *)"hulls.bin", hulls ? strlen("hulls.bin") : 0,
+        hulls, (size_t)hulls_bytes, manifest, (size_t)manifest_bytes) != manifest_bytes) {
+        free(manifest); free(objects); free(hulls); free(spawns); goto fail;
     }
     int ok = write_file(directory, "catalog.json", manifest, (size_t)manifest_bytes);
     free(manifest);
+    free(objects);
+    free(hulls);
     free(spawns);
     free(catalog);
     free(glb);

@@ -58,7 +58,9 @@ World placement extraction is now in `world_geometry.blood`: static scenario sce
 
 World environment and spawns are now native too: `world_environment.blood` emits partition planes, zones/volumes and sky suns byte-identical to Python on local Blood Gulch, `world_spawns.blood` emits the section-filtered 28-byte starting-location records matching Python exactly, `manifest.blood` binds `world.spawn`, and `world_geometry.blood`/`glb.blood` append the static active sky model with `CHUPA_surface` sky material metadata and named world streams. The C GLB loader and native `chupa-world` accept the expanded local package (`164` primitives, `13113` vertices, `36024` indices, `54` images, `1988` spawn bytes, world GLB streams validated).
 
-Next checkpoint order: object catalog/encounter JSON and hull binding, placed light/particle/weather streams and sky rotation, complete shader/surface effects, animated/skinned placements, then the standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
+Placed light markers and streams, the compact encounter `objects.json`, encounter model bindings and `hulls.bin` catalog binding are now Blood-native too. Local Blood Gulch matches Python's light stream byte-for-byte (`4` lights / `128` bytes); the encounter emits 35 equipment placements, 60 rounds, rate 15, projectile speed/range/damage and target health/shield, appends `8 + 4 + 8` model primitives with `CHUPA_bindings_1`, and `chupa-native` loads the package (`spawn 22, 60 rounds`). `manifest.blood` binds `objects.json` (kind `json`) and `hulls.bin` (kind `hulls`), with checksum and `HULL`/CBSP validation in both Python and C world loaders (`91` local hull records). The expanded local world GLB is `184` primitives / `17901` vertices / `50256` indices / `60` images.
+
+Next checkpoint order: particle/weather streams, sky rotation clips, dynamic/skinned placements, the full offline object-schema catalog, complete shader/surface effects, then the standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
 
 ## Gameplay checkpoint: offline Blood Gulch
 

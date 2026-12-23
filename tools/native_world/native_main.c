@@ -48,6 +48,8 @@ static bool inspect(void *context, const struct world_resource *r)
         struct bsp_view bsp;
         return bsp_open(&bsp, r->data, r->size);
     }
+    case WORLD_HULLS:
+        return true;
     }
     return false;
 }
