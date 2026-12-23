@@ -143,7 +143,7 @@ Gameplay shares the port's binding parser, action mask and mouse motion. Default
 CHUPA_SOURCE_MAP=build/halo-assets/new/source/bloodgulch.map .venv/bin/python -m unittest tools.test_halo_objects
 ```
 
-This separate offline export writes `objects.json` plus deduplicated node-local CBSP files. It preserves named Xbox schema fields for bipeds, weapons, vehicles, scenery, machines, controls, light fixtures and collision models. References use type/path IDs. Dependencies outside those classes are links, not bundled assets. Unknown padding and runtime addresses are not a lossless tag archive.
+This separate offline export writes `objects.json` plus deduplicated node-local CBSP files. It preserves named Xbox schema fields for bipeds, weapons, vehicles, scenery, machines, controls, light fixtures and collision models. References use type/path IDs. Dependencies outside those classes are links, not bundled assets. Unknown padding and runtime addresses are not a lossless tag archive. The Blood-native implementation (`v5/object_catalog_full.blood`, adapters in `v5/blood_objects.c`) emits the same catalog from a generated `OSCH` schema (`object_schema.inc`); local Blood Gulch parses equal to Python across 75 objects and 90 node-local hull digests.
 
 ### Level geometry and lighting
 
@@ -219,6 +219,10 @@ palette of up to 60 joints. The simulation supplies interpolated absolute joints
 the GLB hierarchy only establishes palette order. Each occupied slot has its own
 skin matrices shared by the color and solid shadow passes. The converted shell
 checks each binding's object, model and exported joint count at load time.
+`v5/world_live.blood` and `v5/live_glb.blood` also produce this layout natively
+in Blood for netgame equipment, power-ups and skinned vehicles; local Blood Gulch
+emits 460 instances with 114 binding triples, 3 rigs over 34 joints and is
+accepted by `engine/platform/glb_motion.c`.
 Missing or mismatched definitions trigger OpenGL fallback. Older rigid exports
 and mismatched runtime pose counts use rigid transforms.
 

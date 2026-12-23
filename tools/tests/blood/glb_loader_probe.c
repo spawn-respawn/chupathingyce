@@ -25,9 +25,9 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s\n", error);
         status = 1;
     } else {
-        printf("instances=%zu primitives=%zu vertices=%zu indices=%zu textures=%zu\n",
+        printf("instances=%zu primitives=%zu vertices=%zu indices=%zu textures=%zu joints=%u\n",
                scene.instance_count, scene.primitive_count, scene.mesh.count,
-               scene.index_count, scene.texture_count);
+               scene.index_count, scene.texture_count, (unsigned)motion.joint_count);
         if (!scene.instance_count || !scene.primitive_count || !scene.index_count ||
             scene.texture_count < 2) status = 1;
     }

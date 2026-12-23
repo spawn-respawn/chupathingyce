@@ -36,9 +36,12 @@ active static sky model into the combined world geometry,
 particle/weather streams and sky rotation clips, and
 `v5/world_spawns.blood` emits filtered scenario starting locations;
 `v5/world_encounter.blood` writes the compact encounter `objects.json`;
-`v5/manifest.blood` writes SHA-256 world catalogs binding geometry, collision,
-spawns, objects and the validated `hulls.bin` catalog for the existing world
-loaders.
+`v5/world_live.blood` and `v5/live_glb.blood` add dynamic/skinned netgame
+placements, inverse-bind joint palettes, `CHUPA_bindings_1` and `CHUPA_rigs_1`;
+`v5/object_catalog_full.blood` writes the full offline Xbox object-schema
+catalog and node-local hull digests; and `v5/manifest.blood` writes SHA-256
+world catalogs binding geometry, collision, spawns, objects and the validated
+`hulls.bin` catalog for the existing world loaders.
 
 For new format-independent loaders, use [`engine/assets/`](../../../engine/assets/README.md).
 It provides checked sources and a synchronous cache, not a replacement for

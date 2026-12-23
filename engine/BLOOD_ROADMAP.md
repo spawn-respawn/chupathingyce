@@ -62,7 +62,9 @@ Placed light markers and streams, the compact encounter `objects.json`, encounte
 
 `world_environment.blood` now emits particle/weather streams from weather systems and `effe`/`pctl` attachment markers, and decodes sky animation-graph rotation clips (uncompressed frame data and compressed quaternion48 keyframes), with synthetic rotation/quaternion tests and local c10/a10 differential validation of world streams.
 
-Next checkpoint order: dynamic/skinned placements, the full offline object-schema catalog, complete shader/surface effects, then the standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
+Dynamic/skinned netgame placements and the full offline object-schema catalog are now Blood-native. `world_live.blood` and `live_glb.blood` export sky, netgame equipment/power-ups and skinned vehicles with inverse-bind palettes, `CHUPA_bindings_1` and `CHUPA_rigs_1`; local Blood Gulch yields 460 instances / 113441 vertices / 239016 indices and a 34-joint skin accepted by the C motion loader. `object_catalog_full.blood` (driven by `object_schema.inc`) emits the offline eight-class object catalog with named fields, enums/flags, dependency links and `CBSP` hull digests; local Blood Gulch matches Python's 75 objects and 90 hulls exactly.
+
+Next checkpoint order: complete shader/surface effects, then the standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
 
 ## Gameplay checkpoint: offline Blood Gulch
 

@@ -59,6 +59,14 @@ class BloodWorldTest(unittest.TestCase):
                         str(cls.root / 'stub.c'), str(ARCHIVE), '-lm',
                         '-o', str(cls.particle_probe)],
                        cwd=ROOT, check=True, timeout=120)
+        cls.live_probe = cls.root / 'world-live'
+        subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-I.', '-Iengine', '-DCHUPA_BLOOD_GLB',
+                        'tools/tests/blood/world_live_pipeline.c',
+                        'games/halo/assets/media/v5/blood_glb.c',
+                        str(cls.root / 'stub.c'), str(ARCHIVE), '-lm',
+                        '-o', str(cls.live_probe)],
+                       cwd=ROOT, check=True, timeout=120)
 
     def package(self, tags, pixels, structures, bank_start, map_name):
         out = Path(tempfile.mkdtemp(dir=self.root))
@@ -214,6 +222,64 @@ class BloodWorldTest(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(loaded.returncode, 0, loaded.stderr)
         self.assertIn('primitives=1 vertices=3 indices=3 textures=2', loaded.stdout)
+
+
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/bloodgulch.map').is_file(),
+                         'missing local bloodgulch.map')
+    @unittest.skipUnless((ROOT / 'build/chupa-import').is_file(), 'build chupa-import with --with-blood')
+    def test_local_live_export(self):
+        import_path = ROOT / 'build/chupa-import'
+        if b'chupa_blood_halo_emit_bank' not in subprocess.check_output(['nm', '-gU', str(import_path)]):
+            self.skipTest('chupa-import is the fallback build')
+        source_map = ROOT / 'build/all-maps-bc1-test/source/bloodgulch.map'
+        converted = Path(tempfile.mkdtemp(dir=self.root)) / 'live-converted'
+        converted.mkdir()
+        subprocess.run([str(import_path), str(converted), str(source_map)],
+                       cwd=ROOT, check=True, capture_output=True, timeout=60)
+        level = converted / 'bloodgulch'
+        index = (level / 'index').read_bytes()
+        sizes = struct.unpack_from('<4I', index, 76)
+        bank_start = 2048 + sizes[0] + sizes[1]
+        live = self.root / 'live.glb'
+        result = subprocess.run([str(self.live_probe), str(level / 'tags'),
+                                 str(level / 'pixels'), str(level / 'structures'),
+                                 str(bank_start), str(live)],
+                                capture_output=True, timeout=180)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = live.read_bytes()
+        json_len = struct.unpack_from('<I', data, 12)[0]
+        doc = json.loads(data[20:20 + json_len])
+        binary = data[20 + json_len + 8:]
+        self.assertEqual(len(doc['skins']), 1)
+        self.assertEqual(len(doc['skins'][0]['joints']), 34)
+        self.assertEqual([len(m['primitives']) for m in doc['meshes']], [268, 192])
+        first_skin = doc['meshes'][1]['primitives'][0]
+        self.assertIn('JOINTS_0', first_skin['attributes'])
+        self.assertIn('WEIGHTS_0', first_skin['attributes'])
+        self.assertNotIn('JOINTS_0', doc['meshes'][0]['primitives'][0]['attributes'])
+        views = {v['name']: v for v in doc['bufferViews'] if v.get('name', '').startswith('CHUPA_')}
+        rigs_view = views['CHUPA_rigs_1']
+        rigs = list(struct.iter_unpack('<3f', binary[rigs_view['byteOffset']:
+                                                   rigs_view['byteOffset'] + rigs_view['byteLength']]))
+        self.assertEqual(rigs, [(611.0, 0.0, 18.0), (742.0, 18.0, 11.0), (838.0, 29.0, 5.0)])
+        bind_view = views['CHUPA_bindings_1']
+        bindings = list(struct.iter_unpack('<3f', binary[bind_view['byteOffset']:
+                                                         bind_view['byteOffset'] + bind_view['byteLength']]))
+        self.assertEqual(len(bindings), 114)
+        end = 0
+        definitions = set()
+        for definition, first, count in bindings:
+            self.assertGreaterEqual(first, end)
+            self.assertGreaterEqual(count, 1)
+            end = first + count
+            definitions.add(int(definition))
+        self.assertEqual(end, 460)
+        self.assertEqual(bindings[0][1], 84)
+        self.assertTrue({611, 742, 838}.issubset(definitions))
+        loaded = subprocess.run([str(self.loader), str(live)], capture_output=True, text=True, timeout=120)
+        self.assertEqual(loaded.returncode, 0, loaded.stderr)
+        self.assertIn('instances=460 primitives=460', loaded.stdout)
+        self.assertIn('joints=34', loaded.stdout)
 
     def test_malformed_environment_and_spawns(self):
         tags, pixels, structures = media_fixture.fixture()
