@@ -118,8 +118,9 @@ portable implementations; opt-in engine C units route through centralized
 functions in one process (1 million integer inputs, 10 million RNG steps,
 2,048 deterministic randomized matrix/transform cases, 1,024 randomized
 `matrix4` products, and sphere tangency, zero-direction, interior and endpoint
-cases). Convex clipping and quaternion blending remain C-only pending their own
-differential migration and ABI validation.
+cases). The out-of-line clipper and quaternion blend also have optional
+Blood paths, with ABI declarations local to their C adapters. The tests add
+24,000 clipping comparisons and 12,000 quaternion comparisons.
 
 Blood v0.0.19 native static libraries are currently supported only for native
 macOS arm64 at a macOS 15 deployment target. Ordinary builds need no Blood
@@ -130,14 +131,17 @@ python3 configure.py --engine-only --with-blood
 ninja engine
 python3 -m pytest -q tools/test_engine_blood.py
 blood test chupa.math --release
+blood test chupa.input --release
+blood test chupa.animation --release
+python3 tools/benchmark_engine_blood.py --runs 5
 ```
 
-`libchupa_blood_input.a` and `libchupa_blood_math.a` are release archives with
-package-specific Blood runtime prefixes (required to link both pre-alpha
-staticlibs without duplicate internal symbols); the standalone
-`libchupa_engine.a` incorporates both Blood packages alongside the C objects.
-The macOS Halo and converted Chupa link paths use the same package archives. This option is experimental; do not enable it for unsupported
-architectures or deployment targets.
+The engine and macOS game links use one release `libchupa_blood.a` with
+a shared runtime and modular source namespaces. The standalone engine archive
+includes this object. The separate input/math targets remain available for
+diagnostics, not for linking alongside the combined archive. Keep this backend
+opt-in: see [size, performance and validation](BLOOD.md) for the measured
+regressions, compiler limitations and reproduction instructions.
 
 Build the host static library with:
 
@@ -153,8 +157,8 @@ same sources for each target rather than linking this host archive. The
 shared LP64 build compiles them directly as C11, without the Halo
 prefix or MSVC semantics headers. Use explicit widths for shared
 storage and wrapping clocks, including the voice jitter buffer.
-On native macOS arm64, add `--with-blood` to enable experimental Blood input
-(macOS 15 minimum). The standalone archive includes the Blood implementation.
+On native macOS arm64, add `--with-blood` to enable experimental Blood input,
+math and animation (macOS 15 minimum). The standalone archive includes the Blood implementation.
 Run `python3 configure.py` without `--engine-only` to restore the Halo targets.
 
 The byte queue uses caller-owned storage; the fixed-step clock bounds

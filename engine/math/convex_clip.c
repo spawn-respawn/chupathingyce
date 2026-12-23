@@ -3,6 +3,15 @@
 #include <math.h>
 #include <string.h>
 
+#ifdef CHUPA_BLOOD_MATH
+#include <assert.h>
+#include <stdint.h>
+struct clip_result { uint64_t count; bool clipped; };
+extern struct clip_result chupa_blood_math_convex_clip3(const void *, size_t, void *, size_t,
+	const struct chupa_clip_plane3 *, float, bool);
+static_assert(CHUPA_CLIP_VERTICES_MAX == 512, "Blood clip status values follow maximum");
+#endif
+
 /* Use memcpy so callers can pass their own point type without aliasing it. */
 typedef float point3[3];
 
@@ -67,6 +76,21 @@ int chupa_convex_clip3(const void *points_xyz, size_t count, struct chupa_clip_p
 		input = (const unsigned char *)storage;
 	}
 
+#ifdef CHUPA_BLOOD_MATH
+	/* The byte-oriented API also accepts unaligned triples. Only borrow aligned
+	 * disjoint storage as native Vec3 slices; retain memcpy for the rest. */
+	if ((uintptr_t)input % _Alignof(float) == 0 && (uintptr_t)output % _Alignof(float) == 0)
+	{
+		struct clip_result result = chupa_blood_math_convex_clip3(input, count, output,
+			capacity, &plane, epsilon, keep_coplanar);
+		if (clipped)
+			*clipped = result.clipped;
+		if (result.count > CHUPA_CLIP_VERTICES_MAX)
+			return restore_input(input, count, output, capacity,
+				result.count == 514 ? (int)count : CHUPA_CLIP_NO_SPACE);
+		return (int)result.count;
+	}
+#endif
 	memcpy(previous, input + (count - 1) * sizeof(point3), sizeof(previous));
 	previous_front = plane_value(plane, previous) >= 0.f;
 	for (index = 0; index < count; index++)

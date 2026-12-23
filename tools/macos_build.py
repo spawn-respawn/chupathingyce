@@ -323,7 +323,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             excluded=excluded,
             # macOS-only platform units, with the host's ABI (port/macos/src)
             host_sources=sorted((PORT_DIR / "src").glob("*.c")),
-            engine_flags=["-DCHUPA_BLOOD_MATH=1"] if blood_enabled else [],
+            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1"] if blood_enabled else [],
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
@@ -372,8 +372,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
             bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
         link_inputs = [*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries]
-        blood_link_inputs = ([sln.build_dir / "engine/libchupa_blood_input.a",
-                              sln.build_dir / "engine/libchupa_blood_math.a"] if blood_enabled else [])
+        blood_link_inputs = [sln.build_dir / "engine/libchupa_blood.a"] if blood_enabled else []
         link_flags: dict[str, NinjaPathOrPaths | None] = {
             "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
             "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []),

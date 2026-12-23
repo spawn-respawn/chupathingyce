@@ -1,0 +1,183 @@
+# Blood v0.0.19 on native macOS arm64
+
+**Keep C as the default.** One runtime substantially reduces archive size, but
+Blood is not smaller than C. Even with dead stripping the game grew, and most
+hot loops slowed down. The best next experiment is a slice-based batch API
+that pays for one export guard per workload, not per vector. Do not disable
+contracts or change floating-point evaluation to obtain a speedup.
+
+## Accounting for the original archive
+
+Measured at the math checkpoint on Apple silicon (T6020). Compare `ar -tv`
+including the sorted symbol index, not the sum of the two standalone archives:
+merging replaces their indexes and renames the members.
+
+| Change from 200,320 to 868,936 bytes | Bytes |
+|---|---:|
+| `blood0_prelink.o` (input) | 326,928 |
+| `blood1_prelink.o` (math) | 341,384 |
+| `pose.o`, `stick_axis.o`, `frustum.o`, `submission3.o` | -648 + 16 - 24 - 392 = -1,048 |
+| sorted index (4,360 to 5,552) | 1,192 |
+| archive headers, extended names and padding | 160 |
+| **Total** | **668,616** |
+
+Mach-O section bytes from `size -m`, with `nm -n` text intervals attributed
+by symbol names (including any trailing alignment):
+
+| Per member | Input | Math |
+|---|---:|---:|
+| `__text` | 142,656 | 150,976 |
+| of which `blood$std.*` | 121,612 | 121,612 |
+| other non-package text including runtime glue | 20,392 | 20,392 |
+| package bodies | 284 | 2,744 |
+| public export entry points | 368 | 6,228 |
+| `__blood_blame` | 16,200 | 17,029 |
+| other file-backed sections (constants, literals, strings, TLS) | 12,128 | 12,179 |
+| rest of object (commands, relocation and symbol/string tables, padding) | 155,944 | 161,200 |
+
+No DWARF sections in either release object. Zero-fill adds 5,749 virtual
+bytes each, not file payload. Each library contains **one** `prelink.o`:
+one reference pulls in allocator, slab, profiler, unwind and trap support as
+well as unused functions. Distinct `chupa_input` and `chupa_math` prefixes
+avoid collisions in public runtime glue; they don't share the local runtime.
+The inline headers select one implementation per translation unit. Unrouted
+callers can still inline C; there is no second full C math library in the
+archive. The new clip adapter deliberately retains C for unaligned storage.
+
+`tools/blood_build.py` stages a temporary package whose entry is `chupa`,
+with the union of the three FFI lists and untouched namespace sources.
+With entry `chupa.math` the compiler silently omitted input exports even
+when listed. The build now checks the export set with `nm`. One prefix,
+`chupa_engine`, suffices. Combined Blood library: **333,016 bytes**;
+merged engine: **532,400**, down 336,536 from the checkpoint with two more
+operations. The source packages remain independently testable.
+
+## Stripped Halo executable bytes
+
+Same arm64 macOS 15 target, normal game optimization flags, engine `-O2
+-ffp-contract=off`, no LTO, same dependencies. Both columns use `strip`;
+the second also passes `-Wl,-dead_strip` at link time. Dead stripping is an
+experiment here, not a change to production link flags.
+
+| Build | Normal | Dead strip |
+|---|---:|---:|
+| C | 37,088,664 | 34,804,952 |
+| Original input + math | 37,438,552 | 34,821,832 |
+| Separate packages after adding clip | 37,438,584 | 34,821,864 |
+| Combined including clip + blend | 37,256,008 | 34,821,896 |
+
+The original row relinks using the checkpoint's two extracted objects and
+C clip/blend objects. Combined growth is 167,344 or 16,944 bytes respectively.
+File alignment and signatures matter. In the combined dead-strip link map,
+100 live Blood symbol entries total 13,093 bytes vs 1,887 discarded entries
+summing to 161,519. Only 248 bytes of blame data remain. Live exports are
+stick dead zone, mouse delta, clip, blend, mat3 apply and transform point.
+Do not infer that Halo calls every migrated helper from the unstripped symbol
+list. Plain `strip` removes names, not unreachable code.
+
+Thin LTO produced a native prelink object without a platform load command;
+full LTO produced a 552,840-byte math archive. Both failed normal Apple
+linking with unresolved `_inline-asm` in unwind support. Use `--lto=off`;
+there is no demonstrated cross-language inlining. `--emit ir` requires a
+build entry, and `--rt-prefix` only works for libraries. In a scratch copy,
+removing the RNG export attributes and calling the same helper from a `main`
+probe produced `mul i32 ..., 1664525` then `add i32 ..., 1013904223` without
+signed-overflow assumptions. This is helper IR, not export wrapper IR.
+
+## Benchmark results
+
+Median ns/op over five alternating process runs; lower is better. Each row
+uses 2,048 passes over 256 deterministic inputs, seed 17. Single calls use
+non-inlined wrappers; batches let Clang optimize the entire loop over public
+APIs. These are throughput measurements, not serialized latency. The scene
+case composes transforms, transforms a center and tests a ray. No fast math.
+
+| Operation | C single | Blood single | C batch | Blood batch |
+|---|---:|---:|---:|---:|
+| Copy control | 0.94 | 0.94 | 0.19 | 0.20 |
+| Non-inlined scalar LCG ABI | 1.55 | 2.78 | 0.94 | 2.47 |
+| LCG advance | 0.94 | 2.78 | 0.31 | 2.16 |
+| Next u16 + state | 0.94 | 7.24 | 0.43 | 6.68 |
+| Floor log2 | 12.92 | 7.37 | 13.27 | 6.73 |
+| Ceil log2 | 13.18 | 7.70 | 13.68 | 7.05 |
+| Nearest isqrt | 10.62 | 37.73 | 10.70 | 37.47 |
+| Determinant | 1.37 | 7.38 | 1.32 | 7.02 |
+| Apply | 1.25 | 8.41 | 0.94 | 9.33 |
+| Transpose | 1.02 | 10.20 | 0.88 | 9.21 |
+| Mat3 inverse | 3.15 | 10.64 | 2.98 | 10.01 |
+| Vector | 1.29 | 44.65 | 1.09 | 40.49 |
+| Point | 1.45 | 8.58 | 1.24 | 8.16 |
+| Inverse vector | 1.70 | 41.82 | 1.46 | 40.98 |
+| Inverse point | 1.87 | 42.33 | 1.69 | 40.67 |
+| Transform inverse | 2.17 | 41.57 | 1.83 | 43.79 |
+| Compose | 5.85 | 46.78 | 5.74 | 44.98 |
+| Matrix4 | 12.15 | 11.68 | 2.36 | 10.99 |
+| Ray | 2.25 | 15.66 | 1.41 | 14.38 |
+| Segment | 2.12 | 14.62 | 1.50 | 14.19 |
+| Clip | 18.42 | 60.26 | 17.94 | 59.25 |
+| Blend | 2.63 | 8.72 | 2.03 | 8.26 |
+| Scene | 8.11 | 67.65 | 6.99 | 66.61 |
+
+Scene throughput fell from 143.1 to 15.0 million ops/s. Stripped benchmark
+executables: 68,344 vs 85,840 bytes. Separate warmed dyld interposition
+observed zero malloc/calloc/realloc/mmap calls in the loops on either side;
+this excludes startup and cannot detect reuse inside a private arena.
+The runner prints throughput and static instruction counts by symbol, not
+dynamic instructions: wrappers can tail-branch and counts exclude callees.
+
+`otool -tvV` shows `madd` in the 13-instruction advance export, but also a
+trap-guard reset. The matched scalar control suggests ~1.2 ns extra per
+single export, not a universal ABI constant. Floor log uses `clz`. Matrix4
+uses NEON `fmul.4s` and `fadd.4s` without contraction; `setjmp`, blame and
+contract failure paths remain. Vector also calls export enter/leave. SIMD
+inside a kernel does not restore C's cross-call loop optimization.
+
+## Safety boundaries and reproduction
+
+Clip borrows aligned disjoint Vec3 slices; exact aliasing first snapshots
+only the input into bounded stack storage. Other overlap remains outside the
+API. Capacity is checked before merging; 513/514 signal exhaustion/restore
+outside the 0..512 count range. The C adapter owns validation and restoration.
+Quaternion blend selects the shortest hemisphere but **does not normalize**,
+matching the existing API. Normalization stays with callers. No bit differences
+were observed in the exercised clip and quaternion comparisons; this is not
+proof of full-game determinism or portability of Blood's aggregate ABI.
+
+```sh
+python3 configure.py --engine-only && ninja engine
+wc -c build/engine/libchupa_engine.a
+python3 configure.py --engine-only --with-blood && ninja -v engine
+ar -tv build/engine/libchupa_engine.a
+size -m build/engine/libchupa_blood.a
+nm -n build/engine/libchupa_blood.a
+for ns in input math animation; do blood test chupa.$ns --release; done
+PYTHONPATH=tools python3 -m pytest -q -rs tools/test_engine*.py tools/test_saved_game*.py tools/test_glb_scene.py tools/test_visual_parity.py
+python3 -m unittest -v tools.test_visual_parity  # with NumPy and Pillow
+python3 tools/benchmark_engine_blood.py --runs 5
+otool -tvV build/engine/bench/blood
+```
+
+For matched game builds, run from the repo root with local Halo dependencies.
+Use a separate Ninja file so regeneration cannot revert the C deployment
+floor. Preserve the response file for the second link.
+
+```sh
+set -e
+d=$(mktemp -d)
+for mode in c blood; do
+  opt=''; if [ "$mode" = blood ]; then opt=--with-blood; fi
+  python3 configure.py $opt
+  perl -pe 's/arm64-apple-macos13\.0/arm64-apple-macos15.0/g' build.ninja > "$d/$mode.ninja"
+  ninja -f "$d/$mode.ninja" -d keeprsp build/macos/chupathingy
+  strip -o "$d/$mode.normal" build/macos/chupathingy
+  ninja -f "$d/$mode.ninja" -t commands build/macos/chupathingy | tail -1 > "$d/$mode.link"
+  sed "s|-o build/macos/chupathingy |-Wl,-dead_strip,-map,$d/$mode.map -o $d/$mode.dead |" "$d/$mode.link" | sh
+  strip "$d/$mode.dead"
+  wc -c "$d/$mode.normal" "$d/$mode.dead"
+done
+grep -a '^0x.*_chupa_blood_' "$d/blood.map"
+```
+
+Local checks covered engine fixtures, differential and C++ linkage tests,
+AI and saved-game tests, and offline visual budgets/manifest checks. Live
+simulation, reference captures and display-dependent rendering were not run.

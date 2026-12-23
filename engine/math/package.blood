@@ -20,5 +20,6 @@ Package {
         "chupa_blood_math_transform3_compose",
         "chupa_blood_math_sphere_query",
         "chupa_blood_math_matrix4_product",
+        "chupa_blood_math_convex_clip3",
     ] }
 }

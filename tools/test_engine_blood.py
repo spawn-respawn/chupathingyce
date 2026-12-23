@@ -36,6 +36,15 @@ def test_blood_math_differential():
                     "-o", str(routed)], cwd=ROOT, check=True, timeout=60)
     subprocess.run([str(routed)], cwd=ROOT, check=True, timeout=60)
 
+    flags = [cc, "-std=c11", "-O2", "-ffp-contract=off", "-Iengine"]
+    reference = executable.with_name("clip-reference.o")
+    clip = executable.with_name("clip-differential")
+    subprocess.run([*flags, "-Dchupa_convex_clip3=reference_clip", "-c",
+                    "engine/math/convex_clip.c", "-o", reference], cwd=ROOT, check=True)
+    subprocess.run([*flags, "tools/tests/blood/clip_differential.c", reference,
+                    "build/engine/libchupa_engine.a", "-o", clip], cwd=ROOT, check=True)
+    subprocess.run([clip], cwd=ROOT, check=True, timeout=60)
+
     cxx = shutil.which("clang++")
     if not cxx:
         pytest.skip("clang++ is required for the C++ linkage check")
