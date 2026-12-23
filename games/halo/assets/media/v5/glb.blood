@@ -119,6 +119,14 @@ struct GlbGeometry {
     prim_base: u64,
     vert_base: u64,
     index_base: u64,
+    live: bool,
+    skin_start: u32,
+    palette_count: u32,
+    palette_at: u64,
+    bindings_count: u32,
+    bindings_at: u64,
+    rigs_count: u32,
+    rigs_at: u64,
 }
 
 struct GlbShader {
@@ -272,9 +280,11 @@ fn glb_copy(source: [u8], source_at: u64, mut out: [u8], out_at: u64, length: u6
 
 fn glb_geometry_info(geometry: [u8]) -> GlbGeometry fails { CatalogError, chupa.serialization.ReadError } {
     if geometry.len() < 16 || geometry[0] != 67 || geometry[1] != 71 ||
-        geometry[2] != 69 || geometry[3] != 79 || word(geometry, 4)? != 1 {
+        geometry[2] != 69 || geometry[3] != 79 {
         fail CatalogError.Malformed { at: 0 }
     }
+    let version = word(geometry, 4)?
+    if version != 1 && version != 2 { fail CatalogError.Malformed { at: 4 } }
     let sections = word(geometry, 8)?
     if sections == 0 || sections > 16 { fail CatalogError.Malformed { at: 8 } }
     let total_verts: u64 = 0
@@ -292,8 +302,64 @@ fn glb_geometry_info(geometry: [u8]) -> GlbGeometry fails { CatalogError, chupa.
     let vert_base = prim_base + total_prims * 32
     let index_base = vert_base + total_verts * 56
     if total_prims > 2048 || total_verts > 8000000 || total_indices > 24000000 ||
-        index_base + total_indices * 4 != geometry.len() {
+        index_base + total_indices * 4 > geometry.len() {
         fail CatalogError.Malformed { at: 0 }
+    }
+    let skin_start = word(geometry, 12)?
+    let mut_palette_count: u32 = 0
+    let mut_palette_at: u64 = 0
+    let mut_bindings_count: u32 = 0
+    let mut_bindings_at: u64 = 0
+    let mut_rigs_count: u32 = 0
+    let mut_rigs_at: u64 = 0
+    if version == 1 {
+        if skin_start != 0 || index_base + total_indices * 4 != geometry.len() {
+            fail CatalogError.Malformed { at: 12 }
+        }
+    } else {
+        if skin_start.to_u64() > total_prims { fail CatalogError.Malformed { at: 12 } }
+        let trailer = index_base + total_indices * 4
+        if trailer + 4 > geometry.len() { fail CatalogError.Malformed { at: trailer } }
+        mut_palette_count = word(geometry, trailer)?
+        if mut_palette_count > 60 { fail CatalogError.Malformed { at: trailer } }
+        mut_palette_at = trailer + 4
+        let mut_pos = mut_palette_at + mut_palette_count.to_u64() * 64
+        if mut_pos + 4 > geometry.len() { fail CatalogError.Malformed { at: mut_pos } }
+        mut_bindings_count = word(geometry, mut_pos)?
+        if mut_bindings_count > 256 { fail CatalogError.Malformed { at: mut_pos } }
+        mut_bindings_at = mut_pos + 4
+        mut_pos = mut_bindings_at + mut_bindings_count.to_u64() * 12
+        if mut_pos + 4 > geometry.len() { fail CatalogError.Malformed { at: mut_pos } }
+        mut_rigs_count = word(geometry, mut_pos)?
+        if mut_rigs_count > 256 { fail CatalogError.Malformed { at: mut_pos } }
+        mut_rigs_at = mut_pos + 4
+        mut_pos = mut_rigs_at + mut_rigs_count.to_u64() * 12
+        if mut_pos != geometry.len() ||
+            (skin_start.to_u64() < total_prims && mut_palette_count == 0) {
+            fail CatalogError.Malformed { at: mut_pos }
+        }
+        // Every palette matrix, binding triple and rig triple is finite float data.
+        let p: u64 = 0
+        while p < mut_palette_count.to_u64() * 16 {
+            if !std.f32.from_bits(word(geometry, mut_palette_at + p * 4)?).is_finite() {
+                fail CatalogError.Malformed { at: mut_palette_at + p * 4 }
+            }
+            p += 1
+        }
+        let b: u64 = 0
+        while b < mut_bindings_count.to_u64() * 3 {
+            if !std.f32.from_bits(word(geometry, mut_bindings_at + b * 4)?).is_finite() {
+                fail CatalogError.Malformed { at: mut_bindings_at + b * 4 }
+            }
+            b += 1
+        }
+        let r: u64 = 0
+        while r < mut_rigs_count.to_u64() * 3 {
+            if !std.f32.from_bits(word(geometry, mut_rigs_at + r * 4)?).is_finite() {
+                fail CatalogError.Malformed { at: mut_rigs_at + r * 4 }
+            }
+            r += 1
+        }
     }
     s = 0
     let cprims: u64 = 0
@@ -340,7 +406,11 @@ fn glb_geometry_info(geometry: [u8]) -> GlbGeometry fails { CatalogError, chupa.
     }
     GlbGeometry { sections: sections, prims: total_prims.to_u32(),
         vertices: total_verts.to_u32(), indices: total_indices.to_u32(),
-        prim_base: prim_base, vert_base: vert_base, index_base: index_base }
+        prim_base: prim_base, vert_base: vert_base, index_base: index_base,
+        live: version == 2, skin_start: skin_start,
+        palette_count: mut_palette_count, palette_at: mut_palette_at,
+        bindings_count: mut_bindings_count, bindings_at: mut_bindings_at,
+        rigs_count: mut_rigs_count, rigs_at: mut_rigs_at }
 }
 
 fn glb_class(tags: [u8], at: u64, a: u8, b: u8, c: u8, d: u8) -> bool {

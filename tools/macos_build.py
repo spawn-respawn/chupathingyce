@@ -414,6 +414,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             Path("games/halo/assets/media/v5/bitmap_catalog.c"),
             Path("games/halo/assets/media/v5/blood_texture.c"),
             Path("games/halo/assets/media/v5/blood_glb.c"),
+            Path("games/halo/assets/media/v5/blood_objects.c"),
             Path("games/halo/assets/media/v5/sample_catalog.c"),
             *([] if live else [Path("games/halo/assets/media/media_catalog.c")]),
             *(Path("games/halo/state") / f"{name}.c" for name in
@@ -428,6 +429,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                 flags += " -DCHUPA_BLOOD_BITMAPS"
             if blood_enabled and source.name == "blood_glb.c":
                 flags += " -DCHUPA_BLOOD_GLB"
+            if blood_enabled and source.name == "blood_objects.c":
+                flags += " -DCHUPA_BLOOD_OBJECTS"
             if blood_enabled and source.name == "bsp_catalog.c":
                 flags += " -DCHUPA_BLOOD_BSP"
             if blood_enabled and source.name == "model_catalog.c":

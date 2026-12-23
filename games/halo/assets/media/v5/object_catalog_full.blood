@@ -1,0 +1,919 @@
+namespace chupa.halo_banks
+
+// Blood-native full offline object-schema catalog. A compact schema table
+// (generated from the reference definitions by tools/object_schema.py) drives
+// decoding of all object classes into the portable objects.json schema.
+
+// 'type'
+const OT_TYPE: [u8; 4] = [116, 121, 112, 101]
+// 'path'
+const OT_PATH: [u8; 4] = [112, 97, 116, 104]
+// 'fields'
+const OT_FIELDS: [u8; 6] = [102, 105, 101, 108, 100, 115]
+// 'dependencies'
+const OT_DEPS: [u8; 12] = [100, 101, 112, 101, 110, 100, 101, 110, 99, 105, 101, 115]
+// 'asset'
+const OT_ASSET: [u8; 5] = [97, 115, 115, 101, 116]
+// 'name'
+const OT_NAME: [u8; 4] = [110, 97, 109, 101]
+// 'value'
+const OT_VALUE: [u8; 5] = [118, 97, 108, 117, 101]
+// 'bits'
+const OT_BITS: [u8; 4] = [98, 105, 116, 115]
+// 'enabled'
+const OT_ENABLED: [u8; 7] = [101, 110, 97, 98, 108, 101, 100]
+// 'sha256'
+const OT_SHA: [u8; 6] = [115, 104, 97, 50, 53, 54]
+// 'hulls'
+const OT_HULLS: [u8; 5] = [104, 117, 108, 108, 115]
+// 'file'
+const OT_FILE: [u8; 4] = [102, 105, 108, 101]
+// 'size'
+const OT_SIZE: [u8; 4] = [115, 105, 122, 101]
+// 'version'
+const OT_VERSION: [u8; 7] = [118, 101, 114, 115, 105, 111, 110]
+// 'source_sha256'
+const OT_SOURCE: [u8; 13] = [115, 111, 117, 114, 99, 101, 95, 115, 104, 97, 50, 53, 54]
+// 'objects'
+const OT_OBJECTS: [u8; 7] = [111, 98, 106, 101, 99, 116, 115]
+// 'tag'
+const OT_TAG: [u8; 3] = [116, 97, 103]
+// 'tag/'
+const OT_TAG_PREFIX: [u8; 4] = [116, 97, 103, 47]
+// '.cbsp'
+const OT_CBSP_EXT: [u8; 5] = [46, 99, 98, 115, 112]
+
+struct ObjSchema {
+    roots: u64,
+    defs: u64,
+    fields: u64,
+    enum_tables: u64,
+    enum_symbols: u64,
+    flag_tables: u64,
+    flag_symbols: u64,
+    strings: u64,
+    tag_count: u32,
+}
+
+fn obj_open_schema(tags: [u8], schema: [u8]) -> ObjSchema fails { CatalogError } {
+    if schema.len() < 36 || schema[0] != 79 || schema[1] != 83 ||
+        schema[2] != 67 || schema[3] != 72 || word(schema, 4)? != 1 {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let roots_count = word(schema, 8)?
+    let defs_count = word(schema, 12)?
+    let fields_count = word(schema, 16)?
+    let enum_tables = word(schema, 20)?
+    let enum_symbols = word(schema, 24)?
+    let flag_tables = word(schema, 28)?
+    let flag_symbols = word(schema, 32)?
+    let off_roots = 36
+    let off_defs = off_roots + roots_count.to_u64() * 8
+    let off_fields = off_defs + defs_count.to_u64() * 16
+    let off_et = off_fields + fields_count.to_u64() * 20
+    let off_es = off_et + enum_tables.to_u64() * 8
+    let off_ft = off_es + enum_symbols.to_u64() * 8
+    let off_fs = off_ft + flag_tables.to_u64() * 8
+    let off_strings = off_fs + flag_symbols.to_u64() * 8
+    if roots_count != 8 || defs_count == 0 || defs_count > 4096 ||
+        fields_count > 65535 || off_strings > schema.len() {
+        fail CatalogError.Malformed { at: 8 }
+    }
+    if tags.len() < 36 || tags.len() > 0x1600000 ||
+        !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count > 65535 || tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    ObjSchema { roots: off_roots, defs: off_defs, fields: off_fields,
+        enum_tables: off_et, enum_symbols: off_es, flag_tables: off_ft,
+        flag_symbols: off_fs, strings: off_strings, tag_count: tag_count }
+}
+
+fn obj_lit(mut out: [u8], pos: u64, token: [u8], write: bool) -> u64 {
+    if write {
+        let i: u64 = 0
+        while i < token.len() {
+            out[pos + i] = token[i]
+            i += 1
+        }
+    }
+    pos + token.len()
+}
+
+fn obj_ch(mut out: [u8], pos: u64, value: u8, write: bool) -> u64 {
+    if write { out[pos] = value }
+    pos + 1
+}
+
+fn obj_dec(mut out: [u8], pos: u64, write: bool, value: u64) -> u64 {
+    glb_dec(mut out, pos, write, value)
+}
+
+fn obj_signed(mut out: [u8], pos: u64, write: bool, magnitude: u64, negative: bool) -> u64 {
+    let p = if negative { obj_ch(mut out, pos, 45, write) } else { pos }
+    obj_dec(mut out, p, write, magnitude)
+}
+
+fn obj_hex(mut out: [u8], pos: u64, write: bool, digest: [u8; 32]) -> u64 {
+    let digits: [u8; 16] = [48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102]
+    if write {
+        let i: u64 = 0
+        while i < 32 {
+            out[pos + i * 2] = digits[(digest[i] >> 4).to_u32()]
+            out[pos + i * 2 + 1] = digits[(digest[i] & 15).to_u32()]
+            i += 1
+        }
+    }
+    pos + 64
+}
+
+fn obj_schema_strlen(schema: [u8], sv: ObjSchema, off: u32) -> u64 fails { CatalogError } {
+    let at = sv.strings + off.to_u64()
+    if at >= schema.len() { fail CatalogError.Malformed { at: at } }
+    let n: u64 = 0
+    while at + n < schema.len() && schema[at + n] != 0 { n += 1 }
+    if at + n >= schema.len() { fail CatalogError.Malformed { at: at } }
+    n
+}
+
+fn obj_schema_raw(mut out: [u8], pos: u64, write: bool, schema: [u8], sv: ObjSchema,
+    off: u32) -> u64 fails { CatalogError } {
+    let n = obj_schema_strlen(schema, sv, off)?
+    let at = sv.strings + off.to_u64()
+    let p = pos
+    if write {
+        let i: u64 = 0
+        while i < n {
+            out[p + i] = schema[at + i]
+            i += 1
+        }
+    }
+    p + n
+}
+
+fn obj_schema_key(mut out: [u8], pos: u64, write: bool, schema: [u8], sv: ObjSchema,
+    off: u32) -> u64 fails { CatalogError } {
+    let p = obj_ch(mut out, pos, 34, write)
+    p = obj_schema_raw(mut out, p, write, schema, sv, off)?
+    obj_ch(mut out, p, 34, write)
+}
+
+fn obj_json_string(mut out: [u8], pos: u64, write: bool, source: [u8],
+    start: u64, length: u64) -> u64 fails { CatalogError } {
+    if !chupa.assets.span_valid(source.len(), start, length) {
+        fail CatalogError.Malformed { at: start }
+    }
+    let digits: [u8; 16] = [48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70]
+    let p = obj_ch(mut out, pos, 34, write)
+    let i: u64 = 0
+    while i < length {
+        let c = source[start + i]
+        if c == 34 {
+            if write { out[p] = 92; out[p + 1] = 34 }
+            p += 2
+        } else if c == 92 {
+            if write { out[p] = 92; out[p + 1] = 92 }
+            p += 2
+        } else if c == 10 {
+            if write { out[p] = 92; out[p + 1] = 110 }
+            p += 2
+        } else if c == 13 {
+            if write { out[p] = 92; out[p + 1] = 114 }
+            p += 2
+        } else if c == 9 {
+            if write { out[p] = 92; out[p + 1] = 116 }
+            p += 2
+        } else if c < 32 || c >= 127 {
+            if write {
+                out[p] = 92; out[p + 1] = 117; out[p + 2] = 48; out[p + 3] = 48
+                out[p + 4] = digits[(c >> 4).to_u32()]
+                out[p + 5] = digits[(c & 15).to_u32()]
+            }
+            p += 6
+        } else {
+            if write { out[p] = c }
+            p += 1
+        }
+        i += 1
+    }
+    obj_ch(mut out, p, 34, write)
+}
+
+fn obj_key_char(mut out: [u8], pos: u64, write: bool, c: u8) -> u64 {
+    let digits: [u8; 16] = [48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70]
+    let lc = if c >= 65 && c <= 90 { c + 32 } else { c }
+    if (lc >= 97 && lc <= 122) || (lc >= 48 && lc <= 57) ||
+        lc == 95 || lc == 46 || lc == 45 || lc == 126 {
+        return obj_ch(mut out, pos, lc, write)
+    }
+    let p = obj_ch(mut out, pos, 37, write)
+    p = obj_ch(mut out, p, digits[(lc >> 4).to_u32()], write)
+    obj_ch(mut out, p, digits[(lc & 15).to_u32()], write)
+}
+
+fn obj_name(tags: [u8], base: u32, slot: u32) -> (u64, u64) fails { CatalogError } {
+    let entry = 36 + slot.to_u64() * 32
+    let addr = word(tags, entry + 16)?
+    if addr < base { fail CatalogError.Malformed { at: entry + 16 } }
+    let off = (addr - base).to_u64()
+    if off >= tags.len() { fail CatalogError.Malformed { at: entry + 16 } }
+    let limit = if tags.len() - off < 1024 { tags.len() - off } else { 1024 }
+    let i: u64 = 0
+    while i < limit {
+        if tags[off + i] == 0 { return (off, i) }
+        i += 1
+    }
+    fail CatalogError.Malformed { at: entry + 16 }
+}
+
+fn obj_identity_raw(mut buf: [u8], pos_in: u64, tags: [u8], base: u32, slot: u32) -> u64 fails { CatalogError } {
+    if slot >= word(tags, 12)? { fail CatalogError.Malformed { at: slot.to_u64() } }
+    let entry = 36 + slot.to_u64() * 32
+    let p = obj_lit(mut buf, pos_in, [116,97,103,47], true)
+    let mut_p = p
+    let k: u64 = 0
+    while k < 4 {
+        mut_p = obj_key_char(mut buf, mut_p, true, tags[entry + 3 - k])
+        k += 1
+    }
+    mut_p = obj_ch(mut buf, mut_p, 47, true)
+    let (off, length) = obj_name(tags, base, slot)?
+    let i: u64 = 0
+    while i < length {
+        let c = tags[off + i]
+        mut_p = obj_key_char(mut buf, mut_p, true, if c == 92 { 47 } else { c })
+        i += 1
+    }
+    mut_p
+}
+
+fn obj_identity(mut out: [u8], pos: u64, write: bool, tags: [u8], base: u32,
+    slot: u32) -> u64 fails { CatalogError } {
+    if slot >= word(tags, 12)? { fail CatalogError.Malformed { at: slot.to_u64() } }
+    let entry = 36 + slot.to_u64() * 32
+    let p = obj_ch(mut out, pos, 34, write)
+    let mut_p = obj_lit(mut out, p, [116,97,103,47], write)
+    let k: u64 = 0
+    while k < 4 {
+        mut_p = obj_key_char(mut out, mut_p, write, tags[entry + 3 - k])
+        k += 1
+    }
+    mut_p = obj_ch(mut out, mut_p, 47, write)
+    let (off, length) = obj_name(tags, base, slot)?
+    let i: u64 = 0
+    while i < length {
+        let c = tags[off + i]
+        mut_p = obj_key_char(mut out, mut_p, write, if c == 92 { 47 } else { c })
+        i += 1
+    }
+    obj_ch(mut out, mut_p, 34, write)
+}
+
+fn obj_dep_add(mut deps: [u8], slot: u32) -> bool fails { CatalogError } {
+    let count = word(deps, 0)?
+    if count >= 128 { fail CatalogError.Malformed { at: count.to_u64() } }
+    if !obj_put_u32(mut deps, 4 + count.to_u64() * 4, slot) { fail CatalogError.Malformed { at: count.to_u64() } }
+    if !obj_put_u32(mut deps, 0, count + 1) { fail CatalogError.Malformed { at: 0 } }
+    true
+}
+
+fn obj_dep_cmp(tags: [u8], base: u32, a: u32, b: u32) -> i32 fails { CatalogError } {
+    let ba: [u8; 4096] = [0; 4096]
+    let bb: [u8; 4096] = [0; 4096]
+    let la = obj_identity_raw(mut ba, 0, tags, base, a)?
+    let lb = obj_identity_raw(mut bb, 0, tags, base, b)?
+    let n = if la < lb { la } else { lb }
+    let i: u64 = 0
+    while i < n {
+        if ba[i] != bb[i] { return if ba[i] < bb[i] { -1 } else { 1 } }
+        i += 1
+    }
+    if la < lb { -1 } else if la > lb { 1 } else { 0 }
+}
+
+fn obj_deps_emit(tags: [u8], base: u32, mut deps: [u8], mut out: [u8],
+    pos_in: u64, write: bool) -> u64 fails { CatalogError } {
+    let count = word(deps, 0)?
+    let slots: [u32; 128] = [0; 128]
+    let i: u32 = 0
+    while i < count {
+        slots[i] = word(deps, 4 + i.to_u64() * 4)?
+        i += 1
+    }
+    // insertion sort by portable identity
+    i = 1
+    while i < count {
+        let j = i
+        let mut_j = j
+        while mut_j > 0 {
+            let c = obj_dep_cmp(tags, base, slots[mut_j - 1], slots[mut_j])?
+            if c <= 0 { mut_j = 0 } else {
+                let tmp = slots[mut_j - 1]
+                slots[mut_j - 1] = slots[mut_j]
+                slots[mut_j] = tmp
+                mut_j -= 1
+            }
+        }
+        i += 1
+    }
+    let p = obj_lit(mut out, pos_in, [44,34,100,101,112,101,110,100,101,110,99,105,101,115,34,58,91], write)
+    let mut_p = p
+    let emitted: u32 = 0
+    i = 0
+    while i < count {
+        if emitted == 0 || (emitted > 0 && obj_dep_cmp(tags, base, slots[i - 1], slots[i])? != 0) {
+            if emitted != 0 { mut_p = obj_ch(mut out, mut_p, 44, write) }
+            mut_p = obj_identity(mut out, mut_p, write, tags, base, slots[i])?
+            emitted += 1
+            i += 1
+        } else { i += 1 }
+    }
+    obj_ch(mut out, mut_p, 93, write)
+}
+
+fn obj_float32(mut out: [u8], pos_in: u64, write: bool, bits: u32) -> u64 fails { CatalogError } {
+    let sign = (bits & 0x80000000) != 0
+    let exp = (bits >> 23) & 255
+    let frac = bits & 0x7fffff
+    if exp == 255 { fail CatalogError.Malformed { at: 0 } }
+    if exp == 0 && frac == 0 {
+        let p = if sign { obj_lit(mut out, pos_in, [45,48,46,48], write) }
+            else { obj_lit(mut out, pos_in, [48,46,48], write) }
+        return p
+    }
+    let mantissa: u64 = if exp == 0 { frac.to_u64() } else {
+        (0x800000 | frac).to_u64()
+    }
+    let exponent: i32 = if exp == 0 { -149 } else { exp.to_i32() - 150 }
+    let digits: [u32; 24] = [0; 24]
+    digits[0] = (mantissa % 1000000000).to_u32()
+    digits[1] = (mantissa / 1000000000).to_u32()
+    let n: u32 = if digits[1] != 0 { 2 } else { 1 }
+    let mut_n = n
+    let k: u32 = if exponent < 0 { (-exponent).to_u32() } else { 0 }
+    if exponent < 0 {
+        let remaining: u32 = k
+        let mut_rem = remaining
+        while mut_rem > 0 {
+            let chunk = if mut_rem >= 13 { 13 } else { mut_rem }
+            let factor: u64 = 1
+            let mut_factor = factor
+            let c: u32 = 0
+            while c < chunk {
+                mut_factor *= 5
+                c += 1
+            }
+            let carry: u64 = 0
+            let mut_carry = carry
+            let di: u32 = 0
+            while di < mut_n {
+                let v = digits[di.to_u64()].to_u64() * mut_factor + mut_carry
+                digits[di.to_u64()] = (v % 1000000000).to_u32()
+                mut_carry = v / 1000000000
+                di += 1
+            }
+            while mut_carry != 0 {
+                if mut_n >= 24 { fail CatalogError.Malformed { at: 0 } }
+                digits[mut_n.to_u64()] = (mut_carry % 1000000000).to_u32()
+                mut_carry /= 1000000000
+                mut_n += 1
+            }
+            mut_rem -= chunk
+        }
+    } else if exponent > 0 {
+        let mut_rem = exponent.to_u32()
+        while mut_rem > 0 {
+            let chunk = if mut_rem >= 29 { 29 } else { mut_rem }
+            let factor: u64 = 1u64 << chunk
+            let carry: u64 = 0
+            let mut_carry = carry
+            let di: u32 = 0
+            while di < mut_n {
+                let v = digits[di.to_u64()].to_u64() * factor + mut_carry
+                digits[di.to_u64()] = (v % 1000000000).to_u32()
+                mut_carry = v / 1000000000
+                di += 1
+            }
+            while mut_carry != 0 {
+                if mut_n >= 24 { fail CatalogError.Malformed { at: 0 } }
+                digits[mut_n.to_u64()] = (mut_carry % 1000000000).to_u32()
+                mut_carry /= 1000000000
+                mut_n += 1
+            }
+            mut_rem -= chunk
+        }
+    }
+    let chars: [u8; 256] = [0; 256]
+    let mut_len: u64 = 0
+    let top = mut_n - 1
+    let mut_v = digits[top.to_u64()]
+    let top_digits: [u8; 9] = [0; 9]
+    let td: u64 = 0
+    let mut_td = td
+    if mut_v == 0 { chars[0] = 48; mut_len = 1 } else {
+        let td_arr: [u8; 9] = [0; 9]
+        while mut_v != 0 {
+            td_arr[mut_td] = 48 + (mut_v % 10).to_u8()
+            mut_v /= 10
+            mut_td += 1
+        }
+        while mut_td > 0 {
+            mut_td -= 1
+            chars[mut_len] = td_arr[mut_td]
+            mut_len += 1
+        }
+    }
+    let di: u32 = top
+    let mut_di = di
+    while mut_di > 0 {
+        mut_di -= 1
+        let mut_d = digits[mut_di]
+        let part: [u8; 9] = [0; 9]
+        let pi: u64 = 9
+        let mut_pi = pi
+        while mut_pi > 0 {
+            mut_pi -= 1
+            part[mut_pi] = 48 + (mut_d % 10).to_u8()
+            mut_d /= 10
+        }
+        let pj: u64 = 0
+        while pj < 9 {
+            chars[mut_len] = part[pj]
+            mut_len += 1
+            pj += 1
+        }
+    }
+    let mut_p = if sign { obj_ch(mut out, pos_in, 45, write) } else { pos_in }
+    if exponent >= 0 {
+        let i: u64 = 0
+        while i < mut_len {
+            mut_p = obj_ch(mut out, mut_p, chars[i], write)
+            i += 1
+        }
+        return obj_lit(mut out, mut_p, [46,48], write)
+    }
+    let int_len: i32 = mut_len.to_u32().to_i32() - k.to_i32()
+    if int_len <= 0 {
+        mut_p = obj_lit(mut out, mut_p, [48,46], write)
+        let z: i32 = -int_len
+        let zi: i32 = 0
+        let mut_zi = zi
+        while mut_zi < z {
+            mut_p = obj_ch(mut out, mut_p, 48, write)
+            mut_zi += 1
+        }
+        let end = mut_len
+        let mut_end = end
+        while mut_end > 0 && chars[mut_end - 1] == 48 { mut_end -= 1 }
+        let i: u64 = 0
+        while i < mut_end {
+            mut_p = obj_ch(mut out, mut_p, chars[i], write)
+            i += 1
+        }
+        if mut_end == 0 { mut_p = obj_lit(mut out, mut_p, [48,46,48], write) }
+        return mut_p
+    }
+    let ilen = int_len.to_u64()
+    let i: u64 = 0
+    while i < ilen {
+        mut_p = obj_ch(mut out, mut_p, chars[i], write)
+        i += 1
+    }
+    let mut_end = mut_len
+    while mut_end > ilen && chars[mut_end - 1] == 48 { mut_end -= 1 }
+    if mut_end == ilen {
+        return obj_lit(mut out, mut_p, [46,48], write)
+    }
+    mut_p = obj_ch(mut out, mut_p, 46, write)
+    i = ilen
+    while i < mut_end {
+        mut_p = obj_ch(mut out, mut_p, chars[i], write)
+        i += 1
+    }
+    mut_p
+}
+
+fn obj_coll_bsp(tags: [u8], base: u32, root: u64, node_index: u32, bsp_index: u32,
+    mut out: [u8]) -> u32 fails { CatalogError } {
+    if root + 664 > tags.len() { fail CatalogError.Malformed { at: root } }
+    let material_count = word(tags, root + 564)?
+    let material_at = if material_count != 0 {
+        bsp_resolve(tags, 0, tags.len(), base, word(tags, root + 568)?,
+            material_count.to_u64() * 72)?
+    } else { 0 }
+    let node_count = word(tags, root + 652)?
+    if material_count > 32 || node_count > 64 || node_index >= node_count {
+        fail CatalogError.Malformed { at: root + 652 }
+    }
+    let nodes = bsp_resolve(tags, 0, tags.len(), base, word(tags, root + 656)?,
+        node_count.to_u64() * 64)?
+    let node = nodes + node_index.to_u64() * 64
+    let bsp_count = word(tags, node + 52)?
+    if bsp_count > 32 || bsp_index >= bsp_count { fail CatalogError.Malformed { at: node + 52 } }
+    let bsps = bsp_resolve(tags, 0, tags.len(), base, word(tags, node + 56)?,
+        bsp_count.to_u64() * 96)?
+    let bsp = bsps + bsp_index.to_u64() * 96
+    let table_at: [u64; 8] = [0; 8]
+    let table_count: [u32; 8] = [0; 8]
+    let chunks: u64 = 0
+    let mut_chunks = chunks
+    let t: u32 = 0
+    while t < 8 {
+        let header = bsp + t.to_u64() * 12
+        let rows = word(tags, header)?
+        table_count[t] = rows
+        if rows != 0 {
+            let length = rows.to_u64() * bsp_stride(t).to_u64()
+            table_at[t] = bsp_resolve(tags, 0, tags.len(), base,
+                word(tags, header + 4)?, length)?
+            mut_chunks += length
+        }
+        t += 1
+    }
+    let bytes = 44 + mut_chunks + material_count.to_u64() * 2
+    if bytes < 44 || bytes > 65536 || out.len() < bytes {
+        fail CatalogError.Malformed { at: bsp }
+    }
+    out[0] = 67; out[1] = 66; out[2] = 83; out[3] = 80
+    if !obj_put_u32(mut out, 4, 1) || !obj_put_u32(mut out, 40, material_count) {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let mut_cursor: u64 = 44
+    t = 0
+    while t < 8 {
+        let length = table_count[t].to_u64() * bsp_stride(t).to_u64()
+        if !obj_put_u32(mut out, 8 + t.to_u64() * 4, table_count[t]) ||
+            !obj_copy(tags, table_at[t], mut out, mut_cursor, length) {
+            fail CatalogError.Malformed { at: mut_cursor }
+        }
+        mut_cursor += length
+        t += 1
+    }
+    let m: u32 = 0
+    while m < material_count {
+        if !obj_copy(tags, material_at + m.to_u64() * 72 + 36, mut out,
+            mut_cursor + m.to_u64() * 2, 2) {
+            fail CatalogError.Malformed { at: mut_cursor }
+        }
+        m += 1
+    }
+    if !bsp_tables_valid(out, 0, bytes) { fail CatalogError.Malformed { at: bsp } }
+    bytes.to_u32()
+}
+
+fn obj_hull_add(mut hulls: [u8], digest: [u8; 32], size: u32) -> bool fails { CatalogError } {
+    let count = word(hulls, 0)?
+    if count > 256 { fail CatalogError.Malformed { at: 0 } }
+    let i: u32 = 0
+    while i < count {
+        let at = 4 + i.to_u64() * 36
+        let same = true
+        let k: u64 = 0
+        while k < 32 {
+            if hulls[at + k] != digest[k] { same = false }
+            k += 1
+        }
+        if same { return true }
+        i += 1
+    }
+    if count >= 256 { fail CatalogError.Malformed { at: 0 } }
+    let at = 4 + count.to_u64() * 36
+    let k: u64 = 0
+    while k < 32 {
+        hulls[at + k] = digest[k]
+        k += 1
+    }
+    if !obj_put_u32(mut hulls, at + 32, size) || !obj_put_u32(mut hulls, 0, count + 1) {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    true
+}
+
+fn obj_field_entry(schema: [u8], sv: ObjSchema, field_index: u32) -> (u32, u32, u32, u32) fails { CatalogError } {
+    let at = sv.fields + field_index.to_u64() * 20
+    if at + 20 > schema.len() { fail CatalogError.Malformed { at: at } }
+    (word(schema, at)?, word(schema, at + 4)?, word(schema, at + 8)?, word(schema, at + 12)?)
+}
+
+fn obj_struct(tags: [u8], base: u32, schema: [u8], sv: ObjSchema,
+    tag_root: u64, at_in: u64, def_id: u32, elem_index: u32, depth: u32,
+    mut out: [u8], pos_in: u64, mut deps: [u8], mut hulls: [u8], mut scratch: [u8],
+    write: bool) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    if depth > 16 { fail CatalogError.Malformed { at: def_id.to_u64() } }
+    let def_at = sv.defs + def_id.to_u64() * 16
+    if def_at + 16 > schema.len() { fail CatalogError.Malformed { at: def_at } }
+    let def_size = word(schema, def_at + 4)?
+    let field_start = word(schema, def_at + 8)?
+    let field_count = word(schema, def_at + 12)?
+    if field_start.to_u64() + field_count.to_u64() > 65535 {
+        fail CatalogError.Malformed { at: def_at }
+    }
+    let mut_p = obj_ch(mut out, pos_in, 123, write)
+    let fi: u32 = 0
+    while fi < field_count {
+        let meta = obj_field_entry(schema, sv, field_start + fi)?
+        let name_off = meta.0
+        let offset = meta.1
+        let ft = meta.2
+        let aux = meta.3
+        if fi != 0 { mut_p = obj_ch(mut out, mut_p, 44, write) }
+        if ft == 16 {
+            mut_p = obj_lit(mut out, mut_p, [34,116,97,103,34,58], write)
+        } else {
+            mut_p = obj_schema_key(mut out, mut_p, write, schema, sv, name_off)?
+            mut_p = obj_ch(mut out, mut_p, 58, write)
+        }
+        let f_at = at_in + offset.to_u64()
+        if ft == 1 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 4) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            mut_p = obj_float32(mut out, mut_p, write, word(tags, f_at)?)?
+        } else if ft == 2 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 1) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let b = tags[f_at]
+            if b >= 128 { mut_p = obj_signed(mut out, mut_p, write, (256u64 - b.to_u64()), true) }
+            else { mut_p = obj_dec(mut out, mut_p, write, b.to_u64()) }
+        } else if ft == 4 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 2) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let v = word16(tags, f_at)?
+            if v >= 32768 { mut_p = obj_signed(mut out, mut_p, write, (65536u64 - v.to_u64()), true) }
+            else { mut_p = obj_dec(mut out, mut_p, write, v.to_u64()) }
+        } else if ft == 6 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 4) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let v = word(tags, f_at)?
+            if v >= 0x80000000 {
+                mut_p = obj_signed(mut out, mut_p, write, 0x100000000u64 - v.to_u64(), true)
+            } else { mut_p = obj_dec(mut out, mut_p, write, v.to_u64()) }
+        } else if ft == 7 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 4) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            mut_p = obj_dec(mut out, mut_p, write, word(tags, f_at)?.to_u64())
+        } else if ft == 15 {
+            let length = aux.to_u64()
+            if !chupa.assets.span_valid(tags.len(), f_at, length) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let mut_n = length
+            let k: u64 = 0
+            while k < length {
+                if tags[f_at + k] == 0 { mut_n = k; k = length } else { k += 1 }
+            }
+            mut_p = obj_json_string(mut out, mut_p, write, tags, f_at, mut_n)?
+        } else if ft == 8 {
+            if !chupa.assets.span_valid(tags.len(), f_at + 12, 4) {
+                fail CatalogError.Malformed { at: f_at + 12 }
+            }
+            let slot = word(tags, f_at + 12)? & 65535
+            if slot == 65535 {
+                mut_p = obj_lit(mut out, mut_p, [110,117,108,108], write)
+            } else {
+                if slot >= word(tags, 12)? { fail CatalogError.Malformed { at: f_at + 12 } }
+                mut_p = obj_lit(mut out, mut_p, [123,34,97,115,115,101,116,34,58], write)
+                mut_p = obj_identity(mut out, mut_p, write, tags, base, slot)?
+                mut_p = obj_ch(mut out, mut_p, 125, write)
+                if !obj_dep_add(mut deps, slot)? { fail CatalogError.Malformed { at: slot.to_u64() } }
+            }
+        } else if ft == 16 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 4) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let slot = word(tags, f_at)? & 65535
+            if slot == 65535 {
+                mut_p = obj_lit(mut out, mut_p, [110,117,108,108], write)
+            } else {
+                if slot >= word(tags, 12)? { fail CatalogError.Malformed { at: f_at } }
+                mut_p = obj_lit(mut out, mut_p, [123,34,97,115,115,101,116,34,58], write)
+                mut_p = obj_identity(mut out, mut_p, write, tags, base, slot)?
+                mut_p = obj_ch(mut out, mut_p, 125, write)
+                if !obj_dep_add(mut deps, slot)? { fail CatalogError.Malformed { at: slot.to_u64() } }
+            }
+        } else if ft == 9 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 8) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let count = word(tags, f_at)?
+            if count == 0 {
+                mut_p = obj_lit(mut out, mut_p, [91,93], write)
+            } else {
+                if count > 65535 { fail CatalogError.Malformed { at: f_at } }
+                let child_at = sv.defs + aux.to_u64() * 16
+                if child_at + 16 > schema.len() { fail CatalogError.Malformed { at: child_at } }
+                let size = word(schema, child_at + 4)?.to_u64()
+                if size == 0 { fail CatalogError.Malformed { at: child_at } }
+                let ptr = word(tags, f_at + 4)?
+                if ptr < base { fail CatalogError.Malformed { at: f_at + 4 } }
+                let start = (ptr - base).to_u64()
+                if !chupa.assets.span_valid(tags.len(), start, count.to_u64() * size) {
+                    fail CatalogError.Malformed { at: f_at + 4 }
+                }
+                mut_p = obj_ch(mut out, mut_p, 91, write)
+                let ei: u32 = 0
+                while ei < count {
+                    if ei != 0 { mut_p = obj_ch(mut out, mut_p, 44, write) }
+                    mut_p = obj_struct(tags, base, schema, sv, tag_root,
+                        start + ei.to_u64() * size, aux, ei, depth + 1,
+                        mut out, mut_p, mut deps, mut hulls, mut scratch, write)?
+                    ei += 1
+                }
+                mut_p = obj_ch(mut out, mut_p, 93, write)
+            }
+        } else if ft == 10 {
+            mut_p = obj_struct(tags, base, schema, sv, tag_root, f_at, aux,
+                elem_index, depth + 1, mut out, mut_p, mut deps, mut hulls, mut scratch, write)?
+        } else if ft == 14 {
+            if !chupa.assets.span_valid(tags.len(), f_at, 2) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let raw16 = word16(tags, f_at)?
+            let raw_signed: i32 = if raw16 >= 32768 { raw16.to_i32() - 65536 } else { raw16.to_i32() }
+            let raw_u32 = if raw16 >= 32768 { 0xffff0000 | raw16.to_u32() } else { raw16.to_u32() }
+            let table = sv.enum_tables + aux.to_u64() * 8
+            if table + 8 > schema.len() { fail CatalogError.Malformed { at: table } }
+            let start = word(schema, table)?
+            let count = word(schema, table + 4)?
+            let mut_name: u32 = 0xffffffff
+            let ei: u32 = 0
+            while ei < count {
+                let sym = sv.enum_symbols + (start + ei).to_u64() * 8
+                let stored = word(schema, sym + 4)?
+                if stored == raw_u32 {
+                    mut_name = word(schema, sym)?
+                    ei = count
+                } else { ei += 1 }
+            }
+            mut_p = obj_lit(mut out, mut_p, [123,34,110,97,109,101,34,58], write)
+            if mut_name == 0xffffffff {
+                mut_p = obj_lit(mut out, mut_p, [110,117,108,108,44,34,118,97,108,117,101,34,58], write)
+            } else {
+                mut_p = obj_schema_key(mut out, mut_p, write, schema, sv, mut_name)?
+                mut_p = obj_lit(mut out, mut_p, [44,34,118,97,108,117,101,34,58], write)
+            }
+            if raw_signed < 0 {
+                mut_p = obj_signed(mut out, mut_p, write, (-raw_signed.to_i64()).to_u64(), true)
+            } else {
+                mut_p = obj_dec(mut out, mut_p, write, raw_signed.to_u64())
+            }
+            mut_p = obj_ch(mut out, mut_p, 125, write)
+        } else if ft == 11 || ft == 12 || ft == 13 {
+            let width: u64 = if ft == 11 { 1 } else if ft == 12 { 2 } else { 4 }
+            if !chupa.assets.span_valid(tags.len(), f_at, width) {
+                fail CatalogError.Malformed { at: f_at }
+            }
+            let raw: u64 = if ft == 11 { tags[f_at].to_u64() }
+                else if ft == 12 { word16(tags, f_at)?.to_u64() }
+                else { word(tags, f_at)?.to_u64() }
+            mut_p = obj_lit(mut out, mut_p, [123,34,98,105,116,115,34,58], write)
+            mut_p = obj_dec(mut out, mut_p, write, raw)
+            mut_p = obj_lit(mut out, mut_p, [44,34,101,110,97,98,108,101,100,34,58,91], write)
+            let table = sv.flag_tables + aux.to_u64() * 8
+            if table + 8 > schema.len() { fail CatalogError.Malformed { at: table } }
+            let start = word(schema, table)?
+            let count = word(schema, table + 4)?
+            let emitted: u32 = 0
+            let fi2: u32 = 0
+            while fi2 < count {
+                let sym = sv.flag_symbols + (start + fi2).to_u64() * 8
+                let mask = word(schema, sym + 4)?
+                if (raw & mask.to_u64()) != 0 {
+                    if emitted != 0 { mut_p = obj_ch(mut out, mut_p, 44, write) }
+                    mut_p = obj_schema_key(mut out, mut_p, write, schema, sv, word(schema, sym)?)?
+                    emitted += 1
+                }
+                fi2 += 1
+            }
+            mut_p = obj_lit(mut out, mut_p, [93,125], write)
+        } else if ft == 17 {
+            let root = tag_root
+            if root + 664 > tags.len() { fail CatalogError.Malformed { at: root } }
+            let node_count = word(tags, root + 652)?
+            if node_count > 64 || elem_index >= node_count {
+                fail CatalogError.Malformed { at: root + 652 }
+            }
+            let nodes = bsp_resolve(tags, 0, tags.len(), base, word(tags, root + 656)?,
+                node_count.to_u64() * 64)?
+            let node = nodes + elem_index.to_u64() * 64
+            let bsp_count = word(tags, node + 52)?
+            if bsp_count > 32 { fail CatalogError.Malformed { at: node + 52 } }
+            mut_p = obj_ch(mut out, mut_p, 91, write)
+            let bi: u32 = 0
+            while bi < bsp_count {
+                if bi != 0 { mut_p = obj_ch(mut out, mut_p, 44, write) }
+                mut_p = obj_lit(mut out, mut_p, [123,34,115,104,97,50,53,54,34,58], write)
+                let size = obj_coll_bsp(tags, base, root, elem_index, bi, mut scratch)?
+                let digest = chupa.serialization.sha256(scratch[0..size.to_u64()])
+                if !obj_hull_add(mut hulls, digest, size)? { fail CatalogError.Malformed { at: size.to_u64() } }
+                mut_p = obj_ch(mut out, mut_p, 34, write)
+                mut_p = obj_hex(mut out, mut_p, write, digest)
+                mut_p = obj_ch(mut out, mut_p, 34, write)
+                mut_p = obj_ch(mut out, mut_p, 125, write)
+                bi += 1
+            }
+            mut_p = obj_ch(mut out, mut_p, 93, write)
+        } else {
+            fail CatalogError.Malformed { at: ft.to_u64() }
+        }
+        fi += 1
+    }
+    obj_ch(mut out, mut_p, 125, write)
+}
+
+fn obj_catalog_pass(tags: [u8], schema: [u8], digest: [u8], mut out: [u8],
+    write: bool) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    if digest.len() != 32 { fail CatalogError.Malformed { at: digest.len() } }
+    let sv = obj_open_schema(tags, schema)?
+    let base = word(tags, 0)? - 36
+    let hulls: [u8; 9220] = [0; 9220]
+    let scratch: [u8; 65536] = [0; 65536]
+    let p0 = obj_lit(mut out, 0, [123,34,118,101,114,115,105,111,110,34,58,49,44,34,115,111,117,114,99,101,95,115,104,97,50,53,54,34,58,34], write)
+    let p1 = obj_hex(mut out, p0, write, [digest[0],digest[1],digest[2],digest[3],digest[4],digest[5],digest[6],digest[7],digest[8],digest[9],digest[10],digest[11],digest[12],digest[13],digest[14],digest[15],digest[16],digest[17],digest[18],digest[19],digest[20],digest[21],digest[22],digest[23],digest[24],digest[25],digest[26],digest[27],digest[28],digest[29],digest[30],digest[31]])
+    let p2 = obj_lit(mut out, p1, [34,44,34,111,98,106,101,99,116,115,34,58,123], write)
+    let mut_p = p2
+    let tag_count = sv.tag_count
+    let emitted: u32 = 0
+    let mut_tag: u32 = 0
+    while mut_tag < tag_count {
+        let entry = 36 + mut_tag.to_u64() * 32
+        let root_index: i32 = -1
+        let mut_root = root_index
+        let ri: u32 = 0
+        while ri < 8 {
+            let r = sv.roots + ri.to_u64() * 8
+            if tags[entry] == schema[r] && tags[entry + 1] == schema[r + 1] &&
+                tags[entry + 2] == schema[r + 2] && tags[entry + 3] == schema[r + 3] {
+                mut_root = ri.to_i32()
+                ri = 8
+            } else { ri += 1 }
+        }
+        if mut_root >= 0 {
+            let r = sv.roots + mut_root.to_u64() * 8
+            let def_id = word(schema, r + 4)?
+            let root_ptr = word(tags, entry + 20)?
+            if root_ptr < base { fail CatalogError.Malformed { at: entry + 20 } }
+            let root_at = (root_ptr - base).to_u64()
+            if root_at >= tags.len() { fail CatalogError.Malformed { at: entry + 20 } }
+            let deps: [u8; 516] = [0; 516]
+            if emitted != 0 { mut_p = obj_ch(mut out, mut_p, 44, write) }
+            mut_p = obj_identity(mut out, mut_p, write, tags, base, mut_tag)?
+            mut_p = obj_lit(mut out, mut_p, [58,123,34,116,121,112,101,34,58,34], write)
+            // Kind is the reverse of the stored class bytes.
+            let k: u64 = 0
+            while k < 4 {
+                mut_p = obj_ch(mut out, mut_p, tags[entry + 3 - k], write)
+                k += 1
+            }
+            mut_p = obj_lit(mut out, mut_p, [34,44,34,112,97,116,104,34,58], write)
+            let (name_off, name_len) = obj_name(tags, base, mut_tag)?
+            mut_p = obj_json_string(mut out, mut_p, write, tags, name_off, name_len)?
+            mut_p = obj_lit(mut out, mut_p, [44,34,102,105,101,108,100,115,34,58], write)
+            // Temporarily encode entry in tag_root parameter after fields? use helper wrapper below
+            mut_p = obj_struct(tags, base, schema, sv, root_at, root_at, def_id, 0, 0,
+                mut out, mut_p, mut deps, mut hulls, mut scratch, write)?
+            mut_p = obj_deps_emit(tags, base, mut deps, mut out, mut_p, write)?
+            mut_p = obj_ch(mut out, mut_p, 125, write)
+            emitted += 1
+        }
+        mut_tag += 1
+    }
+    mut_p = obj_lit(mut out, mut_p, [125,44,34,104,117,108,108,115,34,58,123], write)
+    let hcount = word(hulls, 0)?
+    let hi: u32 = 0
+    while hi < hcount {
+        if hi != 0 { mut_p = obj_ch(mut out, mut_p, 44, write) }
+        let at = 4 + hi.to_u64() * 36
+        let digest32: [u8; 32] = [hulls[at],hulls[at+1],hulls[at+2],hulls[at+3],hulls[at+4],hulls[at+5],hulls[at+6],hulls[at+7],hulls[at+8],hulls[at+9],hulls[at+10],hulls[at+11],hulls[at+12],hulls[at+13],hulls[at+14],hulls[at+15],hulls[at+16],hulls[at+17],hulls[at+18],hulls[at+19],hulls[at+20],hulls[at+21],hulls[at+22],hulls[at+23],hulls[at+24],hulls[at+25],hulls[at+26],hulls[at+27],hulls[at+28],hulls[at+29],hulls[at+30],hulls[at+31]]
+        mut_p = obj_ch(mut out, mut_p, 34, write)
+        mut_p = obj_hex(mut out, mut_p, write, digest32)
+        mut_p = obj_lit(mut out, mut_p, [34,58,123,34,102,105,108,101,34,58,34], write)
+        mut_p = obj_hex(mut out, mut_p, write, digest32)
+        mut_p = obj_lit(mut out, mut_p, [46,99,98,115,112,34,44,34,115,105,122,101,34,58], write)
+        mut_p = obj_dec(mut out, mut_p, write, word(hulls, at + 32)?.to_u64())
+        mut_p = obj_ch(mut out, mut_p, 125, write)
+        hi += 1
+    }
+    mut_p = obj_lit(mut out, mut_p, [125,125], write)
+    mut_p
+}
+
+@export("chupa_blood_halo_objects_catalog")
+pub fn ffi_objects_catalog(tags: [u8], schema: [u8], digest: [u8], mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+    let required = try { obj_catalog_pass(tags, schema, digest, mut empty, false)? }
+        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0xffffffffffffffff }
+    if out.len() < required { return required }
+    let written = try { obj_catalog_pass(tags, schema, digest, mut out, true)? }
+        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0xffffffffffffffff }
+    if written != required { return 0xffffffffffffffff }
+    required
+}
