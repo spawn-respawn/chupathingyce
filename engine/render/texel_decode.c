@@ -3,6 +3,24 @@
 #include <assert.h>
 #include <string.h>
 
+#ifdef CHUPA_BLOOD_RENDER
+#include "blood_abi.h"
+
+bool chupa_texel_decode(const struct chupa_texel_layout *layout,
+    const void *source, size_t source_bytes, const void *palette, size_t palette_bytes,
+    void *destination, size_t destination_bytes)
+{
+    if (!layout || !destination || (!source && source_bytes != 0)) return false;
+    if (layout->format == CHUPA_TEXEL_P8 && palette && palette_bytes < 256 * sizeof(uint32_t))
+        return false;
+    return chupa_blood_render_texel_decode((uint32_t)layout->format,
+        layout->width, layout->height, layout->depth, (uint32_t)layout->order,
+        (uint64_t)layout->pitch_bytes, source, source_bytes,
+        palette, palette ? palette_bytes : 0, destination, destination_bytes);
+}
+
+#else
+
 static const uint8_t texel_bytes[CHUPA_TEXEL_FORMAT_COUNT] = {
     [CHUPA_TEXEL_A8R8G8B8] = 4, [CHUPA_TEXEL_X8R8G8B8] = 4, [CHUPA_TEXEL_R5G6B5] = 2,
     [CHUPA_TEXEL_A1R5G5B5] = 2, [CHUPA_TEXEL_X1R5G5B5] = 2, [CHUPA_TEXEL_A4R4G4B4] = 2,
@@ -220,3 +238,5 @@ static void decode_morton(const struct chupa_texel_layout *layout, size_t stride
         }
     }
 }
+
+#endif

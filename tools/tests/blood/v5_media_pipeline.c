@@ -1,0 +1,144 @@
+/* Differential and renderer-admission probe for Halo v5 Blood media. */
+#include "../../../games/halo/assets/media/v5/v5_media.h"
+#include "../../../games/halo/assets/media/v5/blood_texture.h"
+#include "../../../engine/render/static_scene.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+bool chupa_host_stage_bank(uint64_t token, uint32_t slot, uint32_t start,
+                           uint32_t size, unsigned char *digest, size_t bytes)
+{
+    (void)token; (void)slot; (void)start; (void)size; (void)digest; (void)bytes;
+    return false;
+}
+
+int reference_bitmap_catalog_open(struct bitmap_catalog *out, const unsigned char *tags,
+                                  uint32_t bytes, struct chupa_asset_source pixels);
+
+static unsigned char *read_all(const char *path, size_t *bytes)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return NULL; }
+    long length = ftell(file);
+    if (length < 0 || fseek(file, 0, SEEK_SET) != 0) { fclose(file); return NULL; }
+    unsigned char *data = malloc((size_t)length ? (size_t)length : 1);
+    if (!data || fread(data, 1, (size_t)length, file) != (size_t)length) {
+        free(data);
+        fclose(file);
+        return NULL;
+    }
+    fclose(file);
+    *bytes = (size_t)length;
+    return data;
+}
+
+static int catalog(const char *tags_path, const char *pixels_path)
+{
+    size_t tags_bytes = 0, pixels_bytes = 0;
+    unsigned char *tags = read_all(tags_path, &tags_bytes);
+    unsigned char *pixels = read_all(pixels_path, &pixels_bytes);
+    if (!tags || !pixels) { free(tags); free(pixels); return 2; }
+    struct chupa_asset_source source = chupa_asset_memory(pixels, pixels_bytes);
+    struct bitmap_catalog blood = {0}, reference = {0};
+    int ok_blood = bitmap_catalog_open(&blood, tags, (uint32_t)tags_bytes, source);
+    int ok_reference = reference_bitmap_catalog_open(&reference, tags, (uint32_t)tags_bytes, source);
+    int status = 0;
+    if (!!ok_blood != !!ok_reference) {
+        fprintf(stderr, "catalog validity blood=%d reference=%d\n", ok_blood, ok_reference);
+        status = 1;
+    } else if (ok_blood) {
+        if (blood.count != reference.count) {
+            fprintf(stderr, "catalog count blood=%u reference=%u\n", blood.count, reference.count);
+            status = 1;
+        }
+        for (uint32_t i = 0; status == 0 && i < blood.count; ++i) {
+            struct chupa_bitmap a = blood.entries[i], b = reference.entries[i];
+            if (memcmp(&a, &b, sizeof(a)) != 0) {
+                fprintf(stderr, "catalog record %u differs\n", i);
+                status = 1;
+            }
+            unsigned char x[8], y[8];
+            uint32_t probe = a.bytes < sizeof(x) ? a.bytes : sizeof(x);
+            if (probe && (!bitmap_catalog_read(&blood, a.offset, probe, x) ||
+                          !bitmap_catalog_read(&reference, a.offset, probe, y) ||
+                          memcmp(x, y, probe) != 0)) {
+                fprintf(stderr, "catalog read differs at %u\n", i);
+                status = 1;
+            }
+        }
+    } else {
+        fprintf(stderr, "catalog invalid\n");
+    }
+    if (ok_blood) bitmap_catalog_close(&blood);
+    if (ok_reference) bitmap_catalog_close(&reference);
+    free(tags);
+    free(pixels);
+    return status;
+}
+
+static int ktx2(const char *tags_path, const char *pixels_path,
+                uint32_t tag, uint32_t image, const char *output_path)
+{
+    size_t tags_bytes = 0, pixels_bytes = 0;
+    unsigned char *tags = read_all(tags_path, &tags_bytes);
+    unsigned char *pixels = read_all(pixels_path, &pixels_bytes);
+    if (!tags || !pixels) { free(tags); free(pixels); return 2; }
+    void *ktx = NULL;
+    uint64_t ktx_bytes = 0;
+    int status = 1;
+    if (halo_bitmap_ktx2(tags, tags_bytes, pixels, pixels_bytes, tag, image,
+                         &ktx, &ktx_bytes)) {
+        FILE *file = fopen(output_path, "wb");
+        if (file && fwrite(ktx, 1, (size_t)ktx_bytes, file) == (size_t)ktx_bytes &&
+            fclose(file) == 0) {
+            /* The existing renderer image callback must accept the Blood output. */
+            struct chupa_texture3 texture = {0};
+            size_t remaining = (size_t)ktx_bytes;
+            const unsigned char *ktx_data = ktx;
+            if (halo_texture_ktx2(0, ktx, (size_t)ktx_bytes, &remaining, &texture)) {
+                uint32_t width = (uint32_t)ktx_data[20] | (uint32_t)ktx_data[21] << 8 |
+                    (uint32_t)ktx_data[22] << 16 | (uint32_t)ktx_data[23] << 24;
+                uint32_t height = (uint32_t)ktx_data[24] | (uint32_t)ktx_data[25] << 8 |
+                    (uint32_t)ktx_data[26] << 16 | (uint32_t)ktx_data[27] << 24;
+                uint32_t faces = (uint32_t)ktx_data[36] | (uint32_t)ktx_data[37] << 8 |
+                    (uint32_t)ktx_data[38] << 16 | (uint32_t)ktx_data[39] << 24;
+                uint32_t levels = (uint32_t)ktx_data[40] | (uint32_t)ktx_data[41] << 8 |
+                    (uint32_t)ktx_data[42] << 16 | (uint32_t)ktx_data[43] << 24;
+                uint32_t expected_width = width * (faces == 6 ? 3 : 1);
+                uint32_t expected_height = height * (faces == 6 ? 2 : 1);
+                if (texture.width == expected_width && texture.height == expected_height &&
+                    texture.levels == levels && texture.rgba != NULL) {
+                    printf("renderer texture %ux%u levels=%u\n", texture.width, texture.height,
+                           texture.levels);
+                    status = 0;
+                } else {
+                    fprintf(stderr, "texture mismatch %ux%u levels=%u\n",
+                            texture.width, texture.height, texture.levels);
+                }
+                free((void *)texture.rgba);
+            } else {
+                fprintf(stderr, "existing renderer rejected Blood KTX2\n");
+            }
+        }
+    }
+    free(ktx);
+    free(tags);
+    free(pixels);
+    return status;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 4 && strcmp(argv[1], "catalog") == 0)
+        return catalog(argv[2], argv[3]);
+    if (argc == 7 && strcmp(argv[1], "ktx2") == 0)
+        return ktx2(argv[2], argv[3], (uint32_t)strtoul(argv[4], NULL, 0),
+                    (uint32_t)strtoul(argv[5], NULL, 0), argv[6]);
+    fprintf(stderr, "usage: catalog TAGS PIXELS | ktx2 TAGS PIXELS TAG IMAGE OUT\n");
+    return 2;
+}
