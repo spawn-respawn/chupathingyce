@@ -15,17 +15,7 @@ fn parse_header(header: [u8]) -> Layout fails { std.Malformed, chupa.serializati
         !chupa.serialization.fits(length, offset, size, 1) {
         fail std.Malformed { at: 8 }
     }
-    // This field becomes a directory component. Match bank_name_valid,
-    // including its treatment of arbitrary padding after the terminator.
-    let i: u64 = 32
-    while i < 64 && header[i] != 0 {
-        let c = header[i]
-        if !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57) && c != 95 && c != 45 {
-            fail std.Malformed { at: i }
-        }
-        i += 1
-    }
-    if i == 32 || i == 64 { fail std.Malformed { at: i } }
+    if !chupa.halo_banks.valid_name(header[32..64]) { fail std.Malformed { at: 32 } }
     let reader = chupa.serialization.Reader.new(header)
     reader.skip(96)?
     let kind = reader.read_u16(chupa.serialization.ByteOrder.Little)?
@@ -34,6 +24,12 @@ fn parse_header(header: [u8]) -> Layout fails { std.Malformed, chupa.serializati
     let checksum = reader.read_u32(chupa.serialization.ByteOrder.Little)?
     Layout { length: length.to_u32(), offset: offset.to_u32(), size: size.to_u32(),
              kind: kind.to_u32(), checksum: checksum }
+}
+
+// The compiler only exports entry-namespace functions from a library.
+@export("chupa_blood_halo_index")
+pub fn finish_index(records: [chupa.halo_banks.Index], mut out: [u8]) -> bool {
+    chupa.halo_banks.encode(records, mut out)
 }
 
 // A zero length can never describe a map. Validate before allocating its body.

@@ -422,11 +422,14 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         ]
         for source in host_units:
             obj = arch_obj_dir / f"chupa/{source.stem}.o"
-            n.build(outputs=obj, rule=f"{name}_cc", inputs=source,
-                    variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
+            flags = f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"
+            if blood_enabled and source.name == "shell.c":
+                flags += " -DCHUPA_BLOOD_BANKS"
+            n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={"cflags": flags})
             converted.append(obj)
         dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
-        n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, *blood_link_inputs],
+        shell_blood = [sln.build_dir / "engine/libchupa_shell_blood.a"] if blood_enabled else []
+        n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, *shell_blood],
                 implicit=link_inputs, variables=link_flags)
 
     if len(architectures) == 1:

@@ -2,5 +2,5 @@ Package {
     name: "chupa_import"
     version: "0.1.0"
     entry: "chupa.halo_import"
-    ffi: Ffi { symbols: ["halo_bank_append", "chupa_blood_halo_layout", "chupa_blood_halo_emit_bank"] }
+    ffi: Ffi { symbols: ["halo_bank_append", "chupa_blood_halo_layout", "chupa_blood_halo_index", "chupa_blood_halo_emit_bank"] }
 }

@@ -78,6 +78,7 @@ class ImportTest(unittest.TestCase):
         expected = self.run_map(REFERENCE, encode(tags))
         if expected is None:
             self.fail('C reference rejected the valid synthetic map')
+        self.assertEqual(set(expected), {'index', *BANKS})
         patched = tags.copy()
         for at, offset in ((280, 2048), (328, 2051), (680, 2053), (2336, 2057)):
             put(patched, at, offset)

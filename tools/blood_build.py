@@ -42,15 +42,18 @@ def combined(output, inputs):
     with tempfile.TemporaryDirectory(prefix="chupa-blood-") as temporary:
         root = Path(temporary)
         symbols = []
+        host_imports = []
         for source in map(Path, inputs):
             if source.name == "package.blood":
-                symbols.extend(re.findall(r'"chupa_blood_\w+"', source.read_text()))
+                manifest = source.read_text()
+                symbols.extend(re.findall(r'"chupa_blood_\w+"', manifest))
+                host_imports.extend(re.findall(r'"chupa_host_\w+"', manifest))
             else:
                 shutil.copyfile(source, root / f"{source.parent.name}_{source.name}")
         (root / "root.blood").write_text("namespace chupa\n")
         (root / "package.blood").write_text(
             'Package {\n name: "chupa_engine"\n version: "0.1.0"\n entry: "chupa"\n'
-            ' ffi: Ffi { symbols: [' + ", ".join(symbols) + '] }\n}\n')
+            ' ffi: Ffi { symbols: [' + ", ".join([*symbols, *host_imports]) + '] }\n}\n')
         subprocess.run(["blood", "build", "--emit", "staticlib", "--release", "--opt=2",
                         "--lto=off", "--target=arm64-apple-macos15.0",
                         "--rt-prefix=chupa_engine", "-o", output], cwd=root, check=True)
