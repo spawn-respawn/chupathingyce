@@ -15,11 +15,16 @@ extern uint64_t chupa_blood_halo_world_geometry(
     const unsigned char *bsp_geometry, size_t bsp_geometry_bytes,
     const unsigned char *environment, size_t environment_bytes,
     unsigned char *out, size_t out_bytes);
+extern uint64_t chupa_blood_halo_world_bindings(
+    const unsigned char *tags, size_t tags_bytes,
+    const unsigned char *geometry, size_t geometry_bytes,
+    unsigned char *out, size_t out_bytes);
 extern uint64_t chupa_blood_halo_world_glb(
     const unsigned char *tags, size_t tags_bytes,
     const unsigned char *pixels, size_t pixels_bytes,
     const unsigned char *geometry, size_t geometry_bytes,
     const unsigned char *environment, size_t environment_bytes,
+    const unsigned char *bindings, size_t bindings_bytes,
     unsigned char *out, size_t out_bytes);
 extern uint64_t chupa_blood_halo_bsp_glb(
     const unsigned char *tags, size_t tags_bytes,
@@ -99,17 +104,31 @@ bool halo_world_glb(const unsigned char *tags, size_t tags_bytes,
                  environment, (size_t)environment_bytes, world,
                  (size_t)world_bytes) == world_bytes;
     }
+    unsigned char *bindings = NULL;
+    uint64_t bindings_bytes = 0;
+    if (ok) {
+        bindings_bytes = chupa_blood_halo_world_bindings(tags, tags_bytes,
+            world, (size_t)world_bytes, NULL, 0);
+        if (bindings_bytes == UINT64_MAX || bindings_bytes > SIZE_MAX) {
+            ok = false;
+        } else if (bindings_bytes) {
+            bindings = malloc((size_t)bindings_bytes);
+            ok = bindings && chupa_blood_halo_world_bindings(tags, tags_bytes,
+                world, (size_t)world_bytes, bindings, (size_t)bindings_bytes) == bindings_bytes;
+        }
+    }
     if (ok) {
         uint64_t glb_bytes = chupa_blood_halo_world_glb(tags, tags_bytes, pixels,
             pixels_bytes, world, (size_t)world_bytes, environment,
-            (size_t)environment_bytes, NULL, 0);
+            (size_t)environment_bytes, bindings, (size_t)bindings_bytes, NULL, 0);
         if (!glb_bytes || glb_bytes > SIZE_MAX) {
             ok = false;
         } else {
             unsigned char *data = malloc((size_t)glb_bytes);
             ok = data && chupa_blood_halo_world_glb(tags, tags_bytes, pixels,
                 pixels_bytes, world, (size_t)world_bytes, environment,
-                (size_t)environment_bytes, data, (size_t)glb_bytes) == glb_bytes;
+                (size_t)environment_bytes, bindings, (size_t)bindings_bytes,
+                data, (size_t)glb_bytes) == glb_bytes;
             if (ok) {
                 *out = data;
                 *out_bytes = glb_bytes;
@@ -118,6 +137,7 @@ bool halo_world_glb(const unsigned char *tags, size_t tags_bytes,
             }
         }
     }
+    free(bindings);
     free(world);
     free(environment);
     free(bsp);

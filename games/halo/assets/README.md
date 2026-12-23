@@ -32,10 +32,12 @@ map scales; the authored BC1 KTX2 sidecar remains available separately.
 `v5/world_geometry.blood` bakes static scenario model placements and the
 active static sky model into the combined world geometry,
 `v5/collision_hulls.blood` exports `coll` CBSP hulls,
-`v5/world_environment.blood` emits BSP planes/zones/volumes/suns, and
+`v5/world_environment.blood` emits BSP planes/zones/volumes/suns/lights and
 `v5/world_spawns.blood` emits filtered scenario starting locations;
-`v5/manifest.blood` writes SHA-256 world catalogs binding geometry, collision
-and spawns for the existing world loaders.
+`v5/world_encounter.blood` writes the compact encounter `objects.json`;
+`v5/manifest.blood` writes SHA-256 world catalogs binding geometry, collision,
+spawns, objects and the validated `hulls.bin` catalog for the existing world
+loaders.
 
 For new format-independent loaders, use [`engine/assets/`](../../../engine/assets/README.md).
 It provides checked sources and a synchronous cache, not a replacement for

@@ -64,10 +64,33 @@ static bool digest_ok(const struct world_resource *r, const char *hex)
     return true;
 }
 
+static uint64_t u64le(const unsigned char *at)
+{
+    return (uint64_t)content_u32le(at) | ((uint64_t)content_u32le(at+4) << 32);
+}
+
+static bool hull_metadata(const struct world_resource *r)
+{
+    if (r->size < 16 || memcmp(r->data, "HULL", 4) || content_u32le(r->data+4) != 1) return false;
+    uint32_t count = content_u32le(r->data+8);
+    size_t cursor = 16 + (size_t)count * 32;
+    if (count > 65535 || cursor > r->size) return false;
+    for (uint32_t i = 0; i < count; i++) {
+        const unsigned char *entry = r->data + 16 + (size_t)i * 32;
+        uint32_t bytes = content_u32le(entry+12);
+        uint64_t offset = u64le(entry+16), reserved = u64le(entry+24);
+        if (bytes < 44 || reserved || offset != cursor || bytes > r->size - cursor ||
+            memcmp(r->data+offset, "CBSP", 4) || content_u32le(r->data+offset+4) != 1) return false;
+        cursor += bytes;
+    }
+    return cursor == r->size;
+}
+
 static bool metadata(struct json obj, struct world_resource *r)
 {
     if (r->kind == WORLD_OBJECTS) return r->size <= MAX_JSON;
     if (r->kind == WORLD_SPAWNS) return r->size % 28 == 0;
+    if (r->kind == WORLD_HULLS) return hull_metadata(r);
     if (r->kind == WORLD_GLB) {
         return r->size >= 12 && !memcmp(r->data, "glTF", 4) && content_u32le(r->data+4) == 2 &&
                content_u32le(r->data+8) == r->size;
@@ -96,8 +119,9 @@ static bool deliver(struct loader *loader, struct json *binding, const char *exp
         !chupa_json_member(obj, "size", &length) || !json_integer(&length, 1, MAX_FILE, &size)) return false;
     const char *suffix = strrchr(file, '.');
     const char *expected_type = kind == WORLD_GLB ? "glb" : kind == WORLD_SPAWNS ? "spawn" :
-                                kind == WORLD_OBJECTS ? "json" : "cbsp";
-    if (!suffix || suffix == file || strcmp(suffix+1,type) || strcmp(type,expected_type)) return false;
+                                kind == WORLD_OBJECTS ? "json" : kind == WORLD_HULLS ? "hulls" : "cbsp";
+    const char *expected_suffix = kind == WORLD_HULLS ? "bin" : expected_type;
+    if (!suffix || suffix == file || strcmp(suffix+1,expected_suffix) || strcmp(type,expected_type)) return false;
     struct world_resource resource = {.kind = kind, .id = id};
     unsigned char *data = read_local(loader->dir, file, (size_t)size, &resource.size);
     resource.data = data;
@@ -127,6 +151,11 @@ static bool section(struct loader *loader, struct json obj, const char *id)
     if (chupa_json_member(obj, "spawns", &starts)) {
         int n = snprintf(expected, sizeof(expected), "%s/spawns", id);
         if (n < 0 || n >= ID_BYTES || !deliver(loader, &starts, expected, WORLD_SPAWNS)) return false;
+    }
+    struct json hulls;
+    if (chupa_json_member(obj, "hulls", &hulls)) {
+        int n = snprintf(expected, sizeof(expected), "%s/hulls", id);
+        if (n < 0 || n >= ID_BYTES || !deliver(loader, &hulls, expected, WORLD_HULLS)) return false;
     }
     if (take(&blocks, ']')) return true;
     for (int i = 0; i < MAX_BLOCKS; i++) {

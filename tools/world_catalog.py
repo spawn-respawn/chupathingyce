@@ -18,7 +18,8 @@ def resource(root, name, kind):
     if not isinstance(name, str) or not name or any(c in name for c in '/\\:'):
         raise ValueError('expected a local resource filename')
     path = root / name
-    if path.suffix != '.' + kind or path.is_symlink() or not path.is_file():
+    suffix = '.bin' if kind == 'hulls' else '.' + kind
+    if path.suffix != suffix or path.is_symlink() or not path.is_file():
         raise ValueError(f'invalid {kind} resource: {name}')
     return path
 
@@ -51,6 +52,8 @@ def build(root, entries):
             bindings['objects'] = register(section + '/objects', entry['objects'], 'json')
         if 'spawns' in entry:
             bindings['spawns'] = register(section + '/spawns', entry['spawns'], 'spawn')
+        if 'hulls' in entry:
+            bindings['hulls'] = register(section + '/hulls', entry['hulls'], 'hulls')
         if 'file' in entry:
             bindings['geometry'] = register(section + '/geometry', entry['file'], 'glb')
         for i, block in enumerate(entry.get('collision', [])):
