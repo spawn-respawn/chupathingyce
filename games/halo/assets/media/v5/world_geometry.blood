@@ -442,18 +442,18 @@ fn world_build(tags: [u8], bsp_geometry: [u8], environment: [u8], mut out: [u8],
     }
     let sky_count: u32 = 0
     if environment.len() != 0 {
-        if environment.len() < 32 || environment[0] != 67 || environment[1] != 69 ||
+        if environment.len() < 48 || environment[0] != 67 || environment[1] != 69 ||
             environment[2] != 78 || environment[3] != 86 ||
-            (word(environment, 4)?) != 1 ||
+            (word(environment, 4)?) != 2 ||
             (word(environment, 24)?) > 256 ||
-            environment.len() < 32 + (word(environment, 24)?).to_u64() * 8 {
+            environment.len() < 48 + (word(environment, 24)?).to_u64() * 8 {
             fail CatalogError.Malformed { at: 0 }
         }
         sky_count = word(environment, 24)?
     }
     let sk: u32 = 0
     while sk < sky_count {
-        let entry_at = 32 + sk.to_u64() * 8
+        let entry_at = 48 + sk.to_u64() * 8
         let sky_id = word(environment, entry_at)?
         let model_slot = word(environment, entry_at + 4)?
         if sky_id == 0 || model_slot >= tag_count ||

@@ -60,7 +60,9 @@ World environment and spawns are now native too: `world_environment.blood` emits
 
 Placed light markers and streams, the compact encounter `objects.json`, encounter model bindings and `hulls.bin` catalog binding are now Blood-native too. Local Blood Gulch matches Python's light stream byte-for-byte (`4` lights / `128` bytes); the encounter emits 35 equipment placements, 60 rounds, rate 15, projectile speed/range/damage and target health/shield, appends `8 + 4 + 8` model primitives with `CHUPA_bindings_1`, and `chupa-native` loads the package (`spawn 22, 60 rounds`). `manifest.blood` binds `objects.json` (kind `json`) and `hulls.bin` (kind `hulls`), with checksum and `HULL`/CBSP validation in both Python and C world loaders (`91` local hull records). The expanded local world GLB is `184` primitives / `17901` vertices / `50256` indices / `60` images.
 
-Next checkpoint order: particle/weather streams, sky rotation clips, dynamic/skinned placements, the full offline object-schema catalog, complete shader/surface effects, then the standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
+`world_environment.blood` now emits particle/weather streams from weather systems and `effe`/`pctl` attachment markers, and decodes sky animation-graph rotation clips (uncompressed frame data and compressed quaternion48 keyframes), with synthetic rotation/quaternion tests and local c10/a10 differential validation of world streams.
+
+Next checkpoint order: dynamic/skinned placements, the full offline object-schema catalog, complete shader/surface effects, then the standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
 
 ## Gameplay checkpoint: offline Blood Gulch
 
