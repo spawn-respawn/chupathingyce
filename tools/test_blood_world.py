@@ -53,6 +53,12 @@ class BloodWorldTest(unittest.TestCase):
                         '-I.', '-Iengine', '-Iport/third_party/stb', *sources,
                         str(ARCHIVE), '-lm', '-o', str(cls.loader)],
                        cwd=ROOT, check=True, timeout=120)
+        cls.particle_probe = cls.root / 'particle-probe'
+        subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-I.', '-Iengine', 'tools/tests/blood/particle_glb_probe.c',
+                        str(cls.root / 'stub.c'), str(ARCHIVE), '-lm',
+                        '-o', str(cls.particle_probe)],
+                       cwd=ROOT, check=True, timeout=120)
 
     def package(self, tags, pixels, structures, bank_start, map_name):
         out = Path(tempfile.mkdtemp(dir=self.root))
@@ -183,6 +189,31 @@ class BloodWorldTest(unittest.TestCase):
             self.assertEqual(payload[:4], b'CBSP')
             digests.add(hashlib.sha256(payload).hexdigest())
         self.assertEqual(len(digests), 90)
+
+    def test_particle_stream_image_mapping(self):
+        tags, pixels, structures = media_fixture.fixture()
+        out = Path(tempfile.mkdtemp(dir=self.root))
+        for name, data in (('tags', tags), ('pixels', pixels), ('structures', structures)):
+            (out / name).write_bytes(data)
+        result = subprocess.run([str(self.particle_probe), str(out / 'tags'),
+                                 str(out / 'pixels'), str(out / 'structures'),
+                                 str(media_fixture.BANK_START), str(out / 'particle.glb')],
+                                capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = (out / 'particle.glb').read_bytes()
+        json_len = struct.unpack_from('<I', data, 12)[0]
+        doc = json.loads(data[20:20 + json_len])
+        binary = data[20 + json_len + 8:]
+        views = {v['name']: v for v in doc['bufferViews'] if v.get('name') == 'CHUPA_particles_1'}
+        view = views['CHUPA_particles_1']
+        self.assertEqual(view['byteLength'], 48)
+        row = struct.unpack_from('<12f', binary, view['byteOffset'])
+        self.assertEqual(row[10], 0.0)  # bitmap slot 1 mapped to embedded image index 0
+        self.assertEqual(len(doc['images']), 1)
+        loaded = subprocess.run([str(self.loader), str(out / 'particle.glb')],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(loaded.returncode, 0, loaded.stderr)
+        self.assertIn('primitives=1 vertices=3 indices=3 textures=2', loaded.stdout)
 
     def test_malformed_environment_and_spawns(self):
         tags, pixels, structures = media_fixture.fixture()

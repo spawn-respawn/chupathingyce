@@ -106,6 +106,11 @@ const N_LIGHTS: [u8; 14] = [67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 115
 // "CHUPA_bindings_1"
 const N_BINDINGS: [u8; 16] = [67, 72, 85, 80, 65, 95, 98, 105, 110, 100, 105, 110, 103, 115, 95, 49]
 
+// "CHUPA_particles_1"
+const N_PARTICLES: [u8; 17] = [67, 72, 85, 80, 65, 95, 112, 97, 114, 116, 105, 99, 108, 101, 115, 95, 49]
+// "CHUPA_rotation_1"
+const N_ROTATION: [u8; 16] = [67, 72, 85, 80, 65, 95, 114, 111, 116, 97, 116, 105, 111, 110, 95, 49]
+
 struct GlbGeometry {
     sections: u32,
     prims: u32,
@@ -147,17 +152,26 @@ struct GlbEnv {
     lights_at: u64,
     lights_len: u64,
     lights: u32,
+    particles_at: u64,
+    particles_len: u64,
+    particles: u32,
+    rotations_at: u64,
+    rotations_len: u64,
+    rotations: u32,
 }
 
 fn glb_env_info(environment: [u8]) -> GlbEnv fails { CatalogError } {
     let empty = GlbEnv { valid: false, planes: 0, zones: 0, volumes: 0, suns: 0,
         skies: 0, data: 0, planes_len: 0, zones_at: 0, zones_len: 0,
         volumes_at: 0, volumes_len: 0, suns_at: 0, suns_len: 0,
-        lights_at: 0, lights_len: 0, lights: 0 }
+        lights_at: 0, lights_len: 0, lights: 0,
+        particles_at: 0, particles_len: 0, particles: 0,
+        rotations_at: 0, rotations_len: 0, rotations: 0 }
     if environment.len() == 0 { return empty }
-    if environment.len() < 32 || environment[0] != 67 || environment[1] != 69 ||
+    if environment.len() < 48 || environment[0] != 67 || environment[1] != 69 ||
         environment[2] != 78 || environment[3] != 86 ||
-        (word(environment, 4)?) != 1 {
+        (word(environment, 4)?) != 2 || (word(environment, 40)?) != 0 ||
+        (word(environment, 44)?) != 0 {
         fail CatalogError.Malformed { at: 0 }
     }
     let planes = word(environment, 8)?
@@ -166,15 +180,20 @@ fn glb_env_info(environment: [u8]) -> GlbEnv fails { CatalogError } {
     let suns = word(environment, 20)?
     let skies = word(environment, 24)?
     let lights = word(environment, 28)?
-    let data = 32 + skies.to_u64() * 8
+    let particles = word(environment, 32)?
+    let rotations = word(environment, 36)?
+    let data = 48 + skies.to_u64() * 8
     let plen = planes.to_u64() * 24
     let zlen = zones.to_u64() * 32
     let vlen = volumes.to_u64() * 40
     let slen = suns.to_u64() * 28
     let llen = lights.to_u64() * 32
-    let total = data + plen + zlen + vlen + slen + llen
+    let parlen = particles.to_u64() * 48
+    let rlen = rotations.to_u64() * 20
+    let total = data + plen + zlen + vlen + slen + llen + parlen + rlen
     if total != environment.len() || (volumes != 0 && volumes != zones) ||
-        planes > 131072 || zones > 4096 || suns > 128 || skies > 256 || lights > 1024 {
+        planes > 131072 || zones > 4096 || suns > 128 || skies > 256 ||
+        lights > 1024 || particles > 2048 || rotations > 4096 {
         fail CatalogError.Malformed { at: 8 }
     }
     GlbEnv { valid: true, planes: planes, zones: zones, volumes: volumes,
@@ -183,7 +202,11 @@ fn glb_env_info(environment: [u8]) -> GlbEnv fails { CatalogError } {
         volumes_at: data + plen + zlen, volumes_len: vlen,
         suns_at: data + plen + zlen + vlen, suns_len: slen,
         lights_at: data + plen + zlen + vlen + slen, lights_len: llen,
-        lights: lights }
+        lights: lights,
+        particles_at: data + plen + zlen + vlen + slen + llen,
+        particles_len: parlen, particles: particles,
+        rotations_at: data + plen + zlen + vlen + slen + llen + parlen,
+        rotations_len: rlen, rotations: rotations }
 }
 
 fn glb_align4(value: u64) -> u64 {
@@ -704,6 +727,34 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         cursor += bindings.len()
         bv += 1
     }
+    if env.particles != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, env.particles_len)
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_PARTICLES, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += env.particles_len
+        bv += 1
+    }
+    if env.rotations != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, env.rotations_len)
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_ROTATION, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += env.rotations_len
+        bv += 1
+    }
     let bin_bytes = glb_align4(cursor)
     pos = glb_lit(mut out, pos, T_AFTER_BV, write)
     pos = glb_dec(mut out, pos, write, bin_bytes)
@@ -797,6 +848,33 @@ fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         if !glb_copy(environment, env.lights_at, mut out, cursor, env.lights_len, true) { return false }
         cursor += env.lights_len
     }
+    if env.particles != 0 {
+        cursor = glb_align4(cursor)
+        let pi: u32 = 0
+        while pi < env.particles {
+            let src = env.particles_at + pi.to_u64() * 48
+            let dst = cursor + pi.to_u64() * 48
+            if !glb_copy(environment, src, mut out, dst, 40, true) ||
+                !glb_copy(environment, src + 44, mut out, dst + 44, 4, true) {
+                return false
+            }
+            let tag_f = std.f32.from_bits(word(environment, src + 40)?)
+            if !tag_f.is_finite() || tag_f < 0.0 || tag_f > 65535.0 { return false }
+            let tag_i = tag_f.to_u64()
+            if tag_f.to_f64() != tag_i.to_f64() { return false }
+            let image = glb_find_image(tag_i.to_u32(), 0, keys_tag, keys_image, image_count)
+            if image == 0xffffffff { return false }
+            if !glb_u32(mut out, dst + 40, true,
+                std.f32.to_bits(image.to_f64().to_f32())) { return false }
+            pi += 1
+        }
+        cursor += env.particles_len
+    }
+    if env.rotations != 0 {
+        cursor = glb_align4(cursor)
+        if !glb_copy(environment, env.rotations_at, mut out, cursor, env.rotations_len, true) { return false }
+        cursor += env.rotations_len
+    }
     if bindings.len() != 0 && bindings.len() % 12 != 0 { return false }
     if bindings.len() != 0 {
         cursor = glb_align4(cursor)
@@ -843,6 +921,18 @@ fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
                 mut keys_tag, mut keys_image, mut lengths, count) ?? return 0
         }
         p += 1
+    }
+    let env = glb_env_info(environment) ?? return 0
+    let epi: u32 = 0
+    while epi < env.particles {
+        let at = env.particles_at + epi.to_u64() * 48
+        let tag_f = std.f32.from_bits(word(environment, at + 40) ?? return 0)
+        if !tag_f.is_finite() || tag_f < 0.0 || tag_f > 65535.0 { return 0 }
+        let tag_i = tag_f.to_u64()
+        if tag_f.to_f64() != tag_i.to_f64() { return 0 }
+        count = glb_add_image(tags, pixels, tag_i.to_u32(), 0,
+            mut keys_tag, mut keys_image, mut lengths, count) ?? return 0
+        epi += 1
     }
     let empty: [u8; 0] = []
     let sizes = glb_json(tags, pixels, geometry, environment, bindings, info, keys_tag, keys_image,
