@@ -1,0 +1,249 @@
+"""Synthetic checks for Blood renderable-BSP GLB output and C loader admission."""
+import json
+import platform
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+PROBE = ROOT / 'tools/tests/blood/bsp_glb_pipeline.c'
+BASE = 0x803A6000
+MAGIC = 0x81000000
+BANK_START = 2048
+STUB = '''#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+bool chupa_host_stage_bank(uint64_t t, uint32_t s, uint32_t a, uint32_t z,
+                           unsigned char *d, size_t n)
+{(void)t;(void)s;(void)a;(void)z;(void)d;(void)n;return false;}
+'''
+
+
+def put32(data, at, value):
+    struct.pack_into('<I', data, at, value & 0xffffffff)
+
+
+def put16(data, at, value):
+    struct.pack_into('<H', data, at, value & 0xffff)
+
+
+def fixture():
+    tags = bytearray(4000)
+    put32(tags, 0, BASE + 36)
+    put32(tags, 12, 4)
+    tags[32:36] = b'sgat'
+    classes = [(0, b'vnes'), (1, b'mtib'), (2, b'rncs'), (3, b'psbs')]
+    for index, kind in classes:
+        entry = 36 + 32 * index
+        tags[entry:entry + 4] = kind
+    shader_root = 3000
+    put32(tags, 36 + 20, BASE + shader_root)
+    ref = shader_root + 0x88
+    tags[ref:ref + 4] = b'mtib'
+    put32(tags, ref + 12, 1)
+    bitmap_group = 900
+    put32(tags, 36 + 32 + 20, BASE + bitmap_group)
+    put32(tags, bitmap_group + 96, 1)
+    put32(tags, bitmap_group + 100, BASE + 1020)
+    image = 1020
+    tags[image:image + 4] = b'mtib'
+    put16(tags, image + 4, 4)
+    put16(tags, image + 6, 4)
+    put16(tags, image + 8, 1)
+    put16(tags, image + 12, 11)
+    put32(tags, image + 24, 2048)
+    put32(tags, image + 28, 64)
+    pixels = bytes(range(64))
+    scenario_struct = 1100
+    refs = 1200
+    put32(tags, 36 + 2 * 32 + 20, BASE + scenario_struct)
+    put32(tags, scenario_struct + 1444, 1)
+    put32(tags, scenario_struct + 1448, BASE + refs)
+    put32(tags, refs + 0, BANK_START)
+    put32(tags, refs + 4, 1400)
+    put32(tags, refs + 8, MAGIC)
+    put32(tags, refs + 28, 3)
+
+    structures = bytearray(1400)
+    put32(structures, 0, MAGIC + 24)
+    structures[20:24] = b'psbs'
+    root = 24
+    put32(structures, root + 12, 1)
+    put32(structures, root + 248, 1)
+    put32(structures, root + 252, MAGIC + 800)
+    put32(structures, root + 260, 1)
+    put32(structures, root + 264, MAGIC + 820)
+    put16(structures, 820, 0)
+    put32(structures, 820 + 20, 1)
+    put32(structures, 820 + 24, MAGIC + 860)
+    struct.pack_into('<3H', structures, 800, 0, 1, 2)
+    m = 860
+    put32(structures, m + 12, 0)
+    put32(structures, m + 20, 0)
+    put32(structures, m + 24, 1)
+    put32(structures, m + 180, 3)
+    put32(structures, m + 192, MAGIC + 1120)
+    put32(structures, m + 200, 3)
+    put32(structures, m + 212, MAGIC + 1140)
+    put32(structures, 1120 + 4, MAGIC + 1160)
+    put32(structures, 1140 + 4, MAGIC + 1280)
+    for i, (x, y) in enumerate(((0, 0), (0, 1), (1, 0))):
+        struct.pack_into('<3f3I2f', structures, 1160 + i * 32,
+                         x, y, 0, 511 << 22, 0, 0, x, y)
+        struct.pack_into('<Ihh', structures, 1280 + i * 8, 0,
+                         y * 32767, x * 32767)
+    return bytes(tags), pixels, bytes(structures)
+
+
+@unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
+                     'Blood shell archive targets native macOS arm64')
+@unittest.skipUnless(ARCHIVE.is_file(), 'configure --with-blood and build the shell archive first')
+class BloodBspGlbTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cc = shutil.which('cc')
+        if not cc:
+            raise unittest.SkipTest('requires a C compiler')
+        cls.cc = cc
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.root = Path(cls.tmp.name)
+        (cls.root / 'stub.c').write_text(STUB)
+        cls.probe = cls.root / 'probe'
+        subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-Iengine', str(PROBE), str(cls.root / 'stub.c'), str(ARCHIVE),
+                        '-lm', '-o', str(cls.probe)], cwd=ROOT, check=True, timeout=60)
+        cls.loader = cls.root / 'loader'
+        sources = [
+            'tools/tests/blood/glb_loader_probe.c', 'engine/platform/glb.c',
+            'engine/platform/glb_motion.c', 'engine/animation/pose.c',
+            'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
+            'engine/assets/media.c', 'games/halo/assets/media/modern_media.c',
+            'games/halo/assets/media/media_catalog.c', str(cls.root / 'stub.c'),
+        ]
+        subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-I.', '-Iengine', '-Iport/third_party/stb', *sources,
+                        str(ARCHIVE), '-lm', '-o', str(cls.loader)],
+                       cwd=ROOT, check=True, timeout=120)
+
+    def run_probe(self, tags, pixels, structures):
+        paths = []
+        for name, data in (('tags', tags), ('pixels', pixels), ('structures', structures)):
+            path = self.root / name
+            path.write_bytes(data)
+            paths.append(path)
+        out = self.root / 'scene.glb'
+        out.unlink(missing_ok=True)
+        result = subprocess.run([str(self.probe), *(str(p) for p in paths),
+                                 str(BANK_START), str(out)], capture_output=True, timeout=30)
+        return result, (out.read_bytes() if out.exists() else None)
+
+    def check_loader(self, data):
+        path = self.root / 'loader-input.glb'
+        path.write_bytes(data)
+        result = subprocess.run([str(self.loader), str(path)],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_synthetic_glb(self):
+        result, data = self.run_probe(*fixture())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNotNone(data)
+        assert data is not None
+        magic, version, total = struct.unpack_from('<4sII', data)
+        self.assertEqual((magic, version, total), (b'glTF', 2, len(data)))
+        json_len, kind = struct.unpack_from('<I4s', data, 12)
+        self.assertEqual(kind, b'JSON')
+        doc = json.loads(data[20:20 + json_len])
+        self.assertEqual(doc['asset']['version'], '2.0')
+        self.assertEqual(len(doc['meshes'][0]['primitives']), 1)
+        prim = doc['meshes'][0]['primitives'][0]
+        self.assertEqual(prim['material'], 0)
+        self.assertEqual(set(prim['attributes']), {
+            'POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1', '_CHUPA_INCIDENT'})
+        self.assertEqual(len(doc['materials']), 1)
+        mat = doc['materials'][0]
+        self.assertEqual(mat['occlusionTexture'], {'index': 1, 'texCoord': 1})
+        self.assertIn('CHUPA_lightmap', doc['extensionsUsed'])
+        self.assertIn('CHUPA_lightmap', mat['extensions'])
+        self.assertEqual(len(doc['images']), 1)
+        self.assertEqual(doc['images'][0]['mimeType'], 'image/ktx2')
+        self.assertEqual(len(doc['buffers']), 1)
+        bin_offset = 20 + json_len + 8
+        bin_len, bin_kind = struct.unpack_from('<I4s', data, 20 + json_len)
+        self.assertEqual(bin_kind, b'BIN\0')
+        binary = data[bin_offset:bin_offset + bin_len]
+        self.assertEqual(binary[sum(doc['bufferViews'][i]['byteLength']
+                                    for i in range(6)):][:12],
+                         b'\xabKTX 20\xbb\r\n\x1a\n')
+
+        def accessor(index):
+            a = doc['accessors'][index]
+            v = doc['bufferViews'][a['bufferView']]
+            return binary[v['byteOffset']:v['byteOffset'] + v['byteLength']]
+
+        pos = struct.unpack('<9f', accessor(prim['attributes']['POSITION']))
+        self.assertEqual(pos[:3], (0.0, 0.0, 0.0))
+        self.assertAlmostEqual(pos[5], -3.048, places=5)
+        self.assertAlmostEqual(pos[6], 3.048, places=5)
+        self.assertEqual(struct.unpack('<3I', accessor(prim['indices'])), (0, 2, 1))
+        self.assertEqual(struct.unpack('<6f', accessor(prim['attributes']['TEXCOORD_1'])),
+                         (0.0, 0.0, 1.0, 0.0, 0.0, 1.0))
+        self.assertIn('primitives=1 vertices=3 indices=3 textures=2', self.check_loader(data))
+
+    @unittest.skipUnless((ROOT / "build/chupa-import").is_file(),
+                         'build chupa-import with --with-blood')
+    def test_local_bloodgulch_glb(self):
+        maps = Path(ROOT / 'build/all-maps-bc1-test/source')
+        if not (maps / 'bloodgulch.map').is_file():
+            self.skipTest('missing local bloodgulch.map')
+        import_path = ROOT / 'build/chupa-import'
+        if b'chupa_blood_halo_emit_bank' not in subprocess.check_output(['nm', '-gU', str(import_path)]):
+            self.skipTest('chupa-import is the fallback build')
+        converted = self.root / 'converted'
+        converted.mkdir()
+        subprocess.run([str(import_path), str(converted), str(maps / 'bloodgulch.map')],
+                       cwd=ROOT, check=True, capture_output=True, timeout=60)
+        level = converted / 'bloodgulch'
+        index = (level / 'index').read_bytes()
+        sizes = struct.unpack_from('<4I', index, 76)
+        bank_start = 2048 + sizes[0] + sizes[1]
+        path_args = [str(level / 'tags'), str(level / 'pixels'), str(level / 'structures'),
+                     str(bank_start), str(self.root / 'bloodgulch.glb')]
+        result = subprocess.run([str(self.probe), *path_args], capture_output=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = (self.root / 'bloodgulch.glb').read_bytes()
+        json_len = struct.unpack_from('<I', data, 12)[0]
+        doc = json.loads(data[20:20 + json_len])
+        self.assertEqual(len(doc['meshes'][0]['primitives']), 79)
+        self.assertEqual(len(doc['accessors']), 79 * 6)
+        out = self.check_loader(data)
+        self.assertIn('primitives=79 vertices=5790 indices=16509', out)
+
+    def test_malformed_rejected(self):
+        cases = []
+        tags, pixels, structures = fixture()
+        bad = bytearray(tags)
+        put32(bad, 36 + 2 * 32 + 20, 0)
+        cases.append((bytes(bad), pixels, structures))
+        bad = bytearray(tags)
+        put32(bad, 3000 + 0x88 + 12, 9999)
+        cases.append((bytes(bad), pixels, structures))
+        cases.append((tags, pixels[:-1], structures))
+        bad = bytearray(structures)
+        put16(bad, 800, 3)
+        cases.append((tags, pixels, bytes(bad)))
+        for index, args in enumerate(cases):
+            with self.subTest(case=index):
+                result, data = self.run_probe(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIsNone(data)
+
+if __name__ == '__main__':
+    unittest.main()

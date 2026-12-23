@@ -1,0 +1,174 @@
+"""Synthetic and malformed checks for the Blood renderable BSP geometry blob."""
+import platform
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+PROBE = ROOT / 'tools/tests/blood/bsp_geometry_pipeline.c'
+BASE = 0x803A6000
+MAGIC = 0x81000000
+BANK_START = 2048
+STUB = '''#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+bool chupa_host_stage_bank(uint64_t t, uint32_t s, uint32_t a, uint32_t z,
+                           unsigned char *d, size_t n)
+{(void)t;(void)s;(void)a;(void)z;(void)d;(void)n;return false;}
+'''
+
+
+def put32(data, at, value):
+    struct.pack_into('<I', data, at, value & 0xffffffff)
+
+
+def put16(data, at, value):
+    struct.pack_into('<H', data, at, value & 0xffff)
+
+
+def fixture():
+    # tags: shader, bitmap, scenario, psbs
+    tags = bytearray(2800)
+    put32(tags, 0, BASE + 36)
+    put32(tags, 12, 4)
+    tags[32:36] = b'sgat'
+    classes = [(0, b'osos'), (1, b'mtib'), (2, b'rncs'), (3, b'psbs')]
+    for index, kind in classes:
+        entry = 36 + 32 * index
+        tags[entry:entry + 4] = kind
+    shader = 36 + 0 * 32
+    put32(tags, shader + 12, 0)
+    bitmap = 36 + 1 * 32
+    bitmap_group = 900
+    put32(tags, bitmap + 20, BASE + bitmap_group)
+    put32(tags, bitmap_group + 96, 1)
+    put32(tags, bitmap_group + 100, BASE + 1020)
+    scenario = 36 + 2 * 32
+    scenario_struct = 1100
+    refs = 1200
+    put32(tags, scenario + 20, BASE + scenario_struct)
+    put32(tags, scenario_struct + 1444, 1)
+    put32(tags, scenario_struct + 1448, BASE + refs)
+    put32(tags, refs + 0, BANK_START)
+    put32(tags, refs + 4, 1400)
+    put32(tags, refs + 8, MAGIC)
+    put32(tags, refs + 28, 3)
+
+    structures = bytearray(1400)
+    put32(structures, 0, MAGIC + 24)
+    structures[20:24] = b'psbs'
+    root = 24
+    put32(structures, root + 12, 1)  # lightmap bitmap slot
+    put32(structures, root + 248, 1)
+    put32(structures, root + 252, MAGIC + 800)
+    put32(structures, root + 260, 1)
+    put32(structures, root + 264, MAGIC + 820)
+    # group: lightmap image 0, one primitive at 860
+    put16(structures, 820 + 0, 0)
+    put32(structures, 820 + 20, 1)
+    put32(structures, 820 + 24, MAGIC + 860)
+    # surfaces triangle 0,1,2
+    struct.pack_into('<3H', structures, 800, 0, 1, 2)
+    m = 860
+    put32(structures, m + 12, 0)  # shader slot
+    put32(structures, m + 20, 0)
+    put32(structures, m + 24, 1)
+    put32(structures, m + 180, 3)
+    put32(structures, m + 192, MAGIC + 1120)
+    put32(structures, m + 200, 3)
+    put32(structures, m + 212, MAGIC + 1140)
+    put32(structures, 1120 + 4, MAGIC + 1160)
+    put32(structures, 1140 + 4, MAGIC + 1280)
+    for i, (x, y) in enumerate(((0, 0), (0, 1), (1, 0))):
+        struct.pack_into('<3f3I2f', structures, 1160 + i * 32,
+                         x, y, 0, 511 << 22, 0, 0, x, y)
+        struct.pack_into('<Ihh', structures, 1280 + i * 8,
+                         0, y * 32767, x * 32767)
+    return bytearray(tags), bytearray(structures)
+
+
+@unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
+                     'Blood shell archive targets native macOS arm64')
+@unittest.skipUnless(ARCHIVE.is_file(), 'configure --with-blood and build the shell archive first')
+class BloodBspGeometryTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cc = shutil.which('cc')
+        if not cc:
+            raise unittest.SkipTest('requires a C compiler')
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        root = Path(cls.tmp.name)
+        (root / 'stub.c').write_text(STUB)
+        cls.probe = root / 'probe'
+        subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-Iengine', str(PROBE), str(root / 'stub.c'), str(ARCHIVE),
+                        '-lm', '-o', str(cls.probe)], cwd=ROOT, check=True, timeout=60)
+
+    def run_probe(self, tags, structures):
+        tags_path = Path(self.tmp.name) / 'tags'
+        struct_path = Path(self.tmp.name) / 'structures'
+        out = Path(self.tmp.name) / 'geometry'
+        tags_path.write_bytes(tags)
+        struct_path.write_bytes(structures)
+        out.unlink(missing_ok=True)
+        result = subprocess.run([str(self.probe), str(tags_path), str(struct_path),
+                                 str(BANK_START), str(out)], capture_output=True, timeout=20)
+        return result, (out.read_bytes() if out.exists() else None)
+
+    def test_synthetic_geometry_and_limits(self):
+        tags, structures = fixture()
+        result, data = self.run_probe(tags, structures)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNotNone(data)
+        assert data is not None
+        self.assertEqual(len(data), 284)
+        self.assertEqual(data[:4], b'CGEO')
+        self.assertEqual(struct.unpack_from('<II', data, 4), (1, 1))
+        self.assertEqual(struct.unpack_from('<6I', data, 16), (3, 1, 3, 3, 1, 0))
+        self.assertEqual(struct.unpack_from('<4Q', data, 16 + 24), (72, 104, 272, 0))
+        prim = struct.unpack_from('<8I', data, 72)
+        self.assertEqual(prim[:5], (0, 1, 0, 0, 3))
+        self.assertEqual(prim[5:7], (0, 3))
+        self.assertEqual(struct.unpack_from('<3I', data, 272), (0, 2, 1))
+        verts = [struct.unpack_from('<14f', data, 104 + i * 56) for i in range(3)]
+        self.assertEqual(verts[0][:3], (0.0, 0.0, 0.0))
+        self.assertAlmostEqual(verts[1][2], -3.048, places=5)
+        self.assertAlmostEqual(verts[2][0], 3.048, places=5)
+        self.assertEqual([v[3:6] for v in verts], [(0.0, 1.0, 0.0)] * 3)
+        self.assertEqual([v[6:8] for v in verts], [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0)])
+        self.assertEqual([v[8:10] for v in verts], [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)])
+        for v in verts:
+            self.assertEqual(v[10:14], (0.0, 0.0, 0.0, 0.0))
+
+    def test_malformed_rejected(self):
+        cases = []
+        def mutate_tags(fn):
+            tags, structures = fixture()
+            fn(tags)
+            cases.append((bytes(tags), structures))
+
+        def mutate_sections(fn):
+            tags, structures = fixture()
+            fn(structures)
+            cases.append((tags, bytes(structures)))
+        mutate_tags(lambda t: t.__setitem__(slice(36, 40), b'xxxx'))
+        mutate_sections(lambda s: put32(s, 0, 0))
+        mutate_sections(lambda s: put32(s, 860 + 192, MAGIC + 1399))
+        mutate_sections(lambda s: put16(s, 800, 3))
+        mutate_sections(lambda s: put32(s, 1160 + 0, 0x7fc00000))
+        mutate_sections(lambda s: s.__setitem__(slice(1160 + 12, 1160 + 16), b'\0\0\0\0'))
+        mutate_sections(lambda s: put32(s, 24 + 12, 99))
+        for index, (tags, structures) in enumerate(cases):
+            with self.subTest(case=index):
+                result, data = self.run_probe(tags, structures)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIsNone(data)
+
+if __name__ == '__main__':
+    unittest.main()
