@@ -1,0 +1,26 @@
+namespace chupa.serialization
+
+// In-place relocation: a failed write leaves the entire record untouched.
+pub fn write_u32_at(mut bytes: [u8], offset: u64, value: u32, order: ByteOrder) -> bool {
+    if !fits(bytes.len(), offset, 1, 4) { return false }
+    let i: u64 = 0
+    while i < 4 {
+        let target = match order {
+            ByteOrder.Little => i,
+            ByteOrder.Big => 3 - i,
+        }
+        bytes[offset + target] = ((value >> (8 * i).to_u32()) & 255).to_u8()
+        i += 1
+    }
+    true
+}
+
+test "unaligned patches preserve neighbors and reject short destinations" {
+    let bytes = [7u8, 0, 0, 0, 0, 9]
+    assert write_u32_at(mut bytes, 1, 0x89abcdef, ByteOrder.Big)
+    assert read_u32_at(bytes, 1, ByteOrder.Little)? == 0xefcdab89
+    assert write_u32_at(mut bytes, 1, 0x89abcdef, ByteOrder.Little)
+    assert !write_u32_at(mut bytes, 3, 0, ByteOrder.Big)
+    assert read_u32_at(bytes, 1, ByteOrder.Big)? == 0xefcdab89
+    assert bytes[0] == 7 && bytes[5] == 9
+}

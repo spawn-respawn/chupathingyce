@@ -6,26 +6,49 @@
 #include <sys/stat.h>
 #include <zlib.h>
 
+#ifdef CHUPA_BLOOD_IMPORT
+struct map_layout { uint32_t length, offset, size, kind, checksum; };
+extern struct map_layout chupa_blood_halo_layout(const unsigned char *, size_t);
+#endif
+
 struct source {
     unsigned char *data, *tags;
-    uint32_t length, base, cursor;
+    uint32_t length, cursor;
+#ifndef CHUPA_BLOOD_IMPORT
+    uint32_t base;
+#endif
     struct bank_index index;
 };
 
+#ifndef CHUPA_BLOOD_IMPORT
 static uint32_t word(const unsigned char *p)
 {
     return content_u32le(p);
 }
+#endif
 
 static bool unpack(struct source *src, FILE *file)
 {
     unsigned char header[BANK_BASE];
-    if (fread(header,1,sizeof(header),file) != sizeof(header) || memcmp(header,"daeh",4) ||
+    if (fread(header,1,sizeof(header),file) != sizeof(header)) return false;
+#ifdef CHUPA_BLOOD_IMPORT
+    struct map_layout layout = chupa_blood_halo_layout(header, sizeof(header));
+    if (!layout.length) return false;
+    src->length = layout.length;
+    uint32_t offset = layout.offset, size = layout.size;
+    src->index.type = layout.kind;
+    src->index.checksum = layout.checksum;
+#else
+    if (memcmp(header,"daeh",4) ||
         word(header+4) != 5 || memcmp(header+2044,"toof",4)) return false;
     src->length = word(header+8);
     uint32_t offset = word(header+16), size = word(header+20);
     if (src->length > BANK_LIMIT || offset < BANK_BASE || offset > src->length ||
         size < 36 || size > TAG_LIMIT || size > src->length-offset) return false;
+    src->index.type = word(header+96)&65535;
+    src->index.checksum = word(header+100);
+    if (!bank_name_valid((const char *)header+32) || src->index.type > 2) return false;
+#endif
     if (fseek(file,0,SEEK_END)) return false;
     long length = ftell(file);
     if (length <= BANK_BASE || length > BANK_LIMIT || fseek(file,BANK_BASE,SEEK_SET)) return false;
@@ -45,24 +68,36 @@ static bool unpack(struct source *src, FILE *file)
     }
     src->tags = src->data+offset;
     if (memcmp(src->tags+32,"sgat",4)) return false;
+#ifndef CHUPA_BLOOD_IMPORT
     src->base = word(src->tags)-36;
+#endif
     src->cursor = BANK_BASE;
     memcpy(src->index.name,header+32,32);
     memcpy(src->index.build,header+64,32);
-    src->index.type = word(header+96)&65535;
-    src->index.checksum = word(header+100);
     src->index.size[TAGS] = size;
-    return bank_name_valid(src->index.name) && src->index.type <= 2;
+    return true;
 }
 
+struct writer { FILE *file; struct content_sha256 hash; };
+
+#ifdef CHUPA_BLOOD_IMPORT
+extern uint64_t chupa_blood_halo_emit_bank(unsigned char *, size_t, const unsigned char *, size_t,
+                                          uint32_t, uint64_t, uint64_t);
+
+bool halo_bank_append(uint64_t token, const unsigned char *bytes, size_t size)
+{
+    struct writer *out = (struct writer *)(uintptr_t)token;
+    if (fwrite(bytes,1,size,out->file) != size) return false;
+    content_sha256_add(&out->hash,bytes,size);
+    return true;
+}
+#else
 static unsigned char *block(struct source *src, uint32_t address, uint32_t count, uint32_t stride)
 {
     uint32_t offset = address-src->base, size = src->index.size[TAGS];
     if (address < src->base || offset > size || count > 65535 || count > (size-offset)/stride) return NULL;
     return src->tags+offset;
 }
-
-struct writer { FILE *file; struct content_sha256 hash; };
 
 static bool append(struct source *src, struct writer *out, unsigned char *field, uint32_t size)
 {
@@ -102,6 +137,8 @@ static bool resources(struct source *src, struct writer *out, unsigned bank, uns
     return true;
 }
 
+#endif
+
 static bool emit(struct source *src, unsigned bank, struct writer *out)
 {
     if (bank == TAGS) {
@@ -110,6 +147,15 @@ static bool emit(struct source *src, unsigned bank, struct writer *out)
         content_sha256_add(&out->hash,src->tags,size);
         return true;
     }
+#ifdef CHUPA_BLOOD_IMPORT
+    const unsigned char *payload = src->data + BANK_BASE;
+    uint64_t end = chupa_blood_halo_emit_bank(src->tags, src->index.size[TAGS], payload,
+                                             (size_t)(src->tags - payload), bank, src->cursor,
+                                             (uint64_t)(uintptr_t)out);
+    if (end < src->cursor || end > BANK_LIMIT) return false;
+    src->index.size[bank] = (uint32_t)end - src->cursor;
+    src->cursor = (uint32_t)end;
+#else
     const char *const classes[] = {"mtib","!dns","rncs"};
     const uint32_t minimum[] = {108,164,1456};
     uint32_t count = word(src->tags+12), start = src->cursor;
@@ -122,6 +168,7 @@ static bool emit(struct source *src, unsigned bank, struct writer *out)
         if (!tag || !resources(src,out,bank,tag)) return false;
     }
     src->index.size[bank] = src->cursor-start;
+#endif
     return true;
 }
 

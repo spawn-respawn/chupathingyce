@@ -1,0 +1,5 @@
+Package {
+    name: "chupa_assets_blood"
+    version: "0.1.0"
+    entry: "chupa.assets"
+}

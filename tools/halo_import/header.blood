@@ -1,0 +1,43 @@
+namespace chupa.halo_import
+
+@repr(C) @derive(Copy)
+pub struct Layout { length: u32, offset: u32, size: u32, kind: u32, checksum: u32 }
+
+fn parse_header(header: [u8]) -> Layout fails { std.Malformed, chupa.serialization.ReadError } {
+    if header.len() != 2048 || word(header, 0)? != 0x68656164 || word(header, 4)? != 5 ||
+        word(header, 2044)? != 0x666f6f74 {
+        fail std.Malformed { at: 0 }
+    }
+    let length = word(header, 8)?
+    let offset = word(header, 16)?
+    let size = word(header, 20)?
+    if length > 0x11600000 || offset < 2048 || size < 36 || size > 0x1600000 ||
+        !chupa.serialization.fits(length, offset, size, 1) {
+        fail std.Malformed { at: 8 }
+    }
+    // This field becomes a directory component. Match bank_name_valid,
+    // including its treatment of arbitrary padding after the terminator.
+    let i: u64 = 32
+    while i < 64 && header[i] != 0 {
+        let c = header[i]
+        if !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57) && c != 95 && c != 45 {
+            fail std.Malformed { at: i }
+        }
+        i += 1
+    }
+    if i == 32 || i == 64 { fail std.Malformed { at: i } }
+    let reader = chupa.serialization.Reader.new(header)
+    reader.skip(96)?
+    let kind = reader.read_u16(chupa.serialization.ByteOrder.Little)?
+    if kind > 2 { fail std.Malformed { at: 96 } }
+    reader.skip(2)?
+    let checksum = reader.read_u32(chupa.serialization.ByteOrder.Little)?
+    Layout { length: length.to_u32(), offset: offset.to_u32(), size: size.to_u32(),
+             kind: kind.to_u32(), checksum: checksum }
+}
+
+// A zero length can never describe a map. Validate before allocating its body.
+@export("chupa_blood_halo_layout")
+pub fn layout(header: [u8]) -> Layout {
+    parse_header(header) ?? Layout { length: 0, offset: 0, size: 0, kind: 0, checksum: 0 }
+}

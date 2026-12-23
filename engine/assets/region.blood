@@ -1,0 +1,18 @@
+namespace chupa.assets
+
+// A source may describe records relative to a nonzero logical origin.
+// Return a source-local offset, never an address or a pointer into storage.
+pub fn record_offset(length: u64, origin: u64, address: u64, count: u64, stride: u64)
+    -> u64 fails { std.Malformed } {
+    if address < origin || !chupa.serialization.fits(length, address - origin, count, stride) {
+        fail std.Malformed { at: address }
+    }
+    address - origin
+}
+
+test "translated arrays require a complete final record" {
+    assert record_offset(24, 1000, 1008, 2, 8)? == 8
+    assert (record_offset(24, 1000, 999, 1, 8) ?? 99) == 99
+    assert (record_offset(24, 1000, 1009, 2, 8) ?? 99) == 99
+    assert (record_offset(24, 1000, 1008, 0xffffffffffffffff, 8) ?? 99) == 99
+}
