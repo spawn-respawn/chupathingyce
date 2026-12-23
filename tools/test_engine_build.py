@@ -21,7 +21,7 @@ def test_engine_build_without_halo(tmp_path):
     shutil.copytree(ROOT / "engine", tmp_path / "engine")
     tools = tmp_path / "tools"
     tools.mkdir()
-    for script in ("__init__.py", "console_build.py", "engine_build.py", "ninja_syntax.py", "source_layout.py"):
+    for script in ("__init__.py", "blood_build.py", "console_build.py", "engine_build.py", "ninja_syntax.py", "source_layout.py"):
         shutil.copy2(ROOT / "tools" / script, tools)
 
     subprocess.run([sys.executable, "configure.py", "--engine-only"], cwd=tmp_path, check=True, timeout=60,

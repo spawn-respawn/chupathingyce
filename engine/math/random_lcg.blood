@@ -1,0 +1,24 @@
+namespace chupa.math
+
+// Explicit wrapping operations preserve the C recurrence modulo 2^32.
+@export("chupa_blood_math_lcg32_advance")
+pub fn lcg32_advance(state: u32) -> u32 {
+    state.wrapping_mul(1664525).wrapping_add(1013904223)
+}
+
+// Pack the resulting state in the high 32 bits and the returned sample in the
+// low 16 bits, avoiding a pointer-shaped ABI for the caller-owned C state.
+@export("chupa_blood_math_lcg32_next_u16_packed")
+pub fn lcg32_next_u16_packed(state: u32) -> u64 {
+    let next = lcg32_advance(state)
+    (next.to_u64() << 32) | (next >> 16).to_u64()
+}
+
+test "LCG known sequence and wrapping" {
+    assert lcg32_advance(0) == 1013904223
+    assert lcg32_advance(1013904223) == 1196435762
+    assert lcg32_advance(4294967295) == 1012239698
+    let packed = lcg32_next_u16_packed(0)
+    assert packed >> 32 == 1013904223
+    assert packed & 65535 == 15470
+}

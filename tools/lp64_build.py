@@ -175,6 +175,8 @@ class Lp64Host:
     # the platform units' extra flags, ahead of halo_linux_prefix.h (the
     # host's own force-included headers: port/unix)
     platform_flags: List[str] = field(default_factory=list)
+    # flags for engine-owned C units only, separate from Halo's platform adapters
+    engine_flags: list[str] = field(default_factory=list)
     # more platform units with the Xbox's ABI, built as
     # port/linux/src's (the dedicated server's: tools/server_build.py)
     platform_sources: List[Path] = field(default_factory=list)
@@ -300,7 +302,7 @@ class Lp64Build:
         ])
         # Preserve Halo's object/link order without injecting Xbox headers,
         # short wchar_t, MSVC inline aliases or the game's file I/O macros.
-        engine_cflags = " ".join([*host.target_flags, "-std=c11", OPTIMISATION, "-g",
+        engine_cflags = " ".join([*host.target_flags, *host.engine_flags, "-std=c11", OPTIMISATION, "-g",
                                   "-ffp-contract=off", "-fwrapv", "-fno-strict-aliasing", f"-I{ENGINE_ROOT}"])
         for source in game_sources(linux_config, sln):
             if source.as_posix() in excluded:

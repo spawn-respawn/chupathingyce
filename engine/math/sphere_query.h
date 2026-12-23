@@ -7,6 +7,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#ifdef CHUPA_BLOOD_MATH
+#include "blood_abi.h"
+#endif
+
 /* offset is start minus center; direction need not be normalized.
  * Ignore tangency. A start strictly inside hits at t=0, even for a zero
  * direction. Passing NULL tests the open-ended segment (t < 1); otherwise
@@ -15,6 +19,13 @@
 static inline bool chupa_sphere_query(struct chupa_vec3 offset, struct chupa_vec3 direction,
 	float radius, float *ray_t)
 {
+#ifdef CHUPA_BLOOD_MATH
+	struct chupa_blood_sphere_result result = chupa_blood_math_sphere_query(
+		&offset, &direction, radius, ray_t != NULL);
+	if (result.hit && ray_t)
+		*ray_t = result.ray_t;
+	return result.hit;
+#else
 	float c = offset.x * offset.x + offset.y * offset.y + offset.z * offset.z - radius * radius;
 	if (c < 0.0f)
 	{
@@ -39,6 +50,7 @@ static inline bool chupa_sphere_query(struct chupa_vec3 offset, struct chupa_vec
 	/* Compare the first root to 1 without a square root or division. */
 	float end = -a - b;
 	return end < 0.0f || end * end < discriminant;
+#endif
 }
 
 #endif

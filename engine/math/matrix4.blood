@@ -1,0 +1,25 @@
+namespace chupa.math
+
+@export("chupa_blood_math_matrix4_product")
+pub fn matrix4_product(a: [f32], b: [f32], mut output: [f32])
+    requires a.len() == 16 && b.len() == 16 && output.len() == 16 {
+    for column in 0..4 {
+        for row in 0..4 {
+            let index = column * 4 + row
+            output[index] = a[row] * b[column * 4]
+                + a[row + 4] * b[column * 4 + 1]
+                + a[row + 8] * b[column * 4 + 2]
+                + a[row + 12] * b[column * 4 + 3]
+        }
+    }
+}
+
+test "column-major matrix product preserves the C evaluation order" {
+    let a: [f32; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                         0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+    let b = a
+    let result: [f32; 16] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    matrix4_product(a, b, mut result)
+    assert result[0] == 1.0 && result[5] == 1.0 && result[10] == 1.0 && result[15] == 1.0
+}
