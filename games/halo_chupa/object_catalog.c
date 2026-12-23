@@ -1,4 +1,158 @@
 #include "object_catalog.h"
+#ifdef CHUPA_BLOOD_OBJECTS
+#include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+static_assert(sizeof(struct chupa_object_info) == 48, "Blood object info layout");
+static_assert(sizeof(struct item_values) == 12, "Blood item values layout");
+static_assert(sizeof(struct equipment_values) == 12, "Blood equipment values layout");
+static_assert(sizeof(struct machine_values) == 24, "Blood machine values layout");
+
+extern uint64_t chupa_blood_halo_object_catalog(
+    const unsigned char *tags, size_t tags_bytes,
+    unsigned char *out, size_t out_bytes);
+
+static unsigned char *portal_blob;
+static size_t portal_bytes;
+static uint32_t portal_objects, portal_details, portal_tags;
+
+static uint32_t word(const unsigned char *data, size_t at)
+{
+    return (uint32_t)data[at] | (uint32_t)data[at+1] << 8 |
+           (uint32_t)data[at+2] << 16 | (uint32_t)data[at+3] << 24;
+}
+
+static uint16_t half(const unsigned char *data, size_t at)
+{
+    return (uint16_t)((uint16_t)data[at] | (uint16_t)data[at+1] << 8);
+}
+
+static const unsigned char *detail_at(uint32_t index)
+{
+    return portal_blob + 16 + (size_t)portal_objects * 56 +
+           (size_t)portal_tags * 2 + (size_t)index * 80;
+}
+
+void object_catalog_close(void)
+{
+    free(portal_blob);
+    portal_blob = NULL;
+    portal_bytes = 0;
+    portal_objects = portal_details = portal_tags = 0;
+}
+
+int object_catalog_open(const unsigned char *data, uint32_t bytes)
+{
+    if (portal_blob || !data) return 0;
+    uint64_t required = chupa_blood_halo_object_catalog(data, bytes, NULL, 0);
+    if (!required || required > SIZE_MAX) return 0;
+    unsigned char *blob = malloc((size_t)required);
+    if (!blob) return 0;
+    if (chupa_blood_halo_object_catalog(data, bytes, blob, (size_t)required) != required ||
+        required < 16) {
+        free(blob);
+        return 0;
+    }
+    uint32_t objects = word(blob, 0), details = word(blob, 4), tags = word(blob, 8);
+    uint64_t end = 16 + (uint64_t)objects * 56 + (uint64_t)tags * 2 + (uint64_t)details * 80;
+    if (end != required || objects > tags || details > objects) {
+        free(blob);
+        return 0;
+    }
+    portal_blob = blob;
+    portal_bytes = (size_t)required;
+    portal_objects = objects;
+    portal_details = details;
+    portal_tags = tags;
+    return 1;
+}
+
+uint32_t object_catalog_bytes(void)
+{
+    return portal_objects ? (uint32_t)portal_bytes : 0;
+}
+
+static const unsigned char *find_object(uint32_t tag)
+{
+    if (tag >= portal_tags) return NULL;
+    const unsigned char *slots = portal_blob + 16 + (size_t)portal_objects * 56;
+    uint32_t index = half(slots, (size_t)tag * 2);
+    if (!index || index > portal_objects) return NULL;
+    return portal_blob + 16 + (size_t)(index - 1) * 56;
+}
+
+static const unsigned char *find_detail(uint32_t datum, uint32_t type)
+{
+    const unsigned char *entry = find_object(datum & UINT16_MAX);
+    if (!entry || word(entry, 0) != datum || half(entry, 48) != type) return NULL;
+    uint32_t index = word(entry, 52);
+    return index != UINT32_MAX && index < portal_details ? detail_at(index) : NULL;
+}
+
+int chupa_object_info(uint32_t tag, struct chupa_object_info *out)
+{
+    const unsigned char *entry = find_object(tag);
+    if (!entry || !out) return 0;
+    memcpy(out, entry + 4, sizeof(*out));
+    return 1;
+}
+
+int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out)
+{
+    const unsigned char *entry = find_object(tag);
+    if (!entry || !out || half(entry, 48) != 3) return 0;
+    uint32_t index = word(entry, 52);
+    if (index >= portal_details) return 0;
+    const unsigned char *detail = detail_at(index);
+    uint32_t sound = word(detail, 24);
+    out->powerup_type = half(detail, 16);
+    out->pickup_sound = sound == UINT32_MAX ? UINT32_MAX : sound & UINT16_MAX;
+    out->grenade_type = (int16_t)half(detail, 18);
+    memcpy(&out->duration_seconds, detail + 20, 4);
+    return 1;
+}
+
+int chupa_device_info(uint32_t tag, struct chupa_device_info *out)
+{
+    const unsigned char *entry = find_object(tag);
+    if (!entry || !out || half(entry, 48) < 7 || half(entry, 48) > 9) return 0;
+    uint32_t index = word(entry, 52);
+    if (index >= portal_details) return 0;
+    memcpy(out, detail_at(index) + 32, sizeof(*out));
+    return 1;
+}
+
+unsigned char item_read(int index, struct item_values *out)
+{
+    const unsigned char *entry = find_object((uint32_t)index & UINT16_MAX);
+    if (!entry || !out || word(entry, 0) != (uint32_t)index ||
+        half(entry, 48) < 2 || half(entry, 48) > 4) return 0;
+    uint32_t detail = word(entry, 52);
+    if (detail >= portal_details) return 0;
+    memcpy(out, detail_at(detail), sizeof(*out));
+    return 1;
+}
+
+unsigned char equipment_read(int index, struct equipment_values *out)
+{
+    const unsigned char *detail = find_detail((uint32_t)index, 3);
+    if (!detail || !out) return 0;
+    memcpy(out, detail + 16, sizeof(*out));
+    return 1;
+}
+
+unsigned char machine_read(int index, struct machine_values *out)
+{
+    const unsigned char *detail = find_detail((uint32_t)index, 7);
+    if (!detail || !out) return 0;
+    memcpy(out, detail + 56, sizeof(*out));
+    return 1;
+}
+#else
 #include "../halo/assets/media/v5/v5_tags.h"
 #include <math.h>
 #include <stdlib.h>
@@ -260,3 +414,4 @@ int chupa_device_info(uint32_t tag, struct chupa_device_info *out)
     *out = catalog.details[entry->detail].mechanism.device;
     return 1;
 }
+#endif

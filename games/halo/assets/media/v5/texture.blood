@@ -344,3 +344,108 @@ test "authored DXT1 repacks to RGBA8 KTX2" {
         at += 4
     }
 }
+
+struct Bc1Plan {
+    record: BitmapRecord,
+    width: u32,
+    height: u32,
+    levels: u32,
+    ktx: chupa.render.Bc1Ktx2,
+}
+
+fn plan_bc1_texture(tags: [u8], pixels: [u8], tag: u32, image: u32) -> Bc1Plan fails { CatalogError } {
+    let plan = plan_texture(tags, pixels, tag, image)?
+    if plan.record.format != 14 || plan.faces != 1 || (plan.record.flags & 8) != 0 {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let ktx = try { chupa.render.bc1_ktx2_plan(plan.width, plan.height, plan.levels)? }
+        catch {
+            chupa.render.Ktx2Error.InvalidDimensions { .. } |
+            chupa.render.Ktx2Error.InvalidLayout { .. } => fail CatalogError.Malformed { at: 0 },
+        }
+    Bc1Plan {
+        record: plan.record, width: plan.width, height: plan.height,
+        levels: plan.levels, ktx: ktx,
+    }
+}
+
+fn copy_bytes(pixels: [u8], from: u64, mut out: [u8], to: u64, length: u64) -> bool {
+    if !chupa.assets.span_valid(pixels.len(), from, length) ||
+        !chupa.assets.span_valid(out.len(), to, length) {
+        return false
+    }
+    let i: u64 = 0
+    while i < length {
+        out[to + i] = pixels[from + i]
+        i += 1
+    }
+    true
+}
+
+fn write_bc1_ktx2(plan: Bc1Plan, pixels: [u8], mut out: [u8]) -> bool {
+    let record = plan.record
+    let level_offsets: [u64; 32] = [0; 32]
+    let source_offset: u64 = 0
+    let level: u32 = 0
+    while level < plan.levels {
+        level_offsets[level] = source_offset
+        let width = if (plan.width >> level) == 0 { 1 } else { plan.width >> level }
+        let height = if (plan.height >> level) == 0 { 1 } else { plan.height >> level }
+        source_offset += bitmap_bytes(width, height, record.format)
+        level += 1
+    }
+    if !chupa.render.write_bc1_ktx2_header(plan.ktx, mut out) { return false }
+    let current: u32 = plan.levels
+    while current > 0 {
+        let index = current - 1
+        let offset = chupa.render.bc1_ktx2_level_offset(plan.ktx, index)
+        let length = chupa.render.write_bc1_ktx2_index(plan.ktx, index, offset, mut out)
+        if length == 0 || length != chupa.render.bc1_level_bytes(plan.ktx, index) { return false }
+        let source_at = record.offset.to_u64() + level_offsets[index]
+        if !copy_bytes(pixels, source_at, mut out, offset, length) { return false }
+        current = index
+    }
+    true
+}
+
+@export("chupa_blood_halo_bitmap_ktx2_bc1")
+pub fn ffi_bitmap_ktx2_bc1(tags: [u8], pixels: [u8], tag: u32, image: u32,
+    mut out: [u8]) -> u64 {
+    let plan = try { plan_bc1_texture(tags, pixels, tag, image)? }
+        catch { CatalogError.Malformed { .. } => return 0 }
+    if out.len() < plan.ktx.total_bytes {
+        return plan.ktx.total_bytes
+    }
+    if !write_bc1_ktx2(plan, pixels, mut out) {
+        return 0
+    }
+    plan.ktx.total_bytes
+}
+
+test "authored DXT1 preserves compressed blocks in BC1 KTX2" {
+    let base: u32 = 0x803a6000
+    let tags: [u8; 224] = [0; 224]
+    put_u32(mut tags, 0, base + 36)
+    put_u32(mut tags, 12, 1)
+    tags[32] = 115; tags[33] = 103; tags[34] = 97; tags[35] = 116
+    tags[36] = 109; tags[37] = 116; tags[38] = 105; tags[39] = 98
+    put_u32(mut tags, 36 + 20, base + 68)
+    put_u32(mut tags, 68 + 96, 1)
+    put_u32(mut tags, 68 + 100, base + 176)
+    tags[176] = 109; tags[177] = 116; tags[178] = 105; tags[179] = 98
+    put_u16(mut tags, 176 + 4, 4)
+    put_u16(mut tags, 176 + 6, 4)
+    put_u16(mut tags, 176 + 8, 1)
+    put_u16(mut tags, 176 + 12, 14)
+    put_u32(mut tags, 176 + 24, 2048)
+    put_u32(mut tags, 176 + 28, 8)
+    let pixels: [u8; 8] = [0x00, 0xf8, 0, 0, 0, 0, 0, 0]
+    let query: [u8; 0] = []
+    assert ffi_bitmap_ktx2_bc1(tags, pixels, 0, 0, mut query) == 160
+    let output: [u8; 160] = [0; 160]
+    assert ffi_bitmap_ktx2_bc1(tags, pixels, 0, 0, mut output) == 160
+    assert chupa.serialization.read_u32_at(output, 12, .Little)? == 133
+    assert chupa.serialization.read_u64_at(output, 80, .Little)? == 152
+    assert output[152] == 0x00 && output[153] == 0xf8 && output[154] == 0
+    assert output[158] == 0 && output[159] == 0
+}

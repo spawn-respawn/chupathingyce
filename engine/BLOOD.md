@@ -43,7 +43,7 @@ With `--with-blood`:
 python3 configure.py --engine-only --with-blood
 ninja engine build/engine/libchupa_shell_blood.a chupa-import
 blood test --release
-python3 -m pytest -q -rs tools/test_engine_blood.py tools/test_blood_v5_media.py tools/test_blood_import.py
+python3 -m pytest -q -rs tools/test_engine_blood.py tools/test_blood_v5_media.py tools/test_blood_halo_catalogs.py tools/test_blood_import.py
 ```
 
 `engine/render/blood_abi.h` is the only C-to-Blood texture boundary: `CHUPA_BLOOD_RENDER` routes the public `chupa_bc_decode` and `chupa_texel_decode` C APIs to one coarse Blood call per buffer, preserving the existing C fallback code in the same translation unit. `chupa.render` contains:
@@ -54,17 +54,19 @@ python3 -m pytest -q -rs tools/test_engine_blood.py tools/test_blood_v5_media.py
 
 `engine/assets/resource.blood` adds typed `Handle`/`Record`/`Lookup` validation and lookup helpers; `chupa.assets.span_valid` is reused by the Halo catalog. `games/halo/assets/media/v5/bitmap_catalog.blood` owns v5 group/image layout interpretation and validates offsets, alias budgets, class bytes and contiguous pixel extents. `bitmap_catalog.c` is a thin C adapter under `CHUPA_BLOOD_BITMAPS`; its original scan remains the fallback. `blood_texture.c` owns only the malloc/query/fill bridge for `chupa.halo_banks.ffi_bitmap_ktx2`.
 
-The Blood-enabled `chupa` shell (built with `python3 configure.py --with-blood && ninja chupa`) uses the Blood bitmap catalog and Blood BC/texel decoders through the existing native renderer. Local checks on converted `ui` and `bloodgulch` banks passed the shell bank/digest/corruption tests and the live local game test (`6 passed, 12 subtests passed`). The standalone probe also passes a real Blood-produced KTX2 bitmap through the existing `halo_texture_ktx2` renderer callback.
+The Blood-enabled `chupa` shell (built with `python3 configure.py --with-blood && ninja chupa`) uses the Blood bitmap catalog and Blood BC/texel decoders through the existing native renderer. Local checks on converted `ui` and `bloodgulch` banks passed the shell bank/digest/corruption tests and the live local game test (`6 passed, 12 subtests passed`). The standalone probe also passes a real Blood-produced KTX2 bitmap through the existing `halo_texture_ktx2` renderer callback. Authored linear 2D DXT1 records additionally keep their compressed block chain in a BC1 KTX2 (`chupa_blood_halo_bitmap_ktx2_bc1`), matching the Python `--bc1` sidecar byte for byte instead of expanding only to RGBA8. The BSP, model/rig/clip and object catalogs decode in Blood too (`chupa_blood_halo_bsp_catalog`, `_model_catalog`, `_object_catalog`); C adapters remain fallbacks and own only allocation/copies.
+
+Current catalog results: `blood test --release` passes 40 tests; `tools/test_blood_halo_catalogs.py` compiles the existing C reference tests against the Blood adapters with `CHUPA_BLOOD_BSP`, `CHUPA_BLOOD_MODELS` and `CHUPA_BLOOD_OBJECTS` and passes 3 tests; ordinary C fallback model/object/BSP catalog tests and `tools/test_engine_build.py` pass without Blood. The full Blood-enabled shell and selected local `ui`/`bloodgulch` bank tests still pass (`6 passed, 12 subtests passed`).
 
 Local test results on this checkout (macOS arm64, Blood v0.0.20):
 
-- `blood test --release`: 34 tests passed.
+- `blood test --release`: 40 tests passed.
 - `tools/test_engine_blood.py`: 2 tests passed, including the randomized and directed C-vs-Blood BC/texel differential (800 randomized trials per decoder family plus all formats/layouts/edge and malformed cases).
-- `tools/test_blood_v5_media.py`: 5 tests, 46 subtests passed. Synthetic validated and malformed cases matched the C catalog reference; 22 synthetic format/layout/cube/mip cases matched Python `halo_visuals` KTX2 bytes exactly when NumPy/Pillow/reclaimer are available; local `ui.map` and `bloodgulch.map` conversion + selected real records matched Python KTX2 bytes and passed `halo_texture_ktx2`.
+- `tools/test_blood_v5_media.py`: 6 tests, 53 subtests passed. Synthetic validated and malformed cases matched the C catalog reference; 22 synthetic format/layout/cube/mip cases matched Python `halo_visuals` KTX2 bytes exactly when NumPy/Pillow/reclaimer are available; local `ui.map` and `bloodgulch.map` conversion + selected real records matched Python KTX2 bytes and passed `halo_texture_ktx2`.
 - `tools/test_blood_import.py`: synthetic raw/compressed maps, bank bytes, index hashes, malformed headers and seeded mutations passed against the C reference importer (macOS arm64, Blood importer).
 - Ordinary fallback: `python3 configure.py --engine-only && ninja engine` and the C `bc_decode_test`/`texel_decode_test` plus `tools/test_engine_build.py` passed without Blood.
 
-Known remaining dependencies and compiler limits: Halo v5 sample/model/object/rig/BSP catalogs and generic KTX2 parsing/cube-atlas admission remain C; Python remains the fallback for GLB export and unsupported hosts; the Blood-only v5 KTX2 bridge is unavailable without `--with-blood`. Blood v0.0.20 static libraries still target native macOS arm64 with a macOS 15 minimum, release builds need `--lto=off` (the build scripts pass it for combined archives), and `blood test` target scoping has the reach-noise quirk noted above.
+Known remaining dependencies and compiler limits: Halo v5 sample catalog, visual BSP geometry/material/lightmap extraction, object-collision hull packaging, Blood-native GLB/world-manifest writers and generic KTX2 compressed parsing/cube-atlas admission remain C/Python; Python remains the fallback for GLB export and unsupported hosts; the Blood-only v5 KTX2/BC1 bridges are unavailable without `--with-blood`. Blood v0.0.20 static libraries still target native macOS arm64 with a macOS 15 minimum, release builds need `--lto=off` (the build scripts pass it for combined archives), and `blood test` target scoping has the reach-noise quirk noted above.
 
 ## Accounting for the original archive
 
