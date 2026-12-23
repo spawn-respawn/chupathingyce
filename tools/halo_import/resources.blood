@@ -1,0 +1,100 @@
+namespace chupa.halo_import
+
+// The importer host owns the file and streaming digest for one bank. The
+// opaque token is valid only during the synchronous export call.
+extern service BankSink {
+    fn append(token: u64, bytes: [u8]) -> bool = "halo_bank_append";
+}
+
+fn word(tags: [u8], at: u64) -> u64 fails { std.Malformed } {
+    try {
+        chupa.serialization.read_u32_at(tags, at, chupa.serialization.ByteOrder.Little)?.to_u64()
+    } catch {
+        chupa.serialization.ReadError.Truncated { .. } => fail std.Malformed { at: at },
+    }
+}
+
+fn block(tags: [u8], base: u64, field: u64, count: u64, stride: u64) -> u64 fails { std.Malformed } {
+    let address = word(tags, field)?
+    if count > 65535 { fail std.Malformed { at: field } }
+    chupa.assets.record_offset(tags.len(), base, address, count, stride)?
+}
+
+fn relocate(mut tags: [u8], payload: [u8], field: u64, size: u64, cursor: u64, token: u64) -> u64
+    needs { BankSink } fails { std.Malformed } {
+    if size == 0 { return cursor }
+    let offset = word(tags, field)?
+    let start = chupa.assets.record_offset(payload.len(), 2048, offset, size, 1)?
+    if !chupa.serialization.fits(0x11600000, cursor, size, 1) {
+        fail std.Malformed { at: field }
+    }
+    if !BankSink.append(token, payload[start..start + size]) {
+        fail std.Malformed { at: field }
+    }
+    if !chupa.serialization.write_u32_at(mut tags, field, cursor.to_u32(), chupa.serialization.ByteOrder.Little) {
+        fail std.Malformed { at: field }
+    }
+    cursor + size
+}
+
+// Walk only the fixed-depth v5 resource descriptors, never arbitrary tag
+// links. Charge every visited record, including repeated empty aliases.
+fn emit(mut tags: [u8], payload: [u8], bank: u32, start: u64, token: u64) -> u64
+    needs { BankSink } fails { std.Malformed } {
+    let first = word(tags, 0)?
+    if first < 36 || bank > 2 || start < 2048 || start > 0x11600000 {
+        fail std.Malformed { at: 0 }
+    }
+    let base = first - 36
+    let count = word(tags, 12)?
+    let directory = block(tags, base, 0, count, 32)?
+    // Little-endian on-disk class bytes: mtib, !dns, rncs.
+    let kind: u64 = if bank == 0 { 0x6269746d } else if bank == 1 { 0x736e6421 } else { 0x73636e72 }
+    let descriptor: u64 = if bank == 0 { 96 } else if bank == 1 { 152 } else { 1444 }
+    let stride: u64 = if bank == 0 { 48 } else if bank == 1 { 72 } else { 32 }
+    let cursor = start
+    let budget = tags.len() / 32
+    let i: u64 = 0
+    while i < count {
+        let entry = directory + 32 * i
+        i += 1
+        if word(tags, entry)? != kind { continue }
+        let array = block(tags, base, entry + 20, 1, descriptor + 12)? + descriptor
+        let n = word(tags, array)?
+        if n == 0 { continue }
+        if n > budget { fail std.Malformed { at: array } }
+        budget = budget - n
+        let items = block(tags, base, array + 4, n, stride)?
+        let j: u64 = 0
+        while j < n {
+            let item = items + j * stride
+            j += 1
+            if bank == 1 {
+                let samples = word(tags, item + 60)?
+                if samples == 0 { continue }
+                if samples > budget { fail std.Malformed { at: item } }
+                budget = budget - samples
+                let records = block(tags, base, item + 64, samples, 124)?
+                let k: u64 = 0
+                while k < samples {
+                    let sample = records + k * 124 + 64
+                    let size = word(tags, sample)?
+                    cursor = relocate(mut tags, payload, sample + 8, size, cursor, token)?
+                    k += 1
+                }
+            } else {
+                let field = item + if bank == 0 { 24 } else { 0 }
+                let size = word(tags, field + 4)?
+                cursor = relocate(mut tags, payload, field, size, cursor, token)?
+            }
+        }
+    }
+    cursor
+}
+
+// Zero means discard this conversion (including any partially patched tags).
+@export("chupa_blood_halo_emit_bank")
+pub fn emit_bank(mut tags: [u8], payload: [u8], bank: u32, start: u64, token: u64) -> u64
+    needs { BankSink } {
+    try { emit(mut tags, payload, bank, start, token)? } catch { std.Malformed { .. } => 0 }
+}

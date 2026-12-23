@@ -1,3 +1,3 @@
 Workspace {
-    members: ["engine/input", "engine/math", "engine/animation"]
+    members: ["engine/input", "engine/math", "engine/animation", "engine/serialization", "engine/assets", "tools/halo_import"]
 }

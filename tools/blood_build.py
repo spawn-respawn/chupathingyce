@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 
-def package_archive(n, *, name, package, output, target, rt_prefix, after=None):
+def package_archive(n, *, name, package, output, target, rt_prefix, after=None, dependencies=()):
     """Declare one release Blood archive and all package-owned source inputs."""
     n.variable("blood", "blood")
     rule = f"blood_{name}_staticlib"
@@ -21,7 +21,8 @@ def package_archive(n, *, name, package, output, target, rt_prefix, after=None):
         pool="console",
     )
     sources = [package / "package.blood",
-               *sorted(path for path in package.glob("*.blood") if path.name != "package.blood"),
+               *sorted(path for folder in (package, *dependencies) for path in folder.glob("*.blood")
+                       if path.is_file() and path != package / "package.blood"),
                Path("workspace.blood")]
     n.build(outputs=output, rule=rule, inputs=sources, implicit=[after] if after else None,
             variables={"blood_target": target, "blood_rt_prefix": rt_prefix})

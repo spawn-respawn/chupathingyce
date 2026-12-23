@@ -48,8 +48,8 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                         target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
         # Keep the standalone targets available for compiler/ABI comparisons.
         combined = output / "libchupa_blood.a"
-        sources = sorted(path for module in ("input", "math", "animation")
-                         for path in (ENGINE_ROOT / module).glob("*.blood"))
+        sources = sorted(path for module in ("input", "math", "animation", "serialization", "assets")
+                         for path in (ENGINE_ROOT / module).glob("*.blood") if path.is_file())
         n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
                description="BLOOD chupa $out", pool="console")
         n.build(outputs=combined, rule="blood_engine", inputs=sources,
@@ -74,10 +74,19 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
     if sys.platform in ("darwin", "linux"):
         generate_world_build(n, build_dir, archive, blood_archives)
         if Path("tools/halo_import/import.c").is_file():
+            inputs = ["tools/halo_import/import.c", build_dir / "native_world/content_sha256.o"]
             n.rule(name="chupa_import_cc", command="$engine_cc -std=gnu11 -O2 -Wall -Wextra -Werror "
-                   "-MMD -MF $out.d $in -lz -o $out", depfile="$out.d", deps="gcc")
-            n.build(outputs=build_dir / "chupa-import", rule="chupa_import_cc",
-                    inputs=["tools/halo_import/import.c", build_dir / "native_world/content_sha256.o"])
+                   "$import_flags -MMD -MF $out.d $in -lz -o $out", depfile="$out.d", deps="gcc")
+            if with_blood:
+                # The importer is a separate process. Never link its Halo code into the engine.
+                n.build(outputs=build_dir / "chupa-import-reference", rule="chupa_import_cc", inputs=inputs)
+                importer = package_archive(n, name="chupa.halo_import", package=Path("tools/halo_import"),
+                                           output=build_dir / "libchupa_import.a", target="arm64-apple-macos15.0",
+                                           rt_prefix="chupa_import",
+                                           dependencies=(ENGINE_ROOT / "serialization", ENGINE_ROOT / "assets"))
+                inputs = [*inputs, importer]
+            n.build(outputs=build_dir / "chupa-import", rule="chupa_import_cc", inputs=inputs,
+                    variables={"import_flags": "-DCHUPA_BLOOD_IMPORT -mmacosx-version-min=15.0" if with_blood else ""})
             n.build(outputs="chupa-import", rule="phony", inputs=build_dir / "chupa-import")
     if Path("games/halo/main/preview/main.c").is_file():
         if sys.platform == "darwin":

@@ -1,10 +1,25 @@
 # Blood v0.0.19 on native macOS arm64
 
-**Keep C as the default.** One runtime substantially reduces archive size, but
-Blood is not smaller than C. Even with dead stripping the game grew, and most
-hot loops slowed down. The best next experiment is a slice-based batch API
-that pays for one export guard per workload, not per vector. Do not disable
-contracts or change floating-point evaluation to obtain a speedup.
+**Blood is the primary implementation language for the Chupa engine and native asset toolchain.** The existing Blood packages remain opt-in while compiler and platform coverage is macOS arm64 only; ordinary C fallback builds must remain functional elsewhere. The measurements below are historical baselines from the math checkpoint, not a reason to abandon the rewrite or spend this phase optimizing microbenchmarks. Preserve them for a later optimization phase. Do not disable contracts or change floating-point evaluation to obtain a speedup.
+
+The migration order, source audit and initial serialization/asset-reader checkpoint are tracked in [BLOOD_ROADMAP.md](BLOOD_ROADMAP.md). New reusable engine policy and asset conversion belong in Blood where the supported compiler permits; C/C++/Objective-C remain thin platform bridges or temporary compatibility/differential implementations with a concrete need.
+
+## Native serialization and Xbox v5 import
+
+From the repository root on the supported macOS arm64 host:
+
+```sh
+python3 configure.py --engine-only --with-blood
+ninja engine chupa-import build/chupa-import-reference
+blood test chupa.serialization chupa.assets --release
+BLOOD_TEST_CC=clang blood test chupa.serialization chupa.assets --release --guard
+python3 -m pytest -q -rs tools/test_blood_import.py
+# Optional local conversion; each map creates a new subdirectory.
+mkdir -p build/converted
+build/chupa-import build/converted /path/to/ui.map
+```
+
+`chupa.halo_import` is a separate tool entry, not an engine dependency. The two exports exchange a validated header layout and one bank at a time. The synchronous sink borrows a disjoint payload slice only for the duration of each write. Synthetic tests use the C reference executable and do not require game content. `blood test chupa.serialization --guard` failed to link `_inline-asm` in unwind support locally; the guarded release command above passed. The fallback build is `python3 configure.py --engine-only && ninja engine chupa-import`.
 
 ## Accounting for the original archive
 
@@ -84,7 +99,9 @@ removing the RNG export attributes and calling the same helper from a `main`
 probe produced `mul i32 ..., 1664525` then `add i32 ..., 1013904223` without
 signed-overflow assumptions. This is helper IR, not export wrapper IR.
 
-## Benchmark results
+## Historical benchmark results
+
+These are preserved measurement results, not current optimization targets. They describe the earlier math checkpoint only; later subsystem workloads have not yet been measured.
 
 Median ns/op over five alternating process runs; lower is better. Each row
 uses 2,048 passes over 256 deterministic inputs, seed 17. Single calls use

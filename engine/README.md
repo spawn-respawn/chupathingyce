@@ -1,7 +1,6 @@
 # Chupa engine
 
-Chupa is a standalone game engine in development. Halo is a consumer; reusable runtime facilities belong here, while game rules and content
-formats stay with their games.
+Chupa is a standalone game engine in development, with Blood as the primary implementation language for reusable engine functionality and native asset conversion. Halo is a compatibility consumer and practical content target; Halo rules and legacy tag schemas belong in game-specific importers, not reusable runtime modules. Existing C implementations remain temporary fallbacks, platform bridges or differential references where compiler/platform support requires them. The staged migration and source audit are in [BLOOD_ROADMAP.md](BLOOD_ROADMAP.md).
 
 Standalone engine modules do not include Halo headers or depend on game
 assets, platform ports, or Xbox ABI defines. `render/bc_decode.h` decodes BC1, BC2, BC3 and BC7 mip levels
@@ -107,7 +106,11 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `input/stick_axis.h`: device-independent dead-zone processing; SDL and Xbox
   device handling and bindings remain separate.
 
-## Experimental Blood math backend
+## Blood subsystems and conversion
+
+`chupa.serialization` reads bounded little- and big-endian records and patches offsets in place. `chupa.assets` resolves record ranges without constructing pointers. The offline `chupa.halo_import` tool uses both directly for Xbox v5 map validation and bank conversion; no Halo schema is linked into the reusable engine. See [build and differential test commands](BLOOD.md#native-serialization-and-xbox-v5-import).
+
+### Existing math and game adapters
 
 `engine/math/package.blood` is the `chupa.math` workspace package. The first
 migrated operations are the exact-width LCG recurrence, `u32` logarithm and
@@ -139,9 +142,9 @@ python3 tools/benchmark_engine_blood.py --runs 5
 The engine and macOS game links use one release `libchupa_blood.a` with
 a shared runtime and modular source namespaces. The standalone engine archive
 includes this object. The separate input/math targets remain available for
-diagnostics, not for linking alongside the combined archive. Keep this backend
-opt-in: see [size, performance and validation](BLOOD.md) for the measured
-regressions, compiler limitations and reproduction instructions.
+diagnostics, not for linking alongside the combined archive. Build selection
+remains opt-in for host compatibility. See [historical measurements](BLOOD.md)
+for compiler limitations and reproduction instructions.
 
 Build the host static library with:
 

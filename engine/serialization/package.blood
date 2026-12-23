@@ -1,0 +1,5 @@
+Package {
+    name: "chupa_serialization_blood"
+    version: "0.1.0"
+    entry: "chupa.serialization"
+}
