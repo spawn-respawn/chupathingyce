@@ -1,0 +1,24 @@
+Package {
+    name: "chupa_math_blood"
+    version: "0.1.0"
+    entry: "chupa.math"
+    ffi: Ffi { symbols: [
+        "chupa_blood_math_lcg32_advance",
+        "chupa_blood_math_lcg32_next_u16_packed",
+        "chupa_blood_math_floor_log2_u32",
+        "chupa_blood_math_ceil_log2_u32",
+        "chupa_blood_math_isqrt_nearest_u32",
+        "chupa_blood_math_mat3_determinant",
+        "chupa_blood_math_mat3_apply",
+        "chupa_blood_math_mat3_transpose",
+        "chupa_blood_math_mat3_inverse",
+        "chupa_blood_math_transform3_vector",
+        "chupa_blood_math_transform3_point",
+        "chupa_blood_math_transform3_inverse_vector",
+        "chupa_blood_math_transform3_inverse_point",
+        "chupa_blood_math_transform3_inverse",
+        "chupa_blood_math_transform3_compose",
+        "chupa_blood_math_sphere_query",
+        "chupa_blood_math_matrix4_product",
+    ] }
+}

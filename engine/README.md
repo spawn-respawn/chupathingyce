@@ -107,6 +107,38 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `input/stick_axis.h`: device-independent dead-zone processing; SDL and Xbox
   device handling and bindings remain separate.
 
+## Experimental Blood math backend
+
+`engine/math/package.blood` is the `chupa.math` workspace package. The first
+migrated operations are the exact-width LCG recurrence, `u32` logarithm and
+nearest-integer square-root helpers, `transform3`/`mat3` operations, the
+column-major `matrix4` product, and sphere-ray queries. Their C headers retain
+portable implementations; opt-in engine C units route through centralized
+`math/blood_abi.h` declarations. The current C-vs-Blood test compares those
+functions in one process (1 million integer inputs, 10 million RNG steps,
+2,048 deterministic randomized matrix/transform cases, 1,024 randomized
+`matrix4` products, and sphere tangency, zero-direction, interior and endpoint
+cases). Convex clipping and quaternion blending remain C-only pending their own
+differential migration and ABI validation.
+
+Blood v0.0.19 native static libraries are currently supported only for native
+macOS arm64 at a macOS 15 deployment target. Ordinary builds need no Blood
+installation and retain macOS 13 compatibility. On the supported host:
+
+```sh
+python3 configure.py --engine-only --with-blood
+ninja engine
+python3 -m pytest -q tools/test_engine_blood.py
+blood test chupa.math --release
+```
+
+`libchupa_blood_input.a` and `libchupa_blood_math.a` are release archives with
+package-specific Blood runtime prefixes (required to link both pre-alpha
+staticlibs without duplicate internal symbols); the standalone
+`libchupa_engine.a` incorporates both Blood packages alongside the C objects.
+The macOS Halo and converted Chupa link paths use the same package archives. This option is experimental; do not enable it for unsupported
+architectures or deployment targets.
+
 Build the host static library with:
 
 ```sh

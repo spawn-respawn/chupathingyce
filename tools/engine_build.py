@@ -5,6 +5,7 @@ import shlex
 import sys
 from pathlib import Path
 
+from .blood_build import merge_static_archives, package_archive
 from .source_layout import ENGINE_ROOT, engine_sources
 
 
@@ -37,39 +38,33 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         description="ENGINE AR $out",
     )
 
-    blood_archive = output / "libchupa_blood_input.a"
+    blood_archives = []
     if with_blood:
-        n.rule(
-            name="blood_staticlib",
-            command="blood build chupa.input --emit staticlib --release --target=arm64-apple-macos15.0 -o $out",
-            description="BLOOD STATICLIB $out",
-        )
-        n.build(outputs=blood_archive, rule="blood_staticlib", inputs=[
-            "engine/input/package.blood", "engine/input/stick_axis.blood", "workspace.blood",
-        ])
+        blood_input = package_archive(n, name="chupa.input", package=Path("engine/input"),
+                                      output=output / "libchupa_blood_input.a",
+                                      target="arm64-apple-macos15.0", rt_prefix="chupa_input")
+        blood_math = package_archive(n, name="chupa.math", package=Path("engine/math"),
+                                     output=output / "libchupa_blood_math.a",
+                                     target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
+        blood_archives = [blood_input, blood_math]
 
     objects = []
     for source in engine_sources():
         obj = output / "obj" / source.relative_to(ENGINE_ROOT).with_suffix(".o")
-        variables = {"host_flags": "-DCHUPA_BLOOD_INPUT=1"} if with_blood and source.name == "stick_axis.c" else None
+        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1"}
+                     if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
         objects.append(obj)
 
     if with_blood:
-        # libtool merges the Blood static archive into the public engine archive,
-        # preserving the existing one-archive consumer contract.
-        n.rule(
-            name="engine_blood_ar",
-            command="libtool -static -o $out $in",
-            description="ENGINE+ BLOOD AR $out",
-        )
-        n.build(outputs=archive, rule="engine_blood_ar", inputs=[*objects, blood_archive])
+        # Merge package archives into the public one-archive engine contract.
+        merge_static_archives(n, name="engine", output=archive, inputs=[*objects, *blood_archives])
     else:
         n.build(outputs=archive, rule="engine_ar", inputs=objects)
 
     n.build(outputs="engine", rule="phony", inputs=archive)
     if sys.platform in ("darwin", "linux"):
-        generate_world_build(n, build_dir, archive)
+        generate_world_build(n, build_dir, archive, blood_archives)
         if Path("tools/halo_import/import.c").is_file():
             n.rule(name="chupa_import_cc", command="$engine_cc -std=gnu11 -O2 -Wall -Wextra -Werror "
                    "-MMD -MF $out.d $in -lz -o $out", depfile="$out.d", deps="gcc")
@@ -80,15 +75,15 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         if sys.platform == "darwin":
             for prefix in (Path("/opt/homebrew/opt/sdl3"), Path("/usr/local/opt/sdl3"), Path("/usr/local")):
                 if (prefix / "include/SDL3/SDL.h").is_file():
-                    generate_preview_build(n, build_dir, archive, launcher, prefix)
+                    generate_preview_build(n, build_dir, archive, launcher, prefix, with_blood=with_blood)
                     break
         elif sys.platform == "linux" and os.environ.get("CHUPA_PREVIEW_SDL_PREFIX"):
             generate_preview_build(n, build_dir, archive, launcher,
-                                   Path(os.environ["CHUPA_PREVIEW_SDL_PREFIX"]), vulkan=True)
+                                   Path(os.environ["CHUPA_PREVIEW_SDL_PREFIX"]), vulkan=True, with_blood=with_blood)
     n.newline()
 
 
-def generate_world_build(n, build_dir, archive):
+def generate_world_build(n, build_dir, archive, blood_archives=()):
     """Host-only catalog probe, independent of SDL and the game executable."""
     output = build_dir / "native_world"
     flags = "-D_DARWIN_C_SOURCE" if sys.platform == "darwin" else "-D_POSIX_C_SOURCE=200809L"
@@ -112,12 +107,13 @@ def generate_world_build(n, build_dir, archive):
                    "engine/platform/glb.c", "engine/platform/glb_motion.c"):
         obj = output / Path(source).with_suffix(".o").name
         includes = "-Iport/third_party/stb" if source.endswith("/glb.c") else ""
-        n.build(outputs=obj, rule="engine_cc", inputs=source, variables={"host_flags": includes})
+        flags = includes + (" -DCHUPA_BLOOD_MATH=1" if blood_archives else "")
+        n.build(outputs=obj, rule="engine_cc", inputs=source, variables={"host_flags": flags})
         native.append(obj)
     native.extend(build_dir / "engine/obj" / name for name in (
         "assets/asset_source.o", "assets/media.o", "physics/bsp_query.o",
         "animation/pose.o", "animation/quaternion_blend.o"))
-    n.build(outputs=build_dir / "chupa-native", rule="world_link", inputs=native)
+    n.build(outputs=build_dir / "chupa-native", rule="world_link", inputs=[*native, *blood_archives])
     n.build(outputs="chupa-native", rule="phony", inputs=build_dir / "chupa-native")
 
 
@@ -145,7 +141,7 @@ def compile_vulkan(n, output):
     return headers
 
 
-def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False):
+def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False, with_blood=False):
     """Opt-in native SDL adapter; the engine archive itself stays SDL-free."""
     include = prefix / "include"
     lib = prefix / "lib"
@@ -188,6 +184,8 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
         source = Path(name)
         obj = output / source.with_suffix(".o")
         flags = "-DCHUPA_METAL" if metal else "-DCHUPA_VULKAN" if vulkan else ""
+        if with_blood:
+            flags += " -DCHUPA_BLOOD_MATH=1"
         if source.name == "tomlc17.c":
             flags += " -std=gnu11"
         if source.name == "glb.c":

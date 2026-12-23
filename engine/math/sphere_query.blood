@@ -1,0 +1,44 @@
+namespace chupa.math
+
+@repr(C) @derive(Copy)
+pub struct SphereResult { hit: bool, ray_t: f32 }
+
+// offset is start minus center. Tangency is intentionally a miss. When
+// return_parameter is false, this tests the open segment 0 <= t < 1.
+@export("chupa_blood_math_sphere_query")
+pub fn sphere_query(offset: chupa.math.Vec3, direction: chupa.math.Vec3,
+    radius: f32, return_parameter: bool) -> SphereResult {
+    let c = offset.x * offset.x + offset.y * offset.y + offset.z * offset.z - radius * radius
+    if c < 0.0 {
+        return SphereResult { hit: true, ray_t: 0.0 }
+    }
+    let b = direction.x * offset.x + direction.y * offset.y + direction.z * offset.z
+    if b >= 0.0 {
+        return SphereResult { hit: false, ray_t: 0.0 }
+    }
+    let a = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z
+    let discriminant = b * b - a * c
+    if discriminant <= 0.0 {
+        return SphereResult { hit: false, ray_t: 0.0 }
+    }
+    if return_parameter {
+        let root = std.f64.sqrt(discriminant.to_f64()).to_f32()
+        return SphereResult { hit: true, ray_t: (-b - root) / a }
+    }
+    let end = -a - b
+    SphereResult { hit: end < 0.0 || end * end < discriminant, ray_t: 0.0 }
+}
+
+test "sphere query preserves interior, tangent and open endpoint rules" {
+    let origin = chupa.math.Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+    let start = chupa.math.Vec3 { x: -3.0, y: 0.0, z: 0.0 }
+    let hit = sphere_query(start, chupa.math.Vec3 { x: 4.0, y: 0.0, z: 0.0 }, 1.0, true)
+    assert hit.hit && hit.ray_t == 0.5
+    let tangent = sphere_query(chupa.math.Vec3 { x: -3.0, y: 1.0, z: 0.0 },
+        chupa.math.Vec3 { x: 4.0, y: 0.0, z: 0.0 }, 1.0, true)
+    assert !tangent.hit
+    let inside = sphere_query(origin, origin, 1.0, true)
+    assert inside.hit && inside.ray_t == 0.0
+    let endpoint = sphere_query(start, chupa.math.Vec3 { x: 2.0, y: 0.0, z: 0.0 }, 1.0, false)
+    assert !endpoint.hit
+}

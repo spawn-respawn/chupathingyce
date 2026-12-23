@@ -1,0 +1,129 @@
+namespace chupa.math
+
+@repr(C) @derive(Copy)
+pub struct Vec3 { x: f32, y: f32, z: f32 }
+
+@repr(C) @derive(Copy)
+pub struct Mat3 { x_axis: Vec3, y_axis: Vec3, z_axis: Vec3 }
+
+@repr(C) @derive(Copy)
+pub struct Transform3 { basis: Mat3, translation: Vec3, scale: f32 }
+
+@export("chupa_blood_math_mat3_determinant")
+pub fn mat3_determinant(matrix: Mat3) -> f32 {
+    let x = matrix.x_axis
+    let y = matrix.y_axis
+    let z = matrix.z_axis
+    z.x * x.y * y.z + x.z * y.x * z.y + z.z * x.x * y.y
+        - x.x * z.y * y.z - z.z * x.y * y.x - z.x * x.z * y.y
+}
+
+@export("chupa_blood_math_mat3_apply")
+pub fn mat3_apply(matrix: Mat3, vector: Vec3) -> Vec3 {
+    Vec3 {
+        x: vector.x * matrix.x_axis.x + vector.y * matrix.y_axis.x + vector.z * matrix.z_axis.x,
+        y: vector.x * matrix.x_axis.y + vector.y * matrix.y_axis.y + vector.z * matrix.z_axis.y,
+        z: vector.x * matrix.x_axis.z + vector.y * matrix.y_axis.z + vector.z * matrix.z_axis.z,
+    }
+}
+
+@export("chupa_blood_math_mat3_transpose")
+pub fn mat3_transpose(matrix: Mat3) -> Mat3 {
+    Mat3 {
+        x_axis: Vec3 { x: matrix.x_axis.x, y: matrix.y_axis.x, z: matrix.z_axis.x },
+        y_axis: Vec3 { x: matrix.x_axis.y, y: matrix.y_axis.y, z: matrix.z_axis.y },
+        z_axis: Vec3 { x: matrix.x_axis.z, y: matrix.y_axis.z, z: matrix.z_axis.z },
+    }
+}
+
+@export("chupa_blood_math_mat3_inverse")
+pub fn mat3_inverse(matrix: Mat3, determinant: f32) -> Mat3 {
+    let x = matrix.x_axis
+    let y = matrix.y_axis
+    let z = matrix.z_axis
+    let inverse = 1.0 / determinant
+    Mat3 {
+        x_axis: Vec3 { x: (y.y * z.z - y.z * z.y) * inverse,
+                       y: (z.y * x.z - z.z * x.y) * inverse,
+                       z: (x.y * y.z - x.z * y.y) * inverse },
+        y_axis: Vec3 { x: (y.z * z.x - y.x * z.z) * inverse,
+                       y: (z.z * x.x - z.x * x.z) * inverse,
+                       z: (x.z * y.x - x.x * y.z) * inverse },
+        z_axis: Vec3 { x: (y.x * z.y - y.y * z.x) * inverse,
+                       y: (z.x * x.y - z.y * x.x) * inverse,
+                       z: (x.x * y.y - x.y * y.x) * inverse },
+    }
+}
+
+@export("chupa_blood_math_transform3_vector")
+pub fn transform3_vector(transform: Transform3, vector: Vec3) -> Vec3 {
+    let scaled = if transform.scale != 1.0 {
+        Vec3 { x: vector.x * transform.scale, y: vector.y * transform.scale, z: vector.z * transform.scale }
+    } else { vector }
+    mat3_apply(transform.basis, scaled)
+}
+
+@export("chupa_blood_math_transform3_point")
+pub fn transform3_point(transform: Transform3, point: Vec3) -> Vec3 {
+    let scaled = if transform.scale != 1.0 {
+        Vec3 { x: point.x * transform.scale, y: point.y * transform.scale, z: point.z * transform.scale }
+    } else { point }
+    let basis = transform.basis
+    Vec3 {
+        x: basis.z_axis.x * scaled.z + basis.y_axis.x * scaled.y + basis.x_axis.x * scaled.x + transform.translation.x,
+        y: basis.z_axis.y * scaled.z + basis.y_axis.y * scaled.y + basis.x_axis.y * scaled.x + transform.translation.y,
+        z: basis.z_axis.z * scaled.z + basis.y_axis.z * scaled.y + basis.x_axis.z * scaled.x + transform.translation.z,
+    }
+}
+
+@export("chupa_blood_math_transform3_inverse_vector")
+pub fn transform3_inverse_vector(transform: Transform3, vector: Vec3) -> Vec3 {
+    let inverse = Transform3 { basis: mat3_transpose(transform.basis),
+                               translation: transform.translation, scale: 1.0 / transform.scale }
+    transform3_vector(inverse, vector)
+}
+
+@export("chupa_blood_math_transform3_inverse_point")
+pub fn transform3_inverse_point(transform: Transform3, point: Vec3) -> Vec3 {
+    transform3_inverse_vector(transform, Vec3 {
+        x: point.x - transform.translation.x,
+        y: point.y - transform.translation.y,
+        z: point.z - transform.translation.z,
+    })
+}
+
+@export("chupa_blood_math_transform3_inverse")
+pub fn transform3_inverse(transform: Transform3) -> Transform3 {
+    let inverse = Transform3 { basis: mat3_transpose(transform.basis), translation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+                                   scale: 1.0 / transform.scale }
+    let negated = Vec3 { x: -transform.translation.x, y: -transform.translation.y, z: -transform.translation.z }
+    inverse.translation = transform3_vector(inverse, negated)
+    inverse
+}
+
+@export("chupa_blood_math_transform3_compose")
+pub fn transform3_compose(a: Transform3, b: Transform3) -> Transform3 {
+    let basis = Mat3 {
+        x_axis: mat3_apply(a.basis, b.basis.x_axis),
+        y_axis: mat3_apply(a.basis, b.basis.y_axis),
+        z_axis: mat3_apply(a.basis, b.basis.z_axis),
+    }
+    let offset = mat3_apply(a.basis, b.translation)
+    Transform3 {
+        basis,
+        translation: Vec3 { x: offset.x * a.scale + a.translation.x,
+                            y: offset.y * a.scale + a.translation.y,
+                            z: offset.z * a.scale + a.translation.z },
+        scale: a.scale * b.scale,
+    }
+}
+
+test "Blood C-layout types preserve transform values" {
+    let matrix = Mat3 {
+        x_axis: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+        y_axis: Vec3 { x: 0.0, y: 1.0, z: 0.0 },
+        z_axis: Vec3 { x: 0.0, y: 0.0, z: 1.0 },
+    }
+    let output = mat3_apply(matrix, Vec3 { x: 2.0, y: 3.0, z: 4.0 })
+    assert output.x == 2.0 && output.y == 3.0 && output.z == 4.0
+}
