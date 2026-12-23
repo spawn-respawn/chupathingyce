@@ -16,6 +16,7 @@ IMPORT = ROOT / 'build/chupa-import'
 PROBE = ROOT / 'tools/tests/blood/world_package_pipeline.c'
 sys.path.insert(0, str(ROOT / 'tools'))
 import test_blood_bsp_glb as media_fixture  # noqa: E402
+import world_loader  # noqa: E402
 
 STUB = media_fixture.STUB
 
@@ -70,7 +71,7 @@ class BloodWorldTest(unittest.TestCase):
         self.assertEqual(catalog['version'], 1)
         world = catalog['worlds']['world/demo.map'][0]
         self.assertEqual(world['id'], 'world/demo.map/section/s0')
-        self.assertEqual(world['collision'], [])
+        self.assertEqual(len(world['collision']), 1)
         geom = out / 'geometry.glb'
         asset = catalog['assets'][world['geometry']]
         data = geom.read_bytes()
@@ -79,7 +80,9 @@ class BloodWorldTest(unittest.TestCase):
         result = subprocess.run([sys.executable, '-S', str(ROOT / 'tools/world_loader.py'),
                                  str(out), 'world/demo.map'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('0 collision blocks', result.stdout)
+        self.assertIn('1 collision blocks', result.stdout)
+        self.assertIn('world/demo.map/section/s0', result.stdout)
+        self.assertNotIn('spawns', catalog['worlds']['world/demo.map'][0])
         run = subprocess.run([str(self.loader), str(geom)], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn('primitives=1 vertices=3 indices=3', run.stdout)
@@ -105,19 +108,43 @@ class BloodWorldTest(unittest.TestCase):
         section = catalog['worlds']['world/bloodgulch.map'][0]
         self.assertEqual(section['id'], 'world/bloodgulch.map/section/s0')
         self.assertEqual(len(section['collision']), 1)
+        self.assertEqual(section['spawns'], 'world/bloodgulch.map/section/s0/spawns')
+        spawns = (out / 'world.spawn').read_bytes()
+        self.assertEqual(len(spawns), 1988)
+        self.assertEqual(hashlib.sha256(spawns).hexdigest(),
+                         '11dcea562e9fb5f92d154a44a96cdf6f1e7efbd5ad908a4c7a6548513d626366')
+        self.assertEqual(json.loads((out / 'catalog.json').read_bytes())['assets'][section['spawns']]['sha256'],
+                         hashlib.sha256(spawns).hexdigest())
         geom = (out / 'geometry.glb').read_bytes()
         json_len = struct.unpack_from('<I', geom, 12)[0]
         doc = json.loads(geom[20:20 + json_len])
-        self.assertEqual(len(doc['meshes'][0]['primitives']), 159)
-        self.assertEqual(len(doc['images']), 41)
+        self.assertEqual(len(doc['meshes'][0]['primitives']), 164)
+        self.assertEqual(len(doc['images']), 54)
+        self.assertIn('CHUPA_surface', doc['extensionsUsed'])
+        self.assertTrue(any(m.get('extensions', {}).get('CHUPA_surface', {}).get('sky') == [1]
+                            for m in doc['materials']))
+        views = {v['name']: v for v in doc['bufferViews'] if v.get('name', '').startswith('CHUPA_')}
+        self.assertEqual(set(views), {'CHUPA_planes_1', 'CHUPA_zones_1', 'CHUPA_suns_1'})
+        self.assertEqual({n: views[n]['byteLength'] for n in sorted(views)},
+                         {'CHUPA_planes_1': 289704, 'CHUPA_suns_1': 28, 'CHUPA_zones_1': 960})
+        binary = geom[20 + json_len + 8:]
+        digests = {n: hashlib.sha256(binary[v['byteOffset']:v['byteOffset'] + v['byteLength']]).hexdigest()
+                   for n, v in views.items()}
+        self.assertEqual(digests, {
+            'CHUPA_planes_1': '221cd982b50a8532d9b0a764222b4846727212f1e3a844b222ed16491a362de7',
+            'CHUPA_zones_1': '038824f88a9e40bafe557c15e5cc622639dc79b259c8a2619bf88451625f1a35',
+            'CHUPA_suns_1': '631039bf48a72fba00e7e17992a7d1c03066c5b504e229f649578b90bf3864d2',
+        })
         run = subprocess.run([str(self.loader), str(out / 'geometry.glb')],
                              capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertIn('primitives=159 vertices=12817 indices=35475', run.stdout)
+        self.assertIn('primitives=164 vertices=13113 indices=36024 textures=55', run.stdout)
         load = subprocess.run([sys.executable, '-S', str(ROOT / 'tools/world_loader.py'),
                                str(out), 'world/bloodgulch.map'], capture_output=True, text=True)
         self.assertEqual(load.returncode, 0, load.stderr)
         self.assertIn('1 collision blocks', load.stdout)
+        loaded = world_loader.load(out, 'world/bloodgulch.map')
+        self.assertEqual(len(loaded[section['id']]['starts']), 71)
         hulls = (out / 'hulls.bin').read_bytes()
         magic, version, count, _ = struct.unpack_from('<4sIII', hulls, 0)
         self.assertEqual((magic, version, count), (b'HULL', 1, 91))
@@ -128,6 +155,25 @@ class BloodWorldTest(unittest.TestCase):
             self.assertEqual(payload[:4], b'CBSP')
             digests.add(hashlib.sha256(payload).hexdigest())
         self.assertEqual(len(digests), 90)
+
+    def test_malformed_environment_and_spawns(self):
+        tags, pixels, structures = media_fixture.fixture()
+
+        def reject(tag_bytes, structure_bytes):
+            out = Path(tempfile.mkdtemp(dir=self.root))
+            for name, data in (('tags', tag_bytes), ('pixels', pixels), ('structures', structure_bytes)):
+                (out / name).write_bytes(data)
+            return subprocess.run([str(self.probe), str(out / 'tags'), str(out / 'pixels'),
+                                   str(out / 'structures'), str(media_fixture.BANK_START),
+                                   'demo.map', str(out)], capture_output=True, timeout=60)
+
+        bad = bytearray(structures)
+        media_fixture.put32(bad, 24 + 180, 0)
+        self.assertNotEqual(reject(tags, bytes(bad)).returncode, 0)
+        bad = bytearray(tags)
+        media_fixture.put32(bad, 1100 + 852, 1)
+        media_fixture.put32(bad, 1100 + 856, 0)
+        self.assertNotEqual(reject(bytes(bad), structures).returncode, 0)
 
 if __name__ == '__main__':
     unittest.main()

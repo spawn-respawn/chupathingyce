@@ -1,0 +1,628 @@
+namespace chupa.halo_banks
+
+// World environment streams: BSP partition planes, zone atmosphere/fog,
+// fog volumes, sky suns and the active skybox model references. Output is a
+// portable CENV blob consumed by glb.blood; all pointers and floats validate
+// before publication.
+
+const ENV_MAX_SKIES: u64 = 256
+const ENV_METERS: f64 = 3.048
+
+struct EnvPlan {
+    planes: u32,
+    zones: u32,
+    volumes: u32,
+    suns: u32,
+    skies: u32,
+    total: u64,
+}
+
+fn env_s16(value: u16) -> i32 {
+    if value >= 32768 { value.to_i32() - 65536 } else { value.to_i32() }
+}
+
+fn env_finite(bits: u32) -> bool {
+    std.f32.from_bits(bits).is_finite()
+}
+
+fn env_f32(bits: u32) -> f64 {
+    std.f32.from_bits(bits).to_f64()
+}
+
+fn env_put_u32(mut out: [u8], at: u64, value: u32, write: bool) -> bool {
+    if !write { return true }
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn env_put_f32(mut out: [u8], at: u64, value: f64, write: bool) -> bool {
+    if !value.is_finite() { return false }
+    if !write { return true }
+    chupa.serialization.write_u32_at(mut out, at, std.f32.to_bits(value.to_f32()), .Little)
+}
+
+fn env_put_bits(mut out: [u8], at: u64, bits: u32, write: bool) -> bool {
+    if !write { return true }
+    chupa.serialization.write_u32_at(mut out, at, bits, .Little)
+}
+
+fn env_resolve(data: [u8], section_start: u64, section_len: u64, base: u32,
+    address: u32, length: u64) -> u64 fails { CatalogError } {
+    let offset = address.to_u64()
+    if offset < base.to_u64() { fail CatalogError.Malformed { at: offset } }
+    let local = offset - base.to_u64()
+    if !chupa.assets.span_valid(section_len, local, length) {
+        fail CatalogError.Malformed { at: offset }
+    }
+    section_start + local
+}
+
+fn env_tag_resolve(tags: [u8], base: u32, address: u32, length: u64) -> u64 fails { CatalogError } {
+    let offset = address.to_u64()
+    if offset < base.to_u64() { fail CatalogError.Malformed { at: offset } }
+    let local = offset - base.to_u64()
+    if !chupa.assets.span_valid(tags.len(), local, length) {
+        fail CatalogError.Malformed { at: offset }
+    }
+    local
+}
+
+struct EnvSection {
+    section: u64,
+    size: u64,
+    magic: u32,
+    root: u64,
+    nodes: u64,
+    node_count: u32,
+    planes: u64,
+    plane_count: u32,
+    leaves: u64,
+    leaf_count: u32,
+    clusters: u64,
+    cluster_count: u32,
+    tags_base: u32,
+    scenario: u64,
+    skies: u64,
+    sky_count: u32,
+}
+
+fn env_block(data: [u8], start: u64, size: u64, base: u32, count_at: u64,
+    ptr_at: u64, stride: u64) -> (u32, u64) fails { CatalogError } {
+    let count = word(data, count_at)?
+    if count == 0 { return (0, 0) }
+    if count.to_u64() > 0x40000000 / stride { fail CatalogError.Malformed { at: count_at } }
+    let ptr = env_resolve(data, start, size, base, word(data, ptr_at)?, count.to_u64() * stride)?
+    (count, ptr)
+}
+
+fn env_open(tags: [u8], structures: [u8], bank_start: u32) -> EnvSection fails { CatalogError, chupa.serialization.ReadError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count == 0 || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - 36) / 32 { fail CatalogError.Malformed { at: 12 } }
+    if bank_start < 2048 ||
+        !chupa.assets.span_valid(0x11600000, bank_start.to_u64(), structures.len()) {
+        fail CatalogError.Malformed { at: bank_start.to_u64() }
+    }
+    let tags_base = first - 36
+    let found = false
+    let scenario: u64 = 0
+    let tag: u32 = 0
+    while tag < tag_count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 114, 110, 99, 115) {
+            if found { fail CatalogError.Malformed { at: entry } }
+            found = true
+            scenario = env_tag_resolve(tags, tags_base, word(tags, entry + 20)?, 1456)?
+        }
+        tag += 1
+    }
+    if !found { fail CatalogError.Malformed { at: 0 } }
+    let refs_count = word(tags, scenario + 1444)?
+    if refs_count == 0 || refs_count > 16 { fail CatalogError.Malformed { at: scenario + 1444 } }
+    let refs = env_tag_resolve(tags, tags_base, word(tags, scenario + 1448)?,
+        refs_count.to_u64() * 32)?
+    let ref = refs
+    let start = word(tags, ref)?
+    let size = word(tags, ref + 4)?
+    let magic = word(tags, ref + 8)?
+    let slot = word16(tags, ref + 28)?.to_u32()
+    if start != bank_start || size < 24 || size.to_u64() > structures.len() ||
+        slot >= tag_count || !class_at(tags, 36 + slot.to_u64() * 32, 112, 115, 98, 115) {
+        fail CatalogError.Malformed { at: ref }
+    }
+    let section = 0
+    let section_len = size.to_u64()
+    if !class_at(structures, section + 20, 112, 115, 98, 115) {
+        fail CatalogError.Malformed { at: section + 20 }
+    }
+    let root = env_resolve(structures, section, section_len, magic,
+        word(structures, section)?, 648)?
+    if word(structures, root + 176)? != 1 {
+        fail CatalogError.Malformed { at: root + 176 }
+    }
+    let tree = env_resolve(structures, section, section_len, magic,
+        word(structures, root + 180)?, 96)?
+    let node_count = word(structures, tree)?
+    if node_count == 0 || node_count > 131072 { fail CatalogError.Malformed { at: tree } }
+    let nodes = env_resolve(structures, section, section_len, magic,
+        word(structures, tree + 4)?, node_count.to_u64() * 12)?
+    let plane_count = word(structures, tree + 12)?
+    if plane_count == 0 || plane_count > 131072 { fail CatalogError.Malformed { at: tree + 12 } }
+    let planes = env_resolve(structures, section, section_len, magic,
+        word(structures, tree + 16)?, plane_count.to_u64() * 16)?
+    let (leaf_count, leaves) = env_block(structures, section, section_len, magic,
+        root + 224, root + 228, 16)?
+    if leaf_count == 0 || leaf_count > 131072 { fail CatalogError.Malformed { at: root + 224 } }
+    let (cluster_count, clusters) = env_block(structures, section, section_len, magic,
+        root + 308, root + 312, 104)?
+    if cluster_count == 0 || cluster_count > 4096 { fail CatalogError.Malformed { at: root + 308 } }
+    let (sky_count, skies) = env_block(tags, 0, tags.len(), tags_base,
+        scenario + 48, scenario + 52, 16)?
+    if sky_count > ENV_MAX_SKIES.to_u32() { fail CatalogError.Malformed { at: scenario + 48 } }
+    EnvSection { section: section, size: section_len, magic: magic, root: root,
+        nodes: nodes, node_count: node_count, planes: planes, plane_count: plane_count,
+        leaves: leaves, leaf_count: leaf_count, clusters: clusters,
+        cluster_count: cluster_count, tags_base: tags_base, scenario: scenario,
+        skies: skies, sky_count: sky_count }
+}
+
+fn env_sky_offset(tags: [u8], sec: EnvSection, entry: u64) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    let slot = word(tags, entry + 12)? & 65535
+    if slot == 65535 { return 0xffffffffffffffff }
+    if slot >= word(tags, 12)? ||
+        !class_at(tags, 36 + slot.to_u64() * 32, 32, 121, 107, 115) {
+        fail CatalogError.Malformed { at: entry + 12 }
+    }
+    env_tag_resolve(tags, sec.tags_base, word(tags, 36 + slot.to_u64() * 32 + 20)?, 204)?
+}
+
+// Output offset of one fog plane table record (root+376, stride 32).
+fn env_fog_plane(structures: [u8], sec: EnvSection, index: u64) -> u64 fails { CatalogError } {
+    let count = word(structures, sec.root + 376)?
+    if index >= count.to_u64() { fail CatalogError.Malformed { at: sec.root + 376 } }
+    let ptr = env_resolve(structures, sec.section, sec.size, sec.magic,
+        word(structures, sec.root + 380)?, count.to_u64() * 32)?
+    ptr + index * 32
+}
+
+fn env_fog_entry(structures: [u8], sec: EnvSection, zone: i32) -> u64 fails { CatalogError } {
+    if zone < 0 { fail CatalogError.Malformed { at: sec.root + 388 } }
+    let count = word(structures, sec.root + 388)?
+    if zone.to_u32() >= count { fail CatalogError.Malformed { at: sec.root + 388 } }
+    let ptr = env_resolve(structures, sec.section, sec.size, sec.magic,
+        word(structures, sec.root + 392)?, count.to_u64() * 40)?
+    ptr + zone.to_u64() * 40
+}
+
+fn env_fog_slot(structures: [u8], sec: EnvSection, index: i32) -> u64 fails { CatalogError } {
+    if index < 0 { fail CatalogError.Malformed { at: sec.root + 400 } }
+    let count = word(structures, sec.root + 400)?
+    if index.to_u32() >= count { fail CatalogError.Malformed { at: sec.root + 400 } }
+    let ptr = env_resolve(structures, sec.section, sec.size, sec.magic,
+        word(structures, sec.root + 404)?, count.to_u64() * 136)?
+    ptr + index.to_u64() * 136
+}
+
+struct EnvFog {
+    x: f64, y: f64, z: f64, d: f64,
+    r: f64, g: f64, b: f64,
+    density: f64, distance: f64, depth: f64,
+    valid: bool,
+}
+
+fn env_fog(tags: [u8], structures: [u8], sec: EnvSection, ref: i32) -> EnvFog fails { CatalogError, chupa.serialization.ReadError } {
+    let zero = EnvFog { x: 0.0, y: 0.0, z: 0.0, d: 1.0, r: 0.0, g: 0.0, b: 0.0,
+        density: 0.0, distance: 0.0, depth: 0.0, valid: false }
+    if ref == -1 { return zero }
+    let zone = ref
+    let px: f64 = 0.0
+    let py: f64 = 0.0
+    let pz: f64 = 0.0
+    let pd: f64 = 1.0
+    if ref < 0 {
+        let at = env_fog_plane(structures, sec, (ref & 32767).to_u64())?
+        zone = env_s16(word16(structures, at)?)
+        let bx = word(structures, at + 4)?
+        let by = word(structures, at + 8)?
+        let bz = word(structures, at + 12)?
+        let bd = word(structures, at + 16)?
+        if !env_finite(bx) || !env_finite(by) || !env_finite(bz) || !env_finite(bd) {
+            fail CatalogError.Malformed { at: at + 4 }
+        }
+        px = env_f32(bx)
+        py = env_f32(by)
+        pz = env_f32(bz)
+        pd = env_f32(bd)
+    }
+    if zone < 0 { return zero }
+    let entry = env_fog_entry(structures, sec, zone)?
+    let index = env_s16(word16(structures, entry + 36)?)
+    if index < 0 { return zero }
+    let slot = env_fog_slot(structures, sec, index)?
+    let tag_slot = word(structures, slot + 44)? & 65535
+    if tag_slot == 65535 { return zero }
+    if tag_slot >= word(tags, 12)? ||
+        !class_at(tags, 36 + tag_slot.to_u64() * 32, 32, 103, 111, 102) {
+        fail CatalogError.Malformed { at: slot + 44 }
+    }
+    let palette = env_tag_resolve(tags, sec.tags_base,
+        word(tags, 36 + tag_slot.to_u64() * 32 + 20)?, 132)?
+    let values: [u32; 11] = [0; 11]
+    let i: u32 = 0
+    while i < 11 {
+        values[i] = word(tags, palette + 88 + i.to_u64() * 4)?
+        if !env_finite(values[i]) { fail CatalogError.Malformed { at: palette + 88 } }
+        i += 1
+    }
+    let pd = pd
+    if ref < 0 && (word(tags, palette)? & 1) != 0 {
+        pd -= env_f32(values[7]).to_f32().to_f64()
+    }
+    EnvFog {
+        x: px, y: py, z: pz, d: pd,
+        r: env_f32(values[8]), g: env_f32(values[9]), b: env_f32(values[10]),
+        density: env_f32(values[0]), distance: env_f32(values[2]),
+        depth: env_f32(values[4]), valid: true,
+    }
+}
+
+struct EnvCloud {
+    sky_offsets: [u64; 256],
+    active_count: u32,
+    order_count: u32,
+    active_order: [u32; 256],
+    sky_ids: [u32; 256],
+    sky_models: [u32; 256],
+    sun_count: u32,
+    has_volume: bool,
+}
+
+fn env_sky_color(tags: [u8], structures: [u8], sec: EnvSection, sky_at: u64,
+    outdoor: bool, mut out: [u8], at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    if sky_at == 0xffffffffffffffff {
+        let i: u64 = 0
+        while i < 6 {
+            if !env_put_f32(mut out, at + i * 4, 0.0, write) { return false }
+            i += 1
+        }
+        return true
+    }
+    let start = sky_at + if outdoor { 88 } else { 120 }
+    let colors: [u32; 6] = [word(tags, start)?, word(tags, start + 4)?,
+        word(tags, start + 8)?, word(tags, start + 20)?,
+        word(tags, start + 24)?, word(tags, start + 28)?]
+    let i: u64 = 0
+    while i < 6 {
+        if !env_finite(colors[i]) { fail CatalogError.Malformed { at: start + i * 4 } }
+        let iu = i
+        if !env_put_bits(mut out, at + iu * 4, colors[i], write) { return false }
+        i += 1
+    }
+    let color_r = env_f32(colors[0]).to_f32()
+    let color_g = env_f32(colors[1]).to_f32()
+    let color_b = env_f32(colors[2]).to_f32()
+    let density = env_f32(colors[3]).to_f32()
+    let near = env_f32(colors[4]).to_f32()
+    let far = env_f32(colors[5]).to_f32()
+    if far > near && density > 0.0 {
+        if !env_put_bits(mut out, at, std.f32.to_bits(color_r), write) ||
+            !env_put_bits(mut out, at + 4, std.f32.to_bits(color_g), write) ||
+            !env_put_bits(mut out, at + 8, std.f32.to_bits(color_b), write) ||
+            !env_put_f32(mut out, at + 12, near.to_f64() * ENV_METERS, write) ||
+            !env_put_f32(mut out, at + 16, far.to_f64() * ENV_METERS, write) ||
+            !env_put_bits(mut out, at + 20, std.f32.to_bits(density), write) {
+            return false
+        }
+    } else {
+        let z: u64 = 0
+        while z < 6 {
+            if !env_put_f32(mut out, at + z * 4, 0.0, write) { return false }
+            z += 1
+        }
+    }
+    true
+}
+
+fn env_analyze(tags: [u8], structures: [u8], sec: EnvSection) -> EnvCloud fails { CatalogError, chupa.serialization.ReadError } {
+    let cloud = EnvCloud { sky_offsets: [0; 256], active_count: 0,
+        order_count: 0, active_order: [0; 256], sky_ids: [0; 256],
+        sky_models: [0; 256], sun_count: 0, has_volume: false }
+    let si: u32 = 0
+    while si < sec.sky_count {
+        let entry = sec.skies + si.to_u64() * 16
+        cloud.sky_offsets[si.to_u64()] = env_sky_offset(tags, sec, entry)?
+        si += 1
+    }
+    let counts: [u32; 256] = [0; 256]
+    let order: [u32; 256] = [0; 256]
+    let order_count: u32 = 0
+    let ci: u32 = 0
+    while ci < sec.cluster_count {
+        let cluster = sec.clusters + ci.to_u64() * 104
+        let sky = env_s16(word16(structures, cluster)?)
+        if sky >= 0 {
+            if sky.to_u32() >= sec.sky_count { fail CatalogError.Malformed { at: cluster } }
+            let sk = sky.to_u32()
+            if counts[sk.to_u64()] == 0 {
+                if order_count >= ENV_MAX_SKIES.to_u32() { fail CatalogError.Malformed { at: cluster } }
+                order[order_count.to_u64()] = sk
+                order_count += 1
+            }
+            counts[sk.to_u64()] += 1
+        }
+        let fog = env_s16(word16(structures, cluster + 2)?)
+        let vol = env_fog(tags, structures, sec, fog)?
+        if vol.valid && vol.density > 0.0 { cloud.has_volume = true }
+        ci += 1
+    }
+    // Stable descending count order matches Python Counter.most_common().
+    let active: [u32; 256] = [0; 256]
+    let used: [bool; 256] = [false; 256]
+    let pos: u32 = 0
+    while pos < order_count {
+        let best: u32 = 0
+        let found = false
+        let k: u32 = 0
+        while k < order_count {
+            let candidate = order[k.to_u64()]
+            if !used[k.to_u64()] && (!found ||
+                counts[candidate.to_u64()] > counts[best.to_u64()]) {
+                best = candidate
+                found = true
+            }
+            k += 1
+        }
+        let mark: u32 = 0
+        while mark < order_count {
+            if !used[mark.to_u64()] && order[mark.to_u64()] == best {
+                used[mark.to_u64()] = true
+                mark = order_count
+            } else {
+                mark += 1
+            }
+        }
+        active[pos.to_u64()] = best
+        pos += 1
+    }
+    cloud.order_count = order_count
+    let rank: u32 = 0
+    while rank < order_count {
+        let sky_index = active[rank.to_u64()]
+        let sky_at = cloud.sky_offsets[sky_index.to_u64()]
+        cloud.active_order[rank.to_u64()] = sky_index
+        if sky_at != 0xffffffffffffffff {
+            let model_slot = word(tags, sky_at + 12)? & 65535
+            let (suns_count, suns_at) = env_block(tags, 0, tags.len(), sec.tags_base,
+                sky_at + 196, sky_at + 200, 116)?
+            let n: u32 = 0
+            while n < suns_count {
+                let source = suns_at + n.to_u64() * 116
+                let f: [u32; 6] = [word(tags, source + 80)?, word(tags, source + 84)?,
+                    word(tags, source + 88)?, word(tags, source + 92)?,
+                    word(tags, source + 104)?, word(tags, source + 108)?]
+                let k2: u32 = 0
+                while k2 < 6 {
+                    if !env_finite(f[k2.to_u64()]) { fail CatalogError.Malformed { at: source + 80 } }
+                    k2 += 1
+                }
+                if env_f32(f[3]) > 0.0 { cloud.sun_count += 1 }
+                n += 1
+            }
+            if model_slot != 65535 {
+                if model_slot >= word(tags, 12)? ||
+                    !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+                    fail CatalogError.Malformed { at: sky_at + 12 }
+                }
+                let out_at = cloud.active_count
+                cloud.sky_ids[out_at.to_u64()] = sky_index + 1
+                cloud.sky_models[out_at.to_u64()] = model_slot
+                cloud.active_count += 1
+            }
+        }
+        rank += 1
+    }
+    cloud
+}
+
+fn env_planes(tags: [u8], structures: [u8], sec: EnvSection,
+    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let ni: u32 = 0
+    while ni < sec.node_count {
+        let node = sec.nodes + ni.to_u64() * 12
+        let plane = word(structures, node)?
+        let back = word(structures, node + 4)?
+        let front = word(structures, node + 8)?
+        if plane >= sec.plane_count { fail CatalogError.Malformed { at: node } }
+        let pt = sec.planes + plane.to_u64() * 16
+        let eq: [u32; 4] = [word(structures, pt)?, word(structures, pt + 4)?,
+            word(structures, pt + 8)?, word(structures, pt + 12)?]
+        let k: u64 = 0
+        while k < 4 {
+            if !env_finite(eq[k]) { fail CatalogError.Malformed { at: pt + k * 4 } }
+            k += 1
+        }
+        let back_out = -1
+        let front_out = -1
+        if back != 0xffffffff {
+            if (back & 0x80000000) != 0 {
+                let leaf_index = back & 0x7fffffff
+                if leaf_index >= sec.leaf_count { fail CatalogError.Malformed { at: node + 4 } }
+                let leaf = sec.leaves + leaf_index.to_u64() * 16
+                let cluster = env_s16(word16(structures, leaf + 8)?)
+                if cluster < -1 || cluster >= sec.cluster_count.to_i32() {
+                    fail CatalogError.Malformed { at: leaf + 8 }
+                }
+                back_out = -2 - cluster
+            } else {
+                if back >= sec.node_count { fail CatalogError.Malformed { at: node + 4 } }
+                back_out = back.to_i32()
+            }
+        }
+        if front != 0xffffffff {
+            if (front & 0x80000000) != 0 {
+                let leaf_index = front & 0x7fffffff
+                if leaf_index >= sec.leaf_count { fail CatalogError.Malformed { at: node + 8 } }
+                let leaf = sec.leaves + leaf_index.to_u64() * 16
+                let cluster = env_s16(word16(structures, leaf + 8)?)
+                if cluster < -1 || cluster >= sec.cluster_count.to_i32() {
+                    fail CatalogError.Malformed { at: leaf + 8 }
+                }
+                front_out = -2 - cluster
+            } else {
+                if front >= sec.node_count { fail CatalogError.Malformed { at: node + 8 } }
+                front_out = front.to_i32()
+            }
+        }
+        let dest = base_at + ni.to_u64() * 24
+        let distance: f32 = env_f32(eq[3]).to_f32() * ENV_METERS.to_f32()
+        if !env_put_bits(mut out, dest, eq[1], write) ||
+            !env_put_bits(mut out, dest + 4, eq[0], write) ||
+            !env_put_bits(mut out, dest + 8, eq[2], write) ||
+            !env_put_bits(mut out, dest + 12, std.f32.to_bits(distance), write) ||
+            !env_put_f32(mut out, dest + 16, back_out.to_f64(), write) ||
+            !env_put_f32(mut out, dest + 20, front_out.to_f64(), write) {
+            return false
+        }
+        ni += 1
+    }
+    true
+}
+
+fn env_zones_and_volumes(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
+    mut out: [u8], zones_at: u64, volumes_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let ci: u32 = 0
+    while ci < sec.cluster_count {
+        let cluster = sec.clusters + ci.to_u64() * 104
+        let sky = env_s16(word16(structures, cluster)?)
+        let fog = env_s16(word16(structures, cluster + 2)?)
+        let weather = env_s16(word16(structures, cluster + 8)?)
+        let zone = zones_at + ci.to_u64() * 32
+        let sky_at = if sky >= 0 { cloud.sky_offsets[sky.to_u64()] } else { 0xffffffffffffffff }
+        let outdoor = sky >= 0
+        if !env_sky_color(tags, structures, sec, sky_at, outdoor, mut out, zone, write)? { return false }
+        if !env_put_f32(mut out, zone + 24, (sky + 1).to_f64(), write) ||
+            !env_put_f32(mut out, zone + 28, (weather + 1).to_f64(), write) { return false }
+        if cloud.has_volume {
+            let vol = env_fog(tags, structures, sec, fog)?
+            let dst = volumes_at + ci.to_u64() * 40
+            if !env_put_f32(mut out, dst, vol.y, write) ||
+                !env_put_f32(mut out, dst + 4, vol.x, write) ||
+                !env_put_f32(mut out, dst + 8, vol.z, write) ||
+                !env_put_f32(mut out, dst + 12, vol.d * ENV_METERS, write) ||
+                !env_put_f32(mut out, dst + 16, vol.r, write) ||
+                !env_put_f32(mut out, dst + 20, vol.g, write) ||
+                !env_put_f32(mut out, dst + 24, vol.b, write) ||
+                !env_put_f32(mut out, dst + 28, vol.density, write) ||
+                !env_put_f32(mut out, dst + 32, vol.distance * ENV_METERS, write) ||
+                !env_put_f32(mut out, dst + 36, vol.depth * ENV_METERS, write) {
+                return false
+            }
+        }
+        ci += 1
+    }
+    true
+}
+
+fn env_suns(tags: [u8], sec: EnvSection, cloud: EnvCloud,
+    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let cursor: u64 = 0
+    let r: u32 = 0
+    while r < cloud.order_count {
+        let sky_index = cloud.active_order[r.to_u64()]
+        let sky_at = cloud.sky_offsets[sky_index.to_u64()]
+        if sky_at != 0xffffffffffffffff {
+            let (suns_count, suns_at) = env_block(tags, 0, tags.len(), sec.tags_base,
+                sky_at + 196, sky_at + 200, 116)?
+            let i: u32 = 0
+            while i < suns_count {
+                let source = suns_at + i.to_u64() * 116
+                let red = env_f32(word(tags, source + 80)?)
+                let green = env_f32(word(tags, source + 84)?)
+                let blue = env_f32(word(tags, source + 88)?)
+                let power = env_f32(word(tags, source + 92)?)
+                if power > 0.0 {
+                    let dest = base_at + cursor * 28
+                    if !env_put_f32(mut out, dest, (sky_index + 1).to_f64(), write) ||
+                        !env_put_bits(mut out, dest + 4, word(tags, source + 104)?, write) ||
+                        !env_put_bits(mut out, dest + 8, word(tags, source + 108)?, write) ||
+                        !env_put_bits(mut out, dest + 12, std.f32.to_bits(red.to_f32()), write) ||
+                        !env_put_bits(mut out, dest + 16, std.f32.to_bits(green.to_f32()), write) ||
+                        !env_put_bits(mut out, dest + 20, std.f32.to_bits(blue.to_f32()), write) ||
+                        !env_put_bits(mut out, dest + 24, std.f32.to_bits(power.to_f32()), write) {
+                        return false
+                    }
+                    cursor += 1
+                }
+                i += 1
+            }
+        }
+        r += 1
+    }
+    cursor == cloud.sun_count.to_u64()
+}
+
+fn env_emit(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
+    plan: EnvPlan, mut out: [u8], write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let data_at = 32 + plan.skies.to_u64() * 8
+    let planes_at = data_at
+    let zones_at = planes_at + plan.planes.to_u64() * 24
+    let volumes_at = zones_at + plan.zones.to_u64() * 32
+    let suns_at = volumes_at + plan.volumes.to_u64() * 40
+    if write {
+        if !env_put_u32(mut out, 0, 0x564e4543, true) ||
+            !env_put_u32(mut out, 4, 1, true) ||
+            !env_put_u32(mut out, 8, plan.planes, true) ||
+            !env_put_u32(mut out, 12, plan.zones, true) ||
+            !env_put_u32(mut out, 16, plan.volumes, true) ||
+            !env_put_u32(mut out, 20, plan.suns, true) ||
+            !env_put_u32(mut out, 24, plan.skies, true) ||
+            !env_put_u32(mut out, 28, 0, true) { return false }
+        let s: u32 = 0
+        while s < plan.skies {
+            let at = 32 + s.to_u64() * 8
+            if !env_put_u32(mut out, at, cloud.sky_ids[s.to_u64()], true) ||
+                !env_put_u32(mut out, at + 4, cloud.sky_models[s.to_u64()], true) { return false }
+            s += 1
+        }
+    }
+    if !env_planes(tags, structures, sec, mut out, planes_at, write)? { return false }
+    if !env_zones_and_volumes(tags, structures, sec, cloud, mut out, zones_at, volumes_at, write)? { return false }
+    if !env_suns(tags, sec, cloud, mut out, suns_at, write)? { return false }
+    true
+}
+
+fn env_build(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8], write: bool) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    let sec = env_open(tags, structures, bank_start)?
+    let cloud = env_analyze(tags, structures, sec)?
+    let plan = EnvPlan { planes: sec.node_count, zones: sec.cluster_count,
+        volumes: if cloud.has_volume { sec.cluster_count } else { 0 },
+        suns: cloud.sun_count, skies: cloud.active_count, total: 0 }
+    let total = 32 + plan.skies.to_u64() * 8 +
+        plan.planes.to_u64() * 24 + plan.zones.to_u64() * 32 +
+        plan.volumes.to_u64() * 40 + plan.suns.to_u64() * 28
+    if total > 0x40000000 { fail CatalogError.Malformed { at: 0 } }
+    if write && out.len() < total { fail CatalogError.Malformed { at: 0 } }
+    let full = EnvPlan { planes: plan.planes, zones: plan.zones,
+        volumes: plan.volumes, suns: plan.suns, skies: plan.skies, total: total }
+    if write && !env_emit(tags, structures, sec, cloud, full, mut out, true)? { return 0 }
+    if !write && !env_emit(tags, structures, sec, cloud, full, mut out, false)? { return 0 }
+    total
+}
+
+@export("chupa_blood_halo_world_environment")
+pub fn ffi_world_environment(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+    let required = try { env_build(tags, structures, bank_start, mut empty, false)? }
+        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+    if required == 0 { return 0 }
+    if out.len() < required { return required }
+    let written = try { env_build(tags, structures, bank_start, mut out, true)? }
+        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+    if written != required { return 0 }
+    required
+}

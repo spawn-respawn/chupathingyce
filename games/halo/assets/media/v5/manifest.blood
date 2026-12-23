@@ -40,6 +40,13 @@ const T_SECTION: [u8; 9] = [47, 115, 101, 99, 116, 105, 111, 110, 47]
 const T_GEOM_SUFFIX: [u8; 9] = [47, 103, 101, 111, 109, 101, 116, 114, 121]
 // "/collision/0"
 const T_COLL_SUFFIX: [u8; 12] = [47, 99, 111, 108, 108, 105, 115, 105, 111, 110, 47, 48]
+
+// "/spawns"
+const T_SPAWN_SUFFIX: [u8; 7] = [47, 115, 112, 97, 119, 110, 115]
+// "spawn"
+const T_SPAWN_KIND: [u8; 5] = [115, 112, 97, 119, 110]
+// ","spawns":"
+const T_SPAWNS_FIELD: [u8; 10] = [44, 34, 115, 112, 97, 119, 110, 115, 34, 58]
 // "glb"
 const T_GLB: [u8; 3] = [103, 108, 98]
 // "cbsp"
@@ -94,7 +101,8 @@ fn man_asset_key(mut out: [u8], pos: u64, write: bool, world: [u8], section: [u8
 }
 
 fn man_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
-    collision_name: [u8], collision: [u8], mut out: [u8], write: bool) -> u64 {
+    collision_name: [u8], collision: [u8], spawns_name: [u8], spawns: [u8],
+    mut out: [u8], write: bool) -> u64 {
     if !man_valid(world) || !man_valid(section) || !man_valid(geometry_name) ||
         geometry.len() < 20 || geometry[0] != 103 || geometry[1] != 108 ||
         geometry[2] != 84 || geometry[3] != 70 || (word(geometry, 4) ?? 0) != 2 ||
@@ -103,10 +111,15 @@ fn man_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
         if !man_valid(collision_name) || collision.len() < 44 ||
             !bsp_tables_valid(collision, 0, collision.len()) { return 0 }
     }
+    if spawns.len() != 0 {
+        if !man_valid(spawns_name) || spawns.len() % 28 != 0 ||
+            spawns.len() > 65535 * 28 { return 0 }
+    }
     let material_count = if collision.len() == 0 { 0 } else { (word(collision, 40) ?? 0xffffffff) }
     if material_count == 0xffffffff { return 0 }
     let geo_hash = chupa.serialization.sha256(geometry)
     let coll_hash = chupa.serialization.sha256(collision)
+    let spawn_hash = chupa.serialization.sha256(spawns)
     let pos = glb_lit(mut out, 0, T_OPEN, write)
     pos = man_asset_key(mut out, pos, write, world, section, T_GEOM_SUFFIX)
     pos = glb_lit(mut out, pos, T_FILE, write)
@@ -143,12 +156,31 @@ fn man_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
         pos = glb_ch(mut out, pos, 93, write)
         pos = glb_lit(mut out, pos, T_ASSET_END, write)
     }
+    if spawns.len() != 0 {
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = man_asset_key(mut out, pos, write, world, section, T_SPAWN_SUFFIX)
+        pos = glb_lit(mut out, pos, T_FILE, write)
+        pos = man_str(mut out, pos, write, spawns_name)
+        pos = glb_lit(mut out, pos, T_KIND, write)
+        pos = glb_lit(mut out, pos, T_SPAWN_KIND, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SHA, write)
+        pos = man_hex(mut out, pos, write, spawn_hash)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SIZE, write)
+        pos = glb_dec(mut out, pos, write, spawns.len())
+        pos = glb_lit(mut out, pos, T_ASSET_END, write)
+    }
     pos = glb_lit(mut out, pos, T_WORLDS, write)
     pos = man_str(mut out, pos, write, world)
     pos = glb_lit(mut out, pos, T_WORLD_OBJ, write)
     pos = man_id(mut out, pos, write, world, section, [])
     pos = glb_lit(mut out, pos, T_GEOM_FIELD, write)
     pos = man_id(mut out, pos, write, world, section, T_GEOM_SUFFIX)
+    if spawns.len() != 0 {
+        pos = glb_lit(mut out, pos, T_SPAWNS_FIELD, write)
+        pos = man_id(mut out, pos, write, world, section, T_SPAWN_SUFFIX)
+    }
     pos = glb_lit(mut out, pos, T_COLL_FIELD, write)
     if collision.len() != 0 {
         pos = man_id(mut out, pos, write, world, section, T_COLL_SUFFIX)
@@ -159,14 +191,15 @@ fn man_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
 
 @export("chupa_blood_halo_world_manifest")
 pub fn ffi_world_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
-    collision_name: [u8], collision: [u8], mut out: [u8]) -> u64 {
+    collision_name: [u8], collision: [u8], spawns_name: [u8], spawns: [u8],
+    mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
     let required = man_manifest(world, section, geometry_name, geometry,
-        collision_name, collision, mut empty, false)
+        collision_name, collision, spawns_name, spawns, mut empty, false)
     if required == 0 { return 0 }
     if out.len() < required { return required }
     let written = man_manifest(world, section, geometry_name, geometry,
-        collision_name, collision, mut out, true)
+        collision_name, collision, spawns_name, spawns, mut out, true)
     if written != required { return 0 }
     required
 }
