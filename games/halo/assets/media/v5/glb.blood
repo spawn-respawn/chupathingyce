@@ -1,0 +1,657 @@
+namespace chupa.halo_banks
+
+// Blood-native BSP GLB writer. Geometry is consumed from the CGEO blob; the
+// JPEG? no: JSON and binary chunks are written directly into caller storage.
+
+// "{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"meshes":[{"primitives":["
+const T_DOC_PREFIX: [u8; 108] = [123, 34, 97, 115, 115, 101, 116, 34, 58, 123, 34, 118, 101, 114, 115, 105, 111, 110, 34, 58, 34, 50, 46, 48, 34, 125, 44, 34, 115, 99, 101, 110, 101, 34, 58, 48, 44, 34, 115, 99, 101, 110, 101, 115, 34, 58, 91, 123, 34, 110, 111, 100, 101, 115, 34, 58, 91, 48, 93, 125, 93, 44, 34, 110, 111, 100, 101, 115, 34, 58, 91, 123, 34, 109, 101, 115, 104, 34, 58, 48, 125, 93, 44, 34, 109, 101, 115, 104, 101, 115, 34, 58, 91, 123, 34, 112, 114, 105, 109, 105, 116, 105, 118, 101, 115, 34, 58, 91]
+// "{"attributes":{"POSITION":"
+const T_PRIM_POS: [u8; 26] = [123, 34, 97, 116, 116, 114, 105, 98, 117, 116, 101, 115, 34, 58, 123, 34, 80, 79, 83, 73, 84, 73, 79, 78, 34, 58]
+// ","NORMAL":"
+const T_PRIM_NORMAL: [u8; 10] = [44, 34, 78, 79, 82, 77, 65, 76, 34, 58]
+// ","TEXCOORD_0":"
+const T_PRIM_UV0: [u8; 14] = [44, 34, 84, 69, 88, 67, 79, 79, 82, 68, 95, 48, 34, 58]
+// ","TEXCOORD_1":"
+const T_PRIM_UV1: [u8; 14] = [44, 34, 84, 69, 88, 67, 79, 79, 82, 68, 95, 49, 34, 58]
+// ","_CHUPA_INCIDENT":"
+const T_PRIM_INC: [u8; 19] = [44, 34, 95, 67, 72, 85, 80, 65, 95, 73, 78, 67, 73, 68, 69, 78, 84, 34, 58]
+// "},"indices":"
+const T_PRIM_INDICES: [u8; 12] = [125, 44, 34, 105, 110, 100, 105, 99, 101, 115, 34, 58]
+// ","material":"
+const T_PRIM_MATERIAL: [u8; 12] = [44, 34, 109, 97, 116, 101, 114, 105, 97, 108, 34, 58]
+// "}"
+const T_PRIM_END: [u8; 1] = [125]
+// "]}],"materials":["
+const T_AFTER_PRIMS: [u8; 17] = [93, 125, 93, 44, 34, 109, 97, 116, 101, 114, 105, 97, 108, 115, 34, 58, 91]
+// "{"doubleSided":true"
+const T_MAT_PREFIX: [u8; 19] = [123, 34, 100, 111, 117, 98, 108, 101, 83, 105, 100, 101, 100, 34, 58, 116, 114, 117, 101]
+// ","pbrMetallicRoughness":{"metallicFactor":0,"roughnessFactor":1"
+const T_MAT_PBR: [u8; 63] = [44, 34, 112, 98, 114, 77, 101, 116, 97, 108, 108, 105, 99, 82, 111, 117, 103, 104, 110, 101, 115, 115, 34, 58, 123, 34, 109, 101, 116, 97, 108, 108, 105, 99, 70, 97, 99, 116, 111, 114, 34, 58, 48, 44, 34, 114, 111, 117, 103, 104, 110, 101, 115, 115, 70, 97, 99, 116, 111, 114, 34, 58, 49]
+// ","alphaMode":"MASK","alphaCutoff":0.5"
+const T_MAT_MASK: [u8; 37] = [44, 34, 97, 108, 112, 104, 97, 77, 111, 100, 101, 34, 58, 34, 77, 65, 83, 75, 34, 44, 34, 97, 108, 112, 104, 97, 67, 117, 116, 111, 102, 102, 34, 58, 48, 46, 53]
+// ","alphaMode":"BLEND""
+const T_MAT_BLEND: [u8; 20] = [44, 34, 97, 108, 112, 104, 97, 77, 111, 100, 101, 34, 58, 34, 66, 76, 69, 78, 68, 34]
+// ","baseColorTexture":{"index":"
+const T_MAT_BASE: [u8; 29] = [44, 34, 98, 97, 115, 101, 67, 111, 108, 111, 114, 84, 101, 120, 116, 117, 114, 101, 34, 58, 123, 34, 105, 110, 100, 101, 120, 34, 58]
+// "}"
+const T_MAT_CLOSE: [u8; 1] = [125]
+// "}}"
+const T_MAT_BASE_CLOSE: [u8; 2] = [125, 125]
+// ","occlusionTexture":{"index":"
+const T_MAT_LIGHT: [u8; 29] = [44, 34, 111, 99, 99, 108, 117, 115, 105, 111, 110, 84, 101, 120, 116, 117, 114, 101, 34, 58, 123, 34, 105, 110, 100, 101, 120, 34, 58]
+// ","texCoord":1},"extensions":{"CHUPA_lightmap":{}}"
+const T_MAT_LIGHT_END: [u8; 49] = [44, 34, 116, 101, 120, 67, 111, 111, 114, 100, 34, 58, 49, 125, 44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 34, 58, 123, 34, 67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 109, 97, 112, 34, 58, 123, 125, 125]
+// "}"
+const T_MAT_END: [u8; 1] = [125]
+// "],"textures":["
+const T_AFTER_MATS: [u8; 14] = [93, 44, 34, 116, 101, 120, 116, 117, 114, 101, 115, 34, 58, 91]
+// "{"source":"
+const T_TEX: [u8; 10] = [123, 34, 115, 111, 117, 114, 99, 101, 34, 58]
+// "}"
+const T_TEX_END: [u8; 1] = [125]
+// "],"images":["
+const T_AFTER_TEX: [u8; 12] = [93, 44, 34, 105, 109, 97, 103, 101, 115, 34, 58, 91]
+// "{"bufferView":"
+const T_IMG: [u8; 14] = [123, 34, 98, 117, 102, 102, 101, 114, 86, 105, 101, 119, 34, 58]
+// ","mimeType":"image/ktx2"}"
+const T_IMG_END: [u8; 25] = [44, 34, 109, 105, 109, 101, 84, 121, 112, 101, 34, 58, 34, 105, 109, 97, 103, 101, 47, 107, 116, 120, 50, 34, 125]
+// "],"accessors":["
+const T_AFTER_IMG: [u8; 15] = [93, 44, 34, 97, 99, 99, 101, 115, 115, 111, 114, 115, 34, 58, 91]
+// "{"bufferView":"
+const T_ACC: [u8; 14] = [123, 34, 98, 117, 102, 102, 101, 114, 86, 105, 101, 119, 34, 58]
+// ","componentType":"
+const T_ACC_COMP: [u8; 17] = [44, 34, 99, 111, 109, 112, 111, 110, 101, 110, 116, 84, 121, 112, 101, 34, 58]
+// ","count":"
+const T_ACC_COUNT: [u8; 9] = [44, 34, 99, 111, 117, 110, 116, 34, 58]
+// ","type":""
+const T_ACC_TYPE: [u8; 9] = [44, 34, 116, 121, 112, 101, 34, 58, 34]
+// "VEC3"}"
+const T_VEC3: [u8; 6] = [86, 69, 67, 51, 34, 125]
+// "VEC2"}"
+const T_VEC2: [u8; 6] = [86, 69, 67, 50, 34, 125]
+// "VEC4"}"
+const T_VEC4: [u8; 6] = [86, 69, 67, 52, 34, 125]
+// "SCALAR"}"
+const T_SCALAR: [u8; 8] = [83, 67, 65, 76, 65, 82, 34, 125]
+// "],"bufferViews":["
+const T_AFTER_ACC: [u8; 17] = [93, 44, 34, 98, 117, 102, 102, 101, 114, 86, 105, 101, 119, 115, 34, 58, 91]
+// "{"buffer":0,"byteOffset":"
+const T_BV: [u8; 25] = [123, 34, 98, 117, 102, 102, 101, 114, 34, 58, 48, 44, 34, 98, 121, 116, 101, 79, 102, 102, 115, 101, 116, 34, 58]
+// ","byteLength":"
+const T_BV_LEN: [u8; 14] = [44, 34, 98, 121, 116, 101, 76, 101, 110, 103, 116, 104, 34, 58]
+// "}"
+const T_BV_END: [u8; 1] = [125]
+// "],"buffers":[{"byteLength":"
+const T_AFTER_BV: [u8; 27] = [93, 44, 34, 98, 117, 102, 102, 101, 114, 115, 34, 58, 91, 123, 34, 98, 121, 116, 101, 76, 101, 110, 103, 116, 104, 34, 58]
+// "}],"extensionsUsed":["CHUPA_lightmap"]}"
+const T_DOC_END: [u8; 39] = [125, 93, 44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 85, 115, 101, 100, 34, 58, 91, 34, 67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 109, 97, 112, 34, 93, 125]
+
+struct GlbGeometry {
+    sections: u32,
+    prims: u32,
+    vertices: u32,
+    indices: u32,
+    prim_base: u64,
+    vert_base: u64,
+    index_base: u64,
+}
+
+struct GlbShader {
+    has_base: bool,
+    base_tag: u32,
+    scale_u: f32,
+    scale_v: f32,
+    alpha: u32,
+}
+
+struct GlbSizes {
+    json: u64,
+    bin: u64,
+}
+
+fn glb_align4(value: u64) -> u64 {
+    (value + 3) & 0xfffffffffffffffc
+}
+
+fn glb_lit(mut out: [u8], pos: u64, token: [u8], write: bool) -> u64 {
+    if write {
+        let i: u64 = 0
+        while i < token.len() {
+            out[pos + i] = token[i]
+            i += 1
+        }
+    }
+    pos + token.len()
+}
+
+fn glb_ch(mut out: [u8], pos: u64, value: u8, write: bool) -> u64 {
+    if write { out[pos] = value }
+    pos + 1
+}
+
+fn glb_dec(mut out: [u8], pos: u64, write: bool, value: u64) -> u64 {
+    let digits: [u8; 20] = [0; 20]
+    let n: u64 = 0
+    let x = value
+    if x == 0 {
+        digits[0] = 48
+        n = 1
+    } else {
+        while x != 0 {
+            digits[n] = 48 + (x % 10).to_u8()
+            x /= 10
+            n += 1
+        }
+    }
+    if write {
+        let i: u64 = 0
+        while i < n {
+            out[pos + i] = digits[n - 1 - i]
+            i += 1
+        }
+    }
+    pos + n
+}
+
+fn glb_u32(mut out: [u8], pos: u64, write: bool, value: u32) -> bool {
+    if !write { return true }
+    chupa.serialization.write_u32_at(mut out, pos, value, .Little)
+}
+
+fn glb_copy(source: [u8], source_at: u64, mut out: [u8], out_at: u64, length: u64, write: bool) -> bool {
+    if !chupa.assets.span_valid(source.len(), source_at, length) { return false }
+    if !write { return true }
+    if !chupa.assets.span_valid(out.len(), out_at, length) { return false }
+    let i: u64 = 0
+    while i < length {
+        out[out_at + i] = source[source_at + i]
+        i += 1
+    }
+    true
+}
+
+fn glb_geometry_info(geometry: [u8]) -> GlbGeometry fails { CatalogError, chupa.serialization.ReadError } {
+    if geometry.len() < 16 || geometry[0] != 67 || geometry[1] != 71 ||
+        geometry[2] != 69 || geometry[3] != 79 || word(geometry, 4)? != 1 {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let sections = word(geometry, 8)?
+    if sections == 0 || sections > 16 { fail CatalogError.Malformed { at: 8 } }
+    let total_verts: u64 = 0
+    let total_indices: u64 = 0
+    let total_prims: u64 = 0
+    let s: u32 = 0
+    while s < sections {
+        let d = 16 + s.to_u64() * 56
+        total_prims += word(geometry, d + 4)?.to_u64()
+        total_verts += word(geometry, d + 8)?.to_u64()
+        total_indices += word(geometry, d + 12)?.to_u64()
+        s += 1
+    }
+    let prim_base = 16 + sections.to_u64() * 56
+    let vert_base = prim_base + total_prims * 32
+    let index_base = vert_base + total_verts * 56
+    if total_prims > 2048 || total_verts > 8000000 || total_indices > 24000000 ||
+        index_base + total_indices * 4 != geometry.len() {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    s = 0
+    let cprims: u64 = 0
+    let cverts: u64 = 0
+    let cindices: u64 = 0
+    while s < sections {
+        let d = 16 + s.to_u64() * 56
+        let p = word(geometry, d + 4)?.to_u64()
+        let v = word(geometry, d + 8)?.to_u64()
+        let ic = word(geometry, d + 12)?.to_u64()
+        let po = chupa.serialization.read_u64_at(geometry, d + 24, .Little)?
+        let vo = chupa.serialization.read_u64_at(geometry, d + 32, .Little)?
+        let io = chupa.serialization.read_u64_at(geometry, d + 40, .Little)?
+        if po != prim_base + cprims * 32 ||
+            vo != vert_base + cverts * 56 ||
+            io != index_base + cindices * 4 {
+            fail CatalogError.Malformed { at: d }
+        }
+        cprims += p
+        cverts += v
+        cindices += ic
+        s += 1
+    }
+    if cprims != total_prims || cverts != total_verts || cindices != total_indices {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let p: u32 = 0
+    while p < total_prims {
+        let m = prim_base + p.to_u64() * 32
+        let fi = word(geometry, m + 12)?.to_u64()
+        let ic = word(geometry, m + 16)?.to_u64()
+        let fv = word(geometry, m + 20)?.to_u64()
+        let vc = word(geometry, m + 24)?.to_u64()
+        if vc == 0 || ic == 0 || ic % 3 != 0 || fv + vc > total_verts || fi + ic > total_indices {
+            fail CatalogError.Malformed { at: m }
+        }
+        let i: u64 = 0
+        while i < ic {
+            let index = word(geometry, index_base + (fi + i) * 4)?.to_u64()
+            if index >= vc { fail CatalogError.Malformed { at: m } }
+            i += 1
+        }
+        p += 1
+    }
+    GlbGeometry { sections: sections, prims: total_prims.to_u32(),
+        vertices: total_verts.to_u32(), indices: total_indices.to_u32(),
+        prim_base: prim_base, vert_base: vert_base, index_base: index_base }
+}
+
+fn glb_class(tags: [u8], at: u64, a: u8, b: u8, c: u8, d: u8) -> bool {
+    at + 4 <= tags.len() && tags[at] == a && tags[at + 1] == b &&
+        tags[at + 2] == c && tags[at + 3] == d
+}
+
+fn glb_shader(tags: [u8], slot: u32, tags_base: u32) -> GlbShader fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    if slot >= tag_count { fail CatalogError.Malformed { at: slot.to_u64() } }
+    let entry = 36 + slot.to_u64() * 32
+    let none = GlbShader { has_base: false, base_tag: 0xffffffff,
+        scale_u: 1.0, scale_v: 1.0, alpha: 2 }
+    if !glb_class(tags, entry, 118, 110, 101, 115) &&
+        !glb_class(tags, entry, 111, 115, 111, 115) {
+        return none
+    }
+    let env = glb_class(tags, entry, 118, 110, 101, 115)
+    let root = bsp_resolve(tags, 0, tags.len(), tags_base, word(tags, entry + 20)?,
+                           if env { 836 } else { 440 })?
+    let ref = root + if env { 0x88 } else { 0xA4 }
+    let flags = word16(tags, root + 0x28)?
+    let result = none
+    if env {
+        result.alpha = if (flags & 1) != 0 { 1 } else { 0 }
+    } else if (flags & 8) != 0 {
+        result.alpha = 2
+    } else if (flags & 4) == 0 {
+        result.alpha = 1
+    } else {
+        result.alpha = 0
+    }
+    if !env {
+        let u = std.f32.from_bits(word(tags, root + 0x9C)?)
+        let v = std.f32.from_bits(word(tags, root + 0xA0)?)
+        if !u.is_finite() || !v.is_finite() { fail CatalogError.Malformed { at: root + 0x9C } }
+        result.scale_u = if u == 0.0 { 1.0 } else { u }
+        result.scale_v = if v == 0.0 { 1.0 } else { v }
+    }
+    let reference_slot = word(tags, ref + 12)? & 65535
+    if reference_slot != 65535 {
+        if !glb_class(tags, ref, 109, 116, 105, 98) || reference_slot >= tag_count {
+            fail CatalogError.Malformed { at: ref }
+        }
+        let bitmap_entry = 36 + reference_slot.to_u64() * 32
+        if !glb_class(tags, bitmap_entry, 109, 116, 105, 98) {
+            fail CatalogError.Malformed { at: bitmap_entry }
+        }
+        result.has_base = true
+        result.base_tag = reference_slot
+    }
+    result
+}
+
+fn glb_find_image(tag: u32, image: u32, keys_tag: [u32], keys_image: [u32], count: u32) -> u32 {
+    let i: u32 = 0
+    while i < count {
+        if keys_tag[i] == tag && keys_image[i] == image { return i }
+        i += 1
+    }
+    0xffffffff
+}
+
+fn glb_add_image(tags: [u8], pixels: [u8], tag: u32, image: u32,
+    mut keys_tag: [u32], mut keys_image: [u32], mut lengths: [u64], count: u32) -> u32 fails { CatalogError } {
+    let found = glb_find_image(tag, image, keys_tag, keys_image, count)
+    if found != 0xffffffff { return count }
+    if count >= 256 { fail CatalogError.Malformed { at: count.to_u64() } }
+    let plan = plan_texture(tags, pixels, tag, image)?
+    keys_tag[count] = tag
+    keys_image[count] = image
+    lengths[count] = plan.ktx.total_bytes
+    count + 1
+}
+
+fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
+    keys_tag: [u32], keys_image: [u32], lengths: [u64], image_count: u32,
+    mut out: [u8], write: bool) -> GlbSizes fails { CatalogError } {
+    let tags_base = word(tags, 0)? - 36
+    let pos = 0
+    pos = glb_lit(mut out, pos, T_DOC_PREFIX, write)
+    let p: u32 = 0
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let a = p.to_u64() * 6
+        if p != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_PRIM_POS, write)
+        pos = glb_dec(mut out, pos, write, a)
+        pos = glb_lit(mut out, pos, T_PRIM_NORMAL, write)
+        pos = glb_dec(mut out, pos, write, a + 1)
+        pos = glb_lit(mut out, pos, T_PRIM_UV0, write)
+        pos = glb_dec(mut out, pos, write, a + 2)
+        pos = glb_lit(mut out, pos, T_PRIM_UV1, write)
+        pos = glb_dec(mut out, pos, write, a + 3)
+        pos = glb_lit(mut out, pos, T_PRIM_INC, write)
+        pos = glb_dec(mut out, pos, write, a + 4)
+        pos = glb_lit(mut out, pos, T_PRIM_INDICES, write)
+        pos = glb_dec(mut out, pos, write, a + 5)
+        pos = glb_lit(mut out, pos, T_PRIM_MATERIAL, write)
+        pos = glb_dec(mut out, pos, write, p.to_u64())
+        pos = glb_lit(mut out, pos, T_PRIM_END, write)
+        p += 1
+    }
+    pos = glb_lit(mut out, pos, T_AFTER_PRIMS, write)
+    let tex_cursor: u32 = 0
+    p = 0
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let shader = glb_shader(tags, word(geometry, m)?, tags_base)?
+        let light_tag = word(geometry, m + 4)?
+        let light_image = word(geometry, m + 8)?
+        let has_light = light_tag != 0xffffffff && light_image != 0xffffffff
+        if p != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_MAT_PREFIX, write)
+        if shader.alpha == 1 {
+            pos = glb_lit(mut out, pos, T_MAT_MASK, write)
+        } else if shader.alpha == 2 {
+            pos = glb_lit(mut out, pos, T_MAT_BLEND, write)
+        }
+        pos = glb_lit(mut out, pos, T_MAT_PBR, write)
+        if shader.has_base {
+            pos = glb_lit(mut out, pos, T_MAT_BASE, write)
+            pos = glb_dec(mut out, pos, write, tex_cursor.to_u64())
+            pos = glb_lit(mut out, pos, T_MAT_BASE_CLOSE, write)
+            tex_cursor += 1
+        } else {
+            pos = glb_lit(mut out, pos, T_MAT_CLOSE, write)
+        }
+        if has_light {
+            pos = glb_lit(mut out, pos, T_MAT_LIGHT, write)
+            pos = glb_dec(mut out, pos, write, tex_cursor.to_u64())
+            pos = glb_lit(mut out, pos, T_MAT_LIGHT_END, write)
+            tex_cursor += 1
+        }
+        pos = glb_lit(mut out, pos, T_MAT_END, write)
+        p += 1
+    }
+    pos = glb_lit(mut out, pos, T_AFTER_MATS, write)
+    tex_cursor = 0
+    p = 0
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let shader = glb_shader(tags, word(geometry, m)?, tags_base)?
+        let light_tag = word(geometry, m + 4)?
+        let light_image = word(geometry, m + 8)?
+        let has_light = light_tag != 0xffffffff && light_image != 0xffffffff
+        if shader.has_base {
+            let img = glb_find_image(shader.base_tag, 0, keys_tag, keys_image, image_count)
+            if img == 0xffffffff { fail CatalogError.Malformed { at: m } }
+            if tex_cursor != 0 { pos = glb_ch(mut out, pos, 44, write) }
+            pos = glb_lit(mut out, pos, T_TEX, write)
+            pos = glb_dec(mut out, pos, write, img.to_u64())
+            pos = glb_lit(mut out, pos, T_TEX_END, write)
+            tex_cursor += 1
+        }
+        if has_light {
+            let img = glb_find_image(light_tag, light_image, keys_tag, keys_image, image_count)
+            if img == 0xffffffff { fail CatalogError.Malformed { at: m } }
+            if tex_cursor != 0 { pos = glb_ch(mut out, pos, 44, write) }
+            pos = glb_lit(mut out, pos, T_TEX, write)
+            pos = glb_dec(mut out, pos, write, img.to_u64())
+            pos = glb_lit(mut out, pos, T_TEX_END, write)
+            tex_cursor += 1
+        }
+        p += 1
+    }
+    pos = glb_lit(mut out, pos, T_AFTER_TEX, write)
+    let i: u32 = 0
+    while i < image_count {
+        if i != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_IMG, write)
+        pos = glb_dec(mut out, pos, write, info.prims.to_u64() * 6 + i.to_u64())
+        pos = glb_lit(mut out, pos, T_IMG_END, write)
+        i += 1
+    }
+    pos = glb_lit(mut out, pos, T_AFTER_IMG, write)
+    // Accessors: six per primitive (five vertex streams plus indices).
+    p = 0
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let vc = word(geometry, m + 24)?
+        let ic = word(geometry, m + 16)?
+        let attr_base = p.to_u64() * 6
+        if p != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_ACC, write)
+        pos = glb_dec(mut out, pos, write, attr_base)
+        pos = glb_lit(mut out, pos, T_ACC_COMP, write)
+        pos = glb_dec(mut out, pos, write, 5126)
+        pos = glb_lit(mut out, pos, T_ACC_COUNT, write)
+        pos = glb_dec(mut out, pos, write, vc.to_u64())
+        pos = glb_lit(mut out, pos, T_ACC_TYPE, write)
+        pos = glb_lit(mut out, pos, T_VEC3, write)
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = glb_lit(mut out, pos, T_ACC, write)
+        pos = glb_dec(mut out, pos, write, attr_base + 1)
+        pos = glb_lit(mut out, pos, T_ACC_COMP, write)
+        pos = glb_dec(mut out, pos, write, 5126)
+        pos = glb_lit(mut out, pos, T_ACC_COUNT, write)
+        pos = glb_dec(mut out, pos, write, vc.to_u64())
+        pos = glb_lit(mut out, pos, T_ACC_TYPE, write)
+        pos = glb_lit(mut out, pos, T_VEC3, write)
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = glb_lit(mut out, pos, T_ACC, write)
+        pos = glb_dec(mut out, pos, write, attr_base + 2)
+        pos = glb_lit(mut out, pos, T_ACC_COMP, write)
+        pos = glb_dec(mut out, pos, write, 5126)
+        pos = glb_lit(mut out, pos, T_ACC_COUNT, write)
+        pos = glb_dec(mut out, pos, write, vc.to_u64())
+        pos = glb_lit(mut out, pos, T_ACC_TYPE, write)
+        pos = glb_lit(mut out, pos, T_VEC2, write)
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = glb_lit(mut out, pos, T_ACC, write)
+        pos = glb_dec(mut out, pos, write, attr_base + 3)
+        pos = glb_lit(mut out, pos, T_ACC_COMP, write)
+        pos = glb_dec(mut out, pos, write, 5126)
+        pos = glb_lit(mut out, pos, T_ACC_COUNT, write)
+        pos = glb_dec(mut out, pos, write, vc.to_u64())
+        pos = glb_lit(mut out, pos, T_ACC_TYPE, write)
+        pos = glb_lit(mut out, pos, T_VEC2, write)
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = glb_lit(mut out, pos, T_ACC, write)
+        pos = glb_dec(mut out, pos, write, attr_base + 4)
+        pos = glb_lit(mut out, pos, T_ACC_COMP, write)
+        pos = glb_dec(mut out, pos, write, 5126)
+        pos = glb_lit(mut out, pos, T_ACC_COUNT, write)
+        pos = glb_dec(mut out, pos, write, vc.to_u64())
+        pos = glb_lit(mut out, pos, T_ACC_TYPE, write)
+        pos = glb_lit(mut out, pos, T_VEC4, write)
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = glb_lit(mut out, pos, T_ACC, write)
+        pos = glb_dec(mut out, pos, write, attr_base + 5)
+        pos = glb_lit(mut out, pos, T_ACC_COMP, write)
+        pos = glb_dec(mut out, pos, write, 5125)
+        pos = glb_lit(mut out, pos, T_ACC_COUNT, write)
+        pos = glb_dec(mut out, pos, write, ic.to_u64())
+        pos = glb_lit(mut out, pos, T_ACC_TYPE, write)
+        pos = glb_lit(mut out, pos, T_SCALAR, write)
+        p += 1
+    }
+    pos = glb_lit(mut out, pos, T_AFTER_ACC, write)
+    // BufferViews mirror the binary writer order.
+    let cursor: u64 = 0
+    let bv: u32 = 0
+    p = 0
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let vc = word(geometry, m + 24)?.to_u64()
+        let ic = word(geometry, m + 16)?.to_u64()
+        let sizes: [u64; 6] = [vc * 12, vc * 12, vc * 8, vc * 8, vc * 16, ic * 4]
+        let k: u32 = 0
+        while k < 6 {
+            if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+            pos = glb_lit(mut out, pos, T_BV, write)
+            pos = glb_dec(mut out, pos, write, cursor)
+            pos = glb_lit(mut out, pos, T_BV_LEN, write)
+            pos = glb_dec(mut out, pos, write, sizes[k])
+            pos = glb_lit(mut out, pos, T_BV_END, write)
+            cursor += sizes[k]
+            bv += 1
+            k += 1
+        }
+        p += 1
+    }
+    i = 0
+    while i < image_count {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, lengths[i])
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += lengths[i]
+        bv += 1
+        i += 1
+    }
+    let bin_bytes = glb_align4(cursor)
+    pos = glb_lit(mut out, pos, T_AFTER_BV, write)
+    pos = glb_dec(mut out, pos, write, bin_bytes)
+    pos = glb_lit(mut out, pos, T_DOC_END, write)
+    GlbSizes { json: pos, bin: bin_bytes }
+}
+
+fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
+    keys_tag: [u32], keys_image: [u32], lengths: [u64], image_count: u32,
+    mut out: [u8], bin_base: u64, bin_bytes: u64) -> bool fails { CatalogError } {
+    let tags_base = word(tags, 0)? - 36
+    let cursor = bin_base
+    let p: u32 = 0
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let shader = glb_shader(tags, word(geometry, m)?, tags_base)?
+        let first_vertex = word(geometry, m + 20)?.to_u64()
+        let vc = word(geometry, m + 24)?.to_u64()
+        let first_index = word(geometry, m + 12)?.to_u64()
+        let ic = word(geometry, m + 16)?.to_u64()
+        let vbase = info.vert_base + first_vertex * 56
+        let i: u64 = 0
+        while i < vc {
+            if !glb_copy(geometry, vbase + i * 56, mut out, cursor + i * 12, 12, true) { return false }
+            i += 1
+        }
+        cursor += vc * 12
+        i = 0
+        while i < vc {
+            if !glb_copy(geometry, vbase + i * 56 + 12, mut out, cursor + i * 12, 12, true) { return false }
+            i += 1
+        }
+        cursor += vc * 12
+        i = 0
+        while i < vc {
+            let u = std.f32.from_bits(word(geometry, vbase + i * 56 + 24)?) * shader.scale_u
+            let v = std.f32.from_bits(word(geometry, vbase + i * 56 + 28)?) * shader.scale_v
+            if !glb_u32(mut out, cursor + i * 8, true, std.f32.to_bits(u)) ||
+                !glb_u32(mut out, cursor + i * 8 + 4, true, std.f32.to_bits(v)) { return false }
+            i += 1
+        }
+        cursor += vc * 8
+        i = 0
+        while i < vc {
+            if !glb_copy(geometry, vbase + i * 56 + 32, mut out, cursor + i * 8, 8, true) { return false }
+            i += 1
+        }
+        cursor += vc * 8
+        i = 0
+        while i < vc {
+            if !glb_copy(geometry, vbase + i * 56 + 40, mut out, cursor + i * 16, 16, true) { return false }
+            i += 1
+        }
+        cursor += vc * 16
+        if !glb_copy(geometry, info.index_base + first_index * 4, mut out, cursor, ic * 4, true) { return false }
+        cursor += ic * 4
+        p += 1
+    }
+    let img: u32 = 0
+    while img < image_count {
+        cursor = glb_align4(cursor)
+        let plan = plan_texture(tags, pixels, keys_tag[img], keys_image[img])?
+        if cursor + lengths[img] > out.len() ||
+            !write_ktx2(plan, pixels, mut out[cursor..cursor + lengths[img]]) { return false }
+        cursor += lengths[img]
+        img += 1
+    }
+    if bin_base + bin_bytes > out.len() || glb_align4(cursor - bin_base) != bin_bytes { return false }
+    let end = bin_base + bin_bytes
+    let z = cursor
+    while z < end {
+        out[z] = 0
+        z += 1
+    }
+    true
+}
+
+@export("chupa_blood_halo_bsp_glb")
+pub fn ffi_bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u64 {
+    let info = try { glb_geometry_info(geometry)? }
+        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+    let keys_tag: [u32; 256] = [0; 256]
+    let keys_image: [u32; 256] = [0; 256]
+    let lengths: [u64; 256] = [0; 256]
+    let image_count: u32 = 0
+    if tags.len() < 36 || !class_at(tags, 32, 115, 103, 97, 116) { return 0 }
+    let first = word(tags, 0) ?? return 0
+    let tag_count = word(tags, 12) ?? return 0
+    if first < 36 || tag_count > 65535 || tag_count.to_u64() > (tags.len() - 36) / 32 { return 0 }
+    let base = first - 36
+    let p: u32 = 0
+    let count = image_count
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let shader = glb_shader(tags, word(geometry, m) ?? return 0, base) ?? return 0
+        if shader.has_base {
+            count = glb_add_image(tags, pixels, shader.base_tag, 0,
+                mut keys_tag, mut keys_image, mut lengths, count) ?? return 0
+        }
+        let lt = word(geometry, m + 4) ?? return 0
+        let li = word(geometry, m + 8) ?? return 0
+        if lt != 0xffffffff || li != 0xffffffff {
+            if lt == 0xffffffff || li == 0xffffffff { return 0 }
+            count = glb_add_image(tags, pixels, lt, li,
+                mut keys_tag, mut keys_image, mut lengths, count) ?? return 0
+        }
+        p += 1
+    }
+    let empty: [u8; 0] = []
+    let sizes = glb_json(tags, pixels, geometry, info, keys_tag, keys_image, lengths, count,
+        mut empty, false) ?? return 0
+    let json_pad = glb_align4(sizes.json)
+    let total = 20 + json_pad + 8 + sizes.bin
+    if out.len() < total { return total }
+    let pos: u64 = 0
+    out[0] = 103; out[1] = 108; out[2] = 84; out[3] = 70
+    if !glb_u32(mut out, 4, true, 2) || !glb_u32(mut out, 8, true, total.to_u32()) ||
+        !glb_u32(mut out, 12, true, json_pad.to_u32()) ||
+        !glb_u32(mut out, 16, true, 0x4e4f534a) { return 0 }
+    let written = glb_json(tags, pixels, geometry, info, keys_tag, keys_image, lengths, count,
+        mut out[20..20 + sizes.json], true) ?? return 0
+    if written.json != sizes.json || written.bin != sizes.bin { return 0 }
+    let pad_at = 20 + sizes.json
+    let pad_end = 20 + json_pad
+    let q = pad_at
+    while q < pad_end {
+        out[q] = 32
+        q += 1
+    }
+    let bin_header = 20 + json_pad
+    if !glb_u32(mut out, bin_header, true, sizes.bin.to_u32()) ||
+        !glb_u32(mut out, bin_header + 4, true, 0x004e4942) { return 0 }
+    let ok = try { glb_write_binary(tags, pixels, geometry, info, keys_tag, keys_image,
+        lengths, count, mut out, bin_header + 8, sizes.bin)? }
+        catch { CatalogError.Malformed { .. } => false }
+    if !ok { return 0 }
+    total
+}

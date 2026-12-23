@@ -2,5 +2,5 @@ Package {
     name: "chupa_halo_banks"
     version: "0.1.0"
     entry: "chupa.halo_banks"
-    ffi: Ffi { symbols: ["chupa_blood_bank_decode", "chupa_blood_halo_bitmap_catalog", "chupa_blood_halo_bitmap_ktx2", "chupa_blood_halo_bitmap_ktx2_bc1", "chupa_blood_halo_bsp_catalog", "chupa_blood_halo_model_catalog", "chupa_blood_halo_object_catalog"] }
+    ffi: Ffi { symbols: ["chupa_blood_bank_decode", "chupa_blood_halo_bitmap_catalog", "chupa_blood_halo_bitmap_ktx2", "chupa_blood_halo_bitmap_ktx2_bc1", "chupa_blood_halo_bsp_catalog", "chupa_blood_halo_model_catalog", "chupa_blood_halo_object_catalog", "chupa_blood_halo_bsp_geometry", "chupa_blood_halo_bsp_glb", "chupa_blood_halo_world_geometry", "chupa_blood_halo_object_hulls", "chupa_blood_halo_world_manifest"] }
 }

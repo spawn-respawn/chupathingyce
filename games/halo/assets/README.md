@@ -24,6 +24,15 @@ linear 2D DXT1 records as BC1 KTX2 for the sidecar path, with
 `v5/blood_texture.c` as the narrow ownership bridge. `v5/bsp_catalog.blood`,
 `v5/model_catalog.blood` and `v5/object_catalog.blood` own the corresponding v5
 catalog validation and decoding; their C adapters retain the fallback paths.
+`v5/bsp_geometry.blood` extracts renderable BSP primitives, material/lightmap
+references and engine-space vertex/index streams into the packed `CGEO` blob.
+`v5/glb.blood` and `v5/blood_glb.c` assemble the Blood-native GLB, embedding
+RGBA8 KTX2 base maps and lightmaps while resolving environment/model shader
+map scales; the authored BC1 KTX2 sidecar remains available separately.
+`v5/world_geometry.blood` bakes static scenario model placements into the
+combined world geometry, `v5/collision_hulls.blood` exports `coll` CBSP hulls,
+and `v5/manifest.blood` writes SHA-256 world catalogs consumed by the existing
+world loaders.
 
 For new format-independent loaders, use [`engine/assets/`](../../../engine/assets/README.md).
 It provides checked sources and a synchronous cache, not a replacement for
