@@ -65,11 +65,11 @@ def fixture():
     put32(tags, scenario_struct + 1444, 1)
     put32(tags, scenario_struct + 1448, BASE + refs)
     put32(tags, refs + 0, BANK_START)
-    put32(tags, refs + 4, 1400)
+    put32(tags, refs + 4, 1800)
     put32(tags, refs + 8, MAGIC)
     put32(tags, refs + 28, 3)
 
-    structures = bytearray(1400)
+    structures = bytearray(1800)
     put32(structures, 0, MAGIC + 24)
     structures[20:24] = b'psbs'
     root = 24
@@ -97,6 +97,25 @@ def fixture():
                          x, y, 0, 511 << 22, 0, 0, x, y)
         struct.pack_into('<Ihh', structures, 1280 + i * 8, 0,
                          y * 32767, x * 32767)
+    # Minimal valid world environment: one plane/node/leaf/cluster, no sky.
+    put32(structures, root + 176, 1)
+    put32(structures, root + 180, MAGIC + 1320)
+    put32(structures, root + 224, 1)
+    put32(structures, root + 228, MAGIC + 1480)
+    put32(structures, root + 308, 1)
+    put32(structures, root + 312, MAGIC + 1560)
+    put32(structures, 1320, 1)
+    put32(structures, 1324, MAGIC + 1440)
+    put32(structures, 1332, 1)
+    put32(structures, 1336, MAGIC + 1520)
+    struct.pack_into('<i', structures, 1440, 0)
+    put32(structures, 1444, 0xffffffff)
+    put32(structures, 1448, 0xffffffff)
+    put16(structures, 1480 + 8, 0)
+    struct.pack_into('<4f', structures, 1520, 0, 0, 1, 0)
+    put16(structures, 1560, 0xffff)
+    put16(structures, 1562, 0xffff)
+    put16(structures, 1568, 0xffff)
     return bytes(tags), pixels, bytes(structures)
 
 

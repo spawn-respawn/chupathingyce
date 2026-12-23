@@ -9,6 +9,9 @@ extern uint64_t chupa_blood_halo_bsp_catalog(
     const unsigned char *tags, size_t tags_bytes,
     const unsigned char *structures, size_t structures_bytes,
     uint32_t bank_start, unsigned char *out, size_t out_bytes);
+extern uint64_t chupa_blood_halo_world_spawns(
+    const unsigned char *tags, size_t tags_bytes,
+    uint32_t section_index, unsigned char *out, size_t out_bytes);
 extern uint64_t chupa_blood_halo_object_hulls(
     const unsigned char *tags, size_t tags_bytes,
     unsigned char *out, size_t out_bytes);
@@ -19,6 +22,8 @@ extern uint64_t chupa_blood_halo_world_manifest(
     const unsigned char *geometry, size_t geometry_bytes,
     const unsigned char *collision_name, size_t collision_name_bytes,
     const unsigned char *collision, size_t collision_bytes,
+    const unsigned char *spawns_name, size_t spawns_name_bytes,
+    const unsigned char *spawns, size_t spawns_bytes,
     unsigned char *out, size_t out_bytes);
 
 static unsigned char *read_all(const char *path, size_t *bytes)
@@ -111,6 +116,18 @@ int main(int argc, char **argv)
         if (!ok) goto fail;
     }
 
+    uint64_t spawns_bytes = chupa_blood_halo_world_spawns(tags, tags_bytes, 0, NULL, 0);
+    if (spawns_bytes == UINT64_MAX) goto fail;
+    unsigned char *spawns = NULL;
+    if (spawns_bytes) {
+        spawns = malloc((size_t)spawns_bytes);
+        if (!spawns || chupa_blood_halo_world_spawns(tags, tags_bytes, 0, spawns,
+            (size_t)spawns_bytes) != spawns_bytes) { free(spawns); goto fail; }
+        if (!write_file(directory, "world.spawn", spawns, (size_t)spawns_bytes)) {
+            free(spawns); goto fail;
+        }
+    }
+
     char world[256];
     int wn = snprintf(world, sizeof(world), "world/%s", map_name);
     if (wn < 0 || (size_t)wn >= sizeof(world)) goto fail;
@@ -123,7 +140,9 @@ int main(int argc, char **argv)
         (const unsigned char *)geometry_name, strlen(geometry_name),
         glb, (size_t)glb_bytes,
         (const unsigned char *)collision_name, strlen(collision_name),
-        collision, collision_bytes, NULL, 0);
+        collision, collision_bytes,
+        (const unsigned char *)"world.spawn", spawns ? strlen("world.spawn") : 0,
+        spawns, (size_t)spawns_bytes, NULL, 0);
     unsigned char *manifest = manifest_bytes ? malloc((size_t)manifest_bytes) : NULL;
     if (!manifest || chupa_blood_halo_world_manifest(
         (const unsigned char *)world, (size_t)wn,
@@ -131,11 +150,14 @@ int main(int argc, char **argv)
         (const unsigned char *)geometry_name, strlen(geometry_name),
         glb, (size_t)glb_bytes,
         (const unsigned char *)collision_name, strlen(collision_name),
-        collision, collision_bytes, manifest, (size_t)manifest_bytes) != manifest_bytes) {
-        free(manifest); goto fail;
+        collision, collision_bytes,
+        (const unsigned char *)"world.spawn", spawns ? strlen("world.spawn") : 0,
+        spawns, (size_t)spawns_bytes, manifest, (size_t)manifest_bytes) != manifest_bytes) {
+        free(manifest); free(spawns); goto fail;
     }
     int ok = write_file(directory, "catalog.json", manifest, (size_t)manifest_bytes);
     free(manifest);
+    free(spawns);
     free(catalog);
     free(glb);
     free(tags); free(pixels); free(structures);

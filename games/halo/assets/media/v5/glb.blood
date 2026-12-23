@@ -84,7 +84,23 @@ const T_BV_END: [u8; 1] = [125]
 // "],"buffers":[{"byteLength":"
 const T_AFTER_BV: [u8; 27] = [93, 44, 34, 98, 117, 102, 102, 101, 114, 115, 34, 58, 91, 123, 34, 98, 121, 116, 101, 76, 101, 110, 103, 116, 104, 34, 58]
 // "}],"extensionsUsed":["CHUPA_lightmap"]}"
-const T_DOC_END: [u8; 39] = [125, 93, 44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 85, 115, 101, 100, 34, 58, 91, 34, 67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 109, 97, 112, 34, 93, 125]
+const T_DOC_END: [u8; 55] = [125, 93, 44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 85, 115, 101, 100, 34, 58, 91, 34, 67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 109, 97, 112, 34, 44, 34, 67, 72, 85, 80, 65, 95, 115, 117, 114, 102, 97, 99, 101, 34, 93, 125]
+
+
+// ","extensions":{"CHUPA_surface":{"sky":["
+const T_MAT_SKY_PRE: [u8; 39] = [44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 34, 58, 123, 34, 67, 72, 85, 80, 65, 95, 115, 117, 114, 102, 97, 99, 101, 34, 58, 123, 34, 115, 107, 121, 34, 58, 91]
+// "]}}"
+const T_MAT_SKY_END: [u8; 3] = [93, 125, 125]
+// ","name":""
+const T_BV_NAME: [u8; 9] = [44, 34, 110, 97, 109, 101, 34, 58, 34]
+// "CHUPA_planes_1"
+const N_PLANES: [u8; 14] = [67, 72, 85, 80, 65, 95, 112, 108, 97, 110, 101, 115, 95, 49]
+// "CHUPA_zones_1"
+const N_ZONES: [u8; 13] = [67, 72, 85, 80, 65, 95, 122, 111, 110, 101, 115, 95, 49]
+// "CHUPA_volumes_1"
+const N_VOLUMES: [u8; 15] = [67, 72, 85, 80, 65, 95, 118, 111, 108, 117, 109, 101, 115, 95, 49]
+// "CHUPA_suns_1"
+const N_SUNS: [u8; 12] = [67, 72, 85, 80, 65, 95, 115, 117, 110, 115, 95, 49]
 
 struct GlbGeometry {
     sections: u32,
@@ -107,6 +123,55 @@ struct GlbShader {
 struct GlbSizes {
     json: u64,
     bin: u64,
+}
+
+struct GlbEnv {
+    valid: bool,
+    planes: u32,
+    zones: u32,
+    volumes: u32,
+    suns: u32,
+    skies: u32,
+    data: u64,
+    planes_len: u64,
+    zones_at: u64,
+    zones_len: u64,
+    volumes_at: u64,
+    volumes_len: u64,
+    suns_at: u64,
+    suns_len: u64,
+}
+
+fn glb_env_info(environment: [u8]) -> GlbEnv fails { CatalogError } {
+    let empty = GlbEnv { valid: false, planes: 0, zones: 0, volumes: 0, suns: 0,
+        skies: 0, data: 0, planes_len: 0, zones_at: 0, zones_len: 0,
+        volumes_at: 0, volumes_len: 0, suns_at: 0, suns_len: 0 }
+    if environment.len() == 0 { return empty }
+    if environment.len() < 32 || environment[0] != 67 || environment[1] != 69 ||
+        environment[2] != 78 || environment[3] != 86 ||
+        (word(environment, 4)?) != 1 || (word(environment, 28)?) != 0 {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let planes = word(environment, 8)?
+    let zones = word(environment, 12)?
+    let volumes = word(environment, 16)?
+    let suns = word(environment, 20)?
+    let skies = word(environment, 24)?
+    let data = 32 + skies.to_u64() * 8
+    let plen = planes.to_u64() * 24
+    let zlen = zones.to_u64() * 32
+    let vlen = volumes.to_u64() * 40
+    let slen = suns.to_u64() * 28
+    let total = data + plen + zlen + vlen + slen
+    if total != environment.len() || (volumes != 0 && volumes != zones) ||
+        planes > 131072 || zones > 4096 || suns > 128 || skies > 256 {
+        fail CatalogError.Malformed { at: 8 }
+    }
+    GlbEnv { valid: true, planes: planes, zones: zones, volumes: volumes,
+        suns: suns, skies: skies, data: data, planes_len: plen,
+        zones_at: data + plen, zones_len: zlen,
+        volumes_at: data + plen + zlen, volumes_len: vlen,
+        suns_at: data + plen + zlen + vlen, suns_len: slen }
 }
 
 fn glb_align4(value: u64) -> u64 {
@@ -254,29 +319,45 @@ fn glb_shader(tags: [u8], slot: u32, tags_base: u32) -> GlbShader fails { Catalo
     let entry = 36 + slot.to_u64() * 32
     let none = GlbShader { has_base: false, base_tag: 0xffffffff,
         scale_u: 1.0, scale_v: 1.0, alpha: 2 }
-    if !glb_class(tags, entry, 118, 110, 101, 115) &&
-        !glb_class(tags, entry, 111, 115, 111, 115) {
-        return none
-    }
     let env = glb_class(tags, entry, 118, 110, 101, 115)
+    let model = glb_class(tags, entry, 111, 115, 111, 115)
+    let schi = glb_class(tags, entry, 105, 104, 99, 115)
+    let sotr = glb_class(tags, entry, 114, 116, 111, 115)
+    if !env && !model && !schi && !sotr { return none }
     let root = bsp_resolve(tags, 0, tags.len(), tags_base, word(tags, entry + 20)?,
-                           if env { 836 } else { 440 })?
-    let ref = root + if env { 0x88 } else { 0xA4 }
-    let flags = word16(tags, root + 0x28)?
+        if env { 836 } else if model { 440 } else { 108 })?
     let result = none
+    let ref: u64 = 0
+    let flags = word16(tags, root + 0x28)?
     if env {
         result.alpha = if (flags & 1) != 0 { 1 } else { 0 }
-    } else if (flags & 8) != 0 {
-        result.alpha = 2
-    } else if (flags & 4) == 0 {
-        result.alpha = 1
-    } else {
-        result.alpha = 0
-    }
-    if !env {
+        ref = root + 0x88
+    } else if model {
+        if (flags & 8) != 0 {
+            result.alpha = 2
+        } else if (flags & 4) == 0 {
+            result.alpha = 1
+        } else {
+            result.alpha = 0
+        }
         let u = std.f32.from_bits(word(tags, root + 0x9C)?)
         let v = std.f32.from_bits(word(tags, root + 0xA0)?)
         if !u.is_finite() || !v.is_finite() { fail CatalogError.Malformed { at: root + 0x9C } }
+        result.scale_u = if u == 0.0 { 1.0 } else { u }
+        result.scale_v = if v == 0.0 { 1.0 } else { v }
+        ref = root + 0xA4
+    } else {
+        result.alpha = 2
+        let maps_count = word(tags, root + 84)?
+        if maps_count > 4 { fail CatalogError.Malformed { at: root + 84 } }
+        if maps_count == 0 { return result }
+        let stride: u64 = if schi { 220 } else { 100 }
+        let maps = bsp_resolve(tags, 0, tags.len(), tags_base,
+            word(tags, root + 88)?, maps_count.to_u64() * stride)?
+        ref = maps + if schi { 108 } else { 28 }
+        let u = std.f32.from_bits(word(tags, maps + if schi { 84 } else { 4 })?)
+        let v = std.f32.from_bits(word(tags, maps + if schi { 88 } else { 8 })?)
+        if !u.is_finite() || !v.is_finite() { fail CatalogError.Malformed { at: maps + 4 } }
         result.scale_u = if u == 0.0 { 1.0 } else { u }
         result.scale_v = if v == 0.0 { 1.0 } else { v }
     }
@@ -316,8 +397,8 @@ fn glb_add_image(tags: [u8], pixels: [u8], tag: u32, image: u32,
     count + 1
 }
 
-fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
-    keys_tag: [u32], keys_image: [u32], lengths: [u64], image_count: u32,
+fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
+    info: GlbGeometry, keys_tag: [u32], keys_image: [u32], lengths: [u64], image_count: u32,
     mut out: [u8], write: bool) -> GlbSizes fails { CatalogError } {
     let tags_base = word(tags, 0)? - 36
     let pos = 0
@@ -374,6 +455,12 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
             pos = glb_dec(mut out, pos, write, tex_cursor.to_u64())
             pos = glb_lit(mut out, pos, T_MAT_LIGHT_END, write)
             tex_cursor += 1
+        }
+        let sky_id = word(geometry, m + 28)?
+        if sky_id != 0 {
+            pos = glb_lit(mut out, pos, T_MAT_SKY_PRE, write)
+            pos = glb_dec(mut out, pos, write, sky_id.to_u64())
+            pos = glb_lit(mut out, pos, T_MAT_SKY_END, write)
         }
         pos = glb_lit(mut out, pos, T_MAT_END, write)
         p += 1
@@ -517,6 +604,63 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
         bv += 1
         i += 1
     }
+    let env = glb_env_info(environment)?
+    if env.planes != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, env.planes_len)
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_PLANES, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += env.planes_len
+        bv += 1
+    }
+    if env.zones != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, env.zones_len)
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_ZONES, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += env.zones_len
+        bv += 1
+    }
+    if env.volumes != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, env.volumes_len)
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_VOLUMES, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += env.volumes_len
+        bv += 1
+    }
+    if env.suns != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, env.suns_len)
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_SUNS, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += env.suns_len
+        bv += 1
+    }
     let bin_bytes = glb_align4(cursor)
     pos = glb_lit(mut out, pos, T_AFTER_BV, write)
     pos = glb_dec(mut out, pos, write, bin_bytes)
@@ -524,8 +668,8 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
     GlbSizes { json: pos, bin: bin_bytes }
 }
 
-fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
-    keys_tag: [u32], keys_image: [u32], lengths: [u64], image_count: u32,
+fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
+    info: GlbGeometry, keys_tag: [u32], keys_image: [u32], lengths: [u64], image_count: u32,
     mut out: [u8], bin_base: u64, bin_bytes: u64) -> bool fails { CatalogError } {
     let tags_base = word(tags, 0)? - 36
     let cursor = bin_base
@@ -584,6 +728,27 @@ fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
         cursor += lengths[img]
         img += 1
     }
+    let env = glb_env_info(environment)?
+    if env.planes != 0 {
+        cursor = glb_align4(cursor)
+        if !glb_copy(environment, env.data, mut out, cursor, env.planes_len, true) { return false }
+        cursor += env.planes_len
+    }
+    if env.zones != 0 {
+        cursor = glb_align4(cursor)
+        if !glb_copy(environment, env.zones_at, mut out, cursor, env.zones_len, true) { return false }
+        cursor += env.zones_len
+    }
+    if env.volumes != 0 {
+        cursor = glb_align4(cursor)
+        if !glb_copy(environment, env.volumes_at, mut out, cursor, env.volumes_len, true) { return false }
+        cursor += env.volumes_len
+    }
+    if env.suns != 0 {
+        cursor = glb_align4(cursor)
+        if !glb_copy(environment, env.suns_at, mut out, cursor, env.suns_len, true) { return false }
+        cursor += env.suns_len
+    }
     if bin_base + bin_bytes > out.len() || glb_align4(cursor - bin_base) != bin_bytes { return false }
     let end = bin_base + bin_bytes
     let z = cursor
@@ -594,8 +759,7 @@ fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
     true
 }
 
-@export("chupa_blood_halo_bsp_glb")
-pub fn ffi_bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u64 {
+fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8], mut out: [u8]) -> u64 {
     let info = try { glb_geometry_info(geometry)? }
         catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
     let keys_tag: [u32; 256] = [0; 256]
@@ -626,7 +790,7 @@ pub fn ffi_bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u
         p += 1
     }
     let empty: [u8; 0] = []
-    let sizes = glb_json(tags, pixels, geometry, info, keys_tag, keys_image, lengths, count,
+    let sizes = glb_json(tags, pixels, geometry, environment, info, keys_tag, keys_image, lengths, count,
         mut empty, false) ?? return 0
     let json_pad = glb_align4(sizes.json)
     let total = 20 + json_pad + 8 + sizes.bin
@@ -636,7 +800,7 @@ pub fn ffi_bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u
     if !glb_u32(mut out, 4, true, 2) || !glb_u32(mut out, 8, true, total.to_u32()) ||
         !glb_u32(mut out, 12, true, json_pad.to_u32()) ||
         !glb_u32(mut out, 16, true, 0x4e4f534a) { return 0 }
-    let written = glb_json(tags, pixels, geometry, info, keys_tag, keys_image, lengths, count,
+    let written = glb_json(tags, pixels, geometry, environment, info, keys_tag, keys_image, lengths, count,
         mut out[20..20 + sizes.json], true) ?? return 0
     if written.json != sizes.json || written.bin != sizes.bin { return 0 }
     let pad_at = 20 + sizes.json
@@ -649,9 +813,21 @@ pub fn ffi_bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u
     let bin_header = 20 + json_pad
     if !glb_u32(mut out, bin_header, true, sizes.bin.to_u32()) ||
         !glb_u32(mut out, bin_header + 4, true, 0x004e4942) { return 0 }
-    let ok = try { glb_write_binary(tags, pixels, geometry, info, keys_tag, keys_image,
+    let ok = try { glb_write_binary(tags, pixels, geometry, environment, info, keys_tag, keys_image,
         lengths, count, mut out, bin_header + 8, sizes.bin)? }
         catch { CatalogError.Malformed { .. } => false }
     if !ok { return 0 }
     total
+}
+
+@export("chupa_blood_halo_bsp_glb")
+pub fn ffi_bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+    glb_emit(tags, pixels, geometry, empty, mut out)
+}
+
+@export("chupa_blood_halo_world_glb")
+pub fn ffi_world_glb(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
+    mut out: [u8]) -> u64 {
+    glb_emit(tags, pixels, geometry, environment, mut out)
 }

@@ -29,10 +29,13 @@ references and engine-space vertex/index streams into the packed `CGEO` blob.
 `v5/glb.blood` and `v5/blood_glb.c` assemble the Blood-native GLB, embedding
 RGBA8 KTX2 base maps and lightmaps while resolving environment/model shader
 map scales; the authored BC1 KTX2 sidecar remains available separately.
-`v5/world_geometry.blood` bakes static scenario model placements into the
-combined world geometry, `v5/collision_hulls.blood` exports `coll` CBSP hulls,
-and `v5/manifest.blood` writes SHA-256 world catalogs consumed by the existing
-world loaders.
+`v5/world_geometry.blood` bakes static scenario model placements and the
+active static sky model into the combined world geometry,
+`v5/collision_hulls.blood` exports `coll` CBSP hulls,
+`v5/world_environment.blood` emits BSP planes/zones/volumes/suns, and
+`v5/world_spawns.blood` emits filtered scenario starting locations;
+`v5/manifest.blood` writes SHA-256 world catalogs binding geometry, collision
+and spawns for the existing world loaders.
 
 For new format-independent loaders, use [`engine/assets/`](../../../engine/assets/README.md).
 It provides checked sources and a synchronous cache, not a replacement for
