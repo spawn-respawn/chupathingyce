@@ -9,6 +9,7 @@
 #ifdef CHUPA_BLOOD_IMPORT
 struct map_layout { uint32_t length, offset, size, kind, checksum; };
 extern struct map_layout chupa_blood_halo_layout(const unsigned char *, size_t);
+extern bool chupa_blood_halo_index(const struct bank_index *, size_t, unsigned char *, size_t);
 #endif
 
 struct source {
@@ -188,13 +189,22 @@ static bool convert(struct source *src, const char *root)
         content_sha256_end(&out.hash,src->index.sha[bank]);
         printf("%s: %s %u bytes\n",src->index.name,bank_names[bank],src->index.size[bank]);
     }
-    snprintf(path,sizeof(path),"%s/%s/index",root,src->index.name);
-    FILE *index = fopen(path,"wb");
-    if (!index) return false;
     unsigned char encoded[BANK_INDEX_BYTES];
+#ifdef CHUPA_BLOOD_IMPORT
+    if (!chupa_blood_halo_index(&src->index,1,encoded,sizeof(encoded))) return false;
+#else
     bank_index_encode(encoded,&src->index);
+#endif
+    /* The index is the publication marker. Never expose a short write. */
+    char temporary[sizeof(path)];
+    snprintf(temporary,sizeof(temporary),"%s/%s/index.tmp",root,src->index.name);
+    snprintf(path,sizeof(path),"%s/%s/index",root,src->index.name);
+    FILE *index = fopen(temporary,"wb");
+    if (!index) return false;
     bool ok = fwrite(encoded,sizeof(encoded),1,index) == 1;
-    return fclose(index) == 0 && ok;
+    if (fclose(index) == 0 && ok && rename(temporary,path) == 0) return true;
+    remove(temporary);
+    return false;
 }
 
 int main(int argc, char **argv)

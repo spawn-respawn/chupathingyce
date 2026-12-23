@@ -16,6 +16,14 @@ struct bank_index {
     unsigned char sha[BANK_COUNT][CONTENT_SHA256_SIZE];
 };
 
+#if defined(CHUPA_BLOOD_IMPORT) || defined(CHUPA_BLOOD_BANKS)
+#include <assert.h>
+#include <stddef.h>
+static_assert(sizeof(struct bank_index) == 216 && offsetof(struct bank_index,type) == 64 &&
+               offsetof(struct bank_index,size) == 72 && offsetof(struct bank_index,sha) == 88,
+               "chupa.halo_banks.Index ABI");
+#endif
+
 /* CHB1 is a fixed little-endian record, never a dump of struct bank_index. */
 enum { BANK_SIZES = 76, BANK_HASHES = BANK_SIZES + 4*BANK_COUNT,
        BANK_INDEX_BYTES = BANK_HASHES + CONTENT_SHA256_SIZE*BANK_COUNT };

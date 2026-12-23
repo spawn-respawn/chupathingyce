@@ -38,6 +38,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         description="ENGINE AR $out",
     )
 
+    banks = Path("games/halo/assets/media/v5")
     blood_archives = []
     if with_blood:
         blood_input = package_archive(n, name="chupa.input", package=Path("engine/input"),
@@ -55,6 +56,13 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         n.build(outputs=combined, rule="blood_engine", inputs=sources,
                 implicit=[Path("tools/blood_build.py")])
         blood_archives = [combined]
+        # Only the converted shell needs CHB1. Replace, never supplement, its
+        # engine archive so each executable still contains one Blood runtime.
+        if (banks / "package.blood").is_file():
+            n.build(outputs=output / "libchupa_shell_blood.a", rule="blood_engine",
+                    inputs=[*sources, *sorted(p for folder in (banks, Path("games/halo_chupa"))
+                                             for p in folder.glob("*.blood") if p.is_file())],
+                    implicit=[Path("tools/blood_build.py")])
 
     objects = []
     for source in engine_sources():
@@ -83,7 +91,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                 importer = package_archive(n, name="chupa.halo_import", package=Path("tools/halo_import"),
                                            output=build_dir / "libchupa_import.a", target="arm64-apple-macos15.0",
                                            rt_prefix="chupa_import",
-                                           dependencies=(ENGINE_ROOT / "serialization", ENGINE_ROOT / "assets"))
+                                           dependencies=(ENGINE_ROOT / "serialization", ENGINE_ROOT / "assets", banks))
                 inputs = [*inputs, importer]
             n.build(outputs=build_dir / "chupa-import", rule="chupa_import_cc", inputs=inputs,
                     variables={"import_flags": "-DCHUPA_BLOOD_IMPORT -mmacosx-version-min=15.0" if with_blood else ""})

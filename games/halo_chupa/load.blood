@@ -1,0 +1,28 @@
+namespace chupa.halo_shell
+
+// Synchronous host capability. The token names one stack-owned staging area;
+// it must never be retained or used outside this invocation.
+extern service BankFiles {
+    fn stage(token: u64, slot: u32, start: u32, size: u32, mut digest: [u8]) -> bool = "chupa_host_stage_bank";
+}
+
+// The host publishes none of the candidate byte views until this succeeds.
+@export("chupa_blood_load_banks")
+pub fn load_banks(records: [chupa.halo_banks.Index], token: u64) -> bool needs { BankFiles } {
+    if records.len() != 1 || chupa.halo_banks.extent(records[0]) == 0 { return false }
+    let start: u32 = 2048
+    let slot: u64 = 0
+    while slot < 4 {
+        let digest: [u8; 32] = [0; 32]
+        let size = records[0].sizes[slot]
+        if !BankFiles.stage(token, slot.to_u32(), start, size, mut digest) { return false }
+        let i: u64 = 0
+        while i < 32 {
+            if digest[i] != records[0].hashes[slot * 32 + i] { return false }
+            i += 1
+        }
+        start += size
+        slot += 1
+    }
+    true
+}

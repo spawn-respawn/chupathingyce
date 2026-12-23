@@ -11,15 +11,29 @@ From the repository root on the supported macOS arm64 host:
 ```sh
 python3 configure.py --engine-only --with-blood
 ninja engine chupa-import build/chupa-import-reference
-blood test chupa.serialization chupa.assets --release
-BLOOD_TEST_CC=clang blood test chupa.serialization chupa.assets --release --guard
+blood test chupa.serialization chupa.assets chupa.halo_banks --release
+BLOOD_TEST_CC=clang blood test chupa.serialization chupa.assets chupa.halo_banks --release --guard
 python3 -m pytest -q -rs tools/test_blood_import.py
 # Optional local conversion; each map creates a new subdirectory.
 mkdir -p build/converted
 build/chupa-import build/converted /path/to/ui.map
 ```
 
-`chupa.halo_import` is a separate tool entry, not an engine dependency. The two exports exchange a validated header layout and one bank at a time. The synchronous sink borrows a disjoint payload slice only for the duration of each write. Synthetic tests use the C reference executable and do not require game content. `blood test chupa.serialization --guard` failed to link `_inline-asm` in unwind support locally; the guarded release command above passed. The fallback build is `python3 configure.py --engine-only && ninja engine chupa-import`.
+`chupa.halo_import` is a separate tool entry, not an engine dependency. Its exports handle header layout, bank emission and final index encoding. The synchronous sink borrows a disjoint payload slice only for the duration of each write. Synthetic tests use the C reference executable and do not require game content. `blood test chupa.serialization --guard` failed to link `_inline-asm` in unwind support locally; the guarded release command above passed. The fallback build is `python3 configure.py --engine-only && ninja engine chupa-import`.
+
+### Converted Halo shell
+
+`games/halo/assets/media/v5/index.blood` is shared between the importer and the converted shell. The importer calls a plain Blood encoder because Blood 0.0.19 rejects calls from Blood to an `@export` root. `games/halo_chupa/load.blood` requests each exact file and digest through a synchronous `BankFiles` service. The shell links `libchupa_shell_blood.a` **instead of** the generic Blood archive, keeping one runtime and excluding all CHB1 code from the generic engine. C owns the temporary allocations, native files, SHA-256 and catalog adapters. A failed load releases every staged allocation.
+
+```sh
+# Build just the combined archive without game dependencies after --engine-only --with-blood:
+ninja build/engine/libchupa_shell_blood.a
+# Full converted shell, with local Halo build dependencies and converted ui/bloodgulch banks:
+python3 configure.py --with-blood
+ninja chupa
+CHUPA_TEST_BANKS=/path/to/converted python3 -m pytest -q tools/test_chupa_shell.py \
+  -k 'test_banks or test_invalid or test_corruption or test_every_bank'
+```
 
 ## Accounting for the original archive
 

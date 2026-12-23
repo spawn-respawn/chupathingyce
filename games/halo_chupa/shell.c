@@ -13,6 +13,11 @@
 
 int halo_shell_main(void);
 
+#ifdef CHUPA_BLOOD_BANKS
+extern uint32_t chupa_blood_bank_decode(const unsigned char *, size_t, const char *, size_t,
+                                        struct bank_index *, size_t);
+#endif
+
 /* Process-owned simulation storage. Level changes reset the clock in place;
  * no checkpoint, tag bank or renderer owns the live bytes. */
 static unsigned char simulation_storage[4096];
@@ -22,7 +27,7 @@ static int ui_ready;
 static struct chupa_level initial_ui;
 static struct bitmap_catalog bitmaps;
 static struct sample_catalog samples;
-static struct {
+static struct resident_bank {
     unsigned char *data;
     uint32_t start;
     struct chupa_asset_source source;
@@ -43,10 +48,56 @@ static int load(const char *name, const char *resource, void *data, uint32_t siz
     return fclose(file) == 0 && ok;
 }
 
+struct bank_staging {
+    const char *name;
+    struct resident_bank slots[BANK_COUNT];
+};
+
+#ifdef CHUPA_BLOOD_BANKS
+extern bool chupa_blood_load_banks(const struct bank_index *, size_t, uint64_t);
+#else
+static
+#endif
+bool chupa_host_stage_bank(uint64_t token, uint32_t slot, uint32_t start, uint32_t size,
+                           unsigned char *digest, size_t digest_bytes)
+{
+    struct bank_staging *stage = (struct bank_staging *)(uintptr_t)token;
+    if (slot >= BANK_COUNT || digest_bytes != CONTENT_SHA256_SIZE) return false;
+    struct resident_bank *bank = &stage->slots[slot];
+    if (bank->data) return false;
+    bank->data = malloc(size ? size : 1);
+    if (!bank->data || !load(stage->name,bank_names[slot],bank->data,size)) return false;
+    content_sha256(bank->data,size,digest);
+    bank->source = chupa_asset_memory(bank->data,size);
+    bank->start = start;
+    return true;
+}
+
+static bool stage_banks(const struct bank_index *index, struct bank_staging *stage)
+{
+    uint64_t token = (uint64_t)(uintptr_t)stage;
+#ifdef CHUPA_BLOOD_BANKS
+    return chupa_blood_load_banks(index,1,token);
+#else
+    uint32_t offset = BANK_BASE;
+    for (unsigned i=0; i<BANK_COUNT; i++) {
+        unsigned char hash[CONTENT_SHA256_SIZE];
+        if (!chupa_host_stage_bank(token,i,offset,index->size[i],hash,sizeof(hash)) ||
+            memcmp(hash,index->sha[i],sizeof(hash))) return false;
+        offset += index->size[i];
+    }
+    return true;
+#endif
+}
+
 static int describe(const char *name, struct chupa_level *level, struct bank_index *index)
 {
     unsigned char encoded[BANK_INDEX_BYTES];
     if (!name || !bank_name_valid(name) || !load(name,"index",encoded,sizeof(encoded))) return 0;
+#ifdef CHUPA_BLOOD_BANKS
+    uint32_t offset = chupa_blood_bank_decode(encoded,sizeof(encoded),name,strlen(name),index,1);
+    if (!offset) return 0;
+#else
     if (!bank_index_decode(index,encoded) || !bank_name_valid(index->name) || strcmp(name,index->name) ||
         index->type > 2 || index->size[TAGS] < 36 || index->size[TAGS] > TAG_LIMIT) return 0;
     uint32_t offset = BANK_BASE;
@@ -54,6 +105,7 @@ static int describe(const char *name, struct chupa_level *level, struct bank_ind
         if (index->size[i] > BANK_LIMIT-offset) return 0;
         offset += index->size[i];
     }
+#endif
     if (level) {
         memcpy(level->build,index->build,32);
         level->type = index->type;
@@ -95,18 +147,12 @@ int chupa_level_open(const char *name, struct chupa_level *level)
      * Only discard that unclaimed preload, never an active map. */
     if (ui_ready) chupa_level_close();
     if (banks[TAGS].data || !describe(name,level,&index)) return 0;
-    uint32_t offset = BANK_BASE;
-    for (unsigned i=0; i<BANK_COUNT; i++) {
-        uint32_t size = index.size[i];
-        banks[i].start = offset;
-        banks[i].data = malloc(size ? size : 1);
-        unsigned char hash[CONTENT_SHA256_SIZE];
-        if (!banks[i].data || !load(name,bank_names[i],banks[i].data,size)) goto invalid;
-        content_sha256(banks[i].data,size,hash);
-        if (memcmp(hash,index.sha[i],sizeof(hash))) goto invalid;
-        banks[i].source = chupa_asset_memory(banks[i].data,size);
-        offset += size;
+    struct bank_staging stage = {.name = name};
+    if (!stage_banks(&index,&stage)) {
+        for (unsigned i=0; i<BANK_COUNT; i++) free(stage.slots[i].data);
+        goto invalid;
     }
+    memcpy(banks,stage.slots,sizeof(banks));
     if (!bitmap_catalog_open(&bitmaps,banks[TAGS].data,index.size[TAGS],banks[PIXELS].source)) {
         fprintf(stderr,"Chupa: invalid bitmap catalog for %s\n",name);
         goto invalid;

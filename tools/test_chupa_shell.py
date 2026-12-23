@@ -148,6 +148,23 @@ class ConvertedShell(unittest.TestCase):
         definition = struct.unpack_from('<I', tags, sound+20)[0] - base
         self.check_invalid_catalog('sample', definition+152)  # impossible pitch range count
 
+    def test_every_bank_digest_is_checked(self):
+        path = self.root/'ui/index'
+        data = path.read_bytes()
+        try:
+            for slot, bank in enumerate(BANKS):
+                with self.subTest(bank=bank):
+                    damaged = bytearray(data)
+                    damaged[92 + 32*slot + 31] ^= 1
+                    path.write_bytes(damaged)
+                    result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
+                                            timeout=15, check=False, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn('damaged resources for ui', result.stderr)
+                    self.assertNotIn('loaded ui from verified resource banks', result.stderr)
+        finally:
+            path.write_bytes(data)
+
     def test_corruption_is_rejected_before_video(self):
         path = self.root/'ui/tags'
         data = path.read_bytes()
