@@ -428,6 +428,12 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                 flags += " -DCHUPA_BLOOD_BANKS"
             if blood_enabled and source.name in ("bitmap_catalog.c", "blood_texture.c"):
                 flags += " -DCHUPA_BLOOD_BITMAPS"
+            if blood_enabled and source.name == "bsp_catalog.c":
+                flags += " -DCHUPA_BLOOD_BSP"
+            if blood_enabled and source.name == "model_catalog.c":
+                flags += " -DCHUPA_BLOOD_MODELS"
+            if blood_enabled and source.name == "object_catalog.c":
+                flags += " -DCHUPA_BLOOD_OBJECTS"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={"cflags": flags})
             converted.append(obj)
         dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"

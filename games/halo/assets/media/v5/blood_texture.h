@@ -13,4 +13,11 @@ bool halo_bitmap_ktx2(const unsigned char *tags, size_t tags_bytes,
                       uint32_t tag, uint32_t image,
                       void **out, uint64_t *out_bytes);
 
+/* Same shape rule as the Python --bc1 path: linear 2D DXT1 only. The
+ * authored block chain stays in a BC1 KTX2 instead of expanding to RGBA8. */
+bool halo_bitmap_ktx2_bc1(const unsigned char *tags, size_t tags_bytes,
+                          const unsigned char *pixels, size_t pixels_bytes,
+                          uint32_t tag, uint32_t image,
+                          void **out, uint64_t *out_bytes);
+
 #endif

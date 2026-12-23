@@ -1,0 +1,57 @@
+"""Compile the existing C catalog tests against the Blood catalog adapters."""
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+
+STUB = '''#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+bool chupa_host_stage_bank(uint64_t token, uint32_t slot, uint32_t start,
+                           uint32_t size, unsigned char *digest, size_t bytes)
+{
+    (void)token; (void)slot; (void)start; (void)size; (void)digest; (void)bytes;
+    return false;
+}
+'''
+
+
+@unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
+                     'Blood shell archive targets native macOS arm64')
+@unittest.skipUnless(ARCHIVE.is_file(), 'configure --with-blood and build the shell archive first')
+class BloodHaloCatalogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cc = shutil.which('cc')
+        if not cls.cc:
+            raise unittest.SkipTest('requires a C compiler')
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.root = Path(cls.tmp.name)
+        (cls.root / 'stub.c').write_text(STUB)
+
+    def compile_and_run(self, macro, source, test, extra=()):
+        binary = self.root / (Path(test).stem + '-' + macro)
+        cmd = [self.cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+               f'-D{macro}', '-I.', '-Iengine', str(source), str(test), *extra,
+               str(self.root / 'stub.c'), str(ARCHIVE), '-lm', '-o', str(binary)]
+        subprocess.run(cmd, cwd=ROOT, check=True, timeout=60)
+        subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=30)
+
+    def test_bsp_catalog(self):
+        self.compile_and_run('CHUPA_BLOOD_BSP', 'games/halo_chupa/bsp_catalog.c',
+                             'tools/tests/bsp_catalog_test.c', ['engine/physics/bsp_query.c'])
+
+    def test_model_catalog(self):
+        self.compile_and_run('CHUPA_BLOOD_MODELS', 'games/halo_chupa/model_catalog.c',
+                             'tools/tests/model_catalog_test.c')
+
+    def test_object_catalog(self):
+        self.compile_and_run('CHUPA_BLOOD_OBJECTS', 'games/halo_chupa/object_catalog.c',
+                             'tools/tests/object_catalog_test.c')

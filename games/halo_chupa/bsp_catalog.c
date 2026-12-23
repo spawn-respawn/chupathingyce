@@ -1,6 +1,106 @@
 /* Scenario structures and portable CBSP share eight packed geometry tables.
  * Keep views into the immutable bank; only material IDs require repacking. */
 #include "bsp_catalog.h"
+#ifdef CHUPA_BLOOD_BSP
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct blood_meta {
+    uint32_t tag, bytes, counts[9], reserved;
+};
+extern uint64_t chupa_blood_halo_bsp_catalog(
+    const unsigned char *tags, size_t tags_bytes,
+    const unsigned char *structures, size_t structure_bytes,
+    uint32_t bank_start, unsigned char *out, size_t out_bytes);
+
+static unsigned char *portal_blob;
+static size_t portal_bytes;
+static uint32_t portal_count;
+
+void bsp_catalog_close(void)
+{
+    free(portal_blob);
+    portal_blob = NULL;
+    portal_bytes = 0;
+    portal_count = 0;
+}
+
+int bsp_catalog_open(const unsigned char *data, uint32_t tag_bytes, const unsigned char *structures,
+                     uint32_t structure_bytes, uint32_t bank_start)
+{
+    if (portal_blob || !data || (!structures && structure_bytes)) return 0;
+    uint64_t required = chupa_blood_halo_bsp_catalog(data, tag_bytes, structures,
+                                                      structure_bytes, bank_start, NULL, 0);
+    if (required < 8 || required > SIZE_MAX) return 0;
+    unsigned char *blob = malloc((size_t)required);
+    if (!blob) return 0;
+    if (chupa_blood_halo_bsp_catalog(data, tag_bytes, structures, structure_bytes,
+                                     bank_start, blob, (size_t)required) != required) {
+        free(blob);
+        return 0;
+    }
+    uint32_t count = (uint32_t)blob[0] | (uint32_t)blob[1] << 8 |
+                     (uint32_t)blob[2] << 16 | (uint32_t)blob[3] << 24;
+    if (count > 16 || required < 8 + (uint64_t)count * sizeof(struct blood_meta)) {
+        free(blob);
+        return 0;
+    }
+    uint64_t end = 8 + (uint64_t)count * sizeof(struct blood_meta);
+    for (uint32_t i = 0; i < count; i++) {
+        const unsigned char *m = blob + 8 + (size_t)i * sizeof(struct blood_meta);
+        uint32_t bytes = (uint32_t)m[4] | (uint32_t)m[5] << 8 |
+                         (uint32_t)m[6] << 16 | (uint32_t)m[7] << 24;
+        if (end > required || bytes > required - end) {
+            free(blob);
+            return 0;
+        }
+        end += bytes;
+    }
+    if (end != required) {
+        free(blob);
+        return 0;
+    }
+    portal_blob = blob;
+    portal_bytes = (size_t)required;
+    portal_count = count;
+    return 1;
+}
+
+uint32_t chupa_bsp_count(void)
+{
+    return portal_count;
+}
+
+int chupa_bsp_info(uint32_t section, struct chupa_bsp_info *out)
+{
+    if (!out || section >= portal_count) return 0;
+    const unsigned char *m = portal_blob + 8 + (size_t)section * sizeof(struct blood_meta);
+    const uint32_t *words = (const uint32_t *)m;
+    *out = (struct chupa_bsp_info){words[0], words[1], words[2], words[3], words[4], words[5],
+                                   words[6], words[7], words[8], words[9], words[10]};
+    return 1;
+}
+
+int chupa_bsp_read(uint32_t section, void *out, uint32_t capacity)
+{
+    if (!out || section >= portal_count) return 0;
+    uint64_t payload = 8 + (uint64_t)portal_count * sizeof(struct blood_meta);
+    for (uint32_t i = 0; i <= section; i++) {
+        const unsigned char *m = portal_blob + 8 + (size_t)i * sizeof(struct blood_meta);
+        uint32_t bytes = (uint32_t)m[4] | (uint32_t)m[5] << 8 |
+                         (uint32_t)m[6] << 16 | (uint32_t)m[7] << 24;
+        if (i == section) {
+            if (!bytes || capacity < bytes || payload + bytes > portal_bytes) return 0;
+            memcpy(out, portal_blob + payload, bytes);
+            return 1;
+        }
+        payload += bytes;
+    }
+    return 0;
+}
+#else
 #include "../halo/assets/media/v5/v5_tags.h"
 #include "../../engine/physics/bsp_query.h"
 #include <stdlib.h>
@@ -140,3 +240,4 @@ int chupa_bsp_read(uint32_t section, void *out, uint32_t capacity)
     }
     return 1;
 }
+#endif

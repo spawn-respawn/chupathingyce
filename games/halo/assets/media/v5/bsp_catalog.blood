@@ -1,0 +1,440 @@
+namespace chupa.halo_banks
+
+// Scenario structure BSP catalog. The C side owns only the immutable resident
+// structures bank and this packed catalog blob; all pointer and table checks
+// happen here before any data can be published.
+
+
+struct BspSection {
+    values: [u32; 9],
+    bytes: u32,
+}
+
+struct BspPass {
+    count: u32,
+    payload: u64,
+    total: u64,
+}
+
+fn bsp_stride(table: u32) -> u32 {
+    match table {
+        0 => 12, 1 => 16, 2 => 8, 3 => 8, 4 => 20,
+        5 => 12, 6 => 24, 7 => 16, _ => 0,
+    }
+}
+
+fn bsp_finite(bits: u32) -> bool {
+    (bits & 0x7f800000) != 0x7f800000
+}
+
+fn bsp_branch_valid(branch: u32, nodes: u32, leaves: u32) -> bool {
+    if branch == 0xffffffff { return true }
+    if (branch & 0x80000000) != 0 {
+        (branch & 0x7fffffff) < leaves
+    } else {
+        branch < nodes
+    }
+}
+
+fn bsp_resolve(data: [u8], section_start: u64, section_len: u64,
+    base: u32, address: u32, length: u64) -> u64 fails { CatalogError } {
+    let offset = address.to_u64()
+    if offset < base.to_u64() { fail CatalogError.Malformed { at: offset } }
+    let local = offset - base.to_u64()
+    if !chupa.assets.span_valid(section_len, local, length) {
+        fail CatalogError.Malformed { at: offset }
+    }
+    section_start + local
+}
+
+fn bsp_copy(source: [u8], source_at: u64, mut out: [u8], out_at: u64, length: u64) -> bool {
+    if !chupa.assets.span_valid(source.len(), source_at, length) ||
+        !chupa.assets.span_valid(out.len(), out_at, length) { return false }
+    let i: u64 = 0
+    while i < length {
+        out[out_at + i] = source[source_at + i]
+        i += 1
+    }
+    true
+}
+
+fn bsp_write_u32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn bsp_write_u16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn bsp_tables_valid(data: [u8], start: u64, bytes: u64) -> bool {
+    let counts: [u32; 9] = [0; 9]
+    if bytes < 44 || data.len() - start < bytes {
+        return false
+    }
+    let at: u64 = 0
+    while at < 9 {
+        counts[at] = (chupa.serialization.read_u32_at(data, start + 8 + at * 4, .Little) ?? 0xffffffff)
+        at += 1
+    }
+    let offsets: [u64; 9] = [0; 9]
+    let cursor = 44
+    let t: u64 = 0
+    while t < 9 {
+        offsets[t] = cursor
+        let stride = if t < 8 { bsp_stride(t.to_u32()).to_u64() } else { 2 }
+        if counts[t].to_u64() > (bytes - cursor) / stride { return false }
+        cursor += counts[t].to_u64() * stride
+        t += 1
+    }
+    if cursor != bytes { return false }
+    let i: u64 = 0
+    while i < counts[0].to_u64() {
+        let p = start + offsets[0] + i * 12
+        if (chupa.serialization.read_u32_at(data, p, .Little) ?? 0) >= counts[1] ||
+            !bsp_branch_valid(chupa.serialization.read_u32_at(data, p + 4, .Little) ?? 0xffffffff,
+                              counts[0], counts[2]) ||
+            !bsp_branch_valid(chupa.serialization.read_u32_at(data, p + 8, .Little) ?? 0xffffffff,
+                              counts[0], counts[2]) { return false }
+        i += 1
+    }
+    i = 0
+    while i < counts[2].to_u64() {
+        let p = start + offsets[2] + i * 8
+        let count = (chupa.serialization.read_u16_at(data, p + 2, .Little) ?? 65535).to_u32()
+        let first = chupa.serialization.read_u32_at(data, p + 4, .Little) ?? 0
+        if count > 32767 || (count != 0 &&
+            !chupa.assets.span_valid(counts[3].to_u64(), first.to_u64(), count.to_u64())) {
+            return false
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[3].to_u64() {
+        let p = start + offsets[3] + i * 8
+        let plane = (chupa.serialization.read_u32_at(data, p, .Little) ?? 0) & 0x7fffffff
+        if plane >= counts[1] ||
+            !bsp_branch_valid(chupa.serialization.read_u32_at(data, p + 4, .Little) ?? 0xffffffff,
+                              counts[4], counts[5]) { return false }
+        i += 1
+    }
+    i = 0
+    while i < counts[4].to_u64() {
+        let p = start + offsets[4] + i * 20
+        if !bsp_branch_valid(chupa.serialization.read_u32_at(data, p + 12, .Little) ?? 0xffffffff,
+                             counts[4], counts[5]) ||
+            !bsp_branch_valid(chupa.serialization.read_u32_at(data, p + 16, .Little) ?? 0xffffffff,
+                              counts[4], counts[5]) { return false }
+        i += 1
+    }
+    i = 0
+    while i < counts[5].to_u64() {
+        let p = start + offsets[5] + i * 12
+        let plane = (chupa.serialization.read_u32_at(data, p, .Little) ?? 0) & 0x7fffffff
+        let material = (chupa.serialization.read_u16_at(data, p + 10, .Little) ?? 65535).to_u32()
+        if plane >= counts[1] ||
+            (chupa.serialization.read_u32_at(data, p + 4, .Little) ?? 0) >= counts[6] ||
+            (material != 65535 && (material > 32767 || material >= counts[8])) {
+            return false
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[6].to_u64() {
+        let p = start + offsets[6] + i * 24
+        let side: u32 = 0
+        while side < 2 {
+            let q = p + side.to_u64() * 4
+            let face = chupa.serialization.read_u32_at(data, q + 16, .Little) ?? 0xffffffff
+            if (chupa.serialization.read_u32_at(data, q, .Little) ?? 0) >= counts[7] ||
+                (face != 0xffffffff && (face >= counts[5] ||
+                 (chupa.serialization.read_u32_at(data, q + 8, .Little) ?? 0) >= counts[6])) {
+                return false
+            }
+            side += 1
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[7].to_u64() {
+        let edge = chupa.serialization.read_u32_at(data, start + offsets[7] + i * 16 + 12, .Little) ?? 0xffffffff
+        if edge != 0xffffffff && edge >= counts[6] { return false }
+        i += 1
+    }
+    // Plane normals/distance, 2D tree vectors and vertices must be finite.
+    let tables: [u32; 3] = [1, 4, 7]
+    let words: [u32; 3] = [4, 3, 3]
+    let ti: u64 = 0
+    while ti < 3 {
+        let table = tables[ti]
+        let stride = bsp_stride(table).to_u64()
+        let row: u64 = 0
+        while row < counts[table].to_u64() {
+            let p = start + offsets[table] + row * stride
+            let w: u32 = 0
+            while w < words[ti] {
+                if !bsp_finite(chupa.serialization.read_u32_at(data, p + w.to_u64() * 4, .Little) ?? 0x7f800000) {
+                    return false
+                }
+                w += 1
+            }
+            row += 1
+        }
+        ti += 1
+    }
+    true
+}
+
+fn decode_bsp_section(data: [u8], section_start: u64, section_len: u64, base: u32,
+    mut out: [u8], write: bool, out_at: u64) -> BspSection fails { CatalogError } {
+    if section_len < 24 || !class_at(data, section_start + 20, 112, 115, 98, 115) {
+        fail CatalogError.Malformed { at: section_start + 20 }
+    }
+    let root = bsp_resolve(data, section_start, section_len, base,
+                           word(data, section_start)?, 648)?
+    let counts: [u32; 9] = [0; 9]
+    let count = word(data, root + 176)?
+    if count == 0 {
+        return BspSection { values: counts, bytes: 0 }
+    }
+    if count != 1 { fail CatalogError.Malformed { at: root + 176 } }
+    let blocks = bsp_resolve(data, section_start, section_len, base,
+                             word(data, root + 180)?, 96)?
+    let table_at: [u64; 8] = [0; 8]
+    let total: u64 = 44
+    let table: u32 = 0
+    while table < 8 {
+        let block = blocks + table.to_u64() * 12
+        let rows = word(data, block)?
+        if rows != 0 {
+            let stride = bsp_stride(table)
+            if stride == 0 || total > section_len ||
+                rows.to_u64() > (section_len - total) / stride.to_u64() {
+                fail CatalogError.Malformed { at: block }
+            }
+            let bytes = rows.to_u64() * stride.to_u64()
+            let source = bsp_resolve(data, section_start, section_len, base,
+                                     word(data, block + 4)?, bytes)?
+            counts[table] = rows
+            table_at[table] = source
+            total += bytes
+        }
+        table += 1
+    }
+    let materials = word(data, root + 164)?
+    let material_at: u64 = 0
+    if materials != 0 {
+        if total > section_len || materials.to_u64() > (section_len - total) / 20 {
+            fail CatalogError.Malformed { at: root + 164 }
+        }
+        material_at = bsp_resolve(data, section_start, section_len, base,
+                                  word(data, root + 168)?,
+                                  materials.to_u64() * 20)?
+        counts[8] = materials
+        total += materials.to_u64() * 2
+    }
+    if total > 0xffffffff { fail CatalogError.Malformed { at: root } }
+    if write {
+        out[out_at] = 67; out[out_at + 1] = 66; out[out_at + 2] = 83; out[out_at + 3] = 80
+        if !bsp_write_u32(mut out, out_at + 4, 1) { fail CatalogError.Malformed { at: out_at + 4 } }
+        let c: u64 = 0
+        while c < 9 {
+            if !bsp_write_u32(mut out, out_at + 8 + c * 4, counts[c]) {
+                fail CatalogError.Malformed { at: out_at + 8 + c * 4 }
+            }
+            c += 1
+        }
+        let cursor = out_at + 44
+        let t: u32 = 0
+        while t < 8 {
+            let bytes = counts[t].to_u64() * bsp_stride(t).to_u64()
+            if bytes != 0 && !bsp_copy(data, table_at[t], mut out, cursor, bytes) {
+                fail CatalogError.Malformed { at: cursor }
+            }
+            cursor += bytes
+            t += 1
+        }
+        let m: u32 = 0
+        while m < materials {
+            let item = material_at + m.to_u64() * 20
+            if !bsp_copy(data, item + 18, mut out, cursor + m.to_u64() * 2, 2) {
+                fail CatalogError.Malformed { at: cursor }
+            }
+            m += 1
+        }
+        if !bsp_tables_valid(out, out_at, total) {
+            fail CatalogError.Malformed { at: out_at }
+        }
+    }
+    BspSection { values: counts, bytes: total.to_u32() }
+}
+
+fn bsp_pass(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8], write: bool, payload_base: u64) -> BspPass fails { CatalogError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 ||
+        !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count > 65535 || tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    if bank_start < 2048 ||
+        !chupa.assets.span_valid(0x11600000, bank_start.to_u64(), structures.len()) {
+        fail CatalogError.Malformed { at: bank_start.to_u64() }
+    }
+    let base = first.to_u64() - 36
+    let cursor: u64 = 0
+    let count: u32 = 0
+    let payload: u64 = 0
+    let tag: u32 = 0
+    while tag < tag_count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 114, 110, 99, 115) {
+            let scenario = bsp_resolve(tags, 0, tags.len(), base.to_u32(),
+                                       word(tags, entry + 20)?, 1456)?
+            let refs_count = word(tags, scenario + 1444)?
+            if refs_count != 0 {
+                if refs_count > 16 - count {
+                    fail CatalogError.Malformed { at: scenario + 1444 }
+                }
+                let refs = bsp_resolve(tags, 0, tags.len(), base.to_u32(),
+                                       word(tags, scenario + 1448)?, refs_count.to_u64() * 32)?
+                let i: u32 = 0
+                while i < refs_count {
+                    let ref = refs + i.to_u64() * 32
+                    let size = word(tags, ref + 4)?
+                    let slot = word16(tags, ref + 28)?.to_u32()
+                    if size == 0 ||
+                        word(tags, ref)? != bank_start + cursor.to_u32() ||
+                        !chupa.assets.span_valid(structures.len(), cursor, size.to_u64()) ||
+                        slot >= tag_count ||
+                        !class_at(tags, 36 + slot.to_u64() * 32, 112, 115, 98, 115) {
+                        fail CatalogError.Malformed { at: ref }
+                    }
+                    let section = decode_bsp_section(structures, cursor, size.to_u64(),
+                        word(tags, ref + 8)?, mut out, write, payload_base + payload)?
+                    if write {
+                        let meta = 8 + count.to_u64() * 48
+                        if !bsp_write_u32(mut out, meta, slot) ||
+                            !bsp_write_u32(mut out, meta + 4, section.bytes) {
+                            fail CatalogError.Malformed { at: meta }
+                        }
+                        let c: u64 = 0
+                        while c < 9 {
+                            if !bsp_write_u32(mut out, meta + 8 + c * 4, section.values[c]) {
+                                fail CatalogError.Malformed { at: meta + 8 + c * 4 }
+                            }
+                            c += 1
+                        }
+                        if !bsp_write_u32(mut out, meta + 44, 0) {
+                            fail CatalogError.Malformed { at: meta + 44 }
+                        }
+                    }
+                    count += 1
+                    payload += section.bytes.to_u64()
+                    cursor += size.to_u64()
+                    i += 1
+                }
+            }
+        }
+        tag += 1
+    }
+    if cursor != structures.len() { fail CatalogError.Malformed { at: cursor } }
+    let meta_bytes = count.to_u64() * 48
+    BspPass { count: count, payload: payload, total: 8 + meta_bytes + payload }
+}
+
+@export("chupa_blood_halo_bsp_catalog")
+pub fn ffi_bsp_catalog(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
+    let probe = try { bsp_pass(tags, structures, bank_start, mut out, false, 0)? }
+        catch { CatalogError.Malformed { .. } => return 0 }
+    if out.len() < probe.total { return probe.total }
+    let payload_base = 8 + probe.count.to_u64() * 48
+    let built = try { bsp_pass(tags, structures, bank_start, mut out, true, payload_base)? }
+        catch { CatalogError.Malformed { .. } => return 0 }
+    if built.count != probe.count || built.total != probe.total { return 0 }
+    if !bsp_write_u32(mut out, 0, built.count) || !bsp_write_u32(mut out, 4, 0) { return 0 }
+    built.total
+}
+
+test "scenario structure catalog emits portable collision sections" {
+    let magic: u32 = 0x81500000
+    let base: u32 = 0x803a6000
+    let scenario: u64 = 36 + 2 * 32
+    let refs: u64 = scenario + 1456
+    let start: u32 = 2048 + 1024
+    let root: u32 = 24
+    let blocks: u32 = root + 648
+    let material: u32 = blocks + 96
+    let node: u32 = material + 20
+    let plane: u32 = node + 12
+    let section_size: u32 = plane + 16
+    let tags: [u8; 1620] = [0; 1620]
+    let bank: [u8; 1632] = [0; 1632]
+    put_u32(mut tags, 0, base + 36)
+    put_u32(mut tags, 12, 2)
+    tags[32] = 115; tags[33] = 103; tags[34] = 97; tags[35] = 116
+    tags[36] = 114; tags[37] = 110; tags[38] = 99; tags[39] = 115
+    put_u32(mut tags, 36 + 20, base + scenario.to_u32())
+    tags[68] = 112; tags[69] = 115; tags[70] = 98; tags[71] = 115
+    put_u32(mut tags, scenario + 1444, 2)
+    put_u32(mut tags, scenario + 1448, base + refs.to_u32())
+    let i: u32 = 0
+    while i < 2 {
+        let ref = refs + i.to_u64() * 32
+        let section = i.to_u64() * section_size.to_u64()
+        let address = magic + i * 2048
+        put_u32(mut tags, ref, start + i * section_size)
+        put_u32(mut tags, ref + 4, section_size)
+        put_u32(mut tags, ref + 8, address)
+        put_u32(mut tags, ref + 28, 1)
+        put_u32(mut bank, section, address + root)
+        bank[section + 20] = 112; bank[section + 21] = 115
+        bank[section + 22] = 98; bank[section + 23] = 115
+        if i == 1 {
+            put_u32(mut bank, section + root.to_u64() + 164, 1)
+            put_u32(mut bank, section + root.to_u64() + 168, address + material)
+            put_u32(mut bank, section + root.to_u64() + 176, 1)
+            put_u32(mut bank, section + root.to_u64() + 180, address + blocks)
+            put_u32(mut bank, section + blocks.to_u64(), 1)
+            put_u32(mut bank, section + blocks.to_u64() + 4, address + node)
+            put_u32(mut bank, section + blocks.to_u64() + 12, 1)
+            put_u32(mut bank, section + blocks.to_u64() + 16, address + plane)
+            bank[section + material.to_u64() + 18] = 7
+            let z: u64 = 0
+            while z < 8 {
+                bank[section + node.to_u64() + 4 + z] = 255
+                z += 1
+            }
+            put_u32(mut bank, section + plane.to_u64() + 8, 0x3f800000)
+        }
+        i += 1
+    }
+    let query: [u8; 0] = []
+    let required = ffi_bsp_catalog(tags, bank, start, mut query)
+    assert required == 178
+    let output: [u8; 178] = [0; 178]
+    assert ffi_bsp_catalog(tags, bank, start, mut output) == 178
+    assert chupa.serialization.read_u32_at(output, 0, .Little)? == 2
+    assert chupa.serialization.read_u32_at(output, 8, .Little)? == 1
+    assert chupa.serialization.read_u32_at(output, 8 + 48, .Little)? == 1
+    assert chupa.serialization.read_u32_at(output, 8 + 48 + 4, .Little)? == 74
+    assert bsp_tables_valid(output, 8 + 96, 74)
+    assert !bsp_tables_valid(output, 8 + 96, 73)
+    put_u32(mut bank, section_size.to_u64() + blocks.to_u64() + 4, 0)
+    assert ffi_bsp_catalog(tags, bank, start, mut query) == 0
+}
+
+test "BSP catalog rejects broken references without publishing" {
+    let tags: [u8; 36] = [0; 36]
+    let bank: [u8; 0] = []
+    put_u32(mut tags, 0, 0x803a6000 + 36)
+    put_u32(mut tags, 12, 0)
+    tags[32] = 115; tags[33] = 103; tags[34] = 97; tags[35] = 116
+    let query: [u8; 0] = []
+    assert ffi_bsp_catalog(tags, bank, 2048, mut query) == 8
+    put_u32(mut tags, 0, 35)
+    assert ffi_bsp_catalog(tags, bank, 2048, mut query) == 0
+}

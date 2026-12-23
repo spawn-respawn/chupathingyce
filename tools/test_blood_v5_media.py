@@ -1,4 +1,5 @@
 """Differential v5 catalog and texture conversion checks against C and Python."""
+import contextlib
 import os
 import platform
 import shutil
@@ -99,7 +100,7 @@ def catalog_fixture(images):
     return bytes(tags), bytes(pixels), records
 
 
-def reference_ktx2(item):
+def reference_ktx2(item, bc1=False):
     rec = bytearray(48)
     rec[:4] = b'mtib'
     struct.pack_into('<6H', rec, 4, item['width'], item['height'], item['depth'],
@@ -111,13 +112,13 @@ def reference_ktx2(item):
         from tools import halo_visuals
     except ModuleNotFoundError:
         import halo_visuals
-    return halo_visuals.Visuals(SimpleNamespace(data=bytes(rec) + item['payload'])).ktx2(0)
+    return halo_visuals.Visuals(SimpleNamespace(data=bytes(rec) + item['payload'])).ktx2(0, bc1=bc1)
 
 
 def python_reference_available():
     try:
-        import PIL
         import numpy
+        import PIL
         import reclaimer
 
         from tools import halo_visuals
@@ -260,6 +261,54 @@ class BloodV5MediaTest(unittest.TestCase):
             with self.subTest(fmt=item['format'], kind=item['type'], flags=item['flags']):
                 self.check_ktx2_item(item)
 
+    def check_bc1_item(self, item, expected=None):
+        tags, pixels, _ = catalog_fixture([item])
+        tags_path, pixels_path = self.write_fixture(tags, pixels)
+        out = Path(self.tmp.name) / 'out-bc1.ktx2'
+        out.unlink(missing_ok=True)
+        result = self.run_probe('bc1', tags_path, pixels_path, TAG, 0, out)
+        if expected is None and self.python_ref:
+            try:
+                expected = reference_ktx2(item, bc1=True)
+            except Exception:
+                expected = None
+        if expected is not None:
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(out.read_bytes(), expected)
+        elif expected is None and self.python_ref:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(out.exists())
+        else:
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_authored_bc1_blocks_preserved(self):
+        valid = [
+            image(4, 4, fmt=14, levels=1, seed=91),
+            image(8, 4, fmt=14, levels=3, stored_levels=2, seed=92),
+            image(3, 3, fmt=14, levels=1, seed=93),
+        ]
+        for item in valid:
+            with self.subTest(case='valid', width=item['width'], height=item['height']):
+                self.check_bc1_item(item)
+        invalid = [
+            image(4, 4, fmt=15, data=b'\0' * 16),
+            image(4, 4, fmt=14, kind=2, levels=1, data=b'\0' * 48),
+            image(4, 4, fmt=14, flags=8, levels=1, data=b'\0' * 8),
+            image(8, 8, fmt=14, levels=3, data=b'\0' * 8),
+        ]
+        for index, item in enumerate(invalid):
+            with self.subTest(case='invalid', index=index):
+                self.check_bc1_item(item)
+        if self.python_ref:
+            bc = reference_ktx2(valid[1], bc1=True)
+            self.assertEqual(struct.unpack_from('<I', bc, 12)[0], 133)
+            tags, pixels, _ = catalog_fixture([valid[1]])
+            tags_path, pixels_path = self.write_fixture(tags, pixels)
+            out = Path(self.tmp.name) / 'checked-bc1.ktx2'
+            subprocess.run([str(self.probe), 'bc1', str(tags_path), str(pixels_path), str(TAG),
+                            '0', str(out)], cwd=ROOT, check=True, timeout=20)
+            self.assertEqual(out.read_bytes(), bc)
+
     def test_texture_malformed_rejected(self):
         invalid = [
             image(4, 4, fmt=12, data=b'\0' * 64),
@@ -300,6 +349,7 @@ class BloodV5MediaTest(unittest.TestCase):
                        cwd=ROOT, check=True, capture_output=True, timeout=60)
         chosen = {'ui': [(4, 0), (5, 0), (8, 0)],
                   'bloodgulch': [(4, 0), (6, 0), (8, 0)]}
+        bc1_choices = {'ui': [], 'bloodgulch': []}
         reference_cache = {}
         if self.python_ref:
             from tools import halo_maps, halo_visuals
@@ -319,7 +369,11 @@ class BloodV5MediaTest(unittest.TestCase):
                             '<6H', cache.data, rec + 4)
                         if (fmt, bitmap_kind) not in seen_formats and w * h <= 512 * 512:
                             seen_formats[(fmt, bitmap_kind)] = (tag, image_index, payload_bytes)
-                        if len(seen_formats) >= 10:
+                        if fmt == 14 and bitmap_kind == 0 and not (flags & 8) and not bc1_choices[name]:
+                            with contextlib.suppress(ValueError, struct.error, IndexError):
+                                bc1_choices[name].append(
+                                    (tag, image_index, halo_visuals.Visuals(cache).ktx2(rec, bc1=True)))
+                        if len(seen_formats) >= 10 and bc1_choices[name]:
                             break
                     if len(seen_formats) >= 10:
                         break
@@ -340,3 +394,10 @@ class BloodV5MediaTest(unittest.TestCase):
                     _, _, p = cache.tags[tag]
                     rec = list(cache.array(p + 96, 48))[image_index]
                     self.assertEqual(out.read_bytes(), visuals.ktx2(rec))
+            for tag, image_index, expected in bc1_choices[name]:
+                out = Path(self.tmp.name) / f'{name}-{tag}-{image_index}-bc1.ktx2'
+                result = self.run_probe('bc1', level / 'tags', level / 'pixels',
+                                        tag, image_index, out)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if name in reference_cache:
+                    self.assertEqual(out.read_bytes(), expected)

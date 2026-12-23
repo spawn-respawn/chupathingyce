@@ -132,6 +132,29 @@ static int ktx2(const char *tags_path, const char *pixels_path,
     return status;
 }
 
+static int bc1(const char *tags_path, const char *pixels_path,
+               uint32_t tag, uint32_t image, const char *output_path)
+{
+    size_t tags_bytes = 0, pixels_bytes = 0;
+    unsigned char *tags = read_all(tags_path, &tags_bytes);
+    unsigned char *pixels = read_all(pixels_path, &pixels_bytes);
+    if (!tags || !pixels) { free(tags); free(pixels); return 2; }
+    void *ktx = NULL;
+    uint64_t ktx_bytes = 0;
+    int status = 1;
+    if (halo_bitmap_ktx2_bc1(tags, tags_bytes, pixels, pixels_bytes, tag, image,
+                             &ktx, &ktx_bytes)) {
+        FILE *file = fopen(output_path, "wb");
+        if (file && fwrite(ktx, 1, (size_t)ktx_bytes, file) == (size_t)ktx_bytes &&
+            fclose(file) == 0)
+            status = 0;
+    }
+    free(ktx);
+    free(tags);
+    free(pixels);
+    return status;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 4 && strcmp(argv[1], "catalog") == 0)
@@ -139,6 +162,10 @@ int main(int argc, char **argv)
     if (argc == 7 && strcmp(argv[1], "ktx2") == 0)
         return ktx2(argv[2], argv[3], (uint32_t)strtoul(argv[4], NULL, 0),
                     (uint32_t)strtoul(argv[5], NULL, 0), argv[6]);
-    fprintf(stderr, "usage: catalog TAGS PIXELS | ktx2 TAGS PIXELS TAG IMAGE OUT\n");
+    if (argc == 7 && strcmp(argv[1], "bc1") == 0)
+        return bc1(argv[2], argv[3], (uint32_t)strtoul(argv[4], NULL, 0),
+                   (uint32_t)strtoul(argv[5], NULL, 0), argv[6]);
+    fprintf(stderr, "usage: catalog TAGS PIXELS | ktx2 TAGS PIXELS TAG IMAGE OUT | "
+                    "bc1 TAGS PIXELS TAG IMAGE OUT\n");
     return 2;
 }
