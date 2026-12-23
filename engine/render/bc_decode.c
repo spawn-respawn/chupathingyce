@@ -4,6 +4,20 @@
 #include <assert.h>
 #include <string.h>
 
+#ifdef CHUPA_BLOOD_RENDER
+#include "blood_abi.h"
+
+bool chupa_bc_decode(enum chupa_bc_format format, uint32_t width, uint32_t height, uint32_t depth,
+	const void *source, size_t source_bytes, void *destination, size_t destination_bytes)
+{
+	if (!source || !destination)
+		return false;
+	return chupa_blood_render_bc_decode((uint32_t)format, width, height, depth,
+		source, source_bytes, destination, destination_bytes);
+}
+
+#else
+
 static uint32_t expand5(uint32_t v) { return (v << 3) | (v >> 2); }
 static uint32_t expand6(uint32_t v) { return (v << 2) | (v >> 4); }
 static uint32_t expand4(uint32_t v) { return v * 0x11; }
@@ -366,3 +380,5 @@ bool chupa_bc_decode(enum chupa_bc_format format, uint32_t width, uint32_t heigh
 	}
 	return true;
 }
+
+#endif

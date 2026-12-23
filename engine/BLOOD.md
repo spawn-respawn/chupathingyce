@@ -1,6 +1,6 @@
-# Blood v0.0.19 on native macOS arm64
+# Blood v0.0.20 on native macOS arm64
 
-**Blood is the primary implementation language for the Chupa engine and native asset toolchain.** The existing Blood packages remain opt-in while compiler and platform coverage is macOS arm64 only; ordinary C fallback builds must remain functional elsewhere. The measurements below are historical baselines from the math checkpoint, not a reason to abandon the rewrite or spend this phase optimizing microbenchmarks. Preserve them for a later optimization phase. Do not disable contracts or change floating-point evaluation to obtain a speedup.
+**Blood is the primary implementation language for the Chupa engine and native asset toolchain.** The existing Blood packages remain opt-in while compiler and platform coverage is macOS arm64 only; ordinary C fallback builds must remain functional elsewhere. The compiler and release static-library commands below now use Blood v0.0.20. The measurements below are historical baselines from the earlier v0.0.19 math checkpoint, not a reason to abandon the rewrite or spend this phase optimizing microbenchmarks. Preserve them for a later optimization phase. Do not disable contracts or change floating-point evaluation to obtain a speedup.
 
 The migration order, source audit and initial serialization/asset-reader checkpoint are tracked in [BLOOD_ROADMAP.md](BLOOD_ROADMAP.md). New reusable engine policy and asset conversion belong in Blood where the supported compiler permits; C/C++/Objective-C remain thin platform bridges or temporary compatibility/differential implementations with a concrete need.
 
@@ -11,19 +11,19 @@ From the repository root on the supported macOS arm64 host:
 ```sh
 python3 configure.py --engine-only --with-blood
 ninja engine chupa-import build/chupa-import-reference
-blood test chupa.serialization chupa.assets chupa.halo_banks --release
-BLOOD_TEST_CC=clang blood test chupa.serialization chupa.assets chupa.halo_banks --release --guard
+blood test --release
+BLOOD_TEST_CC=clang blood test --release --guard
 python3 -m pytest -q -rs tools/test_blood_import.py
 # Optional local conversion; each map creates a new subdirectory.
 mkdir -p build/converted
 build/chupa-import build/converted /path/to/ui.map
 ```
 
-`chupa.halo_import` is a separate tool entry, not an engine dependency. Its exports handle header layout, bank emission and final index encoding. The synchronous sink borrows a disjoint payload slice only for the duration of each write. Synthetic tests use the C reference executable and do not require game content. `blood test chupa.serialization --guard` failed to link `_inline-asm` in unwind support locally; the guarded release command above passed. The fallback build is `python3 configure.py --engine-only && ninja engine chupa-import`.
+`chupa.halo_import` is a separate tool entry, not an engine dependency. Its exports handle header layout, bank emission and final index encoding. The synchronous sink borrows a disjoint payload slice only for the duration of each write. Synthetic tests use the C reference executable and do not require game content. In this local Blood v0.0.20 checkout, `blood test --release` from the workspace root (or any package directory) ran all 34 workspace tests; naming a single package at the workspace root made the compiler report unrelated `std`/`bind` incomplete-reach refusals, so use the workspace command. A non-release native test still failed to link `_inline-asm` in unwind support locally; the `--release` command above passed. The fallback build is `python3 configure.py --engine-only && ninja engine chupa-import`.
 
 ### Converted Halo shell
 
-`games/halo/assets/media/v5/index.blood` is shared between the importer and the converted shell. The importer calls a plain Blood encoder because Blood 0.0.19 rejects calls from Blood to an `@export` root. `games/halo_chupa/load.blood` requests each exact file and digest through a synchronous `BankFiles` service. The shell links `libchupa_shell_blood.a` **instead of** the generic Blood archive, keeping one runtime and excluding all CHB1 code from the generic engine. C owns the temporary allocations, native files, SHA-256 and catalog adapters. A failed load releases every staged allocation.
+`games/halo/assets/media/v5/index.blood` is shared between the importer and the converted shell. The importer calls a plain Blood encoder because the compiler rejects calls from Blood to an `@export` root. `games/halo_chupa/load.blood` requests each exact file and digest through a synchronous `BankFiles` service. The shell links `libchupa_shell_blood.a` **instead of** the generic Blood archive, keeping one runtime and excluding all CHB1 code from the generic engine. C owns the temporary allocations, native files, SHA-256 and catalog adapters. A failed load releases every staged allocation.
 
 ```sh
 # Build just the combined archive without game dependencies after --engine-only --with-blood:
@@ -34,6 +34,37 @@ ninja chupa
 CHUPA_TEST_BANKS=/path/to/converted python3 -m pytest -q tools/test_chupa_shell.py \
   -k 'test_banks or test_invalid or test_corruption or test_every_bank'
 ```
+
+## Native catalogs and texture conversion (v0.0.20)
+
+With `--with-blood`:
+
+```sh
+python3 configure.py --engine-only --with-blood
+ninja engine build/engine/libchupa_shell_blood.a chupa-import
+blood test --release
+python3 -m pytest -q -rs tools/test_engine_blood.py tools/test_blood_v5_media.py tools/test_blood_import.py
+```
+
+`engine/render/blood_abi.h` is the only C-to-Blood texture boundary: `CHUPA_BLOOD_RENDER` routes the public `chupa_bc_decode` and `chupa_texel_decode` C APIs to one coarse Blood call per buffer, preserving the existing C fallback code in the same translation unit. `chupa.render` contains:
+
+- BC1/BC2/BC3/BC7 block decoding, including palette interpolation, alpha modes, BC7 partition/anchor tables, reserved modes and slice/edge clipping.
+- Linear/Morton texel decoding with checked bounds, pitch/truncation zero-fill, volume slices, P8 palettes, packed YUV pairs, and channel expansion. The Halo KTX2 path selects the Python-compatible full-range expansion for 4/5/6-bit channels; the C-compatible API keeps bit-replication expansion so existing renderer uploads are unchanged.
+- A reusable RGBA8 KTX2 plan/header/DFD/index writer; Halo-specific `texture.blood` supplies authored v5 record semantics, mip-count capping for compressed tails, cubemap faces and P8 palette data.
+
+`engine/assets/resource.blood` adds typed `Handle`/`Record`/`Lookup` validation and lookup helpers; `chupa.assets.span_valid` is reused by the Halo catalog. `games/halo/assets/media/v5/bitmap_catalog.blood` owns v5 group/image layout interpretation and validates offsets, alias budgets, class bytes and contiguous pixel extents. `bitmap_catalog.c` is a thin C adapter under `CHUPA_BLOOD_BITMAPS`; its original scan remains the fallback. `blood_texture.c` owns only the malloc/query/fill bridge for `chupa.halo_banks.ffi_bitmap_ktx2`.
+
+The Blood-enabled `chupa` shell (built with `python3 configure.py --with-blood && ninja chupa`) uses the Blood bitmap catalog and Blood BC/texel decoders through the existing native renderer. Local checks on converted `ui` and `bloodgulch` banks passed the shell bank/digest/corruption tests and the live local game test (`6 passed, 12 subtests passed`). The standalone probe also passes a real Blood-produced KTX2 bitmap through the existing `halo_texture_ktx2` renderer callback.
+
+Local test results on this checkout (macOS arm64, Blood v0.0.20):
+
+- `blood test --release`: 34 tests passed.
+- `tools/test_engine_blood.py`: 2 tests passed, including the randomized and directed C-vs-Blood BC/texel differential (800 randomized trials per decoder family plus all formats/layouts/edge and malformed cases).
+- `tools/test_blood_v5_media.py`: 5 tests, 46 subtests passed. Synthetic validated and malformed cases matched the C catalog reference; 22 synthetic format/layout/cube/mip cases matched Python `halo_visuals` KTX2 bytes exactly when NumPy/Pillow/reclaimer are available; local `ui.map` and `bloodgulch.map` conversion + selected real records matched Python KTX2 bytes and passed `halo_texture_ktx2`.
+- `tools/test_blood_import.py`: synthetic raw/compressed maps, bank bytes, index hashes, malformed headers and seeded mutations passed against the C reference importer (macOS arm64, Blood importer).
+- Ordinary fallback: `python3 configure.py --engine-only && ninja engine` and the C `bc_decode_test`/`texel_decode_test` plus `tools/test_engine_build.py` passed without Blood.
+
+Known remaining dependencies and compiler limits: Halo v5 sample/model/object/rig/BSP catalogs and generic KTX2 parsing/cube-atlas admission remain C; Python remains the fallback for GLB export and unsupported hosts; the Blood-only v5 KTX2 bridge is unavailable without `--with-blood`. Blood v0.0.20 static libraries still target native macOS arm64 with a macOS 15 minimum, release builds need `--lto=off` (the build scripts pass it for combined archives), and `blood test` target scoping has the reach-noise quirk noted above.
 
 ## Accounting for the original archive
 

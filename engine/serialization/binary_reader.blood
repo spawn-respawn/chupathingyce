@@ -1,11 +1,40 @@
 namespace chupa.serialization
 
+@derive(Copy, Eq)
 pub enum ByteOrder { Little, Big }
 pub enum ReadError { Truncated { offset: u64, width: u64 } }
 
 // Check the extent before forming either a product or an end offset.
 pub fn fits(length: u64, offset: u64, count: u64, stride: u64) -> bool {
     stride != 0 && offset <= length && count <= (length - offset) / stride
+}
+
+pub fn read_u16_at(bytes: [u8], offset: u64, order: ByteOrder) -> u16 fails { ReadError } {
+    if !fits(bytes.len(), offset, 1, 2) {
+        fail ReadError.Truncated { offset: offset, width: 2 }
+    }
+    let a = bytes[offset].to_u16()
+    let b = bytes[offset + 1].to_u16()
+    match order {
+        ByteOrder.Little => a | (b << 8),
+        ByteOrder.Big => (a << 8) | b,
+    }
+}
+
+pub fn read_u64_at(bytes: [u8], offset: u64, order: ByteOrder) -> u64 fails { ReadError } {
+    if !fits(bytes.len(), offset, 1, 8) {
+        fail ReadError.Truncated { offset: offset, width: 8 }
+    }
+    let low = read_u32_at(bytes, offset, ByteOrder.Little)?.to_u64()
+    let high = read_u32_at(bytes, offset + 4, ByteOrder.Little)?.to_u64()
+    let little = low | (high << 32)
+    if order == ByteOrder.Little {
+        little
+    } else {
+        let first = read_u32_at(bytes, offset, ByteOrder.Big)?.to_u64()
+        let second = read_u32_at(bytes, offset + 4, ByteOrder.Big)?.to_u64()
+        (first << 32) | second
+    }
 }
 
 pub fn read_u32_at(bytes: [u8], offset: u64, order: ByteOrder) -> u32 fails { ReadError } {
@@ -62,6 +91,13 @@ test "reader decodes explicit endian widths and advances" {
     assert r.position() == 2
     assert r.read_u32(ByteOrder.Little)? == 0x23456789
     assert read_u32_at(bytes, 1, ByteOrder.Big)? == 0x12896745
+    assert read_u16_at(bytes, 4, ByteOrder.Little)? == 0x2345
+    assert read_u16_at(bytes, 1, ByteOrder.Big)? == 0x1289
+    assert (read_u16_at(bytes, 5, ByteOrder.Little) ?? 7) == 7
+    let wide = [0xefu8, 0xcd, 0xab, 0x89, 0x67, 0x45, 0x23, 0x01]
+    assert read_u64_at(wide, 0, ByteOrder.Little)? == 0x0123456789abcdef
+    assert read_u64_at(wide, 0, ByteOrder.Big)? == 0xefcdab8967452301
+    assert (read_u64_at(wide, 1, ByteOrder.Little) ?? 7) == 7
 }
 
 test "reader rejects a truncated record without advancing" {

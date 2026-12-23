@@ -1,0 +1,9 @@
+Package {
+    name: "chupa_render_blood"
+    version: "0.1.0"
+    entry: "chupa.render"
+    ffi: Ffi { symbols: [
+        "chupa_blood_render_bc_decode",
+        "chupa_blood_render_texel_decode",
+    ] }
+}

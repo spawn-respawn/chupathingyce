@@ -3,7 +3,9 @@
 `asset_source.h` provides an exact, bounds-checked read interface over a
 file, memory, or a caller-supplied source. A catalog entry names a byte range
 by index; entries can be separate raw slices of a pack or decoded via a
-callback. The engine does not interpret asset paths or pick codecs.
+callback. The engine does not interpret asset paths or pick codecs. `resource.blood`
+provides typed generation-aware handles, validated records, checked spans and
+binary-search catalog lookup for Blood-native consumers.
 
 `asset_cache.h` owns the synchronous load, decode, and residency decisions:
 

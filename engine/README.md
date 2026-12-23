@@ -6,7 +6,9 @@ Standalone engine modules do not include Halo headers or depend on game
 assets, platform ports, or Xbox ABI defines. `render/bc_decode.h` decodes BC1, BC2, BC3 and BC7 mip levels
 for both OpenGL and Metal. `render/texel_decode.h` converts uncompressed
 linear and Morton-ordered mips to ARGB using checked source and destination
-spans. Texture headers, guest memory, and GPU uploads stay in the port adapters. `math/convex_clip.h` clips a convex polygon against
+spans. Their Blood implementations live in `render/bc_decode.blood` and
+`render/texel_decode.blood`; `render/ktx2.blood` owns the reusable RGBA8 KTX2
+layout writer, and the C headers remain fallback and differential contracts. Texture headers, guest memory, and GPU uploads stay in the port adapters. `math/convex_clip.h` clips a convex polygon against
 a plane without knowing Halo's BSP tree, tag blocks, or point types.
 `audio/ima_adpcm.h` provides IMA sample coding and Xbox block decoding for
 the mixer, hit sounds, and MCC audio conversion. Audio devices, resource
@@ -102,7 +104,8 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `network/voice_jitter.h`: bounded packet reordering and playout decisions;
   capture, transport, and the codec stay with the caller.
 - [`assets/`](assets/README.md): bounded file and memory reads, a synchronous
-  catalog and cache, decoder callbacks, and endian-aware binary readers.
+  catalog and cache, decoder callbacks, endian-aware binary readers, and
+  Blood typed resource handles/validated records with catalog lookup.
 - `input/stick_axis.h`: device-independent dead-zone processing; SDL and Xbox
   device handling and bindings remain separate.
 

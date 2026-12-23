@@ -1,0 +1,145 @@
+namespace chupa.assets
+
+// Level- or process-local identity. A zero generation is never valid, so an
+// absent resource cannot alias a live entry. The caller owns the bounds check.
+@repr(C) @derive(Copy)
+pub struct Handle {
+    index: u32,
+    generation: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct Record {
+    key: u64,
+    offset: u64,
+    bytes: u64,
+    kind: u32,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct Lookup {
+    found: bool,
+    index: u32,
+}
+
+pub fn Handle.new(index: u32, generation: u32) -> Handle {
+    Handle { index: index, generation: generation }
+}
+
+pub fn Handle.invalid() -> Handle {
+    Handle { index: 0xffffffff, generation: 0 }
+}
+
+pub fn Handle.valid(handle: Handle, count: u32) -> bool {
+    handle.generation != 0 && handle.index < count
+}
+
+pub fn handle_valid(handle: Handle, count: u32) -> bool {
+    handle.generation != 0 && handle.index < count
+}
+
+// Bounds without forming offset + bytes; zero byte records at the end are valid.
+pub fn span_valid(total: u64, offset: u64, bytes: u64) -> bool {
+    offset <= total && bytes <= total - offset
+}
+
+pub fn record_valid(record: Record, source_bytes: u64) -> bool {
+    span_valid(source_bytes, record.offset, record.bytes)
+}
+
+pub fn records_valid(records: [Record], source_bytes: u64) -> bool {
+    if records.len() == 0 { return source_bytes == 0 }
+    let i: u64 = 0
+    let previous: u64 = 0
+    while i < records.len() {
+        let record = records[i]
+        if !record_valid(record, source_bytes) { return false }
+        if i != 0 && record.key <= previous { return false }
+        previous = record.key
+        i += 1
+    }
+    true
+}
+
+// Binary search over records sorted by strictly increasing key. On a miss,
+// index is the insertion point. The caller may validate the returned record.
+pub fn lookup(records: [Record], key: u64) -> Lookup {
+    let low: u64 = 0
+    let high = records.len()
+    while low < high {
+        let middle = low + (high - low) / 2
+        let record = records[middle]
+        if record.key == key {
+            return Lookup { found: true, index: middle.to_u32() }
+        }
+        if record.key < key {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    Lookup { found: false, index: low.to_u32() }
+}
+
+pub fn lookup_valid(records: [Record], key: u64, source_bytes: u64) -> Lookup {
+    let found = lookup(records, key)
+    if !found.found || !record_valid(records[found.index.to_u64()], source_bytes) {
+        return Lookup { found: false, index: found.index }
+    }
+    found
+}
+
+pub fn resolve(records: [Record], handle: Handle, source_bytes: u64) -> Lookup {
+    if !Handle.valid(handle, records.len().to_u32()) {
+        return Lookup { found: false, index: 0 }
+    }
+    let record = records[handle.index.to_u64()]
+    if !record_valid(record, source_bytes) {
+        return Lookup { found: false, index: handle.index }
+    }
+    Lookup { found: true, index: handle.index }
+}
+
+test "handles reject zero generation and out of range slots" {
+    assert Handle.valid(Handle.new(0, 1), 1)
+    assert !Handle.valid(Handle.new(0, 0), 1)
+    assert !Handle.valid(Handle.invalid(), 8)
+    assert !Handle.valid(Handle.new(2, 4), 2)
+}
+
+test "record ranges validate without wrapping" {
+    assert span_valid(8, 8, 0)
+    assert span_valid(8, 4, 4)
+    assert !span_valid(8, 5, 4)
+    assert !span_valid(8, 0xffffffffffffffff, 1)
+    assert !span_valid(8, 0, 0xffffffffffffffff)
+    let records = [
+        Record { key: 4, offset: 4, bytes: 4, kind: 1, flags: 0 },
+        Record { key: 9, offset: 0, bytes: 4, kind: 2, flags: 3 },
+    ]
+    assert records_valid(records, 8)
+    assert !records_valid(records, 7)
+    assert lookup(records, 9).found && lookup(records, 9).index == 1
+    assert !lookup(records, 5).found && lookup(records, 5).index == 1
+    assert lookup_valid(records, 9, 8).found
+    assert !lookup_valid(records, 9, 3).found
+}
+
+test "record catalogs require strictly increasing keys" {
+    let duplicate = [
+        Record { key: 1, offset: 0, bytes: 1, kind: 0, flags: 0 },
+        Record { key: 1, offset: 1, bytes: 1, kind: 0, flags: 0 },
+    ]
+    assert !records_valid(duplicate, 2)
+    let empty: [Record; 0] = []
+    assert records_valid(empty, 0)
+    assert !records_valid(empty, 1)
+}
+
+test "handles resolve only valid records" {
+    let records = [Record { key: 7, offset: 2, bytes: 4, kind: 1, flags: 0 }]
+    assert resolve(records, Handle.new(0, 1), 6).found
+    assert !resolve(records, Handle.new(0, 1), 5).found
+    assert !resolve(records, Handle.new(1, 1), 6).found
+}

@@ -49,7 +49,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                         target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
         # Keep the standalone targets available for compiler/ABI comparisons.
         combined = output / "libchupa_blood.a"
-        sources = sorted(path for module in ("input", "math", "animation", "serialization", "assets")
+        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets")
                          for path in (ENGINE_ROOT / module).glob("*.blood") if path.is_file())
         n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
                description="BLOOD chupa $out", pool="console")
@@ -67,7 +67,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
     objects = []
     for source in engine_sources():
         obj = output / "obj" / source.relative_to(ENGINE_ROOT).with_suffix(".o")
-        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1"}
+        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1"}
                      if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
         objects.append(obj)
@@ -91,7 +91,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                 importer = package_archive(n, name="chupa.halo_import", package=Path("tools/halo_import"),
                                            output=build_dir / "libchupa_import.a", target="arm64-apple-macos15.0",
                                            rt_prefix="chupa_import",
-                                           dependencies=(ENGINE_ROOT / "serialization", ENGINE_ROOT / "assets", banks))
+                                           dependencies=(ENGINE_ROOT / "serialization", ENGINE_ROOT / "assets", ENGINE_ROOT / "render", banks))
                 inputs = [*inputs, importer]
             n.build(outputs=build_dir / "chupa-import", rule="chupa_import_cc", inputs=inputs,
                     variables={"import_flags": "-DCHUPA_BLOOD_IMPORT -mmacosx-version-min=15.0" if with_blood else ""})

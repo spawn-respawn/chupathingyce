@@ -1,0 +1,147 @@
+namespace chupa.render
+
+pub enum Ktx2Error {
+    InvalidDimensions { code: u32 },
+    InvalidLayout { code: u32 },
+}
+
+// Packed RGBA8 KTX2 plan. All writers are caller-owned byte views so the same
+// layout serves Halo's v5 repacker and future generic texture exporters.
+@repr(C) @derive(Copy)
+pub struct Rgba8Ktx2 {
+    width: u32,
+    height: u32,
+    faces: u32,
+    levels: u32,
+    data_offset: u64,
+    total_bytes: u64,
+}
+
+fn level_dimension(base: u32, level: u32) -> u32 {
+    let value = base >> level
+    if value == 0 { 1 } else { value }
+}
+
+pub fn rgba8_level_bytes(plan: Rgba8Ktx2, level: u32) -> u64 {
+    level_dimension(plan.width, level).to_u64() *
+        level_dimension(plan.height, level).to_u64() *
+        plan.faces.to_u64() * 4
+}
+
+pub fn rgba8_ktx2_plan(width: u32, height: u32, faces: u32, levels: u32)
+    -> Rgba8Ktx2 fails { Ktx2Error } {
+    if width == 0 || height == 0 || width > 16384 || height > 16384 {
+        fail Ktx2Error.InvalidDimensions { code: 0 }
+    }
+    if (faces != 1 && faces != 6) || (faces == 6 && width != height) ||
+        levels == 0 || levels > 15 {
+        fail Ktx2Error.InvalidLayout { code: 0 }
+    }
+    let data_offset = 80 + 24 * levels.to_u64() + 92
+    let data_bytes: u64 = 0
+    let level: u32 = 0
+    while level < levels {
+        data_bytes += rgba8_level_bytes(Rgba8Ktx2 {
+            width: width, height: height, faces: faces, levels: levels,
+            data_offset: data_offset, total_bytes: 0,
+        }, level)
+        level += 1
+    }
+    Rgba8Ktx2 {
+        width: width, height: height, faces: faces, levels: levels,
+        data_offset: data_offset, total_bytes: data_offset + data_bytes,
+    }
+}
+
+fn ktx2_write_u16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn ktx2_write_u32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn ktx2_write_u64(mut out: [u8], at: u64, value: u64) -> bool {
+    chupa.serialization.write_u64_at(mut out, at, value, .Little)
+}
+
+pub fn write_rgba8_ktx2_header(plan: Rgba8Ktx2, mut out: [u8]) -> bool {
+    if out.len() < plan.data_offset || plan.total_bytes < plan.data_offset { return false }
+    let magic: [u8; 12] = [0xab, 75, 84, 88, 32, 50, 48, 0xbb, 13, 10, 26, 10]
+    let i: u64 = 0
+    while i < 12 {
+        out[i] = magic[i]
+        i += 1
+    }
+    if !ktx2_write_u32(mut out, 12, 37) || !ktx2_write_u32(mut out, 16, 1) ||
+        !ktx2_write_u32(mut out, 20, plan.width) || !ktx2_write_u32(mut out, 24, plan.height) ||
+        !ktx2_write_u32(mut out, 28, 0) || !ktx2_write_u32(mut out, 32, 0) ||
+        !ktx2_write_u32(mut out, 36, plan.faces) || !ktx2_write_u32(mut out, 40, plan.levels) ||
+        !ktx2_write_u32(mut out, 44, 0) ||
+        !ktx2_write_u32(mut out, 48, (80 + 24 * plan.levels.to_u64()).to_u32()) ||
+        !ktx2_write_u32(mut out, 52, 92) || !ktx2_write_u32(mut out, 56, 0) ||
+        !ktx2_write_u32(mut out, 60, 0) || !ktx2_write_u64(mut out, 64, 0) ||
+        !ktx2_write_u64(mut out, 72, 0) {
+        return false
+    }
+    let dfd_at = 80 + 24 * plan.levels.to_u64()
+    if !ktx2_write_u32(mut out, dfd_at, 92) || !ktx2_write_u32(mut out, dfd_at + 4, 0) ||
+        !ktx2_write_u16(mut out, dfd_at + 8, 2) || !ktx2_write_u16(mut out, dfd_at + 10, 88) ||
+        !ktx2_write_u32(mut out, dfd_at + 16, 0) || !ktx2_write_u32(mut out, dfd_at + 20, 4) ||
+        !ktx2_write_u32(mut out, dfd_at + 24, 0) {
+        return false
+    }
+    out[dfd_at + 12] = 1
+    out[dfd_at + 13] = 1
+    out[dfd_at + 14] = 1
+    out[dfd_at + 15] = 0
+    let base = dfd_at + 28
+    let channel: u64 = 0
+    while channel < 4 {
+        let at = base + channel * 16
+        if !ktx2_write_u16(mut out, at, (channel * 8).to_u16()) ||
+            !ktx2_write_u32(mut out, at + 4, 0) || !ktx2_write_u32(mut out, at + 8, 0) ||
+            !ktx2_write_u32(mut out, at + 12, 255) {
+            return false
+        }
+        out[at + 2] = 7
+        out[at + 3] = if channel < 3 { channel.to_u8() } else { 15 }
+        channel += 1
+    }
+    true
+}
+
+pub fn write_rgba8_ktx2_index(plan: Rgba8Ktx2, level: u32, offset: u64, mut out: [u8]) -> u64 {
+    if level >= plan.levels || out.len() < 80 + 24 * plan.levels.to_u64() { return 0 }
+    let length = rgba8_level_bytes(plan, level)
+    let at = 80 + 24 * level.to_u64()
+    if !ktx2_write_u64(mut out, at, offset) || !ktx2_write_u64(mut out, at + 8, length) ||
+        !ktx2_write_u64(mut out, at + 16, length) {
+        return 0
+    }
+    length
+}
+
+test "RGBA8 KTX2 plan matches the DFD and index layout" {
+    let plan = rgba8_ktx2_plan(2, 2, 1, 2)?
+    assert plan.data_offset == 220 && plan.total_bytes == 240
+    assert rgba8_level_bytes(plan, 0) == 16 && rgba8_level_bytes(plan, 1) == 4
+    let bytes: [u8; 240] = [0; 240]
+    assert write_rgba8_ktx2_header(plan, mut bytes)
+    assert write_rgba8_ktx2_index(plan, 1, 220, mut bytes) == 4
+    assert write_rgba8_ktx2_index(plan, 0, 224, mut bytes) == 16
+    assert chupa.serialization.read_u32_at(bytes, 12, .Little)? == 37
+    assert chupa.serialization.read_u32_at(bytes, 40, .Little)? == 2
+    assert chupa.serialization.read_u64_at(bytes, 80, .Little)? == 224
+    assert chupa.serialization.read_u64_at(bytes, 104, .Little)? == 220
+    assert bytes[220 + 0] == 0
+    assert bytes[220 + 16 + 0] == 0
+}
+
+test "RGBA8 KTX2 rejects cubes with non-square faces and excessive levels" {
+    let fallback = rgba8_ktx2_plan(1, 1, 1, 1)?
+    assert (rgba8_ktx2_plan(0, 1, 1, 1) ?? fallback).total_bytes == fallback.total_bytes
+    assert (rgba8_ktx2_plan(2, 1, 6, 1) ?? fallback).total_bytes == fallback.total_bytes
+    assert (rgba8_ktx2_plan(1, 1, 1, 16) ?? fallback).total_bytes == fallback.total_bytes
+    assert (rgba8_ktx2_plan(16384, 1, 1, 1) ?? fallback).total_bytes > fallback.total_bytes
+}

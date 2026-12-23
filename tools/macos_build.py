@@ -323,7 +323,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             excluded=excluded,
             # macOS-only platform units, with the host's ABI (port/macos/src)
             host_sources=sorted((PORT_DIR / "src").glob("*.c")),
-            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1"] if blood_enabled else [],
+            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1", "-DCHUPA_BLOOD_RENDER=1"] if blood_enabled else [],
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
@@ -412,6 +412,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             *(Path("games/halo_chupa") / f"{name}.c" for name in
               ("shell", "model_catalog", "object_catalog", "bsp_catalog")),
             Path("games/halo/assets/media/v5/bitmap_catalog.c"),
+            Path("games/halo/assets/media/v5/blood_texture.c"),
             Path("games/halo/assets/media/v5/sample_catalog.c"),
             *([] if live else [Path("games/halo/assets/media/media_catalog.c")]),
             *(Path("games/halo/state") / f"{name}.c" for name in
@@ -422,6 +423,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             flags = f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"
             if blood_enabled and source.name == "shell.c":
                 flags += " -DCHUPA_BLOOD_BANKS"
+            if blood_enabled and source.name in ("bitmap_catalog.c", "blood_texture.c"):
+                flags += " -DCHUPA_BLOOD_BITMAPS"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={"cflags": flags})
             converted.append(obj)
         dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
