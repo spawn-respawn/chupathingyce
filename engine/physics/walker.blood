@@ -39,9 +39,8 @@ fn walker_valid(config: WalkerConfig, seconds: f64) -> bool {
         config.gravity > 0.0 && config.jump_speed > 0.0
 }
 
-@export("chupa_blood_physics_walker_step")
-pub fn ffi_walker_step(data: [u8], config: WalkerConfig, player: BspWalker,
-                       vx: f64, vy: f64, jump: bool, seconds: f64) -> WalkerResult {
+pub fn walker_step_valid(data: [u8], config: WalkerConfig, player: BspWalker,
+                         vx: f64, vy: f64, jump: bool, seconds: f64) -> WalkerResult {
     let unchanged = WalkerResult { ok: false, player: player }
     if !walker_valid(config, seconds) { return unchanged }
     let view = try { open_valid(data)? }
@@ -96,4 +95,10 @@ pub fn ffi_walker_step(data: [u8], config: WalkerConfig, player: BspWalker,
         }
     }
     WalkerResult { ok: true, player: next }
+}
+
+@export("chupa_blood_physics_walker_step")
+pub fn ffi_walker_step(data: [u8], config: WalkerConfig, player: BspWalker,
+                       vx: f64, vy: f64, jump: bool, seconds: f64) -> WalkerResult {
+    walker_step_valid(data, config, player, vx, vy, jump, seconds)
 }

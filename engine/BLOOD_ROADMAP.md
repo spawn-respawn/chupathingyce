@@ -66,13 +66,38 @@ Dynamic/skinned netgame placements and the full offline object-schema catalog ar
 
 Advanced shader/surface effects are now Blood-native in `glb_shader.blood`/`glb_surface.blood` (all eight shader classes, detail and Chicago/sotr `CHUPA_programs_1` rows, derived baked/glow KTX2 images, bump/normal, reflection/cube/curve/highlight, motion, blend extensions and zone fog, with `CHUPA_display_space`). Local Blood Gulch exposes 95 images and a 206112-byte program stream through the existing loader. Next checkpoint: standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
 
+## Standalone Blood game loop checkpoint
+
+The fixed-step clock, CBSP collision/raycast/ground queries, capsule walker,
+spawn selection, input-to-player tick, guide steering, practice encounter
+(projectile/pickup/target damage), and held-weapon pose snapshot now have Blood
+implementations. `engine/core/fixed_step.blood` advances the bounded accumulator;
+`engine/physics/bsp_query.blood`, `ground.blood` and `walker.blood` validate CBSP
+tables and preserve the C sweep/ray/traversal order, including malformed-table
+rejection and bounded traversal budgets; `engine/simulation/loop.blood` owns the
+world tick and pose snapshot. C entry points and the preview adapters call the
+Blood modules under `CHUPA_BLOOD_CORE`, `CHUPA_BLOOD_PHYSICS` and
+`CHUPA_BLOOD_SIMULATION`, while their original C bodies remain fallback
+implementations on unsupported hosts.
+
+`tools/test_blood_physics.py` differentially compares the C references and Blood
+across randomized sweeps, rays, ground probes, walker sequences, malformed CBSP
+tables and fixed-step inputs (plus the existing motion/encounter fixtures).
+`tools/test_blood_game_loop.py` compares spawn selection, player/encounter ticks,
+guide steering and pose snapshots against C references, and runs the native
+preview smoke path over the generated Blood Gulch package through Metal,
+verifying scenario spawn #22, movement/collision, pickup, firing, target damage
+and a captured Metal frame. The world catalog/GLB reader, JSON encounter parser,
+renderer submission policy, controls/SDL input bridge and platform/GPU/audio
+adapters remain C or Python boundaries for later checkpoints.
+
 ## Gameplay checkpoint: offline Blood Gulch
 
 Use solo Slayer on loopback with only converted `ui` and `bloodgulch` banks, no `maps/` directory. The existing C shell reached player tick 90 this way. Repeat with the Blood-enabled shell, then `chupa-native` with game-defined behavior. Verify the active loader, spawn, movement, collision, weapons, audio and respawn; compare simulation traces and captures against the C shell. Loading CHB1 alone does not establish Blood-native gameplay.
 
 ## Next dependency boundaries
 
-- Keep the host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.
+- The CBSP query/walker and standalone loop are now Blood-backed through their C adapters; the world catalog/GLB reader and encounter JSON parsing still prepare package data. Keep the remaining host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.
 - `games/halo/assets/media/v5/bitmap_catalog.c` is now a C adapter to `bitmap_catalog.blood` when `CHUPA_BLOOD_BITMAPS` is enabled; its C scan remains the fallback. BSP, model/rig/clip and object catalogs likewise use Blood under their per-catalog macros; the sample catalog still interprets v5 records in C. Keep legacy pointers in import code. `games/halo/tags/schema` and `games/halo/maps/scenario` are format/rule sources, not runtime APIs.
 - `tools/halo_levels.py:Section.pointer/records` can reuse translated extents; `primitive`, `shader`, `material` and `starting_locations` need distinct geometry, material and spawn records. Keep Halo packed vectors, shader selection and encounter rules out of the generic GLB writer. Preserve collision and visual fixtures.
 - `tools/world_catalog.py:build/publish` owns resource registration and publication. Match its identity and manifest rules before replacing `tools/native_world/native_main.c:inspect` with a Blood loader. Do not make the standalone runtime parse Xbox tags.

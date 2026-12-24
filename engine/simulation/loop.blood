@@ -1,0 +1,457 @@
+namespace chupa.simulation
+
+@repr(C) @derive(Copy)
+pub struct SimPoint { x: f64, y: f64, z: f64 }
+
+@repr(C) @derive(Copy)
+pub struct SimInput {
+    x: i32,
+    y: i32,
+    turn: i32,
+    tilt: i32,
+    rise: i32,
+    jump: bool,
+    interact: bool,
+    fire: bool,
+    guide: bool,
+    walk: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SimWalkerConfig {
+    radius: f64,
+    half_axis: f64,
+    gravity: f64,
+    jump_speed: f64,
+    min_ground_z: f64,
+    skin: f64,
+}
+
+@repr(C) @derive(Copy)
+pub struct SimEncounter {
+    active: bool,
+    equipped: bool,
+    spawn: u32,
+    rounds: u32,
+    delay: u32,
+    interval: u32,
+    pickup: SimPoint,
+    target: SimPoint,
+    radius: f64,
+    height: f64,
+    health: f64,
+    shield: f64,
+    speed: f64,
+    range: f64,
+    damage: f64,
+}
+
+@repr(C) @derive(Copy)
+pub struct SimWalker {
+    center: SimPoint,
+    vertical_speed: f64,
+    grounded: bool,
+    jump_held: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SimPlayer {
+    walker: SimWalker,
+    facing: f64,
+    pitch: f64,
+    trigger_held: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SimState {
+    player: SimPlayer,
+    encounter: SimEncounter,
+    waypoint: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SimConfig {
+    walker: SimWalkerConfig,
+    guide_count: u32,
+    guide_route: [SimPoint; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct SimEffects {
+    picked_up: bool,
+    shot: bool,
+    empty: bool,
+    hit: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SpawnResult {
+    ok: bool,
+    center: SimPoint,
+    facing: f64,
+}
+
+@repr(C) @derive(Copy)
+pub struct TickResult {
+    ok: bool,
+    state: SimState,
+    effects: SimEffects,
+}
+
+@repr(C) @derive(Copy)
+pub struct EncounterStepResult {
+    ok: bool,
+    encounter: SimEncounter,
+    picked_up: bool,
+    hit: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct PoseSnapshot {
+    active: bool,
+    hidden: [bool; 3],
+    held_world: [f32; 16],
+}
+
+fn empty_encounter() -> SimEncounter {
+    SimEncounter {
+        active: false, equipped: false, spawn: 0, rounds: 0, delay: 0, interval: 0,
+        pickup: SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+        target: SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+        radius: 0.0, height: 0.0, health: 0.0, shield: 0.0,
+        speed: 0.0, range: 0.0, damage: 0.0,
+    }
+}
+
+fn empty_effects() -> SimEffects {
+    SimEffects { picked_up: false, shot: false, empty: false, hit: false }
+}
+
+fn word(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn read_float(data: [u8], at: u64) -> f64 {
+    std.f32.from_bits(word(data, at)).to_f64()
+}
+
+fn point_sub(a: SimPoint, b: SimPoint) -> SimPoint {
+    SimPoint { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+fn point_add(a: SimPoint, b: SimPoint) -> SimPoint {
+    SimPoint { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+fn point_mul(a: SimPoint, scale: f64) -> SimPoint {
+    SimPoint { x: a.x * scale, y: a.y * scale, z: a.z * scale }
+}
+
+fn to_physics_point(p: SimPoint) -> chupa.physics.BspPoint {
+    chupa.physics.BspPoint { x: p.x, y: p.y, z: p.z }
+}
+
+fn from_physics_point(p: chupa.physics.BspPoint) -> SimPoint {
+    SimPoint { x: p.x, y: p.y, z: p.z }
+}
+
+fn to_physics_walker(w: SimWalker) -> chupa.physics.BspWalker {
+    chupa.physics.BspWalker {
+        center: to_physics_point(w.center),
+        vertical_speed: w.vertical_speed,
+        grounded: w.grounded,
+        jump_held: w.jump_held,
+    }
+}
+
+fn from_physics_walker(w: chupa.physics.BspWalker) -> SimWalker {
+    SimWalker {
+        center: from_physics_point(w.center),
+        vertical_speed: w.vertical_speed,
+        grounded: w.grounded,
+        jump_held: w.jump_held,
+    }
+}
+
+fn physics_sweep(data: [u8], center: SimPoint, delta: SimPoint,
+                 radius: f64, axis: f64) -> chupa.physics.BspResult {
+    chupa.physics.sweep_valid(data, to_physics_point(center),
+        to_physics_point(delta), radius, axis)
+}
+
+fn walker_step(data: [u8], config: SimWalkerConfig, player: SimWalker,
+               vx: f64, vy: f64, jump: bool, seconds: f64) -> chupa.physics.WalkerResult {
+    chupa.physics.walker_step_valid(data, chupa.physics.WalkerConfig {
+        radius: config.radius, half_axis: config.half_axis, gravity: config.gravity,
+        jump_speed: config.jump_speed, min_ground_z: config.min_ground_z,
+        skin: config.skin,
+    }, to_physics_walker(player), vx, vy, jump, seconds)
+}
+
+// Pick one 28-byte spawn record: xyz, facing yaw, team, BSP and modes.
+@export("chupa_blood_sim_spawn")
+pub fn ffi_sim_spawn(spawns: [u8], index: u32, config: SimWalkerConfig) -> SpawnResult {
+    if spawns.len() % 28 != 0 || index.to_u64() >= spawns.len() / 28 {
+        return SpawnResult { ok: false, center: SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+                             facing: 0.0 }
+    }
+    let p = spawns.len()
+    let at = index.to_u64() * 28
+    let x = read_float(spawns, at)
+    let y = read_float(spawns, at + 4)
+    let z = read_float(spawns, at + 8)
+    let facing = read_float(spawns, at + 12)
+    let center = SimPoint {
+        x: x, y: y,
+        z: z + config.radius + config.half_axis + config.skin,
+    }
+    SpawnResult { ok: std.f64.is_finite(facing), center: center, facing: facing }
+}
+
+fn target_entry(e: SimEncounter, origin: SimPoint, direction: SimPoint) -> f64 {
+    let x = origin.x - e.target.x
+    let y = origin.y - e.target.y
+    let z = origin.z - e.target.z
+    let a = direction.x * direction.x + direction.y * direction.y
+    let b = x * direction.x + y * direction.y
+    let c = x * x + y * y - e.radius * e.radius
+    let mut_lo = 0.0
+    let mut_hi = e.range
+    if a > 1e-12 {
+        let disc = b * b - a * c
+        if disc < 0.0 { return std.f64.INFINITY }
+        mut_lo = std.f64.max(mut_lo, (-b - std.f64.sqrt(disc)) / a)
+        mut_hi = std.f64.min(mut_hi, (-b + std.f64.sqrt(disc)) / a)
+    } else if c > 0.0 {
+        return std.f64.INFINITY
+    }
+    if std.f64.abs(direction.z) > 1e-12 {
+        let bottom = -z / direction.z
+        let top = (e.height - z) / direction.z
+        let lo_edge = std.f64.min(bottom, top)
+        let hi_edge = std.f64.max(bottom, top)
+        mut_lo = std.f64.max(mut_lo, lo_edge)
+        mut_hi = std.f64.min(mut_hi, hi_edge)
+    } else if z < 0.0 || z > e.height {
+        return std.f64.INFINITY
+    }
+    if mut_lo <= mut_hi { mut_lo } else { std.f64.INFINITY }
+}
+
+fn encounter_blocks_value(e: SimEncounter, center: SimPoint,
+                          radius: f64, half_height: f64) -> bool {
+    if !e.active || e.health <= 0.0 || center.z + half_height <= e.target.z ||
+        center.z - half_height >= e.target.z + e.height {
+        return false
+    }
+    std.f64.hypot(center.x - e.target.x, center.y - e.target.y) < radius + e.radius
+}
+
+fn encounter_step_value(data: [u8], mut encounter: SimEncounter, eye: SimPoint,
+                        yaw: f64, pitch: f64, interact: bool, fire: bool,
+                        mut effects: SimEffects) -> bool {
+    if !encounter.active { return true }
+    if encounter.delay != 0 { encounter.delay -= 1 }
+    if !encounter.equipped && interact {
+        let delta = SimPoint {
+            x: encounter.pickup.x - eye.x,
+            y: encounter.pickup.y - eye.y,
+            z: encounter.pickup.z + 0.06 - eye.z,
+        }
+        if std.f64.hypot(delta.x, delta.y) <= 0.5 &&
+            std.f64.abs(delta.z) <= 0.75 {
+            let wall = physics_sweep(data, eye, delta, 0.0, 0.0)
+            if !wall.ok { return false }
+            if !wall.hit.hit {
+                encounter.equipped = true
+                effects.picked_up = true
+            }
+        }
+    }
+    if !encounter.equipped || !fire || encounter.rounds == 0 || encounter.delay != 0 {
+        return true
+    }
+    encounter.rounds -= 1
+    encounter.delay = encounter.interval
+    if encounter.health <= 0.0 { return true }
+    let dir = SimPoint {
+        x: std.f64.cos(yaw) * std.f64.cos(pitch),
+        y: std.f64.sin(yaw) * std.f64.cos(pitch),
+        z: std.f64.sin(pitch),
+    }
+    let distance = target_entry(encounter, eye, dir)
+    if !std.f64.is_finite(distance) { return true }
+    let mut_cursor = eye
+    let mut_left = distance
+    let mut_i: u32 = 0
+    while mut_i < 256 && mut_left > 0.0 {
+        let step = std.f64.min(mut_left, encounter.speed)
+        let delta = point_mul(dir, step)
+        let wall = physics_sweep(data, mut_cursor, delta, 0.0, 0.0)
+        if !wall.ok { return false }
+        if wall.hit.hit { return true }
+        mut_cursor = point_add(mut_cursor, delta)
+        mut_left -= step
+        mut_i += 1
+    }
+    if mut_left > 1e-6 { return false }
+    let absorbed = std.f64.min(encounter.shield, encounter.damage)
+    encounter.shield -= absorbed
+    encounter.health = std.f64.max(0.0, encounter.health - (encounter.damage - absorbed))
+    effects.hit = true
+    true
+}
+
+fn apply_guide(mut state: SimState, mut input: SimInput, config: SimConfig) {
+    let e = state.encounter
+    let p = state.player.walker.center
+    input.x = 0
+    input.y = 0
+    input.turn = 0
+    input.tilt = 0
+    state.player.pitch = 0.0
+    if e.equipped {
+        state.player.facing = std.f64.atan2(e.target.y - p.y, e.target.x - p.x)
+        return
+    }
+    while state.waypoint < config.guide_count {
+        let route = config.guide_route[state.waypoint]
+        let x = route.x - p.x
+        let y = route.y - p.y
+        state.player.facing = std.f64.atan2(y, x)
+        let last = state.waypoint + 1 == config.guide_count
+        if last { state.player.pitch = -0.83 }
+        if std.f64.hypot(x, y) > (if last { 0.4 } else { 0.03 }) {
+            input.y = -1
+            return
+        }
+        if last { return }
+        state.waypoint += 1
+    }
+}
+
+@export("chupa_blood_sim_tick")
+pub fn ffi_sim_tick(collision: [u8], config: SimConfig, initial: SimState,
+                    input_value: SimInput) -> TickResult {
+    let state = initial
+    let input = input_value
+    let effects = empty_effects()
+    if config.guide_count > 8 { return TickResult { ok: false, state: state, effects: effects } }
+    if state.encounter.active && input.guide { apply_guide(mut state, mut input, config) }
+    state.player.facing -= input.turn.to_f64() * 0.035
+    state.player.pitch = std.f64.max(-1.5,
+        std.f64.min(1.5, state.player.pitch + input.tilt.to_f64() * 0.03))
+    let fx = std.f64.cos(state.player.facing)
+    let fy = std.f64.sin(state.player.facing)
+    let speed = if input.x != 0 && input.y != 0 { 1.06 } else { 1.5 }
+    let move_speed = if input.walk { speed * 0.5 } else { speed }
+    let ix = input.x.to_f64()
+    let iy = input.y.to_f64()
+    let vx = move_speed * (-iy * fx + ix * fy)
+    let vy = move_speed * (-iy * fy - ix * fx)
+    let dt = 1.0 / 60.0
+    let next = walker_step(collision, config.walker, state.player.walker,
+        vx, vy, input.jump, dt)
+    if !next.ok { return TickResult { ok: false, state: state, effects: effects } }
+    let candidate = from_physics_walker(next.player)
+    if encounter_blocks_value(state.encounter, candidate.center,
+        config.walker.radius, config.walker.half_axis + config.walker.radius) {
+        let blocked = walker_step(collision, config.walker, state.player.walker,
+            0.0, 0.0, input.jump, dt)
+        if !blocked.ok { return TickResult { ok: false, state: state, effects: effects } }
+        state.player.walker = from_physics_walker(blocked.player)
+    } else {
+        state.player.walker = candidate
+    }
+    let eye = SimPoint {
+        x: state.player.walker.center.x,
+        y: state.player.walker.center.y,
+        z: state.player.walker.center.z + 0.23,
+    }
+    let encounter_before = state.encounter
+    let rounds = encounter_before.rounds
+    let equipped = encounter_before.equipped
+    let trigger_held = state.player.trigger_held
+    let vitality = encounter_before.shield + encounter_before.health
+    let step_effects = empty_effects()
+    let encounter = state.encounter
+    let step_ok = encounter_step_value(collision, mut encounter, eye,
+        state.player.facing, state.player.pitch, input.interact, input.fire,
+        mut step_effects)
+    state.encounter = encounter
+    if !step_ok { return TickResult { ok: false, state: state, effects: effects } }
+    state.player.trigger_held = input.fire
+    let result_effects = SimEffects {
+        picked_up: state.encounter.equipped && !equipped,
+        shot: state.encounter.rounds < rounds,
+        empty: equipped && rounds == 0 && input.fire && !trigger_held,
+        hit: state.encounter.health + state.encounter.shield < vitality,
+    }
+    TickResult { ok: true, state: state, effects: result_effects }
+}
+
+@export("chupa_blood_sim_encounter_step")
+pub fn ffi_sim_encounter_step(collision: [u8], encounter: SimEncounter,
+                              eye: SimPoint, yaw: f64, pitch: f64,
+                              interact: bool, fire: bool) -> EncounterStepResult {
+    let state = encounter
+    let effects = empty_effects()
+    let ok = encounter_step_value(collision, mut state, eye, yaw, pitch,
+        interact, fire, mut effects)
+    EncounterStepResult {
+        ok: ok, encounter: state,
+        picked_up: effects.picked_up, hit: effects.hit,
+    }
+}
+
+@export("chupa_blood_sim_encounter_blocks")
+pub fn ffi_sim_encounter_blocks(encounter: SimEncounter, center: SimPoint,
+                                radius: f64, half_height: f64) -> bool {
+    encounter_blocks_value(encounter, center, radius, half_height)
+}
+
+@export("chupa_blood_sim_pose")
+pub fn ffi_sim_pose(active: bool, equipped: bool, health: f64,
+                    delay: u32, interval: u32, yaw: f32, pitch: f32,
+                    eye_x: f32, eye_y: f32, eye_z: f32) -> PoseSnapshot {
+    let empty = [0.0f32; 16]
+    if !active {
+        return PoseSnapshot { active: false, hidden: [false; 3], held_world: empty }
+    }
+    let hidden = [equipped, health <= 0.0, !equipped]
+    let x = std.f32.cos(yaw)
+    let y = std.f32.sin(yaw)
+    let p = std.f32.sin(pitch)
+    let h = std.f32.cos(pitch)
+    let recoil = if interval != 0 { 0.05f32 * delay.to_f32() / interval.to_f32() } else { 0.0f32 }
+    let forward = 0.34f32 - recoil
+    let right = 0.19f32
+    let up = -0.32f32
+    let held: [f32; 16] = [
+        x * h, y * h, p, 0.0,
+        -x * p, -y * p, h, 0.0,
+        -y, x, 0.0, 0.0,
+        eye_x + x * h * forward - y * right - x * p * up,
+        eye_y + y * h * forward + x * right - y * p * up,
+        eye_z + p * forward + h * up, 1.0,
+    ]
+    PoseSnapshot { active: true, hidden: hidden, held_world: held }
+}
+
+test "spawn selection matches the 28-byte record layout" {
+    let bytes: [u8; 56] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 192, 63,
+        0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+    ]
+    let config = SimWalkerConfig {
+        radius: 0.12, half_axis: 0.18, gravity: 3.22,
+        jump_speed: 1.55, min_ground_z: 0.7, skin: 0.0003,
+    }
+    let one = ffi_sim_spawn(bytes, 1, config)
+    assert one.ok
+    assert one.center.x == 1.5 && one.center.y == 2.0 && std.f64.abs(one.center.z - 3.3003) < 1e-12
+    assert !ffi_sim_spawn(bytes, 2, config).ok
+}
