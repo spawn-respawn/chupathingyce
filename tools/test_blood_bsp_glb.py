@@ -245,6 +245,69 @@ class BloodBspGlbTest(unittest.TestCase):
         out = self.check_loader(data)
         self.assertIn('primitives=79 vertices=5790 indices=16509', out)
 
+
+    def test_synthetic_detail_program_and_malformed_shaders(self):
+        tags, pixels, structures = fixture()
+        tags = bytearray(tags)
+        # Request a detail program on the synthetic senv shader with the same
+        # bitmap reused as base, primary, and micro detail map.
+        put16(tags, 3000 + 40, 1)  # env alpha_tested
+        put32(tags, 3000 + 176, 0)  # double_biased_multiply
+        struct.pack_into('<f', tags, 3000 + 180, 1.0)
+        tags[3000 + 184:3000 + 188] = b'mtib'
+        put32(tags, 3000 + 184 + 12, 1)
+        put16(tags, 3000 + 244, 0)
+        struct.pack_into('<f', tags, 3000 + 248, 1.0)
+        tags[3000 + 252:3000 + 256] = b'mtib'
+        put32(tags, 3000 + 252 + 12, 1)
+        result, data = self.run_probe(bytes(tags), pixels, structures)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        assert data is not None
+        json_len = struct.unpack_from('<I', data, 12)[0]
+        doc = json.loads(data[20:20 + json_len])
+        binary = data[20 + json_len + 8:]
+        mat = doc['materials'][0]
+        self.assertEqual(mat['alphaMode'], 'MASK')
+        self.assertEqual(mat['extensions']['CHUPA_surface']['program'], [1])
+        self.assertIn('CHUPA_display_space', doc['extensionsUsed'])
+        self.assertIn('CHUPA_display_space', doc['extensions'])
+        views = {v['name']: v for v in doc['bufferViews'] if v.get('name')}
+        program = views['CHUPA_programs_1']
+        self.assertEqual(program['byteLength'], 452 * 4)
+        floats = struct.unpack_from('<452f', binary, program['byteOffset'])
+        self.assertEqual(floats[:4], (4.0, 0.0, 2.0, 1.0))
+        # base, primary, micro slots point at embedded images (+1), and the
+        # secondary slot is unused.
+        self.assertGreater(floats[4], 0.0)
+        self.assertEqual(floats[5:8], (1.0, 1.0, 1.0))
+        self.assertEqual(floats[28], floats[4])
+        self.assertEqual(floats[29:32], (1.0, 1.0, 1.0))
+        self.assertEqual(floats[52], 0.0)
+        self.assertEqual(floats[76], floats[4])
+        self.assertEqual(floats[77:80], (1.0, 1.0, 1.0))
+        # A derived baked RGBA8 image exists beside the raw bitmap.
+        derived = [i for i, im in enumerate(doc['images'])
+                   if struct.unpack_from('<I', binary, doc['bufferViews'][im['bufferView']]['byteOffset'] + 40)[0] == 1]
+        self.assertTrue(derived)
+        self.assertIn('primitives=1 vertices=3 indices=3', self.check_loader(data))
+
+        # Malformed shader combinations must fail before publishing a GLB.
+        bad = bytearray(tags)
+        put16(bad, 3000 + 176, 3)  # unknown detail function
+        self.assertNotEqual(self.run_probe(bytes(bad), pixels, structures)[0].returncode, 0)
+        bad = bytearray(tags)
+        put32(bad, 3000 + 180, 0x7fc00000)  # nonfinite detail scale
+        self.assertNotEqual(self.run_probe(bytes(bad), pixels, structures)[0].returncode, 0)
+        bad = bytearray(tags)
+        tags_bad = bytearray(tags)
+        tags_bad[3000 + 296:3000 + 300] = b'mtib'
+        put32(tags_bad, 3000 + 296 + 12, 9999)
+        self.assertNotEqual(self.run_probe(bytes(tags_bad), pixels, structures)[0].returncode, 0)
+        bad = bytearray(tags)
+        bad[36:40] = b'ihcs'
+        put32(bad, 3000 + 84, 5)
+        self.assertNotEqual(self.run_probe(bytes(bad), pixels, structures)[0].returncode, 0)
+
     def test_malformed_rejected(self):
         cases = []
         tags, pixels, structures = fixture()
