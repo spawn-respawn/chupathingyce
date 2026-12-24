@@ -3,6 +3,47 @@
 #include "v5_tags.h"
 #include <stdlib.h>
 
+#ifdef CHUPA_BLOOD_SAMPLES
+#include <stdbool.h>
+#include <stddef.h>
+
+/* Must match @repr(C) chupa.halo_banks.CatalogResult: bool then u32. */
+struct chupa_blood_sample_result {
+    bool valid;
+    uint32_t count;
+};
+extern struct chupa_blood_sample_result chupa_blood_halo_sample_catalog(
+    const unsigned char *tags, size_t tags_bytes, uint64_t samples_bytes,
+    uint32_t bank_start, unsigned char *out, size_t out_bytes);
+
+int sample_catalog_open(struct sample_catalog *out, const unsigned char *tags, uint32_t bytes,
+                        uint32_t bank_start, struct chupa_asset_source samples)
+{
+    if (!out || !tags || !samples.read_at || samples.bytes > BANK_LIMIT - BANK_BASE ||
+        bank_start < BANK_BASE || !chupa_asset_range_valid(BANK_LIMIT, bank_start, samples.bytes))
+        return 0;
+    struct chupa_blood_sample_result result = chupa_blood_halo_sample_catalog(
+        tags, bytes, samples.bytes, bank_start, NULL, 0);
+    if (!result.valid) return 0;
+    struct sample_catalog catalog = {.samples = samples};
+    if (result.count) {
+        catalog.entries = calloc(result.count, sizeof(*catalog.entries));
+        if (!catalog.entries) return 0;
+        struct chupa_blood_sample_result filled = chupa_blood_halo_sample_catalog(
+            tags, bytes, samples.bytes, bank_start, (unsigned char *)catalog.entries,
+            (size_t)result.count * sizeof(*catalog.entries));
+        if (!filled.valid || filled.count != result.count) {
+            free(catalog.entries);
+            return 0;
+        }
+        catalog.count = result.count;
+    }
+    *out = catalog;
+    return 1;
+}
+#else
+
+
 enum { SOUND = 164, PITCH_RANGE = 72, PERMUTATION = 124 };
 
 /* Count first, then populate in importer order. Bound both nested walks even
@@ -72,3 +113,5 @@ int sample_catalog_open(struct sample_catalog *out, const unsigned char *tags, u
     *out = catalog;
     return 1;
 }
+
+#endif

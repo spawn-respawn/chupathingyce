@@ -1,0 +1,279 @@
+namespace chupa.render
+
+@repr(C) @derive(Copy)
+pub struct Vec3 { x: f32, y: f32, z: f32 }
+
+@repr(C) @derive(Copy)
+pub struct Mat3 { x_axis: Vec3, y_axis: Vec3, z_axis: Vec3 }
+
+@repr(C) @derive(Copy)
+pub struct Transform3 { basis: Mat3, translation: Vec3, scale: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ViewCrop { left: f32, bottom: f32, right: f32, top: f32 }
+
+@repr(C) @derive(Copy)
+pub struct PerspectiveXY { xx: f32, xz: f32, yy: f32, yz: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ViewPlane { normal: Vec3, distance: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ViewBox { min: Vec3, max: Vec3 }
+
+@repr(C) @derive(Copy)
+pub struct Frustum {
+    planes: [ViewPlane; 6],
+    vertices: [Vec3; 5],
+    midpoint: Vec3,
+    bounds: ViewBox,
+}
+
+fn finite_vec(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn mat3_apply(matrix: Mat3, v: Vec3) -> Vec3 {
+    Vec3 {
+        x: v.x * matrix.x_axis.x + v.y * matrix.y_axis.x + v.z * matrix.z_axis.x,
+        y: v.x * matrix.x_axis.y + v.y * matrix.y_axis.y + v.z * matrix.z_axis.y,
+        z: v.x * matrix.x_axis.z + v.y * matrix.y_axis.z + v.z * matrix.z_axis.z,
+    }
+}
+
+fn transform3_point(transform: Transform3, point: Vec3) -> Vec3 {
+    let mut_point = point
+    if transform.scale != 1.0 {
+        mut_point = Vec3 {
+            x: point.x * transform.scale,
+            y: point.y * transform.scale,
+            z: point.z * transform.scale,
+        }
+    }
+    let basis = transform.basis
+    Vec3 {
+        x: basis.z_axis.x * mut_point.z + basis.y_axis.x * mut_point.y +
+            basis.x_axis.x * mut_point.x + transform.translation.x,
+        y: basis.z_axis.y * mut_point.z + basis.y_axis.y * mut_point.y +
+            basis.x_axis.y * mut_point.x + transform.translation.y,
+        z: basis.z_axis.z * mut_point.z + basis.y_axis.z * mut_point.y +
+            basis.x_axis.z * mut_point.x + transform.translation.z,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct LensResult { ok: bool, xx: f32, xz: f32, yy: f32, yz: f32 }
+
+@export("chupa_blood_render_perspective_from_crop")
+pub fn ffi_perspective_from_crop(width: f32, height: f32, half_fov_tangent: f32,
+                                 crop: ViewCrop) -> LensResult {
+    let failed = LensResult { ok: false, xx: 0.0, xz: 0.0, yy: 0.0, yz: 0.0 }
+    if !width.is_finite() || !height.is_finite() || !half_fov_tangent.is_finite() ||
+        !(width > 0.0 && height > 0.0 && half_fov_tangent > 0.0) ||
+        !(crop.right > crop.left && crop.top > crop.bottom) {
+        return failed
+    }
+    let half_width = (crop.right - crop.left) * 0.5
+    let half_height = (crop.top - crop.bottom) * 0.5
+    if !(half_width > 0.0 && half_height > 0.0) { return failed }
+    let xx = 1.0 / (half_width / height * width * half_fov_tangent)
+    let xz = -((crop.left + crop.right) / half_width * -0.5)
+    let yy = 1.0 / (half_fov_tangent * half_height)
+    let yz = -((crop.bottom + crop.top) / half_height * -0.5)
+    if !xx.is_finite() || !xz.is_finite() || !yy.is_finite() || !yz.is_finite() ||
+        !(xx > 0.0 && yy > 0.0) {
+        return failed
+    }
+    LensResult { ok: true, xx: xx, xz: xz, yy: yy, yz: yz }
+}
+
+fn put_f32(mut out: [u8], at: u64, value: f32) {
+    let _ = chupa.serialization.write_u32_at(mut out, at, std.f32.to_bits(value), .Little)
+}
+
+fn put_vec3(mut out: [u8], at: u64, v: Vec3) {
+    put_f32(mut out, at, v.x)
+    put_f32(mut out, at + 4, v.y)
+    put_f32(mut out, at + 8, v.z)
+}
+
+@export("chupa_blood_render_perspective_matrix")
+pub fn ffi_perspective_matrix(lens: PerspectiveXY, near_plane: ViewPlane,
+                              far_depth: f32, mut out: [f32]) -> bool {
+    if out.len() < 16 || !lens.xx.is_finite() || !lens.yy.is_finite() ||
+        !lens.xz.is_finite() || !lens.yz.is_finite() || !(lens.xx > 0.0 && lens.yy > 0.0) ||
+        !far_depth.is_finite() || !(far_depth > 0.0) ||
+        !finite_vec(near_plane.normal) || !near_plane.distance.is_finite() ||
+        near_plane.normal.z == 0.0 {
+        return false
+    }
+    let inv_z = 1.0 / near_plane.normal.z
+    let offset = -(near_plane.distance * inv_z)
+    if !offset.is_finite() || !(offset < far_depth) { return false }
+    let ax = (inv_z * near_plane.normal.x).to_f64()
+    let ay = (inv_z * near_plane.normal.y).to_f64()
+    let abs_ax = if ax < 0.0 { -ax } else { ax }
+    let abs_ay = if ay < 0.0 { -ay } else { ay }
+    let scale = (far_depth.to_f64() / ((far_depth - offset).to_f64() *
+                 (abs_ax + abs_ay + 1.0))).to_f32()
+    let mut_x = near_plane.normal.x * (inv_z * scale)
+    let mut_y = near_plane.normal.y * (inv_z * scale)
+    let mut_scale = scale
+    let mut_w = -(scale * offset)
+    if !(scale > 0.0) || !scale.is_finite() || !mut_x.is_finite() ||
+        !mut_y.is_finite() || !mut_w.is_finite() {
+        return false
+    }
+    if mut_w > 0.0 {
+        mut_x = -mut_x
+        mut_y = -mut_y
+        mut_scale = -mut_scale
+        mut_w = -mut_w
+    }
+    let matrix: [f32; 16] = [
+        lens.xx, 0.0, -mut_x, 0.0,
+        0.0, lens.yy, -mut_y, 0.0,
+        lens.xz, lens.yz, -mut_scale, -1.0,
+        0.0, 0.0, mut_w, 0.0,
+    ]
+    // C writes out[column][row], which is column-major order above.
+    let i: u64 = 0
+    while i < 16 {
+        out[i] = matrix[i]
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_render_frustum_build")
+pub fn ffi_frustum_build(lens: PerspectiveXY, near_depth: f32, far_depth: f32,
+                         pose: Transform3, mut out: [u8]) -> bool {
+    if out.len() < 192 || pose.scale != 1.0 || !near_depth.is_finite() ||
+        !far_depth.is_finite() || !(near_depth >= 0.0 && far_depth > near_depth) ||
+        !lens.xx.is_finite() || !lens.yy.is_finite() || !lens.xz.is_finite() ||
+        !lens.yz.is_finite() || !(lens.xx > 0.0 && lens.yy > 0.0) {
+        return false
+    }
+    let left_z = 1.0 - lens.xz
+    let bottom_z = 1.0 - lens.yz
+    let view_planes: [ViewPlane; 6] = [
+        ViewPlane { normal: Vec3 { x: -lens.xx, y: 0.0, z: left_z }, distance: 0.0 },
+        ViewPlane { normal: Vec3 { x: lens.xx, y: 0.0, z: 1.0 + lens.xz }, distance: 0.0 },
+        ViewPlane { normal: Vec3 { x: 0.0, y: -lens.yy, z: bottom_z }, distance: 0.0 },
+        ViewPlane { normal: Vec3 { x: 0.0, y: lens.yy, z: 1.0 + lens.yz }, distance: 0.0 },
+        ViewPlane { normal: Vec3 { x: 0.0, y: 0.0, z: 1.0 }, distance: -near_depth },
+        ViewPlane { normal: Vec3 { x: 0.0, y: 0.0, z: -1.0 }, distance: far_depth },
+    ]
+    let planes: [ViewPlane; 6] = [ViewPlane {
+        normal: Vec3 { x: 0.0, y: 0.0, z: 1.0 }, distance: 0.0,
+    }; 6]
+    let i: u64 = 0
+    while i < 6 {
+        let mut_n = view_planes[i].normal
+        if i < 4 {
+            let squared = mut_n.x * mut_n.x + mut_n.y * mut_n.y + mut_n.z * mut_n.z
+            let length = std.f64.sqrt(squared.to_f64()).to_f32()
+            if !(length > 0.0) || !length.is_finite() { return false }
+            let inverse = 1.0 / length
+            mut_n = Vec3 { x: mut_n.x * inverse, y: mut_n.y * inverse, z: mut_n.z * inverse }
+        }
+        mut_n = mat3_apply(pose.basis, mut_n)
+        let distance = view_planes[i].distance +
+            (pose.translation.x * mut_n.x + pose.translation.y * mut_n.y +
+             pose.translation.z * mut_n.z)
+        if !finite_vec(mut_n) || !distance.is_finite() { return false }
+        planes[i] = ViewPlane { normal: mut_n, distance: distance }
+        i += 1
+    }
+
+    let inv_x = 1.0 / lens.xx
+    let inv_y = 1.0 / lens.yy
+    let width = -(inv_x * far_depth)
+    let height = -(inv_y * far_depth)
+    let left = left_z * width
+    let right = (-lens.xz - 1.0) * width
+    let bottom = bottom_z * height
+    let top = (-lens.yz - 1.0) * height
+    let far_corners: [Vec3; 4] = [
+        Vec3 { x: left, y: bottom, z: -far_depth },
+        Vec3 { x: right, y: bottom, z: -far_depth },
+        Vec3 { x: left, y: top, z: -far_depth },
+        Vec3 { x: right, y: top, z: -far_depth },
+    ]
+    let half_z = (far_depth + near_depth) * 0.5
+    let midpoint = transform3_point(pose, Vec3 {
+        x: -(inv_x * half_z * -lens.xz),
+        y: -(inv_y * half_z * -lens.yz),
+        z: -half_z,
+    })
+    if !finite_vec(midpoint) || !finite_vec(pose.translation) { return false }
+
+    let vertices: [Vec3; 5] = [
+        Vec3 { x: 0.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+        Vec3 { x: 0.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+        Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+    ]
+    vertices[4] = pose.translation
+    let corner: u64 = 0
+    while corner < 4 {
+        vertices[corner] = transform3_point(pose, far_corners[corner])
+        corner += 1
+    }
+    let mut_min = vertices[0]
+    let mut_max = vertices[0]
+    let vertex: u64 = 0
+    while vertex < 5 {
+        let v = vertices[vertex]
+        if !finite_vec(v) { return false }
+        if v.x < mut_min.x { mut_min.x = v.x }
+        if v.y < mut_min.y { mut_min.y = v.y }
+        if v.z < mut_min.z { mut_min.z = v.z }
+        if v.x > mut_max.x { mut_max.x = v.x }
+        if v.y > mut_max.y { mut_max.y = v.y }
+        if v.z > mut_max.z { mut_max.z = v.z }
+        vertex += 1
+    }
+    let image: [u8; 192] = [0; 192]
+    let p: u64 = 0
+    while p < 6 {
+        put_vec3(mut image, p * 16, planes[p].normal)
+        put_f32(mut image, p * 16 + 12, planes[p].distance)
+        p += 1
+    }
+    let v: u64 = 0
+    while v < 5 {
+        put_vec3(mut image, 96 + v * 12, vertices[v])
+        v += 1
+    }
+    put_vec3(mut image, 156, midpoint)
+    put_vec3(mut image, 168, mut_min)
+    put_vec3(mut image, 180, mut_max)
+    let k: u64 = 0
+    while k < 192 { out[k] = image[k]; k += 1 }
+    true
+}
+
+test "perspective crop and frustum build validate inputs" {
+    let lens = ffi_perspective_from_crop(16.0, 9.0, 1.0,
+        ViewCrop { left: -1.0, bottom: -1.0, right: 1.0, top: 1.0 })
+    assert lens.ok && lens.xx > 0.0 && lens.yy > 0.0
+    let bad = ffi_perspective_from_crop(0.0, 9.0, 1.0,
+        ViewCrop { left: -1.0, bottom: -1.0, right: 1.0, top: 1.0 })
+    assert !bad.ok
+    let identity = Transform3 {
+        basis: Mat3 {
+            x_axis: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            y_axis: Vec3 { x: 0.0, y: 1.0, z: 0.0 },
+            z_axis: Vec3 { x: 0.0, y: 0.0, z: 1.0 },
+        },
+        translation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+        scale: 1.0,
+    }
+    let out: [u8; 192] = [0; 192]
+    assert ffi_frustum_build(
+        PerspectiveXY { xx: lens.xx, xz: lens.xz, yy: lens.yy, yz: lens.yz },
+        0.1, 100.0, identity, mut out)
+    assert !ffi_frustum_build(
+        PerspectiveXY { xx: lens.xx, xz: lens.xz, yy: lens.yy, yz: lens.yz },
+        1.0, 0.5, identity, mut out)
+}

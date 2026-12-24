@@ -19,7 +19,9 @@ transitional readers declare the v5 constructors; the native headers do not
 import tag or shell definitions. With `--with-blood`, the v5 bitmap catalog
 and BC/texel texture decoding are provided by Blood modules in `media/v5` and
 `engine/render`; the C files remain the fallback and differential references.
-`v5/texture.blood` also packs authored v5 bitmaps into RGBA8 KTX2 and preserves
+`v5/sample_catalog.blood` decodes v5 sound definitions and permutation records
+(pitch ranges, codecs, bank offsets and terminal links) with `sample_catalog.c`
+as the fallback adapter; `v5/texture.blood` also packs authored v5 bitmaps into RGBA8 KTX2 and preserves
 linear 2D DXT1 records as BC1 KTX2 for the sidecar path, with
 `v5/blood_texture.c` as the narrow ownership bridge. `v5/bsp_catalog.blood`,
 `v5/model_catalog.blood` and `v5/object_catalog.blood` own the corresponding v5

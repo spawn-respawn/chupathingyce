@@ -1,0 +1,63 @@
+namespace chupa.physics
+
+@repr(C) @derive(Copy)
+pub struct EdgePoint2 { x: f32, y: f32 }
+
+// enum chupa_edge_kind: INSIDE=0, BEFORE=1, AFTER=2, PROJECTED=3
+@repr(C) @derive(Copy)
+pub struct EdgeResult { kind: u32, x: f32, y: f32 }
+
+// enum chupa_line_edge_kind: NONE=0, ENTER=1, EXIT=2, REJECT=3
+@repr(C) @derive(Copy)
+pub struct LineEdgeResult { kind: u32, t: f32 }
+
+@export("chupa_blood_physics_convex_edge_region")
+pub fn ffi_edge_region(start: EdgePoint2, end: EdgePoint2, point: EdgePoint2) -> EdgeResult {
+    let edge_x = end.x - start.x
+    let edge_y = end.y - start.y
+    let point_x = point.x - start.x
+    let point_y = point.y - start.y
+    if !(point_x * edge_y - point_y * edge_x > 0.0) {
+        return EdgeResult { kind: 0, x: 0.0, y: 0.0 }
+    }
+    let dot = point_x * edge_x + point_y * edge_y
+    if dot < 0.0 {
+        return EdgeResult { kind: 1, x: 0.0, y: 0.0 }
+    }
+    let length_squared = edge_x * edge_x + edge_y * edge_y
+    if dot > length_squared {
+        return EdgeResult { kind: 2, x: 0.0, y: 0.0 }
+    }
+    let t = if length_squared > 0.0 { dot / length_squared } else { 0.0 }
+    EdgeResult { kind: 3, x: t * edge_x + start.x, y: t * edge_y + start.y }
+}
+
+@export("chupa_blood_physics_convex_line_edge")
+pub fn ffi_line_edge(start: EdgePoint2, end: EdgePoint2, point: EdgePoint2,
+                     direction: EdgePoint2, reversed: bool) -> LineEdgeResult {
+    let edge_x = end.x - start.x
+    let edge_y = end.y - start.y
+    let point_x = point.x - start.x
+    let point_y = point.y - start.y
+    // Preserve the legacy single-precision round before division.
+    let edge_cross: f32 = direction.x * edge_y - direction.y * edge_x
+    let point_cross: f32 = edge_x * point_y - edge_y * point_x
+    if edge_cross == 0.0 {
+        let kind = if (point_cross < 0.0) != reversed { 3 } else { 0 }
+        return LineEdgeResult { kind: kind, t: 0.0 }
+    }
+    let kind = if (edge_cross < 0.0) != reversed { 1 } else { 2 }
+    LineEdgeResult { kind: kind, t: point_cross / edge_cross }
+}
+
+test "convex edge classifies interior and projection" {
+    let a = EdgePoint2 { x: 0.0, y: 0.0 }
+    let b = EdgePoint2 { x: 10.0, y: 0.0 }
+    assert ffi_edge_region(a, b, EdgePoint2 { x: 5.0, y: 1.0 }).kind == 0
+    assert ffi_edge_region(a, b, EdgePoint2 { x: -1.0, y: -5.0 }).kind == 1
+    let projected = ffi_edge_region(a, b, EdgePoint2 { x: 5.0, y: -5.0 })
+    assert projected.kind == 3 && projected.x == 5.0 && projected.y == 0.0
+    assert ffi_line_edge(a, b, EdgePoint2 { x: 0.0, y: 1.0 }, EdgePoint2 { x: 1.0, y: 0.0 }, false).kind == 0
+    let hit = ffi_line_edge(a, b, EdgePoint2 { x: 5.0, y: 1.0 }, EdgePoint2 { x: 0.0, y: 1.0 }, false)
+    assert hit.kind == 1 && hit.t == -1.0
+}

@@ -5,6 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+struct chupa_point2;
+struct chupa_box2;
+
 struct chupa_blood_bsp_point { double x, y, z; };
 struct chupa_blood_bsp_hit {
     bool hit;
@@ -29,6 +32,8 @@ struct chupa_blood_walker {
     bool grounded, jump_held;
 };
 struct chupa_blood_walker_result { bool ok; struct chupa_blood_walker player; };
+struct chupa_blood_edge_result { uint32_t kind; float x, y; };
+struct chupa_blood_line_edge_result { uint32_t kind; float t; };
 
 bool chupa_blood_physics_bsp_valid(const unsigned char *data, size_t bytes);
 struct chupa_blood_bsp_result chupa_blood_physics_bsp_sweep(
@@ -49,5 +54,14 @@ struct chupa_blood_walker_result chupa_blood_physics_walker_step(
     const struct chupa_blood_walker_config *config,
     const struct chupa_blood_walker *player,
     double vx, double vy, bool jump, double seconds);
+struct chupa_blood_edge_result chupa_blood_physics_convex_edge_region(
+    const struct chupa_point2 *start, const struct chupa_point2 *end,
+    const struct chupa_point2 *point);
+struct chupa_blood_line_edge_result chupa_blood_physics_convex_line_edge(
+    const struct chupa_point2 *start, const struct chupa_point2 *end,
+    const struct chupa_point2 *point, const struct chupa_point2 *direction, bool reversed);
+struct chupa_point2 chupa_blood_physics_room_move(const struct chupa_box2 *bounds,
+    const struct chupa_box2 *solids, size_t solid_count,
+    const struct chupa_point2 *start, const struct chupa_point2 *delta, float half_extent);
 
 #endif

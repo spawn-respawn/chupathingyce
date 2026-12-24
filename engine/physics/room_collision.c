@@ -1,3 +1,18 @@
+#ifdef CHUPA_BLOOD_PHYSICS
+#include "room_collision.h"
+#include "blood_abi.h"
+#include <assert.h>
+
+struct chupa_point2 chupa_room_move(const struct chupa_room *room,
+    struct chupa_point2 start, struct chupa_point2 delta, float half_extent)
+{
+    assert(room && (room->solids || !room->solid_count));
+    assert(half_extent > 0.f);
+    return chupa_blood_physics_room_move(&room->bounds, room->solids, room->solid_count,
+        &start, &delta, half_extent);
+}
+
+#else
 #include "room_collision.h"
 
 #include <assert.h>
@@ -37,3 +52,4 @@ struct chupa_point2 chupa_room_move(const struct chupa_room *room,
 	start.y = sweep_axis(room, start.y, start.x, delta.y, half_extent, 0);
 	return start;
 }
+#endif

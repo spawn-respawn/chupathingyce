@@ -2,4 +2,9 @@ Package {
     name: "chupa_assets_blood"
     version: "0.1.0"
     entry: "chupa.assets"
+    ffi: Ffi { symbols: [
+        "chupa_host_assets_media_read",
+        "chupa_blood_assets_ktx2",
+        "chupa_blood_assets_wave",
+    ] }
 }

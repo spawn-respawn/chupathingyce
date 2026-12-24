@@ -1,0 +1,11 @@
+Package {
+    name: "chupa_network_blood"
+    version: "0.1.0"
+    entry: "chupa.network"
+    ffi: Ffi { symbols: [
+        "chupa_blood_network_voice_jitter_reset",
+        "chupa_blood_network_voice_jitter_count",
+        "chupa_blood_network_voice_jitter_put",
+        "chupa_blood_network_voice_jitter_take",
+    ] }
+}

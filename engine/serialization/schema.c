@@ -1,3 +1,26 @@
+#ifdef CHUPA_BLOOD_SERIALIZATION
+#include "schema.h"
+#include "blood_abi.h"
+
+int chupa_schema_encode(const struct chupa_schema *schema, unsigned char *wire,
+                        const unsigned char *record)
+{
+    if (!wire || !record || !schema) return 0;
+    return chupa_blood_serialization_schema_encode(
+        schema->fields, schema->count, schema->count, schema->record_bytes, schema->wire_bytes,
+        record, schema->record_bytes, wire, schema->wire_bytes);
+}
+
+int chupa_schema_decode(const struct chupa_schema *schema, unsigned char *record,
+                        const unsigned char *wire)
+{
+    if (!wire || !record || !schema) return 0;
+    return chupa_blood_serialization_schema_decode(
+        schema->fields, schema->count, schema->count, schema->record_bytes, schema->wire_bytes,
+        wire, schema->wire_bytes, record, schema->record_bytes);
+}
+
+#else
 #include "schema.h"
 #include "../assets/content_bytes.h"
 
@@ -46,3 +69,4 @@ int chupa_schema_decode(const struct chupa_schema *schema, unsigned char *record
     }
     return 1;
 }
+#endif

@@ -5,5 +5,8 @@ Package {
     ffi: Ffi { symbols: [
         "chupa_blood_render_bc_decode",
         "chupa_blood_render_texel_decode",
+        "chupa_blood_render_perspective_from_crop",
+        "chupa_blood_render_perspective_matrix",
+        "chupa_blood_render_frustum_build",
     ] }
 }

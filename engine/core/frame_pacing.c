@@ -1,3 +1,29 @@
+#ifdef CHUPA_BLOOD_CORE
+#include "frame_pacing.h"
+#include "blood_abi.h"
+#include <assert.h>
+
+uint16_t chupa_vblank_cadence(uint16_t *phase, uint16_t refresh_hz, uint16_t target_hz)
+{
+    assert(phase);
+    uint64_t result = chupa_blood_core_vblank_cadence(*phase, refresh_hz, target_hz);
+    if ((result >> 32) & 1) *phase = (uint16_t)(result >> 16);
+    return (uint16_t)result;
+}
+
+uint16_t chupa_vblank_until_tick(uint16_t refresh_hz, uint16_t target_hz,
+    float tick_fraction, float ticks_per_blank, float threshold)
+{
+    return chupa_blood_core_vblank_until_tick(refresh_hz, target_hz,
+        tick_fraction, ticks_per_blank, threshold);
+}
+
+float chupa_counter_seconds(int64_t previous, int64_t current, int64_t frequency)
+{
+    return chupa_blood_core_counter_seconds(previous, current, frequency);
+}
+
+#else
 #include "frame_pacing.h"
 
 #include <assert.h>
@@ -47,3 +73,4 @@ float chupa_counter_seconds(int64_t previous, int64_t current, int64_t frequency
     if (previous <= 0 || current < 0 || frequency <= 0) return 0.0f;
     return (float)((double)(current - previous) / (double)frequency);
 }
+#endif

@@ -1,3 +1,21 @@
+#ifdef CHUPA_BLOOD_SERIALIZATION
+#include "crc32.h"
+extern uint32_t chupa_blood_serialization_crc32_begin(void);
+extern uint32_t chupa_blood_serialization_crc32_update(uint32_t crc,
+    const unsigned char *data, size_t bytes);
+
+uint32_t chupa_crc32_begin(void)
+{
+    return chupa_blood_serialization_crc32_begin();
+}
+
+uint32_t chupa_crc32_update(uint32_t crc, void const *buffer, size_t length)
+{
+    return chupa_blood_serialization_crc32_update(crc,
+        (const unsigned char *)buffer, length);
+}
+
+#else
 #include "crc32.h"
 
 static uint32_t const crc32_table[256] =
@@ -53,3 +71,4 @@ uint32_t chupa_crc32_update(uint32_t crc, void const *buffer, size_t length)
 
 	return crc;
 }
+#endif

@@ -1,5 +1,43 @@
 #include "media.h"
 
+#ifdef CHUPA_BLOOD_ASSETS
+#include <stdbool.h>
+#include <stdint.h>
+
+bool chupa_host_assets_media_read(uint64_t token, uint64_t offset,
+                                  unsigned char *out, size_t bytes)
+{
+    return chupa_asset_read((const struct chupa_asset_source *)(uintptr_t)token,
+                            offset, out, bytes);
+}
+
+extern bool chupa_blood_assets_ktx2(uint64_t token, uint64_t source_bytes,
+                                    unsigned char *out, size_t out_bytes);
+extern bool chupa_blood_assets_wave(uint64_t token, uint64_t source_bytes,
+                                    unsigned char *out, size_t out_bytes);
+
+bool chupa_ktx2(const struct chupa_asset_source *source, struct chupa_texture_info *out)
+{
+    if (!source || !out || source->bytes > UINT32_MAX) return false;
+    struct chupa_texture_info info = {0};
+    if (!chupa_blood_assets_ktx2((uint64_t)(uintptr_t)source, source->bytes,
+                                 (unsigned char *)&info, sizeof(info))) return false;
+    *out = info;
+    return true;
+}
+
+bool chupa_wave(const struct chupa_asset_source *source, struct chupa_pcm_info *out)
+{
+    if (!source || !out || source->bytes > UINT32_MAX) return false;
+    struct chupa_pcm_info info = {0};
+    if (!chupa_blood_assets_wave((uint64_t)(uintptr_t)source, source->bytes,
+                                 (unsigned char *)&info, sizeof(info))) return false;
+    *out = info;
+    return true;
+}
+
+#else
+
 /* The catalog uses 32-bit spans. Reject wide offsets rather than truncating. */
 static bool mip_index(const struct chupa_asset_source *source, struct chupa_texture_info *info,
                       uint32_t width, uint32_t height, uint32_t metadata_end)
@@ -92,3 +130,5 @@ bool chupa_wave(const struct chupa_asset_source *source, struct chupa_pcm_info *
     *out = info;
     return true;
 }
+
+#endif

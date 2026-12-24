@@ -1,3 +1,46 @@
+#ifdef CHUPA_BLOOD_NETWORK
+#include "voice_jitter.h"
+#include <string.h>
+#include <stdbool.h>
+
+struct chupa_blood_voice_take { uint32_t kind; int32_t length; };
+extern void chupa_blood_network_voice_jitter_reset(struct voice_jitter *jitter, size_t jitter_len);
+extern int32_t chupa_blood_network_voice_jitter_count(const struct voice_jitter *jitter, size_t jitter_len);
+extern bool chupa_blood_network_voice_jitter_put(struct voice_jitter *jitter, size_t jitter_len,
+    uint32_t now, unsigned short sequence, const unsigned char *data, size_t length);
+extern struct chupa_blood_voice_take chupa_blood_network_voice_jitter_take(
+    struct voice_jitter *jitter, size_t jitter_len, uint32_t now,
+    unsigned char *data, size_t capacity);
+
+void voice_jitter_reset(struct voice_jitter *jitter)
+{
+    chupa_blood_network_voice_jitter_reset(jitter, 1);
+}
+
+int voice_jitter_count(const struct voice_jitter *jitter)
+{
+    return (int)chupa_blood_network_voice_jitter_count(jitter, 1);
+}
+
+int voice_jitter_put(struct voice_jitter *jitter, uint32_t now, unsigned short sequence,
+    const unsigned char *data, int length)
+{
+    if (!jitter || !data || length < 1 || length > VOICE_JITTER_PACKET_SIZE) return 0;
+    return chupa_blood_network_voice_jitter_put(jitter, 1, now, sequence,
+        data, (size_t)length) ? 1 : 0;
+}
+
+int voice_jitter_take(struct voice_jitter *jitter, uint32_t now, unsigned char *data, int *length)
+{
+    *length = 0;
+    if (!jitter || !data) return _voice_jitter_wait;
+    struct chupa_blood_voice_take result = chupa_blood_network_voice_jitter_take(
+        jitter, 1, now, data, VOICE_JITTER_PACKET_SIZE);
+    *length = result.length;
+    return (int)result.kind;
+}
+
+#else
 /*
 VOICE_JITTER.C
 
@@ -165,3 +208,4 @@ int voice_jitter_take(struct voice_jitter *jitter, uint32_t now, unsigned char *
 	}
 	return _voice_jitter_lost;
 }
+#endif

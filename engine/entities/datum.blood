@@ -1,0 +1,165 @@
+namespace chupa.entities
+
+@repr(C) @derive(Copy)
+pub struct DatumState {
+    stride: u32,
+    capacity: u16,
+    cursor: u16,
+    end: u16,
+    live: u16,
+    next: u16,
+}
+
+fn gen_at(records: [u8], stride: u32, slot: u32) -> u16 {
+    let at = slot.to_u64() * stride.to_u64()
+    chupa.serialization.read_u16_at(records, at, .Little) ?? 0
+}
+
+fn put_gen(mut records: [u8], stride: u32, slot: u32, value: u16) {
+    let at = slot.to_u64() * stride.to_u64()
+    let _ = chupa.serialization.write_u16_at(mut records, at, value, .Little)
+}
+
+fn reset_state(mut records: [u8], mut state: [DatumState], seed: u16) -> bool {
+    if state.len() == 0 { return false }
+    let capacity = state[0].capacity
+    let stride = state[0].stride
+    if stride < 2 || records.len() < capacity.to_u64() * stride.to_u64() { return false }
+    state[0].cursor = 0
+    state[0].end = 0
+    state[0].live = 0
+    state[0].next = if seed == 0 { 0x8000 } else { seed }
+    let slot: u32 = 0
+    while slot < capacity.to_u32() {
+        put_gen(mut records, stride, slot, 0)
+        slot += 1
+    }
+    true
+}
+
+@export("chupa_blood_entities_datum_init")
+pub fn ffi_datum_init(mut records: [u8], mut state: [DatumState], capacity: u32,
+                      stride: u32, seed: u16) -> u32 {
+    if state.len() == 0 || capacity == 0 || capacity > 65535 || stride < 2 ||
+        records.len() < capacity.to_u64() * stride.to_u64() {
+        return 0
+    }
+    state[0].stride = stride
+    state[0].capacity = capacity.to_u16()
+    if !reset_state(mut records, mut state, seed) { return 0 }
+    1
+}
+
+@export("chupa_blood_entities_datum_reset")
+pub fn ffi_datum_reset(mut records: [u8], mut state: [DatumState], seed: u16) {
+    let _ = reset_state(mut records, mut state, seed)
+}
+
+fn insert(mut records: [u8], mut state: [DatumState], slot: u16, id: u16) -> u32 {
+    let stride = state[0].stride
+    let offset = slot.to_u64() * stride.to_u64()
+    let i: u64 = 0
+    while i < stride.to_u64() {
+        if offset + i < records.len() { records[offset + i] = 0 }
+        i += 1
+    }
+    put_gen(mut records, stride, slot.to_u32(), id)
+    if slot >= state[0].end { state[0].end = slot + 1 }
+    state[0].live += 1
+    let next = ((state[0].next.to_u32() + 1) & 0xffff).to_u16()
+    state[0].next = if next == 0 { 0x8000 } else { next }
+    (id.to_u32() << 16) | slot.to_u32()
+}
+
+@export("chupa_blood_entities_datum_new")
+pub fn ffi_datum_new(mut records: [u8], mut state: [DatumState]) -> u32 {
+    if state.len() == 0 { return 0xffffffff }
+    while state[0].cursor < state[0].capacity {
+        let slot = state[0].cursor
+        state[0].cursor += 1
+        if gen_at(records, state[0].stride, slot.to_u32()) == 0 {
+            let id = state[0].next
+            return insert(mut records, mut state, slot, id)
+        }
+    }
+    0xffffffff
+}
+
+@export("chupa_blood_entities_datum_new_at")
+pub fn ffi_datum_new_at(mut records: [u8], mut state: [DatumState], handle: u32) -> u32 {
+    if state.len() == 0 { return 0xffffffff }
+    let slot = (handle & 0xffff).to_u16()
+    let id = (handle >> 16).to_u16()
+    if id == 0 || slot >= state[0].capacity ||
+        gen_at(records, state[0].stride, slot.to_u32()) != 0 {
+        return 0xffffffff
+    }
+    insert(mut records, mut state, slot, id)
+}
+
+@export("chupa_blood_entities_datum_get")
+pub fn ffi_datum_get(records: [u8], state: [DatumState], handle: u32) -> i64 {
+    if state.len() == 0 { return -1 }
+    let slot = handle & 0xffff
+    let id = (handle >> 16).to_u16()
+    if id == 0 || slot >= state[0].end.to_u32() ||
+        gen_at(records, state[0].stride, slot) != id {
+        return -1
+    }
+    slot.to_i64() * state[0].stride.to_i64()
+}
+
+@export("chupa_blood_entities_datum_delete")
+pub fn ffi_datum_delete(mut records: [u8], mut state: [DatumState], handle: u32) -> u32 {
+    if state.len() == 0 { return 0 }
+    let slot = handle & 0xffff
+    let id = (handle >> 16).to_u16()
+    if id == 0 || slot >= state[0].end.to_u32() ||
+        gen_at(records, state[0].stride, slot) != id {
+        return 0
+    }
+    let offset = slot.to_u64() * state[0].stride.to_u64()
+    records[offset] = 0
+    records[offset + 1] = 0
+    if slot < state[0].cursor.to_u32() { state[0].cursor = slot.to_u16() }
+    while state[0].end > 0 &&
+        gen_at(records, state[0].stride, state[0].end.to_u32() - 1) == 0 {
+        state[0].end -= 1
+    }
+    state[0].live -= 1
+    1
+}
+
+@export("chupa_blood_entities_datum_scan")
+pub fn ffi_datum_scan(records: [u8], state: [DatumState], start: i32,
+                      direction: i32) -> u32 {
+    if state.len() == 0 || (direction != 1 && direction != -1) { return 0xffffffff }
+    let i = start.to_i64()
+    let end = state[0].end.to_i64()
+    if i < 0 || i >= end { return 0xffffffff }
+    let mut_i = i
+    while mut_i >= 0 && mut_i < end {
+        let id = gen_at(records, state[0].stride, mut_i.to_u32())
+        if id != 0 { return (id.to_u32() << 16) | mut_i.to_u32() }
+        mut_i += direction.to_i64()
+    }
+    0xffffffff
+}
+
+test "datum pool allocates, wraps generations and scans" {
+    let records: [u8; 16] = [0; 16]
+    let state: [DatumState; 1] = [DatumState {
+        stride: 0, capacity: 0, cursor: 0, end: 0, live: 0, next: 0,
+    }]
+    assert ffi_datum_init(mut records, mut state, 2, 8, 0x8000) == 1
+    let first = ffi_datum_new(mut records, mut state)
+    assert first == 0x80000000
+    let second = ffi_datum_new(mut records, mut state)
+    assert second == 0x80010001
+    assert ffi_datum_get(records, state, first) == 0
+    assert ffi_datum_delete(mut records, mut state, first) == 1
+    assert ffi_datum_get(records, state, first) == -1
+    assert ffi_datum_scan(records, state, 0, 1) == second
+    let explicit_handle = (9 << 16) | 0
+    assert ffi_datum_new_at(mut records, mut state, explicit_handle) == explicit_handle
+}

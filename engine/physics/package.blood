@@ -8,5 +8,8 @@ Package {
         "chupa_blood_physics_bsp_raycast",
         "chupa_blood_physics_ground_query",
         "chupa_blood_physics_walker_step",
+        "chupa_blood_physics_convex_edge_region",
+        "chupa_blood_physics_convex_line_edge",
+        "chupa_blood_physics_room_move",
     ] }
 }

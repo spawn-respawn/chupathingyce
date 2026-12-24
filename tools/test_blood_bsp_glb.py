@@ -21,6 +21,8 @@ STUB = '''#include <stdbool.h>
 bool chupa_host_stage_bank(uint64_t t, uint32_t s, uint32_t a, uint32_t z,
                            unsigned char *d, size_t n)
 {(void)t;(void)s;(void)a;(void)z;(void)d;(void)n;return false;}
+bool chupa_host_assets_media_read(uint64_t t, uint64_t o, unsigned char *d, size_t n)
+{(void)t;(void)o;(void)d;(void)n;return false;}
 '''
 
 

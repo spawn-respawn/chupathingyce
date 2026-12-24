@@ -1,3 +1,49 @@
+#ifdef CHUPA_BLOOD_AUDIO
+#include "ima_adpcm.h"
+#include <assert.h>
+
+struct chupa_blood_ima_expand_result {
+    int32_t predictor, index, value;
+};
+struct chupa_blood_ima_quantize_result {
+    uint32_t code;
+    int32_t predictor, index;
+};
+extern struct chupa_blood_ima_expand_result chupa_blood_audio_ima_expand(
+    uint32_t code, int32_t predictor, int32_t index);
+extern struct chupa_blood_ima_quantize_result chupa_blood_audio_ima_quantize(
+    int16_t sample, int32_t predictor, int32_t index);
+extern bool chupa_blood_audio_xbox_adpcm_decode_block(
+    const uint8_t *source, size_t source_bytes, uint32_t channels,
+    int16_t *pcm, size_t pcm_samples);
+
+int chupa_ima_expand(unsigned code, int *predictor, int *index)
+{
+    struct chupa_blood_ima_expand_result result =
+        chupa_blood_audio_ima_expand(code, *predictor, *index);
+    *predictor = result.predictor;
+    *index = result.index;
+    return result.value;
+}
+
+unsigned chupa_ima_quantize(int16_t sample, int *predictor, int *index)
+{
+    struct chupa_blood_ima_quantize_result result =
+        chupa_blood_audio_ima_quantize(sample, *predictor, *index);
+    *predictor = result.predictor;
+    *index = result.index;
+    return result.code;
+}
+
+bool chupa_xbox_adpcm_decode_block(const uint8_t *source, size_t source_bytes,
+    unsigned channels, int16_t *pcm, size_t pcm_samples)
+{
+    if (!source || !pcm) return false;
+    return chupa_blood_audio_xbox_adpcm_decode_block(source, source_bytes,
+        channels, pcm, pcm_samples);
+}
+
+#else
 #include "ima_adpcm.h"
 
 #include <assert.h>
@@ -96,3 +142,4 @@ bool chupa_xbox_adpcm_decode_block(const uint8_t *source, size_t source_bytes,
 	}
 	return true;
 }
+#endif
