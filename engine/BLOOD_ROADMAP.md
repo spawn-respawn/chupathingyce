@@ -91,6 +91,19 @@ and a captured Metal frame. The world catalog/GLB reader, JSON encounter parser,
 renderer submission policy, controls/SDL input bridge and platform/GPU/audio
 adapters remain C or Python boundaries for later checkpoints.
 
+## Pose, submission, world/package and GLB checkpoint
+
+Animation playback, scene submission, world/package loading and GLB loading are now Blood-native with thin C adapters and fallbacks:
+
+- `engine/animation/pose.blood` implements rig/clip validation, curve/full-key sampling, slerp, crossfades, skin matrices and socket attachment (`CHUPA_BLOOD_ANIMATION`).
+- `engine/render/submission3.blood` implements scene/skin/stream validation, bounds and zone state, sky rotation, lighting/shadow matrices, culling and frame packet iteration (`CHUPA_BLOOD_RENDER`).
+- `engine/serialization/json.blood` adds the strict JSON cursor/member/array/number reader; `sha256.blood` adds incremental hashing; `engine/platform/world_catalog.blood` implements catalog resolution, duplicate/order/size/digest/type and resource metadata validation over synchronous host file/visit services (`CHUPA_BLOOD_WORLD_CATALOG`).
+- `engine/platform/glb.blood` implements the GLB/glTF parser, accessor decoding, streams, images (host KTX2 callback and stb PNG/JPEG bridge), materials/extensions, mesh/primitive/vertex/index output, node transforms/instances, skins/weights and animation clips (`CHUPA_BLOOD_GLB_LOADER`).
+
+`tools/test_blood_glb.py` exercises all scene/material/image and animated-motion fixtures through the Blood loader; `tools/test_blood_remaining.py` includes pose and submission3 fixtures; the world/catalog loaders accept the local Blood Gulch package and native world probes. `blood test --release` passes 71 tests.
+
+Remaining C logic is now smaller and explicit: callback-driven `assets/asset_cache.c`, `assets/asset_source.c`, `core/sort.c`, `serialization/datum_checkpoint.c`, `state/registry.c`; AI/navigation under `engine/ai` and `engine/navigation`; inline headers (`memory/hash_probe.h`, `audio/resample.h`, `physics/bsp2d_query.h`, `render/view_geometry.h`); Halo wrapper/cube-atlas helpers in `games/halo/assets/media/{modern_media,media_catalog}.c`; encounter document field parsing in preview; and platform bridges (SDL host/controls/sound, Metal/Vulkan, GPU/audio backends), which are intentionally thin host bridges.
+
 ## Gameplay checkpoint: offline Blood Gulch
 
 Use solo Slayer on loopback with only converted `ui` and `bloodgulch` banks, no `maps/` directory. The existing C shell reached player tick 90 this way. Repeat with the Blood-enabled shell, then `chupa-native` with game-defined behavior. Verify the active loader, spawn, movement, collision, weapons, audio and respawn; compare simulation traces and captures against the C shell. Loading CHB1 alone does not establish Blood-native gameplay.
@@ -111,7 +124,7 @@ Remaining files are now explicit:
 
 ## Next dependency boundaries
 
-- The CBSP query/walker and standalone loop are now Blood-backed through their C adapters; the world catalog/GLB reader and encounter JSON parsing still prepare package data. Keep the remaining host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.
+- The CBSP query/walker, standalone loop, world catalog and GLB reader are now Blood-backed through their C adapters; the encounter document fields still prepare package data. Keep the remaining host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.
 - `games/halo/assets/media/v5/bitmap_catalog.c` is now a C adapter to `bitmap_catalog.blood` when `CHUPA_BLOOD_BITMAPS` is enabled; its C scan remains the fallback. BSP, model/rig/clip and object catalogs likewise use Blood under their per-catalog macros; the sample catalog now delegates to `sample_catalog.blood` under `CHUPA_BLOOD_SAMPLES`. Keep legacy pointers in import code. `games/halo/tags/schema` and `games/halo/maps/scenario` are format/rule sources, not runtime APIs.
 - `tools/halo_levels.py:Section.pointer/records` can reuse translated extents; `primitive`, `shader`, `material` and `starting_locations` need distinct geometry, material and spawn records. Keep Halo packed vectors, shader selection and encounter rules out of the generic GLB writer. Preserve collision and visual fixtures.
 - `tools/world_catalog.py:build/publish` owns resource registration and publication. Match its identity and manifest rules before replacing `tools/native_world/native_main.c:inspect` with a Blood loader. Do not make the standalone runtime parse Xbox tags.
