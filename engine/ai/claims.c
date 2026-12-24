@@ -1,3 +1,32 @@
+#ifdef CHUPA_BLOOD_AI
+#include "blood_abi.h"
+#include <string.h>
+void engine_ai_claims_reset(struct engine_ai_claims *table)
+{
+    if (table) chupa_blood_ai_claims_reset(table, 1);
+}
+bool engine_ai_claims_acquire(struct engine_ai_claims *table, uint32_t scope,
+    uint32_t object, uint32_t owner, uint64_t now_tick, uint64_t duration_ticks)
+{
+    return table && chupa_blood_ai_claims_acquire(table, 1, scope, object, owner,
+        now_tick, duration_ticks);
+}
+bool engine_ai_claims_held_by_other(const struct engine_ai_claims *table,
+    uint32_t scope, uint32_t object, uint32_t owner, uint64_t now_tick)
+{
+    return table && chupa_blood_ai_claims_held_by_other(table, 1, scope, object,
+        owner, now_tick);
+}
+void engine_ai_claims_release(struct engine_ai_claims *table, uint32_t scope,
+    uint32_t object, uint32_t owner)
+{
+    if (table) chupa_blood_ai_claims_release(table, 1, scope, object, owner);
+}
+void engine_ai_claims_release_owner(struct engine_ai_claims *table, uint32_t scope, uint32_t owner)
+{
+    if (table) chupa_blood_ai_claims_release_owner(table, 1, scope, owner);
+}
+#else
 #include "ai/claims.h"
 
 #include <assert.h>
@@ -86,3 +115,4 @@ void engine_ai_claims_release_owner(struct engine_ai_claims *table,
             memset(claim, 0, sizeof(*claim));
     }
 }
+#endif

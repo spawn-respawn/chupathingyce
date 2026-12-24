@@ -1,0 +1,382 @@
+namespace chupa.ai
+
+extern service BehaviorHost {
+    fn tick(callback: u64, context: u64, node: u32, leaf: u32) -> u32 =
+        "chupa_host_ai_behavior_tick";
+    fn cancel(callback: u64, context: u64, node: u32, leaf: u32) =
+        "chupa_host_ai_behavior_cancel";
+    fn relevant(callback: u64, context: u64, node: u32) -> bool =
+        "chupa_host_ai_behavior_relevant";
+}
+
+@repr(C) @derive(Copy)
+pub struct BNode { kind: u32, child_first: u32, child_count: u32, leaf_id: u32 }
+
+@repr(C) @derive(Copy)
+pub struct BDef { nodes: u64, node_count: u32, root: u32 }
+
+@repr(C) @derive(Copy)
+pub struct BFrame { node: u32, child: u32 }
+
+@repr(C) @derive(Copy)
+pub struct BState {
+    frames: [BFrame; 16],
+    depth: u32,
+    running_node: u32,
+    initialized: u32,
+    faulted: u32,
+    pending: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BTraceEvent { kind: u32, node: u32, result: u32 }
+
+@repr(C) @derive(Copy)
+pub struct BTrace {
+    events: [BTraceEvent; 256],
+    capacity: u32,
+    count: u32,
+    truncated: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BCallbacks { context: u64, tick: u64, cancel: u64, trace: u64 }
+
+const NODE_MAX: u32 = 128
+const DEPTH_MAX: u32 = 16
+const NO_NODE: u32 = 128
+
+fn read_node(def: BDef, index: u32) -> BNode needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<BNode>(def.nodes + index.to_u64() * 16).read_at(0)
+}
+fn write_node(def: BDef, index: u32, node: BNode) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<BNode>(def.nodes + index.to_u64() * 16).write_at(0, node)
+}
+
+fn node_valid(node: BNode, count: u32) -> bool {
+    if node.kind == 0 {
+        return node.leaf_id != 0 && node.child_first == 0 && node.child_count == 0
+    }
+    if node.kind != 1 && node.kind != 2 { return false }
+    if node.leaf_id != 0 || node.child_count == 0 || node.child_first >= count {
+        return false
+    }
+    node.child_count <= count - node.child_first
+}
+
+pub fn validate_impl(def: BDef) -> u32 needs { std.Unsafe } {
+    if def.nodes == 0 || def.node_count == 0 || def.node_count > NODE_MAX ||
+        def.root >= def.node_count {
+        return 1
+    }
+    let seen: [u8; 128] = [0; 128]
+    let stack: [u32; 16] = [0; 16]
+    let next_child: [u32; 16] = [0; 16]
+    let i: u32 = 0
+    while i < def.node_count {
+        if !node_valid(read_node(def, i), def.node_count) { return 1 }
+        i += 1
+    }
+    let depth: u32 = 1
+    let visited: u32 = 1
+    stack[0] = def.root
+    seen[def.root.to_u64()] = 1
+    let work: u32 = 0
+    while work < 2 * NODE_MAX {
+        if depth == 0 || depth > DEPTH_MAX { return 1 }
+        let frame = depth - 1
+        let node = read_node(def, stack[frame.to_u64()])
+        if next_child[frame.to_u64()] == node.child_count {
+            depth -= 1
+            if depth == 0 {
+                return if visited == def.node_count { 0 } else { 1 }
+            }
+            work += 1
+            continue
+        }
+        let child = node.child_first + next_child[frame.to_u64()]
+        next_child[frame.to_u64()] += 1
+        if child >= def.node_count || seen[child.to_u64()] != 0 { return 1 }
+        if depth == DEPTH_MAX { return 2 }
+        seen[child.to_u64()] = 1
+        visited += 1
+        stack[depth.to_u64()] = child
+        next_child[depth.to_u64()] = 0
+        depth += 1
+        work += 1
+    }
+    1
+}
+
+fn reset_state() -> BState {
+    BState {
+        frames: [BFrame { node: 0, child: 0 }; 16], depth: 0,
+        running_node: NO_NODE, initialized: 1, faulted: 0, pending: 0,
+    }
+}
+
+@export("chupa_blood_ai_behavior_validate")
+pub fn ffi_behavior_validate(def_addr: u64) -> u32 {
+    provide { std.Unsafe } {
+        if def_addr == 0 { return 1 }
+        let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
+        validate_impl(def)
+    }
+}
+
+@export("chupa_blood_ai_behavior_begin")
+pub fn ffi_behavior_begin(state_addr: u64, def_addr: u64) -> u32 {
+    provide { std.Unsafe } {
+        if state_addr == 0 { return 1 }
+        if def_addr == 0 { return 1 }
+        let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
+        let status = validate_impl(def)
+        if status == 0 {
+            std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, reset_state())
+        }
+        status
+    }
+}
+
+fn trace_append(callbacks: BCallbacks, kind: u32, node: u32, result: u32) needs { std.Unsafe } {
+    if callbacks.trace == 0 { return }
+    let trace = std.ffi.Ptr.from_raw<BTrace>(callbacks.trace).read_at(0)
+    if trace.count == trace.capacity {
+        let mut_trace = trace
+        mut_trace.truncated = true
+        std.ffi.MutPtr.from_raw<BTrace>(callbacks.trace).write_at(0, mut_trace)
+        return
+    }
+    let mut_trace = trace
+    mut_trace.events[mut_trace.count.to_u64()] = BTraceEvent {
+        kind: kind, node: node, result: result,
+    }
+    mut_trace.count += 1
+    std.ffi.MutPtr.from_raw<BTrace>(callbacks.trace).write_at(0, mut_trace)
+}
+
+fn execution_valid(state: BState, def: BDef, callbacks_addr: u64) -> bool needs { std.Unsafe } {
+    if callbacks_addr == 0 || state.initialized != 1 || state.depth > DEPTH_MAX ||
+        state.pending > 2 || validate_impl(def) != 0 {
+        return false
+    }
+    let callbacks = std.ffi.Ptr.from_raw<BCallbacks>(callbacks_addr).read_at(0)
+    if callbacks.tick == 0 || callbacks.cancel == 0 { return false }
+    if callbacks.trace != 0 {
+        let trace = std.ffi.Ptr.from_raw<BTrace>(callbacks.trace).read_at(0)
+        if trace.capacity > 256 || trace.count > trace.capacity { return false }
+    }
+    if state.running_node != NO_NODE {
+        if state.running_node >= def.node_count ||
+            read_node(def, state.running_node).kind != 0 {
+            return false
+        }
+    }
+    let i: u32 = 0
+    while i < state.depth {
+        let frame = state.frames[i.to_u64()]
+        if frame.node >= def.node_count { return false }
+        let node = read_node(def, frame.node)
+        if node.kind != 0 && frame.child >= node.child_count { return false }
+        if i == 0 && frame.node != def.root { return false }
+        if i > 0 {
+            let parent = state.frames[(i - 1).to_u64()]
+            let parent_node = read_node(def, parent.node)
+            if parent_node.kind == 0 ||
+                frame.node != parent_node.child_first + parent.child {
+                return false
+            }
+        }
+        if state.pending != 0 && node.kind == 0 { return false }
+        i += 1
+    }
+    if state.running_node != NO_NODE &&
+        (state.depth == 0 || state.pending != 0 ||
+         state.frames[(state.depth - 1).to_u64()].node != state.running_node) {
+        return false
+    }
+    true
+}
+
+fn propagate_result(state: BState, def: BDef, callbacks: BCallbacks) -> BState needs { std.Unsafe } {
+    let mut_state = state
+    let frame_index = mut_state.depth - 1
+    let frame = mut_state.frames[frame_index.to_u64()]
+    let node = read_node(def, frame.node)
+    let advance = (node.kind == 2 && mut_state.pending == 1) ||
+        (node.kind == 1 && mut_state.pending == 2)
+    if advance {
+        if node.kind == 1 {
+            trace_append(callbacks, 1, node.child_first + frame.child, 1)
+        }
+        mut_state.frames[frame_index.to_u64()].child = frame.child + 1
+        if frame.child + 1 < node.child_count {
+            mut_state.pending = 0
+            return mut_state
+        }
+    }
+    mut_state.depth -= 1
+    mut_state
+}
+
+fn tick_leaf(state: BState, def: BDef, index: u32, callbacks: BCallbacks,
+             callback_addr: u64) -> (u32, BState) needs { BehaviorHost, std.Unsafe } {
+    let node = read_node(def, index)
+    let result = BehaviorHost.tick(callback_addr, callbacks.context, index, node.leaf_id)
+    let normalized = if result == 0 || result == 1 || result == 2 { result } else { 4 }
+    trace_append(callbacks, 2, index, normalized)
+    let mut_state = state
+    if result == 2 {
+        mut_state.running_node = index
+        return (2, mut_state)
+    }
+    if result != 0 && result != 1 {
+        mut_state.running_node = index
+        mut_state.faulted = 1
+        return (4, mut_state)
+    }
+    mut_state.running_node = NO_NODE
+    mut_state.depth -= 1
+    mut_state.pending = result + 1
+    (result, mut_state)
+}
+
+@export("chupa_blood_ai_behavior_step")
+pub fn ffi_behavior_step(state_addr: u64, def_addr: u64, work_budget: u32,
+                         callbacks_addr: u64) -> u32 {
+    provide { BehaviorHost, std.Unsafe } {
+        if state_addr == 0 || def_addr == 0 { return 4 }
+        let state = std.ffi.Ptr.from_raw<BState>(state_addr).read_at(0)
+        let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
+        if !execution_valid(state, def, callbacks_addr) || work_budget == 0 ||
+            work_budget > 2 * NODE_MAX || state.faulted != 0 {
+            return 4
+        }
+        let callbacks = std.ffi.Ptr.from_raw<BCallbacks>(callbacks_addr).read_at(0)
+        let mut_state = state
+        if mut_state.depth == 0 && mut_state.pending == 0 {
+            mut_state.frames[0] = BFrame { node: def.root, child: 0 }
+            mut_state.depth = 1
+        }
+        let mut_work: u32 = 0
+        while mut_work < work_budget {
+            if mut_state.depth == 0 {
+                let result = mut_state.pending - 1
+                mut_state.pending = 0
+                std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, mut_state)
+                return result
+            }
+            if mut_state.pending != 0 {
+                mut_state = propagate_result(mut_state, def, callbacks)
+                mut_work += 1
+                continue
+            }
+            let frame = mut_state.frames[(mut_state.depth - 1).to_u64()]
+            let node = read_node(def, frame.node)
+            if node.kind == 0 {
+                let outcome = tick_leaf(mut_state, def, frame.node, callbacks, callbacks.tick)
+                mut_state = outcome.1
+                if outcome.0 == 2 || outcome.0 == 4 {
+                    std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, mut_state)
+                    return outcome.0
+                }
+            } else {
+                trace_append(callbacks, 0, node.child_first + frame.child, 2)
+                mut_state.frames[mut_state.depth.to_u64()] = BFrame {
+                    node: node.child_first + frame.child, child: 0,
+                }
+                mut_state.depth += 1
+            }
+            mut_work += 1
+        }
+        if mut_state.depth == 0 {
+            let result = mut_state.pending - 1
+            mut_state.pending = 0
+            std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, mut_state)
+            return result
+        }
+        trace_append(callbacks, 5, NO_NODE, 3)
+        std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, mut_state)
+        3
+    }
+}
+
+@export("chupa_blood_ai_behavior_cancel")
+pub fn ffi_behavior_cancel(state_addr: u64, def_addr: u64, callbacks_addr: u64) -> u32 {
+    provide { BehaviorHost, std.Unsafe } {
+        if state_addr == 0 || def_addr == 0 { return 4 }
+        let state = std.ffi.Ptr.from_raw<BState>(state_addr).read_at(0)
+        let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
+        if !execution_valid(state, def, callbacks_addr) { return 4 }
+        let callbacks = std.ffi.Ptr.from_raw<BCallbacks>(callbacks_addr).read_at(0)
+        if state.running_node != NO_NODE {
+            let index = state.running_node
+            trace_append(callbacks, 4, index, 0)
+            BehaviorHost.cancel(callbacks.cancel, callbacks.context, index,
+                                read_node(def, index).leaf_id)
+        }
+        std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, reset_state())
+        0
+    }
+}
+
+@export("chupa_blood_ai_behavior_reevaluate")
+pub fn ffi_behavior_reevaluate(state_addr: u64, def_addr: u64, scan_budget: u32,
+                               relevant_callback: u64, callbacks_addr: u64) -> u32 {
+    provide { BehaviorHost, std.Unsafe } {
+        if state_addr == 0 || def_addr == 0 || relevant_callback == 0 ||
+            callbacks_addr == 0 {
+            return 4
+        }
+        let state = std.ffi.Ptr.from_raw<BState>(state_addr).read_at(0)
+        let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
+        if !execution_valid(state, def, callbacks_addr) || scan_budget == 0 ||
+            scan_budget > NODE_MAX || state.faulted != 0 ||
+            state.running_node == NO_NODE {
+            return 4
+        }
+        let callbacks = std.ffi.Ptr.from_raw<BCallbacks>(callbacks_addr).read_at(0)
+        let mut_state = state
+        let mut_candidates: u32 = 0
+        let level: u32 = 0
+        while level < mut_state.depth {
+            let frame = mut_state.frames[level.to_u64()]
+            let node = read_node(def, frame.node)
+            if node.kind == 1 { mut_candidates += frame.child }
+            level += 1
+        }
+        if mut_candidates > scan_budget {
+            trace_append(callbacks, 5, NO_NODE, 3)
+            return 3
+        }
+        let scan_level: u32 = 0
+        while scan_level < mut_state.depth {
+            let mut_frame = mut_state.frames[scan_level.to_u64()]
+            let node = read_node(def, mut_frame.node)
+            if node.kind == 1 {
+                let child: u32 = 0
+                while child < mut_frame.child {
+                    let index = node.child_first + child
+                    let eligible = BehaviorHost.relevant(relevant_callback,
+                        callbacks.context, index)
+                    trace_append(callbacks, 3, index, if eligible { 0 } else { 1 })
+                    if eligible {
+                        let running = mut_state.running_node
+                        trace_append(callbacks, 4, running, 0)
+                        BehaviorHost.cancel(callbacks.cancel, callbacks.context, running,
+                                            read_node(def, running).leaf_id)
+                        mut_state.frames[scan_level.to_u64()].child = child
+                        mut_state.depth = scan_level + 1
+                        mut_state.running_node = NO_NODE
+                        mut_state.pending = 0
+                        std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, mut_state)
+                        return 0
+                    }
+                    child += 1
+                }
+            }
+            scan_level += 1
+        }
+        2
+    }
+}

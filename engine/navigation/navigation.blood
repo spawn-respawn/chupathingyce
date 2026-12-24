@@ -1,0 +1,210 @@
+namespace chupa.navigation
+
+@repr(C) @derive(Copy)
+pub struct NavLink {
+    source_node: u32,
+    destination_node: u32,
+    cost: u32,
+    required_capabilities: u32,
+    traversal_id: u32,
+    enabled: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavGraph {
+    links: u64,
+    node_count: u32,
+    link_count: u32,
+    revision: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavRoute {
+    revision: u64,
+    cost: u64,
+    link_count: u32,
+    link_indices: [u32; 255],
+}
+
+@repr(C) @derive(Copy)
+pub struct NavSearch {
+    graph: u64,
+    revision: u64,
+    distances: [u64; 256],
+    predecessor_links: [u32; 256],
+    closed: [u8; 256],
+    start_node: u32,
+    goal_node: u32,
+    capabilities: u32,
+    status: u32,
+}
+
+const NODES_MAX: u32 = 256
+const LINKS_MAX: u32 = 2048
+const INDEX_NONE: u32 = 0xffffffff
+
+fn graph_valid(graph: NavGraph) -> bool needs { std.Unsafe } {
+    if graph.node_count == 0 || graph.node_count > NODES_MAX ||
+        graph.link_count > LINKS_MAX ||
+        (graph.link_count != 0 && graph.links == 0) {
+        return false
+    }
+    let i: u32 = 0
+    while i < graph.link_count {
+        let link = std.ffi.Ptr.from_raw<NavLink>(graph.links + i.to_u64() * 24).read_at(0)
+        if link.source_node >= graph.node_count ||
+            link.destination_node >= graph.node_count || link.cost == 0 {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn link_at(graph: NavGraph, index: u32) -> NavLink needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<NavLink>(graph.links + index.to_u64() * 24).read_at(0)
+}
+
+fn nearest_node(search: NavSearch, node_count: u32) -> u32 {
+    let best: u32 = INDEX_NONE
+    let best_distance: u64 = 0xffffffffffffffff
+    let mut_best = best
+    let mut_distance = best_distance
+    let i: u32 = 0
+    while i < node_count {
+        if search.closed[i.to_u64()] == 0 &&
+            search.distances[i.to_u64()] < mut_distance {
+            mut_best = i
+            mut_distance = search.distances[i.to_u64()]
+        }
+        i += 1
+    }
+    mut_best
+}
+
+@export("chupa_blood_navigation_begin")
+pub fn ffi_nav_begin(search_addr: u64, graph_addr: u64, start_node: u32,
+                     goal_node: u32, capabilities: u32) -> u32 {
+    provide { std.Unsafe } {
+        if search_addr == 0 { return 0 }
+        let empty = NavSearch {
+            graph: 0, revision: 0, distances: [0; 256],
+            predecessor_links: [0; 256], closed: [0; 256],
+            start_node: 0, goal_node: 0, capabilities: 0, status: 0,
+        }
+        std.ffi.MutPtr.from_raw<NavSearch>(search_addr).write_at(0, empty)
+        if graph_addr == 0 { return 0 }
+        let graph = std.ffi.Ptr.from_raw<NavGraph>(graph_addr).read_at(0)
+        if !graph_valid(graph) || start_node >= graph.node_count ||
+            goal_node >= graph.node_count {
+            return 0
+        }
+        let mut_search = empty
+        mut_search.graph = graph_addr
+        mut_search.revision = graph.revision
+        mut_search.start_node = start_node
+        mut_search.goal_node = goal_node
+        mut_search.capabilities = capabilities
+        mut_search.status = 1
+        let i: u32 = 0
+        while i < graph.node_count {
+            mut_search.distances[i.to_u64()] = 0xffffffffffffffff
+            mut_search.predecessor_links[i.to_u64()] = INDEX_NONE
+            i += 1
+        }
+        mut_search.distances[start_node.to_u64()] = 0
+        std.ffi.MutPtr.from_raw<NavSearch>(search_addr).write_at(0, mut_search)
+        1
+    }
+}
+
+@export("chupa_blood_navigation_step")
+pub fn ffi_nav_step(search_addr: u64, graph_addr: u64, expansion_budget: u32) -> u32 {
+    provide { std.Unsafe } {
+        if search_addr == 0 || graph_addr == 0 { return 0 }
+        let mut_search = std.ffi.Ptr.from_raw<NavSearch>(search_addr).read_at(0)
+        let graph = std.ffi.Ptr.from_raw<NavGraph>(graph_addr).read_at(0)
+        if mut_search.status == 0 { return 0 }
+        if mut_search.graph != graph_addr || mut_search.revision != graph.revision {
+            mut_search.status = 4
+            std.ffi.MutPtr.from_raw<NavSearch>(search_addr).write_at(0, mut_search)
+            return 4
+        }
+        if expansion_budget == 0 || expansion_budget > NODES_MAX { return 0 }
+        if mut_search.status != 1 { return mut_search.status }
+        let expansion: u32 = 0
+        while expansion < expansion_budget {
+            let node = nearest_node(mut_search, graph.node_count)
+            if node == INDEX_NONE {
+                mut_search.status = 3
+                break
+            }
+            mut_search.closed[node.to_u64()] = 1
+            if node == mut_search.goal_node {
+                mut_search.status = 2
+                break
+            }
+            let li: u32 = 0
+            while li < graph.link_count {
+                let link = link_at(graph, li)
+                if link.source_node == node && link.enabled {
+                    if (link.required_capabilities & mut_search.capabilities) ==
+                        link.required_capabilities &&
+                        mut_search.closed[link.destination_node.to_u64()] == 0 {
+                        let distance = mut_search.distances[node.to_u64()] + link.cost.to_u64()
+                        if distance < mut_search.distances[link.destination_node.to_u64()] {
+                            mut_search.distances[link.destination_node.to_u64()] = distance
+                            mut_search.predecessor_links[link.destination_node.to_u64()] = li
+                        }
+                    }
+                }
+                li += 1
+            }
+            expansion += 1
+        }
+        std.ffi.MutPtr.from_raw<NavSearch>(search_addr).write_at(0, mut_search)
+        mut_search.status
+    }
+}
+
+@export("chupa_blood_navigation_result")
+pub fn ffi_nav_result(search_addr: u64, graph_addr: u64, route_addr: u64) -> u32 {
+    provide { std.Unsafe } {
+        if route_addr == 0 { return 0 }
+        let zero_route = NavRoute {
+            revision: 0, cost: 0, link_count: 0, link_indices: [0; 255],
+        }
+        std.ffi.MutPtr.from_raw<NavRoute>(route_addr).write_at(0, zero_route)
+        if search_addr == 0 || graph_addr == 0 { return 0 }
+        let search = std.ffi.Ptr.from_raw<NavSearch>(search_addr).read_at(0)
+        let graph = std.ffi.Ptr.from_raw<NavGraph>(graph_addr).read_at(0)
+        if search.status == 0 { return 0 }
+        if search.graph != graph_addr || search.revision != graph.revision { return 4 }
+        if search.status != 2 { return search.status }
+        let mut_route = zero_route
+        let mut_node = search.goal_node
+        let index: u32 = 0
+        while index < 255 && mut_node != search.start_node {
+            let link_index = search.predecessor_links[mut_node.to_u64()]
+            if link_index >= graph.link_count { return 0 }
+            mut_route.link_indices[mut_route.link_count.to_u64()] = link_index
+            mut_route.link_count += 1
+            mut_node = link_at(graph, link_index).source_node
+            index += 1
+        }
+        if mut_node != search.start_node { return 0 }
+        let half = mut_route.link_count / 2
+        let i: u32 = 0
+        while i < half {
+            let reverse = mut_route.link_count - 1 - i
+            let saved = mut_route.link_indices[i.to_u64()]
+            mut_route.link_indices[i.to_u64()] = mut_route.link_indices[reverse.to_u64()]
+            mut_route.link_indices[reverse.to_u64()] = saved
+            i += 1
+        }
+        mut_route.revision = search.revision
+        mut_route.cost = search.distances[search.goal_node.to_u64()]
+        std.ffi.MutPtr.from_raw<NavRoute>(route_addr).write_at(0, mut_route)
+        2
+    }
+}

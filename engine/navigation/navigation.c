@@ -1,3 +1,39 @@
+#ifdef CHUPA_BLOOD_NAVIGATION
+#include "navigation.h"
+#include <stdint.h>
+
+extern uint32_t chupa_blood_navigation_begin(uint64_t search, uint64_t graph,
+    uint32_t start, uint32_t goal, uint32_t capabilities);
+extern uint32_t chupa_blood_navigation_step(uint64_t search, uint64_t graph,
+    uint32_t budget);
+extern uint32_t chupa_blood_navigation_result(uint64_t search, uint64_t graph,
+    uint64_t route);
+
+enum engine_ai_nav_status engine_ai_nav_begin(struct engine_ai_nav_search *search,
+    const struct engine_ai_nav_graph *graph, uint32_t start_node, uint32_t goal_node,
+    uint32_t capabilities)
+{
+    if (!search) return ENGINE_AI_NAV_INVALID;
+    return (enum engine_ai_nav_status)chupa_blood_navigation_begin(
+        (uint64_t)(uintptr_t)search, (uint64_t)(uintptr_t)graph,
+        start_node, goal_node, capabilities);
+}
+enum engine_ai_nav_status engine_ai_nav_step(struct engine_ai_nav_search *search,
+    const struct engine_ai_nav_graph *graph, uint32_t expansion_budget)
+{
+    if (!search || !graph) return ENGINE_AI_NAV_INVALID;
+    return (enum engine_ai_nav_status)chupa_blood_navigation_step(
+        (uint64_t)(uintptr_t)search, (uint64_t)(uintptr_t)graph, expansion_budget);
+}
+enum engine_ai_nav_status engine_ai_nav_result(const struct engine_ai_nav_search *search,
+    const struct engine_ai_nav_graph *graph, struct engine_ai_nav_route *route)
+{
+    if (!search || !graph || !route) return ENGINE_AI_NAV_INVALID;
+    return (enum engine_ai_nav_status)chupa_blood_navigation_result(
+        (uint64_t)(uintptr_t)search, (uint64_t)(uintptr_t)graph,
+        (uint64_t)(uintptr_t)route);
+}
+#else
 /* Deterministic Dijkstra baseline for small cooked region/portal graphs.
  * Positive edge costs bound predecessor chains to node_count - 1 edges.
  * Large polygon meshes need a separately profiled solver/cooker, not larger caps. */
@@ -197,3 +233,4 @@ static void relax_links(struct engine_ai_nav_search *search, uint32_t node)
         }
     }
 }
+#endif

@@ -114,6 +114,22 @@ uint64_t chupa_host_catalog_size(uint64_t t, uint64_t h){(void)t;(void)h;return 
 uint64_t chupa_host_catalog_read(uint64_t t, uint64_t h, uint64_t o, unsigned char *d, size_t n)
 {(void)t;(void)h;(void)o;(void)d;(void)n;return 0;}
 void chupa_host_catalog_close(uint64_t t, uint64_t h){(void)t;(void)h;}
+uint32_t chupa_host_ai_intent_execute(uint64_t a, uint64_t b, uint64_t c, void *d, size_t e)
+{(void)a;(void)b;(void)c;(void)d;(void)e;return 0;}
+uint32_t chupa_host_ai_behavior_tick(uint64_t a, uint64_t b, uint32_t c, uint32_t d)
+{(void)a;(void)b;(void)c;(void)d;return 0;}
+void chupa_host_ai_behavior_cancel(uint64_t a, uint64_t b, uint32_t c, uint32_t d)
+{(void)a;(void)b;(void)c;(void)d;}
+bool chupa_host_ai_behavior_relevant(uint64_t a, uint64_t b, uint32_t c)
+{(void)a;(void)b;(void)c;return false;}
+uint32_t chupa_host_ai_traversal_availability(uint64_t a, uint64_t b, uint32_t c, uint32_t d, uint32_t e)
+{(void)a;(void)b;(void)c;(void)d;(void)e;return 0;}
+uint32_t chupa_host_ai_traversal_reserve(uint64_t a, uint64_t b, uint32_t c, uint32_t d, uint32_t e, uint64_t *f, size_t g)
+{(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;return 0;}
+uint32_t chupa_host_ai_traversal_execute(uint64_t a, uint64_t b, uint32_t c, uint32_t d, uint32_t e, uint64_t f)
+{(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;return 0;}
+void chupa_host_ai_traversal_release(uint64_t a, uint64_t b, uint32_t c, uint64_t d, uint32_t e)
+{(void)a;(void)b;(void)c;(void)d;(void)e;}
 uint64_t chupa_host_glb_alloc(uint64_t n){(void)n;return 0;}
 uint64_t chupa_host_glb_realloc(uint64_t p, uint64_t n){(void)p;(void)n;return 0;}
 void chupa_host_glb_free(uint64_t p){(void)p;}

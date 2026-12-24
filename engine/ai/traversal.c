@@ -1,3 +1,82 @@
+#ifdef CHUPA_BLOOD_NAVIGATION
+#include "blood_abi.h"
+
+uint32_t chupa_host_ai_traversal_availability(uint64_t callback, uint64_t context,
+    uint32_t traversal_id, uint32_t source, uint32_t destination)
+{
+    if (!callback) return ENGINE_AI_TRAVERSAL_AVAILABILITY_ERROR;
+    enum engine_ai_traversal_availability (*fn)(void *, uint32_t, uint32_t, uint32_t) =
+        (enum engine_ai_traversal_availability (*)(void *, uint32_t, uint32_t, uint32_t))
+        (uintptr_t)callback;
+    return (uint32_t)fn((void *)(uintptr_t)context, traversal_id, source, destination);
+}
+uint32_t chupa_host_ai_traversal_reserve(uint64_t callback, uint64_t context,
+    uint32_t traversal_id, uint32_t source, uint32_t destination,
+    uint64_t *reservation, size_t reservation_len)
+{
+    if (reservation_len) reservation[0] = 0;
+    if (!callback) return ENGINE_AI_TRAVERSAL_RESERVATION_ERROR;
+    enum engine_ai_traversal_reservation_result (*fn)(void *, uint32_t, uint32_t, uint32_t,
+        uint64_t *) =
+        (enum engine_ai_traversal_reservation_result (*)(void *, uint32_t, uint32_t,
+        uint32_t, uint64_t *))(uintptr_t)callback;
+    return (uint32_t)fn((void *)(uintptr_t)context, traversal_id, source, destination,
+                        reservation);
+}
+uint32_t chupa_host_ai_traversal_execute(uint64_t callback, uint64_t context,
+    uint32_t traversal_id, uint32_t source, uint32_t destination, uint64_t reservation)
+{
+    if (!callback) return ENGINE_AI_TRAVERSAL_EXECUTION_ERROR;
+    enum engine_ai_traversal_execution_result (*fn)(void *, uint32_t, uint32_t, uint32_t,
+        uint64_t) =
+        (enum engine_ai_traversal_execution_result (*)(void *, uint32_t, uint32_t,
+        uint32_t, uint64_t))(uintptr_t)callback;
+    return (uint32_t)fn((void *)(uintptr_t)context, traversal_id, source, destination,
+                        reservation);
+}
+void chupa_host_ai_traversal_release(uint64_t callback, uint64_t context,
+    uint32_t traversal_id, uint64_t reservation, uint32_t reason)
+{
+    if (!callback) return;
+    void (*fn)(void *, uint32_t, uint64_t, enum engine_ai_traversal_release_reason) =
+        (void (*)(void *, uint32_t, uint64_t, enum engine_ai_traversal_release_reason))
+        (uintptr_t)callback;
+    fn((void *)(uintptr_t)context, traversal_id, reservation,
+       (enum engine_ai_traversal_release_reason)reason);
+}
+
+bool engine_ai_traversal_begin(struct engine_ai_traversal_state *state,
+    const struct engine_ai_nav_graph *graph, const struct engine_ai_nav_route *route,
+    uint32_t capabilities)
+{
+    return chupa_blood_ai_traversal_begin((uint64_t)(uintptr_t)state,
+        (uint64_t)(uintptr_t)graph, (uint64_t)(uintptr_t)route, capabilities);
+}
+bool engine_ai_traversal_target_node(const struct engine_ai_traversal_state *state,
+    const struct engine_ai_nav_graph *graph, uint32_t *target_node)
+{
+    return chupa_blood_ai_traversal_target_node((uint64_t)(uintptr_t)state,
+        (uint64_t)(uintptr_t)graph, (uint64_t)(uintptr_t)target_node);
+}
+enum engine_ai_traversal_result engine_ai_traversal_step(
+    struct engine_ai_traversal_state *state, const struct engine_ai_nav_graph *graph,
+    uint64_t resource_revision, uint32_t capabilities, bool target_reached,
+    const struct engine_ai_traversal_callbacks *callbacks, void *context)
+{
+    return (enum engine_ai_traversal_result)chupa_blood_ai_traversal_step(
+        (uint64_t)(uintptr_t)state, (uint64_t)(uintptr_t)graph, resource_revision,
+        capabilities, target_reached, (uint64_t)(uintptr_t)callbacks,
+        (uint64_t)(uintptr_t)context);
+}
+enum engine_ai_traversal_result engine_ai_traversal_cancel(
+    struct engine_ai_traversal_state *state,
+    const struct engine_ai_traversal_callbacks *callbacks, void *context)
+{
+    return (enum engine_ai_traversal_result)chupa_blood_ai_traversal_cancel(
+        (uint64_t)(uintptr_t)state, (uint64_t)(uintptr_t)callbacks,
+        (uint64_t)(uintptr_t)context);
+}
+#else
 /* Bounded per-agent execution of directed navigation route links. */
 #include "traversal.h"
 
@@ -399,3 +478,4 @@ static enum engine_ai_traversal_result step_special(
             ENGINE_AI_TRAVERSAL_FAILED_RESULT, ENGINE_AI_TRAVERSAL_RELEASE_FAILED);
     }
 }
+#endif

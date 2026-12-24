@@ -1,3 +1,11 @@
+#ifdef CHUPA_BLOOD_AI
+#include "blood_abi.h"
+float engine_ai_aim_error_degrees(const struct engine_ai_aim_skill *skill,
+    float distance, float seconds_tracked, bool moving)
+{
+    return chupa_blood_ai_aim_error_degrees(skill, distance, seconds_tracked, moving);
+}
+#else
 #include "ai/aim.h"
 
 #include <assert.h>
@@ -37,3 +45,4 @@ float engine_ai_aim_error_degrees(const struct engine_ai_aim_skill *skill,
     assert(error > 0.f);
     return error;
 }
+#endif

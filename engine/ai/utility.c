@@ -1,3 +1,41 @@
+#ifdef CHUPA_BLOOD_AI
+#include "blood_abi.h"
+bool engine_ai_utility_curve_valid(const engine_ai_utility_curve *curve)
+{
+    return curve && chupa_blood_ai_utility_curve_valid(curve);
+}
+float engine_ai_utility_curve_evaluate(const engine_ai_utility_curve *curve, float x)
+{
+    return curve ? chupa_blood_ai_utility_curve_evaluate(curve, x) : 0.f;
+}
+float engine_ai_utility_weighted(const float *values, const float *weights, uint32_t count)
+{
+    if (!values || !weights || count == 0 || count > ENGINE_AI_UTILITY_OPTIONS_MAX) return 0.f;
+    return chupa_blood_ai_utility_weighted(values, count, weights, count);
+}
+bool engine_ai_utility_config_valid(const engine_ai_utility_selector_config *config)
+{
+    return config && chupa_blood_ai_utility_config_valid(config);
+}
+void engine_ai_utility_selector_init(engine_ai_utility_selector *selector, uint64_t first)
+{
+    if (selector) chupa_blood_ai_utility_selector_init(selector, 1, first);
+}
+float engine_ai_utility_hysteresis(const engine_ai_utility_selector *selector,
+    const engine_ai_utility_selector_config *config, uint64_t tick)
+{
+    return selector && config ? chupa_blood_ai_utility_hysteresis(selector, config, tick) : 0.f;
+}
+engine_ai_utility_decision engine_ai_utility_select(engine_ai_utility_selector *selector,
+    const engine_ai_utility_selector_config *config, const float *scores, uint64_t tick,
+    bool force, uint32_t *chosen)
+{
+    if (!selector || !config || !scores || !chosen)
+        return ENGINE_AI_UTILITY_INVALID;
+    return (engine_ai_utility_decision)chupa_blood_ai_utility_select(selector, 1, config,
+        scores, config->option_count, tick, force, chosen, 1);
+}
+#else
 #include "utility.h"
 
 #include <stddef.h>
@@ -197,3 +235,4 @@ engine_ai_utility_decision engine_ai_utility_select(
     *chosen = best;
     return ENGINE_AI_UTILITY_CHANGED;
 }
+#endif
