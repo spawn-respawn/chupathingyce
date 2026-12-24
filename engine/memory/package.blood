@@ -17,5 +17,8 @@ Package {
         "chupa_blood_memory_block_free",
         "chupa_blood_memory_block_resize",
         "chupa_blood_memory_blocks_compact",
+        "chupa_host_memory_hash_inspect",
+        "chupa_blood_memory_hash_probe",
+        "chupa_blood_memory_hash_should_backshift",
     ] }
 }

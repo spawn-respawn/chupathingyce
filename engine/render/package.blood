@@ -14,5 +14,8 @@ Package {
         "chupa_blood_render_frame_shadow",
         "chupa_blood_render_frame_color",
         "chupa_blood_render_frame_particle",
+        "chupa_blood_render_view_project",
+        "chupa_blood_render_view_box_overlaps_sphere",
+        "chupa_blood_render_view_classify_sphere",
     ] }
 }

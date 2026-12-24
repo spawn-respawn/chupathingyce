@@ -1,0 +1,45 @@
+namespace chupa.physics
+
+extern service Bsp2dHost {
+    fn read(callback: u64, context: u64, index: u64, mut out: [Bsp2dNode]) -> bool =
+        "chupa_host_physics_bsp2d_read";
+}
+
+@repr(C) @derive(Copy)
+pub struct Bsp2dRef { kind: u32, index: u64 }
+
+@repr(C) @derive(Copy)
+pub struct Bsp2dNode {
+    nx: f32,
+    ny: f32,
+    distance: f32,
+    children: [Bsp2dRef; 2],
+}
+
+@export("chupa_blood_physics_bsp2d_query")
+pub fn ffi_bsp2d_query(root: Bsp2dRef, node_count: u64, visit_budget: u64,
+                       x: f32, y: f32, callback: u64, context: u64) -> Bsp2dRef needs { Bsp2dHost } {
+    let mut_next = root
+    let mut_budget = visit_budget
+    while mut_next.kind == 1 {
+        if mut_budget == 0 || mut_next.index >= node_count || callback == 0 {
+            return Bsp2dRef { kind: 3, index: 0 }
+        }
+        let node: [Bsp2dNode; 1] = [Bsp2dNode {
+            nx: 0.0, ny: 0.0, distance: 0.0,
+            children: [Bsp2dRef { kind: 0, index: 0 }; 2],
+        }]
+        if !Bsp2dHost.read(callback, context, mut_next.index, mut node) {
+            return Bsp2dRef { kind: 3, index: 0 }
+        }
+        mut_budget -= 1
+        let u = node[0]
+        let distance = (u.nx * x + u.ny * y) - u.distance
+        let choice: u64 = if distance >= 0.0 { 1 } else { 0 }
+        mut_next = u.children[choice]
+    }
+    if mut_next.kind != 2 && mut_next.kind != 0 {
+        return Bsp2dRef { kind: 3, index: 0 }
+    }
+    mut_next
+}

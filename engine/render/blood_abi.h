@@ -25,4 +25,11 @@ bool chupa_blood_render_perspective_matrix(const void *lens, const void *near_pl
     float far_depth, float *out, size_t out_len);
 bool chupa_blood_render_frustum_build(const void *lens, float near_depth, float far_depth,
     const void *pose, unsigned char *out, size_t out_bytes);
+uint32_t chupa_blood_render_view_project(float xx, float xz, float yy, float yz,
+    float vx, float vy, float vw, float vh, float px, float py, float pz,
+    void *out, size_t out_len);
+bool chupa_blood_render_view_box_overlaps_sphere(float min_x, float min_y, float min_z,
+    float max_x, float max_y, float max_z, float cx, float cy, float cz, float radius);
+uint32_t chupa_blood_render_view_classify_sphere(const void *planes, size_t planes_len,
+    uint32_t reject_only, float cx, float cy, float cz, float radius);
 #endif

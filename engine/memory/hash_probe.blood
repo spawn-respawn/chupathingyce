@@ -1,0 +1,35 @@
+namespace chupa.memory
+
+extern service HashInspect {
+    fn inspect(callback: u64, context: u64, index: u64) -> u32 = "chupa_host_memory_hash_inspect";
+}
+
+@export("chupa_blood_memory_hash_probe")
+pub fn ffi_hash_probe(capacity: u64, hash: u64, callback: u64, context: u64,
+                      mut index: [u64]) -> u32 needs { HashInspect } {
+    if index.len() == 0 { return 2 }
+    if capacity == 0 || (capacity & (capacity - 1)) != 0 || callback == 0 {
+        return 2
+    }
+    let mask = capacity - 1
+    let slot = hash & mask
+    let visited: u64 = 0
+    while visited < capacity {
+        let state = HashInspect.inspect(callback, context, slot)
+        if state == 0 || state == 2 {
+            index[0] = slot
+            return if state == 2 { 1 } else { 0 }
+        }
+        slot = (slot + 1) & mask
+        visited += 1
+    }
+    2
+}
+
+@export("chupa_blood_memory_hash_should_backshift")
+pub fn ffi_hash_should_backshift(mask: u64, home: u64, slot: u64, hole: u64) -> u32 {
+    let capacity = mask + 1
+    let d1 = if hole >= home { hole - home } else { hole + capacity - home }
+    let d2 = if slot >= home { slot - home } else { slot + capacity - home }
+    if (d1 & mask) < (d2 & mask) { 1 } else { 0 }
+}
