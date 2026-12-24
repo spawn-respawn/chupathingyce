@@ -1,4 +1,4 @@
-namespace chupa.native
+namespace chupa.platform
 
 pub struct WorldData {
     geometry: std.bytes.Bytes,
@@ -17,7 +17,7 @@ fn bytes_equal(data: [u8], expected: [u8]) -> bool {
     true
 }
 
-fn field_string(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
+fn wf_field_string(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
                   mut out: [u8]) -> i64 {
     let value: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
@@ -59,9 +59,9 @@ fn load_asset(catalog: [u8], assets: chupa.serialization.JsonRange,
     let file_buf: [u8; 256] = [0; 256]
     let kind_buf: [u8; 16] = [0; 16]
     let hex_buf: [u8; 65] = [0; 65]
-    let file_len = field_string(catalog, obj, b"file", mut file_buf)
-    let kind_len = field_string(catalog, obj, b"kind", mut kind_buf)
-    let hex_len = field_string(catalog, obj, b"sha256", mut hex_buf)
+    let file_len = wf_field_string(catalog, obj, b"file", mut file_buf)
+    let kind_len = wf_field_string(catalog, obj, b"kind", mut kind_buf)
+    let hex_len = wf_field_string(catalog, obj, b"sha256", mut hex_buf)
     if file_len < 0 || kind_len < 0 || hex_len < 0 ||
         !bytes_equal(kind_buf[0..kind_len.to_u64()], expected_kind) {
         fail std.Malformed { at: 0 }
@@ -137,9 +137,9 @@ pub fn load_world(root: str, world: str) -> WorldData needs { std.sys.Fs }
         !chupa.serialization.member(catalog, section, b"collision", mut collision_range) {
         fail std.Malformed { at: 0 }
     }
-    let geometry_len = field_string(catalog, section, b"geometry", mut geometry_ref)
-    let spawns_len = field_string(catalog, section, b"spawns", mut spawns_ref)
-    let objects_len = field_string(catalog, section, b"objects", mut objects_ref)
+    let geometry_len = wf_field_string(catalog, section, b"geometry", mut geometry_ref)
+    let spawns_len = wf_field_string(catalog, section, b"spawns", mut spawns_ref)
+    let objects_len = wf_field_string(catalog, section, b"objects", mut objects_ref)
     let collision_elements: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     let collision_count = chupa.serialization.array_elements(catalog, collision_range[0],

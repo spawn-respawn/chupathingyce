@@ -125,7 +125,7 @@ fn encounter_smoke(collision: [u8], config: chupa.simulation.SimConfig,
 fn run_world(root: str, world: str) -> bool needs {
     std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe
 } fails { std.sys.IoError } {
-    let world_data = try { load_world(root, world)? }
+    let world_data = try { chupa.platform.load_world(root, world)? }
         catch { std.sys.IoError { .. } => return false,
                 std.Malformed { .. } => return false }
     let encounter_value: [chupa.simulation.SimEncounter; 1] = [empty_encounter()]
