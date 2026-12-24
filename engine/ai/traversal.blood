@@ -251,116 +251,128 @@ fn step_special(state: TState, link: TLink, target_reached: bool,
 @export("chupa_blood_ai_traversal_begin")
 pub fn ffi_traversal_begin(state_addr: u64, graph_addr: u64, route_addr: u64,
                            capabilities: u32) -> bool {
-    provide { std.Unsafe } {
-        if state_addr == 0 || graph_addr == 0 || route_addr == 0 { return false }
-        let graph = read_graph(graph_addr)
-        let route = std.ffi.Ptr.from_raw<TRoute>(route_addr).read_at(0)
-        if !graph_valid(graph) || !route_valid(graph, route, capabilities) {
-            return false
-        }
-        let mut_state = TState {
-            route: route, reservation_id: 0, next_link: 0,
-            active_source_node: 0, active_destination_node: 0,
-            active_traversal_id: 0,
-            phase: if route.link_count == 0 { 3 } else { 1 },
-            terminal_result: if route.link_count == 0 { 4 } else { 0 },
-            reservation_held: 0,
-        }
-        std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, mut_state)
-        true
-    }
+    provide { std.Unsafe } { traversal_begin(state_addr, graph_addr, route_addr, capabilities) }
+}
+
+pub fn traversal_begin(state_addr: u64, graph_addr: u64, route_addr: u64,
+                           capabilities: u32) -> bool needs { std.Unsafe } {
+    if state_addr == 0 || graph_addr == 0 || route_addr == 0 { return false }
+            let graph = read_graph(graph_addr)
+            let route = std.ffi.Ptr.from_raw<TRoute>(route_addr).read_at(0)
+            if !graph_valid(graph) || !route_valid(graph, route, capabilities) {
+                return false
+            }
+            let mut_state = TState {
+                route: route, reservation_id: 0, next_link: 0,
+                active_source_node: 0, active_destination_node: 0,
+                active_traversal_id: 0,
+                phase: if route.link_count == 0 { 3 } else { 1 },
+                terminal_result: if route.link_count == 0 { 4 } else { 0 },
+                reservation_held: 0,
+            }
+            std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, mut_state)
+            true
 }
 
 @export("chupa_blood_ai_traversal_target_node")
 pub fn ffi_traversal_target_node(state_addr: u64, graph_addr: u64,
                                  target_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if state_addr == 0 || graph_addr == 0 || target_addr == 0 { return false }
-        let state = std.ffi.Ptr.from_raw<TState>(state_addr).read_at(0)
-        let graph = read_graph(graph_addr)
-        if !state_valid(state) || state.phase != 1 || !graph_shape_valid(graph) ||
-            graph.revision != state.route.revision ||
-            !route_valid(graph, state.route, 0xffffffff) {
-            return false
-        }
-        let link = read_link(graph, state.route.link_indices[state.next_link.to_u64()])
-        let target = if link.traversal_id == 0 { link.destination_node } else { link.source_node }
-        trav_write_u32(target_addr, target)
-        true
-    }
+    provide { std.Unsafe } { traversal_target_node(state_addr, graph_addr, target_addr) }
+}
+
+pub fn traversal_target_node(state_addr: u64, graph_addr: u64,
+                                 target_addr: u64) -> bool needs { std.Unsafe } {
+    if state_addr == 0 || graph_addr == 0 || target_addr == 0 { return false }
+            let state = std.ffi.Ptr.from_raw<TState>(state_addr).read_at(0)
+            let graph = read_graph(graph_addr)
+            if !state_valid(state) || state.phase != 1 || !graph_shape_valid(graph) ||
+                graph.revision != state.route.revision ||
+                !route_valid(graph, state.route, 0xffffffff) {
+                return false
+            }
+            let link = read_link(graph, state.route.link_indices[state.next_link.to_u64()])
+            let target = if link.traversal_id == 0 { link.destination_node } else { link.source_node }
+            trav_write_u32(target_addr, target)
+            true
 }
 
 @export("chupa_blood_ai_traversal_step")
 pub fn ffi_traversal_step(state_addr: u64, graph_addr: u64, resource_revision: u64,
                           capabilities: u32, target_reached: bool,
                           callbacks_addr: u64, context: u64) -> u32 {
-    provide { TraversalHost, std.Unsafe } {
-        if state_addr == 0 || graph_addr == 0 { return 0 }
-        let state = std.ffi.Ptr.from_raw<TState>(state_addr).read_at(0)
-        if !state_valid(state) { return 0 }
-        if state.phase == 3 || state.phase == 4 || state.phase == 5 {
-            return state.terminal_result
-        }
-        if state.phase != 1 && state.phase != 2 { return 0 }
-        if state.reservation_held != 0 {
-            if callbacks_addr == 0 { return 0 }
-            if read_callbacks(callbacks_addr).release == 0 { return 0 }
-        }
-        let graph = read_graph(graph_addr)
-        if !graph_shape_valid(graph) { return 0 }
-        if graph.revision != state.route.revision ||
-            resource_revision != state.route.revision {
-            let failed = fail_route(state, callbacks_addr, context, 6, 2)
-            std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, failed)
-            return 6
-        }
-        if !route_valid(graph, state.route, 0xffffffff) { return 0 }
-        let link_index = state.route.link_indices[state.next_link.to_u64()]
-        let link = read_link(graph, link_index)
-        if !link.enabled || (link.required_capabilities & capabilities) !=
-            link.required_capabilities {
-            let failed = fail_route(state, callbacks_addr, context, 6, 2)
-            std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, failed)
-            return 6
-        }
-        if link.traversal_id == 0 {
-            if state.phase != 1 { return 0 }
-            if !target_reached { return 1 }
-            let outcome = advance_link(state)
+    provide { TraversalHost, std.Unsafe } { traversal_step(state_addr, graph_addr, resource_revision, capabilities, target_reached, callbacks_addr, context) }
+}
+
+pub fn traversal_step(state_addr: u64, graph_addr: u64, resource_revision: u64,
+                          capabilities: u32, target_reached: bool,
+                          callbacks_addr: u64, context: u64) -> u32 needs { TraversalHost, std.Unsafe } {
+    if state_addr == 0 || graph_addr == 0 { return 0 }
+            let state = std.ffi.Ptr.from_raw<TState>(state_addr).read_at(0)
+            if !state_valid(state) { return 0 }
+            if state.phase == 3 || state.phase == 4 || state.phase == 5 {
+                return state.terminal_result
+            }
+            if state.phase != 1 && state.phase != 2 { return 0 }
+            if state.reservation_held != 0 {
+                if callbacks_addr == 0 { return 0 }
+                if read_callbacks(callbacks_addr).release == 0 { return 0 }
+            }
+            let graph = read_graph(graph_addr)
+            if !graph_shape_valid(graph) { return 0 }
+            if graph.revision != state.route.revision ||
+                resource_revision != state.route.revision {
+                let failed = fail_route(state, callbacks_addr, context, 6, 2)
+                std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, failed)
+                return 6
+            }
+            if !route_valid(graph, state.route, 0xffffffff) { return 0 }
+            let link_index = state.route.link_indices[state.next_link.to_u64()]
+            let link = read_link(graph, link_index)
+            if !link.enabled || (link.required_capabilities & capabilities) !=
+                link.required_capabilities {
+                let failed = fail_route(state, callbacks_addr, context, 6, 2)
+                std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, failed)
+                return 6
+            }
+            if link.traversal_id == 0 {
+                if state.phase != 1 { return 0 }
+                if !target_reached { return 1 }
+                let outcome = advance_link(state)
+                std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, outcome.1)
+                return outcome.0
+            }
+            if !callbacks_complete(callbacks_addr) { return 0 }
+            let outcome = step_special(state, link, target_reached, callbacks_addr, context)
             std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, outcome.1)
-            return outcome.0
-        }
-        if !callbacks_complete(callbacks_addr) { return 0 }
-        let outcome = step_special(state, link, target_reached, callbacks_addr, context)
-        std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, outcome.1)
-        outcome.0
-    }
+            outcome.0
 }
 
 @export("chupa_blood_ai_traversal_cancel")
 pub fn ffi_traversal_cancel(state_addr: u64, callbacks_addr: u64, context: u64) -> u32 {
-    provide { TraversalHost, std.Unsafe } {
-        if state_addr == 0 { return 0 }
-        let state = std.ffi.Ptr.from_raw<TState>(state_addr).read_at(0)
-        if !state_valid(state) || state.phase == 0 { return 0 }
-        if state.phase == 3 || state.phase == 4 || state.phase == 5 {
-            return state.terminal_result
-        }
-        if state.reservation_held != 0 {
-            if callbacks_addr == 0 { return 0 }
-            if read_callbacks(callbacks_addr).release == 0 { return 0 }
-        }
-        let released = release_reservation(state, callbacks_addr, context, 3)
-        let cancelled = TState {
-            route: released.route, reservation_id: released.reservation_id,
-            next_link: released.next_link,
-            active_source_node: released.active_source_node,
-            active_destination_node: released.active_destination_node,
-            active_traversal_id: released.active_traversal_id,
-            phase: 5, terminal_result: 7,
-            reservation_held: released.reservation_held,
-        }
-        std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, cancelled)
-        7
-    }
+    provide { TraversalHost, std.Unsafe } { traversal_cancel(state_addr, callbacks_addr, context) }
+}
+
+pub fn traversal_cancel(state_addr: u64, callbacks_addr: u64, context: u64) -> u32 needs { TraversalHost, std.Unsafe } {
+    if state_addr == 0 { return 0 }
+            let state = std.ffi.Ptr.from_raw<TState>(state_addr).read_at(0)
+            if !state_valid(state) || state.phase == 0 { return 0 }
+            if state.phase == 3 || state.phase == 4 || state.phase == 5 {
+                return state.terminal_result
+            }
+            if state.reservation_held != 0 {
+                if callbacks_addr == 0 { return 0 }
+                if read_callbacks(callbacks_addr).release == 0 { return 0 }
+            }
+            let released = release_reservation(state, callbacks_addr, context, 3)
+            let cancelled = TState {
+                route: released.route, reservation_id: released.reservation_id,
+                next_link: released.next_link,
+                active_source_node: released.active_source_node,
+                active_destination_node: released.active_destination_node,
+                active_traversal_id: released.active_traversal_id,
+                phase: 5, terminal_result: 7,
+                reservation_held: released.reservation_held,
+            }
+            std.ffi.MutPtr.from_raw<TState>(state_addr).write_at(0, cancelled)
+            7
 }

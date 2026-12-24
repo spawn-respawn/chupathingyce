@@ -40,38 +40,45 @@ pub struct AssetView { data: u64, bytes: u64 }
 @export("chupa_blood_assets_read")
 pub fn ffi_asset_read(read_at: u64, context: u64, total: u64, offset: u64,
                       destination: u64, bytes: u64) -> u32 {
-    provide { AssetCallbacks } {
-        if read_at == 0 || !span_valid(total, offset, bytes) { return 0 }
-        if bytes == 0 { return 1 }
-        if destination == 0 { return 0 }
-        if AssetCallbacks.read(read_at, context, offset, destination, bytes) { 1 } else { 0 }
-    }
+    provide { AssetCallbacks } { asset_read(read_at, context, total, offset, destination, bytes) }
+}
+
+pub fn asset_read(read_at: u64, context: u64, total: u64, offset: u64,
+                      destination: u64, bytes: u64) -> u32 needs { AssetCallbacks } {
+    if read_at == 0 || !span_valid(total, offset, bytes) { return 0 }
+            if bytes == 0 { return 1 }
+            if destination == 0 { return 0 }
+            if AssetCallbacks.read(read_at, context, offset, destination, bytes) { 1 } else { 0 }
 }
 
 @export("chupa_blood_assets_cache_init")
 pub fn ffi_cache_init(cache_addr: u64, read_at: u64, context: u64, source_bytes: u64,
                       catalog_addr: u64, count: u64, storage_addr: u64, storage_bytes: u64,
                       slots: u64, scratch_addr: u64, scratch_bytes: u64) -> u32 {
-  provide { std.Unsafe } {
+    provide { std.Unsafe } { cache_init(cache_addr, read_at, context, source_bytes, catalog_addr, count, storage_addr, storage_bytes, slots, scratch_addr, scratch_bytes) }
+}
+
+pub fn cache_init(cache_addr: u64, read_at: u64, context: u64, source_bytes: u64,
+                      catalog_addr: u64, count: u64, storage_addr: u64, storage_bytes: u64,
+                      slots: u64, scratch_addr: u64, scratch_bytes: u64) -> u32 needs { std.Unsafe } {
     if cache_addr == 0 || read_at == 0 || catalog_addr == 0 || count == 0 ||
-        storage_addr == 0 || slots == 0 || slots > 32 || slots > storage_bytes ||
-        (scratch_addr == 0 && scratch_bytes != 0) {
-        return 1
-    }
-    let cache = AssetCache {
-        source: AssetSource { read_at: read_at, context: context, bytes: source_bytes },
-        catalog: catalog_addr,
-        count: count,
-        storage: storage_addr,
-        scratch: scratch_addr,
-        slot_bytes: storage_bytes / slots,
-        scratch_bytes: scratch_bytes,
-        slots: slots,
-        slot: [AssetSlot { id: 0, references: 0, loaded: 0 }; 32],
-    }
-    std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, cache)
-    0
-  }
+            storage_addr == 0 || slots == 0 || slots > 32 || slots > storage_bytes ||
+            (scratch_addr == 0 && scratch_bytes != 0) {
+            return 1
+        }
+        let cache = AssetCache {
+            source: AssetSource { read_at: read_at, context: context, bytes: source_bytes },
+            catalog: catalog_addr,
+            count: count,
+            storage: storage_addr,
+            scratch: scratch_addr,
+            slot_bytes: storage_bytes / slots,
+            scratch_bytes: scratch_bytes,
+            slots: slots,
+            slot: [AssetSlot { id: 0, references: 0, loaded: 0 }; 32],
+        }
+        std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, cache)
+        0
 }
 
 fn find_slot_value(cache: AssetCache, id: u64, mut mut_result: [u64; 2]) {
@@ -126,57 +133,61 @@ fn load_slot(cache: AssetCache, index: u64, entry: AssetEntry,
 
 @export("chupa_blood_assets_cache_acquire")
 pub fn ffi_cache_acquire(cache_addr: u64, id: u64, view_addr: u64) -> u32 {
-    provide { AssetCallbacks, std.Unsafe } {
-        if cache_addr == 0 || view_addr == 0 { return 1 }
-        let cache = std.ffi.Ptr.from_raw<AssetCache>(cache_addr).read_at(0)
-        if id >= cache.count { return 1 }
-        let entry = std.ffi.Ptr.from_raw<AssetEntry>(
-            cache.catalog + id * std.mem.size_of<AssetEntry>()).read_at(0)
-        let found: [u64; 2] = [0, 0]
-        find_slot_value(cache, id, mut found)
-        let mut_cache = cache
-        let mut_index = found[0]
-        if mut_index == cache.slots {
-            if found[1] == cache.slots { return 2 }
-            mut_index = found[1]
-            let updated: [AssetCache; 1] = [cache]
-            let status = load_slot(cache, mut_index, entry, mut updated)
-            mut_cache = updated[0]
-            if status != 0 {
-                std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, mut_cache)
-                return status
+    provide { AssetCallbacks, std.Unsafe } { cache_acquire(cache_addr, id, view_addr) }
+}
+
+pub fn cache_acquire(cache_addr: u64, id: u64, view_addr: u64) -> u32 needs { AssetCallbacks, std.Unsafe } {
+    if cache_addr == 0 || view_addr == 0 { return 1 }
+            let cache = std.ffi.Ptr.from_raw<AssetCache>(cache_addr).read_at(0)
+            if id >= cache.count { return 1 }
+            let entry = std.ffi.Ptr.from_raw<AssetEntry>(
+                cache.catalog + id * std.mem.size_of<AssetEntry>()).read_at(0)
+            let found: [u64; 2] = [0, 0]
+            find_slot_value(cache, id, mut found)
+            let mut_cache = cache
+            let mut_index = found[0]
+            if mut_index == cache.slots {
+                if found[1] == cache.slots { return 2 }
+                mut_index = found[1]
+                let updated: [AssetCache; 1] = [cache]
+                let status = load_slot(cache, mut_index, entry, mut updated)
+                mut_cache = updated[0]
+                if status != 0 {
+                    std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, mut_cache)
+                    return status
+                }
+                mut_cache.slot[mut_index] = AssetSlot { id: id, references: 0, loaded: 1 }
             }
-            mut_cache.slot[mut_index] = AssetSlot { id: id, references: 0, loaded: 1 }
-        }
-        if mut_cache.slot[mut_index].references == 0xffffffff {
+            if mut_cache.slot[mut_index].references == 0xffffffff {
+                std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, mut_cache)
+                return 2
+            }
+            mut_cache.slot[mut_index].references += 1
             std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, mut_cache)
-            return 2
-        }
-        mut_cache.slot[mut_index].references += 1
-        std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, mut_cache)
-        std.ffi.MutPtr.from_raw<AssetView>(view_addr).write_at(0, AssetView {
-            data: cache.storage + mut_index * cache.slot_bytes,
-            bytes: entry.decoded_bytes,
-        })
-        0
-    }
+            std.ffi.MutPtr.from_raw<AssetView>(view_addr).write_at(0, AssetView {
+                data: cache.storage + mut_index * cache.slot_bytes,
+                bytes: entry.decoded_bytes,
+            })
+            0
 }
 
 @export("chupa_blood_assets_cache_release")
 pub fn ffi_cache_release(cache_addr: u64, id: u64) -> u32 {
-  provide { std.Unsafe } {
+    provide { std.Unsafe } { cache_release(cache_addr, id) }
+}
+
+pub fn cache_release(cache_addr: u64, id: u64) -> u32 needs { std.Unsafe } {
     if cache_addr == 0 { return 0 }
-    let cache = std.ffi.Ptr.from_raw<AssetCache>(cache_addr).read_at(0)
-    if id >= cache.count { return 0 }
-    let found: [u64; 2] = [0, 0]
-    find_slot_value(cache, id, mut found)
-    let index = found[0]
-    if index == cache.slots || cache.slot[index].references == 0 { return 0 }
-    let mut_cache = cache
-    mut_cache.slot[index].references -= 1
-    std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, mut_cache)
-    1
-  }
+        let cache = std.ffi.Ptr.from_raw<AssetCache>(cache_addr).read_at(0)
+        if id >= cache.count { return 0 }
+        let found: [u64; 2] = [0, 0]
+        find_slot_value(cache, id, mut found)
+        let index = found[0]
+        if index == cache.slots || cache.slot[index].references == 0 { return 0 }
+        let mut_cache = cache
+        mut_cache.slot[index].references -= 1
+        std.ffi.MutPtr.from_raw<AssetCache>(cache_addr).write_at(0, mut_cache)
+        1
 }
 
 test "asset cache init and range validation" {

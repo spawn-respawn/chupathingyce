@@ -4,7 +4,7 @@
 #ifdef CHUPA_BLOOD_OBJECTS
 #include "object_schema.inc"
 
-extern uint64_t chupa_blood_halo_objects_catalog(
+extern uint64_t chupa_blood_halo_objects_catalog_wrap(
     const unsigned char *tags, size_t tags_bytes,
     const unsigned char *schema, size_t schema_bytes,
     const unsigned char *digest, size_t digest_bytes,
@@ -17,13 +17,13 @@ bool halo_objects_catalog(const unsigned char *tags, size_t tags_bytes,
     if (!out || !out_bytes || !tags || !source_sha256 || digest_bytes != 32) return false;
     *out = NULL;
     *out_bytes = 0;
-    uint64_t bytes = chupa_blood_halo_objects_catalog(tags, tags_bytes,
+    uint64_t bytes = chupa_blood_halo_objects_catalog_wrap(tags, tags_bytes,
         chupa_object_schema, sizeof(chupa_object_schema),
         source_sha256, digest_bytes, NULL, 0);
     if (!bytes || bytes == UINT64_MAX || bytes > SIZE_MAX) return false;
     unsigned char *data = malloc((size_t)bytes);
     if (!data) return false;
-    uint64_t written = chupa_blood_halo_objects_catalog(tags, tags_bytes,
+    uint64_t written = chupa_blood_halo_objects_catalog_wrap(tags, tags_bytes,
         chupa_object_schema, sizeof(chupa_object_schema),
         source_sha256, digest_bytes, data, (size_t)bytes);
     if (written != bytes) { free(data); return false; }

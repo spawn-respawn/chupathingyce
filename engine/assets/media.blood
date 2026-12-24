@@ -203,116 +203,127 @@ fn media_bm_read_u64(addr: u64, at: u64) -> u64 needs { std.Unsafe } {
 
 @export("chupa_blood_media_bitmap_find")
 pub fn ffi_media_bitmap_find(catalog_addr: u64, tag: u32, image: u32) -> u64 {
-    provide { std.Unsafe } {
-        if catalog_addr == 0 { return 0 }
-        let entries = media_bm_read_u64(catalog_addr, 24)
-        let mut_lo: u32 = 0
-        let mut_hi = media_bm_read_u32(catalog_addr, 32)
-        while mut_lo < mut_hi {
-            let mid = mut_lo + (mut_hi - mut_lo) / 2
-            let record = entries + mid.to_u64() * 32
-            let record_tag = media_bm_read_u32(record, 0)
-            let record_image = media_bm_read_u32(record, 4)
-            if record_tag == tag && record_image == image { return record }
-            if record_tag < tag || (record_tag == tag && record_image < image) {
-                mut_lo = mid + 1
-            } else {
-                mut_hi = mid
+    provide { std.Unsafe } { media_bitmap_find(catalog_addr, tag, image) }
+}
+
+pub fn media_bitmap_find(catalog_addr: u64, tag: u32, image: u32) -> u64 needs { std.Unsafe } {
+    if catalog_addr == 0 { return 0 }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let mut_lo: u32 = 0
+            let mut_hi = media_bm_read_u32(catalog_addr, 32)
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                let record = entries + mid.to_u64() * 32
+                let record_tag = media_bm_read_u32(record, 0)
+                let record_image = media_bm_read_u32(record, 4)
+                if record_tag == tag && record_image == image { return record }
+                if record_tag < tag || (record_tag == tag && record_image < image) {
+                    mut_lo = mid + 1
+                } else {
+                    mut_hi = mid
+                }
             }
-        }
-        0
-    }
+            0
 }
 
 @export("chupa_blood_media_bitmap_read")
 pub fn ffi_media_bitmap_read(catalog_addr: u64, offset: u32, size: u32,
                              out_addr: u64) -> bool {
-    provide { MediaAssetReadHost, std.Unsafe } {
-        if catalog_addr == 0 { return false }
-        let entries = media_bm_read_u64(catalog_addr, 24)
-        let count = media_bm_read_u32(catalog_addr, 32)
-        let mut_lo: u32 = 0
-        let mut_hi = count
-        while mut_lo < mut_hi {
-            let mid = mut_lo + (mut_hi - mut_lo) / 2
-            if count == 0 { return false }
-            let first_offset = media_bm_read_u32(entries, 8)
-            let last_offset = media_bm_read_u32(entries + (count - 1).to_u64() * 32, 8)
-            let index = if first_offset > last_offset { count - 1 - mid } else { mid }
-            let record = entries + index.to_u64() * 32
-            let record_offset = media_bm_read_u32(record, 8)
-            let record_bytes = media_bm_read_u32(record, 12)
-            if offset < record_offset {
-                mut_hi = mid
-            } else if offset - record_offset >= record_bytes {
-                mut_lo = mid + 1
-            } else {
-                let available = record_bytes - (offset - record_offset)
-                if size != 0 && size <= available {
-                    return MediaAssetReadHost.read(catalog_addr, offset.to_u64(),
-                        out_addr, size.to_u64())
+    provide { MediaAssetReadHost, std.Unsafe } { media_bitmap_read(catalog_addr, offset, size, out_addr) }
+}
+
+pub fn media_bitmap_read(catalog_addr: u64, offset: u32, size: u32,
+                             out_addr: u64) -> bool needs { MediaAssetReadHost, std.Unsafe } {
+    if catalog_addr == 0 { return false }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let count = media_bm_read_u32(catalog_addr, 32)
+            let mut_lo: u32 = 0
+            let mut_hi = count
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                if count == 0 { return false }
+                let first_offset = media_bm_read_u32(entries, 8)
+                let last_offset = media_bm_read_u32(entries + (count - 1).to_u64() * 32, 8)
+                let index = if first_offset > last_offset { count - 1 - mid } else { mid }
+                let record = entries + index.to_u64() * 32
+                let record_offset = media_bm_read_u32(record, 8)
+                let record_bytes = media_bm_read_u32(record, 12)
+                if offset < record_offset {
+                    mut_hi = mid
+                } else if offset - record_offset >= record_bytes {
+                    mut_lo = mid + 1
+                } else {
+                    let available = record_bytes - (offset - record_offset)
+                    if size != 0 && size <= available {
+                        return MediaAssetReadHost.read(catalog_addr, offset.to_u64(),
+                            out_addr, size.to_u64())
+                    }
+                    return false
                 }
-                return false
             }
-        }
-        false
-    }
+            false
 }
 
 @export("chupa_blood_media_sample_find")
 pub fn ffi_media_sample_find(catalog_addr: u64, tag: u32, range: u32,
                              permutation: u32) -> u64 {
-    provide { std.Unsafe } {
-        if catalog_addr == 0 { return 0 }
-        let entries = media_bm_read_u64(catalog_addr, 24)
-        let mut_lo: u32 = 0
-        let mut_hi = media_bm_read_u32(catalog_addr, 32)
-        while mut_lo < mut_hi {
-            let mid = mut_lo + (mut_hi - mut_lo) / 2
-            let record = entries + mid.to_u64() * 32
-            let record_tag = media_bm_read_u32(record, 0)
-            let record_range = media_bm_read_u32(record, 4)
-            let record_perm = media_bm_read_u32(record, 8)
-            if record_tag == tag && record_range == range && record_perm == permutation {
-                return record
+    provide { std.Unsafe } { media_sample_find(catalog_addr, tag, range, permutation) }
+}
+
+pub fn media_sample_find(catalog_addr: u64, tag: u32, range: u32,
+                             permutation: u32) -> u64 needs { std.Unsafe } {
+    if catalog_addr == 0 { return 0 }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let mut_lo: u32 = 0
+            let mut_hi = media_bm_read_u32(catalog_addr, 32)
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                let record = entries + mid.to_u64() * 32
+                let record_tag = media_bm_read_u32(record, 0)
+                let record_range = media_bm_read_u32(record, 4)
+                let record_perm = media_bm_read_u32(record, 8)
+                if record_tag == tag && record_range == range && record_perm == permutation {
+                    return record
+                }
+                let before = if record_tag != tag { record_tag < tag }
+                    else if record_range != range { record_range < range }
+                    else { record_perm < permutation }
+                if before { mut_lo = mid + 1 } else { mut_hi = mid }
             }
-            let before = if record_tag != tag { record_tag < tag }
-                else if record_range != range { record_range < range }
-                else { record_perm < permutation }
-            if before { mut_lo = mid + 1 } else { mut_hi = mid }
-        }
-        0
-    }
+            0
 }
 
 @export("chupa_blood_media_sample_read")
 pub fn ffi_media_sample_read(catalog_addr: u64, offset: u32, size: u32,
                              out_addr: u64) -> bool {
-    provide { MediaAssetReadHost, std.Unsafe } {
-        if catalog_addr == 0 { return false }
-        let entries = media_bm_read_u64(catalog_addr, 24)
-        let mut_lo: u32 = 0
-        let mut_hi = media_bm_read_u32(catalog_addr, 32)
-        while mut_lo < mut_hi {
-            let mid = mut_lo + (mut_hi - mut_lo) / 2
-            let record = entries + mid.to_u64() * 32
-            let record_offset = media_bm_read_u32(record, 12)
-            let record_bytes = media_bm_read_u32(record, 16)
-            if offset < record_offset {
-                mut_hi = mid
-            } else if offset - record_offset >= record_bytes {
-                mut_lo = mid + 1
-            } else {
-                let available = record_bytes - (offset - record_offset)
-                if size != 0 && size <= available {
-                    return MediaAssetReadHost.read(catalog_addr, offset.to_u64(),
-                        out_addr, size.to_u64())
+    provide { MediaAssetReadHost, std.Unsafe } { media_sample_read(catalog_addr, offset, size, out_addr) }
+}
+
+pub fn media_sample_read(catalog_addr: u64, offset: u32, size: u32,
+                             out_addr: u64) -> bool needs { MediaAssetReadHost, std.Unsafe } {
+    if catalog_addr == 0 { return false }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let mut_lo: u32 = 0
+            let mut_hi = media_bm_read_u32(catalog_addr, 32)
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                let record = entries + mid.to_u64() * 32
+                let record_offset = media_bm_read_u32(record, 12)
+                let record_bytes = media_bm_read_u32(record, 16)
+                if offset < record_offset {
+                    mut_hi = mid
+                } else if offset - record_offset >= record_bytes {
+                    mut_lo = mid + 1
+                } else {
+                    let available = record_bytes - (offset - record_offset)
+                    if size != 0 && size <= available {
+                        return MediaAssetReadHost.read(catalog_addr, offset.to_u64(),
+                            out_addr, size.to_u64())
+                    }
+                    return false
                 }
-                return false
             }
-        }
-        false
-    }
+            false
 }
 
 // Ownership reset lives here; the C ABI adapter only returns the allocation

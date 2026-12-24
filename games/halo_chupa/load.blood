@@ -26,3 +26,35 @@ pub fn load_banks(records: [chupa.halo_banks.Index], token: u64) -> bool needs {
     }
     true
 }
+
+
+@repr(C) @derive(Copy)
+struct LevelOut {
+    build: [u8; 32],
+    kind: u32,
+    checksum: u32,
+    extent: u32,
+    tags_size: u32,
+    tags_start: u32,
+}
+
+@export("chupa_blood_halo_describe")
+pub fn describe(encoded: [u8], name: [u8], index_addr: u64, level_addr: u64) -> bool {
+    provide { std.Unsafe } {
+        let records: [chupa.halo_banks.Index; 1] = [chupa.halo_banks.Index {
+            name: [0; 32], build: [0; 32], kind: 0, checksum: 0,
+            sizes: [0; 4], hashes: [0; 128],
+        }]
+        let end = chupa.halo_banks.decode_index(encoded, name, mut records)
+        if end == 0 || index_addr == 0 || level_addr == 0 { return false }
+        let record = records[0]
+        std.ffi.MutPtr.from_raw<chupa.halo_banks.Index>(index_addr).write_at(0, record)
+        let level = LevelOut {
+            build: record.build, kind: record.kind, checksum: record.checksum,
+            extent: end, tags_size: record.sizes[3],
+            tags_start: end - record.sizes[3],
+        }
+        std.ffi.MutPtr.from_raw<LevelOut>(level_addr).write_at(0, level)
+        true
+    }
+}

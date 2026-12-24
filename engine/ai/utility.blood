@@ -42,140 +42,169 @@ fn power_f(t: f32, power: u32) -> f32 {
 
 @export("chupa_blood_ai_utility_curve_valid")
 pub fn ffi_curve_valid(curve: UtilityCurve) -> bool {
+    curve_valid_native(curve)
+}
+
+pub fn curve_valid_native(curve: UtilityCurve) -> bool {
     if !utility_finite(curve.x0) || !utility_finite(curve.x1) || !utility_finite(curve.y0) || !utility_finite(curve.y1) {
-        return false
-    }
-    if curve.kind == 0 || curve.kind == 1 || curve.kind == 4 || curve.kind == 5 {
-        return true
-    }
-    if curve.kind == 2 || curve.kind == 3 {
-        return curve.power >= 1 && curve.power <= 8
-    }
-    false
+            return false
+        }
+        if curve.kind == 0 || curve.kind == 1 || curve.kind == 4 || curve.kind == 5 {
+            return true
+        }
+        if curve.kind == 2 || curve.kind == 3 {
+            return curve.power >= 1 && curve.power <= 8
+        }
+        false
 }
 
 @export("chupa_blood_ai_utility_curve_evaluate")
 pub fn ffi_curve_evaluate(curve: UtilityCurve, x: f32) -> f32 {
-    if !ffi_curve_valid(curve) || !utility_finite(x) { return 0.0 }
-    if curve.kind == 0 { return curve.y0 }
-    let t: f32 = if curve.x1 == curve.x0 {
-        if x >= curve.x0 { 1.0 } else { 0.0 }
-    } else {
-        clamp01((x - curve.x0) / (curve.x1 - curve.x0))
-    }
-    let shape: f32 = if curve.kind == 1 { t }
-        else if curve.kind == 2 { power_f(t, curve.power) }
-        else if curve.kind == 3 { 1.0 - power_f(1.0 - t, curve.power) }
-        else if curve.kind == 4 { t * t * (3.0 - 2.0 * t) }
-        else if curve.kind == 5 { if t >= 0.5 { 1.0 } else { 0.0 } }
-        else { return 0.0 }
-    curve.y0 + (curve.y1 - curve.y0) * shape
+    curve_evaluate(curve, x)
+}
+
+pub fn curve_evaluate(curve: UtilityCurve, x: f32) -> f32 {
+    if !curve_valid_native(curve) || !utility_finite(x) { return 0.0 }
+        if curve.kind == 0 { return curve.y0 }
+        let t: f32 = if curve.x1 == curve.x0 {
+            if x >= curve.x0 { 1.0 } else { 0.0 }
+        } else {
+            clamp01((x - curve.x0) / (curve.x1 - curve.x0))
+        }
+        let shape: f32 = if curve.kind == 1 { t }
+            else if curve.kind == 2 { power_f(t, curve.power) }
+            else if curve.kind == 3 { 1.0 - power_f(1.0 - t, curve.power) }
+            else if curve.kind == 4 { t * t * (3.0 - 2.0 * t) }
+            else if curve.kind == 5 { if t >= 0.5 { 1.0 } else { 0.0 } }
+            else { return 0.0 }
+        curve.y0 + (curve.y1 - curve.y0) * shape
 }
 
 @export("chupa_blood_ai_utility_weighted")
 pub fn ffi_weighted(values: [f32], weights: [f32]) -> f32 {
+    weighted(values, weights)
+}
+
+pub fn weighted(values: [f32], weights: [f32]) -> f32 {
     let count = values.len()
-    if count == 0 || count > 32 || weights.len() != count { return 0.0 }
-    let total: f32 = 0.0
-    let weight_total: f32 = 0.0
-    let index: u64 = 0
-    while index < count {
-        let weight = weights[index]
-        if utility_finite(weight) && weight > 0.0 {
-            total += clamp01(if utility_finite(values[index]) { values[index] } else { 0.0 }) * weight
-            weight_total += weight
+        if count == 0 || count > 32 || weights.len() != count { return 0.0 }
+        let total: f32 = 0.0
+        let weight_total: f32 = 0.0
+        let index: u64 = 0
+        while index < count {
+            let weight = weights[index]
+            if utility_finite(weight) && weight > 0.0 {
+                total += clamp01(if utility_finite(values[index]) { values[index] } else { 0.0 }) * weight
+                weight_total += weight
+            }
+            index += 1
         }
-        index += 1
-    }
-    if weight_total <= 0.0 { return 0.0 }
-    clamp01(total / weight_total)
+        if weight_total <= 0.0 { return 0.0 }
+        clamp01(total / weight_total)
 }
 
 @export("chupa_blood_ai_utility_config_valid")
 pub fn ffi_config_valid(config: SelectorConfig) -> bool {
+    config_valid(config)
+}
+
+pub fn config_valid(config: SelectorConfig) -> bool {
     config.option_count >= 1 && config.option_count <= 32 &&
-        config.decision_interval >= 1 && utility_finite(config.hysteresis_bonus) &&
-        config.hysteresis_bonus >= 0.0 && utility_finite(config.switch_margin) &&
-        config.switch_margin >= 0.0
+            config.decision_interval >= 1 && utility_finite(config.hysteresis_bonus) &&
+            config.hysteresis_bonus >= 0.0 && utility_finite(config.switch_margin) &&
+            config.switch_margin >= 0.0
 }
 
 @export("chupa_blood_ai_utility_selector_init")
 pub fn ffi_selector_init(mut selector: [Selector], first_decision_tick: u64) {
+    selector_init(mut selector, first_decision_tick)
+}
+
+pub fn selector_init(mut selector: [Selector], first_decision_tick: u64) {
     if selector.len() == 0 { return }
-    selector[0] = Selector {
-        current: 32, initialized: 1, chosen_tick: 0,
-        next_decision_tick: first_decision_tick,
-    }
+        selector[0] = Selector {
+            current: 32, initialized: 1, chosen_tick: 0,
+            next_decision_tick: first_decision_tick,
+        }
 }
 
 @export("chupa_blood_ai_utility_hysteresis")
 pub fn ffi_hysteresis(selector: Selector, config: SelectorConfig, tick: u64) -> f32 {
-    if !ffi_config_valid(config) || selector.initialized == 0 ||
-        selector.current >= config.option_count || config.hysteresis_ticks == 0 ||
-        tick < selector.chosen_tick {
-        return 0.0
-    }
-    let elapsed = tick - selector.chosen_tick
-    if elapsed >= config.hysteresis_ticks.to_u64() { return 0.0 }
-    config.hysteresis_bonus *
-        (1.0 - elapsed.to_f32() / config.hysteresis_ticks.to_f32())
+    hysteresis(selector, config, tick)
+}
+
+pub fn hysteresis(selector: Selector, config: SelectorConfig, tick: u64) -> f32 {
+    if !config_valid(config) || selector.initialized == 0 ||
+            selector.current >= config.option_count || config.hysteresis_ticks == 0 ||
+            tick < selector.chosen_tick {
+            return 0.0
+        }
+        let elapsed = tick - selector.chosen_tick
+        if elapsed >= config.hysteresis_ticks.to_u64() { return 0.0 }
+        config.hysteresis_bonus *
+            (1.0 - elapsed.to_f32() / config.hysteresis_ticks.to_f32())
 }
 
 @export("chupa_blood_ai_utility_select")
 pub fn ffi_select(mut selector: [Selector], config: SelectorConfig, scores: [f32],
                   tick: u64, force: bool, mut chosen: [u32]) -> u32 {
-    if selector.len() == 0 || chosen.len() == 0 || !ffi_config_valid(config) ||
-        scores.len() < config.option_count.to_u64() {
-        return 0
-    }
-    let index: u32 = 0
-    while index < config.option_count {
-        if !utility_finite(scores[index.to_u64()]) { return 0 }
-        index += 1
-    }
-    let mut_selector = selector[0]
-    if mut_selector.initialized == 0 { return 0 }
-    let current = if mut_selector.current < config.option_count {
-        mut_selector.current
-    } else { 32 }
-    let current_runs = current != 32 && scores[current.to_u64()] > 0.0
-    let restored = current != 32 && tick < mut_selector.chosen_tick
-    if current_runs && !force && !restored && tick < mut_selector.next_decision_tick {
-        chosen[0] = current
-        return 1
-    }
-    mut_selector.next_decision_tick = tick + config.decision_interval.to_u64()
-    if restored { mut_selector.chosen_tick = tick }
-    let mut_best: u32 = 32
-    let mut_best_score: f32 = 0.0
-    index = 0
-    while index < config.option_count {
-        let score = scores[index.to_u64()]
-        if index != current && score > 0.0 &&
-            (mut_best == 32 || score > mut_best_score) {
-            mut_best = index
-            mut_best_score = score
+    select(mut selector, config, scores, tick, force, mut chosen)
+}
+
+pub fn select(mut selector: [Selector], config: SelectorConfig, scores: [f32],
+                  tick: u64, force: bool, mut chosen: [u32]) -> u32 {
+    if selector.len() == 0 || chosen.len() == 0 || !config_valid(config) ||
+            scores.len() < config.option_count.to_u64() {
+            return 0
         }
-        index += 1
-    }
-    if current_runs {
-        let defended = scores[current.to_u64()] +
-            ffi_hysteresis(mut_selector, config, tick) + config.switch_margin
-        if mut_best == 32 || mut_best_score <= defended {
-            selector[0] = mut_selector
+        let index: u32 = 0
+        while index < config.option_count {
+            if !utility_finite(scores[index.to_u64()]) { return 0 }
+            index += 1
+        }
+        let mut_selector = selector[0]
+        if mut_selector.initialized == 0 { return 0 }
+        let current = if mut_selector.current < config.option_count {
+            mut_selector.current
+        } else { 32 }
+        let current_runs = current != 32 && scores[current.to_u64()] > 0.0
+        let restored = current != 32 && tick < mut_selector.chosen_tick
+        if current_runs && !force && !restored && tick < mut_selector.next_decision_tick {
             chosen[0] = current
-            return 2
+            return 1
         }
-    }
-    if mut_best == 32 {
-        mut_selector.current = 32
+        mut_selector.next_decision_tick = tick + config.decision_interval.to_u64()
+        if restored { mut_selector.chosen_tick = tick }
+        let mut_best: u32 = 32
+        let mut_best_score: f32 = 0.0
+        index = 0
+        while index < config.option_count {
+            let score = scores[index.to_u64()]
+            if index != current && score > 0.0 &&
+                (mut_best == 32 || score > mut_best_score) {
+                mut_best = index
+                mut_best_score = score
+            }
+            index += 1
+        }
+        if current_runs {
+            let defended = scores[current.to_u64()] +
+                hysteresis(mut_selector, config, tick) + config.switch_margin
+            if mut_best == 32 || mut_best_score <= defended {
+                selector[0] = mut_selector
+                chosen[0] = current
+                return 2
+            }
+        }
+        if mut_best == 32 {
+            mut_selector.current = 32
+            selector[0] = mut_selector
+            chosen[0] = 32
+            return 4
+        }
+        mut_selector.current = mut_best
+        mut_selector.chosen_tick = tick
         selector[0] = mut_selector
-        chosen[0] = 32
-        return 4
-    }
-    mut_selector.current = mut_best
-    mut_selector.chosen_tick = tick
-    selector[0] = mut_selector
-    chosen[0] = mut_best
-    3
+        chosen[0] = mut_best
+        3
 }

@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #ifdef CHUPA_BLOOD_ASSETS
 #include "bitmap_catalog.h"
 #include "sample_catalog.h"

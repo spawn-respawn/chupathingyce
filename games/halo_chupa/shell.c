@@ -14,8 +14,8 @@
 int halo_shell_main(void);
 
 #ifdef CHUPA_BLOOD_BANKS
-extern uint32_t chupa_blood_bank_decode(const unsigned char *, size_t, const char *, size_t,
-                                        struct bank_index *, size_t);
+extern bool chupa_blood_halo_describe(const unsigned char *, size_t,
+    const unsigned char *, size_t, uint64_t, uint64_t);
 #endif
 
 /* Process-owned simulation storage. Level changes reset the clock in place;
@@ -95,8 +95,12 @@ static int describe(const char *name, struct chupa_level *level, struct bank_ind
     unsigned char encoded[BANK_INDEX_BYTES];
     if (!name || !bank_name_valid(name) || !load(name,"index",encoded,sizeof(encoded))) return 0;
 #ifdef CHUPA_BLOOD_BANKS
-    uint32_t offset = chupa_blood_bank_decode(encoded,sizeof(encoded),name,strlen(name),index,1);
-    if (!offset) return 0;
+    struct chupa_level scratch;
+    if (!chupa_blood_halo_describe(encoded, sizeof(encoded),
+            (const unsigned char *)name, strlen(name),
+            (uint64_t)(uintptr_t)index, (uint64_t)(uintptr_t)(level ? level : &scratch))) {
+        return 0;
+    }
 #else
     if (!bank_index_decode(index,encoded) || !bank_name_valid(index->name) || strcmp(name,index->name) ||
         index->type > 2 || index->size[TAGS] < 36 || index->size[TAGS] > TAG_LIMIT) return 0;
@@ -105,7 +109,6 @@ static int describe(const char *name, struct chupa_level *level, struct bank_ind
         if (index->size[i] > BANK_LIMIT-offset) return 0;
         offset += index->size[i];
     }
-#endif
     if (level) {
         memcpy(level->build,index->build,32);
         level->type = index->type;
@@ -114,6 +117,7 @@ static int describe(const char *name, struct chupa_level *level, struct bank_ind
         level->tags_size = index->size[TAGS];
         level->tags_start = offset-index->size[TAGS];
     }
+#endif
     return 1;
 }
 

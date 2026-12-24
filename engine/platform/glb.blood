@@ -2585,20 +2585,24 @@ pub fn free_motion(motion: GlbMotion) needs { std.Unsafe } {
 
 @export("chupa_blood_glb_free_scene")
 pub fn ffi_glb_free_scene(mut out: [GlbScene]) {
+    provide { std.Unsafe } { glb_free_scene(mut out) }
+}
+
+pub fn glb_free_scene(mut out: [GlbScene]) needs { std.Unsafe } {
     if out.len() != 0 {
-        provide { std.Unsafe } {
-            free_scene(out[0])
-            out[0] = empty_scene()
-        }
+        free_scene(out[0])
+        out[0] = empty_scene()
     }
 }
 
 @export("chupa_blood_glb_free_motion")
 pub fn ffi_glb_free_motion(mut motion: [GlbMotion]) {
+    provide { std.Unsafe } { glb_free_motion(mut motion) }
+}
+
+pub fn glb_free_motion(mut motion: [GlbMotion]) needs { std.Unsafe } {
     if motion.len() != 0 {
-        provide { std.Unsafe } {
-            free_motion(motion[0])
-            motion[0] = empty_motion()
-        }
+        free_motion(motion[0])
+        motion[0] = empty_motion()
     }
 }

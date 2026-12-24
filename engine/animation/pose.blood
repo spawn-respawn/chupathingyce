@@ -382,13 +382,18 @@ pub fn ffi_pose_sample(joints: [Joint], a: Player, b: Player, blend_weight: f32,
 @export("chupa_blood_animation_pose_attachment")
 pub fn ffi_pose_attachment(pose: [Pose], joint: u16, world: Matrix4,
                            offset: Matrix4, mut out: [Matrix4]) -> bool {
+    pose_attachment(pose, joint, world, offset, mut out)
+}
+
+pub fn pose_attachment(pose: [Pose], joint: u16, world: Matrix4,
+                           offset: Matrix4, mut out: [Matrix4]) -> bool {
     if pose.len() == 0 || out.len() == 0 || joint >= pose[0].count ||
-        joint >= JOINT_LIMIT.to_u16() {
-        return false
-    }
-    let model = matrix_product(world, pose[0].model[joint.to_u64()])
-    out[0] = matrix_product(model, offset)
-    true
+            joint >= JOINT_LIMIT.to_u16() {
+            return false
+        }
+        let model = matrix_product(world, pose[0].model[joint.to_u64()])
+        out[0] = matrix_product(model, offset)
+        true
 }
 
 test "pose sampling interpolates and attaches sockets" {
