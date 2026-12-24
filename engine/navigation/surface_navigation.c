@@ -1,3 +1,164 @@
+#ifdef CHUPA_BLOOD_NAVIGATION
+#include "surface_navigation.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+extern int32_t chupa_host_surface_read_polygon(uint64_t callback, uint64_t context,
+    uint32_t index, struct sn_polygon *out, size_t out_len);
+extern bool chupa_host_surface_segment_clear(uint64_t callback, uint64_t context,
+    float ax, float ay, float az, uint32_t ap, float bx, float by, float bz, uint32_t bp);
+extern uint32_t chupa_blood_surface_build_begin(uint64_t build, uint64_t out,
+    uint32_t count, uint64_t key, uint64_t revision, uint64_t agent);
+extern uint32_t chupa_blood_surface_build_step(uint64_t build, uint64_t out,
+    uint32_t budget, uint64_t read, uint64_t context);
+extern uint32_t chupa_blood_surface_project(uint64_t resource, float x, float y,
+    float z, uint64_t polygon, uint64_t projected);
+extern uint32_t chupa_blood_surface_project_below(uint64_t resource, float x,
+    float y, float z, float depth, uint64_t polygon, uint64_t projected);
+extern uint32_t chupa_blood_surface_project_near(uint64_t resource, float x,
+    float y, float z, float depth, float horizontal, uint64_t polygon,
+    uint64_t projected);
+extern uint32_t chupa_blood_surface_component(uint64_t resource, uint32_t polygon);
+extern uint32_t chupa_blood_surface_query_begin(uint64_t query, uint64_t resource,
+    float sx, float sy, float sz, float gx, float gy, float gz, uint64_t obstacles);
+extern uint32_t chupa_blood_surface_query_step(uint64_t query, uint64_t resource,
+    uint64_t obstacles, uint32_t budget, uint64_t clear, uint64_t context);
+extern uint32_t chupa_blood_surface_query_result(uint64_t query, uint64_t resource,
+    uint64_t obstacles, uint64_t route);
+extern void chupa_blood_surface_route_straighten(uint64_t route, uint64_t resource);
+extern bool chupa_blood_surface_route_straighten_checked(uint64_t route,
+    uint64_t resource, uint64_t clear, uint64_t context);
+extern bool chupa_blood_surface_route_current(uint64_t route, uint64_t resource,
+    uint64_t obstacles);
+extern bool chupa_blood_surface_jump_candidate(float sx, float sy, float sz,
+    float gx, float gy, float gz, float vx, float vy, float impulse,
+    float gravity, float tolerance, uint64_t arc);
+
+int32_t chupa_host_surface_read_polygon(uint64_t callback, uint64_t context,
+    uint32_t index, struct sn_polygon *out, size_t out_len)
+{
+    if (!callback || !out || out_len < 1) return -1;
+    sn_read_polygon read = (sn_read_polygon)(uintptr_t)callback;
+    return (int32_t)read((void *)(uintptr_t)context, index, out);
+}
+
+bool chupa_host_surface_segment_clear(uint64_t callback, uint64_t context,
+    float ax, float ay, float az, uint32_t ap, float bx, float by, float bz, uint32_t bp)
+{
+    if (!callback) return false;
+    sn_segment_clear clear = (sn_segment_clear)(uintptr_t)callback;
+    return clear((void *)(uintptr_t)context,
+        (struct sn_point){ax, ay, az}, ap, (struct sn_point){bx, by, bz}, bp);
+}
+
+enum sn_status sn_build_begin(struct sn_build *build, struct sn_resource *out,
+    uint32_t count, struct sn_key key, uint64_t revision, struct sn_agent agent)
+{
+    return (enum sn_status)chupa_blood_surface_build_begin(
+        (uint64_t)(uintptr_t)build, (uint64_t)(uintptr_t)out, count,
+        (uint64_t)(uintptr_t)&key, revision, (uint64_t)(uintptr_t)&agent);
+}
+
+enum sn_status sn_build_step(struct sn_build *build, struct sn_resource *out,
+    uint32_t budget, sn_read_polygon read, void *context)
+{
+    return (enum sn_status)chupa_blood_surface_build_step(
+        (uint64_t)(uintptr_t)build, (uint64_t)(uintptr_t)out, budget,
+        (uint64_t)(uintptr_t)read, (uint64_t)(uintptr_t)context);
+}
+
+enum sn_status sn_project(const struct sn_resource *resource, struct sn_point point,
+    uint32_t *polygon, struct sn_point *projected)
+{
+    return (enum sn_status)chupa_blood_surface_project((uint64_t)(uintptr_t)resource,
+        point.x, point.y, point.z, (uint64_t)(uintptr_t)polygon,
+        (uint64_t)(uintptr_t)projected);
+}
+
+enum sn_status sn_project_below(const struct sn_resource *resource,
+    struct sn_point point, float depth, uint32_t *polygon, struct sn_point *projected)
+{
+    return (enum sn_status)chupa_blood_surface_project_below(
+        (uint64_t)(uintptr_t)resource, point.x, point.y, point.z, depth,
+        (uint64_t)(uintptr_t)polygon, (uint64_t)(uintptr_t)projected);
+}
+
+enum sn_status sn_project_near(const struct sn_resource *resource,
+    struct sn_point point, float depth, float horizontal, uint32_t *polygon,
+    struct sn_point *projected)
+{
+    return (enum sn_status)chupa_blood_surface_project_near(
+        (uint64_t)(uintptr_t)resource, point.x, point.y, point.z, depth, horizontal,
+        (uint64_t)(uintptr_t)polygon, (uint64_t)(uintptr_t)projected);
+}
+
+uint32_t sn_component(const struct sn_resource *resource, uint32_t polygon)
+{
+    return chupa_blood_surface_component((uint64_t)(uintptr_t)resource, polygon);
+}
+
+enum sn_status sn_query_begin(struct sn_query *query, const struct sn_resource *resource,
+    struct sn_point start, struct sn_point goal, uint64_t obstacle_revision)
+{
+    return (enum sn_status)chupa_blood_surface_query_begin(
+        (uint64_t)(uintptr_t)query, (uint64_t)(uintptr_t)resource,
+        start.x, start.y, start.z, goal.x, goal.y, goal.z, obstacle_revision);
+}
+
+enum sn_status sn_query_step(struct sn_query *query, const struct sn_resource *resource,
+    uint64_t obstacle_revision, uint32_t budget, sn_segment_clear clear, void *context)
+{
+    return (enum sn_status)chupa_blood_surface_query_step(
+        (uint64_t)(uintptr_t)query, (uint64_t)(uintptr_t)resource, obstacle_revision,
+        budget, (uint64_t)(uintptr_t)clear, (uint64_t)(uintptr_t)context);
+}
+
+enum sn_status sn_query_result(const struct sn_query *query,
+    const struct sn_resource *resource, uint64_t obstacle_revision, struct sn_route *route)
+{
+    return (enum sn_status)chupa_blood_surface_query_result(
+        (uint64_t)(uintptr_t)query, (uint64_t)(uintptr_t)resource, obstacle_revision,
+        (uint64_t)(uintptr_t)route);
+}
+
+void sn_route_straighten(struct sn_route *route, const struct sn_resource *resource)
+{
+    chupa_blood_surface_route_straighten((uint64_t)(uintptr_t)route,
+        (uint64_t)(uintptr_t)resource);
+}
+
+bool sn_route_straighten_checked(struct sn_route *route,
+    const struct sn_resource *resource, sn_segment_clear clear, void *context)
+{
+    return chupa_blood_surface_route_straighten_checked((uint64_t)(uintptr_t)route,
+        (uint64_t)(uintptr_t)resource, (uint64_t)(uintptr_t)clear,
+        (uint64_t)(uintptr_t)context);
+}
+
+bool sn_route_current(const struct sn_route *route, const struct sn_resource *resource,
+    uint64_t obstacle_revision)
+{
+    return chupa_blood_surface_route_current((uint64_t)(uintptr_t)route,
+        (uint64_t)(uintptr_t)resource, obstacle_revision);
+}
+
+bool sn_jump_candidate(struct sn_point start, struct sn_point goal,
+    float velocity_x, float velocity_y, float impulse, float gravity,
+    float landing_tolerance, struct sn_jump_arc *arc)
+{
+    return chupa_blood_surface_jump_candidate(start.x, start.y, start.z,
+        goal.x, goal.y, goal.z, velocity_x, velocity_y, impulse, gravity,
+        landing_tolerance, (uint64_t)(uintptr_t)arc);
+}
+
+const char *sn_status_name(enum sn_status status)
+{
+    static const char *const names[] = {"invalid", "running", "ready", "found",
+        "no-path", "bad-start", "bad-goal", "capacity", "stale", "disconnected"};
+    return (unsigned)status < sizeof(names) / sizeof(names[0]) ? names[status] : "invalid";
+}
+#else
 #include "surface_navigation.h"
 #include <assert.h>
 #include <math.h>
@@ -892,3 +1053,4 @@ const char *sn_status_name(enum sn_status status)
         "bad-start","bad-goal","capacity","stale","disconnected"};
     return (unsigned)status<sizeof(names)/sizeof(names[0]) ? names[status] : "invalid";
 }
+#endif
