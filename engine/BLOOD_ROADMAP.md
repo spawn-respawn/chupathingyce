@@ -137,6 +137,19 @@ Remaining files are now explicit:
 - `games/halo/assets/media/modern_media.c` cube-atlas admission, `games/halo/assets/media/media_catalog.c` catalog lookup/read adapters, and encounter JSON parsing still remain C.
 - Controls/SDL input, sound playback and the Metal/Vulkan/SDL platform backends remain platform bridges by design.
 
+## Native graphical game and Blood KTX2 checkpoint
+
+The standalone Blood application now runs the real Blood Gulch game loop with
+Metal presentation, SDL input/audio, Blood simulation, pose overrides and ADPCM
+sound cues (`blood build games/halo/native -o build/chupa-native`). Host
+services are thin platform/FFI bridges and have hidden visibility, so the
+executable exports only `_main`/`__mh_execute_header`. Embedded KTX2 images are
+decoded by `engine/platform/glb_ktx2.blood` when the native loader has no
+external callback; the compatibility callback branch remains for C hosts.
+`tools/test_blood_native.py` exercises hidden and captured graphical runs, and
+`tools/test_blood_bsp_glb.py` compares the Blood decoder with
+`halo_texture_ktx2` for 2D and cubemap KTX2 fixtures.
+
 ## Next dependency boundaries
 
 - The CBSP query/walker, standalone loop, world catalog and GLB reader are now Blood-backed through their C adapters; the encounter document fields still prepare package data. Keep the remaining host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.

@@ -38,8 +38,12 @@ encounter JSON and validates the scene binding stream.
   calls the existing Metal backend (`engine/platform/metal_renderer.m`) through
   package-local translation units (`host_sdl.c`, `host_renderer.m`,
   `host_submission.c`). These wrappers compile with hidden visibility.
-- `glb_host.c` provides the external image decoder boundary (`stb_image` for
-  PNG/JPEG and the KTX2 stub; the Blood Gulch GLB embeds PNG images only).
+- `engine/platform/glb_ktx2.blood` validates and decodes embedded RGBA8 KTX2
+  payloads (linear/SRGB, mip chains, cube faces packed into the 3x2 atlas) and
+  copies levels into the scene arena when no external decode callback is given.
+  The native app passes no callback, so KTX2 decoding is Blood-native. The
+  `image/png`/`image/jpeg` `stb_image` boundary remains in `glb_host.c`; its
+  legacy KTX2 callback symbols are retained only for the C-hosted callback API.
 - The local `third_party/SDL3` headers and `libSDL3.tbd` link stub let the
   Blood package compile and link without external include/library paths in its
   manifest. The runtime library is the installed SDL3 dylib (Homebrew on macOS).
@@ -90,5 +94,7 @@ blood test --release
 `tools/test_blood_native.py` builds the executable directly from Blood with no
 Ninja/configure step, audits its exports, runs the real hidden graphical loop
 with and without readback capture, and checks the captured BMP dimensions.
+`tools/test_blood_bsp_glb.py` checks synthetic and cube KTX2 GLBs through both
+the C callback and the internal Blood decoder and compares their output bytes.
 The compatibility preview `build/chupa-preview --smoke` remains available for
 Metal/gameplay parity checks.
