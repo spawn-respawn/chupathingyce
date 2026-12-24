@@ -11,6 +11,11 @@ fn valid(storage_bytes: u64, capacity: u64, stride: u64, count: u64) -> bool {
 @export("chupa_blood_memory_fixed_array_resize")
 pub fn ffi_fixed_array_resize(mut storage: [u8], capacity: u64, stride: u64,
                               count: u64, vacant_byte: u8, new_count: u64) -> FixedArrayResult {
+    fixed_array_resize(mut storage, capacity, stride, count, vacant_byte, new_count)
+}
+
+pub fn fixed_array_resize(mut storage: [u8], capacity: u64, stride: u64,
+                          count: u64, vacant_byte: u8, new_count: u64) -> FixedArrayResult {
     if !valid(storage.len(), capacity, stride, count) || new_count > capacity {
         return FixedArrayResult { ok: false, count: count }
     }
@@ -29,6 +34,11 @@ pub fn ffi_fixed_array_resize(mut storage: [u8], capacity: u64, stride: u64,
 @export("chupa_blood_memory_fixed_array_erase")
 pub fn ffi_fixed_array_erase(mut storage: [u8], capacity: u64, stride: u64,
                              count: u64, vacant_byte: u8, index: u64) -> FixedArrayResult {
+    fixed_array_erase(mut storage, capacity, stride, count, vacant_byte, index)
+}
+
+pub fn fixed_array_erase(mut storage: [u8], capacity: u64, stride: u64,
+                         count: u64, vacant_byte: u8, index: u64) -> FixedArrayResult {
     if !valid(storage.len(), capacity, stride, count) || index >= count {
         return FixedArrayResult { ok: false, count: count }
     }

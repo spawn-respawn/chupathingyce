@@ -37,11 +37,19 @@ const CRC32_TABLE: [u32; 256] = [
 
 @export("chupa_blood_serialization_crc32_begin")
 pub fn ffi_crc32_begin() -> u32 {
+    crc32_begin()
+}
+
+pub fn crc32_begin() -> u32 {
     0xffffffff
 }
 
 @export("chupa_blood_serialization_crc32_update")
 pub fn ffi_crc32_update(crc: u32, data: [u8]) -> u32 {
+    crc32_update(crc, data)
+}
+
+pub fn crc32_update(crc: u32, data: [u8]) -> u32 {
     let value = crc
     let i: u64 = 0
     while i < data.len() {

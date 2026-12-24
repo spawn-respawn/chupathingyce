@@ -2,13 +2,13 @@ namespace chupa.assets
 
 // Level- or process-local identity. A zero generation is never valid, so an
 // absent resource cannot alias a live entry. The caller owns the bounds check.
-@repr(C) @derive(Copy)
+@derive(Copy)
 pub struct Handle {
     index: u32,
     generation: u32,
 }
 
-@repr(C) @derive(Copy)
+@derive(Copy)
 pub struct Record {
     key: u64,
     offset: u64,
@@ -17,7 +17,7 @@ pub struct Record {
     flags: u32,
 }
 
-@repr(C) @derive(Copy)
+@derive(Copy)
 pub struct Lookup {
     found: bool,
     index: u32,

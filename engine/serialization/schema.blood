@@ -23,6 +23,11 @@ fn schema_valid(fields: [Field], count: u32, record_bytes: u32, wire_bytes: u32)
 @export("chupa_blood_serialization_schema_encode")
 pub fn ffi_schema_encode(fields: [Field], count: u32, record_bytes: u32,
                          wire_bytes: u32, record: [u8], mut wire: [u8]) -> bool {
+    schema_encode(fields, count, record_bytes, wire_bytes, record, mut wire)
+}
+
+pub fn schema_encode(fields: [Field], count: u32, record_bytes: u32,
+                     wire_bytes: u32, record: [u8], mut wire: [u8]) -> bool {
     if record.len() < record_bytes.to_u64() || wire.len() < wire_bytes.to_u64() ||
         !schema_valid(fields, count, record_bytes, wire_bytes) {
         return false
@@ -46,6 +51,11 @@ pub fn ffi_schema_encode(fields: [Field], count: u32, record_bytes: u32,
 @export("chupa_blood_serialization_schema_decode")
 pub fn ffi_schema_decode(fields: [Field], count: u32, record_bytes: u32,
                          wire_bytes: u32, wire: [u8], mut record: [u8]) -> bool {
+    schema_decode(fields, count, record_bytes, wire_bytes, wire, mut record)
+}
+
+pub fn schema_decode(fields: [Field], count: u32, record_bytes: u32,
+                     wire_bytes: u32, wire: [u8], mut record: [u8]) -> bool {
     if wire.len() < wire_bytes.to_u64() || record.len() < record_bytes.to_u64() ||
         !schema_valid(fields, count, record_bytes, wire_bytes) {
         return false

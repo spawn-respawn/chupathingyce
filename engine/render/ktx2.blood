@@ -7,7 +7,7 @@ pub enum Ktx2Error {
 
 // Packed RGBA8 KTX2 plan. All writers are caller-owned byte views so the same
 // layout serves Halo's v5 repacker and future generic texture exporters.
-@repr(C) @derive(Copy)
+@derive(Copy)
 pub struct Rgba8Ktx2 {
     width: u32,
     height: u32,
@@ -149,7 +149,7 @@ test "RGBA8 KTX2 rejects cubes with non-square faces and excessive levels" {
 // Authored BC1 blocks are kept at eight bytes per 4x4 block. KTX2 writers
 // serialize levels smallest-first but index them in mip order, aligning each
 // level start to eight bytes as the existing Halo exporter does.
-@repr(C) @derive(Copy)
+@derive(Copy)
 pub struct Bc1Ktx2 {
     width: u32,
     height: u32,

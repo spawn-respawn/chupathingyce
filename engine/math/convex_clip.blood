@@ -29,6 +29,12 @@ fn append_vertex(mut dst: [chupa.math.Vec3], used: u64, p: chupa.math.Vec3, e: f
 }
 
 @export("chupa_blood_math_convex_clip3")
+pub fn ffi_clip_polygon(src: [chupa.math.Vec3], mut dst: [chupa.math.Vec3], n: ClipPlane,
+    e: f32, keep: bool) -> ClipResult
+    requires src.len() >= 3 && src.len() <= 512 && dst.len() <= 512 && e >= 0.0 {
+    clip_polygon(src, mut dst, n, e, keep)
+}
+
 pub fn clip_polygon(src: [chupa.math.Vec3], mut dst: [chupa.math.Vec3], n: ClipPlane,
     e: f32, keep: bool) -> ClipResult
     requires src.len() >= 3 && src.len() <= 512 && dst.len() <= 512 && e >= 0.0 {

@@ -50,7 +50,7 @@ fn sha_compress(state: [u32; 8], block: [u8], offset: u64) -> [u32; 8] {
     ]
 }
 
-@repr(C) @derive(Copy)
+@derive(Copy)
 pub struct Sha256State {
     state: [u32; 8],
     tail: [u8; 64],

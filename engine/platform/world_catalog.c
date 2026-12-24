@@ -35,7 +35,8 @@ static unsigned char *host_read_local(int dir, const char *name, size_t limit, s
     if (ok) {
         *size = (size_t)source.bytes;
         data = malloc(*size);
-        ok = data && chupa_asset_read(&source, 0, data, *size);
+        ok = data && source.read_at &&
+             source.read_at(source.context, 0, data, *size) != 0;
     }
     if (fclose(file) != 0 || !ok) { free(data); return NULL; }
     return data;

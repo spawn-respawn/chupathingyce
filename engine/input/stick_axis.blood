@@ -3,6 +3,10 @@ namespace chupa.input
 // Zero the center, then rescale the rest to the full signed 16-bit range.
 // Negative dead zones are treated as zero.
 @export("chupa_blood_stick_dead_zone")
+pub fn ffi_dead_zone(value: i64, dead_range: i64) -> i64 {
+    dead_zone(value, dead_range)
+}
+
 pub fn dead_zone(value: i64, dead_range: i64) -> i64 {
     let dead = if dead_range < 0 { 0 } else { dead_range }
     if value > dead {
@@ -15,6 +19,10 @@ pub fn dead_zone(value: i64, dead_range: i64) -> i64 {
 }
 
 @export("chupa_blood_input_key_axis")
+pub fn ffi_key_axis(positive: i64, negative: i64) -> i64 {
+    key_axis(positive, negative)
+}
+
 pub fn key_axis(positive: i64, negative: i64) -> i64 {
     if positive == negative { 0 } else if positive != 0 { 1 } else { -1 }
 }
@@ -22,6 +30,10 @@ pub fn key_axis(positive: i64, negative: i64) -> i64 {
 // Preserve SDL's floating-point delta exactly; sensitivity policy belongs to
 // a later, deliberately migrated input layer.
 @export("chupa_blood_input_mouse_delta")
+pub fn ffi_mouse_delta(delta: f32) -> f32 {
+    mouse_delta(delta)
+}
+
 pub fn mouse_delta(delta: f32) -> f32 {
     delta
 }

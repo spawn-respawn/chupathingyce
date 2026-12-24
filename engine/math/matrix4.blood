@@ -1,6 +1,11 @@
 namespace chupa.math
 
 @export("chupa_blood_math_matrix4_product")
+pub fn ffi_matrix4_product(a: [f32], b: [f32], mut output: [f32])
+    requires a.len() == 16 && b.len() == 16 && output.len() == 16 {
+    matrix4_product(a, b, mut output)
+}
+
 pub fn matrix4_product(a: [f32], b: [f32], mut output: [f32])
     requires a.len() == 16 && b.len() == 16 && output.len() == 16 {
     for column in 0..4 {

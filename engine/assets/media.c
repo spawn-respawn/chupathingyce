@@ -4,18 +4,28 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+static bool host_source_read(const struct chupa_asset_source *source, uint64_t offset,
+                             unsigned char *out, size_t bytes)
+{
+    if (!source || !source->read_at ||
+        !chupa_asset_range_valid(source->bytes, offset, bytes)) return false;
+    if (bytes == 0) return true;
+    if (!out) return false;
+    return source->read_at(source->context, offset, out, bytes) != 0;
+}
+
 bool chupa_host_assets_media_read(uint64_t token, uint64_t offset,
                                   unsigned char *out, size_t bytes)
 {
-    return chupa_asset_read((const struct chupa_asset_source *)(uintptr_t)token,
+    return host_source_read((const struct chupa_asset_source *)(uintptr_t)token,
                             offset, out, bytes);
 }
 
 bool chupa_host_media_asset_read(uint64_t source, uint64_t offset,
                                  uint64_t out, uint64_t bytes)
 {
-    return chupa_asset_read((const struct chupa_asset_source *)(uintptr_t)source,
-                            offset, (void *)(uintptr_t)out, (size_t)bytes);
+    return host_source_read((const struct chupa_asset_source *)(uintptr_t)source,
+                            offset, (unsigned char *)(uintptr_t)out, (size_t)bytes);
 }
 
 extern bool chupa_blood_assets_ktx2(uint64_t token, uint64_t source_bytes,

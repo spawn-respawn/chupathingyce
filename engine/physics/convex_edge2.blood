@@ -13,6 +13,10 @@ pub struct LineEdgeResult { kind: u32, t: f32 }
 
 @export("chupa_blood_physics_convex_edge_region")
 pub fn ffi_edge_region(start: EdgePoint2, end: EdgePoint2, point: EdgePoint2) -> EdgeResult {
+    edge_region(start, end, point)
+}
+
+pub fn edge_region(start: EdgePoint2, end: EdgePoint2, point: EdgePoint2) -> EdgeResult {
     let edge_x = end.x - start.x
     let edge_y = end.y - start.y
     let point_x = point.x - start.x
@@ -35,6 +39,11 @@ pub fn ffi_edge_region(start: EdgePoint2, end: EdgePoint2, point: EdgePoint2) ->
 @export("chupa_blood_physics_convex_line_edge")
 pub fn ffi_line_edge(start: EdgePoint2, end: EdgePoint2, point: EdgePoint2,
                      direction: EdgePoint2, reversed: bool) -> LineEdgeResult {
+    line_edge(start, end, point, direction, reversed)
+}
+
+pub fn line_edge(start: EdgePoint2, end: EdgePoint2, point: EdgePoint2,
+                 direction: EdgePoint2, reversed: bool) -> LineEdgeResult {
     let edge_x = end.x - start.x
     let edge_y = end.y - start.y
     let point_x = point.x - start.x

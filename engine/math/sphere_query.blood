@@ -6,6 +6,11 @@ pub struct SphereResult { hit: bool, ray_t: f32 }
 // offset is start minus center. Tangency is intentionally a miss. When
 // return_parameter is false, this tests the open segment 0 <= t < 1.
 @export("chupa_blood_math_sphere_query")
+pub fn ffi_sphere_query(offset: chupa.math.Vec3, direction: chupa.math.Vec3,
+    radius: f32, return_parameter: bool) -> SphereResult {
+    sphere_query(offset, direction, radius, return_parameter)
+}
+
 pub fn sphere_query(offset: chupa.math.Vec3, direction: chupa.math.Vec3,
     radius: f32, return_parameter: bool) -> SphereResult {
     let c = offset.x * offset.x + offset.y * offset.y + offset.z * offset.z - radius * radius

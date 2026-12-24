@@ -6,6 +6,11 @@ pub struct ArenaResult { ok: bool, offset: u64, used: u64 }
 @export("chupa_blood_memory_arena_allocate")
 pub fn ffi_arena_allocate(base_address: u64, used: u64, capacity: u64,
                           size: u64, alignment: u64) -> ArenaResult {
+    arena_allocate(base_address, used, capacity, size, alignment)
+}
+
+pub fn arena_allocate(base_address: u64, used: u64, capacity: u64,
+                      size: u64, alignment: u64) -> ArenaResult {
     let failed = ArenaResult { ok: false, offset: 0, used: used }
     if size == 0 || alignment == 0 || (alignment & (alignment - 1)) != 0 ||
         used > capacity || size > capacity - used {
@@ -22,6 +27,10 @@ pub fn ffi_arena_allocate(base_address: u64, used: u64, capacity: u64,
 
 @export("chupa_blood_memory_arena_rewind")
 pub fn ffi_arena_rewind(used: u64, capacity: u64, mark: u64) -> bool {
+    arena_rewind(used, capacity, mark)
+}
+
+pub fn arena_rewind(used: u64, capacity: u64, mark: u64) -> bool {
     if used > capacity || mark > used { return false }
     true
 }
