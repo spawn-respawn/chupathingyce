@@ -59,6 +59,12 @@ fn ground_contains(data: [u8], view: View, face: u32, first: u32,
 pub fn ffi_ground_query(data: [u8], x: f64, y: f64, z: f64,
                         initial_hit: bool, initial_height: f64,
                         initial_surface: u32, initial_material: i32) -> GroundResult {
+    ground_query(data, x, y, z, initial_hit, initial_height, initial_surface, initial_material)
+}
+
+pub fn ground_query(data: [u8], x: f64, y: f64, z: f64,
+                    initial_hit: bool, initial_height: f64,
+                    initial_surface: u32, initial_material: i32) -> GroundResult {
     let failed = GroundResult { ok: false, hit: initial_hit, height: initial_height,
                                 surface: initial_surface, material: initial_material }
     if !std.f64.is_finite(x) || !std.f64.is_finite(y) || !std.f64.is_finite(z) {

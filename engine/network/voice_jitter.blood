@@ -56,6 +56,10 @@ fn slot_of(jitter: [VoiceJitter], sequence: u16) -> i64 {
 
 @export("chupa_blood_network_voice_jitter_reset")
 pub fn ffi_voice_reset(mut jitter: [VoiceJitter]) {
+    voice_reset(mut jitter)
+}
+
+pub fn voice_reset(mut jitter: [VoiceJitter]) {
     jitter[0].playing = 0
     jitter[0].next = 0
     jitter[0].has_first = 0
@@ -79,12 +83,21 @@ pub fn ffi_voice_reset(mut jitter: [VoiceJitter]) {
 
 @export("chupa_blood_network_voice_jitter_count")
 pub fn ffi_voice_count(jitter: [VoiceJitter]) -> i32 {
+    voice_count(jitter)
+}
+
+pub fn voice_count(jitter: [VoiceJitter]) -> i32 {
     count_of(jitter)
 }
 
 @export("chupa_blood_network_voice_jitter_put")
 pub fn ffi_voice_put(mut jitter: [VoiceJitter], now: u32, sequence: u16,
                      data: [u8]) -> bool {
+    voice_put(mut jitter, now, sequence, data)
+}
+
+pub fn voice_put(mut jitter: [VoiceJitter], now: u32, sequence: u16,
+                 data: [u8]) -> bool {
     let length = data.len()
     if length < 1 || length > PACKET_SIZE { return false }
     if jitter[0].playing != 0 {
@@ -97,7 +110,7 @@ pub fn ffi_voice_put(mut jitter: [VoiceJitter], now: u32, sequence: u16,
             let late = jitter[0].late
             let lost = jitter[0].lost
             let skipped = jitter[0].skipped
-            ffi_voice_reset(mut jitter)
+            voice_reset(mut jitter)
             jitter[0].late = late
             jitter[0].lost = lost
             jitter[0].skipped = skipped
@@ -151,6 +164,11 @@ fn oldest(jitter: [VoiceJitter]) -> (bool, u16) {
 @export("chupa_blood_network_voice_jitter_take")
 pub fn ffi_voice_take(mut jitter: [VoiceJitter], now: u32,
                       mut data: [u8]) -> TakeResult {
+    voice_take(mut jitter, now, mut data)
+}
+
+pub fn voice_take(mut jitter: [VoiceJitter], now: u32,
+                  mut data: [u8]) -> TakeResult {
     let length: i32 = 0
     let count = count_of(jitter)
     if jitter[0].playing == 0 {

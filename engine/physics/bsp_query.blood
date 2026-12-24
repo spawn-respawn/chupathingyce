@@ -498,8 +498,8 @@ pub fn sweep_valid(data: [u8], center: BspPoint, delta: BspPoint,
     catch { PhysicsError.Malformed { .. } => BspResult { ok: false, hit: empty_hit() } }
 }
 
-fn raycast_valid(data: [u8], start: BspPoint, direction: BspPoint,
-                 distance: f64) -> BspResult {
+pub fn raycast_valid(data: [u8], start: BspPoint, direction: BspPoint,
+                     distance: f64) -> BspResult {
     let norm = length(direction)
     if !std.f64.is_finite(norm) || norm == 0.0 || !std.f64.is_finite(distance) || distance < 0.0 {
         return BspResult { ok: false, hit: empty_hit() }

@@ -4,6 +4,10 @@ namespace chupa.core
 // bit 32. A zero target or a target at/above refresh leaves phase unchanged.
 @export("chupa_blood_core_vblank_cadence")
 pub fn ffi_vblank_cadence(phase: u16, refresh_hz: u16, target_hz: u16) -> u64 {
+    vblank_cadence(phase, refresh_hz, target_hz)
+}
+
+pub fn vblank_cadence(phase: u16, refresh_hz: u16, target_hz: u16) -> u64 {
     if target_hz == 0 || target_hz >= refresh_hz {
         return 1
     }
@@ -23,6 +27,12 @@ pub fn ffi_vblank_cadence(phase: u16, refresh_hz: u16, target_hz: u16) -> u64 {
 pub fn ffi_vblank_until_tick(refresh_hz: u16, target_hz: u16,
                              tick_fraction: f32, ticks_per_blank: f32,
                              threshold: f32) -> u16 {
+    vblank_until_tick(refresh_hz, target_hz, tick_fraction, ticks_per_blank, threshold)
+}
+
+pub fn vblank_until_tick(refresh_hz: u16, target_hz: u16,
+                         tick_fraction: f32, ticks_per_blank: f32,
+                         threshold: f32) -> u16 {
     if target_hz == 0 || target_hz >= refresh_hz { return 1 }
     let lower: u32 = 1
     let upper = (refresh_hz.to_u32() + target_hz.to_u32() - 1) / target_hz.to_u32()
@@ -39,6 +49,10 @@ pub fn ffi_vblank_until_tick(refresh_hz: u16, target_hz: u16,
 
 @export("chupa_blood_core_counter_seconds")
 pub fn ffi_counter_seconds(previous: i64, current: i64, frequency: i64) -> f32 {
+    counter_seconds(previous, current, frequency)
+}
+
+pub fn counter_seconds(previous: i64, current: i64, frequency: i64) -> f32 {
     if previous <= 0 || current < 0 || frequency <= 0 { return 0.0 }
     ((current - previous).to_f64() / frequency.to_f64()).to_f32()
 }

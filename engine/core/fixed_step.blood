@@ -5,6 +5,11 @@ namespace chupa.core
 // intervals and an in-range remainder are the C API contract; invalid values
 // return UINT64_MAX rather than trapping through an exported function.
 @export("chupa_blood_core_fixed_step_ticks")
+pub fn ffi_fixed_step_ticks(remainder_ns: u32, elapsed_ns: u64, tick_ns: u32,
+                            max_ticks: u32) -> u64 {
+    fixed_step_ticks(remainder_ns, elapsed_ns, tick_ns, max_ticks)
+}
+
 pub fn fixed_step_ticks(remainder_ns: u32, elapsed_ns: u64, tick_ns: u32, max_ticks: u32) -> u64 {
     if tick_ns == 0 || remainder_ns >= tick_ns {
         return 0xffffffffffffffff

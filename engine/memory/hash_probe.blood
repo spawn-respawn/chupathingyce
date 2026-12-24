@@ -6,7 +6,12 @@ extern service HashInspect {
 
 @export("chupa_blood_memory_hash_probe")
 pub fn ffi_hash_probe(capacity: u64, hash: u64, callback: u64, context: u64,
-                      mut index: [u64]) -> u32 needs { HashInspect } {
+                      mut index: [u64]) -> u32 {
+    provide { HashInspect } { hash_probe(capacity, hash, callback, context, mut index) }
+}
+
+pub fn hash_probe(capacity: u64, hash: u64, callback: u64, context: u64,
+                  mut index: [u64]) -> u32 needs { HashInspect } {
     if index.len() == 0 { return 2 }
     if capacity == 0 || (capacity & (capacity - 1)) != 0 || callback == 0 {
         return 2
@@ -28,6 +33,10 @@ pub fn ffi_hash_probe(capacity: u64, hash: u64, callback: u64, context: u64,
 
 @export("chupa_blood_memory_hash_should_backshift")
 pub fn ffi_hash_should_backshift(mask: u64, home: u64, slot: u64, hole: u64) -> u32 {
+    hash_should_backshift(mask, home, slot, hole)
+}
+
+pub fn hash_should_backshift(mask: u64, home: u64, slot: u64, hole: u64) -> u32 {
     let capacity = mask + 1
     let d1 = if hole >= home { hole - home } else { hole + capacity - home }
     let d2 = if slot >= home { slot - home } else { slot + capacity - home }

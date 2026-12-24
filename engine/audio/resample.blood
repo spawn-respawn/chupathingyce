@@ -15,11 +15,19 @@ fn bessel_i0(x: f64) -> f64 {
 
 @export("chupa_blood_audio_lerp")
 pub fn ffi_lerp(a: f32, b: f32, fraction: f32) -> f32 {
+    lerp(a, b, fraction)
+}
+
+pub fn lerp(a: f32, b: f32, fraction: f32) -> f32 {
     a + (b - a) * fraction
 }
 
 @export("chupa_blood_audio_sinc_weight")
 pub fn ffi_sinc_weight(distance: f64, radius: f64, cutoff: f64, beta: f64) -> f32 {
+    sinc_weight(distance, radius, cutoff, beta)
+}
+
+pub fn sinc_weight(distance: f64, radius: f64, cutoff: f64, beta: f64) -> f32 {
     let edge = distance / radius
     if std.f64.abs(edge) > 1.0 { return 0.0 }
     let angle = 3.14159265358979 * cutoff * distance

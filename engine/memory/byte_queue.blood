@@ -5,7 +5,7 @@ pub struct QueueWriteResult { ok: bool, write_offset: u64 }
 @repr(C) @derive(Copy)
 pub struct QueueReadResult { ok: bool, read_offset: u64 }
 
-fn queue_size(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
+pub fn queue_size(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
     if write_offset >= read_offset { write_offset - read_offset }
     else { storage_bytes - read_offset + write_offset }
 }
@@ -17,12 +17,21 @@ pub fn ffi_queue_size(storage_bytes: u64, read_offset: u64, write_offset: u64) -
 
 @export("chupa_blood_memory_byte_queue_free")
 pub fn ffi_queue_free(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
+    queue_free(storage_bytes, read_offset, write_offset)
+}
+
+pub fn queue_free(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
     storage_bytes - 1 - queue_size(storage_bytes, read_offset, write_offset)
 }
 
 @export("chupa_blood_memory_byte_queue_write")
 pub fn ffi_queue_write(mut storage: [u8], read_offset: u64, write_offset: u64,
                        source: [u8]) -> QueueWriteResult {
+    queue_write(mut storage, read_offset, write_offset, source)
+}
+
+pub fn queue_write(mut storage: [u8], read_offset: u64, write_offset: u64,
+                   source: [u8]) -> QueueWriteResult {
     let bytes = source.len()
     let unchanged = QueueWriteResult { ok: false, write_offset: write_offset }
     if bytes == 0 { return QueueWriteResult { ok: true, write_offset: write_offset } }
@@ -46,6 +55,11 @@ pub fn ffi_queue_write(mut storage: [u8], read_offset: u64, write_offset: u64,
 @export("chupa_blood_memory_byte_queue_read")
 pub fn ffi_queue_read(storage: [u8], read_offset: u64, write_offset: u64,
                       mut destination: [u8], advance: bool) -> QueueReadResult {
+    queue_read(storage, read_offset, write_offset, mut destination, advance)
+}
+
+pub fn queue_read(storage: [u8], read_offset: u64, write_offset: u64,
+                  mut destination: [u8], advance: bool) -> QueueReadResult {
     let bytes = destination.len()
     let unchanged = QueueReadResult { ok: false, read_offset: read_offset }
     if bytes == 0 { return QueueReadResult { ok: true, read_offset: read_offset } }

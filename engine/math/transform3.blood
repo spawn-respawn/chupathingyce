@@ -10,6 +10,10 @@ pub struct Mat3 { x_axis: Vec3, y_axis: Vec3, z_axis: Vec3 }
 pub struct Transform3 { basis: Mat3, translation: Vec3, scale: f32 }
 
 @export("chupa_blood_math_mat3_determinant")
+pub fn ffi_mat3_determinant(matrix: Mat3) -> f32 {
+    mat3_determinant(matrix)
+}
+
 pub fn mat3_determinant(matrix: Mat3) -> f32 {
     let x = matrix.x_axis
     let y = matrix.y_axis
@@ -19,6 +23,10 @@ pub fn mat3_determinant(matrix: Mat3) -> f32 {
 }
 
 @export("chupa_blood_math_mat3_apply")
+pub fn ffi_mat3_apply(matrix: Mat3, vector: Vec3) -> Vec3 {
+    mat3_apply(matrix, vector)
+}
+
 pub fn mat3_apply(matrix: Mat3, vector: Vec3) -> Vec3 {
     Vec3 {
         x: vector.x * matrix.x_axis.x + vector.y * matrix.y_axis.x + vector.z * matrix.z_axis.x,
@@ -28,6 +36,10 @@ pub fn mat3_apply(matrix: Mat3, vector: Vec3) -> Vec3 {
 }
 
 @export("chupa_blood_math_mat3_transpose")
+pub fn ffi_mat3_transpose(matrix: Mat3) -> Mat3 {
+    mat3_transpose(matrix)
+}
+
 pub fn mat3_transpose(matrix: Mat3) -> Mat3 {
     Mat3 {
         x_axis: Vec3 { x: matrix.x_axis.x, y: matrix.y_axis.x, z: matrix.z_axis.x },
@@ -37,6 +49,10 @@ pub fn mat3_transpose(matrix: Mat3) -> Mat3 {
 }
 
 @export("chupa_blood_math_mat3_inverse")
+pub fn ffi_mat3_inverse(matrix: Mat3, determinant: f32) -> Mat3 {
+    mat3_inverse(matrix, determinant)
+}
+
 pub fn mat3_inverse(matrix: Mat3, determinant: f32) -> Mat3 {
     let x = matrix.x_axis
     let y = matrix.y_axis
@@ -56,6 +72,10 @@ pub fn mat3_inverse(matrix: Mat3, determinant: f32) -> Mat3 {
 }
 
 @export("chupa_blood_math_transform3_vector")
+pub fn ffi_transform3_vector(transform: Transform3, vector: Vec3) -> Vec3 {
+    transform3_vector(transform, vector)
+}
+
 pub fn transform3_vector(transform: Transform3, vector: Vec3) -> Vec3 {
     let scaled = if transform.scale != 1.0 {
         Vec3 { x: vector.x * transform.scale, y: vector.y * transform.scale, z: vector.z * transform.scale }
@@ -64,6 +84,10 @@ pub fn transform3_vector(transform: Transform3, vector: Vec3) -> Vec3 {
 }
 
 @export("chupa_blood_math_transform3_point")
+pub fn ffi_transform3_point(transform: Transform3, point: Vec3) -> Vec3 {
+    transform3_point(transform, point)
+}
+
 pub fn transform3_point(transform: Transform3, point: Vec3) -> Vec3 {
     let scaled = if transform.scale != 1.0 {
         Vec3 { x: point.x * transform.scale, y: point.y * transform.scale, z: point.z * transform.scale }
@@ -77,6 +101,10 @@ pub fn transform3_point(transform: Transform3, point: Vec3) -> Vec3 {
 }
 
 @export("chupa_blood_math_transform3_inverse_vector")
+pub fn ffi_transform3_inverse_vector(transform: Transform3, vector: Vec3) -> Vec3 {
+    transform3_inverse_vector(transform, vector)
+}
+
 pub fn transform3_inverse_vector(transform: Transform3, vector: Vec3) -> Vec3 {
     let inverse = Transform3 { basis: mat3_transpose(transform.basis),
                                translation: transform.translation, scale: 1.0 / transform.scale }
@@ -84,6 +112,10 @@ pub fn transform3_inverse_vector(transform: Transform3, vector: Vec3) -> Vec3 {
 }
 
 @export("chupa_blood_math_transform3_inverse_point")
+pub fn ffi_transform3_inverse_point(transform: Transform3, point: Vec3) -> Vec3 {
+    transform3_inverse_point(transform, point)
+}
+
 pub fn transform3_inverse_point(transform: Transform3, point: Vec3) -> Vec3 {
     transform3_inverse_vector(transform, Vec3 {
         x: point.x - transform.translation.x,
@@ -93,6 +125,10 @@ pub fn transform3_inverse_point(transform: Transform3, point: Vec3) -> Vec3 {
 }
 
 @export("chupa_blood_math_transform3_inverse")
+pub fn ffi_transform3_inverse(transform: Transform3) -> Transform3 {
+    transform3_inverse(transform)
+}
+
 pub fn transform3_inverse(transform: Transform3) -> Transform3 {
     let inverse = Transform3 { basis: mat3_transpose(transform.basis), translation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
                                    scale: 1.0 / transform.scale }
@@ -102,6 +138,10 @@ pub fn transform3_inverse(transform: Transform3) -> Transform3 {
 }
 
 @export("chupa_blood_math_transform3_compose")
+pub fn ffi_transform3_compose(a: Transform3, b: Transform3) -> Transform3 {
+    transform3_compose(a, b)
+}
+
 pub fn transform3_compose(a: Transform3, b: Transform3) -> Transform3 {
     let basis = Mat3 {
         x_axis: mat3_apply(a.basis, b.basis.x_axis),

@@ -32,6 +32,11 @@ fn sweep_axis(bounds: Box2, solids: [Box2], start: f32, across: f32,
 @export("chupa_blood_physics_room_move")
 pub fn ffi_room_move(bounds: Box2, solids: [Box2], start: RoomPoint2, delta: RoomPoint2,
                      half_extent: f32) -> RoomPoint2 {
+    room_move(bounds, solids, start, delta, half_extent)
+}
+
+pub fn room_move(bounds: Box2, solids: [Box2], start: RoomPoint2, delta: RoomPoint2,
+                 half_extent: f32) -> RoomPoint2 {
     let x = sweep_axis(bounds, solids, start.x, start.y, delta.x, half_extent, true)
     let y = sweep_axis(bounds, solids, start.y, x, delta.y, half_extent, false)
     RoomPoint2 { x: x, y: y }

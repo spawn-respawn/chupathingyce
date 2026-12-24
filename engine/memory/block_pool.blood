@@ -54,6 +54,11 @@ fn block_lookup(slots: [Block], count: u32, owner: u32) -> i64 {
 @export("chupa_blood_memory_blocks_init")
 pub fn ffi_blocks_init(mut state: [BlockState], mut slots: [Block], capacity: u32,
                        count: u16) -> u32 {
+    blocks_init(mut state, mut slots, capacity, count)
+}
+
+pub fn blocks_init(mut state: [BlockState], mut slots: [Block], capacity: u32,
+                   count: u16) -> u32 {
     if state.len() == 0 || capacity == 0 || capacity % 4 != 0 ||
         count == 0 || slots.len() < count.to_u64() {
         return 0
@@ -76,6 +81,10 @@ pub fn ffi_blocks_init(mut state: [BlockState], mut slots: [Block], capacity: u3
 
 @export("chupa_blood_memory_block_get")
 pub fn ffi_block_get(slots: [Block], count: u32, owner: u32) -> BlockQuery {
+    block_get(slots, count, owner)
+}
+
+pub fn block_get(slots: [Block], count: u32, owner: u32) -> BlockQuery {
     let index = block_lookup(slots, count, owner)
     if index < 0 {
         return BlockQuery { ok: 0, offset: 0, length: 0 }
@@ -87,6 +96,11 @@ pub fn ffi_block_get(slots: [Block], count: u32, owner: u32) -> BlockQuery {
 @export("chupa_blood_memory_block_allocate")
 pub fn ffi_block_allocate(mut state: [BlockState], mut bytes: [u8], mut slots: [Block],
                           owner: u32, length: u32) -> BlockOpResult {
+    block_allocate(mut state, mut bytes, mut slots, owner, length)
+}
+
+pub fn block_allocate(mut state: [BlockState], mut bytes: [u8], mut slots: [Block],
+                      owner: u32, length: u32) -> BlockOpResult {
     let failed = BlockOpResult { ok: 0, free_bytes: state[0].free_bytes,
                                 end: state[0].end, first: state[0].first.to_u32(),
                                 last: state[0].last.to_u32() }
@@ -142,6 +156,11 @@ fn unlink_block(mut state: [BlockState], mut slots: [Block], index: u64) {
 @export("chupa_blood_memory_block_free")
 pub fn ffi_block_free(mut state: [BlockState], mut slots: [Block],
                       owner: u32) -> BlockOpResult {
+    block_free(mut state, mut slots, owner)
+}
+
+pub fn block_free(mut state: [BlockState], mut slots: [Block],
+                  owner: u32) -> BlockOpResult {
     if state.len() == 0 { return BlockOpResult { ok: 0, free_bytes: 0, end: 0, first: 0, last: 0 } }
     let index = block_lookup(slots, state[0].count.to_u32(), owner)
     let failed = BlockOpResult { ok: 0, free_bytes: state[0].free_bytes,
@@ -188,6 +207,11 @@ fn alloc_after_free(mut state: [BlockState], mut bytes: [u8], mut slots: [Block]
 @export("chupa_blood_memory_block_resize")
 pub fn ffi_block_resize(mut state: [BlockState], mut bytes: [u8], mut slots: [Block],
                         owner: u32, length: u32) -> BlockOpResult {
+    block_resize(mut state, mut bytes, mut slots, owner, length)
+}
+
+pub fn block_resize(mut state: [BlockState], mut bytes: [u8], mut slots: [Block],
+                    owner: u32, length: u32) -> BlockOpResult {
     if state.len() == 0 { return BlockOpResult { ok: 0, free_bytes: 0, end: 0, first: 0, last: 0 } }
     let failed = BlockOpResult { ok: 0, free_bytes: state[0].free_bytes,
                                 end: state[0].end, first: state[0].first.to_u32(),
@@ -240,6 +264,11 @@ pub fn ffi_block_resize(mut state: [BlockState], mut bytes: [u8], mut slots: [Bl
 @export("chupa_blood_memory_blocks_compact")
 pub fn ffi_blocks_compact(mut state: [BlockState], mut bytes: [u8],
                           mut slots: [Block]) -> BlockCompactResult {
+    blocks_compact(mut state, mut bytes, mut slots)
+}
+
+pub fn blocks_compact(mut state: [BlockState], mut bytes: [u8],
+                      mut slots: [Block]) -> BlockCompactResult {
     if state.len() == 0 { return BlockCompactResult { ok: 0, end: 0 } }
     if bytes.len() < state[0].capacity.to_u64() {
         return BlockCompactResult { ok: 0, end: state[0].end }

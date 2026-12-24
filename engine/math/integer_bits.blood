@@ -1,6 +1,10 @@
 namespace chupa.math
 
 @export("chupa_blood_math_floor_log2_u32")
+pub fn ffi_floor_log2_u32(value: u32) -> u32 {
+    floor_log2_u32(value)
+}
+
 pub fn floor_log2_u32(value: u32) -> u32 {
     let remaining = value
     let exponent = 0
@@ -12,11 +16,19 @@ pub fn floor_log2_u32(value: u32) -> u32 {
 }
 
 @export("chupa_blood_math_ceil_log2_u32")
+pub fn ffi_ceil_log2_u32(value: u32) -> u32 {
+    ceil_log2_u32(value)
+}
+
 pub fn ceil_log2_u32(value: u32) -> u32 {
     if value <= 1 { 0 } else { 1 + floor_log2_u32(value - 1) }
 }
 
 @export("chupa_blood_math_isqrt_nearest_u32")
+pub fn ffi_isqrt_nearest_u32(value: u32) -> u32 {
+    isqrt_nearest_u32(value)
+}
+
 pub fn isqrt_nearest_u32(value: u32) -> u32 {
     let remaining = value
     let root = 0
