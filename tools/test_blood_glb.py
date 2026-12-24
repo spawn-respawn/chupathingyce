@@ -28,7 +28,7 @@ class BloodGlbTest(unittest.TestCase):
         cls.scene = cls.root / 'glb-test'
         cls.motion = cls.root / 'glb-motion'
         base = [cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-                '-DCHUPA_BLOOD_GLB_LOADER=1', '-Iengine', '-Iport/third_party/stb', '-I.',
+                '-DCHUPA_BLOOD_GLB_LOADER=1', '-DCHUPA_BLOOD_ASSETS=1', '-Iengine', '-Iport/third_party/stb', '-I.',
                 'engine/platform/glb.c', 'engine/platform/glb_motion.c',
                 'engine/assets/asset_source.c']
         for output, test in ((cls.scene, 'glb_test.c'), (cls.motion, 'glb_motion_test.c')):

@@ -509,6 +509,10 @@ fn raycast_valid(data: [u8], start: BspPoint, direction: BspPoint,
 
 @export("chupa_blood_physics_bsp_valid")
 pub fn ffi_bsp_valid(data: [u8]) -> bool {
+    bsp_valid(data)
+}
+
+pub fn bsp_valid(data: [u8]) -> bool {
     try { let view = open_valid(data)?; true }
     catch { PhysicsError.Malformed { .. } => false }
 }

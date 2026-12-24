@@ -2395,58 +2395,122 @@ fn parse_scene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
 @export("chupa_blood_glb_memory_images")
 pub fn ffi_glb_memory_images(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
                              decode_addr: u64) -> u32 {
-    provide { GlbHost, std.Unsafe } {
-        if out.len() == 0 || source.len() < 12 || source.len() > FILE_LIMIT {
-            return GLB_ERROR_SOURCE
-        }
-        if read_u32_bytes(source, 0) != 0x46546c67 || read_u32_bytes(source, 4) != 2 ||
-            read_u32_bytes(source, 8).to_u64() != source.len() {
-            return GLB_ERROR_LAYOUT
-        }
-        let offset: u64 = 12
-        let json_at: u64 = 0
-        let json_len: u64 = 0
-        let bin_at: u64 = 0
-        let bin_len: u64 = 0
-        while offset + 8 <= source.len() {
-            let chunk_len = read_u32_bytes(source, offset).to_u64()
-            let chunk_type = read_u32_bytes(source, offset + 4)
-            offset += 8
-            if chunk_len > source.len() - offset || chunk_len % 4 != 0 {
-                return GLB_ERROR_LAYOUT
-            }
-            if chunk_type == 0x4e4f534a {
-                if json_len != 0 { return GLB_ERROR_LAYOUT }
-                json_at = offset; json_len = chunk_len
-            } else if chunk_type == 0x004e4942 {
-                if bin_len != 0 { return GLB_ERROR_LAYOUT }
-                bin_at = offset; bin_len = chunk_len
-            } else { return GLB_ERROR_LAYOUT }
-            offset += chunk_len
-        }
-        if offset != source.len() || json_len == 0 || bin_len == 0 {
-            return GLB_ERROR_LAYOUT
-        }
-        let root_json = chupa.serialization.Json.new(source, json_at, json_at + json_len)
-        if !root_json.skip(0) { return GLB_ERROR_LAYOUT }
-        root_json.skip_space()
-        if root_json.at != root_json.end { return GLB_ERROR_LAYOUT }
-        let scratch = empty_scratch()
-        scratch.glb_bin = bin_at
-        scratch.glb_bin_len = bin_len
-        scratch.time_first = json_at
-        scratch.time_exp = json_at + json_len
-        let mut_out = out
-        let mut_motion = motion
-        let code = parse_scene(source, mut mut_out, mut mut_motion, mut scratch, decode_addr)
-        let mut_scratch = scratch
-        free_scratch(mut mut_scratch)
-        // The scene parser above uses the root range derived from time_first/time_exp
-        // through json_at and json_len; it also needs the JSON length. Set it in the
-        // root range inside parse_scene by using time_exp - time_first.
-        if code != 0 { return code }
-        if mut_out[0].instance_count == 0 { return GLB_ERROR_SCENE }
-        if mut_motion.len() != 0 { let _ = mut_motion }
-        code
+    provide { GlbHost, std.Unsafe } { glb_memory_images(source, mut out, mut motion, decode_addr) }
+}
+
+pub fn glb_memory_images(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
+                             decode_addr: u64) -> u32 needs { GlbHost, std.Unsafe } {
+    if out.len() == 0 || source.len() < 12 || source.len() > FILE_LIMIT {
+        return GLB_ERROR_SOURCE
     }
+    if read_u32_bytes(source, 0) != 0x46546c67 || read_u32_bytes(source, 4) != 2 ||
+        read_u32_bytes(source, 8).to_u64() != source.len() {
+        return GLB_ERROR_LAYOUT
+    }
+    let offset: u64 = 12
+    let json_at: u64 = 0
+    let json_len: u64 = 0
+    let bin_at: u64 = 0
+    let bin_len: u64 = 0
+    while offset + 8 <= source.len() {
+        let chunk_len = read_u32_bytes(source, offset).to_u64()
+        let chunk_type = read_u32_bytes(source, offset + 4)
+        offset += 8
+        if chunk_len > source.len() - offset || chunk_len % 4 != 0 {
+            return GLB_ERROR_LAYOUT
+        }
+        if chunk_type == 0x4e4f534a {
+            if json_len != 0 { return GLB_ERROR_LAYOUT }
+            json_at = offset; json_len = chunk_len
+        } else if chunk_type == 0x004e4942 {
+            if bin_len != 0 { return GLB_ERROR_LAYOUT }
+            bin_at = offset; bin_len = chunk_len
+        } else { return GLB_ERROR_LAYOUT }
+        offset += chunk_len
+    }
+    if offset != source.len() || json_len == 0 || bin_len == 0 {
+        return GLB_ERROR_LAYOUT
+    }
+    let root_json = chupa.serialization.Json.new(source, json_at, json_at + json_len)
+    if !root_json.skip(0) { return GLB_ERROR_LAYOUT }
+    root_json.skip_space()
+    if root_json.at != root_json.end { return GLB_ERROR_LAYOUT }
+    let scratch = empty_scratch()
+    scratch.glb_bin = bin_at
+    scratch.glb_bin_len = bin_len
+    scratch.time_first = json_at
+    scratch.time_exp = json_at + json_len
+    let mut_out = out
+    let mut_motion = motion
+    let code = parse_scene(source, mut mut_out, mut mut_motion, mut scratch, decode_addr)
+    let mut_scratch = scratch
+    free_scratch(mut mut_scratch)
+    // The scene parser above uses the root range derived from time_first/time_exp
+    // through json_at and json_len; it also needs the JSON length. Set it in the
+    // root range inside parse_scene by using time_exp - time_first.
+    if code != 0 { return code }
+    if mut_out[0].instance_count == 0 { return GLB_ERROR_SCENE }
+    if mut_motion.len() != 0 { let _ = mut_motion }
+    code
+}
+
+pub fn empty_scene() -> GlbScene {
+    GlbScene {
+        mesh: GlbMesh { vertices: 0, count: 0, capacity: 0 },
+        textures: 0, primitives: 0, instances: 0,
+        texture_count: 0, primitive_count: 0, instance_count: 0,
+        streams: [GlbStream { data: 0, count: 0 }; 10],
+        display_space: false, indices: 0, index_count: 0,
+    }
+}
+
+pub fn free_scene(scene: GlbScene) needs { GlbHost, std.Unsafe } {
+    let texture_count = scene.texture_count
+    let mut_i: u64 = 0
+    while mut_i < texture_count {
+        let texture = std.ffi.Ptr.from_raw<GlbTexture>(scene.textures +
+            mut_i * std.mem.size_of<GlbTexture>()).read_at(0)
+        if texture.rgba != 0 { GlbHost.free(texture.rgba) }
+        mut_i += 1
+    }
+    if scene.textures != 0 { GlbHost.free(scene.textures) }
+    if scene.mesh.vertices != 0 { GlbHost.free(scene.mesh.vertices) }
+    if scene.indices != 0 { GlbHost.free(scene.indices) }
+    if scene.primitives != 0 { GlbHost.free(scene.primitives) }
+    if scene.instances != 0 { GlbHost.free(scene.instances) }
+    let k: u64 = 0
+    while k < 10 {
+        if scene.streams[k].data != 0 { GlbHost.free(scene.streams[k].data) }
+        k += 1
+    }
+}
+
+pub fn free_motion(motion: GlbMotion) needs { GlbHost, std.Unsafe } {
+    if motion.clips != 0 {
+        let mut_i: u64 = 0
+        while mut_i < motion.clip_count {
+            let clip = std.ffi.Ptr.from_raw<GlbClip>(motion.clips +
+                mut_i * std.mem.size_of<GlbClip>()).read_at(0)
+            if clip.tracks != 0 {
+                let mut_j: u64 = 0
+                while mut_j < clip.count.to_u64() {
+                    let track = std.ffi.Ptr.from_raw<GlbTrack>(clip.tracks +
+                        mut_j * std.mem.size_of<GlbTrack>()).read_at(0)
+                    let mut_c: u64 = 0
+                    while mut_c < 3 {
+                        if track.curves[mut_c].keys != 0 {
+                            GlbHost.free(track.curves[mut_c].keys)
+                        }
+                        mut_c += 1
+                    }
+                    mut_j += 1
+                }
+                GlbHost.free(clip.tracks)
+            }
+            mut_i += 1
+        }
+        GlbHost.free(motion.clips)
+    }
+    if motion.weights != 0 { GlbHost.free(motion.weights) }
+    if motion.bindings != 0 { GlbHost.free(motion.bindings) }
 }

@@ -1,0 +1,23 @@
+Package {
+    name: "chupa_native"
+    version: "0.1.0"
+    entry: "chupa.native.main"
+    deps: [
+        Dep { name: "chupa_serialization_blood", source: .Path { path: "../../../engine/serialization" }, allow_ffi: true }
+        Dep { name: "chupa_platform_blood", source: .Path { path: "../../../engine/platform" }, allow_ffi: true }
+        Dep { name: "chupa_physics_blood", source: .Path { path: "../../../engine/physics" }, allow_ffi: true }
+        Dep { name: "chupa_simulation_blood", source: .Path { path: "../../../engine/simulation" }, allow_ffi: true }
+        Dep { name: "chupa_render_blood", source: .Path { path: "../../../engine/render" }, allow_ffi: true }
+        Dep { name: "chupa_animation_blood", source: .Path { path: "../../../engine/animation" }, allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "chupa_host_glb_alloc",
+            "chupa_host_glb_realloc",
+            "chupa_host_glb_free",
+            "chupa_host_glb_stb_decode",
+            "chupa_host_glb_ktx2_decode",
+        ]
+        common: Link { c_sources: ["glb_host.c"] }
+    }
+}
