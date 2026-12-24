@@ -1,3 +1,80 @@
+#ifdef CHUPA_BLOOD_STATE
+#include "registry.h"
+#include <stdint.h>
+#include <stdbool.h>
+
+uint64_t chupa_host_state_save(uint64_t callback, uint64_t context, uint64_t out, uint64_t capacity)
+{
+    if (!callback) return 0;
+    size_t (*save)(void *, unsigned char *, size_t) =
+        (size_t (*)(void *, unsigned char *, size_t))(uintptr_t)callback;
+    return (uint64_t)save((void *)(uintptr_t)context, (unsigned char *)(uintptr_t)out,
+                          (size_t)capacity);
+}
+
+bool chupa_host_state_stage(uint64_t callback, uint64_t context, uint64_t data, uint64_t bytes)
+{
+    if (!callback) return false;
+    int (*stage)(void *, const unsigned char *, size_t) =
+        (int (*)(void *, const unsigned char *, size_t))(uintptr_t)callback;
+    return stage((void *)(uintptr_t)context, (const unsigned char *)(uintptr_t)data,
+                 (size_t)bytes) != 0;
+}
+
+void chupa_host_state_publish(uint64_t callback, uint64_t context)
+{
+    if (!callback) return;
+    void (*publish)(void *) = (void (*)(void *))(uintptr_t)callback;
+    publish((void *)(uintptr_t)context);
+}
+
+bool chupa_host_state_validate(uint64_t callback, uint64_t context)
+{
+    if (!callback) return false;
+    int (*validate)(const void *) = (int (*)(const void *))(uintptr_t)callback;
+    return validate((const void *)(uintptr_t)context) != 0;
+}
+
+extern uint32_t chupa_blood_state_init(uint64_t state, uint64_t regions, uint64_t count);
+extern uint32_t chupa_blood_state_stage(uint64_t state, const struct chupa_region_view *views,
+    size_t views_len);
+extern uint32_t chupa_blood_state_publish(uint64_t state);
+extern uint64_t chupa_blood_state_save(uint64_t state, uint64_t out, uint64_t capacity);
+extern uint32_t chupa_blood_state_restore(uint64_t state, uint64_t in, uint64_t bytes);
+
+int chupa_state_init(struct chupa_state *state, const struct chupa_region *regions, size_t count)
+{
+    if (!state) return 0;
+    return (int)chupa_blood_state_init((uint64_t)(uintptr_t)state,
+        (uint64_t)(uintptr_t)regions, count);
+}
+
+int chupa_state_stage(struct chupa_state *state, const struct chupa_region_view *views, size_t count)
+{
+    if (!state) return 0;
+    return (int)chupa_blood_state_stage((uint64_t)(uintptr_t)state, views, count);
+}
+
+int chupa_state_publish(struct chupa_state *state)
+{
+    if (!state) return 0;
+    return (int)chupa_blood_state_publish((uint64_t)(uintptr_t)state);
+}
+
+size_t chupa_state_save(const struct chupa_state *state, unsigned char *out, size_t capacity)
+{
+    if (!state || !out) return 0;
+    return (size_t)chupa_blood_state_save((uint64_t)(uintptr_t)state,
+        (uint64_t)(uintptr_t)out, capacity);
+}
+
+int chupa_state_restore(struct chupa_state *state, const unsigned char *in, size_t bytes)
+{
+    if (!state || !in) return 0;
+    return (int)chupa_blood_state_restore((uint64_t)(uintptr_t)state,
+        (uint64_t)(uintptr_t)in, bytes);
+}
+#else
 #include "registry.h"
 #include "../assets/content_bytes.h"
 #include "../serialization/crc32.h"
@@ -93,3 +170,4 @@ int chupa_state_restore(struct chupa_state *state, const unsigned char *in, size
     }
     return at == bytes - 4 && chupa_state_stage(state, views, state->count) && chupa_state_publish(state);
 }
+#endif

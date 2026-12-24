@@ -1,3 +1,25 @@
+#ifdef CHUPA_BLOOD_CORE
+#include "sort.h"
+#include <stdint.h>
+
+bool chupa_host_core_sort_after(uint64_t callback, uint64_t context,
+                                uint64_t left, uint64_t right)
+{
+    if (!callback) return false;
+    chupa_sort_after_fn after = (chupa_sort_after_fn)(uintptr_t)callback;
+    return after((const void *)(uintptr_t)left, (const void *)(uintptr_t)right,
+                 (void *)(uintptr_t)context);
+}
+
+extern uint32_t chupa_blood_core_sort(uint64_t records, uint64_t count, uint64_t stride,
+    uint64_t callback, uint64_t context);
+
+bool chupa_sort(void *records, size_t count, size_t stride, chupa_sort_after_fn after, void *context)
+{
+    return chupa_blood_core_sort((uint64_t)(uintptr_t)records, count, stride,
+        (uint64_t)(uintptr_t)after, (uint64_t)(uintptr_t)context) != 0;
+}
+#else
 #include "sort.h"
 
 #include <assert.h>
@@ -108,3 +130,4 @@ bool chupa_sort(void *records, size_t count, size_t stride, chupa_sort_after_fn 
 		}
 	}
 }
+#endif

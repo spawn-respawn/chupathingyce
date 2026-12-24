@@ -15,5 +15,10 @@ Package {
         "chupa_blood_entities_insert",
         "chupa_blood_entities_remove",
         "chupa_blood_entities_bind",
+        "chupa_host_entities_codec_encode",
+        "chupa_host_entities_codec_decode",
+        "chupa_blood_entities_datum_save",
+        "chupa_blood_entities_datum_stage",
+        "chupa_blood_entities_datum_restore",
     ] }
 }
