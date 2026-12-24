@@ -1,3 +1,171 @@
+#ifdef CHUPA_BLOOD_RENDER
+#include "submission3.h"
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <assert.h>
+
+struct chupa_submission3
+{
+	struct chupa_instance3 *instances;
+	struct chupa_primitive3 *primitives;
+	size_t instance_count;
+	uint16_t joints;
+	struct chupa_stream_data3 streams[CHUPA_STREAM_COUNT];
+	struct chupa_bounds3 bounds;
+	float clear[3], zone[8], volume[10], lastTime;
+	bool zoneSet;
+};
+
+struct chupa_blood_sub_counts {
+	uint64_t instance_count, primitive_count;
+	uint16_t joints;
+};
+struct chupa_blood_sub_packet {
+	uint32_t ok, pass;
+	uint64_t primitive_index;
+	uint64_t pose;
+	int64_t program_index;
+	float clip[16], relative[16];
+	struct chupa_surface3 surface;
+};
+struct chupa_blood_sub_particle {
+	uint32_t ok;
+	uint64_t index;
+	float v[12];
+};
+static_assert(sizeof(struct chupa_blood_sub_counts) == 24, "counts ABI");
+static_assert(sizeof(struct chupa_blood_sub_packet) == 360, "packet ABI");
+static_assert(sizeof(struct chupa_blood_sub_particle) == 64, "particle ABI");
+static_assert(sizeof(struct chupa_submission3) == 312, "submission ABI");
+
+extern bool chupa_blood_render_submission_validate(const void *scene, const void *skin,
+	size_t has_skin, struct chupa_blood_sub_counts *counts, size_t counts_len);
+extern bool chupa_blood_render_submission_populate(const void *scene, const void *skin,
+	size_t has_skin, void *submission, size_t submission_len,
+	void *instances, size_t instances_len, void *primitives, size_t primitives_len);
+extern bool chupa_blood_render_frame_begin(uint64_t scene_addr, void *frame, size_t frame_len,
+	const void *camera, float aspect, float elapsed, uint64_t poses_addr, uint64_t pose_count);
+extern bool chupa_blood_render_frame_shadow(void *frame, size_t frame_len,
+	struct chupa_blood_sub_packet *packet, size_t packet_len);
+extern bool chupa_blood_render_frame_color(void *frame, size_t frame_len,
+	struct chupa_blood_sub_packet *packet, size_t packet_len);
+extern struct chupa_blood_sub_particle chupa_blood_render_frame_particle(
+	void *frame, size_t frame_len);
+
+void chupa_submission3_destroy(struct chupa_submission3 *r)
+{
+	if (!r) return;
+	for (size_t k = 0; k < CHUPA_STREAM_COUNT; k++) free(r->streams[k].data);
+	free(r->instances);
+	free(r->primitives);
+	free(r);
+}
+
+struct chupa_submission3 *chupa_submission3_create(const struct chupa_scene3 *scene,
+	const struct chupa_skin_stream *skin)
+{
+	if (!scene) return NULL;
+	const struct chupa_skin_stream empty_skin = {0};
+	const struct chupa_skin_stream *skin_arg = skin ? skin : &empty_skin;
+	struct chupa_blood_sub_counts counts = {0};
+	if (!chupa_blood_render_submission_validate(scene, skin_arg, skin ? 1 : 0,
+		&counts, 1)) return NULL;
+	struct chupa_submission3 *r = calloc(1, sizeof(*r));
+	if (!r) return NULL;
+	r->instances = counts.instance_count ?
+		malloc((size_t)counts.instance_count * sizeof(*r->instances)) : NULL;
+	r->primitives = counts.primitive_count ?
+		malloc((size_t)counts.primitive_count * sizeof(*r->primitives)) : NULL;
+	if ((counts.instance_count && !r->instances) ||
+		(counts.primitive_count && !r->primitives)) {
+		chupa_submission3_destroy(r);
+		return NULL;
+	}
+	for (size_t k = 0; k < CHUPA_STREAM_COUNT; k++) {
+		uint64_t count = scene->streams[k].count;
+		if (count) {
+			size_t bytes = (size_t)count * chupa_stream_width[k] * sizeof(float);
+			r->streams[k].data = malloc(bytes);
+			if (!r->streams[k].data) {
+				chupa_submission3_destroy(r);
+				return NULL;
+			}
+		}
+	}
+	r->instance_count = counts.instance_count;
+	r->joints = counts.joints;
+	if (!chupa_blood_render_submission_populate(scene, skin_arg, skin ? 1 : 0,
+		r, 1, r->instances, (size_t)counts.instance_count,
+		r->primitives, (size_t)counts.primitive_count)) {
+		chupa_submission3_destroy(r);
+		return NULL;
+	}
+	return r;
+}
+
+static const float empty_program[CHUPA_PROGRAM_FLOATS] = {0};
+
+static void fill_packet(struct chupa_packet3 *packet,
+	const struct chupa_blood_sub_packet *result,
+	const struct chupa_submission3 *r)
+{
+	*packet = (struct chupa_packet3){0};
+	packet->pass = (enum chupa_pass3)result->pass;
+	packet->primitive = &r->primitives[result->primitive_index];
+	packet->pose = (const struct chupa_pose *)(uintptr_t)result->pose;
+	memcpy(packet->clip, result->clip, sizeof(packet->clip));
+	memcpy(packet->relative, result->relative, sizeof(packet->relative));
+	packet->surface = result->surface;
+	if (result->pass == CHUPA_PASS_SHADOW) {
+		packet->program = NULL;
+	} else if (result->program_index >= 1) {
+		packet->program = r->streams[CHUPA_PROGRAMS].data +
+			((size_t)result->program_index - 1) * CHUPA_PROGRAM_FLOATS;
+	} else {
+		packet->program = empty_program;
+	}
+}
+
+bool chupa_frame3_begin(struct chupa_frame3 *frame, struct chupa_submission3 *scene,
+	struct chupa_camera3 camera, float aspect, float elapsed,
+	const struct chupa_draw_pose *poses, size_t count)
+{
+	if (!frame || !scene) return false;
+	return chupa_blood_render_frame_begin((uint64_t)(uintptr_t)scene, frame, 1,
+		&camera, aspect, elapsed, (uint64_t)(uintptr_t)poses, (uint64_t)count);
+}
+
+bool chupa_frame3_shadow(struct chupa_frame3 *frame, struct chupa_packet3 *packet)
+{
+	if (!frame || !packet) return false;
+	struct chupa_blood_sub_packet result = {0};
+	if (!chupa_blood_render_frame_shadow(frame, 1, &result, 1)) return false;
+	fill_packet(packet, &result, frame->scene);
+	return true;
+}
+
+bool chupa_frame3_color(struct chupa_frame3 *frame, struct chupa_packet3 *packet)
+{
+	if (!frame || !packet) return false;
+	struct chupa_blood_sub_packet result = {0};
+	if (!chupa_blood_render_frame_color(frame, 1, &result, 1)) return false;
+	fill_packet(packet, &result, frame->scene);
+	return true;
+}
+
+bool chupa_frame3_particle(struct chupa_frame3 *frame, float v[12], size_t *index)
+{
+	if (!frame || !v || !index) return false;
+	struct chupa_blood_sub_particle result =
+		chupa_blood_render_frame_particle(frame, 1);
+	if (!result.ok) return false;
+	*index = (size_t)result.index;
+	memcpy(v, result.v, 12 * sizeof(float));
+	return true;
+}
+#else
 #include "submission3.h"
 #include <stdlib.h>
 #include <string.h>
@@ -402,3 +570,4 @@ bool chupa_frame3_particle(struct chupa_frame3 *frame, float v[12], size_t *inde
 	}
 	return false;
 }
+#endif
