@@ -42,6 +42,7 @@ class BloodRemainingTest(unittest.TestCase):
 
     def test_existing_engine_unit_tests_through_blood(self):
         fixtures = (
+            'tools/tests/pose_test.c',
             'tools/tests/engine_runtime_split_test.c',
             'tools/tests/engine_foundation_test.c',
             'tools/tests/ima_adpcm_test.c',
