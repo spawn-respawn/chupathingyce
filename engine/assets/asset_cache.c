@@ -1,3 +1,41 @@
+#ifdef CHUPA_BLOOD_ASSETS
+#include "asset_cache.h"
+#include <stdint.h>
+
+extern uint32_t chupa_blood_assets_cache_init(uint64_t cache_addr, uint64_t read_at,
+    uint64_t context, uint64_t source_bytes, uint64_t catalog_addr, uint64_t count,
+    uint64_t storage_addr, uint64_t storage_bytes, uint64_t slots,
+    uint64_t scratch_addr, uint64_t scratch_bytes);
+extern uint32_t chupa_blood_assets_cache_acquire(uint64_t cache_addr, uint64_t id,
+    uint64_t view_addr);
+extern uint32_t chupa_blood_assets_cache_release(uint64_t cache_addr, uint64_t id);
+
+enum chupa_asset_status chupa_asset_cache_init(struct chupa_asset_cache *cache,
+    struct chupa_asset_source source, const struct chupa_asset_entry *catalog, size_t count,
+    void *storage, size_t storage_bytes, size_t slots, void *scratch, size_t scratch_bytes)
+{
+    if (!cache) return CHUPA_ASSET_INVALID;
+    return (enum chupa_asset_status)chupa_blood_assets_cache_init(
+        (uint64_t)(uintptr_t)cache, (uint64_t)(uintptr_t)source.read_at,
+        (uint64_t)(uintptr_t)source.context, source.bytes,
+        (uint64_t)(uintptr_t)catalog, count, (uint64_t)(uintptr_t)storage, storage_bytes,
+        slots, (uint64_t)(uintptr_t)scratch, scratch_bytes);
+}
+
+enum chupa_asset_status chupa_asset_acquire(struct chupa_asset_cache *cache, size_t id,
+    struct chupa_asset_view *view)
+{
+    if (!cache || !view) return CHUPA_ASSET_INVALID;
+    return (enum chupa_asset_status)chupa_blood_assets_cache_acquire(
+        (uint64_t)(uintptr_t)cache, id, (uint64_t)(uintptr_t)view);
+}
+
+int chupa_asset_release(struct chupa_asset_cache *cache, size_t id)
+{
+    if (!cache) return 0;
+    return (int)chupa_blood_assets_cache_release((uint64_t)(uintptr_t)cache, id);
+}
+#else
 #include "asset_cache.h"
 
 #include <assert.h>
@@ -103,3 +141,4 @@ int chupa_asset_release(struct chupa_asset_cache *cache, size_t id)
 	--cache->slot[index].references;
 	return 1;
 }
+#endif

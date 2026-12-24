@@ -9,4 +9,5 @@ uint64_t chupa_blood_core_vblank_cadence(uint16_t phase, uint16_t refresh_hz, ui
 uint16_t chupa_blood_core_vblank_until_tick(uint16_t refresh_hz, uint16_t target_hz,
     float tick_fraction, float ticks_per_blank, float threshold);
 float chupa_blood_core_counter_seconds(int64_t previous, int64_t current, int64_t frequency);
+uint32_t chupa_blood_core_sort(uint64_t records, uint64_t count, uint64_t stride, uint64_t callback, uint64_t context);
 #endif

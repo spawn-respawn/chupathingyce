@@ -42,6 +42,7 @@ class BloodRemainingTest(unittest.TestCase):
 
     def test_existing_engine_unit_tests_through_blood(self):
         fixtures = (
+            'tools/tests/asset_loader_test.c',
             'tools/tests/pose_test.c',
             'tools/tests/submission3_test.c',
             'tools/tests/engine_runtime_split_test.c',
@@ -72,10 +73,6 @@ class BloodRemainingTest(unittest.TestCase):
             'tools/tests/pilot/world_checkpoint.c',
             'tools/tests/pilot/object_store.c',
             'games/halo/state/simulation_pools.c',
-            'engine/state/registry.c',
-            'engine/entities/datum.c',
-            'engine/memory/block_pool.c',
-            'engine/serialization/datum_checkpoint.c',
         ], [ARCHIVE])
         self.run_test(binary)
 
@@ -84,7 +81,6 @@ class BloodRemainingTest(unittest.TestCase):
             'tools/tests/modern_media_test.c',
             'games/halo/assets/media/modern_media.c',
             'games/halo/assets/media/media_catalog.c',
-            'engine/assets/asset_source.c',
         ], [ARCHIVE], includes=('-Iengine', '-I.'))
         self.run_test(binary)
 
@@ -123,6 +119,26 @@ uint64_t chupa_host_glb_realloc(uint64_t p, uint64_t n){(void)p;(void)n;return 0
 void chupa_host_glb_free(uint64_t p){(void)p;}
 uint64_t chupa_host_glb_stb_decode(const unsigned char *b, size_t n, uint64_t l, uint64_t *m, size_t ml)
 {(void)b;(void)n;(void)l;(void)m;(void)ml;return 0;}
+bool chupa_host_core_sort_after(uint64_t cb, uint64_t ctx, uint64_t l, uint64_t r)
+{(void)cb;(void)ctx;(void)l;(void)r;return false;}
+bool chupa_host_memory_hash_inspect(uint64_t cb, uint64_t ctx, uint64_t i, uint64_t *s, size_t n)
+{(void)cb;(void)ctx;(void)i;(void)s;(void)n;return false;}
+bool chupa_host_physics_bsp2d_read(uint64_t cb, uint64_t ctx, uint64_t i, void *o, size_t n)
+{(void)cb;(void)ctx;(void)i;(void)o;(void)n;return false;}
+bool chupa_host_assets_read_at_raw(uint64_t cb, uint64_t ctx, uint64_t o, uint64_t d, uint64_t b)
+{(void)cb;(void)ctx;(void)o;(void)d;(void)b;return false;}
+bool chupa_host_assets_decode_raw(uint64_t cb, uint64_t e, uint64_t eb, uint64_t d, uint64_t db)
+{(void)cb;(void)e;(void)eb;(void)d;(void)db;return false;}
+bool chupa_host_entities_codec_encode(uint64_t cb, uint64_t w, uint64_t p)
+{(void)cb;(void)w;(void)p;return false;}
+bool chupa_host_entities_codec_decode(uint64_t cb, uint64_t p, uint64_t w)
+{(void)cb;(void)p;(void)w;return false;}
+uint64_t chupa_host_state_save(uint64_t cb, uint64_t ctx, uint64_t o, uint64_t c)
+{(void)cb;(void)ctx;(void)o;(void)c;return 0;}
+bool chupa_host_state_stage(uint64_t cb, uint64_t ctx, uint64_t d, uint64_t b)
+{(void)cb;(void)ctx;(void)d;(void)b;return false;}
+void chupa_host_state_publish(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;}
+bool chupa_host_state_validate(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;return false;}
 bool chupa_host_glb_ktx2_decode(uint64_t t, uint32_t i, const unsigned char *b, size_t n, uint64_t *m, size_t ml)
 {(void)t;(void)i;(void)b;(void)n;(void)m;(void)ml;return false;}
 ''')

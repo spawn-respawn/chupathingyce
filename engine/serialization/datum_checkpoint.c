@@ -1,3 +1,58 @@
+#ifdef CHUPA_BLOOD_ENTITIES
+#include "datum_checkpoint.h"
+#include <stdint.h>
+#include <stdbool.h>
+
+bool chupa_host_entities_codec_encode(uint64_t callback, uint64_t wire, uint64_t payload)
+{
+    if (!callback) return false;
+    int (*encode)(unsigned char *, const unsigned char *) =
+        (int (*)(unsigned char *, const unsigned char *))(uintptr_t)callback;
+    return encode((unsigned char *)(uintptr_t)wire,
+                  (const unsigned char *)(uintptr_t)payload) != 0;
+}
+
+bool chupa_host_entities_codec_decode(uint64_t callback, uint64_t payload, uint64_t wire)
+{
+    if (!callback) return false;
+    int (*decode)(unsigned char *, const unsigned char *) =
+        (int (*)(unsigned char *, const unsigned char *))(uintptr_t)callback;
+    return decode((unsigned char *)(uintptr_t)payload,
+                  (const unsigned char *)(uintptr_t)wire) != 0;
+}
+
+extern uint64_t chupa_blood_entities_datum_save(uint64_t pool, uint64_t codec,
+    uint64_t wire, uint64_t capacity);
+extern uint32_t chupa_blood_entities_datum_stage(uint64_t pool, uint64_t codec,
+    uint64_t wire, uint64_t length);
+extern uint32_t chupa_blood_entities_datum_restore(uint64_t pool, uint64_t codec,
+    uint64_t wire, uint64_t length, uint64_t scratch, uint64_t bytes);
+
+size_t chupa_datum_save(const struct chupa_datum_pool *p, const struct chupa_datum_codec *codec,
+                        unsigned char *wire, size_t capacity)
+{
+    if (!p || !codec || !wire) return 0;
+    return (size_t)chupa_blood_entities_datum_save((uint64_t)(uintptr_t)p,
+        (uint64_t)(uintptr_t)codec, (uint64_t)(uintptr_t)wire, capacity);
+}
+
+int chupa_datum_stage(struct chupa_datum_pool *p, const struct chupa_datum_codec *codec,
+                      const unsigned char *wire, size_t length)
+{
+    if (!p || !codec || !wire) return 0;
+    return (int)chupa_blood_entities_datum_stage((uint64_t)(uintptr_t)p,
+        (uint64_t)(uintptr_t)codec, (uint64_t)(uintptr_t)wire, length);
+}
+
+int chupa_datum_restore(struct chupa_datum_pool *p, const struct chupa_datum_codec *codec,
+                        const unsigned char *wire, size_t length, void *scratch, size_t bytes)
+{
+    if (!p || !codec || !wire || !scratch) return 0;
+    return (int)chupa_blood_entities_datum_restore((uint64_t)(uintptr_t)p,
+        (uint64_t)(uintptr_t)codec, (uint64_t)(uintptr_t)wire, length,
+        (uint64_t)(uintptr_t)scratch, bytes);
+}
+#else
 #include "datum_checkpoint.h"
 #include "crc32.h"
 #include "../assets/content_bytes.h"
@@ -94,3 +149,4 @@ int chupa_datum_restore(struct chupa_datum_pool *p, const struct chupa_datum_cod
     p->live = temp.live;
     return 1;
 }
+#endif

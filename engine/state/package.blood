@@ -1,0 +1,16 @@
+Package {
+    name: "chupa_state_blood"
+    version: "0.1.0"
+    entry: "chupa.state"
+    ffi: Ffi { symbols: [
+        "chupa_host_state_save",
+        "chupa_host_state_stage",
+        "chupa_host_state_publish",
+        "chupa_host_state_validate",
+        "chupa_blood_state_init",
+        "chupa_blood_state_stage",
+        "chupa_blood_state_publish",
+        "chupa_blood_state_save",
+        "chupa_blood_state_restore",
+    ] }
+}
