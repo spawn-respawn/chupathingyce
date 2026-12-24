@@ -1,3 +1,93 @@
+#ifdef CHUPA_BLOOD_NAVIGATION
+#include "surface_navigation_jobs.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+extern bool chupa_host_surface_jobs_clear(uint64_t callback, uint64_t context,
+    uint32_t client, uint64_t token, float ax, float ay, float az, uint32_t ap,
+    float bx, float by, float bz, uint32_t bp);
+extern void chupa_blood_surface_jobs_reset(uint64_t jobs);
+extern bool chupa_blood_surface_jobs_submit(uint64_t jobs, uint32_t client,
+    uint64_t token, uint64_t resource, uint64_t request);
+extern bool chupa_blood_surface_jobs_refresh(uint64_t jobs, uint32_t client,
+    uint64_t token, float sx, float sy, float sz, float gx, float gy, float gz);
+extern void chupa_blood_surface_jobs_step(uint64_t jobs, uint64_t resource,
+    uint64_t obstacles, uint64_t tick, uint64_t clear, uint64_t context);
+extern bool chupa_blood_surface_jobs_active(uint64_t jobs, uint32_t client,
+    uint64_t token);
+extern uint32_t chupa_blood_surface_jobs_status(uint64_t jobs, uint32_t client,
+    uint64_t token);
+extern uint32_t chupa_blood_surface_jobs_take(uint64_t jobs, uint32_t client,
+    uint64_t token, uint64_t resource, uint64_t obstacles, uint64_t route,
+    uint64_t diagnostics);
+extern bool chupa_blood_surface_jobs_cancel(uint64_t jobs, uint32_t client,
+    uint64_t token);
+
+bool chupa_host_surface_jobs_clear(uint64_t callback, uint64_t context,
+    uint32_t client, uint64_t token, float ax, float ay, float az, uint32_t ap,
+    float bx, float by, float bz, uint32_t bp)
+{
+    if (!callback) return false;
+    sn_jobs_segment_clear clear = (sn_jobs_segment_clear)(uintptr_t)callback;
+    return clear((void *)(uintptr_t)context, client, token,
+        (struct sn_point){ax, ay, az}, ap, (struct sn_point){bx, by, bz}, bp);
+}
+
+void sn_jobs_reset(struct sn_jobs *jobs)
+{
+    if (jobs)
+        chupa_blood_surface_jobs_reset((uint64_t)(uintptr_t)jobs);
+}
+
+bool sn_jobs_submit(struct sn_jobs *jobs, uint32_t client, uint64_t token,
+    const struct sn_resource *resource, const struct sn_jobs_request *request)
+{
+    return chupa_blood_surface_jobs_submit((uint64_t)(uintptr_t)jobs, client,
+        token, (uint64_t)(uintptr_t)resource, (uint64_t)(uintptr_t)request);
+}
+
+bool sn_jobs_refresh(struct sn_jobs *jobs, uint32_t client, uint64_t token,
+    struct sn_point start, struct sn_point goal)
+{
+    return chupa_blood_surface_jobs_refresh((uint64_t)(uintptr_t)jobs, client,
+        token, start.x, start.y, start.z, goal.x, goal.y, goal.z);
+}
+
+void sn_jobs_step(struct sn_jobs *jobs, const struct sn_resource *resource,
+    uint64_t obstacles, uint64_t tick, sn_jobs_segment_clear clear, void *context)
+{
+    chupa_blood_surface_jobs_step((uint64_t)(uintptr_t)jobs,
+        (uint64_t)(uintptr_t)resource, obstacles, tick,
+        (uint64_t)(uintptr_t)clear, (uint64_t)(uintptr_t)context);
+}
+
+bool sn_jobs_active(const struct sn_jobs *jobs, uint32_t client, uint64_t token)
+{
+    return chupa_blood_surface_jobs_active((uint64_t)(uintptr_t)jobs, client, token);
+}
+
+enum sn_status sn_jobs_status(const struct sn_jobs *jobs, uint32_t client,
+    uint64_t token)
+{
+    return (enum sn_status)chupa_blood_surface_jobs_status(
+        (uint64_t)(uintptr_t)jobs, client, token);
+}
+
+enum sn_status sn_jobs_take(struct sn_jobs *jobs, uint32_t client, uint64_t token,
+    const struct sn_resource *resource, uint64_t obstacles, struct sn_route *route,
+    struct sn_jobs_diagnostics *diagnostics)
+{
+    return (enum sn_status)chupa_blood_surface_jobs_take(
+        (uint64_t)(uintptr_t)jobs, client, token, (uint64_t)(uintptr_t)resource,
+        obstacles, (uint64_t)(uintptr_t)route, (uint64_t)(uintptr_t)diagnostics);
+}
+
+bool sn_jobs_cancel(struct sn_jobs *jobs, uint32_t client, uint64_t token)
+{
+    return chupa_blood_surface_jobs_cancel((uint64_t)(uintptr_t)jobs, client, token);
+}
+#else
 /* port: bounded shared search work; no per-client A* arrays or allocation. */
 #include "surface_navigation_jobs.h"
 #include <assert.h>
@@ -323,3 +413,4 @@ enum sn_status sn_jobs_take(struct sn_jobs *jobs, uint32_t client, uint64_t toke
     sn_jobs_cancel(jobs, client, token);
     return status;
 }
+#endif
