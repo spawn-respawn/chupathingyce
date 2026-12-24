@@ -14,6 +14,8 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "../../../port/third_party/stb/stb_image.h"
 
+#pragma GCC visibility push(hidden)
+
 bool chupa_host_glb_stb_measure(const unsigned char *bytes, size_t bytes_len,
                                 uint64_t limit_pixels, uint64_t *meta, size_t meta_len)
 {

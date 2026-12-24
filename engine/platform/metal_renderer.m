@@ -16,7 +16,7 @@ _Static_assert(sizeof(struct chupa_surface3) == 50*sizeof(float), "Metal surface
 
 #include "scene_msl.h"
 
-@interface ChupaMetalRenderer : NSObject
+__attribute__((visibility("hidden"))) @interface ChupaMetalRenderer : NSObject
 {
 @public
 	SDL_MetalView view;

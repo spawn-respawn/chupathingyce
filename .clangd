@@ -1,0 +1,8 @@
+CompileFlags:
+  Add:
+    - "-Iengine"
+    - "-Igames/halo/native/third_party"
+    - "-Igames/halo/native"
+    - "-D_DARWIN_C_SOURCE=1"
+    - "-DCHUPA_METAL=1"
+    - "-fobjc-arc"

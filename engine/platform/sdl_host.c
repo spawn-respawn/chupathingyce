@@ -33,7 +33,7 @@ struct chupa_host *chupa_host_open(const char *title, int width, int height, boo
 }
 
 #if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
-struct chupa_host *chupa_host_open_3d(const char *title, int width, int height)
+struct chupa_host *chupa_host_open_3d_ex(const char *title, int width, int height, bool hidden)
 {
 	if (!SDL_Init(SDL_INIT_VIDEO))
 		return NULL;
@@ -45,6 +45,7 @@ struct chupa_host *chupa_host_open_3d(const char *title, int width, int height)
 #else
 			SDL_WINDOW_VULKAN |
 #endif
+			(hidden ? SDL_WINDOW_HIDDEN : 0) |
 			SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 	else
 		SDL_OutOfMemory();
@@ -57,9 +58,19 @@ struct chupa_host *chupa_host_open_3d(const char *title, int width, int height)
 	return host;
 }
 
+struct chupa_host *chupa_host_open_3d(const char *title, int width, int height)
+{
+	return chupa_host_open_3d_ex(title, width, height, false);
+}
+
 SDL_Window *chupa_host_window(struct chupa_host *host)
 {
 	return host->window;
+}
+
+bool chupa_host_relative_mouse(struct chupa_host *host, bool enabled)
+{
+	return host && SDL_SetWindowRelativeMouseMode(host->window, enabled);
 }
 #endif
 

@@ -204,20 +204,371 @@ fn run_world(root: str, world: str) -> bool needs {
     encounter_smoke(world_data.collision.view_of(), config, mut state)?
 }
 
+
+struct GameCamera {
+    eye_x: f32,
+    eye_y: f32,
+    eye_z: f32,
+    yaw: f32,
+    pitch: f32,
+}
+
+fn view_camera(state: chupa.simulation.SimState) -> GameCamera {
+    let p = state.player.walker.center
+    GameCamera {
+        eye_x: (p.y * 3.048).to_f32(),
+        eye_y: (p.x * 3.048).to_f32(),
+        eye_z: ((p.z + 0.23) * 3.048).to_f32(),
+        yaw: (1.57079633 - state.player.facing).to_f32(),
+        pitch: state.player.pitch.to_f32(),
+    }
+}
+
+fn make_poses(scene: chupa.platform.GlbScene) -> Vec<chupa.render.SubDrawPose>
+    needs { std.Unsafe } {
+    let poses = Vec.with_capacity<chupa.render.SubDrawPose>(scene.instance_count)
+    let source = std.ffi.Ptr.from_raw<chupa.render.SubInstance>(scene.instances)
+    let i: u64 = 0
+    while i < scene.instance_count {
+        let instance = source.read_at(i)
+        poses.push(chupa.render.SubDrawPose {
+            world: chupa.render.Mat4 { m: instance.world },
+            pose: 0,
+            hidden: false,
+        })
+        i += 1
+    }
+    poses
+}
+
+fn update_poses(mut poses: [chupa.render.SubDrawPose], scene: chupa.platform.GlbScene,
+                encounter: chupa.simulation.SimEncounter, cam: GameCamera)
+                needs { std.Unsafe } {
+    let snapshot = chupa.simulation.sim_pose(encounter.active, encounter.equipped,
+        encounter.health, encounter.delay, encounter.interval,
+        cam.yaw, cam.pitch, cam.eye_x, cam.eye_y, cam.eye_z)
+    if !snapshot.active { return }
+    let bindings = scene.streams[8]
+    if bindings.data == 0 || bindings.count != 3 { return }
+    let data = std.ffi.Ptr.from_raw<f32>(bindings.data)
+    let i: u64 = 0
+    while i < 3 {
+        let first = data.read_at(i * 3 + 1).to_u64()
+        let length = data.read_at(i * 3 + 2).to_u64()
+        let j: u64 = 0
+        while j < length {
+            let index = first + j
+            if index < poses.len() {
+                poses[index].hidden = snapshot.hidden[i]
+                if i == 2 {
+                    let k: u64 = 0
+                    while k < 16 {
+                        poses[index].world.m[k] = snapshot.held_world[k]
+                        k += 1
+                    }
+                }
+            }
+            j += 1
+        }
+        i += 1
+    }
+}
+
+fn render_frame(renderer: u64, cam: GameCamera, poses: [chupa.render.SubDrawPose],
+                capture: str, capture_now: bool) -> bool needs { chupa.native.NativeHost } {
+    if capture_now {
+        NativeHost.renderer_capture(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
+            cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses, std.bytes.of_str(capture))
+    } else {
+        NativeHost.renderer_draw(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
+            cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses)
+    }
+}
+
+fn play_cue(stream: u64, pcm: [i16], label: str) -> bool
+    needs { chupa.native.NativeHost, std.sys.Stdio } fails { std.sys.IoError } {
+    if NativeHost.audio_play(stream, pcm) { return true }
+    out("native: ${label} audio playback failed\n")?
+    false
+}
+
+fn advance(collision: [u8], config: chupa.simulation.SimConfig,
+           mut state: [chupa.simulation.SimState],
+           input: chupa.simulation.SimInput,
+           pickup_stream: u64, pickup_pcm: [i16],
+           shot_stream: u64, shot_pcm: [i16],
+           empty_stream: u64, empty_pcm: [i16],
+           hit_stream: u64, hit_pcm: [i16]) -> bool
+           needs { chupa.native.NativeHost, std.sys.Stdio } fails { std.sys.IoError } {
+    let result = chupa.simulation.sim_tick(collision, config, state[0], input)
+    if !result.ok {
+        out("native: simulation step failed\n")?
+        return false
+    }
+    state[0] = result.state
+    let encounter = state[0].encounter
+    if result.effects.picked_up {
+        out("Picked up assault rifle: ${encounter.rounds} rounds\n")?
+        if !play_cue(pickup_stream, pickup_pcm, "pickup")? { return false }
+    }
+    if result.effects.shot {
+        if !play_cue(shot_stream, shot_pcm, "shot")? { return false }
+    }
+    if result.effects.empty {
+        if !play_cue(empty_stream, empty_pcm, "empty")? { return false }
+    }
+    if result.effects.hit {
+        out("Hit: ${fixed1(encounter.damage)} damage, target shield ${fixed1(encounter.shield)} health ${fixed1(encounter.health)}\n")?
+        if !play_cue(hit_stream, hit_pcm, "hit")? { return false }
+    }
+    true
+}
+
+fn parse_frames(text: str) -> u64 {
+    let bytes = std.bytes.of_str(text)
+    let value: u64 = 0
+    let i: u64 = 0
+    while i < bytes.len() {
+        let c = bytes[i]
+        if c < 48 || c > 57 { return 0 }
+        value = value * 10 + (c - 48).to_u64()
+        i += 1
+    }
+    value
+}
+
+fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str) -> bool
+    needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
+             chupa.native.NativeHost } fails { std.sys.IoError } {
+    let world_data = try { chupa.platform.load_world(root, world)? }
+        catch { std.sys.IoError { .. } => return false,
+                std.Malformed { .. } => return false }
+    let encounter_value: [chupa.simulation.SimEncounter; 1] = [empty_encounter()]
+    if !load_encounter(world_data.objects.view_of(), mut encounter_value) {
+        out("native: invalid encounter definitions\n")?
+        return false
+    }
+    let scene: [chupa.platform.GlbScene; 1] = [chupa.platform.empty_scene()]
+    let no_motion: [chupa.platform.GlbMotion; 0] = []
+    let code = chupa.platform.glb_memory_images(world_data.geometry.view_of(),
+        mut scene, mut no_motion, 0)
+    if code != 0 {
+        out("native: GLB load failed (${code})\n")?
+        return false
+    }
+    defer chupa.platform.free_scene(scene[0])
+    let counts: [chupa.render.SubCounts; 1] = [
+        chupa.render.SubCounts { instance_count: 0, primitive_count: 0, joints: 0 }
+    ]
+    let skin = chupa.render.SubSkin { vertices: 0, count: 0, joint_count: 0 }
+    if !chupa.render.submission_validate(to_sub_scene(scene[0]), skin, false, mut counts) ||
+        counts[0].instance_count != scene[0].instance_count ||
+        counts[0].primitive_count != scene[0].primitive_count {
+        out("native: invalid scene submission\n")?
+        return false
+    }
+    if !bindings_valid(scene[0]) {
+        out("native: invalid encounter bindings\n")?
+        return false
+    }
+    let spawns = world_data.spawns.view_of()
+    if spawns.len() % 28 != 0 || spawns.len() == 0 {
+        out("native: invalid spawn list\n")?
+        return false
+    }
+    let walker_config = chupa.simulation.SimWalkerConfig {
+        radius: 0.12, half_axis: 0.18, gravity: 3.22,
+        jump_speed: 1.55, min_ground_z: 0.70, skin: 0.0003,
+    }
+    let encounter = encounter_value[0]
+    let spawned = chupa.simulation.sim_spawn(spawns, encounter.spawn, walker_config)
+    if !spawned.ok { return false }
+    let raw_z = read_f32(spawns, encounter.spawn.to_u64() * 28 + 8)
+    out("${spawns.len() / 28} scenario starts; #${encounter.spawn} at ${spawned.center.x} ${spawned.center.y} ${raw_z}\n")?
+    let route: [chupa.simulation.SimPoint; 8] = [
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 }; 8
+    ]
+    route[0] = chupa.simulation.SimPoint { x: 95.7, y: -153.0, z: 0.0 }
+    route[1] = chupa.simulation.SimPoint { x: 95.7, y: -156.8, z: 0.0 }
+    route[2] = chupa.simulation.SimPoint { x: 97.8, y: -157.2, z: 0.0 }
+    route[3] = chupa.simulation.SimPoint { x: 97.8, y: -158.5, z: 0.0 }
+    route[4] = chupa.simulation.SimPoint { x: 95.66, y: -159.5, z: 0.0 }
+    route[5] = chupa.simulation.SimPoint { x: encounter.pickup.x, y: encounter.pickup.y, z: 0.0 }
+    let config = chupa.simulation.SimConfig {
+        walker: walker_config, guide_count: 6, guide_route: route,
+    }
+    let state: [chupa.simulation.SimState; 1] = [chupa.simulation.SimState {
+        player: chupa.simulation.SimPlayer {
+            walker: chupa.simulation.SimWalker {
+                center: spawned.center, vertical_speed: 0.0,
+                grounded: false, jump_held: false,
+            },
+            facing: spawned.facing, pitch: 0.0, trigger_held: false,
+        },
+        encounter: encounter, waypoint: 0,
+    }]
+    let settle: u32 = 0
+    while settle < 30 && !state[0].player.walker.grounded {
+        if !run_tick(world_data.collision.view_of(), config, mut state, zero_input())? {
+            return false
+        }
+        settle += 1
+    }
+    if !state[0].player.walker.grounded || !encounter.active { return false }
+    let host = NativeHost.open_window(std.bytes.of_str("Chupa | Blood Gulch"), 1280, 720, hidden)
+    if host == 0 {
+        out("native: could not open window\n")?
+        return false
+    }
+    defer NativeHost.close_window(host)
+    let capture_enabled = capture_path.len() > 0
+    let renderer = NativeHost.renderer_open(host, scene, capture_enabled)
+    if renderer == 0 {
+        out("native: could not open Metal renderer\n")?
+        return false
+    }
+    defer NativeHost.renderer_close(renderer)
+    let poses = make_poses(scene[0])
+    let pickup_path = std.path.join(std.path.join(root, "frontend"), "pickup.xad")
+    let shot_path = std.path.join(std.path.join(root, "frontend"), "shot.xad")
+    let empty_path = std.path.join(std.path.join(root, "frontend"), "empty.xad")
+    let hit_path = std.path.join(std.path.join(root, "frontend"), "hit.xad")
+    let pickup = load_xad(pickup_path)
+    let shot = load_xad(shot_path)
+    let empty = load_xad(empty_path)
+    let hit = load_xad(hit_path)
+    if !pickup.ready || !shot.ready || !empty.ready || !hit.ready {
+        out("native: missing or invalid converted audio in ${root}\n")?
+        return false
+    }
+    if !NativeHost.audio_open() {
+        out("native: audio unavailable\n")?
+        return false
+    }
+    defer NativeHost.audio_device_close()
+    let pickup_stream = NativeHost.audio_stream(pickup.rate, pickup.channels)
+    if pickup_stream == 0 {
+        out("native: could not open pickup audio stream\n")?
+        return false
+    }
+    defer NativeHost.audio_close(pickup_stream)
+    let shot_stream = NativeHost.audio_stream(shot.rate, shot.channels)
+    if shot_stream == 0 {
+        out("native: could not open shot audio stream\n")?
+        return false
+    }
+    defer NativeHost.audio_close(shot_stream)
+    let empty_stream = NativeHost.audio_stream(empty.rate, empty.channels)
+    if empty_stream == 0 {
+        out("native: could not open empty audio stream\n")?
+        return false
+    }
+    defer NativeHost.audio_close(empty_stream)
+    let hit_stream = NativeHost.audio_stream(hit.rate, hit.channels)
+    if hit_stream == 0 {
+        out("native: could not open hit audio stream\n")?
+        return false
+    }
+    defer NativeHost.audio_close(hit_stream)
+    let input: [NativeInput; 1] = [NativeInput {
+        x: 0, y: 0, rise: 0, mouse_dx: 0, mouse_dy: 0,
+        jump: 0, interact: 0, fire: 0, guide: 0, walk: 0, quit: 0,
+    }; 1]
+    let mut_frame: u64 = 0
+    let mut_previous = NativeHost.now_ns()
+    let mut_accumulator: u64 = 0
+    let mut_jump: bool = false
+    let mut_fire: bool = false
+    let mut_interact: bool = false
+    while frames == 0 || mut_frame < frames {
+        NativeHost.poll_input(mut input)
+        if input[0].quit != 0 { break }
+        state[0].player.facing -= input[0].mouse_dx.to_f64() * 0.0022
+        state[0].player.pitch = std.f64.max(-1.5, std.f64.min(1.5,
+            state[0].player.pitch - input[0].mouse_dy.to_f64() * 0.0022))
+        mut_jump = mut_jump || input[0].jump != 0
+        mut_fire = mut_fire || input[0].fire != 0
+        mut_interact = mut_interact || input[0].interact != 0
+        let now = NativeHost.now_ns()
+        let elapsed = if now > mut_previous { now - mut_previous } else { 0 }
+        mut_previous = now
+        mut_accumulator += elapsed
+        let step_ns: u64 = 16666667
+        let mut_ticks: u32 = 0
+        while mut_accumulator >= step_ns && mut_ticks < 4 {
+            let sim_input = chupa.simulation.SimInput {
+                x: input[0].x, y: input[0].y, turn: 0, tilt: 0,
+                rise: input[0].rise, jump: mut_jump, interact: mut_interact,
+                fire: mut_fire, guide: input[0].guide != 0, walk: input[0].walk != 0,
+            }
+            if !advance(world_data.collision.view_of(), config, mut state, sim_input,
+                pickup_stream, pickup.pcm, shot_stream, shot.pcm,
+                empty_stream, empty.pcm, hit_stream, hit.pcm)? {
+                return false
+            }
+            mut_jump = false
+            mut_fire = false
+            mut_interact = false
+            mut_accumulator -= step_ns
+            mut_ticks += 1
+        }
+        if mut_accumulator > step_ns * 4 { mut_accumulator = 0 }
+        let cam = view_camera(state[0])
+        update_poses(mut poses, scene[0], state[0].encounter, cam)
+        let mut_capture_now = capture_enabled && mut_frame == 0
+        if frames > 0 { mut_capture_now = capture_enabled && mut_frame + 1 == frames }
+        if !render_frame(renderer, cam, poses, capture_path, mut_capture_now) {
+            out("native: Metal render failed\n")?
+            return false
+        }
+        mut_frame += 1
+        if frames > 0 && mut_frame >= frames { break }
+        NativeHost.yield_ms(1)
+    }
+    true
+}
+
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError } {
     let args = std.os.args()
-    let start_index: u64 = 0
-    let smoke = args.len() > 0 && args[0] == "--smoke"
-    if smoke { start_index = 1 }
-    let root = if args.len() > start_index { args[start_index] } else {
-        "build/bg-demo/standalone"
+    let mut_root = "build/bg-demo/standalone"
+    let mut_world = "world/bloodgulch.map"
+    let mut_hidden = false
+    let mut_frames: u64 = 0
+    let mut_capture = ""
+    let mut_smoke = false
+    let mut_root_set = false
+    let mut_world_set = false
+    let index: u64 = 0
+    while index < args.len() {
+        let arg = args[index].clone()
+        if arg == "--smoke" {
+            mut_smoke = true
+        } else if arg == "--hidden" {
+            mut_hidden = true
+        } else if arg == "--frames" && index + 1 < args.len() {
+            index += 1
+            mut_frames = parse_frames(args[index])
+        } else if arg == "--capture" && index + 1 < args.len() {
+            index += 1
+            mut_capture = args[index].clone()
+        } else if !mut_root_set {
+            mut_root = arg
+            mut_root_set = true
+        } else if !mut_world_set {
+            mut_world = arg
+            mut_world_set = true
+        }
+        index += 1
     }
-    let world = if args.len() > start_index + 1 { args[start_index + 1] } else {
-        "world/bloodgulch.map"
-    }
-    let ok = provide { chupa.platform.GlbHost, std.Unsafe } {
-        run_world(root, world)?
+    let ok = if mut_smoke {
+        provide { chupa.platform.GlbHost, std.Unsafe } {
+            run_world(mut_root, mut_world)?
+        }
+    } else {
+        provide { chupa.platform.GlbHost, std.Unsafe, chupa.native.NativeHost } {
+            run_game(mut_root, mut_world, mut_hidden, mut_frames, mut_capture)?
+        }
     }
     if ok { 0 } else { 1 }
 }
