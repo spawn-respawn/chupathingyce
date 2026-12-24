@@ -11,6 +11,13 @@ bool chupa_host_assets_media_read(uint64_t token, uint64_t offset,
                             offset, out, bytes);
 }
 
+bool chupa_host_media_asset_read(uint64_t source, uint64_t offset,
+                                 uint64_t out, uint64_t bytes)
+{
+    return chupa_asset_read((const struct chupa_asset_source *)(uintptr_t)source,
+                            offset, (void *)(uintptr_t)out, (size_t)bytes);
+}
+
 extern bool chupa_blood_assets_ktx2(uint64_t token, uint64_t source_bytes,
                                     unsigned char *out, size_t out_bytes);
 extern bool chupa_blood_assets_wave(uint64_t token, uint64_t source_bytes,

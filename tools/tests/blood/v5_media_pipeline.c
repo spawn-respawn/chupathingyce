@@ -52,6 +52,8 @@ bool chupa_host_surface_segment_clear(uint64_t cb, uint64_t ctx, float ax, float
 {(void)cb;(void)ctx;(void)ax;(void)ay;(void)az;(void)ap;(void)bx;(void)by;(void)bz;(void)bp;return false;}
 bool chupa_host_surface_jobs_clear(uint64_t cb, uint64_t ctx, uint32_t c, uint64_t t, float ax, float ay, float az, uint32_t ap, float bx, float by, float bz, uint32_t bp)
 {(void)cb;(void)ctx;(void)c;(void)t;(void)ax;(void)ay;(void)az;(void)ap;(void)bx;(void)by;(void)bz;(void)bp;return false;}
+bool chupa_host_media_asset_read(uint64_t s, uint64_t o, uint64_t d, uint64_t b)
+{(void)s;(void)o;(void)d;(void)b;return false;}
 uint64_t chupa_host_glb_alloc(uint64_t n){(void)n;return 0;}
 uint64_t chupa_host_glb_realloc(uint64_t p, uint64_t n){(void)p;(void)n;return 0;}
 void chupa_host_glb_free(uint64_t p){(void)p;}

@@ -12,5 +12,10 @@ Package {
         "chupa_blood_assets_cache_init",
         "chupa_blood_assets_cache_acquire",
         "chupa_blood_assets_cache_release",
+        "chupa_host_media_asset_read",
+        "chupa_blood_media_bitmap_find",
+        "chupa_blood_media_bitmap_read",
+        "chupa_blood_media_sample_find",
+        "chupa_blood_media_sample_read",
     ] }
 }
