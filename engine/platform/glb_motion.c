@@ -1,3 +1,44 @@
+#ifdef CHUPA_BLOOD_GLB_LOADER
+#include "glb_internal.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+void chupa_glb_motion_free(struct chupa_glb_motion *motion)
+{
+    for (size_t i = 0; i < motion->clip_count; i++) {
+        const struct chupa_clip *clip = &motion->clips[i];
+        for (int j = 0; j < clip->count; j++)
+            for (int k = 0; k < CHUPA_CHANNELS; k++)
+                free((void *)clip->tracks[j].curves[k].keys);
+        free((void *)clip->tracks);
+    }
+    free(motion->clips);
+    free(motion->weights);
+    free(motion->bindings);
+    *motion = (struct chupa_glb_motion){0};
+}
+
+bool chupa_glb_sample(const struct chupa_glb_motion *motion, size_t clip, float seconds,
+    struct chupa_pose *pose, struct chupa_draw_pose *draws)
+{
+    if (!motion || !draws || !motion->joint_count || !isfinite(seconds) ||
+        (clip && clip >= motion->clip_count)) return false;
+    struct chupa_player player = {motion->clip_count ? &motion->clips[clip] : NULL, seconds, true};
+    struct chupa_rig rig = {motion->joints, motion->joint_count};
+    if (!chupa_pose_sample(rig, player, (struct chupa_player){0}, 0, pose)) return false;
+    for (size_t i = 0; i < motion->binding_count; i++) {
+        const struct chupa_glb_binding *b = &motion->bindings[i];
+        draws[i] = (struct chupa_draw_pose){.world = glb_basis, .pose = b->skinned ? pose : NULL};
+        if (b->skinned) continue;
+        if (b->parent < 0)
+            chupa_matrix_product(glb_basis.m, b->local.m, draws[i].world.m);
+        else if (!chupa_pose_attachment(pose, (uint16_t)b->parent, &glb_basis, &b->local, &draws[i].world))
+            return false;
+    }
+    return true;
+}
+#else
 #include "glb_internal.h"
 
 #include <math.h>
@@ -275,3 +316,4 @@ bool chupa_glb_sample(const struct chupa_glb_motion *motion, size_t clip, float 
 	}
 	return true;
 }
+#endif

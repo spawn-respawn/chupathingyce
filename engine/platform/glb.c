@@ -1,3 +1,179 @@
+#ifdef CHUPA_BLOOD_GLB_LOADER
+#include "glb_internal.h"
+#include "../assets/asset_source.h"
+
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#define STBI_NO_STDIO
+#define STBI_MAX_DIMENSIONS 8192
+#include <stb_image.h>
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
+
+enum { FILE_LIMIT = 64 * 1024 * 1024 };
+
+struct chupa_blood_glb_scene { unsigned char bytes[256]; };
+struct chupa_blood_glb_motion { unsigned char bytes[6528]; };
+
+uint64_t chupa_host_glb_alloc(uint64_t size)
+{
+    return (uint64_t)(uintptr_t)calloc(1, (size_t)size);
+}
+
+uint64_t chupa_host_glb_realloc(uint64_t ptr, uint64_t size)
+{
+    return (uint64_t)(uintptr_t)realloc((void *)(uintptr_t)ptr, (size_t)size);
+}
+
+void chupa_host_glb_free(uint64_t ptr)
+{
+    free((void *)(uintptr_t)ptr);
+}
+
+uint64_t chupa_host_glb_stb_decode(const unsigned char *bytes, size_t bytes_len,
+                                   uint64_t limit_pixels, uint64_t *meta, size_t meta_len)
+{
+    int width = 0, height = 0, channels = 0;
+    if (!bytes || meta_len < 2 ||
+        !stbi_info_from_memory(bytes, (int)bytes_len, &width, &height, &channels) ||
+        width <= 0 || height <= 0 ||
+        (uint64_t)width > limit_pixels / (uint64_t)height) return 0;
+    unsigned char *pixels = stbi_load_from_memory(bytes, (int)bytes_len,
+        &width, &height, &channels, 4);
+    if (!pixels) return 0;
+    meta[0] = (uint64_t)width;
+    meta[1] = (uint64_t)height;
+    return (uint64_t)(uintptr_t)pixels;
+}
+
+bool chupa_host_glb_ktx2_decode(uint64_t token, uint32_t image, const unsigned char *bytes,
+                                size_t bytes_len, uint64_t *meta, size_t meta_len)
+{
+    if (!token || !meta || meta_len < 5) return false;
+    chupa_glb_ktx2 *decode = (chupa_glb_ktx2 *)(uintptr_t)token;
+    size_t remaining = (size_t)meta[0];
+    struct chupa_texture3 texture = {0};
+    if (!decode(image, bytes, bytes_len, &remaining, &texture)) return false;
+    meta[0] = remaining;
+    meta[1] = (uint64_t)(uintptr_t)texture.rgba;
+    meta[2] = texture.width;
+    meta[3] = texture.height;
+    meta[4] = texture.levels;
+    return true;
+}
+
+extern uint32_t chupa_blood_glb_memory_images(const unsigned char *source, size_t source_len,
+    struct chupa_blood_glb_scene *out, size_t out_len,
+    struct chupa_blood_glb_motion *motion, size_t motion_len, uint64_t decode_addr);
+
+static const char *glb_error_message(uint32_t code)
+{
+    if (code == 1) return "unreadable or oversized GLB (64 MiB maximum)";
+    if (code == 2) return "expected a valid GLB with a scene and one embedded binary buffer";
+    if (code == 3) return "animated GLB requires motion output and one skin";
+    if (code == 4) return "cannot allocate GLB data";
+    if (code == 5) return "invalid or oversized embedded image";
+    if (code == 6) return "unsupported mesh or material (triangles, UV0 and optional lightmap UV1)";
+    if (code == 7) return "empty or unsupported scene hierarchy";
+    if (code == 8) return "invalid skin, animation or hierarchy";
+    return "invalid GLB";
+}
+
+void chupa_glb_free(struct chupa_scene3 *scene)
+{
+    for (size_t i = 0; i < scene->texture_count; i++)
+        stbi_image_free((void *)scene->textures[i].rgba);
+    for (size_t i = 0; i < CHUPA_STREAM_COUNT; i++) free(scene->streams[i].data);
+    free(scene->textures);
+    free(scene->mesh.vertices);
+    free(scene->indices);
+    free(scene->primitives);
+    free(scene->instances);
+    *scene = (struct chupa_scene3){0};
+}
+
+const char *chupa_glb_load(const char *path, struct chupa_scene3 *out)
+{
+    return chupa_glb_load_motion(path, out, NULL);
+}
+
+const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out,
+                                  struct chupa_glb_motion *motion)
+{
+    return chupa_glb_load_images(path, out, motion, NULL);
+}
+
+static const char *source_images(const struct chupa_asset_source *, uint64_t, size_t,
+    struct chupa_scene3 *, struct chupa_glb_motion *, chupa_glb_ktx2 *);
+
+const char *chupa_glb_load_images(const char *path, struct chupa_scene3 *out,
+    struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode)
+{
+    if (motion) *motion = (struct chupa_glb_motion){0};
+    *out = (struct chupa_scene3){0};
+    FILE *file = path ? fopen(path, "rb") : NULL;
+    if (!file) return "cannot open GLB";
+    struct chupa_asset_source source;
+    const char *error = chupa_asset_file_source(file, &source) ?
+        source_images(&source, 0, (size_t)source.bytes, out, motion, decode) : "cannot size GLB";
+    if (fclose(file) && !error) {
+        chupa_glb_free(out);
+        if (motion) chupa_glb_motion_free(motion);
+        return "cannot close GLB";
+    }
+    return error;
+}
+
+const char *chupa_glb_source(const struct chupa_asset_source *source, uint64_t offset, size_t bytes,
+    struct chupa_scene3 *out, struct chupa_glb_motion *motion)
+{
+    return source_images(source, offset, bytes, out, motion, NULL);
+}
+
+static const char *source_images(const struct chupa_asset_source *source, uint64_t offset, size_t bytes,
+    struct chupa_scene3 *out, struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode)
+{
+    if (motion) *motion = (struct chupa_glb_motion){0};
+    *out = (struct chupa_scene3){0};
+    if (!source || !bytes || bytes > FILE_LIMIT || !chupa_asset_range_valid(source->bytes, offset, bytes))
+        return "invalid GLB range (64 MiB maximum)";
+    void *buffer = malloc(bytes);
+    if (!buffer) return "cannot allocate GLB input";
+    const char *error = chupa_asset_read(source, offset, buffer, bytes) ?
+        chupa_glb_memory_images(buffer, bytes, out, motion, decode) : "cannot read GLB";
+    free(buffer);
+    return error;
+}
+
+const char *chupa_glb_memory(const void *source, size_t bytes, struct chupa_scene3 *out,
+    struct chupa_glb_motion *motion)
+{
+    return chupa_glb_memory_images(source, bytes, out, motion, NULL);
+}
+
+const char *chupa_glb_memory_images(const void *source, size_t bytes, struct chupa_scene3 *out,
+    struct chupa_glb_motion *motion, chupa_glb_ktx2 *decode)
+{
+    if (motion) *motion = (struct chupa_glb_motion){0};
+    *out = (struct chupa_scene3){0};
+    if (!source || !bytes || bytes > FILE_LIMIT)
+        return "unreadable or oversized GLB (64 MiB maximum)";
+    uint32_t code = chupa_blood_glb_memory_images((const unsigned char *)source, bytes,
+        (struct chupa_blood_glb_scene *)out, 1,
+        motion ? (struct chupa_blood_glb_motion *)motion : NULL, motion ? 1 : 0,
+        decode ? (uint64_t)(uintptr_t)decode : 0);
+    if (code == 0) return NULL;
+    chupa_glb_free(out);
+    if (motion) chupa_glb_motion_free(motion);
+    return glb_error_message(code);
+}
+#else
 #include "glb_internal.h"
 #include "../assets/asset_source.h"
 
@@ -576,3 +752,4 @@ static bool load_surface(const char *json, size_t images, struct chupa_material3
 }
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
+#endif

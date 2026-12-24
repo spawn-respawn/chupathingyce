@@ -350,6 +350,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                 obj = arch_obj_dir / "live" / source.with_suffix(".o")
                 flags = (f"{target} -std=c11 -O2 -Wall -Iengine -Iport/third_party/stb -I{build_dir} "
                          f"{sdl_include}-idirafter {HOMEBREW / 'include'}")
+                if blood_enabled and source.name in ("glb.c", "glb_motion.c"):
+                    flags += " -DCHUPA_BLOOD_GLB_LOADER=1"
                 objc = source.suffix == ".m"
                 n.build(outputs=obj, rule=f"{name}_cc", inputs=source,
                         implicit=[build_dir / "scene_msl.h"] if objc else None,
