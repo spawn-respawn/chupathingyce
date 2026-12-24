@@ -1,0 +1,57 @@
+namespace chupa.native
+
+// Shared C/Blood call descriptor for the single host bridge into the
+// Blood-owned render submission policy.
+@repr(C) @derive(Copy)
+pub struct HostRenderCall {
+    op: u32,
+    status: u32,
+    a0: u64,
+    a1: u64,
+    a2: u64,
+    a3: u64,
+    a4: u64,
+    a5: u64,
+    a6: u64,
+    a7: u64,
+    a8: u64,
+    f0: f32,
+    f1: f32,
+}
+
+@c_fn("chupa_host_render_policy")
+fn host_render_policy(call_addr: u64) -> u32 {
+    provide { std.Unsafe } {
+        if call_addr == 0 {
+            0
+        } else {
+            let call = std.ffi.Ptr.from_raw<HostRenderCall>(call_addr).read_at(0)
+            if call.op == 0 {
+                if chupa.render.submission_validate_raw(call.a0, call.a1,
+                    call.a2, call.a3, call.a4) { 1 } else { 0 }
+            } else if call.op == 1 {
+                if chupa.render.submission_populate_raw(call.a0, call.a1, call.a2,
+                    call.a3, call.a4, call.a5, call.a6, call.a7, call.a8) { 1 } else { 0 }
+            } else if call.op == 2 {
+                if chupa.render.frame_begin_raw(call.a0, call.a1, call.a2, call.a3,
+                    call.f0, call.f1, call.a4, call.a5) { 1 } else { 0 }
+            } else if call.op == 3 {
+                if chupa.render.frame_shadow_raw(call.a0, call.a1,
+                    call.a2, call.a3) { 1 } else { 0 }
+            } else if call.op == 4 {
+                if chupa.render.frame_color_raw(call.a0, call.a1,
+                    call.a2, call.a3) { 1 } else { 0 }
+            } else if call.op == 5 {
+                let result = chupa.render.frame_particle_raw(call.a0, call.a1)
+                if result.ok == 0 { 0 } else {
+                    std.ffi.MutPtr.from_raw<chupa.render.SubParticleResult>(call.a2).write_at(0, result)
+                    1
+                }
+            } else { 0 }
+        }
+    }
+}
+
+test "host render call descriptor layout" {
+    assert std.mem.size_of<HostRenderCall>() == 88
+}

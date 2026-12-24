@@ -31,6 +31,7 @@ Package {
             "chupa_native_audio_play",
             "chupa_native_audio_close",
             "chupa_native_audio_device_close",
+            "chupa_host_render_policy",
         ]
         common: Link {
             c_sources: [

@@ -31,7 +31,8 @@ class BloodNativeExecutableTest(unittest.TestCase):
         self.assertIn('_main', names)
         self.assertFalse(any('chupa_blood_' in name for name in names),
                          'native executable must not export compatibility FFI wrappers')
-        self.assertEqual(set(names), {'__mh_execute_header', '_main'})
+        self.assertEqual(set(names), {'__mh_execute_header', '_main',
+                                      '_chupa_host_render_policy'})
 
     @unittest.skipUnless(PACKAGE.is_dir(), 'local converted Blood Gulch package missing')
     def test_real_graphical_game_runs_plain_and_captures_frame(self):
@@ -55,6 +56,13 @@ class BloodNativeExecutableTest(unittest.TestCase):
         self.assertGreaterEqual(height, 540)
         bits = struct.unpack_from('<H', data, 28)[0]
         self.assertIn(bits, (24, 32))
+        offset = struct.unpack_from('<I', data, 10)[0]
+        colors = set()
+        for y in range(0, abs(height), max(1, abs(height) // 32)):
+            row = offset + y * ((width * 3 + 3) & ~3)
+            for x in range(0, width, max(1, width // 32)):
+                colors.add(data[row + x * 3:row + x * 3 + 3])
+        self.assertGreater(len(colors), 24, 'captured frame is missing scene detail')
 
 
 if __name__ == '__main__':

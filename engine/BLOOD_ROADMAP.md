@@ -148,7 +148,11 @@ decoded by `engine/platform/glb_ktx2.blood` when the native loader has no
 external callback; the compatibility callback branch remains for C hosts.
 `tools/test_blood_native.py` exercises hidden and captured graphical runs, and
 `tools/test_blood_bsp_glb.py` compares the Blood decoder with
-`halo_texture_ktx2` for 2D and cubemap KTX2 fixtures.
+`halo_texture_ktx2` for 2D and cubemap KTX2 fixtures. The native Metal
+submission adapter now calls the Blood submission policy through one hidden-host
+bridge (`chupa_host_render_policy`); the C submission policy branch is no longer
+compiled into the native executable, and multi-record zone lookup was fixed to
+scale by the 32-byte zone stride.
 
 ## Next dependency boundaries
 
