@@ -596,7 +596,7 @@ fn glb_program_anim(tags: [u8], mut out: [u8], row: u64, base: u64,
 fn glb_write_combiner(tags: [u8], mut out: [u8], row: u64, base: u64,
     stage: u64, color: bool) -> bool fails { CatalogError } {
     let channel = if color { stage + 60 } else { stage + 88 }
-    let input_at = if color { 0 } else { 4 }
+    let input_at = 0
     let index: u64 = 0
     while index < 4 {
         let raw = word16(tags, channel + input_at + index * 4 + 0) ?? 0xffff

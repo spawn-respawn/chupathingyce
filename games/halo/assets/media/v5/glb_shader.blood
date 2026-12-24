@@ -157,7 +157,7 @@ fn glb_shader(tags: [u8], pixels: [u8], slot: u32, tags_base: u32, is_bsp: bool)
         3
     } else if glb_class(tags, entry, 114, 116, 111, 115) {
         4
-    } else if glb_class(tags, entry, 103, 108, 97, 115) {
+    } else if glb_class(tags, entry, 97, 108, 103, 115) {
         5
     } else if glb_class(tags, entry, 116, 101, 109, 115) {
         6
