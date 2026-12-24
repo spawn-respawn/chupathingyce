@@ -4,8 +4,6 @@
 #include "claims.h"
 #include "fire_control.h"
 #include "utility.h"
-#include "intent.h"
-#include "behavior.h"
 #include "traversal.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -80,3 +78,20 @@ uint32_t chupa_blood_ai_traversal_step(uint64_t state, uint64_t graph,
     uint64_t callbacks, uint64_t context);
 uint32_t chupa_blood_ai_traversal_cancel(uint64_t state, uint64_t callbacks,
     uint64_t context);
+
+void chupa_blood_ai_behavior_intent_state_init(uint64_t state);
+uint32_t chupa_blood_ai_behavior_intent_emit(uint64_t emitter, uint32_t action_kind,
+    uint32_t schema_version, uint64_t payload, uint32_t payload_size);
+uint32_t chupa_blood_ai_behavior_intent_step(uint64_t bridge_state, uint64_t behavior_state,
+    uint64_t definition, uint32_t work_budget, uint64_t callbacks, uint64_t wrapped,
+    uint64_t emitter, uint64_t batch, uint64_t result);
+uint32_t chupa_blood_ai_behavior_intent_reevaluate(uint64_t bridge_state,
+    uint64_t behavior_state, uint64_t definition, uint32_t scan_budget,
+    uint64_t callbacks, uint64_t wrapped, uint64_t relevant, uint64_t emitter,
+    uint64_t batch, uint64_t result);
+uint32_t chupa_blood_ai_behavior_intent_cancel(uint64_t bridge_state,
+    uint64_t behavior_state, uint64_t definition, uint64_t callbacks,
+    uint64_t wrapped, uint64_t emitter, uint64_t batch);
+uint32_t chupa_blood_ai_rng32_seed(uint64_t state, uint64_t seed, uint64_t stream);
+uint32_t chupa_blood_ai_rng32_next(uint64_t state, uint64_t value);
+uint32_t chupa_blood_ai_rng32_bounded(uint64_t state, uint32_t bound, uint64_t value);

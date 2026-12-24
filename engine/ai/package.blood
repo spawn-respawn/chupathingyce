@@ -38,5 +38,13 @@ Package {
         "chupa_blood_ai_traversal_target_node",
         "chupa_blood_ai_traversal_step",
         "chupa_blood_ai_traversal_cancel",
+        "chupa_blood_ai_behavior_intent_state_init",
+        "chupa_blood_ai_behavior_intent_emit",
+        "chupa_blood_ai_behavior_intent_step",
+        "chupa_blood_ai_behavior_intent_reevaluate",
+        "chupa_blood_ai_behavior_intent_cancel",
+        "chupa_blood_ai_rng32_seed",
+        "chupa_blood_ai_rng32_next",
+        "chupa_blood_ai_rng32_bounded",
     ] }
 }

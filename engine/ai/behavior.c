@@ -1,4 +1,5 @@
 #ifdef CHUPA_BLOOD_AI
+#include "behavior.h"
 #include "blood_abi.h"
 
 uint32_t chupa_host_ai_behavior_tick(uint64_t callback, uint64_t context, uint32_t node,
