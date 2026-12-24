@@ -11,5 +11,7 @@ Package {
         "chupa_blood_physics_convex_edge_region",
         "chupa_blood_physics_convex_line_edge",
         "chupa_blood_physics_room_move",
+        "chupa_host_physics_bsp2d_read",
+        "chupa_blood_physics_bsp2d_query",
     ] }
 }

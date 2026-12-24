@@ -63,5 +63,8 @@ struct chupa_blood_line_edge_result chupa_blood_physics_convex_line_edge(
 struct chupa_point2 chupa_blood_physics_room_move(const struct chupa_box2 *bounds,
     const struct chupa_box2 *solids, size_t solid_count,
     const struct chupa_point2 *start, const struct chupa_point2 *delta, float half_extent);
+struct chupa_bsp2d_ref chupa_blood_physics_bsp2d_query(const struct chupa_bsp2d_ref *root,
+    size_t node_count, size_t visit_budget, float x, float y,
+    uint64_t callback, uint64_t context);
 
 #endif

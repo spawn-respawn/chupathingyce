@@ -1,0 +1,71 @@
+namespace chupa.render
+
+@repr(C) @derive(Copy)
+pub struct Viewport { x: f32, y: f32, width: f32, height: f32 }
+
+@repr(C) @derive(Copy)
+pub struct RenderPoint2 { x: f32, y: f32 }
+
+@repr(C) @derive(Copy)
+pub struct VgPerspectiveXY { xx: f32, xz: f32, yy: f32, yz: f32 }
+
+@export("chupa_blood_render_view_project")
+pub fn ffi_view_project(xx: f32, xz: f32, yy: f32, yz: f32,
+                        vx: f32, vy: f32, vw: f32, vh: f32,
+                        px: f32, py: f32, pz: f32, mut out: [RenderPoint2]) -> u32 {
+    if out.len() == 0 { return 0 }
+    if !(pz < 0.0) { return 0 }
+    let inverse_depth = -1.0 / pz
+    let x = (xx * px + xz * pz) * inverse_depth
+    let y = -(yy * py + yz * pz) * inverse_depth
+    if x >= -1.0 && x <= 1.0 && y >= -1.0 && y <= 1.0 {
+        out[0] = RenderPoint2 {
+            x: vw * ((x + 1.0) * 0.5) + vx,
+            y: ((y + 1.0) * 0.5) * vh + vy,
+        }
+        return 2
+    }
+    out[0] = RenderPoint2 { x: x, y: y }
+    1
+}
+
+@export("chupa_blood_render_view_box_overlaps_sphere")
+pub fn ffi_box_overlaps_sphere(min_x: f32, min_y: f32, min_z: f32,
+                               max_x: f32, max_y: f32, max_z: f32,
+                               cx: f32, cy: f32, cz: f32, radius: f32) -> bool {
+    !(max_x < cx - radius || max_y < cy - radius || max_z < cz - radius ||
+      min_x > cx + radius || min_y > cy + radius || min_z > cz + radius)
+}
+
+@export("chupa_blood_render_view_classify_sphere")
+pub fn ffi_classify_sphere(planes: [ViewPlane], reject_only: u32,
+                           cx: f32, cy: f32, cz: f32, radius: f32) -> u32 {
+    if planes.len() < 6 { return 0 }
+    let visibility: u32 = 2
+    let i: u64 = 0
+    while i < 6 {
+        let plane = planes[i]
+        let distance = (cx * plane.normal.x + cy * plane.normal.y +
+                        cz * plane.normal.z) - plane.distance
+        if distance > radius { return 0 }
+        if (reject_only & (1u32 << i.to_u32())) == 0 && !(distance < -radius) {
+            visibility = 1
+        }
+        i += 1
+    }
+    visibility
+}
+
+test "view projection and culling match edge cases" {
+    let out: [RenderPoint2; 1] = [RenderPoint2 { x: 99.0, y: 99.0 }]
+    assert ffi_view_project(2.0, 0.0, 1.0, 0.0, 10.0, 20.0, 800.0, 400.0,
+        0.0, 0.0, 0.0, mut out) == 0
+    assert out[0].x == 99.0
+    assert ffi_view_project(2.0, 0.0, 1.0, 0.0, 10.0, 20.0, 800.0, 400.0,
+        0.0, 0.0, -2.0, mut out) == 2
+    assert out[0].x == 410.0 && out[0].y == 220.0
+    assert ffi_box_overlaps_sphere(-2.0, -2.0, -2.0, 2.0, 2.0, 2.0,
+        3.0, 0.0, 0.0, 1.0)
+    assert !ffi_box_overlaps_sphere(-2.0, -2.0, -2.0, 2.0, 2.0, 2.0,
+        3.25, 0.0, 0.0, 1.0)
+}

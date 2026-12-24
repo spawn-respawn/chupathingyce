@@ -2,6 +2,11 @@
 #define CHUPA_AUDIO_RESAMPLE_H
 
 #include <math.h>
+#ifdef CHUPA_BLOOD_AUDIO
+#include "blood_abi.h"
+static inline float chupa_audio_lerp(float a, float b, float fraction) { return chupa_blood_audio_lerp(a, b, fraction); }
+static inline float chupa_audio_sinc_weight(double distance, double radius, double cutoff, double beta) { return chupa_blood_audio_sinc_weight(distance, radius, cutoff, beta); }
+#else
 
 static inline float chupa_audio_lerp(float a, float b, float fraction)
 {
@@ -33,4 +38,5 @@ static inline float chupa_audio_sinc_weight(double distance, double radius, doub
 	return (float)(cutoff * sinc * window);
 }
 
+#endif
 #endif
