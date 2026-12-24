@@ -49,7 +49,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                         target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
         # Keep the standalone targets available for compiler/ABI comparisons.
         combined = output / "libchupa_blood.a"
-        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics")
+        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics", "simulation")
                          for path in (ENGINE_ROOT / module).glob("*.blood") if path.is_file())
         n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
                description="BLOOD chupa $out", pool="console")
@@ -67,7 +67,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
     objects = []
     for source in engine_sources():
         obj = output / "obj" / source.relative_to(ENGINE_ROOT).with_suffix(".o")
-        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1"}
+        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1"}
                      if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
         objects.append(obj)
@@ -132,7 +132,7 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
                    "engine/platform/glb.c", "engine/platform/glb_motion.c"):
         obj = output / Path(source).with_suffix(".o").name
         includes = "-Iport/third_party/stb" if source.endswith("/glb.c") else ""
-        flags = includes + (" -DCHUPA_BLOOD_MATH=1" if blood_archives else "")
+        flags = includes + (" -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1" if blood_archives else "")
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables={"host_flags": flags})
         native.append(obj)
     native.extend(build_dir / "engine/obj" / name for name in (
@@ -210,7 +210,9 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
         obj = output / source.with_suffix(".o")
         flags = "-DCHUPA_METAL" if metal else "-DCHUPA_VULKAN" if vulkan else ""
         if with_blood:
-            flags += " -DCHUPA_BLOOD_MATH=1"
+            flags += (" -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1"
+                      " -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1"
+                      " -DCHUPA_BLOOD_SIMULATION=1")
         if source.name == "tomlc17.c":
             flags += " -std=gnu11"
         if source.name == "glb.c":

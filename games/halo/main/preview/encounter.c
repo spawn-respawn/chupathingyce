@@ -1,5 +1,9 @@
 #include "encounter.h"
 #include "serialization/json_lookup.h"
+#ifdef CHUPA_BLOOD_SIMULATION
+#include "simulation/blood_abi.h"
+#include <string.h>
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +87,7 @@ bool encounter_load(struct encounter *e, const unsigned char *data, size_t size,
     return true;
 }
 
+#ifndef CHUPA_BLOOD_SIMULATION
 /* Clip the game projectile to the target's upright cylinder, including its caps. */
 static double target_entry(const struct encounter *e, point origin, point direction)
 {
@@ -103,7 +108,58 @@ static double target_entry(const struct encounter *e, point origin, point direct
     } else if (z < 0 || z > e->height) return INFINITY;
     return lo <= hi ? lo : INFINITY;
 }
+#endif
 
+#ifdef CHUPA_BLOOD_SIMULATION
+static struct chupa_blood_sim_encounter blood_encounter(const struct encounter *e)
+{
+    return (struct chupa_blood_sim_encounter){
+        .active = e->active, .equipped = e->equipped, .spawn = e->spawn,
+        .rounds = e->rounds, .delay = e->delay, .interval = e->interval,
+        .pickup = {e->pickup.x, e->pickup.y, e->pickup.z},
+        .target = {e->target.x, e->target.y, e->target.z},
+        .radius = e->radius, .height = e->height, .health = e->health,
+        .shield = e->shield, .speed = e->speed, .range = e->range,
+        .damage = e->damage,
+    };
+}
+
+static void store_encounter(struct encounter *e, const struct chupa_blood_sim_encounter *value)
+{
+    e->active = value->active;
+    e->equipped = value->equipped;
+    e->spawn = value->spawn;
+    e->rounds = value->rounds;
+    e->delay = value->delay;
+    e->interval = value->interval;
+    e->pickup = (point){value->pickup.x, value->pickup.y, value->pickup.z};
+    e->target = (point){value->target.x, value->target.y, value->target.z};
+    e->radius = value->radius;
+    e->height = value->height;
+    e->health = value->health;
+    e->shield = value->shield;
+    e->speed = value->speed;
+    e->range = value->range;
+    e->damage = value->damage;
+}
+
+bool encounter_step(struct encounter *e, const struct bsp_view *bsp, point eye,
+                    double yaw, double pitch, bool interact, bool fire)
+{
+    if (!e || !bsp || !bsp->data || !bsp->size) return false;
+    const struct chupa_blood_sim_encounter value = blood_encounter(e);
+    const struct chupa_blood_sim_point origin = {eye.x, eye.y, eye.z};
+    struct chupa_blood_sim_encounter_result result = chupa_blood_sim_encounter_step(
+        bsp->data, bsp->size, &value, &origin, yaw, pitch, interact, fire);
+    store_encounter(e, &result.encounter);
+    if (result.picked_up)
+        printf("Picked up assault rifle: %u rounds\n", e->rounds);
+    if (result.hit)
+        printf("Hit: %.1f damage, target shield %.1f health %.1f\n",
+               e->damage, e->shield, e->health);
+    return result.ok;
+}
+#else
 bool encounter_step(struct encounter *e, const struct bsp_view *bsp, point eye,
                     double yaw, double pitch, bool interact, bool fire)
 {
@@ -144,14 +200,40 @@ bool encounter_step(struct encounter *e, const struct bsp_view *bsp, point eye,
     printf("Hit: %.1f damage, target shield %.1f health %.1f\n",e->damage,e->shield,e->health);
     return true;
 }
+#endif
 
+#ifdef CHUPA_BLOOD_SIMULATION
+bool encounter_blocks(const struct encounter *e, point center, double radius, double half_height)
+{
+    if (!e) return false;
+    const struct chupa_blood_sim_encounter value = blood_encounter(e);
+    const struct chupa_blood_sim_point origin = {center.x, center.y, center.z};
+    return chupa_blood_sim_encounter_blocks(&value, &origin, radius, half_height);
+}
+#else
 bool encounter_blocks(const struct encounter *e, point center, double radius, double half_height)
 {
     if (!e->active || e->health <= 0 || center.z+half_height <= e->target.z ||
         center.z-half_height >= e->target.z+e->height) return false;
     return hypot(center.x-e->target.x,center.y-e->target.y) < radius+e->radius;
 }
+#endif
 
+#ifdef CHUPA_BLOOD_SIMULATION
+void encounter_pose(struct encounter *e, struct chupa_camera3 c)
+{
+    if (!e || !e->active) return;
+    struct chupa_blood_sim_pose_snapshot snapshot = chupa_blood_sim_pose(
+        true, e->equipped, e->health, e->delay, e->interval,
+        c.yaw, c.pitch, c.eye.x, c.eye.y, c.eye.z);
+    if (!snapshot.active) return;
+    for (unsigned i=0; i<3; i++) for (size_t j=0; j<e->length[i]; j++) {
+        struct chupa_draw_pose *pose = &e->poses[e->first[i]+j];
+        pose->hidden = snapshot.hidden[i];
+        if (i == 2) memcpy(pose->world.m, snapshot.held_world, sizeof(pose->world.m));
+    }
+}
+#else
 void encounter_pose(struct encounter *e, struct chupa_camera3 c)
 {
     if (!e->active) return;
@@ -168,3 +250,4 @@ void encounter_pose(struct encounter *e, struct chupa_camera3 c)
         if (i == 2) pose->world = held;
     }
 }
+#endif

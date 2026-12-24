@@ -10,6 +10,9 @@
 #include "platform/glb.h"
 #include "platform/sdl_host.h"
 #include "platform/world_catalog.h"
+#ifdef CHUPA_BLOOD_SIMULATION
+#include "simulation/blood_abi.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +23,7 @@ struct level {
     bool section, geometry, start, trigger_held;
     struct chupa_scene3 scene;
     unsigned char *bytes;
+    size_t bytes_size;
     struct bsp_view collision;
     struct walker player;
     struct encounter encounter;
@@ -56,6 +60,7 @@ static bool import_resource(void *context, const struct world_resource *r)
         level->bytes = malloc(r->size);
         if (!level->bytes) return false;
         memcpy(level->bytes,r->data,r->size);
+        level->bytes_size = r->size;
         return bsp_open(&level->collision,level->bytes,r->size);
     case WORLD_OBJECTS:
         return level->geometry && encounter_load(&level->encounter,r->data,r->size,&level->scene);
@@ -65,10 +70,23 @@ static bool import_resource(void *context, const struct world_resource *r)
         unsigned index = level->encounter.spawn;
         if (index >= r->size/28) return false;
         const unsigned char *p = r->data + 28*index;
+#ifdef CHUPA_BLOOD_SIMULATION
+        const struct chupa_blood_sim_walker_config walker = {
+            config.radius, config.half_axis, config.gravity,
+            config.jump_speed, config.min_ground_z, config.skin,
+        };
+        struct chupa_blood_sim_spawn_result spawned = chupa_blood_sim_spawn(
+            r->data, r->size, index, &walker);
+        level->player.center = (struct bsp_point){spawned.center.x, spawned.center.y,
+                                                  spawned.center.z};
+        level->facing = spawned.facing;
+        level->start = spawned.ok;
+#else
         level->player.center = (struct bsp_point){read_float(p),read_float(p+4),
             read_float(p+8)+config.radius+config.half_axis+config.skin};
         level->facing = read_float(p+12);
         level->start = isfinite(level->facing);
+#endif
         printf("%zu scenario starts; #%u at %.4f %.4f %.4f\n",r->size/28,index,
                level->player.center.x,level->player.center.y,read_float(p+8));
         return level->start;
@@ -84,6 +102,7 @@ static struct chupa_camera3 camera(const struct level *level)
         1.57079633-level->facing,level->pitch,1.0f,.03f,3121.f};
 }
 
+#ifndef CHUPA_BLOOD_SIMULATION
 /* Optional demo steering changes input, never player position or inventory. */
 static void guide(struct level *level, struct chupa_host_input *input)
 {
@@ -112,6 +131,113 @@ static void guide(struct level *level, struct chupa_host_input *input)
     }
 }
 
+#else
+static const double blood_guide_route[][2] = {{95.7,-153},{95.7,-156.8},{97.8,-157.2},{97.8,-158.5},
+                                               {95.66,-159.5},{0,0}};
+#endif
+
+#ifdef CHUPA_BLOOD_SIMULATION
+static struct chupa_blood_sim_encounter blood_encounter_value(const struct encounter *e)
+{
+    return (struct chupa_blood_sim_encounter){
+        .active = e->active, .equipped = e->equipped, .spawn = e->spawn,
+        .rounds = e->rounds, .delay = e->delay, .interval = e->interval,
+        .pickup = {e->pickup.x, e->pickup.y, e->pickup.z},
+        .target = {e->target.x, e->target.y, e->target.z},
+        .radius = e->radius, .height = e->height, .health = e->health,
+        .shield = e->shield, .speed = e->speed, .range = e->range,
+        .damage = e->damage,
+    };
+}
+
+static void store_encounter_value(struct encounter *e, const struct chupa_blood_sim_encounter *value)
+{
+    e->active = value->active;
+    e->equipped = value->equipped;
+    e->spawn = value->spawn;
+    e->rounds = value->rounds;
+    e->delay = value->delay;
+    e->interval = value->interval;
+    e->pickup = (struct bsp_point){value->pickup.x, value->pickup.y, value->pickup.z};
+    e->target = (struct bsp_point){value->target.x, value->target.y, value->target.z};
+    e->radius = value->radius;
+    e->height = value->height;
+    e->health = value->health;
+    e->shield = value->shield;
+    e->speed = value->speed;
+    e->range = value->range;
+    e->damage = value->damage;
+}
+
+static bool tick(struct level *level, struct chupa_host_input input)
+{
+    if (!level->bytes || !level->bytes_size || level->waypoint > UINT32_MAX) return false;
+    struct chupa_blood_sim_config sim = {
+        .walker = {config.radius, config.half_axis, config.gravity,
+                   config.jump_speed, config.min_ground_z, config.skin},
+        .guide_count = 0,
+    };
+    const size_t route_count = sizeof(blood_guide_route) / sizeof(blood_guide_route[0]);
+    if (route_count > 8) return false;
+    sim.guide_count = (uint32_t)route_count;
+    for (size_t i = 0; i < route_count; i++)
+        sim.guide_route[i] = (struct chupa_blood_sim_point){
+            blood_guide_route[i][0], blood_guide_route[i][1], 0.0,
+        };
+    if (level->encounter.active && !level->encounter.equipped) {
+        /* The final waypoint is the pickup position, filled from the encounter below. */
+        sim.guide_route[route_count - 1] = (struct chupa_blood_sim_point){
+            level->encounter.pickup.x, level->encounter.pickup.y, 0.0,
+        };
+    }
+    struct chupa_blood_sim_state state = {
+        .player = {
+            .walker = {
+                .center = {level->player.center.x, level->player.center.y, level->player.center.z},
+                .vertical_speed = level->player.vertical_speed,
+                .grounded = level->player.grounded,
+                .jump_held = level->player.jump_held,
+            },
+            .facing = level->facing,
+            .pitch = level->pitch,
+            .trigger_held = level->trigger_held,
+        },
+        .encounter = blood_encounter_value(&level->encounter),
+        .waypoint = (uint32_t)level->waypoint,
+    };
+    struct chupa_blood_sim_input frame = {
+        .x = input.x, .y = input.y, .turn = input.turn, .tilt = input.tilt,
+        .rise = input.rise, .jump = input.jump, .interact = input.interact,
+        .fire = input.fire, .guide = input.guide, .walk = input.walk,
+    };
+    struct chupa_blood_sim_tick_result result = chupa_blood_sim_tick(
+        level->bytes, level->bytes_size, &sim, &state, &frame);
+    level->player.center = (struct bsp_point){result.state.player.walker.center.x,
+        result.state.player.walker.center.y, result.state.player.walker.center.z};
+    level->player.vertical_speed = result.state.player.walker.vertical_speed;
+    level->player.grounded = result.state.player.walker.grounded;
+    level->player.jump_held = result.state.player.walker.jump_held;
+    level->facing = result.state.player.facing;
+    level->pitch = result.state.player.pitch;
+    level->trigger_held = result.state.player.trigger_held;
+    level->waypoint = result.state.waypoint;
+    store_encounter_value(&level->encounter, &result.state.encounter);
+    if (!result.ok) return false;
+    struct encounter *e = &level->encounter;
+    if (result.effects.picked_up) {
+        printf("Picked up assault rifle: %u rounds\n", e->rounds);
+        sound_play(GAME_PICKUP);
+    }
+    if (result.effects.shot) sound_play(GAME_SHOT);
+    if (result.effects.empty) sound_play(GAME_EMPTY);
+    if (result.effects.hit) {
+        printf("Hit: %.1f damage, target shield %.1f health %.1f\n",
+               e->damage, e->shield, e->health);
+        sound_play(GAME_HIT);
+    }
+    return true;
+}
+#else
 static bool tick(struct level *level, struct chupa_host_input input)
 {
     if (level->encounter.active && input.guide) guide(level,&input);
@@ -141,6 +267,8 @@ static bool tick(struct level *level, struct chupa_host_input input)
     if (e->health+e->shield < vitality) sound_play(GAME_HIT);
     return true;
 }
+
+#endif
 
 static bool render(struct level *level, struct chupa_renderer3 *renderer, const char *path)
 {

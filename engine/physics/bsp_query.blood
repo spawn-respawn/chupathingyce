@@ -490,8 +490,8 @@ fn sweep_raw(data: [u8], view: View, center: BspPoint, delta: BspPoint,
     BspResult { ok: true, hit: mut_s.best }
 }
 
-fn sweep_valid(data: [u8], center: BspPoint, delta: BspPoint,
-               radius: f64, axis: f64) -> BspResult {
+pub fn sweep_valid(data: [u8], center: BspPoint, delta: BspPoint,
+                   radius: f64, axis: f64) -> BspResult {
     let view = try { open_valid(data)? }
         catch { PhysicsError.Malformed { .. } => return BspResult { ok: false, hit: empty_hit() } }
     try { sweep_raw(data, view, center, delta, radius, axis)? }

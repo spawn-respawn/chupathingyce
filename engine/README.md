@@ -17,6 +17,13 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `memory/`: a caller-owned scratch arena, byte queue, bounded hash-table
   probing, and fixed-capacity packed arrays with ordered removal. Halo retains
   its array layout and growth policy, movable pools, and hash-table storage.
+- `core/fixed_step.h`, `physics/bsp_query.h`, `physics/ground.h` and
+  `physics/walker.h`: fixed-step catch-up, checked CBSP tables and swept
+  capsule/ray/ground queries, and bounded slope-aware walker movement. Their
+  Blood implementations live in `core/fixed_step.blood` and `physics/*.blood`;
+  `simulation/loop.blood` composes spawn selection, player input, practice
+  encounter state and pose snapshots for the standalone preview loop. C
+  adapters retain fallback implementations without `--with-blood`.
 - `memory/block_pool.h`: caller-owned movable storage indexed by full datum
   handles. Borrowed bytes can move on resize or explicit compaction. Free
   bytes include holes; contiguous tail space is capacity minus end.
