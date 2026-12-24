@@ -10,6 +10,50 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / 'build/engine/libchupa_engine.a'
 
+
+BINTENT_TEST = r"""
+#include "ai/behavior_intent.h"
+#include <assert.h>
+#include <stdio.h>
+static engine_ai_behavior_result tick(void *ctx, uint32_t node, uint32_t leaf,
+    struct engine_ai_behavior_intent_emitter *emitter)
+{
+    (void)ctx; (void)node; (void)leaf; (void)emitter;
+    return ENGINE_AI_BEHAVIOR_RUNNING;
+}
+static void cancel(void *ctx, uint32_t node, uint32_t leaf)
+{(void)ctx; (void)node; (void)leaf;}
+static bool relevant(void *ctx, uint32_t node){(void)ctx; (void)node; return false;}
+int main(void)
+{
+    struct engine_ai_behavior_intent_state state;
+    struct engine_ai_intent_batch batch;
+    struct engine_ai_actor_id actor = {1, 1};
+    struct engine_ai_tick_context tick_ctx = {{1, 2}, 3};
+    engine_ai_behavior_intent_state_init(&state);
+    assert(engine_ai_intent_begin(&batch, actor, &tick_ctx, 4) == ENGINE_AI_INTENT_OK);
+    struct engine_ai_behavior_node nodes[] = {{ENGINE_AI_BEHAVIOR_LEAF, 0, 0, 7}};
+    struct engine_ai_behavior_definition def = {nodes, 1, 0};
+    engine_ai_behavior_state behavior;
+    assert(engine_ai_behavior_begin(&behavior, &def) == ENGINE_AI_BEHAVIOR_VALID);
+    struct engine_ai_behavior_intent_callbacks callbacks = {0, tick, cancel, relevant, NULL};
+    engine_ai_behavior_result result = 99;
+    assert(engine_ai_behavior_intent_step(&state, &behavior, &def, 1, &callbacks,
+        &batch, &result) == ENGINE_AI_BEHAVIOR_INTENT_OK);
+    assert(result == ENGINE_AI_BEHAVIOR_RUNNING);
+    assert(engine_ai_behavior_intent_cancel(&state, &behavior, &def, &callbacks,
+        &batch) == ENGINE_AI_BEHAVIOR_INTENT_OK);
+    struct engine_ai_rng32_state rng;
+    uint32_t first = 0, second = 0;
+    assert(engine_ai_rng32_seed(&rng, 42, 7) == ENGINE_AI_RNG32_OK);
+    assert(engine_ai_rng32_next(&rng, &first) == ENGINE_AI_RNG32_OK);
+    assert(engine_ai_rng32_next(&rng, &second) == ENGINE_AI_RNG32_OK && first != second);
+    assert(engine_ai_rng32_bounded(&rng, 10, &first) == ENGINE_AI_RNG32_OK && first < 10);
+    puts("behavior intent ok");
+    return 0;
+}
+"""
+
 INTENT_TEST = r'''
 #include "ai/intent.h"
 #include <assert.h>
@@ -80,6 +124,7 @@ class BloodAiNavigationTest(unittest.TestCase):
             with self.subTest(fixture=Path(fixture).name):
                 self.run_fixture(Path(fixture).stem, Path(fixture).read_text())
         self.run_fixture('blood_intent', INTENT_TEST)
+        self.run_fixture('blood_behavior_intent', BINTENT_TEST)
 
 if __name__ == '__main__':
     unittest.main()

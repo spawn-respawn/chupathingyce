@@ -66,46 +66,59 @@ pub fn ffi_intent_begin(batch_addr: u64, actor_addr: u64, tick_addr: u64,
     }
 }
 
+pub fn intent_batch_valid(addr: u64) -> bool needs { std.Unsafe } {
+    batch_valid(addr)
+}
+
+pub fn intent_batch_count(addr: u64) -> u32 needs { std.Unsafe } {
+    read_u32(addr, 36)
+}
+
 @export("chupa_blood_ai_intent_append")
 pub fn ffi_intent_append(batch_addr: u64, action_kind: u32, schema_version: u32,
                          payload_addr: u64, payload_size: u32) -> u32 {
-    provide { std.Unsafe } {
-        if batch_addr == 0 || !batch_valid(batch_addr) || action_kind == 0 ||
-            schema_version == 0 || payload_size > 64 ||
-            (payload_size != 0 && payload_addr == 0) {
-            return 1
-        }
-        if read_u32(batch_addr, 40) != 0 { return 3 }
-        let count = read_u32(batch_addr, 36)
-        if count == read_u32(batch_addr, 32) { return 2 }
-        let intent = batch_addr + 48 + count.to_u64() * 112
-        zero_bytes(intent, 112)
-        copy_bytes(batch_addr, intent, 16)
-        copy_bytes(batch_addr + 24, intent + 16, 8)
-        write_u32(intent, 24, count)
-        write_u32(intent, 32, action_kind)
-        write_u32(intent, 36, schema_version)
-        write_u32(intent, 40, payload_size)
-        copy_bytes(payload_addr, intent + 44, payload_size.to_u64())
-        write_u32(batch_addr, 36, count + 1)
-        0
+    provide { std.Unsafe } { intent_append_raw(batch_addr, action_kind, schema_version, payload_addr, payload_size) }
+}
+
+pub fn intent_append_raw(batch_addr: u64, action_kind: u32, schema_version: u32,
+                         payload_addr: u64, payload_size: u32) -> u32 needs { std.Unsafe } {
+    if batch_addr == 0 || !batch_valid(batch_addr) || action_kind == 0 ||
+        schema_version == 0 || payload_size > 64 ||
+        (payload_size != 0 && payload_addr == 0) {
+        return 1
     }
+    if read_u32(batch_addr, 40) != 0 { return 3 }
+    let count = read_u32(batch_addr, 36)
+    if count == read_u32(batch_addr, 32) { return 2 }
+    let intent = batch_addr + 48 + count.to_u64() * 112
+    zero_bytes(intent, 112)
+    copy_bytes(batch_addr, intent, 16)
+    copy_bytes(batch_addr + 24, intent + 16, 8)
+    write_u32(intent, 24, count)
+    write_u32(intent, 32, action_kind)
+    write_u32(intent, 36, schema_version)
+    write_u32(intent, 40, payload_size)
+    copy_bytes(payload_addr, intent + 44, payload_size.to_u64())
+    write_u32(batch_addr, 36, count + 1)
+    0
 }
 
 @export("chupa_blood_ai_intent_rollback")
 pub fn ffi_intent_rollback(batch_addr: u64, retained_count: u32) -> u32 {
-    provide { std.Unsafe } {
-        if batch_addr == 0 || !batch_valid(batch_addr) ||
-            retained_count > read_u32(batch_addr, 36) {
-            return 1
-        }
-        if read_u32(batch_addr, 40) != 0 { return 3 }
-        let count = read_u32(batch_addr, 36)
-        zero_bytes(batch_addr + 48 + retained_count.to_u64() * 112,
-                   (count - retained_count).to_u64() * 112)
-        write_u32(batch_addr, 36, retained_count)
-        0
+    provide { std.Unsafe } { intent_rollback_raw(batch_addr, retained_count) }
+}
+
+pub fn intent_rollback_raw(batch_addr: u64, retained_count: u32) -> u32 needs { std.Unsafe } {
+    if batch_addr == 0 || !batch_valid(batch_addr) ||
+        retained_count > read_u32(batch_addr, 36) {
+        return 1
     }
+    if read_u32(batch_addr, 40) != 0 { return 3 }
+    let count = read_u32(batch_addr, 36)
+    zero_bytes(batch_addr + 48 + retained_count.to_u64() * 112,
+               (count - retained_count).to_u64() * 112)
+    write_u32(batch_addr, 36, retained_count)
+    0
 }
 
 @export("chupa_blood_ai_intent_execute")

@@ -1,4 +1,5 @@
 #ifdef CHUPA_BLOOD_AI
+#include "intent.h"
 #include "blood_abi.h"
 #include <stdbool.h>
 #include <stdint.h>

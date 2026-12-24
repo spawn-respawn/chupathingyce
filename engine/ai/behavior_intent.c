@@ -1,3 +1,147 @@
+#ifdef CHUPA_BLOOD_AI
+#include "behavior_intent.h"
+#include "blood_abi.h"
+#include <stdint.h>
+
+struct engine_ai_behavior_intent_emitter {
+    struct engine_ai_intent_batch *batch;
+    enum engine_ai_behavior_intent_emit_status status;
+    uint32_t active;
+};
+struct adapter_context {
+    const struct engine_ai_behavior_intent_callbacks *callbacks;
+    struct engine_ai_behavior_intent_emitter emitter;
+};
+
+static enum engine_ai_behavior_result tick_adapter(void *context, uint32_t node,
+    uint32_t leaf_id)
+{
+    struct adapter_context *adapter = context;
+    struct engine_ai_behavior_intent_emitter *emitter = &adapter->emitter;
+    enum engine_ai_behavior_result result;
+    emitter->active = 1;
+    result = adapter->callbacks->tick(adapter->callbacks->context, node, leaf_id, emitter);
+    emitter->active = 0;
+    if (emitter->status != ENGINE_AI_BEHAVIOR_INTENT_EMIT_OK)
+        return ENGINE_AI_BEHAVIOR_ERROR;
+    return result;
+}
+
+static void cancel_adapter(void *context, uint32_t node, uint32_t leaf_id)
+{
+    struct adapter_context *adapter = context;
+    adapter->callbacks->cancel(adapter->callbacks->context, node, leaf_id);
+}
+
+static bool relevant_adapter(void *context, uint32_t node)
+{
+    struct adapter_context *adapter = context;
+    return adapter->callbacks->relevant(adapter->callbacks->context, node);
+}
+
+static struct adapter_context make_adapter(
+    const struct engine_ai_behavior_intent_callbacks *callbacks,
+    struct engine_ai_intent_batch *batch)
+{
+    struct adapter_context adapter = {0};
+    adapter.callbacks = callbacks;
+    adapter.emitter.batch = batch;
+    adapter.emitter.status = ENGINE_AI_BEHAVIOR_INTENT_EMIT_OK;
+    return adapter;
+}
+
+void engine_ai_behavior_intent_state_init(struct engine_ai_behavior_intent_state *state)
+{
+    if (state)
+        chupa_blood_ai_behavior_intent_state_init((uint64_t)(uintptr_t)state);
+}
+
+enum engine_ai_behavior_intent_emit_status engine_ai_behavior_intent_emit(
+    struct engine_ai_behavior_intent_emitter *emitter, uint32_t action_kind,
+    uint32_t schema_version, const void *payload, uint32_t payload_size)
+{
+    return (enum engine_ai_behavior_intent_emit_status)chupa_blood_ai_behavior_intent_emit(
+        (uint64_t)(uintptr_t)emitter, action_kind, schema_version,
+        (uint64_t)(uintptr_t)payload, payload_size);
+}
+
+enum engine_ai_behavior_intent_status engine_ai_behavior_intent_step(
+    struct engine_ai_behavior_intent_state *bridge_state,
+    engine_ai_behavior_state *behavior_state,
+    const engine_ai_behavior_definition *definition, uint32_t work_budget,
+    const struct engine_ai_behavior_intent_callbacks *callbacks,
+    struct engine_ai_intent_batch *batch, engine_ai_behavior_result *result)
+{
+    struct adapter_context adapter = make_adapter(callbacks, batch);
+    struct engine_ai_behavior_callbacks wrapped = {
+        &adapter, tick_adapter, cancel_adapter, callbacks ? callbacks->trace : NULL
+    };
+    return (enum engine_ai_behavior_intent_status)chupa_blood_ai_behavior_intent_step(
+        (uint64_t)(uintptr_t)bridge_state, (uint64_t)(uintptr_t)behavior_state,
+        (uint64_t)(uintptr_t)definition, work_budget, (uint64_t)(uintptr_t)callbacks,
+        (uint64_t)(uintptr_t)&wrapped, (uint64_t)(uintptr_t)&adapter.emitter,
+        (uint64_t)(uintptr_t)batch, (uint64_t)(uintptr_t)result);
+}
+
+enum engine_ai_behavior_intent_status engine_ai_behavior_intent_reevaluate(
+    struct engine_ai_behavior_intent_state *bridge_state,
+    engine_ai_behavior_state *behavior_state,
+    const engine_ai_behavior_definition *definition, uint32_t scan_budget,
+    const struct engine_ai_behavior_intent_callbacks *callbacks,
+    struct engine_ai_intent_batch *batch, engine_ai_behavior_result *result)
+{
+    struct adapter_context adapter = make_adapter(callbacks, batch);
+    struct engine_ai_behavior_callbacks wrapped = {
+        &adapter, tick_adapter, cancel_adapter, callbacks ? callbacks->trace : NULL
+    };
+    return (enum engine_ai_behavior_intent_status)chupa_blood_ai_behavior_intent_reevaluate(
+        (uint64_t)(uintptr_t)bridge_state, (uint64_t)(uintptr_t)behavior_state,
+        (uint64_t)(uintptr_t)definition, scan_budget, (uint64_t)(uintptr_t)callbacks,
+        (uint64_t)(uintptr_t)&wrapped, (uint64_t)(uintptr_t)relevant_adapter,
+        (uint64_t)(uintptr_t)&adapter.emitter, (uint64_t)(uintptr_t)batch,
+        (uint64_t)(uintptr_t)result);
+}
+
+enum engine_ai_behavior_intent_status engine_ai_behavior_intent_cancel(
+    struct engine_ai_behavior_intent_state *bridge_state,
+    engine_ai_behavior_state *behavior_state,
+    const engine_ai_behavior_definition *definition,
+    const struct engine_ai_behavior_intent_callbacks *callbacks,
+    struct engine_ai_intent_batch *batch)
+{
+    struct adapter_context adapter = make_adapter(callbacks, batch);
+    struct engine_ai_behavior_callbacks wrapped = {
+        &adapter, tick_adapter, cancel_adapter, callbacks ? callbacks->trace : NULL
+    };
+    return (enum engine_ai_behavior_intent_status)chupa_blood_ai_behavior_intent_cancel(
+        (uint64_t)(uintptr_t)bridge_state, (uint64_t)(uintptr_t)behavior_state,
+        (uint64_t)(uintptr_t)definition, (uint64_t)(uintptr_t)callbacks,
+        (uint64_t)(uintptr_t)&wrapped, (uint64_t)(uintptr_t)&adapter.emitter,
+        (uint64_t)(uintptr_t)batch);
+}
+
+enum engine_ai_rng32_status engine_ai_rng32_seed(
+    struct engine_ai_rng32_state *state, uint64_t seed, uint64_t stream)
+{
+    return (enum engine_ai_rng32_status)chupa_blood_ai_rng32_seed(
+        (uint64_t)(uintptr_t)state, seed, stream);
+}
+
+enum engine_ai_rng32_status engine_ai_rng32_next(
+    struct engine_ai_rng32_state *state, uint32_t *value)
+{
+    return (enum engine_ai_rng32_status)chupa_blood_ai_rng32_next(
+        (uint64_t)(uintptr_t)state, (uint64_t)(uintptr_t)value);
+}
+
+enum engine_ai_rng32_status engine_ai_rng32_bounded(
+    struct engine_ai_rng32_state *state, uint32_t bound, uint32_t *value)
+{
+    return (enum engine_ai_rng32_status)chupa_blood_ai_rng32_bounded(
+        (uint64_t)(uintptr_t)state, bound, (uint64_t)(uintptr_t)value);
+}
+
+#else
 /* Bridge leaf requests into bounded batches; game phases own validation/execution. */
 #include "behavior_intent.h"
 
@@ -310,3 +454,4 @@ enum engine_ai_rng32_status engine_ai_rng32_bounded(
     *value = next % bound;
     return ENGINE_AI_RNG32_OK;
 }
+#endif
