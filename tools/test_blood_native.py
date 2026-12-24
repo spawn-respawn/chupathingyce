@@ -1,7 +1,8 @@
-"""Build and run the Blood-native world smoke executable without configure.py/Ninja."""
+"""Build and exercise the Blood-native graphical game without configure.py/Ninja."""
 import os
 import platform
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,20 +31,30 @@ class BloodNativeExecutableTest(unittest.TestCase):
         self.assertIn('_main', names)
         self.assertFalse(any('chupa_blood_' in name for name in names),
                          'native executable must not export compatibility FFI wrappers')
-        for name in names:
-            self.assertTrue(name in ('__mh_execute_header', '_main') or
-                            name.startswith('_chupa_host_glb_'), name)
+        self.assertEqual(set(names), {'__mh_execute_header', '_main'})
 
     @unittest.skipUnless(PACKAGE.is_dir(), 'local converted Blood Gulch package missing')
-    def test_blood_gulch_headless_smoke_direct_blood(self):
+    def test_real_graphical_game_runs_plain_and_captures_frame(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith(('HALO_', 'CHUPA_'))}
-        result = subprocess.run([str(self.binary), '--smoke', str(PACKAGE)],
-                                cwd=ROOT, env=env, capture_output=True, text=True, timeout=90)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('71 scenario starts; #22 at', result.stdout)
-        self.assertIn('Picked up assault rifle: 60 rounds', result.stdout)
-        self.assertIn('Hit: 10.0 damage, target shield 65.0 health 75.0', result.stdout)
-        self.assertIn('world: scenario spawn, walk, pickup, fire and damage passed', result.stdout)
+        plain = subprocess.run([str(self.binary), '--hidden', '--frames', '2', str(PACKAGE)],
+                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=90)
+        self.assertEqual(plain.returncode, 0, plain.stdout + plain.stderr)
+        self.assertIn('71 scenario starts; #22 at', plain.stdout)
+        capture = Path(self.tmp.name) / 'frame.bmp'
+        rendered = subprocess.run(
+            [str(self.binary), '--hidden', '--frames', '2', '--capture', str(capture),
+             str(PACKAGE)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=90)
+        self.assertEqual(rendered.returncode, 0, rendered.stdout + rendered.stderr)
+        self.assertIn('71 scenario starts; #22 at', rendered.stdout)
+        self.assertTrue(capture.is_file())
+        data = capture.read_bytes()
+        self.assertGreater(len(data), 1024 * 1024)
+        self.assertEqual(data[:2], b'BM')
+        width, height = struct.unpack_from('<ii', data, 18)
+        self.assertGreaterEqual(width, 960)
+        self.assertGreaterEqual(height, 540)
+        bits = struct.unpack_from('<H', data, 28)[0]
+        self.assertIn(bits, (24, 32))
 
 
 if __name__ == '__main__':

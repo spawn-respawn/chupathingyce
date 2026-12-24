@@ -4,13 +4,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "world/room.h"
+#include "../world/room.h"
 
 struct chupa_host;
 struct chupa_host_input { int x, y; bool quit; int turn, tilt, rise; bool jump, interact, fire, guide, walk; };
 
 struct chupa_host *chupa_host_open(const char *title, int width, int height, bool hidden);
 struct chupa_host *chupa_host_open_3d(const char *title, int width, int height);
+struct chupa_host *chupa_host_open_3d_ex(const char *title, int width, int height, bool hidden);
+bool chupa_host_relative_mouse(struct chupa_host *host, bool enabled);
 bool chupa_host_title(struct chupa_host *host, const char *title);
 void chupa_host_close(struct chupa_host *host);
 const char *chupa_host_error(void);

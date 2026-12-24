@@ -1,0 +1,37 @@
+namespace chupa.native
+
+@repr(C) @derive(Copy)
+pub struct NativeInput {
+    x: i32,
+    y: i32,
+    rise: i32,
+    mouse_dx: i32,
+    mouse_dy: i32,
+    jump: u8,
+    interact: u8,
+    fire: u8,
+    guide: u8,
+    walk: u8,
+    quit: u8,
+}
+
+extern service NativeHost {
+    fn open_window(title: [u8], width: u32, height: u32, hidden: bool) -> u64 = "chupa_native_open_window"
+    fn close_window(host: u64) -> () = "chupa_native_close_window"
+    fn renderer_open(host: u64, scene: [chupa.platform.GlbScene], readback: bool) -> u64 = "chupa_native_renderer_open"
+    fn renderer_draw(renderer: u64, eye_x: f32, eye_y: f32, eye_z: f32,
+                     yaw: f32, pitch: f32, fov: f32, near_z: f32, far_z: f32,
+                     poses: [chupa.render.SubDrawPose]) -> bool = "chupa_native_renderer_draw"
+    fn renderer_capture(renderer: u64, eye_x: f32, eye_y: f32, eye_z: f32,
+                        yaw: f32, pitch: f32, fov: f32, near_z: f32, far_z: f32,
+                        poses: [chupa.render.SubDrawPose], path: [u8]) -> bool = "chupa_native_renderer_capture"
+    fn renderer_close(renderer: u64) -> () = "chupa_native_renderer_close"
+    fn now_ns() -> u64 = "chupa_native_now_ns"
+    fn yield_ms(milliseconds: u32) -> () = "chupa_native_yield_ms"
+    fn poll_input(mut out: [NativeInput]) -> () = "chupa_native_poll_input"
+    fn audio_open() -> bool = "chupa_native_audio_open"
+    fn audio_stream(rate: u32, channels: u32) -> u64 = "chupa_native_audio_stream"
+    fn audio_play(stream: u64, pcm: [i16]) -> bool = "chupa_native_audio_play"
+    fn audio_close(handle: u64) -> () = "chupa_native_audio_close"
+    fn audio_device_close() -> () = "chupa_native_audio_device_close"
+}
