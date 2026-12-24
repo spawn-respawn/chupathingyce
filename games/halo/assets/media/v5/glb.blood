@@ -965,8 +965,12 @@ fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
 
 @export("chupa_blood_halo_bsp_glb")
 pub fn ffi_bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u64 {
+    bsp_glb(tags, pixels, geometry, mut out)
+}
+
+pub fn bsp_glb(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    glb_emit(tags, pixels, geometry, empty, empty, mut out)
+        glb_emit(tags, pixels, geometry, empty, empty, mut out)
 }
 
 @export("chupa_blood_halo_world_glb")

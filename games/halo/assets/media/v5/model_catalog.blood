@@ -263,28 +263,32 @@ fn model_pass(tags: [u8], mut out: [u8], write: bool, rig_bytes_at: u64,
 
 @export("chupa_blood_halo_model_catalog")
 pub fn ffi_model_catalog(tags: [u8], mut out: [u8]) -> u64 {
+    model_catalog(tags, mut out)
+}
+
+pub fn model_catalog(tags: [u8], mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let probe = try { model_pass(tags, mut empty, false, 0, 0, 0, 0)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if out.len() < probe.total { return probe.total }
-    let rig_at = 16
-    let joint_at = rig_at + probe.rigs.to_u64() * MODEL_RIG_BYTES
-    let clip_at = joint_at + probe.joints.to_u64() * MODEL_JOINT_BYTES
-    let slot_at = clip_at + probe.clips.to_u64() * MODEL_CLIP_RECORD_BYTES
-    if !model_zero(mut out, 0, probe.total) { return 0 }
-    let filled = try { model_pass(tags, mut out, true, rig_at, joint_at, clip_at, slot_at)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if filled.rigs != probe.rigs || filled.joints != probe.joints ||
-        filled.clips != probe.clips || filled.total != probe.total {
-        return 0
-    }
-    if !model_put_u32(mut out, 0, probe.tags) ||
-        !model_put_u32(mut out, 4, probe.rigs) ||
-        !model_put_u32(mut out, 8, probe.joints) ||
-        !model_put_u32(mut out, 12, probe.clips) {
-        return 0
-    }
-    probe.total
+        let probe = try { model_pass(tags, mut empty, false, 0, 0, 0, 0)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < probe.total { return probe.total }
+        let rig_at = 16
+        let joint_at = rig_at + probe.rigs.to_u64() * MODEL_RIG_BYTES
+        let clip_at = joint_at + probe.joints.to_u64() * MODEL_JOINT_BYTES
+        let slot_at = clip_at + probe.clips.to_u64() * MODEL_CLIP_RECORD_BYTES
+        if !model_zero(mut out, 0, probe.total) { return 0 }
+        let filled = try { model_pass(tags, mut out, true, rig_at, joint_at, clip_at, slot_at)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if filled.rigs != probe.rigs || filled.joints != probe.joints ||
+            filled.clips != probe.clips || filled.total != probe.total {
+            return 0
+        }
+        if !model_put_u32(mut out, 0, probe.tags) ||
+            !model_put_u32(mut out, 4, probe.rigs) ||
+            !model_put_u32(mut out, 8, probe.joints) ||
+            !model_put_u32(mut out, 12, probe.clips) {
+            return 0
+        }
+        probe.total
 }
 
 test "model and graph catalog preserves forward parents and shared clips" {
@@ -450,60 +454,69 @@ pub fn ffi_model_catalog_validate(blob: [u8]) -> bool {
 
 @export("chupa_blood_halo_rig_info")
 pub fn ffi_rig_info(blob: [u8], tag: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !model_blob_valid(blob) { return false }
-        let rig = model_rig_at(blob, tag)
-        if rig == 0xffffffffffffffff { return false }
-        blob_copy(blob, rig, 12, out_addr)
-    }
+    provide { std.Unsafe } { rig_info(blob, tag, out_addr) }
+}
+
+pub fn rig_info(blob: [u8], tag: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !model_blob_valid(blob) { return false }
+            let rig = model_rig_at(blob, tag)
+            if rig == 0xffffffffffffffff { return false }
+            blob_copy(blob, rig, 12, out_addr)
 }
 
 @export("chupa_blood_halo_joint_info")
 pub fn ffi_joint_info(blob: [u8], tag: u32, joint: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !model_blob_valid(blob) { return false }
-        let rig = model_rig_at(blob, tag)
-        if rig == 0xffffffffffffffff { return false }
-        let joints = model_blob_u32(blob, rig + 4)
-        if joint >= joints { return false }
-        let first = model_blob_u32(blob, rig + 12)
-        let total_joints = model_blob_u32(blob, 8)
-        if first > total_joints || joint > total_joints - first { return false }
-        let rigs = model_blob_u32(blob, 4).to_u64()
-        let joint_at = 16 + rigs * 20 + (first + joint).to_u64() * 68
-        blob_copy(blob, joint_at, 68, out_addr)
-    }
+    provide { std.Unsafe } { joint_info(blob, tag, joint, out_addr) }
+}
+
+pub fn joint_info(blob: [u8], tag: u32, joint: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !model_blob_valid(blob) { return false }
+            let rig = model_rig_at(blob, tag)
+            if rig == 0xffffffffffffffff { return false }
+            let joints = model_blob_u32(blob, rig + 4)
+            if joint >= joints { return false }
+            let first = model_blob_u32(blob, rig + 12)
+            let total_joints = model_blob_u32(blob, 8)
+            if first > total_joints || joint > total_joints - first { return false }
+            let rigs = model_blob_u32(blob, 4).to_u64()
+            let joint_at = 16 + rigs * 20 + (first + joint).to_u64() * 68
+            blob_copy(blob, joint_at, 68, out_addr)
 }
 
 @export("chupa_blood_halo_clip_info")
 pub fn ffi_clip_info(blob: [u8], tag: u32, clip: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !model_blob_valid(blob) { return false }
-        let clip_at = model_clip_at(blob, tag, clip)
-        if clip_at == 0xffffffffffffffff { return false }
-        blob_copy(blob, clip_at, 104, out_addr)
-    }
+    provide { std.Unsafe } { clip_info(blob, tag, clip, out_addr) }
+}
+
+pub fn clip_info(blob: [u8], tag: u32, clip: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !model_blob_valid(blob) { return false }
+            let clip_at = model_clip_at(blob, tag, clip)
+            if clip_at == 0xffffffffffffffff { return false }
+            blob_copy(blob, clip_at, 104, out_addr)
 }
 
 @export("chupa_blood_halo_clip_read")
 pub fn ffi_clip_read(blob: [u8], source: [u8], tag: u32, clip: u32,
                      stream: u32, out_addr: u64, capacity: u32) -> bool {
-    provide { std.Unsafe } {
-        if !model_blob_valid(blob) || stream >= 3 { return false }
-        let clip_at = model_clip_at(blob, tag, clip)
-        if clip_at == 0xffffffffffffffff { return false }
-        let bytes = model_blob_u32(blob, clip_at + 52 + stream.to_u64() * 4)
-        let offset = model_blob_u32(blob, clip_at + 104 + stream.to_u64() * 4)
-        if bytes == 0 || capacity < bytes || offset.to_u64() > source.len() ||
-            bytes.to_u64() > source.len() - offset.to_u64() {
-            return false
-        }
-        let out = std.ffi.MutPtr.from_raw<u8>(out_addr)
-        let i: u64 = 0
-        while i < bytes.to_u64() {
-            out.write_at(i, source[offset.to_u64() + i])
-            i += 1
-        }
-        true
-    }
+    provide { std.Unsafe } { clip_read(blob, source, tag, clip, stream, out_addr, capacity) }
+}
+
+pub fn clip_read(blob: [u8], source: [u8], tag: u32, clip: u32,
+                     stream: u32, out_addr: u64, capacity: u32) -> bool needs { std.Unsafe } {
+    if !model_blob_valid(blob) || stream >= 3 { return false }
+            let clip_at = model_clip_at(blob, tag, clip)
+            if clip_at == 0xffffffffffffffff { return false }
+            let bytes = model_blob_u32(blob, clip_at + 52 + stream.to_u64() * 4)
+            let offset = model_blob_u32(blob, clip_at + 104 + stream.to_u64() * 4)
+            if bytes == 0 || capacity < bytes || offset.to_u64() > source.len() ||
+                bytes.to_u64() > source.len() - offset.to_u64() {
+                return false
+            }
+            let out = std.ffi.MutPtr.from_raw<u8>(out_addr)
+            let i: u64 = 0
+            while i < bytes.to_u64() {
+                out.write_at(i, source[offset.to_u64() + i])
+                i += 1
+            }
+            true
 }

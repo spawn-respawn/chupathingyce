@@ -35,5 +35,9 @@ pub fn finish_index(records: [chupa.halo_banks.Index], mut out: [u8]) -> bool {
 // A zero length can never describe a map. Validate before allocating its body.
 @export("chupa_blood_halo_layout")
 pub fn layout(header: [u8]) -> Layout {
+    layout_native(header)
+}
+
+pub fn layout_native(header: [u8]) -> Layout {
     parse_header(header) ?? Layout { length: 0, offset: 0, size: 0, kind: 0, checksum: 0 }
 }

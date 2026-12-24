@@ -1752,15 +1752,20 @@ fn env_build(tags: [u8], structures: [u8], bank_start: u32,
 @export("chupa_blood_halo_world_environment")
 pub fn ffi_world_environment(tags: [u8], structures: [u8], bank_start: u32,
     mut out: [u8]) -> u64 {
+    world_environment(tags, structures, bank_start, mut out)
+}
+
+pub fn world_environment(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let required = try { env_build(tags, structures, bank_start, mut empty, false)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    if required == 0 { return 0 }
-    if out.len() < required { return required }
-    let written = try { env_build(tags, structures, bank_start, mut out, true)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    if written != required { return 0 }
-    required
+        let required = try { env_build(tags, structures, bank_start, mut empty, false)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if required == 0 { return 0 }
+        if out.len() < required { return required }
+        let written = try { env_build(tags, structures, bank_start, mut out, true)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if written != required { return 0 }
+        required
 }
 
 test "sky rotation clip loops base frames and sign continuity" {

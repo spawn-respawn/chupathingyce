@@ -908,12 +908,16 @@ fn obj_catalog_pass(tags: [u8], schema: [u8], digest: [u8], mut out: [u8],
 
 @export("chupa_blood_halo_objects_catalog")
 pub fn ffi_objects_catalog(tags: [u8], schema: [u8], digest: [u8], mut out: [u8]) -> u64 {
+    objects_catalog(tags, schema, digest, mut out)
+}
+
+pub fn objects_catalog(tags: [u8], schema: [u8], digest: [u8], mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let required = try { obj_catalog_pass(tags, schema, digest, mut empty, false)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0xffffffffffffffff }
-    if out.len() < required { return required }
-    let written = try { obj_catalog_pass(tags, schema, digest, mut out, true)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0xffffffffffffffff }
-    if written != required { return 0xffffffffffffffff }
-    required
+        let required = try { obj_catalog_pass(tags, schema, digest, mut empty, false)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0xffffffffffffffff }
+        if out.len() < required { return required }
+        let written = try { obj_catalog_pass(tags, schema, digest, mut out, true)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0xffffffffffffffff }
+        if written != required { return 0xffffffffffffffff }
+        required
 }

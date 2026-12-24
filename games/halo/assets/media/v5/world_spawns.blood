@@ -96,15 +96,19 @@ fn spawn_pass(tags: [u8], section_index: u32, mut out: [u8], write: bool) -> u64
 
 @export("chupa_blood_halo_world_spawns")
 pub fn ffi_world_spawns(tags: [u8], section_index: u32, mut out: [u8]) -> u64 {
+    world_spawns(tags, section_index, mut out)
+}
+
+pub fn world_spawns(tags: [u8], section_index: u32, mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let required = try { spawn_pass(tags, section_index, mut empty, false)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
-            return 0xffffffffffffffff }
-    if out.len() < required { return required }
-    if required == 0 { return 0 }
-    let written = try { spawn_pass(tags, section_index, mut out, true)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
-            return 0xffffffffffffffff }
-    if written != required { return 0xffffffffffffffff }
-    required
+        let required = try { spawn_pass(tags, section_index, mut empty, false)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
+                return 0xffffffffffffffff }
+        if out.len() < required { return required }
+        if required == 0 { return 0 }
+        let written = try { spawn_pass(tags, section_index, mut out, true)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
+                return 0xffffffffffffffff }
+        if written != required { return 0xffffffffffffffff }
+        required
 }
