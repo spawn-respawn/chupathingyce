@@ -9,11 +9,12 @@ Package {
         "chupa_host_catalog_close",
         "chupa_host_world_visit",
         "chupa_blood_world_load",
-        "chupa_host_glb_alloc",
-        "chupa_host_glb_realloc",
-        "chupa_host_glb_free",
-        "chupa_host_glb_stb_decode",
+        "chupa_host_glb_stb_measure",
+        "chupa_host_glb_stb_decode_into",
         "chupa_host_glb_ktx2_decode",
+        "chupa_host_glb_ktx2_release",
         "chupa_blood_glb_memory_images",
+        "chupa_blood_glb_free_scene",
+        "chupa_blood_glb_free_motion",
     ] }
 }

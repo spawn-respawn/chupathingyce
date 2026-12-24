@@ -6,16 +6,8 @@
 
 void chupa_glb_motion_free(struct chupa_glb_motion *motion)
 {
-    for (size_t i = 0; i < motion->clip_count; i++) {
-        const struct chupa_clip *clip = &motion->clips[i];
-        for (int j = 0; j < clip->count; j++)
-            for (int k = 0; k < CHUPA_CHANNELS; k++)
-                free((void *)clip->tracks[j].curves[k].keys);
-        free((void *)clip->tracks);
-    }
-    free(motion->clips);
-    free(motion->weights);
-    free(motion->bindings);
+    if (!motion) return;
+    chupa_blood_glb_free_motion(motion, 1);
     *motion = (struct chupa_glb_motion){0};
 }
 
