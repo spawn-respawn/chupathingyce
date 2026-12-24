@@ -11,23 +11,25 @@ struct chupa_blood_catalog_result {
     bool valid;
     uint32_t count;
 };
-extern struct chupa_blood_catalog_result chupa_blood_halo_bitmap_catalog(
-    const unsigned char *tags, size_t tags_bytes, uint64_t pixels_bytes,
-    unsigned char *out, size_t out_bytes);
+extern struct chupa_blood_catalog_result chupa_blood_halo_bitmap_catalog_prepare(
+    const unsigned char *tags, size_t tags_bytes, uint64_t pixels_read_at,
+    uint64_t pixels_bytes, unsigned char *out, size_t out_bytes);
 
 int bitmap_catalog_open(struct bitmap_catalog *out, const unsigned char *tags,
                         uint32_t bytes, struct chupa_asset_source pixels)
 {
-    if (!out || !tags || !pixels.read_at || pixels.bytes > BANK_LIMIT - BANK_BASE) return 0;
+    if (!out || !tags) return 0;
     struct chupa_blood_catalog_result result =
-        chupa_blood_halo_bitmap_catalog(tags, bytes, pixels.bytes, NULL, 0);
+        chupa_blood_halo_bitmap_catalog_prepare(tags, bytes,
+            pixels.read_at != NULL, pixels.bytes, NULL, 0);
     if (!result.valid) return 0;
     struct bitmap_catalog catalog = {.pixels = pixels};
     if (result.count) {
         catalog.entries = calloc(result.count, sizeof(*catalog.entries));
         if (!catalog.entries) return 0;
-        struct chupa_blood_catalog_result filled = chupa_blood_halo_bitmap_catalog(
-            tags, bytes, pixels.bytes, (unsigned char *)catalog.entries,
+        struct chupa_blood_catalog_result filled = chupa_blood_halo_bitmap_catalog_prepare(
+            tags, bytes, pixels.read_at != NULL, pixels.bytes,
+            (unsigned char *)catalog.entries,
             (size_t)result.count * sizeof(*catalog.entries));
         if (!filled.valid || filled.count != result.count) {
             free(catalog.entries);

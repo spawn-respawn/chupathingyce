@@ -233,6 +233,15 @@ pub fn ffi_catalog(tags: [u8], pixels_bytes: u64, mut out: [u8]) -> CatalogResul
     open_bytes(tags, pixels_bytes, mut out)
 }
 
+@export("chupa_blood_halo_bitmap_catalog_prepare")
+pub fn ffi_catalog_prepare(tags: [u8], pixels_read_at: u64, pixels_bytes: u64,
+    mut out: [u8]) -> CatalogResult {
+    if pixels_read_at == 0 {
+        return CatalogResult { valid: false, count: 0 }
+    }
+    open_bytes(tags, pixels_bytes, mut out)
+}
+
 test "v5 bitmap catalog preserves order, offsets and empty images" {
     let tags: [u8; 360] = [0; 360]
     let base: u32 = 0x803a6000

@@ -17,5 +17,10 @@ Package {
         "chupa_blood_media_bitmap_read",
         "chupa_blood_media_sample_find",
         "chupa_blood_media_sample_read",
+        "chupa_blood_media_bitmap_close",
+        "chupa_blood_media_sample_close",
+        "chupa_blood_media_bitmap_catalog_ktx2",
+        "chupa_blood_media_sample_catalog_wave",
+        "chupa_blood_media_texture_ktx2",
     ] }
 }

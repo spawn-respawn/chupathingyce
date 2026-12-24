@@ -11,12 +11,13 @@ extern int chupa_blood_media_sample_read(uint64_t catalog, uint32_t offset,
     uint32_t size, uint64_t out);
 extern uint64_t chupa_blood_media_sample_find(uint64_t catalog, uint32_t tag,
     uint32_t range, uint32_t permutation);
-
+extern uint64_t chupa_blood_media_bitmap_close(uint64_t catalog);
+extern uint64_t chupa_blood_media_sample_close(uint64_t catalog);
 
 void bitmap_catalog_close(struct bitmap_catalog *catalog)
 {
-    free(catalog->entries);
-    *catalog = (struct bitmap_catalog){0};
+    free((void *)(uintptr_t)chupa_blood_media_bitmap_close(
+        (uint64_t)(uintptr_t)catalog));
 }
 
 const struct chupa_bitmap *bitmap_catalog_find(const struct bitmap_catalog *catalog,
@@ -34,8 +35,8 @@ int bitmap_catalog_read(const struct bitmap_catalog *catalog, uint32_t offset, u
 
 void sample_catalog_close(struct sample_catalog *catalog)
 {
-    free(catalog->entries);
-    *catalog = (struct sample_catalog){0};
+    free((void *)(uintptr_t)chupa_blood_media_sample_close(
+        (uint64_t)(uintptr_t)catalog));
 }
 
 const struct chupa_sample *sample_catalog_find(const struct sample_catalog *catalog,
@@ -94,8 +95,8 @@ int bitmap_catalog_read(const struct bitmap_catalog *catalog, uint32_t offset, u
 
 void sample_catalog_close(struct sample_catalog *catalog)
 {
-    free(catalog->entries);
-    *catalog = (struct sample_catalog){0};
+    free((void *)(uintptr_t)chupa_blood_media_sample_close(
+        (uint64_t)(uintptr_t)catalog));
 }
 
 const struct chupa_sample *sample_catalog_find(const struct sample_catalog *catalog,
