@@ -113,8 +113,10 @@ pub fn Json.literal(mut j: Json, word: [u8]) -> bool {
     true
 }
 
+const JSON_MAX_DEPTH: u32 = 64
+
 pub fn Json.skip(mut j: Json, depth: u32) -> bool {
-    if depth > 8 { return false }
+    if depth > JSON_MAX_DEPTH { return false }
     j.skip_space()
     if j.at >= j.end { return false }
     let c = j.data[j.at]

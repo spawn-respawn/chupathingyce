@@ -48,11 +48,6 @@ uint32_t chupa_host_ai_traversal_execute(uint64_t a, uint64_t b, uint32_t c, uin
 {(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;return 0;}
 void chupa_host_ai_traversal_release(uint64_t a, uint64_t b, uint32_t c, uint64_t d, uint32_t e)
 {(void)a;(void)b;(void)c;(void)d;(void)e;}
-uint64_t chupa_host_glb_alloc(uint64_t n){(void)n;return 0;}
-uint64_t chupa_host_glb_realloc(uint64_t p, uint64_t n){(void)p;(void)n;return 0;}
-void chupa_host_glb_free(uint64_t p){(void)p;}
-uint64_t chupa_host_glb_stb_decode(const unsigned char *b, size_t n, uint64_t l, uint64_t *m, size_t ml)
-{(void)b;(void)n;(void)l;(void)m;(void)ml;return 0;}
 bool chupa_host_core_sort_after(uint64_t cb, uint64_t ctx, uint64_t l, uint64_t r)
 {(void)cb;(void)ctx;(void)l;(void)r;return false;}
 bool chupa_host_memory_hash_inspect(uint64_t cb, uint64_t ctx, uint64_t i, uint64_t *s, size_t n)
@@ -73,6 +68,11 @@ bool chupa_host_state_stage(uint64_t cb, uint64_t ctx, uint64_t d, uint64_t b)
 {(void)cb;(void)ctx;(void)d;(void)b;return false;}
 void chupa_host_state_publish(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;}
 bool chupa_host_state_validate(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;return false;}
+uint64_t chupa_host_glb_alloc(uint64_t n){(void)n;return 0;}
+uint64_t chupa_host_glb_realloc(uint64_t p, uint64_t n){(void)p;(void)n;return 0;}
+void chupa_host_glb_free(uint64_t p){(void)p;}
+uint64_t chupa_host_glb_stb_decode(const unsigned char *b, size_t n, uint64_t l, uint64_t *m, size_t ml)
+{(void)b;(void)n;(void)l;(void)m;(void)ml;return 0;}
 bool chupa_host_glb_ktx2_decode(uint64_t t, uint32_t i, const unsigned char *b, size_t n, uint64_t *m, size_t ml)
 {(void)t;(void)i;(void)b;(void)n;(void)m;(void)ml;return false;}
 '''

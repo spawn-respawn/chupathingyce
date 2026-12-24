@@ -192,6 +192,10 @@ fn walker_step(data: [u8], config: SimWalkerConfig, player: SimWalker,
 // Pick one 28-byte spawn record: xyz, facing yaw, team, BSP and modes.
 @export("chupa_blood_sim_spawn")
 pub fn ffi_sim_spawn(spawns: [u8], index: u32, config: SimWalkerConfig) -> SpawnResult {
+    sim_spawn(spawns, index, config)
+}
+
+pub fn sim_spawn(spawns: [u8], index: u32, config: SimWalkerConfig) -> SpawnResult {
     if spawns.len() % 28 != 0 || index.to_u64() >= spawns.len() / 28 {
         return SpawnResult { ok: false, center: SimPoint { x: 0.0, y: 0.0, z: 0.0 },
                              facing: 0.0 }
@@ -334,6 +338,11 @@ fn apply_guide(mut state: SimState, mut input: SimInput, config: SimConfig) {
 @export("chupa_blood_sim_tick")
 pub fn ffi_sim_tick(collision: [u8], config: SimConfig, initial: SimState,
                     input_value: SimInput) -> TickResult {
+    sim_tick(collision, config, initial, input_value)
+}
+
+pub fn sim_tick(collision: [u8], config: SimConfig, initial: SimState,
+                input_value: SimInput) -> TickResult {
     let state = initial
     let input = input_value
     let effects = empty_effects()
@@ -395,6 +404,12 @@ pub fn ffi_sim_tick(collision: [u8], config: SimConfig, initial: SimState,
 pub fn ffi_sim_encounter_step(collision: [u8], encounter: SimEncounter,
                               eye: SimPoint, yaw: f64, pitch: f64,
                               interact: bool, fire: bool) -> EncounterStepResult {
+    sim_encounter_step(collision, encounter, eye, yaw, pitch, interact, fire)
+}
+
+pub fn sim_encounter_step(collision: [u8], encounter: SimEncounter,
+                          eye: SimPoint, yaw: f64, pitch: f64,
+                          interact: bool, fire: bool) -> EncounterStepResult {
     let state = encounter
     let effects = empty_effects()
     let ok = encounter_step_value(collision, mut state, eye, yaw, pitch,
@@ -408,6 +423,11 @@ pub fn ffi_sim_encounter_step(collision: [u8], encounter: SimEncounter,
 @export("chupa_blood_sim_encounter_blocks")
 pub fn ffi_sim_encounter_blocks(encounter: SimEncounter, center: SimPoint,
                                 radius: f64, half_height: f64) -> bool {
+    sim_encounter_blocks(encounter, center, radius, half_height)
+}
+
+pub fn sim_encounter_blocks(encounter: SimEncounter, center: SimPoint,
+                            radius: f64, half_height: f64) -> bool {
     encounter_blocks_value(encounter, center, radius, half_height)
 }
 
@@ -415,6 +435,12 @@ pub fn ffi_sim_encounter_blocks(encounter: SimEncounter, center: SimPoint,
 pub fn ffi_sim_pose(active: bool, equipped: bool, health: f64,
                     delay: u32, interval: u32, yaw: f32, pitch: f32,
                     eye_x: f32, eye_y: f32, eye_z: f32) -> PoseSnapshot {
+    sim_pose(active, equipped, health, delay, interval, yaw, pitch, eye_x, eye_y, eye_z)
+}
+
+pub fn sim_pose(active: bool, equipped: bool, health: f64,
+                delay: u32, interval: u32, yaw: f32, pitch: f32,
+                eye_x: f32, eye_y: f32, eye_z: f32) -> PoseSnapshot {
     let empty = [0.0f32; 16]
     if !active {
         return PoseSnapshot { active: false, hidden: [false; 3], held_world: empty }

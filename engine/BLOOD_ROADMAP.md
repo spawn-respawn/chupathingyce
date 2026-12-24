@@ -104,6 +104,21 @@ Animation playback, scene submission, world/package loading and GLB loading are 
 
 Callback-driven policies now delegate to Blood: `assets/asset_cache.blood`, `assets/asset_source.blood`, `core/sort.blood`, `entities/datum_checkpoint.blood` and `state/registry.blood` own their state machines, with C host callbacks declared as `extern service` boundaries. The bounded AI units `ai/{aim,claims,fire_control,utility,intent,behavior,traversal}.blood` and `navigation/navigation.blood` are now Blood ports through `CHUPA_BLOOD_AI` and `CHUPA_BLOOD_NAVIGATION`; `tools/test_blood_ai_navigation.py` runs the C fixtures through their adapters. Inline header policies (`memory/hash_probe.h`, `audio/resample.h`, `physics/bsp2d_query.h`, `render/view_geometry.h`) are routed to Blood as well. Remaining portable C logic is smaller: surface navigation/jobs, behavior-intent bridge, Halo wrapper/cube-atlas helpers in `games/halo/assets/media/{modern_media,media_catalog}.c`, and encounter document field parsing in preview. Platform bridges (SDL host/controls/sound, Metal/Vulkan, GPU/audio backends) intentionally stay C/ObjC.
 
+## Native Blood executable checkpoint
+
+`games/halo/native` is now a workspace member with a native Blood entry point
+(`blood build games/halo/native -o build/chupa-native`). Its headless Blood
+Gulch smoke loads and verifies catalog assets in Blood, parses the GLB and
+encounter, validates scene submission, runs the spawn/collision/simulation
+smoke path and frees its scene, without `configure.py` or Ninja. Compatibility
+`@export` functions were separated from native Blood functions for simulation,
+render submission, GLB and physics validity. The executable exports only
+`_main` and the five temporary GLB host bridge symbols; no `chupa_blood_*`
+wrappers are exported. See [BLOOD_NATIVE.md](BLOOD_NATIVE.md) for the FFI
+boundary audit and remaining blockers (numeric GLB allocations, external image
+decode, and the retained C SDL/Metal/audio presentation bridge in the
+compatibility preview).
+
 ## Gameplay checkpoint: offline Blood Gulch
 
 Use solo Slayer on loopback with only converted `ui` and `bloodgulch` banks, no `maps/` directory. The existing C shell reached player tick 90 this way. Repeat with the Blood-enabled shell, then `chupa-native` with game-defined behavior. Verify the active loader, spawn, movement, collision, weapons, audio and respawn; compare simulation traces and captures against the C shell. Loading CHB1 alone does not establish Blood-native gameplay.
