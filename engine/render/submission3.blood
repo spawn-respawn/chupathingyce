@@ -570,7 +570,7 @@ fn zone_at(r: SubSubmission, eye: Vec3) -> (bool, u64, u64) needs { std.Unsafe }
         let child = read_f32(planes.data, base + (if eye.x*px + eye.y*py + eye.z*pz >= pd { 5 } else { 4 }))
         if child <= -2.0 && (-child - 2.0) < zones.count.to_f32() {
             let index = (-child - 2.0).to_u64()
-            return (true, zones.data + index * 8, index)
+            return (true, zones.data + index * 32, index)
         }
         if !(child >= 0.0 && child < planes.count.to_f32()) { return (false, 0, 0) }
         mut_node = child.to_u64()
@@ -926,6 +926,165 @@ pub fn frame_particle(mut frame: [SubFrame]) -> SubParticleResult needs { std.Un
         return SubParticleResult { ok: 1, index: index, v: values }
     }
     failed
+}
+
+// Raw-pointer adapters used by the native host bridge. They expose the same
+// policy as the slice-facing functions above without requiring C callers to
+// know Blood slice types.
+pub fn submission_validate_raw(scene_addr: u64, skin_addr: u64, has_skin: u64,
+                               counts_addr: u64, counts_len: u64) -> bool needs { std.Unsafe } {
+    if scene_addr == 0 || counts_addr == 0 || counts_len == 0 { return false }
+    let scene = std.ffi.Ptr.from_raw<SubScene>(scene_addr).read_at(0)
+    let empty_skin = SubSkin { vertices: 0, count: 0, joint_count: 0 }
+    let skin = if skin_addr != 0 {
+        std.ffi.Ptr.from_raw<SubSkin>(skin_addr).read_at(0)
+    } else { empty_skin }
+    let counts: [SubCounts; 1] = [SubCounts { instance_count: 0, primitive_count: 0, joints: 0 }]
+    if !submission_validate(scene, skin, has_skin != 0, mut counts) { return false }
+    std.ffi.MutPtr.from_raw<SubCounts>(counts_addr).write_at(0, counts[0])
+    true
+}
+
+pub fn submission_populate_raw(scene_addr: u64, skin_addr: u64, has_skin: u64,
+                               submission_addr: u64, submission_len: u64,
+                               instances_addr: u64, instances_len: u64,
+                               primitives_addr: u64, primitives_len: u64) -> bool needs { std.Unsafe } {
+    if scene_addr == 0 || submission_addr == 0 || submission_len == 0 { return false }
+    let scene = std.ffi.Ptr.from_raw<SubScene>(scene_addr).read_at(0)
+    let empty_skin = SubSkin { vertices: 0, count: 0, joint_count: 0 }
+    let skin = if skin_addr != 0 {
+        std.ffi.Ptr.from_raw<SubSkin>(skin_addr).read_at(0)
+    } else { empty_skin }
+    if instances_len < scene.instance_count ||
+        primitives_len < scene.primitive_count ||
+        (scene.instance_count != 0 && instances_addr == 0) ||
+        (scene.primitive_count != 0 && primitives_addr == 0) ||
+        !valid_skin(skin, has_skin != 0, scene.mesh.count) {
+        return false
+    }
+    let r = std.ffi.Ptr.from_raw<SubSubmission>(submission_addr).read_at(0)
+    let mut_r = r
+    let dst_instances = std.ffi.MutPtr.from_raw<SubInstance>(instances_addr)
+    let i: u64 = 0
+    while i < scene.instance_count {
+        dst_instances.write_at(i, read_instance(scene.instances, i))
+        i += 1
+    }
+    let dst_primitives = std.ffi.MutPtr.from_raw<SubPrimitive>(primitives_addr)
+    let p: u64 = 0
+    while p < scene.primitive_count {
+        dst_primitives.write_at(p, read_primitive(scene.primitives, p))
+        p += 1
+    }
+    let k: u64 = 0
+    while k < 10 {
+        let source = scene.streams[k]
+        let destination = mut_r.streams[k].data
+        if source.count != 0 && destination == 0 { return false }
+        let floats = source.count * STREAM_WIDTH[k]
+        let f: u64 = 0
+        while f < floats {
+            write_f32(destination, f, read_f32(source.data, f))
+            f += 1
+        }
+        mut_r.streams[k].data = destination
+        mut_r.streams[k].count = source.count
+        k += 1
+    }
+    mut_r.instances = r.instances
+    mut_r.primitives = r.primitives
+    mut_r.instance_count = scene.instance_count
+    mut_r.joints = if has_skin != 0 { skin.joint_count } else { 0 }
+    mut_r.last_time = 0.0
+    mut_r.zone_set = false
+    let bounds = SubBounds { min: [0.0; 3], max: [0.0; 3] }
+    let first = true
+    let idx: u64 = 0
+    while idx < scene.instance_count {
+        let instance = read_instance(scene.instances, idx)
+        let primitive = read_primitive(scene.primitives, instance.primitive)
+        if primitive.material.surface.sky == 0.0 {
+            let box = world_bounds(primitive.bounds, instance.world)
+            let j: u64 = 0
+            while j < 3 {
+                if first || box.min[j] < bounds.min[j] { bounds.min[j] = box.min[j] }
+                if first || box.max[j] > bounds.max[j] { bounds.max[j] = box.max[j] }
+                j += 1
+            }
+        }
+        idx += 1
+    }
+    mut_r.bounds = bounds
+    mut_r.clear = [0.08, 0.12, 0.19]
+    let pi: u64 = 0
+    while pi < scene.primitive_count {
+        let primitive = read_primitive(scene.primitives, pi)
+        if primitive.material.surface.fog[5] > 0.0 {
+            mut_r.clear = [primitive.material.surface.fog[0],
+                primitive.material.surface.fog[1], primitive.material.surface.fog[2]]
+            break
+        }
+        pi += 1
+    }
+    std.ffi.MutPtr.from_raw<SubSubmission>(submission_addr).write_at(0, mut_r)
+    true
+}
+
+pub fn frame_begin_raw(scene_addr: u64, frame_addr: u64, frame_len: u64, camera_addr: u64,
+                       aspect: f32, elapsed: f32, poses_addr: u64,
+                       pose_count: u64) -> bool needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 || camera_addr == 0 { return false }
+    let camera = std.ffi.Ptr.from_raw<SubCamera>(camera_addr).read_at(0)
+    let old_frame = std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)
+    let frames: [SubFrame; 1] = [old_frame]
+    let ok = frame_begin(scene_addr, mut frames, camera, aspect, elapsed, poses_addr, pose_count)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    ok
+}
+
+pub fn frame_shadow_raw(frame_addr: u64, frame_len: u64,
+                        result_addr: u64, result_len: u64) -> bool needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 || result_addr == 0 || result_len == 0 {
+        return false
+    }
+    let frames: [SubFrame; 1] =
+        [std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)]
+    let results: [SubPacketResult; 1] =
+        [std.ffi.Ptr.from_raw<SubPacketResult>(result_addr).read_at(0)]
+    let ok = frame_shadow(mut frames, mut results)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    if ok {
+        std.ffi.MutPtr.from_raw<SubPacketResult>(result_addr).write_at(0, results[0])
+    }
+    ok
+}
+
+pub fn frame_color_raw(frame_addr: u64, frame_len: u64,
+                       result_addr: u64, result_len: u64) -> bool needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 || result_addr == 0 || result_len == 0 {
+        return false
+    }
+    let frames: [SubFrame; 1] =
+        [std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)]
+    let results: [SubPacketResult; 1] =
+        [std.ffi.Ptr.from_raw<SubPacketResult>(result_addr).read_at(0)]
+    let ok = frame_color(mut frames, mut results)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    if ok {
+        std.ffi.MutPtr.from_raw<SubPacketResult>(result_addr).write_at(0, results[0])
+    }
+    ok
+}
+
+pub fn frame_particle_raw(frame_addr: u64, frame_len: u64) -> SubParticleResult needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 {
+        return SubParticleResult { ok: 0, index: 0, v: [0.0; 12] }
+    }
+    let frames: [SubFrame; 1] =
+        [std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)]
+    let result = frame_particle(mut frames)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    result
 }
 
 test "submission layouts match the C contracts" {

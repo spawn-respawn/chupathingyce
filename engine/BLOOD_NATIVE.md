@@ -30,9 +30,13 @@ encounter JSON and validates the scene binding stream.
   owns them as `std.bytes.Bytes`, and checks asset sizes and SHA-256 digests.
 - The Blood GLB parser (`engine/platform/glb.blood`) builds the arena-backed
   scene; `engine/simulation/loop.blood` runs spawn, collision/walker ticks,
-  encounter pickup/shooting and held-weapon poses; `engine/render` validates
-  submission and supplies draw-pose layout; `engine/audio/ima_adpcm.blood`
-  decodes sound cues.
+  encounter pickup/shooting and held-weapon poses; `engine/render/submission3.blood`
+  owns submission validation/population, camera/frustum culling, lighting,
+  zone/volume selection and frame packet iteration; `engine/audio/ima_adpcm.blood`
+  decodes sound cues. The Metal host's submission adapter is a hidden C allocation
+  wrapper that marshals into one exported Blood bridge symbol,
+  `chupa_host_render_policy`; no C submission-policy implementation remains in the
+  native build.
 - `games/halo/native/platform_host.m` is only an OS/device bridge: SDL window
   and relative mouse, input polling, SDL audio device/streams and timing. It
   calls the existing Metal backend (`engine/platform/metal_renderer.m`) through
@@ -50,15 +54,18 @@ encounter JSON and validates the scene binding stream.
 
 ## Export and link audit
 
-`nm -gU build/chupa-native` reports only:
+`nm -gU build/chupa-native` reports:
 
 ```text
 __mh_execute_header
 _main
+_chupa_host_render_policy
 ```
 
-The ObjC renderer class interface is hidden as well, and no `chupa_blood_*`
-compatibility wrapper is exported. `otool -L build/chupa-native` links the
+`chupa_host_render_policy` is the single unavoidable host bridge from the Metal
+submission adapter into the Blood render policy. The ObjC renderer class
+interface is hidden as well, and no `chupa_blood_*` compatibility wrapper is
+exported. `otool -L build/chupa-native` links the
 system frameworks (Foundation, Metal, QuartzCore, CoreFoundation,
 libobjc/libSystem) plus the SDL3 dylib. There is no linked engine C archive or
 configure-generated object in the native executable.
@@ -96,5 +103,8 @@ Ninja/configure step, audits its exports, runs the real hidden graphical loop
 with and without readback capture, and checks the captured BMP dimensions.
 `tools/test_blood_bsp_glb.py` checks synthetic and cube KTX2 GLBs through both
 the C callback and the internal Blood decoder and compares their output bytes.
+`tools/tests/submission3_test.c` also exercises multi-record zone lookup, and
+both native/preview capture tests require scene color diversity rather than
+accepting a flat clear frame.
 The compatibility preview `build/chupa-preview --smoke` remains available for
 Metal/gameplay parity checks.

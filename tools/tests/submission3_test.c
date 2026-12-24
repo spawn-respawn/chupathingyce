@@ -105,5 +105,22 @@ int main(void)
 	assert(!chupa_frame3_color(&frame,&packet));
 	assert(frame.stats.draws == 0);
 	chupa_submission3_destroy(submission);
+
+	/* Multi-record zone lookup must scale by the 32-byte record stride. */
+	float zone_plane[6] = {1, 0, 0, 0, 0, -3};
+	float zone_data[16] = {
+		9,9,9, 0,0,0, 1,0,
+		.25f,.5f,.75f, 10, 100, 1, 0,0,
+	};
+	scene.streams[CHUPA_PLANES] = (struct chupa_stream_data3){zone_plane, 1};
+	scene.streams[CHUPA_ZONES] = (struct chupa_stream_data3){zone_data, 2};
+	submission = chupa_submission3_create(&scene, NULL);
+	assert(submission);
+	camera = (struct chupa_camera3){{1,0,0},0,0,1,0.1f,10};
+	assert(chupa_frame3_begin(&frame, submission, camera, 1, 0, NULL, 0));
+	assert(fabsf(frame.clear[0] - .25f) < 1e-6f);
+	assert(fabsf(frame.clear[1] - .5f) < 1e-6f);
+	assert(fabsf(frame.clear[2] - .75f) < 1e-6f);
+	chupa_submission3_destroy(submission);
 	return 0;
 }

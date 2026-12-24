@@ -102,6 +102,13 @@ class BloodGameLoopTest(unittest.TestCase):
         self.assertGreater(width, 0)
         self.assertGreater(abs(height), 0)
         self.assertEqual(width * 9, abs(height) * 16)
+        offset = struct.unpack_from('<I', data, 10)[0]
+        colors = set()
+        for y in range(0, abs(height), max(1, abs(height) // 32)):
+            row = offset + y * ((width * 3 + 3) & ~3)
+            for x in range(0, width, max(1, width // 32)):
+                colors.add(data[row + x * 3:row + x * 3 + 3])
+        self.assertGreater(len(colors), 24, 'preview capture is missing scene detail')
 
 
 if __name__ == '__main__':
