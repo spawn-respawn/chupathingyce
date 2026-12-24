@@ -1,0 +1,146 @@
+namespace chupa.ai
+
+extern service IntentHost {
+    fn execute(callback: u64, context: u64, intent_addr: u64, mut out: [IntentResult]) =
+        "chupa_host_ai_intent_execute";
+}
+
+@repr(C) @derive(Copy)
+pub struct IntentResult { outcome: u32, reason: u32 }
+
+fn byte_read(addr: u64, at: u64) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(addr).read_at(at)
+}
+fn byte_write(addr: u64, at: u64, value: u8) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u8>(addr).write_at(at, value)
+}
+fn read_u32(addr: u64, at: u64) -> u32 needs { std.Unsafe } {
+    byte_read(addr, at).to_u32() | (byte_read(addr, at + 1).to_u32() << 8) |
+        (byte_read(addr, at + 2).to_u32() << 16) |
+        (byte_read(addr, at + 3).to_u32() << 24)
+}
+fn write_u32(addr: u64, at: u64, value: u32) needs { std.Unsafe } {
+    byte_write(addr, at, (value & 255).to_u8())
+    byte_write(addr, at + 1, ((value >> 8) & 255).to_u8())
+    byte_write(addr, at + 2, ((value >> 16) & 255).to_u8())
+    byte_write(addr, at + 3, ((value >> 24) & 255).to_u8())
+}
+fn copy_bytes(source: u64, destination: u64, count: u64) needs { std.Unsafe } {
+    let i: u64 = 0
+    while i < count {
+        byte_write(destination, i, byte_read(source, i))
+        i += 1
+    }
+}
+fn zero_bytes(addr: u64, count: u64) needs { std.Unsafe } {
+    let i: u64 = 0
+    while i < count {
+        byte_write(addr, i, 0)
+        i += 1
+    }
+}
+
+fn batch_valid(addr: u64) -> bool needs { std.Unsafe } {
+    let capacity = read_u32(addr, 32)
+    let count = read_u32(addr, 36)
+    let consumed = read_u32(addr, 40)
+    capacity > 0 && capacity <= 32 && count <= capacity && consumed <= 1 &&
+        read_u32(addr, 24) != 0xffffffff
+}
+
+@export("chupa_blood_ai_intent_begin")
+pub fn ffi_intent_begin(batch_addr: u64, actor_addr: u64, tick_addr: u64,
+                        capacity: u32) -> u32 {
+    provide { std.Unsafe } {
+        if batch_addr == 0 { return 1 }
+        zero_bytes(batch_addr, 3632)
+        if actor_addr == 0 || tick_addr == 0 || capacity == 0 || capacity > 32 ||
+            read_u32(actor_addr, 0) == 0xffffffff {
+            return 1
+        }
+        copy_bytes(tick_addr, batch_addr, 16)
+        copy_bytes(tick_addr + 16, batch_addr + 16, 8)
+        copy_bytes(actor_addr, batch_addr + 24, 8)
+        write_u32(batch_addr, 32, capacity)
+        0
+    }
+}
+
+@export("chupa_blood_ai_intent_append")
+pub fn ffi_intent_append(batch_addr: u64, action_kind: u32, schema_version: u32,
+                         payload_addr: u64, payload_size: u32) -> u32 {
+    provide { std.Unsafe } {
+        if batch_addr == 0 || !batch_valid(batch_addr) || action_kind == 0 ||
+            schema_version == 0 || payload_size > 64 ||
+            (payload_size != 0 && payload_addr == 0) {
+            return 1
+        }
+        if read_u32(batch_addr, 40) != 0 { return 3 }
+        let count = read_u32(batch_addr, 36)
+        if count == read_u32(batch_addr, 32) { return 2 }
+        let intent = batch_addr + 48 + count.to_u64() * 112
+        zero_bytes(intent, 112)
+        copy_bytes(batch_addr, intent, 16)
+        copy_bytes(batch_addr + 24, intent + 16, 8)
+        write_u32(intent, 24, count)
+        write_u32(intent, 32, action_kind)
+        write_u32(intent, 36, schema_version)
+        write_u32(intent, 40, payload_size)
+        copy_bytes(payload_addr, intent + 44, payload_size.to_u64())
+        write_u32(batch_addr, 36, count + 1)
+        0
+    }
+}
+
+@export("chupa_blood_ai_intent_rollback")
+pub fn ffi_intent_rollback(batch_addr: u64, retained_count: u32) -> u32 {
+    provide { std.Unsafe } {
+        if batch_addr == 0 || !batch_valid(batch_addr) ||
+            retained_count > read_u32(batch_addr, 36) {
+            return 1
+        }
+        if read_u32(batch_addr, 40) != 0 { return 3 }
+        let count = read_u32(batch_addr, 36)
+        zero_bytes(batch_addr + 48 + retained_count.to_u64() * 112,
+                   (count - retained_count).to_u64() * 112)
+        write_u32(batch_addr, 36, retained_count)
+        0
+    }
+}
+
+@export("chupa_blood_ai_intent_execute")
+pub fn ffi_intent_execute(batch_addr: u64, tick_addr: u64, report_addr: u64,
+                          context: u64, callback: u64) -> u32 {
+    provide { IntentHost, std.Unsafe } {
+        if report_addr != 0 { zero_bytes(report_addr, 260) }
+        if batch_addr == 0 || !batch_valid(batch_addr) || tick_addr == 0 ||
+            report_addr == 0 || callback == 0 {
+            return 1
+        }
+        if read_u32(batch_addr, 40) != 0 { return 3 }
+        write_u32(batch_addr, 40, 1)
+        if read_u32(batch_addr, 0) != read_u32(tick_addr, 0) ||
+            read_u32(batch_addr, 8) != read_u32(tick_addr, 8) ||
+            read_u32(batch_addr, 16) != read_u32(tick_addr, 16) ||
+            read_u32(batch_addr, 20) != read_u32(tick_addr, 20) {
+            return 4
+        }
+        let count = read_u32(batch_addr, 36)
+        let mut_count: u32 = 0
+        while mut_count < count {
+            let intent = batch_addr + 48 + mut_count.to_u64() * 112
+            let result: [IntentResult; 1] = [IntentResult { outcome: 0, reason: 0 }]
+            IntentHost.execute(callback, context, intent, mut result)
+            write_u32(report_addr, 0, mut_count + 1)
+            let value = result[0]
+            if (value.outcome != 1 && value.outcome != 2) ||
+                (value.outcome == 1 && value.reason != 0) {
+                return 5
+            }
+            write_u32(report_addr, 4 + mut_count.to_u64() * 8, value.outcome)
+            write_u32(report_addr, 8 + mut_count.to_u64() * 8, value.reason)
+            mut_count += 1
+        }
+        0
+    }
+}

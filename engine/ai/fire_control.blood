@@ -1,0 +1,42 @@
+namespace chupa.ai
+
+@repr(C) @derive(Copy)
+pub struct FireControl {
+    next_press_tick: i64,
+    release_tick: i64,
+    pressed: bool,
+}
+
+@export("chupa_blood_ai_fire_control_step")
+pub fn ffi_fire_control_step(mut state: [FireControl], tick: i64, wants_fire: bool,
+                             tap: bool, period_ticks: i32, hold_ticks: i32) -> bool {
+    if state.len() == 0 { return false }
+    assert tick >= 0
+    assert period_ticks >= 2
+    assert hold_ticks >= 1
+    assert hold_ticks < 0x7fffffff
+    let current = state[0]
+    if tap && current.pressed {
+        if wants_fire && tick < current.release_tick { return true }
+        current.pressed = false
+        state[0] = current
+        return false
+    }
+    if !wants_fire {
+        current.pressed = false
+        state[0] = current
+        return false
+    }
+    if tap && tick < current.next_press_tick {
+        state[0] = current
+        return false
+    }
+    current.pressed = true
+    current.release_tick = tick + hold_ticks.to_i64()
+    current.next_press_tick = tick + period_ticks.to_i64()
+    if tap && current.next_press_tick <= current.release_tick {
+        current.next_press_tick = current.release_tick + 1
+    }
+    state[0] = current
+    true
+}

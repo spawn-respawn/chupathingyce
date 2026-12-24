@@ -1,3 +1,12 @@
+#ifdef CHUPA_BLOOD_AI
+#include "blood_abi.h"
+bool engine_ai_fire_control_step(struct engine_ai_fire_control *state,
+    int64_t tick, bool wants_fire, bool tap, int32_t period_ticks, int32_t hold_ticks)
+{
+    return state && chupa_blood_ai_fire_control_step(state, 1, tick, wants_fire,
+        tap, period_ticks, hold_ticks);
+}
+#else
 #include "fire_control.h"
 #include <assert.h>
 #include <limits.h>
@@ -34,3 +43,4 @@ bool engine_ai_fire_control_step(struct engine_ai_fire_control *state,
 		state->next_press_tick = state->release_tick + 1;
 	return true;
 }
+#endif

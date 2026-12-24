@@ -1,0 +1,42 @@
+Package {
+    name: "chupa_ai_blood"
+    version: "0.1.0"
+    entry: "chupa.ai"
+    ffi: Ffi { symbols: [
+        "chupa_blood_ai_aim_error_degrees",
+        "chupa_blood_ai_claims_reset",
+        "chupa_blood_ai_claims_acquire",
+        "chupa_blood_ai_claims_held_by_other",
+        "chupa_blood_ai_claims_release",
+        "chupa_blood_ai_claims_release_owner",
+        "chupa_blood_ai_fire_control_step",
+        "chupa_blood_ai_utility_curve_valid",
+        "chupa_blood_ai_utility_curve_evaluate",
+        "chupa_blood_ai_utility_weighted",
+        "chupa_blood_ai_utility_config_valid",
+        "chupa_blood_ai_utility_selector_init",
+        "chupa_blood_ai_utility_hysteresis",
+        "chupa_blood_ai_utility_select",
+        "chupa_host_ai_intent_execute",
+        "chupa_blood_ai_intent_begin",
+        "chupa_blood_ai_intent_append",
+        "chupa_blood_ai_intent_rollback",
+        "chupa_blood_ai_intent_execute",
+        "chupa_host_ai_behavior_tick",
+        "chupa_host_ai_behavior_cancel",
+        "chupa_host_ai_behavior_relevant",
+        "chupa_blood_ai_behavior_validate",
+        "chupa_blood_ai_behavior_begin",
+        "chupa_blood_ai_behavior_step",
+        "chupa_blood_ai_behavior_cancel",
+        "chupa_blood_ai_behavior_reevaluate",
+        "chupa_host_ai_traversal_availability",
+        "chupa_host_ai_traversal_reserve",
+        "chupa_host_ai_traversal_execute",
+        "chupa_host_ai_traversal_release",
+        "chupa_blood_ai_traversal_begin",
+        "chupa_blood_ai_traversal_target_node",
+        "chupa_blood_ai_traversal_step",
+        "chupa_blood_ai_traversal_cancel",
+    ] }
+}

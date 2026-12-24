@@ -1,3 +1,60 @@
+#ifdef CHUPA_BLOOD_AI
+#include "blood_abi.h"
+#include <stdbool.h>
+#include <stdint.h>
+
+struct chupa_blood_ai_intent_result { uint32_t outcome, reason; };
+
+void chupa_host_ai_intent_execute(uint64_t callback, uint64_t context, uint64_t intent,
+                                  struct chupa_blood_ai_intent_result *out, size_t out_len)
+{
+    if (out_len == 0) return;
+    out[0].outcome = ENGINE_AI_INTENT_REJECTED;
+    out[0].reason = 0;
+    if (!callback) return;
+    engine_ai_intent_execute_fn execute = (engine_ai_intent_execute_fn)(uintptr_t)callback;
+    struct engine_ai_intent_result result =
+        execute((void *)(uintptr_t)context, (const struct engine_ai_intent *)(uintptr_t)intent);
+    out[0].outcome = (uint32_t)result.outcome;
+    out[0].reason = result.reason;
+}
+
+enum engine_ai_intent_status engine_ai_intent_begin(struct engine_ai_intent_batch *batch,
+    struct engine_ai_actor_id actor, const struct engine_ai_tick_context *tick, uint32_t capacity)
+{
+    struct engine_ai_actor_id actor_copy = actor;
+    struct engine_ai_tick_context tick_copy = tick ? *tick : (struct engine_ai_tick_context){0};
+    return (enum engine_ai_intent_status)chupa_blood_ai_intent_begin(
+        (uint64_t)(uintptr_t)batch, (uint64_t)(uintptr_t)&actor_copy,
+        tick ? (uint64_t)(uintptr_t)&tick_copy : 0, capacity);
+}
+
+enum engine_ai_intent_status engine_ai_intent_append(struct engine_ai_intent_batch *batch,
+    uint32_t action_kind, uint32_t schema_version, const void *payload, uint32_t payload_size)
+{
+    return (enum engine_ai_intent_status)chupa_blood_ai_intent_append(
+        (uint64_t)(uintptr_t)batch, action_kind, schema_version,
+        (uint64_t)(uintptr_t)payload, payload_size);
+}
+
+enum engine_ai_intent_status engine_ai_intent_rollback(struct engine_ai_intent_batch *batch,
+    uint32_t retained_count)
+{
+    return (enum engine_ai_intent_status)chupa_blood_ai_intent_rollback(
+        (uint64_t)(uintptr_t)batch, retained_count);
+}
+
+enum engine_ai_intent_status engine_ai_intent_execute(struct engine_ai_intent_batch *batch,
+    const struct engine_ai_tick_context *tick, struct engine_ai_intent_report *report,
+    void *context, engine_ai_intent_execute_fn execute)
+{
+    struct engine_ai_tick_context tick_copy = tick ? *tick : (struct engine_ai_tick_context){0};
+    return (enum engine_ai_intent_status)chupa_blood_ai_intent_execute(
+        (uint64_t)(uintptr_t)batch, tick ? (uint64_t)(uintptr_t)&tick_copy : 0,
+        (uint64_t)(uintptr_t)report, (uint64_t)(uintptr_t)context,
+        (uint64_t)(uintptr_t)execute);
+}
+#else
 /* Bounded per-actor output, consumed independently of game action success. */
 #include "intent.h"
 
@@ -111,3 +168,4 @@ enum engine_ai_intent_status engine_ai_intent_execute(struct engine_ai_intent_ba
     assert(report->count == batch->count);
     return ENGINE_AI_INTENT_OK;
 }
+#endif

@@ -1,3 +1,67 @@
+#ifdef CHUPA_BLOOD_AI
+#include "blood_abi.h"
+
+uint32_t chupa_host_ai_behavior_tick(uint64_t callback, uint64_t context, uint32_t node,
+                                     uint32_t leaf_id)
+{
+    if (!callback) return ENGINE_AI_BEHAVIOR_ERROR;
+    engine_ai_behavior_tick_leaf tick = (engine_ai_behavior_tick_leaf)(uintptr_t)callback;
+    return (uint32_t)tick((void *)(uintptr_t)context, node, leaf_id);
+}
+
+void chupa_host_ai_behavior_cancel(uint64_t callback, uint64_t context, uint32_t node,
+                                   uint32_t leaf_id)
+{
+    if (!callback) return;
+    engine_ai_behavior_cancel_leaf cancel = (engine_ai_behavior_cancel_leaf)(uintptr_t)callback;
+    cancel((void *)(uintptr_t)context, node, leaf_id);
+}
+
+bool chupa_host_ai_behavior_relevant(uint64_t callback, uint64_t context, uint32_t node)
+{
+    if (!callback) return false;
+    engine_ai_behavior_relevant relevant = (engine_ai_behavior_relevant)(uintptr_t)callback;
+    return relevant((void *)(uintptr_t)context, node);
+}
+
+engine_ai_behavior_status engine_ai_behavior_validate(
+    const engine_ai_behavior_definition *definition)
+{
+    return (engine_ai_behavior_status)chupa_blood_ai_behavior_validate(
+        (uint64_t)(uintptr_t)definition);
+}
+engine_ai_behavior_status engine_ai_behavior_begin(
+    engine_ai_behavior_state *state, const engine_ai_behavior_definition *definition)
+{
+    return (engine_ai_behavior_status)chupa_blood_ai_behavior_begin(
+        (uint64_t)(uintptr_t)state, (uint64_t)(uintptr_t)definition);
+}
+engine_ai_behavior_result engine_ai_behavior_step(
+    engine_ai_behavior_state *state, const engine_ai_behavior_definition *definition,
+    uint32_t work_budget, const engine_ai_behavior_callbacks *callbacks)
+{
+    return (engine_ai_behavior_result)chupa_blood_ai_behavior_step(
+        (uint64_t)(uintptr_t)state, (uint64_t)(uintptr_t)definition, work_budget,
+        (uint64_t)(uintptr_t)callbacks);
+}
+engine_ai_behavior_result engine_ai_behavior_cancel(
+    engine_ai_behavior_state *state, const engine_ai_behavior_definition *definition,
+    const engine_ai_behavior_callbacks *callbacks)
+{
+    return (engine_ai_behavior_result)chupa_blood_ai_behavior_cancel(
+        (uint64_t)(uintptr_t)state, (uint64_t)(uintptr_t)definition,
+        (uint64_t)(uintptr_t)callbacks);
+}
+engine_ai_behavior_result engine_ai_behavior_reevaluate(
+    engine_ai_behavior_state *state, const engine_ai_behavior_definition *definition,
+    uint32_t scan_budget, engine_ai_behavior_relevant relevant,
+    const engine_ai_behavior_callbacks *callbacks)
+{
+    return (engine_ai_behavior_result)chupa_blood_ai_behavior_reevaluate(
+        (uint64_t)(uintptr_t)state, (uint64_t)(uintptr_t)definition, scan_budget,
+        (uint64_t)(uintptr_t)relevant, (uint64_t)(uintptr_t)callbacks);
+}
+#else
 /* Validate before execution: one immutable tree, bounded depth and node count. */
 #include "behavior.h"
 
@@ -299,3 +363,4 @@ engine_ai_behavior_result engine_ai_behavior_reevaluate(
     }
     return ENGINE_AI_BEHAVIOR_RUNNING;
 }
+#endif
