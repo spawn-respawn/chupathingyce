@@ -12,11 +12,10 @@ Package {
     ]
     ffi: Ffi {
         symbols: [
-            "chupa_host_glb_alloc",
-            "chupa_host_glb_realloc",
-            "chupa_host_glb_free",
-            "chupa_host_glb_stb_decode",
+            "chupa_host_glb_stb_measure",
+            "chupa_host_glb_stb_decode_into",
             "chupa_host_glb_ktx2_decode",
+            "chupa_host_glb_ktx2_release",
         ]
         common: Link { c_sources: ["glb_host.c"] }
     }

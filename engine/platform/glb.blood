@@ -1,13 +1,13 @@
 namespace chupa.platform
 
 extern service GlbHost {
-    fn alloc(size: u64) -> u64 = "chupa_host_glb_alloc";
-    fn realloc(ptr: u64, size: u64) -> u64 = "chupa_host_glb_realloc";
-    fn free(ptr: u64) = "chupa_host_glb_free";
-    fn stb_decode(bytes: [u8], limit_pixels: u64, mut meta: [u64]) -> u64 =
-        "chupa_host_glb_stb_decode";
+    fn stb_measure(bytes: [u8], limit_pixels: u64, mut meta: [u64]) -> bool =
+        "chupa_host_glb_stb_measure";
+    fn stb_decode(bytes: [u8], width: u64, height: u64, dest: u64) -> bool =
+        "chupa_host_glb_stb_decode_into";
     fn ktx2_decode(token: u64, image: u32, bytes: [u8], mut meta: [u64]) -> bool =
         "chupa_host_glb_ktx2_decode";
+    fn ktx2_release(ptr: u64) = "chupa_host_glb_ktx2_release";
 }
 
 @repr(C) @derive(Copy)
@@ -201,6 +201,9 @@ pub struct Scratch {
     skin_joint_count: u64,
     time_first: u64,
     time_exp: u64,
+    scratch_arena: u64,
+    scene_arena: u64,
+    motion_arena: u64,
 }
 
 const GLB_ERROR_SOURCE: u32 = 1
@@ -219,6 +222,9 @@ const IMAGE_LIMIT: u64 = 256
 const DEPTH_LIMIT: u64 = 64
 const STREAM_WIDTH: [u64; 10] = [6, 8, 8, 12, 5, 452, 7, 10, 3, 3]
 const STREAM_LIMIT: [u64; 10] = [131072, 4096, 1024, 2048, 4096, 1024, 128, 4096, 256, 60]
+const ARENA_HEADER_MAGIC: u64 = 0x43484c5542474c42
+const ARENA_HEADER_BYTES: u64 = 16
+const ARENA_ALIGN: u64 = 16
 fn stream_matches(name: [u8], k: u64) -> bool {
     if k == 0 { bytes_match(name, b"CHUPA_planes_1") }
     else if k == 1 { bytes_match(name, b"CHUPA_zones_1") }
@@ -371,6 +377,85 @@ fn get_influence(ptr: u64, index: u64) -> GlbInfluence needs { std.Unsafe } {
 fn put_joint_at(ptr: u64, index: u64, value: GlbJoint) needs { std.Unsafe } {
     std.ffi.MutPtr.from_raw<GlbJoint>(ptr).write_at(index, value)
 }
+fn put_u64(ptr: u64, index: u64, value: u64) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u64>(ptr).write_at(index, value)
+}
+fn get_u64(ptr: u64, index: u64) -> u64 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u64>(ptr).read_at(index)
+}
+
+fn arena_new() -> u64 {
+    let arena = std.arena.SlabArena.new()
+    match std.hot.try_box_new<std.arena.SlabArena>(move arena) {
+        .Ok(raw) => raw,
+        .Err(gone) => { gone.free(); 0 },
+    }
+}
+
+fn arena_alloc(handle: u64, bytes: u64, align: u64) -> u64 {
+    if handle == 0 { return 0 }
+    let want = if bytes == 0 { 1 } else { bytes }
+    std.hot.with_box_mut<std.arena.SlabArena, u64>(handle,
+        { |mut arena| arena.alloc_bytes(want, align) })
+}
+
+fn arena_free(handle: u64) {
+    if handle == 0 { return }
+    let arena = std.hot.box_into_inner<std.arena.SlabArena>(handle)
+    arena.free()
+}
+
+fn scratch_alloc(scratch: Scratch, bytes: u64, align: u64) -> u64 {
+    arena_alloc(scratch.scratch_arena, bytes, align)
+}
+fn scene_alloc(scratch: Scratch, bytes: u64, align: u64) -> u64 {
+    arena_alloc(scratch.scene_arena, bytes, align)
+}
+fn motion_alloc(scratch: Scratch, bytes: u64, align: u64) -> u64 {
+    arena_alloc(scratch.motion_arena, bytes, align)
+}
+
+fn zero_bytes(ptr: u64, bytes: u64) needs { std.Unsafe } {
+    if ptr == 0 || bytes == 0 { return }
+    let words = bytes / 8
+    let wide = std.ffi.MutPtr.from_raw<u64>(ptr)
+    let i: u64 = 0
+    while i < words { wide.write_at(i, 0); i += 1 }
+    let rest = bytes - words * 8
+    if rest != 0 {
+        let narrow = std.ffi.MutPtr.from_raw<u8>(ptr + words * 8)
+        let j: u64 = 0
+        while j < rest { narrow.write_at(j, 0); j += 1 }
+    }
+}
+
+fn copy_bytes(dst: u64, src: u64, bytes: u64) needs { std.Unsafe } {
+    if bytes == 0 || dst == 0 || src == 0 { return }
+    let d = std.ffi.MutPtr.from_raw<u8>(dst)
+    let s = std.ffi.Ptr.from_raw<u8>(src)
+    let i: u64 = 0
+    while i < bytes { d.write_at(i, s.read_at(i)); i += 1 }
+}
+
+fn copy_words(dst: u64, src: u64, bytes: u64) -> bool needs { std.Unsafe } {
+    if bytes % 4 != 0 || dst == 0 || src == 0 { return false }
+    let count = bytes / 4
+    let d = std.ffi.MutPtr.from_raw<u32>(dst)
+    let s = std.ffi.Ptr.from_raw<u32>(src)
+    let i: u64 = 0
+    while i < count { d.write_at(i, s.read_at(i)); i += 1 }
+    true
+}
+
+fn put_arena_header(ptr: u64, handle: u64) needs { std.Unsafe } {
+    put_u64(ptr, 0, ARENA_HEADER_MAGIC)
+    put_u64(ptr, 1, handle)
+}
+
+fn arena_header_handle(ptr: u64) -> u64 needs { std.Unsafe } {
+    if ptr == 0 || get_u64(ptr, 0) != ARENA_HEADER_MAGIC { return 0 }
+    get_u64(ptr, 1)
+}
 
 fn json_field(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
               mut out: [chupa.serialization.JsonRange]) -> bool {
@@ -399,7 +484,7 @@ fn json_int_opt(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
 }
 
 fn load_ranges(source: [u8], range: chupa.serialization.JsonRange,
-               mut out: [RangeArray]) -> bool needs { GlbHost, std.Unsafe } {
+               mut out: [RangeArray], arena: u64) -> bool needs { std.Unsafe } {
     let j = chupa.serialization.Json.new(source, range.at, range.end)
     if !j.take(91) { return false }
     if j.take(93) { out[0] = RangeArray { ptr: 0, count: 0 }; return true }
@@ -413,8 +498,9 @@ fn load_ranges(source: [u8], range: chupa.serialization.JsonRange,
         if !j.skip(1) { error = true; break }
         if count == capacity {
             let next_capacity = if capacity == 0 { 8 } else { capacity * 2 }
-            let next = GlbHost.realloc(ptr, next_capacity * 16)
+            let next = arena_alloc(arena, next_capacity * 16, ARENA_ALIGN)
             if next == 0 { error = true; break }
+            if count != 0 && ptr != 0 { copy_bytes(next, ptr, count * 16) }
             ptr = next
             capacity = next_capacity
         }
@@ -424,7 +510,7 @@ fn load_ranges(source: [u8], range: chupa.serialization.JsonRange,
         if !j.take(44) { break }
     }
     if !error && !j.take(93) { error = true }
-    if error { if ptr != 0 { GlbHost.free(ptr) }; return false }
+    if error { return false }
     out[0] = RangeArray { ptr: ptr, count: count }
     true
 }
@@ -568,56 +654,33 @@ fn accessor_read_float(source: [u8], info: GlbAccessorInfo, index: u64, componen
     0.0
 }
 
-fn free_scratch(mut scratch: Scratch) needs { GlbHost } {
-    if scratch.buffer_views.ptr != 0 { GlbHost.free(scratch.buffer_views.ptr) }
-    if scratch.views != 0 { GlbHost.free(scratch.views) }
-    if scratch.accessors_ranges.ptr != 0 { GlbHost.free(scratch.accessors_ranges.ptr) }
-    if scratch.accessors != 0 { GlbHost.free(scratch.accessors) }
-    if scratch.images.ptr != 0 { GlbHost.free(scratch.images.ptr) }
-    if scratch.textures.ptr != 0 { GlbHost.free(scratch.textures.ptr) }
-    if scratch.materials.ptr != 0 { GlbHost.free(scratch.materials.ptr) }
-    if scratch.meshes.ptr != 0 { GlbHost.free(scratch.meshes.ptr) }
-    if scratch.nodes.ptr != 0 { GlbHost.free(scratch.nodes.ptr) }
-    if scratch.scenes.ptr != 0 { GlbHost.free(scratch.scenes.ptr) }
-    if scratch.skins.ptr != 0 { GlbHost.free(scratch.skins.ptr) }
-    if scratch.animations.ptr != 0 { GlbHost.free(scratch.animations.ptr) }
-    if scratch.parent != 0 { GlbHost.free(scratch.parent) }
-    if scratch.node_mesh != 0 { GlbHost.free(scratch.node_mesh) }
-    if scratch.node_skin != 0 { GlbHost.free(scratch.node_skin) }
-    if scratch.node_matrix != 0 { GlbHost.free(scratch.node_matrix) }
-    if scratch.roots != 0 { GlbHost.free(scratch.roots) }
-    if scratch.instance_node != 0 { GlbHost.free(scratch.instance_node) }
-    if scratch.instance_subprim != 0 { GlbHost.free(scratch.instance_subprim) }
-    if scratch.map != 0 { GlbHost.free(scratch.map) }
-    if scratch.remap != 0 { GlbHost.free(scratch.remap) }
-    if scratch.loaded != 0 { GlbHost.free(scratch.loaded) }
-    if scratch.mesh_first != 0 { GlbHost.free(scratch.mesh_first) }
-    if scratch.temp.ptr != 0 { GlbHost.free(scratch.temp.ptr) }
-    if scratch.temp2.ptr != 0 { GlbHost.free(scratch.temp2.ptr) }
+fn free_scratch(scratch: Scratch) {
+    arena_free(scratch.scratch_arena)
 }
 
-fn load_ranges_value(source: [u8], range: chupa.serialization.JsonRange) -> RangeArray needs { GlbHost, std.Unsafe } {
+fn load_ranges_value(source: [u8], range: chupa.serialization.JsonRange,
+                     arena: u64) -> RangeArray needs { std.Unsafe } {
     let holder: [RangeArray; 1] = [RangeArray { ptr: 0, count: 0 }]
-    if !load_ranges(source, range, mut holder) {
+    if !load_ranges(source, range, mut holder, arena) {
         return RangeArray { ptr: 0xffffffffffffffff, count: 0 }
     }
     holder[0]
 }
 
 fn prepare_views(source: [u8], root: chupa.serialization.JsonRange,
-                 mut scratch: Scratch) -> u32 needs { GlbHost, std.Unsafe } {
+                 mut scratch: Scratch) -> u32 needs { std.Unsafe } {
     let views_field: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     let has_views = json_field(source, root, b"bufferViews", mut views_field)
     if has_views {
-        let loaded = load_ranges_value(source, views_field[0])
+        let loaded = load_ranges_value(source, views_field[0], scratch.scratch_arena)
         if loaded.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
         scratch.buffer_views = loaded
     }
     let count = scratch.buffer_views.count
     if count > 0 {
         let bytes = count * std.mem.size_of<GlbViewInfo>()
-        let ptr = GlbHost.alloc(bytes)
+        let ptr = scratch_alloc(scratch, bytes, ARENA_ALIGN)
         if ptr == 0 { return GLB_ERROR_ALLOC }
         scratch.views = ptr
         let i: u64 = 0
@@ -680,18 +743,18 @@ fn prepare_views(source: [u8], root: chupa.serialization.JsonRange,
 }
 
 fn prepare_accessors(source: [u8], root: chupa.serialization.JsonRange,
-                     mut scratch: Scratch) -> u32 needs { GlbHost, std.Unsafe } {
+                     mut scratch: Scratch) -> u32 needs { std.Unsafe } {
     let field: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     if json_field(source, root, b"accessors", mut field) {
-        let loaded = load_ranges_value(source, field[0])
+        let loaded = load_ranges_value(source, field[0], scratch.scratch_arena)
         if loaded.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
         scratch.accessors_ranges = loaded
     }
     let count = scratch.accessors_ranges.count
     if count > 0 {
         let bytes = count * std.mem.size_of<GlbAccessorInfo>()
-        let ptr = GlbHost.alloc(bytes)
+        let ptr = scratch_alloc(scratch, bytes, ARENA_ALIGN)
         if ptr == 0 { return GLB_ERROR_ALLOC }
         scratch.accessors = ptr
         let i: u64 = 0
@@ -835,7 +898,7 @@ fn default_material() -> GlbMaterial {
 }
 
 fn parse_material(source: [u8], scratch: Scratch, material_index: i64,
-                  mut out: [GlbMaterial]) -> bool needs { GlbHost, std.Unsafe } {
+                  mut out: [GlbMaterial]) -> bool needs { std.Unsafe } {
     out[0] = default_material()
     if material_index < 0 { return true }
     if material_index.to_u64() >= scratch.materials_count { return false }
@@ -1171,11 +1234,11 @@ fn primitive_layout(source: [u8], scratch: Scratch, prim: chupa.serialization.Js
 }
 
 fn build_meshes(source: [u8], root: chupa.serialization.JsonRange,
-                mut out: [GlbScene], mut scratch: Scratch) -> u32 needs { GlbHost, std.Unsafe } {
+                mut out: [GlbScene], mut scratch: Scratch) -> u32 needs { std.Unsafe } {
     let meshes_field: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     if json_field(source, root, b"meshes", mut meshes_field) {
-        let loaded = load_ranges_value(source, meshes_field[0])
+        let loaded = load_ranges_value(source, meshes_field[0], scratch.scratch_arena)
         if loaded.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
         scratch.meshes = loaded
     }
@@ -1193,8 +1256,7 @@ fn build_meshes(source: [u8], root: chupa.serialization.JsonRange,
         if !json_field(source, mesh_range[0], b"primitives", mut prim_field) {
             return GLB_ERROR_MESH
         }
-        if scratch.temp.ptr != 0 { GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0 }
-        let loaded_prims = load_ranges_value(source, prim_field[0])
+        let loaded_prims = load_ranges_value(source, prim_field[0], scratch.scratch_arena)
         if loaded_prims.ptr == 0xffffffffffffffff { return GLB_ERROR_MESH }
         scratch.temp = loaded_prims
         let pi: u64 = 0
@@ -1221,10 +1283,10 @@ fn build_meshes(source: [u8], root: chupa.serialization.JsonRange,
         mi += 1
     }
     if mut_total_vertices == 0 { return GLB_ERROR_MESH }
-    let vertices_ptr = GlbHost.alloc(mut_total_vertices * std.mem.size_of<GlbVertex>())
-    let indices_ptr = GlbHost.alloc(mut_total_indices * 4)
-    let primitives_ptr = GlbHost.alloc(mut_total_primitives * std.mem.size_of<GlbPrimitive>())
-    let mesh_first_ptr = GlbHost.alloc(mesh_count * 8)
+    let vertices_ptr = scene_alloc(scratch, mut_total_vertices * std.mem.size_of<GlbVertex>(), ARENA_ALIGN)
+    let indices_ptr = scene_alloc(scratch, mut_total_indices * 4, ARENA_ALIGN)
+    let primitives_ptr = scene_alloc(scratch, mut_total_primitives * std.mem.size_of<GlbPrimitive>(), ARENA_ALIGN)
+    let mesh_first_ptr = scratch_alloc(scratch, mesh_count * 8, ARENA_ALIGN)
     if vertices_ptr == 0 || indices_ptr == 0 || primitives_ptr == 0 || mesh_first_ptr == 0 {
         return GLB_ERROR_ALLOC
     }
@@ -1249,8 +1311,7 @@ fn build_meshes(source: [u8], root: chupa.serialization.JsonRange,
         if !json_field(source, mesh_range[0], b"primitives", mut prim_field) {
             return GLB_ERROR_MESH
         }
-        if scratch.temp.ptr != 0 { GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0 }
-        let loaded_prims = load_ranges_value(source, prim_field[0])
+        let loaded_prims = load_ranges_value(source, prim_field[0], scratch.scratch_arena)
         if loaded_prims.ptr == 0xffffffffffffffff { return GLB_ERROR_MESH }
         scratch.temp = loaded_prims
         put_u64(mesh_first_ptr, mi, mut_pc)
@@ -1396,13 +1457,6 @@ fn build_meshes(source: [u8], root: chupa.serialization.JsonRange,
     0
 }
 
-fn put_u64(ptr: u64, index: u64, value: u64) needs { std.Unsafe } {
-    std.ffi.MutPtr.from_raw<u64>(ptr).write_at(index, value)
-}
-fn get_u64(ptr: u64, index: u64) -> u64 needs { std.Unsafe } {
-    std.ffi.Ptr.from_raw<u64>(ptr).read_at(index)
-}
-
 fn load_views_and_images(source: [u8], root: chupa.serialization.JsonRange,
                          decode_addr: u64, mut out: [GlbScene],
                          mut scratch: Scratch) -> u32 needs { GlbHost, std.Unsafe } {
@@ -1419,7 +1473,7 @@ fn load_views_and_images(source: [u8], root: chupa.serialization.JsonRange,
             }
             let count = view.length / (STREAM_WIDTH[k] * 4)
             if count > STREAM_LIMIT[k] { return GLB_ERROR_LAYOUT }
-            let ptr = GlbHost.alloc(view.length)
+            let ptr = scene_alloc(scratch, view.length, ARENA_ALIGN)
             if ptr == 0 { return GLB_ERROR_ALLOC }
             let floats = count * STREAM_WIDTH[k]
             let f: u64 = 0
@@ -1457,11 +1511,13 @@ fn load_views_and_images(source: [u8], root: chupa.serialization.JsonRange,
     }
     // Textures include the white fallback at slot zero.
     let texture_bytes = (scratch.images_count + 1) * std.mem.size_of<GlbTexture>()
-    let textures_ptr = GlbHost.alloc(texture_bytes)
-    if textures_ptr == 0 { return GLB_ERROR_ALLOC }
+    let texture_base = scene_alloc(scratch, ARENA_HEADER_BYTES + texture_bytes, ARENA_ALIGN)
+    if texture_base == 0 { return GLB_ERROR_ALLOC }
+    put_arena_header(texture_base, scratch.scene_arena)
+    let textures_ptr = texture_base + ARENA_HEADER_BYTES
     out[0].textures = textures_ptr
     out[0].texture_count = 0
-    let white = GlbHost.alloc(4)
+    let white = scene_alloc(scratch, 4, ARENA_ALIGN)
     if white == 0 { return GLB_ERROR_ALLOC }
     put_u8(white, 0, 255); put_u8(white, 1, 255); put_u8(white, 2, 255); put_u8(white, 3, 255)
     put_texture(textures_ptr, 0, GlbTexture { rgba: white, width: 1, height: 1, levels: 1 })
@@ -1491,25 +1547,56 @@ fn load_views_and_images(source: [u8], root: chupa.serialization.JsonRange,
         let start = scratch.glb_bin + v.offset
         let bytes = source[start..start + v.length]
         if bytes_match(mime[0..mime_len.to_u64()], b"image/ktx2") {
+            let before_remaining = mut_remaining
             let meta: [u64; 5] = [mut_remaining, 0, 0, 0, 0]
             if !GlbHost.ktx2_decode(decode_addr, i.to_u32(), bytes, mut meta) {
                 return GLB_ERROR_IMAGE
             }
+            if meta[0] > before_remaining {
+                if meta[1] != 0 { GlbHost.ktx2_release(meta[1]) }
+                return GLB_ERROR_IMAGE
+            }
+            let consumed = before_remaining - meta[0]
+            if meta[1] == 0 || consumed == 0 || meta[2] == 0 || meta[3] == 0 ||
+                meta[4] == 0 || meta[2] > 16384 || meta[3] > 16384 || meta[4] > 15 ||
+                meta[2] * meta[3] > consumed {
+                if meta[1] != 0 { GlbHost.ktx2_release(meta[1]) }
+                return GLB_ERROR_IMAGE
+            }
+            let pixel_bytes = consumed * 4
+            let pixels = scene_alloc(scratch, pixel_bytes, ARENA_ALIGN)
+            if pixels == 0 {
+                GlbHost.ktx2_release(meta[1])
+                return GLB_ERROR_ALLOC
+            }
+            if !copy_words(pixels, meta[1], pixel_bytes) {
+                GlbHost.ktx2_release(meta[1])
+                return GLB_ERROR_IMAGE
+            }
+            GlbHost.ktx2_release(meta[1])
             mut_remaining = meta[0]
             put_texture(textures_ptr, out[0].texture_count, GlbTexture {
-                rgba: meta[1], width: meta[2].to_u32(),
+                rgba: pixels, width: meta[2].to_u32(),
                 height: meta[3].to_u32(), levels: meta[4].to_u32(),
             })
             out[0].texture_count += 1
         } else if bytes_match(mime[0..mime_len.to_u64()], b"image/png") ||
                    bytes_match(mime[0..mime_len.to_u64()], b"image/jpeg") {
             let meta: [u64; 2] = [0, 0]
-            let pixels = GlbHost.stb_decode(bytes, mut_remaining, mut meta)
-            if pixels == 0 || meta[0] == 0 || meta[1] == 0 ||
-                meta[0] > mut_remaining / meta[1] {
+            if !GlbHost.stb_measure(bytes, mut_remaining, mut meta) {
                 return GLB_ERROR_IMAGE
             }
-            mut_remaining -= meta[0] * meta[1]
+            if meta[0] == 0 || meta[1] == 0 || meta[0] > mut_remaining / meta[1] {
+                return GLB_ERROR_IMAGE
+            }
+            let pixel_count = meta[0] * meta[1]
+            let pixel_bytes = pixel_count * 4
+            let pixels = scene_alloc(scratch, pixel_bytes, ARENA_ALIGN)
+            if pixels == 0 { return GLB_ERROR_ALLOC }
+            if !GlbHost.stb_decode(bytes, meta[0], meta[1], pixels) {
+                return GLB_ERROR_IMAGE
+            }
+            mut_remaining -= pixel_count
             put_texture(textures_ptr, out[0].texture_count, GlbTexture {
                 rgba: pixels, width: meta[0].to_u32(), height: meta[1].to_u32(), levels: 1,
             })
@@ -1523,7 +1610,7 @@ fn load_views_and_images(source: [u8], root: chupa.serialization.JsonRange,
 }
 
 fn build_instances(source: [u8], root: chupa.serialization.JsonRange,
-                   mut out: [GlbScene], mut scratch: Scratch) -> u32 needs { GlbHost, std.Unsafe } {
+                   mut out: [GlbScene], mut scratch: Scratch) -> u32 needs { std.Unsafe } {
     let scenes_count = scratch.scenes.count
     if scenes_count == 0 || scratch.nodes.count > DRAW_LIMIT || scratch.meshes.count > DRAW_LIMIT {
         return GLB_ERROR_LAYOUT
@@ -1544,13 +1631,12 @@ fn build_instances(source: [u8], root: chupa.serialization.JsonRange,
     if !json_field(source, scene_range[0], b"nodes", mut nodes_in_scene) {
         return GLB_ERROR_SCENE
     }
-    if scratch.temp.ptr != 0 { GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0 }
-    let loaded_nodes = load_ranges_value(source, nodes_in_scene[0])
+    let loaded_nodes = load_ranges_value(source, nodes_in_scene[0], scratch.scratch_arena)
     if loaded_nodes.ptr == 0xffffffffffffffff { return GLB_ERROR_SCENE }
     scratch.temp = loaded_nodes
     let nodes_count = scratch.nodes.count
-    let roots = GlbHost.alloc(nodes_count + 1)
-    let parent_ptr = GlbHost.alloc(nodes_count * 4)
+    let roots = scratch_alloc(scratch, nodes_count + 1, ARENA_ALIGN)
+    let parent_ptr = scratch_alloc(scratch, nodes_count * 4, ARENA_ALIGN)
     if roots == 0 || parent_ptr == 0 { return GLB_ERROR_ALLOC }
     scratch.roots = roots
     scratch.parent = parent_ptr
@@ -1579,10 +1665,7 @@ fn build_instances(source: [u8], root: chupa.serialization.JsonRange,
         let children: [chupa.serialization.JsonRange; 1] =
             [chupa.serialization.JsonRange { at: 0, end: 0 }]
         if json_field(source, node_range[0], b"children", mut children) {
-            if scratch.temp.ptr != 0 {
-                GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0
-            }
-            let loaded_children = load_ranges_value(source, children[0])
+            let loaded_children = load_ranges_value(source, children[0], scratch.scratch_arena)
             if loaded_children.ptr == 0xffffffffffffffff { return GLB_ERROR_SCENE }
             scratch.temp = loaded_children
             let c: u64 = 0
@@ -1675,10 +1758,15 @@ fn build_instances(source: [u8], root: chupa.serialization.JsonRange,
         if mut_instances + count > mut_capacity {
             let mut_next = mut_instances + count
             if mut_next <= DRAW_LIMIT / 2 { mut_next *= 2 } else { mut_next = DRAW_LIMIT }
-            let next_inst = GlbHost.realloc(mut_instance_ptr, mut_next * std.mem.size_of<GlbInstance>())
-            let next_node = GlbHost.realloc(mut_node_ptr, mut_next * 4)
-            let next_sub = GlbHost.realloc(mut_subprim_ptr, mut_next * 4)
+            let next_inst = scene_alloc(scratch, mut_next * std.mem.size_of<GlbInstance>(), ARENA_ALIGN)
+            let next_node = scratch_alloc(scratch, mut_next * 4, ARENA_ALIGN)
+            let next_sub = scratch_alloc(scratch, mut_next * 4, ARENA_ALIGN)
             if next_inst == 0 || next_node == 0 || next_sub == 0 { return GLB_ERROR_ALLOC }
+            if mut_instances != 0 && mut_instance_ptr != 0 {
+                copy_bytes(next_inst, mut_instance_ptr, mut_instances * std.mem.size_of<GlbInstance>())
+                copy_bytes(next_node, mut_node_ptr, mut_instances * 4)
+                copy_bytes(next_sub, mut_subprim_ptr, mut_instances * 4)
+            }
             mut_instance_ptr = next_inst
             mut_node_ptr = next_node
             mut_subprim_ptr = next_sub
@@ -1796,14 +1884,18 @@ fn valid_glb_clip(scratch: Scratch, tracks: u64, joint_count: u64, duration: f32
 
 fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                 mut motion: [GlbMotion], mut out: [GlbScene],
-                mut scratch: Scratch) -> u32 needs { GlbHost, std.Unsafe } {
+                mut scratch: Scratch) -> u32 needs { std.Unsafe } {
     if scratch.skins.count == 0 && scratch.animations.count == 0 { return 0 }
     if motion.len() == 0 || scratch.skins.count != 1 {
         return GLB_ERROR_MOTION_REQUIRED
     }
+    if scratch.motion_arena == 0 {
+        scratch.motion_arena = arena_new()
+        if scratch.motion_arena == 0 { return GLB_ERROR_ALLOC }
+    }
     if scratch.map == 0 {
-        scratch.map = GlbHost.alloc(60 * 4)
-        scratch.remap = GlbHost.alloc(60)
+        scratch.map = scratch_alloc(scratch, 60 * 4, ARENA_ALIGN)
+        scratch.remap = scratch_alloc(scratch, 60, ARENA_ALIGN)
         if scratch.map == 0 || scratch.remap == 0 { return GLB_ERROR_ALLOC }
     }
     scratch.map_count = 0
@@ -1816,7 +1908,7 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
     if !json_field(source, skin_range[0], b"joints", mut joints_field) {
         return GLB_ERROR_MOTION
     }
-    let skin_joints = load_ranges_value(source, joints_field[0])
+    let skin_joints = load_ranges_value(source, joints_field[0], scratch.scratch_arena)
     if skin_joints.ptr == 0xffffffffffffffff || skin_joints.count == 0 ||
         skin_joints.count > 60 {
         return GLB_ERROR_MOTION
@@ -1829,7 +1921,6 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
         let node_idx = chupa.serialization.value_integer(source, joint_range[0], 0,
             scratch.nodes_count.to_i64() - 1)
         if !node_idx.0 || !add_path(source, mut scratch, node_idx.1.to_u64()) {
-            GlbHost.free(skin_joints.ptr)
             return GLB_ERROR_MOTION
         }
         sj += 1
@@ -1843,24 +1934,21 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
         let channels_field: [chupa.serialization.JsonRange; 1] =
             [chupa.serialization.JsonRange { at: 0, end: 0 }]
         if !json_field(source, anim_range[0], b"channels", mut channels_field) {
-            GlbHost.free(skin_joints.ptr)
             return GLB_ERROR_MOTION
         }
-        let channels = load_ranges_value(source, channels_field[0])
+        let channels = load_ranges_value(source, channels_field[0], scratch.scratch_arena)
         if channels.ptr == 0xffffffffffffffff || channels.count == 0 ||
             channels.count > 180 {
-            GlbHost.free(skin_joints.ptr)
             return GLB_ERROR_MOTION
         }
         let ci: u64 = 0
         while ci < channels.count {
             let channel_range: [chupa.serialization.JsonRange; 1] =
                 [chupa.serialization.JsonRange { at: 0, end: 0 }]
-            if !range_at(channels, ci, mut channel_range) { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+            if !range_at(channels, ci, mut channel_range) { return GLB_ERROR_MOTION }
             let target: [chupa.serialization.JsonRange; 1] =
                 [chupa.serialization.JsonRange { at: 0, end: 0 }]
             if !json_field(source, channel_range[0], b"target", mut target) {
-                GlbHost.free(skin_joints.ptr)
                 return GLB_ERROR_MOTION
             }
             let mut_present: [u8; 1] = [0]
@@ -1868,18 +1956,15 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
             if !node_result.0 || node_result.1 < 0 ||
                 node_result.1.to_u64() >= scratch.nodes_count ||
                 !add_path(source, mut scratch, node_result.1.to_u64()) {
-                GlbHost.free(skin_joints.ptr)
                 return GLB_ERROR_MOTION
             }
             ci += 1
         }
-        GlbHost.free(channels.ptr)
         ai += 1
     }
     scratch.skin_joint_count = skin_joints.count
     let joint_count = scratch.map_count
     if joint_count == 0 || joint_count > 60 {
-        GlbHost.free(skin_joints.ptr)
         return GLB_ERROR_MOTION
     }
     // Build joints from the node map.
@@ -1889,7 +1974,6 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
         let node_range: [chupa.serialization.JsonRange; 1] =
             [chupa.serialization.JsonRange { at: 0, end: 0 }]
         if !range_at(scratch.nodes, node_index, mut node_range) {
-            GlbHost.free(skin_joints.ptr)
             return GLB_ERROR_MOTION
         }
         let translation: [f64; 3] = [0.0, 0.0, 0.0]
@@ -1898,18 +1982,18 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
         let field: [chupa.serialization.JsonRange; 1] =
             [chupa.serialization.JsonRange { at: 0, end: 0 }]
         if json_field(source, node_range[0], b"translation", mut field) {
-            if !read_floats(source, field[0], mut translation, 3) { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+            if !read_floats(source, field[0], mut translation, 3) { return GLB_ERROR_MOTION }
         }
         if json_field(source, node_range[0], b"rotation", mut field) {
-            if !read_floats(source, field[0], mut rotation, 4) { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+            if !read_floats(source, field[0], mut rotation, 4) { return GLB_ERROR_MOTION }
         }
         if json_field(source, node_range[0], b"scale", mut field) {
-            if !read_floats(source, field[0], mut scale, 3) { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+            if !read_floats(source, field[0], mut scale, 3) { return GLB_ERROR_MOTION }
         }
         let parent_node = get_i32(scratch.parent, node_index)
         let mut_parent: i32 = -1
         if parent_node >= 0 { mut_parent = map_find(scratch, parent_node.to_u64()).to_i32() }
-        if mut_parent < -1 || mut_parent >= j.to_i32() { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+        if mut_parent < -1 || mut_parent >= j.to_i32() { return GLB_ERROR_MOTION }
         let joint = GlbJoint {
             parent: mut_parent,
             rest: GlbLocalPose {
@@ -1921,7 +2005,7 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
             inverse_bind: Mat4 { m: [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0,
                                      0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0] },
         }
-        if !valid_glb_local(joint.rest) { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+        if !valid_glb_local(joint.rest) { return GLB_ERROR_MOTION }
         motion[0].joints[j] = joint
         j += 1
     }
@@ -1935,12 +2019,11 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
     }
     if present_skin[0] != 0 {
         if !inverse_result.0 || inverse_result.1 < 0 || inverse_result.1.to_u64() >= scratch.accessors_ranges.count {
-            GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION
+            return GLB_ERROR_MOTION
         }
         mut_inverse_info = accessor_at(scratch, inverse_result.1.to_u64())
         if mut_inverse_info.components != 16 || mut_inverse_info.component != 5126 ||
             mut_inverse_info.normalized || mut_inverse_info.count != skin_joints.count {
-            GlbHost.free(skin_joints.ptr)
             return GLB_ERROR_MOTION
         }
     }
@@ -1948,13 +2031,12 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
     while slot < skin_joints.count {
         let joint_range: [chupa.serialization.JsonRange; 1] =
             [chupa.serialization.JsonRange { at: 0, end: 0 }]
-        if !range_at(skin_joints, slot, mut joint_range) { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+        if !range_at(skin_joints, slot, mut joint_range) { return GLB_ERROR_MOTION }
         let node_idx = chupa.serialization.value_integer(source, joint_range[0], 0,
             scratch.nodes_count.to_i64() - 1)
-        if !node_idx.0 { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+        if !node_idx.0 { return GLB_ERROR_MOTION }
         let joint_index = map_find(scratch, node_idx.1.to_u64())
         if joint_index < 0 || assigned[joint_index.to_u64()] != 0 {
-            GlbHost.free(skin_joints.ptr)
             return GLB_ERROR_MOTION
         }
         assigned[joint_index.to_u64()] = 1
@@ -1967,7 +2049,7 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                 k += 1
             }
             let mat = Mat4 { m: values }
-            if !finite_matrix(values) { GlbHost.free(skin_joints.ptr); return GLB_ERROR_MOTION }
+            if !finite_matrix(values) { return GLB_ERROR_MOTION }
             // write inverse bind into motion joint
             let joint = motion[0].joints[joint_index.to_u64()]
             let mut_joint = joint
@@ -1976,12 +2058,11 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
         }
         slot += 1
     }
-    GlbHost.free(skin_joints.ptr)
     // Build animation clips.
     let animation_count = scratch.animations.count
     if animation_count > 256 { return GLB_ERROR_MOTION }
     if animation_count > 0 {
-        let clips_ptr = GlbHost.alloc(animation_count * 16)
+        let clips_ptr = motion_alloc(scratch, animation_count * 16, ARENA_ALIGN)
         if clips_ptr == 0 { return GLB_ERROR_ALLOC }
         motion[0].clips = clips_ptr
         motion[0].clip_count = 0
@@ -2000,18 +2081,18 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                 !json_field(source, anim_range[0], b"samplers", mut samplers_field) {
                 return GLB_ERROR_MOTION
             }
-            if scratch.temp.ptr != 0 { GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0 }
-            if scratch.temp2.ptr != 0 { GlbHost.free(scratch.temp2.ptr); scratch.temp2.ptr = 0; scratch.temp2.count = 0 }
-            let channels = load_ranges_value(source, channels_field[0])
-            let samplers = load_ranges_value(source, samplers_field[0])
+            let channels = load_ranges_value(source, channels_field[0], scratch.scratch_arena)
+            let samplers = load_ranges_value(source, samplers_field[0], scratch.scratch_arena)
             if channels.ptr == 0xffffffffffffffff || samplers.ptr == 0xffffffffffffffff ||
                 channels.count == 0 || channels.count > 180 {
                 return GLB_ERROR_MOTION
             }
             scratch.temp = channels
             scratch.temp2 = samplers
-            let tracks_ptr = GlbHost.alloc(joint_count * std.mem.size_of<GlbTrack>())
+            let tracks_bytes = joint_count * std.mem.size_of<GlbTrack>()
+            let tracks_ptr = motion_alloc(scratch, tracks_bytes, ARENA_ALIGN)
             if tracks_ptr == 0 { return GLB_ERROR_ALLOC }
+            zero_bytes(tracks_ptr, tracks_bytes)
             let mut_clip = GlbClip { tracks: tracks_ptr, count: joint_count.to_u16(), duration: 0.0 }
             let ci: u64 = 0
             while ci < channels.count {
@@ -2086,7 +2167,7 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                 if mut_track.curves[mut_channel.to_u64()].keys != 0 {
                     return GLB_ERROR_MOTION
                 }
-                let keys_ptr = GlbHost.alloc(input_info.count * std.mem.size_of<GlbCurveKey>())
+                let keys_ptr = motion_alloc(scratch, input_info.count * std.mem.size_of<GlbCurveKey>(), ARENA_ALIGN)
                 if keys_ptr == 0 { return GLB_ERROR_ALLOC }
                 let k: u64 = 0
                 while k < input_info.count {
@@ -2119,10 +2200,14 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
         }
     }
     // Weights and bindings.
-    let weights_ptr = GlbHost.alloc(out[0].mesh.count * std.mem.size_of<GlbInfluence>())
-    let bindings_ptr = GlbHost.alloc(out[0].instance_count * std.mem.size_of<GlbBinding>())
-    let loaded_ptr = GlbHost.alloc(out[0].primitive_count)
-    if weights_ptr == 0 || bindings_ptr == 0 || loaded_ptr == 0 { return GLB_ERROR_ALLOC }
+    let weights_base = motion_alloc(scratch,
+        ARENA_HEADER_BYTES + out[0].mesh.count * std.mem.size_of<GlbInfluence>(), ARENA_ALIGN)
+    let bindings_ptr = motion_alloc(scratch, out[0].instance_count * std.mem.size_of<GlbBinding>(), ARENA_ALIGN)
+    let loaded_ptr = scratch_alloc(scratch, out[0].primitive_count, ARENA_ALIGN)
+    if weights_base == 0 || bindings_ptr == 0 || loaded_ptr == 0 { return GLB_ERROR_ALLOC }
+    put_arena_header(weights_base, scratch.motion_arena)
+    let weights_ptr = weights_base + ARENA_HEADER_BYTES
+    zero_bytes(loaded_ptr, out[0].primitive_count)
     motion[0].weights = weights_ptr
     motion[0].bindings = bindings_ptr
     motion[0].binding_count = out[0].instance_count
@@ -2191,21 +2276,18 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                 if !json_field(source, mesh_range[0], b"primitives", mut prim_field) {
                     return GLB_ERROR_MOTION
                 }
-                if scratch.temp.ptr != 0 {
-                    GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0
-                }
-                let mesh_prims = load_ranges_value(source, prim_field[0])
+                let mesh_prims = load_ranges_value(source, prim_field[0], scratch.scratch_arena)
                 if mesh_prims.ptr == 0xffffffffffffffff { return GLB_ERROR_MOTION }
                 let subprim = get_u32(scratch.instance_subprim, ii).to_u64()
                 let mesh_prim: [chupa.serialization.JsonRange; 1] =
                     [chupa.serialization.JsonRange { at: 0, end: 0 }]
                 if !range_at(mesh_prims, subprim, mut mesh_prim) {
-                    GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION
+                    return GLB_ERROR_MOTION
                 }
                 let attributes: [chupa.serialization.JsonRange; 1] =
                     [chupa.serialization.JsonRange { at: 0, end: 0 }]
                 if !json_field(source, mesh_prim[0], b"attributes", mut attributes) {
-                    GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION
+                    return GLB_ERROR_MOTION
                 }
                 let j0: [i64; 1] = [-1]; let w0: [i64; 1] = [-1]
                 let j1: [i64; 1] = [-1]; let w1: [i64; 1] = [-1]
@@ -2214,7 +2296,7 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                     !primitive_attr_accessor(source, scratch, attributes[0], b"JOINTS_1", mut j1) ||
                     !primitive_attr_accessor(source, scratch, attributes[0], b"WEIGHTS_1", mut w1) ||
                     j0[0] < 0 || w0[0] < 0 || j1[0] >= 0 || w1[0] >= 0 {
-                    GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION
+                    return GLB_ERROR_MOTION
                 }
                 let joints_info = accessor_at(scratch, j0[0].to_u64())
                 let weights_info = accessor_at(scratch, w0[0].to_u64())
@@ -2224,11 +2306,11 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                     joints_info.normalized || weights_info.components != 4 ||
                     joints_info.count != weights_info.count ||
                     !(weights_info.component == 5126 || (weights_unsigned && weights_info.normalized)) {
-                    GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION
+                    return GLB_ERROR_MOTION
                 }
                 let prim_info: [i64; 8] = [0; 8]
                 if !primitive_layout(source, scratch, mesh_prim[0], mut prim_info) {
-                    GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION
+                    return GLB_ERROR_MOTION
                 }
                 let range = instance.primitive
                 let primitive = std.ffi.Ptr.from_raw<GlbPrimitive>(out[0].primitives).read_at(range)
@@ -2239,7 +2321,7 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                         accessor_read_u32(source, index_info, pi, 0).to_u64()
                     } else { pi }
                     if element >= joints_info.count {
-                        GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION
+                        return GLB_ERROR_MOTION
                     }
                     let global = get_u32(out[0].indices, primitive.first + pi).to_u64()
                     let ids: [u32; 4] = [0; 4]
@@ -2250,12 +2332,12 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                         values[k] = accessor_read_float(source, weights_info, element, k)
                         if ids[k] >= skin_joints_out_count(scratch) ||
                             !(values[k] >= 0.0 && values[k] <= 1.0) {
-                            GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION
+                            return GLB_ERROR_MOTION
                         }
                         k += 1
                     }
                     let total = values[0] + values[1] + values[2] + values[3]
-                    if !(total > 0.0) { GlbHost.free(mesh_prims.ptr); return GLB_ERROR_MOTION }
+                    if !(total > 0.0) { return GLB_ERROR_MOTION }
                     let mut_influence = GlbInfluence { joint: [0,0,0,0], weight: [0.0,0.0,0.0,0.0] }
                     k = 0
                     while k < 4 {
@@ -2267,7 +2349,6 @@ fn build_motion(source: [u8], root: chupa.serialization.JsonRange,
                     pi += 1
                 }
                 put_u8(loaded_ptr, range, 1)
-                GlbHost.free(mesh_prims.ptr)
             }
         }
         ii += 1
@@ -2298,14 +2379,16 @@ fn empty_scratch() -> Scratch {
         temp2: RangeArray { ptr: 0, count: 0 },
         skin_joint_count: 0,
         time_first: 0, time_exp: 0,
+        scratch_arena: 0, scene_arena: 0, motion_arena: 0,
     }
 }
 
-fn load_table(source: [u8], root: chupa.serialization.JsonRange, key: [u8]) -> RangeArray needs { GlbHost, std.Unsafe } {
+fn load_table(source: [u8], root: chupa.serialization.JsonRange, key: [u8],
+              arena: u64) -> RangeArray needs { std.Unsafe } {
     let field: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     if !json_field(source, root, key, mut field) { return RangeArray { ptr: 0, count: 0 } }
-    load_ranges_value(source, field[0])
+    load_ranges_value(source, field[0], arena)
 }
 
 fn parse_scene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
@@ -2317,8 +2400,7 @@ fn parse_scene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
     let buffers: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     if !json_field(source, root, b"buffers", mut buffers) { return GLB_ERROR_LAYOUT }
-    if scratch.temp.ptr != 0 { GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0 }
-    let loaded_buffers = load_ranges_value(source, buffers[0])
+    let loaded_buffers = load_ranges_value(source, buffers[0], scratch.scratch_arena)
     if loaded_buffers.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.temp = loaded_buffers
     if scratch.temp.count != 1 { return GLB_ERROR_LAYOUT }
@@ -2331,7 +2413,6 @@ fn parse_scene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
     if !length_result.0 || length_result.1 <= 0 { return GLB_ERROR_LAYOUT }
     scratch.buffer_length = length_result.1.to_u64()
     if scratch.buffer_length > scratch.glb_bin_len { return GLB_ERROR_LAYOUT }
-    if scratch.temp.ptr != 0 { GlbHost.free(scratch.temp.ptr); scratch.temp.ptr = 0; scratch.temp.count = 0 }
     let required: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     if json_field(source, root, b"extensionsRequired", mut required) {
@@ -2351,34 +2432,34 @@ fn parse_scene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
     if code != 0 { return code }
     code = prepare_accessors(source, root, mut scratch)
     if code != 0 { return code }
-    let table_images = load_table(source, root, b"images")
+    let table_images = load_table(source, root, b"images", scratch.scratch_arena)
     if table_images.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.images = table_images
     if scratch.images.count > IMAGE_LIMIT { return GLB_ERROR_LAYOUT }
     scratch.images_count = scratch.images.count
-    let table_textures = load_table(source, root, b"textures")
+    let table_textures = load_table(source, root, b"textures", scratch.scratch_arena)
     if table_textures.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.textures = table_textures
     scratch.textures_count = scratch.textures.count
-    let table_materials = load_table(source, root, b"materials")
+    let table_materials = load_table(source, root, b"materials", scratch.scratch_arena)
     if table_materials.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.materials = table_materials
     scratch.materials_count = scratch.materials.count
-    let table_scenes = load_table(source, root, b"scenes")
+    let table_scenes = load_table(source, root, b"scenes", scratch.scratch_arena)
     if table_scenes.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.scenes = table_scenes
     if scratch.scenes.count == 0 { return GLB_ERROR_LAYOUT }
-    let table_nodes = load_table(source, root, b"nodes")
+    let table_nodes = load_table(source, root, b"nodes", scratch.scratch_arena)
     if table_nodes.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.nodes = table_nodes
     scratch.nodes_count = scratch.nodes.count
-    let table_skins = load_table(source, root, b"skins")
+    let table_skins = load_table(source, root, b"skins", scratch.scratch_arena)
     if table_skins.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.skins = table_skins
-    let table_animations = load_table(source, root, b"animations")
+    let table_animations = load_table(source, root, b"animations", scratch.scratch_arena)
     if table_animations.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.animations = table_animations
-    let table_meshes = load_table(source, root, b"meshes")
+    let table_meshes = load_table(source, root, b"meshes", scratch.scratch_arena)
     if table_meshes.ptr == 0xffffffffffffffff { return GLB_ERROR_LAYOUT }
     scratch.meshes = table_meshes
     code = load_views_and_images(source, root, decode_addr, mut out, mut scratch)
@@ -2400,7 +2481,10 @@ pub fn ffi_glb_memory_images(source: [u8], mut out: [GlbScene], mut motion: [Glb
 
 pub fn glb_memory_images(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion],
                              decode_addr: u64) -> u32 needs { GlbHost, std.Unsafe } {
-    if out.len() == 0 || source.len() < 12 || source.len() > FILE_LIMIT {
+    if out.len() == 0 { return GLB_ERROR_SOURCE }
+    out[0] = empty_scene()
+    if motion.len() != 0 { motion[0] = empty_motion() }
+    if source.len() < 12 || source.len() > FILE_LIMIT {
         return GLB_ERROR_SOURCE
     }
     if read_u32_bytes(source, 0) != 0x46546c67 || read_u32_bytes(source, 4) != 2 ||
@@ -2440,18 +2524,25 @@ pub fn glb_memory_images(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
     scratch.glb_bin_len = bin_len
     scratch.time_first = json_at
     scratch.time_exp = json_at + json_len
-    let mut_out = out
-    let mut_motion = motion
-    let code = parse_scene(source, mut mut_out, mut mut_motion, mut scratch, decode_addr)
-    let mut_scratch = scratch
-    free_scratch(mut mut_scratch)
-    // The scene parser above uses the root range derived from time_first/time_exp
-    // through json_at and json_len; it also needs the JSON length. Set it in the
-    // root range inside parse_scene by using time_exp - time_first.
-    if code != 0 { return code }
-    if mut_out[0].instance_count == 0 { return GLB_ERROR_SCENE }
-    if mut_motion.len() != 0 { let _ = mut_motion }
-    code
+    scratch.scratch_arena = arena_new()
+    if scratch.scratch_arena == 0 { return GLB_ERROR_ALLOC }
+    scratch.scene_arena = arena_new()
+    if scratch.scene_arena == 0 {
+        arena_free(scratch.scratch_arena)
+        return GLB_ERROR_ALLOC
+    }
+    let code = parse_scene(source, mut out, mut motion, mut scratch, decode_addr)
+    let failed = code != 0 || out[0].instance_count == 0
+    free_scratch(scratch)
+    if failed {
+        let result = if code != 0 { code } else { GLB_ERROR_SCENE }
+        arena_free(scratch.scene_arena)
+        arena_free(scratch.motion_arena)
+        out[0] = empty_scene()
+        if motion.len() != 0 { motion[0] = empty_motion() }
+        return result
+    }
+    0
 }
 
 pub fn empty_scene() -> GlbScene {
@@ -2464,53 +2555,50 @@ pub fn empty_scene() -> GlbScene {
     }
 }
 
-pub fn free_scene(scene: GlbScene) needs { GlbHost, std.Unsafe } {
-    let texture_count = scene.texture_count
-    let mut_i: u64 = 0
-    while mut_i < texture_count {
-        let texture = std.ffi.Ptr.from_raw<GlbTexture>(scene.textures +
-            mut_i * std.mem.size_of<GlbTexture>()).read_at(0)
-        if texture.rgba != 0 { GlbHost.free(texture.rgba) }
-        mut_i += 1
+pub fn empty_motion() -> GlbMotion {
+    let joint = GlbJoint {
+        parent: 0,
+        rest: GlbLocalPose {
+            translation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            rotation: GlbQuaternion { x: 0.0, y: 0.0, z: 0.0, w: 0.0 },
+            scale: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+        },
+        inverse_bind: Mat4 { m: [0.0; 16] },
     }
-    if scene.textures != 0 { GlbHost.free(scene.textures) }
-    if scene.mesh.vertices != 0 { GlbHost.free(scene.mesh.vertices) }
-    if scene.indices != 0 { GlbHost.free(scene.indices) }
-    if scene.primitives != 0 { GlbHost.free(scene.primitives) }
-    if scene.instances != 0 { GlbHost.free(scene.instances) }
-    let k: u64 = 0
-    while k < 10 {
-        if scene.streams[k].data != 0 { GlbHost.free(scene.streams[k].data) }
-        k += 1
+    GlbMotion {
+        joints: [joint; 60], joint_count: 0,
+        clips: 0, clip_count: 0, weights: 0, bindings: 0, binding_count: 0,
     }
 }
 
-pub fn free_motion(motion: GlbMotion) needs { GlbHost, std.Unsafe } {
-    if motion.clips != 0 {
-        let mut_i: u64 = 0
-        while mut_i < motion.clip_count {
-            let clip = std.ffi.Ptr.from_raw<GlbClip>(motion.clips +
-                mut_i * std.mem.size_of<GlbClip>()).read_at(0)
-            if clip.tracks != 0 {
-                let mut_j: u64 = 0
-                while mut_j < clip.count.to_u64() {
-                    let track = std.ffi.Ptr.from_raw<GlbTrack>(clip.tracks +
-                        mut_j * std.mem.size_of<GlbTrack>()).read_at(0)
-                    let mut_c: u64 = 0
-                    while mut_c < 3 {
-                        if track.curves[mut_c].keys != 0 {
-                            GlbHost.free(track.curves[mut_c].keys)
-                        }
-                        mut_c += 1
-                    }
-                    mut_j += 1
-                }
-                GlbHost.free(clip.tracks)
-            }
-            mut_i += 1
+pub fn free_scene(scene: GlbScene) needs { std.Unsafe } {
+    if scene.textures == 0 { return }
+    let handle = arena_header_handle(scene.textures - ARENA_HEADER_BYTES)
+    arena_free(handle)
+}
+
+pub fn free_motion(motion: GlbMotion) needs { std.Unsafe } {
+    if motion.weights == 0 { return }
+    let handle = arena_header_handle(motion.weights - ARENA_HEADER_BYTES)
+    arena_free(handle)
+}
+
+@export("chupa_blood_glb_free_scene")
+pub fn ffi_glb_free_scene(mut out: [GlbScene]) {
+    if out.len() != 0 {
+        provide { std.Unsafe } {
+            free_scene(out[0])
+            out[0] = empty_scene()
         }
-        GlbHost.free(motion.clips)
     }
-    if motion.weights != 0 { GlbHost.free(motion.weights) }
-    if motion.bindings != 0 { GlbHost.free(motion.bindings) }
+}
+
+@export("chupa_blood_glb_free_motion")
+pub fn ffi_glb_free_motion(mut motion: [GlbMotion]) {
+    if motion.len() != 0 {
+        provide { std.Unsafe } {
+            free_motion(motion[0])
+            motion[0] = empty_motion()
+        }
+    }
 }
