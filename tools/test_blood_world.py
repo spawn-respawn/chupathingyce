@@ -135,16 +135,23 @@ class BloodWorldTest(unittest.TestCase):
         json_len = struct.unpack_from('<I', geom, 12)[0]
         doc = json.loads(geom[20:20 + json_len])
         self.assertEqual(len(doc['meshes'][0]['primitives']), 184)
-        self.assertEqual(len(doc['images']), 60)
+        self.assertEqual(len(doc['images']), 95)
         self.assertIn('CHUPA_surface', doc['extensionsUsed'])
         self.assertTrue(any(m.get('extensions', {}).get('CHUPA_surface', {}).get('sky') == [1]
                             for m in doc['materials']))
         views = {v['name']: v for v in doc['bufferViews'] if v.get('name', '').startswith('CHUPA_')}
         self.assertEqual(set(views), {'CHUPA_planes_1', 'CHUPA_zones_1', 'CHUPA_suns_1',
-                                      'CHUPA_lights_1', 'CHUPA_bindings_1'})
+                                      'CHUPA_lights_1', 'CHUPA_bindings_1', 'CHUPA_programs_1'})
+        self.assertGreater(views['CHUPA_programs_1']['byteLength'], 0)
+        self.assertGreaterEqual(sum('normalTexture' in m for m in doc['materials']), 1)
+        self.assertGreaterEqual(sum('reflection' in m.get('extensions', {}).get('CHUPA_surface', {})
+                                    for m in doc['materials']), 1)
+        self.assertGreaterEqual(sum('fog' in m.get('extensions', {}).get('CHUPA_surface', {})
+                                    for m in doc['materials']), 1)
         self.assertEqual({n: views[n]['byteLength'] for n in sorted(views)},
                          {'CHUPA_bindings_1': 36, 'CHUPA_lights_1': 128,
-                          'CHUPA_planes_1': 289704, 'CHUPA_suns_1': 28, 'CHUPA_zones_1': 960})
+                          'CHUPA_planes_1': 289704, 'CHUPA_suns_1': 28, 'CHUPA_zones_1': 960,
+                          'CHUPA_programs_1': views['CHUPA_programs_1']['byteLength']})
         binary = geom[20 + json_len + 8:]
         digests = {n: hashlib.sha256(binary[v['byteOffset']:v['byteOffset'] + v['byteLength']]).hexdigest()
                    for n, v in views.items()}
@@ -162,7 +169,7 @@ class BloodWorldTest(unittest.TestCase):
         run = subprocess.run([str(self.loader), str(out / 'geometry.glb')],
                              capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertIn('primitives=184 vertices=17901 indices=50256 textures=61', run.stdout)
+        self.assertIn('primitives=184 vertices=17901 indices=50256 textures=96', run.stdout)
         load = subprocess.run([sys.executable, '-S', str(ROOT / 'tools/world_loader.py'),
                                str(out), 'world/bloodgulch.map'], capture_output=True, text=True)
         self.assertEqual(load.returncode, 0, load.stderr)

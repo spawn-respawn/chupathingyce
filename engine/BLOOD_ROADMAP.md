@@ -64,7 +64,7 @@ Placed light markers and streams, the compact encounter `objects.json`, encounte
 
 Dynamic/skinned netgame placements and the full offline object-schema catalog are now Blood-native. `world_live.blood` and `live_glb.blood` export sky, netgame equipment/power-ups and skinned vehicles with inverse-bind palettes, `CHUPA_bindings_1` and `CHUPA_rigs_1`; local Blood Gulch yields 460 instances / 113441 vertices / 239016 indices and a 34-joint skin accepted by the C motion loader. `object_catalog_full.blood` (driven by `object_schema.inc`) emits the offline eight-class object catalog with named fields, enums/flags, dependency links and `CBSP` hull digests; local Blood Gulch matches Python's 75 objects and 90 hulls exactly.
 
-Next checkpoint order: complete shader/surface effects, then the standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
+Advanced shader/surface effects are now Blood-native in `glb_shader.blood`/`glb_surface.blood` (all eight shader classes, detail and Chicago/sotr `CHUPA_programs_1` rows, derived baked/glow KTX2 images, bump/normal, reflection/cube/curve/highlight, motion, blend extensions and zone fog, with `CHUPA_display_space`). Local Blood Gulch exposes 95 images and a 206112-byte program stream through the existing loader. Next checkpoint: standalone Blood game loop. Keep the authored BC1 sidecar path beside RGBA8 fallback output.
 
 ## Gameplay checkpoint: offline Blood Gulch
 

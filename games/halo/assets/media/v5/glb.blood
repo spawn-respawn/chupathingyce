@@ -84,7 +84,7 @@ const T_BV_END: [u8; 1] = [125]
 // "],"buffers":[{"byteLength":"
 const T_AFTER_BV: [u8; 27] = [93, 44, 34, 98, 117, 102, 102, 101, 114, 115, 34, 58, 91, 123, 34, 98, 121, 116, 101, 76, 101, 110, 103, 116, 104, 34, 58]
 // "}],"extensionsUsed":["CHUPA_lightmap"]}"
-const T_DOC_END: [u8; 55] = [125, 93, 44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 85, 115, 101, 100, 34, 58, 91, 34, 67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 109, 97, 112, 34, 44, 34, 67, 72, 85, 80, 65, 95, 115, 117, 114, 102, 97, 99, 101, 34, 93, 125]
+const T_DOC_END: [u8; 210] = [125, 93, 44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 85, 115, 101, 100, 34, 58, 91, 34, 67, 72, 85, 80, 65, 95, 100, 105, 115, 112, 108, 97, 121, 95, 115, 112, 97, 99, 101, 34, 44, 34, 67, 72, 85, 80, 65, 95, 115, 117, 114, 102, 97, 99, 101, 34, 44, 34, 67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 109, 97, 112, 34, 44, 34, 67, 72, 85, 80, 65, 95, 97, 100, 100, 105, 116, 105, 118, 101, 34, 44, 34, 67, 72, 85, 80, 65, 95, 109, 117, 108, 116, 105, 112, 108, 121, 34, 44, 34, 67, 72, 85, 80, 65, 95, 109, 97, 120, 105, 109, 117, 109, 34, 44, 34, 67, 72, 85, 80, 65, 95, 97, 108, 112, 104, 97, 95, 97, 100, 100, 34, 44, 34, 75, 72, 82, 95, 109, 97, 116, 101, 114, 105, 97, 108, 115, 95, 115, 112, 101, 99, 117, 108, 97, 114, 34, 93, 44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 34, 58, 123, 34, 67, 72, 85, 80, 65, 95, 100, 105, 115, 112, 108, 97, 121, 95, 115, 112, 97, 99, 101, 34, 58, 123, 125, 125, 125]
 
 
 // ","extensions":{"CHUPA_surface":{"sky":["
@@ -110,6 +110,8 @@ const N_BINDINGS: [u8; 16] = [67, 72, 85, 80, 65, 95, 98, 105, 110, 100, 105, 11
 const N_PARTICLES: [u8; 17] = [67, 72, 85, 80, 65, 95, 112, 97, 114, 116, 105, 99, 108, 101, 115, 95, 49]
 // "CHUPA_rotation_1"
 const N_ROTATION: [u8; 16] = [67, 72, 85, 80, 65, 95, 114, 111, 116, 97, 116, 105, 111, 110, 95, 49]
+// "CHUPA_programs_1"
+const N_PROGRAMS: [u8; 16] = [67, 72, 85, 80, 65, 95, 112, 114, 111, 103, 114, 97, 109, 115, 95, 49]
 
 struct GlbGeometry {
     sections: u32,
@@ -119,6 +121,7 @@ struct GlbGeometry {
     prim_base: u64,
     vert_base: u64,
     index_base: u64,
+    bsp_prims: u32,
     live: bool,
     skin_start: u32,
     palette_count: u32,
@@ -127,14 +130,6 @@ struct GlbGeometry {
     bindings_at: u64,
     rigs_count: u32,
     rigs_at: u64,
-}
-
-struct GlbShader {
-    has_base: bool,
-    base_tag: u32,
-    scale_u: f32,
-    scale_v: f32,
-    alpha: u32,
 }
 
 struct GlbSizes {
@@ -290,10 +285,13 @@ fn glb_geometry_info(geometry: [u8]) -> GlbGeometry fails { CatalogError, chupa.
     let total_verts: u64 = 0
     let total_indices: u64 = 0
     let total_prims: u64 = 0
+    let total_bsp: u64 = 0
     let s: u32 = 0
     while s < sections {
         let d = 16 + s.to_u64() * 56
-        total_prims += word(geometry, d + 4)?.to_u64()
+        let section_prims = word(geometry, d + 4)?.to_u64()
+        total_prims += section_prims
+        if word(geometry, d)? != 0xffffffff { total_bsp += section_prims }
         total_verts += word(geometry, d + 8)?.to_u64()
         total_indices += word(geometry, d + 12)?.to_u64()
         s += 1
@@ -407,6 +405,7 @@ fn glb_geometry_info(geometry: [u8]) -> GlbGeometry fails { CatalogError, chupa.
     GlbGeometry { sections: sections, prims: total_prims.to_u32(),
         vertices: total_verts.to_u32(), indices: total_indices.to_u32(),
         prim_base: prim_base, vert_base: vert_base, index_base: index_base,
+        bsp_prims: total_bsp.to_u32(),
         live: version == 2, skin_start: skin_start,
         palette_count: mut_palette_count, palette_at: mut_palette_at,
         bindings_count: mut_bindings_count, bindings_at: mut_bindings_at,
@@ -416,69 +415,6 @@ fn glb_geometry_info(geometry: [u8]) -> GlbGeometry fails { CatalogError, chupa.
 fn glb_class(tags: [u8], at: u64, a: u8, b: u8, c: u8, d: u8) -> bool {
     at + 4 <= tags.len() && tags[at] == a && tags[at + 1] == b &&
         tags[at + 2] == c && tags[at + 3] == d
-}
-
-fn glb_shader(tags: [u8], slot: u32, tags_base: u32) -> GlbShader fails { CatalogError } {
-    let tag_count = word(tags, 12)?
-    if slot >= tag_count { fail CatalogError.Malformed { at: slot.to_u64() } }
-    let entry = 36 + slot.to_u64() * 32
-    let none = GlbShader { has_base: false, base_tag: 0xffffffff,
-        scale_u: 1.0, scale_v: 1.0, alpha: 2 }
-    let env = glb_class(tags, entry, 118, 110, 101, 115)
-    let model = glb_class(tags, entry, 111, 115, 111, 115)
-    let schi = glb_class(tags, entry, 105, 104, 99, 115)
-    let sotr = glb_class(tags, entry, 114, 116, 111, 115)
-    if !env && !model && !schi && !sotr { return none }
-    let root = bsp_resolve(tags, 0, tags.len(), tags_base, word(tags, entry + 20)?,
-        if env { 836 } else if model { 440 } else { 108 })?
-    let result = none
-    let ref: u64 = 0
-    let flags = word16(tags, root + 0x28)?
-    if env {
-        result.alpha = if (flags & 1) != 0 { 1 } else { 0 }
-        ref = root + 0x88
-    } else if model {
-        if (flags & 8) != 0 {
-            result.alpha = 2
-        } else if (flags & 4) == 0 {
-            result.alpha = 1
-        } else {
-            result.alpha = 0
-        }
-        let u = std.f32.from_bits(word(tags, root + 0x9C)?)
-        let v = std.f32.from_bits(word(tags, root + 0xA0)?)
-        if !u.is_finite() || !v.is_finite() { fail CatalogError.Malformed { at: root + 0x9C } }
-        result.scale_u = if u == 0.0 { 1.0 } else { u }
-        result.scale_v = if v == 0.0 { 1.0 } else { v }
-        ref = root + 0xA4
-    } else {
-        result.alpha = 2
-        let maps_count = word(tags, root + 84)?
-        if maps_count > 4 { fail CatalogError.Malformed { at: root + 84 } }
-        if maps_count == 0 { return result }
-        let stride: u64 = if schi { 220 } else { 100 }
-        let maps = bsp_resolve(tags, 0, tags.len(), tags_base,
-            word(tags, root + 88)?, maps_count.to_u64() * stride)?
-        ref = maps + if schi { 108 } else { 28 }
-        let u = std.f32.from_bits(word(tags, maps + if schi { 84 } else { 4 })?)
-        let v = std.f32.from_bits(word(tags, maps + if schi { 88 } else { 8 })?)
-        if !u.is_finite() || !v.is_finite() { fail CatalogError.Malformed { at: maps + 4 } }
-        result.scale_u = if u == 0.0 { 1.0 } else { u }
-        result.scale_v = if v == 0.0 { 1.0 } else { v }
-    }
-    let reference_slot = word(tags, ref + 12)? & 65535
-    if reference_slot != 65535 {
-        if !glb_class(tags, ref, 109, 116, 105, 98) || reference_slot >= tag_count {
-            fail CatalogError.Malformed { at: ref }
-        }
-        let bitmap_entry = 36 + reference_slot.to_u64() * 32
-        if !glb_class(tags, bitmap_entry, 109, 116, 105, 98) {
-            fail CatalogError.Malformed { at: bitmap_entry }
-        }
-        result.has_base = true
-        result.base_tag = reference_slot
-    }
-    result
 }
 
 fn glb_find_image(tag: u32, image: u32, keys_tag: [u32], keys_image: [u32], count: u32) -> u32 {
@@ -504,7 +440,7 @@ fn glb_add_image(tags: [u8], pixels: [u8], tag: u32, image: u32,
 
 fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     bindings: [u8], info: GlbGeometry, keys_tag: [u32], keys_image: [u32], lengths: [u64],
-    image_count: u32, mut out: [u8], write: bool) -> GlbSizes fails { CatalogError } {
+    image_count: u32, program_count: u32, mut out: [u8], write: bool) -> GlbSizes fails { CatalogError } {
     let tags_base = word(tags, 0)? - 36
     let pos = 0
     pos = glb_lit(mut out, pos, T_DOC_PREFIX, write)
@@ -531,82 +467,40 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         p += 1
     }
     pos = glb_lit(mut out, pos, T_AFTER_PRIMS, write)
-    let tex_cursor: u32 = 0
+    let program_cursor: u32 = 0
+    let mut_program_cursor = program_cursor
     p = 0
     while p < info.prims {
         let m = info.prim_base + p.to_u64() * 32
-        let shader = glb_shader(tags, word(geometry, m)?, tags_base)?
-        let light_tag = word(geometry, m + 4)?
-        let light_image = word(geometry, m + 8)?
-        let has_light = light_tag != 0xffffffff && light_image != 0xffffffff
+        let is_bsp = p.to_u64() < info.bsp_prims.to_u64()
+        let shader = glb_shader(tags, pixels, word(geometry, m)?, tags_base, is_bsp)?
+        let mut_program: u32 = 0
+        if shader.program_kind != 0 {
+            mut_program_cursor += 1
+            mut_program = mut_program_cursor
+        }
         if p != 0 { pos = glb_ch(mut out, pos, 44, write) }
-        pos = glb_lit(mut out, pos, T_MAT_PREFIX, write)
-        if shader.alpha == 1 {
-            pos = glb_lit(mut out, pos, T_MAT_MASK, write)
-        } else if shader.alpha == 2 {
-            pos = glb_lit(mut out, pos, T_MAT_BLEND, write)
-        }
-        pos = glb_lit(mut out, pos, T_MAT_PBR, write)
-        if shader.has_base {
-            pos = glb_lit(mut out, pos, T_MAT_BASE, write)
-            pos = glb_dec(mut out, pos, write, tex_cursor.to_u64())
-            pos = glb_lit(mut out, pos, T_MAT_BASE_CLOSE, write)
-            tex_cursor += 1
-        } else {
-            pos = glb_lit(mut out, pos, T_MAT_CLOSE, write)
-        }
-        if has_light {
-            pos = glb_lit(mut out, pos, T_MAT_LIGHT, write)
-            pos = glb_dec(mut out, pos, write, tex_cursor.to_u64())
-            pos = glb_lit(mut out, pos, T_MAT_LIGHT_END, write)
-            tex_cursor += 1
-        }
-        let sky_id = word(geometry, m + 28)?
-        if sky_id != 0 {
-            pos = glb_lit(mut out, pos, T_MAT_SKY_PRE, write)
-            pos = glb_dec(mut out, pos, write, sky_id.to_u64())
-            pos = glb_lit(mut out, pos, T_MAT_SKY_END, write)
-        }
-        pos = glb_lit(mut out, pos, T_MAT_END, write)
+        pos = glb_material_json(tags, pixels, geometry, environment, info, shader,
+            p, mut_program, keys_tag, keys_image, image_count, mut out, pos, write)?
         p += 1
     }
     pos = glb_lit(mut out, pos, T_AFTER_MATS, write)
-    tex_cursor = 0
-    p = 0
-    while p < info.prims {
-        let m = info.prim_base + p.to_u64() * 32
-        let shader = glb_shader(tags, word(geometry, m)?, tags_base)?
-        let light_tag = word(geometry, m + 4)?
-        let light_image = word(geometry, m + 8)?
-        let has_light = light_tag != 0xffffffff && light_image != 0xffffffff
-        if shader.has_base {
-            let img = glb_find_image(shader.base_tag, 0, keys_tag, keys_image, image_count)
-            if img == 0xffffffff { fail CatalogError.Malformed { at: m } }
-            if tex_cursor != 0 { pos = glb_ch(mut out, pos, 44, write) }
-            pos = glb_lit(mut out, pos, T_TEX, write)
-            pos = glb_dec(mut out, pos, write, img.to_u64())
-            pos = glb_lit(mut out, pos, T_TEX_END, write)
-            tex_cursor += 1
-        }
-        if has_light {
-            let img = glb_find_image(light_tag, light_image, keys_tag, keys_image, image_count)
-            if img == 0xffffffff { fail CatalogError.Malformed { at: m } }
-            if tex_cursor != 0 { pos = glb_ch(mut out, pos, 44, write) }
-            pos = glb_lit(mut out, pos, T_TEX, write)
-            pos = glb_dec(mut out, pos, write, img.to_u64())
-            pos = glb_lit(mut out, pos, T_TEX_END, write)
-            tex_cursor += 1
-        }
-        p += 1
+    let ti: u32 = 0
+    while ti < image_count {
+        if ti != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_TEX, write)
+        pos = glb_dec(mut out, pos, write, ti.to_u64())
+        pos = glb_lit(mut out, pos, T_TEX_END, write)
+        ti += 1
     }
     pos = glb_lit(mut out, pos, T_AFTER_TEX, write)
-    let i: u32 = 0
-    while i < image_count {
-        if i != 0 { pos = glb_ch(mut out, pos, 44, write) }
+    let imgi: u32 = 0
+    while imgi < image_count {
+        if imgi != 0 { pos = glb_ch(mut out, pos, 44, write) }
         pos = glb_lit(mut out, pos, T_IMG, write)
-        pos = glb_dec(mut out, pos, write, info.prims.to_u64() * 6 + i.to_u64())
+        pos = glb_dec(mut out, pos, write, info.prims.to_u64() * 6 + imgi.to_u64())
         pos = glb_lit(mut out, pos, T_IMG_END, write)
-        i += 1
+        imgi += 1
     }
     pos = glb_lit(mut out, pos, T_AFTER_IMG, write)
     // Accessors: six per primitive (five vertex streams plus indices).
@@ -696,7 +590,7 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         }
         p += 1
     }
-    i = 0
+    let i: u32 = 0
     while i < image_count {
         cursor = glb_align4(cursor)
         if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
@@ -783,20 +677,6 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         cursor += env.lights_len
         bv += 1
     }
-    if bindings.len() != 0 {
-        cursor = glb_align4(cursor)
-        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
-        pos = glb_lit(mut out, pos, T_BV, write)
-        pos = glb_dec(mut out, pos, write, cursor)
-        pos = glb_lit(mut out, pos, T_BV_LEN, write)
-        pos = glb_dec(mut out, pos, write, bindings.len())
-        pos = glb_lit(mut out, pos, T_BV_NAME, write)
-        pos = glb_lit(mut out, pos, N_BINDINGS, write)
-        pos = glb_ch(mut out, pos, 34, write)
-        pos = glb_lit(mut out, pos, T_BV_END, write)
-        cursor += bindings.len()
-        bv += 1
-    }
     if env.particles != 0 {
         cursor = glb_align4(cursor)
         if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
@@ -825,6 +705,34 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         cursor += env.rotations_len
         bv += 1
     }
+    if bindings.len() != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, bindings.len())
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_BINDINGS, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += bindings.len()
+        bv += 1
+    }
+    if program_count != 0 {
+        cursor = glb_align4(cursor)
+        if bv != 0 { pos = glb_ch(mut out, pos, 44, write) }
+        pos = glb_lit(mut out, pos, T_BV, write)
+        pos = glb_dec(mut out, pos, write, cursor)
+        pos = glb_lit(mut out, pos, T_BV_LEN, write)
+        pos = glb_dec(mut out, pos, write, program_count.to_u64() * 1808)
+        pos = glb_lit(mut out, pos, T_BV_NAME, write)
+        pos = glb_lit(mut out, pos, N_PROGRAMS, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_BV_END, write)
+        cursor += program_count.to_u64() * 1808
+        bv += 1
+    }
     let bin_bytes = glb_align4(cursor)
     pos = glb_lit(mut out, pos, T_AFTER_BV, write)
     pos = glb_dec(mut out, pos, write, bin_bytes)
@@ -834,13 +742,14 @@ fn glb_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
 
 fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     bindings: [u8], info: GlbGeometry, keys_tag: [u32], keys_image: [u32], lengths: [u64],
-    image_count: u32, mut out: [u8], bin_base: u64, bin_bytes: u64) -> bool fails { CatalogError } {
+    image_count: u32, program_count: u32, mut out: [u8], bin_base: u64, bin_bytes: u64)
+    -> bool fails { CatalogError } {
     let tags_base = word(tags, 0)? - 36
     let cursor = bin_base
     let p: u32 = 0
     while p < info.prims {
         let m = info.prim_base + p.to_u64() * 32
-        let shader = glb_shader(tags, word(geometry, m)?, tags_base)?
+        let shader = glb_shader(tags, pixels, word(geometry, m)?, tags_base, p.to_u64() < info.bsp_prims.to_u64())?
         let first_vertex = word(geometry, m + 20)?.to_u64()
         let vc = word(geometry, m + 24)?.to_u64()
         let first_index = word(geometry, m + 12)?.to_u64()
@@ -883,12 +792,31 @@ fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         cursor += ic * 4
         p += 1
     }
+    let image_offsets: [u64; 256] = [0; 256]
     let img: u32 = 0
     while img < image_count {
         cursor = glb_align4(cursor)
-        let plan = plan_texture(tags, pixels, keys_tag[img], keys_image[img])?
-        if cursor + lengths[img] > out.len() ||
-            !write_ktx2(plan, pixels, mut out[cursor..cursor + lengths[img]]) { return false }
+        image_offsets[img] = cursor
+        let key = keys_tag[img]
+        if (key & 0x80000000) != 0 {
+            let kind = key & 3
+            let slot = (key >> 2) & 0x1fffffff
+            let shader = glb_shader(tags, pixels, slot, tags_base, true)?
+            if kind == 1 {
+                if !glb_write_baked_image(tags, pixels, shader, keys_tag, keys_image,
+                    image_count, image_offsets, mut out, cursor, lengths[img])? { return false }
+            } else if kind == 2 {
+                if !glb_write_glow_image(tags, pixels, shader, mut out, cursor, lengths[img])? {
+                    return false
+                }
+            } else {
+                return false
+            }
+        } else {
+            let plan = plan_texture(tags, pixels, keys_tag[img], keys_image[img])?
+            if cursor + lengths[img] > out.len() ||
+                !write_ktx2(plan, pixels, mut out[cursor..cursor + lengths[img]]) { return false }
+        }
         cursor += lengths[img]
         img += 1
     }
@@ -951,6 +879,24 @@ fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         if !glb_copy(bindings, 0, mut out, cursor, bindings.len(), true) { return false }
         cursor += bindings.len()
     }
+    if program_count != 0 {
+        cursor = glb_align4(cursor)
+        let mut_program_cursor = cursor
+        let pi2: u32 = 0
+        while pi2 < info.prims {
+            let m = info.prim_base + pi2.to_u64() * 32
+            let shader = glb_shader(tags, pixels, word(geometry, m)?, tags_base,
+                pi2.to_u64() < info.bsp_prims.to_u64())?
+            if shader.program_kind != 0 {
+                if !glb_write_program(tags, pixels, shader, keys_tag, keys_image,
+                    image_count, mut out, mut_program_cursor)? { return false }
+                mut_program_cursor += 1808
+            }
+            pi2 += 1
+        }
+        if mut_program_cursor != cursor + program_count.to_u64() * 1808 { return false }
+        cursor += program_count.to_u64() * 1808
+    }
     if bin_base + bin_bytes > out.len() || glb_align4(cursor - bin_base) != bin_bytes { return false }
     let end = bin_base + bin_bytes
     let z = cursor
@@ -968,30 +914,11 @@ fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     let keys_tag: [u32; 256] = [0; 256]
     let keys_image: [u32; 256] = [0; 256]
     let lengths: [u64; 256] = [0; 256]
-    let image_count: u32 = 0
-    if tags.len() < 36 || !class_at(tags, 32, 115, 103, 97, 116) { return 0 }
-    let first = word(tags, 0) ?? return 0
-    let tag_count = word(tags, 12) ?? return 0
-    if first < 36 || tag_count > 65535 || tag_count.to_u64() > (tags.len() - 36) / 32 { return 0 }
-    let base = first - 36
-    let p: u32 = 0
-    let count = image_count
-    while p < info.prims {
-        let m = info.prim_base + p.to_u64() * 32
-        let shader = glb_shader(tags, word(geometry, m) ?? return 0, base) ?? return 0
-        if shader.has_base {
-            count = glb_add_image(tags, pixels, shader.base_tag, 0,
-                mut keys_tag, mut keys_image, mut lengths, count) ?? return 0
-        }
-        let lt = word(geometry, m + 4) ?? return 0
-        let li = word(geometry, m + 8) ?? return 0
-        if lt != 0xffffffff || li != 0xffffffff {
-            if lt == 0xffffffff || li == 0xffffffff { return 0 }
-            count = glb_add_image(tags, pixels, lt, li,
-                mut keys_tag, mut keys_image, mut lengths, count) ?? return 0
-        }
-        p += 1
-    }
+    let scan = try { glb_scan_prims(tags, pixels, geometry, info,
+        mut keys_tag, mut keys_image, mut lengths)? }
+        catch { CatalogError.Malformed { .. } => return 0 }
+    let mut_count = scan.images
+    let program_count = scan.programs
     let env = glb_env_info(environment) ?? return 0
     let epi: u32 = 0
     while epi < env.particles {
@@ -1000,13 +927,14 @@ fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         if !tag_f.is_finite() || tag_f < 0.0 || tag_f > 65535.0 { return 0 }
         let tag_i = tag_f.to_u64()
         if tag_f.to_f64() != tag_i.to_f64() { return 0 }
-        count = glb_add_image(tags, pixels, tag_i.to_u32(), 0,
-            mut keys_tag, mut keys_image, mut lengths, count) ?? return 0
+        mut_count = glb_add_image(tags, pixels, tag_i.to_u32(), 0,
+            mut keys_tag, mut keys_image, mut lengths, mut_count) ?? return 0
         epi += 1
     }
+    let count = mut_count
     let empty: [u8; 0] = []
     let sizes = glb_json(tags, pixels, geometry, environment, bindings, info, keys_tag, keys_image,
-        lengths, count, mut empty, false) ?? return 0
+        lengths, count, program_count, mut empty, false) ?? return 0
     let json_pad = glb_align4(sizes.json)
     let total = 20 + json_pad + 8 + sizes.bin
     if out.len() < total { return total }
@@ -1016,7 +944,7 @@ fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         !glb_u32(mut out, 12, true, json_pad.to_u32()) ||
         !glb_u32(mut out, 16, true, 0x4e4f534a) { return 0 }
     let written = glb_json(tags, pixels, geometry, environment, bindings, info, keys_tag, keys_image,
-        lengths, count, mut out[20..20 + sizes.json], true) ?? return 0
+        lengths, count, program_count, mut out[20..20 + sizes.json], true) ?? return 0
     if written.json != sizes.json || written.bin != sizes.bin { return 0 }
     let pad_at = 20 + sizes.json
     let pad_end = 20 + json_pad
@@ -1029,7 +957,7 @@ fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     if !glb_u32(mut out, bin_header, true, sizes.bin.to_u32()) ||
         !glb_u32(mut out, bin_header + 4, true, 0x004e4942) { return 0 }
     let ok = try { glb_write_binary(tags, pixels, geometry, environment, bindings, info, keys_tag,
-        keys_image, lengths, count, mut out, bin_header + 8, sizes.bin)? }
+        keys_image, lengths, count, program_count, mut out, bin_header + 8, sizes.bin)? }
         catch { CatalogError.Malformed { .. } => false }
     if !ok { return 0 }
     total
