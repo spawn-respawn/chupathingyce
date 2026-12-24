@@ -1,0 +1,562 @@
+namespace chupa.halo_banks
+
+// Extended Halo v5 shader interpretation for the Blood GLB writers. Halo tag
+// offsets live here; the GLB writer owns only JSON, KTX2 and binary layout.
+
+struct GlbShader {
+    known: bool,
+    kind: u8,
+    slot: u32,
+    root: u64,
+    has_base: bool,
+    base_tag: u32,
+    scale_u: f32,
+    scale_v: f32,
+    alpha_mode: u8,
+    blend_ext: u8,
+    pbr_glass: bool,
+    emissive_base: bool,
+    motion_active: bool,
+    motion_u: f32,
+    motion_v: f32,
+    motion_r: f32,
+    program_kind: u8,
+    detail_normal: bool,
+    detail_rescale: bool,
+    detail_function: u16,
+    micro_function: u16,
+    primary_tag: u32,
+    secondary_tag: u32,
+    micro_tag: u32,
+    primary_scale: f32,
+    secondary_scale: f32,
+    micro_scale: f32,
+    has_bump: bool,
+    bump_tag: u32,
+    bump_scale_x: f32,
+    bump_scale_y: f32,
+    has_reflection: bool,
+    reflection_tag: u32,
+    reflection_mask: u8,
+    reflection_colors: [f32; 6],
+    has_curve: bool,
+    reflection_curve: [f32; 3],
+    has_highlight: bool,
+    baked_highlight: [f32; 3],
+    has_glow: bool,
+    glow_tag: u32,
+    has_glow_mask: bool,
+    glow_mask_scale: f32,
+    glow_mask_period: f32,
+    glow_mask_phase: f32,
+    glow_colors: [f32; 9],
+    glow_off: [f32; 3],
+    has_baked_base: bool,
+}
+
+fn glb_shader_none() -> GlbShader {
+    GlbShader {
+        known: false, kind: 0, slot: 0, root: 0,
+        has_base: false, base_tag: 0xffffffff, scale_u: 1.0, scale_v: 1.0,
+        alpha_mode: 0, blend_ext: 0, pbr_glass: false, emissive_base: false,
+        motion_active: false, motion_u: 0.0, motion_v: 0.0, motion_r: 0.0,
+        program_kind: 0, detail_normal: false, detail_rescale: false,
+        detail_function: 0, micro_function: 0,
+        primary_tag: 0xffffffff, secondary_tag: 0xffffffff, micro_tag: 0xffffffff,
+        primary_scale: 1.0, secondary_scale: 1.0, micro_scale: 1.0,
+        has_bump: false, bump_tag: 0xffffffff, bump_scale_x: 1.0, bump_scale_y: 1.0,
+        has_reflection: false, reflection_tag: 0xffffffff, reflection_mask: 0,
+        reflection_colors: [0.0; 6], has_curve: false, reflection_curve: [0.0; 3],
+        has_highlight: false, baked_highlight: [0.0; 3],
+        has_glow: false, glow_tag: 0xffffffff, has_glow_mask: false,
+        glow_mask_scale: 1.0, glow_mask_period: 1.0, glow_mask_phase: 0.0,
+        glow_colors: [0.0; 9], glow_off: [0.0; 3], has_baked_base: false,
+    }
+}
+
+fn glb_read_f32(tags: [u8], at: u64) -> f32 fails { CatalogError } {
+    let value = std.f32.from_bits(word(tags, at)?)
+    if !value.is_finite() { fail CatalogError.Malformed { at: at } }
+    value
+}
+
+fn glb_nonzero_f32(value: f32, fallback: f32) -> f32 {
+    if value == 0.0 { fallback } else { value }
+}
+
+// Optional bitmap TagRef: null is either 0xffffffff or a zero-filled struct.
+fn glb_bitmap_ref(tags: [u8], ref_at: u64, tag_count: u32) -> u32 fails { CatalogError } {
+    let kind = word(tags, ref_at)?
+    let raw = word(tags, ref_at + 12)?
+    if (raw & 65535) == 65535 || (kind == 0 && raw == 0) { return 0xffffffff }
+    if !class_at(tags, ref_at, 109, 116, 105, 98) {
+        fail CatalogError.Malformed { at: ref_at }
+    }
+    let slot = raw & 65535
+    if slot >= tag_count { fail CatalogError.Malformed { at: ref_at + 12 } }
+    let entry = 36 + slot.to_u64() * 32
+    if !class_at(tags, entry, 109, 116, 105, 98) {
+        fail CatalogError.Malformed { at: entry }
+    }
+    slot
+}
+
+fn glb_bitmap_info(tags: [u8], pixels: [u8], tag: u32) -> BitmapRecord fails { CatalogError } {
+    find_bitmap(tags, pixels.len(), tag, 0)?
+}
+
+fn glb_any6(values: [f32; 6]) -> bool {
+    let i: u64 = 0
+    while i < 6 {
+        if values[i] != 0.0 { return true }
+        i += 1
+    }
+    false
+}
+
+fn glb_motion_rate(tags: [u8], anim_at: u64, has_source: bool) -> f32 fails { CatalogError } {
+    let function_at = if has_source { anim_at + 2 } else { anim_at }
+    let function = word16(tags, function_at)?
+    let period = glb_read_f32(tags, anim_at + 4)?
+    let scale = glb_read_f32(tags, anim_at + 12)?
+    if function != 6 || period == 0.0 { return 0.0 }
+    (scale.to_f64() / period.to_f64()).to_f32()
+}
+
+fn glb_motion_rotation(tags: [u8], anim_at: u64) -> f32 fails { CatalogError } {
+    let rate = glb_motion_rate(tags, anim_at, true)?
+    (rate.to_f64() * 0.017453292519943295).to_f32()
+}
+
+fn glb_shader_size(kind: u8) -> u64 {
+    if kind == 1 { 836 } else if kind == 2 { 440 } else if kind == 3 || kind == 4 {
+        108
+    } else if kind == 5 { 480 } else if kind == 6 {
+        260
+    } else if kind == 7 { 332 } else if kind == 8 { 320 } else { 0 }
+}
+
+fn glb_shader_root(tags: [u8], slot: u32, kind: u8, tags_base: u32) -> u64 fails { CatalogError } {
+    let size = glb_shader_size(kind)
+    if size == 0 { fail CatalogError.Malformed { at: slot.to_u64() } }
+    let entry = 36 + slot.to_u64() * 32
+    bsp_resolve(tags, 0, tags.len(), tags_base, word(tags, entry + 20)?, size)?
+}
+
+fn glb_shader(tags: [u8], pixels: [u8], slot: u32, tags_base: u32, is_bsp: bool)
+    -> GlbShader fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    if slot >= tag_count { fail CatalogError.Malformed { at: slot.to_u64() } }
+    let entry = 36 + slot.to_u64() * 32
+    let none = glb_shader_none()
+    let kind: u8 = if glb_class(tags, entry, 118, 110, 101, 115) {
+        1
+    } else if glb_class(tags, entry, 111, 115, 111, 115) {
+        2
+    } else if glb_class(tags, entry, 105, 104, 99, 115) {
+        3
+    } else if glb_class(tags, entry, 114, 116, 111, 115) {
+        4
+    } else if glb_class(tags, entry, 103, 108, 97, 115) {
+        5
+    } else if glb_class(tags, entry, 116, 101, 109, 115) {
+        6
+    } else if glb_class(tags, entry, 97, 108, 112, 115) {
+        7
+    } else if glb_class(tags, entry, 116, 97, 119, 115) {
+        8
+    } else {
+        0
+    }
+    if kind == 0 { return none }
+    let root = glb_shader_root(tags, slot, kind, tags_base)?
+    let result = GlbShader {
+        known: true, kind: kind, slot: slot, root: root,
+        has_base: false, base_tag: 0xffffffff, scale_u: 1.0, scale_v: 1.0,
+        alpha_mode: 0, blend_ext: 0, pbr_glass: false, emissive_base: false,
+        motion_active: false, motion_u: 0.0, motion_v: 0.0, motion_r: 0.0,
+        program_kind: 0, detail_normal: false, detail_rescale: false,
+        detail_function: 0, micro_function: 0,
+        primary_tag: 0xffffffff, secondary_tag: 0xffffffff, micro_tag: 0xffffffff,
+        primary_scale: 1.0, secondary_scale: 1.0, micro_scale: 1.0,
+        has_bump: false, bump_tag: 0xffffffff, bump_scale_x: 1.0, bump_scale_y: 1.0,
+        has_reflection: false, reflection_tag: 0xffffffff, reflection_mask: 0,
+        reflection_colors: [0.0; 6], has_curve: false, reflection_curve: [0.0; 3],
+        has_highlight: false, baked_highlight: [0.0; 3],
+        has_glow: false, glow_tag: 0xffffffff, has_glow_mask: false,
+        glow_mask_scale: 1.0, glow_mask_period: 1.0, glow_mask_phase: 0.0,
+        glow_colors: [0.0; 9], glow_off: [0.0; 3], has_baked_base: false,
+    }
+    let mut_out = result
+    if kind == 1 {
+        // senv
+        let env_flags = word16(tags, root + 40)?
+        let env_type = word16(tags, root + 42)?
+        if is_bsp && (env_flags & 1) != 0 { mut_out.alpha_mode = 1 }
+        let base_ref = glb_bitmap_ref(tags, root + 136, tag_count)?
+        if base_ref != 0xffffffff {
+            mut_out.has_base = true
+            mut_out.base_tag = base_ref
+            if is_bsp {
+                let dflags = word16(tags, root + 108)?
+                mut_out.detail_rescale = (dflags & 1) != 0
+                mut_out.detail_normal = env_type == 0
+                mut_out.detail_function = word16(tags, root + 176)?
+                mut_out.micro_function = word16(tags, root + 244)?
+                mut_out.primary_scale = glb_read_f32(tags, root + 180)?
+                mut_out.secondary_scale = glb_read_f32(tags, root + 200)?
+                mut_out.micro_scale = glb_read_f32(tags, root + 248)?
+                mut_out.primary_tag = glb_bitmap_ref(tags, root + 184, tag_count)?
+                mut_out.secondary_tag = glb_bitmap_ref(tags, root + 204, tag_count)?
+                mut_out.micro_tag = glb_bitmap_ref(tags, root + 252, tag_count)?
+                if mut_out.primary_tag != 0xffffffff ||
+                    mut_out.secondary_tag != 0xffffffff || mut_out.micro_tag != 0xffffffff {
+                    mut_out.program_kind = 1
+                    mut_out.has_baked_base = true
+                    // validate primary/detail bitmap records and dimensions
+                    let base_rec = glb_bitmap_info(tags, pixels, base_ref)?
+                    if base_rec.width == 0 || base_rec.height == 0 {
+                        fail CatalogError.Malformed { at: root + 136 }
+                    }
+                    if mut_out.primary_tag != 0xffffffff {
+                        let rec = glb_bitmap_info(tags, pixels, mut_out.primary_tag)?
+                        if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: root + 184 } }
+                    }
+                    if mut_out.secondary_tag != 0xffffffff {
+                        let rec = glb_bitmap_info(tags, pixels, mut_out.secondary_tag)?
+                        if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: root + 204 } }
+                    }
+                    if mut_out.micro_tag != 0xffffffff {
+                        let rec = glb_bitmap_info(tags, pixels, mut_out.micro_tag)?
+                        if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: root + 252 } }
+                    }
+                }
+            }
+        }
+        if is_bsp {
+            let glow_ref = glb_bitmap_ref(tags, root + 596, tag_count)?
+            if glow_ref != 0xffffffff {
+                let rec = glb_bitmap_info(tags, pixels, glow_ref)?
+                if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: root + 596 } }
+                mut_out.has_glow = true
+                mut_out.glow_tag = glow_ref
+                let scale = glb_read_f32(tags, root + 592)?
+                mut_out.glow_mask_scale = glb_nonzero_f32(scale, 1.0)
+                mut_out.glow_mask_period = glb_read_f32(tags, root + 560)?
+                mut_out.glow_mask_phase = glb_read_f32(tags, root + 564)?
+                mut_out.glow_colors = [
+                    glb_read_f32(tags, root + 412)?, glb_read_f32(tags, root + 416)?,
+                    glb_read_f32(tags, root + 420)?, glb_read_f32(tags, root + 472)?,
+                    glb_read_f32(tags, root + 476)?, glb_read_f32(tags, root + 480)?,
+                    glb_read_f32(tags, root + 532)?, glb_read_f32(tags, root + 536)?,
+                    glb_read_f32(tags, root + 540)?,
+                ]
+                mut_out.glow_off = [
+                    glb_read_f32(tags, root + 544)?, glb_read_f32(tags, root + 548)?,
+                    glb_read_f32(tags, root + 552)?,
+                ]
+                let function = word16(tags, root + 556)?
+                mut_out.has_glow_mask = function == 6 && mut_out.glow_mask_period > 0.0
+            }
+        }
+        let bump_ref = glb_bitmap_ref(tags, root + 296, tag_count)?
+        if bump_ref != 0xffffffff {
+            let rec = glb_bitmap_info(tags, pixels, bump_ref)?
+            if rec.format == 17 {
+                let scale = glb_read_f32(tags, root + 292)?
+                let sx = glb_read_f32(tags, root + 312)?
+                let sy = glb_read_f32(tags, root + 316)?
+                let base_scale = glb_nonzero_f32(scale, 1.0)
+                mut_out.has_bump = true
+                mut_out.bump_tag = bump_ref
+                mut_out.bump_scale_x = glb_nonzero_f32(sx, base_scale)
+                mut_out.bump_scale_y = glb_nonzero_f32(sy, base_scale)
+            }
+        }
+        let cube_ref = glb_bitmap_ref(tags, root + 804, tag_count)?
+        if cube_ref != 0xffffffff {
+            let rec = glb_bitmap_info(tags, pixels, cube_ref)?
+            if rec.type == 2 {
+                let rtype = word16(tags, root + 722)?
+                let perp = glb_read_f32(tags, root + 756)?
+                let para = glb_read_f32(tags, root + 760)?
+                let lm = glb_read_f32(tags, root + 724)?
+                let colors: [f32; 6] = [perp, perp, perp, para, para, para]
+                if glb_any6(colors) {
+                    if rtype == 0 {
+                        colors = [
+                            glb_read_f32(tags, root + 680)?, glb_read_f32(tags, root + 684)?,
+                            glb_read_f32(tags, root + 688)?, glb_read_f32(tags, root + 692)?,
+                            glb_read_f32(tags, root + 696)?, glb_read_f32(tags, root + 700)?,
+                        ]
+                        mut_out.has_curve = true
+                        mut_out.reflection_curve = [perp, para, lm]
+                        let sflags = word16(tags, root + 636)?
+                        if (sflags & 4) != 0 {
+                            let brightness = glb_read_f32(tags, root + 656)?
+                            if brightness > 0.0 {
+                                mut_out.has_highlight = true
+                                mut_out.baked_highlight = [
+                                    brightness, if (sflags & 2) != 0 { 1.0 } else { 0.0 },
+                                    if (sflags & 1) != 0 { 1.0 } else { 0.0 },
+                                ]
+                            }
+                        }
+                    }
+                    mut_out.has_reflection = true
+                    mut_out.reflection_tag = cube_ref
+                    mut_out.reflection_colors = colors
+                    mut_out.reflection_mask = if env_type == 0 { 1 } else { 0 }
+                }
+            }
+        }
+        let ufunc = word16(tags, root + 336)?
+        let uperiod = glb_read_f32(tags, root + 340)?
+        let uscale = glb_read_f32(tags, root + 344)?
+        let vfunc = word16(tags, root + 348)?
+        let vperiod = glb_read_f32(tags, root + 352)?
+        let vscale = glb_read_f32(tags, root + 356)?
+        if ufunc == 6 && uperiod != 0.0 {
+            mut_out.motion_u = (uscale.to_f64() / uperiod.to_f64()).to_f32()
+        }
+        if vfunc == 6 && vperiod != 0.0 {
+            mut_out.motion_v = (vscale.to_f64() / vperiod.to_f64()).to_f32()
+        }
+        mut_out.motion_active = mut_out.motion_u != 0.0 || mut_out.motion_v != 0.0
+    } else if kind == 2 {
+        // soso
+        let flags = word16(tags, root + 40)?
+        if is_bsp {
+            mut_out.alpha_mode = 2
+        } else if (flags & 8) != 0 {
+            mut_out.alpha_mode = 2
+        } else if (flags & 4) == 0 {
+            mut_out.alpha_mode = 1
+        }
+        let u = glb_read_f32(tags, root + 156)?
+        let v = glb_read_f32(tags, root + 160)?
+        mut_out.scale_u = glb_nonzero_f32(u, 1.0)
+        mut_out.scale_v = glb_nonzero_f32(v, 1.0)
+        let base_ref = glb_bitmap_ref(tags, root + 164, tag_count)?
+        if base_ref != 0xffffffff {
+            mut_out.has_base = true
+            mut_out.base_tag = base_ref
+        }
+        let ufunc = word16(tags, root + 254)?
+        let uperiod = glb_read_f32(tags, root + 256)?
+        let uphase = glb_read_f32(tags, root + 260)?
+        let uscale = glb_read_f32(tags, root + 264)?
+        let vfunc = word16(tags, root + 270)?
+        let vperiod = glb_read_f32(tags, root + 272)?
+        let vphase = glb_read_f32(tags, root + 276)?
+        let vscale = glb_read_f32(tags, root + 280)?
+        let rfunc = word16(tags, root + 286)?
+        let rperiod = glb_read_f32(tags, root + 288)?
+        let rphase = glb_read_f32(tags, root + 292)?
+        let rscale = glb_read_f32(tags, root + 296)?
+        let _ignored = uphase + vphase + rphase
+        if ufunc == 6 && uperiod != 0.0 {
+            mut_out.motion_u = (uscale.to_f64() / uperiod.to_f64()).to_f32()
+        }
+        if vfunc == 6 && vperiod != 0.0 {
+            mut_out.motion_v = (vscale.to_f64() / vperiod.to_f64()).to_f32()
+        }
+        if rfunc == 6 && rperiod != 0.0 {
+            mut_out.motion_r = ((rscale.to_f64() / rperiod.to_f64()) * 0.017453292519943295).to_f32()
+        }
+        mut_out.motion_active = mut_out.motion_u != 0.0 || mut_out.motion_v != 0.0 ||
+            mut_out.motion_r != 0.0
+        let cube_ref = glb_bitmap_ref(tags, root + 356, tag_count)?
+        if cube_ref != 0xffffffff {
+            let rec = glb_bitmap_info(tags, pixels, cube_ref)?
+            if rec.type == 2 {
+                let perp = glb_read_f32(tags, root + 324)?
+                let para = glb_read_f32(tags, root + 340)?
+                let colors: [f32; 6] = [
+                    (perp.to_f64() * glb_read_f32(tags, root + 328)?.to_f64()).to_f32(),
+                    (perp.to_f64() * glb_read_f32(tags, root + 332)?.to_f64()).to_f32(),
+                    (perp.to_f64() * glb_read_f32(tags, root + 336)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 344)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 348)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 352)?.to_f64()).to_f32(),
+                ]
+                if glb_any6(colors) {
+                    mut_out.has_reflection = true
+                    mut_out.reflection_tag = cube_ref
+                    mut_out.reflection_colors = colors
+                    mut_out.reflection_mask = 0
+                }
+            }
+        }
+    } else if kind == 3 || kind == 4 {
+        // schi / sotr
+        mut_out.alpha_mode = 2
+        let blend = word16(tags, root + 44)?
+        mut_out.blend_ext = if blend == 3 { 1 } else if blend == 1 { 2 } else if blend == 6 {
+            3
+        } else if blend == 7 { 4 } else { 0 }
+        mut_out.program_kind = 2
+        let maps_count = word(tags, root + 84)?
+        if maps_count > 4 { fail CatalogError.Malformed { at: root + 84 } }
+        if maps_count != 0 {
+            let stride: u64 = if kind == 3 { 220 } else { 100 }
+            let maps = bsp_resolve(tags, 0, tags.len(), tags_base,
+                word(tags, root + 88)?, maps_count.to_u64() * stride)?
+            let bitmap_at = maps + if kind == 3 { 108 } else { 28 }
+            let base_ref = glb_bitmap_ref(tags, bitmap_at, tag_count)?
+            if base_ref != 0xffffffff {
+                mut_out.has_base = true
+                mut_out.base_tag = base_ref
+            }
+            let u_at = maps + if kind == 3 { 84 } else { 4 }
+            let v_at = maps + if kind == 3 { 88 } else { 8 }
+            let u = glb_read_f32(tags, u_at)?
+            let v = glb_read_f32(tags, v_at)?
+            mut_out.scale_u = glb_nonzero_f32(u, 1.0)
+            mut_out.scale_v = glb_nonzero_f32(v, 1.0)
+            let u_anim = maps + if kind == 3 { 164 } else { 44 }
+            let v_anim = maps + if kind == 3 { 180 } else { 60 }
+            let r_anim = maps + if kind == 3 { 196 } else { 76 }
+            mut_out.motion_u = glb_motion_rate(tags, u_anim, true)?
+            mut_out.motion_v = glb_motion_rate(tags, v_anim, true)?
+            mut_out.motion_r = glb_motion_rotation(tags, r_anim)?
+            mut_out.motion_active = mut_out.motion_u != 0.0 || mut_out.motion_v != 0.0 ||
+                mut_out.motion_r != 0.0
+            // validate all map bitmap references and floats used by the program
+            let mi: u32 = 0
+            while mi < maps_count {
+                let map = maps + mi.to_u64() * stride
+                let bref = glb_bitmap_ref(tags, map + if kind == 3 { 108 } else { 28 }, tag_count)?
+                if bref != 0xffffffff {
+                    let rec = glb_bitmap_info(tags, pixels, bref)?
+                    if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: map } }
+                }
+                let mu_anim = map + if kind == 3 { 164 } else { 44 }
+                let mv_anim = map + if kind == 3 { 180 } else { 60 }
+                let mr_anim = map + if kind == 3 { 196 } else { 76 }
+                let _a = glb_read_f32(tags, mu_anim + 4)?
+                let _b = glb_read_f32(tags, mu_anim + 8)?
+                let _c = glb_read_f32(tags, mu_anim + 12)?
+                let _d = glb_read_f32(tags, mv_anim + 4)?
+                let _e = glb_read_f32(tags, mv_anim + 8)?
+                let _f = glb_read_f32(tags, mv_anim + 12)?
+                let _g = glb_read_f32(tags, mr_anim + 4)?
+                let _h = glb_read_f32(tags, mr_anim + 8)?
+                let _i = glb_read_f32(tags, mr_anim + 12)?
+                mi += 1
+            }
+        }
+        if kind == 4 {
+            let stages_count = word(tags, root + 96)?
+            if stages_count > 8 { fail CatalogError.Malformed { at: root + 96 } }
+            if stages_count != 0 {
+                let stages = bsp_resolve(tags, 0, tags.len(), tags_base,
+                    word(tags, root + 100)?, stages_count.to_u64() * 112)?
+                let si: u32 = 0
+                while si < stages_count {
+                    let st = stages + si.to_u64() * 112
+                    let w: u64 = 0
+                    while w < 9 {
+                        let _f = glb_read_f32(tags, st + 8 + w * 4)?
+                        w += 1
+                    }
+                    si += 1
+                }
+            }
+        }
+    } else if kind == 5 {
+        // sgla
+        mut_out.alpha_mode = 2
+        mut_out.pbr_glass = true
+        let first = glb_bitmap_ref(tags, root + 344, tag_count)?
+        let base_ref = if first != 0xffffffff { first } else {
+            glb_bitmap_ref(tags, root + 100, tag_count)?
+        }
+        if base_ref != 0xffffffff {
+            mut_out.has_base = true
+            mut_out.base_tag = base_ref
+        }
+        let bump_ref = glb_bitmap_ref(tags, root + 192, tag_count)?
+        if bump_ref != 0xffffffff {
+            let rec = glb_bitmap_info(tags, pixels, bump_ref)?
+            if rec.format == 17 {
+                mut_out.has_bump = true
+                mut_out.bump_tag = bump_ref
+                mut_out.bump_scale_x = 1.0
+                mut_out.bump_scale_y = 1.0
+            }
+        }
+        let cube_ref = glb_bitmap_ref(tags, root + 172, tag_count)?
+        if cube_ref != 0xffffffff {
+            let rec = glb_bitmap_info(tags, pixels, cube_ref)?
+            if rec.type == 2 {
+                let perp = glb_read_f32(tags, root + 140)?
+                let para = glb_read_f32(tags, root + 156)?
+                let colors: [f32; 6] = [
+                    (perp.to_f64() * glb_read_f32(tags, root + 144)?.to_f64()).to_f32(),
+                    (perp.to_f64() * glb_read_f32(tags, root + 148)?.to_f64()).to_f32(),
+                    (perp.to_f64() * glb_read_f32(tags, root + 152)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 160)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 164)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 168)?.to_f64()).to_f32(),
+                ]
+                if glb_any6(colors) {
+                    mut_out.has_reflection = true
+                    mut_out.reflection_tag = cube_ref
+                    mut_out.reflection_colors = colors
+                    mut_out.reflection_mask = 0
+                }
+            }
+        }
+    } else if kind == 6 {
+        // smet
+        mut_out.alpha_mode = 2
+        mut_out.emissive_base = true
+        let base_ref = glb_bitmap_ref(tags, root + 76, tag_count)?
+        if base_ref != 0xffffffff {
+            mut_out.has_base = true
+            mut_out.base_tag = base_ref
+        }
+    } else if kind == 7 {
+        // spla
+        mut_out.alpha_mode = 2
+        mut_out.emissive_base = true
+        let base_ref = glb_bitmap_ref(tags, root + 212, tag_count)?
+        if base_ref != 0xffffffff {
+            mut_out.has_base = true
+            mut_out.base_tag = base_ref
+        }
+    } else {
+        // swat
+        mut_out.alpha_mode = 2
+        mut_out.pbr_glass = true
+        let base_ref = glb_bitmap_ref(tags, root + 76, tag_count)?
+        if base_ref != 0xffffffff {
+            mut_out.has_base = true
+            mut_out.base_tag = base_ref
+        }
+        let cube_ref = glb_bitmap_ref(tags, root + 156, tag_count)?
+        if cube_ref != 0xffffffff {
+            let rec = glb_bitmap_info(tags, pixels, cube_ref)?
+            if rec.type == 2 {
+                let perp = glb_read_f32(tags, root + 108)?
+                let para = glb_read_f32(tags, root + 124)?
+                let colors: [f32; 6] = [
+                    (perp.to_f64() * glb_read_f32(tags, root + 112)?.to_f64()).to_f32(),
+                    (perp.to_f64() * glb_read_f32(tags, root + 116)?.to_f64()).to_f32(),
+                    (perp.to_f64() * glb_read_f32(tags, root + 120)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 128)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 132)?.to_f64()).to_f32(),
+                    (para.to_f64() * glb_read_f32(tags, root + 136)?.to_f64()).to_f32(),
+                ]
+                if glb_any6(colors) {
+                    mut_out.has_reflection = true
+                    mut_out.reflection_tag = cube_ref
+                    mut_out.reflection_colors = colors
+                    mut_out.reflection_mask = 0
+                }
+            }
+        }
+    }
+    mut_out
+}

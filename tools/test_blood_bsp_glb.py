@@ -188,7 +188,7 @@ class BloodBspGlbTest(unittest.TestCase):
             'POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1', '_CHUPA_INCIDENT'})
         self.assertEqual(len(doc['materials']), 1)
         mat = doc['materials'][0]
-        self.assertEqual(mat['occlusionTexture'], {'index': 1, 'texCoord': 1})
+        self.assertEqual(mat['occlusionTexture'], {'index': 0, 'texCoord': 1})
         self.assertIn('CHUPA_lightmap', doc['extensionsUsed'])
         self.assertIn('CHUPA_lightmap', mat['extensions'])
         self.assertEqual(len(doc['images']), 1)
