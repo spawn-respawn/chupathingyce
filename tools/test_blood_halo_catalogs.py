@@ -25,6 +25,15 @@ bool chupa_host_assets_media_read(uint64_t token, uint64_t offset,
     (void)token; (void)offset; (void)out; (void)bytes;
     return false;
 }
+
+bool chupa_host_world_visit(uint64_t t, uint64_t h, uint32_t k, const unsigned char *id, size_t n, uint64_t m)
+{(void)t;(void)h;(void)k;(void)id;(void)n;(void)m;return false;}
+uint64_t chupa_host_catalog_open(uint64_t t, const unsigned char *n, size_t l, uint64_t m)
+{(void)t;(void)n;(void)l;(void)m;return 0;}
+uint64_t chupa_host_catalog_size(uint64_t t, uint64_t h){(void)t;(void)h;return 0;}
+uint64_t chupa_host_catalog_read(uint64_t t, uint64_t h, uint64_t o, unsigned char *d, size_t n)
+{(void)t;(void)h;(void)o;(void)d;(void)n;return 0;}
+void chupa_host_catalog_close(uint64_t t, uint64_t h){(void)t;(void)h;}
 '''
 
 

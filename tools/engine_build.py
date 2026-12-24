@@ -49,7 +49,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                         target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
         # Keep the standalone targets available for compiler/ABI comparisons.
         combined = output / "libchupa_blood.a"
-        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics", "simulation", "memory", "entities", "audio", "network")
+        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics", "simulation", "memory", "entities", "audio", "network", "platform")
                          for path in (ENGINE_ROOT / module).glob("*.blood") if path.is_file())
         n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
                description="BLOOD chupa $out", pool="console")
@@ -71,6 +71,14 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                      if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
         objects.append(obj)
+
+    if with_blood:
+        # The world catalog adapter provides the synchronous host services
+        # referenced by the platform Blood package for every archive consumer.
+        wc_obj = output / "obj" / "platform" / "world_catalog.o"
+        n.build(outputs=wc_obj, rule="engine_cc", inputs="engine/platform/world_catalog.c",
+                variables={"host_flags": "-DCHUPA_BLOOD_WORLD_CATALOG=1 -D_DARWIN_C_SOURCE"})
+        objects.append(wc_obj)
 
     if with_blood:
         # Merge package archives into the public one-archive engine contract.
@@ -116,8 +124,9 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
     for source in ("tools/native_world/main.c", "engine/platform/world_catalog.c",
                    "port/linux/game/content_sha256.c"):
         obj = output / Path(source).with_suffix(".o").name
+        extra = " -DCHUPA_BLOOD_WORLD_CATALOG=1" if blood_archives and source.endswith("world_catalog.c") else ""
         n.build(outputs=obj, rule="engine_cc", inputs=source,
-                variables={"host_flags": flags + " -DCHUPA_NATIVE_ONLY"})
+                variables={"host_flags": flags + " -DCHUPA_NATIVE_ONLY" + extra})
         objects.append(obj)
     executable = output / "chupa-world"
     n.rule(name="world_link", command="$engine_cc -o $out $in -lm", description="WORLD LINK $out")

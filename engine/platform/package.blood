@@ -1,0 +1,13 @@
+Package {
+    name: "chupa_platform_blood"
+    version: "0.1.0"
+    entry: "chupa.platform"
+    ffi: Ffi { symbols: [
+        "chupa_host_catalog_open",
+        "chupa_host_catalog_size",
+        "chupa_host_catalog_read",
+        "chupa_host_catalog_close",
+        "chupa_host_world_visit",
+        "chupa_blood_world_load",
+    ] }
+}
