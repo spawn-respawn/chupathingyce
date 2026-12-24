@@ -3,7 +3,78 @@
 #include "../../../../engine/assets/media.h"
 #include "../../../../engine/render/static_scene.h"
 #include <stdlib.h>
+#ifdef CHUPA_BLOOD_ASSETS
+#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
 
+extern uint32_t chupa_blood_media_bitmap_catalog_ktx2(
+    uint64_t token, uint64_t source_bytes, uint32_t key,
+    unsigned char *out, size_t out_bytes);
+extern bool chupa_blood_media_sample_catalog_wave(
+    uint64_t token, uint64_t source_bytes, uint32_t key,
+    unsigned char *out, size_t out_bytes);
+extern uint64_t chupa_blood_media_texture_ktx2(
+    uint64_t token, uint64_t source_bytes, uint32_t key, uint64_t remaining_pixels,
+    uint32_t *meta, size_t meta_count, unsigned char *pixels, size_t pixels_bytes);
+
+int bitmap_catalog_ktx2(struct bitmap_catalog *out, uint32_t key, struct chupa_asset_source pixels)
+{
+    if (!out || key == UINT32_MAX) return 0;
+    uint64_t token = (uint64_t)(uintptr_t)&pixels;
+    uint32_t count = chupa_blood_media_bitmap_catalog_ktx2(
+        token, pixels.bytes, key, NULL, 0);
+    if (!count) return 0;
+    struct chupa_bitmap *rows = calloc(count, sizeof(*rows));
+    if (!rows) return 0;
+    uint32_t filled = chupa_blood_media_bitmap_catalog_ktx2(
+        token, pixels.bytes, key, (unsigned char *)rows, (size_t)count * sizeof(*rows));
+    if (filled != count) {
+        free(rows);
+        return 0;
+    }
+    *out = (struct bitmap_catalog){pixels, rows, count};
+    return 1;
+}
+
+bool halo_texture_ktx2(uint32_t key, const void *bytes, size_t size,
+                       size_t *remaining_pixels, struct chupa_texture3 *out)
+{
+    if (!bytes || !out || !remaining_pixels) return false;
+    struct chupa_asset_source source = chupa_asset_memory(bytes, size);
+    uint64_t token = (uint64_t)(uintptr_t)&source;
+    uint32_t meta[4] = {0, 0, 0, 0};
+    uint64_t allocation = chupa_blood_media_texture_ktx2(
+        token, size, key, (uint64_t)*remaining_pixels, meta, 4, NULL, 0);
+    if (!allocation || allocation > SIZE_MAX) return false;
+    uint8_t *pixels = malloc((size_t)allocation);
+    if (!pixels) return false;
+    uint64_t written = chupa_blood_media_texture_ktx2(
+        token, size, key, (uint64_t)*remaining_pixels, meta, 4, pixels, (size_t)allocation);
+    if (written != allocation) {
+        free(pixels);
+        return false;
+    }
+    *out = (struct chupa_texture3){pixels, meta[0], meta[1], meta[2]};
+    *remaining_pixels -= meta[3];
+    return true;
+}
+
+int sample_catalog_wave(struct sample_catalog *out, uint32_t key, struct chupa_asset_source samples)
+{
+    if (!out || key == UINT32_MAX) return 0;
+    struct chupa_sample *row = malloc(sizeof(*row));
+    if (!row) return 0;
+    uint64_t token = (uint64_t)(uintptr_t)&samples;
+    if (!chupa_blood_media_sample_catalog_wave(token, samples.bytes, key,
+                                               (unsigned char *)row, sizeof(*row))) {
+        free(row);
+        return 0;
+    }
+    *out = (struct sample_catalog){samples, row, 1};
+    return 1;
+}
+#else
 int bitmap_catalog_ktx2(struct bitmap_catalog *out, uint32_t key, struct chupa_asset_source pixels)
 {
     struct chupa_texture_info info;
@@ -89,3 +160,4 @@ int sample_catalog_wave(struct sample_catalog *out, uint32_t key, struct chupa_a
     *out = (struct sample_catalog){samples, row, 1};
     return 1;
 }
+#endif

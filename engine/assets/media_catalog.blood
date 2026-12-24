@@ -1,0 +1,199 @@
+namespace chupa.assets
+
+// Halo bitmap/sample catalog row marshalling and cube-atlas admission. Source
+// bytes are read through the synchronous AssetRead bridge established by
+// media.blood; final caller-owned buffers remain owned by the C ABI adapter.
+
+const BITMAP_ROW_BYTES: u64 = 32
+const SAMPLE_ROW_BYTES: u64 = 32
+const TEXTURE_LIMIT: u64 = 16384
+const RGBA8_LINEAR: u16 = 0x8000
+const RGBA8_SRGB: u16 = 0x8001
+
+fn catalog_put16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn catalog_put32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn catalog_encode_bitmap(mut out: [u8], at: u64, key: u32, index: u32,
+    offset: u32, bytes: u32, width: u16, height: u16, faces: u16, srgb: bool) -> bool {
+    if !chupa.assets.span_valid(out.len(), at, BITMAP_ROW_BYTES) { return false }
+    if !catalog_put32(mut out, at, key) || !catalog_put32(mut out, at + 4, index) ||
+        !catalog_put32(mut out, at + 8, offset) || !catalog_put32(mut out, at + 12, bytes) ||
+        !catalog_put16(mut out, at + 16, width) || !catalog_put16(mut out, at + 18, height) ||
+        !catalog_put16(mut out, at + 20, 1) ||
+        !catalog_put16(mut out, at + 22, if faces == 6 { 2 } else { 0 }) ||
+        !catalog_put16(mut out, at + 24, if srgb { RGBA8_SRGB } else { RGBA8_LINEAR }) ||
+        !catalog_put16(mut out, at + 26, 0) || !catalog_put16(mut out, at + 28, 0) {
+        return false
+    }
+    out[at + 30] = 0
+    out[at + 31] = 0
+    true
+}
+
+@export("chupa_blood_media_bitmap_catalog_ktx2")
+pub fn ffi_bitmap_catalog_ktx2(token: u64, source_bytes: u64, key: u32,
+    mut out: [u8]) -> u32 needs { AssetRead } {
+    if key == 0xffffffff { return 0 }
+    let info: [u8; 188] = [0; 188]
+    if !parse_ktx2(token, source_bytes, mut info) { return 0 }
+    let count = le16(info, 180).to_u32()
+    let faces = le16(info, 182)
+    let srgb = info[184] != 0
+    if count == 0 || count > MIP_LIMIT { return 0 }
+    let required = count.to_u64() * BITMAP_ROW_BYTES
+    if out.len() != 0 {
+        if out.len() < required { return 0 }
+        let i: u32 = 0
+        while i < count {
+            let row = i.to_u64() * 12
+            let offset = le32(info, row)
+            let bytes = le32(info, row + 4)
+            let width = le16(info, row + 8)
+            let height = le16(info, row + 10)
+            if !catalog_encode_bitmap(mut out, i.to_u64() * BITMAP_ROW_BYTES,
+                key, i, offset, bytes, width, height, faces, srgb) {
+                return 0
+            }
+            i += 1
+        }
+    }
+    count
+}
+
+@export("chupa_blood_media_sample_catalog_wave")
+pub fn ffi_sample_catalog_wave(token: u64, source_bytes: u64, key: u32,
+    mut out: [u8]) -> bool needs { AssetRead } {
+    if key == 0xffffffff || out.len() < SAMPLE_ROW_BYTES { return false }
+    let info: [u8; 16] = [0; 16]
+    if !parse_wave(token, source_bytes, mut info) { return false }
+    catalog_put32(mut out, 0, key) &&
+        catalog_put32(mut out, 4, 0) &&
+        catalog_put32(mut out, 8, 0) &&
+        catalog_put32(mut out, 12, le32(info, 0)) &&
+        catalog_put32(mut out, 16, le32(info, 4)) &&
+        catalog_put32(mut out, 20, le32(info, 8)) &&
+        catalog_put16(mut out, 24, le16(info, 12)) &&
+        catalog_put16(mut out, 26, 0) &&
+        catalog_put32(mut out, 28, 0xffffffff)
+}
+
+fn cube_atlas(source: [u8], mut out: [u8], out_at: u64, n: u32) -> bool {
+    let order: [u32; 6] = [1, 3, 0, 2, 4, 5]
+    let face_pixels = n.to_u64() * n.to_u64()
+    let mip_bytes = face_pixels * 6 * 4
+    if !chupa.assets.span_valid(source.len(), 0, mip_bytes) ||
+        !chupa.assets.span_valid(out.len(), out_at, mip_bytes) {
+        return false
+    }
+    let stride = 3 * n.to_u64()
+    let i: u32 = 0
+    while i < 6 {
+        let face = order[i].to_u64()
+        let y: u64 = 0
+        while y < n.to_u64() {
+            let x: u64 = 0
+            while x < n.to_u64() {
+                let mut_p = x * n.to_u64() + y
+                if i != 5 { mut_p = face_pixels - 1 - mut_p }
+                let src = (face * face_pixels + mut_p) * 4
+                let dst = out_at + ((i.to_u64() / 3 * n.to_u64() + y) * stride +
+                    (i.to_u64() % 3) * n.to_u64() + x) * 4
+                out[dst] = source[src]
+                out[dst + 1] = source[src + 1]
+                out[dst + 2] = source[src + 2]
+                out[dst + 3] = source[src + 3]
+                x += 1
+            }
+            y += 1
+        }
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_media_texture_ktx2")
+pub fn ffi_texture_ktx2(token: u64, source_bytes: u64, key: u32,
+    remaining_pixels: u64, mut meta: [u32], mut pixels: [u8]) -> u64 needs { AssetRead } {
+    if key == 0xffffffff || meta.len() < 4 { return 0 }
+    let info: [u8; 188] = [0; 188]
+    if !parse_ktx2(token, source_bytes, mut info) { return 0 }
+    let count = le16(info, 180).to_u32()
+    let faces = le16(info, 182)
+    let width = le16(info, 8).to_u64()
+    let height = le16(info, 10).to_u64()
+    let cube = faces == 6
+    let out_width = width * (if cube { 3 } else { 1 })
+    let out_height = height * (if cube { 2 } else { 1 })
+    if width == 0 || height == 0 || out_width > TEXTURE_LIMIT || out_height > TEXTURE_LIMIT ||
+        (cube && (width & (width - 1)) != 0) {
+        return 0
+    }
+    let total: u64 = 0
+    let max_mip: u64 = 0
+    let i: u32 = 0
+    while i < count {
+        let bytes = le32(info, i.to_u64() * 12 + 4).to_u64()
+        total += bytes
+        if bytes > max_mip { max_mip = bytes }
+        i += 1
+    }
+    if total == 0 || total / 4 > remaining_pixels { return 0 }
+    let allocation = total + (if cube { max_mip } else { 0 })
+    meta[0] = out_width.to_u32()
+    meta[1] = out_height.to_u32()
+    meta[2] = count
+    meta[3] = (total / 4).to_u32()
+    if pixels.len() < allocation { return allocation }
+    if cube {
+        let scratch = std.bytes.Bytes.zeroed(max_mip)
+        let dst: u64 = 0
+        i = 0
+        while i < count {
+            let row = i.to_u64() * 12
+            let offset = le32(info, row).to_u64()
+            let bytes = le32(info, row + 4).to_u64()
+            let mw = le16(info, row + 8).to_u32()
+            if !read_exact(token, source_bytes, offset, mut scratch.slice_mut(0, bytes)) ||
+                !cube_atlas(scratch.view_of(), mut pixels, dst, mw) {
+                return 0
+            }
+            dst += bytes
+            i += 1
+        }
+    } else {
+        let dst: u64 = 0
+        i = 0
+        while i < count {
+            let row = i.to_u64() * 12
+            let offset = le32(info, row).to_u64()
+            let bytes = le32(info, row + 4).to_u64()
+            if !read_exact(token, source_bytes, offset, mut pixels[dst..dst + bytes]) {
+                return 0
+            }
+            dst += bytes
+            i += 1
+        }
+    }
+    allocation
+}
+
+test "cube atlas writes halo face order and keeps the final face orientation" {
+    let source: [u8; 24] = [
+        0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5,
+    ]
+    let out: [u8; 24] = [0; 24]
+    assert cube_atlas(source, mut out, 0, 1)
+    let order: [u64; 6] = [1, 3, 0, 2, 4, 5]
+    let i: u64 = 0
+    while i < 6 {
+        let face = order[i] * 4
+        assert out[i * 4] == source[face] && out[i * 4 + 3] == source[face + 3]
+        i += 1
+    }
+}

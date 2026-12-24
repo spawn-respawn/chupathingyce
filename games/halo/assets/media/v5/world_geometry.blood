@@ -761,8 +761,7 @@ fn world_model_prims(tags: [u8], tags_base: u32, model_slot: u32) -> u32 fails {
     count
 }
 
-@export("chupa_blood_halo_world_bindings")
-pub fn ffi_world_bindings(tags: [u8], geometry: [u8], mut out: [u8]) -> u64 {
+pub fn encode_world_bindings(tags: [u8], geometry: [u8], mut out: [u8]) -> u64 {
     let info = try { glb_geometry_info(geometry)? }
         catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
             return 0xffffffffffffffff }
@@ -796,6 +795,11 @@ pub fn ffi_world_bindings(tags: [u8], geometry: [u8], mut out: [u8]) -> u64 {
         return 0xffffffffffffffff
     }
     36
+}
+
+@export("chupa_blood_halo_world_bindings")
+pub fn ffi_world_bindings(tags: [u8], geometry: [u8], mut out: [u8]) -> u64 {
+    encode_world_bindings(tags, geometry, mut out)
 }
 
 @export("chupa_blood_halo_world_geometry")

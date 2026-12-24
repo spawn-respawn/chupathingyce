@@ -314,3 +314,27 @@ pub fn ffi_media_sample_read(catalog_addr: u64, offset: u32, size: u32,
         false
     }
 }
+
+// Ownership reset lives here; the C ABI adapter only returns the allocation
+// pointer to the host allocator after this clears the catalog header.
+pub fn clear_catalog(catalog_addr: u64) -> u64 needs { std.Unsafe } {
+    if catalog_addr == 0 { return 0 }
+    let entries = media_bm_read_u64(catalog_addr, 24)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr + 8).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr + 16).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr + 24).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u32>(catalog_addr + 32).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u32>(catalog_addr + 36).write_at(0, 0)
+    entries
+}
+
+@export("chupa_blood_media_bitmap_close")
+pub fn ffi_media_bitmap_close(catalog_addr: u64) -> u64 {
+    provide { std.Unsafe } { clear_catalog(catalog_addr) }
+}
+
+@export("chupa_blood_media_sample_close")
+pub fn ffi_media_sample_close(catalog_addr: u64) -> u64 {
+    provide { std.Unsafe } { clear_catalog(catalog_addr) }
+}
