@@ -1,3 +1,40 @@
+#ifdef CHUPA_BLOOD_ANIMATION
+#include "pose.h"
+#include <stddef.h>
+
+extern bool chupa_blood_animation_clip_valid(const struct chupa_joint *, size_t,
+    const struct chupa_clip *, size_t);
+extern bool chupa_blood_animation_pose_sample(const struct chupa_joint *, size_t,
+    const struct chupa_player *, const struct chupa_player *, float,
+    struct chupa_pose *, size_t);
+extern bool chupa_blood_animation_pose_attachment(const struct chupa_pose *, size_t,
+    uint16_t, const struct chupa_matrix4 *, const struct chupa_matrix4 *,
+    struct chupa_matrix4 *, size_t);
+
+bool chupa_clip_valid(struct chupa_rig rig, const struct chupa_clip *clip)
+{
+    return chupa_blood_animation_clip_valid(rig.joints, rig.count,
+        clip, clip ? 1 : 0);
+}
+
+bool chupa_pose_sample(struct chupa_rig rig, struct chupa_player a,
+    struct chupa_player b, float blend, struct chupa_pose *out)
+{
+    if (!out) return false;
+    return chupa_blood_animation_pose_sample(rig.joints, rig.count,
+        &a, &b, blend, out, 1);
+}
+
+bool chupa_pose_attachment(const struct chupa_pose *pose, uint16_t joint,
+    const struct chupa_matrix4 *world, const struct chupa_matrix4 *offset,
+    struct chupa_matrix4 *out)
+{
+    if (!pose || !world || !offset || !out) return false;
+    return chupa_blood_animation_pose_attachment(pose, 1, joint,
+        world, offset, out, 1);
+}
+
+#else
 #include "pose.h"
 #include <math.h>
 
@@ -220,3 +257,4 @@ bool chupa_pose_attachment(const struct chupa_pose *pose, uint16_t joint,
 	*out = result;
 	return true;
 }
+#endif

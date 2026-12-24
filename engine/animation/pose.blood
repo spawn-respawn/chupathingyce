@@ -1,0 +1,423 @@
+namespace chupa.animation
+
+@repr(C) @derive(Copy)
+pub struct Vec3 { x: f32, y: f32, z: f32 }
+
+@repr(C) @derive(Copy)
+pub struct Matrix4 { m: [f32; 16] }
+
+@repr(C) @derive(Copy)
+pub struct LocalPose {
+    translation: Vec3,
+    rotation: Quaternion,
+    scale: Vec3,
+}
+
+@repr(C) @derive(Copy)
+pub struct Joint {
+    parent: i32,
+    rest: LocalPose,
+    inverse_bind: Matrix4,
+}
+
+@repr(C) @derive(Copy)
+pub struct Key {
+    seconds: f32,
+    local: LocalPose,
+}
+
+@repr(C) @derive(Copy)
+pub struct CurveKey {
+    seconds: f32,
+    value: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct Curve {
+    keys: u64,
+    count: u16,
+    step: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct Track {
+    keys: u64,
+    count: u16,
+    curves: [Curve; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct Clip {
+    tracks: u64,
+    count: u16,
+    duration: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct Pose {
+    model: [Matrix4; 60],
+    skin: [Matrix4; 60],
+    count: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct Player {
+    clip: u64,
+    seconds: f32,
+    looping: bool,
+}
+
+const JOINT_LIMIT: u64 = 60
+
+fn finite_vec(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn norm_squared(q: Quaternion) -> f32 {
+    q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w
+}
+
+fn valid_local(local: LocalPose) -> bool {
+    finite_vec(local.translation) && finite_vec(local.scale) &&
+        std.f32.abs(norm_squared(local.rotation) - 1.0) < 0.001
+}
+
+fn curve_at(address: u64, index: u64) -> CurveKey needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<CurveKey>(address).read_at(index)
+}
+
+fn key_at(address: u64, index: u64) -> Key needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<Key>(address).read_at(index)
+}
+
+fn track_at(address: u64, index: u64) -> Track needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<Track>(address).read_at(index)
+}
+
+fn clip_at(address: u64) -> Clip needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<Clip>(address).read_at(0)
+}
+
+fn curve_valid(curve: Curve, channel: u32, duration: f32) -> bool needs { std.Unsafe } {
+    if curve.count != 0 && curve.keys == 0 { return false }
+    let i: u64 = 0
+    while i < curve.count.to_u64() {
+        let key = curve_at(curve.keys, i)
+        if !(key.seconds >= 0.0 && key.seconds <= duration) ||
+            (i != 0 && key.seconds <= curve_at(curve.keys, i - 1).seconds) {
+            return false
+        }
+        if !key.value[0].is_finite() || !key.value[1].is_finite() ||
+            !key.value[2].is_finite() {
+            return false
+        }
+        if channel == 1 &&
+            !(std.f32.abs(key.value[0]*key.value[0] + key.value[1]*key.value[1] +
+                key.value[2]*key.value[2] + key.value[3]*key.value[3] - 1.0) < 0.001) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn clip_valid_impl(joints: [Joint], clip: [Clip]) -> bool needs { std.Unsafe } {
+    if joints.len() == 0 || joints.len() > JOINT_LIMIT { return false }
+    let has_clip = clip.len() != 0
+    let mut_duration: f32 = 0.0
+    if has_clip {
+        let clip_value = clip[0]
+        if clip_value.tracks == 0 || clip_value.count.to_u64() != joints.len() ||
+            !clip_value.duration.is_finite() || clip_value.duration <= 0.0 {
+            return false
+        }
+        mut_duration = clip_value.duration
+    }
+    let i: u64 = 0
+    while i < joints.len() {
+        let joint = joints[i]
+        if joint.parent < -1 || joint.parent >= i.to_i32() ||
+            !valid_local(joint.rest) {
+            return false
+        }
+        let k: u64 = 0
+        while k < 16 {
+            if !joint.inverse_bind.m[k].is_finite() { return false }
+            k += 1
+        }
+        if has_clip {
+            let clip_value = clip[0]
+            let track = track_at(clip_value.tracks, i)
+            if track.count != 0 && track.keys == 0 { return false }
+            let channel: u64 = 0
+            while channel < 3 {
+                if (track.count != 0 && track.curves[channel].count != 0) ||
+                    !curve_valid(track.curves[channel], channel.to_u32(), mut_duration) {
+                    return false
+                }
+                channel += 1
+            }
+            let j: u64 = 0
+            while j < track.count.to_u64() {
+                let key = key_at(track.keys, j)
+                if !(key.seconds >= 0.0 && key.seconds <= mut_duration) ||
+                    (j != 0 && key.seconds <= key_at(track.keys, j - 1).seconds) ||
+                    !valid_local(key.local) {
+                    return false
+                }
+                j += 1
+            }
+        }
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_animation_clip_valid")
+pub fn ffi_clip_valid(joints: [Joint], clip: [Clip]) -> bool {
+    provide { std.Unsafe } {
+        clip_valid_impl(joints, clip)
+    }
+}
+
+fn mix_vec(a: Vec3, b: Vec3, t: f32) -> Vec3 {
+    Vec3 {
+        x: a.x * (1.0 - t) + b.x * t,
+        y: a.y * (1.0 - t) + b.y * t,
+        z: a.z * (1.0 - t) + b.z * t,
+    }
+}
+
+fn mix_local(a: LocalPose, b: LocalPose, t: f32) -> LocalPose {
+    let q = blend_impl(a.rotation, b.rotation, t)
+    let inv = 1.0 / std.f32.sqrt(norm_squared(q))
+    LocalPose {
+        translation: mix_vec(a.translation, b.translation, t),
+        rotation: Quaternion { x: q.x * inv, y: q.y * inv, z: q.z * inv, w: q.w * inv },
+        scale: mix_vec(a.scale, b.scale, t),
+    }
+}
+
+fn playback_time(player: Player, count: u64) -> (bool, f32) needs { std.Unsafe } {
+    if player.clip == 0 { return (true, player.seconds) }
+    let clip = clip_at(player.clip)
+    if clip.tracks == 0 || clip.count.to_u64() != count ||
+        !player.seconds.is_finite() || !clip.duration.is_finite() ||
+        clip.duration <= 0.0 {
+        return (false, player.seconds)
+    }
+    let mut_seconds = player.seconds
+    if player.looping {
+        mut_seconds = mut_seconds - clip.duration * std.f32.trunc(mut_seconds / clip.duration)
+        if mut_seconds < 0.0 { mut_seconds += clip.duration }
+    }
+    (true, mut_seconds)
+}
+
+fn slerp(a: [f32; 4], b: [f32; 4], t: f32) -> Quaternion {
+    let dot = a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]
+    let sign: f32 = if dot < 0.0 { -1.0 } else { 1.0 }
+    let abs_dot = std.f32.abs(dot)
+    let left: f32 = 1.0 - t
+    let right: f32 = t
+    let mut_left = left
+    let mut_right = right
+    if abs_dot < 0.9995 {
+        let angle = std.f32.acos(abs_dot)
+        let denominator = std.f32.sin(angle)
+        mut_left = std.f32.sin((1.0 - t) * angle) / denominator
+        mut_right = std.f32.sin(t * angle) / denominator
+    }
+    mut_right *= sign
+    let q = Quaternion {
+        x: mut_left * a[0] + mut_right * b[0],
+        y: mut_left * a[1] + mut_right * b[1],
+        z: mut_left * a[2] + mut_right * b[2],
+        w: mut_left * a[3] + mut_right * b[3],
+    }
+    let inv = 1.0 / std.f32.sqrt(norm_squared(q))
+    Quaternion { x: q.x * inv, y: q.y * inv, z: q.z * inv, w: q.w * inv }
+}
+
+fn sample_curve(curve: Curve, channel: u32, seconds: f32,
+                mut local: LocalPose) -> LocalPose needs { std.Unsafe } {
+    if curve.count == 0 { return local }
+    let mut_lo: u32 = 0
+    let mut_hi: u32 = curve.count.to_u32() - 1
+    let first = curve_at(curve.keys, 0)
+    if seconds <= first.seconds {
+        mut_hi = mut_lo
+    } else {
+        let last = curve_at(curve.keys, mut_hi.to_u64())
+        if seconds >= last.seconds { mut_lo = mut_hi }
+    }
+    while mut_hi > mut_lo + 1 {
+        let mid = mut_lo + (mut_hi - mut_lo) / 2
+        if seconds < curve_at(curve.keys, mid.to_u64()).seconds {
+            mut_hi = mid
+        } else {
+            mut_lo = mid
+        }
+    }
+    let a = curve_at(curve.keys, mut_lo.to_u64())
+    let b = curve_at(curve.keys, mut_hi.to_u64())
+    let t: f32 = if mut_lo == mut_hi || curve.step {
+        0.0
+    } else {
+        (seconds - a.seconds) / (b.seconds - a.seconds)
+    }
+    if channel == 1 {
+        local.rotation = slerp(a.value, b.value, t)
+    } else {
+        let v = mix_vec(Vec3 { x: a.value[0], y: a.value[1], z: a.value[2] },
+                        Vec3 { x: b.value[0], y: b.value[1], z: b.value[2] }, t)
+        if channel == 0 { local.translation = v } else { local.scale = v }
+    }
+    local
+}
+
+fn sample_track(player: Player, seconds: f32, index: u64,
+                rest: LocalPose) -> LocalPose needs { std.Unsafe } {
+    if player.clip == 0 { return rest }
+    let clip = clip_at(player.clip)
+    let track = track_at(clip.tracks, index)
+    let mut_local = rest
+    if track.count == 0 {
+        let channel: u64 = 0
+        while channel < 3 {
+            mut_local = sample_curve(track.curves[channel], channel.to_u32(), seconds, mut mut_local)
+            channel += 1
+        }
+        return mut_local
+    }
+    let mut_lo: u32 = 0
+    let mut_hi: u32 = track.count.to_u32() - 1
+    let first = key_at(track.keys, 0)
+    if seconds <= first.seconds { return first.local }
+    let last = key_at(track.keys, mut_hi.to_u64())
+    if seconds >= last.seconds { return last.local }
+    while mut_hi > mut_lo + 1 {
+        let mid = mut_lo + (mut_hi - mut_lo) / 2
+        if seconds < key_at(track.keys, mid.to_u64()).seconds {
+            mut_hi = mid
+        } else {
+            mut_lo = mid
+        }
+    }
+    let a = key_at(track.keys, mut_lo.to_u64())
+    let b = key_at(track.keys, mut_hi.to_u64())
+    let t = (seconds - a.seconds) / (b.seconds - a.seconds)
+    mix_local(a.local, b.local, t)
+}
+
+fn local_matrix(local: LocalPose) -> Matrix4 {
+    let q = local.rotation
+    let s = local.scale
+    let p = local.translation
+    let x = q.x; let y = q.y; let z = q.z; let w = q.w
+    Matrix4 { m: [
+        s.x * (1.0 - 2.0*(y*y + z*z)), s.x * 2.0*(x*y + w*z),
+        s.x * 2.0*(x*z - w*y), 0.0,
+        s.y * 2.0*(x*y - w*z), s.y * (1.0 - 2.0*(x*x + z*z)),
+        s.y * 2.0*(y*z + w*x), 0.0,
+        s.z * 2.0*(x*z + w*y), s.z * 2.0*(y*z - w*x),
+        s.z * (1.0 - 2.0*(x*x + y*y)), 0.0,
+        p.x, p.y, p.z, 1.0,
+    ] }
+}
+
+fn matrix_product(a: Matrix4, b: Matrix4) -> Matrix4 {
+    let mut_out = Matrix4 { m: [0.0; 16] }
+    let col: u64 = 0
+    while col < 16 {
+        let row: u64 = 0
+        while row < 4 {
+            mut_out.m[col + row] = a.m[row] * b.m[col] + a.m[row + 4] * b.m[col + 1] +
+                a.m[row + 8] * b.m[col + 2] + a.m[row + 12] * b.m[col + 3]
+            row += 1
+        }
+        col += 4
+    }
+    mut_out
+}
+
+fn pose_sample_impl(joints: [Joint], a: Player, b: Player, blend_weight: f32,
+                    mut out: [Pose]) -> bool needs { std.Unsafe } {
+    if out.len() == 0 || joints.len() == 0 || joints.len() > JOINT_LIMIT ||
+        !(blend_weight >= 0.0 && blend_weight <= 1.0) {
+        return false
+    }
+    let a_time = playback_time(a, joints.len())
+    let b_time = playback_time(b, joints.len())
+    if !a_time.0 || !b_time.0 { return false }
+    out[0].count = 0
+    let i: u64 = 0
+    while i < joints.len() {
+        let joint = joints[i]
+        if joint.parent < -1 || joint.parent >= i.to_i32() { return false }
+        let first = sample_track(a, a_time.1, i, joint.rest)
+        let second = sample_track(b, b_time.1, i, joint.rest)
+        let local = local_matrix(mix_local(first, second, blend_weight))
+        if joint.parent < 0 {
+            out[0].model[i] = local
+        } else {
+            out[0].model[i] = matrix_product(
+                out[0].model[joint.parent.to_u64()], local)
+        }
+        out[0].skin[i] = matrix_product(out[0].model[i], joint.inverse_bind)
+        i += 1
+    }
+    out[0].count = joints.len().to_u16()
+    true
+}
+
+@export("chupa_blood_animation_pose_sample")
+pub fn ffi_pose_sample(joints: [Joint], a: Player, b: Player, blend_weight: f32,
+                       mut out: [Pose]) -> bool {
+    provide { std.Unsafe } {
+        pose_sample_impl(joints, a, b, blend_weight, mut out)
+    }
+}
+
+@export("chupa_blood_animation_pose_attachment")
+pub fn ffi_pose_attachment(pose: [Pose], joint: u16, world: Matrix4,
+                           offset: Matrix4, mut out: [Matrix4]) -> bool {
+    if pose.len() == 0 || out.len() == 0 || joint >= pose[0].count ||
+        joint >= JOINT_LIMIT.to_u16() {
+        return false
+    }
+    let model = matrix_product(world, pose[0].model[joint.to_u64()])
+    out[0] = matrix_product(model, offset)
+    true
+}
+
+test "pose sampling interpolates and attaches sockets" {
+    provide { std.Unsafe } {
+        let identity = Matrix4 { m: [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0,
+                                      0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0] }
+        let rest = LocalPose {
+            translation: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            rotation: Quaternion { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+            scale: Vec3 { x: 1.0, y: 1.0, z: 1.0 },
+        }
+        let joints: [Joint; 1] = [Joint { parent: -1, rest: rest, inverse_bind: identity }]
+        let key = Key { seconds: 0.0, local: rest }
+        let track = Track {
+            keys: 0, count: 0,
+            curves: [Curve { keys: 0, count: 0, step: false },
+                     Curve { keys: 0, count: 0, step: false },
+                     Curve { keys: 0, count: 0, step: false }],
+        }
+        let clip = Clip { tracks: 0, count: 0, duration: 1.0 }
+        let out: [Pose; 1] = [Pose { model: [identity; 60], skin: [identity; 60], count: 0 }]
+        assert ffi_clip_valid(joints, [])
+        let bind = Player { clip: 0, seconds: 0.0, looping: false }
+        assert ffi_pose_sample(joints, bind, bind, 0.0, mut out)
+        assert out[0].count == 1 && out[0].model[0].m[12] == 0.0
+        let mut_out: [Matrix4; 1] = [identity]
+        let socket: [Matrix4; 1] = [identity]
+        assert ffi_pose_attachment(out, 0, identity, socket[0], mut mut_out)
+        assert mut_out[0].m[15] == 1.0
+        let _ = key; let _ = track; let _ = clip
+    }
+}

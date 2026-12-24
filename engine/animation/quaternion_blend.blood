@@ -4,8 +4,7 @@ namespace chupa.animation
 pub struct Quaternion { x: f32, y: f32, z: f32, w: f32 }
 
 // The public operation is a linear blend. Normalization belongs to the caller.
-@export("chupa_blood_animation_quaternion_blend")
-pub fn blend(a: Quaternion, b: Quaternion, weight: f32) -> Quaternion {
+pub fn blend_impl(a: Quaternion, b: Quaternion, weight: f32) -> Quaternion {
     let inverse = 1.0 - weight
     let t = if a.x*b.x + a.y*b.y + a.z*b.z + a.w*b.w < 0.0 { -weight } else { weight }
     Quaternion {
@@ -14,6 +13,11 @@ pub fn blend(a: Quaternion, b: Quaternion, weight: f32) -> Quaternion {
         z: a.z*inverse + b.z*t,
         w: a.w*inverse + b.w*t,
     }
+}
+
+@export("chupa_blood_animation_quaternion_blend")
+pub fn blend(a: Quaternion, b: Quaternion, weight: f32) -> Quaternion {
+    blend_impl(a, b, weight)
 }
 
 test "opposite signs use the shorter arc without normalizing" {
