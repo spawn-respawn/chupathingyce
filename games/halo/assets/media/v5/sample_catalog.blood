@@ -183,10 +183,15 @@ pub fn ffi_sample_catalog(tags: [u8], samples_bytes: u64, bank_start: u32,
 @export("chupa_blood_halo_sample_catalog_prepare")
 pub fn ffi_sample_catalog_prepare(tags: [u8], samples_read_at: u64,
     samples_bytes: u64, bank_start: u32, mut out: [u8]) -> CatalogResult {
+    sample_catalog_prepare(tags, samples_read_at, samples_bytes, bank_start, mut out)
+}
+
+pub fn sample_catalog_prepare(tags: [u8], samples_read_at: u64,
+    samples_bytes: u64, bank_start: u32, mut out: [u8]) -> CatalogResult {
     if samples_read_at == 0 {
-        return CatalogResult { valid: false, count: 0 }
-    }
-    open_samples(tags, samples_bytes, bank_start, mut out)
+            return CatalogResult { valid: false, count: 0 }
+        }
+        open_samples(tags, samples_bytes, bank_start, mut out)
 }
 
 fn sample_read_record(data: [u8], index: u64) -> SampleRecord fails { CatalogError } {

@@ -348,15 +348,20 @@ fn bsp_pass(tags: [u8], structures: [u8], bank_start: u32,
 @export("chupa_blood_halo_bsp_catalog")
 pub fn ffi_bsp_catalog(tags: [u8], structures: [u8], bank_start: u32,
     mut out: [u8]) -> u64 {
+    bsp_catalog(tags, structures, bank_start, mut out)
+}
+
+pub fn bsp_catalog(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
     let probe = try { bsp_pass(tags, structures, bank_start, mut out, false, 0)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if out.len() < probe.total { return probe.total }
-    let payload_base = 8 + probe.count.to_u64() * 48
-    let built = try { bsp_pass(tags, structures, bank_start, mut out, true, payload_base)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if built.count != probe.count || built.total != probe.total { return 0 }
-    if !bsp_write_u32(mut out, 0, built.count) || !bsp_write_u32(mut out, 4, 0) { return 0 }
-    built.total
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < probe.total { return probe.total }
+        let payload_base = 8 + probe.count.to_u64() * 48
+        let built = try { bsp_pass(tags, structures, bank_start, mut out, true, payload_base)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if built.count != probe.count || built.total != probe.total { return 0 }
+        if !bsp_write_u32(mut out, 0, built.count) || !bsp_write_u32(mut out, 4, 0) { return 0 }
+        built.total
 }
 
 test "scenario structure catalog emits portable collision sections" {
@@ -475,47 +480,52 @@ pub fn ffi_bsp_catalog_validate(blob: [u8]) -> u32 {
 
 @export("chupa_blood_halo_bsp_catalog_info")
 pub fn ffi_bsp_catalog_info(blob: [u8], section: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        let count = bsp_blob_validate(blob)
-        if count == BSP_BLOB_NONE || section >= count || out_addr == 0 { return false }
-        let m = 8 + section.to_u64() * BSP_META_BYTES
-        let ptr = std.ffi.MutPtr.from_raw<u32>(out_addr)
-        let i: u64 = 0
-        while i < 11 {
-            ptr.write_at(i, bsp_blob_u32(blob, m + i * 4))
-            i += 1
-        }
-        true
-    }
+    provide { std.Unsafe } { bsp_catalog_info(blob, section, out_addr) }
+}
+
+pub fn bsp_catalog_info(blob: [u8], section: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    let count = bsp_blob_validate(blob)
+            if count == BSP_BLOB_NONE || section >= count || out_addr == 0 { return false }
+            let m = 8 + section.to_u64() * BSP_META_BYTES
+            let ptr = std.ffi.MutPtr.from_raw<u32>(out_addr)
+            let i: u64 = 0
+            while i < 11 {
+                ptr.write_at(i, bsp_blob_u32(blob, m + i * 4))
+                i += 1
+            }
+            true
 }
 
 @export("chupa_blood_halo_bsp_catalog_read")
 pub fn ffi_bsp_catalog_read(blob: [u8], section: u32, out_addr: u64,
                             capacity: u32) -> bool {
-    provide { std.Unsafe } {
-        let count = bsp_blob_validate(blob)
-        if count == BSP_BLOB_NONE || section >= count || out_addr == 0 { return false }
-        let payload = 8 + count.to_u64() * BSP_META_BYTES
-        let mut_at = payload
-        let i: u32 = 0
-        while i <= section {
-            let m = 8 + i.to_u64() * BSP_META_BYTES
-            let bytes = bsp_blob_u32(blob, m + 4).to_u64()
-            if i == section {
-                if bytes == 0 || capacity.to_u64() < bytes || payload + bytes > blob.len() {
-                    return false
+    provide { std.Unsafe } { bsp_catalog_read(blob, section, out_addr, capacity) }
+}
+
+pub fn bsp_catalog_read(blob: [u8], section: u32, out_addr: u64,
+                            capacity: u32) -> bool needs { std.Unsafe } {
+    let count = bsp_blob_validate(blob)
+            if count == BSP_BLOB_NONE || section >= count || out_addr == 0 { return false }
+            let payload = 8 + count.to_u64() * BSP_META_BYTES
+            let mut_at = payload
+            let i: u32 = 0
+            while i <= section {
+                let m = 8 + i.to_u64() * BSP_META_BYTES
+                let bytes = bsp_blob_u32(blob, m + 4).to_u64()
+                if i == section {
+                    if bytes == 0 || capacity.to_u64() < bytes || payload + bytes > blob.len() {
+                        return false
+                    }
+                    let out = std.ffi.MutPtr.from_raw<u8>(out_addr)
+                    let k: u64 = 0
+                    while k < bytes {
+                        out.write_at(k, blob[mut_at + k])
+                        k += 1
+                    }
+                    return true
                 }
-                let out = std.ffi.MutPtr.from_raw<u8>(out_addr)
-                let k: u64 = 0
-                while k < bytes {
-                    out.write_at(k, blob[mut_at + k])
-                    k += 1
-                }
-                return true
+                mut_at += bytes
+                i += 1
             }
-            mut_at += bytes
-            i += 1
-        }
-        false
-    }
+            false
 }

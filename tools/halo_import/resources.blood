@@ -96,5 +96,10 @@ fn emit(mut tags: [u8], payload: [u8], bank: u32, start: u64, token: u64) -> u64
 @export("chupa_blood_halo_emit_bank")
 pub fn emit_bank(mut tags: [u8], payload: [u8], bank: u32, start: u64, token: u64) -> u64
     needs { BankSink } {
+    emit_bank_native(mut tags, payload, bank, start, token)
+}
+
+pub fn emit_bank_native(mut tags: [u8], payload: [u8], bank: u32, start: u64, token: u64) -> u64
+    needs { BankSink } {
     try { emit(mut tags, payload, bank, start, token)? } catch { std.Malformed { .. } => 0 }
 }

@@ -529,13 +529,17 @@ fn enc_json(tags: [u8], mut out: [u8], write: bool) -> u64 fails { CatalogError 
 
 @export("chupa_blood_halo_world_encounter")
 pub fn ffi_world_encounter(tags: [u8], mut out: [u8]) -> u64 {
+    world_encounter(tags, mut out)
+}
+
+pub fn world_encounter(tags: [u8], mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let required = try { enc_json(tags, mut empty, false)? }
-        catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
-    if required == 0 { return 0 }
-    if out.len() < required { return required }
-    let written = try { enc_json(tags, mut out, true)? }
-        catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
-    if written != required { return 0xffffffffffffffff }
-    required
+        let required = try { enc_json(tags, mut empty, false)? }
+            catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+        if required == 0 { return 0 }
+        if out.len() < required { return required }
+        let written = try { enc_json(tags, mut out, true)? }
+            catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+        if written != required { return 0xffffffffffffffff }
+        required
 }

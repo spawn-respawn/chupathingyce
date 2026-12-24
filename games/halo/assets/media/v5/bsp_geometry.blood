@@ -385,23 +385,28 @@ fn geom_pass(tags: [u8], structures: [u8], bank_start: u32, mut out: [u8],
 @export("chupa_blood_halo_bsp_geometry")
 pub fn ffi_bsp_geometry(tags: [u8], structures: [u8], bank_start: u32,
     mut out: [u8]) -> u64 {
+    bsp_geometry(tags, structures, bank_start, mut out)
+}
+
+pub fn bsp_geometry(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let probe = try { geom_pass(tags, structures, bank_start, mut empty, false,
-        GeometryPass { sections: 0, primitives: 0, vertices: 0, indices: 0, total: 0 })? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if out.len() < probe.total { return probe.total }
-    let built = try { geom_pass(tags, structures, bank_start, mut out, true, probe)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if built.sections != probe.sections || built.primitives != probe.primitives ||
-        built.vertices != probe.vertices || built.indices != probe.indices ||
-        built.total != probe.total {
-        return 0
-    }
-    out[0] = 67; out[1] = 71; out[2] = 69; out[3] = 79
-    if !geom_put_u32(mut out, 4, 1) ||
-        !geom_put_u32(mut out, 8, probe.sections) ||
-        !geom_put_u32(mut out, 12, 0) {
-        return 0
-    }
-    probe.total
+        let probe = try { geom_pass(tags, structures, bank_start, mut empty, false,
+            GeometryPass { sections: 0, primitives: 0, vertices: 0, indices: 0, total: 0 })? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < probe.total { return probe.total }
+        let built = try { geom_pass(tags, structures, bank_start, mut out, true, probe)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if built.sections != probe.sections || built.primitives != probe.primitives ||
+            built.vertices != probe.vertices || built.indices != probe.indices ||
+            built.total != probe.total {
+            return 0
+        }
+        out[0] = 67; out[1] = 71; out[2] = 69; out[3] = 79
+        if !geom_put_u32(mut out, 4, 1) ||
+            !geom_put_u32(mut out, 8, probe.sections) ||
+            !geom_put_u32(mut out, 12, 0) {
+            return 0
+        }
+        probe.total
 }

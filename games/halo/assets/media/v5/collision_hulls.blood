@@ -150,23 +150,27 @@ fn hull_pass(tags: [u8], mut out: [u8], write: bool, payload_start: u64) -> Hull
 
 @export("chupa_blood_halo_object_hulls")
 pub fn ffi_object_hulls(tags: [u8], mut out: [u8]) -> u64 {
+    object_hulls(tags, mut out)
+}
+
+pub fn object_hulls(tags: [u8], mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let probe = try { hull_pass(tags, mut empty, false, 0)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if out.len() < probe.total { return probe.total }
-    if probe.total == 0 { return 0 }
-    if !chupa.assets.span_valid(out.len(), 0, probe.total) { return 0 }
-    let payload_start = 16 + probe.count.to_u64() * 32
-    let built = try { hull_pass(tags, mut out, true, payload_start)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if built.count != probe.count || built.payload != probe.payload || built.total != probe.total {
-        return 0
-    }
-    out[0] = 72; out[1] = 85; out[2] = 76; out[3] = 76
-    if !hull_put_u32(mut out, 4, 1) ||
-        !hull_put_u32(mut out, 8, probe.count) ||
-        !hull_put_u32(mut out, 12, 0) {
-        return 0
-    }
-    probe.total
+        let probe = try { hull_pass(tags, mut empty, false, 0)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < probe.total { return probe.total }
+        if probe.total == 0 { return 0 }
+        if !chupa.assets.span_valid(out.len(), 0, probe.total) { return 0 }
+        let payload_start = 16 + probe.count.to_u64() * 32
+        let built = try { hull_pass(tags, mut out, true, payload_start)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if built.count != probe.count || built.payload != probe.payload || built.total != probe.total {
+            return 0
+        }
+        out[0] = 72; out[1] = 85; out[2] = 76; out[3] = 76
+        if !hull_put_u32(mut out, 4, 1) ||
+            !hull_put_u32(mut out, 8, probe.count) ||
+            !hull_put_u32(mut out, 12, 0) {
+            return 0
+        }
+        probe.total
 }

@@ -260,20 +260,24 @@ fn obj_fill(tags: [u8], mut out: [u8], counts: ObjPass) -> bool fails { CatalogE
 
 @export("chupa_blood_halo_object_catalog")
 pub fn ffi_object_catalog(tags: [u8], mut out: [u8]) -> u64 {
+    object_catalog(tags, mut out)
+}
+
+pub fn object_catalog(tags: [u8], mut out: [u8]) -> u64 {
     let counts = try { obj_count(tags)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if out.len() < counts.total { return counts.total }
-    if !obj_zero(mut out, 0, counts.total) { return 0 }
-    let ok = try { obj_fill(tags, mut out, counts)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if !ok ||
-        !obj_put_u32(mut out, 0, counts.objects) ||
-        !obj_put_u32(mut out, 4, counts.details) ||
-        !obj_put_u32(mut out, 8, counts.tags) ||
-        !obj_put_u32(mut out, 12, 0) {
-        return 0
-    }
-    counts.total
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < counts.total { return counts.total }
+        if !obj_zero(mut out, 0, counts.total) { return 0 }
+        let ok = try { obj_fill(tags, mut out, counts)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if !ok ||
+            !obj_put_u32(mut out, 0, counts.objects) ||
+            !obj_put_u32(mut out, 4, counts.details) ||
+            !obj_put_u32(mut out, 8, counts.tags) ||
+            !obj_put_u32(mut out, 12, 0) {
+            return 0
+        }
+        counts.total
 }
 
 // C shell adapter accessors over the packed object catalog blob.
@@ -327,89 +331,101 @@ pub fn ffi_object_catalog_validate(blob: [u8]) -> bool {
 
 @export("chupa_blood_halo_object_info")
 pub fn ffi_object_info(blob: [u8], tag: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !obj_blob_valid(blob) { return false }
-        let entry = obj_blob_find(blob, tag)
-        if entry == 0xffffffffffffffff { return false }
-        obj_blob_copy(blob, entry + 4, 48, out_addr)
-    }
+    provide { std.Unsafe } { object_info(blob, tag, out_addr) }
+}
+
+pub fn object_info(blob: [u8], tag: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !obj_blob_valid(blob) { return false }
+            let entry = obj_blob_find(blob, tag)
+            if entry == 0xffffffffffffffff { return false }
+            obj_blob_copy(blob, entry + 4, 48, out_addr)
 }
 
 @export("chupa_blood_halo_equipment_info")
 pub fn ffi_equipment_info(blob: [u8], tag: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !obj_blob_valid(blob) || out_addr == 0 { return false }
-        let entry = obj_blob_find(blob, tag)
-        if entry == 0xffffffffffffffff || obj_blob_u16(blob, entry + 48) != 3 {
-            return false
-        }
-        let index = obj_blob_u32(blob, entry + 52)
-        let detail = obj_blob_detail(blob, index.to_u64())
-        if detail == 0xffffffffffffffff { return false }
-        let sound = obj_blob_u32(blob, detail + 24)
-        let ptr = std.ffi.MutPtr.from_raw<u32>(out_addr)
-        ptr.write_at(0, obj_blob_u16(blob, detail + 16).to_u32())
-        ptr.write_at(1, if sound == OBJ_NONE { OBJ_NONE } else { sound & 0xffff })
-        let iptr = std.ffi.MutPtr.from_raw<i32>(out_addr + 8)
-        iptr.write_at(0, obj_blob_u16(blob, detail + 18).to_i16().to_i32())
-        ptr.write_at(3, obj_blob_u32(blob, detail + 20))
-        true
-    }
+    provide { std.Unsafe } { equipment_info(blob, tag, out_addr) }
+}
+
+pub fn equipment_info(blob: [u8], tag: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !obj_blob_valid(blob) || out_addr == 0 { return false }
+            let entry = obj_blob_find(blob, tag)
+            if entry == 0xffffffffffffffff || obj_blob_u16(blob, entry + 48) != 3 {
+                return false
+            }
+            let index = obj_blob_u32(blob, entry + 52)
+            let detail = obj_blob_detail(blob, index.to_u64())
+            if detail == 0xffffffffffffffff { return false }
+            let sound = obj_blob_u32(blob, detail + 24)
+            let ptr = std.ffi.MutPtr.from_raw<u32>(out_addr)
+            ptr.write_at(0, obj_blob_u16(blob, detail + 16).to_u32())
+            ptr.write_at(1, if sound == OBJ_NONE { OBJ_NONE } else { sound & 0xffff })
+            let iptr = std.ffi.MutPtr.from_raw<i32>(out_addr + 8)
+            iptr.write_at(0, obj_blob_u16(blob, detail + 18).to_i16().to_i32())
+            ptr.write_at(3, obj_blob_u32(blob, detail + 20))
+            true
 }
 
 @export("chupa_blood_halo_device_info")
 pub fn ffi_device_info(blob: [u8], tag: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !obj_blob_valid(blob) { return false }
-        let entry = obj_blob_find(blob, tag)
-        if entry == 0xffffffffffffffff { return false }
-        let kind = obj_blob_u16(blob, entry + 48)
-        if kind < 7 || kind > 9 { return false }
-        let index = obj_blob_u32(blob, entry + 52)
-        let detail = obj_blob_detail(blob, index.to_u64())
-        if detail == 0xffffffffffffffff { return false }
-        obj_blob_copy(blob, detail + 32, 24, out_addr)
-    }
+    provide { std.Unsafe } { device_info(blob, tag, out_addr) }
+}
+
+pub fn device_info(blob: [u8], tag: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !obj_blob_valid(blob) { return false }
+            let entry = obj_blob_find(blob, tag)
+            if entry == 0xffffffffffffffff { return false }
+            let kind = obj_blob_u16(blob, entry + 48)
+            if kind < 7 || kind > 9 { return false }
+            let index = obj_blob_u32(blob, entry + 52)
+            let detail = obj_blob_detail(blob, index.to_u64())
+            if detail == 0xffffffffffffffff { return false }
+            obj_blob_copy(blob, detail + 32, 24, out_addr)
 }
 
 @export("chupa_blood_halo_item_read")
 pub fn ffi_item_read(blob: [u8], index: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !obj_blob_valid(blob) { return false }
-        let entry = obj_blob_find(blob, index & 0xffff)
-        if entry == 0xffffffffffffffff || obj_blob_u32(blob, entry) != index {
-            return false
-        }
-        let kind = obj_blob_u16(blob, entry + 48)
-        if kind < 2 || kind > 4 { return false }
-        let detail = obj_blob_detail(blob, obj_blob_u32(blob, entry + 52).to_u64())
-        if detail == 0xffffffffffffffff { return false }
-        obj_blob_copy(blob, detail, 12, out_addr)
-    }
+    provide { std.Unsafe } { item_read(blob, index, out_addr) }
+}
+
+pub fn item_read(blob: [u8], index: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !obj_blob_valid(blob) { return false }
+            let entry = obj_blob_find(blob, index & 0xffff)
+            if entry == 0xffffffffffffffff || obj_blob_u32(blob, entry) != index {
+                return false
+            }
+            let kind = obj_blob_u16(blob, entry + 48)
+            if kind < 2 || kind > 4 { return false }
+            let detail = obj_blob_detail(blob, obj_blob_u32(blob, entry + 52).to_u64())
+            if detail == 0xffffffffffffffff { return false }
+            obj_blob_copy(blob, detail, 12, out_addr)
 }
 
 @export("chupa_blood_halo_equipment_read")
 pub fn ffi_equipment_read(blob: [u8], index: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !obj_blob_valid(blob) { return false }
-        let entry = obj_blob_find(blob, index & 0xffff)
-        if entry == 0xffffffffffffffff || obj_blob_u32(blob, entry) != index ||
-            obj_blob_u16(blob, entry + 48) != 3 { return false }
-        let detail = obj_blob_detail(blob, obj_blob_u32(blob, entry + 52).to_u64())
-        if detail == 0xffffffffffffffff { return false }
-        obj_blob_copy(blob, detail + 16, 12, out_addr)
-    }
+    provide { std.Unsafe } { equipment_read(blob, index, out_addr) }
+}
+
+pub fn equipment_read(blob: [u8], index: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !obj_blob_valid(blob) { return false }
+            let entry = obj_blob_find(blob, index & 0xffff)
+            if entry == 0xffffffffffffffff || obj_blob_u32(blob, entry) != index ||
+                obj_blob_u16(blob, entry + 48) != 3 { return false }
+            let detail = obj_blob_detail(blob, obj_blob_u32(blob, entry + 52).to_u64())
+            if detail == 0xffffffffffffffff { return false }
+            obj_blob_copy(blob, detail + 16, 12, out_addr)
 }
 
 @export("chupa_blood_halo_machine_read")
 pub fn ffi_machine_read(blob: [u8], index: u32, out_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        if !obj_blob_valid(blob) { return false }
-        let entry = obj_blob_find(blob, index & 0xffff)
-        if entry == 0xffffffffffffffff || obj_blob_u32(blob, entry) != index ||
-            obj_blob_u16(blob, entry + 48) != 7 { return false }
-        let detail = obj_blob_detail(blob, obj_blob_u32(blob, entry + 52).to_u64())
-        if detail == 0xffffffffffffffff { return false }
-        obj_blob_copy(blob, detail + 56, 24, out_addr)
-    }
+    provide { std.Unsafe } { machine_read(blob, index, out_addr) }
+}
+
+pub fn machine_read(blob: [u8], index: u32, out_addr: u64) -> bool needs { std.Unsafe } {
+    if !obj_blob_valid(blob) { return false }
+            let entry = obj_blob_find(blob, index & 0xffff)
+            if entry == 0xffffffffffffffff || obj_blob_u32(blob, entry) != index ||
+                obj_blob_u16(blob, entry + 48) != 7 { return false }
+            let detail = obj_blob_detail(blob, obj_blob_u32(blob, entry + 52).to_u64())
+            if detail == 0xffffffffffffffff { return false }
+            obj_blob_copy(blob, detail + 56, 24, out_addr)
 }

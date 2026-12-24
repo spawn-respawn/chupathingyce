@@ -629,30 +629,35 @@ fn live_pass(tags: [u8], bsp_geometry: [u8], environment: [u8], mut out: [u8],
 @export("chupa_blood_halo_world_live_geometry")
 pub fn ffi_world_live_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8],
     mut out: [u8]) -> u64 {
+    world_live_geometry(tags, bsp_geometry, environment, mut out)
+}
+
+pub fn world_live_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8],
+    mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let zero = LivePlan { model_prims: 0, model_verts: 0, model_indices: 0,
-        total_prims: 0, total_verts: 0, total_indices: 0, skin_start: 0,
-        palette: 0, bindings: 0, rigs: 0, total: 0 }
-    let probe = try { live_pass(tags, bsp_geometry, environment, mut empty, false, zero)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    let info = try { glb_geometry_info(bsp_geometry)? } catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    let layout = live_layout(info, probe)
-    if layout.total > 0x40000000 { return 0 }
-    if out.len() < layout.total { return layout.total }
-    let plan = probe
-    let plan2 = LivePlan { model_prims: plan.model_prims, model_verts: plan.model_verts,
-        model_indices: plan.model_indices, total_prims: plan.total_prims,
-        total_verts: plan.total_verts, total_indices: plan.total_indices,
-        skin_start: plan.skin_start, palette: plan.palette,
-        bindings: plan.bindings, rigs: plan.rigs, total: layout.total }
-    let written = try { live_pass(tags, bsp_geometry, environment, mut out, true, plan2)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    if written.model_prims != plan.model_prims || written.model_verts != plan.model_verts ||
-        written.model_indices != plan.model_indices || written.skin_start != plan.skin_start ||
-        written.palette != plan.palette || written.bindings != plan.bindings ||
-        written.rigs != plan.rigs || written.total_prims != plan.total_prims ||
-        written.total_verts != plan.total_verts || written.total_indices != plan.total_indices {
-        return 0
-    }
-    layout.total
+        let zero = LivePlan { model_prims: 0, model_verts: 0, model_indices: 0,
+            total_prims: 0, total_verts: 0, total_indices: 0, skin_start: 0,
+            palette: 0, bindings: 0, rigs: 0, total: 0 }
+        let probe = try { live_pass(tags, bsp_geometry, environment, mut empty, false, zero)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        let info = try { glb_geometry_info(bsp_geometry)? } catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        let layout = live_layout(info, probe)
+        if layout.total > 0x40000000 { return 0 }
+        if out.len() < layout.total { return layout.total }
+        let plan = probe
+        let plan2 = LivePlan { model_prims: plan.model_prims, model_verts: plan.model_verts,
+            model_indices: plan.model_indices, total_prims: plan.total_prims,
+            total_verts: plan.total_verts, total_indices: plan.total_indices,
+            skin_start: plan.skin_start, palette: plan.palette,
+            bindings: plan.bindings, rigs: plan.rigs, total: layout.total }
+        let written = try { live_pass(tags, bsp_geometry, environment, mut out, true, plan2)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if written.model_prims != plan.model_prims || written.model_verts != plan.model_verts ||
+            written.model_indices != plan.model_indices || written.skin_start != plan.skin_start ||
+            written.palette != plan.palette || written.bindings != plan.bindings ||
+            written.rigs != plan.rigs || written.total_prims != plan.total_prims ||
+            written.total_verts != plan.total_verts || written.total_indices != plan.total_indices {
+            return 0
+        }
+        layout.total
 }

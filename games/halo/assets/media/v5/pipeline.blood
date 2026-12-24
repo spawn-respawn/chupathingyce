@@ -129,62 +129,82 @@ fn pipeline_live_geometry(tags: [u8], geometry: [u8], environment: [u8]) -> std.
 @export("chupa_blood_halo_bsp_glb_pipeline")
 pub fn ffi_bsp_glb_pipeline(tags: [u8], pixels: [u8], structures: [u8],
     bank_start: u32, mut out: [u8]) -> u64 {
+    bsp_glb_pipeline(tags, pixels, structures, bank_start, mut out)
+}
+
+pub fn bsp_glb_pipeline(tags: [u8], pixels: [u8], structures: [u8],
+    bank_start: u32, mut out: [u8]) -> u64 {
     let geometry = pipeline_geometry(tags, structures, bank_start)
-    if geometry.len() == 0 { return 0 }
-    let empty: [u8; 0] = []
-    glb_emit(tags, pixels, geometry.view_of(), empty, empty, mut out)
+        if geometry.len() == 0 { return 0 }
+        let empty: [u8; 0] = []
+        glb_emit(tags, pixels, geometry.view_of(), empty, empty, mut out)
 }
 
 @export("chupa_blood_halo_world_glb_pipeline")
 pub fn ffi_world_glb_pipeline(tags: [u8], pixels: [u8], structures: [u8],
     bank_start: u32, mut out: [u8]) -> u64 {
+    world_glb_pipeline(tags, pixels, structures, bank_start, mut out)
+}
+
+pub fn world_glb_pipeline(tags: [u8], pixels: [u8], structures: [u8],
+    bank_start: u32, mut out: [u8]) -> u64 {
     let geometry = pipeline_geometry(tags, structures, bank_start)
-    if geometry.len() == 0 { return 0 }
-    let environment = pipeline_environment(tags, structures, bank_start)
-    if environment.len() == 0 { return 0 }
-    let world = pipeline_world(tags, geometry.view_of(), environment.view_of())
-    if world.len() == 0 { return 0 }
-    let empty: [u8; 0] = []
-    let binding_bytes = encode_world_bindings(tags, world.view_of(), mut empty)
-    if binding_bytes == 0xffffffffffffffff { return 0 }
-    let bindings = std.Vec.zeroed_u8(binding_bytes)
-    if binding_bytes != 0 {
-        let written = encode_world_bindings(tags, world.view_of(),
-            mut bindings.view_of_mut())
-        if written != binding_bytes { return 0 }
-    }
-    glb_emit(tags, pixels, world.view_of(), environment.view_of(),
-        bindings.view_of(), mut out)
+        if geometry.len() == 0 { return 0 }
+        let environment = pipeline_environment(tags, structures, bank_start)
+        if environment.len() == 0 { return 0 }
+        let world = pipeline_world(tags, geometry.view_of(), environment.view_of())
+        if world.len() == 0 { return 0 }
+        let empty: [u8; 0] = []
+        let binding_bytes = encode_world_bindings(tags, world.view_of(), mut empty)
+        if binding_bytes == 0xffffffffffffffff { return 0 }
+        let bindings = std.Vec.zeroed_u8(binding_bytes)
+        if binding_bytes != 0 {
+            let written = encode_world_bindings(tags, world.view_of(),
+                mut bindings.view_of_mut())
+            if written != binding_bytes { return 0 }
+        }
+        glb_emit(tags, pixels, world.view_of(), environment.view_of(),
+            bindings.view_of(), mut out)
 }
 
 @export("chupa_blood_halo_world_live_glb_pipeline")
 pub fn ffi_world_live_glb_pipeline(tags: [u8], pixels: [u8], structures: [u8],
     bank_start: u32, mut out: [u8]) -> u64 {
+    world_live_glb_pipeline(tags, pixels, structures, bank_start, mut out)
+}
+
+pub fn world_live_glb_pipeline(tags: [u8], pixels: [u8], structures: [u8],
+    bank_start: u32, mut out: [u8]) -> u64 {
     let geometry = pipeline_geometry(tags, structures, bank_start)
-    if geometry.len() == 0 { return 0 }
-    let environment = pipeline_environment(tags, structures, bank_start)
-    if environment.len() == 0 { return 0 }
-    let live = pipeline_live_geometry(tags, geometry.view_of(), environment.view_of())
-    if live.len() == 0 { return 0 }
-    live_emit(tags, pixels, live.view_of(), environment.view_of(), mut out)
+        if geometry.len() == 0 { return 0 }
+        let environment = pipeline_environment(tags, structures, bank_start)
+        if environment.len() == 0 { return 0 }
+        let live = pipeline_live_geometry(tags, geometry.view_of(), environment.view_of())
+        if live.len() == 0 { return 0 }
+        live_emit(tags, pixels, live.view_of(), environment.view_of(), mut out)
 }
 
 @export("chupa_blood_halo_objects_catalog_wrap")
 pub fn ffi_objects_catalog_wrap(tags: [u8], schema: [u8], digest: [u8],
     mut out: [u8]) -> u64 {
+    objects_catalog_wrap(tags, schema, digest, mut out)
+}
+
+pub fn objects_catalog_wrap(tags: [u8], schema: [u8], digest: [u8],
+    mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let required = try { obj_catalog_pass(tags, schema, digest, mut empty, false)? }
-        catch {
-            CatalogError.Malformed { .. } |
-            chupa.serialization.ReadError.Truncated { .. } => return 0
-        }
-    if required == 0 { return 0 }
-    if out.len() < required { return required }
-    let written = try { obj_catalog_pass(tags, schema, digest, mut out, true)? }
-        catch {
-            CatalogError.Malformed { .. } |
-            chupa.serialization.ReadError.Truncated { .. } => return 0
-        }
-    if written != required { return 0 }
-    required
+        let required = try { obj_catalog_pass(tags, schema, digest, mut empty, false)? }
+            catch {
+                CatalogError.Malformed { .. } |
+                chupa.serialization.ReadError.Truncated { .. } => return 0
+            }
+        if required == 0 { return 0 }
+        if out.len() < required { return required }
+        let written = try { obj_catalog_pass(tags, schema, digest, mut out, true)? }
+            catch {
+                CatalogError.Malformed { .. } |
+                chupa.serialization.ReadError.Truncated { .. } => return 0
+            }
+        if written != required { return 0 }
+        required
 }

@@ -281,15 +281,22 @@ pub fn ffi_world_manifest(world: [u8], section: [u8], geometry_name: [u8], geome
     collision_name: [u8], collision: [u8], spawns_name: [u8], spawns: [u8],
     objects_name: [u8], objects: [u8], hulls_name: [u8], hulls: [u8],
     mut out: [u8]) -> u64 {
+    world_manifest(world, section, geometry_name, geometry, collision_name, collision, spawns_name, spawns, objects_name, objects, hulls_name, hulls, mut out)
+}
+
+pub fn world_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
+    collision_name: [u8], collision: [u8], spawns_name: [u8], spawns: [u8],
+    objects_name: [u8], objects: [u8], hulls_name: [u8], hulls: [u8],
+    mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let required = man_manifest(world, section, geometry_name, geometry,
-        collision_name, collision, spawns_name, spawns, objects_name, objects,
-        hulls_name, hulls, mut empty, false)
-    if required == 0 { return 0 }
-    if out.len() < required { return required }
-    let written = man_manifest(world, section, geometry_name, geometry,
-        collision_name, collision, spawns_name, spawns, objects_name, objects,
-        hulls_name, hulls, mut out, true)
-    if written != required { return 0 }
-    required
+        let required = man_manifest(world, section, geometry_name, geometry,
+            collision_name, collision, spawns_name, spawns, objects_name, objects,
+            hulls_name, hulls, mut empty, false)
+        if required == 0 { return 0 }
+        if out.len() < required { return required }
+        let written = man_manifest(world, section, geometry_name, geometry,
+            collision_name, collision, spawns_name, spawns, objects_name, objects,
+            hulls_name, hulls, mut out, true)
+        if written != required { return 0 }
+        required
 }

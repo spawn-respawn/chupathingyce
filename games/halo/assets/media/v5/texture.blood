@@ -299,15 +299,20 @@ fn write_ktx2(plan: TexturePlan, pixels: [u8], mut out: [u8]) -> bool {
 @export("chupa_blood_halo_bitmap_ktx2")
 pub fn ffi_bitmap_ktx2(tags: [u8], pixels: [u8], tag: u32, image: u32,
     mut out: [u8]) -> u64 {
+    bitmap_ktx2(tags, pixels, tag, image, mut out)
+}
+
+pub fn bitmap_ktx2(tags: [u8], pixels: [u8], tag: u32, image: u32,
+    mut out: [u8]) -> u64 {
     let plan = try { plan_texture(tags, pixels, tag, image)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if out.len() < plan.ktx.total_bytes {
-        return plan.ktx.total_bytes
-    }
-    if !write_ktx2(plan, pixels, mut out) {
-        return 0
-    }
-    plan.ktx.total_bytes
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < plan.ktx.total_bytes {
+            return plan.ktx.total_bytes
+        }
+        if !write_ktx2(plan, pixels, mut out) {
+            return 0
+        }
+        plan.ktx.total_bytes
 }
 
 test "authored DXT1 repacks to RGBA8 KTX2" {
@@ -411,15 +416,20 @@ fn write_bc1_ktx2(plan: Bc1Plan, pixels: [u8], mut out: [u8]) -> bool {
 @export("chupa_blood_halo_bitmap_ktx2_bc1")
 pub fn ffi_bitmap_ktx2_bc1(tags: [u8], pixels: [u8], tag: u32, image: u32,
     mut out: [u8]) -> u64 {
+    bitmap_ktx2_bc1(tags, pixels, tag, image, mut out)
+}
+
+pub fn bitmap_ktx2_bc1(tags: [u8], pixels: [u8], tag: u32, image: u32,
+    mut out: [u8]) -> u64 {
     let plan = try { plan_bc1_texture(tags, pixels, tag, image)? }
-        catch { CatalogError.Malformed { .. } => return 0 }
-    if out.len() < plan.ktx.total_bytes {
-        return plan.ktx.total_bytes
-    }
-    if !write_bc1_ktx2(plan, pixels, mut out) {
-        return 0
-    }
-    plan.ktx.total_bytes
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < plan.ktx.total_bytes {
+            return plan.ktx.total_bytes
+        }
+        if !write_bc1_ktx2(plan, pixels, mut out) {
+            return 0
+        }
+        plan.ktx.total_bytes
 }
 
 test "authored DXT1 preserves compressed blocks in BC1 KTX2" {

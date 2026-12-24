@@ -804,17 +804,21 @@ pub fn ffi_world_bindings(tags: [u8], geometry: [u8], mut out: [u8]) -> u64 {
 
 @export("chupa_blood_halo_world_geometry")
 pub fn ffi_world_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8], mut out: [u8]) -> u64 {
+    world_geometry(tags, bsp_geometry, environment, mut out)
+}
+
+pub fn world_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8], mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
-    let probe = try { world_build(tags, bsp_geometry, environment, mut empty, false,
-        WorldCounts { model_prims: 0, model_verts: 0, model_indices: 0, total: 0 })? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    if out.len() < probe.total { return probe.total }
-    if probe.total == 0 { return 0 }
-    let built = try { world_build(tags, bsp_geometry, environment, mut out, true, probe)? }
-        catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    if built.model_prims != probe.model_prims || built.model_verts != probe.model_verts ||
-        built.model_indices != probe.model_indices || built.total != probe.total {
-        return 0
-    }
-    probe.total
+        let probe = try { world_build(tags, bsp_geometry, environment, mut empty, false,
+            WorldCounts { model_prims: 0, model_verts: 0, model_indices: 0, total: 0 })? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if out.len() < probe.total { return probe.total }
+        if probe.total == 0 { return 0 }
+        let built = try { world_build(tags, bsp_geometry, environment, mut out, true, probe)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if built.model_prims != probe.model_prims || built.model_verts != probe.model_verts ||
+            built.model_indices != probe.model_indices || built.total != probe.total {
+            return 0
+        }
+        probe.total
 }
