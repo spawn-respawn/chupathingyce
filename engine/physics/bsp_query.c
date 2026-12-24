@@ -1,6 +1,9 @@
 #include "bsp_query.h"
 #include "../assets/content_bytes.h"
 #include <math.h>
+#ifdef CHUPA_BLOOD_PHYSICS
+#include "blood_abi.h"
+#endif
 
 typedef struct bsp_point vec;
 enum { NODE, PLANE, LEAF, REF, TREE, FACE, EDGE, VERT, MAT };
@@ -8,6 +11,7 @@ static const size_t stride[BSP_TABLE_COUNT] = {12,16,8,8,20,12,24,16,2};
 #define EMPTY UINT32_MAX
 #define TERMINAL UINT32_C(0x80000000)
 
+#ifndef CHUPA_BLOOD_PHYSICS
 static vec add(vec a, vec b) { return (vec){a.x+b.x,a.y+b.y,a.z+b.z}; }
 static vec mul(vec a, double s) { return (vec){a.x*s,a.y*s,a.z*s}; }
 static vec sub(vec a, vec b) { return add(a,mul(b,-1)); }
@@ -17,6 +21,7 @@ static vec cross(vec a, vec b)
     return (vec){a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
 }
 static double length(vec a) { return sqrt(dot(a,a)); }
+#endif
 static double scalar(const unsigned char *p)
 {
     uint32_t bits = content_u32le(p);
@@ -24,7 +29,9 @@ static double scalar(const unsigned char *p)
     memcpy(&value,&bits,sizeof(bits));
     return value;
 }
+#ifndef CHUPA_BLOOD_PHYSICS
 static vec point(const unsigned char *p) { return (vec){scalar(p),scalar(p+4),scalar(p+8)}; }
+#endif
 static const unsigned char *row(const struct bsp_view *v, unsigned table, uint32_t i)
 {
     return i < v->table[table].count ? v->table[table].bytes + i*stride[table] : NULL;
@@ -44,6 +51,9 @@ static bool branch_valid(uint32_t branch, uint32_t nodes, uint32_t leaves)
 bool bsp_tables_valid(const struct bsp_view *v)
 {
     if (!v) return false;
+#ifdef CHUPA_BLOOD_PHYSICS
+    if (v->data && v->size) return chupa_blood_physics_bsp_valid(v->data, v->size);
+#endif
     const struct bsp_table *t = v->table;
     uint32_t i;
     for (i=0; i<BSP_TABLE_COUNT; i++) {
@@ -103,10 +113,24 @@ bool bsp_tables_valid(const struct bsp_view *v)
 
 bool bsp_open(struct bsp_view *view, const unsigned char *data, size_t size)
 {
+#ifdef CHUPA_BLOOD_PHYSICS
+    size_t offset = BSP_HEADER_BYTES;
+    if (!view || !data || size < offset || size > UINT32_MAX || memcmp(data,"CBSP",4) ||
+        content_u32le(data+4) != 1 || !chupa_blood_physics_bsp_valid(data,size)) return false;
+    struct bsp_view tmp = {.data = data, .size = size};
+    for (unsigned i=0; i<BSP_TABLE_COUNT; i++) {
+        uint32_t count = content_u32le(data+8+i*4);
+        tmp.table[i] = (struct bsp_table){data+offset,count};
+        offset += (size_t)count*stride[i];
+    }
+    if (offset != size) return false;
+    *view = tmp;
+    return true;
+#else
     size_t offset = BSP_HEADER_BYTES;
     if (!view || !data || size < offset || size > UINT32_MAX || memcmp(data,"CBSP",4) ||
         content_u32le(data+4) != 1) return false;
-    struct bsp_view tmp;
+    struct bsp_view tmp = {.data = data, .size = size};
     for (unsigned i=0; i<BSP_TABLE_COUNT; i++) {
         uint32_t count = content_u32le(data+8+i*4);
         if (count > (size-offset)/stride[i]) return false;
@@ -116,8 +140,48 @@ bool bsp_open(struct bsp_view *view, const unsigned char *data, size_t size)
     if (offset != size || !bsp_tables_valid(&tmp)) return false;
     *view = tmp;
     return true;
+#endif
 }
 
+#ifdef CHUPA_BLOOD_PHYSICS
+
+bool bsp_sweep(const struct bsp_view *v, struct bsp_point center, struct bsp_point delta,
+               double radius, double axis, struct bsp_hit *hit)
+{
+    if (!v || !hit || !v->data || !v->size) return false;
+    const struct chupa_blood_bsp_point c = {center.x, center.y, center.z};
+    const struct chupa_blood_bsp_point d = {delta.x, delta.y, delta.z};
+    struct chupa_blood_bsp_result result = chupa_blood_physics_bsp_sweep(
+        v->data, v->size, &c, &d, radius, axis);
+    if (!result.ok) return false;
+    hit->hit = result.hit.hit;
+    hit->fraction = result.hit.fraction;
+    hit->normal = (struct bsp_point){result.hit.normal.x, result.hit.normal.y, result.hit.normal.z};
+    hit->surface = result.hit.surface;
+    hit->tested = result.hit.tested;
+    hit->material = result.hit.material;
+    return true;
+}
+
+bool bsp_raycast(const struct bsp_view *v, struct bsp_point start, struct bsp_point direction,
+                 double distance, struct bsp_hit *hit)
+{
+    if (!v || !hit || !v->data || !v->size) return false;
+    const struct chupa_blood_bsp_point s = {start.x, start.y, start.z};
+    const struct chupa_blood_bsp_point d = {direction.x, direction.y, direction.z};
+    struct chupa_blood_bsp_result result = chupa_blood_physics_bsp_raycast(
+        v->data, v->size, &s, &d, distance);
+    if (!result.ok) return false;
+    hit->hit = result.hit.hit;
+    hit->fraction = result.hit.fraction;
+    hit->normal = (struct bsp_point){result.hit.normal.x, result.hit.normal.y, result.hit.normal.z};
+    hit->surface = result.hit.surface;
+    hit->tested = result.hit.tested;
+    hit->material = result.hit.material;
+    return true;
+}
+
+#else
 struct sweep {
     const struct bsp_view *view;
     vec start, delta;
@@ -331,3 +395,5 @@ bool bsp_raycast(const struct bsp_view *v, vec start, vec direction, double dist
     if (!isfinite(norm) || !norm || !isfinite(distance) || distance < 0) return false;
     return bsp_sweep(v,start,mul(direction,distance/norm),0,0,hit);
 }
+
+#endif

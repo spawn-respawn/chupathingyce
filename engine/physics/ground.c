@@ -2,7 +2,25 @@
 #include "../assets/content_bytes.h"
 #include <assert.h>
 #include <math.h>
+#ifdef CHUPA_BLOOD_PHYSICS
+#include "blood_abi.h"
 
+bool ground_query(const unsigned char *data, size_t size, struct ground_probe *probe)
+{
+    if (!data || !probe || !isfinite(probe->x) || !isfinite(probe->y) || !isfinite(probe->z))
+        return false;
+    struct chupa_blood_ground_result result = chupa_blood_physics_ground_query(
+        data, size, probe->x, probe->y, probe->z, probe->hit, probe->height,
+        probe->surface, probe->material);
+    if (!result.ok) return false;
+    probe->hit = result.hit;
+    probe->height = result.height;
+    probe->surface = result.surface;
+    probe->material = result.material;
+    return true;
+}
+
+#else
 enum { NODES, PLANES, LEAVES, REFERENCES, NODES2D, SURFACES, EDGES, VERTICES, MATERIALS, TABLES };
 struct table { const unsigned char *data; uint32_t count; };
 static const size_t stride[TABLES] = {12, 16, 8, 8, 20, 12, 24, 16, 2};
@@ -18,7 +36,6 @@ static double number(const unsigned char *p)
     return value;
 }
 
-/* Each convex polygon uses one of the two directed sides of each shared edge. */
 static bool contains(const struct table *t, uint32_t face, uint32_t first,
                      const struct ground_probe *p, bool *inside)
 {
@@ -98,3 +115,4 @@ bool ground_query(const unsigned char *data, size_t size, struct ground_probe *p
     }
     return true;
 }
+#endif

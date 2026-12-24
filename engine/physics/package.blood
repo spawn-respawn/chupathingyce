@@ -1,0 +1,12 @@
+Package {
+    name: "chupa_physics_blood"
+    version: "0.1.0"
+    entry: "chupa.physics"
+    ffi: Ffi { symbols: [
+        "chupa_blood_physics_bsp_valid",
+        "chupa_blood_physics_bsp_sweep",
+        "chupa_blood_physics_bsp_raycast",
+        "chupa_blood_physics_ground_query",
+        "chupa_blood_physics_walker_step",
+    ] }
+}

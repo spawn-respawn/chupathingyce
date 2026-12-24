@@ -14,7 +14,12 @@ struct bsp_hit {
 };
 struct bsp_table { const unsigned char *bytes; uint32_t count; };
 enum { BSP_TABLE_COUNT = 9, BSP_HEADER_BYTES = 8 + 4*BSP_TABLE_COUNT };
-struct bsp_view { struct bsp_table table[BSP_TABLE_COUNT]; };
+struct bsp_view {
+    struct bsp_table table[BSP_TABLE_COUNT];
+    /* Raw CBSP bytes when opened through bsp_open; kept for Blood adapters. */
+    const unsigned char *data;
+    size_t size;
+};
 
 /* CBSP v1 rows: nodes, planes, leaves, references, 2D nodes, surfaces,
  * edges, vertices, materials. Out-of-range table indices return zero. */

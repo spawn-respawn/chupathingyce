@@ -1,0 +1,6 @@
+Package {
+    name: "chupa_core_blood"
+    version: "0.1.0"
+    entry: "chupa.core"
+    ffi: Ffi { symbols: ["chupa_blood_core_fixed_step_ticks"] }
+}

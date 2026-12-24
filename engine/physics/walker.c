@@ -1,6 +1,41 @@
 #include "walker.h"
 #include <math.h>
+#ifdef CHUPA_BLOOD_PHYSICS
+#include "blood_abi.h"
+#include <assert.h>
+#include <stddef.h>
 
+/* The Blood ABI mirrors these C records; validate before crossing once. */
+static_assert(sizeof(struct bsp_point) == sizeof(struct chupa_blood_bsp_point), "point ABI");
+static_assert(sizeof(struct bsp_hit) == sizeof(struct chupa_blood_bsp_hit), "hit ABI");
+static_assert(offsetof(struct bsp_hit, normal) == offsetof(struct chupa_blood_bsp_hit, normal), "hit normal ABI");
+static_assert(sizeof(struct walker_config) == sizeof(struct chupa_blood_walker_config), "config ABI");
+static_assert(sizeof(struct walker) == sizeof(struct chupa_blood_walker), "walker ABI");
+
+bool walker_step(const struct bsp_view *world, const struct walker_config *c,
+                 struct walker *player, double vx, double vy, bool jump, double dt)
+{
+    if (!world || !c || !player || !world->data || !world->size) return false;
+    struct chupa_blood_walker_config config = {
+        c->radius, c->half_axis, c->gravity, c->jump_speed, c->min_ground_z, c->skin,
+    };
+    struct chupa_blood_walker state = {
+        {player->center.x, player->center.y, player->center.z},
+        player->vertical_speed, player->grounded, player->jump_held,
+    };
+    struct chupa_blood_walker_result result = chupa_blood_physics_walker_step(
+        world->data, world->size, &config, &state, vx, vy, jump, dt);
+    if (!result.ok) return false;
+    player->center.x = result.player.center.x;
+    player->center.y = result.player.center.y;
+    player->center.z = result.player.center.z;
+    player->vertical_speed = result.player.vertical_speed;
+    player->grounded = result.player.grounded;
+    player->jump_held = result.player.jump_held;
+    return true;
+}
+
+#else
 static double dot(struct bsp_point a, struct bsp_point b)
 {
     return a.x*b.x+a.y*b.y+a.z*b.z;
@@ -49,7 +84,6 @@ bool walker_step(const struct bsp_view *world, const struct walker_config *c,
                 delta.z = fmin(0,delta.z);
         }
     }
-    /* A short downward sweep keeps the capsule attached when walking downhill. */
     if (next.vertical_speed <= 0) {
         double snap = c->skin*3 + (player->grounded ? hypot(vx,vy)*dt : 0);
         struct bsp_point down = {0,0,-snap};
@@ -64,3 +98,4 @@ bool walker_step(const struct bsp_view *world, const struct walker_config *c,
     *player = next;
     return true;
 }
+#endif
