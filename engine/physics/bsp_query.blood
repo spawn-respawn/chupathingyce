@@ -1,0 +1,533 @@
+namespace chupa.physics
+
+@repr(C) @derive(Copy)
+pub struct BspPoint { x: f64, y: f64, z: f64 }
+
+@repr(C) @derive(Copy)
+pub struct BspHit {
+    hit: bool,
+    fraction: f64,
+    normal: BspPoint,
+    surface: u32,
+    tested: u32,
+    material: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BspResult { ok: bool, hit: BspHit }
+
+pub enum PhysicsError { Malformed { at: u64 } }
+
+const EMPTY: u32 = 0xffffffff
+const TERMINAL: u32 = 0x80000000
+
+@derive(Copy)
+struct Table { offset: u64, count: u32 }
+
+@derive(Copy)
+struct View { tables: [Table; 9] }
+
+fn span_ok(total: u64, offset: u64, bytes: u64) -> bool {
+    offset <= total && bytes <= total - offset
+}
+
+fn physics_word(data: [u8], at: u64) -> u32 fails { PhysicsError } {
+    if !span_ok(data.len(), at, 4) { fail PhysicsError.Malformed { at: at } }
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn physics_word16(data: [u8], at: u64) -> u16 fails { PhysicsError } {
+    if !span_ok(data.len(), at, 2) { fail PhysicsError.Malformed { at: at } }
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn physics_scalar(data: [u8], at: u64) -> f64 fails { PhysicsError } {
+    std.f32.from_bits(physics_word(data, at)?).to_f64()
+}
+
+fn table_stride(table: u32) -> u64 {
+    match table {
+        0 => 12, 1 => 16, 2 => 8, 3 => 8, 4 => 20,
+        5 => 12, 6 => 24, 7 => 16, 8 => 2, _ => 0,
+    }
+}
+
+fn point(data: [u8], at: u64) -> BspPoint fails { PhysicsError } {
+    BspPoint {
+        x: physics_scalar(data, at)?,
+        y: physics_scalar(data, at + 4)?,
+        z: physics_scalar(data, at + 8)?,
+    }
+}
+
+fn row_offset(view: View, table: u32, index: u32) -> u64 {
+    view.tables[table].offset + index.to_u64() * table_stride(table)
+}
+
+fn branch_valid(branch: u32, nodes: u32, leaves: u32) -> bool {
+    if branch == EMPTY { return true }
+    if (branch & TERMINAL) != 0 {
+        (branch & ~TERMINAL) < leaves
+    } else {
+        branch < nodes
+    }
+}
+
+fn open_view(data: [u8]) -> View fails { PhysicsError } {
+    if data.len() < 44 || data.len() > 0xffffffff ||
+        data[0] != 67 || data[1] != 66 || data[2] != 83 || data[3] != 80 ||
+        physics_word(data, 4)? != 1 {
+        fail PhysicsError.Malformed { at: 0 }
+    }
+    let offset: u64 = 44
+    let tables: [Table; 9] = [Table { offset: 0, count: 0 }; 9]
+    let i: u32 = 0
+    while i < 9 {
+        let count = physics_word(data, 8 + i.to_u64() * 4)?
+        let stride = table_stride(i)
+        if count.to_u64() > (data.len() - offset) / stride {
+            fail PhysicsError.Malformed { at: 8 + i.to_u64() * 4 }
+        }
+        tables[i] = Table { offset: offset, count: count }
+        offset += count.to_u64() * stride
+        i += 1
+    }
+    if offset != data.len() { fail PhysicsError.Malformed { at: offset } }
+    View { tables: tables }
+}
+
+fn tables_valid(data: [u8], view: View) -> bool fails { PhysicsError } {
+    let counts: [u32; 9] = [0; 9]
+    let i: u32 = 0
+    while i < 9 {
+        counts[i] = view.tables[i].count
+        i += 1
+    }
+    i = 0
+    while i < counts[0] {
+        let p = row_offset(view, 0, i)
+        if physics_word(data, p)? >= counts[1] ||
+            !branch_valid(physics_word(data, p + 4)?, counts[0], counts[2]) ||
+            !branch_valid(physics_word(data, p + 8)?, counts[0], counts[2]) {
+            fail PhysicsError.Malformed { at: p }
+        }
+        i += 1
+    }
+    let count = counts[2]
+    i = 0
+    while i < count {
+        let p = row_offset(view, 2, i)
+        let refs = physics_word16(data, p + 2)?.to_u32()
+        if refs > 32767 ||
+            (refs != 0 && !span_ok(counts[3].to_u64(),
+                physics_word(data, p + 4)?.to_u64(), refs.to_u64())) {
+            fail PhysicsError.Malformed { at: p }
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[3] {
+        let p = row_offset(view, 3, i)
+        if (physics_word(data, p)? & ~TERMINAL) >= counts[1] ||
+            !branch_valid(physics_word(data, p + 4)?, counts[4], counts[5]) {
+            fail PhysicsError.Malformed { at: p }
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[4] {
+        let p = row_offset(view, 4, i)
+        if !branch_valid(physics_word(data, p + 12)?, counts[4], counts[5]) ||
+            !branch_valid(physics_word(data, p + 16)?, counts[4], counts[5]) {
+            fail PhysicsError.Malformed { at: p }
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[5] {
+        let p = row_offset(view, 5, i)
+        let material = physics_word16(data, p + 10)?.to_u32()
+        if (physics_word(data, p)? & ~TERMINAL) >= counts[1] ||
+            physics_word(data, p + 4)? >= counts[6] ||
+            (material != 65535 && (material > 32767 || material >= counts[8])) {
+            fail PhysicsError.Malformed { at: p }
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[6] {
+        let p = row_offset(view, 6, i)
+        let side: u32 = 0
+        while side < 2 {
+            let q = p + side.to_u64() * 4
+            let face = physics_word(data, q + 16)?
+            if physics_word(data, q)? >= counts[7] ||
+                (face != EMPTY && (face >= counts[5] || physics_word(data, q + 8)? >= counts[6])) {
+                fail PhysicsError.Malformed { at: p }
+            }
+            side += 1
+        }
+        i += 1
+    }
+    i = 0
+    while i < counts[7] {
+        let p = row_offset(view, 7, i)
+        let edge = physics_word(data, p + 12)?
+        if edge != EMPTY && edge >= counts[6] {
+            fail PhysicsError.Malformed { at: p }
+        }
+        i += 1
+    }
+    let vectors: [u32; 3] = [1, 4, 7]
+    let widths: [u32; 3] = [4, 3, 3]
+    let v: u32 = 0
+    while v < 3 {
+        let table = vectors[v]
+        let width = widths[v]
+        i = 0
+        while i < counts[table] {
+            let p = row_offset(view, table, i)
+            let k: u32 = 0
+            while k < width {
+                if !std.f64.is_finite(physics_scalar(data, p + k.to_u64() * 4)?) {
+                    fail PhysicsError.Malformed { at: p }
+                }
+                k += 1
+            }
+            i += 1
+        }
+        v += 1
+    }
+    true
+}
+
+fn open_valid(data: [u8]) -> View fails { PhysicsError } {
+    let view = open_view(data)?
+    if !tables_valid(data, view)? { fail PhysicsError.Malformed { at: 0 } }
+    view
+}
+
+fn valid_point(p: BspPoint) -> bool {
+    std.f64.is_finite(p.x) && std.f64.is_finite(p.y) && std.f64.is_finite(p.z)
+}
+
+fn add(a: BspPoint, b: BspPoint) -> BspPoint {
+    BspPoint { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+fn sub(a: BspPoint, b: BspPoint) -> BspPoint {
+    add(a, mul(b, -1.0))
+}
+
+fn mul(a: BspPoint, s: f64) -> BspPoint {
+    BspPoint { x: a.x * s, y: a.y * s, z: a.z * s }
+}
+
+fn dot(a: BspPoint, b: BspPoint) -> f64 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+fn cross(a: BspPoint, b: BspPoint) -> BspPoint {
+    BspPoint { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z,
+               z: a.x * b.y - a.y * b.x }
+}
+
+fn length(a: BspPoint) -> f64 {
+    std.f64.sqrt(dot(a, a))
+}
+
+struct Sweep {
+    view: View,
+    start: BspPoint,
+    delta: BspPoint,
+    radius: f64,
+    axis: f64,
+    best: BspHit,
+    budget: u32,
+}
+
+fn empty_hit() -> BspHit {
+    BspHit { hit: false, fraction: 1.0, normal: BspPoint { x: 0.0, y: 0.0, z: 0.0 },
+             surface: 0, tested: 0, material: 0 }
+}
+
+fn contact(mut s: Sweep, t: f64, normal: BspPoint) {
+    if t < 0.0 || t > s.best.fraction || dot(normal, s.delta) >= -1e-10 { return }
+    if s.best.hit && t == s.best.fraction { return }
+    s.best.hit = true
+    s.best.fraction = t
+    s.best.normal = normal
+}
+
+fn rounded(mut s: Sweep, a: BspPoint, edge: BspPoint) {
+    let mut_offset = sub(s.start, a)
+    let mut_speed = s.delta
+    let square = dot(edge, edge)
+    let mut_along: f64 = 0.0
+    let mut_rate: f64 = 0.0
+    if square > 0.0 {
+        mut_along = dot(mut_offset, edge) / square
+        mut_rate = dot(mut_speed, edge) / square
+        mut_offset = sub(mut_offset, mul(edge, mut_along))
+        mut_speed = sub(mut_speed, mul(edge, mut_rate))
+    }
+    let aa = dot(mut_speed, mut_speed)
+    let b = dot(mut_offset, mut_speed)
+    let c = dot(mut_offset, mut_offset) - s.radius * s.radius
+    let discriminant = b * b - aa * c
+    if b >= 0.0 || aa <= 0.0 || discriminant < 0.0 { return }
+    let t = if c <= 0.0 { 0.0 } else { c / (-b + std.f64.sqrt(discriminant)) }
+    if t > s.best.fraction || mut_along + t * mut_rate < 0.0 ||
+        mut_along + t * mut_rate > 1.0 { return }
+    let normal = add(mut_offset, mul(mut_speed, t))
+    let norm = length(normal)
+    if norm > 1e-12 { contact(mut s, t, mul(normal, 1.0 / norm)) }
+}
+
+fn flat(mut s: Sweep, points: [BspPoint], count: u32, normal: BspPoint, distance: f64) {
+    let mut_normal = normal
+    let mut_speed = dot(mut_normal, s.delta)
+    if std.f64.abs(mut_speed) < 1e-12 { return }
+    let mut_gap = dot(mut_normal, s.start) - distance
+    if mut_speed > 0.0 {
+        mut_normal = mul(mut_normal, -1.0)
+        mut_speed = -mut_speed
+        mut_gap = -mut_gap
+    }
+    if mut_gap < -1e-7 { return }
+    let t = std.f64.max(0.0, (mut_gap - s.radius) / -mut_speed)
+    if t > s.best.fraction { return }
+    let center = add(s.start, mul(s.delta, t))
+    let positive = false
+    let negative = false
+    let i: u32 = 0
+    while i < count {
+        let a = points[i]
+        let b = points[(i + 1) % count]
+        let sign = dot(cross(sub(b, a), sub(center, a)), mut_normal)
+        if sign > 1e-8 { positive = true }
+        if sign < -1e-8 { negative = true }
+        i += 1
+    }
+    if positive != negative { contact(mut s, t, mut_normal) }
+}
+
+fn polygon(mut s: Sweep, vertices: [BspPoint; 8], count: u32,
+           normal: BspPoint, distance: f64) {
+    let axis = BspPoint { x: 0.0, y: 0.0, z: s.axis }
+    let sign = if dot(normal, s.delta) < 0.0 { 1.0 } else { -1.0 }
+    let shift = mul(axis, if normal.z * sign >= 0.0 { 1.0 } else { -1.0 })
+    let cap: [BspPoint; 8] = [BspPoint { x: 0.0, y: 0.0, z: 0.0 }; 8]
+    let j: u32 = 0
+    while j < count {
+        cap[j] = add(vertices[j], shift)
+        j += 1
+    }
+    flat(mut s, cap, count, normal, distance + dot(shift, normal))
+    if s.radius == 0.0 { return }
+    let i: u32 = 0
+    while i < count {
+        let a = vertices[i]
+        let b = vertices[(i + 1) % count]
+        let edge = sub(b, a)
+        let quad: [BspPoint; 4] = [
+            add(a, axis), add(b, axis), sub(b, axis), sub(a, axis),
+        ]
+        rounded(mut s, quad[0], BspPoint { x: 0.0, y: 0.0, z: 0.0 })
+        rounded(mut s, quad[0], edge)
+        if s.axis == 0.0 {
+            i += 1
+            continue
+        }
+        rounded(mut s, quad[3], BspPoint { x: 0.0, y: 0.0, z: 0.0 })
+        rounded(mut s, quad[3], edge)
+        rounded(mut s, quad[3], mul(axis, 2.0))
+        let side = cross(edge, axis)
+        let norm = length(side)
+        if norm > 1e-12 {
+            let unit = mul(side, 1.0 / norm)
+            flat(mut s, quad, 4, unit, dot(unit, a))
+        }
+        i += 1
+    }
+}
+
+fn surface(data: [u8], mut s: Sweep, index: u32) -> bool fails { PhysicsError } {
+    let face = row_offset(s.view, 5, index)
+    let plane = row_offset(s.view, 1, physics_word(data, face)? & ~TERMINAL)
+    let normal = point(data, plane)?
+    let norm = length(normal)
+    let d0 = physics_scalar(data, plane + 12)?
+    if !std.f64.is_finite(norm) || norm < 1e-8 || !std.f64.is_finite(d0) { return false }
+    normal = mul(normal, 1.0 / norm)
+    let d = d0 / norm
+    let gap = dot(normal, s.start) - d
+    let reach = s.radius + s.axis * std.f64.abs(normal.z)
+    let end = gap + dot(normal, s.delta) * s.best.fraction
+    if std.f64.min(gap, end) > reach + 1e-5 ||
+        std.f64.max(gap, end) < -reach - 1e-5 { return true }
+    let first = physics_word(data, face + 4)?
+    let e = first
+    let start: u32 = 0
+    let previous: u32 = 0
+    let vertices: [BspPoint; 8] = [BspPoint { x: 0.0, y: 0.0, z: 0.0 }; 8]
+    let count: u32 = 0
+    let mut_edge = e
+    loop {
+        if count == 8 { return false }
+        let edge = row_offset(s.view, 6, mut_edge)
+        let side: u64 = if physics_word(data, edge + 16)? == index { 0 } else { 4 }
+        if physics_word(data, edge + 16 + side)? != index { return false }
+        let vertex = physics_word(data, edge + side)?
+        if vertex >= s.view.tables[7].count { return false }
+        if count != 0 && previous != vertex { return false }
+        if count == 0 { start = vertex }
+        previous = physics_word(data, edge + 4 - side)?
+        vertices[count] = point(data, row_offset(s.view, 7, vertex))?
+        if !valid_point(vertices[count]) { return false }
+        count += 1
+        mut_edge = physics_word(data, edge + 8 + side)?
+        if mut_edge == first { break }
+    }
+    if count < 3 || previous != start { return false }
+    let had = s.best.hit
+    let before = s.best.fraction
+    s.best.tested += 1
+    polygon(mut s, vertices, count, normal, d)
+    if s.best.hit && (!had || before > s.best.fraction) {
+        s.best.surface = index
+        let material = physics_word16(data, face + 10)?.to_u32()
+        let value: i32 = -1
+        if material != 65535 {
+            let m = row_offset(s.view, 8, material)
+            let raw = physics_word16(data, m)?.to_u32()
+            value = if raw > 32767 { raw.to_i32() - 65536 } else { raw.to_i32() }
+        }
+        s.best.material = value
+    }
+    true
+}
+
+fn leaf(data: [u8], mut s: Sweep, index: u32) -> bool fails { PhysicsError } {
+    let p = row_offset(s.view, 2, index)
+    let count = physics_word16(data, p + 2)?.to_u32()
+    let first = physics_word(data, p + 4)?
+    if count != 0 && !span_ok(s.view.tables[3].count.to_u64(),
+        first.to_u64(), count.to_u64()) { return false }
+    let mut_i: u32 = 0
+    while mut_i < count {
+        let stack: [u32; 128] = [0; 128]
+        stack[0] = physics_word(data, row_offset(s.view, 3, first + mut_i) + 4)?
+        let mut_n: u32 = 1
+        while mut_n != 0 {
+            if s.budget == 0 { return false }
+            s.budget -= 1
+            mut_n -= 1
+            let reference = stack[mut_n]
+            if reference == EMPTY { continue }
+            if (reference & TERMINAL) != 0 {
+                if !surface(data, mut s, reference & ~TERMINAL)? { return false }
+            } else {
+                if reference >= s.view.tables[4].count || mut_n > 126 { return false }
+                let node = row_offset(s.view, 4, reference)
+                stack[mut_n] = physics_word(data, node + 12)?
+                mut_n += 1
+                stack[mut_n] = physics_word(data, node + 16)?
+                mut_n += 1
+            }
+        }
+        mut_i += 1
+    }
+    true
+}
+
+fn sweep_raw(data: [u8], view: View, center: BspPoint, delta: BspPoint,
+             radius: f64, axis: f64) -> BspResult fails { PhysicsError } {
+    if !valid_point(center) || !valid_point(delta) ||
+        !std.f64.is_finite(radius + axis) || radius < 0.0 || axis < 0.0 ||
+        (radius == 0.0 && axis != 0.0) {
+        fail PhysicsError.Malformed { at: 0 }
+    }
+    let mut_s = Sweep {
+        view: view, start: center, delta: delta, radius: radius, axis: axis,
+        best: empty_hit(), budget: 1000000,
+    }
+    let stack: [u32; 256] = [0; 256]
+    let mut_n: u32 = if view.tables[0].count != 0 { 1 } else { 0 }
+    while mut_n != 0 {
+        if mut_s.budget == 0 { fail PhysicsError.Malformed { at: 0 } }
+        mut_s.budget -= 1
+        mut_n -= 1
+        let reference = stack[mut_n]
+        if reference == EMPTY { continue }
+        if (reference & TERMINAL) != 0 {
+            if !leaf(data, mut mut_s, reference & ~TERMINAL)? {
+                fail PhysicsError.Malformed { at: 0 }
+            }
+            continue
+        }
+        if reference >= view.tables[0].count || mut_n > 254 {
+            fail PhysicsError.Malformed { at: 0 }
+        }
+        let node = row_offset(view, 0, reference)
+        let plane = row_offset(view, 1, physics_word(data, node)?)
+        let normal = point(data, plane)?
+        let start = dot(normal, center) - physics_scalar(data, plane + 12)?
+        let end = start + dot(normal, delta) * mut_s.best.fraction
+        let pad = radius * length(normal) + axis * std.f64.abs(normal.z) + 1e-5
+        if !std.f64.is_finite(start) || !std.f64.is_finite(end) || !std.f64.is_finite(pad) {
+            fail PhysicsError.Malformed { at: node }
+        }
+        let near_side: u64 = if start >= 0.0 { 8 } else { 4 }
+        if std.f64.min(start, end) <= pad && std.f64.max(start, end) >= -pad {
+            stack[mut_n] = physics_word(data, node + 12 - near_side)?
+            mut_n += 1
+        }
+        stack[mut_n] = physics_word(data, node + near_side)?
+        mut_n += 1
+    }
+    BspResult { ok: true, hit: mut_s.best }
+}
+
+fn sweep_valid(data: [u8], center: BspPoint, delta: BspPoint,
+               radius: f64, axis: f64) -> BspResult {
+    let view = try { open_valid(data)? }
+        catch { PhysicsError.Malformed { .. } => return BspResult { ok: false, hit: empty_hit() } }
+    try { sweep_raw(data, view, center, delta, radius, axis)? }
+    catch { PhysicsError.Malformed { .. } => BspResult { ok: false, hit: empty_hit() } }
+}
+
+fn raycast_valid(data: [u8], start: BspPoint, direction: BspPoint,
+                 distance: f64) -> BspResult {
+    let norm = length(direction)
+    if !std.f64.is_finite(norm) || norm == 0.0 || !std.f64.is_finite(distance) || distance < 0.0 {
+        return BspResult { ok: false, hit: empty_hit() }
+    }
+    sweep_valid(data, start, mul(direction, distance / norm), 0.0, 0.0)
+}
+
+@export("chupa_blood_physics_bsp_valid")
+pub fn ffi_bsp_valid(data: [u8]) -> bool {
+    try { let view = open_valid(data)?; true }
+    catch { PhysicsError.Malformed { .. } => false }
+}
+
+@export("chupa_blood_physics_bsp_sweep")
+pub fn ffi_bsp_sweep(data: [u8], center: BspPoint, delta: BspPoint,
+                     radius: f64, axis: f64) -> BspResult {
+    sweep_valid(data, center, delta, radius, axis)
+}
+
+@export("chupa_blood_physics_bsp_raycast")
+pub fn ffi_bsp_raycast(data: [u8], start: BspPoint, direction: BspPoint,
+                       distance: f64) -> BspResult {
+    raycast_valid(data, start, direction, distance)
+}
+
+test "BSP validation rejects truncated headers and trailing data" {
+    let empty: [u8; 0] = []
+    assert !ffi_bsp_valid(empty)
+    let header: [u8; 44] = [0; 44]
+    assert !ffi_bsp_valid(header)
+}

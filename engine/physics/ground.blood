@@ -1,0 +1,126 @@
+namespace chupa.physics
+
+@repr(C) @derive(Copy)
+pub struct GroundResult {
+    ok: bool,
+    hit: bool,
+    height: f64,
+    surface: u32,
+    material: i32,
+}
+
+struct GroundProbe { x: f64, y: f64, z: f64, hit: bool, height: f64, surface: u32, material: i32 }
+
+fn ground_contains(data: [u8], view: View, face: u32, first: u32,
+                   probe: GroundProbe) -> bool fails { PhysicsError } {
+    let mut_index = first
+    let start: u32 = 0
+    let previous: u32 = 0
+    let positive = false
+    let negative = false
+    let mut_step: u32 = 0
+    while mut_step < 8 {
+        if mut_index >= view.tables[6].count { fail PhysicsError.Malformed { at: mut_index.to_u64() } }
+        let edge = row_offset(view, 6, mut_index)
+        let side: u64 = if physics_word(data, edge + 16)? == face { 0 } else { 4 }
+        if physics_word(data, edge + 16 + side)? != face {
+            fail PhysicsError.Malformed { at: edge }
+        }
+        let a = physics_word(data, edge + side)?
+        let b = physics_word(data, edge + 4 - side)?
+        if a >= view.tables[7].count || b >= view.tables[7].count {
+            fail PhysicsError.Malformed { at: edge }
+        }
+        if mut_step == 0 { start = a }
+        else if previous != a { fail PhysicsError.Malformed { at: edge } }
+        previous = b
+        let u = row_offset(view, 7, a)
+        let v = row_offset(view, 7, b)
+        let ax = physics_scalar(data, u)?
+        let ay = physics_scalar(data, u + 4)?
+        let cross = (physics_scalar(data, v)? - ax) * (probe.y - ay) -
+            (physics_scalar(data, v + 4)? - ay) * (probe.x - ax)
+        if !std.f64.is_finite(cross) { fail PhysicsError.Malformed { at: edge } }
+        if cross > 1e-8 { positive = true }
+        if cross < -1e-8 { negative = true }
+        mut_index = physics_word(data, edge + 8 + side)?
+        if mut_index == first {
+            if mut_step < 2 || previous != start {
+                fail PhysicsError.Malformed { at: edge }
+            }
+            return positive != negative
+        }
+        mut_step += 1
+    }
+    fail PhysicsError.Malformed { at: first.to_u64() }
+}
+
+@export("chupa_blood_physics_ground_query")
+pub fn ffi_ground_query(data: [u8], x: f64, y: f64, z: f64,
+                        initial_hit: bool, initial_height: f64,
+                        initial_surface: u32, initial_material: i32) -> GroundResult {
+    let failed = GroundResult { ok: false, hit: initial_hit, height: initial_height,
+                                surface: initial_surface, material: initial_material }
+    if !std.f64.is_finite(x) || !std.f64.is_finite(y) || !std.f64.is_finite(z) {
+        return failed
+    }
+    let view = try { open_view(data)? }
+        catch { PhysicsError.Malformed { .. } => return failed }
+    let probe = GroundProbe { x: x, y: y, z: z, hit: initial_hit, height: initial_height,
+                              surface: initial_surface, material: initial_material }
+    let surface_index: u32 = 0
+    // Bound every table before traversing surfaces; ground_query in C checks
+    // ranges as each surface/edge is read, so mirror that bounded failure.
+    let delegates = view.tables[5].count
+    while surface_index < delegates {
+        let face = row_offset(view, 5, surface_index)
+        let plane = try { physics_word(data, face)? }
+            catch { PhysicsError.Malformed { .. } => return failed }
+        let index = plane & ~TERMINAL
+        let material = try { physics_word16(data, face + 10)?.to_u32() }
+            catch { PhysicsError.Malformed { .. } => return failed }
+        if index >= view.tables[1].count ||
+            (material != 65535 && material >= view.tables[8].count) {
+            return failed
+        }
+        let eq = row_offset(view, 1, index)
+        let nz = try { physics_scalar(data, eq + 8)? }
+            catch { PhysicsError.Malformed { .. } => return failed }
+        if !std.f64.is_finite(nz) { return failed }
+        let facing = if plane == index { nz } else { -nz }
+        let skip = facing <= 1e-6
+        if !skip {
+            let nx = try { physics_scalar(data, eq)? }
+                catch { PhysicsError.Malformed { .. } => return failed }
+            let ny = try { physics_scalar(data, eq + 4)? }
+                catch { PhysicsError.Malformed { .. } => return failed }
+            let d = try { physics_scalar(data, eq + 12)? }
+                catch { PhysicsError.Malformed { .. } => return failed }
+            let height = (d - nx * probe.x - ny * probe.y) / nz
+            if !std.f64.is_finite(height) { return failed }
+            if height > probe.z || (probe.hit && height <= probe.height) {
+                skip = true
+            } else {
+                let first = try { physics_word(data, face + 4)? }
+                    catch { PhysicsError.Malformed { .. } => return failed }
+                let inside = try { ground_contains(data, view, surface_index, first, probe)? }
+                    catch { PhysicsError.Malformed { .. } => return failed }
+                if inside {
+                    probe.hit = true
+                    probe.height = height
+                    probe.surface = surface_index
+                    probe.material = -1
+                    if material != 65535 {
+                        let m = row_offset(view, 8, material)
+                        let raw = try { physics_word16(data, m)?.to_u32() }
+                            catch { PhysicsError.Malformed { .. } => return failed }
+                        probe.material = if raw > 32767 { raw.to_i32() - 65536 } else { raw.to_i32() }
+                    }
+                }
+            }
+        }
+        surface_index += 1
+    }
+    GroundResult { ok: true, hit: probe.hit, height: probe.height,
+                   surface: probe.surface, material: probe.material }
+}

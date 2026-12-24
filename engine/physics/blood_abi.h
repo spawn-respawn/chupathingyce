@@ -1,0 +1,53 @@
+#ifndef CHUPA_PHYSICS_BLOOD_ABI_H
+#define CHUPA_PHYSICS_BLOOD_ABI_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+struct chupa_blood_bsp_point { double x, y, z; };
+struct chupa_blood_bsp_hit {
+    bool hit;
+    double fraction;
+    struct chupa_blood_bsp_point normal;
+    uint32_t surface, tested;
+    int32_t material;
+};
+struct chupa_blood_bsp_result { bool ok; struct chupa_blood_bsp_hit hit; };
+struct chupa_blood_ground_result {
+    bool ok, hit;
+    double height;
+    uint32_t surface;
+    int32_t material;
+};
+struct chupa_blood_walker_config {
+    double radius, half_axis, gravity, jump_speed, min_ground_z, skin;
+};
+struct chupa_blood_walker {
+    struct chupa_blood_bsp_point center;
+    double vertical_speed;
+    bool grounded, jump_held;
+};
+struct chupa_blood_walker_result { bool ok; struct chupa_blood_walker player; };
+
+bool chupa_blood_physics_bsp_valid(const unsigned char *data, size_t bytes);
+struct chupa_blood_bsp_result chupa_blood_physics_bsp_sweep(
+    const unsigned char *data, size_t bytes,
+    const struct chupa_blood_bsp_point *center, const struct chupa_blood_bsp_point *delta,
+    double radius, double axis);
+struct chupa_blood_bsp_result chupa_blood_physics_bsp_raycast(
+    const unsigned char *data, size_t bytes,
+    const struct chupa_blood_bsp_point *start, const struct chupa_blood_bsp_point *direction,
+    double distance);
+struct chupa_blood_ground_result chupa_blood_physics_ground_query(
+    const unsigned char *data, size_t bytes,
+    double x, double y, double z,
+    bool initial_hit, double initial_height,
+    uint32_t initial_surface, int32_t initial_material);
+struct chupa_blood_walker_result chupa_blood_physics_walker_step(
+    const unsigned char *data, size_t bytes,
+    const struct chupa_blood_walker_config *config,
+    const struct chupa_blood_walker *player,
+    double vx, double vy, bool jump, double seconds);
+
+#endif

@@ -1,0 +1,99 @@
+namespace chupa.physics
+
+@repr(C) @derive(Copy)
+pub struct WalkerConfig {
+    radius: f64,
+    half_axis: f64,
+    gravity: f64,
+    jump_speed: f64,
+    min_ground_z: f64,
+    skin: f64,
+}
+
+@repr(C) @derive(Copy)
+pub struct BspWalker {
+    center: BspPoint,
+    vertical_speed: f64,
+    grounded: bool,
+    jump_held: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WalkerResult {
+    ok: bool,
+    player: BspWalker,
+}
+
+fn advance(point: BspPoint, delta: BspPoint, fraction: f64) -> BspPoint {
+    let result = point
+    result.x += delta.x * fraction
+    result.y += delta.y * fraction
+    result.z += delta.z * fraction
+    result
+}
+
+fn walker_valid(config: WalkerConfig, seconds: f64) -> bool {
+    seconds > 0.0 && seconds <= 0.1 &&
+        config.radius > config.skin && config.skin > 0.0 &&
+        config.min_ground_z > 0.0 && config.min_ground_z <= 1.0 &&
+        config.gravity > 0.0 && config.jump_speed > 0.0
+}
+
+@export("chupa_blood_physics_walker_step")
+pub fn ffi_walker_step(data: [u8], config: WalkerConfig, player: BspWalker,
+                       vx: f64, vy: f64, jump: bool, seconds: f64) -> WalkerResult {
+    let unchanged = WalkerResult { ok: false, player: player }
+    if !walker_valid(config, seconds) { return unchanged }
+    let view = try { open_valid(data)? }
+        catch { PhysicsError.Malformed { .. } => return unchanged }
+    let next = player
+    if jump && !next.jump_held && next.grounded { next.vertical_speed = config.jump_speed }
+    next.jump_held = jump
+    next.grounded = false
+    next.vertical_speed -= config.gravity * seconds
+    let delta = BspPoint { x: vx * seconds, y: vy * seconds,
+                               z: next.vertical_speed * seconds }
+    let iteration: u32 = 0
+    while iteration < 5 {
+        let distance = length(delta)
+        if distance < 1e-10 { break }
+        let result = try { sweep_raw(data, view, next.center, delta, config.radius,
+                                     config.half_axis)? }
+            catch { PhysicsError.Malformed { .. } => return unchanged }
+        if !result.ok { return unchanged }
+        if !result.hit.hit {
+            next.center = advance(next.center, delta, 1.0)
+            break
+        }
+        let travel = std.f64.max(0.0, result.hit.fraction - config.skin / distance)
+        next.center = advance(next.center, delta, travel)
+        delta = advance(delta, delta, -travel)
+        let n = result.hit.normal
+        if n.z >= config.min_ground_z && next.vertical_speed <= 0.0 {
+            next.grounded = true
+            next.vertical_speed = 0.0
+            delta.z = -(delta.x * n.x + delta.y * n.y) / n.z
+        } else {
+            if n.z < 0.0 && next.vertical_speed > 0.0 { next.vertical_speed = 0.0 }
+            delta = advance(delta, n, -dot(delta, n))
+            if n.z > 0.0 && n.z < config.min_ground_z && next.vertical_speed <= 0.0 {
+                delta.z = std.f64.min(0.0, delta.z)
+            }
+        }
+        iteration += 1
+    }
+    if next.vertical_speed <= 0.0 {
+        let snap = config.skin * 3.0 + (if player.grounded { std.f64.hypot(vx, vy) * seconds } else { 0.0 })
+        let down = BspPoint { x: 0.0, y: 0.0, z: -snap }
+        let floor = try { sweep_raw(data, view, next.center, down, config.radius,
+                                    config.half_axis)? }
+            catch { PhysicsError.Malformed { .. } => return unchanged }
+        if !floor.ok { return unchanged }
+        next.grounded = floor.hit.hit && floor.hit.normal.z >= config.min_ground_z
+        if next.grounded {
+            next.center.z -= std.f64.max(0.0, snap * floor.hit.fraction - config.skin)
+            next.vertical_speed = 0.0
+        }
+    }
+    WalkerResult { ok: true, player: next }
+}
