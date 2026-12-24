@@ -79,6 +79,11 @@ bool chupa_host_state_stage(uint64_t cb, uint64_t ctx, uint64_t d, uint64_t b)
 {(void)cb;(void)ctx;(void)d;(void)b;return false;}
 void chupa_host_state_publish(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;}
 bool chupa_host_state_validate(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;return false;}
+bool chupa_host_glb_stb_measure(const unsigned char *b, size_t n, uint64_t l, uint64_t *m, size_t ml)
+{(void)b;(void)n;(void)l;(void)m;(void)ml;return false;}
+bool chupa_host_glb_stb_decode_into(const unsigned char *b, size_t n, uint64_t w, uint64_t h, uint64_t d)
+{(void)b;(void)n;(void)w;(void)h;(void)d;return false;}
+void chupa_host_glb_ktx2_release(uint64_t p){(void)p;}
 bool chupa_host_glb_ktx2_decode(uint64_t t, uint32_t i, const unsigned char *b, size_t n, uint64_t *m, size_t ml)
 {(void)t;(void)i;(void)b;(void)n;(void)m;(void)ml;return false;}
 

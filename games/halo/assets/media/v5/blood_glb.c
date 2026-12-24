@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 extern uint64_t chupa_blood_halo_bsp_glb_pipeline(
     const unsigned char *tags, size_t tags_bytes,
@@ -72,6 +73,11 @@ bool halo_world_live_glb(const unsigned char *tags, size_t tags_bytes,
         pixels, pixels_bytes, structures, structures_bytes, bank_start, out, out_bytes);
 }
 #else
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+
 bool halo_world_live_glb(const unsigned char *tags, size_t tags_bytes,
                          const unsigned char *pixels, size_t pixels_bytes,
                          const unsigned char *structures, size_t structures_bytes,

@@ -75,6 +75,19 @@ bool chupa_host_state_stage(uint64_t cb, uint64_t ctx, uint64_t d, uint64_t b)
 {(void)cb;(void)ctx;(void)d;(void)b;return false;}
 void chupa_host_state_publish(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;}
 bool chupa_host_state_validate(uint64_t cb, uint64_t ctx){(void)cb;(void)ctx;return false;}
+bool chupa_host_media_asset_read(uint64_t s, uint64_t o, uint64_t d, uint64_t b)
+{(void)s;(void)o;(void)d;(void)b;return false;}
+int32_t chupa_host_surface_read_polygon(uint64_t cb, uint64_t ctx, uint32_t i, void *o, size_t n)
+{(void)cb;(void)ctx;(void)i;(void)o;(void)n;return -1;}
+bool chupa_host_surface_segment_clear(uint64_t cb, uint64_t ctx, float ax, float ay, float az, uint32_t ap, float bx, float by, float bz, uint32_t bp)
+{(void)cb;(void)ctx;(void)ax;(void)ay;(void)az;(void)ap;(void)bx;(void)by;(void)bz;(void)bp;return false;}
+bool chupa_host_surface_jobs_clear(uint64_t cb, uint64_t ctx, uint32_t c, uint64_t t, float ax, float ay, float az, uint32_t ap, float bx, float by, float bz, uint32_t bp)
+{(void)cb;(void)ctx;(void)c;(void)t;(void)ax;(void)ay;(void)az;(void)ap;(void)bx;(void)by;(void)bz;(void)bp;return false;}
+bool chupa_host_glb_stb_measure(const unsigned char *b, size_t n, uint64_t l, uint64_t *m, size_t ml)
+{(void)b;(void)n;(void)l;(void)m;(void)ml;return false;}
+bool chupa_host_glb_stb_decode_into(const unsigned char *b, size_t n, uint64_t w, uint64_t h, uint64_t d)
+{(void)b;(void)n;(void)w;(void)h;(void)d;return false;}
+void chupa_host_glb_ktx2_release(uint64_t p){(void)p;}
 bool chupa_host_glb_ktx2_decode(uint64_t t, uint32_t i, const unsigned char *b, size_t n, uint64_t *m, size_t ml)
 {(void)t;(void)i;(void)b;(void)n;(void)m;(void)ml;return false;}
 '''

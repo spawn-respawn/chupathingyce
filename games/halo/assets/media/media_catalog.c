@@ -95,8 +95,8 @@ int bitmap_catalog_read(const struct bitmap_catalog *catalog, uint32_t offset, u
 
 void sample_catalog_close(struct sample_catalog *catalog)
 {
-    free((void *)(uintptr_t)chupa_blood_media_sample_close(
-        (uint64_t)(uintptr_t)catalog));
+    free(catalog->entries);
+    *catalog = (struct sample_catalog){0};
 }
 
 const struct chupa_sample *sample_catalog_find(const struct sample_catalog *catalog,
