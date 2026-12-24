@@ -73,12 +73,17 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         objects.append(obj)
 
     if with_blood:
-        # The world catalog adapter provides the synchronous host services
-        # referenced by the platform Blood package for every archive consumer.
+        # Platform adapters provide the synchronous host services referenced by
+        # the platform Blood package for every archive consumer.
         wc_obj = output / "obj" / "platform" / "world_catalog.o"
         n.build(outputs=wc_obj, rule="engine_cc", inputs="engine/platform/world_catalog.c",
                 variables={"host_flags": "-DCHUPA_BLOOD_WORLD_CATALOG=1 -D_DARWIN_C_SOURCE"})
         objects.append(wc_obj)
+        for name in ("glb.c", "glb_motion.c"):
+            obj = output / "obj" / "platform" / name.replace(".c", ".o")
+            n.build(outputs=obj, rule="engine_cc", inputs=f"engine/platform/{name}",
+                    variables={"host_flags": "-DCHUPA_BLOOD_GLB_LOADER=1 -Iport/third_party/stb"})
+            objects.append(obj)
 
     if with_blood:
         # Merge package archives into the public one-archive engine contract.
@@ -141,7 +146,8 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
                    "engine/platform/glb.c", "engine/platform/glb_motion.c"):
         obj = output / Path(source).with_suffix(".o").name
         includes = "-Iport/third_party/stb" if source.endswith("/glb.c") else ""
-        flags = includes + (" -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1" if blood_archives else "")
+        loader = " -DCHUPA_BLOOD_GLB_LOADER=1" if blood_archives and source.endswith(("/glb.c", "/glb_motion.c")) else ""
+        flags = includes + loader + (" -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1" if blood_archives else "")
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables={"host_flags": flags})
         native.append(obj)
     native.extend(build_dir / "engine/obj" / name for name in (
@@ -224,6 +230,8 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
                       " -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1"
                       " -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1"
                       " -DCHUPA_BLOOD_SIMULATION=1")
+            if source.name in ("glb.c", "glb_motion.c"):
+                flags += " -DCHUPA_BLOOD_GLB_LOADER=1"
         if source.name == "tomlc17.c":
             flags += " -std=gnu11"
         if source.name == "glb.c":

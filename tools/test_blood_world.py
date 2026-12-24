@@ -35,6 +35,7 @@ class BloodWorldTest(unittest.TestCase):
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.root = Path(cls.tmp.name)
         (cls.root / 'stub.c').write_text(STUB)
+        (cls.root / 'loader_stub.c').write_text(STUB.split('uint64_t chupa_host_glb_alloc')[0])
         cls.probe = cls.root / 'world-package'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-I.', '-Iengine', '-DCHUPA_BLOOD_GLB', str(PROBE),
@@ -47,9 +48,10 @@ class BloodWorldTest(unittest.TestCase):
             'engine/platform/glb_motion.c', 'engine/animation/pose.c',
             'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
             'engine/assets/media.c', 'games/halo/assets/media/modern_media.c',
-            'games/halo/assets/media/media_catalog.c', str(cls.root / 'stub.c'),
+            'games/halo/assets/media/media_catalog.c', str(cls.root / 'loader_stub.c'),
         ]
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-DCHUPA_BLOOD_GLB_LOADER=1',
                         '-I.', '-Iengine', '-Iport/third_party/stb', *sources,
                         str(ARCHIVE), '-lm', '-o', str(cls.loader)],
                        cwd=ROOT, check=True, timeout=120)

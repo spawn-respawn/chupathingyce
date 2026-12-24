@@ -32,6 +32,13 @@ uint64_t chupa_host_catalog_size(uint64_t t, uint64_t h){(void)t;(void)h;return 
 uint64_t chupa_host_catalog_read(uint64_t t, uint64_t h, uint64_t o, unsigned char *d, size_t n)
 {(void)t;(void)h;(void)o;(void)d;(void)n;return 0;}
 void chupa_host_catalog_close(uint64_t t, uint64_t h){(void)t;(void)h;}
+uint64_t chupa_host_glb_alloc(uint64_t n){(void)n;return 0;}
+uint64_t chupa_host_glb_realloc(uint64_t p, uint64_t n){(void)p;(void)n;return 0;}
+void chupa_host_glb_free(uint64_t p){(void)p;}
+uint64_t chupa_host_glb_stb_decode(const unsigned char *b, size_t n, uint64_t l, uint64_t *m, size_t ml)
+{(void)b;(void)n;(void)l;(void)m;(void)ml;return 0;}
+bool chupa_host_glb_ktx2_decode(uint64_t t, uint32_t i, const unsigned char *b, size_t n, uint64_t *m, size_t ml)
+{(void)t;(void)i;(void)b;(void)n;(void)m;(void)ml;return false;}
 '''
 
 
@@ -144,6 +151,7 @@ class BloodBspGlbTest(unittest.TestCase):
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.root = Path(cls.tmp.name)
         (cls.root / 'stub.c').write_text(STUB)
+        (cls.root / 'loader_stub.c').write_text(STUB.split('uint64_t chupa_host_glb_alloc')[0])
         cls.probe = cls.root / 'probe'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-Iengine', str(PROBE), str(cls.root / 'stub.c'), str(ARCHIVE),
@@ -154,9 +162,10 @@ class BloodBspGlbTest(unittest.TestCase):
             'engine/platform/glb_motion.c', 'engine/animation/pose.c',
             'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
             'engine/assets/media.c', 'games/halo/assets/media/modern_media.c',
-            'games/halo/assets/media/media_catalog.c', str(cls.root / 'stub.c'),
+            'games/halo/assets/media/media_catalog.c', str(cls.root / 'loader_stub.c'),
         ]
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-DCHUPA_BLOOD_GLB_LOADER=1',
                         '-I.', '-Iengine', '-Iport/third_party/stb', *sources,
                         str(ARCHIVE), '-lm', '-o', str(cls.loader)],
                        cwd=ROOT, check=True, timeout=120)
