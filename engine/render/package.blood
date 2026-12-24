@@ -8,5 +8,11 @@ Package {
         "chupa_blood_render_perspective_from_crop",
         "chupa_blood_render_perspective_matrix",
         "chupa_blood_render_frustum_build",
+        "chupa_blood_render_submission_validate",
+        "chupa_blood_render_submission_populate",
+        "chupa_blood_render_frame_begin",
+        "chupa_blood_render_frame_shadow",
+        "chupa_blood_render_frame_color",
+        "chupa_blood_render_frame_particle",
     ] }
 }
