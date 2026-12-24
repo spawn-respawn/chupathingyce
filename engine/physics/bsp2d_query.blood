@@ -18,7 +18,12 @@ pub struct Bsp2dNode {
 
 @export("chupa_blood_physics_bsp2d_query")
 pub fn ffi_bsp2d_query(root: Bsp2dRef, node_count: u64, visit_budget: u64,
-                       x: f32, y: f32, callback: u64, context: u64) -> Bsp2dRef needs { Bsp2dHost } {
+                       x: f32, y: f32, callback: u64, context: u64) -> Bsp2dRef {
+    provide { Bsp2dHost } { bsp2d_query(root, node_count, visit_budget, x, y, callback, context) }
+}
+
+pub fn bsp2d_query(root: Bsp2dRef, node_count: u64, visit_budget: u64,
+                   x: f32, y: f32, callback: u64, context: u64) -> Bsp2dRef needs { Bsp2dHost } {
     let mut_next = root
     let mut_budget = visit_budget
     while mut_next.kind == 1 {

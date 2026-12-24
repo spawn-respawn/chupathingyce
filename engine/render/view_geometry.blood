@@ -13,47 +13,64 @@ pub struct VgPerspectiveXY { xx: f32, xz: f32, yy: f32, yz: f32 }
 pub fn ffi_view_project(xx: f32, xz: f32, yy: f32, yz: f32,
                         vx: f32, vy: f32, vw: f32, vh: f32,
                         px: f32, py: f32, pz: f32, mut out: [RenderPoint2]) -> u32 {
+    view_project(xx, xz, yy, yz, vx, vy, vw, vh, px, py, pz, mut out)
+}
+
+pub fn view_project(xx: f32, xz: f32, yy: f32, yz: f32,
+                        vx: f32, vy: f32, vw: f32, vh: f32,
+                        px: f32, py: f32, pz: f32, mut out: [RenderPoint2]) -> u32 {
     if out.len() == 0 { return 0 }
-    if !(pz < 0.0) { return 0 }
-    let inverse_depth = -1.0 / pz
-    let x = (xx * px + xz * pz) * inverse_depth
-    let y = -(yy * py + yz * pz) * inverse_depth
-    if x >= -1.0 && x <= 1.0 && y >= -1.0 && y <= 1.0 {
-        out[0] = RenderPoint2 {
-            x: vw * ((x + 1.0) * 0.5) + vx,
-            y: ((y + 1.0) * 0.5) * vh + vy,
+        if !(pz < 0.0) { return 0 }
+        let inverse_depth = -1.0 / pz
+        let x = (xx * px + xz * pz) * inverse_depth
+        let y = -(yy * py + yz * pz) * inverse_depth
+        if x >= -1.0 && x <= 1.0 && y >= -1.0 && y <= 1.0 {
+            out[0] = RenderPoint2 {
+                x: vw * ((x + 1.0) * 0.5) + vx,
+                y: ((y + 1.0) * 0.5) * vh + vy,
+            }
+            return 2
         }
-        return 2
-    }
-    out[0] = RenderPoint2 { x: x, y: y }
-    1
+        out[0] = RenderPoint2 { x: x, y: y }
+        1
 }
 
 @export("chupa_blood_render_view_box_overlaps_sphere")
 pub fn ffi_box_overlaps_sphere(min_x: f32, min_y: f32, min_z: f32,
                                max_x: f32, max_y: f32, max_z: f32,
                                cx: f32, cy: f32, cz: f32, radius: f32) -> bool {
+    box_overlaps_sphere(min_x, min_y, min_z, max_x, max_y, max_z, cx, cy, cz, radius)
+}
+
+pub fn box_overlaps_sphere(min_x: f32, min_y: f32, min_z: f32,
+                               max_x: f32, max_y: f32, max_z: f32,
+                               cx: f32, cy: f32, cz: f32, radius: f32) -> bool {
     !(max_x < cx - radius || max_y < cy - radius || max_z < cz - radius ||
-      min_x > cx + radius || min_y > cy + radius || min_z > cz + radius)
+          min_x > cx + radius || min_y > cy + radius || min_z > cz + radius)
 }
 
 @export("chupa_blood_render_view_classify_sphere")
 pub fn ffi_classify_sphere(planes: [ViewPlane], reject_only: u32,
                            cx: f32, cy: f32, cz: f32, radius: f32) -> u32 {
+    classify_sphere(planes, reject_only, cx, cy, cz, radius)
+}
+
+pub fn classify_sphere(planes: [ViewPlane], reject_only: u32,
+                           cx: f32, cy: f32, cz: f32, radius: f32) -> u32 {
     if planes.len() < 6 { return 0 }
-    let visibility: u32 = 2
-    let i: u64 = 0
-    while i < 6 {
-        let plane = planes[i]
-        let distance = (cx * plane.normal.x + cy * plane.normal.y +
-                        cz * plane.normal.z) - plane.distance
-        if distance > radius { return 0 }
-        if (reject_only & (1u32 << i.to_u32())) == 0 && !(distance < -radius) {
-            visibility = 1
+        let visibility: u32 = 2
+        let i: u64 = 0
+        while i < 6 {
+            let plane = planes[i]
+            let distance = (cx * plane.normal.x + cy * plane.normal.y +
+                            cz * plane.normal.z) - plane.distance
+            if distance > radius { return 0 }
+            if (reject_only & (1u32 << i.to_u32())) == 0 && !(distance < -radius) {
+                visibility = 1
+            }
+            i += 1
         }
-        i += 1
-    }
-    visibility
+        visibility
 }
 
 test "view projection and culling match edge cases" {

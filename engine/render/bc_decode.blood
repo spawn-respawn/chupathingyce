@@ -467,14 +467,19 @@ fn format_from_code(code: u32) -> BcFormat fails { TextureError } {
 @export("chupa_blood_render_bc_decode")
 pub fn ffi_bc_decode(format: u32, width: u32, height: u32, depth: u32,
     source: [u8], mut destination: [u8]) -> bool {
+    bc_decode_native(format, width, height, depth, source, mut destination)
+}
+
+pub fn bc_decode_native(format: u32, width: u32, height: u32, depth: u32,
+    source: [u8], mut destination: [u8]) -> bool {
     try {
-        let parsed = format_from_code(format)?
-        decode_bc(parsed, width, height, depth, source, mut destination)?
-    } catch {
-        TextureError.InvalidFormat { .. } | TextureError.InvalidDimensions { .. } |
-        TextureError.InvalidLayout { .. } | TextureError.ShortSource { .. } |
-        TextureError.ShortDestination { .. } | TextureError.InvalidPalette { .. } => false,
-    }
+            let parsed = format_from_code(format)?
+            decode_bc(parsed, width, height, depth, source, mut destination)?
+        } catch {
+            TextureError.InvalidFormat { .. } | TextureError.InvalidDimensions { .. } |
+            TextureError.InvalidLayout { .. } | TextureError.ShortSource { .. } |
+            TextureError.ShortDestination { .. } | TextureError.InvalidPalette { .. } => false,
+        }
 }
 
 test "BC1 decodes slices and clipped right edge" {

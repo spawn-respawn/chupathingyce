@@ -318,38 +318,41 @@ fn map_set(build_addr: u64, index: u32, value: u32) needs { std.Unsafe } {
 @export("chupa_blood_surface_build_begin")
 pub fn ffi_build_begin(build_addr: u64, out_addr: u64, source_count: u32,
                        key_addr: u64, revision: u64, agent_addr: u64) -> u32 {
-    provide { std.Unsafe } {
-        if out_addr == 0 || build_addr == 0 || key_addr == 0 || agent_addr == 0 {
-            return 0
-        }
-        write_u8_at(out_addr, R_READY, 0)
-        write_u8_at(out_addr, R_REQUIRES, 0)
-        write_u32_at(out_addr, R_POLYGON_COUNT, 0)
-        write_u32_at(build_addr, 524300, 0)
-        let agent = std.ffi.Ptr.from_raw<SnAgent>(agent_addr).read_at(0)
-        let key = key_at(key_addr)
-        if !valid_agent(agent) || key.format_version != SN_FORMAT_VERSION ||
-            revision == 0 || source_count == 0 {
-            return 0
-        }
-        if source_count > SN_SOURCE_MAX {
-            write_u32_at(build_addr, 524300, 7)
-            return 7
-        }
-        let i: u32 = 0
-        while i < source_count {
-            map_set(build_addr, i, SN_NONE)
-            i += 1
-        }
-        write_u32_at(build_addr, 524288, source_count)
-        write_u32_at(build_addr, 524292, 0)
-        write_u32_at(build_addr, 524296, 0)
-        write_key(out_addr, key)
-        std.ffi.MutPtr.from_raw<SnAgent>(out_addr + R_AGENT).write_at(0, agent)
-        write_u64_at(out_addr, R_REVISION, revision)
-        write_u32_at(build_addr, 524300, 1)
-        1
-    }
+    provide { std.Unsafe } { build_begin(build_addr, out_addr, source_count, key_addr, revision, agent_addr) }
+}
+
+pub fn build_begin(build_addr: u64, out_addr: u64, source_count: u32,
+                       key_addr: u64, revision: u64, agent_addr: u64) -> u32 needs { std.Unsafe } {
+    if out_addr == 0 || build_addr == 0 || key_addr == 0 || agent_addr == 0 {
+                return 0
+            }
+            write_u8_at(out_addr, R_READY, 0)
+            write_u8_at(out_addr, R_REQUIRES, 0)
+            write_u32_at(out_addr, R_POLYGON_COUNT, 0)
+            write_u32_at(build_addr, 524300, 0)
+            let agent = std.ffi.Ptr.from_raw<SnAgent>(agent_addr).read_at(0)
+            let key = key_at(key_addr)
+            if !valid_agent(agent) || key.format_version != SN_FORMAT_VERSION ||
+                revision == 0 || source_count == 0 {
+                return 0
+            }
+            if source_count > SN_SOURCE_MAX {
+                write_u32_at(build_addr, 524300, 7)
+                return 7
+            }
+            let i: u32 = 0
+            while i < source_count {
+                map_set(build_addr, i, SN_NONE)
+                i += 1
+            }
+            write_u32_at(build_addr, 524288, source_count)
+            write_u32_at(build_addr, 524292, 0)
+            write_u32_at(build_addr, 524296, 0)
+            write_key(out_addr, key)
+            std.ffi.MutPtr.from_raw<SnAgent>(out_addr + R_AGENT).write_at(0, agent)
+            write_u64_at(out_addr, R_REVISION, revision)
+            write_u32_at(build_addr, 524300, 1)
+            1
 }
 
 fn read_row(build_addr: u64, out_addr: u64, read_cb: u64, context: u64) -> u32
@@ -606,15 +609,18 @@ pub fn project_near_native(resource: u64, x: f32, y: f32, z: f32, depth: f32,
 @export("chupa_blood_surface_project")
 pub fn ffi_project(resource: u64, x: f32, y: f32, z: f32,
                    polygon_out: u64, point_out: u64) -> u32 {
-    provide { std.Unsafe } {
-        if polygon_out != 0 { write_u32_at(polygon_out, 0, SN_NONE) }
-        let result = project_raw(resource, pt(x, y, z))
-        if result.0 == 3 {
-            if polygon_out != 0 { write_u32_at(polygon_out, 0, result.1) }
-            if point_out != 0 { write_point(point_out, result.2) }
-        }
-        result.0
-    }
+    provide { std.Unsafe } { project(resource, x, y, z, polygon_out, point_out) }
+}
+
+pub fn project(resource: u64, x: f32, y: f32, z: f32,
+                   polygon_out: u64, point_out: u64) -> u32 needs { std.Unsafe } {
+    if polygon_out != 0 { write_u32_at(polygon_out, 0, SN_NONE) }
+            let result = project_raw(resource, pt(x, y, z))
+            if result.0 == 3 {
+                if polygon_out != 0 { write_u32_at(polygon_out, 0, result.1) }
+                if point_out != 0 { write_point(point_out, result.2) }
+            }
+            result.0
 }
 
 @export("chupa_blood_surface_project_below")
@@ -715,73 +721,78 @@ pub fn project_near_exec(resource: u64, x: f32, y: f32, z: f32, depth: f32,
 }
 @export("chupa_blood_surface_component")
 pub fn ffi_component(resource: u64, polygon: u32) -> u32 {
-    provide { std.Unsafe } {
-        if resource == 0 || read_u8_at(resource, R_READY) == 0 ||
-            polygon >= poly_count(resource) {
-            SN_NONE
-        } else {
-            comp_at(resource, polygon)
-        }
-    }
+    provide { std.Unsafe } { component(resource, polygon) }
+}
+
+pub fn component(resource: u64, polygon: u32) -> u32 needs { std.Unsafe } {
+    if resource == 0 || read_u8_at(resource, R_READY) == 0 ||
+                polygon >= poly_count(resource) {
+                SN_NONE
+            } else {
+                comp_at(resource, polygon)
+            }
 }
 
 @export("chupa_blood_surface_build_step")
 pub fn ffi_build_step(build_addr: u64, out_addr: u64, budget: u32,
                       read_cb: u64, context: u64) -> u32 {
-    provide { SurfaceReadHost, std.Unsafe } {
-        let status = read_u32_at(build_addr, 524300)
-        if status != 1 { return status }
-        if read_cb == 0 || budget == 0 || budget > 256 {
-            write_u32_at(build_addr, 524300, 0)
-            return 0
-        }
-        let work: u32 = 0
-        while work < budget {
-            let phase = read_u32_at(build_addr, 524296)
-            let count = if phase == 0 {
-                read_u32_at(build_addr, 524288)
-            } else { poly_count(out_addr) }
-            let cursor = read_u32_at(build_addr, 524292)
-            if cursor == count {
-                write_u32_at(build_addr, 524292, 0)
-                let next_phase = phase + 1
-                write_u32_at(build_addr, 524296, next_phase)
-                if next_phase == 5 {
-                    write_u8_at(out_addr, R_READY, 1)
-                    write_u32_at(build_addr, 524300, 2)
-                    return 2
-                }
-            } else {
-                if phase == 0 {
-                    let status = read_row(build_addr, out_addr, read_cb, context)
-                    write_u32_at(build_addr, 524300, status)
-                } else if phase == 1 {
-                    map_row(build_addr, out_addr, cursor)
-                } else if phase == 2 {
-                    if !valid_adjacency(out_addr, cursor) {
-                        write_u32_at(build_addr, 524300, 0)
-                    } else {
-                        let p = read_poly(out_addr, cursor)
-                        write_comp(out_addr, cursor,
-                            if contains(out_addr, cursor, p.center) { cursor } else { SN_NONE })
-                    }
-                } else if phase == 3 {
-                    union_row(out_addr, cursor)
-                } else {
-                    let c = comp_at(out_addr, cursor)
-                    if c != SN_NONE {
-                        write_comp(out_addr, cursor, component_root(out_addr, c))
-                    }
-                }
-                if read_u32_at(build_addr, 524300) != 1 {
-                    return read_u32_at(build_addr, 524300)
-                }
-                write_u32_at(build_addr, 524292, cursor + 1)
+    provide { SurfaceReadHost, std.Unsafe } { build_step(build_addr, out_addr, budget, read_cb, context) }
+}
+
+pub fn build_step(build_addr: u64, out_addr: u64, budget: u32,
+                      read_cb: u64, context: u64) -> u32 needs { SurfaceReadHost, std.Unsafe } {
+    let status = read_u32_at(build_addr, 524300)
+            if status != 1 { return status }
+            if read_cb == 0 || budget == 0 || budget > 256 {
+                write_u32_at(build_addr, 524300, 0)
+                return 0
             }
-            work += 1
-        }
-        1
-    }
+            let work: u32 = 0
+            while work < budget {
+                let phase = read_u32_at(build_addr, 524296)
+                let count = if phase == 0 {
+                    read_u32_at(build_addr, 524288)
+                } else { poly_count(out_addr) }
+                let cursor = read_u32_at(build_addr, 524292)
+                if cursor == count {
+                    write_u32_at(build_addr, 524292, 0)
+                    let next_phase = phase + 1
+                    write_u32_at(build_addr, 524296, next_phase)
+                    if next_phase == 5 {
+                        write_u8_at(out_addr, R_READY, 1)
+                        write_u32_at(build_addr, 524300, 2)
+                        return 2
+                    }
+                } else {
+                    if phase == 0 {
+                        let status = read_row(build_addr, out_addr, read_cb, context)
+                        write_u32_at(build_addr, 524300, status)
+                    } else if phase == 1 {
+                        map_row(build_addr, out_addr, cursor)
+                    } else if phase == 2 {
+                        if !valid_adjacency(out_addr, cursor) {
+                            write_u32_at(build_addr, 524300, 0)
+                        } else {
+                            let p = read_poly(out_addr, cursor)
+                            write_comp(out_addr, cursor,
+                                if contains(out_addr, cursor, p.center) { cursor } else { SN_NONE })
+                        }
+                    } else if phase == 3 {
+                        union_row(out_addr, cursor)
+                    } else {
+                        let c = comp_at(out_addr, cursor)
+                        if c != SN_NONE {
+                            write_comp(out_addr, cursor, component_root(out_addr, c))
+                        }
+                    }
+                    if read_u32_at(build_addr, 524300) != 1 {
+                        return read_u32_at(build_addr, 524300)
+                    }
+                    write_u32_at(build_addr, 524292, cursor + 1)
+                }
+                work += 1
+            }
+            1
 }
 
 fn same_key(a: SnKey, b: SnKey) -> bool {
@@ -1583,41 +1594,45 @@ pub fn ffi_route_current(route_addr: u64, r: u64, obstacles: u64) -> bool {
 pub fn ffi_jump_candidate(sx: f32, sy: f32, sz: f32, gx: f32, gy: f32, gz: f32,
                           vx: f32, vy: f32, impulse: f32, gravity: f32,
                           tolerance: f32, arc_addr: u64) -> bool {
-    provide { std.Unsafe } {
-        let start = pt(sx, sy, sz)
-        let goal = pt(gx, gy, gz)
-        write_u32_at(arc_addr, 0, 0)
-        if !finite_point(start) || !finite_point(goal) || !std.f32.is_finite(vx) ||
-            !std.f32.is_finite(vy) || !std.f32.is_finite(impulse) ||
-            !std.f32.is_finite(gravity) || !std.f32.is_finite(tolerance) ||
-            std.f32.abs(vx) > 1.0 || std.f32.abs(vy) > 1.0 || impulse <= 0.0 ||
-            impulse > 1.0 || gravity <= 0.0 || gravity > impulse || tolerance <= 0.0 ||
-            tolerance > 0.5 {
-            return false
-        }
-        let mut_point = start
-        write_point(arc_addr + 4, mut_point)
-        let mut_vertical = impulse
-        let mut_tick: u32 = 1
-        while mut_tick <= SN_JUMP_TICKS_MAX {
-            mut_vertical -= gravity
-            mut_point.x += vx
-            mut_point.y += vy
-            mut_point.z += mut_vertical
-            write_point(arc_addr + 4 + mut_tick.to_u64() * 12, mut_point)
-            let dx = mut_point.x - goal.x
-            let dy = mut_point.y - goal.y
-            if mut_vertical < 0.0 &&
-                std.f32.abs(mut_point.z - goal.z) < tolerance &&
-                dx * dx + dy * dy < tolerance * tolerance {
-                write_u32_at(arc_addr, 0, mut_tick)
-                return true
-            }
-            if mut_vertical < 0.0 && mut_point.z < goal.z - tolerance {
+    provide { std.Unsafe } { jump_candidate(sx, sy, sz, gx, gy, gz, vx, vy, impulse, gravity, tolerance, arc_addr) }
+}
+
+pub fn jump_candidate(sx: f32, sy: f32, sz: f32, gx: f32, gy: f32, gz: f32,
+                          vx: f32, vy: f32, impulse: f32, gravity: f32,
+                          tolerance: f32, arc_addr: u64) -> bool needs { std.Unsafe } {
+    let start = pt(sx, sy, sz)
+            let goal = pt(gx, gy, gz)
+            write_u32_at(arc_addr, 0, 0)
+            if !finite_point(start) || !finite_point(goal) || !std.f32.is_finite(vx) ||
+                !std.f32.is_finite(vy) || !std.f32.is_finite(impulse) ||
+                !std.f32.is_finite(gravity) || !std.f32.is_finite(tolerance) ||
+                std.f32.abs(vx) > 1.0 || std.f32.abs(vy) > 1.0 || impulse <= 0.0 ||
+                impulse > 1.0 || gravity <= 0.0 || gravity > impulse || tolerance <= 0.0 ||
+                tolerance > 0.5 {
                 return false
             }
-            mut_tick += 1
-        }
-        false
-    }
+            let mut_point = start
+            write_point(arc_addr + 4, mut_point)
+            let mut_vertical = impulse
+            let mut_tick: u32 = 1
+            while mut_tick <= SN_JUMP_TICKS_MAX {
+                mut_vertical -= gravity
+                mut_point.x += vx
+                mut_point.y += vy
+                mut_point.z += mut_vertical
+                write_point(arc_addr + 4 + mut_tick.to_u64() * 12, mut_point)
+                let dx = mut_point.x - goal.x
+                let dy = mut_point.y - goal.y
+                if mut_vertical < 0.0 &&
+                    std.f32.abs(mut_point.z - goal.z) < tolerance &&
+                    dx * dx + dy * dy < tolerance * tolerance {
+                    write_u32_at(arc_addr, 0, mut_tick)
+                    return true
+                }
+                if mut_vertical < 0.0 && mut_point.z < goal.z - tolerance {
+                    return false
+                }
+                mut_tick += 1
+            }
+            false
 }

@@ -456,10 +456,15 @@ fn resolve(token: u64, catalog: [u8], world: [u8]) -> bool needs { CatalogFiles,
 @export("chupa_blood_world_load")
 pub fn ffi_world_load(token: u64, catalog: [u8], world: [u8]) -> bool
     needs { CatalogFiles, WorldVisit } {
+    world_load(token, catalog, world)
+}
+
+pub fn world_load(token: u64, catalog: [u8], world: [u8]) -> bool
+    needs { CatalogFiles, WorldVisit } {
     if catalog.len() == 0 || catalog.len() > MAX_JSON || !prefix(world) {
-        return false
-    }
-    resolve(token, catalog, world)
+            return false
+        }
+        resolve(token, catalog, world)
 }
 
 test "world catalog helper builds ids and rejects bad prefixes" {

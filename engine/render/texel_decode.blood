@@ -371,19 +371,25 @@ pub fn texel_decode_full_range(layout: TexelLayout, source: [u8], palette: [u8],
 pub fn ffi_texel_decode(format: u32, width: u32, height: u32, depth: u32,
     order: u32, pitch_bytes: u64, source: [u8], palette: [u8],
     mut destination: [u8]) -> bool {
+    texel_decode_native(format, width, height, depth, order, pitch_bytes, source, palette, mut destination)
+}
+
+pub fn texel_decode_native(format: u32, width: u32, height: u32, depth: u32,
+    order: u32, pitch_bytes: u64, source: [u8], palette: [u8],
+    mut destination: [u8]) -> bool {
     try {
-        let parsed_format = texel_format_from_code(format)?
-        let parsed_order = order_from_code(order)?
-        let layout = TexelLayout {
-            format: parsed_format, width: width, height: height, depth: depth,
-            order: parsed_order, pitch_bytes: pitch_bytes,
+            let parsed_format = texel_format_from_code(format)?
+            let parsed_order = order_from_code(order)?
+            let layout = TexelLayout {
+                format: parsed_format, width: width, height: height, depth: depth,
+                order: parsed_order, pitch_bytes: pitch_bytes,
+            }
+            decode_texel_mode(layout, source, palette, mut destination, false)?
+        } catch {
+            TextureError.InvalidFormat { .. } | TextureError.InvalidDimensions { .. } |
+            TextureError.InvalidLayout { .. } | TextureError.ShortSource { .. } |
+            TextureError.ShortDestination { .. } | TextureError.InvalidPalette { .. } => false,
         }
-        decode_texel_mode(layout, source, palette, mut destination, false)?
-    } catch {
-        TextureError.InvalidFormat { .. } | TextureError.InvalidDimensions { .. } |
-        TextureError.InvalidLayout { .. } | TextureError.ShortSource { .. } |
-        TextureError.ShortDestination { .. } | TextureError.InvalidPalette { .. } => false,
-    }
 }
 
 test "rectangular Morton layout maps both axes" {

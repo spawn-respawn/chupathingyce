@@ -51,19 +51,22 @@ fn batch_valid(addr: u64) -> bool needs { std.Unsafe } {
 @export("chupa_blood_ai_intent_begin")
 pub fn ffi_intent_begin(batch_addr: u64, actor_addr: u64, tick_addr: u64,
                         capacity: u32) -> u32 {
-    provide { std.Unsafe } {
-        if batch_addr == 0 { return 1 }
-        zero_bytes(batch_addr, 3632)
-        if actor_addr == 0 || tick_addr == 0 || capacity == 0 || capacity > 32 ||
-            read_u32(actor_addr, 0) == 0xffffffff {
-            return 1
-        }
-        copy_bytes(tick_addr, batch_addr, 16)
-        copy_bytes(tick_addr + 16, batch_addr + 16, 8)
-        copy_bytes(actor_addr, batch_addr + 24, 8)
-        write_u32(batch_addr, 32, capacity)
-        0
-    }
+    provide { std.Unsafe } { intent_begin(batch_addr, actor_addr, tick_addr, capacity) }
+}
+
+pub fn intent_begin(batch_addr: u64, actor_addr: u64, tick_addr: u64,
+                        capacity: u32) -> u32 needs { std.Unsafe } {
+    if batch_addr == 0 { return 1 }
+            zero_bytes(batch_addr, 3632)
+            if actor_addr == 0 || tick_addr == 0 || capacity == 0 || capacity > 32 ||
+                read_u32(actor_addr, 0) == 0xffffffff {
+                return 1
+            }
+            copy_bytes(tick_addr, batch_addr, 16)
+            copy_bytes(tick_addr + 16, batch_addr + 16, 8)
+            copy_bytes(actor_addr, batch_addr + 24, 8)
+            write_u32(batch_addr, 32, capacity)
+            0
 }
 
 pub fn intent_batch_valid(addr: u64) -> bool needs { std.Unsafe } {
@@ -124,36 +127,39 @@ pub fn intent_rollback_raw(batch_addr: u64, retained_count: u32) -> u32 needs { 
 @export("chupa_blood_ai_intent_execute")
 pub fn ffi_intent_execute(batch_addr: u64, tick_addr: u64, report_addr: u64,
                           context: u64, callback: u64) -> u32 {
-    provide { IntentHost, std.Unsafe } {
-        if report_addr != 0 { zero_bytes(report_addr, 260) }
-        if batch_addr == 0 || !batch_valid(batch_addr) || tick_addr == 0 ||
-            report_addr == 0 || callback == 0 {
-            return 1
-        }
-        if read_u32(batch_addr, 40) != 0 { return 3 }
-        write_u32(batch_addr, 40, 1)
-        if read_u32(batch_addr, 0) != read_u32(tick_addr, 0) ||
-            read_u32(batch_addr, 8) != read_u32(tick_addr, 8) ||
-            read_u32(batch_addr, 16) != read_u32(tick_addr, 16) ||
-            read_u32(batch_addr, 20) != read_u32(tick_addr, 20) {
-            return 4
-        }
-        let count = read_u32(batch_addr, 36)
-        let mut_count: u32 = 0
-        while mut_count < count {
-            let intent = batch_addr + 48 + mut_count.to_u64() * 112
-            let result: [IntentResult; 1] = [IntentResult { outcome: 0, reason: 0 }]
-            IntentHost.execute(callback, context, intent, mut result)
-            write_u32(report_addr, 0, mut_count + 1)
-            let value = result[0]
-            if (value.outcome != 1 && value.outcome != 2) ||
-                (value.outcome == 1 && value.reason != 0) {
-                return 5
+    provide { IntentHost, std.Unsafe } { intent_execute(batch_addr, tick_addr, report_addr, context, callback) }
+}
+
+pub fn intent_execute(batch_addr: u64, tick_addr: u64, report_addr: u64,
+                          context: u64, callback: u64) -> u32 needs { IntentHost, std.Unsafe } {
+    if report_addr != 0 { zero_bytes(report_addr, 260) }
+            if batch_addr == 0 || !batch_valid(batch_addr) || tick_addr == 0 ||
+                report_addr == 0 || callback == 0 {
+                return 1
             }
-            write_u32(report_addr, 4 + mut_count.to_u64() * 8, value.outcome)
-            write_u32(report_addr, 8 + mut_count.to_u64() * 8, value.reason)
-            mut_count += 1
-        }
-        0
-    }
+            if read_u32(batch_addr, 40) != 0 { return 3 }
+            write_u32(batch_addr, 40, 1)
+            if read_u32(batch_addr, 0) != read_u32(tick_addr, 0) ||
+                read_u32(batch_addr, 8) != read_u32(tick_addr, 8) ||
+                read_u32(batch_addr, 16) != read_u32(tick_addr, 16) ||
+                read_u32(batch_addr, 20) != read_u32(tick_addr, 20) {
+                return 4
+            }
+            let count = read_u32(batch_addr, 36)
+            let mut_count: u32 = 0
+            while mut_count < count {
+                let intent = batch_addr + 48 + mut_count.to_u64() * 112
+                let result: [IntentResult; 1] = [IntentResult { outcome: 0, reason: 0 }]
+                IntentHost.execute(callback, context, intent, mut result)
+                write_u32(report_addr, 0, mut_count + 1)
+                let value = result[0]
+                if (value.outcome != 1 && value.outcome != 2) ||
+                    (value.outcome == 1 && value.reason != 0) {
+                    return 5
+                }
+                write_u32(report_addr, 4 + mut_count.to_u64() * 8, value.outcome)
+                write_u32(report_addr, 8 + mut_count.to_u64() * 8, value.reason)
+                mut_count += 1
+            }
+            0
 }

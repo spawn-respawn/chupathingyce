@@ -96,8 +96,12 @@ fn parse(data: [u8], expected: [u8], mut records: [Index]) -> u32 fails { chupa.
     end
 }
 
+pub fn decode_index(data: [u8], expected: [u8], mut records: [Index]) -> u32 {
+    parse(data, expected, mut records) ?? 0
+}
+
 // Zero rejects the entire candidate before the host allocates any banks.
 @export("chupa_blood_bank_decode")
 pub fn decode(data: [u8], expected: [u8], mut records: [Index]) -> u32 {
-    parse(data, expected, mut records) ?? 0
+    decode_index(data, expected, mut records)
 }

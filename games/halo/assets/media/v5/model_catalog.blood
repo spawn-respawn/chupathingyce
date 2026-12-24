@@ -379,3 +379,131 @@ test "model and graph catalog preserves forward parents and shared clips" {
     let truncated: [u8; 655] = [0; 655]
     assert ffi_model_catalog(tags, mut truncated) == 656
 }
+
+// C shell adapter accessors over the packed catalog blob.
+fn model_blob_u32(blob: [u8], at: u64) -> u32 {
+    blob[at].to_u32() | (blob[at + 1].to_u32() << 8) |
+        (blob[at + 2].to_u32() << 16) | (blob[at + 3].to_u32() << 24)
+}
+fn model_blob_u16(blob: [u8], at: u64) -> u16 {
+    blob[at].to_u16() | (blob[at + 1].to_u16() << 8)
+}
+fn model_blob_valid(blob: [u8]) -> bool {
+    if blob.len() < 16 { return false }
+    let tags = model_blob_u32(blob, 0).to_u64()
+    let rigs = model_blob_u32(blob, 4).to_u64()
+    let joints = model_blob_u32(blob, 8).to_u64()
+    let clips = model_blob_u32(blob, 12).to_u64()
+    16 + rigs * 20 + joints * 68 + clips * 116 + tags * 2 == blob.len()
+}
+fn model_rig_at(blob: [u8], tag: u32) -> u64 {
+    let tags = model_blob_u32(blob, 0)
+    let rigs = model_blob_u32(blob, 4).to_u64()
+    let joints = model_blob_u32(blob, 8).to_u64()
+    let clips = model_blob_u32(blob, 12).to_u64()
+    if tag >= tags { return 0xffffffffffffffff }
+    let slot_at = 16 + rigs * 20 + joints * 68 + clips * 116 + tag.to_u64() * 2
+    let index = model_blob_u16(blob, slot_at).to_u32()
+    if index == 0 || index.to_u64() > rigs { return 0xffffffffffffffff }
+    let rig = 16 + (index - 1).to_u64() * 20
+    if model_blob_u32(blob, rig + 8).to_u64() > clips ||
+        model_blob_u32(blob, rig + 12).to_u64() > joints ||
+        model_blob_u32(blob, rig + 16).to_u64() > clips {
+        return 0xffffffffffffffff
+    }
+    rig
+}
+fn model_clip_at(blob: [u8], tag: u32, clip: u32) -> u64 {
+    let rig = model_rig_at(blob, tag)
+    if rig == 0xffffffffffffffff { return rig }
+    let rig_joints = model_blob_u32(blob, 4).to_u64()
+    let rig_clips = model_blob_u32(blob, 12).to_u64()
+    let clips = model_blob_u32(blob, rig + 8)
+    if clip >= clips { return 0xffffffffffffffff }
+    let first = model_blob_u32(blob, rig + 16)
+    if first.to_u64() > rig_clips || clip.to_u64() > rig_clips - first.to_u64() {
+        return 0xffffffffffffffff
+    }
+    let joint_bytes = model_blob_u32(blob, 8).to_u64() * 68
+    let base = 16 + rig_joints * 20 + joint_bytes
+    let clip_at = base + (first + clip).to_u64() * 116
+    let record = base + rig_clips * 116
+    let _ = record
+    if clip_at + 116 > blob.len() { return 0xffffffffffffffff }
+    clip_at
+}
+fn blob_copy(blob: [u8], from: u64, length: u64, out_addr: u64) -> bool needs { std.Unsafe } {
+    if from > blob.len() || length > blob.len() - from || out_addr == 0 { return false }
+    let out = std.ffi.MutPtr.from_raw<u8>(out_addr)
+    let i: u64 = 0
+    while i < length {
+        out.write_at(i, blob[from + i])
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_halo_model_catalog_validate")
+pub fn ffi_model_catalog_validate(blob: [u8]) -> bool {
+    model_blob_valid(blob)
+}
+
+@export("chupa_blood_halo_rig_info")
+pub fn ffi_rig_info(blob: [u8], tag: u32, out_addr: u64) -> bool {
+    provide { std.Unsafe } {
+        if !model_blob_valid(blob) { return false }
+        let rig = model_rig_at(blob, tag)
+        if rig == 0xffffffffffffffff { return false }
+        blob_copy(blob, rig, 12, out_addr)
+    }
+}
+
+@export("chupa_blood_halo_joint_info")
+pub fn ffi_joint_info(blob: [u8], tag: u32, joint: u32, out_addr: u64) -> bool {
+    provide { std.Unsafe } {
+        if !model_blob_valid(blob) { return false }
+        let rig = model_rig_at(blob, tag)
+        if rig == 0xffffffffffffffff { return false }
+        let joints = model_blob_u32(blob, rig + 4)
+        if joint >= joints { return false }
+        let first = model_blob_u32(blob, rig + 12)
+        let total_joints = model_blob_u32(blob, 8)
+        if first > total_joints || joint > total_joints - first { return false }
+        let rigs = model_blob_u32(blob, 4).to_u64()
+        let joint_at = 16 + rigs * 20 + (first + joint).to_u64() * 68
+        blob_copy(blob, joint_at, 68, out_addr)
+    }
+}
+
+@export("chupa_blood_halo_clip_info")
+pub fn ffi_clip_info(blob: [u8], tag: u32, clip: u32, out_addr: u64) -> bool {
+    provide { std.Unsafe } {
+        if !model_blob_valid(blob) { return false }
+        let clip_at = model_clip_at(blob, tag, clip)
+        if clip_at == 0xffffffffffffffff { return false }
+        blob_copy(blob, clip_at, 104, out_addr)
+    }
+}
+
+@export("chupa_blood_halo_clip_read")
+pub fn ffi_clip_read(blob: [u8], source: [u8], tag: u32, clip: u32,
+                     stream: u32, out_addr: u64, capacity: u32) -> bool {
+    provide { std.Unsafe } {
+        if !model_blob_valid(blob) || stream >= 3 { return false }
+        let clip_at = model_clip_at(blob, tag, clip)
+        if clip_at == 0xffffffffffffffff { return false }
+        let bytes = model_blob_u32(blob, clip_at + 52 + stream.to_u64() * 4)
+        let offset = model_blob_u32(blob, clip_at + 104 + stream.to_u64() * 4)
+        if bytes == 0 || capacity < bytes || offset.to_u64() > source.len() ||
+            bytes.to_u64() > source.len() - offset.to_u64() {
+            return false
+        }
+        let out = std.ffi.MutPtr.from_raw<u8>(out_addr)
+        let i: u64 = 0
+        while i < bytes.to_u64() {
+            out.write_at(i, source[offset.to_u64() + i])
+            i += 1
+        }
+        true
+    }
+}

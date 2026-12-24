@@ -438,3 +438,84 @@ test "BSP catalog rejects broken references without publishing" {
     put_u32(mut tags, 0, 35)
     assert ffi_bsp_catalog(tags, bank, 2048, mut query) == 0
 }
+
+// C shell catalog adapter helpers. The packed blob is produced by catalog_build
+// above: count u32, reserved u32, count*48-byte metadata records, then payloads.
+const BSP_BLOB_NONE: u32 = 0xffffffff
+const BSP_META_BYTES: u64 = 48
+
+fn bsp_blob_u32(blob: [u8], at: u64) -> u32 {
+    blob[at].to_u32() | (blob[at + 1].to_u32() << 8) |
+        (blob[at + 2].to_u32() << 16) | (blob[at + 3].to_u32() << 24)
+}
+fn bsp_blob_validate(blob: [u8]) -> u32 {
+    if blob.len() < 8 { return BSP_BLOB_NONE }
+    let count = bsp_blob_u32(blob, 0)
+    if count > 16 || blob.len() < 8 + count.to_u64() * BSP_META_BYTES {
+        return BSP_BLOB_NONE
+    }
+    let mut_end = 8 + count.to_u64() * BSP_META_BYTES
+    let i: u32 = 0
+    while i < count {
+        let m = 8 + i.to_u64() * BSP_META_BYTES
+        let bytes = bsp_blob_u32(blob, m + 4).to_u64()
+        if mut_end > blob.len() || bytes > blob.len() - mut_end {
+            return BSP_BLOB_NONE
+        }
+        mut_end += bytes
+        i += 1
+    }
+    if mut_end != blob.len() { BSP_BLOB_NONE } else { count }
+}
+
+@export("chupa_blood_halo_bsp_catalog_validate")
+pub fn ffi_bsp_catalog_validate(blob: [u8]) -> u32 {
+    bsp_blob_validate(blob)
+}
+
+@export("chupa_blood_halo_bsp_catalog_info")
+pub fn ffi_bsp_catalog_info(blob: [u8], section: u32, out_addr: u64) -> bool {
+    provide { std.Unsafe } {
+        let count = bsp_blob_validate(blob)
+        if count == BSP_BLOB_NONE || section >= count || out_addr == 0 { return false }
+        let m = 8 + section.to_u64() * BSP_META_BYTES
+        let ptr = std.ffi.MutPtr.from_raw<u32>(out_addr)
+        let i: u64 = 0
+        while i < 11 {
+            ptr.write_at(i, bsp_blob_u32(blob, m + i * 4))
+            i += 1
+        }
+        true
+    }
+}
+
+@export("chupa_blood_halo_bsp_catalog_read")
+pub fn ffi_bsp_catalog_read(blob: [u8], section: u32, out_addr: u64,
+                            capacity: u32) -> bool {
+    provide { std.Unsafe } {
+        let count = bsp_blob_validate(blob)
+        if count == BSP_BLOB_NONE || section >= count || out_addr == 0 { return false }
+        let payload = 8 + count.to_u64() * BSP_META_BYTES
+        let mut_at = payload
+        let i: u32 = 0
+        while i <= section {
+            let m = 8 + i.to_u64() * BSP_META_BYTES
+            let bytes = bsp_blob_u32(blob, m + 4).to_u64()
+            if i == section {
+                if bytes == 0 || capacity.to_u64() < bytes || payload + bytes > blob.len() {
+                    return false
+                }
+                let out = std.ffi.MutPtr.from_raw<u8>(out_addr)
+                let k: u64 = 0
+                while k < bytes {
+                    out.write_at(k, blob[mut_at + k])
+                    k += 1
+                }
+                return true
+            }
+            mut_at += bytes
+            i += 1
+        }
+        false
+    }
+}

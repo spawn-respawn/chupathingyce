@@ -117,25 +117,29 @@ fn reset_state() -> BState {
 
 @export("chupa_blood_ai_behavior_validate")
 pub fn ffi_behavior_validate(def_addr: u64) -> u32 {
-    provide { std.Unsafe } {
-        if def_addr == 0 { return 1 }
-        let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
-        validate_impl(def)
-    }
+    provide { std.Unsafe } { behavior_validate(def_addr) }
+}
+
+pub fn behavior_validate(def_addr: u64) -> u32 needs { std.Unsafe } {
+    if def_addr == 0 { return 1 }
+            let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
+            validate_impl(def)
 }
 
 @export("chupa_blood_ai_behavior_begin")
 pub fn ffi_behavior_begin(state_addr: u64, def_addr: u64) -> u32 {
-    provide { std.Unsafe } {
-        if state_addr == 0 { return 1 }
-        if def_addr == 0 { return 1 }
-        let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
-        let status = validate_impl(def)
-        if status == 0 {
-            std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, reset_state())
-        }
-        status
-    }
+    provide { std.Unsafe } { behavior_begin(state_addr, def_addr) }
+}
+
+pub fn behavior_begin(state_addr: u64, def_addr: u64) -> u32 needs { std.Unsafe } {
+    if state_addr == 0 { return 1 }
+            if def_addr == 0 { return 1 }
+            let def = std.ffi.Ptr.from_raw<BDef>(def_addr).read_at(0)
+            let status = validate_impl(def)
+            if status == 0 {
+                std.ffi.MutPtr.from_raw<BState>(state_addr).write_at(0, reset_state())
+            }
+            status
 }
 
 fn trace_append(callbacks: BCallbacks, kind: u32, node: u32, result: u32) needs { std.Unsafe } {

@@ -2,5 +2,5 @@ Package {
     name: "chupa_halo_shell"
     version: "0.1.0"
     entry: "chupa.halo_shell"
-    ffi: Ffi { symbols: ["chupa_blood_load_banks", "chupa_host_stage_bank"] }
+    ffi: Ffi { symbols: ["chupa_blood_load_banks", "chupa_host_stage_bank", "chupa_blood_halo_describe"] }
 }
