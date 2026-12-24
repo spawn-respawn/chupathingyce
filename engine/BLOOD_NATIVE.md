@@ -40,11 +40,10 @@ builds it from the workspace and checks the smoke output and export surface.
 ```text
 __mh_execute_header
 _main
-_chupa_host_glb_alloc
-_chupa_host_glb_realloc
-_chupa_host_glb_free
-_chupa_host_glb_stb_decode
+_chupa_host_glb_stb_measure
+_chupa_host_glb_stb_decode_into
 _chupa_host_glb_ktx2_decode
+_chupa_host_glb_ktx2_release
 ```
 
 There are no exported `chupa_blood_*` compatibility wrappers in the native
@@ -63,14 +62,16 @@ functions are compatibility wrappers only and are not on the native call path.
 
 ## Remaining bridges and precise reasons
 
-1. **GLB heap addresses (`GlbHost` alloc/realloc/free).** The GLB parser still
-   represents scene and scratch arrays as numeric `u64` addresses. Blood's
-   safe allocator types (`Vec`, `Bytes`, arenas) do not expose a stable raw
-   pointer allocation API outside `std.Unsafe`, so `glb_host.c` currently
-   provides `calloc`/`realloc`/`free` for those records. This is the next
-   memory-ownership blocker: replacing `GlbScene`/`Scratch` numeric arrays with
-   native Blood owner types and removing the host allocator service.
-2. **External image decoding (`chupa_host_glb_stb_decode`, KTX2).** PNG/JPEG
+1. **GLB internal layout (`GlbScene`/`GlbMotion`).** Parser scratch, scene and motion
+   arrays now allocate from Blood `std.arena.SlabArena` boxes via `std.hot`; the
+   previous `GlbHost` `alloc`/`realloc`/`free` host service is gone. The scene and
+   motion output records remain `@repr(C)` numeric-address mirrors for the C ABI
+   adapters and renderer bridge, with arena handles stored in allocation headers.
+   The remaining ownership step is to replace those numeric record fields with
+   ordinary Blood owner types on the native path while keeping `@repr(C)` only in
+   the compatibility adapter layer.
+2. **External image decoding (`chupa_host_glb_stb_measure`,
+   `chupa_host_glb_stb_decode_into`, KTX2).** PNG/JPEG
    decoding uses the third-party `stb_image` implementation; KTX2 is a host
    decoder boundary (`halo_texture_ktx2`), currently stubbed to reject in the
    native world app because the local Blood Gulch GLB embeds PNG images only.
@@ -101,6 +102,7 @@ blood test --release
   tools/test_blood_ai_navigation.py
 ```
 
-`blood test --release` passes 73 tests. The native test builds the executable
+`blood test --release` passes the workspace tests; the latest targeted pytest
+selection passed 41 tests and 82 subtests. The native test builds the executable
 without `configure.py`/Ninja and audits its exported symbols. The existing
 standalone Metal preview smoke test remains on `build/chupa-preview`.
