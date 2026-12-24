@@ -9,6 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_glb_scene  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
 PROBE = ROOT / 'tools/tests/blood/bsp_glb_pipeline.c'
@@ -186,6 +189,82 @@ def fixture():
     return bytes(tags), pixels, bytes(structures)
 
 
+def ktx2_cube_fixture():
+    """2x2 RGBAS mip chain with six faces and distinct per-face pixels."""
+    width = height = 2
+    faces = 6
+    levels = 2
+    level1_bytes = 1 * 1 * 4 * faces
+    level0_bytes = width * height * 4 * faces
+    data_offset = 80 + 24 * levels + 92
+    off1 = data_offset
+    off0 = off1 + level1_bytes
+    data = bytearray(off0 + level0_bytes)
+    data[:12] = b'\xabKTX 20\xbb\r\n\x1a\n'
+    put32(data, 12, 37)
+    put32(data, 16, 1)
+    put32(data, 20, width)
+    put32(data, 24, height)
+    put32(data, 28, 0)
+    put32(data, 32, 0)
+    put32(data, 36, faces)
+    put32(data, 40, levels)
+    put32(data, 44, 0)
+    put32(data, 48, 80 + 24 * levels)
+    put32(data, 52, 92)
+    put32(data, 80, off0)
+    put32(data, 84, 0)
+    put32(data, 88, level0_bytes)
+    put32(data, 92, 0)
+    put32(data, 96, level0_bytes)
+    put32(data, 100, 0)
+    put32(data, 104, off1)
+    put32(data, 108, 0)
+    put32(data, 112, level1_bytes)
+    put32(data, 116, 0)
+    put32(data, 120, level1_bytes)
+    put32(data, 124, 0)
+    dfd = 80 + 24 * levels
+    put32(data, dfd, 92)
+    put32(data, dfd + 4, 0)
+    put16(data, dfd + 8, 2)
+    put16(data, dfd + 10, 88)
+    data[dfd + 12] = 1
+    data[dfd + 13] = 1
+    data[dfd + 14] = 1
+    data[dfd + 15] = 0
+    put32(data, dfd + 16, 0)
+    put32(data, dfd + 20, 4)
+    put32(data, dfd + 24, 0)
+    for face in range(faces):
+        for pixel in range(width * height):
+            src = off0 + (face * width * height + pixel) * 4
+            data[src:src + 4] = bytes((face * 37 + pixel * 11 + c) % 256 for c in range(4))
+        src = off1 + face * 4
+        data[src:src + 4] = bytes((face * 53 + c * 7 + 3) % 256 for c in range(4))
+    return bytes(data)
+
+
+def glb_with_ktx2(base_path, output_path, ktx2):
+    glb = bytearray(base_path.read_bytes())
+    json_len = struct.unpack_from('<I', glb, 12)[0]
+    doc = json.loads(glb[20:20 + json_len])
+    bin_len = struct.unpack_from('<I', glb, 20 + json_len)[0]
+    binary = bytearray(glb[20 + json_len + 8:20 + json_len + 8 + bin_len])
+    view = doc['bufferViews'][2]
+    view['byteOffset'] = len(binary)
+    view['byteLength'] = len(ktx2)
+    doc['images'][0]['mimeType'] = 'image/ktx2'
+    binary.extend(ktx2)
+    binary.extend(b'\0' * (-len(binary) % 4))
+    doc['buffers'][0]['byteLength'] = len(binary)
+    header = json.dumps(doc).encode()
+    header += b' ' * (-len(header) % 4)
+    chunks = struct.pack('<I4s', len(header), b'JSON') + header + \
+        struct.pack('<I4s', len(binary), b'BIN\0') + bytes(binary)
+    output_path.write_bytes(struct.pack('<4sII', b'glTF', 2, len(chunks) + 12) + chunks)
+
+
 @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
                      'Blood shell archive targets native macOS arm64')
 @unittest.skipUnless(ARCHIVE.is_file(), 'configure --with-blood and build the shell archive first')
@@ -314,6 +393,21 @@ class BloodBspGlbTest(unittest.TestCase):
         out = self.check_loader(data)
         self.assertIn('primitives=79 vertices=5790 indices=16509', out)
 
+
+    def test_native_internal_ktx2_decodes_cube_atlas(self):
+        base = self.root / 'base-png.glb'
+        test_glb_scene.fixture(base)
+        cube = self.root / 'cube.ktx2.glb'
+        glb_with_ktx2(base, cube, ktx2_cube_fixture())
+        out = self.check_loader(cube.read_bytes())
+        self.assertIn('primitives=1 vertices=4 indices=6 textures=2', out)
+        bad = bytearray(ktx2_cube_fixture())
+        put32(bad, 12, 0)
+        broken = self.root / 'broken.ktx2.glb'
+        glb_with_ktx2(base, broken, bytes(bad))
+        result = subprocess.run([str(self.loader), str(broken)],
+                                capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
 
     def test_synthetic_detail_program_and_malformed_shaders(self):
         tags, pixels, structures = fixture()
