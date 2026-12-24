@@ -55,11 +55,15 @@ lookup, and MCC's alternate block semantics stay with the callers.
   motion, texture combiners and bump-mapped cube-atlas reflections. Optional
   GLB records drive atmosphere zones, sky rotation, point and directional
   lights, shadow mapping and particle billboards (see docs/halo-glb.md).
-  The optional `platform/glb.c` host importer uses cgltf and stb_image; the
+  `platform/glb.blood` now owns GLB/glTF parsing, accessor decoding, streams,
+  images (with a host KTX2 callback and thin PNG/JPEG bridge), materials and
+  extensions, node/instance transforms, skins and animation clips;
+  `platform/glb.c` and `glb_motion.c` are host/fallback adapters. The
   backends live in `platform/metal_renderer.m` and `platform/vulkan_renderer.c`.
-  No platform adapter is
-  linked into the standalone archive.
-- `render/submission3.h`: portable scene validation and draw selection. Upload
+  No platform adapter is linked into the standalone archive apart from the
+  optional Blood host adapters.
+- `render/submission3.h`: portable scene validation and draw selection
+  (`render/submission3.blood`); upload
   vertices, optional 32-bit indices, skin influences and textures once per backend.
   Primitive ranges address indices when present, vertices otherwise. Start each
   frame with the camera, aspect, time and optional poses; drain shadow, color
@@ -108,7 +112,7 @@ lookup, and MCC's alternate block semantics stay with the callers.
   order changes. Unsubmitted entities disappear. A rejected batch leaves the
   previous bindings unchanged. The caller owns level resets and any parallel
   pose data; this module does not own or advance the simulation.
-- `animation/pose.h`: validate a parent-first rig and immutable per-joint
+- `animation/pose.h` (`animation/pose.blood`): validate a parent-first rig and immutable per-joint
   tracks with `chupa_clip_valid` before playback. Sample two looping or clamped
   players into a caller-owned pose. Translation and scale use linear interpolation;
   rotation curves use shortest-arc spherical interpolation. Full-pose keys and
