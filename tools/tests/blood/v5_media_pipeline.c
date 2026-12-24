@@ -16,6 +16,13 @@ bool chupa_host_stage_bank(uint64_t token, uint32_t slot, uint32_t start,
     return false;
 }
 
+bool chupa_host_assets_media_read(uint64_t token, uint64_t offset,
+                                  unsigned char *out, size_t bytes)
+{
+    (void)token; (void)offset; (void)out; (void)bytes;
+    return false;
+}
+
 int reference_bitmap_catalog_open(struct bitmap_catalog *out, const unsigned char *tags,
                                   uint32_t bytes, struct chupa_asset_source pixels);
 

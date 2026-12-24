@@ -1,3 +1,34 @@
+#ifdef CHUPA_BLOOD_PHYSICS
+#include "convex_edge2.h"
+#include "blood_abi.h"
+#include <assert.h>
+
+enum chupa_edge_region chupa_convex_edge_region(struct chupa_point2 start,
+    struct chupa_point2 end, struct chupa_point2 point, struct chupa_point2 *projected)
+{
+    assert(projected);
+    struct chupa_blood_edge_result result =
+        chupa_blood_physics_convex_edge_region(&start, &end, &point);
+    if (result.kind == CHUPA_EDGE_PROJECTED) {
+        projected->x = result.x;
+        projected->y = result.y;
+    }
+    return (enum chupa_edge_region)result.kind;
+}
+
+enum chupa_line_edge_kind chupa_convex_line_edge(struct chupa_point2 start,
+    struct chupa_point2 end, struct chupa_point2 point, struct chupa_point2 direction,
+    bool reversed, float *t)
+{
+    assert(t);
+    struct chupa_blood_line_edge_result result =
+        chupa_blood_physics_convex_line_edge(&start, &end, &point, &direction, reversed);
+    if (result.kind == CHUPA_LINE_EDGE_ENTER || result.kind == CHUPA_LINE_EDGE_EXIT)
+        *t = result.t;
+    return (enum chupa_line_edge_kind)result.kind;
+}
+
+#else
 #include "convex_edge2.h"
 
 #include <assert.h>
@@ -37,3 +68,4 @@ enum chupa_line_edge_kind chupa_convex_line_edge(struct chupa_point2 start,
     *t = point_cross / edge_cross;
     return ((edge_cross < 0.0f) != reversed) ? CHUPA_LINE_EDGE_ENTER : CHUPA_LINE_EDGE_EXIT;
 }
+#endif

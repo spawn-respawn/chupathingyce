@@ -19,6 +19,12 @@ bool chupa_host_stage_bank(uint64_t token, uint32_t slot, uint32_t start,
     (void)token; (void)slot; (void)start; (void)size; (void)digest; (void)bytes;
     return false;
 }
+bool chupa_host_assets_media_read(uint64_t token, uint64_t offset,
+                                  unsigned char *out, size_t bytes)
+{
+    (void)token; (void)offset; (void)out; (void)bytes;
+    return false;
+}
 '''
 
 

@@ -1,0 +1,230 @@
+namespace chupa.network
+
+const SLOTS: u64 = 16
+const PACKET_SIZE: u64 = 255
+const START_FRAMES: i32 = 3
+const START_TIME: u64 = 60
+const MOST_WAITING: i32 = 8
+
+@repr(C) @derive(Copy)
+pub struct VoiceSlot {
+    used: u8,
+    length: u8,
+    sequence: u16,
+    data: [u8; 255],
+}
+
+@repr(C) @derive(Copy)
+pub struct VoiceJitter {
+    playing: i32,
+    next: u16,
+    has_first: i32,
+    first_time: u32,
+    slots: [VoiceSlot; 16],
+    late: u32,
+    lost: u32,
+    skipped: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct TakeResult { kind: u32, length: i32 }
+
+fn sequence_after(a: u16, b: u16) -> i32 {
+    let distance = ((b.to_i32() - a.to_i32()) & 0xffff).to_u32()
+    if distance < 32768 { distance.to_i32() } else { distance.to_i32() - 65536 }
+}
+
+fn next_sequence(sequence: u16) -> u16 {
+    ((sequence.to_u32() + 1) & 0xffff).to_u16()
+}
+
+fn count_of(jitter: [VoiceJitter]) -> i32 {
+    let count: i32 = 0
+    let i: u64 = 0
+    while i < SLOTS {
+        count += jitter[0].slots[i].used.to_i32()
+        i += 1
+    }
+    count
+}
+
+fn slot_of(jitter: [VoiceJitter], sequence: u16) -> i64 {
+    let index = sequence.to_u64() % SLOTS
+    let slot = jitter[0].slots[index]
+    if slot.used != 0 && slot.sequence == sequence { index.to_i64() } else { -1 }
+}
+
+@export("chupa_blood_network_voice_jitter_reset")
+pub fn ffi_voice_reset(mut jitter: [VoiceJitter]) {
+    jitter[0].playing = 0
+    jitter[0].next = 0
+    jitter[0].has_first = 0
+    jitter[0].first_time = 0
+    jitter[0].late = 0
+    jitter[0].lost = 0
+    jitter[0].skipped = 0
+    let i: u64 = 0
+    while i < SLOTS {
+        jitter[0].slots[i].used = 0
+        jitter[0].slots[i].length = 0
+        jitter[0].slots[i].sequence = 0
+        let k: u64 = 0
+        while k < PACKET_SIZE {
+            jitter[0].slots[i].data[k] = 0
+            k += 1
+        }
+        i += 1
+    }
+}
+
+@export("chupa_blood_network_voice_jitter_count")
+pub fn ffi_voice_count(jitter: [VoiceJitter]) -> i32 {
+    count_of(jitter)
+}
+
+@export("chupa_blood_network_voice_jitter_put")
+pub fn ffi_voice_put(mut jitter: [VoiceJitter], now: u32, sequence: u16,
+                     data: [u8]) -> bool {
+    let length = data.len()
+    if length < 1 || length > PACKET_SIZE { return false }
+    if jitter[0].playing != 0 {
+        let ahead = sequence_after(jitter[0].next, sequence)
+        if ahead < 0 {
+            jitter[0].late += 1
+            return false
+        }
+        if ahead >= SLOTS.to_i32() {
+            let late = jitter[0].late
+            let lost = jitter[0].lost
+            let skipped = jitter[0].skipped
+            ffi_voice_reset(mut jitter)
+            jitter[0].late = late
+            jitter[0].lost = lost
+            jitter[0].skipped = skipped
+        }
+    } else {
+        let i: u64 = 0
+        while i < SLOTS {
+            if jitter[0].slots[i].used != 0 {
+                let distance = sequence_after(jitter[0].slots[i].sequence, sequence)
+                if distance >= SLOTS.to_i32() || distance <= -SLOTS.to_i32() {
+                    jitter[0].slots[i].used = 0
+                }
+            }
+            i += 1
+        }
+    }
+    let index = sequence.to_u64() % SLOTS
+    if jitter[0].slots[index].used != 0 && jitter[0].slots[index].sequence == sequence {
+        return false
+    }
+    jitter[0].slots[index].used = 1
+    jitter[0].slots[index].sequence = sequence
+    jitter[0].slots[index].length = length.to_u8()
+    let i: u64 = 0
+    while i < length {
+        jitter[0].slots[index].data[i] = data[i]
+        i += 1
+    }
+    if jitter[0].has_first == 0 {
+        jitter[0].has_first = 1
+        jitter[0].first_time = now
+    }
+    true
+}
+
+fn oldest(jitter: [VoiceJitter]) -> (bool, u16) {
+    let found = false
+    let sequence: u16 = 0
+    let i: u64 = 0
+    while i < SLOTS {
+        let slot = jitter[0].slots[i]
+        if slot.used != 0 && (!found || sequence_after(sequence, slot.sequence) < 0) {
+            sequence = slot.sequence
+            found = true
+        }
+        i += 1
+    }
+    (found, sequence)
+}
+
+@export("chupa_blood_network_voice_jitter_take")
+pub fn ffi_voice_take(mut jitter: [VoiceJitter], now: u32,
+                      mut data: [u8]) -> TakeResult {
+    let length: i32 = 0
+    let count = count_of(jitter)
+    if jitter[0].playing == 0 {
+        let elapsed = (now.to_u64() + 0x100000000 - jitter[0].first_time.to_u64()) & 0xffffffff
+        if count == 0 ||
+            (count < START_FRAMES && (jitter[0].has_first == 0 || elapsed < START_TIME)) {
+            return TakeResult { kind: 0, length: 0 }
+        }
+        let found_oldest = oldest(jitter)
+        jitter[0].next = found_oldest.1
+        jitter[0].playing = 1
+    }
+    if count == 0 {
+        jitter[0].playing = 0
+        jitter[0].has_first = 0
+        return TakeResult { kind: 4, length: 0 }
+    }
+    let mut_count = count
+    while mut_count > MOST_WAITING {
+        let index = slot_of(jitter, jitter[0].next)
+        if index >= 0 {
+            jitter[0].slots[index.to_u64()].used = 0
+            mut_count -= 1
+        }
+        jitter[0].next = next_sequence(jitter[0].next)
+        jitter[0].skipped += 1
+    }
+    let slot = slot_of(jitter, jitter[0].next)
+    if slot >= 0 {
+        let slot_index = slot.to_u64()
+        let slot_length = jitter[0].slots[slot_index].length.to_i32()
+        let i: u64 = 0
+        while i < slot_length.to_u64() && i < data.len() {
+            data[i] = jitter[0].slots[slot_index].data[i]
+            i += 1
+        }
+        jitter[0].slots[slot_index].used = 0
+        jitter[0].next = next_sequence(jitter[0].next)
+        return TakeResult { kind: 1, length: slot_length }
+    }
+    jitter[0].lost += 1
+    let next_seq = next_sequence(jitter[0].next)
+    let fec_slot = slot_of(jitter, next_seq)
+    jitter[0].next = next_sequence(jitter[0].next)
+    if fec_slot >= 0 {
+        let slot_index = fec_slot.to_u64()
+        let slot_length = jitter[0].slots[slot_index].length.to_i32()
+        let i: u64 = 0
+        while i < slot_length.to_u64() && i < data.len() {
+            data[i] = jitter[0].slots[slot_index].data[i]
+            i += 1
+        }
+        return TakeResult { kind: 2, length: slot_length }
+    }
+    TakeResult { kind: 3, length: 0 }
+}
+
+test "voice jitter waits for startup then returns frames in order" {
+    let jitter: [VoiceJitter; 1] = [VoiceJitter {
+        playing: 0, next: 0, has_first: 0, first_time: 0,
+        slots: [VoiceSlot { used: 0, length: 0, sequence: 0, data: [0; 255] }; 16],
+        late: 0, lost: 0, skipped: 0,
+    }]
+    let data: [u8; 3] = [1, 2, 3]
+    let out: [u8; 255] = [0; 255]
+    assert ffi_voice_put(mut jitter, 100, 10, data)
+    assert ffi_voice_count(jitter) == 1
+    assert ffi_voice_take(mut jitter, 100, mut out).kind == 0
+    assert ffi_voice_put(mut jitter, 100, 11, data)
+    assert ffi_voice_put(mut jitter, 100, 12, data)
+    let first = ffi_voice_take(mut jitter, 100, mut out)
+    assert first.kind == 1 && first.length == 3 && out[0] == 1
+    assert ffi_voice_take(mut jitter, 100, mut out).kind == 1
+    assert ffi_voice_take(mut jitter, 100, mut out).kind == 1
+    let end = ffi_voice_take(mut jitter, 100, mut out)
+    assert end.kind == 4 && end.length == 0
+}

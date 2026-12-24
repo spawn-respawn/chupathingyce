@@ -323,7 +323,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             excluded=excluded,
             # macOS-only platform units, with the host's ABI (port/macos/src)
             host_sources=sorted((PORT_DIR / "src").glob("*.c")),
-            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1", "-DCHUPA_BLOOD_RENDER=1", "-DCHUPA_BLOOD_CORE=1", "-DCHUPA_BLOOD_PHYSICS=1", "-DCHUPA_BLOOD_SIMULATION=1"] if blood_enabled else [],
+            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1", "-DCHUPA_BLOOD_RENDER=1", "-DCHUPA_BLOOD_ASSETS=1", "-DCHUPA_BLOOD_MEMORY=1", "-DCHUPA_BLOOD_ENTITIES=1", "-DCHUPA_BLOOD_AUDIO=1", "-DCHUPA_BLOOD_NETWORK=1", "-DCHUPA_BLOOD_SERIALIZATION=1", "-DCHUPA_BLOOD_CORE=1", "-DCHUPA_BLOOD_PHYSICS=1", "-DCHUPA_BLOOD_SIMULATION=1"] if blood_enabled else [],
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
@@ -425,6 +425,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             flags = f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"
             if blood_enabled and source.name == "shell.c":
                 flags += " -DCHUPA_BLOOD_BANKS"
+            if blood_enabled and source.name == "sample_catalog.c":
+                flags += " -DCHUPA_BLOOD_SAMPLES"
             if blood_enabled and source.name in ("bitmap_catalog.c", "blood_texture.c"):
                 flags += " -DCHUPA_BLOOD_BITMAPS"
             if blood_enabled and source.name == "blood_glb.c":

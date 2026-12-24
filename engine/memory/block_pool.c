@@ -1,3 +1,124 @@
+#ifdef CHUPA_BLOOD_MEMORY
+#include "block_pool.h"
+#include "../entities/handle.h"
+#include <string.h>
+
+struct chupa_blood_block_state {
+    uint32_t capacity, free_bytes, end;
+    uint16_t count, first, last;
+};
+struct chupa_blood_block_op {
+    uint32_t ok, free_bytes, end, first, last;
+};
+struct chupa_blood_block_compact { uint32_t ok, end; };
+struct chupa_blood_block_query { uint32_t ok, offset, length; };
+
+extern uint32_t chupa_blood_memory_blocks_init(struct chupa_blood_block_state *,
+    size_t, struct chupa_block *, size_t, uint32_t, uint16_t);
+extern struct chupa_blood_block_query chupa_blood_memory_block_get(
+    const struct chupa_block *, size_t, uint32_t, uint32_t);
+extern struct chupa_blood_block_op chupa_blood_memory_block_allocate(
+    struct chupa_blood_block_state *, size_t, unsigned char *, size_t,
+    struct chupa_block *, size_t, uint32_t, uint32_t);
+extern struct chupa_blood_block_op chupa_blood_memory_block_free(
+    struct chupa_blood_block_state *, size_t, struct chupa_block *, size_t, uint32_t);
+extern struct chupa_blood_block_op chupa_blood_memory_block_resize(
+    struct chupa_blood_block_state *, size_t, unsigned char *, size_t,
+    struct chupa_block *, size_t, uint32_t, uint32_t);
+extern struct chupa_blood_block_compact chupa_blood_memory_blocks_compact(
+    struct chupa_blood_block_state *, size_t, unsigned char *, size_t,
+    struct chupa_block *, size_t);
+
+static struct chupa_blood_block_state state_of(const struct chupa_block_pool *p)
+{
+    return (struct chupa_blood_block_state){
+        .capacity = p->capacity, .free_bytes = p->free_bytes, .end = p->end,
+        .count = p->count, .first = p->first, .last = p->last,
+    };
+}
+
+static void store_state(struct chupa_block_pool *p, struct chupa_blood_block_state s)
+{
+    p->capacity = s.capacity;
+    p->free_bytes = s.free_bytes;
+    p->end = s.end;
+    p->count = s.count;
+    p->first = s.first;
+    p->last = s.last;
+}
+
+int chupa_blocks_init(struct chupa_block_pool *p, void *bytes, uint32_t capacity,
+                      struct chupa_block *slots, uint16_t count)
+{
+    if (!p || !bytes || !slots) return 0;
+    struct chupa_blood_block_state state = {0};
+    if (!chupa_blood_memory_blocks_init(&state, 1, slots, count, capacity, count))
+        return 0;
+    p->bytes = bytes;
+    p->slots = slots;
+    store_state(p, state);
+    return 1;
+}
+
+struct chupa_blood_block_query block_get(const struct chupa_block_pool *p, uint32_t owner)
+{
+    struct chupa_blood_block_query q = {0};
+    if (!p || !p->slots) return q;
+    q = chupa_blood_memory_block_get(p->slots, p->count, p->count, owner);
+    return q;
+}
+
+void *chupa_block_get(const struct chupa_block_pool *p, uint32_t owner, uint32_t *length)
+{
+    struct chupa_blood_block_query q = block_get(p, owner);
+    if (!q.ok) return NULL;
+    if (length) *length = q.length;
+    return p->bytes + q.offset;
+}
+
+int chupa_block_allocate(struct chupa_block_pool *p, uint32_t owner, uint32_t length)
+{
+    if (!p || !p->bytes || !p->slots) return 0;
+    struct chupa_blood_block_state state = state_of(p);
+    struct chupa_blood_block_op result = chupa_blood_memory_block_allocate(
+        &state, 1, p->bytes, p->capacity, p->slots, p->count, owner, length);
+    if (!result.ok) return 0;
+    store_state(p, state);
+    return 1;
+}
+
+int chupa_block_free(struct chupa_block_pool *p, uint32_t owner)
+{
+    if (!p || !p->slots) return 0;
+    struct chupa_blood_block_state state = state_of(p);
+    struct chupa_blood_block_op result = chupa_blood_memory_block_free(
+        &state, 1, p->slots, p->count, owner);
+    if (!result.ok) return 0;
+    store_state(p, state);
+    return 1;
+}
+
+int chupa_block_resize(struct chupa_block_pool *p, uint32_t owner, uint32_t length)
+{
+    if (!p || !p->bytes || !p->slots) return 0;
+    struct chupa_blood_block_state state = state_of(p);
+    struct chupa_blood_block_op result = chupa_blood_memory_block_resize(
+        &state, 1, p->bytes, p->capacity, p->slots, p->count, owner, length);
+    if (!result.ok) return 0;
+    store_state(p, state);
+    return 1;
+}
+
+void chupa_blocks_compact(struct chupa_block_pool *p)
+{
+    if (!p || !p->bytes || !p->slots) return;
+    struct chupa_blood_block_state state = state_of(p);
+    struct chupa_blood_block_compact result = chupa_blood_memory_blocks_compact(
+        &state, 1, p->bytes, p->capacity, p->slots, p->count);
+    if (result.ok) store_state(p, state);
+}
+
+#else
 #include "block_pool.h"
 #include "../entities/handle.h"
 #include <string.h>
@@ -98,3 +219,4 @@ void chupa_blocks_compact(struct chupa_block_pool *p)
     }
     p->end = end;
 }
+#endif

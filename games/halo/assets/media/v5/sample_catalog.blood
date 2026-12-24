@@ -1,0 +1,236 @@
+namespace chupa.halo_banks
+
+// One encoded v5 sound permutation. Layout matches struct chupa_sample in
+// games/halo/assets/media/records.h (32 bytes).
+@repr(C) @derive(Copy)
+pub struct SampleRecord {
+    tag: u32,
+    range: u32,
+    permutation: u32,
+    offset: u32,
+    bytes: u32,
+    rate_hz: u32,
+    channels: u16,
+    compression: u16,
+    next: i32,
+}
+
+const SAMPLE: u64 = 164
+const PITCH_RANGE: u64 = 72
+const PERMUTATION: u64 = 124
+const SAMPLE_BANK_BASE: u64 = 2048
+const SAMPLE_BANK_LIMIT: u64 = 0x11600000
+
+fn sample_empty() -> SampleRecord {
+    SampleRecord {
+        tag: 0, range: 0, permutation: 0, offset: 0, bytes: 0,
+        rate_hz: 0, channels: 0, compression: 0, next: 0,
+    }
+}
+
+fn sample_put_u32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn sample_put_u16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn sample_encode(mut out: [u8], at: u64, record: SampleRecord) -> bool {
+    if !chupa.assets.span_valid(out.len(), at, 32) { return false }
+    sample_put_u32(mut out, at, record.tag) &&
+        sample_put_u32(mut out, at + 4, record.range) &&
+        sample_put_u32(mut out, at + 8, record.permutation) &&
+        sample_put_u32(mut out, at + 12, record.offset) &&
+        sample_put_u32(mut out, at + 16, record.bytes) &&
+        sample_put_u32(mut out, at + 20, record.rate_hz) &&
+        sample_put_u16(mut out, at + 24, record.channels) &&
+        sample_put_u16(mut out, at + 26, record.compression) &&
+        sample_put_u32(mut out, at + 28, record.next.to_u32())
+}
+
+fn sample_class(tags: [u8], at: u64, a: u8, b: u8, c: u8, d: u8) -> bool {
+    at + 4 <= tags.len() && tags[at] == a && tags[at + 1] == b &&
+        tags[at + 2] == c && tags[at + 3] == d
+}
+
+fn sample_scan(tags: [u8], samples_bytes: u64, bank_start: u32,
+               mut out: [u8], write: bool) -> u32 fails { CatalogError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 ||
+        !sample_class(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let base = first.to_u64() - 36
+    if bank_start.to_u64() < SAMPLE_BANK_BASE ||
+        !chupa.assets.span_valid(SAMPLE_BANK_LIMIT, bank_start.to_u64(), samples_bytes) {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let range_budget = tags.len() / PITCH_RANGE
+    let permutation_budget = tags.len() / PERMUTATION
+    let ranges_used: u64 = 0
+    let produced: u64 = 0
+    let cursor: u64 = 0
+    let tag: u64 = 0
+    while tag < tag_count.to_u64() {
+        let entry = 36 + tag * 32
+        if sample_class(tags, entry, 33, 100, 110, 115) {
+            let sound = resolve(tags, base, word(tags, entry + 20)?, SAMPLE)?
+            let ranges = word(tags, sound + 152)?
+            if ranges != 0 {
+                if ranges > 65535 || ranges.to_u64() > range_budget - ranges_used {
+                    fail CatalogError.Malformed { at: sound + 152 }
+                }
+                ranges_used += ranges.to_u64()
+                let pitch = resolve(tags, base, word(tags, sound + 156)?,
+                                    ranges.to_u64() * PITCH_RANGE)?
+                let rate = word16(tags, sound + 6)?
+                let encoding = word16(tags, sound + 108)?
+                if rate > 1 || encoding > 1 {
+                    fail CatalogError.Malformed { at: sound + 6 }
+                }
+                let range: u64 = 0
+                while range < ranges.to_u64() {
+                    let r = pitch + range * PITCH_RANGE
+                    let n = word(tags, r + 60)?
+                    if n != 0 {
+                        if n > 65535 || produced > permutation_budget ||
+                            n.to_u64() > permutation_budget - produced {
+                            fail CatalogError.Malformed { at: r + 60 }
+                        }
+                        let items = resolve(tags, base, word(tags, r + 64)?,
+                                            n.to_u64() * PERMUTATION)?
+                        if write {
+                            if n.to_u64() > (out.len() - produced * 32) / 32 {
+                                fail CatalogError.Malformed { at: r + 64 }
+                            }
+                            let i: u64 = 0
+                            while i < n.to_u64() {
+                                let p = items + i * PERMUTATION
+                                let next = word16(tags, p + 42)?
+                                let bytes = word(tags, p + 64)?
+                                if (next != 65535 && (next > 32767 || next.to_u64() >= n.to_u64())) ||
+                                    (bytes != 0 && word(tags, p + 72)? !=
+                                        bank_start.to_u64().to_u32() + cursor.to_u32()) ||
+                                    !chupa.assets.span_valid(samples_bytes, cursor, bytes.to_u64()) {
+                                    fail CatalogError.Malformed { at: p }
+                                }
+                                let record = SampleRecord {
+                                    tag: tag.to_u32(),
+                                    range: range.to_u32(),
+                                    permutation: i.to_u32(),
+                                    offset: cursor.to_u32(),
+                                    bytes: bytes,
+                                    rate_hz: if rate != 0 { 44100 } else { 22050 },
+                                    channels: encoding + 1,
+                                    compression: word16(tags, p + 40)?,
+                                    next: if next == 65535 { -1 } else { next.to_i32() },
+                                }
+                                if !sample_encode(mut out, produced * 32, record) {
+                                    fail CatalogError.Malformed { at: p }
+                                }
+                                cursor += bytes.to_u64()
+                                produced += 1
+                                i += 1
+                            }
+                        } else {
+                            produced += n.to_u64()
+                        }
+                    }
+                    range += 1
+                }
+            }
+        }
+        tag += 1
+    }
+    if write && cursor != samples_bytes {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    if produced > 0xffffffff {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    produced.to_u32()
+}
+
+pub fn open_samples(tags: [u8], samples_bytes: u64, bank_start: u32,
+                    mut out: [u8]) -> CatalogResult {
+    if samples_bytes > SAMPLE_BANK_LIMIT - SAMPLE_BANK_BASE {
+        return CatalogResult { valid: false, count: 0 }
+    }
+    let count = try { sample_scan(tags, samples_bytes, bank_start, mut out, false)? }
+        catch { CatalogError.Malformed { .. } => return CatalogResult { valid: false, count: 0 } }
+    if out.len() >= count.to_u64() * 32 && count != 0 {
+        let written = try { sample_scan(tags, samples_bytes, bank_start, mut out, true)? }
+            catch { CatalogError.Malformed { .. } => return CatalogResult { valid: false, count: 0 } }
+        if written != count {
+            return CatalogResult { valid: false, count: 0 }
+        }
+    }
+    CatalogResult { valid: true, count: count }
+}
+
+@export("chupa_blood_halo_sample_catalog")
+pub fn ffi_sample_catalog(tags: [u8], samples_bytes: u64, bank_start: u32,
+                          mut out: [u8]) -> CatalogResult {
+    open_samples(tags, samples_bytes, bank_start, mut out)
+}
+
+fn sample_read_record(data: [u8], index: u64) -> SampleRecord fails { CatalogError } {
+    let at = index * 32
+    if !chupa.assets.span_valid(data.len(), at, 32) {
+        fail CatalogError.Malformed { at: at }
+    }
+    SampleRecord {
+        tag: word(data, at)?,
+        range: word(data, at + 4)?,
+        permutation: word(data, at + 8)?,
+        offset: word(data, at + 12)?,
+        bytes: word(data, at + 16)?,
+        rate_hz: word(data, at + 20)?,
+        channels: word16(data, at + 24)?,
+        compression: word16(data, at + 26)?,
+        next: word(data, at + 28)?.to_i32(),
+    }
+}
+
+test "sample catalog emits permutation records and validates offsets" {
+    let tags: [u8; 428] = [0; 428]
+    let base: u32 = 0x803a6000
+    let sound_at: u64 = 68
+    let pitch_at: u64 = 232
+    let perm_at: u64 = 304
+    put_u32(mut tags, 0, base + 36)
+    put_u32(mut tags, 12, 1)
+    tags[32] = 115; tags[33] = 103; tags[34] = 97; tags[35] = 116
+    tags[36] = 33; tags[37] = 100; tags[38] = 110; tags[39] = 115
+    put_u32(mut tags, 36 + 20, base + sound_at.to_u32())
+    put_u16(mut tags, sound_at + 6, 1)
+    put_u16(mut tags, sound_at + 108, 1)
+    put_u32(mut tags, sound_at + 152, 1)
+    put_u32(mut tags, sound_at + 156, base + pitch_at.to_u32())
+    put_u32(mut tags, pitch_at + 60, 1)
+    put_u32(mut tags, pitch_at + 64, base + perm_at.to_u32())
+    put_u16(mut tags, perm_at + 40, 3)
+    put_u16(mut tags, perm_at + 42, 65535)
+    put_u32(mut tags, perm_at + 64, 4)
+    put_u32(mut tags, perm_at + 72, 2048)
+    let output: [u8; 32] = [0; 32]
+    let result = open_samples(tags, 4, 2048, mut output)
+    assert result.valid && result.count == 1
+    let record = sample_read_record(output, 0)?
+    assert record.tag == 0 && record.range == 0 && record.permutation == 0
+    assert record.offset == 0 && record.bytes == 4 && record.rate_hz == 44100
+    assert record.channels == 2 && record.compression == 3 && record.next == -1
+    assert !open_samples(tags, 5, 2048, mut output).valid
+    let bad: [u8; 428] = tags
+    put_u32(mut bad, perm_at + 72, 2049)
+    assert !open_samples(bad, 4, 2048, mut output).valid
+    let alias: [u8; 428] = tags
+    put_u32(mut alias, pitch_at + 64, base - 1)
+    assert !open_samples(alias, 4, 2048, mut output).valid
+}

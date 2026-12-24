@@ -15,8 +15,10 @@ the mixer, hit sounds, and MCC audio conversion. Audio devices, resource
 lookup, and MCC's alternate block semantics stay with the callers.
 
 - `memory/`: a caller-owned scratch arena, byte queue, bounded hash-table
-  probing, and fixed-capacity packed arrays with ordered removal. Halo retains
-  its array layout and growth policy, movable pools, and hash-table storage.
+  probing, and fixed-capacity packed arrays with ordered removal. `arena.blood`,
+  `byte_queue.blood`, `fixed_array.blood` and `block_pool.blood` own the
+  portable implementations; Halo retains its array layout and growth policy,
+  movable pools, and hash-table storage.
 - `core/fixed_step.h`, `physics/bsp_query.h`, `physics/ground.h` and
   `physics/walker.h`: fixed-step catch-up, checked CBSP tables and swept
   capsule/ray/ground queries, and bounded slope-aware walker movement. Their
@@ -26,14 +28,17 @@ lookup, and MCC's alternate block semantics stay with the callers.
   adapters retain fallback implementations without `--with-blood`.
 - `memory/block_pool.h`: caller-owned movable storage indexed by full datum
   handles. Borrowed bytes can move on resize or explicit compaction. Free
-  bytes include holes; contiguous tail space is capacity minus end.
+  bytes include holes; contiguous tail space is capacity minus end. The Blood
+  implementation is in `memory/block_pool.blood`.
 - `state/registry.h`: bounded region registration, staged restore at a tick
   barrier and CST1 framing. Failed decoding never publishes candidates.
   Games own storage, reference validation and non-failing publication.
   `serialization/schema.h` projects named 1/2/4-byte scalars into packed
   little-endian rows; it does not infer layouts or follow pointers.
 - `serialization/`: streaming IEEE CRC-32 and unaligned 2/4/8-byte swaps;
-  Halo retains its raw-CRC interface and byte-swap schema interpreter.
+  `serialization/crc32.blood` and `schema.blood` own the portable CRC and
+  scalar projection paths; Halo retains its raw-CRC interface and byte-swap
+  schema interpreter.
 - `math/transform3.h`: 3D basis/vector operations, uniform-scale transforms,
   inverses, and composition. Halo retains its legacy matrix layouts.
 - `math/integer_bits.h`: integer logarithms and rounded integer square roots.
@@ -65,26 +70,34 @@ lookup, and MCC's alternate block semantics stay with the callers.
   depending on the working directory or the offline Metal compiler.
 - `render/frustum.h` and `render/view_geometry.h`: cropped perspective lenses,
   world-space frustum construction, viewport projection, and sphere culling.
-  The caller owns camera pose, clip-space depth encoding, and near-plane policy.
+  `render/frustum.blood` owns lens/matrix/frustum arithmetic; the caller owns
+  camera pose, clip-space depth encoding, and near-plane policy.
 - `physics/bsp2d_query.h`: bounded point traversal with caller-supplied nodes;
   Halo retains tag layouts, packed child indices, and diagnostics.
 - `physics/convex_edge2.h`: closest-feature and line/half-plane queries;
-  Halo retains BSP edge traversal and maps hits back to its surface IDs.
+  `physics/convex_edge2.blood` and `room_collision.blood` own the portable
+  queries; Halo retains BSP edge traversal and maps hits back to its surface IDs.
 - `core/frame_pacing.h`: counter conversion, refresh-rate cadence, and bounded
-  tick-aligned blank selection. Halo owns clocks, vsync, and capture policy.
+  tick-aligned blank selection (`core/frame_pacing.blood`). Halo owns clocks,
+  vsync, and capture policy.
 - `audio/resample.h`: linear interpolation and Kaiser-windowed sinc weights;
-  the mixer retains its filter presets, phase tables, and sample history.
+  `audio/ima_adpcm.blood` owns IMA expansion/quantization and Xbox ADPCM block
+  decoding; the mixer retains its filter presets, phase tables, and sample
+  history.
 - `entities/handle.h` and `entities/datum.h`: fixed slots in caller-owned
   memory. Each row starts with a 16-bit generation; allocation zeroes a row,
   deletion leaves a hole, and scanning follows slot order. Explicit allocation
   preserves the supplied identity and consumes one generation. Unlike the
-  presentation pool, deleting a row never moves another.
+  presentation pool, deleting a row never moves another. The Blood
+  implementation is in `entities/datum.blood`.
 - `serialization/datum_checkpoint.h`: DPM1 stores allocator state, handles
   and codec-defined logical payloads with a CRC. Restore decodes into scratch
   before changing the live rows. This is a pool format, not a replacement
   for the game's whole-world checkpoint or a serializer for raw pointers.
 - `entities/snapshot.h`: a presentation snapshot contains a generation-aware
   handle, a definition key and a world matrix, not simulation or GPU pointers.
+  `entities/snapshot.blood` implements pool lookup, insertion, removal and
+  binding through thin C adapters.
   `chupa_entity_pool_init` takes dense snapshot storage and a caller-owned
   16-bit index per addressable slot. Insert, remove, clear and full-handle
   lookup take constant time. Removal moves the last row; never retain row
@@ -108,8 +121,9 @@ lookup, and MCC's alternate block semantics stay with the callers.
   `chupa_glb_motion_free`. The original `chupa_glb_load` is static-only.
 - `animation/quaternion_blend.h`: shortest-hemisphere blending; Halo retains
   animation tags, clip selection, and pose evaluation.
-- `network/voice_jitter.h`: bounded packet reordering and playout decisions;
-  capture, transport, and the codec stay with the caller.
+- `network/voice_jitter.h`: bounded packet reordering and playout decisions
+  (`network/voice_jitter.blood`); capture, transport, and the codec stay with
+  the caller.
 - [`assets/`](assets/README.md): bounded file and memory reads, a synchronous
   catalog and cache, decoder callbacks, endian-aware binary readers, and
   Blood typed resource handles/validated records with catalog lookup.

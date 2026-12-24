@@ -18,4 +18,11 @@ bool chupa_blood_render_texel_decode(uint32_t format, uint32_t width, uint32_t h
     const void *source, size_t source_bytes, const void *palette, size_t palette_bytes,
     void *destination, size_t destination_bytes);
 
+struct chupa_blood_lens_result { bool ok; float xx, xz, yy, yz; };
+struct chupa_blood_lens_result chupa_blood_render_perspective_from_crop(
+    float width, float height, float half_fov_tangent, const void *crop);
+bool chupa_blood_render_perspective_matrix(const void *lens, const void *near_plane,
+    float far_depth, float *out, size_t out_len);
+bool chupa_blood_render_frustum_build(const void *lens, float near_depth, float far_depth,
+    const void *pose, unsigned char *out, size_t out_bytes);
 #endif

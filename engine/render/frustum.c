@@ -1,3 +1,36 @@
+#ifdef CHUPA_BLOOD_RENDER
+#include "frustum.h"
+#include "blood_abi.h"
+#include <math.h>
+
+bool chupa_perspective_from_crop(float width, float height, float half_fov_tangent,
+	struct chupa_view_crop crop, struct chupa_perspective_xy *out)
+{
+	if (!out) return false;
+	struct chupa_blood_lens_result result =
+		chupa_blood_render_perspective_from_crop(width, height, half_fov_tangent, &crop);
+	if (!result.ok) return false;
+	*out = (struct chupa_perspective_xy){result.xx, result.xz, result.yy, result.yz};
+	return true;
+}
+
+bool chupa_perspective_matrix(struct chupa_perspective_xy lens, struct chupa_view_plane near_plane,
+	float far_depth, float out[4][4])
+{
+	if (!out) return false;
+	return chupa_blood_render_perspective_matrix(&lens, &near_plane, far_depth,
+		&out[0][0], 16);
+}
+
+bool chupa_frustum_build(struct chupa_perspective_xy lens, float near_depth, float far_depth,
+	struct chupa_transform3 pose, struct chupa_frustum *out)
+{
+	if (!out) return false;
+	return chupa_blood_render_frustum_build(&lens, near_depth, far_depth, &pose,
+		(unsigned char *)out, sizeof(*out));
+}
+
+#else
 #include "frustum.h"
 
 #include <math.h>
@@ -142,3 +175,4 @@ bool chupa_frustum_build(struct chupa_perspective_xy lens, float near_depth, flo
 	*out = f;
 	return true;
 }
+#endif

@@ -1,0 +1,296 @@
+namespace chupa.memory
+
+@repr(C) @derive(Copy)
+pub struct Block {
+    owner: u32,
+    offset: u32,
+    length: u32,
+    prev: u16,
+    next: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct BlockState {
+    capacity: u32,
+    free_bytes: u32,
+    end: u32,
+    count: u16,
+    first: u16,
+    last: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct BlockQuery { ok: u32, offset: u32, length: u32 }
+
+@repr(C) @derive(Copy)
+pub struct BlockOpResult {
+    ok: u32,
+    free_bytes: u32,
+    end: u32,
+    first: u32,
+    last: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BlockCompactResult { ok: u32, end: u32 }
+
+const NO_SLOT: u16 = 0xffff
+
+fn charge(length: u32) -> u32 {
+    (length + 3) & 0xfffffffc
+}
+
+fn owner_slot(owner: u32) -> u32 { owner & 0xffff }
+fn owner_generation(owner: u32) -> u32 { owner >> 16 }
+
+fn block_lookup(slots: [Block], count: u32, owner: u32) -> i64 {
+    let id = owner_slot(owner)
+    if owner_generation(owner) == 0 || id >= count || slots[id.to_u64()].owner != owner {
+        return -1
+    }
+    id.to_i64()
+}
+
+@export("chupa_blood_memory_blocks_init")
+pub fn ffi_blocks_init(mut state: [BlockState], mut slots: [Block], capacity: u32,
+                       count: u16) -> u32 {
+    if state.len() == 0 || capacity == 0 || capacity % 4 != 0 ||
+        count == 0 || slots.len() < count.to_u64() {
+        return 0
+    }
+    let i: u64 = 0
+    while i < count.to_u64() {
+        slots[i] = Block { owner: 0, offset: 0, length: 0, prev: 0, next: 0 }
+        i += 1
+    }
+    state[0] = BlockState {
+        capacity: capacity,
+        free_bytes: capacity,
+        end: 0,
+        count: count,
+        first: NO_SLOT,
+        last: NO_SLOT,
+    }
+    1
+}
+
+@export("chupa_blood_memory_block_get")
+pub fn ffi_block_get(slots: [Block], count: u32, owner: u32) -> BlockQuery {
+    let index = block_lookup(slots, count, owner)
+    if index < 0 {
+        return BlockQuery { ok: 0, offset: 0, length: 0 }
+    }
+    let block = slots[index.to_u64()]
+    BlockQuery { ok: 1, offset: block.offset, length: block.length }
+}
+
+@export("chupa_blood_memory_block_allocate")
+pub fn ffi_block_allocate(mut state: [BlockState], mut bytes: [u8], mut slots: [Block],
+                          owner: u32, length: u32) -> BlockOpResult {
+    let failed = BlockOpResult { ok: 0, free_bytes: state[0].free_bytes,
+                                end: state[0].end, first: state[0].first.to_u32(),
+                                last: state[0].last.to_u32() }
+    if state.len() == 0 { return failed }
+    let id = owner_slot(owner)
+    if owner_generation(owner) == 0 || id >= state[0].count ||
+        id >= slots.len().to_u32() || slots[id.to_u64()].owner != 0 ||
+        length == 0 || length > state[0].capacity - state[0].end ||
+        bytes.len() < state[0].capacity.to_u64() {
+        return failed
+    }
+    slots[id.to_u64()] = Block {
+        owner: owner, offset: state[0].end, length: length,
+        prev: state[0].last, next: NO_SLOT,
+    }
+    if state[0].last == NO_SLOT {
+        state[0].first = id.to_u16()
+    } else {
+        slots[state[0].last.to_u64()].next = id.to_u16()
+    }
+    state[0].last = id.to_u16()
+    let i: u64 = 0
+    while i < length.to_u64() {
+        bytes[(state[0].end + i.to_u32()).to_u64()] = 0
+        i += 1
+    }
+    let cost = charge(length)
+    state[0].end += cost
+    state[0].free_bytes -= cost
+    BlockOpResult { ok: 1, free_bytes: state[0].free_bytes, end: state[0].end,
+                    first: state[0].first.to_u32(), last: state[0].last.to_u32() }
+}
+
+fn unlink_block(mut state: [BlockState], mut slots: [Block], index: u64) {
+    let block = slots[index]
+    if block.prev == NO_SLOT {
+        state[0].first = block.next
+    } else {
+        slots[block.prev.to_u64()].next = block.next
+    }
+    if block.next == NO_SLOT {
+        state[0].last = block.prev
+        state[0].end = 0
+        if state[0].last != NO_SLOT {
+            let tail = slots[state[0].last.to_u64()]
+            state[0].end = tail.offset + charge(tail.length)
+        }
+    } else {
+        slots[block.next.to_u64()].prev = block.prev
+    }
+}
+
+@export("chupa_blood_memory_block_free")
+pub fn ffi_block_free(mut state: [BlockState], mut slots: [Block],
+                      owner: u32) -> BlockOpResult {
+    if state.len() == 0 { return BlockOpResult { ok: 0, free_bytes: 0, end: 0, first: 0, last: 0 } }
+    let index = block_lookup(slots, state[0].count.to_u32(), owner)
+    let failed = BlockOpResult { ok: 0, free_bytes: state[0].free_bytes,
+                                end: state[0].end, first: state[0].first.to_u32(),
+                                last: state[0].last.to_u32() }
+    if index < 0 { return failed }
+    let block = slots[index.to_u64()]
+    unlink_block(mut state, mut slots, index.to_u64())
+    let cost = charge(block.length)
+    state[0].free_bytes += cost
+    slots[index.to_u64()] = Block { owner: 0, offset: 0, length: 0, prev: 0, next: 0 }
+    BlockOpResult { ok: 1, free_bytes: state[0].free_bytes, end: state[0].end,
+                    first: state[0].first.to_u32(), last: state[0].last.to_u32() }
+}
+
+fn alloc_after_free(mut state: [BlockState], mut bytes: [u8], mut slots: [Block],
+                    owner: u32, length: u32) -> u32 {
+    let id = owner_slot(owner)
+    if id >= state[0].count || slots[id.to_u64()].owner != 0 ||
+        length == 0 || length > state[0].capacity - state[0].end {
+        return 0
+    }
+    slots[id.to_u64()] = Block {
+        owner: owner, offset: state[0].end, length: length,
+        prev: state[0].last, next: NO_SLOT,
+    }
+    if state[0].last == NO_SLOT {
+        state[0].first = id.to_u16()
+    } else {
+        slots[state[0].last.to_u64()].next = id.to_u16()
+    }
+    state[0].last = id.to_u16()
+    let i: u64 = 0
+    while i < length.to_u64() {
+        bytes[(state[0].end + i.to_u32()).to_u64()] = 0
+        i += 1
+    }
+    let cost = charge(length)
+    state[0].end += cost
+    state[0].free_bytes -= cost
+    1
+}
+
+@export("chupa_blood_memory_block_resize")
+pub fn ffi_block_resize(mut state: [BlockState], mut bytes: [u8], mut slots: [Block],
+                        owner: u32, length: u32) -> BlockOpResult {
+    if state.len() == 0 { return BlockOpResult { ok: 0, free_bytes: 0, end: 0, first: 0, last: 0 } }
+    let failed = BlockOpResult { ok: 0, free_bytes: state[0].free_bytes,
+                                end: state[0].end, first: state[0].first.to_u32(),
+                                last: state[0].last.to_u32() }
+    let index = block_lookup(slots, state[0].count.to_u32(), owner)
+    if index < 0 || length == 0 || length > state[0].capacity ||
+        bytes.len() < state[0].capacity.to_u64() {
+        return failed
+    }
+    let slot = index.to_u64()
+    let block = slots[slot]
+    let limit = if block.next == NO_SLOT { state[0].capacity }
+                else { slots[block.next.to_u64()].offset }
+    let old = block.length
+    if length > limit - block.offset {
+        if length > state[0].capacity - state[0].end { return failed }
+        let source = block.offset
+        // Unlink without resetting end, then allocate at the tail.
+        unlink_block(mut state, mut slots, slot)
+        state[0].free_bytes += charge(old)
+        slots[slot] = Block { owner: 0, offset: 0, length: 0, prev: 0, next: 0 }
+        if alloc_after_free(mut state, mut bytes, mut slots, owner, length) == 0 {
+            return failed
+        }
+        let new_offset = slots[slot].offset
+        let i: u64 = 0
+        while i < old.to_u64() {
+            bytes[(new_offset.to_u64() + i)] = bytes[(source.to_u64() + i)]
+            i += 1
+        }
+        return BlockOpResult { ok: 1, free_bytes: state[0].free_bytes, end: state[0].end,
+                               first: state[0].first.to_u32(), last: state[0].last.to_u32() }
+    }
+    if length > old {
+        let i: u64 = 0
+        while i < (length - old).to_u64() {
+            bytes[block.offset.to_u64() + old.to_u64() + i] = 0
+            i += 1
+        }
+    }
+    state[0].free_bytes = state[0].free_bytes + charge(old) - charge(length)
+    slots[slot].length = length
+    if block.next == NO_SLOT {
+        state[0].end = block.offset + charge(length)
+    }
+    BlockOpResult { ok: 1, free_bytes: state[0].free_bytes, end: state[0].end,
+                    first: state[0].first.to_u32(), last: state[0].last.to_u32() }
+}
+
+@export("chupa_blood_memory_blocks_compact")
+pub fn ffi_blocks_compact(mut state: [BlockState], mut bytes: [u8],
+                          mut slots: [Block]) -> BlockCompactResult {
+    if state.len() == 0 { return BlockCompactResult { ok: 0, end: 0 } }
+    if bytes.len() < state[0].capacity.to_u64() {
+        return BlockCompactResult { ok: 0, end: state[0].end }
+    }
+    let end: u32 = 0
+    let id = state[0].first
+    while id != NO_SLOT {
+        let index = id.to_u64()
+        let block = slots[index]
+        let source = block.offset
+        let length = block.length
+        if end > source {
+            let i = length.to_u64()
+            while i > 0 {
+                i -= 1
+                bytes[end.to_u64() + i] = bytes[source.to_u64() + i]
+            }
+        } else if end < source {
+            let i: u64 = 0
+            while i < length.to_u64() {
+                bytes[end.to_u64() + i] = bytes[source.to_u64() + i]
+                i += 1
+            }
+        }
+        slots[index].offset = end
+        end += charge(length)
+        id = block.next
+    }
+    state[0].end = end
+    BlockCompactResult { ok: 1, end: end }
+}
+
+test "block pool allocates, resizes and compacts" {
+    let bytes: [u8; 32] = [0; 32]
+    let slots: [Block; 2] = [Block {
+        owner: 0, offset: 0, length: 0, prev: 0, next: 0,
+    }; 2]
+    let state: [BlockState; 1] = [BlockState {
+        capacity: 0, free_bytes: 0, end: 0, count: 0, first: 0, last: 0,
+    }]
+    assert ffi_blocks_init(mut state, mut slots, 32, 2) == 1
+    let owner = (1 << 16) | 0
+    let first = ffi_block_allocate(mut state, mut bytes, mut slots, owner, 8)
+    assert first.ok == 1 && first.free_bytes == 24 && first.end == 8
+    let got = ffi_block_get(slots, 2, owner)
+    assert got.ok == 1 && got.offset == 0 && got.length == 8
+    assert ffi_block_get(slots, 2, (2 << 16) | 0).ok == 0
+    let grown = ffi_block_resize(mut state, mut bytes, mut slots, owner, 12)
+    assert grown.ok == 1 && grown.free_bytes == 20 && grown.end == 12
+    let freed = ffi_block_free(mut state, mut slots, owner)
+    assert freed.ok == 1 && freed.free_bytes == 32 && freed.end == 0
+    let compacted = ffi_blocks_compact(mut state, mut bytes, mut slots)
+    assert compacted.ok == 1 && compacted.end == 0
+}

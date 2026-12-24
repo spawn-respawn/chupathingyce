@@ -1,3 +1,87 @@
+#ifdef CHUPA_BLOOD_ENTITIES
+#include "snapshot.h"
+#include <math.h>
+#include <stddef.h>
+
+struct chupa_blood_entity_state { uint32_t capacity, slots, count; };
+
+extern uint32_t chupa_blood_entities_pool_init(struct chupa_blood_entity_state *, size_t,
+    struct chupa_entity_snapshot *, size_t, uint32_t, uint16_t *, size_t, uint32_t);
+extern uint32_t chupa_blood_entities_find(const struct chupa_blood_entity_state *, size_t,
+    const struct chupa_entity_snapshot *, size_t, const uint16_t *, size_t, uint32_t);
+extern uint32_t chupa_blood_entities_insert(struct chupa_blood_entity_state *, size_t,
+    struct chupa_entity_snapshot *, size_t, uint16_t *, size_t,
+    const struct chupa_entity_snapshot *);
+extern uint32_t chupa_blood_entities_remove(struct chupa_blood_entity_state *, size_t,
+    struct chupa_entity_snapshot *, size_t, uint16_t *, size_t, uint32_t);
+extern uint32_t chupa_blood_entities_bind(struct chupa_entity_binding *, size_t,
+    uint32_t, const struct chupa_blood_entity_state *, size_t,
+    const struct chupa_entity_snapshot *, size_t, const uint16_t *, size_t);
+
+static struct chupa_blood_entity_state state_of(const struct chupa_entity_pool *pool)
+{
+    return (struct chupa_blood_entity_state){pool->capacity, pool->slots, pool->count};
+}
+
+static void store_state(struct chupa_entity_pool *pool, struct chupa_blood_entity_state s)
+{
+    pool->capacity = s.capacity;
+    pool->slots = s.slots;
+    pool->count = s.count;
+}
+
+int chupa_entity_pool_init(struct chupa_entity_pool *pool, struct chupa_entity_snapshot *dense,
+                           uint32_t capacity, uint16_t *indices, uint32_t slots)
+{
+    if (!pool || !dense || !indices) return 0;
+    struct chupa_blood_entity_state state = {0};
+    if (!chupa_blood_entities_pool_init(&state, 1, dense, capacity, capacity,
+                                        indices, slots, slots))
+        return 0;
+    pool->dense = dense;
+    pool->indices = indices;
+    store_state(pool, state);
+    return 1;
+}
+
+uint32_t chupa_entity_find(const struct chupa_entity_pool *pool, uint32_t handle)
+{
+    if (!pool || !pool->dense || !pool->indices) return UINT32_MAX;
+    struct chupa_blood_entity_state state = state_of(pool);
+    return chupa_blood_entities_find(&state, 1, pool->dense, pool->capacity,
+                                     pool->indices, pool->slots, handle);
+}
+
+int chupa_entity_insert(struct chupa_entity_pool *pool, const struct chupa_entity_snapshot *entity)
+{
+    if (!pool || !entity || !pool->dense || !pool->indices) return 0;
+    struct chupa_blood_entity_state state = state_of(pool);
+    uint32_t ok = chupa_blood_entities_insert(&state, 1, pool->dense, pool->capacity,
+        pool->indices, pool->slots, entity);
+    store_state(pool, state);
+    return (int)ok;
+}
+
+int chupa_entity_remove(struct chupa_entity_pool *pool, uint32_t handle)
+{
+    if (!pool || !pool->dense || !pool->indices) return 0;
+    struct chupa_blood_entity_state state = state_of(pool);
+    uint32_t ok = chupa_blood_entities_remove(&state, 1, pool->dense, pool->capacity,
+        pool->indices, pool->slots, handle);
+    store_state(pool, state);
+    return (int)ok;
+}
+
+int chupa_entity_bind(struct chupa_entity_binding *slots, uint32_t capacity,
+                      const struct chupa_entity_pool *pool)
+{
+    if (!pool || !pool->dense || !pool->indices) return 0;
+    struct chupa_blood_entity_state state = state_of(pool);
+    return (int)chupa_blood_entities_bind(slots, capacity, capacity, &state, 1,
+        pool->dense, pool->capacity, pool->indices, pool->slots);
+}
+
+#else
 #include "snapshot.h"
 #include <math.h>
 
@@ -76,3 +160,4 @@ int chupa_entity_bind(struct chupa_entity_binding *slots, uint32_t capacity,
     }
     return 1;
 }
+#endif
