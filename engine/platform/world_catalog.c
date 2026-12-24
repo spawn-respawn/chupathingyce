@@ -1,3 +1,143 @@
+#ifdef CHUPA_BLOOD_WORLD_CATALOG
+#include "world_catalog.h"
+#include "../assets/asset_source.h"
+
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+enum { ID_BYTES = 2048, MAX_JSON = 4 << 20, MAX_FILE = 512 << 20, MAX_HANDLES = 64 };
+
+struct host_file { unsigned char *data; size_t size; };
+struct host_loader {
+    int dir;
+    world_visit visit;
+    void *context;
+    struct host_file files[MAX_HANDLES];
+};
+
+static unsigned char *host_read_local(int dir, const char *name, size_t limit, size_t *size)
+{
+    if (!*name || strpbrk(name, "/\\:")) return NULL;
+    int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return NULL;
+    struct stat st;
+    FILE *file = NULL;
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) file = fdopen(fd, "rb");
+    if (!file) { close(fd); return NULL; }
+    struct chupa_asset_source source;
+    unsigned char *data = NULL;
+    bool ok = chupa_asset_file_source(file, &source) && source.bytes &&
+              source.bytes <= limit;
+    if (ok) {
+        *size = (size_t)source.bytes;
+        data = malloc(*size);
+        ok = data && chupa_asset_read(&source, 0, data, *size);
+    }
+    if (fclose(file) != 0 || !ok) { free(data); return NULL; }
+    return data;
+}
+
+uint64_t chupa_host_catalog_open(uint64_t token, const unsigned char *name,
+                                 size_t name_len, uint64_t limit)
+{
+    struct host_loader *host = (struct host_loader *)(uintptr_t)token;
+    if (!host || !name || name_len == 0 || name_len >= ID_BYTES ||
+        limit == 0 || limit > MAX_FILE) return 0;
+    char path[ID_BYTES];
+    for (size_t i = 0; i < name_len; i++) {
+        if (name[i] == '/' || name[i] == '\\' || name[i] == ':' || name[i] == 0)
+            return 0;
+        path[i] = (char)name[i];
+    }
+    path[name_len] = 0;
+    size_t index = 0;
+    while (index < MAX_HANDLES && host->files[index].data) index++;
+    if (index == MAX_HANDLES) return 0;
+    size_t size = 0;
+    unsigned char *data = host_read_local(host->dir, path, (size_t)limit, &size);
+    if (!data) return 0;
+    host->files[index].data = data;
+    host->files[index].size = size;
+    return (uint64_t)(index + 1);
+}
+
+uint64_t chupa_host_catalog_size(uint64_t token, uint64_t handle)
+{
+    struct host_loader *host = (struct host_loader *)(uintptr_t)token;
+    if (!host || handle == 0 || handle > MAX_HANDLES) return 0;
+    return host->files[handle - 1].data ? host->files[handle - 1].size : 0;
+}
+
+uint64_t chupa_host_catalog_read(uint64_t token, uint64_t handle, uint64_t offset,
+                                 unsigned char *out, size_t out_len)
+{
+    struct host_loader *host = (struct host_loader *)(uintptr_t)token;
+    if (!host || handle == 0 || handle > MAX_HANDLES) return UINT64_MAX;
+    struct host_file *file = &host->files[handle - 1];
+    if (!file->data || offset > file->size) return UINT64_MAX;
+    size_t available = file->size - (size_t)offset;
+    size_t take = out_len < available ? out_len : available;
+    if (take && !out) return UINT64_MAX;
+    if (take) memcpy(out, file->data + offset, take);
+    return (uint64_t)take;
+}
+
+void chupa_host_catalog_close(uint64_t token, uint64_t handle)
+{
+    struct host_loader *host = (struct host_loader *)(uintptr_t)token;
+    if (!host || handle == 0 || handle > MAX_HANDLES) return;
+    free(host->files[handle - 1].data);
+    host->files[handle - 1] = (struct host_file){0};
+}
+
+bool chupa_host_world_visit(uint64_t token, uint64_t handle, uint32_t kind,
+                            const unsigned char *id, size_t id_len, uint64_t materials)
+{
+    struct host_loader *host = (struct host_loader *)(uintptr_t)token;
+    if (!host || !host->visit || !id || id_len == 0 || id_len >= ID_BYTES || kind > 5)
+        return false;
+    char id_buffer[ID_BYTES];
+    memcpy(id_buffer, id, id_len);
+    id_buffer[id_len] = 0;
+    struct world_resource resource = {
+        .kind = (enum world_kind)kind, .id = id_buffer, .materials = (size_t)materials,
+    };
+    if (kind != WORLD_SECTION) {
+        if (handle == 0 || handle > MAX_HANDLES) return false;
+        struct host_file *file = &host->files[handle - 1];
+        if (!file->data || !file->size) return false;
+        resource.data = file->data;
+        resource.size = file->size;
+    }
+    return host->visit(host->context, &resource);
+}
+
+extern bool chupa_blood_world_load(uint64_t token, const unsigned char *catalog,
+                                   size_t catalog_size, const unsigned char *world,
+                                   size_t world_size);
+
+bool world_load(const char *directory, const char *world, world_visit visit, void *context)
+{
+    if (!directory || !world || !visit || strncmp(world, "world/", 6)) return false;
+    struct host_loader host = {
+        .dir = open(directory, O_RDONLY | O_DIRECTORY),
+        .visit = visit,
+        .context = context,
+    };
+    if (host.dir < 0) return false;
+    size_t catalog_size = 0;
+    unsigned char *catalog = host_read_local(host.dir, "catalog.json", MAX_JSON, &catalog_size);
+    bool ok = catalog && chupa_blood_world_load((uint64_t)(uintptr_t)&host, catalog,
+        catalog_size, (const unsigned char *)world, strlen(world));
+    for (size_t i = 0; i < MAX_HANDLES; i++) free(host.files[i].data);
+    free(catalog);
+    return close(host.dir) == 0 && ok;
+}
+#else
 #include "world_catalog.h"
 #include "../assets/asset_source.h"
 #include "../serialization/content_sha256.h"
@@ -205,3 +345,4 @@ bool world_load(const char *directory, const char *world, world_visit visit, voi
     free(data);
     return close(loader.dir) == 0 && ok;
 }
+#endif
