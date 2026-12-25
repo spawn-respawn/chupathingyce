@@ -219,8 +219,6 @@ for port in console_ports:
 args = parser.parse_args()
 if args.ark and args.halo2:
     parser.error("--ark and --halo2 are two builds of Project Ark's mode: pick one")
-if args.room_vulkan and (not args.room_sdl_prefix or sys.platform != "linux"):
-    parser.error("--room-vulkan requires Linux and --room-sdl-prefix")
 if args.with_blood and (sys.platform != "darwin" or platform.machine() != "arm64" or args.portable):
     parser.error("--with-blood currently requires native macOS arm64 (not --portable)")
 if args.chupa_live and (args.engine_only or sys.platform != "darwin" or args.macos_metal):

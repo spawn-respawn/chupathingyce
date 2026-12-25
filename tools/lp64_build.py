@@ -311,10 +311,8 @@ class Lp64Build:
                 add(source, engine_cflags, native=True)
             else:
                 add(source, game_cflags)
-        # the port's own units that see the game as its sources do (the
-        # manifest's port-game set)
-        modules = manifest()
-        for source in modules.units("port-game"):
+        # the port's own units that see the game as its sources do (port/linux/game)
+        for source in halo_port_game_sources(linux_config["game_sources"]):
             if source.as_posix() not in excluded:
                 add(source, game_cflags)
         for source in host.game_unit_sources:
@@ -364,8 +362,9 @@ class Lp64Build:
         mbedtls_include = f"-I{MBEDTLS_DIR / 'include'}"
         # (the platform layer: the manifest's platform set, each unit as its
         # tags say; host-abi, the host's own ABI, as posix_*.c)
+        modules = manifest()
         for source in modules.units("platform"):
-            if str(source) in excluded:
+            if str(source) in excluded or not source.is_file():
                 continue
             if modules.has(source, "tls"):
                 add(source, f"{posix_cflags} {mbedtls_include}", native=True)
