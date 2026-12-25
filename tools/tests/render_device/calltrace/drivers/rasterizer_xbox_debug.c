@@ -83,7 +83,7 @@ int main(void)
 	{
 		rasterizer_debug_options.zbias = pass ? 3 : 0;
 		rasterizer_debug_options.draw_debug_geometry = TRUE;
-		trace("== drawing begin, z bias %ld\n", (long)rasterizer_debug_options.zbias);
+		trace("== drawing begin, z bias %d\n", (int32_t)rasterizer_debug_options.zbias);
 		rasterizer_debug_drawing_begin(TRUE);
 		rasterizer_debug_drawing_begin(FALSE);
 		rasterizer_debug_options.draw_debug_geometry = FALSE;

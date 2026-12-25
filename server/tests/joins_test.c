@@ -65,10 +65,10 @@ static const struct server_joins_name *find_name(const struct server_joins_machi
 	return NULL;
 }
 
-static long lines_in(const char *path)
+static int32_t lines_in(const char *path)
 {
 	char line[1024];
-	long count = 0;
+	int32_t count = 0;
 	FILE *file = fopen(path, "r");
 
 	if (!file)

@@ -314,10 +314,10 @@ used last names it, in capitals: the keyboard's jump key (its first
 binding: controls.jump), else the controller's A (a DualSense's Cross) */
 static void next_button_name(
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	char text[32];
-	long index;
+	int32_t index;
 
 #ifndef HALO_GAME_BROWSER
 	/* (a console without the overlay: its own controller's A) */

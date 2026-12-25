@@ -74,14 +74,14 @@ readers). HALO_H2_RENDER_NODES_LOG=1: each definition's deferred nodes.
 #include <string.h>
 
 void platform_log(const char *format, ...);
-extern boolean ragdolls_object_ragdolled(long object_index);
+extern boolean ragdolls_object_ragdolled(int32_t object_index);
 
 #define RENDER_NODES_DEFINITIONS 256
 #define RENDER_NODES_SLOTS 256
 
 struct render_nodes_definition
 {
-	long definition_index;
+	int32_t definition_index;
 	unsigned long long mask;
 	short node_count;
 	/* the deferred nodes in the tick's tree order (parents first), each
@@ -98,9 +98,9 @@ struct render_nodes_definition
 /* an object whose last compute deferred nodes: its kept parents */
 struct render_nodes_slot
 {
-	long object_index;
+	int32_t object_index;
 	/* (the game state it is of: a revert or a load leaves it meaningless) */
-	unsigned long generation;
+	uint32_t generation;
 	short definition;
 	/* (the check: the tick made them all, the render compares) */
 	boolean made_all;
@@ -120,16 +120,16 @@ static short slots_free_count;
 
 static struct
 {
-	unsigned long computes, deferred_computes, nodes_deferred, completes, refused_slot, posed;
-	unsigned long fills, filled_nodes, live_fills;
-	unsigned long checked, different;
+	uint32_t computes, deferred_computes, nodes_deferred, completes, refused_slot, posed;
+	uint32_t fills, filled_nodes, live_fills;
+	uint32_t checked, different;
 } census;
-static unsigned long census_check_logged;
+static uint32_t census_check_logged;
 
 int h2_render_nodes_mode(void)
 {
 	static int mode = -1;
-	static unsigned long seen;
+	static uint32_t seen;
 
 	halo_native_switch("HALO_H2_RENDER_NODES", &mode, &seen);
 	return mode;
@@ -152,7 +152,7 @@ void h2_render_nodes_dispose(void)
 	slots_free_count = RENDER_NODES_SLOTS;
 }
 
-static short definition_find(long definition_index)
+static short definition_find(int32_t definition_index)
 {
 	short i;
 
@@ -165,9 +165,9 @@ static short definition_find(long definition_index)
 }
 
 /* why a definition has none: no model, a tree it cannot walk, nothing left, no room */
-static long none_why[4];
+static int32_t none_why[4];
 
-static boolean definition_build(long definition_index, unsigned long long render_only, struct render_nodes_definition *d)
+static boolean definition_build(int32_t definition_index, unsigned long long render_only, struct render_nodes_definition *d)
 {
 	struct object_definition const *definition = object_definition_get(definition_index);
 	struct model const *model;
@@ -217,7 +217,7 @@ static boolean definition_build(long definition_index, unsigned long long render
 	for (i = 0; i < model->markers.count; i++)
 	{
 		struct model_marker const *marker = TAG_BLOCK_GET_ELEMENT(&model->markers, i, struct model_marker);
-		long k;
+		int32_t k;
 
 		for (k = 0; k < marker->instances.count; k++)
 		{
@@ -306,7 +306,7 @@ static boolean definition_build(long definition_index, unsigned long long render
 
 void h2_render_nodes_map_loaded(void)
 {
-	long nodes = 0;
+	int32_t nodes = 0;
 	short i;
 
 	h2_render_nodes_dispose();
@@ -314,7 +314,7 @@ void h2_render_nodes_map_loaded(void)
 	/* (h2_render_only.c's definitions: the made bipeds) */
 	for (i = 0; i < RENDER_NODES_DEFINITIONS; i++)
 	{
-		long definition_index;
+		int32_t definition_index;
 		unsigned long long render_only;
 
 		if (!h2_render_only_definition_at(i, &definition_index, &render_only))
@@ -333,16 +333,16 @@ void h2_render_nodes_map_loaded(void)
 		}
 		definition_count++;
 	}
-	platform_log("h2 render nodes: %d definitions, %ld nodes deferred (none: %ld no model, %ld tree, %ld all read, %ld parents); "
+	platform_log("h2 render nodes: %d definitions, %d nodes deferred (none: %d no model, %d tree, %d all read, %d parents); "
 		"HALO_H2_RENDER_NODES %d", definition_count, nodes, none_why[0], none_why[1], none_why[2], none_why[3],
 		h2_render_nodes_mode());
 }
 
 /* ---------- the tick */
 
-static struct render_nodes_slot *slot_get(long object_index)
+static struct render_nodes_slot *slot_get(int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	short s;
 
 	if (absolute_index < 0 || absolute_index >= MAXIMUM_OBJECTS_PER_MAP || !(s = slot_of[absolute_index]))
@@ -350,9 +350,9 @@ static struct render_nodes_slot *slot_get(long object_index)
 	return slots[s - 1].object_index == object_index && slots[s - 1].generation == halo_map_generation ? &slots[s - 1] : NULL;
 }
 
-static void slot_release(long object_index)
+static void slot_release(int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	struct render_nodes_slot *slot = slot_get(object_index);
 
 	if (!slot)
@@ -363,9 +363,9 @@ static void slot_release(long object_index)
 	slot_of[absolute_index] = 0;
 }
 
-static struct render_nodes_slot *slot_new(long object_index, short definition)
+static struct render_nodes_slot *slot_new(int32_t object_index, short definition)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	struct render_nodes_slot *slot;
 	short s;
 
@@ -395,7 +395,7 @@ static struct render_nodes_slot *slot_new(long object_index, short definition)
 			if (slots[s].object_index != NONE &&
 				(slots[s].generation != halo_map_generation || !object_try_and_get(slots[s].object_index)))
 			{
-				long owner = DATUM_INDEX_TO_ABSOLUTE_INDEX(slots[s].object_index);
+				int32_t owner = DATUM_INDEX_TO_ABSOLUTE_INDEX(slots[s].object_index);
 
 				if (owner >= 0 && owner < MAXIMUM_OBJECTS_PER_MAP && slot_of[owner] == s + 1)
 					slot_of[owner] = 0;
@@ -417,7 +417,7 @@ static struct render_nodes_slot *slot_new(long object_index, short definition)
 	return slot;
 }
 
-unsigned long long h2_render_nodes_begin(long object_index, struct object_datum const *object,
+unsigned long long h2_render_nodes_begin(int32_t object_index, struct object_datum const *object,
 	struct h2_render_nodes_compute *compute)
 {
 	int mode;
@@ -452,7 +452,7 @@ unsigned long long h2_render_nodes_begin(long object_index, struct object_datum 
 	return mode == 2 ? 0 : compute->mask;
 }
 
-void h2_render_nodes_end(long object_index, struct h2_render_nodes_compute const *compute, real_matrix4x3 const *matrices)
+void h2_render_nodes_end(int32_t object_index, struct h2_render_nodes_compute const *compute, real_matrix4x3 const *matrices)
 {
 	struct render_nodes_definition const *d;
 	struct render_nodes_slot *slot;
@@ -493,7 +493,7 @@ void h2_render_nodes_end(long object_index, struct h2_render_nodes_compute const
 		for (k = 0; k < d->order_count; k++)
 		{
 			real *p = (real *)&live[d->order[k]];
-			unsigned long w;
+			uint32_t w;
 
 			for (w = 0; w < sizeof(real_matrix4x3) / sizeof(real); w++)
 				p[w] = poison;
@@ -501,9 +501,9 @@ void h2_render_nodes_end(long object_index, struct h2_render_nodes_compute const
 	}
 	if (census.computes % 20000 == 0 && getenv("HALO_H2_RENDER_NODES_LOG"))
 	{
-		platform_log("h2 render nodes: %lu computes of objects with deferrable nodes, %lu deferred (%lu nodes), %lu completed "
-			"by the tick, %lu posed by cinematics/faces, %lu no slot; render: %lu fills (%lu nodes), %lu live; check %lu compared, "
-			"%lu different",
+		platform_log("h2 render nodes: %u computes of objects with deferrable nodes, %u deferred (%u nodes), %u completed "
+			"by the tick, %u posed by cinematics/faces, %u no slot; render: %u fills (%u nodes), %u live; check %u compared, "
+			"%u different",
 			census.computes, census.deferred_computes, census.nodes_deferred, census.completes, census.posed, census.refused_slot,
 			census.fills, census.filled_nodes, census.live_fills, census.checked, census.different);
 	}
@@ -512,7 +512,7 @@ void h2_render_nodes_end(long object_index, struct h2_render_nodes_compute const
 static void fill(struct render_nodes_definition const *d, real_matrix4x3 *matrices, real_orientation const *orientations,
 	short orientation_stride_all, real_matrix4x3 const *kept, int check);
 
-void h2_render_nodes_make_whole(long object_index, struct h2_render_nodes_compute *compute, real_matrix4x3 *matrices)
+void h2_render_nodes_make_whole(int32_t object_index, struct h2_render_nodes_compute *compute, real_matrix4x3 *matrices)
 {
 	struct render_nodes_definition const *d;
 	struct render_nodes_slot *slot;
@@ -555,13 +555,13 @@ static void fill(struct render_nodes_definition const *d, real_matrix4x3 *matric
 			if (memcmp(&made, &matrices[n], sizeof(made)))
 			{
 				if (census.different++ < 8)
-					platform_log("h2 render nodes check: node %d made differs (%lu of %lu compared)", n, census.different,
+					platform_log("h2 render nodes check: node %d made differs (%u of %u compared)", n, census.different,
 						census.checked);
 			}
 			if (census.checked >= census_check_logged + 1000000)
 			{
 				census_check_logged = census.checked;
-				platform_log("h2 render nodes check: %lu compared, %lu different", census.checked, census.different);
+				platform_log("h2 render nodes check: %u compared, %u different", census.checked, census.different);
 			}
 		}
 		else
@@ -569,7 +569,7 @@ static void fill(struct render_nodes_definition const *d, real_matrix4x3 *matric
 	}
 }
 
-void h2_render_nodes_complete(long object_index)
+void h2_render_nodes_complete(int32_t object_index)
 {
 	struct render_nodes_slot *slot = slot_get(object_index);
 	struct object_datum *object;
@@ -606,7 +606,7 @@ void h2_render_nodes_complete_all(void)
 
 /* ---------- the render */
 
-unsigned long long h2_render_nodes_capture(long object_index, short *handle, boolean *check,
+unsigned long long h2_render_nodes_capture(int32_t object_index, short *handle, boolean *check,
 	real_orientation *orientations, short orientation_room, real_matrix4x3 *parents, short *orientation_count)
 {
 	struct render_nodes_slot *slot = slot_get(object_index);
@@ -649,17 +649,17 @@ void h2_render_nodes_fill(short handle, real_matrix4x3 *matrices, short node_cou
 
 /* the live copies: by absolute index, made once a frame */
 static real_matrix4x3 *live_copies[MAXIMUM_OBJECTS_PER_MAP];
-static unsigned long live_copy_frame[MAXIMUM_OBJECTS_PER_MAP];
-static long live_copy_owner[MAXIMUM_OBJECTS_PER_MAP];
+static uint32_t live_copy_frame[MAXIMUM_OBJECTS_PER_MAP];
+static int32_t live_copy_owner[MAXIMUM_OBJECTS_PER_MAP];
 
-real_matrix4x3 *h2_render_nodes_live(long object_index, real_matrix4x3 const *live, short node_count)
+real_matrix4x3 *h2_render_nodes_live(int32_t object_index, real_matrix4x3 const *live, short node_count)
 {
-	extern unsigned long render_interpolation_frame_number(void);
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	extern uint32_t render_interpolation_frame_number(void);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	struct render_nodes_slot *slot;
 	struct render_nodes_definition const *d;
 	struct object_datum *object;
-	unsigned long frame = render_interpolation_frame_number();
+	uint32_t frame = render_interpolation_frame_number();
 
 	if (absolute_index < 0 || absolute_index >= MAXIMUM_OBJECTS_PER_MAP || !(slot = slot_get(object_index)) ||
 		!slot->deferred)
@@ -694,13 +694,13 @@ real_matrix4x3 *h2_render_nodes_live(long object_index, real_matrix4x3 const *li
 /* ---------- the proof */
 
 static unsigned char *hash_saved;
-static unsigned long hash_saved_size;
+static uint32_t hash_saved_size;
 
 void h2_render_nodes_hash(int restore)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	unsigned long used = 0;
+	uint32_t used = 0;
 
 	if (!definition_count)
 		return;
@@ -723,7 +723,7 @@ void h2_render_nodes_hash(int restore)
 				continue;
 			if (!restore && used + sizeof(real_matrix4x3) > hash_saved_size)
 			{
-				unsigned long size = hash_saved_size ? hash_saved_size * 2 : 1 << 20;
+				uint32_t size = hash_saved_size ? hash_saved_size * 2 : 1 << 20;
 				unsigned char *grown = (unsigned char *)(realloc)(hash_saved, size);
 
 				if (!grown)

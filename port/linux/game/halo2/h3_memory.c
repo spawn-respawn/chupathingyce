@@ -24,7 +24,7 @@ HALO_H3_MEMORY_LOG=0 turns it off, =2 also lists the ten largest mappings.
 extern int pthread_setattr_default_np(pthread_attr_t const *attributes);
 
 void platform_log(char const *format, ...);
-void h3_level_spill_figures(unsigned long *held_kb, unsigned long *peak_kb);
+void h3_level_spill_figures(uint32_t *held_kb, uint32_t *peak_kb);
 
 /* (the system's own open and read: this mode's fopen is the game's, which
 maps paths to its data folder - h2_port.h) */
@@ -32,10 +32,10 @@ maps paths to its data folder - h2_port.h) */
 extern int open(char const *path, int flags, ...);
 
 /* a /proc file read whole (NUL-ended) into buffer; FALSE if not */
-static int h3m_read(char const *path, char *buffer, unsigned long size)
+static int h3m_read(char const *path, char *buffer, uint32_t size)
 {
 	int fd = open(path, 0);
-	unsigned long got = 0;
+	uint32_t got = 0;
 
 	if (fd < 0)
 		return 0;
@@ -45,7 +45,7 @@ static int h3m_read(char const *path, char *buffer, unsigned long size)
 
 		if (n <= 0)
 			break;
-		got += (unsigned long)n;
+		got += (uint32_t)n;
 	}
 	close(fd);
 	buffer[got] = 0;
@@ -60,8 +60,8 @@ not: 74 threads at start (the game's 40, a software renderer's 32) held 1.2
 GB of it at 16 MB. Threads that need more ask for it (the level's make 8 MB,
 the parts' worker 16 MB). HALO_H3_THREAD_STACK_KB: the size (4096; 0: the
 limit's, as before) */
-static long h3m_stack_kb;          /* (the stack set, 0 none yet) */
-static long h3m_arenas;            /* (the C heap's arenas, 0 not set) */
+static int32_t h3m_stack_kb;          /* (the stack set, 0 none yet) */
+static int32_t h3m_arenas;            /* (the C heap's arenas, 0 not set) */
 
 /* (glibc's malloc.h) */
 extern int mallopt(int parameter, int value);
@@ -78,7 +78,7 @@ many (2; 0: glibc's own) */
 static void h3m_arenas_set(void)
 {
 	char const *setting = getenv("HALO_H3_MALLOC_ARENAS");
-	long arenas = setting ? atol(setting) : 2;
+	int32_t arenas = setting ? atol(setting) : 2;
 
 	if (arenas <= 0 || h3m_arenas)
 		return;
@@ -86,10 +86,10 @@ static void h3m_arenas_set(void)
 		h3m_arenas = arenas;
 }
 
-static long h3m_stack_set(void)
+static int32_t h3m_stack_set(void)
 {
 	char const *setting = getenv("HALO_H3_THREAD_STACK_KB");
-	long kb = setting ? atol(setting) : 4096;
+	int32_t kb = setting ? atol(setting) : 4096;
 	pthread_attr_t attributes;
 
 	if (kb <= 0 || h3m_stack_kb)
@@ -108,11 +108,11 @@ void h3_memory_mode_started(void)
 {
 	h3m_arenas_set();
 	if (h3m_arenas)
-		platform_log("h3 memory: the C heap in %ld arenas (HALO_H3_MALLOC_ARENAS)", h3m_arenas);
+		platform_log("h3 memory: the C heap in %d arenas (HALO_H3_MALLOC_ARENAS)", h3m_arenas);
 	if (h3m_stack_set())
-		platform_log("h3 memory: threads made from now on have %ld KB stacks (HALO_H3_THREAD_STACK_KB)", h3m_stack_kb);
+		platform_log("h3 memory: threads made from now on have %d KB stacks (HALO_H3_THREAD_STACK_KB)", h3m_stack_kb);
 	else if (h3m_stack_kb)
-		platform_log("h3 memory: threads have %ld KB stacks from the start (--mode halo3; HALO_H3_THREAD_STACK_KB)", h3m_stack_kb);
+		platform_log("h3 memory: threads have %d KB stacks from the start (--mode halo3; HALO_H3_THREAD_STACK_KB)", h3m_stack_kb);
 }
 
 /* (at start-up, before the renderer's and the game's threads: the mode is
@@ -122,7 +122,7 @@ stacks set at once */
 __attribute__((constructor)) static void h3m_start(void)
 {
 	static char line[4096];
-	unsigned long length, i;
+	uint32_t length, i;
 	int mode_next = 0;
 
 	/* (its arguments NUL-separated) */
@@ -136,7 +136,7 @@ __attribute__((constructor)) static void h3m_start(void)
 		close(fd);
 		if (n <= 0)
 			return;
-		length = (unsigned long)n;
+		length = (uint32_t)n;
 		line[length] = 0;
 	}
 	for (i = 0; i < length; i += strlen(line + i) + 1)
@@ -161,14 +161,14 @@ __attribute__((constructor)) static void h3m_start(void)
 extern int malloc_trim(size_t pad);
 
 /* the process's resident memory, KB (0: not known) */
-static unsigned long h3m_resident_kb(void)
+static uint32_t h3m_resident_kb(void)
 {
 	char text[128];
-	unsigned long pages = 0, resident = 0;
+	uint32_t pages = 0, resident = 0;
 
-	if (!h3m_read("/proc/self/statm", text, sizeof(text)) || sscanf(text, "%lu %lu", &pages, &resident) != 2)
+	if (!h3m_read("/proc/self/statm", text, sizeof(text)) || sscanf(text, "%u %u", &pages, &resident) != 2)
 		return 0;
-	return resident * ((unsigned long)sysconf(_SC_PAGESIZE) / 1024);
+	return resident * ((uint32_t)sysconf(_SC_PAGESIZE) / 1024);
 }
 #endif
 
@@ -188,10 +188,10 @@ void h2_memory_mode_started(void)
 	/* (glibc's malloc.h) */
 	enum { TRIM_THRESHOLD = -1, MMAP_THRESHOLD = -3 };
 	char const *setting = getenv("HALO_H2_HEAP_KEEP_KB");
-	long kb = setting ? atol(setting) : 1024;
+	int32_t kb = setting ? atol(setting) : 1024;
 
 	if (kb > 0 && kb <= 16384 && mallopt(MMAP_THRESHOLD, (int)(kb * 1024)) && mallopt(TRIM_THRESHOLD, (int)(kb * 1024)))
-		platform_log("h2 memory: freed heap blocks of %ld KB and up go back to the system (HALO_H2_HEAP_KEEP_KB)", kb);
+		platform_log("h2 memory: freed heap blocks of %d KB and up go back to the system (HALO_H2_HEAP_KEEP_KB)", kb);
 #endif
 }
 
@@ -204,7 +204,7 @@ void h2_memory_level_loaded(void)
 	unsigned long long vita_host_time_us(void);
 	char const *setting = getenv("HALO_H2_HEAP_TRIM");
 	unsigned long long started;
-	unsigned long before, after;
+	uint32_t before, after;
 
 	if (setting && !atol(setting))
 		return;
@@ -213,7 +213,7 @@ void h2_memory_level_loaded(void)
 	malloc_trim(0);
 	started = vita_host_time_us() - started;
 	after = h3m_resident_kb();
-	platform_log("h2 memory: the C heap's free pages given back in %.1f ms: %lu KB resident, %lu KB before",
+	platform_log("h2 memory: the C heap's free pages given back in %.1f ms: %u KB resident, %u KB before",
 		(double)started / 1000.0, after, before);
 #endif
 }
@@ -258,7 +258,7 @@ static int h3m_off(void)
 /* the process's figures (KB): its mapped total, the Xbox window's part,
 the anonymous mappings outside it (the C heap's large blocks, the driver's),
 the files', and the largest free range below 4 GB */
-static void h3m_figures(unsigned long *mapped_kb, unsigned long *largest_free_kb, unsigned long *heap_in_use_kb)
+static void h3m_figures(uint32_t *mapped_kb, uint32_t *largest_free_kb, uint32_t *heap_in_use_kb)
 {
 	char *at = h3m_buffer, *line;
 	unsigned long long previous_end = 0x10000ULL, largest = 0, mapped = 0;
@@ -281,15 +281,15 @@ static void h3m_figures(unsigned long *mapped_kb, unsigned long *largest_free_kb
 			largest = 0xFFFF0000ULL - previous_end;
 	}
 	if (mapped_kb)
-		*mapped_kb = (unsigned long)(mapped / 1024);
+		*mapped_kb = (uint32_t)(mapped / 1024);
 	if (largest_free_kb)
-		*largest_free_kb = (unsigned long)(largest / 1024);
+		*largest_free_kb = (uint32_t)(largest / 1024);
 	if (heap_in_use_kb)
 	{
 #if defined(__GLIBC__) && !defined(HALO_VITA)
 		struct h3m_mallinfo2 info = h3m_mallinfo2();
 
-		*heap_in_use_kb = (unsigned long)((info.uordblks + info.hblkhd) / 1024);
+		*heap_in_use_kb = (uint32_t)((info.uordblks + info.hblkhd) / 1024);
 #else
 		*heap_in_use_kb = 0;
 #endif
@@ -301,7 +301,7 @@ static void h3m_report(char const *when)
 	char *at = h3m_buffer, *line;
 	unsigned long long previous_end = 0x10000ULL, largest = 0, second = 0;
 	unsigned long long mapped = 0, window = 0, window_free = 0, anonymous = 0, files = 0, gpu = 0, free_total = 0;
-	unsigned long rss_kb = 0, peak_kb = 0;
+	uint32_t rss_kb = 0, peak_kb = 0;
 	struct h3m_mapping top[10];
 	int verbose, i;
 
@@ -379,25 +379,25 @@ static void h3m_report(char const *when)
 	{
 		while ((line = h3m_line(&at)) != NULL)
 		{
-			sscanf(line, "VmRSS: %lu", &rss_kb);
-			sscanf(line, "VmPeak: %lu", &peak_kb);
+			sscanf(line, "VmRSS: %u", &rss_kb);
+			sscanf(line, "VmPeak: %u", &peak_kb);
 		}
 	}
 	{
-		unsigned long heap_kb = 0, arena_kb = 0, arena_free_kb = 0;
+		uint32_t heap_kb = 0, arena_kb = 0, arena_free_kb = 0;
 #if defined(__GLIBC__) && !defined(HALO_VITA)
 		struct h3m_mallinfo2 info = h3m_mallinfo2();
 
-		heap_kb = (unsigned long)((info.uordblks + info.hblkhd) / 1024);
-		arena_kb = (unsigned long)(info.arena / 1024);
-		arena_free_kb = (unsigned long)(info.fordblks / 1024);
+		heap_kb = (uint32_t)((info.uordblks + info.hblkhd) / 1024);
+		arena_kb = (uint32_t)(info.arena / 1024);
+		arena_free_kb = (uint32_t)(info.fordblks / 1024);
 #endif
-		unsigned long spill_kb = 0, spill_peak_kb = 0;
+		uint32_t spill_kb = 0, spill_peak_kb = 0;
 
 		h3_level_spill_figures(&spill_kb, &spill_peak_kb);
 		platform_log("h3 memory: %s: mapped %llu MB (window %llu - %llu of it free -, anonymous %llu, files %llu, driver %llu), free %llu MB, "
-			"the largest free range %llu MB (next %llu MB); the C heap %lu MB in use (arena %lu MB, %lu MB of it free); "
-			"resident %lu MB, peak mapped %lu MB; the spill %lu MB (%lu MB at most, outside the address space)",
+			"the largest free range %llu MB (next %llu MB); the C heap %u MB in use (arena %u MB, %u MB of it free); "
+			"resident %u MB, peak mapped %u MB; the spill %u MB (%u MB at most, outside the address space)",
 			when, mapped >> 20, window >> 20, window_free >> 20, anonymous >> 20, files >> 20, gpu >> 20, free_total >> 20, largest >> 20, second >> 20,
 			heap_kb / 1024, arena_kb / 1024, arena_free_kb / 1024, rss_kb / 1024, peak_kb / 1024, spill_kb / 1024, spill_peak_kb / 1024);
 	}
@@ -409,7 +409,7 @@ static void h3m_report(char const *when)
 	}
 }
 
-void h3_memory_figures(unsigned long *mapped_kb, unsigned long *largest_free_kb, unsigned long *heap_in_use_kb)
+void h3_memory_figures(uint32_t *mapped_kb, uint32_t *largest_free_kb, uint32_t *heap_in_use_kb)
 {
 	pthread_mutex_lock(&h3m_lock);
 	h3m_figures(mapped_kb, largest_free_kb, heap_in_use_kb);

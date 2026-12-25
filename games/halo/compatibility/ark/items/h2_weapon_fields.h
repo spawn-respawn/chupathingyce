@@ -14,7 +14,7 @@ Halo CE level's).
 
 struct h2_weapon_fields
 {
-	long definition_index;
+	int32_t definition_index;
 	/* dual wielded (both hands' weapons): the error a tick it rises and falls
 	(Halo 2's barrel @48 and @4C), its minimum (@58) and angles at error 0 and 1
 	(@5C, @60), the damage scale (@64) */
@@ -34,7 +34,7 @@ struct h2_weapon_fields
 	float overheated_heat_loss;
 	/* Halo 2's weapon flags (weap @12C: 27 "uses the old dual fire error
 	code", dual wielding all or nothing - units/dual_wield.h) */
-	unsigned long h2_flags;
+	uint32_t h2_flags;
 	/* the barrel's fire recovery time, seconds (@20), and whether its shots are paced by rounds per second (@4) rather
 	than by that recovery alone: Halo 2's barrel goes back to idle that long after its trigger is let go (weapons.cpp
 	0x103e60 / 0x103f60 / 0x103dd0), the rounds per second pace only a held trigger */
@@ -44,7 +44,7 @@ struct h2_weapon_fields
 
 /* (port/linux/game/h2_weapons.c) a weapon tag's fields; NULL if it has none
 or no Halo 2 level is being played */
-struct h2_weapon_fields const *h2_weapon_fields_get(long definition_index);
+struct h2_weapon_fields const *h2_weapon_fields_get(int32_t definition_index);
 
 /* (cache_files.c, as a map's tags load) the loaded Halo 2 level's weapons'
 fields read from its MCC map (port/linux/game/h2_weapons.c); without it

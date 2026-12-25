@@ -39,7 +39,7 @@ level) its ambient and distant lights from Halo 3's probes: sampled - the
 ray under it met a lightmapped surface, of the lightmap bitmap and
 coordinate given, and the ground's own colour there (its base map's texel;
 NULL none). FALSE: left as it was */
-boolean h3_object_light(long object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
+boolean h3_object_light(int32_t object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
 	float u, float v, float const ground[3]);
 
 #endif

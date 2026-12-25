@@ -93,7 +93,7 @@ static struct dead_camera_constants const dead_camera_constants =
 
 /* port_config.c's (port) */
 const char *config_string(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* ---------- private code */
 
@@ -103,7 +103,7 @@ display.death_camera "body" (only this machine's view) */
 static real dead_camera_multiplayer_switch_timer(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean stays = FALSE;
 
 	if (read_at != config_changes())

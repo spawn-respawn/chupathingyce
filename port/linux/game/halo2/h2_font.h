@@ -17,21 +17,21 @@ void h2_font_ensure(void);
 /* (hud_messaging.c) whether the font tag draws in Halo 2's font now (remade
 here): its spaces are Halo 2's, narrow - the Halo CE font's 3-pixel tuck
 after each run of a message ate them ("toopen the gate") */
-boolean h2_font_is_halo2(long font_index);
+boolean h2_font_is_halo2(int32_t font_index);
 /* (h2_hud.c) the character a Halo 2 text's picture (U+E110..U+E12F) is
 drawn by in that font, made from Halo 2's font file; 0: none */
-wchar_t h2_font_picture_character(long font_index, wchar_t c);
+wchar_t h2_font_picture_character(int32_t font_index, wchar_t c);
 /* (h2_hud.c) a character of Halo 2's HUD font file in its own colours: B G
 R A bytes, *width x *height (the file's *units: 2 the Xbox's, drawn twice
 its size); NULL none, else the caller's to free */
 /* (h2_hud.c) the screen's pixels a pixel of the font file is drawn at in
 font `font_index`, remade here; 0 where it is not */
-real h2_font_file_scale(long font_index);
-unsigned char *h2_font_glyph_bgra(long character, short *width, short *height, short *units);
+real h2_font_file_scale(int32_t font_index);
+unsigned char *h2_font_glyph_bgra(int32_t character, short *width, short *height, short *units);
 /* (h2_hud.c's line pictures) the same at `scale` times the file's size,
 resampled (by its area, or made much larger by a cubic curve): *width x
 *height B G R A bytes; NULL none, else the caller's to free */
-unsigned char *h2_font_glyph_bgra_scaled(long character, real scale, short *width, short *height);
+unsigned char *h2_font_glyph_bgra_scaled(int32_t character, real scale, short *width, short *height);
 
 /* (h2_hud.c) font `table_index` of the player's font table (font_table.txt)
 at `scale` screen pixels a pixel of MCC's fonts: its characters 32..126
@@ -63,28 +63,28 @@ struct h2_font_atlas
 	struct h2_font_atlas_glyph glyphs[H2_FONT_ATLAS_ALL];
 };
 
-boolean h2_font_atlas_make(long table_index, real scale, struct h2_font_atlas *atlas);
+boolean h2_font_atlas_make(int32_t table_index, real scale, struct h2_font_atlas *atlas);
 /* (h2_hud.c, h2_menu.c) the font made by h2_font_atlas_make at that scale
 (the first time; the least used of those made let go for a new one), its
 page *page: NULL none (no font files, or HALO_H2_SHARP_FONTS=0) */
 struct bitmap_data;
-struct h2_font_atlas const *h2_font_atlas_get(long table_index, real scale, struct bitmap_data **page);
+struct h2_font_atlas const *h2_font_atlas_get(int32_t table_index, real scale, struct bitmap_data **page);
 /* (a map's tags let go) every page made */
 void h2_font_atlases_let_go(void);
 /* the atlas's glyph of a character of the font file (32..126, 160..255,
 U+E110..U+E12F); NULL none */
-struct h2_font_atlas_glyph const *h2_font_atlas_glyph(struct h2_font_atlas const *atlas, long character);
+struct h2_font_atlas_glyph const *h2_font_atlas_glyph(struct h2_font_atlas const *atlas, int32_t character);
 /* (rasterizer_text.c) the engine's text in font tag `font_index` - the
 HUD's messages, kill lines, prompts and the scoreboard, the terminal's
 lines -, when the tag is remade from Halo 2's font file: the same font at
 the display's pixels (*pixels of them a unit of the 480 lines), its page
 *page. NULL: the tag's own characters drawn (no font files, or
 HALO_H2_SHARP_FONTS=0) */
-struct h2_font_atlas const *h2_font_tag_atlas(long font_index, struct bitmap_data **page, real *pixels);
+struct h2_font_atlas const *h2_font_tag_atlas(int32_t font_index, struct bitmap_data **page, real *pixels);
 /* (h2_hud.c) whether the font files last found are the Xbox disc's (their
 units 2), not MCC's */
 boolean h2_font_files_xbox(void);
 /* font `table_index`'s capitals' height (its H's) in MCC's pixels; 0 none */
-real h2_font_cap_height(long table_index);
+real h2_font_cap_height(int32_t table_index);
 
 #endif

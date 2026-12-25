@@ -75,7 +75,7 @@ of 0 or 25 to 200 with no multiplier, and a multiplier of 0 or 2 to 32 */
 
 struct opence_wire_lobby_status
 {
-	unsigned long sent_at;
+	uint32_t sent_at;
 	short pings[OPENCE_WIRE_LOBBY_MACHINES];
 	unsigned char percent;
 	unsigned char multiplier;
@@ -216,11 +216,11 @@ and read (0: not one a client takes), and the answer's
 (OPENCE_WIRE_LOBBY_REPLY_SIZE: the sample time; 0 when too short) */
 void opence_wire_lobby_status_write(unsigned char *entry, struct opence_wire_lobby_status const *status);
 int opence_wire_lobby_status_read(unsigned char const *entry, int size, struct opence_wire_lobby_status *status);
-void opence_wire_lobby_reply_write(unsigned char *entry, unsigned long sent_at);
-int opence_wire_lobby_reply_read(unsigned char const *entry, int size, unsigned long *sent_at);
+void opence_wire_lobby_reply_write(unsigned char *entry, uint32_t sent_at);
+int opence_wire_lobby_reply_read(unsigned char const *entry, int size, uint32_t *sent_at);
 /* a round trip as the status says it: -1 not known, else at most
 OPENCE_WIRE_LOBBY_PING_LIMIT - 1 */
-short opence_wire_lobby_ping_clamp(long milliseconds);
+short opence_wire_lobby_ping_clamp(int32_t milliseconds);
 
 /* the roster preview's datagram (OPENCE_WIRE_PREVIEW_SIZE bytes) written
 and read, all but its first 2 bytes (the message header, the game's) */
@@ -246,7 +246,7 @@ size of its plain part (plain_size) when it is the plain state alone (no
 hills past the first: *hills 0), or the plain state and a block of hills
 (OPENCE_WIRE_KING_HILLS_SIZE, read into *hills when hills is not NULL); -1
 for any other size, or a block of more than OPENCE_WIRE_KING_EXTRA_HILLS */
-long opence_wire_king_state_plain(unsigned char const *state, long size, long plain_size,
+int32_t opence_wire_king_state_plain(unsigned char const *state, int32_t size, int32_t plain_size,
 	struct opence_wire_king_hills *hills);
 
 /* a rule's join bit, its round bit's mask in cooperative_flags, and its first
@@ -313,11 +313,11 @@ handled, from its word (-1: none), kept for the machine it admits */
 void opence_wire_host_join_features(int word);
 /* (the host's admission) whether the machine joining is refused for a
 rule ("version too old"), and when not, its features kept by its index */
-int opence_wire_host_admission_refused(long machine_index, int local);
+int opence_wire_host_admission_refused(int32_t machine_index, int local);
 /* a joined machine's features (0 for none, or a machine of no index), and
 whether they have UTF-8 chat (the chat bridge sends it its lines as UTF-8) */
-unsigned opence_wire_host_machine_features(long machine_index);
-int opence_wire_host_machine_utf8_chat(long machine_index);
+unsigned opence_wire_host_machine_features(int32_t machine_index);
+int opence_wire_host_machine_utf8_chat(int32_t machine_index);
 
 /* whether an optional rule is on for the round being played: a network
 multiplayer game (host or client), by the host's round decision
@@ -354,7 +354,7 @@ struct opence_wire_preview_target
 {
 	/* the host's address as the game's sockets have it (0: none), and its
 	advertisement's nonce */
-	unsigned long address;
+	uint32_t address;
 	unsigned char nonce[8];
 	short maximum;
 	int teams;
@@ -388,8 +388,8 @@ void opence_wire_preview_receive(struct transport_address const *source, void co
 void opence_wire_lobby_host_frame(void);
 /* (a client, joining) the join word it sends: whether it offered the lobby bit */
 void opence_wire_client_joined(unsigned word);
-void opence_wire_lobby_message(long machine_index, int type, void const *entry, int size);
-short opence_wire_lobby_ping(long machine_index);
+void opence_wire_lobby_message(int32_t machine_index, int type, void const *entry, int size);
+short opence_wire_lobby_ping(int32_t machine_index);
 int opence_wire_lobby_enemies(int *percent, int *multiplier);
 
 /* OpenCE's shield look permission (message 113, their 46 from 1.1.0c on):

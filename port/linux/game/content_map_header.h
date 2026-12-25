@@ -125,7 +125,7 @@ struct content_map_info
 	not, -1 when the bytes stop short */
 	int opensauce;
 	/* its scenario type (CONTENT_MAP_TYPE_*), -1 when the bytes stop short */
-	long type;
+	int32_t type;
 	/* its build (content_map_build) */
 	int build;
 	/* where its tags are linked: its family's (an Xbox map of Stubbs'
@@ -292,7 +292,7 @@ CONTENT_BYTES_INLINE int content_map_probe(const void *bytes, size_t size, struc
 	found.footer = size < CONTENT_MAP_FOOTER_OFFSET + 4 ? -1 :
 		content_u32le(header + CONTENT_MAP_FOOTER_OFFSET) == CONTENT_MAP_FOOTER_SIGNATURE;
 	found.opensauce = size < CONTENT_MAP_OPENSAUCE_OFFSET + 4 ? -1 : content_map_has_opensauce(header);
-	found.type = size < CONTENT_MAP_TYPE_OFFSET + 2 ? -1L : (long)content_u16le(header + CONTENT_MAP_TYPE_OFFSET);
+	found.type = size < CONTENT_MAP_TYPE_OFFSET + 2 ? -1L : (int32_t)content_u16le(header + CONTENT_MAP_TYPE_OFFSET);
 	found.build = size < CONTENT_MAP_BUILD_OFFSET + CONTENT_MAP_STRING_SIZE ? CONTENT_MAP_BUILD_UNREAD :
 		content_map_build_of((const char *)header + CONTENT_MAP_BUILD_OFFSET, CONTENT_MAP_STRING_SIZE);
 	switch (found.family)

@@ -65,7 +65,7 @@ boolean h3_forge_ui_category(
 /* a string id's words in the level's map's English locale (matg's: a
 palette entry's display name, "Bubble Shield"), FALSE when it has none */
 boolean h3_forge_ui_string(
-	unsigned long id,
+	uint32_t id,
 	char *out,
 	int size);
 /* a Halo 3 item's pickup lines, as the HUD's item messages take them (one;
@@ -86,7 +86,7 @@ boolean h3_forge_ui_pickup_text(
 for Shotgun"), the level's map's own; FALSE when the map has none */
 boolean h3_forge_ui_weapon_line(
 	char const *weapon,
-	long count,
+	int32_t count,
 	boolean ammunition,
 	wchar_t *out,
 	int size);

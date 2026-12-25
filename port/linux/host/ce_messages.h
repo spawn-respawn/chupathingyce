@@ -483,9 +483,9 @@ struct ce_place_state
 	int known;
 	/* the place wanted at once (a new unit, seat, or a jump), until told */
 	int forced;
-	long told_tick;
-	long unit;
-	long parent;
+	int32_t told_tick;
+	int32_t unit;
+	int32_t parent;
 	int seat;
 	float last[3];
 	int sequence;
@@ -494,10 +494,10 @@ struct ce_place_state
 void ce_place_reset(struct ce_place_state *state);
 /* this tick's state of the player (its unit, the object it rides or NONE,
 its seat, its place, whether it drives): 1 when its place is due */
-int ce_place_due(struct ce_place_state *state, long tick, long unit, long parent, int seat, const float position[3],
+int ce_place_due(struct ce_place_state *state, int32_t tick, int32_t unit, int32_t parent, int seat, const float position[3],
 	int driving);
 /* its place told this tick (only once the payload carrying it was made) */
-void ce_place_told(struct ce_place_state *state, long tick);
+void ce_place_told(struct ce_place_state *state, int32_t tick);
 /* a game's settings as Custom Edition 1.0.10's servers put them in their
 status replies, for its server list's Rules panel: player_flags ("<n>,<n>":
 the universal settings, packed) and game_flags (the game type, 1 CTF to 5

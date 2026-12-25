@@ -1,7 +1,7 @@
 """The host repeats the announcer's multi-kills and sprees in everyone's chat
 (network.chat_announcer, a dedicated server's chat_announcer), off by default.
 
-The lines' functions are taken from port/linux/game/network_distributed.c and
+The lines' functions are taken from games/halo/multiplayer/native/network_distributed.c and
 compiled with stand-ins for the players and the chat; the hook's place in
 game_engine.c and the setting's default are read from the source.
 
@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DISTRIBUTED = (ROOT / "port" / "linux" / "game" / "network_distributed.c").read_text(encoding="utf-8")
-ENGINE = (ROOT / "source" / "game" / "game_engine.c").read_text(encoding="utf-8")
-CHAT = (ROOT / "port" / "linux" / "game" / "chat.c").read_text(encoding="utf-8")
+DISTRIBUTED = (ROOT / "games" / "halo" / "multiplayer" / "native" / "network_distributed.c").read_text(encoding="utf-8")
+ENGINE = (ROOT / "games" / "halo" / "multiplayer" / "game_engine.c").read_text(encoding="utf-8")
+CHAT = (ROOT / "games" / "halo" / "ui" / "native" / "chat.c").read_text(encoding="utf-8")
 CONFIG = (ROOT / "port" / "linux" / "src" / "port_config.c").read_text(encoding="utf-8")
 SERVER_CONFIG = (ROOT / "port" / "linux" / "host" / "server_config.c").read_text(encoding="utf-8")
 

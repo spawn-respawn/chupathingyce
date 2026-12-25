@@ -183,40 +183,40 @@ static struct
 
 struct h3_sound_permutation
 {
-	long resource;          /* the snd! tag's resource (a datum's index) */
-	unsigned long offset;   /* the stream's place in the resource's data */
-	unsigned long size;
-	unsigned long frames;   /* at the source's rate */
+	int32_t resource;          /* the snd! tag's resource (a datum's index) */
+	uint32_t offset;   /* the stream's place in the resource's data */
+	uint32_t size;
+	uint32_t frames;   /* at the source's rate */
 	int channels;
-	long rate;
+	int32_t rate;
 };
 
 static struct
 {
 	struct h3_cache *cache;
 	struct h3_sound_permutation permutations[H3_SOUND_MAXIMUM];
-	long count;
-	unsigned long made, failed;
+	int32_t count;
+	uint32_t made, failed;
 } h3_sound;
 
 /* ---------- private code */
 
-static unsigned long field32(struct h3_cache *cache, unsigned long address)
+static uint32_t field32(struct h3_cache *cache, uint32_t address)
 {
 	return h3_cache_read32(cache, address);
 }
 
 /* a Halo 3 sound's first pitch range's permutations added to out (at most
 room): FALSE if the sound is not in the map */
-static long sound_permutations_read(struct h3_cache *cache, char const *name, long *out, long room)
+static int32_t sound_permutations_read(struct h3_cache *cache, char const *name, int32_t *out, int32_t room)
 {
 	char path[256];
-	long tag, gestalt, count = 0, range_count, codecs_count, ranges_count, permutations_count, chunks_count, k;
-	unsigned long codecs, ranges, permutations, chunks;
+	int32_t tag, gestalt, count = 0, range_count, codecs_count, ranges_count, permutations_count, chunks_count, k;
+	uint32_t codecs, ranges, permutations, chunks;
 	struct h3_cache_tag t, g;
 	unsigned char codec[3];
 	short first_range, codec_index;
-	unsigned long encoded, resource;
+	uint32_t encoded, resource;
 
 	snprintf(path, sizeof(path), "sound\\%s", name);
 	tag = h3_cache_find_tag(cache, 'snd!', path);
@@ -232,33 +232,33 @@ static long sound_permutations_read(struct h3_cache *cache, char const *name, lo
 		!h3_cache_block(cache, g.address + UGH_PITCH_RANGES, 0xC, &ranges_count, &ranges) || first_range < 0 || first_range >= ranges_count ||
 		!h3_cache_block(cache, g.address + UGH_PERMUTATIONS, 0x14, &permutations_count, &permutations) ||
 		!h3_cache_block(cache, g.address + UGH_CHUNKS, 0x20, &chunks_count, &chunks) ||
-		!h3_cache_read(cache, codecs + 3 * (unsigned long)codec_index, 3, codec) || codec[2] != 7)
+		!h3_cache_read(cache, codecs + 3 * (uint32_t)codec_index, 3, codec) || codec[2] != 7)
 	{
 		return 0;
 	}
-	encoded = field32(cache, ranges + 0xC * (unsigned long)first_range + 8);
-	for (k = 0; k < (long)((encoded >> 20) & 0x3F) && count < room && h3_sound.count < H3_SOUND_MAXIMUM; k++)
+	encoded = field32(cache, ranges + 0xC * (uint32_t)first_range + 8);
+	for (k = 0; k < (int32_t)((encoded >> 20) & 0x3F) && count < room && h3_sound.count < H3_SOUND_MAXIMUM; k++)
 	{
-		long p = (long)(encoded & 0xFFFFF) + k, first_chunk, chunk_count;
+		int32_t p = (int32_t)(encoded & 0xFFFFF) + k, first_chunk, chunk_count;
 		struct h3_sound_permutation *s = &h3_sound.permutations[h3_sound.count];
 
 		if (p < 0 || p >= permutations_count)
 			break;
-		first_chunk = (long)field32(cache, permutations + 0x14 * (unsigned long)p + 8);
-		chunk_count = h3_cache_read16(cache, permutations + 0x14 * (unsigned long)p + 0xC);
+		first_chunk = (int32_t)field32(cache, permutations + 0x14 * (uint32_t)p + 8);
+		chunk_count = h3_cache_read16(cache, permutations + 0x14 * (uint32_t)p + 0xC);
 		/* (its chunks one stream: each where the one before ends - the
 		music's; one chunk the others this table names) */
 		if (chunk_count < 1 || first_chunk < 0 || first_chunk + chunk_count > chunks_count)
 			continue;
-		s->resource = (long)(resource & 0xFFFF);
-		s->offset = field32(cache, chunks + 0x20 * (unsigned long)first_chunk);
-		s->size = field32(cache, chunks + 0x20 * (unsigned long)first_chunk + 4) & 0x3FFFFFFUL;
+		s->resource = (int32_t)(resource & 0xFFFF);
+		s->offset = field32(cache, chunks + 0x20 * (uint32_t)first_chunk);
+		s->size = field32(cache, chunks + 0x20 * (uint32_t)first_chunk + 4) & 0x3FFFFFFUL;
 		{
-			long c;
+			int32_t c;
 
 			for (c = 1; c < chunk_count; c++)
 			{
-				unsigned long at = chunks + 0x20 * (unsigned long)(first_chunk + c);
+				uint32_t at = chunks + 0x20 * (uint32_t)(first_chunk + c);
 
 				if (field32(cache, at) != s->offset + s->size)
 					break;
@@ -267,7 +267,7 @@ static long sound_permutations_read(struct h3_cache *cache, char const *name, lo
 			if (c < chunk_count)
 				continue;
 		}
-		s->frames = field32(cache, permutations + 0x14 * (unsigned long)p + 4);
+		s->frames = field32(cache, permutations + 0x14 * (uint32_t)p + 4);
 		s->channels = codec[1] == 1 ? 2 : 1;
 		s->rate = codec[0] == 1 ? 44100 : codec[0] == 2 ? 32000 : codec[0] == 3 ? 48000 : 22050;
 		if (!s->size || !s->frames || s->size % XMA_PACKET)
@@ -280,8 +280,8 @@ static long sound_permutations_read(struct h3_cache *cache, char const *name, lo
 static void row_apply(char const *stand_in, char const *h3)
 {
 	char names[512], *name, *next;
-	long found[H3_SOUND_RANGE_PERMUTATIONS], count = 0, tag_index, k;
-	unsigned long cache_tag_index = 0;
+	int32_t found[H3_SOUND_RANGE_PERMUTATIONS], count = 0, tag_index, k;
+	uint32_t cache_tag_index = 0;
 	struct sound_definition *d;
 	struct sound_pitch_range *range;
 	struct sound_permutation *permutations;
@@ -330,15 +330,15 @@ static void row_apply(char const *stand_in, char const *h3)
 		struct sound_permutation *p = &permutations[k];
 		uint32_t frames = xbox_adpcm_rate_frames(s->frames, s->rate, H3_SOUND_OUTPUT_RATE);
 
-		snprintf(p->name, sizeof(p->name), "h3 %ld", found[k]);
+		snprintf(p->name, sizeof(p->name), "h3 %d", found[k]);
 		p->gain = 1.0f;
 		p->compression = H2_SOUND_PERMUTATION_COMPRESSION;
 		p->next_permutation_index = NONE;
 		p->unknown0 = NONE;
-		p->unknown2 = cache_tag_index ? cache_tag_index : (unsigned long)tag_index;
-		p->unknown3 = (unsigned long)tag_index;
+		p->unknown2 = cache_tag_index ? cache_tag_index : (uint32_t)tag_index;
+		p->unknown3 = (uint32_t)tag_index;
 		p->sample_buffer_size = xbox_adpcm_bytes(frames ? frames : 1, 1);
-		p->samples.size = (long)s->size;
+		p->samples.size = (int32_t)s->size;
 		p->samples.file_offset = found[k];
 		p->samples.pad = H3_SOUND_MAGIC;
 	}
@@ -362,7 +362,7 @@ void h3_sounds_map_loaded(char const *map_name)
 {
 	char why[160];
 	char const *setting = getenv("HALO_H3_SOUND");
-	long row, before = 0, sounds = 0;
+	int32_t row, before = 0, sounds = 0;
 
 	h3_sounds_unloaded();
 	if (!map_name || (setting && !atoi(setting)))
@@ -412,7 +412,7 @@ void h3_sounds_map_loaded(char const *map_name)
 			row_apply(stand_in, h3_sound_rows[row].h3);
 			sounds += h3_sound.count > before;
 		}
-		platform_log("h3 sound: %s: %ld engine loops given Halo 3's as B.3 (the rest played by h3_sound1)", map_name, sounds);
+		platform_log("h3 sound: %s: %d engine loops given Halo 3's as B.3 (the rest played by h3_sound1)", map_name, sounds);
 		h3_sound1_level_loaded(h3_sound.cache, map_name);
 		return;
 	}
@@ -433,13 +433,13 @@ void h3_sounds_map_loaded(char const *map_name)
 			sounds += h3_sound.count > before;
 		}
 	}
-	platform_log("h3 sound: %s: %ld stand-in sounds given Halo 3's (%ld permutations, XMA2 made Xbox ADPCM as they load)", map_name,
+	platform_log("h3 sound: %s: %d stand-in sounds given Halo 3's (%d permutations, XMA2 made Xbox ADPCM as they load)", map_name,
 		sounds, h3_sound.count);
 }
 
 float h3_sound_stand_in_seconds(char const *stand_in)
 {
-	long tag_index = tag_loaded(SOUND_DEFINITION_TAG, stand_in);
+	int32_t tag_index = tag_loaded(SOUND_DEFINITION_TAG, stand_in);
 	struct sound_definition *d;
 	struct sound_pitch_range const *range;
 	struct sound_permutation const *p;
@@ -470,7 +470,7 @@ void h3_sounds_unloaded(void)
 
 boolean h3_sound_permutation(struct sound_permutation const *permutation)
 {
-	return h3_sound.cache && (unsigned long)permutation->samples.pad == H3_SOUND_MAGIC &&
+	return h3_sound.cache && (uint32_t)permutation->samples.pad == H3_SOUND_MAGIC &&
 		permutation->compression == H2_SOUND_PERMUTATION_COMPRESSION &&
 		permutation->samples.file_offset >= 0 && permutation->samples.file_offset < h3_sound.count;
 }
@@ -478,7 +478,7 @@ boolean h3_sound_permutation(struct sound_permutation const *permutation)
 #if defined(HALO_BINK_FFMPEG)
 /* a permutation's XMA2 stream decoded and made Xbox ADPCM, mono, at the
 output rate, into buffer (bytes) */
-static boolean decode(struct h3_sound_permutation const *s, unsigned char *buffer, unsigned long bytes)
+static boolean decode(struct h3_sound_permutation const *s, unsigned char *buffer, uint32_t bytes)
 {
 	struct h3_resource r;
 	unsigned char *stream = NULL;
@@ -488,9 +488,9 @@ static boolean decode(struct h3_sound_permutation const *s, unsigned char *buffe
 	struct xbox_adpcm_encoder encoder;
 	struct xbox_adpcm_rate rate;
 	boolean ok = FALSE;
-	unsigned long at;
+	uint32_t at;
 	uint8_t extra[34];
-	unsigned long mask = s->channels == 2 ? 3 : 4;
+	uint32_t mask = s->channels == 2 ? 3 : 4;
 	const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_XMA2);
 
 	h3_sound1_cache_lock(TRUE);
@@ -500,7 +500,7 @@ static boolean decode(struct h3_sound_permutation const *s, unsigned char *buffe
 		return FALSE;
 	}
 	if (getenv("HALO_H3_SOUND_LOG"))
-		platform_log("h3 sound: decoding resource %ld page %ld at %lu+%lu (%lu bytes)", s->resource, r.page[0], r.offset[0], s->offset, s->size);
+		platform_log("h3 sound: decoding resource %d page %d at %u+%u (%u bytes)", s->resource, r.page[0], r.offset[0], s->offset, s->size);
 	/* (a sound's data its required part's, then its optional part's: The
 	assault rifle's first permutation in the first, the next two in the
 	second) */
@@ -603,7 +603,7 @@ boolean h3_sound_cache_load(struct sound_permutation *permutation, void *buffer,
 	else
 		h3_sound.failed++;
 	if (!ok || !(h3_sound.made & (h3_sound.made - 1)))
-		platform_log("h3 sound: permutation %ld %s (%lu made, %lu not)", (long)permutation->samples.file_offset, ok ? "made" : "not made",
+		platform_log("h3 sound: permutation %d %s (%u made, %u not)", (int32_t)permutation->samples.file_offset, ok ? "made" : "not made",
 			h3_sound.made, h3_sound.failed);
 	*loaded = TRUE;
 	return TRUE;

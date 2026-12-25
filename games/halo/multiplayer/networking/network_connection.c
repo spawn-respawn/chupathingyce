@@ -1818,7 +1818,7 @@ boolean network_connection_idle(
 				/* port: how long it was, against what limit: a peer that
 				stalls a little longer than the limit (a console's load) shows
 				as such (warthog-xbox #210) */
-				error(_error_silent, "timeout in network_connection_idle: nothing heard for %lu ms (the limit is %ld ms)",
+				error(_error_silent, "timeout in network_connection_idle: nothing heard for %u ms (the limit is %d ms)",
 					current_time - connection->last_keep_alive_time, timeout);
 				return FALSE;
 			}
@@ -1981,7 +1981,7 @@ wait in rather than dropping the machine at once */
 static boolean network_connection_make_outgoing_queue(
 	struct network_connection *connection)
 {
-	long size = NETWORK_CONNECTION_RELIABLE_QUEUE_SIZE;
+	int32_t size = NETWORK_CONNECTION_RELIABLE_QUEUE_SIZE;
 
 	if (connection->reliable_outgoing_queue)
 	{
@@ -1995,7 +1995,7 @@ static boolean network_connection_make_outgoing_queue(
 		connection->reliable_outgoing_queue = circular_queue_new("outgoing-reliable", size);
 		if (connection->reliable_outgoing_queue)
 		{
-			error(_error_silent, "the reliable outgoing queue is %ld KB, all the memory had room for", size >> 10);
+			error(_error_silent, "the reliable outgoing queue is %d KB, all the memory had room for", size >> 10);
 		}
 	}
 #endif
@@ -2096,8 +2096,8 @@ static boolean network_connection_flush_reliable(
 		{
 			if (current_time - connection->reliable_outgoing_time >= NETWORK_CONNECTION_WRITE_TIMEOUT)
 			{
-				error(_error_silent, "a reliable connection's peer has stopped reading: %ld bytes waiting, none taken "
-					"for %lu ms (the limit is %d ms)", circular_queue_size(queue),
+				error(_error_silent, "a reliable connection's peer has stopped reading: %d bytes waiting, none taken "
+					"for %u ms (the limit is %d ms)", circular_queue_size(queue),
 					current_time - connection->reliable_outgoing_time, NETWORK_CONNECTION_WRITE_TIMEOUT);
 				return FALSE;
 			}

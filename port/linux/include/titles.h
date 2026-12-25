@@ -148,7 +148,7 @@ static inline unsigned int titles_advertised_version(unsigned int version, int t
 (an advertisement's, a list's or a broker listing's) and its host's Delta
 capabilities (0: not said). Halo 1 unless it is the Shadowrun prototype's
 (Stubbs and Project Ark host no online games yet) */
-static inline int titles_listed_title(int engine, unsigned long capabilities)
+static inline int titles_listed_title(int engine, uint32_t capabilities)
 {
 	if (engine == TITLES_SHADOWRUN_ENGINE || (capabilities >> TITLES_SHADOWRUN_CAPABILITY_BIT & 1ul))
 		return TITLE_SHADOWRUN;
@@ -178,6 +178,6 @@ unsigned int title_advertised_version(unsigned int version);
 host's Delta capabilities, the network version it advertises (closed bit
 and all) and its map: a closed game on a map this copy has as another
 title's (Project Ark's Halo 2 maps) is that title's */
-int title_of_listed_game(int engine, unsigned long capabilities, unsigned int version, char const *map_name);
+int title_of_listed_game(int engine, uint32_t capabilities, unsigned int version, char const *map_name);
 
 #endif

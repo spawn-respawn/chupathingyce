@@ -36,26 +36,26 @@ boolean game_engine_shadowrun_capture_point_position(real_point3d *point);
 static struct
 {
 	boolean logged;
-	long next_search_tick;
+	int32_t next_search_tick;
 	real_point3d waypoint;
 	boolean have_waypoint;
 	real_point3d last_position;
-	long last_moved_tick;
-	long jump_until_tick;
-	long straight_until_tick;
-	long near_tick;
-	long side_until_tick;
+	int32_t last_moved_tick;
+	int32_t jump_until_tick;
+	int32_t straight_until_tick;
+	int32_t near_tick;
+	int32_t side_until_tick;
 	real side;
 	real best_distance;
-	long jumps;
+	int32_t jumps;
 	boolean carrying;
-	long log_tick;
+	int32_t log_tick;
 } carry;
 
 static struct path_state carry_path_state;
 
 /* the surface under a point (as the bots find theirs) */
-static long carry_surface_below(
+static int32_t carry_surface_below(
 	real_point3d const *point,
 	real_point3d *ground)
 {
@@ -77,7 +77,7 @@ static long carry_surface_below(
 /* the artifact: one lying in the world (the weapon that is a flag, with no
 parent), or TRUE in carried when the unit holds one */
 static boolean carry_find_artifact(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	boolean *carried)
 {
@@ -110,7 +110,7 @@ static boolean carry_find_artifact(
 /* the next point on the way to goal (the path's first step not already
 reached), straight at it when no path is found */
 static void carry_search(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *goal)
 {
 	struct object_datum *object = object_get(unit_index);
@@ -119,9 +119,9 @@ static void carry_search(
 	struct path_result result;
 	real_point3d start = object->object.position;
 	real_point3d goal_ground = *goal;
-	long start_surface_index = biped && biped->biped.support_surface_index != NONE ?
+	int32_t start_surface_index = biped && biped->biped.support_surface_index != NONE ?
 		biped->biped.support_surface_index : carry_surface_below(&start, &start);
-	long goal_surface_index = carry_surface_below(goal, &goal_ground);
+	int32_t goal_surface_index = carry_surface_below(goal, &goal_ground);
 	short step;
 
 	carry.waypoint = *goal;
@@ -153,16 +153,16 @@ void shadowrun_test_carry_input(
 	short local_player_index,
 	real *throttle_forward,
 	real *throttle_left,
-	unsigned long *unit_control_flags)
+	uint32_t *unit_control_flags)
 {
-	long player_index;
+	int32_t player_index;
 	struct player_datum *player;
 	struct unit_datum *unit;
 	real_point3d artifact;
 	real_point3d goal;
 	real_point3d const *target;
 	boolean carried;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real dx, dy, length, look_x, look_y, look_length;
 
 	if (local_player_index != 0 || !shadowrun_mode_active() || !getenv("HALO_SHADOWRUN_TEST_CARRY"))
@@ -284,7 +284,7 @@ void shadowrun_test_carry_input(
 	SET_FLAG(*unit_control_flags, _unit_control_weapon_primary_trigger_bit, FALSE);
 	if (now >= carry.log_tick)
 	{
-		shadowrun_mode_log("test: carry: at (%.2f %.2f %.2f), toward (%.2f %.2f %.2f), %.1f from the %s, %ld jumps",
+		shadowrun_mode_log("test: carry: at (%.2f %.2f %.2f), toward (%.2f %.2f %.2f), %.1f from the %s, %d jumps",
 			unit->object.position.x, unit->object.position.y, unit->object.position.z,
 			carry.waypoint.x, carry.waypoint.y, carry.waypoint.z,
 			(real)sqrt((target->x - unit->object.position.x) * (target->x - unit->object.position.x) +

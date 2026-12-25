@@ -42,7 +42,7 @@ const char *halo2_files_pick_id(int game, const char *set);
 const char *halo2_files_set_folder_name(int game, const char *set);
 /* whether a game's (2 or 3) files of a set are here: 1 and their folder
 (the data root's, or MCC's install for MCC's), 0 for none */
-int halo2_files_set_folder(int game, const char *set, char *path, unsigned long size);
+int halo2_files_set_folder(int game, const char *set, char *path, uint32_t size);
 /* what that set's folder lacks that the game uses (halo2_files_missing's
 words: "mainmenu.map, info"), "" for nothing or no folder */
 const char *halo2_files_set_missing(int game, const char *set);
@@ -59,7 +59,7 @@ const char *halo2_files_none_why(int game, const char *set);
 /* the host folder holding Halo 2's maps (shared.map and the rest): the data
 root's maps_halo2 if it has them, else MCC's own folder in a Steam library.
 1 and the path, or 0 with none here. Looked for once a run. */
-int halo2_files_folder(char *path, unsigned long size);
+int halo2_files_folder(char *path, uint32_t size);
 
 /* whether that folder is the data root's own (0: MCC's, or none) */
 int halo2_files_local(void);
@@ -85,7 +85,7 @@ levels, halo2_mode.c's halo3_mode_without_ui_map */
 
 /* MCC's own install folder (the one holding halo1, halo2 ...) in a Steam
 library: 1 and the path, or 0 with none. Looked for once a run. */
-int halo2_files_mcc_install(char *path, unsigned long size);
+int halo2_files_mcc_install(char *path, uint32_t size);
 
 /* whether a map the kit can be made from is here: bloodgulch.map in the
 Xbox maps folder, else Custom Edition's in its maps folder, else MCC's own
@@ -117,7 +117,7 @@ so does a Halo 3 disc image's maps folder (xiso.c) */
 	"deadlock.map", "descent.map", "docks.map", "fortress.map", "ghosttown.map", "guardian.map", \
 	"isolation.map", "riverworld.map", "salvation.map", "sandbox.map", "shrine.map", "sidewinder.map", \
 	"snowbound.map", "spacecamp.map", "warehouse.map"
-int halo3_files_folder(char *path, unsigned long size);
+int halo3_files_folder(char *path, uint32_t size);
 int halo3_files_local(void);
 int halo3_files_in_place(void);
 const char *halo3_files_set(void);
@@ -132,7 +132,7 @@ halo3_files_local is 0 (the mode's maps_halo3 paths always translated) */
 #define HALO3ODST_FILES_FOLDER "maps_halo3odst"
 #define HALO3ODST_FILES_MCC_FOLDER "halo3odst/maps"
 int halo3odst_files_picked(void);
-int halo3odst_files_folder(char *path, unsigned long size);
+int halo3odst_files_folder(char *path, uint32_t size);
 const char *halo3odst_files_missing(void);
 
 /* what the found folder lacks that the game uses, by file name (", "

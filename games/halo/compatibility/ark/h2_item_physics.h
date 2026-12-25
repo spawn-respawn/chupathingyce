@@ -63,15 +63,15 @@ void h2_item_physics_test_command(char const *arguments);
 
 /* (items.c, projectiles.c: each one's update) the trace's; (items.c) a
 bounce */
-void h2_item_physics_trace(long object_index);
+void h2_item_physics_trace(int32_t object_index);
 /* (perf/ce-floor-3) the same, its first test inline: nothing to do until a
 trace was ever taken (every item and projectile update asks) */
 extern boolean h2_item_traces_ever;
-static __inline__ void h2_item_physics_trace_fast(long object_index)
+static __inline__ void h2_item_physics_trace_fast(int32_t object_index)
 {
 	if (h2_item_traces_ever)
 		h2_item_physics_trace(object_index);
 }
-void h2_item_physics_note_bounce(long object_index);
+void h2_item_physics_note_bounce(int32_t object_index);
 
 #endif

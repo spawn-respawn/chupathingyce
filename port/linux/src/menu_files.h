@@ -29,8 +29,8 @@ unsigned int menu_art_texture(uint32_t data, uint32_t *levels);
 the menu art registered for the bitmap whose pixels are at data (RGBA,
 malloc'd; display.title_font's set), NULL if none or it can't be read; and
 whether there is art for it */
-unsigned char *menu_art_pixels(unsigned long data, unsigned long *width, unsigned long *height);
-int menu_art_registered(unsigned long data);
+unsigned char *menu_art_pixels(uint32_t data, uint32_t *width, uint32_t *height);
+int menu_art_registered(uint32_t data);
 
 #ifdef HALO_CONSOLE_HOST_ART
 /* for a console's own renderer (the Switch's deko3d renderer): the file of

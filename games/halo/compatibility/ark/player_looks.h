@@ -78,7 +78,7 @@ boolean player_looks_model_has_armour(short model);
 /* a part's choices (the model's own is the first: 0 means no such row); its
 name for a choice (0 "DEFAULT"), in capitals, plain: "mp_eva": "EVA" */
 short player_looks_part_count(short model, short part);
-void player_looks_part_text(short model, short part, short choice, char *text, long text_size);
+void player_looks_part_text(short model, short part, short choice, char *text, int32_t text_size);
 /* the permutation's own name of a choice ("": the model's own); the choice of a
 saved name (0: none of the list) */
 char const *player_looks_part_permutation(short model, short part, short choice);
@@ -86,8 +86,8 @@ short player_looks_part_choice(short model, short part, char const *permutation)
 
 /* ---------- a profile's */
 
-void player_looks_profile_get(long profile_index, struct player_looks_profile *profile);
-boolean player_looks_profile_save(long profile_index, struct player_looks_profile const *profile);
+void player_looks_profile_get(int32_t profile_index, struct player_looks_profile *profile);
+boolean player_looks_profile_save(int32_t profile_index, struct player_looks_profile const *profile);
 /* the look a level of this kind wears for it (slot: _HALO1, _HALO2) */
 struct player_look_saved const *player_looks_profile_look(struct player_looks_profile const *profile, short slot);
 
@@ -101,17 +101,17 @@ void player_looks_map_unloaded(void);
 /* a local player's look in the level loaded, as sent to the others */
 void player_looks_local(short local_player_index, struct player_look *look);
 /* (players of the game) what a machine's player wears: FALSE, the level's own */
-boolean player_looks_of_player(long player_index, struct player_look *look);
+boolean player_looks_of_player(int32_t player_index, struct player_look *look);
 /* the visor a player wears in a multiplayer game; NONE, the profile's as ever */
-short player_looks_game_visor(long player_index);
+short player_looks_game_visor(int32_t player_index);
 
 /* (render_objects.c) what to draw for object: model_index, the nodes, the
 region permutations and the change colours given are changed to the look's; the
 preview's and a player's secondary colour among them. The nodes, permutations
 and colours are good until the next call */
 void player_looks_draw(
-	long object_index,
-	long *model_index,
+	int32_t object_index,
+	int32_t *model_index,
 	real_matrix4x3 const **node_matrices,
 	char const **region_permutations,
 	real_rgb_color const **change_colors);
@@ -124,7 +124,7 @@ void player_looks_preview_primary(short color);
 void player_looks_preview_secondary(short color);
 /* a Halo 3 pack's bitmaps that its armour shown draws, the preview's wait: how many
 (NONE: not such a pack) */
-short player_looks_preview_bitmaps(char const *pack, long *bitmaps, short most);
+short player_looks_preview_bitmaps(char const *pack, int32_t *bitmaps, short most);
 /* (CUSTOMIZATION's opening) every model's pack not built yet built behind the menus,
 each of them the once: a pick is then only a load */
 void player_looks_prebuild(void);

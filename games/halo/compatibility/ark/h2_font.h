@@ -17,6 +17,6 @@ void h2_font_ensure(void);
 /* (hud_messaging.c) whether the font tag draws in Halo 2's font now (remade
 here): its spaces are Halo 2's, narrow - the Halo CE font's 3-pixel tuck
 after each run of a message ate them ("toopen the gate") */
-boolean h2_font_is_halo2(long font_index);
+boolean h2_font_is_halo2(int32_t font_index);
 
 #endif

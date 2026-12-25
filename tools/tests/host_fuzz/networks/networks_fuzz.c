@@ -127,7 +127,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		static struct networks_memory memory;
 		unsigned char roots[NETWORKS_ROOTS_MOST][NETWORKS_KEY_SIZE];
 		int count = -1, found = networks_issuer_lookup(&trust, &memory, data, NETWORKS_ISSUER_SIZE,
-			(unsigned long)size * 1000UL, data[0], roots, &count);
+			(uint32_t)size * 1000UL, data[0], roots, &count);
 
 		if (found >= trust.count || found < NETWORKS_TWO_NETWORKS || (found >= 0 && (count < 0 || count > 4)))
 			__builtin_trap();

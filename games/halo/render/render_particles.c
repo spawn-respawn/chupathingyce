@@ -266,7 +266,7 @@ static boolean render_particle_place(
 			node_matrix,
 			&particle->direction,
 			direction);
-		HALO2(if (TEST_FLAG(particle->flags, _particle_datum_attached_to_local_player_bit)) { extern void h3_beam_first_person_aim(void const *definition, long object_index, real_point3d const *eye, real_vector3d const *forward, real_vector3d const *up, real_point3d *position, real_vector3d *direction); /* port: a Halo 3 beam's pieces, from the muzzle to what the crosshair is on */ h3_beam_first_person_aim(particle_definition_get(particle->definition_index), particle->object_index, &render.camera.position, &render.camera.forward, &render.camera.up, position, direction); })
+		HALO2(if (TEST_FLAG(particle->flags, _particle_datum_attached_to_local_player_bit)) { extern void h3_beam_first_person_aim(void const *definition, int32_t object_index, real_point3d const *eye, real_vector3d const *forward, real_vector3d const *up, real_point3d *position, real_vector3d *direction); /* port: a Halo 3 beam's pieces, from the muzzle to what the crosshair is on */ h3_beam_first_person_aim(particle_definition_get(particle->definition_index), particle->object_index, &render.camera.position, &render.camera.forward, &render.camera.up, position, direction); })
 	}
 	else
 	{
@@ -501,8 +501,8 @@ static boolean render_particle_model(
 	unsigned short const *indices;
 	float const *normals = NULL;   /* (each vertex's, when it fades as it is seen edge on) */
 	struct model_vertex *out;
-	long vertex_buffer_index;
-	long triangle_count, triangle;
+	int32_t vertex_buffer_index;
+	int32_t triangle_count, triangle;
 	pixel32 pixel;
 	real alpha;
 
@@ -515,11 +515,11 @@ static boolean render_particle_model(
 		if (log < 0)
 			log = getenv("HALO_H2_PARTICLE_MODEL_LOG") != NULL;
 		if (log && (render.frame_index % 30) == 0)
-			platform_log("particle model: %ld triangles at %.2f %.2f %.2f, size %.3f, fade %.2f, colour %.2f %.2f %.2f %.2f, blend %d, age %.2f of %.2f; "
-				"object %lx node %d flags %x, its own place %.2f %.2f %.2f",
-				(long)(header[5] / 3), position->x, position->y, position->z, size, fade, color ? color->alpha : 1.0f, color ? color->red : 1.0f,
+			platform_log("particle model: %d triangles at %.2f %.2f %.2f, size %.3f, fade %.2f, colour %.2f %.2f %.2f %.2f, blend %d, age %.2f of %.2f; "
+				"object %x node %d flags %x, its own place %.2f %.2f %.2f",
+				(int32_t)(header[5] / 3), position->x, position->y, position->z, size, fade, color ? color->alpha : 1.0f, color ? color->red : 1.0f,
 				color ? color->green : 1.0f, color ? color->blue : 1.0f, (int)definition->shader.framebuffer_blend_function, particle->age,
-				particle->lifespan, (unsigned long)particle->object_index, (int)particle->node_index, (unsigned)particle->flags,
+				particle->lifespan, (uint32_t)particle->object_index, (int)particle->node_index, (unsigned)particle->flags,
 				particle->position.x, particle->position.y, particle->position.z);
 	}
 	bitmap_group = bitmap_group_get(definition->bitmap.index);
@@ -565,7 +565,7 @@ static boolean render_particle_model(
 	pixel = real_argb_color_to_pixel32(color);
 	alpha = definition->shader.framebuffer_blend_function && !TEST_FLAG(definition->shader.flags, 1) ?
 		fade * 255.0f : (real)(pixel >> 24) * fade;
-	pixel = (pixel & 0x00ffffff) | ((unsigned long)(byte)PIN(alpha, 0.0f, 255.0f) << 24);
+	pixel = (pixel & 0x00ffffff) | ((uint32_t)(byte)PIN(alpha, 0.0f, 255.0f) << 24);
 	{
 		/* (the faces turned to the viewer are drawn, as a model's are: a shell of an outer and an inner
 		skin shows its outer one from outside and its inner one from within, not both over each other.
@@ -613,7 +613,7 @@ static boolean render_particle_model(
 						real share = render_particle_edge_share(definition,
 							fabsf(turned_normal.i * out->point.x + turned_normal.j * out->point.y + turned_normal.k * out->point.z) / length);
 
-						out->color = (pixel & 0x00ffffff) | ((unsigned long)(byte)PIN(alpha * share, 0.0f, 255.0f) << 24);
+						out->color = (pixel & 0x00ffffff) | ((uint32_t)(byte)PIN(alpha * share, 0.0f, 255.0f) << 24);
 					}
 				}
 				out++;
@@ -848,7 +848,7 @@ void render_particles(
 						short built_particle_count = 0;
 #ifdef HALO_HALO2
 						/* port: a Halo 3 flash's light past white, its sprite drawn over itself (h2_particle_styles.h) */
-						extern long h2_particle_style_layers(void const *definition);
+						extern int32_t h2_particle_style_layers(void const *definition);
 						extern void h2_particle_style_stretch(void const *definition, float age, float lifespan, float stretch[3]);
 						extern float build_sprite_stretch[3];
 						short h2_layers = (short)h2_particle_style_layers(definition);
@@ -945,7 +945,7 @@ void render_particles(
 											thinning))
 									{
 										HALO2({ extern boolean h3_level_direct_loaded(void); extern void h3_particle_motion_set(void const *, float const *, float, float, float); /* port: a Halo 3 particle's motion blur, drawn out by its flight in a frame (h2_particle_styles.c) */ if (h3_level_direct_loaded()) h3_particle_motion_set(definition, &particle->translational_velocity.i, radius, scale, (radius + radius) * definition->runtime_oo_width); })
-										HALO2(boolean h2_particle_draw_mesh(struct build_sprite_data *, struct particle_definition const *, long, short, short, real_point3d const *, real_vector3d const *, real, real, real_argb_color const *, real); /* port: a Halo 2 particle's model in place of its sprite (h2_particle_draw.c) */ h2_particle_style_stretch(definition, particle->age, particle->lifespan, build_sprite_stretch); { extern void const *h2_particle_style_mesh(void const *definition); extern float h2_particle_style_nearer(void const *definition, float radius, float distance); if (!h2_particle_style_mesh(definition)) { real_point3d const *eye = &render.camera.position; real nearer; fade *= render_particle_edge_fade(definition, &position, &direction); nearer = rendered_particle->attached_to_first_person_weapon ? 0.0f : h2_particle_style_nearer(definition, radius, sqrtf((position.x - eye->x) * (position.x - eye->x) + (position.y - eye->y) * (position.y - eye->y) + (position.z - eye->z) * (position.z - eye->z))); if (nearer > 0.0f) { position.x += (eye->x - position.x) * nearer, position.y += (eye->y - position.y) * nearer, position.z += (eye->z - position.z) * nearer; scale *= 1.0f - nearer; } } } for (h2_layer = 0; h2_layer < h2_layers; h2_layer++) if (!h2_particle_draw_mesh(&sprite_data, definition, rendered_particle[particle_run_index].particle_index, particle->sequence_index, particle->frame_index, &position, &direction, particle->rotation, scale, h2_color, fade) &&
+										HALO2(boolean h2_particle_draw_mesh(struct build_sprite_data *, struct particle_definition const *, int32_t, short, short, real_point3d const *, real_vector3d const *, real, real, real_argb_color const *, real); /* port: a Halo 2 particle's model in place of its sprite (h2_particle_draw.c) */ h2_particle_style_stretch(definition, particle->age, particle->lifespan, build_sprite_stretch); { extern void const *h2_particle_style_mesh(void const *definition); extern float h2_particle_style_nearer(void const *definition, float radius, float distance); if (!h2_particle_style_mesh(definition)) { real_point3d const *eye = &render.camera.position; real nearer; fade *= render_particle_edge_fade(definition, &position, &direction); nearer = rendered_particle->attached_to_first_person_weapon ? 0.0f : h2_particle_style_nearer(definition, radius, sqrtf((position.x - eye->x) * (position.x - eye->x) + (position.y - eye->y) * (position.y - eye->y) + (position.z - eye->z) * (position.z - eye->z))); if (nearer > 0.0f) { position.x += (eye->x - position.x) * nearer, position.y += (eye->y - position.y) * nearer, position.z += (eye->z - position.z) * nearer; scale *= 1.0f - nearer; } } } for (h2_layer = 0; h2_layer < h2_layers; h2_layer++) if (!h2_particle_draw_mesh(&sprite_data, definition, rendered_particle[particle_run_index].particle_index, particle->sequence_index, particle->frame_index, &position, &direction, particle->rotation, scale, h2_color, fade) &&
 											!render_particle_model(definition, particle, &position, definition->runtime_oo_width > 0.0f ? 0.5f * scale / definition->runtime_oo_width : radius, h2_color, fade, rendered_particle->attached_to_first_person_weapon)))
 										build_sprite(
 											&sprite_data,

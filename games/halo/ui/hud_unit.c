@@ -108,7 +108,7 @@ player's HUD reads them: an OpenSauce map's project_yellow_globals may hide
 the health, shield or motion sensor while that player zooms, as OpenSauce
 hides them (opensauce_map.c). Only what is drawn and heard changes: the
 scripts' own flags stay as they set them, and any other map's are these */
-static long hud_unit_script_flags(
+static int32_t hud_unit_script_flags(
 	short local_player_index);
 
 enum hud_damage_indicator_direction
@@ -408,11 +408,11 @@ void hud_unit_port_set_script_flags(
 	unit_hud_globals->script_flags = flags;
 }
 
-static long hud_unit_script_flags(
+static int32_t hud_unit_script_flags(
 	short local_player_index)
 {
-	long flags = unit_hud_globals->script_flags;
-	long hidden = opensauce_map_hud_hidden_when_zoomed(local_player_index);
+	int32_t flags = unit_hud_globals->script_flags;
+	int32_t hidden = opensauce_map_hud_hidden_when_zoomed(local_player_index);
 
 	if (hidden)
 	{

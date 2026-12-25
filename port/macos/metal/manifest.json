@@ -275,6 +275,7 @@
       "renderer/metal_world_schedule.c": "Native world pass scheduling with synchronous scene adapters.",
       "platform/metal_frame_limit.c": "Paces frames after native Metal present, without an SDL GL swap.",
       "platform/metal_compat.c": "Native mono platform hooks and optional presentation diagnostics.",
+      "platform/metal_upstream_compat.c": "Compatibility definitions for upstream 0.9.3 interfaces not yet ported to the native Metal build.",
       "platform/mono.c": "Stereo queries answered for one ordinary view."
     },
     "objc": {

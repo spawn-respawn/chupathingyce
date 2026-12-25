@@ -19,9 +19,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 /* join_history and join_history_days (the settings file's; the environment's
 HALO_DEDICATED_JOIN_HISTORY, _DAYS win over it) */
-void server_identity_set_join_history(boolean on, long days);
+void server_identity_set_join_history(boolean on, int32_t days);
 boolean server_identity_join_history(void);
-long server_identity_join_history_days(void);
+int32_t server_identity_join_history_days(void);
 
 /* (server_commands.c, each frame) the players looked at: a join, or a new
 name, recorded */

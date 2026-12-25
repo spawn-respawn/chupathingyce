@@ -27,21 +27,21 @@ when it is in a cache file already */
 void map_load_timing_begin(const char *map_name, int in_cache_file);
 
 /* a copy into cache file slot begins (cache_files_precache_map_begin) */
-void map_load_timing_copy_begin(const char *map_name, short slot, long size);
+void map_load_timing_copy_begin(const char *map_name, short slot, int32_t size);
 
 /* a copy ended (the copy's thread): the map file's bytes read and the
 cache file's written, and the milliseconds of each part; failed when the
 copy did not finish */
-void map_load_timing_copy_end(long read_bytes, long written_bytes, unsigned long total_ms,
-	unsigned long read_ms, unsigned long unpack_ms, unsigned long write_ms,
-	unsigned long waited_ms, int failed);
+void map_load_timing_copy_end(int32_t read_bytes, int32_t written_bytes, uint32_t total_ms,
+	uint32_t read_ms, uint32_t unpack_ms, uint32_t write_ms,
+	uint32_t waited_ms, int failed);
 
 /* a step of the load is over: "loading screen", "scenario", "started" */
 void map_load_timing_step(const char *step);
 
 /* one read from the cache file, done (the cache file thread): its bytes,
 its performance-counter ticks, and whether the game waited for it */
-void map_load_timing_read(unsigned long bytes, long long ticks, int blocking);
+void map_load_timing_read(uint32_t bytes, long long ticks, int blocking);
 
 /* a frame is presented (main_present_frame) */
 void map_load_timing_frame(void);

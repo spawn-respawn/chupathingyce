@@ -134,7 +134,7 @@ struct console_link_port
 	void (*unlock)(void);
 	/* random bytes for keys (the port's own source of them) */
 	void (*random)(void *buffer, int size);
-	unsigned long (*milliseconds)(void);
+	uint32_t (*milliseconds)(void);
 	/* one line in the log (never a key, code, token or address is given) */
 	void (*write_log)(const char *text);
 };
@@ -161,7 +161,7 @@ struct console_link_view
 	char tag[CONSOLE_LINK_TAG_SIZE];
 	/* CONSOLE_LINK_CODE_SHOWN: "XXXX-XXXX", and how long it has left */
 	char code[CONSOLE_LINK_CODE_LENGTH + 2];
-	unsigned long code_left;
+	uint32_t code_left;
 	/* CONSOLE_LINK_CONFIRM: who entered it, and the profile the console
 	counts for now (empty if none) */
 	char asker[CONSOLE_LINK_HANDLE_SIZE];

@@ -309,8 +309,8 @@ static void lightning_offset_marker_position(
 /* ---------- public code */
 
 static void lightning_submit_shape(
-	long object_index,
-	long widget_index,
+	int32_t object_index,
+	int32_t widget_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 
@@ -331,9 +331,9 @@ enum
 
 static struct
 {
-	long lightning_index;
-	long tick;
-	unsigned long seed;
+	int32_t lightning_index;
+	int32_t tick;
+	uint32_t seed;
 } lightning_shapes[LIGHTNING_SHAPE_SLOTS][LIGHTNING_SHAPE_WINDOWS];
 
 void lightning_submit(
@@ -342,10 +342,10 @@ void lightning_submit(
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {
-	unsigned long *seed = get_global_local_random_seed_address();
+	uint32_t *seed = get_global_local_random_seed_address();
 	short slot = widget_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(widget_index) : NONE;
 	short window = render.window_index;
-	long tick = game_time_get();
+	int32_t tick = game_time_get();
 
 	if (slot < 0 || slot >= LIGHTNING_SHAPE_SLOTS || window < 0 || window >= LIGHTNING_SHAPE_WINDOWS)
 	{
@@ -354,7 +354,7 @@ void lightning_submit(
 	else if (lightning_shapes[slot][window].lightning_index == widget_index &&
 		lightning_shapes[slot][window].tick == tick)
 	{
-		unsigned long before = *seed;
+		uint32_t before = *seed;
 
 		*seed = lightning_shapes[slot][window].seed;
 		lightning_submit_shape(object_index, widget_index, lighting, animation);
@@ -372,8 +372,8 @@ void lightning_submit(
 }
 
 static void lightning_submit_shape(
-	long object_index,
-	long widget_index,
+	int32_t object_index,
+	int32_t widget_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {

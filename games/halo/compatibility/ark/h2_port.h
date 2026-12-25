@@ -34,7 +34,7 @@
 	halo_env_value_; }))
 
 /* changes with every map loaded (halo2_mode.c) */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* (Ark's halo_port_capacity.h, the desktop tier) the surfaces of one
 structure BSP Ark's renderer has room for; this engine's MAXIMUM_SURFACES_PER_STRUCTURE */

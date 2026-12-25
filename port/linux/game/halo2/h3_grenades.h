@@ -41,19 +41,19 @@ grenade"), projectile its Halo 3 projectile's tag; object_shift the map's
 void h3_grenades_gather(
 	struct h3_cache *cache,
 	char const *name,
-	long projectile,
-	unsigned long object_shift);
+	int32_t projectile,
+	uint32_t object_shift);
 
 /* (the level's make: h3_effects.inc) the Halo 3 effects this file plays,
 made named ("h3\\<the tag's name>"): the cache's tag of the k-th, NONE past
 the last */
-long h3_grenades_effect(
-	long k);
+int32_t h3_grenades_effect(
+	int32_t k);
 
 /* (a test: h3_equipment.c's "@equip throw <spike|firebomb> [speed]") the
 made grenade thrown from a unit along its facing */
 boolean h3_grenades_test_throw(
-	long unit_index,
+	int32_t unit_index,
 	char const *which,
 	float speed);
 
@@ -63,7 +63,7 @@ void h3_grenades_update(void);
 /* a Halo 3 damage effect read, and its blast at a point, nobody's own, the
 rest of it (its multipliers, its look) a loaded damage effect's
 (h3_auto_turret.c's mines) */
-void h3_grenades_damage_read(struct h3_cache *cache, long tag, struct h3g_damage *damage);
-void h3_grenades_blast(struct h3g_damage const *damage, long base_damage_tag, union real_point3d const *at);
+void h3_grenades_damage_read(struct h3_cache *cache, int32_t tag, struct h3g_damage *damage);
+void h3_grenades_blast(struct h3g_damage const *damage, int32_t base_damage_tag, union real_point3d const *at);
 
 #endif

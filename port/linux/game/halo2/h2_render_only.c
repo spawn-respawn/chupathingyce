@@ -54,28 +54,28 @@ void platform_log(const char *format, ...);
 
 struct render_only_entry
 {
-	long definition_index;
+	int32_t definition_index;
 	unsigned long long mask;
 };
 
 static struct render_only_entry render_only_table[RENDER_ONLY_TABLE];
 /* (global - h2_render_only.h, objects.c asks it before the call) */
-long h2_render_only_definitions;
+int32_t h2_render_only_definitions;
 #define render_only_definitions h2_render_only_definitions
 /* (the render's frames, and the frame each object was last found to be drawn in, +1) */
-static volatile unsigned long render_only_frame;
-static volatile unsigned long render_only_drawn_frame[MAXIMUM_OBJECTS_PER_MAP];
+static volatile uint32_t render_only_frame;
+static volatile uint32_t render_only_drawn_frame[MAXIMUM_OBJECTS_PER_MAP];
 
 /* (model_animations.c) the nodes skipped now: the tick's, inside an object's node compute */
 unsigned long long h2_render_only_skip_mask;
-unsigned long h2_render_only_census[3]; /* computes with a mask, of them skipped, keyframes skipped */
+uint32_t h2_render_only_census[3]; /* computes with a mask, of them skipped, keyframes skipped */
 
 /* (read again at @set; off unless set: a visual approximation) */
 static int render_only_mode(void)
 {
-	extern volatile unsigned long halo_settings_generation;
+	extern volatile uint32_t halo_settings_generation;
 	static int mode = -1;
-	static unsigned long seen;
+	static uint32_t seen;
 
 	if (mode < 0 || seen != halo_settings_generation)
 	{
@@ -87,10 +87,10 @@ static int render_only_mode(void)
 	return mode;
 }
 
-static struct render_only_entry *render_only_slot(long definition_index)
+static struct render_only_entry *render_only_slot(int32_t definition_index)
 {
-	unsigned long k = (unsigned long)DATUM_INDEX_TO_ABSOLUTE_INDEX(definition_index) % RENDER_ONLY_TABLE;
-	unsigned long n;
+	uint32_t k = (uint32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(definition_index) % RENDER_ONLY_TABLE;
+	uint32_t n;
 
 	for (n = 0; n < RENDER_ONLY_TABLE; n++, k = (k + 1) % RENDER_ONLY_TABLE)
 	{
@@ -102,7 +102,7 @@ static struct render_only_entry *render_only_slot(long definition_index)
 	return NULL;
 }
 
-unsigned long long h2_render_only_definition_mask(long definition_index)
+unsigned long long h2_render_only_definition_mask(int32_t definition_index)
 {
 	struct render_only_entry *entry;
 
@@ -113,9 +113,9 @@ unsigned long long h2_render_only_definition_mask(long definition_index)
 }
 
 /* (h2_render_nodes.c) the definitions with masks, one by one: FALSE past the last */
-boolean h2_render_only_definition_at(short which, long *definition_index, unsigned long long *mask)
+boolean h2_render_only_definition_at(short which, int32_t *definition_index, unsigned long long *mask)
 {
-	long i;
+	int32_t i;
 	short seen = 0;
 
 	for (i = 0; i < RENDER_ONLY_TABLE; i++)
@@ -134,7 +134,7 @@ boolean h2_render_only_definition_at(short which, long *definition_index, unsign
 
 void h2_render_only_dispose(void)
 {
-	long i;
+	int32_t i;
 
 	h2_render_nodes_dispose();
 	for (i = 0; i < RENDER_ONLY_TABLE; i++)
@@ -146,15 +146,15 @@ void h2_render_only_dispose(void)
 }
 
 /* one definition's mask: its Halo 2 tag's model's render-only nodes, by name in this engine's model */
-static long render_only_why[6]; /* no model, no Halo 2 tag, no hlmt, no bits, no render model, none matched */
+static int32_t render_only_why[6]; /* no model, no Halo 2 tag, no hlmt, no bits, no render model, none matched */
 
-static unsigned long long definition_mask(struct h2_cache *cache, long tag_index, long h2_tag, long *h2_nodes, long *h2_set)
+static unsigned long long definition_mask(struct h2_cache *cache, int32_t tag_index, int32_t h2_tag, int32_t *h2_nodes, int32_t *h2_set)
 {
 	struct object_definition const *definition = object_definition_get(tag_index);
 	struct model const *model;
 	struct h2_cache_tag t, hlmt, mode;
-	long hlmt_tag, mode_tag, count, i, n;
-	unsigned long nodes;
+	int32_t hlmt_tag, mode_tag, count, i, n;
+	uint32_t nodes;
 	unsigned char const *bits;
 	unsigned char set[32];
 	unsigned long long mask = 0;
@@ -195,7 +195,7 @@ static unsigned long long definition_mask(struct h2_cache *cache, long tag_index
 		if (!(set[i >> 3] >> (i & 7) & 1))
 			continue;
 		(*h2_set)++;
-		if (!h2_cache_string(cache, h2_cache_read32(cache, nodes + 0x60 * (unsigned long)i), name, sizeof(name)))
+		if (!h2_cache_string(cache, h2_cache_read32(cache, nodes + 0x60 * (uint32_t)i), name, sizeof(name)))
 			continue;
 		/* (never the root) */
 		for (n = 1; n < model_node_count; n++)
@@ -216,7 +216,7 @@ static unsigned long long definition_mask(struct h2_cache *cache, long tag_index
 
 void h2_render_only_map_loaded(struct h2_cache *cache)
 {
-	long definitions = 0, nodes_masked = 0, bipeds_seen = 0;
+	int32_t definitions = 0, nodes_masked = 0, bipeds_seen = 0;
 	short b;
 
 	h2_render_only_dispose();
@@ -231,7 +231,7 @@ void h2_render_only_map_loaded(struct h2_cache *cache)
 	for (b = 0; h2_bipeds_source_name(b); b++)
 	{
 		char path[256];
-		long tag_index, h2_nodes, h2_set;
+		int32_t tag_index, h2_nodes, h2_set;
 		unsigned long long mask;
 		struct render_only_entry *entry;
 		char const *name = h2_bipeds_source_name(b);
@@ -249,13 +249,13 @@ void h2_render_only_map_loaded(struct h2_cache *cache)
 		definitions++;
 		nodes_masked += __builtin_popcountll(mask);
 		if (getenv("HALO_H2_RENDER_ONLY_LOG"))
-			platform_log("h2 render-only: %s: %d of its %d nodes (Halo 2's model: %ld set of %ld)", path,
+			platform_log("h2 render-only: %s: %d of its %d nodes (Halo 2's model: %d set of %d)", path,
 				__builtin_popcountll(mask), (int)MIN(model_definition_get(object_definition_get(tag_index)->object.model.index)->nodes.count, 64),
 				h2_set, h2_nodes);
 	}
 	render_only_definitions = definitions;
-	platform_log("h2 render-only: %ld of the level's %ld bipeds have render-only nodes (%ld nodes in all; the others: %ld no model, "
-		"%ld no Halo 2 tag, %ld no hlmt, %ld none set, %ld no render model, %ld none matched); HALO_H2_RENDER_ONLY %d",
+	platform_log("h2 render-only: %d of the level's %d bipeds have render-only nodes (%d nodes in all; the others: %d no model, "
+		"%d no Halo 2 tag, %d no hlmt, %d none set, %d no render model, %d none matched); HALO_H2_RENDER_ONLY %d",
 		definitions, bipeds_seen, nodes_masked, render_only_why[0], render_only_why[1], render_only_why[2], render_only_why[3],
 		render_only_why[4], render_only_why[5], render_only_mode());
 	/* their matrices left to the render */
@@ -268,24 +268,24 @@ void h2_render_only_frame_begin(void)
 	render_only_frame++;
 }
 
-void h2_render_only_drawn(long object_index)
+void h2_render_only_drawn(int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 
 	if (render_only_definitions && absolute_index >= 0 && absolute_index < MAXIMUM_OBJECTS_PER_MAP)
 		render_only_drawn_frame[absolute_index] = render_only_frame + 1;
 }
 
-static boolean drawn_recently(long object_index)
+static boolean drawn_recently(int32_t object_index)
 {
 	short depth;
 
 	/* (or what it is attached to: a held weapon, a rider) */
 	for (depth = 0; depth < 8 && object_index != NONE; depth++)
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 		struct object_datum *object;
-		unsigned long drawn;
+		uint32_t drawn;
 
 		if (absolute_index < 0 || absolute_index >= MAXIMUM_OBJECTS_PER_MAP)
 			return TRUE;
@@ -301,7 +301,7 @@ static boolean drawn_recently(long object_index)
 }
 
 /* (objects.c, object_compute_node_matrices) the nodes to skip for this compute (0: none) */
-unsigned long long h2_render_only_begin(long object_index, long definition_index)
+unsigned long long h2_render_only_begin(int32_t object_index, int32_t definition_index)
 {
 	unsigned long long mask;
 	int mode;
@@ -314,7 +314,7 @@ unsigned long long h2_render_only_begin(long object_index, long definition_index
 		return 0;
 	h2_render_only_census[0]++;
 	if (getenv("HALO_H2_RENDER_ONLY_LOG") && h2_render_only_census[0] % 9000 == 0)
-		platform_log("h2 render-only census: %lu computes of objects with render-only nodes, %lu of them skipped, %lu keyframes not decoded",
+		platform_log("h2 render-only census: %u computes of objects with render-only nodes, %u of them skipped, %u keyframes not decoded",
 			h2_render_only_census[0], h2_render_only_census[1], h2_render_only_census[2]);
 	if (mode != 2 && (drawn_recently(object_index) || cinematic_in_progress()))
 		return 0;
@@ -332,18 +332,18 @@ void h2_render_only_end(void)
 nodes' orientations (both) and matrices hashed as zeros: saved and zeroed
 (restore 0), put back (1) */
 static unsigned char *hash_saved;
-static unsigned long hash_saved_size, hash_saved_used;
+static uint32_t hash_saved_size, hash_saved_used;
 
-static void hash_node_block(long object_index, struct object_header_block_reference *reference, unsigned long element_size,
+static void hash_node_block(int32_t object_index, struct object_header_block_reference *reference, uint32_t element_size,
 	unsigned long long mask, int restore)
 {
 	unsigned char *block;
-	long count, n;
+	int32_t count, n;
 
 	if (!reference->size)
 		return;
 	block = (unsigned char *)object_header_block_get(object_index, reference);
-	count = reference->size / (long)element_size;
+	count = reference->size / (int32_t)element_size;
 	for (n = 1; n < count && n < 64; n++)
 	{
 		if (!(mask >> n & 1))
@@ -357,7 +357,7 @@ static void hash_node_block(long object_index, struct object_header_block_refere
 		{
 			if (hash_saved_used + element_size > hash_saved_size)
 			{
-				unsigned long size = hash_saved_size ? hash_saved_size * 2 : 1 << 20;
+				uint32_t size = hash_saved_size ? hash_saved_size * 2 : 1 << 20;
 				unsigned char *grown = (unsigned char *)realloc(hash_saved, size);
 
 				if (!grown)

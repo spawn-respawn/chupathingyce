@@ -29,7 +29,7 @@ static int failures[THREADS];
 
 static void *reader(void *context)
 {
-	int number = (int)(long)context, round;
+	int number = (int)(int32_t)context, round;
 	char details[1024], list[512], title[64], description[64];
 	struct workshop_browser_item item;
 
@@ -67,7 +67,7 @@ int main(void)
 
 	for (index = 0; index < THREADS; index++)
 	{
-		if (pthread_create(&threads[index], NULL, reader, (void *)(long)index) != 0)
+		if (pthread_create(&threads[index], NULL, reader, (void *)(int32_t)index) != 0)
 		{
 			printf("FAIL: no thread %d\n", index);
 			return 1;

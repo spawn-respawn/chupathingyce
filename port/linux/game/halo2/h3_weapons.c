@@ -198,12 +198,12 @@ damage 0x200, velocity 0x24C. The blocks' own layouts are Halo 3's.
 Whether a map is ODST's is asked of the map read (its tag groups), not of
 the level: a weapon may come from another map. HALO_ODST_WEAPONS=0: read
 as Halo 3's (no weapon of an ODST map is made, as before). */
-H2_ALIGN static unsigned long h3w_object_shift(struct h3_cache *cache)
+H2_ALIGN static uint32_t h3w_object_shift(struct h3_cache *cache)
 {
 #if !defined(HALO_VITA) && !defined(HALO_GXM_NULL)
 	static struct h3_cache *known;
 	static char known_name[64];
-	static unsigned long shift;
+	static uint32_t shift;
 
 	/* (asked once a map: its address and its name, as a later map may lie where an earlier one did) */
 	if (cache != known || (cache && strcmp(known_name, h3_cache_name(cache))))
@@ -309,7 +309,7 @@ static struct
 	HALO_H3_HUNTER_CANNON=0: not (the Hunters unarmed, as before) */
 	{ "h3_hunter_particle_cannon", "objects\\characters\\hunter\\hunter_particle_cannon\\hunter_particle_cannon" },
 };
-#define H3W_KIND_COUNT ((long)(sizeof(h3w_kinds) / sizeof(h3w_kinds[0])))
+#define H3W_KIND_COUNT ((int32_t)(sizeof(h3w_kinds) / sizeof(h3w_kinds[0])))
 
 /* a Halo 3 damage effect (jpt!) read: its radii (falloff, cutoff, core),
 its damage (minimum, lower and upper bound), its instantaneous
@@ -318,11 +318,11 @@ its category's name; valid FALSE: none */
 struct h3w_jpt
 {
 	boolean valid;
-	long tag;
+	int32_t tag;
 	float radius[3];
 	float damage[3];
 	float acceleration;
-	unsigned long flags;
+	uint32_t flags;
 	short side_effect;
 	char category[32];
 	char name[64];
@@ -337,11 +337,11 @@ struct h3w_jpt
 /* what a Halo 3 weapon keeps beside h2w_weapon's fields */
 struct h3w_weapon
 {
-	long h3_kind;
+	int32_t h3_kind;
 	char label[32];             /* its animation label (the weap's weapon name sid; a melee weapon's its class's) */
 	char class_name[32];        /* its weapon class sid (rifle, pistol, missile, support, sword, hammer, turret) */
 	char h3_name[64];
-	unsigned long flags;        /* the weap's flags (H3W_WEAP_FLAGS) */
+	uint32_t flags;        /* the weap's flags (H3W_WEAP_FLAGS) */
 	float camo_ding, camo_regrowth; /* (H3W_WEAP_CAMO_DING) */
 	/* its melee's [0] and its lunge's [1] damage on the Spartan: the damage
 	table's multipliers for the shield and the body (h3w_spartan_multipliers);
@@ -377,8 +377,8 @@ struct h3w_weapon
 first-person and the world model made once) */
 static struct
 {
-	long count;
-	struct { char name[H3_SPARTAN_NAME_SIZE]; long bitmap; } made[H3W_MAXIMUM_BITMAPS];
+	int32_t count;
+	struct { char name[H3_SPARTAN_NAME_SIZE]; int32_t bitmap; } made[H3W_MAXIMUM_BITMAPS];
 } h3w_bitmaps;
 
 /* (h3_sandbox.c: a Halo 3 level made from its own map) the level being
@@ -391,7 +391,7 @@ static struct
 	char directory[256];
 	char name[64];
 	char const *const *paths;
-	long path_count;
+	int32_t path_count;
 	struct h3_cache *cache;     /* the level's own map, open (borrowed: not closed here); NULL opens it */
 } h3w_level;
 
@@ -408,7 +408,7 @@ H2_ALIGN static boolean h3_weapons_on(void)
 vehi's full path) */
 H2_ALIGN static boolean h3w_level_names(char const *path)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; path && i < h3w_level.path_count; i++)
 	{
@@ -429,7 +429,7 @@ H2_ALIGN static boolean h3w_level_wants(char const *h3_path, char const *collect
 }
 
 /* (h3_sandbox.c) the Halo 3 level being made named, and let go */
-H2_ALIGN static void h3_weapons_level_begin(char const *directory, char const *name, char const *const *paths, long path_count,
+H2_ALIGN static void h3_weapons_level_begin(char const *directory, char const *name, char const *const *paths, int32_t path_count,
 	struct h3_cache *cache)
 {
 	memset(&h3w_level, 0, sizeof(h3w_level));
@@ -453,7 +453,7 @@ H2_ALIGN static boolean h3_weapons_level_on(void)
 }
 
 /* this engine's marker and node names are spaced, Halo 3's underscored */
-H2_ALIGN static void h3w_name(struct h3_cache *cache, unsigned long sid, char *out, long size)
+H2_ALIGN static void h3w_name(struct h3_cache *cache, uint32_t sid, char *out, int32_t size)
 {
 	char const *text = h3_cache_string(cache, sid);
 	char *p;
@@ -468,12 +468,12 @@ H2_ALIGN static void h3w_name(struct h3_cache *cache, unsigned long sid, char *o
 
 /* the Halo 3 map read: HALO_H3_WEAPONS_MAP's, else HALO_H3_ANIMATION_MAP's,
 else the first of H3_SPARTAN_MAPS that holds the first weapon */
-H2_ALIGN static struct h3_cache *h3w_cache_open(char *why, long why_size)
+H2_ALIGN static struct h3_cache *h3w_cache_open(char *why, int32_t why_size)
 {
 	static char const *const maps[] = H3_SPARTAN_MAPS;
 	char directory[256];
 	char const *named = getenv("HALO_H3_WEAPONS_MAP");
-	unsigned long i;
+	uint32_t i;
 
 	if (!named)
 		named = getenv("HALO_H3_ANIMATION_MAP");
@@ -504,12 +504,12 @@ H2_ALIGN static struct h3_cache *h3w_cache_open(char *why, long why_size)
 shaders: this engine's model shader with its maps (made the build's bitmaps,
 one a name), its detail and bump scales, its highlight; NONE if there is no
 room */
-H2_ALIGN static long h3w_bitmap(struct build *build, struct h3_spartan *sp, short index)
+H2_ALIGN static int32_t h3w_bitmap(struct build *build, struct h3_spartan *sp, short index)
 {
 	struct h3_spartan_bitmap *b;
 	unsigned char *pixels;
 	char path[256];
-	long i, made;
+	int32_t i, made;
 
 	if (index < 0 || index >= sp->bitmap_count)
 		return NONE;
@@ -551,7 +551,7 @@ H2_ALIGN static short h3w_shader(struct build *build, struct h3_spartan *sp, sho
 {
 	struct h3_spartan_material const *m = &sp->materials[material];
 	struct shader *sh;
-	long base, k;
+	int32_t base, k;
 	char path[256];
 
 	snprintf(path, sizeof(path), "h3\\shaders\\%s", m->name);
@@ -640,7 +640,7 @@ draws the one the rounds pick; the first's index of place (0 tens, 1 ones),
 NONE if they cannot be made */
 H2_ALIGN static short h3w_digit_shader(struct build *build, struct h3_spartan *sp, int place)
 {
-	long d;
+	int32_t d;
 	int p;
 
 	if (build->h2w_digit_tried)
@@ -650,7 +650,7 @@ H2_ALIGN static short h3w_digit_shader(struct build *build, struct h3_spartan *s
 		if (sp->digit_bitmaps[d] == NONE)
 		{
 			if (getenv("HALO_H3_DISPLAY_LOG"))
-				platform_log("h3 weapons: the counter's digit %ld has no bitmap", d);
+				platform_log("h3 weapons: the counter's digit %d has no bitmap", d);
 			return NONE;
 		}
 	}
@@ -662,7 +662,7 @@ H2_ALIGN static short h3w_digit_shader(struct build *build, struct h3_spartan *s
 	{
 		for (d = 0; d < 10; d++)
 		{
-			long b = h3w_bitmap(build, sp, sp->digit_bitmaps[d]);
+			int32_t b = h3w_bitmap(build, sp, sp->digit_bitmaps[d]);
 			struct shader *sh = &build->shaders[build->shader_count];
 
 			if (b == NONE)
@@ -677,7 +677,7 @@ H2_ALIGN static short h3w_digit_shader(struct build *build, struct h3_spartan *s
 			sh->group = 'schi';
 			sh->blend = 3;
 			sh->rendered = TRUE;
-			snprintf(sh->path, sizeof(sh->path), "h2\\shaders\\digits %s %ld", p ? "ones" : "tens", d);
+			snprintf(sh->path, sizeof(sh->path), "h2\\shaders\\digits %s %d", p ? "ones" : "tens", d);
 			if (build->h2w_digit_first == NONE)
 				build->h2w_digit_first = (short)build->shader_count;
 			build->shader_count++;
@@ -691,7 +691,7 @@ the model's compass bitmaps, "h2\shaders\compass 0..7" - h2_weapon_counter.c dra
 picks; the first's index, NONE if they cannot be made (the compass drawn as its first image then, as before) */
 H2_ALIGN static short h3w_compass_shader(struct build *build, struct h3_spartan *sp)
 {
-	long d;
+	int32_t d;
 
 	if (build->h3w_compass_tried)
 		return build->h3w_compass_first;
@@ -706,7 +706,7 @@ H2_ALIGN static short h3w_compass_shader(struct build *build, struct h3_spartan 
 		return NONE;
 	for (d = 0; d < 8; d++)
 	{
-		long b = h3w_bitmap(build, sp, sp->compass_bitmaps[d]);
+		int32_t b = h3w_bitmap(build, sp, sp->compass_bitmaps[d]);
 		struct shader *sh = &build->shaders[build->shader_count];
 
 		if (b == NONE)
@@ -721,7 +721,7 @@ H2_ALIGN static short h3w_compass_shader(struct build *build, struct h3_spartan 
 		sh->group = 'schi';
 		sh->blend = 3;
 		sh->rendered = TRUE;
-		snprintf(sh->path, sizeof(sh->path), "h2\\shaders\\compass %ld", d);
+		snprintf(sh->path, sizeof(sh->path), "h2\\shaders\\compass %d", d);
 		if (build->h3w_compass_first == NONE)
 			build->h3w_compass_first = (short)build->shader_count;
 		build->shader_count++;
@@ -744,13 +744,13 @@ enum { H3W_MODELS_KEPT = 2 };   /* (the Spartan's arms and the Elite's) */
 static struct
 {
 	struct h3_cache *cache;
-	long mode_tag;
+	int32_t mode_tag;
 	struct h3_spartan *sp;
 } h3w_model_kept[H3W_MODELS_KEPT];
 
 H2_ALIGN static void h3w_model_kept_free(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < H3W_MODELS_KEPT; k++)
 	{
@@ -761,9 +761,9 @@ H2_ALIGN static void h3w_model_kept_free(void)
 }
 
 /* the model kept, NULL if it is not */
-H2_ALIGN static struct h3_spartan *h3w_model_kept_find(struct h3_cache *cache, long mode_tag)
+H2_ALIGN static struct h3_spartan *h3w_model_kept_find(struct h3_cache *cache, int32_t mode_tag)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < H3W_MODELS_KEPT; k++)
 	{
@@ -775,11 +775,11 @@ H2_ALIGN static struct h3_spartan *h3w_model_kept_find(struct h3_cache *cache, l
 
 /* a model read done with: kept if it is a pair of arms (not kept already),
 else let go unless it is a kept one */
-H2_ALIGN static void h3w_model_done(struct h3_cache *cache, long mode_tag, struct h3_spartan *sp)
+H2_ALIGN static void h3w_model_done(struct h3_cache *cache, int32_t mode_tag, struct h3_spartan *sp)
 {
 	char const *name = h3_cache_tag_name(cache, mode_tag);
 	size_t length = name ? strlen(name) : 0;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < H3W_MODELS_KEPT; k++)
 	{
@@ -803,11 +803,11 @@ H2_ALIGN static void h3w_model_done(struct h3_cache *cache, long mode_tag, struc
 /* the most nodes a first-person arms model may keep so that the gun's own (render model tag gun) all fit after them: the
 Spartan's 37 and the needler's 15, a needle each, are more than this engine skins, and a node past its last has none - its
 needle flew off. The arms' fingertips move with their fingers instead */
-H2_ALIGN static long h3w_arms_node_limit(struct h3_cache *cache, long gun)
+H2_ALIGN static int32_t h3w_arms_node_limit(struct h3_cache *cache, int32_t gun)
 {
 	struct h3_cache_tag t;
-	long count = 0;
-	unsigned long nodes = 0;
+	int32_t count = 0;
+	uint32_t nodes = 0;
 
 	if (getenv("HALO_H3_ARMS_FOLD") && !atoi(getenv("HALO_H3_ARMS_FOLD")))
 		return 0;
@@ -821,22 +821,22 @@ H2_ALIGN static long h3w_arms_node_limit(struct h3_cache *cache, long gun)
 
 /* a Halo 3 render model's nodes and markers added to m (h3w_model_add_look; h3_players.inc: the Elite's own), node_map
 each of its nodes' in m; node_limit as below */
-H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *cache, long mode_tag, unsigned long address, unsigned long nodes,
-	long node_count, float const *offset, long node_limit, short *node_map)
+H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *cache, int32_t mode_tag, uint32_t address, uint32_t nodes,
+	int32_t node_count, float const *offset, int32_t node_limit, short *node_map)
 {
-	long i, group_count = 0;
-	unsigned long groups = 0;
+	int32_t i, group_count = 0;
+	uint32_t groups = 0;
 	boolean dropped[H3_SPARTAN_MAXIMUM_NODES];
 
 	/* (a model of more nodes than the limit: leaves let go until it fits -
 	the fingers and toes first, then the deepest) */
 	{
 		short parents[H3_SPARTAN_MAXIMUM_NODES];
-		long kept = m->node_count + node_count;
+		int32_t kept = m->node_count + node_count;
 
 		for (i = 0; i < node_count; i++)
 		{
-			unsigned char const *c = h3_cache_at(cache, nodes + H3W_MODE_NODE_SIZE * (unsigned long)i, H3W_MODE_NODE_SIZE);
+			unsigned char const *c = h3_cache_at(cache, nodes + H3W_MODE_NODE_SIZE * (uint32_t)i, H3W_MODE_NODE_SIZE);
 
 			parents[i] = c ? read16(c + 4) : NONE;
 			dropped[i] = FALSE;
@@ -855,13 +855,13 @@ H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *c
 		}
 		while (node_limit > 0 && kept > node_limit)
 		{
-			long best = NONE, best_score = -1;
+			int32_t best = NONE, best_score = -1;
 
 			for (i = 1; i < node_count; i++)
 			{
 				unsigned char const *c;
 				char name[32];
-				long k, depth = 0, score;
+				int32_t k, depth = 0, score;
 
 				if (dropped[i])
 					continue;
@@ -869,7 +869,7 @@ H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *c
 					;
 				if (k < node_count)
 					continue;
-				if (!(c = h3_cache_at(cache, nodes + H3W_MODE_NODE_SIZE * (unsigned long)i, H3W_MODE_NODE_SIZE)))
+				if (!(c = h3_cache_at(cache, nodes + H3W_MODE_NODE_SIZE * (uint32_t)i, H3W_MODE_NODE_SIZE)))
 					continue;
 				h3w_name(cache, read32(c), name, sizeof(name));
 				for (k = i; k > 0 && parents[k] >= 0 && parents[k] < k && depth < 64; k = parents[k])
@@ -888,7 +888,7 @@ H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *c
 	/* nodes */
 	for (i = 0; i < node_count; i++)
 	{
-		unsigned char const *c = h3_cache_at(cache, nodes + H3W_MODE_NODE_SIZE * (unsigned long)i, H3W_MODE_NODE_SIZE);
+		unsigned char const *c = h3_cache_at(cache, nodes + H3W_MODE_NODE_SIZE * (uint32_t)i, H3W_MODE_NODE_SIZE);
 		char name[32];
 		short n, parent;
 
@@ -933,7 +933,7 @@ H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *c
 		{
 			float const *q = (float const *)(c + 0x18), *tr = (float const *)(c + 0xC);
 
-			platform_log("h3 weapons: %s node %ld '%s' parent %d -> %d: t %.3f %.3f %.3f q %.3f %.3f %.3f %.3f scale %.3f",
+			platform_log("h3 weapons: %s node %d '%s' parent %d -> %d: t %.3f %.3f %.3f q %.3f %.3f %.3f %.3f scale %.3f",
 				h3_cache_tag_name(cache, mode_tag), i, name, (int)parent, (int)n, tr[0], tr[1], tr[2], q[0], q[1], q[2], q[3],
 				*(float const *)(c + 0x28));
 		}
@@ -943,16 +943,16 @@ H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *c
 	{
 		for (i = 0; i < group_count; i++)
 		{
-			long marker_count = 0, k;
-			unsigned long markers = 0;
+			int32_t marker_count = 0, k;
+			uint32_t markers = 0;
 			char name[32];
 
-			h3w_name(cache, h3_cache_read32(cache, groups + H3W_MODE_MARKER_GROUP_SIZE * (unsigned long)i), name, sizeof(name));
-			if (!h3_cache_block(cache, groups + H3W_MODE_MARKER_GROUP_SIZE * (unsigned long)i + 4, H3W_MODE_MARKER_SIZE, &marker_count, &markers))
+			h3w_name(cache, h3_cache_read32(cache, groups + H3W_MODE_MARKER_GROUP_SIZE * (uint32_t)i), name, sizeof(name));
+			if (!h3_cache_block(cache, groups + H3W_MODE_MARKER_GROUP_SIZE * (uint32_t)i + 4, H3W_MODE_MARKER_SIZE, &marker_count, &markers))
 				continue;
 			for (k = 0; k < marker_count && m->marker_count < H2W_MAXIMUM_MARKERS; k++)
 			{
-				unsigned char const *c = h3_cache_at(cache, markers + H3W_MODE_MARKER_SIZE * (unsigned long)k, H3W_MODE_MARKER_SIZE);
+				unsigned char const *c = h3_cache_at(cache, markers + H3W_MODE_MARKER_SIZE * (uint32_t)k, H3W_MODE_MARKER_SIZE);
 				struct h2w_marker *o = &m->markers[m->marker_count];
 				int node = c ? c[2] : -1;
 
@@ -966,7 +966,7 @@ H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *c
 				times, its gun's undamaged, damaged and destroyed -: one kept. Written on every permutation, all three were
 				found and a vehicle gun fired a round from each, three a shot. HALO_H3_MARKER_COPIES=1: all kept) */
 				{
-					long q;
+					int32_t q;
 					boolean copy = FALSE;
 
 					for (q = 0; q < m->marker_count && !copy && !(getenv("HALO_H3_MARKER_COPIES") && atoi(getenv("HALO_H3_MARKER_COPIES"))); q++)
@@ -996,23 +996,23 @@ H2_ALIGN static void h3w_model_nodes_add(struct h2w_model *m, struct h3_cache *c
 node_limit: the most nodes m may hold after it (0: no limit) - a model of
 more has its leaves let go, the fingers and toes first, their vertices
 their nearest kept ancestor's */
-H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model *m, struct h3_cache *cache, long mode_tag, char const *skip,
-	float const *offset, char const *look, long node_limit);
+H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model *m, struct h3_cache *cache, int32_t mode_tag, char const *skip,
+	float const *offset, char const *look, int32_t node_limit);
 
-H2_ALIGN static boolean h3w_model_add(struct build *build, struct h2w_model *m, struct h3_cache *cache, long mode_tag, char const *skip,
+H2_ALIGN static boolean h3w_model_add(struct build *build, struct h2w_model *m, struct h3_cache *cache, int32_t mode_tag, char const *skip,
 	float const *offset)
 {
 	return h3w_model_add_look(build, m, cache, mode_tag, skip, offset, NULL, 0);
 }
 
-H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model *m, struct h3_cache *cache, long mode_tag, char const *skip,
-	float const *offset, char const *look, long node_limit)
+H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model *m, struct h3_cache *cache, int32_t mode_tag, char const *skip,
+	float const *offset, char const *look, int32_t node_limit)
 {
 	struct h3_cache_tag t;
 	struct h3_spartan *sp;
 	char why[H3_SPARTAN_WHY_SIZE];
-	long node_count = 0, i, p, vertices = 0, indices = 0, parts_before = m->made.part_count;
-	unsigned long nodes = 0;
+	int32_t node_count = 0, i, p, vertices = 0, indices = 0, parts_before = m->made.part_count;
+	uint32_t nodes = 0;
 	short node_map[H3_SPARTAN_MAXIMUM_NODES];
 	short *shaders;
 	struct h2w_section s;
@@ -1036,19 +1036,19 @@ H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model
 	/* its parts as one section: every part's vertices and triangles, a
 	section part a model part, its material the build's shader */
 	memset(&s, 0, sizeof(s));
-	shaders = malloc(((unsigned long)sp->material_count + 1) * sizeof(short));
+	shaders = malloc(((uint32_t)sp->material_count + 1) * sizeof(short));
 	for (p = 0; p < sp->part_count; p++)
 	{
 		vertices += sp->parts[p].vertex_count;
 		indices += sp->parts[p].triangle_count * 3;
 	}
-	s.positions = malloc(((unsigned long)vertices + 1) * 3 * sizeof(float));
-	s.coordinates = malloc(((unsigned long)vertices + 1) * 2 * sizeof(float));
-	s.packed = malloc(((unsigned long)vertices + 1) * 3 * sizeof(unsigned long));
-	s.nodes = malloc(((unsigned long)vertices + 1) * 4);
-	s.weights = malloc(((unsigned long)vertices + 1) * 4);
-	s.indices = malloc(((unsigned long)indices + 1) * sizeof(unsigned short));
-	s.parts = calloc((unsigned long)sp->part_count + 1, sizeof(*s.parts));
+	s.positions = malloc(((uint32_t)vertices + 1) * 3 * sizeof(float));
+	s.coordinates = malloc(((uint32_t)vertices + 1) * 2 * sizeof(float));
+	s.packed = malloc(((uint32_t)vertices + 1) * 3 * sizeof(uint32_t));
+	s.nodes = malloc(((uint32_t)vertices + 1) * 4);
+	s.weights = malloc(((uint32_t)vertices + 1) * 4);
+	s.indices = malloc(((uint32_t)indices + 1) * sizeof(unsigned short));
+	s.parts = calloc((uint32_t)sp->part_count + 1, sizeof(*s.parts));
 	if (!shaders || !s.positions || !s.coordinates || !s.packed || !s.nodes || !s.weights || !s.indices || !s.parts || vertices > 0xFFFF)
 	{
 		free(shaders);
@@ -1075,7 +1075,7 @@ H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model
 	for (p = 0; p < sp->part_count; p++)
 	{
 		struct h3_spartan_part const *part = &sp->parts[p];
-		long v, k;
+		int32_t v, k;
 
 		s.parts[s.part_count].material = part->material;
 		s.parts[s.part_count].first = s.index_count;
@@ -1084,7 +1084,7 @@ H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model
 		for (v = 0; v < part->vertex_count; v++)
 		{
 			struct h3_spartan_vertex const *in = &part->vertices[v];
-			long o = s.vertex_count + v;
+			int32_t o = s.vertex_count + v;
 			int w0 = (int)(in->weight * 255.0f + 0.5f);
 
 			if (w0 < 0)
@@ -1120,8 +1120,8 @@ H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model
 	}
 	h2w_model_add_section(m, &s, shaders, sp->material_count, node_map, node_count);
 	if (getenv("HALO_H2_DEBUG"))
-		platform_log("h3 weapons: %s: %ld nodes, %ld markers, %ld parts, %ld triangles, %d materials, %d bitmaps -> %ld parts made",
-			h3_cache_tag_name(cache, mode_tag), node_count, m->marker_count, (long)sp->part_count, sp->triangles, (int)sp->material_count,
+		platform_log("h3 weapons: %s: %d nodes, %d markers, %d parts, %d triangles, %d materials, %d bitmaps -> %d parts made",
+			h3_cache_tag_name(cache, mode_tag), node_count, m->marker_count, (int32_t)sp->part_count, sp->triangles, (int)sp->material_count,
 			(int)sp->bitmap_count, m->made.part_count - parts_before);
 	free(shaders);
 	h2w_section_free(&s);
@@ -1133,11 +1133,11 @@ H2_ALIGN static boolean h3w_model_add_look(struct build *build, struct h2w_model
 
 /* an animation's data (the source's) decoded into samples (h2w_codec_read:
 Halo 3's codec blocks are Halo 2's) */
-H2_ALIGN static boolean h3w_animation_decode(struct h2_graph_source const *source, unsigned long entry, long node_count, short frames,
+H2_ALIGN static boolean h3w_animation_decode(struct h2_graph_source const *source, uint32_t entry, int32_t node_count, short frames,
 	struct h2w_samples *s)
 {
 	struct h2_animation_data d;
-	unsigned long size;
+	uint32_t size;
 	unsigned char const *flags;
 
 	memset(s, 0, sizeof(*s));
@@ -1151,12 +1151,12 @@ H2_ALIGN static boolean h3w_animation_decode(struct h2_graph_source const *sourc
 		return FALSE;
 	}
 	flags = d.bytes + d.static_size + d.animated_size;
-	if (d.static_size && d.static_flags && !h2w_codec_read(d.bytes, size, 0, flags, (long)d.static_flags / 3, FALSE, s))
+	if (d.static_size && d.static_flags && !h2w_codec_read(d.bytes, size, 0, flags, (int32_t)d.static_flags / 3, FALSE, s))
 	{
 		h2w_samples_free(s);
 		return FALSE;
 	}
-	if (d.animated_flags && !h2w_codec_read(d.bytes, size, d.static_size, flags + d.static_flags, (long)d.animated_flags / 3, TRUE, s))
+	if (d.animated_flags && !h2w_codec_read(d.bytes, size, d.static_size, flags + d.static_flags, (int32_t)d.animated_flags / 3, TRUE, s))
 	{
 		h2w_samples_free(s);
 		return FALSE;
@@ -1170,12 +1170,12 @@ model has and their parents (the camera's control left out), each
 "first_person:[dual:]<state>[:var<n>]" animation in its slot
 (h2w_first_person_states), the variants chained, pitch_and_turn's blend
 screen kept. No sounds yet (Halo 3's are not read yet) */
-H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *source, long jmad, struct h2w_model const *model)
+H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *source, int32_t jmad, struct h2w_model const *model)
 {
 	struct h2_graph_layout const *layout = source->layout;
 	struct h2w_graph *graph;
-	unsigned long group_tag, address, nodes, animations, screens = 0;
-	long node_count, animation_count, screen_count = 0, i, k;
+	uint32_t group_tag, address, nodes, animations, screens = 0;
+	int32_t node_count, animation_count, screen_count = 0, i, k;
 	/* (by node: 1 its rotation, 2 its translation, 4 its scale) */
 	unsigned char ammunition_nodes[2][H2W_MAXIMUM_GRAPH_NODES];
 	boolean ammunition_still = !getenv("HALO_H3_AMMUNITION_STILL") || atoi(getenv("HALO_H3_AMMUNITION_STILL"));
@@ -1197,7 +1197,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 
 		for (i = 0; i < node_count; i++)
 		{
-			unsigned char const *c = source->at(source->context, nodes + layout->node_size * (unsigned long)i, layout->node_size);
+			unsigned char const *c = source->at(source->context, nodes + layout->node_size * (uint32_t)i, layout->node_size);
 			char text[64];
 
 			memset(&all[i], 0, sizeof(all[i]));
@@ -1279,7 +1279,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 			/* (the model's node of the same index must be this one: this
 			engine's node matrices are one array for both) */
 			if ((i >= model->node_count || strcmp(model->nodes[i].name, graph->nodes[i].name)) && strcmp(graph->nodes[i].name, "camera control"))
-				platform_log("h3 weapons: graph node %ld %s is model node %s: the first-person model's order differs", i, graph->nodes[i].name,
+				platform_log("h3 weapons: graph node %d %s is model node %s: the first-person model's order differs", i, graph->nodes[i].name,
 					i < model->node_count ? model->nodes[i].name : "-");
 		}
 		graph->source_count = node_count;
@@ -1293,12 +1293,12 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 	memset(ammunition_nodes, 0, sizeof(ammunition_nodes));
 	for (i = 0; i < animation_count && ammunition_on; i++)
 	{
-		unsigned long entry = animations + layout->animation_size * (unsigned long)i;
+		uint32_t entry = animations + layout->animation_size * (uint32_t)i;
 		unsigned char const *e = source->at(source->context, entry, layout->animation_size);
 		char name[64];
 		struct h2w_samples s;
 		short frames;
-		long n;
+		int32_t n;
 		int set;
 
 		if (!e || e[layout->a_type] != 2)
@@ -1332,7 +1332,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 	}
 	for (i = 0; i < animation_count && graph->animation_count < H2W_MAXIMUM_ANIMATIONS; i++)
 	{
-		unsigned long entry = animations + layout->animation_size * (unsigned long)i;
+		uint32_t entry = animations + layout->animation_size * (uint32_t)i;
 		unsigned char const *e = source->at(source->context, entry, layout->animation_size);
 		char name[64], state[64];
 		char const *colon;
@@ -1347,7 +1347,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 		type = e[layout->a_type];
 		frames = read16(e + layout->a_frames);
 		if (getenv("HALO_H2_DEBUG") && atoi(getenv("HALO_H2_DEBUG")) >= 3)
-			fprintf(stderr, "h3 weapons: all %s %ld '%s' type %d frames %d\n", source->tag_name(source->context, jmad), i, name, (int)type, (int)frames);
+			fprintf(stderr, "h3 weapons: all %s %d '%s' type %d frames %d\n", source->tag_name(source->context, jmad), i, name, (int)type, (int)frames);
 		if (strncmp(name, "first_person:", 13) || type < 0 || type > 2)
 			continue;
 		if (!strncmp(name + 13, "dual:", 5))
@@ -1355,7 +1355,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 		snprintf(state, sizeof(state), "%s", name + 13 + 5 * set);
 		if ((colon = strchr(state, ':')) != NULL)
 			state[colon - state] = 0;
-		for (k = 0; k < (long)(sizeof(h2w_first_person_states) / sizeof(h2w_first_person_states[0])); k++)
+		for (k = 0; k < (int32_t)(sizeof(h2w_first_person_states) / sizeof(h2w_first_person_states[0])); k++)
 		{
 			if (!strcmp(state, h2w_first_person_states[k].state))
 			{
@@ -1376,7 +1376,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 			unsigned char const *b;
 
 			if (screen < 0 || screen >= screen_count ||
-				!(b = source->at(source->context, screens + layout->blend_screen_size * (unsigned long)screen, layout->blend_screen_size)) ||
+				!(b = source->at(source->context, screens + layout->blend_screen_size * (uint32_t)screen, layout->blend_screen_size)) ||
 				read16(b + 12) != 1 || read16(b + 14) != 1 || read16(b + 24) != 1 || read16(b + 26) != 1 || frames != 9)
 			{
 				continue;
@@ -1399,7 +1399,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 		/* (the samples of the graph's nodes, in its order) */
 		{
 			struct h2w_samples kept;
-			long n;
+			int32_t n;
 
 			memset(&kept, 0, sizeof(kept));
 			kept.frames = s.frames;
@@ -1419,7 +1419,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 		}
 		if (type == 2)
 		{
-			long n;
+			int32_t n;
 
 			for (n = 0; n < graph->node_count && ammunition_still; n++)
 			{
@@ -1440,7 +1440,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 		}
 		else if (type == 0)
 		{
-			long n;
+			int32_t n;
 
 			for (n = 0; n < graph->node_count; n++)
 			{
@@ -1478,20 +1478,20 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 		/* its key frames (frame events: type 0 the primary, 1 the secondary -
 		a melee's strike, a reload's magazine) */
 		{
-			long event_count = 0, ev;
-			unsigned long events = 0;
+			int32_t event_count = 0, ev;
+			uint32_t events = 0;
 
 			e = source->at(source->context, entry, layout->animation_size);
 			if (e && source->block(source->context, entry + layout->a_events, 4, &event_count, &events))
 			{
 				for (ev = event_count - 1; ev >= 0; ev--)
 				{
-					unsigned char const *q = source->at(source->context, events + 4 * (unsigned long)ev, 4);
+					unsigned char const *q = source->at(source->context, events + 4 * (uint32_t)ev, 4);
 
 					if (!q)
 						continue;
 					if (getenv("HALO_H3_WEAPON_EVENTS"))
-						platform_log("h3 weapon events: %s %s frames %d: event %ld type %d frame %d", source->tag_name(source->context, jmad),
+						platform_log("h3 weapon events: %s %s frames %d: event %d type %d frame %d", source->tag_name(source->context, jmad),
 							name, (int)frames, ev, (int)read16(q), (int)read16(q + 2));
 					if (read16(q) == 0)
 						a->key_frame = read16(q + 2);
@@ -1507,7 +1507,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 				{
 					for (ev = 0; ev < event_count; ev++)
 					{
-						unsigned char const *q = source->at(source->context, events + 4 * (unsigned long)ev, 4);
+						unsigned char const *q = source->at(source->context, events + 4 * (uint32_t)ev, 4);
 
 						if (q && read16(q) == 4 && read16(q + 2) > 0 && read16(q + 2) < frames)
 						{
@@ -1537,7 +1537,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 		for (k = 0; k < H2W_FIRST_PERSON_SLOTS; k++)
 		{
 			short a = graph->slots[i][k];
-			long count = 0, done = 0;
+			int32_t count = 0, done = 0;
 
 			for (; a != NONE; a = graph->animations[a].next)
 				count++;
@@ -1548,7 +1548,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 				graph->animations[a].parent = graph->slots[i][k];
 			}
 		}
-		for (k = 0; k < (long)(sizeof(h2w_slot_aliases) / sizeof(h2w_slot_aliases[0])); k++)
+		for (k = 0; k < (int32_t)(sizeof(h2w_slot_aliases) / sizeof(h2w_slot_aliases[0])); k++)
 		{
 			if (graph->slots[i][h2w_slot_aliases[k][0]] == NONE)
 				graph->slots[i][h2w_slot_aliases[k][0]] = graph->slots[i][h2w_slot_aliases[k][1]];
@@ -1574,7 +1574,7 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 	}
 	if (getenv("HALO_H2_DEBUG"))
 	{
-		fprintf(stderr, "h3 weapons: graph %s: %ld nodes, %ld animations:", source->tag_name(source->context, jmad), graph->node_count,
+		fprintf(stderr, "h3 weapons: graph %s: %d nodes, %d animations:", source->tag_name(source->context, jmad), graph->node_count,
 			graph->animation_count);
 		for (i = 0; i < graph->animation_count; i++)
 			fprintf(stderr, " %s(%d,%d frames)", graph->animations[i].name, graph->animations[i].slot, graph->animations[i].frame_count);
@@ -1589,15 +1589,15 @@ H2_ALIGN static struct h2w_graph *h3w_graph_make(struct h2_graph_source const *s
 NULL: no such material, or no parent */
 H2_ALIGN static char const *h3w_material_parent(struct h3_cache *cache, char const *material)
 {
-	long matg = h3_cache_find_tag(cache, 'matg', NULL), count, i;
-	unsigned long elements;
+	int32_t matg = h3_cache_find_tag(cache, 'matg', NULL), count, i;
+	uint32_t elements;
 	struct h3_cache_tag t;
 
 	if (matg == NONE || !h3_cache_tag_get(cache, matg, &t) || !t.address || !h3_cache_block(cache, t.address + 0x464, 0x170, &count, &elements))
 		return NULL;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long at = elements + 0x170 * (unsigned long)i;
+		uint32_t at = elements + 0x170 * (uint32_t)i;
 		char const *name = h3_cache_string(cache, h3_cache_read32(cache, at));
 
 		if (name && !strcmp(name, material))
@@ -1621,11 +1621,11 @@ surface and its perpendicular friction the motion into it, the other way
 round from this engine's two (which are named for the surface's normal).
 HALO_H3_RESPONSES=0: none read (the stand-in's kept, as before).
 HALO_H3_RESPONSES_LOG=1: each one logged */
-H2_ALIGN static void h3w_responses_read(struct h3_cache *cache, unsigned long address, char const *name, struct h2w_responses *out)
+H2_ALIGN static void h3w_responses_read(struct h3_cache *cache, uint32_t address, char const *name, struct h2w_responses *out)
 {
 	char names[H2W_MAXIMUM_RESPONSES][48];
-	long count, i;
-	unsigned long block;
+	int32_t count, i;
+	uint32_t block;
 	short type;
 	signed char fallback = H2W_RESPONSE_NONE;
 	boolean log = getenv("HALO_H3_RESPONSES_LOG") != NULL;
@@ -1640,7 +1640,7 @@ H2_ALIGN static void h3w_responses_read(struct h3_cache *cache, unsigned long ad
 	}
 	for (i = 0; i < count && i < H2W_MAXIMUM_RESPONSES; i++)
 	{
-		unsigned long at = block + 0x40 * (unsigned long)i;
+		uint32_t at = block + 0x40 * (uint32_t)i;
 		struct h2w_response *o = &out->responses[i];
 		char const *material;
 
@@ -1674,11 +1674,11 @@ H2_ALIGN static void h3w_responses_read(struct h3_cache *cache, unsigned long ad
 	}
 	out->count = (short)i;
 	if (count > H2W_MAXIMUM_RESPONSES)
-		platform_log("h3 weapons: %s: %ld material responses: the first %d kept", name, count, (int)H2W_MAXIMUM_RESPONSES);
+		platform_log("h3 weapons: %s: %d material responses: the first %d kept", name, count, (int)H2W_MAXIMUM_RESPONSES);
 	for (type = 0; type < H2W_MATERIAL_TYPES; type++)
 	{
 		char const *want = h2fx_material_stand_in(type, 0);
-		long depth;
+		int32_t depth;
 
 		/* (a type no material name stands for keeps the stand-in's) */
 		if (!want)
@@ -1698,15 +1698,15 @@ H2_ALIGN static void h3w_responses_read(struct h3_cache *cache, unsigned long ad
 		}
 		if (log)
 			platform_log("h3 weapons: %s: material type %d (%s): %s", name, (int)type, h2fx_material_stand_in(type, 0),
-				out->of_type[type] >= 0 ? names[(long)out->of_type[type]] : "none");
+				out->of_type[type] >= 0 ? names[(int32_t)out->of_type[type]] : "none");
 	}
 }
 
 /* a Halo 3 projectile's fields (its proj at tag) */
-H2_ALIGN static void h3w_projectile_read(struct h3_cache *cache, long tag, struct h2w_projectile *p)
+H2_ALIGN static void h3w_projectile_read(struct h3_cache *cache, int32_t tag, struct h2w_projectile *p)
 {
 	struct h3_cache_tag t;
-	unsigned long a;
+	uint32_t a;
 
 	memset(p, 0, sizeof(*p));
 	p->tag = NONE;
@@ -1744,7 +1744,7 @@ H2_ALIGN static void h3w_projectile_read(struct h3_cache *cache, long tag, struc
 	p->guided_angular_velocity[1] = MAX(p->guided_angular_velocity[1], p->guided_angular_velocity[0]);
 	p->acceleration_range[0] = h3_cache_readf(cache, a + H3W_PROJ_ACCELERATION_RANGE);
 	p->acceleration_range[1] = h3_cache_readf(cache, a + H3W_PROJ_ACCELERATION_RANGE + 4);
-	platform_log("h3 weapons: %s: flags %lx, timer %d %.2f..%.2f, range %.0f, velocity %.1f..%.1f over %.2f..%.2f, damage range %.1f..%.1f, "
+	platform_log("h3 weapons: %s: flags %x, timer %d %.2f..%.2f, range %.0f, velocity %.1f..%.1f over %.2f..%.2f, damage range %.1f..%.1f, "
 		"gravity %.2f, guided %.1f..%.1f deg/s, collision radius %.3f, minimum speed %.2f", tag_short_name(h3_cache_tag_name(cache, tag)),
 		p->flags, (int)p->timer_starts, p->timer[0],
 		p->timer[1], p->maximum_range, p->velocity[0], p->velocity[1], p->acceleration_range[0], p->acceleration_range[1],
@@ -1755,7 +1755,7 @@ H2_ALIGN static void h3w_projectile_read(struct h3_cache *cache, long tag, struc
 
 /* a Halo 3 damage effect's bounds (minimum, lower, upper), acceleration and
 flags; FALSE if there is none */
-H2_ALIGN static boolean h3w_damage_read(struct h3_cache *cache, long tag, float *out, unsigned long *flags, char *category, long category_size)
+H2_ALIGN static boolean h3w_damage_read(struct h3_cache *cache, int32_t tag, float *out, uint32_t *flags, char *category, int32_t category_size)
 {
 	struct h3_cache_tag t;
 
@@ -1802,8 +1802,8 @@ static struct
 {
 	void const *cache;
 	boolean read;
-	unsigned long table;        /* (table 0's groups block's element address, its count) */
-	long group_count;
+	uint32_t table;        /* (table 0's groups block's element address, its count) */
+	int32_t group_count;
 	char armor[2][2][48];       /* [shield, body][general, specific] */
 	/* the class slots a made damage effect carries
 	(H2_MAXIMUM_ARMOR_CLASSES): slot k < 15 is the armor h3w_armor_classes[k];
@@ -1817,19 +1817,19 @@ static struct
 	a Grunt's armour and backpack: x1 for every group, the table's "1 = not
 	listed"), slot_general: its fallback ("" none); slot_unlisted: that
 	slot, NONE none */
-	long slot_class[24];        /* (-2: a named slot - slot_name - for a listed specific armor outside the 15) */
+	int32_t slot_class[24];        /* (-2: a named slot - slot_name - for a listed specific armor outside the 15) */
 	char slot_general[24][48];
 	char slot_name[24][48];
-	long slot_count, slot_unlisted;
+	int32_t slot_count, slot_unlisted;
 } h3w_dt;
 #define H3W_ARMOR_CLASS_COUNT 15
 static char const *const h3w_armor_classes[H3W_ARMOR_CLASS_COUNT];
 
 /* the class slot of armor class K over general armor
 GENERAL (h3w_dt.slot_*): NONE none yet */
-static long h3w_armor_slot(long k, char const *general)
+static int32_t h3w_armor_slot(int32_t k, char const *general)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < h3w_dt.slot_count; slot++)
 	{
@@ -1840,9 +1840,9 @@ static long h3w_armor_slot(long k, char const *general)
 }
 
 /* the named slot of specific armor NAME over GENERAL: NONE none */
-static long h3w_named_slot(char const *name, char const *general)
+static int32_t h3w_named_slot(char const *name, char const *general)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < h3w_dt.slot_count; slot++)
 	{
@@ -1855,18 +1855,18 @@ static long h3w_named_slot(char const *name, char const *general)
 /* whether any group of the damage table lists ARMOR */
 static boolean h3w_armor_listed(struct h3_cache *cache, char const *armor)
 {
-	long e, m;
+	int32_t e, m;
 
 	for (e = 0; e < h3w_dt.group_count; e++)
 	{
-		unsigned long modifiers;
-		long modifier_count;
+		uint32_t modifiers;
+		int32_t modifier_count;
 
-		if (!h3_cache_block(cache, h3w_dt.table + 0x10 * (unsigned long)e + 4, 8, &modifier_count, &modifiers))
+		if (!h3_cache_block(cache, h3w_dt.table + 0x10 * (uint32_t)e + 4, 8, &modifier_count, &modifiers))
 			continue;
 		for (m = 0; m < modifier_count; m++)
 		{
-			if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, modifiers + 8 * (unsigned long)m)), armor))
+			if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, modifiers + 8 * (uint32_t)m)), armor))
 				return TRUE;
 		}
 	}
@@ -1876,7 +1876,7 @@ static boolean h3w_armor_listed(struct h3_cache *cache, char const *armor)
 H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const *general, char const *specific, float *out)
 {
 	static char const *const materials[2] = { "energy_shield_thin_hum_masterchief", "hard_metal_thin_hum_masterchief" };
-	long side;
+	int32_t side;
 
 	/* (-1: none - the stand-in's modifiers stay) */
 	out[0] = out[1] = -1.0f;
@@ -1884,8 +1884,8 @@ H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const 
 		return;
 	if (h3w_dt.cache != cache)
 	{
-		long matg = h3_cache_find_tag(cache, 'matg', NULL), count, i, k;
-		unsigned long tables, elements;
+		int32_t matg = h3_cache_find_tag(cache, 'matg', NULL), count, i, k;
+		uint32_t tables, elements;
 		struct h3_cache_tag t;
 
 		memset(&h3w_dt, 0, sizeof(h3w_dt));
@@ -1897,16 +1897,16 @@ H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const 
 		{
 			for (i = 0; i < count; i++)
 			{
-				char const *name = h3_cache_string(cache, h3_cache_read32(cache, elements + 0x170 * (unsigned long)i));
+				char const *name = h3_cache_string(cache, h3_cache_read32(cache, elements + 0x170 * (uint32_t)i));
 
 				for (k = 0; k < 2; k++)
 				{
 					if (!strcmp(name, materials[k]))
 					{
 						snprintf(h3w_dt.armor[k][0], sizeof(h3w_dt.armor[k][0]), "%s",
-							h3_cache_string(cache, h3_cache_read32(cache, elements + 0x170 * (unsigned long)i + 0xC)));
+							h3_cache_string(cache, h3_cache_read32(cache, elements + 0x170 * (uint32_t)i + 0xC)));
 						snprintf(h3w_dt.armor[k][1], sizeof(h3w_dt.armor[k][1]), "%s",
-							h3_cache_string(cache, h3_cache_read32(cache, elements + 0x170 * (unsigned long)i + 0x10)));
+							h3_cache_string(cache, h3_cache_read32(cache, elements + 0x170 * (uint32_t)i + 0x10)));
 					}
 				}
 			}
@@ -1920,10 +1920,10 @@ H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const 
 			h3w_dt.slot_class[h3w_dt.slot_unlisted] = -1;
 			for (i = 0; i < count; i++)
 			{
-				unsigned long e = elements + 0x170 * (unsigned long)i;
+				uint32_t e = elements + 0x170 * (uint32_t)i;
 				char const *general = h3_cache_string(cache, h3_cache_read32(cache, e + 0xC));
 				char const *specific = h3_cache_string(cache, h3_cache_read32(cache, e + 0x10));
-				long slot;
+				int32_t slot;
 
 				if (!general || !specific || !general[0] || !specific[0] || !strcmp(general, specific))
 					continue;
@@ -1945,7 +1945,7 @@ H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const 
 					h3w_dt.slot_class[slot] = -2;
 					snprintf(h3w_dt.slot_name[slot], sizeof(h3w_dt.slot_name[slot]), "%s", specific);
 					snprintf(h3w_dt.slot_general[slot], sizeof(h3w_dt.slot_general[slot]), "%s", general);
-					platform_log("h3 weapons: damage table: class slot %ld = %s (named), else %s (material %s)", slot, specific, general,
+					platform_log("h3 weapons: damage table: class slot %d = %s (named), else %s (material %s)", slot, specific, general,
 						h3_cache_string(cache, h3_cache_read32(cache, e)));
 					continue;
 				}
@@ -1964,11 +1964,11 @@ H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const 
 				}
 				h3w_dt.slot_class[slot] = k;
 				snprintf(h3w_dt.slot_general[slot], sizeof(h3w_dt.slot_general[slot]), "%s", general);
-				platform_log("h3 weapons: damage table: class slot %ld = %s, else %s (material %s)", slot, specific, general,
+				platform_log("h3 weapons: damage table: class slot %d = %s, else %s (material %s)", slot, specific, general,
 					h3_cache_string(cache, h3_cache_read32(cache, e)));
 			}
 		}
-		platform_log("h3 weapons: damage table: %s (%ld groups); the Spartan's shield %s/%s, body %s/%s",
+		platform_log("h3 weapons: damage table: %s (%d groups); the Spartan's shield %s/%s, body %s/%s",
 			h3w_dt.read ? "read" : "NOT read (the stand-ins' modifiers stay)", h3w_dt.group_count,
 			h3w_dt.armor[0][0], h3w_dt.armor[0][1], h3w_dt.armor[1][0], h3w_dt.armor[1][1]);
 	}
@@ -1978,7 +1978,7 @@ H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const 
 	for (side = 0; side < 2; side++)
 	{
 		char const *groups[2] = { specific, general };
-		long g, e, a, found = 0;
+		int32_t g, e, a, found = 0;
 
 		for (g = 0; g < 2 && !found; g++)
 		{
@@ -1986,22 +1986,22 @@ H2_ALIGN static void h3w_spartan_multipliers(struct h3_cache *cache, char const 
 				continue;
 			for (e = 0; e < h3w_dt.group_count && !found; e++)
 			{
-				unsigned long group = h3w_dt.table + 0x10 * (unsigned long)e, modifiers;
-				long modifier_count;
+				uint32_t group = h3w_dt.table + 0x10 * (uint32_t)e, modifiers;
+				int32_t modifier_count;
 
 				if (strcmp(h3_cache_string(cache, h3_cache_read32(cache, group)), groups[g]) ||
 					!h3_cache_block(cache, group + 4, 8, &modifier_count, &modifiers))
 					continue;
 				for (a = 1; a >= 0 && !found; a--)
 				{
-					long m;
+					int32_t m;
 
 					for (m = 0; m < modifier_count; m++)
 					{
 						if (h3w_dt.armor[side][a][0] &&
-							!strcmp(h3_cache_string(cache, h3_cache_read32(cache, modifiers + 8 * (unsigned long)m)), h3w_dt.armor[side][a]))
+							!strcmp(h3_cache_string(cache, h3_cache_read32(cache, modifiers + 8 * (uint32_t)m)), h3w_dt.armor[side][a]))
 						{
-							out[side] = h3_cache_readf(cache, modifiers + 8 * (unsigned long)m + 4);
+							out[side] = h3_cache_readf(cache, modifiers + 8 * (uint32_t)m + 4);
 							found = 1;
 							break;
 						}
@@ -2044,10 +2044,10 @@ already takes for the Spartan (h3w_spartan_multipliers); a class that is a
 specific armor falls back on the material's general one in the groups that
 do not list it (h3w_dt.slot_*, h3w_armor_multiplier). *GENERAL and
 *SPECIFIC (may be NULL): the two armors' names, for the log */
-H2_ALIGN static long h3w_material_armor_class_armors(struct h3_cache *cache, char const *material, char *general_out, char *specific_out, size_t size)
+H2_ALIGN static int32_t h3w_material_armor_class_armors(struct h3_cache *cache, char const *material, char *general_out, char *specific_out, size_t size)
 {
-	long matg = material && material[0] ? h3_cache_find_tag(cache, 'matg', NULL) : NONE, count, i, k;
-	unsigned long elements;
+	int32_t matg = material && material[0] ? h3_cache_find_tag(cache, 'matg', NULL) : NONE, count, i, k;
+	uint32_t elements;
 	struct h3_cache_tag t;
 
 	boolean h3_spec_round9(void);
@@ -2062,14 +2062,14 @@ H2_ALIGN static long h3w_material_armor_class_armors(struct h3_cache *cache, cha
 		return NONE;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long e = elements + 0x170 * (unsigned long)i;
+		uint32_t e = elements + 0x170 * (uint32_t)i;
 		char const *armor;
 
 		if (strcmp(h3_cache_string(cache, h3_cache_read32(cache, e)), material))
 			continue;
 		{
 			char const *armors[2];
-			long a;
+			int32_t a;
 
 			armors[0] = h3_cache_string(cache, h3_cache_read32(cache, e + 0x10));   /* specific */
 			armors[1] = h3_cache_string(cache, h3_cache_read32(cache, e + 0xC));    /* general */
@@ -2083,7 +2083,7 @@ H2_ALIGN static long h3w_material_armor_class_armors(struct h3_cache *cache, cha
 			/* (a named slot: a listed specific armor outside the 15) */
 			if (armors[0] && armors[0][0] && armors[1])
 			{
-				long named = h3w_named_slot(armors[0], armors[1]);
+				int32_t named = h3w_named_slot(armors[0], armors[1]);
 
 				if (named != NONE)
 					return named;
@@ -2097,7 +2097,7 @@ H2_ALIGN static long h3w_material_armor_class_armors(struct h3_cache *cache, cha
 				{
 					if (armor && armor[0] && !strcmp(armor, h3w_armor_classes[k]))
 					{
-						long slot = a == 0 && armors[1] && armors[1][0] && strcmp(armors[1], armor) ? h3w_armor_slot(k, armors[1]) : NONE;
+						int32_t slot = a == 0 && armors[1] && armors[1][0] && strcmp(armors[1], armor) ? h3w_armor_slot(k, armors[1]) : NONE;
 
 						return slot != NONE ? slot : k;
 					}
@@ -2118,11 +2118,11 @@ first, then general, as h3w_spartan_multipliers) on an armor; 1 none
 listed, -1 the table not read */
 boolean h3_spec_round9(void);
 
-H2_ALIGN static float h3w_armor_multiplier(struct h3_cache *cache, char const *general, char const *specific, long armor_class)
+H2_ALIGN static float h3w_armor_multiplier(struct h3_cache *cache, char const *general, char const *specific, int32_t armor_class)
 {
 	char const *groups[2] = { specific, general };
 	char const *armors[2];
-	long g, e, m, a;
+	int32_t g, e, m, a;
 	float probe[2];
 
 	/* (reads the table for this cache once) */
@@ -2142,8 +2142,8 @@ H2_ALIGN static float h3w_armor_multiplier(struct h3_cache *cache, char const *g
 			continue;
 		for (e = 0; e < h3w_dt.group_count; e++)
 		{
-			unsigned long group = h3w_dt.table + 0x10 * (unsigned long)e, modifiers;
-			long modifier_count;
+			uint32_t group = h3w_dt.table + 0x10 * (uint32_t)e, modifiers;
+			int32_t modifier_count;
 
 			if (strcmp(h3_cache_string(cache, h3_cache_read32(cache, group)), groups[g]) ||
 				!h3_cache_block(cache, group + 4, 8, &modifier_count, &modifiers))
@@ -2154,8 +2154,8 @@ H2_ALIGN static float h3w_armor_multiplier(struct h3_cache *cache, char const *g
 					continue;
 				for (m = 0; m < modifier_count; m++)
 				{
-					if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, modifiers + 8 * (unsigned long)m)), armors[a]))
-						return h3_cache_readf(cache, modifiers + 8 * (unsigned long)m + 4);
+					if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, modifiers + 8 * (uint32_t)m)), armors[a]))
+						return h3_cache_readf(cache, modifiers + 8 * (uint32_t)m + 4);
 				}
 			}
 		}
@@ -2167,7 +2167,7 @@ H2_ALIGN static float h3w_armor_multiplier(struct h3_cache *cache, char const *g
 there is none */
 /* a melee or lunge damage effect's multipliers on the Spartan's shield and
 body, from the damage table; -1 where it has none */
-H2_ALIGN static void h3w_hit_spartan_read(struct h3_cache *cache, long tag, float *out)
+H2_ALIGN static void h3w_hit_spartan_read(struct h3_cache *cache, int32_t tag, float *out)
 {
 	struct h3_cache_tag t;
 
@@ -2183,7 +2183,7 @@ lunge (k 1) damage effect at damage_root: its multipliers on the Spartan, as
 its projectiles' effects have them (h3w_jpt_write). Without them the effect
 kept the stand-in's material response, which made every blow x1.4: a rocket
 launcher's 80 took 112, and a brute shot's 90 killed a full Spartan at once */
-H2_ALIGN static void h3_weapons_melee_modifiers_write(struct region *r, unsigned long damage_root, struct h2w_weapon const *w, int k)
+H2_ALIGN static void h3_weapons_melee_modifiers_write(struct region *r, uint32_t damage_root, struct h2w_weapon const *w, int k)
 {
 	float const *spartan;
 
@@ -2199,7 +2199,7 @@ H2_ALIGN static void h3_weapons_melee_modifiers_write(struct region *r, unsigned
 	writef(region_at(r, damage_root + offsetof(struct damage_effect_definition, damage.material_modifiers) + 4 * _material_cyborg), spartan[1]);
 }
 
-H2_ALIGN static boolean h3w_jpt_read(struct h3_cache *cache, long tag, struct h3w_jpt *j)
+H2_ALIGN static boolean h3w_jpt_read(struct h3_cache *cache, int32_t tag, struct h3w_jpt *j)
 {
 	struct h3_cache_tag t;
 	float d[4];
@@ -2224,7 +2224,7 @@ H2_ALIGN static boolean h3w_jpt_read(struct h3_cache *cache, long tag, struct h3
 	{
 		/* (every armor class's multiplier) */
 		char specific[48];
-		long k;
+		int32_t k;
 
 		snprintf(specific, sizeof(specific), "%s", h3_cache_string(cache, h3_cache_read32(cache, t.address + H3W_JPT_CATEGORY + 4)));
 		j->classes_read = TRUE;
@@ -2244,12 +2244,12 @@ effects into p and the h3 weapon's [which] (the proj's 0x158 detonation,
 0x168 attached detonation, 0x188 super detonation, 0x1AC attached super
 detonation, 0x1F0 impact: Halo 2's five, 0x58 further); whether a barrel's
 firing effects fire no shot */
-H2_ALIGN static void h3w_barrel_projectile_read(struct h3_cache *cache, unsigned long b, struct h2w_weapon *w, int which)
+H2_ALIGN static void h3w_barrel_projectile_read(struct h3_cache *cache, uint32_t b, struct h2w_weapon *w, int which)
 {
 	struct h3w_weapon *h3 = w->h3;
 	struct h2w_projectile *p = &w->projectiles[which];
-	long projectile = h3_cache_reference(cache, b + H3W_BARREL_PROJECTILE), count;
-	unsigned long effects;
+	int32_t projectile = h3_cache_reference(cache, b + H3W_BARREL_PROJECTILE), count;
+	uint32_t effects;
 	struct h3_cache_tag pt;
 
 	h3->shots[which] = h3_cache_read16(cache, b + H3W_BARREL_SHOTS);
@@ -2283,7 +2283,7 @@ H2_ALIGN static boolean h3w_area_damage_find(struct h3_cache *cache, char const 
 {
 	char folder[128];
 	char const *slash = strrchr(weapon_name, '\\');
-	long i, best = NONE;
+	int32_t i, best = NONE;
 	float best_damage = 0.0f;
 
 	h3w_jpt_read(cache, NONE, &h3->area);
@@ -2313,11 +2313,11 @@ H2_ALIGN static boolean h3w_area_damage_find(struct h3_cache *cache, char const 
 trigger (its charge), barrels (the primary's rate, burst, error, recoil,
 heat and age; the secondary's projectile), projectiles and damage, heat,
 melee (a sword kind's lunge), zoom, aim assist */
-H2_ALIGN static void h3w_weapon_values_read(struct h3_cache *cache, unsigned long address, struct h2w_weapon *w)
+H2_ALIGN static void h3w_weapon_values_read(struct h3_cache *cache, uint32_t address, struct h2w_weapon *w)
 {
 	struct h3w_weapon *h3 = w->h3;
-	long count, i;
-	unsigned long block;
+	int32_t count, i;
+	uint32_t block;
 	short primary = 0, secondary = NONE;
 
 	h3->flags = h3_cache_read32(cache, address + H3W_WEAP_FLAGS);
@@ -2327,7 +2327,7 @@ H2_ALIGN static void h3w_weapon_values_read(struct h3_cache *cache, unsigned lon
 	there, with the graph's dual set) */
 	w->h2_flags = (h3->flags & (1UL << H3W_WEAP_DUAL_WIELD_BIT)) ? 1UL << 22 : 0;
 	for (i = 0; i < 7; i++)
-		w->heat[i] = h3_cache_readf(cache, address + H3W_WEAP_HEAT + 4 * (unsigned long)i);
+		w->heat[i] = h3_cache_readf(cache, address + H3W_WEAP_HEAT + 4 * (uint32_t)i);
 	if (h3_cache_block(cache, address + H3W_WEAP_MAGAZINES, H3W_MAGAZINE_SIZE, &count, &block) && count > 0)
 	{
 		w->rounds_initial = h3_cache_read16(cache, block + 6);
@@ -2355,12 +2355,12 @@ H2_ALIGN static void h3w_weapon_values_read(struct h3_cache *cache, unsigned lon
 	h3w_projectile_read(cache, NONE, &w->projectiles[1]);
 	if (h3_cache_block(cache, address + H3W_WEAP_BARRELS, H3W_BARREL_SIZE, &count, &block) && count > 0)
 	{
-		unsigned long b;
+		uint32_t b;
 
 		if (primary < 0 || primary >= count)
 			primary = 0;
 		w->barrel_index = primary;
-		b = block + H3W_BARREL_SIZE * (unsigned long)primary;
+		b = block + H3W_BARREL_SIZE * (uint32_t)primary;
 		/* (its flags' bits are not Halo 2's, unread: none passed to the trigger) */
 		w->barrel_flags = 0;
 		w->rounds_per_second = h3_cache_readf(cache, b + 4);
@@ -2411,14 +2411,14 @@ H2_ALIGN static void h3w_weapon_values_read(struct h3_cache *cache, unsigned lon
 		if (secondary >= 0 && secondary < count && secondary != primary)
 		{
 			w->second_barrel_index = secondary;
-			h3w_barrel_projectile_read(cache, block + H3W_BARREL_SIZE * (unsigned long)secondary, w, 1);
+			h3w_barrel_projectile_read(cache, block + H3W_BARREL_SIZE * (uint32_t)secondary, w, 1);
 		}
 	}
 	/* its melee: the pyramid and its strike's damage; a sword kind's lunge
 	(Halo 2's rule, h2_weapons.c: at the aim assist's target within the
 	autoaim angle and range) and the lunge's damage */
 	for (i = 0; i < 3; i++)
-		w->melee_pyramid[i] = h3_cache_readf(cache, address + H3W_WEAP_MELEE_PYRAMID + 4 * (unsigned long)i);
+		w->melee_pyramid[i] = h3_cache_readf(cache, address + H3W_WEAP_MELEE_PYRAMID + 4 * (uint32_t)i);
 	{
 		char category[32];
 
@@ -2439,7 +2439,7 @@ H2_ALIGN static void h3w_weapon_values_read(struct h3_cache *cache, unsigned lon
 			char biped[160];
 			char const *path = h3w_kinds[w->h3->h3_kind].h3, *folder = strstr(path, "\\characters\\");
 			struct h3_cache_tag b, j;
-			long biped_tag = NONE, jpt = NONE;
+			int32_t biped_tag = NONE, jpt = NONE;
 
 			if (folder)
 			{
@@ -2509,7 +2509,7 @@ H2_ALIGN static void h3w_weapon_values_read(struct h3_cache *cache, unsigned lon
 
 /* a multiplayer map's Elite's first-person arms (its render model's tag), NONE: the map has none, or its players' models
 are not made (h3_players.inc) */
-H2_ALIGN static long h3w_elite_arms(struct h3_cache *cache)
+H2_ALIGN static int32_t h3w_elite_arms(struct h3_cache *cache)
 {
 #if !defined(HALO_VITA) && !defined(HALO_GXM_NULL)
 	char const *models = getenv("HALO_H3_PLAYER_MODELS"), *setting = getenv("HALO_H3_ELITE_FIRST_PERSON");
@@ -2525,7 +2525,7 @@ H2_ALIGN static long h3w_elite_arms(struct h3_cache *cache)
 
 /* a first-person set: a pair of arms and the weapon's own first-person model as one model, and the graph played on it;
 FALSE if the model could not be read */
-H2_ALIGN static boolean h3w_first_person_make(struct build *build, struct h3_cache *cache, char const *name, long arms, long fp_model, long jmad,
+H2_ALIGN static boolean h3w_first_person_make(struct build *build, struct h3_cache *cache, char const *name, int32_t arms, int32_t fp_model, int32_t jmad,
 	struct h2w_model *model, struct h2w_graph **graph)
 {
 	struct h2_graph_source source;
@@ -2555,13 +2555,13 @@ H2_ALIGN static boolean h3w_first_person_make(struct build *build, struct h3_cac
 
 /* Halo 3's weapon of a kind made on the stand-in the Halo 2 weapon of its
 collection is made on; NULL if it cannot be */
-H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h3_cache *cache, long h3_kind, long kind)
+H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h3_cache *cache, int32_t h3_kind, int32_t kind)
 {
 	static char const *const arms_names[] = H3W_ARMS_MODES;
 	struct h3_cache_tag t, hlmt;
 	struct h2w_weapon *w;
-	long tag = h3_cache_find_tag(cache, 'weap', h3w_kinds[h3_kind].h3), count, i;
-	unsigned long block;
+	int32_t tag = h3_cache_find_tag(cache, 'weap', h3w_kinds[h3_kind].h3), count, i;
+	uint32_t block;
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || !(w = calloc(1, sizeof(*w))))
 		return NULL;
@@ -2601,14 +2601,14 @@ H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h
 	own first-person model as one, the Spartan's graph for it */
 	if (h3_cache_block(cache, t.address + H3W_WEAP_FIRST_PERSON, H3W_FIRST_PERSON_SIZE, &count, &block) && count > 0)
 	{
-		long fp_model = h3_cache_reference(cache, block);
-		long jmad = h3_cache_reference(cache, block + 0x10);
-		long arms = NONE;
+		int32_t fp_model = h3_cache_reference(cache, block);
+		int32_t jmad = h3_cache_reference(cache, block + 0x10);
+		int32_t arms = NONE;
 
-		for (i = 0; i < (long)(sizeof(arms_names) / sizeof(arms_names[0])) && arms == NONE; i++)
+		for (i = 0; i < (int32_t)(sizeof(arms_names) / sizeof(arms_names[0])) && arms == NONE; i++)
 			arms = h3_cache_find_tag(cache, 'mode', arms_names[i]);
 		if (!h3w_first_person_make(build, cache, w->name, arms, fp_model, jmad, &w->first_person, &w->graph))
-			platform_log("h3 weapons: %s: no first-person arms, model or graph (%ld %ld %ld)", w->name, arms, fp_model, jmad);
+			platform_log("h3 weapons: %s: no first-person arms, model or graph (%d %d %d)", w->name, arms, fp_model, jmad);
 		/* (the second of the block, the Elite's: his own arms and the graph made for them - on a map whose players may
 		be Elites, h3_players.inc) */
 		if (count > 1 && h3w_elite_arms(cache) != NONE)
@@ -2618,7 +2618,7 @@ H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h
 			if (h3w_first_person_make(build, cache, w->name, h3w_elite_arms(cache), fp_model, jmad, &w->first_person_elite, &w->graph_elite) &&
 				w->graph_elite)
 			{
-				platform_log("h3 weapons: %s: the Elite's first person: %ld nodes, %ld animations", w->name,
+				platform_log("h3 weapons: %s: the Elite's first person: %d nodes, %d animations", w->name,
 					w->first_person_elite.node_count, w->graph_elite->animation_count);
 			}
 			else
@@ -2637,10 +2637,10 @@ H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h
 	w->firing_effect_count = 1;
 	w->firing_sounds[0] = H2W_SOUND_KEEP;
 	w->firing_sounds[1] = NONE;
-	platform_log("h3 weapons: %s: world model %ld (%ld nodes, %ld markers), first person %ld (%ld nodes, %ld markers), graph %s; "
-		"label %s (class %s), flags %lx%s; magazine %d/%d/%d (reserve %d, reloaded %d), %.1f rounds a second, shots a fire %d, recovery %.2f s, "
+	platform_log("h3 weapons: %s: world model %d (%d nodes, %d markers), first person %d (%d nodes, %d markers), graph %s; "
+		"label %s (class %s), flags %x%s; magazine %d/%d/%d (reserve %d, reloaded %d), %.1f rounds a second, shots a fire %d, recovery %.2f s, "
 		"behavior %d, error %.3f..%.3f deg (minimum %.3f, rise %.2f fall %.2f), zoom %d x%.1f..%.1f, autoaim %.1f deg %.1f, "
-		"magnetism %.1f deg %.1f, projectile %.0f..%.0f wu/s range %.0f, damage %.1f..%.1f (%s, flags %lx), heat %.2f a round "
+		"magnetism %.1f deg %.1f, projectile %.0f..%.0f wu/s range %.0f, damage %.1f..%.1f (%s, flags %x), heat %.2f a round "
 		"(thresholds %.2f/%.2f, loss %.3f/s, overheated %.3f/s), age %.3f a round, melee %.0f (pyramid %.3f %.3f %.3f)",
 		w->name, w->world.model, w->world.node_count, w->world.marker_count, w->first_person.model, w->first_person.node_count,
 		w->first_person.marker_count, w->graph ? "made" : "none", w->h3->label, w->h3->class_name, w->h3->flags,
@@ -2659,11 +2659,11 @@ H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h
 		static short const slots[] = { 7, 8, 10, 11, 13, 23, 24, 25 };
 		char line[512];
 		size_t at = 0;
-		long s, set;
+		int32_t s, set;
 
 		for (set = 0; set < 2; set++)
 		{
-			for (s = 0; s < (long)(sizeof(slots) / sizeof(slots[0])); s++)
+			for (s = 0; s < (int32_t)(sizeof(slots) / sizeof(slots[0])); s++)
 			{
 				short a = w->graph->slots[set][slots[s]];
 
@@ -2680,13 +2680,13 @@ H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h
 	{
 		struct h3w_jpt const *js[4] = { &w->h3->detonation[i], &w->h3->attached[i], &w->h3->super_[i], &w->h3->attached_super[i] };
 		static char const *const names[4] = { "detonation", "attached detonation", "super detonation", "attached super detonation" };
-		long k;
+		int32_t k;
 
 		for (k = 0; k < 4; k++)
 		{
 			if (js[k]->valid)
 			{
-				platform_log("h3 weapons: %s: %s%s %s: radius %.2f..%.2f (core %.2f), damage %.0f / %.0f..%.0f, acceleration %.2f, flags %lx, "
+				platform_log("h3 weapons: %s: %s%s %s: radius %.2f..%.2f (core %.2f), damage %.0f / %.0f..%.0f, acceleration %.2f, flags %x, "
 					"side effect %d, %s", w->name, i ? "second barrel's " : "", names[k], js[k]->name, js[k]->radius[0], js[k]->radius[1],
 					js[k]->radius[2], js[k]->damage[0], js[k]->damage[1], js[k]->damage[2], js[k]->acceleration, js[k]->flags,
 					(int)js[k]->side_effect, js[k]->category);
@@ -2695,8 +2695,8 @@ H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h
 	}
 	if (w->second_barrel_index != NONE)
 	{
-		platform_log("h3 weapons: %s: second barrel %ld: %s%d shots a fire, heat %.2f age %.3f a round, projectile %.0f..%.0f wu/s range %.0f, "
-			"impact damage %.1f..%.1f (%s, flags %lx, side effect %d); trigger %s: charging %.2f s, charged %.2f s, overcharged action %d, "
+		platform_log("h3 weapons: %s: second barrel %d: %s%d shots a fire, heat %.2f age %.3f a round, projectile %.0f..%.0f wu/s range %.0f, "
+			"impact damage %.1f..%.1f (%s, flags %x, side effect %d); trigger %s: charging %.2f s, charged %.2f s, overcharged action %d, "
 			"illumination %.2f, spew %.2f s%s", w->name, w->second_barrel_index, w->h3->fires_nothing[1] ? "fires no shot, " : "",
 			(int)w->h3->shots[1], w->h3->heat[1], w->h3->age[1], w->projectiles[1].velocity[0], w->projectiles[1].velocity[1],
 			w->projectiles[1].maximum_range, w->h3->impact[1].damage[1], w->h3->impact[1].damage[2], w->h3->impact[1].category,
@@ -2706,12 +2706,12 @@ H2_ALIGN static struct h2w_weapon *h3w_weapon_make(struct build *build, struct h
 	}
 	if (h2w_kinds[kind].sword)
 	{
-		platform_log("h3 weapons: %s: a melee weapon: lunge %.0f (flags %lx) within %.1f deg, %.1f units (its autoaim's, Halo 2's rule)%s",
+		platform_log("h3 weapons: %s: a melee weapon: lunge %.0f (flags %x) within %.1f deg, %.1f units (its autoaim's, Halo 2's rule)%s",
 			w->name, w->lunge_hit[2], w->hit_flags[1], w->lunge_angle * 57.29578f, w->lunge_range, w->h3->area.valid ? "" : "; no strike explosion");
 		if (w->h3->area.valid)
 		{
 			platform_log("h3 weapons: %s: strike explosion %s: radius %.2f..%.2f (core %.2f), damage %.0f / %.0f..%.0f, acceleration %.2f, "
-				"flags %lx, %s", w->name, w->h3->area.name, w->h3->area.radius[0], w->h3->area.radius[1], w->h3->area.radius[2],
+				"flags %x, %s", w->name, w->h3->area.name, w->h3->area.radius[0], w->h3->area.radius[1], w->h3->area.radius[2],
 				w->h3->area.damage[0], w->h3->area.damage[1], w->h3->area.damage[2], w->h3->area.acceleration, w->h3->area.flags,
 				w->h3->area.category);
 		}
@@ -2742,10 +2742,10 @@ static float h3w_grenade_spartan[8][2][2];
 /* Halo 3's globals' grenades block (MCC's matg layout, the 360's
 translated: 0x41C, 0x34 each - maximum count 0, equipment 0x14, projectile
 0x24): grenade type k's projectile path (NULL none) and maximum count */
-H2_ALIGN static char const *h3w_globals_grenade(struct h3_cache *cache, long k, short *maximum)
+H2_ALIGN static char const *h3w_globals_grenade(struct h3_cache *cache, int32_t k, short *maximum)
 {
-	long globals = h3_cache_find_tag(cache, 'matg', NULL), count;
-	unsigned long elements;
+	int32_t globals = h3_cache_find_tag(cache, 'matg', NULL), count;
+	uint32_t elements;
 	struct h3_cache_tag t;
 
 	*maximum = 0;
@@ -2754,8 +2754,8 @@ H2_ALIGN static char const *h3w_globals_grenade(struct h3_cache *cache, long k, 
 	{
 		return NULL;
 	}
-	*maximum = (short)h3_cache_read16(cache, elements + 0x34 * (unsigned long)k);
-	return h3_cache_tag_name(cache, h3_cache_reference(cache, elements + 0x34 * (unsigned long)k + 0x24));
+	*maximum = (short)h3_cache_read16(cache, elements + 0x34 * (uint32_t)k);
+	return h3_cache_tag_name(cache, h3_cache_reference(cache, elements + 0x34 * (uint32_t)k + 0x24));
 }
 
 /* a grenade of no detonation damage of its own (Halo 3's firebomb: its
@@ -2767,17 +2767,17 @@ fire's - the first projectile its detonation effect throws (effe events
 0x2C, 0x44 each, parts 0x20, 0x60 each, the part's tag 0x10), that
 projectile's first attached effect (attachments 0xBC, 0x20 each) -,
 h3_effects.inc's */
-H2_ALIGN static void h3w_extra_grenade_fire(struct h3_cache *cache, unsigned long projectile, long k, struct h2w_extra_grenade *x,
+H2_ALIGN static void h3w_extra_grenade_fire(struct h3_cache *cache, uint32_t projectile, int32_t k, struct h2w_extra_grenade *x,
 	struct h3w_jpt *explosion)
 {
-	long globals = h3_cache_find_tag(cache, 'matg', NULL), count, effect, e;
-	unsigned long elements, events;
+	int32_t globals = h3_cache_find_tag(cache, 'matg', NULL), count, effect, e;
+	uint32_t elements, events;
 	struct h3_cache_tag t;
 
 	if (globals != NONE && h3_cache_tag_get(cache, globals, &t) && t.address &&
 		h3_cache_block(cache, t.address + 0x41C, 0x34, &count, &elements) && k < count)
 	{
-		long equipment = h3_cache_reference(cache, elements + 0x34 * (unsigned long)k + 0x14);
+		int32_t equipment = h3_cache_reference(cache, elements + 0x34 * (uint32_t)k + 0x14);
 		struct h3_cache_tag q;
 
 		if (equipment != NONE && h3_cache_tag_get(cache, equipment, &q) && q.group_tag == 'eqip' && q.address)
@@ -2793,15 +2793,15 @@ H2_ALIGN static void h3w_extra_grenade_fire(struct h3_cache *cache, unsigned lon
 	}
 	for (e = 0; e < count && !x->h3_detonation[0]; e++)
 	{
-		long part_count, p;
-		unsigned long parts;
+		int32_t part_count, p;
+		uint32_t parts;
 
-		if (!h3_cache_block(cache, events + 0x44 * (unsigned long)e + 0x20, 0x60, &part_count, &parts))
+		if (!h3_cache_block(cache, events + 0x44 * (uint32_t)e + 0x20, 0x60, &part_count, &parts))
 			continue;
 		for (p = 0; p < part_count && !x->h3_detonation[0]; p++)
 		{
-			long thrown = h3_cache_reference(cache, parts + 0x60 * (unsigned long)p + 0x10), attachment_count, j;
-			unsigned long attachments;
+			int32_t thrown = h3_cache_reference(cache, parts + 0x60 * (uint32_t)p + 0x10), attachment_count, j;
+			uint32_t attachments;
 			struct h3_cache_tag u;
 
 			if (thrown == NONE || !h3_cache_tag_get(cache, thrown, &u) || u.group_tag != 'proj' || !u.address ||
@@ -2811,9 +2811,9 @@ H2_ALIGN static void h3w_extra_grenade_fire(struct h3_cache *cache, unsigned lon
 			}
 			for (j = 0; j < attachment_count; j++)
 			{
-				if (h3_cache_read32(cache, attachments + 0x20 * (unsigned long)j) == 'effe')
+				if (h3_cache_read32(cache, attachments + 0x20 * (uint32_t)j) == 'effe')
 				{
-					char const *n = h3_cache_tag_name(cache, h3_cache_reference(cache, attachments + 0x20 * (unsigned long)j));
+					char const *n = h3_cache_tag_name(cache, h3_cache_reference(cache, attachments + 0x20 * (uint32_t)j));
 
 					if (n && n[0])
 					{
@@ -2837,7 +2837,7 @@ H2_ALIGN static void h3_weapons_grenades_gather(struct build *build, struct h3_c
 		"objects\\weapons\\grenade\\claymore_grenade\\claymore_grenade",
 		"objects\\weapons\\grenade\\firebomb_grenade\\projectiles\\firebomb_grenade",
 	};
-	long k, wanted = H2W_GRENADE_COUNT;
+	int32_t k, wanted = H2W_GRENADE_COUNT;
 
 	h2w.extra_grenades = 0;
 	/* (the spike and firebomb grenades: on a Halo 3 multiplayer level,
@@ -2851,7 +2851,7 @@ H2_ALIGN static void h3_weapons_grenades_gather(struct build *build, struct h3_c
 	for (k = 0; k < wanted; k++)
 	{
 		char const *name = names[k];
-		long tag;
+		int32_t tag;
 		short maximum = 0;
 
 		/* (the frag's and plasma's maximum
@@ -2869,7 +2869,7 @@ H2_ALIGN static void h3_weapons_grenades_gather(struct build *build, struct h3_c
 
 			if (!listed || !listed[0])
 			{
-				platform_log("h3 weapons: this map's globals list %ld grenade types: the spike and firebomb grenades are not in it, not made here", k);
+				platform_log("h3 weapons: this map's globals list %d grenade types: the spike and firebomb grenades are not in it, not made here", k);
 				break;
 			}
 			name = listed;
@@ -2881,7 +2881,7 @@ H2_ALIGN static void h3_weapons_grenades_gather(struct build *build, struct h3_c
 		struct h3_cache_tag t, hlmt;
 		struct h2w_grenade_data *g = &h2w.grenade_data[k];
 		struct h3w_jpt explosion, attached;
-		unsigned long a;
+		uint32_t a;
 
 		if (tag == NONE || !h3_cache_tag_get(cache, tag, &t))
 		{
@@ -2928,14 +2928,14 @@ H2_ALIGN static void h3_weapons_grenades_gather(struct build *build, struct h3_c
 			response at 2 -: none a bounce (4, 5) or sticking (3) - the
 			firebomb's -: it bursts where it lands) */
 			{
-				long response_count, e;
-				unsigned long responses;
+				int32_t response_count, e;
+				uint32_t responses;
 
 				x->detonates_on_impact = h3_cache_block(cache, a + 0x270 + h3w_object_shift(cache), 0x40, &response_count, &responses) &&
 					response_count > 0;
 				for (e = 0; x->detonates_on_impact && e < response_count; e++)
 				{
-					short response = (short)h3_cache_read16(cache, responses + 0x40 * (unsigned long)e + 2);
+					short response = (short)h3_cache_read16(cache, responses + 0x40 * (uint32_t)e + 2);
 
 					if (response >= 3 && response <= 5)
 						x->detonates_on_impact = FALSE;
@@ -3013,13 +3013,13 @@ H2_ALIGN static void h3_weapons_grenades_gather(struct build *build, struct h3_c
 		g->explosion.acceleration = explosion.acceleration;
 		/* (its damage table multipliers on the Spartan, put
 		into its loaded damage effects by h3_weapons_grenade_damage_apply) */
-		if (k < (long)NUMBEROF(h3w_grenade_spartan))
+		if (k < (int32_t)NUMBEROF(h3w_grenade_spartan))
 		{
 			h3w_grenade_spartan[k][0][0] = explosion.spartan[0];
 			h3w_grenade_spartan[k][0][1] = explosion.spartan[1];
 			h3w_grenade_spartan[k][1][0] = attached.valid ? attached.spartan[0] : -1.0f;
 			h3w_grenade_spartan[k][1][1] = attached.valid ? attached.spartan[1] : -1.0f;
-			platform_log("h3 weapons: grenade %ld %s: the Spartan's explosion x%.3g/x%.3g (shield/body), stuck x%.3g/x%.3g", k,
+			platform_log("h3 weapons: grenade %d %s: the Spartan's explosion x%.3g/x%.3g (shield/body), stuck x%.3g/x%.3g", k,
 				tag_short_name(name), explosion.spartan[0], explosion.spartan[1], h3w_grenade_spartan[k][1][0], h3w_grenade_spartan[k][1][1]);
 		}
 		g->attached.valid = attached.valid;
@@ -3035,7 +3035,7 @@ H2_ALIGN static void h3_weapons_grenades_gather(struct build *build, struct h3_c
 			g->attached.acceleration = attached.acceleration;
 		}
 		h3w_grenades_made = TRUE;
-		platform_log("h3 weapons: grenade %s: model %ld; flags %lx, timer starts %d, arming %.2f, danger radius %.2f, timer %.2f..%.2f, "
+		platform_log("h3 weapons: grenade %s: model %d; flags %x, timer starts %d, arming %.2f, danger radius %.2f, timer %.2f..%.2f, "
 			"gravity %.2f; explosion %s radius %.2f..%.2f (core %.2f) damage %.0f / %.0f..%.0f acceleration %.2f%s%s", tag_short_name(name),
 			h2w.grenades[k].model, g->flags, (int)g->timer_starts, g->arming, g->danger_radius, g->timer[0], g->timer[1], g->gravity_scale,
 			explosion.name, explosion.radius[0], explosion.radius[1], explosion.radius[2], explosion.damage[0], explosion.damage[1],
@@ -3055,23 +3055,23 @@ speed by default), is an equipment of its own, H3W_CUSTOM_POWERUP */
 static struct
 {
 	char const *h3;            /* Halo 3's equipment */
-	long kit;                  /* h2w_powerups' */
+	int32_t kit;                  /* h2w_powerups' */
 } const h3w_powerups[] =
 {
 	{ "objects\\multi\\powerups\\powerup_blue\\powerup_blue", 0 },
 	{ "objects\\multi\\powerups\\powerup_red\\powerup_red", 1 },
 };
-#define H3W_POWERUP_COUNT ((long)(sizeof(h3w_powerups) / sizeof(h3w_powerups[0])))
+#define H3W_POWERUP_COUNT ((int32_t)(sizeof(h3w_powerups) / sizeof(h3w_powerups[0])))
 
 H2_ALIGN static void h3_weapons_powerups_gather(struct build *build, struct h3_cache *cache)
 {
-	long k;
+	int32_t k;
 
 	if (!h3w_level.on || (getenv("HALO_H3_POWERUPS") && !atoi(getenv("HALO_H3_POWERUPS"))))
 		return;
 	/* the yellow one */
 	{
-		long tag = h3_cache_find_tag(cache, 'eqip', H3W_CUSTOM_POWERUP);
+		int32_t tag = h3_cache_find_tag(cache, 'eqip', H3W_CUSTOM_POWERUP);
 		struct h3_cache_tag t, hlmt;
 
 		h2w_model_begin(&h2w.custom_powerup);
@@ -3085,7 +3085,7 @@ H2_ALIGN static void h3_weapons_powerups_gather(struct build *build, struct h3_c
 			if (h3w_model_add(build, &m, cache, h3_cache_reference(cache, hlmt.address), NULL, NULL) && h2w_model_finish(build, &m))
 			{
 				h2w.custom_powerup = m;
-				platform_log("h3 weapons: powerup %s: made (model %ld)", H3W_CUSTOM_POWERUP, m.model);
+				platform_log("h3 weapons: powerup %s: made (model %d)", H3W_CUSTOM_POWERUP, m.model);
 			}
 			else
 				platform_log("h3 weapons: powerup %s: its model could not be made: left out", H3W_CUSTOM_POWERUP);
@@ -3093,7 +3093,7 @@ H2_ALIGN static void h3_weapons_powerups_gather(struct build *build, struct h3_c
 	}
 	for (k = 0; k < H3W_POWERUP_COUNT; k++)
 	{
-		long tag = h3_cache_find_tag(cache, 'eqip', h3w_powerups[k].h3);
+		int32_t tag = h3_cache_find_tag(cache, 'eqip', h3w_powerups[k].h3);
 		struct h3_cache_tag t, hlmt;
 		struct h2w_model m;
 
@@ -3112,7 +3112,7 @@ H2_ALIGN static void h3_weapons_powerups_gather(struct build *build, struct h3_c
 			h2w.powerup_scale[h3w_powerups[k].kit] = 0.0f;
 			h2w.powerup_sound[h3w_powerups[k].kit] = NONE;
 			h2w.powerup_keeps_reach[h3w_powerups[k].kit] = TRUE;
-			platform_log("h3 weapons: powerup %s: Halo 3's model (%ld) on %s", h3w_powerups[k].h3, m.model, h2w_powerups[h3w_powerups[k].kit].ce);
+			platform_log("h3 weapons: powerup %s: Halo 3's model (%d) on %s", h3w_powerups[k].h3, m.model, h2w_powerups[h3w_powerups[k].kit].ce);
 		}
 		else
 			platform_log("h3 weapons: powerup %s: its model could not be made: the engine's own look stays", h3w_powerups[k].h3);
@@ -3122,7 +3122,7 @@ H2_ALIGN static void h3_weapons_powerups_gather(struct build *build, struct h3_c
 /* (h3-gren1: h3_characters.c's AI grenade types) how many of Halo 3's
 third and fourth grenade types (spike, firebomb) this level made: an AI's
 type 2 + k is thrown as itself when k is under it */
-long h3_weapons_extra_grenade_count(void)
+int32_t h3_weapons_extra_grenade_count(void)
 {
 	return h2w.extra_grenades;
 }
@@ -3138,9 +3138,9 @@ H2_ALIGN static boolean h3_weapons_grenades_h3(void)
 
 /* whether a Halo 2 kind is not made because Halo 3's weapon takes its
 collection (HALO_H3_WEAPONS) */
-H2_ALIGN static boolean h3_weapons_replaces(long kind)
+H2_ALIGN static boolean h3_weapons_replaces(int32_t kind)
 {
-	long i;
+	int32_t i;
 
 	if (!h3_weapons_on())
 		return FALSE;
@@ -3172,12 +3172,12 @@ H2_ALIGN static void h3_weapons_gather(struct build *build)
 {
 	struct h3_cache *cache;
 	char why[H3_CACHE_WHY_SIZE];
-	long i;
+	int32_t i;
 
 	h3w_bitmaps.count = 0;
 	h3w_grenades_made = FALSE;
 	{
-		long a, b, c;
+		int32_t a, b, c;
 
 		for (a = 0; a < 8; a++)
 			for (b = 0; b < 2; b++)
@@ -3197,15 +3197,15 @@ H2_ALIGN static void h3_weapons_gather(struct build *build)
 	for (i = 0; i < H3W_KIND_COUNT && h2w.count < H2W_MAXIMUM_WEAPONS; i++)
 	{
 		struct h2w_weapon *w;
-		long kind;
+		int32_t kind;
 		void h3_load_step_part(float done, float ms);
 
 		/* (the loading screen's bar on by the kinds gone through: h3_level.c) */
 		h3_load_step_part(0.7f * (float)i / (float)H3W_KIND_COUNT, 1500.0f + 4000.0f * (1.0f - (float)i / (float)H3W_KIND_COUNT));
 
-		for (kind = 0; kind < (long)(sizeof(h2w_kinds) / sizeof(h2w_kinds[0])) && strcmp(h2w_kinds[kind].collection, h3w_kinds[i].collection); kind++)
+		for (kind = 0; kind < (int32_t)(sizeof(h2w_kinds) / sizeof(h2w_kinds[0])) && strcmp(h2w_kinds[kind].collection, h3w_kinds[i].collection); kind++)
 			;
-		if (kind >= (long)(sizeof(h2w_kinds) / sizeof(h2w_kinds[0])))
+		if (kind >= (int32_t)(sizeof(h2w_kinds) / sizeof(h2w_kinds[0])))
 			continue;
 		/* (an AI's only weapon on a Halo 3 level alone; HALO_H3_HUNTER_CANNON=0
 		none, as before) */
@@ -3285,9 +3285,9 @@ H2_ALIGN static void h3_weapons_gather(struct build *build)
 acceleration, side effect and flags (Halo 3's first ten Halo 2's and this
 engine's, its headshots - bit 1 - the multiplayer ones too, as
 h2w_melee_values_write) */
-H2_ALIGN static void h3w_jpt_write(struct region *r, unsigned long root, struct h3w_jpt const *j)
+H2_ALIGN static void h3w_jpt_write(struct region *r, uint32_t root, struct h3w_jpt const *j)
 {
-	unsigned long flags = (j->flags & 0x3FF) | ((j->flags & 2) ? 1UL << 11 : 0);
+	uint32_t flags = (j->flags & 0x3FF) | ((j->flags & 2) ? 1UL << 11 : 0);
 
 	if (j->radius[1] > 0.0f)
 	{
@@ -3316,16 +3316,16 @@ H2_ALIGN static void h3w_jpt_write(struct region *r, unsigned long root, struct 
 	h2_class_modifiers' layout under its own magic) */
 	if (j->classes_read)
 	{
-		unsigned long at = root + H2_CLASS_MODIFIERS_OFFSET;
-		long k;
+		uint32_t at = root + H2_CLASS_MODIFIERS_OFFSET;
+		int32_t k;
 
 		write32(region_at(r, at + offsetof(struct h2_class_modifiers, magic)), H3_CLASS_MODIFIERS_MAGIC);
 		for (k = 0; k < H2_MAXIMUM_ARMOR_CLASSES; k++)
 		{
 			float m = j->classes[k];
-			long fixed = (long)(m * 1024.0f + 0.5f);
+			int32_t fixed = (int32_t)(m * 1024.0f + 0.5f);
 
-			write16(region_at(r, at + offsetof(struct h2_class_modifiers, multiplier) + 2 * (unsigned long)k),
+			write16(region_at(r, at + offsetof(struct h2_class_modifiers, multiplier) + 2 * (uint32_t)k),
 				(unsigned short)(fixed < 0 ? 0 : fixed > 65535 ? 65535 : fixed));
 		}
 		platform_log("h3 weapons: damage %s (%s): armor classes tough_organic x%.3g, hard_metal_solid x%.3g, soft_organic_flesh_hunter x%.3g, "
@@ -3336,9 +3336,9 @@ H2_ALIGN static void h3w_jpt_write(struct region *r, unsigned long root, struct 
 /* a Halo 3 damage effect made in a slot of the weapon's tags: the base
 (a tag index of the build, NONE none) copied, else a bare effect, with
 Halo 3's values; FALSE if the slot is taken or the region failed */
-H2_ALIGN static boolean h3w_damage_slot_make(struct region *r, unsigned long instances, long slot, long base, struct h3w_jpt const *j)
+H2_ALIGN static boolean h3w_damage_slot_make(struct region *r, uint32_t instances, int32_t slot, int32_t base, struct h3w_jpt const *j)
 {
-	unsigned long from = base >= 0 ? h2w_root(r, instances, base) : 0, root;
+	uint32_t from = base >= 0 ? h2w_root(r, instances, base) : 0, root;
 
 	if (r->b.failed || read32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * slot + 20)))
 		return FALSE;
@@ -3348,7 +3348,7 @@ H2_ALIGN static boolean h3w_damage_slot_make(struct region *r, unsigned long ins
 	write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * slot + 20), r->link + root);
 	if (!from)
 	{
-		long m;
+		int32_t m;
 
 		for (m = 0; m < MAXIMUM_NUMBER_OF_MATERIAL_TYPES; m++)
 			writef(region_at(r, root + offsetof(struct damage_effect_definition, damage.material_modifiers) + 4 * m), 1.0f);
@@ -3370,22 +3370,22 @@ damage, the last through the projectile's port data
 (h2w_projectile_values_write). which: 0 the first barrel's projectile
 (slot the weapon's damage slot, weapon_index + 3), 1 the second's (slot
 H2W_SLOT_SECOND_DAMAGE) */
-H2_ALIGN static void h3_weapons_damage_write(struct build *build, struct region *r, unsigned long instances, unsigned long projectile_root,
-	unsigned long base_projectile_root, long slot, struct h2w_weapon const *w, int which)
+H2_ALIGN static void h3_weapons_damage_write(struct build *build, struct region *r, uint32_t instances, uint32_t projectile_root,
+	uint32_t base_projectile_root, int32_t slot, struct h2w_weapon const *w, int which)
 {
 	struct h3w_weapon const *h3 = w->h3;
-	long stand_in = base_projectile_root ?
+	int32_t stand_in = base_projectile_root ?
 		(short)read16(region_at(r, base_projectile_root + offsetof(struct projectile_definition, projectile.impact_damage) + 12)) : NONE;
-	long stand_in_effect = base_projectile_root ?
+	int32_t stand_in_effect = base_projectile_root ?
 		(short)read16(region_at(r, base_projectile_root + offsetof(struct projectile_definition, projectile.effect) + 12)) : NONE;
-	long stand_in_super = base_projectile_root ?
+	int32_t stand_in_super = base_projectile_root ?
 		(short)read16(region_at(r, base_projectile_root + offsetof(struct projectile_definition, projectile.super_detonation) + 12)) : NONE;
-	long stand_in_attached = base_projectile_root ?
+	int32_t stand_in_attached = base_projectile_root ?
 		(short)read16(region_at(r, base_projectile_root + offsetof(struct projectile_definition, projectile.attached_detonation_damage) + 12)) : NONE;
-	long weapon_index = slot - (which ? H2W_SLOT_SECOND_DAMAGE : 3);
-	long effect_damage = h2w_effect_damage_part(r, instances, stand_in_effect);
-	long super_damage = h2w_effect_damage_part(r, instances, stand_in_super);
-	long attached_super = NONE;
+	int32_t weapon_index = slot - (which ? H2W_SLOT_SECOND_DAMAGE : 3);
+	int32_t effect_damage = h2w_effect_damage_part(r, instances, stand_in_effect);
+	int32_t super_damage = h2w_effect_damage_part(r, instances, stand_in_super);
+	int32_t attached_super = NONE;
 	struct h2w_projectile const *p = &w->projectiles[which];
 	int other = which ? 0 : 1;
 
@@ -3439,12 +3439,12 @@ H2_ALIGN static void h3_weapons_damage_write(struct build *build, struct region 
 			h3w_damage_slot_make(r, instances, weapon_index + H2W_SLOT_ATTACHED_SUPER_DAMAGE,
 				stand_in_attached >= 0 ? stand_in_attached : super_damage, &h3->attached_super[which]))
 		{
-			attached_super = (long)tag_id(weapon_index + H2W_SLOT_ATTACHED_SUPER_DAMAGE);
+			attached_super = (int32_t)tag_id(weapon_index + H2W_SLOT_ATTACHED_SUPER_DAMAGE);
 			h2w_projectile_values_write(r, projectile_root, p, TRUE, attached_super);
 		}
 	}
 	if (getenv("HALO_H2_WEAPON_LOG") || getenv("HALO_H2_DEBUG"))
-		platform_log("h3 weapons: %s: %simpact damage %s%.1f / %.1f..%.1f, acceleration %.3f, flags %lx (%s) on the stand-in's damage effect; "
+		platform_log("h3 weapons: %s: %simpact damage %s%.1f / %.1f..%.1f, acceleration %.3f, flags %x (%s) on the stand-in's damage effect; "
 			"detonation %s, attached %s, super %s%s; the projectile written: velocity %.1f..%.1f wu/s, range %.1f, damage range %.1f..%.1f",
 			w->name, which ? "second barrel's " : "", h3->impact[which].valid ? "" : "none: ", h3->impact[which].damage[0],
 			h3->impact[which].damage[1], h3->impact[which].damage[2], h3->impact[which].acceleration, h3->impact[which].flags,
@@ -3468,9 +3468,9 @@ charged bolt's 1 heat and 0.15 battery; the laser's beam five rounds of
 whose firing effects fire no shot fires no projectile (the laser's first
 barrel: Halo 3's aiming tracer, a projectile of no model; this engine's
 stand-in bolt would show) */
-H2_ALIGN static void h3_weapons_triggers_write(struct region *r, unsigned long root, unsigned long triggers, struct h2w_weapon const *w)
+H2_ALIGN static void h3_weapons_triggers_write(struct region *r, uint32_t root, uint32_t triggers, struct h2w_weapon const *w)
 {
-	long trigger_count = (long)read32(region_at(r, root + offsetof(struct weapon_definition, weapon.triggers)));
+	int32_t trigger_count = (int32_t)read32(region_at(r, root + offsetof(struct weapon_definition, weapon.triggers)));
 	struct h3w_weapon const *h3 = w->h3;
 
 	if (!h3 || !triggers || r->b.failed)
@@ -3501,7 +3501,7 @@ H2_ALIGN static void h3_weapons_triggers_write(struct region *r, unsigned long r
 	}
 	if (trigger_count > 1 && w->second_barrel_index != NONE)
 	{
-		unsigned long second = triggers + sizeof(struct weapon_trigger_definition);
+		uint32_t second = triggers + sizeof(struct weapon_trigger_definition);
 
 		if (h3->charges)
 		{
@@ -3543,11 +3543,11 @@ lands - on an object or the ground - plays its impact material effect,
 whose damage part is gravity_hammer_explosion: 160 damage over 0.75..1.5
 units with 3.5 acceleration, explosion_small; a strike that meets nothing
 makes none */
-H2_ALIGN static void h3_weapons_melee_area_write(struct region *r, unsigned long instances, unsigned long root, long weapon_index,
+H2_ALIGN static void h3_weapons_melee_area_write(struct region *r, uint32_t instances, uint32_t root, int32_t weapon_index,
 	struct h2w_weapon const *w)
 {
 	struct h3w_weapon const *h3 = w->h3;
-	long slot = weapon_index + H2W_SLOT_DETONATION_DAMAGE;
+	int32_t slot = weapon_index + H2W_SLOT_DETONATION_DAMAGE;
 
 	/* (every weapon: Halo 3's own camouflage ding - a round fired takes that much of its holder's active camouflage, an
 	assault rifle's 0.2, a magnum's 0.4, a sniper rifle's all of it - in place of the stand-in's; the original's
@@ -3568,7 +3568,7 @@ H2_ALIGN static void h3_weapons_melee_area_write(struct region *r, unsigned long
 	/* (the copy is of the weapon's melee damage, which does not fall off with distance; the explosion does - the
 	original's blast takes 80 at the swing, 44 at 1.9 units and 37 at 2 - so that switch is cleared on the copy) */
 	{
-		unsigned long made = h2w_root(r, instances, slot);
+		uint32_t made = h2w_root(r, instances, slot);
 
 		if (made && !r->b.failed)
 			write32(region_at(r, made + offsetof(struct damage_effect_definition, flags)),
@@ -3587,9 +3587,9 @@ H2_ALIGN static void h3_weapons_melee_area_write(struct region *r, unsigned long
 h2w_first; h2_weapons_for's convention: i * H2W_TAGS_PER_WEAPON), NONE if
 none is made. Only after the gather (h3_weapons_gather) of the level being
 made */
-long h3_weapons_for(char const *h3_name)
+int32_t h3_weapons_for(char const *h3_name)
 {
-	long i;
+	int32_t i;
 	char const *slash;
 
 	if (!h3_name || !h3_name[0])
@@ -3618,15 +3618,15 @@ void h3_weapons_grenade_damage_apply(void)
 	/* (the globals as loaded, NULL before - halo2_mode.c calls this as the
 	level's tags come in; scenario_get_game_globals asserts on none) */
 	struct game_globals *globals = global_game_globals;
-	long k;
+	int32_t k;
 
 	if (!globals)
 		return;
-	for (k = 0; k < globals->grenades.count && k < (long)NUMBEROF(h3w_grenade_spartan); k++)
+	for (k = 0; k < globals->grenades.count && k < (int32_t)NUMBEROF(h3w_grenade_spartan); k++)
 	{
 		struct game_globals_grenade *grenade = TAG_BLOCK_GET_ELEMENT(&globals->grenades, k, struct game_globals_grenade);
 		struct projectile_definition *projectile;
-		long side, e, p, written = 0;
+		int32_t side, e, p, written = 0;
 
 		if (!grenade || grenade->projectile.index == NONE || h3w_grenade_spartan[k][0][0] < 0.0f)
 			continue;
@@ -3674,7 +3674,7 @@ void h3_weapons_grenade_damage_apply(void)
 				}
 			}
 		}
-		platform_log("h3 weapons: grenade %ld (%s): %ld damage effects given the Spartan's multipliers", k,
+		platform_log("h3 weapons: grenade %d (%s): %d damage effects given the Spartan's multipliers", k,
 			tag_get_name(grenade->projectile.index), written);
 	}
 }

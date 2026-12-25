@@ -56,7 +56,7 @@ enum
 struct delta_only
 {
 	unsigned char state[DELTA_ONLY_MACHINES];
-	unsigned long since[DELTA_ONLY_MACHINES];
+	uint32_t since[DELTA_ONLY_MACHINES];
 };
 
 /* the line a Legacy player is told */
@@ -66,13 +66,13 @@ void delta_only_reset(struct delta_only *rules);
 
 /* (every few frames, for each machine) present: it has a player in the
 game; kind: the enum above; now: milliseconds. What to do */
-int delta_only_step(struct delta_only *rules, int machine, int present, int kind, unsigned long now);
+int delta_only_step(struct delta_only *rules, int machine, int present, int kind, uint32_t now);
 
 /* the line reached the machine's game at now: its drop follows */
-void delta_only_told(struct delta_only *rules, int machine, unsigned long now);
+void delta_only_told(struct delta_only *rules, int machine, uint32_t now);
 
 /* the drop was asked for at now (it's tried again until the machine has
 gone) */
-void delta_only_dropped(struct delta_only *rules, int machine, unsigned long now);
+void delta_only_dropped(struct delta_only *rules, int machine, uint32_t now);
 
 #endif

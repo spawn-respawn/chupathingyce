@@ -79,12 +79,12 @@ static struct sleep_slot sleep_slots[HALO_PORT_MAXIMUM_OBJECTS_PER_MAP];
 
 static struct
 {
-	long ticks;
-	long roots, awake, asleep;
-	long asleep_by_type[NUMBER_OF_OBJECT_TYPES];
-	long awake_by_type[NUMBER_OF_OBJECT_TYPES];
+	int32_t ticks;
+	int32_t roots, awake, asleep;
+	int32_t asleep_by_type[NUMBER_OF_OBJECT_TYPES];
+	int32_t awake_by_type[NUMBER_OF_OBJECT_TYPES];
 	/* what kept a root awake that its type did not */
-	long kept_damage, kept_functions, kept_colors, kept_garbage, kept_interpolating, kept_children, kept_countdown, kept_woken;
+	int32_t kept_damage, kept_functions, kept_colors, kept_garbage, kept_interpolating, kept_children, kept_countdown, kept_woken;
 } sleep_census;
 
 static int sleep_log_enabled = -1;
@@ -92,8 +92,8 @@ static int sleep_log_enabled = -1;
 boolean h2_object_sleep_active(
 	void)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen;
 	static int enabled = -1;
 
 	if (enabled < 0 || settings_seen != halo_settings_generation)
@@ -118,9 +118,9 @@ void h2_object_sleep_reset(
 }
 
 static struct sleep_slot *sleep_slot_get(
-	long object_index)
+	int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	short identifier = DATUM_INDEX_TO_IDENTIFIER(object_index);
 	struct sleep_slot *slot;
 
@@ -141,10 +141,10 @@ static struct sleep_slot *sleep_slot_get(
 	return slot;
 }
 
-static long sleep_root_of(
-	long object_index)
+static int32_t sleep_root_of(
+	int32_t object_index)
 {
-	long guard = 0;
+	int32_t guard = 0;
 
 	for (;;)
 	{
@@ -157,7 +157,7 @@ static long sleep_root_of(
 }
 
 boolean h2_object_sleep_awake(
-	long object_index)
+	int32_t object_index)
 {
 	struct sleep_slot *slot = sleep_slot_get(object_index);
 
@@ -165,7 +165,7 @@ boolean h2_object_sleep_awake(
 }
 
 void h2_object_sleep_begin(
-	long object_index)
+	int32_t object_index)
 {
 	struct sleep_slot *slot = sleep_slot_get(object_index);
 
@@ -174,7 +174,7 @@ void h2_object_sleep_begin(
 }
 
 void h2_object_sleep_end(
-	long object_index,
+	int32_t object_index,
 	boolean active)
 {
 	struct sleep_slot *slot = sleep_slot_get(object_index);
@@ -196,7 +196,7 @@ void h2_object_sleep_end(
 	{
 		/* (HALO_H2_SLEEP_MASK=<hex object type mask>: only those types may
 		sleep - to find which sleeping kind moves a test's path) */
-		static long mask = -1;
+		static int32_t mask = -1;
 
 		if (mask < 0)
 			mask = getenv("HALO_H2_SLEEP_MASK") ? strtol(getenv("HALO_H2_SLEEP_MASK"), NULL, 16) : 0xffff;
@@ -212,21 +212,21 @@ void h2_object_sleep_end(
 			{
 				struct object_datum *object = object_get(object_index);
 
-				platform_log("h2 sleep: unit %08lx (%s) asleep at tick %ld: damage flags %04x flags %08lx at rest %d idle %d pose %d parent %08lx",
-					(unsigned long)object_index, tag_get_name(object->definition_index), game_time_get(),
-					(unsigned)object->object.damage_flags, (unsigned long)object->object.flags,
+				platform_log("h2 sleep: unit %08x (%s) asleep at tick %d: damage flags %04x flags %08x at rest %d idle %d pose %d parent %08x",
+					(uint32_t)object_index, tag_get_name(object->definition_index), game_time_get(),
+					(unsigned)object->object.damage_flags, (uint32_t)object->object.flags,
 					TEST_FLAG(object->object.flags, _object_at_rest_bit) ? 1 : 0, (int)object->object.idle_ticks,
-					ragdolls_object_has_pose(object_index) ? 1 : 0, (unsigned long)object->object.parent_object_index);
+					ragdolls_object_has_pose(object_index) ? 1 : 0, (uint32_t)object->object.parent_object_index);
 			}
 		}
 	}
 }
 
 void h2_object_sleep_wake(
-	long object_index)
+	int32_t object_index)
 {
 	struct sleep_slot *slot;
-	long root;
+	int32_t root;
 
 	if (object_index == NONE || !h2_object_sleep_active())
 		return;
@@ -252,7 +252,7 @@ void h2_object_sleep_wake(
 
 /* (ptick.c) a root's sleep slot, for the tree's snapshot: NULL when the rule
 is off or the object has none */
-void *halo_ptick_sleep_slot(long object_index, long *size)
+void *halo_ptick_sleep_slot(int32_t object_index, int32_t *size)
 {
 	struct sleep_slot *slot;
 
@@ -267,14 +267,14 @@ void *halo_ptick_sleep_slot(long object_index, long *size)
 
 /* (ptick.c) the serial loop's bracket before a root's update, done again
 before a speculation's run and before a serial rerun after a restore */
-void halo_ptick_sleep_begin(long object_index)
+void halo_ptick_sleep_begin(int32_t object_index)
 {
 	if (object_index != NONE && h2_object_sleep_active())
 		h2_object_sleep_begin(object_index);
 }
 
 boolean h2_object_sleep_woken(
-	long object_index)
+	int32_t object_index)
 {
 	struct sleep_slot *slot = sleep_slot_get(sleep_root_of(object_index));
 
@@ -282,7 +282,7 @@ boolean h2_object_sleep_woken(
 }
 
 void h2_object_sleep_note_asleep(
-	long object_index,
+	int32_t object_index,
 	short type)
 {
 	(void)object_index;
@@ -293,7 +293,7 @@ void h2_object_sleep_note_asleep(
 }
 
 void h2_object_sleep_type_before(
-	long object_index,
+	int32_t object_index,
 	short type,
 	struct h2_object_sleep_snapshot *snapshot)
 {
@@ -329,13 +329,13 @@ static boolean sleep_weapon_busy(
 	return FALSE;
 }
 
-boolean ragdolls_object_awake(long object_index);
+boolean ragdolls_object_awake(int32_t object_index);
 
 static boolean sleep_corpse_rule(
 	void)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen;
 	static int enabled = -1;
 
 	if (enabled < 0 || settings_seen != halo_settings_generation)
@@ -354,7 +354,7 @@ static boolean sleep_corpse_rule(
 }
 
 boolean h2_object_sleep_type_activity(
-	long object_index,
+	int32_t object_index,
 	short type,
 	struct h2_object_sleep_snapshot const *snapshot)
 {
@@ -484,7 +484,7 @@ boolean h2_object_sleep_type_activity(
 }
 
 boolean h2_object_sleep_object_activity(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *definition = object_definition_get(object->definition_index);
@@ -527,8 +527,8 @@ void h2_object_sleep_census(
 	loaded, a new map): the game state came from elsewhere and the slots
 	here did not - every object awake again, as Halo 2's flags would say
 	after it restores them with the rest */
-	static long last_game_time = NONE;
-	long game_time = game_time_get();
+	static int32_t last_game_time = NONE;
+	int32_t game_time = game_time_get();
 
 	if (last_game_time == NONE || game_time != last_game_time + 1)
 		h2_object_sleep_reset();
@@ -552,7 +552,7 @@ void h2_object_sleep_census(
 				n += snprintf(line + n, sizeof(line) - n, " %s %.1f/%.1f", names[t],
 					sleep_census.awake_by_type[t] / ticks, sleep_census.asleep_by_type[t] / ticks);
 		}
-		platform_log("h2 sleep census (%ld ticks, tick %ld): roots %.1f, awake %.1f, asleep %.1f; awake/asleep by type:%s; kept by countdown %.1f woken %.1f damage %.1f functions %.1f colors %.1f garbage %.1f interp %.1f",
+		platform_log("h2 sleep census (%d ticks, tick %d): roots %.1f, awake %.1f, asleep %.1f; awake/asleep by type:%s; kept by countdown %.1f woken %.1f damage %.1f functions %.1f colors %.1f garbage %.1f interp %.1f",
 			sleep_census.ticks, game_time_get(), sleep_census.roots / ticks, sleep_census.awake / ticks,
 			sleep_census.asleep / ticks, line, sleep_census.kept_countdown / ticks, sleep_census.kept_woken / ticks,
 			sleep_census.kept_damage / ticks, sleep_census.kept_functions / ticks, sleep_census.kept_colors / ticks,

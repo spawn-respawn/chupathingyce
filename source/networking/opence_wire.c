@@ -95,7 +95,7 @@ unsigned opence_wire_advertised_flags(int reads_features, int lobby_status)
 
 /* ---------- lobby status (version 46) */
 
-static void lobby_put_long(unsigned char *at, unsigned long value)
+static void lobby_put_long(unsigned char *at, uint32_t value)
 {
 	at[0] = (unsigned char)value;
 	at[1] = (unsigned char)(value >> 8);
@@ -103,13 +103,13 @@ static void lobby_put_long(unsigned char *at, unsigned long value)
 	at[3] = (unsigned char)(value >> 24);
 }
 
-static unsigned long lobby_get_long(unsigned char const *at)
+static uint32_t lobby_get_long(unsigned char const *at)
 {
-	return (unsigned long)at[0] | (unsigned long)at[1] << 8 | (unsigned long)at[2] << 16 |
-		(unsigned long)at[3] << 24;
+	return (uint32_t)at[0] | (uint32_t)at[1] << 8 | (uint32_t)at[2] << 16 |
+		(uint32_t)at[3] << 24;
 }
 
-short opence_wire_lobby_ping_clamp(long milliseconds)
+short opence_wire_lobby_ping_clamp(int32_t milliseconds)
 {
 	if (milliseconds < 0)
 		return -1;
@@ -159,12 +159,12 @@ int opence_wire_lobby_status_read(unsigned char const *entry, int size, struct o
 	return 1;
 }
 
-void opence_wire_lobby_reply_write(unsigned char *entry, unsigned long sent_at)
+void opence_wire_lobby_reply_write(unsigned char *entry, uint32_t sent_at)
 {
 	lobby_put_long(entry, sent_at);
 }
 
-int opence_wire_lobby_reply_read(unsigned char const *entry, int size, unsigned long *sent_at)
+int opence_wire_lobby_reply_read(unsigned char const *entry, int size, uint32_t *sent_at)
 {
 	if (size != OPENCE_WIRE_LOBBY_REPLY_SIZE)
 		return 0;
@@ -328,13 +328,13 @@ int opence_wire_preview_reply_valid(struct opence_wire_preview const *reply, int
 /* (the block's numbers: 4 bytes, little-endian, signed) */
 static int king_get_int(unsigned char const *bytes)
 {
-	unsigned long value = (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) |
-		((unsigned long)bytes[2] << 16) | ((unsigned long)bytes[3] << 24);
+	uint32_t value = (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
+		((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
 
 	return value & 0x80000000ul ? -(int)(0xFFFFFFFFul - value) - 1 : (int)value;
 }
 
-long opence_wire_king_state_plain(unsigned char const *state, long size, long plain_size,
+int32_t opence_wire_king_state_plain(unsigned char const *state, int32_t size, int32_t plain_size,
 	struct opence_wire_king_hills *hills)
 {
 	struct opence_wire_king_hills read;

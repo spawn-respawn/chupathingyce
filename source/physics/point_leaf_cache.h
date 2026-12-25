@@ -45,7 +45,7 @@ enum
 		POINT_LEAF_CELLS_UP_TO(HALO_PORT_MAXIMUM_CONTRAIL_POINTS, POINT_LEAF_CONTRAIL_POINT_CELLS_MOST),
 };
 
-#define POINT_LEAF_KEY(kind, datum_index) (((long)(kind) << 16) | ((datum_index) & 0xFFFF))
+#define POINT_LEAF_KEY(kind, datum_index) (((int32_t)(kind) << 16) | ((datum_index) & 0xFFFF))
 
 /* ---------- structures */
 
@@ -57,15 +57,15 @@ struct point_leaf_cell
 	/* the least distance to the other planes, less the center's error; 0 or
 	less: nothing known */
 	real reach;
-	long leaf_index;
+	int32_t leaf_index;
 	/* the nearest planes' indices, complemented (~) for their back sides */
-	long signed_plane_indices[3];
+	int32_t signed_plane_indices[3];
 };
 
 /* ---------- globals */
 
 /* (how many leaf lookups came to the cache, and how many it answered) */
-extern unsigned long point_leaf_cache_points, point_leaf_cache_point_hits;
+extern uint32_t point_leaf_cache_points, point_leaf_cache_point_hits;
 
 /* A port that runs the game's tick on a thread of its own, while another thread
 could move particles too, points this at a function that says whether the
@@ -78,17 +78,17 @@ extern boolean (*point_leaf_cache_tick_thread)(void);
 /* bsp3d_test_point(global_bsp3d_get(), 0, point), answered from the key's
 cell when the point is well inside it (a walk otherwise, which the key's cell
 then remembers) */
-long point_leaf_cache_leaf_from_point(long key, real_point3d const *point);
+int32_t point_leaf_cache_leaf_from_point(int32_t key, real_point3d const *point);
 
 /* bsp3d_test_point(global_bsp3d_get(), 0, point), its cell kept in the seed
 for a datum yet to be made (point_leaf_cache_seed_store gives it the cell) */
-long point_leaf_cache_seed(real_point3d const *point, struct point_leaf_cell *seed);
-void point_leaf_cache_seed_store(long key, struct point_leaf_cell const *seed);
+int32_t point_leaf_cache_seed(real_point3d const *point, struct point_leaf_cell *seed);
+void point_leaf_cache_seed_store(int32_t key, struct point_leaf_cell const *seed);
 
 /* scenario_location_from_point, its leaf from point_leaf_cache_leaf_from_point
 and point_leaf_cache_seed (scenario.c) */
 struct location;
-void scenario_location_from_point_keyed(struct location *location, real_point3d const *point, long key);
+void scenario_location_from_point_keyed(struct location *location, real_point3d const *point, int32_t key);
 void scenario_location_from_point_seed(struct location *location, real_point3d const *point,
 	struct point_leaf_cell *seed);
 

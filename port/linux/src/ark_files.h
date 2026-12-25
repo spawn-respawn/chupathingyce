@@ -33,7 +33,7 @@ header) */
 #define ARK_FILES_HALO3_MODE_ID "halo3"
 #define ARK_FILES_HALO3_FOLDER "maps_halo3"
 #define ARK_FILES_HALO3_MCC_FOLDER "halo3/maps"
-int ark_files_halo3_folder(char *path, unsigned long size);
+int ark_files_halo3_folder(char *path, uint32_t size);
 int ark_files_halo3_local(void);
 
 #endif

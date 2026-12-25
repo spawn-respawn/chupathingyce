@@ -153,7 +153,7 @@ static uint32_t gcd(uint32_t a, uint32_t b)
 	return a;
 }
 
-static int rates_ok(long input_rate, long output_rate)
+static int rates_ok(int32_t input_rate, int32_t output_rate)
 {
 	return input_rate >= MINIMUM_RATE && input_rate <= MAXIMUM_SOURCE_RATE && output_rate >= MINIMUM_RATE &&
 		output_rate <= MAXIMUM_OUTPUT_RATE;
@@ -182,7 +182,7 @@ static uint8_t const *reader_get(struct reader *reader, uint32_t offset, uint32_
 	return reader->work->input + (offset - reader->window);
 }
 
-static int converter_begin(struct work *work, long input_rate, long output_rate)
+static int converter_begin(struct work *work, int32_t input_rate, int32_t output_rate)
 {
 	struct converter *converter = &work->converter;
 	uint32_t g = gcd((uint32_t)input_rate, (uint32_t)output_rate);
@@ -840,8 +840,8 @@ size_t h2_sound_codec_work_bytes(void)
 
 uint32_t h2_sound_codec_output_frames(
 	uint32_t source_frames,
-	long source_rate,
-	long output_rate)
+	int32_t source_rate,
+	int32_t output_rate)
 {
 	uint64_t frames;
 
@@ -854,8 +854,8 @@ uint32_t h2_sound_codec_output_frames(
 int h2_sound_codec_is_copy(
 	int kind,
 	int channels,
-	long rate,
-	long output_rate,
+	int32_t rate,
+	int32_t output_rate,
 	int output_channels)
 {
 	return kind == H2_SOUND_CODEC_KIND_XBOX_ADPCM && channels == output_channels && rate == output_rate;
@@ -867,7 +867,7 @@ enum h2_sound_codec_status h2_sound_codec_transcode(
 	void *read_context,
 	void *work_memory,
 	size_t work_bytes,
-	long output_rate,
+	int32_t output_rate,
 	int output_channels,
 	uint8_t *staging,
 	uint32_t staging_bytes,
@@ -886,7 +886,7 @@ enum h2_sound_codec_status h2_sound_codec_transcode_from(
 	void *read_context,
 	void *work_memory,
 	size_t work_bytes,
-	long output_rate,
+	int32_t output_rate,
 	int output_channels,
 	uint8_t *staging,
 	uint32_t staging_bytes,

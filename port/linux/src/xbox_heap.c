@@ -73,7 +73,7 @@ OpenSauce mod's own (assets_halo/<pack> with its ui.yelo). Without one, nothing 
 typedef char verify_heap_above_opensauce_window[OPENSAUCE_TAG_CACHE_TOP + PLATFORM_CE_CONVERSION_ROOM_SIZE <=
 	OPENSAUCE_HEAP_BASE ? 1 : -1];
 const char *platform_data_root(void);
-int platform_assets_folder(const char *root, const char *name, char *path, unsigned long size);
+int platform_assets_folder(const char *root, const char *name, char *path, uint32_t size);
 
 /* whether name starts with prefix (count characters of it, all when
 count < 0), in any case */
@@ -384,9 +384,9 @@ BOOL xbox_heap_reserve_window(unsigned int address, unsigned int size)
 OpenSauce's tag window mapped, which the heap decides as it starts, so it is
 started here if nothing has started it yet; decided once, before the cache is
 made, and the same for the rest of the run */
-static unsigned long heap_texture_cache_size, heap_texture_cache_standard_size;
+static uint32_t heap_texture_cache_size, heap_texture_cache_standard_size;
 
-unsigned long xbox_heap_texture_cache_size(unsigned long standard, unsigned long opensauce)
+uint32_t xbox_heap_texture_cache_size(uint32_t standard, uint32_t opensauce)
 {
 	if (!heap_texture_cache_size)
 	{

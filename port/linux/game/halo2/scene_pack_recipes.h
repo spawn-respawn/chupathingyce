@@ -28,16 +28,16 @@ struct scene_pack_recipe_entry
 {
 	char name[SCENE_PACK_RECIPES_NAME_SIZE];
 	char *text;
-	unsigned long size;
+	uint32_t size;
 	/* (a look's) when it was named last */
-	unsigned long named;
+	uint32_t named;
 };
 
 struct scene_pack_recipes
 {
 	struct scene_pack_recipe_entry made[MAXIMUM_MADE_RECIPES];
 	struct scene_pack_recipe_entry looks[MAXIMUM_LOOK_RECIPES];
-	unsigned long clock;
+	uint32_t clock;
 };
 
 /* whether name is a look's: its pool's */
@@ -51,13 +51,13 @@ int scene_pack_recipes_put(
 	struct scene_pack_recipes *recipes,
 	char const *name,
 	char *text,
-	unsigned long size,
+	uint32_t size,
 	char **replaced);
 
 /* name's text and size, NULL if it has none */
 char const *scene_pack_recipes_find(
 	struct scene_pack_recipes const *recipes,
 	char const *name,
-	unsigned long *size);
+	uint32_t *size);
 
 #endif

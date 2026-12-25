@@ -81,22 +81,22 @@ damping (0.05; the small rusty barrel's 3.0) */
 #define OP_BODY_MOTION_TYPE 0x1A
 #define OP_MOTION_DYNAMIC_MOST 3
 
-H3_ALIGN static void objphys_dump_body(struct h3_cache *cache, char const *name, long index, unsigned long at)
+H3_ALIGN static void objphys_dump_body(struct h3_cache *cache, char const *name, int32_t index, uint32_t at)
 {
 	char line[512];
 	int k, used = 0;
 
 	for (k = 0; k < 0x60 && used < (int)sizeof(line) - 8; k += 2)
-		used += snprintf(line + used, sizeof(line) - (size_t)used, "%s%04x", k % 16 ? " " : " | ", (unsigned)h3_cache_read16(cache, at + (unsigned long)k));
-	platform_log("h3 objphys: %s body %ld words%s", name, index, line);
+		used += snprintf(line + used, sizeof(line) - (size_t)used, "%s%04x", k % 16 ? " " : " | ", (unsigned)h3_cache_read16(cache, at + (uint32_t)k));
+	platform_log("h3 objphys: %s body %d words%s", name, index, line);
 }
 
 /* a shape into the kind (object space); FALSE: not a shape read here */
-H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long phmo, short type, short index,
+H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, uint32_t phmo, short type, short index,
 	struct h3_objphys_kind_data *kind, int depth)
 {
-	long count = 0;
-	unsigned long block = 0, at;
+	int32_t count = 0;
+	uint32_t block = 0, at;
 	int c;
 
 	kind->shape_type = type;
@@ -106,14 +106,14 @@ H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long
 		convex radius, 0x40, not added) */
 		if (!h3_cache_block(cache, phmo + OP_PHMO_BOXES, OP_BOX_SIZE, &count, &block) || index < 0 || index >= count)
 			return FALSE;
-		at = block + OP_BOX_SIZE * (unsigned long)index;
+		at = block + OP_BOX_SIZE * (uint32_t)index;
 		for (c = 0; c < 3; c++)
 		{
-			kind->half[c] = h3_cache_readf(cache, at + OP_BOX_HALF + 4 * (unsigned long)c);
-			kind->box_centre[c] = h3_cache_readf(cache, at + OP_BOX_TRANSLATION + 4 * (unsigned long)c);
-			kind->box_axes[c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 4 * (unsigned long)c);
-			kind->box_axes[3 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x10 + 4 * (unsigned long)c);
-			kind->box_axes[6 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x20 + 4 * (unsigned long)c);
+			kind->half[c] = h3_cache_readf(cache, at + OP_BOX_HALF + 4 * (uint32_t)c);
+			kind->box_centre[c] = h3_cache_readf(cache, at + OP_BOX_TRANSLATION + 4 * (uint32_t)c);
+			kind->box_axes[c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 4 * (uint32_t)c);
+			kind->box_axes[3 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x10 + 4 * (uint32_t)c);
+			kind->box_axes[6 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x20 + 4 * (uint32_t)c);
 		}
 		kind->shape = H3_OBJPHYS_SHAPE_BOX;
 	}
@@ -121,30 +121,30 @@ H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long
 	{
 		if (!h3_cache_block(cache, phmo + OP_PHMO_SPHERES, OP_SPHERE_SIZE, &count, &block) || index < 0 || index >= count)
 			return FALSE;
-		at = block + OP_SPHERE_SIZE * (unsigned long)index;
+		at = block + OP_SPHERE_SIZE * (uint32_t)index;
 		kind->radius = h3_cache_readf(cache, at + OP_SHAPE_RADIUS);
 		for (c = 0; c < 3; c++)
-			kind->a[c] = kind->b[c] = h3_cache_readf(cache, at + OP_SPHERE_TRANSLATION + 4 * (unsigned long)c);
+			kind->a[c] = kind->b[c] = h3_cache_readf(cache, at + OP_SPHERE_TRANSLATION + 4 * (uint32_t)c);
 		kind->shape = H3_OBJPHYS_SHAPE_SPHERE;
 	}
 	else if (type == OP_SHAPE_PILL)
 	{
 		if (!h3_cache_block(cache, phmo + OP_PHMO_PILLS, OP_PILL_SIZE, &count, &block) || index < 0 || index >= count)
 			return FALSE;
-		at = block + OP_PILL_SIZE * (unsigned long)index;
+		at = block + OP_PILL_SIZE * (uint32_t)index;
 		kind->radius = h3_cache_readf(cache, at + OP_SHAPE_RADIUS);
 		for (c = 0; c < 3; c++)
 		{
-			kind->a[c] = h3_cache_readf(cache, at + OP_PILL_BOTTOM + 4 * (unsigned long)c);
-			kind->b[c] = h3_cache_readf(cache, at + OP_PILL_TOP + 4 * (unsigned long)c);
+			kind->a[c] = h3_cache_readf(cache, at + OP_PILL_BOTTOM + 4 * (uint32_t)c);
+			kind->b[c] = h3_cache_readf(cache, at + OP_PILL_TOP + 4 * (uint32_t)c);
 		}
 		kind->shape = H3_OBJPHYS_SHAPE_CAPSULE;
 	}
 	else if (type == OP_SHAPE_POLYHEDRON)
 	{
 		/* (a polyhedron as its bounding box, as Halo 3 treats it) */
-		unsigned long rows = 0;
-		long row_count_all = 0, first_row = 0, q, row_count, vertices, k;
+		uint32_t rows = 0;
+		int32_t row_count_all = 0, first_row = 0, q, row_count, vertices, k;
 		float lo[3] = { 1e9f, 1e9f, 1e9f }, hi[3] = { -1e9f, -1e9f, -1e9f }, radius;
 
 		if (!h3_cache_block(cache, phmo + OP_PHMO_POLYHEDRA, OP_POLYHEDRON_SIZE, &count, &block) || index < 0 || index >= count ||
@@ -153,10 +153,10 @@ H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long
 			return FALSE;
 		}
 		for (q = 0; q < index; q++)
-			first_row += h3_cache_read16(cache, block + OP_POLYHEDRON_SIZE * (unsigned long)q + OP_POLYHEDRON_ROWS);
-		at = block + OP_POLYHEDRON_SIZE * (unsigned long)index;
+			first_row += h3_cache_read16(cache, block + OP_POLYHEDRON_SIZE * (uint32_t)q + OP_POLYHEDRON_ROWS);
+		at = block + OP_POLYHEDRON_SIZE * (uint32_t)index;
 		row_count = h3_cache_read16(cache, at + OP_POLYHEDRON_ROWS);
-		vertices = (long)h3_cache_read32(cache, at + OP_POLYHEDRON_VERTICES);
+		vertices = (int32_t)h3_cache_read32(cache, at + OP_POLYHEDRON_VERTICES);
 		if (row_count <= 0 || vertices < 4 || vertices > row_count * 4 || first_row + row_count > row_count_all)
 			return FALSE;
 		radius = h3_cache_readf(cache, at + OP_SHAPE_RADIUS);
@@ -166,8 +166,8 @@ H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long
 		{
 			for (c = 0; c < 3; c++)
 			{
-				float v = h3_cache_readf(cache, rows + OP_FOUR_VECTOR_SIZE * (unsigned long)(first_row + k / 4) + 0x10 * (unsigned long)c +
-					4 * (unsigned long)(k % 4));
+				float v = h3_cache_readf(cache, rows + OP_FOUR_VECTOR_SIZE * (uint32_t)(first_row + k / 4) + 0x10 * (uint32_t)c +
+					4 * (uint32_t)(k % 4));
 
 				lo[c] = MIN(lo[c], v);
 				hi[c] = MAX(hi[c], v);
@@ -185,8 +185,8 @@ H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long
 	else if (type == OP_SHAPE_LIST && depth < 2)
 	{
 		/* (a list: its first child read here - an inferred stand-in for a multi-shape crate's "simple hull") */
-		long lists, list_shapes, q, first = 0, children;
-		unsigned long lists_at, shapes_at;
+		int32_t lists, list_shapes, q, first = 0, children;
+		uint32_t lists_at, shapes_at;
 
 		if (!h3_cache_block(cache, phmo + OP_PHMO_LISTS, OP_LIST_SIZE, &lists, &lists_at) || index < 0 || index >= lists ||
 			!h3_cache_block(cache, phmo + OP_PHMO_LIST_SHAPES, OP_LIST_SHAPE_SIZE, &list_shapes, &shapes_at))
@@ -194,11 +194,11 @@ H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long
 			return FALSE;
 		}
 		for (q = 0; q < index; q++)
-			first += h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (unsigned long)q + OP_LIST_COUNT);
-		children = h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (unsigned long)index + OP_LIST_COUNT);
+			first += h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (uint32_t)q + OP_LIST_COUNT);
+		children = h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (uint32_t)index + OP_LIST_COUNT);
 		for (q = 0; q < children && first + q < list_shapes; q++)
 		{
-			unsigned long s = shapes_at + OP_LIST_SHAPE_SIZE * (unsigned long)(first + q);
+			uint32_t s = shapes_at + OP_LIST_SHAPE_SIZE * (uint32_t)(first + q);
 
 			if (objphys_shape_read(cache, phmo, (short)h3_cache_read16(cache, s), (short)h3_cache_read16(cache, s + 2), kind, depth + 1))
 				return TRUE;
@@ -213,10 +213,10 @@ H3_ALIGN static boolean objphys_shape_read(struct h3_cache *cache, unsigned long
 }
 
 /* a list shape (index) of one to three boxes into the kind's boxes: TRUE made */
-H3_ALIGN static boolean objphys_multibox_read(struct h3_cache *cache, unsigned long phmo, short index, struct h3_objphys_kind_data *kind)
+H3_ALIGN static boolean objphys_multibox_read(struct h3_cache *cache, uint32_t phmo, short index, struct h3_objphys_kind_data *kind)
 {
-	long lists, list_shapes, boxes, q, first = 0, children, b;
-	unsigned long lists_at, shapes_at, boxes_at;
+	int32_t lists, list_shapes, boxes, q, first = 0, children, b;
+	uint32_t lists_at, shapes_at, boxes_at;
 	float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
 	int c, k;
 
@@ -227,29 +227,29 @@ H3_ALIGN static boolean objphys_multibox_read(struct h3_cache *cache, unsigned l
 		return FALSE;
 	}
 	for (q = 0; q < index; q++)
-		first += h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (unsigned long)q + OP_LIST_COUNT);
-	children = h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (unsigned long)index + OP_LIST_COUNT);
+		first += h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (uint32_t)q + OP_LIST_COUNT);
+	children = h3_cache_read16(cache, lists_at + OP_LIST_SIZE * (uint32_t)index + OP_LIST_COUNT);
 	if (children < 1 || children > H3_OBJPHYS_BOXES_MOST || first + children > list_shapes)
 		return FALSE;
 	for (q = 0; q < children; q++)
 	{
-		unsigned long s = shapes_at + OP_LIST_SHAPE_SIZE * (unsigned long)(first + q);
+		uint32_t s = shapes_at + OP_LIST_SHAPE_SIZE * (uint32_t)(first + q);
 
 		if ((short)h3_cache_read16(cache, s) != OP_SHAPE_BOX || (b = (short)h3_cache_read16(cache, s + 2)) < 0 || b >= boxes)
 			return FALSE;
 	}
 	for (q = 0; q < children; q++)
 	{
-		unsigned long at = boxes_at + OP_BOX_SIZE * (unsigned long)(short)h3_cache_read16(cache, shapes_at + OP_LIST_SHAPE_SIZE *
-			(unsigned long)(first + q) + 2);
+		uint32_t at = boxes_at + OP_BOX_SIZE * (uint32_t)(short)h3_cache_read16(cache, shapes_at + OP_LIST_SHAPE_SIZE *
+			(uint32_t)(first + q) + 2);
 
 		for (c = 0; c < 3; c++)
 		{
-			kind->boxes_half[q][c] = h3_cache_readf(cache, at + OP_BOX_HALF + 4 * (unsigned long)c);
-			kind->boxes_centre[q][c] = h3_cache_readf(cache, at + OP_BOX_TRANSLATION + 4 * (unsigned long)c);
-			kind->boxes_axes[q][c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 4 * (unsigned long)c);
-			kind->boxes_axes[q][3 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x10 + 4 * (unsigned long)c);
-			kind->boxes_axes[q][6 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x20 + 4 * (unsigned long)c);
+			kind->boxes_half[q][c] = h3_cache_readf(cache, at + OP_BOX_HALF + 4 * (uint32_t)c);
+			kind->boxes_centre[q][c] = h3_cache_readf(cache, at + OP_BOX_TRANSLATION + 4 * (uint32_t)c);
+			kind->boxes_axes[q][c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 4 * (uint32_t)c);
+			kind->boxes_axes[q][3 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x10 + 4 * (uint32_t)c);
+			kind->boxes_axes[q][6 + c] = h3_cache_readf(cache, at + OP_BOX_ROTATION + 0x20 + 4 * (uint32_t)c);
 		}
 		for (k = 0; k < 8; k++)
 		{
@@ -281,13 +281,13 @@ H3_ALIGN static boolean objphys_multibox_read(struct h3_cache *cache, unsigned l
 /* a crate kind's physics read (object_tag: the 'bloc' object) and handed to
 h3_objphys.c: its kind's number, -1 none (a crate with no dynamic body; a
 plant: several bodies on more than one node, not handled yet) */
-H3_ALIGN static int objphys_kind_make(struct build *build, long object_tag, char const *made_name, struct collision_bsp const *collision)
+H3_ALIGN static int objphys_kind_make(struct build *build, int32_t object_tag, char const *made_name, struct collision_bsp const *collision)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t, h, p;
 	struct h3_objphys_kind_data kind;
-	long bodies = 0, b;
-	unsigned long body = 0;
+	int32_t bodies = 0, b;
+	uint32_t body = 0;
 	boolean dump = getenv("HALO_H3_OBJPHYS_DUMP") && atoi(getenv("HALO_H3_OBJPHYS_DUMP"));
 	int c;
 
@@ -300,7 +300,7 @@ H3_ALIGN static int objphys_kind_make(struct build *build, long object_tag, char
 	kind.acceleration_scale = h3_cache_readf(cache, t.address + OP_OBJE_ACCELERATION_SCALE);
 	kind.bounding_radius = h3_cache_readf(cache, t.address + OP_OBJE_BOUNDING_RADIUS);
 	for (c = 0; c < 3; c++)
-		kind.bounding_offset[c] = h3_cache_readf(cache, t.address + OP_OBJE_BOUNDING_OFFSET + 4 * (unsigned long)c);
+		kind.bounding_offset[c] = h3_cache_readf(cache, t.address + OP_OBJE_BOUNDING_OFFSET + 4 * (uint32_t)c);
 	if (!h3_cache_tag_get(cache, h3_cache_reference(cache, t.address + OP_OBJE_MODEL), &h) ||
 		!h3_cache_tag_get(cache, h3_cache_reference(cache, h.address + OP_HLMT_PHYSICS), &p) || p.group_tag != 'phmo' ||
 		!h3_cache_block(cache, p.address + OP_PHMO_BODIES, OP_BODY_SIZE, &bodies, &body))
@@ -316,7 +316,7 @@ H3_ALIGN static int objphys_kind_make(struct build *build, long object_tag, char
 
 		for (b = 0; b < bodies; b++)
 		{
-			unsigned long at = body + OP_BODY_SIZE * (unsigned long)b;
+			uint32_t at = body + OP_BODY_SIZE * (uint32_t)b;
 			short node = (short)h3_cache_read16(cache, at);
 
 			if ((short)h3_cache_read16(cache, at + 4) > 0)
@@ -335,7 +335,7 @@ H3_ALIGN static int objphys_kind_make(struct build *build, long object_tag, char
 	}
 	for (b = 0; b < bodies; b++)
 	{
-		unsigned long at = body + OP_BODY_SIZE * (unsigned long)b;
+		uint32_t at = body + OP_BODY_SIZE * (uint32_t)b;
 		short permutation = (short)h3_cache_read16(cache, at + 4);
 		short motion = (short)h3_cache_read16(cache, at + OP_BODY_MOTION_TYPE);
 		float mass = h3_cache_readf(cache, at + OP_BODY_MASS);
@@ -354,8 +354,8 @@ H3_ALIGN static int objphys_kind_make(struct build *build, long object_tag, char
 			if ((type != OP_SHAPE_BOX && type != OP_SHAPE_SPHERE && type != OP_SHAPE_PILL) || !objphys_shape_read(cache, p.address, type, index, &kind, 0))
 			{
 				float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
-				unsigned long vs = collision && collision->large ? 20 : 16;
-				long v;
+				uint32_t vs = collision && collision->large ? 20 : 16;
+				int32_t v;
 
 				/* (friction and restitution of the shape all the same, where it reads) */
 				objphys_shape_read(cache, p.address, type, index, &kind, 0);
@@ -363,7 +363,7 @@ H3_ALIGN static int objphys_kind_make(struct build *build, long object_tag, char
 				{
 					for (c = 0; c < 3; c++)
 					{
-						float x = readf(collision->arrays[7] + vs * (unsigned long)v + 4 * (unsigned long)c);
+						float x = readf(collision->arrays[7] + vs * (uint32_t)v + 4 * (uint32_t)c);
 
 						lo[c] = MIN(lo[c], x);
 						hi[c] = MAX(hi[c], x);
@@ -392,8 +392,8 @@ H3_ALIGN static int objphys_kind_make(struct build *build, long object_tag, char
 		kind.angular_damping = h3_cache_readf(cache, at + OP_BODY_DAMPING + 4);
 		for (c = 0; c < 3; c++)
 		{
-			kind.centre[c] = h3_cache_readf(cache, at + OP_BODY_CENTER + 4 * (unsigned long)c);
-			kind.inertia[c] = h3_cache_readf(cache, at + OP_BODY_INERTIA + 0x10 * (unsigned long)c + 4 * (unsigned long)c);
+			kind.centre[c] = h3_cache_readf(cache, at + OP_BODY_CENTER + 4 * (uint32_t)c);
+			kind.inertia[c] = h3_cache_readf(cache, at + OP_BODY_INERTIA + 0x10 * (uint32_t)c + 4 * (uint32_t)c);
 		}
 	}
 	if (dump)

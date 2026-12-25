@@ -98,9 +98,9 @@ static struct
 	/* who carried a flag at the last tick (a carrier's death this tick) */
 	boolean carrying[H2_MEDALS_PLAYERS];
 	/* the vehicle each drove at the last tick (a driver's death with it) */
-	long driving[H2_MEDALS_PLAYERS];
+	int32_t driving[H2_MEDALS_PLAYERS];
 	/* the host's sends: each record's checksum as last sent, the refresh cursor */
-	unsigned long sent[H2_MEDALS_PLAYERS];
+	uint32_t sent[H2_MEDALS_PLAYERS];
 	short cursor;
 	boolean due;
 	/* a joiner's table of the host's */
@@ -117,7 +117,7 @@ struct h2_medals_message
 void platform_log(char const *format, ...);
 /* (h2_hud.c) a postgame string of the level's HUD file by its id's name */
 char const *h2_hud_word(char const *id);
-void h2_hud_mp_event(int kind, int event, long cause_player_index, long effect_player_index);
+void h2_hud_mp_event(int kind, int event, int32_t cause_player_index, int32_t effect_player_index);
 
 /* ---------- private code */
 
@@ -133,9 +133,9 @@ static boolean h2_medals_level(void)
 	return h2_rules_level() && game_engine != NULL;
 }
 
-static struct h2_medal_record *h2_medals_own(long player_index)
+static struct h2_medal_record *h2_medals_own(int32_t player_index)
 {
-	long absolute = player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute = player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 
 	if (absolute < 0 || absolute >= H2_MEDALS_PLAYERS)
 		return NULL;
@@ -143,7 +143,7 @@ static struct h2_medal_record *h2_medals_own(long player_index)
 	return &h2_medals.records[absolute];
 }
 
-static void h2_medals_award(long player_index, int medal)
+static void h2_medals_award(int32_t player_index, int medal)
 {
 	struct h2_medal_record *record = h2_medals_own(player_index);
 
@@ -153,20 +153,20 @@ static void h2_medals_award(long player_index, int medal)
 		record->counts[medal]++;
 	h2_medals.due = TRUE;
 	if (getenv("HALO_H2_EVENT_LOG") || getenv("HALO_H2_MEDAL_LOG"))
-		platform_log("h2 medals: player %ld: %s (%d)", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), h2_medal_string_id(medal),
+		platform_log("h2 medals: player %d: %s (%d)", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), h2_medal_string_id(medal),
 			(int)record->counts[medal]);
 }
 
-static boolean h2_medals_unit_carries_flag(long unit_index)
+static boolean h2_medals_unit_carries_flag(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
-	long k;
+	int32_t k;
 
 	if (!unit)
 		return FALSE;
 	for (k = 0; k < MAXIMUM_WEAPONS_PER_UNIT; k++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[k];
+		int32_t weapon_index = unit->unit.weapon_object_indices[k];
 
 		if (weapon_index != NONE && object_try_and_get(weapon_index) && weapon_is_flag(weapon_index))
 			return TRUE;
@@ -175,7 +175,7 @@ static boolean h2_medals_unit_carries_flag(long unit_index)
 }
 
 /* the vehicle a player's unit drives, NONE for none */
-static long h2_medals_unit_driving(long unit_index)
+static int32_t h2_medals_unit_driving(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
 
@@ -188,17 +188,17 @@ static long h2_medals_unit_driving(long unit_index)
 	return unit->object.parent_object_index;
 }
 
-static boolean h2_medals_vehicle_dead(long vehicle_index)
+static boolean h2_medals_vehicle_dead(int32_t vehicle_index)
 {
 	struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 
 	return vehicle && TEST_FLAG(vehicle->object.damage_flags, _object_dead_bit);
 }
 
-static unsigned long h2_medals_checksum(struct h2_medal_record const *record)
+static uint32_t h2_medals_checksum(struct h2_medal_record const *record)
 {
 	unsigned char const *bytes = (unsigned char const *)record;
-	unsigned long checksum = 2166136261UL;
+	uint32_t checksum = 2166136261UL;
 	size_t index;
 
 	for (index = 0; index < sizeof(*record); index++)
@@ -236,7 +236,7 @@ void h2_medals_update(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct unit_datum *unit = player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
 		boolean alive = unit && !TEST_FLAG(unit->object.damage_flags, _object_dead_bit);
 
@@ -250,12 +250,12 @@ void h2_medals_update(void)
 	}
 }
 
-void h2_medals_player_killed(long killing_player_index, long dead_player_index, boolean friendly_fire,
+void h2_medals_player_killed(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire,
 	short multiple_kills, short kills_in_a_row, short marks)
 {
 	struct player_datum *killer, *dead;
 	short category = (short)(marks & 0xFF);
-	long dead_absolute, killer_absolute;
+	int32_t dead_absolute, killer_absolute;
 	struct h2_medal_record *record;
 
 	if (!h2_medals.counting || !h2_medals_level() || killing_player_index == NONE || dead_player_index == NONE ||
@@ -267,8 +267,8 @@ void h2_medals_player_killed(long killing_player_index, long dead_player_index, 
 	dead = player_try_and_get(dead_player_index);
 	if (!killer || !dead)
 		return;
-	dead_absolute = (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
-	killer_absolute = (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+	dead_absolute = (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+	killer_absolute = (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
 	record = h2_medals_own(killing_player_index);
 	if (!record)
 		return;
@@ -319,19 +319,19 @@ void h2_medals_player_killed(long killing_player_index, long dead_player_index, 
 	(void)killer_absolute;
 }
 
-void h2_medals_flag_grabbed(long player_index)
+void h2_medals_flag_grabbed(int32_t player_index)
 {
 	if (h2_medals.counting && h2_medals_level())
 		h2_medals_award(player_index, H2_MEDAL_FLAG_GRAB);
 }
 
-void h2_medals_flag_returned(long player_index)
+void h2_medals_flag_returned(int32_t player_index)
 {
 	if (h2_medals.counting && h2_medals_level())
 		h2_medals_award(player_index, H2_MEDAL_FLAG_RETURN);
 }
 
-void h2_medals_boarded(long player_index)
+void h2_medals_boarded(int32_t player_index)
 {
 	/* (the event's line and announcer on every machine; the count on the host's) */
 	if (!h2_medals_level() || player_index == NONE)
@@ -341,7 +341,7 @@ void h2_medals_boarded(long player_index)
 		h2_medals_award(player_index, H2_MEDAL_BOARDED_VEHICLE);
 }
 
-static void h2_medals_type_count(long player_index, int which)
+static void h2_medals_type_count(int32_t player_index, int which)
 {
 	struct h2_medal_record *record = h2_medals_own(player_index);
 
@@ -351,11 +351,11 @@ static void h2_medals_type_count(long player_index, int which)
 		record->type_counts[which]++;
 	h2_medals.due = TRUE;
 	if (getenv("HALO_H2_MEDAL_LOG"))
-		platform_log("h2 medals: player %ld: objective count %d (%d)", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), which,
+		platform_log("h2 medals: player %d: objective count %d (%d)", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), which,
 			(int)record->type_counts[which]);
 }
 
-void h2_medals_king_kill(long killing_player_index, long dead_player_index, boolean friendly_fire, boolean killer_on_hill,
+void h2_medals_king_kill(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire, boolean killer_on_hill,
 	boolean dead_on_hill)
 {
 	if (!h2_medals.counting || !h2_medals_level() || friendly_fire || killing_player_index == NONE ||
@@ -369,7 +369,7 @@ void h2_medals_king_kill(long killing_player_index, long dead_player_index, bool
 		h2_medals_type_count(killing_player_index, H2_MEDALS_TYPE_FROM_HILL);
 }
 
-void h2_medals_territory_changed(long previous_player_index, long holder_player_index)
+void h2_medals_territory_changed(int32_t previous_player_index, int32_t holder_player_index)
 {
 	if (!h2_medals.counting || !h2_medals_level())
 		return;
@@ -384,9 +384,9 @@ boolean h2_medals_active(void)
 	return h2_medals_level() && (h2_medals.counting || h2_medals.any_taken);
 }
 
-boolean h2_medals_record(long player_index, struct h2_medal_record *record)
+boolean h2_medals_record(int32_t player_index, struct h2_medal_record *record)
 {
-	long absolute = player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute = player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 
 	memset(record, 0, sizeof(*record));
 	if (absolute < 0 || absolute >= H2_MEDALS_PLAYERS || !h2_medals_level())
@@ -426,7 +426,7 @@ unsigned short h2_medals_network_entry_size(void)
 	return (unsigned short)sizeof(struct h2_medals_net_entry);
 }
 
-static void h2_medals_send_message(struct h2_medals_message *message, short count, long machine_index)
+static void h2_medals_send_message(struct h2_medals_message *message, short count, int32_t machine_index)
 {
 	word size = (word)(sizeof(message->header) + (size_t)count * sizeof(struct h2_medals_net_entry));
 
@@ -446,7 +446,7 @@ void h2_medals_network_send(boolean refresh)
 {
 	struct h2_medals_message message;
 	short count = 0, refreshed = 0, step;
-	long game_time = game_time_get();
+	int32_t game_time = game_time_get();
 
 	if (!h2_medals_network_wanted())
 		return;
@@ -456,7 +456,7 @@ void h2_medals_network_send(boolean refresh)
 	for (step = 0; step < H2_MEDALS_PLAYERS; step++)
 	{
 		short player_index = (short)((h2_medals.cursor + step) % H2_MEDALS_PLAYERS);
-		unsigned long checksum;
+		uint32_t checksum;
 		boolean force = refresh && refreshed < H2_MEDALS_REFRESH_PLAYERS;
 
 		if (!h2_medals.present[player_index] || !distributed_player(player_index))
@@ -480,7 +480,7 @@ void h2_medals_network_send(boolean refresh)
 		h2_medals_send_message(&message, count, NONE);
 }
 
-void h2_medals_network_send_all(long machine_index)
+void h2_medals_network_send_all(int32_t machine_index)
 {
 	struct h2_medals_message message;
 	short count = 0, player_index;
@@ -502,10 +502,10 @@ void h2_medals_network_send_all(long machine_index)
 		h2_medals_send_message(&message, count, machine_index);
 }
 
-void h2_medals_network_handle(void const *entries, short count, long machine_index)
+void h2_medals_network_handle(void const *entries, short count, int32_t machine_index)
 {
 	struct h2_medals_net_entry const *entry = (struct h2_medals_net_entry const *)entries;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short index;
 	int taken = 0;
 

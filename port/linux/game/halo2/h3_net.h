@@ -28,7 +28,7 @@ struct h3_net_game
 {
 	char map[128];               /* levels\multi\<map>\<map> */
 	char variant[32];            /* this engine's variant's name: slayer, team_slayer, ctf, oddball, king, team_king, bomb... */
-	long score_to_win;           /* (0: the variant's) */
+	int32_t score_to_win;           /* (0: the variant's) */
 	short time_limit;            /* minutes, 0 none */
 	boolean teams;
 	boolean no_friendly_fire;    /* (GENERAL SETTINGS' FRIENDLY FIRE: DISABLED) */
@@ -79,10 +79,10 @@ void h3_net_password_keys(struct h3_net_password *password);
 void h3_net_password_letter(struct h3_net_password *password, short delta);
 void h3_net_password_move(struct h3_net_password *password, short delta);
 /* the text as the line shows it: a star for each character, the caret's own in brackets */
-void h3_net_password_shown(struct h3_net_password const *password, char *out, long size);
+void h3_net_password_shown(struct h3_net_password const *password, char *out, int32_t size);
 /* the password tried: 1 it is the game's - its invite in code (80 bytes at least), the line closed; 0 it is not (the
 line stays open, its text cleared); -1 the game is no longer listed (closed) */
-int h3_net_password_try(struct h3_net_password *password, char *code, long size);
+int h3_net_password_try(struct h3_net_password *password, char *code, int32_t size);
 
 /* why the last join by an invite was refused, as the lists say it: the host's reason or this machine's own check's
 (full, closed, another version; its files are not this machine's, its map is not here); "" when it was not refused */
@@ -100,16 +100,16 @@ void h3_net_leave(char const *why);
 /* FIND GAME...: listening for the LAN's games on, off */
 void h3_net_search(boolean on);
 /* the games heard (at most `maximum`), their count */
-long h3_net_games(struct h3_net_listed *games, long maximum);
+int32_t h3_net_games(struct h3_net_listed *games, int32_t maximum);
 /* a listed game joined (its row of h3_net_games); FALSE if it can't be */
-boolean h3_net_join(long row);
+boolean h3_net_join(int32_t row);
 /* a game joined by its invite's digits from outside the front end (another title's game list, a link opened); FALSE if
 not an invite. Begun once the front end is up; the front end opens the custom games lobby for it once
 h3_net_outside_join_take says so */
 boolean h3_net_join_invite(char const *invite, int open);
 boolean h3_net_outside_join_take(void);
 /* the lobby's players (at most `maximum`), their count */
-long h3_net_players(struct h3_net_player *players, long maximum);
+int32_t h3_net_players(struct h3_net_player *players, int32_t maximum);
 /* LB / RB: this machine's player on the other team */
 boolean h3_net_change_team(void);
 /* whether this machine leads the lobby (hosts it), whether the joined game's start is counting down (seconds, NONE) */

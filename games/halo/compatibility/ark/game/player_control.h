@@ -49,10 +49,10 @@ struct unit_camera;
 
 struct player_control_globals_data
 {
-	unsigned long action_flags;
-	unsigned long action_test_flags;
-	unsigned long suppressed_action_flags;
-	unsigned long flags;
+	uint32_t action_flags;
+	uint32_t action_test_flags;
+	uint32_t suppressed_action_flags;
+	uint32_t flags;
 	struct player_control players[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 };
 
@@ -113,18 +113,18 @@ void player_control_inhibit_buttons(
 	short local_player_index,
 	word action_flags,
 	boolean persistent);
-long player_control_get_target_object_index(
+int32_t player_control_get_target_object_index(
 	short local_player_index);
 real player_control_get_field_of_view(
 	short local_player_index);
 void player_control_get_unit_camera_info(
 	short local_player_index,
 	struct player_control_unit_camera_info *camera_info);
-long player_control_get_unit_index(
+int32_t player_control_get_unit_index(
 	short local_player_index);
-long player_control_get_desired_weapon(
+int32_t player_control_get_desired_weapon(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 short player_control_get_zoom_level(
 	short local_player_index);
 real player_control_get_autoaim_level(
@@ -146,21 +146,21 @@ void player_control_aim_test_command(
 void players_unzoom_all(
 	void);
 void player_control_unzoom(
-	long unit_index);
+	int32_t unit_index);
 real_euler_angles2d const *player_control_get_facing_angles(
 	short local_player_index);
 real_vector3d *player_control_get_facing_direction(
 	short local_player_index,
 	real_vector3d *facing_direction);
 void player_control_set_desired_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short desired_weapon_index);
 void player_control_set_facing(
 	short local_player_index,
 	real_vector3d const *facing_direction);
 void player_control_new_unit(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 void player_control_initialize_for_new_map(
 	void);
 void player_control_permanent_impulse(

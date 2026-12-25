@@ -28,11 +28,11 @@ boolean h3_survival_asked(void);
 
 /* (h3_menu_basic.c) Firefight picked from the menu, at an insertion point
 (NONE: the level's first Firefight start), or the campaign picked (FALSE) */
-void h3_survival_pick(boolean on, long insertion);
+void h3_survival_pick(boolean on, int32_t insertion);
 
 /* the insertion point asked for: HALO_H3_INSERTION where it is set (tests),
 else the menu's Firefight pick's, else NONE */
-long h3_insertion_asked(void);
+int32_t h3_insertion_asked(void);
 
 /* (the mission's start) a new game: no set begun, the lives the start has */
 void h3_survival_begin(void);
@@ -41,10 +41,10 @@ void h3_survival_begin(void);
 boolean h3_survival_names(char const *name);
 
 /* a function that answers (count arguments, numbers): FALSE not one, or not known */
-boolean h3_survival_value(char const *name, float const *arguments, long count, float *value);
+boolean h3_survival_value(char const *name, float const *arguments, int32_t count, float *value);
 
 /* a function that does something: FALSE not one */
-boolean h3_survival_statement(char const *name, float const *arguments, long count);
+boolean h3_survival_statement(char const *name, float const *arguments, int32_t count);
 
 /* what a wave is, for the caller's choice of squads */
 enum
@@ -62,33 +62,33 @@ struct h3_survival_state
 	boolean pregame, bonus, over;
 	short set, round, wave; /* (from 0; -1 none begun) */
 	short waves_per_round, rounds_per_set;
-	long lives;             /* (-1: no limit) */
-	long score;
+	int32_t lives;             /* (-1: no limit) */
+	int32_t score;
 	float multiplier;       /* (the set's) */
-	long waves_begun;
-	long deaths;
-	long over_ticks;        /* (ticks since the game was over, 0 not over) */
-	long bonus_target;
+	int32_t waves_begun;
+	int32_t deaths;
+	int32_t over_ticks;        /* (ticks since the game was over, 0 not over) */
+	int32_t bonus_target;
 	/* (the bonus round's clock, as the scripts' chud_bonus_round_* set it: its ticks when stopped, the tick it
 	started at - NONE stopped -, shown; the score when it started) */
-	long bonus_timer_ticks, bonus_timer_since;
+	int32_t bonus_timer_ticks, bonus_timer_since;
 	boolean bonus_timer_shown;
-	long bonus_score_start;      /* (the bonus round's points for its lives, as the scripts set it: chud_bonus_round_set_target_score) */
+	int32_t bonus_score_start;      /* (the bonus round's points for its lives, as the scripts set it: chud_bonus_round_set_target_score) */
 };
 
 struct h3_survival_state const *h3_survival_state(void);
 short h3_survival_wave_kind(void);
 
 /* (h3_campaign.c) points for a kill, the set's multiplier applied */
-void h3_survival_award(long points);
+void h3_survival_award(int32_t points);
 
 /* (h3_campaign.c) the scripts' survival_mode_event_new: the event's name - "survival_new_wave" -, shown on the HUD */
 void h3_survival_event(char const *name);
 
 /* (h3_hud.c) the events' names, NONE-ended at count; and the one shown now (NONE: none), how long it has been up in ticks */
-long h3_survival_event_count(void);
-char const *h3_survival_event_name(long event);
-long h3_survival_event_shown(long *ticks);
+int32_t h3_survival_event_count(void);
+char const *h3_survival_event_name(int32_t event);
+int32_t h3_survival_event_shown(int32_t *ticks);
 
 /* (h3_campaign.c, each tick) the kills the players made scored: each enemy's metagame points */
 void h3_survival_kills_update(void);
@@ -97,6 +97,6 @@ void h3_survival_kills_update(void);
 here - a life taken and the player made again at a start, or none left and he stays dead */
 boolean h3_survival_death(void);
 void h3_survival_over_update(void);
-long h3_survival_bonus_ticks_left(void);
+int32_t h3_survival_bonus_ticks_left(void);
 
 #endif /* __H3_SURVIVAL_H */

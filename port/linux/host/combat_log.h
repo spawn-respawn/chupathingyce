@@ -176,7 +176,7 @@ struct combat_log_score
 struct combat_log_weapon
 {
 	/* its tag, by index and name */
-	long id;
+	int32_t id;
 	char name[COMBAT_LOG_TAG_SIZE];
 	/* the trigger pulls a second at the most (its fastest trigger's), and
 	the projectiles each makes at the most */
@@ -195,7 +195,7 @@ struct combat_log_hit
 	int attacker;
 	int victim;
 	/* the damage's tag, by index and name */
-	long damage_id;
+	int32_t damage_id;
 	char damage_name[COMBAT_LOG_TAG_SIZE];
 	int kind;
 	int area;
@@ -256,7 +256,7 @@ void combat_log_set_sinks(combat_log_sink sink, combat_log_suspect_sink suspects
 
 /* the wall clock (seconds since 1970, UTC) and the game's tick, before the
 calls of a frame */
-void combat_log_set_time(long long now, long tick);
+void combat_log_set_time(long long now, int32_t tick);
 
 /* a game began on a map (its game type's name): everything forgotten, a
 "game" line written */
@@ -280,7 +280,7 @@ void combat_log_leave(int slot, struct combat_log_player const *player);
 line), at the game's end or as it leaves; why says which ("game_end",
 "leave") */
 void combat_log_evidence(int slot, int machine, char const *why, int kinds, char const *const *names,
-	unsigned long const *counts);
+	uint32_t const *counts);
 /* a player's totals as they stand: the scoreboard line at the game's end */
 void combat_log_score(int slot, struct combat_log_score const *score);
 /* a client's hit report: whose (slot), from which machine, its damage's
@@ -301,7 +301,7 @@ did); the "kill" line */
 void combat_log_kill(struct combat_log_kill const *kill);
 /* a machine's checks the server refused this game (host_evidence.h's
 kind's name), as many more as since last told */
-void combat_log_refused(int machine, char const *kind, unsigned long count);
+void combat_log_refused(int machine, char const *kind, uint32_t count);
 
 /* each frame: each player's minute written once it is up */
 void combat_log_update(void);

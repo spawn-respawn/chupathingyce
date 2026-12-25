@@ -68,19 +68,19 @@ prepared to be made in memory as it loads (halo2_mode_direct_header) - no
 level file is made. FALSE, path untouched, for a map that is not Halo 2's or
 outside the mode; TRUE with path empty if it is Halo 2's and could not be
 prepared (logged) */
-boolean halo2_mode_map_path(char const *map_name, char *path, long size);
+boolean halo2_mode_map_path(char const *map_name, char *path, int32_t size);
 
 /* (physical_memory_map.h) the tag cache's size: Halo 2 mode's 64 MB, Halo 3
 mode's HALO3_MODE_TAG_CACHE_SIZE, else halo_size - asked for before the
 first allocation, the same all run */
-unsigned long halo2_mode_tag_cache_size(unsigned long halo_size);
+uint32_t halo2_mode_tag_cache_size(uint32_t halo_size);
 /* (Halo 3 mode only: its missions' tags and a structure BSP's part; no more
 than physical_memory_map.h's TAG_CACHE_MAXIMUM_SIZE) */
 #define HALO3_MODE_TAG_CACHE_SIZE 0x6000000UL
 
 /* (halo_port_capacity.h) the game state's address: Halo 2 mode's, above its
 tag cache, else halo_base */
-unsigned long halo2_mode_game_state_base(unsigned long halo_base);
+uint32_t halo2_mode_game_state_base(uint32_t halo_base);
 
 /* (cache_files.c) whether map_name (as a game names it, its path or its bare
 name) is a Halo 2 map in maps_halo2: Halo 2 mode only */
@@ -88,7 +88,7 @@ boolean halo2_mode_map_installed(char const *map_name);
 /* whether the mode is on and map_name is no map of its game (nor Halo's ui
 map, its menus' level): cache_files_map_loadable refuses it, the reason in
 reason when given */
-boolean halo2_mode_refuses_map(char const *map_name, char *reason, long reason_size);
+boolean halo2_mode_refuses_map(char const *map_name, char *reason, int32_t reason_size);
 /* (the dedicated server's playlist and sv_map) whether map_name is one of
 Halo 2's multiplayer maps in maps_halo2: Halo 2 mode only, never a campaign
 level */
@@ -108,12 +108,12 @@ int halo2_mode_title_playable(int title);
 /* a game of title picked in a game list, by its invite link or its address
 (host order; 0 for none): this copy started again in that title's mode to
 join it (launcher.c); FALSE when it can't be */
-boolean halo2_mode_switch_to_title(int title, char const *link, unsigned long address);
+boolean halo2_mode_switch_to_title(int title, char const *link, uint32_t address);
 /* the same for a game of this title on another set of its files that this
 copy has too (browser.h's browser_files_switch gives its pick: halo2_xbox
 ...): started again in that pick, which joins it by its invite (link) or
 address, and comes back to this one after. FALSE when it can't */
-boolean halo2_mode_switch_to_files(char const *pick, char const *link, unsigned long address);
+boolean halo2_mode_switch_to_files(char const *pick, char const *link, uint32_t address);
 
 /* (cache_files_windows.c) the header of the Halo 2 level map_name, prepared
 by its resolve (halo2_mode_map_path) and made in memory as it loads: no
@@ -122,7 +122,7 @@ boolean halo2_mode_direct_header(char const *map_name, void *header);
 
 /* (cache_files_windows.c) size bytes at offset of the loading level's
 virtual file (its kit's data, BSP stubs, pixels), into buffer */
-boolean halo2_mode_direct_read(unsigned long offset, unsigned long size, void *buffer);
+boolean halo2_mode_direct_read(uint32_t offset, uint32_t size, void *buffer);
 
 /* (cache_files_windows.c) the level map_name's slot holds another map now:
 what was made for it let go */
@@ -130,28 +130,28 @@ void halo2_mode_direct_unload(char const *map_name);
 
 /* (cache_files.c) the level map_name's tags made into tags (room bytes), its
 header made whole; FALSE, why said, if it could not be made */
-boolean halo2_mode_direct_make(char const *map_name, void *tags, unsigned long room, void *header, char *why,
-	long why_size);
+boolean halo2_mode_direct_make(char const *map_name, void *tags, uint32_t room, void *header, char *why,
+	int32_t why_size);
 
 /* (cache_files.c) a level's tags made after its own as its header names
 them, *tag_data_size grown by them; TRUE for a map with none */
-boolean halo2_mode_tags_made(void const *header, void *tags, unsigned long *tag_data_size, unsigned long room,
+boolean halo2_mode_tags_made(void const *header, void *tags, uint32_t *tag_data_size, uint32_t room,
 	char const *map_name);
 
 /* (cache_files.c) the largest file a map's header may give: a Halo 3 mode
 mission made in parts ('h3lv' at 0x700) names its parts' windows of its
 virtual file past the Xbox's 0x11600000 */
-long halo2_mode_file_length_limit(void const *header);
+int32_t halo2_mode_file_length_limit(void const *header);
 /* (cache_files.c, the tag check) the size of the tags checked - a Halo 3
 mission made in parts: with its first part's image after them -, the check's
 graph rules set first (halo2_hooks.h), and the tags' own size set back after
 it */
 void halo2_mode_tags_check_begin(void);
-long halo2_mode_tags_check_size(long tag_data_size);
-void halo2_mode_tags_checked(long tag_data_size);
+int32_t halo2_mode_tags_check_size(int32_t tag_data_size);
+void halo2_mode_tags_checked(int32_t tag_data_size);
 /* (cache_files.c) a Halo 2 level's tags loaded: its sounds and its bitmaps'
 sources opened (the player's MCC .dat files, read in place) */
-void halo2_mode_level_loaded(char const *map_name, long scenario_tag_index);
+void halo2_mode_level_loaded(char const *map_name, int32_t scenario_tag_index);
 
 /* (cache_files.c) a map's tags unloaded: a Halo 2 level's sounds let go,
 before the sound cache closes, then its bitmaps' sources, after the
@@ -162,12 +162,12 @@ void halo2_mode_level_unloaded(void);
 /* (cache_files_windows.c) a read of a Halo 2 level's bitmap pixels that its
 sources serve (a bitmap left in textures.dat, or made full size on demand):
 TRUE with *read set, served; FALSE for any other read */
-boolean halo2_mode_bitmap_read(long tag_index, long offset, long size, void *buffer, boolean *read);
+boolean halo2_mode_bitmap_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer, boolean *read);
 
 /* (tag_schema_render.c) whether size bytes of pixels at offset are a Halo 2
 mode level's left in the player's textures.dat (h2_texture_source.h's
 range, above any file's length), which the level's reads serve */
-boolean halo2_mode_pixels_range_contains(long offset, long size);
+boolean halo2_mode_pixels_range_contains(int32_t offset, int32_t size);
 
 /* (cache_files.c) a map was loaded: the mode's per-map answers asked again */
 void halo2_mode_map_loaded(void);
@@ -176,7 +176,7 @@ void halo2_mode_map_loaded(void);
 campaign ones, each given to found with its title (its file's name for one
 of no known title); how many. None outside the mode. A map's game name is
 <file>@halo2 (Chupathingy's pack notation), or its bare file name */
-long halo2_mode_list_maps(boolean campaign, void (*found)(char const *file, char const *title, void *context),
+int32_t halo2_mode_list_maps(boolean campaign, void (*found)(char const *file, char const *title, void *context),
 	void *context);
 
 /* (ui_map_list.c) a Halo 2 map's own picture (Project Ark's h2_map_picture.c:
@@ -195,7 +195,7 @@ whose host is not on this network (system link plays: the host's address
 private, link-local or loopback - network_rules_address_is_local); online
 games not yet (the player is told) */
 struct network_game_client;
-boolean halo2_mode_join_refused(char const *map_name, unsigned long version, struct network_game_client *client);
+boolean halo2_mode_join_refused(char const *map_name, uint32_t version, struct network_game_client *client);
 
 /* a Halo 2 or Halo 3 mode map's identity, the version a host sends in its
 game record (cache_files_map_version): which files it is (its top 4 bits:
@@ -203,10 +203,10 @@ game record (cache_files_map_version): which files it is (its top 4 bits:
 of its shared.map, so a client of other files is told before the game
 starts (halo2_mode_join_refused) rather than never loading the level. 0 for
 any other map, or outside those modes; a host of 0 is checked for nothing */
-unsigned long halo2_mode_map_identity(char const *map_name);
+uint32_t halo2_mode_map_identity(char const *map_name);
 
 /* whether a machine from elsewhere is kept out of this one's game: in Halo
 2 mode, one whose address (host order) is not on this network */
-boolean halo2_mode_remote_machine_refused(unsigned long address);
+boolean halo2_mode_remote_machine_refused(uint32_t address);
 
 #endif

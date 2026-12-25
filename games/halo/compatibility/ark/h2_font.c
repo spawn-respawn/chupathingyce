@@ -47,10 +47,10 @@ the left and its middle 190 down.
 #ifdef __linux__
 char *realpath(char const *path, char *resolved);
 #endif
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 void platform_log(const char *format, ...);
-long hud_get_font_index(void);
-long interface_get_tag_index(short interface_tag_index);
+int32_t hud_get_font_index(void);
+int32_t interface_get_tag_index(short interface_tag_index);
 
 #ifndef H2F_SCALE_AT_1080
 #define H2F_SCALE_AT_1080 1.27f
@@ -74,7 +74,7 @@ struct h2f_character
 	word character;
 	short character_width, bitmap_width, bitmap_height, bitmap_origin_x, bitmap_origin_y, hardware_character_index;
 	word pad;
-	long pixels_offset;
+	int32_t pixels_offset;
 };
 
 struct h2f_made
@@ -85,7 +85,7 @@ struct h2f_made
 	unsigned char *pixels;
 	real scale;
 	void *characters_address;
-	long pixels_size;
+	int32_t pixels_size;
 	short ascent, descent, leading;
 	/* (the tag and size a making found no font file for) */
 	struct font_header *missing_font;
@@ -94,33 +94,33 @@ struct h2f_made
 
 static struct h2f_made h2f_made[H2F_FONTS];
 /* (HALO_GPU_STATS on the Vita tier: how many times a font was made, d3d8_gxm.c) */
-unsigned long h2_font_remakes, h2_font_repoints, h2_font_missing;
+uint32_t h2_font_remakes, h2_font_repoints, h2_font_missing;
 
-static unsigned long h2f_read32(unsigned char const *p)
+static uint32_t h2f_read32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static unsigned long h2f_read16(unsigned char const *p)
+static uint32_t h2f_read16(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8);
 }
 
-static unsigned short h2f_font_pixel(long alpha, long color)
+static unsigned short h2f_font_pixel(int32_t alpha, int32_t color)
 {
 	return (unsigned short)((((alpha << 1) | (alpha & 1)) << 12) | color);
 }
 
 /* a glyph's run-length coded pixels to A4R4G4B4 (as h2m_font_decode) */
-static long h2f_font_decode(unsigned char const *source, long size, unsigned short *out, long out_count)
+static int32_t h2f_font_decode(unsigned char const *source, int32_t size, unsigned short *out, int32_t out_count)
 {
-	long count = 0, color = 0xFFF;
+	int32_t count = 0, color = 0xFFF;
 
 #define H2F_PUT(v) do { if (count < out_count) out[count] = (unsigned short)(v); count++; } while (0)
 	while (size > 0)
 	{
-		unsigned long code = source[0], type = code >> 6;
-		long length = 1, i;
+		uint32_t code = source[0], type = code >> 6;
+		int32_t length = 1, i;
 
 		if (type > 1)
 		{
@@ -133,7 +133,7 @@ static long h2f_font_decode(unsigned char const *source, long size, unsigned sho
 			{
 				static signed char const runs[8] = { 0, 4, 3, 2, 5, 4, 3, 2 };
 				static unsigned char const opaque[8] = { 0, 1, 1, 1, 0, 0, 0, 0 };
-				long run = runs[code & 7], pixel = opaque[code & 7] ? (color | 0xF000) : color;
+				int32_t run = runs[code & 7], pixel = opaque[code & 7] ? (color | 0xF000) : color;
 
 				H2F_PUT(h2f_font_pixel((code >> 3) & 7, color));
 				for (i = 0; i < run; i++)
@@ -142,7 +142,7 @@ static long h2f_font_decode(unsigned char const *source, long size, unsigned sho
 		}
 		else
 		{
-			long run = (long)(code & 0x3F);
+			int32_t run = (int32_t)(code & 0x3F);
 
 			if (run == 0 && type == 0)
 			{
@@ -157,7 +157,7 @@ static long h2f_font_decode(unsigned char const *source, long size, unsigned sho
 			}
 			else
 			{
-				long pixel = h2f_font_pixel(type == 0 ? 0 : 7, color);
+				int32_t pixel = h2f_font_pixel(type == 0 ? 0 : 7, color);
 
 				for (i = 0; i < run; i++)
 					H2F_PUT(pixel);
@@ -173,7 +173,7 @@ static long h2f_font_decode(unsigned char const *source, long size, unsigned sho
 /* the player's h2_fonts folder: HALO_H2_FONTS, Halo 2's own folder's
 (d:\\halo2\\h2_fonts), else beside the folder of the maps (as h2_menu_make.c
 finds it): FALSE if not there */
-static boolean h2f_fonts_directory(char *out, long out_size)
+static boolean h2f_fonts_directory(char *out, int32_t out_size)
 {
 	char const *override = getenv("HALO_H2_FONTS");
 	char guest[600], host[1024], resolved[1024];
@@ -202,7 +202,7 @@ static boolean h2f_fonts_directory(char *out, long out_size)
 		/* (the Vita's insider app: its own folder has no font, the stable app's - where
 		Setup sends it - is only read, HALO_READ_FALLBACK) */
 		{
-			extern int xbox_files_read_fallback_directory(const char *host_directory, char *out, unsigned long out_size);
+			extern int xbox_files_read_fallback_directory(const char *host_directory, char *out, uint32_t out_size);
 			char other[1024];
 
 			if (xbox_files_read_fallback_directory(host, other, sizeof(other)))
@@ -247,11 +247,11 @@ static boolean h2f_fonts_directory(char *out, long out_size)
 }
 
 /* the font file the table names for a font index */
-static boolean h2f_font_file(char const *directory, long custom_font, char *name, long name_size)
+static boolean h2f_font_file(char const *directory, int32_t custom_font, char *name, int32_t name_size)
 {
 	char path[1100], line[128];
 	FILE *file;
-	long k = 0;
+	int32_t k = 0;
 	boolean found = FALSE;
 
 	snprintf(path, sizeof(path), "%s/font_table.txt", directory);
@@ -287,7 +287,7 @@ static void h2f_let_go(struct h2f_made *made)
 }
 
 /* the glyph of a character: its index in the font file (0xFFFF: none) */
-static long h2f_glyph_char(long k)
+static int32_t h2f_glyph_char(int32_t k)
 {
 	return k < 95 ? H2F_FIRST_GLYPH + k : 160 + (k - 95);
 }
@@ -300,12 +300,12 @@ static boolean h2f_make(struct h2f_made *made, struct font_header *font, real sc
 	char directory[1024], name[64], path[1200];
 	FILE *file;
 	unsigned char head[12], record[16];
-	unsigned long file_size;
-	long k, total = 0, glyphs = 95 + 96;
+	uint32_t file_size;
+	int32_t k, total = 0, glyphs = 95 + 96;
 	struct h2f_character *characters;
 	short *table;
 	unsigned char *pixels = NULL;
-	long capacity = 0;
+	int32_t capacity = 0;
 	short ascent, descent, leading;
 
 	if (!h2f_fonts_directory(directory, sizeof(directory)) || !h2f_font_file(directory, H2F_HUD_FONT, name, sizeof(name)))
@@ -315,7 +315,7 @@ static boolean h2f_make(struct h2f_made *made, struct font_header *font, real sc
 		return FALSE;
 	platform_log("h2 font: Halo 2's font file %s", path);
 	fseek(file, 0, SEEK_END);
-	file_size = (unsigned long)ftell(file);
+	file_size = (uint32_t)ftell(file);
 	if (file_size <= H2F_FONT_GLYPHS || fseek(file, H2F_FONT_HEADER, SEEK_SET) != 0 || fread(head, 1, sizeof(head), file) != sizeof(head))
 	{
 		fclose(file);
@@ -340,24 +340,24 @@ static boolean h2f_make(struct h2f_made *made, struct font_header *font, real sc
 		table[k] = -1;
 	for (k = 0; k < glyphs; k++)
 	{
-		long c = h2f_glyph_char(k), w, h;
+		int32_t c = h2f_glyph_char(k), w, h;
 		unsigned char raw[4];
-		unsigned long index, offset, size;
+		uint32_t index, offset, size;
 		unsigned short *texels;
 		unsigned char *source, *alpha, *out;
-		long sw, sh, x, y;
+		int32_t sw, sh, x, y;
 		struct h2f_character *ch = &characters[k];
 
-		if (fseek(file, (long)(H2F_FONT_INDEX + 4 * c), SEEK_SET) != 0 || fread(raw, 1, 4, file) != 4)
+		if (fseek(file, (int32_t)(H2F_FONT_INDEX + 4 * c), SEEK_SET) != 0 || fread(raw, 1, 4, file) != 4)
 			continue;
 		index = h2f_read32(raw);
-		if (H2F_FONT_GLYPHS + 16UL * index + 16 > file_size || fseek(file, (long)(H2F_FONT_GLYPHS + 16UL * index), SEEK_SET) != 0 ||
+		if (H2F_FONT_GLYPHS + 16UL * index + 16 > file_size || fseek(file, (int32_t)(H2F_FONT_GLYPHS + 16UL * index), SEEK_SET) != 0 ||
 			fread(record, 1, 16, file) != 16)
 		{
 			continue;
 		}
-		w = (long)h2f_read16(record + 4);
-		h = (long)h2f_read16(record + 6);
+		w = (int32_t)h2f_read16(record + 4);
+		h = (int32_t)h2f_read16(record + 6);
 		size = h2f_read16(record + 2);
 		offset = h2f_read32(record + 12);
 		if (w > 128 || h > 128 || offset + size > file_size)
@@ -370,16 +370,16 @@ static boolean h2f_make(struct h2f_made *made, struct font_header *font, real sc
 			continue;
 		texels = calloc((size_t)(w * h), 2);
 		source = malloc(size);
-		if (!texels || !source || fseek(file, (long)offset, SEEK_SET) != 0 || fread(source, 1, size, file) != size)
+		if (!texels || !source || fseek(file, (int32_t)offset, SEEK_SET) != 0 || fread(source, 1, size, file) != size)
 		{
 			free(texels);
 			free(source);
 			continue;
 		}
-		h2f_font_decode(source, (long)size, texels, w * h);
+		h2f_font_decode(source, (int32_t)size, texels, w * h);
 		free(source);
-		sw = (long)floor(scale * (real)w + 0.5f);
-		sh = (long)floor(scale * (real)h + 0.5f);
+		sw = (int32_t)floor(scale * (real)w + 0.5f);
+		sh = (int32_t)floor(scale * (real)h + 0.5f);
 		sw = sw < 1 ? 1 : sw;
 		sh = sh < 1 ? 1 : sh;
 		alpha = malloc((size_t)(w * h));
@@ -398,7 +398,7 @@ static boolean h2f_make(struct h2f_made *made, struct font_header *font, real sc
 		for (y = 0; y < sh; y++)
 		{
 			real fy = ((real)y + 0.5f) / scale - 0.5f;
-			long y0 = fy < 0 ? 0 : (long)fy, y1 = y0 + 1 < h ? y0 + 1 : y0;
+			int32_t y0 = fy < 0 ? 0 : (int32_t)fy, y1 = y0 + 1 < h ? y0 + 1 : y0;
 			real ty = fy < 0 ? 0 : fy - (real)y0;
 
 			if (y0 >= h)
@@ -406,7 +406,7 @@ static boolean h2f_make(struct h2f_made *made, struct font_header *font, real sc
 			for (x = 0; x < sw; x++)
 			{
 				real fx = ((real)x + 0.5f) / scale - 0.5f;
-				long x0 = fx < 0 ? 0 : (long)fx, x1 = x0 + 1 < w ? x0 + 1 : x0;
+				int32_t x0 = fx < 0 ? 0 : (int32_t)fx, x1 = x0 + 1 < w ? x0 + 1 : x0;
 				real tx = fx < 0 ? 0 : fx - (real)x0, v;
 
 				if (x0 >= w)
@@ -453,7 +453,7 @@ static boolean h2f_make(struct h2f_made *made, struct font_header *font, real sc
 pixels, made once): cheap, no file read */
 static boolean h2f_point(struct h2f_made *made, struct font_header *font)
 {
-	long glyphs = 95 + 96;
+	int32_t glyphs = 95 + 96;
 
 	made->font = font;
 	font->ascending_height = made->ascent;
@@ -470,7 +470,7 @@ static boolean h2f_point(struct h2f_made *made, struct font_header *font)
 	}
 	/* (the characters keep this alone: tables 1.. point to none, past 255) */
 	{
-		long t;
+		int32_t t;
 
 		for (t = 1; t < font->character_tables.count; t++)
 		{
@@ -502,11 +502,11 @@ static real h2f_scale(void)
 void hud_print_message(short local_player_index, wchar_t const *message);
 static void h2f_test_message(void)
 {
-	static unsigned long last;
+	static uint32_t last;
 	char const *text = HALO_ENV_ONCE("HALO_H2_FONT_TEST");
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	wchar_t wide[128];
-	long k;
+	int32_t k;
 
 	if (!text || !text[0] || now - last < 3000)
 		return;
@@ -517,10 +517,10 @@ static void h2f_test_message(void)
 	hud_print_message(0, wide);
 }
 
-boolean h2_font_is_halo2(long font_index)
+boolean h2_font_is_halo2(int32_t font_index)
 {
 	struct font_header *font;
-	long k;
+	int32_t k;
 
 	if (font_index == NONE)
 		return FALSE;
@@ -535,7 +535,7 @@ boolean h2_font_is_halo2(long font_index)
 
 void h2_font_ensure(void)
 {
-	long fonts[H2F_FONTS], k;
+	int32_t fonts[H2F_FONTS], k;
 	real scale = h2f_scale();
 
 	fonts[0] = hud_get_font_index();
@@ -562,7 +562,7 @@ void h2_font_ensure(void)
 			{
 				h2_font_repoints++;
 				if (h2_font_repoints <= 4 || !(h2_font_repoints % 1000))
-					platform_log("h2 font: tag %ld (%s) pointed at its font again (%s; %lu times)", fonts[k], k ? "terminal" : "HUD",
+					platform_log("h2 font: tag %d (%s) pointed at its font again (%s; %u times)", fonts[k], k ? "terminal" : "HUD",
 						h2f_made[k].font != font ? "another tag" : "its characters another's", h2_font_repoints);
 				continue;
 			}
@@ -575,12 +575,12 @@ void h2_font_ensure(void)
 			continue;
 		/* (a new size, or none made yet: made from the font file) */
 		if (h2f_made[k].characters)
-			platform_log("h2 font: tag %ld (%s) made again: scale %.3f to %.3f", fonts[k], k ? "terminal" : "HUD", h2f_made[k].scale, scale);
+			platform_log("h2 font: tag %d (%s) made again: scale %.3f to %.3f", fonts[k], k ? "terminal" : "HUD", h2f_made[k].scale, scale);
 		h2f_let_go(&h2f_made[k]);
 		if (h2f_make(&h2f_made[k], font, scale))
 		{
 			h2_font_remakes++;
-			platform_log("h2 font: tag %ld (%s) in Halo 2's font at %.2f: ascent %d descent %d", fonts[k], k ? "terminal" : "HUD", scale,
+			platform_log("h2 font: tag %d (%s) in Halo 2's font at %.2f: ascent %d descent %d", fonts[k], k ? "terminal" : "HUD", scale,
 				font->ascending_height, font->descending_height);
 		}
 		else
@@ -588,7 +588,7 @@ void h2_font_ensure(void)
 			h2f_made[k].missing_font = font;
 			h2f_made[k].missing_scale = scale;
 			h2_font_missing++;
-			platform_log("h2 font: tag %ld not remade (no Halo 2 font file: d:\\halo2\\h2_fonts or h2_fonts beside "
+			platform_log("h2 font: tag %d not remade (no Halo 2 font file: d:\\halo2\\h2_fonts or h2_fonts beside "
 				"the maps folder, font_table.txt and its fonts); not tried again for this map", fonts[k]);
 		}
 	}

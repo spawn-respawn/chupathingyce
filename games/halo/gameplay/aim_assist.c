@@ -198,7 +198,7 @@ static boolean unit_get_aim_assist_parameters(
 				parameters->magnetism_angle= weapon_definition->weapon.aim_assist_parameters.magnetism_angle*inverse_magnification;
 				parameters->magnetism_distance= weapon_definition->weapon.aim_assist_parameters.magnetism_distance*magnification;
 				parameters->deviation_angle= MAX(weapon_definition->weapon.aim_assist_parameters.deviation_angle,
-					weapon_definition->weapon.aim_assist_parameters.autoaim_angle)*inverse_magnification; HALO2({ void h3_spec_aim_weapon(long weapon_definition_index, real magnification, struct aim_assist_parameters const *parameters); /* port: a Halo 3 weapon's own aim assist falloff distances (h3_spec_weapons.c) */ h3_spec_aim_weapon(weapon->definition_index, magnification, parameters); })
+					weapon_definition->weapon.aim_assist_parameters.autoaim_angle)*inverse_magnification; HALO2({ void h3_spec_aim_weapon(int32_t weapon_definition_index, real magnification, struct aim_assist_parameters const *parameters); /* port: a Halo 3 weapon's own aim assist falloff distances (h3_spec_weapons.c) */ h3_spec_aim_weapon(weapon->definition_index, magnification, parameters); })
 
 				return TRUE;
 			}
@@ -636,7 +636,7 @@ int32_t player_aim_projectile(
 
 			if (aim_assist(&parameters, &camera_position, &camera_direction, player->unit_index, player->team_index, &target))
 			{
-				HALO2({ extern void h3_spec_aim_point(long unit_index, long target_object_index, real_point3d const *from, real_vector3d const *direction, real_point3d *point, real *autoaim_level); /* port: a Halo 3 weapon's autoaim pulls to the target's head or pelvis (h3_spec_weapons.c) */ h3_spec_aim_point(player->unit_index, target.object_index, &camera_position, &camera_direction, &target.position, &target.autoaim_level); })
+				HALO2({ extern void h3_spec_aim_point(int32_t unit_index, int32_t target_object_index, real_point3d const *from, real_vector3d const *direction, real_point3d *point, real *autoaim_level); /* port: a Halo 3 weapon's autoaim pulls to the target's head or pelvis (h3_spec_weapons.c) */ h3_spec_aim_point(player->unit_index, target.object_index, &camera_position, &camera_direction, &target.position, &target.autoaim_level); })
 				vector_from_points3d(position, &target.position, &target_direction);
 				if (normalize3d(&target_direction)==0.f)
 				{
@@ -644,7 +644,7 @@ int32_t player_aim_projectile(
 				}
 
 				autoaim_level= target.autoaim_level;
-				target_object_index= target.object_index; HALO2({ long h3_spec_aim_target(long target_object_index, real autoaim_level); /* port: a Halo 3 weapon's round is guided to what its autoaim reaches only (h3_spec_weapons.c) */ target_object_index= h3_spec_aim_target(target_object_index, autoaim_level); })
+				target_object_index= target.object_index; HALO2({ int32_t h3_spec_aim_target(int32_t target_object_index, real autoaim_level); /* port: a Halo 3 weapon's round is guided to what its autoaim reaches only (h3_spec_weapons.c) */ target_object_index= h3_spec_aim_target(target_object_index, autoaim_level); })
 			}
 		}
 

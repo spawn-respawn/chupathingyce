@@ -694,7 +694,7 @@ boolean pc_menu_keyboard_prompt(
 /* port: the width of that prompt, 0 where the picture is the prompt
 (port/linux/game/menu_tags.c) */
 short pc_menu_keyboard_prompt_width(
-	long which);
+	int32_t which);
 
 /* port: ui\bkd_virtual_keyboard has the Xbox's B and A pictures in its
 picture ("B=BACK  A=ENTER" under the keys), which showed a controller's

@@ -34,19 +34,19 @@ static struct
 	pthread_cond_t wake, finished;
 	/* the batch: its generation (a worker takes part once each), function,
 	context and items, the next item to take and the items done */
-	unsigned long generation;
-	void (*function)(void *context, long index);
+	uint32_t generation;
+	void (*function)(void *context, int32_t index);
 	void *context;
-	long count_items;
-	volatile long next;
-	volatile long done;
-	long workers_in;
+	int32_t count_items;
+	volatile int32_t next;
+	volatile int32_t done;
+	int32_t workers_in;
 } pool = { 0, 0, { 0 }, PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_COND_INITIALIZER };
 
 /* (any thread) the batch's items until none is left */
-static void run_items(void (*function)(void *context, long index), void *context, long count)
+static void run_items(void (*function)(void *context, int32_t index), void *context, int32_t count)
 {
-	long index;
+	int32_t index;
 
 	while ((index = __atomic_fetch_add(&pool.next, 1, __ATOMIC_ACQ_REL)) < count)
 	{
@@ -57,16 +57,16 @@ static void run_items(void (*function)(void *context, long index), void *context
 
 static void *worker(void *argument)
 {
-	unsigned long seen = 0;
-	int core = (int)(long)argument;
+	uint32_t seen = 0;
+	int core = (int)(int32_t)argument;
 
 	if (vita_host_pin_current_thread && core >= 0)
 		vita_host_pin_current_thread(core);
 	for (;;)
 	{
-		void (*function)(void *context, long index);
+		void (*function)(void *context, int32_t index);
 		void *context;
-		long count;
+		int32_t count;
 
 		pthread_mutex_lock(&pool.lock);
 		while (pool.generation == seen)
@@ -104,17 +104,17 @@ against the same work on the caller alone; logged once at the pool's start */
 unsigned long long vita_host_time_us(void) __attribute__((weak));
 static void mt_pool_bench(int batches);
 
-static volatile unsigned long bench_sink;
+static volatile uint32_t bench_sink;
 
-static void bench_empty(void *context, long index)
+static void bench_empty(void *context, int32_t index)
 {
 	(void)context;
 	(void)index;
 }
 
-static void bench_work(void *context, long index)
+static void bench_work(void *context, int32_t index)
 {
-	unsigned long x = (unsigned long)index + 1, k, rounds = (unsigned long)(long)context;
+	uint32_t x = (uint32_t)index + 1, k, rounds = (uint32_t)(int32_t)context;
 
 	for (k = 0; k < rounds; k++)
 		x = x * 1103515245UL + 12345UL;
@@ -150,7 +150,7 @@ int halo_mt_workers(void)
 			pthread_attr_init(&attributes);
 			pthread_attr_setstacksize(&attributes, 1024 * 1024);
 			/* (the Vita: the fourth core, then the second) */
-			if (pthread_create(&pool.threads[k], &attributes, worker, (void *)(long)(k == 0 ? 3 : 1)) != 0)
+			if (pthread_create(&pool.threads[k], &attributes, worker, (void *)(int32_t)(k == 0 ? 3 : 1)) != 0)
 			{
 				pthread_attr_destroy(&attributes);
 				break;
@@ -187,13 +187,13 @@ void halo_mt_pool_busy_release(void)
 	__atomic_store_n(&pool_busy, 0, __ATOMIC_RELEASE);
 }
 
-void halo_mt_run(long count, void (*function)(void *context, long index), void *context)
+void halo_mt_run(int32_t count, void (*function)(void *context, int32_t index), void *context)
 {
 	if (count <= 0)
 		return;
 	if (count == 1 || !halo_mt_workers() || __atomic_exchange_n(&pool_busy, 1, __ATOMIC_ACQ_REL))
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < count; index++)
 			function(context, index);
@@ -226,11 +226,11 @@ here: render_epoch.h) */
 tick's view of the game state (render_epoch.h halo_epoch_tick_view) */
 struct tick_items
 {
-	void (*function)(void *context, long index);
+	void (*function)(void *context, int32_t index);
 	void *context;
 };
 
-static void tick_item(void *context, long index)
+static void tick_item(void *context, int32_t index)
 {
 	struct tick_items const *items = (struct tick_items const *)context;
 	int was = halo_epoch_tick_view;
@@ -240,7 +240,7 @@ static void tick_item(void *context, long index)
 	halo_epoch_tick_view_set(was);
 }
 
-void halo_mt_run_tick(long count, void (*function)(void *context, long index), void *context)
+void halo_mt_run_tick(int32_t count, void (*function)(void *context, int32_t index), void *context)
 {
 	struct tick_items items;
 
@@ -253,13 +253,13 @@ void halo_mt_run_tick(long count, void (*function)(void *context, long index), v
 halo_mt_wait before the next, and before anything changes what it reads) */
 static int started_batch;
 
-void halo_mt_start(long count, void (*function)(void *context, long index), void *context)
+void halo_mt_start(int32_t count, void (*function)(void *context, int32_t index), void *context)
 {
 	if (count <= 0)
 		return;
 	if (!halo_mt_workers() || __atomic_exchange_n(&pool_busy, 1, __ATOMIC_ACQ_REL))
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < count; index++)
 			function(context, index);
@@ -302,12 +302,12 @@ static struct
 	/* the open generation (0: none), the items, the next a helper takes, each
 	item's state (0 free, 1 taken by the game's thread, 3 by a worker, 2
 	done), the helpers inside */
-	volatile unsigned long open;
-	unsigned long generation;
-	void (*function)(void *context, long index);
+	volatile uint32_t open;
+	uint32_t generation;
+	void (*function)(void *context, int32_t index);
 	void *context;
-	long count;
-	volatile long next;
+	int32_t count;
+	volatile int32_t next;
 	volatile unsigned char state[HALO_MT_FUTURES_MAXIMUM];
 	volatile int helpers_in;
 	int used_pool;
@@ -318,18 +318,18 @@ the game's thread, by a worker, a worker's run again by the tick, waited
 for) */
 static struct
 {
-	unsigned long ends, items, tick, game, worker, again, waited;
+	uint32_t ends, items, tick, game, worker, again, waited;
 	unsigned long long end_wait_us;
 } futures_stats;
 
-unsigned long halo_mt_futures_open(void)
+uint32_t halo_mt_futures_open(void)
 {
 	return __atomic_load_n(&futures.open, __ATOMIC_ACQUIRE);
 }
 
 static void futures_help(unsigned char taken)
 {
-	unsigned long generation = __atomic_load_n(&futures.open, __ATOMIC_SEQ_CST);
+	uint32_t generation = __atomic_load_n(&futures.open, __ATOMIC_SEQ_CST);
 	int was;
 
 	if (!generation)
@@ -345,7 +345,7 @@ static void futures_help(unsigned char taken)
 	halo_epoch_tick_view_set(1);
 	while (__atomic_load_n(&futures.open, __ATOMIC_SEQ_CST) == generation)
 	{
-		long index = __atomic_fetch_add(&futures.next, 1, __ATOMIC_ACQ_REL);
+		int32_t index = __atomic_fetch_add(&futures.next, 1, __ATOMIC_ACQ_REL);
 		unsigned char expected = 0;
 
 		if (index >= futures.count)
@@ -366,16 +366,16 @@ void halo_mt_futures_help(void)
 	futures_help(1);
 }
 
-static void futures_helper_item(void *context, long index)
+static void futures_helper_item(void *context, int32_t index)
 {
 	(void)context;
 	(void)index;
 	futures_help(3);
 }
 
-int halo_mt_futures_begin(long count, void (*function)(void *context, long index), void *context)
+int halo_mt_futures_begin(int32_t count, void (*function)(void *context, int32_t index), void *context)
 {
-	long index;
+	int32_t index;
 	int workers = halo_mt_workers();
 
 	if (count <= 0 || count > HALO_MT_FUTURES_MAXIMUM || futures.open ||
@@ -414,7 +414,7 @@ int halo_mt_futures_begin(long count, void (*function)(void *context, long index
 	return 1;
 }
 
-int halo_mt_futures_claim(long index)
+int halo_mt_futures_claim(int32_t index)
 {
 	unsigned char expected = 0;
 
@@ -465,8 +465,8 @@ void halo_mt_futures_end(void)
 	if (end_from)
 		futures_stats.end_wait_us += vita_host_time_us() - end_from;
 	if (futures_stats.ends % 256 == 0)
-		platform_log("multi-core futures: %lu ends, %lu items: the tick ran %lu, the game's thread %lu, the workers %lu "
-			"(%lu run again by the tick), %lu waited for; %.1f us a end", futures_stats.ends, futures_stats.items,
+		platform_log("multi-core futures: %u ends, %u items: the tick ran %u, the game's thread %u, the workers %u "
+			"(%u run again by the tick), %u waited for; %.1f us a end", futures_stats.ends, futures_stats.items,
 			futures_stats.tick, futures_stats.game, futures_stats.worker, futures_stats.again, futures_stats.waited,
 			(double)futures_stats.end_wait_us / futures_stats.ends);
 	__atomic_sub_fetch(&halo_mt_parallel, 1, __ATOMIC_SEQ_CST);
@@ -476,7 +476,7 @@ void halo_mt_futures_end(void)
 static void mt_pool_bench(int batches)
 {
 	unsigned long long started, empty_us, alone_us, parallel_us, calibrate_us;
-	long items = pool.count + 1, rounds = 2000000, k;
+	int32_t items = pool.count + 1, rounds = 2000000, k;
 
 	if (!vita_host_time_us || batches <= 0)
 		return;
@@ -485,7 +485,7 @@ static void mt_pool_bench(int batches)
 	bench_work((void *)rounds, 0);
 	calibrate_us = vita_host_time_us() - started;
 	if (calibrate_us > 0)
-		rounds = (long)((double)rounds * 20.0 / (double)calibrate_us);
+		rounds = (int32_t)((double)rounds * 20.0 / (double)calibrate_us);
 	if (rounds < 1)
 		rounds = 1;
 	started = vita_host_time_us();
@@ -495,7 +495,7 @@ static void mt_pool_bench(int batches)
 	started = vita_host_time_us();
 	for (k = 0; k < batches; k++)
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < items; index++)
 			bench_work((void *)rounds, index);
@@ -505,7 +505,7 @@ static void mt_pool_bench(int batches)
 	for (k = 0; k < batches; k++)
 		halo_mt_run(items, bench_work, (void *)rounds);
 	parallel_us = vita_host_time_us() - started;
-	platform_log("multi-core bench: a fork-join of %ld empty items %.1f us; %ld items of ~20 us: %.1f us alone, %.1f us "
+	platform_log("multi-core bench: a fork-join of %d empty items %.1f us; %d items of ~20 us: %.1f us alone, %.1f us "
 		"on the workers and the caller (%d batches)", items, (double)empty_us / batches, items, (double)alone_us / batches,
 		(double)parallel_us / batches, batches);
 }

@@ -637,7 +637,7 @@ static void game_save_unsafe(
 #ifdef HALO_CONSOLE_CHECKPOINT_TRACE
 	game_save_unsafe_check = check;
 #endif
-} HALO2(long game_state_port_checkpoint_tick(void); boolean main_port_map_lost(void); static char const *game_h2_unsafe_to_save( void) { long last; if (!h2_rules_level()) return NULL; last = game_state_port_checkpoint_tick(); if (last != NONE && game_time_get() <= last + 10 * TICKS_PER_SECOND) return "not_enough_time_since_last_save"; if (main_port_map_lost()) return "game_is_lost"; if (cinematic_can_be_skipped()) return "cinematic_can_be_skipped"; return NULL; })
+} HALO2(int32_t game_state_port_checkpoint_tick(void); boolean main_port_map_lost(void); static char const *game_h2_unsafe_to_save( void) { int32_t last; if (!h2_rules_level()) return NULL; last = game_state_port_checkpoint_tick(); if (last != NONE && game_time_get() <= last + 10 * TICKS_PER_SECOND) return "not_enough_time_since_last_save"; if (main_port_map_lost()) return "game_is_lost"; if (cinematic_can_be_skipped()) return "cinematic_can_be_skipped"; return NULL; })
 
 boolean game_safe_to_save(
 	void)

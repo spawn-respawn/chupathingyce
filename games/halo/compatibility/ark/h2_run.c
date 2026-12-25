@@ -57,18 +57,18 @@ sound_looping_*, game_won...).
 #include <string.h>
 
 void platform_log(const char *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 #if !defined(HALO_RELEASE)
 
 static int h2_run_state = -1;
-static unsigned long h2_run_started;
+static uint32_t h2_run_started;
 /* (the beats logged: kinds that move a mission on, for main.c's real-time
 mode - nothing new for a while is when it steps in) */
-unsigned long h2_run_beats;
+uint32_t h2_run_beats;
 /* (any script event - dialogue, a wake, a script's start or end - for the
 harness's Halo CE steps: a tutorial's talk is the mission going on) */
-unsigned long h2_run_activity;
+uint32_t h2_run_activity;
 char h2_run_wait_text[96];
 boolean h2_run_wait_seen;
 /* (a beat's shot asked for: main.c takes it, rate-limited) */
@@ -79,8 +79,8 @@ boolean h2_run_skippable;
 /* (shots at every beat and step: main.c reads and clears these) */
 boolean h2_run_shots_every;
 char h2_run_shot_pending[120];
-long h2_run_shot_pending_count;
-long h2_run_shot_due;
+int32_t h2_run_shot_pending_count;
+int32_t h2_run_shot_due;
 static boolean h2_run_last_beat;
 
 boolean h2_run_enabled(
@@ -190,34 +190,34 @@ void h2_run_log(
 		h2_run_activity++;
 	if (h2_run_wait_text[0] && !h2_run_wait_seen && (strstr(text, h2_run_wait_text) || strstr(kind, h2_run_wait_text)))
 		h2_run_wait_seen = TRUE;
-	platform_log("h2run %ld %lu %s %s", game_in_progress() ? (long)game_time_get() : -1L,
+	platform_log("h2run %d %u %s %s", game_in_progress() ? (int32_t)game_time_get() : -1L,
 		system_milliseconds() - h2_run_started, kind, text);
 	/* (a shot at every beat and step) */
 	if (h2_run_shots_every && game_in_progress())
 	{
 		boolean beat = h2_run_last_beat;
-		long delay = 0;
+		int32_t delay = 0;
 
 		h2_run_last_beat = FALSE;
 		if (!strcmp(kind, "harness"))
 		{
 			/* (the harness's own bookkeeping: no new view) */
 			static char last_input[96];
-			static long last_input_tick;
+			static int32_t last_input_tick;
 
 			if (!strncmp(text, "wait ", 5) || !strncmp(text, "level ", 6) || !strncmp(text, "end:", 4))
 				beat = !strncmp(text, "end:", 4);
 			/* (an input pretended again and again while a script waits for
 			it - looked up, every 2 s -: its first only, and one a minute) */
 			else if (!strncmp(text, "input:", 6) && !strncmp(text, last_input, 32) &&
-				(long)game_time_get() - last_input_tick < 1800 && (long)game_time_get() >= last_input_tick)
+				(int32_t)game_time_get() - last_input_tick < 1800 && (int32_t)game_time_get() >= last_input_tick)
 				beat = FALSE;
 			else
 				beat = TRUE, delay = 10;
 			if (!strncmp(text, "input:", 6) && beat)
 			{
 				csstrncpy(last_input, text, sizeof(last_input) - 1);
-				last_input_tick = (long)game_time_get();
+				last_input_tick = (int32_t)game_time_get();
 			}
 		}
 		else if (!strcmp(kind, "bsp") || !strcmp(kind, "death") || !strcmp(kind, "revert") || !strcmp(kind, "won") ||
@@ -227,7 +227,7 @@ void h2_run_log(
 			beat = FALSE;
 		if (beat)
 		{
-			long due = (long)game_time_get() + delay;
+			int32_t due = (int32_t)game_time_get() + delay;
 
 			if (!h2_run_shot_pending_count)
 			{

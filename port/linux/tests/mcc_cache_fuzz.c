@@ -33,7 +33,7 @@ static int memory_read(void *context, uint32_t offset, uint32_t size, void *out)
 
 static int visit(void *context, struct mcc_resource_reference const *reference)
 {
-	unsigned long *count = context;
+	uint32_t *count = context;
 
 	/* (the name is read as resource selection reads it) */
 	*count += strlen(reference->tag_name) + reference->type;
@@ -46,7 +46,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	struct mcc_cache_report report;
 	struct memory memory;
 	unsigned char *copy;
-	unsigned long visited = 0;
+	uint32_t visited = 0;
 	void *tags;
 
 	copy = malloc(size ? size : 1);

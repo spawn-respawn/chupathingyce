@@ -13,7 +13,7 @@ through new, changed and delete.
 #include "rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.h"
 
 void trace(char const *format, ...);
-long d3d8_log_place(void const *pointer);
+int32_t d3d8_log_place(void const *pointer);
 void d3d8_log_begin(void);
 void d3d8_log_end(void);
 extern int d3d8_log_fail_create, d3d8_log_create_null, d3d8_log_fail_lock_at, d3d8_log_lock_count;
@@ -54,9 +54,9 @@ short bitmap_mipmap_get_depth(struct bitmap_data *bitmap, short mipmap_index)
 	return (short)(bitmap->depth >> mipmap_index);
 }
 
-long bitmap_mipmap_get_pixel_data_size(struct bitmap_data *bitmap, short mipmap_index)
+int32_t bitmap_mipmap_get_pixel_data_size(struct bitmap_data *bitmap, short mipmap_index)
 {
-	return (long)(bitmap->width >> mipmap_index) * 24;
+	return (int32_t)(bitmap->width >> mipmap_index) * 24;
 }
 
 short bitmap_format_get_bits_per_pixel(short format)
@@ -67,11 +67,11 @@ short bitmap_format_get_bits_per_pixel(short format)
 }
 
 #define SWIZZLE_2D(name) void name(void *destination, void const *source, short width, short height) \
-	{ trace(#name " %ld %ld %d %d\n", d3d8_log_place(destination), \
-	(long)((unsigned char const *)source - source_texels), width, height); }
+	{ trace(#name " %d %d %d %d\n", d3d8_log_place(destination), \
+	(int32_t)((unsigned char const *)source - source_texels), width, height); }
 #define SWIZZLE_3D(name) void name(void *destination, void const *source, short width, short height, short depth) \
-	{ trace(#name " %ld %ld %d %d %d\n", d3d8_log_place(destination), \
-	(long)((unsigned char const *)source - source_texels), width, height, depth); }
+	{ trace(#name " %d %d %d %d %d\n", d3d8_log_place(destination), \
+	(int32_t)((unsigned char const *)source - source_texels), width, height, depth); }
 SWIZZLE_2D(rasterizer_xbox_bitmap_swizzle2d_byte)
 SWIZZLE_2D(rasterizer_xbox_bitmap_swizzle2d_word)
 SWIZZLE_2D(rasterizer_xbox_bitmap_swizzle2d_long)
@@ -108,7 +108,7 @@ static void bitmap_trace(short type, short format, unsigned short flags)
 	d3d8_log_lock_count = 0;
 	d3d8_log_unlock_count = 0;
 	success = rasterizer_bitmap_new(&bitmap);
-	trace("new %d hardware format %ld mipmaps %d\n", success, d3d8_log_place(xbox_pointer(bitmap.hardware_format)),
+	trace("new %d hardware format %d mipmaps %d\n", success, d3d8_log_place(xbox_pointer(bitmap.hardware_format)),
 		bitmap.mipmap_count);
 	rasterizer_bitmap_changed(&bitmap);
 	trace("lock operation %d\n", rasterizer_globals.current_lock_operation);

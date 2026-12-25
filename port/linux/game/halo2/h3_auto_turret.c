@@ -114,35 +114,35 @@ struct h3_auto_turret
 	real_point3d place;
 	float bolt_speed;                /* (units a second; 0: at once) */
 	/* (as played) */
-	long unit_index;                 /* (NONE: a minelayer, or not found) */
-	long target_player, target_unit; /* (NONE: nobody) */
-	long changed_tick, body_tick, past_tick;
+	int32_t unit_index;                 /* (NONE: a minelayer, or not found) */
+	int32_t target_player, target_unit; /* (NONE: nobody) */
+	int32_t changed_tick, body_tick, past_tick;
 	real_vector3d wanted, direction; /* (direction: a minelayer's) */
 	float turning;                   /* (radians a tick) */
-	long next_shot, next_first_shot;
-	long shots;                      /* (a minelayer's, for its scatter) */
+	int32_t next_shot, next_first_shot;
+	int32_t shots;                      /* (a minelayer's, for its scatter) */
 	boolean fired;
 };
 
 struct h3at_mine
 {
-	long object_index;               /* (NONE: free) */
-	long born_tick;
+	int32_t object_index;               /* (NONE: free) */
+	int32_t born_tick;
 };
 
 /* ---------- globals */
 
 static struct
 {
-	long count;
+	int32_t count;
 	struct h3_auto_turret turrets[H3AT_MAXIMUM];
-	long effects[NUMBER_OF_H3AT_EFFECTS];               /* (the cache's) */
+	int32_t effects[NUMBER_OF_H3AT_EFFECTS];               /* (the cache's) */
 	char effect_names[NUMBER_OF_H3AT_EFFECTS][160];
-	long effect_tags[NUMBER_OF_H3AT_EFFECTS];
+	int32_t effect_tags[NUMBER_OF_H3AT_EFFECTS];
 	struct h3g_damage blast;
-	long mine_tag, blast_tag;        /* (the level's frag grenade, and its blast) */
+	int32_t mine_tag, blast_tag;        /* (the level's frag grenade, and its blast) */
 	struct h3at_mine mines[H3AT_MAXIMUM_MINES];
-	long last_tick;
+	int32_t last_tick;
 	boolean started;
 } h3at;
 
@@ -158,9 +158,9 @@ static boolean h3at_log(void)
 }
 
 /* the cache's tag of a group whose name ends so (NONE: none) */
-static long h3at_tag_ending(struct h3_cache *cache, unsigned long group, char const *ending)
+static int32_t h3at_tag_ending(struct h3_cache *cache, uint32_t group, char const *ending)
 {
-	long count = h3_cache_tag_count(cache), i;
+	int32_t count = h3_cache_tag_count(cache), i;
 	size_t length = strlen(ending);
 
 	for (i = 0; i < count; i++)
@@ -176,7 +176,7 @@ static long h3at_tag_ending(struct h3_cache *cache, unsigned long group, char co
 	return NONE;
 }
 
-static void h3at_effect_gather(struct h3_cache *cache, long which, long tag)
+static void h3at_effect_gather(struct h3_cache *cache, int32_t which, int32_t tag)
 {
 	h3at.effects[which] = tag;
 	if (tag != NONE)
@@ -186,7 +186,7 @@ static void h3at_effect_gather(struct h3_cache *cache, long which, long tag)
 /* Sandtrap's mines: what they and their planting look like, and their blast */
 static void h3at_mines_gather(struct h3_cache *cache)
 {
-	long mine = h3at_tag_ending(cache, 'proj', "\\jumpmine");
+	int32_t mine = h3at_tag_ending(cache, 'proj', "\\jumpmine");
 	struct h3_cache_tag t;
 
 	h3at_effect_gather(cache, _h3at_effect_spawner, h3at_tag_ending(cache, 'effe', "jumpmine_spawner"));
@@ -194,14 +194,14 @@ static void h3at_mines_gather(struct h3_cache *cache)
 	if (mine != NONE && h3_cache_tag_get(cache, mine, &t))
 	{
 		/* (its detonation in the air, else on the ground; its blast) */
-		long detonation = h3_cache_reference(cache, t.address + 0x138);
+		int32_t detonation = h3_cache_reference(cache, t.address + 0x138);
 
 		if (detonation == NONE)
 			detonation = h3_cache_reference(cache, t.address + 0x148);
 		h3at_effect_gather(cache, _h3at_effect_detonation, detonation);
 		h3_grenades_damage_read(cache, h3_cache_reference(cache, t.address + 0x158), &h3at.blast);
 	}
-	platform_log("h3 level: auto turrets' mines: blast %.0f..%.0f over %.2f..%.2f, effects %ld %ld %ld", h3at.blast.upper, h3at.blast.lower,
+	platform_log("h3 level: auto turrets' mines: blast %.0f..%.0f over %.2f..%.2f, effects %d %d %d", h3at.blast.upper, h3at.blast.lower,
 		h3at.blast.radius[0], h3at.blast.radius[1], h3at.effects[0], h3at.effects[1], h3at.effects[2]);
 }
 
@@ -209,7 +209,7 @@ static void h3at_mines_gather(struct h3_cache *cache)
 
 void h3_auto_turrets_clear(void)
 {
-	long i;
+	int32_t i;
 
 	memset(&h3at, 0, sizeof(h3at));
 	for (i = 0; i < NUMBER_OF_H3AT_EFFECTS; i++)
@@ -219,10 +219,10 @@ void h3_auto_turrets_clear(void)
 	h3at.mine_tag = h3at.blast_tag = NONE;
 }
 
-void h3_auto_turrets_gather(struct h3_cache *cache, unsigned long scenario)
+void h3_auto_turrets_gather(struct h3_cache *cache, uint32_t scenario)
 {
-	unsigned long calls[H3AT_MAXIMUM][H3_SCRIPT_CALL_ARGUMENTS], vehicles = 0, palette = 0;
-	long call_count, vehicle_count = 0, palette_count = 0, i, k;
+	uint32_t calls[H3AT_MAXIMUM][H3_SCRIPT_CALL_ARGUMENTS], vehicles = 0, palette = 0;
+	int32_t call_count, vehicle_count = 0, palette_count = 0, i, k;
 
 	if (getenv("HALO_H3_AUTO_TURRETS") && !atoi(getenv("HALO_H3_AUTO_TURRETS")))
 		return;
@@ -238,21 +238,21 @@ void h3_auto_turrets_gather(struct h3_cache *cache, unsigned long scenario)
 		struct h3_auto_turret *t = &h3at.turrets[h3at.count];
 		float numbers[3], yaw;
 		char const *path;
-		unsigned long at = 0;
+		uint32_t at = 0;
 		short kind;
 
 		memset(t, 0, sizeof(*t));
 		/* (the call names the turret by its scenario name's index) */
 		for (k = 0; k < vehicle_count; k++)
 		{
-			at = vehicles + H3AT_VEHICLE_SIZE * (unsigned long)k;
+			at = vehicles + H3AT_VEHICLE_SIZE * (uint32_t)k;
 			if (h3_cache_read16(cache, at + 2) == (short)(calls[i][0] & 0xFFFF))
 				break;
 		}
 		if (k == vehicle_count || !h3_trigger_box_read(cache, scenario, (short)(calls[i][1] & 0xFFFF), &t->box))
 			continue;
 		kind = h3_cache_read16(cache, at);
-		path = kind >= 0 && kind < palette_count ? h3_cache_tag_name(cache, h3_cache_reference(cache, palette + 0x10 * (unsigned long)kind)) : NULL;
+		path = kind >= 0 && kind < palette_count ? h3_cache_tag_name(cache, h3_cache_reference(cache, palette + 0x10 * (uint32_t)kind)) : NULL;
 		if (!path)
 			continue;
 		t->kind = strstr(path, "shrine_defender") ? _h3at_minelayer : strstr(path, "security_camera") ? _h3at_camera : _h3at_gun;
@@ -273,7 +273,7 @@ void h3_auto_turrets_gather(struct h3_cache *cache, unsigned long scenario)
 		if (t->kind == _h3at_gun)
 		{
 			/* (Sandbox's Guardians: the killing beam's, the second trigger's) */
-			long bolt = h3at_tag_ending(cache, 'proj', strstr(path, "sandbox_defender") ? "sandbox_defender_killer" : "cov_defender_bolt");
+			int32_t bolt = h3at_tag_ending(cache, 'proj', strstr(path, "sandbox_defender") ? "sandbox_defender_killer" : "cov_defender_bolt");
 			struct h3_cache_tag b;
 
 			if (bolt != NONE && h3_cache_tag_get(cache, bolt, &b))
@@ -291,9 +291,9 @@ void h3_auto_turrets_gather(struct h3_cache *cache, unsigned long scenario)
 	}
 }
 
-long h3_auto_turrets_effect(long k)
+int32_t h3_auto_turrets_effect(int32_t k)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < NUMBER_OF_H3AT_EFFECTS; i++)
 	{
@@ -333,7 +333,7 @@ static float h3at_distance(real_point3d const *a, real_point3d const *b)
 /* the level as it starts: the turrets' objects and the made tags found */
 static void h3at_start(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3at.count; i++)
 	{
@@ -361,7 +361,7 @@ static void h3at_start(void)
 
 /* a turret's vehicle, where the level places it (NONE: not there yet); it
 never sleeps */
-static long h3at_unit(struct h3_auto_turret *t)
+static int32_t h3at_unit(struct h3_auto_turret *t)
 {
 	struct object_iterator iterator;
 	struct object_datum *object = t->unit_index != NONE ? object_try_and_get(t->unit_index) : NULL;
@@ -385,18 +385,18 @@ static long h3at_unit(struct h3_auto_turret *t)
 		t->wanted = object->object.forward;
 		object_set_automatic_deactivation(iterator.index, FALSE);
 		if (h3at_log())
-			platform_log("h3 auto turret %s: %s %08lx at %.2f %.2f %.2f", t->box.name, name, (unsigned long)iterator.index,
+			platform_log("h3 auto turret %s: %s %08x at %.2f %.2f %.2f", t->box.name, name, (uint32_t)iterator.index,
 				object->object.position.x, object->object.position.y, object->object.position.z);
 		break;
 	}
 	return t->unit_index;
 }
 
-static void h3at_target_set(struct h3_auto_turret *t, long player_index, long unit_index, long now)
+static void h3at_target_set(struct h3_auto_turret *t, int32_t player_index, int32_t unit_index, int32_t now)
 {
 	if (h3at_log() && unit_index != t->target_unit)
-		platform_log("h3 auto turret %s: tick %ld: target %s %ld", t->box.name, now, unit_index == NONE ? "nobody" : "player",
-			player_index == NONE ? NONE : (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+		platform_log("h3 auto turret %s: tick %d: target %s %d", t->box.name, now, unit_index == NONE ? "nobody" : "player",
+			player_index == NONE ? NONE : (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
 	t->target_player = player_index;
 	t->target_unit = unit_index;
 	t->changed_tick = now;
@@ -405,12 +405,12 @@ static void h3at_target_set(struct h3_auto_turret *t, long player_index, long un
 }
 
 /* whom the turret aims at this update */
-static void h3at_target_update(struct h3_auto_turret *t, real_point3d const *from, long now)
+static void h3at_target_update(struct h3_auto_turret *t, real_point3d const *from, int32_t now)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
 	struct object_datum *held;
-	long best_player = NONE, best_unit = NONE;
+	int32_t best_player = NONE, best_unit = NONE;
 	float best = 0.0f;
 
 	if (now - t->changed_tick < H3AT_HOLD_TICKS)
@@ -512,7 +512,7 @@ static void h3at_turn(struct h3_auto_turret *t)
 
 /* a number from 0 to 1, the same on every machine for the same turret,
 shot and use (each machine's clock is its own; the shots are the same) */
-static float h3at_draw(long turret, long shot, long use)
+static float h3at_draw(int32_t turret, int32_t shot, int32_t use)
 {
 	unsigned int x = (unsigned int)(turret * 7919 + shot * 104729 + use * 15485863 + 1);
 
@@ -544,7 +544,7 @@ static real_vector3d h3at_scattered(real_vector3d const *direction, float error,
 	return out;
 }
 
-static void h3at_effect(long which, real_point3d const *at, real_vector3d const *forward)
+static void h3at_effect(int32_t which, real_point3d const *at, real_vector3d const *forward)
 {
 	char const *markers[1] = { "" };
 
@@ -581,7 +581,7 @@ static boolean h3at_sand(real_point3d const *from, real_vector3d const *directio
 }
 
 /* a minelayer's shot: a mine out of the sand where it points */
-static void h3at_plant(long turret, struct h3_auto_turret *t, boolean second, long now)
+static void h3at_plant(int32_t turret, struct h3_auto_turret *t, boolean second, int32_t now)
 {
 	real_vector3d const up = { 0.0f, 0.0f, 1.0f };
 	real_vector3d shot = h3at_scattered(&t->direction, (second ? 0.35f : 0.5f) * 0.01745329f, h3at_draw(turret, t->shots, 0), h3at_draw(turret, t->shots, 1));
@@ -589,12 +589,12 @@ static void h3at_plant(long turret, struct h3_auto_turret *t, boolean second, lo
 	struct object_placement_data placement;
 	real_point3d at;
 	float speed = (4.0f + 0.4f * h3at_draw(turret, t->shots, 4)) / (float)TICKS_PER_SECOND;
-	long i;
+	int32_t i;
 
 	if (!h3at_sand(&t->place, &shot, &at))
 	{
 		if (h3at_log())
-			platform_log("h3 auto turret %s: tick %ld: no sand along %.3f %.3f %.3f", t->box.name, now, shot.i, shot.j, shot.k);
+			platform_log("h3 auto turret %s: tick %d: no sand along %.3f %.3f %.3f", t->box.name, now, shot.i, shot.j, shot.k);
 		return;
 	}
 	if (second)
@@ -612,12 +612,12 @@ static void h3at_plant(long turret, struct h3_auto_turret *t, boolean second, lo
 	if (h3at_draw(turret, t->shots, 5) >= H3AT_MINE_CHANCE)
 	{
 		if (h3at_log())
-			platform_log("h3 auto turret %s: tick %ld: %s trigger, no mine", t->box.name, now, second ? "second" : "first");
+			platform_log("h3 auto turret %s: tick %d: %s trigger, no mine", t->box.name, now, second ? "second" : "first");
 		return;
 	}
 	h3at_effect(_h3at_effect_spawner, &at, &up);
 	if (h3at_log())
-		platform_log("h3 auto turret %s: tick %ld: %s trigger, a mine at %.2f %.2f %.2f", t->box.name, now, second ? "second" : "first", at.x, at.y, at.z);
+		platform_log("h3 auto turret %s: tick %d: %s trigger, a mine at %.2f %.2f %.2f", t->box.name, now, second ? "second" : "first", at.x, at.y, at.z);
 	for (i = 0; i < H3AT_MAXIMUM_MINES && h3at.mines[i].object_index != NONE; i++)
 		;
 	if (i == H3AT_MAXIMUM_MINES || h3at.mine_tag == NONE)
@@ -634,10 +634,10 @@ static void h3at_plant(long turret, struct h3_auto_turret *t, boolean second, lo
 
 /* the mines in the air: they go off 0.75 s after they sprang up, or on
 touching somebody */
-static void h3at_mines_update(long now)
+static void h3at_mines_update(int32_t now)
 {
 	extern real global_gravity;
-	long i;
+	int32_t i;
 
 	for (i = 0; i < H3AT_MAXIMUM_MINES; i++)
 	{
@@ -671,18 +671,18 @@ static void h3at_mines_update(long now)
 		}
 		h3_grenades_blast(&h3at.blast, h3at.blast_tag, &at);
 		if (h3at_log())
-			platform_log("h3 auto turret: tick %ld: a mine goes off at %.2f %.2f %.2f%s", now, at.x, at.y, at.z, touched ? " (touched)" : "");
+			platform_log("h3 auto turret: tick %d: a mine goes off at %.2f %.2f %.2f%s", now, at.x, at.y, at.z, touched ? " (touched)" : "");
 	}
 }
 
 /* (HALO_H3_AUTO_TURRET_LOG) the bolts fired this tick */
-static void h3at_bolts_log(long now)
+static void h3at_bolts_log(int32_t now)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	static long seen[64], next;
+	static int32_t seen[64], next;
 	char const *name;
-	long k;
+	int32_t k;
 
 	object_iterator_new(&iterator, _object_mask_projectile, 0);
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
@@ -692,17 +692,17 @@ static void h3at_bolts_log(long now)
 		if (k < NUMBEROF(seen) || (name = tag_get_name(object->definition_index)) == NULL || !strstr(name, "cov_defender"))
 			continue;
 		seen[next++ % NUMBEROF(seen)] = iterator.index;
-		platform_log("h3 auto turret: tick %ld: bolt %08lx at %.2f %.2f %.2f, %.1f %.1f %.1f a second", now, (unsigned long)iterator.index,
+		platform_log("h3 auto turret: tick %d: bolt %08x at %.2f %.2f %.2f, %.1f %.1f %.1f a second", now, (uint32_t)iterator.index,
 			object->object.position.x, object->object.position.y, object->object.position.z,
 			object->object.translational_velocity.i * TICKS_PER_SECOND, object->object.translational_velocity.j * TICKS_PER_SECOND,
 			object->object.translational_velocity.k * TICKS_PER_SECOND);
 	}
 }
 
-static void h3at_update(long index, long now)
+static void h3at_update(int32_t index, int32_t now)
 {
 	struct h3_auto_turret *t = &h3at.turrets[index];
-	long unit_index = h3at_unit(t);
+	int32_t unit_index = h3at_unit(t);
 	struct unit_datum *unit = unit_index != NONE ? unit_get(unit_index) : NULL;
 	real_point3d from = unit ? unit->object.bounding_sphere_center : t->place;
 	real_vector3d const *facing = unit ? &unit->unit.aiming_vector : &t->direction;
@@ -760,7 +760,7 @@ static void h3at_update(long index, long now)
 		unit->unit.primary_trigger = 1.0f;
 	}
 	if (h3at_log() && (trigger != 0) != t->fired)
-		platform_log("h3 auto turret %s: tick %ld: %s", t->box.name, now, trigger ? "fires" : "holds its fire");
+		platform_log("h3 auto turret %s: tick %d: %s", t->box.name, now, trigger ? "fires" : "holds its fire");
 	t->fired = trigger != 0;
 }
 
@@ -776,11 +776,11 @@ with the gun: here gun and stand are one vehicle model.
 HALO_H3_TURRET_DETACH=0: not, as before */
 static struct
 {
-	long unit_index[16];
+	int32_t unit_index[16];
 	boolean melee_down[16];
 } h3at_detach;
 
-static long h3at_detached_weapon(char const *vehicle_name)
+static int32_t h3at_detached_weapon(char const *vehicle_name)
 {
 	if (strstr(vehicle_name, "machinegun_turret"))
 		return tag_loaded('weap', "h2\\weapons\\h3_machinegun_turret");
@@ -799,8 +799,8 @@ static void h3at_detach_update(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long p = iterator.absolute_index % 16;
-		long unit_index = player->unit_index, vehicle_index, weapon_tag, weapon_index;
+		int32_t p = iterator.absolute_index % 16;
+		int32_t unit_index = player->unit_index, vehicle_index, weapon_tag, weapon_index;
 		struct unit_datum *unit = unit_index != NONE ? (struct unit_datum *)object_try_and_get(unit_index) : NULL;
 		struct object_datum *vehicle;
 		struct object_placement_data placement;
@@ -826,7 +826,7 @@ static void h3at_detach_update(void)
 		placement.position.z += 0.5f;
 		if ((weapon_index = object_new(&placement)) == NONE)
 		{
-			platform_log("h3 turret: player %ld: %s not made", p, tag_get_name(weapon_tag));
+			platform_log("h3 turret: player %d: %s not made", p, tag_get_name(weapon_tag));
 			continue;
 		}
 		/* (both hands full: the one in hand left where he stands, as a pickup swaps it) */
@@ -834,19 +834,19 @@ static void h3at_detach_update(void)
 			unit_drop_current_weapon(unit_index, TRUE);
 		if (!unit_add_weapon_to_inventory(unit_index, weapon_index, _unit_add_weapon_starting))
 		{
-			platform_log("h3 turret: player %ld: %s not taken (label '%s', usable %d)", p, tag_get_name(weapon_tag),
+			platform_log("h3 turret: player %d: %s not taken (label '%s', usable %d)", p, tag_get_name(weapon_tag),
 				weapon_get_label(weapon_index) ? weapon_get_label(weapon_index) : "", (int)unit_can_use_weapon(unit_index, weapon_index));
 			object_delete(weapon_index);
 			continue;
 		}
 		object_delete(vehicle_index);
-		platform_log("h3 turret: player %ld tore %s off its stand at tick %ld", p, name, (long)game_time_get());
+		platform_log("h3 turret: player %d tore %s off its stand at tick %d", p, name, (int32_t)game_time_get());
 	}
 }
 
 void h3_auto_turrets_update(void)
 {
-	long now, i;
+	int32_t now, i;
 
 	if (h3_level_direct_loaded())
 		h3at_detach_update();
@@ -875,13 +875,13 @@ void h3_auto_turrets_clear(void)
 {
 }
 
-void h3_auto_turrets_gather(struct h3_cache *cache, unsigned long scenario)
+void h3_auto_turrets_gather(struct h3_cache *cache, uint32_t scenario)
 {
 	(void)cache;
 	(void)scenario;
 }
 
-long h3_auto_turrets_effect(long k)
+int32_t h3_auto_turrets_effect(int32_t k)
 {
 	(void)k;
 	return NONE;

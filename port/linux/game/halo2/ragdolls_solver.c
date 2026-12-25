@@ -258,11 +258,11 @@ it ends, its radius further; the object it met in object_met (NONE: the
 structure or nothing); TRUE: it met something */
 static boolean ragdoll_collide_particle(
 	struct ragdoll_particle *particle,
-	unsigned long flags,
-	long ignore_object,
+	uint32_t flags,
+	int32_t ignore_object,
 	real static_friction,
 	real kinetic_friction,
-	long *object_met)
+	int32_t *object_met)
 {
 	struct collision_result collision;
 	real_vector3d move, vector;
@@ -419,10 +419,10 @@ void ragdolls_solver_plane_remember(
 
 boolean ragdolls_solver_collide_particle(
 	struct ragdoll_particle *particle,
-	unsigned long flags,
-	long ignore_object,
+	uint32_t flags,
+	int32_t ignore_object,
 	struct ragdolls_solver_friction const *friction,
-	long *object_met)
+	int32_t *object_met)
 {
 	return ragdoll_collide_particle(particle, flags, ignore_object, friction->static_share, friction->kinetic_share,
 		object_met);

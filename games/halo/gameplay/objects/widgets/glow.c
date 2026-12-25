@@ -682,7 +682,7 @@ once for each in a row */
 static void glow_particle_left_out(
 	struct glow_datum const *glow)
 {
-	static long said_definition_index = NONE;
+	static int32_t said_definition_index = NONE;
 
 	if (said_definition_index != glow->definition_index)
 	{

@@ -173,7 +173,7 @@ void posix_ui_font_free(unsigned char *bitmap)
 int posix_ui_font_use_file(int font, const char *path)
 {
 	FILE *file;
-	long size = -1;
+	int32_t size = -1;
 	unsigned char *data = NULL;
 	stbtt_fontinfo info;
 	int offset;

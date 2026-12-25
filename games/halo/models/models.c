@@ -358,7 +358,7 @@ static void render_model_parts(
 							&model->shaders,
 							part->shader_index,
 							struct model_shader_reference);
-						shader = shader_definition_get(HALO2_ELSE(__extension__ ({ extern long h2_weapon_counter_shader(long, long); h2_weapon_counter_shader(object_index, shader_reference->shader.index); }), shader_reference->shader.index));
+						shader = shader_definition_get(HALO2_ELSE(__extension__ ({ extern int32_t h2_weapon_counter_shader(int32_t, int32_t); h2_weapon_counter_shader(object_index, shader_reference->shader.index); }), shader_reference->shader.index));
 
 						if (shader_type_is_valid_for_model(shader->base.type) &&
 							!TEST_FLAG(part->flags, _model_geometry_part_stripped_bit))
@@ -1133,7 +1133,7 @@ points, weighted. FALSE: no box can be told (a vertex at or behind the
 eye, a part without compressed vertices, a node the matrices lack): the
 caller takes the whole screen */
 boolean model_screen_box_grow(
-	long model_definition_index,
+	int32_t model_definition_index,
 	real_matrix4x3 const *node_matrices,
 	short node_count,
 	struct render_frustum const *frustum,
@@ -1153,7 +1153,7 @@ boolean model_screen_box_grow(
 		{
 			struct model_geometry_part *part = TAG_BLOCK_GET_ELEMENT(&geometry->parts, part_index, struct model_geometry_part);
 			struct model_vertex_compressed const *vertices;
-			long vertex_index;
+			int32_t vertex_index;
 
 			if (TEST_FLAG(part->flags, _model_geometry_part_stripped_bit) ||
 				!VALID_INDEX(part->shader_index, model->shaders.count))
@@ -1283,7 +1283,7 @@ void render_model(
 		{
 			change_colors = default_render_model_change_colors;
 		}
-		HALO2({ extern void const *h3_obj8_draw_colours(long, int, void const *); change_colors = (real_rgb_color const *)h3_obj8_draw_colours(unique_identifier, TEST_FLAG(flags, _render_model_first_person_bit) ? 1 : 0, change_colors); })
+		HALO2({ extern void const *h3_obj8_draw_colours(int32_t, int, void const *); change_colors = (real_rgb_color const *)h3_obj8_draw_colours(unique_identifier, TEST_FLAG(flags, _render_model_first_person_bit) ? 1 : 0, change_colors); })
 		if (!function_values)
 		{
 			function_values = default_function_values;

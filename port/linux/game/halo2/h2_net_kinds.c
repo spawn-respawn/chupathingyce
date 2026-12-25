@@ -32,7 +32,7 @@ these kinds held back, for a test's proof.
 #include <stdio.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 enum
 {
@@ -41,10 +41,10 @@ enum
 
 static struct
 {
-	unsigned long sent[256];
-	unsigned long held_back[256];
-	unsigned long logged_at;
-	unsigned long generation;
+	uint32_t sent[256];
+	uint32_t held_back[256];
+	uint32_t logged_at;
+	uint32_t generation;
 } h2_net_kinds;
 
 static boolean h2_net_kind_log(void)
@@ -97,8 +97,8 @@ boolean h2_net_kind_known(int type)
 /* (network_distributed.c, each message as its header is filled) */
 void h2_net_kind_sent(int type, int size)
 {
-	extern unsigned long halo_map_generation;
-	unsigned long now;
+	extern uint32_t halo_map_generation;
+	uint32_t now;
 	char text[1024];
 	int at = 0, kind;
 
@@ -120,7 +120,7 @@ void h2_net_kind_sent(int type, int size)
 	for (kind = 0; kind < 256 && at < (int)sizeof(text) - 24; kind++)
 	{
 		if (h2_net_kinds.sent[kind])
-			at += snprintf(text + at, sizeof(text) - (size_t)at, " %d:%lu", kind, h2_net_kinds.sent[kind]);
+			at += snprintf(text + at, sizeof(text) - (size_t)at, " %d:%u", kind, h2_net_kinds.sent[kind]);
 	}
 	platform_log("network kinds: sent so far, kind:messages -%s", text);
 }

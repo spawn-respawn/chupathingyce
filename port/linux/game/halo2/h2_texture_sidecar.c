@@ -45,7 +45,7 @@ struct sidecar_entry
 {
 	char name[H2_TEXTURE_SIDECAR_NAME_SIZE];
 	unsigned short width, height, mipmaps, format, flags, kind;
-	unsigned long offset, size;
+	uint32_t offset, size;
 	float bump_scale;
 	unsigned char file;         /* which of the files (H2_TEXTURE_SIDECAR_FILE_*) */
 	unsigned char given;        /* (the effects' pixel cache's) its tag's record matched: served */
@@ -59,18 +59,18 @@ static struct
 	FILE *files[H2_TEXTURE_SIDECAR_FILES];
 	volatile int lock;
 	struct sidecar_entry *entries;
-	long entry_count;
+	int32_t entry_count;
 	/* by a tag's absolute index: its entry + 1 (0: not the sidecar's) */
 	unsigned short *entry_of_tag;
-	unsigned long bytes_given;
-	long given;
+	uint32_t bytes_given;
+	int32_t given;
 } h2_texture_sidecar;
 
 /* ---------- private code */
 
-static unsigned long read_u32(unsigned char const *p)
+static uint32_t read_u32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 static unsigned short read_u16(unsigned char const *p)
@@ -90,11 +90,11 @@ static void unlock(void)
 }
 
 /* the level file's size and last 4 bytes; FALSE if it cannot be read */
-static int level_identity(char const *level_path, unsigned long *size, unsigned long *tail)
+static int level_identity(char const *level_path, uint32_t *size, uint32_t *tail)
 {
 	FILE *file = fopen(level_path, "rb");
 	unsigned char bytes[4];
-	long end;
+	int32_t end;
 
 	if (!file)
 		return FALSE;
@@ -105,7 +105,7 @@ static int level_identity(char const *level_path, unsigned long *size, unsigned 
 		return FALSE;
 	}
 	fclose(file);
-	*size = (unsigned long)end;
+	*size = (uint32_t)end;
 	*tail = read_u32(bytes);
 	return TRUE;
 }
@@ -115,7 +115,7 @@ static FILE *sidecar_open(char const *level_path, int which, unsigned char *head
 {
 	char path[512];
 	FILE *file;
-	unsigned long size, tail;
+	uint32_t size, tail;
 
 	if (!level_identity(level_path, &size, &tail))
 		return NULL;
@@ -149,7 +149,7 @@ int h2_texture_sidecar_enabled(void)
 #endif
 }
 
-void h2_texture_sidecar_path(char const *level_path, char *path, unsigned long path_size)
+void h2_texture_sidecar_path(char const *level_path, char *path, uint32_t path_size)
 {
 	size_t length = strlen(level_path);
 
@@ -159,7 +159,7 @@ void h2_texture_sidecar_path(char const *level_path, char *path, unsigned long p
 		snprintf(path, path_size, "%s.texcache", level_path);
 }
 
-void h2_texture_sidecar_fx_path(char const *level_path, char *path, unsigned long path_size)
+void h2_texture_sidecar_fx_path(char const *level_path, char *path, uint32_t path_size)
 {
 	size_t length = strlen(level_path);
 
@@ -183,11 +183,11 @@ int h2_texture_sidecar_matches(char const *level_path)
 /* one of the files (which) beside the level opened, its CRC-32 checked
 and its raw entries read (count of them, malloc'd): NULL none or not usable */
 static FILE *sidecar_file_read(char const *map_name, char const *level_path, int which, unsigned char **raw_out,
-	unsigned long *count_out)
+	uint32_t *count_out)
 {
 	unsigned char header[H2_TEXTURE_SIDECAR_HEADER_SIZE];
 	unsigned char *raw = NULL, *buffer = NULL;
-	unsigned long count, entries_offset, crc_wanted, crc, end, at;
+	uint32_t count, entries_offset, crc_wanted, crc, end, at;
 	char const *what = which == H2_TEXTURE_SIDECAR_FILE_EFFECTS ? "effects' pixel cache" : "sidecar";
 	FILE *file;
 
@@ -201,7 +201,7 @@ static FILE *sidecar_file_read(char const *map_name, char const *level_path, int
 	crc_wanted = read_u32(header + 24);
 	/* (every byte after the header: its CRC-32) */
 	fseek(file, 0, SEEK_END);
-	end = (unsigned long)ftell(file);
+	end = (uint32_t)ftell(file);
 	if (count == 0)
 	{
 		fclose(file);
@@ -230,12 +230,12 @@ static FILE *sidecar_file_read(char const *map_name, char const *level_path, int
 		free(buffer);
 	if (at != end || crc != crc_wanted)
 	{
-		platform_log("h2 textures: %s's %s is damaged (CRC-32 %08lx, its header %08lx); not used", map_name, what, crc, crc_wanted);
+		platform_log("h2 textures: %s's %s is damaged (CRC-32 %08x, its header %08x); not used", map_name, what, crc, crc_wanted);
 		fclose(file);
 		return NULL;
 	}
 	raw = malloc(count * H2_TEXTURE_SIDECAR_ENTRY_SIZE);
-	if (!raw || fseek(file, (long)entries_offset, SEEK_SET) != 0 || fread(raw, H2_TEXTURE_SIDECAR_ENTRY_SIZE, count, file) != count)
+	if (!raw || fseek(file, (int32_t)entries_offset, SEEK_SET) != 0 || fread(raw, H2_TEXTURE_SIDECAR_ENTRY_SIZE, count, file) != count)
 	{
 		if (raw)
 			free(raw);
@@ -251,10 +251,10 @@ static FILE *sidecar_file_read(char const *map_name, char const *level_path, int
 its name - a level can hold one sheet image twice, two tags of one name
 (Lockout's h2\bitmaps\tracer_contrail) - the one whose record's pixels
 offset is the entry's; else the first of the name (refused by the checks) */
-static long fx_entry_tag(struct sidecar_entry const *entry)
+static int32_t fx_entry_tag(struct sidecar_entry const *entry)
 {
 	struct tag_iterator iterator;
-	long tag_index, first = NONE;
+	int32_t tag_index, first = NONE;
 
 	tag_iterator_new(&iterator, BITMAP_GROUP_TAG);
 	for (tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
@@ -268,7 +268,7 @@ static long fx_entry_tag(struct sidecar_entry const *entry)
 			first = tag_index;
 		group = bitmap_group_get(tag_index);
 		if (group && group->bitmaps.count >= 1 &&
-			(unsigned long)TAG_BLOCK_GET_ELEMENT(&group->bitmaps, 0, struct bitmap_data)->pixels_offset == entry->offset)
+			(uint32_t)TAG_BLOCK_GET_ELEMENT(&group->bitmaps, 0, struct bitmap_data)->pixels_offset == entry->offset)
 		{
 			return tag_index;
 		}
@@ -281,8 +281,8 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 	char level_path[512];
 	unsigned char *raw[H2_TEXTURE_SIDECAR_FILES];
 	FILE *files[H2_TEXTURE_SIDECAR_FILES];
-	unsigned long counts[H2_TEXTURE_SIDECAR_FILES], count = 0, fx_count = 0;
-	long i, which, missing = 0, kept = 0, bumps = 0, fx_given = 0, at;
+	uint32_t counts[H2_TEXTURE_SIDECAR_FILES], count = 0, fx_count = 0;
+	int32_t i, which, missing = 0, kept = 0, bumps = 0, fx_given = 0, at;
 	/* (a direct level - no file, HALO_H2_DIRECT: its sidecar's entries in
 	memory, their pixels the texture source's records - h2_level.h) */
 	int direct = FALSE;
@@ -311,14 +311,14 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 	if (!files[H2_TEXTURE_SIDECAR_FILE_SIDECAR] && h2_texture_sidecar_enabled())
 	{
 		unsigned char const *entries;
-		long entry_count;
+		int32_t entry_count;
 
 		if (h2_level_direct_sidecar(&entries, &entry_count) &&
 			(raw[H2_TEXTURE_SIDECAR_FILE_SIDECAR] = malloc((size_t)entry_count * H2_TEXTURE_SIDECAR_ENTRY_SIZE)) != NULL)
 		{
 			memcpy(raw[H2_TEXTURE_SIDECAR_FILE_SIDECAR], entries, (size_t)entry_count * H2_TEXTURE_SIDECAR_ENTRY_SIZE);
-			counts[H2_TEXTURE_SIDECAR_FILE_SIDECAR] = (unsigned long)entry_count;
-			count += (unsigned long)entry_count;
+			counts[H2_TEXTURE_SIDECAR_FILE_SIDECAR] = (uint32_t)entry_count;
+			count += (uint32_t)entry_count;
 			direct = TRUE;
 		}
 	}
@@ -368,11 +368,11 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 	}
 	for (which = 0; which < H2_TEXTURE_SIDECAR_FILES; which++)
 		h2_texture_sidecar.files[which] = files[which];
-	h2_texture_sidecar.entry_count = (long)count;
+	h2_texture_sidecar.entry_count = (int32_t)count;
 	at = 0;
 	for (which = 0; which < H2_TEXTURE_SIDECAR_FILES; which++)
 	{
-		unsigned long entries_offset = 0;
+		uint32_t entries_offset = 0;
 		int in_memory = direct && which == H2_TEXTURE_SIDECAR_FILE_SIDECAR;
 
 		if (!files[which] && !in_memory)
@@ -384,11 +384,11 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 			if (fseek(files[which], 0, SEEK_SET) == 0 && fread(header, 1, sizeof(header), files[which]) == sizeof(header))
 				entries_offset = read_u32(header + 12);
 		}
-	for (i = 0; i < (long)counts[which]; i++, at++)
+	for (i = 0; i < (int32_t)counts[which]; i++, at++)
 	{
 		unsigned char const *e = raw[which] + H2_TEXTURE_SIDECAR_ENTRY_SIZE * i;
 		struct sidecar_entry *entry = &h2_texture_sidecar.entries[at];
-		long tag_index;
+		int32_t tag_index;
 		struct bitmap_group *group;
 		struct bitmap_data *bitmap;
 
@@ -404,7 +404,7 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 		entry->size = read_u32(e + 216);
 		entry->file = (unsigned char)which;
 		{
-			unsigned long bits = read_u32(e + 220);
+			uint32_t bits = read_u32(e + 220);
 
 			memcpy(&entry->bump_scale, &bits, 4);
 		}
@@ -439,13 +439,13 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 		if (which == H2_TEXTURE_SIDECAR_FILE_EFFECTS)
 		{
 			if (bitmap->width != (short)entry->width || bitmap->height != (short)entry->height ||
-				bitmap->format != (short)entry->format || (unsigned long)bitmap->pixels_size != entry->size ||
-				(unsigned long)bitmap->pixels_offset != entry->offset)
+				bitmap->format != (short)entry->format || (uint32_t)bitmap->pixels_size != entry->size ||
+				(uint32_t)bitmap->pixels_offset != entry->offset)
 			{
-				platform_log("h2 textures: %s: the effects' pixel cache's %s is %ux%u format %u (%lu bytes at %08lx), the level's tag "
-					"%dx%d format %d (%ld bytes at %08lx): not used", map_name, entry->name, entry->width, entry->height, entry->format,
-					entry->size, entry->offset, (int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (long)bitmap->pixels_size,
-					(unsigned long)bitmap->pixels_offset);
+				platform_log("h2 textures: %s: the effects' pixel cache's %s is %ux%u format %u (%u bytes at %08x), the level's tag "
+					"%dx%d format %d (%d bytes at %08x): not used", map_name, entry->name, entry->width, entry->height, entry->format,
+					entry->size, entry->offset, (int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (int32_t)bitmap->pixels_size,
+					(uint32_t)bitmap->pixels_offset);
 				missing++;
 				continue;
 			}
@@ -462,11 +462,11 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 		bitmap->flags = (unsigned short)((entry->flags & ~BITMAP_CACHED_FLAG) | (bitmap->flags & BITMAP_CACHED_FLAG));
 		bitmap->registration_point.x = (short)(entry->width / 2);
 		bitmap->registration_point.y = (short)(entry->height / 2);
-		bitmap->pixels_size = (long)entry->size;
+		bitmap->pixels_size = (int32_t)entry->size;
 		group->mipmap_count = (short)entry->mipmaps;
 		/* (a direct level's: read by the texture source at its record's offset) */
 		if (in_memory)
-			bitmap->pixels_offset = (long)entry->offset;
+			bitmap->pixels_offset = (int32_t)entry->offset;
 		else
 			h2_texture_sidecar.entry_of_tag[tag_index & (MAXIMUM_TAGS - 1)] = (unsigned short)(at + 1);
 		/* (a placeholder bump map: its shader - the entry's name less " bump" -
@@ -476,7 +476,7 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 		{
 			char shader_name[H2_TEXTURE_SIDECAR_NAME_SIZE];
 			size_t length = strlen(entry->name);
-			long shader_index;
+			int32_t shader_index;
 
 			if (length > 5 && !strcmp(entry->name + length - 5, " bump"))
 			{
@@ -485,7 +485,7 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 				if (shader_index != NONE)
 				{
 					unsigned char *shader = (unsigned char *)tag_get('senv', shader_index);
-					unsigned long group = 'bitm';
+					uint32_t group = 'bitm';
 
 					memcpy(shader + 0x128, &group, 4);
 					memcpy(shader + 0x128 + 12, &tag_index, 4);
@@ -514,13 +514,13 @@ void h2_texture_sidecar_map_loaded(char const *map_name)
 	}
 #endif
 	if (files[H2_TEXTURE_SIDECAR_FILE_SIDECAR] || direct)
-		platform_log("h2 textures: %s: %ld of %ld bitmaps full size from the %s (%lu KB; %ld shaders given bump maps; "
-			"%ld not in the level, %ld already read)", map_name, h2_texture_sidecar.given,
-			(long)counts[H2_TEXTURE_SIDECAR_FILE_SIDECAR], direct ? "texture source (made again on demand: a direct level)" : "sidecar",
+		platform_log("h2 textures: %s: %d of %d bitmaps full size from the %s (%u KB; %d shaders given bump maps; "
+			"%d not in the level, %d already read)", map_name, h2_texture_sidecar.given,
+			(int32_t)counts[H2_TEXTURE_SIDECAR_FILE_SIDECAR], direct ? "texture source (made again on demand: a direct level)" : "sidecar",
 			h2_texture_sidecar.bytes_given / 1024, bumps, missing, kept);
 	if (files[H2_TEXTURE_SIDECAR_FILE_EFFECTS])
-		platform_log("h2 textures: %s: %ld of %ld effect sprite sheets' pixels from the effects' pixel cache (%lu KB)", map_name,
-			fx_given, (long)counts[H2_TEXTURE_SIDECAR_FILE_EFFECTS], fx_count / 1024);
+		platform_log("h2 textures: %s: %d of %d effect sprite sheets' pixels from the effects' pixel cache (%u KB)", map_name,
+			fx_given, (int32_t)counts[H2_TEXTURE_SIDECAR_FILE_EFFECTS], fx_count / 1024);
 }
 
 void h2_texture_sidecar_unloaded(void)
@@ -534,7 +534,7 @@ void h2_texture_sidecar_unloaded(void)
 #endif
 	lock();
 	{
-		long which;
+		int32_t which;
 
 		for (which = 0; which < H2_TEXTURE_SIDECAR_FILES; which++)
 		{
@@ -556,7 +556,7 @@ void h2_texture_sidecar_unloaded(void)
 	unlock();
 }
 
-int h2_texture_sidecar_owns(long tag_index)
+int h2_texture_sidecar_owns(int32_t tag_index)
 {
 	unsigned short const *table = h2_texture_sidecar.entry_of_tag;
 
@@ -569,10 +569,10 @@ start), or for the effects' pixel cache the image whose pixels hold offset
 - a sheet's other images' records carry its tag index (read as its first
 image, they were drawn as stripes), and the texture streaming reads an
 image's lower levels from past its start, as from a level's file; NULL none */
-static struct sidecar_entry const *sidecar_entry_of_read(long tag_index, long offset, unsigned long *skip)
+static struct sidecar_entry const *sidecar_entry_of_read(int32_t tag_index, int32_t offset, uint32_t *skip)
 {
 	struct sidecar_entry const *entry;
-	long i;
+	int32_t i;
 
 	*skip = 0;
 	if (!h2_texture_sidecar.entry_of_tag || tag_index == NONE || !h2_texture_sidecar.entry_of_tag[tag_index & (MAXIMUM_TAGS - 1)])
@@ -584,17 +584,17 @@ static struct sidecar_entry const *sidecar_entry_of_read(long tag_index, long of
 	{
 		struct sidecar_entry const *e = &h2_texture_sidecar.entries[i];
 
-		if (e->file == H2_TEXTURE_SIDECAR_FILE_EFFECTS && e->given && offset >= 0 && (unsigned long)offset >= e->offset &&
-			(unsigned long)offset < e->offset + e->size)
+		if (e->file == H2_TEXTURE_SIDECAR_FILE_EFFECTS && e->given && offset >= 0 && (uint32_t)offset >= e->offset &&
+			(uint32_t)offset < e->offset + e->size)
 		{
-			*skip = (unsigned long)offset - e->offset;
+			*skip = (uint32_t)offset - e->offset;
 			return e;
 		}
 	}
 	return NULL;
 }
 
-int h2_texture_sidecar_offsets(long tag_index)
+int h2_texture_sidecar_offsets(int32_t tag_index)
 {
 	unsigned short const *table = h2_texture_sidecar.entry_of_tag;
 
@@ -602,31 +602,31 @@ int h2_texture_sidecar_offsets(long tag_index)
 		h2_texture_sidecar.entries[table[tag_index & (MAXIMUM_TAGS - 1)] - 1].file == H2_TEXTURE_SIDECAR_FILE_EFFECTS;
 }
 
-int h2_texture_sidecar_read(long tag_index, long offset, long size, void *buffer)
+int h2_texture_sidecar_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer)
 {
 	int ok = FALSE;
 	struct sidecar_entry const *entry;
-	unsigned long skip;
+	uint32_t skip;
 
 	lock();
 	entry = sidecar_entry_of_read(tag_index, offset, &skip);
 	if (entry && h2_texture_sidecar.files[entry->file])
 	{
 		FILE *file = h2_texture_sidecar.files[entry->file];
-		unsigned long left = entry->size - skip;
-		unsigned long n = size >= 0 && (unsigned long)size < left ? (unsigned long)size : left;
+		uint32_t left = entry->size - skip;
+		uint32_t n = size >= 0 && (uint32_t)size < left ? (uint32_t)size : left;
 
 		/* (through a scratch buffer, a megabyte at a time: the texture
 		cache's pages the renderer watches are read-only until written by
 		the program, which its fault handler sees - a read() into them
 		fails instead (EFAULT), as the sky dome's did in a network game) */
 		unsigned char *scratch = malloc(1 << 20);
-		unsigned long done = 0;
+		uint32_t done = 0;
 
-		ok = scratch && fseek(file, (long)(entry->offset + skip), SEEK_SET) == 0;
+		ok = scratch && fseek(file, (int32_t)(entry->offset + skip), SEEK_SET) == 0;
 		while (ok && done < n)
 		{
-			unsigned long piece = n - done < (1UL << 20) ? n - done : (1UL << 20);
+			uint32_t piece = n - done < (1UL << 20) ? n - done : (1UL << 20);
 
 			ok = fread(scratch, 1, piece, file) == piece;
 			if (ok)
@@ -636,11 +636,11 @@ int h2_texture_sidecar_read(long tag_index, long offset, long size, void *buffer
 		if (scratch)
 			free(scratch);
 		if (getenv("HALO_H2_SIDECAR_DEBUG"))
-			platform_log("h2 textures: read %s %lu of %lu bytes from %lu (asked %ld): %s", entry->name, n, entry->size, skip, size,
+			platform_log("h2 textures: read %s %u of %u bytes from %u (asked %d): %s", entry->name, n, entry->size, skip, size,
 				ok ? "ok" : "FAILED");
 	}
 	else if (getenv("HALO_H2_SIDECAR_DEBUG"))
-		platform_log("h2 textures: read of tag %08lx at %08lx: not the sidecar's now", (unsigned long)tag_index, (unsigned long)offset);
+		platform_log("h2 textures: read of tag %08x at %08x: not the sidecar's now", (uint32_t)tag_index, (uint32_t)offset);
 	unlock();
 	return ok;
 }

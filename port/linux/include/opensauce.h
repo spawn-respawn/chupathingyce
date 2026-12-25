@@ -147,7 +147,7 @@ enum
 	_opensauce_hud_hidden_motion_sensor_bit,
 };
 #ifdef HALO_CUSTOM_EDITION
-long opensauce_map_hud_hidden_when_zoomed(
+int32_t opensauce_map_hud_hidden_when_zoomed(
 	short local_player_index);
 boolean opensauce_map_stun_jumping_penalty(
 	void);
@@ -163,22 +163,22 @@ int32_t opensauce_map_scripted_widget(
 /* the loaded map's project_yellow gameplay flags (bit 0: multiteam vehicles
 prohibited), 0 if it has none or isn't OpenSauce's (opensauce_units.c) */
 #ifdef HALO_CUSTOM_EDITION
-unsigned long opensauce_map_gameplay_flags(
+uint32_t opensauce_map_gameplay_flags(
 	void);
 
 /* whether a tag handle read from an OpenSauce map's own data (padding the
 game's checks don't walk) is a loaded tag of that group */
 boolean opensauce_map_tag_is_group(
-	long tag_index,
-	unsigned long group_tag);
+	int32_t tag_index,
+	uint32_t group_tag);
 #endif
 
 /* how many tags of a group OpenSauce's game reads none of (gelc, eqhi,
 unic, sily, sidy) the loaded OpenSauce map has: they are held as they are,
 for what may read them later; 0 for any other group or map */
 #ifdef HALO_CUSTOM_EDITION
-long opensauce_map_held_tag_count(
-	unsigned long group_tag);
+int32_t opensauce_map_held_tag_count(
+	uint32_t group_tag);
 #endif
 
 /* whether the loaded map is OpenSauce's and its globals list more than

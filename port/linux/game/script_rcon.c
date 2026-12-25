@@ -87,7 +87,7 @@ static struct
 	char lines[SCRIPT_RCON_LINES][SCRIPT_RCON_TEXT_SIZE + 1];
 	int first;
 	int count;
-	unsigned long dropped;
+	uint32_t dropped;
 	boolean registered;
 } client;
 
@@ -246,7 +246,7 @@ struct script_rcon_queue
 	/* the lines it may send now (up to SCRIPT_RCON_BURST), and when that
 	was counted */
 	int allowance;
-	unsigned long counted;
+	uint32_t counted;
 };
 
 static struct
@@ -255,7 +255,7 @@ static struct
 	struct script_rcon_queue *queues[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	struct
 	{
-		long machine_index;
+		int32_t machine_index;
 		char password[SCRIPT_RCON_PASSWORD_SIZE + 1];
 		char text[SCRIPT_RCON_TEXT_SIZE + 1];
 	} commands[SCRIPT_RCON_COMMANDS];
@@ -264,14 +264,14 @@ static struct
 } server;
 
 static void script_rcon_forget(
-	long machine_index)
+	int32_t machine_index)
 {
 	free(server.queues[machine_index]);
 	server.queues[machine_index] = NULL;
 }
 
 void script_rcon_command(
-	long machine_index,
+	int32_t machine_index,
 	char const *password,
 	char const *command)
 {
@@ -303,8 +303,8 @@ static void script_rcon_delta_command(
 #endif
 
 boolean script_rcon_tell(
-	long machine_index,
-	long controller_index,
+	int32_t machine_index,
+	int32_t controller_index,
 	char const *text)
 {
 	struct script_rcon_queue *queue;
@@ -347,7 +347,7 @@ boolean script_rcon_tell(
 static void script_rcon_server_update(
 	void)
 {
-	long machine_index;
+	int32_t machine_index;
 
 #ifdef HALO_GAME_BROWSER
 	if (!server.registered)
@@ -373,8 +373,8 @@ static void script_rcon_server_update(
 	{
 		struct script_rcon_queue *queue = server.queues[machine_index];
 #ifdef HALO_GAME_BROWSER
-		unsigned long now = system_milliseconds();
-		unsigned long earned;
+		uint32_t now = system_milliseconds();
+		uint32_t earned;
 
 		if (!queue)
 			continue;
@@ -387,7 +387,7 @@ static void script_rcon_server_update(
 		earned = (now - queue->counted) * SCRIPT_RCON_RATE / 1000;
 		if (earned)
 		{
-			queue->allowance = (int)MIN((unsigned long)SCRIPT_RCON_BURST, (unsigned long)queue->allowance + earned);
+			queue->allowance = (int)MIN((uint32_t)SCRIPT_RCON_BURST, (uint32_t)queue->allowance + earned);
 			queue->counted += earned * 1000 / SCRIPT_RCON_RATE;
 		}
 		if (queue->allowance >= SCRIPT_RCON_BURST)

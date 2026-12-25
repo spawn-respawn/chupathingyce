@@ -140,6 +140,8 @@ struct halo_menus
 	int32_t conditional_count;
 	struct halo_menu_replace *replaces;
 	int32_t replace_count;
+	/* the main menu: <menus root="..."> (the last given), else "main_menu" */
+	char const *root;
 };
 
 /* the menus, read from the files (once; the same each call after); NULL if

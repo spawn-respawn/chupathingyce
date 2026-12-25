@@ -12,7 +12,7 @@ any port of a machine's address took the port, and anything from it kept
 the machine heard, so a forged source, or another device behind the same
 carrier-grade NAT, could take a joining machine's port for good. Checked
 here, with the lookup, the band, the take and the port note taken from
-source/networking/network_server_manager.c and compiled with stand-ins:
+games/halo/multiplayer/networking/network_server_manager.c and compiled with stand-ins:
 
 - a port is a machine's only after five game updates in sequence from it
   (numbers from the machine's last up to the host's own count, and no more
@@ -39,8 +39,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-MANAGER = (ROOT / "source" / "networking" / "network_server_manager.c").read_text(encoding="utf-8")
-HANDLER = (ROOT / "source" / "networking" / "network_server_message_handler.c").read_text(encoding="utf-8")
+MANAGER = (ROOT / "games" / "halo" / "multiplayer" / "networking" / "network_server_manager.c").read_text(encoding="utf-8")
+HANDLER = (ROOT / "games" / "halo" / "multiplayer" / "networking" / "network_server_message_handler.c").read_text(encoding="utf-8")
 
 
 def function(source, name):
@@ -433,7 +433,7 @@ def test_new_round_proves_a_port_again():
 def test_host_game_port_kept_from_bind():
     """the host's own game's datagram port: the computer's word for it, else
     the port its endpoint was bound to"""
-    connection = (ROOT / "source" / "networking" / "network_connection.c").read_text(encoding="utf-8")
+    connection = (ROOT / "games" / "halo" / "multiplayer" / "networking" / "network_connection.c").read_text(encoding="utf-8")
     getter = function(connection, "network_connection_get_datagram_port")
     assert "bound_datagram_port" in getter
     assert connection.count("&connection->bound_datagram_port") == 2

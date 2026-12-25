@@ -1487,8 +1487,8 @@ static boolean h2_water_pass_draw(struct transparent_geometry_group *group,
 	real_vector3d sun = { 0.0f, 0.0f, 1.0f };
 	struct render_camera const *camera = &global_window_parameters.camera;
 	real_vector3d right;
-	long width = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
-	long height = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
+	int32_t width = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
+	int32_t height = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
 	boolean cube;
 	int stage;
 
@@ -1604,7 +1604,7 @@ static boolean h2_water_pass_draw(struct transparent_geometry_group *group,
 	uniforms[7][0] = uniforms[7][1] = uniforms[7][2] = uniforms[7][3] = 0.0f;
 	if (TEST_FLAG(water->flags, _shader_transparent_water_h2_bump_sheet_bit) && water->ripple_scale >= 2.0f && water->ripple_scale <= 32.0f)
 	{
-		float frames = (float)(long)water->ripple_scale;
+		float frames = (float)(int32_t)water->ripple_scale;
 		float period = h2_water_env("HALO_H2_WATER_FRAME_PERIOD", 0.5f);
 		float phase = global_frame_parameters.game_time_sec / (period > 0.0f ? period : 0.5f);
 
@@ -1612,7 +1612,7 @@ static boolean h2_water_pass_draw(struct transparent_geometry_group *group,
 		uniforms[7][0] = frames;
 		uniforms[7][1] = 4.0f;
 		uniforms[7][2] = 8.0f;
-		uniforms[7][3] = (float)(long)(phase * frames);
+		uniforms[7][3] = (float)(int32_t)(phase * frames);
 		if (uniforms[7][3] >= frames)
 			uniforms[7][3] = frames - 1.0f;
 		{
@@ -1688,19 +1688,19 @@ enum
 
 extern void (*halo_custom_fragment_extra)(int slot, int stage, int wrap);
 boolean halo3_mode_active(void);
-boolean h3_level_water_pass_values(long index, float time, int has_base_map, float u[24][4], long maps[2]);
-unsigned char const *h3_level_water_coordinate_map(long *side, float at[4]);
+boolean h3_level_water_pass_values(int32_t index, float time, int has_base_map, float u[24][4], int32_t maps[2]);
+unsigned char const *h3_level_water_coordinate_map(int32_t *side, float at[4]);
 struct h3_water_particle_draw
 {
 	float x, y, z, size, alpha, rotation;
 	float uv[4], rgb[3], black_point, velocity[3];
-	long bitmap;
+	int32_t bitmap;
 	short billboard;
 	boolean additive, multiply, lit, grey;
 };
 boolean h3_water_camera_under(float const camera[3], float *depth, float *surface);
-unsigned char const *h3_water_ripple_buffer(real camera_x, real camera_y, float now, long *side_texels, float origin_and_size[3]);
-long h3_water_particles(struct h3_water_particle_draw *out, long maximum);
+unsigned char const *h3_water_ripple_buffer(real camera_x, real camera_y, float now, int32_t *side_texels, float origin_and_size[3]);
+int32_t h3_water_particles(struct h3_water_particle_draw *out, int32_t maximum);
 extern void (*halo_custom_fragment_image)(int slot, int width, int height, const unsigned char *rgba);
 void platform_log(char const *format, ...);
 extern void (*halo_custom_billboards)(const float *vertices, int vertex_count, int stage, int additive, const float *parameters);
@@ -1718,7 +1718,7 @@ enum
 	H3_WATER_SPRITES_DRAWN = 3072,
 	H3_WATER_SPRITE_FLOATS = 12
 };
-static void h3_water_sprites_draw(struct render_camera const *camera, long width, long height, float time, boolean flip,
+static void h3_water_sprites_draw(struct render_camera const *camera, int32_t width, int32_t height, float time, boolean flip,
 	float const light[4])
 {
 	static float drawn_at = -1.0f, gain = -1.0f;
@@ -1727,7 +1727,7 @@ static void h3_water_sprites_draw(struct render_camera const *camera, long width
 	real_vector3d right;
 	float tangent = (float)tan(camera->vertical_field_of_view * 0.5f), aspect = height > 0 ? (float)width / (float)height : 1.0f;
 	float parameters[12], lit[3];
-	long count, i, done = 0;
+	int32_t count, i, done = 0;
 	int c;
 
 	if (!halo_custom_billboards || drawn_at == time)
@@ -1744,7 +1744,7 @@ static void h3_water_sprites_draw(struct render_camera const *camera, long width
 		lit[c] = sqrtf(MAX(light[c], 0.05f));
 	while (done < count)
 	{
-		long bitmap = NONE, n = 0;
+		int32_t bitmap = NONE, n = 0;
 		int additive = 0;
 
 		for (i = 0; i < count; i++)
@@ -1806,10 +1806,10 @@ static void h3_water_sprites_draw(struct render_camera const *camera, long width
 			break;
 		if (n > 0)
 		{
-			static long told;
+			static int32_t told;
 
 			if (told++ < 6)
-				platform_log("h3 water: %ld sprites of bitmap %lx drawn (%s)", n, (unsigned long)bitmap, additive == 2 ? "multiplied" : additive ? "added" : "blended");
+				platform_log("h3 water: %d sprites of bitmap %x drawn (%s)", n, (uint32_t)bitmap, additive == 2 ? "multiplied" : additive ? "added" : "blended");
 			rasterizer_set_texture(0, 0, 0, bitmap, 0);
 			parameters[2] = (float)additive;
 			halo_custom_billboards(vertices, (int)(n * 6), 0, additive, parameters);
@@ -1822,7 +1822,7 @@ fogged to the water's colour (its pure colour by the light on it) by the
 distance through the water (to the scene, or to the surface above),
 1 - e^(-murkiness x HALO_H3_WATER_UNDER_FOG (0.5) x distance), at least
 HALO_H3_WATER_UNDER_TINT (0.25) of it (the device's billboards' fog mode) */
-static void h3_water_under_draw(struct render_camera const *camera, long width, long height, float time, boolean flip, float const u[25][4])
+static void h3_water_under_draw(struct render_camera const *camera, int32_t width, int32_t height, float time, boolean flip, float const u[25][4])
 {
 	static float drawn_at = -1.0f, density_scale = -1.0f, tint = -1.0f;
 	float at[3] = { camera->position.x, camera->position.y, camera->position.z }, depth, surface, parameters[12], vertices[6 * 12];
@@ -2100,12 +2100,12 @@ static boolean h3_water_pass_draw(struct transparent_geometry_group *group, stru
 	short vertex_type, short permutation_index, boolean write_depth)
 {
 	float u[26][4];
-	long maps[2] = { NONE, NONE };
+	int32_t maps[2] = { NONE, NONE };
 	struct render_fog const *fog = &global_window_parameters.fog;
 	struct render_camera const *camera = &global_window_parameters.camera;
 	real_vector3d right;
-	long width = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
-	long height = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
+	int32_t width = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
+	int32_t height = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
 	float time = global_frame_parameters.game_time_sec;
 
 	csmemset(u, 0, sizeof(u));
@@ -2177,7 +2177,7 @@ static boolean h3_water_pass_draw(struct transparent_geometry_group *group, stru
 	/* (Halo 3's ripple buffer around the camera, tex9: u[24] its corner,
 	side and whether there is one) */
 	{
-		long side = 0;
+		int32_t side = 0;
 		unsigned char const *buffer = halo_custom_fragment_image ?
 			h3_water_ripple_buffer(camera->position.x, camera->position.y, time, &side, u[24]) : NULL;
 
@@ -2203,7 +2203,7 @@ static boolean h3_water_pass_draw(struct transparent_geometry_group *group, stru
 	u[25][0] = u[25][1] = u[25][2] = u[25][3] = 0.0f;
 	if (halo_custom_fragment_image)
 	{
-		long side = 0;
+		int32_t side = 0;
 		unsigned char const *map = h3_level_water_coordinate_map(&side, u[25]);
 
 		if (map)

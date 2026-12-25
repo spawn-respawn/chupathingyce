@@ -21,7 +21,7 @@ decals; and the cache disposed.
 void trace(char const *format, ...);
 void d3d8_log_begin(void);
 void d3d8_log_end(void);
-void *d3d8_log_game_memory(unsigned long bytes);
+void *d3d8_log_game_memory(uint32_t bytes);
 extern int d3d8_log_draw_type;
 extern int d3d8_log_fail_lock_at, d3d8_log_lock_count;
 
@@ -31,11 +31,11 @@ struct rasterizer_frame_statistics_globals rasterizer_frame_statistics;
 struct pixel_shader_definition pixel_shader;
 struct data_array *global_decal_data;
 int halo_perf_log_on;
-unsigned long halo_perf_counters[64];
+uint32_t halo_perf_counters[64];
 
 void _rasterizer_decals_initialize(void);
 void _rasterizer_decals_dispose(void);
-void *_rasterizer_decal_vertices_lock(long cache_index, long cache_size);
+void *_rasterizer_decal_vertices_lock(int32_t cache_index, int32_t cache_size);
 void _rasterizer_decal_vertices_unlock(void);
 void _rasterizer_decals_begin(short layer);
 void _rasterizer_decals_draw(short cluster_index);
@@ -49,7 +49,7 @@ struct driver_decal
 	short cluster_index;
 	short layer;
 	real_point3d position;
-	long creation_time;
+	int32_t creation_time;
 	byte sequence_index;
 	byte unused_was_frames_remaining;
 	byte sprite_index;
@@ -60,9 +60,9 @@ struct driver_decal
 	byte intensity;
 	byte unused;
 	short quad_count;
-	long definition_index;
-	long previous_decal_index;
-	long next_decal_index;
+	int32_t definition_index;
+	int32_t previous_decal_index;
+	int32_t next_decal_index;
 };
 
 enum
@@ -76,19 +76,19 @@ index, each its blend function at 0xc0 and its map at 0xe4 */
 static struct driver_decal decals[DRIVER_DECALS];
 static unsigned char definitions[DRIVER_DEFINITIONS][0x100];
 
-void *datum_get(struct data_array *data, long index)
+void *datum_get(struct data_array *data, int32_t index)
 {
 	(void)data;
 	return &decals[index];
 }
 
-void *tag_get(unsigned long group_tag, long index)
+void *tag_get(uint32_t group_tag, int32_t index)
 {
 	(void)group_tag;
 	return definitions[index];
 }
 
-long decal_get_first_decal_index(short cluster_index, short layer)
+int32_t decal_get_first_decal_index(short cluster_index, short layer)
 {
 	trace("decal_get_first_decal_index %d %d\n", cluster_index, layer);
 	return cluster_index == 3 ? 1 : NONE;
@@ -99,33 +99,33 @@ void decals_unlock(boolean permanent)
 	trace("decals_unlock %d\n", permanent);
 }
 
-void decal_delete(long decal_index)
+void decal_delete(int32_t decal_index)
 {
-	trace("decal_delete %ld\n", decal_index);
+	trace("decal_delete %d\n", decal_index);
 }
 
 /* the game state's memory and the vertex cache */
-void *game_state_gpu_malloc(char const *name, char const *type, long size)
+void *game_state_gpu_malloc(char const *name, char const *type, int32_t size)
 {
-	trace("game_state_gpu_malloc %s %ld\n", name, size);
+	trace("game_state_gpu_malloc %s %d\n", name, size);
 	(void)type;
-	return d3d8_log_game_memory((unsigned long)size);
+	return d3d8_log_game_memory((uint32_t)size);
 }
 
 static struct lruv_cache *the_cache = (struct lruv_cache *)16;
 
-struct lruv_cache *game_state_lruv_cache_new(char const *name, long page_count, long page_size_bits,
-	long maximum_block_count, void (*delete_block_proc)(long), boolean (*locked_block_proc)(long))
+struct lruv_cache *game_state_lruv_cache_new(char const *name, int32_t page_count, int32_t page_size_bits,
+	int32_t maximum_block_count, void (*delete_block_proc)(int32_t), boolean (*locked_block_proc)(int32_t))
 {
-	trace("game_state_lruv_cache_new %s %ld %ld %ld\n", name, page_count, page_size_bits, maximum_block_count);
+	trace("game_state_lruv_cache_new %s %d %d %d\n", name, page_count, page_size_bits, maximum_block_count);
 	(void)delete_block_proc; (void)locked_block_proc;
 	return the_cache;
 }
 
 #ifdef HALO_CONSOLE_FEWER_WALKS
-void lruv_set_search_window(struct lruv_cache *cache, long blocks)
+void lruv_set_search_window(struct lruv_cache *cache, int32_t blocks)
 {
-	trace("lruv_set_search_window %ld\n", blocks);
+	trace("lruv_set_search_window %d\n", blocks);
 	(void)cache;
 }
 #endif
@@ -138,13 +138,13 @@ void lruv_delete(struct lruv_cache *cache)
 
 /* (a block's place in the cache: 96 bytes a decal) */
 #ifdef HALO_64BIT
-unsigned int lruv_block_get_address(struct lruv_cache *cache, long block_index)
+unsigned int lruv_block_get_address(struct lruv_cache *cache, int32_t block_index)
 {
 	(void)cache;
 	return (unsigned int)(block_index * 96);
 }
 #else
-void *lruv_block_get_address(struct lruv_cache *cache, long block_index)
+void *lruv_block_get_address(struct lruv_cache *cache, int32_t block_index)
 {
 	(void)cache;
 	return (void *)(block_index * 96);
@@ -161,17 +161,17 @@ void rasterizer_profile_end(short profile)
 	trace("rasterizer_profile_end %d\n", profile);
 }
 
-union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, long bitmap_definition_index,
+union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, int32_t bitmap_definition_index,
 	short bitmap_sequence_index)
 {
-	trace("rasterizer_set_texture %d %d %d %ld %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
+	trace("rasterizer_set_texture %d %d %d %d %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
 		bitmap_sequence_index);
 	return NULL;
 }
 
-void rasterizer_set_stencil_mode(long stencil_mode)
+void rasterizer_set_stencil_mode(int32_t stencil_mode)
 {
-	trace("rasterizer_set_stencil_mode %ld\n", stencil_mode);
+	trace("rasterizer_set_stencil_mode %d\n", stencil_mode);
 }
 
 void rasterizer_set_vertex_shader_permutation(short vertex_shader_index, short vertex_type, short permutation_index)
@@ -195,7 +195,7 @@ void rasterizer_set_pixel_shader(struct pixel_shader_definition const *definitio
 	trace("\n");
 }
 
-static void decal(long index, long definition, byte bitmap, pixel32 color, byte intensity, short quads)
+static void decal(int32_t index, int32_t definition, byte bitmap, pixel32 color, byte intensity, short quads)
 {
 	struct driver_decal *decal = &decals[index];
 
@@ -228,7 +228,7 @@ int main(void)
 	for (index = 0; index < DRIVER_DEFINITIONS; index++)
 	{
 		*(short *)(definitions[index] + 0xc0) = blends[index];
-		*(long *)(definitions[index] + 0xe4) = 200 + index / 2;
+		*(int32_t *)(definitions[index] + 0xe4) = 200 + index / 2;
 	}
 	/* every blend function, then the multiply again from another
 	definition, a repeat of it, and the alpha blend */

@@ -20,10 +20,10 @@ boolean h2_rules_level(void);
 kept is current (the same scenario, generation unchanged): a load and two
 compares for the callers asking per object, per ray or per particle, where
 Halo CE's tick made ~2500 calls a tick (Pi b30 fight) */
-extern unsigned long halo_scenario_generation;
-extern long global_scenario_index;
-extern unsigned long h2_rules_level_seen;
-extern long h2_rules_level_seen_index;
+extern uint32_t halo_scenario_generation;
+extern int32_t global_scenario_index;
+extern uint32_t h2_rules_level_seen;
+extern int32_t h2_rules_level_seen_index;
 extern boolean h2_rules_level_answer;
 static __inline boolean h2_rules_level_fast(void)
 {
@@ -41,9 +41,9 @@ static __inline boolean h2_scripts_level_fast(void)
 /* h2_damage.c: its level's answer, kept with the scenario and the map's
 generation it was found for (h2_damage_rules sets them) */
 boolean h2_damage_rules(void);
-extern unsigned long halo_map_generation;
-extern long h2_damage_rules_seen_scenario;
-extern unsigned long h2_damage_rules_seen_generation;
+extern uint32_t halo_map_generation;
+extern int32_t h2_damage_rules_seen_scenario;
+extern uint32_t h2_damage_rules_seen_generation;
 extern boolean h2_damage_rules_answer;
 static __inline boolean h2_damage_rules_fast(void)
 {

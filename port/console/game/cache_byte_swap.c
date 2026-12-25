@@ -16,7 +16,7 @@ added (port/console/game/tag_byte_swap.c, once there).
 #define TAGS_SIGNATURE 0x74616773UL /* 'tags' */
 #define STRUCTURE_BSP_SIGNATURE 0x73627370UL /* 'sbsp' */
 
-static unsigned long swap32(unsigned long value)
+static uint32_t swap32(uint32_t value)
 {
 	return ((value & 0xFFUL) << 24) | ((value & 0xFF00UL) << 8) | ((value >> 8) & 0xFF00UL) |
 		((value >> 24) & 0xFFUL);
@@ -26,14 +26,14 @@ static unsigned long swap32(unsigned long value)
 /* host-side test build (tools/test_console_byte_swap.py): a little-endian
 machine reading and writing words as the big-endian console does, as
 tag_byte_swap.c's are */
-static unsigned long read32(const unsigned char *at)
+static uint32_t read32(const unsigned char *at)
 {
-	return ((unsigned long)at[0] << 24) | ((unsigned long)at[1] << 16) | ((unsigned long)at[2] << 8) | at[3];
+	return ((uint32_t)at[0] << 24) | ((uint32_t)at[1] << 16) | ((uint32_t)at[2] << 8) | at[3];
 }
 
-static void swap_at(unsigned char *base, unsigned long offset)
+static void swap_at(unsigned char *base, uint32_t offset)
 {
-	unsigned long value = swap32(read32(base + offset));
+	uint32_t value = swap32(read32(base + offset));
 
 	base[offset] = (unsigned char)(value >> 24);
 	base[offset + 1] = (unsigned char)(value >> 16);
@@ -41,25 +41,25 @@ static void swap_at(unsigned char *base, unsigned long offset)
 	base[offset + 3] = (unsigned char)value;
 }
 #else
-static unsigned long read32(const unsigned char *at)
+static uint32_t read32(const unsigned char *at)
 {
-	unsigned long value;
+	uint32_t value;
 
 	memcpy(&value, at, 4);
 	return value;
 }
 
-static void swap_at(unsigned char *base, unsigned long offset)
+static void swap_at(unsigned char *base, uint32_t offset)
 {
-	unsigned long value = swap32(read32(base + offset));
+	uint32_t value = swap32(read32(base + offset));
 
 	memcpy(base + offset, &value, 4);
 }
 #endif
 
-static void swap_words(unsigned char *base, unsigned long count)
+static void swap_words(unsigned char *base, uint32_t count)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++)
 		swap_at(base, index * 4);
@@ -71,7 +71,7 @@ void cache_file_header_byte_swap(void *header)
 	/* header_signature, version, file_length, tag_data_offset,
 	tag_data_size, checksum, footer_signature */
 	static const unsigned short offsets[] = { 0x0, 0x4, 0x8, 0x10, 0x14, 0x64, 0x7FC };
-	unsigned long index;
+	uint32_t index;
 	unsigned char byte;
 
 	if (read32(bytes) != swap32(HEADER_SIGNATURE))
@@ -96,20 +96,20 @@ base_address, unused[2] */
 #define BUFFER_WORDS 3
 
 /* count words at Xbox address address, if they are all inside the data */
-static void swap_part(unsigned char *bytes, unsigned long base_address, unsigned long size, unsigned long address,
-	unsigned long count)
+static void swap_part(unsigned char *bytes, uint32_t base_address, uint32_t size, uint32_t address,
+	uint32_t count)
 {
-	unsigned long offset = address - base_address;
+	uint32_t offset = address - base_address;
 
 	if (!address || offset >= size || count > (size - offset) / 4)
 		return;
 	swap_words(bytes + offset, count);
 }
 
-int cache_file_tags_byte_swap(void *base, unsigned long base_address, unsigned long size)
+int cache_file_tags_byte_swap(void *base, uint32_t base_address, uint32_t size)
 {
 	unsigned char *bytes = base;
-	unsigned long tag_count, vertex_buffer_count, index_buffer_count;
+	uint32_t tag_count, vertex_buffer_count, index_buffer_count;
 
 	if (size < TAG_HEADER_WORDS * 4 || read32(bytes + TAG_HEADER_SIGNATURE_OFFSET) != swap32(TAGS_SIGNATURE))
 		return 0;
@@ -128,10 +128,10 @@ int cache_file_tags_byte_swap(void *base, unsigned long base_address, unsigned l
 
 /* base_address, vertex_buffer_count, vertex_buffers, index_buffer_count,
 index_buffers, signature */
-int cache_file_structure_bsp_byte_swap(void *base, unsigned long base_address, unsigned long size)
+int cache_file_structure_bsp_byte_swap(void *base, uint32_t base_address, uint32_t size)
 {
 	unsigned char *bytes = base;
-	unsigned long vertex_buffer_count, index_buffer_count;
+	uint32_t vertex_buffer_count, index_buffer_count;
 
 	if (size < 0x18 || read32(bytes + 0x14) != swap32(STRUCTURE_BSP_SIGNATURE))
 		return 0;

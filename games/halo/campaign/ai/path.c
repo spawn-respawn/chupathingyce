@@ -1396,7 +1396,7 @@ boolean path_state_estimated_distance(
 	real *closest_approach_to_attractor_reference,
 	real_vector3d *estimated_direction_reference)
 {
-	short node_index = path_node_from_hash_table(state, HALO2_ELSE(__extension__ ({ boolean h3_level_direct_loaded(void); long h3_nav_actor_path_end(struct path_state const *, real_point3d const *, long); /* port: a Halo 3 level's added floors, the surface where the search went (ai_nav.h) */ h3_level_direct_loaded() ? h3_nav_actor_path_end(state, end_point, end_surface_index) : end_surface_index; }), end_surface_index));
+	short node_index = path_node_from_hash_table(state, HALO2_ELSE(__extension__ ({ boolean h3_level_direct_loaded(void); int32_t h3_nav_actor_path_end(struct path_state const *, real_point3d const *, int32_t); /* port: a Halo 3 level's added floors, the surface where the search went (ai_nav.h) */ h3_level_direct_loaded() ? h3_nav_actor_path_end(state, end_point, end_surface_index) : end_surface_index; }), end_surface_index));
 	boolean result = FALSE;
 
 	match_assert(

@@ -541,27 +541,27 @@ port (halo-ce-vita fc56313c) */
 static struct
 {
 	struct cluster_partition const *partition;
-	unsigned long changes;
+	uint32_t changes;
 	short cluster_index;
-	long count;
-	long datums[CLUSTER_DATUMS_CACHE_LENGTH];
+	int32_t count;
+	int32_t datums[CLUSTER_DATUMS_CACHE_LENGTH];
 } cluster_datums_cache[CLUSTER_DATUMS_CACHE_ENTRIES];
-static unsigned long cluster_datums_cache_next;
+static uint32_t cluster_datums_cache_next;
 
 boolean (*collision_caches_tick_thread)(void) = NULL;
 
-static long cluster_partition_walk_cluster_datums(
+static int32_t cluster_partition_walk_cluster_datums(
 	struct cluster_partition const *partition,
 	short cluster_index,
-	long *indices,
-	long maximum)
+	int32_t *indices,
+	int32_t maximum)
 {
-	long reference_index = *cluster_partition_get_first_reference((struct cluster_partition *)partition, cluster_index);
-	long count = 0;
+	int32_t reference_index = *cluster_partition_get_first_reference((struct cluster_partition *)partition, cluster_index);
+	int32_t count = 0;
 
 	while (reference_index != NONE)
 	{
-		long datum_index = reference_list_get_next_datum_index(partition->data_reference_data, &reference_index);
+		int32_t datum_index = reference_list_get_next_datum_index(partition->data_reference_data, &reference_index);
 
 		if (datum_index == NONE)
 			break;
@@ -573,15 +573,15 @@ static long cluster_partition_walk_cluster_datums(
 	return count;
 }
 
-long cluster_partition_get_cluster_datums(
+int32_t cluster_partition_get_cluster_datums(
 	struct cluster_partition const *partition,
 	short cluster_index,
-	long *indices,
-	long maximum)
+	int32_t *indices,
+	int32_t maximum)
 {
 	boolean usable = !collision_caches_tick_thread || collision_caches_tick_thread();
-	unsigned long slot;
-	long count;
+	uint32_t slot;
+	int32_t count;
 
 	if (usable)
 	{
@@ -597,7 +597,7 @@ long cluster_partition_get_cluster_datums(
 				csmemcpy(indices, cluster_datums_cache[slot].datums, count * sizeof(*indices));
 				if (collision_caches_verify())
 				{
-					static long walked[CLUSTER_DATUMS_CACHE_LENGTH];
+					static int32_t walked[CLUSTER_DATUMS_CACHE_LENGTH];
 
 					collision_caches_verify_count(0, TRUE,
 						cluster_partition_walk_cluster_datums(partition, cluster_index, walked, NUMBEROF(walked)) == count &&
@@ -629,9 +629,9 @@ long cluster_partition_get_cluster_datums(
 environment) */
 static struct
 {
-	unsigned long asked;
-	unsigned long found;
-	unsigned long differed;
+	uint32_t asked;
+	uint32_t found;
+	uint32_t differed;
 } collision_caches_counts[2];
 
 boolean collision_caches_verify(
@@ -670,7 +670,7 @@ void collision_caches_verify_count(
 	}
 	if (!(collision_caches_counts[cache].asked & 0xFFFF))
 	{
-		error(_error_silent, "collision caches: %s %lu asked for, %lu found kept and read again, %lu differed",
+		error(_error_silent, "collision caches: %s %u asked for, %u found kept and read again, %u differed",
 			cache ? "tables" : "lists", collision_caches_counts[cache].asked, collision_caches_counts[cache].found,
 			collision_caches_counts[cache].differed);
 	}

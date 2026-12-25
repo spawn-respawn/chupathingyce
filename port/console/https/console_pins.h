@@ -39,7 +39,7 @@ feed, the document */
 
 struct console_pins
 {
-	unsigned long serial;
+	uint32_t serial;
 	int count;
 	unsigned char pins[CONSOLE_PINS_MAXIMUM][CONSOLE_PINS_PIN_SIZE];
 };
@@ -50,11 +50,11 @@ int console_pins_have_key(void);
 /* document (size bytes) and its signature's hex digits (white space after
 them allowed): checked, and the site's pins read into pins (host is the
 site's name). 1, or 0 and why */
-int console_pins_check(const char *host, const char *document, unsigned long size, const char *signature,
-	unsigned long signature_length, struct console_pins *pins, const char **why);
+int console_pins_check(const char *host, const char *document, uint32_t size, const char *signature,
+	uint32_t signature_length, struct console_pins *pins, const char **why);
 
 /* the same, of the signed form */
-int console_pins_check_signed(const char *host, const char *signed_form, unsigned long size,
+int console_pins_check_signed(const char *host, const char *signed_form, uint32_t size,
 	struct console_pins *pins, const char **why);
 
 #endif

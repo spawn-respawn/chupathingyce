@@ -108,15 +108,15 @@ PC only (HALO_H3_HUD=0: this engine's HUD as before).
 #include <stdlib.h>
 #include <string.h>
 
-int h3_hud_draw(short local_player_index, long unit_index);
+int h3_hud_draw(short local_player_index, int32_t unit_index);
 
 /* (the scopes, the zoom's view and timing, the
 assault rifle's screen; HALO_H3_HUD1=0 leaves all of it as before) */
 boolean h3_hud1_enabled(void)
 {
-	static unsigned long seen = ~0UL;
+	static uint32_t seen = ~0UL;
 	static boolean on = TRUE;
-	extern volatile unsigned long halo_settings_generation;
+	extern volatile uint32_t halo_settings_generation;
 
 	if (seen != halo_settings_generation)
 	{
@@ -132,9 +132,9 @@ boolean h3_hud1_enabled(void)
 game's output ramp, the helmet curve's numbers, the albedo option 9's black point; HALO_H3_PV1=0 leaves all of it as before) */
 boolean h3_pv1_enabled(void)
 {
-	static unsigned long seen = ~0UL;
+	static uint32_t seen = ~0UL;
 	static boolean on = TRUE;
-	extern volatile unsigned long halo_settings_generation;
+	extern volatile uint32_t halo_settings_generation;
 
 	if (seen != halo_settings_generation)
 	{
@@ -150,7 +150,7 @@ boolean h3_pv1_enabled(void)
 
 /* (the Vita and the null build: Halo 3 levels are the desktop's) */
 int h3_hud_sandbox_draw(short local_player_index, unsigned short sandbox_state, float spent, float budget) { (void)local_player_index; (void)sandbox_state; (void)spent; (void)budget; return FALSE; }
-int h3_hud_draw(short local_player_index, long unit_index)
+int h3_hud_draw(short local_player_index, int32_t unit_index)
 {
 	(void)local_player_index;
 	(void)unit_index;
@@ -168,7 +168,7 @@ int h3_hud_draw(short local_player_index, long unit_index)
 void platform_log(char const *format, ...);
 void platform_contiguous_side_begin(void);
 void platform_contiguous_side_end(void);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 #include "h2_hud_font.inc"
 
@@ -334,40 +334,40 @@ struct chud_item
 	unsigned short state[CHUD_STATE_WORDS];
 	struct chud_placement placement;
 	struct chud_render render;
-	unsigned long flags;
+	uint32_t flags;
 	short font;
 	/* (a text's) its string id (0x44) - a label's words: Forge's "BUDGET" - */
-	unsigned long string_id;
+	uint32_t string_id;
 	/* (a text's) its string is the mission's objective line (h3_campaign_text.c): "chud_campaign_objective_text" */
 	boolean objective_text;
 	/* (a bitmap's) its sprite's texels, RGBA, crop_width by crop_height (NULL: none) */
-	long bitmap_tag;
+	int32_t bitmap_tag;
 	short sprite;
 	unsigned char *crop;
-	long crop_width, crop_height;
+	int32_t crop_width, crop_height;
 	/* its texture as last made: for these values, at this size */
 	struct bitmap_data *texture;
 	unsigned char *texels;
 	/* (premultiplied: what of the scene shows through it, per channel - see hud_through) */
 	struct bitmap_data *through;
 	unsigned char *through_texels;
-	long made_width, made_height, texture_width, texture_height;
+	int32_t made_width, made_height, texture_width, texture_height;
 	float made_key[4];
 	boolean made;
 	boolean premultiplied;      /* (PV-1 stand-in) its texels made premultiplied in stored space: drawn src x 1 */
 	/* its animations (h3_hud_anims.c; NONE: not played), and its base flags (bit 3: its appearing is played again
 	when the weapon in hand changes) */
-	long anim;
+	int32_t anim;
 	unsigned char base_flags;
 	/* (an item an animation's flash shades: its textures made before, for other flash steps, kept to be drawn again -
 	a flash goes back and forth over the same few steps) */
 	struct
 	{
 		struct bitmap_data *texture, *through;
-		long width, height, texture_width, texture_height;
+		int32_t width, height, texture_width, texture_height;
 		float key[4];
 		boolean premultiplied;
-		unsigned long used;
+		uint32_t used;
 	} made_before[CHUD_MADE_BEFORE];
 };
 
@@ -378,16 +378,16 @@ struct chud_widget
 	unsigned char base_flags;   /* (ODST: bit 0 "die on active" - the start-up lines) */
 	unsigned short state[CHUD_STATE_WORDS];
 	struct chud_placement placement;
-	long first_item, item_count;
+	int32_t first_item, item_count;
 };
 
 struct chud_definition
 {
-	long tag;
+	int32_t tag;
 	char name[64];
-	long first_widget, widget_count;
-	long low_clip, low_ammo;
-	long low_battery;           /* (the age cutoff: the battery's percent it is low from) */
+	int32_t first_widget, widget_count;
+	int32_t low_clip, low_ammo;
+	int32_t low_battery;           /* (the age cutoff: the battery's percent it is low from) */
 };
 
 struct chud_values
@@ -409,30 +409,30 @@ struct chud_values
 
 static struct
 {
-	long scenario_index;
-	unsigned long generation;
+	int32_t scenario_index;
+	uint32_t generation;
 	boolean tried, loaded;
-	long definition_count, widget_count, item_count;
+	int32_t definition_count, widget_count, item_count;
 	struct chud_definition definitions[CHUD_MAXIMUM_DEFINITIONS];
 	struct chud_widget widgets[CHUD_MAXIMUM_WIDGETS];
 	struct chud_item items[CHUD_MAXIMUM_ITEMS];
-	long unit_definition;
+	int32_t unit_definition;
 	/* Halo 3 Forge's monitor HUD, ui\chud\sandbox (NONE: none) */
-	long sandbox_definition;
+	int32_t sandbox_definition;
 	/* Halo 3's score display, ui\chud\scoreboard (NONE: none - the plain bars), and its two lines' string ids */
-	long scoreboard_definition;
+	int32_t scoreboard_definition;
 	/* (ODST Firefight, h3_survival.c) its score, set, waves and lives: ui\chud\survival_scoreboard (NONE: not a game of it) */
-	long survival_definition;
+	int32_t survival_definition;
 	/* (and its line's words: h3_survival.c's events', in its order - the map's English for the event's string id, of the string
 	list multiplayer\in_game_survival_messages; "" none) */
 	char survival_event_words[32][64];
 	/* the game-start cards, multiplayer_globals' "<game type> Intro UI" chud definitions (NONE: none): by
 	H3_HUD_INTRO_* */
-	long intro_definitions[6];
-	unsigned long scoreboard_variant_string, scoreboard_time_string;
+	int32_t intro_definitions[6];
+	uint32_t scoreboard_variant_string, scoreboard_time_string;
 	/* the weapons' definitions: a Halo 3 weapon's name (its tag's last part) and its HUD */
-	long weapon_count;
-	struct { char name[48]; long definition; } weapons[CHUD_MAXIMUM_DEFINITIONS];
+	int32_t weapon_count;
+	struct { char name[48]; int32_t definition; } weapons[CHUD_MAXIMUM_DEFINITIONS];
 	/* the globals' */
 	float colors[32][3];
 	float warp_angle, warp_amount, warp_direction;
@@ -471,9 +471,9 @@ static struct
 
 /* ---------- private code: bytes */
 
-static unsigned long get32(unsigned char const *p)
+static uint32_t get32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 static short get16(unsigned char const *p)
@@ -496,7 +496,7 @@ static char const *h3_hud_setting(char const *name)
 
 /* ---------- private code: textures */
 
-static struct bitmap_data *texture_new(long width, long height, unsigned char const *bgra)
+static struct bitmap_data *texture_new(int32_t width, int32_t height, unsigned char const *bgra)
 {
 	struct bitmap_data *bitmap = malloc(sizeof(*bitmap));
 	boolean made;
@@ -516,7 +516,7 @@ static struct bitmap_data *texture_new(long width, long height, unsigned char co
 	bitmap->cache_block_index = NONE;
 	/* (the pixels by an address a 32-bit field holds while they upload: a
 	copy in the mode's heap where they lie outside it, h2_heap.h) */
-	bitmap->base_address = (unsigned long)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
+	bitmap->base_address = (uint32_t)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
 	platform_contiguous_side_begin();
 	made = rasterizer_bitmap_new(bitmap) && bitmap->hardware_format;
 	if (made)
@@ -538,7 +538,7 @@ static void texture_update(struct bitmap_data *bitmap, unsigned char const *bgra
 	void *staged = NULL;
 
 	/* (as texture_new: a heap copy where the pixels lie outside the Xbox address space) */
-	bitmap->base_address = (unsigned long)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)bitmap->width * bitmap->height * 4, &staged);
+	bitmap->base_address = (uint32_t)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)bitmap->width * bitmap->height * 4, &staged);
 	rasterizer_bitmap_changed(bitmap);
 	bitmap->base_address = XBOX_NULL;
 	if (staged)
@@ -556,7 +556,7 @@ static void texture_free(struct bitmap_data *bitmap)
 
 static void h3_hud_discard(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3_hud.item_count; i++)
 	{
@@ -581,10 +581,10 @@ static void h3_hud_discard(void)
 
 /* ---------- private code: the tags read */
 
-static void state_read(struct h3_cache *cache, unsigned long field, unsigned short *state)
+static void state_read(struct h3_cache *cache, uint32_t field, unsigned short *state)
 {
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 	unsigned char const *p;
 	int k;
 
@@ -620,10 +620,10 @@ static void state_read(struct h3_cache *cache, unsigned long field, unsigned sho
 	}
 }
 
-static void placement_read(struct h3_cache *cache, unsigned long field, struct chud_placement *placement)
+static void placement_read(struct h3_cache *cache, uint32_t field, struct chud_placement *placement)
 {
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 	unsigned char const *p;
 
 	memset(placement, 0, sizeof(*placement));
@@ -643,10 +643,10 @@ static void placement_read(struct h3_cache *cache, unsigned long field, struct c
 	placement->scale[1] = getf(p + 0x18);
 }
 
-static void render_read(struct h3_cache *cache, unsigned long field, struct chud_render *render)
+static void render_read(struct h3_cache *cache, uint32_t field, struct chud_render *render)
 {
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 	unsigned char const *p;
 	int k;
 
@@ -683,10 +683,10 @@ static void render_read(struct h3_cache *cache, unsigned long field, struct chud
 rest; the others are its states' - a warning, the shields out) is the tag
 "invisible", or it is the sensor's ping or a voice's ring, which only an
 animation shows right */
-static boolean animation_hides(struct h3_cache *cache, unsigned long field)
+static boolean animation_hides(struct h3_cache *cache, uint32_t field)
 {
-	long count, tag;
-	unsigned long elements;
+	int32_t count, tag;
+	uint32_t elements;
 	char const *name;
 
 	if (!h3_cache_block(cache, field, CHUD_ANIMATION_SIZE, &count, &elements) || count < 1)
@@ -702,10 +702,10 @@ alpha keyframe 8 bytes, time and value; a texture keyframe 0x14, time,
 scale, offset): the alpha it ends on (the visor's lines rest at a quarter,
 "dim_lines"), and a texture window that slides with the input ("yaw_slide",
 the compass: 0.39 of the strip across, its offset from 0 to 1) */
-static void animation_rest_read(struct h3_cache *cache, unsigned long field, struct chud_item *item)
+static void animation_rest_read(struct h3_cache *cache, uint32_t field, struct chud_item *item)
 {
-	long count, tag, block_count, key_count;
-	unsigned long elements, blocks, keys;
+	int32_t count, tag, block_count, key_count;
+	uint32_t elements, blocks, keys;
 	struct h3_cache_tag t;
 
 	item->rest_alpha = 1.0f;
@@ -718,7 +718,7 @@ static void animation_rest_read(struct h3_cache *cache, unsigned long field, str
 	if (h3_cache_block(cache, t.address + 0x34, 0x20, &block_count, &blocks) && block_count > 0 &&
 		h3_cache_block(cache, blocks, 8, &key_count, &keys) && key_count > 0 && key_count < 64)
 	{
-		float alpha = h3_cache_readf(cache, keys + 8 * (unsigned long)(key_count - 1) + 4);
+		float alpha = h3_cache_readf(cache, keys + 8 * (uint32_t)(key_count - 1) + 4);
 
 		if (alpha >= 0.0f && alpha <= 1.0f)
 			item->rest_alpha = alpha;
@@ -727,7 +727,7 @@ static void animation_rest_read(struct h3_cache *cache, unsigned long field, str
 		h3_cache_block(cache, blocks, 0x14, &key_count, &keys) && key_count >= 2 && key_count < 64)
 	{
 		float sx = h3_cache_readf(cache, keys + 4), sy = h3_cache_readf(cache, keys + 8);
-		float o0 = h3_cache_readf(cache, keys + 0xC), o1 = h3_cache_readf(cache, keys + 0x14 * (unsigned long)(key_count - 1) + 0xC);
+		float o0 = h3_cache_readf(cache, keys + 0xC), o1 = h3_cache_readf(cache, keys + 0x14 * (uint32_t)(key_count - 1) + 0xC);
 
 		if (sx > 0.01f && sx <= 1.0f && sy > 0.01f && sy <= 1.0f && fabsf(o1 - o0) > 0.5f)
 		{
@@ -738,7 +738,7 @@ static void animation_rest_read(struct h3_cache *cache, unsigned long field, str
 	}
 }
 
-static void name_read(struct h3_cache *cache, unsigned long string_id, char *out, unsigned long size)
+static void name_read(struct h3_cache *cache, uint32_t string_id, char *out, uint32_t size)
 {
 	char const *text = h3_cache_string(cache, string_id);
 
@@ -757,12 +757,12 @@ enum
 };
 
 /* a definition read: its index, NONE */
-static long definition_read(struct h3_cache *cache, long tag)
+static int32_t definition_read(struct h3_cache *cache, int32_t tag)
 {
 	struct h3_cache_tag t;
 	struct chud_definition *d;
-	long count, i, k;
-	unsigned long widgets;
+	int32_t count, i, k;
+	uint32_t widgets;
 
 	for (i = 0; i < h3_hud.definition_count; i++)
 	{
@@ -779,14 +779,14 @@ static long definition_read(struct h3_cache *cache, long tag)
 	d->tag = tag;
 	snprintf(d->name, sizeof(d->name), "%s", h3_cache_tag_name(cache, tag));
 	d->first_widget = h3_hud.widget_count;
-	d->low_clip = (long)h3_cache_read32(cache, t.address + 0xC);
-	d->low_ammo = (long)h3_cache_read32(cache, t.address + 0x10);
-	d->low_battery = (long)h3_cache_read32(cache, t.address + 0x14);
+	d->low_clip = (int32_t)h3_cache_read32(cache, t.address + 0xC);
+	d->low_ammo = (int32_t)h3_cache_read32(cache, t.address + 0x10);
+	d->low_battery = (int32_t)h3_cache_read32(cache, t.address + 0x14);
 	for (i = 0; i < count && h3_hud.widget_count < CHUD_MAXIMUM_WIDGETS; i++)
 	{
-		unsigned long at = widgets + CHUD_WIDGET_SIZE * (unsigned long)i, elements;
+		uint32_t at = widgets + CHUD_WIDGET_SIZE * (uint32_t)i, elements;
 		struct chud_widget *w = &h3_hud.widgets[h3_hud.widget_count];
-		long item_count;
+		int32_t item_count;
 		int pass;
 
 		memset(w, 0, sizeof(*w));
@@ -802,13 +802,13 @@ static long definition_read(struct h3_cache *cache, long tag)
 		w->first_item = h3_hud.item_count;
 		for (pass = 0; pass < 2; pass++)
 		{
-			unsigned long size = pass ? CHUD_TEXT_WIDGET_SIZE : CHUD_BITMAP_WIDGET_SIZE;
+			uint32_t size = pass ? CHUD_TEXT_WIDGET_SIZE : CHUD_BITMAP_WIDGET_SIZE;
 
 			if (!h3_cache_block(cache, at + (pass ? 0x44 : 0x38), size, &item_count, &elements))
 				continue;
 			for (k = 0; k < item_count && h3_hud.item_count < CHUD_MAXIMUM_ITEMS; k++)
 			{
-				unsigned long ia = elements + size * (unsigned long)k;
+				uint32_t ia = elements + size * (uint32_t)k;
 				struct chud_item *item = &h3_hud.items[h3_hud.item_count++];
 
 				memset(item, 0, sizeof(*item));
@@ -822,7 +822,7 @@ static long definition_read(struct h3_cache *cache, long tag)
 				as the 360's own word has them) */
 				if (h3_hud.x360 && !item->state[CHUD_STATE_SENSOR_RANGE] && !strncmp(item->name, "motion_tracker_", 15))
 				{
-					long metres = atol(item->name + 15);
+					int32_t metres = atol(item->name + 15);
 
 					item->state[CHUD_STATE_SENSOR_RANGE] = (unsigned short)(metres == 10 ? 1 : metres == 25 ? 2 : metres == 75 ? 4 :
 						metres == 150 ? 8 : 0);
@@ -925,9 +925,9 @@ static boolean sprite_spacing_measured(char const *tag_name)
 
 static void sprites_read(struct h3_cache *cache)
 {
-	long tags[CHUD_MAXIMUM_SOURCES], count = 0, d, w, i, k;
+	int32_t tags[CHUD_MAXIMUM_SOURCES], count = 0, d, w, i, k;
 	unsigned char *pixels[CHUD_MAXIMUM_SOURCES];
-	unsigned long widths[CHUD_MAXIMUM_SOURCES], heights[CHUD_MAXIMUM_SOURCES];
+	uint32_t widths[CHUD_MAXIMUM_SOURCES], heights[CHUD_MAXIMUM_SOURCES];
 	for (d = 0; d < h3_hud.definition_count; d++)
 	{
 		for (w = h3_hud.definitions[d].first_widget; w < h3_hud.definitions[d].first_widget + h3_hud.definitions[d].widget_count; w++)
@@ -958,8 +958,8 @@ static void sprites_read(struct h3_cache *cache)
 			{
 				struct chud_item *item = &h3_hud.items[i];
 				struct h3_cache_tag t;
-				long sequence_count = 0, sprite_count = 0, x0, y0, x1, y1, y;
-				unsigned long sequences = 0, sprites = 0;
+				int32_t sequence_count = 0, sprite_count = 0, x0, y0, x1, y1, y;
+				uint32_t sequences = 0, sprites = 0;
 				float rect[4] = { 0.0f, 1.0f, 0.0f, 1.0f };
 				boolean sequenced = FALSE;
 
@@ -970,7 +970,7 @@ static void sprites_read(struct h3_cache *cache)
 				if (k == count || !pixels[k] || !h3_cache_tag_get(cache, item->bitmap_tag, &t))
 					continue;
 				if (h3_cache_block(cache, t.address + 0x54, 0x40, &sequence_count, &sequences) && item->sprite < sequence_count &&
-					h3_cache_block(cache, sequences + 0x40 * (unsigned long)item->sprite + 0x34, 0x20, &sprite_count, &sprites) && sprite_count > 0)
+					h3_cache_block(cache, sequences + 0x40 * (uint32_t)item->sprite + 0x34, 0x20, &sprite_count, &sprites) && sprite_count > 0)
 				{
 					unsigned char const *p = h3_cache_at(cache, sprites, 0x20);
 
@@ -983,10 +983,10 @@ static void sprites_read(struct h3_cache *cache)
 						sequenced = TRUE;
 					}
 				}
-				x0 = (long)(rect[0] * (float)widths[k] + 0.5f);
-				x1 = (long)(rect[1] * (float)widths[k] + 0.5f);
-				y0 = (long)(rect[2] * (float)heights[k] + 0.5f);
-				y1 = (long)(rect[3] * (float)heights[k] + 0.5f);
+				x0 = (int32_t)(rect[0] * (float)widths[k] + 0.5f);
+				x1 = (int32_t)(rect[1] * (float)widths[k] + 0.5f);
+				y0 = (int32_t)(rect[2] * (float)heights[k] + 0.5f);
+				y1 = (int32_t)(rect[3] * (float)heights[k] + 0.5f);
 				/* (render-hud PV-7: a sprite of a sequence is drawn as its rect less the bitmap's sprite spacing on every
 				side - 4 texels on the HUD's bitmaps -, and the widget's origin is taken on that smaller size; its
 				registration point is not used. A bitmap without sequences is drawn whole. Only on the bitmaps where it was
@@ -995,7 +995,7 @@ static void sprites_read(struct h3_cache *cache)
 				if (sequenced && sprite_spacing_measured(h3_cache_tag_name(cache, item->bitmap_tag)))
 				{
 					unsigned char const *head = h3_cache_at(cache, t.address, 8);
-					long spacing = head ? (long)get16(head + 6) : 0;
+					int32_t spacing = head ? (int32_t)get16(head + 6) : 0;
 
 					if (spacing > 0 && spacing <= 16 && x1 - x0 > 2 * spacing && y1 - y0 > 2 * spacing)
 					{
@@ -1005,7 +1005,7 @@ static void sprites_read(struct h3_cache *cache)
 						y1 -= spacing;
 					}
 				}
-				if (x0 < 0 || y0 < 0 || x1 > (long)widths[k] || y1 > (long)heights[k] || x1 <= x0 || y1 <= y0)
+				if (x0 < 0 || y0 < 0 || x1 > (int32_t)widths[k] || y1 > (int32_t)heights[k] || x1 <= x0 || y1 <= y0)
 					continue;
 				item->crop_width = x1 - x0;
 				item->crop_height = y1 - y0;
@@ -1013,15 +1013,15 @@ static void sprites_read(struct h3_cache *cache)
 				if (!item->crop)
 					continue;
 				for (y = 0; y < item->crop_height; y++)
-					memcpy(item->crop + 4 * y * item->crop_width, pixels[k] + 4 * ((y0 + y) * (long)widths[k] + x0), (size_t)item->crop_width * 4);
+					memcpy(item->crop + 4 * y * item->crop_width, pixels[k] + 4 * ((y0 + y) * (int32_t)widths[k] + x0), (size_t)item->crop_width * 4);
 				if (h3_hud_setting("HALO_H3_HUD_LOG"))
 				{
-					long image_count = 0;
-					unsigned long images = 0;
+					int32_t image_count = 0;
+					uint32_t images = 0;
 					unsigned char const *image = h3_cache_block(cache, t.address + 0x60, 0x30, &image_count, &images) && image_count > 0 ?
 						h3_cache_at(cache, images, 0x30) : NULL;
 
-					platform_log("h3 hud: sprite %s: %ld x %ld, format %d curve %d", item->name, item->crop_width, item->crop_height,
+					platform_log("h3 hud: sprite %s: %d x %d, format %d curve %d", item->name, item->crop_width, item->crop_height,
 						image ? (int)get16(image + 0xC) : -1, image ? (int)image[0x15] : -1);
 				}
 				/* (a test: HALO_H3_HUD_DUMP=folder, each sprite as it was read, a PAM file) */
@@ -1033,7 +1033,7 @@ static void sprites_read(struct h3_cache *cache)
 					snprintf(path, sizeof(path), "%s/%s_%d.pam", h3_hud_setting("HALO_H3_HUD_DUMP"), last ? last + 1 : tag_name, (int)item->sprite);
 					if ((file = fopen(path, "wb")) != NULL)
 					{
-						fprintf(file, "P7\nWIDTH %ld\nHEIGHT %ld\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", item->crop_width, item->crop_height);
+						fprintf(file, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", item->crop_width, item->crop_height);
 						fwrite(item->crop, 4, (size_t)item->crop_width * (size_t)item->crop_height, file);
 						fclose(file);
 					}
@@ -1043,14 +1043,14 @@ static void sprites_read(struct h3_cache *cache)
 	}
 	for (k = 0; k < count; k++)
 		h3_bitmap_free(pixels[k]);
-	platform_log("h3 hud: %ld bitmaps read for the sprites", count);
+	platform_log("h3 hud: %d bitmaps read for the sprites", count);
 }
 
 static void globals_read(struct h3_cache *cache)
 {
-	long tag = h3_cache_find_tag(cache, 'chgd', NULL), count, attribute_count, k;
+	int32_t tag = h3_cache_find_tag(cache, 'chgd', NULL), count, attribute_count, k;
 	struct h3_cache_tag t;
-	unsigned long bipeds, attributes;
+	uint32_t bipeds, attributes;
 	unsigned char const *p;
 
 	h3_hud.resolution[0] = 1280.0f;
@@ -1141,7 +1141,7 @@ static void globals_read(struct h3_cache *cache)
 char const *h3_maps_directory_of(char const *name);
 
 /* (each load: what is worked out of the globals once - the curve - is worked out again) */
-static unsigned long h3_hud_load_serial;
+static uint32_t h3_hud_load_serial;
 
 static void h3_hud_load(void)
 {
@@ -1149,7 +1149,7 @@ static void h3_hud_load(void)
 	char const *setting = h3_hud_setting("HALO_H3_HUD");
 	struct h3_cache *cache;
 	char why[H3_CACHE_WHY_SIZE];
-	long count, i, unit_tag;
+	int32_t count, i, unit_tag;
 
 	if (h3_hud.tried && h3_hud.scenario_index == global_scenario_index && h3_hud.generation == halo_map_generation)
 		return;
@@ -1177,7 +1177,7 @@ static void h3_hud_load(void)
 	unit_tag = h3_cache_find_tag(cache, 'chdt', h3_hud.odst ? "ui\\chud\\odst_recon" : "ui\\chud\\spartan");
 	if (h3_hud.odst)
 	{
-		long scenario_tag = h3_cache_find_tag(cache, 'scnr', NULL);
+		int32_t scenario_tag = h3_cache_find_tag(cache, 'scnr', NULL);
 		struct h3_cache_tag st;
 
 		if (scenario_tag != NONE && h3_cache_tag_get(cache, scenario_tag, &st))
@@ -1186,18 +1186,18 @@ static void h3_hud_load(void)
 	h3_hud.unit_definition = unit_tag != NONE ? definition_read(cache, unit_tag) : NONE;
 	if (h3_hud.odst && h3_survival_asked())
 	{
-		long survival_tag = h3_cache_find_tag(cache, 'chdt', "ui\\chud\\survival_scoreboard");
+		int32_t survival_tag = h3_cache_find_tag(cache, 'chdt', "ui\\chud\\survival_scoreboard");
 
-		long k;
+		int32_t k;
 
 		h3_hud.survival_definition = survival_tag != NONE ? definition_read(cache, survival_tag) : NONE;
-		long first = 0, range = 0;
+		int32_t first = 0, range = 0;
 
 		h3_cache_unic_range(cache, h3_cache_find_tag(cache, 'unic', "multiplayer\\in_game_survival_messages"), &first, &range);
 		memset(h3_hud.survival_event_words, 0, sizeof(h3_hud.survival_event_words));
-		for (k = 0; k < h3_survival_event_count() && k < (long)NUMBEROF(h3_hud.survival_event_words); k++)
+		for (k = 0; k < h3_survival_event_count() && k < (int32_t)NUMBEROF(h3_hud.survival_event_words); k++)
 		{
-			unsigned long id = h3_cache_string_id(cache, h3_survival_event_name(k));
+			uint32_t id = h3_cache_string_id(cache, h3_survival_event_name(k));
 			char const *text = id && range > 0 ? h3_cache_locale_text(cache, id, first, range) : NULL;
 			char *out = h3_hud.survival_event_words[k];
 			int n = 0;
@@ -1218,18 +1218,18 @@ static void h3_hud_load(void)
 			}
 			out[n] = 0;
 			if (h3_hud_setting("HALO_H3_HUD_LOG"))
-				platform_log("h3 hud: Firefight's event %s: string id %08lx, words \"%s\"", h3_survival_event_name(k), id, out);
+				platform_log("h3 hud: Firefight's event %s: string id %08x, words \"%s\"", h3_survival_event_name(k), id, out);
 		}
 	}
 	/* (Forge's monitor HUD, a multiplayer map's) */
 	{
-		long sandbox_tag = h3_cache_find_tag(cache, 'chdt', "ui\\chud\\sandbox");
+		int32_t sandbox_tag = h3_cache_find_tag(cache, 'chdt', "ui\\chud\\sandbox");
 
 		h3_hud.sandbox_definition = sandbox_tag != NONE ? definition_read(cache, sandbox_tag) : NONE;
 		if (h3_hud.sandbox_definition != NONE && h3_hud_setting("HALO_H3_HUD_SANDBOX_LOG"))
 		{
 			struct chud_definition const *d = &h3_hud.definitions[h3_hud.sandbox_definition];
-			long w, k;
+			int32_t w, k;
 
 			for (w = d->first_widget; w < d->first_widget + d->widget_count; w++)
 			{
@@ -1251,7 +1251,7 @@ static void h3_hud_load(void)
 					for (j = 0; j < CHUD_STATE_WORDS && at < (int)sizeof(state) - 12; j++)
 						if (item->state[j])
 							at += snprintf(state + at, sizeof(state) - (size_t)at, " %02x:%04x", j * 2, item->state[j]);
-					platform_log("h3 hud:   %s %s (string %08lx) bitmap %s sprite %d anchor %d offset %.0f %.0f shader %d input %d hidden %d state%s",
+					platform_log("h3 hud:   %s %s (string %08x) bitmap %s sprite %d anchor %d offset %.0f %.0f shader %d input %d hidden %d state%s",
 						item->kind == CHUD_ITEM_TEXT ? "text" : "bitmap", item->name, item->string_id,
 						item->bitmap_tag != NONE ? h3_cache_tag_name(cache, item->bitmap_tag) : "-", (int)item->sprite,
 						item->placement.present ? (int)item->placement.anchor : -1, item->placement.offset[0], item->placement.offset[1],
@@ -1262,13 +1262,13 @@ static void h3_hud_load(void)
 	}
 	/* the score display: its lines' strings by their names */
 	{
-		long scoreboard_tag = h3_hud_scoreboard_enabled() ? h3_cache_find_tag(cache, 'chdt', "ui\\chud\\scoreboard") : NONE;
+		int32_t scoreboard_tag = h3_hud_scoreboard_enabled() ? h3_cache_find_tag(cache, 'chdt', "ui\\chud\\scoreboard") : NONE;
 
 		h3_hud.scoreboard_definition = scoreboard_tag != NONE ? definition_read(cache, scoreboard_tag) : NONE;
 		if (h3_hud.scoreboard_definition != NONE)
 		{
 			struct chud_definition const *d = &h3_hud.definitions[h3_hud.scoreboard_definition];
-			long k;
+			int32_t k;
 
 			/* (its offsets are in the interface's 1152-wide units, not the canvas's: the 360's frames put its
 			parts 10/9 as far from their points as the canvas's units would) */
@@ -1296,7 +1296,7 @@ static void h3_hud_load(void)
 		static char const *const names[H3_HUD_INTRO_COUNT] = { "summary_ctf", "summary_slayer", "summary_oddball", "summary_king",
 			"summary_assault" };
 		char name[96];
-		long k, tag;
+		int32_t k, tag;
 
 		for (k = 0; k < H3_HUD_INTRO_COUNT; k++)
 		{
@@ -1310,9 +1310,9 @@ static void h3_hud_load(void)
 	for (i = 0; i < count && h3_hud.weapon_count < CHUD_MAXIMUM_DEFINITIONS; i++)
 	{
 		struct h3_cache_tag t;
-		unsigned long at;
+		uint32_t at;
 		char const *name, *last;
-		long definition = NONE;
+		int32_t definition = NONE;
 
 		/* (and each equipment pickup's - the icon of what is carried,
 		h3_equipment.c -: its chud interface at 0x21C) */
@@ -1321,7 +1321,7 @@ static void h3_hud_load(void)
 		for (at = t.group_tag == 'eqip' ? 0x21C : 0; at < (t.group_tag == 'eqip' ? 0x220UL : 0x580UL) && definition == NONE; at += 4)
 		{
 			unsigned char const *p = h3_cache_at(cache, t.address + at, 0x10);
-			long tag;
+			int32_t tag;
 			struct h3_cache_tag referenced;
 
 			if (!p)
@@ -1360,7 +1360,7 @@ static void h3_hud_load(void)
 		}
 	}
 	h3_hud.loaded = h3_hud.unit_definition != NONE;
-	platform_log("h3 hud: %s: %ld HUDs (%ld weapons'), %ld widgets, %ld bitmaps and texts%s", scenario + 3, h3_hud.definition_count,
+	platform_log("h3 hud: %s: %d HUDs (%d weapons'), %d widgets, %d bitmaps and texts%s", scenario + 3, h3_hud.definition_count,
 		h3_hud.weapon_count, h3_hud.widget_count, h3_hud.item_count, h3_hud.loaded ? "" : " - no Spartan HUD: this engine's HUD");
 }
 
@@ -1396,7 +1396,7 @@ are, straight between) */
 static struct
 {
 	boolean made, flat, pv1;
-	unsigned long serial;
+	uint32_t serial;
 	float corners[4][3];        /* top left, top right, bottom left, bottom right */
 	float offset_z, project[2];
 } h3_hud_curve;
@@ -1532,12 +1532,12 @@ static float score_extra_width(float score)
 	struct h3_font_glyph glyph;
 	char text[16];
 	float width = 0.0f;
-	long k;
+	int32_t k;
 
 	if (!h3_font_ready() || !h3_font_glyph(6, L'0', &glyph))
 		return 0.0f;
 	width = -((float)glyph.advance + 1.3f);
-	snprintf(text, sizeof(text), "%ld", (long)floorf(score + 0.5f));
+	snprintf(text, sizeof(text), "%d", (int32_t)floorf(score + 0.5f));
 	for (k = 0; text[k]; k++)
 	{
 		if (!h3_font_glyph(6, (wchar_t)(unsigned char)text[k], &glyph))
@@ -2078,10 +2078,10 @@ static void shade(struct chud_render const *render, float const scalar[6], float
 
 /* an item's texture made for these values at this size on the view (pixels):
 each texel of it the mean of the sprite's texels under it, shaded */
-static boolean item_bake(struct chud_item *item, struct chud_values const *values, long width, long height)
+static boolean item_bake(struct chud_item *item, struct chud_values const *values, int32_t width, int32_t height)
 {
 	float scalar[6], key[4];
-	long tw = 4, th = 4, x, y;
+	int32_t tw = 4, th = 4, x, y;
 	int k;
 	boolean premultiplied = hud_premultiplied(), through;
 	boolean dynamic = item->render.shader == CHUD_SHADER_METER || item->render.shader == CHUD_SHADER_METER_SHIELD ||
@@ -2109,7 +2109,7 @@ static boolean item_bake(struct chud_item *item, struct chud_values const *value
 	kept for later in the place of the one longest unused) */
 	if (dynamic && (item->render.output_scalar[0] == 6 || item->render.output_scalar[1] == 6 || item->render.output_scalar[4] == 6))
 	{
-		static unsigned long uses;
+		static uint32_t uses;
 		int found = -1, spare = 0;
 
 		for (k = 0; k < CHUD_MADE_BEFORE; k++)
@@ -2127,8 +2127,8 @@ static boolean item_bake(struct chud_item *item, struct chud_values const *value
 		if (found >= 0 || (item->made && item->texture))
 		{
 			struct bitmap_data *texture = item->made_before[spare].texture, *through = item->made_before[spare].through;
-			long w = item->made_before[spare].width, h = item->made_before[spare].height;
-			long t_w = item->made_before[spare].texture_width, t_h = item->made_before[spare].texture_height;
+			int32_t w = item->made_before[spare].width, h = item->made_before[spare].height;
+			int32_t t_w = item->made_before[spare].texture_width, t_h = item->made_before[spare].texture_height;
 			boolean was_premultiplied = item->made_before[spare].premultiplied;
 			float was_key[4];
 
@@ -2199,13 +2199,13 @@ static boolean item_bake(struct chud_item *item, struct chud_values const *value
 		memset(item->through_texels, 0x80, (size_t)tw * (size_t)th * 4);
 	for (y = 0; y < height; y++)
 	{
-		long sy0 = y * item->crop_height / height, sy1 = (y + 1) * item->crop_height / height;
+		int32_t sy0 = y * item->crop_height / height, sy1 = (y + 1) * item->crop_height / height;
 
 		if (sy1 <= sy0)
 			sy1 = sy0 + 1;
 		for (x = 0; x < width; x++)
 		{
-			long sx0 = x * item->crop_width / width, sx1 = (x + 1) * item->crop_width / width, sx, sy;
+			int32_t sx0 = x * item->crop_width / width, sx1 = (x + 1) * item->crop_width / width, sx, sy;
 			float sum[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			unsigned char *o = item->texels + 4 * (y * tw + x);
 
@@ -2360,7 +2360,7 @@ so that it follows the curve */
 static void item_draw_rectangle(struct chud_item const *item, float x0, float y0, float x1, float y1, boolean mirror_x, boolean mirror_y,
 	float alpha)
 {
-	long strips = (long)(fabsf(x1 - x0) / 48.0f) + 1, s;
+	int32_t strips = (int32_t)(fabsf(x1 - x0) / 48.0f) + 1, s;
 	float u_most = (float)item->made_width / (float)item->texture_width, v_most = (float)item->made_height / (float)item->texture_height;
 	pixel32 color = hud_vertex_color(alpha, item->premultiplied);
 	/* (whole - not faded -, with what shows through it made: the scene multiplied by that over what the sprite's own
@@ -2457,7 +2457,7 @@ static void item_draw_beyond(struct chud_item const *item, float x0, float y0, f
 	boxes[3][0] = right, boxes[3][1] = top, boxes[3][2] = far_x1, boxes[3][3] = bottom;
 	for (b = 0; b < 4; b++)
 	{
-		long strips = (long)(fabsf(boxes[b][2] - boxes[b][0]) / 48.0f) + 1, k;
+		int32_t strips = (int32_t)(fabsf(boxes[b][2] - boxes[b][0]) / 48.0f) + 1, k;
 
 		if (strips > 48)
 			strips = 48;
@@ -2526,9 +2526,9 @@ static float text_width(char const *text, float height)
 	for (; *text; text++)
 	{
 		int wanted = stroke_wanted(*text);
-		long i;
+		int32_t i;
 
-		for (i = 0; i < (long)NUMBEROF(h2_font_glyphs); i++)
+		for (i = 0; i < (int32_t)NUMBEROF(h2_font_glyphs); i++)
 		{
 			if (h2_font_glyphs[i].ch == wanted)
 			{
@@ -2553,14 +2553,14 @@ static void text_draw(char const *text, float x, float y, float height, float co
 		return;
 	for (; *text; text++)
 	{
-		long glyph = NONE, i, s;
+		int32_t glyph = NONE, i, s;
 		/* (the font has no '$' - Forge's money, "$487" -: its S with a bar through it) */
 		boolean dollar = *text == '$';
 		/* (nor a '+' - a pickup's "+96" -: its '-' with an upright bar of the same length through the middle) */
 		boolean plus = *text == '+';
 		int wanted = stroke_wanted(*text);
 
-		for (i = 0; i < (long)NUMBEROF(h2_font_glyphs); i++)
+		for (i = 0; i < (int32_t)NUMBEROF(h2_font_glyphs); i++)
 		{
 			if (h2_font_glyphs[i].ch == wanted)
 				glyph = i;
@@ -2569,7 +2569,7 @@ static void text_draw(char const *text, float x, float y, float height, float co
 			continue;
 		for (s = h2_font_glyphs[glyph].first_stroke; s < h2_font_glyphs[glyph].first_stroke + h2_font_glyphs[glyph].stroke_count; s++)
 		{
-			long n = h2_font_strokes[s].count, p;
+			int32_t n = h2_font_strokes[s].count, p;
 
 			for (p = 0; p < (h2_font_strokes[s].closed ? n : n - 1); p++)
 			{
@@ -2580,7 +2580,7 @@ static void text_draw(char const *text, float x, float y, float height, float co
 		}
 		if (plus && h2_font_glyphs[glyph].stroke_count > 0 && h2_font_strokes[h2_font_glyphs[glyph].first_stroke].count >= 2)
 		{
-			long first = h2_font_strokes[h2_font_glyphs[glyph].first_stroke].first;
+			int32_t first = h2_font_strokes[h2_font_glyphs[glyph].first_stroke].first;
 			float const *a = h2_font_points[first], *b = h2_font_points[first + 1];
 			float middle_x = x + 0.5f * (a[0] + b[0]) * height, middle_y = y + 0.5f * (a[1] + b[1]) * height, reach = 0.5f * fabsf(b[0] - a[0]) * height;
 
@@ -2617,9 +2617,9 @@ static boolean text_steps_draw(char const *text, short font, float x, float base
 	float step)
 {
 	wchar_t wide[64];
-	long n;
+	int32_t n;
 
-	for (n = 0; text[n] && n < (long)NUMBEROF(wide) - 1; n++)
+	for (n = 0; text[n] && n < (int32_t)NUMBEROF(wide) - 1; n++)
 		wide[n] = (wchar_t)(unsigned char)text[n];
 	wide[n] = 0;
 	return wide_steps_draw(wide, font, x, baseline, origin, scale, rgb, alpha, step);
@@ -2633,11 +2633,11 @@ static boolean wide_steps_draw(wchar_t const *text, short font, float x, float b
 	boolean gamma = h3_hud_gamma(), ready = h3_font_ready() || font == H3_FONT_OURS;
 	float width = 0.0f, pen;
 	pixel32 color;
-	long n, k;
+	int32_t n, k;
 
 	if (!ready || alpha <= 0.0f)
 		return !ready ? FALSE : TRUE;
-	for (n = 0; text[n] && n < (long)NUMBEROF(glyphs); n++)
+	for (n = 0; text[n] && n < (int32_t)NUMBEROF(glyphs); n++)
 	{
 		if (!h3_font_glyph(font, text[n], &glyphs[n]))
 			return FALSE;
@@ -2694,14 +2694,14 @@ globals' medal scale and width; where the row sits is this engine's choice
 medal anchor here). */
 static struct
 {
-	unsigned long serial;
+	uint32_t serial;
 	struct bitmap_data *textures[H3_MEDALS_MAXIMUM];
 	boolean tried[H3_MEDALS_MAXIMUM];
 } h3_hud_medals;
 
 static void medals_discard(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < H3_MEDALS_MAXIMUM; k++)
 	{
@@ -2711,11 +2711,11 @@ static void medals_discard(void)
 	}
 }
 
-static struct bitmap_data *medal_texture(long medal)
+static struct bitmap_data *medal_texture(int32_t medal)
 {
 	unsigned char const *rgba;
 	unsigned char *bgra;
-	long width, height, side = 16, x, y;
+	int32_t width, height, side = 16, x, y;
 
 	if (medal < 0 || medal >= H3_MEDALS_MAXIMUM)
 		return NULL;
@@ -2749,7 +2749,7 @@ static struct bitmap_data *medal_texture(long medal)
 
 static void medals_draw(short local_player_index)
 {
-	long medals[H3_MEDALS_SHOWN], count, k;
+	int32_t medals[H3_MEDALS_SHOWN], count, k;
 	float seconds[H3_MEDALS_SHOWN], scale = 1.0f, spacing = 64.0f, size, x, y;
 
 	if (h3_hud_medals.serial != h3_hud_load_serial)
@@ -2783,7 +2783,7 @@ static void medals_draw(short local_player_index)
 
 /* whether any player still in the game is on the team (game_engine.c's
 team_has_players answers for the first player's team alone) */
-static boolean score_meter_team_present(long team_index)
+static boolean score_meter_team_present(int32_t team_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -2797,11 +2797,11 @@ static boolean score_meter_team_present(long team_index)
 	return FALSE;
 }
 
-static void definition_draw(short local_player_index, long definition, struct chud_values *values);
+static void definition_draw(short local_player_index, int32_t definition, struct chud_values *values);
 
 /* (intro_draw) the card being drawn, and which of its collections: "ffa_" or "team_" ones; the sided cards' never (no
 offense or defense here yet: the neutral card) */
-static long h3_hud_intro_drawing = NONE;
+static int32_t h3_hud_intro_drawing = NONE;
 static boolean h3_hud_intro_teams;
 
 static boolean intro_collection_wanted(char const *name)
@@ -2825,7 +2825,7 @@ static boolean score_display_draw(short local_player_index)
 	struct chud_values values;
 	wchar_t lines[2][48];
 	boolean time_left;
-	long w, i;
+	int32_t w, i;
 
 	char const *off = h3_hud_setting("HALO_H3_HUD_SCORE");
 
@@ -2833,8 +2833,8 @@ static boolean score_display_draw(short local_player_index)
 		return TRUE;
 	if (h3_hud.scoreboard_definition == NONE || !h3_hud_scoreboard_enabled() || !h3_hud_scoreboard_values(local_player_index, &game))
 		return FALSE;
-	time_left = h3_hud_scoreboard_text("chud_time_left", lines[1], (long)NUMBEROF(lines[1]));
-	h3_hud_scoreboard_text("chud_variant_name", lines[0], (long)NUMBEROF(lines[0]));
+	time_left = h3_hud_scoreboard_text("chud_time_left", lines[1], (int32_t)NUMBEROF(lines[1]));
+	h3_hud_scoreboard_text("chud_variant_name", lines[0], (int32_t)NUMBEROF(lines[0]));
 	/* (its widgets ask the biped - a Spartan here -, the screen's view - unzoomed - and the game's words) */
 	memset(&values, 0, sizeof(values));
 	values.grenade = NONE;
@@ -2892,7 +2892,7 @@ static boolean score_display_draw(short local_player_index)
 				memcpy(text, lines[1], sizeof(text));
 			else if (item->render.input == CHUD_INPUT_SCORE_FRIENDLY || item->render.input == CHUD_INPUT_SCORE_ENEMY)
 			{
-				snprintf(ascii, sizeof(ascii), "%ld", (long)floorf(input_value(item->render.input, &values) + 0.5f));
+				snprintf(ascii, sizeof(ascii), "%d", (int32_t)floorf(input_value(item->render.input, &values) + 0.5f));
 				for (k = 0; ascii[k]; k++)
 					text[k] = (wchar_t)ascii[k];
 				text[k] = 0;
@@ -2949,9 +2949,9 @@ and flat bars, in the team's colour (red, blue) in team games, the player's
 own white over the leader's grey otherwise. HALO_H3_HUD_SCORE=0: none */
 static void score_meter_draw(short local_player_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *me = player_index != NONE ? player_try_and_get(player_index) : NULL;
-	long goal = global_variant.universal_variant.score_to_win, scores[2], best_other = NONE, most;
+	int32_t goal = global_variant.universal_variant.score_to_win, scores[2], best_other = NONE, most;
 	boolean teams = global_variant.universal_variant.teams &&
 		!__extension__ ({ boolean h3_gametypes_scored_by_player(void); h3_gametypes_scored_by_player(); });
 	float colors[2][3] = { { 1.0f, 1.0f, 1.0f }, { 0.55f, 0.55f, 0.55f } };
@@ -2968,7 +2968,7 @@ static void score_meter_draw(short local_player_index)
 	}
 	if (teams)
 	{
-		long team;
+		int32_t team;
 		static float const team_colors[8][3] = {
 			{ 0.85f, 0.15f, 0.12f }, { 0.20f, 0.40f, 0.95f }, { 0.25f, 0.8f, 0.25f }, { 0.95f, 0.85f, 0.2f },
 			{ 0.6f, 0.3f, 0.9f }, { 0.95f, 0.55f, 0.15f }, { 0.6f, 0.4f, 0.2f }, { 0.95f, 0.5f, 0.7f } };
@@ -2976,7 +2976,7 @@ static void score_meter_draw(short local_player_index)
 		scores[0] = game_engine_get_team_score(me->team_index);
 		for (team = 0; team < 8; team++)
 		{
-			long s;
+			int32_t s;
 
 			if (team == me->team_index || !score_meter_team_present(team))
 				continue;
@@ -2998,7 +2998,7 @@ static void score_meter_draw(short local_player_index)
 		data_iterator_new(&iterator, player_data);
 		while ((other = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long s;
+			int32_t s;
 
 			if (iterator.datum_index == player_index)
 				continue;
@@ -3027,7 +3027,7 @@ static void score_meter_draw(short local_player_index)
 	/* (the top row the other's, the bottom row the player's) */
 	for (row = 0; row < 2; row++)
 	{
-		long score = scores[row ? 0 : 1];
+		int32_t score = scores[row ? 0 : 1];
 		float const *rgb = colors[row ? 0 : 1];
 		float y1 = bottom - (row ? 0.0f : tall + 7.0f), y0 = y1 - tall, share = PIN((float)score / (float)most, 0.0f, 1.0f);
 		pixel32 fill = 0xD0000000UL | ((pixel32)(255.0f * rgb[0]) << 16) | ((pixel32)(255.0f * rgb[1]) << 8) | (pixel32)(255.0f * rgb[2]);
@@ -3038,7 +3038,7 @@ static void score_meter_draw(short local_player_index)
 		rectangle_draw(right - bar - 1.5f, y0 - 1.5f, right + 1.5f, y1 + 1.5f, 0x90A0A0A0UL);
 		rectangle_draw(right - bar, y0, right, y1, 0xB0101418UL);
 		rectangle_draw(right - bar, y0, right - bar + bar * share, y1, fill);
-		snprintf(text, sizeof(text), "%ld", score);
+		snprintf(text, sizeof(text), "%d", score);
 		text_draw(text, right - bar - 10.0f - 0.75f * tall * (float)strlen(text), y0 + 1.0f, tall - 2.0f, rgb, 1.0f);
 	}
 }
@@ -3071,14 +3071,14 @@ static boolean h3_hud1_scope_item(struct chud_widget const *widget, struct chud_
 }
 
 /* a HUD's widgets drawn for the player's values */
-static void definition_draw(short local_player_index, long definition, struct chud_values *values)
+static void definition_draw(short local_player_index, int32_t definition, struct chud_values *values)
 {
 	struct chud_definition const *d = &h3_hud.definitions[definition];
 	boolean log = h3_hud_setting("HALO_H3_HUD_LOG") && (game_time_get() % 60) == 0;
 	/* (the widgets' animations played, h3_hud_anims.c: a widget whose states do not hold is still asked - it may
 	be leaving) */
 	boolean animated = h3_hud_anims_enabled() && !h3_hud.odst;
-	long w, i;
+	int32_t w, i;
 
 	for (w = d->first_widget; w < d->first_widget + d->widget_count; w++)
 	{
@@ -3106,24 +3106,24 @@ static void definition_draw(short local_player_index, long definition, struct ch
 		else if (h3_hud.odst && !strncmp(widget->name, "survival_state", 14))
 		{
 			static wchar_t survival_words[64];
-			long event = h3_survival_event_shown(NULL);
-			char const *words = event >= 0 && event < (long)NUMBEROF(h3_hud.survival_event_words) ? h3_hud.survival_event_words[event] : "";
-			long k;
+			int32_t event = h3_survival_event_shown(NULL);
+			char const *words = event >= 0 && event < (int32_t)NUMBEROF(h3_hud.survival_event_words) ? h3_hud.survival_event_words[event] : "";
+			int32_t k;
 
 			if (widget_shown && words[0])
 			{
-				long n = 0;
+				int32_t n = 0;
 
 				/* (its token: the bonus round's target, the scripts') */
-				for (k = 0; words[k] && n < (long)NUMBEROF(survival_words) - 1; k++)
+				for (k = 0; words[k] && n < (int32_t)NUMBEROF(survival_words) - 1; k++)
 				{
 					if (!strncmp(words + k, "#bonus_round_target_score", 25))
 					{
 						char number[16];
 						int d;
 
-						snprintf(number, sizeof(number), "%ld", h3_survival_state()->bonus_target);
-						for (d = 0; number[d] && n < (long)NUMBEROF(survival_words) - 1; d++)
+						snprintf(number, sizeof(number), "%d", h3_survival_state()->bonus_target);
+						for (d = 0; number[d] && n < (int32_t)NUMBEROF(survival_words) - 1; d++)
 							survival_words[n++] = (wchar_t)number[d];
 						k += 24;
 						continue;
@@ -3203,7 +3203,7 @@ static void definition_draw(short local_player_index, long definition, struct ch
 			while the event is, faded in over its first quarter second and out over its last half) */
 			else if (survival_line)
 			{
-				long age = 0;
+				int32_t age = 0;
 
 				h3_survival_event_shown(&age);
 				alpha *= PIN(MIN((float)age / 8.0f, (float)(120 - age) / 15.0f), 0.0f, 1.0f);
@@ -3237,7 +3237,7 @@ static void definition_draw(short local_player_index, long definition, struct ch
 					/* (no font of Halo 3's: this port's face - capitals 11 of its pixels, the line's font's 20 -, one
 					straight line centred where the curve puts the point, as large as the curve makes the canvas there) */
 					float middle = top + 0.5f * high, cx, cy, lx, ly, pixels, measure;
-					long count = (long)wcslen(objective_words);
+					int32_t count = (int32_t)wcslen(objective_words);
 
 					h3_hud_warp(x, middle, &cx, &cy);
 					h3_hud_warp(x, middle + 10.0f, &lx, &ly);
@@ -3302,17 +3302,17 @@ static void definition_draw(short local_player_index, long definition, struct ch
 					item->render.input != CHUD_INPUT_ODST_SURVIVAL_SET && item->render.input != CHUD_INPUT_ODST_SURVIVAL_LIVES &&
 					item->render.input != CHUD_INPUT_ODST_SURVIVAL_BONUS_TIME && item->render.input != CHUD_INPUT_ODST_SURVIVAL_BONUS_SCORE)
 					continue;
-				snprintf(text, sizeof(text), "%ld", (long)(value + 0.5f));
+				snprintf(text, sizeof(text), "%d", (int32_t)(value + 0.5f));
 				/* (the bonus round's time left: "0:42", rounded up) */
 				if (definition == h3_hud.survival_definition && item->render.input == CHUD_INPUT_ODST_SURVIVAL_BONUS_TIME)
 				{
-					long seconds = (long)ceilf(value);
+					int32_t seconds = (int32_t)ceilf(value);
 
-					snprintf(text, sizeof(text), "%ld:%02ld", seconds / 60, seconds % 60);
+					snprintf(text, sizeof(text), "%d:%02d", seconds / 60, seconds % 60);
 				}
 				/* (Forge's money left: "$2317", as Halo 3's budget meter) */
 				if (item->render.input == CHUD_INPUT_BUDGET_LEFT)
-					snprintf(text, sizeof(text), "$%ld", (long)(value + 0.5f));
+					snprintf(text, sizeof(text), "$%d", (int32_t)(value + 0.5f));
 				/* (Halo 3's font 8 - the HUD's small numbers - has its cap top 6
 				units under the text's point and caps 9 units high: the tag
 				test's frames) */
@@ -3331,7 +3331,7 @@ static void definition_draw(short local_player_index, long definition, struct ch
 					float faded[3];
 					int c;
 
-					snprintf(text, sizeof(text), "+%ld", (long)(value + 0.5f));
+					snprintf(text, sizeof(text), "+%d", (int32_t)(value + 0.5f));
 					middle_x = x + 0.5f * text_width(text, rest);
 					middle_y = y + 6.0f * scale[1] / grow[1] + 0.5f * rest;
 					/* (it fades out as the original's does, its shown colour by its alpha over what is behind: the colour
@@ -3362,8 +3362,8 @@ static void definition_draw(short local_player_index, long definition, struct ch
 				else if (!number_draw(text, item->font, x, y + 5.4f * fabsf(scale[1]), 0.0f, fabsf(scale[1]), output_color(&item->render, 0), alpha))
 					text_draw(text, x, y + 6.0f * scale[1], 9.0f * fabsf(scale[1]), output_color(&item->render, 0), alpha);
 				if (log)
-					platform_log("h3 hud: %s/%s/%s: \"%s\" at %.0f %.0f, font %d flags %lx origin %.1f %.1f scale %.2f %.2f", d->name, widget->name, item->name, text, x, y,
-						(int)item->font, (unsigned long)item->flags, item->placement.origin[0], item->placement.origin[1], scale[0], scale[1]);
+					platform_log("h3 hud: %s/%s/%s: \"%s\" at %.0f %.0f, font %d flags %x origin %.1f %.1f scale %.2f %.2f", d->name, widget->name, item->name, text, x, y,
+						(int)item->font, (uint32_t)item->flags, item->placement.origin[0], item->placement.origin[1], scale[0], scale[1]);
 			}
 			else
 			{
@@ -3374,7 +3374,7 @@ static void definition_draw(short local_player_index, long definition, struct ch
 				if (h3_hud.odst && item->slides && item->crop)
 				{
 					/* (the compass: the strip's window slid by the heading) */
-					if (!item_bake(item, values, (long)(wide / item->window[0] * h3_hud.view_scale + 0.5f), (long)(high * h3_hud.view_scale + 0.5f)))
+					if (!item_bake(item, values, (int32_t)(wide / item->window[0] * h3_hud.view_scale + 0.5f), (int32_t)(high * h3_hud.view_scale + 0.5f)))
 						continue;
 					item_draw_window(item, x0, y0, x0 + wide, y0 + high, input_value(item->render.input, values), alpha);
 					continue;
@@ -3382,8 +3382,8 @@ static void definition_draw(short local_player_index, long definition, struct ch
 				{
 					/* (the time the sprites' making takes, for the animations' log: a flash makes its sprite again) */
 					double made = h3_hud_anims_clock();
-					boolean baked = item->crop && item_bake(item, values, (long)(wide / grow[0] * h3_hud.view_scale + 0.5f),
-						(long)(high / grow[1] * h3_hud.view_scale + 0.5f));
+					boolean baked = item->crop && item_bake(item, values, (int32_t)(wide / grow[0] * h3_hud.view_scale + 0.5f),
+						(int32_t)(high / grow[1] * h3_hud.view_scale + 0.5f));
 
 					h3_hud_anims_measure(made);
 					if (!baked)
@@ -3425,7 +3425,7 @@ static void definition_draw(short local_player_index, long definition, struct ch
 				item_window[0] = item_window[1] = 0.0f;
 				item_window[2] = item_window[3] = 1.0f;
 				if (log)
-					platform_log("h3 hud: %s/%s/%s: shader %d at %.1f %.1f, %.0f x %.0f (sprite %ldx%ld), input %d range %d scalars %d %d %d %d %d %d",
+					platform_log("h3 hud: %s/%s/%s: shader %d at %.1f %.1f, %.0f x %.0f (sprite %dx%d), input %d range %d scalars %d %d %d %d %d %d",
 						d->name, widget->name, item->name, (int)item->render.shader, x0, y0, wide, high, item->crop_width, item->crop_height,
 						(int)item->render.input, (int)item->render.range_input, (int)item->render.output_scalar[0], (int)item->render.output_scalar[1],
 						(int)item->render.output_scalar[2], (int)item->render.output_scalar[3], (int)item->render.output_scalar[4],
@@ -3474,11 +3474,11 @@ static void definition_draw(short local_player_index, long definition, struct ch
 
 /* the HUD of a weapon of this engine's: its tag's name holds Halo 3's
 ("h2\\weapons\\h3_assault_rifle ...": h3_weapons.c); NONE none */
-static long weapon_definition(long definition_index)
+static int32_t weapon_definition(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL, *at;
 	char token[48];
-	long k, n = 0;
+	int32_t k, n = 0;
 
 	if (name && h3_hud.odst && !strstr(name, "h3_"))
 	{
@@ -3490,7 +3490,7 @@ static long weapon_definition(long definition_index)
 
 		if (h3_hud_setting("HALO_ODST_HUD_STANDIN") && !atoi(h3_hud_setting("HALO_ODST_HUD_STANDIN")))
 			return NONE;
-		for (n = 0; n < (long)NUMBEROF(kinds); n++)
+		for (n = 0; n < (int32_t)NUMBEROF(kinds); n++)
 		{
 			if (!strstr(name, kinds[n][0]))
 				continue;
@@ -3504,7 +3504,7 @@ static long weapon_definition(long definition_index)
 	}
 	if (!name || !(at = strstr(name, "h3_")))
 		return NONE;
-	for (at += 3; *at && *at != ' ' && *at != '\\' && n < (long)sizeof(token) - 1; at++)
+	for (at += 3; *at && *at != ' ' && *at != '\\' && n < (int32_t)sizeof(token) - 1; at++)
 		token[n++] = *at;
 	token[n] = 0;
 	for (k = 0; k < h3_hud.weapon_count; k++)
@@ -3516,11 +3516,11 @@ static long weapon_definition(long definition_index)
 }
 
 /* (FALSE: the weapon has no Halo 3 HUD - a stand-in of the kit's) */
-static boolean weapon_draw(short local_player_index, long weapon_index, struct chud_values *values, unsigned short place)
+static boolean weapon_draw(short local_player_index, int32_t weapon_index, struct chud_values *values, unsigned short place)
 {
 	struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
 	struct weapon_definition *definition;
-	long hud;
+	int32_t hud;
 	boolean magazine;
 
 	if (!weapon || (hud = weapon_definition(weapon->definition_index)) == NONE)
@@ -3540,7 +3540,7 @@ static boolean weapon_draw(short local_player_index, long weapon_index, struct c
 	{
 		struct chud_definition const *d = &h3_hud.definitions[hud];
 
-		h3_hud_anims_weapon(weapon_index, (long)weapon->weapon.magazines[0].rounds_loaded + (long)weapon->weapon.magazines[0].rounds_total);
+		h3_hud_anims_weapon(weapon_index, (int32_t)weapon->weapon.magazines[0].rounds_loaded + (int32_t)weapon->weapon.magazines[0].rounds_total);
 		values->warnings[1] = (unsigned short)(magazine ?
 			(values->clip <= (float)d->low_clip ? 0x0001 : 0) | (values->clip <= 0.0f ? 0x0002 : 0) |
 			(values->total <= (float)d->low_ammo ? 0x0004 : 0) | (values->total <= 0.0f ? 0x0008 : 0) :
@@ -3554,10 +3554,10 @@ static boolean weapon_draw(short local_player_index, long weapon_index, struct c
 
 /* whether a weapon's Halo 3 HUD has scope items of its own (drawn in the zoomed states) - the stand-in screen
 effect of the weapon's tag is left off only where they are */
-boolean h3_hud1_weapon_has_scope(long weapon_index)
+boolean h3_hud1_weapon_has_scope(int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
-	long hud, w, i;
+	int32_t hud, w, i;
 	struct chud_definition const *d;
 
 	if (!h3_hud.loaded || !weapon || (hud = weapon_definition(weapon->definition_index)) == NONE)
@@ -3598,9 +3598,9 @@ static void intro_draw(short local_player_index)
 	char const *off = h3_hud_setting("HALO_H3_HUD_INTRO");
 	struct chud_definition const *d;
 	struct chud_values values;
-	long which, definition, w, i;
+	int32_t which, definition, w, i;
 	float saved[8];
-	long saved_item[8];
+	int32_t saved_item[8];
 	int saved_count = 0, k;
 
 	/* (the frame drawn after update n is drawn at game time n + 1: updates 0..149 are game times 1..150) */
@@ -3701,11 +3701,11 @@ static void intro_draw(short local_player_index)
 
 int h3_hud_draw(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct chud_values values;
-	long weapon_index = NONE, left_weapon_index;
+	int32_t weapon_index = NONE, left_weapon_index;
 	float width, height;
 	boolean weapon_drawn;
 	boolean campaign = !game_engine_running();
@@ -3890,7 +3890,7 @@ int h3_hud_draw(
 
 		for (slot = 0; slot < (short)NUMBEROF(unit->unit.weapon_object_indices); slot++)
 		{
-			long holstered = unit->unit.weapon_object_indices[slot];
+			int32_t holstered = unit->unit.weapon_object_indices[slot];
 
 			if (holstered != NONE && holstered != weapon_index && holstered != left_weapon_index)
 			{
@@ -3908,7 +3908,7 @@ int h3_hud_draw(
 	/* (the equipment carried, h3_equipment.c: its pickup's own HUD - its icon) */
 	{
 		char const *carried = h3_equipment_carried(local_player_index);
-		long k;
+		int32_t k;
 
 		for (k = 0; carried && k < h3_hud.weapon_count; k++)
 		{
@@ -3983,7 +3983,7 @@ boolean h3_hud_parts_ready(void)
 	return h3_hud.loaded && !h3_hud.odst;
 }
 
-unsigned long h3_hud_parts_serial(void)
+uint32_t h3_hud_parts_serial(void)
 {
 	return h3_hud_load_serial;
 }
@@ -4044,7 +4044,7 @@ void h3_hud_parts_sensor(float *center, float *radius)
 	*radius = h3_hud.sensor_radius;
 }
 
-struct bitmap_data *h3_hud_parts_texture_new(long width, long height, unsigned char const *bgra)
+struct bitmap_data *h3_hud_parts_texture_new(int32_t width, int32_t height, unsigned char const *bgra)
 {
 	return texture_new(width, height, bgra);
 }

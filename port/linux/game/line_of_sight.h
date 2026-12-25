@@ -153,10 +153,10 @@ first to core_first those of the projectile's flight before it; empty when
 last < first (none the host still keeps) */
 struct line_of_sight_rewind
 {
-	long first;
-	long core_first;
-	long center;
-	long last;
+	int32_t first;
+	int32_t core_first;
+	int32_t center;
+	int32_t last;
 };
 
 struct line_of_sight_query
@@ -185,8 +185,8 @@ either side of it, never before the stamp nor after now (a report that came
 sooner than its round trip looks at now and back); then back for as long as
 the projectile flew (flight_ticks), as it was fired before it hit. None of
 it before oldest, the host's oldest tick it keeps the shooter at. */
-void line_of_sight_rewind_window(long stamp, long now, float round_trip, float jitter, float flight_ticks,
-	long oldest, struct line_of_sight_rewind *window);
+void line_of_sight_rewind_window(int32_t stamp, int32_t now, float round_trip, float jitter, float flight_ticks,
+	int32_t oldest, struct line_of_sight_rewind *window);
 
 /* the fewest and most ticks the projectile takes to fly the distance (world
 units): at its speeds as projectiles.c changes them, its slowing started
@@ -199,7 +199,7 @@ void line_of_sight_flight_ticks(struct line_of_sight_flight const *flight, float
 /* whether a shot fired at the tick, its projectile taking from fewest to most
 ticks to the target, landed within the window's core (core_first to last,
 the ticks its hit was at) give or take LINE_OF_SIGHT_FLIGHT_SLACK_TICKS */
-int line_of_sight_flight_lands(long tick, float fewest, float most, struct line_of_sight_rewind const *window);
+int line_of_sight_flight_lands(int32_t tick, float fewest, float most, struct line_of_sight_rewind const *window);
 
 /* the target's points as seen from the point: center, impact (when it has
 one), and the edges of its sphere (with the tolerance) across the line to

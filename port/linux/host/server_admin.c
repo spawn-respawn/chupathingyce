@@ -1790,7 +1790,7 @@ static void setting_now(
 	case SERVER_SETTING_JOIN_HISTORY:
 		snprintf(text, (size_t)size, "%s", server_identity_join_history() ? "true" : "false");
 		break;
-	case SERVER_SETTING_JOIN_HISTORY_DAYS: snprintf(text, (size_t)size, "%ld", server_identity_join_history_days()); break;
+	case SERVER_SETTING_JOIN_HISTORY_DAYS: snprintf(text, (size_t)size, "%d", server_identity_join_history_days()); break;
 	case SERVER_SETTING_COMBAT_LOG:
 	case SERVER_SETTING_COMBAT_LOG_DAYS:
 	case SERVER_SETTING_COMBAT_FLAGS:

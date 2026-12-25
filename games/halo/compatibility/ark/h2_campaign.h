@@ -53,11 +53,11 @@ boolean h2_campaign_switch_bsp_by_name(
 High Charity, as the levels' scripts lead on): their count, their names
 ("03a_oldmombasa"), and the place of a level named by its scenario's path,
 its tag's name or its name (NONE: not a campaign level) */
-long h2_campaign_level_count(
+int32_t h2_campaign_level_count(
 	void);
 char const *h2_campaign_level_name(
-	long index);
-long h2_campaign_level_index(
+	int32_t index);
+int32_t h2_campaign_level_index(
 	char const *map_name);
 
 /* (h2_scripts.c) the campaign's functions of Halo 2's scripts played here:
@@ -66,13 +66,13 @@ points (activate_team_nav_point_*, breadcrumbs_*: Halo 2's waypoint
 arrows, h2_hud.c) */
 struct h2_scripts_native;
 struct h2_scripts_native const *h2_campaign_natives(
-	long *count);
+	int32_t *count);
 
 /* (hud_nav_points.c) the point a script's nav point stands at (its
 reference: breadcrumbs_activate_team_nav_point_position's); FALSE if not
 known */
 boolean h2_campaign_nav_point_position(
-	long index,
+	int32_t index,
 	real_point3d *position);
 
 /* (main.c, a level won) the Halo 2 campaign's level after map_name (its

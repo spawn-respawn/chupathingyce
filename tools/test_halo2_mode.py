@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MODE = ROOT / "port" / "linux" / "game" / "halo2_mode.c"
 LEVEL_HEADER = ROOT / "port" / "linux" / "game" / "halo2" / "h2_level.h"
 LAUNCHER = ROOT / "port" / "linux" / "src" / "launcher.c"
-SERVER = ROOT / "source" / "networking" / "network_server_manager.c"
-CLIENT = ROOT / "source" / "networking" / "network_client_manager.c"
+SERVER = ROOT / "games" / "halo" / "multiplayer" / "networking" / "network_server_manager.c"
+CLIENT = ROOT / "games" / "halo" / "multiplayer" / "networking" / "network_client_manager.c"
 LINUX64 = ROOT / "tools" / "linux64_build.py"
 
 
@@ -130,7 +130,7 @@ def test_nothing_is_written():
 
 
 def test_a_level_has_no_file_in_its_cache_slot():
-    text = read(ROOT / "source" / "cache" / "cache_files_windows.c")
+    text = read(ROOT / "games" / "halo" / "assets" / "cache" / "cache_files_windows.c")
     guarded = guarded_lines(text)
     lines = text.splitlines()
     # (its header the mode's, nothing copied, its reads the mode's)
@@ -144,7 +144,7 @@ def test_a_level_has_no_file_in_its_cache_slot():
 
 
 def test_the_map_list_has_its_maps():
-    text = read(ROOT / "port" / "linux" / "game" / "ui_map_list.c")
+    text = read(ROOT / "games" / "halo" / "ui" / "native" / "ui_map_list.c")
     guarded = guarded_lines(text)
     lines = text.splitlines()
     found = [number for number, line in enumerate(lines) if "halo2_mode_list_maps(" in line]
@@ -176,8 +176,8 @@ def test_halo2_opens_its_own_front_end():
     wanted = menu[menu.index("boolean h2_menu_wanted(void)"):]
     wanted = wanted[:wanted.index("\n}\n")]
     assert "halo2_mode_active()" in wanted
-    assert "HALO2_HOOK_MAIN_LOOP()" in read(ROOT / "source" / "main" / "main.c")
-    assert "HALO2_HOOK_HUD_MENU()" in read(ROOT / "source" / "interface" / "hud.c")
+    assert "HALO2_HOOK_MAIN_LOOP()" in read(ROOT / "games" / "halo" / "main" / "main.c")
+    assert "HALO2_HOOK_HUD_MENU()" in read(ROOT / "games" / "halo" / "ui" / "hud.c")
 
 
 def test_the_64_bit_builds_take_it_when_asked():
@@ -191,7 +191,7 @@ def test_a_join_checks_the_hosts_files():
     # (the host's map version names its Halo 2 files - the Xbox's, MCC's - and
     # their digest; a client of other files is refused before the game starts,
     # in a plain line; a host of 0, an older one, is checked for nothing)
-    cache = read(ROOT / "source" / "cache" / "cache_files.c")
+    cache = read(ROOT / "games" / "halo" / "assets" / "cache" / "cache_files.c")
     version = cache[cache.index("unsigned long cache_files_map_version("):]
     version = version[:version.index("\n}\n")]
     assert "halo2_mode_map_identity(map_name)" in version
@@ -231,13 +231,13 @@ def test_the_main_menu_between_games_has_no_held_loading_screen():
     # with three precaches, each held for the multiplayer wait: about 12 s of
     # black before the lobby. It is the main menu's map, held for none, and
     # only in the mode)
-    game = read(ROOT / "source" / "game" / "game.c")
+    game = read(ROOT / "games" / "halo" / "gameplay" / "game.c")
     hold = game[game.index("static unsigned long game_loading_screen_hold_milliseconds(\n\tchar const *map_name)\n{"):]
     hold = hold[:hold.index("\n}\n")]
     ui = hold.index('!_stricmp(tag_name_strip_path(map_name), "ui")')
     shell = hold.index('HALO2(if (HALO2_MODE() && !_stricmp(map_name, HALO2_SHELL_MAP("levels\\\\ui\\\\ui"))) return 0;)')
     assert ui < shell < hold.index('config_real("display.loading_screen_multiplayer_seconds")')
-    menu = read(ROOT / "source" / "main" / "main.c")
+    menu = read(ROOT / "games" / "halo" / "main" / "main.c")
     load = menu[menu.index("void main_load_ui_scenario(\n\tboolean precache_resources)\n{"):]
     assert 'game_precache_new_map(HALO2_SHELL_MAP("levels\\\\ui\\\\ui"), TRUE);' in load[:load.index("\n}\n")]
 
@@ -252,7 +252,7 @@ def test_quit_goes_back_to_the_game_picker():
     quit = quit[:quit.index('h2_menu_leave_for_hub("quit");')]
     shell = quit[quit.index("if (halo2_mode_shell_active() && h2_menu_scene() && main_menu_is_active())"):]
     assert shell.index("if (pc_menu_setup_open())\n\t\t\t\treturn;") < shell.index("platform_request_quit();")
-    setup = read(ROOT / "port" / "linux" / "game" / "menu_functions.c")
+    setup = read(ROOT / "games" / "halo" / "ui" / "native" / "menu_functions.c")
     opened = setup[setup.index("boolean pc_menu_setup_open(void)\n{"):]
     assert "return launcher_restart_to_setup() != 0;" in opened[:opened.index("\n}\n")]
 

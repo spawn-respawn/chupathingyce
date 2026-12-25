@@ -129,7 +129,7 @@ symbols in this file:
 #include "rasterizer/rasterizer_model_types.h"
 
 /* rasterizer_frame_statistics.h; its globals clash with this file's own */
-long rasterizer_frame_statistics_count_static_vertices(
+int32_t rasterizer_frame_statistics_count_static_vertices(
 	struct triangle_buffer const *triangle_buffer,
 	struct vertex_buffer const *vertex_buffer);
 #endif
@@ -290,19 +290,19 @@ struct render_sort_filth
 
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader *shader;
 	short shader_permutation_index;
 	word pad12;
 	struct render_model_effect effect;
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
 	struct triangle_buffer const *triangle_buffer;
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffer;
 	struct bitmap_data const *lightmap;
 	real_matrix4x3 const *node_matrices;
@@ -313,10 +313,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	boolean sort_last;
 	boolean cortana_hack;
 	byte pad9E[2];
@@ -345,12 +345,12 @@ struct shader_environment_specular_properties
 {
 	word flags;
 	short type;
-	long unused04[4];
+	int32_t unused04[4];
 	real brightness;
-	long unused18[5];
+	int32_t unused18[5];
 	real_rgb_color view_perpendicular_color;
 	real_rgb_color view_parallel_color;
-	long unused44[4];
+	int32_t unused44[4];
 };
 
 struct shader_environment_reflection_properties
@@ -371,7 +371,7 @@ struct shader_environment_properties
 	short type;
 	real lens_flare_spacing;
 	struct tag_reference lens_flare;
-	long unused[11];
+	int32_t unused[11];
 	struct shader_environment_diffuse_properties diffuse;
 	byte reserved158[0xFC];
 	struct shader_environment_specular_properties specular;
@@ -573,9 +573,9 @@ static boolean rasterizer_set_ce_multipurpose_texture(
 	short shader_permutation_index)
 {
 	extern void const *ce_models_multipurpose_bitmap(void const *bitmap);
-	long bitmap_definition_index = shader_model->model.multipurpose_map.index;
+	int32_t bitmap_definition_index = shader_model->model.multipurpose_map.index;
 	struct bitmap_data const *copy;
-	long bitmap_count;
+	int32_t bitmap_count;
 
 	if (bitmap_definition_index == NONE || TEST_FLAG(shader_model->model.flags, 6))
 		return FALSE;
@@ -683,8 +683,8 @@ void _rasterizer_model_begin(
 	struct rasterizer_model_begin_parameters const *parameters,
 	boolean do_not_change_z_stencil_states)
 {
-	unsigned long skinning_work;
-	unsigned long lighting_work;
+	uint32_t skinning_work;
+	uint32_t lighting_work;
 	real camera_plane_distance;
 
 	if (rasterizer_debug_options.draw_models)
@@ -799,7 +799,7 @@ static void set_environment_shader_pixel_shader(
 		detail_mask>=0 && detail_mask<NUMBER_OF_SHADER_MODEL_DETAIL_MASKS);
 
 	{
-		unsigned long detail_mask_alpha_inputs[
+		uint32_t detail_mask_alpha_inputs[
 			NUMBER_OF_SHADER_MODEL_DETAIL_MASKS] =
 			{
 				PS_REGISTER_ONE,
@@ -815,7 +815,7 @@ static void set_environment_shader_pixel_shader(
 					PS_INPUTMAPPING_UNSIGNED_INVERT,
 				PS_REGISTER_T2 | PS_CHANNEL_ALPHA,
 			};
-		unsigned long detail_function_alpha_inputs[
+		uint32_t detail_function_alpha_inputs[
 			NUMBER_OF_SHADER_MODEL_DETAIL_FUNCTIONS] =
 			{
 				PS_REGISTER_ONE_HALF,
@@ -835,7 +835,7 @@ static void set_environment_shader_pixel_shader(
 
 	if (double_diffuse_intensity)
 	{
-		unsigned long detail_function_rgb_inputs[
+		uint32_t detail_function_rgb_inputs[
 			NUMBER_OF_SHADER_MODEL_DETAIL_FUNCTIONS] =
 			{
 				PS_COMBINERINPUTS(
@@ -875,7 +875,7 @@ static void set_environment_shader_pixel_shader(
 	}
 	else
 	{
-		unsigned long detail_function_rgb_inputs[
+		uint32_t detail_function_rgb_inputs[
 			NUMBER_OF_SHADER_MODEL_DETAIL_FUNCTIONS] =
 			{
 				PS_COMBINERINPUTS(
@@ -1118,10 +1118,10 @@ void rasterizer_model_draw_environment_shader(
 	struct shader *shader,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	struct shader_environment_definition *shader_environment;
 	real_vector3d camera_to_model;
@@ -1652,10 +1652,10 @@ void _rasterizer_model_draw(
 	struct shader *shader,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	struct shader_transparent_plasma_definition const *plasma;
 	short intensity_exponent_source;
@@ -1668,7 +1668,7 @@ void _rasterizer_model_draw(
 	real_rgb_color self_illumination_color;
 	real_rgb_color const *external_color;
 	real_rgb_color diffuse_change_color;
-	unsigned long vertex_shader_work;
+	uint32_t vertex_shader_work;
 	short vertex_shader_permutation;
 	real_argb_color perpendicular;
 	real_argb_color parallel;
@@ -1677,7 +1677,7 @@ void _rasterizer_model_draw(
 	pixel32 cc0_pixel;
 	pixel32 cc0_error_pixel;
 	pixel32 cc1_pixel;
-	unsigned long seed;
+	uint32_t seed;
 	real self_illumination_phase;
 	real self_illumination_animation_fraction;
 
@@ -2523,16 +2523,16 @@ struct transparent_geometry_group *_rasterizer_model_transparent_geometry_submit
 	struct shader *shader,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index,
+	int32_t dynamic_vertex_buffer_index,
 	real_point3d const *centroid,
 	struct render_sort_filth *sort_filth)
 {
 	struct transparent_geometry_group *submitted_group = NULL;
 	struct transparent_geometry_group *group;
-	unsigned long geometry_flags;
+	uint32_t geometry_flags;
 	real_vector3d relative_centroid;
 	real_plane3d zero_plane;
 	boolean alpha_blended_decal;

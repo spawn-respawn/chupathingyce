@@ -59,7 +59,7 @@ void ragdolls_props_jolt_step(void);
 
 struct player_body
 {
-	long unit_index;
+	int32_t unit_index;
 	int body;
 	real radius, height;
 	/* (before the step, world units and world units a second) */
@@ -77,7 +77,7 @@ static struct
 	unsigned int generation;
 	struct player_body bodies[H2_PHYSICS_JOLT_PLAYER_SLOTS];
 	/* (since the last summary) */
-	long ticks, touched, seams, pushed;
+	int32_t ticks, touched, seams, pushed;
 	real deepest, fastest;
 } player_bodies = { -1, 0 };
 
@@ -188,8 +188,8 @@ void h2_player_bodies_before_step(
 			pill->height = height;
 			if (pill->body >= 0 && player_bodies.log)
 			{
-				platform_log("h2 player body: slot %d unit %08lx: a pill of radius %.3f, %.3f tall%s", slot - 1,
-					(unsigned long)player->unit_index, (double)radius, (double)height,
+				platform_log("h2 player body: slot %d unit %08x: a pill of radius %.3f, %.3f tall%s", slot - 1,
+					(uint32_t)player->unit_index, (double)radius, (double)height,
 					player_bodies.mode == 1 ? ", the level's seams real to it" : ", the level's seams removed for it");
 			}
 		}
@@ -268,9 +268,9 @@ void h2_player_bodies_after_step(
 		player_bodies.fastest = MAX(player_bodies.fastest, change);
 		if (player_bodies.log >= 2 || (player_bodies.log == 1 && kept > 0 && (apart > TWO_NORMALS || push > 0.001f)))
 		{
-			platform_log("h2 player body: tick %ld slot %d at %.3f %.3f %.3f speed %.3f %.3f %.3f%s crouch %.2f | %d contacts, "
+			platform_log("h2 player body: tick %d slot %d at %.3f %.3f %.3f speed %.3f %.3f %.3f%s crouch %.2f | %d contacts, "
 				"deepest %.4f, normal %.3f %.3f %.3f, normals apart %.3f | pushed %.4f %.4f %.4f, speed change %.3f %.3f %.3f",
-				(long)game_time_get(), (int)slot, (double)pill->centre.x, (double)pill->centre.y,
+				(int32_t)game_time_get(), (int)slot, (double)pill->centre.x, (double)pill->centre.y,
 				(double)(pill->centre.z - 0.5f * pill->height), (double)pill->velocity.i, (double)pill->velocity.j,
 				(double)pill->velocity.k, pill->airborne ? " in the air" : "", (double)pill->crouch, contacts.count,
 				(double)(kept > 0 ? deepest / METRES : 0.f), (double)(kept > 0 ? contacts.normal[deepest_at][0] : 0.f),
@@ -281,8 +281,8 @@ void h2_player_bodies_after_step(
 	}
 	if (player_bodies.ticks >= SUMMARY_TICKS)
 	{
-		platform_log("h2 player body: %ld pill ticks: %ld touching the level, %ld given two normals (a seam or a corner), "
-			"%ld pushed, deepest %.4f, largest speed change %.3f", player_bodies.ticks, player_bodies.touched,
+		platform_log("h2 player body: %d pill ticks: %d touching the level, %d given two normals (a seam or a corner), "
+			"%d pushed, deepest %.4f, largest speed change %.3f", player_bodies.ticks, player_bodies.touched,
 			player_bodies.seams, player_bodies.pushed, (double)player_bodies.deepest, (double)player_bodies.fastest);
 		player_bodies.ticks = player_bodies.touched = player_bodies.seams = player_bodies.pushed = 0;
 		player_bodies.deepest = player_bodies.fastest = 0.f;

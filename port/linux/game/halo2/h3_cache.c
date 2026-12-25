@@ -96,10 +96,10 @@ struct h3_file
 {
 	FILE *file;
 	boolean x360;               /* the Xbox 360's (version 11, big-endian: h3_x360.h) */
-	unsigned long file_size;
-	unsigned long section_offset[4];
-	unsigned long section_size[4];
-	unsigned long masks[4];
+	uint32_t file_size;
+	uint32_t section_offset[4];
+	uint32_t section_size[4];
+	uint32_t masks[4];
 };
 
 struct h3_cache
@@ -113,57 +113,57 @@ struct h3_cache
 	boolean x360;
 	struct h3x_section x;
 	boolean x_shared;       /* (x.data is the shared translation's: x360_shared) */
-	long resource_type_count;
+	int32_t resource_type_count;
 	char resource_types[16][64];
 
-	long tag_count;
-	unsigned long *tag_groups;      /* each tag's group tag */
-	unsigned long *tag_addresses;   /* each tag's address, 0 none */
+	int32_t tag_count;
+	uint32_t *tag_groups;      /* each tag's group tag */
+	uint32_t *tag_addresses;   /* each tag's address, 0 none */
 	char *names;
-	unsigned long names_size;
-	long *name_offsets;
+	uint32_t names_size;
+	int32_t *name_offsets;
 
 	char *strings;
-	unsigned long strings_size;
-	long *string_offsets;
-	long string_count;
+	uint32_t strings_size;
+	int32_t *string_offsets;
+	int32_t string_count;
 
 	/* (h3_cache_locale_text) the English strings of the localization section,
 	read at the first one asked for: each entry's string id and its text's
 	offset in the data */
 	boolean locale_tried;
-	long locale_count;
-	unsigned long *locale_ids;
-	unsigned long *locale_offsets;
+	int32_t locale_count;
+	uint32_t *locale_ids;
+	uint32_t *locale_offsets;
 	char *locale_data;
-	unsigned long locale_size;
-	unsigned long string_sets[H3_STRING_SET_MAXIMUM];
-	long string_set_count;
+	uint32_t locale_size;
+	uint32_t string_sets[H3_STRING_SET_MAXIMUM];
+	int32_t string_set_count;
 
 	/* the tag section's blocks read so far */
 	struct h3_block
 	{
-		unsigned long index;   /* the block's number + 1, 0 empty */
-		unsigned long age;
+		uint32_t index;   /* the block's number + 1, 0 empty */
+		uint32_t age;
 		unsigned char *data;
 	} blocks[H3_BLOCK_SLOTS];
-	unsigned long clock;
+	uint32_t clock;
 	unsigned char *scratch[H3_SCRATCH_SLOTS];
-	unsigned long scratch_size[H3_SCRATCH_SLOTS];
-	long scratch_next;
+	uint32_t scratch_size[H3_SCRATCH_SLOTS];
+	int32_t scratch_next;
 
 	/* the resources */
-	unsigned long resources;        /* zone's resources' address */
-	long resource_count;
-	unsigned long info_address;
-	unsigned long info_size;
-	unsigned long pages;
-	long page_count;
-	unsigned long locations;
-	long location_count;
-	unsigned long sizes;            /* (the play tag's part sizes: 0x24, 0x10 each) */
-	long size_count;
-	long shared_count;
+	uint32_t resources;        /* zone's resources' address */
+	int32_t resource_count;
+	uint32_t info_address;
+	uint32_t info_size;
+	uint32_t pages;
+	int32_t page_count;
+	uint32_t locations;
+	int32_t location_count;
+	uint32_t sizes;            /* (the play tag's part sizes: 0x24, 0x10 each) */
+	int32_t size_count;
+	int32_t shared_count;
 	char shared_names[H3_MAXIMUM_SHARED][64];
 	struct h3_file shared[H3_MAXIMUM_SHARED];
 	boolean shared_tried[H3_MAXIMUM_SHARED];
@@ -174,37 +174,37 @@ struct h3_cache
 	end, the bits of its last byte already used, the window before it) */
 	struct h3_access
 	{
-		long page;
-		long count, capacity;
+		int32_t page;
+		int32_t count, capacity;
 		struct h3_access_point
 		{
-			unsigned long out;          /* its uncompressed offset */
-			unsigned long in;           /* its compressed offset (the byte its bits are in when bits) */
+			uint32_t out;          /* its uncompressed offset */
+			uint32_t in;           /* its compressed offset (the byte its bits are in when bits) */
 			int bits;                   /* bits of the byte before in still to be used */
-			unsigned long window_size;  /* the window's bytes (less than H3_ACCESS_WINDOW near the page's start) */
+			uint32_t window_size;  /* the window's bytes (less than H3_ACCESS_WINDOW near the page's start) */
 			unsigned char *window;
 		} *points;
 	} *access;
-	long access_count;
-	unsigned long access_bytes;         /* (the log) the points' windows */
+	int32_t access_count;
+	uint32_t access_bytes;         /* (the log) the points' windows */
 	unsigned long long access_inflated; /* (the log) bytes inflated by the range reads */
 };
 
 /* ---------- private code */
 
 struct h3_access;
-H3_ALIGN static struct h3_access *access_of(struct h3_cache *cache, long page);
-H3_ALIGN static void access_add(struct h3_cache *cache, struct h3_access *a, unsigned long out, unsigned long in, int bits,
-	unsigned char const *circle, unsigned long circle_at);
+H3_ALIGN static struct h3_access *access_of(struct h3_cache *cache, int32_t page);
+H3_ALIGN static void access_add(struct h3_cache *cache, struct h3_access *a, uint32_t out, uint32_t in, int bits,
+	unsigned char const *circle, uint32_t circle_at);
 
-H3_ALIGN static unsigned long le32(unsigned char const *p)
+H3_ALIGN static uint32_t le32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-H3_ALIGN static unsigned long be32(unsigned char const *p)
+H3_ALIGN static uint32_t be32(unsigned char const *p)
 {
-	return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned long)p[2] << 8) | (unsigned long)p[3];
+	return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
 H3_ALIGN static unsigned long long le64(unsigned char const *p)
@@ -212,7 +212,7 @@ H3_ALIGN static unsigned long long le64(unsigned char const *p)
 	return (unsigned long long)le32(p) | ((unsigned long long)le32(p + 4) << 32);
 }
 
-H3_ALIGN static void why_set(char *why, long why_size, char const *text)
+H3_ALIGN static void why_set(char *why, int32_t why_size, char const *text)
 {
 	if (why && why_size > 0)
 	{
@@ -221,9 +221,9 @@ H3_ALIGN static void why_set(char *why, long why_size, char const *text)
 	}
 }
 
-H3_ALIGN static boolean file_read_at(FILE *file, unsigned long offset, void *out, unsigned long size)
+H3_ALIGN static boolean file_read_at(FILE *file, uint32_t offset, void *out, uint32_t size)
 {
-	return fseek(file, (long)offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size;
+	return fseek(file, (int32_t)offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size;
 }
 
 /* a map's header read and checked: its sections */
@@ -237,7 +237,7 @@ H3_ALIGN static boolean file_open(struct h3_file *f, char const *path, unsigned 
 		return FALSE;
 	if (fseek(f->file, 0, SEEK_END) != 0)
 		goto failed;
-	f->file_size = (unsigned long)ftell(f->file);
+	f->file_size = (uint32_t)ftell(f->file);
 	if (f->file_size < H3_CACHE_HEADER_SIZE || !file_read_at(f->file, 0, header, H3_CACHE_HEADER_SIZE))
 		goto failed;
 	/* (the Xbox 360's: 'head' big-endian, version 11, 'foot' at 0x2FFC; its
@@ -291,11 +291,11 @@ H3_ALIGN static void file_close(struct h3_file *f)
 }
 
 /* the tag section's block number index, read if it is not there */
-H3_ALIGN static unsigned char const *block_get(struct h3_cache *cache, unsigned long index)
+H3_ALIGN static unsigned char const *block_get(struct h3_cache *cache, uint32_t index)
 {
-	long i, oldest = 0;
+	int32_t i, oldest = 0;
 	struct h3_block *b;
-	unsigned long size;
+	uint32_t size;
 
 	for (i = 0; i < H3_BLOCK_SLOTS; i++)
 	{
@@ -323,17 +323,17 @@ H3_ALIGN static unsigned char const *block_get(struct h3_cache *cache, unsigned 
 }
 
 /* a 32-bit tag pointer as an address (NONE: not in the section) */
-H3_ALIGN static unsigned long address_of_pointer(struct h3_cache const *cache, unsigned long pointer)
+H3_ALIGN static uint32_t address_of_pointer(struct h3_cache const *cache, uint32_t pointer)
 {
 	unsigned long long va = (unsigned long long)pointer << 2;
 
 	if (!pointer || va < cache->virtual_base || va - cache->virtual_base >= cache->map.section_size[2])
 		return 0xFFFFFFFFUL;
-	return (unsigned long)(va - cache->virtual_base);
+	return (uint32_t)(va - cache->virtual_base);
 }
 
 /* a shared map's file (its index in the play tag's list), opened once */
-H3_ALIGN static struct h3_file *shared_file(struct h3_cache *cache, long index)
+H3_ALIGN static struct h3_file *shared_file(struct h3_cache *cache, int32_t index)
 {
 	if (index < 0 || index >= cache->shared_count)
 		return NULL;
@@ -353,8 +353,8 @@ H3_ALIGN static struct h3_file *shared_file(struct h3_cache *cache, long index)
 }
 
 /* the page's file, where its data starts in it, its sizes */
-H3_ALIGN static boolean page_get(struct h3_cache *cache, long page, struct h3_file **file, unsigned long *offset,
-	unsigned long *compressed, unsigned long *size)
+H3_ALIGN static boolean page_get(struct h3_cache *cache, int32_t page, struct h3_file **file, uint32_t *offset,
+	uint32_t *compressed, uint32_t *size)
 {
 	unsigned char const *p;
 	short shared;
@@ -392,15 +392,15 @@ H3_ALIGN static int request_compare(void const *a, void const *b)
 /* the bytes [at, at + size) of a page's data given to the requests that
 want them (sorted by offset: first the first that may); a request's buffer
 made as its first byte comes (FALSE: no memory for one) */
-H3_ALIGN static boolean requests_feed(struct h3_page_request **requests, long count, long *first, unsigned long at,
-	unsigned char const *data, unsigned long size)
+H3_ALIGN static boolean requests_feed(struct h3_page_request **requests, int32_t count, int32_t *first, uint32_t at,
+	unsigned char const *data, uint32_t size)
 {
-	long i;
+	int32_t i;
 
 	for (i = *first; i < count; i++)
 	{
 		struct h3_page_request *r = requests[i];
-		unsigned long lo, hi;
+		uint32_t lo, hi;
 
 		if (r->offset >= at + size)
 			break;
@@ -435,12 +435,12 @@ only once made. HALO_H3_SHARED_TAGS=0: each its own, as before */
 static struct
 {
 	char name[32];
-	unsigned long section_size, section_offset;
+	uint32_t section_size, section_offset;
 	unsigned char *data;
-	unsigned long size;
-	long tag_count, map_tag_count, untranslated;
-	unsigned long *tag_groups, *tag_addresses;
-	long references;
+	uint32_t size;
+	int32_t tag_count, map_tag_count, untranslated;
+	uint32_t *tag_groups, *tag_addresses;
+	int32_t references;
 } x360_shared;
 static pthread_mutex_t x360_shared_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -462,13 +462,13 @@ H3_ALIGN static boolean x360_shared_take(struct h3_cache *cache)
 	if (x360_shared.data && !strcmp(x360_shared.name, cache->name) &&
 		x360_shared.section_size == cache->map.section_size[2] && x360_shared.section_offset == cache->map.section_offset[2])
 	{
-		unsigned long *groups = malloc((size_t)x360_shared.tag_count * sizeof(unsigned long) + 4);
-		unsigned long *addresses = malloc((size_t)x360_shared.tag_count * sizeof(unsigned long) + 4);
+		uint32_t *groups = malloc((size_t)x360_shared.tag_count * sizeof(uint32_t) + 4);
+		uint32_t *addresses = malloc((size_t)x360_shared.tag_count * sizeof(uint32_t) + 4);
 
 		if (groups && addresses)
 		{
-			memcpy(groups, x360_shared.tag_groups, (size_t)x360_shared.tag_count * sizeof(unsigned long));
-			memcpy(addresses, x360_shared.tag_addresses, (size_t)x360_shared.tag_count * sizeof(unsigned long));
+			memcpy(groups, x360_shared.tag_groups, (size_t)x360_shared.tag_count * sizeof(uint32_t));
+			memcpy(addresses, x360_shared.tag_addresses, (size_t)x360_shared.tag_count * sizeof(uint32_t));
 			cache->x.data = x360_shared.data;
 			cache->x.size = x360_shared.size;
 			cache->x.tag_count = x360_shared.tag_count;
@@ -488,26 +488,26 @@ H3_ALIGN static boolean x360_shared_take(struct h3_cache *cache)
 	}
 	pthread_mutex_unlock(&x360_shared_lock);
 	if (taken)
-		platform_log("h3 cache: %s: the tag section's translation shared with the cache already open (%lu KB not made again)", cache->name,
+		platform_log("h3 cache: %s: the tag section's translation shared with the cache already open (%u KB not made again)", cache->name,
 			cache->x.size / 1024);
 	return taken;
 }
 
 /* (open_x360, a translation just made) kept to share, when none is */
-H3_ALIGN static void x360_shared_offer(struct h3_cache *cache, unsigned long section_size, unsigned long section_offset)
+H3_ALIGN static void x360_shared_offer(struct h3_cache *cache, uint32_t section_size, uint32_t section_offset)
 {
 	if (!x360_shared_wanted())
 		return;
 	pthread_mutex_lock(&x360_shared_lock);
 	if (x360_shared.references == 0 && !x360_shared.data)
 	{
-		unsigned long *groups = malloc((size_t)cache->x.tag_count * sizeof(unsigned long) + 4);
-		unsigned long *addresses = malloc((size_t)cache->x.tag_count * sizeof(unsigned long) + 4);
+		uint32_t *groups = malloc((size_t)cache->x.tag_count * sizeof(uint32_t) + 4);
+		uint32_t *addresses = malloc((size_t)cache->x.tag_count * sizeof(uint32_t) + 4);
 
 		if (groups && addresses)
 		{
-			memcpy(groups, cache->x.tag_groups, (size_t)cache->x.tag_count * sizeof(unsigned long));
-			memcpy(addresses, cache->x.tag_addresses, (size_t)cache->x.tag_count * sizeof(unsigned long));
+			memcpy(groups, cache->x.tag_groups, (size_t)cache->x.tag_count * sizeof(uint32_t));
+			memcpy(addresses, cache->x.tag_addresses, (size_t)cache->x.tag_count * sizeof(uint32_t));
 			memcpy(x360_shared.name, cache->name, sizeof(x360_shared.name));
 			x360_shared.section_size = section_size;
 			x360_shared.section_offset = section_offset;
@@ -553,7 +553,7 @@ translation of another map freed */
 H3_ALIGN static void x360_shared_drop_other(struct h3_cache *cache)
 {
 	unsigned char *data = NULL;
-	unsigned long *groups = NULL, *addresses = NULL;
+	uint32_t *groups = NULL, *addresses = NULL;
 
 	pthread_mutex_lock(&x360_shared_lock);
 	if (x360_shared.data && x360_shared.references == 0 &&
@@ -573,12 +573,12 @@ H3_ALIGN static void x360_shared_drop_other(struct h3_cache *cache)
 
 /* an Xbox 360 map's names, string ids and tags (h3_x360.h): its tag section
 read whole and rebuilt in MCC's layout; FALSE and why if not */
-H3_ALIGN static boolean open_x360(struct h3_cache *cache, unsigned char const *header, char *why, long why_size)
+H3_ALIGN static boolean open_x360(struct h3_cache *cache, unsigned char const *header, char *why, int32_t why_size)
 {
-	unsigned long debug_mask = cache->map.masks[0];
+	uint32_t debug_mask = cache->map.masks[0];
 	unsigned char *tags;
 	boolean translated;
-	long i;
+	int32_t i;
 
 	cache->x360 = TRUE;
 	memcpy(cache->name, header + 0x18C, 31);
@@ -615,13 +615,13 @@ H3_ALIGN static boolean open_x360(struct h3_cache *cache, unsigned char const *h
 
 	/* the names (count, data, size, offsets at 0x2B4) */
 	{
-		long count = (long)be32(header + 0x2B4);
-		unsigned long data = (be32(header + 0x2B8) + debug_mask) & 0xFFFFFFFFUL;
-		unsigned long size = be32(header + 0x2BC);
-		unsigned long offsets = (be32(header + 0x2C0) + debug_mask) & 0xFFFFFFFFUL;
+		int32_t count = (int32_t)be32(header + 0x2B4);
+		uint32_t data = (be32(header + 0x2B8) + debug_mask) & 0xFFFFFFFFUL;
+		uint32_t size = be32(header + 0x2BC);
+		uint32_t offsets = (be32(header + 0x2C0) + debug_mask) & 0xFFFFFFFFUL;
 
 		if (count < 0 || count > H3_MAXIMUM_TAGS || size > H3_MAXIMUM_NAME_BYTES ||
-			!(cache->names = malloc(size + 1)) || !(cache->name_offsets = malloc((cache->tag_count + count + 1) * sizeof(long))) ||
+			!(cache->names = malloc(size + 1)) || !(cache->name_offsets = malloc((cache->tag_count + count + 1) * sizeof(int32_t))) ||
 			!file_read_at(cache->map.file, data, cache->names, size) ||
 			!file_read_at(cache->map.file, offsets, cache->name_offsets, 4 * count))
 		{
@@ -632,9 +632,9 @@ H3_ALIGN static boolean open_x360(struct h3_cache *cache, unsigned char const *h
 		cache->names_size = size;
 		for (i = 0; i < count; i++)
 		{
-			long o = (long)be32((unsigned char const *)&cache->name_offsets[i]);
+			int32_t o = (int32_t)be32((unsigned char const *)&cache->name_offsets[i]);
 
-			cache->name_offsets[i] = o < 0 || (unsigned long)o >= size ? -1 : o;
+			cache->name_offsets[i] = o < 0 || (uint32_t)o >= size ? -1 : o;
 		}
 		for (i = count; i < cache->tag_count; i++)
 			cache->name_offsets[i] = -1;
@@ -642,13 +642,13 @@ H3_ALIGN static boolean open_x360(struct h3_cache *cache, unsigned char const *h
 
 	/* the string ids (count, data size, offsets' and data's offsets at 0x158) */
 	{
-		long count = (long)be32(header + 0x158);
-		unsigned long size = be32(header + 0x15C);
-		unsigned long offsets = (be32(header + 0x160) + debug_mask) & 0xFFFFFFFFUL;
-		unsigned long data = (be32(header + 0x164) + debug_mask) & 0xFFFFFFFFUL;
+		int32_t count = (int32_t)be32(header + 0x158);
+		uint32_t size = be32(header + 0x15C);
+		uint32_t offsets = (be32(header + 0x160) + debug_mask) & 0xFFFFFFFFUL;
+		uint32_t data = (be32(header + 0x164) + debug_mask) & 0xFFFFFFFFUL;
 
 		if (count < 0 || count > H3_MAXIMUM_STRINGS || size > H3_MAXIMUM_NAME_BYTES ||
-			!(cache->strings = malloc(size + 1)) || !(cache->string_offsets = malloc((count + 1) * sizeof(long))) ||
+			!(cache->strings = malloc(size + 1)) || !(cache->string_offsets = malloc((count + 1) * sizeof(int32_t))) ||
 			!file_read_at(cache->map.file, data, cache->strings, size) ||
 			!file_read_at(cache->map.file, offsets, cache->string_offsets, 4 * count))
 		{
@@ -660,13 +660,13 @@ H3_ALIGN static boolean open_x360(struct h3_cache *cache, unsigned char const *h
 		cache->string_count = count;
 		for (i = 0; i < count; i++)
 		{
-			long o = (long)be32((unsigned char const *)&cache->string_offsets[i]);
+			int32_t o = (int32_t)be32((unsigned char const *)&cache->string_offsets[i]);
 
-			cache->string_offsets[i] = o < 0 || (unsigned long)o >= size ? -1 : o;
+			cache->string_offsets[i] = o < 0 || (uint32_t)o >= size ? -1 : o;
 		}
 	}
-	platform_log("h3 cache: %s: an Xbox 360 map (version 11): %ld tags (%ld of them its lightmap BSPs), %ld with no table; "
-		"its tags %lu KB in MCC's layout", cache->name, cache->tag_count, cache->tag_count - cache->x.map_tag_count,
+	platform_log("h3 cache: %s: an Xbox 360 map (version 11): %d tags (%d of them its lightmap BSPs), %d with no table; "
+		"its tags %u KB in MCC's layout", cache->name, cache->tag_count, cache->tag_count - cache->x.map_tag_count,
 		cache->x.untranslated, cache->x.size / 1024);
 	return TRUE;
 }
@@ -689,16 +689,16 @@ H3_ALIGN boolean h3_cache_file_is_halo3(char const *path)
 	return result;
 }
 
-H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *name, char *why, long why_size)
+H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *name, char *why, int32_t why_size)
 {
 	struct h3_cache *cache = calloc(1, sizeof(*cache));
 	unsigned char *header = malloc(H3_CACHE_HEADER_SIZE);
 	char path[H3_CACHE_NAME_SIZE + 64];
-	unsigned long index, debug_mask;
-	long group_count, i;
+	uint32_t index, debug_mask;
+	int32_t group_count, i;
 	unsigned long long groups_va, tags_va;
 	unsigned char const *ih;
-	unsigned long *group_tags = NULL;
+	uint32_t *group_tags = NULL;
 
 	if (!cache || !header)
 	{
@@ -721,7 +721,7 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 	memcpy(cache->name, header + 0xC0, 31);
 	memcpy(cache->scenario, header + 0xE0, sizeof(cache->scenario) - 1);
 	cache->virtual_base = le64(header + 0x2E0);
-	index = (unsigned long)(le64(header + 0x2E8) - cache->virtual_base);
+	index = (uint32_t)(le64(header + 0x2E8) - cache->virtual_base);
 	debug_mask = cache->map.masks[0];
 
 	/* the index, the groups and the tags */
@@ -731,9 +731,9 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 		why_set(why, why_size, "its tag index is damaged");
 		goto failed;
 	}
-	group_count = (long)le32(ih);
+	group_count = (int32_t)le32(ih);
 	groups_va = le64(ih + 8);
-	cache->tag_count = (long)le32(ih + 0x10);
+	cache->tag_count = (int32_t)le32(ih + 0x10);
 	tags_va = le64(ih + 0x18);
 	if (group_count <= 0 || group_count > 0x400 || cache->tag_count <= 0 || cache->tag_count > H3_MAXIMUM_TAGS ||
 		groups_va < cache->virtual_base || tags_va < cache->virtual_base)
@@ -741,9 +741,9 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 		why_set(why, why_size, "its tag index is damaged");
 		goto failed;
 	}
-	group_tags = malloc(group_count * sizeof(unsigned long));
-	cache->tag_groups = calloc(cache->tag_count, sizeof(unsigned long));
-	cache->tag_addresses = calloc(cache->tag_count, sizeof(unsigned long));
+	group_tags = malloc(group_count * sizeof(uint32_t));
+	cache->tag_groups = calloc(cache->tag_count, sizeof(uint32_t));
+	cache->tag_addresses = calloc(cache->tag_count, sizeof(uint32_t));
 	if (!group_tags || !cache->tag_groups || !cache->tag_addresses)
 	{
 		why_set(why, why_size, "out of memory");
@@ -751,7 +751,7 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 	}
 	for (i = 0; i < group_count; i++)
 	{
-		unsigned char const *g = h3_cache_at(cache, (unsigned long)(groups_va - cache->virtual_base) + 16 * i, 16);
+		unsigned char const *g = h3_cache_at(cache, (uint32_t)(groups_va - cache->virtual_base) + 16 * i, 16);
 
 		if (!g)
 		{
@@ -762,7 +762,7 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 	}
 	for (i = 0; i < cache->tag_count; i++)
 	{
-		unsigned char const *t = h3_cache_at(cache, (unsigned long)(tags_va - cache->virtual_base) + 8 * i, 8);
+		unsigned char const *t = h3_cache_at(cache, (uint32_t)(tags_va - cache->virtual_base) + 8 * i, 8);
 		short group;
 
 		if (!t)
@@ -779,13 +779,13 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 
 	/* the names */
 	{
-		long count = (long)le32(header + 0x20);
-		unsigned long data = (le32(header + 0x24) + debug_mask) & 0xFFFFFFFFUL;
-		unsigned long size = le32(header + 0x28);
-		unsigned long offsets = (le32(header + 0x2C) + debug_mask) & 0xFFFFFFFFUL;
+		int32_t count = (int32_t)le32(header + 0x20);
+		uint32_t data = (le32(header + 0x24) + debug_mask) & 0xFFFFFFFFUL;
+		uint32_t size = le32(header + 0x28);
+		uint32_t offsets = (le32(header + 0x2C) + debug_mask) & 0xFFFFFFFFUL;
 
 		if (count < 0 || count > H3_MAXIMUM_TAGS || size > H3_MAXIMUM_NAME_BYTES ||
-			!(cache->names = malloc(size + 1)) || !(cache->name_offsets = malloc((count + 1) * sizeof(long))) ||
+			!(cache->names = malloc(size + 1)) || !(cache->name_offsets = malloc((count + 1) * sizeof(int32_t))) ||
 			!file_read_at(cache->map.file, data, cache->names, size) ||
 			!file_read_at(cache->map.file, offsets, cache->name_offsets, 4 * count))
 		{
@@ -796,12 +796,12 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 		cache->names_size = size;
 		for (i = 0; i < count; i++)
 		{
-			if (cache->name_offsets[i] < 0 || (unsigned long)cache->name_offsets[i] >= size)
+			if (cache->name_offsets[i] < 0 || (uint32_t)cache->name_offsets[i] >= size)
 				cache->name_offsets[i] = -1;
 		}
 		if (count < cache->tag_count)
 		{
-			long *grown = realloc(cache->name_offsets, cache->tag_count * sizeof(long));
+			int32_t *grown = realloc(cache->name_offsets, cache->tag_count * sizeof(int32_t));
 
 			if (!grown)
 				goto failed;
@@ -813,12 +813,12 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 
 	/* the string ids */
 	{
-		long count = (long)le32(header + 0x30);
-		unsigned long data = (le32(header + 0x34) + debug_mask) & 0xFFFFFFFFUL;
-		unsigned long size = le32(header + 0x38);
-		unsigned long offsets = (le32(header + 0x3C) + debug_mask) & 0xFFFFFFFFUL;
+		int32_t count = (int32_t)le32(header + 0x30);
+		uint32_t data = (le32(header + 0x34) + debug_mask) & 0xFFFFFFFFUL;
+		uint32_t size = le32(header + 0x38);
+		uint32_t offsets = (le32(header + 0x3C) + debug_mask) & 0xFFFFFFFFUL;
 		if (count < 0 || count > H3_MAXIMUM_STRINGS || size > H3_MAXIMUM_NAME_BYTES ||
-			!(cache->strings = malloc(size + 1)) || !(cache->string_offsets = malloc((count + 1) * sizeof(long))) ||
+			!(cache->strings = malloc(size + 1)) || !(cache->string_offsets = malloc((count + 1) * sizeof(int32_t))) ||
 			!file_read_at(cache->map.file, data, cache->strings, size) ||
 			!file_read_at(cache->map.file, offsets, cache->string_offsets, 4 * count))
 		{
@@ -829,11 +829,11 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 		cache->strings_size = size;
 		cache->string_count = count;
 		{
-			long set_count = (long)le32(header + 0x40);
-			unsigned long sets = (le32(header + 0x44) + debug_mask) & 0xFFFFFFFFUL;
+			int32_t set_count = (int32_t)le32(header + 0x40);
+			uint32_t sets = (le32(header + 0x44) + debug_mask) & 0xFFFFFFFFUL;
 			unsigned char raw[4 * H3_STRING_SET_MAXIMUM];
 
-			if (set_count < 1 || set_count > H3_STRING_SET_MAXIMUM || !file_read_at(cache->map.file, sets, raw, 4 * (unsigned long)set_count))
+			if (set_count < 1 || set_count > H3_STRING_SET_MAXIMUM || !file_read_at(cache->map.file, sets, raw, 4 * (uint32_t)set_count))
 			{
 				why_set(why, why_size, "its string ids are damaged");
 				goto failed;
@@ -844,7 +844,7 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 		}
 		for (i = 0; i < count; i++)
 		{
-			if (cache->string_offsets[i] < 0 || (unsigned long)cache->string_offsets[i] >= size)
+			if (cache->string_offsets[i] < 0 || (uint32_t)cache->string_offsets[i] >= size)
 				cache->string_offsets[i] = -1;
 		}
 	}
@@ -852,10 +852,10 @@ H3_ALIGN struct h3_cache *h3_cache_open(char const *maps_directory, char const *
 	/* the resources: zone and play */
 resources:
 	{
-		long zone = h3_cache_find_tag(cache, 'zone', NULL);
-		long play = h3_cache_find_tag(cache, 'play', NULL);
-		long shared_count;
-		unsigned long shared;
+		int32_t zone = h3_cache_find_tag(cache, 'zone', NULL);
+		int32_t play = h3_cache_find_tag(cache, 'play', NULL);
+		int32_t shared_count;
+		uint32_t shared;
 
 		if (zone == NONE || play == NONE ||
 			!h3_cache_block(cache, cache->tag_addresses[zone] + 0x64, H3_ZONE_RESOURCE_SIZE, &cache->resource_count,
@@ -900,8 +900,8 @@ resources:
 	}
 	/* (the resource types' names: the zone's first block, a string id at 0x18) */
 	{
-		long zone = h3_cache_find_tag(cache, 'zone', NULL), count;
-		unsigned long types;
+		int32_t zone = h3_cache_find_tag(cache, 'zone', NULL), count;
+		uint32_t types;
 
 		if (zone != NONE && h3_cache_block(cache, cache->tag_addresses[zone] + 4, 0x1C, &count, &types))
 		{
@@ -928,7 +928,7 @@ failed:
 
 H3_ALIGN void h3_cache_close(struct h3_cache *cache)
 {
-	long i;
+	int32_t i;
 
 	if (!cache)
 		return;
@@ -952,7 +952,7 @@ H3_ALIGN void h3_cache_close(struct h3_cache *cache)
 	free(cache->locale_data);
 	for (i = 0; i < cache->access_count; i++)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < cache->access[i].count; k++)
 			free(cache->access[i].points[k].window);
@@ -964,7 +964,7 @@ H3_ALIGN void h3_cache_close(struct h3_cache *cache)
 
 H3_ALIGN void h3_cache_trim(struct h3_cache *cache)
 {
-	long i;
+	int32_t i;
 
 	if (!cache)
 		return;
@@ -1002,12 +1002,12 @@ H3_ALIGN char const *h3_cache_scenario_path(struct h3_cache const *cache)
 	return cache->scenario;
 }
 
-H3_ALIGN long h3_cache_tag_count(struct h3_cache const *cache)
+H3_ALIGN int32_t h3_cache_tag_count(struct h3_cache const *cache)
 {
 	return cache->tag_count;
 }
 
-H3_ALIGN boolean h3_cache_tag_get(struct h3_cache const *cache, long index, struct h3_cache_tag *tag)
+H3_ALIGN boolean h3_cache_tag_get(struct h3_cache const *cache, int32_t index, struct h3_cache_tag *tag)
 {
 	if (index < 0 || index >= cache->tag_count || !cache->tag_addresses[index])
 		return FALSE;
@@ -1016,16 +1016,16 @@ H3_ALIGN boolean h3_cache_tag_get(struct h3_cache const *cache, long index, stru
 	return TRUE;
 }
 
-H3_ALIGN char const *h3_cache_tag_name(struct h3_cache const *cache, long index)
+H3_ALIGN char const *h3_cache_tag_name(struct h3_cache const *cache, int32_t index)
 {
 	if (index < 0 || index >= cache->tag_count || !cache->name_offsets || cache->name_offsets[index] < 0)
 		return "";
 	return cache->names + cache->name_offsets[index];
 }
 
-H3_ALIGN long h3_cache_find_tag(struct h3_cache const *cache, unsigned long group_tag, char const *name)
+H3_ALIGN int32_t h3_cache_find_tag(struct h3_cache const *cache, uint32_t group_tag, char const *name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < cache->tag_count; i++)
 	{
@@ -1038,16 +1038,16 @@ H3_ALIGN long h3_cache_find_tag(struct h3_cache const *cache, unsigned long grou
 	return NONE;
 }
 
-H3_ALIGN long h3_cache_tag_from_datum(struct h3_cache const *cache, unsigned long datum)
+H3_ALIGN int32_t h3_cache_tag_from_datum(struct h3_cache const *cache, uint32_t datum)
 {
-	long index = (long)(datum & 0xFFFF);
+	int32_t index = (int32_t)(datum & 0xFFFF);
 
 	if (datum == 0xFFFFFFFFUL || index >= cache->tag_count || !cache->tag_addresses[index])
 		return NONE;
 	return index;
 }
 
-H3_ALIGN boolean h3_cache_read(struct h3_cache *cache, unsigned long address, unsigned long size, void *out)
+H3_ALIGN boolean h3_cache_read(struct h3_cache *cache, uint32_t address, uint32_t size, void *out)
 {
 	unsigned char *o = out;
 
@@ -1060,8 +1060,8 @@ H3_ALIGN boolean h3_cache_read(struct h3_cache *cache, unsigned long address, un
 	}
 	while (size)
 	{
-		unsigned long block = address / H3_BLOCK_SIZE, within = address % H3_BLOCK_SIZE;
-		unsigned long n = H3_BLOCK_SIZE - within;
+		uint32_t block = address / H3_BLOCK_SIZE, within = address % H3_BLOCK_SIZE;
+		uint32_t n = H3_BLOCK_SIZE - within;
 		unsigned char const *data = block_get(cache, block);
 
 		if (!data)
@@ -1076,15 +1076,15 @@ H3_ALIGN boolean h3_cache_read(struct h3_cache *cache, unsigned long address, un
 	return TRUE;
 }
 
-H3_ALIGN void const *h3_cache_at(struct h3_cache *cache, unsigned long address, unsigned long size)
+H3_ALIGN void const *h3_cache_at(struct h3_cache *cache, uint32_t address, uint32_t size)
 {
-	long slot = cache->scratch_next;
+	int32_t slot = cache->scratch_next;
 
 	if (size > H3_CACHE_AT_MAXIMUM)
 		return NULL;
 	if (cache->scratch_size[slot] < size || !cache->scratch[slot])
 	{
-		unsigned long want = size < 256 ? 256 : size;
+		uint32_t want = size < 256 ? 256 : size;
 		unsigned char *grown = realloc(cache->scratch[slot], want);
 
 		if (!grown)
@@ -1099,23 +1099,23 @@ H3_ALIGN void const *h3_cache_at(struct h3_cache *cache, unsigned long address, 
 	return cache->scratch[slot];
 }
 
-H3_ALIGN unsigned long h3_cache_read32(struct h3_cache *cache, unsigned long address)
+H3_ALIGN uint32_t h3_cache_read32(struct h3_cache *cache, uint32_t address)
 {
 	unsigned char b[4];
 
 	return h3_cache_read(cache, address, 4, b) ? le32(b) : 0;
 }
 
-H3_ALIGN short h3_cache_read16(struct h3_cache *cache, unsigned long address)
+H3_ALIGN short h3_cache_read16(struct h3_cache *cache, uint32_t address)
 {
 	unsigned char b[2];
 
 	return h3_cache_read(cache, address, 2, b) ? (short)(b[0] | (b[1] << 8)) : 0;
 }
 
-H3_ALIGN float h3_cache_readf(struct h3_cache *cache, unsigned long address)
+H3_ALIGN float h3_cache_readf(struct h3_cache *cache, uint32_t address)
 {
-	unsigned long v = h3_cache_read32(cache, address);
+	uint32_t v = h3_cache_read32(cache, address);
 	float f;
 
 	memcpy(&f, &v, 4);
@@ -1124,10 +1124,10 @@ H3_ALIGN float h3_cache_readf(struct h3_cache *cache, unsigned long address)
 
 /* a tag data reference at address (its size at 0, its pointer at 0xC): the
 size and the bytes' address; FALSE if they are not in the map */
-H3_ALIGN boolean h3_cache_data(struct h3_cache *cache, unsigned long address, unsigned long *size, unsigned long *bytes)
+H3_ALIGN boolean h3_cache_data(struct h3_cache *cache, uint32_t address, uint32_t *size, uint32_t *bytes)
 {
 	unsigned char b[0x10];
-	unsigned long at;
+	uint32_t at;
 
 	*size = 0;
 	*bytes = 0;
@@ -1143,18 +1143,18 @@ H3_ALIGN boolean h3_cache_data(struct h3_cache *cache, unsigned long address, un
 	return TRUE;
 }
 
-H3_ALIGN boolean h3_cache_block(struct h3_cache *cache, unsigned long address, unsigned long element_size, long *count,
-	unsigned long *elements)
+H3_ALIGN boolean h3_cache_block(struct h3_cache *cache, uint32_t address, uint32_t element_size, int32_t *count,
+	uint32_t *elements)
 {
 	unsigned char b[8];
-	long n;
-	unsigned long at;
+	int32_t n;
+	uint32_t at;
 
 	*count = 0;
 	*elements = 0;
 	if (!h3_cache_read(cache, address, 8, b))
 		return FALSE;
-	n = (long)le32(b);
+	n = (int32_t)le32(b);
 	if (n == 0)
 		return TRUE;
 	at = address_of_pointer(cache, le32(b + 4));
@@ -1168,7 +1168,7 @@ H3_ALIGN boolean h3_cache_block(struct h3_cache *cache, unsigned long address, u
 	return TRUE;
 }
 
-H3_ALIGN long h3_cache_reference(struct h3_cache *cache, unsigned long address)
+H3_ALIGN int32_t h3_cache_reference(struct h3_cache *cache, uint32_t address)
 {
 	return h3_cache_tag_from_datum(cache, h3_cache_read32(cache, address + 0xC));
 }
@@ -1180,10 +1180,10 @@ section at 0x20 and 0x24; the index eight bytes a string (its string id, its
 text's offset in the data), the data UTF-8 */
 H3_ALIGN static void locale_read(struct h3_cache *cache)
 {
-	long tag = h3_cache_find_tag(cache, 'matg', NULL), i;
+	int32_t tag = h3_cache_find_tag(cache, 'matg', NULL), i;
 	struct h3_cache_tag matg;
 	unsigned char table[16], *index = NULL;
-	unsigned long count, size, index_offset, data_offset;
+	uint32_t count, size, index_offset, data_offset;
 
 	cache->locale_tried = TRUE;
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &matg) || !matg.address || !h3_cache_read(cache, matg.address + 0x18, 16, table))
@@ -1198,8 +1198,8 @@ H3_ALIGN static void locale_read(struct h3_cache *cache)
 		return;
 	}
 	index = malloc(count * 8);
-	cache->locale_ids = malloc(count * sizeof(unsigned long));
-	cache->locale_offsets = malloc(count * sizeof(unsigned long));
+	cache->locale_ids = malloc(count * sizeof(uint32_t));
+	cache->locale_offsets = malloc(count * sizeof(uint32_t));
 	cache->locale_data = malloc(size + 1);
 	if (!index || !cache->locale_ids || !cache->locale_offsets || !cache->locale_data ||
 		!file_read_at(cache->map.file, index_offset, index, count * 8) ||
@@ -1215,16 +1215,16 @@ H3_ALIGN static void locale_read(struct h3_cache *cache)
 	}
 	cache->locale_data[size] = 0;
 	cache->locale_size = size;
-	for (i = 0; i < (long)count; i++)
+	for (i = 0; i < (int32_t)count; i++)
 	{
 		cache->locale_ids[i] = cache->x360 ? be32(index + 8 * i) : le32(index + 8 * i);
 		cache->locale_offsets[i] = cache->x360 ? be32(index + 8 * i + 4) : le32(index + 8 * i + 4);
 	}
-	cache->locale_count = (long)count;
+	cache->locale_count = (int32_t)count;
 	free(index);
 }
 
-H3_ALIGN boolean h3_cache_unic_range(struct h3_cache *cache, long tag, long *first, long *count)
+H3_ALIGN boolean h3_cache_unic_range(struct h3_cache *cache, int32_t tag, int32_t *first, int32_t *count)
 {
 	struct h3_cache_tag unic;
 	unsigned char range[4];
@@ -1239,7 +1239,7 @@ H3_ALIGN boolean h3_cache_unic_range(struct h3_cache *cache, long tag, long *fir
 		at 0x2E8, the index's tags at its 0xC, eight bytes a tag with its
 		address at 4; big-endian) */
 		unsigned char header[4], word[4];
-		unsigned long base, index, tags, address;
+		uint32_t base, index, tags, address;
 
 		if (tag >= cache->x.map_tag_count || !file_read_at(cache->map.file, 0x2E8, header, 4))
 			return FALSE;
@@ -1250,28 +1250,28 @@ H3_ALIGN boolean h3_cache_unic_range(struct h3_cache *cache, long tag, long *fir
 		if (index > cache->map.section_size[2] - 16 || !file_read_at(cache->map.file, cache->map.section_offset[2] + index + 12, word, 4))
 			return FALSE;
 		tags = be32(word) - base;
-		if (tags > cache->map.section_size[2] || 8 * (unsigned long)tag + 8 > cache->map.section_size[2] - tags ||
-			!file_read_at(cache->map.file, cache->map.section_offset[2] + tags + 8 * (unsigned long)tag + 4, word, 4))
+		if (tags > cache->map.section_size[2] || 8 * (uint32_t)tag + 8 > cache->map.section_size[2] - tags ||
+			!file_read_at(cache->map.file, cache->map.section_offset[2] + tags + 8 * (uint32_t)tag + 4, word, 4))
 		{
 			return FALSE;
 		}
 		address = be32(word) - base;
 		if (address > cache->map.section_size[2] - 0x24 || !file_read_at(cache->map.file, cache->map.section_offset[2] + address + 0x20, range, 4))
 			return FALSE;
-		*first = (long)((unsigned long)range[0] << 8 | range[1]);
-		*count = (long)((unsigned long)range[2] << 8 | range[3]);
+		*first = (int32_t)((uint32_t)range[0] << 8 | range[1]);
+		*count = (int32_t)((uint32_t)range[2] << 8 | range[3]);
 		return TRUE;
 	}
 	if (!h3_cache_read(cache, unic.address + 0x20, 4, range))
 		return FALSE;
-	*first = (long)(range[0] | (unsigned long)range[1] << 8);
-	*count = (long)(range[2] | (unsigned long)range[3] << 8);
+	*first = (int32_t)(range[0] | (uint32_t)range[1] << 8);
+	*count = (int32_t)(range[2] | (uint32_t)range[3] << 8);
 	return TRUE;
 }
 
-H3_ALIGN char const *h3_cache_locale_text(struct h3_cache *cache, unsigned long string_id, long first, long count)
+H3_ALIGN char const *h3_cache_locale_text(struct h3_cache *cache, uint32_t string_id, int32_t first, int32_t count)
 {
-	long i, end;
+	int32_t i, end;
 
 	if (!cache->locale_tried)
 		locale_read(cache);
@@ -1288,10 +1288,10 @@ H3_ALIGN char const *h3_cache_locale_text(struct h3_cache *cache, unsigned long 
 	return NULL;
 }
 
-H3_ALIGN char const *h3_cache_string(struct h3_cache const *cache, unsigned long string_id)
+H3_ALIGN char const *h3_cache_string(struct h3_cache const *cache, uint32_t string_id)
 {
-	unsigned long raw = string_id & 0x7FFFFUL, set = (string_id >> 19) & 0xFF, first = 0, all = 0;
-	long index, i;
+	uint32_t raw = string_id & 0x7FFFFUL, set = (string_id >> 19) & 0xFF, first = 0, all = 0;
+	int32_t index, i;
 
 	if (cache->x360)
 	{
@@ -1302,25 +1302,25 @@ H3_ALIGN char const *h3_cache_string(struct h3_cache const *cache, unsigned long
 	}
 	for (i = 0; i < cache->string_set_count; i++)
 	{
-		if ((unsigned long)i < set)
+		if ((uint32_t)i < set)
 			first += cache->string_sets[i];
 		all += cache->string_sets[i];
 	}
-	if (set >= (unsigned long)cache->string_set_count)
+	if (set >= (uint32_t)cache->string_set_count)
 		return "";
 	if (set == 0)
-		index = (long)(raw < cache->string_sets[0] ? raw : raw - cache->string_sets[0] + all);
+		index = (int32_t)(raw < cache->string_sets[0] ? raw : raw - cache->string_sets[0] + all);
 	else
-		index = (long)(raw + first);
+		index = (int32_t)(raw + first);
 	if (index < 0 || index >= cache->string_count || cache->string_offsets[index] < 0)
 		return "";
 	return cache->strings + cache->string_offsets[index];
 }
 
-H3_ALIGN unsigned long h3_cache_string_id(struct h3_cache const *cache, char const *text)
+H3_ALIGN uint32_t h3_cache_string_id(struct h3_cache const *cache, char const *text)
 {
-	long index, set;
-	unsigned long first = 0, all = 0;
+	int32_t index, set;
+	uint32_t first = 0, all = 0;
 
 	if (!text || !text[0] || cache->x360 || cache->string_set_count < 1)
 		return 0;
@@ -1332,24 +1332,24 @@ H3_ALIGN unsigned long h3_cache_string_id(struct h3_cache const *cache, char con
 	for (set = 0; set < cache->string_set_count; set++)
 		all += cache->string_sets[set];
 	/* (h3_cache_string's, undone: set 0's first part, then each set's in turn, then set 0's rest) */
-	if ((unsigned long)index < cache->string_sets[0])
-		return (unsigned long)index;
-	if ((unsigned long)index >= all)
-		return (unsigned long)index - all + cache->string_sets[0];
+	if ((uint32_t)index < cache->string_sets[0])
+		return (uint32_t)index;
+	if ((uint32_t)index >= all)
+		return (uint32_t)index - all + cache->string_sets[0];
 	for (set = 0; set < cache->string_set_count; set++)
 	{
-		if ((unsigned long)index < first + cache->string_sets[set])
-			return set == 0 ? (unsigned long)index : ((unsigned long)set << 19) | ((unsigned long)index - first);
+		if ((uint32_t)index < first + cache->string_sets[set])
+			return set == 0 ? (uint32_t)index : ((uint32_t)set << 19) | ((uint32_t)index - first);
 		first += cache->string_sets[set];
 	}
 	return 0;
 }
 
-H3_ALIGN boolean h3_cache_resource_get(struct h3_cache *cache, long index, struct h3_resource *resource)
+H3_ALIGN boolean h3_cache_resource_get(struct h3_cache *cache, int32_t index, struct h3_resource *resource)
 {
 	unsigned char const *e;
-	unsigned long control_offset, fixups;
-	long fixup_count, i;
+	uint32_t control_offset, fixups;
+	int32_t fixup_count, i;
 	short location;
 
 	memset(resource, 0, sizeof(*resource));
@@ -1382,7 +1382,7 @@ H3_ALIGN boolean h3_cache_resource_get(struct h3_cache *cache, long index, struc
 	for (i = 0; i < fixup_count; i++)
 	{
 		unsigned char const *f = h3_cache_at(cache, fixups + 8 * i, 8);
-		unsigned long at = f ? le32(f) : 0xFFFFFFFFUL;
+		uint32_t at = f ? le32(f) : 0xFFFFFFFFUL;
 
 		if (at <= resource->control_size - 4 && resource->control_size >= 4)
 			memcpy(resource->control + at, f + 4, 4);
@@ -1404,13 +1404,13 @@ H3_ALIGN boolean h3_cache_resource_get(struct h3_cache *cache, long index, struc
 			short index = (short)(l[0xC + 2 * k] | (l[0xD + 2 * k] << 8));
 
 			if (index >= 0 && index < cache->size_count)
-				resource->part_size[k] = h3_cache_read32(cache, cache->sizes + 0x10 * (unsigned long)index);
+				resource->part_size[k] = h3_cache_read32(cache, cache->sizes + 0x10 * (uint32_t)index);
 		}
 		for (k = 0; l && k < 2; k++)
 		{
 			short page = (short)(l[2 * k] | (l[2 * k + 1] << 8));
-			unsigned long offset = le32(l + 4 + 4 * k);
-			unsigned long size = h3_cache_page_size(cache, page);
+			uint32_t offset = le32(l + 4 + 4 * k);
+			uint32_t size = h3_cache_page_size(cache, page);
 
 			if (page >= 0 && size && offset <= size)
 			{
@@ -1424,15 +1424,15 @@ H3_ALIGN boolean h3_cache_resource_get(struct h3_cache *cache, long index, struc
 	return TRUE;
 }
 
-H3_ALIGN boolean h3_resource_data_read(struct h3_cache *cache, struct h3_resource const *resource, unsigned long offset,
-	unsigned long size, void *out)
+H3_ALIGN boolean h3_resource_data_read(struct h3_cache *cache, struct h3_resource const *resource, uint32_t offset,
+	uint32_t size, void *out)
 {
 	unsigned char *o = out;
-	unsigned long first = resource->part_size[0] ? resource->part_size[0] : resource->size[0];
+	uint32_t first = resource->part_size[0] ? resource->part_size[0] : resource->size[0];
 
 	if (offset < first)
 	{
-		unsigned long n = first - offset < size ? first - offset : size;
+		uint32_t n = first - offset < size ? first - offset : size;
 
 		if (resource->page[0] == NONE || offset + n > resource->size[0] ||
 			!h3_cache_page_range_read(cache, resource->page[0], resource->offset[0] + offset, n, o))
@@ -1457,17 +1457,17 @@ H3_ALIGN void h3_resource_free(struct h3_resource *resource)
 	resource->control_size = 0;
 }
 
-H3_ALIGN unsigned long h3_resource_read32(struct h3_resource const *resource, unsigned long offset)
+H3_ALIGN uint32_t h3_resource_read32(struct h3_resource const *resource, uint32_t offset)
 {
 	if (!resource->control || offset + 4 > resource->control_size || offset + 4 < offset)
 		return 0;
 	return le32(resource->control + offset);
 }
 
-H3_ALIGN boolean h3_resource_pointer(struct h3_resource const *resource, unsigned long offset, unsigned long *kind,
-	unsigned long *target)
+H3_ALIGN boolean h3_resource_pointer(struct h3_resource const *resource, uint32_t offset, uint32_t *kind,
+	uint32_t *target)
 {
-	unsigned long v;
+	uint32_t v;
 
 	if (!resource->control || offset + 4 > resource->control_size)
 		return FALSE;
@@ -1479,10 +1479,10 @@ H3_ALIGN boolean h3_resource_pointer(struct h3_resource const *resource, unsigne
 	return *kind == 2 || *kind == 4 || *kind == 6;
 }
 
-H3_ALIGN unsigned long h3_cache_page_size(struct h3_cache *cache, long page)
+H3_ALIGN uint32_t h3_cache_page_size(struct h3_cache *cache, int32_t page)
 {
 	struct h3_file *file;
-	unsigned long offset, compressed, size;
+	uint32_t offset, compressed, size;
 
 	return page_get(cache, page, &file, &offset, &compressed, &size) ? size : 0;
 }
@@ -1491,7 +1491,7 @@ H3_ALIGN unsigned long h3_cache_page_size(struct h3_cache *cache, long page)
 #define H3_PROGRESS_BYTES (1024UL * 1024UL)
 
 /* a window's bytes counted for control: FALSE if the read is to stop */
-H3_ALIGN static boolean read_watch(struct h3_cache_read_control const *control, unsigned long bytes, unsigned long *since)
+H3_ALIGN static boolean read_watch(struct h3_cache_read_control const *control, uint32_t bytes, uint32_t *since)
 {
 	if (!control)
 		return TRUE;
@@ -1507,14 +1507,14 @@ H3_ALIGN static boolean read_watch(struct h3_cache_read_control const *control, 
 	return TRUE;
 }
 
-H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_request *requests, long count, char *why,
-	long why_size, struct h3_cache_read_control const *control)
+H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_request *requests, int32_t count, char *why,
+	int32_t why_size, struct h3_cache_read_control const *control)
 {
 	struct h3_page_request **sorted = malloc((count + 1) * sizeof(*sorted));
 	unsigned char *in = malloc(H3_WINDOW), *out = malloc(H3_WINDOW);
-	long i, first;
+	int32_t i, first;
 	boolean ok = TRUE, stopped = FALSE;
-	unsigned long since_progress = 0;
+	uint32_t since_progress = 0;
 
 	if (!sorted || !in || !out)
 	{
@@ -1532,10 +1532,10 @@ H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_requ
 	qsort(sorted, count, sizeof(*sorted), request_compare);
 	for (first = 0; first < count && ok; )
 	{
-		long page = sorted[first]->page, last;
+		int32_t page = sorted[first]->page, last;
 		struct h3_file *file;
-		unsigned long offset, compressed, size, end = 0;
-		long next;
+		uint32_t offset, compressed, size, end = 0;
+		int32_t next;
 
 		for (last = first; last < count && sorted[last]->page == page; last++)
 		{
@@ -1585,7 +1585,7 @@ H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_requ
 			again (the sandbox reads Guardian's 134 MB bitmap page for model
 			after model) is not inflated again from its start */
 			z_stream stream;
-			unsigned long read = 0, at = 0;
+			uint32_t read = 0, at = 0;
 			int status = Z_OK;
 			struct h3_access *a = size > H3_ACCESS_PAGE_LEAST && !getenv("HALO_H3_PAGE_POINTS_OFF") ? access_of(cache, page) : NULL;
 			struct h3_access_point const *from = NULL;
@@ -1608,7 +1608,7 @@ H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_requ
 			{
 				at = from->out;
 				read = from->in;
-				if (fseek(file->file, (long)(offset + from->in - (from->bits ? 1 : 0)), SEEK_SET) != 0)
+				if (fseek(file->file, (int32_t)(offset + from->in - (from->bits ? 1 : 0)), SEEK_SET) != 0)
 					ok = FALSE;
 				if (ok && from->bits)
 				{
@@ -1618,21 +1618,21 @@ H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_requ
 				}
 				if (ok && from->window_size)
 				{
-					unsigned long n = from->window_size, start = (at - n) % H3_ACCESS_WINDOW;
-					unsigned long part = H3_ACCESS_WINDOW - start < n ? H3_ACCESS_WINDOW - start : n;
+					uint32_t n = from->window_size, start = (at - n) % H3_ACCESS_WINDOW;
+					uint32_t part = H3_ACCESS_WINDOW - start < n ? H3_ACCESS_WINDOW - start : n;
 
 					ok = inflateSetDictionary(&stream, from->window, (uInt)n) == Z_OK;
 					memcpy(circle + start, from->window, part);
 					memcpy(circle, from->window + part, n - part);
 				}
 			}
-			else if (fseek(file->file, (long)offset, SEEK_SET) != 0)
+			else if (fseek(file->file, (int32_t)offset, SEEK_SET) != 0)
 				ok = FALSE;
 			while (ok && at < end && status != Z_STREAM_END)
 			{
 				if (stream.avail_in == 0)
 				{
-					unsigned long n = compressed - read < H3_WINDOW ? compressed - read : H3_WINDOW;
+					uint32_t n = compressed - read < H3_WINDOW ? compressed - read : H3_WINDOW;
 
 					if (!read_watch(control, n, &since_progress))
 					{
@@ -1659,7 +1659,7 @@ H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_requ
 				}
 				if (H3_WINDOW - stream.avail_out)
 				{
-					unsigned long made = H3_WINDOW - stream.avail_out;
+					uint32_t made = H3_WINDOW - stream.avail_out;
 
 					if (!requests_feed(sorted + 0, last, &next, at, out, made))
 					{
@@ -1670,12 +1670,12 @@ H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_requ
 					if (a)
 					{
 						/* (the circle: the output's last H3_ACCESS_WINDOW bytes) */
-						unsigned long k = made > H3_ACCESS_WINDOW ? made - H3_ACCESS_WINDOW : 0;
+						uint32_t k = made > H3_ACCESS_WINDOW ? made - H3_ACCESS_WINDOW : 0;
 
 						for (; k < made; )
 						{
-							unsigned long place = (at + k) % H3_ACCESS_WINDOW;
-							unsigned long n = H3_ACCESS_WINDOW - place < made - k ? H3_ACCESS_WINDOW - place : made - k;
+							uint32_t place = (at + k) % H3_ACCESS_WINDOW;
+							uint32_t n = H3_ACCESS_WINDOW - place < made - k ? H3_ACCESS_WINDOW - place : made - k;
 
 							memcpy(circle + place, out + k, n);
 							k += n;
@@ -1709,9 +1709,9 @@ H3_ALIGN boolean h3_cache_pages_read(struct h3_cache *cache, struct h3_page_requ
 
 /* the access points of a page, made when first asked for (NULL: out of
 memory, or too many pages) */
-H3_ALIGN static struct h3_access *access_of(struct h3_cache *cache, long page)
+H3_ALIGN static struct h3_access *access_of(struct h3_cache *cache, int32_t page)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < cache->access_count; i++)
 	{
@@ -1735,16 +1735,16 @@ H3_ALIGN static struct h3_access *access_of(struct h3_cache *cache, long page)
 
 /* an access point at out (the window the circular buffer's last bytes);
 nothing if there is no memory for it (the reads then begin further back) */
-H3_ALIGN static void access_add(struct h3_cache *cache, struct h3_access *a, unsigned long out, unsigned long in, int bits,
-	unsigned char const *circle, unsigned long circle_at)
+H3_ALIGN static void access_add(struct h3_cache *cache, struct h3_access *a, uint32_t out, uint32_t in, int bits,
+	unsigned char const *circle, uint32_t circle_at)
 {
 	struct h3_access_point *p;
-	unsigned long size = out < H3_ACCESS_WINDOW ? out : H3_ACCESS_WINDOW;
+	uint32_t size = out < H3_ACCESS_WINDOW ? out : H3_ACCESS_WINDOW;
 	unsigned char *window;
 
 	if (a->count >= a->capacity)
 	{
-		long capacity = a->capacity ? 2 * a->capacity : 16;
+		int32_t capacity = a->capacity ? 2 * a->capacity : 16;
 		struct h3_access_point *grown = realloc(a->points, (size_t)capacity * sizeof(*grown));
 
 		if (!grown)
@@ -1773,17 +1773,17 @@ H3_ALIGN static void access_add(struct h3_cache *cache, struct h3_access *a, uns
 	cache->access_bytes += size;
 }
 
-H3_ALIGN boolean h3_cache_page_range_read(struct h3_cache *cache, long page, unsigned long offset, unsigned long size, void *out)
+H3_ALIGN boolean h3_cache_page_range_read(struct h3_cache *cache, int32_t page, uint32_t offset, uint32_t size, void *out)
 {
 	struct h3_file *file;
-	unsigned long file_offset, compressed, total;
+	uint32_t file_offset, compressed, total;
 	struct h3_access *a;
 	struct h3_access_point const *from = NULL;
 	unsigned char *in, *circle;
-	unsigned long end = offset + size, at, used_in, read_to;
+	uint32_t end = offset + size, at, used_in, read_to;
 	z_stream stream;
 	int status = Z_OK;
-	long k;
+	int32_t k;
 	boolean ok = TRUE;
 
 	if (!cache || !out || end < offset || !page_get(cache, page, &file, &file_offset, &compressed, &total) || end > total)
@@ -1819,7 +1819,7 @@ H3_ALIGN boolean h3_cache_page_range_read(struct h3_cache *cache, long page, uns
 	}
 	at = from ? from->out : 0;
 	used_in = read_to = from ? from->in : 0;
-	if (fseek(file->file, (long)(file_offset + used_in - (from && from->bits ? 1 : 0)), SEEK_SET) != 0)
+	if (fseek(file->file, (int32_t)(file_offset + used_in - (from && from->bits ? 1 : 0)), SEEK_SET) != 0)
 		ok = FALSE;
 	if (ok && from && from->bits)
 	{
@@ -1833,20 +1833,20 @@ H3_ALIGN boolean h3_cache_page_range_read(struct h3_cache *cache, long page, uns
 	place the output's offset modulo its size) */
 	if (ok && from && from->window_size)
 	{
-		unsigned long n = from->window_size, start = (at - n) % H3_ACCESS_WINDOW, first = H3_ACCESS_WINDOW - start < n ? H3_ACCESS_WINDOW - start : n;
+		uint32_t n = from->window_size, start = (at - n) % H3_ACCESS_WINDOW, first = H3_ACCESS_WINDOW - start < n ? H3_ACCESS_WINDOW - start : n;
 
 		memcpy(circle + start, from->window, first);
 		memcpy(circle, from->window + first, n - first);
 	}
 	while (ok && at < end && status != Z_STREAM_END)
 	{
-		unsigned long place = at % H3_ACCESS_WINDOW, made;
+		uint32_t place = at % H3_ACCESS_WINDOW, made;
 
 		if (stream.avail_in == 0)
 		{
 			/* (used_in counts what inflate took; the file is read ahead of
 			it, to read_to) */
-			unsigned long left = compressed > read_to ? compressed - read_to : 0, n;
+			uint32_t left = compressed > read_to ? compressed - read_to : 0, n;
 
 			n = left < H3_WINDOW ? left : H3_WINDOW;
 			if (!n || fread(in, 1, n, file->file) != n)
@@ -1875,7 +1875,7 @@ H3_ALIGN boolean h3_cache_page_range_read(struct h3_cache *cache, long page, uns
 		/* (the wanted bytes among those made) */
 		if (made && at + made > offset && at < end)
 		{
-			unsigned long first = at > offset ? at : offset, last = at + made < end ? at + made : end;
+			uint32_t first = at > offset ? at : offset, last = at + made < end ? at + made : end;
 
 			memcpy((unsigned char *)out + (first - offset), circle + place + (first - at), last - first);
 		}
@@ -1899,7 +1899,7 @@ H3_ALIGN boolean h3_cache_page_range_read(struct h3_cache *cache, long page, uns
 	return ok && at >= end;
 }
 
-H3_ALIGN unsigned long h3_cache_access_bytes(struct h3_cache const *cache)
+H3_ALIGN uint32_t h3_cache_access_bytes(struct h3_cache const *cache)
 {
 	return cache ? cache->access_bytes : 0;
 }
@@ -1909,16 +1909,16 @@ H3_ALIGN unsigned long long h3_cache_access_inflated(struct h3_cache const *cach
 	return cache ? cache->access_inflated : 0;
 }
 
-H3_ALIGN void h3_cache_access_keep(struct h3_cache *cache, long const *pages, long page_count)
+H3_ALIGN void h3_cache_access_keep(struct h3_cache *cache, int32_t const *pages, int32_t page_count)
 {
-	long i, kept = 0;
+	int32_t i, kept = 0;
 
 	if (!cache)
 		return;
 	for (i = 0; i < cache->access_count; i++)
 	{
 		struct h3_access *a = &cache->access[i];
-		long k;
+		int32_t k;
 		boolean wanted = FALSE;
 
 		for (k = 0; k < page_count && !wanted; k++)
@@ -1938,7 +1938,7 @@ H3_ALIGN void h3_cache_access_keep(struct h3_cache *cache, long const *pages, lo
 	cache->access_count = kept;
 }
 
-H3_ALIGN char const *h3_cache_locale_text_at(struct h3_cache *cache, long index, unsigned long *string_id)
+H3_ALIGN char const *h3_cache_locale_text_at(struct h3_cache *cache, int32_t index, uint32_t *string_id)
 {
 	if (!cache->locale_tried)
 		locale_read(cache);

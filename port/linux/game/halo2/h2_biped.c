@@ -166,32 +166,32 @@ spikes, for tests), =1 collapses with palettes too */
 struct made_part
 {
 	short shader;           /* the model's shader block index */
-	long vertex_count;
+	int32_t vertex_count;
 	unsigned char *vertices;    /* VERTEX_SIZE each, this engine's compressed */
-	long strip_count;
+	int32_t strip_count;
 	unsigned short *strip;
 	float centroid[3];
 	short centroid_node;
 	/* (the host's spill file: vertices_spill) its vertices there, its
 	strip right after them */
 	boolean spilled;
-	unsigned long spill;
+	uint32_t spill;
 };
 
 struct made_geometry
 {
 	short section;          /* Halo 2's */
-	long part_count;
+	int32_t part_count;
 	struct made_part parts[MAXIMUM_PARTS];
-	long triangles;
-	long vertices;
+	int32_t triangles;
+	int32_t vertices;
 };
 
 struct made_shader
 {
-	long h2_shader;
-	long base_bitmap;           /* the level's bitmap, NONE */
-	long multipurpose_bitmap;   /* made, NONE */
+	int32_t h2_shader;
+	int32_t base_bitmap;           /* the level's bitmap, NONE */
+	int32_t multipurpose_bitmap;   /* made, NONE */
 	boolean change_colour;
 	/* (its self-illumination - the Elite armour's lights: the glow map in
 	the multipurpose map's green, its colour's two ends, its period (0: the
@@ -207,7 +207,7 @@ struct made_shader
 	Sentinel's shield, Cortana, the holograms, eyes' glow -: an added
 	transparent chicago shader of its first map, two-sided) */
 	boolean transparent;
-	long h2_diffuse;            /* (its diffuse map, Halo 2's tag: NONE) */
+	int32_t h2_diffuse;            /* (its diffuse map, Halo 2's tag: NONE) */
 	boolean alpha_blended;      /* (Halo 2's alpha ones - eyes, lashes, wings: their map alpha blended as it is) */
 	/* (Halo 2's plasma_shield - a Sentinel's shield -: a copy of the
 	kit's plasma, the cyborg's shield hit, its colour Halo 2's tint) */
@@ -217,7 +217,7 @@ struct made_shader
 	the plasma shader's padding for the desktop's program) */
 	boolean shield_pass_read;
 	struct h2_plasma_shield_pass shield_pass;
-	long noise_bitmap[2];       /* (the pass's) Halo 2's own noise volumes made, NONE: the kit's */
+	int32_t noise_bitmap[2];       /* (the pass's) Halo 2's own noise volumes made, NONE: the kit's */
 	short level_shader;         /* (plasma_mask_offset - a Jackal's shield -: the level's own shader of it, h2_level.c draws the pass; NONE) */
 	/* (Halo 2's overshield - the model's damage info's overshield shader:
 	a plasma over the whole biped while its shields are overcharged, its
@@ -228,13 +228,13 @@ struct made_shader
 	/* (Halo 2's material, h2_materials.c: its detail map and environment
 	cube, the level's bitmaps, NONE) */
 	struct h2_material material;
-	long detail_bitmap, cube_bitmap, bump_bitmap;
+	int32_t detail_bitmap, cube_bitmap, bump_bitmap;
 };
 
 struct made_marker
 {
 	char name[32];
-	long instance_count;
+	int32_t instance_count;
 	struct { unsigned char region, permutation, node; float translation[3], rotation[4]; } instances[8];
 };
 
@@ -246,7 +246,7 @@ struct made_region
 	none: no destroyed state) */
 	boolean destroyable;
 	char destroyed[32];
-	long permutation_count;
+	int32_t permutation_count;
 	struct { char name[32]; short geometry[H2_BIPED_DETAIL_LEVELS]; } permutations[H2_BIPED_MAXIMUM_PERMUTATIONS];
 };
 
@@ -257,15 +257,15 @@ struct made_biped
 	Elite's camera\\biped_follow_camera, the follow and death camera -: a
 	'trak' tag of its own, the last of its tags (camera_local, NONE none:
 	the stand-in's, camera\\biped_small_tight), its control points) */
-	long camera_local;
-	long camera_point_count;
+	int32_t camera_local;
+	int32_t camera_point_count;
 	float camera_points[16][7];
 	/* (h2_bipeds_write: its own collision model made, not the stock one's) */
 	boolean collision_made;
 	/* (a biped of another's model: that one - its model, graph and
 	collision model these - else NONE) */
 	short shares;
-	unsigned long h2_group;     /* its Halo 2 tag's: 'bipd', 'crea' */
+	uint32_t h2_group;     /* its Halo 2 tag's: 'bipd', 'crea' */
 	char name[H2_BIPED_NAME_SIZE];
 	char h2_biped[128];
 	short overshield_shader;    /* (its overshield's shader, NONE) */
@@ -278,10 +278,10 @@ struct made_biped
 	short gun_grip;
 	/* (a graph's own: the grip marker written in it) */
 	char graph_grip[32];
-	long h2_biped_tag;
-	long h2_model_tag;
-	long h2_coll_tag;
-	long h2_jmad_tag;
+	int32_t h2_biped_tag;
+	int32_t h2_model_tag;
+	int32_t h2_coll_tag;
+	int32_t h2_jmad_tag;
 
 	/* the model */
 	short node_count;
@@ -292,17 +292,17 @@ struct made_biped
 	short h2_node_count;
 	short node_remap[MAXIMUM_NODES];
 	char h2_node_names[MAXIMUM_NODES][32];
-	long h2_hlmt_tag;
+	int32_t h2_hlmt_tag;
 	struct h2_animation_pose node_default[MAXIMUM_NODES];    /* this engine's convention */
 	float node_distance[MAXIMUM_NODES];
 	float node_inverse[MAXIMUM_NODES][13];      /* scale, forward, left, up, position */
-	long marker_count;
+	int32_t marker_count;
 	struct made_marker markers[MAXIMUM_MARKERS];
-	long region_count;
+	int32_t region_count;
 	struct made_region regions[H2_BIPED_MAXIMUM_REGIONS];
-	long geometry_count;
+	int32_t geometry_count;
 	struct made_geometry *geometries;
-	long shader_count;
+	int32_t shader_count;
 	struct made_shader shaders[MAXIMUM_MATERIALS];
 	short material_shader[MAXIMUM_MATERIALS];   /* Halo 2's materials: this model's shaders */
 	float radius;
@@ -318,8 +318,8 @@ struct made_biped
 
 	/* where its tags are, from the first (written); and from the bipeds'
 	first, as gathered */
-	long first_tag;
-	long local_first_tag;
+	int32_t first_tag;
+	int32_t local_first_tag;
 	struct h2_biped_report report;
 };
 
@@ -331,7 +331,7 @@ struct h2_bipeds
 	biped_absent: 130 KB each, 2.2 MB all of them, no longer held for
 	nothing at a mission's memory peak, piece H) */
 	struct made_biped *bipeds[NUMBER_OF_H2_BIPEDS];
-	long tag_count;
+	int32_t tag_count;
 };
 
 /* (a biped not made: none of its fields read but made, FALSE) */
@@ -353,7 +353,7 @@ static struct
 {
 	char const *name;
 	char const *biped;
-	unsigned long group;        /* its Halo 2 tag's: a biped's, a creature's */
+	uint32_t group;        /* its Halo 2 tag's: a biped's, a creature's */
 	short shares;               /* (a biped of another's model: that one, made first) NONE */
 } const biped_sources[NUMBER_OF_H2_BIPEDS] =
 {
@@ -402,14 +402,14 @@ static struct
 
 /* ---------- private code: bytes */
 
-H2_ALIGN static unsigned long read32(void const *p)
+H2_ALIGN static uint32_t read32(void const *p)
 {
 	unsigned char const *b = p;
 
 	/* (a place the map does not have, h2_cache_at's NULL, reads 0) */
 	if (!b)
 		return 0;
-	return (unsigned long)b[0] | ((unsigned long)b[1] << 8) | ((unsigned long)b[2] << 16) | ((unsigned long)b[3] << 24);
+	return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
 
 H2_ALIGN static short read16(void const *p)
@@ -431,7 +431,7 @@ H2_ALIGN static float readf(void const *p)
 	return f;
 }
 
-H2_ALIGN static void write32(void *p, unsigned long v)
+H2_ALIGN static void write32(void *p, uint32_t v)
 {
 	unsigned char *b = p;
 
@@ -441,7 +441,7 @@ H2_ALIGN static void write32(void *p, unsigned long v)
 	b[3] = (unsigned char)(v >> 24);
 }
 
-H2_ALIGN static void write16(void *p, long v)
+H2_ALIGN static void write16(void *p, int32_t v)
 {
 	unsigned char *b = p;
 
@@ -455,26 +455,26 @@ H2_ALIGN static void writef(void *p, float f)
 }
 
 /* rasterizer_geometry.c's compress_real_vector3d_to_int32_clamp */
-H2_ALIGN static unsigned long compress_vector(float const *vector)
+H2_ALIGN static uint32_t compress_vector(float const *vector)
 {
 	float i = vector[0] < -1.f ? -1.f : vector[0] > 1.f ? 1.f : vector[0];
 	float j = vector[1] < -1.f ? -1.f : vector[1] > 1.f ? 1.f : vector[1];
 	float k = vector[2] < -1.f ? -1.f : vector[2] > 1.f ? 1.f : vector[2];
-	long ci = (long)floor((double)i * 1023.5f) & 0x7FF;
-	long cj = (long)floor((double)j * 1023.5f) & 0x7FF;
-	long ck = (long)floor((double)k * 511.5f) & 0x3FF;
+	int32_t ci = (int32_t)floor((double)i * 1023.5f) & 0x7FF;
+	int32_t cj = (int32_t)floor((double)j * 1023.5f) & 0x7FF;
+	int32_t ck = (int32_t)floor((double)k * 511.5f) & 0x3FF;
 
-	return (unsigned long)((((ck << 11) | cj) << 11) | ci);
+	return (uint32_t)((((ck << 11) | cj) << 11) | ci);
 }
 
 H2_ALIGN static short compress_real(float value)
 {
 	float clamped = value < -1.f ? -1.f : value > 1.f ? 1.f : value;
 
-	return (short)(long)floor((double)clamped * 32767.5f);
+	return (short)(int32_t)floor((double)clamped * 32767.5f);
 }
 
-H2_ALIGN static void name_of(struct h2_cache *cache, unsigned long id, char *out, long size)
+H2_ALIGN static void name_of(struct h2_cache *cache, uint32_t id, char *out, int32_t size)
 {
 	if (!h2_cache_string(cache, id, out, size))
 		snprintf(out, (size_t)size, "%s", "");
@@ -489,13 +489,13 @@ H2_ALIGN static char const *short_name(char const *path)
 
 /* ---------- private code: pixels */
 
-H2_ALIGN static unsigned long morton(unsigned long x, unsigned long y)
+H2_ALIGN static uint32_t morton(uint32_t x, uint32_t y)
 {
 	/* (each coordinate's low 16 bits spread to the even bits - x - and the
 	odd bits - y -: the bit loop's result in five steps; it was the
 	builder's costliest function, once a texel of every lightmap atlas and
 	swizzled bitmap) */
-	unsigned long sx = x & 0xFFFFUL, sy = y & 0xFFFFUL;
+	uint32_t sx = x & 0xFFFFUL, sy = y & 0xFFFFUL;
 
 	sx = (sx | (sx << 8)) & 0x00FF00FFUL;
 	sx = (sx | (sx << 4)) & 0x0F0F0F0FUL;
@@ -510,11 +510,11 @@ H2_ALIGN static unsigned long morton(unsigned long x, unsigned long y)
 
 /* a DXT1/3/5 image (Halo 2's formats 14, 15, 16) decoded: w x h, R G B A
 bytes */
-H2_ALIGN static boolean dxt_decode(unsigned short format, unsigned char const *in, unsigned long in_size,
-	unsigned long w, unsigned long h, unsigned char *out)
+H2_ALIGN static boolean dxt_decode(unsigned short format, unsigned char const *in, uint32_t in_size,
+	uint32_t w, uint32_t h, unsigned char *out)
 {
-	unsigned long bx, by, block_size = format == 14 ? 8 : 16;
-	unsigned long blocks_wide = (w + 3) / 4;
+	uint32_t bx, by, block_size = format == 14 ? 8 : 16;
+	uint32_t blocks_wide = (w + 3) / 4;
 
 	if (in_size < blocks_wide * ((h + 3) / 4) * block_size)
 		return FALSE;
@@ -525,7 +525,7 @@ H2_ALIGN static boolean dxt_decode(unsigned short format, unsigned char const *i
 			unsigned char const *block = in + block_size * (by * blocks_wide + bx);
 			unsigned char const *colour = format == 14 ? block : block + 8;
 			unsigned int c0 = colour[0] | (colour[1] << 8), c1 = colour[2] | (colour[3] << 8);
-			unsigned long bits = read32(colour + 4);
+			uint32_t bits = read32(colour + 4);
 			unsigned char palette[4][3], alpha[16];
 			int k, i;
 
@@ -581,7 +581,7 @@ H2_ALIGN static boolean dxt_decode(unsigned short format, unsigned char const *i
 			}
 			for (i = 0; i < 16; i++)
 			{
-				unsigned long x = 4 * bx + (i & 3), y = 4 * by + (i >> 2);
+				uint32_t x = 4 * bx + (i & 3), y = 4 * by + (i >> 2);
 				int index = (int)((bits >> (2 * i)) & 3);
 
 				if (x >= w || y >= h)
@@ -597,11 +597,11 @@ H2_ALIGN static boolean dxt_decode(unsigned short format, unsigned char const *i
 
 /* a bitmap tag's first image (its top level) as R G B A bytes, its size;
 NULL if it cannot be read or is not DXT or 32-bit */
-H2_ALIGN static unsigned char *bitmap_rgba(struct h2_cache *cache, long tag, unsigned long *w, unsigned long *h)
+H2_ALIGN static unsigned char *bitmap_rgba(struct h2_cache *cache, int32_t tag, uint32_t *w, uint32_t *h)
 {
 	struct h2_cache_tag t;
-	long count;
-	unsigned long images, got = 0;
+	int32_t count;
+	uint32_t images, got = 0;
 	unsigned char const *image;
 	unsigned char *pixels, *out;
 	unsigned short format;
@@ -633,7 +633,7 @@ H2_ALIGN static unsigned char *bitmap_rgba(struct h2_cache *cache, long tag, uns
 	}
 	else if (out && (format == 10 || format == 11) && got >= *w * *h * 4)
 	{
-		unsigned long i;
+		uint32_t i;
 
 		/* (B G R A) */
 		for (i = 0; i < *w * *h; i++)
@@ -660,12 +660,12 @@ secondary's) and the base map's alpha (its specular): MULTIPURPOSE_SIZE a
 side, A4R4G4B4, swizzled - given to the level as a bitmap (its index) */
 /* its pixels at side a side (the change colour map's texels under each
 averaged) */
-H2_ALIGN static unsigned char *multipurpose_pixels(unsigned char const *cc, unsigned long cw, unsigned long ch,
-	unsigned char const *base, unsigned long bw, unsigned long bh, unsigned char const *illum, unsigned long iw,
-	unsigned long ih, boolean glow_full, unsigned long side)
+H2_ALIGN static unsigned char *multipurpose_pixels(unsigned char const *cc, uint32_t cw, uint32_t ch,
+	unsigned char const *base, uint32_t bw, uint32_t bh, unsigned char const *illum, uint32_t iw,
+	uint32_t ih, boolean glow_full, uint32_t side)
 {
 	unsigned char *out = malloc(side * side * 2);
-	unsigned long x, y;
+	uint32_t x, y;
 
 	if (!out)
 		return NULL;
@@ -674,9 +674,9 @@ H2_ALIGN static unsigned char *multipurpose_pixels(unsigned char const *cc, unsi
 		for (x = 0; x < side; x++)
 		{
 			/* (the texels of the source under this one, averaged) */
-			unsigned long sum[4] = { 0, 0, 0, 0 }, n = 0, sx, sy;
-			unsigned long x0 = x * cw / side, x1 = (x + 1) * cw / side, y0 = y * ch / side, y1 = (y + 1) * ch / side;
-			unsigned long specular = 0, a, r, g, b;
+			uint32_t sum[4] = { 0, 0, 0, 0 }, n = 0, sx, sy;
+			uint32_t x0 = x * cw / side, x1 = (x + 1) * cw / side, y0 = y * ch / side, y1 = (y + 1) * ch / side;
+			uint32_t specular = 0, a, r, g, b;
 
 			if (x1 <= x0)
 				x1 = x0 + 1;
@@ -702,7 +702,7 @@ H2_ALIGN static unsigned char *multipurpose_pixels(unsigned char const *cc, unsi
 			if (illum)
 			{
 				unsigned char const *q = illum + 4 * ((y * ih / side) * iw + x * iw / side);
-				unsigned long l = q[0] > q[1] ? q[0] : q[1];
+				uint32_t l = q[0] > q[1] ? q[0] : q[1];
 
 				l = l > q[2] ? l : q[2];
 				g = l >> 4;
@@ -716,7 +716,7 @@ H2_ALIGN static unsigned char *multipurpose_pixels(unsigned char const *cc, unsi
 			lights: its map the base, all of it lit) */
 			if (glow_full)
 				g = 15;
-			write16(out + 2 * morton(x, y), (long)((a << 12) | (r << 8) | (g << 4) | b));
+			write16(out + 2 * morton(x, y), (int32_t)((a << 12) | (r << 8) | (g << 4) | b));
 		}
 	}
 	return out;
@@ -728,12 +728,12 @@ its function's bytes at 0xC - Halo 2's self_illum_color animated: a colour
 function, flag 0x20 in its second byte, its two colours at 4 and 16, B G R;
 a periodic one (type 3) cycling them in its period, else the input's - the
 shields', full - upper end); white if it has none */
-H2_ALIGN static boolean illum_colours(struct h2_cache *cache, unsigned long shader, long map, struct made_shader *s)
+H2_ALIGN static boolean illum_colours(struct h2_cache *cache, uint32_t shader, int32_t map, struct made_shader *s)
 {
-	unsigned long iw = 0, ih = 0;
+	uint32_t iw = 0, ih = 0;
 	unsigned char *pixels = bitmap_rgba(cache, map, &iw, &ih);
-	long count, overlay_count, function_size;
-	unsigned long definitions, overlays, function;
+	int32_t count, overlay_count, function_size;
+	uint32_t definitions, overlays, function;
 	unsigned char const *f;
 	int c;
 
@@ -757,7 +757,7 @@ H2_ALIGN static boolean illum_colours(struct h2_cache *cache, unsigned long shad
 		s->illum_shield = f[0] != 3 && f0 && read32(f0) != 0 && !getenv("HALO_H2_BIPED_GLOW_STEADY");
 		if (f[0] == 3 && f0)
 		{
-			union { unsigned long u; float f; } period;
+			union { uint32_t u; float f; } period;
 
 			period.u = read32(f0 + 8);
 			s->illum_period = period.f > 0.0f && period.f < 60.0f ? period.f : 1.0f;
@@ -773,7 +773,7 @@ H2_ALIGN static boolean illum_colours(struct h2_cache *cache, unsigned long shad
 	brightest channel 1) */
 	if (pixels)
 	{
-		unsigned long k, sum[3] = { 0, 0, 0 }, lit = 0, top;
+		uint32_t k, sum[3] = { 0, 0, 0 }, lit = 0, top;
 
 		for (k = 0; k < iw * ih; k++)
 		{
@@ -799,14 +799,14 @@ H2_ALIGN static boolean illum_colours(struct h2_cache *cache, unsigned long shad
 /* (a direct level made without its checks) whether bitmap_rgba would give
 the tag's first image - its description and its entry's inflated bytes, not
 inflated - and its width and height */
-H2_ALIGN static long multipurpose_make_made(struct h2_biped_host const *host, char const *name, long change_colour_tag,
-	long base_tag, long illum_tag, boolean glow_full, boolean predicted_made);
+H2_ALIGN static int32_t multipurpose_make_made(struct h2_biped_host const *host, char const *name, int32_t change_colour_tag,
+	int32_t base_tag, int32_t illum_tag, boolean glow_full, boolean predicted_made);
 
-H2_ALIGN static boolean bitmap_rgba_ok(struct h2_cache *cache, long tag, unsigned long *w, unsigned long *h)
+H2_ALIGN static boolean bitmap_rgba_ok(struct h2_cache *cache, int32_t tag, uint32_t *w, uint32_t *h)
 {
 	struct h2_cache_tag t;
-	long count;
-	unsigned long images, got = 0;
+	int32_t count;
+	uint32_t images, got = 0;
 	unsigned char const *image;
 	unsigned short format;
 
@@ -849,15 +849,15 @@ H2_ALIGN static boolean bitmap_rgba_ok(struct h2_cache *cache, long tag, unsigne
 	return (format == 10 || format == 11) && got >= *w * *h * 4;
 }
 
-H2_ALIGN static long multipurpose_make(struct h2_biped_host const *host, char const *name, long change_colour_tag,
-	long base_tag, long illum_tag, boolean glow_full)
+H2_ALIGN static int32_t multipurpose_make(struct h2_biped_host const *host, char const *name, int32_t change_colour_tag,
+	int32_t base_tag, int32_t illum_tag, boolean glow_full)
 {
-	unsigned long side = MULTIPURPOSE_SIZE;
+	uint32_t side = MULTIPURPOSE_SIZE;
 	char path[256];
 	/* (described where the level leaves it out - a direct level made
 	without its checks, no sidecar: its size the side's, made or not by its
 	sources' descriptions alone) */
-	unsigned long dw, dh;
+	uint32_t dw, dh;
 	boolean cc_ok = change_colour_tag != NONE && bitmap_rgba_ok(host->cache, change_colour_tag, &dw, &dh);
 	boolean base_ok = base_tag != NONE && bitmap_rgba_ok(host->cache, base_tag, &dw, &dh);
 	boolean predicted_made = !((change_colour_tag != NONE && !cc_ok) || (!cc_ok && !base_ok));
@@ -865,17 +865,17 @@ H2_ALIGN static long multipurpose_make(struct h2_biped_host const *host, char co
 	snprintf(path, sizeof(path), "h2\\characters\\bitmaps\\%s multipurpose", name);
 	if (host->bitmap_described && !host->sidecar_made)
 	{
-		long described;
+		int32_t described;
 
 		if (!predicted_made)
 			return NONE;
 		if (host->recipe)
 		{
-			unsigned long args[4];
+			uint32_t args[4];
 
-			args[0] = (unsigned long)change_colour_tag;
-			args[1] = (unsigned long)base_tag;
-			args[2] = (unsigned long)illum_tag;
+			args[0] = (uint32_t)change_colour_tag;
+			args[1] = (uint32_t)base_tag;
+			args[2] = (uint32_t)illum_tag;
 			args[3] = glow_full ? 1 : 0;
 			host->recipe(host->context, args, 4);
 		}
@@ -886,17 +886,17 @@ H2_ALIGN static long multipurpose_make(struct h2_biped_host const *host, char co
 	return multipurpose_make_made(host, name, change_colour_tag, base_tag, illum_tag, glow_full, predicted_made);
 }
 
-H2_ALIGN static long multipurpose_make_made(struct h2_biped_host const *host, char const *name, long change_colour_tag,
-	long base_tag, long illum_tag, boolean glow_full, boolean predicted_made)
+H2_ALIGN static int32_t multipurpose_make_made(struct h2_biped_host const *host, char const *name, int32_t change_colour_tag,
+	int32_t base_tag, int32_t illum_tag, boolean glow_full, boolean predicted_made)
 {
-	unsigned long cw = 0, ch = 0, bw = 0, bh = 0, iw = 0, ih = 0;
+	uint32_t cw = 0, ch = 0, bw = 0, bh = 0, iw = 0, ih = 0;
 	unsigned char *illum = illum_tag != NONE ? bitmap_rgba(host->cache, illum_tag, &iw, &ih) : NULL;
 	unsigned char *cc = change_colour_tag != NONE ? bitmap_rgba(host->cache, change_colour_tag, &cw, &ch) : NULL;
 	unsigned char *base = base_tag != NONE ? bitmap_rgba(host->cache, base_tag, &bw, &bh) : NULL;
-	unsigned long side = MULTIPURPOSE_SIZE, full = 1;
+	uint32_t side = MULTIPURPOSE_SIZE, full = 1;
 	unsigned char *out;
 	char path[256];
-	long made;
+	int32_t made;
 	boolean made_so = !((change_colour_tag != NONE && !cc) || (!cc && !base));
 
 	/* (its description - whether it is made - checked against the make) */
@@ -929,11 +929,11 @@ H2_ALIGN static long multipurpose_make_made(struct h2_biped_host const *host, ch
 	/* (the level makes it again alone at load from these: piece J) */
 	if (host->recipe)
 	{
-		unsigned long args[4];
+		uint32_t args[4];
 
-		args[0] = (unsigned long)change_colour_tag;
-		args[1] = (unsigned long)base_tag;
-		args[2] = (unsigned long)illum_tag;
+		args[0] = (uint32_t)change_colour_tag;
+		args[1] = (uint32_t)base_tag;
+		args[2] = (uint32_t)illum_tag;
 		args[3] = glow_full ? 1 : 0;
 		host->recipe(host->context, args, 4);
 	}
@@ -958,13 +958,13 @@ H2_ALIGN static long multipurpose_make_made(struct h2_biped_host const *host, ch
 /* a transparent shader's map (h2_biped's added chicago shaders): its
 bitmap's brightness times the tint, TINTED_SIZE a side, A4R4G4B4 swizzled,
 given to the level; NONE */
-H2_ALIGN static long tinted_make(struct h2_biped_host const *host, char const *owner, char const *name, long bitmap_tag, float const tint[3])
+H2_ALIGN static int32_t tinted_make(struct h2_biped_host const *host, char const *owner, char const *name, int32_t bitmap_tag, float const tint[3])
 {
-	unsigned long w = 0, h = 0, x, y, side = 64;
+	uint32_t w = 0, h = 0, x, y, side = 64;
 	unsigned char *rgba = bitmap_rgba(host->cache, bitmap_tag, &w, &h);
 	unsigned char *out;
 	char path[256];
-	long made;
+	int32_t made;
 
 	if (!rgba)
 		return NONE;
@@ -981,7 +981,7 @@ H2_ALIGN static long tinted_make(struct h2_biped_host const *host, char const *o
 			unsigned char const *t = rgba + 4 * ((y * h / side) * w + x * w / side);
 			/* (its brightness: the colour's, else - a mask's alpha alone - its alpha's) */
 			float level = (t[0] + t[1] + t[2]) / (3.0f * 255.0f);
-			unsigned long c[3];
+			uint32_t c[3];
 			int k;
 
 			if (level < 0.02f)
@@ -990,9 +990,9 @@ H2_ALIGN static long tinted_make(struct h2_biped_host const *host, char const *o
 			{
 				float v = level * tint[k];
 
-				c[k] = (unsigned long)(v <= 0.0f ? 0 : v >= 1.0f ? 15 : v * 15.0f + 0.5f);
+				c[k] = (uint32_t)(v <= 0.0f ? 0 : v >= 1.0f ? 15 : v * 15.0f + 0.5f);
 			}
-			write16(out + 2 * morton(x, y), (long)((15UL << 12) | (c[0] << 8) | (c[1] << 4) | c[2]));
+			write16(out + 2 * morton(x, y), (int32_t)((15UL << 12) | (c[0] << 8) | (c[1] << 4) | c[2]));
 		}
 	}
 	free(rgba);
@@ -1006,10 +1006,10 @@ colour - the pass's T0, the hologram's own look behind it; here the map's
 colour, unlit - inverted by part, times the value and the colour, alpha
 blended at the pass's alpha (h2_hologram_pass_read: its scanline and noise
 maps' mean) - 64 square, A4R4G4B4 */
-H2_ALIGN static long hologram_pass_make(struct h2_biped_host const *host, char const *owner, char const *name, long bitmap_tag,
+H2_ALIGN static int32_t hologram_pass_make(struct h2_biped_host const *host, char const *owner, char const *name, int32_t bitmap_tag,
 	struct h2_hologram_pass const *pass)
 {
-	unsigned long w = 0, h = 0, x, y, side = 64, alpha;
+	uint32_t w = 0, h = 0, x, y, side = 64, alpha;
 	unsigned char *rgba = bitmap_rgba(host->cache, bitmap_tag, &w, &h);
 	unsigned char *out;
 	char path[256];
@@ -1024,7 +1024,7 @@ H2_ALIGN static long hologram_pass_make(struct h2_biped_host const *host, char c
 		free(rgba);
 		return NONE;
 	}
-	alpha = (unsigned long)(pass->alpha * 15.0f + 0.5f);
+	alpha = (uint32_t)(pass->alpha * 15.0f + 0.5f);
 	alpha = alpha > 15 ? 15 : alpha;
 	for (y = 0; y < side; y++)
 	{
@@ -1032,15 +1032,15 @@ H2_ALIGN static long hologram_pass_make(struct h2_biped_host const *host, char c
 		{
 			unsigned char const *t = rgba + 4 * ((y * h / side) * w + x * w / side);
 			float in[3], c[3];
-			unsigned long q[3];
+			uint32_t q[3];
 			int k;
 
 			for (k = 0; k < 3; k++)
 				in[k] = t[k] / 255.0f;
 			h2_hologram_pass_texel(pass, in, c);
 			for (k = 0; k < 3; k++)
-				q[k] = (unsigned long)(c[k] * 15.0f + 0.5f);
-			write16(out + 2 * morton(x, y), (long)((alpha << 12) | (q[0] << 8) | (q[1] << 4) | q[2]));
+				q[k] = (uint32_t)(c[k] * 15.0f + 0.5f);
+			write16(out + 2 * morton(x, y), (int32_t)((alpha << 12) | (q[0] << 8) | (q[1] << 4) | q[2]));
 		}
 	}
 	free(rgba);
@@ -1049,11 +1049,11 @@ H2_ALIGN static long hologram_pass_make(struct h2_biped_host const *host, char c
 }
 
 /* (this level's: h2_bipeds_gather begins it again) */
-static long emblem_stand_in_bitmap = NONE;
+static int32_t emblem_stand_in_bitmap = NONE;
 
 /* the emblem shaders' stand-in map (h2_emblem.h): nothing to see, one tag of
 the level however many shaders name it */
-H2_ALIGN static long emblem_stand_in(struct h2_biped_host const *host)
+H2_ALIGN static int32_t emblem_stand_in(struct h2_biped_host const *host)
 {
 	unsigned char *pixels;
 
@@ -1069,10 +1069,10 @@ H2_ALIGN static long emblem_stand_in(struct h2_biped_host const *host)
 alpha blend colour, plus the traces' sharp colour by the map's brightness
 (her glowing lines), its alpha the map's times the opacity - 128 square,
 A4R4G4B4 */
-H2_ALIGN static long cortana_make(struct h2_biped_host const *host, char const *owner, char const *name, long bitmap_tag,
-	unsigned long colour, unsigned long opacity, unsigned long sharp)
+H2_ALIGN static int32_t cortana_make(struct h2_biped_host const *host, char const *owner, char const *name, int32_t bitmap_tag,
+	uint32_t colour, uint32_t opacity, uint32_t sharp)
 {
-	unsigned long w = 0, h = 0, x, y, side = 128;
+	uint32_t w = 0, h = 0, x, y, side = 128;
 	unsigned char *rgba = bitmap_rgba(host->cache, bitmap_tag, &w, &h);
 	unsigned char *out;
 	char path[256];
@@ -1095,7 +1095,7 @@ H2_ALIGN static long cortana_make(struct h2_biped_host const *host, char const *
 		{
 			unsigned char const *t = rgba + 4 * ((y * h / side) * w + x * w / side);
 			float level = (t[0] + t[1] + t[2]) / (3.0f * 255.0f);
-			unsigned long c[3], a;
+			uint32_t c[3], a;
 			int k;
 
 			for (k = 0; k < 3; k++)
@@ -1104,10 +1104,10 @@ H2_ALIGN static long cortana_make(struct h2_biped_host const *host, char const *
 				float trace = gain * level * level * ((sharp >> (16 - 8 * k)) & 255) / 255.0f;
 				float v = base + trace;
 
-				c[k] = (unsigned long)(v <= 0.0f ? 0 : v >= 1.0f ? 15 : v * 15.0f + 0.5f);
+				c[k] = (uint32_t)(v <= 0.0f ? 0 : v >= 1.0f ? 15 : v * 15.0f + 0.5f);
 			}
-			a = (unsigned long)(t[3] * opacity / 255UL) >> 4;
-			write16(out + 2 * morton(x, y), (long)((a << 12) | (c[0] << 8) | (c[1] << 4) | c[2]));
+			a = (uint32_t)(t[3] * opacity / 255UL) >> 4;
+			write16(out + 2 * morton(x, y), (int32_t)((a << 12) | (c[0] << 8) | (c[1] << 4) | c[2]));
 		}
 	}
 	free(rgba);
@@ -1123,23 +1123,23 @@ struct section_raw
 {
 	unsigned char *raw;
 	unsigned char const *parts, *strips, *descriptors, *node_map;
-	unsigned long parts_size, strips_size, descriptors_size, node_map_size;
+	uint32_t parts_size, strips_size, descriptors_size, node_map_size;
 	unsigned char const *buffers[8];
-	unsigned long buffer_sizes[8];
+	uint32_t buffer_sizes[8];
 };
 
 /* (h2_map_source_section_vertices' block: this file's allocator, whose
 free lets it go) */
-static void *section_vertices_alloc(unsigned long size)
+static void *section_vertices_alloc(uint32_t size)
 {
 	return malloc(size);
 }
 
-H2_ALIGN static boolean section_raw_read(struct h2_cache *cache, unsigned long section, struct section_raw *s)
+H2_ALIGN static boolean section_raw_read(struct h2_cache *cache, uint32_t section, struct section_raw *s)
 {
 	unsigned char const *g = h2_cache_at(cache, section, H2_MODE_SECTION_SIZE);
-	unsigned long reference, size, section_size, resources, data;
-	long resource_count, i;
+	uint32_t reference, size, section_size, resources, data;
+	int32_t resource_count, i;
 
 	memset(s, 0, sizeof(*s));
 	if (!g)
@@ -1148,7 +1148,7 @@ H2_ALIGN static boolean section_raw_read(struct h2_cache *cache, unsigned long s
 	size = read32(g + 0x3C);
 	section_size = read32(g + 0x40);
 	if (h2_map_source_has(cache, _h2_map_feature_resource_file_by_tag) && reference != 0xFFFFFFFFUL && !(reference >> 30))
-		reference |= (unsigned long)h2_cache_address_source(cache, section) << 30;
+		reference |= (uint32_t)h2_cache_address_source(cache, section) << 30;
 	if (!size || reference == 0xFFFFFFFFUL || size > H2_SECTION_MAXIMUM_BYTES || section_size > size ||
 		!h2_cache_block(cache, section + 0x48, 16, &resource_count, &resources))
 	{
@@ -1169,7 +1169,7 @@ H2_ALIGN static boolean section_raw_read(struct h2_cache *cache, unsigned long s
 		unsigned char type = r ? r[0] : 0xFF;
 		unsigned short primary = r ? (unsigned short)read16(r + 2) : 0;
 		short element = r ? read16(r + 6) : -1;
-		unsigned long rsize = r ? read32(r + 8) : 0, roffset = r ? read32(r + 12) : 0;
+		uint32_t rsize = r ? read32(r + 8) : 0, roffset = r ? read32(r + 12) : 0;
 		unsigned char const *p = s->raw + data + roffset;
 
 		if (!r || roffset > size - data || rsize > size - data - roffset)
@@ -1188,7 +1188,7 @@ H2_ALIGN static boolean section_raw_read(struct h2_cache *cache, unsigned long s
 	/* (the source's vertex formats made MCC's: h2_map_source.h) */
 	if (s->parts && s->strips && s->descriptors)
 	{
-		unsigned char *made = h2_map_source_section_vertices(cache, s->raw, size, s->descriptors, (long)(s->descriptors_size / 32),
+		unsigned char *made = h2_map_source_section_vertices(cache, s->raw, size, s->descriptors, (int32_t)(s->descriptors_size / 32),
 			s->buffers, s->buffer_sizes, section_vertices_alloc);
 
 		if (made)
@@ -1217,7 +1217,7 @@ struct vertex
 
 /* (the strip of a part: Halo 2's counter-clockwise triangles given
 clockwise, joined by repeated indices - h2_level.c's strip_triangle) */
-H2_ALIGN static void strip_triangle(unsigned short *strip, long *count, unsigned short a, unsigned short b, unsigned short c)
+H2_ALIGN static void strip_triangle(unsigned short *strip, int32_t *count, unsigned short a, unsigned short b, unsigned short c)
 {
 	unsigned short swap = b;
 
@@ -1239,16 +1239,16 @@ H2_ALIGN static void strip_triangle(unsigned short *strip, long *count, unsigned
 
 /* a section made a geometry of this engine's (its parts by the model's
 shaders, vertices skinned to two nodes at most) */
-H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped *biped, unsigned long model,
+H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped *biped, uint32_t model,
 	short section_index, struct made_geometry *geometry)
 {
-	unsigned long section = 0;
-	long section_count;
-	unsigned long sections;
+	uint32_t section = 0;
+	int32_t section_count;
+	uint32_t sections;
 	unsigned char const *header;
 	struct section_raw s;
 	struct vertex *vertices = NULL;
-	long vertex_count, i, k;
+	int32_t vertex_count, i, k;
 	unsigned short flags;
 	short rigid;
 	float position_bounds[6] = { -1, 1, -1, 1, -1, 1 }, uv_bounds[4] = { -1, 1, -1, 1 };
@@ -1269,8 +1269,8 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 	flags = (unsigned short)read16(header + 0x1A);
 	rigid = read16(header + 0x2C);
 	{
-		long count;
-		unsigned long compression;
+		int32_t count;
+		uint32_t compression;
 		unsigned char const *c;
 
 		if (((h2_cache_block(cache, section + 0x1C, 0x38, &count, &compression) && count > 0) ||
@@ -1283,22 +1283,22 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 				uv_bounds[k] = readf(c + 0x18 + 4 * k);
 		}
 	}
-	vertices = calloc((unsigned long)vertex_count + 1, sizeof(*vertices));
+	vertices = calloc((uint32_t)vertex_count + 1, sizeof(*vertices));
 	if (!vertices || vertex_count < 1)
 		goto done;
 	/* the buffers */
 	{
 		boolean have_position = FALSE, have_uv = FALSE, have_frame = FALSE;
 
-		for (i = 0; i < (long)(s.descriptors_size / 32) && i < 8; i++)
+		for (i = 0; i < (int32_t)(s.descriptors_size / 32) && i < 8; i++)
 		{
 			unsigned char type = s.descriptors[32 * i];
 			unsigned char const *b = s.buffers[i];
-			unsigned long bs = s.buffer_sizes[i], stride;
+			uint32_t bs = s.buffer_sizes[i], stride;
 
 			if (!b)
 				continue;
-			stride = bs / (unsigned long)vertex_count;
+			stride = bs / (uint32_t)vertex_count;
 			/* (0x08: the Jackal's body's, Johnson's head's, as 0x04 - a position
 			and four nodes and weights) */
 			if (type == 0x01 || type == 0x02 || type == 0x04 || type == 0x06 || type == 0x08)
@@ -1399,9 +1399,9 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 				char types[64];
 
 				types[0] = 0;
-				for (i = 0; i < (long)(s.descriptors_size / 32) && i < 8; i++)
-					snprintf(types + strlen(types), sizeof(types) - strlen(types), " %02x/%lu", s.descriptors[32 * i],
-						s.buffers[i] ? s.buffer_sizes[i] / (unsigned long)vertex_count : 0UL);
+				for (i = 0; i < (int32_t)(s.descriptors_size / 32) && i < 8; i++)
+					snprintf(types + strlen(types), sizeof(types) - strlen(types), " %02x/%u", s.descriptors[32 * i],
+						s.buffers[i] ? s.buffer_sizes[i] / (uint32_t)vertex_count : 0UL);
 				platform_log("h2 bipeds: %s: section %d: buffers%s (position %d uv %d frame %d)", biped->name, (int)section_index,
 					types, have_position, have_uv, have_frame);
 			}
@@ -1410,18 +1410,18 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 	}
 	/* the parts: strips (or lists, flag bit 3) made this engine's strips,
 	a part each material */
-	for (i = 0; i < (long)(s.parts_size / H2_PART_SIZE) && geometry->part_count < MAXIMUM_PARTS; i++)
+	for (i = 0; i < (int32_t)(s.parts_size / H2_PART_SIZE) && geometry->part_count < MAXIMUM_PARTS; i++)
 	{
 		unsigned char const *p = s.parts + H2_PART_SIZE * i;
 		short part_flags = read16(p + 2), material = read16(p + 4);
-		long first = (unsigned short)read16(p + 6), count = (unsigned short)read16(p + 8);
+		int32_t first = (unsigned short)read16(p + 6), count = (unsigned short)read16(p + 8);
 		unsigned short const *indices = (unsigned short const *)s.strips;
-		long index_count = (long)(s.strips_size / 2), n, used = 0, strip_count = 0;
-		long *remap;
+		int32_t index_count = (int32_t)(s.strips_size / 2), n, used = 0, strip_count = 0;
+		int32_t *remap;
 		unsigned short *strip;
 		struct made_part *part;
 		short shader;
-		long node_votes[MAXIMUM_NODES];
+		int32_t node_votes[MAXIMUM_NODES];
 		double centroid[3] = { 0, 0, 0 };
 
 		if (material < 0 || material >= MAXIMUM_MATERIALS || (shader = biped->material_shader[material]) == NONE ||
@@ -1429,8 +1429,8 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 		{
 			continue;
 		}
-		remap = malloc((unsigned long)vertex_count * sizeof(long));
-		strip = malloc((unsigned long)count * 6 * sizeof(unsigned short) + 16);
+		remap = malloc((uint32_t)vertex_count * sizeof(int32_t));
+		strip = malloc((uint32_t)count * 6 * sizeof(unsigned short) + 16);
 		if (!remap || !strip)
 		{
 			free(remap);
@@ -1442,7 +1442,7 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 		memset(node_votes, 0, sizeof(node_votes));
 		part = &geometry->parts[geometry->part_count];
 		memset(part, 0, sizeof(*part));
-		part->vertices = malloc((unsigned long)vertex_count * VERTEX_SIZE);
+		part->vertices = malloc((uint32_t)vertex_count * VERTEX_SIZE);
 		if (!part->vertices)
 		{
 			free(remap);
@@ -1463,7 +1463,7 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 			corners[2] = odd ? b : c;
 			for (q = 0; q < 3; q++)
 			{
-				long v = corners[q];
+				int32_t v = corners[q];
 
 				if (remap[v] < 0)
 				{
@@ -1509,7 +1509,7 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 		/* the nodes and weights, in a table after the vertices (moved in by
 		vertices_finish) - a copy as long as they are */
 		{
-			unsigned char *grown = malloc((unsigned long)used * VERTEX_SIZE + (unsigned long)used * 8);
+			unsigned char *grown = malloc((uint32_t)used * VERTEX_SIZE + (uint32_t)used * 8);
 
 			if (!grown)
 			{
@@ -1518,14 +1518,14 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 				free(strip);
 				goto done;
 			}
-			memcpy(grown, part->vertices, (unsigned long)used * VERTEX_SIZE);
+			memcpy(grown, part->vertices, (uint32_t)used * VERTEX_SIZE);
 			free(part->vertices);
 			part->vertices = grown;
 			for (n = 0; n < vertex_count; n++)
 			{
 				if (remap[n] >= 0)
 				{
-					unsigned char *side = part->vertices + (unsigned long)used * VERTEX_SIZE + 8 * remap[n];
+					unsigned char *side = part->vertices + (uint32_t)used * VERTEX_SIZE + 8 * remap[n];
 
 					side[0] = vertices[n].nodes[0];
 					side[1] = vertices[n].nodes[1];
@@ -1537,11 +1537,11 @@ H2_ALIGN static boolean geometry_make(struct h2_cache *cache, struct made_biped 
 		part->vertex_count = used;
 		/* (the strip as long as it is: it was made room for the worst) */
 		{
-			unsigned short *fitted = malloc((unsigned long)strip_count * sizeof(unsigned short) + 2);
+			unsigned short *fitted = malloc((uint32_t)strip_count * sizeof(unsigned short) + 2);
 
 			if (fitted)
 			{
-				memcpy(fitted, strip, (unsigned long)strip_count * sizeof(unsigned short));
+				memcpy(fitted, strip, (uint32_t)strip_count * sizeof(unsigned short));
 				free(strip);
 				strip = fitted;
 			}
@@ -1572,7 +1572,7 @@ done:
 over the largest) and the nodes put in */
 H2_ALIGN static void vertices_finish(struct made_biped *biped)
 {
-	long g, p, n;
+	int32_t g, p, n;
 	float largest = 0.0f;
 
 	for (g = 0; g < biped->geometry_count; g++)
@@ -1598,7 +1598,7 @@ H2_ALIGN static void vertices_finish(struct made_biped *biped)
 		for (p = 0; p < biped->geometries[g].part_count; p++)
 		{
 			struct made_part *part = &biped->geometries[g].parts[p];
-			unsigned char *side = part->vertices + (unsigned long)part->vertex_count * VERTEX_SIZE;
+			unsigned char *side = part->vertices + (uint32_t)part->vertex_count * VERTEX_SIZE;
 
 			for (n = 0; n < part->vertex_count; n++)
 			{
@@ -1611,7 +1611,7 @@ H2_ALIGN static void vertices_finish(struct made_biped *biped)
 				{
 					/* (HALO_H2_BIPED_NODE_LIMIT=n, tests: nodes past n skinned to
 					their nearest ancestor below it) */
-					long limit = HALO_ENV_ONCE("HALO_H2_BIPED_NODE_LIMIT") ? atol(HALO_ENV_ONCE("HALO_H2_BIPED_NODE_LIMIT")) : 0;
+					int32_t limit = HALO_ENV_ONCE("HALO_H2_BIPED_NODE_LIMIT") ? atol(HALO_ENV_ONCE("HALO_H2_BIPED_NODE_LIMIT")) : 0;
 					int k;
 
 					for (k = 0; k < 2 && limit > 0; k++)
@@ -1639,15 +1639,15 @@ a third white (Halo 2's plasma glows brighter than its constant); white if
 it has none */
 H2_ALIGN boolean h2_hologram_pass_read(
 	struct h2_cache *cache,
-	long h2_shader,
+	int32_t h2_shader,
 	struct h2_hologram_pass *pass)
 {
 	struct h2_cache_tag t;
-	long count, pixel_count, bitmap_count, vertex_count, template_tag, m;
-	unsigned long definitions, pixels, bitmaps, vertices;
-	unsigned long c[4];
+	int32_t count, pixel_count, bitmap_count, vertex_count, template_tag, m;
+	uint32_t definitions, pixels, bitmaps, vertices;
+	uint32_t c[4];
 	unsigned char *maps[3] = { NULL, NULL, NULL };
-	unsigned long w[3] = { 0, 0, 0 }, h[3] = { 0, 0, 0 };
+	uint32_t w[3] = { 0, 0, 0 }, h[3] = { 0, 0, 0 };
 	float scale[3][4] = { { 1, 1, 0, 0 }, { 1, 1, 0, 0 }, { 1, 1, 0, 0 } };
 	double sum = 0.0;
 	int x, y, k;
@@ -1680,7 +1680,7 @@ is lit, likely the object's own render. Off, the tinted additive look) */
 	{
 		for (m = 0; m < 3 && m < bitmap_count; m++)
 		{
-			long b = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, bitmaps + 0xC * m));
+			int32_t b = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, bitmaps + 0xC * m));
 
 			maps[m] = b != NONE ? bitmap_rgba(cache, b, &w[m], &h[m]) : NULL;
 		}
@@ -1691,7 +1691,7 @@ is lit, likely the object's own render. Off, the tinted additive look) */
 		{
 			for (k = 0; k < 4; k++)
 			{
-				unsigned long bits = h2_cache_read32(cache, vertices + 16 * m + 4 * k);
+				uint32_t bits = h2_cache_read32(cache, vertices + 16 * m + 4 * k);
 
 				memcpy(&scale[m][k], &bits, 4);
 			}
@@ -1708,7 +1708,7 @@ is lit, likely the object's own render. Off, the tinted additive look) */
 				if (maps[m] && w[m] && h[m])
 				{
 					float u = (x + 0.5f) / 64.0f * scale[m][0] + scale[m][2], v = (y + 0.5f) / 64.0f * scale[m][1] + scale[m][3];
-					unsigned long tx = (unsigned long)((u - (float)floor(u)) * w[m]) % w[m], ty = (unsigned long)((v - (float)floor(v)) * h[m]) % h[m];
+					uint32_t tx = (uint32_t)((u - (float)floor(u)) * w[m]) % w[m], ty = (uint32_t)((v - (float)floor(v)) * h[m]) % h[m];
 
 					b[m] = maps[m][4 * (ty * w[m] + tx) + 2] / 255.0f;
 				}
@@ -1745,11 +1745,11 @@ H2_ALIGN void h2_hologram_pass_texel(
 	}
 }
 
-H2_ALIGN static void shader_tint(struct h2_cache *cache, long h2_shader, float tint[3])
+H2_ALIGN static void shader_tint(struct h2_cache *cache, int32_t h2_shader, float tint[3])
 {
 	struct h2_cache_tag t;
-	long count, pixel_count, i;
-	unsigned long definitions, pixels, best = 0, best_sum = 0;
+	int32_t count, pixel_count, i;
+	uint32_t definitions, pixels, best = 0, best_sum = 0;
 
 	tint[0] = tint[1] = tint[2] = 1.0f;
 	if (!h2_cache_tag_get(cache, h2_shader, &t) || !h2_cache_block(cache, t.address + 0x20, 0x7C, &count, &definitions) || count < 1 ||
@@ -1759,8 +1759,8 @@ H2_ALIGN static void shader_tint(struct h2_cache *cache, long h2_shader, float t
 	}
 	for (i = 0; i < pixel_count; i++)
 	{
-		unsigned long colour = h2_cache_read32(cache, pixels + 4 * i);
-		unsigned long sum = ((colour >> 16) & 255) + ((colour >> 8) & 255) + (colour & 255);
+		uint32_t colour = h2_cache_read32(cache, pixels + 4 * i);
+		uint32_t sum = ((colour >> 16) & 255) + ((colour >> 8) & 255) + (colour & 255);
 
 		if (sum > best_sum)
 			best = colour, best_sum = sum;
@@ -1795,14 +1795,14 @@ H2_ALIGN static void shield_noise_make(struct h2_biped_host const *host, struct 
 		s->noise_bitmap[0] = s->noise_bitmap[1] = NONE;
 }
 
-H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_biped *biped, long h2_shader)
+H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_biped *biped, int32_t h2_shader)
 {
 	struct h2_cache *cache = host->cache;
 	struct h2_cache_tag t;
 	struct made_shader *s;
-	long i, count;
-	unsigned long properties, definitions;
-	long diffuse = NONE, change_colour = NONE, illum = NONE, template_tag, bump_tag = NONE;
+	int32_t i, count;
+	uint32_t properties, definitions;
+	int32_t diffuse = NONE, change_colour = NONE, illum = NONE, template_tag, bump_tag = NONE;
 	char const *template_name;
 
 	for (i = 0; i < biped->shader_count; i++)
@@ -1859,14 +1859,14 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 		diffuse = NONE;
 	if (h2_cache_block(cache, t.address + 0x20, 0x7C, &count, &definitions) && count > 0)
 	{
-		long bitmap_count;
-		unsigned long bitmaps;
+		int32_t bitmap_count;
+		uint32_t bitmaps;
 
 		if (h2_cache_block(cache, definitions + 4, 0xC, &bitmap_count, &bitmaps))
 		{
 			for (i = 0; i < bitmap_count; i++)
 			{
-				long bitmap = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, bitmaps + 0xC * i));
+				int32_t bitmap = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, bitmaps + 0xC * i));
 				char const *name = bitmap != NONE ? h2_cache_tag_name(cache, bitmap) : "";
 				size_t length = strlen(name);
 
@@ -1902,15 +1902,15 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 	if (s->transparent && !s->alpha_blended && (strstr(template_name, "\\plasma") || strstr(template_name, "one_add_illum")) &&
 		h2_cache_block(cache, t.address + 0x20, 0x7C, &count, &definitions) && count > 0)
 	{
-		long bitmap_count, mask = NONE;
-		unsigned long bitmaps;
+		int32_t bitmap_count, mask = NONE;
+		uint32_t bitmaps;
 		float tint[3];
 
 		if (h2_cache_block(cache, definitions + 4, 0xC, &bitmap_count, &bitmaps))
 		{
 			for (i = 0; i < bitmap_count && mask == NONE; i++)
 			{
-				long bitmap = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, bitmaps + 0xC * i));
+				int32_t bitmap = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, bitmaps + 0xC * i));
 
 				if (bitmap != NONE && strstr(h2_cache_tag_name(cache, bitmap), "mask"))
 					mask = bitmap;
@@ -1937,8 +1937,8 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 			{
 				struct h2_plasma_shield_pass const *p = &s->shield_pass;
 
-				platform_log("h2 bipeds: %s: plasma_shield pass %s: mode %d, wide %06lx..%06lx%s sharp %06lx..%06lx%s center %06lx..%06lx%s "
-					"color %06lx..%06lx%s glancing %06lx..%06lx%s, scales %.0f %.0f, noise 0 x %s%.2f y %s%.2f z %s%.2f, noise 1 x %s%.2f y %s%.2f z %s%.2f, "
+				platform_log("h2 bipeds: %s: plasma_shield pass %s: mode %d, wide %06x..%06x%s sharp %06x..%06x%s center %06x..%06x%s "
+					"color %06x..%06x%s glancing %06x..%06x%s, scales %.0f %.0f, noise 0 x %s%.2f y %s%.2f z %s%.2f, noise 1 x %s%.2f y %s%.2f z %s%.2f, "
 					"offset %s%.3f, input '%s'", biped->name, s->name, (int)p->mode,
 					p->colour_low[0], p->colour_high[0], p->colour_by_input[0] ? "*" : "", p->colour_low[1], p->colour_high[1], p->colour_by_input[1] ? "*" : "",
 					p->colour_low[2], p->colour_high[2], p->colour_by_input[2] ? "*" : "", p->colour_low[3], p->colour_high[3], p->colour_by_input[3] ? "*" : "",
@@ -1966,7 +1966,7 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 	if (diffuse != NONE && !s->transparent && strstr(template_name, "\\opaque\\") && strstr(template_name, "alpha_test") &&
 		bump_tag != NONE && host->alpha_base_for && !getenv("HALO_H2_OBJECT_CUTOUTS_OLD"))
 	{
-		long cut = host->alpha_base_for(host->context, diffuse, bump_tag);
+		int32_t cut = host->alpha_base_for(host->context, diffuse, bump_tag);
 
 		if (cut != NONE)
 		{
@@ -1988,10 +1988,10 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 	if (s->transparent && strstr(template_name, "\\transparent\\cortana") && !getenv("HALO_H2_CORTANA_OLD") &&
 		h2_cache_block(cache, t.address + 0x20, 0x7C, &count, &definitions) && count > 0)
 	{
-		long bitmap_count, constant_count;
-		unsigned long bitmaps, constants;
-		long map = NONE;
-		unsigned long colour = 0xFFFFFFUL, opacity = 0x80, sharp = 0x6C74D0UL;
+		int32_t bitmap_count, constant_count;
+		uint32_t bitmaps, constants;
+		int32_t map = NONE;
+		uint32_t colour = 0xFFFFFFUL, opacity = 0x80, sharp = 0x6C74D0UL;
 
 		if (h2_cache_block(cache, definitions + 4, 0xC, &bitmap_count, &bitmaps) && bitmap_count > 2)
 			map = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, bitmaps + 0xC * 2));
@@ -2007,7 +2007,7 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 		}
 		if (map != NONE)
 		{
-			long made = cortana_make(host, biped->name, s->name, map, colour, opacity, sharp);
+			int32_t made = cortana_make(host, biped->name, s->name, map, colour, opacity, sharp);
 
 			if (made != NONE)
 			{
@@ -2029,8 +2029,8 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 	glowing in their first pixel constant's colour) */
 	if (illum == NONE && diffuse != NONE && strstr(template_name, "\\opaque\\illum") && !getenv("HALO_H2_BIPED_NO_ILLUM"))
 	{
-		long constant_count;
-		unsigned long constants;
+		int32_t constant_count;
+		uint32_t constants;
 		int c;
 
 		illum = diffuse;
@@ -2042,7 +2042,7 @@ H2_ALIGN static short shader_make(struct h2_biped_host const *host, struct made_
 		if (h2_cache_block(cache, t.address + 0x20, 0x7C, &count, &definitions) && count > 0 &&
 			h2_cache_block(cache, definitions + 0xC, 4, &constant_count, &constants) && constant_count > 0)
 		{
-			unsigned long colour = h2_cache_read32(cache, constants) & 0xFFFFFFUL;
+			uint32_t colour = h2_cache_read32(cache, constants) & 0xFFFFFFUL;
 
 			for (c = 0; c < 3; c++)
 				s->illum_lower[c] = s->illum_upper[c] = ((colour >> (16 - 8 * c)) & 255) / 255.0f;
@@ -2376,12 +2376,12 @@ H2_ALIGN static void node_collapse(struct made_biped *biped)
 its regions at 0x14, 0x14 each, their permutations at 8, 0x20 each) the
 permutation a region shows: its name (an empty one: none), FALSE if the
 variant does not name the region */
-H2_ALIGN static boolean variant_permutation(struct h2_cache *cache, long hlmt_tag, char const *region, char *permutation,
-	long size)
+H2_ALIGN static boolean variant_permutation(struct h2_cache *cache, int32_t hlmt_tag, char const *region, char *permutation,
+	int32_t size)
 {
 	struct h2_cache_tag t;
-	long variant_count, region_count, i, chosen = 0;
-	unsigned long variants, regions;
+	int32_t variant_count, region_count, i, chosen = 0;
+	uint32_t variants, regions;
 
 	if (hlmt_tag == NONE || !h2_cache_tag_get(cache, hlmt_tag, &t) ||
 		!h2_cache_block(cache, t.address + 0x50, 0x38, &variant_count, &variants) || variant_count < 1)
@@ -2414,8 +2414,8 @@ H2_ALIGN static boolean variant_permutation(struct h2_cache *cache, long hlmt_ta
 	for (i = 0; i < region_count; i++)
 	{
 		char name[64];
-		long permutation_count;
-		unsigned long permutations;
+		int32_t permutation_count;
+		uint32_t permutations;
 
 		name_of(cache, h2_cache_read32(cache, regions + 0x14 * i), name, sizeof(name));
 		if (strcmp(name, region))
@@ -2431,11 +2431,11 @@ H2_ALIGN static boolean variant_permutation(struct h2_cache *cache, long hlmt_ta
 /* some variant of the model (hlmt 0x50, 0x38 each; regions at 0x14, 0x14
 each: name, permutations at 8, 0x20 each: name) shows nothing of a region:
 an empty permutation, or none the region has */
-H2_ALIGN static boolean variants_hide(struct h2_cache *cache, long hlmt_tag, struct made_region const *region)
+H2_ALIGN static boolean variants_hide(struct h2_cache *cache, int32_t hlmt_tag, struct made_region const *region)
 {
 	struct h2_cache_tag t;
-	long variant_count, i;
-	unsigned long variants;
+	int32_t variant_count, i;
+	uint32_t variants;
 
 	if (hlmt_tag == NONE || !h2_cache_tag_get(cache, hlmt_tag, &t) ||
 		!h2_cache_block(cache, t.address + 0x50, 0x38, &variant_count, &variants))
@@ -2444,16 +2444,16 @@ H2_ALIGN static boolean variants_hide(struct h2_cache *cache, long hlmt_tag, str
 	}
 	for (i = 0; i < variant_count; i++)
 	{
-		long region_count, r;
-		unsigned long regions;
+		int32_t region_count, r;
+		uint32_t regions;
 
 		if (!h2_cache_block(cache, variants + 0x38 * i + 0x14, 0x14, &region_count, &regions))
 			continue;
 		for (r = 0; r < region_count; r++)
 		{
 			char name[64];
-			long permutation_count, k, j;
-			unsigned long permutations;
+			int32_t permutation_count, k, j;
+			uint32_t permutations;
 
 			name_of(cache, h2_cache_read32(cache, regions + 0x14 * r), name, sizeof(name));
 			if (strcmp(name, region->name) || !h2_cache_block(cache, regions + 0x14 * r + 8, 0x20, &permutation_count, &permutations))
@@ -2481,7 +2481,7 @@ held through the build's peak as the level's tag data is made - and read
 back into the tag data as written (model_write) */
 H2_ALIGN static void vertices_spill(struct h2_biped_host const *host, struct made_biped *biped)
 {
-	long g, p;
+	int32_t g, p;
 
 	if (!host->spill_put || !host->spill_get)
 		return;
@@ -2490,12 +2490,12 @@ H2_ALIGN static void vertices_spill(struct h2_biped_host const *host, struct mad
 		for (p = 0; p < biped->geometries[g].part_count; p++)
 		{
 			struct made_part *part = &biped->geometries[g].parts[p];
-			unsigned long vertex_bytes = (unsigned long)part->vertex_count * VERTEX_SIZE, strip;
+			uint32_t vertex_bytes = (uint32_t)part->vertex_count * VERTEX_SIZE, strip;
 
 			if (part->spilled || !part->vertices || !part->strip)
 				continue;
 			if (!host->spill_put(host->context, part->vertices, vertex_bytes, &part->spill) ||
-				!host->spill_put(host->context, part->strip, (unsigned long)part->strip_count * 2, &strip))
+				!host->spill_put(host->context, part->strip, (uint32_t)part->strip_count * 2, &strip))
 			{
 				return;
 			}
@@ -2511,11 +2511,11 @@ H2_ALIGN static void vertices_spill(struct h2_biped_host const *host, struct mad
 /* a render model's nodes as the made biped has them (collapsed to the
 renderer's): model_make's first step, and the graphs made ahead's
 (graphs_ahead) - the one reading for both; FALSE if not a model of nodes */
-H2_ALIGN static boolean model_nodes_read(struct h2_cache *cache, struct made_biped *biped, long model_tag, struct h2_cache_tag *model)
+H2_ALIGN static boolean model_nodes_read(struct h2_cache *cache, struct made_biped *biped, int32_t model_tag, struct h2_cache_tag *model)
 {
 	struct h2_cache_tag t;
-	long count, i;
-	unsigned long nodes;
+	int32_t count, i;
+	uint32_t nodes;
 
 	if (!h2_cache_tag_get(cache, model_tag, &t) || t.group_tag != 'mode' ||
 		!h2_cache_block(cache, t.address + H2_MODE_NODES, H2_MODE_NODE_SIZE, &count, &nodes) || count < 1 || count > MAXIMUM_NODES)
@@ -2552,12 +2552,12 @@ H2_ALIGN static boolean model_nodes_read(struct h2_cache *cache, struct made_bip
 	return TRUE;
 }
 
-H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made_biped *biped, long model_tag)
+H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made_biped *biped, int32_t model_tag)
 {
 	struct h2_cache *cache = host->cache;
 	struct h2_cache_tag t;
-	long count, i, j;
-	unsigned long regions, groups, materials;
+	int32_t count, i, j;
+	uint32_t regions, groups, materials;
 	short section_geometry[MAXIMUM_SECTIONS];
 
 	/* nodes */
@@ -2570,7 +2570,7 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 	{
 		for (i = 0; i < count && i < MAXIMUM_MATERIALS; i++)
 		{
-			long shader = h2_cache_reference(cache, materials + 0x20 * i + 8);
+			int32_t shader = h2_cache_reference(cache, materials + 0x20 * i + 8);
 
 			if (shader == NONE)
 				shader = h2_cache_reference(cache, materials + 0x20 * i);
@@ -2586,8 +2586,8 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 	for (i = 0; i < count && biped->region_count < H2_BIPED_MAXIMUM_REGIONS; i++)
 	{
 		struct made_region *region = &biped->regions[biped->region_count];
-		long permutation_count;
-		unsigned long permutations;
+		int32_t permutation_count;
+		uint32_t permutations;
 
 		memset(region, 0, sizeof(*region));
 		name_of(cache, h2_cache_read32(cache, regions + 0x10 * i), region->name, sizeof(region->name));
@@ -2647,7 +2647,7 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 
 			if (region->permutation_count && variant_permutation(cache, biped->h2_hlmt_tag, region->name, wanted, sizeof(wanted)))
 			{
-				long k, found = NONE;
+				int32_t k, found = NONE;
 
 				for (k = 0; k < region->permutation_count; k++)
 				{
@@ -2670,7 +2670,7 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 					int level;
 
 					memmove(&region->permutations[1], &region->permutations[0],
-						(unsigned long)region->permutation_count * sizeof(region->permutations[0]));
+						(uint32_t)region->permutation_count * sizeof(region->permutations[0]));
 					snprintf(region->permutations[0].name, sizeof(region->permutations[0].name), "%s", "none");
 					for (level = 0; level < H2_BIPED_DETAIL_LEVELS; level++)
 						region->permutations[0].geometry[level] = NONE;
@@ -2710,36 +2710,36 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 			!getenv("HALO_H2_NO_DAMAGE_REGIONS"))
 		{
 			struct h2_cache_tag h;
-			long variant_count, v;
-			unsigned long variants;
+			int32_t variant_count, v;
+			uint32_t variants;
 			char names[8][32];
-			long votes[8], name_count = 0, best = NONE;
+			int32_t votes[8], name_count = 0, best = NONE;
 
 			if (h2_cache_tag_get(cache, biped->h2_hlmt_tag, &h) && h2_cache_block(cache, h.address + 0x50, 0x38, &variant_count, &variants))
 			{
 				for (v = 0; v < variant_count; v++)
 				{
-					long rc, r, pc, k, sc, q;
-					unsigned long rs, ps, ss;
+					int32_t rc, r, pc, k, sc, q;
+					uint32_t rs, ps, ss;
 
-					if (!h2_cache_block(cache, variants + 0x38 * (unsigned long)v + 0x14, 0x14, &rc, &rs))
+					if (!h2_cache_block(cache, variants + 0x38 * (uint32_t)v + 0x14, 0x14, &rc, &rs))
 						continue;
 					for (r = 0; r < rc; r++)
 					{
 						char name[64];
 
-						name_of(cache, h2_cache_read32(cache, rs + 0x14 * (unsigned long)r), name, sizeof(name));
-						if (strcmp(name, region->name) || !h2_cache_block(cache, rs + 0x14 * (unsigned long)r + 8, 0x20, &pc, &ps))
+						name_of(cache, h2_cache_read32(cache, rs + 0x14 * (uint32_t)r), name, sizeof(name));
+						if (strcmp(name, region->name) || !h2_cache_block(cache, rs + 0x14 * (uint32_t)r + 8, 0x20, &pc, &ps))
 							continue;
 						for (k = 0; k < pc; k++)
 						{
-							if (!h2_cache_block(cache, ps + 0x20 * (unsigned long)k + 0xC, 0x18, &sc, &ss))
+							if (!h2_cache_block(cache, ps + 0x20 * (uint32_t)k + 0xC, 0x18, &sc, &ss))
 								continue;
 							for (q = 0; q < sc; q++)
 							{
-								unsigned char const *st = h2_cache_at(cache, ss + 0x18 * (unsigned long)q, 0x18);
+								unsigned char const *st = h2_cache_at(cache, ss + 0x18 * (uint32_t)q, 0x18);
 								char destroyed[32];
-								long n;
+								int32_t n;
 
 								if (!st || read16(st + 6) != 4)
 									continue;
@@ -2765,7 +2765,7 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 			}
 			if (best != NONE)
 			{
-				long k, made = region->permutation_count++;
+				int32_t k, made = region->permutation_count++;
 				int level;
 
 				region->destroyable = TRUE;
@@ -2792,8 +2792,8 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 		for (i = 0; i < count && biped->marker_count < MAXIMUM_MARKERS; i++)
 		{
 			struct made_marker *marker = &biped->markers[biped->marker_count];
-			long marker_count;
-			unsigned long markers;
+			int32_t marker_count;
+			uint32_t markers;
 			char *c;
 
 			memset(marker, 0, sizeof(*marker));
@@ -2809,7 +2809,7 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 			{
 				unsigned char const *m = h2_cache_at(cache, markers + 0x24 * j, 0x24);
 				signed char region = m ? (signed char)m[0] : -1, permutation = m ? (signed char)m[1] : -1;
-				long r, p;
+				int32_t r, p;
 
 				if (!m || m[2] >= biped->h2_node_count)
 					continue;
@@ -2843,12 +2843,12 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 			where its built-in guns fire from: h2_weapons.c) */
 			static char const *const aliases[][2] = { { "right hand elite", "right hand" }, { "left hand elite", "left hand" },
 				{ "needler trigger", "primary trigger" }, { "rocket trigger", "secondary trigger" } };
-			long a, k;
+			int32_t a, k;
 
-			for (a = 0; a < (long)(sizeof(aliases) / sizeof(aliases[0])) && biped->marker_count < MAXIMUM_MARKERS; a++)
+			for (a = 0; a < (int32_t)(sizeof(aliases) / sizeof(aliases[0])) && biped->marker_count < MAXIMUM_MARKERS; a++)
 			{
 				boolean have = FALSE;
-				long found = NONE;
+				int32_t found = NONE;
 
 				for (k = 0; k < biped->marker_count; k++)
 				{
@@ -2870,9 +2870,9 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 		plain hand a Jackal's rifle lay along its back) */
 		{
 			static char const *const guns[][2] = { { "jackal", "left hand jackal" }, { "brute", "right hand brute" } };
-			long a, k, found;
+			int32_t a, k, found;
 
-			for (a = 0; a < (long)(sizeof(guns) / sizeof(guns[0])); a++)
+			for (a = 0; a < (int32_t)(sizeof(guns) / sizeof(guns[0])); a++)
 			{
 				if (strcmp(biped->name, guns[a][0]))
 					continue;
@@ -2884,7 +2884,7 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 				}
 				if (found != NONE)
 				{
-					long at = NONE;
+					int32_t at = NONE;
 
 					for (k = 0; k < biped->marker_count; k++)
 					{
@@ -2914,7 +2914,7 @@ H2_ALIGN static boolean model_make(struct h2_biped_host const *host, struct made
 
 H2_ALIGN static void biped_free(struct made_biped *biped)
 {
-	long g, p;
+	int32_t g, p;
 
 	for (g = 0; g < biped->geometry_count; g++)
 	{
@@ -2935,30 +2935,30 @@ H2_ALIGN static void biped_free(struct made_biped *biped)
 of its own: each block and data field it points to copied (and theirs, by
 the tags' layouts - tag_relocate.h), so that nothing is shared with the
 tag it was copied from (the tag check refuses blocks that overlap) */
-H2_ALIGN static void deep_copy(struct h2_biped_host const *host, unsigned short layout, unsigned long at, int depth)
+H2_ALIGN static void deep_copy(struct h2_biped_host const *host, unsigned short layout, uint32_t at, int depth)
 {
 	void *c = host->context;
-	long count = halo_tag_layout_field_count(layout), i;
+	int32_t count = halo_tag_layout_field_count(layout), i;
 
 	if (layout == HALO_TAG_LAYOUT_NONE || layout == HALO_TAG_LAYOUT_UNKNOWN || depth > 16)
 		return;
 	for (i = 0; i < count && !host->failed(c); i++)
 	{
 		struct halo_tag_layout_field field;
-		unsigned long f;
+		uint32_t f;
 
 		if (!halo_tag_layout_field(layout, i, &field))
 			continue;
 		f = at + field.offset;
 		if (field.kind == HALO_TAG_LAYOUT_FIELD_BLOCK)
 		{
-			long n = (long)read32(host->at(c, f));
-			unsigned long address = read32(host->at(c, f + 4)), copy, bytes;
-			long e;
+			int32_t n = (int32_t)read32(host->at(c, f));
+			uint32_t address = read32(host->at(c, f + 4)), copy, bytes;
+			int32_t e;
 
 			if (n <= 0 || !field.child_size || address < host->link)
 				continue;
-			bytes = (unsigned long)n * field.child_size;
+			bytes = (uint32_t)n * field.child_size;
 			copy = host->alloc(c, bytes);
 			if (host->failed(c))
 				return;
@@ -2969,7 +2969,7 @@ H2_ALIGN static void deep_copy(struct h2_biped_host const *host, unsigned short 
 		}
 		else if (field.kind == HALO_TAG_LAYOUT_FIELD_DATA)
 		{
-			unsigned long size = read32(host->at(c, f)), address = read32(host->at(c, f + 12)), copy;
+			uint32_t size = read32(host->at(c, f)), address = read32(host->at(c, f + 12)), copy;
 
 			if (!size || address < host->link)
 				continue;
@@ -2995,18 +2995,18 @@ change from the object's change colour C - the player's) */
 H2_ALIGN static void shaders_write(struct h2_biped_host const *host, struct made_biped *biped)
 {
 	void *c = host->context;
-	long i;
+	int32_t i;
 
 	for (i = 0; i < biped->shader_count && !host->failed(c); i++)
 	{
 		struct made_shader const *s = &biped->shaders[i];
-		unsigned long root, maps;
+		uint32_t root, maps;
 		unsigned char *o;
 
 		if (s->plasma)
 		{
-			long kit = host->kit_find(c, 'spla', "characters\\cyborg\\shaders\\shield hit");
-			unsigned long from = kit != NONE ? host->root_of(c, kit) : 0;
+			int32_t kit = host->kit_find(c, 'spla', "characters\\cyborg\\shaders\\shield hit");
+			uint32_t from = kit != NONE ? host->root_of(c, kit) : 0;
 			int k;
 
 			/* (no kit plasma: an empty one, nothing drawn) */
@@ -3155,7 +3155,7 @@ H2_ALIGN static void shaders_write(struct h2_biped_host const *host, struct made
 		the environment cube, its tints and brightnesses, masked by the
 		multipurpose map's red - the base map's alpha, Halo 2's mask) */
 		if (getenv("HALO_H2_DEBUG"))
-			fprintf(stderr, "h2 bipeds: shader %s: base %ld detail %ld (%08lx) cube %ld multipurpose %ld\n", s->name, s->base_bitmap,
+			fprintf(stderr, "h2 bipeds: shader %s: base %d detail %d (%08x) cube %d multipurpose %d\n", s->name, s->base_bitmap,
 				s->detail_bitmap, s->detail_bitmap != NONE ? host->bitmap_tag_id(c, s->detail_bitmap) : 0UL, s->cube_bitmap,
 				s->multipurpose_bitmap);
 		if (s->detail_bitmap != NONE)
@@ -3245,8 +3245,8 @@ H2_ALIGN static boolean model_cutoffs_halo2(struct h2_cache *cache, struct made_
 H2_ALIGN static boolean model_write(struct h2_biped_host const *host, struct made_biped *biped)
 {
 	void *c = host->context;
-	unsigned long root = host->alloc(c, CE_MODEL_SIZE), nodes, markers, regions, geometries, shaders;
-	long i, j, used_shaders = 0, next_buffer = 0;
+	uint32_t root = host->alloc(c, CE_MODEL_SIZE), nodes, markers, regions, geometries, shaders;
+	int32_t i, j, used_shaders = 0, next_buffer = 0;
 	short shader_slot[MAXIMUM_MATERIALS];
 
 	if (host->failed(c))
@@ -3303,7 +3303,7 @@ H2_ALIGN static boolean model_write(struct h2_biped_host const *host, struct mad
 	for (i = 0; i < biped->marker_count && !host->failed(c); i++)
 	{
 		struct made_marker const *m = &biped->markers[i];
-		unsigned long instances;
+		uint32_t instances;
 
 		name_copy(host->at(c, markers + CE_MODEL_MARKER_SIZE * i), m->name);
 		instances = host->block(c, markers + CE_MODEL_MARKER_SIZE * i + 0x34, m->instance_count, CE_MODEL_MARKER_INSTANCE_SIZE);
@@ -3324,7 +3324,7 @@ H2_ALIGN static boolean model_write(struct h2_biped_host const *host, struct mad
 	for (i = 0; i < biped->region_count && !host->failed(c); i++)
 	{
 		struct made_region const *r = &biped->regions[i];
-		unsigned long permutations;
+		uint32_t permutations;
 
 		name_copy(host->at(c, regions + CE_MODEL_REGION_SIZE * i), r->name);
 		permutations = host->block(c, regions + CE_MODEL_REGION_SIZE * i + 0x40, r->permutation_count, CE_MODEL_PERMUTATION_SIZE);
@@ -3370,14 +3370,14 @@ H2_ALIGN static boolean model_write(struct h2_biped_host const *host, struct mad
 	for (i = 0; i < biped->geometry_count && !host->failed(c); i++)
 	{
 		struct made_geometry const *g = &biped->geometries[i];
-		unsigned long parts = host->block(c, geometries + CE_MODEL_GEOMETRY_SIZE * i + 0x24, g->part_count, CE_MODEL_PART_SIZE);
+		uint32_t parts = host->block(c, geometries + CE_MODEL_GEOMETRY_SIZE * i + 0x24, g->part_count, CE_MODEL_PART_SIZE);
 
 		for (j = 0; j < g->part_count && !host->failed(c); j++)
 		{
 			struct made_part const *part = &g->parts[j];
-			unsigned long vertices = host->alloc(c, (unsigned long)part->vertex_count * VERTEX_SIZE);
-			unsigned long strip = host->alloc(c, (unsigned long)part->strip_count * 2);
-			long vb = host->first_buffer + next_buffer, ib = host->first_index_buffer + next_buffer;
+			uint32_t vertices = host->alloc(c, (uint32_t)part->vertex_count * VERTEX_SIZE);
+			uint32_t strip = host->alloc(c, (uint32_t)part->strip_count * 2);
+			int32_t vb = host->first_buffer + next_buffer, ib = host->first_index_buffer + next_buffer;
 			unsigned char *o;
 			int k;
 
@@ -3386,20 +3386,20 @@ H2_ALIGN static boolean model_write(struct h2_biped_host const *host, struct mad
 			next_buffer++;
 			if (part->spilled)
 			{
-				unsigned long vertex_bytes = (unsigned long)part->vertex_count * VERTEX_SIZE;
+				uint32_t vertex_bytes = (uint32_t)part->vertex_count * VERTEX_SIZE;
 
 				if (!host->spill_get(c, host->at(c, vertices), vertex_bytes, part->spill) ||
-					!host->spill_get(c, host->at(c, strip), (unsigned long)part->strip_count * 2, part->spill + vertex_bytes))
+					!host->spill_get(c, host->at(c, strip), (uint32_t)part->strip_count * 2, part->spill + vertex_bytes))
 				{
-					platform_log("h2 bipeds: %s: a part's vertices not read back from the spill file (%lu bytes at %lu)", biped->name,
-						vertex_bytes, (unsigned long)part->spill);
+					platform_log("h2 bipeds: %s: a part's vertices not read back from the spill file (%u bytes at %u)", biped->name,
+						vertex_bytes, (uint32_t)part->spill);
 					return FALSE;
 				}
 			}
 			else
 			{
-				memcpy(host->at(c, vertices), part->vertices, (unsigned long)part->vertex_count * VERTEX_SIZE);
-				memcpy(host->at(c, strip), part->strip, (unsigned long)part->strip_count * 2);
+				memcpy(host->at(c, vertices), part->vertices, (uint32_t)part->vertex_count * VERTEX_SIZE);
+				memcpy(host->at(c, strip), part->strip, (uint32_t)part->strip_count * 2);
 			}
 			write32(host->at(c, host->vertex_table + 12 * vb + 4), host->link + vertices);
 			write32(host->at(c, host->index_table + 12 * ib + 4), host->link + strip);
@@ -3413,11 +3413,11 @@ H2_ALIGN static boolean model_write(struct h2_biped_host const *host, struct mad
 			for (k = 0; k < 3; k++)
 				writef(o + 0x14 + 4 * k, part->centroid[k]);
 			write16(o + 0x44, 1);       /* a strip */
-			write32(o + 0x48, (unsigned long)(part->strip_count - 2));
+			write32(o + 0x48, (uint32_t)(part->strip_count - 2));
 			write32(o + 0x4C, host->link + strip);
 			write32(o + 0x50, host->link + host->index_table + 12 * ib);
 			write16(o + 0x54, 5);       /* compressed model vertices */
-			write32(o + 0x58, (unsigned long)part->vertex_count);
+			write32(o + 0x58, (uint32_t)part->vertex_count);
 			write32(o + 0x60, host->link + vertices);
 			write32(o + 0x64, host->link + host->vertex_table + 12 * vb);
 		}
@@ -3443,14 +3443,14 @@ shield vitality, stun and recharge, the body's regeneration; its materials
 the species' material types (the damage effects made from Halo 2's have
 Halo 2's damage table's multipliers for them), none leaking or scaling
 damage (Halo 2's materials do not: the table does) */
-H2_ALIGN static void damage_write(struct h2_biped_host const *host, struct made_biped *biped, unsigned long root)
+H2_ALIGN static void damage_write(struct h2_biped_host const *host, struct made_biped *biped, uint32_t root)
 {
 	void *c = host->context;
 	struct h2_damage_info info;
 	short species = h2_damage_species_named(biped->name);
-	unsigned long resistance = root + offsetof(struct collision_model, resistance);
-	long material_count, i;
-	unsigned long materials;
+	uint32_t resistance = root + offsetof(struct collision_model, resistance);
+	int32_t material_count, i;
+	uint32_t materials;
 
 	if (getenv("HALO_H2_DAMAGE_AS_IS") || !h2_damage_info_read(host->cache, biped->h2_biped_tag, &info))
 	{
@@ -3501,15 +3501,15 @@ H2_ALIGN static void damage_write(struct h2_biped_host const *host, struct made_
 	the Elite's and the Master Chief's shields (class 0, h2_damage.c), used by damage.c only with these rules on in a
 	campaign level (h2_damage_class_scale) - multiplayer keeps the species' type) */
 	write16(host->at(c, resistance + offsetof(struct damage_resistance, pad0)), 0 + 1);
-	material_count = (long)read32(host->at(c, resistance + offsetof(struct damage_resistance, materials)));
+	material_count = (int32_t)read32(host->at(c, resistance + offsetof(struct damage_resistance, materials)));
 	materials = read32(host->at(c, resistance + offsetof(struct damage_resistance, materials) + 4));
 	for (i = 0; i < material_count && materials >= host->link; i++)
 	{
-		unsigned long at = materials - host->link + sizeof(struct damage_resistance_material) * i;
+		uint32_t at = materials - host->link + sizeof(struct damage_resistance_material) * i;
 		unsigned char *m = host->at(c, at);
 
 		if (getenv("HALO_H2_DEBUG"))
-			platform_log("h2 bipeds: %s: material %ld %s type %d leak %.2f shield x%.2f body x%.2f flags %lx", biped->name, i,
+			platform_log("h2 bipeds: %s: material %d %s type %d leak %.2f shield x%.2f body x%.2f flags %x", biped->name, i,
 				(char const *)m, (int)(short)read16(m + offsetof(struct damage_resistance_material, material_type)),
 				readf(m + offsetof(struct damage_resistance_material, shield_leak_fraction)),
 				readf(m + offsetof(struct damage_resistance_material, shield_damage_multiplier)),
@@ -3530,14 +3530,14 @@ the stock one `base`, named `name`, of Halo 2's armor class `armor_class`
 (damage_resistance_material.pad, class + 1; h2_damage.h), no leak, no scale
 (Halo 2's damage table does that), its hit effects' material type `type`
 (NONE: the stock one's); its index, NONE: failed */
-H2_ALIGN static short material_append(struct h2_biped_host const *host, unsigned long root, short base, short armor_class, short type,
+H2_ALIGN static short material_append(struct h2_biped_host const *host, uint32_t root, short base, short armor_class, short type,
 	char const *name)
 {
 	void *c = host->context;
-	unsigned long field = root + offsetof(struct collision_model, resistance.materials);
-	long count = (long)read32(host->at(c, field));
-	unsigned long old = read32(host->at(c, field + 4));
-	unsigned long copy;
+	uint32_t field = root + offsetof(struct collision_model, resistance.materials);
+	int32_t count = (int32_t)read32(host->at(c, field));
+	uint32_t old = read32(host->at(c, field + 4));
+	uint32_t copy;
 	struct damage_resistance_material *m;
 
 	if (count < 2 || base >= count || old < host->link)
@@ -3546,8 +3546,8 @@ H2_ALIGN static short material_append(struct h2_biped_host const *host, unsigned
 	if (host->failed(c))
 		return NONE;
 	memmove(host->at(c, copy), host->at(c, old - host->link), sizeof(struct damage_resistance_material) * (size_t)count);
-	m = (struct damage_resistance_material *)host->at(c, copy + sizeof(struct damage_resistance_material) * (unsigned long)count);
-	*m = *(struct damage_resistance_material *)host->at(c, copy + sizeof(struct damage_resistance_material) * (unsigned long)base);
+	m = (struct damage_resistance_material *)host->at(c, copy + sizeof(struct damage_resistance_material) * (uint32_t)count);
+	*m = *(struct damage_resistance_material *)host->at(c, copy + sizeof(struct damage_resistance_material) * (uint32_t)base);
 	snprintf(m->name, sizeof(m->name), "%s", name);
 	if (type != NONE)
 		m->material_type = type;
@@ -3561,21 +3561,21 @@ H2_ALIGN static short material_append(struct h2_biped_host const *host, unsigned
 /* the collision model: the stock biped's (its vitality, shields, materials
 and region), its nodes Halo 2's with Halo 2's collision BSPs on them (their
 surfaces' materials the stock one's of the same name: head, else body) */
-H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct made_biped *biped, long kit_collision)
+H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct made_biped *biped, int32_t kit_collision)
 {
 	void *c = host->context;
 	struct h2_cache *cache = host->cache;
 	struct h2_cache_tag t;
-	unsigned long kit_root = kit_collision != NONE ? host->root_of(c, kit_collision) : 0;
-	unsigned long root, nodes, spheres;
-	long region_count, i, j, k, material_count;
-	unsigned long regions, h2_materials;
+	uint32_t kit_root = kit_collision != NONE ? host->root_of(c, kit_collision) : 0;
+	uint32_t root, nodes, spheres;
+	int32_t region_count, i, j, k, material_count;
+	uint32_t regions, h2_materials;
 	short material_map[MAXIMUM_MATERIALS];
 	short material_region[MAXIMUM_MATERIALS];
 	short species = h2_damage_species_named(biped->name);
 	float region_threshold[CE_DAMAGE_REGIONS];
 	boolean damage_regions = FALSE;
-	long node_bsps[MAXIMUM_NODES];
+	int32_t node_bsps[MAXIMUM_NODES];
 	short node_region[MAXIMUM_NODES];
 	boolean node_multi[MAXIMUM_NODES];
 	short coll_node[MAXIMUM_NODES];
@@ -3601,9 +3601,9 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 	(the blood that pools where it falls) the Elite's own blood */
 	if (!strncmp(biped->name, "elite", 5) || (!strncmp(biped->name, "heretic", 7) && !strstr(biped->name, "grunt")))
 	{
-		long blood = host->kit_find(c, 'effe', "effects\\blood collision elite large");
-		long material_count = (long)read32(host->at(c, root + offsetof(struct collision_model, resistance.materials)));
-		unsigned long materials = read32(host->at(c, root + offsetof(struct collision_model, resistance.materials) + 4));
+		int32_t blood = host->kit_find(c, 'effe', "effects\\blood collision elite large");
+		int32_t material_count = (int32_t)read32(host->at(c, root + offsetof(struct collision_model, resistance.materials)));
+		uint32_t materials = read32(host->at(c, root + offsetof(struct collision_model, resistance.materials) + 4));
 
 		for (i = 0; i < material_count && materials >= host->link; i++)
 			write16(host->at(c, materials - host->link + 0x48 * i + 0x24), 14);
@@ -3620,8 +3620,8 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 	if (species == _h2_damage_spartan)
 	{
 		short body_class = h2_damage_armor_class_named(cache, "hard_metal_thin_hum_masterchief");
-		long body_count = (long)read32(host->at(c, root + offsetof(struct collision_model, resistance.materials)));
-		unsigned long body_materials = read32(host->at(c, root + offsetof(struct collision_model, resistance.materials) + 4));
+		int32_t body_count = (int32_t)read32(host->at(c, root + offsetof(struct collision_model, resistance.materials)));
+		uint32_t body_materials = read32(host->at(c, root + offsetof(struct collision_model, resistance.materials) + 4));
 
 		platform_log("h2 bipeds: %s: body armor class %d (hard_metal_thin_hum_masterchief)", biped->name, (int)body_class);
 		for (i = 0; body_class != NONE && i < body_count && body_materials >= host->link; i++)
@@ -3653,13 +3653,13 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 			no headshot) */
 			{
 				short section;
-				unsigned long section_flags;
+				uint32_t section_flags;
 				boolean found = h2_damage_material_section_flags(cache, biped->h2_biped_tag, h2_cache_read32(cache, h2_materials + 4 * i),
 					&section, &section_flags);
 
 				material_map[i] = found && (section_flags & 0x80) ? 0 : strstr(name, "leg") ? 2 : 1;
 				if (getenv("HALO_LOG_HEADSHOTS"))
-					platform_log("h2 bipeds: %s: material %s: section %d flags %04lx: %s (by its name: %s)", biped->name, name, (int)section,
+					platform_log("h2 bipeds: %s: material %s: section %d flags %04x: %s (by its name: %s)", biped->name, name, (int)section,
 						section_flags, material_map[i] == 0 ? "headshotable" : "not headshotable", strstr(name, "head") ? "head" : "not head");
 			}
 			/* (a character's armor classes: the model's materials by name -> global
@@ -3668,21 +3668,21 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 			if (species == NONE && !getenv("HALO_H2_DAMAGE_AS_IS"))
 			{
 				struct h2_cache_tag h;
-				long hm_count;
-				unsigned long hm_block;
+				int32_t hm_count;
+				uint32_t hm_block;
 
 				if (h2_cache_tag_get(cache, biped->h2_hlmt_tag, &h) && h2_cache_block(cache, h.address + 0x58, 0x14, &hm_count, &hm_block))
 				{
-					long m2;
+					int32_t m2;
 
 					for (m2 = 0; m2 < hm_count; m2++)
 					{
 						char other[64];
 
-						name_of(cache, h2_cache_read32(cache, hm_block + 0x14 * (unsigned long)m2), other, sizeof(other));
+						name_of(cache, h2_cache_read32(cache, hm_block + 0x14 * (uint32_t)m2), other, sizeof(other));
 						if (!strcmp(name, other))
 						{
-							short armor_class = h2_damage_armor_class(cache, h2_cache_read32(cache, hm_block + 0x14 * (unsigned long)m2 + 0xC));
+							short armor_class = h2_damage_armor_class(cache, h2_cache_read32(cache, hm_block + 0x14 * (uint32_t)m2 + 0xC));
 							short base = material_map[i];
 
 							if (getenv("HALO_H2_DEBUG"))
@@ -3705,19 +3705,19 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 			{
 				if (shield_material == NONE)
 				{
-					unsigned long field = root + offsetof(struct collision_model, resistance.materials);
-					long count = (long)read32(host->at(c, field));
-					unsigned long old = read32(host->at(c, field + 4));
+					uint32_t field = root + offsetof(struct collision_model, resistance.materials);
+					int32_t count = (int32_t)read32(host->at(c, field));
+					uint32_t old = read32(host->at(c, field + 4));
 
 					if (count > 1 && old >= host->link)
 					{
-						unsigned long copy = host->block(c, field, count + 1, sizeof(struct damage_resistance_material));
+						uint32_t copy = host->block(c, field, count + 1, sizeof(struct damage_resistance_material));
 						struct damage_resistance_material *m;
 
 						if (host->failed(c))
 							return FALSE;
 						memmove(host->at(c, copy), host->at(c, old - host->link), sizeof(struct damage_resistance_material) * (size_t)count);
-						m = (struct damage_resistance_material *)host->at(c, copy + sizeof(struct damage_resistance_material) * (unsigned long)count);
+						m = (struct damage_resistance_material *)host->at(c, copy + sizeof(struct damage_resistance_material) * (uint32_t)count);
 						*m = *(struct damage_resistance_material *)host->at(c, copy + sizeof(struct damage_resistance_material));
 						snprintf(m->name, sizeof(m->name), "shield");
 						m->material_type = 30;      /* (the Elite's energy shield's impacts) */
@@ -3740,9 +3740,9 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 		if (shield_material != NONE && material_count > 0 &&
 			h2_damage_material_ignores_shields(cache, biped->h2_biped_tag, h2_cache_read32(cache, h2_materials)))
 		{
-			long count = (long)read32(host->at(c, root + offsetof(struct collision_model, resistance.materials)));
-			unsigned long block = read32(host->at(c, root + offsetof(struct collision_model, resistance.materials) + 4));
-			long character = h2_cache_tag_find(cache, 'char', "objects\\characters\\jackal\\ai\\jackal");
+			int32_t count = (int32_t)read32(host->at(c, root + offsetof(struct collision_model, resistance.materials)));
+			uint32_t block = read32(host->at(c, root + offsetof(struct collision_model, resistance.materials) + 4));
+			int32_t character = h2_cache_tag_find(cache, 'char', "objects\\characters\\jackal\\ai\\jackal");
 			struct h2_cache_tag t2;
 
 			for (i = 0; i < count && block >= host->link; i++)
@@ -3752,15 +3752,15 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 			}
 			if (character != NONE && h2_cache_tag_get(cache, character, &t2))
 			{
-				long vitality_count;
-				unsigned long vitality;
+				int32_t vitality_count;
+				uint32_t vitality;
 
 				if (h2_cache_block(cache, t2.address + 0x3C, 0x70, &vitality_count, &vitality) && vitality_count > 0)
 				{
-					unsigned long delay_bits = h2_cache_read32(cache, vitality + 0x48), time_bits = h2_cache_read32(cache, vitality + 0x4C);
+					uint32_t delay_bits = h2_cache_read32(cache, vitality + 0x48), time_bits = h2_cache_read32(cache, vitality + 0x4C);
 					float delay, time;
 
-					unsigned long resistance = root + offsetof(struct collision_model, resistance);
+					uint32_t resistance = root + offsetof(struct collision_model, resistance);
 
 					memcpy(&delay, &delay_bits, 4);
 					memcpy(&time, &time_bits, 4);
@@ -3805,8 +3805,8 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 	/* (the collision model's nodes: the model's of the same names - a node
 	the model left out, its ancestor's) */
 	{
-		long coll_count, k2;
-		unsigned long coll_nodes;
+		int32_t coll_count, k2;
+		uint32_t coll_nodes;
 
 		for (i = 0; i < MAXIMUM_NODES; i++)
 			coll_node[i] = NONE;
@@ -3842,8 +3842,8 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 		node_region[i] = 0, node_multi[i] = FALSE;
 	for (i = 0; i < region_count; i++)
 	{
-		long permutation_count, bsp_count, p;
-		unsigned long permutations, bsps;
+		int32_t permutation_count, bsp_count, p;
+		uint32_t permutations, bsps;
 		short model_region = NONE, mr;
 		char region_name[64];
 
@@ -3873,7 +3873,7 @@ H2_ALIGN static boolean collision_write(struct h2_biped_host const *host, struct
 					}
 				}
 			}
-			platform_log("h2 bipeds: %s: region %s: its collision by permutation (%ld of the model's %ld)", biped->name, region_name,
+			platform_log("h2 bipeds: %s: region %s: its collision by permutation (%d of the model's %d)", biped->name, region_name,
 				permutation_count, biped->regions[model_region].permutation_count);
 			continue;
 		}
@@ -3898,8 +3898,8 @@ section's vitality: its "~damaged" permutation shown when it is reached
 materials name */
 	{
 		struct h2_cache_tag h;
-		long hlmt_materials = 0, info_count = 0, section_count = 0;
-		unsigned long hlmt_material_block = 0, info = 0, sections = 0;
+		int32_t hlmt_materials = 0, info_count = 0, section_count = 0;
+		uint32_t hlmt_material_block = 0, info = 0, sections = 0;
 
 		for (i = 0; i < MAXIMUM_MATERIALS; i++)
 			material_region[i] = NONE;
@@ -3911,33 +3911,33 @@ materials name */
 			h2_cache_block(cache, h.address + 0x60, 0xF8, &info_count, &info) && info_count > 0 &&
 			h2_cache_block(cache, info + 0xBC, 0x38, &section_count, &sections))
 		{
-			long material_count;
-			unsigned long h2_materials;
+			int32_t material_count;
+			uint32_t h2_materials;
 
 			if (h2_cache_block(cache, t.address + 0x14, 4, &material_count, &h2_materials))
 			{
 				for (i = 0; i < material_count && i < MAXIMUM_MATERIALS; i++)
 				{
 					char name[64], other[64];
-					long m, response_count, k2;
+					int32_t m, response_count, k2;
 					short section = NONE;
-					unsigned long responses;
+					uint32_t responses;
 
 					name_of(cache, h2_cache_read32(cache, h2_materials + 4 * i), name, sizeof(name));
 					for (m = 0; m < hlmt_materials && section == NONE; m++)
 					{
-						name_of(cache, h2_cache_read32(cache, hlmt_material_block + 0x14 * (unsigned long)m), other, sizeof(other));
+						name_of(cache, h2_cache_read32(cache, hlmt_material_block + 0x14 * (uint32_t)m), other, sizeof(other));
 						if (!strcmp(name, other))
-							section = read16(h2_cache_at(cache, hlmt_material_block + 0x14 * (unsigned long)m + 6, 2));
+							section = read16(h2_cache_at(cache, hlmt_material_block + 0x14 * (uint32_t)m + 6, 2));
 					}
 					if (section < 0 || section >= section_count ||
-						!h2_cache_block(cache, sections + 0x38 * (unsigned long)section + 0xC, 0x50, &response_count, &responses))
+						!h2_cache_block(cache, sections + 0x38 * (uint32_t)section + 0xC, 0x50, &response_count, &responses))
 					{
 						continue;
 					}
 					for (k2 = 0; k2 < response_count && material_region[i] == NONE; k2++)
 					{
-						unsigned long response = responses + 0x50 * (unsigned long)k2;
+						uint32_t response = responses + 0x50 * (uint32_t)k2;
 						short r;
 
 						if (read16(h2_cache_at(cache, response + 0x20, 2)) != 4)
@@ -3947,7 +3947,7 @@ materials name */
 						{
 							if (biped->regions[r].destroyable && !strcmp(biped->regions[r].name, other))
 							{
-								float vitality = readf(h2_cache_at(cache, sections + 0x38 * (unsigned long)section + 8, 4));
+								float vitality = readf(h2_cache_at(cache, sections + 0x38 * (uint32_t)section + 8, 4));
 
 								material_region[i] = r;
 								region_threshold[r] = vitality > 0.0f && vitality < 1.0f ? vitality : 1.0f;
@@ -3966,7 +3966,7 @@ materials name */
 			thruster, regions 8 and 9, never collide) */
 			short r, region_total = (short)MIN(biped->region_count,
 				getenv("HALO_H2_EXTRA_REGIONS_OFF") ? MAXIMUM_REGIONS_PER_OBJECT : CE_DAMAGE_REGIONS);
-			unsigned long out = host->block(c, root + offsetof(struct collision_model, resistance.regions), region_total, CE_DAMAGE_REGION_SIZE);
+			uint32_t out = host->block(c, root + offsetof(struct collision_model, resistance.regions), region_total, CE_DAMAGE_REGION_SIZE);
 
 			for (r = 0; r < region_total && !host->failed(c); r++)
 			{
@@ -3991,7 +3991,7 @@ materials name */
 			damage threshold (never destroyed: Halo 2's shield section only
 			absorbs, damage.c) */
 			short r, needed = 0, region_total;
-			long stock = (long)read32(host->at(c, root + offsetof(struct collision_model, resistance.regions)));
+			int32_t stock = (int32_t)read32(host->at(c, root + offsetof(struct collision_model, resistance.regions)));
 
 			for (i = 0; i < MAXIMUM_NODES; i++)
 			{
@@ -4001,10 +4001,10 @@ materials name */
 			region_total = (short)MIN(MIN(biped->region_count, getenv("HALO_H2_EXTRA_REGIONS_OFF") ? MAXIMUM_REGIONS_PER_OBJECT : CE_DAMAGE_REGIONS), MAX(needed, 0));
 			if (region_total > stock && stock >= 1)
 			{
-				unsigned long field = root + offsetof(struct collision_model, resistance.regions);
-				unsigned long old = read32(host->at(c, field + 4));
+				uint32_t field = root + offsetof(struct collision_model, resistance.regions);
+				uint32_t old = read32(host->at(c, field + 4));
 				unsigned char first[CE_DAMAGE_REGION_SIZE];
-				unsigned long out;
+				uint32_t out;
 
 				out = 0;
 				if (old >= host->link)
@@ -4026,7 +4026,7 @@ materials name */
 					host->reference(c, out + CE_DAMAGE_REGION_SIZE * r + 0x38, 'effe', 0xFFFFFFFFUL);
 					host->block(c, out + CE_DAMAGE_REGION_SIZE * r + 0x48, 0, 0x34);
 				}
-				platform_log("h2 bipeds: %s: resistance regions: %d (the stock model's %ld): its collision's regions", biped->name,
+				platform_log("h2 bipeds: %s: resistance regions: %d (the stock model's %d): its collision's regions", biped->name,
 					(int)region_total, stock);
 			}
 		}
@@ -4048,10 +4048,10 @@ materials name */
 	}
 	for (i = 0; i < biped->node_count && !host->failed(c); i++)
 	{
-		unsigned long bsps_out;
-		long written = 0, r;
+		uint32_t bsps_out;
+		int32_t written = 0, r;
 
-		long votes[CE_DAMAGE_REGIONS];
+		int32_t votes[CE_DAMAGE_REGIONS];
 
 		if (!node_bsps[i])
 			continue;
@@ -4059,8 +4059,8 @@ materials name */
 		bsps_out = host->block(c, nodes + CE_COLLISION_NODE_SIZE * i + 0x34, node_bsps[i], CE_COLLISION_BSP_SIZE);
 		for (r = 0; r < region_count && !host->failed(c); r++)
 		{
-			long permutation_count, bsp_count, p;
-			unsigned long permutations, bsps;
+			int32_t permutation_count, bsp_count, p;
+			uint32_t permutations, bsps;
 			char region_name[64];
 
 			if (!h2_cache_block(cache, regions + 0xC * r + 4, 0x14, &permutation_count, &permutations) || permutation_count < 1)
@@ -4073,12 +4073,12 @@ materials name */
 				continue;
 			for (p = 0; p < (node_multi[i] ? permutation_count : 1) && !host->failed(c); p++)
 			{
-			long slot = NONE;
+			int32_t slot = NONE;
 
 			if (node_multi[i])
 			{
 				char permutation_name[64];
-				long q;
+				int32_t q;
 
 				name_of(cache, h2_cache_read32(cache, permutations + 0x14 * p), permutation_name, sizeof(permutation_name));
 				for (q = 0; q < biped->regions[node_region[i]].permutation_count && slot == NONE; q++)
@@ -4097,7 +4097,7 @@ materials name */
 				continue;
 			for (j = 0; j < bsp_count && (node_multi[i] || written < node_bsps[i]); j++)
 			{
-				long at = node_multi[i] ? slot : written;
+				int32_t at = node_multi[i] ? slot : written;
 
 				if (COLL_NODE(read16(h2_cache_at(cache, bsps + 0x44 * j, 2))) != i)
 					continue;
@@ -4106,8 +4106,8 @@ materials name */
 				/* (the surfaces' materials: the stock model's) */
 				{
 					unsigned char *b = host->at(c, bsps_out + CE_COLLISION_BSP_SIZE * at);
-					long surface_count = (long)read32(b + 12 * 5);
-					unsigned long surfaces = read32(b + 12 * 5 + 4) - host->link;
+					int32_t surface_count = (int32_t)read32(b + 12 * 5);
+					uint32_t surfaces = read32(b + 12 * 5 + 4) - host->link;
 
 					for (k = 0; k < surface_count; k++)
 					{
@@ -4139,8 +4139,8 @@ materials name */
 	/* pathfinding spheres: Halo 2's (0x24, 0x14 each: node, flags,
 	centre, radius) */
 	{
-		long sphere_count;
-		unsigned long h2_spheres;
+		int32_t sphere_count;
+		uint32_t h2_spheres;
 
 		if (h2_cache_block(cache, t.address + 0x24, 0x14, &sphere_count, &h2_spheres))
 		{
@@ -4165,7 +4165,7 @@ materials name */
 collision model these, its nodes' places in them */
 /* the overshield shaders made: a biped tag's id and its overshield's
 shader's (h2_bipeds_overshield_shader) */
-static struct { unsigned long biped, shader; } overshields[NUMBER_OF_H2_BIPEDS];
+static struct { uint32_t biped, shader; } overshields[NUMBER_OF_H2_BIPEDS];
 static short overshield_count = 0;
 
 /* whether Halo 2's biped flies, as biped_write makes it fly: a vehicle its
@@ -4175,7 +4175,7 @@ H2_ALIGN static boolean biped_flies_in(struct h2_cache *cache, struct made_biped
 {
 	struct h2_cache_tag t;
 	unsigned char const *h;
-	unsigned long physics = biped->h2_group == 'crea' ? 0xD4 : 0x264;
+	uint32_t physics = biped->h2_group == 'crea' ? 0xD4 : 0x264;
 
 	if (!strcmp(biped->name, "bugger"))
 		return TRUE;
@@ -4212,7 +4212,7 @@ H2_ALIGN static void biped_values_write(struct h2_cache *cache, struct made_bipe
 	{
 		struct h2_cache_tag t;
 		unsigned char const *h;
-		unsigned long physics = biped->h2_group == 'crea' ? 0xD4 : 0x264;
+		uint32_t physics = biped->h2_group == 'crea' ? 0xD4 : 0x264;
 
 		/* (a vehicle its AI flies - the Enforcer -: a sphere its bounding
 		radius's half, flying at its vehicle's top speed - forward 0x1F4,
@@ -4252,7 +4252,7 @@ H2_ALIGN static void biped_values_write(struct h2_cache *cache, struct made_bipe
 			float standing = readf(h + physics + 4), crouching = readf(h + physics + 8), radius = readf(h + physics + 0xC);
 			float camera_standing = physics == 0x264 ? readf(h + 0x218) : 0.0f, camera_crouching = physics == 0x264 ? readf(h + 0x21C) : 0.0f;
 			float bounding = readf(h + 4);
-			unsigned long physics_flags = read32(h + physics);
+			uint32_t physics_flags = read32(h + physics);
 
 			if (standing > 0.2f && standing < 2.0f && crouching > 0.1f && crouching <= standing && radius > 0.05f && radius < 1.0f)
 			{
@@ -4326,7 +4326,7 @@ H2_ALIGN static void biped_values_write(struct h2_cache *cache, struct made_bipe
 					biped->name, flight[4], flight[5], flight[6], flight[7], flight[8] * 57.29578f);
 			}
 			if (getenv("HALO_H2_DEBUG"))
-				platform_log("h2 bipeds: %s: collision %.3f/%.3f radius %.3f, camera %.3f/%.3f, bounding %.3f, physics flags %lx", biped->name,
+				platform_log("h2 bipeds: %s: collision %.3f/%.3f radius %.3f, camera %.3f/%.3f, bounding %.3f, physics flags %x", biped->name,
 					standing, crouching, radius, camera_standing, camera_crouching, bounding, physics_flags);
 		}
 	}
@@ -4455,11 +4455,11 @@ H2_ALIGN static void biped_values_write(struct h2_cache *cache, struct made_bipe
 /* its Halo 2 biped's (unit's) first camera track (its tracks at 0xE8, 8
 bytes each, a 'trak' reference; the track's control points at 4, 0x1C
 each: a position and an orientation): its control points kept, their count */
-H2_ALIGN static long biped_camera_track_read(struct h2_cache *cache, struct made_biped *biped)
+H2_ALIGN static int32_t biped_camera_track_read(struct h2_cache *cache, struct made_biped *biped)
 {
 	struct h2_cache_tag t, track_tag;
-	long tracks, track, point_count, n;
-	unsigned long track_block, point_block;
+	int32_t tracks, track, point_count, n;
+	uint32_t track_block, point_block;
 
 	biped->camera_point_count = 0;
 	if (biped->h2_biped_tag == NONE || !h2_cache_tag_get(cache, biped->h2_biped_tag, &t) ||
@@ -4471,7 +4471,7 @@ H2_ALIGN static long biped_camera_track_read(struct h2_cache *cache, struct made
 	}
 	for (n = 0; n < point_count && n < 16; n++)
 	{
-		unsigned char const *p = h2_cache_at(cache, point_block + 0x1C * (unsigned long)n, 0x1C);
+		unsigned char const *p = h2_cache_at(cache, point_block + 0x1C * (uint32_t)n, 0x1C);
 		int q;
 
 		if (!p)
@@ -4480,7 +4480,7 @@ H2_ALIGN static long biped_camera_track_read(struct h2_cache *cache, struct made
 			memcpy(&biped->camera_points[n][q], p + 4 * q, 4);
 	}
 	biped->camera_point_count = n;
-	platform_log("h2 bipeds: %s: its camera track %s, %ld points (level %.2f back, %.2f up)", biped->name, h2_cache_tag_name(cache, track), n,
+	platform_log("h2 bipeds: %s: its camera track %s, %d points (level %.2f back, %.2f up)", biped->name, h2_cache_tag_name(cache, track), n,
 		n ? biped->camera_points[n / 2][0] : 0.0f, n ? biped->camera_points[n / 2][2] : 0.0f);
 	return n;
 }
@@ -4489,8 +4489,8 @@ H2_ALIGN static long biped_camera_track_read(struct h2_cache *cache, struct made
 H2_ALIGN static void biped_camera_track_write(struct h2_biped_host const *host, struct made_biped const *biped)
 {
 	void *c = host->context;
-	unsigned long root, points;
-	long n;
+	uint32_t root, points;
+	int32_t n;
 
 	if (biped->camera_local == NONE)
 		return;
@@ -4503,17 +4503,17 @@ H2_ALIGN static void biped_camera_track_write(struct h2_biped_host const *host, 
 		int q;
 
 		for (q = 0; q < 7; q++)
-			memcpy(host->at(c, points + 0x3C * (unsigned long)n + 4 * (unsigned long)q), &biped->camera_points[n][q], 4);
+			memcpy(host->at(c, points + 0x3C * (uint32_t)n + 4 * (uint32_t)q), &biped->camera_points[n][q], 4);
 	}
 	host->set_root(c, biped->first_tag + biped->camera_local, root);
 }
 
 H2_ALIGN static boolean biped_write(struct h2_biped_host const *host, struct made_biped *biped, struct made_biped const *model,
-	long graph_tag, long kit_biped, boolean collision_made)
+	int32_t graph_tag, int32_t kit_biped, boolean collision_made)
 {
 	void *c = host->context;
-	unsigned long kit_root = kit_biped != NONE ? host->root_of(c, kit_biped) : 0;
-	unsigned long root;
+	uint32_t kit_root = kit_biped != NONE ? host->root_of(c, kit_biped) : 0;
+	uint32_t root;
 	unsigned char *o;
 	short n;
 
@@ -4545,7 +4545,7 @@ H2_ALIGN static boolean biped_write(struct h2_biped_host const *host, struct mad
 	/* (its unit camera's track Halo 2's - the follow and death camera) */
 	if (biped->shares == NONE && biped->camera_local != NONE)
 	{
-		unsigned long tracks = host->block(c, root + offsetof(struct biped_definition, unit.camera.unit_camera_tracks), 1, 28);
+		uint32_t tracks = host->block(c, root + offsetof(struct biped_definition, unit.camera.unit_camera_tracks), 1, 28);
 
 		if (!host->failed(c))
 			host->reference(c, tracks, 'trak', host->tag_id(c, biped->first_tag + biped->camera_local));
@@ -4576,7 +4576,7 @@ change colour block (0x2C each), permutations (0x1C: weight, lower, upper)) */
 		struct h2_change_colours *h2 = malloc(sizeof(*h2));
 		boolean from_tag = h2 && !getenv("HALO_H2_BIPED_OLD_COLOURS") && h2_change_colours_read(host->cache, biped->h2_biped_tag, h2);
 		int slots = from_tag && h2->count[3] ? 4 : 3;
-		unsigned long colours = host->block(c, root + offsetof(struct biped_definition, object.change_colors), slots, 0x2C);
+		uint32_t colours = host->block(c, root + offsetof(struct biped_definition, object.change_colors), slots, 0x2C);
 		short shield_function = 0;
 		int k, j;
 
@@ -4607,8 +4607,8 @@ change colour block (0x2C each), permutations (0x1C: weight, lower, upper)) */
 		}
 		for (k = 0; k < slots && !host->failed(c); k++)
 		{
-			long count = from_tag && k >= 2 ? h2->count[k] : 1, p;
-			unsigned long permutations = count ? host->block(c, colours + 0x2C * k + 0x20, count, 0x1C) : 0;
+			int32_t count = from_tag && k >= 2 ? h2->count[k] : 1, p;
+			uint32_t permutations = count ? host->block(c, colours + 0x2C * k + 0x20, count, 0x1C) : 0;
 
 			if (host->failed(c))
 				break;
@@ -4669,14 +4669,14 @@ gathering costs */
 #if defined(__GLIBC__) && !defined(HALO_VITA)
 struct h2_biped_mallinfo2 { size_t arena, ordblks, smblks, hblks, hblkhd, usmblks, fsmblks, uordblks, fordblks, keepcost; };
 extern struct h2_biped_mallinfo2 h2_biped_mallinfo2(void) __asm__("mallinfo2");
-static unsigned long heap_in_use(void)
+static uint32_t heap_in_use(void)
 {
 	struct h2_biped_mallinfo2 info = h2_biped_mallinfo2();
 
-	return (unsigned long)(info.uordblks + info.hblkhd);
+	return (uint32_t)(info.uordblks + info.hblkhd);
 }
 #else
-static unsigned long heap_in_use(void)
+static uint32_t heap_in_use(void)
 {
 	return 0;
 }
@@ -4705,7 +4705,7 @@ enum
 struct graph_ahead
 {
 	int wanted, done;               /* (done: atomic, the thread's) */
-	long jmad_tag;
+	int32_t jmad_tag;
 	short node_count;
 	int flies;
 	char names[MAXIMUM_NODES][32];
@@ -4730,7 +4730,7 @@ static struct
 	struct graph_ahead *items;      /* NUMBER_OF_H2_BIPEDS */
 	struct made_biped *scratch;
 	unsigned long long started, finished;
-	long made, taken, dropped;
+	int32_t made, taken, dropped;
 	int stop;                       /* (atomic: the build's heap had no room - none made more, none kept) */
 } graphs_ahead;
 
@@ -4754,7 +4754,7 @@ H2_ALIGN static void *graphs_ahead_thread(void *argument)
 	{
 		struct graph_ahead *g = &graphs_ahead.items[b];
 		struct h2_cache_tag t, hlmt, model;
-		long hlmt_tag;
+		int32_t hlmt_tag;
 		char why[160];
 
 		if (!g->wanted || __atomic_load_n(&graphs_ahead.stop, __ATOMIC_ACQUIRE))
@@ -4874,11 +4874,11 @@ H2_ALIGN void h2_bipeds_graphs_ahead_begin(
 	HALO_H2_GRAPHS_AHEAD_MB, 16) */
 	{
 		char const *setting = getenv("HALO_H2_GRAPHS_AHEAD_MB");
-		unsigned long wanted = (setting ? (unsigned long)atol(setting) : 16UL) * 1024UL * 1024UL, left = h2_build_heap_room_left();
+		uint32_t wanted = (setting ? (uint32_t)atol(setting) : 16UL) * 1024UL * 1024UL, left = h2_build_heap_room_left();
 
 		if (left < wanted)
 		{
-			platform_log("h2 bipeds: the graphs not made ahead: the build's heap has %lu KB left (%lu KB wanted)", left / 1024,
+			platform_log("h2 bipeds: the graphs not made ahead: the build's heap has %u KB left (%u KB wanted)", left / 1024,
 				wanted / 1024);
 			return;
 		}
@@ -4951,7 +4951,7 @@ H2_ALIGN void h2_bipeds_graphs_ahead_end(
 	{
 		h2_build_heap_pressure_remove(graphs_ahead_release);
 		pthread_join(graphs_ahead.thread, NULL);
-		platform_log("h2 bipeds: the graphs made ahead: %ld made, %ld taken, %ld let go for the build's heap, in %.0f ms on their own "
+		platform_log("h2 bipeds: the graphs made ahead: %d made, %d taken, %d let go for the build's heap, in %.0f ms on their own "
 			"thread", graphs_ahead.made, graphs_ahead.taken, graphs_ahead.dropped,
 			(graphs_ahead.finished - graphs_ahead.started) / 1000.0);
 	}
@@ -4985,8 +4985,8 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 {
 	struct h2_bipeds *bipeds;
 	short b;
-	long tags = 0;
-	unsigned long heap_before = heap_in_use();
+	int32_t tags = 0;
+	uint32_t heap_before = heap_in_use();
 
 	if (getenv("HALO_H2_NO_BIPEDS") || !h2_map_source_supports(host->cache, _h2_map_subsystem_bipeds))
 		return NULL;
@@ -5011,7 +5011,7 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 		}
 		bipeds->bipeds[b] = biped;
 		struct h2_cache_tag t, hlmt;
-		long hlmt_tag;
+		int32_t hlmt_tag;
 		char why[160];
 
 		if (b == 0)
@@ -5111,7 +5111,7 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 		leader's, Regret's -: each of its shaders drawn as it, its own map's
 		brightness in the hologram's tint, added) */
 		{
-			long hologram = h2_cache_reference(host->cache, hlmt.address + 0xF0);
+			int32_t hologram = h2_cache_reference(host->cache, hlmt.address + 0xF0);
 			struct h2_cache_tag shader;
 
 			char control[64];
@@ -5125,7 +5125,7 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 				(!strcmp(control, "one") || strstr(control, "hologram")) && !getenv("HALO_H2_NO_HOLOGRAMS"))
 			{
 				float tint[3];
-				long k;
+				int32_t k;
 				struct h2_hologram_pass pass;
 				boolean real_pass = h2_hologram_pass_read(host->cache, hologram, &pass);
 
@@ -5156,8 +5156,8 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 		the same but for its brightness under camouflage) - a shader of its
 		own, a plasma, if there is room) */
 		{
-			long info_count;
-			unsigned long info;
+			int32_t info_count;
+			uint32_t info;
 
 			if (h2_cache_block(host->cache, hlmt.address + 0x60, 0xF8, &info_count, &info) && info_count > 0 &&
 				h2_cache_reference(host->cache, info + 0xF0) != NONE && biped->shader_count < MAXIMUM_MATERIALS &&
@@ -5183,9 +5183,9 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 			if (h2_cache_block(host->cache, hlmt.address + 0x60, 0xF8, &info_count, &info) && info_count > 0 &&
 				biped->shader_count < MAXIMUM_MATERIALS && !getenv("HALO_H2_PLASMA_SHIELD_OLD"))
 			{
-				long shield = h2_cache_reference(host->cache, info + 0x84);
+				int32_t shield = h2_cache_reference(host->cache, info + 0x84);
 				struct h2_cache_tag st;
-				long template_tag;
+				int32_t template_tag;
 				char const *template_name;
 
 				if (shield != NONE && h2_cache_tag_get(host->cache, shield, &st) &&
@@ -5208,8 +5208,8 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 					{
 						struct h2_plasma_shield_pass const *p = &s->shield_pass;
 
-						platform_log("h2 bipeds: %s: shield hit %s (%s): pass %s, mode %d, wide %06lx..%06lx%s sharp %06lx..%06lx%s center %06lx..%06lx%s "
-							"color %06lx..%06lx%s glancing %06lx..%06lx%s, shapes %d %d %d %d %d, scales %.0f %.0f, noise 0 x %s%.2f y %s%.2f z %s%.2f, "
+						platform_log("h2 bipeds: %s: shield hit %s (%s): pass %s, mode %d, wide %06x..%06x%s sharp %06x..%06x%s center %06x..%06x%s "
+							"color %06x..%06x%s glancing %06x..%06x%s, shapes %d %d %d %d %d, scales %.0f %.0f, noise 0 x %s%.2f y %s%.2f z %s%.2f, "
 							"noise 1 x %s%.2f y %s%.2f z %s%.2f, offset %s%.3f, input '%s'", biped->name, h2_cache_tag_name(host->cache, shield),
 							template_name, s->shield_pass_read ? "read" : "NOT read", (int)p->mode,
 							p->colour_low[0], p->colour_high[0], p->colour_by_input[0] ? "*" : "", p->colour_low[1], p->colour_high[1], p->colour_by_input[1] ? "*" : "",
@@ -5228,8 +5228,8 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 			}
 		}
 		if (getenv("HALO_H2_DEBUG"))
-			platform_log("h2 bipeds: %s: its model made: the heap %ld KB more than before", biped->name,
-				((long)heap_in_use() - (long)heap_before) / 1024);
+			platform_log("h2 bipeds: %s: its model made: the heap %d KB more than before", biped->name,
+				((int32_t)heap_in_use() - (int32_t)heap_before) / 1024);
 		if (biped->node_count > RENDERER_NODES)
 		{
 			/* (a model of more nodes than the renderer skins at
@@ -5324,8 +5324,8 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 			continue;
 		}
 		if (getenv("HALO_H2_DEBUG"))
-			platform_log("h2 bipeds: %s: its graph made: the heap %ld KB more than before", biped->name,
-				((long)heap_in_use() - (long)heap_before) / 1024);
+			platform_log("h2 bipeds: %s: its graph made: the heap %d KB more than before", biped->name,
+				((int32_t)heap_in_use() - (int32_t)heap_before) / 1024);
 		biped->made = TRUE;
 		biped->first_tag = tags;
 		biped->local_first_tag = tags;
@@ -5342,7 +5342,7 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 		{
 			struct h2_biped_report *r = &biped->report;
 			struct h2_graph_report graph;
-			long i, level;
+			int32_t i, level;
 
 			snprintf(r->name, sizeof(r->name), "%s", biped->name);
 			r->nodes = biped->node_count;
@@ -5368,8 +5368,8 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 			r->animations = graph.animations;
 			r->animation_bytes = graph.bytes;
 			r->made = TRUE;
-			platform_log("h2 bipeds: %s (%s): %ld nodes, %ld markers, %ld regions (%ld permutations), triangles by level %ld %ld %ld %ld %ld, "
-				"%ld animations (%ld KB), %ld shaders",
+			platform_log("h2 bipeds: %s (%s): %d nodes, %d markers, %d regions (%d permutations), triangles by level %d %d %d %d %d, "
+				"%d animations (%d KB), %d shaders",
 				biped->name, biped->h2_biped, r->nodes, r->markers, r->regions, r->permutations, r->triangles[0], r->triangles[1], r->triangles[2],
 				r->triangles[3], r->triangles[4], r->animations, r->animation_bytes / 1024, biped->shader_count);
 		}
@@ -5414,7 +5414,7 @@ H2_ALIGN struct h2_bipeds *h2_bipeds_gather(
 	biped_slot_settle(bipeds, NUMBER_OF_H2_BIPEDS - 1);
 	bipeds->tag_count = tags;
 	if (getenv("HALO_H2_DEBUG"))
-		platform_log("h2 bipeds: gathered: the heap %ld KB more than before", ((long)heap_in_use() - (long)heap_before) / 1024);
+		platform_log("h2 bipeds: gathered: the heap %d KB more than before", ((int32_t)heap_in_use() - (int32_t)heap_before) / 1024);
 	if (!tags)
 	{
 		h2_bipeds_free(bipeds);
@@ -5448,21 +5448,21 @@ its tags load - a level loaded from its file draws Halo 2's overshield too,
 not only one made in this session (Nov 3 2026: the table was filled only as
 a level was made, as the weapons' fields were). NONE count: not read (the
 reader off, HALO_H2_OVERSHIELD_READER=0): the made level's table, as before */
-static struct { unsigned long biped, shader; } overshields_loaded[NUMBER_OF_H2_BIPEDS];
+static struct { uint32_t biped, shader; } overshields_loaded[NUMBER_OF_H2_BIPEDS];
 static short overshields_loaded_count = NONE;
 
-H2_ALIGN long h2_bipeds_overshield_shader(
-	long definition_index)
+H2_ALIGN int32_t h2_bipeds_overshield_shader(
+	int32_t definition_index)
 {
 	short count = overshields_loaded_count != NONE ? overshields_loaded_count : overshield_count;
 	short i;
 
 	for (i = 0; i < count; i++)
 	{
-		unsigned long biped = overshields_loaded_count != NONE ? overshields_loaded[i].biped : overshields[i].biped;
+		uint32_t biped = overshields_loaded_count != NONE ? overshields_loaded[i].biped : overshields[i].biped;
 
-		if (biped == (unsigned long)definition_index)
-			return (long)(overshields_loaded_count != NONE ? overshields_loaded[i].shader : overshields[i].shader);
+		if (biped == (uint32_t)definition_index)
+			return (int32_t)(overshields_loaded_count != NONE ? overshields_loaded[i].shader : overshields[i].shader);
 	}
 	return NONE;
 }
@@ -5493,7 +5493,7 @@ H2_ALIGN void h2_bipeds_overshield_colour(
 	}
 }
 
-H2_ALIGN long h2_bipeds_tag_count(
+H2_ALIGN int32_t h2_bipeds_tag_count(
 	struct h2_bipeds const *bipeds)
 {
 	return bipeds ? bipeds->tag_count : 0;
@@ -5501,17 +5501,17 @@ H2_ALIGN long h2_bipeds_tag_count(
 
 H2_ALIGN boolean h2_bipeds_tag_describe(
 	struct h2_bipeds const *bipeds,
-	long index,
-	unsigned long *group,
+	int32_t index,
+	uint32_t *group,
 	char *name,
-	long name_size)
+	int32_t name_size)
 {
 	short b;
 
 	for (b = 0; bipeds && b < NUMBER_OF_H2_BIPEDS; b++)
 	{
 		struct made_biped const *biped = &(*bipeds->bipeds[b]);
-		long local = index - biped->first_tag;
+		int32_t local = index - biped->first_tag;
 
 		if (!biped->made || local < 0 || local >= (biped->shares != NONE ? 1 : _tag_shaders + biped->shader_count +
 			(biped->graph_of == b ? 1 : 0) + (biped->camera_local != NONE ? 1 : 0)))
@@ -5554,10 +5554,10 @@ H2_ALIGN boolean h2_bipeds_tag_describe(
 	return FALSE;
 }
 
-H2_ALIGN long h2_bipeds_buffer_count(
+H2_ALIGN int32_t h2_bipeds_buffer_count(
 	struct h2_bipeds const *bipeds)
 {
-	long count = 0, g;
+	int32_t count = 0, g;
 	short b;
 
 	for (b = 0; bipeds && b < NUMBER_OF_H2_BIPEDS; b++)
@@ -5574,14 +5574,14 @@ H2_ALIGN long h2_bipeds_buffer_count(
 copies are private to them): the distances and the speeds baked from them */
 struct h2_ce_falling_damage
 {
-	long unused0[2];
+	int32_t unused0[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference references[5];
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -5598,16 +5598,16 @@ engine's has unused words), and the falls: harmful from 6 world units to
 the worst at 10, deadly at 14 (their speeds as this engine keeps them, a
 tick's, gravity being Halo 2's on its levels). The damage tags stay the
 stock ones (the damage groups') */
-H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_globals)
+H2_ALIGN static void globals_write(struct h2_biped_host const *host, int32_t kit_globals)
 {
 	void *c = host->context;
 	struct h2_cache *cache = host->cache;
 	struct h2_cache_tag t;
-	long h2_globals;
-	unsigned long globals;
+	int32_t h2_globals;
+	uint32_t globals;
 	unsigned char const *g;
-	long count, i;
-	unsigned long address;
+	int32_t count, i;
+	uint32_t address;
 
 	if (kit_globals == NONE || getenv("HALO_H2_STOCK_PLAYER_PHYSICS") || !(globals = host->root_of(c, kit_globals)))
 		return;
@@ -5618,16 +5618,16 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 	if (h2_cache_block(cache, t.address + 0xF0, 0x80, &count, &address) && count > 0 &&
 		(g = h2_cache_at(cache, address, 0x80)) != NULL)
 	{
-		unsigned long field = globals + offsetof(struct game_globals, player_control);
-		long own = (long)read32(host->at(c, field));
-		unsigned long block = read32(host->at(c, field + 4));
+		uint32_t field = globals + offsetof(struct game_globals, player_control);
+		int32_t own = (int32_t)read32(host->at(c, field));
+		uint32_t block = read32(host->at(c, field + 4));
 
 		if (own > 0 && block >= host->link && readf(g + 0x4C) > 0.0f && readf(g + 0x50) > 0.0f)
 		{
 			unsigned char *o = host->at(c, block - host->link);
 			struct game_globals_player_control *p = (struct game_globals_player_control *)o;
-			long points;
-			unsigned long curve;
+			int32_t points;
+			uint32_t curve;
 
 			p->look_acceleration_time = readf(g + 0x4C);
 			p->look_acceleration_scale = readf(g + 0x50);
@@ -5669,7 +5669,7 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 			}
 			if (h2_cache_block(cache, address + 0x74, 4, &points, &curve) && points >= 2 && points <= 32)
 			{
-				unsigned long out = host->block(c, block - host->link + offsetof(struct game_globals_player_control, look_function), points, 4);
+				uint32_t out = host->block(c, block - host->link + offsetof(struct game_globals_player_control, look_function), points, 4);
 
 				for (i = 0; i < points && !host->failed(c); i++)
 					{
@@ -5705,9 +5705,9 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 	if (h2_cache_block(cache, t.address + 0x130, 0xA0, &count, &address) && count > 0 &&
 		(g = h2_cache_at(cache, address, 0xA0)) != NULL)
 	{
-		unsigned long field = globals + offsetof(struct game_globals, player_information);
-		long own = (long)read32(host->at(c, field));
-		unsigned long block = read32(host->at(c, field + 4));
+		uint32_t field = globals + offsetof(struct game_globals, player_information);
+		int32_t own = (int32_t)read32(host->at(c, field));
+		uint32_t block = read32(host->at(c, field + 4));
 		float run_forward = readf(g + 0x2C), run_backward = readf(g + 0x30), run_sideways = readf(g + 0x34);
 		float run_acceleration = readf(g + 0x38), sneak_forward = readf(g + 0x3C), sneak_backward = readf(g + 0x40);
 		float sneak_sideways = readf(g + 0x44), sneak_acceleration = readf(g + 0x48), airborne = readf(g + 0x4C);
@@ -5758,7 +5758,7 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 				p->minimum_stun_time, p->maximum_stun_time, p->grenade_origin.i, p->grenade_origin.j, p->grenade_origin.k);
 		}
 		else
-			platform_log("h2 player information: Halo 2's block not taken (count %ld, run %.2f/%.2f/%.2f)", count, run_forward,
+			platform_log("h2 player information: Halo 2's block not taken (count %d, run %.2f/%.2f/%.2f)", count, run_forward,
 				run_backward, run_sideways);
 	}
 	/* the difficulty's scales (H2: block at 0xF8, laid out as this engine's:
@@ -5772,9 +5772,9 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 		h2_cache_block(cache, t.address + 0xF8, sizeof(struct game_globals_difficulty_information), &count, &address) &&
 		count > 0 && (g = h2_cache_at(cache, address, sizeof(struct game_globals_difficulty_information))) != NULL)
 	{
-		unsigned long field = globals + offsetof(struct game_globals, difficulty_information);
-		long own = (long)read32(host->at(c, field));
-		unsigned long block = read32(host->at(c, field + 4));
+		uint32_t field = globals + offsetof(struct game_globals, difficulty_information);
+		int32_t own = (int32_t)read32(host->at(c, field));
+		uint32_t block = read32(host->at(c, field + 4));
 		float easy = readf(g), legendary = readf(g + 12);
 
 		if (own > 0 && block >= host->link && easy > 0.0f && easy <= legendary && legendary < 10.0f)
@@ -5808,14 +5808,14 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 				d->values[_game_difficulty_value_enemy_shield][2], d->values[_game_difficulty_value_enemy_shield][3]);
 		}
 		else
-			platform_log("h2 difficulty: Halo 2's block not taken (count %ld, first %.2f..%.2f)", count, easy, legendary);
+			platform_log("h2 difficulty: Halo 2's block not taken (count %d, first %.2f..%.2f)", count, easy, legendary);
 	}
 	/* falling damage (H2: block at 0x140: harmful from 0x8, to 0xC, deadly at 0x20) */
 	if (h2_cache_block(cache, t.address + 0x140, 0x4C, &count, &address) && count > 0 && (g = h2_cache_at(cache, address, 0x24)) != NULL)
 	{
-		unsigned long field = globals + offsetof(struct game_globals, falling_damage);
-		long own = (long)read32(host->at(c, field));
-		unsigned long block = read32(host->at(c, field + 4));
+		uint32_t field = globals + offsetof(struct game_globals, falling_damage);
+		int32_t own = (int32_t)read32(host->at(c, field));
+		uint32_t block = read32(host->at(c, field + 4));
 		float lower = readf(g + 0x8), upper = readf(g + 0xC), deadly = readf(g + 0x20);
 
 		if (own > 0 && block >= host->link && lower > 0.0f && upper > lower && deadly > upper)
@@ -5838,13 +5838,13 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 		2's: globals\falling and globals\distance, h2_damage.c) */
 		{
 			static char const *const kit_names[2] = { "globals\\falling", "globals\\distance" };
-			static unsigned long const h2_fields[2] = { 0x10, 0x24 };
-			long k;
+			static uint32_t const h2_fields[2] = { 0x10, 0x24 };
+			int32_t k;
 
 			for (k = 0; k < 2; k++)
 			{
-				long kit = host->kit_find(c, 'jpt!', kit_names[k]);
-				unsigned long root = kit != NONE ? host->root_of(c, kit) : 0;
+				int32_t kit = host->kit_find(c, 'jpt!', kit_names[k]);
+				uint32_t root = kit != NONE ? host->root_of(c, kit) : 0;
 
 				if (root)
 					h2_damage_effect_write(cache, h2_cache_reference(cache, address + h2_fields[k]), host->at(c, root), damage_write_real);
@@ -5859,21 +5859,21 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 		vehicle_killed_unit (none)) */
 		{
 			static char const *const kit_names[2] = { "globals\\vehicle_collision", "globals\\vehicle_killed_unit" };
-			long h2_effects[2] = { NONE, NONE }, k, collision_count;
-			unsigned long collision;
+			int32_t h2_effects[2] = { NONE, NONE }, k, collision_count;
+			uint32_t collision;
 
 			if (h2_cache_block(cache, t.address + 0xB8, 0x8, &collision_count, &collision) && collision_count > 0)
 				h2_effects[0] = h2_cache_reference(cache, collision);
 			h2_effects[1] = h2_cache_reference(cache, address + 0x34);
 			for (k = 0; k < 2; k++)
 			{
-				long kit = host->kit_find(c, 'jpt!', kit_names[k]);
-				unsigned long root = kit != NONE ? host->root_of(c, kit) : 0;
+				int32_t kit = host->kit_find(c, 'jpt!', kit_names[k]);
+				uint32_t root = kit != NONE ? host->root_of(c, kit) : 0;
 
 				if (root && h2_effects[k] != NONE)
 					h2_damage_effect_write(cache, h2_effects[k], host->at(c, root), damage_write_real);
 				else
-					platform_log("h2 vehicle collision damage: no %s (kit %ld, Halo 2's %ld)", kit_names[k], kit, h2_effects[k]);
+					platform_log("h2 vehicle collision damage: no %s (kit %d, Halo 2's %d)", kit_names[k], kit, h2_effects[k]);
 			}
 		}
 	}
@@ -5882,13 +5882,13 @@ H2_ALIGN static void globals_write(struct h2_biped_host const *host, long kit_gl
 H2_ALIGN boolean h2_bipeds_write(
 	struct h2_bipeds *bipeds,
 	struct h2_biped_host const *host,
-	long first_tag)
+	int32_t first_tag)
 {
 	void *c = host->context;
 	struct h2_biped_host local = *host;
-	long kit_globals = host->kit_find(c, 'matg', "globals\\globals");
-	long kit_biped = host->kit_find(c, 'bipd', "characters\\cyborg_mp\\cyborg_mp");
-	long kit_collision = NONE;
+	int32_t kit_globals = host->kit_find(c, 'matg', "globals\\globals");
+	int32_t kit_biped = host->kit_find(c, 'bipd', "characters\\cyborg_mp\\cyborg_mp");
+	int32_t kit_collision = NONE;
 	short b;
 	boolean spartan = FALSE;
 
@@ -5904,14 +5904,14 @@ H2_ALIGN boolean h2_bipeds_write(
 	/* (the stock biped's collision model: its reference's tag id) */
 	if (kit_biped != NONE && host->root_of(c, kit_biped))
 	{
-		unsigned long id = read32(host->at(c, host->root_of(c, kit_biped) + offsetof(struct biped_definition, object.collision_model) + 12));
+		uint32_t id = read32(host->at(c, host->root_of(c, kit_biped) + offsetof(struct biped_definition, object.collision_model) + 12));
 
-		kit_collision = id != 0xFFFFFFFFUL ? (long)(id & 0xFFFF) : NONE;
+		kit_collision = id != 0xFFFFFFFFUL ? (int32_t)(id & 0xFFFF) : NONE;
 	}
 	for (b = 0; b < NUMBER_OF_H2_BIPEDS; b++)
 	{
 		struct made_biped *biped = &(*bipeds->bipeds[b]);
-		unsigned long graph;
+		uint32_t graph;
 		boolean collision;
 
 		if (!biped->made)
@@ -5938,7 +5938,7 @@ H2_ALIGN boolean h2_bipeds_write(
 		collision model's outcome as a models_only pass found it) */
 		if (host->no_models)
 		{
-			long g;
+			int32_t g;
 
 			for (g = 0; g < biped->geometry_count; g++)
 			{
@@ -5953,8 +5953,8 @@ H2_ALIGN boolean h2_bipeds_write(
 			collision = (!host->collision_stub || biped->collision_made) && collision_write(&local, biped, kit_collision);
 			if (!collision)
 			{
-				unsigned long kit_root = kit_collision != NONE ? host->root_of(c, kit_collision) : 0;
-				unsigned long root = kit_root ? host->alloc(c, CE_COLLISION_SIZE) : 0;
+				uint32_t kit_root = kit_collision != NONE ? host->root_of(c, kit_collision) : 0;
+				uint32_t root = kit_root ? host->alloc(c, CE_COLLISION_SIZE) : 0;
 
 				if (!root || host->failed(c))
 					return FALSE;
@@ -5978,7 +5978,7 @@ H2_ALIGN boolean h2_bipeds_write(
 		}
 		/* (the model's parts took this many buffer entries) */
 		{
-			long g;
+			int32_t g;
 
 			for (g = 0; g < biped->geometry_count; g++)
 			{
@@ -6004,13 +6004,13 @@ H2_ALIGN boolean h2_bipeds_write(
 			/* (its tag a copy of the stock one's, unused - the tag check refuses
 			a tag whose data is another's: a Prophet's, whose model has no
 			collision model of Halo 2's) */
-			unsigned long kit_root = kit_collision != NONE ? host->root_of(c, kit_collision) : 0;
-			unsigned long root = kit_root ? host->alloc(c, CE_COLLISION_SIZE) : 0;
+			uint32_t kit_root = kit_collision != NONE ? host->root_of(c, kit_collision) : 0;
+			uint32_t root = kit_root ? host->alloc(c, CE_COLLISION_SIZE) : 0;
 
 			platform_log("h2 bipeds: %s: its collision model not made: the stock one's", biped->name);
 			if (!root || host->failed(c))
 			{
-				platform_log("h2 bipeds: %s: no stock collision model either (kit tag %ld, kit root %lu, tag data %s)", biped->name,
+				platform_log("h2 bipeds: %s: no stock collision model either (kit tag %d, kit root %u, tag data %s)", biped->name,
 					kit_collision, kit_root, host->failed(c) ? "out of room" : "fine");
 				return FALSE;
 			}
@@ -6039,9 +6039,9 @@ H2_ALIGN boolean h2_bipeds_write(
 
 		if (sscanf(getenv("HALO_H2_BIPED_SHOWCASE"), "%f,%f,%f,%f", &x, &y, &z, &yaw) == 4)
 		{
-			long count = 0, slot = 0;
-			unsigned long palette, placements;
-			static unsigned long const colours[4] = { 0xFFC02020UL, 0xFF2040C0UL, 0xFFE0E0E0UL, 0xFF20A040UL };
+			int32_t count = 0, slot = 0;
+			uint32_t palette, placements;
+			static uint32_t const colours[4] = { 0xFFC02020UL, 0xFF2040C0UL, 0xFFE0E0E0UL, 0xFF20A040UL };
 			float radians = yaw * 3.14159265f / 180.0f;
 
 			for (b = 0; b < NUMBER_OF_H2_BIPEDS; b++)
@@ -6072,16 +6072,16 @@ H2_ALIGN boolean h2_bipeds_write(
 				}
 				slot++;
 			}
-			platform_log("h2 bipeds: showcase: %ld bipeds placed at %.2f %.2f %.2f facing %.0f", 2 * count, x, y, z, yaw);
+			platform_log("h2 bipeds: showcase: %d bipeds placed at %.2f %.2f %.2f facing %.0f", 2 * count, x, y, z, yaw);
 		}
 	}
 	/* the game's multiplayer unit: the Spartan */
 	if (spartan && kit_globals != NONE && !getenv("HALO_H2_STOCK_PLAYER"))
 	{
-		unsigned long globals = host->root_of(c, kit_globals);
-		unsigned long field = globals + offsetof(struct game_globals, multiplayer_information);
-		long count = (long)read32(host->at(c, field));
-		unsigned long information = read32(host->at(c, field + 4));
+		uint32_t globals = host->root_of(c, kit_globals);
+		uint32_t field = globals + offsetof(struct game_globals, multiplayer_information);
+		int32_t count = (int32_t)read32(host->at(c, field));
+		uint32_t information = read32(host->at(c, field + 4));
 
 		if (count > 0 && information >= host->link)
 		{
@@ -6097,13 +6097,13 @@ H2_ALIGN boolean h2_bipeds_write(
 	stock player, cannot: none of its labels) */
 	if (spartan && kit_globals != NONE && strstr(h2_cache_scenario_path(host->cache), "\\solo\\") && !getenv("HALO_H2_STOCK_PLAYER"))
 	{
-		unsigned long globals = host->root_of(c, kit_globals);
-		unsigned long field = globals + offsetof(struct game_globals, player_information);
-		long count = (long)read32(host->at(c, field));
-		unsigned long information = read32(host->at(c, field + 4));
+		uint32_t globals = host->root_of(c, kit_globals);
+		uint32_t field = globals + offsetof(struct game_globals, player_information);
+		int32_t count = (int32_t)read32(host->at(c, field));
+		uint32_t information = read32(host->at(c, field + 4));
 		struct h2_cache_tag scenario;
-		long starts = 0;
-		unsigned long start_elements;
+		int32_t starts = 0;
+		uint32_t start_elements;
 		short type = 0, biped = H2_BIPED_SPARTAN;
 
 		if (h2_cache_tag_get(host->cache, h2_cache_scenario_tag(host->cache), &scenario) &&
@@ -6137,7 +6137,7 @@ H2_ALIGN boolean h2_bipeds_report(
 	return TRUE;
 }
 
-H2_ALIGN long h2_bipeds_biped_tag(
+H2_ALIGN int32_t h2_bipeds_biped_tag(
 	struct h2_bipeds const *bipeds,
 	short biped)
 {
@@ -6146,12 +6146,12 @@ H2_ALIGN long h2_bipeds_biped_tag(
 	return (*bipeds->bipeds[biped]).first_tag + _tag_biped;
 }
 
-H2_ALIGN unsigned long h2_bipeds_default_variant(
+H2_ALIGN uint32_t h2_bipeds_default_variant(
 	struct h2_cache *cache,
-	long h2_object_tag)
+	int32_t h2_object_tag)
 {
 	struct h2_cache_tag t;
-	unsigned long name;
+	uint32_t name;
 
 	if (h2_object_tag == NONE || !h2_cache_tag_get(cache, h2_object_tag, &t) || t.size < 0x34)
 		return 0;
@@ -6161,7 +6161,7 @@ H2_ALIGN unsigned long h2_bipeds_default_variant(
 
 H2_ALIGN boolean h2_bipeds_tag_flies(
 	struct h2_cache *cache,
-	long h2_object_tag)
+	int32_t h2_object_tag)
 {
 	struct h2_cache_tag t;
 
@@ -6203,11 +6203,11 @@ H2_ALIGN short h2_bipeds_for_unit_name(
 	return NONE;
 }
 
-H2_ALIGN long h2_bipeds_made_from(
+H2_ALIGN int32_t h2_bipeds_made_from(
 	struct h2_cache *cache,
 	short biped)
 {
-	long tag = NONE;
+	int32_t tag = NONE;
 
 	if (biped < 0 || biped >= NUMBER_OF_H2_BIPEDS)
 		return NONE;
@@ -6236,12 +6236,12 @@ H2_ALIGN long h2_bipeds_made_from(
 H2_ALIGN short h2_bipeds_variant_number(
 	struct h2_cache *cache,
 	short biped,
-	long h2_biped_tag,
-	unsigned long variant_name)
+	int32_t h2_biped_tag,
+	uint32_t variant_name)
 {
 	struct h2_cache_tag t, h;
-	long hlmt, made_hlmt, made, count, i;
-	unsigned long variants;
+	int32_t hlmt, made_hlmt, made, count, i;
+	uint32_t variants;
 
 	if (biped < 0 || biped >= NUMBER_OF_H2_BIPEDS || h2_biped_tag == NONE)
 		return NONE;
@@ -6278,16 +6278,16 @@ H2_ALIGN char const *h2_bipeds_source_path(
 	return biped >= 0 && biped < NUMBER_OF_H2_BIPEDS ? biped_sources[biped].biped : NULL;
 }
 
-H2_ALIGN unsigned long h2_bipeds_source_group(
+H2_ALIGN uint32_t h2_bipeds_source_group(
 	short biped)
 {
 	return biped >= 0 && biped < NUMBER_OF_H2_BIPEDS ? biped_sources[biped].group : 0;
 }
 
-H2_ALIGN long h2_bipeds_biped_tag_planned(
+H2_ALIGN int32_t h2_bipeds_biped_tag_planned(
 	struct h2_bipeds const *bipeds,
 	short biped,
-	long first_tag)
+	int32_t first_tag)
 {
 	if (!bipeds || biped < 0 || biped >= NUMBER_OF_H2_BIPEDS || !(*bipeds->bipeds[biped]).made)
 		return NONE;
@@ -6318,7 +6318,7 @@ H2_ALIGN void h2_bipeds_part_palettes(
 	void)
 {
 	struct tag_iterator iterator;
-	long tag_index, models = 0, parts = 0, failed = 0;
+	int32_t tag_index, models = 0, parts = 0, failed = 0;
 
 	/* (the same tags again - a revert, no load -: their parts already
 	renumbered, the palettes made then kept) */
@@ -6334,7 +6334,7 @@ H2_ALIGN void h2_bipeds_part_palettes(
 			continue;
 		}
 		geometry_parts = (struct tag_block const *)((unsigned char *)xbox_pointer(model->geometries.address) + GEOMETRY_PARTS);
-		if (geometry_parts->count > 0 && TEST_FLAG(*(unsigned long *)H2_XP(geometry_parts->address), PART_PALETTE_MADE_BIT))
+		if (geometry_parts->count > 0 && TEST_FLAG(*(uint32_t *)H2_XP(geometry_parts->address), PART_PALETTE_MADE_BIT))
 			return;
 	}
 	custom_edition_part_palette_add(NULL, NULL, 0);
@@ -6342,7 +6342,7 @@ H2_ALIGN void h2_bipeds_part_palettes(
 	while ((tag_index = tag_iterator_next(&iterator)) != NONE)
 	{
 		struct model *model = (struct model *)tag_get('mode', tag_index);
-		long g;
+		int32_t g;
 
 		if (strncmp(tag_get_name(tag_index), "h2\\characters\\", 14) || model->nodes.count < RENDERER_SKINNED_NODES + 1)
 			continue;
@@ -6351,18 +6351,18 @@ H2_ALIGN void h2_bipeds_part_palettes(
 		{
 			struct tag_block const *geometry_parts =
 				(struct tag_block const *)((unsigned char *)xbox_pointer(model->geometries.address) + CE_MODEL_GEOMETRY_SIZE * g + GEOMETRY_PARTS);
-			long p;
+			int32_t p;
 
 			for (p = 0; p < geometry_parts->count; p++)
 			{
 				unsigned char *part = (unsigned char *)H2_XP(geometry_parts->address) + PART_BYTES * p;
-				unsigned long *flags = (unsigned long *)part;
+				uint32_t *flags = (uint32_t *)part;
 				struct vertex_buffer *buffer = (struct vertex_buffer *)(part + PART_VERTEX_BUFFER);
-				long vertex_count = *(long *)(part + PART_VERTEX_BUFFER + 4);
+				int32_t vertex_count = *(int32_t *)(part + PART_VERTEX_BUFFER + 4);
 				unsigned char *vertices = *(unsigned char **)(part + PART_VERTEX_BUFFER + 0xC);
 				unsigned char palette[RENDERER_SKINNED_NODES], local[MODEL_NODES];
 				short count = 0;
-				long v;
+				int32_t v;
 				boolean fits = TRUE;
 
 				if (!vertices || vertex_count <= 0)
@@ -6415,7 +6415,7 @@ H2_ALIGN void h2_bipeds_part_palettes(
 		}
 	}
 	if (models)
-		platform_log("h2 bipeds: %ld models of more nodes than the renderer skins at once: %ld parts drawn their own nodes at a time%s",
+		platform_log("h2 bipeds: %d models of more nodes than the renderer skins at once: %d parts drawn their own nodes at a time%s",
 			models, parts, failed ? " (some parts name too many: drawn with the model's first nodes)" : "");
 }
 
@@ -6430,7 +6430,7 @@ void h2_bipeds_overshields_map_loaded(void)
 {
 	char const *off = getenv("HALO_H2_OVERSHIELD_READER");
 	struct tag_iterator iterator;
-	long tag_index, differ = 0;
+	int32_t tag_index, differ = 0;
 	short count = 0;
 
 	overshields_loaded_count = NONE;
@@ -6443,7 +6443,7 @@ void h2_bipeds_overshields_map_loaded(void)
 		char const *name = tag_get_name(tag_index);
 		char shader[256];
 		char const *model, *slash;
-		long shader_index;
+		int32_t shader_index;
 
 		if (!name || strncmp(name, "h2\\characters\\", 14) || biped->object.model.index == NONE ||
 			!(model = tag_get_name(biped->object.model.index)) || !(slash = strrchr(model, '\\')))
@@ -6453,8 +6453,8 @@ void h2_bipeds_overshields_map_loaded(void)
 		snprintf(shader, sizeof(shader), "%.*sshaders\\overshield", (int)(slash + 1 - model), model);
 		if ((shader_index = tag_loaded('spla', shader)) == NONE)
 			continue;
-		overshields_loaded[count].biped = (unsigned long)tag_index;
-		overshields_loaded[count].shader = (unsigned long)shader_index;
+		overshields_loaded[count].biped = (uint32_t)tag_index;
+		overshields_loaded[count].shader = (uint32_t)shader_index;
 		count++;
 	}
 	overshields_loaded_count = count;
@@ -6471,7 +6471,7 @@ void h2_bipeds_overshields_map_loaded(void)
 		}
 		if (count != overshield_count)
 			differ++;
-		platform_log("h2 bipeds: overshields check: %d made, %d found, %ld differ", overshield_count, count, differ);
+		platform_log("h2 bipeds: overshields check: %d made, %d found, %d differ", overshield_count, count, differ);
 	}
 	if (count)
 		platform_log("h2 bipeds: %d overshield shaders found by name", count);
@@ -6486,16 +6486,16 @@ struct loaded_host
 {
 	unsigned char *base;
 	boolean failed;
-	long found_count;
-	struct { long index; unsigned long group; } found[16];
+	int32_t found_count;
+	struct { int32_t index; uint32_t group; } found[16];
 };
 
-static unsigned char *loaded_at(void *context, unsigned long offset)
+static unsigned char *loaded_at(void *context, uint32_t offset)
 {
 	return ((struct loaded_host *)context)->base + offset;
 }
 
-static unsigned long loaded_block(void *context, unsigned long field, long count, unsigned long element_size)
+static uint32_t loaded_block(void *context, uint32_t field, int32_t count, uint32_t element_size)
 {
 	struct loaded_host *h = context;
 	struct tag_block const *block = (struct tag_block const *)(h->base + field);
@@ -6506,7 +6506,7 @@ static unsigned long loaded_block(void *context, unsigned long field, long count
 		h->failed = TRUE;
 		return 0;
 	}
-	return (unsigned long)((unsigned char *)H2_XP(block->address) - h->base);
+	return (uint32_t)((unsigned char *)H2_XP(block->address) - h->base);
 }
 
 static boolean loaded_failed(void *context)
@@ -6514,18 +6514,18 @@ static boolean loaded_failed(void *context)
 	return ((struct loaded_host *)context)->failed;
 }
 
-static long loaded_kit_find(void *context, unsigned long group, char const *name)
+static int32_t loaded_kit_find(void *context, uint32_t group, char const *name)
 {
 	struct loaded_host *h = context;
 	struct tag_iterator iterator;
-	long index;
+	int32_t index;
 
-	tag_iterator_new(&iterator, (long)group);
+	tag_iterator_new(&iterator, (int32_t)group);
 	while ((index = tag_iterator_next(&iterator)) != NONE)
 	{
 		if (tag_get_name(index) && !strcmp(tag_get_name(index), name))
 		{
-			if (h->found_count < (long)(sizeof(h->found) / sizeof(h->found[0])))
+			if (h->found_count < (int32_t)(sizeof(h->found) / sizeof(h->found[0])))
 			{
 				h->found[h->found_count].index = index;
 				h->found[h->found_count++].group = group;
@@ -6536,15 +6536,15 @@ static long loaded_kit_find(void *context, unsigned long group, char const *name
 	return NONE;
 }
 
-static unsigned long loaded_root_of(void *context, long index)
+static uint32_t loaded_root_of(void *context, int32_t index)
 {
 	struct loaded_host *h = context;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h->found_count; k++)
 	{
 		if (h->found[k].index == index)
-			return (unsigned long)((unsigned char *)tag_get((long)h->found[k].group, index) - h->base);
+			return (uint32_t)((unsigned char *)tag_get((int32_t)h->found[k].group, index) - h->base);
 	}
 	return 0;
 }
@@ -6567,7 +6567,7 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 	struct loaded_host loaded;
 	struct h2_cache *cache;
 	char why[160];
-	long globals;
+	int32_t globals;
 	unsigned char *root, *before = NULL;
 
 	/* (the last map's units' children forgotten) */
@@ -6588,7 +6588,7 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 	host.failed = loaded_failed;
 	host.kit_find = loaded_kit_find;
 	host.root_of = loaded_root_of;
-	host.link = (unsigned long)H2_XA(loaded.base);
+	host.link = (uint32_t)H2_XA(loaded.base);
 	root = (unsigned char *)tag_get('matg', globals);
 	if (getenv("HALO_H2_WEAPON_VALUES_PERTURB"))
 	{
@@ -6601,10 +6601,10 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 	}
 	{
 		struct game_globals *g = (struct game_globals *)root;
-		struct { unsigned char *at; unsigned long size; char const *what; } parts[7];
+		struct { unsigned char *at; uint32_t size; char const *what; } parts[7];
 		static char const *const damage_names[4] = { "globals\\falling", "globals\\distance", "globals\\vehicle_collision",
 			"globals\\vehicle_killed_unit" };
-		long part_count = 0, k;
+		int32_t part_count = 0, k;
 
 		parts[part_count].at = root, parts[part_count].size = sizeof(struct game_globals), parts[part_count++].what = "root";
 		if (g->player_control.count > 0)
@@ -6615,7 +6615,7 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 				parts[part_count++].what = "player information";
 		for (k = 0; k < 4; k++)
 		{
-			long damage = loaded_kit_find(&loaded, 'jpt!', damage_names[k]);
+			int32_t damage = loaded_kit_find(&loaded, 'jpt!', damage_names[k]);
 
 			if (damage != NONE)
 				parts[part_count].at = (unsigned char *)tag_get('jpt!', damage), parts[part_count].size = sizeof(struct damage_effect_definition),
@@ -6625,7 +6625,7 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 			sizeof(struct game_globals_player_control) + sizeof(struct game_globals_player_information) +
 			4 * sizeof(struct damage_effect_definition))) != NULL)
 		{
-			unsigned long at = 0;
+			uint32_t at = 0;
 
 			for (k = 0; k < part_count; at += parts[k].size, k++)
 				memcpy(before + at, parts[k].at, parts[k].size);
@@ -6633,15 +6633,15 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 		globals_write(&host, globals);
 		if (before)
 		{
-			unsigned long at = 0;
+			uint32_t at = 0;
 
 			for (k = 0; k < part_count; at += parts[k].size, k++)
 			{
-				unsigned long changed = 0, b;
+				uint32_t changed = 0, b;
 
 				for (b = 0; b < parts[k].size; b++)
 					changed += before[at + b] != parts[k].at[b];
-				platform_log("h2 weapon values: check: globals\\globals %s: %lu bytes changed%s", parts[k].what, changed,
+				platform_log("h2 weapon values: check: globals\\globals %s: %u bytes changed%s", parts[k].what, changed,
 					loaded.failed ? " (a block of another count: not all written)" : "");
 			}
 			free(before);
@@ -6657,7 +6657,7 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 		for (b = 0; biped && b < NUMBER_OF_H2_BIPEDS; b++)
 		{
 			char name[160];
-			long index;
+			int32_t index;
 			unsigned char *o, *biped_before = NULL;
 
 			snprintf(name, sizeof(name), "h2\\characters\\%s_mp\\%s_mp", biped_sources[b].name, biped_sources[b].name);
@@ -6677,11 +6677,11 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 			biped_values_write(cache, biped, o);
 			if (biped_before)
 			{
-				unsigned long changed = 0, k;
+				uint32_t changed = 0, k;
 
 				for (k = 0; k < sizeof(struct biped_definition); k++)
 					changed += biped_before[k] != o[k];
-				platform_log("h2 weapon values: check: %s: %lu bytes changed", name, changed);
+				platform_log("h2 weapon values: check: %s: %u bytes changed", name, changed);
 				free(biped_before);
 			}
 		}
@@ -6691,9 +6691,9 @@ void h2_bipeds_globals_map_loaded(char const *map_name)
 }
 
 /* (piece J) a character's multipurpose map made again alone (h2_biped.h) */
-long h2_biped_multipurpose_again(struct h2_biped_host const *host, char const *name, unsigned long const *args)
+int32_t h2_biped_multipurpose_again(struct h2_biped_host const *host, char const *name, uint32_t const *args)
 {
-	return multipurpose_make(host, name, (long)args[0], (long)args[1], (long)args[2], args[3] != 0);
+	return multipurpose_make(host, name, (int32_t)args[0], (int32_t)args[1], (int32_t)args[2], args[3] != 0);
 }
 
 /* ---- Halo 2's variant child objects on a unit (runtime) ----
@@ -6725,7 +6725,7 @@ struct h2_unit_children
 		char parent_marker[32];
 		char child_marker[32];
 		char destroyed_by_region[32];   /* (a parent's region whose destruction takes it; "" none) */
-		long definition_index;
+		int32_t definition_index;
 	} child[H2_UNIT_CHILDREN];
 };
 
@@ -6741,7 +6741,7 @@ static void h2_bipeds_children_reset(void)
 }
 
 /* the Halo 2 biped a unit's definition was made of (h2\characters\NAME_mp\NAME_mp) */
-static short unit_children_biped_of(long definition_index)
+static short unit_children_biped_of(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 	char kind[64];
@@ -6752,7 +6752,7 @@ static short unit_children_biped_of(long definition_index)
 		return NONE;
 	name += 14;
 	end = strstr(name, "_mp\\");
-	if (!end || end - name >= (long)sizeof(kind))
+	if (!end || end - name >= (int32_t)sizeof(kind))
 		return NONE;
 	memcpy(kind, name, (size_t)(end - name));
 	kind[end - name] = 0;
@@ -6770,8 +6770,8 @@ static struct h2_unit_children const *unit_children_get(short biped, short varia
 	struct h2_cache *cache = h2_scripts_cache();
 	struct h2_unit_children *k;
 	struct h2_cache_tag t, model;
-	long unit, variant_count, child_count, info_count, section_count, c, s, r;
-	unsigned long variants, children, info = 0, sections = 0;
+	int32_t unit, variant_count, child_count, info_count, section_count, c, s, r;
+	uint32_t variants, children, info = 0, sections = 0;
 	short variant = NONE, i;
 
 	if (biped == NONE)
@@ -6794,18 +6794,18 @@ static struct h2_unit_children const *unit_children_get(short biped, short varia
 		variant = (short)(variant_number - 1);
 	else
 	{
-		unsigned long default_name = h2_bipeds_default_variant(cache, unit);
-		long v;
+		uint32_t default_name = h2_bipeds_default_variant(cache, unit);
+		int32_t v;
 
 		for (v = 0; v < variant_count && variant == NONE; v++)
 		{
 			char name[64];
 
-			if (default_name && h2_cache_read32(cache, variants + 0x38 * (unsigned long)v) == default_name)
+			if (default_name && h2_cache_read32(cache, variants + 0x38 * (uint32_t)v) == default_name)
 				variant = (short)v;
 			else if (!default_name)
 			{
-				name_of(cache, h2_cache_read32(cache, variants + 0x38 * (unsigned long)v), name, sizeof(name));
+				name_of(cache, h2_cache_read32(cache, variants + 0x38 * (uint32_t)v), name, sizeof(name));
 				if (!strcmp(name, "default"))
 					variant = (short)v;
 			}
@@ -6820,7 +6820,7 @@ static struct h2_unit_children const *unit_children_get(short biped, short varia
 	k->biped = biped;
 	k->variant_number = variant_number;
 	k->variant = variant;
-	if (!h2_cache_block(cache, variants + 0x38 * (unsigned long)variant + 0x1C, 0x10, &child_count, &children))
+	if (!h2_cache_block(cache, variants + 0x38 * (uint32_t)variant + 0x1C, 0x10, &child_count, &children))
 		return k;
 	/* (the model's damage info, 0x60 (0xF8 each): its sections at 0xBC (0x38), their responses at 0xC (0x50)) */
 	if (h2_cache_block(cache, model.address + 0x60, 0xF8, &info_count, &info) && info_count > 0)
@@ -6829,8 +6829,8 @@ static struct h2_unit_children const *unit_children_get(short biped, short varia
 		section_count = 0;
 	for (c = 0; c < child_count && k->count < H2_UNIT_CHILDREN; c++)
 	{
-		unsigned long element = children + 0x10 * (unsigned long)c;
-		long child = h2_cache_reference(cache, element + 8);
+		uint32_t element = children + 0x10 * (uint32_t)c;
+		int32_t child = h2_cache_reference(cache, element + 8);
 		char path[256];
 		struct h2_cache_tag ct;
 		char const *short_name;
@@ -6852,14 +6852,14 @@ static struct h2_unit_children const *unit_children_get(short biped, short varia
 		/* (the region whose destroyed response names this marker) */
 		for (s = 0; s < section_count && !k->child[k->count].destroyed_by_region[0]; s++)
 		{
-			long response_count;
-			unsigned long responses;
+			int32_t response_count;
+			uint32_t responses;
 
-			if (!h2_cache_block(cache, sections + 0x38 * (unsigned long)s + 0xC, 0x50, &response_count, &responses))
+			if (!h2_cache_block(cache, sections + 0x38 * (uint32_t)s + 0xC, 0x50, &response_count, &responses))
 				continue;
 			for (r = 0; r < response_count; r++)
 			{
-				unsigned long response = responses + 0x50 * (unsigned long)r;
+				uint32_t response = responses + 0x50 * (uint32_t)r;
 				char marker[32];
 
 				unsigned char const *state = h2_cache_at(cache, response + 0x20, 2);
@@ -6891,7 +6891,7 @@ static boolean unit_children_on(void)
 }
 
 /* (objects.c, object_new: the unit complete) */
-void h2_bipeds_children_create(long object_index)
+void h2_bipeds_children_create(int32_t object_index)
 {
 	struct object_datum *object;
 	struct h2_unit_children const *k;
@@ -6906,7 +6906,7 @@ void h2_bipeds_children_create(long object_index)
 	for (i = 0; k && i < k->count; i++)
 	{
 		struct object_placement_data data;
-		long child;
+		int32_t child;
 
 		object_placement_data_new(&data, k->child[i].definition_index, NONE);
 		data.position = object->object.position;
@@ -6918,7 +6918,7 @@ void h2_bipeds_children_create(long object_index)
 }
 
 /* (damage.c, object_destroy_region: the region named destroyed) */
-void h2_bipeds_children_region_destroyed(long object_index, char const *region_name)
+void h2_bipeds_children_region_destroyed(int32_t object_index, char const *region_name)
 {
 	struct object_datum *object;
 	struct h2_unit_children const *k;
@@ -6932,20 +6932,20 @@ void h2_bipeds_children_region_destroyed(long object_index, char const *region_n
 	k = unit_children_get(unit_children_biped_of(object->definition_index), object->object.variant_number);
 	for (i = 0; k && i < k->count; i++)
 	{
-		long child;
+		int32_t child;
 
 		if (!k->child[i].destroyed_by_region[0] || strcmp(k->child[i].destroyed_by_region, region_name))
 			continue;
 		for (child = object->object.first_child_object_index; child != NONE; )
 		{
 			struct object_datum *c = object_get(child);
-			long next = c->object.next_object_index;
+			int32_t next = c->object.next_object_index;
 
 			if (c->definition_index == k->child[i].definition_index)
 			{
 				if (getenv("HALO_H2_UNIT_CHILDREN_LOG"))
-					platform_log("h2 bipeds: %08lx's region %s destroyed: its child %08lx at '%s' goes", (unsigned long)object_index,
-						region_name, (unsigned long)child, k->child[i].parent_marker);
+					platform_log("h2 bipeds: %08x's region %s destroyed: its child %08x at '%s' goes", (uint32_t)object_index,
+						region_name, (uint32_t)child, k->child[i].parent_marker);
 				object_delete(child);
 			}
 			child = next;

@@ -48,7 +48,7 @@ B, the wheel moves the choice.
 short ui_widget_port_screen_row_focused(void);
 void ui_widget_port_screen_row_focus(short index);
 boolean ui_widget_port_screen_press(short button);
-long ui_widget_port_active_screen_tag(void);
+int32_t ui_widget_port_active_screen_tag(void);
 
 enum
 {
@@ -139,7 +139,7 @@ it is none of these */
 static short page_up(
 	void)
 {
-	long tag = ui_widget_port_active_screen_tag();
+	int32_t tag = ui_widget_port_active_screen_tag();
 	char const *name = tag != NONE ? tag_get_name(tag) : NULL;
 	size_t length = strlen(SCREENS);
 	short page;

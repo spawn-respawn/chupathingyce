@@ -1092,11 +1092,11 @@ int32_t bitmap_mipmap_get_row_pitch(
 /* port: a 2D bitmap's mipmap's place in its pixels, in bytes, as
 bitmap_2d_address finds it, for pixels its base address does not name
 (bitmap_2d_get_pixel's MCC pixels) */
-static long bitmap_2d_mipmap_offset(
+static int32_t bitmap_2d_mipmap_offset(
 	struct bitmap_data const *bitmap,
 	short mipmap_index)
 {
-	long pixel_offset = 0;
+	int32_t pixel_offset = 0;
 	short width = bitmap->width;
 	short height = bitmap->height;
 	short minimum_dimension = TEST_FLAG(bitmap->flags, _bitmap_compressed_bit) ? 4 : 1;
@@ -1511,7 +1511,7 @@ static boolean bitmap_format_type_valid_depth(
 #ifndef HALO_XBOX_CONSOLE
 /* (posix_files.c's and win32_files.c's: the desktop, Android and server
 builds) a code address's module and its offset in it */
-extern int posix_code_address_offset(void const *address, char *module, unsigned long module_size,
+extern int posix_code_address_offset(void const *address, char *module, uint32_t module_size,
 	unsigned long long *offset) __attribute__((weak));
 #endif
 
@@ -1567,9 +1567,9 @@ boolean real_argb_color_out_of_range(
 				caller_offset = 0;
 		}
 		error(_error_silent,
-			"a color past 0 to 1 (alpha %f, red %f, green %f, blue %f), drawn at %s+0x%lx, called from %s+0x%lx",
+			"a color past 0 to 1 (alpha %f, red %f, green %f, blue %f), drawn at %s+0x%x, called from %s+0x%x",
 			(double)color->alpha, (double)color->red, (double)color->green, (double)color->blue, site_module,
-			(unsigned long)site_offset, caller_module, (unsigned long)caller_offset);
+			(uint32_t)site_offset, caller_module, (uint32_t)caller_offset);
 	}
 #else
 	/* (the values only: the Xbox build has no module lookup) */

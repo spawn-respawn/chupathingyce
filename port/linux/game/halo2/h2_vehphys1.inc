@@ -344,14 +344,14 @@ static int vp1_kind_of_name(char const *name)
 }
 
 /* (h2vp_definition_find) whether a Halo 3 level's vehicle definition is one of this file's, its handling on */
-static boolean vp1_wants(long definition_index)
+static boolean vp1_wants(int32_t definition_index)
 {
 	return vp1_kind_of_name(tag_get_name(definition_index)) != VP1_NONE && vp1_switch(TRUE);
 }
 
 /* this file's kind of a vehicle whose handling is this file's (the game's switch on, a force model definition of
 the right type), VP1_NONE otherwise */
-static int vp1_kind(long definition_index, struct h2vp_definition const *d)
+static int vp1_kind(int32_t definition_index, struct h2vp_definition const *d)
 {
 	int kind;
 
@@ -371,7 +371,7 @@ static int vp1_kind(long definition_index, struct h2vp_definition const *d)
 /* a Halo 3 vehicle driven by an AI stays on the older handling (the engine's jeep, the governor): no
 Halo 3 AI driver has run on this model yet (the tests reached none). Player-driven and empty vehicles are this file's.
 HALO_H3_VEHPHYS1_AI=1: AI drivers too */
-static boolean vp1_ai_driven(long vehicle_index)
+static boolean vp1_ai_driven(int32_t vehicle_index)
 {
 	static int ai = -1;
 	struct unit_datum *vehicle, *driver;
@@ -388,7 +388,7 @@ static boolean vp1_ai_driven(long vehicle_index)
 
 /* (h3_spec_vehicles.c's governor, h2_spec_play.c's caps) whether a vehicle's handling is this file's: those layers
 leave it alone */
-boolean vehphys1_handles(long vehicle_index)
+boolean vehphys1_handles(int32_t vehicle_index)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 
@@ -398,7 +398,7 @@ boolean vehphys1_handles(long vehicle_index)
 }
 
 /* (h2_vehicle_physics_forget) nothing kept outside the force model's own slot */
-void vehphys1_forget(long vehicle_index)
+void vehphys1_forget(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 }
@@ -506,7 +506,7 @@ static void vp1_apply(struct h2vp_step *step, struct h2vp_definition const *d, r
 
 /* steering + the tyres + the springs + the drive: a wheeled vehicle's forces this update; *wheel_speed the wheels'
 rolling speed (their animation); TRUE if any wheel touches */
-static boolean vp1_jeep(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, struct h2vp_step *step, long vehicle_index, int kind,
+static boolean vp1_jeep(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, struct h2vp_step *step, int32_t vehicle_index, int kind,
 	boolean brake_control, real *wheel_speed)
 {
 	struct h2vp_definition const *d = s->definition;
@@ -521,24 +521,24 @@ static boolean vp1_jeep(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, s
 	real compression_sum = 0.0f, last_compression = 0.0f, depth, normal_cap;
 	/* (each wheel past its bump stop: where, its ground's normal, its compression, its speed into the ground, its share) */
 	struct { real_vector3d radius, n; real compression, into, share; } stops[H2VP_MAXIMUM_POINTS];
-	long stop_count = 0;
-	long compressed = 0;
+	int32_t stop_count = 0;
+	int32_t compressed = 0;
 	boolean reversing, braking, parked, touching = FALSE;
-	long i;
+	int32_t i;
 
 	{
-		static long logged[4] = { NONE, NONE, NONE, NONE };
+		static int32_t logged[4] = { NONE, NONE, NONE, NONE };
 
-		if (logged[kind] != (long)(size_t)s->definition)
+		if (logged[kind] != (int32_t)(size_t)s->definition)
 		{
-			logged[kind] = (long)(size_t)s->definition;
-			platform_log("vehphys2: %s: ground friction %.3f depth %.3f damp %.3f moving %.4f maximum normal force %.2f, %ld wheels",
+			logged[kind] = (int32_t)(size_t)s->definition;
+			platform_log("vehphys2: %s: ground friction %.3f depth %.3f damp %.3f moving %.4f maximum normal force %.2f, %d wheels",
 				tag_get_name(vehicle->definition_index), d->ground_friction, d->ground_depth, d->ground_damp, d->ground_moving_friction,
 				d->maximum_normal_force, d->friction_count);
 		}
-		if (vp1_log_level() && logged[kind] == (long)(size_t)s->definition && (game_time_get() % 900) == 0)
+		if (vp1_log_level() && logged[kind] == (int32_t)(size_t)s->definition && (game_time_get() % 900) == 0)
 		{
-			platform_log("vehphys1: %s: hull mass %.1f shapes %ld inertia / mass %.4f %.4f %.4f (off %.4f %.4f %.4f) centre %.3f %.3f %.3f",
+			platform_log("vehphys1: %s: hull mass %.1f shapes %d inertia / mass %.4f %.4f %.4f (off %.4f %.4f %.4f) centre %.3f %.3f %.3f",
 				tag_get_name(vehicle->definition_index), d->hull_mass, d->hull_shape_count, d->hull_inertia[0] / MAX(d->hull_mass, 1.0f),
 				d->hull_inertia[4] / MAX(d->hull_mass, 1.0f), d->hull_inertia[8] / MAX(d->hull_mass, 1.0f), d->hull_inertia[1] / MAX(d->hull_mass, 1.0f),
 				d->hull_inertia[2] / MAX(d->hull_mass, 1.0f), d->hull_inertia[5] / MAX(d->hull_mass, 1.0f), d->hull_center[0], d->hull_center[1], d->hull_center[2]);
@@ -629,7 +629,7 @@ static boolean vp1_jeep(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, s
 	if (halo3)
 	{
 		/* (a stalled Halo 3 vehicle, h3_vehicle_stall.c: no drive; it rolls on, then slows at its measured rate) */
-		boolean h3_vehicle_stall_slowing(long vehicle_index, real *deceleration);
+		boolean h3_vehicle_stall_slowing(int32_t vehicle_index, real *deceleration);
 		real slowing;
 
 		if (h3_vehicle_stall_slowing(vehicle_index, &slowing))
@@ -796,8 +796,8 @@ static boolean vp1_jeep(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, s
 					step->gripping++;
 				if (vp1_log_level() >= 2 && (game_time_get() % 5) == 0)
 				{
-					platform_log("vehphys1 wheel %lx t%ld %ld: c %.3f N %.2f along %.2f across %.2f F %.2f %.2f lim %.2f %s", (unsigned long)vehicle_index,
-						(long)game_time_get(), i, compression, normal, along, across, want_along, want_across, limit, sliding ? "SLIDE" : "grip");
+					platform_log("vehphys1 wheel %x t%d %d: c %.3f N %.2f along %.2f across %.2f F %.2f %.2f lim %.2f %s", (uint32_t)vehicle_index,
+						(int32_t)game_time_get(), i, compression, normal, along, across, want_along, want_across, limit, sliding ? "SLIDE" : "grip");
 				}
 			}
 		}
@@ -858,7 +858,7 @@ static void vp1_suspension_write(struct vehicle_datum *vehicle, struct h2vp_vehi
 	/* (vehicles.c's vehicle block: the steering screen 0x18, 0x44 unused, the animations' and the suspensions' blocks) */
 	struct vp1_vehicle_animation { byte screen[0x18]; byte unused[0x44]; struct tag_block animations; struct tag_block suspensions; } *block;
 	struct vp1_vehicle_suspension { short mass_point_index; short animation_index; real extension; real compression; byte unused[8]; } *suspension;
-	long k, i;
+	int32_t k, i;
 
 	if (!h2vp.halo3 || !d || d->type != H2VP_VEHICLE_TYPE_JEEP || vp1_kind(vehicle->definition_index, d) == VP1_NONE)
 		return;
@@ -868,11 +868,11 @@ static void vp1_suspension_write(struct vehicle_datum *vehicle, struct h2vp_vehi
 	graph = animation_graph_definition_get(definition->object.animation_graph.index);
 	if (graph->vehicle_animations.count < 1 || !(block = TAG_BLOCK_GET_ELEMENT(&graph->vehicle_animations, 0, struct vp1_vehicle_animation)))
 		return;
-	for (k = 0; k < block->suspensions.count && k < (long)NUMBEROF(vehicle->vehicle.suspension); k++)
+	for (k = 0; k < block->suspensions.count && k < (int32_t)NUMBEROF(vehicle->vehicle.suspension); k++)
 	{
 		char const *name;
 		int left, front;
-		long best = NONE;
+		int32_t best = NONE;
 		real value, current;
 
 		suspension = TAG_BLOCK_GET_ELEMENT(&block->suspensions, k, struct vp1_vehicle_suspension);
@@ -900,7 +900,7 @@ static void vp1_suspension_write(struct vehicle_datum *vehicle, struct h2vp_vehi
 }
 
 /* the Ghost's controller - its forces and yaw */
-static void vp1_ghost(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, struct h2vp_step *step, long vehicle_index, boolean braking_control)
+static void vp1_ghost(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, struct h2vp_step *step, int32_t vehicle_index, boolean braking_control)
 {
 	struct h2vp_definition const *d = s->definition;
 	boolean halo3 = halo3_mode_active();
@@ -938,7 +938,7 @@ static void vp1_ghost(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, str
 	stick_forward = vehicle->unit.throttle.i * cosine - vehicle->unit.throttle.j * sine;
 	stick_left = vehicle->unit.throttle.i * sine + vehicle->unit.throttle.j * cosine;
 	boost = h2_vehicle_boost_scale(vehicle->unit.driver_object_index != NONE ? vehicle_index : NONE);
-	if (halo3 && vehicle->unit.driver_object_index != NONE && !__extension__ ({ boolean h3_vehicle_stalled(long); h3_vehicle_stalled(vehicle_index); }))
+	if (halo3 && vehicle->unit.driver_object_index != NONE && !__extension__ ({ boolean h3_vehicle_stalled(int32_t); h3_vehicle_stalled(vehicle_index); }))
 	{
 		struct unit_datum *driver = (struct unit_datum *)object_try_and_get(vehicle->unit.driver_object_index);
 
@@ -1012,7 +1012,7 @@ static void vp1_impact(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, re
 		updates, no rebound) */
 		s->vp1_impact_ticks = 3;
 		if (vp1_log_level())
-			platform_log("vehphys1 %lx t%ld: impact, %.2f wu/s lost (%.2f -> %.2f)", (unsigned long)s->vehicle, (long)game_time_get(), loss,
+			platform_log("vehphys1 %x t%d: impact, %.2f wu/s lost (%.2f -> %.2f)", (uint32_t)s->vehicle, (int32_t)game_time_get(), loss,
 				speed_before * TICKS_PER_SECOND, along_after * TICKS_PER_SECOND);
 	}
 	/* (a hard landing on the hull: no tumbling spin from it either - retail lands level, tilt < 10 deg) */
@@ -1048,12 +1048,12 @@ static void vp1_impact(struct h2vp_vehicle *s, struct vehicle_datum *vehicle, re
 /* (player_control.c, after h2_spec_seat_look) a Halo 3 driver's look in this file's vehicles: a full look stick
 2.0 deg in its first update, +0.13 an update, at most 5.0 (150 deg/s) - by held time, as h2_spec_play.c's Halo 2 one;
 part stick (INFERRED): the share ((s - 0.25) / 0.75)^2.3 of the top (RX 0.35 -> ~1.5 deg/s) */
-void vehphys1_seat_look(long unit_index, short local_player_index, real stick_yaw, real facing_scale, real *yaw_delta)
+void vehphys1_seat_look(int32_t unit_index, short local_player_index, real stick_yaw, real facing_scale, real *yaw_delta)
 {
-	static struct { real held; long tick; long unit; } look[4];
+	static struct { real held; int32_t tick; int32_t unit; } look[4];
 	struct unit_datum *unit, *vehicle;
 	real raw, degrees, sign;
-	long tick = (long)game_time_get();
+	int32_t tick = (int32_t)game_time_get();
 
 	if (local_player_index < 0 || local_player_index >= 4)
 		return;

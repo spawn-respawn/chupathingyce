@@ -258,7 +258,7 @@ static void *file_read(const char *path, size_t *size)
 {
 	FILE *file = fopen(path, "rb");
 	void *data;
-	long length;
+	int32_t length;
 
 	if (!file)
 		return NULL;
@@ -393,7 +393,7 @@ static struct
 		double glslang_ms, module_ms, pipeline_ms;
 		uint64_t last;
 	} thread;
-	unsigned long pipeline_cache_size;
+	uint32_t pipeline_cache_size;
 	unsigned made_since_save;
 	uint64_t last_save;
 	int first_find_logged, first_compile_logged;
@@ -1281,7 +1281,7 @@ void host_vk_services_statistics(char *text, size_t size)
 	for (pipeline = S.pipeline_head; pipeline; pipeline = pipeline->next_queued)
 		queued_pipelines++;
 	snprintf(text, size, "shaders %u from the cache, %u compiled, %u failed, %u queued; pipelines %u made (%u at their draw), "
-		"%u failed, %u queued; draws: %u ready, %u would be skipped for a shader, %u for a pipeline; pipeline cache %lu KB",
+		"%u failed, %u queued; draws: %u ready, %u would be skipped for a shader, %u for a pipeline; pipeline cache %u KB",
 		S.from_disk, S.compiled, S.failed, queued_shaders, S.pipelines_made, S.pipelines_made_at_draw, S.pipelines_failed,
 		queued_pipelines,
 		B.counts.draws_ready, B.counts.draws_skipped_shader, B.counts.draws_skipped_pipeline, S.pipeline_cache_size / 1024);

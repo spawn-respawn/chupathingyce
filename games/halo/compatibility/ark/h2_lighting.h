@@ -83,7 +83,7 @@ short h2_lighting_tier(void);
 
 /* a word naming every setting a level build bakes in (h2_level.c keeps it
 in the level cache's header: a change rebuilds the level) */
-unsigned long h2_lighting_build_key(void);
+uint32_t h2_lighting_build_key(void);
 
 /* (h2 tier) a lightmap texel: Halo 2's light (0..1 linear, as the page
 has it, averaged) to this engine's lightmap texel (linear: measured, the
@@ -100,12 +100,12 @@ boolean h2_lighting_atlas_32bit(void);
 /* (h2 tier, 16-bit atlases) an atlas's RGB texels dithered to r5g6b5's
 levels (the texels hold half the light: 16 levels of red for most of a
 level's) */
-void h2_lighting_atlas_dither_565(unsigned char *rgb, long size);
+void h2_lighting_atlas_dither_565(unsigned char *rgb, int32_t size);
 
 /* the lightmap pages' default reduction (h2_level.c, HALO_H2_LIGHTMAP_SHIFT
 overrides): 1 (half each way) in both tiers - whole, Zanzibar's are three
 32-bit atlases, past the multiplayer map cache */
-long h2_lighting_lightmap_shift(void);
+int32_t h2_lighting_lightmap_shift(void);
 
 /* (h2 tier) whether the converted level carries Halo 2's per-vertex
 incident directions in place of the surface normal */
@@ -116,11 +116,11 @@ world's space, its definition's vertices' order; free() them), from the lightmap
 group's geometry bucket the instance's bucket reference names; NULL if
 there are none */
 struct h2_cache;
-float *h2_lighting_instance_incident(struct h2_cache *cache, unsigned long lightmap_group, long instance, long vertex_count);
+float *h2_lighting_instance_incident(struct h2_cache *cache, uint32_t lightmap_group, int32_t instance, int32_t vertex_count);
 
 /* (h2_level.c, as a level's cache file is resolved for loading) the
 level's name and the key it is built with */
-void h2_lighting_level_resolved(char const *name, unsigned long build_key);
+void h2_lighting_level_resolved(char const *name, uint32_t build_key);
 
 /* (the renderer) whether the level now loaded is a Halo 2 level built in
 the h2 tier: its lightmap texels hold half the light, the environment
@@ -166,7 +166,7 @@ coefficients of red, green and blue - averaged) as this engine's default
 lighting (lighting: ambient, pad, light 0 colour and direction, light 1
 colour and direction); without samples Halo 2's own default, a white light
 straight down */
-void h2_lighting_prt_environment(struct h2_cache *cache, unsigned long lightmap_group, float lighting[16]);
+void h2_lighting_prt_environment(struct h2_cache *cache, uint32_t lightmap_group, float lighting[16]);
 /* (h2_level.c, as a level is resolved - the MCC map open) every structure
 BSP's lighting environments kept for h2_lighting_prt_object (HALO_H2_PRT_LIGHT_AVERAGE:
 none - the BSP's averaged default lighting as before) */
@@ -187,8 +187,8 @@ mean and PCA vectors, each 3 colours x order^2 coefficients), times gain;
 four vec4 a cluster (the means' r, g, b; the PCA vectors' r; g; b) into
 constants, at most maximum; the number written */
 struct real_matrix4x3;
-long h2_lighting_prt_cluster_constants(float const sh[3][9], struct real_matrix4x3 const *node, float const *basis, long basis_count,
-	float gain, float (*constants)[4], long maximum);
+int32_t h2_lighting_prt_cluster_constants(float const sh[3][9], struct real_matrix4x3 const *node, float const *basis, int32_t basis_count,
+	float gain, float (*constants)[4], int32_t maximum);
 /* whether Halo 2's own object light is used (HALO_H2_OBJECT_LIGHT_OLD: the
 tuned shares): its secondary light then comes from the side away from its
 primary - object_lights.c turns it */
@@ -201,9 +201,9 @@ the h2 tier: h2_object_lighting.c) the lightmapped render surface under a
 point - its lightmap, material, surface and its s, t in it; FALSE if none */
 union real_point3d;
 boolean h2_lighting_surface_at_point(union real_point3d const *point, short *lightmap_index, short *material_index,
-	long *surface_index, float *s, float *t);
+	int32_t *surface_index, float *s, float *t);
 boolean h2_lighting_surface_below_point(union real_point3d const *point, float depth, float above, short *lightmap_index,
-	short *material_index, long *surface_index, float *s, float *t, float *height);
+	short *material_index, int32_t *surface_index, float *s, float *t, float *height);
 
 /* (the GL renderer, d3d8_gl.c) the modulate-2x blend's alpha multiplied
 once (set around the overbright texture pass) */
@@ -218,18 +218,18 @@ boolean h2_lighting_baked_objects(void);
 BSP's baked scenery objects and their buckets kept */
 void h2_lighting_baked_read(struct h2_cache *cache);
 /* (scenery.c) a scenery made from a placement with Halo 2's unique id */
-void h2_lighting_baked_object_placed(long object_index, unsigned long uid);
+void h2_lighting_baked_object_placed(int32_t object_index, uint32_t uid);
 /* whether the object has its baked light in that BSP */
-boolean h2_lighting_baked_object(long object_index, short bsp);
+boolean h2_lighting_baked_object(int32_t object_index, short bsp);
 /* (rasterizer_xbox_models.c) a part's vertices' baked light - each its
 colour times gain and its incident direction's length - from the model's
 'h2bk' words (model_block, model_block_bytes) for its geometry's
 part_index-th part; FALSE none (drawn as before) */
-boolean h2_lighting_baked_part(long object_index, short bsp, void const *model_block, long model_block_bytes, short geometry,
-	short part_index, long vertex_count, float (*out)[4], float gain);
+boolean h2_lighting_baked_part(int32_t object_index, short bsp, void const *model_block, int32_t model_block_bytes, short geometry,
+	short part_index, int32_t vertex_count, float (*out)[4], float gain);
 /* (object_lights.c) the object's mean baked colour and incident direction
 (their mean: its length the light's directionality); FALSE none */
-boolean h2_lighting_baked_summary(long object_index, short bsp, void const *model_block, long model_block_bytes,
+boolean h2_lighting_baked_summary(int32_t object_index, short bsp, void const *model_block, int32_t model_block_bytes,
 	float color[3], float incident[3]);
 
 /* (h2/render-accuracy) a Halo 2 light's brightness animation (its light
@@ -251,10 +251,10 @@ desktop's alone by default: =1 forces it on the Vita and its null build) */
 float h2_light_animation_scale(void const *light_definition, float seconds);
 /* (h2_level.c) an instance Halo 2 lights per vertex (no lightmap page): its
 baked colours' mean (0..1, a lightmap texel's light), FALSE none */
-boolean h2_lighting_instance_baked_mean(struct h2_cache *cache, unsigned long lightmap_group, long instance, long vertex_count,
+boolean h2_lighting_instance_baked_mean(struct h2_cache *cache, uint32_t lightmap_group, int32_t instance, int32_t vertex_count,
 	float rgb[3]);
 /* (h2_level.c) its baked colours themselves, one a vertex (R G B A bytes, R
 the low byte; malloc'd), NULL none */
-unsigned long *h2_lighting_instance_baked_colors(struct h2_cache *cache, unsigned long lightmap_group, long instance, long vertex_count);
+uint32_t *h2_lighting_instance_baked_colors(struct h2_cache *cache, uint32_t lightmap_group, int32_t instance, int32_t vertex_count);
 
 #endif

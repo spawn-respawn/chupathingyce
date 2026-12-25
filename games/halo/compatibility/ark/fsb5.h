@@ -141,7 +141,7 @@ int fsb5_open(
 	int read_names,
 	struct fsb5 *bank,
 	char *error,
-	unsigned long error_size);
+	uint32_t error_size);
 void fsb5_close(struct fsb5 *bank);
 
 /* The name of stream `index`, or NULL (names not read, a bad index, or a

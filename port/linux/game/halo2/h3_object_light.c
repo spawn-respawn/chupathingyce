@@ -78,7 +78,7 @@ struct probe
 static struct
 {
 	struct probe *probes;
-	long count, capacity;
+	int32_t count, capacity;
 	float exposure;
 	short atlas;
 	boolean ready;
@@ -101,7 +101,7 @@ void h3_object_light_probe_add(int kind, float const position[3], float const di
 
 	if (globals.count >= globals.capacity)
 	{
-		long capacity = globals.capacity ? 2 * globals.capacity : 256;
+		int32_t capacity = globals.capacity ? 2 * globals.capacity : 256;
 		struct probe *grown = realloc(globals.probes, (size_t)capacity * sizeof(*grown));
 
 		if (!grown)
@@ -236,12 +236,12 @@ static boolean h3_first_person_light_pass;
 #define H3_FIRST_PERSON_AMBIENT_DEFAULT 0.35f
 #endif
 
-struct render_lighting *h3_first_person_lighting(long unit_index, struct render_lighting *cached)
+struct render_lighting *h3_first_person_lighting(int32_t unit_index, struct render_lighting *cached)
 {
 	static int fresh = -1;
 	static struct render_lighting lighting;
-	void lights_prepare_for_object_static(long object_index, struct render_lighting *lighting);
-	void lights_prepare_for_object_dynamic(long object_index, struct render_lighting *lighting);
+	void lights_prepare_for_object_static(int32_t object_index, struct render_lighting *lighting);
+	void lights_prepare_for_object_dynamic(int32_t object_index, struct render_lighting *lighting);
 
 	if (fresh < 0)
 		fresh = !(getenv("HALO_H3_FIRST_PERSON_LIGHT") && !atoi(getenv("HALO_H3_FIRST_PERSON_LIGHT")));
@@ -314,7 +314,7 @@ static int model_obj8_active;
 /* the model being drawn (HALO3_HOOK_MODEL_BEGIN): its object (the model draw's unique identifier - the object's
 index; a first-person draw's is its weapon's) and whether first person. (a datum index has its
 identifier's top bit set, so every object's is negative: tested against NONE, never by sign) */
-static long model_object = NONE;
+static int32_t model_object = NONE;
 static int model_first_person;
 
 /* (the original game's "analytic specular from the dominant light") each object's probe's
@@ -323,7 +323,7 @@ by the object's index (its slot; the whole index checked); the first-person view
 #define H3_DOMINANT_SLOTS 4096
 static struct h3_dominant
 {
-	long object;
+	int32_t object;
 	float direction[3], intensity[3];
 	/* (the probe itself where it is order 2 with the dominant light - its four terms x the exposure - for
 	the per-pixel object program to light each pixel by it; has_sh FALSE: an order 3 probe, the fit's lights used) */
@@ -336,7 +336,7 @@ static struct h3_dominant
 	float bounce[3];
 } dominants[H3_DOMINANT_SLOTS], dominant_first_person;
 
-static void dominant_keep(long object_index, float const d[3], float const intensity[3], float exposure, float const (*sh)[3],
+static void dominant_keep(int32_t object_index, float const d[3], float const intensity[3], float exposure, float const (*sh)[3],
 	float const *bounce)
 {
 	struct h3_dominant *k = h3_first_person_light_pass ? &dominant_first_person : &dominants[object_index & (H3_DOMINANT_SLOTS - 1)];
@@ -370,7 +370,7 @@ static void dominants_clear(void)
 /* an object's (or the first-person view's) entry dropped: every h3_object_light call starts
 with it, so an early return (no source, a lobby's light, the test light) leaves no stale probe from an earlier call or
 level; dominant_keep fills it again on the full path */
-static void dominant_forget(long object_index)
+static void dominant_forget(int32_t object_index)
 {
 	struct h3_dominant *k = h3_first_person_light_pass ? &dominant_first_person : &dominants[object_index & (H3_DOMINANT_SLOTS - 1)];
 
@@ -465,14 +465,14 @@ void h3_obj8_point_lights_get(float out[2][12])
 }
 
 /* the object whose model is being drawn, NONE none */
-long h3_obj8_model_object(void)
+int32_t h3_obj8_model_object(void)
 {
 	return model_object;
 }
 
 /* (render11, the rfix10 audit's M3) the definition (its tag datum) of the object whose model is being drawn - a
 first-person draw's none -, NONE: h3_obj8.inc's per-object change colours (RT-3b) */
-long h3_obj8_model_definition(void)
+int32_t h3_obj8_model_definition(void)
 {
 	struct object_datum *object;
 
@@ -486,7 +486,7 @@ draw's: the player's, its weapon's holder): TRUE and out, FALSE none */
 int h3_obj8_model_centre(float out[3])
 {
 	struct object_datum *object;
-	long index = model_object;
+	int32_t index = model_object;
 	real_point3d origin;
 	int k;
 
@@ -507,7 +507,7 @@ them), 2 its C and D (an AI's unit: h3_characters.c gives its actor variant the 
 colours: the draw's (a first-person draw's are its weapon's or, the arms', its unit's) */
 int h3_obj8_colour_mode(void const *colours)
 {
-	long index = model_object, owner;
+	int32_t index = model_object, owner;
 	struct object_datum *object;
 	struct object_definition const *definition;
 
@@ -547,9 +547,9 @@ A biped with no player and no actor (a script's - the range's target dummy) take
 profile's: mp_masterchief's change colour blocks 0 and 1, variant
 `default` (0.2275 0.2471 0.1373 / 0.1647 0.1765 0.1216 measured), read at the make (h3_obj8_dummy_colours_set);
 HALO_H3_PLAYER_COLOURS_DUMMY=0 off. HALO_H3_PLAYER_COLOURS=0: as before */
-int h3_menu_appearance_colours(unsigned long *primary, unsigned long *secondary, unsigned long *detail);
+int h3_menu_appearance_colours(uint32_t *primary, uint32_t *secondary, uint32_t *detail);
 
-static unsigned long player_colour_setting(char const *name, unsigned long fallback)
+static uint32_t player_colour_setting(char const *name, uint32_t fallback)
 {
 	char const *v = getenv(name);
 
@@ -565,7 +565,7 @@ void h3_obj8_dummy_colours_set(float const colours[2][3], int known)
 	dummy_known = known;
 }
 
-static int player_colours_of(long index, int first_person, float out[4][3]);
+static int player_colours_of(int32_t index, int first_person, float out[4][3]);
 
 int h3_obj8_player_colours(float out[4][3])
 {
@@ -577,7 +577,7 @@ biped's with no player's - colours as the old model path takes them (its change 
 scene_pack_blocks.c's model shaders): A..D = primary, secondary, primary, secondary; colors itself otherwise. The third
 person Spartan's armour is drawn by that path (its materials have no record), so it took the object's own C - white: its
 definition names no change colours */
-void const *h3_obj8_draw_colours(long object_index, int first_person, void const *colors)
+void const *h3_obj8_draw_colours(int32_t object_index, int first_person, void const *colors)
 {
 	static float ring[64][4][3];
 	static int next;
@@ -611,14 +611,14 @@ void const *h3_obj8_draw_colours(long object_index, int first_person, void const
 	return o;
 }
 
-static int player_colours_of(long index, int first_person, float out[4][3])
+static int player_colours_of(int32_t index, int first_person, float out[4][3])
 {
 	static unsigned char const team_colours[11][3] = { { 98, 11, 11 }, { 12, 36, 98 }, { 32, 55, 3 }, { 188, 78, 0 }, { 30, 16, 83 },
 		{ 167, 120, 8 }, { 28, 13, 2 }, { 255, 78, 139 }, { 217, 217, 217 }, { 11, 11, 11 }, { 118, 122, 63 } };
 	static int on = -1, dummy = -1;
 	struct object_datum *object;
 	struct unit_datum *unit;
-	unsigned long colours[4];
+	uint32_t colours[4];
 	int i, k, team = -1;
 
 	if (on < 0)
@@ -642,7 +642,7 @@ static int player_colours_of(long index, int first_person, float out[4][3])
 	its primary, secondary and detail, the primary its team's in a team game -, on its body too once it is dead. All
 	white: a unit no player had, as below) */
 	{
-		boolean h3_appearance_player_model(long definition_index);
+		boolean h3_appearance_player_model(int32_t definition_index);
 		static int const slots[4] = { 2, 3, 1, 3 };
 		real_rgb_color const *c = object->object.base_change_colors;
 		boolean set = unit->unit.player_index != NONE;
@@ -785,7 +785,7 @@ static int model_scale_on(void)
 	return uncapped_on() && globals.ready && h3_frame_pass_drawing() && !h3_menu_scene();
 }
 
-void h3_model_scale_begin(int sky, int effect_type, int first_person, long unique_identifier)
+void h3_model_scale_begin(int sky, int effect_type, int first_person, int32_t unique_identifier)
 {
 	int halo2_mode_game(void);
 	int h3_frame_pass_drawing(void);
@@ -863,7 +863,7 @@ static boolean ground_light(float sh[4][3], float const intensity[3], float cons
 	return TRUE;
 }
 
-static boolean h3_object_light_own(long object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
+static boolean h3_object_light_own(int32_t object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
 	float u, float v, float const ground[3]);
 
 /* (Halo 3: ODST's VISR: what the vision mode marks by its classes - an enemy, an ally, an item - in that class's
@@ -874,10 +874,10 @@ ally green, a weapon blue, standing out of the environment's yellow outlines. It
 orders them, read from their colors (Tayari Plaza's): 0 items (blue), 1 allies (green), 2 enemies (red), 3 the
 environment (yellow), 4 the rest, left alone.
 The dead are not marked. HALO_ODST_VISR_MARK=0: none) */
-static int visr_class_of(long object_index)
+static int visr_class_of(int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
-	long player = local_player_get_player_index(0);
+	int32_t player = local_player_get_player_index(0);
 	struct player_datum *p = player != NONE ? player_get(player) : NULL;
 	struct object_datum *own = p && p->unit_index != NONE ? object_try_and_get(p->unit_index) : NULL;
 
@@ -903,7 +903,7 @@ static int visr_class_of(long object_index)
 	}
 }
 
-boolean h3_object_light(long object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
+boolean h3_object_light(int32_t object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
 	float u, float v, float const ground[3])
 {
 	boolean lit = h3_object_light_own(object_index, lighting, sampled, lightmap_bitmap, u, v, ground);
@@ -926,7 +926,7 @@ boolean h3_object_light(long object_index, struct render_lighting *lighting, boo
 	return lit;
 }
 
-static boolean h3_object_light_own(long object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
+static boolean h3_object_light_own(int32_t object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
 	float u, float v, float const ground[3])
 {
 	static int on = -1, log_on, test_on;
@@ -936,7 +936,7 @@ static boolean h3_object_light_own(long object_index, struct render_lighting *li
 	float sh[4][3], intensity[3], d[3], side[2][3], drawn[6][3], bounce[3] = { 0.0f, 0.0f, 0.0f }, ground_d[3];
 	char const *source = NULL;
 	boolean order_3 = TRUE, object_form = FALSE;
-	long i, nearest[2] = { NONE, NONE };
+	int32_t i, nearest[2] = { NONE, NONE };
 	float nearest_distance[2] = { 1e30f, 1e30f }, scenery_nearest = 1e30f, menu_gain = 1.0f;
 	int k, s;
 
@@ -1189,7 +1189,7 @@ static boolean h3_object_light_own(long object_index, struct render_lighting *li
 	if (!source)
 	{
 		if (log_on && getenv("HALO_H3_OBJECT_LIGHT_LOG") && atoi(getenv("HALO_H3_OBJECT_LIGHT_LOG")) >= 2)
-			platform_log("h3 object light: %s at %.2f %.2f %.2f: no source (sampled %d, bitmap %d, atlas %d, uv %.3f %.3f, %ld probes); engine's ambient %.3f %.3f %.3f, lights %.3f %.3f %.3f | %.3f %.3f %.3f",
+			platform_log("h3 object light: %s at %.2f %.2f %.2f: no source (sampled %d, bitmap %d, atlas %d, uv %.3f %.3f, %d probes); engine's ambient %.3f %.3f %.3f, lights %.3f %.3f %.3f | %.3f %.3f %.3f",
 				tag_get_name(object->definition_index), object->object.position.x, object->object.position.y, object->object.position.z,
 				(int)sampled, (int)lightmap_bitmap, (int)globals.atlas, u, v, globals.count, lighting->ambient_color.red,
 				lighting->ambient_color.green, lighting->ambient_color.blue, lighting->distant_lights[0].color.red,
@@ -1298,14 +1298,14 @@ void h3_object_light_end(float exposure, short lightprobe_atlas)
 	(void)exposure; (void)lightprobe_atlas;
 }
 
-struct render_lighting *h3_first_person_lighting(long unit_index, struct render_lighting *cached) { (void)unit_index; return cached; }
-boolean h3_object_light(long object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
+struct render_lighting *h3_first_person_lighting(int32_t unit_index, struct render_lighting *cached) { (void)unit_index; return cached; }
+boolean h3_object_light(int32_t object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
 	float u, float v, float const ground[3])
 {
 	(void)object_index; (void)lighting; (void)sampled; (void)lightmap_bitmap; (void)u; (void)v;
 	return FALSE;
 }
-void h3_model_scale_begin(int sky, int effect_type, int first_person, long unique_identifier) { (void)sky; (void)effect_type; (void)first_person; (void)unique_identifier; }
+void h3_model_scale_begin(int sky, int effect_type, int first_person, int32_t unique_identifier) { (void)sky; (void)effect_type; (void)first_person; (void)unique_identifier; }
 void h3_model_scale_end(void) { }
 int h3_model_obj8_is_active(void) { return 0; }
 int h3_model_first_person(void) { return 0; }
@@ -1317,11 +1317,11 @@ void h3_obj8_point_lights(void const *constants) { (void)constants; }
 void h3_obj8_point_lights_get(float out[2][12]) { memset(out, 0, sizeof(float[2][12])); }
 int h3_obj8_colour_mode(void const *colours) { (void)colours; return 0; }
 int h3_obj8_player_colours(float out[4][3]) { (void)out; return 0; }
-void const *h3_obj8_draw_colours(long object_index, int first_person, void const *colors) { (void)object_index; (void)first_person; return colors; }
+void const *h3_obj8_draw_colours(int32_t object_index, int first_person, void const *colors) { (void)object_index; (void)first_person; return colors; }
 void h3_obj8_dummy_colours_set(float const colours[2][3], int known) { (void)colours; (void)known; }
 int h3_obj8_model_centre(float out[3]) { (void)out; return 0; }
-long h3_obj8_model_definition(void) { return -1; }
-long h3_obj8_model_object(void) { return -1; }
+int32_t h3_obj8_model_definition(void) { return -1; }
+int32_t h3_obj8_model_object(void) { return -1; }
 int h3_obj8_on(char const *name) { (void)name; return 0; }
 void h3_obj8_view(void const *camera, void const *frustum, float rays[3][3], float origin[3]) { (void)camera; (void)frustum; memset(rays, 0, sizeof(float[3][3])); memset(origin, 0, sizeof(float[3])); }
 void h3_obj8_lighting(void const *lighting, float out[5][3]) { (void)lighting; memset(out, 0, sizeof(float[5][3])); }

@@ -15,7 +15,7 @@ Each in an allocation of exactly its size.
 #include <stdlib.h>
 #include <string.h>
 
-void posix_random_bytes(void *buffer, unsigned long size)
+void posix_random_bytes(void *buffer, uint32_t size)
 {
 	memset(buffer, 0x5A, size);
 }

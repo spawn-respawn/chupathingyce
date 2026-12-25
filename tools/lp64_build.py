@@ -355,7 +355,7 @@ class Lp64Build:
             f"-I{OPUS_DIR / 'include'}",
             f"-I{_quote(Path('source'))} -I{_quote(Path('source/cseries'))}",
             # The original directory also anchors relative engine and stb includes.
-            host.host_include, f"-idirafter {xdk}", f"-I{platform_dir}",
+            host.host_include, f"-idirafter {xdk}",
         ])
         posix_cflags = " ".join([*host.target_flags, *host.posix_flags, f"-I{platform_dir}", host.host_include,
                                  *game_browser_defines(sln)])
@@ -380,10 +380,6 @@ class Lp64Build:
                 add(source, f"{platform_cflags} {updater_defines(getattr(sln, 'port_release', False))}")
             elif modules.has(source, "movies") or modules.has(source, "vaapi"):
                 add(source, " ".join([platform_cflags, *host.ffmpeg_cflags]))
-            elif modules.has(source, "stb-beside"):
-                # (they include stb by a path from their own folder: the
-                # copy's folder has no third_party beside it, the original's has)
-                add(source, f"{platform_cflags} -idirafter {LINUX_PORT_DIR / 'src'}")
             else:
                 add(source, platform_cflags)
         # (the dedicated server's own platform units, with the version's

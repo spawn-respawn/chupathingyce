@@ -99,7 +99,7 @@ int h2_particle_styles_written;
 void h2_particle_style_write(void *definition, struct h2_particle_style const *style)
 {
 	unsigned char *p = (unsigned char *)definition;
-	unsigned long mark = STYLE_MARK_VALUE;
+	uint32_t mark = STYLE_MARK_VALUE;
 	int s, c;
 
 	h2_particle_styles_written = 1;
@@ -150,7 +150,7 @@ void h2_particle_style_write(void *definition, struct h2_particle_style const *s
 void h2_particle_style_child_write(void *definition, struct h2_particle_child const *child)
 {
 	unsigned char *p = (unsigned char *)definition;
-	unsigned long index = (unsigned long)child->definition_index;
+	uint32_t index = (uint32_t)child->definition_index;
 	float v1 = child->velocity[1] < 0.0f ? 0.0f : child->velocity[1], r1 = child->radius[1] < 0.0f ? 0.0f : child->radius[1];
 
 	h2_particle_children_written = 1;
@@ -167,7 +167,7 @@ void h2_particle_style_child_write(void *definition, struct h2_particle_child co
 int h2_particle_style_child(void const *definition, struct h2_particle_child *child)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark, index;
+	uint32_t mark, index;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	if (mark != STYLE_MARK_VALUE)
@@ -175,7 +175,7 @@ int h2_particle_style_child(void const *definition, struct h2_particle_child *ch
 	memcpy(&index, p + STYLE_CHILD, 4);
 	if (index == 0 || index == 0xFFFFFFFFUL)
 		return 0;
-	child->definition_index = (long)index;
+	child->definition_index = (int32_t)index;
 	memcpy(&child->rate, p + STYLE_CHILD_RATE, 4);
 	child->velocity[1] = p[STYLE_CHILD_BYTES] / 20.0f;
 	child->velocity[0] = child->velocity[1] * p[STYLE_CHILD_BYTES + 1] / 255.0f;
@@ -188,7 +188,7 @@ int h2_particle_style_child(void const *definition, struct h2_particle_child *ch
 int h2_particle_style_motion(void const *definition, float velocity[3], float dt)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	float gravity, drag, keep;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
@@ -294,23 +294,23 @@ unsigned char h3_particle_acceleration_add(struct h3_particle_acceleration const
 }
 
 /* a random 0..1 of a particle's seed and an input's number */
-static float acceleration_random(unsigned long seed, unsigned char number)
+static float acceleration_random(uint32_t seed, unsigned char number)
 {
-	unsigned long h = (seed & 0xFFFFFFFFUL) * 2654435761UL + (unsigned long)(number + 1) * 0x9E3779B9UL;
+	uint32_t h = (seed & 0xFFFFFFFFUL) * 2654435761UL + (uint32_t)(number + 1) * 0x9E3779B9UL;
 
 	h &= 0xFFFFFFFFUL;
 	h ^= h >> 15, h = (h * 2246822519UL) & 0xFFFFFFFFUL, h ^= h >> 13, h = (h * 3266489917UL) & 0xFFFFFFFFUL, h ^= h >> 16;
 	return (float)(h & 0xFFFFFFUL) / (float)0xFFFFFFUL;
 }
 
-static float acceleration_input(unsigned char kind, unsigned char number, float age, unsigned long seed)
+static float acceleration_input(unsigned char kind, unsigned char number, float age, uint32_t seed)
 {
 	float v = kind == H3_PARTICLE_INPUT_AGE ? age : kind == H3_PARTICLE_INPUT_RANDOM ? acceleration_random(seed, number) : 0.5f;
 
 	return !(v > 0.0f) ? 0.0f : v > 1.0f ? 1.0f : v;
 }
 
-int h3_particle_acceleration(unsigned char number, float age, unsigned long seed, float acceleration[3], int *local)
+int h3_particle_acceleration(unsigned char number, float age, uint32_t seed, float acceleration[3], int *local)
 {
 	struct h3_particle_acceleration const *e;
 	float x, r, at, low, high, value, length, turn, c, s;
@@ -346,7 +346,7 @@ int h3_particle_acceleration(unsigned char number, float age, unsigned long seed
 /* whether h2_effects.c wrote the particle */
 int h2_particle_marked(void const *definition)
 {
-	unsigned long mark;
+	uint32_t mark;
 
 	memcpy(&mark, (unsigned char const *)definition + STYLE_MARK, 4);
 	return mark == STYLE_MARK_VALUE;
@@ -355,7 +355,7 @@ int h2_particle_marked(void const *definition)
 int h2_particle_style_vertical(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	return mark == STYLE_MARK_VALUE && (p[STYLE_FLAGS] & H2_PARTICLE_STYLE_VERTICAL) && !HALO_ENV_ONCE("HALO_H2_NO_VERTICAL");
@@ -364,7 +364,7 @@ int h2_particle_style_vertical(void const *definition)
 int h2_particle_style_beam(void const *definition, float *along)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	if (mark != STYLE_MARK_VALUE || !p[STYLE_BEAM])
@@ -377,7 +377,7 @@ int h2_particle_style_beam(void const *definition, float *along)
 float h2_particle_style_sort_bias(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	static int disabled = -1;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
@@ -392,7 +392,7 @@ float h2_particle_style_sort_bias(void const *definition)
 struct h2_particle_mesh const *h2_particle_style_mesh(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark, mesh;
+	uint32_t mark, mesh;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	if (mark != STYLE_MARK_VALUE)
@@ -405,7 +405,7 @@ int h2_particle_style_apply(void const *definition, float age_fraction, float *s
 	float color_rgb[3], float pixels, float screen_height)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	unsigned char flags;
 
 	static int disabled = -1;
@@ -510,7 +510,7 @@ int h2_particle_rules(void);   /* (h2_particle_draw.c) */
 int h2_particle_style_grows(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	char const *setting = HALO_ENV_ONCE("HALO_H2_PARTICLE_GROWS");
 
 	memcpy(&mark, p + STYLE_MARK, 4);
@@ -587,7 +587,7 @@ static int motion_pending_side;
 void h3_particle_motion_set(void const *definition, float const velocity[3], float radius, float drawn, float unscaled)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	float speed, length;
 
 	motion_pending = 1.0f;
@@ -622,7 +622,7 @@ static void style_stretch(void const *definition, float age, float lifespan, flo
 {
 	extern unsigned char halo3_mode_active(void);
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark, child;
+	uint32_t mark, child;
 
 	stretch[0] = stretch[1] = 1.0f;
 	stretch[2] = 0.0f;
@@ -641,7 +641,7 @@ static void style_stretch(void const *definition, float age, float lifespan, flo
 int h2_particle_style_edge(void const *definition, float *from, float *to)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark, child;
+	uint32_t mark, child;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	memcpy(&child, p + STYLE_CHILD, 4);
@@ -652,7 +652,7 @@ int h2_particle_style_edge(void const *definition, float *from, float *to)
 	return 1;
 }
 
-void h2_particle_style_layers_write(void *definition, long layers, int soft, int both_sides)
+void h2_particle_style_layers_write(void *definition, int32_t layers, int soft, int both_sides)
 {
 	unsigned char *p = (unsigned char *)definition;
 
@@ -668,7 +668,7 @@ void h2_particle_style_layers_write(void *definition, long layers, int soft, int
 float h2_particle_style_nearer(void const *definition, float radius, float distance)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	float share;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
@@ -678,10 +678,10 @@ float h2_particle_style_nearer(void const *definition, float radius, float dista
 	return share < 0.5f ? share : 0.5f;
 }
 
-long h2_particle_style_layers(void const *definition)
+int32_t h2_particle_style_layers(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	return mark == STYLE_MARK_VALUE && (p[STYLE_FLAGS] & H2_PARTICLE_STYLE_LAYERS) ? p[STYLE_FLAGS + 1] & 0x3F : 1;
@@ -690,7 +690,7 @@ long h2_particle_style_layers(void const *definition)
 int h2_particle_style_both_sides(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	return mark == STYLE_MARK_VALUE && (p[STYLE_FLAGS] & H2_PARTICLE_STYLE_LAYERS) && (p[STYLE_FLAGS + 1] & 0x40);

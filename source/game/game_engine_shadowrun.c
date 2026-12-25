@@ -117,48 +117,48 @@ enum
 (its own engine copies these at a new map) */
 struct shadowrun_settings
 {
-	long round_count;           /* 0x00 the game's last round */
-	long round_seconds;         /* 0x04 blue wins a round it holds out to this */
+	int32_t round_count;           /* 0x00 the game's last round */
+	int32_t round_seconds;         /* 0x04 blue wins a round it holds out to this */
 	boolean no_elimination;     /* 0x08 a round is not won by leaving none alive */
 	byte pad09[3];
-	long lives_blue;            /* 0x0C each blue player's lives a round */
-	long lives_red;             /* 0x10 each red player's */
-	long buy_seconds;           /* 0x14 the buy phase */
-	long between_rounds_seconds;/* 0x18 the pause after a round */
-	long buy_menu_seconds;      /* 0x1C into a round, the buy menus close */
-	long money_round_won;       /* 0x20 */
-	long money_round_lost;      /* 0x24 */
-	long money_kill;            /* 0x28 a kill of a player's first life */
-	long money_kill_again;      /* 0x2C of a later one */
-	long money_team_kill;       /* 0x30 */
-	long money_artifact_scored; /* 0x34 the carrier's, the artifact brought in */
-	long money_artifact_grabbed;/* 0x38 its first grab of a round */
-	long money_artifact_returned;/* 0x3C a defender's return */
+	int32_t lives_blue;            /* 0x0C each blue player's lives a round */
+	int32_t lives_red;             /* 0x10 each red player's */
+	int32_t buy_seconds;           /* 0x14 the buy phase */
+	int32_t between_rounds_seconds;/* 0x18 the pause after a round */
+	int32_t buy_menu_seconds;      /* 0x1C into a round, the buy menus close */
+	int32_t money_round_won;       /* 0x20 */
+	int32_t money_round_lost;      /* 0x24 */
+	int32_t money_kill;            /* 0x28 a kill of a player's first life */
+	int32_t money_kill_again;      /* 0x2C of a later one */
+	int32_t money_team_kill;       /* 0x30 */
+	int32_t money_artifact_scored; /* 0x34 the carrier's, the artifact brought in */
+	int32_t money_artifact_grabbed;/* 0x38 its first grab of a round */
+	int32_t money_artifact_returned;/* 0x3C a defender's return */
 	real team_lives_per_player; /* 0x40 a team ahead in rounds: its lives, times its players (0.5) */
 	real team_lives_per_round;  /* 0x44 and times the rounds it leads by (0.5) */
 	real extra_lives_per_death; /* 0x48 a player's lives past its own, its deaths past its kills (0) */
 	real last_survivor_radius;  /* 0x4C the last defender this near the artifact */
-	long money_last_survivor;   /* 0x50 is paid this */
-	long last_survivor_seconds; /* 0x54 each this long */
-	long money_callback98;      /* 0x58 an enemy's creature killed (its engine's 0x98: 0x96A00; 2005 0xA1AF0) */
-	long money_callback9C;      /* 0x5C an assist (0x9C: 0x96A50; 2005 0xA1B30) */
-	long money_magic_kill;      /* 0x60 a kill its magic made (the caster's) */
-	long money_magic_kill_again;/* 0x64 */
-	long team_money_kill;       /* 0x68 the killer's team's, a kill */
-	long team_money_artifact_scored; /* 0x6C */
-	long team_money_magic_kill; /* 0x70 */
-	long team_money_kill_again; /* 0x74 */
-	long team_money_magic_kill_again; /* 0x78 */
-	long team_money_artifact_grabbed; /* 0x7C */
-	long team_money_team_kill;  /* 0x80 */
-	long team_money_callback98; /* 0x84 the creature killer's team's */
-	long team_money_artifact_returned; /* 0x88 */
-	long team_money_held_out;   /* 0x8C blue's, a round held to its time */
-	long controller_preset;     /* 0x90 its controller preset (15) */
-	long starting_money;        /* 0x94 a player's money as they join */
-	long rounds_to_win;         /* 0x98 */
+	int32_t money_last_survivor;   /* 0x50 is paid this */
+	int32_t last_survivor_seconds; /* 0x54 each this long */
+	int32_t money_callback98;      /* 0x58 an enemy's creature killed (its engine's 0x98: 0x96A00; 2005 0xA1AF0) */
+	int32_t money_callback9C;      /* 0x5C an assist (0x9C: 0x96A50; 2005 0xA1B30) */
+	int32_t money_magic_kill;      /* 0x60 a kill its magic made (the caster's) */
+	int32_t money_magic_kill_again;/* 0x64 */
+	int32_t team_money_kill;       /* 0x68 the killer's team's, a kill */
+	int32_t team_money_artifact_scored; /* 0x6C */
+	int32_t team_money_magic_kill; /* 0x70 */
+	int32_t team_money_kill_again; /* 0x74 */
+	int32_t team_money_magic_kill_again; /* 0x78 */
+	int32_t team_money_artifact_grabbed; /* 0x7C */
+	int32_t team_money_team_kill;  /* 0x80 */
+	int32_t team_money_callback98; /* 0x84 the creature killer's team's */
+	int32_t team_money_artifact_returned; /* 0x88 */
+	int32_t team_money_held_out;   /* 0x8C blue's, a round held to its time */
+	int32_t controller_preset;     /* 0x90 its controller preset (15) */
+	int32_t starting_money;        /* 0x94 a player's money as they join */
+	int32_t rounds_to_win;         /* 0x98 */
 	struct tag_reference unknown9C; /* 0x9C */
-	long artifact_return_seconds; /* 0xAC an artifact left lying goes home (0: never) */
+	int32_t artifact_return_seconds; /* 0xAC an artifact left lying goes home (0: never) */
 	boolean artifact_touch_return; /* 0xB0 a defender's touch sends it home */
 };
 
@@ -181,32 +181,32 @@ typedef char verify_shadowrun_settings_artifact_touch_return[
 /* a player's round, as its own engine keeps it (sixteen of them there) */
 struct shadowrun_player
 {
-	long death_round;
-	long deaths;
-	long kills;
-	long magic_kills;           /* its player's 0xA8: its creatures' kills */
-	long money;                 /* its player's 0x178 */
-	long income;                /* 0x1B8: paid each new round */
-	long grab_round;            /* its 0x2A2474: the round of its last paid grab */
+	int32_t death_round;
+	int32_t deaths;
+	int32_t kills;
+	int32_t magic_kills;           /* its player's 0xA8: its creatures' kills */
+	int32_t money;                 /* its player's 0x178 */
+	int32_t income;                /* 0x1B8: paid each new round */
+	int32_t grab_round;            /* its 0x2A2474: the round of its last paid grab */
 	boolean last_survivor;      /* 0x2A246C: the last defender near the artifact */
-	long last_survivor_time;    /* 0x2A2470: when it was last paid for it */
+	int32_t last_survivor_time;    /* 0x2A2470: when it was last paid for it */
 	boolean resurrected;        /* its player's 0x1AC: to spawn where it lay */
 	real_point3d resurrect_position; /* 0x1A0 */
 	boolean zombie;             /* its player's 0x3F (Halo's pad byte there):
 		playing on past its lives this round, with the settings' 0x08 on
 		(its HUD's "Z O M B I E") */
-	long quit_logged_round;     /* (the round its quit was logged in, + 1) */
-	long extra_lives;           /* its engine's 0x2B8E74 (2005): this round's lives past its
+	int32_t quit_logged_round;     /* (the round its quit was logged in, + 1) */
+	int32_t extra_lives;           /* its engine's 0x2B8E74 (2005): this round's lives past its
 		own, (its deaths - its kills) times the settings' 0x48, at a new round */
 	/* port: the shop in Slayer (game_engine_shadowrun_slayer_shop): its
 	deaths since its last kill, and whether they have paid */
-	long deaths_without_kill;
+	int32_t deaths_without_kill;
 	boolean deaths_paid;
 };
 
 /* ---------- prototypes */
 
-long find_best_starting_location_index(long player_index);
+int32_t find_best_starting_location_index(int32_t player_index);
 boolean network_game_distributed_client(void);
 
 /* ---------- globals */
@@ -214,22 +214,22 @@ boolean network_game_distributed_client(void);
 static struct
 {
 	struct shadowrun_settings settings;
-	long round;
-	long team_rounds[NUMBER_OF_SHADOWRUN_TEAMS];
+	int32_t round;
+	int32_t team_rounds[NUMBER_OF_SHADOWRUN_TEAMS];
 	/* each team's lives past its players' own (its own engine gives the
 	losing team some each round: not yet) */
-	long team_lives[NUMBER_OF_SHADOWRUN_TEAMS];
+	int32_t team_lives[NUMBER_OF_SHADOWRUN_TEAMS];
 	boolean buy_phase;
 	boolean between_rounds;
 	boolean buy_menus_closed;
 	boolean game_over;
-	long phase_start_time;
-	long round_start_time;
+	int32_t phase_start_time;
+	int32_t round_start_time;
 	struct shadowrun_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	/* the artifacts (its 0x2A2340 homes, 0x2A2354 objects, 0x2A2368 the
 	places they are brought to) */
 	struct scenario_netgame_flag *artifact_homes[MAXIMUM_SHADOWRUN_ARTIFACTS];
-	long artifacts[MAXIMUM_SHADOWRUN_ARTIFACTS];
+	int32_t artifacts[MAXIMUM_SHADOWRUN_ARTIFACTS];
 	struct scenario_netgame_flag *capture_points[MAXIMUM_SHADOWRUN_ARTIFACTS];
 	boolean artifact_taken;     /* 0x2A2434: its timeout waits (sudden death) */
 	/* the 2005 build's (its 0x2B8DA2, 0x2B8DC4, 0x2B8DC8): a round whose
@@ -237,16 +237,16 @@ static struct
 	(the 2004 build's waits for the artifact) */
 	boolean build_2005;
 	boolean overtime;
-	long overtime_start_time;
-	long overtime_ticks;
+	int32_t overtime_start_time;
+	int32_t overtime_ticks;
 	real money_share;
 	boolean play_on;
 	boolean artifact_warning;   /* 0x2A2388: red has it, a sound each 600 ticks */
-	long artifact_warning_ticks;/* 0x2A238C */
+	int32_t artifact_warning_ticks;/* 0x2A238C */
 	boolean capturing;          /* 0x2A243C: a carrier reached a capture point */
-	long capture_point;         /* 0x2A2440 */
-	long capture_ticks;         /* 0x2A2438: counted down there to the round */
-	long next_failure_sound_time; /* 0x2A2390 */
+	int32_t capture_point;         /* 0x2A2440 */
+	int32_t capture_ticks;         /* 0x2A2438: counted down there to the round */
+	int32_t next_failure_sound_time; /* 0x2A2390 */
 	/* (a network client: its menus closed for the round, as its host's) */
 	boolean client_menus_closed;
 } shadowrun_globals;
@@ -264,16 +264,16 @@ static struct shadowrun_settings const shadowrun_default_settings =
 /* ---------- private code */
 
 static struct shadowrun_player *shadowrun_player_get(
-	long player_index)
+	int32_t player_index)
 {
-	long absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 
 	return VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ?
 		&shadowrun_globals.players[absolute_index] : NULL;
 }
 
-static long shadowrun_team(
-	long team_index)
+static int32_t shadowrun_team(
+	int32_t team_index)
 {
 	return VALID_INDEX(team_index, NUMBER_OF_SHADOWRUN_TEAMS) ? team_index : 0;
 }
@@ -303,15 +303,15 @@ static void shadowrun_read_settings(
 			byte const *element = (byte const *)TAG_BLOCK_GET_ELEMENT(block, 0, struct shadowrun_settings);
 
 			shadowrun_globals.overtime_ticks =
-				*(long const *)(element + SHADOWRUN_2005_SETTINGS_OVERTIME) * TICKS_PER_SECOND;
+				*(int32_t const *)(element + SHADOWRUN_2005_SETTINGS_OVERTIME) * TICKS_PER_SECOND;
 			shadowrun_globals.money_share = *(real const *)(element + SHADOWRUN_2005_SETTINGS_MONEY_SHARE);
 			shadowrun_globals.play_on = *(element + SHADOWRUN_2005_SETTINGS_PLAY_ON) != 0;
-			shadowrun_mode_log("2005 rules: overtime %ld s with the artifact out, money share %.2f%s",
+			shadowrun_mode_log("2005 rules: overtime %d s with the artifact out, money share %.2f%s",
 				shadowrun_globals.overtime_ticks / TICKS_PER_SECOND, shadowrun_globals.money_share,
 				shadowrun_globals.play_on ? ", out of lives play on" : "");
 		}
-		shadowrun_mode_log("rules from the globals: %ld rounds (%ld to win), %ld s each, buy %ld s, between %ld s, "
-			"lives red %ld blue %ld%s", shadowrun_globals.settings.round_count, shadowrun_globals.settings.rounds_to_win,
+		shadowrun_mode_log("rules from the globals: %d rounds (%d to win), %d s each, buy %d s, between %d s, "
+			"lives red %d blue %d%s", shadowrun_globals.settings.round_count, shadowrun_globals.settings.rounds_to_win,
 			shadowrun_globals.settings.round_seconds, shadowrun_globals.settings.buy_seconds,
 			shadowrun_globals.settings.between_rounds_seconds, shadowrun_globals.settings.lives_red,
 			shadowrun_globals.settings.lives_blue, shadowrun_globals.settings.no_elimination ? ", no elimination" : "");
@@ -320,14 +320,14 @@ static void shadowrun_read_settings(
 	{
 		shadowrun_mode_log("the globals have no Shadowrun rules: its own maps' are played");
 	}
-	shadowrun_mode_log("money: start %ld, round won %ld lost %ld, kill %ld (again %ld, team kill %ld), "
-		"team's share %ld (again %ld, team kill %ld)", shadowrun_globals.settings.starting_money,
+	shadowrun_mode_log("money: start %d, round won %d lost %d, kill %d (again %d, team kill %d), "
+		"team's share %d (again %d, team kill %d)", shadowrun_globals.settings.starting_money,
 		shadowrun_globals.settings.money_round_won, shadowrun_globals.settings.money_round_lost,
 		shadowrun_globals.settings.money_kill, shadowrun_globals.settings.money_kill_again,
 		shadowrun_globals.settings.money_team_kill, shadowrun_globals.settings.team_money_kill,
 		shadowrun_globals.settings.team_money_kill_again, shadowrun_globals.settings.team_money_team_kill);
-	shadowrun_mode_log("artifact money: scored %ld (team %ld), grabbed %ld (team %ld), returned %ld (team %ld), "
-		"last defender %ld each %ld s within %.2f, held to time team %ld; home after %ld s%s",
+	shadowrun_mode_log("artifact money: scored %d (team %d), grabbed %d (team %d), returned %d (team %d), "
+		"last defender %d each %d s within %.2f, held to time team %d; home after %d s%s",
 		shadowrun_globals.settings.money_artifact_scored, shadowrun_globals.settings.team_money_artifact_scored,
 		shadowrun_globals.settings.money_artifact_grabbed, shadowrun_globals.settings.team_money_artifact_grabbed,
 		shadowrun_globals.settings.money_artifact_returned, shadowrun_globals.settings.team_money_artifact_returned,
@@ -344,7 +344,7 @@ static void shadowrun_read_settings(
 	if (getenv("HALO_SHADOWRUN_TEST_MONEY"))
 	{
 		shadowrun_globals.settings.starting_money = atol(getenv("HALO_SHADOWRUN_TEST_MONEY"));
-		shadowrun_mode_log("test: starting money %ld (HALO_SHADOWRUN_TEST_MONEY)", shadowrun_globals.settings.starting_money);
+		shadowrun_mode_log("test: starting money %d (HALO_SHADOWRUN_TEST_MONEY)", shadowrun_globals.settings.starting_money);
 	}
 	/* (none of them below one) */
 	shadowrun_globals.settings.round_count = MAX(shadowrun_globals.settings.round_count, 1);
@@ -354,8 +354,8 @@ static void shadowrun_read_settings(
 }
 
 static void shadowrun_add_money(
-	long player_index,
-	long amount)
+	int32_t player_index,
+	int32_t amount)
 {
 	struct shadowrun_player *player = shadowrun_player_get(player_index);
 
@@ -368,11 +368,11 @@ static void shadowrun_add_money(
 	if (shadowrun_globals.build_2005 && shadowrun_globals.money_share > 0.0f && amount > 0 &&
 		player_get(player_index)->unit_index != NONE)
 	{
-		long master = shadowrun_abilities_creature_caster(player_get(player_index)->unit_index);
+		int32_t master = shadowrun_abilities_creature_caster(player_get(player_index)->unit_index);
 
 		if (master != NONE && master != player_index && shadowrun_player_get(master))
 		{
-			long share = (long)((real)amount * PIN(shadowrun_globals.money_share, 0.0f, 1.0f));
+			int32_t share = (int32_t)((real)amount * PIN(shadowrun_globals.money_share, 0.0f, 1.0f));
 
 			amount -= share;
 			shadowrun_add_money(master, share);
@@ -383,8 +383,8 @@ static void shadowrun_add_money(
 
 /* every player of a team given money (its 0x95520) */
 static void shadowrun_add_team_money(
-	long team_index,
-	long amount)
+	int32_t team_index,
+	int32_t amount)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -415,9 +415,9 @@ static real shadowrun_capture_point_radius(
 
 /* the artifact sent home (its 0x972C0): not taken, no capture going */
 static void shadowrun_artifact_reset(
-	long weapon_index)
+	int32_t weapon_index)
 {
-	long artifact;
+	int32_t artifact;
 
 	shadowrun_globals.artifact_taken = FALSE;
 	shadowrun_globals.artifact_warning = FALSE;
@@ -438,11 +438,11 @@ static void shadowrun_artifact_reset(
 
 /* the first capture point a position is within the radius of, NONE for none
 (its 0x96490 and 0x96400; none between rounds) */
-static long shadowrun_capture_point_near(
+static int32_t shadowrun_capture_point_near(
 	real_point3d const *position,
 	real radius)
 {
-	long point;
+	int32_t point;
 
 	if (shadowrun_globals.between_rounds)
 		return NONE;
@@ -466,7 +466,7 @@ static boolean shadowrun_capture_point_reaches(
 	struct scenario_netgame_flag const *flag,
 	struct unit_datum const *unit)
 {
-	static long logged_time = NONE;
+	static int32_t logged_time = NONE;
 	struct collision_result collision;
 	real_point3d origin = flag->position;
 	real_point3d target = unit->object.bounding_sphere_center;
@@ -497,12 +497,12 @@ middle 0, 0.3 and 0.6 above the point, each '.' clear or '#' behind a wall;
 the floor under the point, and where each blocked ray at 0.95 met the
 structure (Punny's v0.2 test report, RNA Yard R6) */
 static void shadowrun_capture_point_probe(
-	long point,
+	int32_t point,
 	struct scenario_netgame_flag const *flag)
 {
 	static real const radii[] = { 0.5f, 0.95f };
 	static real const heights[] = { 0.0f, 0.3f, 0.6f };
-	long collision_flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
+	int32_t collision_flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
 		FLAG(_collision_test_back_facing_surfaces_bit);
 	struct collision_result collision;
 	real_point3d origin = flag->position;
@@ -512,12 +512,12 @@ static void shadowrun_capture_point_probe(
 	origin.z += 0.3f;
 	if (collision_test_vector(collision_flags, &origin, &down, NONE, &collision))
 	{
-		shadowrun_mode_log("test: delivery probe %ld: the floor %.3f below the point (%.2f %.2f %.2f), plane %.2f %.2f %.2f",
+		shadowrun_mode_log("test: delivery probe %d: the floor %.3f below the point (%.2f %.2f %.2f), plane %.2f %.2f %.2f",
 			point, flag->position.z - collision.point.z, flag->position.x, flag->position.y, flag->position.z,
 			collision.plane.n.i, collision.plane.n.j, collision.plane.n.k);
 	}
 	else
-		shadowrun_mode_log("test: delivery probe %ld: no floor under the point", point);
+		shadowrun_mode_log("test: delivery probe %d: no floor under the point", point);
 	for (radius = 0; radius < NUMBEROF(radii); radius++)
 	{
 		for (height = 0; height < NUMBEROF(heights); height++)
@@ -535,12 +535,12 @@ static void shadowrun_capture_point_probe(
 				line[direction] = collision_test_vector(collision_flags, &origin, &vector, NONE, &collision) ? '#' : '.';
 				if (line[direction] == '#' && radius == NUMBEROF(radii) - 1 && height == 1)
 				{
-					shadowrun_mode_log("test: delivery probe %ld: direction %d blocked at %.2f of the way, (%.2f %.2f %.2f)",
+					shadowrun_mode_log("test: delivery probe %d: direction %d blocked at %.2f of the way, (%.2f %.2f %.2f)",
 						point, direction, collision.t, collision.point.x, collision.point.y, collision.point.z);
 				}
 			}
 			line[16] = 0;
-			shadowrun_mode_log("test: delivery probe %ld: at %.2f, %.1f up: %s", point, radii[radius], heights[height], line);
+			shadowrun_mode_log("test: delivery probe %d: at %.2f, %.1f up: %s", point, radii[radius], heights[height], line);
 		}
 	}
 }
@@ -550,11 +550,11 @@ static real shadowrun_nearest_loose_artifact(
 	real_point3d const *position)
 {
 	real nearest = 3.4028235e+38f;
-	long artifact;
+	int32_t artifact;
 
 	for (artifact = 0; artifact < MAXIMUM_SHADOWRUN_ARTIFACTS; artifact++)
 	{
-		long weapon_index = shadowrun_globals.artifacts[artifact];
+		int32_t weapon_index = shadowrun_globals.artifacts[artifact];
 		struct object_datum *object = weapon_index != NONE ? object_try_and_get(weapon_index) : NULL;
 
 		if (object && object->object.parent_object_index == NONE)
@@ -566,7 +566,7 @@ static real shadowrun_nearest_loose_artifact(
 /* a defender touching its taken artifact when touches do not return it
 (its 0x96630): the failure sound, for a local player, each 4 s */
 static void shadowrun_artifact_failure_sound(
-	long player_index)
+	int32_t player_index)
 {
 	if (game_time_get() > shadowrun_globals.next_failure_sound_time && player_index != NONE &&
 		player_get(player_index)->local_player_index != NONE)
@@ -576,13 +576,13 @@ static void shadowrun_artifact_failure_sound(
 	}
 }
 
-static void shadowrun_round_ended(long winning_team);
+static void shadowrun_round_ended(int32_t winning_team);
 
 /* the artifact brought in (its 0x96370): the team wins the round, the
 carrier and the team are paid */
 static void shadowrun_artifact_scored(
-	long player_index,
-	long team_index)
+	int32_t player_index,
+	int32_t team_index)
 {
 	if (shadowrun_globals.between_rounds)
 		return;
@@ -592,7 +592,7 @@ static void shadowrun_artifact_scored(
 	game_engine_play_multiplayer_sound(team_index != 0 ? _shadowrun_sound_blue_team_score : _shadowrun_sound_red_team_score);
 	game_show_score_you_ally_enemy(player_index, _shadowrun_message_you_scored, _shadowrun_message_good_guys_scored,
 		_shadowrun_message_enemy_scored, player_index);
-	shadowrun_mode_log("artifact: player %08lX brought it in for %s", (unsigned long)player_index,
+	shadowrun_mode_log("artifact: player %08X brought it in for %s", (uint32_t)player_index,
 		team_index == 0 ? "red" : "blue");
 	shadowrun_round_ended(team_index);
 }
@@ -600,7 +600,7 @@ static void shadowrun_artifact_scored(
 /* a round over: the winners' money and the losers', and the pause before
 the next (its own engine's 0x95580; its callers count the round won first) */
 static void shadowrun_round_ended(
-	long winning_team)
+	int32_t winning_team)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -618,7 +618,7 @@ static void shadowrun_round_ended(
 	shadowrun_globals.between_rounds = TRUE;
 	shadowrun_globals.buy_phase = FALSE;
 	shadowrun_globals.phase_start_time = game_time_get();
-	shadowrun_mode_log("round %ld ended: %s wins it, red %ld blue %ld", shadowrun_globals.round + 1,
+	shadowrun_mode_log("round %d ended: %s wins it, red %d blue %d", shadowrun_globals.round + 1,
 		winning_team == 0 ? "red" : "blue", shadowrun_globals.team_rounds[0], shadowrun_globals.team_rounds[1]);
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -627,8 +627,8 @@ static void shadowrun_round_ended(
 
 		if (round_player)
 		{
-			shadowrun_mode_log("round %ld ended: player %08lX (%s) has %ld", shadowrun_globals.round + 1,
-				(unsigned long)iterator.datum_index, player->team_index == 0 ? "red" : "blue", round_player->money);
+			shadowrun_mode_log("round %d ended: player %08X (%s) has %d", shadowrun_globals.round + 1,
+				(uint32_t)iterator.datum_index, player->team_index == 0 ? "red" : "blue", round_player->money);
 		}
 	}
 }
@@ -659,7 +659,7 @@ static void shadowrun_new_round(
 		if (player->unit_index != NONE)
 		{
 			struct object_datum *unit = object_get(player->unit_index);
-			long location_index;
+			int32_t location_index;
 
 			if (TEST_FLAG(unit->object.damage_flags, _object_dead_bit) || unit->object.parent_object_index != NONE)
 				continue;
@@ -674,12 +674,12 @@ static void shadowrun_new_round(
 	/* the artifacts home, dropped by a carrier (its 0x97B80), the round's
 	goals cleared and the sides told (0x97BDF) */
 	{
-		long artifact;
+		int32_t artifact;
 
 		for (artifact = 0; artifact < MAXIMUM_SHADOWRUN_ARTIFACTS; artifact++)
 		{
-			long weapon_index = shadowrun_globals.artifacts[artifact];
-			long carrier;
+			int32_t weapon_index = shadowrun_globals.artifacts[artifact];
+			int32_t carrier;
 
 			if (weapon_index == NONE || !object_try_and_get(weapon_index))
 				continue;
@@ -704,9 +704,9 @@ static void shadowrun_new_round(
 	deaths past its kills times 0x48, truncated) */
 	{
 		struct shadowrun_settings const *settings = &shadowrun_globals.settings;
-		long players[NUMBER_OF_SHADOWRUN_TEAMS] = { 0, 0 };
-		long ahead = shadowrun_globals.team_rounds[0] > shadowrun_globals.team_rounds[1] ? 0 : 1;
-		long lead = labs(shadowrun_globals.team_rounds[0] - shadowrun_globals.team_rounds[1]);
+		int32_t players[NUMBER_OF_SHADOWRUN_TEAMS] = { 0, 0 };
+		int32_t ahead = shadowrun_globals.team_rounds[0] > shadowrun_globals.team_rounds[1] ? 0 : 1;
+		int32_t lead = labs(shadowrun_globals.team_rounds[0] - shadowrun_globals.team_rounds[1]);
 
 		data_iterator_new(&iterator, player_data);
 		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -719,22 +719,22 @@ static void shadowrun_new_round(
 				players[shadowrun_team(player->team_index)]++;
 			if (round_player)
 			{
-				long behind = player->statistics.deaths - player->statistics.kills[0];
+				int32_t behind = player->statistics.deaths - player->statistics.kills[0];
 
-				round_player->extra_lives = behind > 0 ? (long)((real)behind * settings->extra_lives_per_death) : 0;
+				round_player->extra_lives = behind > 0 ? (int32_t)((real)behind * settings->extra_lives_per_death) : 0;
 			}
 		}
 		shadowrun_globals.team_lives[0] = shadowrun_globals.team_lives[1] = 0;
-		shadowrun_globals.team_lives[ahead] = (long)((real)((long)((real)lead * settings->team_lives_per_round) *
+		shadowrun_globals.team_lives[ahead] = (int32_t)((real)((int32_t)((real)lead * settings->team_lives_per_round) *
 			players[ahead]) * settings->team_lives_per_player);
 		if (shadowrun_globals.team_lives[ahead] > 0)
 		{
-			shadowrun_mode_log("round %ld: %s, ahead by %ld, has %ld lives to share", shadowrun_globals.round + 1,
+			shadowrun_mode_log("round %d: %s, ahead by %d, has %d lives to share", shadowrun_globals.round + 1,
 				ahead == 0 ? "red" : "blue", lead, shadowrun_globals.team_lives[ahead]);
 		}
 	}
 	shadowrun_globals.buy_menus_closed = FALSE;
-	shadowrun_mode_log("round %ld: the buy phase", shadowrun_globals.round + 1);
+	shadowrun_mode_log("round %d: the buy phase", shadowrun_globals.round + 1);
 }
 
 /* whether a team has someone alive, or a life left to come back with */
@@ -749,8 +749,8 @@ static void shadowrun_teams_alive(
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
 		struct shadowrun_player *round_player = shadowrun_player_get(iterator.datum_index);
-		long team = shadowrun_team(player->team_index);
-		long lives = team == 1 ? shadowrun_globals.settings.lives_blue : shadowrun_globals.settings.lives_red;
+		int32_t team = shadowrun_team(player->team_index);
+		int32_t lives = team == 1 ? shadowrun_globals.settings.lives_blue : shadowrun_globals.settings.lives_red;
 
 		if (player->quit_out_of_game)
 			continue;
@@ -794,8 +794,8 @@ static boolean shadowrun_engine_initialize_for_new_map(
 	and 0x95770) */
 	{
 		struct scenario *scenario = global_scenario_get();
-		long flag_indices[MAXIMUM_SHADOWRUN_ARTIFACTS];
-		long count, index;
+		int32_t flag_indices[MAXIMUM_SHADOWRUN_ARTIFACTS];
+		int32_t count, index;
 
 		for (index = 0; index < MAXIMUM_SHADOWRUN_ARTIFACTS; index++)
 			shadowrun_globals.artifacts[index] = NONE;
@@ -809,7 +809,7 @@ static boolean shadowrun_engine_initialize_for_new_map(
 		{
 			shadowrun_globals.capture_points[index] = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_flags, flag_indices[index],
 				struct scenario_netgame_flag);
-			shadowrun_mode_log("artifact: capture point %ld (%.2f %.2f %.2f), %.2f s within %.2f", index,
+			shadowrun_mode_log("artifact: capture point %d (%.2f %.2f %.2f), %.2f s within %.2f", index,
 				shadowrun_globals.capture_points[index]->position.x, shadowrun_globals.capture_points[index]->position.y,
 				shadowrun_globals.capture_points[index]->position.z,
 				shadowrun_capture_point_seconds(shadowrun_globals.capture_points[index]),
@@ -823,19 +823,19 @@ static boolean shadowrun_engine_initialize_for_new_map(
 		{
 			struct scenario_netgame_flag *home = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_flags, flag_indices[index],
 				struct scenario_netgame_flag);
-			long weapon_index;
+			int32_t weapon_index;
 
 			shadowrun_globals.artifact_homes[index] = home;
 			weapon_index = ctf_create_flag_object(home);
 			if (weapon_index == NONE)
 			{
 				error(_error_silent, "failed to create the flag");
-				shadowrun_mode_log("artifact: %ld not made: this map's globals have no flag object", index);
+				shadowrun_mode_log("artifact: %d not made: this map's globals have no flag object", index);
 				continue;
 			}
 			weapon_get(weapon_index)->object.owner_team_index = SHADOWRUN_ARTIFACT_TEAM;
 			shadowrun_globals.artifacts[index] = weapon_index;
-			shadowrun_mode_log("artifact: %ld at (%.2f %.2f %.2f)", index, home->position.x, home->position.y,
+			shadowrun_mode_log("artifact: %d at (%.2f %.2f %.2f)", index, home->position.x, home->position.y,
 				home->position.z);
 		}
 		game_show_score_team(1, _shadowrun_message_you_are_on_defense);
@@ -859,7 +859,7 @@ static boolean shadowrun_engine_initialize_for_new_map(
 }
 
 static void shadowrun_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
 	struct shadowrun_player *player = shadowrun_player_get(player_index);
 
@@ -879,7 +879,7 @@ static void shadowrun_engine_handle_message(
 }
 
 static void shadowrun_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	(void)statistic;
 }
@@ -918,8 +918,8 @@ static void shadowrun_test_artifact_run(
 	{
 		if (!logged_players && getenv("HALO_SHADOWRUN_TEST_ARTIFACT_PLAYER"))
 		{
-			shadowrun_mode_log("test: player %08lX team %d local %d unit %08lX", (unsigned long)iterator.datum_index,
-				(int)player->team_index, (int)player->local_player_index, (unsigned long)player->unit_index);
+			shadowrun_mode_log("test: player %08X team %d local %d unit %08X", (uint32_t)iterator.datum_index,
+				(int)player->team_index, (int)player->local_player_index, (uint32_t)player->unit_index);
 		}
 		if (!getenv("HALO_SHADOWRUN_TEST_ARTIFACT_PLAYER") || (player->local_player_index == NONE && player->team_index == 0))
 			break;
@@ -945,9 +945,9 @@ static void shadowrun_test_artifact_run(
 	{
 		struct weapon_datum *artifact = weapon_get(shadowrun_globals.artifacts[0]);
 
-		shadowrun_mode_log("test: at the artifact: usable %d, its label \"%s\", parent %08lX, on the map %d",
+		shadowrun_mode_log("test: at the artifact: usable %d, its label \"%s\", parent %08X, on the map %d",
 			(int)unit_can_use_weapon(player->unit_index, shadowrun_globals.artifacts[0]),
-			weapon_get_label(shadowrun_globals.artifacts[0]), (unsigned long)artifact->object.parent_object_index,
+			weapon_get_label(shadowrun_globals.artifacts[0]), (uint32_t)artifact->object.parent_object_index,
 			(int)TEST_FLAG(artifact->object.flags, _object_connected_to_map_bit));
 	}
 	if (target)
@@ -958,8 +958,8 @@ static void shadowrun_test_artifact_run(
 		object_set_position(player->unit_index, &position, NULL, NULL);
 		if (game_time_get() % TICKS_PER_SECOND == 0)
 		{
-			shadowrun_mode_log("test: player %08lX (team %d, %s) moved to (%.2f %.2f %.2f), at (%.2f %.2f %.2f)",
-				(unsigned long)player_index_from_unit_index(player->unit_index), (int)player->team_index,
+			shadowrun_mode_log("test: player %08X (team %d, %s) moved to (%.2f %.2f %.2f), at (%.2f %.2f %.2f)",
+				(uint32_t)player_index_from_unit_index(player->unit_index), (int)player->team_index,
 				player->local_player_index == NONE ? "remote" : "local", position.x, position.y, position.z,
 				unit->object.position.x, unit->object.position.y, unit->object.position.z);
 		}
@@ -978,7 +978,7 @@ void game_engine_shadowrun_slayer_update(
 static void shadowrun_engine_update(
 	void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct shadowrun_settings const *settings = &shadowrun_globals.settings;
 
 	/* (the host's state to its clients; a client's requests to it) */
@@ -1023,9 +1023,9 @@ static void shadowrun_engine_update(
 		{
 			struct object_datum *unit = player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 
-			shadowrun_mode_log("trace: player %08lX %s, machine %d, unit %08lX%s at (%.2f %.2f %.2f)",
-				(unsigned long)iterator.datum_index, player->quit_out_of_game ? "quit" : "in",
-				(int)player->network_player_data.machine_index, (unsigned long)player->unit_index,
+			shadowrun_mode_log("trace: player %08X %s, machine %d, unit %08X%s at (%.2f %.2f %.2f)",
+				(uint32_t)iterator.datum_index, player->quit_out_of_game ? "quit" : "in",
+				(int)player->network_player_data.machine_index, (uint32_t)player->unit_index,
 				unit && TEST_FLAG(unit->object.damage_flags, _object_dead_bit) ? " (dead)" : "",
 				unit ? unit->object.position.x : 0.0f, unit ? unit->object.position.y : 0.0f,
 				unit ? unit->object.position.z : 0.0f);
@@ -1035,7 +1035,7 @@ static void shadowrun_engine_update(
 		shadowrun_globals.team_rounds[0] >= settings->rounds_to_win ||
 		shadowrun_globals.team_rounds[1] >= settings->rounds_to_win)
 	{
-		shadowrun_mode_log("game over after %ld rounds: red %ld blue %ld", shadowrun_globals.round + 1,
+		shadowrun_mode_log("game over after %d rounds: red %d blue %d", shadowrun_globals.round + 1,
 			shadowrun_globals.team_rounds[0], shadowrun_globals.team_rounds[1]);
 		shadowrun_globals.game_over = TRUE;
 		game_engine_end_game();
@@ -1070,7 +1070,7 @@ static void shadowrun_engine_update(
 			shadowrun_globals.buy_phase = FALSE;
 			shadowrun_globals.round_start_time = now;
 			shadowrun_globals.overtime = FALSE;
-			shadowrun_mode_log("round %ld starts", shadowrun_globals.round + 1);
+			shadowrun_mode_log("round %d starts", shadowrun_globals.round + 1);
 		}
 		return;
 	}
@@ -1166,13 +1166,13 @@ static void shadowrun_engine_update(
 near a loose artifact is paid now and then; a carrier at a capture point
 starts its count, and brings it in at its end while still near enough */
 static void shadowrun_engine_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	struct shadowrun_player *round_player = shadowrun_player_get(player_index);
 	struct shadowrun_settings const *settings = &shadowrun_globals.settings;
 	struct unit_datum *unit;
-	long weapon_index;
+	int32_t weapon_index;
 
 	if (game_engine_player_has_flag(player_index))
 		game_engine_player_depower_active_camo(player_index);
@@ -1185,7 +1185,7 @@ static void shadowrun_engine_player_update(
 	{
 		round_player->resurrected = FALSE;
 		object_set_position(player->unit_index, &round_player->resurrect_position, NULL, NULL);
-		shadowrun_mode_log("player %08lX resurrected at (%.2f %.2f %.2f)", (unsigned long)player_index,
+		shadowrun_mode_log("player %08X resurrected at (%.2f %.2f %.2f)", (uint32_t)player_index,
 			round_player->resurrect_position.x, round_player->resurrect_position.y, round_player->resurrect_position.z);
 	}
 
@@ -1194,7 +1194,7 @@ static void shadowrun_engine_player_update(
 	{
 		struct data_iterator iterator;
 		struct player_datum *other;
-		long defenders = 0;
+		int32_t defenders = 0;
 
 		data_iterator_new(&iterator, player_data);
 		while ((other = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -1232,16 +1232,16 @@ static void shadowrun_engine_player_update(
 		return;
 	if (!shadowrun_globals.capturing)
 	{
-		long point = shadowrun_capture_point_near(&unit->object.position, 1.0f);
+		int32_t point = shadowrun_capture_point_near(&unit->object.position, 1.0f);
 
 		if (point == NONE || !shadowrun_capture_point_reaches(shadowrun_globals.capture_points[point], unit))
 			return;
 		shadowrun_globals.capturing = TRUE;
 		shadowrun_globals.capture_point = point;
 		/* (its 0x1A8D40: rounded as the FPU rounds) */
-		shadowrun_globals.capture_ticks = (long)lrintf(
+		shadowrun_globals.capture_ticks = (int32_t)lrintf(
 			shadowrun_capture_point_seconds(shadowrun_globals.capture_points[point]) * (real)TICKS_PER_SECOND - 0.5f);
-		shadowrun_mode_log("artifact: player %08lX at capture point %ld, %ld ticks", (unsigned long)player_index, point,
+		shadowrun_mode_log("artifact: player %08X at capture point %d, %d ticks", (uint32_t)player_index, point,
 			shadowrun_globals.capture_ticks);
 	}
 	{
@@ -1262,17 +1262,17 @@ static void shadowrun_engine_player_update(
 /* the artifact each tick (its own engine's 0x97650): home after the
 settings' time lying loose; its waypoints (CTF's) */
 static void shadowrun_engine_weapon_update(
-	long weapon_index,
+	int32_t weapon_index,
 	struct weapon_datum *weapon)
 {
-	unsigned long return_ticks = (unsigned long)shadowrun_globals.settings.artifact_return_seconds * TICKS_PER_SECOND;
-	long carrier_player_index;
-	long team_index = weapon->object.owner_team_index;
-	long other_team_index = (team_index + 1) % 2;
+	uint32_t return_ticks = (uint32_t)shadowrun_globals.settings.artifact_return_seconds * TICKS_PER_SECOND;
+	int32_t carrier_player_index;
+	int32_t team_index = weapon->object.owner_team_index;
+	int32_t other_team_index = (team_index + 1) % 2;
 	real_point3d position;
 
 	if (!network_game_distributed_client() && return_ticks != 0 &&
-		(unsigned long)(game_time_get() - weapon->item.last_owned_time) > return_ticks &&
+		(uint32_t)(game_time_get() - weapon->item.last_owned_time) > return_ticks &&
 		weapon_is_flag(weapon_index) && TEST_FLAG(weapon->object.flags, _object_connected_to_map_bit) &&
 		weapon->object.parent_object_index == NONE)
 	{
@@ -1295,7 +1295,7 @@ static void shadowrun_engine_weapon_update(
 		carrier_player_index);
 	if (carrier_player_index != NONE)
 	{
-		long artifact;
+		int32_t artifact;
 
 		/* (the carrier's: its home, half a unit up y, as CTF's) */
 		for (artifact = 0; artifact < MAXIMUM_SHADOWRUN_ARTIFACTS; artifact++)
@@ -1316,8 +1316,8 @@ static void shadowrun_engine_weapon_update(
 /* a player touching the artifact (its own engine's 0x97820): blue's touch
 returns it (when the settings let it, 0xB0), red takes it */
 static boolean shadowrun_engine_picking_up(
-	long weapon_index,
-	long player_index)
+	int32_t weapon_index,
+	int32_t player_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct shadowrun_settings const *settings = &shadowrun_globals.settings;
@@ -1350,7 +1350,7 @@ static boolean shadowrun_engine_picking_up(
 				_shadowrun_sound_red_team_flag_returned);
 			shadowrun_add_money(player_index, settings->money_artifact_returned);
 			shadowrun_add_team_money(player->team_index, settings->team_money_artifact_returned);
-			shadowrun_mode_log("artifact: returned by player %08lX", (unsigned long)player_index);
+			shadowrun_mode_log("artifact: returned by player %08X", (uint32_t)player_index);
 		}
 		shadowrun_globals.artifact_taken = FALSE;
 		shadowrun_artifact_reset(weapon_index);
@@ -1379,7 +1379,7 @@ static boolean shadowrun_engine_picking_up(
 			game_show_score_you_ally_enemy(player_index, NONE, _shadowrun_message_good_guys_have_it,
 				_shadowrun_message_enemy_has_it, player_index);
 		}
-		shadowrun_mode_log("artifact: taken by player %08lX", (unsigned long)player_index);
+		shadowrun_mode_log("artifact: taken by player %08X", (uint32_t)player_index);
 	}
 	SET_FLAG(weapon->weapon.flags, _shadowrun_artifact_taken_bit, TRUE);
 	return TRUE;
@@ -1388,10 +1388,10 @@ static boolean shadowrun_engine_picking_up(
 /* whether a unit may pick up a weapon (its own engine's 0x96960): not the
 artifact between rounds, and blue not its own at home */
 static boolean shadowrun_engine_allow_pick_up(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
-	long player_index = player_index_from_unit_index(unit_index);
+	int32_t player_index = player_index_from_unit_index(unit_index);
 	struct weapon_datum *weapon;
 
 	if (player_index == NONE || weapon_index == NONE)
@@ -1406,25 +1406,25 @@ static boolean shadowrun_engine_allow_pick_up(
 }
 
 static void shadowrun_engine_weapon_dropped(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	(void)weapon_index;
 }
 
 /* its messages (its own engine's 0x96BE0: CTF's, on its rounds won) */
 static boolean shadowrun_engine_format_message(
-	long player_index,
-	long message,
-	long message_data,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	return ctf_format_message_with_scores(shadowrun_globals.team_rounds, player_index, message, message_data, buffer,
 		buffer_size);
 }
 
-static long shadowrun_get_score(
-	long player_index,
+static int32_t shadowrun_get_score(
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
@@ -1436,7 +1436,7 @@ static long shadowrun_get_score(
 }
 
 static wchar_t *shadowrun_format_player_score(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer)
 {
 	usprintf(buffer, L"%d", (int)shadowrun_get_score(player_index, _get_score_individual));
@@ -1448,7 +1448,7 @@ static wchar_t *shadowrun_format_player_score(
 static wchar_t *shadowrun_format_score_name(
 	wchar_t *buffer)
 {
-	long string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\multiplayer_game_text");
+	int32_t string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\multiplayer_game_text");
 
 	/* (its callers' buffers hold 256) */
 	ustrncpy_terminated(buffer, string_list_index != NONE ?
@@ -1457,7 +1457,7 @@ static wchar_t *shadowrun_format_score_name(
 }
 
 static wchar_t *shadowrun_format_team_name(
-	long team_index,
+	int32_t team_index,
 	wchar_t *buffer)
 {
 	usprintf(buffer, L"%d", (int)shadowrun_globals.team_rounds[shadowrun_team(team_index)]);
@@ -1465,8 +1465,8 @@ static wchar_t *shadowrun_format_team_name(
 }
 
 static void shadowrun_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type)
 {
 	(void)damaging_player_index;
@@ -1480,13 +1480,13 @@ killing unit's 0x5A5/0x5A6, its caster at 0x5C8) is the caster's magic
 kill (its player's 0xA8, not its kills at 0x98), paid at 0x60/0x64 and the
 team's 0x70/0x78 */
 static void shadowrun_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	struct shadowrun_player *dead = shadowrun_player_get(dead_player_index);
-	long caster_player_index = shadowrun_abilities_creature_caster(killing_object_index);
+	int32_t caster_player_index = shadowrun_abilities_creature_caster(killing_object_index);
 	boolean magic = caster_player_index != NONE;
 	struct shadowrun_player *killer;
 
@@ -1500,7 +1500,7 @@ static void shadowrun_engine_player_killed_player(
 	{
 		struct shadowrun_settings const *settings = &shadowrun_globals.settings;
 		boolean again = dead && dead->death_round == shadowrun_globals.round;
-		long team_index = player_get(killing_player_index)->team_index;
+		int32_t team_index = player_get(killing_player_index)->team_index;
 
 		if (friendly_fire)
 		{
@@ -1513,8 +1513,8 @@ static void shadowrun_engine_player_killed_player(
 			shadowrun_add_team_money(team_index, again ? settings->team_money_magic_kill_again :
 				settings->team_money_magic_kill);
 			killer->magic_kills++;
-			shadowrun_mode_log("magic kill: player %08lX's creature %08lX killed player %08lX (%ld magic kills, money %ld)",
-				(unsigned long)killing_player_index, (unsigned long)killing_object_index, (unsigned long)dead_player_index,
+			shadowrun_mode_log("magic kill: player %08X's creature %08X killed player %08X (%d magic kills, money %d)",
+				(uint32_t)killing_player_index, (uint32_t)killing_object_index, (uint32_t)dead_player_index,
 				killer->magic_kills, killer->money);
 		}
 		else
@@ -1532,7 +1532,7 @@ static void shadowrun_engine_player_killed_player(
 }
 
 static real shadowrun_engine_starting_location_rating(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location const *starting_location)
 {
 	(void)player_index;
@@ -1541,13 +1541,13 @@ static real shadowrun_engine_starting_location_rating(
 }
 
 static void shadowrun_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	(void)player_index;
 }
 
 static boolean shadowrun_engine_test_flag(
-	long flag)
+	int32_t flag)
 {
 	/* (only flag 0: the starting locations are the teams') */
 	return flag == 0;
@@ -1557,13 +1557,13 @@ static boolean shadowrun_engine_test_flag(
 the buy phase; in a round, a player with a life left, else one of the
 team's */
 static boolean shadowrun_engine_player_may_spawn(
-	long player_index,
+	int32_t player_index,
 	boolean should_spawn)
 {
 	struct player_datum *player = player_get(player_index);
 	struct shadowrun_player *round_player = shadowrun_player_get(player_index);
-	long team = shadowrun_team(player->team_index);
-	long lives = team == 1 ? shadowrun_globals.settings.lives_blue : shadowrun_globals.settings.lives_red;
+	int32_t team = shadowrun_team(player->team_index);
+	int32_t lives = team == 1 ? shadowrun_globals.settings.lives_blue : shadowrun_globals.settings.lives_red;
 
 	/* (its own engine lets even a player who quit spawn here: its 0x971A0
 	returns TRUE in the buy phase whatever should_spawn says, so a machine
@@ -1573,7 +1573,7 @@ static boolean shadowrun_engine_player_may_spawn(
 		if (round_player && round_player->quit_logged_round != shadowrun_globals.round + 1)
 		{
 			round_player->quit_logged_round = shadowrun_globals.round + 1;
-			shadowrun_mode_log("player %08lX quit: not spawned (round %ld%s)", (unsigned long)player_index,
+			shadowrun_mode_log("player %08X quit: not spawned (round %d%s)", (uint32_t)player_index,
 				shadowrun_globals.round + 1, shadowrun_globals.buy_phase ? ", the buy phase" : "");
 		}
 		return FALSE;
@@ -1619,13 +1619,13 @@ share of each to the master of a unit someone else controls (its unit's
 0x5DC, master at 0x644, share at the 2005 settings' 0x934); the port has no
 controlled units, so each is paid whole */
 void game_engine_shadowrun_creature_killed(
-	long dead_unit_index,
-	long killing_object_index)
+	int32_t dead_unit_index,
+	int32_t killing_object_index)
 {
 	struct unit_datum *dead = dead_unit_index != NONE ? (struct unit_datum *)object_try_and_get(dead_unit_index) : NULL;
 	struct unit_datum *killer = killing_object_index != NONE ? (struct unit_datum *)object_try_and_get(killing_object_index) : NULL;
-	long caster_player_index;
-	long killing_player_index;
+	int32_t caster_player_index;
+	int32_t killing_player_index;
 	struct player_datum *killing_player;
 
 	if (!game_engine_shadowrun_running() || !dead || !killer || shadowrun_globals.between_rounds ||
@@ -1645,13 +1645,13 @@ void game_engine_shadowrun_creature_killed(
 		return;
 	shadowrun_add_money(killing_player_index, shadowrun_globals.settings.money_callback98);
 	shadowrun_add_team_money(killing_player->team_index, shadowrun_globals.settings.team_money_callback98);
-	shadowrun_mode_log("creature kill: player %08lX killed player %08lX's creature %08lX (paid %ld, team %ld)",
-		(unsigned long)killing_player_index, (unsigned long)caster_player_index, (unsigned long)dead_unit_index,
+	shadowrun_mode_log("creature kill: player %08X killed player %08X's creature %08X (paid %d, team %d)",
+		(uint32_t)killing_player_index, (uint32_t)caster_player_index, (uint32_t)dead_unit_index,
 		shadowrun_globals.settings.money_callback98, shadowrun_globals.settings.team_money_callback98);
 }
 
 void game_engine_shadowrun_assist(
-	long player_index)
+	int32_t player_index)
 {
 	if (!game_engine_shadowrun_running() || player_index == NONE || shadowrun_globals.between_rounds ||
 		network_game_distributed_client())
@@ -1659,7 +1659,7 @@ void game_engine_shadowrun_assist(
 		return;
 	}
 	shadowrun_add_money(player_index, shadowrun_globals.settings.money_callback9C);
-	shadowrun_mode_log("assist: player %08lX paid %ld", (unsigned long)player_index,
+	shadowrun_mode_log("assist: player %08X paid %d", (uint32_t)player_index,
 		shadowrun_globals.settings.money_callback9C);
 }
 
@@ -1720,7 +1720,7 @@ void game_engine_shadowrun_slayer_new_map(
 }
 
 void game_engine_shadowrun_slayer_player_added(
-	long player_index)
+	int32_t player_index)
 {
 	struct shadowrun_player *player = game_engine_shadowrun_slayer_shop() ? shadowrun_player_get(player_index) : NULL;
 
@@ -1729,8 +1729,8 @@ void game_engine_shadowrun_slayer_player_added(
 }
 
 void game_engine_shadowrun_slayer_killed(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	struct shadowrun_player *dead;
@@ -1745,14 +1745,14 @@ void game_engine_shadowrun_slayer_killed(
 		/* (Halo's statistics have counted this kill: more than one is a
 		multikill under way) */
 		boolean multikill = player_get(killing_player_index)->statistics.multiple_kills > 1;
-		long pay = multikill ? SHADOWRUN_SLAYER_MULTIKILL_MONEY : SHADOWRUN_SLAYER_KILL_MONEY;
+		int32_t pay = multikill ? SHADOWRUN_SLAYER_MULTIKILL_MONEY : SHADOWRUN_SLAYER_KILL_MONEY;
 
 		killer->money += pay;
 		killer->kills++;
 		killer->deaths_without_kill = 0;
 		killer->deaths_paid = FALSE;
-		shadowrun_mode_log("shop: player %08lX killed player %08lX: $%ld%s, has $%ld", (unsigned long)killing_player_index,
-			(unsigned long)dead_player_index, pay, multikill ? " (a multikill)" : "", killer->money);
+		shadowrun_mode_log("shop: player %08X killed player %08X: $%d%s, has $%d", (uint32_t)killing_player_index,
+			(uint32_t)dead_player_index, pay, multikill ? " (a multikill)" : "", killer->money);
 	}
 	if (dead)
 	{
@@ -1762,7 +1762,7 @@ void game_engine_shadowrun_slayer_killed(
 		{
 			dead->deaths_paid = TRUE;
 			dead->money += SHADOWRUN_SLAYER_DEATHS_MONEY;
-			shadowrun_mode_log("shop: player %08lX died %ld times with no kill: $%d, has $%ld", (unsigned long)dead_player_index,
+			shadowrun_mode_log("shop: player %08X died %d times with no kill: $%d, has $%d", (uint32_t)dead_player_index,
 				dead->deaths_without_kill, SHADOWRUN_SLAYER_DEATHS_MONEY, dead->money);
 		}
 	}
@@ -1770,7 +1770,7 @@ void game_engine_shadowrun_slayer_killed(
 
 /* port: what a Shadowrun game's listing says it plays to: the rounds to
 win, its map's once it runs, the prototypes' 7 in its lobby */
-long game_engine_shadowrun_listed_rounds_to_win(
+int32_t game_engine_shadowrun_listed_rounds_to_win(
 	void)
 {
 	return game_engine_shadowrun_running() ? shadowrun_globals.settings.rounds_to_win :
@@ -1780,14 +1780,14 @@ long game_engine_shadowrun_listed_rounds_to_win(
 /* port: the rounds a team needs to win the game (its globals' 0x98), 0
 without its game type: what a listing says it plays to, the variant's
 score being unused */
-long game_engine_shadowrun_rounds_to_win(
+int32_t game_engine_shadowrun_rounds_to_win(
 	void)
 {
 	return game_engine_shadowrun_running() ? shadowrun_globals.settings.rounds_to_win : 0;
 }
 
-long game_engine_shadowrun_money(
-	long player_index)
+int32_t game_engine_shadowrun_money(
+	int32_t player_index)
 {
 	struct shadowrun_player *player = game_engine_shadowrun_shop() ? shadowrun_player_get(player_index) : NULL;
 
@@ -1795,8 +1795,8 @@ long game_engine_shadowrun_money(
 }
 
 void game_engine_shadowrun_set_money(
-	long player_index,
-	long money)
+	int32_t player_index,
+	int32_t money)
 {
 	struct shadowrun_player *player = game_engine_shadowrun_shop() ? shadowrun_player_get(player_index) : NULL;
 
@@ -1804,8 +1804,8 @@ void game_engine_shadowrun_set_money(
 		player->money = money;
 }
 
-long game_engine_shadowrun_magic_kills(
-	long player_index)
+int32_t game_engine_shadowrun_magic_kills(
+	int32_t player_index)
 {
 	struct shadowrun_player *player = game_engine_shadowrun_shop() ? shadowrun_player_get(player_index) : NULL;
 
@@ -1819,7 +1819,7 @@ boolean game_engine_shadowrun_menus_held(
 }
 
 boolean game_engine_shadowrun_resurrect(
-	long player_index,
+	int32_t player_index,
 	real_point3d const *position)
 {
 	struct shadowrun_player *round_player = game_engine_shadowrun_running() ? shadowrun_player_get(player_index) : NULL;
@@ -1840,28 +1840,28 @@ and half the way back (network_distributed.c). A client's own clock can
 run ahead of the host's (a slow host, long frames), and its round clock ran
 out while the host's had a minute left (Punny's v0.2 test report). Without
 a word from the host yet, its own */
-static long game_engine_shadowrun_hud_time(
+static int32_t game_engine_shadowrun_hud_time(
 	void)
 {
-	extern long distributed_latest_host_time(void);
+	extern int32_t distributed_latest_host_time(void);
 	extern real distributed_own_round_trip_ticks(void);
-	long host_time;
+	int32_t host_time;
 
 	if (!network_game_distributed_client())
 		return game_time_get();
 	host_time = distributed_latest_host_time();
 	if (host_time == NONE)
 		return game_time_get();
-	return host_time + (long)(distributed_own_round_trip_ticks() * 0.5f);
+	return host_time + (int32_t)(distributed_own_round_trip_ticks() * 0.5f);
 }
 
 boolean game_engine_shadowrun_hud_state(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_hud_state *state)
 {
 	struct shadowrun_player *round_player = game_engine_shadowrun_running() ? shadowrun_player_get(player_index) : NULL;
 	struct shadowrun_settings const *settings = &shadowrun_globals.settings;
-	long end;
+	int32_t end;
 
 	if (!round_player)
 		return FALSE;
@@ -1904,14 +1904,14 @@ boolean game_engine_shadowrun_hud_state(
 	up, as HCH's HUD lifts it. Not between rounds or after a capture */
 	if (state->phase == 0 && !shadowrun_globals.capturing)
 	{
-		long viewer_team = shadowrun_team(player_get(player_index)->team_index);
-		long artifact;
+		int32_t viewer_team = shadowrun_team(player_get(player_index)->team_index);
+		int32_t artifact;
 
 		for (artifact = 0; artifact < MAXIMUM_SHADOWRUN_ARTIFACTS; artifact++)
 		{
-			long weapon_index = shadowrun_globals.artifacts[artifact];
+			int32_t weapon_index = shadowrun_globals.artifacts[artifact];
 			struct weapon_datum *weapon;
-			long carrier;
+			int32_t carrier;
 			boolean defender;
 			real_point3d position;
 
@@ -1922,7 +1922,7 @@ boolean game_engine_shadowrun_hud_state(
 			carrier = ctf_find_flag_carrier(weapon_index);
 			if (!defender && carrier != NONE)
 			{
-				long point;
+				int32_t point;
 
 				for (point = 0; point < MAXIMUM_SHADOWRUN_ARTIFACTS && state->objective_count < NUMBEROF(state->objectives); point++)
 				{
@@ -1982,7 +1982,7 @@ void game_engine_shadowrun_network_set_round(
 	if (round->round != shadowrun_globals.round || round->buy_phase != shadowrun_globals.buy_phase ||
 		round->between_rounds != shadowrun_globals.between_rounds)
 	{
-		shadowrun_mode_log("network: round %ld, %s (red %ld blue %ld)", round->round + 1,
+		shadowrun_mode_log("network: round %d, %s (red %d blue %d)", round->round + 1,
 			round->buy_phase ? "the buy phase" : round->between_rounds ? "between rounds" : "in play",
 			round->team_rounds[0], round->team_rounds[1]);
 	}
@@ -2003,7 +2003,7 @@ void game_engine_shadowrun_network_set_round(
 }
 
 boolean game_engine_shadowrun_network_player(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_network_player *player)
 {
 	struct shadowrun_player *round_player = game_engine_shadowrun_shop() ? shadowrun_player_get(player_index) : NULL;
@@ -2021,7 +2021,7 @@ boolean game_engine_shadowrun_network_player(
 }
 
 void game_engine_shadowrun_network_set_player(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_network_player const *player)
 {
 	struct shadowrun_player *round_player = game_engine_shadowrun_shop() ? shadowrun_player_get(player_index) : NULL;
@@ -2030,7 +2030,7 @@ void game_engine_shadowrun_network_set_player(
 		return;
 	if (round_player->money != player->money)
 	{
-		shadowrun_mode_log("network: player %08lX's money %ld (was %ld)", (unsigned long)player_index, player->money,
+		shadowrun_mode_log("network: player %08X's money %d (was %d)", (uint32_t)player_index, player->money,
 			round_player->money);
 	}
 	round_player->money = player->money;

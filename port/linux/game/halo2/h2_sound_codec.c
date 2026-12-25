@@ -142,7 +142,7 @@ struct output
 
 /* ---------- private code */
 
-static int rates_ok(long input_rate, long output_rate)
+static int rates_ok(int32_t input_rate, int32_t output_rate)
 {
 	return input_rate >= MINIMUM_RATE && input_rate <= MAXIMUM_SOURCE_RATE && output_rate >= MINIMUM_RATE &&
 		output_rate <= MAXIMUM_OUTPUT_RATE;
@@ -173,7 +173,7 @@ static uint8_t const *reader_get(struct reader *reader, uint32_t offset, uint32_
 
 /* (the kernels are content_audio.c's converter's, shared with MCC's Halo 1
 sounds: the history and its streaming stay here) */
-static int converter_begin(struct work *work, long input_rate, long output_rate)
+static int converter_begin(struct work *work, int32_t input_rate, int32_t output_rate)
 {
 	struct converter *converter = &work->converter;
 	struct content_resample resample;
@@ -857,7 +857,7 @@ static enum h2_sound_codec_status wma_asf_chunk(
 
 /* (h2_sound.c) an Xbox map's WMA chunk's length in frames, from its ASF
 header's first `bytes` bytes; 0 if it is not an ASF file this reads */
-uint32_t h2_sound_codec_asf_frames(void const *header, uint32_t bytes, int *channels, long *rate)
+uint32_t h2_sound_codec_asf_frames(void const *header, uint32_t bytes, int *channels, int32_t *rate)
 {
 	struct asf_format f;
 
@@ -1016,7 +1016,7 @@ static enum h2_sound_codec_status wma_stream(
 	return _h2_sound_codec_unsupported;
 }
 
-uint32_t h2_sound_codec_asf_frames(void const *header, uint32_t bytes, int *channels, long *rate)
+uint32_t h2_sound_codec_asf_frames(void const *header, uint32_t bytes, int *channels, int32_t *rate)
 {
 	(void)header; (void)bytes; (void)channels; (void)rate;
 	return 0;
@@ -1144,8 +1144,8 @@ size_t h2_sound_codec_work_bytes(void)
 
 uint32_t h2_sound_codec_output_frames(
 	uint32_t source_frames,
-	long source_rate,
-	long output_rate)
+	int32_t source_rate,
+	int32_t output_rate)
 {
 	uint64_t frames;
 
@@ -1158,8 +1158,8 @@ uint32_t h2_sound_codec_output_frames(
 int h2_sound_codec_is_copy(
 	int kind,
 	int channels,
-	long rate,
-	long output_rate,
+	int32_t rate,
+	int32_t output_rate,
 	int output_channels)
 {
 	return kind == H2_SOUND_CODEC_KIND_XBOX_ADPCM && channels == output_channels && rate == output_rate;
@@ -1171,7 +1171,7 @@ enum h2_sound_codec_status h2_sound_codec_transcode(
 	void *read_context,
 	void *work_memory,
 	size_t work_bytes,
-	long output_rate,
+	int32_t output_rate,
 	int output_channels,
 	uint8_t *staging,
 	uint32_t staging_bytes,
@@ -1190,7 +1190,7 @@ enum h2_sound_codec_status h2_sound_codec_transcode_from(
 	void *read_context,
 	void *work_memory,
 	size_t work_bytes,
-	long output_rate,
+	int32_t output_rate,
 	int output_channels,
 	uint8_t *staging,
 	uint32_t staging_bytes,

@@ -19,7 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 COMMANDS = (ROOT / "port" / "linux" / "host" / "server_commands.c").read_text(encoding="utf-8")
-CHAT = (ROOT / "port" / "linux" / "game" / "chat.c").read_text(encoding="utf-8")
+CHAT = (ROOT / "games" / "halo" / "ui" / "native" / "chat.c").read_text(encoding="utf-8")
 ROLES = (ROOT / "server" / "platform" / "control_roles.c").read_text(encoding="utf-8")
 
 

@@ -46,31 +46,31 @@ boolean assault_active(
 	void);
 /* (game_engine_port_player_goals) where a bot goes: its bomb, the plate
 its bomb is armed on, the enemy's bomb; how many */
-long assault_bot_goals(
-	long player_index,
+int32_t assault_bot_goals(
+	int32_t player_index,
 	real_point3d *positions,
-	long maximum);
+	int32_t maximum);
 /* the distributed netcode: the game type's state, in CTF's place */
-long assault_write_network_state(
+int32_t assault_write_network_state(
 	byte *buffer,
-	long size);
+	int32_t size);
 boolean assault_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first);
 
 /* (h2_hud.c) the player's arming meter (Halo 2's "player is arming bomb"):
 TRUE and its fraction while he arms a bomb */
 boolean h2_assault_hud_charge(
-	long player_index,
+	int32_t player_index,
 	real *fraction);
 
 /* (units.c's unit_can_enter_seat) the unit carries a bomb and the seat is
 one Halo 2's bomb weapon refuses its holder (a driver's, a gunner's), the
 variant not allowing it */
 boolean h2_assault_refuses_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index);
 /* (players.c, a player's action applied) the bomb carrier's controls as
 Halo 2's, in place of Halo's rule for a weapon that must be readied (which
@@ -83,13 +83,13 @@ hand and its carrier asked to switch weapons (asked: at this reading of the
 controls; it stands until his next action is made): his action asks for no
 weapon, which h2_assault_carrier_action takes as the drop */
 boolean h2_assault_carrier_swap(
-	long unit_index,
+	int32_t unit_index,
 	short inventory_index,
 	boolean asked);
 boolean h2_assault_carrier_action(
-	long unit_index,
-	long weapon_index,
-	unsigned long *control_flags,
+	int32_t unit_index,
+	int32_t weapon_index,
+	uint32_t *control_flags,
 	real *primary_trigger,
 	short *desired_weapon_index);
 /* (h2_hud.c's scoreboard, h2_menu.c's lobby) an Assault variant's name as
@@ -98,13 +98,13 @@ shown: its mode's whole name where the variant's 11 characters cut it short
 void h2_assault_display_name(
 	struct game_variant const *variant,
 	char *text,
-	long size);
+	int32_t size);
 
 /* (h2_menu.c's carnage report) the player's bombs armed and bomb carriers
 killed in this game (the host's counts on every machine) */
 boolean h2_assault_player_counts(
-	long player_index,
-	long *armed,
-	long *carrier_kills);
+	int32_t player_index,
+	int32_t *armed,
+	int32_t *carrier_kills);
 
 #endif

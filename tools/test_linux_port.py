@@ -155,18 +155,15 @@ def test_link_check_rejects_undefined_weak_references(tmp_path):
 # ---------- game sources
 
 
-def test_game_sources_are_the_manifests_game_set(tmp_path, monkeypatch):
-    # (the module manifest's game set, tools/modules.txt: what port.json's
-    # exclude leaves out is its unbuilt set, and no header)
-    root = Path(__file__).resolve().parent.parent
-    monkeypatch.chdir(root)
-    config = json.loads((root / "port/linux/port.json").read_text())
-    sources = linux_build.game_sources(config)
-    assert sources and sources == sorted(sources)
-    assert all(source.suffix == ".c" and source.parts[0] == "source" for source in sources)
-    assert not {source.as_posix() for source in sources} & set(config["game"]["exclude"])
+def test_game_sources_leave_out_the_excluded(tmp_path, monkeypatch):
+    write(tmp_path / "source" / "a.c", "")
+    write(tmp_path / "source" / "zlib" / "b.c", "")
+    write(tmp_path / "source" / "zlib" / "example.c", "")
+    write(tmp_path / "source" / "a.h", "")
+    monkeypatch.chdir(tmp_path)
     config = {"game": {"root": "source", "exclude": ["source/zlib/example.c"],
                        "defines": ["DEBUG"], "include_dirs": ["source", "source/saved games"]}}
+    assert linux_build.game_sources(config) == [Path("source/a.c"), Path("source/zlib/b.c")]
     assert linux_build.game_defines_and_includes(config) == '-DDEBUG -Isource -I"source/saved games"'
 
 
@@ -411,7 +408,7 @@ def test_host_hears_of_failed_joins():
     assert "!peer->is_host && p2p.hosting" in timeout and "p2p.failed_joins++" in timeout
     take = re.search(r"^int p2p_take_failed_joins\(.*?^\}", p2p, re.M | re.S).group(0)
     assert "pthread_mutex_lock(&p2p_lock)" in take and "p2p.failed_joins = 0" in take
-    guide = (root / "port/linux/game/guide.c").read_text()
+    guide = (root / "games/halo/ui/native/guide.c").read_text()
     note = re.search(r"^static void failed_joins_note\(.*?^\}", guide, re.M | re.S).group(0)
     assert "p2p_take_failed_joins()" in note and "JOIN_HINT_NO_CONNECTION" in note
     assert "JOIN_HOST_FAILED_ONE" in note and "JOIN_HOST_FAILED_SOME" in note

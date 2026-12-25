@@ -6,7 +6,7 @@
 
 static int read_file(void *context, uint32_t offset, uint32_t size, void *out) {
     FILE *file=(FILE *)context;
-    return fseek(file,(long)offset,SEEK_SET)==0 && fread(out,1,size,file)==size;
+    return fseek(file,(int32_t)offset,SEEK_SET)==0 && fread(out,1,size,file)==size;
 }
 
 int main(int argc, char **argv) {
@@ -14,7 +14,7 @@ int main(int argc, char **argv) {
     struct mcc_cache_report report;
     enum mcc_cache_status status;
     FILE *file;
-    long length;
+    int32_t length;
     unsigned i;
     if (argc!=2) { fprintf(stderr,"usage: mcc_cache_report FILE.map\n"); return 2; }
     file=fopen(argv[1],"rb");

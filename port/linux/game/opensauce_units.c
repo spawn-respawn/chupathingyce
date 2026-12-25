@@ -319,9 +319,9 @@ typedef char verify_seat_extensions_room[sizeof(((struct unit_seat *)0)->unused3
 /* (what a map's units did with their extensions, said a few times a map) */
 static struct
 {
-	long logged;
-	long biped_riders;
-	long no_animation_unit;
+	int32_t logged;
+	int32_t biped_riders;
+	int32_t no_animation_unit;
 } units_globals = { 0, 0, NONE };
 
 enum
@@ -352,7 +352,7 @@ static void units_log(
 }
 
 static char const *units_name(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	char const *name;
@@ -375,16 +375,16 @@ static boolean units_decide_here(
 them are in the loaded map's tags */
 static void const *units_block_elements(
 	struct tag_block const *block,
-	unsigned long element_size,
-	long maximum,
-	long *count)
+	uint32_t element_size,
+	int32_t maximum,
+	int32_t *count)
 {
 	void const *elements;
 
 	*count = 0;
 	if (block->count <= 0 || block->count > maximum)
 		return NULL;
-	elements = ce_loaded_pointer((unsigned long)(size_t)block->address, (unsigned long)block->count * element_size);
+	elements = ce_loaded_pointer((uint32_t)(size_t)block->address, (uint32_t)block->count * element_size);
 	if (elements)
 		*count = block->count;
 	return elements;
@@ -393,9 +393,9 @@ static void const *units_block_elements(
 /* the one element of a block OpenSauce allows one of (a count of 1) */
 static void const *units_block_single(
 	struct tag_block const *block,
-	unsigned long element_size)
+	uint32_t element_size)
 {
-	long count;
+	int32_t count;
 
 	if (block->count != 1)
 		return NULL;
@@ -405,7 +405,7 @@ static void const *units_block_single(
 #define UNITS_BLOCK_SINGLE(block, type) ((type const *)units_block_single((block), sizeof(type)))
 
 static struct unit_definition *units_definition(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 
@@ -413,7 +413,7 @@ static struct unit_definition *units_definition(
 }
 
 static short units_seat_count(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_definition *definition = units_definition(unit_index);
 
@@ -422,7 +422,7 @@ static short units_seat_count(
 
 /* GetUnitExtensionDefinition */
 static struct opensauce_unit_extensions const *units_unit_extension(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_definition *definition = units_definition(unit_index);
 
@@ -433,7 +433,7 @@ static struct opensauce_unit_extensions const *units_unit_extension(
 
 /* GetSeatDefinition */
 static struct unit_seat const *units_seat(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index)
 {
 	struct unit_definition *definition;
@@ -448,7 +448,7 @@ static struct unit_seat const *units_seat(
 
 /* GetSeatExtensionDefinition */
 static struct opensauce_seat_extensions const *units_seat_extension(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index)
 {
 	struct unit_seat const *seat = units_seat(unit_index, seat_index);
@@ -459,12 +459,12 @@ static struct opensauce_seat_extensions const *units_seat_extension(
 }
 
 /* GetUnitInSeat: the unit riding a seat of unit_index's */
-static long units_unit_in_seat(
-	long unit_index,
+static int32_t units_unit_in_seat(
+	int32_t unit_index,
 	short seat_index)
 {
 	struct object_datum *object = object_try_and_get(unit_index);
-	long child_index;
+	int32_t child_index;
 	short guard = 0;
 
 	if (!object || seat_index < 0)
@@ -490,7 +490,7 @@ static boolean units_seated(
 /* ---------- private code: unit actions */
 
 static void units_apply_effect(
-	long unit_index,
+	int32_t unit_index,
 	struct tag_reference const *effect,
 	char const *effect_marker)
 {
@@ -504,9 +504,9 @@ static void units_apply_effect(
 }
 
 static void units_apply_damage(
-	long unit_index,
-	long target_unit_index,
-	long damage_effect_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
+	int32_t damage_effect_index,
 	short region_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
@@ -530,7 +530,7 @@ static void units_apply_damage(
 }
 
 static void units_exit_from_seat(
-	long unit_index,
+	int32_t unit_index,
 	boolean force_state,
 	boolean force_exit)
 {
@@ -548,11 +548,11 @@ static void units_exit_from_seat(
 }
 
 static boolean units_start_animation(
-	long unit_index,
+	int32_t unit_index,
 	short seat_animation);
 
 static void units_eject_from_seat(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 
@@ -567,12 +567,12 @@ static void units_eject_from_seat(
 /* the boarder into the seat it boards: whoever is in it is put out, and
 the boarder leaves its own seat first */
 static void units_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short target_seat_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
-	long occupant_index = units_unit_in_seat(target_unit_index, target_seat_index);
+	int32_t occupant_index = units_unit_in_seat(target_unit_index, target_seat_index);
 
 	if (!unit || target_seat_index < 0)
 		return;
@@ -588,8 +588,8 @@ static void units_enter_seat(
 }
 
 static void units_enter_powered_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short target_seat_index)
 {
 	struct unit_datum *target = unit_try_and_get(target_unit_index);
@@ -613,13 +613,13 @@ static void units_enter_powered_seat(
 
 /* StartAnimation: one of the unit's seat animations, OpenSauce's included */
 static boolean units_start_animation(
-	long unit_index,
+	int32_t unit_index,
 	short seat_animation)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct animation_graph *animation_graph;
 	struct animation_graph_unit_seat *animation_seat;
-	long animation_graph_index;
+	int32_t animation_graph_index;
 	short animation_index;
 
 	if (!unit)
@@ -644,13 +644,13 @@ static boolean units_start_animation(
 }
 
 static void units_boarding_keyframe_action(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_seat_keyframe_action const *action)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long parent_index = unit->object.parent_object_index;
+	int32_t parent_index = unit->object.parent_object_index;
 	struct opensauce_seat_extensions const *extension = units_seat_extension(parent_index, unit->unit.parent_seat_index);
-	long target_seat_unit;
+	int32_t target_seat_unit;
 
 	if (!extension)
 		return;
@@ -728,7 +728,7 @@ static void units_boarding_keyframe_action(
 }
 
 static void units_mounted_keyframe_action(
-	long unit_index,
+	int32_t unit_index,
 	struct opensauce_mounted_state_keyframe_action const *action)
 {
 	short seat_count = units_seat_count(unit_index);
@@ -737,7 +737,7 @@ static void units_mounted_keyframe_action(
 	for (seat_index = 0; seat_index < seat_count; seat_index++)
 	{
 		struct opensauce_seat_extensions const *extension = units_seat_extension(unit_index, seat_index);
-		long rider_index;
+		int32_t rider_index;
 
 		if (!extension)
 			continue;
@@ -759,7 +759,7 @@ static void units_mounted_keyframe_action(
 }
 
 static void units_boarding_keyframe(
-	long unit_index,
+	int32_t unit_index,
 	short keyframe)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -768,7 +768,7 @@ static void units_boarding_keyframe(
 	struct opensauce_seat_boarding const *boarding;
 	struct opensauce_seat_keyframe_action const *actions;
 	struct opensauce_seat_keyframe_action copies[MAXIMUM_OPENSAUCE_BLOCK_ELEMENTS];
-	long count, index;
+	int32_t count, index;
 
 	if (!extension)
 		return;
@@ -788,13 +788,13 @@ static void units_boarding_keyframe(
 }
 
 static void units_mounted_keyframe(
-	long unit_index,
+	int32_t unit_index,
 	short keyframe)
 {
 	struct opensauce_unit_extensions const *extension = units_unit_extension(unit_index);
 	struct opensauce_mounted_state const *mounted;
 	struct opensauce_mounted_state_keyframe_action const *actions;
-	long count, index;
+	int32_t count, index;
 
 	if (!extension)
 		return;
@@ -813,7 +813,7 @@ static void units_mounted_keyframe(
 /* ---------- private code: the states' updates */
 
 static void units_update_non_seated(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short seat_count = units_seat_count(unit_index);
@@ -842,10 +842,10 @@ static void units_update_non_seated(
 }
 
 static void units_update_seated(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long parent_index = unit->object.parent_object_index;
+	int32_t parent_index = unit->object.parent_object_index;
 	struct unit_datum *parent = unit_try_and_get(parent_index);
 	struct opensauce_seat_extensions const *extension = units_seat_extension(parent_index, unit->unit.parent_seat_index);
 	struct opensauce_seat_boarding const *boarding;
@@ -878,7 +878,7 @@ static void units_update_seated(
 
 	if (boarding->boarding_type == _boarding_delayed)
 	{
-		long vitality_index = parent_index;
+		int32_t vitality_index = parent_index;
 		struct unit_datum *vitality_unit;
 
 		if (TEST_FLAG(boarding->delay_until, _delay_until_empty_target_seat_bit))
@@ -920,7 +920,7 @@ static void units_update_seated(
 }
 
 static void units_update_boarding(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_datum *parent = unit_try_and_get(unit->object.parent_object_index);
@@ -937,7 +937,7 @@ static void units_update_boarding(
 }
 
 static void units_update_mounted(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short seat_count = units_seat_count(unit_index);
@@ -962,7 +962,7 @@ static void units_update_mounted(
 }
 
 static void units_unit_update(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -989,8 +989,8 @@ static void units_unit_update(
 /* CanEnterSeat: the seat's access block against the unit entering, and the
 unit it boards (target_unit_index) or its rider (is_targeted_seat) */
 static boolean units_seat_access_allows(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index,
 	boolean is_targeted_seat)
 {
@@ -1001,7 +1001,7 @@ static boolean units_seat_access_allows(
 
 	if (is_targeted_seat)
 	{
-		long rider_index = units_unit_in_seat(target_unit_index, seat_index);
+		int32_t rider_index = units_unit_in_seat(target_unit_index, seat_index);
 
 		if (rider_index == NONE)
 			return TRUE;
@@ -1074,11 +1074,11 @@ static boolean units_seat_access_allows(
 }
 
 static boolean units_any_rider_in(
-	long target_unit_index,
+	int32_t target_unit_index,
 	struct tag_block const *seat_indices)
 {
 	short const *indices;
-	long count, index;
+	int32_t count, index;
 
 	indices = units_block_elements(seat_indices, sizeof(short), MAXIMUM_OPENSAUCE_SEATS, &count);
 	for (index = 0; index < count; index++)
@@ -1091,8 +1091,8 @@ static boolean units_any_rider_in(
 
 /* UnitCanEnterBoardingSeat */
 static boolean units_can_enter_boarding_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1155,15 +1155,15 @@ static boolean units_can_enter_boarding_seat(
 /* ---------- private code: seat damage */
 
 static void units_seat_melee_damage(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	struct opensauce_seat_damage const *seat_damage,
 	short region_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+	int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
 	boolean use_weapon_melee = TEST_FLAG(seat_damage->flags, _seat_damage_use_weapon_melee_bit);
-	long damage_effect_index = NONE;
+	int32_t damage_effect_index = NONE;
 
 	if (use_weapon_melee && weapon_index == NONE)
 		return;
@@ -1186,10 +1186,10 @@ static void units_seat_melee_damage(
 
 /* UnitCauseSeatedPlayerMelee */
 static void units_seated_melee_damage(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long parent_index = unit->object.parent_object_index;
+	int32_t parent_index = unit->object.parent_object_index;
 	struct unit_datum *parent = unit_try_and_get(parent_index);
 	struct opensauce_seat_extensions const *extension = units_seat_extension(parent_index, unit->unit.parent_seat_index);
 	struct opensauce_seat_damage const *seat_damage = extension ?
@@ -1217,7 +1217,7 @@ static void units_seated_melee_damage(
 		break;
 	case _seat_melee_target_seat_unit:
 	{
-		long rider_index = units_unit_in_seat(parent_index, extension->target_seat_index);
+		int32_t rider_index = units_unit_in_seat(parent_index, extension->target_seat_index);
 
 		if (rider_index != NONE)
 			units_seat_melee_damage(unit_index, rider_index, seat_damage, NONE);
@@ -1246,7 +1246,7 @@ void opensauce_units_update(
 	struct object_iterator iterator;
 	struct unit_datum *unit;
 
-	long biped_riders = 0;
+	int32_t biped_riders = 0;
 
 	if (!opensauce_map_active())
 	{
@@ -1260,7 +1260,7 @@ void opensauce_units_update(
 	object_iterator_new(&iterator, _object_mask_unit, 0);
 	while ((unit = object_iterator_next(&iterator)) != NULL)
 	{
-		long unit_index = iterator.index;
+		int32_t unit_index = iterator.index;
 		struct object_datum *parent;
 
 		units_unit_update(unit_index);
@@ -1280,25 +1280,25 @@ void opensauce_units_update(
 	if (biped_riders != units_globals.biped_riders)
 	{
 		if (biped_riders < units_globals.biped_riders)
-			units_log("%ld units ride bipeds' seats", biped_riders);
+			units_log("%d units ride bipeds' seats", biped_riders);
 		units_globals.biped_riders = biped_riders;
 	}
 }
 
 boolean opensauce_units_can_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index,
-	long *occupant_unit_index)
+	int32_t *occupant_unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_datum *target = unit_get(target_unit_index);
-	long occupant_index = NONE;
+	int32_t occupant_index = NONE;
 	boolean result = unit_index != target_unit_index;
 	boolean refused = !result;
 	boolean prohibit_multiteam = TEST_FLAG(opensauce_map_gameplay_flags(),
 		_project_yellow_prohibit_multiteam_vehicles_bit) != 0;
-	long child_index;
+	int32_t child_index;
 	short guard = 0;
 
 	/* UnitCanEnterSeatMultiteam: the seat's rider; the other riders' teams
@@ -1376,7 +1376,7 @@ boolean opensauce_units_state_property(
 }
 
 void opensauce_units_animation_key_frame(
-	long unit_index,
+	int32_t unit_index,
 	boolean final)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
@@ -1421,12 +1421,12 @@ void opensauce_units_animation_key_frame(
 }
 
 boolean opensauce_units_seated_grenade_release(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct opensauce_seat_extensions const *extension;
 	struct opensauce_seat_damage const *seat_damage;
-	long target_index = NONE;
+	int32_t target_index = NONE;
 	struct projectile_datum *projectile;
 	char marker[TAG_STRING_LENGTH + 1];
 
@@ -1480,8 +1480,8 @@ boolean opensauce_units_seated_grenade_release(
 }
 
 short opensauce_units_seat_prevents_grenade(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct unit_datum *parent;
@@ -1522,12 +1522,12 @@ short opensauce_units_seat_prevents_grenade(
 }
 
 void opensauce_units_biped_seated_melee(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped;
 	struct unit_datum *parent;
 	struct unit_seat const *seat;
-	long weapon_index;
+	int32_t weapon_index;
 	short melee_ticks, melee_damage_frame;
 
 	if (!opensauce_map_active() || !units_decide_here())
@@ -1558,7 +1558,7 @@ void opensauce_units_biped_seated_melee(
 	{
 		/* unarmed: the seat's own melee animation */
 		struct unit_definition *definition = unit_definition_get(biped->definition_index);
-		long animation_graph_index = definition->object.animation_graph.index;
+		int32_t animation_graph_index = definition->object.animation_graph.index;
 		struct animation_graph *animation_graph;
 		struct animation_graph_unit_seat *animation_seat;
 		struct animation_graph_weapon_class *weapon_class;
@@ -1608,7 +1608,7 @@ void opensauce_units_biped_seated_melee(
 }
 
 boolean opensauce_units_rides_biped(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct unit_datum *rider;
 	struct object_datum *parent;
@@ -1624,7 +1624,7 @@ boolean opensauce_units_rides_biped(
 }
 
 struct unit_datum *opensauce_units_seat_parent(
-	long object_index)
+	int32_t object_index)
 {
 	struct unit_datum *unit;
 
@@ -1635,7 +1635,7 @@ struct unit_datum *opensauce_units_seat_parent(
 }
 
 boolean opensauce_units_rider_survives(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct opensauce_seat_extensions const *extension;
@@ -1650,13 +1650,13 @@ boolean opensauce_units_rider_survives(
 }
 
 boolean opensauce_units_boarder_of(
-	long unit_index,
-	long other_unit_index)
+	int32_t unit_index,
+	int32_t other_unit_index)
 {
 	struct unit_datum *unit;
 	struct opensauce_seat_extensions const *extension;
 	short const *indices;
-	long count, index;
+	int32_t count, index;
 
 	if (!opensauce_map_active())
 		return FALSE;
@@ -1678,8 +1678,8 @@ boolean opensauce_units_boarder_of(
 }
 
 boolean opensauce_units_ignores_seated(
-	long unit_index,
-	long other_unit_index)
+	int32_t unit_index,
+	int32_t other_unit_index)
 {
 	struct unit_datum *unit, *other;
 	struct opensauce_seat_extensions const *extension;
@@ -1700,7 +1700,7 @@ boolean opensauce_units_ignores_seated(
 }
 
 boolean opensauce_units_rider_alarms(
-	long rider_index)
+	int32_t rider_index)
 {
 	struct unit_datum *rider;
 	struct opensauce_seat_extensions const *extension;

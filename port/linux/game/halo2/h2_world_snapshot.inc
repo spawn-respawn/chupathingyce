@@ -39,10 +39,10 @@ into place - the first switch to a BSP pays the write once.
 */
 
 /* (port/linux/src/posix_files.c) the folder's free room and its listing */
-int posix_disk_space(const char *path, unsigned long *free_low, unsigned long *free_high, unsigned long *total_low,
-	unsigned long *total_high);
+int posix_disk_space(const char *path, uint32_t *free_low, uint32_t *free_high, uint32_t *total_low,
+	uint32_t *total_high);
 void *posix_directory_open(const char *path);
-int posix_directory_next(void *directory, char *name, unsigned long name_size);
+int posix_directory_next(void *directory, char *name, uint32_t name_size);
 void posix_directory_close(void *directory);
 
 /* The version of the code that makes a BSP's world from the map - what the
@@ -72,28 +72,28 @@ enum
 
 struct world_snapshot_header
 {
-	unsigned long magic, version, header_bytes;
+	uint32_t magic, version, header_bytes;
 	char level[64];
-	unsigned long bsp;
-	unsigned long room_address, room_size, room_used;
-	unsigned long apart_size;
-	unsigned long texel_bytes, atlas_side, atlas_count;
-	unsigned long group_count, ranges_total;
-	unsigned long key_map, key_tags, key_build;
-	unsigned long payload_bytes, sum;
-	unsigned long reserved[6];
+	uint32_t bsp;
+	uint32_t room_address, room_size, room_used;
+	uint32_t apart_size;
+	uint32_t texel_bytes, atlas_side, atlas_count;
+	uint32_t group_count, ranges_total;
+	uint32_t key_map, key_tags, key_build;
+	uint32_t payload_bytes, sum;
+	uint32_t reserved[6];
 };
 
 struct world_snapshot_group
 {
 	char path[160];
-	long atlas, vertex_count, triangle_count, range_count, breakable_surface_index;
-	long takes_decals;
+	int32_t atlas, vertex_count, triangle_count, range_count, breakable_surface_index;
+	int32_t takes_decals;
 	/* offsets of its vertices, lightmap vertices and triangles: into the
 	room (in_room, apart 0), into the block apart (apart 1), else copies
 	held in the payload after the ranges (in_room 0: offsets into that part) */
-	unsigned long vertices, lightmap_vertices, triangles;
-	long in_room, apart;
+	uint32_t vertices, lightmap_vertices, triangles;
+	int32_t in_room, apart;
 	float centroid[3];
 };
 
@@ -103,20 +103,20 @@ static struct
 	the groups' records and ranges (copies), and what is read in place */
 	struct world_snapshot_header header;
 	unsigned char *records;
-	unsigned long records_bytes;
+	uint32_t records_bytes;
 	char path[300], temporary[300];
 	unsigned long long started;
 	char level[64];
-	long bsp;
+	int32_t bsp;
 	/* copies of runs not in the room (a level with its world's geometry
 	apart from the tag cache keeps those in the apart block; a run whose
 	buffers hold their own copies has let its vertices go: not kept) */
 } world_snapshot_writer;
 
-static unsigned long world_snapshot_fnv(unsigned long sum, void const *bytes, unsigned long count)
+static uint32_t world_snapshot_fnv(uint32_t sum, void const *bytes, uint32_t count)
 {
 	unsigned char const *b = bytes;
-	unsigned long q;
+	uint32_t q;
 
 	for (q = 0; q < count; q++)
 		sum = ((sum ^ b[q]) * 16777619UL) & 0xFFFFFFFFUL;
@@ -128,8 +128,8 @@ again and compared: its path, sum and payload's size */
 static struct
 {
 	char path[300];
-	unsigned long sum, payload_bytes;
-	unsigned long same, different;
+	uint32_t sum, payload_bytes;
+	uint32_t same, different;
 } world_snapshot_verify;
 
 static boolean world_snapshot_verifying(void)
@@ -146,32 +146,32 @@ static boolean world_snapshot_enabled(void)
 	return !setting || atoi(setting) != 0;
 }
 
-static void world_snapshot_path(char const *level, long bsp, char *path, unsigned long size)
+static void world_snapshot_path(char const *level, int32_t bsp, char *path, uint32_t size)
 {
-	snprintf(path, size, H2_LEVEL_FOLDER "\\%s.bsp%ld.world", level, bsp);
+	snprintf(path, size, H2_LEVEL_FOLDER "\\%s.bsp%d.world", level, bsp);
 }
 
 /* the map file's identity: its size and its first 4 KB (the MCC header
 holds the map's build string and checksum) */
-static unsigned long world_snapshot_key_map(char const *maps_directory, char const *name)
+static uint32_t world_snapshot_key_map(char const *maps_directory, char const *name)
 {
 	char path[512];
 	FILE *file;
 	unsigned char head[WORLD_SNAPSHOT_MAP_HEAD];
-	unsigned long sum = 2166136261UL, size_low = 0;
-	long got;
+	uint32_t sum = 2166136261UL, size_low = 0;
+	int32_t got;
 
 	snprintf(path, sizeof(path), "%s%s.map", maps_directory, name);
 	file = fopen(path, "rb");
 	if (!file)
 		return 0;
-	got = (long)fread(head, 1, sizeof(head), file);
+	got = (int32_t)fread(head, 1, sizeof(head), file);
 	if (fseek(file, 0, SEEK_END) == 0)
-		size_low = (unsigned long)ftell(file);
+		size_low = (uint32_t)ftell(file);
 	fclose(file);
 	if (got <= 0)
 		return 0;
-	sum = world_snapshot_fnv(sum, head, (unsigned long)got);
+	sum = world_snapshot_fnv(sum, head, (uint32_t)got);
 	sum = world_snapshot_fnv(sum, &size_low, sizeof(size_low));
 	return sum ? sum : 1;
 }
@@ -179,23 +179,23 @@ static unsigned long world_snapshot_key_map(char const *maps_directory, char con
 /* the level's loaded tags: each one's group, index and name, in order (the
 BSP's tables written by bsp_write name the level's tags by index: a level
 made differently has another table) */
-static unsigned long world_snapshot_key_tags(void)
+static uint32_t world_snapshot_key_tags(void)
 {
 	struct world_tag_instance const *instances = (struct world_tag_instance const *)global_tag_instances;
-	unsigned long sum = 2166136261UL;
-	long i;
+	uint32_t sum = 2166136261UL;
+	int32_t i;
 
 	if (!instances)
 		return 0;
 	sum = world_snapshot_fnv(sum, &halo_loaded_tag_count, sizeof(halo_loaded_tag_count));
 	for (i = 0; i < halo_loaded_tag_count; i++)
 	{
-		unsigned long group = (unsigned long)instances[i].group_tag, index = (unsigned long)instances[i].tag_index;
+		uint32_t group = (uint32_t)instances[i].group_tag, index = (uint32_t)instances[i].tag_index;
 
 		sum = world_snapshot_fnv(sum, &group, sizeof(group));
 		sum = world_snapshot_fnv(sum, &index, sizeof(index));
 		if (instances[i].name)
-			sum = world_snapshot_fnv(sum, instances[i].name, (unsigned long)strlen(instances[i].name) + 1);
+			sum = world_snapshot_fnv(sum, instances[i].name, (uint32_t)strlen(instances[i].name) + 1);
 	}
 	return sum ? sum : 1;
 }
@@ -203,13 +203,13 @@ static unsigned long world_snapshot_key_tags(void)
 /* what the build reads besides the map: the layouts this code writes, the
 switches the gather looks at, and the derive code's version (a pass changed
 makes new ones: H2_WORLD_DERIVE_VERSION) */
-static unsigned long world_snapshot_key_build(unsigned long texel_bytes)
+static uint32_t world_snapshot_key_build(uint32_t texel_bytes)
 {
 	static char const *const switches[] = { "HALO_H2_NO_SKY", "HALO_H2_SKY_IN_BSP", "HALO_H2_ONE_SKY", "HALO_H2_NO_WATER",
 		"HALO_H2_WATER_HEIGHT", "HALO_H2_NATIVE_BSP", "HALO_H2_WORLD_FROM_MAP", "HALO_H2_ATLAS_TEXELS", "HALO_H2_GEOMETRY_KEPT",
 		"HALO_H2_WORLD_INVENTORY", "HALO_H2_CINEMATIC_NO_SCALE" };
-	unsigned long sum = 2166136261UL, v;
-	unsigned long k;
+	uint32_t sum = 2166136261UL, v;
+	uint32_t k;
 
 	v = WORLD_SNAPSHOT_VERSION; sum = world_snapshot_fnv(sum, &v, sizeof(v));
 	v = sizeof(struct h2_world_range); sum = world_snapshot_fnv(sum, &v, sizeof(v));
@@ -217,14 +217,14 @@ static unsigned long world_snapshot_key_build(unsigned long texel_bytes)
 	v = WORLD_ROOM_ALIGN; sum = world_snapshot_fnv(sum, &v, sizeof(v));
 	v = LIGHTMAP_ATLAS; sum = world_snapshot_fnv(sum, &v, sizeof(v));
 	v = texel_bytes; sum = world_snapshot_fnv(sum, &v, sizeof(v));
-	v = (unsigned long)texture_cache_hardware_format_size(); sum = world_snapshot_fnv(sum, &v, sizeof(v));
+	v = (uint32_t)texture_cache_hardware_format_size(); sum = world_snapshot_fnv(sum, &v, sizeof(v));
 	v = H2_WORLD_DERIVE_VERSION; sum = world_snapshot_fnv(sum, &v, sizeof(v));
 	for (k = 0; k < sizeof(switches) / sizeof(switches[0]); k++)
 	{
 		char const *value = getenv(switches[k]);
 
-		sum = world_snapshot_fnv(sum, switches[k], (unsigned long)strlen(switches[k]) + 1);
-		sum = world_snapshot_fnv(sum, value ? value : "", (unsigned long)(value ? strlen(value) : 0) + 1);
+		sum = world_snapshot_fnv(sum, switches[k], (uint32_t)strlen(switches[k]) + 1);
+		sum = world_snapshot_fnv(sum, value ? value : "", (uint32_t)(value ? strlen(value) : 0) + 1);
 	}
 	return sum ? sum : 1;
 }
@@ -232,9 +232,9 @@ static unsigned long world_snapshot_key_build(unsigned long texel_bytes)
 /* ---------- the atlases' blocks and hardware bitmaps (world_atlas_close's,
 for texels read from a file) */
 
-static unsigned char *world_snapshot_atlas_block(short a, unsigned long texel_bytes)
+static unsigned char *world_snapshot_atlas_block(short a, uint32_t texel_bytes)
 {
-	unsigned long block_bytes = (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes + ATLAS_POOL_SLACK;
+	uint32_t block_bytes = (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes + ATLAS_POOL_SLACK;
 	unsigned char *block = world_atlas_pool_bytes[a] == block_bytes && !getenv("HALO_H2_WORLD_ATLAS_FRESH") ?
 		world_atlas_pool[a] : NULL;
 
@@ -255,7 +255,7 @@ static unsigned char *world_snapshot_atlas_block(short a, unsigned long texel_by
 	return block ? block + (world_atlas_pool_turn[a] & 1) * ATLAS_POOL_SLACK : NULL;
 }
 
-static void world_snapshot_atlas_bitmap(short a, unsigned char *texels, unsigned long texel_bytes)
+static void world_snapshot_atlas_bitmap(short a, unsigned char *texels, uint32_t texel_bytes)
 {
 	struct bitmap_data *bitmap = &h2_world.atlas_bitmaps[a];
 
@@ -268,7 +268,7 @@ static void world_snapshot_atlas_bitmap(short a, unsigned char *texels, unsigned
 	bitmap->format = texel_bytes == 4 ? 11 : 6;
 	bitmap->flags = 1;
 	bitmap->cache_block_index = NONE;
-	bitmap->pixels_size = (long)((unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes);
+	bitmap->pixels_size = (int32_t)((uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes);
 	bitmap->base_address = H2_XA(texels);
 	texture_cache_hardware_format_make(bitmap, h2_world.atlas_hardware + a * texture_cache_hardware_format_size());
 	bitmap->hardware_format = H2_XA(h2_world.atlas_hardware + a * texture_cache_hardware_format_size());
@@ -280,29 +280,29 @@ static void world_snapshot_atlas_bitmap(short a, unsigned char *texels, unsigned
 struct world_snapshot_reader
 {
 	FILE *file;
-	unsigned long sum, left;
+	uint32_t sum, left;
 	boolean failed;
 };
 
 /* count bytes of the payload into to (summed) */
-static boolean world_snapshot_read(struct world_snapshot_reader *r, void *to, unsigned long count)
+static boolean world_snapshot_read(struct world_snapshot_reader *r, void *to, uint32_t count)
 {
 	unsigned char *at = to;
 
 	if (r->failed || count > r->left)
 	{
 		if (!r->failed)
-			platform_log("h2 world: snapshot read: %lu bytes wanted, %lu left", count, r->left);
+			platform_log("h2 world: snapshot read: %u bytes wanted, %u left", count, r->left);
 		return r->failed = TRUE, FALSE;
 	}
 	while (count)
 	{
-		unsigned long piece = MIN(count, WORLD_SNAPSHOT_CHUNK);
-		unsigned long got = (unsigned long)fread(at, 1, piece, r->file);
+		uint32_t piece = MIN(count, WORLD_SNAPSHOT_CHUNK);
+		uint32_t got = (uint32_t)fread(at, 1, piece, r->file);
 
 		if (got != piece)
 		{
-			platform_log("h2 world: snapshot read: %lu of %lu bytes at %ld (%lu left)", got, piece, ftell(r->file), r->left);
+			platform_log("h2 world: snapshot read: %u of %u bytes at %d (%u left)", got, piece, ftell(r->file), r->left);
 			return r->failed = TRUE, FALSE;
 		}
 		r->sum = world_snapshot_fnv(r->sum, at, piece);
@@ -318,7 +318,7 @@ and the geometry block apart are the GPU's: the desktop's mapped buffers
 refuse the kernel's copy - "0 of 1048576 bytes"): through a
 scratch block, copied in */
 /* (world_snapshot_scratch_make) the scratch block's bytes */
-static unsigned long world_snapshot_scratch_bytes = WORLD_SNAPSHOT_CHUNK;
+static uint32_t world_snapshot_scratch_bytes = WORLD_SNAPSHOT_CHUNK;
 
 /* the scratch block: 1 MB, else less - a switch in the play finds the C heap
 with little left in one piece (the dev Vita's Cairo at Quality, Nov 11: 1.3
@@ -327,7 +327,7 @@ again after the new one was refused); the bounce reads in its size, 64 KB
 at the least */
 static unsigned char *world_snapshot_scratch_make(void)
 {
-	unsigned long bytes;
+	uint32_t bytes;
 
 	for (bytes = WORLD_SNAPSHOT_CHUNK; bytes >= WORLD_SNAPSHOT_CHUNK / 16; bytes /= 2)
 	{
@@ -336,7 +336,7 @@ static unsigned char *world_snapshot_scratch_make(void)
 		if (scratch)
 		{
 			if (bytes != WORLD_SNAPSHOT_CHUNK)
-				platform_log("h2 world: the snapshot's scratch block %lu KB (the C heap had no %d KB in one piece)", bytes / 1024,
+				platform_log("h2 world: the snapshot's scratch block %u KB (the C heap had no %d KB in one piece)", bytes / 1024,
 					(int)(WORLD_SNAPSHOT_CHUNK / 1024));
 			world_snapshot_scratch_bytes = bytes;
 			return scratch;
@@ -345,13 +345,13 @@ static unsigned char *world_snapshot_scratch_make(void)
 	return NULL;
 }
 
-static boolean world_snapshot_read_bounce(struct world_snapshot_reader *r, void *to, unsigned long count, unsigned char *scratch)
+static boolean world_snapshot_read_bounce(struct world_snapshot_reader *r, void *to, uint32_t count, unsigned char *scratch)
 {
 	unsigned char *at = to;
 
 	while (count)
 	{
-		unsigned long piece = MIN(count, world_snapshot_scratch_bytes);
+		uint32_t piece = MIN(count, world_snapshot_scratch_bytes);
 
 		if (!world_snapshot_read(r, scratch, piece))
 			return FALSE;
@@ -364,20 +364,20 @@ static boolean world_snapshot_read_bounce(struct world_snapshot_reader *r, void 
 
 /* the BSP's world read from its snapshot into room; FALSE (nothing kept,
 the world as world_last_free leaves it) when there is none that fits */
-static boolean world_snapshot_restore(char const *maps_directory, char const *name, long bsp, unsigned char *room,
-	unsigned long room_size)
+static boolean world_snapshot_restore(char const *maps_directory, char const *name, int32_t bsp, unsigned char *room,
+	uint32_t room_size)
 {
 	struct world_snapshot_header h;
 	struct world_snapshot_reader r;
 	char path[300];
-	unsigned long texel_bytes = h2_lighting_atlas_32bit() ? 4 : 2;
-	unsigned long key_map, key_tags, key_build;
+	uint32_t texel_bytes = h2_lighting_atlas_32bit() ? 4 : 2;
+	uint32_t key_map, key_tags, key_build;
 	unsigned long long started = vita_host_time_us(), opened;
 	struct world_snapshot_group *records = NULL;
 	struct h2_world_range *ranges = NULL;
-	unsigned long range_at = 0;
+	uint32_t range_at = 0;
 	unsigned char *scratch = NULL;
-	long i;
+	int32_t i;
 	short a;
 	char const *why = NULL;
 
@@ -400,7 +400,7 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 	key_map = world_snapshot_key_map(maps_directory, name);
 	key_tags = world_snapshot_key_tags();
 	key_build = world_snapshot_key_build(texel_bytes);
-	if (strcmp(h.level, name) || h.bsp != (unsigned long)bsp || h.room_address != (unsigned long)H2_XA(room) || h.room_size != room_size)
+	if (strcmp(h.level, name) || h.bsp != (uint32_t)bsp || h.room_address != (uint32_t)H2_XA(room) || h.room_size != room_size)
 		why = "another level, BSP or room";
 	else if (h.key_map != key_map || !key_map)
 		why = "the map changed";
@@ -433,7 +433,7 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 			remove(kept);
 			rename(path, kept);
 		}
-		platform_log("h2 world: %s: its keys match (derive version %d): gathered from the map again to verify it (sum %08lx)",
+		platform_log("h2 world: %s: its keys match (derive version %d): gathered from the map again to verify it (sum %08x)",
 			path, H2_WORLD_DERIVE_VERSION, h.sum);
 		return FALSE;
 	}
@@ -453,7 +453,7 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 	/* the runs' records made the world's (their pointers into the room set
 	once it is read; a run whose buffers hold copies has its bytes in the
 	payload here, each part a block of the window's, as the build's were) */
-	for (i = 0; !why && i < (long)h.group_count; i++)
+	for (i = 0; !why && i < (int32_t)h.group_count; i++)
 	{
 		struct world_snapshot_group const *s = &records[i];
 		struct h2_world_group *g = &h2_world.groups[i];
@@ -467,7 +467,7 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 		g->takes_decals = (signed char)s->takes_decals;
 		g->in_room = s->in_room != 0;
 		memcpy(g->centroid, s->centroid, sizeof(g->centroid));
-		if (s->vertex_count <= 0 || s->triangle_count <= 0 || s->range_count < 0 || range_at + (unsigned long)s->range_count > h.ranges_total)
+		if (s->vertex_count <= 0 || s->triangle_count <= 0 || s->range_count < 0 || range_at + (uint32_t)s->range_count > h.ranges_total)
 		{
 			why = "a run's counts";
 			break;
@@ -475,26 +475,26 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 		g->range_count = s->range_count;
 		if (s->range_count)
 		{
-			g->ranges = malloc((unsigned long)s->range_count * sizeof(*g->ranges));
+			g->ranges = malloc((uint32_t)s->range_count * sizeof(*g->ranges));
 			if (!g->ranges)
 			{
 				why = "out of memory for a run's ranges";
 				break;
 			}
-			memcpy(g->ranges, ranges + range_at, (unsigned long)s->range_count * sizeof(*g->ranges));
-			range_at += (unsigned long)s->range_count;
+			memcpy(g->ranges, ranges + range_at, (uint32_t)s->range_count * sizeof(*g->ranges));
+			range_at += (uint32_t)s->range_count;
 		}
 		h2_world.group_count++;
 		if (!g->in_room)
 		{
-			g->vertices = window_alloc((unsigned long)g->vertex_count * 32);
-			g->lightmap_vertices = window_alloc((unsigned long)g->vertex_count * 8);
-			g->triangles = malloc((unsigned long)g->triangle_count * 6);
+			g->vertices = window_alloc((uint32_t)g->vertex_count * 32);
+			g->lightmap_vertices = window_alloc((uint32_t)g->vertex_count * 8);
+			g->triangles = malloc((uint32_t)g->triangle_count * 6);
 			if (!g->vertices || !g->lightmap_vertices || !g->triangles)
 				why = "no room for a copied run";
-			else if (!world_snapshot_read(&r, g->vertices, (unsigned long)g->vertex_count * 32) ||
-				!world_snapshot_read(&r, g->lightmap_vertices, (unsigned long)g->vertex_count * 8) ||
-				!world_snapshot_read(&r, g->triangles, (unsigned long)g->triangle_count * 6))
+			else if (!world_snapshot_read(&r, g->vertices, (uint32_t)g->vertex_count * 32) ||
+				!world_snapshot_read(&r, g->lightmap_vertices, (uint32_t)g->vertex_count * 8) ||
+				!world_snapshot_read(&r, g->triangles, (uint32_t)g->triangle_count * 6))
 				why = "a copied run could not be read";
 		}
 	}
@@ -527,14 +527,14 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 		struct world_snapshot_group const *s = &records[i];
 		struct h2_world_group *g = &h2_world.groups[i];
 		unsigned char *base = s->apart ? h2_world.apart : room;
-		unsigned long extent = s->apart ? h.apart_size : h.room_used;
+		uint32_t extent = s->apart ? h.apart_size : h.room_used;
 
 		if (!g->in_room)
 			continue;
-		if ((s->apart && !h2_world.apart) || s->vertices + (unsigned long)g->vertex_count * 32 > extent ||
-			s->lightmap_vertices + (unsigned long)g->vertex_count * 8 > extent || s->triangles + (unsigned long)g->triangle_count * 6 > extent)
+		if ((s->apart && !h2_world.apart) || s->vertices + (uint32_t)g->vertex_count * 32 > extent ||
+			s->lightmap_vertices + (uint32_t)g->vertex_count * 8 > extent || s->triangles + (uint32_t)g->triangle_count * 6 > extent)
 		{
-			platform_log("h2 world: snapshot run %ld: vertices %lu (%ld x 32), lightmap %lu, triangles %lu (%ld x 6) against %lu (apart %ld)",
+			platform_log("h2 world: snapshot run %d: vertices %u (%d x 32), lightmap %u, triangles %u (%d x 6) against %u (apart %d)",
 				i, s->vertices, g->vertex_count, s->lightmap_vertices, s->triangles, g->triangle_count, extent, s->apart);
 			why = "a run outside the room";
 			break;
@@ -552,7 +552,7 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 			why = "no side block for an atlas";
 		else if (!scratch && !(scratch = world_snapshot_scratch_make()))
 			why = "no scratch block";
-		else if (!world_snapshot_read_bounce(&r, texels, (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes, scratch))
+		else if (!world_snapshot_read_bounce(&r, texels, (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes, scratch))
 			why = "an atlas could not be read";
 		else
 			world_snapshot_atlas_bitmap(a, texels, texel_bytes);
@@ -591,10 +591,10 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 	world_weather_tags_find();
 	h2_world.us_total = vita_host_time_us() - started;
 	h2_world.us_take = vita_host_time_us() - opened;
-	platform_log("h2 world: %s: its world read from its snapshot - %ld runs, %d lightmap atlases (structure BSP %ld) in %lu ms "
-		"(%lu KB: the keys %lu ms, the file %lu ms); the room %lu of %lu KB%s", name, h2_world.group_count, (int)h2_world.atlas_count,
-		bsp, (unsigned long)(h2_world.us_total / 1000), (h.payload_bytes + (unsigned long)sizeof(h)) / 1024,
-		(unsigned long)((opened - started) / 1000), (unsigned long)(h2_world.us_take / 1000), h2_world.room_used / 1024,
+	platform_log("h2 world: %s: its world read from its snapshot - %d runs, %d lightmap atlases (structure BSP %d) in %u ms "
+		"(%u KB: the keys %u ms, the file %u ms); the room %u of %u KB%s", name, h2_world.group_count, (int)h2_world.atlas_count,
+		bsp, (uint32_t)(h2_world.us_total / 1000), (h.payload_bytes + (uint32_t)sizeof(h)) / 1024,
+		(uint32_t)((opened - started) / 1000), (uint32_t)(h2_world.us_take / 1000), h2_world.room_used / 1024,
 		h2_world.room_size / 1024, h2_world.room_contiguous ? ", read by the GPU where it is" : ", NOT in the contiguous window: the triangles copied");
 	return TRUE;
 }
@@ -604,16 +604,16 @@ static boolean world_snapshot_restore(char const *maps_directory, char const *na
 /* the folder's snapshots other than this level's, oldest first by name
 order (no stamps on every platform): dropped while the folder would pass
 its cap with this one added */
-static void world_snapshot_trim(char const *level, unsigned long adding)
+static void world_snapshot_trim(char const *level, uint32_t adding)
 {
 	char folder_xbox[64], folder[512], name[256], path[600];
 	void *directory;
-	unsigned long total = 0, cap_mb = WORLD_SNAPSHOT_MB_DEFAULT;
+	uint32_t total = 0, cap_mb = WORLD_SNAPSHOT_MB_DEFAULT;
 	char const *setting = getenv("HALO_H2_WORLD_SNAPSHOT_MB");
-	long passes;
+	int32_t passes;
 
 	if (setting && atol(setting) > 0)
-		cap_mb = (unsigned long)atol(setting);
+		cap_mb = (uint32_t)atol(setting);
 	snprintf(folder_xbox, sizeof(folder_xbox), "%s", H2_LEVEL_FOLDER);
 	platform_translate_path(folder_xbox, folder, sizeof(folder));
 	for (passes = 0; passes < 2; passes++)
@@ -626,7 +626,7 @@ static void world_snapshot_trim(char const *level, unsigned long adding)
 		{
 			size_t length = strlen(name);
 			FILE *file;
-			unsigned long bytes = 0;
+			uint32_t bytes = 0;
 
 			if (length < 7 || strcmp(name + length - 6, ".world"))
 				continue;
@@ -635,13 +635,13 @@ static void world_snapshot_trim(char const *level, unsigned long adding)
 			if (file)
 			{
 				if (fseek(file, 0, SEEK_END) == 0)
-					bytes = (unsigned long)ftell(file);
+					bytes = (uint32_t)ftell(file);
 				fclose(file);
 			}
 			if (passes == 1 && total + adding > cap_mb * 1024UL * 1024UL && strncmp(name, level, strlen(level)))
 			{
 				if (remove(path) == 0)
-					platform_log("h2 world: snapshot %s dropped (the folder past %lu MB)", name, cap_mb);
+					platform_log("h2 world: snapshot %s dropped (the folder past %u MB)", name, cap_mb);
 				continue;
 			}
 			total += bytes;
@@ -652,13 +652,13 @@ static void world_snapshot_trim(char const *level, unsigned long adding)
 	}
 }
 
-static boolean world_snapshot_write_bytes(FILE *file, void const *bytes, unsigned long count, unsigned long *sum)
+static boolean world_snapshot_write_bytes(FILE *file, void const *bytes, uint32_t count, uint32_t *sum)
 {
 	unsigned char const *at = bytes;
 
 	while (count)
 	{
-		unsigned long piece = MIN(count, WORLD_SNAPSHOT_CHUNK);
+		uint32_t piece = MIN(count, WORLD_SNAPSHOT_CHUNK);
 
 		if (fwrite(at, 1, piece, file) != piece)
 			return FALSE;
@@ -679,7 +679,7 @@ static void world_snapshot_write(void)
 	struct world_snapshot_header *h = &world_snapshot_writer.header;
 	unsigned char const *room = (unsigned char const *)H2_XP(h->room_address);
 	FILE *file;
-	unsigned long sum = 2166136261UL;
+	uint32_t sum = 2166136261UL;
 	boolean ok;
 	short a;
 
@@ -699,7 +699,7 @@ static void world_snapshot_write(void)
 	if (ok && h2_world.apart)
 		ok = world_snapshot_write_bytes(file, h2_world.apart, h2_world.apart_size, &sum);
 	for (a = 0; ok && a < h2_world.atlas_count; a++)
-		ok = world_snapshot_write_bytes(file, h2_world.atlas_texels[a], (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * h->texel_bytes, &sum);
+		ok = world_snapshot_write_bytes(file, h2_world.atlas_texels[a], (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * h->texel_bytes, &sum);
 	if (ok)
 	{
 		h->sum = sum;
@@ -718,9 +718,9 @@ static void world_snapshot_write(void)
 		platform_log("h2 world: snapshot %s: not written", world_snapshot_writer.path);
 	}
 	else
-		platform_log("h2 world: snapshot %s written: %lu KB in %lu ms, sum %08lx (the next switch to structure BSP %ld reads it)",
-			world_snapshot_writer.path, (h->payload_bytes + (unsigned long)sizeof(*h)) / 1024,
-			(unsigned long)((vita_host_time_us() - world_snapshot_writer.started) / 1000), sum, world_snapshot_writer.bsp);
+		platform_log("h2 world: snapshot %s written: %u KB in %u ms, sum %08x (the next switch to structure BSP %d reads it)",
+			world_snapshot_writer.path, (h->payload_bytes + (uint32_t)sizeof(*h)) / 1024,
+			(uint32_t)((vita_host_time_us() - world_snapshot_writer.started) / 1000), sum, world_snapshot_writer.bsp);
 	if (ok && world_snapshot_verify.path[0] && !strcmp(world_snapshot_verify.path, world_snapshot_writer.path))
 	{
 		boolean same = world_snapshot_verify.sum == sum && world_snapshot_verify.payload_bytes == h->payload_bytes;
@@ -729,8 +729,8 @@ static void world_snapshot_write(void)
 			world_snapshot_verify.same++;
 		else
 			world_snapshot_verify.different++;
-		platform_log("h2 world: snapshot verify: %s: %s (the file's sum %08lx, %lu bytes; gathered now %08lx, %lu bytes)%s; "
-			"%lu same, %lu different so far", world_snapshot_writer.path, same ? "SAME" : "DIFFERENT", world_snapshot_verify.sum,
+		platform_log("h2 world: snapshot verify: %s: %s (the file's sum %08x, %u bytes; gathered now %08x, %u bytes)%s; "
+			"%u same, %u different so far", world_snapshot_writer.path, same ? "SAME" : "DIFFERENT", world_snapshot_verify.sum,
 			world_snapshot_verify.payload_bytes, sum, h->payload_bytes,
 			same ? "" : ": the derive's output changed - bump H2_WORLD_DERIVE_VERSION", world_snapshot_verify.same,
 			world_snapshot_verify.different);
@@ -746,16 +746,16 @@ static void world_snapshot_write_finish(void)
 
 /* the world just read from the map (room path) written as a snapshot, on a
 thread of its own */
-static void world_snapshot_write_begin(char const *maps_directory, char const *name, long bsp, unsigned char *room,
-	unsigned long room_size)
+static void world_snapshot_write_begin(char const *maps_directory, char const *name, int32_t bsp, unsigned char *room,
+	uint32_t room_size)
 {
 	struct world_snapshot_header *h = &world_snapshot_writer.header;
-	unsigned long texel_bytes = h2_lighting_atlas_32bit() ? 4 : 2;
-	unsigned long ranges_total = 0, copies_bytes = 0, at, range_at, copy_at;
+	uint32_t texel_bytes = h2_lighting_atlas_32bit() ? 4 : 2;
+	uint32_t ranges_total = 0, copies_bytes = 0, at, range_at, copy_at;
 	struct world_snapshot_group *records;
 	struct h2_world_range *ranges;
 	unsigned char *copies;
-	long i;
+	int32_t i;
 	short a;
 
 	if (!world_snapshot_enabled() || h2_world.group_count < 1 || !room || !maps_directory || !name)
@@ -766,14 +766,14 @@ static void world_snapshot_write_begin(char const *maps_directory, char const *n
 	/* (room on the card: not below the floor) */
 	{
 		char folder_xbox[64], folder[512];
-		unsigned long free_low = 0, free_high = 0, total_low = 0, total_high = 0;
+		uint32_t free_low = 0, free_high = 0, total_low = 0, total_high = 0;
 
 		snprintf(folder_xbox, sizeof(folder_xbox), "%s", H2_LEVEL_FOLDER);
 		platform_translate_path(folder_xbox, folder, sizeof(folder));
 		if (posix_disk_space(folder, &free_low, &free_high, &total_low, &total_high) == 0 && !free_high &&
-			free_low < (unsigned long)WORLD_SNAPSHOT_FREE_MB_MIN * 1024UL * 1024UL)
+			free_low < (uint32_t)WORLD_SNAPSHOT_FREE_MB_MIN * 1024UL * 1024UL)
 		{
-			platform_log("h2 world: no snapshot of structure BSP %ld: %lu MB free on the card", bsp, free_low >> 20);
+			platform_log("h2 world: no snapshot of structure BSP %d: %u MB free on the card", bsp, free_low >> 20);
 			return;
 		}
 	}
@@ -781,30 +781,30 @@ static void world_snapshot_write_begin(char const *maps_directory, char const *n
 	{
 		struct h2_world_group const *g = &h2_world.groups[i];
 
-		ranges_total += (unsigned long)g->range_count;
+		ranges_total += (uint32_t)g->range_count;
 		if (!g->in_room)
 		{
 			/* (a run whose buffers hold their own copies has let its
 			vertices go: nothing to keep of it) */
 			if (!g->vertices || !g->lightmap_vertices || !g->triangles)
 				return;
-			copies_bytes += (unsigned long)g->vertex_count * 32 + (unsigned long)g->vertex_count * 8 + (unsigned long)g->triangle_count * 6;
+			copies_bytes += (uint32_t)g->vertex_count * 32 + (uint32_t)g->vertex_count * 8 + (uint32_t)g->triangle_count * 6;
 		}
 	}
-	world_snapshot_writer.records_bytes = (unsigned long)h2_world.group_count * sizeof(*records) + ranges_total * sizeof(*ranges) + copies_bytes;
+	world_snapshot_writer.records_bytes = (uint32_t)h2_world.group_count * sizeof(*records) + ranges_total * sizeof(*ranges) + copies_bytes;
 	world_snapshot_writer.records = calloc(1, world_snapshot_writer.records_bytes + 16);
 	if (!world_snapshot_writer.records)
 		return;
 	records = (struct world_snapshot_group *)world_snapshot_writer.records;
-	ranges = (struct h2_world_range *)(world_snapshot_writer.records + (unsigned long)h2_world.group_count * sizeof(*records));
-	copies = world_snapshot_writer.records + (unsigned long)h2_world.group_count * sizeof(*records) + ranges_total * sizeof(*ranges);
+	ranges = (struct h2_world_range *)(world_snapshot_writer.records + (uint32_t)h2_world.group_count * sizeof(*records));
+	copies = world_snapshot_writer.records + (uint32_t)h2_world.group_count * sizeof(*records) + ranges_total * sizeof(*ranges);
 	range_at = 0;
 	copy_at = 0;
 	for (i = 0; i < h2_world.group_count; i++)
 	{
 		struct h2_world_group const *g = &h2_world.groups[i];
 		struct world_snapshot_group *s = &records[i];
-		unsigned char const *base = g->in_room ? (h2_world.apart && halo_world_geometry_holds(g->triangles, (unsigned long)g->triangle_count * 6) ?
+		unsigned char const *base = g->in_room ? (h2_world.apart && halo_world_geometry_holds(g->triangles, (uint32_t)g->triangle_count * 6) ?
 			h2_world.apart : room) : NULL;
 
 		snprintf(s->path, sizeof(s->path), "%s", g->path);
@@ -819,48 +819,48 @@ static void world_snapshot_write_begin(char const *maps_directory, char const *n
 		memcpy(s->centroid, g->centroid, sizeof(s->centroid));
 		if (base)
 		{
-			s->vertices = (unsigned long)(g->vertices - base);
-			s->lightmap_vertices = (unsigned long)(g->lightmap_vertices - base);
-			s->triangles = (unsigned long)((unsigned char const *)g->triangles - base);
+			s->vertices = (uint32_t)(g->vertices - base);
+			s->lightmap_vertices = (uint32_t)(g->lightmap_vertices - base);
+			s->triangles = (uint32_t)((unsigned char const *)g->triangles - base);
 		}
 		else
 		{
 			at = copy_at;
-			memcpy(copies + at, g->vertices, (unsigned long)g->vertex_count * 32);
+			memcpy(copies + at, g->vertices, (uint32_t)g->vertex_count * 32);
 			s->vertices = at;
-			at += (unsigned long)g->vertex_count * 32;
-			memcpy(copies + at, g->lightmap_vertices, (unsigned long)g->vertex_count * 8);
+			at += (uint32_t)g->vertex_count * 32;
+			memcpy(copies + at, g->lightmap_vertices, (uint32_t)g->vertex_count * 8);
 			s->lightmap_vertices = at;
-			at += (unsigned long)g->vertex_count * 8;
-			memcpy(copies + at, g->triangles, (unsigned long)g->triangle_count * 6);
+			at += (uint32_t)g->vertex_count * 8;
+			memcpy(copies + at, g->triangles, (uint32_t)g->triangle_count * 6);
 			s->triangles = at;
-			at += (unsigned long)g->triangle_count * 6;
+			at += (uint32_t)g->triangle_count * 6;
 			copy_at = at;
 		}
 		if (g->range_count && g->ranges)
-			memcpy(ranges + range_at, g->ranges, (unsigned long)g->range_count * sizeof(*ranges));
-		range_at += (unsigned long)g->range_count;
+			memcpy(ranges + range_at, g->ranges, (uint32_t)g->range_count * sizeof(*ranges));
+		range_at += (uint32_t)g->range_count;
 	}
 	memset(h, 0, sizeof(*h));
 	h->magic = WORLD_SNAPSHOT_MAGIC;
 	h->version = WORLD_SNAPSHOT_VERSION;
 	h->header_bytes = sizeof(*h);
 	snprintf(h->level, sizeof(h->level), "%s", name);
-	h->bsp = (unsigned long)bsp;
-	h->room_address = (unsigned long)H2_XA(room);
+	h->bsp = (uint32_t)bsp;
+	h->room_address = (uint32_t)H2_XA(room);
 	h->room_size = room_size;
 	h->room_used = h2_world.room_used;
 	h->apart_size = h2_world.apart ? h2_world.apart_size : 0;
 	h->texel_bytes = texel_bytes;
 	h->atlas_side = LIGHTMAP_ATLAS;
-	h->atlas_count = (unsigned long)h2_world.atlas_count;
-	h->group_count = (unsigned long)h2_world.group_count;
+	h->atlas_count = (uint32_t)h2_world.atlas_count;
+	h->group_count = (uint32_t)h2_world.group_count;
 	h->ranges_total = ranges_total;
 	h->key_map = world_snapshot_key_map(maps_directory, name);
 	h->key_tags = world_snapshot_key_tags();
 	h->key_build = world_snapshot_key_build(texel_bytes);
 	h->payload_bytes = world_snapshot_writer.records_bytes + h->room_used + h->apart_size +
-		h->atlas_count * (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes;
+		h->atlas_count * (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes;
 	if (!h->key_map || !h->key_tags)
 	{
 		free(world_snapshot_writer.records);

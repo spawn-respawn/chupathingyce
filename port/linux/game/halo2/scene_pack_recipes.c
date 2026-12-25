@@ -52,7 +52,7 @@ int scene_pack_recipes_put(
 	struct scene_pack_recipes *recipes,
 	char const *name,
 	char *text,
-	unsigned long size,
+	uint32_t size,
 	char **replaced)
 {
 	int look = scene_pack_recipes_is_look(name);
@@ -76,7 +76,7 @@ int scene_pack_recipes_put(
 char const *scene_pack_recipes_find(
 	struct scene_pack_recipes const *recipes,
 	char const *name,
-	unsigned long *size)
+	uint32_t *size)
 {
 	int look = scene_pack_recipes_is_look(name);
 	struct scene_pack_recipe_entry const *entry = entry_of(

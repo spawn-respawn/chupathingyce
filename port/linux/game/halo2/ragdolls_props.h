@@ -36,18 +36,18 @@ void ragdolls_props_tick(void);
 /* (objects.c, object_new_by_name) an object a script made by its name
 (Colossus's cans, Elongation's crates; a client's copy the host's names
 made): a prop from the next tick if it is a loose crate */
-void ragdolls_props_note_made_by_name(long object_index);
+void ragdolls_props_note_made_by_name(int32_t object_index);
 /* (breakable_surfaces.c) a breakable surface (centre, radius) broke: the
 props resting near it woken - one on a pane falls through, as Halo 2's
 do (Beaver Creek's skylight: a rock was left floating over the hole) */
 void ragdolls_props_note_surface_broken(real_point3d const *centre, real radius);
 /* (ragdolls_note_damage) a blow to an object */
-void ragdolls_props_note_damage(long object_index, struct damage_data const *damage);
+void ragdolls_props_note_damage(int32_t object_index, struct damage_data const *damage);
 /* (object_cause_damage) the node about to take a direct blow; NONE: none */
-void ragdolls_props_note_struck_node(long object_index, short node_index);
+void ragdolls_props_note_struck_node(int32_t object_index, short node_index);
 /* (area_of_effect_cause_damage_to_object) an explosion near a prop whose
 section holds it: Halo 2's indirect damage, measured from its parts */
-void ragdolls_props_note_area_damage(long object_index, struct damage_data const *damage);
+void ragdolls_props_note_area_damage(int32_t object_index, struct damage_data const *damage);
 
 /* (h2_scripts.c's thrown crates, the approximation from before the props)
 the props move this level's crates, as rigid bodies of their physics models:
@@ -57,13 +57,13 @@ boolean ragdolls_props_move_crates(void);
 
 /* the render's: the object is a prop that moves now (its poses copied each
 tick, ragdolls_object_has_pose) */
-boolean ragdolls_props_object_moving(long object_index);
+boolean ragdolls_props_object_moving(int32_t object_index);
 /* ... a hinged prop's pose over the game's (its swing); FALSE: none */
-boolean ragdolls_props_pose_override(long object_index, real_matrix4x3 *matrices, short node_count);
+boolean ragdolls_props_pose_override(int32_t object_index, real_matrix4x3 *matrices, short node_count);
 /* ... the pose with no tick running, or NULL */
-real_matrix4x3 *ragdolls_props_live_node_matrices(long object_index);
+real_matrix4x3 *ragdolls_props_live_node_matrices(int32_t object_index);
 /* (objects.c) a swinging prop's game nodes put where it is drawn: its collision turns with it */
-void ragdolls_props_swing_nodes_apply(long object_index);
+void ragdolls_props_swing_nodes_apply(int32_t object_index);
 
 /* (network_distributed.c) the host, each tick: where its props are, to
 its clients; a client: the host's word */

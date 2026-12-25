@@ -20,7 +20,7 @@ NATIVE_HALO_ROOTS = (
 SDL_HOST_ROOT = ENGINE_ROOT / "platform"
 # Host C11 units are selected explicitly by their consumers, never by a
 # recursive guest build or the MSVC semantics scanner.
-HALO_HOST_ROOTS = tuple(HALO_ROOT / name for name in ("state", "assets/media", "main/preview"))
+HALO_HOST_ROOTS = tuple(HALO_ROOT / name for name in ("state", "assets/media", "main/preview", "native"))
 
 
 def halo_source_roots(legacy_root=LEGACY_ROOT):

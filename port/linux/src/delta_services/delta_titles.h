@@ -37,7 +37,7 @@ struct delta_title
 	const char *name;
 	const char *tag;
 	/* the original game's console title ID (0: none) */
-	unsigned long console_title_id;
+	uint32_t console_title_id;
 	/* not shown in any list, and never a copy's title yet */
 	int hidden;
 	/* its games can be listed and joined over the internet now */
@@ -55,7 +55,7 @@ struct delta_title
 const struct delta_title *delta_title(int title);
 /* the title of a console title ID (a native core's XOnlineTitleIdIsSameTitle);
 NULL for none */
-const struct delta_title *delta_title_by_console_id(unsigned long console_title_id);
+const struct delta_title *delta_title_by_console_id(uint32_t console_title_id);
 /* the rows a list shows, the hidden ones only with_hidden: the index-th,
 NULL past the last */
 const struct delta_title *delta_title_at(int index, int with_hidden);

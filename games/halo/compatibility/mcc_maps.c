@@ -113,7 +113,7 @@ static int mcc_maps_file_read(void *context, uint32_t offset, uint32_t bytes, vo
 {
 	FILE *stream = context;
 
-	return stream && offset <= 0x7FFFFFFFu && !fseek(stream, (long)offset, SEEK_SET) &&
+	return stream && offset <= 0x7FFFFFFFu && !fseek(stream, (int32_t)offset, SEEK_SET) &&
 		fread(out, 1, bytes, stream) == bytes;
 }
 

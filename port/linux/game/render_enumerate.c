@@ -96,7 +96,7 @@ static struct
 	drawn through them all again) */
 	boolean new_map;
 	short structure_bsp_index;
-	unsigned long structures_done;
+	uint32_t structures_done;
 	/* this frame's: whether the models and effects are drawn too (a new
 	map), the fog being drawn, the map's own */
 	boolean everything;

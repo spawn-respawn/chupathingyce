@@ -3895,7 +3895,7 @@ def menus_rows():
 	for name, body in re.findall(r"static char const \*const (\w+)\[\] =\s*\{(.*?)\};", screens, re.S):
 		for key in re.findall(r'"([a-z_]+\.[a-z_0-9]+)"', body):
 			rows.append(("overlay", None, key, name))
-	profile = (ROOT / "port/linux/game/profile_screen.c").read_text()
+	profile = (ROOT / "games/halo/ui/native/profile_screen.c").read_text()
 	body = profile[profile.index("privacy_rows[] ="):]
 	body = body[:body.index("};")]
 	for key in re.findall(r'_privacy_game, "([a-z_]+\.[a-z_0-9]+)"', body):

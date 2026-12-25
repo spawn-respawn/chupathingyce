@@ -884,14 +884,14 @@ void scripting_magic_melee_attack(
 /* port: units.c's animation functions, for OpenSauce's unit extensions
 (port/linux/game/opensauce_units.c) */
 boolean unit_animation_state_interruptable_external(
-	long unit_index,
+	int32_t unit_index,
 	short desired_state);
 boolean unit_animation_set_state_external(
-	long unit_index,
+	int32_t unit_index,
 	short new_state);
 void unit_set_animation_external(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index);
 boolean unit_try_and_exit_seat(
 	int32_t unit_index);

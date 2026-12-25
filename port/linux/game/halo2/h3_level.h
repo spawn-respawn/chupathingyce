@@ -36,30 +36,30 @@ enum
 
 struct h3_level_build_result
 {
-	long tag_count;
-	long kit_tag_count;
-	long bsp_bytes;
+	int32_t tag_count;
+	int32_t kit_tag_count;
+	int32_t bsp_bytes;
 	boolean too_big;            /* the tags and BSP more than the room */
 	boolean tags_overflowed;    /* (too big: the tags alone ran past the room) */
-	long tag_bytes;
-	long bitmap_bytes;
-	long native_bitmaps;         /* (HALO_H3_NATIVE_BITMAPS) bitmaps read from the map where they are used */
-	long native_bitmap_bytes;    /* their pixels' bytes as made there (none kept) */
-	long lightmap_bytes;
-	long surfaces;
-	long vertices;
-	long materials;
-	long clusters;
-	long instances;
-	long instances_left_out;
-	long instances_lightmapped;
-	long instances_vertex_lit;    /* (instances lit by their per-vertex light, a texel block a triangle) */
-	long instances_vertex_averaged; /* (a level made again to fit: instances lit by their per-vertex light averaged, a patch) */
-	long object_instances;
-	long model_vertices;
-	long sceneries;
-	long models;
-	unsigned long heap_peak;
+	int32_t tag_bytes;
+	int32_t bitmap_bytes;
+	int32_t native_bitmaps;         /* (HALO_H3_NATIVE_BITMAPS) bitmaps read from the map where they are used */
+	int32_t native_bitmap_bytes;    /* their pixels' bytes as made there (none kept) */
+	int32_t lightmap_bytes;
+	int32_t surfaces;
+	int32_t vertices;
+	int32_t materials;
+	int32_t clusters;
+	int32_t instances;
+	int32_t instances_left_out;
+	int32_t instances_lightmapped;
+	int32_t instances_vertex_lit;    /* (instances lit by their per-vertex light, a texel block a triangle) */
+	int32_t instances_vertex_averaged; /* (a level made again to fit: instances lit by their per-vertex light averaged, a patch) */
+	int32_t object_instances;
+	int32_t model_vertices;
+	int32_t sceneries;
+	int32_t models;
+	uint32_t heap_peak;
 	unsigned long long microseconds;
 	char why[H3_LEVEL_WHY_SIZE];
 };
@@ -83,28 +83,28 @@ char const *h3_maps_directory_of(char const *name);
 kept in memory (no file): the next prepare of that level writes it at the
 header's 0x730 so the level is made at once in the tag cache it needs, not
 first in the fixed one and again in the large (Guardian: 25.7 MB of tags) */
-void h3_level_direct_room_remember(char const *name, unsigned long room);
+void h3_level_direct_room_remember(char const *name, uint32_t room);
 /* (map_loaders.c's resolve) the level maps_directory/name.map named, to be
 made as it loads: its header made for the loader's slot, path (path_size)
 the MCC map's own; FALSE and why if it cannot be */
-boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, long path_size, char *why,
-	long why_size);
+boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, int32_t path_size, char *why,
+	int32_t why_size);
 /* (cache_files_windows.c) the header (0x800 bytes) of the direct level
 prepared for name, if one was */
 boolean h3_level_direct_header(char const *name, void *header);
 /* (cache_files.c, where the tag data would be read) the level's tags made
 into the tag cache at tags (room bytes, linked where they lie), its header
 made whole into header; FALSE and why if not */
-boolean h3_level_direct_make(char const *name, unsigned char *tags, unsigned long room, void *header, char *why,
-	long why_size);
+boolean h3_level_direct_make(char const *name, unsigned char *tags, uint32_t room, void *header, char *why,
+	int32_t why_size);
 /* (the cache file thread) size bytes at offset of the level's virtual file
 into buffer (zeros where it holds nothing) */
-boolean h3_level_direct_read(unsigned long offset, unsigned long size, void *buffer);
+boolean h3_level_direct_read(uint32_t offset, uint32_t size, void *buffer);
 /* (the cache file thread, a read not blocking) a read of a native bitmap's
 pixels (HALO_H3_NATIVE_BITMAPS) given to the native workers, which make it
 into buffer and set completion as the thread would
 (cache_file_request_finish): TRUE if parked so */
-boolean h3_level_direct_park(unsigned long offset, unsigned long size, void *buffer, void *completion);
+boolean h3_level_direct_park(uint32_t offset, uint32_t size, void *buffer, void *completion);
 /* the load's progress on Halo 3's loading screen (h2_loading.c; h3_level.c
 says how): the make's steps' ends as shares of the make's part of the bar
 (H3LP_SETUP..), that part's end - an MCC map's, its native bitmaps' wait after
@@ -163,8 +163,8 @@ across), the water colour texture (base map) and the environment cube
 (reflection map) */
 struct h3_level_water
 {
-	long shader_tag;                 /* its shader's tag index in the made level */
-	long foam_tag, shape_tag;        /* bitmap tag indices, NONE */
+	int32_t shader_tag;                 /* its shader's tag index in the made level */
+	int32_t foam_tag, shape_tag;        /* bitmap tag indices, NONE */
 	int waveshape, watercolor, reflection, refraction, bankalpha, global_shape, foam;
 	float slices;
 	float wave_xform[4], slope_xform[4], foam_xform[4], foam_detail_xform[4];   /* scale x y, offset x y */
@@ -186,7 +186,7 @@ struct h3_level_water
 };
 
 /* the water of a made level's shader tag, NULL if it is not one */
-const struct h3_level_water *h3_level_water(long shader_tag_index);
+const struct h3_level_water *h3_level_water(int32_t shader_tag_index);
 /* (scene_packs.c's clear of the tag cache's free room before the BSP is
 read) the range of the tag cache a made level's BSP already lies in - served
 from there when the loader reads it -: FALSE if none */
@@ -201,11 +201,11 @@ collision BSP; the count */
 struct h3_level_collision_sample
 {
 	float point[3], normal[3], across;
-	long piece;
+	int32_t piece;
 	unsigned char flags, corners, front_solid;
 	short material;
 };
-long h3_level_collision_samples(struct h3_level_collision_sample const **samples);
+int32_t h3_level_collision_samples(struct h3_level_collision_sample const **samples);
 
 /* the main menu's sky explosions (fx_explosion_*: their channels flash by functions of time the
 make cannot play): how many maps flash, each one's bitmap tag path, and its texels at a time - its
@@ -213,33 +213,33 @@ format's bytes with their mips (the caller frees) -, FALSE when unchanged since 
 /* (h3_menu_scene.c) the main menu's storm's model as made: a part's vertices at rest (the model's
 space, before its scale) and each one's node - its rings turn each at its own rate. The model is
 the level's model'th, the part its part'th */
-void h3_menu_scene_storm_part(long model, long part, float scale, long vertex_count, float const *rest, unsigned char const *nodes);
+void h3_menu_scene_storm_part(int32_t model, int32_t part, float scale, int32_t vertex_count, float const *rest, unsigned char const *nodes);
 /* (an object of the main menu's scene held at a marker of its sky: its name, its place, its axes - forward, left, up) */
 void h3_menu_scene_held(char const *name, float const *position, float const *basis);
 /* (h3_menu.c) the same, for the lobbies' actors: an actor held at a marker is shown or hidden where it stands */
 void h3_menu_actor_held(char const *name, float const *position);
-long h3_level_menu_flash_count(void);
-char const *h3_level_menu_flash_path(long index);
-boolean h3_level_menu_flash_bytes(long index, float seconds, boolean force, unsigned char **bytes, unsigned long *size,
-	unsigned long *width, unsigned long *height, unsigned short *format, float *brightest);
+int32_t h3_level_menu_flash_count(void);
+char const *h3_level_menu_flash_path(int32_t index);
+boolean h3_level_menu_flash_bytes(int32_t index, float seconds, boolean force, unsigned char **bytes, uint32_t *size,
+	uint32_t *width, uint32_t *height, unsigned short *format, float *brightest);
 
 /* (h3vita) the level's image codecs, for the maps h3_spartan.c makes of a
 Halo 3 model's (the sandbox's weapons, vehicles and arms): an RGBA image
 with power-of-two sides encoded with its mips - DXT5 if any texel is not
 opaque, else DXT1 - the bytes in *out (the caller frees), its format (14 or
 16) and mip count; rgba is worked in place */
-boolean h3_level_image_encode(unsigned char *rgba, unsigned long w, unsigned long h, unsigned char **out,
-	unsigned long *out_size, unsigned short *format, unsigned short *mipmaps);
+boolean h3_level_image_encode(unsigned char *rgba, uint32_t w, uint32_t h, unsigned char **out,
+	uint32_t *out_size, unsigned short *format, unsigned short *mipmaps);
 /* a normal map (RGBA: x, y about 128) as this engine's P8 bump with its mips,
 swizzled (format 17; the caller frees); NULL if the sides are not powers of two */
-unsigned char *h3_level_bump_p8_make(unsigned char const *rgba, unsigned long w, unsigned long h, unsigned long *size,
+unsigned char *h3_level_bump_p8_make(unsigned char const *rgba, uint32_t w, uint32_t h, uint32_t *size,
 	unsigned short *mipmaps);
 
 /* (h3_memory.c) the process's address space logged: its mapped total, the
 Xbox window's part, the C heap's, the largest free range ("h3 memory: when:");
 HALO_H3_MEMORY_LOG=0 off, =2 with the largest mappings */
 void h3_memory_report(char const *when);
-void h3_memory_figures(unsigned long *mapped_kb, unsigned long *largest_free_kb, unsigned long *heap_in_use_kb);
+void h3_memory_figures(uint32_t *mapped_kb, uint32_t *largest_free_kb, uint32_t *heap_in_use_kb);
 /* the main menu's lobby characters' idles (h3_menu_characters.c): h3_level.c hands over each
 posed character's model (the level's h3\instances\model N), its idle's frames - each node's
 way from rest (frame_count x node_count x 7: a move, then a turn i j k w) and its place in the
@@ -247,33 +247,33 @@ model's space -, each made part's vertices before the pose with their four nodes
 (NULL: a part not posed), and what is held at a marker of it; the front end plays the idle
 on the model's vertices while the character's lobby is open (scene: the main menu's row) */
 void h3_menu_characters_reset(void);
-long h3_menu_character_new(char const *name, long model, float scale, long node_count, long frame_count, float const *skins, float const *posed);
+int32_t h3_menu_character_new(char const *name, int32_t model, float scale, int32_t node_count, int32_t frame_count, float const *skins, float const *posed);
 /* (a character's second idle - the appearance panes' card's -, its frames as the first's) */
-void h3_menu_character_card_pose(long character, long frame_count, float const *skins, float const *posed);
-void h3_menu_character_part(long character, long vertex_count, float const *rest, unsigned char const *nodes, unsigned char const *weights,
+void h3_menu_character_card_pose(int32_t character, int32_t frame_count, float const *skins, float const *posed);
+void h3_menu_character_part(int32_t character, int32_t vertex_count, float const *rest, unsigned char const *nodes, unsigned char const *weights,
 	int region, int permutation);
 /* (a player's character's armour choices, as its model stores them: species 0 the Spartan, 1 the
 Elite; region 0 helmet, 1 left shoulder, 2 right shoulder, 3 chest; the first told is the default) */
-void h3_menu_character_permutation(long species, int region, short stored, char const *name);
-void h3_menu_character_drop(long character);
+void h3_menu_character_permutation(int32_t species, int region, short stored, char const *name);
+void h3_menu_character_drop(int32_t character);
 void h3_menu_character_held(char const *holder, int node, float const *own, float const *holder_position, float const *holder_axes,
 	float holder_scale, float const *first_position);
-void h3_menu_characters_update(unsigned long milliseconds, short scene);
+void h3_menu_characters_update(uint32_t milliseconds, short scene);
 /* the lobbies' lights (the scenario's light placements; set: 1 the custom games lobby's, 2 the
 campaign's, 3 the appearance screen's, 4 another's): h3_level.c hands them over, h3_object_light.c
 asks for the one an object stands in - the nearest of sets 1 to 3 within reach; travel: the
 way its light goes */
 /* the player's armour maps (the custom games lobby's Spartan's and Elite's), made again in other
 colours: their tags' paths in the level, and one's bytes as the level's own map's */
-long h3_level_menu_armor_count(void);
-char const *h3_level_menu_armor_path(long index);
-boolean h3_level_menu_armor_bytes(long index, unsigned long primary, unsigned long secondary, unsigned char **bytes, unsigned long *size,
-	unsigned long *width, unsigned long *height, unsigned short *format);
+int32_t h3_level_menu_armor_count(void);
+char const *h3_level_menu_armor_path(int32_t index);
+boolean h3_level_menu_armor_bytes(int32_t index, uint32_t primary, uint32_t secondary, unsigned char **bytes, uint32_t *size,
+	uint32_t *width, uint32_t *height, unsigned short *format);
 struct h3_menu_appearance;
 /* (the armour's emblem likewise; the emblems the sheet holds - a foreground's or a background's index) */
-long h3_level_menu_emblem_count(void);
-boolean h3_level_menu_emblem_bytes(struct h3_menu_appearance const *look, unsigned char **bytes, unsigned long *size, unsigned long *width,
-	unsigned long *height, unsigned short *format);
+int32_t h3_level_menu_emblem_count(void);
+boolean h3_level_menu_emblem_bytes(struct h3_menu_appearance const *look, unsigned char **bytes, uint32_t *size, uint32_t *width,
+	uint32_t *height, unsigned short *format);
 void h3_menu_character_lights_reset(void);
 void h3_menu_character_light_add(short set, float const position[3], float const travel[3]);
 short h3_menu_character_light_at(float x, float y, float z, float travel[3]);
@@ -286,16 +286,16 @@ is an index into the emblem sheets; a permutation is an index into the region's 
 Regions: 0 helmet, 1 left shoulder, 2 right shoulder, 3 chest/body. */
 struct h3_menu_appearance
 {
-	long species; /* 0 Spartan, 1 Elite */
-	unsigned long primary, secondary, detail;
-	long emblem_foreground, emblem_background;
-	long emblem_toggle; /* nonzero: the foreground's second layer off */
-	unsigned long emblem_primary, emblem_secondary, emblem_background_colour;
-	long permutations[2][4]; /* [species][region] */
+	int32_t species; /* 0 Spartan, 1 Elite */
+	uint32_t primary, secondary, detail;
+	int32_t emblem_foreground, emblem_background;
+	int32_t emblem_toggle; /* nonzero: the foreground's second layer off */
+	uint32_t emblem_primary, emblem_secondary, emblem_background_colour;
+	int32_t permutations[2][4]; /* [species][region] */
 };
 void h3_menu_appearance_set(struct h3_menu_appearance const *appearance);
-long h3_menu_appearance_permutation_count(long species, long region);
-char const *h3_menu_appearance_permutation_name(long species, long region, long index);
+int32_t h3_menu_appearance_permutation_count(int32_t species, int32_t region);
+char const *h3_menu_appearance_permutation_name(int32_t species, int32_t region, int32_t index);
 
 /* the appearance panes' card's 3D character (h3_menu_characters.c). The front end calls it ONCE a
 frame while it draws an appearance pane (the appearance pane and its ARMOR / COLORS / EMBLEM
@@ -307,7 +307,7 @@ of that species in the look last set (h3_menu_appearance_set), in true colours (
 screen effect), and leaves the render state as the interface's next quad sets it. It draws
 nothing when the characters are not lit per pixel (HALO_H3_MENU_PIXEL_LIGHT=0, the Vita) or
 HALO_H3_MENU_CARD=0: the card stays as the interface drew it. */
-void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, long species);
+void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, int32_t species);
 /* (the card's backdrop picture - the appearance scene's matte, made a texture by h3_menu.c -, how much of the
 texture is the picture across and down, and the picture's width over its height; NULL: a gradient) */
 struct bitmap_data;

@@ -8,9 +8,9 @@
 #include <stdlib.h>
 
 /* changes with every map loaded (halo2_mode.c: halo2_mode_map_loaded) */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 /* changes with every settings change (never, here) */
-extern volatile unsigned long halo_settings_generation;
+extern volatile uint32_t halo_settings_generation;
 
 #define halo_epoch_on_mutator() 1
 #define halo_epoch_on_mutator_inline() 1

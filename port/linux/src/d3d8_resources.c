@@ -559,11 +559,11 @@ each on the GPU (d3d8_dynamic_vertex_data; game issue #2322) */
 static struct
 {
 	const D3DVertexBuffer *buffer;
-	unsigned long data, length;
+	uint32_t data, length;
 } dynamic_vertex_buffers[DYNAMIC_VERTEX_BUFFERS];
 
 /* whether this physical address is in a dynamic vertex buffer's storage */
-BOOL d3d8_dynamic_vertex_data(unsigned long address)
+BOOL d3d8_dynamic_vertex_data(uint32_t address)
 {
 	int index;
 
@@ -576,7 +576,7 @@ BOOL d3d8_dynamic_vertex_data(unsigned long address)
 	return FALSE;
 }
 
-static void dynamic_vertex_buffer_note(const D3DVertexBuffer *buffer, unsigned long length)
+static void dynamic_vertex_buffer_note(const D3DVertexBuffer *buffer, uint32_t length)
 {
 	int index;
 

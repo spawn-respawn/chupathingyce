@@ -36,7 +36,7 @@ static void set_error(char *error, int error_size, const char *what)
 	DWORD code = GetLastError();
 
 	if (error && error_size > 0)
-		snprintf(error, (size_t)error_size, "%s (error %lu)", what, (unsigned long)code);
+		snprintf(error, (size_t)error_size, "%s (error %u)", what, (uint32_t)code);
 }
 
 int update_download(const char *url, const char *path, unsigned long long maximum, update_progress_proc progress,
@@ -100,7 +100,7 @@ int update_download(const char *url, const char *path, unsigned long long maximu
 	if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
 		WINHTTP_HEADER_NAME_BY_INDEX, &status, &status_size, WINHTTP_NO_HEADER_INDEX) || status != 200)
 	{
-		snprintf(error, (size_t)error_size, "the server answered %lu", (unsigned long)status);
+		snprintf(error, (size_t)error_size, "the server answered %u", (uint32_t)status);
 		goto done;
 	}
 	if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,

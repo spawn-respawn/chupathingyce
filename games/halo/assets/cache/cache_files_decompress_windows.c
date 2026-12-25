@@ -1922,8 +1922,8 @@ static uint32_t __stdcall simple_cache_copy_thread(
 #ifdef HALO_CONSOLE_LOAD_TIMING
 		/* (before the copy is complete: the game goes on as soon as it is) */
 		{
-			long *times = decompressor_globals.times;
-#define TIMER_MS(timer) ((unsigned long)((double)(unsigned long)times[timer] * 1000.0 / performance_frequency))
+			int32_t *times = decompressor_globals.times;
+#define TIMER_MS(timer) ((uint32_t)((double)(uint32_t)times[timer] * 1000.0 / performance_frequency))
 
 			map_load_timing_copy_end(self->read_file_size, self->header.size,
 				TIMER_MS(_decompressor_timer_copying), TIMER_MS(_decompressor_timer_read_file),

@@ -25,7 +25,7 @@ boolean h2_player_physics_level(void);
 it ran over (Halo 2's walking over a rise): TRUE, its position and velocity
 set and the ground added after its collision_count collisions */
 struct collision_plane;
-boolean h2_player_physics_ground_hold(long biped_index, boolean walking, unsigned long collision_flags, real height, real width,
+boolean h2_player_physics_ground_hold(int32_t biped_index, boolean walking, uint32_t collision_flags, real height, real width,
 	real minimum_normal_k, real_point3d *position, real_vector3d *velocity, struct collision_plane *collisions, short collision_count);
 
 #endif

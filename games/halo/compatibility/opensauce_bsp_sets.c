@@ -496,7 +496,7 @@ boolean opensauce_bsp_sets_set_lightmap_set(
 }
 
 boolean opensauce_bsp_sets_directional_lightmaps(
-	long bitmaps[3])
+	int32_t bitmaps[3])
 {
 	struct bsp_modifier const *modifier;
 	short set;
@@ -512,11 +512,11 @@ boolean opensauce_bsp_sets_directional_lightmaps(
 	{
 		byte const *reference = modifier->lightmap_sets + set * LIGHTMAP_SET_SIZE + LIGHTMAP_SET_DIRECTIONAL_OFFSET +
 			index * TAG_REFERENCE_SIZE;
-		unsigned long bitmap_index = content_u32(reference + 0x0C);
+		uint32_t bitmap_index = content_u32(reference + 0x0C);
 
 		if (!bsp_sets_tag_get(bitmap_index, 'bitm', sizeof(struct bitmap_group)))
 			return FALSE;
-		bitmaps[index] = (long)bitmap_index;
+		bitmaps[index] = (int32_t)bitmap_index;
 	}
 	return TRUE;
 }

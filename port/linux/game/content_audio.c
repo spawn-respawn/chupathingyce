@@ -65,7 +65,7 @@ unsigned content_ima_quantize(int sample, int *value, int *step)
 	return code;
 }
 
-void content_xbox_adpcm_decode(const unsigned char *block, int channels, int channel, short *out, long stride)
+void content_xbox_adpcm_decode(const unsigned char *block, int channels, int channel, short *out, int32_t stride)
 {
 	const unsigned char *header = block + channel * 4;
 	int predictor = (short)(header[0] | (header[1] << 8));
@@ -89,7 +89,7 @@ void content_xbox_adpcm_decode(const unsigned char *block, int channels, int cha
 	}
 }
 
-void content_xbox_adpcm_encode(const short *frames, long stride, int channels, int *step_index, unsigned char *block)
+void content_xbox_adpcm_encode(const short *frames, int32_t stride, int channels, int *step_index, unsigned char *block)
 {
 	int channel, sample;
 
@@ -132,7 +132,7 @@ static uint32_t content_gcd(uint32_t a, uint32_t b)
 }
 
 /* the ratio, the cutoff (a fraction of the input's Nyquist) and the taps */
-static int content_resample_shape(struct content_resample *resample, long input_rate, long output_rate,
+static int content_resample_shape(struct content_resample *resample, int32_t input_rate, int32_t output_rate,
 	double *cutoff)
 {
 	uint32_t g;
@@ -151,7 +151,7 @@ static int content_resample_shape(struct content_resample *resample, long input_
 	return 1;
 }
 
-size_t content_resample_kernel_floats(long input_rate, long output_rate)
+size_t content_resample_kernel_floats(int32_t input_rate, int32_t output_rate)
 {
 	struct content_resample resample;
 	double cutoff;
@@ -161,7 +161,7 @@ size_t content_resample_kernel_floats(long input_rate, long output_rate)
 	return (size_t)resample.out * (size_t)resample.taps;
 }
 
-int content_resample_begin(struct content_resample *resample, long input_rate, long output_rate, float *kernels,
+int content_resample_begin(struct content_resample *resample, int32_t input_rate, int32_t output_rate, float *kernels,
 	size_t kernel_floats)
 {
 	double cutoff;
@@ -225,7 +225,7 @@ void content_resample_frames(const struct content_resample *resample, const floa
 			for (c = 0; c < channels; c++)
 			{
 				float sum = 0.f;
-				long value;
+				int32_t value;
 				int k;
 
 				for (k = 0; k < resample->taps; k++)

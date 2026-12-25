@@ -22,7 +22,7 @@ mode's own, what is committed and protected: Halo's the Japanese release's
 (below), which ends below Halo's game state, Halo 2 mode's 64 MB and Halo 3
 mode's 96 MB, each below its own game state - committing Halo 3's 96 MB in
 Halo 2 mode or Halo's ran into their game states) */
-unsigned long halo2_mode_tag_cache_size(unsigned long halo_size);
+uint32_t halo2_mode_tag_cache_size(uint32_t halo_size);
 #define TAG_CACHE_SIZE (halo2_mode_tag_cache_size(0x1600000UL))
 #define TAG_CACHE_MAXIMUM_SIZE (halo2_mode_tag_cache_size(0x1648000UL))
 #define TAG_CACHE_LARGEST_SIZE 0x6000000

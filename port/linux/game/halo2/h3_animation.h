@@ -44,26 +44,26 @@ struct h3_animation_source;
 as a graph source, source filled in; NULL and why if it cannot be read */
 struct h3_animation_source *h3_animation_source_open(
 	struct h3_cache *cache,
-	long jmad_tag,
+	int32_t jmad_tag,
 	struct h2_graph_source *source,
 	char *why,
-	long why_size);
+	int32_t why_size);
 /* (with the graphs it inherits) */
 struct h3_animation_source *h3_animation_source_open_inheriting(
 	struct h3_cache *cache,
-	long jmad_tag,
+	int32_t jmad_tag,
 	struct h2_graph_source *source,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* (h3 campaign) the graph whose animations jmad_tag plays: itself where it
 has animations of its own, else the one of its inheritance list (jmad 0x80,
 0x30 each, the graph's reference first) with the most - Halo 3's female
 marine's graph has none of its own and inherits the marine's -; jmad_tag
 where none has any */
-long h3_animation_graph_with_animations(
+int32_t h3_animation_graph_with_animations(
 	struct h3_cache *cache,
-	long jmad_tag);
+	int32_t jmad_tag);
 
 void h3_animation_source_close(
 	struct h3_animation_source *opened);
@@ -83,7 +83,7 @@ struct h2_graph *h3_animation_graph_make(
 	short const *node_parents,
 	short node_count,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the same from an open Halo 3 map where it holds the graph (a Halo 3
 level's own, h3_level.c: borrowed, not closed), else as above */
@@ -95,6 +95,6 @@ struct h2_graph *h3_animation_graph_make_from(
 	short const *node_parents,
 	short node_count,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 #endif

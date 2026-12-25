@@ -18,8 +18,8 @@ short main_get_window_count(
 	void);
 
 void compute_window_bounds(
-	long player_index,
-	long num_players,
+	int32_t player_index,
+	int32_t num_players,
 	rectangle2d *pixel_bounds,
 	rectangle2d *safe_frame_bounds);
 void main_loop_of_death(

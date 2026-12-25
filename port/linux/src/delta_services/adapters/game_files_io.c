@@ -112,9 +112,9 @@ static void live_log(const char *line)
 	platform_log("%s", line);
 }
 
-static unsigned long live_now(void)
+static uint32_t live_now(void)
 {
-	return (unsigned long)SDL_GetTicks();
+	return (uint32_t)SDL_GetTicks();
 }
 
 void delta_adapter_game_files_poll(void)

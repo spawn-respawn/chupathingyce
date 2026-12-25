@@ -16,8 +16,8 @@ int main(void)
     } encoded;
     struct bungie_ima_adpcm_state state = {0};
     short pcm[5] = {0};
-    const long header_size = sizeof(encoded.header);
-    const long encoded_size = header_size + sizeof(packed);
+    const int32_t header_size = sizeof(encoded.header);
+    const int32_t encoded_size = header_size + sizeof(packed);
 
     memset(&encoded, 0xa5, sizeof(encoded));
     assert(compress_ima_adpcm_audio_data(samples, 5, NULL, 0) == encoded_size);

@@ -57,11 +57,11 @@ the Halo 2 decompilation (kirklandsig/halo2-decompiled):
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
 
 void platform_log(char const *format, ...);
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
-unsigned long system_milliseconds(void);
-int bots_player_is_bot(long player_index);
-boolean player_profile_emblem_get(long player_profile_index, byte *values);
-boolean player_profile_emblem_set(long player_profile_index, byte const *values);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
+uint32_t system_milliseconds(void);
+int bots_player_is_bot(int32_t player_index);
+boolean player_profile_emblem_get(int32_t player_profile_index, byte *values);
+boolean player_profile_emblem_set(int32_t player_profile_index, byte const *values);
 
 /* ---------- constants */
 
@@ -117,16 +117,16 @@ static char const *h2_emblem_read_path(void)
 
 struct h2_emblem_file_header
 {
-	unsigned long signature, version, side, foregrounds, backgrounds, source_size;
-	unsigned long colors[H2_EMBLEM_COLORS];
-	unsigned long teams[H2_EMBLEM_TEAMS];
+	uint32_t signature, version, side, foregrounds, backgrounds, source_size;
+	uint32_t colors[H2_EMBLEM_COLORS];
+	uint32_t teams[H2_EMBLEM_TEAMS];
 	char names[H2_EMBLEM_LANGUAGES][H2_EMBLEM_NAMES][H2_EMBLEM_NAME_SIZE];
 };
 
 /* what a texture is: its pixels depend on these alone */
 struct h2_emblem_look
 {
-	unsigned long rgb[H2_EMBLEM_CHANGE_COLORS];
+	uint32_t rgb[H2_EMBLEM_CHANGE_COLORS];
 	byte foreground, background, off, kind;
 };
 
@@ -134,7 +134,7 @@ struct h2_emblem_texture
 {
 	struct h2_emblem_look look;
 	struct bitmap_data bitmap;
-	unsigned long used_frame;
+	uint32_t used_frame;
 	boolean made;
 };
 
@@ -146,21 +146,21 @@ static struct
 	struct h2_emblem_texture textures[H2_EMBLEM_TEXTURES];
 	struct
 	{
-		long object_index;
+		int32_t object_index;
 		struct h2_emblem_look look;
 		boolean known;
 	} objects[H2_EMBLEM_OBJECTS];
-	long next_object;
+	int32_t next_object;
 	struct
 	{
 		void const *widget;
 		char const *name;
 		struct h2_emblem emblem;
 	} widgets[H2_EMBLEM_WIDGETS];
-	long next_widget;
-	unsigned long frame;
-	long made_this_frame;
-	long stand_in_tag;
+	int32_t next_widget;
+	uint32_t frame;
+	int32_t made_this_frame;
+	int32_t stand_in_tag;
 	char level[64];
 } h2_emblem;
 
@@ -169,9 +169,9 @@ static volatile int h2_emblem_panel_row = NONE, h2_emblem_panel_index;
 
 /* ---------- the file */
 
-static void h2_emblem_box_half(unsigned char const *in, unsigned long side, unsigned char *out)
+static void h2_emblem_box_half(unsigned char const *in, uint32_t side, unsigned char *out)
 {
-	unsigned long x, y;
+	uint32_t x, y;
 	int k;
 
 	for (y = 0; y < side / 2; y++)
@@ -188,19 +188,19 @@ static void h2_emblem_box_half(unsigned char const *in, unsigned long side, unsi
 
 /* (scene_pack.c) a build's read or write done: the memory card's turns and
 the watchdog's heartbeat (scene_packs.c's worker_io) */
-extern void (*scene_pack_io_hook)(unsigned long bytes, boolean source, boolean write);
+extern void (*scene_pack_io_hook)(uint32_t bytes, boolean source, boolean write);
 
 /* size bytes written to file as a pack's are (scene_pack.c pack_write): in
 pieces of 32 KB, each one told to scene_pack_io_hook - the card served in
 turns, not held for a whole image's write. FALSE if a write failed */
-static boolean emblem_write(FILE *file, void const *data, unsigned long size)
+static boolean emblem_write(FILE *file, void const *data, uint32_t size)
 {
 	unsigned char const *bytes = data;
-	unsigned long done = 0;
+	uint32_t done = 0;
 
 	while (done < size)
 	{
-		unsigned long chunk = size - done > 32 * 1024 ? 32 * 1024 : size - done;
+		uint32_t chunk = size - done > 32 * 1024 ? 32 * 1024 : size - done;
 
 		if (fwrite(bytes + done, 1, chunk, file) != chunk)
 			return FALSE;
@@ -212,11 +212,11 @@ static boolean emblem_write(FILE *file, void const *data, unsigned long size)
 }
 
 /* image of a bitmap tag's images, B G R A at side a side, into out */
-H2_ALIGN static boolean h2_emblem_image_write(struct h2_cache *cache, unsigned long images, long index, FILE *file)
+H2_ALIGN static boolean h2_emblem_image_write(struct h2_cache *cache, uint32_t images, int32_t index, FILE *file)
 {
 	static unsigned char level[H2_EMBLEM_SIDE * H2_EMBLEM_SIDE * 4 * 4];
-	unsigned char const *image = h2_cache_at(cache, images + 0xA8 * (unsigned long)index, 0xA8);
-	unsigned long got = 0, side;
+	unsigned char const *image = h2_cache_at(cache, images + 0xA8 * (uint32_t)index, 0xA8);
+	uint32_t got = 0, side;
 	unsigned char *pixels;
 	boolean good = FALSE;
 
@@ -226,7 +226,7 @@ H2_ALIGN static boolean h2_emblem_image_write(struct h2_cache *cache, unsigned l
 	/* (32-bit, 256 a side: every one of MCC's) */
 	if (side != H2_EMBLEM_MAXIMUM_SIDE || *(unsigned short const *)(image + 6) != side ||
 		(*(unsigned short const *)(image + 0xC) != 10 && *(unsigned short const *)(image + 0xC) != 11) ||
-		!(pixels = h2_cache_texture_read(cache, *(unsigned long const *)(image + 0x38), *(unsigned long const *)(image + 0x50), &got)))
+		!(pixels = h2_cache_texture_read(cache, *(uint32_t const *)(image + 0x38), *(uint32_t const *)(image + 0x50), &got)))
 	{
 		return FALSE;
 	}
@@ -246,9 +246,9 @@ H2_ALIGN static boolean h2_emblem_image_write(struct h2_cache *cache, unsigned l
 	return good;
 }
 
-static void h2_emblem_names_read(struct h2_cache *menu, char const *group_name, long first_name, long count)
+static void h2_emblem_names_read(struct h2_cache *menu, char const *group_name, int32_t first_name, int32_t count)
 {
-	long tag = menu ? h2_cache_tag_find(menu, 'unic', group_name) : NONE;
+	int32_t tag = menu ? h2_cache_tag_find(menu, 'unic', group_name) : NONE;
 	struct h2_cache_tag list;
 	int language;
 
@@ -258,18 +258,18 @@ static void h2_emblem_names_read(struct h2_cache *menu, char const *group_name, 
 	{
 		/* (the files' languages: English, ..., Spanish the fifth; each one's
 		first string and count at 0x10: h2_menu_make.c) */
-		long file_language = language ? 4 : 0, k, found = 0, strings;
-		unsigned char const *at = h2_cache_at(menu, list.address + 0x10 + 4 * (unsigned long)file_language, 4);
-		unsigned long packed = at ? *(unsigned long const *)at : 0;
+		int32_t file_language = language ? 4 : 0, k, found = 0, strings;
+		unsigned char const *at = h2_cache_at(menu, list.address + 0x10 + 4 * (uint32_t)file_language, 4);
+		uint32_t packed = at ? *(uint32_t const *)at : 0;
 
-		strings = (long)(packed >> 16) & 0xFFFF;
+		strings = (int32_t)(packed >> 16) & 0xFFFF;
 		for (k = 0; k < strings && found < count; k++)
 		{
 			char words[H2_EMBLEM_NAME_SIZE * 2], id[32], *text = words;
-			unsigned long string_id = 0;
-			long number;
+			uint32_t string_id = 0;
+			int32_t number;
 
-			if (!h2_cache_localized_string(menu, file_language, (long)(packed & 0xFFFF) + k, &string_id, words, sizeof(words)) ||
+			if (!h2_cache_localized_string(menu, file_language, (int32_t)(packed & 0xFFFF) + k, &string_id, words, sizeof(words)) ||
 				!h2_cache_string(menu, string_id, id, sizeof(id)))
 			{
 				continue;
@@ -299,8 +299,8 @@ H2_ALIGN void h2_emblem_pack_make(char const *maps_directory)
 	char why[128];
 	char source[512];
 	FILE *file;
-	unsigned long source_size = 0;
-	long i;
+	uint32_t source_size = 0;
+	int32_t i;
 	int b;
 	boolean good = TRUE;
 
@@ -310,7 +310,7 @@ H2_ALIGN void h2_emblem_pack_make(char const *maps_directory)
 	if ((file = fopen(source, "rb")) != NULL)
 	{
 		fseek(file, 0, SEEK_END);
-		source_size = (unsigned long)ftell(file);
+		source_size = (uint32_t)ftell(file);
 		fclose(file);
 	}
 	if (!source_size)
@@ -350,50 +350,50 @@ H2_ALIGN void h2_emblem_pack_make(char const *maps_directory)
 	/* the globals' profile colours (0x160: 12 bytes each, MCC's maps and
 	Halo 2's kit field "profile colors") */
 	{
-		long globals = h2_cache_tag_find(cache, 'matg', "globals\\globals"), count = 0;
-		unsigned long colors = 0;
+		int32_t globals = h2_cache_tag_find(cache, 'matg', "globals\\globals"), count = 0;
+		uint32_t colors = 0;
 
 		if (globals != NONE && h2_cache_tag_get(cache, globals, &tag) && h2_cache_block(cache, tag.address + 0x160, 12, &count, &colors) &&
 			count >= H2_EMBLEM_COLORS)
 		{
 			for (i = 0; i < H2_EMBLEM_COLORS; i++)
 			{
-				float const *rgb = h2_cache_at(cache, colors + 12 * (unsigned long)i, 12);
-				unsigned long packed = 0;
+				float const *rgb = h2_cache_at(cache, colors + 12 * (uint32_t)i, 12);
+				uint32_t packed = 0;
 				int k;
 
 				for (k = 0; k < 3 && rgb; k++)
 				{
 					float value = rgb[k] <= 0.0f ? 0.0f : rgb[k] >= 1.0f ? 1.0f : rgb[k];
 
-					packed = (packed << 8) | (unsigned long)(value * 255.0f + 0.5f);
+					packed = (packed << 8) | (uint32_t)(value * 255.0f + 0.5f);
 				}
 				h2_emblem.header.colors[i] = packed;
 			}
 		}
 		else
 		{
-			platform_log("h2 emblems: no profile colours in the globals (%ld)", count);
+			platform_log("h2 emblems: no profile colours in the globals (%d)", count);
 			good = FALSE;
 		}
 	}
 	/* the multiplayer globals' team colours (universal 0: team colors, the
 	decompilation's s_team_colors at 0x10, 12 bytes each) */
 	{
-		long globals = h2_cache_tag_find(cache, 'mulg', "multiplayer\\multiplayer_globals"), count = 0;
-		unsigned long universal = 0, colors = 0;
+		int32_t globals = h2_cache_tag_find(cache, 'mulg', "multiplayer\\multiplayer_globals"), count = 0;
+		uint32_t universal = 0, colors = 0;
 
 		if (globals != NONE && h2_cache_tag_get(cache, globals, &tag) && h2_cache_block(cache, tag.address, 0x100, &count, &universal) &&
 			count > 0 && h2_cache_block(cache, universal + 0x10, 12, &count, &colors))
 		{
 			for (i = 0; i < H2_EMBLEM_TEAMS && i < count; i++)
 			{
-				float const *rgb = h2_cache_at(cache, colors + 12 * (unsigned long)i, 12);
-				unsigned long packed = 0;
+				float const *rgb = h2_cache_at(cache, colors + 12 * (uint32_t)i, 12);
+				uint32_t packed = 0;
 				int k;
 
 				for (k = 0; k < 3 && rgb; k++)
-					packed = (packed << 8) | (unsigned long)((rgb[k] <= 0.0f ? 0.0f : rgb[k] >= 1.0f ? 1.0f : rgb[k]) * 255.0f + 0.5f);
+					packed = (packed << 8) | (uint32_t)((rgb[k] <= 0.0f ? 0.0f : rgb[k] >= 1.0f ? 1.0f : rgb[k]) * 255.0f + 0.5f);
 				h2_emblem.header.teams[i] = packed;
 			}
 		}
@@ -421,20 +421,20 @@ H2_ALIGN void h2_emblem_pack_make(char const *maps_directory)
 	}
 	for (b = 0; b < 2 && good; b++)
 	{
-		long wanted = b ? H2_EMBLEM_BACKGROUNDS : H2_EMBLEM_FOREGROUNDS, count = 0, bitmap = h2_cache_tag_find(cache, 'bitm', bitmaps[b]);
-		unsigned long images = 0;
+		int32_t wanted = b ? H2_EMBLEM_BACKGROUNDS : H2_EMBLEM_FOREGROUNDS, count = 0, bitmap = h2_cache_tag_find(cache, 'bitm', bitmaps[b]);
+		uint32_t images = 0;
 
 		if (bitmap == NONE || !h2_cache_tag_get(cache, bitmap, &tag) || !h2_cache_block(cache, tag.address + 0x44, 0xA8, &count, &images) ||
 			count != wanted)
 		{
-			platform_log("h2 emblems: %s not found (%ld images)", bitmaps[b], count);
+			platform_log("h2 emblems: %s not found (%d images)", bitmaps[b], count);
 			good = FALSE;
 			break;
 		}
 		for (i = 0; i < wanted && good; i++)
 			good = h2_emblem_image_write(cache, images, i, file);
 		if (!good)
-			platform_log("h2 emblems: %s image %ld could not be read", bitmaps[b], i - 1);
+			platform_log("h2 emblems: %s image %d could not be read", bitmaps[b], i - 1);
 	}
 	if (file)
 	{
@@ -501,24 +501,24 @@ boolean h2_emblem_available(void)
 }
 
 /* an image's pixels (B G R A, the file's side), into pixels */
-static boolean h2_emblem_image_read(boolean background, long index, unsigned char *pixels)
+static boolean h2_emblem_image_read(boolean background, int32_t index, unsigned char *pixels)
 {
-	unsigned long bytes = H2_EMBLEM_SIDE * H2_EMBLEM_SIDE * 4;
-	unsigned long at = sizeof(struct h2_emblem_file_header) + bytes * ((background ? H2_EMBLEM_FOREGROUNDS : 0) + (unsigned long)index);
+	uint32_t bytes = H2_EMBLEM_SIDE * H2_EMBLEM_SIDE * 4;
+	uint32_t at = sizeof(struct h2_emblem_file_header) + bytes * ((background ? H2_EMBLEM_FOREGROUNDS : 0) + (uint32_t)index);
 
-	return h2_emblem.file && fseek(h2_emblem.file, (long)at, SEEK_SET) == 0 && fread(pixels, bytes, 1, h2_emblem.file) == 1;
+	return h2_emblem.file && fseek(h2_emblem.file, (int32_t)at, SEEK_SET) == 0 && fread(pixels, bytes, 1, h2_emblem.file) == 1;
 }
 
 /* ---------- the passes */
 
 /* a level's pixels as the look's pass makes them: fg (B G R A) and, for a
 whole emblem, bg, side a side, into out (B G R A) */
-static void h2_emblem_pass(struct h2_emblem_look const *look, unsigned char const *fg, unsigned char const *bg, long side,
+static void h2_emblem_pass(struct h2_emblem_look const *look, unsigned char const *fg, unsigned char const *bg, int32_t side,
 	unsigned char *out)
 {
 	float t = look->off ? 0.0f : 1.0f;
 	float cp[3], cs[3], ct[3], cq[3];
-	long x, y;
+	int32_t x, y;
 	int k;
 
 	for (k = 0; k < 3; k++)
@@ -552,8 +552,8 @@ static void h2_emblem_pass(struct h2_emblem_look const *look, unsigned char cons
 				if (u >= 0.0f && u < 1.0f && v >= 0.0f && v < 1.0f)
 				{
 					float px = u * (float)side - 0.5f, py = v * (float)side - 0.5f;
-					long x0 = px < 0.0f ? 0 : (long)px, y0 = py < 0.0f ? 0 : (long)py;
-					long x1 = x0 + 1 < side ? x0 + 1 : x0, y1 = y0 + 1 < side ? y0 + 1 : y0;
+					int32_t x0 = px < 0.0f ? 0 : (int32_t)px, y0 = py < 0.0f ? 0 : (int32_t)py;
+					int32_t x1 = x0 + 1 < side ? x0 + 1 : x0, y1 = y0 + 1 < side ? y0 + 1 : y0;
 					float fx = px - (float)x0, fy = py - (float)y0, sample[4];
 					int c;
 
@@ -592,8 +592,8 @@ H2_ALIGN static boolean h2_emblem_texture_make(struct h2_emblem_texture *texture
 	struct h2_emblem_look const *look = &texture->look;
 	static unsigned char fg[H2_EMBLEM_SIDE * H2_EMBLEM_SIDE * 4], bg[H2_EMBLEM_SIDE * H2_EMBLEM_SIDE * 4];
 	static unsigned char half[H2_EMBLEM_SIDE * H2_EMBLEM_SIDE * 4];
-	long side = look->kind == H2_EMBLEM_WHOLE ? H2_EMBLEM_WHOLE_SIDE : H2_EMBLEM_SIDE, level_side, total = 0, levels = 0, at = 0;
-	long file_side = H2_EMBLEM_SIDE;
+	int32_t side = look->kind == H2_EMBLEM_WHOLE ? H2_EMBLEM_WHOLE_SIDE : H2_EMBLEM_SIDE, level_side, total = 0, levels = 0, at = 0;
+	int32_t file_side = H2_EMBLEM_SIDE;
 	unsigned char *pixels;
 	struct bitmap_data *bitmap = &texture->bitmap;
 
@@ -604,11 +604,11 @@ H2_ALIGN static boolean h2_emblem_texture_make(struct h2_emblem_texture *texture
 	}
 	while (file_side > side)
 	{
-		h2_emblem_box_half(fg, (unsigned long)file_side, half);
+		h2_emblem_box_half(fg, (uint32_t)file_side, half);
 		memcpy(fg, half, (size_t)((file_side / 2) * (file_side / 2) * 4));
 		if (look->kind == H2_EMBLEM_WHOLE)
 		{
-			h2_emblem_box_half(bg, (unsigned long)file_side, half);
+			h2_emblem_box_half(bg, (uint32_t)file_side, half);
 			memcpy(bg, half, (size_t)((file_side / 2) * (file_side / 2) * 4));
 		}
 		file_side /= 2;
@@ -625,11 +625,11 @@ H2_ALIGN static boolean h2_emblem_texture_make(struct h2_emblem_texture *texture
 	{
 		h2_emblem_pass(look, fg, look->kind == H2_EMBLEM_WHOLE ? bg : NULL, level_side, pixels + at);
 		at += level_side * level_side * 4;
-		h2_emblem_box_half(fg, (unsigned long)level_side, half);
+		h2_emblem_box_half(fg, (uint32_t)level_side, half);
 		memcpy(fg, half, (size_t)((level_side / 2) * (level_side / 2) * 4));
 		if (look->kind == H2_EMBLEM_WHOLE)
 		{
-			h2_emblem_box_half(bg, (unsigned long)level_side, half);
+			h2_emblem_box_half(bg, (uint32_t)level_side, half);
 			memcpy(bg, half, (size_t)((level_side / 2) * (level_side / 2) * 4));
 		}
 	}
@@ -681,12 +681,12 @@ static void h2_emblem_look_of(struct h2_emblem const *emblem, short kind, struct
 }
 
 /* (h2_emblem_deferred_count) */
-static unsigned long h2_emblem_deferred;
+static uint32_t h2_emblem_deferred;
 
 static struct bitmap_data *h2_emblem_texture_get(struct h2_emblem_look const *look)
 {
 	struct h2_emblem_texture *free_slot = NULL;
-	long i;
+	int32_t i;
 
 	if (!h2_emblem_load())
 		return NULL;
@@ -741,18 +741,18 @@ struct bitmap_data *h2_emblem_bitmap(struct h2_emblem const *emblem, short kind)
 
 /* ---------- players */
 
-short h2_emblem_nearest_color(unsigned long wanted)
+short h2_emblem_nearest_color(uint32_t wanted)
 {
-	long best = 0x7FFFFFFF;
+	int32_t best = 0x7FFFFFFF;
 	short k, found = 0;
 
 	for (k = 0; k < H2_EMBLEM_COLORS && h2_emblem_load(); k++)
 	{
-		unsigned long rgb = h2_emblem.header.colors[k];
-		long dr = (long)((rgb >> 16) & 255) - (long)((wanted >> 16) & 255);
-		long dg = (long)((rgb >> 8) & 255) - (long)((wanted >> 8) & 255);
-		long db = (long)(rgb & 255) - (long)(wanted & 255);
-		long distance = dr * dr + dg * dg + db * db;
+		uint32_t rgb = h2_emblem.header.colors[k];
+		int32_t dr = (int32_t)((rgb >> 16) & 255) - (int32_t)((wanted >> 16) & 255);
+		int32_t dg = (int32_t)((rgb >> 8) & 255) - (int32_t)((wanted >> 8) & 255);
+		int32_t db = (int32_t)(rgb & 255) - (int32_t)(wanted & 255);
+		int32_t distance = dr * dr + dg * dg + db * db;
 
 		if (distance < best)
 		{
@@ -763,7 +763,7 @@ short h2_emblem_nearest_color(unsigned long wanted)
 	return found;
 }
 
-void h2_emblem_profile_get(long profile_index, struct h2_emblem *emblem)
+void h2_emblem_profile_get(int32_t profile_index, struct h2_emblem *emblem)
 {
 	byte values[8];
 
@@ -801,7 +801,7 @@ void h2_emblem_profile_get(long profile_index, struct h2_emblem *emblem)
 	}
 }
 
-boolean h2_emblem_models_separate(long profile_index)
+boolean h2_emblem_models_separate(int32_t profile_index)
 {
 	byte values[8];
 
@@ -809,12 +809,12 @@ boolean h2_emblem_models_separate(long profile_index)
 		(values[6] & H2_EMBLEM_PROFILE_SEPARATE_MODELS) != 0;
 }
 
-boolean h2_emblem_profile_save(long profile_index, struct h2_emblem const *emblem)
+boolean h2_emblem_profile_save(int32_t profile_index, struct h2_emblem const *emblem)
 {
 	return h2_emblem_profile_save_separate(profile_index, emblem, h2_emblem_models_separate(profile_index));
 }
 
-boolean h2_emblem_profile_save_separate(long profile_index, struct h2_emblem const *emblem, boolean separate)
+boolean h2_emblem_profile_save_separate(int32_t profile_index, struct h2_emblem const *emblem, boolean separate)
 {
 	byte values[8];
 
@@ -829,7 +829,7 @@ boolean h2_emblem_profile_save_separate(long profile_index, struct h2_emblem con
 }
 
 /* a profile's emblem as this machine shows it */
-void h2_emblem_profile_shown(long profile_index, struct h2_emblem *emblem)
+void h2_emblem_profile_shown(int32_t profile_index, struct h2_emblem *emblem)
 {
 	/* (tests: HALO_H2_EMBLEM=foreground,background,flags,c0,c1,c2,c3) */
 	char const *test = HALO_ENV_ONCE("HALO_H2_EMBLEM");
@@ -860,13 +860,13 @@ void h2_emblem_local(short local_player_index, struct h2_emblem *emblem)
 		player_ui_get_active_player_profile_index(local_player_index), emblem);
 }
 
-static unsigned long h2_emblem_name_seed(wchar_t const *name, long length)
+static uint32_t h2_emblem_name_seed(wchar_t const *name, int32_t length)
 {
-	unsigned long hash = 2166136261UL;
-	long k;
+	uint32_t hash = 2166136261UL;
+	int32_t k;
 
 	for (k = 0; k < length && name[k]; k++)
-		hash = ((hash ^ (unsigned long)(name[k] & 0xFFFF)) * 16777619UL) & 0xFFFFFFFFUL;
+		hash = ((hash ^ (uint32_t)(name[k] & 0xFFFF)) * 16777619UL) & 0xFFFFFFFFUL;
 	return hash;
 }
 
@@ -879,7 +879,7 @@ boolean h2_emblem_network_player(struct network_player const *player, struct h2_
 	return known != NULL;
 }
 
-boolean h2_emblem_player(long player_index, struct h2_emblem *emblem)
+boolean h2_emblem_player(int32_t player_index, struct h2_emblem *emblem)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 
@@ -901,9 +901,9 @@ boolean h2_emblem_player(long player_index, struct h2_emblem *emblem)
 
 /* ---------- objects */
 
-static void h2_emblem_object_bind(long object_index, struct h2_emblem_look const *look)
+static void h2_emblem_object_bind(int32_t object_index, struct h2_emblem_look const *look)
 {
-	long i, slot = NONE;
+	int32_t i, slot = NONE;
 
 	for (i = 0; i < H2_EMBLEM_OBJECTS; i++)
 	{
@@ -923,9 +923,9 @@ static void h2_emblem_object_bind(long object_index, struct h2_emblem_look const
 	h2_emblem.objects[slot].look = *look;
 }
 
-struct bitmap_data *h2_emblem_object_bitmap(long object_index)
+struct bitmap_data *h2_emblem_object_bitmap(int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < H2_EMBLEM_OBJECTS; i++)
 	{
@@ -937,7 +937,7 @@ struct bitmap_data *h2_emblem_object_bitmap(long object_index)
 
 void h2_emblem_widget_set(void const *widget, char const *name, struct h2_emblem const *emblem)
 {
-	long i, slot = NONE;
+	int32_t i, slot = NONE;
 
 	for (i = 0; i < H2_EMBLEM_WIDGETS; i++)
 	{
@@ -965,7 +965,7 @@ void h2_emblem_widget_set(void const *widget, char const *name, struct h2_emblem
 
 struct bitmap_data *h2_emblem_widget_bitmap(void const *widget, char const *name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < H2_EMBLEM_WIDGETS; i++)
 	{
@@ -979,14 +979,14 @@ struct bitmap_data *h2_emblem_widget_bitmap(void const *widget, char const *name
 	return NULL;
 }
 
-boolean h2_emblem_stand_in(long bitmap_tag)
+boolean h2_emblem_stand_in(int32_t bitmap_tag)
 {
 	return bitmap_tag != NONE && bitmap_tag == h2_emblem.stand_in_tag;
 }
 
 void h2_emblem_map_unloaded(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < H2_EMBLEM_TEXTURES; i++)
 	{
@@ -1004,7 +1004,7 @@ void h2_emblem_map_unloaded(void)
 
 /* ---------- the armour's colours */
 
-static void h2_emblem_rgb_to_real(unsigned long rgb, real_rgb_color *color)
+static void h2_emblem_rgb_to_real(uint32_t rgb, real_rgb_color *color)
 {
 	color->red = (real)((rgb >> 16) & 255) / 255.0f;
 	color->green = (real)((rgb >> 8) & 255) / 255.0f;
@@ -1018,7 +1018,7 @@ colour), else the game's record of its colour (Halo CE's eighteen) - exactly,
 not the nearest of Halo 2's eighteen, which has no black, no silver and no
 sky blue: BLACK came out sage green. FALSE: the player has none known (a
 random colour kept, a bot): the appearance's own colour */
-static boolean h2_emblem_player_swatch(long player_index, struct player_datum *player, unsigned long *rgb)
+static boolean h2_emblem_player_swatch(int32_t player_index, struct player_datum *player, uint32_t *rgb)
 {
 	short color = NONE;
 
@@ -1026,7 +1026,7 @@ static boolean h2_emblem_player_swatch(long player_index, struct player_datum *p
 		return FALSE;
 	if (player->local_player_index != NONE)
 	{
-		long profile_index = player->local_player_index == 0 ? player_models_first_profile() :
+		int32_t profile_index = player->local_player_index == 0 ? player_models_first_profile() :
 			player_ui_get_active_player_profile_index(player->local_player_index);
 		struct player_profile profile;
 
@@ -1059,14 +1059,14 @@ colour for one the player chose (insider.5: violet in CUSTOMIZATION, the
 appearance's green on Turf) */
 /* (h2_emblem_local_players_ready) the unit each local player's colours
 were last given to */
-static long h2_emblem_coloured_units[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
+static int32_t h2_emblem_coloured_units[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
 
-static void h2_emblem_armour_colours(long player_index, struct player_datum *player, struct h2_emblem const *emblem)
+static void h2_emblem_armour_colours(int32_t player_index, struct player_datum *player, struct h2_emblem const *emblem)
 {
 	struct object_datum *object = object_try_and_get_and_verify_type(player->unit_index, _object_mask_unit);
 	real_rgb_color primary, secondary, own;
 	struct h2_emblem clean;
-	unsigned long swatch;
+	uint32_t swatch;
 
 	if (!object)
 		return;
@@ -1088,13 +1088,13 @@ static void h2_emblem_armour_colours(long player_index, struct player_datum *pla
 		else if (has_swatch)
 			object->object.base_change_colors[2] = object->object.outgoing_change_colors[2] = own;
 		{
-			static unsigned long said[8];
-			long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+			static uint32_t said[8];
+			int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 			if (absolute >= 0 && absolute < 256 && !(said[absolute >> 5] & (1UL << (absolute & 31))))
 			{
 				said[absolute >> 5] |= 1UL << (absolute & 31);
-				platform_log("h2 emblems: no emblems' pack: player %ld's armour %s (#%06lX)", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
+				platform_log("h2 emblems: no emblems' pack: player %d's armour %s (#%06X)", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
 					has_swatch ? "its own colour" : "the appearance's (no colour chosen)", has_swatch ? swatch : 0UL);
 			}
 		}
@@ -1134,7 +1134,7 @@ void h2_emblem_update(void)
 	if (h2_emblem_panel_row != NONE)
 	{
 		int row = h2_emblem_panel_row, index = h2_emblem_panel_index;
-		long profile = player_models_first_profile();
+		int32_t profile = player_models_first_profile();
 		struct h2_emblem emblem;
 
 		h2_emblem_panel_row = NONE;
@@ -1235,14 +1235,14 @@ int h2_emblem_local_players_ready(void)
 
 /* (h2_loading.c's reveal) the emblems asked for and not made yet, the
 frame's quota of makes spent (H2_EMBLEM_MADE_A_FRAME): a running total */
-unsigned long h2_emblem_deferred_count(void)
+uint32_t h2_emblem_deferred_count(void)
 {
 	return h2_emblem_deferred;
 }
 
 /* ---------- the settings panel */
 
-void h2_emblem_ce_model_chosen(long profile_index)
+void h2_emblem_ce_model_chosen(int32_t profile_index)
 {
 	struct h2_emblem emblem;
 
@@ -1301,7 +1301,7 @@ void h2_emblem_panel_choose(int row, int index)
 
 /* ---------- names */
 
-static char const *h2_emblem_name(long index)
+static char const *h2_emblem_name(int32_t index)
 {
 	char const *code = lang_current();
 	char const *name;
@@ -1317,17 +1317,17 @@ static char const *h2_emblem_name(long index)
 		file is made: a number, "COLOR 5", rather than a blank row. Two threads read these: the
 		menus' and the panel's - each its own rotating strings) */
 		static char numbered[2][8][H2_EMBLEM_NAME_SIZE];
-		static unsigned long next;
+		static uint32_t next;
 		char *text;
-		unsigned long slot = __atomic_fetch_add(&next, 1, __ATOMIC_RELAXED) % 16;
+		uint32_t slot = __atomic_fetch_add(&next, 1, __ATOMIC_RELAXED) % 16;
 
 		text = numbered[slot / 8][slot % 8];
 		if (index < H2_EMBLEM_FOREGROUNDS)
-			snprintf(text, H2_EMBLEM_NAME_SIZE, "%s %ld", T("ICON"), index + 1);
+			snprintf(text, H2_EMBLEM_NAME_SIZE, "%s %d", T("ICON"), index + 1);
 		else if (index < H2_EMBLEM_FOREGROUNDS + H2_EMBLEM_BACKGROUNDS)
-			snprintf(text, H2_EMBLEM_NAME_SIZE, "%s %ld", T("BACKGROUND"), index - H2_EMBLEM_FOREGROUNDS + 1);
+			snprintf(text, H2_EMBLEM_NAME_SIZE, "%s %d", T("BACKGROUND"), index - H2_EMBLEM_FOREGROUNDS + 1);
 		else
-			snprintf(text, H2_EMBLEM_NAME_SIZE, "%s %ld", T("COLOR"), index - H2_EMBLEM_FOREGROUNDS - H2_EMBLEM_BACKGROUNDS + 1);
+			snprintf(text, H2_EMBLEM_NAME_SIZE, "%s %d", T("COLOR"), index - H2_EMBLEM_FOREGROUNDS - H2_EMBLEM_BACKGROUNDS + 1);
 		return text;
 	}
 	return name;
@@ -1348,12 +1348,12 @@ char const *h2_emblem_color_name(short index)
 	return index >= 0 && index < H2_EMBLEM_COLORS ? h2_emblem_name(H2_EMBLEM_FOREGROUNDS + H2_EMBLEM_BACKGROUNDS + index) : "";
 }
 
-unsigned long h2_emblem_team_rgb(short team)
+uint32_t h2_emblem_team_rgb(short team)
 {
 	return team >= 0 && team < H2_EMBLEM_TEAMS && h2_emblem_load() ? h2_emblem.header.teams[team] : 0xFFFFFF;
 }
 
-unsigned long h2_emblem_color_rgb(short index)
+uint32_t h2_emblem_color_rgb(short index)
 {
 	return index >= 0 && index < H2_EMBLEM_COLORS && h2_emblem_load() ? h2_emblem.header.colors[index] : 0;
 }

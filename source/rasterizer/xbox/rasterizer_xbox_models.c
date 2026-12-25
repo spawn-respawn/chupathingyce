@@ -2609,10 +2609,10 @@ void rasterizer_model_h2_pass_after_part(
 	struct shader_model_definition const *shader_model,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index,
+	int32_t dynamic_vertex_buffer_index,
 	boolean alpha_blended_decal)
 {
 	struct h2_model_material_extension const *extension = h2_material_model_extension_get(shader_model);
@@ -2654,7 +2654,7 @@ void rasterizer_model_h2_pass_after_part(
 
 	rasterizer_set_texture(0, 0, 1, shader_model->model.base_map.index, shader_permutation_index);
 	rd_set_sampler_parts(0, MODELS_SAMPLER_PARTS, &models_wrap_linear);
-	rasterizer_set_texture(1, 0, 3, (long)extension->bump_map, shader_permutation_index);
+	rasterizer_set_texture(1, 0, 3, (int32_t)extension->bump_map, shader_permutation_index);
 	rd_set_sampler_parts(1, MODELS_SAMPLER_PARTS, &models_wrap_linear);
 	/* (the texture stages read: 2D maps on 0 and 1 - the program is the
 	pass's own) */

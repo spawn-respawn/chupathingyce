@@ -78,7 +78,7 @@ struct console_claim
 	int team, score, kills, deaths;
 	int duration;
 	/* when it ended (the port's milliseconds) */
-	unsigned long ended;
+	uint32_t ended;
 };
 
 struct console_claims_port
@@ -93,8 +93,8 @@ struct console_claims_port
 	/* runs function(context) on a thread of its own with a few KB of stack
 	free, which ends when it returns: 1, or 0 if it could not */
 	int (*start_thread)(void (*function)(void *context), void *context);
-	void (*sleep)(unsigned long milliseconds);
-	unsigned long (*milliseconds)(void);
+	void (*sleep)(uint32_t milliseconds);
+	uint32_t (*milliseconds)(void);
 	/* the identity file's player key: 1 and its 32 bytes (the caller wipes
 	them), or 0 for none; NULL for no identity file on this console */
 	int (*player_key)(unsigned char *key);

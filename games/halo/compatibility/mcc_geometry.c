@@ -243,16 +243,16 @@ static int mg_model_strip(unsigned short const *indices,uint32_t count,uint32_t 
     for (first=0;first<length;first++) {
         if (indices[first]<count) continue;
         if (!mg_missing_strip_vertices(indices,length,first,count)) {
-            error(_error_silent,"MCC geometry: triangle_indices[%lu]=%u exceeds vertex count %lu",
-                (unsigned long)first,indices[first],(unsigned long)count);
+            error(_error_silent,"MCC geometry: triangle_indices[%u]=%u exceeds vertex count %u",
+                (uint32_t)first,indices[first],(uint32_t)count);
             return 0;
         }
         /* Exclude both connector indices. Each strip has two more
            indices than triangles. */
         *triangles=(first-1)-2;
         omitted=length-(first+1)-2;
-        error(_error_silent,"MCC geometry: omitted %lu triangle%s at the end of a model strip (missing vertices %u..%u)",
-            (unsigned long)omitted,omitted==1 ? "" : "s",indices[first],indices[length-1]);
+        error(_error_silent,"MCC geometry: omitted %u triangle%s at the end of a model strip (missing vertices %u..%u)",
+            (uint32_t)omitted,omitted==1 ? "" : "s",indices[first],indices[length-1]);
         break;
     }
     return 1;

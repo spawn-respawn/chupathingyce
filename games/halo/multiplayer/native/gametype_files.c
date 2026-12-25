@@ -328,7 +328,7 @@ static void profiles_without_files(
 	char const names[][GAMETYPE_FOLDER_NAME_SIZE],
 	int count)
 {
-	long indices[MAXIMUM_GAMETYPES];
+	int32_t indices[MAXIMUM_GAMETYPES];
 	word profile_count = MAXIMUM_GAMETYPES;
 	word profile;
 
@@ -341,7 +341,7 @@ static void profiles_without_files(
 		char name[GAMETYPE_FOLDER_NAME_SIZE];
 		int index;
 
-		if (((unsigned long)indices[profile] & READ_ONLY_BIT) || !profile_title(indices[profile], title))
+		if (((uint32_t)indices[profile] & READ_ONLY_BIT) || !profile_title(indices[profile], title))
 			continue;
 		gametype_files_name(title, name, sizeof(name));
 		for (index = 0; index < count && strcmp(names[index], name); index++)

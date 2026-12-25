@@ -53,7 +53,7 @@ boolean rasterizer_model_cortana_hack;
 static real_rgb_color const white = { { 1.0f, 1.0f, 1.0f } };
 const union real_rgb_color *global_real_rgb_white = &white;
 int halo_perf_log_on;
-unsigned long halo_perf_counters[64];
+uint32_t halo_perf_counters[64];
 
 /* (the shaders, as rasterizer_xbox_models.c lays them out) */
 struct shader_model_properties
@@ -131,12 +131,12 @@ struct shader_environment_specular_properties
 {
 	word flags;
 	short type;
-	long unused04[4];
+	int32_t unused04[4];
 	real brightness;
-	long unused18[5];
+	int32_t unused18[5];
 	real_rgb_color view_perpendicular_color;
 	real_rgb_color view_parallel_color;
-	long unused44[4];
+	int32_t unused44[4];
 };
 
 struct shader_environment_reflection_properties
@@ -157,7 +157,7 @@ struct shader_environment_properties
 	short type;
 	real lens_flare_spacing;
 	struct tag_reference lens_flare;
-	long unused[11];
+	int32_t unused[11];
 	struct shader_environment_diffuse_properties diffuse;
 	byte reserved158[0xFC];
 	struct shader_environment_specular_properties specular;
@@ -185,7 +185,7 @@ static short dynamic_type = _rasterizer_vertex_type_model_compressed;
 void rasterizer_profile_begin(short profile) { trace("rasterizer_profile_begin %d\n", profile); }
 void rasterizer_profile_end(short profile) { trace("rasterizer_profile_end %d\n", profile); }
 
-void rasterizer_set_stencil_mode(long mode) { trace("rasterizer_set_stencil_mode %ld\n", mode); }
+void rasterizer_set_stencil_mode(int32_t mode) { trace("rasterizer_set_stencil_mode %d\n", mode); }
 
 void rasterizer_set_frustum_z(real near_z, real far_z)
 {
@@ -214,11 +214,11 @@ boolean rasterizer_environment_fog_screen_model_begin(struct rasterizer_model_be
 void rasterizer_environment_fog_screen_model_end(void) { trace("rasterizer_environment_fog_screen_model_end\n"); }
 
 void rasterizer_environment_fog_screen_model_submit(struct shader *shader, short shader_permutation_index,
-	struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index, long triangle_count,
-	struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index)
+	struct triangle_buffer const *triangle_buffer, int32_t dynamic_triangle_buffer_index, int32_t triangle_count,
+	struct vertex_buffer const *vertex_buffer, int32_t dynamic_vertex_buffer_index)
 {
 	(void)shader; (void)triangle_buffer; (void)vertex_buffer;
-	trace("rasterizer_environment_fog_screen_model_submit %d %ld %ld %ld\n", shader_permutation_index,
+	trace("rasterizer_environment_fog_screen_model_submit %d %d %d %d\n", shader_permutation_index,
 		dynamic_triangle_buffer_index, triangle_count, dynamic_vertex_buffer_index);
 }
 
@@ -228,10 +228,10 @@ struct shader *shader_get_and_verify_type(struct shader *shader, short type)
 	return shader;
 }
 
-union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, long bitmap_definition_index,
+union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, int32_t bitmap_definition_index,
 	short bitmap_sequence_index)
 {
-	trace("rasterizer_set_texture %d %d %d %ld %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
+	trace("rasterizer_set_texture %d %d %d %d %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
 		bitmap_sequence_index);
 	return NULL;
 }
@@ -241,33 +241,33 @@ void rasterizer_set_vertex_shader_permutation(short vertex_shader_index, short v
 	trace("rasterizer_set_vertex_shader_permutation %d %d %d\n", vertex_shader_index, vertex_type, permutation_index);
 }
 
-short rasterizer_dynamic_vertices_get_type(long index)
+short rasterizer_dynamic_vertices_get_type(int32_t index)
 {
-	trace("rasterizer_dynamic_vertices_get_type %ld\n", index);
+	trace("rasterizer_dynamic_vertices_get_type %d\n", index);
 	return dynamic_type;
 }
 
 /* (its words, which the file wrote into the shared definition) */
 void rasterizer_set_pixel_shader(struct pixel_shader_definition const *definition)
 {
-	unsigned long const *words = (unsigned long const *)definition;
-	unsigned long index;
+	uint32_t const *words = (uint32_t const *)definition;
+	uint32_t index;
 
 	trace("rasterizer_set_pixel_shader");
 	for (index = 0; index < sizeof(*definition) / sizeof(*words); index++)
-		trace(" %lx", words[index]);
+		trace(" %x", words[index]);
 	trace("\n");
 }
 
-void rasterizer_draw(struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index,
-	long first_triangle_index, long triangle_count, struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index)
+void rasterizer_draw(struct triangle_buffer const *triangle_buffer, int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index, int32_t triangle_count, struct vertex_buffer const *vertex_buffer,
+	int32_t dynamic_vertex_buffer_index)
 {
-	trace("rasterizer_draw %d %ld %ld %ld %d %ld\n", triangle_buffer != NULL, dynamic_triangle_buffer_index,
+	trace("rasterizer_draw %d %d %d %d %d %d\n", triangle_buffer != NULL, dynamic_triangle_buffer_index,
 		first_triangle_index, triangle_count, vertex_buffer != NULL, dynamic_vertex_buffer_index);
 }
 
-long rasterizer_frame_statistics_count_static_vertices(struct triangle_buffer const *triangle_buffer,
+int32_t rasterizer_frame_statistics_count_static_vertices(struct triangle_buffer const *triangle_buffer,
 	struct vertex_buffer const *vertex_buffer)
 {
 	(void)triangle_buffer; (void)vertex_buffer;
@@ -275,19 +275,19 @@ long rasterizer_frame_statistics_count_static_vertices(struct triangle_buffer co
 }
 
 /* (progress_bar.c's: the state written as the game's call) */
-void SetTextureStageStateSmart(unsigned long stage, D3DTEXTURESTAGESTATETYPE type, unsigned long value)
+void SetTextureStageStateSmart(uint32_t stage, D3DTEXTURESTAGESTATETYPE type, uint32_t value)
 {
-	trace("SetTextureStageStateSmart %lu %d %lu\n", stage, (int)type, value);
+	trace("SetTextureStageStateSmart %u %d %u\n", stage, (int)type, value);
 	IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, type, value);
 }
 
-void SetRenderStateSmart(D3DRENDERSTATETYPE state, unsigned long value)
+void SetRenderStateSmart(D3DRENDERSTATETYPE state, uint32_t value)
 {
-	trace("SetRenderStateSmart %d %lu\n", (int)state, value);
+	trace("SetRenderStateSmart %d %u\n", (int)state, value);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, state, value);
 }
 
-real real_seed_random(unsigned long *seed)
+real real_seed_random(uint32_t *seed)
 {
 	*seed = *seed * 1664525 + 1013904223;
 	return (real)(*seed >> 8) / 16777216.0f;
@@ -332,10 +332,10 @@ void needler_lighting_material(struct shader const *shader, real_rgb_color *colo
 	trace("needler_lighting_material\n");
 }
 
-void ammo_counter_lighting_draw_begin(struct shader const *shader, unsigned long rgb_outputs)
+void ammo_counter_lighting_draw_begin(struct shader const *shader, uint32_t rgb_outputs)
 {
 	(void)shader;
-	trace("ammo_counter_lighting_draw_begin %lx\n", rgb_outputs);
+	trace("ammo_counter_lighting_draw_begin %x\n", rgb_outputs);
 }
 
 void ammo_counter_lighting_draw_end(void) { trace("ammo_counter_lighting_draw_end\n"); }
@@ -353,12 +353,12 @@ reached) */
 boolean stubbs_mode_active(void) { return FALSE; }
 
 void rasterizer_model_transparent_geometry_submit(struct shader *shader, short shader_permutation_index,
-	struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index, long triangle_count,
-	struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index, real_point3d const *centroid,
+	struct triangle_buffer const *triangle_buffer, int32_t dynamic_triangle_buffer_index, int32_t triangle_count,
+	struct vertex_buffer const *vertex_buffer, int32_t dynamic_vertex_buffer_index, real_point3d const *centroid,
 	struct render_sort_filth *sort_filth)
 {
 	(void)shader; (void)triangle_buffer; (void)vertex_buffer; (void)centroid; (void)sort_filth;
-	trace("rasterizer_model_transparent_geometry_submit %d %ld %ld %ld\n", shader_permutation_index,
+	trace("rasterizer_model_transparent_geometry_submit %d %d %d %d\n", shader_permutation_index,
 		dynamic_triangle_buffer_index, triangle_count, dynamic_vertex_buffer_index);
 }
 
@@ -371,15 +371,15 @@ void rasterizer_active_camouflage_set_visibility(boolean visible)
 static struct bitmap_data multipurpose_copy;
 static struct bitmap_group multipurpose_group;
 
-void *tag_get(long group_tag, long tag_index)
+void *tag_get(int32_t group_tag, int32_t tag_index)
 {
-	trace("tag_get %lx %ld\n", (unsigned long)group_tag, tag_index);
+	trace("tag_get %x %d\n", (uint32_t)group_tag, tag_index);
 	return &multipurpose_group;
 }
 
-struct bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_definition_index, short bitmap_index)
+struct bitmap_data *bitmap_group_try_and_get_bitmap(int32_t bitmap_definition_index, short bitmap_index)
 {
-	trace("bitmap_group_try_and_get_bitmap %ld %d\n", bitmap_definition_index, bitmap_index);
+	trace("bitmap_group_try_and_get_bitmap %d %d\n", bitmap_definition_index, bitmap_index);
 	return &multipurpose_copy;
 }
 
@@ -406,11 +406,11 @@ static real_rgb_color colors[4];
 static real values[4];
 static struct vertex_buffer vertices;
 
-static void begin(unsigned long geometry_flags, short effect, boolean do_not_change)
+static void begin(uint32_t geometry_flags, short effect, boolean do_not_change)
 {
 	parameters.geometry_flags = geometry_flags;
 	parameters.effect.type = effect;
-	trace("== model begin %lx effect %d%s\n", geometry_flags, effect, do_not_change ? " (states kept)" : "");
+	trace("== model begin %x effect %d%s\n", geometry_flags, effect, do_not_change ? " (states kept)" : "");
 	_rasterizer_model_begin(&parameters, do_not_change);
 }
 

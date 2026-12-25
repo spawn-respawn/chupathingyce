@@ -356,7 +356,7 @@ uint32_t xbox_adpcm_encoder_finish(
 
 /* ---------- rates */
 
-static int rate_within(long input_rate, long output_rate)
+static int rate_within(int32_t input_rate, int32_t output_rate)
 {
 	return input_rate >= XBOX_ADPCM_MINIMUM_RATE && input_rate <= XBOX_ADPCM_MAXIMUM_INPUT_RATE &&
 		output_rate >= XBOX_ADPCM_MINIMUM_RATE && output_rate <= XBOX_ADPCM_MAXIMUM_OUTPUT_RATE;
@@ -365,8 +365,8 @@ static int rate_within(long input_rate, long output_rate)
 int xbox_adpcm_rate_begin(
 	struct xbox_adpcm_rate *rate,
 	struct xbox_adpcm_encoder *encoder,
-	long input_rate,
-	long output_rate)
+	int32_t input_rate,
+	int32_t output_rate)
 {
 	memset(rate, 0, sizeof(*rate));
 	rate->encoder = encoder;
@@ -553,8 +553,8 @@ uint64_t xbox_adpcm_rate_start(
 
 uint32_t xbox_adpcm_rate_frames(
 	uint64_t input_frames,
-	long input_rate,
-	long output_rate)
+	int32_t input_rate,
+	int32_t output_rate)
 {
 	uint64_t frames;
 

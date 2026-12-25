@@ -658,7 +658,7 @@ static void sound_cache_start_loading_sound(
 
 	cache_block_index = lruv_block_new(
 		xbox_sound_cache_globals.cache,
-		HALO2_ELSE(__extension__ ({ extern long h2_sound_cache_bytes(struct sound_permutation const *); h2_sound_cache_bytes(sound); }), sound->samples.size));
+		HALO2_ELSE(__extension__ ({ extern int32_t h2_sound_cache_bytes(struct sound_permutation const *); h2_sound_cache_bytes(sound); }), sound->samples.size));
 	if (cache_block_index != NONE)
 	{
 		byte *cache_address;

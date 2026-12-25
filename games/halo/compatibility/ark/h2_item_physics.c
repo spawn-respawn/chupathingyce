@@ -59,7 +59,7 @@ comparison).
 #include <string.h>
 
 /* (render_epoch.c: changes with every map and game state replaced) */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 void platform_log(char const *format, ...);
 
@@ -90,17 +90,17 @@ enum
 
 static struct
 {
-	long scenario_index;
+	int32_t scenario_index;
 	boolean level;
 } h2_item_physics;
 
 static struct
 {
 	boolean active;
-	long object_index;
-	long start_time;
-	long rest_time;
-	long last_time;
+	int32_t object_index;
+	int32_t start_time;
+	int32_t rest_time;
+	int32_t last_time;
 	real_point3d start;
 	real_point3d last;
 	real distance;
@@ -117,7 +117,7 @@ boolean h2_item_traces_ever; /* (perf/ce-floor-3: read inline by h2_item_physics
 boolean h2_item_physics_level(
 	void)
 {
-	static unsigned long generation;
+	static uint32_t generation;
 
 	/* (the map's generation too: consecutive maps' scenarios can have the same tag index) */
 	if (h2_item_physics.scenario_index != global_scenario_index || generation != halo_map_generation)
@@ -186,7 +186,7 @@ static struct player_datum *h2_item_test_player(
 }
 
 /* (the same player's index, NONE none) */
-static long h2_item_test_player_index(
+static int32_t h2_item_test_player_index(
 	void)
 {
 	struct data_iterator iterator;
@@ -202,7 +202,7 @@ static long h2_item_test_player_index(
 }
 
 static void h2_item_trace_start(
-	long object_index)
+	int32_t object_index)
 {
 	short k, slot = 0;
 
@@ -233,8 +233,8 @@ void h2_item_physics_test_command(
 {
 	char name[64];
 	real v[3] = { 0.f, 0.f, 0.f }, d[3] = { 1.f, 0.f, 0.5f };
-	long definition_index = NONE, tag_index;
-	unsigned long groups[3] = { 'weap', 'eqip', 'proj' };
+	int32_t definition_index = NONE, tag_index;
+	uint32_t groups[3] = { 'weap', 'eqip', 'proj' };
 	short group;
 	struct player_datum *player = h2_item_test_player();
 	int count;
@@ -250,7 +250,7 @@ void h2_item_physics_test_command(
 		if (sscanf(arguments + 5, "%f %f %f %f %f %f", &r[0], &r[1], &r[2], &r[3], &r[4], &r[5]) == 6 && r[4] > 0.05f)
 		{
 			real x, y;
-			long found = 0;
+			int32_t found = 0;
 
 			for (x = r[0]; x <= r[2] && found < 64; x += r[4])
 			{
@@ -301,7 +301,7 @@ void h2_item_physics_test_command(
 	/* ("proj:NAME", "eqip:NAME", "weap:NAME": that group's only) */
 	if (strlen(name) > 5 && name[4] == ':')
 	{
-		unsigned long only = ((unsigned long)name[0] << 24) | ((unsigned long)name[1] << 16) | ((unsigned long)name[2] << 8) | (unsigned long)name[3];
+		uint32_t only = ((uint32_t)name[0] << 24) | ((uint32_t)name[1] << 16) | ((uint32_t)name[2] << 8) | (uint32_t)name[3];
 
 		groups[0] = groups[1] = groups[2] = only;
 		memmove(name, name + 5, strlen(name + 5) + 1);
@@ -327,7 +327,7 @@ void h2_item_physics_test_command(
 		real_vector3d forward = unit->object.forward, left, up = { 0.f, 0.f, 1.f };
 		real_vector3d velocity;
 		struct object_placement_data placement;
-		long object_index;
+		int32_t object_index;
 
 		forward.k = 0.f;
 		if (absolute || normalize3d(&forward) == 0.f)
@@ -375,8 +375,8 @@ void h2_item_physics_test_command(
 			item_get(object_index)->item.ignore_object_index = player->unit_index;
 			item_accelerate(object_index, &velocity, FALSE);
 		}
-		platform_log("h2 items: toss %s %08lx at %.2f %.2f %.2f velocity %.2f %.2f %.2f wu/s (%s rules)", tag_get_name(definition_index),
-			(unsigned long)object_index, (double)placement.position.x, (double)placement.position.y, (double)placement.position.z,
+		platform_log("h2 items: toss %s %08x at %.2f %.2f %.2f velocity %.2f %.2f %.2f wu/s (%s rules)", tag_get_name(definition_index),
+			(uint32_t)object_index, (double)placement.position.x, (double)placement.position.y, (double)placement.position.z,
 			(double)(velocity.i * TICKS_PER_SECOND), (double)(velocity.j * TICKS_PER_SECOND), (double)(velocity.k * TICKS_PER_SECOND),
 			h2_item_physics_level() ? "Halo 2" : "Halo CE");
 		h2_item_trace_start(object_index);
@@ -384,10 +384,10 @@ void h2_item_physics_test_command(
 }
 
 void h2_item_physics_trace(
-	long object_index)
+	int32_t object_index)
 {
 	short k;
-	long now;
+	int32_t now;
 
 	if (!h2_item_traces_ever)
 		return;
@@ -416,8 +416,8 @@ void h2_item_physics_trace(
 		h2_item_traces[k].last = object->object.position;
 		h2_item_traces[k].most_height = MAX(h2_item_traces[k].most_height, object->object.position.z);
 		h2_item_traces[k].was_moving = object->object.translational_velocity.k <= 0.f;
-		platform_log("h2 items: trace %08lx t%ld at %.3f %.3f %.3f speed %.2f up %.2f %.2f %.2f spin %.2f%s",
-			(unsigned long)object_index, now - h2_item_traces[k].start_time, (double)object->object.position.x,
+		platform_log("h2 items: trace %08x t%d at %.3f %.3f %.3f speed %.2f up %.2f %.2f %.2f spin %.2f%s",
+			(uint32_t)object_index, now - h2_item_traces[k].start_time, (double)object->object.position.x,
 			(double)object->object.position.y, (double)object->object.position.z, (double)speed, (double)object->object.up.i,
 			(double)object->object.up.j, (double)object->object.up.k,
 			(double)(magnitude3d(&object->object.angular_velocity) * TICKS_PER_SECOND),
@@ -425,8 +425,8 @@ void h2_item_physics_trace(
 		if (resting && h2_item_traces[k].rest_time == NONE)
 		{
 			h2_item_traces[k].rest_time = now;
-			platform_log("h2 items: rest %08lx after %.2f s, %.2f wu from its start (%.2f wu along the ground), %.2f wu travelled, %d bounces, up %.2f %.2f %.2f",
-				(unsigned long)object_index, (double)(now - h2_item_traces[k].start_time) / TICKS_PER_SECOND,
+			platform_log("h2 items: rest %08x after %.2f s, %.2f wu from its start (%.2f wu along the ground), %.2f wu travelled, %d bounces, up %.2f %.2f %.2f",
+				(uint32_t)object_index, (double)(now - h2_item_traces[k].start_time) / TICKS_PER_SECOND,
 				(double)distance3d(&object->object.position, &h2_item_traces[k].start),
 				(double)sqrtf((object->object.position.x - h2_item_traces[k].start.x) * (object->object.position.x - h2_item_traces[k].start.x) +
 					(object->object.position.y - h2_item_traces[k].start.y) * (object->object.position.y - h2_item_traces[k].start.y)),
@@ -439,7 +439,7 @@ void h2_item_physics_trace(
 			now - h2_item_traces[k].start_time > H2_ITEM_TRACE_MOST_TICKS)
 		{
 			if (h2_item_traces[k].rest_time == NONE)
-				platform_log("h2 items: never rested %08lx in %.0f s: %.2f wu travelled, %d bounces", (unsigned long)object_index,
+				platform_log("h2 items: never rested %08x in %.0f s: %.2f wu travelled, %d bounces", (uint32_t)object_index,
 					(double)H2_ITEM_TRACE_MOST_TICKS / TICKS_PER_SECOND, (double)h2_item_traces[k].distance, (int)h2_item_traces[k].bounces);
 			h2_item_traces[k].active = FALSE;
 		}
@@ -447,7 +447,7 @@ void h2_item_physics_trace(
 }
 
 void h2_item_physics_note_bounce(
-	long object_index)
+	int32_t object_index)
 {
 	short k;
 

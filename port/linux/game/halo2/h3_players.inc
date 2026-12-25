@@ -53,7 +53,7 @@ enum
 
 static struct
 {
-	long kit_biped, kit_collision;
+	int32_t kit_biped, kit_collision;
 	struct h3_cache *cache;
 	boolean made[H3P_MODELS];
 	struct h2w_model models[H3P_MODELS];
@@ -74,12 +74,12 @@ H2_ALIGN static boolean h3p_on(void)
 }
 
 /* the tags made beside the kit's (the Elite's biped, collision model and graph) */
-H2_ALIGN static long h3p_tag_count(void)
+H2_ALIGN static int32_t h3p_tag_count(void)
 {
 	return !h3p.made[H3_MODEL_ELITE] ? 0 : h3p.elite.graph ? H3P_TAGS : 1;
 }
 
-H2_ALIGN static void h3p_tag_name(long index, unsigned long *group, char *text, long size)
+H2_ALIGN static void h3p_tag_name(int32_t index, uint32_t *group, char *text, int32_t size)
 {
 	*group = index == H3P_TAG_COLLISION ? 'coll' : index == H3P_TAG_GRAPH ? 'antr' : 'bipd';
 	snprintf(text, (size_t)size, "%s", H3P_ELITE_BIPED);
@@ -102,8 +102,8 @@ H2_ALIGN static boolean h3p_elite_skeleton(struct h3_cache *cache, struct h3_spa
 	char const *setting = getenv("HALO_H3_ELITE_OWN_GRAPH");
 	struct h3c_species *elite = &h3p.elite;
 	struct h3_cache_tag hlmt, mode;
-	unsigned long nodes = 0;
-	long node_count = 0, n, k;
+	uint32_t nodes = 0;
+	int32_t node_count = 0, n, k;
 	short node_map[H3_SPARTAN_MAXIMUM_NODES];
 
 	if (setting && !atoi(setting))
@@ -126,9 +126,9 @@ H2_ALIGN static boolean h3p_elite_skeleton(struct h3_cache *cache, struct h3_spa
 	}
 	h3w_model_nodes_add(m, cache, elite->mode, mode.address, nodes, node_count, NULL, H2W_MAXIMUM_NODES, node_map);
 	/* (this engine's names for the hands, where the model has none so named) */
-	for (k = 0; k < (long)(sizeof(hands) / sizeof(hands[0])); k++)
+	for (k = 0; k < (int32_t)(sizeof(hands) / sizeof(hands[0])); k++)
 	{
-		long found = NONE;
+		int32_t found = NONE;
 
 		for (n = 0; n < m->marker_count; n++)
 		{
@@ -162,9 +162,9 @@ H2_ALIGN static boolean h3p_elite_skeleton(struct h3_cache *cache, struct h3_spa
 rebound to, and the made model's own */
 H2_ALIGN static boolean h3p_kit_skeleton(unsigned char *kit, struct h3_spartan_skeleton *skeleton, struct h2w_model *m)
 {
-	long count = 0, model, node_count, marker_count, n, k;
+	int32_t count = 0, model, node_count, marker_count, n, k;
 	unsigned char *kit_instances = scene_pack_instances(kit, &count);
-	unsigned long pack_link, nodes, markers;
+	uint32_t pack_link, nodes, markers;
 	unsigned char const *root;
 
 	if (!kit_instances)
@@ -172,11 +172,11 @@ H2_ALIGN static boolean h3p_kit_skeleton(unsigned char *kit, struct h3_spartan_s
 	model = scene_pack_find(kit, 'mode', "characters\\cyborg\\cyborg");
 	if (model == NONE)
 		return FALSE;
-	pack_link = read32(kit) - (unsigned long)(kit_instances - kit);
+	pack_link = read32(kit) - (uint32_t)(kit_instances - kit);
 	root = kit + (read32(kit_instances + XBOX_TAG_INSTANCE_SIZE * model + 20) - pack_link);
-	node_count = (long)read32(root + offsetof(struct model, nodes));
+	node_count = (int32_t)read32(root + offsetof(struct model, nodes));
 	nodes = read32(root + offsetof(struct model, nodes) + 4) - pack_link;
-	marker_count = (long)read32(root + offsetof(struct model, markers));
+	marker_count = (int32_t)read32(root + offsetof(struct model, markers));
 	markers = read32(root + offsetof(struct model, markers) + 4) - pack_link;
 	if (node_count < 1 || node_count > H3_SPARTAN_MAXIMUM_NODES || node_count > H2W_MAXIMUM_NODES)
 		return FALSE;
@@ -184,7 +184,7 @@ H2_ALIGN static boolean h3p_kit_skeleton(unsigned char *kit, struct h3_spartan_s
 	skeleton->node_count = (short)node_count;
 	for (n = 0; n < node_count; n++)
 	{
-		unsigned char const *node = kit + nodes + sizeof(struct model_node) * (unsigned long)n;
+		unsigned char const *node = kit + nodes + sizeof(struct model_node) * (uint32_t)n;
 		struct h2w_node *o = &m->nodes[n];
 
 		memcpy(skeleton->names[n], node, 31);
@@ -205,13 +205,13 @@ H2_ALIGN static boolean h3p_kit_skeleton(unsigned char *kit, struct h3_spartan_s
 	m->node_count = node_count;
 	for (n = 0; n < marker_count; n++)
 	{
-		unsigned char const *marker = kit + markers + sizeof(struct model_marker) * (unsigned long)n;
-		long instance_count = (long)read32(marker + offsetof(struct model_marker, instances));
-		unsigned long instances = read32(marker + offsetof(struct model_marker, instances) + 4) - pack_link;
+		unsigned char const *marker = kit + markers + sizeof(struct model_marker) * (uint32_t)n;
+		int32_t instance_count = (int32_t)read32(marker + offsetof(struct model_marker, instances));
+		uint32_t instances = read32(marker + offsetof(struct model_marker, instances) + 4) - pack_link;
 
 		for (k = 0; k < instance_count && m->marker_count < H2W_MAXIMUM_MARKERS; k++)
 		{
-			unsigned char const *in = kit + instances + sizeof(struct model_marker_instance) * (unsigned long)k;
+			unsigned char const *in = kit + instances + sizeof(struct model_marker_instance) * (uint32_t)k;
 			struct h2w_marker *o = &m->markers[m->marker_count];
 			int c;
 
@@ -235,11 +235,11 @@ H2_ALIGN static boolean h3p_kit_skeleton(unsigned char *kit, struct h3_spartan_s
 
 /* the parts of sp of one slot and choice added to m as region and permutation; FALSE: none, or it could not be */
 H2_ALIGN static boolean h3p_add(struct h2w_model *m, struct h3_spartan const *sp, short const *shaders, short slot, short choice,
-	long region, long permutation)
+	int32_t region, int32_t permutation)
 {
 	struct h2w_section s;
 	short node_map[H3_SPARTAN_MAXIMUM_NODES];
-	long vertices = 0, indices = 0, parts = 0, p, k, before = m->made.part_count;
+	int32_t vertices = 0, indices = 0, parts = 0, p, k, before = m->made.part_count;
 
 	for (p = 0; p < sp->part_count; p++)
 	{
@@ -254,13 +254,13 @@ H2_ALIGN static boolean h3p_add(struct h2w_model *m, struct h3_spartan const *sp
 	for (k = 0; k < H3_SPARTAN_MAXIMUM_NODES; k++)
 		node_map[k] = (short)(k < m->node_count ? k : 0);
 	memset(&s, 0, sizeof(s));
-	s.positions = malloc(((unsigned long)vertices + 1) * 3 * sizeof(float));
-	s.coordinates = malloc(((unsigned long)vertices + 1) * 2 * sizeof(float));
-	s.packed = malloc(((unsigned long)vertices + 1) * 3 * sizeof(unsigned long));
-	s.nodes = malloc(((unsigned long)vertices + 1) * 4);
-	s.weights = malloc(((unsigned long)vertices + 1) * 4);
-	s.indices = malloc(((unsigned long)indices + 1) * sizeof(unsigned short));
-	s.parts = calloc((unsigned long)parts + 1, sizeof(*s.parts));
+	s.positions = malloc(((uint32_t)vertices + 1) * 3 * sizeof(float));
+	s.coordinates = malloc(((uint32_t)vertices + 1) * 2 * sizeof(float));
+	s.packed = malloc(((uint32_t)vertices + 1) * 3 * sizeof(uint32_t));
+	s.nodes = malloc(((uint32_t)vertices + 1) * 4);
+	s.weights = malloc(((uint32_t)vertices + 1) * 4);
+	s.indices = malloc(((uint32_t)indices + 1) * sizeof(unsigned short));
+	s.parts = calloc((uint32_t)parts + 1, sizeof(*s.parts));
 	if (!s.positions || !s.coordinates || !s.packed || !s.nodes || !s.weights || !s.indices || !s.parts)
 	{
 		h2w_section_free(&s);
@@ -269,7 +269,7 @@ H2_ALIGN static boolean h3p_add(struct h2w_model *m, struct h3_spartan const *sp
 	for (p = 0; p < sp->part_count; p++)
 	{
 		struct h3_spartan_part const *part = &sp->parts[p];
-		long v;
+		int32_t v;
 
 		if (part->slot != slot || part->choice != choice)
 			continue;
@@ -280,7 +280,7 @@ H2_ALIGN static boolean h3p_add(struct h2w_model *m, struct h3_spartan const *sp
 		for (v = 0; v < part->vertex_count; v++)
 		{
 			struct h3_spartan_vertex const *in = &part->vertices[v];
-			long o = s.vertex_count + v;
+			int32_t o = s.vertex_count + v;
 			int w0 = (int)(in->weight * 255.0f + 0.5f);
 
 			w0 = w0 < 0 ? 0 : w0 > 255 ? 255 : w0;
@@ -340,7 +340,7 @@ H2_ALIGN static void h3p_gather(struct build *build, struct h3_cache *cache, uns
 		short *shaders = NULL;
 		char why[H3_SPARTAN_WHY_SIZE];
 		short slot, choice, region_of_slot = 0;
-		long i, added = 0;
+		int32_t i, added = 0;
 		boolean ok = FALSE, own = FALSE;
 
 		why[0] = 0;
@@ -361,7 +361,7 @@ H2_ALIGN static void h3p_gather(struct build *build, struct h3_cache *cache, uns
 		if (!h3_model_catalog_read_from(cache, model, catalog))
 		{
 			if (getenv("HALO_ODST_PLAYER_LOG"))
-				platform_log("h3 players: the %s: no catalog (mode %ld)", names[model], h3_cache_find_tag(cache, 'mode', "objects\\characters\\odst\\odst"));
+				platform_log("h3 players: the %s: no catalog (mode %d)", names[model], h3_cache_find_tag(cache, 'mode', "objects\\characters\\odst\\odst"));
 			goto next;
 		}
 		/* (Halo 3: ODST's files: the Rookie - odst_recon's model's first variant - from the squad's shared model,
@@ -369,9 +369,9 @@ H2_ALIGN static void h3p_gather(struct build *build, struct h3_cache *cache, uns
 		if (model == H3_MODEL_SPARTAN && h3c_odst() && !(getenv("HALO_ODST_PLAYER_MODEL") && !atoi(getenv("HALO_ODST_PLAYER_MODEL"))))
 		{
 			struct h3_cache_tag ht;
-			long hlmt = h3_cache_find_tag(cache, 0x686C6D74UL, "objects\\characters\\odst_recon\\odst_recon");
-			long variant_count = 0;
-			unsigned long variants = 0;
+			int32_t hlmt = h3_cache_find_tag(cache, 0x686C6D74UL, "objects\\characters\\odst_recon\\odst_recon");
+			int32_t variant_count = 0;
+			uint32_t variants = 0;
 			static char odst_look[600];
 
 			if (hlmt != NONE && h3_cache_tag_get(cache, hlmt, &ht) &&
@@ -393,14 +393,14 @@ H2_ALIGN static void h3p_gather(struct build *build, struct h3_cache *cache, uns
 			platform_log("h3 players: the %s not read (%s)", names[model], why[0] ? why : "?");
 			goto next;
 		}
-		shaders = malloc(((unsigned long)sp->material_count + 1) * sizeof(short));
+		shaders = malloc(((uint32_t)sp->material_count + 1) * sizeof(short));
 		if (!shaders || h2w_model_region(m, "body") == NONE)
 			goto next;
 		for (i = 0; i < sp->material_count; i++)
 			shaders[i] = h3w_shader(build, sp, (short)i);
 		for (slot = 0; slot < sp->slot_count; slot++)
 		{
-			long region = 0;
+			int32_t region = 0;
 
 			if (slot > 0)
 			{
@@ -415,7 +415,7 @@ H2_ALIGN static void h3p_gather(struct build *build, struct h3_cache *cache, uns
 			}
 			for (choice = 0; choice < sp->slot_choices[slot]; choice++)
 			{
-				long permutation = 0;
+				int32_t permutation = 0;
 
 				if (slot > 0 && choice > 0)
 				{
@@ -435,10 +435,10 @@ H2_ALIGN static void h3p_gather(struct build *build, struct h3_cache *cache, uns
 			if (slot > 0)
 			{
 				char list[512];
-				long length = 0, p;
+				int32_t length = 0, p;
 
 				list[0] = 0;
-				for (p = 0; p < m->made.regions->permutation_count[region] && length < (long)sizeof(list) - 40; p++)
+				for (p = 0; p < m->made.regions->permutation_count[region] && length < (int32_t)sizeof(list) - 40; p++)
 					length += snprintf(list + length, sizeof(list) - (size_t)length, " %s", m->made.regions->permutation_names[region][p]);
 				platform_log("h3 players: the %s's %s:%s", names[model], catalog->regions[region_of_slot].name, list);
 				region_of_slot++;
@@ -450,8 +450,8 @@ H2_ALIGN static void h3p_gather(struct build *build, struct h3_cache *cache, uns
 			goto next;
 		}
 		ok = TRUE;
-		platform_log("h3 players: the %s: %ld triangles, %d materials, %ld regions, on %s %ld nodes and %ld markers "
-			"(model %ld)", names[model], sp->triangles, (int)sp->material_count, build->models[m->model].regions ?
+		platform_log("h3 players: the %s: %d triangles, %d materials, %d regions, on %s %d nodes and %d markers "
+			"(model %d)", names[model], sp->triangles, (int)sp->material_count, build->models[m->model].regions ?
 			build->models[m->model].regions->count : 1, own ? "its own" : "the kit cyborg's", m->node_count, m->marker_count, m->model);
 
 next:
@@ -466,19 +466,19 @@ next:
 
 /* the Elite's own collision model and graph written, his biped (at root)
 given them and the nodes the engine keeps by index */
-H2_ALIGN static void h3p_elite_write(struct region *r, unsigned long instances, long tag, unsigned long root)
+H2_ALIGN static void h3p_elite_write(struct region *r, uint32_t instances, int32_t tag, uint32_t root)
 {
 	struct h2w_model const *m = &h3p.models[H3_MODEL_ELITE];
 	struct h2_biped_host host;
 	struct biped_definition *d;
-	unsigned long made;
+	uint32_t made;
 	short n;
 
 	if (h3p.kit_collision == NONE)
 	{
-		unsigned long id = read32(region_at(r, root + offsetof(struct biped_definition, object.collision_model) + 12));
+		uint32_t id = read32(region_at(r, root + offsetof(struct biped_definition, object.collision_model) + 12));
 
-		h3p.kit_collision = id != 0xFFFFFFFFUL ? (long)(id & 0xFFFF) : NONE;
+		h3p.kit_collision = id != 0xFFFFFFFFUL ? (int32_t)(id & 0xFFFF) : NONE;
 	}
 	if (h3c_collision_write(r, instances, tag + H3P_TAG_COLLISION, h3p.cache, &h3p.elite, m, h3p.kit_collision))
 		region_reference(r, root + offsetof(struct biped_definition, object.collision_model), 'coll', tag_id(tag + H3P_TAG_COLLISION));
@@ -513,7 +513,7 @@ H2_ALIGN static void h3p_elite_write(struct region *r, unsigned long instances, 
 /* (h3_characters.c's write) the models' nodes and markers, the Elite's biped,
 collision model and graph (tag: the level's index of the first); the
 Spartan's model the kit biped's */
-H2_ALIGN static void h3p_write(struct region *r, unsigned long instances, long tag, long model_first)
+H2_ALIGN static void h3p_write(struct region *r, uint32_t instances, int32_t tag, int32_t model_first)
 {
 	short model;
 
@@ -522,7 +522,7 @@ H2_ALIGN static void h3p_write(struct region *r, unsigned long instances, long t
 	for (model = 0; model < H3P_MODELS && !r->b.failed; model++)
 	{
 		struct h2w_model const *m = &h3p.models[model];
-		unsigned long root;
+		uint32_t root;
 
 		if (!h3p.made[model])
 			continue;
@@ -546,10 +546,10 @@ H2_ALIGN static void h3p_write(struct region *r, unsigned long instances, long t
 
 /* (h3_level.c, after the kit biped is given Halo 3's graph and rules) the
 Elite's biped given the same graph, where he has none of his own */
-H2_ALIGN static void h3p_graph(struct region *r, unsigned long instances, long tag)
+H2_ALIGN static void h3p_graph(struct region *r, uint32_t instances, int32_t tag)
 {
-	unsigned long kit_root, root;
-	unsigned long id;
+	uint32_t kit_root, root;
+	uint32_t id;
 
 	if (!h3p.made[H3_MODEL_ELITE] || h3p.elite.graph || h3p.kit_biped == NONE || !(kit_root = h2w_root(r, instances, h3p.kit_biped)) ||
 		!(root = h2w_root(r, instances, tag)))

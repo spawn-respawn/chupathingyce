@@ -41,10 +41,10 @@ boolean scene_pack_ce_source_check(
 	struct scene_pack_recipe const *recipe,
 	char const *maps_directory,
 	char *map_name,
-	long map_name_size,
+	int32_t map_name_size,
 	unsigned long long *source_hash,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the map named map_name of maps_directory (scene_pack_ce_source_check's)
 opened, its tags loaded into scratch (scratch_size bytes) when they fit
@@ -56,11 +56,11 @@ struct scene_pack_ce *scene_pack_ce_open(
 	char const *maps_directory,
 	char const *map_name,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
-	long volatile *progress,
+	int32_t volatile *progress,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 void scene_pack_ce_close(
 	struct scene_pack_ce *ce);
@@ -68,13 +68,13 @@ void scene_pack_ce_close(
 /* its tags (where they are: their pointers point there) and their size */
 unsigned char *scene_pack_ce_tags(
 	struct scene_pack_ce *ce,
-	unsigned long *size);
+	uint32_t *size);
 
 /* the name a tag of it goes by in a pack: its own, or one made for it when
 it has none (a protected map's are "<protected>") */
 char const *scene_pack_ce_tag_name(
 	struct scene_pack_ce *ce,
-	long source_index,
+	int32_t source_index,
 	char const *name);
 
 /* (the closure) the gbxmodel at model_address (the tag source_index) made
@@ -83,10 +83,10 @@ parts name what it has not, or it has more nodes than this build skins at
 once */
 boolean scene_pack_ce_model_convert(
 	struct scene_pack_ce *ce,
-	unsigned long model_address,
-	long source_index,
+	uint32_t model_address,
+	int32_t source_index,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a part of a model scene_pack_ce_model_convert made (at part_address): its
 compressed vertices and its strip's indices, read from the map's model data
@@ -100,31 +100,31 @@ uncompressed ones in the map's file, in blocks of the C heap the caller
 frees (none of a kind it has none of) */
 boolean scene_pack_ce_structure_bsp(
 	struct scene_pack_ce *ce,
-	unsigned long file_offset,
-	unsigned long size,
-	unsigned long address,
+	uint32_t file_offset,
+	uint32_t size,
+	uint32_t address,
 	unsigned char *bytes,
 	char *why,
-	long why_size);
+	int32_t why_size);
 boolean scene_pack_ce_bsp_material_vertices(
 	struct scene_pack_ce *ce,
 	unsigned char const *material,
 	unsigned char **vertices,
-	unsigned long *vertex_bytes,
+	uint32_t *vertex_bytes,
 	unsigned char **lightmap_vertices,
-	unsigned long *lightmap_vertex_bytes,
+	uint32_t *lightmap_vertex_bytes,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 boolean scene_pack_ce_part_buffers(
 	struct scene_pack_ce *ce,
-	unsigned long part_address,
+	uint32_t part_address,
 	unsigned char **vertices,
-	unsigned long *vertex_bytes,
+	uint32_t *vertex_bytes,
 	unsigned char **indices,
-	unsigned long *index_bytes,
+	uint32_t *index_bytes,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the pack's tags of the groups that say which bitmaps Halo PC keeps in
 other channels (model shaders, unit and weapon HUD interfaces): group and
@@ -132,9 +132,9 @@ root, count of them; a bitmap is then written in this build's channels
 (scene_pack_ce_bitmap_write) */
 void scene_pack_ce_channels(
 	struct scene_pack_ce *ce,
-	unsigned long const *groups,
-	unsigned long const *roots,
-	long count);
+	uint32_t const *groups,
+	uint32_t const *roots,
+	int32_t count);
 
 /* a bitmap of the pack (bitmap: its bitmap_data, as copied into the pack,
 of the bitmap group source_index, whose root is group_root) written to data
@@ -144,13 +144,13 @@ data's start, size, format, flags, levels). FALSE, and why, if it cannot be */
 boolean scene_pack_ce_bitmap_write(
 	struct scene_pack_ce *ce,
 	void *bitmap,
-	long source_index,
+	int32_t source_index,
 	void const *group_root,
 	FILE *data,
-	unsigned long *data_size,
-	unsigned long *data_crc,
+	uint32_t *data_size,
+	uint32_t *data_crc,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a sound permutation of the pack (permutation: its sound_permutation, as
 copied into the pack; sound: its sound_definition's) written to data as Xbox
@@ -161,26 +161,26 @@ boolean scene_pack_ce_permutation_write(
 	void *permutation,
 	void const *sound,
 	FILE *data,
-	unsigned long *data_size,
-	unsigned long *data_crc,
+	uint32_t *data_size,
+	uint32_t *data_crc,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a Custom Edition map's multiplayer unit, as its tag index says it, read
 from its file without loading the map (a few reads, each within its tag
 data: the player models' scan, player_models.c) */
 struct scene_pack_ce_unit
 {
-	unsigned long file_size;
-	unsigned long checksum;
+	uint32_t file_size;
+	uint32_t checksum;
 	short scenario_type;
-	unsigned long group_tag;
-	long tag_index;
+	uint32_t group_tag;
+	int32_t tag_index;
 	/* its tag's name ("<protected>" for a protected map's), its model's,
 	and the model's nodes */
 	char name[SCENE_PACK_TAG_PATH_SIZE];
 	char model_name[SCENE_PACK_TAG_PATH_SIZE];
-	long model_nodes;
+	int32_t model_nodes;
 };
 
 /* the map named map_name of maps_directory: its multiplayer unit (TRUE),
@@ -190,20 +190,20 @@ boolean scene_pack_ce_multiplayer_unit(
 	char const *map_name,
 	struct scene_pack_ce_unit *unit,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* (tools/scene_pack_test.c's fuzzing of damaged sources) called with every
 read of the source map, its offset and bytes, which it may change; NULL
 (the game): none */
-extern void (*scene_pack_ce_read_hook)(unsigned long offset, void *buffer, unsigned long size);
+extern void (*scene_pack_ce_read_hook)(uint32_t offset, void *buffer, uint32_t size);
 
 /* (port) the sound effects' bank of MCC's own maps (mcc_sound.h), which the
 game gives (scene_packs.c, h2_level.c) and tools/scene_pack_test.c has not:
 opened before such a map's tags are converted, with the combined offset the
 bank starts at and its bytes; closed after. NULL: the map's sounds are
 silent */
-extern boolean (*scene_pack_ce_mcc_sound_open)(unsigned long combined_offset, unsigned long bank_bytes, char *reason,
-	long reason_size);
+extern boolean (*scene_pack_ce_mcc_sound_open)(uint32_t combined_offset, uint32_t bank_bytes, char *reason,
+	int32_t reason_size);
 extern void (*scene_pack_ce_mcc_sound_close)(void);
 
 #endif

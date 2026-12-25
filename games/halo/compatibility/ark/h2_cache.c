@@ -94,39 +94,39 @@ struct h2_cache
 	char name[32];
 	char scenario[H2_CACHE_NAME_SIZE];
 	FILE *files[H2_RESOURCE_FILES];
-	unsigned long file_sizes[H2_RESOURCE_FILES];
+	uint32_t file_sizes[H2_RESOURCE_FILES];
 	boolean file_tried[H2_RESOURCE_FILES];
 
 	unsigned char *index;
-	unsigned long index_size;
+	uint32_t index_size;
 	unsigned char *tag_data;
-	unsigned long tag_data_size;
-	unsigned long tag_data_address;
+	uint32_t tag_data_size;
+	uint32_t tag_data_address;
 
 	unsigned char *names;
-	unsigned long names_size;
-	unsigned long *name_offsets;
+	uint32_t names_size;
+	uint32_t *name_offsets;
 	/* (h2_cache_tag_find) the tags by name: a hash of each name, its
 	chain's first tag (the lowest index) and each tag's next of the same
 	hash - made at the first find; NULL none yet */
-	long *name_heads, *name_next;
-	unsigned long name_hash_mask;
+	int32_t *name_heads, *name_next;
+	uint32_t name_hash_mask;
 	boolean name_index_tried;
 
-	long tag_count;
-	unsigned long tags_address;
-	unsigned long scenario_handle;
+	int32_t tag_count;
+	uint32_t tags_address;
+	uint32_t scenario_handle;
 
 	unsigned char *bsp;
-	unsigned long bsp_size;
-	unsigned long bsp_address;
+	uint32_t bsp_size;
+	uint32_t bsp_address;
 
 	/* (MCC's Halo 2: the map decompressed whole, its index and tags in it;
 	the shared maps' tags, which this map's table lists without data;
 	textures.dat, where the bitmaps' pixels are) */
 	boolean mcc;
 	unsigned char *whole;
-	unsigned long whole_size;
+	uint32_t whole_size;
 	struct h2_cache *shared[H2_RESOURCE_FILES];
 	boolean shared_tried[H2_RESOURCE_FILES];
 	FILE *textures;
@@ -135,12 +135,12 @@ struct h2_cache
 	table; segments of whole chunks inflated when first touched, kept for
 	the cache's life so what h2_cache_at gave stays) */
 	unsigned char header_bytes[H2_MCC_HEADER_SIZE];
-	unsigned long chunk_count;
-	unsigned long *chunk_sizes, *chunk_offsets;
-	struct mcc_segment { unsigned long start, size; unsigned char *data; boolean stress; } *segments;
-	unsigned long index_offset;
-	long segment_count, segment_capacity, segment_last;
-	long globals_index;
+	uint32_t chunk_count;
+	uint32_t *chunk_sizes, *chunk_offsets;
+	struct mcc_segment { uint32_t start, size; unsigned char *data; boolean stress; } *segments;
+	uint32_t index_offset;
+	int32_t segment_count, segment_capacity, segment_last;
+	int32_t globals_index;
 	boolean globals_found;
 	unsigned char *compressed;  /* a chunk's compressed bytes, read */
 	/* (h2_cache_resource_read) the last chunks inflated for raw resources
@@ -154,16 +154,16 @@ struct h2_cache
 	struct
 	{
 		unsigned char *data;
-		unsigned long index, got, used;
+		uint32_t index, got, used;
 	} chunks_kept[H2_CACHE_CHUNKS_KEPT];
-	unsigned long chunk_use_stamp;
+	uint32_t chunk_use_stamp;
 	/* (h2_cache_segment_memory) where the segments come from: NULL the C heap */
-	void *(*segment_alloc)(unsigned long size);
-	void (*segment_free)(void *data, unsigned long size);
+	void *(*segment_alloc)(uint32_t size);
+	void (*segment_free)(void *data, uint32_t size);
 	/* (h2_cache_segment_budget) the segments' bytes past which the oldest
 	are let go (0: kept for the cache's life), what they hold now, and how
 	many chunks were inflated (again) */
-	unsigned long segment_budget, segment_bytes, inflated, evicted;
+	uint32_t segment_budget, segment_bytes, inflated, evicted;
 	/* (h2_cache_memory_failed) a segment or its table not made for want of
 	memory: a read of the tags silently gave nothing */
 	boolean memory_failed;
@@ -181,10 +181,10 @@ H2_ALIGN static void segments_release_all(struct h2_cache *cache);
 /* (texture_read) textures.dat's reads, one thread at a time */
 static pthread_mutex_t textures_lock = PTHREAD_MUTEX_INITIALIZER;
 
-H2_ALIGN static unsigned long read_le32(
+H2_ALIGN static uint32_t read_le32(
 	unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 /* (piece H) the maps' and textures.dat's reads and inflates, every thread's
@@ -193,22 +193,22 @@ the load's steps and the make's profile */
 unsigned long long vita_host_time_us(void);
 static struct
 {
-	unsigned long reads, read_bytes, read_us;
-	unsigned long inflates, inflate_us;
+	uint32_t reads, read_bytes, read_us;
+	uint32_t inflates, inflate_us;
 } io;
 
 H2_ALIGN static void io_inflated(unsigned long long since)
 {
 	__atomic_add_fetch(&io.inflates, 1UL, __ATOMIC_RELAXED);
-	__atomic_add_fetch(&io.inflate_us, (unsigned long)(vita_host_time_us() - since), __ATOMIC_RELAXED);
+	__atomic_add_fetch(&io.inflate_us, (uint32_t)(vita_host_time_us() - since), __ATOMIC_RELAXED);
 }
 
 H2_ALIGN void h2_cache_io_counts(
-	unsigned long *reads,
-	unsigned long *read_bytes,
-	unsigned long *read_us,
-	unsigned long *inflates,
-	unsigned long *inflate_us)
+	uint32_t *reads,
+	uint32_t *read_bytes,
+	uint32_t *read_us,
+	uint32_t *inflates,
+	uint32_t *inflate_us)
 {
 	*reads = __atomic_load_n(&io.reads, __ATOMIC_RELAXED);
 	*read_bytes = __atomic_load_n(&io.read_bytes, __ATOMIC_RELAXED);
@@ -219,8 +219,8 @@ H2_ALIGN void h2_cache_io_counts(
 
 /* (h2_texture_source.c's own textures.dat reads: counted with these) */
 H2_ALIGN void h2_cache_io_read_noted(
-	unsigned long bytes,
-	unsigned long microseconds)
+	uint32_t bytes,
+	uint32_t microseconds)
 {
 	__atomic_add_fetch(&io.reads, 1UL, __ATOMIC_RELAXED);
 	__atomic_add_fetch(&io.read_bytes, bytes, __ATOMIC_RELAXED);
@@ -241,16 +241,16 @@ H2_ALIGN void h2_file_unbuffered(
 
 H2_ALIGN static boolean file_read_at(
 	FILE *file,
-	unsigned long offset,
+	uint32_t offset,
 	void *out,
-	unsigned long size)
+	uint32_t size)
 {
 	unsigned long long started = vita_host_time_us();
-	boolean ok = fseek(file, (long)offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size;
+	boolean ok = fseek(file, (int32_t)offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size;
 
 	__atomic_add_fetch(&io.reads, 1UL, __ATOMIC_RELAXED);
 	__atomic_add_fetch(&io.read_bytes, size, __ATOMIC_RELAXED);
-	__atomic_add_fetch(&io.read_us, (unsigned long)(vita_host_time_us() - started), __ATOMIC_RELAXED);
+	__atomic_add_fetch(&io.read_us, (uint32_t)(vita_host_time_us() - started), __ATOMIC_RELAXED);
 	return ok;
 }
 
@@ -271,12 +271,12 @@ enum
 
 H2_ALIGN static unsigned char *texture_head_read(
 	FILE *file,
-	unsigned long reference,
-	unsigned long size,
-	unsigned long *chunks,
-	unsigned long *held)
+	uint32_t reference,
+	uint32_t size,
+	uint32_t *chunks,
+	uint32_t *held)
 {
-	unsigned long want = size <= TEXTURE_ENTRY_WHOLE ? size : 4 + 4 * TEXTURE_HEAD_GUESS, count;
+	uint32_t want = size <= TEXTURE_ENTRY_WHOLE ? size : 4 + 4 * TEXTURE_HEAD_GUESS, count;
 	unsigned char *head;
 
 	*chunks = *held = 0;
@@ -314,7 +314,7 @@ H2_ALIGN static unsigned char *texture_head_read(
 
 H2_ALIGN static void why_set(
 	char *why,
-	long why_size,
+	int32_t why_size,
 	char const *text)
 {
 	if (why && why_size > 0)
@@ -326,7 +326,7 @@ H2_ALIGN static void why_set(
 
 H2_ALIGN static FILE *resource_file(
 	struct h2_cache *cache,
-	unsigned long selector)
+	uint32_t selector)
 {
 	static char const *const names[H2_RESOURCE_FILES] = { NULL, "mainmenu", "shared", "single_player_shared" };
 
@@ -344,7 +344,7 @@ H2_ALIGN static FILE *resource_file(
 			cache->files[selector] = fopen(path, "rb");
 			h2_file_unbuffered(cache->files[selector]);
 			if (cache->files[selector] && fseek(cache->files[selector], 0, SEEK_END) == 0)
-				cache->file_sizes[selector] = (unsigned long)ftell(cache->files[selector]);
+				cache->file_sizes[selector] = (uint32_t)ftell(cache->files[selector]);
 		}
 	}
 
@@ -406,26 +406,26 @@ Blamite description of the format as a guide, no code of it.) */
 
 /* (MCC's chunk table) a chunk stored, not deflated: its size negative, the
 bytes it holds -size (0x40000, a whole chunk) */
-H2_ALIGN static boolean mcc_chunk_stored(unsigned long size)
+H2_ALIGN static boolean mcc_chunk_stored(uint32_t size)
 {
-	return (size & 0x80000000UL) && (unsigned long)-(long)size <= H2_MCC_CHUNK_SIZE;
+	return (size & 0x80000000UL) && (uint32_t)-(int32_t)size <= H2_MCC_CHUNK_SIZE;
 }
 
-H2_ALIGN static unsigned long mcc_chunk_stored_size(unsigned long size)
+H2_ALIGN static uint32_t mcc_chunk_stored_size(uint32_t size)
 {
-	return (unsigned long)-(long)size;
+	return (uint32_t)-(int32_t)size;
 }
 
 /* the bytes a chunk's entry says it has in the file */
-H2_ALIGN static unsigned long mcc_chunk_file_bytes(unsigned long size)
+H2_ALIGN static uint32_t mcc_chunk_file_bytes(uint32_t size)
 {
 	return mcc_chunk_stored(size) ? mcc_chunk_stored_size(size) : size;
 }
 
-H2_ALIGN static unsigned char *mcc_decompress(FILE *file, unsigned long file_size, unsigned long *size)
+H2_ALIGN static unsigned char *mcc_decompress(FILE *file, uint32_t file_size, uint32_t *size)
 {
 	unsigned char header[H2_MCC_HEADER_SIZE];
-	unsigned long table, count, total, done, i;
+	uint32_t table, count, total, done, i;
 	unsigned char *out = NULL, *chunk = NULL;
 
 	*size = 0;
@@ -448,7 +448,7 @@ H2_ALIGN static unsigned char *mcc_decompress(FILE *file, unsigned long file_siz
 	for (i = 0; i < count; i++)
 	{
 		unsigned char entry[8];
-		unsigned long csize, offset;
+		uint32_t csize, offset;
 		z_stream stream;
 		int status;
 
@@ -458,7 +458,7 @@ H2_ALIGN static unsigned char *mcc_decompress(FILE *file, unsigned long file_siz
 		offset = read_le32(entry + 4);
 		if (mcc_chunk_stored(csize))
 		{
-			unsigned long n = mcc_chunk_stored_size(csize);
+			uint32_t n = mcc_chunk_stored_size(csize);
 
 			if (offset > file_size || n > file_size - offset || n > total - done || !file_read_at(file, offset, out + done, n))
 				goto failed;
@@ -499,7 +499,7 @@ failed:
 }
 
 H2_ALIGN static struct h2_cache *mcc_open(char const *maps_directory, char const *name, boolean shared_maps,
-	char *why, long why_size);
+	char *why, int32_t why_size);
 
 /* ---------- (port) the chunks inflated, kept across trims (piece H)
 
@@ -514,7 +514,7 @@ map's name and size and the chunk's number, any open or view of the map, on
 any thread, finds it. The same bytes: a chunk is kept only once inflated to
 its stream's end. HALO_H2_CHUNKS_KEPT_MB: the budget (16 MB; 0 none). */
 void platform_log(const char *format, ...);
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 
 /* textures.dat opened for a cache (the folder its map is in, else Halo 2's
 own, else the maps folder: h2_level.c h2_resource_directory): the first
@@ -556,7 +556,7 @@ H2_ALIGN static FILE *textures_dat_open(char const *directory)
 struct kept_chunk
 {
 	char map[32];
-	unsigned long whole_size, k, size, used;
+	uint32_t whole_size, k, size, used;
 	unsigned char *data;
 };
 
@@ -565,9 +565,9 @@ static struct
 	pthread_mutex_t lock;
 	boolean on;
 	struct kept_chunk *chunks;
-	long count, capacity;
-	unsigned long bytes, budget, stamp;
-	unsigned long hits, stored, let_go, pressed;
+	int32_t count, capacity;
+	uint32_t bytes, budget, stamp;
+	uint32_t hits, stored, let_go, pressed;
 } chunks_kept = { PTHREAD_MUTEX_INITIALIZER };
 
 /* (the build's heap had no room: h2_build_heap_pressure) every chunk kept let
@@ -575,13 +575,13 @@ go, and the budget halved - what the make needs comes first; nothing if
 another thread is at the chunks (it lets go of its own room) */
 H2_ALIGN static void chunks_kept_release(void)
 {
-	long i;
+	int32_t i;
 
 	if (pthread_mutex_trylock(&chunks_kept.lock) != 0)
 		return;
 	for (i = 0; i < chunks_kept.count; i++)
 		free(chunks_kept.chunks[i].data);
-	chunks_kept.let_go += (unsigned long)chunks_kept.count;
+	chunks_kept.let_go += (uint32_t)chunks_kept.count;
 	chunks_kept.count = 0;
 	chunks_kept.bytes = 0;
 	chunks_kept.budget /= 2;
@@ -591,7 +591,7 @@ H2_ALIGN static void chunks_kept_release(void)
 
 /* (h2_build_heap.c's peak sampler) the kept chunks' bytes now: memory the
 make gives back when the heap has none - elastic, not the make's own */
-unsigned long h2_cache_chunks_kept_bytes(void)
+uint32_t h2_cache_chunks_kept_bytes(void)
 {
 	return __atomic_load_n(&chunks_kept.bytes, __ATOMIC_RELAXED);
 }
@@ -600,11 +600,11 @@ H2_ALIGN void h2_cache_chunks_begin(
 	void)
 {
 	char const *setting = getenv("HALO_H2_CHUNKS_KEPT_MB");
-	unsigned long budget = (setting ? (unsigned long)atol(setting) : 16UL) * 1024UL * 1024UL;
+	uint32_t budget = (setting ? (uint32_t)atol(setting) : 16UL) * 1024UL * 1024UL;
 
 	h2_cache_chunks_end();
 	pthread_mutex_lock(&chunks_kept.lock);
-	chunks_kept.capacity = (long)(budget / H2_MCC_CHUNK_SIZE) + 1;
+	chunks_kept.capacity = (int32_t)(budget / H2_MCC_CHUNK_SIZE) + 1;
 	chunks_kept.chunks = budget ? calloc((size_t)chunks_kept.capacity, sizeof(*chunks_kept.chunks)) : NULL;
 	chunks_kept.budget = budget;
 	chunks_kept.on = chunks_kept.chunks != NULL;
@@ -617,12 +617,12 @@ H2_ALIGN void h2_cache_chunks_begin(
 H2_ALIGN void h2_cache_chunks_end(
 	void)
 {
-	long i;
+	int32_t i;
 
 	h2_build_heap_pressure_remove(chunks_kept_release);
 	pthread_mutex_lock(&chunks_kept.lock);
 	if (chunks_kept.on)
-		platform_log("h2 cache: the chunks kept through the make: %lu stored, %lu found again, %lu let go (%lu times all for the build's "
+		platform_log("h2 cache: the chunks kept through the make: %u stored, %u found again, %u let go (%u times all for the build's "
 			"heap)", chunks_kept.stored, chunks_kept.hits, chunks_kept.let_go, chunks_kept.pressed);
 	for (i = 0; i < chunks_kept.count; i++)
 		free(chunks_kept.chunks[i].data);
@@ -637,10 +637,10 @@ H2_ALIGN void h2_cache_chunks_end(
 
 /* chunk k of cache's map, if kept: room bytes of it at most into out, how
 many (0: not kept) */
-H2_ALIGN static unsigned long chunk_kept_copy(struct h2_cache *cache, unsigned long k, unsigned char *out, unsigned long room)
+H2_ALIGN static uint32_t chunk_kept_copy(struct h2_cache *cache, uint32_t k, unsigned char *out, uint32_t room)
 {
-	unsigned long got = 0;
-	long i;
+	uint32_t got = 0;
+	int32_t i;
 
 	if (!__atomic_load_n(&chunks_kept.on, __ATOMIC_ACQUIRE))
 		return 0;
@@ -663,9 +663,9 @@ H2_ALIGN static unsigned long chunk_kept_copy(struct h2_cache *cache, unsigned l
 }
 
 /* chunk k of cache's map, inflated whole (size bytes at data), kept */
-H2_ALIGN static void chunk_keep(struct h2_cache *cache, unsigned long k, unsigned char const *data, unsigned long size)
+H2_ALIGN static void chunk_keep(struct h2_cache *cache, uint32_t k, unsigned char const *data, uint32_t size)
 {
-	long i, slot = NONE;
+	int32_t i, slot = NONE;
 	unsigned char *copy;
 
 	if (!__atomic_load_n(&chunks_kept.on, __ATOMIC_ACQUIRE) || !size || size > chunks_kept.budget)
@@ -692,7 +692,7 @@ H2_ALIGN static void chunk_keep(struct h2_cache *cache, unsigned long k, unsigne
 	/* (room: the least recently used let go) */
 	while (chunks_kept.count && (chunks_kept.bytes + size > chunks_kept.budget || chunks_kept.count >= chunks_kept.capacity))
 	{
-		long oldest = 0;
+		int32_t oldest = 0;
 
 		for (i = 1; i < chunks_kept.count; i++)
 			if (chunks_kept.chunks[i].used < chunks_kept.chunks[oldest].used)
@@ -736,7 +736,7 @@ H2_ALIGN static boolean libdeflate_on(void)
 /* in (bytes) inflated whole into out (room bytes at most): a raw deflate
 stream (zlib FALSE) or a zlib one (TRUE: its header and Adler-32 checked);
 the bytes made, or -1 if libdeflate did not (then zlib's to do) */
-H2_ALIGN static long inflate_whole(unsigned char const *in, unsigned long bytes, unsigned char *out, unsigned long room, boolean zlib)
+H2_ALIGN static int32_t inflate_whole(unsigned char const *in, uint32_t bytes, unsigned char *out, uint32_t room, boolean zlib)
 {
 	(void)in; (void)bytes; (void)out; (void)room; (void)zlib;
 	(void)libdeflate_on;
@@ -751,14 +751,14 @@ void platform_log(const char *format, ...);
 
 H2_ALIGN void h2_cache_inflate_bench(
 	char const *maps_directory,
-	long count)
+	int32_t count)
 {
 	char path[H2_CACHE_NAME_SIZE + 64];
 	unsigned char header[H2_MCC_HEADER_SIZE];
 	unsigned char *in = malloc(H2_MCC_CHUNK_SIZE * 2), *a = malloc(H2_MCC_CHUNK_SIZE), *b = malloc(H2_MCC_CHUNK_SIZE);
 	unsigned long long zlib_us = 0, libdeflate_us = 0;
-	unsigned long table, chunks, bytes = 0, k;
-	long done = 0, differ = 0;
+	uint32_t table, chunks, bytes = 0, k;
+	int32_t done = 0, differ = 0;
 	FILE *file;
 
 	snprintf(path, sizeof(path), "%sshared.map", maps_directory);
@@ -770,10 +770,10 @@ H2_ALIGN void h2_cache_inflate_bench(
 	for (k = 0; k < chunks && done < count; k++)
 	{
 		unsigned char entry[8];
-		unsigned long csize, offset;
+		uint32_t csize, offset;
 		unsigned long long t;
 		z_stream stream;
-		long made;
+		int32_t made;
 
 		if (!file_read_at(file, table + 8 * k, entry, 8))
 			break;
@@ -794,12 +794,12 @@ H2_ALIGN void h2_cache_inflate_bench(
 		t = vita_host_time_us();
 		made = inflate_whole(in + 2, csize - 2, b, H2_MCC_CHUNK_SIZE, FALSE);
 		libdeflate_us += vita_host_time_us() - t;
-		if (made != (long)stream.total_out || memcmp(a, b, stream.total_out))
+		if (made != (int32_t)stream.total_out || memcmp(a, b, stream.total_out))
 			differ++;
 		bytes += stream.total_out;
 		done++;
 	}
-	platform_log("h2 cache: inflate bench: %ld chunks of shared.map, %lu KB: zlib %.1f ms, libdeflate %.1f ms (x%.2f), %ld differ",
+	platform_log("h2 cache: inflate bench: %d chunks of shared.map, %u KB: zlib %.1f ms, libdeflate %.1f ms (x%.2f), %d differ",
 		done, bytes / 1024, zlib_us / 1000.0, libdeflate_us / 1000.0, libdeflate_us ? (double)zlib_us / (double)libdeflate_us : 0.0,
 		differ);
 out:
@@ -811,25 +811,25 @@ out:
 }
 
 /* chunk k inflated into out (H2_MCC_CHUNK_SIZE bytes at most), how many */
-H2_ALIGN static unsigned long mcc_inflate_chunk(struct h2_cache *cache, unsigned long k, unsigned char *out, unsigned long room)
+H2_ALIGN static uint32_t mcc_inflate_chunk(struct h2_cache *cache, uint32_t k, unsigned char *out, uint32_t room)
 {
-	unsigned long csize = cache->chunk_sizes[k];
+	uint32_t csize = cache->chunk_sizes[k];
 	z_stream stream;
 	int status;
-	unsigned long done;
+	uint32_t done;
 	unsigned long long started;
 
 	/* (a chunk stored as it is: its size negative, -0x40000 - deflate would
 	not have made it smaller. 06b and 07a have one each) */
 	if (mcc_chunk_stored(csize))
 	{
-		unsigned long n = mcc_chunk_stored_size(csize) < room ? mcc_chunk_stored_size(csize) : room;
+		uint32_t n = mcc_chunk_stored_size(csize) < room ? mcc_chunk_stored_size(csize) : room;
 
 		return file_read_at(cache->files[0], cache->chunk_offsets[k], out, n) ? n : 0;
 	}
 	/* (kept from an earlier inflate of it: copied, chunk_keep) */
 	{
-		unsigned long kept = chunk_kept_copy(cache, k, out, room);
+		uint32_t kept = chunk_kept_copy(cache, k, out, room);
 
 		if (kept)
 			return kept;
@@ -846,13 +846,13 @@ H2_ALIGN static unsigned long mcc_inflate_chunk(struct h2_cache *cache, unsigned
 	Z_STREAM_END -, else zlib's as before) */
 	started = vita_host_time_us();
 	{
-		long made = inflate_whole(cache->compressed + 2, csize - 2, out, room, FALSE);
+		int32_t made = inflate_whole(cache->compressed + 2, csize - 2, out, room, FALSE);
 
 		if (made >= 0)
 		{
 			io_inflated(started);
-			chunk_keep(cache, k, out, (unsigned long)made);
-			return (unsigned long)made;
+			chunk_keep(cache, k, out, (uint32_t)made);
+			return (uint32_t)made;
 		}
 	}
 	memset(&stream, 0, sizeof(stream));
@@ -889,9 +889,9 @@ static struct
 {
 	pthread_mutex_t lock;
 	void *data[CACHE_STRESS_RING];
-	unsigned long size[CACHE_STRESS_RING];
-	long first, count;
-	unsigned long bytes, released;
+	uint32_t size[CACHE_STRESS_RING];
+	int32_t first, count;
+	uint32_t bytes, released;
 } cache_stress_ring = {PTHREAD_MUTEX_INITIALIZER};
 
 H2_ALIGN static boolean cache_stress(void)
@@ -908,23 +908,23 @@ H2_ALIGN static boolean cache_stress(void)
 	return on;
 }
 
-H2_ALIGN static unsigned long cache_stress_pages(unsigned long size)
+H2_ALIGN static uint32_t cache_stress_pages(uint32_t size)
 {
-	unsigned long page = (unsigned long)sysconf(_SC_PAGESIZE);
+	uint32_t page = (uint32_t)sysconf(_SC_PAGESIZE);
 
 	return (size + page - 1) / page * page;
 }
 
-H2_ALIGN static unsigned char *cache_stress_alloc(unsigned long size)
+H2_ALIGN static unsigned char *cache_stress_alloc(uint32_t size)
 {
 	void *p = mmap(NULL, cache_stress_pages(size), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 	return p == MAP_FAILED ? NULL : (unsigned char *)p;
 }
 
-H2_ALIGN static void cache_stress_free(unsigned char *data, unsigned long size)
+H2_ALIGN static void cache_stress_free(unsigned char *data, uint32_t size)
 {
-	unsigned long pages = cache_stress_pages(size), i;
+	uint32_t pages = cache_stress_pages(size), i;
 
 	/* (poisoned first - a reader racing the release reads 0xDEADBEEF -, then
 	the pages replaced by unreadable ones: their memory given back, the
@@ -938,11 +938,11 @@ H2_ALIGN static void cache_stress_free(unsigned char *data, unsigned long size)
 	pthread_mutex_lock(&cache_stress_ring.lock);
 	/* (the count of segments let go, now and then: the mode's proof it bites) */
 	if (!(++cache_stress_ring.released & (cache_stress_ring.released - 1)) || !(cache_stress_ring.released % 20000))
-		platform_log("h2 cache: HALO_H2_CACHE_STRESS: %lu segments let go", cache_stress_ring.released);
+		platform_log("h2 cache: HALO_H2_CACHE_STRESS: %u segments let go", cache_stress_ring.released);
 	while (cache_stress_ring.count &&
 		(cache_stress_ring.count >= CACHE_STRESS_RING || cache_stress_ring.bytes + pages > CACHE_STRESS_QUARANTINE))
 	{
-		long k = cache_stress_ring.first;
+		int32_t k = cache_stress_ring.first;
 
 		munmap(cache_stress_ring.data[k], cache_stress_ring.size[k]);
 		cache_stress_ring.bytes -= cache_stress_ring.size[k];
@@ -950,7 +950,7 @@ H2_ALIGN static void cache_stress_free(unsigned char *data, unsigned long size)
 		cache_stress_ring.count--;
 	}
 	{
-		long k = (cache_stress_ring.first + cache_stress_ring.count) % CACHE_STRESS_RING;
+		int32_t k = (cache_stress_ring.first + cache_stress_ring.count) % CACHE_STRESS_RING;
 
 		cache_stress_ring.data[k] = data;
 		cache_stress_ring.size[k] = pages;
@@ -966,7 +966,7 @@ H2_ALIGN static void cache_stress_free(unsigned char *data, unsigned long size)
 #endif
 
 /* the segments' budget: h2_cache_segment_budget's, 1 byte under HALO_H2_CACHE_STRESS */
-H2_ALIGN static unsigned long segment_budget_of(struct h2_cache const *cache)
+H2_ALIGN static uint32_t segment_budget_of(struct h2_cache const *cache)
 {
 	return cache_stress() ? 1UL : cache->segment_budget;
 }
@@ -1005,7 +1005,7 @@ budget lets go the oldest first and keeps the newest H2_MCC_SEGMENTS_KEPT,
 so a piece just read stays through the next reads; first in, first out,
 a reader's pointer into an old piece went with the next read's new one: a
 placement's position, an animation's sizes) its data; segment_last it */
-H2_ALIGN static unsigned char *segment_used(struct h2_cache *cache, long i)
+H2_ALIGN static unsigned char *segment_used(struct h2_cache *cache, int32_t i)
 {
 	/* (every hit made the newest, not only one past the kept: a piece
 	found among the kept but the oldest of them went with the very next new
@@ -1026,17 +1026,17 @@ H2_ALIGN static unsigned char *segment_used(struct h2_cache *cache, long i)
 
 /* (h2_cache_memory_failures_count) the segments not made for want of memory,
 every open's, all told */
-static unsigned long h2_cache_memory_failures;
+static uint32_t h2_cache_memory_failures;
 
-unsigned long h2_cache_memory_failures_count(void)
+uint32_t h2_cache_memory_failures_count(void)
 {
 	return __atomic_load_n(&h2_cache_memory_failures, __ATOMIC_RELAXED);
 }
 
-H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long offset, unsigned long size)
+H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, uint32_t offset, uint32_t size)
 {
-	long i;
-	unsigned long start, end, at;
+	int32_t i;
+	uint32_t start, end, at;
 	struct mcc_segment *segment;
 
 	if (offset > cache->whole_size || size > cache->whole_size - offset)
@@ -1050,7 +1050,7 @@ H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long o
 		segment = &cache->segments[i];
 		if (offset >= segment->start && offset + size <= segment->start + segment->size)
 		{
-			unsigned long from = offset - segment->start;
+			uint32_t from = offset - segment->start;
 
 			return segment_used(cache, i) + from;
 		}
@@ -1060,7 +1060,7 @@ H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long o
 		segment = &cache->segments[i];
 		if (offset >= segment->start && offset + size <= segment->start + segment->size)
 		{
-			unsigned long from = offset - segment->start;
+			uint32_t from = offset - segment->start;
 
 			return segment_used(cache, i) + from;
 		}
@@ -1078,7 +1078,7 @@ H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long o
 	if (segment_budget_of(cache) && cache->segment_bytes + (end - start) > segment_budget_of(cache) &&
 		cache->segment_count > H2_MCC_SEGMENTS_KEPT)
 	{
-		long released = 0;
+		int32_t released = 0;
 
 		while (released < cache->segment_count - H2_MCC_SEGMENTS_KEPT &&
 			cache->segment_bytes + (end - start) > segment_budget_of(cache))
@@ -1088,11 +1088,11 @@ H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long o
 		}
 		memmove(cache->segments, cache->segments + released, (size_t)(cache->segment_count - released) * sizeof(*cache->segments));
 		cache->segment_count -= released;
-		cache->evicted += (unsigned long)released;
+		cache->evicted += (uint32_t)released;
 	}
 	if (cache->segment_count >= cache->segment_capacity)
 	{
-		long grown_capacity = cache->segment_capacity ? cache->segment_capacity * 2 : 64;
+		int32_t grown_capacity = cache->segment_capacity ? cache->segment_capacity * 2 : 64;
 		struct mcc_segment *grown = realloc(cache->segments, grown_capacity * sizeof(*grown));
 
 		if (!grown)
@@ -1132,7 +1132,7 @@ H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long o
 	if (!segment->data)
 	{
 		segment->data = h2_user_block_alloc(segment->size ? segment->size : 1);
-		platform_log("h2 cache: %s: a piece of %lu KB had no room in the window or the C heap: %s", cache->name,
+		platform_log("h2 cache: %s: a piece of %u KB had no room in the window or the C heap: %s", cache->name,
 			segment->size / 1024, segment->data ? "a user RAM block of its own" : "none in user RAM either");
 	}
 	if (!segment->data)
@@ -1145,16 +1145,16 @@ H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long o
 	{
 		if (at < H2_MCC_HEADER_SIZE)
 		{
-			unsigned long n = (end < H2_MCC_HEADER_SIZE ? end : H2_MCC_HEADER_SIZE) - at;
+			uint32_t n = (end < H2_MCC_HEADER_SIZE ? end : H2_MCC_HEADER_SIZE) - at;
 
 			memcpy(segment->data + (at - start), cache->header_bytes + at, n);
 			at += n;
 		}
 		else
 		{
-			unsigned long k = (at - H2_MCC_HEADER_SIZE) / H2_MCC_CHUNK_SIZE;
-			unsigned long room = end - at < H2_MCC_CHUNK_SIZE ? end - at : H2_MCC_CHUNK_SIZE;
-			long j;
+			uint32_t k = (at - H2_MCC_HEADER_SIZE) / H2_MCC_CHUNK_SIZE;
+			uint32_t room = end - at < H2_MCC_CHUNK_SIZE ? end - at : H2_MCC_CHUNK_SIZE;
+			int32_t j;
 			boolean copied = FALSE;
 
 			/* (a chunk another segment holds whole: copied, not inflated again) */
@@ -1186,10 +1186,10 @@ H2_ALIGN static unsigned char *mcc_bytes(struct h2_cache *cache, unsigned long o
 	return segment->data + (offset - start);
 }
 
-H2_ALIGN static boolean mcc_load(struct h2_cache *cache, boolean shared_maps, char *why, long why_size)
+H2_ALIGN static boolean mcc_load(struct h2_cache *cache, boolean shared_maps, char *why, int32_t why_size)
 {
 	unsigned char *p;
-	unsigned long n, index_offset, mask, name_count, name_data, name_bytes, name_offsets, tags, count, i, table;
+	uint32_t n, index_offset, mask, name_count, name_data, name_bytes, name_offsets, tags, count, i, table;
 
 	cache->mcc = TRUE;
 	if (!file_read_at(cache->files[0], 0, cache->header_bytes, H2_MCC_HEADER_SIZE))
@@ -1206,8 +1206,8 @@ H2_ALIGN static boolean mcc_load(struct h2_cache *cache, boolean shared_maps, ch
 		why_set(why, why_size, "its compressed data cannot be read");
 		return FALSE;
 	}
-	cache->chunk_sizes = malloc((cache->chunk_count + 1) * sizeof(unsigned long));
-	cache->chunk_offsets = malloc((cache->chunk_count + 1) * sizeof(unsigned long));
+	cache->chunk_sizes = malloc((cache->chunk_count + 1) * sizeof(uint32_t));
+	cache->chunk_offsets = malloc((cache->chunk_count + 1) * sizeof(uint32_t));
 	cache->compressed = malloc(H2_MCC_CHUNK_SIZE * 2);
 	if (!cache->chunk_sizes || !cache->chunk_offsets || !cache->compressed)
 	{
@@ -1267,7 +1267,7 @@ H2_ALIGN static boolean mcc_load(struct h2_cache *cache, boolean shared_maps, ch
 	cache->tag_data_size = n;
 	cache->tag_data_address = mask - index_offset;
 	cache->names = malloc(name_bytes + 1);
-	cache->name_offsets = malloc((name_count ? name_count : 1) * sizeof(unsigned long));
+	cache->name_offsets = malloc((name_count ? name_count : 1) * sizeof(uint32_t));
 	if (!cache->names || !cache->name_offsets || !(p = mcc_bytes(cache, name_data, name_bytes)))
 	{
 		why_set(why, why_size, "out of memory");
@@ -1297,7 +1297,7 @@ H2_ALIGN static boolean mcc_load(struct h2_cache *cache, boolean shared_maps, ch
 		why_set(why, why_size, "its tag index is damaged");
 		return FALSE;
 	}
-	cache->tag_count = (long)count;
+	cache->tag_count = (int32_t)count;
 	cache->tags_address = H2_CACHE_BASE_ADDRESS + tags;
 	/* the shared map's tags (those this one lists without data) */
 	if (shared_maps)
@@ -1322,7 +1322,7 @@ H2_ALIGN static boolean mcc_load(struct h2_cache *cache, boolean shared_maps, ch
 }
 
 H2_ALIGN static struct h2_cache *mcc_open(char const *maps_directory, char const *name, boolean shared_maps,
-	char *why, long why_size)
+	char *why, int32_t why_size)
 {
 	struct h2_cache *cache = calloc(1, sizeof(*cache));
 	char path[H2_CACHE_NAME_SIZE + 64];
@@ -1340,7 +1340,7 @@ H2_ALIGN static struct h2_cache *mcc_open(char const *maps_directory, char const
 		h2_cache_close(cache);
 		return NULL;
 	}
-	cache->file_sizes[0] = (unsigned long)ftell(cache->files[0]);
+	cache->file_sizes[0] = (uint32_t)ftell(cache->files[0]);
 	if (!mcc_load(cache, shared_maps, why, why_size))
 	{
 		h2_cache_close(cache);
@@ -1354,14 +1354,14 @@ H2_ALIGN static struct h2_cache *cache_open_fresh(
 	char const *maps_directory,
 	char const *name,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache *cache = calloc(1, sizeof(*cache));
 	unsigned char header[H2_CACHE_HEADER_SIZE];
 	char path[H2_CACHE_NAME_SIZE + 64];
-	unsigned long index_offset, tag_data_size, resident, name_count, name_data, name_bytes, name_offsets;
-	unsigned long groups, tags, count;
-	long i;
+	uint32_t index_offset, tag_data_size, resident, name_count, name_data, name_bytes, name_offsets;
+	uint32_t groups, tags, count;
+	int32_t i;
 
 	if (!cache)
 	{
@@ -1379,7 +1379,7 @@ H2_ALIGN static struct h2_cache *cache_open_fresh(
 		why_set(why, why_size, "the map file cannot be opened");
 		goto failed;
 	}
-	cache->file_sizes[0] = (unsigned long)ftell(cache->files[0]);
+	cache->file_sizes[0] = (uint32_t)ftell(cache->files[0]);
 	if (file_read_at(cache->files[0], 0, header, 8) && read_le32(header) == H2_HEADER_SIGNATURE &&
 		read_le32(header + 4) == H2_MCC_CACHE_VERSION)
 	{
@@ -1436,7 +1436,7 @@ H2_ALIGN static struct h2_cache *cache_open_fresh(
 	cache->tag_data_address = H2_CACHE_BASE_ADDRESS + resident - tag_data_size;
 	cache->names_size = name_bytes;
 	cache->names = malloc(name_bytes + 1);
-	cache->name_offsets = malloc((name_count ? name_count : 1) * sizeof(unsigned long));
+	cache->name_offsets = malloc((name_count ? name_count : 1) * sizeof(uint32_t));
 	if (!cache->index || !cache->tag_data || !cache->names || !cache->name_offsets)
 	{
 		why_set(why, why_size, "out of memory");
@@ -1450,7 +1450,7 @@ H2_ALIGN static struct h2_cache *cache_open_fresh(
 		goto failed;
 	}
 	cache->names[name_bytes] = 0;
-	for (i = 0; i < (long)name_count; i++)
+	for (i = 0; i < (int32_t)name_count; i++)
 	{
 		unsigned char word[4];
 
@@ -1474,7 +1474,7 @@ H2_ALIGN static struct h2_cache *cache_open_fresh(
 		why_set(why, why_size, "its tag index is damaged");
 		goto failed;
 	}
-	cache->tag_count = (long)count;
+	cache->tag_count = (int32_t)count;
 	cache->tags_address = tags;
 	if (h2_cache_scenario_tag(cache) == NONE)
 	{
@@ -1503,11 +1503,11 @@ H2_ALIGN static void cache_close_real(
 	}
 	if (cache->touched)
 	{
-		unsigned long k, touched = 0, chunks = cache->whole_size / H2_MCC_CHUNK_SIZE + 1;
+		uint32_t k, touched = 0, chunks = cache->whole_size / H2_MCC_CHUNK_SIZE + 1;
 
 		for (k = 0; k < chunks; k++)
 			touched += cache->touched[k];
-		fprintf(stderr, "h2 cache: %s: %lu of %lu chunks of 256 KB read\n", cache->name, touched, chunks);
+		fprintf(stderr, "h2 cache: %s: %u of %u chunks of 256 KB read\n", cache->name, touched, chunks);
 		free(cache->touched);
 	}
 	for (i = 0; i < cache->segment_count; i++)
@@ -1561,7 +1561,7 @@ bytes, 0 none), and views of the shared maps base has open. A fraction of
 an open's memory (no names, no tables); base must stay open while it is */
 H2_ALIGN struct h2_cache *h2_cache_open_view(
 	struct h2_cache *base,
-	unsigned long budget)
+	uint32_t budget)
 {
 	struct h2_cache *view;
 	char path[H2_CACHE_NAME_SIZE + 64];
@@ -1584,23 +1584,23 @@ H2_ALIGN struct h2_cache *h2_cache_open_view(
 	view->file_sizes[0] = base->file_sizes[0];
 	view->whole_size = base->whole_size;
 	view->chunk_count = base->chunk_count;
-	view->chunk_sizes = malloc((base->chunk_count + 1) * sizeof(unsigned long));
-	view->chunk_offsets = malloc((base->chunk_count + 1) * sizeof(unsigned long));
+	view->chunk_sizes = malloc((base->chunk_count + 1) * sizeof(uint32_t));
+	view->chunk_offsets = malloc((base->chunk_count + 1) * sizeof(uint32_t));
 	view->index_offset = base->index_offset;
 	view->tag_data_size = base->tag_data_size;
 	view->tag_data_address = base->tag_data_address;
 	view->names = malloc(base->names_size + 1);
 	view->names_size = base->names_size;
-	view->name_offsets = malloc((base->tag_count ? base->tag_count : 1) * sizeof(unsigned long));
+	view->name_offsets = malloc((base->tag_count ? base->tag_count : 1) * sizeof(uint32_t));
 	if (!view->chunk_sizes || !view->chunk_offsets || !view->names || !view->name_offsets)
 	{
 		h2_cache_close(view);
 		return NULL;
 	}
-	memcpy(view->chunk_sizes, base->chunk_sizes, (base->chunk_count + 1) * sizeof(unsigned long));
-	memcpy(view->chunk_offsets, base->chunk_offsets, (base->chunk_count + 1) * sizeof(unsigned long));
+	memcpy(view->chunk_sizes, base->chunk_sizes, (base->chunk_count + 1) * sizeof(uint32_t));
+	memcpy(view->chunk_offsets, base->chunk_offsets, (base->chunk_count + 1) * sizeof(uint32_t));
 	memcpy(view->names, base->names, base->names_size + 1);
-	memcpy(view->name_offsets, base->name_offsets, (base->tag_count ? base->tag_count : 1) * sizeof(unsigned long));
+	memcpy(view->name_offsets, base->name_offsets, (base->tag_count ? base->tag_count : 1) * sizeof(uint32_t));
 	view->tag_count = base->tag_count;
 	view->tags_address = base->tags_address;
 	view->scenario_handle = base->scenario_handle;
@@ -1653,7 +1653,7 @@ inflated serves the next. Another thread gets its own open, as before.
 HALO_H2_CACHE_SHARE=0: every open its own, as before. */
 int halo_thread_index(void);
 int halo_game_thread_index(void);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void platform_log(const char *format, ...);
 int strcasecmp(const char *a, const char *b);
 
@@ -1664,10 +1664,10 @@ static struct
 	struct h2_cache *cache;   /* the kept one, NULL none */
 	char directory[H2_CACHE_NAME_SIZE];
 	char name[64];
-	long users;               /* opens of it not closed yet */
-	long served, opened;      /* (the load's opens served by the kept one, and fresh ones) */
-	unsigned long open_ms;    /* (fresh opens' time) */
-	unsigned long inflated, evicted;   /* (the load's chunks inflated and let go, every open's) */
+	int32_t users;               /* opens of it not closed yet */
+	int32_t served, opened;      /* (the load's opens served by the kept one, and fresh ones) */
+	uint32_t open_ms;    /* (fresh opens' time) */
+	uint32_t inflated, evicted;   /* (the load's chunks inflated and let go, every open's) */
 } kept;
 
 static boolean cache_share_enabled(void)
@@ -1719,8 +1719,8 @@ void h2_cache_keep_end(void)
 		h2_cache_trim(kept.cache);
 	if (window)
 	{
-		platform_log("h2 cache: the load's MCC map opens: %ld fresh (%lu ms) and %ld served by the one kept, %lu chunks inflated, "
-			"%lu let go%s", kept.opened, kept.open_ms, kept.served, kept.inflated, kept.evicted,
+		platform_log("h2 cache: the load's MCC map opens: %d fresh (%u ms) and %d served by the one kept, %u chunks inflated, "
+			"%u let go%s", kept.opened, kept.open_ms, kept.served, kept.inflated, kept.evicted,
 			cache_share_enabled() ? "" : " (HALO_H2_CACHE_SHARE=0: every open its own)");
 	}
 }
@@ -1729,10 +1729,10 @@ H2_ALIGN struct h2_cache *h2_cache_open(
 	char const *maps_directory,
 	char const *name,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache *cache;
-	unsigned long started;
+	uint32_t started;
 	boolean game_thread = halo_thread_index() == halo_game_thread_index();
 
 	if (kept.cache && game_thread && cache_share_enabled() && !strcasecmp(kept.name, name) && !strcmp(kept.directory, maps_directory))
@@ -1773,7 +1773,7 @@ H2_ALIGN struct h2_cache *h2_cache_open_own(
 	char const *maps_directory,
 	char const *name,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	return cache_open_fresh(maps_directory, name, why, why_size);
 }
@@ -1815,7 +1815,7 @@ H2_ALIGN char const *h2_cache_scenario_path(
 	return cache->scenario;
 }
 
-H2_ALIGN long h2_cache_tag_count(
+H2_ALIGN int32_t h2_cache_tag_count(
 	struct h2_cache const *cache)
 {
 	return cache->tag_count;
@@ -1823,7 +1823,7 @@ H2_ALIGN long h2_cache_tag_count(
 
 H2_ALIGN boolean h2_cache_tag_get(
 	struct h2_cache const *cache,
-	long index,
+	int32_t index,
 	struct h2_cache_tag *tag)
 {
 	unsigned char const *entry;
@@ -1863,7 +1863,7 @@ H2_ALIGN boolean h2_cache_tag_get(
 
 H2_ALIGN char const *h2_cache_tag_name(
 	struct h2_cache const *cache,
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= cache->tag_count || cache->name_offsets[index] >= cache->names_size)
 		return "";
@@ -1871,12 +1871,12 @@ H2_ALIGN char const *h2_cache_tag_name(
 	return (char const *)cache->names + cache->name_offsets[index];
 }
 
-H2_ALIGN long h2_cache_tag_from_handle(
+H2_ALIGN int32_t h2_cache_tag_from_handle(
 	struct h2_cache const *cache,
-	unsigned long handle)
+	uint32_t handle)
 {
 	struct h2_cache_tag tag;
-	long index = (long)(handle & 0xFFFF);
+	int32_t index = (int32_t)(handle & 0xFFFF);
 
 	if (handle == 0xFFFFFFFFUL || !h2_cache_tag_get(cache, index, &tag) || tag.handle != handle)
 		return NONE;
@@ -1884,7 +1884,7 @@ H2_ALIGN long h2_cache_tag_from_handle(
 	return index;
 }
 
-H2_ALIGN long h2_cache_scenario_tag(
+H2_ALIGN int32_t h2_cache_scenario_tag(
 	struct h2_cache const *cache)
 {
 	return h2_cache_tag_from_handle(cache, cache->scenario_handle);
@@ -1892,8 +1892,8 @@ H2_ALIGN long h2_cache_scenario_tag(
 
 H2_ALIGN void const *h2_cache_at(
 	struct h2_cache const *cache,
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
 	if (cache->bsp && address >= cache->bsp_address && address - cache->bsp_address <= cache->bsp_size &&
 		size <= cache->bsp_size - (address - cache->bsp_address))
@@ -1916,8 +1916,8 @@ inflated as they are first wanted) */
 	{
 		if (cache->touched)
 		{
-			unsigned long first = (address - cache->tag_data_address) / H2_MCC_CHUNK_SIZE;
-			unsigned long last = (address - cache->tag_data_address + (size ? size - 1 : 0)) / H2_MCC_CHUNK_SIZE;
+			uint32_t first = (address - cache->tag_data_address) / H2_MCC_CHUNK_SIZE;
+			uint32_t last = (address - cache->tag_data_address + (size ? size - 1 : 0)) / H2_MCC_CHUNK_SIZE;
 
 			for (; first <= last; first++)
 				((struct h2_cache *)cache)->touched[first] = 1;
@@ -1949,9 +1949,9 @@ inflated as they are first wanted) */
 	return NULL;
 }
 
-H2_ALIGN unsigned long h2_cache_read32(
+H2_ALIGN uint32_t h2_cache_read32(
 	struct h2_cache const *cache,
-	unsigned long address)
+	uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 4);
 
@@ -1960,21 +1960,21 @@ H2_ALIGN unsigned long h2_cache_read32(
 
 H2_ALIGN boolean h2_cache_block(
 	struct h2_cache const *cache,
-	unsigned long address,
-	unsigned long element_size,
-	long *count,
-	unsigned long *elements)
+	uint32_t address,
+	uint32_t element_size,
+	int32_t *count,
+	uint32_t *elements)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 8);
-	long n;
+	int32_t n;
 
 	*count = 0;
 	*elements = 0;
 	if (!p)
 		return FALSE;
-	n = (long)read_le32(p);
+	n = (int32_t)read_le32(p);
 	*elements = read_le32(p + 4);
-	if (n < 0 || n > 0x1000000 || (n && !h2_cache_at(cache, *elements, (unsigned long)n * element_size)))
+	if (n < 0 || n > 0x1000000 || (n && !h2_cache_at(cache, *elements, (uint32_t)n * element_size)))
 	{
 		*elements = 0;
 		return FALSE;
@@ -1984,21 +1984,21 @@ H2_ALIGN boolean h2_cache_block(
 	return TRUE;
 }
 
-H2_ALIGN long h2_cache_reference(
+H2_ALIGN int32_t h2_cache_reference(
 	struct h2_cache const *cache,
-	unsigned long address)
+	uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 8);
 
 	return p ? h2_cache_tag_from_handle(cache, read_le32(p + 4)) : NONE;
 }
 
-H2_ALIGN long h2_cache_structure_count(
+H2_ALIGN int32_t h2_cache_structure_count(
 	struct h2_cache const *cache)
 {
 	struct h2_cache_tag scenario;
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 
 	if (!h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
 		!h2_cache_block(cache, scenario.address + H2_SCENARIO_STRUCTURES_OFFSET, H2_SCENARIO_STRUCTURE_SIZE,
@@ -2012,13 +2012,13 @@ H2_ALIGN long h2_cache_structure_count(
 
 /* structure BSP index's tag (its reference in the scenario's block), NONE
 if there is none */
-H2_ALIGN long h2_cache_structure_tag(
+H2_ALIGN int32_t h2_cache_structure_tag(
 	struct h2_cache const *cache,
-	long index)
+	int32_t index)
 {
 	struct h2_cache_tag scenario;
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 
 	if (!h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
 		!h2_cache_block(cache, scenario.address + H2_SCENARIO_STRUCTURES_OFFSET, H2_SCENARIO_STRUCTURE_SIZE,
@@ -2033,17 +2033,17 @@ H2_ALIGN long h2_cache_structure_tag(
 
 H2_ALIGN boolean h2_cache_structure_load(
 	struct h2_cache *cache,
-	long index,
-	unsigned long *structure_bsp,
-	unsigned long *lightmap,
+	int32_t index,
+	uint32_t *structure_bsp,
+	uint32_t *lightmap,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache_tag scenario;
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 	unsigned char const *descriptor;
-	unsigned long offset, size, address;
+	uint32_t offset, size, address;
 
 	free(cache->bsp);
 	cache->bsp = NULL;
@@ -2128,10 +2128,10 @@ H2_ALIGN static void resource_read_complaint(char const *format, ...)
 	platform_log("h2 cache: %s", text);
 }
 
-static unsigned long resource_reads, resource_chunks;
+static uint32_t resource_reads, resource_chunks;
 static unsigned long long resource_chunk_bytes;
 
-void platform_heap_usage(unsigned long *in_use, unsigned long *capacity);
+void platform_heap_usage(uint32_t *in_use, uint32_t *capacity);
 
 /* how many inflated chunks a source keeps: 8 while the C heap has 16 MB
 free (the makers at load: the Vita's 48 MB heap has about 30 free then,
@@ -2145,7 +2145,7 @@ H2_ALIGN static int chunks_kept_count(void)
 
 	if (count < 0 || (asked++ & 63) == 0)
 	{
-		unsigned long in_use = 0, capacity = 0;
+		uint32_t in_use = 0, capacity = 0;
 		char const *setting = getenv("HALO_H2_CHUNKS_KEPT");
 
 		platform_heap_usage(&in_use, &capacity);
@@ -2157,8 +2157,8 @@ H2_ALIGN static int chunks_kept_count(void)
 }
 
 H2_ALIGN void h2_cache_resource_stats(
-	unsigned long *reads,
-	unsigned long *chunks,
+	uint32_t *reads,
+	uint32_t *chunks,
 	unsigned long long *bytes)
 {
 	*reads = resource_reads;
@@ -2168,12 +2168,12 @@ H2_ALIGN void h2_cache_resource_stats(
 
 H2_ALIGN boolean h2_cache_resource_read(
 	struct h2_cache *cache,
-	unsigned long reference,
+	uint32_t reference,
 	void *out,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long selector = (reference >> 30) & 3;
-	unsigned long offset = reference & 0x3FFFFFFFUL;
+	uint32_t selector = (reference >> 30) & 3;
+	uint32_t offset = reference & 0x3FFFFFFFUL;
 	FILE *file;
 
 	if (reference == 0xFFFFFFFFUL)
@@ -2197,13 +2197,13 @@ H2_ALIGN boolean h2_cache_resource_read(
 		once, so they do not hold memory for the build) */
 		if (!source || offset > source->whole_size || size > source->whole_size - offset)
 		{
-			resource_read_complaint(!source ? "a raw resource not read: the shared map %lu is not open" :
-				"a raw resource not read: %lu bytes at %lu are past the map's %lu",
+			resource_read_complaint(!source ? "a raw resource not read: the shared map %u is not open" :
+				"a raw resource not read: %u bytes at %u are past the map's %u",
 				!source ? selector : size, offset, source ? source->whole_size : 0);
 			return FALSE;
 		}
 		{
-			long i;
+			int32_t i;
 
 			for (i = source->segment_count - 1; i >= 0; i--)
 			{
@@ -2218,11 +2218,11 @@ H2_ALIGN boolean h2_cache_resource_read(
 		}
 		{
 			unsigned char *chunk;
-			unsigned long at = offset, done = 0;
+			uint32_t at = offset, done = 0;
 
 			while (done < size)
 			{
-				unsigned long piece;
+				uint32_t piece;
 
 				if (at < H2_MCC_HEADER_SIZE)
 				{
@@ -2231,9 +2231,9 @@ H2_ALIGN boolean h2_cache_resource_read(
 				}
 				else
 				{
-					unsigned long k = (at - H2_MCC_HEADER_SIZE) / H2_MCC_CHUNK_SIZE;
-					unsigned long within = (at - H2_MCC_HEADER_SIZE) % H2_MCC_CHUNK_SIZE;
-					unsigned long got;
+					uint32_t k = (at - H2_MCC_HEADER_SIZE) / H2_MCC_CHUNK_SIZE;
+					uint32_t within = (at - H2_MCC_HEADER_SIZE) % H2_MCC_CHUNK_SIZE;
+					uint32_t got;
 					int e, kept = -1, oldest = 0, keep = chunks_kept_count();
 
 					/* (a chunk inflated lately: as it was; else the least
@@ -2251,15 +2251,15 @@ H2_ALIGN boolean h2_cache_resource_read(
 						if (!source->chunks_kept[kept].data)
 						{
 							source->chunks_kept[kept].data = malloc(H2_MCC_CHUNK_SIZE);
-							source->chunks_kept[kept].index = (unsigned long)-1;
+							source->chunks_kept[kept].index = (uint32_t)-1;
 						}
 						if (!source->chunks_kept[kept].data)
 						{
-							resource_read_complaint("a raw resource not read: no chunk of %lu KB to inflate into", (unsigned long)H2_MCC_CHUNK_SIZE / 1024);
+							resource_read_complaint("a raw resource not read: no chunk of %u KB to inflate into", (uint32_t)H2_MCC_CHUNK_SIZE / 1024);
 							return FALSE;
 						}
 						got = k < source->chunk_count ? mcc_inflate_chunk(source, k, source->chunks_kept[kept].data, H2_MCC_CHUNK_SIZE) : 0;
-						source->chunks_kept[kept].index = got ? k : (unsigned long)-1;
+						source->chunks_kept[kept].index = got ? k : (uint32_t)-1;
 						source->chunks_kept[kept].got = got;
 						resource_chunks++;
 						resource_chunk_bytes += got;
@@ -2270,7 +2270,7 @@ H2_ALIGN boolean h2_cache_resource_read(
 					chunk = source->chunks_kept[kept].data;
 					if (got <= within)
 					{
-						resource_read_complaint("a raw resource not read: chunk %lu of %lu gave %lu bytes, %lu wanted", k, source->chunk_count, got, within + 1);
+						resource_read_complaint("a raw resource not read: chunk %u of %u gave %u bytes, %u wanted", k, source->chunk_count, got, within + 1);
 						return FALSE;
 					}
 					piece = got - within < size - done ? got - within : size - done;
@@ -2284,7 +2284,7 @@ H2_ALIGN boolean h2_cache_resource_read(
 		}
 		if (source->touched)
 		{
-			unsigned long first = offset / H2_MCC_CHUNK_SIZE, last = (offset + (size ? size - 1 : 0)) / H2_MCC_CHUNK_SIZE;
+			uint32_t first = offset / H2_MCC_CHUNK_SIZE, last = (offset + (size ? size - 1 : 0)) / H2_MCC_CHUNK_SIZE;
 
 			for (; first <= last; first++)
 				source->touched[first] = 1;
@@ -2300,8 +2300,8 @@ H2_ALIGN boolean h2_cache_resource_read(
 
 H2_ALIGN void const *h2_cache_file_bytes(
 	struct h2_cache *cache,
-	unsigned long offset,
-	unsigned long size)
+	uint32_t offset,
+	uint32_t size)
 {
 	return cache && cache->mcc ? mcc_bytes(cache, offset, size) : NULL;
 }
@@ -2313,7 +2313,7 @@ H2_ALIGN boolean h2_cache_is_mcc(
 }
 
 /* (a texture's buffers) where the segments come from (h2_cache_segment_memory) */
-H2_ALIGN static void *buffer_alloc(struct h2_cache *cache, boolean window, unsigned long size)
+H2_ALIGN static void *buffer_alloc(struct h2_cache *cache, boolean window, uint32_t size)
 {
 	void *p = window && cache->segment_alloc ? cache->segment_alloc(size ? size : 1) : NULL;
 
@@ -2329,8 +2329,8 @@ H2_ALIGN static void buffer_free(struct h2_cache *cache, boolean window, void *p
 }
 
 /* the buffer made capacity bytes, its first used kept */
-H2_ALIGN static unsigned char *buffer_grow(struct h2_cache *cache, boolean window, unsigned char *p, unsigned long used,
-	unsigned long capacity)
+H2_ALIGN static unsigned char *buffer_grow(struct h2_cache *cache, boolean window, unsigned char *p, uint32_t used,
+	uint32_t capacity)
 {
 	unsigned char *grown;
 
@@ -2362,21 +2362,21 @@ struct texture_sink
 	struct h2_cache *cache;
 	boolean window;
 	unsigned char *out;
-	unsigned long done, capacity;
-	unsigned long skip, skipped;
+	uint32_t done, capacity;
+	uint32_t skip, skipped;
 	/* (reduce) */
 	int reduce_log2;
-	unsigned long width, row_bytes, band_rows, band_fill;   /* band_fill: bytes of the band */
-	unsigned long *sums;
+	uint32_t width, row_bytes, band_rows, band_fill;   /* band_fill: bytes of the band */
+	uint32_t *sums;
 	boolean failed;
 };
 
-H2_ALIGN static boolean sink_room(struct texture_sink *k, unsigned long n)
+H2_ALIGN static boolean sink_room(struct texture_sink *k, uint32_t n)
 {
 	if (k->done + n <= k->capacity)
 		return TRUE;
 	{
-		unsigned long capacity = k->capacity ? k->capacity : (k->done + n > 0x10000 ? k->done + n : 0x10000);
+		uint32_t capacity = k->capacity ? k->capacity : (k->done + n > 0x10000 ? k->done + n : 0x10000);
 		unsigned char *grown;
 
 		while (capacity < k->done + n)
@@ -2390,13 +2390,13 @@ H2_ALIGN static boolean sink_room(struct texture_sink *k, unsigned long n)
 	return TRUE;
 }
 
-H2_ALIGN static void sink_put(struct texture_sink *k, unsigned char const *data, unsigned long n)
+H2_ALIGN static void sink_put(struct texture_sink *k, unsigned char const *data, uint32_t n)
 {
 	if (k->failed)
 		return;
 	if (k->skipped < k->skip)
 	{
-		unsigned long dropped = k->skip - k->skipped < n ? k->skip - k->skipped : n;
+		uint32_t dropped = k->skip - k->skipped < n ? k->skip - k->skipped : n;
 
 		k->skipped += dropped;
 		data += dropped;
@@ -2417,13 +2417,13 @@ H2_ALIGN static void sink_put(struct texture_sink *k, unsigned char const *data,
 	{
 		/* (the band's texels summed per output texel: rows of the band
 		added as they come) */
-		unsigned long band_bytes = k->band_rows * k->row_bytes;
-		unsigned long take = band_bytes - k->band_fill < n ? band_bytes - k->band_fill : n, j;
-		unsigned long factor = 1UL << k->reduce_log2, out_width = k->width >> k->reduce_log2;
+		uint32_t band_bytes = k->band_rows * k->row_bytes;
+		uint32_t take = band_bytes - k->band_fill < n ? band_bytes - k->band_fill : n, j;
+		uint32_t factor = 1UL << k->reduce_log2, out_width = k->width >> k->reduce_log2;
 		/* (each byte's place in its row, kept as it goes rather than divided
 		out of the band's: a row is 4 bytes a texel, so its channel is the
 		place's low two bits and its output texel the place over 4 * factor) */
-		unsigned long place = k->band_fill % k->row_bytes, shift = 2 + (unsigned long)k->reduce_log2;
+		uint32_t place = k->band_fill % k->row_bytes, shift = 2 + (uint32_t)k->reduce_log2;
 
 		for (j = 0; j < take; j++)
 		{
@@ -2436,7 +2436,7 @@ H2_ALIGN static void sink_put(struct texture_sink *k, unsigned char const *data,
 		n -= take;
 		if (k->band_fill == band_bytes)
 		{
-			unsigned long x, c, count = factor * factor;
+			uint32_t x, c, count = factor * factor;
 
 			if (!sink_room(k, out_width * 4))
 				return;
@@ -2452,12 +2452,12 @@ H2_ALIGN static void sink_put(struct texture_sink *k, unsigned char const *data,
 
 H2_ALIGN static void *texture_read(
 	struct h2_cache *cache,
-	unsigned long reference,
-	unsigned long size,
-	unsigned long *out_size,
+	uint32_t reference,
+	uint32_t size,
+	uint32_t *out_size,
 	boolean window,
 	struct h2_cache_texture_options const *options,
-	unsigned long most)
+	uint32_t most)
 {
 	boolean stopped = FALSE;
 	unsigned char *out;
@@ -2480,7 +2480,7 @@ H2_ALIGN static void *texture_read(
 	- its size negative - that many bytes stored as they are) */
 	{
 		unsigned char *entry, *scratch = NULL;
-		unsigned long chunks, i, at, sum = 0, entry_held = 0;
+		uint32_t chunks, i, at, sum = 0, entry_held = 0;
 		int status = Z_OK;
 		struct texture_sink k;
 
@@ -2499,7 +2499,7 @@ H2_ALIGN static void *texture_read(
 		if (!cache->textures || reference == 0xFFFFFFFFUL || size < 8 || size > 64 * 1024 * 1024)
 		{
 			resource_read_complaint(!cache->textures ? "a texture not read: textures.dat is not open" :
-				"a texture not read: %lu bytes at %lu", size, reference);
+				"a texture not read: %u bytes at %u", size, reference);
 			return NULL;
 		}
 		memset(&k, 0, sizeof(k));
@@ -2520,7 +2520,7 @@ H2_ALIGN static void *texture_read(
 			}
 			if (options->expected && !sink_room(&k, options->expected))
 			{
-				resource_read_complaint("a texture not read: no memory for %lu KB of pixels", options->expected / 1024);
+				resource_read_complaint("a texture not read: no memory for %u KB of pixels", options->expected / 1024);
 				free(k.sums);
 				return NULL;
 			}
@@ -2537,7 +2537,7 @@ H2_ALIGN static void *texture_read(
 		pthread_mutex_unlock(&textures_lock);
 		if (!entry)
 		{
-			resource_read_complaint("a texture not read: %lu bytes at %lu: its head not read", size, reference);
+			resource_read_complaint("a texture not read: %u bytes at %u: its head not read", size, reference);
 			if (k.out)
 				buffer_free(cache, window, k.out);
 			free(k.sums);
@@ -2545,9 +2545,9 @@ H2_ALIGN static void *texture_read(
 		}
 		for (i = 0; i < chunks; i++)
 		{
-			long csize = (long)read_le32(entry + 4 + 4 * i);
+			int32_t csize = (int32_t)read_le32(entry + 4 + 4 * i);
 
-			sum += (unsigned long)(csize < 0 ? -csize : csize);
+			sum += (uint32_t)(csize < 0 ? -csize : csize);
 		}
 		scratch = malloc(0x10000);
 		if (!scratch || sum != size - 4 * (chunks + 1))
@@ -2559,15 +2559,15 @@ H2_ALIGN static void *texture_read(
 		alone, however large the levels above it) */
 		if (k.skip >= H2_TEXTURE_CHUNK_BYTES && !k.reduce_log2 && !getenv("HALO_H2_NO_CHUNK_SKIP") && !k.failed)
 		{
-			unsigned long passed = k.skip / H2_TEXTURE_CHUNK_BYTES;
+			uint32_t passed = k.skip / H2_TEXTURE_CHUNK_BYTES;
 
 			if (passed > chunks)
 				passed = chunks;
-			for (i = 0; i < (long)passed; i++)
+			for (i = 0; i < (int32_t)passed; i++)
 			{
-				long csize = (long)read_le32(entry + 4 + 4 * i);
+				int32_t csize = (int32_t)read_le32(entry + 4 + 4 * i);
 
-				at += (unsigned long)(csize < 0 ? -csize : csize);
+				at += (uint32_t)(csize < 0 ? -csize : csize);
 			}
 			/* (the rest of the skip falls in the first chunk inflated: the
 			sink drops it - k.skipped stays 0. HALO_H2_NO_CHUNK_SKIP=1: every
@@ -2582,8 +2582,8 @@ H2_ALIGN static void *texture_read(
 		owner's Vita had no room) */
 		if (!k.failed && !k.reduce_log2 && !k.capacity && i < chunks)
 		{
-			unsigned long most_bytes = most ? most + k.skip : 0;
-			unsigned long most = (unsigned long)(chunks - i) * H2_TEXTURE_CHUNK_BYTES;
+			uint32_t most_bytes = most ? most + k.skip : 0;
+			uint32_t most = (uint32_t)(chunks - i) * H2_TEXTURE_CHUNK_BYTES;
 
 			if (most_bytes && most_bytes > k.skip && most > most_bytes)
 				most = most_bytes;
@@ -2592,12 +2592,12 @@ H2_ALIGN static void *texture_read(
 		}
 		{
 			unsigned char *chunk = NULL, *whole = NULL;
-			unsigned long chunk_capacity = 0;
+			uint32_t chunk_capacity = 0;
 
 			for (; i < chunks && !k.failed; i++)
 			{
-				long csize = (long)read_le32(entry + 4 + 4 * i);
-				unsigned long bytes = (unsigned long)(csize < 0 ? -csize : csize);
+				int32_t csize = (int32_t)read_le32(entry + 4 + 4 * i);
+				uint32_t bytes = (uint32_t)(csize < 0 ? -csize : csize);
 				z_stream stream;
 				boolean read;
 				unsigned long long inflate_started;
@@ -2616,7 +2616,7 @@ H2_ALIGN static void *texture_read(
 					chunk_capacity = chunk ? bytes : 0;
 					if (!chunk)
 					{
-						resource_read_complaint("a texture not read: no memory for a %lu KB chunk of its entry", bytes / 1024);
+						resource_read_complaint("a texture not read: no memory for a %u KB chunk of its entry", bytes / 1024);
 						break;
 					}
 				}
@@ -2634,7 +2634,7 @@ H2_ALIGN static void *texture_read(
 				}
 				if (!read)
 				{
-					resource_read_complaint("a texture not read: %lu bytes at %lu not read from textures.dat", size, reference);
+					resource_read_complaint("a texture not read: %u bytes at %u not read from textures.dat", size, reference);
 					break;
 				}
 				at += bytes;
@@ -2651,12 +2651,12 @@ H2_ALIGN static void *texture_read(
 				inflate_started = vita_host_time_us();
 				if (whole)
 				{
-					long made = inflate_whole(chunk, bytes, whole, H2_TEXTURE_CHUNK_BYTES, TRUE);
+					int32_t made = inflate_whole(chunk, bytes, whole, H2_TEXTURE_CHUNK_BYTES, TRUE);
 
 					if (made >= 0)
 					{
 						io_inflated(inflate_started);
-						sink_put(&k, whole, (unsigned long)made);
+						sink_put(&k, whole, (uint32_t)made);
 						continue;
 					}
 				}
@@ -2675,7 +2675,7 @@ H2_ALIGN static void *texture_read(
 				/* (HALO_H2_DEBUG_CHUNKS=1: each chunk's bytes, compressed and
 				inflated - whether a level can be reached by chunk arithmetic) */
 				if (getenv("HALO_H2_DEBUG_CHUNKS"))
-					platform_log("h2 cache: textures.dat entry %lu (%lu bytes, %lu chunks): chunk %lu %ld -> %lu", reference, size,
+					platform_log("h2 cache: textures.dat entry %u (%u bytes, %u chunks): chunk %u %d -> %u", reference, size,
 						chunks, i, csize, stream.total_out);
 				inflateEnd(&stream);
 				io_inflated(inflate_started);
@@ -2691,7 +2691,7 @@ H2_ALIGN static void *texture_read(
 		if ((i < chunks && !stopped) || k.failed || !k.done)
 		{
 			if (getenv("HALO_H2_TEXTURE_READ_LOG"))
-				platform_log("h2 cache: texture at %08lx (%lu bytes) not read: %ld of %lu chunks, %s, %lu bytes out (skip %lu)", reference, size, i,
+				platform_log("h2 cache: texture at %08x (%u bytes) not read: %d of %u chunks, %s, %u bytes out (skip %u)", reference, size, i,
 					chunks, k.failed ? "the sink failed" : "the sink is whole", k.done, options ? options->skip : 0UL);
 			if (k.out)
 				buffer_free(cache, window, k.out);
@@ -2704,29 +2704,29 @@ H2_ALIGN static void *texture_read(
 
 H2_ALIGN void *h2_cache_texture_read_most(
 	struct h2_cache *cache,
-	unsigned long reference,
-	unsigned long size,
-	unsigned long most,
-	unsigned long *out_size)
+	uint32_t reference,
+	uint32_t size,
+	uint32_t most,
+	uint32_t *out_size)
 {
 	return texture_read(cache, reference, size, out_size, FALSE, NULL, most);
 }
 
 H2_ALIGN void *h2_cache_texture_read(
 	struct h2_cache *cache,
-	unsigned long reference,
-	unsigned long size,
-	unsigned long *out_size)
+	uint32_t reference,
+	uint32_t size,
+	uint32_t *out_size)
 {
 	return texture_read(cache, reference, size, out_size, FALSE, NULL, 0);
 }
 
 H2_ALIGN void *h2_cache_texture_read_options(
 	struct h2_cache *cache,
-	unsigned long reference,
-	unsigned long size,
+	uint32_t reference,
+	uint32_t size,
 	struct h2_cache_texture_options const *options,
-	unsigned long *out_size)
+	uint32_t *out_size)
 {
 	return texture_read(cache, reference, size, out_size, FALSE, options, 0);
 }
@@ -2737,11 +2737,11 @@ ones past them not inflated - a band of a big bitmap's rows, in the heap
 (never the memory window) */
 H2_ALIGN void *h2_cache_texture_read_span(
 	struct h2_cache *cache,
-	unsigned long reference,
-	unsigned long size,
-	unsigned long skip,
-	unsigned long most,
-	unsigned long *out_size)
+	uint32_t reference,
+	uint32_t size,
+	uint32_t skip,
+	uint32_t most,
+	uint32_t *out_size)
 {
 	struct h2_cache_texture_options options;
 
@@ -2752,17 +2752,17 @@ H2_ALIGN void *h2_cache_texture_read_span(
 
 H2_ALIGN void *h2_cache_texture_read_window(
 	struct h2_cache *cache,
-	unsigned long reference,
-	unsigned long size,
+	uint32_t reference,
+	uint32_t size,
 	struct h2_cache_texture_options const *options,
-	unsigned long *out_size)
+	uint32_t *out_size)
 {
 	return texture_read(cache, reference, size, out_size, TRUE, options, 0);
 }
 
 H2_ALIGN short h2_cache_address_source(
 	struct h2_cache const *cache,
-	unsigned long address)
+	uint32_t address)
 {
 	short i;
 
@@ -2780,7 +2780,7 @@ H2_ALIGN short h2_cache_address_source(
 through h2_cache_segment_memory's own recursion) */
 H2_ALIGN static void segments_release_all(struct h2_cache *cache)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < cache->segment_count; i++)
 		segment_release(cache, &cache->segments[i]);
@@ -2791,10 +2791,10 @@ H2_ALIGN static void segments_release_all(struct h2_cache *cache)
 H2_ALIGN void h2_cache_trim(
 	struct h2_cache *cache)
 {
-	long i;
+	int32_t i;
 	short k;
 
-	long let_go;
+	int32_t let_go;
 
 	if (!cache || !cache->mcc)
 		return;
@@ -2823,7 +2823,7 @@ H2_ALIGN void h2_cache_trim(
 		{
 			free(cache->chunks_kept[k].data);
 			cache->chunks_kept[k].data = NULL;
-			cache->chunks_kept[k].index = (unsigned long)-1;
+			cache->chunks_kept[k].index = (uint32_t)-1;
 		}
 	}
 	for (k = 0; k < H2_RESOURCE_FILES; k++)
@@ -2835,9 +2835,9 @@ H2_ALIGN void h2_cache_trim(
 
 H2_ALIGN boolean h2_cache_trim_past(
 	struct h2_cache *cache,
-	unsigned long bytes)
+	uint32_t bytes)
 {
-	unsigned long held;
+	uint32_t held;
 	short k;
 
 	if (!cache || !cache->mcc)
@@ -2864,11 +2864,11 @@ count, data, size and offsets at the header's +0x30..+0x3C (the low 24 bits
 of an id its index); FALSE and "" if there is none */
 H2_ALIGN boolean h2_cache_string(
 	struct h2_cache *cache,
-	unsigned long id,
+	uint32_t id,
 	char *out,
-	long out_size)
+	int32_t out_size)
 {
-	unsigned long count, data, size, offsets, index = id & 0xFFFFFFUL, at, n;
+	uint32_t count, data, size, offsets, index = id & 0xFFFFFFUL, at, n;
 	unsigned char const *p;
 
 	if (out_size < 1)
@@ -2885,7 +2885,7 @@ H2_ALIGN boolean h2_cache_string(
 	at = read_le32(p);
 	if (at >= size)
 		return FALSE;
-	n = size - at < (unsigned long)out_size - 1 ? size - at : (unsigned long)out_size - 1;
+	n = size - at < (uint32_t)out_size - 1 ? size - at : (uint32_t)out_size - 1;
 	if (!(p = mcc_bytes(cache, data + at, n)))
 		return FALSE;
 	memcpy(out, p, n);
@@ -2899,16 +2899,16 @@ file offsets of its index, 8 bytes a string: string id and offset into the
 text, and of its UTF-8 text) */
 H2_ALIGN boolean h2_cache_localized_string(
 	struct h2_cache *cache,
-	long language,
-	long index,
-	unsigned long *string_id,
+	int32_t language,
+	int32_t index,
+	uint32_t *string_id,
 	char *out,
-	long out_size)
+	int32_t out_size)
 {
 	struct h2_cache_tag globals;
 	unsigned char const *pack, *p;
-	unsigned long count, size, offsets, data, at, n;
-	long i;
+	uint32_t count, size, offsets, data, at, n;
+	int32_t i;
 
 	if (out_size < 1)
 		return FALSE;
@@ -2925,7 +2925,7 @@ H2_ALIGN boolean h2_cache_localized_string(
 	cache->globals_index = i;
 	cache->globals_found = TRUE;
 	if (i == cache->tag_count || globals.size < 0x190 + 0x1C * 9UL ||
-		!(pack = h2_cache_at(cache, globals.address + 0x190 + 0x1C * (unsigned long)language, 16)))
+		!(pack = h2_cache_at(cache, globals.address + 0x190 + 0x1C * (uint32_t)language, 16)))
 	{
 		return FALSE;
 	}
@@ -2943,14 +2943,14 @@ H2_ALIGN boolean h2_cache_localized_string(
 		if (source > 0 && cache->shared[source])
 			cache = cache->shared[source];
 	}
-	if ((unsigned long)index >= count || !(p = mcc_bytes(cache, offsets + 8 * (unsigned long)index, 8)))
+	if ((uint32_t)index >= count || !(p = mcc_bytes(cache, offsets + 8 * (uint32_t)index, 8)))
 		return FALSE;
 	at = read_le32(p + 4);
 	if (string_id)
 		*string_id = read_le32(p);
 	if (at >= size)
 		return FALSE;
-	n = size - at < (unsigned long)out_size - 1 ? size - at : (unsigned long)out_size - 1;
+	n = size - at < (uint32_t)out_size - 1 ? size - at : (uint32_t)out_size - 1;
 	if (!(p = mcc_bytes(cache, data + at, n)))
 		return FALSE;
 	memcpy(out, p, n);
@@ -2958,9 +2958,9 @@ H2_ALIGN boolean h2_cache_localized_string(
 	return out[0] != 0;
 }
 
-H2_ALIGN static unsigned long name_hash(char const *name)
+H2_ALIGN static uint32_t name_hash(char const *name)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 
 	while (*name)
 		hash = (hash ^ (unsigned char)*name++) * 16777619UL;
@@ -2972,20 +2972,20 @@ hash, in index order - the names are the cache's own memory, read once at
 its open, so nothing of the map is read to make it */
 H2_ALIGN static boolean name_index_make(struct h2_cache *cache)
 {
-	unsigned long buckets = 1024;
-	long i;
-	long *tails;
+	uint32_t buckets = 1024;
+	int32_t i;
+	int32_t *tails;
 
 	if (cache->name_heads)
 		return TRUE;
 	if (cache->name_index_tried || cache->tag_count <= 0)
 		return FALSE;
 	cache->name_index_tried = TRUE;
-	while (buckets < 2UL * (unsigned long)cache->tag_count)
+	while (buckets < 2UL * (uint32_t)cache->tag_count)
 		buckets *= 2;
-	cache->name_heads = malloc(buckets * sizeof(long));
-	cache->name_next = malloc((size_t)cache->tag_count * sizeof(long));
-	tails = malloc(buckets * sizeof(long));
+	cache->name_heads = malloc(buckets * sizeof(int32_t));
+	cache->name_next = malloc((size_t)cache->tag_count * sizeof(int32_t));
+	tails = malloc(buckets * sizeof(int32_t));
 	if (!cache->name_heads || !cache->name_next || !tails)
 	{
 		free(cache->name_heads);
@@ -2994,12 +2994,12 @@ H2_ALIGN static boolean name_index_make(struct h2_cache *cache)
 		cache->name_heads = cache->name_next = NULL;
 		return FALSE;
 	}
-	for (i = 0; i < (long)buckets; i++)
+	for (i = 0; i < (int32_t)buckets; i++)
 		cache->name_heads[i] = tails[i] = NONE;
 	cache->name_hash_mask = buckets - 1;
 	for (i = 0; i < cache->tag_count; i++)
 	{
-		unsigned long b = name_hash(h2_cache_tag_name(cache, i)) & cache->name_hash_mask;
+		uint32_t b = name_hash(h2_cache_tag_name(cache, i)) & cache->name_hash_mask;
 
 		cache->name_next[i] = NONE;
 		if (tails[b] == NONE)
@@ -3018,12 +3018,12 @@ by the names' index, the tags of other names not read (each read of an MCC
 map's entry finds its piece of the inflated file: a walk over them all was
 half of a direct level's make, Nov 4 2026); the walk where no index can be
 made */
-H2_ALIGN long h2_cache_tag_find(
+H2_ALIGN int32_t h2_cache_tag_find(
 	struct h2_cache const *cache,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *name)
 {
-	long i;
+	int32_t i;
 
 	if (name_index_make((struct h2_cache *)cache))
 	{
@@ -3048,8 +3048,8 @@ H2_ALIGN long h2_cache_tag_find(
 
 H2_ALIGN void h2_cache_segment_memory(
 	struct h2_cache *cache,
-	void *(*segment_alloc)(unsigned long size),
-	void (*segment_free)(void *data, unsigned long size))
+	void *(*segment_alloc)(uint32_t size),
+	void (*segment_free)(void *data, uint32_t size))
 {
 	short k;
 
@@ -3072,7 +3072,7 @@ H2_ALIGN void h2_cache_segment_memory(
 
 H2_ALIGN void h2_cache_segment_budget(
 	struct h2_cache *cache,
-	unsigned long bytes)
+	uint32_t bytes)
 {
 	short k;
 
@@ -3109,10 +3109,10 @@ H2_ALIGN boolean h2_cache_memory_failed(
 }
 
 /* (port) the bytes its segments and its shared maps' hold */
-H2_ALIGN unsigned long h2_cache_segment_bytes(
+H2_ALIGN uint32_t h2_cache_segment_bytes(
 	struct h2_cache const *cache)
 {
-	unsigned long bytes;
+	uint32_t bytes;
 	short k;
 
 	if (!cache)
@@ -3126,8 +3126,8 @@ H2_ALIGN unsigned long h2_cache_segment_bytes(
 
 H2_ALIGN void h2_cache_segment_counts(
 	struct h2_cache const *cache,
-	unsigned long *inflated,
-	unsigned long *evicted)
+	uint32_t *inflated,
+	uint32_t *evicted)
 {
 	short k;
 
@@ -3149,13 +3149,13 @@ the last one - stored as it is (its size negative), or inflated here alone,
 counted - to the rest. FALSE if the entry cannot be read */
 boolean h2_cache_texture_inflated_size(
 	struct h2_cache *cache,
-	unsigned long reference,
-	unsigned long size,
-	unsigned long *inflated)
+	uint32_t reference,
+	uint32_t size,
+	uint32_t *inflated)
 {
 	unsigned char *head = NULL, *last = NULL, out[0x4000];
-	unsigned long chunks = 0, i, at, sum = 0, last_size = 0, total = 0, held = 0;
-	long csize;
+	uint32_t chunks = 0, i, at, sum = 0, last_size = 0, total = 0, held = 0;
+	int32_t csize;
 	boolean ok = FALSE;
 
 	*inflated = 0;
@@ -3175,24 +3175,24 @@ boolean h2_cache_texture_inflated_size(
 	{
 		for (i = 0; i < chunks; i++)
 		{
-			csize = (long)read_le32(head + 4 + 4 * i);
-			sum += (unsigned long)(csize < 0 ? -csize : csize);
+			csize = (int32_t)read_le32(head + 4 + 4 * i);
+			sum += (uint32_t)(csize < 0 ? -csize : csize);
 		}
-		csize = (long)read_le32(head + 4 + 4 * (chunks - 1));
-		at = reference + 4 + 4 * chunks + sum - (unsigned long)(csize < 0 ? -csize : csize);
+		csize = (int32_t)read_le32(head + 4 + 4 * (chunks - 1));
+		at = reference + 4 + 4 * chunks + sum - (uint32_t)(csize < 0 ? -csize : csize);
 		if (sum == size - 4 * (chunks + 1))
 		{
 			if (csize < 0)
-				last_size = (unsigned long)-csize, ok = TRUE;
+				last_size = (uint32_t)-csize, ok = TRUE;
 			else if ((last = malloc((size_t)csize ? (size_t)csize : 1)) != NULL)
 			{
 				/* (the last chunk in the head's read - a small entry's: copied) */
-				if (at - reference + (unsigned long)csize <= held)
+				if (at - reference + (uint32_t)csize <= held)
 				{
 					memcpy(last, head + (at - reference), (size_t)csize);
 					ok = TRUE;
 				}
-				else if (file_read_at(cache->textures, at, last, (unsigned long)csize))
+				else if (file_read_at(cache->textures, at, last, (uint32_t)csize))
 					ok = TRUE;
 			}
 		}
@@ -3224,7 +3224,7 @@ boolean h2_cache_texture_inflated_size(
 	}
 	if (ok)
 	{
-		total = (chunks - 1) * (unsigned long)H2_TEXTURE_CHUNK_BYTES + last_size;
+		total = (chunks - 1) * (uint32_t)H2_TEXTURE_CHUNK_BYTES + last_size;
 		*inflated = total;
 	}
 	free(head);

@@ -93,7 +93,7 @@ struct content_library_game
 {
 	char const *folder;
 	char const *title;
-	unsigned long cache_version;
+	uint32_t cache_version;
 	int loader;
 };
 
@@ -106,7 +106,7 @@ struct content_library_game const *content_library_game_get(int index);
 little-endian, then its version) ask for, and its game's index into
 `game_index` (may be NULL; -1 for none): _content_library_loader_none for
 a file no game of the table has, or one without a loader yet. */
-int content_library_loader_for_header(unsigned char const *header, unsigned long size, int *game_index);
+int content_library_loader_for_header(unsigned char const *header, uint32_t size, int *game_index);
 
 /* What MCC's stock map `stem` ("bloodgulch", any case) is: a campaign map,
 a multiplayer map, or none (any other name). */
@@ -141,7 +141,7 @@ int mcc_content_name_is_menu(char const *name);
 
 /* `stem`'s file in MCC's maps folder (d:\mcc\maps\<stem>.map; "ui" is _mcc_content_menu's) into `path`
 (`path_size` bytes): FALSE for a name not of a stock map, or too long. */
-int mcc_content_map_path(char const *stem, char *path, unsigned long path_size);
+int mcc_content_map_path(char const *stem, char *path, uint32_t path_size);
 
 /* The stock map's title, as the menus name it ("Blood Gulch", "The Pillar
 of Autumn"), or NULL. */

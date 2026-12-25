@@ -46,8 +46,8 @@ struct map_loader
 	boolean (*describe)(char const *path, struct map_loader_entry *entry);
 	/* the playable cache file for maps_directory/name.map in path (path_size
 	bytes): made if need be; FALSE and why if it cannot be */
-	boolean (*resolve)(char const *maps_directory, char const *name, char *path, long path_size,
-		char *why, long why_size);
+	boolean (*resolve)(char const *maps_directory, char const *name, char *path, int32_t path_size,
+		char *why, int32_t why_size);
 };
 
 /* ---------- prototypes/MAP_LOADERS.C */
@@ -68,7 +68,7 @@ struct map_loader const *map_loader_for_file(
 
 /* every map in directory each loader takes, given to found (in the
 directory's order); how many */
-long map_loaders_list(
+int32_t map_loaders_list(
 	char const *directory,
 	void (*found)(struct map_loader_entry const *entry, char const *path, void *context),
 	void *context);
@@ -79,8 +79,8 @@ boolean map_loaders_resolve(
 	char const *maps_directory,
 	char const *name,
 	char *path,
-	long path_size,
+	int32_t path_size,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 #endif

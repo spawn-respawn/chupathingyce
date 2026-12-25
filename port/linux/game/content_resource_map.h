@@ -123,7 +123,7 @@ CONTENT_BYTES_INLINE const char *content_resource_path(const struct content_reso
 
 /* the first entry whose path is name (compare: the reader's own, strcmp or
 _stricmp), or -1 */
-CONTENT_BYTES_INLINE long content_resource_find(const struct content_resource_table *table, const char *name,
+CONTENT_BYTES_INLINE int32_t content_resource_find(const struct content_resource_table *table, const char *name,
 	int (*compare)(const char *, const char *))
 {
 	uint32_t index;
@@ -133,17 +133,17 @@ CONTENT_BYTES_INLINE long content_resource_find(const struct content_resource_ta
 		const char *path = content_resource_path(table, index);
 
 		if (path && !compare(path, name))
-			return (long)index;
+			return (int32_t)index;
 	}
 	return -1;
 }
 
 /* the only entry whose path is name: -1 when none is, -2 when more than
 one is */
-CONTENT_BYTES_INLINE long content_resource_find_only(const struct content_resource_table *table, const char *name,
+CONTENT_BYTES_INLINE int32_t content_resource_find_only(const struct content_resource_table *table, const char *name,
 	int (*compare)(const char *, const char *))
 {
-	long found = content_resource_find(table, name, compare);
+	int32_t found = content_resource_find(table, name, compare);
 	uint32_t index;
 
 	for (index = (uint32_t)found + 1; found >= 0 && index < table->count; index++)

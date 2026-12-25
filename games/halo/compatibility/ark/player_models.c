@@ -72,7 +72,7 @@ is left out: its maps have no tag cache to spare for a pack (Forge design,
 #include <string.h>
 
 void platform_log(char const *format, ...);
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 int config_boolean(const char *name);
 
 /* ---------- constants */
@@ -101,8 +101,8 @@ struct player_model_choice
 {
 	char profile[PROFILE_KEY_SIZE];
 	char map[32];
-	unsigned long file_size;
-	unsigned long checksum;
+	uint32_t file_size;
+	uint32_t checksum;
 };
 
 /* ---------- globals */
@@ -118,7 +118,7 @@ static struct
 	struct player_model_choice choices[MAXIMUM_CHOICES];
 	/* the pack loaded with the map now, for the first local player (its
 	first tag, the biped: NONE when there is none) */
-	long unit_tag_index;
+	int32_t unit_tag_index;
 	/* (the settings panel's thread) the choice it made, taken at the top of
 	a frame: -2 none, else its index (0 the stock Spartan) */
 	int volatile panel_request;
@@ -142,10 +142,10 @@ static void give(void)
 	__atomic_store_n(&player_models.lock, 0, __ATOMIC_RELEASE);
 }
 
-static unsigned long fnv32(unsigned long hash, void const *data, unsigned long size)
+static uint32_t fnv32(uint32_t hash, void const *data, uint32_t size)
 {
 	unsigned char const *bytes = data;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < size; index++)
 	{
@@ -243,7 +243,7 @@ static void model_register(struct player_model const *model)
 
 	snprintf(recipe, sizeof(recipe),
 		"# %s: the multiplayer biped of the player's Halo Custom Edition map %s.map (player_models.c)\n"
-		"pack %s\ncemap %s %lu %08lx\nunit multiplayer\n", model->name, model->map, model->pack, model->map,
+		"pack %s\ncemap %s %u %08x\nunit multiplayer\n", model->name, model->map, model->pack, model->map,
 		model->file_size, model->checksum);
 	if (!scene_packs_recipe_register(model->pack, recipe))
 		platform_log("player models: %s: its recipe cannot be kept", model->pack);
@@ -264,16 +264,16 @@ static void panel_list_update(void)
 /* the first local player's profile: the one in use, else the one player 1
 used last (the Halo 3 main menu's nameplate's: a game started from a lobby,
 or from the settings panel, before any profile was chosen for it) */
-long player_models_first_profile(void)
+int32_t player_models_first_profile(void)
 {
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 
 	if (profile_index == NONE)
 		profile_index = player_ui_get_player1_last_used_profile_index();
 	/* (none chosen yet, and the memory card holds one profile: that one) */
 	if (profile_index == NONE)
 	{
-		long indices[8];
+		int32_t indices[8];
 		word count = NUMBEROF(indices);
 
 		player_profiles_enumerate_available_to_local_player_index(0, &count, indices, FALSE);
@@ -286,7 +286,7 @@ long player_models_first_profile(void)
 /* ---------- the choices file */
 
 /* a profile's key: its folder's name */
-static boolean profile_key(long profile_index, char *key, int size)
+static boolean profile_key(int32_t profile_index, char *key, int size)
 {
 	char path[256];
 	char *end, *start;
@@ -370,7 +370,7 @@ static boolean choices_write(void)
 	{
 		struct player_model_choice const *choice = &player_models.choices[index];
 
-		written = fprintf(file, "%s %s %lu %08lx\n", choice->profile, choice->map, choice->file_size, choice->checksum) > 0;
+		written = fprintf(file, "%s %s %u %08x\n", choice->profile, choice->map, choice->file_size, choice->checksum) > 0;
 	}
 	if (fclose(file))
 		written = FALSE;
@@ -421,7 +421,7 @@ void player_models_scan(
 	char host_path[1024];
 	char entry[256];
 	char (*names)[32];
-	long name_count = 0, name_index;
+	int32_t name_count = 0, name_index;
 	void *directory;
 	short count = 0;
 
@@ -444,7 +444,7 @@ void player_models_scan(
 		char const *dot = strrchr(entry, '.');
 
 		/* (<name>.map, the name a map's: no folder, no other dots) */
-		if (!dot || !same_name(dot, ".map") || dot == entry || (unsigned long)(dot - entry) >= sizeof(names[0]))
+		if (!dot || !same_name(dot, ".map") || dot == entry || (uint32_t)(dot - entry) >= sizeof(names[0]))
 			continue;
 		memcpy(names[name_count], entry, (size_t)(dot - entry));
 		names[name_count][dot - entry] = 0;
@@ -464,7 +464,7 @@ void player_models_scan(
 		struct player_model *model = &player_models.models[count];
 		char const *name = names[name_index];
 		char why[SCENE_PACK_WHY_SIZE];
-		unsigned long hash;
+		uint32_t hash;
 		unsigned char identity[8];
 		boolean stock;
 
@@ -498,7 +498,7 @@ void player_models_scan(
 		}
 		if (unit.model_nodes < 1 || unit.model_nodes > MAXIMUM_PACK_NODES)
 		{
-			platform_log("player models: %s.map: its biped %s has a model of %ld nodes, more than a pack draws: left out",
+			platform_log("player models: %s.map: its biped %s has a model of %d nodes, more than a pack draws: left out",
 				name, unit.name, unit.model_nodes);
 			continue;
 		}
@@ -507,7 +507,7 @@ void player_models_scan(
 		snprintf(model->biped, sizeof(model->biped), "%s", unit.name);
 		model->file_size = unit.file_size;
 		model->checksum = unit.checksum;
-		hash = fnv32(2166136261UL, name, (unsigned long)strlen(name));
+		hash = fnv32(2166136261UL, name, (uint32_t)strlen(name));
 		identity[0] = (unsigned char)model->file_size;
 		identity[1] = (unsigned char)(model->file_size >> 8);
 		identity[2] = (unsigned char)(model->file_size >> 16);
@@ -517,10 +517,10 @@ void player_models_scan(
 		identity[6] = (unsigned char)(model->checksum >> 16);
 		identity[7] = (unsigned char)(model->checksum >> 24);
 		hash = fnv32(hash, identity, sizeof(identity));
-		snprintf(model->pack, sizeof(model->pack), "pm_%08lx", hash);
+		snprintf(model->pack, sizeof(model->pack), "pm_%08x", hash);
 		model_name_make(model, unit.name);
 		model_register(model);
-		platform_log("player models: %d: %s - %s of %s.map (%ld nodes), pack %s", count, model->name, unit.name, name,
+		platform_log("player models: %d: %s - %s of %s.map (%d nodes), pack %s", count, model->name, unit.name, name,
 			unit.model_nodes, model->pack);
 		count++;
 	}
@@ -554,7 +554,7 @@ char const *player_models_pack(
 }
 
 short player_models_profile_choice(
-	long profile_index)
+	int32_t profile_index)
 {
 	char key[PROFILE_KEY_SIZE];
 	short index, model;
@@ -585,7 +585,7 @@ short player_models_profile_choice(
 }
 
 boolean player_models_profile_choose(
-	long profile_index,
+	int32_t profile_index,
 	short model_index)
 {
 	char key[PROFILE_KEY_SIZE];
@@ -635,7 +635,7 @@ boolean player_models_profile_choose(
 }
 
 void player_models_map_loaded(
-	long scenario_index)
+	int32_t scenario_index)
 {
 	struct scenario *scenario = scenario_index != NONE ? (struct scenario *)tag_get('scnr', scenario_index) : NULL;
 	short model_index;
@@ -657,8 +657,8 @@ void player_models_map_loaded(
 	pack = player_models_pack(model_index);
 	if (!pack)
 	{
-		platform_log("player models: the first local player's profile (%08lx) plays as the Spartan",
-			(unsigned long)player_models_first_profile());
+		platform_log("player models: the first local player's profile (%08x) plays as the Spartan",
+			(uint32_t)player_models_first_profile());
 		return;
 	}
 	if (!scene_packs_recipe_available(pack, why, sizeof(why)))
@@ -668,7 +668,7 @@ void player_models_map_loaded(
 	}
 	if (scene_packs_load_now(pack))
 	{
-		long roots[1];
+		int32_t roots[1];
 
 		if (scene_packs_roots(pack, roots, 1) == 1 && roots[0] != NONE && tag_get_group_tag(roots[0]) == 'bipd')
 		{
@@ -684,9 +684,9 @@ void player_models_map_loaded(
 	}
 }
 
-long player_models_unit(
-	long player_index,
-	long unit_definition_index)
+int32_t player_models_unit(
+	int32_t player_index,
+	int32_t unit_definition_index)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 
@@ -795,7 +795,7 @@ boolean player_models_command(
 	if (!strcmp(word, "list"))
 	{
 		short model;
-		long profile_index = player_models_first_profile();
+		int32_t profile_index = player_models_first_profile();
 
 		for (model = 0; model < player_models.count; model++)
 			platform_log("player models: %d: %s (%s, %s.map)", model, player_models.models[model].name,

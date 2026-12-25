@@ -1773,16 +1773,16 @@ laps by team, and by absolute player index the first flag and the flags
 touched this lap (NULL: as they are), count of each; the lap's value and
 the rally flag */
 void game_engine_race_set_state(
-	long const *team_laps,
-	long const *first_flags,
-	long const *lap_flags,
-	long count,
-	unsigned long lap_completed_value,
-	long rally_flag)
+	int32_t const *team_laps,
+	int32_t const *first_flags,
+	int32_t const *lap_flags,
+	int32_t count,
+	uint32_t lap_completed_value,
+	int32_t rally_flag)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < count && index < (long)NUMBEROF(race_globals.team_laps); index++)
+	for (index = 0; index < count && index < (int32_t)NUMBEROF(race_globals.team_laps); index++)
 	{
 		if (team_laps)
 			race_globals.team_laps[index] = team_laps[index];

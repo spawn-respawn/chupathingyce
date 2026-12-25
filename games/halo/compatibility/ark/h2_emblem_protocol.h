@@ -104,7 +104,7 @@ int h2_emblem_valid(struct h2_emblem const *emblem);
 /* a player the network does not name (a bot): an appearance of Halo 2's
 player_profile_make's ranges (16 colours, 64 foregrounds, 32 backgrounds)
 from a seed every machine has alike */
-void h2_emblem_from_seed(unsigned long seed, struct h2_emblem *emblem);
+void h2_emblem_from_seed(uint32_t seed, struct h2_emblem *emblem);
 
 void emblem_net_encode(struct emblem_net_message *message, int machine, int controller, int present,
 	struct h2_emblem const *emblem);

@@ -123,7 +123,7 @@ static inline int hit_sound_halo_pc_ting_path(const char *path)
 bytes at offset): as every Halo PC map's tag gives them, one channel of Xbox
 ADPCM at 22050 Hz (the map's sound\sfx\impulse\ting\ting: 3276 bytes,
 91 blocks). 0 if they are not whole blocks of it */
-static inline int hit_sound_halo_pc_samples(unsigned long offset, unsigned long size,
+static inline int hit_sound_halo_pc_samples(uint32_t offset, uint32_t size,
 	struct hit_sound_samples *samples)
 {
 	memset(samples, 0, sizeof(*samples));

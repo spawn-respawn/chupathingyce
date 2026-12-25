@@ -45,7 +45,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef HALO_CONSOLE_NO_FORGE
 
-void *cache_files_tag_instances(long *count);
+void *cache_files_tag_instances(int32_t *count);
 boolean network_game_distributed_client(void);
 
 /* ---------- constants */
@@ -80,7 +80,7 @@ static char const *const shadowrun_content_roots[] =
 #define NUMBER_OF_SHADOWRUN_CONTENT_ROOTS ((short)NUMBEROF(shadowrun_content_roots))
 
 /* the map's own tags of these groups are roots too */
-static unsigned long const shadowrun_content_root_groups[] =
+static uint32_t const shadowrun_content_root_groups[] =
 {
 	'matg', 'weap', 'eqip', 'bipd', 0
 };
@@ -88,7 +88,7 @@ static unsigned long const shadowrun_content_root_groups[] =
 /* the groups whose newer copies are brought in beside the map's of the
 same path and merged into them: the Shadowrun groups, and Halo's that hold
 how the game plays (globals, weapons, items, bipeds, projectiles, damage) */
-static unsigned long const shadowrun_content_forced_groups[] =
+static uint32_t const shadowrun_content_forced_groups[] =
 {
 	'srud', 'srwd', 'srac', 'buym', 'm1ed', 'm2ed', 'm3ed', 't1ed', 't2ed', 't3ed',
 	'matg', 'weap', 'eqip', 'bipd', 'proj', 'jpt!', 0
@@ -129,7 +129,7 @@ enum
 
 struct shadowrun_content_choice
 {
-	unsigned long group;
+	uint32_t group;
 	char const *path;
 	char const *field;
 	short winner;
@@ -168,25 +168,25 @@ static struct
 	boolean loaded;
 	short version;
 	char const *source;
-	long tags_brought;
-	long fields_filled;
-	long clashes;
-	long kept_2004;
-	long unknown_pointers;
-	long first_brought;
+	int32_t tags_brought;
+	int32_t fields_filled;
+	int32_t clashes;
+	int32_t kept_2004;
+	int32_t unknown_pointers;
+	int32_t first_brought;
 	/* (the merge's tag) */
-	unsigned long group;
+	uint32_t group;
 	char const *path;
 	/* the names given the newer copies (shadowrun_content_merge), let go at
 	the next map's load (the table they were in went with its map) */
 	char **names;
-	long name_count;
+	int32_t name_count;
 } shadowrun_content;
 
 /* ---------- private code */
 
 static struct tag_schema_definition const *shadowrun_content_schema(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	struct tag_schema_group const *const *list;
 
@@ -204,9 +204,9 @@ static struct tag_schema_definition const *shadowrun_content_schema(
 }
 
 static boolean shadowrun_content_forced(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
-	unsigned long const *forced;
+	uint32_t const *forced;
 
 	for (forced = shadowrun_content_forced_groups; *forced; forced++)
 	{
@@ -217,7 +217,7 @@ static boolean shadowrun_content_forced(
 }
 
 static void shadowrun_content_group_name(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char name[5])
 {
 	name[0] = (char)(group_tag >> 24);
@@ -275,11 +275,11 @@ static boolean shadowrun_content_clash(
 
 /* a tag's name by its index ("" none) */
 static char const *shadowrun_content_tag_name(
-	long index)
+	int32_t index)
 {
 	struct cache_file_tag_instance *instances;
-	long count;
-	long absolute;
+	int32_t count;
+	int32_t absolute;
 	char const *name;
 
 	if (index == NONE)
@@ -295,13 +295,13 @@ static char const *shadowrun_content_tag_name(
 /* the tag a reference of a newer copy names, as the map has it: a newer
 copy of a forced group whose path the map has, the map's own (which it is
 merged into); any other the same */
-static long shadowrun_content_target(
-	long index)
+static int32_t shadowrun_content_target(
+	int32_t index)
 {
 	struct cache_file_tag_instance *instances;
-	long count;
-	long absolute;
-	long own;
+	int32_t count;
+	int32_t absolute;
+	int32_t own;
 	char const *name;
 
 	if (index == NONE)
@@ -309,7 +309,7 @@ static long shadowrun_content_target(
 	instances = cache_files_tag_instances(&count);
 	absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
 	if (!instances || absolute < shadowrun_content.first_brought || absolute >= count ||
-		!shadowrun_content_forced((unsigned long)instances[absolute].group_tag))
+		!shadowrun_content_forced((uint32_t)instances[absolute].group_tag))
 	{
 		return index;
 	}
@@ -325,16 +325,16 @@ static long shadowrun_content_target(
 
 /* whether a number is a loaded tag's index */
 static boolean shadowrun_content_is_tag_index(
-	unsigned long value)
+	uint32_t value)
 {
 	struct cache_file_tag_instance *instances;
-	long count;
-	long absolute = (long)(value & 0xFFFF);
+	int32_t count;
+	int32_t absolute = (int32_t)(value & 0xFFFF);
 
-	if (value == (unsigned long)NONE || !(value & 0xFFFF0000UL))
+	if (value == (uint32_t)NONE || !(value & 0xFFFF0000UL))
 		return FALSE;
 	instances = cache_files_tag_instances(&count);
-	return instances && absolute < count && (unsigned long)instances[absolute].tag_index == value;
+	return instances && absolute < count && (uint32_t)instances[absolute].tag_index == value;
 }
 
 /* the bytes of a definition's pointer fields (and its structures'),
@@ -342,9 +342,9 @@ strings and runtime values, marked in covered (offset from base): what the
 word by word merge leaves to the fields' own */
 static void shadowrun_content_cover(
 	struct tag_schema_definition const *definition,
-	long base,
+	int32_t base,
 	byte *covered,
-	long size,
+	int32_t size,
 	short depth)
 {
 	struct tag_schema_field const *field;
@@ -353,7 +353,7 @@ static void shadowrun_content_cover(
 		return;
 	for (field = definition->fields; field->type != _tag_schema_terminator; field++)
 	{
-		long length = 0;
+		int32_t length = 0;
 
 		switch (field->type)
 		{
@@ -363,7 +363,7 @@ static void shadowrun_content_cover(
 		case _tag_schema_reference:
 		case _tag_schema_string:
 		case _tag_schema_reset:
-			length = (long)field->size * field->count;
+			length = (int32_t)field->size * field->count;
 			break;
 		case _tag_schema_tag_index:
 			length = 4 * field->count;
@@ -374,7 +374,7 @@ static void shadowrun_content_cover(
 
 			for (item = 0; item < field->count; item++)
 			{
-				shadowrun_content_cover(field->definition, base + field->offset + (long)item * field->size, covered,
+				shadowrun_content_cover(field->definition, base + field->offset + (int32_t)item * field->size, covered,
 					size, (short)(depth + 1));
 			}
 			break;
@@ -399,7 +399,7 @@ static void shadowrun_content_merge_fields(
 	byte const *mine,
 	byte const *theirs,
 	struct tag_schema_definition const *definition,
-	long base,
+	int32_t base,
 	short depth,
 	char const *location)
 {
@@ -413,23 +413,23 @@ static void shadowrun_content_merge_fields(
 
 		for (item = 0; item < field->count; item++)
 		{
-			long offset = field->offset + (long)item * field->size;
+			int32_t offset = field->offset + (int32_t)item * field->size;
 			byte *at = out + offset;
 			byte const *my = mine + offset;
 			byte const *their = theirs + offset;
 			char here[SHADOWRUN_CONTENT_LOCATION];
 
-			snprintf(here, sizeof(here), "%s%s0x%lx", location, location[0] ? "+" : "", base + offset);
+			snprintf(here, sizeof(here), "%s%s0x%x", location, location[0] ? "+" : "", base + offset);
 			switch (field->type)
 			{
 			case _tag_schema_reference:
 			case _tag_schema_tag_index:
 			{
 				boolean reference = field->type == _tag_schema_reference;
-				long my_index = reference ? ((struct tag_reference const *)my)->index : *(long const *)my;
-				long their_index = shadowrun_content_target(
-					reference ? ((struct tag_reference const *)their)->index : *(long const *)their);
-				long result = my_index;
+				int32_t my_index = reference ? ((struct tag_reference const *)my)->index : *(int32_t const *)my;
+				int32_t their_index = shadowrun_content_target(
+					reference ? ((struct tag_reference const *)their)->index : *(int32_t const *)their);
+				int32_t result = my_index;
 
 				/* (a tag whose name the newer map lost - RNA Yard R6 has some,
 				tag_validate.c empties a name in a tag's data - is no value: it
@@ -455,7 +455,7 @@ static void shadowrun_content_merge_fields(
 				}
 				else
 				{
-					*(long *)at = result;
+					*(int32_t *)at = result;
 				}
 				break;
 			}
@@ -464,8 +464,8 @@ static void shadowrun_content_merge_fields(
 				struct tag_block my_block = *(struct tag_block const *)my;
 				struct tag_block their_block = *(struct tag_block const *)their;
 				struct tag_schema_definition const *child = field->definition;
-				long index;
-				long count;
+				int32_t index;
+				int32_t count;
 				byte *into;
 				boolean take_theirs = FALSE;
 				char counts[2][16];
@@ -482,8 +482,8 @@ static void shadowrun_content_merge_fields(
 					break;
 				if (their_block.count != my_block.count)
 				{
-					snprintf(counts[0], sizeof(counts[0]), "%ld", (long)my_block.count);
-					snprintf(counts[1], sizeof(counts[1]), "%ld", (long)their_block.count);
+					snprintf(counts[0], sizeof(counts[0]), "%d", (int32_t)my_block.count);
+					snprintf(counts[1], sizeof(counts[1]), "%d", (int32_t)their_block.count);
 					/* (more elements in the newer build's: its block, with the
 					2004 build's elements merged in) */
 					take_theirs = shadowrun_content_clash(here, "elements", counts[0], counts[1]) &&
@@ -495,7 +495,7 @@ static void shadowrun_content_merge_fields(
 				{
 					char element[SHADOWRUN_CONTENT_LOCATION];
 
-					snprintf(element, sizeof(element), "%s[%ld]", here, index);
+					snprintf(element, sizeof(element), "%s[%d]", here, index);
 					shadowrun_content_merge_element(into + index * child->size,
 						(byte const *)xbox_pointer(my_block.address) + index * child->size,
 						(byte const *)xbox_pointer(their_block.address) + index * child->size,
@@ -526,15 +526,15 @@ static void shadowrun_content_merge_fields(
 				}
 				if (field->type == _tag_schema_file_data && my_data->size == their_data->size)
 					break;
-				snprintf(sizes[0], sizeof(sizes[0]), "%ld bytes", (long)my_data->size);
-				snprintf(sizes[1], sizeof(sizes[1]), "%ld bytes", (long)their_data->size);
+				snprintf(sizes[0], sizeof(sizes[0]), "%d bytes", (int32_t)my_data->size);
+				snprintf(sizes[1], sizeof(sizes[1]), "%d bytes", (int32_t)their_data->size);
 				*(struct tag_data *)at = shadowrun_content_clash(here, "data", sizes[0], sizes[1]) ? *their_data : *my_data;
 				break;
 			}
 			case _tag_schema_string:
 			{
 				char my_text[64], their_text[64];
-				long length = MIN((long)field->size, (long)sizeof(my_text) - 1);
+				int32_t length = MIN((int32_t)field->size, (int32_t)sizeof(my_text) - 1);
 
 				memcpy(my_text, my, (size_t)length);
 				my_text[length] = 0;
@@ -573,8 +573,8 @@ static void shadowrun_content_merge_element(
 	char const *location)
 {
 	static byte covered[SHADOWRUN_CONTENT_MAXIMUM_DEPTH + 1][SHADOWRUN_CONTENT_MAXIMUM_ELEMENT];
-	long size = definition->size;
-	long offset;
+	int32_t size = definition->size;
+	int32_t offset;
 
 	if (depth > SHADOWRUN_CONTENT_MAXIMUM_DEPTH || size <= 0 || size > SHADOWRUN_CONTENT_MAXIMUM_ELEMENT ||
 		mine == theirs)
@@ -590,8 +590,8 @@ static void shadowrun_content_merge_element(
 	the newer copy's bytes there were never kept) */
 	for (offset = 0; offset + 4 <= size; offset += 4)
 	{
-		unsigned long my_value;
-		unsigned long their_value;
+		uint32_t my_value;
+		uint32_t their_value;
 
 		if (covered[depth][offset] || covered[depth][offset + 3])
 			continue;
@@ -599,7 +599,7 @@ static void shadowrun_content_merge_element(
 		memcpy(&their_value, theirs + offset, 4);
 		if (SHADOWRUN_CONTENT_ADDRESS(my_value) || SHADOWRUN_CONTENT_ADDRESS(their_value))
 		{
-			long from = MAX(0L, offset - 12);
+			int32_t from = MAX(0L, offset - 12);
 
 			memset(covered[depth] + from, 1, (size_t)(offset + 4 - from));
 			if (my_value != their_value)
@@ -608,9 +608,9 @@ static void shadowrun_content_merge_element(
 	}
 	for (offset = 0; offset + 4 <= size; offset += 4)
 	{
-		unsigned long my_value;
-		unsigned long their_value;
-		unsigned long value;
+		uint32_t my_value;
+		uint32_t their_value;
+		uint32_t value;
 
 		if (covered[depth][offset] || covered[depth][offset + 3])
 			continue;
@@ -620,23 +620,23 @@ static void shadowrun_content_merge_element(
 		/* (a tag index the schema does not list: as a tag index field) */
 		if (shadowrun_content_is_tag_index(my_value) || shadowrun_content_is_tag_index(their_value))
 		{
-			long target = shadowrun_content_is_tag_index(their_value) ?
-				shadowrun_content_target((long)their_value) : NONE;
+			int32_t target = shadowrun_content_is_tag_index(their_value) ?
+				shadowrun_content_target((int32_t)their_value) : NONE;
 
-			if (target != NONE && (unsigned long)target != my_value)
+			if (target != NONE && (uint32_t)target != my_value)
 			{
 				char here[SHADOWRUN_CONTENT_LOCATION];
 
-				snprintf(here, sizeof(here), "%s%s0x%lx", location, location[0] ? "+" : "", offset);
-				if (!shadowrun_content_is_tag_index(my_value) || my_value == (unsigned long)NONE)
+				snprintf(here, sizeof(here), "%s%s0x%x", location, location[0] ? "+" : "", offset);
+				if (!shadowrun_content_is_tag_index(my_value) || my_value == (uint32_t)NONE)
 				{
-					value = (unsigned long)target;
+					value = (uint32_t)target;
 					shadowrun_content.fields_filled++;
 				}
-				else if (shadowrun_content_clash(here, "tag index", shadowrun_content_tag_name((long)my_value),
+				else if (shadowrun_content_clash(here, "tag index", shadowrun_content_tag_name((int32_t)my_value),
 					shadowrun_content_tag_name(target)))
 				{
-					value = (unsigned long)target;
+					value = (uint32_t)target;
 				}
 			}
 			memcpy(out + offset, &value, 4);
@@ -653,9 +653,9 @@ static void shadowrun_content_merge_element(
 			{
 				char here[SHADOWRUN_CONTENT_LOCATION], my_text[16], their_text[16];
 
-				snprintf(here, sizeof(here), "%s%s0x%lx", location, location[0] ? "+" : "", offset);
-				snprintf(my_text, sizeof(my_text), "%08lx", my_value);
-				snprintf(their_text, sizeof(their_text), "%08lx", their_value);
+				snprintf(here, sizeof(here), "%s%s0x%x", location, location[0] ? "+" : "", offset);
+				snprintf(my_text, sizeof(my_text), "%08x", my_value);
+				snprintf(their_text, sizeof(their_text), "%08x", their_value);
 				if (shadowrun_content_clash(here, "word", my_text, their_text))
 					value = their_value;
 			}
@@ -681,7 +681,7 @@ static void shadowrun_content_point_at_merged(
 
 		for (item = 0; item < field->count; item++)
 		{
-			byte *at = element + field->offset + (long)item * field->size;
+			byte *at = element + field->offset + (int32_t)item * field->size;
 
 			switch (field->type)
 			{
@@ -689,13 +689,13 @@ static void shadowrun_content_point_at_merged(
 				((struct tag_reference *)at)->index = shadowrun_content_target(((struct tag_reference *)at)->index);
 				break;
 			case _tag_schema_tag_index:
-				*(long *)at = shadowrun_content_target(*(long *)at);
+				*(int32_t *)at = shadowrun_content_target(*(int32_t *)at);
 				break;
 			case _tag_schema_block:
 			{
 				struct tag_block *block = (struct tag_block *)at;
 				struct tag_schema_definition const *child = field->definition;
-				long index;
+				int32_t index;
 
 				if (child && child->size > 0 && block->count > 0)
 				{
@@ -720,34 +720,34 @@ merged into the map's; then every reference to such a copy (in the tags
 brought in and in the map's merged tags) made the map's; then the copies
 renamed (their path with "2005\" before it) so that looking a path up
 finds the map's alone. How many were merged */
-static long shadowrun_content_merge(
-	long first_brought)
+static int32_t shadowrun_content_merge(
+	int32_t first_brought)
 {
 	struct cache_file_tag_instance *instances;
-	long count;
-	long index;
-	long merged = 0;
-	long *own_of;
+	int32_t count;
+	int32_t index;
+	int32_t merged = 0;
+	int32_t *own_of;
 
 	instances = cache_files_tag_instances(&count);
 	if (!instances || count <= first_brought)
 		return 0;
 	shadowrun_content.first_brought = first_brought;
-	own_of = malloc(sizeof(long) * (size_t)(count - first_brought));
+	own_of = malloc(sizeof(int32_t) * (size_t)(count - first_brought));
 	if (!own_of)
 		return 0;
 	for (index = first_brought; index < count; index++)
 	{
 		struct cache_file_tag_instance *instance = &instances[index];
-		unsigned long group_tag = (unsigned long)instance->group_tag;
+		uint32_t group_tag = (uint32_t)instance->group_tag;
 		struct tag_schema_definition const *definition;
 		char const *name = xbox_pointer(instance->name);
-		long own;
+		int32_t own;
 
 		own_of[index - first_brought] = NONE;
 		if (!shadowrun_content_forced(group_tag) || !name)
 			continue;
-		own = tag_loaded((long)group_tag, name);
+		own = tag_loaded((int32_t)group_tag, name);
 		if (own == NONE || DATUM_INDEX_TO_ABSOLUTE_INDEX(own) >= first_brought)
 			continue;
 		definition = shadowrun_content_schema(group_tag);
@@ -756,7 +756,7 @@ static long shadowrun_content_merge(
 		own_of[index - first_brought] = own;
 		shadowrun_content.group = group_tag;
 		shadowrun_content.path = name;
-		shadowrun_content_merge_element(tag_get((long)group_tag, own), tag_get((long)group_tag, own),
+		shadowrun_content_merge_element(tag_get((int32_t)group_tag, own), tag_get((int32_t)group_tag, own),
 			xbox_pointer(instance->base_address), definition, 0, "");
 		merged++;
 	}
@@ -764,7 +764,7 @@ static long shadowrun_content_merge(
 	for (index = first_brought; index < count; index++)
 	{
 		struct cache_file_tag_instance *instance = &instances[index];
-		struct tag_schema_definition const *definition = shadowrun_content_schema((unsigned long)instance->group_tag);
+		struct tag_schema_definition const *definition = shadowrun_content_schema((uint32_t)instance->group_tag);
 
 		if (!definition)
 			continue;
@@ -849,18 +849,18 @@ static void shadowrun_content_menus_logo(
 	char const *scenario_name)
 {
 	static char const *const roots[] = { "bitm ui\\shell\\main_menu\\halo_logo" };
-	static unsigned long const forced[] = { 'bitm', 0 };
+	static uint32_t const forced[] = { 'bitm', 0 };
 	char const *config_string(char const *name);
 	char const *menus = config_string("shadowrun.menus");
 	char const *build = getenv("HALO_SHADOWRUN_BUILD");
 	short version = shadowrun_mode_version();
 	struct cache_file_tag_instance *instances;
-	long widget = tag_loaded('DeLa', "ui\\shell\\main_menu\\halo_logo");
-	long own = tag_loaded('bitm', "ui\\shell\\main_menu\\halo_logo");
-	long before;
-	long count;
-	long index;
-	long brought = NONE;
+	int32_t widget = tag_loaded('DeLa', "ui\\shell\\main_menu\\halo_logo");
+	int32_t own = tag_loaded('bitm', "ui\\shell\\main_menu\\halo_logo");
+	int32_t before;
+	int32_t count;
+	int32_t index;
+	int32_t brought = NONE;
 	char why[160];
 	byte *data;
 
@@ -881,7 +881,7 @@ static void shadowrun_content_menus_logo(
 	{
 		char const *name = xbox_pointer(instances[index].name);
 
-		if ((unsigned long)instances[index].group_tag == 'bitm' && name &&
+		if ((uint32_t)instances[index].group_tag == 'bitm' && name &&
 			!_stricmp(name, "ui\\shell\\main_menu\\halo_logo"))
 		{
 			brought = instances[index].tag_index;
@@ -893,7 +893,7 @@ static void shadowrun_content_menus_logo(
 	/* (the widget's background bitmap: its reference's tag index) */
 	for (index = 0; index < 0x80; index += 4)
 	{
-		long value;
+		int32_t value;
 
 		memcpy(&value, data + index, 4);
 		if (value == own)
@@ -921,11 +921,11 @@ tools/shadowrun_dump_compare.py compares two debug.txt files. */
 
 /* (the map's tags once the merge is done: those every machine has alike;
 any after them a unit of this machine's own added, for the check) */
-static long shadowrun_content_shared_tags;
+static int32_t shadowrun_content_shared_tags;
 
 struct shadowrun_content_dump
 {
-	unsigned long hash;
+	uint32_t hash;
 	char const *group;
 	char const *path;
 	boolean fields;
@@ -949,13 +949,13 @@ static void shadowrun_content_dump_add(
 }
 
 static void shadowrun_content_dump_tag_named(
-	long index,
+	int32_t index,
 	char *text,
 	size_t size)
 {
 	struct cache_file_tag_instance *instances;
-	long count;
-	long absolute;
+	int32_t count;
+	int32_t absolute;
 	char group[5];
 
 	instances = cache_files_tag_instances(&count);
@@ -963,10 +963,10 @@ static void shadowrun_content_dump_tag_named(
 	if (index == NONE)
 		snprintf(text, size, "none");
 	else if (!instances || absolute < 0 || absolute >= count)
-		snprintf(text, size, "?%08lx", (unsigned long)index);
+		snprintf(text, size, "?%08x", (uint32_t)index);
 	else
 	{
-		shadowrun_content_group_name((unsigned long)instances[absolute].group_tag, group);
+		shadowrun_content_group_name((uint32_t)instances[absolute].group_tag, group);
 		snprintf(text, size, "%s:%s", group, shadowrun_content_tag_name(index));
 	}
 }
@@ -978,7 +978,7 @@ static void shadowrun_content_dump_fields(
 	struct shadowrun_content_dump *dump,
 	byte const *element,
 	struct tag_schema_definition const *definition,
-	long base,
+	int32_t base,
 	short depth,
 	char const *location)
 {
@@ -992,12 +992,12 @@ static void shadowrun_content_dump_fields(
 
 		for (item = 0; item < field->count; item++)
 		{
-			long offset = field->offset + (long)item * field->size;
+			int32_t offset = field->offset + (int32_t)item * field->size;
 			byte const *at = element + offset;
 			char here[SHADOWRUN_CONTENT_LOCATION];
 			char value[300];
 
-			snprintf(here, sizeof(here), "%s%s0x%lx", location, location[0] ? "+" : "", base + offset);
+			snprintf(here, sizeof(here), "%s%s0x%x", location, location[0] ? "+" : "", base + offset);
 			switch (field->type)
 			{
 			case _tag_schema_reference:
@@ -1005,16 +1005,16 @@ static void shadowrun_content_dump_fields(
 				shadowrun_content_dump_add(dump, here, value);
 				break;
 			case _tag_schema_tag_index:
-				shadowrun_content_dump_tag_named(*(long const *)at, value, sizeof(value));
+				shadowrun_content_dump_tag_named(*(int32_t const *)at, value, sizeof(value));
 				shadowrun_content_dump_add(dump, here, value);
 				break;
 			case _tag_schema_block:
 			{
 				struct tag_block const *block = (struct tag_block const *)at;
 				struct tag_schema_definition const *child = field->definition;
-				long index;
+				int32_t index;
 
-				snprintf(value, sizeof(value), "%ld elements", (long)block->count);
+				snprintf(value, sizeof(value), "%d elements", (int32_t)block->count);
 				shadowrun_content_dump_add(dump, here, value);
 				if (!child || child->size <= 0 || block->count <= 0 || !block->address)
 					break;
@@ -1022,7 +1022,7 @@ static void shadowrun_content_dump_fields(
 				{
 					char element_at[SHADOWRUN_CONTENT_LOCATION];
 
-					snprintf(element_at, sizeof(element_at), "%s[%ld]", here, index);
+					snprintf(element_at, sizeof(element_at), "%s[%d]", here, index);
 					shadowrun_content_dump_element(dump, (byte const *)xbox_pointer(block->address) + index * child->size,
 						child, (short)(depth + 1), element_at);
 				}
@@ -1032,24 +1032,24 @@ static void shadowrun_content_dump_fields(
 			case _tag_schema_file_data:
 			{
 				struct tag_data const *data = (struct tag_data const *)at;
-				unsigned long hash = 2166136261UL;
+				uint32_t hash = 2166136261UL;
 
 				if (field->type == _tag_schema_data && data->size > 0 && data->address)
 				{
 					unsigned char const *bytes = (unsigned char const *)xbox_pointer(data->address);
-					long index;
+					int32_t index;
 
 					for (index = 0; index < data->size; index++)
 						hash = (hash ^ bytes[index]) * 16777619UL & 0xFFFFFFFFUL;
 				}
-				snprintf(value, sizeof(value), "%ld bytes %08lx", (long)data->size, hash);
+				snprintf(value, sizeof(value), "%d bytes %08x", (int32_t)data->size, hash);
 				shadowrun_content_dump_add(dump, here, value);
 				break;
 			}
 			case _tag_schema_string:
 			{
-				long length = MIN((long)field->size, (long)sizeof(value) - 1);
-				long index;
+				int32_t length = MIN((int32_t)field->size, (int32_t)sizeof(value) - 1);
+				int32_t index;
 
 				memcpy(value, at, (size_t)length);
 				value[length] = 0;
@@ -1077,8 +1077,8 @@ static void shadowrun_content_dump_element(
 	char const *location)
 {
 	static byte covered[SHADOWRUN_CONTENT_MAXIMUM_DEPTH + 1][SHADOWRUN_CONTENT_MAXIMUM_ELEMENT];
-	long size = definition->size;
-	long offset;
+	int32_t size = definition->size;
+	int32_t offset;
 
 	if (depth > SHADOWRUN_CONTENT_MAXIMUM_DEPTH || size <= 0 || size > SHADOWRUN_CONTENT_MAXIMUM_ELEMENT || !element)
 		return;
@@ -1087,7 +1087,7 @@ static void shadowrun_content_dump_element(
 	shadowrun_content_cover(definition, 0, covered[depth], size, 0);
 	for (offset = 0; offset + 4 <= size; offset += 4)
 	{
-		unsigned long word;
+		uint32_t word;
 		char here[SHADOWRUN_CONTENT_LOCATION];
 		char value[300];
 
@@ -1097,13 +1097,13 @@ static void shadowrun_content_dump_element(
 		word &= 0xFFFFFFFFUL;
 		if (!word)
 			continue;
-		snprintf(here, sizeof(here), "%s%s0x%lx", location, location[0] ? "+" : "", offset);
+		snprintf(here, sizeof(here), "%s%s0x%x", location, location[0] ? "+" : "", offset);
 		if (SHADOWRUN_CONTENT_ADDRESS(word))
 			snprintf(value, sizeof(value), "address");
 		else if (shadowrun_content_is_tag_index(word))
-			shadowrun_content_dump_tag_named((long)word, value, sizeof(value));
+			shadowrun_content_dump_tag_named((int32_t)word, value, sizeof(value));
 		else
-			snprintf(value, sizeof(value), "%08lx", word);
+			snprintf(value, sizeof(value), "%08x", word);
 		shadowrun_content_dump_add(dump, here, value);
 	}
 }
@@ -1114,9 +1114,9 @@ static void shadowrun_content_dump_map(
 	char const *setting = getenv("HALO_SHADOWRUN_DUMP");
 	char const *filter = NULL;
 	struct cache_file_tag_instance *instances;
-	unsigned long map_hash = 2166136261UL;
-	long count;
-	long index;
+	uint32_t map_hash = 2166136261UL;
+	int32_t count;
+	int32_t index;
 
 	if (!setting || !setting[0])
 		return;
@@ -1128,12 +1128,12 @@ static void shadowrun_content_dump_map(
 	for (index = 0; index < count; index++)
 	{
 		struct cache_file_tag_instance *instance = &instances[index];
-		struct tag_schema_definition const *definition = shadowrun_content_schema((unsigned long)instance->group_tag);
+		struct tag_schema_definition const *definition = shadowrun_content_schema((uint32_t)instance->group_tag);
 		struct shadowrun_content_dump dump;
 		char group[5];
 		char const *name = xbox_pointer(instance->name);
 
-		shadowrun_content_group_name((unsigned long)instance->group_tag, group);
+		shadowrun_content_group_name((uint32_t)instance->group_tag, group);
 		dump.hash = 2166136261UL;
 		dump.group = group;
 		dump.path = name ? name : "?";
@@ -1142,10 +1142,10 @@ static void shadowrun_content_dump_map(
 			shadowrun_content_dump_element(&dump, (byte const *)xbox_pointer(instance->base_address), definition, 0, "");
 		else
 			shadowrun_content_dump_add(&dump, "", "no schema");
-		shadowrun_mode_log("srtag|%s|%s|%08lx", group, dump.path, dump.hash);
+		shadowrun_mode_log("srtag|%s|%s|%08x", group, dump.path, dump.hash);
 		map_hash = (map_hash ^ dump.hash) * 16777619UL & 0xFFFFFFFFUL;
 	}
-	shadowrun_mode_log("srmap|%s|%ld|%08lx|%ld", scenario_name, count, map_hash, shadowrun_content_shared_tags);
+	shadowrun_mode_log("srmap|%s|%d|%08x|%d", scenario_name, count, map_hash, shadowrun_content_shared_tags);
 }
 
 /* ---------- public code */
@@ -1159,11 +1159,11 @@ static void shadowrun_content_tags_merge(
 	char *root_text = NULL;
 	struct cache_file_tag_instance *instances;
 	char why[160];
-	long before;
-	long after;
-	long found = 0;
-	long merged;
-	long index;
+	int32_t before;
+	int32_t after;
+	int32_t found = 0;
+	int32_t merged;
+	int32_t index;
 	short root_count = 0;
 	short first;
 	short map;
@@ -1226,13 +1226,13 @@ static void shadowrun_content_tags_merge(
 	root_text = malloc((size_t)SHADOWRUN_CONTENT_MAXIMUM_ROOTS * 256);
 	for (index = 0; root_text && instances && index < before && root_count < SHADOWRUN_CONTENT_MAXIMUM_ROOTS; index++)
 	{
-		unsigned long const *group;
+		uint32_t const *group;
 		char const *name = xbox_pointer(instances[index].name);
 		char *text = root_text + root_count * 256;
 		char group_name[5];
 		short other;
 
-		for (group = shadowrun_content_root_groups; *group && *group != (unsigned long)instances[index].group_tag; group++)
+		for (group = shadowrun_content_root_groups; *group && *group != (uint32_t)instances[index].group_tag; group++)
 			;
 		if (!*group || !name || strlen(name) > 240)
 			continue;
@@ -1247,7 +1247,7 @@ static void shadowrun_content_tags_merge(
 	for (first = 0; first < root_count; first += SHADOWRUN_CONTENT_ROOTS_A_CALL)
 	{
 		short count = (short)MIN(SHADOWRUN_CONTENT_ROOTS_A_CALL, root_count - first);
-		long brought;
+		int32_t brought;
 
 		shadowrun_mode_log("content: %s: roots %d to %d of %d from %s.map, from %s", scenario_name, first,
 			first + count - 1, root_count, source, roots[first]);
@@ -1271,8 +1271,8 @@ static void shadowrun_content_tags_merge(
 	merged = shadowrun_content_merge(before);
 	shadowrun_content.merged = TRUE;
 	shadowrun_content.tags_brought = after - before;
-	shadowrun_mode_log("content: version %s: %s: %ld of %d roots found in %s.map, %ld tags brought in; %ld of its tags merged into the "
-		"map's: %ld fields filled, %ld clashes (%ld kept the 2004 build's, the rest the newer build's), %ld addresses of "
+	shadowrun_mode_log("content: version %s: %s: %d of %d roots found in %s.map, %d tags brought in; %d of its tags merged into the "
+		"map's: %d fields filled, %d clashes (%d kept the 2004 build's, the rest the newer build's), %d addresses of "
 		"blocks the schemas do not know kept the map's", shadowrun_mode_version_name(shadowrun_content.version),
 		scenario_name, found, root_count, source,
 		shadowrun_content.tags_brought, merged, shadowrun_content.fields_filled, shadowrun_content.clashes,

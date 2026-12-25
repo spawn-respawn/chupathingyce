@@ -49,7 +49,7 @@ struct mock_buffer
 static struct mock_surface surfaces[MOCK_SURFACES];
 static struct mock_buffer buffers[MOCK_BUFFERS];
 static int display_token;
-static unsigned long pictures_encoded;
+static uint32_t pictures_encoded;
 /* the first luma byte of the last surface written through a derived image
 (the test's pictures are one shade: it shows they reached the GPU's frame) */
 static int last_luma = -1;
@@ -82,7 +82,7 @@ VAStatus vaTerminate(VADisplay dpy)
 }
 
 /* (the test's: what the stand-in saw) */
-unsigned long mock_va_pictures(void)
+uint32_t mock_va_pictures(void)
 {
 	return pictures_encoded;
 }

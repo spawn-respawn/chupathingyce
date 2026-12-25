@@ -238,10 +238,10 @@ enum { PLAYER_PROFILES_HELD = 8 };
 
 static struct
 {
-	long generation;
-	long count;
-	long next;
-	long indices[PLAYER_PROFILES_HELD];
+	int32_t generation;
+	int32_t count;
+	int32_t next;
+	int32_t indices[PLAYER_PROFILES_HELD];
 	struct player_profile profiles[PLAYER_PROFILES_HELD];
 } player_profiles_held;
 
@@ -249,7 +249,7 @@ static struct
 static void player_profiles_held_check(
 	void)
 {
-	long generation = saved_game_files_generation;
+	int32_t generation = saved_game_files_generation;
 
 	if (player_profiles_held.generation != generation)
 	{
@@ -262,10 +262,10 @@ static void player_profiles_held_check(
 }
 
 static boolean player_profile_held_get(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile)
 {
-	long i;
+	int32_t i;
 
 	player_profiles_held_check();
 	for (i = 0; i < player_profiles_held.count; i++)
@@ -281,10 +281,10 @@ static boolean player_profile_held_get(
 }
 
 static void player_profile_held_set(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile const *profile)
 {
-	long i;
+	int32_t i;
 
 	player_profiles_held_check();
 	for (i = 0; i < player_profiles_held.count; i++)
@@ -603,7 +603,7 @@ boolean player_profile_get(
 	{
 #ifdef HALO_CONSOLE_SAFE_SAVES
 		/* port: held in memory (player_profiles_held), read once */
-		long generation = saved_game_files_generation;
+		int32_t generation = saved_game_files_generation;
 
 		if (player_profile_held_get(player_profile_index, profile))
 			return TRUE;

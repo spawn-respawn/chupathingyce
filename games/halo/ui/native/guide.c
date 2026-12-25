@@ -759,14 +759,14 @@ static struct
 	struct social_match match;
 	int match_serial;
 	boolean match_known;
-	unsigned long match_heard;
+	uint32_t match_heard;
 	boolean match_pick;
 	boolean match_acting;
 	int match_result_seen;
 	char match_joining[SOCIAL_MATCH_ID_SIZE];
 	/* the ticket last given to Delta Peer (hex, as the site said it) */
 	char match_ticket[SOCIAL_MATCH_TICKET_SIZE];
-	unsigned long match_join_time;
+	uint32_t match_join_time;
 	boolean match_joined;
 	char match_done[SOCIAL_MATCH_ID_SIZE];
 	boolean match_played;
@@ -3178,7 +3178,7 @@ static void match_has_refresh(void)
 	boolean all = map_family_resources_ready(NULL, 0);
 
 	for (index = 0; all && index < (short)NUMBEROF(custom_edition); index++)
-		all = map_family_find(_map_family_custom_edition, custom_edition[index], path, (long)sizeof(path));
+		all = map_family_find(_map_family_custom_edition, custom_edition[index], path, (int32_t)sizeof(path));
 	if (all)
 		social_copy_text(has, sizeof(has), "xbox,ce");
 #endif
@@ -3409,7 +3409,7 @@ static void match_update(void)
 		{
 			if (!guide.match_test_searched && main_menu_is_active() && !guide.party.has && !guide.party_acting)
 			{
-				static unsigned long joined_time;
+				static uint32_t joined_time;
 
 				if (!joined_time || system_milliseconds() - joined_time >= 15000)
 				{
@@ -3428,7 +3428,7 @@ static void match_update(void)
 				(!guide.party.has || guide.party.member_count >= 1))
 			{
 				/* (a party's leader waits for its members a few seconds) */
-				static unsigned long listed_time;
+				static uint32_t listed_time;
 
 				if (!listed_time)
 					listed_time = system_milliseconds() | 1;

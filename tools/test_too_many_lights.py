@@ -14,7 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 LIGHTS = (ROOT / "source" / "rasterizer" / "rasterizer_lights.c").read_text(encoding="utf-8")
-OBJECT_LIGHTS = (ROOT / "source" / "objects" / "object_lights.c").read_text(encoding="utf-8")
+OBJECT_LIGHTS = (ROOT / "games" / "halo" / "gameplay" / "objects" / "object_lights.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

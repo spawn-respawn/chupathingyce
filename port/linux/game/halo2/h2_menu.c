@@ -130,7 +130,7 @@ shares its guard) */
 #endif
 
 char const *h2_maps_directory(void);
-void h2_level_folder_file(char const *file, char *path, long path_size);
+void h2_level_folder_file(char const *file, char *path, int32_t path_size);
 
 void platform_log(char const *format, ...);
 
@@ -169,28 +169,28 @@ enum
 
 static struct
 {
-	long scenario_index;        /* the level the file was read for (NONE none) */
+	int32_t scenario_index;        /* the level the file was read for (NONE none) */
 	boolean loaded;
 	struct h2_menu_file *file;
-	long bitmap_tags[H2_MENU_MAXIMUM_BITMAPS];
-	long bitmap_other_tags[H2_MENU_MAXIMUM_BITMAPS];
-	long font_tags[H2_MENU_MAXIMUM_FONTS];
+	int32_t bitmap_tags[H2_MENU_MAXIMUM_BITMAPS];
+	int32_t bitmap_other_tags[H2_MENU_MAXIMUM_BITMAPS];
+	int32_t font_tags[H2_MENU_MAXIMUM_FONTS];
 	/* the screens open (the top the one drawn) and each one's focus */
 	short stack[H2_MENU_STACK];
 	short depth;
-	long focus[H2_MENU_SCREENS];
+	int32_t focus[H2_MENU_SCREENS];
 	short difficulty;           /* (the difficulty chosen: the level select's) */
 	char level[96];             /* (the level chosen: its difficulty next) */
 	short game_kind;            /* (multiplayer: 0 split screen, 1 system link, 2 Create Party) */
 	char variant[32];           /* (the game type chosen: this engine's variant) */
-	unsigned long focus_time;   /* (when the focus came to it: its animation) */
-	unsigned long open_time;    /* (when the screen on top opened: its elements' animations in) */
+	uint32_t focus_time;   /* (when the focus came to it: its animation) */
+	uint32_t open_time;    /* (when the screen on top opened: its elements' animations in) */
 	boolean attract_shown;      /* (the attract screen shown this run) */
 	short closing;              /* (the screen just left - closed or covered -: its animations out; NONE) */
-	unsigned long close_time;
-	unsigned long start_time;
+	uint32_t close_time;
+	uint32_t start_time;
 	boolean held[NUMBER_OF_H2_MENU_INPUTS];
-	unsigned long next_repeat[NUMBER_OF_H2_MENU_INPUTS];
+	uint32_t next_repeat[NUMBER_OF_H2_MENU_INPUTS];
 	boolean asked;              /* (the main menu asked for the level once) */
 	boolean leaving;
 	boolean pause;              /* (a Halo 2 level's: its pause open) */
@@ -205,7 +205,7 @@ static struct
 	boolean returning;          /* (a game started here: this menu again after it) */
 	boolean outside_join;       /* (a join begun outside this menu, its player not yet in: h2_menu_outside_join_update) */
 	boolean outside_joined;     /* (this menu's game was joined from outside it: its main menu after, not a screen of its own) */
-	unsigned long outside_since; /* (when that join began: given up if no client comes) */
+	uint32_t outside_since; /* (when that join began: given up if no client comes) */
 	boolean outside_client;     /* (its network client was seen) */
 	boolean outside_landed;     /* (its client reached the game's lobby or the game) */
 	boolean away;               /* (... and that game since begun) */
@@ -222,10 +222,10 @@ static struct
 	lobby asked for again had the first player alone; the lobby shown
 	again asks its host for them) */
 	boolean split_playing[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-	long split_profile_index[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+	int32_t split_profile_index[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	struct player_profile split_profile[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	boolean split_rejoin;       /* (... to be put back in the next lobby shown) */
-	unsigned long split_rejoin_time; /* (... when they were last asked for) */
+	uint32_t split_rejoin_time; /* (... when they were last asked for) */
 } h2_menu = { NONE };
 
 /* (each frame of a split screen game) who plays it beside the first player,
@@ -278,7 +278,7 @@ static boolean h2_menu_split_player_in(struct network_game const *game, short co
 /* (each frame of the split screen lobby shown again after a game) the game's
 other players asked for again, on their profiles, once the first player is
 in: as their START pressed in the lobby asks for them. Done when all are in */
-static void h2_menu_split_players_rejoin(unsigned long now)
+static void h2_menu_split_players_rejoin(uint32_t now)
 {
 	void *client = global_network_game_client_get();
 	struct network_game *game = network_game_get_game();
@@ -294,7 +294,7 @@ static void h2_menu_split_players_rejoin(unsigned long now)
 			continue;
 		waiting = TRUE;
 		/* (asked once a second until the host has them) */
-		if (h2_menu.split_rejoin_time && (long)(now - h2_menu.split_rejoin_time) < 1000)
+		if (h2_menu.split_rejoin_time && (int32_t)(now - h2_menu.split_rejoin_time) < 1000)
 			continue;
 		player_ui_set_active_player_profile(controller, h2_menu.split_profile_index[controller],
 			&h2_menu.split_profile[controller]);
@@ -306,7 +306,7 @@ static void h2_menu_split_players_rejoin(unsigned long now)
 		platform_log("h2 lobby: the split screen game's players are in the lobby again");
 		h2_menu_split_players_forget();
 	}
-	else if (!h2_menu.split_rejoin_time || (long)(now - h2_menu.split_rejoin_time) >= 1000)
+	else if (!h2_menu.split_rejoin_time || (int32_t)(now - h2_menu.split_rejoin_time) >= 1000)
 		h2_menu.split_rejoin_time = now ? now : 1;
 }
 
@@ -318,11 +318,11 @@ static struct
 	char hint[96];              /* (our words under it: what to type, why DONE did not join) */
 	char error[256];            /* the error dialog's words */
 	boolean looking_up;         /* (a code joined from here: its lookup watched at this engine's menus) */
-	unsigned long looked_up_at;
+	uint32_t looked_up_at;
 	boolean held_keys[64];
 	boolean capitals, shifted;  /* (a name: CAPS LOCK held, SHIFT for one letter) */
 	boolean then_browse;        /* (the beta's XBOX LIVE: the games' list once named) */
-	long cursor;                /* (where the next letter goes: a place in code) */
+	int32_t cursor;                /* (where the next letter goes: a place in code) */
 	boolean selected;           /* (the name as it was, selected: the first letter typed replaces it, as the Xbox's) */
 	boolean typing;             /* (the PC's keys this screen's text, platform_text_field's) */
 } h2_menu_keyboard;
@@ -557,7 +557,7 @@ joined - a game in progress is loaded at once, that screen never up, and a
 machine with no player is dropped */
 void h2_menu_outside_join_update(void)
 {
-	static unsigned long asked_at;
+	static uint32_t asked_at;
 	struct network_game_client *client = global_network_game_client_get();
 	struct network_game *game;
 	short state_data = 0;
@@ -683,7 +683,7 @@ static short h2_menu_screen(void)
 static boolean h2_menu_campaign_master_valid;
 boolean game_state_port_profile_directory(char *path);
 unsigned long long vita_host_time_us(void);
-void platform_heap_usage(unsigned long *in_use, unsigned long *capacity);
+void platform_heap_usage(uint32_t *in_use, uint32_t *capacity);
 void platform_memory_log(const char *when, const char *map_name);
 void platform_contiguous_side_begin(void);
 void platform_contiguous_side_end(void);
@@ -720,22 +720,22 @@ struct h2_menu_texture
 	char path[64];
 	char map[40];                 /* (lazy: the MCC map it is made from) */
 	struct bitmap_data *bitmap;   /* (NULL: not made yet, or let go) */
-	long bitmap_tag;
+	int32_t bitmap_tag;
 	short image;
 	boolean lazy, halve, failed;
-	unsigned long bytes;
-	unsigned long drawn;          /* (h2_menu_frame when last drawn) */
+	uint32_t bytes;
+	uint32_t drawn;          /* (h2_menu_frame when last drawn) */
 };
 struct h2_menu_textures
 {
 	boolean read;               /* (tried once: the lobby's) */
-	long count, capacity;
+	int32_t count, capacity;
 	struct h2_menu_texture *entries;
 };
 
 static struct h2_menu_textures h2_menu_art, h2_menu_level;
 /* (the level h2_menu_level was made for; NONE none) */
-static long h2_menu_level_scenario = NONE;
+static int32_t h2_menu_level_scenario = NONE;
 /* (the lobby's menu made at load, kept for the lobby's next read: the main
 menu's make takes seconds on a Vita, a copy of its menu 600 KB) */
 static struct h2_menu_file *h2_menu_lobby_made;
@@ -744,8 +744,8 @@ from here, not made again, when the postgame report - the lobby's menu -
 and the level take turns at h2_menu_load each frame) */
 static struct h2_menu_file *h2_menu_level_made;
 /* (lazy textures: the frame, the bytes made now, the map open this frame) */
-static unsigned long h2_menu_frame;
-static unsigned long h2_menu_lazy_bytes;
+static uint32_t h2_menu_frame;
+static uint32_t h2_menu_lazy_bytes;
 static struct { struct h2_cache *cache; char map[40]; } h2_menu_lazy_open;
 
 static void h2_menu_texture_release(struct h2_menu_texture *entry)
@@ -762,7 +762,7 @@ static void h2_menu_texture_release(struct h2_menu_texture *entry)
 
 static void h2_menu_textures_discard(struct h2_menu_textures *textures)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < textures->count; k++)
 		h2_menu_texture_release(&textures->entries[k]);
@@ -779,7 +779,7 @@ static struct h2_menu_texture *h2_menu_texture_entry(struct h2_menu_textures *te
 
 	if (textures->count >= textures->capacity)
 	{
-		long capacity = textures->capacity ? textures->capacity * 2 : 32;
+		int32_t capacity = textures->capacity ? textures->capacity * 2 : 32;
 		struct h2_menu_texture *entries = realloc(textures->entries, (size_t)capacity * sizeof(*entries));
 
 		if (!entries)
@@ -823,7 +823,7 @@ static struct bitmap_data *h2_menu_texture_new(char const *name, unsigned short 
 	{
 		void *copy;
 
-		bitmap->base_address = (unsigned long)(__UINTPTR_TYPE__)h2_heap_address_for(pixels, (size_t)width * height * 4, &copy);
+		bitmap->base_address = (uint32_t)(__UINTPTR_TYPE__)h2_heap_address_for(pixels, (size_t)width * height * 4, &copy);
 		staged = copy;
 	}
 	/* (its memory the side blocks': on the Vita user RAM, outside the
@@ -846,11 +846,11 @@ static struct bitmap_data *h2_menu_texture_new(char const *name, unsigned short 
 	the art file's and the menu made at load compared) */
 	if (getenv("HALO_H2_MENU_TEXTURE_LOG"))
 	{
-		unsigned long hash = 2166136261UL, k;
+		uint32_t hash = 2166136261UL, k;
 
-		for (k = 0; k < (unsigned long)width * height * 4; k++)
+		for (k = 0; k < (uint32_t)width * height * 4; k++)
 			hash = (hash ^ pixels[k]) * 16777619UL;
-		platform_log("h2 menu texture: %s %ux%u %08lx", name, (unsigned)width, (unsigned)height, hash & 0xFFFFFFFFUL);
+		platform_log("h2 menu texture: %s %ux%u %08x", name, (unsigned)width, (unsigned)height, hash & 0xFFFFFFFFUL);
 	}
 	return bitmap;
 }
@@ -871,7 +871,7 @@ static boolean h2_menu_texture_add(struct h2_menu_textures *textures, char const
 		return FALSE;
 	}
 	entry->bitmap = bitmap;
-	entry->bytes = (unsigned long)width * height * 4;
+	entry->bytes = (uint32_t)width * height * 4;
 	return TRUE;
 }
 
@@ -885,7 +885,7 @@ static boolean h2_menu_loaded_texture(void *context, char const *path, unsigned 
 }
 
 /* (h2_menu_make_loaded) an image to be made when first drawn, recorded */
-static void h2_menu_loaded_lazy(void *context, char const *path, char const *map_name, long bitmap_tag, short image, boolean halve)
+static void h2_menu_loaded_lazy(void *context, char const *path, char const *map_name, int32_t bitmap_tag, short image, boolean halve)
 {
 	struct h2_menu_texture *entry = h2_menu_texture_entry((struct h2_menu_textures *)context, path);
 
@@ -906,19 +906,19 @@ static boolean h2_menu_lazy_texture(void *context, char const *path, unsigned sh
 
 	if (!(entry->bitmap = h2_menu_texture_new(path, width, height, pixels, FALSE)))
 		return FALSE;
-	entry->bytes = (unsigned long)width * height * 4;
+	entry->bytes = (uint32_t)width * height * 4;
 	h2_menu_lazy_bytes += entry->bytes;
 	return TRUE;
 }
 
 /* (HALO_H2_MENU_LAZY_KB) the lazy textures' budget: past it, those not
 drawn this frame or the last are let go, the least recently drawn first */
-static unsigned long h2_menu_lazy_budget(void)
+static uint32_t h2_menu_lazy_budget(void)
 {
-	static unsigned long budget;
+	static uint32_t budget;
 
 	if (!budget)
-		budget = (getenv("HALO_H2_MENU_LAZY_KB") ? (unsigned long)atol(getenv("HALO_H2_MENU_LAZY_KB")) : 32768UL) * 1024UL;
+		budget = (getenv("HALO_H2_MENU_LAZY_KB") ? (uint32_t)atol(getenv("HALO_H2_MENU_LAZY_KB")) : 32768UL) * 1024UL;
 	return budget;
 }
 
@@ -928,7 +928,7 @@ static void h2_menu_lazy_trim(void)
 	{
 		struct h2_menu_textures *sets[2] = { &h2_menu_art, &h2_menu_level };
 		struct h2_menu_texture *oldest = NULL;
-		long s, k;
+		int32_t s, k;
 
 		for (s = 0; s < 2; s++)
 		{
@@ -971,7 +971,7 @@ static void h2_menu_lazy_make(struct h2_menu_texture *entry)
 	if (heap)
 		h2_build_heap_end();
 	if (getenv("HALO_H2_MENU_LAZY_LOG"))
-		platform_log("h2 menu: %s made from %s in %.1f ms (%lu KB of lazy textures)", entry->path, entry->map,
+		platform_log("h2 menu: %s made from %s in %.1f ms (%u KB of lazy textures)", entry->path, entry->map,
 			(vita_host_time_us() - started) / 1000.0, h2_menu_lazy_bytes / 1024);
 }
 
@@ -993,9 +993,9 @@ make's own memory the builder's heap (user RAM, not the C heap:
 h2_build_heap.h): FALSE when anything fails (the textures let go) */
 static boolean h2_menu_make_at_load(char const *map_name, short what, struct h2_menu_file *menu, struct h2_menu_textures *textures)
 {
-	long count;
+	int32_t count;
 	unsigned long long started = vita_host_time_us();
-	unsigned long heap_before, heap_after, capacity;
+	uint32_t heap_before, heap_after, capacity;
 	boolean ok, heap = !h2_build_heap_active();
 
 	h2_menu_textures_discard(textures);
@@ -1011,9 +1011,9 @@ static boolean h2_menu_make_at_load(char const *map_name, short what, struct h2_
 		h2_menu_textures_discard(textures);
 		return FALSE;
 	}
-	platform_log("h2 menu: %s%s: %ld bitmaps made textures at load in %.0f ms (no file; C heap %+ld KB)", map_name,
+	platform_log("h2 menu: %s%s: %d bitmaps made textures at load in %.0f ms (no file; C heap %+d KB)", map_name,
 		what == H2_MENU_MADE_ART ? " (the lobby's)" : what == H2_MENU_MADE_LAZY ? " (its images made when drawn)" : "", count,
-		(vita_host_time_us() - started) / 1000.0, ((long)heap_after - (long)heap_before) / 1024);
+		(vita_host_time_us() - started) / 1000.0, ((int32_t)heap_after - (int32_t)heap_before) / 1024);
 	return TRUE;
 }
 
@@ -1023,9 +1023,9 @@ art, a level's made at load) */
 #define H2_MENU_LEVEL_TAG 0x7FFD0000L
 #define H2_MENU_TEXTURE_TAGS 0x1000L
 
-static long h2_menu_textures_find(struct h2_menu_textures const *textures, char const *name)
+static int32_t h2_menu_textures_find(struct h2_menu_textures const *textures, char const *name)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < textures->count && k < H2_MENU_TEXTURE_TAGS; k++)
 	{
@@ -1038,9 +1038,9 @@ static long h2_menu_textures_find(struct h2_menu_textures const *textures, char 
 /* a menu bitmap's tag: the level's, or one of this menu's own textures -
 (the lobby) its art's, H2_MENU_ART_TAG and its place; (a level, made at
 load) H2_MENU_LEVEL_TAG and its place (h2_menu_bitmap) */
-static long h2_menu_tag(char const *name)
+static int32_t h2_menu_tag(char const *name)
 {
-	long k;
+	int32_t k;
 
 	if (h2_menu.lobby_loading)
 	{
@@ -1113,9 +1113,9 @@ static void h2_menu_hide_unavailable(struct h2_menu_file *f)
 {
 	static short const screens[] = { H2_MENU_SCREEN_MAIN, H2_MENU_SCREEN_SETTINGS, H2_MENU_SCREEN_PLAYER, H2_MENU_SCREEN_VIDEO,
 		H2_MENU_SCREEN_AUDIO, H2_MENU_SCREEN_LIVE, H2_MENU_SCREEN_GAME_SELECT };
-	long s, k, kept, hidden = 0;
+	int32_t s, k, kept, hidden = 0;
 
-	for (s = 0; s < (long)NUMBEROF(screens); s++)
+	for (s = 0; s < (int32_t)NUMBEROF(screens); s++)
 	{
 		struct h2_menu_file_screen *screen = &f->screens[screens[s]];
 
@@ -1137,13 +1137,13 @@ static void h2_menu_hide_unavailable(struct h2_menu_file *f)
 		screen->item_count = kept;
 	}
 	if (hidden)
-		platform_log("h2 menu: %ld rows with nothing behind them left off the lists", hidden);
+		platform_log("h2 menu: %d rows with nothing behind them left off the lists", hidden);
 }
 
 static void h2_menu_main_additions(struct h2_menu_file_screen *screen)
 {
 	static char const *const rows[][2] = { { "ark_media", N_("MEDIA") }, { "ark_modes", N_("EXTRAS") } };
-	long quit, k, r;
+	int32_t quit, k, r;
 
 	h2_menu_words_english = FALSE;
 	for (k = 0; k < screen->item_count; k++)
@@ -1153,7 +1153,7 @@ static void h2_menu_main_additions(struct h2_menu_file_screen *screen)
 	}
 	for (quit = 0; quit < screen->item_count && strcmp(screen->item_ids[quit], "quit"); quit++)
 		;
-	for (r = 0; r < (long)NUMBEROF(rows) && screen->item_count < H2_MENU_MAXIMUM_ITEMS; r++)
+	for (r = 0; r < (int32_t)NUMBEROF(rows) && screen->item_count < H2_MENU_MAXIMUM_ITEMS; r++)
 	{
 		for (k = screen->item_count; k > quit; k--)
 		{
@@ -1186,14 +1186,14 @@ static void h2_menu_controller_additions(struct h2_menu_file_screen *screen)
 		{ "ark_mouse_inversion", N_("Mouse Inversion"), N_("Choose whether moving the mouse forward looks up or down.") },
 	};
 	int config_setting_kind(char const *name);
-	long at, k, r;
+	int32_t at, k, r;
 
 	if (screen->item_count <= 0 || config_setting_kind("input.mouse_sensitivity") < 0 || config_setting_kind("input.invert_mouse") < 0)
 		return;
 	for (at = 0; at < screen->item_count && strcmp(screen->item_ids[at], "invert_look"); at++)
 		;
 	at = at < screen->item_count ? at + 1 : screen->item_count;
-	for (r = 0; r < (long)NUMBEROF(rows) && screen->item_count < H2_MENU_MAXIMUM_ITEMS; r++, at++)
+	for (r = 0; r < (int32_t)NUMBEROF(rows) && screen->item_count < H2_MENU_MAXIMUM_ITEMS; r++, at++)
 	{
 		for (k = screen->item_count; k > at; k--)
 		{
@@ -1231,11 +1231,11 @@ frame, each load remaking the menu) */
 static struct h2_menu_slot
 {
 	boolean valid;
-	long scenario_index;
+	int32_t scenario_index;
 	struct h2_menu_file *file;
-	long bitmap_tags[H2_MENU_MAXIMUM_BITMAPS];
-	long bitmap_other_tags[H2_MENU_MAXIMUM_BITMAPS];
-	long font_tags[H2_MENU_MAXIMUM_FONTS];
+	int32_t bitmap_tags[H2_MENU_MAXIMUM_BITMAPS];
+	int32_t bitmap_other_tags[H2_MENU_MAXIMUM_BITMAPS];
+	int32_t font_tags[H2_MENU_MAXIMUM_FONTS];
 } h2_menu_slots[2];
 /* (the menu loads write to this one; a switch points h2_menu.file at a slot's) */
 static struct h2_menu_file *h2_menu_load_file;
@@ -1263,7 +1263,7 @@ static void h2_menu_slot_keep(int which)
 }
 
 /* from the other slot's menu to this one's, both kept: TRUE, switched */
-static boolean h2_menu_slot_switch(int which, long scenario_index)
+static boolean h2_menu_slot_switch(int which, int32_t scenario_index)
 {
 	struct h2_menu_slot *slot = &h2_menu_slots[which], *other = &h2_menu_slots[!which];
 
@@ -1287,10 +1287,10 @@ static char h2_menu_main_chosen[96];
 
 static void h2_menu_load(void)
 {
-	long k;
+	int32_t k;
 	struct h2_menu_file *f;
 	boolean made = FALSE;
-	long wanted = h2_menu.lobby_loading ? H2_MENU_LOBBY_LOADED : global_scenario_index;
+	int32_t wanted = h2_menu.lobby_loading ? H2_MENU_LOBBY_LOADED : global_scenario_index;
 
 	if (h2_menu.scenario_index == wanted)
 		return;
@@ -1404,7 +1404,7 @@ static void h2_menu_load(void)
 		for (k = 0; k < H2_MENU_SCREENS; k++)
 		{
 			struct h2_menu_file_screen *screen = &f->screens[k];
-			long i;
+			int32_t i;
 
 			screen->header[H2_MENU_WORDS - 1] = 0;
 			if (screen->item_count < 0 || screen->item_count > H2_MENU_MAXIMUM_ITEMS)
@@ -1464,7 +1464,7 @@ static void h2_menu_load(void)
 			h2_menu.attract_shown = TRUE;
 			h2_menu.stack[0] = H2_MENU_SCREEN_START;
 		}
-		platform_log("h2 menu: %ld bitmaps, %ld texts, %ld fonts, %ld skins (%s)", f->bitmap_count, f->text_count, f->font_count,
+		platform_log("h2 menu: %d bitmaps, %d texts, %d fonts, %d skins (%s)", f->bitmap_count, f->text_count, f->font_count,
 			f->skin_count, "made at load, no file");
 		h2_menu_slot_keep(h2_menu.lobby_loading ? H2_MENU_SLOT_LOBBY : H2_MENU_SLOT_LEVEL);
 		/* (the C heap and the window with the menu up: file and made at load compared) */
@@ -1504,7 +1504,7 @@ void h2_menu_map_unloaded(void)
 	h2_menu_slot_forget(H2_MENU_SLOT_LEVEL);
 	if (h2_menu_level.count)
 	{
-		platform_log("h2 menu: %ld level textures let go with the map", h2_menu_level.count);
+		platform_log("h2 menu: %d level textures let go with the map", h2_menu_level.count);
 		h2_menu_lazy_close();
 		h2_menu_textures_discard(&h2_menu_level);
 		h2_menu_level_scenario = NONE;
@@ -1533,7 +1533,7 @@ transitions in, the file's motions - from when it opened; off for a
 screen drawn behind another) */
 static boolean h2_menu_motion_on;
 static boolean h2_menu_motion_out;  /* (the screen closing: its transitions out) */
-static unsigned long h2_menu_motion_start, h2_menu_motion_now;
+static uint32_t h2_menu_motion_start, h2_menu_motion_now;
 
 
 /* the screen's frame: its origin (the centre) and pixels a unit */
@@ -1560,12 +1560,12 @@ static real h2_menu_motion_slow(void)
 	return slow && atof(slow) > 1.0 ? (real)atof(slow) : 1.0f;
 }
 
-static real h2_menu_motion(short animation, unsigned long delay, struct h2_menu_frame const *frame, struct h2_menu_frame *out)
+static real h2_menu_motion(short animation, uint32_t delay, struct h2_menu_frame const *frame, struct h2_menu_frame *out)
 {
 	struct h2_menu_file const *f = h2_menu.file;
 	struct h2_menu_file_motion_keys const *m;
 	real t, u, fraction, a, x, y, z, last, projection, s;
-	long i, j;
+	int32_t i, j;
 
 	*out = *frame;
 	if (!h2_menu_motion_on || !f || animation < 0 || animation >= f->motion_count)
@@ -1573,10 +1573,10 @@ static real h2_menu_motion(short animation, unsigned long delay, struct h2_menu_
 	m = h2_menu_motion_out ? &f->motions[animation].out : &f->motions[animation].in;
 	if (m->period <= 0 || m->count < 1)
 		return h2_menu_motion_out ? 0.0f : 1.0f;
-	t = (real)((long)(h2_menu_motion_now - h2_menu_motion_start) - (long)delay) / ((real)m->period * h2_menu_motion_slow());
+	t = (real)((int32_t)(h2_menu_motion_now - h2_menu_motion_start) - (int32_t)delay) / ((real)m->period * h2_menu_motion_slow());
 	t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
 	u = t * (real)(m->count - 1);
-	i = (long)u;
+	i = (int32_t)u;
 	i = i >= m->count - 1 ? m->count - 1 : i;
 	j = i + 1 < m->count ? i + 1 : i;
 	fraction = u - (real)i;
@@ -1676,7 +1676,7 @@ its period, the offset moved in units and away by z (drawn at the
 projection plane's distance over its own, about the screen's centre), the
 alpha its keyframes' over their last's - an element's own colour is its
 look once in place */
-static real h2_menu_motion(short animation, unsigned long delay, struct h2_menu_frame const *frame, struct h2_menu_frame *out);
+static real h2_menu_motion(short animation, uint32_t delay, struct h2_menu_frame const *frame, struct h2_menu_frame *out);
 /* (the pregame lobby: h2_menu_lobby_contents) */
 static boolean h2_menu_lobby_rows_fit(void);
 static char const *h2_menu_lobby_playlist_title(void);
@@ -1684,14 +1684,14 @@ static char const *h2_menu_lobby_playlist_title(void);
 static pixel32 h2_menu_color(real alpha, real red, real green, real blue)
 {
 	real const channels[4] = { alpha * h2_menu_fade, red, green, blue };
-	unsigned long value = 0;
+	uint32_t value = 0;
 	int k;
 
 	for (k = 0; k < 4; k++)
 	{
 		real c = channels[k] < 0.0f ? 0.0f : channels[k] > 1.0f ? 1.0f : channels[k];
 
-		value = (value << 8) | (unsigned long)(c * 255.0f + 0.5f);
+		value = (value << 8) | (uint32_t)(c * 255.0f + 0.5f);
 	}
 	return (pixel32)value;
 }
@@ -1723,7 +1723,7 @@ static void h2_menu_quad(struct bitmap_data *bitmap, real x0, real y0, real x1, 
 	rasterizer_psuedo_dynamic_screen_quad_draw(&parameters, vertices);
 }
 
-static struct bitmap_data *h2_menu_bitmap(long tag)
+static struct bitmap_data *h2_menu_bitmap(int32_t tag)
 {
 	struct h2_menu_texture *entry = NULL;
 
@@ -1774,22 +1774,22 @@ static struct
 	struct h2_menu_target
 	{
 		short kind;
-		long value;
+		int32_t value;
 		real x0, y0, x1, y1;
 	} targets[H2_MENU_TARGETS];
-	long count;
+	int32_t count;
 	/* (the targets' units less the pointer's: h2_menu_pointer_begin) */
 	real margin;
-	unsigned long drawn;
+	uint32_t drawn;
 	short presses[NUMBER_OF_H2_MENU_INPUTS];
-	unsigned long pressed_at;
+	uint32_t pressed_at;
 } h2_menu_pointer;
 
 /* (the game's screen is wider than the menus' 640 by this each side; the
 pointer's x counts from the 640's left) */
 static real h2_menu_pointer_margin(void)
 {
-	extern long halo_screen_width(void);
+	extern int32_t halo_screen_width(void);
 
 	return (real)(halo_screen_width() - 640) / 2.0f;
 }
@@ -1802,7 +1802,7 @@ static void h2_menu_pointer_begin(real margin)
 	h2_menu_pointer.drawn = system_milliseconds();
 }
 
-static void h2_menu_target_add(short kind, long value, real x0, real y0, real x1, real y1)
+static void h2_menu_target_add(short kind, int32_t value, real x0, real y0, real x1, real y1)
 {
 	struct h2_menu_target *t;
 
@@ -1816,7 +1816,7 @@ static void h2_menu_target_add(short kind, long value, real x0, real y0, real x1
 }
 
 /* a target from units: left, right, and top, bottom as Halo 2's (up positive) */
-static void h2_menu_target_units(struct h2_menu_frame const *frame, short kind, long value, real left, real top, real right, real bottom)
+static void h2_menu_target_units(struct h2_menu_frame const *frame, short kind, int32_t value, real left, real top, real right, real bottom)
 {
 	h2_menu_target_add(kind, value, frame->x + left * frame->scale, frame->y - top * frame->scale,
 		frame->x + right * frame->scale, frame->y - bottom * frame->scale);
@@ -1824,7 +1824,7 @@ static void h2_menu_target_units(struct h2_menu_frame const *frame, short kind, 
 
 /* a bitmap widget, its top-left at (x, y) units, alpha its; one that
 scrolls (texture wraps a second) drawn in two pieces where it wraps */
-static void h2_menu_draw_bitmap(struct h2_menu_frame const *frame, struct h2_menu_file_bitmap const *b, long tag, real x, real y,
+static void h2_menu_draw_bitmap(struct h2_menu_frame const *frame, struct h2_menu_file_bitmap const *b, int32_t tag, real x, real y,
 	real alpha, real seconds)
 {
 	struct bitmap_data *bitmap = h2_menu_bitmap(tag);
@@ -1857,10 +1857,10 @@ static void h2_menu_draw_bitmap(struct h2_menu_frame const *frame, struct h2_men
 }
 
 /* a run of a text's width in units */
-static real h2_menu_text_width(struct h2_menu_file_font const *font, char const *text, long length)
+static real h2_menu_text_width(struct h2_menu_file_font const *font, char const *text, int32_t length)
 {
 	real width = 0.0f;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < length && text[k]; k++)
 	{
@@ -1879,11 +1879,11 @@ SELECT [BACKSPACE] DONE" - the HUD's own answer for a button's key
 (input_abstraction_port_icon_key), in capitals as the button keys' words.
 The text itself with nothing to change, else out. back: where B's part
 begins in the text returned (NULL: no B); accept: whether it has A's */
-static char const *h2_menu_keys_text(char const *text, char *out, long size, char const **back, boolean *accept)
+static char const *h2_menu_keys_text(char const *text, char *out, int32_t size, char const **back, boolean *accept)
 {
-	boolean input_abstraction_port_icon_key(short local_player_index, short icon_type, boolean menus, wchar_t *text, long count);
+	boolean input_abstraction_port_icon_key(short local_player_index, short icon_type, boolean menus, wchar_t *text, int32_t count);
 	int halo_keyboard_prompts(void);
-	long n = 0, k, back_at = NONE;
+	int32_t n = 0, k, back_at = NONE;
 
 	if (back)
 		*back = text ? strchr(text, (char)(H2_MENU_FIRST_ICON + 1)) : NULL;
@@ -1931,8 +1931,8 @@ static void h2_menu_button_key_targets(struct h2_menu_frame const *frame, struct
 		return;
 	font = &h2_menu.file->fonts[t->font];
 	text = h2_menu_keys_text(text, keys, sizeof(keys), &b, &accept);
-	total = h2_menu_text_width(font, text, (long)strlen(text));
-	back = b ? h2_menu_text_width(font, b, (long)strlen(b)) : 0.0f;
+	total = h2_menu_text_width(font, text, (int32_t)strlen(text));
+	back = b ? h2_menu_text_width(font, b, (int32_t)strlen(b)) : 0.0f;
 	if (b)
 		h2_menu_target_units(frame, H2_MENU_TARGET_BACK, 0, right - back, top, right + 20.0f, bottom);
 	if (accept)
@@ -1969,13 +1969,13 @@ static boolean h2_menu_sharp_size_settled(real size)
 {
 	static struct
 	{
-		long key;
-		unsigned long first, last;
+		int32_t key;
+		uint32_t first, last;
 	} sizes[8];
-	long key = (long)floor(size * 64.0f + 0.5f), k, oldest = 0;
-	unsigned long now = system_milliseconds();
+	int32_t key = (int32_t)floor(size * 64.0f + 0.5f), k, oldest = 0;
+	uint32_t now = system_milliseconds();
 
-	for (k = 0; k < (long)NUMBEROF(sizes); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(sizes); k++)
 	{
 		if (sizes[k].key == key && sizes[k].last)
 		{
@@ -1994,14 +1994,14 @@ static boolean h2_menu_sharp_size_settled(real size)
 }
 
 static void h2_menu_draw_line(struct h2_menu_frame const *frame, struct h2_menu_file_font const *font, struct bitmap_data *page,
-	char const *text, long length, real pen, real baseline, pixel32 color)
+	char const *text, int32_t length, real pen, real baseline, pixel32 color)
 {
 	real pixels = (real)halo_screen_pixel_scale();
 	struct bitmap_data *sharp_page = NULL;
 	struct h2_font_atlas const *sharp;
 	boolean origin_steps = h2_menu_xbox() && !strncmp(font->name, "conduit", 7);
 	real line = 0.0f, tracking = 0.0f, sharp_pen = 0.0f;
-	long k;
+	int32_t k;
 
 	if (!(pixels > 0.0f && pixels < 16.0f))
 		pixels = 1.0f;
@@ -2010,7 +2010,7 @@ static void h2_menu_draw_line(struct h2_menu_frame const *frame, struct h2_menu_
 	if (sharp)
 	{
 		real menu_width = 0.0f, sharp_width = 0.0f;
-		long letters = 0;
+		int32_t letters = 0;
 
 		for (k = 0; k < length && text[k]; k++)
 		{
@@ -2117,7 +2117,7 @@ static void h2_menu_draw_text(struct h2_menu_frame const *frame, struct h2_menu_
 	color = h2_menu_color(alpha * t->color[0], t->color[1], t->color[2], t->color[3]);
 	while (*text && baseline - (real)font->descent >= bottom - 0.5f * line_height)
 	{
-		long length = 0, fits = 0, next;
+		int32_t length = 0, fits = 0, next;
 		real width;
 
 		/* (as many words as fit, or up to a break) */
@@ -2160,7 +2160,7 @@ static void h2_menu_draw_text(struct h2_menu_frame const *frame, struct h2_menu_
 
 /* an item's alpha: its skin's item animations - the focused item's fade
 in (the first), the others' the third's */
-static real h2_menu_item_alpha(struct h2_menu_file_skin const *skin, boolean focused, unsigned long now)
+static real h2_menu_item_alpha(struct h2_menu_file_skin const *skin, boolean focused, uint32_t now)
 {
 	if (!skin || skin->animation_count < 3)
 		return focused ? 1.0f : 0.5f;
@@ -2185,7 +2185,7 @@ a skin's stand up from their point, (x, y) the item's */
 /* whether the screen's focused item has a picture of its own */
 static boolean h2_menu_item_picture(unsigned char owner)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h2_menu.file->bitmap_count; k++)
 	{
@@ -2199,16 +2199,16 @@ static boolean h2_menu_item_picture(unsigned char owner)
 }
 
 /* (the layout screens' items: four) */
-static long h2_menu_layout_items(short screen)
+static int32_t h2_menu_layout_items(short screen)
 {
 	return h2_menu.file->screens[screen].item_count;
 }
 
 /* whether a screen's pane has bitmaps in the menu file (the layouts keep
 all eight panes' though the screen counts four: h2_menu_make.c) */
-static boolean h2_menu_pane_made(short screen, long pane)
+static boolean h2_menu_pane_made(short screen, int32_t pane)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h2_menu.file->bitmap_count; k++)
 	{
@@ -2220,9 +2220,9 @@ static boolean h2_menu_pane_made(short screen, long pane)
 
 /* the pane of a screen shown: its focused item's - of a screen of many
 panes, the first for an item past them */
-static long h2_menu_pane(short screen)
+static int32_t h2_menu_pane(short screen)
 {
-	long focus = h2_menu.focus[screen];
+	int32_t focus = h2_menu.focus[screen];
 
 	/* (THUMBSTICK LAYOUT and BUTTON LAYOUT have two panes an
 	item - eight for four, all kept, the screen counting four -, the first four the Controller S's picture and
@@ -2260,9 +2260,9 @@ struct h2_menu_advertised_game
 	byte key[16];
 	byte xnaddr[12];
 	byte nonce[8];
-	unsigned long update_time;
+	uint32_t update_time;
 	wchar_t game_name[16];
-	long map_version;
+	int32_t map_version;
 	char map_name[0x80];
 	short engine_type;
 	word machine_count;
@@ -2292,7 +2292,7 @@ static struct
 	boolean kept;               /* (the screen's words taken from its made items) */
 	char create[H2_MENU_WORDS], unknown[H2_MENU_WORDS], open[H2_MENU_WORDS], playing[H2_MENU_WORDS], closed[H2_MENU_WORDS];
 	char types[8][H2_MENU_WORDS];   /* (by this engine's game engine: ctf, slayer, oddball, king, race, bomb) */
-	long rows;
+	int32_t rows;
 	short games[H2_MENU_MAXIMUM_ITEMS];   /* (a row's game in the client's list; NONE Create New Game) */
 	char maps[H2_MENU_MAXIMUM_ITEMS][48];
 	char type_words[H2_MENU_MAXIMUM_ITEMS][H2_MENU_WORDS];
@@ -2305,11 +2305,11 @@ static struct
 	char details[H2_MENU_MAXIMUM_ITEMS][H2_MENU_DESCRIPTION];
 	short icons[H2_MENU_MAXIMUM_ITEMS];
 	boolean dedicated[H2_MENU_MAXIMUM_ITEMS];
-	long said;
+	int32_t said;
 	/* (a game chosen: joined at this engine's main menu) */
 	boolean joining, join_set_up;
 	wchar_t join_name[16];
-	unsigned long join_time;
+	uint32_t join_time;
 } h2_menu_squad;
 
 /* a multiplayer map's name as Halo 2 says it, by its file's name (the map
@@ -2319,7 +2319,7 @@ when the map select has no such map */
 static char const *h2_menu_map_title(char const *file, boolean description)
 {
 	struct h2_menu_file_screen const *maps = &h2_menu.file->screens[H2_MENU_SCREEN_MAP_SELECT];
-	long k;
+	int32_t k;
 
 	for (k = 0; file && file[0] && k < maps->item_count; k++)
 	{
@@ -2333,12 +2333,12 @@ static char const *h2_menu_map_title(char const *file, boolean description)
 its variant's name - the list says no more: Assault, Juggernaut,
 Territories and Headhunter are variants of CTF, Oddball and King of the
 Hill (h2_menu_game_icon) */
-static short h2_menu_listed_game_icon(long engine, char const *variant)
+static short h2_menu_listed_game_icon(int32_t engine, char const *variant)
 {
 	char lower[H2_MENU_WORDS];
-	long c;
+	int32_t c;
 
-	for (c = 0; variant && variant[c] && c < (long)sizeof(lower) - 1; c++)
+	for (c = 0; variant && variant[c] && c < (int32_t)sizeof(lower) - 1; c++)
 		lower[c] = variant[c] >= 'A' && variant[c] <= 'Z' ? (char)(variant[c] + 32) : variant[c];
 	lower[c] = 0;
 	switch (engine)
@@ -2384,7 +2384,7 @@ static char const *h2_menu_game_icon_name(short icon)
 this screen), its map's and game type's words */
 static char const *h2_menu_squad_focused(short what)
 {
-	long row = h2_menu.focus[H2_MENU_SCREEN_SQUAD_BROWSER];
+	int32_t row = h2_menu.focus[H2_MENU_SCREEN_SQUAD_BROWSER];
 
 	/* (row 0 Create New Game's on System Link; the game list's first game
 	on XBOX LIVE: games says which) */
@@ -2398,7 +2398,7 @@ static char const *h2_menu_squad_focused(short what)
 without a game) */
 static short h2_menu_squad_focused_icon(void)
 {
-	long row = h2_menu.focus[H2_MENU_SCREEN_SQUAD_BROWSER];
+	int32_t row = h2_menu.focus[H2_MENU_SCREEN_SQUAD_BROWSER];
 
 	if (row < 0 || row >= h2_menu_squad.rows || h2_menu_squad.games[row] == NONE)
 		return H2_MENU_GAME_ICON_UNKNOWN;
@@ -2412,7 +2412,7 @@ static boolean h2_menu_squad_columns(void)
 {
 	struct h2_menu_file const *f = h2_menu.file;
 	short skin = f->screens[H2_MENU_SCREEN_SQUAD_BROWSER].list_skin;
-	long k, texts = 0;
+	int32_t k, texts = 0;
 
 	if (skin < 0)
 		return FALSE;
@@ -2429,7 +2429,7 @@ smaller words), else font */
 static unsigned char h2_menu_squad_small_font(unsigned char font)
 {
 	struct h2_menu_file const *f = h2_menu.file;
-	long k, nth = 0;
+	int32_t k, nth = 0;
 
 	for (k = 0; k < f->text_count; k++)
 	{
@@ -2440,9 +2440,9 @@ static unsigned char h2_menu_squad_small_font(unsigned char font)
 }
 
 /* a row's games: how many of the browser's rows are games */
-static long h2_menu_squad_game_rows(void)
+static int32_t h2_menu_squad_game_rows(void)
 {
-	long k, games = 0;
+	int32_t k, games = 0;
 
 	for (k = 0; k < h2_menu_squad.rows; k++)
 	{
@@ -2494,14 +2494,14 @@ static char const *h2_menu_game_name(void)
 
 /* (the browser's row being drawn, NONE none: its host's icon only on a
 dedicated server's row) */
-static long h2_menu_squad_row_drawn = NONE;
+static int32_t h2_menu_squad_row_drawn = NONE;
 
 static void h2_menu_draw_bitmaps(struct h2_menu_frame const *frame, unsigned char owner, boolean focused, real x, real y,
 	real alpha, real seconds)
 {
 	struct h2_menu_file const *f = h2_menu.file;
 	short bias, lowest = 32767, highest = -32768;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < f->bitmap_count; k++)
 	{
@@ -2516,7 +2516,7 @@ static void h2_menu_draw_bitmaps(struct h2_menu_frame const *frame, unsigned cha
 		for (k = 0; k < f->bitmap_count; k++)
 		{
 			struct h2_menu_file_bitmap const *b = &f->bitmaps[k];
-			long tag = focused || !(b->flags & 2) ? h2_menu.bitmap_tags[k] : h2_menu.bitmap_other_tags[k];
+			int32_t tag = focused || !(b->flags & 2) ? h2_menu.bitmap_tags[k] : h2_menu.bitmap_other_tags[k];
 
 			if (b->owner != owner || b->bias != bias || tag == NONE)
 				continue;
@@ -2619,7 +2619,7 @@ static void h2_menu_draw_bitmaps(struct h2_menu_frame const *frame, unsigned cha
 				panel is under it already) */
 				if (H2_MENU_CHOOSER_SCREEN(owner))
 				{
-					long d;
+					int32_t d;
 
 					if (strstr(b->tag, "appearance_detail"))
 					{
@@ -2657,14 +2657,14 @@ static void h2_menu_draw_bitmaps(struct h2_menu_frame const *frame, unsigned cha
 	}
 }
 
-static long h2_menu_current_choice(short screen);
+static int32_t h2_menu_current_choice(short screen);
 /* (Look Sensitivity and Look Inversion opened for the mouse: CONTROLLER's
 Mouse Sensitivity and Mouse Inversion rows) */
 static boolean h2_menu_mouse_choice;
-static long h2_menu_mouse_current(short screen);
+static int32_t h2_menu_mouse_current(short screen);
 static void h2_menu_squad_open(void);
 static void h2_menu_squad_open_online(void);
-static void h2_menu_squad_choose(long item);
+static void h2_menu_squad_choose(int32_t item);
 static void h2_menu_squad_join_update(void);
 
 /* APPEARANCE's rows: what each edits of the profile's
@@ -2682,9 +2682,9 @@ static int h2_menu_appearance_row(char const *id)
 		{ "change_color3_name", H2_EMBLEM_ROW_EMBLEM_SECONDARY }, { "emblem_foreground", H2_EMBLEM_ROW_FOREGROUND },
 		{ "emblem_background", H2_EMBLEM_ROW_BACKGROUND },
 	};
-	long k;
+	int32_t k;
 
-	for (k = 0; k < (long)NUMBEROF(rows); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(rows); k++)
 	{
 		if (!strcmp(rows[k].id, id))
 			return rows[k].row;
@@ -2697,7 +2697,7 @@ static void h2_menu_appearance_step(char const *id, int step)
 {
 	int row = h2_menu_appearance_row(id);
 	struct h2_emblem emblem;
-	long profile = player_models_first_profile();
+	int32_t profile = player_models_first_profile();
 	int count, chosen;
 
 	if (row < 0 || !h2_emblem_available())
@@ -2722,7 +2722,7 @@ static void h2_menu_appearance_step(char const *id, int step)
 static void h2_menu_appearance_set(int row, int chosen)
 {
 	struct h2_emblem emblem;
-	long profile = player_models_first_profile();
+	int32_t profile = player_models_first_profile();
 
 	if (row < 0 || !h2_emblem_available())
 		return;
@@ -2797,7 +2797,7 @@ static void h2_menu_appearance_shown(struct h2_emblem *emblem)
 	h2_emblem_profile_get(player_models_first_profile(), emblem);
 	if (top != NONE && H2_MENU_CHOOSER_SCREEN(top) && row >= 0 && h2_menu_chooser_screen(row) == top)
 	{
-		long focus = h2_menu.focus[top];
+		int32_t focus = h2_menu.focus[top];
 
 		if (row >= H2_EMBLEM_ROW_PRIMARY && row <= H2_EMBLEM_ROW_EMBLEM_SECONDARY)
 			emblem->colors[row - H2_EMBLEM_ROW_PRIMARY] = (uint8_t)focus;
@@ -2821,7 +2821,7 @@ static struct bitmap_data *h2_menu_white(void)
 		255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
 		255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
 	};
-	long k = h2_menu_textures_find(&h2_menu_level, "h2\\menu\\white");
+	int32_t k = h2_menu_textures_find(&h2_menu_level, "h2\\menu\\white");
 
 	if (k == NONE && h2_menu_texture_add(&h2_menu_level, "h2\\menu\\white", 4, 4, pixels, FALSE))
 		k = h2_menu_textures_find(&h2_menu_level, "h2\\menu\\white");
@@ -2833,7 +2833,7 @@ without it the middle texels of an emblem made all in that colour) */
 static void h2_menu_swatch(struct h2_menu_frame const *frame, real left, real top, real wide, real tall, short color, real alpha)
 {
 	struct bitmap_data *solid = h2_menu_white();
-	unsigned long rgb = h2_emblem_color_rgb(color);
+	uint32_t rgb = h2_emblem_color_rgb(color);
 	real u0 = 0.0f, u1 = 1.0f;
 	pixel32 tint = h2_menu_color(alpha, (real)((rgb >> 16) & 0xFF) / 255.0f, (real)((rgb >> 8) & 0xFF) / 255.0f, (real)(rgb & 0xFF) / 255.0f);
 
@@ -2855,7 +2855,7 @@ static void h2_menu_swatch(struct h2_menu_frame const *frame, real left, real to
 }
 
 /* a player row's bar's tint: the colour's (0xRRGGBB), a little darker */
-static void h2_menu_tint_set(unsigned long rgb)
+static void h2_menu_tint_set(uint32_t rgb)
 {
 	h2_menu_tint[0] = H2_MENU_ROW_TINT * (real)((rgb >> 16) & 0xFF) / 255.0f;
 	h2_menu_tint[1] = H2_MENU_ROW_TINT * (real)((rgb >> 8) & 0xFF) / 255.0f;
@@ -2866,7 +2866,7 @@ static boolean h2_menu_owner_rect(unsigned char owner, real x, real y, real *lef
 
 /* a player row's bar filled with its colour (0xRRGGBB) under its skin's
 bitmaps - the skin's own bar is a faint grey */
-static void h2_menu_row_fill(struct h2_menu_frame const *frame, unsigned char owner, real x, real y, unsigned long rgb)
+static void h2_menu_row_fill(struct h2_menu_frame const *frame, unsigned char owner, real x, real y, uint32_t rgb)
 {
 	struct bitmap_data *white = h2_menu_white();
 	real left = x, top = y, right = x, bottom = y;
@@ -2884,11 +2884,11 @@ static void h2_menu_row_fill(struct h2_menu_frame const *frame, unsigned char ow
 at 100/255, flat - the retail lobby's red row 80 37 49 and blue row 26 35 103
 over 8 22 41, of its team colours 193 62 62 and 54 57 201 -, in its bar's
 place */
-static void h2_menu_row_flat(struct h2_menu_frame const *frame, unsigned char owner, real x, real y, unsigned long rgb)
+static void h2_menu_row_flat(struct h2_menu_frame const *frame, unsigned char owner, real x, real y, uint32_t rgb)
 {
 	struct bitmap_data *white = h2_menu_white();
 	struct h2_menu_file const *f = h2_menu.file;
-	long k;
+	int32_t k;
 
 	for (k = 0; white && k < f->bitmap_count; k++)
 	{
@@ -2937,7 +2937,7 @@ static char const *h2_menu_item_value(short screen, char const *id)
 		{ H2_MENU_SCREEN_VIDEO, "resize_hud", H2_MENU_SCREEN_HUD_SIZE },
 		{ H2_MENU_SCREEN_CONTROLLER, "auto_center", H2_MENU_SCREEN_AUTO_CENTER },
 	};
-	long k;
+	int32_t k;
 
 	/* (APPEARANCE's rows: the profile's model, colours and emblem by name) */
 	if (screen == H2_MENU_SCREEN_APPEARANCE)
@@ -2952,7 +2952,7 @@ static char const *h2_menu_item_value(short screen, char const *id)
 	{
 		short choices_screen = !strcmp(id, "ark_mouse_sensitivity") ? H2_MENU_SCREEN_LOOK_SENSITIVITY : H2_MENU_SCREEN_INVERT_LOOK;
 		struct h2_menu_file_screen const *choices = &h2_menu.file->screens[choices_screen];
-		long choice = h2_menu_mouse_current(choices_screen);
+		int32_t choice = h2_menu_mouse_current(choices_screen);
 		static char plain[H2_MENU_WORDS];
 
 		if (choice < 0 || choice >= choices->item_count)
@@ -2964,12 +2964,12 @@ static char const *h2_menu_item_value(short screen, char const *id)
 		return plain;
 	}
 
-	for (k = 0; k < (long)NUMBEROF(values); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(values); k++)
 	{
 		if (values[k].screen == screen && !strcmp(values[k].id, id))
 		{
 			struct h2_menu_file_screen const *choices = &h2_menu.file->screens[values[k].choices];
-			long choice = h2_menu_current_choice(values[k].choices);
+			int32_t choice = h2_menu_current_choice(values[k].choices);
 
 			/* (the Xbox's: a value without its "(Default)" -
 			Look Sensitivity's "3", as the retail game's list shows it) */
@@ -3011,7 +3011,7 @@ static boolean h2_menu_beta(void)
 }
 
 /* (the level whose main menu the beta's focus was set in) */
-static long h2_menu_beta_focus_scenario = NONE;
+static int32_t h2_menu_beta_focus_scenario = NONE;
 
 /* CAMPAIGN on the beta's main menu: greyed like the other rows that do not
 play end to end yet, unless the campaign's own switch asks for it
@@ -3057,9 +3057,9 @@ static boolean h2_menu_item_unavailable(short screen, char const *id)
 		{ H2_MENU_SCREEN_LIVE, "view_live_profile" },
 		{ H2_MENU_SCREEN_LIVE, "clan" },
 	};
-	long k;
+	int32_t k;
 
-	for (k = 0; k < (long)NUMBEROF(unavailable); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(unavailable); k++)
 	{
 		if (unavailable[k].screen == screen && !strcmp(unavailable[k].id, id))
 			return TRUE;
@@ -3089,7 +3089,7 @@ item's at the list's point, the others below */
 static char const *h2_menu_lobby_words(char const *id)
 {
 	struct h2_menu_file_screen const *screen = &h2_menu.file->screens[H2_MENU_SCREEN_LOBBY];
-	long k;
+	int32_t k;
 
 	for (k = 0; k < screen->item_count; k++)
 	{
@@ -3114,7 +3114,7 @@ static unsigned char h2_menu_font_named(char const *prefix)
 
 /* a line of the lobby: its rectangle (top, left, bottom, right, Halo 2's
 units), justified (bit 0 left, bit 1 right), its colour */
-static void h2_menu_lobby_text(struct h2_menu_frame const *frame, unsigned char font, unsigned long flags, short top, short left,
+static void h2_menu_lobby_text(struct h2_menu_frame const *frame, unsigned char font, uint32_t flags, short top, short left,
 	short bottom, short right, real red, real green, real blue, char const *words)
 {
 	struct h2_menu_file_text t;
@@ -3130,7 +3130,7 @@ static void h2_menu_lobby_text(struct h2_menu_frame const *frame, unsigned char 
 /* a line of the lobby in one of its places (h2_menu.h H2_MENU_LOBBY_...):
 its screen's own text block's, or MCC's (Halo 2 Vista's) place - top, left,
 bottom, right - where the file gave none */
-static void h2_menu_lobby_line(struct h2_menu_frame const *frame, unsigned char font, unsigned long flags, short slot, short top, short left,
+static void h2_menu_lobby_line(struct h2_menu_frame const *frame, unsigned char font, uint32_t flags, short slot, short top, short left,
 	short bottom, short right, real red, real green, real blue, char const *words)
 {
 	struct h2_menu_file_screen const *lobby = &h2_menu.file->screens[H2_MENU_SCREEN_LOBBY];
@@ -3154,7 +3154,7 @@ static boolean h2_menu_lobby_leader_shown(void)
 {
 	struct h2_menu_file_screen const *lobby = &h2_menu.file->screens[H2_MENU_SCREEN_LOBBY];
 	short const *b = lobby->lobby_text[H2_MENU_LOBBY_LEADER];
-	long k;
+	int32_t k;
 
 	if (!(lobby->lobby_set & (1 << H2_MENU_LOBBY_LEADER)))
 		return TRUE;
@@ -3175,7 +3175,7 @@ static boolean h2_menu_lobby_leader_shown(void)
 static void h2_menu_lobby_bitmap(struct h2_menu_frame const *frame, char const *image, real x, real y, real width, real alpha)
 {
 	struct h2_menu_file const *f = h2_menu.file;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < f->bitmap_count; k++)
 	{
@@ -3195,11 +3195,11 @@ static void h2_menu_lobby_bitmap(struct h2_menu_frame const *frame, char const *
 each, at the rows' left (pregame_lobby_speaker): the retail split screen
 and system link captures show it beside every player. HALO_H2_LOBBY_SPEAKER=0:
 none, as before */
-static void h2_menu_lobby_speaker(struct h2_menu_frame const *frame, long row)
+static void h2_menu_lobby_speaker(struct h2_menu_frame const *frame, int32_t row)
 {
 	struct h2_menu_file const *f = h2_menu.file;
 	char const *setting = getenv("HALO_H2_LOBBY_SPEAKER");
-	long k, seen = 0;
+	int32_t k, seen = 0;
 
 	if ((setting && !atoi(setting)) || !h2_menu_xbox())
 		return;
@@ -3221,7 +3221,7 @@ static boolean h2_menu_owner_rect(unsigned char owner, real x, real y, real *lef
 {
 	struct h2_menu_file const *f = h2_menu.file;
 	boolean any = FALSE, words;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < f->bitmap_count; k++)
 	{
@@ -3273,7 +3273,7 @@ static void h2_menu_lobby_emblem(struct h2_menu_frame const *frame, unsigned cha
 		/* (its bars, the row's item backgrounds: their left end, their top) */
 		struct h2_menu_file const *f = h2_menu.file;
 		boolean any = FALSE;
-		long k;
+		int32_t k;
 
 		for (k = 0; k < f->bitmap_count; k++)
 		{
@@ -3332,7 +3332,7 @@ game has no party leader; the lobby shows the server's own name, game and
 countdown instead (h2_menu_lobby_contents) */
 static boolean h2_menu_lobby_server_game(struct network_game const *game, boolean host)
 {
-	long k;
+	int32_t k;
 
 	if (host || !game || !global_network_game_client_get())
 		return FALSE;
@@ -3368,7 +3368,7 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 	unsigned char title = h2_menu_font_named(h2_menu_xbox() ? "handel_gothic-11" : "handel_gothic"), body = h2_menu_font_named("conduit");
 	real const light[3] = { 0.388f, 0.58f, 0.757f };
 	char text[256], name[48], server_name[48];
-	long k, row;
+	int32_t k, row;
 	/* (a dedicated server's game - no leader, no countdown
 	of this machine's to hold: HALO_H2_LOBBY_SERVER=0 as a party's) */
 	boolean server_game = h2_menu_lobby_server_game(game, host) && !(getenv("HALO_H2_LOBBY_SERVER") && !atoi(getenv("HALO_H2_LOBBY_SERVER")));
@@ -3451,16 +3451,16 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 	if (game->player_count > 0 && game->players[0].machine_index != 0)
 		k = game->player_count;
 	{
-		long n;
+		int32_t n;
 
-		for (n = 0; k < game->player_count && n < 12 && n < (long)sizeof(name) - 1 && game->players[k].name[n]; n++)
+		for (n = 0; k < game->player_count && n < 12 && n < (int32_t)sizeof(name) - 1 && game->players[k].name[n]; n++)
 			name[n] = game->players[k].name[n] < 0x80 ? (char)game->players[k].name[n] : '?';
 		name[k < game->player_count ? n : 0] = 0;
 		/* (a dedicated server's game, no player of its own: its game's name -
 		the one the game list shows - waited for instead; no leader line) */
 		if (!name[0] && !host && game->name[0])
 		{
-			for (n = 0; n < (long)NUMBEROF(game->name) && n < (long)sizeof(name) - 1 && game->name[n]; n++)
+			for (n = 0; n < (int32_t)NUMBEROF(game->name) && n < (int32_t)sizeof(name) - 1 && game->name[n]; n++)
 				name[n] = game->name[n] >= 0x20 && game->name[n] < 0x80 ? (char)game->name[n] : '?';
 			name[n] = 0;
 		}
@@ -3563,14 +3563,14 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 	{
 		char game_type[64];
 
-		for (k = 0; k < (long)NUMBEROF(game->variant.human_readable_game_description) && k < (long)sizeof(game_type) - 1 &&
+		for (k = 0; k < (int32_t)NUMBEROF(game->variant.human_readable_game_description) && k < (int32_t)sizeof(game_type) - 1 &&
 			game->variant.human_readable_game_description[k]; k++)
 		{
 			game_type[k] = game->variant.human_readable_game_description[k] < 0x80 ? (char)game->variant.human_readable_game_description[k] : '?';
 		}
 		game_type[k] = 0;
 		{
-			void h2_assault_display_name(struct game_variant const *variant, char *text, long size);
+			void h2_assault_display_name(struct game_variant const *variant, char *text, int32_t size);
 
 			h2_assault_display_name(&game->variant, game_type, sizeof(game_type));
 		}
@@ -3601,13 +3601,13 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 			"Short Range", "Human", "No Grenades",
 		};
 		char lines[6][64];
-		long count = 0;
+		int32_t count = 0;
 		boolean h2_rules_variant_shown(struct game_variant *variant);
 
 		shown = game->variant;
 		h2_rules_variant_shown(&shown);
 		if (rules->score_to_win > 0)
-			snprintf(lines[count++], 64, "Score to Win Round: %ld", (long)rules->score_to_win);
+			snprintf(lines[count++], 64, "Score to Win Round: %d", (int32_t)rules->score_to_win);
 		else
 			snprintf(lines[count++], 64, "Score to Win Round: None");
 		if (options && options->time_limit > 0)
@@ -3615,7 +3615,7 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 		else
 			snprintf(lines[count++], 64, "Round Time Limit: None");
 		snprintf(lines[count++], 64, "Starting Weapon: Map Default");
-		snprintf(lines[count++], 64, "Weapons on Map: %s", rules->weapon_set >= 0 && rules->weapon_set < (long)NUMBEROF(weapon_sets) ?
+		snprintf(lines[count++], 64, "Weapons on Map: %s", rules->weapon_set >= 0 && rules->weapon_set < (int32_t)NUMBEROF(weapon_sets) ?
 			weapon_sets[rules->weapon_set] : "Map Default");
 		snprintf(lines[count++], 64, "Motion Sensor: %s", TEST_FLAG(rules->flags, _game_variant_draw_object_in_motion_sensor_bit) ?
 			"On" : "Off");
@@ -3654,7 +3654,7 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 			{
 				unsigned char owner = (unsigned char)(H2_MENU_OWNER_SKIN | skin);
 				real x = (real)lobby->player_x, y = (real)lobby->player_y + (real)lobby->player_step * (real)row;
-				long t;
+				int32_t t;
 
 				/* (the Xbox's: the row its player's primary colour - its team's
 				in a team game -, its name white, as the retail game's rows) */
@@ -3670,7 +3670,7 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 						have = h2_emblem_network_player(player, &worn);
 					if (game->variant.universal_variant.teams || have)
 					{
-						unsigned long rgb = game->variant.universal_variant.teams ? h2_emblem_team_rgb((short)player->team_index) :
+						uint32_t rgb = game->variant.universal_variant.teams ? h2_emblem_team_rgb((short)player->team_index) :
 							h2_emblem_color_rgb((short)worn.colors[0]);
 
 						h2_menu_row_flat(frame, owner, x, y, rgb);
@@ -3700,7 +3700,7 @@ static void h2_menu_lobby_contents(struct h2_menu_frame const *bars, struct h2_m
 	}
 }
 
-static char const *h2_menu_browser_column(long item, long column);
+static char const *h2_menu_browser_column(int32_t item, int32_t column);
 
 /* (the postgame report's button key - its words the game's
 state's: the host's DONE, a joiner's LEAVE PARTY) */
@@ -3720,13 +3720,13 @@ after the menu settles. With no set, nothing: the menu is as it was */
 #define H2_MENU_NOTE_SHOWN 10000
 #define H2_MENU_NOTE_FADE 400
 
-static void h2_menu_game_files_note(struct h2_menu_frame const *frame, unsigned long now)
+static void h2_menu_game_files_note(struct h2_menu_frame const *frame, uint32_t now)
 {
-	static unsigned long last_drawn, visit_start;
+	static uint32_t last_drawn, visit_start;
 	static boolean motd_said, tip_started, picked;
 	static unsigned int tip_next;
 	static char heading[128], line[256];
-	unsigned long since;
+	uint32_t since;
 	real alpha;
 	struct h2_menu_file_text t;
 
@@ -3801,10 +3801,10 @@ static struct
 
 /* (the virtual keyboard's, below) */
 static char h2_menu_key_character(char const *id);
-static boolean h2_menu_keyboard_key_hidden(long key);
-static long h2_menu_keyboard_cursor(void);
+static boolean h2_menu_keyboard_key_hidden(int32_t key);
+static int32_t h2_menu_keyboard_cursor(void);
 
-static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, unsigned long now, real seconds)
+static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, uint32_t now, real seconds)
 {
 	/* (a game shell screen whose top would reach into the frame's top bar
 	- Select Level's sixteen items -: its bitmaps, texts and list moved down
@@ -3815,8 +3815,8 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 	struct h2_menu_file_screen const *screen = &f->screens[index];
 	struct h2_menu_file_skin const *skin = screen->list_skin >= 0 ? &f->skins[screen->list_skin] : NULL;
 	unsigned char skin_owner = (unsigned char)(H2_MENU_OWNER_SKIN | (screen->list_skin >= 0 ? screen->list_skin : 0));
-	long count = screen->item_count, visible = screen->list_visible > 0 ? screen->list_visible : count, first = 0, i, k;
-	long focus = h2_menu.focus[index];
+	int32_t count = screen->item_count, visible = screen->list_visible > 0 ? screen->list_visible : count, first = 0, i, k;
+	int32_t focus = h2_menu.focus[index];
 	real height = skin && skin->item_height > 0 ? (real)skin->item_height : 50.0f;
 
 	/* (the menu's screens - not the main menu's and the attract screen's,
@@ -3873,7 +3873,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 
 			if (key->bitmap >= 0 && key->bitmap < f->bitmap_count)
 			{
-				long tag = (focused || lit) && h2_menu.bitmap_other_tags[key->bitmap] != NONE ? h2_menu.bitmap_other_tags[key->bitmap] :
+				int32_t tag = (focused || lit) && h2_menu.bitmap_other_tags[key->bitmap] != NONE ? h2_menu.bitmap_other_tags[key->bitmap] :
 					h2_menu.bitmap_tags[key->bitmap];
 
 				if (tag != NONE)
@@ -3939,7 +3939,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 			if (focus >= 0 && focus < count && h2_menu_xbox() && index == H2_MENU_SCREEN_GAME_SELECT)
 			{
 				char named[H2_MENU_WORDS + H2_MENU_DESCRIPTION + 2];
-				long c;
+				int32_t c;
 
 				snprintf(named, sizeof(named), "%s\n%s", screen->items[focus], screen->descriptions[focus]);
 				for (c = 0; named[c] && named[c] != '\n'; c++)
@@ -3962,7 +3962,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 			struct h2_menu_file_text shown = *t;
 			char text[256];
 			boolean first = TRUE;
-			long j;
+			int32_t j;
 
 			for (j = 0; j < k; j++)
 			{
@@ -3998,7 +3998,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 			}
 			else if (first)
 			{
-				long n = 0, c;
+				int32_t n = 0, c;
 
 				for (c = 0; c < 8; c++)
 				{
@@ -4031,7 +4031,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 				struct h2_menu_file_text shown = *t;
 				char *line = objectives;
 				real top = (real)MAX(t->bounds[0], t->bounds[2]);
-				long icon = NONE, b;
+				int32_t icon = NONE, b;
 
 				for (b = 0; b < f->bitmap_count && icon == NONE; b++)
 				{
@@ -4064,7 +4064,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 			/* (AVAILABLE GAMES' card: its first text the focused game's map,
 			its second its game type - "Unknown" for Create New Game) */
 			struct h2_menu_file_text shown = *t;
-			long j, nth = 0;
+			int32_t j, nth = 0;
 
 			for (j = 0; j < k; j++)
 			{
@@ -4078,7 +4078,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 				lines under it; its second the help box; the screen's line
 				saying no games are listed only while none are, under the rows
 				there are; the column heads as they are) */
-				long row = focus, game = row >= 0 && row < h2_menu_squad.rows && h2_menu_squad.games[row] != NONE;
+				int32_t row = focus, game = row >= 0 && row < h2_menu_squad.rows && h2_menu_squad.games[row] != NONE;
 
 				if (nth == 0 && game)
 				{
@@ -4232,7 +4232,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 				if (index == H2_MENU_SCREEN_PLAYER)
 				{
 					char named[H2_MENU_WORDS + 64], name[64];
-					long c;
+					int32_t c;
 
 					h2_menu_profile_name(name, sizeof(name));
 					snprintf(named, sizeof(named), "%s%s", screen->header, name);
@@ -4249,7 +4249,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 				{
 					/* (the Xbox's headers: in capitals - APPEARANCE's string is not) */
 					char capitals[H2_MENU_WORDS];
-					long c;
+					int32_t c;
 
 					for (c = 0; c < H2_MENU_WORDS - 1 && screen->header[c]; c++)
 						capitals[c] = screen->header[c] >= 'a' && screen->header[c] <= 'z' ? (char)(screen->header[c] - 32) : screen->header[c];
@@ -4332,14 +4332,14 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 	struct h2_menu_frame list_frame;
 	real list_fade = h2_menu_fade, kept_fade = h2_menu_fade;
 
-	list_fade *= h2_menu_motion(screen->list_animation, (unsigned long)MAX(0, screen->list_delay), frame, &list_frame);
+	list_fade *= h2_menu_motion(screen->list_animation, (uint32_t)MAX(0, screen->list_delay), frame, &list_frame);
 	/* (APPEARANCE under one of its choosers: its list not drawn - the
 	chooser's dialog is in its place) */
 	if (index == H2_MENU_SCREEN_APPEARANCE && H2_MENU_CHOOSER_SCREEN(h2_menu_screen()))
 		count = 0;
 	for (i = 0; i < count && skin; i++)
 	{
-		long item = first + i;
+		int32_t item = first + i;
 		boolean focused = item == focus;
 		real alpha = h2_menu_item_alpha(skin, focused, now);
 		struct h2_menu_frame const *frame = &list_frame;
@@ -4385,7 +4385,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 		well to the right of the first - setting_lists' -, its value column:
 		the setting's value, nothing when it has none) */
 		{
-			long first_text = NONE;
+			int32_t first_text = NONE;
 
 			for (k = 0; k < f->text_count && first_text == NONE; k++)
 			{
@@ -4402,7 +4402,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 				players -, the skin's texts left to right) */
 				if (index == H2_MENU_SCREEN_BROWSER)
 				{
-					long column = 0, j;
+					int32_t column = 0, j;
 					char const *words;
 
 					for (j = 0; j < k; j++)
@@ -4428,7 +4428,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 				{
 					struct h2_menu_file_text shown = *t;
 					char const *words = NULL;
-					long column = 0, j;
+					int32_t column = 0, j;
 
 					for (j = 0; j < k; j++)
 					{
@@ -4527,7 +4527,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 		{
 			unsigned char owner = (unsigned char)(H2_MENU_OWNER_SKIN | screen->player_skin);
 			real x = (real)screen->player_x, y = (real)screen->player_y, left = x, top = y, right = x, bottom = y;
-			long t;
+			int32_t t;
 
 			h2_menu_row_fill(frame, owner, x, y, h2_emblem_color_rgb((short)emblem.colors[0]));
 			h2_menu_tint_set(h2_emblem_color_rgb((short)emblem.colors[0]));
@@ -4562,7 +4562,7 @@ static void h2_menu_draw_screen(struct h2_menu_frame const *bars, short index, u
 
 			if (row >= H2_EMBLEM_ROW_PRIMARY && row <= H2_EMBLEM_ROW_EMBLEM_SECONDARY)
 			{
-				unsigned long rgb = h2_emblem_color_rgb((short)h2_emblem_panel_chosen(row));
+				uint32_t rgb = h2_emblem_color_rgb((short)h2_emblem_panel_chosen(row));
 				real left = (real)screen->list_x + H2_MENU_APPEARANCE_SWATCH_LEFT, top = (real)screen->list_y - (real)i * height + H2_MENU_APPEARANCE_SWATCH_TOP;
 
 				/* (no plain white texture at the menus - the HUD's is a
@@ -4646,17 +4646,17 @@ enum
 
 static void h2_menu_sound(short which)
 {
-	long tag = h2_sound_vessel(h2_menu_sounds[which]);
+	int32_t tag = h2_sound_vessel(h2_menu_sounds[which]);
 
 	if (tag != NONE)
 		scripted_sound_new(tag, NONE, 1.0f);
 }
 
-boolean sound_try_and_get(long sound_index);
+boolean sound_try_and_get(int32_t sound_index);
 
 /* whether a sound scripted_sound_new played is playing still (its impulse
 sound there: a chain's links all of it) */
-static boolean h2_menu_sound_playing(long tag)
+static boolean h2_menu_sound_playing(int32_t tag)
 {
 	struct sound_definition const *definition;
 
@@ -4670,10 +4670,10 @@ static boolean h2_menu_sound_playing(long tag)
 h2_sound_codec.c's FFmpeg decoder) */
 static void h2_menu_music_update(void)
 {
-	static unsigned long started;
+	static uint32_t started;
 	static boolean in_played;
-	long in = h2_sound_vessel(h2_menu_sounds[_h2_menu_sound_music_in]);
-	long loop = h2_sound_vessel(h2_menu_sounds[_h2_menu_sound_music]);
+	int32_t in = h2_sound_vessel(h2_menu_sounds[_h2_menu_sound_music_in]);
+	int32_t loop = h2_sound_vessel(h2_menu_sounds[_h2_menu_sound_music]);
 
 	/* (its intro first, once a level; then its loop, again as it ends) */
 	if (started != h2_menu.start_time)
@@ -4716,7 +4716,7 @@ H2_MENU_STICK_LET_GO */
 static boolean h2_menu_stick_toward(short input, short value, int sign)
 {
 	static boolean pushed[NUMBER_OF_H2_MENU_INPUTS];
-	long along = sign * (long)value;
+	int32_t along = sign * (int32_t)value;
 
 	pushed[input] = along > H2_MENU_STICK_PUSH || (pushed[input] && along > H2_MENU_STICK_LET_GO);
 	return pushed[input];
@@ -4823,7 +4823,7 @@ static boolean h2_menu_controls_page_up(void)
 }
 #endif
 
-static boolean h2_menu_pressed(short input, unsigned long now)
+static boolean h2_menu_pressed(short input, uint32_t now)
 {
 	boolean down = h2_menu_input_down(input), pressed = FALSE;
 	boolean invite_prompt_active(void);
@@ -4840,7 +4840,7 @@ static boolean h2_menu_pressed(short input, unsigned long now)
 	/* (the mouse's, as the pad's presses) */
 	if (h2_menu_pointer.presses[input] > 0)
 	{
-		boolean fresh = (long)(now - h2_menu_pointer.pressed_at) < H2_MENU_POINTER_PRESS_MS;
+		boolean fresh = (int32_t)(now - h2_menu_pointer.pressed_at) < H2_MENU_POINTER_PRESS_MS;
 
 		h2_menu_pointer.presses[input] = fresh ? (short)(h2_menu_pointer.presses[input] - 1) : 0;
 		if (fresh)
@@ -4855,7 +4855,7 @@ static boolean h2_menu_pressed(short input, unsigned long now)
 		h2_menu.next_repeat[input] = now + H2_MENU_REPEAT_FIRST_MS;
 	}
 	else if (down && (input == _h2_menu_up || input == _h2_menu_down || input == _h2_menu_left || input == _h2_menu_right) &&
-		(long)(now - h2_menu.next_repeat[input]) >= 0)
+		(int32_t)(now - h2_menu.next_repeat[input]) >= 0)
 	{
 		pressed = TRUE;
 		h2_menu.next_repeat[input] = now + H2_MENU_REPEAT_MS;
@@ -4874,7 +4874,7 @@ int config_write_string(const char *name, const char *value);
 int config_write(const char *name, const char *value);
 const char *config_string(const char *name);
 int config_set_override(const char *name, const char *text);
-extern volatile unsigned long halo_settings_generation;
+extern volatile uint32_t halo_settings_generation;
 /* (network_test.c: a local or system link game hosted from this engine's
 main menu, as debug.network_test's "local:" and "host:" do) */
 void network_test_request(char const *map, char const *variant, int local);
@@ -4883,13 +4883,13 @@ void network_test_request_join_public(void);
 /* the first player's profile, whose controller settings the CONTROLLER
 screens show and change: the active one, or the first there is, or with none
 saved the one in play; its index (NONE: none saved) */
-static long h2_menu_profile_get(struct player_profile *profile)
+static int32_t h2_menu_profile_get(struct player_profile *profile)
 {
-	long index = player_ui_get_active_player_profile_index(0);
+	int32_t index = player_ui_get_active_player_profile_index(0);
 
 	if (index == NONE)
 	{
-		long indices[16];
+		int32_t indices[16];
 		short count = 0;
 
 		player_profiles_enumerate_available_to_local_player_index(0, &count, indices, FALSE);
@@ -4907,11 +4907,11 @@ static long h2_menu_profile_get(struct player_profile *profile)
 /* the mouse's settings as Look Sensitivity's and Look Inversion's choices:
 the level (1 to 10, Halo 2's 3 this engine's 1.0, a level a third) its
 sensitivity is nearest, and Inverted or Normal */
-static long h2_menu_mouse_current(short screen)
+static int32_t h2_menu_mouse_current(short screen)
 {
 	if (screen == H2_MENU_SCREEN_LOOK_SENSITIVITY)
 	{
-		long level = (long)floor(config_real("input.mouse_sensitivity") * 3.0 + 0.5);
+		int32_t level = (int32_t)floor(config_real("input.mouse_sensitivity") * 3.0 + 0.5);
 
 		return level < 1 ? 0 : level > 10 ? 9 : level - 1;
 	}
@@ -4925,7 +4925,7 @@ static void h2_menu_mouse_choice_set(boolean mouse)
 	static char const *const mouse_headers[2] = { N_("MOUSE SENSITIVITY"), N_("MOUSE INVERSION") };
 	static short const screens[2] = { H2_MENU_SCREEN_LOOK_SENSITIVITY, H2_MENU_SCREEN_INVERT_LOOK };
 	static char own[2][H2_MENU_WORDS];
-	long k;
+	int32_t k;
 
 	h2_menu_mouse_choice = mouse;
 	for (k = 0; k < 2; k++)
@@ -4943,7 +4943,7 @@ static void h2_menu_mouse_choice_set(boolean mouse)
 
 /* the mouse's choice made: written to config.toml only when it is another
 than the one shown (a sensitivity between two levels is kept until then) */
-static void h2_menu_mouse_choose(short screen, long item)
+static void h2_menu_mouse_choose(short screen, int32_t item)
 {
 	int config_write(char const *name, char const *value);
 	char value[32];
@@ -4965,7 +4965,7 @@ static void h2_menu_mouse_choose(short screen, long item)
 	__atomic_add_fetch(&halo_settings_generation, 1, __ATOMIC_RELEASE);
 }
 
-static long h2_menu_current_choice(short screen)
+static int32_t h2_menu_current_choice(short screen)
 {
 	if (H2_MENU_CHOOSER_SCREEN(screen) && h2_menu_chooser.row >= 0)
 		return h2_emblem_panel_chosen(h2_menu_chooser.row);
@@ -4978,7 +4978,7 @@ static long h2_menu_current_choice(short screen)
 			/* (the controller's own, the profile's 1 to 10: the mouse's
 			sensitivity is input.mouse_sensitivity, not this screen's) */
 			struct player_profile profile;
-			long step;
+			int32_t step;
 
 			h2_menu_profile_get(&profile);
 			step = profile.controller_settings.look_sensitivity;
@@ -5002,7 +5002,7 @@ static long h2_menu_current_choice(short screen)
 			return config_boolean("display.fullscreen") ? 0 : 1;
 		case H2_MENU_SCREEN_VOLUME:
 		{
-			long step = (long)floor(config_real("audio.volume") * 10.0 + 0.5);
+			int32_t step = (int32_t)floor(config_real("audio.volume") * 10.0 + 0.5);
 
 			return step < 0 ? 0 : step > 10 ? 10 : step;
 		}
@@ -5012,22 +5012,22 @@ static long h2_menu_current_choice(short screen)
 			/* (the level select opens on the next level to play: with every level listed (see
 			h2_menu_levels_open) the next unwon one's row, not the list's last) */
 			{
-				long next = h2_progress_unlocked() - 1, row;
+				int32_t next = h2_progress_unlocked() - 1, row;
 				struct h2_menu_file_screen const *levels = &h2_menu.file->screens[H2_MENU_SCREEN_LEVELS];
 
-				long best = NONE, at = NONE;
+				int32_t best = NONE, at = NONE;
 
 				/* (the next level's row, else the last row of a level before it - a map not in
 				the folder has no row) */
 				for (row = 0; row < levels->item_count; row++)
 				{
-					long index = h2_campaign_level_index(levels->item_ids[row]);
+					int32_t index = h2_campaign_level_index(levels->item_ids[row]);
 
 					if (index != NONE && index <= next && index > best)
 						best = index, at = row;
 				}
 				row = at != NONE ? at : levels->item_count - 1;
-				platform_log("h2 menu: the level select's focus row %ld (%s; the next to play %ld)", row,
+				platform_log("h2 menu: the level select's focus row %d (%s; the next to play %d)", row,
 					row >= 0 ? levels->item_ids[row] : "-", next);
 				return row;
 			}
@@ -5047,7 +5047,7 @@ static long h2_menu_current_choice(short screen)
 			{
 				struct h2_menu_file_screen const *buttons = &h2_menu.file->screens[H2_MENU_SCREEN_BUTTONS];
 				int preset = controller_layout_game_preset_chosen(2);
-				long row;
+				int32_t row;
 
 				for (row = 0; row < buttons->item_count; row++)
 				{
@@ -5067,7 +5067,7 @@ static long h2_menu_current_choice(short screen)
 		case H2_MENU_SCREEN_BRIGHTNESS:
 		{
 			/* (Halo 2's 1 to 10; this engine's 0 to 10, 5 the picture as drawn) */
-			long value = config_integer("display.brightness");
+			int32_t value = config_integer("display.brightness");
 
 			return value < 1 ? 0 : value > 10 ? 9 : value - 1;
 		}
@@ -5127,7 +5127,7 @@ static void h2_menu_profile_set(short look_sensitivity, short invert_look)
 {
 	struct player_profile profile;
 	/* (no profile saved yet: the one in play changed, this run) */
-	long index = h2_menu_profile_get(&profile);
+	int32_t index = h2_menu_profile_get(&profile);
 
 	if (look_sensitivity > 0)
 		profile.controller_settings.look_sensitivity = (byte)look_sensitivity;
@@ -5146,7 +5146,7 @@ static void h2_menu_profile_set(short look_sensitivity, short invert_look)
 	if (index != NONE)
 		player_profile_save(index, &profile);
 	player_ui_set_active_player_profile(0, index, &profile);
-	platform_log("h2 menu: profile %ld: look sensitivity %d, invert look %d, vibration %s, thumbsticks %d, buttons %d (%s)", index,
+	platform_log("h2 menu: profile %d: look sensitivity %d, invert look %d, vibration %s, thumbsticks %d, buttons %d (%s)", index,
 		profile.controller_settings.look_sensitivity, profile.controller_settings.invert_look,
 		profile.controller_settings.vibration_disabled ? "off" : "on", profile.controller_settings.joystick_preset,
 		profile.controller_settings.button_preset, index != NONE ? "saved" : "no profile saved: this run");
@@ -5167,7 +5167,7 @@ static struct h2_menu_file_screen h2_menu_master[2];
 lists those won and the next (h2_progress_unlocked) - a new profile saw The Heretic alone, the list could not move,
 and The Heretic (a cutscene) seemed to be all there was. As MCC's PC Halo 2 does, every level can be chosen
 (inferred: from a playtest report). HALO_H2_ALL_LEVELS=0: the Xbox's rule */
-static long h2_menu_levels_open(void)
+static int32_t h2_menu_levels_open(void)
 {
 	static int all = -1;
 	int h2_bugfix1_switch(char const *name);
@@ -5182,7 +5182,7 @@ static void h2_menu_campaign_refresh(short screen)
 	struct h2_menu_file_screen *shown = &h2_menu.file->screens[screen], *master;
 	char path[256], directory[256];
 	short difficulty;
-	long k, count = 0;
+	int32_t k, count = 0;
 	boolean profile;
 
 	if (screen != H2_MENU_SCREEN_CAMPAIGN_OPTIONS && screen != H2_MENU_SCREEN_LEVELS)
@@ -5206,7 +5206,7 @@ static void h2_menu_campaign_refresh(short screen)
 	profile = game_state_port_profile_directory(directory);
 	if (screen == H2_MENU_SCREEN_LEVELS)
 	{
-		long unlocked = h2_menu_levels_open();
+		int32_t unlocked = h2_menu_levels_open();
 
 		*shown = *master;
 		/* (the items are in the campaign's order: a prefix; a level whose map is
@@ -5214,8 +5214,8 @@ static void h2_menu_campaign_refresh(short screen)
 		for (k = 0; k < shown->item_count && h2_campaign_level_index(shown->item_ids[k]) < unlocked; k++)
 			;
 		shown->item_count = k;
-		platform_log("h2 menu: the level select lists %ld of %ld levels", (long)shown->item_count,
-			(long)master->item_count);
+		platform_log("h2 menu: the level select lists %d of %d levels", (int32_t)shown->item_count,
+			(int32_t)master->item_count);
 		return;
 	}
 	*shown = *master;
@@ -5257,7 +5257,7 @@ static void h2_menu_campaign_refresh(short screen)
 	{
 		snprintf(shown->header, sizeof(shown->header), "%s",
 			h2_menu_words(h2_menu_dialog == _h2_menu_dialog_media ? "MEDIA" : "EXTRAS"));
-		for (k = 0; k < (long)NUMBEROF(h2_menu_dialog_items) && count < H2_MENU_MAXIMUM_ITEMS; k++)
+		for (k = 0; k < (int32_t)NUMBEROF(h2_menu_dialog_items) && count < H2_MENU_MAXIMUM_ITEMS; k++)
 		{
 			if (h2_menu_dialog_items[k].dialog != h2_menu_dialog)
 				continue;
@@ -5267,7 +5267,7 @@ static void h2_menu_campaign_refresh(short screen)
 			count++;
 		}
 		shown->item_count = count;
-		platform_log("h2 menu: %s dialog: %ld items", shown->header, count);
+		platform_log("h2 menu: %s dialog: %d items", shown->header, count);
 		return;
 	}
 	for (k = 0; k < master->item_count; k++)
@@ -5291,7 +5291,7 @@ static void h2_menu_campaign_refresh(short screen)
 		count++;
 	}
 	shown->item_count = count;
-	platform_log("h2 menu: campaign options: %ld items (profile %s)", count, profile ? "there" : "none");
+	platform_log("h2 menu: campaign options: %d items (profile %s)", count, profile ? "there" : "none");
 }
 
 /* a screen opened over the one open */
@@ -5312,7 +5312,7 @@ static void h2_menu_open(short screen)
 		(screen == H2_MENU_SCREEN_KEYBOARD && h2_menu.file->key_count > 0) || screen == H2_MENU_SCREEN_ERROR ||
 		screen == H2_MENU_SCREEN_BROWSER || screen == H2_MENU_SCREEN_SQUAD_BROWSER || (screen == H2_MENU_SCREEN_ABOUT && h2_menu.file->screens[screen].name[0])))
 	{
-		long current = h2_menu_current_choice(screen);
+		int32_t current = h2_menu_current_choice(screen);
 
 		h2_menu.closing = h2_menu.stack[h2_menu.depth - 1];
 		h2_menu.close_time = system_milliseconds();
@@ -5395,9 +5395,9 @@ static char const *h2_menu_variant(char const *game)
 		/* (h2_assault.c: MCC's Multi Bomb, Halo 2's default Assault) */
 		{ "assault", "assault" },
 	};
-	long k;
+	int32_t k;
 
-	for (k = 0; k < (long)NUMBEROF(variants); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(variants); k++)
 	{
 		if (!strcmp(game, variants[k].halo2))
 			return variants[k].ours;
@@ -5420,7 +5420,7 @@ static void h2_menu_pause_close(char const *why)
 	platform_log("h2 pause: closed (%s)", why);
 }
 
-int bots_machine_is_bot(long machine_index);
+int bots_machine_is_bot(int32_t machine_index);
 void ui_widget_port_go_back(short screen_index);
 
 /* Change Teams (a team game played on this machine alone - split screen,
@@ -5429,11 +5429,11 @@ in a network game): the first player to the other team, its unit killed -
 it respawns there, as Halo 2's does */
 static void h2_menu_change_teams(void)
 {
-	long player_index = local_player_get_player_index(0), other;
+	int32_t player_index = local_player_get_player_index(0), other;
 	struct player_datum *player;
 	struct network_game *game = network_game_get_game();
 	struct game_variant *variant = game_engine_running() ? game_engine_get_variant() : NULL;
-	long team;
+	int32_t team;
 	short k;
 
 	if (player_index == NONE || !variant || !variant->universal_variant.teams)
@@ -5465,7 +5465,7 @@ static void h2_menu_change_teams(void)
 	}
 	if (player->unit_index != NONE)
 		unit_kill_no_statistics(player->unit_index);
-	platform_log("h2 pause: change teams: the player to team %ld", team);
+	platform_log("h2 pause: change teams: the player to team %d", team);
 }
 
 static void h2_menu_open(short screen);
@@ -5474,7 +5474,7 @@ static boolean h2_menu_confirm_open(char const *name, void (*chosen)(void))
 {
 	struct h2_menu_file *f = h2_menu.file;
 	struct h2_menu_file_screen *screen = &f->screens[H2_MENU_SCREEN_CONFIRM];
-	long k;
+	int32_t k;
 
 	for (k = 0; k < f->dialog_count && k < H2_MENU_MAXIMUM_DIALOGS && strcmp(f->dialogs[k].name, name); k++)
 		;
@@ -5570,7 +5570,7 @@ static void h2_menu_pause_choose(short screen, char const *id)
 }
 
 static void h2_menu_browser_open(void);
-static void h2_menu_browser_choose(long item);
+static void h2_menu_browser_choose(int32_t item);
 static void h2_menu_keyboard_open(void);
 
 /* PROFILE NAME opened, the name it has filled in */
@@ -5582,7 +5582,7 @@ static void h2_menu_choose_rename(void)
 	h2_menu_keyboard.naming = TRUE;
 	h2_menu_profile_name(h2_menu_keyboard.code, MAXIMUM_PLAYER_PROFILE_NAME_LENGTH);
 	/* (the name as it is, selected: the first letter typed a new one, as the Xbox's) */
-	h2_menu_keyboard.cursor = (long)strlen(h2_menu_keyboard.code);
+	h2_menu_keyboard.cursor = (int32_t)strlen(h2_menu_keyboard.code);
 	h2_menu_keyboard.selected = h2_menu_keyboard.code[0] != 0;
 	snprintf(h2_menu_keyboard.hint, sizeof(h2_menu_keyboard.hint), "%s", "Type your name, then DONE");
 	/* (the PC's keys typed before it opened: not its letters) */
@@ -5598,7 +5598,7 @@ plain line why not: the title they play ("Playing Halo 3"),
 static struct
 {
 	boolean on;
-	unsigned long since;
+	uint32_t since;
 	char handle[DELTA_SOCIAL_HANDLE_SIZE];
 } h2_menu_friend_join;
 
@@ -5664,12 +5664,12 @@ static void h2_menu_friend_join_update(void)
 	platform_log("h2 menu: friends: joining %s's game", h2_menu_friend_join.handle);
 }
 
-static void h2_menu_choose(short screen, long item)
+static void h2_menu_choose(short screen, int32_t item)
 {
 	struct h2_menu_file_screen const *s = &h2_menu.file->screens[screen];
 	char const *id = s->item_ids[item];
 	char value[32];
-	long k;
+	int32_t k;
 
 	platform_log("h2 menu: %s chosen (\"%s\")", id, s->items[item]);
 	if (h2_menu_item_unavailable(screen, id))
@@ -5717,7 +5717,7 @@ static void h2_menu_choose(short screen, long item)
 	}
 	if (screen == H2_MENU_SCREEN_CAMPAIGN_OPTIONS && h2_menu_dialog != _h2_menu_dialog_campaign)
 	{
-		for (k = 0; k < (long)NUMBEROF(h2_menu_dialog_items); k++)
+		for (k = 0; k < (int32_t)NUMBEROF(h2_menu_dialog_items); k++)
 		{
 			if (!strcmp(h2_menu_dialog_items[k].id, id))
 			{
@@ -5765,7 +5765,7 @@ static void h2_menu_choose(short screen, long item)
 	if (screen == H2_MENU_SCREEN_MAIN && !strcmp(id, "xbox_live") && h2_menu_beta())
 	{
 		char name[64];
-		long profile;
+		int32_t profile;
 
 		if (player_models_first_profile() == NONE)
 		{
@@ -5793,7 +5793,7 @@ static void h2_menu_choose(short screen, long item)
 		h2_menu_open(!strcmp(id, "ark_mouse_sensitivity") ? H2_MENU_SCREEN_LOOK_SENSITIVITY : H2_MENU_SCREEN_INVERT_LOOK);
 		return;
 	}
-	for (k = 0; k < (long)NUMBEROF(h2_menu_opens); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(h2_menu_opens); k++)
 	{
 		if (h2_menu_opens[k].screen == screen && !strcmp(h2_menu_opens[k].id, id))
 		{
@@ -5998,7 +5998,7 @@ static void h2_menu_choose(short screen, long item)
 			h2_menu_back();
 			return;
 		case H2_MENU_SCREEN_BRIGHTNESS:
-			platform_log("h2 menu: display.brightness = %ld (%s)", item + 1,
+			platform_log("h2 menu: display.brightness = %d (%s)", item + 1,
 				config_write_integer("display.brightness", item + 1) ? "written" : "not written");
 			__atomic_add_fetch(&halo_settings_generation, 1, __ATOMIC_RELEASE);
 			h2_menu_back();
@@ -6089,11 +6089,11 @@ static struct
 {
 	boolean parsed;
 	char steps[16][32];
-	long count, index;
-	unsigned long next;
+	int32_t count, index;
+	uint32_t next;
 } h2_menu_test;
 
-static char const *h2_menu_test_step(unsigned long now)
+static char const *h2_menu_test_step(uint32_t now)
 {
 #ifndef HALO_RELEASE
 	if (!h2_menu_test.parsed)
@@ -6107,7 +6107,7 @@ static char const *h2_menu_test_step(unsigned long now)
 			snprintf(h2_menu_test.steps[h2_menu_test.count++], 32, "%s", token);
 		h2_menu_test.next = now + 2500;
 	}
-	if (h2_menu_test.index < h2_menu_test.count && (long)(now - h2_menu_test.next) >= 0)
+	if (h2_menu_test.index < h2_menu_test.count && (int32_t)(now - h2_menu_test.next) >= 0)
 		return h2_menu_test.steps[h2_menu_test.index];
 #else
 	(void)now;
@@ -6115,7 +6115,7 @@ static char const *h2_menu_test_step(unsigned long now)
 	return NULL;
 }
 
-static void h2_menu_test_step_done(unsigned long now)
+static void h2_menu_test_step_done(uint32_t now)
 {
 	platform_log("h2 menu: test step %s", h2_menu_test.steps[h2_menu_test.index]);
 	h2_menu_test.index++;
@@ -6188,7 +6188,7 @@ static boolean h2_menu_keyboard_xbox_keys(void)
 /* a key the screen does not show: the symbols' keys of 0x2B and 0x2C - the
 Xbox hides them for a name, as its letters and digits are all a name may
 hold, and shows their others, 0x2D and 0x2E, in their place - */
-static boolean h2_menu_keyboard_key_hidden(long key)
+static boolean h2_menu_keyboard_key_hidden(int32_t key)
 {
 	return h2_menu_keyboard_xbox_keys() && (key == 0x2B || key == 0x2C);
 }
@@ -6204,9 +6204,9 @@ static void h2_menu_keyboard_unselect(void)
 }
 
 /* the cursor kept in the text */
-static long h2_menu_keyboard_cursor(void)
+static int32_t h2_menu_keyboard_cursor(void)
 {
-	long length = (long)strlen(h2_menu_keyboard.code);
+	int32_t length = (int32_t)strlen(h2_menu_keyboard.code);
 
 	if (h2_menu_keyboard.cursor < 0 || h2_menu_keyboard.cursor > length)
 		h2_menu_keyboard.cursor = length;
@@ -6216,7 +6216,7 @@ static long h2_menu_keyboard_cursor(void)
 /* BACKSPACE (X): the character before the cursor gone - a selected name all of it - */
 static void h2_menu_keyboard_backspace(void)
 {
-	long cursor;
+	int32_t cursor;
 
 	h2_menu_sound(_h2_menu_sound_back);
 	if (h2_menu_keyboard.selected)
@@ -6234,9 +6234,9 @@ static void h2_menu_keyboard_backspace(void)
 }
 
 /* the arrows (and the triggers): the cursor a character left or right */
-static void h2_menu_keyboard_move_cursor(long direction)
+static void h2_menu_keyboard_move_cursor(int32_t direction)
 {
-	long cursor = h2_menu_keyboard_cursor();
+	int32_t cursor = h2_menu_keyboard_cursor();
 
 	h2_menu_keyboard.selected = FALSE;
 	if (direction > 0 && h2_menu_keyboard.code[cursor])
@@ -6249,7 +6249,7 @@ static void h2_menu_keyboard_move_cursor(long direction)
 /* c typed at the cursor */
 static void h2_menu_keyboard_insert(char c)
 {
-	long cursor;
+	int32_t cursor;
 
 	h2_menu_keyboard_unselect();
 	cursor = h2_menu_keyboard_cursor();
@@ -6312,7 +6312,7 @@ static void h2_menu_keyboard_type(char c)
 
 static void h2_menu_keyboard_open(void)
 {
-	long k;
+	int32_t k;
 
 	memset(h2_menu_keyboard.code, 0, sizeof(h2_menu_keyboard.code));
 	h2_menu_keyboard.naming = FALSE;
@@ -6380,7 +6380,7 @@ static void h2_menu_keyboard_done(void)
 	if (h2_menu_keyboard.naming)
 	{
 		size_t length = strlen(h2_menu_keyboard.code);
-		long index = player_models_first_profile();
+		int32_t index = player_models_first_profile();
 
 		while (length > 0 && h2_menu_keyboard.code[length - 1] == ' ')
 			h2_menu_keyboard.code[--length] = 0;
@@ -6426,7 +6426,7 @@ static void h2_menu_keyboard_done(void)
 	main_goto_main_menu();
 }
 
-static void h2_menu_keyboard_press(long key)
+static void h2_menu_keyboard_press(int32_t key)
 {
 	char const *id = h2_menu.file->keys[key].id;
 	char c = h2_menu_key_character(id);
@@ -6476,12 +6476,12 @@ static void h2_menu_keyboard_press(long key)
 
 /* the key nearest the focused one in a direction (dx, dy: Halo 2's units,
 y up), the focused one if none */
-static long h2_menu_key_toward(long from, int dx, int dy)
+static int32_t h2_menu_key_toward(int32_t from, int dx, int dy)
 {
 	struct h2_menu_file const *f = h2_menu.file;
 	real cx = 0.5f * (f->keys[from].bounds[1] + f->keys[from].bounds[3]), cy = 0.5f * (f->keys[from].bounds[0] + f->keys[from].bounds[2]);
 	real best_score = 1.0e9f;
-	long best = from, k;
+	int32_t best = from, k;
 
 	for (k = 0; k < f->key_count; k++)
 	{
@@ -6498,7 +6498,7 @@ static long h2_menu_key_toward(long from, int dx, int dy)
 	return best;
 }
 
-static void h2_menu_keyboard_update(unsigned long now)
+static void h2_menu_keyboard_update(uint32_t now)
 {
 	/* (the PC's keys typed as they are: the letters and digits, Backspace,
 	Enter DONE) */
@@ -6511,8 +6511,8 @@ static void h2_menu_keyboard_update(unsigned long now)
 		{ _key_6, '6' }, { _key_7, '7' }, { _key_8, '8' }, { _key_9, '9' }, { _key_i, 'i' }, { _key_o, 'o' }, { _key_1, '1' },
 		{ _key_0, '0' }, { _key_backspace, 8 },
 	};
-	long *focus = &h2_menu.focus[H2_MENU_SCREEN_KEYBOARD];
-	long k, next = *focus;
+	int32_t *focus = &h2_menu.focus[H2_MENU_SCREEN_KEYBOARD];
+	int32_t k, next = *focus;
 
 	/* (a name: the PC's keys as they type - capitals, spaces, marks -; Enter
 and Escape the screen's own) */
@@ -6531,7 +6531,7 @@ and Escape the screen's own) */
 			}
 		}
 	}
-	for (k = 0; k < (long)NUMBEROF(typed) && !h2_menu_keyboard.naming; k++)
+	for (k = 0; k < (int32_t)NUMBEROF(typed) && !h2_menu_keyboard.naming; k++)
 	{
 		boolean down = input_key_is_down(typed[k].key);
 
@@ -6567,11 +6567,11 @@ and Escape the screen's own) */
 		the ends, past the hidden ones) */
 		static int const steps[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 		static short const directions[4] = { _h2_menu_up, _h2_menu_down, _h2_menu_left, _h2_menu_right };
-		long d;
+		int32_t d;
 
 		for (d = 0; d < 4; d++)
 		{
-			long row = -1, column = -1, r, c, tries;
+			int32_t row = -1, column = -1, r, c, tries;
 			char from;
 
 			if (!h2_menu_pressed(directions[d], now))
@@ -6694,18 +6694,18 @@ void network_test_request_join_lobby(char const *id, char const *name);
 
 static struct
 {
-	unsigned long refreshed;
+	uint32_t refreshed;
 	boolean said_empty;
-	long listed;
+	int32_t listed;
 	struct p2p_lobby_entry entries[H2_MENU_MAXIMUM_ITEMS];
 } h2_menu_browser;
 
-static void h2_menu_browser_fill(unsigned long now)
+static void h2_menu_browser_fill(uint32_t now)
 {
 	struct h2_menu_file_screen *screen = &h2_menu.file->screens[H2_MENU_SCREEN_BROWSER];
 	struct p2p_lobby_entry entry;
 	char focused[96];
-	long count = 0, index;
+	int32_t count = 0, index;
 
 	if (now - h2_menu_browser.refreshed < 1000 && h2_menu_browser.refreshed)
 		return;
@@ -6728,9 +6728,9 @@ static void h2_menu_browser_fill(unsigned long now)
 	}
 	if (count != h2_menu_browser.listed)
 	{
-		long k;
+		int32_t k;
 
-		platform_log("h2 menu: the game browser: %ld Halo 2 games", count);
+		platform_log("h2 menu: the game browser: %d Halo 2 games", count);
 		for (k = 0; k < count; k++)
 			platform_log("h2 menu: the game browser's row \"%s\"", screen->items[k]);
 	}
@@ -6751,7 +6751,7 @@ static void h2_menu_browser_fill(unsigned long now)
 	}
 }
 
-static char const *h2_menu_browser_column(long item, long column)
+static char const *h2_menu_browser_column(int32_t item, int32_t column)
 {
 	static char players[16];
 	struct p2p_lobby_entry const *entry;
@@ -6786,7 +6786,7 @@ static void h2_menu_browser_open(void)
 }
 
 /* a row chosen: its game joined - or why not, Halo 2's error dialog */
-static void h2_menu_browser_choose(long item)
+static void h2_menu_browser_choose(int32_t item)
 {
 	struct p2p_lobby_entry const *entry;
 
@@ -6860,7 +6860,7 @@ static void h2_menu_squad_search(boolean on)
 
 /* a row without a game (Create New Game, NO GAMES FOUND, FRIENDS): its
 game's words none */
-static void h2_menu_squad_row_clear(long row)
+static void h2_menu_squad_row_clear(int32_t row)
 {
 	h2_menu_squad.games[row] = NONE;
 	h2_menu_squad.maps[row][0] = 0;
@@ -6875,7 +6875,7 @@ static void h2_menu_squad_row_clear(long row)
 
 /* a game row's Gametype words: the file's own for its engine (the Xbox's
 kept items), else its icon's name */
-static char const *h2_menu_squad_type_words(long engine, short icon)
+static char const *h2_menu_squad_type_words(int32_t engine, short icon)
 {
 	if (engine >= 0 && engine < 8 && h2_menu_squad.types[engine][0] && icon != H2_MENU_GAME_ICON_JUGGERNAUT &&
 		icon != H2_MENU_GAME_ICON_TERRITORIES && icon != H2_MENU_GAME_ICON_HEADHUNTER)
@@ -6891,15 +6891,15 @@ Game; a row chosen joins its game by its invite) */
 static struct
 {
 	boolean on;
-	unsigned long refreshed;
-	long count;
+	uint32_t refreshed;
+	int32_t count;
 	struct p2p_lobby_entry entries[H2_MENU_MAXIMUM_ITEMS];
 } h2_menu_squad_online;
 
-static long h2_menu_squad_online_fill(struct h2_menu_file_screen *screen)
+static int32_t h2_menu_squad_online_fill(struct h2_menu_file_screen *screen)
 {
-	unsigned long now = system_milliseconds();
-	long rows = 0, k;
+	uint32_t now = system_milliseconds();
+	int32_t rows = 0, k;
 
 	if (!h2_menu_squad_online.refreshed || now - h2_menu_squad_online.refreshed >= 1000)
 	{
@@ -6993,9 +6993,9 @@ static long h2_menu_squad_online_fill(struct h2_menu_file_screen *screen)
 	return rows;
 }
 
-static void h2_menu_squad_ascii(wchar_t const *from, char *to, long size)
+static void h2_menu_squad_ascii(wchar_t const *from, char *to, int32_t size)
 {
-	long c;
+	int32_t c;
 
 	for (c = 0; c < size - 1 && c < 16 && from[c]; c++)
 		to[c] = from[c] >= 32 && from[c] < 127 ? (char)from[c] : '?';
@@ -7008,7 +7008,7 @@ static void h2_menu_squad_fill(void)
 	struct h2_menu_file_screen *screen = &h2_menu.file->screens[H2_MENU_SCREEN_SQUAD_BROWSER];
 	struct network_game_client *client = global_network_game_client_get();
 	char focused[96];
-	long rows = 0, k;
+	int32_t rows = 0, k;
 
 	/* (the words the make kept as items, h2_menu_make.c's table: taken once) */
 	if (!h2_menu_squad.kept)
@@ -7019,7 +7019,7 @@ static void h2_menu_squad_fill(void)
 		for (k = 0; k < screen->item_count; k++)
 		{
 			char const *id = screen->item_ids[k];
-			long j;
+			int32_t j;
 
 			if (!strcmp(id, "create_new_game"))
 				snprintf(h2_menu_squad.create, H2_MENU_WORDS, "%s", screen->items[k]);
@@ -7031,7 +7031,7 @@ static void h2_menu_squad_fill(void)
 				snprintf(h2_menu_squad.closed, H2_MENU_WORDS, "%s", screen->items[k]);
 			if (!strcmp(id, "unknown"))
 				snprintf(h2_menu_squad.unknown, H2_MENU_WORDS, "%s", screen->items[k]);
-			for (j = 0; j < (long)NUMBEROF(types); j++)
+			for (j = 0; j < (int32_t)NUMBEROF(types); j++)
 			{
 				if (!strcmp(id, types[j]))
 					snprintf(h2_menu_squad.types[j], H2_MENU_WORDS, "%s", screen->items[k]);
@@ -7044,7 +7044,7 @@ static void h2_menu_squad_fill(void)
 	{
 		/* (the list's first games come: the focus on the first, not left on
 		FRIENDS, the one row there was) */
-		long had_games = h2_menu_squad_game_rows();
+		int32_t had_games = h2_menu_squad_game_rows();
 
 		rows = h2_menu_squad_online_fill(screen);
 		h2_menu_squad.rows = rows;
@@ -7053,7 +7053,7 @@ static void h2_menu_squad_fill(void)
 		if (rows != h2_menu_squad.said)
 		{
 			h2_menu_squad.said = rows;
-			platform_log("h2 menu: available games: %ld on the game list", h2_menu_squad_online.count);
+			platform_log("h2 menu: available games: %d on the game list", h2_menu_squad_online.count);
 		}
 		goto filled;
 	}
@@ -7110,7 +7110,7 @@ static void h2_menu_squad_fill(void)
 	if (rows != h2_menu_squad.said)
 	{
 		h2_menu_squad.said = rows;
-		platform_log("h2 menu: available games: %ld on the LAN", rows - 1);
+		platform_log("h2 menu: available games: %d on the LAN", rows - 1);
 		for (k = 1; k < rows; k++)
 			platform_log("h2 menu: available games: \"%s\" on %s, %s, %s", screen->items[k], h2_menu_squad.maps[k],
 				h2_menu_squad.type_words[k], h2_menu_squad.states[k]);
@@ -7150,7 +7150,7 @@ static void h2_menu_squad_open_online(void)
 /* a row chosen: Create New Game - the game select, a system link game
 hosted as before -, or its game joined: this menu left for this engine's
 main menu, where the join is made (h2_menu_squad_join_update) */
-static void h2_menu_squad_choose(long item)
+static void h2_menu_squad_choose(int32_t item)
 {
 	struct network_game_client *client = global_network_game_client_get();
 
@@ -7239,7 +7239,7 @@ Halo 2's menu again, at AVAILABLE GAMES */
 static void h2_menu_squad_join_update(void)
 {
 	struct network_game_client *client;
-	long k;
+	int32_t k;
 
 	/* (this engine's main menu: in Halo 2 mode, Halo 2's main menu itself -
 	halo2_mode.c's shell) */
@@ -7341,13 +7341,13 @@ static boolean h2_menu_attract_any_key(void)
 	return FALSE;
 }
 
-static void h2_menu_update(unsigned long now)
+static void h2_menu_update(uint32_t now)
 {
 	short screen = h2_menu_screen();
 	struct h2_menu_file_screen const *s = &h2_menu.file->screens[screen];
-	long count = s->item_count;
+	int32_t count = s->item_count;
 	boolean wraps = (s->list_flags & 2) != 0;
-	long *focus = &h2_menu.focus[screen];
+	int32_t *focus = &h2_menu.focus[screen];
 
 	if (h2_menu.leaving)
 		return;
@@ -7385,7 +7385,7 @@ static void h2_menu_update(unsigned long now)
 	the first that plays - XBOX LIVE) */
 	if (screen == H2_MENU_SCREEN_MAIN && h2_menu_beta() && h2_menu_beta_focus_scenario != h2_menu.scenario_index)
 	{
-		long k;
+		int32_t k;
 
 		h2_menu_beta_focus_scenario = h2_menu.scenario_index;
 		for (k = 0; k < s->item_count && h2_menu_item_unavailable(screen, s->item_ids[h2_menu.focus[screen]]); k++)
@@ -7399,12 +7399,12 @@ static void h2_menu_update(unsigned long now)
 	few times a second) */
 	if (screen == H2_MENU_SCREEN_MAIN && h2_menu_beta())
 	{
-		static unsigned long said;
+		static uint32_t said;
 
 		if (!said || now - said >= 500)
 		{
 			struct ark_menu_live live;
-			long k;
+			int32_t k;
 
 			said = now | 1;
 			for (k = 0; k < s->item_count; k++)
@@ -7429,7 +7429,7 @@ made again as the Delta state comes) */
 	delta_social_screen(screen == H2_MENU_SCREEN_CAMPAIGN_OPTIONS && h2_menu_dialog == _h2_menu_dialog_friends);
 	if (screen == H2_MENU_SCREEN_CAMPAIGN_OPTIONS && h2_menu_dialog == _h2_menu_dialog_friends)
 	{
-		static unsigned long made;
+		static uint32_t made;
 
 		if (!made || now - made >= 500)
 		{
@@ -7450,21 +7450,21 @@ made again as the Delta state comes) */
 	the menus' screens reached on a loaded machine, where a test pad's
 	presses fall between frames; "+n" moves the focus n items down) */
 	{
-		static unsigned long next_step;
-		static long step;
+		static uint32_t next_step;
+		static int32_t step;
 		char const *path = getenv("HALO_H2_MENU_PATH");
 
-		if (path && path[0] && !h2_menu.pause && (long)(now - next_step) >= 0)
+		if (path && path[0] && !h2_menu.pause && (int32_t)(now - next_step) >= 0)
 		{
 			char id[96];
-			long k, n = 0;
+			int32_t k, n = 0;
 			char const *p = path;
 
 			for (k = 0; k < step && p; k++)
 				p = strchr(p, ','), p = p ? p + 1 : NULL;
 			if (p && *p)
 			{
-				while (p[n] && p[n] != ',' && n < (long)sizeof(id) - 1)
+				while (p[n] && p[n] != ',' && n < (int32_t)sizeof(id) - 1)
 					id[n] = p[n], n++;
 				id[n] = 0;
 				if (!next_step)
@@ -7525,7 +7525,7 @@ made again as the Delta state comes) */
 				row before it) */
 				else if (screen == H2_MENU_SCREEN_SQUAD_BROWSER && !strcmp(id, "game"))
 				{
-					long first = h2_menu_squad_online.on ? 0 : 1;
+					int32_t first = h2_menu_squad_online.on ? 0 : 1;
 
 					if (h2_menu_squad.rows > first && h2_menu_squad.games[first] != NONE)
 					{
@@ -7627,7 +7627,7 @@ made again as the Delta state comes) */
 	}
 	if (count > 0 && h2_menu_pressed(_h2_menu_up, now))
 	{
-		long next = *focus > 0 ? *focus - 1 : wraps ? count - 1 : 0;
+		int32_t next = *focus > 0 ? *focus - 1 : wraps ? count - 1 : 0;
 
 		if (next != *focus)
 		{
@@ -7639,7 +7639,7 @@ made again as the Delta state comes) */
 	}
 	if (count > 0 && h2_menu_pressed(_h2_menu_down, now))
 	{
-		long next = *focus < count - 1 ? *focus + 1 : wraps ? 0 : count - 1;
+		int32_t next = *focus < count - 1 ? *focus + 1 : wraps ? 0 : count - 1;
 
 		if (next != *focus)
 		{
@@ -7732,7 +7732,7 @@ scripts set none). HALO_H2_MENU_GRADE=0: not graded; =<scale>: the tint
 times that */
 static void h2_menu_grade_update(void)
 {
-	static unsigned long graded;
+	static uint32_t graded;
 	char const *setting = getenv("HALO_H2_MENU_GRADE");
 	real scale = setting && setting[0] ? (real)atof(setting) : H2_MENU_GRADE_SCALE;
 
@@ -7796,7 +7796,7 @@ static boolean h2_menu_scene_lobby(void);
 int h2_menu_draw(void)
 {
 	struct h2_menu_frame frame;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	real seconds;
 
 	/* (a name typed on the virtual keyboard: the PC's keys its text while it is up) */
@@ -7851,7 +7851,7 @@ int h2_menu_draw(void)
 
 		if (!said && getenv("HALO_H2_DEBUG") && atoi(getenv("HALO_H2_DEBUG")) >= 3)
 		{
-			long m, q;
+			int32_t m, q;
 
 			said = TRUE;
 			for (m = 0; m < h2_menu.file->motion_count; m++)
@@ -7859,7 +7859,7 @@ int h2_menu_draw(void)
 				struct h2_menu_file_motion_keys const *keys = &h2_menu.file->motions[m].in;
 
 				for (q = 0; q < keys->count; q++)
-					platform_log("h2 menu: motion %ld in (%ld ms) key %ld: alpha %.2f at %.0f %.0f %.0f", m, keys->period, q, keys->alpha[q],
+					platform_log("h2 menu: motion %d in (%d ms) key %d: alpha %.2f at %.0f %.0f %.0f", m, keys->period, q, keys->alpha[q],
 						keys->x[q], keys->y[q], keys->z[q]);
 			}
 		}
@@ -7883,20 +7883,20 @@ int h2_menu_draw(void)
 	/* (tests: the flythrough's camera, twice a second - HALO_H2_MENU_CAMERA_LOG=1) */
 	if (getenv("HALO_H2_MENU_CAMERA_LOG"))
 	{
-		static unsigned long last;
+		static uint32_t last;
 		struct observer_result const *camera = observer_get_camera(0);
 
 		if (camera && now - last >= 500)
 		{
 			last = now;
-			platform_log("h2 menu camera: tick %ld at %.2f %.2f %.2f facing %.3f %.3f %.3f", (long)game_time_get(),
+			platform_log("h2 menu camera: tick %d at %.2f %.2f %.2f facing %.3f %.3f %.3f", (int32_t)game_time_get(),
 				camera->position.x, camera->position.y, camera->position.z, camera->forward.i, camera->forward.j, camera->forward.k);
 		}
 	}
 	h2_menu_frame_get(&frame);
 	{
 		short index = h2_menu_screen();
-		static unsigned long started;
+		static uint32_t started;
 
 		/* (the main menu's first frame: its opening, its elements' animations
 		from then - not the file's load) */
@@ -7927,7 +7927,7 @@ int h2_menu_draw(void)
 		if (h2_menu_xbox() && H2_MENU_POPUP_SCREEN(index) && h2_menu.depth >= 2)
 		{
 			struct bitmap_data *fill = NULL;
-			long b;
+			int32_t b;
 
 			h2_menu_motion_on = FALSE;
 			h2_menu_draw_screen(&frame, h2_menu.stack[h2_menu.depth - 2], now, seconds);
@@ -7984,7 +7984,7 @@ int h2_menu_draw(void)
 		h2_menu_dialog_over_blur = FALSE;
 		if (h2_menu_xbox() && H2_MENU_DIALOG_SCREEN(index) && halo_menu_blur_pass && h2_menu_blur_on())
 		{
-			long targets = h2_menu_pointer.count;
+			int32_t targets = h2_menu_pointer.count;
 
 			h2_menu_motion_on = FALSE;
 			h2_menu_draw_screen(&frame, H2_MENU_SCREEN_LOBBY, now, seconds);
@@ -8133,7 +8133,7 @@ static boolean h2_menu_scene_lobby(void)
 
 /* the host's lobby over Halo 2's main menu level left: its game let go, and
 Halo 2's game select over the main menu again */
-static void h2_menu_scene_host_leave(unsigned long now)
+static void h2_menu_scene_host_leave(uint32_t now)
 {
 	dispose_global_network_game_server();
 	dispose_global_network_game_client();
@@ -8191,9 +8191,9 @@ static void h2_menu_scene_split_players(void)
 
 /* (h2_menu_lobby_update) Halo 2's lobby over its main menu level, a game
 joined from there: the local player asked into it, and B leaves */
-static void h2_menu_scene_lobby_update(unsigned long now)
+static void h2_menu_scene_lobby_update(uint32_t now)
 {
-	static unsigned long asked_at;
+	static uint32_t asked_at;
 	struct network_game_client *client = global_network_game_client_get();
 	struct network_game *game = network_game_get_game();
 	short index;
@@ -8237,7 +8237,7 @@ started here; its tabs; GAME SETUP leaves for the game select; left
 without a game: this menu again, at its game select */
 static void h2_menu_lobby_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char const *setting = HALO_ENV_ONCE("HALO_H2_LOBBY");
 	boolean pregame = h2_menu_pregame_up();
 	boolean was = h2_menu.lobby;
@@ -8424,9 +8424,9 @@ static void h2_menu_pause_team_row(void)
 	struct game_variant *variant = game_engine_running() ? game_engine_get_variant() : NULL;
 	boolean teams = variant && variant->universal_variant.teams;
 	/* (the row left out last time is the one past the list's end) */
-	long full = screen->item_count + (screen->item_count < H2_MENU_MAXIMUM_ITEMS &&
+	int32_t full = screen->item_count + (screen->item_count < H2_MENU_MAXIMUM_ITEMS &&
 		!strcmp(screen->item_ids[screen->item_count], "change_teams"));
-	long at, to, k;
+	int32_t at, to, k;
 
 	for (at = 0; at < full && strcmp(screen->item_ids[at], "change_teams"); at++)
 		;
@@ -8442,7 +8442,7 @@ static void h2_menu_pause_team_row(void)
 	}
 	while (at != to)
 	{
-		long next = at < to ? at + 1 : at - 1;
+		int32_t next = at < to ? at + 1 : at - 1;
 		char words[sizeof(screen->items[0])], id[sizeof(screen->item_ids[0])], description[sizeof(screen->descriptions[0])];
 
 		memcpy(words, screen->items[at], sizeof(words));
@@ -8496,7 +8496,7 @@ boolean h2_menu_pause_open(void)
 	first finished, as the scripts would have by then) */
 	if (screen == H2_MENU_SCREEN_SP_PAUSE && getenv("HALO_H2_TEST_OBJECTIVES"))
 	{
-		long n, shown = atol(getenv("HALO_H2_TEST_OBJECTIVES"));
+		int32_t n, shown = atol(getenv("HALO_H2_TEST_OBJECTIVES"));
 
 		for (n = 0; n < shown; n++)
 			h2_script_text_objective(n, FALSE);
@@ -8506,7 +8506,7 @@ boolean h2_menu_pause_open(void)
 	h2_menu.pause_paused = screen == H2_MENU_SCREEN_SP_PAUSE && !game_time_get_paused();
 	if (h2_menu.pause_paused)
 		game_time_set_paused(TRUE);
-	platform_log("h2 pause: %s opened (%ld items)", h2_menu.file->screens[screen].name, h2_menu.file->screens[screen].item_count);
+	platform_log("h2 pause: %s opened (%d items)", h2_menu.file->screens[screen].name, h2_menu.file->screens[screen].item_count);
 	return TRUE;
 }
 
@@ -8515,7 +8515,7 @@ that item focused and chosen, as a player's START, then A on it */
 boolean h2_menu_pause_test(char const *id)
 {
 	short screen;
-	long k;
+	int32_t k;
 
 	if (!h2_menu_pause_open() || !h2_menu.loaded || h2_menu.depth < 1)
 	{
@@ -8531,7 +8531,7 @@ boolean h2_menu_pause_test(char const *id)
 		return FALSE;
 	}
 	h2_menu.focus[screen] = k;
-	platform_log("h2 pause test: %s focused (item %ld of %s)", id, k, h2_menu.file->screens[screen].name);
+	platform_log("h2 pause test: %s focused (item %d of %s)", id, k, h2_menu.file->screens[screen].name);
 	h2_menu_choose(screen, k);
 	return TRUE;
 }
@@ -8543,7 +8543,7 @@ boolean h2_menu_hud_text(short custom_font, char const *text, real x0, real x1, 
 	struct h2_menu_file_font const *font = NULL;
 	struct bitmap_data *page = NULL;
 	struct h2_menu_frame frame;
-	long k, lines = 1, line;
+	int32_t k, lines = 1, line;
 	real line_height;
 	char const *p;
 
@@ -8569,7 +8569,7 @@ boolean h2_menu_hud_text(short custom_font, char const *text, real x0, real x1, 
 	frame.x = 0.0f, frame.y = 0.0f, frame.scale = scale;
 	for (line = 0, p = text; line < lines; line++)
 	{
-		long length = 0;
+		int32_t length = 0;
 		real width, pen, baseline;
 		int shadow;
 
@@ -8599,7 +8599,7 @@ h2_script_text.c places a chapter title's first line from its box's top */
 boolean h2_menu_hud_text_metrics(short custom_font, real scale, real *ascent, real *line_height)
 {
 	char const *name = global_scenario_index != NONE ? tag_get_name(global_scenario_index) : NULL;
-	long k;
+	int32_t k;
 
 	if (!name || strncmp(name, "h2\\", 3) || h2_menu.lobby_loading)
 		return FALSE;
@@ -8655,7 +8655,7 @@ boolean h2_menu_takes_pad(void)
 }
 
 boolean h2_menu_pause_test(char const *id);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 /* ---- APPEARANCE's turning player model, as the retail
 Xbox game shows it (public captures of APPEARANCE): the
 profile's model - mainmenu.map's own appearance bipeds, alpha_masterchief
@@ -8681,7 +8681,7 @@ graph's animations too). */
 #include "models/model_animation_definitions.h"
 #include "physics/collisions.h"
 
-void render_object_alone(long object_index, struct render_camera const *camera, struct render_lighting const *lighting);
+void render_object_alone(int32_t object_index, struct render_camera const *camera, struct render_lighting const *lighting);
 
 enum
 {
@@ -8706,13 +8706,13 @@ enum
 
 static struct
 {
-	long object;
-	long definition;
-	long weapon;
+	int32_t object;
+	int32_t definition;
+	int32_t weapon;
 	short model;
 	real_point3d position;
-	unsigned long started;
-	long ticked;
+	uint32_t started;
+	int32_t ticked;
 	boolean grounded;
 	real height, middle;
 	short colors[2];
@@ -8743,9 +8743,9 @@ static void h2_menu_model_delete(void)
 }
 
 /* the model's biped in this level: the appearance's own, else the Spartan */
-static long h2_menu_model_definition(short model)
+static int32_t h2_menu_model_definition(short model)
 {
-	long tag = h2_player_models_biped(model == 1 ? H2_PLAYER_MODEL_ELITE : H2_PLAYER_MODEL_SPARTAN);
+	int32_t tag = h2_player_models_biped(model == 1 ? H2_PLAYER_MODEL_ELITE : H2_PLAYER_MODEL_SPARTAN);
 
 	/* (no Elite made: the Spartan) */
 	if (tag == NONE && model == 1)
@@ -8757,7 +8757,7 @@ static void h2_menu_model_update(void)
 {
 	struct h2_emblem emblem;
 	struct object_datum *object;
-	long definition;
+	int32_t definition;
 	real angle;
 	real_vector3d forward, up = { 0.0f, 0.0f, 1.0f };
 	boolean log = getenv("HALO_H2_MENU_MODEL_LOG") != NULL;
@@ -8821,7 +8821,7 @@ static void h2_menu_model_update(void)
 		h2_menu_model.model = emblem.model;
 		if (!h2_menu_model.started)
 			h2_menu_model.started = system_milliseconds();
-		platform_log("h2 menu model: %s made (object %08lx) at %.2f %.2f %.2f%s", tag_get_name(definition), (unsigned long)h2_menu_model.object,
+		platform_log("h2 menu model: %s made (object %08x) at %.2f %.2f %.2f%s", tag_get_name(definition), (uint32_t)h2_menu_model.object,
 			data.position.x, data.position.y, data.position.z, h2_menu_model.grounded ? " (on the ground)" : " (in the air)");
 		if (h2_menu_model.object == NONE)
 			return;
@@ -8830,12 +8830,12 @@ static void h2_menu_model_update(void)
 		made in mainmenu.map's level for it (h2_weapons.c); none if not made) */
 		h2_menu_model.weapon = NONE;
 		{
-			long weapon_tag = tag_loaded('weap', emblem.model == 1 ? "h2\\weapons\\plasma_rifle" : "h2\\weapons\\battle_rifle");
+			int32_t weapon_tag = tag_loaded('weap', emblem.model == 1 ? "h2\\weapons\\plasma_rifle" : "h2\\weapons\\battle_rifle");
 
 			if (weapon_tag != NONE)
 			{
 				struct object_placement_data weapon_data;
-				long weapon;
+				int32_t weapon;
 
 				object_placement_data_new(&weapon_data, weapon_tag, h2_menu_model.object);
 				weapon_data.position = data.position;
@@ -8848,8 +8848,8 @@ static void h2_menu_model_update(void)
 				h2_menu_model.weapon = weapon;
 			}
 			if (log)
-				platform_log("h2 menu model: weapon %s (%08lx)", weapon_tag != NONE ? tag_get_name(weapon_tag) : "not made",
-					(unsigned long)h2_menu_model.weapon);
+				platform_log("h2 menu model: weapon %s (%08x)", weapon_tag != NONE ? tag_get_name(weapon_tag) : "not made",
+					(uint32_t)h2_menu_model.weapon);
 		}
 		/* (standing idle holding it: its graph's idle for the weapon's
 		class, chosen as a unit's is - the object is never updated by the
@@ -8861,15 +8861,15 @@ static void h2_menu_model_update(void)
 		if (log)
 		{
 			struct object_datum const *made = object_get(h2_menu_model.object);
-			long graph = made->object.animation.animation_graph_index;
+			int32_t graph = made->object.animation.animation_graph_index;
 
 			if (graph != NONE && !strcmp(getenv("HALO_H2_MENU_MODEL_LOG"), "2"))
 			{
 				struct animation_graph const *definition = animation_graph_definition_get(graph);
-				long a;
+				int32_t a;
 
 				for (a = 0; a < definition->animations.count; a++)
-					platform_log("h2 menu model: graph animation %ld %s (%d frames)", a,
+					platform_log("h2 menu model: graph animation %d %s (%d frames)", a,
 						TAG_BLOCK_GET_ELEMENT(&definition->animations, a, struct animation)->name,
 						TAG_BLOCK_GET_ELEMENT(&definition->animations, a, struct animation)->frame_count);
 			}
@@ -8881,8 +8881,8 @@ static void h2_menu_model_update(void)
 	/* (its idle's frames, a tick at a time, looping) */
 	{
 		struct object_datum *animated = object_get(h2_menu_model.object);
-		long graph = animated->object.animation.animation_graph_index;
-		long now = game_time_get();
+		int32_t graph = animated->object.animation.animation_graph_index;
+		int32_t now = game_time_get();
 
 		if (h2_menu_model.grounded)
 		{
@@ -8893,7 +8893,7 @@ static void h2_menu_model_update(void)
 		{
 			struct animation const *animation = TAG_BLOCK_GET_ELEMENT(&animation_graph_definition_get(graph)->animations,
 				animated->object.animation.state.index, struct animation);
-			long steps = now - h2_menu_model.ticked;
+			int32_t steps = now - h2_menu_model.ticked;
 
 			if (steps < 0 || steps > 30)
 				steps = 1;
@@ -8957,7 +8957,7 @@ static void h2_menu_model_update(void)
 	object->object.translational_velocity.i = object->object.translational_velocity.j = object->object.translational_velocity.k = 0.0f;
 	/* (the profile's armour colours: the appearance's primary and secondary) */
 	{
-		unsigned long rgb[2];
+		uint32_t rgb[2];
 		int c;
 
 		rgb[0] = h2_emblem_color_rgb((short)emblem.colors[0]);
@@ -8974,7 +8974,7 @@ static void h2_menu_model_update(void)
 	}
 	if (log)
 	{
-		static unsigned long last;
+		static uint32_t last;
 
 		if (system_milliseconds() - last > 1000)
 		{
@@ -8990,10 +8990,10 @@ static void h2_menu_model_update(void)
 			{
 				struct object_datum const *weapon = object_get(h2_menu_model.weapon);
 
-				platform_log("h2 menu model: weapon at %.2f %.2f %.2f, parent %08lx, header %02x, flags %08lx, sphere r %.2f",
+				platform_log("h2 menu model: weapon at %.2f %.2f %.2f, parent %08x, header %02x, flags %08x, sphere r %.2f",
 					weapon->object.position.x, weapon->object.position.y, weapon->object.position.z,
-					(unsigned long)weapon->object.parent_object_index, (unsigned)object_header_get(h2_menu_model.weapon)->flags,
-					(unsigned long)weapon->object.flags, weapon->object.bounding_sphere_radius);
+					(uint32_t)weapon->object.parent_object_index, (unsigned)object_header_get(h2_menu_model.weapon)->flags,
+					(uint32_t)weapon->object.flags, weapon->object.bounding_sphere_radius);
 			}
 		}
 	}
@@ -9099,22 +9099,22 @@ void h2_menu_model_render(struct render_camera const *main_camera)
 
 void h2_menu_main_menu_update(void)
 {
-	static unsigned long main_menu_since;
+	static uint32_t main_menu_since;
 
 	/* (tests: HALO_TEST_H2_PAUSE="<ticks>:<item id>" - once a Halo 2 level
 	has played that many ticks, its pause menu's item chosen, once a level:
 	"900:save_and_quit") */
 	{
 		static char const *setting = (char const *)-1;
-		static long done_for = NONE;
+		static int32_t done_for = NONE;
 
 		if (setting == (char const *)-1)
 			setting = getenv("HALO_TEST_H2_PAUSE");
 		if (setting && strchr(setting, ':') && game_in_progress() && !h2_menu_scene() && !h2_menu.pause &&
-			global_scenario_index != NONE && done_for != (long)halo_map_generation && game_time_get() >= atol(setting))
+			global_scenario_index != NONE && done_for != (int32_t)halo_map_generation && game_time_get() >= atol(setting))
 		{
-			done_for = (long)halo_map_generation;
-			platform_log("h2 pause test: at tick %ld", (long)game_time_get());
+			done_for = (int32_t)halo_map_generation;
+			platform_log("h2 pause test: at tick %d", (int32_t)game_time_get());
 			h2_menu_pause_test(strchr(setting, ':') + 1);
 		}
 	}
@@ -9183,7 +9183,7 @@ void h2_menu_main_menu_update(void)
 	back -: this menu asked for again, at once; this engine's menu is only
 	ever its stand-in, h2_menu_shell_standing_in) */
 	{
-		static unsigned long stuck_since;
+		static uint32_t stuck_since;
 
 		if (h2_menu.asked && !h2_menu.outside_join && !h2_menu_keyboard.looking_up && halo2_mode_game() == 2 && h2_menu_wanted() && main_menu_is_active() && game_in_progress() &&
 			!h2_menu_scene() && !h2_menu_lobby_shown() && !h2_menu.lobby &&
@@ -9282,16 +9282,16 @@ boolean h2_menu_shell_standing_in(void)
 /* (h2_sound.c, as the level loads) the Halo 2 sounds the main menu plays,
 as the maps name them without "sound\" ("S:" kept stereo): none on
 another level */
-long h2_menu_sound_names(char const **names, long maximum)
+int32_t h2_menu_sound_names(char const **names, int32_t maximum)
 {
 	struct tag_iterator iterator;
-	long scenario_index, k;
+	int32_t scenario_index, k;
 
 	tag_iterator_new(&iterator, SCENARIO_TAG);
 	scenario_index = tag_iterator_next(&iterator);
 	if (scenario_index == NONE || strcmp(tag_get_name(scenario_index), "h2\\mainmenu"))
 		return 0;
-	for (k = 0; k < (long)NUMBEROF(h2_menu_sounds) && k < maximum; k++)
+	for (k = 0; k < (int32_t)NUMBEROF(h2_menu_sounds) && k < maximum; k++)
 		names[k] = h2_menu_sounds[k];
 	return k;
 }
@@ -9367,13 +9367,13 @@ static struct
 {
 	boolean up;
 	short tab;
-	long offset;        /* the first row shown */
-	long focus;         /* the row focused (the pvp page's player) */
-	unsigned long opened, read_time;
+	int32_t offset;        /* the first row shown */
+	int32_t focus;         /* the row focused (the pvp page's player) */
+	uint32_t opened, read_time;
 	/* when the report was last drawn: a report not drawn for a while was
 	another game's (the game went on to its lobby and its next game with no
 	frame of this in between to close it) */
-	unsigned long drawn;
+	uint32_t drawn;
 	char said[128];
 	/* B asks first, as Halo 2 does: the question up, its row (0 stay, 1 leave) */
 	boolean asking;
@@ -9397,7 +9397,7 @@ boolean carnage_report_read(struct carnage_report *report)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long k, j, team_score[CARNAGE_REPORT_MAXIMUM_TEAMS];
+	int32_t k, j, team_score[CARNAGE_REPORT_MAXIMUM_TEAMS];
 	short team_players[CARNAGE_REPORT_MAXIMUM_TEAMS];
 
 	memset(report, 0, sizeof(*report));
@@ -9414,7 +9414,7 @@ boolean carnage_report_read(struct carnage_report *report)
 	while ((player = data_iterator_next(&iterator)) != NULL && report->row_count < HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 	{
 		struct carnage_report_row *row = &report->rows[report->row_count];
-		long player_index = iterator.datum_index, c;
+		int32_t player_index = iterator.datum_index, c;
 		wchar_t score[64];
 
 		memset(row, 0, sizeof(*row));
@@ -9425,18 +9425,18 @@ boolean carnage_report_read(struct carnage_report *report)
 		row->local_player_index = player->local_player_index;
 		row->machine = (short)player->network_player_data.machine_index;
 		row->quit = player->quit_out_of_game;
-		for (c = 0; c < (long)NUMBEROF(player->name) && player->name[c] && c < (long)sizeof(row->name) - 1; c++)
+		for (c = 0; c < (int32_t)NUMBEROF(player->name) && player->name[c] && c < (int32_t)sizeof(row->name) - 1; c++)
 			row->name[c] = player->name[c] < 0x80 ? (char)player->name[c] : '?';
 		row->name[c] = 0;
 		row->score_value = game_engine->get_player_score ? game_engine->get_player_score(player_index, _get_score_individual) : 0;
 		score[0] = 0;
 		if (game_engine->format_player_score)
 			game_engine->format_player_score(player_index, score);
-		for (c = 0; score[c] && c < (long)sizeof(row->score) - 1; c++)
+		for (c = 0; score[c] && c < (int32_t)sizeof(row->score) - 1; c++)
 			row->score[c] = score[c] < 0x80 ? (char)score[c] : '?';
 		row->score[c] = 0;
 		if (!row->score[0])
-			snprintf(row->score, sizeof(row->score), "%ld", row->score_value);
+			snprintf(row->score, sizeof(row->score), "%d", row->score_value);
 		row->kills = player->statistics.kills[0];
 		row->assists = player->statistics.assists[0];
 		row->deaths = player->statistics.deaths;
@@ -9500,7 +9500,7 @@ boolean carnage_report_read(struct carnage_report *report)
 			row->local_player_index = NONE;
 			snprintf(row->name, sizeof(row->name), "%s", h2_medals_word(team_ids[k], team_words[k]));
 			row->score_value = team_score[k];
-			snprintf(row->score, sizeof(row->score), "%ld", team_score[k]);
+			snprintf(row->score, sizeof(row->score), "%d", team_score[k]);
 			for (j = 0; j < CARNAGE_REPORT_MAXIMUM_TEAMS; j++)
 			{
 				if (j != k && team_players[j] && team_score[j] > team_score[k])
@@ -9541,7 +9541,7 @@ boolean carnage_report_read(struct carnage_report *report)
 	for (k = 1; k < report->row_count; k++)
 	{
 		struct carnage_report_row moved = report->rows[k];
-		long moved_team_place = NONE;
+		int32_t moved_team_place = NONE;
 
 		for (j = 0; j < report->row_count && report->teams; j++)
 			if (report->rows[j].team_row && report->rows[j].team == moved.team)
@@ -9549,7 +9549,7 @@ boolean carnage_report_read(struct carnage_report *report)
 		for (j = k - 1; j >= 0; j--)
 		{
 			struct carnage_report_row const *other = &report->rows[j];
-			long other_team_place = NONE, i;
+			int32_t other_team_place = NONE, i;
 			boolean after;
 
 			for (i = 0; i < report->row_count && report->teams; i++)
@@ -9618,14 +9618,14 @@ int h2_menu_postgame_take(void)
 	return action;
 }
 
-static void h2_pcr_place_text(long place, boolean tied, char *text, long size)
+static void h2_pcr_place_text(int32_t place, boolean tied, char *text, int32_t size)
 {
-	long number = place + 1;
+	int32_t number = place + 1;
 	char const *suffix = "th";
 
 	if (number % 100 < 11 || number % 100 > 13)
 		suffix = number % 10 == 1 ? "st" : number % 10 == 2 ? "nd" : number % 10 == 3 ? "rd" : "th";
-	snprintf(text, (size_t)size, "%s%ld%s", tied ? "T" : "", number, suffix);
+	snprintf(text, (size_t)size, "%s%d%s", tied ? "T" : "", number, suffix);
 }
 
 /* the game type's two columns of the player page (the engine's type: this
@@ -9669,7 +9669,7 @@ static void h2_pcr_type_columns(struct carnage_report const *report, char const 
 }
 
 static void h2_pcr_type_values(struct carnage_report const *report, struct carnage_report_row const *row, char *first,
-	char *second, long size)
+	char *second, int32_t size)
 {
 	switch (report->type)
 	{
@@ -9686,8 +9686,8 @@ static void h2_pcr_type_values(struct carnage_report const *report, struct carna
 	case game_engine_oddball:
 		/* (kills_on_ball, statistic 26, the carrier killed; kills_from_ball,
 		25, a kill with the ball) */
-		snprintf(first, (size_t)size, "%ld", row->objective[1]);
-		snprintf(second, (size_t)size, "%ld", row->objective[0]);
+		snprintf(first, (size_t)size, "%d", row->objective[1]);
+		snprintf(second, (size_t)size, "%d", row->objective[0]);
 		break;
 	case game_engine_king:
 		/* (h2_medals.c: King's kills on the hill and from it, Territories'
@@ -9697,12 +9697,12 @@ static void h2_pcr_type_values(struct carnage_report const *report, struct carna
 		break;
 	default:
 	{
-		long seconds = row->team_row ? 0 : (long)(row->h2.life_ticks / TICKS_PER_SECOND) / (row->deaths + 1);
+		int32_t seconds = row->team_row ? 0 : (int32_t)(row->h2.life_ticks / TICKS_PER_SECOND) / (row->deaths + 1);
 
 		if (row->team_row)
 			snprintf(first, (size_t)size, "-");
 		else
-			snprintf(first, (size_t)size, "%ld:%02ld", seconds / 60, seconds % 60);
+			snprintf(first, (size_t)size, "%d:%02d", seconds / 60, seconds % 60);
 		snprintf(second, (size_t)size, "%d", (int)row->h2.best_spree);
 		break;
 	}
@@ -9741,9 +9741,9 @@ static void h2_pcr_medal_row(struct h2_menu_frame const *frame, unsigned char fo
 		}
 		{
 			unsigned char const *words = (unsigned char const *)h2_medals_words(medal);
-			long character = (words[0] & 0xF0) == 0xE0 && words[1] && words[2] ?
-				((long)(words[0] & 0x0F) << 12) | ((long)(words[1] & 0x3F) << 6) | (long)(words[2] & 0x3F) : NONE;
-			long slot = character - H2_MENU_FIRST_MEDAL_CHARACTER;
+			int32_t character = (words[0] & 0xF0) == 0xE0 && words[1] && words[2] ?
+				((int32_t)(words[0] & 0x0F) << 12) | ((int32_t)(words[1] & 0x3F) << 6) | (int32_t)(words[2] & 0x3F) : NONE;
+			int32_t slot = character - H2_MENU_FIRST_MEDAL_CHARACTER;
 			struct h2_menu_file_glyph const *g = slot >= 0 && slot < H2_MENU_MEDAL_GLYPHS ? &file_font->medals[slot] : NULL;
 
 			if (g && g->width && page)
@@ -9773,7 +9773,7 @@ static void h2_pcr_medal_row(struct h2_menu_frame const *frame, unsigned char fo
 list 459750: the HSV's s 0.20833333, v 0.79166669) */
 static void h2_pcr_team_text_color(short team, real *red, real *green, real *blue)
 {
-	unsigned long rgb = h2_emblem_team_rgb(team);
+	uint32_t rgb = h2_emblem_team_rgb(team);
 	real r = (real)((rgb >> 16) & 0xFF) / 255.0f, g = (real)((rgb >> 8) & 0xFF) / 255.0f, b = (real)(rgb & 0xFF) / 255.0f;
 	real maximum = MAX(r, MAX(g, b)), minimum = MIN(r, MIN(g, b)), delta = maximum - minimum, hue = 0.0f;
 	real s = 0.20833333f, v = 0.79166669f, c, x, m;
@@ -9828,9 +9828,9 @@ static char const *h2_pcr_tab_name(short tab)
 }
 
 /* the rows a tab lists: the team page the teams' rows, the others the players' */
-static long h2_pcr_rows(struct carnage_report const *report, short tab, short *rows, long maximum)
+static int32_t h2_pcr_rows(struct carnage_report const *report, short tab, short *rows, int32_t maximum)
 {
-	long index, count = 0;
+	int32_t index, count = 0;
 
 	for (index = 0; index < report->row_count && count < maximum; index++)
 	{
@@ -9859,8 +9859,8 @@ static void h2_pcr_step_tab(int step)
 		{
 			struct gamepad_state const *pad = input_has_gamepad(0) ? input_get_gamepad_state(0) : NULL;
 
-			platform_log("h2 pcr: page %s (%+d; the stick at %d) at %lu ms", h2_pcr_tab_name(tab), step, pad ? (int)pad->sticks[_gamepad_stick_left].x : 0,
-				(unsigned long)system_milliseconds());
+			platform_log("h2 pcr: page %s (%+d; the stick at %d) at %u ms", h2_pcr_tab_name(tab), step, pad ? (int)pad->sticks[_gamepad_stick_left].x : 0,
+				(uint32_t)system_milliseconds());
 		}
 	}
 }
@@ -9901,10 +9901,10 @@ static short h2_pcr_tab_pane(short tab)
 /* the page's title and columns: the pane's texts - its title the one
 between the spinner's arrows (the highest), its columns those on the
 header bar, left to right -; FALSE if the pane has none */
-static long h2_pcr_xbox_columns(short pane, struct h2_menu_file_text *title, struct h2_menu_file_text *columns, long maximum)
+static int32_t h2_pcr_xbox_columns(short pane, struct h2_menu_file_text *title, struct h2_menu_file_text *columns, int32_t maximum)
 {
 	struct h2_menu_file const *f = h2_menu.file;
-	long k, count = 0, i;
+	int32_t k, count = 0, i;
 	boolean titled = FALSE;
 	short header_top = NONE;
 
@@ -9945,7 +9945,7 @@ static long h2_pcr_xbox_columns(short pane, struct h2_menu_file_text *title, str
 
 /* the page's column's words and a row's numbers in it (column 0 the name) */
 static void h2_pcr_xbox_cell(struct carnage_report const *report, short tab, struct carnage_report_row const *row,
-	struct carnage_report_row const *focus, long column, char *text, long size)
+	struct carnage_report_row const *focus, int32_t column, char *text, int32_t size)
 {
 	text[0] = 0;
 	switch (tab)
@@ -9973,37 +9973,37 @@ static void h2_pcr_xbox_cell(struct carnage_report const *report, short tab, str
 	}
 	case H2_PCR_TAB_KILLS:
 		if (column >= 1 && column <= 4)
-			snprintf(text, (size_t)size, "%ld", column == 1 ? row->kills : column == 2 ? row->assists : column == 3 ? row->deaths :
+			snprintf(text, (size_t)size, "%d", column == 1 ? row->kills : column == 2 ? row->assists : column == 3 ? row->deaths :
 				row->suicides);
 		break;
 	case H2_PCR_TAB_PVP:
 	{
-		long own = row->player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(row->player_index) : NONE;
-		long other = focus && focus->player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(focus->player_index) : NONE;
+		int32_t own = row->player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(row->player_index) : NONE;
+		int32_t other = focus && focus->player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(focus->player_index) : NONE;
 
 		/* (Kills on Player: this row's kills of the focused player; Deaths
 		from Player: the focused player's kills of this row's) */
 		if (column == 1)
-			snprintf(text, (size_t)size, "%ld", other >= 0 && other < H2_MEDALS_VERSUS && row->h2_known ? (long)row->h2.kills_of[other] : 0L);
+			snprintf(text, (size_t)size, "%d", other >= 0 && other < H2_MEDALS_VERSUS && row->h2_known ? (int32_t)row->h2.kills_of[other] : 0L);
 		else if (column == 2)
-			snprintf(text, (size_t)size, "%ld", own >= 0 && own < H2_MEDALS_VERSUS && focus && focus->h2_known ? (long)focus->h2.kills_of[own] : 0L);
+			snprintf(text, (size_t)size, "%d", own >= 0 && own < H2_MEDALS_VERSUS && focus && focus->h2_known ? (int32_t)focus->h2.kills_of[own] : 0L);
 		break;
 	}
 	case H2_PCR_TAB_MEDALS:
 		if (column == 1)
-			snprintf(text, (size_t)size, "%ld", row->h2_known ? row->h2_medal_total : 0L);
+			snprintf(text, (size_t)size, "%d", row->h2_known ? row->h2_medal_total : 0L);
 		break;
 	case H2_PCR_TAB_HITS:
 		if (column == 1)
-			snprintf(text, (size_t)size, "%ld", row->shots_hit);
+			snprintf(text, (size_t)size, "%d", row->shots_hit);
 		else if (column == 2)
-			snprintf(text, (size_t)size, "%ld", row->shots_fired);
+			snprintf(text, (size_t)size, "%d", row->shots_fired);
 		else if (column == 3)
-			snprintf(text, (size_t)size, "%ld%%", row->shots_fired > 0 ? (row->shots_hit * 100 + row->shots_fired / 2) / row->shots_fired : 0L);
+			snprintf(text, (size_t)size, "%d%%", row->shots_fired > 0 ? (row->shots_hit * 100 + row->shots_fired / 2) / row->shots_fired : 0L);
 		else if (column == 4)
 			/* (kills by a shot to the head, h2_medals.c; the
 			host's on a joiner) */
-			snprintf(text, (size_t)size, "%ld", row->h2_known || row->team_row ? (long)row->h2.head_shots : 0L);
+			snprintf(text, (size_t)size, "%d", row->h2_known || row->team_row ? (int32_t)row->h2.head_shots : 0L);
 		break;
 	}
 }
@@ -10017,7 +10017,7 @@ static boolean h2_pcr_friends_shown(void)
 	return setting && !strcmp(setting, "1");
 }
 
-static void h2_pcr_draw_xbox(unsigned long now, long count, short const *rows)
+static void h2_pcr_draw_xbox(uint32_t now, int32_t count, short const *rows)
 {
 	struct h2_menu_frame frame;
 	struct h2_menu_file const *f = h2_menu.file;
@@ -10032,7 +10032,7 @@ static void h2_pcr_draw_xbox(unsigned long now, long count, short const *rows)
 	real seconds = (real)(now - h2_menu.start_time) / 1000.0f;
 	real list_x = (real)screen->list_x, list_y = (real)screen->list_y;
 	real half;
-	long column_count, index, k;
+	int32_t column_count, index, k;
 	unsigned char body = h2_menu_font_named("conduit");
 	struct carnage_report_row const *focus_row = h2_pcr.focus < count ? &report->rows[rows[h2_pcr.focus]] : NULL;
 	char text[128];
@@ -10126,7 +10126,7 @@ static void h2_pcr_draw_xbox(unsigned long now, long count, short const *rows)
 		real x = list_x, y = list_y - (real)index * (real)H2_PCR_XBOX_PITCH;
 		real top = y + (real)H2_PCR_XBOX_BAR_TOP, bottom = y + (real)H2_PCR_XBOX_BAR_BOTTOM;
 		boolean focused = h2_pcr.tab != H2_PCR_TAB_TEAM && h2_pcr.offset + index == h2_pcr.focus;
-		unsigned long rgb = report->teams && row->team != NONE ? h2_emblem_team_rgb(row->team) : h2_emblem_color_rgb(row->color);
+		uint32_t rgb = report->teams && row->team != NONE ? h2_emblem_team_rgb(row->team) : h2_emblem_color_rgb(row->color);
 		real shade = row->quit ? 0.45f : 1.0f, words = row->quit ? 0.45f : 1.0f;
 
 		/* the bar: the colour's, a little darker than the lobby's rows */
@@ -10201,7 +10201,7 @@ static void h2_pcr_draw_xbox(unsigned long now, long count, short const *rows)
 		}
 	}
 	/* (tests and the log: the page shown) */
-	snprintf(text, sizeof(text), "xbox page %d (%s), rows %ld-%ld of %ld, focus %ld", (int)h2_pcr.tab, h2_pcr_tab_name(h2_pcr.tab),
+	snprintf(text, sizeof(text), "xbox page %d (%s), rows %d-%d of %d, focus %d", (int)h2_pcr.tab, h2_pcr_tab_name(h2_pcr.tab),
 		h2_pcr.offset + 1, MIN(h2_pcr.offset + H2_PCR_XBOX_ROWS, count), count, h2_pcr.focus);
 	if (strcmp(text, h2_pcr.said))
 	{
@@ -10251,7 +10251,7 @@ int h2_menu_postgame_draw(void)
 		return h2_menu_postgame_wanted();
 	saved = render.camera.viewport_bounds;
 	height = (short)(saved.y1 - saved.y0);
-	wide = (short)((long)height * 4 / 3);
+	wide = (short)((int32_t)height * 4 / 3);
 	if (saved.x1 - saved.x0 > wide && height > 0 && !getenv("HALO_H2_PCR_WIDE"))
 		render.camera.viewport_bounds.x1 = (short)(saved.x0 + wide);
 	drawn = h2_menu_postgame_draw_inner();
@@ -10261,9 +10261,9 @@ int h2_menu_postgame_draw(void)
 
 /* how much a report counts: its players' kills, deaths, suicides, scores,
 medals and longest sprees (a game's statistics only grow while it is on) */
-static long h2_pcr_report_weight(struct carnage_report const *report)
+static int32_t h2_pcr_report_weight(struct carnage_report const *report)
 {
-	long k, weight = 0;
+	int32_t k, weight = 0;
 
 	for (k = 0; k < report->row_count; k++)
 	{
@@ -10272,7 +10272,7 @@ static long h2_pcr_report_weight(struct carnage_report const *report)
 		if (row->team_row)
 			continue;
 		weight += row->kills + row->deaths + row->suicides + (row->score_value < 0 ? -row->score_value : row->score_value) +
-			row->h2_medal_total + (long)row->h2.best_spree;
+			row->h2_medal_total + (int32_t)row->h2.best_spree;
 	}
 	return weight;
 }
@@ -10280,13 +10280,13 @@ static long h2_pcr_report_weight(struct carnage_report const *report)
 static int h2_menu_postgame_draw_inner(void)
 {
 	struct h2_menu_frame frame;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	struct carnage_report *report = &h2_pcr.report;
 	unsigned char title, body;
 	real const light[3] = { 0.388f, 0.58f, 0.757f };
 	real half, x, tab_x, step;
 	short rows[CARNAGE_REPORT_MAXIMUM_ROWS];
-	long count, index, k, local_row = NONE;
+	int32_t count, index, k, local_row = NONE;
 	char text[256], first[32], second[32];
 	char const *column_1 = "", *column_2 = "";
 	struct bitmap_data *bitmap;
@@ -10305,7 +10305,7 @@ static int h2_menu_postgame_draw_inner(void)
 	next game's report then showed the last one's rows and page) */
 	if (h2_pcr.up && now - h2_pcr.drawn >= H2_PCR_STALE_MILLISECONDS)
 	{
-		platform_log("h2 pcr: the last game's report closed (last drawn %lu ms ago)", now - h2_pcr.drawn);
+		platform_log("h2 pcr: the last game's report closed (last drawn %u ms ago)", now - h2_pcr.drawn);
 		memset(&h2_pcr, 0, sizeof(h2_pcr) - sizeof(h2_pcr.report));
 	}
 	h2_pcr.drawn = now;
@@ -10325,7 +10325,7 @@ static int h2_menu_postgame_draw_inner(void)
 			*report = fresh;
 		carnage_report_log(report, global_network_game_server_get() ? "Halo 2's report, the host's" : "Halo 2's report (the host's numbers)");
 	}
-	count = h2_pcr_rows(report, H2_PCR_TAB_PLAYER, rows, (long)NUMBEROF(rows));
+	count = h2_pcr_rows(report, H2_PCR_TAB_PLAYER, rows, (int32_t)NUMBEROF(rows));
 	for (index = 0; index < count; index++)
 		if (report->rows[rows[index]].local && local_row == NONE)
 			local_row = index;
@@ -10339,13 +10339,13 @@ static int h2_menu_postgame_draw_inner(void)
 		h2_pcr.said[0] = 0;
 		for (k = 0; k < NUMBER_OF_H2_MENU_INPUTS; k++)
 			h2_menu.held[k] = TRUE, h2_menu.next_repeat[k] = system_milliseconds() + H2_MENU_REPEAT_FIRST_MS;
-		platform_log("h2 pcr: Halo 2's postgame carnage report opened (%s, %ld rows, %s)", report->teams ? "teams" : "free for all",
+		platform_log("h2 pcr: Halo 2's postgame carnage report opened (%s, %d rows, %s)", report->teams ? "teams" : "free for all",
 			report->row_count, global_network_game_server_get() ? "the host" : "joined");
 	}
 	/* (HALO_H2_PCR_LOG: the pad's left stick, as read and as the pad gave it, twice a second) */
 	if (getenv("HALO_H2_PCR_LOG"))
 	{
-		static unsigned long said_stick;
+		static uint32_t said_stick;
 		void input_left_stick_raw(short gamepad_index, short *x, short *y);
 		struct gamepad_state const *pad = input_has_gamepad(0) ? input_get_gamepad_state(0) : NULL;
 		short raw_x, raw_y;
@@ -10354,7 +10354,7 @@ static int h2_menu_postgame_draw_inner(void)
 		{
 			said_stick = now;
 			input_left_stick_raw(0, &raw_x, &raw_y);
-			platform_log("h2 pcr: at %lu ms the stick %d (as the pad gave it %d), d-pad right %d", now, pad ? (int)pad->sticks[_gamepad_stick_left].x : 0,
+			platform_log("h2 pcr: at %u ms the stick %d (as the pad gave it %d), d-pad right %d", now, pad ? (int)pad->sticks[_gamepad_stick_left].x : 0,
 				(int)raw_x, pad ? (int)pad->buttons[_gamepad_binary_button_dpad_right] : -1);
 		}
 	}
@@ -10392,20 +10392,20 @@ static int h2_menu_postgame_draw_inner(void)
 	be seen page by page) */
 	{
 		char const *step = getenv("HALO_H2_PCR_STEP_MS");
-		static unsigned long stepped;
+		static uint32_t stepped;
 
 		if (step && atol(step) > 0 && !h2_pcr.asking)
 		{
-			if (!stepped || now - h2_pcr.opened < (unsigned long)atol(step) / 2)
+			if (!stepped || now - h2_pcr.opened < (uint32_t)atol(step) / 2)
 				stepped = h2_pcr.opened;
-			if (now - stepped >= (unsigned long)atol(step))
+			if (now - stepped >= (uint32_t)atol(step))
 			{
 				stepped = now;
 				h2_pcr_step_tab(1);
 			}
 		}
 	}
-	count = h2_pcr_rows(report, h2_pcr.tab, rows, (long)NUMBEROF(rows));
+	count = h2_pcr_rows(report, h2_pcr.tab, rows, (int32_t)NUMBEROF(rows));
 	/* (the Xbox's: up and down the focused player on every page - the
 	retail game's selection box -, the list following it; A that player's
 	PLAYER VS. PLAYER page; B DONE - the host's lobby - or, a joiner's,
@@ -10432,7 +10432,7 @@ static int h2_menu_postgame_draw_inner(void)
 		{
 			h2_menu_sound(_h2_menu_sound_forward);
 			h2_pcr.tab = H2_PCR_TAB_PVP;
-			platform_log("h2 pcr: A: player %ld's PLAYER VS. PLAYER", h2_pcr.focus);
+			platform_log("h2 pcr: A: player %d's PLAYER VS. PLAYER", h2_pcr.focus);
 		}
 		else if (!h2_pcr.action && h2_menu_pressed(_h2_menu_back, now))
 		{
@@ -10508,7 +10508,7 @@ static int h2_menu_postgame_draw_inner(void)
 	half = h2_menu_half_width(&frame);
 	if (getenv("HALO_H2_PCR_LOG"))
 	{
-		static unsigned long said;
+		static uint32_t said;
 
 		if (now - said > 3000)
 		{
@@ -10625,7 +10625,7 @@ static int h2_menu_postgame_draw_inner(void)
 		/* the emblem (a team's row its colour's square) */
 		if (row->team_row)
 		{
-			unsigned long rgb = h2_emblem_team_rgb(row->team);
+			uint32_t rgb = h2_emblem_team_rgb(row->team);
 
 			if (bitmap)
 				h2_menu_quad(bitmap, frame.x - 606.0f * frame.scale, frame.y - (top - 2.0f) * frame.scale, frame.x - 576.0f * frame.scale,
@@ -10666,31 +10666,31 @@ static int h2_menu_postgame_draw_inner(void)
 			h2_menu_lobby_text(&frame, body, 2, (short)top, 400, (short)(top - 40.0f), 600, red, green, blue, row->score[0] ? row->score : "0");
 			break;
 		case H2_PCR_TAB_KILLS:
-			snprintf(text, sizeof(text), "%ld", row->kills);
+			snprintf(text, sizeof(text), "%d", row->kills);
 			h2_menu_lobby_text(&frame, body, 2, (short)top, -150, (short)(top - 40.0f), 0, red, green, blue, text);
-			snprintf(text, sizeof(text), "%ld", row->assists);
+			snprintf(text, sizeof(text), "%d", row->assists);
 			h2_menu_lobby_text(&frame, body, 2, (short)top, 0, (short)(top - 40.0f), 200, red, green, blue, text);
-			snprintf(text, sizeof(text), "%ld", row->deaths);
+			snprintf(text, sizeof(text), "%d", row->deaths);
 			h2_menu_lobby_text(&frame, body, 2, (short)top, 200, (short)(top - 40.0f), 400, red, green, blue, text);
-			snprintf(text, sizeof(text), "%ld", row->suicides);
+			snprintf(text, sizeof(text), "%d", row->suicides);
 			h2_menu_lobby_text(&frame, body, 2, (short)top, 400, (short)(top - 40.0f), 600, red, green, blue, text);
 			break;
 		case H2_PCR_TAB_PVP:
 		{
 			struct carnage_report_row const *focus = h2_pcr.focus < count ? &report->rows[rows[h2_pcr.focus]] : row;
-			long own = row->player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(row->player_index) : NONE;
-			long other = focus->player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(focus->player_index) : NONE;
-			long killed = own >= 0 && own < H2_MEDALS_VERSUS ? focus->h2.kills_of[own] : 0;
-			long killed_by = other >= 0 && other < H2_MEDALS_VERSUS ? row->h2.kills_of[other] : 0;
+			int32_t own = row->player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(row->player_index) : NONE;
+			int32_t other = focus->player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(focus->player_index) : NONE;
+			int32_t killed = own >= 0 && own < H2_MEDALS_VERSUS ? focus->h2.kills_of[own] : 0;
+			int32_t killed_by = other >= 0 && other < H2_MEDALS_VERSUS ? row->h2.kills_of[other] : 0;
 
-			snprintf(text, sizeof(text), "%ld", killed);
+			snprintf(text, sizeof(text), "%d", killed);
 			h2_menu_lobby_text(&frame, body, 2, (short)top, 150, (short)(top - 40.0f), 375, red, green, blue, text);
-			snprintf(text, sizeof(text), "%ld", killed_by);
+			snprintf(text, sizeof(text), "%d", killed_by);
 			h2_menu_lobby_text(&frame, body, 2, (short)top, 375, (short)(top - 40.0f), 600, red, green, blue, text);
 			break;
 		}
 		case H2_PCR_TAB_MEDALS:
-			snprintf(text, sizeof(text), "%ld", row->h2_known ? row->h2_medal_total : 0L);
+			snprintf(text, sizeof(text), "%d", row->h2_known ? row->h2_medal_total : 0L);
 			h2_menu_lobby_text(&frame, body, 2, (short)top, -200, (short)(top - 40.0f), -60, red, green, blue, text);
 			h2_pcr_medal_row(&frame, h2_menu_font_named("conduit-13"), row, -30.0f, top, red, green, blue);
 			break;
@@ -10698,10 +10698,10 @@ static int h2_menu_postgame_draw_inner(void)
 	}
 	if (count > H2_PCR_ROWS)
 	{
-		snprintf(text, sizeof(text), "%ld-%ld of %ld", h2_pcr.offset + 1, MIN(h2_pcr.offset + H2_PCR_ROWS, count), count);
+		snprintf(text, sizeof(text), "%d-%d of %d", h2_pcr.offset + 1, MIN(h2_pcr.offset + H2_PCR_ROWS, count), count);
 		h2_menu_lobby_text(&frame, body, 2, -185, 300, -225, 600, light[0], light[1], light[2], text);
 	}
-	snprintf(text, sizeof(text), "tab %d (%s), rows %ld-%ld of %ld, focus %ld", (int)h2_pcr.tab, h2_pcr_tab_name(h2_pcr.tab), h2_pcr.offset + 1,
+	snprintf(text, sizeof(text), "tab %d (%s), rows %d-%d of %d, focus %d", (int)h2_pcr.tab, h2_pcr_tab_name(h2_pcr.tab), h2_pcr.offset + 1,
 		MIN(h2_pcr.offset + H2_PCR_ROWS, count), count, h2_pcr.focus);
 	if (strcmp(text, h2_pcr.said))
 	{
@@ -10747,7 +10747,7 @@ take it with the stick (insider.5 tester: only the stick moved in them, the
 D-pad being play's stick clicks there) */
 boolean h2_menu_drawn_recently(void)
 {
-	return h2_menu_pointer.drawn != 0 && (long)(system_milliseconds() - h2_menu_pointer.drawn) < H2_MENU_POINTER_DRAWN_MS;
+	return h2_menu_pointer.drawn != 0 && (int32_t)(system_milliseconds() - h2_menu_pointer.drawn) < H2_MENU_POINTER_DRAWN_MS;
 }
 
 boolean h2_menu_pointer_wanted(void)
@@ -10755,14 +10755,14 @@ boolean h2_menu_pointer_wanted(void)
 #ifdef HALO_VITA
 	return FALSE;
 #else
-	return (long)(system_milliseconds() - h2_menu_pointer.drawn) < H2_MENU_POINTER_DRAWN_MS && h2_menu_pointer.drawn != 0;
+	return (int32_t)(system_milliseconds() - h2_menu_pointer.drawn) < H2_MENU_POINTER_DRAWN_MS && h2_menu_pointer.drawn != 0;
 #endif
 }
 
 static struct h2_menu_target const *h2_menu_target_at(short x, short y)
 {
 	real px = (real)x + h2_menu_pointer.margin, py = (real)y;
-	long k;
+	int32_t k;
 
 	for (k = h2_menu_pointer.count - 1; k >= 0; k--)
 	{
@@ -10774,14 +10774,14 @@ static struct h2_menu_target const *h2_menu_target_at(short x, short y)
 	return NULL;
 }
 
-static void h2_menu_pointer_press(short input, unsigned long now)
+static void h2_menu_pointer_press(short input, uint32_t now)
 {
 	h2_menu_pointer.presses[input]++;
 	h2_menu_pointer.pressed_at = now;
 }
 
 /* a target taken by the pointer: what the d-pad would have put the focus on */
-static void h2_menu_target_focus(struct h2_menu_target const *t, unsigned long now)
+static void h2_menu_target_focus(struct h2_menu_target const *t, uint32_t now)
 {
 	switch (t->kind)
 	{
@@ -10828,24 +10828,24 @@ static void h2_menu_target_focus(struct h2_menu_target const *t, unsigned long n
 engine's lobby under Halo 2's - B, its own to read -, else NONE */
 short h2_menu_pointer_update(struct halo_ui_pointer const *pointer)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	struct h2_menu_target const *t;
 	short button = NONE;
-	long k;
+	int32_t k;
 
 	/* (tests: HALO_H2_POINTER_DUMP=1 - the targets in the pointer's coordinates) */
 	if (getenv("HALO_H2_POINTER_DUMP"))
 	{
-		static unsigned long said;
-		static long said_count = -1, said_screen = -1;
+		static uint32_t said;
+		static int32_t said_count = -1, said_screen = -1;
 
-		if (h2_menu_pointer.count != said_count || (long)h2_menu_screen() != said_screen || now - said > 3000)
+		if (h2_menu_pointer.count != said_count || (int32_t)h2_menu_screen() != said_screen || now - said > 3000)
 		{
 			said = now, said_count = h2_menu_pointer.count, said_screen = h2_menu_screen();
 			for (k = 0; k < h2_menu_pointer.count; k++)
 			{
 				t = &h2_menu_pointer.targets[k];
-				platform_log("h2 pointer: screen %ld target %ld kind %d value %ld: %.0f,%.0f to %.0f,%.0f", said_screen, k, (int)t->kind, t->value,
+				platform_log("h2 pointer: screen %d target %d kind %d value %d: %.0f,%.0f to %.0f,%.0f", said_screen, k, (int)t->kind, t->value,
 					t->x0 - h2_menu_pointer.margin, t->y0, t->x1 - h2_menu_pointer.margin, t->y1);
 			}
 		}

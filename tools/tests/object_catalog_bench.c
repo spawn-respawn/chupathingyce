@@ -10,7 +10,7 @@ int main(int argc, char **argv)
     if (argc != 2) return 1;
     FILE *file = fopen(argv[1],"rb");
     if (!file || fseek(file,0,SEEK_END)) return 1;
-    long length = ftell(file);
+    int32_t length = ftell(file);
     if (length <= 0 || length > 256*1024*1024) return 1;
     rewind(file);
     unsigned char *data = malloc((size_t)length);

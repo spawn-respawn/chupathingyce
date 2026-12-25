@@ -66,9 +66,9 @@ rows are in one run of the game (a page accepted: PRESET, then LIGHTING).
 
 /* the platform's, stood in for: a 1920x1080 display, and the window sizes
 sdl_platform.c lists on it */
-int platform_display_resolutions(long *widths, long *heights, int maximum)
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum)
 {
-	static const long sizes[][2] = { { 1280, 720 }, { 1600, 900 }, { 1920, 1080 } };
+	static const int32_t sizes[][2] = { { 1280, 720 }, { 1600, 900 }, { 1920, 1080 } };
 	int count;
 
 	for (count = 0; count < maximum && count < 3; count++)
@@ -79,7 +79,7 @@ int platform_display_resolutions(long *widths, long *heights, int maximum)
 	return count;
 }
 
-int platform_display_native_size(long *width, long *height)
+int platform_display_native_size(int32_t *width, int32_t *height)
 {
 	*width = 1920;
 	*height = 1080;
@@ -91,9 +91,9 @@ int platform_refresh_rates_settable(void)
 	return 1;
 }
 
-int platform_window_sizes(long *widths, long *heights, int maximum)
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum)
 {
-	static const long sizes[][2] = { { 640, 480 }, { 960, 720 }, { 1280, 720 }, { 1280, 960 }, { 1600, 900 },
+	static const int32_t sizes[][2] = { { 640, 480 }, { 960, 720 }, { 1280, 720 }, { 1280, 960 }, { 1600, 900 },
 		{ 1920, 1080 } };
 	int count;
 

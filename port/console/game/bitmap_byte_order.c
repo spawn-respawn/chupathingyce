@@ -17,12 +17,12 @@ unsigned short bitmap_byte_order_read16(void const *address)
 	return (unsigned short)(bytes[0] | (bytes[1] << 8));
 }
 
-unsigned long bitmap_byte_order_read32(void const *address)
+uint32_t bitmap_byte_order_read32(void const *address)
 {
 	unsigned char const *bytes = address;
 
-	return (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) | ((unsigned long)bytes[2] << 16) |
-		((unsigned long)bytes[3] << 24);
+	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
 }
 
 static void copy16(void const *source, unsigned char *destination)
@@ -65,7 +65,7 @@ void bitmap_byte_order_s3tc_alpha3(void const *block, void *copy)
 	bitmap_byte_order_s3tc_rgb(source + 8, destination + 8);
 }
 
-unsigned long bitmap_byte_order_s3tc_color(void const *color)
+uint32_t bitmap_byte_order_s3tc_color(void const *color)
 {
 	return bitmap_byte_order_read32(color);
 }

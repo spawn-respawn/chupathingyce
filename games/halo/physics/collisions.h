@@ -154,12 +154,12 @@ boolean collision_test_vector(
 /* port: the point physics' test, its particle or contrail point named by the
 key (point_leaf_cache.c; NONE: none) */
 boolean collision_test_vector_keyed(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision,
-	long key);
+	int32_t key);
 /* port: whether collision_test_vector would hit anything (the sound
 obstruction rays), answered as soon as that is known (collisions.c) */
 boolean collision_test_vector_obstructed(

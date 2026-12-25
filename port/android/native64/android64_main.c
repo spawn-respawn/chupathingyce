@@ -201,7 +201,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 	pthread_t thread;
 
 	log_to_logcat();
-	__android_log_print(ANDROID_LOG_INFO, HOST_LOG_TAG, "Halo for Android starting (native 64-bit, %ld-byte pages)",
+	__android_log_print(ANDROID_LOG_INFO, HOST_LOG_TAG, "Halo for Android starting (native 64-bit, %d-byte pages)",
 		sysconf(_SC_PAGESIZE));
 	if (platform_xbox_address_space_error[0])
 	{
@@ -356,9 +356,9 @@ void backtrace_symbols_fd(void *const *frames, int count, int descriptor)
 
 		if (dladdr(frames[index], &information) && information.dli_fbase)
 		{
-			length = snprintf(line, sizeof(line), "#%02d pc %p %s+0x%lx\n", index, frames[index],
+			length = snprintf(line, sizeof(line), "#%02d pc %p %s+0x%x\n", index, frames[index],
 				information.dli_fname ? strrchr(information.dli_fname, '/') ? strrchr(information.dli_fname, '/') + 1 :
-				information.dli_fname : "?", (unsigned long)((uintptr_t)frames[index] - (uintptr_t)information.dli_fbase));
+				information.dli_fname : "?", (uint32_t)((uintptr_t)frames[index] - (uintptr_t)information.dli_fbase));
 		}
 		else
 		{

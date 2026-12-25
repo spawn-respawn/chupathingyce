@@ -284,7 +284,7 @@ int halo_ios_run(const char *data_root, const char *hardware_id, char *error, in
 	if (!data_root || !*data_root)
 		return fail(error, error_size, "The app gave no data folder.");
 	log_to_file(data_root);
-	log_line("Halo for iOS starting (native 64-bit, %ld-byte pages)", sysconf(_SC_PAGESIZE));
+	log_line("Halo for iOS starting (native 64-bit, %d-byte pages)", sysconf(_SC_PAGESIZE));
 	if (platform_xbox_address_space_error[0])
 	{
 		return fail(error, error_size,

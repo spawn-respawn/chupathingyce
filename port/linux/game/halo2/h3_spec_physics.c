@@ -171,7 +171,7 @@ static void ph_engine_throttle(short raw_x, short raw_y, short dead, real_vector
 	throttle->j = -x;
 }
 
-static boolean ph_seated(long unit_index)
+static boolean ph_seated(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? (struct unit_datum *)object_try_and_get(unit_index) : NULL;
 
@@ -236,7 +236,7 @@ rule reproduces all 76 measured sticks):
   deflection (a key diagonal = both axes full: the full diagonal).
 - Seated in a vehicle: the engine's own throttle (the vehicles' throttle curve
   was measured on it) */
-void h3_phys_throttle(real_vector2d *throttle, short gamepad_index, long unit_index)
+void h3_phys_throttle(real_vector2d *throttle, short gamepad_index, int32_t unit_index)
 {
 	void input_left_stick_raw(short gamepad_index, short *x, short *y);
 	boolean input_abstraction_default_stick_layout(short controller_index);
@@ -280,14 +280,14 @@ void h3_phys_throttle(real_vector2d *throttle, short gamepad_index, long unit_in
 full-speed steps between 45 and 47 deg need up to 1.07 of the throttle
 (the forward speed on the side part too): 1.08. A seated
 player: 1 */
-real h3_phys_throttle_most(long unit_index)
+real h3_phys_throttle_most(int32_t unit_index)
 {
 	return ph_on(PH_STICK) && !ph_seated(unit_index) ? 1.08f * 1.08f : 1.0f;
 }
 
 /* (bipeds.c: a throttle under 0.1 is no throttle) the first fifteenth (0.067) moves a
 Halo 3 player (measured: stick 9000 -> 0.146 wu/s) */
-boolean h3_phys_small_throttle(long biped_index, real magnitude)
+boolean h3_phys_small_throttle(int32_t biped_index, real magnitude)
 {
 	struct unit_datum *unit;
 
@@ -297,13 +297,13 @@ boolean h3_phys_small_throttle(long biped_index, real magnitude)
 	return unit && unit->unit.player_index != NONE;
 }
 
-unsigned long halo2_test_keys; /* (xinput_sdl.c's halo_keyboard_actions, tests only: "phys keys") */
+uint32_t halo2_test_keys; /* (xinput_sdl.c's halo_keyboard_actions, tests only: "phys keys") */
 /* (the probes' state, tests only: "@equip gp phys ...", at the end of the file) */
 static struct
 {
 	boolean trace;
-	long object;
-	long keys_ticks;
+	int32_t object;
+	int32_t keys_ticks;
 	boolean revert_landing;
 } ph_probe = { FALSE, NONE, 0, FALSE };
 
@@ -313,10 +313,10 @@ enum { PH_UNITS = 64 };
 
 static struct
 {
-	long unit[PH_UNITS];
+	int32_t unit[PH_UNITS];
 	short lock[PH_UNITS];            /* updates the stick is still ignored */
-	long lock_tick[PH_UNITS];
-	long soft_tick[PH_UNITS];        /* a landing with no lock - its footstep, then idle */
+	int32_t lock_tick[PH_UNITS];
+	int32_t soft_tick[PH_UNITS];        /* a landing with no lock - its footstep, then idle */
 	boolean crouch_landing[PH_UNITS]; /* a crouch let go just before the touch-down - land_hard for an update */
 } ph_units;
 
@@ -328,14 +328,14 @@ indices, so a revert (game time going back) or a new map forgets them all -
 as h3_spec_rules.c's fuse table does. Called by every entry that reads them */
 static void ph_tables_check(void)
 {
-	extern unsigned long halo_map_generation;
-	static unsigned long generation = ~0UL;
-	static long last_tick = -1;
-	long tick = (long)game_time_get();
+	extern uint32_t halo_map_generation;
+	static uint32_t generation = ~0UL;
+	static int32_t last_tick = -1;
+	int32_t tick = (int32_t)game_time_get();
 
 	if (generation != halo_map_generation || tick < last_tick)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < PH_UNITS; k++)
 		{
@@ -349,15 +349,15 @@ static void ph_tables_check(void)
 		if (generation != halo_map_generation)
 			halo2_test_keys = 0, ph_probe.keys_ticks = 0;
 		if (ph_log() && last_tick >= 0)
-			platform_log("h3 phys %ld: tables forgotten (%s)", tick, generation != halo_map_generation ? "new map" : "time went back");
+			platform_log("h3 phys %d: tables forgotten (%s)", tick, generation != halo_map_generation ? "new map" : "time went back");
 	}
 	generation = halo_map_generation;
 	last_tick = tick;
 }
 
-static long ph_slot(long unit_index)
+static int32_t ph_slot(int32_t unit_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index) & (PH_UNITS - 1);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index) & (PH_UNITS - 1);
 
 	ph_tables_check();
 	if (ph_units.unit[slot] != unit_index)
@@ -377,22 +377,22 @@ the velocity its landing speed is taken from): the
 landing's impact speed is the body's fall; a crouch let go in the
 air lowers the feet 1.125 wu/s on top of it (a crouch-jump on level ground
 read 4.40 for a 3.18 fall and locked the stick) */
-static struct { long unit[64]; long tick[64]; real velocity[64]; } ph_crouch;
+static struct { int32_t unit[64]; int32_t tick[64]; real velocity[64]; } ph_crouch;
 
-void h3_phys_crouch_velocity(long biped_index, real crouch_velocity)
+void h3_phys_crouch_velocity(int32_t biped_index, real crouch_velocity)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(biped_index) & 63;
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(biped_index) & 63;
 
 	ph_crouch.unit[slot] = biped_index;
-	ph_crouch.tick[slot] = (long)game_time_get();
+	ph_crouch.tick[slot] = (int32_t)game_time_get();
 	ph_crouch.velocity[slot] = crouch_velocity;
 }
 
-static real ph_crouch_share(long biped_index, real ground_k)
+static real ph_crouch_share(int32_t biped_index, real ground_k)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(biped_index) & 63;
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(biped_index) & 63;
 
-	if (ph_crouch.unit[slot] != biped_index || ph_crouch.tick[slot] != (long)game_time_get())
+	if (ph_crouch.unit[slot] != biped_index || ph_crouch.tick[slot] != (int32_t)game_time_get())
 		return 0.0f;
 	/* (landing speed = -(v + crouch k) . n: the crouch's part is -crouch x n.k) */
 	return -ph_crouch.velocity[slot] * ground_k;
@@ -402,19 +402,19 @@ static real ph_crouch_share(long biped_index, real ground_k)
 landing is judged by its speed alone - a jump lands at 3.2 wu/s,
 already under the hard landing's 3.8, and a jump onto a man cannon pad landing at 7 wu/s
 is a fall's landing too */
-void h3_phys_jumped(long biped_index)
+void h3_phys_jumped(int32_t biped_index)
 {
 	(void)biped_index;
 }
 
 /* the updates since the landing's touch-down (0 = that update) when a landing with a lock is still running, else NONE */
-static long ph_landing_age(long slot)
+static int32_t ph_landing_age(int32_t slot)
 {
-	long age;
+	int32_t age;
 
 	if (ph_units.lock[slot] <= 0 || ph_units.lock_tick[slot] == NONE)
 		return NONE;
-	age = (long)game_time_get() - ph_units.lock_tick[slot];
+	age = (int32_t)game_time_get() - ph_units.lock_tick[slot];
 	return age >= 0 && age <= ph_units.lock[slot] ? age : NONE;
 }
 
@@ -433,10 +433,10 @@ tick-9 random number differed) - with nothing slowed and no landing
 animation: straight to idle, then the move cycle (the
 retail Spartan's soft landing recovery 0 s). TRUE: the engine's own landing
 is not started */
-boolean h3_phys_landing(long biped_index, real *landing_velocity)
+boolean h3_phys_landing(int32_t biped_index, real *landing_velocity)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get(biped_index);
-	long slot;
+	int32_t slot;
 	real v;
 	short lock;
 
@@ -449,8 +449,8 @@ boolean h3_phys_landing(long biped_index, real *landing_velocity)
 	/* (the body's fall, the crouch's change taken out) */
 	v = (*landing_velocity - ph_crouch_share(biped_index, biped->biped.ground_plane.n.k)) * TICKS_PER_SECOND;
 	if (ph_log() && fabsf(*landing_velocity * TICKS_PER_SECOND - v) > 0.01f)
-		platform_log("h3 phys %ld: %lx landing speed %.2f wu/s of which the crouch %.2f: fall %.2f", (long)game_time_get(),
-			(unsigned long)biped_index, *landing_velocity * TICKS_PER_SECOND, *landing_velocity * TICKS_PER_SECOND - v, v);
+		platform_log("h3 phys %d: %x landing speed %.2f wu/s of which the crouch %.2f: fall %.2f", (int32_t)game_time_get(),
+			(uint32_t)biped_index, *landing_velocity * TICKS_PER_SECOND, *landing_velocity * TICKS_PER_SECOND - v, v);
 	/* (measured: 3.18 -> 0, 4.01 -> 1, 4.15-4.98 -> 2, 5.26 and more -> 3 by the downward speed; the edges
 	between the measured speeds INFERRED: 3.8 (the retail hard landing; 3.2-4.0 not settled), 4.08, 5.12) */
 	/* (the original game judges the downward speed in the update before the touch-down: the engine's figure is taken after
@@ -470,7 +470,7 @@ boolean h3_phys_landing(long biped_index, real *landing_velocity)
 		ph_units.crouch_landing[slot] = TRUE;
 	}
 	ph_units.lock[slot] = lock;
-	ph_units.lock_tick[slot] = lock > 0 ? (long)game_time_get() : NONE;
+	ph_units.lock_tick[slot] = lock > 0 ? (int32_t)game_time_get() : NONE;
 	if (lock > 0)
 	{
 		biped->biped.landing = 1;
@@ -488,21 +488,21 @@ boolean h3_phys_landing(long biped_index, real *landing_velocity)
 		biped->biped.landing = 0;
 		biped->biped.landing_recovery_counter = 0;
 		biped->biped.landing_recovery_time = 0;
-		ph_units.soft_tick[slot] = (long)game_time_get();
+		ph_units.soft_tick[slot] = (int32_t)game_time_get();
 	}
 #if !defined(HALO_RELEASE)
 	if (lock > 0 && ph_probe.revert_landing)
 	{
 		/* (tests, "phys revertland": the game reverted the update after a locked landing) */
-		void h2_range_inject(char const *command, long delay);
+		void h2_range_inject(char const *command, int32_t delay);
 
 		ph_probe.revert_landing = FALSE;
 		h2_range_inject("game_revert", 1);
-		platform_log("gp %ld phys: revertland: game_revert asked", (long)game_time_get());
+		platform_log("gp %d phys: revertland: game_revert asked", (int32_t)game_time_get());
 	}
 #endif
 	if (ph_log() && v >= 1.0f)
-		platform_log("h3 phys %ld: %lx lands at %.2f wu/s: stick off %d updates%s", (long)game_time_get(), (unsigned long)biped_index, v,
+		platform_log("h3 phys %d: %x lands at %.2f wu/s: stick off %d updates%s", (int32_t)game_time_get(), (uint32_t)biped_index, v,
 			(int)lock, lock ? "" : " (the engine's soft landing)");
 	return TRUE;
 }
@@ -514,15 +514,15 @@ cycle from L + 1 (the stick is ignored to L). Retail's 3-update landing
 plays land_hard at +1 and +2 only: its touch-down update keeps what was
 playing (measured +1 / +2; "+0 only" was measured for the
 1-update one; the 2-update one +0 and +1 - INFERRED). TRUE: the state set */
-boolean h3_phys_landing_animation(long biped_index, char *state_desired)
+boolean h3_phys_landing_animation(int32_t biped_index, char *state_desired)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get(biped_index);
-	long slot, age;
+	int32_t slot, age;
 
 	if (!biped || biped->unit.player_index == NONE || !ph_on(PH_LANDING))
 		return FALSE;
 	slot = ph_slot(biped_index);
-	if (ph_units.soft_tick[slot] != NONE && (long)game_time_get() - ph_units.soft_tick[slot] <= 1)
+	if (ph_units.soft_tick[slot] != NONE && (int32_t)game_time_get() - ph_units.soft_tick[slot] <= 1)
 	{
 		/* (no landing animation - idle, the move cycle next) */
 		*state_desired = _unit_state_idle;
@@ -544,10 +544,10 @@ boolean h3_phys_landing_animation(long biped_index, char *state_desired)
 /* (bipeds.c biped_update_moving, a player's movement before the physics:
 wu a tick) the landing's updates with the stick ignored, the ground's own
 0.32 wu/s a update slowing him (9.6 wu/s^2) */
-void h3_phys_movement(long biped_index, real_vector3d *movement_desired, real *acceleration_maximum)
+void h3_phys_movement(int32_t biped_index, real_vector3d *movement_desired, real *acceleration_maximum)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get(biped_index);
-	long slot, age;
+	int32_t slot, age;
 
 	if (!biped || biped->unit.player_index == NONE || !ph_on(PH_LANDING))
 		return;
@@ -570,7 +570,7 @@ void h3_phys_movement(long biped_index, real_vector3d *movement_desired, real *a
 
 /* the retail game's instantaneous acceleration of the
 blasts this game's Halo 3 levels make (by the made tag's name) */
-static real ph_effect_acceleration(long definition_index, real fallback)
+static real ph_effect_acceleration(int32_t definition_index, real fallback)
 {
 	static struct
 	{
@@ -600,7 +600,7 @@ static real ph_effect_acceleration(long definition_index, real fallback)
 }
 
 /* a biped's acceleration scale (pushes), by its kind */
-static real ph_biped_scale(long definition_index, real fallback)
+static real ph_biped_scale(int32_t definition_index, real fallback)
 {
 	static struct
 	{
@@ -624,16 +624,16 @@ static real ph_biped_scale(long definition_index, real fallback)
 }
 
 /* (h3_objphys.c: a corpse's push) the biped's acceleration scale */
-real h3_phys_biped_scale(long definition_index, real fallback)
+real h3_phys_biped_scale(int32_t definition_index, real fallback)
 {
 	return ph_biped_scale(definition_index, fallback);
 }
 
 static int ph_not_blast_depth; /* (h3_phys_not_blast: a melee blow is under way) */
-static long ph_ram_vehicle = NONE; /* (h3_phys_ram: a vehicle running into a biped is under way) */
+static int32_t ph_ram_vehicle = NONE; /* (h3_phys_ram: a vehicle running into a biped is under way) */
 
 /* (physics.c, around a vehicle's collision damage to a biped: the vehicle; NONE after) */
-void h3_phys_ram(long vehicle_index)
+void h3_phys_ram(int32_t vehicle_index)
 {
 	ph_ram_vehicle = vehicle_index;
 }
@@ -668,14 +668,14 @@ blast, the grenades' own: origin = epicentre); a player's melee
 into a biped (physics.c: origin the biped, epicentre the vehicle) and the
 Brute's blow (h3_phys_not_blast) also carry the area bit but keep the
 engine's push - only blasts were measured (not melee / bumps) */
-void h3_phys_blast_push(long object_index, struct damage_data const *damage, real_vector3d *acceleration)
+void h3_phys_blast_push(int32_t object_index, struct damage_data const *damage, real_vector3d *acceleration)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get(object_index);
 	struct damage_effect_definition *effect;
 	real_vector3d direction;
 	real horizontal, height, magnitude;
 	boolean dead;
-	long definition_index = damage->definition_index;
+	int32_t definition_index = damage->definition_index;
 	real_point3d const *epicenter = &damage->epicenter;
 
 	if (!biped || biped->object.type != _object_type_biped || !TEST_FLAG(damage->flags, 0) /* (_damage_area_of_effect_bit) */ ||
@@ -725,7 +725,7 @@ void h3_phys_blast_push(long object_index, struct damage_data const *damage, rea
 			}
 		}
 		if (ph_log())
-			platform_log("h3 phys %ld: %lx hit by %s: %s: %.3f %.3f %.3f wu/s", (long)game_time_get(), (unsigned long)object_index,
+			platform_log("h3 phys %d: %x hit by %s: %s: %.3f %.3f %.3f wu/s", (int32_t)game_time_get(), (uint32_t)object_index,
 				tag_get_name(definition_index), vehicle ? "a ram (carried along)" : "a melee blow (P-10b)",
 				0.5f * acceleration->i * TICKS_PER_SECOND, 0.5f * acceleration->j * TICKS_PER_SECOND, 0.5f * acceleration->k * TICKS_PER_SECOND);
 		return;
@@ -760,8 +760,8 @@ void h3_phys_blast_push(long object_index, struct damage_data const *damage, rea
 		scale_vector3d(&direction, magnitude / TICKS_PER_SECOND, acceleration);
 	}
 	if (ph_log())
-		platform_log("h3 phys %ld: %lx %s pushed by %s: %.3f wu/s at %.0f deg up (%.2f wu away)", (long)game_time_get(),
-			(unsigned long)object_index, dead ? "body" : "unit", tag_get_name(definition_index),
+		platform_log("h3 phys %d: %x %s pushed by %s: %.3f wu/s at %.0f deg up (%.2f wu away)", (int32_t)game_time_get(),
+			(uint32_t)object_index, dead ? "body" : "unit", tag_get_name(definition_index),
 			dead ? magnitude3d(acceleration) * TICKS_PER_SECOND : 0.5f * magnitude, asinf(PIN(direction.k, -1.0f, 1.0f)) * 57.29578f, horizontal);
 }
 
@@ -790,12 +790,12 @@ static real ph_band_speed(int k, real distance)
 		(ph_bands[k].end - ph_bands[k].start);
 }
 
-static int ph_band_of(long definition_index)
+static int ph_band_of(int32_t definition_index)
 {
-	static long cached_definition[8] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
+	static int32_t cached_definition[8] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
 	static signed char cached_band[8];
-	static unsigned long generation = ~0UL;
-	extern unsigned long halo_map_generation;
+	static uint32_t generation = ~0UL;
+	extern uint32_t halo_map_generation;
 	unsigned slot = (unsigned)definition_index & 7u;
 	char const *name;
 	int k;
@@ -827,7 +827,7 @@ in wu a tick, time_remaining the tick's share left) Halo 3's flight:
 the speed is the initial speed until the band's start, then changes
 linearly with the distance flown to the final speed at the band's end.
 TRUE: the speed is set here (the engine's deceleration is skipped) */
-boolean h3_phys_projectile_speed(long projectile_index, real time_remaining, real_vector3d *new_velocity,
+boolean h3_phys_projectile_speed(int32_t projectile_index, real time_remaining, real_vector3d *new_velocity,
 	real_vector3d *average_velocity, real *average_speed)
 {
 	struct projectile_datum *projectile = (struct projectile_datum *)object_try_and_get(projectile_index);
@@ -867,7 +867,7 @@ real h3_phys_grenade_gravity(real fallback)
 grenade's: counted from the update it comes to rest, 27 (plasma, retail 0.9 s)
 and 20 (spike, 0.65 s) - which explains the grenades'
 fuse timing on the ground. FALSE: not this rule (the caller keeps its own) */
-boolean h3_phys_grenade_at_rest(long projectile_index, short kind, long *detonate_tick)
+boolean h3_phys_grenade_at_rest(int32_t projectile_index, short kind, int32_t *detonate_tick)
 {
 	struct object_datum *projectile = object_try_and_get(projectile_index);
 	real speed;
@@ -880,9 +880,9 @@ boolean h3_phys_grenade_at_rest(long projectile_index, short kind, long *detonat
 	{
 		/* (this runs after the tick's projectile updates: the timer filled
 		on tick D-1 detonates it in its update on tick D) */
-		*detonate_tick = (long)game_time_get() - 1 + (kind == 1 ? 27 : 20);
+		*detonate_tick = (int32_t)game_time_get() - 1 + (kind == 1 ? 27 : 20);
 		if (ph_log())
-			platform_log("h3 phys %ld: grenade %lx kind %d at rest: detonates at %ld", (long)game_time_get(), (unsigned long)projectile_index,
+			platform_log("h3 phys %d: grenade %x kind %d at rest: detonates at %d", (int32_t)game_time_get(), (uint32_t)projectile_index,
 				(int)kind, *detonate_tick);
 	}
 	return TRUE;
@@ -914,16 +914,16 @@ enum { PH_NADES = 64 };
 
 static struct
 {
-	long object[PH_NADES];
+	int32_t object[PH_NADES];
 	real_vector3d velocity[PH_NADES];   /* (wu a tick, after its last update) */
-	long contacts[PH_NADES];
-	long first_contact_tick[PH_NADES];
+	int32_t contacts[PH_NADES];
+	int32_t first_contact_tick[PH_NADES];
 	boolean rested[PH_NADES];
 } ph_nades;
 
 static void ph_nades_forget(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < PH_NADES; k++)
 		ph_nades.object[k] = NONE;
@@ -939,10 +939,10 @@ update (10.5 wu/s^2) and rests below 0.3. One rule for every material
 (INFERRED: sand stops sooner, rock and metal differ - the per-material
 numbers are single trials). A contact: the engine turned its fall upward or
 cut its speed by more than a quarter this update */
-void h3_phys_grenade_contact(long projectile_index, boolean attached)
+void h3_phys_grenade_contact(int32_t projectile_index, boolean attached)
 {
 	struct object_datum *projectile = object_try_and_get(projectile_index);
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(projectile_index) & (PH_NADES - 1);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(projectile_index) & (PH_NADES - 1);
 	real_vector3d *v, before;
 	real before_speed, after_speed, horizontal;
 
@@ -980,13 +980,13 @@ void h3_phys_grenade_contact(long projectile_index, boolean attached)
 	{
 		horizontal = sqrtf(before.i * before.i + before.j * before.j);
 		ph_nades.contacts[slot] = 1;
-		ph_nades.first_contact_tick[slot] = (long)game_time_get();
+		ph_nades.first_contact_tick[slot] = (int32_t)game_time_get();
 		v->i = before.i * 0.4f;
 		v->j = before.j * 0.4f;
 		v->k = MIN(0.5f / TICKS_PER_SECOND, fabsf(before.k) * 0.15f);
 		if (ph_log())
-			platform_log("h3 phys %ld: grenade %lx first contact: %.2f wu/s (%.2f along) -> %.2f along, %.2f up", (long)game_time_get(),
-				(unsigned long)projectile_index, before_speed * TICKS_PER_SECOND, horizontal * TICKS_PER_SECOND,
+			platform_log("h3 phys %d: grenade %x first contact: %.2f wu/s (%.2f along) -> %.2f along, %.2f up", (int32_t)game_time_get(),
+				(uint32_t)projectile_index, before_speed * TICKS_PER_SECOND, horizontal * TICKS_PER_SECOND,
 				horizontal * 0.4f * TICKS_PER_SECOND, v->k * TICKS_PER_SECOND);
 	}
 	else if (ph_nades.contacts[slot] > 0)
@@ -1000,8 +1000,8 @@ void h3_phys_grenade_contact(long projectile_index, boolean attached)
 			if (v->k > 0.0f)
 				v->k = 0.0f;
 			if (ph_log())
-				platform_log("h3 phys %ld: grenade %lx at rest, %ld updates after its first contact", (long)game_time_get(),
-					(unsigned long)projectile_index, (long)game_time_get() - ph_nades.first_contact_tick[slot]);
+				platform_log("h3 phys %d: grenade %x at rest, %d updates after its first contact", (int32_t)game_time_get(),
+					(uint32_t)projectile_index, (int32_t)game_time_get() - ph_nades.first_contact_tick[slot]);
 		}
 		else
 		{
@@ -1018,7 +1018,7 @@ void h3_phys_grenade_contact(long projectile_index, boolean attached)
 
 /* ---------- deaths */
 
-static boolean ph_spartan(long unit_index)
+static boolean ph_spartan(int32_t unit_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get(unit_index);
 	char const *name;
@@ -1033,7 +1033,7 @@ static boolean ph_spartan(long unit_index)
 /* (units.c unit_ping_animation) a Spartan's
 death is chosen by the side hit, head hits included - multiplayer's own
 "a head-shot kill falls left" is not Halo 3's. TRUE: that rule skipped */
-boolean h3_phys_deaths_by_side(long unit_index)
+boolean h3_phys_deaths_by_side(int32_t unit_index)
 {
 	return ph_on(PH_DEATHS) && ph_spartan(unit_index);
 }
@@ -1041,15 +1041,15 @@ boolean h3_phys_deaths_by_side(long unit_index)
 /* (units.c, after h3_anim.c's ping rules) no separate
 head-shot death; h_kill (the engine's hard kill) is the blast death - a
 Spartan killed by a round plays s_kill, by a blast h_kill */
-void h3_phys_death_rules(long unit_index, boolean killed, boolean *hard_ping)
+void h3_phys_death_rules(int32_t unit_index, boolean killed, boolean *hard_ping)
 {
-	boolean h3_anim_hit_was_blast(long unit_index);
+	boolean h3_anim_hit_was_blast(int32_t unit_index);
 
 	if (!killed || !h3_phys_deaths_by_side(unit_index))
 		return;
 	*hard_ping = h3_anim_hit_was_blast(unit_index);
 	if (ph_log())
-		platform_log("h3 phys %ld: spartan %lx killed by %s: %s", (long)game_time_get(), (unsigned long)unit_index,
+		platform_log("h3 phys %d: spartan %x killed by %s: %s", (int32_t)game_time_get(), (uint32_t)unit_index,
 			*hard_ping ? "a blast" : "a round", *hard_ping ? "h_kill" : "s_kill");
 }
 
@@ -1057,7 +1057,7 @@ void h3_phys_death_rules(long unit_index, boolean killed, boolean *hard_ping)
 
 
 
-boolean h3_phys_test_command(char const *command, long unit_index, struct unit_datum *unit)
+boolean h3_phys_test_command(char const *command, int32_t unit_index, struct unit_datum *unit)
 {
 	float a = 0.0f, b = 0.0f, c = 0.0f, d = 0.0f;
 
@@ -1082,7 +1082,7 @@ boolean h3_phys_test_command(char const *command, long unit_index, struct unit_d
 				control->desired_angles.yaw = d * 0.017453292f, control->desired_angles.pitch = 0.0f;
 		}
 		unit->unit.aiming_vector = forward;
-		platform_log("gp %ld phys: placed %.2f %.2f %.2f yaw %.1f", (long)game_time_get(), a, b, c, d);
+		platform_log("gp %d phys: placed %.2f %.2f %.2f yaw %.1f", (int32_t)game_time_get(), a, b, c, d);
 	}
 	else if (sscanf(command, "ledge %f", &a) == 1 && unit)
 	{
@@ -1093,16 +1093,16 @@ boolean h3_phys_test_command(char const *command, long unit_index, struct unit_d
 		at.z += a;
 		object_set_position(unit_index, &at, NULL, NULL);
 		unit->object.translational_velocity = velocity;
-		platform_log("gp %ld phys: ledge %.2f", (long)game_time_get(), a);
+		platform_log("gp %d phys: ledge %.2f", (int32_t)game_time_get(), a);
 	}
 	else if (!strncmp(command, "keys ", 5))
 	{
 		/* ("keys w+d N": the keyboard's actions held N game ticks, as a player's keys - KB/M tests) */
 		char names[32] = "";
-		long n = 0;
+		int32_t n = 0;
 		char const *c;
 
-		sscanf(command + 5, "%31s %ld", names, &n);
+		sscanf(command + 5, "%31s %d", names, &n);
 		halo2_test_keys = 0;
 		for (c = names; *c; c++)
 		{
@@ -1127,7 +1127,7 @@ boolean h3_phys_test_command(char const *command, long unit_index, struct unit_d
 		ph_probe.keys_ticks = n;
 		if (n <= 0)
 			halo2_test_keys = 0;
-		platform_log("gp %ld phys: keys %s (%lx) for %ld ticks", (long)game_time_get(), names, halo2_test_keys, n);
+		platform_log("gp %d phys: keys %s (%x) for %d ticks", (int32_t)game_time_get(), names, halo2_test_keys, n);
 	}
 	else if (sscanf(command, "layout %f", &a) == 1)
 	{
@@ -1135,12 +1135,12 @@ boolean h3_phys_test_command(char const *command, long unit_index, struct unit_d
 		void input_abstraction_test_stick_layout(short controller_index, short layout);
 
 		input_abstraction_test_stick_layout(0, (short)a);
-		platform_log("gp %ld phys: stick layout %d", (long)game_time_get(), (int)a);
+		platform_log("gp %d phys: stick layout %d", (int32_t)game_time_get(), (int)a);
 	}
 	else if (!strcmp(command, "revertland"))
 	{
 		ph_probe.revert_landing = TRUE;
-		platform_log("gp %ld phys: revertland armed", (long)game_time_get());
+		platform_log("gp %d phys: revertland armed", (int32_t)game_time_get());
 	}
 	else if (sscanf(command, "otrace %f", &a) == 1)
 	{
@@ -1185,14 +1185,14 @@ void h3_phys_probe_update(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long tick = (long)game_time_get();
+	int32_t tick = (int32_t)game_time_get();
 
 	/* (a revert or a new map is seen every tick, not only inside a rule) */
 	ph_tables_check();
 	if (ph_probe.keys_ticks > 0 && --ph_probe.keys_ticks == 0)
 	{
 		halo2_test_keys = 0;
-		platform_log("gp %ld phys: keys let go", tick);
+		platform_log("gp %d phys: keys let go", tick);
 	}
 	if (!ph_probe.trace)
 		return;
@@ -1204,7 +1204,7 @@ void h3_phys_probe_update(void)
 
 		if (u->unit.player_index != NONE)
 			continue;
-		platform_log("gp %ld obj %lx biped: pos %.3f %.3f %.3f vel %.3f %.3f %.3f dead %d air %d anim %d", tick, (unsigned long)iterator.index,
+		platform_log("gp %d obj %x biped: pos %.3f %.3f %.3f vel %.3f %.3f %.3f dead %d air %d anim %d", tick, (uint32_t)iterator.index,
 			object->object.position.x, object->object.position.y, object->object.position.z,
 			object->object.translational_velocity.i * TICKS_PER_SECOND, object->object.translational_velocity.j * TICKS_PER_SECOND,
 			object->object.translational_velocity.k * TICKS_PER_SECOND, TEST_FLAG(object->object.damage_flags, _object_dead_bit) ? 1 : 0,

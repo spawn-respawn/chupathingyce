@@ -122,11 +122,11 @@ boolean network_game_distributed_client(void);
 boolean halo3_mode_active(void);
 boolean h3_level_direct_loaded(void);
 /* team_change.c's: a player put on a team by a game type's own rule */
-boolean team_change_rules_move(long player_index, short team);
+boolean team_change_rules_move(int32_t player_index, short team);
 /* h2_territories.c's */
-void h2_territories_level_set(char const *map_name, long count, real_point3d const *centers, real const *radii, real const *below,
+void h2_territories_level_set(char const *map_name, int32_t count, real_point3d const *centers, real const *radii, real const *below,
 	real const *above);
-void territories_variant_set(struct game_variant *variant, long territory_count, long contest_seconds, long control_seconds);
+void territories_variant_set(struct game_variant *variant, int32_t territory_count, int32_t contest_seconds, int32_t control_seconds);
 struct game_variant *build_game_variant_territories(struct game_variant *variant);
 
 enum
@@ -222,7 +222,7 @@ struct h3gt_variant
 	boolean no_kill_penalty;
 	boolean kill_in_order;
 	byte kind;
-	unsigned long magic;
+	uint32_t magic;
 };
 
 typedef char verify_h3gt_variant_size[sizeof(struct h3gt_variant) == 8 && sizeof(struct h3gt_variant) <= sizeof(union game_engine_variant) ? 1 : -1];
@@ -232,7 +232,7 @@ has started with it, the score that wins a round (so the game's own score to win
 taken for a round's when the variant starts another game) */
 struct h3gt_builtin_mark
 {
-	unsigned long magic;
+	uint32_t magic;
 	byte builtin;
 	boolean applied;
 	short round_score;
@@ -264,48 +264,48 @@ static struct
 static struct
 {
 	/* the game the state is of (its time: one that went back is a new game) */
-	long last_tick;
+	int32_t last_tick;
 	/* Infection */
-	long round;
+	int32_t round;
 	boolean assigned;
-	long round_start_tick;
-	long assigned_tick;
-	long round_end_tick;
+	int32_t round_start_tick;
+	int32_t assigned_tick;
+	int32_t round_end_tick;
 	boolean infect[H3GT_PLAYERS];
-	long armed_unit[H3GT_PLAYERS];
+	int32_t armed_unit[H3GT_PLAYERS];
 	boolean over;
 	/* VIP: each team's (NONE: none), the tick it lost one, a player whose kill makes them the next */
-	long vip[2];
+	int32_t vip[2];
 	boolean vip_died[2];
-	long vip_lost_tick[2];
-	long vip_next[2];
+	int32_t vip_lost_tick[2];
+	int32_t vip_next[2];
 	/* Juggernaut: the tick the game was first seen without one */
-	long juggernaut_none_tick;
+	int32_t juggernaut_none_tick;
 	/* the traits: each player's role as last seen, and the unit and shield it was last worked on */
 	byte role[H3GT_PLAYERS];
-	long trait_unit[H3GT_PLAYERS];
+	int32_t trait_unit[H3GT_PLAYERS];
 	real trait_shield[H3GT_PLAYERS];
 	/* (a role's own weapon being put in its hands: not a pick-up) */
 	boolean giving;
 	/* ... and the ticks left before shields past normal strength recharge (the recharge delay, from the last hit) */
-	long trait_delay[H3GT_PLAYERS];
+	int32_t trait_delay[H3GT_PLAYERS];
 	/* a built-in variant: the one the game started as (its settings read: h3_gametypes_builtin_apply), every player's
 	traits, and its rounds - the round (from 1), the tick it began, each side's score then, the tick its end was seen
 	(NONE: it runs), the tick until which the dead come back at once, whether the last is over */
-	long builtin;
+	int32_t builtin;
 	struct h3_variant_settings builtin_settings;
 	struct h3gt_traits builtin_traits;
 	char builtin_weapons[2][128];
-	long builtin_round;
-	long builtin_round_start_tick;
-	long round_base[H3GT_PLAYERS];
-	long builtin_round_end_tick;
-	long round_respawn_tick;
-	long round_ticks;
+	int32_t builtin_round;
+	int32_t builtin_round_start_tick;
+	int32_t round_base[H3GT_PLAYERS];
+	int32_t builtin_round_end_tick;
+	int32_t round_respawn_tick;
+	int32_t round_ticks;
 	boolean rounds_over;
 	boolean ctf_cut;
 	/* the level's territories */
-	long territory_count;
+	int32_t territory_count;
 	real_point3d territory_centers[MAXIMUM_TERRITORIES];
 	real territory_radii[MAXIMUM_TERRITORIES];
 	real territory_below[MAXIMUM_TERRITORIES];
@@ -333,7 +333,7 @@ static boolean h3gt_log(void)
 
 /* ---------- the variants */
 
-static long h3gt_kind_of(struct game_variant const *variant)
+static int32_t h3gt_kind_of(struct game_variant const *variant)
 {
 	struct h3gt_variant settings;
 
@@ -343,13 +343,13 @@ static long h3gt_kind_of(struct game_variant const *variant)
 	return settings.magic == H3GT_MAGIC && (settings.kind == _h3gt_infection || settings.kind == _h3gt_vip) ? settings.kind : _h3gt_none;
 }
 
-static long h3gt_kind(void)
+static int32_t h3gt_kind(void)
 {
 	return game_engine_running() ? h3gt_kind_of(game_engine_get_variant()) : _h3gt_none;
 }
 
 /* the built-in variant a variant is marked as (_h3gt_builtin_none: none) */
-static long h3gt_builtin_of(struct game_variant const *variant)
+static int32_t h3gt_builtin_of(struct game_variant const *variant)
 {
 	struct h3gt_builtin_mark mark;
 
@@ -361,14 +361,14 @@ static long h3gt_builtin_of(struct game_variant const *variant)
 }
 
 /* the built-in variant the running game was started as, its settings read from the level */
-static long h3gt_builtin(void)
+static int32_t h3gt_builtin(void)
 {
-	long builtin = game_engine_running() && h3_level_direct_loaded() ? h3gt_builtin_of(game_engine_get_variant()) : _h3gt_builtin_none;
+	int32_t builtin = game_engine_running() && h3_level_direct_loaded() ? h3gt_builtin_of(game_engine_get_variant()) : _h3gt_builtin_none;
 
 	return builtin != _h3gt_builtin_none && builtin == h3gt.builtin ? builtin : _h3gt_builtin_none;
 }
 
-static void h3gt_builtin_build(struct game_variant *variant, long builtin)
+static void h3gt_builtin_build(struct game_variant *variant, int32_t builtin)
 {
 	struct game_variant result;
 	struct h3gt_builtin_mark mark;
@@ -390,7 +390,7 @@ static void h3gt_builtin_build(struct game_variant *variant, long builtin)
 	*variant = result;
 }
 
-static void h3gt_build(struct game_variant *variant, long kind)
+static void h3gt_build(struct game_variant *variant, int32_t kind)
 {
 	struct game_variant result;
 	struct h3gt_variant settings;
@@ -426,7 +426,7 @@ static void h3gt_build(struct game_variant *variant, long kind)
 Halo 3 game this engine's Juggernaut and Territories with Halo 3's times */
 boolean h3_gametypes_variant_by_name(char const *name, struct game_variant *variant)
 {
-	long builtin;
+	int32_t builtin;
 
 	if (!name || !variant)
 		return FALSE;
@@ -510,9 +510,9 @@ static boolean h3gt_host(void)
 	return !network_game_distributed_client();
 }
 
-static long h3gt_absolute(long player_index)
+static int32_t h3gt_absolute(int32_t player_index)
 {
-	long absolute = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	return absolute >= 0 && absolute < H3GT_PLAYERS ? absolute : NONE;
 }
@@ -525,11 +525,11 @@ static boolean h3gt_living(struct player_datum const *player)
 }
 
 /* the players in the game (not quit), of a team (NONE: any), living only or not */
-static long h3gt_players(long *out, long maximum, long team, boolean living)
+static int32_t h3gt_players(int32_t *out, int32_t maximum, int32_t team, boolean living)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long count = 0;
+	int32_t count = 0;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -558,7 +558,7 @@ static void h3gt_tell_all(wchar_t const *text)
 
 static void h3gt_new_game(void)
 {
-	long k;
+	int32_t k;
 
 	h3gt.round = 0;
 	h3gt.assigned = FALSE;
@@ -591,11 +591,11 @@ static void h3gt_new_game(void)
 /* ---------- Infection */
 
 /* a zombie's new body takes the energy sword in hand, where the level has one */
-static void h3gt_arm_zombie(long player_index, struct player_datum *player)
+static void h3gt_arm_zombie(int32_t player_index, struct player_datum *player)
 {
-	long absolute = h3gt_absolute(player_index);
+	int32_t absolute = h3gt_absolute(player_index);
 	struct tag_iterator tags;
-	long tag_index, sword = NONE;
+	int32_t tag_index, sword = NONE;
 
 	if (absolute == NONE || player->unit_index == NONE || h3gt.armed_unit[absolute] == player->unit_index || !h3gt_living(player))
 		return;
@@ -611,14 +611,14 @@ static void h3gt_arm_zombie(long player_index, struct player_datum *player)
 	if (sword != NONE)
 	{
 		struct object_placement_data data;
-		long weapon_index;
+		int32_t weapon_index;
 
 		object_placement_data_new(&data, sword, NONE);
 		data.position = object_get(player->unit_index)->object.position;
 		weapon_index = object_new(&data);
 		if (weapon_index != NONE)
 		{
-			long held[MAXIMUM_WEAPONS_PER_UNIT];
+			int32_t held[MAXIMUM_WEAPONS_PER_UNIT];
 			short k;
 
 			memcpy(held, unit_get(player->unit_index)->unit.weapon_object_indices, sizeof(held));
@@ -639,13 +639,13 @@ static void h3gt_arm_zombie(long player_index, struct player_datum *player)
 		}
 	}
 	if (h3gt_log())
-		platform_log("h3 gametypes %ld: infection: zombie %ld %s", (long)game_time_get(), absolute,
+		platform_log("h3 gametypes %d: infection: zombie %d %s", (int32_t)game_time_get(), absolute,
 			sword != NONE ? "takes the energy sword" : "has no sword: the level has none");
 }
 
 static void h3gt_infection_assign(void)
 {
-	long players[H3GT_PLAYERS], count = h3gt_players(players, H3GT_PLAYERS, NONE, FALSE), zombies, k;
+	int32_t players[H3GT_PLAYERS], count = h3gt_players(players, H3GT_PLAYERS, NONE, FALSE), zombies, k;
 	boolean zombie[H3GT_PLAYERS];
 
 	if (count < 2)
@@ -655,7 +655,7 @@ static void h3gt_infection_assign(void)
 	csmemset(zombie, 0, sizeof(zombie));
 	for (k = 0; k < zombies; k++)
 	{
-		long pick = random_range(0, (short)count), tries = 0;
+		int32_t pick = random_range(0, (short)count), tries = 0;
 
 		while (zombie[pick] && tries++ < count)
 			pick = (pick + 1) % count;
@@ -674,14 +674,14 @@ static void h3gt_infection_assign(void)
 	h3gt.assigned_tick = game_time_get();
 	h3gt.round++;
 	h3gt.round_end_tick = NONE;
-	platform_log("h3 gametypes %ld: infection: round %ld of %d starts: %ld of %ld players are zombies", (long)game_time_get(), h3gt.round,
+	platform_log("h3 gametypes %d: infection: round %d of %d starts: %d of %d players are zombies", (int32_t)game_time_get(), h3gt.round,
 		(int)H3GT_INFECTION_ROUNDS, zombies, count);
 	h3gt_tell_all(L"Infection: a new round");
 }
 
 static void h3gt_infection_update(void)
 {
-	long now = game_time_get(), players[H3GT_PLAYERS], count, humans = 0, zombies = 0, k;
+	int32_t now = game_time_get(), players[H3GT_PLAYERS], count, humans = 0, zombies = 0, k;
 
 	if (h3gt.over)
 		return;
@@ -699,13 +699,13 @@ static void h3gt_infection_update(void)
 	for (k = 0; k < count; k++)
 	{
 		struct player_datum *player = player_get(players[k]);
-		long absolute = h3gt_absolute(players[k]);
+		int32_t absolute = h3gt_absolute(players[k]);
 
 		/* (a human who died: a zombie before coming back) */
 		if (absolute != NONE && h3gt.infect[absolute] && player->team_index == H3GT_HUMANS && !h3gt_living(player))
 		{
 			if (team_change_rules_move(players[k], H3GT_ZOMBIES) && h3gt_log())
-				platform_log("h3 gametypes %ld: infection: player %ld is a zombie now", now, absolute);
+				platform_log("h3 gametypes %d: infection: player %d is a zombie now", now, absolute);
 		}
 		if (absolute != NONE && player->team_index == H3GT_ZOMBIES)
 			h3gt.infect[absolute] = FALSE;
@@ -720,10 +720,10 @@ static void h3gt_infection_update(void)
 	/* (the zombies all left: one of the humans) */
 	if (zombies == 0 && humans >= 2)
 	{
-		long pick = players[random_range(0, (short)count)];
+		int32_t pick = players[random_range(0, (short)count)];
 
 		team_change_rules_move(pick, H3GT_ZOMBIES);
-		platform_log("h3 gametypes %ld: infection: no zombie left: player %ld is one", now, h3gt_absolute(pick));
+		platform_log("h3 gametypes %d: infection: no zombie left: player %d is one", now, h3gt_absolute(pick));
 		return;
 	}
 	if (humans == 0 && zombies >= 2)
@@ -731,7 +731,7 @@ static void h3gt_infection_update(void)
 		if (h3gt.round_end_tick == NONE)
 		{
 			h3gt.round_end_tick = now + H3GT_ROUND_END_TICKS;
-			platform_log("h3 gametypes %ld: infection: round %ld is over: no human left", now, h3gt.round);
+			platform_log("h3 gametypes %d: infection: round %d is over: no human left", now, h3gt.round);
 			h3gt_tell_all(L"Infection: everyone is infected");
 		}
 		else if (now >= h3gt.round_end_tick)
@@ -739,7 +739,7 @@ static void h3gt_infection_update(void)
 			if (h3gt.round >= H3GT_INFECTION_ROUNDS)
 			{
 				h3gt.over = TRUE;
-				platform_log("h3 gametypes %ld: infection: the last round is over: the game ends", now);
+				platform_log("h3 gametypes %d: infection: the last round is over: the game ends", now);
 				game_engine_end_game();
 			}
 			else
@@ -756,7 +756,7 @@ static void h3gt_infection_update(void)
 
 /* ---------- VIP */
 
-static void h3gt_vip_set(long team, long player_index, char const *why)
+static void h3gt_vip_set(int32_t team, int32_t player_index, char const *why)
 {
 	struct player_datum *player = player_get(player_index);
 	wchar_t text[96];
@@ -765,14 +765,14 @@ static void h3gt_vip_set(long team, long player_index, char const *why)
 	h3gt.vip_died[team] = FALSE;
 	h3gt.vip_next[team] = NONE;
 	h3gt.vip_lost_tick[team] = NONE;
-	platform_log("h3 gametypes %ld: vip: player %ld is team %ld's VIP (%s)", (long)game_time_get(), h3gt_absolute(player_index), team, why);
+	platform_log("h3 gametypes %d: vip: player %d is team %d's VIP (%s)", (int32_t)game_time_get(), h3gt_absolute(player_index), team, why);
 	usnprintf(text, NUMBEROF(text), L"%s is the %s team's VIP", player->name, team ? L"blue" : L"red");
 	h3gt_tell_all(text);
 }
 
 static void h3gt_vip_update(void)
 {
-	long now = game_time_get(), team;
+	int32_t now = game_time_get(), team;
 
 	for (team = 0; team < 2; team++)
 	{
@@ -789,7 +789,7 @@ static void h3gt_vip_update(void)
 		}
 		if (!vip)
 		{
-			long players[H3GT_PLAYERS], count;
+			int32_t players[H3GT_PLAYERS], count;
 			struct player_datum *next = h3gt.vip_next[team] != NONE ? player_try_and_get(h3gt.vip_next[team]) : NULL;
 
 			if (next && !next->quit_out_of_game && next->team_index == team && h3gt_living(next))
@@ -805,8 +805,8 @@ static void h3gt_vip_update(void)
 
 /* ---------- the traits */
 
-boolean h3_gametypes_refuses_seat(long unit_index, long target_unit_index, short seat_index);
-real h3_gametypes_gravity_scale(long player_index);
+boolean h3_gametypes_refuses_seat(int32_t unit_index, int32_t target_unit_index, short seat_index);
+real h3_gametypes_gravity_scale(int32_t player_index);
 
 static boolean h3gt_juggernaut_game(void)
 {
@@ -817,16 +817,16 @@ static boolean h3gt_juggernaut_game(void)
 }
 
 /* a player's role now. A client has the teams, the juggernaut and the VIPs from the host */
-static long h3gt_role(long player_index)
+static int32_t h3gt_role(int32_t player_index)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-	long kind;
+	int32_t kind;
 
 	if (!player || !h3gt_traits_on() || !game_engine_running())
 		return _h3gt_role_none;
 	if (h3gt_juggernaut_game())
 	{
-		long trait = game_engine_get_variant()->game_engine_variant.oddball.trait_with_ball;
+		int32_t trait = game_engine_get_variant()->game_engine_variant.oddball.trait_with_ball;
 
 		return trait && game_engine_test_trait(player_index, trait) ? _h3gt_role_juggernaut : _h3gt_role_none;
 	}
@@ -835,7 +835,7 @@ static long h3gt_role(long player_index)
 		return VALID_INDEX(player->team_index, 2) && h3gt.vip[player->team_index] == player_index ? _h3gt_role_vip : _h3gt_role_none;
 	if (kind == _h3gt_infection && (h3gt.assigned || !h3gt_host()))
 	{
-		long players[H3GT_PLAYERS];
+		int32_t players[H3GT_PLAYERS];
 
 		if (player->team_index == H3GT_ZOMBIES)
 			return _h3gt_role_zombie;
@@ -846,22 +846,22 @@ static long h3gt_role(long player_index)
 }
 
 /* a role's traits; a player without a role has the built-in variant's set for every player */
-static struct h3gt_traits const *h3gt_traits_of_role(long role)
+static struct h3gt_traits const *h3gt_traits_of_role(int32_t role)
 {
 	return role == _h3gt_role_none && h3gt_traits_on() && h3gt_builtin() != _h3gt_builtin_none ? &h3gt.builtin_traits : &h3gt_role_traits[role];
 }
 
-static struct h3gt_traits const *h3gt_traits_of(long player_index)
+static struct h3gt_traits const *h3gt_traits_of(int32_t player_index)
 {
 	return h3gt_traits_of_role(h3gt_role(player_index));
 }
 
 /* the weapon definition made of the level's weapon tag of that path (NONE: none): a tag here has the level's
 tag's last name, with "h3_" before it */
-static long h3gt_find_weapon_path(char const *path)
+static int32_t h3gt_find_weapon_path(char const *path)
 {
 	struct tag_iterator tags;
-	long tag_index;
+	int32_t tag_index;
 	char const *leaf = path && strrchr(path, '\\') ? strrchr(path, '\\') + 1 : path;
 
 	if (!leaf || !leaf[0])
@@ -879,7 +879,7 @@ static long h3gt_find_weapon_path(char const *path)
 }
 
 /* a new body's weapons the set's, in place of the ones it came with: the primary in hand, then the secondary */
-static void h3gt_give_loadout(long unit_index, struct h3gt_traits const *traits)
+static void h3gt_give_loadout(int32_t unit_index, struct h3gt_traits const *traits)
 {
 	char const *paths[2] = { traits->primary, traits->secondary };
 	boolean first = TRUE;
@@ -888,13 +888,13 @@ static void h3gt_give_loadout(long unit_index, struct h3gt_traits const *traits)
 	unit_delete_all_weapons(unit_index);
 	for (k = 0; k < 2; k++)
 	{
-		long definition_index = h3gt_find_weapon_path(paths[k]), weapon_index;
+		int32_t definition_index = h3gt_find_weapon_path(paths[k]), weapon_index;
 		struct object_placement_data data;
 
 		if (definition_index == NONE)
 		{
 			if (paths[k])
-				platform_log("h3 gametypes %ld: traits: the level has no weapon %s", (long)game_time_get(), paths[k]);
+				platform_log("h3 gametypes %d: traits: the level has no weapon %s", (int32_t)game_time_get(), paths[k]);
 			continue;
 		}
 		object_placement_data_new(&data, definition_index, NONE);
@@ -910,7 +910,7 @@ static void h3gt_give_loadout(long unit_index, struct h3gt_traits const *traits)
 		h3gt.giving = FALSE;
 	}
 	if (h3gt_log())
-		platform_log("h3 gametypes %ld: traits: a new body's weapons: %s, %s", (long)game_time_get(), paths[0] ? paths[0] : "none",
+		platform_log("h3 gametypes %d: traits: a new body's weapons: %s, %s", (int32_t)game_time_get(), paths[0] ? paths[0] : "none",
 			paths[1] ? paths[1] : "none");
 }
 
@@ -939,10 +939,10 @@ static void h3gt_refill(struct unit_datum *unit)
 	}
 }
 
-static long h3gt_find_weapon(char const *part)
+static int32_t h3gt_find_weapon(char const *part)
 {
 	struct tag_iterator tags;
-	long tag_index;
+	int32_t tag_index;
 
 	tag_iterator_new(&tags, 'weap');
 	while ((tag_index = tag_iterator_next(&tags)) != NONE)
@@ -956,9 +956,9 @@ static long h3gt_find_weapon(char const *part)
 }
 
 /* a role's weapon put in the unit's hand in place of the one there, unless it holds one already */
-static void h3gt_give_weapon(long unit_index, char const *part)
+static void h3gt_give_weapon(int32_t unit_index, char const *part)
 {
-	long definition_index = h3gt_find_weapon(part), weapon_index;
+	int32_t definition_index = h3gt_find_weapon(part), weapon_index;
 	struct unit_datum *unit = unit_get(unit_index);
 	struct object_placement_data data;
 	short k;
@@ -980,7 +980,7 @@ static void h3gt_give_weapon(long unit_index, char const *part)
 	if (VALID_INDEX(unit->unit.current_weapon_index, MAXIMUM_WEAPONS_PER_UNIT) &&
 		unit->unit.weapon_object_indices[unit->unit.current_weapon_index] != NONE)
 	{
-		long old = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
+		int32_t old = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
 
 		unit_drop_current_weapon(unit_index, TRUE);
 		if (object_try_and_get(old) && object_get(old)->object.parent_object_index == NONE)
@@ -992,12 +992,12 @@ static void h3gt_give_weapon(long unit_index, char const *part)
 
 /* (the log, once a second) a player with a role: its shields, weapons and grenades, and which seats of the nearest
 vehicle it may take */
-static void h3gt_traits_log(long player_index, long absolute, long role, struct unit_datum *unit)
+static void h3gt_traits_log(int32_t player_index, int32_t absolute, int32_t role, struct unit_datum *unit)
 {
 	struct object_iterator vehicles;
 	struct object_datum *vehicle;
 	char weapons[160] = "", seats[96] = "no vehicle";
-	long nearest = NONE, used = 0;
+	int32_t nearest = NONE, used = 0;
 	real best = 1e12f;
 	short k;
 
@@ -1006,7 +1006,7 @@ static void h3gt_traits_log(long player_index, long absolute, long role, struct 
 		struct object_datum *weapon = unit->unit.weapon_object_indices[k] != NONE ? object_try_and_get(unit->unit.weapon_object_indices[k]) : NULL;
 		char const *name = weapon ? tag_get_name(weapon->definition_index) : NULL;
 
-		if (name && used < (long)sizeof(weapons) - 48)
+		if (name && used < (int32_t)sizeof(weapons) - 48)
 			used += snprintf(weapons + used, sizeof(weapons) - used, "%s%s", used ? "," : "", strrchr(name, '\\') ? strrchr(name, '\\') + 1 : name);
 	}
 	object_iterator_new(&vehicles, _object_mask_vehicle, 0);
@@ -1020,7 +1020,7 @@ static void h3gt_traits_log(long player_index, long absolute, long role, struct 
 	if (nearest != NONE)
 	{
 		struct unit_definition *definition = unit_definition_get(object_get(nearest)->definition_index);
-		long driver = 0, gunner = 0, passenger = 0;
+		int32_t driver = 0, gunner = 0, passenger = 0;
 
 		for (k = 0; k < definition->unit.seats.count; k++)
 		{
@@ -1033,11 +1033,11 @@ static void h3gt_traits_log(long player_index, long absolute, long role, struct 
 			else
 				passenger += !refused;
 		}
-		snprintf(seats, sizeof(seats), "seats allowed: driver %ld gunner %ld passenger %ld of %ld", driver, gunner, passenger,
-			(long)definition->unit.seats.count);
+		snprintf(seats, sizeof(seats), "seats allowed: driver %d gunner %d passenger %d of %d", driver, gunner, passenger,
+			(int32_t)definition->unit.seats.count);
 	}
-	platform_log("h3 gametypes %ld: traits: player %ld role %ld: shield %.3f (stun %d), speed %.2f, weapons %s, grenades %d %d, gravity %.2f, %s%s",
-		(long)game_time_get(), absolute, role, unit->object.shield_vitality, (int)unit->object.shield_stun_ticks,
+	platform_log("h3 gametypes %d: traits: player %d role %d: shield %.3f (stun %d), speed %.2f, weapons %s, grenades %d %d, gravity %.2f, %s%s",
+		(int32_t)game_time_get(), absolute, role, unit->object.shield_vitality, (int)unit->object.shield_stun_ticks,
 		player_get(player_index)->speed_multiplier, weapons,
 		(int)unit->unit.grenade_counts[0], (int)unit->unit.grenade_counts[1], h3_gametypes_gravity_scale(player_index), seats,
 		unit->object.parent_object_index != NONE ? ", in a seat" : "");
@@ -1046,11 +1046,11 @@ static void h3gt_traits_log(long player_index, long absolute, long role, struct 
 /* (each tick, the host) each living player's traits kept on its body */
 static void h3gt_traits_update(void)
 {
-	long players[H3GT_PLAYERS], count = h3gt_players(players, H3GT_PLAYERS, NONE, FALSE), k;
+	int32_t players[H3GT_PLAYERS], count = h3gt_players(players, H3GT_PLAYERS, NONE, FALSE), k;
 
 	for (k = 0; k < count; k++)
 	{
-		long absolute = h3gt_absolute(players[k]), role = h3gt_role(players[k]), was;
+		int32_t absolute = h3gt_absolute(players[k]), role = h3gt_role(players[k]), was;
 		struct h3gt_traits const *traits = h3gt_traits_of_role(role);
 		struct player_datum *player = player_get(players[k]);
 		struct unit_datum *unit;
@@ -1068,7 +1068,7 @@ static void h3gt_traits_update(void)
 		unit = unit_get(player->unit_index);
 		new_body = h3gt.trait_unit[absolute] != player->unit_index;
 		if (was != role && h3gt_log())
-			platform_log("h3 gametypes %ld: traits: player %ld role %ld -> %ld", (long)game_time_get(), absolute, was, role);
+			platform_log("h3 gametypes %d: traits: player %d role %d -> %d", (int32_t)game_time_get(), absolute, was, role);
 		/* shields: a new body has the role's full strength; a living player given the role keeps the shields he has,
 		which rise to the role's strength at its rate at once (the original's new juggernaut: from normal strength to
 		twice it in 120 updates); one who loses it is cut back to full normal shields */
@@ -1097,7 +1097,7 @@ static void h3gt_traits_update(void)
 			stronger shields run down: until the role's delay is over nothing rises and nothing runs down; after it
 			the shields rise at the role's rate, whatever the game added) */
 			if (now < last - H3GT_SHIELD_HIT)
-				h3gt.trait_delay[absolute] = (long)((real)H3GT_SHIELD_DELAY_TICKS / traits->shield_recharge + 0.5f);
+				h3gt.trait_delay[absolute] = (int32_t)((real)H3GT_SHIELD_DELAY_TICKS / traits->shield_recharge + 0.5f);
 			else
 			{
 				if (h3gt.trait_delay[absolute] > 0)
@@ -1133,9 +1133,9 @@ static void h3gt_traits_update(void)
 }
 
 /* (each tick, every machine) the nav points everyone sees: the VIPs' (a team's each) and the last human's */
-static void h3gt_waypoints_update(long kind)
+static void h3gt_waypoints_update(int32_t kind)
 {
-	long team;
+	int32_t team;
 
 	if (kind == _h3gt_vip)
 	{
@@ -1155,7 +1155,7 @@ static void h3gt_waypoints_update(long kind)
 	}
 	else if (kind == _h3gt_infection)
 	{
-		long players[H3GT_PLAYERS], count = h3gt_players(players, H3GT_PLAYERS, H3GT_HUMANS, TRUE);
+		int32_t players[H3GT_PLAYERS], count = h3gt_players(players, H3GT_PLAYERS, H3GT_HUMANS, TRUE);
 
 		if (count == 1 && h3gt_role(players[0]) == _h3gt_role_last_human)
 		{
@@ -1170,7 +1170,7 @@ static void h3gt_waypoints_update(long kind)
 
 /* (game_engine.c, the damage one player deals another) the roles' share: the juggernaut's 125 % in place of this
 engine's own 150 %, a VIP's damage resistance of 90 % */
-real h3_gametypes_damage_scale(long damaging_player_index, long damaged_player_index)
+real h3_gametypes_damage_scale(int32_t damaging_player_index, int32_t damaged_player_index)
 {
 	real scale = 1.0f;
 
@@ -1182,13 +1182,13 @@ real h3_gametypes_damage_scale(long damaging_player_index, long damaged_player_i
 		scale *= h3gt_traits_of(damaging_player_index)->damage;
 	scale /= h3gt_traits_of(damaged_player_index)->resistance;
 	if (scale != 1.0f && h3gt_log())
-		platform_log("h3 gametypes %ld: traits: damage of player %ld on player %ld scaled %.3f", (long)game_time_get(),
+		platform_log("h3 gametypes %d: traits: damage of player %d on player %d scaled %.3f", (int32_t)game_time_get(),
 			h3gt_absolute(damaging_player_index), h3gt_absolute(damaged_player_index), scale);
 	return scale;
 }
 
 /* (bipeds.c, a player's body in the air) the role's share of gravity */
-real h3_gametypes_gravity_scale(long player_index)
+real h3_gametypes_gravity_scale(int32_t player_index)
 {
 	if (!h3_level_direct_loaded() || !game_engine_running())
 		return 1.0f;
@@ -1196,7 +1196,7 @@ real h3_gametypes_gravity_scale(long player_index)
 }
 
 /* (units.c, a unit asking for a seat) whether the player's role refuses it: every seat, or all but a passenger's */
-boolean h3_gametypes_refuses_seat(long unit_index, long target_unit_index, short seat_index)
+boolean h3_gametypes_refuses_seat(int32_t unit_index, int32_t target_unit_index, short seat_index)
 {
 	struct unit_datum *unit;
 	byte vehicles;
@@ -1211,7 +1211,7 @@ boolean h3_gametypes_refuses_seat(long unit_index, long target_unit_index, short
 }
 
 /* (game_engine.c, a unit about to pick a weapon up) whether the player's role picks up none */
-boolean h3_gametypes_refuses_pick_up(long unit_index, long weapon_index)
+boolean h3_gametypes_refuses_pick_up(int32_t unit_index, int32_t weapon_index)
 {
 	struct unit_datum *unit;
 	short k;
@@ -1231,7 +1231,7 @@ boolean h3_gametypes_refuses_pick_up(long unit_index, long weapon_index)
 
 /* (game_engine_slayer.c, the host's Slayer state) the byte the state carries for a player: in a VIP game his team's
 VIP, so every machine knows both; and that byte taken by a client */
-long h3_gametypes_state_target(long player_index, long target)
+int32_t h3_gametypes_state_target(int32_t player_index, int32_t target)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
@@ -1240,14 +1240,14 @@ long h3_gametypes_state_target(long player_index, long target)
 	return h3gt.vip[player->team_index];
 }
 
-void h3_gametypes_state_target_read(long player_index, long target)
+void h3_gametypes_state_target_read(int32_t player_index, int32_t target)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	if (h3gt_kind() != _h3gt_vip || h3gt_host() || !player || !VALID_INDEX(player->team_index, 2))
 		return;
 	if (h3gt.vip[player->team_index] != target)
-		platform_log("h3 gametypes %ld: vip: the host says team %ld's VIP is player %ld", (long)game_time_get(), (long)player->team_index,
+		platform_log("h3 gametypes %d: vip: the host says team %d's VIP is player %d", (int32_t)game_time_get(), (int32_t)player->team_index,
 			h3gt_absolute(target));
 	h3gt.vip[player->team_index] = target;
 }
@@ -1315,7 +1315,7 @@ static void h3gt_builtin_traits_set(struct h3_variant_traits const *set)
 plays by the level's own settings for it; TRUE: it is one */
 boolean h3_gametypes_builtin_apply(struct game_variant *variant)
 {
-	long builtin = h3gt_builtin_of(variant), rounds;
+	int32_t builtin = h3gt_builtin_of(variant), rounds;
 	struct h3_variant_settings const *settings;
 	struct game_variant_options options;
 	struct h3gt_builtin_mark mark;
@@ -1377,7 +1377,7 @@ boolean h3_gametypes_builtin_apply(struct game_variant *variant)
 		platform_log("h3 gametypes: %s: weapon set '%s' is not applied (only a set that takes every weapon off the map is)",
 			h3gt_builtins[builtin].name, settings->weapon_set);
 	game_set_game_variant_options(&options);
-	platform_log("h3 gametypes: %s by the level's settings: %s, score to win %d a round, %ld round%s of %d min, respawn %d s, suicide +%d s, "
+	platform_log("h3 gametypes: %s by the level's settings: %s, score to win %d a round, %d round%s of %d min, respawn %d s, suicide +%d s, "
 		"betrayal +%d s, lives %d, weapon set '%s'%s", h3gt_builtins[builtin].name, settings->teams ? "teams" : "free for all",
 		(int)h3gt.builtin_settings.score_to_win, rounds, rounds == 1 ? "" : "s", (int)settings->round_minutes, (int)settings->respawn_seconds,
 		(int)settings->suicide_seconds, (int)settings->betrayal_seconds, (int)settings->lives, settings->weapon_set,
@@ -1388,7 +1388,7 @@ boolean h3_gametypes_builtin_apply(struct game_variant *variant)
 }
 
 /* a side's score in a round game: a team's */
-static long h3gt_round_score(long side)
+static int32_t h3gt_round_score(int32_t side)
 {
 	return game_engine_get_team_score(side);
 }
@@ -1396,15 +1396,15 @@ static long h3gt_round_score(long side)
 /* a round is over: the last ends the game, else the next starts after the pause (at once: pause FALSE) */
 static void h3gt_round_ended(char const *why, boolean pause)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
-	platform_log("h3 gametypes %ld: round %ld of %d is over (%s): this round %ld - %ld, in all %ld - %ld", now, h3gt.builtin_round,
+	platform_log("h3 gametypes %d: round %d of %d is over (%s): this round %d - %d, in all %d - %d", now, h3gt.builtin_round,
 		(int)h3gt.builtin_settings.rounds, why, h3gt_round_score(0) - h3gt.round_base[0], h3gt_round_score(1) - h3gt.round_base[1],
 		h3gt_round_score(0), h3gt_round_score(1));
 	if (h3gt.builtin_round >= h3gt.builtin_settings.rounds)
 	{
 		h3gt.rounds_over = TRUE;
-		platform_log("h3 gametypes %ld: the last round is over: the game ends", now);
+		platform_log("h3 gametypes %d: the last round is over: the game ends", now);
 		game_engine_end_game();
 		return;
 	}
@@ -1416,7 +1416,7 @@ static void h3gt_round_ended(char const *why, boolean pause)
 static void h3gt_rounds_update(void)
 {
 	struct h3_variant_settings const *settings = &h3gt.builtin_settings;
-	long now = game_time_get(), players[H3GT_PLAYERS], count, k;
+	int32_t now = game_time_get(), players[H3GT_PLAYERS], count, k;
 	boolean one_flag = game_engine_get_variant()->game_engine_index == game_engine_ctf && settings->ctf_game == _h3_ctf_single_flag;
 
 	if (settings->rounds <= 1 || h3gt.rounds_over || !game_engine_has_teams())
@@ -1457,14 +1457,14 @@ static void h3gt_rounds_update(void)
 	count = h3gt_players(players, H3GT_PLAYERS, NONE, TRUE);
 	for (k = 0; k < count; k++)
 		unit_kill_no_statistics(player_get(players[k])->unit_index);
-	platform_log("h3 gametypes %ld: round %ld of %d starts: %ld living players start again", now, h3gt.builtin_round, (int)settings->rounds, count);
+	platform_log("h3 gametypes %d: round %d of %d starts: %d living players start again", now, h3gt.builtin_round, (int)settings->rounds, count);
 	h3gt_tell_all(L"A new round");
 }
 
 /* (game_engine_ctf.c, the host's single flag game, each tick before it looks at its timer: at 0, with the flag in
 nobody's hands, the sides change) One Flag's rounds: a capture ends the round - the sides change now -, and each change
 is a round's end; after the last round's nothing changes any more */
-void h3_gametypes_ctf_swap_timer(long *timer, boolean carried)
+void h3_gametypes_ctf_swap_timer(int32_t *timer, boolean carried)
 {
 	if (!timer || h3gt_builtin() == _h3gt_builtin_none || h3gt.builtin_settings.rounds <= 1 || !h3gt_host() ||
 		game_engine_get_variant()->game_engine_index != game_engine_ctf)
@@ -1489,7 +1489,7 @@ void h3_gametypes_ctf_swap_timer(long *timer, boolean carried)
 
 /* (game_engine_slayer.c, the host, a player killed by himself or by one of his side) the points the killer's score
 changes by: a built-in variant's own for a suicide or a betrayal (Elimination: none), else the one point Slayer takes */
-long h3_gametypes_slayer_penalty(long killing_player_index, long dead_player_index)
+int32_t h3_gametypes_slayer_penalty(int32_t killing_player_index, int32_t dead_player_index)
 {
 	if (h3gt_builtin() == _h3gt_builtin_none || h3gt.builtin_settings.type != _h3_variant_slayer)
 		return -1;
@@ -1532,13 +1532,13 @@ enum
 
 static struct
 {
-	long last_tick;
+	int32_t last_tick;
 	boolean bound;
 	struct
 	{
-		long vehicle;           /* (NONE: the stand does not ride) */
+		int32_t vehicle;           /* (NONE: the stand does not ride) */
 		real_point3d local;     /* (the stand's place in the vehicle's frame: along its forward, left and up) */
-		long flag;              /* (the flag object at home, NONE) */
+		int32_t flag;              /* (the flag object at home, NONE) */
 		real_point3d home;      /* (where the last reset put it) */
 		boolean held;           /* (it fell from there once: held from then on) */
 	} stands[2];
@@ -1547,7 +1547,7 @@ static struct
 static struct scenario_netgame_flag *h3gt_stand_point(short team)
 {
 	struct scenario *scenario = global_scenario_get();
-	long k;
+	int32_t k;
 
 	for (k = 0; scenario && k < scenario->netgame_flags.count; k++)
 	{
@@ -1599,7 +1599,7 @@ static void h3gt_stands_bind(void)
 static void h3gt_stands_update(void)
 {
 	static int off = -1;
-	long now;
+	int32_t now;
 	short team;
 	struct object_iterator weapons;
 	struct object_datum *object;
@@ -1675,7 +1675,7 @@ static void h3gt_stands_update(void)
 			if (object->object.position.z > home.z - H3GT_STAND_FALL)
 				continue;
 			h3gt_stands.stands[team].held = TRUE;
-			platform_log("h3 gametypes %ld: team %d's flag fell from its stand at %.1f %.1f %.1f (nothing holds it there): held on the stand from now on",
+			platform_log("h3 gametypes %d: team %d's flag fell from its stand at %.1f %.1f %.1f (nothing holds it there): held on the stand from now on",
 				now, (int)team, home.x, home.y, home.z);
 		}
 		if (distance_squared3d(&object->object.position, &home) > H3GT_STAND_SLACK * H3GT_STAND_SLACK)
@@ -1686,7 +1686,7 @@ static void h3gt_stands_update(void)
 		}
 		csmemset(&object->object.translational_velocity, 0, sizeof(object->object.translational_velocity));
 		if (h3gt_log() && now % (10 * TICKS_PER_SECOND) == 0)
-			platform_log("h3 gametypes %ld: team %d's flag is held on its stand at %.2f %.2f %.2f", now, (int)team, object->object.position.x,
+			platform_log("h3 gametypes %d: team %d's flag is held on its stand at %.2f %.2f %.2f", now, (int)team, object->object.position.x,
 				object->object.position.y, object->object.position.z);
 	}
 }
@@ -1696,7 +1696,7 @@ static void h3gt_stands_update(void)
 /* (game_engine_update, each tick) */
 void h3_gametypes_update(void)
 {
-	long kind = h3gt_kind(), now;
+	int32_t kind = h3gt_kind(), now;
 	boolean juggernaut = h3gt_juggernaut_game(), builtin = h3gt_builtin() != _h3gt_builtin_none;
 
 	h3gt_stands_update();
@@ -1705,7 +1705,7 @@ void h3_gametypes_update(void)
 	now = game_time_get();
 	if (now < h3gt.last_tick || h3gt.last_tick == 0)
 	{
-		long juggernaut_none_tick = h3gt.juggernaut_none_tick;
+		int32_t juggernaut_none_tick = h3gt.juggernaut_none_tick;
 
 		h3gt_new_game();
 		/* (Juggernaut's own count, started by the stock game before this update) */
@@ -1722,7 +1722,7 @@ void h3_gametypes_update(void)
 		if (variant->game_engine_variant.oddball.speed_with_ball != H3GT_ODDBALL_SPEED_NORMAL)
 		{
 			variant->game_engine_variant.oddball.speed_with_ball = H3GT_ODDBALL_SPEED_NORMAL;
-			platform_log("h3 gametypes %ld: juggernaut: the juggernaut's speed is everyone's", now);
+			platform_log("h3 gametypes %d: juggernaut: the juggernaut's speed is everyone's", now);
 		}
 	}
 	if (h3gt_host())
@@ -1756,9 +1756,9 @@ boolean h3_gametypes_one_team_plays(void)
 
 /* (game_engine_slayer.c, a player killed by another of the other side, on the host) whether the kill scores its
 point: every one in Infection, the other team's VIP's alone in VIP */
-boolean h3_gametypes_kill_scores(long killing_player_index, long dead_player_index)
+boolean h3_gametypes_kill_scores(int32_t killing_player_index, int32_t dead_player_index)
 {
-	long kind = h3gt_kind();
+	int32_t kind = h3gt_kind();
 	struct player_datum *dead = dead_player_index != NONE ? player_try_and_get(dead_player_index) : NULL;
 	struct player_datum *killer = killing_player_index != NONE ? player_try_and_get(killing_player_index) : NULL;
 
@@ -1769,16 +1769,16 @@ boolean h3_gametypes_kill_scores(long killing_player_index, long dead_player_ind
 		h3gt.vip_next[killer->team_index] = killing_player_index;
 	if (h3gt.vip[dead->team_index] != dead_player_index)
 		return FALSE;
-	platform_log("h3 gametypes %ld: vip: team %ld's VIP killed by player %ld: a point", (long)game_time_get(), (long)dead->team_index,
+	platform_log("h3 gametypes %d: vip: team %d's VIP killed by player %d: a point", (int32_t)game_time_get(), (int32_t)dead->team_index,
 		h3gt_absolute(killing_player_index));
 	return TRUE;
 }
 
 /* (game_engine_player_killed, every death, on the host) Infection: a human who dies comes back a zombie; VIP: a
 team's VIP who dies is its VIP no more */
-void h3_gametypes_player_died(long dead_player_index)
+void h3_gametypes_player_died(int32_t dead_player_index)
 {
-	long kind = h3gt_kind(), absolute = h3gt_absolute(dead_player_index);
+	int32_t kind = h3gt_kind(), absolute = h3gt_absolute(dead_player_index);
 	struct player_datum *dead = dead_player_index != NONE ? player_try_and_get(dead_player_index) : NULL;
 
 	if (kind == _h3gt_none || !h3gt_host() || !dead || absolute == NONE)
@@ -1789,7 +1789,7 @@ void h3_gametypes_player_died(long dead_player_index)
 	{
 		h3gt.vip_died[dead->team_index] = TRUE;
 		h3gt.vip_next[dead->team_index] = NONE;
-		platform_log("h3 gametypes %ld: vip: team %ld's VIP died", (long)game_time_get(), (long)dead->team_index);
+		platform_log("h3 gametypes %d: vip: team %d's VIP died", (int32_t)game_time_get(), (int32_t)dead->team_index);
 	}
 }
 
@@ -1797,9 +1797,9 @@ void h3_gametypes_player_died(long dead_player_index)
 
 /* (game_engine_oddball.c, the host, a Juggernaut game without a juggernaut) on a Halo 3 level: a living player picked
 at random once the game has been without one for 3 s; NONE: not yet, or not a Halo 3 level */
-long h3_gametypes_juggernaut_pick(void)
+int32_t h3_gametypes_juggernaut_pick(void)
 {
-	long players[H3GT_PLAYERS], count, now = game_time_get();
+	int32_t players[H3GT_PLAYERS], count, now = game_time_get();
 
 	if (!h3_level_direct_loaded())
 		return NONE;
@@ -1808,7 +1808,7 @@ long h3_gametypes_juggernaut_pick(void)
 	if (now - h3gt.juggernaut_none_tick < H3GT_JUGGERNAUT_DELAY_TICKS || (count = h3gt_players(players, H3GT_PLAYERS, NONE, TRUE)) < 1)
 		return NONE;
 	h3gt.juggernaut_none_tick = NONE;
-	platform_log("h3 gametypes %ld: juggernaut: a player picked at random of %ld living", now, count);
+	platform_log("h3 gametypes %d: juggernaut: a player picked at random of %d living", now, count);
 	return players[random_range(0, (short)count)];
 }
 
@@ -1823,7 +1823,7 @@ void h3_gametypes_territories_clear(char const *map_name)
 
 void h3_gametypes_territory_add(float const position[3], float radius, float below, float above)
 {
-	long k = h3gt.territory_count;
+	int32_t k = h3gt.territory_count;
 
 	if (k >= MAXIMUM_TERRITORIES)
 		return;

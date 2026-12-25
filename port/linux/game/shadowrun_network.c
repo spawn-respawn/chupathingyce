@@ -86,7 +86,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include <string.h>
 
 boolean network_game_distributed_client(void);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 boolean game_engine_running(void);
 
 enum
@@ -117,33 +117,33 @@ static struct
 		word number;
 		byte player;
 		byte kind;
-		long argument;
+		int32_t argument;
 	} pending[MAXIMUM_SHADOWRUN_PENDING_REQUESTS];
 	word next_number;
-	long last_send_time;
+	int32_t last_send_time;
 	/* (a client) the host's state heard (a log line the first time) */
 	boolean state_heard;
-	long states;
-	long requests_taken;
+	int32_t states;
+	int32_t requests_taken;
 } shadowrun_network;
 
 /* ---------- bytes */
 
-static void put16(byte *at, long value) { at[0] = (byte)value; at[1] = (byte)(value >> 8); }
-static void put32(byte *at, long value)
+static void put16(byte *at, int32_t value) { at[0] = (byte)value; at[1] = (byte)(value >> 8); }
+static void put32(byte *at, int32_t value)
 {
 	at[0] = (byte)value; at[1] = (byte)(value >> 8); at[2] = (byte)(value >> 16); at[3] = (byte)(value >> 24);
 }
-static long get16u(byte const *at) { return (long)(at[0] | (at[1] << 8)); }
-static long get16s(byte const *at) { return (long)(short)(word)(at[0] | (at[1] << 8)); }
-static long get32(byte const *at)
+static int32_t get16u(byte const *at) { return (int32_t)(at[0] | (at[1] << 8)); }
+static int32_t get16s(byte const *at) { return (int32_t)(short)(word)(at[0] | (at[1] << 8)); }
+static int32_t get32(byte const *at)
 {
-	return (long)(int)((unsigned)at[0] | ((unsigned)at[1] << 8) | ((unsigned)at[2] << 16) | ((unsigned)at[3] << 24));
+	return (int32_t)(int)((unsigned)at[0] | ((unsigned)at[1] << 8) | ((unsigned)at[2] << 16) | ((unsigned)at[3] << 24));
 }
 
 /* the player of an absolute index, NONE when none */
-static long shadowrun_network_player_index(
-	long absolute_index)
+static int32_t shadowrun_network_player_index(
+	int32_t absolute_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -163,14 +163,14 @@ static long shadowrun_network_player_index(
 
 static int shadowrun_network_write_entry(
 	byte *at,
-	long player_index)
+	int32_t player_index)
 {
 	struct shadowrun_network_player round_player;
 	struct shadowrun_network_abilities abilities;
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	boolean has_unit;
 	byte flags = 0;
-	long tech;
+	int32_t tech;
 
 	if (!VALID_INDEX(absolute_index, MAXIMUM_SHADOWRUN_NETWORK_PLAYERS) ||
 		!game_engine_shadowrun_network_player(player_index, &round_player))
@@ -193,10 +193,10 @@ static int shadowrun_network_write_entry(
 	at[10] = (byte)PIN(round_player.deaths, 0, 0xFF);
 	put16(at + 11, PIN(round_player.death_round, -32768, 32767));
 	at[13] = (byte)PIN(abilities.selected_slot, 0, 0xFF);
-	put32(at + 14, (long)abilities.charges);
+	put32(at + 14, (int32_t)abilities.charges);
 	for (tech = 0; tech < 16; tech++)
 		at[18 + tech] = abilities.tech[tech];
-	put16(at + 34, (long)PIN(abilities.essence * 256.0f, 0.0f, 65535.0f));
+	put16(at + 34, (int32_t)PIN(abilities.essence * 256.0f, 0.0f, 65535.0f));
 	at[36] = (byte)PIN(abilities.essence_held, 0, 0xFF);
 	at[37] = (byte)PIN(abilities.cooldown, 0, 0xFF);
 	at[38] = (byte)abilities.casts;
@@ -213,7 +213,7 @@ static void putreal(byte *at, real value)
 	unsigned int bits;
 
 	csmemcpy(&bits, &value, sizeof(bits));
-	put32(at, (long)bits);
+	put32(at, (int32_t)bits);
 }
 
 static real getreal(byte const *at)
@@ -329,14 +329,14 @@ static void shadowrun_network_send_scenery(
 	void)
 {
 	byte message[SHADOWRUN_NETWORK_PAYLOAD];
-	long index = 0;
+	int32_t index = 0;
 
 	if (!shadowrun_network_carry_clients())
 		return;
 	while (index < MAXIMUM_SHADOWRUN_SPELL_SCENERY)
 	{
 		int size = SHADOWRUN_NETWORK_SCENERY_HEADER_SIZE;
-		long first = index, count = 0;
+		int32_t first = index, count = 0;
 
 		for (; index < MAXIMUM_SHADOWRUN_SPELL_SCENERY && size + SHADOWRUN_NETWORK_SCENERY_SIZE <= SHADOWRUN_NETWORK_PAYLOAD &&
 			count < 0xFF; index++)
@@ -373,7 +373,7 @@ static void shadowrun_network_client_scenery(
 	int size)
 {
 	boolean named[MAXIMUM_SHADOWRUN_SPELL_SCENERY];
-	long first, end, count, entry, index;
+	int32_t first, end, count, entry, index;
 
 	if (size < SHADOWRUN_NETWORK_SCENERY_HEADER_SIZE || bytes[2] != 1)
 		return;
@@ -419,7 +419,7 @@ static void shadowrun_network_host_request(
 	unsigned char const *bytes,
 	int size)
 {
-	long count, index;
+	int32_t count, index;
 
 	(void)context;
 	if (!shadowrun_mode_active() || network_game_distributed_client() || size < 2 ||
@@ -434,14 +434,14 @@ static void shadowrun_network_host_request(
 	{
 		byte const *at = bytes + 2 + index * SHADOWRUN_NETWORK_REQUEST_SIZE;
 		word number = (word)get16u(at);
-		long absolute_index = at[2];
-		long kind = at[3];
-		long argument = get32(at + 4);
-		long player_index = shadowrun_network_player_index(absolute_index);
+		int32_t absolute_index = at[2];
+		int32_t kind = at[3];
+		int32_t argument = get32(at + 4);
+		int32_t player_index = shadowrun_network_player_index(absolute_index);
 		boolean done = FALSE;
 
 		if (player_index == NONE ||
-			(long)player_get(player_index)->network_player_data.machine_index != machine_index)
+			(int32_t)player_get(player_index)->network_player_data.machine_index != machine_index)
 		{
 			continue;
 		}
@@ -475,17 +475,17 @@ static void shadowrun_network_host_request(
 		/* (a line a second per machine at most, with how many it held back:
 		a datagram may carry many requests) */
 		{
-			static long last_logged[256];
-			static long held_back[256];
-			long now = game_time_get();
-			long slot = machine_index & 0xFF;
+			static int32_t last_logged[256];
+			static int32_t held_back[256];
+			int32_t now = game_time_get();
+			int32_t slot = machine_index & 0xFF;
 
 			if (last_logged[slot] > now)
 				last_logged[slot] = 0;
 			if (!last_logged[slot] || now >= last_logged[slot] + 30)
 			{
-				shadowrun_mode_log("network: machine %d asks for player %08lX: request %u kind %ld (%ld): %s (%ld more not logged)",
-					machine_index, (unsigned long)player_index, (unsigned)number, kind, argument, done ? "done" : "refused",
+				shadowrun_mode_log("network: machine %d asks for player %08X: request %u kind %d (%d): %s (%d more not logged)",
+					machine_index, (uint32_t)player_index, (unsigned)number, kind, argument, done ? "done" : "refused",
 					held_back[slot]);
 				last_logged[slot] = now ? now : 1;
 				held_back[slot] = 0;
@@ -561,7 +561,7 @@ static void shadowrun_network_client_state(
 	unsigned char const *tail;
 	unsigned char const *races;
 	int tail_size;
-	long count, index;
+	int32_t count, index;
 
 	(void)context;
 	/* (the spells' scenery) */
@@ -620,12 +620,12 @@ static void shadowrun_network_client_state(
 	for (index = 0; index < count; index++)
 	{
 		byte const *at = bytes + SHADOWRUN_NETWORK_HEADER_SIZE + index * SHADOWRUN_NETWORK_ENTRY_SIZE;
-		long player_index = shadowrun_network_player_index(at[0]);
+		int32_t player_index = shadowrun_network_player_index(at[0]);
 		struct shadowrun_network_player round_player;
 		struct shadowrun_network_abilities abilities;
 		word taken = (word)get16u(at + 40);
 		boolean selection_pending = FALSE;
-		long pending, tech;
+		int32_t pending, tech;
 
 		if (player_index == NONE)
 			continue;
@@ -656,7 +656,7 @@ static void shadowrun_network_client_state(
 		abilities.spirit_animal = (at[1] & 0x08) != 0;
 		abilities.gliding = (at[1] & 0x20) != 0;
 		abilities.selected_slot = at[13];
-		abilities.charges = (unsigned long)(unsigned)get32(at + 14);
+		abilities.charges = (uint32_t)(unsigned)get32(at + 14);
 		for (tech = 0; tech < 16; tech++)
 			abilities.tech[tech] = at[18 + tech];
 		abilities.essence = (real)get16u(at + 34) / 256.0f;
@@ -673,7 +673,7 @@ static void shadowrun_network_client_state(
 	if (!shadowrun_network.state_heard)
 	{
 		shadowrun_network.state_heard = TRUE;
-		shadowrun_mode_log("network: the host's state heard (round %ld, %ld players)", round.round + 1, count);
+		shadowrun_mode_log("network: the host's state heard (round %d, %d players)", round.round + 1, count);
 	}
 }
 
@@ -681,13 +681,13 @@ static void shadowrun_network_send_requests(
 	void)
 {
 	byte message[2 + MAXIMUM_SHADOWRUN_PENDING_REQUESTS * SHADOWRUN_NETWORK_REQUEST_SIZE];
-	long order[MAXIMUM_SHADOWRUN_PENDING_REQUESTS];
-	long count = 0, index, used = 0;
+	int32_t order[MAXIMUM_SHADOWRUN_PENDING_REQUESTS];
+	int32_t count = 0, index, used = 0;
 
 	/* (in the order they were asked: the host takes a player's newer only) */
 	for (index = 0; index < MAXIMUM_SHADOWRUN_PENDING_REQUESTS; index++)
 	{
-		long at;
+		int32_t at;
 
 		if (!shadowrun_network.pending[index].used)
 			continue;
@@ -783,8 +783,8 @@ host in the mode that speaks no Delta is a console's, so the game type's
 messages go over the console link (shadowrun_console_link.c) */
 void shadowrun_network_console_link_client_frame(
 	boolean joined,
-	unsigned long host_address,
-	long machine_index)
+	uint32_t host_address,
+	int32_t machine_index)
 {
 #ifdef HALO_GAME_BROWSER
 	static boolean said;
@@ -805,7 +805,7 @@ void shadowrun_network_console_link_client_frame(
 machines, by index, with each one's address */
 void shadowrun_network_console_link_host_frame(
 	unsigned char const *machine_indices,
-	unsigned long const *addresses,
+	uint32_t const *addresses,
 	int count)
 {
 #ifdef HALO_GAME_BROWSER
@@ -825,8 +825,8 @@ void shadowrun_network_frame(
 	void)
 {
 #ifdef HALO_GAME_BROWSER
-	static unsigned long last_time;
-	unsigned long now = system_milliseconds();
+	static uint32_t last_time;
+	uint32_t now = system_milliseconds();
 	byte message[64];
 
 	if (!shadowrun_mode_active() || !global_network_game_server_get() ||
@@ -864,11 +864,11 @@ boolean shadowrun_network_client(
 }
 
 boolean shadowrun_network_request_pending(
-	long player_index,
-	long kind)
+	int32_t player_index,
+	int32_t kind)
 {
-	long absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
-	long index;
+	int32_t absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_SHADOWRUN_PENDING_REQUESTS; index++)
 	{
@@ -885,7 +885,7 @@ void shadowrun_network_update(
 	void)
 {
 #ifdef HALO_GAME_BROWSER
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!shadowrun_mode_active())
 		return;
@@ -909,12 +909,12 @@ void shadowrun_network_update(
 }
 
 void shadowrun_network_request(
-	long player_index,
-	long kind,
-	long argument)
+	int32_t player_index,
+	int32_t kind,
+	int32_t argument)
 {
-	long absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
-	long index, free_index = NONE;
+	int32_t absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t index, free_index = NONE;
 
 	if (!VALID_INDEX(absolute_index, MAXIMUM_SHADOWRUN_NETWORK_PLAYERS) || kind < 1 || kind >= NUMBER_OF_SHADOWRUN_REQUESTS)
 		return;
@@ -932,7 +932,7 @@ void shadowrun_network_request(
 	}
 	if (free_index == NONE)
 	{
-		shadowrun_mode_log("network: too many requests on their way, player %08lX's dropped", (unsigned long)player_index);
+		shadowrun_mode_log("network: too many requests on their way, player %08X's dropped", (uint32_t)player_index);
 		return;
 	}
 	if (++shadowrun_network.next_number == 0)
@@ -942,7 +942,7 @@ void shadowrun_network_request(
 	shadowrun_network.pending[free_index].player = (byte)absolute_index;
 	shadowrun_network.pending[free_index].kind = (byte)kind;
 	shadowrun_network.pending[free_index].argument = argument;
-	shadowrun_mode_log("network: player %08lX asks the host: request %u kind %ld (%ld)", (unsigned long)player_index,
+	shadowrun_mode_log("network: player %08X asks the host: request %u kind %d (%d)", (uint32_t)player_index,
 		(unsigned)shadowrun_network.next_number, kind, argument);
 	/* (sent at once, and again until taken) */
 	shadowrun_network.last_send_time = NONE;

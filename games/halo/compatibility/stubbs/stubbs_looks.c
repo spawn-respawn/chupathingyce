@@ -271,7 +271,7 @@ Stubbs's is its own: the same 256 unit vectors' kind as Halo's
 the vector straight out of the surface), so a Stubbs bump map read through
 Halo's comes out bent. The retail game's, as it fills its palette. */
 
-static unsigned long const stubbs_vector_palette[256] =
+static uint32_t const stubbs_vector_palette[256] =
 {
 	0xFF8080FF, 0xFF8880FF, 0xFF9280FE, 0xFF9C80FC, 0xFFA880F8, 0xFFB480F4, 0xFFC180ED, 0xFFCE80E4,
 	0xFFE480CE, 0xFFED80C1, 0xFF8088FF, 0xFF8092FE, 0xFF809CFC, 0xFF80A8F8, 0xFF80B4F4, 0xFF80C1ED,
@@ -307,7 +307,7 @@ static unsigned long const stubbs_vector_palette[256] =
 	0xFF2DC4C4, 0xFF21B5C3, 0xFF18A6C0, 0xFF1298BC, 0xFFDA80DA, 0x00000000, 0x00000000, 0x008080FF,
 };
 
-unsigned long const *stubbs_looks_vector_palette(
+uint32_t const *stubbs_looks_vector_palette(
 	void)
 {
 	return stubbs_vector_palette;
@@ -360,8 +360,8 @@ void stubbs_looks_model_shader_begin(
 	unsigned char const *definition = (unsigned char const *)shader;
 	struct opensauce_model_draw draw;
 	struct bitmap_data *bitmap;
-	long bitmap_count;
-	long bump_map_index;
+	int32_t bitmap_count;
+	int32_t bump_map_index;
 	real bump_scale;
 
 	model_bump_drawn = FALSE;

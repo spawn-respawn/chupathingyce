@@ -15,7 +15,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <stdio.h>
 
-unsigned long delta_content_identity(unsigned long kind, unsigned long map_bits, unsigned long shared_bits)
+uint32_t delta_content_identity(uint32_t kind, uint32_t map_bits, uint32_t shared_bits)
 {
 	if (kind < DELTA_CONTENT_KIND_XBOX || kind > DELTA_CONTENT_KIND_XBOX360)
 		return 0;
@@ -23,7 +23,7 @@ unsigned long delta_content_identity(unsigned long kind, unsigned long map_bits,
 		(shared_bits & DELTA_CONTENT_SHARED_MASK);
 }
 
-int delta_content_check(int title, unsigned long host, unsigned long mine)
+int delta_content_check(int title, uint32_t host, uint32_t mine)
 {
 	title = titles_known(title);
 	/* (Halo CE's joins check their maps their own way) */
@@ -50,7 +50,7 @@ int delta_content_refused(int verdict)
 
 /* the files a kind names, as said to the player: the host's ("This server
 uses ..."), then the player's ("Yours are ...") */
-static const char *kind_host(int title, unsigned long kind)
+static const char *kind_host(int title, uint32_t kind)
 {
 	if (kind == DELTA_CONTENT_KIND_MCC)
 		return title == TITLE_HALO3 ? "MCC's Halo 3 files" : "MCC's Halo 2 files";
@@ -59,7 +59,7 @@ static const char *kind_host(int title, unsigned long kind)
 	return "the Xbox Halo 2 files";
 }
 
-static const char *kind_mine(unsigned long kind)
+static const char *kind_mine(uint32_t kind)
 {
 	if (kind == DELTA_CONTENT_KIND_MCC)
 		return "the MCC files";
@@ -68,7 +68,7 @@ static const char *kind_mine(unsigned long kind)
 	return "the Xbox files";
 }
 
-int delta_content_refusal(int title, int verdict, unsigned long host, unsigned long mine, const char *map_title,
+int delta_content_refusal(int title, int verdict, uint32_t host, uint32_t mine, const char *map_title,
 	char *text, int size)
 {
 	int length;

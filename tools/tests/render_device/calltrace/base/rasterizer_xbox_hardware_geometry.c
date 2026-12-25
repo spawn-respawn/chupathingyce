@@ -91,16 +91,16 @@ void __stdcall code_00158460(
 
 boolean rasterizer_vertex_buffer_new(
 	struct vertex_buffer *vertex_buffer,
-	long vertex_type,
-	long count,
+	int32_t vertex_type,
+	int32_t count,
 	void const *vertices,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	D3DVertexBuffer *d3d_vertex_buffer = NULL;
 	byte *locked_vertices;
 	boolean success;
 	short vertex_size;
-	long result;
+	int32_t result;
 
 	success = TRUE;
 	vertex_size = rasterizer_geometry_get_vertex_size(vertex_type);
@@ -207,14 +207,14 @@ void rasterizer_vertex_buffer_delete(
 boolean rasterizer_triangle_buffer_new(
 	struct triangle_buffer *triangle_buffer,
 	short triangle_type,
-	long count,
+	int32_t count,
 	void const *triangles)
 {
 	D3DIndexBuffer *d3d_index_buffer = NULL;
 	byte *locked_triangles;
 	boolean success;
-	long buffer_size;
-	long result;
+	int32_t buffer_size;
+	int32_t result;
 
 	success = TRUE;
 	buffer_size = 0;

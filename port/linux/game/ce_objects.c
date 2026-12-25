@@ -58,10 +58,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdio.h>
 
 /* (elsewhere in the port) */
-boolean tag_index_is_group(long tag_index, long group_tag);
-void network_player_attach_unit(long player_index, long unit_index);
-void network_player_detach_unit(long player_index);
-void update_client_handle_relayed_action(short player_index, long update_number, struct player_action const *action,
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
+void network_player_attach_unit(int32_t player_index, int32_t unit_index);
+void network_player_detach_unit(int32_t player_index);
+void update_client_handle_relayed_action(short player_index, int32_t update_number, struct player_action const *action,
 	unsigned short const *control_flags, short count, boolean let_go_when_silent);
 
 enum
@@ -113,7 +113,7 @@ static struct
 	/* our player's roster slot */
 	int our_slot;
 	/* each number's object, NONE for none */
-	long object[CE_OBJECTS];
+	int32_t object[CE_OBJECTS];
 	/* each server player number's roster slot (player_create), NONE: its
 	own number */
 	int slot[CE_PLAYERS];
@@ -122,16 +122,16 @@ static struct
 	/* each player's last action (a partial update keeps the rest), and
 	the updates relayed */
 	struct ce_remote_player players[CE_PLAYERS];
-	long action_number[CE_PLAYERS];
+	int32_t action_number[CE_PLAYERS];
 	/* statistics, for the log */
-	long made, refused, deleted;
+	int32_t made, refused, deleted;
 	/* our own actions as the server relays them back (it has them from our
 	updates): all, those moving, those with the trigger's or the grenade's
 	control flag */
-	long ours_relayed, ours_moving, ours_firing, ours_throwing;
+	int32_t ours_relayed, ours_moving, ours_firing, ours_throwing;
 	/* other players' actions taken (and those firing), and action updates
 	thrown away (another baseline, an old update, the first one) */
-	long others_taken, others_firing, actions_dropped;
+	int32_t others_taken, others_firing, actions_dropped;
 } ce_objects;
 
 void platform_log(char const *format, ...);
@@ -202,9 +202,9 @@ static boolean ours(int number)
 /* ---------- objects */
 
 /* the object a number names, of the kinds in mask (NONE: none) */
-static long object_of(unsigned int number, unsigned long mask)
+static int32_t object_of(unsigned int number, uint32_t mask)
 {
-	long object_index;
+	int32_t object_index;
 
 	if (number == 0 || number >= CE_OBJECTS)
 		return NONE;
@@ -214,7 +214,7 @@ static long object_of(unsigned int number, unsigned long mask)
 	return object_index;
 }
 
-static long object_field(const struct ce_delta *delta, int field, unsigned long mask)
+static int32_t object_field(const struct ce_delta *delta, int field, uint32_t mask)
 {
 	unsigned int number;
 
@@ -231,7 +231,7 @@ static void forget(unsigned int number)
 }
 
 /* our player for the server's player number */
-long ce_objects_player(int number)
+int32_t ce_objects_player(int number)
 {
 	struct data_iterator iterator;
 	int slot;
@@ -248,7 +248,7 @@ long ce_objects_player(int number)
 	return NONE;
 }
 
-long ce_objects_player_handle(unsigned int handle)
+int32_t ce_objects_player_handle(unsigned int handle)
 {
 	int number;
 
@@ -281,9 +281,9 @@ void ce_objects_player_left(int slot)
 	}
 }
 
-static void weapon_rounds(long weapon_index, int magazine, int total, boolean have_loaded, int loaded);
+static void weapon_rounds(int32_t weapon_index, int magazine, int total, boolean have_loaded, int loaded);
 
-long ce_objects_slot_player(int slot)
+int32_t ce_objects_slot_player(int slot)
 {
 	struct data_iterator iterator;
 
@@ -298,24 +298,24 @@ long ce_objects_slot_player(int slot)
 	return NONE;
 }
 
-void ce_objects_weapon_rounds(long weapon_index, int magazine, int total, boolean have_loaded, int loaded)
+void ce_objects_weapon_rounds(int32_t weapon_index, int magazine, int total, boolean have_loaded, int loaded)
 {
 	if (ce_objects.up && magazine >= 0 && total >= 0 && loaded >= 0)
 		weapon_rounds(weapon_index, magazine, total, have_loaded, loaded);
 }
 
-long ce_objects_object(int number)
+int32_t ce_objects_object(int number)
 {
 	return number > 0 && number < CE_OBJECTS && ce_objects.up ? ce_objects.object[number] : NONE;
 }
 
 /* a new object's placement: its definition (a tag of group), owner team
 and player, place, axes and motion as read */
-static boolean placement_start(struct ce_object_new const *read, long group, struct object_placement_data *placement)
+static boolean placement_start(struct ce_object_new const *read, int32_t group, struct object_placement_data *placement)
 {
-	if (!tag_index_is_group((long)read->definition, group))
+	if (!tag_index_is_group((int32_t)read->definition, group))
 		return FALSE;
-	object_placement_data_new(placement, (long)read->definition, NONE);
+	object_placement_data_new(placement, (int32_t)read->definition, NONE);
 	if (read->owner_team != -1)
 		placement->owner_team_index = (short)read->owner_team;
 	if (read->owner_player != -1)
@@ -354,9 +354,9 @@ static boolean placement_start(struct ce_object_new const *read, long group, str
 }
 
 /* made at its number (whatever had it gone): the object, or NONE */
-static long make(int number, struct object_placement_data *placement)
+static int32_t make(int number, struct object_placement_data *placement)
 {
-	long object_index;
+	int32_t object_index;
 
 	forget((unsigned int)number);
 	axes_make(&placement->forward, &placement->up);
@@ -375,7 +375,7 @@ static long make(int number, struct object_placement_data *placement)
 
 /* a magazine's rounds as the server has them (within what the weapon's
 magazine holds) */
-static void weapon_rounds(long weapon_index, int magazine, int total, boolean have_loaded, int loaded)
+static void weapon_rounds(int32_t weapon_index, int magazine, int total, boolean have_loaded, int loaded)
 {
 	struct weapon_datum *weapon = (struct weapon_datum *)object_try_and_get_and_verify_type(weapon_index,
 		_object_mask_weapon);
@@ -393,12 +393,12 @@ static void weapon_rounds(long weapon_index, int magazine, int total, boolean ha
 		struct weapon_magazine_definition);
 	total_maximum = MAX(magazine_definition->rounds_total_maximum, magazine_definition->rounds_total_initial);
 	state = &weapon->weapon.magazines[magazine];
-	state->rounds_total = (short)MIN((long)total, (long)total_maximum);
+	state->rounds_total = (short)MIN((int32_t)total, (int32_t)total_maximum);
 	if (have_loaded)
-		state->rounds_loaded = (short)MIN((long)loaded, (long)magazine_definition->rounds_loaded_maximum);
+		state->rounds_loaded = (short)MIN((int32_t)loaded, (int32_t)magazine_definition->rounds_loaded_maximum);
 }
 
-static void weapon_age(long weapon_index, real age)
+static void weapon_age(int32_t weapon_index, real age)
 {
 	struct weapon_datum *weapon = (struct weapon_datum *)object_try_and_get_and_verify_type(weapon_index,
 		_object_mask_weapon);
@@ -408,7 +408,7 @@ static void weapon_age(long weapon_index, real age)
 }
 
 /* a unit's grenades and vitality, those had */
-static void unit_state(long unit_index, boolean have_grenades, int const grenades[2], boolean have_body, real body,
+static void unit_state(int32_t unit_index, boolean have_grenades, int const grenades[2], boolean have_body, real body,
 	boolean have_shield, real shield)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
@@ -428,11 +428,11 @@ static void unit_state(long unit_index, boolean have_grenades, int const grenade
 
 static void object_new_delta(const struct ce_delta *delta)
 {
-	static long const groups[] = { VEHICLE_DEFINITION_TAG, BIPED_DEFINITION_TAG, PROJECTILE_DEFINITION_TAG,
+	static int32_t const groups[] = { VEHICLE_DEFINITION_TAG, BIPED_DEFINITION_TAG, PROJECTILE_DEFINITION_TAG,
 		EQUIPMENT_DEFINITION_TAG, WEAPON_DEFINITION_TAG };
 	struct ce_object_new read;
 	struct object_placement_data placement;
-	long object_index;
+	int32_t object_index;
 	int magazine, index;
 
 	if (!ce_object_new_read(delta, &read))
@@ -446,15 +446,15 @@ static void object_new_delta(const struct ce_delta *delta)
 		struct scenario_netgame_equipment *equipment;
 
 		if (!scenario || read.netgame_item >= scenario->netgame_equipment.count ||
-			(!tag_index_is_group((long)read.definition, WEAPON_DEFINITION_TAG) &&
-				!tag_index_is_group((long)read.definition, EQUIPMENT_DEFINITION_TAG)))
+			(!tag_index_is_group((int32_t)read.definition, WEAPON_DEFINITION_TAG) &&
+				!tag_index_is_group((int32_t)read.definition, EQUIPMENT_DEFINITION_TAG)))
 		{
 			refuse(delta, "a netgame item's definition or place");
 			return;
 		}
 		equipment = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_equipment, read.netgame_item,
 			struct scenario_netgame_equipment);
-		object_placement_data_new(&placement, (long)read.definition, NONE);
+		object_placement_data_new(&placement, (int32_t)read.definition, NONE);
 		placement.position = equipment->position;
 		vector3d_from_angle(&placement.forward, equipment->facing);
 		object_index = make(read.number, &placement);
@@ -496,7 +496,7 @@ static void object_new_delta(const struct ce_delta *delta)
 
 /* an object moved: to its place (a partial update's: what it had kept),
 turned and going as the server says */
-static void move(long object_index, real_point3d const *position, real_vector3d const *forward,
+static void move(int32_t object_index, real_point3d const *position, real_vector3d const *forward,
 	real_vector3d const *up, real_vector3d const *velocity, real_vector3d const *angular_velocity)
 {
 	struct object_datum *object = object_get(object_index);
@@ -518,11 +518,11 @@ unit is) */
 
 static void object_update_delta(const struct ce_delta *delta)
 {
-	static unsigned long const masks[] = { _object_mask_projectile, _object_mask_equipment, _object_mask_weapon,
+	static uint32_t const masks[] = { _object_mask_projectile, _object_mask_equipment, _object_mask_weapon,
 		_object_mask_biped, _object_mask_vehicle };
 	struct ce_object_update read;
 	struct object_datum *object;
-	long object_index;
+	int32_t object_index;
 	int index = delta->type - DELTA_PROJECTILE_UPDATE;
 	float last[3] = { 0.0f, 0.0f, 0.0f };
 	unsigned int number = 0;
@@ -607,7 +607,7 @@ static void object_update_delta(const struct ce_delta *delta)
 static void player_spawn_delta(const struct ce_delta *delta)
 {
 	struct ce_player_spawn_read read;
-	long player_index, unit_index, vehicle_index;
+	int32_t player_index, unit_index, vehicle_index;
 	struct player_datum *player;
 	short slot;
 
@@ -631,7 +631,7 @@ static void player_spawn_delta(const struct ce_delta *delta)
 	player = player_get(player_index);
 	/* (no two players share a unit: another player's goes from them first) */
 	{
-		long holder_index = unit_get(unit_index)->unit.player_index;
+		int32_t holder_index = unit_get(unit_index)->unit.player_index;
 
 		if (holder_index != NONE && holder_index != player_index && player_try_and_get(holder_index) &&
 			player_get(holder_index)->unit_index == unit_index)
@@ -645,7 +645,7 @@ static void player_spawn_delta(const struct ce_delta *delta)
 		network_player_attach_unit(player_index, unit_index);
 	for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT && slot < CE_OBJECTS_WEAPONS; slot++)
 	{
-		long weapon_index = object_of((unsigned int)read.weapons[slot], _object_mask_weapon);
+		int32_t weapon_index = object_of((unsigned int)read.weapons[slot], _object_mask_weapon);
 
 		if (weapon_index != NONE)
 			network_objects_foreign_set_weapon(unit_index, slot, weapon_index);
@@ -661,7 +661,7 @@ static void player_spawn_delta(const struct ce_delta *delta)
 }
 
 /* the unit's weapon slot holding weapon_index (NONE: none) */
-static short weapon_slot(long unit_index, long weapon_index)
+static short weapon_slot(int32_t unit_index, int32_t weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short slot;
@@ -676,7 +676,7 @@ static short weapon_slot(long unit_index, long weapon_index)
 
 /* a remote player's action (ce_objects_read.c: a partial update's fields
 not sent are its baseline's), relayed to its unit as our netcode's are */
-static void remote_action(long player_index, const struct ce_delta *delta)
+static void remote_action(int32_t player_index, const struct ce_delta *delta)
 {
 	struct player_action action;
 	struct ce_remote_action *kept;
@@ -726,10 +726,10 @@ static void remote_action(long player_index, const struct ce_delta *delta)
 
 /* a remote player's place: its unit's, or its vehicle's motion (read in
 range by ce_objects_read.c, an offset from where it is now) */
-static void remote_place(long player_index, int number, const struct ce_delta *delta)
+static void remote_place(int32_t player_index, int number, const struct ce_delta *delta)
 {
 	struct player_datum *player = player_get(player_index);
-	long object_index = player->unit_index;
+	int32_t object_index = player->unit_index;
 	struct ce_remote_place read;
 	real_point3d position;
 	real_vector3d velocity, angular_velocity, forward, up;
@@ -787,7 +787,7 @@ static void remote_place(long player_index, int number, const struct ce_delta *d
 static void remote_player_delta(const struct ce_delta *delta)
 {
 	unsigned int number;
-	long player_index;
+	int32_t player_index;
 
 	if (!word_of(delta, 0, &number) || number >= CE_PLAYERS)
 		return;
@@ -834,7 +834,7 @@ void ce_objects_end(void)
 {
 	if (ce_objects.up)
 	{
-		platform_log("ce objects: %ld made, %ld deleted, %ld refused", ce_objects.made, ce_objects.deleted,
+		platform_log("ce objects: %d made, %d deleted, %d refused", ce_objects.made, ce_objects.deleted,
 			ce_objects.refused);
 	}
 	/* (the objects themselves go with the map) */
@@ -844,7 +844,7 @@ void ce_objects_end(void)
 boolean ce_objects_delta(const struct ce_delta *delta)
 {
 	unsigned int number;
-	long unit_index;
+	int32_t unit_index;
 
 	if (!ce_objects.up)
 		return FALSE;
@@ -902,7 +902,7 @@ boolean ce_objects_delta(const struct ce_delta *delta)
 		return TRUE;
 	case DELTA_UNIT_DROP_CURRENT_WEAPON:
 	{
-		long weapon_index;
+		int32_t weapon_index;
 		short slot;
 
 		unit_index = object_field(delta, 0, _object_mask_unit);
@@ -923,10 +923,10 @@ boolean ce_objects_delta(const struct ce_delta *delta)
 	return FALSE;
 }
 
-boolean ce_objects_correct_vehicle(long unit_index, struct ce_correction_motion const *motion)
+boolean ce_objects_correct_vehicle(int32_t unit_index, struct ce_correction_motion const *motion)
 {
 	struct unit_datum *unit;
-	long vehicle_index;
+	int32_t vehicle_index;
 	real_point3d position;
 	real_vector3d velocity, angular_velocity, forward, up;
 
@@ -971,8 +971,8 @@ boolean ce_objects_correct_vehicle(long unit_index, struct ce_correction_motion 
 
 void ce_objects_summary(char *out, int size)
 {
-	snprintf(out, (size_t)size, "objects %ld made, %ld deleted, %ld refused; our actions as the server relays them: "
-		"%ld, %ld moving, %ld firing, %ld throwing; others' %ld (%ld firing), %ld thrown away", ce_objects.made,
+	snprintf(out, (size_t)size, "objects %d made, %d deleted, %d refused; our actions as the server relays them: "
+		"%d, %d moving, %d firing, %d throwing; others' %d (%d firing), %d thrown away", ce_objects.made,
 		ce_objects.deleted, ce_objects.refused, ce_objects.ours_relayed, ce_objects.ours_moving, ce_objects.ours_firing,
 		ce_objects.ours_throwing, ce_objects.others_taken, ce_objects.others_firing, ce_objects.actions_dropped);
 }
@@ -1016,13 +1016,13 @@ void ce_objects_player_left(int slot)
 	(void)slot;
 }
 
-long ce_objects_slot_player(int slot)
+int32_t ce_objects_slot_player(int slot)
 {
 	(void)slot;
 	return NONE;
 }
 
-void ce_objects_weapon_rounds(long weapon_index, int magazine, int total, boolean have_loaded, int loaded)
+void ce_objects_weapon_rounds(int32_t weapon_index, int magazine, int total, boolean have_loaded, int loaded)
 {
 	(void)weapon_index;
 	(void)magazine;
@@ -1031,25 +1031,25 @@ void ce_objects_weapon_rounds(long weapon_index, int magazine, int total, boolea
 	(void)loaded;
 }
 
-long ce_objects_object(int number)
+int32_t ce_objects_object(int number)
 {
 	(void)number;
 	return NONE;
 }
 
-long ce_objects_player(int number)
+int32_t ce_objects_player(int number)
 {
 	(void)number;
 	return NONE;
 }
 
-long ce_objects_player_handle(unsigned int handle)
+int32_t ce_objects_player_handle(unsigned int handle)
 {
 	(void)handle;
 	return NONE;
 }
 
-boolean ce_objects_correct_vehicle(long unit_index, struct ce_correction_motion const *motion)
+boolean ce_objects_correct_vehicle(int32_t unit_index, struct ce_correction_motion const *motion)
 {
 	(void)unit_index;
 	(void)motion;

@@ -90,7 +90,7 @@ struct ogg_sound_request
 	44 kHz mono sound is played at 22 kHz, the only rate the game plays
 	mono sounds at: each pair of frames becomes one), or any other the
 	stream is interpolated to (a stream of another rate than its sound's) */
-	long rate;
+	int32_t rate;
 
 	/* the decoder's working memory (OGG_SOUND_WORKING_BYTES; at least
 	OGG_SOUND_MINIMUM_WORKING_BYTES), aligned to 8 bytes; nothing else is
@@ -117,7 +117,7 @@ struct ogg_sound_request
 struct ogg_sound_stream_info
 {
 	int channels;
-	long rate;
+	int32_t rate;
 	/* the stream's length: the granule position of its last page that has
 	one */
 	uint64_t frames;
@@ -129,7 +129,7 @@ struct ogg_sound_result
 	/* the stream's channels and rate (0 before its first header), and
 	whether its rate was halved */
 	int stream_channels;
-	long stream_rate;
+	int32_t stream_rate;
 	int halved;
 	/* the output's frames: decoded, and of silence after them */
 	uint32_t frames_decoded;
@@ -162,7 +162,7 @@ uint32_t ogg_sound_adpcm_bytes(uint32_t frames, int channels);
 at `rate`: as many, half (rounded up) when the stream's rate is twice the
 output's, else as many as lie before its end at the output's rate
 (xbox_adpcm_rate_frames); 0 when a rate is out of bounds */
-uint32_t ogg_sound_output_frames(uint64_t frames, long stream_rate, long rate);
+uint32_t ogg_sound_output_frames(uint64_t frames, int32_t stream_rate, int32_t rate);
 
 /* A stream's channels and rate from its first page (`head`: the stream's
 first bytes, its identification header), and its length from the last

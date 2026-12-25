@@ -70,7 +70,7 @@ enum
 
 /* a biped on foot, alive and not entering or leaving a seat: the unit's
 biped, or NULL */
-static struct biped_datum *replayable(long unit_index)
+static struct biped_datum *replayable(int32_t unit_index)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get_and_verify_type(unit_index,
 		_object_mask_biped);
@@ -85,7 +85,7 @@ static struct biped_datum *replayable(long unit_index)
 	return biped;
 }
 
-boolean ce_replay_snapshot(long unit_index, struct ce_replay_state *state)
+boolean ce_replay_snapshot(int32_t unit_index, struct ce_replay_state *state)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get_and_verify_type(unit_index,
 		_object_mask_biped);
@@ -159,7 +159,7 @@ void ce_replay_action_from(struct player_action const *action, struct ce_input_a
 
 /* a record's action given to the unit, as players_update_before_game gives
 a player's each tick */
-static void control(long unit_index, struct ce_input_action const *action)
+static void control(int32_t unit_index, struct ce_input_action const *action)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_control_data control_data;
@@ -188,14 +188,14 @@ static void control(long unit_index, struct ce_input_action const *action)
 	unit_control(unit_index, &control_data);
 }
 
-static void step(long unit_index)
+static void step(int32_t unit_index)
 {
 	biped_replaying = TRUE;
 	biped_update(unit_index);
 	biped_replaying = FALSE;
 }
 
-int ce_replay_run(long unit_index, struct ce_correction const *correction, real_point3d const *position,
+int ce_replay_run(int32_t unit_index, struct ce_correction const *correction, real_point3d const *position,
 	int maximum_ticks, int *ticks)
 {
 	struct ce_correction_record const *first = ce_correction_replay(correction, 0);
@@ -258,13 +258,13 @@ Edition session or a game with other players. */
 static struct
 {
 	int enabled;
-	long unit_index;
+	int32_t unit_index;
 	int count;
 	struct ce_correction correction;
 	struct ce_replay_state start;
 	real_point3d start_position;
 	real start_body, start_shield;
-	long checks, refused, hurt;
+	int32_t checks, refused, hurt;
 	real worst;
 } check;
 
@@ -289,7 +289,7 @@ void ce_replay_check_tick(void)
 	struct ce_input_action action;
 	struct ce_replay_state live;
 	real_point3d live_position, replayed;
-	long player_index, unit_index;
+	int32_t player_index, unit_index;
 	short action_count;
 	int result, ticks;
 	real distance;
@@ -333,7 +333,7 @@ void ce_replay_check_tick(void)
 		object_get(unit_index)->object.shield_vitality != check.start_shield)
 	{
 		check.hurt++;
-		platform_log("ce replay check: hurt on the way, not checked (%ld)", check.hurt);
+		platform_log("ce replay check: hurt on the way, not checked (%d)", check.hurt);
 		return;
 	}
 	/* (the live run's end, then the same ticks again) */
@@ -386,7 +386,7 @@ void ce_replay_check_tick(void)
 	check.checks++;
 	if (distance > check.worst)
 		check.worst = distance;
-	platform_log("ce replay check: %d ticks, moved %.4f, the replay %.6f off (checks %ld, worst %.6f)", ticks,
+	platform_log("ce replay check: %d ticks, moved %.4f, the replay %.6f off (checks %d, worst %.6f)", ticks,
 		distance3d(&check.start_position, &live_position), distance, check.checks, check.worst);
 }
 

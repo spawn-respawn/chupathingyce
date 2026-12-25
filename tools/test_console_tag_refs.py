@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-HS_COMPILE_C = ROOT / "source/hs/hs_compile.c"
+HS_COMPILE_C = ROOT / "games/halo/campaign/hs/hs_compile.c"
 
 
 def _function(text, name):
@@ -138,7 +138,7 @@ def test_console_refuses_unreferenced_tags(tmp_path):
 
 def test_console_prints_the_refusal():
     """the console's compile error reaches the player (hs.c prints it)"""
-    text = (ROOT / "source/hs/hs.c").read_text(encoding="utf-8")
+    text = (ROOT / "games/halo/campaign/hs/hs.c").read_text(encoding="utf-8")
     body = text[text.index("hs_compile_initialize(FALSE);"):]
     body = body[:body.index("hs_compile_dispose();")]
     assert "hs_compile_source_error(" in body

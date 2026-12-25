@@ -67,7 +67,7 @@ static struct
 	BOOL motion_blur_tried;
 	bgfx_texture_handle_t object_depth_texture;
 	bgfx_frame_buffer_handle_t object_depth_framebuffer;
-	unsigned long object_depth_width, object_depth_height;
+	uint32_t object_depth_width, object_depth_height;
 	/* the effects' uniforms (d3d9_shader_glsl's) and samplers, and its own */
 	bgfx_uniform_handle_t vc, pc, vci, pci, vcb, pcb, pixel_fix;
 	bgfx_uniform_handle_t samplers[D3D9_SHADER_SAMPLERS];

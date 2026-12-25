@@ -74,9 +74,9 @@ away: TRUE, that ground added after the collisions. Not off a ledge (no
 ground that near), not once it jumps or is thrown (airborne already).
 HALO_H2_GROUND_HOLD=0: as Halo CE */
 boolean h2_player_physics_ground_hold(
-	long biped_index,
+	int32_t biped_index,
 	boolean walking,
-	unsigned long collision_flags,
+	uint32_t collision_flags,
 	real height,
 	real width,
 	real minimum_normal_k,

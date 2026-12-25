@@ -109,7 +109,7 @@ static struct
 	struct bg_shader *water;
 	/* the depth buffer's copy */
 	bgfx_texture_handle_t depth;
-	unsigned long depth_width, depth_height;
+	uint32_t depth_width, depth_height;
 	/* the ripples' images, by slot */
 	bgfx_texture_handle_t images[BG_H3W_IMAGE_SLOT_TEXTURES];
 	int image_sizes[BG_H3W_IMAGE_SLOT_TEXTURES][2];
@@ -117,7 +117,7 @@ static struct
 	struct
 	{
 		DWORD data, format, size;
-		unsigned long generation;
+		uint32_t generation;
 		bgfx_texture_handle_t texture;
 	} cubes[BG_H3W_CUBES];
 	int cube_next;
@@ -183,7 +183,7 @@ static bgfx_texture_handle_t bg_h3w_stage_texture(int stage, BOOL *cube)
 	struct bg_target *target;
 	bgfx_texture_handle_t handle;
 	BOOL mipmapped = FALSE;
-	long override = -1;
+	int32_t override = -1;
 	int mcc;
 
 	*cube = FALSE;
@@ -212,7 +212,7 @@ static bgfx_texture_handle_t bg_h3w_cube_mipped(int stage)
 {
 	D3DBaseTexture *texture = device.textures[stage];
 	struct xgpu_texture_description description;
-	unsigned long address, size, generation, face, width, level;
+	uint32_t address, size, generation, face, width, level;
 	const unsigned char *base;
 	bgfx_texture_handle_t made;
 	BOOL cube;
@@ -229,7 +229,7 @@ static bgfx_texture_handle_t bg_h3w_cube_mipped(int stage)
 #ifdef HALO_64BIT
 	address = (unsigned int)texture->Data | PLATFORM_CONTIGUOUS_BASE;
 #else
-	address = (unsigned long)PLATFORM_PHYSICAL_TO_VIRTUAL(texture->Data);
+	address = (uint32_t)PLATFORM_PHYSICAL_TO_VIRTUAL(texture->Data);
 #endif
 	size = xgpu_texture_face_size(&description) * 6;
 	generation = memory_watch_generation(address, size);
@@ -267,11 +267,11 @@ static bgfx_texture_handle_t bg_h3w_cube_mipped(int stage)
 			base + (face == 1 ? 2 : face == 2 ? 1 : face) * xgpu_texture_level_bytes(&description, 0) :
 			base + face * xgpu_texture_face_size(&description);
 		unsigned char *pixels = malloc(width * width * 4), *next;
-		unsigned long side = width;
+		uint32_t side = width;
 
 		if (!pixels)
 			break;
-		if (!bg_texture_decode(&description, 0, source, NULL, (unsigned long *)pixels))
+		if (!bg_texture_decode(&description, 0, source, NULL, (uint32_t *)pixels))
 			memset(pixels, 0, width * width * 4);
 		for (level = 0;; level++)
 		{

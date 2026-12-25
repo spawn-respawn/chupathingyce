@@ -20,7 +20,7 @@ the game's end, and its thread).
 int config_boolean(const char *name);
 int p2p_joined_invite(char *text, int size);
 
-static void wipe(void *data, unsigned long size)
+static void wipe(void *data, uint32_t size)
 {
 	volatile unsigned char *bytes = (volatile unsigned char *)data;
 
@@ -31,42 +31,42 @@ static void wipe(void *data, unsigned long size)
 /* ---------- the pure parts */
 
 int console_reports_key_body(const char *report, const char *key_hex, const char *platform, char *body,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long length;
+	uint32_t length;
 
 	if (!report || report[0] != '{' || strlen(key_hex) != 2 * CONSOLE_REPORTS_KEY_SIZE)
 		return 0;
-	length = (unsigned long)snprintf(body, size, "{\"key\": \"%s\", \"platform\": \"%s\", %s", key_hex, platform,
+	length = (uint32_t)snprintf(body, size, "{\"key\": \"%s\", \"platform\": \"%s\", %s", key_hex, platform,
 		report + 1);
 	return length > 0 && length < size ? (int)length : 0;
 }
 
 int console_reports_signed_message(const char *report, const char *platform, const char *public_hex,
-	const char *challenge, char *buffer, unsigned long size)
+	const char *challenge, char *buffer, uint32_t size)
 {
-	unsigned long report_length;
+	uint32_t report_length;
 	int length;
 
 	if (!report || report[0] != '{')
 		return 0;
-	report_length = (unsigned long)strlen(report);
+	report_length = (uint32_t)strlen(report);
 	if (report_length < 2 || report[report_length - 1] != '}')
 		return 0;
 	/* (the label, then the report without its closing brace) */
 	length = snprintf(buffer, size, "%s%.*s, \"platform\": \"%s\", \"console_key\": \"%s\", \"challenge\": \"%s\"",
 		CONSOLE_REPORTS_SIGNATURE_LABEL, (int)(report_length - 1), report, platform, public_hex, challenge);
-	return length > 0 && (unsigned long)length < size ? length : 0;
+	return length > 0 && (uint32_t)length < size ? length : 0;
 }
 
-int console_reports_finish_signed(char *buffer, unsigned long size, int length, const char *signature_hex)
+int console_reports_finish_signed(char *buffer, uint32_t size, int length, const char *signature_hex)
 {
 	int added;
 
-	if (length <= 0 || (unsigned long)length >= size)
+	if (length <= 0 || (uint32_t)length >= size)
 		return 0;
-	added = snprintf(buffer + length, size - (unsigned long)length, ", \"signature\": \"%s\"}", signature_hex);
-	if (added <= 0 || (unsigned long)(length + added) >= size)
+	added = snprintf(buffer + length, size - (uint32_t)length, ", \"signature\": \"%s\"}", signature_hex);
+	if (added <= 0 || (uint32_t)(length + added) >= size)
 		return 0;
 	return length + added - (int)(sizeof(CONSOLE_REPORTS_SIGNATURE_LABEL) - 1);
 }
@@ -116,7 +116,7 @@ static int identity(void)
 /* one try: 1 if the site answered (status), 0 if not */
 static int send_once(const char *report, int *status, char *reply)
 {
-	unsigned long size = (unsigned long)strlen(report) + CONSOLE_REPORTS_BODY_EXTRA;
+	uint32_t size = (uint32_t)strlen(report) + CONSOLE_REPORTS_BODY_EXTRA;
 	unsigned char key[CONSOLE_REPORTS_KEY_SIZE];
 	char *body = malloc(size);
 	int answered = 0;

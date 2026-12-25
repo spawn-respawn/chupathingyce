@@ -1008,7 +1008,7 @@ def test_between_games_messages_match_capture():
     sound = _function(source, "void server_ce_multiplayer_sound")
     assert "SOUND_GAME_OVER = 0x01," in sound
     assert "if (sound_index == SOUND_GAME_OVER)\n\t\treturn;" in sound
-    sounds = (ROOT / "source/game/game_engine_multiplayer_sounds.c").read_text(encoding="utf-8")
+    sounds = (ROOT / "games/halo/multiplayer/game_engine_multiplayer_sounds.c").read_text(encoding="utf-8")
     assert "\t_multiplayer_sound_play_ball,\n\t_multiplayer_sound_game_over,\n" in sounds
 
 
@@ -1251,7 +1251,7 @@ def test_custom_edition_pings_everywhere():
     assert "client->machine_index == machine_index" in machine
     assert "ce_transport_ping(client->peer)" in machine
     assert "return ping < 0 ? NONE : ping;" in machine
-    distributed = (ROOT / "port/linux/game/network_distributed.c").read_text(encoding="utf-8")
+    distributed = (ROOT / "games/halo/multiplayer/native/network_distributed.c").read_text(encoding="utf-8")
     ping = _function(distributed, "long distributed_player_ping")
     # (asked by the player's own machine, before the client machines' list:
     # a virtual machine is not on it, and a player on none is the host's own,

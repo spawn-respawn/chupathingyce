@@ -78,32 +78,32 @@ struct h2_gestalt
 	struct h2_cache const *cache;
 	/* (the Xbox's layout: above) */
 	boolean is_xbox;
-	long playback_block, scale_block, range_block, permutation_block;
+	int32_t playback_block, scale_block, range_block, permutation_block;
 	struct
 	{
-		unsigned long count;
-		unsigned long address;
+		uint32_t count;
+		uint32_t address;
 	} block[GESTALT_BLOCKS];
 	/* the chunk lists of the languages (block 12's records) */
 	struct
 	{
-		unsigned long count;
-		unsigned long address;
+		uint32_t count;
+		uint32_t address;
 	} languages[H2_SOUND_LANGUAGES];
-	long language_count;
+	int32_t language_count;
 	/* the map's own platform codecs (block 0, 3 bytes each: sample rate,
 	encoding, compression), which a snd! tag's byte 3 indexes - not the
 	same table in every map (shared.map's has 8, zanzibar.map's 4,
 	mainmenu.map's 5) */
-	long codec_count;
+	int32_t codec_count;
 	unsigned char codecs[GESTALT_CODECS][3];
 };
 
 /* ---------- private code */
 
-static unsigned long le32(unsigned char const *p)
+static uint32_t le32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | (unsigned long)p[1] << 8 | (unsigned long)p[2] << 16 | (unsigned long)p[3] << 24;
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 static short le16s(unsigned char const *p)
@@ -114,13 +114,13 @@ static short le16s(unsigned char const *p)
 /* element `index` of block `block`, `bytes` of it, or NULL */
 static unsigned char const *element(
 	struct h2_gestalt const *gestalt,
-	long block,
-	long index,
-	unsigned long bytes)
+	int32_t block,
+	int32_t index,
+	uint32_t bytes)
 {
-	if (index < 0 || (unsigned long)index >= gestalt->block[block].count || !gestalt->block[block].address)
+	if (index < 0 || (uint32_t)index >= gestalt->block[block].count || !gestalt->block[block].address)
 		return NULL;
-	return (unsigned char const *)h2_cache_at(gestalt->cache, gestalt->block[block].address + (unsigned long)index * bytes, bytes);
+	return (unsigned char const *)h2_cache_at(gestalt->cache, gestalt->block[block].address + (uint32_t)index * bytes, bytes);
 }
 
 /* ---------- public code */
@@ -128,8 +128,8 @@ static unsigned char const *element(
 struct h2_gestalt *h2_gestalt_open(
 	struct h2_cache const *cache)
 {
-	long count = h2_cache_tag_count(cache);
-	long i;
+	int32_t count = h2_cache_tag_count(cache);
+	int32_t i;
 
 	for (i = 0; i < count; i++)
 	{
@@ -140,7 +140,7 @@ struct h2_gestalt *h2_gestalt_open(
 		{
 			unsigned char const *p = (unsigned char const *)h2_cache_at(cache, tag.address, 8 * GESTALT_BLOCKS);
 			struct h2_gestalt *gestalt = p ? (struct h2_gestalt *)calloc(1, sizeof(*gestalt)) : NULL;
-			long block;
+			int32_t block;
 
 			if (!gestalt)
 				return NULL;
@@ -171,7 +171,7 @@ struct h2_gestalt *h2_gestalt_open(
 			}
 			/* its platform codecs */
 			{
-				unsigned long n = gestalt->block[GESTALT_CODEC_BLOCK].count;
+				uint32_t n = gestalt->block[GESTALT_CODEC_BLOCK].count;
 				unsigned char const *c;
 
 				if (n > GESTALT_CODECS)
@@ -181,13 +181,13 @@ struct h2_gestalt *h2_gestalt_open(
 				if (c)
 				{
 					memcpy(gestalt->codecs, c, n * 3);
-					gestalt->codec_count = (long)n;
+					gestalt->codec_count = (int32_t)n;
 				}
 			}
 			/* the languages' chunk lists */
 			if (gestalt->block[GESTALT_CHUNK_BLOCK].count > 0 && gestalt->block[GESTALT_CHUNK_BLOCK].address)
 			{
-				unsigned long n = gestalt->block[GESTALT_CHUNK_BLOCK].count;
+				uint32_t n = gestalt->block[GESTALT_CHUNK_BLOCK].count;
 				unsigned char const *l;
 
 				if (n > H2_SOUND_LANGUAGES)
@@ -195,14 +195,14 @@ struct h2_gestalt *h2_gestalt_open(
 				l = (unsigned char const *)h2_cache_at(cache, gestalt->block[GESTALT_CHUNK_BLOCK].address, n * 8);
 				if (l)
 				{
-					unsigned long k;
+					uint32_t k;
 
 					for (k = 0; k < n; k++)
 					{
 						gestalt->languages[k].count = le32(l + 8 * k);
 						gestalt->languages[k].address = le32(l + 8 * k + 4);
 					}
-					gestalt->language_count = (long)n;
+					gestalt->language_count = (int32_t)n;
 				}
 			}
 			return gestalt;
@@ -238,7 +238,7 @@ int h2_gestalt_codec_channels(
 	return 0;
 }
 
-long h2_gestalt_codec_rate(
+int32_t h2_gestalt_codec_rate(
 	int codec)
 {
 	switch (codec)
@@ -308,7 +308,7 @@ static unsigned char h2_gestalt_codec(
 
 boolean h2_gestalt_sound(
 	struct h2_gestalt const *gestalt,
-	unsigned long address,
+	uint32_t address,
 	struct h2_snd *sound)
 {
 	unsigned char const *p = (unsigned char const *)h2_cache_at(gestalt->cache, address,
@@ -332,12 +332,12 @@ boolean h2_gestalt_sound(
 	sound->first_range = le16s(p + 8);
 	sound->range_count = (signed char)p[10];
 	sound->scale_index = (signed char)p[11];
-	sound->maximum_play_ms = (long)le32(p + 16);
+	sound->maximum_play_ms = (int32_t)le32(p + 16);
 	sound->source_rate = h2_gestalt_codec_rate(sound->codec);
 	if (!gestalt->is_xbox && p[3] < gestalt->codec_count)
 	{
 		/* (its sample rate: 0 22.05 kHz, 1 44.1, 2 32, 3 48 - Opus's) */
-		static long const rates[] = { 22050, 44100, 32000, 48000 };
+		static int32_t const rates[] = { 22050, 44100, 32000, 48000 };
 		unsigned char rate_index = gestalt->codecs[p[3]][0];
 
 		sound->source_rate = rate_index < sizeof(rates) / sizeof(rates[0]) ? rates[rate_index] : 0;
@@ -347,13 +347,13 @@ boolean h2_gestalt_sound(
 
 boolean h2_gestalt_playback(
 	struct h2_gestalt const *gestalt,
-	long index,
+	int32_t index,
 	struct h2_snd_playback *playback)
 {
 	unsigned char const *p = element(gestalt, gestalt->playback_block, index, PLAYBACK_BYTES);
 	union
 	{
-		unsigned long bits;
+		uint32_t bits;
 		float value;
 	} u;
 
@@ -374,13 +374,13 @@ boolean h2_gestalt_playback(
 
 boolean h2_gestalt_scale(
 	struct h2_gestalt const *gestalt,
-	long index,
+	int32_t index,
 	struct h2_snd_scale *scale)
 {
 	unsigned char const *p = element(gestalt, gestalt->scale_block, index, SCALE_BYTES);
 	union
 	{
-		unsigned long bits;
+		uint32_t bits;
 		float value;
 	} u;
 
@@ -399,7 +399,7 @@ boolean h2_gestalt_scale(
 
 boolean h2_gestalt_range(
 	struct h2_gestalt const *gestalt,
-	long index,
+	int32_t index,
 	struct h2_snd_range *range)
 {
 	unsigned char const *p = element(gestalt, gestalt->range_block, index, RANGE_BYTES);
@@ -431,8 +431,8 @@ boolean h2_gestalt_range(
 
 boolean h2_gestalt_permutation(
 	struct h2_gestalt const *gestalt,
-	long index,
-	long language,
+	int32_t index,
+	int32_t language,
 	struct h2_snd_permutation *permutation)
 {
 	unsigned char const *p = element(gestalt, gestalt->permutation_block, index, PERMUTATION_BYTES);
@@ -444,7 +444,7 @@ boolean h2_gestalt_permutation(
 	{
 		/* (its Xbox ADPCM bytes: 36 a mono block of 64 frames, 72 a stereo
 		one's - either way 128 bytes of 16-bit PCM for each 36) */
-		permutation->name = (unsigned long)(unsigned short)le16s(p);
+		permutation->name = (uint32_t)(unsigned short)le16s(p);
 		/* (its gain, dB, added to the sound's as it plays) */
 		permutation->gain_db = (float)(signed char)p[4];
 		permutation->decoded_bytes = le32(p + 8) / XBOX_ADPCM_MONO_BLOCK_BYTES * XBOX_ADPCM_BLOCK_FRAMES * 2;
@@ -455,7 +455,7 @@ boolean h2_gestalt_permutation(
 	permutation->name = le32(p);
 	permutation->gain_db = 0.f;
 	/* (the per-language records: 9 of 8 bytes) */
-	record = (unsigned char const *)h2_cache_at(gestalt->cache, le32(p + 12) + (unsigned long)language * LANGUAGE_RECORD_BYTES,
+	record = (unsigned char const *)h2_cache_at(gestalt->cache, le32(p + 12) + (uint32_t)language * LANGUAGE_RECORD_BYTES,
 		LANGUAGE_RECORD_BYTES);
 	if (!record)
 		return FALSE;
@@ -467,8 +467,8 @@ boolean h2_gestalt_permutation(
 
 boolean h2_gestalt_chunk(
 	struct h2_gestalt const *gestalt,
-	long language,
-	long index,
+	int32_t language,
+	int32_t index,
 	struct h2_snd_chunk *chunk)
 {
 	unsigned char const *p;
@@ -476,11 +476,11 @@ boolean h2_gestalt_chunk(
 	if (gestalt->is_xbox)
 		language = 0;
 	if (language < 0 || language >= gestalt->language_count || index < 0 ||
-		(unsigned long)index >= gestalt->languages[language].count || !gestalt->languages[language].address)
+		(uint32_t)index >= gestalt->languages[language].count || !gestalt->languages[language].address)
 		return FALSE;
 	if (gestalt->is_xbox)
 	{
-		p = (unsigned char const *)h2_cache_at(gestalt->cache, gestalt->languages[0].address + (unsigned long)index * XBOX_CHUNK_BYTES,
+		p = (unsigned char const *)h2_cache_at(gestalt->cache, gestalt->languages[0].address + (uint32_t)index * XBOX_CHUNK_BYTES,
 			XBOX_CHUNK_BYTES);
 		if (!p)
 			return FALSE;
@@ -491,7 +491,7 @@ boolean h2_gestalt_chunk(
 		chunk->decoded_bytes = chunk->bytes / XBOX_ADPCM_MONO_BLOCK_BYTES * XBOX_ADPCM_BLOCK_FRAMES * 2;
 		return TRUE;
 	}
-	p = (unsigned char const *)h2_cache_at(gestalt->cache, gestalt->languages[language].address + (unsigned long)index * CHUNK_BYTES,
+	p = (unsigned char const *)h2_cache_at(gestalt->cache, gestalt->languages[language].address + (uint32_t)index * CHUNK_BYTES,
 		CHUNK_BYTES);
 	if (!p)
 		return FALSE;

@@ -23,7 +23,7 @@ the biped's index), so a body falls loose for 1.25 seconds, its joints
 reaching their tags' limits and friction then (the Spartan's and Elite's
 joints: 0 in their ragdoll constraints, 0.25 in their node edges) */
 real h2_ragdoll_settle_scale(
-	long biped_index,
+	int32_t biped_index,
 	real seconds);
 
 /* the seconds the schedule lasts */

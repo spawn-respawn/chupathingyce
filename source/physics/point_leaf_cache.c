@@ -69,7 +69,7 @@ typedef char point_leaf_cell_planes_check[
 
 /* ---------- globals */
 
-unsigned long point_leaf_cache_points, point_leaf_cache_point_hits;
+uint32_t point_leaf_cache_points, point_leaf_cache_point_hits;
 boolean (*point_leaf_cache_tick_thread)(void) = NULL;
 
 static struct point_leaf_cell point_leaf_particle_cells[POINT_LEAF_PARTICLE_CELLS];
@@ -77,7 +77,7 @@ static struct point_leaf_cell point_leaf_contrail_point_cells[POINT_LEAF_CONTRAI
 
 static struct
 {
-	unsigned long generation;
+	uint32_t generation;
 	struct bsp3d const *bsp;
 	/* the largest plane offset (+1) and normal length (at least 1) */
 	real offset;
@@ -87,7 +87,7 @@ static struct
 
 static int point_leaf_enabled = -1;
 static int point_leaf_verify;
-static unsigned long point_leaf_mismatches;
+static uint32_t point_leaf_mismatches;
 
 /* ---------- private code */
 
@@ -119,7 +119,7 @@ static boolean point_leaf_cache_ready(
 	{
 		real offset = 0.0f;
 		real normal_squared = 1.0f;
-		long plane_index;
+		int32_t plane_index;
 
 		for (plane_index = 0; plane_index < bsp->planes.count; plane_index++)
 		{
@@ -146,9 +146,9 @@ static boolean point_leaf_cache_ready(
 
 /* the key's cell, NULL for none */
 static __inline__ struct point_leaf_cell *point_leaf_cell_get(
-	long key)
+	int32_t key)
 {
-	unsigned long index = (unsigned long)(key & 0xFFFF);
+	uint32_t index = (uint32_t)(key & 0xFFFF);
 
 	switch (key >> 16)
 	{
@@ -190,7 +190,7 @@ static __inline__ boolean point_leaf_inside(
 		return FALSE;
 	for (plane_index = 0; plane_index < BSP3D_POINT_NEAREST_PLANES; plane_index++)
 	{
-		long signed_index = cell->signed_plane_indices[plane_index];
+		int32_t signed_index = cell->signed_plane_indices[plane_index];
 		real distance = plane3d_distance_to_point(
 			TAG_BLOCK_GET_ELEMENT(&bsp->planes, signed_index < 0 ? ~signed_index : signed_index, real_plane3d),
 			point);
@@ -202,12 +202,12 @@ static __inline__ boolean point_leaf_inside(
 	return TRUE;
 }
 
-static long point_leaf_walk(
+static int32_t point_leaf_walk(
 	struct point_leaf_cell *cell,
 	real_point3d const *point)
 {
 	struct bsp3d_point_planes planes;
-	long leaf_index = bsp3d_test_point_nearest_planes(point_leaf_bsp.bsp, 0, point, &planes);
+	int32_t leaf_index = bsp3d_test_point_nearest_planes(point_leaf_bsp.bsp, 0, point, &planes);
 
 	cell->center = *point;
 	cell->leaf_index = leaf_index;
@@ -225,18 +225,18 @@ static long point_leaf_walk(
 static void point_leaf_mismatch(
 	char const *what,
 	real_point3d const *point,
-	long cached,
-	long walked)
+	int32_t cached,
+	int32_t walked)
 {
 	if (point_leaf_mismatches++ < 20)
-		platform_log("point-leaf-cache: %s mismatch at %.9g %.9g %.9g: cached %ld, walked %ld",
+		platform_log("point-leaf-cache: %s mismatch at %.9g %.9g %.9g: cached %d, walked %d",
 			what, point->x, point->y, point->z, cached, walked);
 }
 
 /* ---------- public code */
 
-long point_leaf_cache_leaf_from_point(
-	long key,
+int32_t point_leaf_cache_leaf_from_point(
+	int32_t key,
 	real_point3d const *point)
 {
 	struct point_leaf_cell *cell;
@@ -252,7 +252,7 @@ long point_leaf_cache_leaf_from_point(
 		point_leaf_cache_point_hits++;
 		if (point_leaf_verify)
 		{
-			long walked = bsp3d_test_point(global_bsp3d_get(), 0, point);
+			int32_t walked = bsp3d_test_point(global_bsp3d_get(), 0, point);
 
 			if (walked != cell->leaf_index)
 				point_leaf_mismatch("point", point, cell->leaf_index, walked);
@@ -263,7 +263,7 @@ long point_leaf_cache_leaf_from_point(
 	return point_leaf_walk(cell, point);
 }
 
-long point_leaf_cache_seed(
+int32_t point_leaf_cache_seed(
 	real_point3d const *point,
 	struct point_leaf_cell *seed)
 {
@@ -277,7 +277,7 @@ long point_leaf_cache_seed(
 }
 
 void point_leaf_cache_seed_store(
-	long key,
+	int32_t key,
 	struct point_leaf_cell const *seed)
 {
 	struct point_leaf_cell *cell;

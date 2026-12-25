@@ -104,7 +104,7 @@ static uint32_t bg_h3m_sampler(int code)
 1: made (the store keeps it), and bound when the slot is one a bgfx shader
 has. The decorators' textures are asked for here too, by a draw that binds
 them itself (bg_h3_foliage_draw) */
-static int bg_h3m_texture_bind(int slot, int id, unsigned long generation, int sampler)
+static int bg_h3m_texture_bind(int slot, int id, uint32_t generation, int sampler)
 {
 	if (!bg_h3t4_texture_bind(slot, id, generation, sampler))
 		return 0;
@@ -161,7 +161,7 @@ static void bg_h3m_apply_textures(void)
 /* halo_h3t4_stage_set: a stage's texture header drawn from store texture id
 instead, until another texture is set at the stage (D3DDevice_SetTexture
 forgets it: d3d8_gl.c's h3t4_stages, whose name here is the id plus one) */
-static void bg_h3m_stage_set(int stage, void const *texture, int id, unsigned long generation)
+static void bg_h3m_stage_set(int stage, void const *texture, int id, uint32_t generation)
 {
 	if (stage < 0 || stage >= D3DTSS_MAXSTAGES)
 		return;
@@ -202,7 +202,7 @@ static void bg_h3m_stages_forget(void)
 	memset(bg_h3m.slots, 0, sizeof(bg_h3m.slots));
 }
 
-static void bg_h3m_release(unsigned long keep_generation)
+static void bg_h3m_release(uint32_t keep_generation)
 {
 	bg_h3t4_release(keep_generation);
 	bg_h3m_stages_forget();
@@ -217,13 +217,13 @@ static void bg_h3m_release_id(int id)
 /* halo_h3t4_vram_mb: the video memory free for the store's budget, MB - the
 renderer's count where its backend gives one (Vulkan's memory budget); -1
 none, and the store takes its own default */
-static long bg_h3m_vram_mb(void)
+static int32_t bg_h3m_vram_mb(void)
 {
 	const bgfx_stats_t *stats = bg.ready ? bgfx_get_stats() : NULL;
 
 	if (!stats || stats->gpuMemoryMax <= 0 || stats->gpuMemoryUsed < 0 || stats->gpuMemoryUsed >= stats->gpuMemoryMax)
 		return -1;
-	return (long)((stats->gpuMemoryMax - stats->gpuMemoryUsed) >> 20);
+	return (int32_t)((stats->gpuMemoryMax - stats->gpuMemoryUsed) >> 20);
 }
 
 /* halo_custom_vertex_extra: the draws of a pass's program take the vertex

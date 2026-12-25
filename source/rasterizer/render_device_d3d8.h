@@ -69,7 +69,7 @@ _Static_assert(D3DCUBEMAP_FACE_POSITIVE_X == _rd_cube_face_positive_x && D3DCUBE
 extern D3DDevice *global_d3d_device;
 
 /* (the game's, in rasterizer_xbox_errors.c: a failed call's line in the log) */
-void rasterizer_error(long error_result, char const *format, ...);
+void rasterizer_error(int32_t error_result, char const *format, ...);
 
 /* frame memory: a ring the size of the largest draw a moved file makes from
 it. Every draw from it is made at once (rd_draw replays it as the game's
@@ -185,7 +185,7 @@ RD_API rd_buffer rd_buffer_make(uint32_t kind, uint32_t use, uint32_t bytes, con
 	rd_buffer buffer = { 0 };
 	void *made = NULL;
 	void *mapped;
-	long result;
+	int32_t result;
 
 	if (kind != _rd_buffer_static && kind != _rd_buffer_ring)
 	{
@@ -298,7 +298,7 @@ RD_API rd_buffer rd_buffer_register(uint32_t use, void *memory, uint32_t bytes)
 /* (a failed unlock's line goes to the log as it did) */
 RD_API int rd_buffer_unmap(rd_buffer buffer, uint32_t use)
 {
-	long result;
+	int32_t result;
 
 	switch (use)
 	{
@@ -351,7 +351,7 @@ RD_API rd_texture rd_texture_register(const struct rd_texture_source *source)
 		D3DFMT_UNKNOWN, D3DFMT_DXT1, D3DFMT_DXT3, D3DFMT_DXT5, D3DFMT_P8,
 	};
 	void *made = NULL;
-	long result;
+	int32_t result;
 
 	if (source->texels || source->format >= NUMBER_OF_RD_TEXTURE_FORMATS - 1)
 	{
@@ -405,7 +405,7 @@ RD_API int rd_texture_map(rd_texture texture, uint32_t kind, uint32_t face, uint
 {
 	D3DLOCKED_RECT rectangle;
 	D3DLOCKED_BOX box;
-	long result;
+	int32_t result;
 
 	switch (kind)
 	{

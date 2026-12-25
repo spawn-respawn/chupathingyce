@@ -40,14 +40,14 @@ static struct
 {
 	char folder[PATH_SIZE];
 	int keep_days;
-	unsigned long maximum_bytes;
+	uint32_t maximum_bytes;
 	FILE *file;
 	/* the day the open file is of, and its size */
 	char date[DATE_SIZE];
-	unsigned long size;
+	uint32_t size;
 	/* the day whose files are full, and the lines dropped */
 	char full_date[DATE_SIZE];
-	unsigned long dropped;
+	uint32_t dropped;
 	/* the day the old files were last looked at */
 	char swept_date[DATE_SIZE];
 	long long clock;
@@ -72,10 +72,10 @@ static void date_of(long long seconds, char *date)
 }
 
 /* a date's day number (days since 1970), -1 if it is not a date */
-static long day_number(const char *date)
+static int32_t day_number(const char *date)
 {
 	int year, month, day;
-	long years, days;
+	int32_t years, days;
 	static const int before[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
 
 	if (strlen(date) < 10 || date[4] != '-' || date[7] != '-' || sscanf(date, "%4d-%2d-%2d", &year, &month, &day) != 3 ||
@@ -138,7 +138,7 @@ static void turn_over(void)
 /* the turned-over files older than the days kept, removed (once a day) */
 static void sweep(const char *today)
 {
-	long today_number = day_number(today);
+	int32_t today_number = day_number(today);
 
 	if (!strcmp(combat_file.swept_date, today))
 		return;
@@ -169,7 +169,7 @@ static void sweep(const char *today)
 			const char *name = entry->d_name;
 #endif
 			char date[DATE_SIZE];
-			long number;
+			int32_t number;
 
 			if (strncmp(name, COMBAT_LOG_PREFIX, sizeof(COMBAT_LOG_PREFIX) - 1) ||
 				strlen(name) < sizeof(COMBAT_LOG_PREFIX) - 1 + 10 + 4 ||
@@ -219,7 +219,7 @@ static int open_file(const char *today)
 	{
 		date_of((long long)information.st_mtime, combat_file.date);
 		if (strcmp(combat_file.date, today) ||
-			(combat_file.maximum_bytes && (unsigned long)information.st_size >= combat_file.maximum_bytes))
+			(combat_file.maximum_bytes && (uint32_t)information.st_size >= combat_file.maximum_bytes))
 		{
 			turn_over();
 			if (!strcmp(combat_file.full_date, today))
@@ -247,13 +247,13 @@ static int open_file(const char *today)
 #endif
 	if (!combat_file.file)
 		return 0;
-	combat_file.size = stat(path, &information) == 0 ? (unsigned long)information.st_size : 0;
+	combat_file.size = stat(path, &information) == 0 ? (uint32_t)information.st_size : 0;
 	return 1;
 }
 
 /* ---------- public code */
 
-void combat_log_file_configure(char const *folder, int keep_days, unsigned long maximum_bytes)
+void combat_log_file_configure(char const *folder, int keep_days, uint32_t maximum_bytes)
 {
 	char today[DATE_SIZE];
 
@@ -291,7 +291,7 @@ int combat_log_file_write(char const *line, int length)
 		combat_file.dropped++;
 		return 0;
 	}
-	combat_file.size += (unsigned long)length + 1;
+	combat_file.size += (uint32_t)length + 1;
 	return 1;
 }
 
@@ -304,7 +304,7 @@ void combat_log_file_close(void)
 	}
 }
 
-unsigned long combat_log_file_dropped(void)
+uint32_t combat_log_file_dropped(void)
 {
 	return combat_file.dropped;
 }

@@ -43,15 +43,15 @@ enum
 
 static struct
 {
-	long count;
-	struct h2h_image { long bitmap_tag; short image; unsigned char kind; unsigned char shift; long made; unsigned short width, height, canvas_width, canvas_height;
+	int32_t count;
+	struct h2h_image { int32_t bitmap_tag; short image; unsigned char kind; unsigned char shift; int32_t made; unsigned short width, height, canvas_width, canvas_height;
 		short cell_first, cell_count; } images[H2H_MAXIMUM_IMAGES];
 	/* the meters' marks (h2h_meter_cells), and the last image's (h2h_image) */
-	long cell_count;
+	int32_t cell_count;
 	struct h2_hud_file_cell cells[H2_HUD_MAXIMUM_CELLS];
 	short last_cell_first, last_cell_count;
-	long hud_count;
-	struct h2h_made_hud { long nhdt; char owner[64]; } huds[H2H_MAXIMUM_HUDS];
+	int32_t hud_count;
+	struct h2h_made_hud { int32_t nhdt; char owner[64]; } huds[H2H_MAXIMUM_HUDS];
 } h2h;
 
 /* the HUD file's bytes as they are made (h2_hud.h's structures one after
@@ -61,17 +61,17 @@ after, a level loaded (h2_hud_make_loaded) reads them as they are, no file
 struct h2h_sink
 {
 	unsigned char *data;
-	unsigned long size, capacity;
+	uint32_t size, capacity;
 	boolean failed;
 };
 
-H2_ALIGN static void h2h_put(struct h2h_sink *sink, void const *bytes, unsigned long count)
+H2_ALIGN static void h2h_put(struct h2h_sink *sink, void const *bytes, uint32_t count)
 {
 	if (!sink || sink->failed)
 		return;
 	if (sink->size + count > sink->capacity)
 	{
-		unsigned long capacity = sink->capacity ? sink->capacity : 16384;
+		uint32_t capacity = sink->capacity ? sink->capacity : 16384;
 		unsigned char *grown;
 
 		while (capacity < sink->size + count)
@@ -102,10 +102,10 @@ static struct
 {
 	h2_hud_texture_proc proc;
 	void *context;
-	long given, failed;
+	int32_t given, failed;
 } h2h_texture;
 
-H2_ALIGN static void h2h_hand_over(struct build *build, long made)
+H2_ALIGN static void h2h_hand_over(struct build *build, int32_t made)
 {
 	struct bitmap *b;
 	boolean full;
@@ -173,25 +173,25 @@ input is at least its blue, the rest drawn dim. The rounds found - the
 green's separate shapes, each one value of blue - are added to the marks
 (their rectangles halved shift times); none when the image is one gradient
 (the shield's and the plasma weapons' bars, filled from the left) */
-H2_ALIGN static void h2h_meter_cells(unsigned char const *pixels, unsigned long w, unsigned long h, unsigned char shift,
+H2_ALIGN static void h2h_meter_cells(unsigned char const *pixels, uint32_t w, uint32_t h, unsigned char shift,
 	short *first, short *count)
 {
 	short *label = w && h && w * h <= 1024UL * 1024UL ? malloc(w * h * sizeof(short)) : NULL;
-	long *stack = label ? malloc(w * h * sizeof(long)) : NULL;
+	int32_t *stack = label ? malloc(w * h * sizeof(int32_t)) : NULL;
 	struct h2_hud_file_cell found[H2H_MAXIMUM_IMAGE_CELLS];
-	long n = 0, k, i;
+	int32_t n = 0, k, i;
 	boolean ok = label && stack;
 
 	*first = 0;
 	*count = 0;
 	if (ok)
 	{
-		for (k = 0; k < (long)(w * h); k++)
+		for (k = 0; k < (int32_t)(w * h); k++)
 			label[k] = -1;
 	}
-	for (k = 0; ok && k < (long)(w * h); k++)
+	for (k = 0; ok && k < (int32_t)(w * h); k++)
 	{
-		long top = 0, x0 = w, y0 = h, x1 = 0, y1 = 0, core = -1, lo = 255, hi = 0;
+		int32_t top = 0, x0 = w, y0 = h, x1 = 0, y1 = 0, core = -1, lo = 255, hi = 0;
 
 		if (label[k] >= 0 || pixels[4 * k + 1] < 64)
 			continue;
@@ -204,7 +204,7 @@ H2_ALIGN static void h2h_meter_cells(unsigned char const *pixels, unsigned long 
 		stack[top++] = k;
 		while (top > 0)
 		{
-			long at = stack[--top], x = at % (long)w, y = at / (long)w, d;
+			int32_t at = stack[--top], x = at % (int32_t)w, y = at / (int32_t)w, d;
 			int blue = pixels[4 * at];
 
 			x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1;
@@ -214,9 +214,9 @@ H2_ALIGN static void h2h_meter_cells(unsigned char const *pixels, unsigned long 
 			lo = blue < lo ? blue : lo, hi = blue > hi ? blue : hi;
 			for (d = 0; d < 4; d++)
 			{
-				long nx = x + (d == 0) - (d == 1), ny = y + (d == 2) - (d == 3), next = ny * (long)w + nx;
+				int32_t nx = x + (d == 0) - (d == 1), ny = y + (d == 2) - (d == 3), next = ny * (int32_t)w + nx;
 
-				if (nx < 0 || ny < 0 || nx >= (long)w || ny >= (long)h || label[next] >= 0 || pixels[4 * next + 1] < 64)
+				if (nx < 0 || ny < 0 || nx >= (int32_t)w || ny >= (int32_t)h || label[next] >= 0 || pixels[4 * next + 1] < 64)
 					continue;
 				label[next] = (short)n;
 				stack[top++] = next;
@@ -262,11 +262,11 @@ H2_ALIGN static void h2h_meter_cells(unsigned char const *pixels, unsigned long 
 
 			if (side == 0 && grown.x0 > 0)
 				grown.x0--;
-			else if (side == 1 && grown.x1 < 255 && (unsigned long)grown.x1 + 1 < (w >> shift))
+			else if (side == 1 && grown.x1 < 255 && (uint32_t)grown.x1 + 1 < (w >> shift))
 				grown.x1++;
 			else if (side == 2 && grown.y0 > 0)
 				grown.y0--;
-			else if (side == 3 && grown.y1 < 255 && (unsigned long)grown.y1 + 1 < (h >> shift))
+			else if (side == 3 && grown.y1 < 255 && (uint32_t)grown.y1 + 1 < (h >> shift))
 				grown.y1++;
 			else
 				continue;
@@ -286,20 +286,20 @@ H2_ALIGN static void h2h_meter_cells(unsigned char const *pixels, unsigned long 
 
 /* the bitmap of an image of a Halo 2 bitmap (made once): its index among
 the build's bitmaps, NONE */
-H2_ALIGN static long h2h_image(struct build *build, long bitmap_tag, short image, unsigned char kind, unsigned short *width,
+H2_ALIGN static int32_t h2h_image(struct build *build, int32_t bitmap_tag, short image, unsigned char kind, unsigned short *width,
 	unsigned short *height, unsigned short *canvas_width, unsigned short *canvas_height, unsigned char *shift)
 {
 	struct h2_cache *cache = build->cache;
 	struct h2_cache_tag t;
-	long count, i;
-	unsigned long images;
+	int32_t count, i;
+	uint32_t images;
 	unsigned char const *header;
-	unsigned long reference, size, got = 0, w, h, cw, ch, x, y;
+	uint32_t reference, size, got = 0, w, h, cw, ch, x, y;
 	unsigned short format;
 	unsigned char *pixels, *canvas, *out, *full_pixels = NULL;
-	unsigned long full_w = 0, full_h = 0;
+	uint32_t full_w = 0, full_h = 0;
 	char path[256];
-	long made;
+	int32_t made;
 
 	for (i = 0; i < h2h.count; i++)
 	{
@@ -334,7 +334,7 @@ H2_ALIGN static long h2h_image(struct build *build, long bitmap_tag, short image
 	h2h.last_cell_first = h2h.last_cell_count = 0;
 	if (kind == H2_HUD_SHADER_METER)
 	{
-		unsigned long tw = w, th = h;
+		uint32_t tw = w, th = h;
 		unsigned char halvings = 0;
 
 		while (tw > 256UL || th > 256UL)
@@ -347,7 +347,7 @@ H2_ALIGN static long h2h_image(struct build *build, long bitmap_tag, short image
 	sensor's disc its alpha and its ring and sweep blue - and tint them the
 	HUD's blue) */
 	{
-		unsigned long k;
+		uint32_t k;
 		boolean motion_sensor = strstr(tag_short_name(h2_cache_tag_name(cache, bitmap_tag)), "motion_sensor") != NULL;
 
 		for (k = 0; k < w * h; k++)
@@ -424,7 +424,7 @@ H2_ALIGN static long h2h_image(struct build *build, long bitmap_tag, short image
 		h > (kind == H2_HUD_SHADER_SCOPE || kind == H2_HUD_SHADER_METER ? 256UL : 128UL))
 	{
 		(*shift)++;
-		unsigned long nw = w / 2, nh = h / 2, x2, y2, c;
+		uint32_t nw = w / 2, nh = h / 2, x2, y2, c;
 
 		for (y2 = 0; y2 < nh; y2++)
 		{
@@ -481,7 +481,7 @@ H2_ALIGN static long h2h_image(struct build *build, long bitmap_tag, short image
 	}
 	if (full_pixels && *shift > 0)
 	{
-		unsigned long fcw = cw << *shift, fch = ch << *shift, fx, fy;
+		uint32_t fcw = cw << *shift, fch = ch << *shift, fx, fy;
 		unsigned char *full_canvas = calloc(fcw * fch * 4, 1), *full_out = malloc(fcw * fch);
 
 		if (full_canvas && full_out)
@@ -546,12 +546,12 @@ H2_ALIGN static unsigned char h2h_shader_kind(char const *name)
 
 /* an nhdt's widgets written (owner: whose HUD it is - "" the unit's, else
 a made weapon's or vehicle's tag name) */
-H2_ALIGN static void h2h_write_hud(struct build *build, struct h2h_sink *sink, long nhdt, char const *owner)
+H2_ALIGN static void h2h_write_hud(struct build *build, struct h2h_sink *sink, int32_t nhdt, char const *owner)
 {
 	struct h2_cache *cache = build->cache;
 	struct h2_cache_tag t;
-	long bitmap_count = 0, text_count = 0, i;
-	unsigned long bitmaps = 0, texts = 0;
+	int32_t bitmap_count = 0, text_count = 0, i;
+	uint32_t bitmaps = 0, texts = 0;
 	struct h2_hud_file_hud hud;
 
 	if (!h2_cache_tag_get(cache, nhdt, &t))
@@ -567,10 +567,10 @@ H2_ALIGN static void h2h_write_hud(struct build *build, struct h2h_sink *sink, l
 	for (i = 0; i < bitmap_count + text_count; i++)
 	{
 		boolean text = i >= bitmap_count;
-		unsigned long b = text ? texts + 0x54 * (i - bitmap_count) : bitmaps + 0x64 * i;
+		uint32_t b = text ? texts + 0x54 * (i - bitmap_count) : bitmaps + 0x64 * i;
 		unsigned char const *c = h2_cache_at(cache, b, text ? 0x54 : 0x64);
 		struct h2_hud_file_widget wd;
-		long shader;
+		int32_t shader;
 		char name[64];
 
 		memset(&wd, 0, sizeof(wd));
@@ -596,7 +596,7 @@ H2_ALIGN static void h2h_write_hud(struct build *build, struct h2h_sink *sink, l
 			wd.flags = (unsigned char)read16(c + 0x1E);
 			wd.offset[0] = read16(c + 0x34);
 			wd.offset[1] = read16(c + 0x36);
-			wd.special = (long)read32(c + 0x60);
+			wd.special = (int32_t)read32(c + 0x60);
 			wd.width = wd.height = 32;
 			wd.justification = strstr(wd.name, "_teams") != NULL;
 			h2h_put(sink, &wd, sizeof(wd));
@@ -646,17 +646,17 @@ H2_ALIGN static void h2h_write_hud(struct build *build, struct h2h_sink *sink, l
 		}
 		else
 		{
-			long bitmap = h2_cache_reference(cache, b + 0x20);
+			int32_t bitmap = h2_cache_reference(cache, b + 0x20);
 			unsigned char sequence = c[0x30];
-			long sequence_count;
-			unsigned long sequences;
+			int32_t sequence_count;
+			uint32_t sequences;
 			struct h2_cache_tag bt;
 			short image = sequence, image_count = 1;
 
 			wd.offset[0] = read16(c + 0x34);
 			wd.offset[1] = read16(c + 0x36);
 			memcpy(wd.registration, c + 0x40, 8);
-			wd.special = (long)read32(c + 0x60);
+			wd.special = (int32_t)read32(c + 0x60);
 			/* the sequence's first image */
 			if (bitmap != NONE && h2_cache_tag_get(cache, bitmap, &bt) &&
 				h2_cache_block(cache, bt.address + 0x3C, 0x3C, &sequence_count, &sequences) && sequence < sequence_count)
@@ -715,21 +715,21 @@ at an offset found here: the reference to the waypoints' bitmap followed by
 a block whose first arrow is named "default"; the element's size by where
 its second's name is, its colour by the first value after its name that
 the sequences follow (0..its bitmap's count) */
-H2_ALIGN static long h2h_waypoints(struct build *build, struct h2h_sink *sink)
+H2_ALIGN static int32_t h2h_waypoints(struct build *build, struct h2h_sink *sink)
 {
 	struct h2_cache *cache = build->cache;
-	long hudg = h2v_tag_named(cache, 'hudg', "ui\\hud\\default"), count = 0, bitmap = NONE, sequence_count = 0, i;
+	int32_t hudg = h2v_tag_named(cache, 'hudg', "ui\\hud\\default"), count = 0, bitmap = NONE, sequence_count = 0, i;
 	struct h2_cache_tag globals, bt;
-	unsigned long o, elements = 0, stride = 0, color_at = 0, sequences = 0;
+	uint32_t o, elements = 0, stride = 0, color_at = 0, sequences = 0;
 
 	if (hudg == NONE || !h2_cache_tag_get(cache, hudg, &globals))
 		return 0;
 	for (o = 0; o < 0x400 && !stride; o += 4)
 	{
-		long reference = h2_cache_reference(cache, globals.address + o);
+		int32_t reference = h2_cache_reference(cache, globals.address + o);
 		char const *name = reference != NONE ? h2_cache_tag_name(cache, reference) : NULL;
 		unsigned char const *first;
-		unsigned long s;
+		uint32_t s;
 
 		if (!name || !strstr(name, "hud_waypoints") ||
 			!h2_cache_block(cache, globals.address + o + 8, 32, &count, &elements) || count < 1 ||
@@ -784,7 +784,7 @@ H2_ALIGN static long h2h_waypoints(struct build *build, struct h2h_sink *sink)
 		count = H2_HUD_MAXIMUM_WAYPOINTS;
 	for (i = 0; sink && i < count; i++)
 	{
-		unsigned char const *e = h2_cache_at(cache, elements + stride * (unsigned long)i, stride);
+		unsigned char const *e = h2_cache_at(cache, elements + stride * (uint32_t)i, stride);
 		struct h2_hud_file_waypoint wp;
 		short k;
 
@@ -814,7 +814,7 @@ H2_ALIGN static long h2h_waypoints(struct build *build, struct h2h_sink *sink)
 		}
 		h2h_put(sink, &wp, sizeof(wp));
 		if (getenv("HALO_H2_HUD_LOG"))
-			platform_log("h2 hud: waypoint %ld '%s' colour %08lx opacity %.2f flags %lx: %s %s %s", i, wp.name, wp.color, wp.opacity,
+			platform_log("h2 hud: waypoint %d '%s' colour %08x opacity %.2f flags %x: %s %s %s", i, wp.name, wp.color, wp.opacity,
 				wp.flags, wp.bitmap[0], wp.bitmap[1], wp.bitmap[2]);
 	}
 	return count;
@@ -843,12 +843,12 @@ static char const *const h2h_word_ids[] =
 	"b_leave_party", "a_select_player_b_done",
 };
 
-H2_ALIGN static long h2h_words_from(struct h2_cache *cache, struct h2_hud_file_word *words, long count)
+H2_ALIGN static int32_t h2h_words_from(struct h2_cache *cache, struct h2_hud_file_word *words, int32_t count)
 {
-	long unic = h2_cache_tag_find(cache, 'unic', "ui\\screens\\game_shell\\postgame_statistics\\werds");
+	int32_t unic = h2_cache_tag_find(cache, 'unic', "ui\\screens\\game_shell\\postgame_statistics\\werds");
 	struct h2_cache_tag list;
 	unsigned char const *p;
-	long first, strings, k, found = 0;
+	int32_t first, strings, k, found = 0;
 
 	if (unic == NONE || !h2_cache_tag_get(cache, unic, &list) || list.group_tag != 'unic' ||
 		(p = h2_cache_at(cache, list.address + 0x10, 4)) == NULL)
@@ -861,16 +861,16 @@ H2_ALIGN static long h2h_words_from(struct h2_cache *cache, struct h2_hud_file_w
 	strings = (unsigned short)read16(p + 2);
 	for (k = 0; k < strings; k++)
 	{
-		unsigned long id = 0;
+		uint32_t id = 0;
 		char text[256], name[64];
-		long w;
+		int32_t w;
 
 		if (!h2_cache_localized_string(cache, 0, first + k, &id, text, sizeof(text)) ||
 			!h2_cache_string(cache, id, name, sizeof(name)))
 		{
 			continue;
 		}
-		for (w = 0; w < (long)NUMBEROF(h2h_word_ids) && count < H2_HUD_MAXIMUM_WORDS; w++)
+		for (w = 0; w < (int32_t)NUMBEROF(h2h_word_ids) && count < H2_HUD_MAXIMUM_WORDS; w++)
 		{
 			if (strcmp(name, h2h_word_ids[w]))
 				continue;
@@ -885,10 +885,10 @@ H2_ALIGN static long h2h_words_from(struct h2_cache *cache, struct h2_hud_file_w
 	return found;
 }
 
-H2_ALIGN static long h2h_words(struct build *build, struct h2h_sink *sink)
+H2_ALIGN static int32_t h2h_words(struct build *build, struct h2h_sink *sink)
 {
 	static struct h2_hud_file_word words[H2_HUD_MAXIMUM_WORDS];
-	long count = h2h_words_from(build->cache, words, 0);
+	int32_t count = h2h_words_from(build->cache, words, 0);
 
 	if (!count && h2_level_maps_directory()[0])
 	{
@@ -904,7 +904,7 @@ H2_ALIGN static long h2h_words(struct build *build, struct h2h_sink *sink)
 			platform_log("h2 hud: no postgame words: mainmenu.map: %s", why);
 	}
 	if (count)
-		h2h_put(sink, words, sizeof(words[0]) * (unsigned long)count);
+		h2h_put(sink, words, sizeof(words[0]) * (uint32_t)count);
 	return count;
 }
 
@@ -912,8 +912,8 @@ H2_ALIGN static long h2h_words(struct build *build, struct h2h_sink *sink)
 finds them as its tags "h2\\weapons\\<name>", in the order they were made */
 static struct
 {
-	long count;
-	struct { long h2_tag; char name[64]; } weapons[H2W_MAXIMUM_WEAPONS];
+	int32_t count;
+	struct { int32_t h2_tag; char name[64]; } weapons[H2W_MAXIMUM_WEAPONS];
 } h2h_list;
 
 /* the HUDs made into `sink` (the HUD file's bytes) and their bitmaps made the build's: nothing when the map has no
@@ -922,7 +922,7 @@ H2_ALIGN static void h2h_make(struct build *build, struct h2h_sink *sink)
 {
 	struct h2_cache *cache = build->cache;
 	struct h2_hud_file_header header;
-	long i, unit_hud;
+	int32_t i, unit_hud;
 
 	h2h.count = 0;
 	h2h.hud_count = 0;
@@ -939,7 +939,7 @@ H2_ALIGN static void h2h_make(struct build *build, struct h2h_sink *sink)
 	indicator by the grenades; drawn in the Chief's place while the
 	player is an Elite) */
 	{
-		long dervish = h2v_tag_named(cache, 'nhdt', "ui\\hud\\dervish");
+		int32_t dervish = h2v_tag_named(cache, 'nhdt', "ui\\hud\\dervish");
 
 		if (dervish != NONE && h2h.hud_count < H2H_MAXIMUM_HUDS)
 		{
@@ -949,7 +949,7 @@ H2_ALIGN static void h2h_make(struct build *build, struct h2h_sink *sink)
 	}
 	/* (a multiplayer game's scoreboard: the unit's too) */
 	{
-		long scoreboard = h2v_tag_named(cache, 'nhdt', "ui\\hud\\scoreboard");
+		int32_t scoreboard = h2v_tag_named(cache, 'nhdt', "ui\\hud\\scoreboard");
 
 		if (scoreboard != NONE && build->multiplayer)
 		{
@@ -960,7 +960,7 @@ H2_ALIGN static void h2h_make(struct build *build, struct h2h_sink *sink)
 	for (i = 0; i < h2h_list.count && h2h.hud_count < H2H_MAXIMUM_HUDS; i++)
 	{
 		struct h2_cache_tag t;
-		long nhdt;
+		int32_t nhdt;
 
 		if (!h2_cache_tag_get(cache, h2h_list.weapons[i].h2_tag, &t) || (nhdt = h2_cache_reference(cache, t.address + 0x2B0)) == NONE)
 			continue;
@@ -987,14 +987,14 @@ H2_ALIGN static void h2h_make(struct build *build, struct h2h_sink *sink)
 			{ "c_turret", "objects\\vehicles\\c_turret_ap\\weapon\\big_needler" },
 			{ "creep", "objects\\vehicles\\creep\\plasma_turret\\weapons\\creep_turret" },
 		};
-		long g, made_count = 0;
+		int32_t g, made_count = 0;
 
-		for (g = 0; g < (long)(sizeof(guns) / sizeof(guns[0])) && h2h.hud_count < H2H_MAXIMUM_HUDS; g++)
+		for (g = 0; g < (int32_t)(sizeof(guns) / sizeof(guns[0])) && h2h.hud_count < H2H_MAXIMUM_HUDS; g++)
 		{
-			long weapon = h2v_tag_named(cache, 'weap', guns[g].weapon), nhdt;
+			int32_t weapon = h2v_tag_named(cache, 'weap', guns[g].weapon), nhdt;
 			struct h2_cache_tag t;
 
-			long k;
+			int32_t k;
 
 			if (weapon == NONE || !h2_cache_tag_get(cache, weapon, &t) || (nhdt = h2_cache_reference(cache, t.address + 0x2B0)) == NONE)
 				continue;
@@ -1030,7 +1030,7 @@ H2_ALIGN static void h2h_make(struct build *build, struct h2h_sink *sink)
 	/* (Halo 2's HUD globals' motion sensor, 0x290: its range and the slowest
 	speed that shows a unit on it) */
 	{
-		long hudg = h2v_tag_named(cache, 'hudg', "ui\\hud\\default");
+		int32_t hudg = h2v_tag_named(cache, 'hudg', "ui\\hud\\default");
 		struct h2_cache_tag globals;
 
 		if (hudg != NONE && h2_cache_tag_get(cache, hudg, &globals))
@@ -1052,11 +1052,11 @@ H2_ALIGN static void h2h_make(struct build *build, struct h2h_sink *sink)
 		h2h_write_hud(build, sink, h2h.huds[i].nhdt, h2h.huds[i].owner);
 	h2h_waypoints(build, sink);
 	header.cell_count = h2h.cell_count;
-	h2h_put(sink, h2h.cells, sizeof(h2h.cells[0]) * (unsigned long)h2h.cell_count);
+	h2h_put(sink, h2h.cells, sizeof(h2h.cells[0]) * (uint32_t)h2h.cell_count);
 	header.word_count = h2h_words(build, sink);
 	if (!sink->failed && sink->size >= sizeof(header))
 		memcpy(sink->data, &header, sizeof(header));
-	platform_log("h2 hud: %ld HUDs, %ld bitmaps made, %ld meter rounds, %ld postgame words (%lu bytes%s)", h2h.hud_count, h2h.count,
+	platform_log("h2 hud: %d HUDs, %d bitmaps made, %d meter rounds, %d postgame words (%u bytes%s)", h2h.hud_count, h2h.count,
 		h2h.cell_count, header.word_count, sink->size, sink->failed ? ", NOT all kept: no memory" : "");
 }
 
@@ -1081,15 +1081,15 @@ H2_ALIGN void h2_hud_loaded_free(unsigned char *widgets)
 		free(widgets);
 }
 
-H2_ALIGN boolean h2_hud_make_loaded(char const *map_name, unsigned char **widgets, unsigned long *widgets_size,
-	h2_hud_texture_proc texture, void *context, long *image_count)
+H2_ALIGN boolean h2_hud_make_loaded(char const *map_name, unsigned char **widgets, uint32_t *widgets_size,
+	h2_hud_texture_proc texture, void *context, int32_t *image_count)
 {
 	char const *directory = map_name ? h2_maps_directory_of(map_name) : NULL;
 	char why[160];
 	struct h2_cache *cache;
 	struct build *build;
 	struct tag_iterator iterator;
-	long index, i, k;
+	int32_t index, i, k;
 	boolean ok;
 	struct h2h_sink sink;
 
@@ -1122,11 +1122,11 @@ H2_ALIGN boolean h2_hud_make_loaded(char const *map_name, unsigned char **widget
 
 		if (!name || strncmp(name, "h2\\weapons\\", 11))
 			continue;
-		for (k = 0; k < (long)(sizeof(h2w_kinds) / sizeof(h2w_kinds[0])); k++)
+		for (k = 0; k < (int32_t)(sizeof(h2w_kinds) / sizeof(h2w_kinds[0])); k++)
 		{
 			if (!strcmp(name + 11, tag_short_name(h2w_kinds[k].h2)))
 			{
-				long tag = h2_cache_tag_find(cache, 'weap', h2w_kinds[k].h2);
+				int32_t tag = h2_cache_tag_find(cache, 'weap', h2w_kinds[k].h2);
 
 				if (tag != NONE)
 				{
@@ -1152,7 +1152,7 @@ H2_ALIGN boolean h2_hud_make_loaded(char const *map_name, unsigned char **widget
 		sink.data = NULL;
 	}
 	else
-		platform_log("h2 hud: %s: %ld of %ld images made textures, %lu bytes of widgets%s", map_name, h2h_texture.given,
+		platform_log("h2 hud: %s: %d of %d images made textures, %u bytes of widgets%s", map_name, h2h_texture.given,
 			build->bitmap_count, sink.size, sink.failed ? " (no memory)" : "");
 	memset(&h2h_texture, 0, sizeof(h2h_texture));
 	h2h_sink_free(&sink);

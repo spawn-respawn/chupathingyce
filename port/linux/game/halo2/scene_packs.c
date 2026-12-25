@@ -124,29 +124,29 @@ slow memory card's rate on the thread that makes them.
 #include "h2_level.h"
 
 void platform_log(char const *format, ...);
-void platform_heap_usage(unsigned long *in_use, unsigned long *capacity);
+void platform_heap_usage(uint32_t *in_use, uint32_t *capacity);
 unsigned long long vita_host_time_us(void);
-void memory_watch_prepare_write(void *address, unsigned long size);
-long cache_file_tag_data_size(void);
-void *cache_files_tag_instances(long *count);
-void cache_files_set_tag_instances(void *instances, long count);
-void tag_validate_reserve_after_tags(unsigned long bytes);
-void tag_validate_reserve_after_bsps(unsigned long offset);
+void memory_watch_prepare_write(void *address, uint32_t size);
+int32_t cache_file_tag_data_size(void);
+void *cache_files_tag_instances(int32_t *count);
+void cache_files_set_tag_instances(void *instances, int32_t count);
+void tag_validate_reserve_after_tags(uint32_t bytes);
+void tag_validate_reserve_after_bsps(uint32_t offset);
 struct scenario_structure_bsp_reference;
-unsigned long h2_world_structure_bsp_room(struct scenario_structure_bsp_reference const *reference);
+uint32_t h2_world_structure_bsp_room(struct scenario_structure_bsp_reference const *reference);
 boolean sound_cache_sound_in_use(struct sound_permutation *sound);
 int halo_main_menu_idle(void);
-FILE *cache_files_cached_copy_open(char const *map, unsigned long *token);
-boolean cache_files_cached_copy_unchanged(unsigned long token);
+FILE *cache_files_cached_copy_open(char const *map, uint32_t *token);
+boolean cache_files_cached_copy_unchanged(uint32_t token);
 #ifdef HALO_VITA
 void vita_host_thread_priority_set(int priority);
 #endif
 void halo_progress_heartbeat(void);
 char const *custom_edition_maps_level_title(char const *level_name);
-int halo_file_identity(const char *xbox_path, unsigned long *size, unsigned long *seconds, unsigned long *nanoseconds);
+int halo_file_identity(const char *xbox_path, uint32_t *size, uint32_t *seconds, uint32_t *nanoseconds);
 boolean custom_edition_maps_turned_off(char const *name);
 void sound_cache_sound_delete(struct sound_permutation *sound);
-boolean unit_get_seat_entrance_point(long unit_index, long target_unit_index, short seat_index, real_point3d *entry_position,
+boolean unit_get_seat_entrance_point(int32_t unit_index, int32_t target_unit_index, short seat_index, real_point3d *entry_position,
 	real_point3d *exit_position, real_point3d *seat_transform);
 
 /* ---------- constants */
@@ -187,16 +187,16 @@ struct scene_pack_slot
 	boolean built;
 	/* (packs_prepare) the recipe's maps a build found lacking one of its
 	tags (a bit each, the recipe's order): the next build tries the others */
-	unsigned long maps_lacking;
+	uint32_t maps_lacking;
 	unsigned long long ready_us;
 	/* loaded: its tags in the tag cache (bytes of them), its tags' first
 	index in the game's table, its file range's slot, its file */
 	unsigned char *tags;
-	unsigned long bytes;
-	long first_index;
-	long count;
+	uint32_t bytes;
+	int32_t first_index;
+	int32_t count;
 	/* its pixels' and samples' file offsets, from SCENE_PACK_FILE_BASE */
-	unsigned long file_base;
+	uint32_t file_base;
 	FILE *file;
 	char why[SCENE_PACK_WHY_SIZE];
 	/* (Forge's lobby: scene_packs_prebuild) built, not loaded */
@@ -213,19 +213,19 @@ struct scene_pack_slot
 	(file): put in the game at the top of the next frame (pack_commit),
 	there and then, or let go (pack_unstage) */
 	boolean staged;
-	long staged_first_index;
-	long staged_salt;
-	unsigned long staged_file_base;
+	int32_t staged_first_index;
+	int32_t staged_salt;
+	uint32_t staged_file_base;
 	/* (the worker's) its load found no room: not tried again until the
 	packs' room or tables change (what they were then) */
 	boolean full;
-	unsigned long full_reserved;
+	uint32_t full_reserved;
 	short full_tables;
 	/* (the worker's) its load refused it: deleted and built once more by
 	the game thread */
 	boolean refused;
 	/* (the worker's) its build's progress while it builds, NULL otherwise */
-	long volatile const *progress;
+	int32_t volatile const *progress;
 	/* when it was wanted (to be loaded), for the time it took */
 	unsigned long long wanted_us;
 	/* (scene_packs_want_in_memory: command mode's build-out) built in
@@ -233,7 +233,7 @@ struct scene_pack_slot
 	pack here once built (memory_size bytes), its reads from them */
 	boolean memory;
 	unsigned char *memory_bytes;
-	unsigned long memory_size;
+	uint32_t memory_size;
 	/* (scene_packs_load_in_memory where the memory cannot hold the pixels:
 	SCENE_PACK_SOURCE_PREFIX) its pixels and samples left in its source
 	map's decompressed copy: memory_bytes holds its header, tags and first
@@ -241,11 +241,11 @@ struct scene_pack_slot
 	(source_file, opened as it is built; source_token says it is still that
 	copy) */
 	boolean in_source;
-	unsigned long held_bytes;
+	uint32_t held_bytes;
 	struct scene_pack_source_piece *pieces;
-	long piece_count;
+	int32_t piece_count;
 	FILE *source_file;
-	unsigned long source_token;
+	uint32_t source_token;
 };
 
 /* ---------- globals */
@@ -256,12 +256,12 @@ static struct
 	short pack_count;
 	/* the tag cache's bytes after the map's tags the loaded packs hold, and
 	the file offsets they hold (from SCENE_PACK_FILE_BASE) */
-	unsigned long reserved;
-	unsigned long file_used;
+	uint32_t reserved;
+	uint32_t file_used;
 	/* the table before the packs (the map's and the menus' tags), and the
 	ones made since */
 	void *original_instances;
-	long original_count;
+	int32_t original_count;
 	void *tables[MAXIMUM_LOADED_SCENE_PACKS];
 	short table_count;
 	/* the worker (one job at a time): its thread, its scratch in the tag
@@ -269,12 +269,12 @@ static struct
 	pthread_t thread;
 	boolean thread_running;
 	unsigned char *scratch;
-	unsigned long scratch_size;
+	uint32_t scratch_size;
 	int volatile cancel;
 	int volatile read_lock;
 	/* the salt the next pack's tags are given at least (a pack let go: the
 	next one's indices are its, never its tag indices) */
-	long next_salt;
+	int32_t next_salt;
 	/* the worker's job: the slots it checks and builds (their indices), the
 	slot it then loads (NONE: none), whether it is a prebuild's (low: paced,
 	paused while the game reads or plays), the game's table and file range
@@ -287,11 +287,11 @@ static struct
 		short slot_count;
 		short load;
 		int volatile low;
-		long first_index;
-		long salt;
-		unsigned long file_base;
+		int32_t first_index;
+		int32_t salt;
+		uint32_t file_base;
 		boolean table_room;
-		unsigned long file_room;
+		uint32_t file_room;
 		int volatile done;
 		boolean preempted;
 	} job;
@@ -304,7 +304,7 @@ static struct
 	bsps' place, not after the tags: those of reserved loaded before that
 	(reserved_before_bsps of it) stay after the tags, the rest from after_bsps_first */
 	boolean after_bsps;
-	unsigned long reserved_before_bsps;
+	uint32_t reserved_before_bsps;
 	unsigned char *after_bsps_first;
 	/* (the game thread's) a map's copy under way that shares the memory
 	card with the builds wanted now (the Forge lobby's: their reads paced,
@@ -323,7 +323,7 @@ static __thread boolean scene_packs_on_worker = FALSE;
 
 /* (each map's tags loaded counts one: a character made on another map
 is gone with it, menu_scene_objects.c) */
-static unsigned long scene_packs_epoch = 1;
+static uint32_t scene_packs_epoch = 1;
 
 /* recipes made by the game rather than read from app0:packs, by name
 (scene_pack_recipes.h) */
@@ -345,10 +345,10 @@ static void made_recipes_give(void)
 
 /* a recipe's text: a made one's, else app0:packs/<name>.txt's (the caller
 lets it go with halo_menus_file_free... or free: *made says which) */
-static unsigned char *recipe_text(char const *name, unsigned long *size, boolean *made)
+static unsigned char *recipe_text(char const *name, uint32_t *size, boolean *made)
 {
 	char file_name[SCENE_PACK_NAME_SIZE + 8];
-	unsigned long text_size = 0;
+	uint32_t text_size = 0;
 	char const *text;
 
 	*made = FALSE;
@@ -387,7 +387,7 @@ boolean scene_packs_recipe_register(
 	char const *name,
 	char const *text)
 {
-	unsigned long size = text ? (unsigned long)strlen(text) : 0;
+	uint32_t size = text ? (uint32_t)strlen(text) : 0;
 	char *copy, *replaced = NULL;
 	boolean kept;
 
@@ -415,10 +415,10 @@ pixels' reads, a build's writes; with :all, a build's reads of its source
 map too - paced to that rate on the thread that makes them, as a slow
 memory card would: a game thread that waits for one shows it (its frame,
 below) */
-static void slow_io_pace(unsigned long bytes, boolean source)
+static void slow_io_pace(uint32_t bytes, boolean source)
 {
 #if !defined(HALO_VITA) && !defined(HALO_RELEASE)
-	static long rate = -1;
+	static int32_t rate = -1;
 	static boolean all = FALSE;
 	static __thread unsigned long long owed_us;
 
@@ -429,7 +429,7 @@ static void slow_io_pace(unsigned long bytes, boolean source)
 		rate = setting ? atol(setting) : 0;
 		all = setting && strstr(setting, ":all") != NULL;
 		if (rate > 0)
-			platform_log("scene packs: HALO_TEST_SLOW_IO: the packs' reads and writes%s at %ld KB/s",
+			platform_log("scene packs: HALO_TEST_SLOW_IO: the packs' reads and writes%s at %d KB/s",
 				all ? ", and their source maps'," : "", rate);
 	}
 	if (rate <= 0 || (source && !all))
@@ -521,7 +521,7 @@ the room for more ends (the lowest structure bsp's place) */
 /* (a PC) less room than this after a map's tags: the packs go after its bsps */
 #define SCENE_PACK_LEAST_ROOM (1024UL * 1024UL)
 
-unsigned long scene_packs_reserved_bytes(void);
+uint32_t scene_packs_reserved_bytes(void);
 
 /* whether packs may be put beside the map loaded: an Xbox map, or (an
 install from MCC alone, its levels and menus) one of MCC's own maps the
@@ -569,7 +569,7 @@ static unsigned char *tag_cache_room_xbox(unsigned char **room_end)
 	if (!scenario)
 	{
 		struct tag_iterator iterator;
-		long scenario_index;
+		int32_t scenario_index;
 
 		tag_iterator_new(&iterator, SCENARIO_TAG);
 		scenario_index = tag_iterator_next(&iterator);
@@ -578,7 +578,7 @@ static unsigned char *tag_cache_room_xbox(unsigned char **room_end)
 	}
 	if (scenario)
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < scenario->structure_bsp_references.count; index++)
 		{
@@ -587,7 +587,7 @@ static unsigned char *tag_cache_room_xbox(unsigned char **room_end)
 			unsigned char *place = H2_XP(reference->base_address);
 			/* (and a Halo 2 level's room after it for its collision BSP read
 			from the map: h2_world.h) */
-			unsigned long room = h2_world_structure_bsp_room(reference);
+			uint32_t room = h2_world_structure_bsp_room(reference);
 
 			if (place >= base && place < end)
 				end = place;
@@ -600,13 +600,13 @@ static unsigned char *tag_cache_room_xbox(unsigned char **room_end)
 	/* (a Halo 2 level's structure bsps follow its tags with no room between:
 	a PC's packs go after the biggest of them. The bytes after the tags are
 	then not the packs', scene_packs_reserved_bytes) */
-	if (bsp_end && (scene_packs.after_bsps || (unsigned long)(end - start) < SCENE_PACK_LEAST_ROOM))
+	if (bsp_end && (scene_packs.after_bsps || (uint32_t)(end - start) < SCENE_PACK_LEAST_ROOM))
 	{
 		if (!scene_packs.after_bsps)
 		{
 			scene_packs.after_bsps = TRUE;
 			scene_packs.reserved_before_bsps = scene_packs.reserved;
-			scene_packs.after_bsps_first = base + (((unsigned long)(bsp_end - base) + SCENE_PACK_ALIGNMENT - 1) & ~(SCENE_PACK_ALIGNMENT - 1));
+			scene_packs.after_bsps_first = base + (((uint32_t)(bsp_end - base) + SCENE_PACK_ALIGNMENT - 1) & ~(SCENE_PACK_ALIGNMENT - 1));
 		}
 		start = scene_packs.after_bsps_first + (scene_packs.reserved - scene_packs.reserved_before_bsps);
 		end = base + TAG_CACHE_SIZE;
@@ -712,7 +712,7 @@ static void slot_memory_free(struct scene_pack_slot *slot)
 /* a slot's pack's header checked (one left in its source: its bytes hold
 only its first held_bytes of data) */
 static boolean slot_open_file(struct scene_pack_slot const *slot, FILE *file, struct scene_pack_info *info, char *why,
-	long why_size)
+	int32_t why_size)
 {
 	if (slot->in_source)
 		return scene_pack_open_file_held(file, slot->held_bytes, info, why, why_size);
@@ -720,7 +720,7 @@ static boolean slot_open_file(struct scene_pack_slot const *slot, FILE *file, st
 }
 
 static boolean pack_current_into(struct scene_pack_slot const *slot, struct scene_pack_info *info, char *why,
-	long why_size)
+	int32_t why_size)
 {
 	unsigned long long source_hash;
 	char map[SCENE_PACK_NAME_SIZE];
@@ -776,18 +776,18 @@ and (a PC) from where the room after the bsps is free; while a build runs its
 scratch is not free either */
 static void validate_room_tell(void)
 {
-	unsigned long before = scene_packs_reserved_bytes(), top = 0;
+	uint32_t before = scene_packs_reserved_bytes(), top = 0;
 #if !defined(HALO_VITA) && !defined(HALO_GXM_NULL)
 	unsigned char *base = physical_memory_get_tag_cache_base_address();
 
 	if (scene_packs.after_bsps)
-		top = (unsigned long)(scene_packs.after_bsps_first - base) + (scene_packs.reserved - scene_packs.reserved_before_bsps);
+		top = (uint32_t)(scene_packs.after_bsps_first - base) + (scene_packs.reserved - scene_packs.reserved_before_bsps);
 	if (scene_packs.thread_running && scene_packs.scratch && scene_packs.scratch_size)
 	{
 		if (scene_packs.after_bsps)
 			top = TAG_CACHE_SIZE;
 		else
-			before = (unsigned long)(scene_packs.scratch + scene_packs.scratch_size - base) - (unsigned long)cache_file_tag_data_size();
+			before = (uint32_t)(scene_packs.scratch + scene_packs.scratch_size - base) - (uint32_t)cache_file_tag_data_size();
 	}
 #endif
 	/* (MCC's own map by the Custom Edition loader: the packs are in the game's
@@ -843,14 +843,14 @@ static boolean pack_built(struct scene_pack_slot *slot, struct scene_pack_build_
 				slot_memory_free(slot);
 				return FALSE;
 			}
-			platform_log("scene packs: %s: its %lu KB of pixels and samples left in %s's copy (%ld pieces; %lu KB held)",
+			platform_log("scene packs: %s: its %u KB of pixels and samples left in %s's copy (%d pieces; %u KB held)",
 				slot->name, (result->data_bytes - result->held_bytes) / 1024, result->map, result->piece_count,
 				result->memory_size / 1024);
 		}
 	}
 	stamp_remove(slot);
-	platform_log("scene packs: %s: built from %s in %.1f ms%s: %ld tags (%ld references left out), %lu KB of tags, "
-		"%lu KB of pixels and samples, %lu KB file (%.1f MB of the map read%s)", slot->name, result->map,
+	platform_log("scene packs: %s: built from %s in %.1f ms%s: %d tags (%d references left out), %u KB of tags, "
+		"%u KB of pixels and samples, %u KB file (%.1f MB of the map read%s)", slot->name, result->map,
 		(double)result->microseconds / 1000.0, others ? " with other packs in the same read" : "", result->tag_count,
 		result->stripped_count, result->tag_bytes / 1024, result->data_bytes / 1024, result->file_bytes / 1024,
 		(double)result->source_bytes / (1024.0 * 1024.0), others ? ", for all of them" : "");
@@ -900,17 +900,17 @@ scene_pack_source_seekable) first, then (shared: not for a pack wanted now,
 which a larger map's read would delay) the one most of the others also
 name (one read for them all), then the recipe's order. FALSE if none */
 static boolean build_map_choose(struct scene_pack_slot *const *slots, short count, short lead, boolean shared, char *map,
-	long map_size)
+	int32_t map_size)
 {
 	struct scene_pack_recipe const *recipe = slots[lead]->recipe;
 	char const *directory = recipe_directory(recipe);
-	long best_score = -1;
+	int32_t best_score = -1;
 	short index, other;
 
 	for (index = 0; index < recipe->map_count; index++)
 	{
 		unsigned long long hash;
-		long score;
+		int32_t score;
 
 		if (index < 32 && (slots[lead]->maps_lacking & (1UL << index)))
 			continue;
@@ -987,24 +987,24 @@ enum
 	PACK_WINDOW_RESERVE = 2 * 1024 * 1024
 };
 
-void *platform_contiguous_alloc(unsigned long size, unsigned long alignment, unsigned long physical_address, DWORD protect);
+void *platform_contiguous_alloc(uint32_t size, uint32_t alignment, uint32_t physical_address, DWORD protect);
 void platform_contiguous_free(void *address);
 BOOL platform_is_contiguous(const void *address);
-unsigned long platform_contiguous_largest_free(void);
-void *platform_contiguous_grow_down(void *address, unsigned long size);
+uint32_t platform_contiguous_largest_free(void);
+void *platform_contiguous_grow_down(void *address, uint32_t size);
 
 /* whether the window has room for more bytes of the build's, the reserve
 left (the first time it has not said in the log) */
-static boolean pack_window_room(unsigned long more)
+static boolean pack_window_room(uint32_t more)
 {
 	static __thread boolean said;
-	unsigned long largest = platform_contiguous_largest_free();
+	uint32_t largest = platform_contiguous_largest_free();
 
 	if (largest >= more && largest - more >= PACK_WINDOW_RESERVE)
 		return TRUE;
 	if (!said)
-		platform_log("scene packs: the memory window has %lu KB free in one piece: %lu KB more for a build would leave "
-			"less than %lu KB", largest / 1024, more / 1024, (unsigned long)PACK_WINDOW_RESERVE / 1024);
+		platform_log("scene packs: the memory window has %u KB free in one piece: %u KB more for a build would leave "
+			"less than %u KB", largest / 1024, more / 1024, (uint32_t)PACK_WINDOW_RESERVE / 1024);
 	said = TRUE;
 	return FALSE;
 }
@@ -1012,18 +1012,18 @@ static boolean pack_window_room(unsigned long more)
 /* (the worker's) the build's blocks: their bytes now, their most at once,
 and the least the window had free in one piece meanwhile - said at the
 build's end (packs_prepare) */
-static unsigned long pack_window_held, pack_window_held_most, pack_window_free_least;
+static uint32_t pack_window_held, pack_window_held_most, pack_window_free_least;
 
-static unsigned long pack_window_rounded(unsigned long size)
+static uint32_t pack_window_rounded(uint32_t size)
 {
-	return (size + PACK_WINDOW_PAGE - 1) & ~(unsigned long)(PACK_WINDOW_PAGE - 1);
+	return (size + PACK_WINDOW_PAGE - 1) & ~(uint32_t)(PACK_WINDOW_PAGE - 1);
 }
 
-static void pack_window_note(long change)
+static void pack_window_note(int32_t change)
 {
-	unsigned long largest = platform_contiguous_largest_free();
+	uint32_t largest = platform_contiguous_largest_free();
 
-	pack_window_held += (unsigned long)change;
+	pack_window_held += (uint32_t)change;
 	pack_window_held_most = MAX(pack_window_held_most, pack_window_held);
 	pack_window_free_least = MIN(pack_window_free_least, largest);
 }
@@ -1031,15 +1031,15 @@ static void pack_window_note(long change)
 /* (scene_pack_heap_room) whether the C heap has size bytes and 8 MB over:
 the system's libraries and the renderer share it, so the backdrop's build takes
 from it only what leaves that much */
-static boolean pack_heap_room(unsigned long size)
+static boolean pack_heap_room(uint32_t size)
 {
-	unsigned long in_use, capacity;
+	uint32_t in_use, capacity;
 
 	platform_heap_usage(&in_use, &capacity);
 	return capacity > in_use && capacity - in_use >= size + 8ul * 1024 * 1024;
 }
 
-static void *pack_window_alloc(unsigned long size)
+static void *pack_window_alloc(uint32_t size)
 {
 	void *data;
 
@@ -1051,13 +1051,13 @@ static void *pack_window_alloc(unsigned long size)
 	/* (0xFFFFFFFF: anywhere; 4: PAGE_READWRITE) */
 	data = platform_contiguous_alloc(size, PACK_WINDOW_PAGE, 0xFFFFFFFFUL, 4);
 	if (data)
-		pack_window_note((long)size);
+		pack_window_note((int32_t)size);
 	return data;
 }
 
 /* (scene_pack_big_grow) a block of pack_window_alloc's grown down into the
 free pages below it, its bytes moved to its new start */
-static void *pack_window_grow(void *data, unsigned long size, unsigned long new_size)
+static void *pack_window_grow(void *data, uint32_t size, uint32_t new_size)
 {
 	unsigned char *grown;
 
@@ -1067,24 +1067,24 @@ static void *pack_window_grow(void *data, unsigned long size, unsigned long new_
 	if (grown && grown != data)
 		memmove(grown, data, size);
 	if (grown)
-		pack_window_note((long)(pack_window_rounded(new_size) - pack_window_rounded(size)));
+		pack_window_note((int32_t)(pack_window_rounded(new_size) - pack_window_rounded(size)));
 	return grown;
 }
 
-static void pack_window_free(void *data, unsigned long size)
+static void pack_window_free(void *data, uint32_t size)
 {
 	if (data && platform_is_contiguous(data))
 	{
 		platform_contiguous_free(data);
-		pack_window_note(-(long)pack_window_rounded(size));
+		pack_window_note(-(int32_t)pack_window_rounded(size));
 	}
 	else
 		free(data);
 }
 
-boolean (*scene_packs_build_gate)(char const *name, char *why, long why_size) = NULL;
+boolean (*scene_packs_build_gate)(char const *name, char *why, int32_t why_size) = NULL;
 
-static void packs_prepare(struct scene_pack_slot **slots, short count, unsigned char *scratch, unsigned long scratch_size,
+static void packs_prepare(struct scene_pack_slot **slots, short count, unsigned char *scratch, uint32_t scratch_size,
 	boolean only_first, boolean shared, short *left)
 {
 	struct scene_pack_slot *need[MAXIMUM_SCENE_PACK_SLOTS];
@@ -1186,7 +1186,7 @@ static void packs_prepare(struct scene_pack_slot **slots, short count, unsigned 
 				shared_paths, scratch, scratch_size, &scene_packs.cancel, scene_packs_build_results);
 			if (pack_window_held_most)
 			{
-				platform_log("scene packs: %s's build: %lu KB of the memory window at most at once, %lu KB of it free "
+				platform_log("scene packs: %s's build: %u KB of the memory window at most at once, %u KB of it free "
 					"in one piece at the least", slot->name, pack_window_held_most / 1024, pack_window_free_least / 1024);
 			}
 			scene_pack_scratch_alloc = NULL;
@@ -1269,7 +1269,7 @@ the memory window, not the C heap) */
 			&scene_packs.cancel, scene_packs_build_results);
 		if (pack_window_held_most)
 		{
-			platform_log("scene packs: %s's build: %lu KB of the memory window at most at once, %lu KB of it free in one "
+			platform_log("scene packs: %s's build: %u KB of the memory window at most at once, %u KB of it free in one "
 				"piece at the least", group[0]->name, pack_window_held_most / 1024, pack_window_free_least / 1024);
 		}
 		scene_pack_scratch_alloc = NULL;
@@ -1336,15 +1336,15 @@ with every pack on read 60 MB from the memory card at Forge's start, no
 frame for well over 8 s. A file written again (a build, a copy, a damage
 that rewrites it) has another time or size: checked whole again. */
 
-static void stamp_path(struct scene_pack_slot const *slot, char *path, long size)
+static void stamp_path(struct scene_pack_slot const *slot, char *path, int32_t size)
 {
 	snprintf(path, (size_t)size, "%s.ok", slot->path);
 }
 
 /* the pack file's size and time, as the file system gives them: FALSE if
 it cannot say */
-static boolean pack_file_identity(struct scene_pack_slot const *slot, unsigned long *size, unsigned long *seconds,
-	unsigned long *nanoseconds)
+static boolean pack_file_identity(struct scene_pack_slot const *slot, uint32_t *size, uint32_t *seconds,
+	uint32_t *nanoseconds)
 {
 	return halo_file_identity(slot->path, size, seconds, nanoseconds) == 0;
 }
@@ -1355,8 +1355,8 @@ static boolean stamp_valid(struct scene_pack_slot const *slot)
 {
 	char path[128];
 	char text[160];
-	unsigned long size, seconds, nanoseconds;
-	unsigned long stamp_size = 0, stamp_seconds = 0, stamp_nanoseconds = 0, stamp_data_crc = 0, stamp_tags_crc = 0;
+	uint32_t size, seconds, nanoseconds;
+	uint32_t stamp_size = 0, stamp_seconds = 0, stamp_nanoseconds = 0, stamp_data_crc = 0, stamp_tags_crc = 0;
 	FILE *file;
 	size_t length;
 
@@ -1370,7 +1370,7 @@ static boolean stamp_valid(struct scene_pack_slot const *slot)
 	length = fread(text, 1, sizeof(text) - 1, file);
 	fclose(file);
 	text[length] = 0;
-	return sscanf(text, "HCEVPACKOK %lu %lu %lu %lx %lx", &stamp_size, &stamp_seconds, &stamp_nanoseconds, &stamp_data_crc,
+	return sscanf(text, "HCEVPACKOK %u %u %u %x %x", &stamp_size, &stamp_seconds, &stamp_nanoseconds, &stamp_data_crc,
 		&stamp_tags_crc) == 5 && stamp_size == size && stamp_seconds == seconds && stamp_nanoseconds == nanoseconds &&
 		size == slot->info.file_size && stamp_data_crc == slot->info.data_crc && stamp_tags_crc == slot->info.tags_crc;
 }
@@ -1380,7 +1380,7 @@ slot->info says) */
 static void stamp_write(struct scene_pack_slot const *slot)
 {
 	char path[128];
-	unsigned long size, seconds, nanoseconds;
+	uint32_t size, seconds, nanoseconds;
 	FILE *file;
 
 	if (slot->memory)
@@ -1394,7 +1394,7 @@ static void stamp_write(struct scene_pack_slot const *slot)
 	file = fopen(path, "wb");
 	if (!file)
 		return;
-	fprintf(file, "HCEVPACKOK %lu %lu %lu %08lx %08lx\n", size, seconds, nanoseconds, slot->info.data_crc, slot->info.tags_crc);
+	fprintf(file, "HCEVPACKOK %u %u %u %08x %08x\n", size, seconds, nanoseconds, slot->info.data_crc, slot->info.tags_crc);
 	fclose(file);
 }
 
@@ -1428,7 +1428,7 @@ static boolean pack_data_verify(struct scene_pack_slot *slot)
 	if (good)
 	{
 		stamp_write(slot);
-		platform_log("scene packs: %s: its data checked in the background (%lu KB)", slot->name, slot->info.data_size / 1024);
+		platform_log("scene packs: %s: its data checked in the background (%u KB)", slot->name, slot->info.data_size / 1024);
 	}
 	else
 	{
@@ -1448,11 +1448,11 @@ pack opened once, its tags read once and checked as read, its data's CRC by
 the same handle, which then serves its reads: scene_pack_load_file), given
 the job's tag indices, salt and file offsets: staged. Otherwise full (no
 room: the tag cache, the table, the file range) or refused (damaged) */
-static void pack_stage(struct scene_pack_slot *slot, unsigned char *room, unsigned long room_size)
+static void pack_stage(struct scene_pack_slot *slot, unsigned char *room, uint32_t room_size)
 {
 	unsigned long long started = vita_host_time_us();
 	FILE *file;
-	long count;
+	int32_t count;
 	boolean data_checked, loaded;
 
 	slot->full = slot->refused = FALSE;
@@ -1476,9 +1476,9 @@ static void pack_stage(struct scene_pack_slot *slot, unsigned char *room, unsign
 	if (slot->info.tags_size > room_size || !scene_packs.job.table_room || slot->info.data_size > scene_packs.job.file_room)
 	{
 		fclose(file);
-		snprintf(slot->why, sizeof(slot->why), slot->info.tags_size > room_size ? "the tag cache has %lu KB free for its %lu KB" :
-			!scene_packs.job.table_room ? "as many packs as a map takes are loaded (%lu, %lu)" :
-			"the packs loaded hold as many pixels and samples as the game reads (%lu, %lu)", room_size / 1024,
+		snprintf(slot->why, sizeof(slot->why), slot->info.tags_size > room_size ? "the tag cache has %u KB free for its %u KB" :
+			!scene_packs.job.table_room ? "as many packs as a map takes are loaded (%u, %u)" :
+			"the packs loaded hold as many pixels and samples as the game reads (%u, %u)", room_size / 1024,
 			slot->info.tags_size / 1024);
 		slot->full = TRUE;
 		return;
@@ -1510,19 +1510,19 @@ static void pack_stage(struct scene_pack_slot *slot, unsigned char *room, unsign
 	{
 		fclose(file);
 		csmemset(room, 0xCD, slot->info.tags_size);
-		snprintf(slot->why, sizeof(slot->why), "the map's %ld tags and its %ld are too many for a tag table",
+		snprintf(slot->why, sizeof(slot->why), "the map's %d tags and its %d are too many for a tag table",
 			scene_packs.job.first_index, count);
 		slot->refused = TRUE;
 		return;
 	}
-	scene_pack_rebase(room, scene_packs.job.first_index, scene_packs.job.salt, (long)scene_packs.job.file_base);
+	scene_pack_rebase(room, scene_packs.job.first_index, scene_packs.job.salt, (int32_t)scene_packs.job.file_base);
 	slot->tags = room;
 	slot->file = file;
 	slot->staged_first_index = scene_packs.job.first_index;
 	slot->staged_salt = scene_packs.job.salt;
 	slot->staged_file_base = scene_packs.job.file_base;
 	slot->staged = TRUE;
-	platform_log("scene packs: %s: read and checked on the %s in %.1f ms (%lu KB of tags, %lu KB of pixels and samples%s)",
+	platform_log("scene packs: %s: read and checked on the %s in %.1f ms (%u KB of tags, %u KB of pixels and samples%s)",
 		slot->name, scene_packs_on_worker ? "worker" : "game thread", (double)(vita_host_time_us() - started) / 1000.0,
 		slot->info.tags_size / 1024, slot->info.data_size / 1024,
 		data_checked ? ", checked before: the file unchanged since" : ", checked whole");
@@ -1624,9 +1624,9 @@ enum
 void platform_file_card_hold(unsigned long long bytes, int write);
 int platform_file_foreground_busy(void);
 
-static void worker_io(unsigned long bytes, boolean source, boolean write)
+static void worker_io(uint32_t bytes, boolean source, boolean write)
 {
-	static __thread unsigned long since_yield, since_give_way;
+	static __thread uint32_t since_yield, since_give_way;
 	int cache_files_reads_pending(void);
 
 	slow_io_pace(bytes, source);
@@ -1654,7 +1654,7 @@ static void worker_io(unsigned long bytes, boolean source, boolean write)
 	since_give_way += write ? bytes * (GIVE_WAY_BYTES / GIVE_WAY_WRITE_BYTES) : bytes;
 	if (since_give_way >= GIVE_WAY_BYTES)
 	{
-		long waited = 0;
+		int32_t waited = 0;
 
 		since_give_way = 0;
 		halo_progress_heartbeat();
@@ -1698,8 +1698,8 @@ static void build_thread_join(boolean stop)
 	if (scene_packs.scratch && scene_packs.scratch_size)
 	{
 		struct scene_pack_slot *load = scene_packs.job.load != NONE ? &scene_packs.packs[scene_packs.job.load] : NULL;
-		unsigned long staged = load && load->staged ?
-			(load->info.tags_size + SCENE_PACK_ALIGNMENT - 1) & ~(unsigned long)(SCENE_PACK_ALIGNMENT - 1) : 0;
+		uint32_t staged = load && load->staged ?
+			(load->info.tags_size + SCENE_PACK_ALIGNMENT - 1) & ~(uint32_t)(SCENE_PACK_ALIGNMENT - 1) : 0;
 
 		if (stop && load)
 		{
@@ -1732,14 +1732,14 @@ static void build_thread_join(boolean stop)
 
 /* the game's table and file range as the next pack loaded finds them: its
 first tag index, its salt, its file offsets, whether there is room */
-static void table_next(long *first_index, long *salt, unsigned long *file_base, boolean *table_room, unsigned long *file_room)
+static void table_next(int32_t *first_index, int32_t *salt, uint32_t *file_base, boolean *table_room, uint32_t *file_room)
 {
-	long existing_count = 0, index, highest = 0;
+	int32_t existing_count = 0, index, highest = 0;
 	void *existing = cache_files_tag_instances(&existing_count);
 
 	for (index = 0; existing && index < existing_count; index++)
 	{
-		long instance_salt = (long)(*(unsigned long *)((unsigned char *)existing + index * TAG_INSTANCE_BYTES + 12) >> 16);
+		int32_t instance_salt = (int32_t)(*(uint32_t *)((unsigned char *)existing + index * TAG_INSTANCE_BYTES + 12) >> 16);
 
 		if (instance_salt > highest)
 			highest = instance_salt;
@@ -1810,7 +1810,7 @@ static void build_thread_start(void)
 	}
 	room = tag_cache_room(&room_end);
 	scene_packs.scratch = room;
-	scene_packs.scratch_size = (unsigned long)(room_end - room);
+	scene_packs.scratch_size = (uint32_t)(room_end - room);
 	scene_packs.job.load = load;
 	scene_packs.job.low = low;
 	scene_packs.job.done = FALSE;
@@ -1856,8 +1856,8 @@ static boolean pack_commit(struct scene_pack_slot *slot)
 {
 	unsigned long long started = vita_host_time_us();
 	unsigned char *room, *room_end;
-	long first_index, salt, existing_count, count;
-	unsigned long file_base, file_room;
+	int32_t first_index, salt, existing_count, count;
+	uint32_t file_base, file_room;
 	boolean table_room;
 	void *existing;
 	unsigned char *table, *instances;
@@ -1874,7 +1874,7 @@ static boolean pack_commit(struct scene_pack_slot *slot)
 		return FALSE;
 	}
 	if (!existing || !table_room || slot->info.data_size > file_room ||
-		existing_count > 0x7FFF - count || !(table = malloc((unsigned long)(existing_count + count) * TAG_INSTANCE_BYTES)))
+		existing_count > 0x7FFF - count || !(table = malloc((uint32_t)(existing_count + count) * TAG_INSTANCE_BYTES)))
 	{
 		snprintf(slot->why, sizeof(slot->why), "the game's table or tag cache changed before it could be loaded");
 		slot->full = TRUE;
@@ -1885,14 +1885,14 @@ static boolean pack_commit(struct scene_pack_slot *slot)
 	}
 	if (first_index != slot->staged_first_index || salt != slot->staged_salt || file_base != slot->staged_file_base)
 	{
-		platform_log("scene packs: %s: given indices %ld (salt %ld) again, not %ld (salt %ld)", slot->name, first_index, salt,
+		platform_log("scene packs: %s: given indices %d (salt %d) again, not %d (salt %d)", slot->name, first_index, salt,
 			slot->staged_first_index, slot->staged_salt);
 		scene_pack_rebase_again(slot->tags, slot->staged_first_index, first_index, salt,
-			(long)file_base - (long)slot->staged_file_base);
+			(int32_t)file_base - (int32_t)slot->staged_file_base);
 	}
 	scene_packs.next_salt = (salt + 1) & 0x7FFF;
-	memcpy(table, existing, (unsigned long)existing_count * TAG_INSTANCE_BYTES);
-	memcpy(table + existing_count * TAG_INSTANCE_BYTES, instances, (unsigned long)count * TAG_INSTANCE_BYTES);
+	memcpy(table, existing, (uint32_t)existing_count * TAG_INSTANCE_BYTES);
+	memcpy(table + existing_count * TAG_INSTANCE_BYTES, instances, (uint32_t)count * TAG_INSTANCE_BYTES);
 	tags_header_register_vertex_and_index_buffers((struct cache_file_tag_header *)slot->tags);
 	slot->staged = FALSE;
 	slot->full = FALSE;
@@ -1901,7 +1901,7 @@ static boolean pack_commit(struct scene_pack_slot *slot)
 	slot->count = count;
 	slot->file_base = file_base;
 	scene_packs.file_used = (file_base + slot->info.data_size + SCENE_PACK_RANGE_ALIGNMENT - 1) &
-		~(unsigned long)(SCENE_PACK_RANGE_ALIGNMENT - 1);
+		~(uint32_t)(SCENE_PACK_RANGE_ALIGNMENT - 1);
 	if (!scene_packs.original_instances)
 	{
 		scene_packs.original_instances = existing;
@@ -1912,11 +1912,11 @@ static boolean pack_commit(struct scene_pack_slot *slot)
 	validate_room_tell();
 	state_set(slot, _scene_pack_state_loaded);
 	cache_files_set_tag_instances(table, existing_count + count);
-	platform_log("scene packs: %s: loaded from %s in %.2f ms (the game thread's part): %ld tags (%ld to %ld of the "
-		"table), %lu KB of the tag cache (%lu KB held by packs, %lu KB free after them), %lu KB of pixels and samples in "
+	platform_log("scene packs: %s: loaded from %s in %.2f ms (the game thread's part): %d tags (%d to %d of the "
+		"table), %u KB of the tag cache (%u KB held by packs, %u KB free after them), %u KB of pixels and samples in "
 		"its file", slot->name, slot->info.source_map, (double)(vita_host_time_us() - started) / 1000.0,
 		count, existing_count, existing_count + count - 1, slot->bytes / 1024,
-		scene_packs.reserved / 1024, (unsigned long)(room_end - room - slot->bytes) / 1024, slot->info.data_size / 1024);
+		scene_packs.reserved / 1024, (uint32_t)(room_end - room - slot->bytes) / 1024, slot->info.data_size / 1024);
 	if (slot->wanted_us)
 		platform_log("scene packs: %s: loaded %.1f ms after it was wanted", slot->name,
 			(double)(vita_host_time_us() - slot->wanted_us) / 1000.0);
@@ -1984,7 +1984,7 @@ static void job_finish(void)
 /* whether a Custom Edition recipe's map is one the player turned off (the
 settings panel's Modded maps: HALO_MAPS_DISABLED), and why: its pack is
 neither offered nor built nor loaded */
-static boolean recipe_turned_off(struct scene_pack_recipe const *recipe, char *why, long why_size)
+static boolean recipe_turned_off(struct scene_pack_recipe const *recipe, char *why, int32_t why_size)
 {
 	char map[SCENE_PACK_NAME_SIZE];
 
@@ -2004,7 +2004,7 @@ static struct scene_pack_slot *slot_new(char const *name)
 {
 	struct scene_pack_slot *slot;
 	unsigned char *text;
-	unsigned long size = 0;
+	uint32_t size = 0;
 	char why[SCENE_PACK_WHY_SIZE];
 	boolean made;
 
@@ -2015,7 +2015,7 @@ static struct scene_pack_slot *slot_new(char const *name)
 	snprintf(slot->name, sizeof(slot->name), "%s", name);
 	text = recipe_text(name, &size, &made);
 	slot->recipe = malloc(sizeof(struct scene_pack_recipe));
-	if (!text || !slot->recipe || !scene_pack_recipe_parse((char const *)text, (long)size, slot->recipe, why, sizeof(why)) ||
+	if (!text || !slot->recipe || !scene_pack_recipe_parse((char const *)text, (int32_t)size, slot->recipe, why, sizeof(why)) ||
 		strcmp(slot->recipe->name, name))
 	{
 		snprintf(slot->why, sizeof(slot->why), "%s", !text ? "its recipe cannot be read" :
@@ -2044,12 +2044,12 @@ static boolean pack_unused(struct scene_pack_slot const *slot)
 	struct object_iterator iterator;
 	struct object_datum *object;
 	unsigned char *instances;
-	long count, index;
+	int32_t count, index;
 
 	object_iterator_new(&iterator, _object_mask_all, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = object->definition_index & 0xFFFF;
+		int32_t absolute = object->definition_index & 0xFFFF;
 
 		if (object->definition_index != NONE && absolute >= slot->first_index && absolute < slot->first_index + slot->count)
 			return FALSE;
@@ -2059,10 +2059,10 @@ static boolean pack_unused(struct scene_pack_slot const *slot)
 	{
 		unsigned char const *instance = instances + index * TAG_INSTANCE_BYTES;
 
-		if (*(unsigned long const *)instance == SOUND_DEFINITION_TAG)
+		if (*(uint32_t const *)instance == SOUND_DEFINITION_TAG)
 		{
-			struct sound_definition *sound = sound_definition_get((long)*(unsigned long const *)(instance + 12));
-			long range, permutation;
+			struct sound_definition *sound = sound_definition_get((int32_t)*(uint32_t const *)(instance + 12));
+			int32_t range, permutation;
 
 			for (range = 0; range < sound->pitch_ranges.count; range++)
 			{
@@ -2091,19 +2091,19 @@ static void pack_unload(short slot_index)
 {
 	struct scene_pack_slot *slot = &scene_packs.packs[slot_index];
 	unsigned char *instances;
-	long count, index;
+	int32_t count, index;
 
 	instances = scene_pack_instances(slot->tags, &count);
 	for (index = 0; index < count; index++)
 	{
 		unsigned char const *instance = instances + index * TAG_INSTANCE_BYTES;
-		unsigned long group_tag = *(unsigned long const *)instance;
-		long tag_index = (long)*(unsigned long const *)(instance + 12);
+		uint32_t group_tag = *(uint32_t const *)instance;
+		int32_t tag_index = (int32_t)*(uint32_t const *)(instance + 12);
 
 		if (group_tag == BITMAP_GROUP_TAG)
 		{
 			struct bitmap_group *group = bitmap_group_get(tag_index);
-			long bitmap;
+			int32_t bitmap;
 
 			for (bitmap = 0; bitmap < group->bitmaps.count; bitmap++)
 				texture_cache_bitmap_delete(TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap, struct bitmap_data));
@@ -2111,7 +2111,7 @@ static void pack_unload(short slot_index)
 		else if (group_tag == SOUND_DEFINITION_TAG)
 		{
 			struct sound_definition *sound = sound_definition_get(tag_index);
-			long range, permutation;
+			int32_t range, permutation;
 
 			for (range = 0; range < sound->pitch_ranges.count; range++)
 			{
@@ -2149,7 +2149,7 @@ static void pack_unload(short slot_index)
 	scene_packs.file_used = slot->file_base;
 	validate_room_tell();
 	csmemset(slot->tags, 0xCD, slot->bytes);
-	platform_log("scene packs: %s: let go (%lu KB of the tag cache given back, %lu KB held by packs)", slot->name,
+	platform_log("scene packs: %s: let go (%u KB of the tag cache given back, %u KB held by packs)", slot->name,
 		slot->bytes / 1024, scene_packs.reserved / 1024);
 	if (slot->recipe)
 		free(slot->recipe);
@@ -2190,7 +2190,7 @@ static short pack_want(
 	boolean load_only)
 {
 	struct scene_pack_slot *slot;
-	long count;
+	int32_t count;
 
 	if (!scene_packs_enabled() || !name || !*name || cache_file_tag_data_size() <= 0 ||
 		!packs_beside_map_allowed() || !cache_files_tag_instances(&count))
@@ -2291,7 +2291,7 @@ boolean scene_packs_load_in_memory(
 	char const *name)
 {
 	struct scene_pack_slot *slot;
-	long count;
+	int32_t count;
 
 	if (!scene_packs_enabled() || !name || !*name || cache_file_tag_data_size() <= 0 ||
 		!packs_beside_map_allowed() || !cache_files_tag_instances(&count))
@@ -2361,7 +2361,7 @@ short scene_packs_prebuild(
 	char const *name)
 {
 	struct scene_pack_slot *slot;
-	long count;
+	int32_t count;
 
 	if (!scene_packs_enabled() || !name || !*name || cache_file_tag_data_size() <= 0 ||
 		!packs_beside_map_allowed() || !cache_files_tag_instances(&count))
@@ -2390,9 +2390,9 @@ short scene_packs_table_places(
 
 short scene_packs_status(
 	char const *name,
-	long *progress,
+	int32_t *progress,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct scene_pack_slot *slot = name ? slot_find(name) : NULL;
 	short state;
@@ -2406,7 +2406,7 @@ short scene_packs_status(
 	state = state_get(slot);
 	if (progress)
 	{
-		long volatile const *building = slot->progress;
+		int32_t volatile const *building = slot->progress;
 
 		*progress = state == _scene_pack_state_building ? (building ? PIN(*building, 0, 99) : 0) :
 			state == _scene_pack_state_failed ? 0 : 100;
@@ -2436,8 +2436,8 @@ void scene_packs_prebuilds_wanted_now(
 
 boolean scene_packs_builds_held(
 	char *map,
-	long map_size,
-	long *copy_progress)
+	int32_t map_size,
+	int32_t *copy_progress)
 {
 	char name[64];
 	real progress = 0.0f;
@@ -2460,15 +2460,15 @@ boolean scene_packs_builds_held(
 	if (map && map_size > 0)
 		snprintf(map, (size_t)map_size, "%s", custom_edition_maps_level_title(name));
 	if (copy_progress)
-		*copy_progress = PIN((long)(progress * 100.0f), 0, 99);
+		*copy_progress = PIN((int32_t)(progress * 100.0f), 0, 99);
 	return TRUE;
 }
 
 char const *scene_packs_owner(
-	long tag_index)
+	int32_t tag_index)
 {
 	short index;
-	long absolute = tag_index & 0xFFFF;
+	int32_t absolute = tag_index & 0xFFFF;
 
 	if (tag_index == NONE)
 		return NULL;
@@ -2490,7 +2490,7 @@ it cannot be */
 static boolean recipe_read(char const *name, struct scene_pack_recipe *recipe)
 {
 	unsigned char *text;
-	unsigned long size = 0;
+	uint32_t size = 0;
 	char why[SCENE_PACK_WHY_SIZE];
 	boolean parsed;
 	boolean made;
@@ -2500,7 +2500,7 @@ static boolean recipe_read(char const *name, struct scene_pack_recipe *recipe)
 	text = recipe_text(name, &size, &made);
 	if (!text)
 		return FALSE;
-	parsed = scene_pack_recipe_parse((char const *)text, (long)size, recipe, why, sizeof(why)) && !strcmp(recipe->name, name);
+	parsed = scene_pack_recipe_parse((char const *)text, (int32_t)size, recipe, why, sizeof(why)) && !strcmp(recipe->name, name);
 	if (parsed)
 		recipe_mcc_fallback(recipe);
 	recipe_text_free(text, made);
@@ -2527,7 +2527,7 @@ unsigned long long scene_packs_recipe_hash(
 boolean scene_packs_recipe_available(
 	char const *name,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct scene_pack_recipe *recipe = malloc(sizeof(*recipe));
 	boolean available = FALSE;
@@ -2557,7 +2557,7 @@ boolean scene_packs_recipe_covered(
 		for (index = 0; index < recipe->root_count; index++)
 		{
 			if (scene_pack_recipe_root_is_multiplayer_unit(&recipe->roots[index]) ||
-				tag_loaded((long)recipe->roots[index].group_tag, recipe->roots[index].path) == NONE)
+				tag_loaded((int32_t)recipe->roots[index].group_tag, recipe->roots[index].path) == NONE)
 			{
 				covered = FALSE;
 			}
@@ -2668,14 +2668,14 @@ boolean scene_packs_load_now(
 					slots[slot_count++] = other;
 				}
 			}
-			packs_prepare(slots, slot_count, room, (unsigned long)(room_end - room), TRUE, FALSE, NULL);
+			packs_prepare(slots, slot_count, room, (uint32_t)(room_end - room), TRUE, FALSE, NULL);
 		}
 		if (state_get(slot) != _scene_pack_state_ready)
 			break;
 		table_next(&scene_packs.job.first_index, &scene_packs.job.salt, &scene_packs.job.file_base,
 			&scene_packs.job.table_room, &scene_packs.job.file_room);
 		slot->full = FALSE;
-		pack_stage(slot, room, (unsigned long)(room_end - room));
+		pack_stage(slot, room, (uint32_t)(room_end - room));
 		if (slot->staged)
 			pack_commit(slot);
 		else if (slot->refused)
@@ -2709,18 +2709,18 @@ reads; one without it has its pixels in place) */
 named, NULL all of them) */
 static boolean textures_bitmap_named(
 	unsigned char const *instance,
-	long const *only,
+	int32_t const *only,
 	short only_count)
 {
 	short index;
 
-	if (*(unsigned long const *)instance != BITMAP_GROUP_TAG)
+	if (*(uint32_t const *)instance != BITMAP_GROUP_TAG)
 		return FALSE;
 	if (!only)
 		return TRUE;
 	for (index = 0; index < only_count; index++)
 	{
-		if (only[index] == *(long const *)(instance + 12))
+		if (only[index] == *(int32_t const *)(instance + 12))
 			return TRUE;
 	}
 	return FALSE;
@@ -2730,14 +2730,14 @@ static boolean textures_bitmap_named(
 SCENE_PACK_TEXTURE_READS_BYTES allow; the bytes in and in all */
 static boolean scene_packs_textures_step(
 	struct scene_pack_slot *slot,
-	long const *only,
+	int32_t const *only,
 	short only_count,
-	long *in_bytes,
-	long *total_bytes)
+	int32_t *in_bytes,
+	int32_t *total_bytes)
 {
 	void *_texture_cache_bitmap_get_hardware_format(struct bitmap_data *bitmap, boolean block, boolean load);
 	unsigned char *instances;
-	long count, index, reading = 0;
+	int32_t count, index, reading = 0;
 	boolean ready = TRUE;
 
 	*in_bytes = *total_bytes = 0;
@@ -2749,8 +2749,8 @@ static boolean scene_packs_textures_step(
 
 		if (textures_bitmap_named(instance, only, only_count))
 		{
-			struct bitmap_group *group = bitmap_group_get((long)*(unsigned long const *)(instance + 12));
-			long bitmap;
+			struct bitmap_group *group = bitmap_group_get((int32_t)*(uint32_t const *)(instance + 12));
+			int32_t bitmap;
 
 			for (bitmap = 0; bitmap < group->bitmaps.count; bitmap++)
 			{
@@ -2784,8 +2784,8 @@ static boolean scene_packs_textures_step(
 
 		if (textures_bitmap_named(instance, only, only_count))
 		{
-			struct bitmap_group *group = bitmap_group_get((long)*(unsigned long const *)(instance + 12));
-			long bitmap;
+			struct bitmap_group *group = bitmap_group_get((int32_t)*(uint32_t const *)(instance + 12));
+			int32_t bitmap;
 
 			for (bitmap = 0; bitmap < group->bitmaps.count && reading < SCENE_PACK_TEXTURE_READS_BYTES; bitmap++)
 			{
@@ -2811,7 +2811,7 @@ boolean scene_packs_textures_ready(
 	char const *name)
 {
 	struct scene_pack_slot *slot = name ? slot_find(name) : NULL;
-	long in_bytes, total_bytes;
+	int32_t in_bytes, total_bytes;
 
 	if (!slot || state_get(slot) != _scene_pack_state_loaded)
 		return FALSE;
@@ -2820,23 +2820,23 @@ boolean scene_packs_textures_ready(
 
 boolean scene_packs_textures_ready_of(
 	char const *name,
-	long const *bitmaps,
+	int32_t const *bitmaps,
 	short bitmap_count)
 {
 	struct scene_pack_slot *slot = name ? slot_find(name) : NULL;
-	long in_bytes, total_bytes;
+	int32_t in_bytes, total_bytes;
 
 	if (!slot || state_get(slot) != _scene_pack_state_loaded)
 		return FALSE;
 	return scene_packs_textures_step(slot, bitmaps, bitmap_count, &in_bytes, &total_bytes);
 }
 
-long scene_packs_textures_percent(
+int32_t scene_packs_textures_percent(
 	char const *name)
 {
 	struct scene_pack_slot *slot = name ? slot_find(name) : NULL;
 	unsigned char *instances;
-	long count, index;
+	int32_t count, index;
 	long long in_bytes = 0, total_bytes = 0;
 
 	if (!slot || state_get(slot) != _scene_pack_state_loaded)
@@ -2846,11 +2846,11 @@ long scene_packs_textures_percent(
 	{
 		unsigned char const *instance = instances + index * TAG_INSTANCE_BYTES;
 
-		if (*(unsigned long const *)instance == BITMAP_GROUP_TAG)
+		if (*(uint32_t const *)instance == BITMAP_GROUP_TAG)
 		{
 			void *_texture_cache_bitmap_get_hardware_format(struct bitmap_data *bitmap, boolean block, boolean load);
-			struct bitmap_group *group = bitmap_group_get((long)*(unsigned long const *)(instance + 12));
-			long bitmap;
+			struct bitmap_group *group = bitmap_group_get((int32_t)*(uint32_t const *)(instance + 12));
+			int32_t bitmap;
 
 			for (bitmap = 0; bitmap < group->bitmaps.count; bitmap++)
 			{
@@ -2864,41 +2864,41 @@ long scene_packs_textures_percent(
 			}
 		}
 	}
-	return total_bytes ? (long)(in_bytes * 100 / total_bytes) : 100;
+	return total_bytes ? (int32_t)(in_bytes * 100 / total_bytes) : 100;
 }
 
-long scene_packs_tag(
+int32_t scene_packs_tag(
 	char const *name,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path)
 {
 	struct scene_pack_slot *slot = name ? slot_find(name) : NULL;
-	long index, count;
+	int32_t index, count;
 
 	if (!slot || state_get(slot) != _scene_pack_state_loaded)
 		return NONE;
 	index = scene_pack_find(slot->tags, group_tag, path);
 	if (index == NONE)
 		return NONE;
-	return (long)*(unsigned long *)((unsigned char *)scene_pack_instances(slot->tags, &count) +
+	return (int32_t)*(uint32_t *)((unsigned char *)scene_pack_instances(slot->tags, &count) +
 		index * TAG_INSTANCE_BYTES + 12);
 }
 
 short scene_packs_roots(
 	char const *name,
-	long *tag_indices,
+	int32_t *tag_indices,
 	short most)
 {
 	struct scene_pack_slot *slot = name ? slot_find(name) : NULL;
 	unsigned char *instances;
-	long count;
+	int32_t count;
 	short index;
 
 	if (!slot || state_get(slot) != _scene_pack_state_loaded)
 		return 0;
 	instances = scene_pack_instances(slot->tags, &count);
 	for (index = 0; index < most && index < slot->info.root_count && index < count; index++)
-		tag_indices[index] = (long)*(unsigned long *)(instances + index * TAG_INSTANCE_BYTES + 12);
+		tag_indices[index] = (int32_t)*(uint32_t *)(instances + index * TAG_INSTANCE_BYTES + 12);
 	return index;
 }
 
@@ -2907,8 +2907,8 @@ the bank opened and the conversion pointed at it, as the game loads such a
 map (custom_edition_cache.c) */
 static struct mcc_sound_source scene_packs_mcc_sounds;
 
-static boolean scene_packs_mcc_sound_open(unsigned long combined_offset, unsigned long bank_bytes, char *reason,
-	long reason_size)
+static boolean scene_packs_mcc_sound_open(uint32_t combined_offset, uint32_t bank_bytes, char *reason,
+	int32_t reason_size)
 {
 	if (!mcc_sound_open(&scene_packs_mcc_sounds, (uint32_t)combined_offset, (uint32_t)bank_bytes, reason, reason_size))
 		return FALSE;
@@ -2951,7 +2951,7 @@ void scene_packs_update(
 	made like the Vita's (HALO_IO_THROTTLE_KBPS), the frame-hitch and
 	frame-timing lines say how long the build's reads and writes kept it */
 	{
-		static long probes = -1;
+		static int32_t probes = -1;
 		short index;
 
 		if (probes < 0)
@@ -2960,7 +2960,7 @@ void scene_packs_update(
 		{
 			if (state_get(&scene_packs.packs[index]) == _scene_pack_state_building)
 			{
-				long probe;
+				int32_t probe;
 
 				for (probe = 0; probe < probes; probe++)
 					GetFileAttributesA("d:\\maps\\wizard.map");
@@ -3066,7 +3066,7 @@ void scene_packs_unloaded(
 	for (index = 0; index < scene_packs.table_count; index++)
 		free(scene_packs.tables[index]);
 	if (scene_packs.pack_count)
-		platform_log("scene packs: the map's %d packs gone (%lu KB of the tag cache given back)", scene_packs.pack_count,
+		platform_log("scene packs: the map's %d packs gone (%u KB of the tag cache given back)", scene_packs.pack_count,
 			scene_packs.reserved / 1024);
 	memset(&scene_packs.packs, 0, sizeof(scene_packs.packs));
 	scene_packs.pack_count = 0;
@@ -3084,13 +3084,13 @@ void scene_packs_unloaded(
 	validate_room_tell();
 }
 
-unsigned long scene_packs_map_epoch(
+uint32_t scene_packs_map_epoch(
 	void)
 {
 	return scene_packs_epoch;
 }
 
-unsigned long scene_packs_reserved_bytes(
+uint32_t scene_packs_reserved_bytes(
 	void)
 {
 	return scene_packs.after_bsps ? scene_packs.reserved_before_bsps : scene_packs.reserved;
@@ -3134,10 +3134,10 @@ void scene_packs_free_room_clear(
 }
 
 boolean scene_packs_offset(
-	long offset)
+	int32_t offset)
 {
-	return (unsigned long)offset >= SCENE_PACK_FILE_BASE &&
-		(unsigned long)offset - SCENE_PACK_FILE_BASE < SCENE_PACK_FILE_RANGE_BYTES;
+	return (uint32_t)offset >= SCENE_PACK_FILE_BASE &&
+		(uint32_t)offset - SCENE_PACK_FILE_BASE < SCENE_PACK_FILE_RANGE_BYTES;
 }
 
 /* (scene_packs_read, under its lock) a pack left in its source: its data
@@ -3145,15 +3145,15 @@ from local on, size bytes - the bytes it holds, then each piece's from the
 source map's copy while that is still the copy it was built from */
 static boolean slot_source_read(
 	struct scene_pack_slot *slot,
-	unsigned long local,
-	unsigned long size,
+	uint32_t local,
+	uint32_t size,
 	unsigned char *buffer)
 {
 	if (local < slot->held_bytes)
 	{
-		unsigned long chunk = MIN(size, slot->held_bytes - local);
+		uint32_t chunk = MIN(size, slot->held_bytes - local);
 
-		if (fseek(slot->file, (long)(slot->info.data_offset + local), SEEK_SET) ||
+		if (fseek(slot->file, (int32_t)(slot->info.data_offset + local), SEEK_SET) ||
 			fread(buffer, 1, (size_t)chunk, slot->file) != (size_t)chunk)
 		{
 			return FALSE;
@@ -3166,15 +3166,15 @@ static boolean slot_source_read(
 		return FALSE;
 	while (size)
 	{
-		long first = 0, last = slot->piece_count - 1, found = NONE;
+		int32_t first = 0, last = slot->piece_count - 1, found = NONE;
 		struct scene_pack_source_piece const *piece;
-		unsigned long chunk;
+		uint32_t chunk;
 
 		/* (the piece holding local: pieces are in their offsets' order, end
 		to end) */
 		while (first <= last)
 		{
-			long middle = (first + last) / 2;
+			int32_t middle = (first + last) / 2;
 
 			if (local < slot->pieces[middle].offset)
 				last = middle - 1;
@@ -3190,7 +3190,7 @@ static boolean slot_source_read(
 			return FALSE;
 		piece = &slot->pieces[found];
 		chunk = MIN(size, piece->offset + piece->size - local);
-		if (fseek(slot->source_file, (long)(piece->source + (local - piece->offset)), SEEK_SET) ||
+		if (fseek(slot->source_file, (int32_t)(piece->source + (local - piece->offset)), SEEK_SET) ||
 			fread(buffer, 1, (size_t)chunk, slot->source_file) != (size_t)chunk)
 		{
 			return FALSE;
@@ -3203,35 +3203,35 @@ static boolean slot_source_read(
 }
 
 boolean scene_packs_read(
-	long offset,
-	long size,
+	int32_t offset,
+	int32_t size,
 	void *buffer)
 {
-	unsigned long relative = (unsigned long)offset - SCENE_PACK_FILE_BASE;
+	uint32_t relative = (uint32_t)offset - SCENE_PACK_FILE_BASE;
 	boolean read = FALSE;
 	short index;
 
-	if ((unsigned long)offset < SCENE_PACK_FILE_BASE || relative >= SCENE_PACK_FILE_RANGE_BYTES)
+	if ((uint32_t)offset < SCENE_PACK_FILE_BASE || relative >= SCENE_PACK_FILE_RANGE_BYTES)
 		return FALSE;
 	if (size > 0)
-		memory_watch_prepare_write(buffer, (unsigned long)size);
+		memory_watch_prepare_write(buffer, (uint32_t)size);
 	if (size > 0)
-		slow_io_pace((unsigned long)size, FALSE);
+		slow_io_pace((uint32_t)size, FALSE);
 	while (__atomic_exchange_n(&scene_packs.read_lock, 1, __ATOMIC_ACQUIRE))
 		SwitchToThread();
 	for (index = 0; index < scene_packs.pack_count; index++)
 	{
 		struct scene_pack_slot *slot = &scene_packs.packs[index];
 
-		unsigned long local = relative - slot->file_base;
+		uint32_t local = relative - slot->file_base;
 
 		if (state_get(slot) == _scene_pack_state_loaded && slot->file && size >= 0 && relative >= slot->file_base &&
-			local <= slot->info.data_size && (unsigned long)size <= slot->info.data_size - local)
+			local <= slot->info.data_size && (uint32_t)size <= slot->info.data_size - local)
 		{
 			if (slot->in_source)
-				read = slot_source_read(slot, local, (unsigned long)size, (unsigned char *)buffer);
+				read = slot_source_read(slot, local, (uint32_t)size, (unsigned char *)buffer);
 			else
-				read = !fseek(slot->file, (long)(slot->info.data_offset + local), SEEK_SET) &&
+				read = !fseek(slot->file, (int32_t)(slot->info.data_offset + local), SEEK_SET) &&
 					fread(buffer, 1, (size_t)size, slot->file) == (size_t)size;
 			break;
 		}
@@ -3239,7 +3239,7 @@ boolean scene_packs_read(
 	__atomic_store_n(&scene_packs.read_lock, 0, __ATOMIC_RELEASE);
 	if (!read && size > 0)
 	{
-		platform_log("scene packs: cannot read %ld bytes at %08lx", size, (unsigned long)offset);
+		platform_log("scene packs: cannot read %d bytes at %08x", size, (uint32_t)offset);
 		csmemset(buffer, 0, size);
 	}
 	return TRUE;
@@ -3251,7 +3251,7 @@ static void vehicle_tag_report(
 	char const *name)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 	size_t name_length = strlen(name);
 
 	tag_iterator_new(&iterator, VEHICLE_DEFINITION_TAG);
@@ -3261,12 +3261,12 @@ static void vehicle_tag_report(
 		size_t tag_length = tag_name ? strlen(tag_name) : 0;
 		struct unit_definition *definition;
 		unsigned char const *vehicle;
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
-		long vehicle_index = NONE;
+		int32_t vehicle_index = NONE;
 		struct object_iterator objects;
 		struct object_datum *object;
-		long seat;
+		int32_t seat;
 
 		if (tag_get_group_tag(tag_index) != VEHICLE_DEFINITION_TAG || tag_length <= name_length ||
 			strcmp(tag_name + tag_length - name_length, name) || tag_name[tag_length - name_length - 1] != '\\')
@@ -3277,32 +3277,32 @@ static void vehicle_tag_report(
 		while ((object = object_iterator_next(&objects)) != NULL)
 			if (object->definition_index == tag_index)
 				vehicle_index = objects.index;
-		platform_log("scene packs: vehicle %s (%08lx): model %s, animations %s, collision %s, physics %s", tag_name,
-			(unsigned long)tag_index,
+		platform_log("scene packs: vehicle %s (%08x): model %s, animations %s, collision %s, physics %s", tag_name,
+			(uint32_t)tag_index,
 			definition->object.model.index != NONE ? tag_get_name(definition->object.model.index) : "none",
 			definition->object.animation_graph.index != NONE ? tag_get_name(definition->object.animation_graph.index) : "none",
 			definition->object.collision_model.index != NONE ? tag_get_name(definition->object.collision_model.index) : "none",
 			definition->object.physics.index != NONE ? tag_get_name(definition->object.physics.index) : "none");
-		platform_log("scene packs: vehicle: unit flags %08lx, team %d, seat acceleration %.3f %.3f %.3f, powered seats %ld, weapons %ld",
-			(unsigned long)definition->unit.flags, definition->unit.default_team, definition->unit.acceleration_scale.i,
+		platform_log("scene packs: vehicle: unit flags %08x, team %d, seat acceleration %.3f %.3f %.3f, powered seats %d, weapons %d",
+			(uint32_t)definition->unit.flags, definition->unit.default_team, definition->unit.acceleration_scale.i,
 			definition->unit.acceleration_scale.j, definition->unit.acceleration_scale.k,
-			(long)definition->unit.powered_seats.count, (long)definition->unit.initial_weapons.count);
+			(int32_t)definition->unit.powered_seats.count, (int32_t)definition->unit.initial_weapons.count);
 		for (seat = 0; seat < definition->unit.powered_seats.count; seat++)
 		{
 			real const *powered = (real const *)TAG_BLOCK_GET_ELEMENT(&definition->unit.powered_seats, seat,
 				struct powered_seat_definition);
 
-			platform_log("scene packs: vehicle: powered seat %ld: up %.3f s, down %.3f s", seat, powered[1], powered[2]);
+			platform_log("scene packs: vehicle: powered seat %d: up %.3f s, down %.3f s", seat, powered[1], powered[2]);
 		}
 		for (seat = 0; seat < definition->unit.seats.count; seat++)
 		{
 			struct unit_seat *element = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat, struct unit_seat);
 			real_point3d entry, exit;
 
-			platform_log("scene packs: vehicle: seat %ld: %s, flags %04lx, marker %s, acceleration %.3f %.3f %.3f, yaw %.1f pitch %.1f, "
-				"camera %s, huds %ld, yaw %.2f..%.2f%s%s", seat, element->label, (unsigned long)element->flags, element->marker_name,
+			platform_log("scene packs: vehicle: seat %d: %s, flags %04x, marker %s, acceleration %.3f %.3f %.3f, yaw %.1f pitch %.1f, "
+				"camera %s, huds %d, yaw %.2f..%.2f%s%s", seat, element->label, (uint32_t)element->flags, element->marker_name,
 				element->acceleration_scale.i, element->acceleration_scale.j, element->acceleration_scale.k, element->yaw_rate,
-				element->pitch_rate, element->camera.marker_name, (long)element->seat_huds.count, element->yaw_minimum,
+				element->pitch_rate, element->camera.marker_name, (int32_t)element->seat_huds.count, element->yaw_minimum,
 				element->yaw_maximum,
 				vehicle_index == NONE || !player || player->unit_index == NONE ? "" :
 					!unit_has_animation_to_enter_seat(player->unit_index, vehicle_index, (short)seat) ?
@@ -3316,7 +3316,7 @@ static void vehicle_tag_report(
 				struct object_datum *placed = object_get(vehicle_index);
 				real dx = entry.x - placed->object.position.x, dy = entry.y - placed->object.position.y;
 
-				platform_log("scene packs: vehicle: seat %ld: its entrance %.2f above the vehicle's origin, %.2f from it; the seat %.2f above",
+				platform_log("scene packs: vehicle: seat %d: its entrance %.2f above the vehicle's origin, %.2f from it; the seat %.2f above",
 					seat, entry.z - placed->object.position.z, sqrtf(dx * dx + dy * dy), exit.z - placed->object.position.z);
 			}
 		}
@@ -3324,7 +3324,7 @@ static void vehicle_tag_report(
 		{
 			struct model *model = tag_get('mode', definition->object.model.index);
 			struct object_datum *placed = object_get(vehicle_index);
-			long marker;
+			int32_t marker;
 
 			for (marker = 0; marker < model->markers.count; marker++)
 			{
@@ -3341,14 +3341,14 @@ static void vehicle_tag_report(
 			}
 		}
 		{
-			unsigned long flags = *(unsigned long const *)vehicle;
+			uint32_t flags = *(uint32_t const *)vehicle;
 			short type = *(short const *)(vehicle + 4);
 			real const *speed = (real const *)(vehicle + 8);
 			real const *slide = (real const *)(vehicle + 0x40);
 			real const *ai = (real const *)(vehicle + 0x90);
 			short const *functions = (short const *)(vehicle + 0x2C);
 
-			platform_log("scene packs: vehicle: flags %08lx, type %d, speed forward %.3f reverse %.3f acceleration %.4f deceleration %.4f, "
+			platform_log("scene packs: vehicle: flags %08x, type %d, speed forward %.3f reverse %.3f acceleration %.4f deceleration %.4f, "
 				"turn left %.2f right %.2f, wheel %.3f, turn rate %.2f, blur %.2f, functions %d %d %d %d", flags, type, speed[0],
 				speed[1], speed[2], speed[3], speed[4], speed[5], speed[6], speed[7], speed[8], functions[0], functions[1],
 				functions[2], functions[3]);
@@ -3362,7 +3362,7 @@ static void vehicle_tag_report(
 		if (definition->object.physics.index != NONE)
 		{
 			struct physics_definition *physics = physics_definition_get(definition->object.physics.index);
-			long point;
+			int32_t point;
 
 			platform_log("scene packs: vehicle: physics radius %.3f moment %.3f mass %.2f center %.3f %.3f %.3f density %.3f "
 				"gravity %.3f, ground friction %.3f depth %.3f damp %.3f k1 %.3f k0 %.3f, water friction %.3f depth %.3f density %.3f, "
@@ -3376,9 +3376,9 @@ static void vehicle_tag_report(
 				unsigned char const *element = (unsigned char const *)xbox_pointer(physics->powered_mass_points.address) + point * 0x80;
 				real const *values = (real const *)(element + 0x24);
 
-				platform_log("scene packs: vehicle: powered mass point %ld: %.31s, flags %02lx, antigrav strength %.3f offset %.3f "
+				platform_log("scene packs: vehicle: powered mass point %d: %.31s, flags %02x, antigrav strength %.3f offset %.3f "
 					"height %.3f damp %.3f k1 %.3f k0 %.3f", point, (char const *)element,
-					(unsigned long)*(unsigned long const *)(element + 0x20), values[0], values[1], values[2], values[3], values[4],
+					(uint32_t)*(uint32_t const *)(element + 0x20), values[0], values[1], values[2], values[3], values[4],
 					values[5]);
 			}
 			for (point = 0; point < physics->mass_points.count; point++)
@@ -3386,7 +3386,7 @@ static void vehicle_tag_report(
 				struct mass_point_definition *element = TAG_BLOCK_GET_ELEMENT(&physics->mass_points, point,
 					struct mass_point_definition);
 
-				platform_log("scene packs: vehicle: mass point %ld: %.31s, powered %d, node %d, mass %.3f (relative %.3f), density %.3f "
+				platform_log("scene packs: vehicle: mass point %d: %.31s, powered %d, node %d, mass %.3f (relative %.3f), density %.3f "
 					"(relative %.3f), at %.3f %.3f %.3f, friction %d %.3f %.3f, radius %.3f", point, element->name,
 					element->powered_mass_point_index, element->model_node_index, element->mass, element->relative_mass,
 					element->density, element->relative_density, element->position.x, element->position.y, element->position.z,
@@ -3437,7 +3437,7 @@ boolean scene_packs_command(
 		for (index = 0; index < scene_packs.pack_count; index++)
 		{
 			struct scene_pack_slot const *slot = &scene_packs.packs[index];
-			unsigned long hash = 2166136261UL, cleared = 0, at;
+			uint32_t hash = 2166136261UL, cleared = 0, at;
 
 			if (state_get(slot) != _scene_pack_state_loaded)
 				continue;
@@ -3446,8 +3446,8 @@ boolean scene_packs_command(
 				hash = ((hash ^ slot->tags[at]) * 16777619UL) & 0xFFFFFFFFUL;
 				cleared += slot->tags[at] == 0xCD;
 			}
-			platform_log("scene packs: %s: hash %08lx, %lu of %lu bytes cleared, at +%lu KB", slot->name, hash, cleared, slot->bytes,
-				(unsigned long)(slot->tags - (unsigned char *)physical_memory_get_tag_cache_base_address()) / 1024);
+			platform_log("scene packs: %s: hash %08x, %u of %u bytes cleared, at +%u KB", slot->name, hash, cleared, slot->bytes,
+				(uint32_t)(slot->tags - (unsigned char *)physical_memory_get_tag_cache_base_address()) / 1024);
 		}
 		return TRUE;
 	}
@@ -3456,15 +3456,15 @@ boolean scene_packs_command(
 	front of the first local player, a vehicle ridden at once with ride */
 	if (!strcmp(word, "spawn") && name[0])
 	{
-		long roots[SCENE_PACK_MAXIMUM_ROOTS];
+		int32_t roots[SCENE_PACK_MAXIMUM_ROOTS];
 		int root = 0;
 		char ride[8];
 		short count = scene_packs_roots(name, roots, SCENE_PACK_MAXIMUM_ROOTS);
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 		struct object_placement_data placement;
-		long object_index;
+		int32_t object_index;
 
 		ride[0] = 0;
 		sscanf(arguments, "%*s %*s %d %7s", &root, ride);
@@ -3509,12 +3509,12 @@ boolean scene_packs_command(
 	button takes) said */
 	if (!strcmp(word, "approach") && name[0])
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long nearest = NONE;
+		int32_t nearest = NONE;
 		real nearest_distance = 1e9f;
 		short seat = (short)atoi(name), found = NONE, state;
 		real_point3d entry, exit;
@@ -3560,7 +3560,7 @@ boolean scene_packs_command(
 	is in, where, and its vitality */
 	if (!strcmp(word, "where"))
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 		struct object_datum *vehicle = unit && unit->object.parent_object_index != NONE ?
@@ -3584,12 +3584,12 @@ boolean scene_packs_command(
 	vehicle */
 	if (!strcmp(word, "ride"))
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long nearest = NONE;
+		int32_t nearest = NONE;
 		real nearest_distance = 1e9f;
 
 		if (!unit)
@@ -3615,10 +3615,10 @@ boolean scene_packs_command(
 	the player's vehicle, by seat, and where */
 	if (!strcmp(word, "board") || !strcmp(word, "riders"))
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
-		long vehicle_index = unit ? unit->object.parent_object_index : NONE;
+		int32_t vehicle_index = unit ? unit->object.parent_object_index : NONE;
 		struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 
 		if (!vehicle)
@@ -3631,7 +3631,7 @@ boolean scene_packs_command(
 			struct game_globals *globals = scenario_get_game_globals();
 			struct game_globals_multiplayer_information *information = globals && globals->multiplayer_information.count ?
 				TAG_BLOCK_GET_ELEMENT(&globals->multiplayer_information, 0, struct game_globals_multiplayer_information) : NULL;
-			long biped_tag = information ? information->unit.index : NONE;
+			int32_t biped_tag = information ? information->unit.index : NONE;
 			int wanted = atoi(name), made = 0;
 			short seat;
 			struct unit_definition *definition = (struct unit_definition *)tag_get('unit', vehicle->definition_index);
@@ -3639,7 +3639,7 @@ boolean scene_packs_command(
 			for (seat = 1; biped_tag != NONE && definition && seat < definition->unit.seats.count && made < wanted; seat++)
 			{
 				struct object_placement_data placement;
-				long biped_index;
+				int32_t biped_index;
 
 				object_placement_data_new(&placement, biped_tag, NONE);
 				placement.position = vehicle->object.position;
@@ -3663,7 +3663,7 @@ boolean scene_packs_command(
 		{
 			struct object_iterator iterator;
 			struct object_datum *object;
-			long riders = 0;
+			int32_t riders = 0;
 
 			object_iterator_new(&iterator, _object_mask_unit, 0);
 			while ((object = object_iterator_next(&iterator)) != NULL)
@@ -3679,7 +3679,7 @@ boolean scene_packs_command(
 						object->object.position.x, object->object.position.y, object->object.position.z);
 				}
 			}
-			platform_log("scene packs: riders: %ld in %s at %.2f %.2f %.2f", riders, tag_get_name(vehicle->definition_index),
+			platform_log("scene packs: riders: %d in %s at %.2f %.2f %.2f", riders, tag_get_name(vehicle->definition_index),
 				vehicle->object.position.x, vehicle->object.position.y, vehicle->object.position.z);
 		}
 		return TRUE;
@@ -3689,7 +3689,7 @@ boolean scene_packs_command(
 	{
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long projectiles = 0, alive = 0, dead = 0, vehicles = 0;
+		int32_t projectiles = 0, alive = 0, dead = 0, vehicles = 0;
 
 		object_iterator_new(&iterator, _object_mask_projectile, 0);
 		while (object_iterator_next(&iterator))
@@ -3704,7 +3704,7 @@ boolean scene_packs_command(
 			else
 				alive++;
 		}
-		platform_log("scene packs: census: %ld projectiles, %ld characters alive, %ld dead, %ld vehicles", projectiles, alive,
+		platform_log("scene packs: census: %d projectiles, %d characters alive, %d dead, %d vehicles", projectiles, alive,
 			dead, vehicles);
 		return TRUE;
 	}
@@ -3729,11 +3729,11 @@ boolean scene_packs_command(
 		{
 			struct scene_pack_slot const *slot = &scene_packs.packs[index];
 
-			platform_log("scene packs: %s: %s, %ld tags from %ld, %lu KB of the tag cache%s%s", slot->name,
+			platform_log("scene packs: %s: %s, %d tags from %d, %u KB of the tag cache%s%s", slot->name,
 				scene_packs_state_name(state_get(slot)), slot->count, slot->first_index, slot->bytes / 1024,
 				slot->why[0] ? "; " : "", slot->why);
 		}
-		platform_log("scene packs: %d packs, %lu KB of the tag cache held", scene_packs.pack_count,
+		platform_log("scene packs: %d packs, %u KB of the tag cache held", scene_packs.pack_count,
 			scene_packs.reserved / 1024);
 		return TRUE;
 	}

@@ -29,15 +29,15 @@ think ... is a tag index" halt, Oct 23). HALO_H2_NO_WEAPON_COUNTERS: none
 
 /* (render_epoch.c: changes with every map and game state replaced; the
 shader images' and the digits' tags looked up for that one) */
-extern unsigned long halo_map_generation;
-static unsigned long h2si_generation, h2wc_generation;
+extern uint32_t halo_map_generation;
+static uint32_t h2si_generation, h2wc_generation;
 
 void platform_log(const char *format, ...);
 
 static struct
 {
-	long scenario;
-	long digits[2][10];  /* the tens' and ones' shader tags 0..9; NONE */
+	int32_t scenario;
+	int32_t digits[2][10];  /* the tens' and ones' shader tags 0..9; NONE */
 } h2wc = { NONE };
 
 /* a Halo 2 shader's other images, picked by its object's input
@@ -53,11 +53,11 @@ enum
 
 static struct
 {
-	long scenario;
-	long count;
+	int32_t scenario;
+	int32_t count;
 	struct
 	{
-		long base, shader;
+		int32_t base, shader;
 		short input;     /* 0 position, 1 power, 2 random constant, 3 the vehicle's model variant (its number: index + 1) */
 		float low, high;
 	} images[H2_SHADER_IMAGES];
@@ -66,7 +66,7 @@ static struct
 static void h2_shader_images_find(void)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 
 	h2si.scenario = global_scenario_index;
 	h2si_generation = halo_map_generation;
@@ -80,11 +80,11 @@ static void h2_shader_images_find(void)
 		int image, used = 0;
 		float low, high;
 		struct tag_iterator bases;
-		long base;
+		int32_t base;
 
 		if (!mark || strncmp(name, "h2\\", 3) || sscanf(mark + 7, "%d %31s %f %f%n", &image, input, &low, &high, &used) != 4 ||
 			image < 1 || (strcmp(input, "position") && strcmp(input, "power") && strcmp(input, "random_constant") && strcmp(input, "variant")) ||
-			mark - name >= (long)sizeof(base_name) - 8)
+			mark - name >= (int32_t)sizeof(base_name) - 8)
 		{
 			continue;
 		}
@@ -107,17 +107,17 @@ static void h2_shader_images_find(void)
 /* an object's "random constant" (Halo 2's object function input): its datum index through a linear congruential step,
 the high half over 65535 - 0..1, the same each frame and on every machine
 that numbers the object alike */
-static real h2_object_random_constant(long object_index)
+static real h2_object_random_constant(int32_t object_index)
 {
-	unsigned long step = (unsigned long)object_index * 0x19660DUL + 0x3C6EF35FUL;
+	uint32_t step = (uint32_t)object_index * 0x19660DUL + 0x3C6EF35FUL;
 
 	return (real)((step & 0xFFFFFFFFUL) >> 16) / 65535.0f;
 }
 
 /* the shader to draw a part of shader with: its image the object's input picks */
-static long h2_shader_image_shader(long object_index, long shader)
+static int32_t h2_shader_image_shader(int32_t object_index, int32_t shader)
 {
-	long k;
+	int32_t k;
 	boolean any = FALSE;
 
 	/* (the map's generation too: consecutive maps' scenarios can have the same tag index) */
@@ -151,7 +151,7 @@ static long h2_shader_image_shader(long object_index, long shader)
 			if (log && value != logged)
 			{
 				logged = value;
-				platform_log("h2 shader image: object %08lx %s %.3f", (unsigned long)object_index,
+				platform_log("h2 shader image: object %08x %s %.3f", (uint32_t)object_index,
 					h2si.images[k].input == 3 ? "variant" : h2si.images[k].input == 2 ? "random constant" : h2si.images[k].input ? "power" : "position", value);
 			}
 		}
@@ -172,11 +172,11 @@ enum
 
 static struct
 {
-	long scenario;
-	long count;
+	int32_t scenario;
+	int32_t count;
 	struct
 	{
-		long base, twin;
+		int32_t base, twin;
 		char owner[64];
 	} twins[H2_HOLOGRAM_TWINS];
 } h2ht = { NONE };
@@ -184,7 +184,7 @@ static struct
 static void h2_hologram_twins_find(void)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 
 	h2ht.scenario = global_scenario_index;
 	h2ht.count = 0;
@@ -195,9 +195,9 @@ static void h2_hologram_twins_find(void)
 		char const *mark = name ? strstr(name, " hologram ") : NULL;
 		char base_name[256];
 		struct tag_iterator bases;
-		long base;
+		int32_t base;
 
-		if (!mark || strncmp(name, "h2\\", 3) || mark - name >= (long)sizeof(base_name) || !mark[10])
+		if (!mark || strncmp(name, "h2\\", 3) || mark - name >= (int32_t)sizeof(base_name) || !mark[10])
 			continue;
 		/* (its base: the shader, and the model shader made of it - "NAME
 		model", which a model's parts draw with) */
@@ -220,11 +220,11 @@ static void h2_hologram_twins_find(void)
 	}
 }
 
-static long h2_hologram_shader(long object_index, long shader)
+static int32_t h2_hologram_shader(int32_t object_index, int32_t shader)
 {
 	struct object_datum *object, *root;
 	char const *root_name, *slash;
-	long k, root_index, steps;
+	int32_t k, root_index, steps;
 
 	if (h2ht.scenario != global_scenario_index)
 		h2_hologram_twins_find();
@@ -265,23 +265,23 @@ static long h2_hologram_shader(long object_index, long shader)
 
 /* (models.c) the shader tag to draw a part of shader tag shader with, the
 object (the weapon, first or third person) its own */
-long h2_weapon_counter_shader(long object_index, long shader)
+int32_t h2_weapon_counter_shader(int32_t object_index, int32_t shader)
 {
 	struct object_datum *object;
-	long rounds, place, digit, which;
+	int32_t rounds, place, digit, which;
 
 	/* (a vehicle attached to the level's hologram character: drawn as the
 	hologram, h2_hologram_shader) */
 	if (shader != NONE)
 	{
-		long twin = h2_hologram_shader(object_index, shader);
+		int32_t twin = h2_hologram_shader(object_index, shader);
 
 		if (twin != shader)
 			return twin;
 	}
 	/* (a shader whose image the object picks: h2_shader_image_shader) */
 	{
-		long picked = shader != NONE ? h2_shader_image_shader(object_index, shader) : shader;
+		int32_t picked = shader != NONE ? h2_shader_image_shader(object_index, shader) : shader;
 
 		if (picked != shader)
 			return picked;
@@ -296,7 +296,7 @@ long h2_weapon_counter_shader(long object_index, long shader)
 		for (which = 0; which < 2; which++)
 			for (digit = 0; digit < 10; digit++)
 			{
-				snprintf(name, sizeof(name), "h2\\shaders\\digits %s %ld", which ? "ones" : "tens", digit);
+				snprintf(name, sizeof(name), "h2\\shaders\\digits %s %d", which ? "ones" : "tens", digit);
 				h2wc.digits[which][digit] = tag_loaded('schi', name);
 			}
 	}

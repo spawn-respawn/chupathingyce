@@ -93,8 +93,8 @@ enum
 
 static struct
 {
-	long biped_index;
-	long machine_index;
+	int32_t biped_index;
+	int32_t machine_index;
 	short node_index;
 	short ticks;
 	/* (the machine's move under it this tick: kept by a rider that leaves -
@@ -109,7 +109,7 @@ static boolean riders_ever;
 
 static struct
 {
-	long machine_index;
+	int32_t machine_index;
 	short node_count;
 	real_matrix4x3 nodes[MAXIMUM_NODES];
 } before;
@@ -118,7 +118,7 @@ static struct
 enum { MAXIMUM_KILLING_MACHINES = 16 };
 static struct
 {
-	long machine_index;
+	int32_t machine_index;
 	real position;
 } killing[MAXIMUM_KILLING_MACHINES];
 
@@ -126,7 +126,7 @@ static struct
 
 void platform_log(char const *format, ...);
 /* damage.c: killed as a fall kills (NONE: nobody's) */
-void damage_kill_object_for_player(long object_index, long player_index);
+void damage_kill_object_for_player(int32_t object_index, int32_t player_index);
 
 /* (HALO_H2_MACHINE_RIDE_LOG=1: each contact and carry logged) */
 static boolean logging(
@@ -156,12 +156,12 @@ static boolean enabled(
 /* ---------- public code */
 
 void h2_machine_rider_contact(
-	long biped_index,
-	long machine_index,
+	int32_t biped_index,
+	int32_t machine_index,
 	real_point3d const *point,
 	real_vector3d const *normal)
 {
-	long free_slot = NONE, k;
+	int32_t free_slot = NONE, k;
 	short node_index;
 	real_point3d start;
 	real_vector3d down;
@@ -182,8 +182,8 @@ void h2_machine_rider_contact(
 		collision.type != _collision_result_object || collision.object_index != machine_index || collision.node_index < 0)
 	{
 		if (logging())
-			platform_log("h2 machine riders: %08lx touches %08lx at %.2f %.2f %.2f, no node under it", (unsigned long)biped_index,
-				(unsigned long)machine_index, point->x, point->y, point->z);
+			platform_log("h2 machine riders: %08x touches %08x at %.2f %.2f %.2f, no node under it", (uint32_t)biped_index,
+				(uint32_t)machine_index, point->x, point->y, point->z);
 		return;
 	}
 	node_index = collision.node_index;
@@ -218,10 +218,10 @@ void h2_machine_rider_contact(
 }
 
 void h2_machine_rider_no_contact(
-	long biped_index,
+	int32_t biped_index,
 	real_vector3d *velocity)
 {
-	long k;
+	int32_t k;
 
 	if (!riders_ever)
 		return;
@@ -242,8 +242,8 @@ void h2_machine_rider_no_contact(
 			velocity->j += riders[k].carried.j;
 			velocity->k += riders[k].carried.k;
 			if (logging())
-				platform_log("h2 machine riders: %08lx left %08lx, its move %.3f %.3f %.3f kept", (unsigned long)biped_index,
-					(unsigned long)riders[k].machine_index, riders[k].carried.i, riders[k].carried.j, riders[k].carried.k);
+				platform_log("h2 machine riders: %08x left %08x, its move %.3f %.3f %.3f kept", (uint32_t)biped_index,
+					(uint32_t)riders[k].machine_index, riders[k].carried.i, riders[k].carried.j, riders[k].carried.k);
 			set_real_vector3d(&riders[k].carried, 0.0f, 0.0f, 0.0f);
 		}
 	}
@@ -255,10 +255,10 @@ these again - 06b's Key, an elevator, slid its riders off its front at
 twice its speed - and only these turn him with a node that turns: the Key's
 transform) */
 boolean h2_machine_rider_carries(
-	long biped_index,
-	long machine_index)
+	int32_t biped_index,
+	int32_t machine_index)
 {
-	long k;
+	int32_t k;
 
 	if (!enabled())
 		return FALSE;
@@ -271,10 +271,10 @@ boolean h2_machine_rider_carries(
 }
 
 void h2_machine_riders_begin(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct object_datum *machine;
-	long k;
+	int32_t k;
 	short node, count;
 
 	/* (ptick.h) a machine of a level with riders is not speculated: the
@@ -308,7 +308,7 @@ void h2_machine_riders_begin(
 
 /* a machine of collision damage moved: what its collision now holds killed */
 static void machine_collision_damage(
-	long machine_index)
+	int32_t machine_index)
 {
 	static int setting = -1;
 	struct machine_datum *machine;
@@ -316,7 +316,7 @@ static void machine_collision_damage(
 	struct collision_model_instance instance;
 	struct object_iterator iterator;
 	struct object_datum *unit;
-	long slot = NONE, k;
+	int32_t slot = NONE, k;
 	boolean moved;
 
 	if (setting < 0)
@@ -387,8 +387,8 @@ static void machine_collision_damage(
 			continue;
 		if (logging())
 		{
-			platform_log("h2 machine damage: %08lx (%s) killed by %08lx (%s) at %.2f %.2f %.2f", (unsigned long)iterator.index,
-				tag_get_name(unit->definition_index), (unsigned long)machine_index, tag_get_name(machine->definition_index),
+			platform_log("h2 machine damage: %08x (%s) killed by %08x (%s) at %.2f %.2f %.2f", (uint32_t)iterator.index,
+				tag_get_name(unit->definition_index), (uint32_t)machine_index, tag_get_name(machine->definition_index),
 				points[n].x, points[n].y, points[n].z);
 		}
 		damage_kill_object_for_player(iterator.index, NONE);
@@ -396,10 +396,10 @@ static void machine_collision_damage(
 }
 
 void h2_machine_riders_end(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct object_datum *machine;
-	long k;
+	int32_t k;
 
 	/* (ptick.h: h2_machine_riders_begin stopped a speculation on a level with riders) */
 	if (HALO_PTICK_SPECULATING())
@@ -460,11 +460,11 @@ void h2_machine_riders_end(
 			moved.z = biped->object.position.z + delta.k * t;
 		}
 		if (logging())
-			platform_log("h2 machine riders: %08lx on %08lx node %d carried %.3f %.3f %.3f to %.2f %.2f %.2f (its velocity %.3f %.3f %.3f, tick %ld)",
-				(unsigned long)riders[k].biped_index, (unsigned long)machine_index, (int)riders[k].node_index,
+			platform_log("h2 machine riders: %08x on %08x node %d carried %.3f %.3f %.3f to %.2f %.2f %.2f (its velocity %.3f %.3f %.3f, tick %d)",
+				(uint32_t)riders[k].biped_index, (uint32_t)machine_index, (int)riders[k].node_index,
 				moved.x - biped->object.position.x, moved.y - biped->object.position.y, moved.z - biped->object.position.z,
 				moved.x, moved.y, moved.z, biped->object.translational_velocity.i, biped->object.translational_velocity.j,
-				biped->object.translational_velocity.k, (long)game_time_get());
+				biped->object.translational_velocity.k, (int32_t)game_time_get());
 		riders[k].carried.i = moved.x - biped->object.position.x;
 		riders[k].carried.j = moved.y - biped->object.position.y;
 		riders[k].carried.k = moved.z - biped->object.position.z;
@@ -494,14 +494,14 @@ HALO_H2_OUTSIDE_COLLISION=0 turns it off. */
 
 enum { MAXIMUM_OUTSIDE = 256 };
 
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* (a Halo 3 level's scenario: h3\<map>, h3_level.c) */
 static boolean h3_scenario_level(
 	void)
 {
-	static long seen_index = NONE;
-	static unsigned long seen_generation;
+	static int32_t seen_index = NONE;
+	static uint32_t seen_generation;
 	static boolean answer;
 
 	if (seen_index != global_scenario_index || seen_generation != halo_map_generation)
@@ -514,8 +514,8 @@ static boolean h3_scenario_level(
 	}
 	return answer;
 }
-static long outside_machines[MAXIMUM_OUTSIDE];
-static long outside_machine_count;
+static int32_t outside_machines[MAXIMUM_OUTSIDE];
+static int32_t outside_machine_count;
 
 static boolean outside_enabled(
 	void)
@@ -534,7 +534,7 @@ static boolean outside_enabled(
 /* (the noted object is still a machine, or outside the leaves, with its
 collision) */
 static boolean outside_machine_valid(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 
@@ -543,15 +543,15 @@ static boolean outside_machine_valid(
 }
 
 void h2_machine_outside_note(
-	long object_index)
+	int32_t object_index)
 {
-	long count = __atomic_load_n(&outside_machine_count, __ATOMIC_ACQUIRE), k, free_slot = NONE;
+	int32_t count = __atomic_load_n(&outside_machine_count, __ATOMIC_ACQUIRE), k, free_slot = NONE;
 
 	if (!outside_enabled() || !outside_machine_valid(object_index))
 		return;
 	for (k = 0; k < count; k++)
 	{
-		long noted = __atomic_load_n(&outside_machines[k], __ATOMIC_ACQUIRE);
+		int32_t noted = __atomic_load_n(&outside_machines[k], __ATOMIC_ACQUIRE);
 
 		if (noted == object_index)
 			return;
@@ -570,7 +570,7 @@ void h2_machine_outside_note(
 		if (count >= MAXIMUM_OUTSIDE || (count >= 64 && !h3_scenario_level() && !outside_256))
 		{
 			/* (HALO_H2_OUTSIDE_LOG: each object left out past the limit, once) */
-			static long dropped[128];
+			static int32_t dropped[128];
 			static int dropped_count;
 			int d;
 
@@ -583,8 +583,8 @@ void h2_machine_outside_note(
 					struct object_datum const *left = object_get(object_index);
 
 					dropped[dropped_count++] = object_index;
-					platform_log("outside collision: past the limit (%ld): %08lx %s at %.2f %.2f %.2f not noted", count,
-						(unsigned long)object_index, tag_get_name(left->definition_index), left->object.position.x,
+					platform_log("outside collision: past the limit (%d): %08x %s at %.2f %.2f %.2f not noted", count,
+						(uint32_t)object_index, tag_get_name(left->definition_index), left->object.position.x,
 						left->object.position.y, left->object.position.z);
 				}
 			}
@@ -595,9 +595,9 @@ void h2_machine_outside_note(
 		{
 			struct object_datum const *noted = object_get(object_index);
 
-			platform_log("outside collision: noted %08lx %s at %.2f %.2f %.2f (flags %08lx), %ld noted",
-				(unsigned long)object_index, tag_get_name(noted->definition_index), noted->object.position.x,
-				noted->object.position.y, noted->object.position.z, (unsigned long)noted->object.flags, count + 1);
+			platform_log("outside collision: noted %08x %s at %.2f %.2f %.2f (flags %08x), %d noted",
+				(uint32_t)object_index, tag_get_name(noted->definition_index), noted->object.position.x,
+				noted->object.position.y, noted->object.position.z, (uint32_t)noted->object.flags, count + 1);
 		}
 		__atomic_store_n(&outside_machines[free_slot], object_index, __ATOMIC_RELEASE);
 		__atomic_store_n(&outside_machine_count, count + 1, __ATOMIC_RELEASE);
@@ -612,11 +612,11 @@ short h2_machine_outside_count(
 	return outside_enabled() ? (short)__atomic_load_n(&outside_machine_count, __ATOMIC_ACQUIRE) : 0;
 }
 
-long h2_machine_outside_get(
+int32_t h2_machine_outside_get(
 	short index,
 	boolean leafless)
 {
-	long object_index;
+	int32_t object_index;
 
 	if (index < 0 || index >= MAXIMUM_OUTSIDE)
 		return NONE;

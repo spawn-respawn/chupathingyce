@@ -71,7 +71,7 @@ struct h3_spartan_skeleton
 	float inverse[H3_SPARTAN_MAXIMUM_NODES][13];
 	/* (a skeleton of a loaded level's biped, not the source map's: its nodes as
 	a model tag holds them, node_size bytes each, for the model made) */
-	unsigned long node_size;
+	uint32_t node_size;
 	unsigned char *nodes;
 };
 
@@ -92,9 +92,9 @@ struct h3_spartan_part
 	/* (an armoury's) which slot and which of its choices it is drawn for */
 	short slot;
 	short choice;
-	long vertex_count;
+	int32_t vertex_count;
 	struct h3_spartan_vertex *vertices;
-	long triangle_count;
+	int32_t triangle_count;
 	unsigned short *triangles;  /* three each */
 };
 
@@ -108,7 +108,7 @@ struct h3_spartan_bitmap
 	unsigned short format;
 	unsigned short mipmaps;
 	unsigned char *pixels;
-	unsigned long size;
+	uint32_t size;
 };
 
 /* a material as this engine's model shaders and Halo 2's per-pixel model pass
@@ -130,7 +130,7 @@ struct h3_spartan_material
 	float bump_scale[2];
 	/* the highlight: its colour facing and glancing (0xRRGGBB), its curve
 	(Halo 2's _h2_specular_type_*), its strength 0..1 */
-	unsigned long specular_color, specular_glancing_color;
+	uint32_t specular_color, specular_glancing_color;
 	unsigned char specular_type;
 	float specular_strength;
 	/* the reflection: its strength and colour facing and glancing */
@@ -154,9 +154,9 @@ struct h3_spartan
 	short bitmap_count;
 	struct h3_spartan_bitmap bitmaps[H3_SPARTAN_MAXIMUM_BITMAPS];
 	float radius;
-	long triangles;
-	long vertices;
-	unsigned long source_bytes;  /* what was read of shared.map, inflated */
+	int32_t triangles;
+	int32_t vertices;
+	uint32_t source_bytes;  /* what was read of shared.map, inflated */
 	/* the slots and each one's choices: one and one but for an armoury */
 	short slot_count;
 	short slot_choices[H3_SPARTAN_MAXIMUM_SLOTS];
@@ -207,7 +207,7 @@ struct h3_model_catalog
 		short permutation_count;
 		char permutations[H3_CATALOG_MAXIMUM_PERMUTATIONS][H3_CATALOG_NAME_SIZE];
 	} regions[H3_CATALOG_MAXIMUM_REGIONS];
-	unsigned long identity;
+	uint32_t identity;
 };
 
 /* ---------- prototypes/H3_SPARTAN.C */
@@ -220,7 +220,7 @@ boolean h3_spartan_offered(
 /* halo3\maps' folder (ending in a separator): FALSE if there is none */
 boolean h3_spartan_maps_directory(
 	char *out,
-	unsigned long out_size);
+	uint32_t out_size);
 
 /* a model's catalog read from the player's files: FALSE if it cannot be */
 boolean h3_model_catalog_read(
@@ -248,7 +248,7 @@ struct h3_spartan *h3_spartan_read(
 	char const *look,
 	struct h3_cache_read_control const *control,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 void h3_spartan_free(
 	struct h3_spartan *spartan);
@@ -261,11 +261,11 @@ NULL: each region's "base", else its first with a mesh); no idle, no hands.
 NULL and why if it cannot be. The cache stays the caller's */
 struct h3_spartan *h3_model_read(
 	struct h3_cache *cache,
-	long mode_tag,
+	int32_t mode_tag,
 	char const *look,
 	struct h3_cache_read_control const *control,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* every region's permutations, written to the log (h3_spartan_command) */
 void h3_spartan_log_permutations(
@@ -276,11 +276,11 @@ read in one pass: pixels[i] NULL where a tag could not be read (DXT1/3/5 and
 A8R8G8B8 are); each freed with h3_bitmap_free */
 void h3_bitmaps_read_rgba(
 	struct h3_cache *cache,
-	long const *tags,
-	long count,
+	int32_t const *tags,
+	int32_t count,
 	unsigned char **pixels,
-	unsigned long *widths,
-	unsigned long *heights);
+	uint32_t *widths,
+	uint32_t *heights);
 void h3_bitmap_free(
 	unsigned char *pixels);
 

@@ -26,7 +26,7 @@ void p2p_ed25519_sign(const unsigned char *seed, const unsigned char *public_key
 #define KEY_SIZE 32
 #define PLAYER_ID_SIZE 16
 
-static void wipe(void *data, unsigned long size)
+static void wipe(void *data, uint32_t size)
 {
 	volatile unsigned char *bytes = (volatile unsigned char *)data;
 

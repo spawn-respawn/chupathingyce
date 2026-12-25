@@ -29,7 +29,7 @@ HALO_H3_TURRET_SHOULDER=x: the sideways step, of the camera's distance
 #include <stdlib.h>
 #include <string.h>
 
-boolean h3_weapon_camera_following(long unit_index)
+boolean h3_weapon_camera_following(int32_t unit_index)
 {
 	static int setting = -1;
 	struct unit_datum *unit;
@@ -37,7 +37,7 @@ boolean h3_weapon_camera_following(long unit_index)
 	struct weapon_definition *definition;
 	char const *scenario;
 	short slot;
-	long weapon_index;
+	int32_t weapon_index;
 
 	if (setting < 0)
 		setting = !(getenv("HALO_H3_TURRET_CAMERA") && !atoi(getenv("HALO_H3_TURRET_CAMERA")));
@@ -62,7 +62,7 @@ boolean h3_weapon_camera_following(long unit_index)
 
 /* (following_camera.c) the camera's sideways step over the right shoulder
 while a turret is carried: offset's j (to the right) by depth */
-void h3_weapon_camera_shoulder(long unit_index, float depth, real_vector3d *offset)
+void h3_weapon_camera_shoulder(int32_t unit_index, float depth, real_vector3d *offset)
 {
 	static float shoulder = -1.0f;
 

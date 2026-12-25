@@ -22,9 +22,9 @@ that the readers behind them are reached).
 #undef p2p_open
 #undef p2p_equal
 
-static unsigned long clock_now = 5000000;
+static uint32_t clock_now = 5000000;
 
-unsigned long p2p_now(void)
+uint32_t p2p_now(void)
 {
 	return clock_now;
 }
@@ -46,7 +46,7 @@ int fuzz_equal(const void *first, const void *second, int size)
 	return 1;
 }
 
-void posix_random_bytes(void *buffer, unsigned long size)
+void posix_random_bytes(void *buffer, uint32_t size)
 {
 	memset(buffer, 0x21, size);
 }
@@ -187,7 +187,7 @@ int p2p_local_candidates(struct p2p_candidate *candidates, int maximum_count, co
 
 	for (index = 0; index < 2 && index < maximum_count; index++)
 	{
-		candidates[index].address = 0x0100007F + (unsigned long)index;
+		candidates[index].address = 0x0100007F + (uint32_t)index;
 		candidates[index].port = 0x1234;
 	}
 	return index;
@@ -218,7 +218,7 @@ int p2p_peer_reoffered(const unsigned char *identifier, const unsigned char *sec
 	return count >= 0;
 }
 
-unsigned long p2p_resolve(const char *host)
+uint32_t p2p_resolve(const char *host)
 {
 	(void)host;
 	return 0;

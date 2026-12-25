@@ -91,7 +91,7 @@ struct h2_graph *h3_animation_graph_make(
 	short const *node_parents,
 	short node_count,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	(void)biped_name;
 	(void)node_names;
@@ -111,10 +111,10 @@ void h3_animation_source_close(
 
 struct h3_animation_source *h3_animation_source_open(
 	struct h3_cache *cache,
-	long jmad_tag,
+	int32_t jmad_tag,
 	struct h2_graph_source *source,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	(void)cache;
 	(void)jmad_tag;
@@ -137,14 +137,14 @@ void h3_campaign_clear(void)
 
 void h3_campaign_gather(
 	struct h3_cache *cache,
-	unsigned long scenario)
+	uint32_t scenario)
 {
 	(void)cache;
 	(void)scenario;
 }
 
 void h3_campaign_squad_encounter(
-	long h3_squad,
+	int32_t h3_squad,
 	short encounter)
 {
 	(void)h3_squad;
@@ -165,8 +165,8 @@ boolean h3_level_direct_in_place_range(unsigned char **first, unsigned char **en
 	return FALSE;
 }
 
-boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, long path_size, char *why,
-	long why_size)
+boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, int32_t path_size, char *why,
+	int32_t why_size)
 {
 	(void)maps_directory;
 	(void)name;
@@ -186,8 +186,8 @@ boolean h3_level_direct_header(char const *name, void *header)
 	return FALSE;
 }
 
-boolean h3_level_direct_make(char const *name, unsigned char *tags, unsigned long room, void *header, char *why,
-	long why_size)
+boolean h3_level_direct_make(char const *name, unsigned char *tags, uint32_t room, void *header, char *why,
+	int32_t why_size)
 {
 	(void)name;
 	(void)tags;
@@ -198,7 +198,7 @@ boolean h3_level_direct_make(char const *name, unsigned char *tags, unsigned lon
 	return FALSE;
 }
 
-boolean h3_level_direct_read(unsigned long offset, unsigned long size, void *buffer)
+boolean h3_level_direct_read(uint32_t offset, uint32_t size, void *buffer)
 {
 	(void)offset;
 	(void)size;
@@ -211,7 +211,7 @@ void h3_level_direct_unload_named(char const *name)
 	(void)name;
 }
 
-void h3_level_direct_room_remember(char const *name, unsigned long room)
+void h3_level_direct_room_remember(char const *name, uint32_t room)
 {
 	(void)name;
 	(void)room;
@@ -219,11 +219,11 @@ void h3_level_direct_room_remember(char const *name, unsigned long room)
 
 struct h3_spartan *h3_model_read(
 	struct h3_cache *cache,
-	long mode_tag,
+	int32_t mode_tag,
 	char const *look,
 	struct h3_cache_read_control const *control,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	(void)cache;
 	(void)mode_tag;
@@ -242,7 +242,7 @@ void h3_spartan_free(
 
 boolean h3_spartan_maps_directory(
 	char *out,
-	unsigned long out_size)
+	uint32_t out_size)
 {
 	if (out && out_size)
 		out[0] = 0;

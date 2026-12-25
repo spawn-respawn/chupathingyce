@@ -192,7 +192,7 @@ def make_tags():
         for character, code in enumerate(struct.unpack(f"<{len(encoded) // 2}H", encoded)):
             image.put(at + character * 2, "H", code)
 
-    # a grenade HUD with one multitexture overlay (source/interface/hud_draw.c)
+    # a grenade HUD with one multitexture overlay (games/halo/ui/hud_draw.c)
     grenades = image.reserve(504)
     overlay = image.reserve(480)
     image.put(grenades + 0x7C, "I", 1)

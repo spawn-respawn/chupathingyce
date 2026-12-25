@@ -98,16 +98,16 @@ struct h2_map_layout
 {
 	/* a bitmap's data block (bitm +0x44): an element's size, and in it its
 	resource reference and its stored bytes */
-	unsigned long bitmap_data_size;
-	unsigned long bitmap_data_reference;
-	unsigned long bitmap_data_bytes;
+	uint32_t bitmap_data_size;
+	uint32_t bitmap_data_reference;
+	uint32_t bitmap_data_bytes;
 	/* the lightmaps' default brightness and saturation (a source's pages are
 	stored brighter or darker) */
 	float lightmap_scale;
 	float lightmap_saturation;
 	float lightmap_gamma;
 	/* an animation graph's (jmad +0x2C) entry */
-	unsigned long animation_size;
+	uint32_t animation_size;
 	/* the HUD's units (nhdt offsets, its images' size) to MCC's: the Xbox's
 	half (640x480 to 1280x960) */
 	short hud_units;
@@ -140,9 +140,9 @@ struct h2_map_layout const *h2_map_source_layout(
 /* an animation entry's field (MCC's offset: what the makers read) in this
 map's source's entry; 0xFFFFFFFF where the source has none (the Xbox's data
 reference: h2_animation_entry_data reads either's data) */
-unsigned long h2_map_source_animation_field(
+uint32_t h2_map_source_animation_field(
 	struct h2_cache const *cache,
-	unsigned long mcc_offset);
+	uint32_t mcc_offset);
 
 /* whether a maker works on this map's source (HALO_H2_SUBSYSTEMS may say
 otherwise for a run) */
@@ -168,12 +168,12 @@ buffers are both sources' alike. */
 unsigned char *h2_map_source_section_vertices(
 	struct h2_cache const *cache,
 	unsigned char const *raw,
-	unsigned long size,
+	uint32_t size,
 	unsigned char const *descriptors,
-	long count,
+	int32_t count,
 	unsigned char const **buffers,
-	unsigned long *sizes,
-	void *(*alloc)(unsigned long size));
+	uint32_t *sizes,
+	void *(*alloc)(uint32_t size));
 
 /* a bitmap tag's image (its bitmap data element index): its size, type,
 format and flags, and its top level's pixels linear - DXT blocks, or the
@@ -182,17 +182,17 @@ are linear, in textures.dat): malloc's, *bytes their size; NULL if not */
 struct h2_map_bitmap_image
 {
 	unsigned short width, height, depth, type, format, flags, mipmaps;
-	unsigned long reference, size;
+	uint32_t reference, size;
 };
 boolean h2_map_source_bitmap_image(
 	struct h2_cache *cache,
-	unsigned long bitmap_address,
-	long index,
+	uint32_t bitmap_address,
+	int32_t index,
 	struct h2_map_bitmap_image *image);
 unsigned char *h2_map_source_bitmap_top(
 	struct h2_cache *cache,
 	struct h2_map_bitmap_image const *image,
-	unsigned long *bytes);
+	uint32_t *bytes);
 
 /* (as h2_map_source_bitmap_top) its top level as B G R A bytes, width x
 height of them - DXT1/3/5, 32-bit, 16-bit and 8-bit formats (a8, y8, ay8) decoded -; NULL
@@ -208,13 +208,13 @@ fonts folder inside its maps folder; the same files) */
 boolean h2_map_source_fonts_folder(
 	char const *maps_folder,
 	char *out,
-	long out_size);
+	int32_t out_size);
 /* a font index's file in a fonts folder (either source's) */
 boolean h2_map_source_font_file(
 	char const *folder,
-	long index,
+	int32_t index,
 	char *name,
-	long name_size);
+	int32_t name_size);
 
 /* as h2_map_source_supports, for a map file not open (its header read) */
 boolean h2_map_source_file_supports(
@@ -226,6 +226,6 @@ void h2_map_source_log(
 	struct h2_cache const *cache);
 
 /* the Xbox's P8 bump palette (format 17), 256 A8R8G8B8 normals */
-unsigned long const *h2_map_source_p8_bump_palette(void);
+uint32_t const *h2_map_source_p8_bump_palette(void);
 
 #endif

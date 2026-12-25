@@ -87,7 +87,7 @@ no HALO_PORT_HDR: these are the functions render.c calls) */
 object_level_shaded */
 static real_vector3d scene_sun;
 static boolean scene_sun_valid;
-static unsigned long scene_frame;
+static uint32_t scene_frame;
 
 /* whether the game's own lighting of an object has the level's shadow in it
 already: the object stands where no sky is (a cave, a tunnel: lit with no
@@ -96,12 +96,12 @@ from the lightmap there, as one). Then the level's traced shadow is not
 laid over it a second time (custom bit 17, rt_trace.comp's: its own parts'
 and the other objects' shadows still are). Asked once a frame for each
 ultimate parent */
-static boolean object_level_shaded(long object_index, const struct object_datum *object)
+static boolean object_level_shaded(int32_t object_index, const struct object_datum *object)
 {
-	static unsigned long asked[2048];
+	static uint32_t asked[2048];
 	static boolean answers[2048];
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index), cluster_index;
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index), cluster_index;
 	struct collision_result collision;
 	real_vector3d toward;
 	boolean shaded;
@@ -141,7 +141,7 @@ scene: about where its projected shadow, faded by the camouflage
 (the weapon a camouflaged unit holds is drawn with the unit's effect) under
 active camouflage, as drawn this frame. Its shadow, its occlusion and its
 reflection in the trace would show where an invisible player or AI is */
-static boolean object_camouflaged(long object_index)
+static boolean object_camouflaged(int32_t object_index)
 {
 	while (object_index != NONE)
 	{
@@ -169,7 +169,7 @@ static void object_level_shaded_frame(const struct halo_ml_frame *frame)
 }
 
 int config_boolean(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 /* bitmaps.c's: the P8 bump maps' colors (and alpha) */
 extern pixel32 global_vector_palette[];
 
@@ -189,7 +189,7 @@ struct ml_sky_light
 	struct tag_reference lens_flare;
 	char marker_name[TAG_STRING_LENGTH + 1];
 	byte pad30[0x1C];
-	unsigned long flags;
+	uint32_t flags;
 	real_rgb_color color;
 	real power;
 	real test_distance;
@@ -267,7 +267,7 @@ static boolean surface_is_sky(const struct collision_surface *surface)
 
 static int collision_bsp_triangles(const struct collision_bsp *bsp, int *vertex_count)
 {
-	long surface_index;
+	int32_t surface_index;
 	int vertices = 0, triangles = 0;
 
 	if (!scratch_fit(bsp->surfaces.count * MAXIMUM_VERTICES_PER_COLLISION_SURFACE,
@@ -335,7 +335,7 @@ static void scene_level(void)
 	level_materials = global_structure_bsp_get() ? &global_structure_bsp_get()->collision_materials : NULL;
 	triangles = collision_bsp_triangles(global_collision_bsp, &vertices);
 	level_materials = NULL;
-	error(_error_silent, "modern lighting: the level's collision BSP, %ld surfaces, %d left out (invisible or sky)",
+	error(_error_silent, "modern lighting: the level's collision BSP, %d surfaces, %d left out (invisible or sky)",
 		global_collision_bsp->surfaces.count, scene.skipped);
 	scene.level_ready = ml_rt_static_mesh(global_collision_bsp, scene.positions, vertices, scene.indices, triangles);
 }
@@ -353,8 +353,8 @@ static int scene_objects(const real_point3d *camera)
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
 		struct collision_model_instance instance;
-		long object_index = iterator.index;
-		long parent;
+		int32_t object_index = iterator.index;
+		int32_t parent;
 		short node_index;
 		unsigned int mask, custom;
 		real distance;
@@ -442,7 +442,7 @@ struct ml_model_geometry
 
 struct ml_model_geometry_part
 {
-	unsigned long flags;
+	uint32_t flags;
 	short shader_index;
 	char previous_part_index;
 	char next_part_index;
@@ -463,7 +463,7 @@ struct ml_model_shader_reference
 	struct tag_reference shader;
 	short permutation_index;
 	word pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 typedef char ml_model_geometry_part_size_assert[sizeof(struct ml_model_geometry_part) == 0x68 ? 1 : -1];
@@ -545,7 +545,7 @@ the model, not drawn whole) */
 
 /* the surfaces' alpha: the texture's number (>= 0), -1 opaque, -2 none (a
 surface the trace leaves out) */
-static int bitmap_alpha(long bitmap_group_index, short permutation)
+static int bitmap_alpha(int32_t bitmap_group_index, short permutation)
 {
 	struct bitmap_group *group;
 	struct bitmap_data *bitmap;
@@ -578,7 +578,7 @@ static real scale_or_one(real value)
 }
 
 /* a transparent shader's first map: its bitmap and scale */
-static boolean transparent_first_map(struct ml_shader_transparent *shader, boolean chicago, long *bitmap,
+static boolean transparent_first_map(struct ml_shader_transparent *shader, boolean chicago, int32_t *bitmap,
 	float scale[2])
 {
 	const byte *map;
@@ -627,7 +627,7 @@ static int shader_surface(struct shader *shader, short permutation, const real_v
 	case ML_SHADER_TYPE_TRANSPARENT_GENERIC:
 	{
 		struct ml_shader_transparent *transparent = (struct ml_shader_transparent *)shader;
-		long bitmap;
+		int32_t bitmap;
 
 		/* (a see-through one casts nothing; an alpha-tested one, as its
 		first map's alpha) */
@@ -646,7 +646,7 @@ static int shader_surface(struct shader *shader, short permutation, const real_v
 /* the level's render geometry, once a BSP */
 static void scene_level_render(struct structure_bsp *structure_bsp)
 {
-	long lightmap_index;
+	int32_t lightmap_index;
 	int materials = 0, alpha_tested = 0, left_out = 0;
 
 	if (!ml_rt_level_begin(structure_bsp))
@@ -655,14 +655,14 @@ static void scene_level_render(struct structure_bsp *structure_bsp)
 	{
 		struct structure_lightmap *lightmap =
 			TAG_BLOCK_GET_ELEMENT(&structure_bsp->lightmaps, lightmap_index, struct structure_lightmap);
-		long material_index;
+		int32_t material_index;
 
 		for (material_index = 0; material_index < lightmap->materials.count; material_index++)
 		{
 			struct structure_material *material =
 				TAG_BLOCK_GET_ELEMENT(&lightmap->materials, material_index, struct structure_material);
 			const void *vertices;
-			long vertex_count;
+			int32_t vertex_count;
 			float scale[2];
 			int surface;
 
@@ -724,7 +724,7 @@ static int part_mesh(struct ml_model_geometry_part *part)
 
 static boolean full_model_detail(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean full = FALSE;
 
 	if (read_at != config_changes())
@@ -737,7 +737,7 @@ static boolean full_model_detail(void)
 
 /* the level of detail render_model draws the model at, for the object's
 size on the screen (render_objects.c's object_get_level_of_detail_pixels) */
-static short object_detail_level(long object_index, struct object_datum *object, const struct model *model)
+static short object_detail_level(int32_t object_index, struct object_datum *object, const struct model *model)
 {
 	real pixels;
 	short level = ML_DETAIL_LEVELS - 1;
@@ -764,7 +764,7 @@ static short object_detail_level(long object_index, struct object_datum *object,
 }
 
 /* an object's parts as render_model draws them; their count */
-static int object_parts(long object_index, struct object_datum *object, struct model *model,
+static int object_parts(int32_t object_index, struct object_datum *object, struct model *model,
 	struct ml_rt_part_use *uses)
 {
 	short region_count = 0, region_index, level = object_detail_level(object_index, object, model);
@@ -836,11 +836,11 @@ static int scene_objects_render(const real_point3d *camera)
 	object_iterator_new(&iterator, _object_mask_all, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long object_index = iterator.index;
+		int32_t object_index = iterator.index;
 		struct object_definition *definition;
 		struct model *model;
 		real_matrix4x3 *nodes;
-		long parent;
+		int32_t parent;
 		unsigned int mask, custom;
 		short node_count, node_index;
 		int part_count;
@@ -943,7 +943,7 @@ static void frame_sun(struct halo_ml_frame *frame, short sky_index)
 {
 	struct ml_sky *sky = (struct ml_sky *)scenario_get_sky(sky_index);
 	real best = 0.0f;
-	long index;
+	int32_t index;
 
 	if (!sky)
 		return;
@@ -1002,7 +1002,7 @@ static boolean frame_make(const struct render_camera *camera, struct halo_ml_fra
 	frame->viewer_instance = -1;
 	if (structure_bsp)
 	{
-		long cluster_index = cluster_index_from_point(structure_bsp, (real_point3d *)&global_window_parameters.camera.position);
+		int32_t cluster_index = cluster_index_from_point(structure_bsp, (real_point3d *)&global_window_parameters.camera.position);
 
 		if (cluster_index != NONE && cluster_index >= 0 && cluster_index < structure_bsp->clusters.count)
 		{

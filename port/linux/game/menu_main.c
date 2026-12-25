@@ -41,11 +41,11 @@ click B.
 #include <stdio.h>
 #include <string.h>
 
-short ui_widget_port_screen_rows(long *tags, short maximum);
+short ui_widget_port_screen_rows(int32_t *tags, short maximum);
 short ui_widget_port_screen_row_focused(void);
 void ui_widget_port_screen_row_focus(short index);
 boolean ui_widget_port_screen_press(short button);
-long ui_widget_port_active_screen_tag(void);
+int32_t ui_widget_port_active_screen_tag(void);
 boolean main_menu_screen_is_active(void);
 void attract_mode_reset_timer(void);
 void main_version_box_drawn(void);
@@ -101,7 +101,7 @@ widgets) */
 boolean menu_main_shown(
 	void)
 {
-	long tag = ui_widget_port_active_screen_tag();
+	int32_t tag = ui_widget_port_active_screen_tag();
 	char const *name = tag != NONE ? tag_get_name(tag) : NULL;
 
 	return name && !_stricmp(name, MAIN_MENU) && main_menu_screen_is_active();
@@ -195,7 +195,7 @@ static short row_at(
 static void main_pointer(
 	struct halo_ui_pointer const *pointer)
 {
-	long tags[MAXIMUM_ROWS];
+	int32_t tags[MAXIMUM_ROWS];
 	short count = ui_widget_port_screen_rows(tags, MAXIMUM_ROWS);
 	short row;
 
@@ -230,7 +230,7 @@ static void main_pointer(
 static void main_render(
 	void)
 {
-	long tags[MAXIMUM_ROWS];
+	int32_t tags[MAXIMUM_ROWS];
 	short count = ui_widget_port_screen_rows(tags, MAXIMUM_ROWS);
 	short focused = ui_widget_port_screen_row_focused();
 	short row;

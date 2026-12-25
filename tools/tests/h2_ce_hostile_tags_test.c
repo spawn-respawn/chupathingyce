@@ -74,7 +74,7 @@ static void put(uint32_t offset, uint32_t value)
 /* one tag of group, its root at ROOT, with a block at field in it of one
 element at LYING_ADDRESS; or, with inner, a block of one element in the tags
 at ROOT + 0x1000 whose own block at inner lies */
-static void one_tag(struct h2_ce_map_tags *tags, char const *group, uint32_t field, long inner)
+static void one_tag(struct h2_ce_map_tags *tags, char const *group, uint32_t field, int32_t inner)
 {
 	memset(tag_area, 0, sizeof(tag_area));
 	memset(tags, 0, sizeof(*tags));

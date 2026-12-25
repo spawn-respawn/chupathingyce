@@ -79,12 +79,12 @@ struct h3ct_title
 
 struct h3ct_kept
 {
-	long shown_up_to, finished_up_to;
+	int32_t shown_up_to, finished_up_to;
 	/* the navigation points raised: each a cutscene flag (NONE: a free
 	place), its place and how far over it the marker sits */
 	struct
 	{
-		long flag;
+		int32_t flag;
 		float position[3], offset;
 	} nav_points[H3CT_MAXIMUM_NAV_POINTS];
 };
@@ -95,15 +95,15 @@ static struct
 {
 	boolean loaded;
 	char map[64];
-	long title_count;
+	int32_t title_count;
 	struct h3ct_title titles[H3CT_MAXIMUM_TITLES];
-	long objective_count;
+	int32_t objective_count;
 	wchar_t objectives[H3CT_MAXIMUM_OBJECTIVES][H3CT_TEXT];
 
 	/* what shows: a chapter title and the HUD's objective line, each a
 	title's entry and the tick it began (NONE: none) */
-	long title, title_start;
-	long line, line_start;
+	int32_t title, title_start;
+	int32_t line, line_start;
 	/* the primary objectives known and done: the last index of each (NONE: none) */
 	struct h3ct_kept now, checkpoint;
 } h3ct;
@@ -133,17 +133,17 @@ static boolean h3ct_drawn(void)
 
 /* UTF-8 to wide characters (the map's text; letters past the first plane
 left out). A line break stays a '\n': the strings' own, or their "|n" */
-static void h3ct_wide(wchar_t *out, long size, char const *in)
+static void h3ct_wide(wchar_t *out, int32_t size, char const *in)
 {
 	unsigned char const *p = (unsigned char const *)in;
-	long n = 0;
+	int32_t n = 0;
 
 	while (p && *p && n < size - 1)
 	{
-		unsigned long c = *p++;
+		uint32_t c = *p++;
 
 		if (c >= 0xE0 && c < 0xF0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80)
-			c = ((c & 0x0F) << 12) | ((unsigned long)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
+			c = ((c & 0x0F) << 12) | ((uint32_t)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
 		else if (c >= 0xC0 && c < 0xE0 && (p[0] & 0xC0) == 0x80)
 			c = ((c & 0x1F) << 6) | (p[0] & 0x3F), p += 1;
 		else if (c >= 0x80)
@@ -157,9 +157,9 @@ static void h3ct_wide(wchar_t *out, long size, char const *in)
 	out[n] = 0;
 }
 
-static void h3ct_plain(char *out, long size, wchar_t const *in)
+static void h3ct_plain(char *out, int32_t size, wchar_t const *in)
 {
-	long n = 0;
+	int32_t n = 0;
 
 	for (; in && *in && n < size - 1; in++)
 		out[n++] = *in == '\n' ? '/' : *in < 0x7F ? (char)*in : '?';
@@ -188,10 +188,10 @@ void h3_campaign_text_clear(void)
 	h3ct_forget();
 }
 
-void h3_campaign_text_load(struct h3_cache *cache, unsigned long scenario)
+void h3_campaign_text_load(struct h3_cache *cache, uint32_t scenario)
 {
-	long count = 0, first = 0, range = 0, i, strings;
-	unsigned long elements = 0;
+	int32_t count = 0, first = 0, range = 0, i, strings;
+	uint32_t elements = 0;
 
 	h3_campaign_text_clear();
 	if (!cache || !scenario)
@@ -204,7 +204,7 @@ void h3_campaign_text_load(struct h3_cache *cache, unsigned long scenario)
 	{
 		for (i = 0; i < count && i < H3CT_MAXIMUM_TITLES; i++)
 		{
-			unsigned long at = elements + H3CT_TITLE_SIZE * (unsigned long)i, name = h3_cache_read32(cache, at), c;
+			uint32_t at = elements + H3CT_TITLE_SIZE * (uint32_t)i, name = h3_cache_read32(cache, at), c;
 			struct h3ct_title *title = &h3ct.titles[i];
 			char const *text = range > 0 ? h3_cache_locale_text(cache, name, first, range) : NULL;
 			int k;
@@ -212,7 +212,7 @@ void h3_campaign_text_load(struct h3_cache *cache, unsigned long scenario)
 			snprintf(title->name, sizeof(title->name), "%s", h3_cache_string(cache, name));
 			h3ct_wide(title->text, H3CT_TEXT, text ? text : "");
 			for (k = 0; k < 4; k++)
-				title->bounds[k] = h3_cache_read16(cache, at + 4 + 2 * (unsigned long)k);
+				title->bounds[k] = h3_cache_read16(cache, at + 4 + 2 * (uint32_t)k);
 			title->horizontal = h3_cache_read16(cache, at + 0xC);
 			title->vertical = h3_cache_read16(cache, at + 0xE);
 			title->font = h3_cache_read16(cache, at + 0x10);
@@ -235,7 +235,7 @@ void h3_campaign_text_load(struct h3_cache *cache, unsigned long scenario)
 				char plain[H3CT_TEXT];
 
 				h3ct_plain(plain, sizeof(plain), title->text);
-				platform_log("h3 text: title %ld [%s] \"%s\" bounds %d %d %d %d justify %d %d font %d colour %d %d %d shadow %d %d %d times %.2f %.2f %.2f",
+				platform_log("h3 text: title %d [%s] \"%s\" bounds %d %d %d %d justify %d %d font %d colour %d %d %d shadow %d %d %d times %.2f %.2f %.2f",
 					i, title->name, plain, title->bounds[0], title->bounds[1], title->bounds[2], title->bounds[3], title->horizontal, title->vertical,
 					title->font, title->color[0], title->color[1], title->color[2], title->shadow[0], title->shadow[1], title->shadow[2],
 					(double)title->fade_in, (double)title->up, (double)title->fade_out);
@@ -248,7 +248,7 @@ void h3_campaign_text_load(struct h3_cache *cache, unsigned long scenario)
 	{
 		for (i = 0; i < range && i < H3CT_MAXIMUM_OBJECTIVES; i++)
 		{
-			unsigned long id = 0;
+			uint32_t id = 0;
 			char const *text = h3_cache_locale_text_at(cache, first + i, &id);
 
 			h3ct_wide(h3ct.objectives[i], H3CT_TEXT, text ? text : "");
@@ -257,20 +257,20 @@ void h3_campaign_text_load(struct h3_cache *cache, unsigned long scenario)
 				char plain[H3CT_TEXT];
 
 				h3ct_plain(plain, sizeof(plain), h3ct.objectives[i]);
-				platform_log("h3 text: objective %ld [%s] \"%s\"", i, h3_cache_string(cache, id), plain);
+				platform_log("h3 text: objective %d [%s] \"%s\"", i, h3_cache_string(cache, id), plain);
 			}
 		}
 		h3ct.objective_count = i;
 	}
 	h3ct.loaded = TRUE;
-	platform_log("h3 text: %s: %ld chapter titles, %ld objective lines", h3ct.map, h3ct.title_count, h3ct.objective_count);
+	platform_log("h3 text: %s: %d chapter titles, %d objective lines", h3ct.map, h3ct.title_count, h3ct.objective_count);
 }
 
 /* a title by its name (a script's argument's text), or by its index where
 the name is none of them; NONE: no such title */
-long h3_campaign_text_title_named(char const *name, long index)
+int32_t h3_campaign_text_title_named(char const *name, int32_t index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; name && name[0] && i < h3ct.title_count; i++)
 	{
@@ -280,7 +280,7 @@ long h3_campaign_text_title_named(char const *name, long index)
 	return index >= 0 && index < h3ct.title_count ? index : NONE;
 }
 
-boolean h3_campaign_text_title_show(long title)
+boolean h3_campaign_text_title_show(int32_t title)
 {
 	if (title < 0 || title >= h3ct.title_count)
 		return FALSE;
@@ -289,7 +289,7 @@ boolean h3_campaign_text_title_show(long title)
 	return TRUE;
 }
 
-boolean h3_campaign_text_line_show(long title)
+boolean h3_campaign_text_line_show(int32_t title)
 {
 	if (title < 0 || title >= h3ct.title_count)
 		return FALSE;
@@ -299,7 +299,7 @@ boolean h3_campaign_text_line_show(long title)
 }
 
 /* a title's words as plain text (the log's) */
-char const *h3_campaign_text_title_words(long title)
+char const *h3_campaign_text_title_words(int32_t title)
 {
 	static char plain[H3CT_TEXT];
 
@@ -311,7 +311,7 @@ char const *h3_campaign_text_title_words(long title)
 
 /* the primary objectives: known up to index, done up to index (a call
 never takes one back), or all forgotten */
-void h3_campaign_text_objectives(int what, long index)
+void h3_campaign_text_objectives(int what, int32_t index)
 {
 	if (what == H3_CAMPAIGN_TEXT_OBJECTIVES_CLEAR)
 		h3ct.now.shown_up_to = h3ct.now.finished_up_to = NONE;
@@ -321,14 +321,14 @@ void h3_campaign_text_objectives(int what, long index)
 		h3ct.now.finished_up_to = index;
 }
 
-long h3_campaign_text_objective_count(void)
+int32_t h3_campaign_text_objective_count(void)
 {
 	return h3ct.objective_count;
 }
 
 /* a primary objective's line (NULL: none), whether the mission has shown it
 and whether it is done */
-wchar_t const *h3_campaign_text_objective(long index, boolean *shown, boolean *finished)
+wchar_t const *h3_campaign_text_objective(int32_t index, boolean *shown, boolean *finished)
 {
 	if (index < 0 || index >= h3ct.objective_count)
 		return NULL;
@@ -339,7 +339,7 @@ wchar_t const *h3_campaign_text_objective(long index, boolean *shown, boolean *f
 	return h3ct.objectives[index];
 }
 
-char const *h3_campaign_text_objective_words(long index)
+char const *h3_campaign_text_objective_words(int32_t index)
 {
 	static char plain[H3CT_TEXT];
 
@@ -350,7 +350,7 @@ char const *h3_campaign_text_objective_words(long index)
 }
 
 /* a navigation point raised over a cutscene flag (on), or taken down */
-void h3_campaign_text_nav_point(boolean on, long flag, float const *position, float offset)
+void h3_campaign_text_nav_point(boolean on, int32_t flag, float const *position, float offset)
 {
 	int k, spare = NONE;
 
@@ -420,7 +420,7 @@ stands in, sized to capitals as tall: STAND-IN. */
 #define H3CT_TITLE_STORED 0.68f
 
 /* a title's alpha n updates after its call (over: it is gone) */
-static float h3ct_title_alpha(struct h3ct_title const *title, long n, boolean *over)
+static float h3ct_title_alpha(struct h3ct_title const *title, int32_t n, boolean *over)
 {
 	float fade_in = title->fade_in * 30.0f, fade_out = title->fade_out * 30.0f, end = (title->up + title->fade_out) * 30.0f;
 	float alpha = 1.0f;
@@ -481,7 +481,7 @@ static void h3ct_title_draw(struct h3ct_title const *title, float alpha)
 	boolean bounded = title->bounds[3] > title->bounds[1] && title->bounds[2] > title->bounds[0];
 	short font = title->font >= 0 && title->font <= 10 ? title->font : 4;
 	wchar_t const *lines[H3CT_MAXIMUM_LINES];
-	long lengths[H3CT_MAXIMUM_LINES], line_count = 0, k, c;
+	int32_t lengths[H3CT_MAXIMUM_LINES], line_count = 0, k, c;
 	wchar_t const *p = title->text;
 	pixel32 color, shadow;
 
@@ -506,7 +506,7 @@ static void h3ct_title_draw(struct h3ct_title const *title, float alpha)
 		wchar_t const *end = wcschr(p, L'\n');
 
 		lines[line_count] = p;
-		lengths[line_count++] = end ? (long)(end - p) : (long)wcslen(p);
+		lengths[line_count++] = end ? (int32_t)(end - p) : (int32_t)wcslen(p);
 		if (!end)
 			break;
 		p = end + 1;
@@ -566,7 +566,7 @@ time, as measured: the collection's own animations fade it in then and out
 after - and its words, kept while it fades out */
 boolean h3_campaign_text_line(wchar_t const **words)
 {
-	long n;
+	int32_t n;
 
 	if (words)
 		*words = NULL;
@@ -587,7 +587,7 @@ boolean h3_campaign_text_line(wchar_t const **words)
 /* (the HUD's draw, h3_hud_messages.c) the title and the objective line that show */
 void h3_campaign_text_draw(short local_player_index)
 {
-	long now;
+	int32_t now;
 	boolean over;
 
 	if (h3ct.loaded && h3ct_drawn())

@@ -113,15 +113,15 @@ sound tag (the device sounds' agent), 0xFFFFFFFF none */
 struct h2_objanim_host
 {
 	void *context;
-	unsigned long (*alloc)(void *context, unsigned long size);
-	unsigned char *(*at)(void *context, unsigned long offset);
-	unsigned long (*block)(void *context, unsigned long field, long count, unsigned long element_size);
-	void (*data)(void *context, unsigned long field, void const *bytes, unsigned long size);
-	void (*reference)(void *context, unsigned long field, unsigned long group, unsigned long id);
+	uint32_t (*alloc)(void *context, uint32_t size);
+	unsigned char *(*at)(void *context, uint32_t offset);
+	uint32_t (*block)(void *context, uint32_t field, int32_t count, uint32_t element_size);
+	void (*data)(void *context, uint32_t field, void const *bytes, uint32_t size);
+	void (*reference)(void *context, uint32_t field, uint32_t group, uint32_t id);
 	boolean (*failed)(void *context);
-	boolean (*collision_convert)(void *context, unsigned long field, unsigned long h2, short material);
-	unsigned long (*effect_for_sound)(void *context, long h2_sound_tag);
-	unsigned long link;
+	boolean (*collision_convert)(void *context, uint32_t field, uint32_t h2, short material);
+	uint32_t (*effect_for_sound)(void *context, int32_t h2_sound_tag);
+	uint32_t link;
 };
 
 /* a machine's or control's placement's device fields (Halo 2's, the
@@ -132,8 +132,8 @@ struct h2_objanim_placement
 	boolean device;
 	short power_group;
 	short position_group;
-	unsigned long device_flags;
-	unsigned long flags;
+	uint32_t device_flags;
+	uint32_t flags;
 };
 
 /* what was made, for the log and the tests */
@@ -146,7 +146,7 @@ struct h2_objanim_report
 	short rotated, translated, scaled;
 	short collision_nodes;      /* nodes with collision */
 	short collision_dropped;    /* Halo 2 BSPs left out (a node's second) */
-	long animation_bytes;       /* this engine's frames and defaults */
+	int32_t animation_bytes;       /* this engine's frames and defaults */
 	float position_speed;       /* position units a second */
 	boolean animated, loops, control;
 	short machine_type;
@@ -161,9 +161,9 @@ extern boolean h2_objanim_scenery_nodes;
 
 struct h2_objanim *h2_objanim_make(
 	struct h2_cache *cache,
-	long object_tag,
+	int32_t object_tag,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 void h2_objanim_free(
 	struct h2_objanim *anim);
@@ -181,13 +181,13 @@ nodes, not animated, its collision node by node (the physics props turn
 its parts in the picture, ragdolls_props.c) */
 boolean h2_objanim_swings(
 	struct h2_cache *cache,
-	long object_tag);
+	int32_t object_tag);
 
 /* this engine's object type of it (7 machine, 8 control), its group
 ('mach', 'ctrl') */
 short h2_objanim_object_type(
 	struct h2_objanim const *anim);
-unsigned long h2_objanim_group(
+uint32_t h2_objanim_group(
 	struct h2_objanim const *anim);
 
 /* its model's nodes (1 or more: a model of one node keeps h2_level.c's own
@@ -205,7 +205,7 @@ boolean h2_objanim_has_collision(
 
 /* its Halo 2 sound tags (H2_OBJANIM_SOUND_*: NONE none), for the sounds'
 agent */
-long h2_objanim_sound(
+int32_t h2_objanim_sound(
 	struct h2_objanim const *anim,
 	short which);
 
@@ -218,15 +218,15 @@ the nodes block) */
 void h2_objanim_write_model_nodes(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host,
-	unsigned long model_root);
+	uint32_t model_root);
 
 /* (writing) its animation graph (antr): the root's offset, 0 if none */
-unsigned long h2_objanim_write_graph(
+uint32_t h2_objanim_write_graph(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host);
 
 /* (writing) its collision model (coll): the root's offset, 0 if none */
-unsigned long h2_objanim_write_collision(
+uint32_t h2_objanim_write_collision(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host);
 
@@ -236,13 +236,13 @@ part written by h2_level.c) */
 void h2_objanim_write_device(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host,
-	unsigned long root);
+	uint32_t root);
 
 /* a machine's or control's placement's device fields (its scenario
 placement at address: the same offsets for both) */
 void h2_objanim_placement_read(
 	struct h2_cache *cache,
-	unsigned long address,
+	uint32_t address,
 	struct h2_objanim_placement *placement);
 
 /* this engine's placement's device fields (a machine's or control's
@@ -254,10 +254,10 @@ void h2_objanim_placement_write(
 
 /* the scenario's device groups written (this engine's scenario's device
 groups field at field): how many */
-long h2_objanim_write_device_groups(
+int32_t h2_objanim_write_device_groups(
 	struct h2_cache *cache,
 	struct h2_objanim_host const *host,
-	unsigned long field);
+	uint32_t field);
 
 /* ---------- (runtime) the devices' sounds
 
@@ -270,7 +270,7 @@ signature), NULL until they are merged in. */
 extern boolean (*h2_objanim_sound_hook)(char const *machine, int event, real_point3d const *position);
 
 void h2_objanim_device_event(
-	long device_index,
+	int32_t device_index,
 	short event);
 
 /* a control's prompt text (Halo 2's action string's English: this
@@ -282,9 +282,9 @@ boolean h2_objanim_has_action_text(
 in their order (those with none left out): the root's offset, 0 if not -
 the scenario's custom object names; a control's placement names its
 string by index + 1 */
-unsigned long h2_objanim_write_action_texts(
+uint32_t h2_objanim_write_action_texts(
 	struct h2_objanim const *const *anims,
-	long count,
+	int32_t count,
 	struct h2_objanim_host const *host);
 
 #endif

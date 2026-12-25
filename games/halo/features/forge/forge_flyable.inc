@@ -64,13 +64,13 @@ static struct
 /* each one's tag this map's Forge game changed (NONE: none), set again at
 every map load: the hooks below change nothing of any other tag, nor of
 any game but a Forge game's */
-static long forge_flyable_tags[NUMBEROF(forge_flyables)];
+static int32_t forge_flyable_tags[NUMBEROF(forge_flyables)];
 /* whether a campaign mission's own have been looked for, this map */
 static boolean forge_flyable_mission_done;
 
 /* a vehicle tag's index of forge_flyables, if this game changed it */
 static short forge_flyable_of_tag(
-	long tag_index)
+	int32_t tag_index)
 {
 	short flyable;
 
@@ -87,7 +87,7 @@ static short forge_flyable_of_tag(
 static short forge_flyable_hud_text(
 	wchar_t const *text)
 {
-	long list_index = hud_globals ? hud_globals->messaging.alternate_icon_text.index : NONE;
+	int32_t list_index = hud_globals ? hud_globals->messaging.alternate_icon_text.index : NONE;
 	struct string_list *list = list_index != NONE ? unicode_string_list_definition_get(list_index) : NULL;
 	short index;
 

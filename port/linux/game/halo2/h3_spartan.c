@@ -58,7 +58,7 @@ make's: h2_build_heap.h; the desktop's PC tier as before) */
 
 void platform_log(char const *format, ...);
 unsigned long long vita_host_time_us(void);
-int platform_mcc_root(char *out, unsigned long out_size);
+int platform_mcc_root(char *out, uint32_t out_size);
 
 /* ---------- constants */
 
@@ -140,17 +140,17 @@ enum
 
 struct buffer_wanted
 {
-	long vertex_count;
+	int32_t vertex_count;
 	short declaration;
 	short stride;
-	unsigned long vertex_offset, vertex_size;
-	unsigned long index_offset, index_size;
+	uint32_t vertex_offset, vertex_size;
+	uint32_t index_offset, index_size;
 	unsigned char *vertices;
 	unsigned char *indices;
 	/* (the mesh's PRT vertex stream - prt_kind 1 ambient (one byte a
 	vertex), 4 linear (four signed bytes), 9 quadratic (three 10:10:10 words), 18 quadratic as MCC stores it
 	(three groups of three signed 16-bit values and a zero pad); 0 none) */
-	unsigned long prt_offset, prt_size;
+	uint32_t prt_offset, prt_size;
 	short prt_kind, prt_stride;
 	short prt_order;            /* (prt_coefficient0's order, chosen from the data: prt_order_choose) */
 	boolean prt_float;          /* (an ambient stream as MCC stores it: one little-endian float a vertex) */
@@ -173,24 +173,24 @@ struct node_map
 /* a bitmap wanted as RGBA or as it is */
 struct image_wanted
 {
-	long tag;
+	int32_t tag;
 	short index;                 /* which of the bitmap's images */
 	unsigned short width, height, format, levels;
 	short level;                 /* the first level kept */
 	unsigned char interleave_x, interleave_y; /* (the 360's second of a pair: its blocks' place in the tiles) */
 	unsigned char *top;          /* the kept first level, if in the optional page */
-	unsigned long top_size;
+	uint32_t top_size;
 	unsigned char *chain;        /* the rest (or everything) from the required page */
-	unsigned long chain_size;
+	uint32_t chain_size;
 };
 
 /* ---------- private code */
 
-H3_ALIGN static unsigned long read32(void const *p)
+H3_ALIGN static uint32_t read32(void const *p)
 {
 	unsigned char const *b = p;
 
-	return (unsigned long)b[0] | ((unsigned long)b[1] << 8) | ((unsigned long)b[2] << 16) | ((unsigned long)b[3] << 24);
+	return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
 
 H3_ALIGN static short read16(void const *p)
@@ -202,13 +202,13 @@ H3_ALIGN static short read16(void const *p)
 
 H3_ALIGN static float readf(void const *p)
 {
-	union { unsigned long u; float f; } v;
+	union { uint32_t u; float f; } v;
 
 	v.u = read32(p);
 	return v.f;
 }
 
-H3_ALIGN static void why_set(char *why, long why_size, char const *text, char const *detail)
+H3_ALIGN static void why_set(char *why, int32_t why_size, char const *text, char const *detail)
 {
 	if (why && why_size > 0)
 		snprintf(why, (size_t)why_size, text, detail ? detail : "");
@@ -216,9 +216,9 @@ H3_ALIGN static void why_set(char *why, long why_size, char const *text, char co
 
 /* a node's name as both skeletons can be matched by: no "bip01 ", spaces as
 underscores, lower case */
-H3_ALIGN static void node_key(char const *name, char *key, unsigned long size)
+H3_ALIGN static void node_key(char const *name, char *key, uint32_t size)
 {
-	unsigned long i = 0;
+	uint32_t i = 0;
 
 	if (!strncmp(name, "bip01 ", 6))
 		name += 6;
@@ -299,7 +299,7 @@ H3_ALIGN static boolean format_plain_read(void)
 	return read != 0;
 }
 
-H3_ALIGN static unsigned long mip_bytes(unsigned short format, unsigned long w, unsigned long h)
+H3_ALIGN static uint32_t mip_bytes(unsigned short format, uint32_t w, uint32_t h)
 {
 	w = w ? w : 1;
 	h = h ? h : 1;
@@ -335,9 +335,9 @@ H3_ALIGN static boolean format_plain(unsigned short format)
 /* a DXT colour block */
 H3_ALIGN static void dxt_block(unsigned char const *b, boolean one_bit, unsigned char out[16][4])
 {
-	unsigned long c0 = (unsigned long)b[0] | ((unsigned long)b[1] << 8), c1 = (unsigned long)b[2] | ((unsigned long)b[3] << 8);
-	unsigned long bits = read32(b + 4);
-	long p[4][3];
+	uint32_t c0 = (uint32_t)b[0] | ((uint32_t)b[1] << 8), c1 = (uint32_t)b[2] | ((uint32_t)b[3] << 8);
+	uint32_t bits = read32(b + 4);
+	int32_t p[4][3];
 	int i, c;
 
 	p[0][0] = ((c0 >> 11) & 31) * 255 / 31, p[0][1] = ((c0 >> 5) & 63) * 255 / 63, p[0][2] = (c0 & 31) * 255 / 31;
@@ -357,7 +357,7 @@ H3_ALIGN static void dxt_block(unsigned char const *b, boolean one_bit, unsigned
 	}
 	for (i = 0; i < 16; i++)
 	{
-		long const *q = p[(bits >> (2 * i)) & 3];
+		int32_t const *q = p[(bits >> (2 * i)) & 3];
 
 		out[i][0] = (unsigned char)q[0];
 		out[i][1] = (unsigned char)q[1];
@@ -370,7 +370,7 @@ H3_ALIGN static void dxt_block(unsigned char const *b, boolean one_bit, unsigned
 H3_ALIGN static void dxt_alpha(unsigned char const *b, unsigned char out[16][4])
 {
 	unsigned long long bits = 0;
-	long a[8];
+	int32_t a[8];
 	int i;
 
 	for (i = 0; i < 6; i++)
@@ -395,7 +395,7 @@ H3_ALIGN static void dxt_alpha(unsigned char const *b, unsigned char out[16][4])
 H3_ALIGN static void dxn_channel(unsigned char const *b, unsigned char out[16][4])
 {
 	unsigned long long bits = 0;
-	long a[8];
+	int32_t a[8];
 	int i;
 
 	for (i = 0; i < 6; i++)
@@ -417,12 +417,12 @@ H3_ALIGN static void dxn_channel(unsigned char const *b, unsigned char out[16][4
 }
 
 /* a DXT level as RGBA (malloc's; NULL if the format is another) */
-H3_ALIGN static unsigned char *dxt_rgba(unsigned char const *data, unsigned long size, unsigned long w, unsigned long h,
+H3_ALIGN static unsigned char *dxt_rgba(unsigned char const *data, uint32_t size, uint32_t w, uint32_t h,
 	unsigned short format)
 {
-	unsigned long bw = (w + 3) / 4, bh = (h + 3) / 4, x, y;
+	uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4, x, y;
 	boolean dxt3a = format == H3_FORMAT_DXT3A_ALPHA || format == H3_FORMAT_DXT3A_MONO;
-	unsigned long block = format == 14 || format == H3_FORMAT_DXT5A_ALPHA || format == H3_FORMAT_DXT5A_MONO || format == H3_FORMAT_DXT5A || dxt3a ? 8 : 16;
+	uint32_t block = format == 14 || format == H3_FORMAT_DXT5A_ALPHA || format == H3_FORMAT_DXT5A_MONO || format == H3_FORMAT_DXT5A || dxt3a ? 8 : 16;
 	boolean single = format == H3_FORMAT_DXT5A_ALPHA || format == H3_FORMAT_DXT5A_MONO || format == H3_FORMAT_DXN_MONO_ALPHA ||
 		format == H3_FORMAT_DXT5A || dxt3a;
 	unsigned char *out;
@@ -439,12 +439,12 @@ Before, such a sheet could not be read on the 360's files and its distortion emi
 			for (x = 0; x < bw; x++)
 			{
 				unsigned char const *b = data + 8 * (y * bw + x);
-				unsigned long bits = (unsigned long)b[4] | ((unsigned long)b[5] << 8) | ((unsigned long)b[6] << 16) | ((unsigned long)b[7] << 24);
-				unsigned long i;
+				uint32_t bits = (uint32_t)b[4] | ((uint32_t)b[5] << 8) | ((uint32_t)b[6] << 16) | ((uint32_t)b[7] << 24);
+				uint32_t i;
 
 				for (i = 0; i < 16; i++)
 				{
-					unsigned long px = x * 4 + (i & 3), py = y * 4 + (i >> 2), which = (bits >> (2 * i)) & 3;
+					uint32_t px = x * 4 + (i & 3), py = y * 4 + (i >> 2), which = (bits >> (2 * i)) & 3;
 					unsigned char *o;
 					int c;
 					float nx, ny, zz;
@@ -466,7 +466,7 @@ Before, such a sheet could not be read on the 360's files and its distortion emi
 	}
 	if (format_plain(format))
 	{
-		unsigned long n = w * h, i;
+		uint32_t n = w * h, i;
 
 		if (mip_bytes(format, w, h) > size || !(out = malloc(n * 4)))
 			return NULL;
@@ -487,7 +487,7 @@ Before, such a sheet could not be read on the 360's files and its distortion emi
 				break;
 			case H3_FORMAT_A4R4G4B4:
 			{
-				unsigned long v = (unsigned long)data[2 * i] | ((unsigned long)data[2 * i + 1] << 8);
+				uint32_t v = (uint32_t)data[2 * i] | ((uint32_t)data[2 * i + 1] << 8);
 
 				o[0] = (unsigned char)(((v >> 8) & 15) * 17), o[1] = (unsigned char)(((v >> 4) & 15) * 17);
 				o[2] = (unsigned char)((v & 15) * 17), o[3] = (unsigned char)(((v >> 12) & 15) * 17);
@@ -513,7 +513,7 @@ Before, such a sheet could not be read on the 360's files and its distortion emi
 		{
 			unsigned char const *b = data + block * (y * bw + x);
 			unsigned char texels[16][4];
-			unsigned long i;
+			uint32_t i;
 
 			if (single)
 			{
@@ -548,7 +548,7 @@ Before, such a sheet could not be read on the 360's files and its distortion emi
 				dxt_alpha(b, texels);
 			for (i = 0; i < 16; i++)
 			{
-				unsigned long px = x * 4 + (i & 3), py = y * 4 + (i >> 2);
+				uint32_t px = x * 4 + (i & 3), py = y * 4 + (i >> 2);
 
 				if (px < w && py < h)
 					memcpy(out + 4 * (py * w + px), texels[i], 4);
@@ -558,9 +558,9 @@ Before, such a sheet could not be read on the 360's files and its distortion emi
 	return out;
 }
 
-H3_ALIGN static unsigned long morton(unsigned long x, unsigned long y)
+H3_ALIGN static uint32_t morton(uint32_t x, uint32_t y)
 {
-	unsigned long out = 0, bit;
+	uint32_t out = 0, bit;
 
 	for (bit = 0; bit < 12; bit++)
 		out |= ((x >> bit) & 1) << (2 * bit) | ((y >> bit) & 1) << (2 * bit + 1);
@@ -568,12 +568,12 @@ H3_ALIGN static unsigned long morton(unsigned long x, unsigned long y)
 }
 
 /* a render method's texture of name: its bitmap tag, NONE */
-H3_ALIGN static long method_texture(struct h3_cache *cache, long method_tag, char const *name)
+H3_ALIGN static int32_t method_texture(struct h3_cache *cache, int32_t method_tag, char const *name)
 {
 	struct h3_cache_tag method, template_info;
-	long count, name_count, texture_count, i;
-	unsigned long postprocess, names, textures;
-	long template_tag;
+	int32_t count, name_count, texture_count, i;
+	uint32_t postprocess, names, textures;
+	int32_t template_tag;
 
 	if (!h3_cache_tag_get(cache, method_tag, &method) ||
 		!h3_cache_block(cache, method.address + 0x28, 0x8C, &count, &postprocess) || count < 1)
@@ -592,7 +592,7 @@ H3_ALIGN static long method_texture(struct h3_cache *cache, long method_tag, cha
 		if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, names + 4 * i)), name))
 		{
 			/* (ODST's postprocess texture is 0x18 bytes, MCC Halo 3's 0x1C: h3_level.c) */
-			unsigned long texture_size = h3_level_odst() ? 0x18 : 0x1C;
+			uint32_t texture_size = h3_level_odst() ? 0x18 : 0x1C;
 			unsigned char const *texture = h3_cache_at(cache, textures + texture_size * i, texture_size);
 
 			return texture ? h3_cache_tag_from_datum(cache, read32(texture + 0xC)) : NONE;
@@ -603,11 +603,11 @@ H3_ALIGN static long method_texture(struct h3_cache *cache, long method_tag, cha
 
 /* a render method's value of name (four numbers; a colour's three, its alpha
 fourth): FALSE if its template has none */
-H3_ALIGN static boolean method_argument(struct h3_cache *cache, long method_tag, char const *name, float *out)
+H3_ALIGN static boolean method_argument(struct h3_cache *cache, int32_t method_tag, char const *name, float *out)
 {
 	struct h3_cache_tag method, template_info;
-	long count, name_count, value_count, i;
-	unsigned long postprocess, names, values;
+	int32_t count, name_count, value_count, i;
+	uint32_t postprocess, names, values;
 
 	if (!h3_cache_tag_get(cache, method_tag, &method) ||
 		!h3_cache_block(cache, method.address + 0x28, 0x8C, &count, &postprocess) || count < 1 ||
@@ -621,7 +621,7 @@ H3_ALIGN static boolean method_argument(struct h3_cache *cache, long method_tag,
 	{
 		if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, names + 4 * i)), name))
 		{
-			unsigned char const *value = h3_cache_at(cache, values + 0x10 * (unsigned long)i, 0x10);
+			unsigned char const *value = h3_cache_at(cache, values + 0x10 * (uint32_t)i, 0x10);
 			int c;
 
 			if (!value)
@@ -634,7 +634,7 @@ H3_ALIGN static boolean method_argument(struct h3_cache *cache, long method_tag,
 	return FALSE;
 }
 
-H3_ALIGN boolean h3_material_argument(struct h3_cache *cache, long method_tag, char const *name, float *out)
+H3_ALIGN boolean h3_material_argument(struct h3_cache *cache, int32_t method_tag, char const *name, float *out)
 {
 	return method_argument(cache, method_tag, name, out);
 }
@@ -642,11 +642,11 @@ H3_ALIGN boolean h3_material_argument(struct h3_cache *cache, long method_tag, c
 /* a render method's template's option of a category (the digits of its name,
 _3_2_0_1_1_2_7_0_0_1_0_0_0: albedo, bump, alpha test, specular mask, material
 model, environment map, self-illumination, blend mode...): -1 if none */
-H3_ALIGN static int method_option(struct h3_cache *cache, long method_tag, int category)
+H3_ALIGN static int method_option(struct h3_cache *cache, int32_t method_tag, int category)
 {
 	struct h3_cache_tag method;
-	long count;
-	unsigned long postprocess;
+	int32_t count;
+	uint32_t postprocess;
 	char const *path, *at;
 	int i;
 
@@ -671,31 +671,31 @@ H3_ALIGN static int method_option(struct h3_cache *cache, long method_tag, int c
 	return -1;
 }
 
-H3_ALIGN static unsigned long colour_packed(float const *c, float scale)
+H3_ALIGN static uint32_t colour_packed(float const *c, float scale)
 {
-	unsigned long out = 0;
+	uint32_t out = 0;
 	int k;
 
 	for (k = 0; k < 3; k++)
 	{
 		float v = c[k] * scale;
 
-		out = (out << 8) | (unsigned long)(v <= 0.0f ? 0 : v >= 1.0f ? 255 : (long)(v * 255.0f + 0.5f));
+		out = (out << 8) | (uint32_t)(v <= 0.0f ? 0 : v >= 1.0f ? 255 : (int32_t)(v * 255.0f + 0.5f));
 	}
 	return out;
 }
 
 /* a look's value of a name: FALSE if it names none */
-H3_ALIGN static boolean look_value(char const *look, char const *key, char *out, unsigned long size)
+H3_ALIGN static boolean look_value(char const *look, char const *key, char *out, uint32_t size)
 {
 	char const *at = look;
-	unsigned long length = (unsigned long)strlen(key);
+	uint32_t length = (uint32_t)strlen(key);
 	boolean found = FALSE;
 
 	while (at && *at)
 	{
 		char const *comma = strchr(at, ',');
-		unsigned long item = comma ? (unsigned long)(comma - at) : (unsigned long)strlen(at);
+		uint32_t item = comma ? (uint32_t)(comma - at) : (uint32_t)strlen(at);
 
 		if (item > length + 1 && at[length] == '=' && !strncmp(at, key, length) && item - length - 1 < size)
 		{
@@ -722,10 +722,10 @@ H3_ALIGN static short look_model(char const *look)
 	return look_value(look, "model", model, sizeof(model)) && !strcmp(model, "elite") ? H3_MODEL_ELITE : H3_MODEL_SPARTAN;
 }
 
-H3_ALIGN static struct h3_cache *spartan_cache(char *why, long why_size, char *directory, unsigned long directory_size, char const *mode_tag)
+H3_ALIGN static struct h3_cache *spartan_cache(char *why, int32_t why_size, char *directory, uint32_t directory_size, char const *mode_tag)
 {
 	static char const *const maps[] = H3_SPARTAN_MAPS;
-	unsigned long i;
+	uint32_t i;
 
 	if (!h3_spartan_maps_directory(directory, directory_size))
 	{
@@ -749,27 +749,27 @@ H3_ALIGN static struct h3_cache *spartan_cache(char *why, long why_size, char *d
 and its index buffer) */
 H3_ALIGN static boolean buffer_find(struct h3_resource const *r, short vertex_buffer, short index_buffer, struct buffer_wanted *b)
 {
-	unsigned long kind, at, definition, data;
+	uint32_t kind, at, definition, data;
 
 	memset(b, 0, sizeof(*b));
-	if (vertex_buffer < 0 || (unsigned long)vertex_buffer >= h3_resource_read32(r, r->root + 0x18) ||
-		index_buffer < 0 || (unsigned long)index_buffer >= h3_resource_read32(r, r->root + 0x24))
+	if (vertex_buffer < 0 || (uint32_t)vertex_buffer >= h3_resource_read32(r, r->root + 0x18) ||
+		index_buffer < 0 || (uint32_t)index_buffer >= h3_resource_read32(r, r->root + 0x24))
 	{
 		return FALSE;
 	}
 	if (!h3_resource_pointer(r, r->root + 0x1C, &kind, &at) || kind != 2 ||
-		!h3_resource_pointer(r, at + 12 * (unsigned long)vertex_buffer, &kind, &definition) || kind != 2 ||
+		!h3_resource_pointer(r, at + 12 * (uint32_t)vertex_buffer, &kind, &definition) || kind != 2 ||
 		!h3_resource_pointer(r, definition + 0x14, &kind, &data) || kind != 4)
 	{
 		return FALSE;
 	}
-	b->vertex_count = (long)h3_resource_read32(r, definition);
+	b->vertex_count = (int32_t)h3_resource_read32(r, definition);
 	b->declaration = (short)(h3_resource_read32(r, definition + 4) & 0xFFFF);
 	b->stride = (short)(h3_resource_read32(r, definition + 4) >> 16);
 	b->vertex_size = h3_resource_read32(r, definition + 8);
 	b->vertex_offset = data;
 	if (!h3_resource_pointer(r, r->root + 0x28, &kind, &at) || kind != 2 ||
-		!h3_resource_pointer(r, at + 12 * (unsigned long)index_buffer, &kind, &definition) || kind != 2 ||
+		!h3_resource_pointer(r, at + 12 * (uint32_t)index_buffer, &kind, &definition) || kind != 2 ||
 		!h3_resource_pointer(r, definition + 0x10, &kind, &data) || kind != 4)
 	{
 		return FALSE;
@@ -779,7 +779,7 @@ H3_ALIGN static boolean buffer_find(struct h3_resource const *r, short vertex_bu
 	/* (24 and 32: an Xbox 360 map's rigid and skinned vertices, made MCC's
 	36 and 44 once read - h3x_model_vertices) */
 	return b->vertex_count > 0 && b->vertex_count <= 0xFFFF && (b->stride == 36 || b->stride == 44 || b->stride == 24 || b->stride == 32) &&
-		(unsigned long)b->vertex_count * (unsigned long)b->stride <= b->vertex_size &&
+		(uint32_t)b->vertex_count * (uint32_t)b->stride <= b->vertex_size &&
 		b->vertex_offset <= r->size[0] && b->vertex_size <= r->size[0] - b->vertex_offset &&
 		b->index_offset <= r->size[0] && b->index_size <= r->size[0] - b->index_offset;
 }
@@ -804,7 +804,7 @@ H3_ALIGN static boolean prt_setting(void)
 
 H3_ALIGN static void prt_find(struct h3_resource const *r, unsigned char const *mesh, struct buffer_wanted *b, boolean x360)
 {
-	unsigned long kind, at, count = h3_resource_read32(r, r->root + 0x18);
+	uint32_t kind, at, count = h3_resource_read32(r, r->root + 0x18);
 	boolean log = getenv("HALO_H3_PRT_LOG") != NULL;
 	int slot;
 
@@ -816,10 +816,10 @@ H3_ALIGN static void prt_find(struct h3_resource const *r, unsigned char const *
 	for (slot = 1; slot < 8; slot++)
 	{
 		short vb = read16(mesh + 0x18 + 2 * slot);
-		unsigned long definition, data, vertices, word, size;
+		uint32_t definition, data, vertices, word, size;
 		short declaration, stride, found = 0;
 
-		if (vb < 0 || (unsigned long)vb >= count || !h3_resource_pointer(r, at + 12 * (unsigned long)vb, &kind, &definition) || kind != 2 ||
+		if (vb < 0 || (uint32_t)vb >= count || !h3_resource_pointer(r, at + 12 * (uint32_t)vb, &kind, &definition) || kind != 2 ||
 			!h3_resource_pointer(r, definition + 0x14, &kind, &data) || kind != 4)
 		{
 			continue;
@@ -830,7 +830,7 @@ H3_ALIGN static void prt_find(struct h3_resource const *r, unsigned char const *
 		stride = (short)(word >> 16);
 		size = h3_resource_read32(r, definition + 8);
 		if (log)
-			platform_log("h3 prt: mesh slot %d: buffer %d declaration %d stride %d count %lu size %lu (mesh vertices %ld, type bytes %02x %02x %02x)",
+			platform_log("h3 prt: mesh slot %d: buffer %d declaration %d stride %d count %u size %u (mesh vertices %d, type bytes %02x %02x %02x)",
 				slot, (int)vb, (int)declaration, (int)stride, vertices, size, b->vertex_count, mesh[0x2C], mesh[0x2E], mesh[0x2F]);
 		if (data > r->size[0] || size > r->size[0] - data || b->prt_kind)
 			continue;
@@ -838,14 +838,14 @@ H3_ALIGN static void prt_find(struct h3_resource const *r, unsigned char const *
 		four to a word (its size the vertex count, never four times it) - read from MCC's Mongoose, whose occlusion comes out as the 360's does. Before: taken for
 		a linear stream, the Mongoose's occlusion read from the float's top byte - about 1.7, fully open
 		everywhere) */
-		if (declaration == 9 && stride == 4 && vertices == (unsigned long)b->vertex_count && size >= 4 * vertices)
+		if (declaration == 9 && stride == 4 && vertices == (uint32_t)b->vertex_count && size >= 4 * vertices)
 		{
 			found = 1;
 			b->prt_float = TRUE;
 		}
-		else if (stride == 1 && (vertices == (unsigned long)b->vertex_count || vertices == (((unsigned long)b->vertex_count + 3) & ~3UL)) && size >= (unsigned long)b->vertex_count)
+		else if (stride == 1 && (vertices == (uint32_t)b->vertex_count || vertices == (((uint32_t)b->vertex_count + 3) & ~3UL)) && size >= (uint32_t)b->vertex_count)
 			found = 1;
-		else if (stride == 4 && vertices == (unsigned long)b->vertex_count && size >= 4 * vertices)
+		else if (stride == 4 && vertices == (uint32_t)b->vertex_count && size >= 4 * vertices)
 		{
 			found = 4;
 			/* (MCC's linear stream, declaration 10 as the 360's: four unsigned bytes, each (byte - 127) / 127 - MCC's byte is
@@ -856,16 +856,16 @@ H3_ALIGN static void prt_find(struct h3_resource const *r, unsigned char const *
 			about half of a mesh: those vertices drawn fully closed. HALO_H3_PRT_UNSIGNED=0: as before) */
 			b->prt_unsigned = !x360 && declaration == 10 && !(getenv("HALO_H3_PRT_UNSIGNED") && !atoi(getenv("HALO_H3_PRT_UNSIGNED")));
 		}
-		else if (stride == 12 && vertices == (unsigned long)b->vertex_count && size >= 12 * vertices)
+		else if (stride == 12 && vertices == (uint32_t)b->vertex_count && size >= 12 * vertices)
 			found = 9;
 		/* (MCC's quadratic stream, the same declaration as the 360's 12-byte one: 24 bytes a vertex, the nine
 		coefficients as three groups of three little-endian signed shorts over 32767, each group padded to 8
 		bytes - read from MCC's mp_masterchief, whose coefficients come out as the 360's do. Before:
 		not found, and the Spartan was drawn as if nothing shaded it - its area light unoccluded) */
-		else if (stride == 24 && vertices == (unsigned long)b->vertex_count && size >= 24 * vertices)
+		else if (stride == 24 && vertices == (uint32_t)b->vertex_count && size >= 24 * vertices)
 			found = 18;
 		/* (an ambient stream declared a word wide: a quarter as many "vertices" as the mesh's) */
-		else if (stride == 4 && vertices == ((unsigned long)b->vertex_count + 3) / 4 && size >= (unsigned long)b->vertex_count)
+		else if (stride == 4 && vertices == ((uint32_t)b->vertex_count + 3) / 4 && size >= (uint32_t)b->vertex_count)
 			found = 1;
 		if (found)
 		{
@@ -878,9 +878,9 @@ H3_ALIGN static void prt_find(struct h3_resource const *r, unsigned char const *
 }
 
 /* (an MCC quadratic stream's coefficient k of vertex v: group k / 3, place k % 3) */
-H3_ALIGN static float prt_short(struct buffer_wanted const *b, long v, int k)
+H3_ALIGN static float prt_short(struct buffer_wanted const *b, int32_t v, int k)
 {
-	unsigned long at = 24UL * (unsigned long)v + 8UL * (unsigned long)(k / 3) + 2UL * (unsigned long)(k % 3);
+	uint32_t at = 24UL * (uint32_t)v + 8UL * (uint32_t)(k / 3) + 2UL * (uint32_t)(k % 3);
 
 	if (at + 2 > b->prt_size)
 		return 0.282095f;
@@ -890,13 +890,13 @@ H3_ALIGN static float prt_short(struct buffer_wanted const *b, long v, int k)
 /* a vertex's occlusion from its mesh's PRT stream (AO = coefficient 0 x 3.54491 = 2 sqrt(pi); the
 ambient byte p / 255 x 3.54491, 72 fully open), 1 with no stream. order: the byte within the 32-bit word (an Xbox 360 map
 stores the words big-endian) */
-H3_ALIGN static float prt_coefficient0(struct buffer_wanted const *b, long v, int order)
+H3_ALIGN static float prt_coefficient0(struct buffer_wanted const *b, int32_t v, int order)
 {
 	if (!b->prt || !b->prt_kind || v < 0 || v >= b->vertex_count)
 		return 0.282095f;
 	if (b->prt_kind == 1 && b->prt_float)
 	{
-		unsigned long at = 4UL * (unsigned long)v;
+		uint32_t at = 4UL * (uint32_t)v;
 		unsigned int bits;
 		float f;
 
@@ -909,7 +909,7 @@ H3_ALIGN static float prt_coefficient0(struct buffer_wanted const *b, long v, in
 	}
 	if (b->prt_kind == 1)
 	{
-		unsigned long at = (unsigned long)v;
+		uint32_t at = (uint32_t)v;
 
 		if (order & 1)
 			at ^= 3UL;
@@ -917,7 +917,7 @@ H3_ALIGN static float prt_coefficient0(struct buffer_wanted const *b, long v, in
 	}
 	if (b->prt_kind == 4 && !b->prt_unsigned)
 	{
-		unsigned long at = 4UL * (unsigned long)v + ((order & 2) ? 3UL : 0UL);
+		uint32_t at = 4UL * (uint32_t)v + ((order & 2) ? 3UL : 0UL);
 
 		return at < b->prt_size ? (float)(signed char)b->prt[at] / 127.0f : 0.282095f;
 	}
@@ -925,20 +925,20 @@ H3_ALIGN static float prt_coefficient0(struct buffer_wanted const *b, long v, in
 		return prt_short(b, v, 0);
 	if (b->prt_kind == 4 && b->prt_unsigned)
 	{
-		unsigned long at = 4UL * (unsigned long)v;
+		uint32_t at = 4UL * (uint32_t)v;
 
 		return at < b->prt_size ? ((float)b->prt[at] - 127.0f) / 127.0f : 0.282095f;
 	}
 	{
-		unsigned long at = 12UL * (unsigned long)v;
-		unsigned long w;
-		long c;
+		uint32_t at = 12UL * (uint32_t)v;
+		uint32_t w;
+		int32_t c;
 
 		if (at + 4 > b->prt_size)
 			return 0.282095f;
-		w = (order & 4) ? ((unsigned long)b->prt[at] << 24) | ((unsigned long)b->prt[at + 1] << 16) | ((unsigned long)b->prt[at + 2] << 8) | b->prt[at + 3] :
-			((unsigned long)b->prt[at + 3] << 24) | ((unsigned long)b->prt[at + 2] << 16) | ((unsigned long)b->prt[at + 1] << 8) | b->prt[at];
-		c = (long)((order & 8) ? (w >> 22) & 0x3FF : w & 0x3FF);
+		w = (order & 4) ? ((uint32_t)b->prt[at] << 24) | ((uint32_t)b->prt[at + 1] << 16) | ((uint32_t)b->prt[at + 2] << 8) | b->prt[at + 3] :
+			((uint32_t)b->prt[at + 3] << 24) | ((uint32_t)b->prt[at + 2] << 16) | ((uint32_t)b->prt[at + 1] << 8) | b->prt[at];
+		c = (int32_t)((order & 8) ? (w >> 22) & 0x3FF : w & 0x3FF);
 		if (c & 0x200)
 			c -= 0x400;
 		return (float)c / 511.0f;
@@ -952,7 +952,7 @@ INFERRED from the data this way: only the widths are known beforehand, not the b
 H3_ALIGN static double prt_order_score(struct buffer_wanted const *b, int order)
 {
 	unsigned short const *strip = (unsigned short const *)b->indices;
-	long count = (long)(b->index_size / 2), k, pairs = 0, v, negative = 0;
+	int32_t count = (int32_t)(b->index_size / 2), k, pairs = 0, v, negative = 0;
 	double sum = 0.0, rough = 0.0;
 
 	for (v = 0; v < b->vertex_count; v++)
@@ -1012,14 +1012,14 @@ H3_ALIGN static void prt_order_choose(struct buffer_wanted *b, boolean x360)
 
 /* a vertex's three linear coefficients as stored (a linear stream: the word's other three bytes, going away from
 coefficient 0; a quadratic stream: the two ten-bit fields above coefficient 0 and the next word's low ten bits) */
-H3_ALIGN static void prt_linear_stored(struct buffer_wanted const *b, long v, float out[3])
+H3_ALIGN static void prt_linear_stored(struct buffer_wanted const *b, int32_t v, float out[3])
 {
 	out[0] = out[1] = out[2] = 0.0f;
 	if (!b->prt || v < 0 || v >= b->vertex_count)
 		return;
 	if (b->prt_kind == 4 && !b->prt_unsigned)
 	{
-		unsigned long at = 4UL * (unsigned long)v;
+		uint32_t at = 4UL * (uint32_t)v;
 		int k;
 
 		if (at + 4 > b->prt_size)
@@ -1029,13 +1029,13 @@ H3_ALIGN static void prt_linear_stored(struct buffer_wanted const *b, long v, fl
 	}
 	else if (b->prt_kind == 4 && b->prt_unsigned)
 	{
-		unsigned long at = 4UL * (unsigned long)v;
+		uint32_t at = 4UL * (uint32_t)v;
 		int k;
 
 		if (at + 4 > b->prt_size)
 			return;
 		for (k = 0; k < 3; k++)
-			out[k] = ((float)b->prt[at + 1 + (unsigned long)k] - 127.0f) / 127.0f;
+			out[k] = ((float)b->prt[at + 1 + (uint32_t)k] - 127.0f) / 127.0f;
 	}
 	else if (b->prt_kind == 18)
 	{
@@ -1046,8 +1046,8 @@ H3_ALIGN static void prt_linear_stored(struct buffer_wanted const *b, long v, fl
 	}
 	else if (b->prt_kind == 9)
 	{
-		unsigned long at = 12UL * (unsigned long)v, w[2];
-		long c[3];
+		uint32_t at = 12UL * (uint32_t)v, w[2];
+		int32_t c[3];
 		int k;
 
 		if (at + 8 > b->prt_size)
@@ -1056,20 +1056,20 @@ H3_ALIGN static void prt_linear_stored(struct buffer_wanted const *b, long v, fl
 		{
 			unsigned char const *q = b->prt + at + 4 * k;
 
-			w[k] = (b->prt_order & 4) ? ((unsigned long)q[0] << 24) | ((unsigned long)q[1] << 16) | ((unsigned long)q[2] << 8) | q[3] :
-				((unsigned long)q[3] << 24) | ((unsigned long)q[2] << 16) | ((unsigned long)q[1] << 8) | q[0];
+			w[k] = (b->prt_order & 4) ? ((uint32_t)q[0] << 24) | ((uint32_t)q[1] << 16) | ((uint32_t)q[2] << 8) | q[3] :
+				((uint32_t)q[3] << 24) | ((uint32_t)q[2] << 16) | ((uint32_t)q[1] << 8) | q[0];
 		}
 		if (b->prt_order & 8)
 		{
-			c[0] = (long)((w[0] >> 12) & 0x3FF);
-			c[1] = (long)((w[0] >> 2) & 0x3FF);
-			c[2] = (long)((w[1] >> 22) & 0x3FF);
+			c[0] = (int32_t)((w[0] >> 12) & 0x3FF);
+			c[1] = (int32_t)((w[0] >> 2) & 0x3FF);
+			c[2] = (int32_t)((w[1] >> 22) & 0x3FF);
 		}
 		else
 		{
-			c[0] = (long)((w[0] >> 10) & 0x3FF);
-			c[1] = (long)((w[0] >> 20) & 0x3FF);
-			c[2] = (long)(w[1] & 0x3FF);
+			c[0] = (int32_t)((w[0] >> 10) & 0x3FF);
+			c[1] = (int32_t)((w[0] >> 20) & 0x3FF);
+			c[2] = (int32_t)(w[1] & 0x3FF);
 		}
 		for (k = 0; k < 3; k++)
 			out[k] = (float)(c[k] & 0x200 ? c[k] - 0x400 : c[k]) / 511.0f;
@@ -1087,7 +1087,7 @@ H3_ALIGN static void prt_axes_choose(struct buffer_wanted *b)
 {
 	static int const orders[6][3] = { { 0, 1, 2 }, { 0, 2, 1 }, { 1, 0, 2 }, { 1, 2, 0 }, { 2, 0, 1 }, { 2, 1, 0 } };
 	double products[3][3] = { { 0.0 } }, best = -1.0, along = 0.0;
-	long v;
+	int32_t v;
 	int i, j, p, chosen = 0;
 
 	b->prt_axes_known = FALSE;
@@ -1095,7 +1095,7 @@ H3_ALIGN static void prt_axes_choose(struct buffer_wanted *b)
 		return;
 	for (v = 0; v < b->vertex_count; v++)
 	{
-		unsigned char const *in = b->vertices + (unsigned long)b->stride * (unsigned long)v;
+		unsigned char const *in = b->vertices + (uint32_t)b->stride * (uint32_t)v;
 		float c[3];
 
 		prt_linear_stored(b, v, c);
@@ -1120,9 +1120,9 @@ H3_ALIGN static void prt_axes_choose(struct buffer_wanted *b)
 }
 
 /* a vertex's linear transfer along its own normal (both in the model's space): 0.3257 on an open vertex */
-H3_ALIGN static float prt_linear_along_normal(struct buffer_wanted const *b, long v)
+H3_ALIGN static float prt_linear_along_normal(struct buffer_wanted const *b, int32_t v)
 {
-	unsigned char const *in = b->vertices + (unsigned long)b->stride * (unsigned long)v;
+	unsigned char const *in = b->vertices + (uint32_t)b->stride * (uint32_t)v;
 	float c[3], sum = 0.0f;
 	int j;
 
@@ -1141,7 +1141,7 @@ it):
   along the vertex normal, -0.55 .. 0.9), so under 0.83; a whole binormal: not carried.
 The linear transfer's part across the normal and a quadratic stream's five second-band coefficients are not carried.
 HALO_H3_PRT_KINDS: which streams are taken (1 ambient + 2 linear + 4 quadratic; all by default) */
-H3_ALIGN static void prt_vertex(struct buffer_wanted const *b, long v, float t[3], float bn[3])
+H3_ALIGN static void prt_vertex(struct buffer_wanted const *b, int32_t v, float t[3], float bn[3])
 {
 	static int kinds = -1;
 	float ao, length, scale;
@@ -1185,19 +1185,19 @@ H3_ALIGN static void prt_vertex(struct buffer_wanted const *b, long v, float t[3
 	}
 }
 
-H3_ALIGN static void prt_log(struct buffer_wanted const *b, long mesh_index, char const *name)
+H3_ALIGN static void prt_log(struct buffer_wanted const *b, int32_t mesh_index, char const *name)
 {
 	int order;
 
 	if (!b->prt || !b->prt_kind)
 	{
-		platform_log("h3 prt: %s mesh %ld: no stream (%ld vertices)", name, mesh_index, b->vertex_count);
+		platform_log("h3 prt: %s mesh %d: no stream (%d vertices)", name, mesh_index, b->vertex_count);
 		return;
 	}
 	for (order = 0; order < 16; order += b->prt_kind == 1 ? 1 : b->prt_kind == 4 ? 2 : 4)
 	{
 		unsigned short const *strip = (unsigned short const *)b->indices;
-		long count = (long)(b->index_size / 2), k, pairs = 0, v, open = 0, negative = 0;
+		int32_t count = (int32_t)(b->index_size / 2), k, pairs = 0, v, open = 0, negative = 0;
 		double sum = 0.0, rough = 0.0;
 
 		if ((b->prt_kind == 1 && order > 1) || (b->prt_kind == 4 && order > 2) || (b->prt_kind == 18 && order > 0))
@@ -1218,7 +1218,7 @@ H3_ALIGN static void prt_log(struct buffer_wanted const *b, long mesh_index, cha
 				pairs++;
 			}
 		}
-		platform_log("h3 prt: %s mesh %ld kind %d stride %d size %lu vertices %ld order %d%s: mean c0 %.4f (AO %.3f), open %.1f%%, negative %.1f%%, edge difference %.4f",
+		platform_log("h3 prt: %s mesh %d kind %d stride %d size %u vertices %d order %d%s: mean c0 %.4f (AO %.3f), open %.1f%%, negative %.1f%%, edge difference %.4f",
 			name, mesh_index, (int)b->prt_kind, (int)b->prt_stride, b->prt_size, b->vertex_count, order, order == b->prt_order ? " (chosen)" : "", sum / (double)b->vertex_count,
 			sum / (double)b->vertex_count * 3.54491, 100.0 * (double)open / (double)b->vertex_count, 100.0 * (double)negative / (double)b->vertex_count,
 			pairs ? rough / (double)pairs : 0.0);
@@ -1226,7 +1226,7 @@ H3_ALIGN static void prt_log(struct buffer_wanted const *b, long mesh_index, cha
 	if (b->prt_kind != 1 && b->vertices && b->vertex_count > 0)
 	{
 		double along = 0.0, length = 0.0, largest = 0.0, largest_length = 0.0, fit[2] = { 0.0, 0.0 };
-		long v;
+		int32_t v;
 
 		/* (along the normal against coefficient 0: the least-squares slope through zero - an open vertex has
 		0.3257 / 0.2821 = 1.155) */
@@ -1244,7 +1244,7 @@ H3_ALIGN static void prt_log(struct buffer_wanted const *b, long mesh_index, cha
 			fit[0] += (double)a * c0;
 			fit[1] += (double)c0 * c0;
 		}
-		platform_log("h3 prt: %s mesh %ld linear part: %s, model x y z = stored %c%d %c%d %c%d; along the normal: mean %.4f largest %.4f; length: mean %.4f largest %.4f; along / c0 %.3f",
+		platform_log("h3 prt: %s mesh %d linear part: %s, model x y z = stored %c%d %c%d %c%d; along the normal: mean %.4f largest %.4f; length: mean %.4f largest %.4f; along / c0 %.3f",
 			name, mesh_index, b->prt_axes_known ? "known" : "not known", b->prt_sign[0] < 0 ? '-' : '+', (int)b->prt_axis[0],
 			b->prt_sign[1] < 0 ? '-' : '+', (int)b->prt_axis[1], b->prt_sign[2] < 0 ? '-' : '+', (int)b->prt_axis[2],
 			along / (double)b->vertex_count, largest, length / (double)b->vertex_count, largest_length, fit[1] > 0.0 ? fit[0] / fit[1] : 0.0);
@@ -1292,9 +1292,9 @@ H3_ALIGN static boolean sandbox_setting(char const *name)
 
 /* (h3_level.c's rule) the power of two a side is made at: the one below it,
 or the one above when the side is within 40% of it; not more than the limit */
-H3_ALIGN static unsigned long side_made(unsigned long side, unsigned long limit)
+H3_ALIGN static uint32_t side_made(uint32_t side, uint32_t limit)
 {
-	unsigned long p = 1;
+	uint32_t p = 1;
 
 	while (p * 2 <= side)
 		p *= 2;
@@ -1305,40 +1305,40 @@ H3_ALIGN static unsigned long side_made(unsigned long side, unsigned long limit)
 	return p < 4 ? 4 : p;
 }
 
-H3_ALIGN static unsigned long base_side_limit(void)
+H3_ALIGN static uint32_t base_side_limit(void)
 {
 	char const *setting = getenv("HALO_H3_MAXIMUM_TEXTURE");
-	unsigned long limit;
+	uint32_t limit;
 
 #ifdef HALO_VITA
-	limit = setting ? (unsigned long)atol(setting) : 256;
+	limit = setting ? (uint32_t)atol(setting) : 256;
 #else
-	limit = setting ? (unsigned long)atol(setting) : MAXIMUM_BASE_SIDE;
+	limit = setting ? (uint32_t)atol(setting) : MAXIMUM_BASE_SIDE;
 #endif
 	return limit < 4 ? 4 : limit > MAXIMUM_BASE_SIDE ? MAXIMUM_BASE_SIDE : limit;
 }
 
-H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long index, unsigned long limit, struct image_wanted *image,
-	struct h3_page_request *requests, long *request_count, long *resource_kept, struct h3_resource *resources, long maximum);
+H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, int32_t tag, int32_t index, uint32_t limit, struct image_wanted *image,
+	struct h3_page_request *requests, int32_t *request_count, int32_t *resource_kept, struct h3_resource *resources, int32_t maximum);
 
-H3_ALIGN static boolean image_plan(struct h3_cache *cache, long tag, unsigned long limit, struct image_wanted *image,
-	struct h3_page_request *requests, long *request_count, long *resource_kept, struct h3_resource *resources, long maximum)
+H3_ALIGN static boolean image_plan(struct h3_cache *cache, int32_t tag, uint32_t limit, struct image_wanted *image,
+	struct h3_page_request *requests, int32_t *request_count, int32_t *resource_kept, struct h3_resource *resources, int32_t maximum)
 {
 	return image_plan_index(cache, tag, 0, limit, image, requests, request_count, resource_kept, resources, maximum);
 }
 
 /* (index: which of the bitmap's images - a weapon's counter's numbers are ten
 images, 0x38 bytes each, a resource each) */
-H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long index, unsigned long limit, struct image_wanted *image,
-	struct h3_page_request *requests, long *request_count, long *resource_kept, struct h3_resource *resources, long maximum)
+H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, int32_t tag, int32_t index, uint32_t limit, struct image_wanted *image,
+	struct h3_page_request *requests, int32_t *request_count, int32_t *resource_kept, struct h3_resource *resources, int32_t maximum)
 {
 	struct h3_cache_tag t;
-	long count, resources_count, level = 0;
-	unsigned long images, resource_list, opt_size, req_size, skip = 0, chain = 0, w, h;
+	int32_t count, resources_count, level = 0;
+	uint32_t images, resource_list, opt_size, req_size, skip = 0, chain = 0, w, h;
 	unsigned char data[0x30];
 	struct h3_resource *r;
-	long m, first_request = *request_count;
-	unsigned long interleave_skip = 0;
+	int32_t m, first_request = *request_count;
+	uint32_t interleave_skip = 0;
 	unsigned char interleave_x = 0, interleave_y = 0;
 
 	memset(image, 0, sizeof(*image));
@@ -1346,7 +1346,7 @@ H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long 
 	image->index = (short)index;
 	if (!h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'bitm' ||
 		!h3_cache_block(cache, t.address + 0x60, 0x30, &count, &images) || count < 1 || index < 0 || index >= count ||
-		!h3_cache_read(cache, images + 0x38 * (unsigned long)index, 0x30, data) ||
+		!h3_cache_read(cache, images + 0x38 * (uint32_t)index, 0x30, data) ||
 		!h3_cache_block(cache, t.address + 0x8C, 8, &resources_count, &resource_list))
 	{
 		return FALSE;
@@ -1358,15 +1358,15 @@ H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long 
 	ten 32 x 32 digits in five) */
 	if (resources_count <= index)
 	{
-		long interleaved_count;
-		unsigned long interleaved;
+		int32_t interleaved_count;
+		uint32_t interleaved;
 
 		if (!h3_cache_is_x360(cache) || !h3_cache_block(cache, t.address + 0x98, 8, &interleaved_count, &interleaved) ||
 			data[0x16] >= interleaved_count)
 		{
 			return FALSE;
 		}
-		resource_list = interleaved + 8 * (unsigned long)data[0x16];
+		resource_list = interleaved + 8 * (uint32_t)data[0x16];
 		/* (the second of a pair: its top level one 4 KB page on from the
 		first's - the pair's resource is the first's top level, the second's,
 		then the first's and the second's smaller levels, each its tiles (32
@@ -1378,17 +1378,17 @@ H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long 
 		if (data[0x17] && index > 0)
 		{
 			char const *mode = getenv("HALO_H3X_INTERLEAVE");
-			unsigned long side = mip_bytes((unsigned short)read16(data + 0xC), 4, 4) == mip_bytes((unsigned short)read16(data + 0xC), 1, 1) ? 4 : 1;
-			unsigned long block_bytes = mip_bytes((unsigned short)read16(data + 0xC), side, side);
-			unsigned long blocks_high = ((unsigned short)read16(data + 6) + side - 1) / side;
-			unsigned long blocks_wide = ((unsigned short)read16(data + 4) + side - 1) / side;
+			uint32_t side = mip_bytes((unsigned short)read16(data + 0xC), 4, 4) == mip_bytes((unsigned short)read16(data + 0xC), 1, 1) ? 4 : 1;
+			uint32_t block_bytes = mip_bytes((unsigned short)read16(data + 0xC), side, side);
+			uint32_t blocks_high = ((unsigned short)read16(data + 6) + side - 1) / side;
+			uint32_t blocks_wide = ((unsigned short)read16(data + 4) + side - 1) / side;
 
 			interleave_skip = ((((blocks_wide + 31) & ~31UL) * blocks_high * block_bytes) + 0xFFF) & ~0xFFFUL;
 			if (mode && !strcmp(mode, "offset"))
 			{
 				unsigned char before[0x30];
 
-				if (!h3_cache_read(cache, images + 0x38 * (unsigned long)(index - 1), 0x30, before) ||
+				if (!h3_cache_read(cache, images + 0x38 * (uint32_t)(index - 1), 0x30, before) ||
 					read32(data + 0x18) <= read32(before + 0x18))
 				{
 					return FALSE;
@@ -1420,7 +1420,7 @@ H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long 
 	if (*resource_kept >= maximum)
 		return FALSE;
 	r = &resources[*resource_kept];
-	if (!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, resource_list + 8 * (unsigned long)index) & 0xFFFF), r))
+	if (!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, resource_list + 8 * (uint32_t)index) & 0xFFFF), r))
 		return FALSE;
 	if (interleave_skip)
 	{
@@ -1437,8 +1437,8 @@ H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long 
 	page's when it has one -, untiled once read: models_images_untile) */
 	if (h3_cache_is_x360(cache))
 	{
-		unsigned long side = mip_bytes(image->format, 4, 4) == mip_bytes(image->format, 1, 1) ? 4 : 1;
-		unsigned long tiled = (interleave_x || interleave_y ? h3x_tiled_size : h3x_tiled_extent)((image->width + side - 1) / side,
+		uint32_t side = mip_bytes(image->format, 4, 4) == mip_bytes(image->format, 1, 1) ? 4 : 1;
+		uint32_t tiled = (interleave_x || interleave_y ? h3x_tiled_size : h3x_tiled_extent)((image->width + side - 1) / side,
 			(image->height + side - 1) / side, mip_bytes(image->format, side, side));
 		int which = r->page[1] != NONE && tiled <= r->size[1] ? 1 : r->page[0] != NONE && tiled <= r->size[0] ? 0 : -1;
 
@@ -1466,18 +1466,18 @@ H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long 
 		(base_bitmap_make), from the smallest level not under it: the level's
 		rule. Before, the level under the limit, resampled up to 1024 whatever
 		the limit: six 5.3 MB maps of Guardian's sandbox at the Vita's 256) */
-		unsigned long made = side_made(image->width > image->height ? image->width : image->height, limit);
+		uint32_t made = side_made(image->width > image->height ? image->width : image->height, limit);
 
-		while (level + 1 < image->levels && ((unsigned long)image->width >> (level + 1)) >= made && ((unsigned long)image->height >> (level + 1)) >= made)
+		while (level + 1 < image->levels && ((uint32_t)image->width >> (level + 1)) >= made && ((uint32_t)image->height >> (level + 1)) >= made)
 			level++;
 	}
 	else
 	{
-		while (level + 1 < image->levels && ((unsigned long)image->width >> level > limit || (unsigned long)image->height >> level > limit))
+		while (level + 1 < image->levels && ((uint32_t)image->width >> level > limit || (uint32_t)image->height >> level > limit))
 			level++;
 	}
 	/* (a side the levels shift to nothing: nothing to keep) */
-	if (!((unsigned long)image->width >> level) || !((unsigned long)image->height >> level))
+	if (!((uint32_t)image->width >> level) || !((uint32_t)image->height >> level))
 		return FALSE;
 	image->level = (short)level;
 	w = image->width;
@@ -1485,8 +1485,8 @@ H3_ALIGN static boolean image_plan_index(struct h3_cache *cache, long tag, long 
 	/* (the optional page holds the top levels, as many as its size says: one
 	for most maps, two for a 2048 - the Elite's -; the required page the rest) */
 	{
-		long optional_levels = 0;
-		unsigned long optional_bytes = 0, before = 0;
+		int32_t optional_levels = 0;
+		uint32_t optional_bytes = 0, before = 0;
 
 		if (r->page[1] != NONE)
 		{
@@ -1557,10 +1557,10 @@ H3_ALIGN static void image_free(struct image_wanted *image)
 }
 
 /* an image's first kept level as RGBA */
-H3_ALIGN static unsigned char *image_rgba(struct image_wanted const *image, unsigned long *w, unsigned long *h)
+H3_ALIGN static unsigned char *image_rgba(struct image_wanted const *image, uint32_t *w, uint32_t *h)
 {
-	*w = (unsigned long)image->width >> image->level;
-	*h = (unsigned long)image->height >> image->level;
+	*w = (uint32_t)image->width >> image->level;
+	*h = (uint32_t)image->height >> image->level;
 	return image->top ? dxt_rgba(image->top, image->top_size, *w, *h, image->format) :
 		image->chain ? dxt_rgba(image->chain, image->chain_size, *w, *h, image->format) : NULL;
 }
@@ -1568,7 +1568,7 @@ H3_ALIGN static unsigned char *image_rgba(struct image_wanted const *image, unsi
 /* a bitmap made in this engine's format (pixels taken: its levels one after
 another, DXT or P8 bump as h3_level.c lays them): its index */
 H3_ALIGN static short made_bitmap_add(struct h3_spartan *spartan, char const *name, char const *suffix, unsigned char *pixels,
-	unsigned long size, unsigned long side, unsigned short format, unsigned short mipmaps)
+	uint32_t size, uint32_t side, unsigned short format, unsigned short mipmaps)
 {
 	struct h3_spartan_bitmap *bitmap;
 
@@ -1590,10 +1590,10 @@ H3_ALIGN static short made_bitmap_add(struct h3_spartan *spartan, char const *na
 /* a square map of side's RGBA as A8R8G8B8 with its mip levels, swizzled, a
 bitmap of the Spartan's (rgba taken): its index */
 H3_ALIGN static short argb_bitmap_make(struct h3_spartan *spartan, char const *name, char const *suffix, unsigned char *rgba,
-	unsigned long side)
+	uint32_t side)
 {
 	struct h3_spartan_bitmap *bitmap;
-	unsigned long size = 0, s, x, y, at = 0;
+	uint32_t size = 0, s, x, y, at = 0;
 	unsigned short levels = 0;
 	unsigned char *out;
 
@@ -1649,7 +1649,7 @@ colour), alpha its green (the secondary) */
 H3_ALIGN static boolean multipurpose_make(struct h3_spartan *spartan, char const *name, struct image_wanted const *base,
 	struct image_wanted const *cc, struct image_wanted const *illum, short *made)
 {
-	unsigned long bw, bh, cw = 0, ch = 0, iw = 0, ih = 0, x, y, side = 4;
+	uint32_t bw, bh, cw = 0, ch = 0, iw = 0, ih = 0, x, y, side = 4;
 	unsigned char *b = image_rgba(base, &bw, &bh), *c = cc ? image_rgba(cc, &cw, &ch) : NULL;
 	unsigned char *g = illum ? image_rgba(illum, &iw, &ih) : NULL, *out, *grown;
 
@@ -1718,7 +1718,7 @@ H3_ALIGN static boolean multipurpose_make(struct h3_spartan *spartan, char const
 						unsigned char most = left > right ? left : right;
 
 						most = up > most ? up : most;
-						grown[2 * (y * side + x) + (unsigned long)k] = down > most ? down : most;
+						grown[2 * (y * side + x) + (uint32_t)k] = down > most ? down : most;
 					}
 				}
 			}
@@ -1769,7 +1769,7 @@ H3_ALIGN static boolean multipurpose_make(struct h3_spartan *spartan, char const
 		(h3_spartan_multipurpose_compact && model_read_sandbox && !getenv("HALO_H3_SPARTAN_MP_DXT")))
 	{
 		unsigned char *encoded = NULL;
-		unsigned long encoded_size = 0;
+		uint32_t encoded_size = 0;
 		unsigned short format = 0, mipmaps = 0;
 
 		if (!h3_level_image_encode(out, side, side, &encoded, &encoded_size, &format, &mipmaps))
@@ -1785,10 +1785,10 @@ H3_ALIGN static boolean multipurpose_make(struct h3_spartan *spartan, char const
 /* its bump map as this engine's: each texel a normal in red, green and blue */
 H3_ALIGN static short bump_make(struct h3_spartan *spartan, char const *name, struct image_wanted const *image)
 {
-	unsigned long w = (unsigned long)image->width >> image->level, h = (unsigned long)image->height >> image->level, x, y;
-	unsigned long side = 4, bw = (w + 3) / 4, bh = (h + 3) / 4;
+	uint32_t w = (uint32_t)image->width >> image->level, h = (uint32_t)image->height >> image->level, x, y;
+	uint32_t side = 4, bw = (w + 3) / 4, bh = (h + 3) / 4;
 	unsigned char const *data = image->top ? image->top : image->chain;
-	unsigned long size = image->top ? image->top_size : image->chain_size;
+	uint32_t size = image->top ? image->top_size : image->chain_size;
 	unsigned char *xy, *out;
 
 	/* (no larger than what it is made from: multipurpose_make's; nor than
@@ -1823,9 +1823,9 @@ H3_ALIGN static short bump_make(struct h3_spartan *spartan, char const *name, st
 			for (x = 0; x < bw; x++)
 			{
 				unsigned char const *b = data + 8 * (y * bw + x);
-				unsigned long bits = (unsigned long)b[4] | ((unsigned long)b[5] << 8) | ((unsigned long)b[6] << 16) | ((unsigned long)b[7] << 24);
+				uint32_t bits = (uint32_t)b[4] | ((uint32_t)b[5] << 8) | ((uint32_t)b[6] << 16) | ((uint32_t)b[7] << 24);
 				unsigned char points[4][2];
-				unsigned long i;
+				uint32_t i;
 				int c;
 
 				/* (each end point y then x, as the level's reader) */
@@ -1838,7 +1838,7 @@ H3_ALIGN static short bump_make(struct h3_spartan *spartan, char const *name, st
 				}
 				for (i = 0; i < 16; i++)
 				{
-					unsigned long px = x * 4 + (i & 3), py = y * 4 + (i >> 2);
+					uint32_t px = x * 4 + (i & 3), py = y * 4 + (i >> 2);
 
 					if (px < w && py < h)
 					{
@@ -1857,13 +1857,13 @@ H3_ALIGN static short bump_make(struct h3_spartan *spartan, char const *name, st
 			{
 				unsigned char const *b = data + 16 * (y * bw + x);
 				unsigned char red[16][4], green[16][4];
-				unsigned long i;
+				uint32_t i;
 
 				dxn_channel(b, red);
 				dxn_channel(b + 8, green);
 				for (i = 0; i < 16; i++)
 				{
-					unsigned long px = x * 4 + (i & 3), py = y * 4 + (i >> 2);
+					uint32_t px = x * 4 + (i & 3), py = y * 4 + (i >> 2);
 
 					if (px < w && py < h)
 					{
@@ -1893,7 +1893,7 @@ H3_ALIGN static short bump_make(struct h3_spartan *spartan, char const *name, st
 	free(xy);
 	if (sandbox_setting("HALO_H3_SPARTAN_P8_BUMP"))
 	{
-		unsigned long p8_size = 0;
+		uint32_t p8_size = 0;
 		unsigned short p8_mipmaps = 0;
 		unsigned char *p8 = h3_level_bump_p8_make(out, side, side, &p8_size, &p8_mipmaps);
 
@@ -1907,21 +1907,21 @@ H3_ALIGN static short bump_make(struct h3_spartan *spartan, char const *name, st
 H3_ALIGN static short base_bitmap_make(struct h3_spartan *spartan, struct image_wanted const *image, char const *name)
 {
 	struct h3_spartan_bitmap *bitmap;
-	unsigned long size = image->top_size + image->chain_size;
-	long m;
+	uint32_t size = image->top_size + image->chain_size;
+	int32_t m;
 
 	if (spartan->bitmap_count >= H3_SPARTAN_MAXIMUM_BITMAPS || !size)
 		return NONE;
 	/* (a side not a power of two - the Elite's 768 -: this engine's textures
 	are, so resampled, whole) */
 	{
-		unsigned long w = (unsigned long)image->width >> image->level, h = (unsigned long)image->height >> image->level;
+		uint32_t w = (uint32_t)image->width >> image->level, h = (uint32_t)image->height >> image->level;
 
 		if ((w & (w - 1)) || (h & (h - 1)) || format_plain(image->format))
 		{
 			/* (the side it is made at: side_made's of the image's top, not more
 			than the limit - image_plan kept the level for it) */
-			unsigned long iw, ih, side = side_made(image->width > image->height ? image->width : image->height, base_side_limit()), x, y;
+			uint32_t iw, ih, side = side_made(image->width > image->height ? image->width : image->height, base_side_limit()), x, y;
 			unsigned char *from = image_rgba(image, &iw, &ih), *to = malloc(side * side * 4);
 
 			if (!from || !to)
@@ -1939,7 +1939,7 @@ H3_ALIGN static short base_bitmap_make(struct h3_spartan *spartan, struct image_
 			if (sandbox_setting("HALO_H3_SPARTAN_DXT"))
 			{
 				unsigned char *encoded = NULL;
-				unsigned long encoded_size = 0;
+				uint32_t encoded_size = 0;
 				unsigned short format = 0, mipmaps = 0;
 
 				if (!h3_level_image_encode(to, side, side, &encoded, &encoded_size, &format, &mipmaps))
@@ -1965,11 +1965,11 @@ H3_ALIGN static short base_bitmap_make(struct h3_spartan *spartan, struct image_
 	bitmap->size = size;
 	bitmap->mipmaps = 0;
 	{
-		unsigned long used = mip_bytes(image->format, bitmap->width, bitmap->height);
+		uint32_t used = mip_bytes(image->format, bitmap->width, bitmap->height);
 
 		for (m = 1; used < size && m < MAXIMUM_IMAGE_LEVELS; m++)
 		{
-			used += mip_bytes(image->format, (unsigned long)bitmap->width >> m, (unsigned long)bitmap->height >> m);
+			used += mip_bytes(image->format, (uint32_t)bitmap->width >> m, (uint32_t)bitmap->height >> m);
 			bitmap->mipmaps = (unsigned short)m;
 		}
 	}
@@ -1983,7 +1983,7 @@ are not one power of two */
 H3_ALIGN static short illum_bitmap_make(struct h3_spartan *spartan, struct image_wanted const *image, struct h3_spartan_material const *m,
 	char const *name)
 {
-	unsigned long w = 0, h = 0, i;
+	uint32_t w = 0, h = 0, i;
 	unsigned char *rgba = image_rgba(image, &w, &h);
 
 	if (!rgba || w != h || (w & (w - 1)) || w < 4)
@@ -2032,7 +2032,7 @@ H3_ALIGN static short illum_bitmap_make(struct h3_spartan *spartan, struct image
 	if (sandbox_setting("HALO_H3_SPARTAN_DXT"))
 	{
 		unsigned char *encoded = NULL;
-		unsigned long encoded_size = 0;
+		uint32_t encoded_size = 0;
 		unsigned short format = 0, mipmaps = 0;
 
 		if (!h3_level_image_encode(rgba, w, w, &encoded, &encoded_size, &format, &mipmaps))
@@ -2051,7 +2051,7 @@ H3_ALIGN static short plasma_bitmap_make(struct h3_cache *cache, struct h3_spart
 {
 	static char const *const colours[3] = { "color_medium", "color_wide", "color_sharp" };
 	static char const *const thinness[3] = { "thinness_medium", "thinness_wide", "thinness_sharp" };
-	unsigned long w = 0, h = 0, w2 = 0, h2 = 0, i;
+	uint32_t w = 0, h = 0, w2 = 0, h2 = 0, i;
 	unsigned char *rgba = image_rgba(a, &w, &h), *other = image_rgba(b, &w2, &h2);
 	float colour[3][4], thin[3][4], intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	int j, c, channel[2] = { 0, 0 };
@@ -2112,8 +2112,8 @@ H3_ALIGN static short plasma_bitmap_make(struct h3_cache *cache, struct h3_spart
 
 /* a material of the Spartan's by its render method; NONE: not drawn (a decal,
 the first person arms' suit) */
-H3_ALIGN static short material_for(struct h3_cache *cache, struct h3_spartan *spartan, long method, long *methods,
-	long (*texture_tags)[MATERIAL_TEXTURES])
+H3_ALIGN static short material_for(struct h3_cache *cache, struct h3_spartan *spartan, int32_t method, int32_t *methods,
+	int32_t (*texture_tags)[MATERIAL_TEXTURES])
 {
 	struct h3_cache_tag t;
 	struct h3_spartan_material *m;
@@ -2166,7 +2166,7 @@ H3_ALIGN static short material_for(struct h3_cache *cache, struct h3_spartan *sp
 		its counter's digits: a sandbox read's; HALO_H3_WEAPON_DISPLAYS=0 none) */
 		method_argument(cache, method, "albedo_color", albedo);
 		if (getenv("HALO_H3_DISPLAY_LOG"))
-			platform_log("h3 spartan: material %s: no base map; illum %ld, options 6=%d 7=%d, albedo %.2f %.2f %.2f, sandbox %d", name,
+			platform_log("h3 spartan: material %s: no base map; illum %d, options 6=%d 7=%d, albedo %.2f %.2f %.2f, sandbox %d", name,
 				texture_tags[i][_material_illum], (int)method_option(cache, method, 6), (int)method_option(cache, method, 7),
 				albedo[0], albedo[1], albedo[2], (int)model_read_sandbox);
 		/* (a plasma self-illumination, alpha blended: its two noise maps in the illumination's and the detail's places.
@@ -2259,24 +2259,24 @@ H3_ALIGN static short material_for(struct h3_cache *cache, struct h3_spartan *sp
 count: an instance placement's subpart of the instance mesh), its
 triangles turned over (flip: a mirrored placement) */
 H3_ALIGN static boolean mesh_add_range(struct h3_spartan *spartan, struct buffer_wanted const *b, float const *bounds, short rigid,
-	struct node_map const *maps, short map_count, struct h3_cache *cache, unsigned long parts, long part_count,
-	short const *material_of, short slot, short choice, long only_part, long only_first, long only_count, boolean flip);
+	struct node_map const *maps, short map_count, struct h3_cache *cache, uint32_t parts, int32_t part_count,
+	short const *material_of, short slot, short choice, int32_t only_part, int32_t only_first, int32_t only_count, boolean flip);
 
 H3_ALIGN static boolean mesh_add(struct h3_spartan *spartan, struct buffer_wanted const *b, float const *bounds, short rigid,
-	struct node_map const *maps, short map_count, struct h3_cache *cache, unsigned long parts, long part_count,
+	struct node_map const *maps, short map_count, struct h3_cache *cache, uint32_t parts, int32_t part_count,
 	short const *material_of, short slot, short choice)
 {
 	return mesh_add_range(spartan, b, bounds, rigid, maps, map_count, cache, parts, part_count, material_of, slot, choice, NONE, 0, 0, FALSE);
 }
 
 H3_ALIGN static boolean mesh_add_range(struct h3_spartan *spartan, struct buffer_wanted const *b, float const *bounds, short rigid,
-	struct node_map const *maps, short map_count, struct h3_cache *cache, unsigned long parts, long part_count,
-	short const *material_of, short slot, short choice, long only_part, long only_first, long only_count, boolean flip)
+	struct node_map const *maps, short map_count, struct h3_cache *cache, uint32_t parts, int32_t part_count,
+	short const *material_of, short slot, short choice, int32_t only_part, int32_t only_first, int32_t only_count, boolean flip)
 {
-	struct h3_spartan_vertex *converted = malloc((unsigned long)b->vertex_count * sizeof(*converted));
-	long *remap = malloc((unsigned long)b->vertex_count * sizeof(long));
+	struct h3_spartan_vertex *converted = malloc((uint32_t)b->vertex_count * sizeof(*converted));
+	int32_t *remap = malloc((uint32_t)b->vertex_count * sizeof(int32_t));
 	unsigned short const *strip = (unsigned short const *)b->indices;
-	long strip_count = (long)(b->index_size / 2), v, p;
+	int32_t strip_count = (int32_t)(b->index_size / 2), v, p;
 
 	if (!converted || !remap)
 	{
@@ -2286,7 +2286,7 @@ H3_ALIGN static boolean mesh_add_range(struct h3_spartan *spartan, struct buffer
 	}
 	for (v = 0; v < b->vertex_count; v++)
 	{
-		unsigned char const *in = b->vertices + (unsigned long)b->stride * (unsigned long)v;
+		unsigned char const *in = b->vertices + (uint32_t)b->stride * (uint32_t)v;
 		struct h3_spartan_vertex *o = &converted[v];
 		float position[3], normal[3], tangent[3], binormal[3], moved[3] = { 0, 0, 0 }, n[3] = { 0, 0, 0 }, t[3] = { 0, 0, 0 }, bn[3] = { 0, 0, 0 };
 		float weights[4] = { 1, 0, 0, 0 };
@@ -2381,8 +2381,8 @@ H3_ALIGN static boolean mesh_add_range(struct h3_spartan *spartan, struct buffer
 	}
 	for (p = 0; p < part_count; p++)
 	{
-		unsigned char const *e = h3_cache_at(cache, parts + MODE_PART_SIZE * (unsigned long)p, MODE_PART_SIZE);
-		long first, count, k, added = 0, used = 0, parity;
+		unsigned char const *e = h3_cache_at(cache, parts + MODE_PART_SIZE * (uint32_t)p, MODE_PART_SIZE);
+		int32_t first, count, k, added = 0, used = 0, parity;
 		short material;
 		struct h3_spartan_part *part;
 		short q;
@@ -2394,7 +2394,7 @@ H3_ALIGN static boolean mesh_add_range(struct h3_spartan *spartan, struct buffer
 		material = material_of[p];
 		/* (a subpart's triangles turn as the part's strip does: its parity
 from the part's start) */
-		parity = only_part != NONE ? (long)(only_first - (unsigned short)read16(e + 4)) & 1 : 0;
+		parity = only_part != NONE ? (int32_t)(only_first - (unsigned short)read16(e + 4)) & 1 : 0;
 		first = only_part != NONE ? only_first : (unsigned short)read16(e + 4);
 		count = only_part != NONE ? only_count : (unsigned short)read16(e + 6);
 		if (material == NONE || first > strip_count || count > strip_count - first || count < 3)
@@ -2417,8 +2417,8 @@ from the part's start) */
 			part->slot = slot;
 			part->choice = choice;
 		}
-		triangles = realloc(part->triangles, ((unsigned long)part->triangle_count + (unsigned long)count) * 3 * sizeof(unsigned short));
-		vertices = realloc(part->vertices, ((unsigned long)part->vertex_count + (unsigned long)b->vertex_count) * sizeof(*vertices));
+		triangles = realloc(part->triangles, ((uint32_t)part->triangle_count + (uint32_t)count) * 3 * sizeof(unsigned short));
+		vertices = realloc(part->vertices, ((uint32_t)part->vertex_count + (uint32_t)b->vertex_count) * sizeof(*vertices));
 		if (!triangles || !vertices)
 		{
 			free(converted);
@@ -2497,7 +2497,7 @@ H3_ALIGN static void empty_parts_drop(struct h3_spartan *spartan)
 a line of text, and into a look's "a=b,c=d", so only what those can carry */
 H3_ALIGN static boolean catalog_name_valid(char const *name)
 {
-	unsigned long i;
+	uint32_t i;
 
 	for (i = 0; name[i]; i++)
 	{
@@ -2538,22 +2538,22 @@ enum
 struct idle_wanted
 {
 	struct h3_resource resource;
-	long jmad_nodes;
-	unsigned long nodes;
-	long frames;
-	unsigned long static_size, animated_size, static_flags, animated_flags, size;
+	int32_t jmad_nodes;
+	uint32_t nodes;
+	int32_t frames;
+	uint32_t static_size, animated_size, static_flags, animated_flags, size;
 	unsigned char *data;
 };
 
 H3_ALIGN static void idle_plan(struct h3_cache *cache, short model, char const *name, struct idle_wanted *idle, struct h3_page_request *requests,
-	long *request_count)
+	int32_t *request_count)
 {
 	static char const *const graphs[NUMBER_OF_H3_MODELS] = { "objects\\characters\\masterchief\\masterchief", "objects\\characters\\elite\\elite" };
 	/* (a multiplayer map's Elite's graph has none of its own: they are in the
 	one a player's Elite plays) */
 	static char const *const player_graphs[NUMBER_OF_H3_MODELS] = { NULL, "objects\\characters\\dervish\\dervish" };
-	long tag = h3_cache_find_tag(cache, 'jmad', graphs[model]), count = 0, group_count = 0, i, group, member, members_count;
-	unsigned long animations = 0, groups = 0, members, target, kind;
+	int32_t tag = h3_cache_find_tag(cache, 'jmad', graphs[model]), count = 0, group_count = 0, i, group, member, members_count;
+	uint32_t animations = 0, groups = 0, members, target, kind;
 	struct h3_cache_tag t;
 	unsigned char const *m;
 
@@ -2572,33 +2572,33 @@ H3_ALIGN static void idle_plan(struct h3_cache *cache, short model, char const *
 	}
 	for (i = 0; i < count; i++)
 	{
-		if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, animations + JMAD_ANIMATION_SIZE * (unsigned long)i)), name))
+		if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, animations + JMAD_ANIMATION_SIZE * (uint32_t)i)), name))
 			break;
 	}
 	if (i == count)
 		return;
-	idle->frames = (unsigned short)h3_cache_read16(cache, animations + JMAD_ANIMATION_SIZE * (unsigned long)i + JMAD_ANIMATION_FRAMES);
-	group = h3_cache_read16(cache, animations + JMAD_ANIMATION_SIZE * (unsigned long)i + JMAD_ANIMATION_GROUP);
-	member = h3_cache_read16(cache, animations + JMAD_ANIMATION_SIZE * (unsigned long)i + JMAD_ANIMATION_GROUP + 2);
+	idle->frames = (unsigned short)h3_cache_read16(cache, animations + JMAD_ANIMATION_SIZE * (uint32_t)i + JMAD_ANIMATION_FRAMES);
+	group = h3_cache_read16(cache, animations + JMAD_ANIMATION_SIZE * (uint32_t)i + JMAD_ANIMATION_GROUP);
+	member = h3_cache_read16(cache, animations + JMAD_ANIMATION_SIZE * (uint32_t)i + JMAD_ANIMATION_GROUP + 2);
 	if (idle->frames < 1 || idle->frames > JMAD_MAXIMUM_FRAMES || group < 0 || group >= group_count ||
-		!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, groups + JMAD_GROUP_SIZE * (unsigned long)group + 4) & 0xFFFF), &idle->resource))
+		!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, groups + JMAD_GROUP_SIZE * (uint32_t)group + 4) & 0xFFFF), &idle->resource))
 	{
 		return;
 	}
-	members_count = (long)h3_resource_read32(&idle->resource, idle->resource.root);
+	members_count = (int32_t)h3_resource_read32(&idle->resource, idle->resource.root);
 	if (member < 0 || member >= members_count || !h3_resource_pointer(&idle->resource, idle->resource.root + 4, &kind, &members) || kind != 2 ||
-		members + JMAD_MEMBER_SIZE * ((unsigned long)member + 1) > idle->resource.control_size)
+		members + JMAD_MEMBER_SIZE * ((uint32_t)member + 1) > idle->resource.control_size)
 	{
 		return;
 	}
-	m = idle->resource.control + members + JMAD_MEMBER_SIZE * (unsigned long)member;
+	m = idle->resource.control + members + JMAD_MEMBER_SIZE * (uint32_t)member;
 	idle->static_flags = m[0xC];
 	idle->animated_flags = m[0xD];
 	idle->static_size = (unsigned short)read16(m + 0x12);
 	idle->animated_size = read32(m + 0x18);
 	idle->size = idle->static_size + idle->animated_size + idle->static_flags + idle->animated_flags;
-	if ((long)(unsigned short)read16(m + 8) != idle->frames || idle->size > JMAD_MAXIMUM_BYTES || read32(m + 0x1C) < idle->size ||
-		!h3_resource_pointer(&idle->resource, members + JMAD_MEMBER_SIZE * (unsigned long)member + 0x28, &kind, &target) ||
+	if ((int32_t)(unsigned short)read16(m + 8) != idle->frames || idle->size > JMAD_MAXIMUM_BYTES || read32(m + 0x1C) < idle->size ||
+		!h3_resource_pointer(&idle->resource, members + JMAD_MEMBER_SIZE * (uint32_t)member + 0x28, &kind, &target) ||
 		kind != 4 || idle->resource.page[0] == NONE || *request_count >= MAXIMUM_REQUESTS || !(idle->data = malloc(idle->size)))
 	{
 		return;
@@ -2637,18 +2637,18 @@ H3_ALIGN static void quaternion_rotate(float const *q, float const *v, float *ou
 }
 
 /* a graph node's rest: the model's own node of that name; its key */
-H3_ALIGN static boolean idle_node_rest(struct h3_cache *cache, struct idle_wanted const *idle, long n, unsigned long model_nodes, long model_node_count,
-	struct h2_animation_pose *rest, char *key, unsigned long key_size)
+H3_ALIGN static boolean idle_node_rest(struct h3_cache *cache, struct idle_wanted const *idle, int32_t n, uint32_t model_nodes, int32_t model_node_count,
+	struct h2_animation_pose *rest, char *key, uint32_t key_size)
 {
-	long i;
+	int32_t i;
 
 	memset(rest, 0, sizeof(*rest));
 	rest->rotation[3] = 1.0f;
 	rest->scale = 1.0f;
-	node_key(h3_cache_string(cache, h3_cache_read32(cache, idle->nodes + JMAD_NODE_SIZE * (unsigned long)n)), key, key_size);
+	node_key(h3_cache_string(cache, h3_cache_read32(cache, idle->nodes + JMAD_NODE_SIZE * (uint32_t)n)), key, key_size);
 	for (i = 0; i < model_node_count; i++)
 	{
-		unsigned char const *node = h3_cache_at(cache, model_nodes + MODE_NODE_SIZE * (unsigned long)i, MODE_NODE_SIZE);
+		unsigned char const *node = h3_cache_at(cache, model_nodes + MODE_NODE_SIZE * (uint32_t)i, MODE_NODE_SIZE);
 		char other[40];
 
 		if (!node)
@@ -2672,12 +2672,12 @@ Halo 2's bones - held as the idle's first frame holds them: each is drawn on the
 ancestor the skeleton has (the map's target), at the place the idle gives it from
 there: a hand closed on a weapon, not Halo 3's default open hand.
 x(hand) = Q (Ri v + pi) + t, Q and t the idle's way from the ancestor to the node */
-H3_ALIGN static void fingers_held(struct h3_cache *cache, struct h3_spartan_skeleton const *skeleton, unsigned long model_nodes, long model_node_count,
+H3_ALIGN static void fingers_held(struct h3_cache *cache, struct h3_spartan_skeleton const *skeleton, uint32_t model_nodes, int32_t model_node_count,
 	struct idle_wanted const *idle, struct node_map *maps)
 {
-	long count = idle->jmad_nodes, n, i;
-	struct h2_animation_pose *poses = malloc((unsigned long)count * (unsigned long)idle->frames * sizeof(*poses));
-	unsigned char *sets = calloc((unsigned long)count + 1, 1);
+	int32_t count = idle->jmad_nodes, n, i;
+	struct h2_animation_pose *poses = malloc((uint32_t)count * (uint32_t)idle->frames * sizeof(*poses));
+	unsigned char *sets = calloc((uint32_t)count + 1, 1);
 	struct h2_animation_pose world[H2_ANIMATION_MAXIMUM_NODES];
 	char keys[H2_ANIMATION_MAXIMUM_NODES][40];
 
@@ -2685,7 +2685,7 @@ H3_ALIGN static void fingers_held(struct h3_cache *cache, struct h3_spartan_skel
 		goto done;
 	for (n = 0; n < count; n++)
 	{
-		long f;
+		int32_t f;
 
 		if (!idle_node_rest(cache, idle, n, model_nodes, model_node_count, &poses[n], keys[n], sizeof(keys[n])))
 			goto done;
@@ -2699,7 +2699,7 @@ H3_ALIGN static void fingers_held(struct h3_cache *cache, struct h3_spartan_skel
 	}
 	for (n = 0; n < count; n++)
 	{
-		unsigned char const *node = h3_cache_at(cache, idle->nodes + JMAD_NODE_SIZE * (unsigned long)n, JMAD_NODE_SIZE);
+		unsigned char const *node = h3_cache_at(cache, idle->nodes + JMAD_NODE_SIZE * (uint32_t)n, JMAD_NODE_SIZE);
 		short parent = node ? read16(node + 8) : NONE;
 		int c;
 
@@ -2719,9 +2719,9 @@ H3_ALIGN static void fingers_held(struct h3_cache *cache, struct h3_spartan_skel
 	}
 	for (i = 0; i < model_node_count; i++)
 	{
-		unsigned char const *node = h3_cache_at(cache, model_nodes + MODE_NODE_SIZE * (unsigned long)i, MODE_NODE_SIZE);
+		unsigned char const *node = h3_cache_at(cache, model_nodes + MODE_NODE_SIZE * (uint32_t)i, MODE_NODE_SIZE);
 		char key[40], other[40];
-		long own = NONE, carrier = NONE;
+		int32_t own = NONE, carrier = NONE;
 		float inverse[13];
 
 		if (!node)
@@ -2774,13 +2774,13 @@ done:
 /* the idle read made poses of the skeleton's nodes: by name, each of them; a node
 it has no such place for stays out (idle_node_set) */
 H3_ALIGN static void idle_make(struct h3_cache *cache, struct h3_spartan *spartan, struct h3_spartan_skeleton const *skeleton, boolean own,
-	unsigned long model_nodes, long model_node_count, struct idle_wanted const *idle, struct idle_wanted const *aim)
+	uint32_t model_nodes, int32_t model_node_count, struct idle_wanted const *idle, struct idle_wanted const *aim)
 {
-	long count = idle->jmad_nodes, frames = idle->frames, n, f;
-	struct h2_animation_pose *poses = malloc((unsigned long)count * (unsigned long)frames * sizeof(*poses));
-	struct h2_animation_pose *out = malloc((unsigned long)skeleton->node_count * (unsigned long)frames * sizeof(*out));
-	unsigned char *sets = calloc((unsigned long)count + 1, 1);
-	long target[H2_ANIMATION_MAXIMUM_NODES];
+	int32_t count = idle->jmad_nodes, frames = idle->frames, n, f;
+	struct h2_animation_pose *poses = malloc((uint32_t)count * (uint32_t)frames * sizeof(*poses));
+	struct h2_animation_pose *out = malloc((uint32_t)skeleton->node_count * (uint32_t)frames * sizeof(*out));
+	unsigned char *sets = calloc((uint32_t)count + 1, 1);
+	int32_t target[H2_ANIMATION_MAXIMUM_NODES];
 
 	if (!poses || !out || !sets)
 		goto done;
@@ -2815,9 +2815,9 @@ H3_ALIGN static void idle_make(struct h3_cache *cache, struct h3_spartan *sparta
 	x change. The Elite's idle stands calm as it is) */
 	if (!own && aim->data && aim->jmad_nodes == count)
 	{
-		struct h2_animation_pose *change = calloc((unsigned long)count * (unsigned long)aim->frames, sizeof(*change));
-		unsigned char *aim_sets = calloc((unsigned long)count + 1, 1);
-		long at = 1;
+		struct h2_animation_pose *change = calloc((uint32_t)count * (uint32_t)aim->frames, sizeof(*change));
+		unsigned char *aim_sets = calloc((uint32_t)count + 1, 1);
+		int32_t at = 1;
 
 		for (n = 0; change && n < count * aim->frames; n++)
 		{
@@ -2877,7 +2877,7 @@ H3_ALIGN static void idle_make(struct h3_cache *cache, struct h3_spartan *sparta
 		memset(have, 0, sizeof(have));
 		for (n = 0; n < count; n++)
 		{
-			unsigned char const *node = h3_cache_at(cache, idle->nodes + JMAD_NODE_SIZE * (unsigned long)n, JMAD_NODE_SIZE);
+			unsigned char const *node = h3_cache_at(cache, idle->nodes + JMAD_NODE_SIZE * (uint32_t)n, JMAD_NODE_SIZE);
 			short parent = node ? read16(node + 8) : NONE;
 
 			world[n] = frame[n];
@@ -2929,20 +2929,20 @@ done:
 
 /* where its weapon goes in the preview: its right hand's marker group (at 0x3C,
 0x10 each: the name, its markers; a marker's node at 2, then position, rotation) */
-H3_ALIGN static void hand_read(struct h3_cache *cache, struct h3_spartan *spartan, unsigned long mode, boolean own, struct node_map const *maps,
-	long node_count)
+H3_ALIGN static void hand_read(struct h3_cache *cache, struct h3_spartan *spartan, uint32_t mode, boolean own, struct node_map const *maps,
+	int32_t node_count)
 {
-	long count = 0, i, markers_count = 0;
-	unsigned long groups = 0, markers = 0;
+	int32_t count = 0, i, markers_count = 0;
+	uint32_t groups = 0, markers = 0;
 
 	if (!h3_cache_block(cache, mode + 0x3C, 0x10, &count, &groups))
 		return;
 	for (i = 0; i < count; i++)
 	{
-		char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (unsigned long)i));
+		char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (uint32_t)i));
 
 		if ((!strcmp(name, "right_hand") || !strcmp(name, "right_hand_elite")) &&
-			h3_cache_block(cache, groups + 0x10 * (unsigned long)i + 4, 0x24, &markers_count, &markers) && markers_count > 0)
+			h3_cache_block(cache, groups + 0x10 * (uint32_t)i + 4, 0x24, &markers_count, &markers) && markers_count > 0)
 		{
 			unsigned char const *m = h3_cache_at(cache, markers, 0x24);
 			int c;
@@ -2975,7 +2975,7 @@ H3_ALIGN static boolean classic_permutation(char const *name)
 		"mp_katana", "mp_bungie",
 		"mp_blades", "mp_predator", "mp_raptor", "mp_scythe",
 	};
-	unsigned long i;
+	uint32_t i;
 
 	for (i = 0; i < sizeof(classic) / sizeof(classic[0]); i++)
 	{
@@ -2997,7 +2997,7 @@ H3_ALIGN static boolean catalog_offers(char const *name, short first_mesh)
 
 /* ---------- public code */
 
-H3_ALIGN boolean h3_spartan_maps_directory(char *out, unsigned long out_size)
+H3_ALIGN boolean h3_spartan_maps_directory(char *out, uint32_t out_size)
 {
 	/* (the content folder as the game names it: the port's fopen knows it) */
 	if (!platform_mcc_root(NULL, 0))
@@ -3025,7 +3025,7 @@ H3_ALIGN boolean h3_spartan_offered(void)
 			file = fopen(path, "rb");
 			if (file)
 			{
-				unsigned long i;
+				uint32_t i;
 				static char const *const maps[] = H3_SPARTAN_MAPS;
 
 				fclose(file);
@@ -3048,7 +3048,7 @@ H3_ALIGN boolean h3_spartan_offered(void)
 }
 
 /* whether a read is to stop (said in why) */
-H3_ALIGN static boolean read_stopped(struct h3_cache_read_control const *control, char *why, long why_size)
+H3_ALIGN static boolean read_stopped(struct h3_cache_read_control const *control, char *why, int32_t why_size)
 {
 	if (!control || !control->cancel || !*control->cancel)
 		return FALSE;
@@ -3061,30 +3061,30 @@ the Spartan or the Elite (biped: the look's armour, its idle and hands read
 with it - h3_spartan_read), or any other model on its own bones (h3_model_read:
 a weapon's, its first-person arms' - no idle, a region's permutation the look
 names, else "base", else its first with a mesh). The cache stays the caller's */
-H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, struct h3_spartan_skeleton const *skeleton, char const *look,
-	boolean biped, struct h3_cache_read_control const *control, char *why, long why_size)
+H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, int32_t tag, struct h3_spartan_skeleton const *skeleton, char const *look,
+	boolean biped, struct h3_cache_read_control const *control, char *why, int32_t why_size)
 {
 	struct h3_spartan *spartan = NULL;
 	struct h3_resource geometry;
 	struct h3_resource *image_resources = NULL;
-	long image_resource_count = 0;
+	int32_t image_resource_count = 0;
 	struct h3_cache_tag mode;
 	struct node_map maps[MAXIMUM_H3_NODES];
 	struct buffer_wanted buffers[MAXIMUM_MESHES];
 	short mesh_slots[MAXIMUM_MESHES], mesh_choices[MAXIMUM_MESHES];
-	unsigned long mesh_addresses[MAXIMUM_MESHES], meshes = 0, nodes = 0, regions = 0, materials = 0, compression = 0;
-	long mesh_count = 0, node_count = 0, region_count = 0, material_count = 0, compression_count = 0;
+	uint32_t mesh_addresses[MAXIMUM_MESHES], meshes = 0, nodes = 0, regions = 0, materials = 0, compression = 0;
+	int32_t mesh_count = 0, node_count = 0, region_count = 0, material_count = 0, compression_count = 0;
 	struct h3_page_request *requests = NULL;
-	long request_count = 0;
+	int32_t request_count = 0;
 	struct image_wanted *images = NULL;
-	long methods[H3_SPARTAN_MAXIMUM_MATERIALS], texture_tags[H3_SPARTAN_MAXIMUM_MATERIALS][MATERIAL_TEXTURES];
+	int32_t methods[H3_SPARTAN_MAXIMUM_MATERIALS], texture_tags[H3_SPARTAN_MAXIMUM_MATERIALS][MATERIAL_TEXTURES];
 	short material_images[H3_SPARTAN_MAXIMUM_MATERIALS][MATERIAL_TEXTURES];
 	short *part_materials[MAXIMUM_MESHES];
-	long image_count = 0;
+	int32_t image_count = 0;
 	short digit_images[10] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE }, digit_material = NONE;
 	short compass_images[8] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE }, compass_material = NONE;
 	float bounds[10];
-	long i, j, wanted = 0;
+	int32_t i, j, wanted = 0;
 	boolean ok = FALSE;
 	char log_look[256] = "";
 	int log_length = 0;
@@ -3093,8 +3093,8 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 	boolean armoury = biped && look_value(look, "armoury", flag_text, sizeof(flag_text));
 	struct idle_wanted idle, aim;
 	short slot_count = 1, slot_choices[H3_SPARTAN_MAXIMUM_SLOTS];
-	unsigned long instance_masks[2] = { 0, 0 };
-	long instance_entry = NONE;
+	uint32_t instance_masks[2] = { 0, 0 };
+	int32_t instance_entry = NONE;
 	unsigned long long started = vita_host_time_us(), times[3] = { 0, 0, 0 };
 
 	memset(&geometry, 0, sizeof(geometry));
@@ -3139,12 +3139,12 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 		float inverse[13];
 		short target = NONE;
 		short s, parent;
-		long up = i;
+		int32_t up = i;
 		short walked = 0;
 
 		do
 		{
-			if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (unsigned long)up, MODE_NODE_SIZE, node))
+			if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (uint32_t)up, MODE_NODE_SIZE, node))
 				goto done;
 			name = h3_cache_string(cache, read32(node));
 			parent = read16(node + 4);
@@ -3161,19 +3161,19 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 		if (target == NONE)
 			target = 0;
 		/* (the node's own inverse: its rotation about its own bind) */
-		if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (unsigned long)i + 0x28, sizeof(inverse), inverse))
+		if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (uint32_t)i + 0x28, sizeof(inverse), inverse))
 			goto done;
 		/* (a finger on the hand: moved as the hand moves) */
 		{
 			float hand[13];
-			long source = i;
+			int32_t source = i;
 			short steps;
 
 			for (steps = 0; steps < 32; steps++)
 			{
 				unsigned char walk[MODE_NODE_SIZE];
 
-				if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (unsigned long)source, MODE_NODE_SIZE, walk))
+				if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (uint32_t)source, MODE_NODE_SIZE, walk))
 					goto done;
 				node_key(h3_cache_string(cache, read32(walk)), key, sizeof(key));
 				node_key(skeleton->names[target], other, sizeof(other));
@@ -3197,7 +3197,7 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 		{
 			unsigned char own[MODE_NODE_SIZE];
 
-			if (h3_cache_read(cache, nodes + MODE_NODE_SIZE * (unsigned long)i, MODE_NODE_SIZE, own))
+			if (h3_cache_read(cache, nodes + MODE_NODE_SIZE * (uint32_t)i, MODE_NODE_SIZE, own))
 				platform_log("h3 spartan: node %s: %s", h3_cache_string(cache, read32(own)), skeleton->names[target]);
 		}
 		node_map_make(inverse, skeleton->inverse[target], target, &maps[i]);
@@ -3216,8 +3216,8 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 	/* the meshes of the look */
 	for (i = 0; i < region_count; i++)
 	{
-		unsigned long region = regions + MODE_REGION_SIZE * (unsigned long)i, permutations;
-		long permutation_count, chosen = NONE, k;
+		uint32_t region = regions + MODE_REGION_SIZE * (uint32_t)i, permutations;
+		int32_t permutation_count, chosen = NONE, k;
 		short count, first;
 		char name[48], wanted_name[48];
 
@@ -3234,7 +3234,7 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 		{
 			for (j = 0; j < permutation_count; j++)
 			{
-				unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (unsigned long)j, MODE_PERMUTATION_SIZE);
+				unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (uint32_t)j, MODE_PERMUTATION_SIZE);
 
 				if (!p || !catalog_offers(h3_cache_string(cache, read32(p)), read16(p + 4)))
 					continue;
@@ -3254,7 +3254,7 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 					{
 						mesh_slots[wanted] = slot;
 						mesh_choices[wanted] = choice;
-						mesh_addresses[wanted++] = meshes + MODE_MESH_SIZE * (unsigned long)(first + k);
+						mesh_addresses[wanted++] = meshes + MODE_MESH_SIZE * (uint32_t)(first + k);
 					}
 				}
 			}
@@ -3265,7 +3265,7 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 		region draws it: the Elite's chest) */
 		for (j = 0; j < permutation_count; j++)
 		{
-			unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (unsigned long)j, MODE_PERMUTATION_SIZE);
+			unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (uint32_t)j, MODE_PERMUTATION_SIZE);
 			char const *text = p ? h3_cache_string(cache, read32(p)) : "";
 			short first = p ? read16(p + 4) : NONE;
 
@@ -3286,9 +3286,9 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 		if (chosen == NONE)
 			continue;
 		snprintf(wanted_name, sizeof(wanted_name), "%s", h3_cache_string(cache,
-			h3_cache_read32(cache, permutations + MODE_PERMUTATION_SIZE * (unsigned long)chosen)));
+			h3_cache_read32(cache, permutations + MODE_PERMUTATION_SIZE * (uint32_t)chosen)));
 		{
-			unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (unsigned long)chosen, MODE_PERMUTATION_SIZE);
+			unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (uint32_t)chosen, MODE_PERMUTATION_SIZE);
 			short first = p ? read16(p + 4) : NONE, count = p ? read16(p + 6) : 0;
 
 			log_length += snprintf(log_look + log_length, sizeof(log_look) - (size_t)log_length, "%s=%s ", name, wanted_name);
@@ -3300,7 +3300,7 @@ H3_ALIGN static struct h3_spartan *model_read(struct h3_cache *cache, long tag, 
 				{
 					mesh_slots[wanted] = slot;
 					mesh_choices[wanted] = 0;
-					mesh_addresses[wanted++] = meshes + MODE_MESH_SIZE * (unsigned long)(first + j);
+					mesh_addresses[wanted++] = meshes + MODE_MESH_SIZE * (uint32_t)(first + j);
 				}
 			}
 		}
@@ -3313,9 +3313,9 @@ each placement (0x20, 0x3C each: name, node 4, scale 8, forward 0xC, left
 mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 	{
 		char text[48];
-		long instance_mesh = (long)h3_cache_read32(cache, mode.address + 0x1C);
+		int32_t instance_mesh = (int32_t)h3_cache_read32(cache, mode.address + 0x1C);
 
-		if (look_value(look, "instances", text, sizeof(text)) && sscanf(text, "%lx:%lx", &instance_masks[0], &instance_masks[1]) == 2 &&
+		if (look_value(look, "instances", text, sizeof(text)) && sscanf(text, "%x:%x", &instance_masks[0], &instance_masks[1]) == 2 &&
 			(instance_masks[0] || instance_masks[1]) && instance_mesh >= 0 && instance_mesh < mesh_count && wanted < MAXIMUM_MESHES)
 		{
 			char slot_text[8];
@@ -3323,20 +3323,20 @@ mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 			mesh_slots[wanted] = look_value(look, "instances_slot", slot_text, sizeof(slot_text)) ? (short)atoi(slot_text) : 0;
 			mesh_choices[wanted] = 0;
 			instance_entry = wanted;
-			mesh_addresses[wanted++] = meshes + MODE_MESH_SIZE * (unsigned long)instance_mesh;
-			log_length += snprintf(log_look + log_length, sizeof(log_look) - (size_t)log_length, "instances=%08lx:%08lx ",
+			mesh_addresses[wanted++] = meshes + MODE_MESH_SIZE * (uint32_t)instance_mesh;
+			log_length += snprintf(log_look + log_length, sizeof(log_look) - (size_t)log_length, "instances=%08x:%08x ",
 				instance_masks[0], instance_masks[1]);
 			if (log_length >= (int)sizeof(log_look) - 1)
 				log_length = (int)sizeof(log_look) - 1;
 		}
 	}
-	platform_log("h3 spartan: %s: %s(%ld meshes)", h3_cache_name(cache), log_look, wanted);
+	platform_log("h3 spartan: %s: %s(%d meshes)", h3_cache_name(cache), log_look, wanted);
 	if (!wanted)
 	{
 		why_set(why, why_size, "the look has no meshes%s", NULL);
 		goto done;
 	}
-	if (!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, mode.address + MODE_RESOURCE) & 0xFFFF), &geometry))
+	if (!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, mode.address + MODE_RESOURCE) & 0xFFFF), &geometry))
 	{
 		why_set(why, why_size, "the Spartan's geometry resource cannot be read%s", NULL);
 		goto done;
@@ -3344,8 +3344,8 @@ mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 	for (i = 0; i < wanted; i++)
 	{
 		unsigned char mesh[MODE_MESH_SIZE];
-		long part_count;
-		unsigned long parts;
+		int32_t part_count;
+		uint32_t parts;
 
 		if (!h3_cache_read(cache, mesh_addresses[i], MODE_MESH_SIZE, mesh) ||
 			!h3_cache_block(cache, mesh_addresses[i], MODE_PART_SIZE, &part_count, &parts) ||
@@ -3356,7 +3356,7 @@ mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 		}
 		buffers[i].vertices = malloc(buffers[i].vertex_size);
 		buffers[i].indices = malloc(buffers[i].index_size);
-		part_materials[i] = malloc(sizeof(short) * (unsigned long)(part_count + 1));
+		part_materials[i] = malloc(sizeof(short) * (uint32_t)(part_count + 1));
 		if (!buffers[i].vertices || !buffers[i].indices || !part_materials[i])
 			goto done;
 		requests[request_count].page = geometry.page[0];
@@ -3384,13 +3384,13 @@ mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 		/* its parts' materials, and each new material's bitmaps wanted */
 		for (j = 0; j < part_count; j++)
 		{
-			unsigned char const *p = h3_cache_at(cache, parts + MODE_PART_SIZE * (unsigned long)j, MODE_PART_SIZE);
+			unsigned char const *p = h3_cache_at(cache, parts + MODE_PART_SIZE * (uint32_t)j, MODE_PART_SIZE);
 			short material = p ? read16(p) : NONE;
-			long method = NONE;
+			int32_t method = NONE;
 			short before = spartan->material_count;
 
 			if (material >= 0 && material < material_count)
-				method = h3_cache_reference(cache, materials + MODE_MATERIAL_SIZE * (unsigned long)material);
+				method = h3_cache_reference(cache, materials + MODE_MATERIAL_SIZE * (uint32_t)material);
 			part_materials[i][j] = method != NONE ? material_for(cache, spartan, method, methods, texture_tags) : NONE;
 			if (spartan->material_count > before)
 			{
@@ -3399,7 +3399,7 @@ mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 
 				for (texture = 0; texture < MATERIAL_TEXTURES; texture++)
 				{
-					long wanted_tag = texture_tags[m][texture], k;
+					int32_t wanted_tag = texture_tags[m][texture], k;
 
 					material_images[m][texture] = NONE;
 					if (wanted_tag == NONE)
@@ -3421,7 +3421,7 @@ mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 			if (spartan->material_count > before && spartan->materials[before].digit && digit_images[0] == NONE &&
 				texture_tags[before][_material_illum] != NONE)
 			{
-				long d;
+				int32_t d;
 
 				for (d = 0; d < 10; d++)
 				{
@@ -3438,7 +3438,7 @@ mesh's subparts 0xC, 8 each: index start, count, part) on its node */
 			if (spartan->material_count > before && spartan->materials[before].illum_only && !strcmp(spartan->materials[before].name, "compass") &&
 				compass_images[0] == NONE && texture_tags[before][_material_illum] != NONE)
 			{
-				long d;
+				int32_t d;
 
 				for (d = 0; d < 8; d++)
 				{
@@ -3481,8 +3481,8 @@ reads it, for its fingers: fingers_held) */
 		for (i = 0; i < image_count; i++)
 		{
 			struct image_wanted *image = &images[i];
-			unsigned long side = mip_bytes(image->format, 4, 4) == mip_bytes(image->format, 1, 1) ? 4 : 1;
-			unsigned long block = mip_bytes(image->format, side, side), linear = mip_bytes(image->format, image->width, image->height);
+			uint32_t side = mip_bytes(image->format, 4, 4) == mip_bytes(image->format, 1, 1) ? 4 : 1;
+			uint32_t block = mip_bytes(image->format, side, side), linear = mip_bytes(image->format, image->width, image->height);
 			unsigned char *untiled = image->top ? malloc(linear) : NULL;
 
 			if (untiled && h3x_untile_at(image->top, image->top_size, untiled, (image->width + side - 1) / side,
@@ -3511,7 +3511,7 @@ reads it, for its fingers: fingers_held) */
 				free(buffers[i].vertices);
 				buffers[i].vertices = made;
 				buffers[i].stride = stride;
-				buffers[i].vertex_size = (unsigned long)buffers[i].vertex_count * (unsigned long)stride;
+				buffers[i].vertex_size = (uint32_t)buffers[i].vertex_count * (uint32_t)stride;
 			}
 		}
 	}
@@ -3527,11 +3527,11 @@ reads it, for its fingers: fingers_held) */
 	of the same animation for the biped's graph: the two must agree) */
 	if (idle.data && getenv("HALO_H2_DEBUG"))
 	{
-		unsigned long k, hash = 2166136261UL;
+		uint32_t k, hash = 2166136261UL;
 
 		for (k = 0; k < idle.size; k++)
 			hash = (hash ^ idle.data[k]) * 16777619UL;
-		platform_log("h3 spartan: idle check: combat:rifle:idle %d frames %ld nodes, %lu bytes (static %lu animated %lu flags %lu+%lu) hash %08lx",
+		platform_log("h3 spartan: idle check: combat:rifle:idle %d frames %d nodes, %u bytes (static %u animated %u flags %u+%u) hash %08x",
 			(int)idle.frames, idle.jmad_nodes, idle.size, idle.static_size, idle.animated_size, idle.static_flags, idle.animated_flags, hash);
 	}
 	spartan->hand_node = NONE;
@@ -3544,16 +3544,16 @@ reads it, for its fingers: fingers_held) */
 		hand_read(cache, spartan, mode.address, own, maps, node_count);
 	for (i = 0; i < wanted; i++)
 	{
-		long part_count;
-		unsigned long parts;
+		int32_t part_count;
+		uint32_t parts;
 		unsigned char mesh[MODE_MESH_SIZE];
 
 		if (read_stopped(control, why, why_size))
 			goto done;
 		if (i == instance_entry)
 		{
-			long placement_count = 0, subpart_count = 0, b2;
-			unsigned long placements = 0, subparts = 0;
+			int32_t placement_count = 0, subpart_count = 0, b2;
+			uint32_t placements = 0, subparts = 0;
 
 			if (!h3_cache_read(cache, mesh_addresses[i], MODE_MESH_SIZE, mesh) ||
 				!h3_cache_block(cache, mesh_addresses[i], MODE_PART_SIZE, &part_count, &parts) ||
@@ -3568,15 +3568,15 @@ reads it, for its fingers: fingers_held) */
 				struct node_map *local_maps;
 				unsigned char const *sub;
 				short node, part;
-				long first, count;
+				int32_t first, count;
 				int a, c2, k2;
 
 				if (!((instance_masks[b2 / 32] >> (b2 % 32)) & 1))
 					continue;
-				node = (short)h3_cache_read32(cache, placements + 0x3C * (unsigned long)b2 + 4);
-				if (node < 0 || node >= node_count || !h3_cache_read(cache, placements + 0x3C * (unsigned long)b2 + 8, sizeof(placement), placement) ||
-					!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (unsigned long)node + 0x28, sizeof(own_inverse), own_inverse) ||
-					!(sub = h3_cache_at(cache, subparts + 8 * (unsigned long)b2, 8)))
+				node = (short)h3_cache_read32(cache, placements + 0x3C * (uint32_t)b2 + 4);
+				if (node < 0 || node >= node_count || !h3_cache_read(cache, placements + 0x3C * (uint32_t)b2 + 8, sizeof(placement), placement) ||
+					!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (uint32_t)node + 0x28, sizeof(own_inverse), own_inverse) ||
+					!(sub = h3_cache_at(cache, subparts + 8 * (uint32_t)b2, 8)))
 				{
 					continue;
 				}
@@ -3597,10 +3597,10 @@ reads it, for its fingers: fingers_held) */
 						r[3 * a + c2] = placement[0] * placement[1 + 3 * c2 + a];
 					local[a] = placement[10 + a] - pn[a];
 				}
-				local_maps = malloc(sizeof(struct node_map) * (unsigned long)node_count);
+				local_maps = malloc(sizeof(struct node_map) * (uint32_t)node_count);
 				if (!local_maps)
 					continue;
-				memcpy(local_maps, maps, sizeof(struct node_map) * (unsigned long)node_count);
+				memcpy(local_maps, maps, sizeof(struct node_map) * (uint32_t)node_count);
 				{
 					float model_rotation[9], model_offset[3];
 
@@ -3634,13 +3634,13 @@ reads it, for its fingers: fingers_held) */
 					/* (its vertices' middle as read, and where each way of placing
 					it puts that middle against its node's origin, the model's) */
 					double sum[3] = { 0, 0, 0 };
-					long used = 0, q;
+					int32_t used = 0, q;
 					float v[3], o[3], h1[3], h2[3];
 					unsigned short const *strip = (unsigned short const *)buffers[i].indices;
 
-					for (q = first; q < first + count && (unsigned long)q < buffers[i].index_size / 2; q++)
+					for (q = first; q < first + count && (uint32_t)q < buffers[i].index_size / 2; q++)
 					{
-						unsigned char const *in = buffers[i].vertices + (unsigned long)buffers[i].stride * strip[q];
+						unsigned char const *in = buffers[i].vertices + (uint32_t)buffers[i].stride * strip[q];
 
 						if (strip[q] >= buffers[i].vertex_count)
 							continue;
@@ -3658,7 +3658,7 @@ reads it, for its fingers: fingers_held) */
 						h2[a] = r[3 * a] * v[0] + r[3 * a + 1] * v[1] + r[3 * a + 2] * v[2] + placement[10 + a];
 					for (a = 0; a < 3; a++)
 						h1[a] = rn[a] * (h2[0] - pn[0]) + rn[3 + a] * (h2[1] - pn[1]) + rn[6 + a] * (h2[2] - pn[2]);
-					platform_log("h3 spartan: instance %ld on node %d: subpart %ld+%ld of part %d, scale %.2f; middle as read %.3f %.3f %.3f, "
+					platform_log("h3 spartan: instance %d on node %d: subpart %d+%d of part %d, scale %.2f; middle as read %.3f %.3f %.3f, "
 						"node at %.3f %.3f %.3f; node-local placing %.3f %.3f %.3f, model placing %.3f %.3f %.3f",
 						b2, (int)node, first, count, (int)part, placement[0], v[0], v[1], v[2], o[0], o[1], o[2], h1[0], h1[1], h1[2], h2[0], h2[1], h2[2]);
 				}
@@ -3681,7 +3681,7 @@ reads it, for its fingers: fingers_held) */
 	empty_parts_drop(spartan);
 	spartan->slot_count = slot_count;
 	slot_choices[0] = 1;
-	memcpy(spartan->slot_choices, slot_choices, sizeof(short) * (unsigned long)slot_count);
+	memcpy(spartan->slot_choices, slot_choices, sizeof(short) * (uint32_t)slot_count);
 	if (!spartan->part_count)
 	{
 		why_set(why, why_size, "the look has no triangles%s", NULL);
@@ -3752,7 +3752,7 @@ reads it, for its fingers: fingers_held) */
 			colour none) */
 			if (!illum && model_read_sandbox && (cc || m->specular_strength > 0.0f))
 			{
-				long other;
+				int32_t other;
 
 				for (other = 0; other < spartan->material_count && !illum; other++)
 				{
@@ -3771,7 +3771,7 @@ reads it, for its fingers: fingers_held) */
 			{
 				/* (one made from the same maps is the same map: a visor's and its
 				helmet's) */
-				long other;
+				int32_t other;
 
 				for (other = 0; other < i; other++)
 				{
@@ -3828,7 +3828,7 @@ reads it, for its fingers: fingers_held) */
 			{
 				char name[32];
 
-				snprintf(name, sizeof(name), "digit %ld", (long)i);
+				snprintf(name, sizeof(name), "digit %d", (int32_t)i);
 				spartan->digit_bitmaps[i] = illum_bitmap_make(spartan, &images[digit_images[i]], &spartan->materials[digit_material], name);
 			}
 		}
@@ -3842,13 +3842,13 @@ reads it, for its fingers: fingers_held) */
 			{
 				char name[32];
 
-				snprintf(name, sizeof(name), "compass %ld", (long)i);
+				snprintf(name, sizeof(name), "compass %d", (int32_t)i);
 				spartan->compass_bitmaps[i] = illum_bitmap_make(spartan, &images[compass_images[i]], &spartan->materials[compass_material], name);
 			}
 		}
 	}
 	ok = TRUE;
-	platform_log("h3 spartan: %ld triangles, %ld vertices, %d materials, %d bitmaps, %lu KB read; ms: plan %.0f, pages %.0f, meshes %.0f, bitmaps %.0f",
+	platform_log("h3 spartan: %d triangles, %d vertices, %d materials, %d bitmaps, %u KB read; ms: plan %.0f, pages %.0f, meshes %.0f, bitmaps %.0f",
 		spartan->triangles, spartan->vertices, spartan->material_count, spartan->bitmap_count, spartan->source_bytes / 1024,
 		(double)(times[0] - started) / 1000.0, (double)(times[1] - times[0]) / 1000.0, (double)(times[2] - times[1]) / 1000.0,
 		(double)(vita_host_time_us() - times[2]) / 1000.0);
@@ -3884,7 +3884,7 @@ done:
 }
 
 H3_ALIGN struct h3_spartan *h3_spartan_read(struct h3_spartan_skeleton const *skeleton, char const *look,
-	struct h3_cache_read_control const *control, char *why, long why_size)
+	struct h3_cache_read_control const *control, char *why, int32_t why_size)
 {
 	char directory[1100];
 	char const *mode_tag = look_model(look) == H3_MODEL_ELITE ? ELITE_MODE_TAG : SPARTAN_MODE_TAG;
@@ -3922,10 +3922,10 @@ H3_ALIGN static char const *spartan_mode_tag_in(struct h3_cache *cache)
 }
 
 H3_ALIGN struct h3_spartan *h3_spartan_read_from(struct h3_cache *cache, struct h3_spartan_skeleton const *skeleton, char const *look,
-	char *why, long why_size)
+	char *why, int32_t why_size)
 {
 	char const *mode_tag = look_model(look) == H3_MODEL_ELITE ? ELITE_MODE_TAG : spartan_mode_tag_in(cache);
-	long tag = cache ? h3_cache_find_tag(cache, 'mode', mode_tag) : NONE;
+	int32_t tag = cache ? h3_cache_find_tag(cache, 'mode', mode_tag) : NONE;
 
 	if (tag == NONE)
 	{
@@ -3942,14 +3942,14 @@ H3_ALIGN struct h3_spartan *h3_spartan_read_from(struct h3_cache *cache, struct 
 	}
 }
 
-H3_ALIGN struct h3_spartan *h3_model_read(struct h3_cache *cache, long mode_tag, char const *look,
-	struct h3_cache_read_control const *control, char *why, long why_size)
+H3_ALIGN struct h3_spartan *h3_model_read(struct h3_cache *cache, int32_t mode_tag, char const *look,
+	struct h3_cache_read_control const *control, char *why, int32_t why_size)
 {
 	struct h3_spartan_skeleton *skeleton = calloc(1, sizeof(*skeleton));
 	struct h3_cache_tag mode;
 	struct h3_spartan *spartan;
-	long node_count = 0, i;
-	unsigned long nodes = 0;
+	int32_t node_count = 0, i;
+	uint32_t nodes = 0;
 
 	if (!skeleton)
 	{
@@ -3972,7 +3972,7 @@ H3_ALIGN struct h3_spartan *h3_model_read(struct h3_cache *cache, long mode_tag,
 		unsigned char node[MODE_NODE_SIZE];
 		int f;
 
-		if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (unsigned long)i, MODE_NODE_SIZE, node))
+		if (!h3_cache_read(cache, nodes + MODE_NODE_SIZE * (uint32_t)i, MODE_NODE_SIZE, node))
 		{
 			why_set(why, why_size, "Halo 3's model's nodes cannot be read%s", NULL);
 			free(skeleton);
@@ -4009,15 +4009,15 @@ H3_ALIGN boolean h3_spartan_own_skeleton(char const *look, struct h3_spartan_ske
 	struct h3_cache *cache = spartan_cache(why, sizeof(why), directory, sizeof(directory), mode_tag);
 	struct h3_cache_tag mode;
 	unsigned char *out = NULL;
-	long count = 0, i;
-	unsigned long nodes = 0;
+	int32_t count = 0, i;
+	uint32_t nodes = 0;
 	boolean ok = FALSE;
 
 	if (!cache)
 		return FALSE;
 	if (h3_cache_tag_get(cache, h3_cache_find_tag(cache, 'mode', mode_tag), &mode) &&
 		h3_cache_block(cache, mode.address + MODE_NODES, MODE_NODE_SIZE, &count, &nodes) && count > 0 && count <= H3_SPARTAN_MAXIMUM_NODES &&
-		(out = calloc((unsigned long)count, NODE_SIZE)) != NULL)
+		(out = calloc((uint32_t)count, NODE_SIZE)) != NULL)
 	{
 		short children[H3_SPARTAN_MAXIMUM_NODES], siblings[H3_SPARTAN_MAXIMUM_NODES];
 
@@ -4026,8 +4026,8 @@ H3_ALIGN boolean h3_spartan_own_skeleton(char const *look, struct h3_spartan_ske
 			children[i] = siblings[i] = NONE;
 		for (i = count - 1; i >= 0 && ok; i--)
 		{
-			unsigned char const *node = h3_cache_at(cache, nodes + MODE_NODE_SIZE * (unsigned long)i, MODE_NODE_SIZE);
-			unsigned char *o = out + (unsigned long)i * NODE_SIZE;
+			unsigned char const *node = h3_cache_at(cache, nodes + MODE_NODE_SIZE * (uint32_t)i, MODE_NODE_SIZE);
+			unsigned char *o = out + (uint32_t)i * NODE_SIZE;
 			float value, length = 0.0f;
 			int c;
 
@@ -4067,7 +4067,7 @@ H3_ALIGN boolean h3_spartan_own_skeleton(char const *look, struct h3_spartan_ske
 			}
 		}
 		for (i = 0; i < count && ok; i++)
-			memcpy(out + (unsigned long)i * NODE_SIZE + NODE_FIRST_CHILD, &children[i], 2);
+			memcpy(out + (uint32_t)i * NODE_SIZE + NODE_FIRST_CHILD, &children[i], 2);
 		/* (each's next sibling was written before its parent's list went on) */
 	}
 	if (ok)
@@ -4135,8 +4135,8 @@ H3_ALIGN static boolean catalog_read(struct h3_cache *cache, short model, struct
 {
 	char const *mode_tag = model == H3_MODEL_ELITE ? ELITE_MODE_TAG : spartan_mode_tag_in(cache);
 	struct h3_cache_tag mode;
-	long region_count = 0, i, j, count;
-	unsigned long regions, permutations, hash = 2166136261UL;
+	int32_t region_count = 0, i, j, count;
+	uint32_t regions, permutations, hash = 2166136261UL;
 
 	memset(catalog, 0, sizeof(*catalog));
 	if (!cache)
@@ -4146,10 +4146,10 @@ H3_ALIGN static boolean catalog_read(struct h3_cache *cache, short model, struct
 	{
 		for (i = 0; i < region_count && catalog->region_count < H3_CATALOG_MAXIMUM_REGIONS; i++)
 		{
-			unsigned long region = regions + MODE_REGION_SIZE * (unsigned long)i;
+			uint32_t region = regions + MODE_REGION_SIZE * (uint32_t)i;
 			short out = catalog->region_count;
 			char const *text = h3_cache_string(cache, h3_cache_read32(cache, region));
-			unsigned long k;
+			uint32_t k;
 
 			if (!catalog_name_valid(text) || strlen(text) >= H3_CATALOG_NAME_SIZE ||
 				!h3_cache_block(cache, region + 4, MODE_PERMUTATION_SIZE, &count, &permutations))
@@ -4159,7 +4159,7 @@ H3_ALIGN static boolean catalog_read(struct h3_cache *cache, short model, struct
 			snprintf(catalog->regions[out].name, H3_CATALOG_NAME_SIZE, "%s", text);
 			for (j = 0; j < count && catalog->regions[out].permutation_count < H3_CATALOG_MAXIMUM_PERMUTATIONS; j++)
 			{
-				unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (unsigned long)j, MODE_PERMUTATION_SIZE);
+				unsigned char const *p = h3_cache_at(cache, permutations + MODE_PERMUTATION_SIZE * (uint32_t)j, MODE_PERMUTATION_SIZE);
 
 				if (!p)
 					continue;
@@ -4184,8 +4184,8 @@ H3_ALIGN void h3_spartan_log_permutations(void)
 	char directory[1100], why[H3_SPARTAN_WHY_SIZE];
 	struct h3_cache *cache = spartan_cache(why, sizeof(why), directory, sizeof(directory), SPARTAN_MODE_TAG);
 	struct h3_cache_tag mode;
-	long region_count, i, j, count;
-	unsigned long regions, permutations;
+	int32_t region_count, i, j, count;
+	uint32_t regions, permutations;
 
 	if (!cache)
 	{
@@ -4197,14 +4197,14 @@ H3_ALIGN void h3_spartan_log_permutations(void)
 	{
 		for (i = 0; i < region_count; i++)
 		{
-			unsigned long region = regions + MODE_REGION_SIZE * (unsigned long)i;
+			uint32_t region = regions + MODE_REGION_SIZE * (uint32_t)i;
 
 			if (!h3_cache_block(cache, region + 4, MODE_PERMUTATION_SIZE, &count, &permutations))
 				continue;
 			for (j = 0; j < count; j++)
 			{
 				platform_log("h3 spartan: %s: %s", h3_cache_string(cache, h3_cache_read32(cache, region)),
-					h3_cache_string(cache, h3_cache_read32(cache, permutations + MODE_PERMUTATION_SIZE * (unsigned long)j)));
+					h3_cache_string(cache, h3_cache_read32(cache, permutations + MODE_PERMUTATION_SIZE * (uint32_t)j)));
 			}
 		}
 	}
@@ -4220,8 +4220,8 @@ floats), its triangles as a list. Its resource may hold no index buffer:
 the vertices are then in drawing order, a list or a strip as the mesh's
 index buffer kind (a byte at 0x30) says. FALSE if it cannot be; the caller
 frees both with free */
-H3_ALIGN boolean h3_particle_model_read(struct h3_cache *cache, long tag, float **vertices_out, long *vertex_count_out,
-	unsigned short **triangles_out, long *triangle_count_out)
+H3_ALIGN boolean h3_particle_model_read(struct h3_cache *cache, int32_t tag, float **vertices_out, int32_t *vertex_count_out,
+	unsigned short **triangles_out, int32_t *triangle_count_out)
 {
 	enum { PMDF_MESHES = 0x04, PMDF_COMPRESSION = 0x10, PMDF_RESOURCE = 0x7C, INDEX_TRIANGLE_LIST = 3 };
 	struct h3_cache_tag t;
@@ -4229,9 +4229,9 @@ H3_ALIGN boolean h3_particle_model_read(struct h3_cache *cache, long tag, float 
 	struct h3_page_request requests[2];
 	unsigned char mesh[MODE_MESH_SIZE];
 	unsigned char *vertex_bytes = NULL, *index_bytes = NULL;
-	unsigned long meshes = 0, compression = 0, parts = 0, kind, at, definition, data;
-	unsigned long vertex_offset = 0, vertex_size = 0, index_offset = 0, index_size = 0;
-	long mesh_count = 0, compression_count = 0, part_count = 0, vertex_count = 0, index_count = 0, request_count = 0, p, v, added = 0;
+	uint32_t meshes = 0, compression = 0, parts = 0, kind, at, definition, data;
+	uint32_t vertex_offset = 0, vertex_size = 0, index_offset = 0, index_size = 0;
+	int32_t mesh_count = 0, compression_count = 0, part_count = 0, vertex_count = 0, index_count = 0, request_count = 0, p, v, added = 0;
 	short stride = 0, vertex_buffer, index_buffer;
 	int index_kind = 0;
 	float bounds[10], *vertices = NULL;
@@ -4248,37 +4248,37 @@ H3_ALIGN boolean h3_particle_model_read(struct h3_cache *cache, long tag, float 
 		!h3_cache_block(cache, t.address + PMDF_COMPRESSION, MODE_COMPRESSION_SIZE, &compression_count, &compression) || compression_count < 1 ||
 		!h3_cache_read(cache, compression + 4, sizeof(bounds), bounds) ||
 		!h3_cache_read(cache, meshes, MODE_MESH_SIZE, mesh) ||
-		!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, t.address + PMDF_RESOURCE) & 0xFFFF), &geometry))
+		!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, t.address + PMDF_RESOURCE) & 0xFFFF), &geometry))
 	{
 		return FALSE;
 	}
 	vertex_buffer = read16(mesh + 0x18);
 	index_buffer = read16(mesh + 0x28);
 	index_kind = mesh[0x30];
-	if (geometry.page[0] == NONE || vertex_buffer < 0 || (unsigned long)vertex_buffer >= h3_resource_read32(&geometry, geometry.root + 0x18) ||
+	if (geometry.page[0] == NONE || vertex_buffer < 0 || (uint32_t)vertex_buffer >= h3_resource_read32(&geometry, geometry.root + 0x18) ||
 		!h3_resource_pointer(&geometry, geometry.root + 0x1C, &kind, &at) || kind != 2 ||
-		!h3_resource_pointer(&geometry, at + 12 * (unsigned long)vertex_buffer, &kind, &definition) || kind != 2 ||
+		!h3_resource_pointer(&geometry, at + 12 * (uint32_t)vertex_buffer, &kind, &definition) || kind != 2 ||
 		!h3_resource_pointer(&geometry, definition + 0x14, &kind, &data) || kind != 4)
 	{
 		snprintf(why, sizeof(why), "no vertex buffer %d", (int)vertex_buffer);
 		goto done;
 	}
-	vertex_count = (long)h3_resource_read32(&geometry, definition);
+	vertex_count = (int32_t)h3_resource_read32(&geometry, definition);
 	stride = (short)(h3_resource_read32(&geometry, definition + 4) >> 16);
 	vertex_size = h3_resource_read32(&geometry, definition + 8);
 	vertex_offset = data;
 	/* (a particle model's own vertex is 16 bytes on the 360: the position's four shorts and the texture
 	coordinates' two, as a model's begin, then a packed normal; a model's 24 to 44 bytes are read too) */
 	if (vertex_count < 3 || vertex_count > 0xFFFF || (stride != 16 && stride != 20 && stride != 24 && stride != 32 && stride != 36 && stride != 44) ||
-		(unsigned long)vertex_count * (unsigned long)stride > vertex_size || vertex_offset > geometry.size[0] ||
+		(uint32_t)vertex_count * (uint32_t)stride > vertex_size || vertex_offset > geometry.size[0] ||
 		vertex_size > geometry.size[0] - vertex_offset)
 	{
 		snprintf(why, sizeof(why), "its vertices are not a model's");
 		goto done;
 	}
-	if (index_buffer >= 0 && (unsigned long)index_buffer < h3_resource_read32(&geometry, geometry.root + 0x24) &&
+	if (index_buffer >= 0 && (uint32_t)index_buffer < h3_resource_read32(&geometry, geometry.root + 0x24) &&
 		h3_resource_pointer(&geometry, geometry.root + 0x28, &kind, &at) && kind == 2 &&
-		h3_resource_pointer(&geometry, at + 12 * (unsigned long)index_buffer, &kind, &definition) && kind == 2 &&
+		h3_resource_pointer(&geometry, at + 12 * (uint32_t)index_buffer, &kind, &definition) && kind == 2 &&
 		h3_resource_pointer(&geometry, definition + 0x10, &kind, &data) && kind == 4)
 	{
 		index_kind = (int)h3_resource_read32(&geometry, definition);
@@ -4309,18 +4309,18 @@ H3_ALIGN boolean h3_particle_model_read(struct h3_cache *cache, long tag, float 
 	{
 		/* (the position and texture coordinates' six shorts made little-endian, each vertex) */
 		for (v = 0; v < vertex_count; v++)
-			h3x_swap16(vertex_bytes + (unsigned long)stride * (unsigned long)v, 12);
+			h3x_swap16(vertex_bytes + (uint32_t)stride * (uint32_t)v, 12);
 		if (index_bytes)
 			h3x_swap16(index_bytes, index_size);
 	}
-	index_count = index_size ? (long)(index_size / 2) : vertex_count;
-	vertices = malloc((unsigned long)vertex_count * 5 * sizeof(float));
-	triangles = malloc((unsigned long)index_count * 3 * sizeof(unsigned short));
+	index_count = index_size ? (int32_t)(index_size / 2) : vertex_count;
+	vertices = malloc((uint32_t)vertex_count * 5 * sizeof(float));
+	triangles = malloc((uint32_t)index_count * 3 * sizeof(unsigned short));
 	if (!vertices || !triangles)
 		goto done;
 	for (v = 0; v < vertex_count; v++)
 	{
-		unsigned char const *in = vertex_bytes + (unsigned long)stride * (unsigned long)v;
+		unsigned char const *in = vertex_bytes + (uint32_t)stride * (uint32_t)v;
 		int k;
 
 		for (k = 0; k < 3; k++)
@@ -4333,8 +4333,8 @@ H3_ALIGN boolean h3_particle_model_read(struct h3_cache *cache, long tag, float 
 		part_count = 0;
 	for (p = 0; p < (part_count > 0 ? part_count : 1); p++)
 	{
-		unsigned char const *e = part_count > 0 ? h3_cache_at(cache, parts + MODE_PART_SIZE * (unsigned long)p, MODE_PART_SIZE) : NULL;
-		long first = e ? (unsigned short)read16(e + 4) : 0, count = e ? (unsigned short)read16(e + 6) : part_count > 0 ? 0 : index_count, k;
+		unsigned char const *e = part_count > 0 ? h3_cache_at(cache, parts + MODE_PART_SIZE * (uint32_t)p, MODE_PART_SIZE) : NULL;
+		int32_t first = e ? (unsigned short)read16(e + 4) : 0, count = e ? (unsigned short)read16(e + 6) : part_count > 0 ? 0 : index_count, k;
 
 		if (first > index_count || count > index_count - first)
 			continue;
@@ -4359,8 +4359,8 @@ H3_ALIGN boolean h3_particle_model_read(struct h3_cache *cache, long tag, float 
 	ok = added > 0;
 done:
 	if (getenv("HALO_H3_FX_DEBUG"))
-		platform_log("h3 spartan: particle model %s: %ld vertices (stride %d, buffer %d of %lu), indices %ld (buffer %d of %lu, kind %d, "
-			"vertex kind %d), %ld parts, %ld triangles%s%s", h3_cache_tag_name(cache, tag), vertex_count, (int)stride, (int)vertex_buffer,
+		platform_log("h3 spartan: particle model %s: %d vertices (stride %d, buffer %d of %u), indices %d (buffer %d of %u, kind %d, "
+			"vertex kind %d), %d parts, %d triangles%s%s", h3_cache_tag_name(cache, tag), vertex_count, (int)stride, (int)vertex_buffer,
 			h3_resource_read32(&geometry, geometry.root + 0x18), index_count, (int)index_buffer,
 			h3_resource_read32(&geometry, geometry.root + 0x24), index_kind, (int)mesh[0x2E], part_count, added, ok ? "" : ": not read: ",
 			ok ? "" : why);
@@ -4392,7 +4392,7 @@ particle's offsets - read too, their red and green, when set by its caller) */
 boolean h3_bitmaps_two_channel = FALSE;
 
 /* (h3_bitmap_image_read_rgba: the image of the bitmaps read, 0 their first) */
-static long bitmaps_image_wanted;
+static int32_t bitmaps_image_wanted;
 
 /* (an Xbox 360 map's level of texels, not blocks - its 32-bit, 16-bit and half float maps, and
 its one-byte ones (a8, y8, ay8: Halo 3's particle and beam sheets - the main menu's digging beam's
@@ -4406,21 +4406,21 @@ H3_ALIGN static boolean texel_format(unsigned short format)
 		((format == H3_FORMAT_A8 || format == H3_FORMAT_Y8 || format == H3_FORMAT_AY8) && !getenv("HALO_H3_BYTE_TEXELS_OLD"));
 }
 
-H3_ALIGN static unsigned long texel_bytes(unsigned short format)
+H3_ALIGN static uint32_t texel_bytes(unsigned short format)
 {
 	return format == H3_FORMAT_ABGRFP16 ? 8 : format == H3_FORMAT_A8 || format == H3_FORMAT_Y8 || format == H3_FORMAT_AY8 ? 1 :
 		format == H3_FORMAT_V8U8 || format == H3_FORMAT_A4R4G4B4 ? 2 : 4;
 }
 
-H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, long count, unsigned char **pixels, unsigned long *widths,
-	unsigned long *heights)
+H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, int32_t const *tags, int32_t count, unsigned char **pixels, uint32_t *widths,
+	uint32_t *heights)
 {
 	struct h3_page_request *requests = calloc((size_t)count + 1, sizeof(*requests));
 	unsigned short *formats = calloc((size_t)count + 1, sizeof(*formats));
-	long *owner = calloc((size_t)count + 1, sizeof(*owner));
+	int32_t *owner = calloc((size_t)count + 1, sizeof(*owner));
 	boolean *linear = calloc((size_t)count + 1, sizeof(*linear));
 	boolean *swapped = calloc((size_t)count + 1, sizeof(*swapped));
-	long i, request_count = 0;
+	int32_t i, request_count = 0;
 	char why[H3_CACHE_WHY_SIZE];
 
 	for (i = 0; i < count; i++)
@@ -4431,24 +4431,24 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 	{
 		struct h3_cache_tag t;
 		struct h3_resource r;
-		long image_count, resources_count;
-		unsigned long images, resource_list, w, h, bytes;
+		int32_t image_count, resources_count;
+		uint32_t images, resource_list, w, h, bytes;
 		unsigned char data[0x30];
 		unsigned short format;
 		int which;
 
 		if (!h3_cache_tag_get(cache, tags[i], &t) || t.group_tag != 'bitm' ||
 			!h3_cache_block(cache, t.address + 0x60, 0x30, &image_count, &images) || image_count <= bitmaps_image_wanted ||
-			!h3_cache_read(cache, images + 0x38 * (unsigned long)bitmaps_image_wanted, 0x30, data) ||
+			!h3_cache_read(cache, images + 0x38 * (uint32_t)bitmaps_image_wanted, 0x30, data) ||
 			!h3_cache_block(cache, t.address + 0x8C, 8, &resources_count, &resource_list) || resources_count < 1)
 		{
 			if (bitmaps_image_wanted && getenv("HALO_H3_MENU_LOG"))
-				platform_log("h3 bitmaps: image %ld: not in its tag", bitmaps_image_wanted);
+				platform_log("h3 bitmaps: image %d: not in its tag", bitmaps_image_wanted);
 			continue;
 		}
 		/* (each image its own resource) */
 		if (bitmaps_image_wanted && bitmaps_image_wanted < resources_count)
-			resource_list += 8 * (unsigned long)bitmaps_image_wanted;
+			resource_list += 8 * (uint32_t)bitmaps_image_wanted;
 		else if (bitmaps_image_wanted)
 			continue;
 		w = (unsigned short)read16(data + 4);
@@ -4465,11 +4465,11 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 		/* (an Xbox 360 map's: its top level tiled, h3_x360.h - its tiles read,
 		untiled below) */
 		if (!bytes || w < 1 || h < 1 || w > 4096 || h > 4096 || ((format == H3_FORMAT_V8U8 || format == H3_FORMAT_DXN || format == H3_FORMAT_CTX1) && !h3_bitmaps_two_channel) ||
-			!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, resource_list) & 0xFFFF), &r))
+			!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, resource_list) & 0xFFFF), &r))
 		{
 			if (bitmaps_image_wanted && getenv("HALO_H3_MENU_LOG"))
-				platform_log("h3 bitmaps: image %ld: %lux%lu format %u, resource %lx not read", bitmaps_image_wanted, w, h, (unsigned)format,
-					(unsigned long)h3_cache_read32(cache, resource_list));
+				platform_log("h3 bitmaps: image %d: %ux%u format %u, resource %x not read", bitmaps_image_wanted, w, h, (unsigned)format,
+					(uint32_t)h3_cache_read32(cache, resource_list));
 			continue;
 		}
 		/* (an Xbox 360 map's: its top level tiled, h3_x360.h - its tiles read,
@@ -4477,8 +4477,8 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 		sheets) */
 		if (h3_cache_is_x360(cache))
 		{
-			unsigned long side = texel_format(format) ? 1 : 4;
-			unsigned long block = side == 1 ? texel_bytes(format) : mip_bytes(format, 4, 4);
+			uint32_t side = texel_format(format) ? 1 : 4;
+			uint32_t block = side == 1 ? texel_bytes(format) : mip_bytes(format, 4, 4);
 
 			linear[i] = !(h3_resource_read32(&r, H3X_TEXTURE_TILED_WORD) & H3X_TEXTURE_TILED_BIT);
 			bytes = linear[i] ? h3x_linear_size((w + side - 1) / side, (h + side - 1) / side, block) :
@@ -4488,8 +4488,8 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 		holds it, else the required page's) */
 		which = r.page[1] != NONE && h3_resource_read32(&r, 0x14) >= bytes && r.size[1] >= bytes ? 1 : 0;
 		if (bitmaps_image_wanted && getenv("HALO_H3_MENU_LOG"))
-			platform_log("h3 bitmaps: image %ld: %lux%lu format %u, %lu bytes, pages %ld/%ld sizes %lu/%lu, linear %d", bitmaps_image_wanted, w, h,
-				(unsigned)format, bytes, (long)r.page[0], (long)r.page[1], (unsigned long)r.size[0], (unsigned long)r.size[1], (int)linear[i]);
+			platform_log("h3 bitmaps: image %d: %ux%u format %u, %u bytes, pages %d/%d sizes %u/%u, linear %d", bitmaps_image_wanted, w, h,
+				(unsigned)format, bytes, (int32_t)r.page[0], (int32_t)r.page[1], (uint32_t)r.size[0], (uint32_t)r.size[1], (int)linear[i]);
 		if (r.page[which] != NONE && r.size[which] >= bytes)
 		{
 			requests[request_count].page = r.page[which];
@@ -4512,13 +4512,13 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 		platform_log("h3 bitmaps: %s", why);
 	for (i = 0; i < request_count; i++)
 	{
-		long k = owner[i];
-		unsigned long w = widths[k], h = heights[k], n;
+		int32_t k = owner[i];
+		uint32_t w = widths[k], h = heights[k], n;
 
 		if (requests[i].got && requests[i].out && h3_cache_is_x360(cache))
 		{
-			unsigned long side = texel_format(formats[k]) ? 1 : 4;
-			unsigned long block = side == 1 ? texel_bytes(formats[k]) : mip_bytes(formats[k], 4, 4);
+			uint32_t side = texel_format(formats[k]) ? 1 : 4;
+			uint32_t block = side == 1 ? texel_bytes(formats[k]) : mip_bytes(formats[k], 4, 4);
 			unsigned char *made = malloc(((w + side - 1) / side) * ((h + side - 1) / side) * block);
 
 			if (made && (linear[k] ? h3x_unlinear : h3x_untile)(requests[i].out, requests[i].size, made, (w + side - 1) / side,
@@ -4545,7 +4545,7 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 				for (n = 0; out && n < w * h * 4; n++)
 				{
 					unsigned short half = (unsigned short)(requests[i].out[2 * n] | (requests[i].out[2 * n + 1] << 8));
-					long exponent = (half >> 10) & 0x1F, mantissa = half & 0x3FF;
+					int32_t exponent = (half >> 10) & 0x1F, mantissa = half & 0x3FF;
 					float value = exponent == 0 ? (float)mantissa / 16777216.0f : exponent == 31 ? 1.0f :
 						ldexpf(1.0f + (float)mantissa / 1024.0f, (int)exponent - 15);
 
@@ -4589,7 +4589,7 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 				}
 				else if (out)
 				{
-					unsigned long bw = (w + 3) / 4, bh = (h + 3) / 4, bx, by;
+					uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4, bx, by;
 
 					for (by = 0; by < bh; by++)
 					{
@@ -4597,7 +4597,7 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 						{
 							unsigned char const *b = requests[i].out + 16 * (by * bw + bx);
 							unsigned char red[16][4], green[16][4];
-							unsigned long t;
+							uint32_t t;
 
 							/* (a distortion map's: unsigned on the 360's files, 0x80 no offset - read
 							signed, its still middle came out a full offset -; signed on MCC's, 0 no offset,
@@ -4615,7 +4615,7 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 							}
 							for (t = 0; t < 16; t++)
 							{
-								unsigned long px = bx * 4 + (t & 3), py = by * 4 + (t >> 2);
+								uint32_t px = bx * 4 + (t & 3), py = by * 4 + (t >> 2);
 
 								if (px < w && py < h)
 								{
@@ -4657,7 +4657,7 @@ H3_ALIGN void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, lon
 		if (pixels[k] && swapped[k])
 		{
 			unsigned char *t = malloc(w * h * 4);
-			unsigned long x, y;
+			uint32_t x, y;
 
 			if (t)
 			{
@@ -4682,8 +4682,8 @@ done:
 }
 
 /* one image of a bitmap (its index in the bitmap's images; each its own resource) as h3_bitmaps_read_rgba reads the first */
-H3_ALIGN void h3_bitmap_image_read_rgba(struct h3_cache *cache, long tag, long image, unsigned char **pixels, unsigned long *width,
-	unsigned long *height)
+H3_ALIGN void h3_bitmap_image_read_rgba(struct h3_cache *cache, int32_t tag, int32_t image, unsigned char **pixels, uint32_t *width,
+	uint32_t *height)
 {
 	bitmaps_image_wanted = image > 0 ? image : 0;
 	h3_bitmaps_read_rgba(cache, &tag, 1, pixels, width, height);

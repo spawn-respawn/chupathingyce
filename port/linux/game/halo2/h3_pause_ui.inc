@@ -84,7 +84,7 @@ static void h3pu_picture_read(char const *name)
 #ifdef HALO_GAME_BROWSER
 	char path[512];
 	unsigned char header[0x44], *data = NULL, *rgba = NULL, *bgra;
-	unsigned long size;
+	uint32_t size;
 	FILE *file;
 	int w = 0, h = 0;
 	/* (a mission's picture by its number, c_010.blf; a multiplayer map's m_guardian.blf) */
@@ -103,7 +103,7 @@ static void h3pu_picture_read(char const *name)
 	free(data);
 	if (rgba && w > 0 && h > 0 && w <= 2048 && h <= 2048)
 	{
-		long tw = power_of_two(w), th = power_of_two(h), x, y;
+		int32_t tw = power_of_two(w), th = power_of_two(h), x, y;
 
 		if ((bgra = calloc((size_t)(tw * th), 4)) != NULL)
 		{
@@ -134,7 +134,7 @@ static void h3pu_picture_read(char const *name)
 too), else any */
 static void h3pu_words_read(struct h3_cache *cache)
 {
-	long k, i;
+	int32_t k, i;
 	short s;
 
 	for (i = 0; i < h3fs.string_count; i++)
@@ -146,7 +146,7 @@ static void h3pu_words_read(struct h3_cache *cache)
 			continue;
 		for (s = 0; s < NUMBER_OF_H3PU_SCREENS; s++)
 			own = own || (i >= h3fu.screens[s].string_first && i < h3fu.screens[s].string_first + h3fu.screens[s].string_count);
-		for (k = 0; k < (long)NUMBEROF(h3pu_words); k++)
+		for (k = 0; k < (int32_t)NUMBEROF(h3pu_words); k++)
 		{
 			if (strcmp(h3pu_words[k].id, name))
 				continue;
@@ -201,7 +201,7 @@ static void h3pu_load(boolean campaign)
 		{
 			char const *screen = s == H3PU_GAME && campaign ?
 				"ui\\halox\\start_menu\\panes\\game_campaign\\start_menu_game_campaign" : names[s];
-			long tag = h3_cache_find_tag(cache, 'scn3', screen);
+			int32_t tag = h3_cache_find_tag(cache, 'scn3', screen);
 
 			if (tag != NONE)
 				screen_read(cache, &raw, tag, &h3fu.screens[s], 0);
@@ -221,7 +221,7 @@ static void h3pu_load(boolean campaign)
 	}
 	h3pu_picture_read(name);
 	h3fu.loaded = h3fu.white != NULL;
-	platform_log("h3 pause: %s: %d of %d of Halo 3's screens read, %ld textures, %ld strings%s%s", name, (int)read, (int)NUMBER_OF_H3PU_SCREENS,
+	platform_log("h3 pause: %s: %d of %d of Halo 3's screens read, %d textures, %d strings%s%s", name, (int)read, (int)NUMBER_OF_H3PU_SCREENS,
 		h3fu.texture_count, h3fs.string_count, why[0] ? ": " : "", why);
 }
 
@@ -260,17 +260,17 @@ static void h3pu_plain(short top, short left, short bottom, short right, float a
 /* the group a pane shows for the row in focus: its own ("leave_game") */
 static char const *h3pu_group(struct h3_pause_ui_view const *view)
 {
-	long k;
+	int32_t k;
 
 	if (view->focus >= 0 && view->focus < view->row_count)
-		for (k = 0; k < (long)NUMBEROF(h3pu_rows); k++)
+		for (k = 0; k < (int32_t)NUMBEROF(h3pu_rows); k++)
 			if (h3pu_rows[k].tab == view->tab && !strcmp(h3pu_rows[k].id, view->ids[view->focus]))
 				return h3pu_rows[k].group;
 	return "";
 }
 
 /* a screen's bitmaps, by their depths; shown the hidden group drawn too */
-static void h3pu_bitmaps_draw(struct h3fu_screen const *screen, char const *shown, unsigned long player_color)
+static void h3pu_bitmaps_draw(struct h3fu_screen const *screen, char const *shown, uint32_t player_color)
 {
 	struct h3fu_bitmap const *order[H3FU_MAXIMUM_BITMAPS];
 	short count = 0, k;
@@ -560,10 +560,10 @@ boolean h3_pause_ui_available(boolean campaign)
 
 boolean h3_pause_ui_words(char const *id, char *out, int size)
 {
-	long k;
+	int32_t k;
 
 	out[0] = 0;
-	for (k = 0; k < (long)NUMBEROF(h3pu_words); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(h3pu_words); k++)
 	{
 		if (!strcmp(h3pu_words[k].id, id))
 		{

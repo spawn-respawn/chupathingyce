@@ -101,7 +101,7 @@ profile being edited alone) */
 boolean menu_screens_waiting(void);
 /* milliseconds since the screen up opened (it takes no A at first: the A
 that opened it) */
-unsigned long menu_screens_open_time(void);
+uint32_t menu_screens_open_time(void);
 /* the controller of the button the screen up got last (0 before any) */
 short menu_screens_controller(void);
 

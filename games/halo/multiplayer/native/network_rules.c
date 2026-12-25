@@ -1330,7 +1330,7 @@ unsigned network_rules_client_settings_version(unsigned joined, int hosting, uns
 	return hosting ? announce : joined;
 }
 
-int network_rules_lobby_needs_both_teams(int teams, int start_alone, long player_count)
+int network_rules_lobby_needs_both_teams(int teams, int start_alone, int32_t player_count)
 {
 	return teams && (!start_alone || player_count > 1);
 }

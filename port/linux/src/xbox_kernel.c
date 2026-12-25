@@ -61,7 +61,7 @@ static FILE *platform_log_open(
 	const char *path)
 {
 	FILE *handle = fopen(path, "a");
-	long size;
+	int32_t size;
 	size_t length = strlen(path);
 
 	if (!handle || length < 9 || strcmp(path + length - 9, "debug.txt") || fseek(handle, 0, SEEK_END) ||
@@ -921,7 +921,7 @@ has it with its developer tools only (HALO_CONSOLE_NO_DRAW_HASH) */
 static int fixed_step = -1;
 /* (a count of frames in a word every build has atomics for: the 32-bit
 consoles have none of 64 bits, and the count wraps after 4 years) */
-static unsigned long fixed_step_frames;
+static uint32_t fixed_step_frames;
 
 int platform_fixed_step(void)
 {

@@ -87,7 +87,7 @@ struct h2vd_definition_response
 {
 	short type;                     /* _h2vd_response_... */
 	short state;                    /* the region's new damage state (0..4) */
-	unsigned long flags;
+	uint32_t flags;
 	float threshold;                /* its section's health (a fraction) at or under which it fires */
 	float total_threshold;          /* (nonzero) one damage of at least this much of the vehicle's vitality fires it */
 	float delay;                    /* seconds */
@@ -104,7 +104,7 @@ struct h2vd_definition_section
 {
 	char name[24];
 	float vitality;                 /* its share of the vehicle's */
-	unsigned long flags;
+	uint32_t flags;
 	short response_count;
 	struct h2vd_definition_response responses[H2VD_DEFINITION_RESPONSES];
 };
@@ -149,15 +149,15 @@ enum
 	H2_SEAT_PROMPT_BOARD,
 	NUMBER_OF_H2_SEAT_PROMPTS
 };
-void h2_vehicle_seat_prompt_define(char const *vehicle, long role, char const *words);
+void h2_vehicle_seat_prompt_define(char const *vehicle, int32_t role, char const *words);
 /* (hud.c) the words after the button of the prompt to enter a Halo 2
 level's vehicle's seat (" to drive Scorpion"); NULL none (not a Halo 2
 level, or no such string: the engine's own prompt) */
-wchar_t const *h2_vehicle_seat_prompt(long vehicle_index, short seat_index, boolean evict);
+wchar_t const *h2_vehicle_seat_prompt(int32_t vehicle_index, short seat_index, boolean evict);
 /* (the builder) a definition packed to be kept in the level (the second
 string of the vehicle's "<name> physics" list): its bytes in out; 0 if
 size is too small */
-long h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned char *out, long size);
+int32_t h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned char *out, int32_t size);
 /* (the builder) the definitions forgotten: a new level is being made */
 void h2_vehicle_damage_definitions_clear(void);
 

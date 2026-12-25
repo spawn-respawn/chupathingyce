@@ -61,15 +61,15 @@ struct h2_sound_codec_stream;
 /* a source (a permutation's stream) of the sound cache */
 struct h2_sound_source_info
 {
-	unsigned long dat;
+	uint32_t dat;
 	/* the permutation's samples' pad: its dat, channels and rate, which tell
 	streams of the same bytes made in two formats apart */
-	unsigned long pad;
+	uint32_t pad;
 	int channels;
-	long rate;
-	unsigned long dat_offset;
-	unsigned long raw_bytes;
-	unsigned long adpcm_bytes;
+	int32_t rate;
+	uint32_t dat_offset;
+	uint32_t raw_bytes;
+	uint32_t adpcm_bytes;
 	/* nonzero: copied as it lies, needing no entry in the sound cache file */
 	int copied;
 	struct sound_permutation const *permutation;
@@ -96,35 +96,35 @@ void h2_sounds_released(void);
 "dialog\\multiplayer\\general\\misc\\betrayal"); NONE if the level has none: the
 table's H2_SOUND_VESSEL rows and the scenario's scenery and machines are
 there. Played with sound_new_impulse and the rest of the engine's calls. */
-long h2_sound_vessel(
+int32_t h2_sound_vessel(
 	char const *h2_name);
 /* (h2_scripts.c) the looping sound tag of the level carrying the Halo 2
 looping sound of this name (the maps' name, e.g.
 "scenarios\\solo\\03a_oldmombasa\\03a_music\\03a_01"): its tracks Halo 2's,
 played by this engine's looping sounds (scripted_looping_sound_start...);
 NONE if none */
-long h2_sound_looping(
+int32_t h2_sound_looping(
 	char const *h2_name);
 /* (h2_menu.c) the main menu's music, its looping sound tag (its in, then
 its loop); NONE where the main menu's level has none */
-long h2_sound_menu_music(void);
+int32_t h2_sound_menu_music(void);
 /* whether a sound on an object plays unplaced: a local player's own, in
 first or third person (h2_sound.c) */
-boolean h2_sound_local(long definition_index, long object_index);
-boolean h2_sound_local_loop(long object_index);
-real h2_sound_pitch_range_gain(long definition_index, short range_index, real pitch);
+boolean h2_sound_local(int32_t definition_index, int32_t object_index);
+boolean h2_sound_local_loop(int32_t object_index);
+real h2_sound_pitch_range_gain(int32_t definition_index, short range_index, real pitch);
 /* (h2_scripts.c, h2_ai.c) the length in ticks of a script sound or a
 mission dialogue line, carried or not (the longest permutation, from the
 level's gestalt at load - Halo 2's sound_impulse_language_time knows every
 sound's); -1 for one not known */
-long h2_sound_length_ticks(
+int32_t h2_sound_length_ticks(
 	char const *h2_name);
 /* (h2_scripts.c) a script's sound, named as above: the pool sound carrying
 it, made to play its own permutation next, and that permutation's length;
 FALSE if none carries it */
 boolean h2_sound_script_sound(
 	char const *h2_name,
-	long *tag_index,
+	int32_t *tag_index,
 	real *seconds);
 /* a Halo 2 sound (as above) played once at a place; FALSE if there is none or
 it is out of hearing */
@@ -136,19 +136,19 @@ once on an object (its root node: it moves with it); the sound (sound_stop_impul
 none or it cannot be heard; *seconds its length */
 /* (h2_sound_play_on_object's object for a sound heard unspatialized) */
 #define H2_SOUND_UNSPATIALIZED (-2L)
-void h2_sound_radio_mark(char const *h2_name, long tag_index);
+void h2_sound_radio_mark(char const *h2_name, int32_t tag_index);
 /* a script line played with a radio effect (radio_default_in/_out ...): the radio's static with it */
 void h2_sound_radio_effect(char const *effect, real seconds);
 
 /* a Halo 2 sound played unspatialized - a radio line -: the sound, NONE if
 it could not be (its length in seconds) */
-long h2_sound_play_unspatialized(
+int32_t h2_sound_play_unspatialized(
 	char const *h2_name,
 	real *seconds);
 
-long h2_sound_play_on_object(
+int32_t h2_sound_play_on_object(
 	char const *h2_name,
-	long object_index,
+	int32_t object_index,
 	real *seconds);
 /* what a machine of the level (the name of its definition tag, e.g.
 "house_gate") does when it opens, has opened, is pressed or collides: its
@@ -163,22 +163,22 @@ name), else `sound_definition_index` (unit_dialogue.c) */
 the voice's dialogue tag - played on a unit through a voice slot: the sound
 index (NONE: not heard) and the line's seconds; a permutation other than
 the last (*last_permutation, the time it played) within repetition_ticks */
-long h2_sound_voice_play(
-	long voice_tag,
-	long sound_tag,
-	long unit_index,
+int32_t h2_sound_voice_play(
+	int32_t voice_tag,
+	int32_t sound_tag,
+	int32_t unit_index,
 	short *last_permutation,
-	long last_time,
-	long repetition_ticks,
+	int32_t last_time,
+	int32_t repetition_ticks,
 	real *seconds);
 /* the length of a line's longest permutation, seconds (0: none) */
 real h2_sound_voice_seconds(
-	long voice_tag,
-	long sound_tag);
-long h2_sound_voice(
+	int32_t voice_tag,
+	int32_t sound_tag);
+int32_t h2_sound_voice(
 	char const *unit_definition_name,
 	short vocalization_type,
-	long sound_definition_index);
+	int32_t sound_definition_index);
 /* every frame of the game: the scenery, machines' loops and the ambience bed
 started as they end */
 void h2_sounds_update(
@@ -207,10 +207,10 @@ enum
 	cluster's background sound only where its sound environment is one */
 	H2_SOUND_ENVIRONMENT_TAGS = 16
 };
-#define H2_SOUND_VESSEL_NAME "h2\\sound\\vessel %ld"
-#define H2_SOUND_MUSIC_NAME "h2\\sound\\music %ld"
-#define H2_SOUND_LOOP_NAME "h2\\sound\\loop %ld"
-#define H2_SOUND_ENVIRONMENT_NAME "h2\\sound\\environment %ld"
+#define H2_SOUND_VESSEL_NAME "h2\\sound\\vessel %d"
+#define H2_SOUND_MUSIC_NAME "h2\\sound\\music %d"
+#define H2_SOUND_LOOP_NAME "h2\\sound\\loop %d"
+#define H2_SOUND_ENVIRONMENT_NAME "h2\\sound\\environment %d"
 
 /* TRUE if the table gives this stand-in sound (a tag name of the globals'
 pack's) Halo 2's sounds in place of its own (a plain row: not the pool's);
@@ -231,34 +231,34 @@ boolean h2_sound_stream(
 	struct h2_sound_codec_stream *stream);
 /* the dat (0: sounds_neutral.dat, then the languages') a permutation's
 stream is in */
-unsigned long h2_sound_permutation_dat(
+uint32_t h2_sound_permutation_dat(
 	struct sound_permutation const *permutation);
 /* reads `size` bytes of dat `dat` at `offset`; nonzero on success */
 int h2_sound_read(
-	unsigned long dat,
-	unsigned long offset,
-	unsigned long size,
+	uint32_t dat,
+	uint32_t offset,
+	uint32_t size,
 	void *buffer);
 /* the CRC-32 of the stream's raw bytes (all its chunks); FALSE if unreadable */
 boolean h2_sound_source_crc(
-	unsigned long pad,
-	unsigned long dat_offset,
-	unsigned long raw_bytes,
-	unsigned long *crc);
+	uint32_t pad,
+	uint32_t dat_offset,
+	uint32_t raw_bytes,
+	uint32_t *crc);
 /* the sources, sorted by their dat offset */
-long h2_sound_source_count(void);
+int32_t h2_sound_source_count(void);
 boolean h2_sound_source_get(
-	long index,
+	int32_t index,
 	struct h2_sound_source_info *info);
 /* what the sound cache file is for: the map's name, its files' sizes */
 boolean h2_sound_cache_source(
 	char *name,
-	long name_size,
-	unsigned long *map_bytes,
-	unsigned long *map_crc,
-	unsigned long *dat_bytes);
+	int32_t name_size,
+	uint32_t *map_bytes,
+	uint32_t *map_crc,
+	uint32_t *dat_bytes);
 /* working memory for the decoding thread (aligned to 16), NULL if none */
 void *h2_sound_work(
-	unsigned long *bytes);
+	uint32_t *bytes);
 
 #endif

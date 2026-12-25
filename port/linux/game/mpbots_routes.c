@@ -121,7 +121,7 @@ enum
 struct mpbots_lane_waypoint
 {
 	real_point3d point;
-	long surface_index;
+	int32_t surface_index;
 	/* how far along the direct route (0 to 1) */
 	real along;
 };
@@ -129,7 +129,7 @@ struct mpbots_lane_waypoint
 struct mpbots_lane
 {
 	boolean valid;
-	long waypoint_count;
+	int32_t waypoint_count;
 	struct mpbots_lane_waypoint waypoints[MPBOTS_LANE_WAYPOINTS];
 	real length;
 	real offset;
@@ -145,34 +145,34 @@ static struct
 	short phase;
 	short mode;
 	struct structure_bsp const *structure;
-	long surface_count;
-	long *node_of_surface;
-	long cursor;
-	long link_capacity;
-	long link_write;
+	int32_t surface_count;
+	int32_t *node_of_surface;
+	int32_t cursor;
+	int32_t link_capacity;
+	int32_t link_write;
 	/* the search (Dijkstra's, an indexed binary heap): its costs, the way
 	back, the heap and each node's place in it (NONE: not in it, -2: done) */
 	real *cost;
-	long *previous;
-	long *heap;
-	long *heap_position;
-	long heap_count;
-	long origin;
-	long target;
+	int32_t *previous;
+	int32_t *heap;
+	int32_t *heap_position;
+	int32_t heap_count;
+	int32_t origin;
+	int32_t target;
 	/* the bases' nodes, and which bases they are (mpbots_routes_find_bases'
 	sets: the stands, the teams' starting locations, the two furthest apart) */
-	long base_nodes[2];
-	long base_set;
+	int32_t base_nodes[2];
+	int32_t base_set;
 	/* the nodes' costs from the first base made (what is reached: the
 	vantage points' spots, lanes or none) */
 	boolean costs_made;
 	/* the machines' spheres, whose ground the graph leaves out */
-	long machine_count;
+	int32_t machine_count;
 	real_point3d machine_centers[MPBOTS_ROUTES_MACHINES];
 	real machine_radii[MPBOTS_ROUTES_MACHINES];
-	long machine_surfaces;
+	int32_t machine_surfaces;
 	/* the side lane being searched (0 or 1), its side (-1 or 1) */
-	long lane_index;
+	int32_t lane_index;
 	real lane_side;
 	real penalty_radius;
 	/* the direct route's polyline (mpbots_routes_map.route_points): its parts'
@@ -183,7 +183,7 @@ static struct
 	/* (Halo 3 levels) the graph's walkable surfaces are the map's navigation's
 	copy (ai_nav.c), and the tick its wait for that began */
 	boolean nav_copy;
-	long nav_wait_tick;
+	int32_t nav_wait_tick;
 } mpbots_routes;
 
 /* ---------- the setting */
@@ -226,7 +226,7 @@ static real mpbots_routes_distance3d(real_point3d const *a, real_point3d const *
 	return (real)sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-long mpbots_routes_ground(real_point3d const *point, real_point3d *ground)
+int32_t mpbots_routes_ground(real_point3d const *point, real_point3d *ground)
 {
 	struct collision_result collision;
 	real_point3d start = *point;
@@ -237,7 +237,7 @@ long mpbots_routes_ground(real_point3d const *point, real_point3d *ground)
 		&start, &down, NONE, &collision) && collision.type == _collision_result_structure)
 	{
 		/* (a Halo 3 level: an added surface there, or over it - its objects' floors, ai_nav.h) */
-		long added = ai_nav_added_surface(&start, start.z - collision.point.z + 0.05f, &collision.point);
+		int32_t added = ai_nav_added_surface(&start, start.z - collision.point.z + 0.05f, &collision.point);
 
 		if (ground)
 			*ground = collision.point;
@@ -258,7 +258,7 @@ static struct collision_bsp const *mpbots_routes_bsp(void)
 
 /* whether a surface is walkable (the structure's pathfinding flags; on a
 Halo 3 level the navigation's copy, which the bots' searches walk) */
-static boolean mpbots_routes_walkable(long surface_index)
+static boolean mpbots_routes_walkable(int32_t surface_index)
 {
 	byte const *flags = (byte const *)xbox_pointer(mpbots_routes.structure->pathfinding_surfaces.address);
 
@@ -275,11 +275,11 @@ static boolean mpbots_routes_walkable(long surface_index)
 
 /* the surface's corners (at most MPBOTS_ROUTES_CORNERS) from its ring of edges,
 and the surface across each edge (NONE for none); 0 for one not the bsp's */
-static long mpbots_routes_corners(struct collision_bsp const *bsp, long surface_index, real_point3d *corners,
-	long *neighbours)
+static int32_t mpbots_routes_corners(struct collision_bsp const *bsp, int32_t surface_index, real_point3d *corners,
+	int32_t *neighbours)
 {
 	struct collision_surface const *surface;
-	long edge_index, count = 0;
+	int32_t edge_index, count = 0;
 
 	if (surface_index < 0 || surface_index >= bsp->surfaces.count)
 		return 0;
@@ -365,7 +365,7 @@ static boolean mpbots_routes_begin(void)
 {
 	struct structure_bsp const *structure = global_structure_bsp_get();
 	struct collision_bsp const *bsp;
-	long index, count = 0;
+	int32_t index, count = 0;
 
 	if (!structure || structure->collision_bsp.count <= 0 || structure->pathfinding_surfaces.count <= 0)
 	{
@@ -374,7 +374,7 @@ static boolean mpbots_routes_begin(void)
 	}
 	mpbots_routes.structure = structure;
 	bsp = mpbots_routes_bsp();
-	mpbots_routes.surface_count = MIN((long)bsp->surfaces.count, (long)structure->pathfinding_surfaces.count);
+	mpbots_routes.surface_count = MIN((int32_t)bsp->surfaces.count, (int32_t)structure->pathfinding_surfaces.count);
 	mpbots_routes.nav_copy = halo3_mode_active() && ai_nav_map_ready() && ai_nav_structure(FALSE);
 	for (index = 0; index < mpbots_routes.surface_count; index++)
 	{
@@ -383,22 +383,22 @@ static boolean mpbots_routes_begin(void)
 	}
 	if (count < 8 || count > MPBOTS_GRAPH_MAXIMUM_NODES)
 	{
-		platform_log("mpbots: routes: %ld walkable surfaces: no lanes, no vantage points", count);
+		platform_log("mpbots: routes: %d walkable surfaces: no lanes, no vantage points", count);
 		return FALSE;
 	}
-	mpbots_routes.node_of_surface = (long *)malloc(sizeof(long) * (size_t)mpbots_routes.surface_count);
+	mpbots_routes.node_of_surface = (int32_t *)malloc(sizeof(int32_t) * (size_t)mpbots_routes.surface_count);
 	mpbots_graph.nodes = (struct mpbots_graph_node *)malloc(sizeof(struct mpbots_graph_node) * (size_t)count);
-	mpbots_graph.link_first = (long *)malloc(sizeof(long) * (size_t)(count + 1));
+	mpbots_graph.link_first = (int32_t *)malloc(sizeof(int32_t) * (size_t)(count + 1));
 	mpbots_routes.link_capacity = count * 6;
-	mpbots_graph.links = (long *)malloc(sizeof(long) * (size_t)mpbots_routes.link_capacity);
+	mpbots_graph.links = (int32_t *)malloc(sizeof(int32_t) * (size_t)mpbots_routes.link_capacity);
 	mpbots_routes.cost = (real *)malloc(sizeof(real) * (size_t)count);
-	mpbots_routes.previous = (long *)malloc(sizeof(long) * (size_t)count);
-	mpbots_routes.heap = (long *)malloc(sizeof(long) * (size_t)count);
-	mpbots_routes.heap_position = (long *)malloc(sizeof(long) * (size_t)count);
+	mpbots_routes.previous = (int32_t *)malloc(sizeof(int32_t) * (size_t)count);
+	mpbots_routes.heap = (int32_t *)malloc(sizeof(int32_t) * (size_t)count);
+	mpbots_routes.heap_position = (int32_t *)malloc(sizeof(int32_t) * (size_t)count);
 	if (!mpbots_routes.node_of_surface || !mpbots_graph.nodes || !mpbots_graph.link_first || !mpbots_graph.links ||
 		!mpbots_routes.cost || !mpbots_routes.previous || !mpbots_routes.heap || !mpbots_routes.heap_position)
 	{
-		platform_log("mpbots: routes: no memory for %ld walkable surfaces", count);
+		platform_log("mpbots: routes: no memory for %d walkable surfaces", count);
 		mpbots_routes_free();
 		return FALSE;
 	}
@@ -457,16 +457,16 @@ when all are made */
 static boolean mpbots_routes_nodes_step(void)
 {
 	struct collision_bsp const *bsp = mpbots_routes_bsp();
-	long last = MIN(mpbots_routes.cursor + MPBOTS_ROUTES_SURFACES_A_TICK, mpbots_routes.surface_count);
+	int32_t last = MIN(mpbots_routes.cursor + MPBOTS_ROUTES_SURFACES_A_TICK, mpbots_routes.surface_count);
 
 	for (; mpbots_routes.cursor < last; mpbots_routes.cursor++)
 	{
-		long surface_index = mpbots_routes.cursor;
+		int32_t surface_index = mpbots_routes.cursor;
 		real_point3d corners[MPBOTS_ROUTES_CORNERS];
-		long neighbours[MPBOTS_ROUTES_CORNERS];
+		int32_t neighbours[MPBOTS_ROUTES_CORNERS];
 		struct mpbots_graph_node *node;
 		real_vector3d normal = { 0.0f, 0.0f, 0.0f };
-		long count, corner;
+		int32_t count, corner;
 		real reach;
 
 		if (!mpbots_routes_walkable(surface_index))
@@ -530,8 +530,8 @@ static boolean mpbots_routes_nodes_step(void)
 				continue;
 			if (mpbots_graph.link_count >= mpbots_routes.link_capacity)
 			{
-				long capacity = mpbots_routes.link_capacity * 2;
-				long *links = (long *)realloc(mpbots_graph.links, sizeof(long) * (size_t)capacity);
+				int32_t capacity = mpbots_routes.link_capacity * 2;
+				int32_t *links = (int32_t *)realloc(mpbots_graph.links, sizeof(int32_t) * (size_t)capacity);
 
 				if (!links)
 					break;
@@ -553,17 +553,17 @@ static boolean mpbots_routes_nodes_step(void)
 (those left out dropped, the links packed down in place); TRUE when all are */
 static boolean mpbots_routes_links_step(void)
 {
-	long last = MIN(mpbots_routes.cursor + MPBOTS_ROUTES_SURFACES_A_TICK * 4, mpbots_graph.node_count);
+	int32_t last = MIN(mpbots_routes.cursor + MPBOTS_ROUTES_SURFACES_A_TICK * 4, mpbots_graph.node_count);
 
 	for (; mpbots_routes.cursor < last; mpbots_routes.cursor++)
 	{
-		long node_index = mpbots_routes.cursor;
-		long first = mpbots_graph.link_first[node_index], end = mpbots_graph.link_first[node_index + 1], link;
+		int32_t node_index = mpbots_routes.cursor;
+		int32_t first = mpbots_graph.link_first[node_index], end = mpbots_graph.link_first[node_index + 1], link;
 
 		mpbots_graph.link_first[node_index] = mpbots_routes.link_write;
 		for (link = first; link < end; link++)
 		{
-			long other = mpbots_routes.node_of_surface[mpbots_graph.links[link]];
+			int32_t other = mpbots_routes.node_of_surface[mpbots_graph.links[link]];
 
 			if (other != NONE)
 				mpbots_graph.links[mpbots_routes.link_write++] = other;
@@ -577,10 +577,10 @@ static boolean mpbots_routes_links_step(void)
 }
 
 /* the node of the walkable surface under a point, else the nearest node's */
-static long mpbots_routes_node_at(real_point3d const *point)
+static int32_t mpbots_routes_node_at(real_point3d const *point)
 {
-	long surface_index = mpbots_routes_ground(point, NULL);
-	long index, best = NONE;
+	int32_t surface_index = mpbots_routes_ground(point, NULL);
+	int32_t index, best = NONE;
 	real best_distance = REAL_MAX;
 
 	if (surface_index >= 0 && surface_index < mpbots_routes.surface_count &&
@@ -605,13 +605,13 @@ static long mpbots_routes_node_at(real_point3d const *point)
 every gametype), else (set 1, or no way between those: Prisoner's on its
 upper floor) the teams' starting locations' middles, else (set 2) the two
 starting locations furthest apart; FALSE without */
-static boolean mpbots_routes_find_bases(long set, real_point3d *bases)
+static boolean mpbots_routes_find_bases(int32_t set, real_point3d *bases)
 {
 	struct scenario *scenario = global_scenario_get();
 	boolean found[2] = { FALSE, FALSE };
 	real_point3d sums[2];
-	long counts[2] = { 0, 0 };
-	long index, other;
+	int32_t counts[2] = { 0, 0 };
+	int32_t index, other;
 	real best = 0.0f;
 
 	if (!scenario)
@@ -680,7 +680,7 @@ static boolean mpbots_routes_find_bases(long set, real_point3d *bases)
 the dearer, and the other side of it dearer still; neither near the bases
 (the first and last sixth of the way, full from a third on), which every
 way leaves and comes to */
-static real mpbots_routes_weight(long node_index)
+static real mpbots_routes_weight(int32_t node_index)
 {
 	struct mpbots_graph_node const *node = &mpbots_graph.nodes[node_index];
 	real weight = 1.0f, middle;
@@ -698,14 +698,14 @@ static real mpbots_routes_weight(long node_index)
 	return weight;
 }
 
-static boolean mpbots_routes_heap_less(long a, long b)
+static boolean mpbots_routes_heap_less(int32_t a, int32_t b)
 {
 	return mpbots_routes.cost[mpbots_routes.heap[a]] < mpbots_routes.cost[mpbots_routes.heap[b]];
 }
 
-static void mpbots_routes_heap_swap(long a, long b)
+static void mpbots_routes_heap_swap(int32_t a, int32_t b)
 {
-	long node = mpbots_routes.heap[a];
+	int32_t node = mpbots_routes.heap[a];
 
 	mpbots_routes.heap[a] = mpbots_routes.heap[b];
 	mpbots_routes.heap[b] = node;
@@ -713,7 +713,7 @@ static void mpbots_routes_heap_swap(long a, long b)
 	mpbots_routes.heap_position[mpbots_routes.heap[b]] = b;
 }
 
-static void mpbots_routes_heap_up(long position)
+static void mpbots_routes_heap_up(int32_t position)
 {
 	while (position > 0 && mpbots_routes_heap_less(position, (position - 1) / 2))
 	{
@@ -722,11 +722,11 @@ static void mpbots_routes_heap_up(long position)
 	}
 }
 
-static void mpbots_routes_heap_down(long position)
+static void mpbots_routes_heap_down(int32_t position)
 {
 	for (;;)
 	{
-		long child = position * 2 + 1, best = position;
+		int32_t child = position * 2 + 1, best = position;
 
 		if (child < mpbots_routes.heap_count && mpbots_routes_heap_less(child, best))
 			best = child;
@@ -739,9 +739,9 @@ static void mpbots_routes_heap_down(long position)
 	}
 }
 
-static void mpbots_routes_search_start(long origin, long target, real lane_side)
+static void mpbots_routes_search_start(int32_t origin, int32_t target, real lane_side)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < mpbots_graph.node_count; index++)
 	{
@@ -762,13 +762,13 @@ static void mpbots_routes_search_start(long origin, long target, real lane_side)
 target, when there is one) */
 static boolean mpbots_routes_search_step(void)
 {
-	long pops;
+	int32_t pops;
 
 	for (pops = 0; pops < MPBOTS_ROUTES_POPS_A_TICK && mpbots_routes.heap_count > 0; pops++)
 	{
-		long node_index = mpbots_routes.heap[0];
+		int32_t node_index = mpbots_routes.heap[0];
 		real node_weight = mpbots_routes_weight(node_index);
-		long link;
+		int32_t link;
 
 		mpbots_routes.heap_count--;
 		if (mpbots_routes.heap_count > 0)
@@ -782,7 +782,7 @@ static boolean mpbots_routes_search_step(void)
 			return TRUE;
 		for (link = mpbots_graph.link_first[node_index]; link < mpbots_graph.link_first[node_index + 1]; link++)
 		{
-			long other = mpbots_graph.links[link];
+			int32_t other = mpbots_graph.links[link];
 			real cost;
 
 			if (mpbots_routes.heap_position[other] == -2)
@@ -809,7 +809,7 @@ static boolean mpbots_routes_search_step(void)
 
 void mpbots_routes_place_on_route(real_point3d const *point, real *along, real *offset)
 {
-	long index, best = 0;
+	int32_t index, best = 0;
 	real best_distance = REAL_MAX, best_u = 0.0f, best_side = 1.0f;
 
 	*along = 0.0f;
@@ -845,15 +845,15 @@ points every sixteenth of its length (2D), FALSE when the second base was
 not reached */
 static boolean mpbots_routes_make_direct(void)
 {
-	long node_index, count = 0, point;
+	int32_t node_index, count = 0, point;
 	real total = 0.0f, walked = 0.0f;
-	long *route;
+	int32_t *route;
 
 	if (mpbots_routes.cost[mpbots_routes.target] >= REAL_MAX)
 		return FALSE;
 	for (node_index = mpbots_routes.target; node_index != NONE; node_index = mpbots_routes.previous[node_index])
 		count++;
-	route = (long *)malloc(sizeof(long) * (size_t)count);
+	route = (int32_t *)malloc(sizeof(int32_t) * (size_t)count);
 	if (!route)
 		return FALSE;
 	point = count;
@@ -901,7 +901,7 @@ static boolean mpbots_routes_make_direct(void)
 /* a step of the nodes placed across the direct route; TRUE when done */
 static boolean mpbots_routes_place_step(void)
 {
-	long last = MIN(mpbots_routes.cursor + MPBOTS_ROUTES_NODES_A_TICK, mpbots_graph.node_count);
+	int32_t last = MIN(mpbots_routes.cursor + MPBOTS_ROUTES_NODES_A_TICK, mpbots_graph.node_count);
 
 	for (; mpbots_routes.cursor < last; mpbots_routes.cursor++)
 	{
@@ -918,11 +918,11 @@ static boolean mpbots_routes_place_step(void)
 /* (debug) HALO_MPBOT_ROUTES_DUMP=<file>: the walkable graph's nodes (where,
 how far off the direct route, reached) and each lane's surfaces, for a
 picture of them */
-static void mpbots_routes_dump(char const *what, long const *route, long count)
+static void mpbots_routes_dump(char const *what, int32_t const *route, int32_t count)
 {
 	char const *name = getenv("HALO_MPBOT_ROUTES_DUMP");
 	FILE *file;
-	long index;
+	int32_t index;
 
 	if (!name || !name[0] || !(file = fopen(name, route ? "a" : "w")))
 		return;
@@ -951,23 +951,23 @@ static void mpbots_routes_dump(char const *what, long const *route, long count)
 /* ---------- the side lanes */
 
 /* the lane's search done: its way back made the lane, if it is one */
-static void mpbots_routes_make_lane(long lane_index)
+static void mpbots_routes_make_lane(int32_t lane_index)
 {
 	struct mpbots_lane *lane = &mpbots_routes.lanes[lane_index];
-	long node_index, count = 0, point, waypoint, peak = NONE;
+	int32_t node_index, count = 0, point, waypoint, peak = NONE;
 	real length = 0.0f, offset = 0.0f, walked;
-	long *route;
+	int32_t *route;
 	char const *why = NULL;
 
 	csmemset(lane, 0, sizeof(*lane));
 	if (mpbots_routes.cost[mpbots_routes.target] >= REAL_MAX)
 	{
-		platform_log("mpbots: routes: lane %ld: none (the second base not reached)", lane_index + 1);
+		platform_log("mpbots: routes: lane %d: none (the second base not reached)", lane_index + 1);
 		return;
 	}
 	for (node_index = mpbots_routes.target; node_index != NONE; node_index = mpbots_routes.previous[node_index])
 		count++;
-	route = (long *)malloc(sizeof(long) * (size_t)count);
+	route = (int32_t *)malloc(sizeof(int32_t) * (size_t)count);
 	if (!route)
 		return;
 	point = count;
@@ -1000,7 +1000,7 @@ static void mpbots_routes_make_lane(long lane_index)
 
 		for (waypoint = 0; waypoint < MPBOTS_LANE_WAYPOINTS; waypoint++)
 		{
-			long best = NONE;
+			int32_t best = NONE;
 			real best_difference = REAL_MAX;
 
 			walked = 0.0f;
@@ -1046,7 +1046,7 @@ static void mpbots_routes_make_lane(long lane_index)
 	/* (the second lane by the first's waypoints: the same lane) */
 	if (!why && lane_index == 1 && mpbots_routes.lanes[0].valid)
 	{
-		long a, b;
+		int32_t a, b;
 
 		for (a = 0; a < mpbots_routes.lanes[0].waypoint_count; a++)
 		{
@@ -1061,7 +1061,7 @@ static void mpbots_routes_make_lane(long lane_index)
 	if (why)
 	{
 		lane->waypoint_count = 0;
-		platform_log("mpbots: routes: lane %ld: none (%s: %.0f units, %.0f off the direct route at most)", lane_index + 1, why,
+		platform_log("mpbots: routes: lane %d: none (%s: %.0f units, %.0f off the direct route at most)", lane_index + 1, why,
 			length, offset);
 		return;
 	}
@@ -1069,14 +1069,14 @@ static void mpbots_routes_make_lane(long lane_index)
 	mpbots_routes_map.lane_count++;
 	if (lane->waypoint_count == 2)
 	{
-		platform_log("mpbots: routes: lane %ld by (%.1f %.1f %.1f) (%.1f %.1f %.1f): %.0f units (the direct route %.0f), %.0f off it at most",
+		platform_log("mpbots: routes: lane %d by (%.1f %.1f %.1f) (%.1f %.1f %.1f): %.0f units (the direct route %.0f), %.0f off it at most",
 			lane_index + 1, lane->waypoints[0].point.x, lane->waypoints[0].point.y, lane->waypoints[0].point.z,
 			lane->waypoints[1].point.x, lane->waypoints[1].point.y, lane->waypoints[1].point.z, length,
 			mpbots_routes_map.route_length, offset);
 	}
 	else
 	{
-		platform_log("mpbots: routes: lane %ld by (%.1f %.1f %.1f): %.0f units (the direct route %.0f), %.0f off it at most",
+		platform_log("mpbots: routes: lane %d by (%.1f %.1f %.1f): %.0f units (the direct route %.0f), %.0f off it at most",
 			lane_index + 1, lane->waypoints[0].point.x, lane->waypoints[0].point.y, lane->waypoints[0].point.z, length,
 			mpbots_routes_map.route_length, offset);
 	}
@@ -1088,13 +1088,13 @@ static void mpbots_routes_log_direct(void)
 {
 	char line[600];
 	int length = 0;
-	long point;
+	int32_t point;
 
 	for (point = 0; point < mpbots_routes_map.route_point_count && length < (int)sizeof(line) - 30; point++)
 		length += snprintf(line + length, sizeof(line) - (size_t)length, " (%.1f %.1f)", mpbots_routes_map.route_points[point].x,
 			mpbots_routes_map.route_points[point].y);
 	line[length] = 0;
-	platform_log("mpbots: routes: walkable graph of %ld surfaces (%ld links; %ld under %ld machines left out), bases (%.1f %.1f %.1f) "
+	platform_log("mpbots: routes: walkable graph of %d surfaces (%d links; %d under %d machines left out), bases (%.1f %.1f %.1f) "
 		"and (%.1f %.1f %.1f); the direct route %.0f units:%s", mpbots_graph.node_count, mpbots_graph.link_count,
 		mpbots_routes.machine_surfaces, mpbots_routes.machine_count, mpbots_routes_map.bases[0].x,
 		mpbots_routes_map.bases[0].y, mpbots_routes_map.bases[0].z, mpbots_routes_map.bases[1].x, mpbots_routes_map.bases[1].y,
@@ -1138,7 +1138,7 @@ boolean mpbots_routes_step(void)
 	case _routes_phase_bases:
 	{
 		real_point3d bases[2];
-		long a, b;
+		int32_t a, b;
 
 		if (mpbots_graph.node_count < 8 || !mpbots_routes_find_bases(mpbots_routes.base_set, bases))
 		{
@@ -1169,7 +1169,7 @@ boolean mpbots_routes_step(void)
 	case _routes_phase_direct:
 		if (mpbots_routes_search_step())
 		{
-			long index;
+			int32_t index;
 
 			for (index = 0; index < mpbots_graph.node_count; index++)
 				mpbots_graph.nodes[index].cost = mpbots_routes.cost[index];
@@ -1286,12 +1286,12 @@ short mpbots_routes_lane_for_squad(short squad, short team)
 	return lane;
 }
 
-boolean mpbots_routes_search_goal(long bot_index, real_point3d const *start, real_point3d *goal, long *surface_index)
+boolean mpbots_routes_search_goal(int32_t bot_index, real_point3d const *start, real_point3d *goal, int32_t *surface_index)
 {
 	struct mpbots_tactics_bot *state;
 	struct mpbots_lane const *lane;
 	real start_along, goal_along, offset, travel;
-	long index, best = NONE;
+	int32_t index, best = NONE;
 
 	if (bot_index < 0 || bot_index >= MPBOTS_MAXIMUM)
 		return FALSE;
@@ -1311,7 +1311,7 @@ boolean mpbots_routes_search_goal(long bot_index, real_point3d const *start, rea
 		/* (the first waypoint on the way, in the way the bot goes) */
 		for (index = 0; index < lane->waypoint_count && best == NONE; index++)
 		{
-			long waypoint = travel > 0.0f ? index : lane->waypoint_count - 1 - index;
+			int32_t waypoint = travel > 0.0f ? index : lane->waypoint_count - 1 - index;
 			real along = lane->waypoints[waypoint].along;
 
 			if (state->passed[waypoint])
@@ -1339,7 +1339,7 @@ boolean mpbots_routes_search_goal(long bot_index, real_point3d const *start, rea
 	return TRUE;
 }
 
-boolean mpbots_routes_waypoint_reached(long bot_index, real_point3d const *position)
+boolean mpbots_routes_waypoint_reached(int32_t bot_index, real_point3d const *position)
 {
 	struct mpbots_tactics_bot *state;
 	real_point3d const *point;
@@ -1368,7 +1368,7 @@ boolean mpbots_routes_waypoint_reached(long bot_index, real_point3d const *posit
 }
 
 /* whether the goal a search went to is the bot's waypoint, given up then */
-boolean mpbots_routes_search_failed(long bot_index, real_point3d const *goal)
+boolean mpbots_routes_search_failed(int32_t bot_index, real_point3d const *goal)
 {
 	struct mpbots_tactics_bot *state = &mpbots_tactics_bots[bot_index];
 
@@ -1390,7 +1390,7 @@ char const *mpbots_routes_lane_name(short lane)
 }
 
 /* a lane's waypoint (for the vantage points' places): FALSE past the last */
-boolean mpbots_routes_lane_waypoint(long lane_index, long waypoint, real_point3d *point)
+boolean mpbots_routes_lane_waypoint(int32_t lane_index, int32_t waypoint, real_point3d *point)
 {
 	if (lane_index < 0 || lane_index >= MPBOTS_SIDE_LANES || !mpbots_routes.lanes[lane_index].valid ||
 		waypoint < 0 || waypoint >= mpbots_routes.lanes[lane_index].waypoint_count)

@@ -67,7 +67,7 @@ int text_hires_enabled(void);
 lines a font unit), how wide (1: as the font has them), and whether it is
 the large role's (the overlay's menu face, else its small one: ui_overlay.c
 draws the same text with them); 0 if it has none */
-int text_hires_font_measures(long font, float *scale, float *width, int *large);
+int text_hires_font_measures(int32_t font, float *scale, float *width, int *large);
 /* whether the font has a glyph for the character (it draws a string only
 if it has all of its characters) */
 int text_hires_covers(int32_t font, uint32_t code);

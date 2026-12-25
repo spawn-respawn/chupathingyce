@@ -93,7 +93,7 @@ precision weapons the bots find on the map are each logged once a map.
 #include <string.h>
 
 /* game_engine.c's (port): the nav points a player is shown */
-long game_engine_port_player_goals(long player_index, real_point3d *positions, long maximum);
+int32_t game_engine_port_player_goals(int32_t player_index, real_point3d *positions, int32_t maximum);
 
 /* ---------- constants */
 
@@ -119,21 +119,21 @@ struct mpbots_tactics_counts mpbots_tactics_counts;
 
 static struct
 {
-	long game;
+	int32_t game;
 	boolean assault;
 	/* the map's lanes and vantage points made, since when, the work's time */
 	boolean prepared;
-	long prepare_ticks;
+	int32_t prepare_ticks;
 	unsigned long long prepare_us;
 	unsigned long long prepare_most_us;
 	/* when the roles are next given; their last line (debug.txt's, when it
 	changes) */
-	long roles_tick;
+	int32_t roles_tick;
 	char roles_line[600];
 	/* each team's bots */
-	long team_bots[MPBOTS_TACTICS_TEAMS];
+	int32_t team_bots[MPBOTS_TACTICS_TEAMS];
 	/* its attackers or roamers (mpbots_roles_assign) */
-	long team_attackers[MPBOTS_TACTICS_TEAMS];
+	int32_t team_attackers[MPBOTS_TACTICS_TEAMS];
 } mpbots_tactics;
 
 /* ---------- small helpers */
@@ -151,15 +151,15 @@ boolean mpbots_tactics_enabled(void)
 	return enabled != 0;
 }
 
-long mpbots_tactics_game(void)
+int32_t mpbots_tactics_game(void)
 {
 	return mpbots_tactics.game;
 }
 
-unsigned long mpbots_tactics_random(struct mpbots_tactics_bot *state)
+uint32_t mpbots_tactics_random(struct mpbots_tactics_bot *state)
 {
 	/* (xorshift32) */
-	unsigned long x = state->random ? state->random : 0x9E3779B9UL;
+	uint32_t x = state->random ? state->random : 0x9E3779B9UL;
 
 	x ^= x << 13;
 	x ^= x >> 17;
@@ -170,9 +170,9 @@ unsigned long mpbots_tactics_random(struct mpbots_tactics_bot *state)
 }
 
 /* seconds, from `low` to `high`, in ticks */
-static long mpbots_tactics_random_ticks(struct mpbots_tactics_bot *state, long low, long high)
+static int32_t mpbots_tactics_random_ticks(struct mpbots_tactics_bot *state, int32_t low, int32_t high)
 {
-	return TICKS_PER_SECOND * low + (long)(mpbots_tactics_random(state) % (unsigned long)(TICKS_PER_SECOND * (high - low) + 1));
+	return TICKS_PER_SECOND * low + (int32_t)(mpbots_tactics_random(state) % (uint32_t)(TICKS_PER_SECOND * (high - low) + 1));
 }
 
 static real mpbots_tactics_distance2d(real_point3d const *a, real_point3d const *b)
@@ -190,7 +190,7 @@ static char const *mpbots_role_name(short role)
 }
 
 /* the unit's current weapon, NONE without one */
-static long mpbots_tactics_weapon(long unit_index)
+static int32_t mpbots_tactics_weapon(int32_t unit_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
 
@@ -200,7 +200,7 @@ static long mpbots_tactics_weapon(long unit_index)
 }
 
 /* the precision of the unit's current weapon (mpbots.c's, from its tag) */
-static short mpbots_tactics_precision(long unit_index)
+static short mpbots_tactics_precision(int32_t unit_index)
 {
 	return mpbots_weapon_precision(mpbots_tactics_weapon(unit_index));
 }
@@ -254,7 +254,7 @@ static char const *mpbots_vantage_left_name(short why)
 
 /* whether a weapon is nearly empty: what is left of it half a magazine at
 most (one with a magazine that loads rounds) */
-static boolean mpbots_tactics_weapon_low(long weapon_index)
+static boolean mpbots_tactics_weapon_low(int32_t weapon_index)
 {
 	struct weapon_datum *weapon;
 	struct weapon_definition *definition;
@@ -278,10 +278,10 @@ static boolean mpbots_tactics_weapon_low(long weapon_index)
 
 /* the role of a team's bot by its order: the pattern, as far as the counts
 for the game and the team's size allow */
-static short mpbots_roles_for(long game, short rank, long team_size, long *defenders, long *snipers)
+static short mpbots_roles_for(int32_t game, short rank, int32_t team_size, int32_t *defenders, int32_t *snipers)
 {
 	short role = game == game_engine_slayer ? _mpbots_role_roamer : _mpbots_role_attacker;
-	long most_defenders = 0, most_snipers = 0;
+	int32_t most_defenders = 0, most_snipers = 0;
 
 	switch (game)
 	{
@@ -321,10 +321,10 @@ change */
 static void mpbots_roles_assign(void)
 {
 	boolean teams = game_engine_has_teams();
-	long defenders[MPBOTS_TACTICS_TEAMS], snipers[MPBOTS_TACTICS_TEAMS], ranks[MPBOTS_TACTICS_TEAMS], attackers[MPBOTS_TACTICS_TEAMS];
+	int32_t defenders[MPBOTS_TACTICS_TEAMS], snipers[MPBOTS_TACTICS_TEAMS], ranks[MPBOTS_TACTICS_TEAMS], attackers[MPBOTS_TACTICS_TEAMS];
 	char line[600];
 	int length = 0;
-	long index;
+	int32_t index;
 
 	csmemset(mpbots_tactics.team_bots, 0, sizeof(mpbots_tactics.team_bots));
 	csmemset(defenders, 0, sizeof(defenders));
@@ -345,7 +345,7 @@ static void mpbots_roles_assign(void)
 	/* (how many attackers or roamers each team has: an odd one out joins
 	the squad before it, mpbots_squads_squad_for) */
 	{
-		long counted_defenders[MPBOTS_TACTICS_TEAMS], counted_snipers[MPBOTS_TACTICS_TEAMS], counted_ranks[MPBOTS_TACTICS_TEAMS];
+		int32_t counted_defenders[MPBOTS_TACTICS_TEAMS], counted_snipers[MPBOTS_TACTICS_TEAMS], counted_ranks[MPBOTS_TACTICS_TEAMS];
 
 		csmemset(counted_defenders, 0, sizeof(counted_defenders));
 		csmemset(counted_snipers, 0, sizeof(counted_snipers));
@@ -404,7 +404,7 @@ static void mpbots_roles_assign(void)
 		}
 		if (length < (int)sizeof(line) - 48)
 		{
-			length += snprintf(line + length, sizeof(line) - (size_t)length, "%sbot %ld team %ld %s", length ? ", " : "",
+			length += snprintf(line + length, sizeof(line) - (size_t)length, "%sbot %d team %d %s", length ? ", " : "",
 				index + 1, state->team, mpbots_role_name(role));
 			if (role == _mpbots_role_attacker || role == _mpbots_role_roamer)
 				length += snprintf(line + length, sizeof(line) - (size_t)length, " (%s)", mpbots_routes_lane_name(lane));
@@ -424,7 +424,7 @@ static void mpbots_roles_assign(void)
 
 void mpbots_tactics_initialize_for_new_map(void)
 {
-	long index;
+	int32_t index;
 
 	mpbots_routes_reset();
 	mpbots_vantage_dispose();
@@ -459,7 +459,7 @@ void mpbots_tactics_dispose_from_old_map(void)
 
 void mpbots_tactics_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	mpbots_tactics.game = game_engine_get_variant()->game_engine_index;
 	mpbots_tactics.assault = mpbots_tactics.game == game_engine_ctf && game_engine_get_variant()->game_engine_variant.ctf.assault;
@@ -475,7 +475,7 @@ void mpbots_tactics_update(void)
 		{
 			mpbots_tactics.prepared = TRUE;
 			mpbots_routes_release_graph();
-			platform_log("mpbots: tactics made in %ld ticks: %.2f ms in all, at most %.0f us a tick (routes %s, %ld side lanes)",
+			platform_log("mpbots: tactics made in %d ticks: %.2f ms in all, at most %.0f us a tick (routes %s, %d side lanes)",
 				mpbots_tactics.prepare_ticks + 1, (double)mpbots_tactics.prepare_us / 1000.0,
 				(double)mpbots_tactics.prepare_most_us, mpbots_routes_mode() == _mpbots_routes_direct ? "direct" :
 				mpbots_routes_mode() == _mpbots_routes_lanes ? "lanes" : "mixed", mpbots_routes_map.lane_count);
@@ -495,7 +495,7 @@ void mpbots_tactics_update(void)
 	}
 }
 
-void mpbots_tactics_bot_reset(long bot_index, long player_index)
+void mpbots_tactics_bot_reset(int32_t bot_index, int32_t player_index)
 {
 	struct mpbots_tactics_bot *state;
 
@@ -505,7 +505,7 @@ void mpbots_tactics_bot_reset(long bot_index, long player_index)
 	mpbots_vantage_release(bot_index, "reset");
 	csmemset(state, 0, sizeof(*state));
 	state->player_index = player_index;
-	state->random = (0x9E3779B1UL * (unsigned long)(bot_index + 7) ^ (unsigned long)network_game_get_random_seed() ^
+	state->random = (0x9E3779B1UL * (uint32_t)(bot_index + 7) ^ (uint32_t)network_game_get_random_seed() ^
 		0x5BD1E995UL) & 0xFFFFFFFFUL;
 	state->team = NONE;
 	state->vantage = NONE;
@@ -520,7 +520,7 @@ void mpbots_tactics_bot_reset(long bot_index, long player_index)
 	mpbots_tactics.roles_tick = 0;
 }
 
-void mpbots_tactics_bot_dead(long bot_index)
+void mpbots_tactics_bot_dead(int32_t bot_index)
 {
 	struct mpbots_tactics_bot *state;
 
@@ -538,15 +538,15 @@ void mpbots_tactics_bot_dead(long bot_index)
 }
 
 /* off its vantage point, for why: the game's goals a while before another */
-static void mpbots_tactics_leave(long bot_index, short why)
+static void mpbots_tactics_leave(int32_t bot_index, short why)
 {
 	struct mpbots_tactics_bot *state = &mpbots_tactics_bots[bot_index];
 	boolean scoped = state->role == _mpbots_role_sniper || state->vantage_weapon == _mpbots_precision_long;
 	short weapon = state->vantage_weapon;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	mpbots_tactics_counts.vantage_leaves[why]++;
-	platform_log("mpbots: bot %ld (%s) off vantage point %d (%s) after %.0f s, held %.0f s%s%s", bot_index + 1,
+	platform_log("mpbots: bot %d (%s) off vantage point %d (%s) after %.0f s, held %.0f s%s%s", bot_index + 1,
 		mpbots_role_name(state->role), (int)state->vantage + 1, mpbots_vantage_left_name(why),
 		(double)(now - state->vantage_tick) / TICKS_PER_SECOND,
 		state->hold_tick ? (double)(now - state->hold_tick) / TICKS_PER_SECOND : 0.0,
@@ -555,9 +555,9 @@ static void mpbots_tactics_leave(long bot_index, short why)
 	if (getenv("HALO_MPBOT_TRACE"))
 	{
 		struct player_datum *player = player_try_and_get(state->player_index);
-		long weapon_index = player ? mpbots_tactics_weapon(player->unit_index) : NONE;
+		int32_t weapon_index = player ? mpbots_tactics_weapon(player->unit_index) : NONE;
 
-		platform_log("mpbots: trace bot %ld (%s) off vantage point %d (%s) after %ld ticks, held %ld, weapon %s %d/%d", bot_index + 1,
+		platform_log("mpbots: trace bot %d (%s) off vantage point %d (%s) after %d ticks, held %d, weapon %s %d/%d", bot_index + 1,
 			mpbots_role_name(state->role), (int)state->vantage + 1, mpbots_vantage_left_name(why), game_time_get() - state->vantage_tick,
 			state->hold_tick ? game_time_get() - state->hold_tick : 0L,
 			weapon_index != NONE ? tag_get_name(weapon_get(weapon_index)->definition_index) : "none",
@@ -582,11 +582,11 @@ static void mpbots_tactics_leave(long bot_index, short why)
 }
 
 /* why the bot leaves its vantage point now, NONE to stay */
-static short mpbots_tactics_leave_reason(long bot_index, struct player_datum *player, long now)
+static short mpbots_tactics_leave_reason(int32_t bot_index, struct player_datum *player, int32_t now)
 {
 	struct mpbots_tactics_bot *state = &mpbots_tactics_bots[bot_index];
 	struct object_datum *object = object_try_and_get(player->unit_index);
-	long weapon_index = mpbots_tactics_weapon(player->unit_index);
+	int32_t weapon_index = mpbots_tactics_weapon(player->unit_index);
 
 	/* (its weapon first: the reason that says most) */
 	if (state->vantage_weapon != _mpbots_precision_none)
@@ -601,7 +601,7 @@ static short mpbots_tactics_leave_reason(long bot_index, struct player_datum *pl
 		{
 			state->vantage_weapon = _mpbots_precision_long;
 			state->hold_ticks = (state->hold_tick ? now - state->hold_tick : 0) + mpbots_tactics_random_ticks(state, 35, 50);
-			platform_log("mpbots: bot %ld (%s) %s vantage point %d for its long precision now, for %.0f s", bot_index + 1,
+			platform_log("mpbots: bot %d (%s) %s vantage point %d for its long precision now, for %.0f s", bot_index + 1,
 				mpbots_role_name(state->role), state->hold_tick ? "holds" : "goes to", (int)state->vantage + 1,
 				(double)(state->hold_ticks - (state->hold_tick ? now - state->hold_tick : 0)) / TICKS_PER_SECOND);
 		}
@@ -628,14 +628,14 @@ one (mpbots_vantage_choose), a defender's over the hill or its own stand, a
 pistol's near; while its team has fewer holding one than a third of its bots
 (half for a long precision weapon's, a pistol's one apart). None: looked for
 again in a few seconds */
-static void mpbots_tactics_seek(long bot_index, long player_index, real_point3d const *position, boolean by_role,
+static void mpbots_tactics_seek(int32_t bot_index, int32_t player_index, real_point3d const *position, boolean by_role,
 	short weapon_wants)
 {
 	struct mpbots_tactics_bot *state = &mpbots_tactics_bots[bot_index];
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	boolean king_defender = state->role == _mpbots_role_defender && mpbots_tactics.game == game_engine_king;
 	real_point3d hill, *objective = NULL;
-	long index, holders = 0, middle_holders = 0, most;
+	int32_t index, holders = 0, middle_holders = 0, most;
 	short vantage;
 
 	if (king_defender)
@@ -687,12 +687,12 @@ static void mpbots_tactics_seek(long bot_index, long player_index, real_point3d 
 	mpbots_tactics_counts.vantages_chosen++;
 }
 
-boolean mpbots_tactics_goal(long bot_index, long player_index, real_point3d const *position, real_point3d *goal,
-	long *surface_index)
+boolean mpbots_tactics_goal(int32_t bot_index, int32_t player_index, real_point3d const *position, real_point3d *goal,
+	int32_t *surface_index)
 {
 	struct mpbots_tactics_bot *state;
 	struct player_datum *player;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (bot_index < 0 || bot_index >= MPBOTS_MAXIMUM || !mpbots_tactics_enabled() || !mpbots_tactics.prepared ||
 		mpbots_tactics.game == game_engine_race || mpbots_tactics.game == game_engine_none)
@@ -718,7 +718,7 @@ boolean mpbots_tactics_goal(long bot_index, long player_index, real_point3d cons
 			{
 				state->hold_tick = now;
 				mpbots_tactics_counts.vantages_reached++;
-				platform_log("mpbots: bot %ld (%s) at vantage point %d (%.1f %.1f %.1f), for %.0f s%s%s", bot_index + 1,
+				platform_log("mpbots: bot %d (%s) at vantage point %d (%.1f %.1f %.1f), for %.0f s%s%s", bot_index + 1,
 					mpbots_role_name(state->role), (int)state->vantage + 1, goal->x, goal->y, goal->z,
 					(double)state->hold_ticks / TICKS_PER_SECOND,
 					state->vantage_weapon != _mpbots_precision_none ? ", for its " : "",
@@ -768,11 +768,11 @@ boolean mpbots_tactics_goal(long bot_index, long player_index, real_point3d cons
 	return FALSE;
 }
 
-boolean mpbots_tactics_search_answer(long bot_index, real_point3d const *goal, boolean reached, boolean spent)
+boolean mpbots_tactics_search_answer(int32_t bot_index, real_point3d const *goal, boolean reached, boolean spent)
 {
 	struct mpbots_tactics_bot *state;
 	real_point3d point;
-	long surface_index;
+	int32_t surface_index;
 
 	if (bot_index < 0 || bot_index >= MPBOTS_MAXIMUM || reached || !spent)
 		return FALSE;
@@ -792,11 +792,11 @@ boolean mpbots_tactics_search_answer(long bot_index, real_point3d const *goal, b
 	return TRUE;
 }
 
-void mpbots_tactics_look(long bot_index, real_point3d const *position, long now, real *yaw, real *pitch)
+void mpbots_tactics_look(int32_t bot_index, real_point3d const *position, int32_t now, real *yaw, real *pitch)
 {
 	struct mpbots_tactics_bot *state;
-	unsigned long watched = 0;
-	long count = mpbots_places_count(), index;
+	uint32_t watched = 0;
+	int32_t count = mpbots_places_count(), index;
 	struct mpbots_place const *place;
 	real desired_yaw, desired_pitch, off, dx, dy, dz;
 
@@ -814,7 +814,7 @@ void mpbots_tactics_look(long bot_index, real_point3d const *position, long now,
 		/* (the next place watched, in turn) */
 		for (index = 1; index <= count; index++)
 		{
-			long next = (state->look_place + index) % count;
+			int32_t next = (state->look_place + index) % count;
 
 			if (TEST_FLAG(watched, next) && mpbots_tactics_distance2d(&mpbots_place_get(next)->point, position) > 3.0f)
 			{
@@ -822,7 +822,7 @@ void mpbots_tactics_look(long bot_index, real_point3d const *position, long now,
 				break;
 			}
 		}
-		state->look_until_tick = now + TICKS_PER_SECOND * 2 + (long)(mpbots_tactics_random(state) % (TICKS_PER_SECOND * 2));
+		state->look_until_tick = now + TICKS_PER_SECOND * 2 + (int32_t)(mpbots_tactics_random(state) % (TICKS_PER_SECOND * 2));
 	}
 	place = mpbots_place_get(state->look_place);
 	dx = place->point.x - position->x;
@@ -842,12 +842,12 @@ void mpbots_tactics_look(long bot_index, real_point3d const *position, long now,
 	*pitch += PIN(desired_pitch - *pitch, -0.05f, 0.05f);
 }
 
-void mpbots_tactics_fight(long bot_index, real_point3d const *position, real target_distance, boolean *moving,
+void mpbots_tactics_fight(int32_t bot_index, real_point3d const *position, real target_distance, boolean *moving,
 	real *direction, real *throttle)
 {
 	struct mpbots_tactics_bot *state;
 	real_point3d point;
-	long surface_index;
+	int32_t surface_index;
 
 	if (bot_index < 0 || bot_index >= MPBOTS_MAXIMUM)
 		return;
@@ -870,7 +870,7 @@ void mpbots_tactics_fight(long bot_index, real_point3d const *position, real tar
 		*throttle *= 0.3f;
 }
 
-void mpbots_tactics_check(long bot_index, long player_index)
+void mpbots_tactics_check(int32_t bot_index, int32_t player_index)
 {
 	struct player_datum *player;
 	short why;
@@ -885,20 +885,20 @@ void mpbots_tactics_check(long bot_index, long player_index)
 		mpbots_tactics_leave(bot_index, why);
 }
 
-boolean mpbots_tactics_holding(long bot_index)
+boolean mpbots_tactics_holding(int32_t bot_index)
 {
 	return bot_index >= 0 && bot_index < MPBOTS_MAXIMUM && mpbots_tactics_bots[bot_index].vantage != NONE &&
 		mpbots_tactics_bots[bot_index].hold_tick != 0;
 }
 
-void mpbots_tactics_objective(long bot_index)
+void mpbots_tactics_objective(int32_t bot_index)
 {
 	if (bot_index < 0 || bot_index >= MPBOTS_MAXIMUM || mpbots_tactics_bots[bot_index].vantage == NONE)
 		return;
 	mpbots_tactics_leave(bot_index, _mpbots_vantage_left_objective);
 }
 
-real mpbots_tactics_sight_scale(long bot_index)
+real mpbots_tactics_sight_scale(int32_t bot_index)
 {
 	struct mpbots_tactics_bot const *state;
 	struct player_datum *player;
@@ -914,22 +914,22 @@ real mpbots_tactics_sight_scale(long bot_index)
 	return mpbots_tactics_precision(player->unit_index) == _mpbots_precision_long ? MPBOTS_VANTAGE_SCOPE_SIGHT : 1.0f;
 }
 
-static long mpbots_tactics_leaves_total(void)
+static int32_t mpbots_tactics_leaves_total(void)
 {
-	long index, total = 0;
+	int32_t index, total = 0;
 
 	for (index = 0; index < NUMBER_OF_BOTS_VANTAGE_LEFT; index++)
 		total += mpbots_tactics_counts.vantage_leaves[index];
 	return total;
 }
 
-void mpbots_tactics_report(long now)
+void mpbots_tactics_report(int32_t now)
 {
 	if (!mpbots_tactics.prepared)
 		return;
-	platform_log("mpbots: tactics at tick %ld: routes %s (%ld side lanes): lanes taken %ld, waypoints passed %ld, given up %ld; "
-		"vantage points %ld: chosen %ld, reached %ld, left %ld (time %ld, enemy near %ld, ammunition %ld, hurt %ld, weapon %ld, "
-		"objective %ld, other %ld), no way %ld; defenders' posts taken %ld%s", now,
+	platform_log("mpbots: tactics at tick %d: routes %s (%d side lanes): lanes taken %d, waypoints passed %d, given up %d; "
+		"vantage points %d: chosen %d, reached %d, left %d (time %d, enemy near %d, ammunition %d, hurt %d, weapon %d, "
+		"objective %d, other %d), no way %d; defenders' posts taken %d%s", now,
 		mpbots_routes_mode() == _mpbots_routes_direct ? "direct" : mpbots_routes_mode() == _mpbots_routes_lanes ? "lanes" : "mixed",
 		mpbots_routes_map.lane_count, mpbots_tactics_counts.lanes_taken, mpbots_tactics_counts.waypoints_passed,
 		mpbots_tactics_counts.lanes_given_up, mpbots_vantage_count(), mpbots_tactics_counts.vantages_chosen,

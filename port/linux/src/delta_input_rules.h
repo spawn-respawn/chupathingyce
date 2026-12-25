@@ -88,7 +88,7 @@ struct delta_back_start
 	/* both down since when; whether this hold opened DELTA; both kept
 	from the games until both are let go */
 	int both;
-	unsigned long since;
+	uint32_t since;
 	int opened;
 	int taken;
 };
@@ -103,7 +103,7 @@ enum
 
 /* each poll: Back and Start down now, whether the hold may open DELTA (on,
 nothing typed into), and a millisecond clock: DELTA_BACK_START_* flags */
-int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, unsigned long now);
+int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, uint32_t now);
 
 /* ---------- the hint on reaching the main menu (with delta.menu_item off):
 "Press F3 for the Delta Guide" (its line: friends, party and settings), by the

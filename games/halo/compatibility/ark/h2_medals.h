@@ -24,23 +24,23 @@ death: the killer's medals - the chain (multiple_kills, with this kill),
 the spree (kills_in_a_row, with it), the kill's kind from the dead unit's
 last damage category (units.c's marks: the category in the low byte, bit 8
 a stuck grenade's detonation, bit 9 a melee from behind) */
-void h2_medals_player_killed(long killing_player_index, long dead_player_index, boolean friendly_fire,
+void h2_medals_player_killed(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire,
 	short multiple_kills, short kills_in_a_row, short marks);
 /* (game_engine_ctf.c) a flag taken from its stand or returned */
-void h2_medals_flag_grabbed(long player_index);
-void h2_medals_flag_returned(long player_index);
+void h2_medals_flag_grabbed(int32_t player_index);
+void h2_medals_flag_returned(int32_t player_index);
 /* (units.c unit_enter_seat) a player's unit took a vehicle's boarding seat */
-void h2_medals_boarded(long player_index);
+void h2_medals_boarded(int32_t player_index);
 /* (game_engine_king.c) a King kill, either player on the hill */
-void h2_medals_king_kill(long killing_player_index, long dead_player_index, boolean friendly_fire, boolean killer_on_hill,
+void h2_medals_king_kill(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire, boolean killer_on_hill,
 	boolean dead_on_hill);
 /* (h2_territories.c) a territory's holder changed (NONE: neutral) */
-void h2_medals_territory_changed(long previous_player_index, long holder_player_index);
+void h2_medals_territory_changed(int32_t previous_player_index, int32_t holder_player_index);
 
 /* whether a Halo 2 level's game is counted (or a joiner has the host's) */
 boolean h2_medals_active(void);
 /* a player's record (the host's on a joiner), FALSE when none */
-boolean h2_medals_record(long player_index, struct h2_medal_record *record);
+boolean h2_medals_record(int32_t player_index, struct h2_medal_record *record);
 /* a medal's name: the player's map's (Halo 2's postgame strings, read with
 the level's HUD file), else our own plain words */
 char const *h2_medals_words(int medal);
@@ -51,8 +51,8 @@ char const *h2_medals_word(char const *id, char const *fallback);
 changed (refresh: a few more round them all), all of them to a machine that
 has loaded, and a joiner taking the host's */
 void h2_medals_network_send(boolean refresh);
-void h2_medals_network_send_all(long machine_index);
-void h2_medals_network_handle(void const *entries, short count, long machine_index);
+void h2_medals_network_send_all(int32_t machine_index);
+void h2_medals_network_handle(void const *entries, short count, int32_t machine_index);
 unsigned short h2_medals_network_entry_size(void);
 
 #endif

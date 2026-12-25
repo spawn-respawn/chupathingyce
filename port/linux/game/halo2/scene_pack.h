@@ -95,7 +95,7 @@ map's file (and Custom Edition's combined offsets, 0x40000000 and
 
 struct scene_pack_recipe_tag
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	char path[SCENE_PACK_TAG_PATH_SIZE];
 };
 
@@ -105,8 +105,8 @@ its header's checksum field - which must be the file's */
 struct scene_pack_recipe_custom_edition_map
 {
 	char name[SCENE_PACK_NAME_SIZE];
-	unsigned long file_size;
-	unsigned long checksum;
+	uint32_t file_size;
+	uint32_t checksum;
 };
 
 /* (a recipe's tune line) a tuning of the builder's and the recipe's tag it
@@ -182,7 +182,7 @@ struct scene_pack_recipe
 	short strip_tag_count;
 	char maps[SCENE_PACK_MAXIMUM_MAPS][SCENE_PACK_NAME_SIZE];
 	struct scene_pack_recipe_tag roots[SCENE_PACK_MAXIMUM_ROOTS];
-	unsigned long strip_groups[SCENE_PACK_MAXIMUM_STRIP_GROUPS];
+	uint32_t strip_groups[SCENE_PACK_MAXIMUM_STRIP_GROUPS];
 	struct scene_pack_recipe_tag strip_tags[SCENE_PACK_MAXIMUM_STRIP_TAGS];
 	/* of what the recipe says, as parsed (not its comments or spacing),
 	and the builder's version: two machines with the same recipe have the
@@ -231,16 +231,16 @@ struct scene_pack_recipe
 /* what a pack file's header says, once checked (scene_pack_open) */
 struct scene_pack_info
 {
-	unsigned long file_size;
-	unsigned long tags_offset;
-	unsigned long tags_size;
-	unsigned long data_offset;
-	unsigned long data_size;
-	long tag_count;
-	long root_count;
-	unsigned long tags_crc;
-	unsigned long data_crc;
-	unsigned long builder_version;
+	uint32_t file_size;
+	uint32_t tags_offset;
+	uint32_t tags_size;
+	uint32_t data_offset;
+	uint32_t data_size;
+	int32_t tag_count;
+	int32_t root_count;
+	uint32_t tags_crc;
+	uint32_t data_crc;
+	uint32_t builder_version;
 	unsigned long long recipe_hash;
 	unsigned long long source_hash;
 	char source_map[SCENE_PACK_NAME_SIZE];
@@ -250,32 +250,32 @@ struct scene_pack_info
 struct scene_pack_build_result
 {
 	char map[SCENE_PACK_NAME_SIZE];
-	long tag_count;
-	long stripped_count;
-	long buffer_count;
-	unsigned long tag_bytes;
-	unsigned long data_bytes;
-	unsigned long file_bytes;
+	int32_t tag_count;
+	int32_t stripped_count;
+	int32_t buffer_count;
+	uint32_t tag_bytes;
+	uint32_t data_bytes;
+	uint32_t file_bytes;
 	/* the source map's bytes inflated (or read) for it */
 	unsigned long long source_bytes;
 	/* how far it is, 0 to 100 (read by another thread while it builds:
 	the source map read twice, each read half of it) */
-	long volatile progress;
+	int32_t volatile progress;
 	unsigned long long microseconds;
 	char why[SCENE_PACK_WHY_SIZE];
 	/* (a pack built in memory: its path SCENE_PACK_MEMORY_PREFIX's) the
 	whole pack, as its file would be, from malloc (the caller's to free);
 	NULL otherwise */
 	unsigned char *memory;
-	unsigned long memory_size;
+	uint32_t memory_size;
 	/* (a pack built in memory whose pixels and samples stay in its source:
 	SCENE_PACK_SOURCE_PREFIX) memory holds its header, its tags and its first
 	held_bytes of data (the pixels the build made itself); the rest of its
 	data, piece by piece, is the source map's decompressed copy's bytes
 	(pieces, from malloc, the caller's to free) */
-	unsigned long held_bytes;
+	uint32_t held_bytes;
 	struct scene_pack_source_piece *pieces;
-	long piece_count;
+	int32_t piece_count;
 };
 
 /* (scene_pack_build_many) a pack path that begins so is a pack built in
@@ -297,9 +297,9 @@ cannot hold. A build whose map has no such copy fails (its why says so) */
 data (from its data's start), where in the source map's copy, how long */
 struct scene_pack_source_piece
 {
-	unsigned long offset;
-	unsigned long source;
-	unsigned long size;
+	uint32_t offset;
+	uint32_t source;
+	uint32_t size;
 };
 
 /* the decompressed copy of an Xbox map the game keeps (its cache
@@ -312,8 +312,8 @@ token again after each of its reads: a copy changed meanwhile is a build
 made again from the compressed map */
 struct scene_pack_copy_source
 {
-	FILE *(*open)(char const *map, unsigned long *token);
-	boolean (*unchanged)(unsigned long token);
+	FILE *(*open)(char const *map, uint32_t *token);
+	boolean (*unchanged)(uint32_t token);
 };
 
 /* ---------- globals */
@@ -322,12 +322,12 @@ struct scene_pack_copy_source
 and writes, with its bytes (source: a read of the source map, else of a
 pack; write: a write of a pack): the build's thread pauses and paces itself
 there. NULL (the tools): nothing */
-extern void (*scene_pack_io_hook)(unsigned long bytes, boolean source, boolean write);
+extern void (*scene_pack_io_hook)(uint32_t bytes, boolean source, boolean write);
 /* (tools/scene_pack_test.c, NULL in the game) a recipe with blocks: the
 source's tag data as the build has read it, before the blocks are made
 from it (and the rest of the pack taken from it): the tool damages it */
-extern void (*scene_pack_blocks_source_hook)(unsigned char *tags, unsigned long size, unsigned long address,
-	unsigned long instances, long count);
+extern void (*scene_pack_blocks_source_hook)(unsigned char *tags, uint32_t size, uint32_t address,
+	uint32_t instances, int32_t count);
 /* (scene_packs.c) the maps' copies a build may read, NULL for none */
 extern struct scene_pack_copy_source const *scene_pack_copy_source;
 
@@ -337,13 +337,13 @@ extern struct scene_pack_copy_source const *scene_pack_copy_source;
 FALSE, and why, if it is not one */
 boolean scene_pack_recipe_parse(
 	char const *text,
-	long length,
+	int32_t length,
 	struct scene_pack_recipe *recipe,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* (the tools) the size of a recipe, as the game's objects have it */
-unsigned long scene_pack_recipe_size(
+uint32_t scene_pack_recipe_size(
 	void);
 
 /* (port) a recipe of Xbox maps (map lines) none of which is in
@@ -379,10 +379,10 @@ boolean scene_pack_source_check(
 	struct scene_pack_recipe const *recipe,
 	char const *maps_directory,
 	char *map_name,
-	long map_name_size,
+	int32_t map_name_size,
 	unsigned long long *source_hash,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a map of the recipe's (one of its map lines' names) in maps_directory,
 an Xbox map, and its identity (source_hash, as packs record it): FALSE if
@@ -407,7 +407,7 @@ boolean scene_pack_source_find(
 	struct scene_pack_recipe const *recipe,
 	char const *maps_directory,
 	char *map_name,
-	long map_name_size,
+	int32_t map_name_size,
 	unsigned long long *source_hash);
 
 /* the pack the recipe makes, from its source map in maps_directory,
@@ -420,7 +420,7 @@ boolean scene_pack_build(
 	char const *maps_directory,
 	char const *pack_path,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *result);
 
@@ -436,7 +436,7 @@ boolean scene_pack_build_custom_edition_shared(
 	char const *maps_directory,
 	char const *const *pack_paths,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *results);
 
@@ -454,7 +454,7 @@ boolean scene_pack_build_many(
 	char const *maps_directory,
 	char const *const *pack_paths,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *results);
 
@@ -469,12 +469,12 @@ boolean scene_pack_filter(
 	struct scene_pack_recipe const *recipe,
 	unsigned char *source_tags,
 	struct scene_pack_info const *source_info,
-	void *(*allocate)(unsigned long size),
+	void *(*allocate)(uint32_t size),
 	unsigned char **tags,
-	unsigned long *tags_size,
-	long *tag_count,
+	uint32_t *tags_size,
+	int32_t *tag_count,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a pack's tags section read (info's) to destination as its file holds them
 (linked at SCENE_PACK_LINK_BASE, not moved), its CRC checked; not its data
@@ -484,7 +484,7 @@ boolean scene_pack_read_tags(
 	struct scene_pack_info const *info,
 	void *destination,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a pack's tags (info: its tags_size, tag_count, data_size and source map),
 read or made at destination as its file holds them: moved there, every
@@ -495,7 +495,7 @@ boolean scene_pack_place_tags(
 	void *destination,
 	struct scene_pack_info const *info,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the pack file at path: its header checked (bounds, sizes, the file's
 size, the header's CRC) and what it says (info). FALSE, and why, if it is
@@ -504,7 +504,7 @@ boolean scene_pack_open(
 	char const *path,
 	struct scene_pack_info *info,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the pack's tags (info->tags_size bytes) read to destination (4-aligned),
 both sections' CRCs checked, the tags moved there and checked (above): FALSE,
@@ -514,7 +514,7 @@ boolean scene_pack_load(
 	struct scene_pack_info const *info,
 	void *destination,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the same checks of the pack open as file, from its start, by the same
 handle: scene_pack_load_file reads the tags it checks once, into
@@ -524,22 +524,22 @@ then of the file checked, not of another put at its path meanwhile) */
 first held_bytes of its data) as scene_pack_open_file */
 boolean scene_pack_open_file_held(
 	FILE *file,
-	unsigned long held_bytes,
+	uint32_t held_bytes,
 	struct scene_pack_info *info,
 	char *why,
-	long why_size);
+	int32_t why_size);
 boolean scene_pack_open_file(
 	FILE *file,
 	struct scene_pack_info *info,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 boolean scene_pack_load_file(
 	FILE *file,
 	struct scene_pack_info const *info,
 	void *destination,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the same, its data's CRC not read again when data_checked (the caller
 knows that file's data good: scene_packs.c's record of the file checked,
@@ -551,7 +551,7 @@ boolean scene_pack_load_file_checked(
 	void *destination,
 	boolean data_checked,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a pack's data (its pixels and samples) checked by its CRC, through file:
 FALSE, and why, if it is not what the header says */
@@ -559,7 +559,7 @@ boolean scene_pack_data_check(
 	FILE *file,
 	struct scene_pack_info const *info,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* a pack loaded at tags (scene_pack_load) given its tag indices in the
 game's table: its tag i is (first_salt + i) << 16 | (first_index + i), as
@@ -568,9 +568,9 @@ and samples' file offsets moved by file_delta (several packs loaded at once
 read from files of their own: scene_packs.c) */
 void scene_pack_rebase(
 	void *tags,
-	long first_index,
-	long first_salt,
-	long file_delta);
+	int32_t first_index,
+	int32_t first_salt,
+	int32_t file_delta);
 
 /* (a loaded pack, before scene_pack_rebase) each place its tags point into
 its data (its pixels and samples): every file data field of the schema's
@@ -579,8 +579,8 @@ tag's index, its group, the field's file offset (the pack's own:
 SCENE_PACK_FILE_BASE + the place in its data) to read or change, its size,
 and the field (pixels FALSE: a struct tag_data; TRUE: a bitmap's struct
 bitmap_data) */
-typedef void (*scene_pack_file_data_proc)(void *context, long tag_index, unsigned long group_tag,
-	long *file_offset, long size, void *field, boolean pixels);
+typedef void (*scene_pack_file_data_proc)(void *context, int32_t tag_index, uint32_t group_tag,
+	int32_t *file_offset, int32_t size, void *field, boolean pixels);
 void scene_pack_file_data_each(
 	void *tags,
 	scene_pack_file_data_proc visit,
@@ -591,53 +591,53 @@ the H2 level builder, while it builds its globals' pack)
 where a pack build's big blob (its tags, up to 16 MB) comes from: NULL the C heap; the
 alloc may give NULL (then the C heap). Zeroed memory is not assumed.
 Thread-local: only that thread's builds use them. */
-extern __thread void *(*scene_pack_big_alloc)(unsigned long size);
-extern __thread void (*scene_pack_big_free)(void *data, unsigned long size);
+extern __thread void *(*scene_pack_big_alloc)(uint32_t size);
+extern __thread void (*scene_pack_big_free)(void *data, uint32_t size);
 /* (the same) a big block of scene_pack_big_alloc's grown in place to
 new_size bytes, its first size bytes kept (moved to the start it gives):
 NULL if it cannot be (then a new block, the bytes copied to it). NULL: none */
-extern __thread void *(*scene_pack_big_grow)(void *data, unsigned long size, unsigned long new_size);
+extern __thread void *(*scene_pack_big_grow)(void *data, uint32_t size, uint32_t new_size);
 /* (the same) TRUE: a big buffer - the blob, a backdrop's structure bsp, the
 source's tag data when the scratch is too small - the hooks' alone, never
 the C heap's: none from them is the build's failure ("no room in the memory
 window"), not a C heap the system's libraries share run dry (the Vita) */
 extern __thread boolean scene_pack_big_only;
-extern __thread boolean (*scene_pack_heap_room)(unsigned long size);
+extern __thread boolean (*scene_pack_heap_room)(uint32_t size);
 /* (the packs' worker, scene_packs.c) where a build's copy of its source
 map's tag data comes from when the scratch it was given is too small for it
 (the menus' backdrop loaded beside the menus takes 8.7 MB of the tag cache's
 free room, which a campaign map's 15 MB of tag data then no longer fits):
 NULL the C heap; the alloc may give NULL (then the C heap). Thread-local */
-extern __thread void *(*scene_pack_scratch_alloc)(unsigned long size);
-extern __thread void (*scene_pack_scratch_free)(void *data, unsigned long size);
+extern __thread void *(*scene_pack_scratch_alloc)(uint32_t size);
+extern __thread void (*scene_pack_scratch_free)(void *data, uint32_t size);
 
 /* a pack given its tag indices once (scene_pack_rebase, its first tag at
 old_first_index) given others: first_index, first_salt, and its file
 offsets moved by file_delta more */
 void scene_pack_rebase_again(
 	void *tags,
-	long old_first_index,
-	long first_index,
-	long first_salt,
-	long file_delta);
+	int32_t old_first_index,
+	int32_t first_index,
+	int32_t first_salt,
+	int32_t file_delta);
 
 /* a loaded pack's tag table (32 bytes a tag, cache_files.c's instances)
 and count, and its vertex and index buffers' header (cache_files.c's struct
 cache_file_tag_header) */
 void *scene_pack_instances(
 	void *tags,
-	long *count);
+	int32_t *count);
 
 /* the pack's tag of group and path (case aside), as an index into its
 table, or NONE */
-long scene_pack_find(
+int32_t scene_pack_find(
 	void *tags,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path);
 
 /* a group's four characters, terminated */
 char *scene_pack_group_text(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char text[5]);
 
 #endif

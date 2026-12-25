@@ -55,7 +55,7 @@ int posix_set_file_times(const char *path,
 allocating, for crash backtraces */
 void posix_describe_address(void *address, char *buffer, posix_ulong size);
 /* a code address's module and its offset in it; 0 if no module has it */
-int posix_code_address_offset(void const *address, char *module, unsigned long module_size,
+int posix_code_address_offset(void const *address, char *module, uint32_t module_size,
 	unsigned long long *offset);
 
 int posix_seek(int descriptor, posix_long offset_low, posix_long offset_high, int whence,

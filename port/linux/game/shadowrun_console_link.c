@@ -54,12 +54,12 @@ static struct
 	int open;
 	int failed;
 	/* the host's: its machines' addresses, and when each last said hello */
-	unsigned long addresses[LINK_MACHINES];
+	uint32_t addresses[LINK_MACHINES];
 	DWORD heard[LINK_MACHINES];
 	int listening[LINK_MACHINES];
 	/* the client's */
 	int joined;
-	unsigned long host_address;
+	uint32_t host_address;
 	int machine_index;
 	DWORD last_hello;
 	int state_logged;
@@ -113,7 +113,7 @@ static void link_close(void)
 	sr_link.state_logged = 0;
 }
 
-static int link_send(unsigned long to, int kind, int machine_index, const unsigned char *bytes, int size)
+static int link_send(uint32_t to, int kind, int machine_index, const unsigned char *bytes, int size)
 {
 	unsigned char datagram[LINK_HEADER + LINK_MAXIMUM];
 	struct sockaddr_in address;
@@ -182,7 +182,7 @@ static void link_read(int host)
 	}
 }
 
-void shadowrun_console_link_host_frame(const unsigned char *machine_indices, const unsigned long *addresses, int count)
+void shadowrun_console_link_host_frame(const unsigned char *machine_indices, const uint32_t *addresses, int count)
 {
 	DWORD now = GetTickCount();
 	int index;
@@ -204,7 +204,7 @@ void shadowrun_console_link_host_frame(const unsigned char *machine_indices, con
 	link_read(1);
 }
 
-void shadowrun_console_link_client_frame(int joined, unsigned long host_address, int machine_index)
+void shadowrun_console_link_client_frame(int joined, uint32_t host_address, int machine_index)
 {
 	DWORD now = GetTickCount();
 

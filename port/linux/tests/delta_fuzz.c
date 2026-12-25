@@ -162,7 +162,7 @@ static const struct delta_peer_chat_host chat_host = { NULL, chat_say };
 /* (verified names: a proof whose certificate's first byte is odd checks,
 for the identity its bytes name; each machine proves its local player 0) */
 static int identity_check(void *context, const struct delta_wire_id_proof *proof, const unsigned char *nonce,
-	const char *binding, int binding_length, int machine_index, unsigned long age, struct delta_peer_identity *identity)
+	const char *binding, int binding_length, int machine_index, uint32_t age, struct delta_peer_identity *identity)
 {
 	(void)context;
 	(void)nonce;

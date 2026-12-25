@@ -97,7 +97,7 @@ picture, to be drawn over the whole widget, or NULL with `*frame_index` made
 the unknown level's frame when the map has no picture. NULL, the frame
 unchanged, for any other frame or tag. */
 struct bitmap_data *custom_edition_maps_picture(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short *frame_index);
 
 /* What a multiplayer host sends with a level so that its players can tell
@@ -106,7 +106,7 @@ left 0): 0 for an Xbox level, whose copies differ by region and play
 together, else custom_edition_cache_map_identity's (0: no such map); also
 for a Halo PC map named as an Xbox level when PC maps is on, which this
 machine then plays instead of that level. */
-unsigned long custom_edition_maps_network_identity(
+uint32_t custom_edition_maps_network_identity(
 	char const *level_name);
 
 /* Whether a player may play the host's level `level_name`, of which the host
@@ -116,7 +116,7 @@ has it and, if the host said which copy, that copy (*missing: not at all).
 Logs why not. */
 boolean custom_edition_maps_host_copy_matches(
 	char const *level_name,
-	unsigned long host_identity,
+	uint32_t host_identity,
 	boolean *missing);
 
 /* What custom_edition_maps_loadable says of a level this machine has */
@@ -143,7 +143,7 @@ page still loads. A game whose map cannot be loaded stops as a damaged disc
 short custom_edition_maps_loadable(
 	char const *level_name,
 	char *missing,
-	long missing_size);
+	int32_t missing_size);
 
 /* Whether this machine cannot play the Xbox level `level_name` that the host
 plays as one (`host_identity` 0: custom_edition_maps_network_identity): its
@@ -159,13 +159,13 @@ MCC map, game version or tier): refused, never downloaded; FALSE for any
 other map, or a host that does not say (0) */
 boolean custom_edition_maps_h2_level_differs(
 	char const *level_name,
-	unsigned long host_identity);
+	uint32_t host_identity);
 
 boolean custom_edition_maps_stock_problem(
 	char const *level_name,
-	unsigned long host_identity,
+	uint32_t host_identity,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* With crossplay on (a PC host's game: crossplay_maps.h), whether this
 machine plays the host's level `level_name` (the record's map name,
@@ -178,11 +178,11 @@ be loaded. Logs why not. Only the maps folder's file of that name is looked
 at, and only for a name crossplay_map_name_parse takes. */
 short custom_edition_maps_crossplay_check(
 	char const *level_name,
-	long level_name_size,
-	unsigned long host_version,
+	int32_t level_name_size,
+	uint32_t host_version,
 	char *file,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* The title of the level `level_name` for the player: an Xbox level's as the
 menus have it ("Battle Creek"), else its map's file name. */

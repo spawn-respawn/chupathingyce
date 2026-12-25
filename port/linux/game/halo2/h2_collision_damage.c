@@ -108,18 +108,18 @@ boolean h2_damage_rules(void);
 /* (physics.c's copy of the globals' falling damage block) */
 struct game_globals_falling_damage
 {
-	long unused0[2];
+	int32_t unused0[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference maximum_distance_damage;
 	struct tag_reference vehicle_hit_environment_damage_effect;
 	struct tag_reference vehicle_killed_unit_damage_effect;
 	struct tag_reference vehicle_collision_damage;
 	struct tag_reference flaming_death_damage;
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -133,19 +133,19 @@ enum
 
 struct h2cd_body
 {
-	long object_index;
-	long tick;                  /* the tick the notes are of */
+	int32_t object_index;
+	int32_t tick;                  /* the tick the notes are of */
 	real fixed;                 /* the largest impulse against the world, wu/s */
 	real fixed_sum, fixed_raw;  /* this tick's world contacts' impulses together, and the largest point speed into a surface */
 	real moving;                /* the largest against a moving object, and it */
-	long other;
-	unsigned long grounded_last, grounded_now; /* the hull points on the ground last tick, this tick */
-	unsigned long hull_mask;    /* its hull's mass points (h2_collision_damage_hull) */
-	long crash_tick;            /* the tick of its crash's first damage (NONE: none), and the scales the crash dealt by each rule */
+	int32_t other;
+	uint32_t grounded_last, grounded_now; /* the hull points on the ground last tick, this tick */
+	uint32_t hull_mask;    /* its hull's mass points (h2_collision_damage_hull) */
+	int32_t crash_tick;            /* the tick of its crash's first damage (NONE: none), and the scales the crash dealt by each rule */
 	real crash_scale[2];
 	struct
 	{
-		long other, tick;
+		int32_t other, tick;
 	} pairs[H2CD_MAXIMUM_PAIRS]; /* the vehicles met, and when last */
 };
 
@@ -160,9 +160,9 @@ static int h2cd_log(void)
 	return level;
 }
 
-static struct h2cd_body *h2cd_body_get(long object_index, boolean create)
+static struct h2cd_body *h2cd_body_get(int32_t object_index, boolean create)
 {
-	long i, free_slot = NONE, tick = game_time_get();
+	int32_t i, free_slot = NONE, tick = game_time_get();
 
 	for (i = 0; i < H2CD_MAXIMUM_BODIES; i++)
 	{
@@ -207,7 +207,7 @@ static struct h2cd_body *h2cd_body_get(long object_index, boolean create)
 }
 
 /* whether the object is a Halo 2 force-model vehicle (the only bodies noted) */
-static boolean h2cd_noted(long object_index)
+static boolean h2cd_noted(int32_t object_index)
 {
 	struct object_datum const *object;
 
@@ -222,7 +222,7 @@ static boolean h2cd_noted(long object_index)
 /* the share of a contact point's speed into a surface the body's centre of
 mass loses: 1 / (1 + m n.((I^-1 (r x n)) x r)), r from its centre of mass
 (world), n the surface's normal; 1 with no inertia known */
-static real h2cd_contact_share(long object_index, real_vector3d const *from_origin, real_vector3d const *normal)
+static real h2cd_contact_share(int32_t object_index, real_vector3d const *from_origin, real_vector3d const *normal)
 {
 	struct object_datum const *object = object_get(object_index);
 	struct object_definition const *definition = (struct object_definition const *)tag_get('obje', object->definition_index);
@@ -255,7 +255,7 @@ static real h2cd_contact_share(long object_index, real_vector3d const *from_orig
 	cross_product3d(&world, &r, &back);
 	k = physics->mass * dot_product3d(normal, &back);
 	if (h2cd_log() >= 3)
-		platform_log("h2 damage: %08lx contact at %.2f %.2f %.2f from its centre, normal %.2f %.2f %.2f: share %.3f", (unsigned long)object_index,
+		platform_log("h2 damage: %08x contact at %.2f %.2f %.2f from its centre, normal %.2f %.2f %.2f: share %.3f", (uint32_t)object_index,
 			(double)r.i, (double)r.j, (double)r.k, (double)normal->i, (double)normal->j, (double)normal->k, (double)(1.0f / (1.0f + MAX(k, 0.0f))));
 	return k > 0.0f && k == k ? 1.0f / (1.0f + k) : 1.0f;
 }
@@ -271,7 +271,7 @@ static void h2cd_note_fixed(struct h2cd_body *body, real impulse, real raw)
 		body->fixed_raw = raw;
 }
 
-static void h2cd_note_moving(struct h2cd_body *body, long other, real impulse)
+static void h2cd_note_moving(struct h2cd_body *body, int32_t other, real impulse)
 {
 	if (impulse > body->moving)
 	{
@@ -280,7 +280,7 @@ static void h2cd_note_moving(struct h2cd_body *body, long other, real impulse)
 	}
 }
 
-void h2_collision_damage_hull(long vehicle_index, unsigned long hull_mask)
+void h2_collision_damage_hull(int32_t vehicle_index, uint32_t hull_mask)
 {
 	struct h2cd_body *body;
 
@@ -291,7 +291,7 @@ void h2_collision_damage_hull(long vehicle_index, unsigned long hull_mask)
 		body->hull_mask = hull_mask;
 }
 
-void h2_collision_damage_ground(long object_index, short mass_point_index, real normal_velocity, real_vector3d const *from_origin,
+void h2_collision_damage_ground(int32_t object_index, short mass_point_index, real normal_velocity, real_vector3d const *from_origin,
 	real_vector3d const *normal)
 {
 	struct h2cd_body *body;
@@ -312,14 +312,14 @@ void h2_collision_damage_ground(long object_index, short mass_point_index, real 
 		real share = h2cd_contact_share(object_index, from_origin, normal);
 
 		if (h2cd_log() >= 2)
-			platform_log("h2 damage: %08lx hull point %d meets a surface at %.2f wu/s, its centre's share %.3f", (unsigned long)object_index,
+			platform_log("h2 damage: %08x hull point %d meets a surface at %.2f wu/s, its centre's share %.3f", (uint32_t)object_index,
 				mass_point_index, (double)(-normal_velocity * (real)TICKS_PER_SECOND), (double)share);
 		h2cd_note_fixed(body, -normal_velocity * share * (real)TICKS_PER_SECOND, -normal_velocity * (real)TICKS_PER_SECOND);
 	}
 	body->grounded_now |= 1UL << mass_point_index;
 }
 
-void h2_collision_damage_sweep(long object_index, long other_object_index, real delta_v, real_point3d const *point,
+void h2_collision_damage_sweep(int32_t object_index, int32_t other_object_index, real delta_v, real_point3d const *point,
 	real_vector3d const *normal)
 {
 	struct h2cd_body *body;
@@ -335,8 +335,8 @@ void h2_collision_damage_sweep(long object_index, long other_object_index, real 
 		vector_from_points3d(&object_get(object_index)->object.position, point, &from_origin);
 	share = h2cd_contact_share(object_index, point ? &from_origin : NULL, normal);
 	if (h2cd_log() >= 2)
-		platform_log("h2 damage: %08lx swept into %08lx at %.2f wu/s, its centre's share %.3f", (unsigned long)object_index,
-			(unsigned long)other_object_index, (double)(delta_v * (real)TICKS_PER_SECOND), (double)share);
+		platform_log("h2 damage: %08x swept into %08x at %.2f wu/s, its centre's share %.3f", (uint32_t)object_index,
+			(uint32_t)other_object_index, (double)(delta_v * (real)TICKS_PER_SECOND), (double)share);
 	if (other_object_index != NONE && object_try_and_get(other_object_index) &&
 		object_get_type(other_object_index) == _object_type_vehicle)
 		h2cd_note_moving(body, other_object_index, delta_v * share * (real)TICKS_PER_SECOND);
@@ -344,7 +344,7 @@ void h2_collision_damage_sweep(long object_index, long other_object_index, real 
 		h2cd_note_fixed(body, delta_v * share * (real)TICKS_PER_SECOND, delta_v * (real)TICKS_PER_SECOND);
 }
 
-void h2_collision_damage_contact(long object_index, long other_object_index, real impulse)
+void h2_collision_damage_contact(int32_t object_index, int32_t other_object_index, real impulse)
 {
 	struct h2cd_body *body;
 
@@ -354,7 +354,7 @@ void h2_collision_damage_contact(long object_index, long other_object_index, rea
 	if (!body)
 		return;
 	if (h2cd_log() >= 2)
-		platform_log("h2 damage: %08lx's hull meets %08lx at %.2f wu/s", (unsigned long)object_index, (unsigned long)other_object_index, (double)impulse);
+		platform_log("h2 damage: %08x's hull meets %08x at %.2f wu/s", (uint32_t)object_index, (uint32_t)other_object_index, (double)impulse);
 	if (other_object_index != NONE && object_try_and_get(other_object_index))
 		h2cd_note_moving(body, other_object_index, impulse);
 	else
@@ -362,9 +362,9 @@ void h2_collision_damage_contact(long object_index, long other_object_index, rea
 }
 
 /* whether the pair met before this tick (and remembers it met now) */
-static boolean h2cd_pair_continuing(struct h2cd_body *body, long other)
+static boolean h2cd_pair_continuing(struct h2cd_body *body, int32_t other)
 {
-	long i, slot = NONE;
+	int32_t i, slot = NONE;
 	boolean continuing = FALSE;
 
 	for (i = 0; i < H2CD_MAXIMUM_PAIRS; i++)
@@ -383,7 +383,7 @@ static boolean h2cd_pair_continuing(struct h2cd_body *body, long other)
 	return continuing;
 }
 
-void h2_collision_damage_pair(long object_index, real mass, long other_object_index, real other_mass, real closing_speed)
+void h2_collision_damage_pair(int32_t object_index, real mass, int32_t other_object_index, real other_mass, real closing_speed)
 {
 	struct h2cd_body *body;
 	real share;
@@ -399,13 +399,13 @@ void h2_collision_damage_pair(long object_index, real mass, long other_object_in
 	by the other's share of the mass) */
 	share = other_mass / (mass + other_mass);
 	if (h2cd_log() >= 2)
-		platform_log("h2 damage: %08lx meets %08lx closing at %.2f wu/s, its share %.2f", (unsigned long)object_index,
-			(unsigned long)other_object_index, (double)(closing_speed * (real)TICKS_PER_SECOND), (double)share);
+		platform_log("h2 damage: %08x meets %08x closing at %.2f wu/s, its share %.2f", (uint32_t)object_index,
+			(uint32_t)other_object_index, (double)(closing_speed * (real)TICKS_PER_SECOND), (double)share);
 	h2cd_note_moving(body, other_object_index, closing_speed * share * (real)TICKS_PER_SECOND);
 }
 
 /* the vehicle's responsible object: its driver when it has one */
-static long h2cd_responsible(long vehicle_index)
+static int32_t h2cd_responsible(int32_t vehicle_index)
 {
 	struct unit_datum const *unit = (struct unit_datum const *)object_get(vehicle_index);
 
@@ -414,7 +414,7 @@ static long h2cd_responsible(long vehicle_index)
 	return vehicle_index;
 }
 
-static void h2cd_damage(long vehicle_index, long responsible_index, real scale, char const *why, real impulse)
+static void h2cd_damage(int32_t vehicle_index, int32_t responsible_index, real scale, char const *why, real impulse)
 {
 	struct game_globals_falling_damage *falling_damage;
 	struct object_datum *vehicle = object_get(vehicle_index);
@@ -439,8 +439,8 @@ static void h2cd_damage(long vehicle_index, long responsible_index, real scale, 
 	if (!(normalize3d(&damage.direction) > 0.0f))
 		set_real_vector3d(&damage.direction, 0.0f, 0.0f, -1.0f);
 	if (h2cd_log())
-		platform_log("h2 damage: %08lx hit by %s at tick %ld: impulse %.2f wu/s, scale %.3f, owner %08lx",
-			(unsigned long)vehicle_index, why, (long)game_time_get(), (double)impulse, (double)scale, (unsigned long)responsible_index);
+		platform_log("h2 damage: %08x hit by %s at tick %d: impulse %.2f wu/s, scale %.3f, owner %08x",
+			(uint32_t)vehicle_index, why, (int32_t)game_time_get(), (double)impulse, (double)scale, (uint32_t)responsible_index);
 	object_cause_damage(&damage, vehicle_index, NONE, NONE, NONE, NULL);
 }
 
@@ -460,13 +460,13 @@ body's recent impulse for, rule 3: 0.35 x the ticks a second). HALO_H2_CRASH_EAC
 static real h2cd_crash_scale(struct h2cd_body *body, int rule, real scale)
 {
 	static int each_tick = -1;
-	long tick = game_time_get();
+	int32_t tick = game_time_get();
 
 	if (each_tick < 0)
 		each_tick = getenv("HALO_H2_CRASH_EACH_TICK") && atoi(getenv("HALO_H2_CRASH_EACH_TICK")) ? 1 : 0;
 	if (each_tick || scale <= 0.0f)
 		return scale;
-	if (body->crash_tick == NONE || tick < body->crash_tick || tick - body->crash_tick > (long)((real)TICKS_PER_SECOND * 0.35f))
+	if (body->crash_tick == NONE || tick < body->crash_tick || tick - body->crash_tick > (int32_t)((real)TICKS_PER_SECOND * 0.35f))
 	{
 		body->crash_tick = tick;
 		body->crash_scale[0] = body->crash_scale[1] = 0.0f;
@@ -474,7 +474,7 @@ static real h2cd_crash_scale(struct h2cd_body *body, int rule, real scale)
 	if (scale <= body->crash_scale[rule])
 	{
 		if (h2cd_log())
-			platform_log("h2 damage: %08lx's crash (tick %ld) goes on at tick %ld: scale %.3f, %.3f already dealt", (unsigned long)body->object_index,
+			platform_log("h2 damage: %08x's crash (tick %d) goes on at tick %d: scale %.3f, %.3f already dealt", (uint32_t)body->object_index,
 				body->crash_tick, tick, (double)scale, (double)body->crash_scale[rule]);
 		return 0.0f;
 	}
@@ -486,13 +486,13 @@ static real h2cd_crash_scale(struct h2cd_body *body, int rule, real scale)
 	}
 }
 
-void h2_collision_damage_tick(long vehicle_index, float const collision[9], real speed_before)
+void h2_collision_damage_tick(int32_t vehicle_index, float const collision[9], real speed_before)
 {
 	struct h2cd_body *body = h2cd_body_get(vehicle_index, FALSE);
 	struct object_datum const *vehicle = object_get(vehicle_index);
 	real speed = magnitude3d(&vehicle->object.translational_velocity) * (real)TICKS_PER_SECOND;
 	real fixed, moving, collision_speed;
-	long other = NONE, owner = vehicle_index;
+	int32_t other = NONE, owner = vehicle_index;
 	boolean hit_by_other = FALSE;
 
 	if (!body || body->tick != game_time_get() || !collision)

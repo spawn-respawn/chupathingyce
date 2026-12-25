@@ -69,7 +69,7 @@ def test_combat_log(tmp_path):
 def test_hooks_are_the_servers_alone():
     """game_events.c's calls into the combat log each sit inside #ifdef
     HALO_SERVER, and the simulation's own units never call it."""
-    text = (ROOT / "port" / "linux" / "game" / "game_events.c").read_text(encoding="utf-8")
+    text = (ROOT / "games" / "halo" / "multiplayer" / "native" / "game_events.c").read_text(encoding="utf-8")
     calls = [match.start() for match in re.finditer(r"\bserver_combat_\w+\(", text)]
     assert len(calls) >= 6, "game_events.c should declare and call the three hooks"
     for start in calls:

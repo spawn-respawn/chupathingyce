@@ -68,14 +68,14 @@ once a second, on a host and on a client (what it has from the host).
 void platform_log(char const *format, ...);
 #include "h2_medals.h"
 boolean network_game_distributed_client(void);
-byte distributed_player_to_byte(long player_index);
-long distributed_player_from_byte(byte player_index);
+byte distributed_player_to_byte(int32_t player_index);
+int32_t distributed_player_from_byte(byte player_index);
 boolean h2_rules_level(void);
 void game_engine_play_h2_announcement(char const *h2_name);
 /* h2_hud.c's: Halo 2's multiplayer events, the count read for the level */
-void h2_hud_mp_event_named(int kind, int event, long cause_player_index, long effect_player_index, wchar_t const *name);
-long h2_hud_mp_event_count(void);
-long h2_sound_vessel(char const *h2_name);
+void h2_hud_mp_event_named(int kind, int event, int32_t cause_player_index, int32_t effect_player_index, wchar_t const *name);
+int32_t h2_hud_mp_event_count(void);
+int32_t h2_sound_vessel(char const *h2_name);
 
 /* ---------- constants */
 
@@ -119,7 +119,7 @@ struct territories_variant
 	byte version;
 	byte territory_count;
 	byte reserved;
-	unsigned long magic;
+	uint32_t magic;
 	/* seconds to undo an enemy's control of a territory, and to take a
 	neutral one (1 to 600 each) */
 	short contest_seconds;
@@ -143,8 +143,8 @@ struct h2_territory
 struct h2_territory_player
 {
 	/* ticks spent undoing an enemy's hold, taking a neutral territory */
-	long contest;
-	long control;
+	int32_t contest;
+	int32_t control;
 	/* the territory stood in, the one last left (H2T_NONE: none) */
 	byte territory;
 	byte previous;
@@ -164,8 +164,8 @@ struct territories_network_state
 	byte territory[H2T_PLAYERS];
 	byte progress[H2T_PLAYERS];
 	/* ticks: each player's (absolute index), each team's */
-	long player_score[H2T_PLAYERS];
-	long team_score[H2T_PLAYERS];
+	int32_t player_score[H2T_PLAYERS];
+	int32_t team_score[H2T_PLAYERS];
 };
 
 typedef char verify_territories_network_state_size[
@@ -181,17 +181,17 @@ static struct
 	struct h2_territory territories[MAXIMUM_TERRITORIES];
 	/* the game's: the territories in play (0 to count-1, those the map
 	has), the times in ticks */
-	long count;
-	long contest_ticks;
-	long control_ticks;
-	long holders[MAXIMUM_TERRITORIES];
+	int32_t count;
+	int32_t contest_ticks;
+	int32_t control_ticks;
+	int32_t holders[MAXIMUM_TERRITORIES];
 	struct h2_territory_player players[H2T_PLAYERS];
-	long player_score[H2T_PLAYERS];
-	long team_score[H2T_PLAYERS];
+	int32_t player_score[H2T_PLAYERS];
+	int32_t team_score[H2T_PLAYERS];
 	/* (a game with no territory: said once; an announcer line the level has
 	no sound for, each once) */
 	boolean none_logged;
-	unsigned long silent_logged;
+	uint32_t silent_logged;
 } h2t;
 
 /* ---------- the variant */
@@ -279,8 +279,8 @@ static short h2t_read16(unsigned char const *p)
 
 static real h2t_readf(unsigned char const *p)
 {
-	unsigned long bits = (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) |
-		((unsigned long)p[3] << 24);
+	uint32_t bits = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+		((uint32_t)p[3] << 24);
 	real value;
 
 	memcpy(&value, &bits, sizeof(value));
@@ -299,8 +299,8 @@ void h2_territories_map_loaded(
 	char const *map_name)
 {
 	struct h2_cache_tag scenario;
-	long flag_count = 0, made = 0, t, k;
-	unsigned long flags = 0;
+	int32_t flag_count = 0, made = 0, t, k;
+	uint32_t flags = 0;
 
 	h2_territories_map_cleared();
 	if (!cache || !h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
@@ -350,12 +350,12 @@ void h2_territories_map_loaded(
 		if (territory->present)
 		{
 			made++;
-			platform_log("territories: %s territory %ld at (%.2f %.2f %.2f): %d flags, radius %.2f, %.2f below to %.2f above",
+			platform_log("territories: %s territory %d at (%.2f %.2f %.2f): %d flags, radius %.2f, %.2f below to %.2f above",
 				h2t.map_name, t, territory->center.x, territory->center.y, territory->center.z, (int)territory->flag_count,
 				territory->radius, territory->below, territory->above);
 		}
 	}
-	platform_log("territories: %s has %ld territories", h2t.map_name, made);
+	platform_log("territories: %s has %d territories", h2t.map_name, made);
 }
 
 /* (h3_gametypes.c) a level's territories given as they are: a Halo 3 level's,
@@ -363,13 +363,13 @@ each one's middle, radius and height below and above it, as its map places
 them */
 void h2_territories_level_set(
 	char const *map_name,
-	long count,
+	int32_t count,
 	real_point3d const *centers,
 	real const *radii,
 	real const *below,
 	real const *above)
 {
-	long t;
+	int32_t t;
 
 	h2_territories_map_cleared();
 	snprintf(h2t.map_name, sizeof(h2t.map_name), "%s", map_name ? map_name : "");
@@ -383,7 +383,7 @@ void h2_territories_level_set(
 		territory->radius = MAX(radii[t], 1.0f);
 		territory->below = MAX(below[t], 0.1f);
 		territory->above = MAX(above[t], 0.9f);
-		platform_log("territories: %s territory %ld at (%.2f %.2f %.2f): radius %.2f, %.2f below to %.2f above", h2t.map_name, t,
+		platform_log("territories: %s territory %d at (%.2f %.2f %.2f): radius %.2f, %.2f below to %.2f above", h2t.map_name, t,
 			territory->center.x, territory->center.y, territory->center.z, territory->radius, territory->below, territory->above);
 	}
 }
@@ -391,9 +391,9 @@ void h2_territories_level_set(
 /* (h3_gametypes.c) a Territories variant's count of territories and times */
 void territories_variant_set(
 	struct game_variant *variant,
-	long territory_count,
-	long contest_seconds,
-	long control_seconds)
+	int32_t territory_count,
+	int32_t contest_seconds,
+	int32_t control_seconds)
 {
 	struct territories_variant settings;
 
@@ -419,19 +419,19 @@ boolean territories_active(
 	return game_engine != NULL && game_engine == &h2t.engine;
 }
 
-static boolean h2t_in_play(long territory)
+static boolean h2t_in_play(int32_t territory)
 {
 	return territory >= 0 && territory < h2t.count && h2t.territories[territory].present;
 }
 
-static long h2t_absolute(long player_index)
+static int32_t h2t_absolute(int32_t player_index)
 {
-	long absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 
 	return absolute_index >= 0 && absolute_index < H2T_PLAYERS ? absolute_index : NONE;
 }
 
-static long h2t_team(struct player_datum const *player)
+static int32_t h2t_team(struct player_datum const *player)
 {
 	return player->team_index >= 0 && player->team_index < H2T_PLAYERS ? player->team_index : NONE;
 }
@@ -451,7 +451,7 @@ static boolean h2t_living(struct player_datum const *player, real_point3d *origi
 }
 
 /* two players on one side: a team's, or (free for all) the same player */
-static boolean h2t_same_side(long a, long b)
+static boolean h2t_same_side(int32_t a, int32_t b)
 {
 	struct player_datum *pa, *pb;
 
@@ -472,9 +472,9 @@ static void h2t_reset_player(struct h2_territory_player *entry)
 }
 
 /* the territory a point is in (the last one that has it), NONE none */
-static long h2t_territory_at(real_point3d const *point)
+static int32_t h2t_territory_at(real_point3d const *point)
 {
-	long found = NONE, t;
+	int32_t found = NONE, t;
 
 	for (t = 0; t < h2t.count; t++)
 	{
@@ -499,7 +499,7 @@ static long h2t_territory_at(real_point3d const *point)
 
 /* Halo 2's announcer line (sound\dialog\multiplayer\games\...), queued;
 one the level has no sound for logged once */
-static void h2t_announce(long line)
+static void h2t_announce(int32_t line)
 {
 	static char const *const names[] =
 	{
@@ -509,7 +509,7 @@ static void h2t_announce(long line)
 		"dialog\\multiplayer\\games\\territories\\land_grab",
 	};
 
-	if (line < 0 || line >= (long)NUMBEROF(names))
+	if (line < 0 || line >= (int32_t)NUMBEROF(names))
 		return;
 	if (h2_sound_vessel(names[line]) == NONE)
 	{
@@ -521,7 +521,7 @@ static void h2t_announce(long line)
 	game_engine_play_h2_announcement(names[line]);
 }
 
-static void h2t_tell(long player_index, wchar_t const *text)
+static void h2t_tell(int32_t player_index, wchar_t const *text)
 {
 	struct player_datum *player = player_try_and_get(player_index);
 
@@ -529,7 +529,7 @@ static void h2t_tell(long player_index, wchar_t const *text)
 		hud_print_message(player->local_player_index, text);
 }
 
-static void h2t_side_name(long player_index, wchar_t *name, long count)
+static void h2t_side_name(int32_t player_index, wchar_t *name, int32_t count)
 {
 	struct player_datum *player = player_try_and_get(player_index);
 
@@ -542,9 +542,9 @@ static void h2t_side_name(long player_index, wchar_t *name, long count)
 	name[count - 1] = 0;
 }
 
-static boolean h2t_side_holds_all(long player_index)
+static boolean h2t_side_holds_all(int32_t player_index)
 {
-	long t, held = 0;
+	int32_t t, held = 0;
 
 	for (t = 0; t < h2t.count; t++)
 	{
@@ -562,7 +562,7 @@ client as the host's state says so): the local players told, the announcer
 (Halo 2's multiplayer globals' territories events: "territory controlled"
 to everyone, "territory lost" to the side that lost it, "land grab" when a
 side holds every one) */
-static void h2t_holder_changed(long territory, long previous, long holder)
+static void h2t_holder_changed(int32_t territory, int32_t previous, int32_t holder)
 {
 	struct data_iterator iterator;
 	boolean lost_heard = FALSE;
@@ -594,7 +594,7 @@ static void h2t_holder_changed(long territory, long previous, long holder)
 	data_iterator_new(&iterator, player_data);
 	while (data_iterator_next(&iterator))
 	{
-		long player_index = iterator.datum_index;
+		int32_t player_index = iterator.datum_index;
 
 		if (previous != NONE && h2t_same_side(previous, player_index) && !h2t_same_side(holder, player_index))
 		{
@@ -629,12 +629,12 @@ static void h2t_holder_changed(long territory, long previous, long holder)
 }
 
 /* the host: a territory's new holder (NONE: neutral) */
-static void h2t_set_holder(long territory, long holder, char const *why)
+static void h2t_set_holder(int32_t territory, int32_t holder, char const *why)
 {
-	long previous = h2t.holders[territory];
+	int32_t previous = h2t.holders[territory];
 	struct player_datum *player;
 	char name[16];
-	long length = 0;
+	int32_t length = 0;
 
 	if (previous == holder)
 		return;
@@ -646,8 +646,8 @@ static void h2t_set_holder(long territory, long holder, char const *why)
 			name[length] = player->name[length] >= 0x20 && player->name[length] < 0x7F ? (char)player->name[length] : '?';
 		name[length] = 0;
 	}
-	platform_log("territories: territory %ld %s (%s) at tick %ld", territory,
-		holder == NONE ? "neutral" : "taken", holder == NONE ? why : name, (long)game_time_get());
+	platform_log("territories: territory %d %s (%s) at tick %d", territory,
+		holder == NONE ? "neutral" : "taken", holder == NONE ? why : name, (int32_t)game_time_get());
 	h2t_holder_changed(territory, previous, holder);
 	/* (the report's taken and lost) */
 	h2_medals_territory_changed(previous, holder);
@@ -663,10 +663,10 @@ static void h2t_update_players(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute_index = h2t_absolute(iterator.datum_index);
+		int32_t absolute_index = h2t_absolute(iterator.datum_index);
 		struct h2_territory_player *entry;
 		real_point3d origin;
-		long inside;
+		int32_t inside;
 
 		if (absolute_index == NONE)
 			continue;
@@ -719,8 +719,8 @@ static void h2t_update_holders(void)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	unsigned long changed = 0;
-	long t;
+	uint32_t changed = 0;
+	int32_t t;
 
 	/* (a holder who quit: the territory neutral) */
 	for (t = 0; t < h2t.count; t++)
@@ -736,10 +736,10 @@ static void h2t_update_holders(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute_index = h2t_absolute(iterator.datum_index);
+		int32_t absolute_index = h2t_absolute(iterator.datum_index);
 		struct h2_territory_player *entry;
 		real_point3d origin;
-		long holder;
+		int32_t holder;
 
 		if (absolute_index == NONE)
 			continue;
@@ -750,7 +750,7 @@ static void h2t_update_holders(void)
 		holder = h2t.holders[t];
 		if (holder != NONE)
 		{
-			long holder_absolute = h2t_absolute(holder);
+			int32_t holder_absolute = h2t_absolute(holder);
 
 			if (holder == iterator.datum_index || h2t_same_side(holder, iterator.datum_index))
 				continue;
@@ -786,7 +786,7 @@ static void h2t_update_holders(void)
 	/* (everyone in a territory that changed hands starts again) */
 	if (changed)
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < H2T_PLAYERS; index++)
 		{
@@ -800,16 +800,16 @@ static void h2t_update_holders(void)
 (territories_update_scores), and the game won */
 static void h2t_update_scores(void)
 {
-	long score_to_win = game_engine_get_variant()->universal_variant.score_to_win * TICKS_PER_MINUTE;
+	int32_t score_to_win = game_engine_get_variant()->universal_variant.score_to_win * TICKS_PER_MINUTE;
 	boolean teams = game_engine_has_teams();
-	long t, index;
+	int32_t t, index;
 
 	if (game_time_get() % TICKS_PER_SECOND)
 		return;
 	for (t = 0; t < h2t.count; t++)
 	{
 		struct player_datum *holder;
-		long absolute_index;
+		int32_t absolute_index;
 
 		if (!h2t_in_play(t) || h2t.holders[t] == NONE || !(holder = player_try_and_get(h2t.holders[t])) ||
 			(absolute_index = h2t_absolute(h2t.holders[t])) == NONE)
@@ -826,7 +826,7 @@ static void h2t_update_scores(void)
 	{
 		if ((teams ? h2t.team_score[index] : h2t.player_score[index]) >= score_to_win)
 		{
-			platform_log("territories: %s %ld has %ld s of %ld: the game is over", teams ? "team" : "player", index,
+			platform_log("territories: %s %d has %d s of %d: the game is over", teams ? "team" : "player", index,
 				(teams ? h2t.team_score[index] : h2t.player_score[index]) / TICKS_PER_SECOND, score_to_win / TICKS_PER_SECOND);
 			game_engine_end_game();
 			return;
@@ -840,7 +840,7 @@ static void h2t_log_progress(void)
 	struct player_datum *player;
 	char text[512];
 	int length = 0;
-	long t;
+	int32_t t;
 
 	if (!getenv("HALO_TERRITORIES_LOG") || game_time_get() % TICKS_PER_SECOND)
 		return;
@@ -853,19 +853,19 @@ static void h2t_log_progress(void)
 		{
 			struct player_datum *holder = h2t.holders[t] != NONE ? player_try_and_get(h2t.holders[t]) : NULL;
 			char name[16];
-			long k;
+			int32_t k;
 
 			for (k = 0; holder && k < 12 && holder->name[k]; k++)
 				name[k] = holder->name[k] > 0x20 && holder->name[k] < 0x7F ? (char)holder->name[k] : '_';
 			name[holder ? k : 0] = 0;
-			length += snprintf(text + length, sizeof(text) - length, "%s%ld:%d:%s", length ? " " : "", t,
+			length += snprintf(text + length, sizeof(text) - length, "%s%d:%d:%s", length ? " " : "", t,
 				holder ? (int)holder->team_index : -1, holder ? name : "-");
 		}
 	}
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL && length < (int)sizeof(text) - 64)
 	{
-		long absolute_index = h2t_absolute(iterator.datum_index);
+		int32_t absolute_index = h2t_absolute(iterator.datum_index);
 		real_point3d origin;
 
 		if (absolute_index == NONE || h2t.players[absolute_index].territory == H2T_NONE ||
@@ -875,12 +875,12 @@ static void h2t_log_progress(void)
 		}
 		if (!h2t_living(player, &origin))
 			origin = h2t.territories[h2t.players[absolute_index].territory].center;
-		length += snprintf(text + length, sizeof(text) - length, " | p%ld team %d in %d %d/63 (dz %.2f)", absolute_index,
+		length += snprintf(text + length, sizeof(text) - length, " | p%d team %d in %d %d/63 (dz %.2f)", absolute_index,
 			(int)player->team_index, (int)h2t.players[absolute_index].territory, (int)h2t.players[absolute_index].progress,
 			origin.z - h2t.territories[h2t.players[absolute_index].territory].center.z);
 	}
-	platform_log("territories: %s tick %ld holders %s; red %ld s, blue %ld s", h2t_host() ? "host" : "client",
-		(long)game_time_get(), text, h2t.team_score[0] / TICKS_PER_SECOND, h2t.team_score[1] / TICKS_PER_SECOND);
+	platform_log("territories: %s tick %d holders %s; red %d s, blue %d s", h2t_host() ? "host" : "client",
+		(int32_t)game_time_get(), text, h2t.team_score[0] / TICKS_PER_SECOND, h2t.team_score[1] / TICKS_PER_SECOND);
 }
 
 /* ---------- the engine */
@@ -889,7 +889,7 @@ static boolean h2t_initialize_for_new_map(void)
 {
 	struct game_variant const *variant = game_engine_get_variant();
 	struct territories_variant settings;
-	long t, in_play = 0, on_map = 0, index;
+	int32_t t, in_play = 0, on_map = 0, index;
 
 	memcpy(&settings, &variant->game_engine_variant, sizeof(settings));
 	h2t.count = PIN(settings.territory_count, 1, MAXIMUM_TERRITORIES);
@@ -911,9 +911,9 @@ static boolean h2t_initialize_for_new_map(void)
 	csmemset(h2t.team_score, 0, sizeof(h2t.team_score));
 	h2t.none_logged = FALSE;
 	h2t.silent_logged = 0;
-	platform_log("territories: %s: %ld of the map's %ld territories in play, %ld s contest time, %ld s control time, "
-		"%ld s to win, %s", h2t.map_name, in_play, on_map, h2t.contest_ticks / TICKS_PER_SECOND,
-		h2t.control_ticks / TICKS_PER_SECOND, (long)variant->universal_variant.score_to_win * 60L,
+	platform_log("territories: %s: %d of the map's %d territories in play, %d s contest time, %d s control time, "
+		"%d s to win, %s", h2t.map_name, in_play, on_map, h2t.contest_ticks / TICKS_PER_SECOND,
+		h2t.control_ticks / TICKS_PER_SECOND, (int32_t)variant->universal_variant.score_to_win * 60L,
 		game_engine_has_teams() ? "teams" : "free for all");
 	return TRUE;
 }
@@ -928,9 +928,9 @@ static void h2t_game_starting(void)
 	h2t_announce(0);
 }
 
-static void h2t_player_added(long player_index)
+static void h2t_player_added(int32_t player_index)
 {
-	long absolute_index = h2t_absolute(player_index);
+	int32_t absolute_index = h2t_absolute(player_index);
 	struct player_datum *player = player_try_and_get(player_index);
 
 	if (absolute_index == NONE)
@@ -945,11 +945,11 @@ static void h2t_player_added(long player_index)
 }
 
 /* every machine: what the player is told of the territory he stands in */
-static void h2t_player_update(long player_index)
+static void h2t_player_update(int32_t player_index)
 {
-	long absolute_index = h2t_absolute(player_index);
+	int32_t absolute_index = h2t_absolute(player_index);
 	struct h2_territory_player const *entry;
-	long message = NONE;
+	int32_t message = NONE;
 
 	game_engine_state_message(player_index, NONE, NONE);
 	if (absolute_index == NONE)
@@ -968,7 +968,7 @@ static void h2t_player_update(long player_index)
 
 static void h2t_update(void)
 {
-	long t;
+	int32_t t;
 
 	if (h2t_host() && game_engine_can_score())
 	{
@@ -992,10 +992,10 @@ static void h2t_update(void)
 	}
 }
 
-static long h2t_get_score(long player_index, enum get_score_type score_type)
+static int32_t h2t_get_score(int32_t player_index, enum get_score_type score_type)
 {
 	struct player_datum *player = player_try_and_get(player_index);
-	long absolute_index = h2t_absolute(player_index);
+	int32_t absolute_index = h2t_absolute(player_index);
 
 	if (!player || absolute_index == NONE)
 		return 0;
@@ -1004,25 +1004,25 @@ static long h2t_get_score(long player_index, enum get_score_type score_type)
 	return h2t.player_score[absolute_index];
 }
 
-static wchar_t *h2t_format_player_score(long player_index, wchar_t *buffer)
+static wchar_t *h2t_format_player_score(int32_t player_index, wchar_t *buffer)
 {
-	long absolute_index = h2t_absolute(player_index);
+	int32_t absolute_index = h2t_absolute(player_index);
 
 	ticks_to_unicode_time_string(absolute_index != NONE ? h2t.player_score[absolute_index] : 0, 256, buffer);
 	return buffer;
 }
 
-static wchar_t *h2t_format_team_score(long team_index, wchar_t *buffer)
+static wchar_t *h2t_format_team_score(int32_t team_index, wchar_t *buffer)
 {
 	ticks_to_unicode_time_string(team_index >= 0 && team_index < H2T_PLAYERS ? h2t.team_score[team_index] : 0, 256, buffer);
 	return buffer;
 }
 
-static boolean h2t_format_message(long player_index, long message, long message_data, wchar_t *buffer, long buffer_size)
+static boolean h2t_format_message(int32_t player_index, int32_t message, int32_t message_data, wchar_t *buffer, int32_t buffer_size)
 {
-	long absolute_index = h2t_absolute(player_index);
+	int32_t absolute_index = h2t_absolute(player_index);
 	struct h2_territory_player const *entry;
-	long percent;
+	int32_t percent;
 
 	(void)message_data;
 	if (message < _territories_message_taking || message > _territories_message_held || absolute_index == NONE)
@@ -1030,7 +1030,7 @@ static boolean h2t_format_message(long player_index, long message, long message_
 	entry = &h2t.players[absolute_index];
 	if (entry->territory == H2T_NONE)
 		return FALSE;
-	percent = PIN((long)entry->progress, 0, H2T_PROGRESS_FULL) * 100 / H2T_PROGRESS_FULL;
+	percent = PIN((int32_t)entry->progress, 0, H2T_PROGRESS_FULL) * 100 / H2T_PROGRESS_FULL;
 	switch (message)
 	{
 	case _territories_message_taking:
@@ -1048,7 +1048,7 @@ static boolean h2t_format_message(long player_index, long message, long message_
 	return TRUE;
 }
 
-static boolean h2t_player_can_see_goal(long player_index, long goal_index)
+static boolean h2t_player_can_see_goal(int32_t player_index, int32_t goal_index)
 {
 	(void)player_index;
 	return h2t_in_play(goal_index);
@@ -1077,11 +1077,11 @@ struct game_engine *territories_engine_get(
 /* ---------- game_engine.c's, h2_hud.c's, the bots' and the spawns' */
 
 boolean territories_goal_color(
-	long player_index,
-	long goal_index,
-	unsigned long *rgb)
+	int32_t player_index,
+	int32_t goal_index,
+	uint32_t *rgb)
 {
-	long holder;
+	int32_t holder;
 	struct player_datum *player;
 
 	if (!territories_active() || !h2t_in_play(goal_index))
@@ -1108,22 +1108,22 @@ fraction - a held one's 1 less the furthest contest of it (1 - progress /
 and the player's own progress in the territory he stands in (his charge, 0
 none; Halo 2 draws it where the bomb's arming meter goes): the count (0:
 not a Territories game) */
-long h2_territories_hud(
-	long player_index,
-	long *holders,
-	long *contenders,
+int32_t h2_territories_hud(
+	int32_t player_index,
+	int32_t *holders,
+	int32_t *contenders,
 	real *fractions,
-	long maximum,
+	int32_t maximum,
 	real *charge)
 {
-	long t, n = 0, index, absolute = h2t_absolute(player_index);
+	int32_t t, n = 0, index, absolute = h2t_absolute(player_index);
 
 	*charge = 0.0f;
 	if (!territories_active() || h2t.count <= 0)
 		return 0;
 	for (t = 0; t < h2t.count && n < maximum; t++)
 	{
-		long holder, best = NONE, progress = 0;
+		int32_t holder, best = NONE, progress = 0;
 
 		if (!h2t_in_play(t))
 			continue;
@@ -1160,12 +1160,12 @@ long h2_territories_hud(
 	return n;
 }
 
-long territories_bot_goals(
-	long player_index,
+int32_t territories_bot_goals(
+	int32_t player_index,
 	real_point3d *positions,
-	long maximum)
+	int32_t maximum)
 {
-	long count = 0, t;
+	int32_t count = 0, t;
 
 	if (!territories_active())
 		return 0;
@@ -1190,7 +1190,7 @@ long territories_bot_goals(
 		data_iterator_new(&iterator, player_data);
 		while (data_iterator_next(&iterator))
 		{
-			long absolute_index = h2t_absolute(iterator.datum_index);
+			int32_t absolute_index = h2t_absolute(iterator.datum_index);
 
 			if (absolute_index != NONE && h2t.players[absolute_index].territory == t &&
 				!h2t_same_side(iterator.datum_index, player_index))
@@ -1204,12 +1204,12 @@ long territories_bot_goals(
 	return count;
 }
 
-long h2_territories_held(
-	long player_index,
+int32_t h2_territories_held(
+	int32_t player_index,
 	real_point3d *centers,
-	long maximum)
+	int32_t maximum)
 {
-	long count = 0, t;
+	int32_t count = 0, t;
 
 	if (!territories_active())
 		return 0;
@@ -1223,20 +1223,20 @@ long h2_territories_held(
 
 /* ---------- the distributed netcode */
 
-long territories_network_state_size(
+int32_t territories_network_state_size(
 	void)
 {
 	return sizeof(struct territories_network_state);
 }
 
-long territories_write_network_state(
+int32_t territories_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct territories_network_state state;
-	long t, index;
+	int32_t t, index;
 
-	if (size < (long)sizeof(state))
+	if (size < (int32_t)sizeof(state))
 		return 0;
 	csmemset(&state, 0, sizeof(state));
 	state.version = H2T_NETWORK_STATE_VERSION;
@@ -1255,9 +1255,9 @@ long territories_write_network_state(
 }
 
 /* a client: a state refused, logged once a game for each reason */
-static boolean h2t_refuse(long reason, char const *why)
+static boolean h2t_refuse(int32_t reason, char const *why)
 {
-	static unsigned long logged;
+	static uint32_t logged;
 
 	if (game_time_get() < 2)
 		logged = 0;
@@ -1271,14 +1271,14 @@ static boolean h2t_refuse(long reason, char const *why)
 whole state) */
 boolean territories_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct territories_network_state state;
-	long holders[MAXIMUM_TERRITORIES];
-	long t, index;
+	int32_t holders[MAXIMUM_TERRITORIES];
+	int32_t t, index;
 
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return h2t_refuse(0, "its size");
 	csmemcpy(&state, buffer, sizeof(state));
 	if (state.version != H2T_NETWORK_STATE_VERSION || state.count != h2t.count || state.pad[0] || state.pad[1])
@@ -1303,12 +1303,12 @@ boolean territories_read_network_state(
 		holders[t] = state.holders[t] != H2T_NONE ? distributed_player_from_byte(state.holders[t]) : NONE;
 	for (t = 0; t < MAXIMUM_TERRITORIES; t++)
 	{
-		long previous = h2t.holders[t];
+		int32_t previous = h2t.holders[t];
 
 		h2t.holders[t] = holders[t];
 		if (previous != holders[t])
 		{
-			platform_log("territories: the host says territory %ld is %s (player %d)", t, holders[t] == NONE ? "neutral" : "held",
+			platform_log("territories: the host says territory %d is %s (player %d)", t, holders[t] == NONE ? "neutral" : "held",
 				(int)state.holders[t]);
 			if (!first)
 				h2t_holder_changed(t, previous, holders[t]);
@@ -1327,14 +1327,14 @@ boolean territories_read_network_state(
 #ifdef HALO_BIG_ENDIAN
 /* the state between this machine's byte order and the wire's (its scores:
 the rest are bytes) */
-void distributed_wire_swap(void *data, long count, long size);
+void distributed_wire_swap(void *data, int32_t count, int32_t size);
 
 void territories_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
-	if (size != (long)sizeof(struct territories_network_state))
+	if (size != (int32_t)sizeof(struct territories_network_state))
 		return;
-	distributed_wire_swap(buffer + offsetof(struct territories_network_state, player_score), 2 * H2T_PLAYERS, sizeof(long));
+	distributed_wire_swap(buffer + offsetof(struct territories_network_state, player_score), 2 * H2T_PLAYERS, sizeof(int32_t));
 }
 #endif

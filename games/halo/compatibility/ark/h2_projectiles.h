@@ -79,21 +79,21 @@ enum
 H2_OBJECT_PORT_WORD) */
 struct h2_projectile_port
 {
-	unsigned long tag;          /* H2_PROJECTILE_PORT_TAG */
-	unsigned long flags;
+	uint32_t tag;          /* H2_PROJECTILE_PORT_TAG */
+	uint32_t flags;
 	real guided_angular_velocity[2];   /* radians a second, lower and upper */
 	real acceleration_range[2];        /* world units flown */
 	real damage_range;          /* (scales with distance) no damage scale left at this distance */
 	short super_detonation_count;
 	short pad;
-	long attached_super_detonation_damage;   /* its jpt! (NONE: none) */
+	int32_t attached_super_detonation_damage;   /* its jpt! (NONE: none) */
 };
 
 /* a vehicle's (the same words) */
 struct h2_lock_port
 {
-	unsigned long tag;          /* H2_LOCK_PORT_TAG */
-	unsigned long flags;        /* _h2_lock_... */
+	uint32_t tag;          /* H2_LOCK_PORT_TAG */
+	uint32_t flags;        /* _h2_lock_... */
 	real distance;              /* its lock-on distance */
 	real size;                  /* its target's size */
 };
@@ -106,22 +106,22 @@ struct weapon_trigger_definition;
 /* a projectile definition's Halo 2 data (NULL: none, a Halo CE one) */
 struct h2_projectile_port const *h2_projectile_port(struct projectile_definition const *definition);
 /* its guided angular velocity for one projectile */
-real h2_projectile_guided_angular_velocity(struct h2_projectile_port const *port, long projectile_index);
+real h2_projectile_guided_angular_velocity(struct h2_projectile_port const *port, int32_t projectile_index);
 
 /* (weapons.c) a trigger's Halo 2 tracking (_h2_tracking_...) */
 short h2_trigger_tracking(struct weapon_trigger_definition const *trigger);
 /* (weapons.c, each tick, a player's weapon's lock-on trigger) the trigger as
 this engine's trigger code is to see it: down only on the tick a shot is to
 be fired */
-boolean h2_lock_on_trigger_update(long weapon_index, short trigger_index, boolean down);
+boolean h2_lock_on_trigger_update(int32_t weapon_index, short trigger_index, boolean down);
 /* (weapons.c, a shot) the target a projectile fired now follows: the
 locked target (human tracking), the aim's target if a biped (plasma
 tracking), else the aim's */
-long h2_tracking_target(long weapon_index, struct weapon_trigger_definition const *trigger, long aim_target_index);
+int32_t h2_tracking_target(int32_t weapon_index, struct weapon_trigger_definition const *trigger, int32_t aim_target_index);
 
 /* (h2_hud.c) a weapon's lock: TRUE if it has a lock-on trigger; its state
 (lockable: a target is in the reticle, locking - fraction done -, locked)
 and the target */
-boolean h2_lock_on_hud(long weapon_index, boolean *lockable, boolean *locking, boolean *locked, real *fraction, long *target_index);
+boolean h2_lock_on_hud(int32_t weapon_index, boolean *lockable, boolean *locking, boolean *locked, real *fraction, int32_t *target_index);
 
 #endif

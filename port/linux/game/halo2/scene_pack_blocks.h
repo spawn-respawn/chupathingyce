@@ -73,11 +73,11 @@ enum
 struct scene_pack_blocks_source
 {
 	unsigned char const *tags;
-	unsigned long tags_size;
+	uint32_t tags_size;
 	/* the tag data's address (the Xbox's), its instances' and their count */
-	unsigned long address;
-	unsigned long instances;
-	long count;
+	uint32_t address;
+	uint32_t instances;
+	int32_t count;
 	/* (its name in the maps folder: its own level's shaders are its look) */
 	char const *map;
 };
@@ -102,30 +102,30 @@ and why, if they cannot be (no bitmap the blocks can take, no memory) */
 struct scene_pack_blocks *scene_pack_blocks_make(
 	struct scene_pack_blocks_source const *source,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 void scene_pack_blocks_free(
 	struct scene_pack_blocks *blocks);
 
 /* how many tags it made (the source's tags count on from source->count:
 the made tag i is the source's tag source->count + i) */
-long scene_pack_blocks_tag_count(
+int32_t scene_pack_blocks_tag_count(
 	struct scene_pack_blocks const *blocks);
 
 /* a made tag's instance (32 bytes, as a map's), or NULL */
 unsigned char *scene_pack_blocks_instance(
 	struct scene_pack_blocks const *blocks,
-	long index);
+	int32_t index);
 
 /* the made tags' size bytes at address (theirs), or NULL if they are not
 there */
 unsigned char *scene_pack_blocks_at(
 	struct scene_pack_blocks const *blocks,
-	unsigned long address,
-	unsigned long size);
+	uint32_t address,
+	uint32_t size);
 
 /* the made tag that is block's scenery (an index as instance's) */
-long scene_pack_blocks_scenery(
+int32_t scene_pack_blocks_scenery(
 	struct scene_pack_blocks const *blocks,
 	short block);
 
@@ -133,11 +133,11 @@ long scene_pack_blocks_scenery(
 caller frees: FALSE if it is not one of the made parts */
 boolean scene_pack_blocks_part_buffers(
 	struct scene_pack_blocks const *blocks,
-	unsigned long part_address,
+	uint32_t part_address,
 	unsigned char **vertices,
-	unsigned long *vertex_bytes,
+	uint32_t *vertex_bytes,
 	unsigned char **indices,
-	unsigned long *index_bytes);
+	uint32_t *index_bytes);
 
 struct h3_spartan;
 struct h3_spartan_skeleton;
@@ -145,7 +145,7 @@ struct h3_cache_read_control;
 
 /* (player_models.c, the game's: h3_spartan.c's; NULL in the tools) */
 extern struct h3_spartan *(*scene_pack_h3_spartan_read)(struct h3_spartan_skeleton const *skeleton, char const *look,
-	struct h3_cache_read_control const *control, char *why, long why_size);
+	struct h3_cache_read_control const *control, char *why, int32_t why_size);
 extern void (*scene_pack_h3_spartan_free)(struct h3_spartan *spartan);
 /* (player_looks.c) the skeleton a look names, a loaded biped's: FALSE, the map's */
 extern boolean (*scene_pack_h3_skeleton_of_look)(char const *look, struct h3_spartan_skeleton *skeleton);
@@ -162,11 +162,11 @@ struct scene_pack_blocks *scene_pack_blocks_make_h3_spartan(
 	char const *look,
 	int volatile const *cancel,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the made pixels, all of them, one after another (0: none); the made
 bitmaps' pixels offsets count from their start */
-unsigned long scene_pack_blocks_data(
+uint32_t scene_pack_blocks_data(
 	struct scene_pack_blocks const *blocks,
 	unsigned char const **data);
 

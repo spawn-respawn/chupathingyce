@@ -74,7 +74,7 @@ map is the engine's own and every function here says no to it. */
 /* (cache_files_windows.c) the file for map_name: FALSE, path untouched, for
 a map that is not the mode's; TRUE with path empty if it is the mode's but
 could not be prepared (logged) */
-boolean ark_mode_map_path(char const *map_name, char *path, long size);
+boolean ark_mode_map_path(char const *map_name, char *path, int32_t size);
 
 /* (cache_files.c) whether map_name is one of the game's maps in its folder */
 boolean ark_mode_map_installed(char const *map_name);
@@ -86,7 +86,7 @@ boolean ark_mode_direct_header(char const *map_name, void *header);
 
 /* (cache_files_windows.c, the cache file thread) size bytes at offset of
 the loading level's virtual file, into buffer */
-boolean ark_mode_direct_read(unsigned long offset, unsigned long size, void *buffer);
+boolean ark_mode_direct_read(uint32_t offset, uint32_t size, void *buffer);
 
 /* (cache_files_windows.c) the slot of map_name holds another map now: what
 was made for it let go */
@@ -94,7 +94,7 @@ void ark_mode_direct_unload(char const *map_name);
 
 /* (cache_files.c) the level map_name's tags made into tags (room bytes),
 its header made whole; FALSE, why said, if it could not be made */
-boolean ark_mode_direct_make(char const *map_name, void *tags, unsigned long room, void *header, char *why,
-	long why_size);
+boolean ark_mode_direct_make(char const *map_name, void *tags, uint32_t room, void *header, char *why,
+	int32_t why_size);
 
 #endif

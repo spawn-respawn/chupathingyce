@@ -36,7 +36,7 @@ checking a bitmap's pixels by their place in the texture cache.
 
 /* ---------- the platform layer's (port/linux/src) */
 
-char *tag_get_name(long tag_index);
+char *tag_get_name(int32_t tag_index);
 void platform_log(char const *format, ...);
 /* (hud_hires.c) the mods' pictures changed: the texture cache asks again */
 void hud_hires_mod_pictures_changed(void);
@@ -59,18 +59,18 @@ enum
 static struct
 {
 	struct bitmap_data const *bitmap;
-	long file;
+	int32_t file;
 } mod_hud_pictures[MAXIMUM_MOD_HUD_PICTURES];
-static long mod_hud_picture_count = 0;
+static int32_t mod_hud_picture_count = 0;
 
 /* ---------- public code */
 
-long mod_hud_pictures_update(
+int32_t mod_hud_pictures_update(
 	boolean remove_all)
 {
 	struct tag_iterator iterator;
-	long tag_index;
-	long count = 0;
+	int32_t tag_index;
+	int32_t count = 0;
 	boolean full_told = FALSE;
 
 	if (!remove_all)
@@ -80,7 +80,7 @@ long mod_hud_pictures_update(
 		{
 			char const *name = tag_get_name(tag_index);
 			struct bitmap_data *bitmap;
-			long file;
+			int32_t file;
 
 			if (!name || strncmp(name, HUD_TAG_PREFIX, sizeof(HUD_TAG_PREFIX) - 1))
 				continue;
@@ -117,12 +117,12 @@ long mod_hud_pictures_update(
 	return count;
 }
 
-long mod_hud_picture_at(
-	unsigned long address,
-	long width,
-	long height)
+int32_t mod_hud_picture_at(
+	uint32_t address,
+	int32_t width,
+	int32_t height)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; address && index < mod_hud_picture_count; index++)
 	{
@@ -131,7 +131,7 @@ long mod_hud_picture_at(
 		/* (its pixels where the texture cache has them, as hud_hires_tags.c
 		finds the HUD's own) */
 		if (bitmap->cache_block_index != NONE &&
-			(unsigned long)bitmap->base_address == address &&
+			(uint32_t)bitmap->base_address == address &&
 			bitmap->width == width &&
 			bitmap->height == height)
 		{

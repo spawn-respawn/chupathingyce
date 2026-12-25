@@ -51,7 +51,7 @@ file of the same name does, makes `path` (`path_size` characters) name that
 instead. */
 void opensauce_cache_path_find(
 	char *path,
-	long path_size);
+	int32_t path_size);
 
 /* TRUE when Custom Edition maps may run (HALO_CUSTOM_EDITION) and the map
 `map_name` names is a Custom Edition cache whose resource maps are present:
@@ -86,7 +86,7 @@ custom_edition_cache_resource_maps_used). */
 boolean custom_edition_cache_missing_resource_maps(
 	char const *map_name,
 	char *missing,
-	long missing_size);
+	int32_t missing_size);
 /* TRUE when the map `map_name` names is an Xbox cache of a multiplayer
 scenario that the cache partition can take (no longer than the Xbox's
 multiplayer maps): a modded or newly built Xbox map for the level list
@@ -107,7 +107,7 @@ boolean custom_edition_cache_xbox_renamed(
 (an Xbox or Custom Edition cache): its header checksum with its length, or
 the CRC-32 of the whole file when the header has none; 0 when there is no
 such map. Never 0 for a map. */
-unsigned long custom_edition_cache_map_identity(
+uint32_t custom_edition_cache_map_identity(
 	char const *map_name);
 /* What this machine's file of the map file `file_name` (a name without a
 folder or extension, crossplay_map_name_parse's) is, for the crossplay join
@@ -124,10 +124,10 @@ the file of that version for it until the client's game record says
 otherwise (custom_edition_maps_crossplay_check) */
 void custom_edition_cache_crossplay_map_chosen(
 	char const *file_name,
-	unsigned long version);
+	uint32_t version);
 void custom_edition_cache_crossplay_facts(
 	char const *file_name,
-	unsigned long host_version,
+	uint32_t host_version,
 	struct crossplay_local_map *local);
 /* The file of the map `map_name` names, in the maps folder: its ".map",
 else its OpenSauce ".yelo" (`path_size` characters); FALSE when there is
@@ -135,7 +135,7 @@ none. */
 boolean custom_edition_cache_map_file_path(
 	char const *map_name,
 	char *path,
-	long path_size);
+	int32_t path_size);
 /* Forgets what custom_edition_cache_map_identity worked out for the map
 `map_name` names (a downloaded copy took the place of the file: map_share.c). */
 void custom_edition_cache_map_identity_forget(
@@ -180,11 +180,11 @@ enum
 struct custom_edition_read_job
 {
 	void *context;
-	unsigned long offset;
-	unsigned long size;
+	uint32_t offset;
+	uint32_t size;
 	void *buffer;
 	int crc_kind;
-	unsigned long crc;
+	uint32_t crc;
 	volatile int state;
 };
 
@@ -202,13 +202,13 @@ waited for (custom_edition_read_job_wait); FALSE, and nothing read, when the
 range is not in the model data. */
 boolean custom_edition_cache_model_data_read(
 	struct custom_edition_load_report const *report,
-	unsigned long offset,
-	unsigned long size,
+	uint32_t offset,
+	uint32_t size,
 	void *buffer);
 boolean custom_edition_cache_model_data_submit(
 	struct custom_edition_load_report const *report,
-	unsigned long offset,
-	unsigned long size,
+	uint32_t offset,
+	uint32_t size,
 	void *buffer,
 	struct custom_edition_read_job *job);
 
@@ -231,7 +231,7 @@ menus), every offset of its combined offset space (the map, bitmaps.map,
 the sound bank) below first_offset, where the packs' file offsets begin.
 FALSE with none loaded, and for any other Custom Edition map */
 boolean custom_edition_cache_packs_allowed(
-	unsigned long first_offset);
+	uint32_t first_offset);
 /* Whether the Custom Edition map loaded relies on a Halo PC behaviour (enum
 custom_edition_behaviour, cache_file_formats.h); FALSE when none is loaded. */
 boolean custom_edition_cache_relies_on(
@@ -246,7 +246,7 @@ boolean custom_edition_cache_hud_mcc_canvas(
 /* The tag cache the loaded map's tags are in and its size, in bytes
 (cache_file_tag_cache_contains); NULL and 0 when none is loaded. */
 void *custom_edition_cache_tag_cache(
-	unsigned long *size);
+	uint32_t *size);
 /* A structure BSP of the loaded map was just read to `structure_bsp` from
 `file_offset`: its pointers are moved there too when the tags were
 (custom_edition_cache.c); (port) a Halo: CE Anniversary map's from where the
@@ -254,14 +254,14 @@ map links it, its header made Custom Edition's (or, should it not be one
 the map was checked with, made no header at all). */
 void custom_edition_cache_structure_bsp_moved(
 	void *structure_bsp,
-	long size,
-	long file_offset);
+	int32_t size,
+	int32_t file_offset);
 /* (port) Where in the loaded Halo: CE Anniversary map's file the vertices of
 the structure BSP just read are (custom_edition_geometry.c); FALSE for any
 other map's. */
 boolean custom_edition_cache_structure_bsp_vertices(
-	unsigned long *offset,
-	unsigned long *size);
+	uint32_t *offset,
+	uint32_t *size);
 /* (port) Whether the map loaded is a mod's Halo: CE Anniversary map. */
 boolean custom_edition_cache_mcc_cea(
 	void);
@@ -288,7 +288,7 @@ short custom_edition_cache_file_check(
 	short *format,
 	short *scenario_type,
 	char *inside_name,
-	long inside_name_size);
+	int32_t inside_name_size);
 void custom_edition_cache_tags_unload(
 	void);
 
@@ -299,9 +299,9 @@ cache_file_read names it (NONE, or a tag handle, or for sounds whatever the
 permutation holds); bitmap pixels are converted as they arrive. FALSE when
 they could not be read (the buffer then holds zeros). */
 boolean custom_edition_cache_read(
-	long tag_index,
-	long offset,
-	long size,
+	int32_t tag_index,
+	int32_t offset,
+	int32_t size,
 	void *buffer);
 
 /* (port) The loaded map and its sounds.map opened again for a reader of
@@ -312,16 +312,16 @@ struct custom_edition_cache_reader
 {
 	boolean opened;
 	void *map;
-	unsigned long map_bytes;
+	uint32_t map_bytes;
 	void *sounds;
-	unsigned long sounds_bytes;
+	uint32_t sounds_bytes;
 };
 boolean custom_edition_cache_reader_open(
 	struct custom_edition_cache_reader *reader);
 boolean custom_edition_cache_reader_read(
 	struct custom_edition_cache_reader const *reader,
-	unsigned long offset,
-	unsigned long size,
+	uint32_t offset,
+	uint32_t size,
 	void *buffer);
 void custom_edition_cache_reader_close(
 	struct custom_edition_cache_reader *reader);
@@ -339,15 +339,15 @@ struct custom_edition_sound_cache_source
 	/* the map file's name, lower case, and its size and header's CRC-32,
 	and sounds.map's size (0 without one) */
 	char name[CUSTOM_EDITION_SOUND_CACHE_NAME_BYTES];
-	unsigned long map_bytes;
-	unsigned long map_header_crc;
-	unsigned long sounds_bytes;
+	uint32_t map_bytes;
+	uint32_t map_header_crc;
+	uint32_t sounds_bytes;
 };
 boolean custom_edition_cache_sound_cache_path(
 	char *path,
-	long path_size,
+	int32_t path_size,
 	char *directory,
-	long directory_size,
+	int32_t directory_size,
 	struct custom_edition_sound_cache_source *source);
 
 /* ---------- prototypes/CUSTOM_EDITION_SOUNDS.C */
@@ -364,7 +364,7 @@ for an Ogg Vorbis or 16-bit PCM one its Xbox ADPCM's (for Ogg Vorbis
 worked out from the stream's first and last pages the first time, when the
 map's own word was not plausible); 0 when it cannot be played. Called by
 the sound cache and the channels that play what it holds. */
-long custom_edition_sound_cache_bytes(
+int32_t custom_edition_sound_cache_bytes(
 	struct sound_permutation *permutation);
 /* Has an Ogg Vorbis or 16-bit PCM permutation made Xbox ADPCM into
 `destination` (its cache block, `destination_bytes` long) on the decoding
@@ -373,7 +373,7 @@ asked for (the block is silence, and loaded, at once). */
 boolean custom_edition_sound_load(
 	struct sound_permutation const *permutation,
 	void *destination,
-	long destination_bytes,
+	int32_t destination_bytes,
 	boolean *loaded);
 /* The cache block whose loaded flag is `loaded` is being deleted: its
 decoding is forgotten if it waits, and if it runs writes nothing more into
@@ -408,14 +408,14 @@ custom_edition_cache_load filled (`loaded_bytes` of it in use) from
 Custom Edition pixels; logs the first it cannot. */
 boolean custom_edition_bitmaps_verify(
 	byte *tag_cache,
-	unsigned long loaded_bytes);
+	uint32_t loaded_bytes);
 
 /* Draws the large 2D textures of a tag cache custom_edition_cache_load
 filled from their second level (HALO_CE_TEXTURE_LEVEL_KB), and logs how
 many it changed. */
 void custom_edition_bitmaps_reduce(
 	byte *tag_cache,
-	unsigned long loaded_bytes);
+	uint32_t loaded_bytes);
 
 /* Finds the bitmaps of a tag cache custom_edition_cache_load filled whose
 channels Halo PC keeps elsewhere (multipurpose maps and HUD meters), which
@@ -424,7 +424,7 @@ FALSE after logging why it cannot. custom_edition_bitmaps_dispose forgets
 them either way. */
 boolean custom_edition_reordered_bitmaps_find(
 	byte *tag_cache,
-	unsigned long loaded_bytes);
+	uint32_t loaded_bytes);
 void custom_edition_bitmaps_dispose(
 	void);
 
@@ -433,9 +433,9 @@ names: when those are the pixels of one of its bitmaps, lays them out as
 the texture cache expects of an Xbox bitmap. */
 void custom_edition_bitmap_pixels_arrived(
 	byte *tag_cache,
-	unsigned long loaded_bytes,
-	long tag_index,
-	long offset,
+	uint32_t loaded_bytes,
+	int32_t tag_index,
+	int32_t offset,
 	void *pixels);
 
 /* ---------- prototypes/CUSTOM_EDITION_SCRIPTS.C */
@@ -446,7 +446,7 @@ name the script keeps; FALSE after logging why when a script uses one this
 build does not have or does not keep its name. */
 boolean custom_edition_scripts_convert(
 	byte *tag_cache,
-	unsigned long loaded_bytes);
+	uint32_t loaded_bytes);
 
 /* ---------- prototypes/CUSTOM_EDITION_OBJECTS.C */
 
@@ -477,7 +477,7 @@ converted and must not be used. custom_edition_models_dispose releases the
 buffers either way. */
 boolean custom_edition_models_convert(
 	byte *tag_cache,
-	unsigned long loaded_bytes,
+	uint32_t loaded_bytes,
 	struct custom_edition_load_report const *report);
 void custom_edition_models_dispose(
 	void);

@@ -139,7 +139,7 @@ item's offsets are of its own file's layout, not the set's) */
 static int mcc_resource_read_from(struct mcc_resource_file *file,char const *name,
     uint32_t offset,uint32_t bytes,void *out,char const *group_name,int shared)
 {
-    long index;
+    int32_t index;
     uint32_t i;
     struct content_resource_entry const *found=NULL;
     if (!name || !bytes || offset<16 || offset>file->data_bytes || bytes>file->data_bytes-offset) return 0;

@@ -12,8 +12,8 @@ Tags made as a level loads: see h2_load_tags.h.
 
 /* (tag_validate.c) the makers' buffer tables, checked with the map's */
 extern void tag_validate_extra_buffers_clear(void);
-extern boolean tag_validate_extra_buffers_add(void *vertex_buffers, long vertex_buffer_count, void *index_buffers,
-	long index_buffer_count);
+extern boolean tag_validate_extra_buffers_add(void *vertex_buffers, int32_t vertex_buffer_count, void *index_buffers,
+	int32_t index_buffer_count);
 /* (cache_files_windows.c) */
 struct cache_file_tag_header;
 extern void tags_header_register_vertex_and_index_buffers(struct cache_file_tag_header *header);
@@ -25,11 +25,11 @@ registered once the tags are checked (h2_load_tags_buffers_register) */
 static struct
 {
 	void *vertex_buffers;
-	long vertex_buffer_count;
+	int32_t vertex_buffer_count;
 	void *index_buffers;
-	long index_buffer_count;
+	int32_t index_buffer_count;
 } buffer_tables[MAXIMUM_BUFFER_TABLES];
-static long buffer_table_count;
+static int32_t buffer_table_count;
 
 void platform_log(const char *format, ...);
 
@@ -45,30 +45,30 @@ enum
 struct h2_load_tags
 {
 	unsigned char *tags;
-	unsigned long used;          /* (offsets from tags: the room's next byte) */
-	unsigned long limit;
+	uint32_t used;          /* (offsets from tags: the room's next byte) */
+	uint32_t limit;
 	unsigned char *instances;
-	long count;
-	long first, range_count;     /* (the range being made) */
+	int32_t count;
+	int32_t first, range_count;     /* (the range being made) */
 	boolean failed;
 };
 
-static unsigned long read_u32(unsigned char const *p)
+static uint32_t read_u32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static void write_u32(unsigned char *p, unsigned long v)
+static void write_u32(unsigned char *p, uint32_t v)
 {
 	p[0] = (unsigned char)v, p[1] = (unsigned char)(v >> 8), p[2] = (unsigned char)(v >> 16), p[3] = (unsigned char)(v >> 24);
 }
 
 /* ---------- the builder's */
 
-boolean h2_load_tags_header_add(unsigned char *header, unsigned long maker, long first, long count, unsigned long reserve)
+boolean h2_load_tags_header_add(unsigned char *header, uint32_t maker, int32_t first, int32_t count, uint32_t reserve)
 {
 	unsigned char *record = header + H2_LOAD_TAGS_HEADER_OFFSET;
-	unsigned long ranges = read_u32(record) == H2_LOAD_TAGS_MAGIC ? read_u32(record + 4) : 0;
+	uint32_t ranges = read_u32(record) == H2_LOAD_TAGS_MAGIC ? read_u32(record + 4) : 0;
 	unsigned char *range;
 
 	if (ranges >= H2_LOAD_TAGS_MAXIMUM_RANGES || first < 0 || count <= 0)
@@ -77,16 +77,16 @@ boolean h2_load_tags_header_add(unsigned char *header, unsigned long maker, long
 	write_u32(record + 4, ranges + 1);
 	range = record + 8 + 4 * RANGE_WORDS * ranges;
 	write_u32(range, maker);
-	write_u32(range + 4, (unsigned long)first);
-	write_u32(range + 8, (unsigned long)count);
+	write_u32(range + 4, (uint32_t)first);
+	write_u32(range + 8, (uint32_t)count);
 	write_u32(range + 12, reserve);
 	return TRUE;
 }
 
-unsigned long h2_load_tags_header_reserve(unsigned char const *header)
+uint32_t h2_load_tags_header_reserve(unsigned char const *header)
 {
 	unsigned char const *record = header + H2_LOAD_TAGS_HEADER_OFFSET;
-	unsigned long ranges, k, reserve = 0;
+	uint32_t ranges, k, reserve = 0;
 
 	if (read_u32(record) != H2_LOAD_TAGS_MAGIC)
 		return 0;
@@ -98,14 +98,14 @@ unsigned long h2_load_tags_header_reserve(unsigned char const *header)
 
 /* ---------- a maker's */
 
-void *h2_load_tags_alloc(struct h2_load_tags *make, unsigned long size)
+void *h2_load_tags_alloc(struct h2_load_tags *make, uint32_t size)
 {
-	unsigned long at = (make->used + ALIGNMENT - 1) & ~(unsigned long)(ALIGNMENT - 1);
+	uint32_t at = (make->used + ALIGNMENT - 1) & ~(uint32_t)(ALIGNMENT - 1);
 
 	if (make->failed || size > make->limit || at > make->limit - size)
 	{
 		if (!make->failed)
-			platform_log("h2 load tags: no room for %lu bytes more (%lu of %lu used)", size, make->used, make->limit);
+			platform_log("h2 load tags: no room for %u bytes more (%u of %u used)", size, make->used, make->limit);
 		make->failed = TRUE;
 		return NULL;
 	}
@@ -114,43 +114,43 @@ void *h2_load_tags_alloc(struct h2_load_tags *make, unsigned long size)
 	return make->tags + at;
 }
 
-boolean h2_load_tags_place(struct h2_load_tags *make, long index, void *root)
+boolean h2_load_tags_place(struct h2_load_tags *make, int32_t index, void *root)
 {
 	unsigned char *p = root;
 
 	if (index < make->first || index >= make->first + make->range_count || index >= make->count || !p ||
 		p < make->tags || p >= make->tags + make->used)
 	{
-		platform_log("h2 load tags: index %ld placed outside its range or room", index);
+		platform_log("h2 load tags: index %d placed outside its range or room", index);
 		make->failed = TRUE;
 		return FALSE;
 	}
-	write_u32(make->instances + INSTANCE_SIZE * (unsigned long)index + 20, (unsigned long)p);
+	write_u32(make->instances + INSTANCE_SIZE * (uint32_t)index + 20, (uint32_t)p);
 	return TRUE;
 }
 
-unsigned long h2_load_tags_link(struct h2_load_tags const *make)
+uint32_t h2_load_tags_link(struct h2_load_tags const *make)
 {
-	return (unsigned long)make->tags;
+	return (uint32_t)make->tags;
 }
 
-unsigned char *h2_load_tags_instance(struct h2_load_tags const *make, long index)
+unsigned char *h2_load_tags_instance(struct h2_load_tags const *make, int32_t index)
 {
-	return index >= 0 && index < make->count ? make->instances + INSTANCE_SIZE * (unsigned long)index : NULL;
+	return index >= 0 && index < make->count ? make->instances + INSTANCE_SIZE * (uint32_t)index : NULL;
 }
 
-long h2_load_tags_count(struct h2_load_tags const *make)
+int32_t h2_load_tags_count(struct h2_load_tags const *make)
 {
 	return make->count;
 }
 
-void h2_load_tags_room(struct h2_load_tags const *make, unsigned long *used, unsigned long *limit)
+void h2_load_tags_room(struct h2_load_tags const *make, uint32_t *used, uint32_t *limit)
 {
 	*used = make->used;
 	*limit = make->limit;
 }
 
-void h2_load_tags_room_used(struct h2_load_tags *make, unsigned long used)
+void h2_load_tags_room_used(struct h2_load_tags *make, uint32_t used)
 {
 	if (used < make->used || used > make->limit)
 		make->failed = TRUE;
@@ -161,10 +161,10 @@ void h2_load_tags_room_used(struct h2_load_tags *make, unsigned long used)
 /* ---------- the makers */
 
 /* (HALO_H2_LOAD_TAGS_TEST's) a string list of one string, made here */
-static boolean test_make(struct h2_load_tags *make, long first, long count, char const *map_name)
+static boolean test_make(struct h2_load_tags *make, int32_t first, int32_t count, char const *map_name)
 {
 	static char const text[] = "made at load";
-	long k;
+	int32_t k;
 
 	for (k = 0; k < count; k++)
 	{
@@ -176,18 +176,18 @@ static boolean test_make(struct h2_load_tags *make, long first, long count, char
 			return FALSE;
 		memcpy(data, text, sizeof(text));
 		write_u32(root, 1);
-		write_u32(root + 4, (unsigned long)element);
+		write_u32(root + 4, (uint32_t)element);
 		write_u32(element, sizeof(text));
-		write_u32(element + 12, (unsigned long)data);
+		write_u32(element + 12, (uint32_t)data);
 		if (!h2_load_tags_place(make, first + k, root))
 			return FALSE;
 	}
-	platform_log("h2 load tags: %s: %ld test string lists made", map_name, count);
+	platform_log("h2 load tags: %s: %d test string lists made", map_name, count);
 	return TRUE;
 }
 
 /* each maker by its name (one more: its case here) */
-static boolean h2_load_tags_maker_call(unsigned long maker, struct h2_load_tags *make, long first, long count, char const *map_name)
+static boolean h2_load_tags_maker_call(uint32_t maker, struct h2_load_tags *make, int32_t first, int32_t count, char const *map_name)
 {
 	switch (maker)
 	{
@@ -195,19 +195,19 @@ static boolean h2_load_tags_maker_call(unsigned long maker, struct h2_load_tags 
 		return test_make(make, first, count, map_name);
 	case H2_LOAD_TAGS_MAKER_EFFECTS:
 	{
-		extern boolean h2_effects_load_make(struct h2_load_tags *make, long first, long count, char const *map_name);
+		extern boolean h2_effects_load_make(struct h2_load_tags *make, int32_t first, int32_t count, char const *map_name);
 
 		return h2_effects_load_make(make, first, count, map_name);
 	}
 	case H2_LOAD_TAGS_MAKER_MODELS:
 	{
-		extern boolean h2_models_load_make(struct h2_load_tags *make, long first, long count, char const *map_name);
+		extern boolean h2_models_load_make(struct h2_load_tags *make, int32_t first, int32_t count, char const *map_name);
 
 		return h2_models_load_make(make, first, count, map_name);
 	}
 	case H2_LOAD_TAGS_MAKER_WEAPON_MODELS:
 	{
-		extern boolean h2_models_weapons_load_make(struct h2_load_tags *make, long first, long count, char const *map_name);
+		extern boolean h2_models_weapons_load_make(struct h2_load_tags *make, int32_t first, int32_t count, char const *map_name);
 
 		return h2_models_weapons_load_make(make, first, count, map_name);
 	}
@@ -217,13 +217,13 @@ static boolean h2_load_tags_maker_call(unsigned long maker, struct h2_load_tags 
 	return FALSE;
 }
 
-boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags, unsigned long *tag_data_size,
-	unsigned long tag_cache_size, char const *map_name)
+boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags, uint32_t *tag_data_size,
+	uint32_t tag_cache_size, char const *map_name)
 {
 	unsigned char const *record = file_header + H2_LOAD_TAGS_HEADER_OFFSET;
 	struct h2_load_tags make;
-	unsigned long ranges, k, recorded, reserve, bsp_room;
-	long made = 0;
+	uint32_t ranges, k, recorded, reserve, bsp_room;
+	int32_t made = 0;
 
 	/* (the last level's tables forgotten, whatever this map is) */
 	buffer_table_count = 0;
@@ -236,14 +236,14 @@ boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags,
 	memset(&make, 0, sizeof(make));
 	make.tags = tags;
 	make.used = *tag_data_size;
-	make.count = (long)read_u32(tags + 12);
-	make.instances = tags + (read_u32(tags) - (unsigned long)tags);
+	make.count = (int32_t)read_u32(tags + 12);
+	make.instances = tags + (read_u32(tags) - (uint32_t)tags);
 	/* (the structure BSP loads at the top: its room what the header's tag
 	cache room has past the tags and the ranges' reserve) */
 	bsp_room = recorded > *tag_data_size + reserve ? recorded - *tag_data_size - reserve : 0;
 	make.limit = tag_cache_size > bsp_room ? tag_cache_size - bsp_room : 0;
-	if (ranges > H2_LOAD_TAGS_MAXIMUM_RANGES || make.count <= 0 || read_u32(tags) < (unsigned long)tags ||
-		read_u32(tags) - (unsigned long)tags > *tag_data_size - INSTANCE_SIZE * (unsigned long)make.count || !recorded)
+	if (ranges > H2_LOAD_TAGS_MAXIMUM_RANGES || make.count <= 0 || read_u32(tags) < (uint32_t)tags ||
+		read_u32(tags) - (uint32_t)tags > *tag_data_size - INSTANCE_SIZE * (uint32_t)make.count || !recorded)
 	{
 		platform_log("h2 load tags: %s: its header's ranges or its tag table cannot be trusted", map_name);
 		return FALSE;
@@ -251,13 +251,13 @@ boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags,
 	for (k = 0; k < ranges && !make.failed; k++)
 	{
 		unsigned char const *range = record + 8 + 4 * RANGE_WORDS * k;
-		unsigned long maker = read_u32(range);
-		long first = (long)read_u32(range + 4), count = (long)read_u32(range + 8), i;
+		uint32_t maker = read_u32(range);
+		int32_t first = (int32_t)read_u32(range + 4), count = (int32_t)read_u32(range + 8), i;
 		boolean empty;
 
 		if (first < 0 || count <= 0 || first > make.count - count)
 		{
-			platform_log("h2 load tags: %s: a range past its tags (%ld, %ld of %ld)", map_name, first, count, make.count);
+			platform_log("h2 load tags: %s: a range past its tags (%d, %d of %d)", map_name, first, count, make.count);
 			return FALSE;
 		}
 		/* (a range the level already has the data of - made by a builder that
@@ -265,34 +265,34 @@ boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags,
 		/* (made when any of it has none: its maker writes them all) */
 		empty = FALSE;
 		for (i = first; i < first + count && !empty; i++)
-			empty = read_u32(make.instances + INSTANCE_SIZE * (unsigned long)i + 20) == 0;
+			empty = read_u32(make.instances + INSTANCE_SIZE * (uint32_t)i + 20) == 0;
 		if (!empty)
 			continue;
 		make.first = first;
 		make.range_count = count;
 		if (!h2_load_tags_maker_call(maker, &make, first, count, map_name) || make.failed)
 		{
-			platform_log("h2 load tags: %s: its tags %ld..%ld could not be made", map_name, first, first + count - 1);
+			platform_log("h2 load tags: %s: its tags %d..%d could not be made", map_name, first, first + count - 1);
 			return FALSE;
 		}
 		for (i = first; i < first + count; i++)
 		{
-			if (!read_u32(make.instances + INSTANCE_SIZE * (unsigned long)i + 20))
+			if (!read_u32(make.instances + INSTANCE_SIZE * (uint32_t)i + 20))
 			{
-				platform_log("h2 load tags: %s: its tag %ld was not made", map_name, i);
+				platform_log("h2 load tags: %s: its tag %d was not made", map_name, i);
 				return FALSE;
 			}
 		}
 		made += count;
 	}
 	if (made)
-		platform_log("h2 load tags: %s: %ld tags made at load, %lu KB (of %lu KB reserved)", map_name, made,
+		platform_log("h2 load tags: %s: %d tags made at load, %u KB (of %u KB reserved)", map_name, made,
 			(make.used - *tag_data_size) / 1024, reserve / 1024);
-	*tag_data_size = (make.used + ALIGNMENT - 1) & ~(unsigned long)(ALIGNMENT - 1);
+	*tag_data_size = (make.used + ALIGNMENT - 1) & ~(uint32_t)(ALIGNMENT - 1);
 	return TRUE;
 }
 
-boolean h2_load_tags_buffers_add(void *vertex_buffers, long vertex_buffer_count, void *index_buffers, long index_buffer_count)
+boolean h2_load_tags_buffers_add(void *vertex_buffers, int32_t vertex_buffer_count, void *index_buffers, int32_t index_buffer_count)
 {
 	if (buffer_table_count >= MAXIMUM_BUFFER_TABLES ||
 		!tag_validate_extra_buffers_add(vertex_buffers, vertex_buffer_count, index_buffers, index_buffer_count))
@@ -310,7 +310,7 @@ boolean h2_load_tags_buffers_add(void *vertex_buffers, long vertex_buffer_count,
 
 void h2_load_tags_buffers_register(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < buffer_table_count; k++)
 	{
@@ -320,10 +320,10 @@ void h2_load_tags_buffers_register(void)
 		unsigned char header[0x24];
 
 		memset(header, 0, sizeof(header));
-		write_u32(header + 16, (unsigned long)buffer_tables[k].vertex_buffer_count);
-		write_u32(header + 20, (unsigned long)buffer_tables[k].vertex_buffers);
-		write_u32(header + 24, (unsigned long)buffer_tables[k].index_buffer_count);
-		write_u32(header + 28, (unsigned long)buffer_tables[k].index_buffers);
+		write_u32(header + 16, (uint32_t)buffer_tables[k].vertex_buffer_count);
+		write_u32(header + 20, (uint32_t)buffer_tables[k].vertex_buffers);
+		write_u32(header + 24, (uint32_t)buffer_tables[k].index_buffer_count);
+		write_u32(header + 28, (uint32_t)buffer_tables[k].index_buffers);
 		tags_header_register_vertex_and_index_buffers((struct cache_file_tag_header *)header);
 	}
 	buffer_table_count = 0;

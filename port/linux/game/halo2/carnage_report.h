@@ -45,7 +45,7 @@ struct carnage_report_row
 	short team;
 	short color;
 	/* the place (0 first; a team's among the teams), shared or not */
-	long place;
+	int32_t place;
 	boolean tied;
 	/* this machine's player; a player who left the game; the winner */
 	boolean local;
@@ -56,17 +56,17 @@ struct carnage_report_row
 	/* the score as the game type shows it ("12", "1:05"), and its value
 	(the sort's) */
 	char score[24];
-	long score_value;
-	long kills;
-	long deaths;
-	long assists;
-	long suicides;
-	long betrayals;
+	int32_t score_value;
+	int32_t kills;
+	int32_t deaths;
+	int32_t assists;
+	int32_t suicides;
+	int32_t betrayals;
 	/* the game type's own (carnage_report_objective_names) */
-	long objective[CARNAGE_REPORT_OBJECTIVE_STATISTICS];
+	int32_t objective[CARNAGE_REPORT_OBJECTIVE_STATISTICS];
 	/* (a player's row) the game's player (NONE on a team's row), their
 	machine and local player (NONE: another machine's) */
-	long player_index;
+	int32_t player_index;
 	short machine;
 	short local_player_index;
 	/* a Halo 2 level's (report->h2): the player's medals, their total, the
@@ -74,25 +74,25 @@ struct carnage_report_row
 	sixteen players (h2_medals.h); a team's row sums its players' */
 	boolean h2_known;
 	struct h2_medal_record h2;
-	long h2_medal_total;
+	int32_t h2_medal_total;
 	/* (Halo 2's HIT STATS page) the shots fired and those that hit */
-	long shots_fired;
-	long shots_hit;
+	int32_t shots_fired;
+	int32_t shots_hit;
 };
 
 struct carnage_report
 {
 	/* the game type (enum game_engine_type) and whether it had teams */
-	long type;
+	int32_t type;
 	boolean teams;
 	/* a Halo 2 level's game: the rows' Halo 2 counts are filled */
 	boolean h2;
-	long player_count;
-	long team_count;
-	long row_count;
+	int32_t player_count;
+	int32_t team_count;
+	int32_t row_count;
 	/* the winning team (NONE: none, a tie), or the winning player's row */
 	short winning_team;
-	long winning_row;
+	int32_t winning_row;
 	struct carnage_report_row rows[CARNAGE_REPORT_MAXIMUM_ROWS];
 };
 
@@ -105,7 +105,7 @@ still in the game (not those who quit), the team rows over them */
 boolean carnage_report_read_in_game(struct carnage_report *report);
 /* the game type's objective statistics' names (English, for T()), NULL for
 none */
-char const *carnage_report_objective_name(long type, int index);
+char const *carnage_report_objective_name(int32_t type, int index);
 /* a row's objective statistic as text ("1:23.4" for a lap time) */
 void carnage_report_objective_text(struct carnage_report const *report, struct carnage_report_row const *row, int index,
 	char *text, int size);

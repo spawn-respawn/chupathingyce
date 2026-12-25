@@ -34,24 +34,24 @@ void h2_texture_source_unloaded(void);
 /* whether a bitmap read is a source's: the level has a record and the
 offset is in its range (a read names its bitmap by offset alone - a tag of
 several bitmaps, an effect's frames, has an entry for each) */
-int h2_texture_source_owns(long tag_index, long offset);
+int h2_texture_source_owns(int32_t tag_index, int32_t offset);
 
 /* size bytes of the tag's pixels from offset (the record's offset space:
 what its bitmap_data says) into buffer, those past the pixels' end zero;
 FALSE if they cannot be read */
-int h2_texture_source_read(long tag_index, long offset, long size, void *buffer);
+int h2_texture_source_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer);
 
 /* (the cache file thread) a derived bitmap's read parked for the game
 thread, whose open of the map is the load's: TRUE if parked, request
 finished later by h2_texture_source_pump (each frame, main.c, and the cache
 file's waits) through cache_file_request_finish */
-int h2_texture_source_park(long tag_index, long offset, long size, void *buffer, void *request);
+int h2_texture_source_park(int32_t tag_index, int32_t offset, int32_t size, void *buffer, void *request);
 
 /* (piece J, a direct level's make) a derived bitmap's smallest levels -
 64 px and under, what the texture streamer keeps resident - held for its
 entry (its pixels offset), the bytes taken: the streamer's base read served
 from them at load, the whole not made for it; dropped at a make's start */
-void h2_texture_source_tail_hold(unsigned long entry_offset, unsigned char *pixels, unsigned long bytes);
+void h2_texture_source_tail_hold(uint32_t entry_offset, unsigned char *pixels, uint32_t bytes);
 void h2_texture_source_tails_drop_pending(void);
 void h2_texture_source_pump(void);
 void h2_texture_source_pump_tick(void);
@@ -61,7 +61,7 @@ void h2_texture_source_report(void);
 /* (h2_loading.c's reveal) the reads of derived bitmaps parked for the
 worker and not made yet - a texture the frame asked for, drawn from a
 stand-in meanwhile; *made: the derived bitmaps made so far */
-long h2_texture_source_reads_pending(unsigned long *made);
+int32_t h2_texture_source_reads_pending(uint32_t *made);
 
 /* the level file's header: the record's words */
 enum

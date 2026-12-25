@@ -194,7 +194,7 @@ typedef char motion_sensor_globals_size_assert[
 
 /* port: a Halo 2 level's sensor reaches as far as Halo 2's HUD globals say
 (h2_hud.c), not this engine's */
-HALO2(int h2_hud_motion_sensor(real *range, real *minimum_speed); int h2_hud_motion_sensor_moving(long unit_index, real_vector3d const *velocity, boolean *moving);)
+HALO2(int h2_hud_motion_sensor(real *range, real *minimum_speed); int h2_hud_motion_sensor_moving(int32_t unit_index, real_vector3d const *velocity, boolean *moving);)
 HALO2(static real motion_sensor_h2_range(void) { real range = hud_globals->defaults.motion_sensor_range; h2_hud_motion_sensor(&range, NULL); return range; })
 #define MOTION_SENSOR_RANGE() HALO2_ELSE(motion_sensor_h2_range(), hud_globals->defaults.motion_sensor_range)
 

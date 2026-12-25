@@ -15,7 +15,7 @@ static void features(union real_point3d const *center, real radius, real height,
     assert(center->n[0] == 1 && radius == 2 && height == 3 && width == 4);
     list->count++;
 }
-static boolean far_hit(unsigned long flags, union real_point3d const *point,
+static boolean far_hit(uint32_t flags, union real_point3d const *point,
     union real_vector3d const *vector, real radius, struct collision_result *result)
 {
     assert(flags == 123 && point->n[0] == 1 && vector->n[2] == -1 && radius == 0.5f);
@@ -23,7 +23,7 @@ static boolean far_hit(unsigned long flags, union real_point3d const *point,
     result->t = 0.6f;
     return TRUE;
 }
-static boolean near_hit(unsigned long flags, union real_point3d const *point,
+static boolean near_hit(uint32_t flags, union real_point3d const *point,
     union real_vector3d const *vector, real radius, struct collision_result *result)
 {
     assert(flags == 123 && point->n[0] == 1 && vector->n[2] == -1 && radius == 0.5f);

@@ -372,7 +372,7 @@ static struct
 	answer is for: an answer to an earlier attempt (cancelled) is dropped */
 	int busy;
 	int attempt;
-	unsigned long code_time, code_lifetime, poll_time, refresh_time;
+	uint32_t code_time, code_lifetime, poll_time, refresh_time;
 	int refreshed;
 	char token[CONSOLE_LINK_TOKEN_LENGTH + 1];
 	int accept;
@@ -637,7 +637,7 @@ done:
 			memcpy(linking.view.code, shown, sizeof(shown));
 			memcpy(linking.token, token, sizeof(token));
 			linking.code_time = port->milliseconds();
-			linking.code_lifetime = (unsigned long)seconds * 1000;
+			linking.code_lifetime = (uint32_t)seconds * 1000;
 			linking.poll_time = linking.code_time;
 		}
 	}
@@ -865,7 +865,7 @@ void console_link_view(struct console_link_view *view)
 	view->busy = linking.busy;
 	if (linking.view.phase == CONSOLE_LINK_CODE_SHOWN)
 	{
-		unsigned long gone = port->milliseconds() - linking.code_time;
+		uint32_t gone = port->milliseconds() - linking.code_time;
 
 		view->code_left = gone < linking.code_lifetime ? linking.code_lifetime - gone : 0;
 	}
@@ -874,7 +874,7 @@ void console_link_view(struct console_link_view *view)
 
 void console_link_update(void)
 {
-	unsigned long now;
+	uint32_t now;
 
 	if (!port)
 		return;

@@ -33,17 +33,17 @@ static struct game_globals_rasterizer_data rasterizer_data;
 struct game_globals_rasterizer_data *global_rasterizer_data = &rasterizer_data;
 
 void _rasterizer_widget_begin(short type, word flags);
-boolean _rasterizer_widget_set_texture(short stage_index, long bitmap_group_index, short sequence_index);
+boolean _rasterizer_widget_set_texture(short stage_index, int32_t bitmap_group_index, short sequence_index);
 void _rasterizer_widget_set_tint_factor(real tint_factor);
 void _rasterizer_widget_set_zbuffer_enable(boolean zbuffer_enable);
 void _rasterizer_widget_draw_sprite2d(real_point2d const *point, real radius, real_vector2d const *scale,
-	real_vector2d const *texture_scale, real rotation, unsigned long color);
+	real_vector2d const *texture_scale, real rotation, uint32_t color);
 void _rasterizer_widget_draw_sprite3d(real_point3d const *point, real radius, real_vector2d const *scale,
-	real rotation, unsigned long color);
-long _rasterizer_widget_submit_occlusion_test(real_point3d const *point, real radius, long index);
-long _rasterizer_widget_get_occlusion_test_result(long occlusion_test_index);
+	real rotation, uint32_t color);
+int32_t _rasterizer_widget_submit_occlusion_test(real_point3d const *point, real radius, int32_t index);
+int32_t _rasterizer_widget_get_occlusion_test_result(int32_t occlusion_test_index);
 #ifndef HALO_CONSOLE_WAITED_VISIBILITY_TESTS
-long rasterizer_widget_port_occlusion_test_count(long index, unsigned long *test);
+int32_t rasterizer_widget_port_occlusion_test_count(int32_t index, uint32_t *test);
 #endif
 
 /* (the file's own widget types) */
@@ -68,16 +68,16 @@ void rasterizer_set_pixel_shader(struct pixel_shader_definition const *definitio
 }
 
 boolean rasterizer_set_texture_non_blocking(short stage, short bitmap_type, short bitmap_usage,
-	long bitmap_definition_index, short bitmap_sequence_index)
+	int32_t bitmap_definition_index, short bitmap_sequence_index)
 {
-	trace("rasterizer_set_texture_non_blocking %d %d %d %ld %d -> %d\n", stage, bitmap_type, bitmap_usage,
+	trace("rasterizer_set_texture_non_blocking %d %d %d %d %d -> %d\n", stage, bitmap_type, bitmap_usage,
 		bitmap_definition_index, bitmap_sequence_index, texture_found);
 	return texture_found;
 }
 
-boolean rasterizer_set_texture_direct_non_blocking(short stage, long bitmap_group_index, short bitmap_index)
+boolean rasterizer_set_texture_direct_non_blocking(short stage, int32_t bitmap_group_index, short bitmap_index)
 {
-	trace("rasterizer_set_texture_direct_non_blocking %d %ld %d -> %d\n", stage, bitmap_group_index, bitmap_index,
+	trace("rasterizer_set_texture_direct_non_blocking %d %d %d -> %d\n", stage, bitmap_group_index, bitmap_index,
 		texture_found);
 	return texture_found;
 }
@@ -134,7 +134,7 @@ real_point3d *matrix4x3_transform_point(real_matrix4x3 const *matrix, real_point
 
 #ifdef HALO_PERF_LOG
 int halo_perf_log_on = 1;
-unsigned long halo_perf_counters[NUMBER_OF_HALO_PERF_COUNTERS];
+uint32_t halo_perf_counters[NUMBER_OF_HALO_PERF_COUNTERS];
 
 void halo_perf_begin(int phase)
 {
@@ -170,43 +170,43 @@ static void occlusion_tests(void)
 {
 	static real_point3d const ahead = { 0.25f, -0.5f, 6.0f }, behind = { 0.25f, -0.5f, -2.0f },
 		far = { 0.0f, 0.0f, 4000.0f }, off_screen = { 1000.0f, 0.0f, 6.0f };
-	unsigned long test;
-	long count;
+	uint32_t test;
+	int32_t count;
 
 	trace("== occlusion tests\n");
 	rasterizer_debug_options.lens_flare_occlusion_enabled = FALSE;
-	trace("-> %ld\n", _rasterizer_widget_submit_occlusion_test(&ahead, 1.0f, 3));
-	trace("-> %ld\n", _rasterizer_widget_get_occlusion_test_result(3));
+	trace("-> %d\n", _rasterizer_widget_submit_occlusion_test(&ahead, 1.0f, 3));
+	trace("-> %d\n", _rasterizer_widget_get_occlusion_test_result(3));
 	rasterizer_debug_options.lens_flare_occlusion_enabled = TRUE;
-	trace("-> %ld\n", _rasterizer_widget_submit_occlusion_test(&behind, 1.0f, 3));
-	trace("-> %ld\n", _rasterizer_widget_submit_occlusion_test(&off_screen, 1.0f, 4));
-	trace("-> %ld\n", _rasterizer_widget_submit_occlusion_test(&far, 0.001f, 4));
-	trace("-> %ld\n", _rasterizer_widget_submit_occlusion_test(&ahead, 1.0f, 5));
-	trace("-> %ld\n", _rasterizer_widget_submit_occlusion_test(&ahead, 0.25f, 0));
+	trace("-> %d\n", _rasterizer_widget_submit_occlusion_test(&behind, 1.0f, 3));
+	trace("-> %d\n", _rasterizer_widget_submit_occlusion_test(&off_screen, 1.0f, 4));
+	trace("-> %d\n", _rasterizer_widget_submit_occlusion_test(&far, 0.001f, 4));
+	trace("-> %d\n", _rasterizer_widget_submit_occlusion_test(&ahead, 1.0f, 5));
+	trace("-> %d\n", _rasterizer_widget_submit_occlusion_test(&ahead, 0.25f, 0));
 	d3d8_log_fail_end_at = 3;
-	trace("-> %ld\n", _rasterizer_widget_submit_occlusion_test(&ahead, 1.0f, 6));
+	trace("-> %d\n", _rasterizer_widget_submit_occlusion_test(&ahead, 1.0f, 6));
 	d3d8_log_fail_end_at = -1;
 
 	trace("== occlusion results\n");
-	trace("-> %ld\n", _rasterizer_widget_get_occlusion_test_result(5));
+	trace("-> %d\n", _rasterizer_widget_get_occlusion_test_result(5));
 	d3d8_log_incomplete_reads = 3;
-	trace("-> %ld\n", _rasterizer_widget_get_occlusion_test_result(0));
+	trace("-> %d\n", _rasterizer_widget_get_occlusion_test_result(0));
 	d3d8_log_fail_read = TRUE;
-	trace("-> %ld\n", _rasterizer_widget_get_occlusion_test_result(6));
+	trace("-> %d\n", _rasterizer_widget_get_occlusion_test_result(6));
 	d3d8_log_incomplete_reads = 1;
-	trace("-> %ld\n", _rasterizer_widget_get_occlusion_test_result(6));
+	trace("-> %d\n", _rasterizer_widget_get_occlusion_test_result(6));
 	d3d8_log_fail_read = FALSE;
 #ifndef HALO_CONSOLE_WAITED_VISIBILITY_TESTS
 	trace("== the port's counts\n");
 	test = 0;
 	count = rasterizer_widget_port_occlusion_test_count(5, &test);
-	trace("-> %ld test %lu\n", count, test);
+	trace("-> %d test %u\n", count, test);
 	d3d8_log_incomplete_reads = 1;
 	count = rasterizer_widget_port_occlusion_test_count(7, &test);
-	trace("-> %ld test %lu\n", count, test);
+	trace("-> %d test %u\n", count, test);
 	d3d8_log_fail_read = TRUE;
 	count = rasterizer_widget_port_occlusion_test_count(8, &test);
-	trace("-> %ld test %lu\n", count, test);
+	trace("-> %d test %u\n", count, test);
 	d3d8_log_fail_read = FALSE;
 #else
 	(void)test;
@@ -238,7 +238,7 @@ int main(void)
 	{
 		rasterizer_debug_options.lens_flare_occlusion_debug = (boolean)pass;
 		rasterizer_debug_options.zbias = pass ? -3 : 0;
-		trace("== occlusion test begun, debug view %d, z bias %ld\n", pass, (long)rasterizer_debug_options.zbias);
+		trace("== occlusion test begun, debug view %d, z bias %d\n", pass, (int32_t)rasterizer_debug_options.zbias);
 		_rasterizer_widget_begin(widget_occlusion_test, 0);
 	}
 	for (flags = 0; flags < 4; flags++)

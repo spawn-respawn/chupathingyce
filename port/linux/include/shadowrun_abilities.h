@@ -47,40 +47,40 @@ enum
 /* a unit's abilities for this tick, at the end of unit_update (its own
 executable's unit update casts and moves them there, 0x169A87 on): nothing
 outside Shadowrun mode */
-void shadowrun_abilities_unit_update(long unit_index);
+void shadowrun_abilities_unit_update(int32_t unit_index);
 
 /* the player whose magic made a creature (a summoned or raised unit: its
 kills are that player's magic kills), NONE for none */
-long shadowrun_abilities_creature_caster(long object_index);
+int32_t shadowrun_abilities_creature_caster(int32_t object_index);
 
 /* a buy menu item's essence (its row's bar): a magic's cast cost, a
 tech's held essence (its 0x87190, 0x870B0), 0 for the rest */
-long shadowrun_abilities_item_essence(long player_index, long item_id);
+int32_t shadowrun_abilities_item_essence(int32_t player_index, int32_t item_id);
 
 /* the unit's melee damage effect while its Spirit Animal lasts (its
 0x163B6F: the magic3 tag's 0x84), NONE otherwise */
-long shadowrun_abilities_spirit_animal_melee(long unit_index);
+int32_t shadowrun_abilities_spirit_animal_melee(int32_t unit_index);
 
 /* a biped's physics in Shadowrun mode (its biped physics 0x152A70):
 before, whether it climbs (Halo's climb-anything: its Gecko's wall walk,
 off while a stun lasts); after, the ground it stood on before the tick
 (its normal's up), whether it was in the air, and whether its new ground
 has no material (NONE: not decided this tick) */
-void shadowrun_abilities_biped_physics(long biped_index, boolean airborne, boolean *climbs);
-void shadowrun_abilities_biped_physics_done(long biped_index, real last_ground_k, boolean airborne, long no_material);
+void shadowrun_abilities_biped_physics(int32_t biped_index, boolean airborne, boolean *climbs);
+void shadowrun_abilities_biped_physics_done(int32_t biped_index, real last_ground_k, boolean airborne, int32_t no_material);
 
 /* a biped's gravity's scale in the air (its object's 0x1A4: Glider's;
 1 otherwise) */
-real shadowrun_abilities_gravity_scale(long biped_index);
+real shadowrun_abilities_gravity_scale(int32_t biped_index);
 
 /* a biped's eye over its feet, scaled (both builds' biped sight, 2004
 0x14FF20, 2005 0x15D0E0): its camera height times its size (its race's)
 times 0.8; 1 outside Shadowrun mode */
-real shadowrun_abilities_camera_height_scale(long biped_index);
+real shadowrun_abilities_camera_height_scale(int32_t biped_index);
 
 /* a biped's jump (its 0x1528A0): TRUE, with the direction it jumps, from
 steep ground (off the wall) */
-boolean shadowrun_abilities_biped_jump(long biped_index, real_plane3d const *ground_plane, real_vector3d *up);
+boolean shadowrun_abilities_biped_jump(int32_t biped_index, real_plane3d const *ground_plane, real_vector3d *up);
 
 /* once a tick, after the units (Enhanced Vision's nav points) */
 void shadowrun_abilities_update(void);
@@ -88,8 +88,8 @@ void shadowrun_abilities_update(void);
 /* (a local player's HUD) its elemental's name and where it stands, while
 Summon Elemental is its selected slot (its 0xC99E7: summon from 0 to 4);
 FALSE when that one has none */
-boolean shadowrun_abilities_summon_label(short local_player_index, long summon, real_point3d *position,
-	wchar_t *name, long name_size);
+boolean shadowrun_abilities_summon_label(short local_player_index, int32_t summon, real_point3d *position,
+	wchar_t *name, int32_t name_size);
 
 /* an actor's unit casts a magic (its slot: an ability's index + 1) at a
 point (NULL: where it aims), as the 2005 build's AI asks its units to
@@ -97,18 +97,18 @@ point (NULL: where it aims), as the 2005 build's AI asks its units to
 in its next unit update (Strangle and Summon at its animation's next key
 frame or end), free of essence; FALSE, nothing asked, while its
 last cast lasts or cools down. And whether one does */
-boolean shadowrun_abilities_actor_cast(long unit_index, long slot, real_point3d const *target);
-boolean shadowrun_abilities_actor_busy(long unit_index);
+boolean shadowrun_abilities_actor_cast(int32_t unit_index, int32_t slot, real_point3d const *target);
+boolean shadowrun_abilities_actor_busy(int32_t unit_index);
 /* an actor's unit that casts is counted from now (its essence comes back
 from its start, as its own executable's every unit's does) */
-void shadowrun_abilities_actor_prepare(long unit_index);
+void shadowrun_abilities_actor_prepare(int32_t unit_index);
 /* an actor's unit dashes to a point with its tech (its t1ed's dash, the
 2005 build's 0x1676D0): FALSE when it has none or one lasts */
-boolean shadowrun_abilities_actor_dash(long unit_index, real_point3d const *target);
+boolean shadowrun_abilities_actor_dash(int32_t unit_index, real_point3d const *target);
 
 /* a unit's animation reached a key frame or its end: an actor's held
 Strangle or Summon is cast (its 0x1793D0) */
-void shadowrun_abilities_unit_animation_event(long unit_index);
+void shadowrun_abilities_unit_animation_event(int32_t unit_index);
 
 /* every unit's abilities forgotten (a new map) */
 void shadowrun_abilities_reset(void);
@@ -118,39 +118,39 @@ void shadowrun_abilities_new_round(void);
 /* the player's unit's: how many of an ability it has; its selected slot
 (0 the grenade, an ability's index + 1); the next it has after the
 selected one, as its 0x15D050 picks it (0 when none); its tech's level */
-long shadowrun_abilities_count(long player_index, long ability);
-long shadowrun_abilities_selected(long player_index);
-long shadowrun_abilities_next(long player_index);
-void shadowrun_abilities_select(long player_index, long slot);
-long shadowrun_abilities_tech_level(long player_index, long tech);
+int32_t shadowrun_abilities_count(int32_t player_index, int32_t ability);
+int32_t shadowrun_abilities_selected(int32_t player_index);
+int32_t shadowrun_abilities_next(int32_t player_index);
+void shadowrun_abilities_select(int32_t player_index, int32_t slot);
+int32_t shadowrun_abilities_tech_level(int32_t player_index, int32_t tech);
 
 /* the unit is given an ability (its 0x15CF70: one) or a tech level (its
 0x162DA0 adds one, 0x162BD0 takes one): FALSE when it has the ability */
-boolean shadowrun_abilities_give(long player_index, long ability);
-void shadowrun_abilities_give_tech(long player_index, long tech, boolean add);
+boolean shadowrun_abilities_give(int32_t player_index, int32_t ability);
+void shadowrun_abilities_give_tech(int32_t player_index, int32_t tech, boolean add);
 
 /* its anti-magic grenades (its unit object's 0x2E4, a third grenade Halo's
 units have no room for) */
-long shadowrun_abilities_antimagic_grenades(long player_index);
-void shadowrun_abilities_add_antimagic_grenade(long player_index);
+int32_t shadowrun_abilities_antimagic_grenades(int32_t player_index);
+void shadowrun_abilities_add_antimagic_grenade(int32_t player_index);
 
 /* the player's cast button this tick (the grenade button with a magic
 selected: its 0x9B810 turns it from a throw into a cast) */
-void shadowrun_abilities_request_cast(long player_index);
+void shadowrun_abilities_request_cast(int32_t player_index);
 
 /* its essence (its unit object's 0xA74) and its level's most (its srud's
 level block, 0x400): FALSE when the player has no unit */
-boolean shadowrun_abilities_essence(long player_index, real *essence, long *maximum);
+boolean shadowrun_abilities_essence(int32_t player_index, real *essence, int32_t *maximum);
 
 /* the HUD's name of a slot (its table at 0x28F3CC + 0x18) */
-char const *shadowrun_abilities_slot_name(long slot);
+char const *shadowrun_abilities_slot_name(int32_t slot);
 
 /* its races (the srud's 0x160 block): how many the player may pick, a
 race's name, the player's, its pick (FALSE refused) */
-long shadowrun_abilities_race_count(long player_index);
-char const *shadowrun_abilities_race_name(long race);
-long shadowrun_abilities_race(long player_index);
-void shadowrun_abilities_network_set_race(long player_index, long race);
+int32_t shadowrun_abilities_race_count(int32_t player_index);
+char const *shadowrun_abilities_race_name(int32_t race);
+int32_t shadowrun_abilities_race(int32_t player_index);
+void shadowrun_abilities_network_set_race(int32_t player_index, int32_t race);
 /* the spells' scenery (Strangle's thorns, Tree of Life's trees), which
 the netcode does not send: the host's, each in a numbered place, and a
 network client's copies of them, made, moved, sized and deleted to match
@@ -158,25 +158,25 @@ the host's word on a range of places (scenery NULL: none there) */
 enum { MAXIMUM_SHADOWRUN_SPELL_SCENERY = 192 };
 struct shadowrun_spell_scenery
 {
-	long definition_index;
+	int32_t definition_index;
 	real_point3d position;
 	real forward_i, forward_j;
 	real scale;
 };
-boolean shadowrun_abilities_spell_scenery(long index, struct shadowrun_spell_scenery *scenery);
-void shadowrun_abilities_network_set_spell_scenery(long index, struct shadowrun_spell_scenery const *scenery);
+boolean shadowrun_abilities_spell_scenery(int32_t index, struct shadowrun_spell_scenery *scenery);
+void shadowrun_abilities_network_set_spell_scenery(int32_t index, struct shadowrun_spell_scenery const *scenery);
 /* (a test plan's heads:<ticks>: each tick measured, then logged) */
 void shadowrun_abilities_test_heads(boolean report);
-boolean shadowrun_abilities_set_race(long player_index, long race);
+boolean shadowrun_abilities_set_race(int32_t player_index, int32_t race);
 /* the 2005 build's loadouts (its matg's 0x600 block): their count, a name,
 one given to a player, the console's cheats_loadout */
-long shadowrun_abilities_loadout_count(void);
+int32_t shadowrun_abilities_loadout_count(void);
 /* the slots' tech (2005): on and not turned off, a slot's press, its name */
-boolean shadowrun_abilities_tech_on(long player_index, long tech);
+boolean shadowrun_abilities_tech_on(int32_t player_index, int32_t tech);
 /* Smartlink's: the player's weapon's spread scale (1 without) */
-real shadowrun_abilities_weapon_error_scale(long player_index, long weapon_index);
+real shadowrun_abilities_weapon_error_scale(int32_t player_index, int32_t weapon_index);
 /* a magic or tech pickup touched: given and gone (TRUE: it was one) */
-boolean shadowrun_abilities_touch_item(long player_index, long item_index);
+boolean shadowrun_abilities_touch_item(int32_t player_index, int32_t item_index);
 /* "ai_drop_equipment_when_dead <ai> <5 health | 7 teleport>" */
 boolean shadowrun_abilities_drop_command(char const *arguments);
 /* the 2005 campaign's dynamic difficulty: a globals' difficulty value
@@ -184,12 +184,12 @@ scaled (its levels' values below and at the difficulty), and the console's
 game_difficulty_set_ratio / game_difficulty_get_ratio */
 real shadowrun_abilities_difficulty_scale(real value, real lower, real upper);
 boolean shadowrun_abilities_difficulty_command(char const *command, char const *arguments);
-void shadowrun_abilities_use_tech(long player_index, long tech);
-char const *shadowrun_abilities_tech_name(long tech);
-char const *shadowrun_abilities_loadout_name(long loadout);
-boolean shadowrun_abilities_apply_loadout(long player_index, long loadout);
+void shadowrun_abilities_use_tech(int32_t player_index, int32_t tech);
+char const *shadowrun_abilities_tech_name(int32_t tech);
+char const *shadowrun_abilities_loadout_name(int32_t loadout);
+boolean shadowrun_abilities_apply_loadout(int32_t player_index, int32_t loadout);
 boolean shadowrun_abilities_loadout_command(char const *arguments);
-long shadowrun_abilities_loadout_count(void);
+int32_t shadowrun_abilities_loadout_count(void);
 boolean shadowrun_abilities_spawn_command(char const *arguments);
 boolean shadowrun_abilities_recording_command(char const *arguments);
 

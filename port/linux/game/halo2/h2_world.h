@@ -21,10 +21,10 @@ struct h2_world_group
 {
 	/* the engine's shader (h2\shaders\...), found among the loaded tags */
 	char path[160];
-	long shader_tag;
+	int32_t shader_tag;
 	short atlas;
-	long vertex_count;
-	long triangle_count;
+	int32_t vertex_count;
+	int32_t triangle_count;
 	/* the triangles (three vertex indices each, clockwise) */
 	unsigned short *triangles;
 	/* compressed environment vertices (32 bytes) and their lightmap
@@ -35,18 +35,18 @@ struct h2_world_group
 	struct vertex_buffer *buffers;
 	/* (the renderer's) its triangles in the frame's dynamic triangles, made
 	once a frame and drawn by every pass, as the view's surfaces' are */
-	long triangles_index;
-	long triangles_frame;
+	int32_t triangles_index;
+	int32_t triangles_frame;
 	/* its vertices' centre (the transparent shaders' sort) */
 	float centroid[3];
 	/* its triangles by cluster (sorted so), in ranges of a cluster's at most
 	256 triangles: each range's cluster, first triangle, count and bounding
 	sphere; the frame's visible clusters' ranges in the view are drawn */
-	long range_count;
+	int32_t range_count;
 	/* (perf/zan-render) half: its box's half sizes (centre +- half holds every
 	vertex), the passes' tighter cull and the fog pass's near test */
-	struct h2_world_range { short cluster; long first, count; float center[3], radius, half[3]; boolean pad_visible; } *ranges;
-	long visible_triangles;
+	struct h2_world_range { short cluster; int32_t first, count; float center[3], radius, half[3]; boolean pad_visible; } *ranges;
+	int32_t visible_triangles;
 	/* (the renderer's) its triangles in an index buffer of its own, drawn
 	through a dynamic triangle buffer standing for it each frame */
 	void *index_buffer;
@@ -79,7 +79,7 @@ struct scenario_structure_bsp_reference;
 /* (cache_files.c) the room a structure BSP of a Halo 2 level built with
 HALO_H2_WORLD_FROM_MAP needs after it, for its collision BSP read from the
 map as it loads (its reference's unused word; 0: one with its own) */
-unsigned long h2_world_structure_bsp_room(struct scenario_structure_bsp_reference const *reference);
+uint32_t h2_world_structure_bsp_room(struct scenario_structure_bsp_reference const *reference);
 
 /* (cut 3c) a structure BSP's room - what its world read from the map takes
 in the tag cache, its whole BSP and its materials' vertices - counted from
@@ -104,14 +104,14 @@ enum
 	H2_ROOM_COUNT_MARGIN_PERCENT = 10,
 	H2_ROOM_COUNT_FIXED_BYTES = 64 * 1024
 };
-unsigned long h2_world_bsp_room_count(struct h2_cache *cache, long bsp, unsigned long *features);
+uint32_t h2_world_bsp_room_count(struct h2_cache *cache, int32_t bsp, uint32_t *features);
 
 /* (cache_files.c, the BSP read and relocated, before its tag check) its
 world read from the map: the render geometry, and the collision BSP into
 room (the BSP's collision_bsp element pointed at it), so that the check
 checks it as the BSP's own; FALSE if it cannot be */
 boolean h2_world_structure_bsp_read(struct scenario_structure_bsp_reference const *reference, void *bsp_base,
-	unsigned long file_size, unsigned long room_size);
+	uint32_t file_size, uint32_t room_size);
 /* whether the last BSP's world read failed for want of memory (its map's
 pieces, the builder's blocks refused), not for its map */
 boolean h2_world_memory_short(void);
@@ -125,15 +125,15 @@ void h2_world_structure_bsp_loaded(void);
 
 /* the world of the structure BSP drawn now, or NULL (the level's own) */
 boolean h2_world_active(void);
-long h2_world_group_count(void);
-struct h2_world_group *h2_world_group_get(long index);
+int32_t h2_world_group_count(void);
+struct h2_world_group *h2_world_group_get(int32_t index);
 short h2_world_atlas_count(void);
 struct bitmap_data *h2_world_atlas_bitmap(short atlas);
 /* (decals.c) the world's drawn render triangles that take decals and may reach within
 radius of center - the ranges' bounding spheres the test - each given to
 each with its corners' positions (read where the buffers hold them, no
 copy); the triangles given */
-long h2_world_triangles_near(float const center[3], float radius,
+int32_t h2_world_triangles_near(float const center[3], float radius,
 	void (*each)(void *context, float const *a, float const *b, float const *c), void *context);
 
 /* (object_lights.c) the world's solid render triangle under point within depth -
@@ -141,7 +141,7 @@ Halo 2's object light ray's hit: its height, atlas, corners' vertices (32 bytes)
 and lightmap vertices (8 bytes), the place in it (point = v0 + s(v1 - v0) +
 t(v2 - v0)) and its shader; FALSE none */
 boolean h2_world_surface_below(float const point[3], float depth, float *height, short *atlas, void const *vertex[3],
-	void const *lightmap_vertex[3], float *s, float *t, long *shader_tag);
+	void const *lightmap_vertex[3], float *s, float *t, int32_t *shader_tag);
 /* an atlas's texel at u, v as 0..1 rgb (the stored value); FALSE none */
 boolean h2_world_atlas_texel(short atlas, float u, float v, float rgb[3]);
 /* whether a triangle's lightmap coordinates (u, v each,

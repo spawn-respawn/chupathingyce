@@ -25,7 +25,7 @@ game begins, so the postgame carnage report has it.
 #include <string.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 boolean dedicated_server_active(void);
 
 enum
@@ -52,9 +52,9 @@ static struct
 	/* (a joiner) its own last told, and when */
 	struct h2_emblem own[EMBLEM_NET_PLAYERS];
 	boolean own_known[EMBLEM_NET_PLAYERS];
-	unsigned long told_at;
+	uint32_t told_at;
 	/* the game the table is of */
-	long game;
+	int32_t game;
 	boolean logged;
 } h2_emblem_net;
 
@@ -88,11 +88,11 @@ static void h2_emblem_net_keep_present(void)
 
 static void h2_emblem_net_game_check(void)
 {
-	extern unsigned long halo_map_generation;
+	extern uint32_t halo_map_generation;
 
-	if (h2_emblem_net.game != (long)halo_map_generation)
+	if (h2_emblem_net.game != (int32_t)halo_map_generation)
 	{
-		h2_emblem_net.game = (long)halo_map_generation;
+		h2_emblem_net.game = (int32_t)halo_map_generation;
 		h2_emblem_net_keep_present();
 		h2_emblem_net.sent_serial = 0;
 		memset(h2_emblem_net.own_known, 0, sizeof(h2_emblem_net.own_known));
@@ -120,7 +120,7 @@ struct h2_emblem const *emblem_net_player(int machine, int controller)
 	return emblem_net_table_get(&h2_emblem_net.table, machine, controller);
 }
 
-static void h2_emblem_net_send(struct h2_emblem_net_message *message, short count, short destination, long machine_index)
+static void h2_emblem_net_send(struct h2_emblem_net_message *message, short count, short destination, int32_t machine_index)
 {
 	word size = (word)(sizeof(message->header) + (size_t)count * sizeof(struct emblem_net_message));
 
@@ -133,7 +133,7 @@ static void h2_emblem_net_send(struct h2_emblem_net_message *message, short coun
 }
 
 /* (the host) entries of the table newer than since, to destination */
-static void h2_emblem_net_send_table(uint32_t since, long machine_index)
+static void h2_emblem_net_send_table(uint32_t since, int32_t machine_index)
 {
 	struct h2_emblem_net_message message;
 	short count = 0;
@@ -191,7 +191,7 @@ void h2_emblem_net_host_tick(void)
 	}
 }
 
-void h2_emblem_net_send_all(long machine_index)
+void h2_emblem_net_send_all(int32_t machine_index)
 {
 	h2_emblem_net_game_check();
 	if (!h2_emblem_net_wanted() || machine_index == NONE)
@@ -204,7 +204,7 @@ void h2_emblem_net_client_tick(void)
 	struct h2_emblem_net_message message;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean changed = FALSE;
 	short count = 0;
 
@@ -239,7 +239,7 @@ void h2_emblem_net_client_tick(void)
 		platform_log("h2 emblem net: %d of this machine's players' emblems told the host", (int)count);
 }
 
-void h2_emblem_net_handle(void const *entries, short count, long machine_index)
+void h2_emblem_net_handle(void const *entries, short count, int32_t machine_index)
 {
 	struct emblem_net_message const *message = (struct emblem_net_message const *)entries;
 	boolean host = global_network_game_server_get() != NULL;
@@ -265,7 +265,7 @@ void h2_emblem_net_handle(void const *entries, short count, long machine_index)
 				continue;
 			}
 			if (emblem_net_table_set(&h2_emblem_net.table, (int)machine_index, controller, &emblem) && h2_emblem_net_log())
-				platform_log("h2 emblem net: machine %ld player %d: foreground %d background %d, colors %d %d %d %d, model %d",
+				platform_log("h2 emblem net: machine %d player %d: foreground %d background %d, colors %d %d %d %d, model %d",
 					machine_index, controller, emblem.foreground, emblem.background, emblem.colors[0], emblem.colors[1],
 					emblem.colors[2], emblem.colors[3], emblem.model);
 		}
@@ -305,7 +305,7 @@ before. */
 #include "interface/player_ui.h"
 
 boolean network_distributed_client_send_reliably(void *message, word size);
-boolean network_distributed_server_send_to_machine_reliably(long machine_index, void *message, word size);
+boolean network_distributed_server_send_to_machine_reliably(int32_t machine_index, void *message, word size);
 int network_distributed_share_widen(boolean hosting, void const *message, int size, void *out, int room);
 int network_distributed_share_narrow(boolean hosting, void const *message, int size, void *out, int room);
 
@@ -321,7 +321,7 @@ enum
 
 static struct
 {
-	unsigned long told_at;
+	uint32_t told_at;
 	uint32_t told_serial;
 	/* (a joiner) players told of */
 	short told_count;
@@ -347,7 +347,7 @@ static boolean h2_emblem_net_lobby_wanted(void)
 		network_game_client_get_state(global_network_game_client_get(), NULL) == H2_EMBLEM_NET_CLIENT_PREGAME;
 }
 
-static void h2_emblem_net_lobby_send(struct h2_emblem_net_message *message, short count, long machine_index)
+static void h2_emblem_net_lobby_send(struct h2_emblem_net_message *message, short count, int32_t machine_index)
 {
 	word size = (word)(sizeof(message->header) + (size_t)count * sizeof(struct emblem_net_message));
 	byte wide[sizeof(*message) + 64];
@@ -372,7 +372,7 @@ static void h2_emblem_net_lobby_send(struct h2_emblem_net_message *message, shor
 
 /* (the host) the lobby's whole table to every other machine of it, when it
 changed and every so often */
-static void h2_emblem_net_lobby_host_send(struct network_game *game, short own, unsigned long now)
+static void h2_emblem_net_lobby_host_send(struct network_game *game, short own, uint32_t now)
 {
 	struct h2_emblem_net_message message;
 	short k, count = 0;
@@ -388,7 +388,7 @@ static void h2_emblem_net_lobby_host_send(struct network_game *game, short own, 
 	h2_emblem_net_lobby.told_serial = h2_emblem_net.table.serial;
 	for (k = 0; k < game->machine_count; k++)
 	{
-		long machine_index = game->machines[k].machine_index;
+		int32_t machine_index = game->machines[k].machine_index;
 		int machine, controller;
 
 		if (machine_index == own || machine_index < 0)
@@ -421,7 +421,7 @@ void h2_emblem_net_lobby_tick(void)
 {
 	struct network_game *game = network_game_get_game();
 	struct h2_emblem_net_message message;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short own, k, count = 0, players = 0;
 	boolean host = global_network_game_server_get() != NULL;
 	boolean playing[EMBLEM_NET_PLAYERS];
@@ -498,17 +498,17 @@ void h2_emblem_net_lobby_tick(void)
 /* (network_server_message_handler.c, network_client_message_handler.c:
 a machine's stream message in the lobby or the game, machine_index NONE on
 a joiner) TRUE if it was the lobby's emblems (taken or dropped) */
-boolean h2_emblem_net_lobby_message(long machine_index, void const *message, long size)
+boolean h2_emblem_net_lobby_message(int32_t machine_index, void const *message, int32_t size)
 {
 	byte narrow[sizeof(struct h2_emblem_net_message) + 64];
 	int narrow_size;
 	struct distributed_message_header const *header;
-	boolean h3_appearance_net_lobby_message(long machine_index, void const *message, long size);
+	boolean h3_appearance_net_lobby_message(int32_t machine_index, void const *message, int32_t size);
 
 	/* (Halo 3 mode: a joiner's appearances, the same way) */
 	if (h3_appearance_net_lobby_message(machine_index, message, size))
 		return TRUE;
-	if (!halo2_mode_active() || size < (long)sizeof(struct distributed_message_header) || size > (long)sizeof(narrow))
+	if (!halo2_mode_active() || size < (int32_t)sizeof(struct distributed_message_header) || size > (int32_t)sizeof(narrow))
 		return FALSE;
 	narrow_size = network_distributed_share_narrow(machine_index != NONE, message, (int)size, narrow, (int)sizeof(narrow));
 	if (narrow_size < (int)sizeof(struct distributed_message_header))

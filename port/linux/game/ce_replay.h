@@ -49,11 +49,11 @@ struct ce_replay_state
 	real_vector3d seat_acceleration;
 	real_vector3d seat_desired_acceleration;
 	/* the biped's */
-	unsigned long biped_flags;
+	uint32_t biped_flags;
 	char landing_recovery_counter;
 	char landing_recovery_time;
 	char biped_state;
-	long support_surface_index;
+	int32_t support_surface_index;
 	char airborne_ticks;
 	char slipping_ticks;
 	char stop_ticks;
@@ -64,9 +64,9 @@ struct ce_replay_state
 	/* ours, not retail's: whose state it is (the unit, its definition) and
 	whether it sat in something, so a state is never put on another biped
 	(a respawn's) or a seated one on a biped on foot */
-	long unit_index;
-	long definition_index;
-	long parent_object_index;
+	int32_t unit_index;
+	int32_t definition_index;
+	int32_t parent_object_index;
 };
 
 enum
@@ -87,14 +87,14 @@ enum
 };
 
 /* the biped's state now: TRUE, or FALSE for a unit that isn't a biped */
-boolean ce_replay_snapshot(long unit_index, struct ce_replay_state *state);
+boolean ce_replay_snapshot(int32_t unit_index, struct ce_replay_state *state);
 /* our player's action as the client update's (players.h's player_action) */
 void ce_replay_action_from(struct player_action const *action, struct ce_input_action *out);
 /* a correction taken (ce_correction_update said CE_CORRECTION_REPLAY): the
 unit's state put back from the first record, at position, then every
 record's ticks run again with its action, at most maximum_ticks in all.
 ticks: how many ran. One of the CE_REPLAY_ values */
-int ce_replay_run(long unit_index, struct ce_correction const *correction, real_point3d const *position,
+int ce_replay_run(int32_t unit_index, struct ce_correction const *correction, real_point3d const *position,
 	int maximum_ticks, int *ticks);
 
 /* debug.ce_replay_check: each game tick of a solo game played here (never

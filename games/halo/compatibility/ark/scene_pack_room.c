@@ -8,7 +8,7 @@ SCENE_PACK_ROOM.C
 
 #include <string.h>
 
-unsigned long scene_pack_room_fill(
+uint32_t scene_pack_room_fill(
 	unsigned char *first,
 	unsigned char *end,
 	struct scene_pack_room_range const *kept,
@@ -16,7 +16,7 @@ unsigned long scene_pack_room_fill(
 	unsigned char fill)
 {
 	unsigned char *at = first;
-	unsigned long filled = 0;
+	uint32_t filled = 0;
 
 	while (at < end)
 	{
@@ -42,7 +42,7 @@ unsigned long scene_pack_room_fill(
 		if (moved)
 			continue;
 		memset(at, fill, (size_t)(stop - at));
-		filled += (unsigned long)(stop - at);
+		filled += (uint32_t)(stop - at);
 		at = stop;
 	}
 	return filled;

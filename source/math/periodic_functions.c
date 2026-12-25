@@ -278,7 +278,7 @@ real periodic_function_evaluate(
 		{
 			double below = floor((double)time);
 
-			index = (long)below;
+			index = (int32_t)below;
 			fraction = (real)((double)time - below);
 			/* (a hair under a sample, a whole step in a float: the sample) */
 			if (fraction >= 1.0f)

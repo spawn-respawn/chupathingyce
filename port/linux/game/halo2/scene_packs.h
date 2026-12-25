@@ -71,7 +71,7 @@ boolean scene_packs_file_present(
 
 /* (player_looks.c) asked on the thread building it, before a pack is built:
 FALSE, and why, if it is not to be (NULL: all are) */
-extern boolean (*scene_packs_build_gate)(char const *name, char *why, long why_size);
+extern boolean (*scene_packs_build_gate)(char const *name, char *why, int32_t why_size);
 
 /* (the menus' preview) the pack of that recipe let go: once it is the last
 loaded and nothing uses it (its objects deleted, its sounds silent), at the
@@ -99,9 +99,9 @@ short scene_packs_table_places(
 failed (why may be NULL): _scene_pack_state_none if it was not wanted */
 short scene_packs_status(
 	char const *name,
-	long *progress,
+	int32_t *progress,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* whether the pack's build is the worker's this moment (not waiting its
 turn behind another's) */
@@ -120,13 +120,13 @@ moment (paused for it), and that map's title ("Battle Creek") and how far
 its copy is (0 to 99); FALSE when they are not held by one */
 boolean scene_packs_builds_held(
 	char *map,
-	long map_size,
-	long *copy_progress);
+	int32_t map_size,
+	int32_t *copy_progress);
 
 /* the loaded pack whose tag a tag index is (its recipe's name), NULL for
 one of the map's */
 char const *scene_packs_owner(
-	long tag_index);
+	int32_t tag_index);
 
 /* a recipe's hash (app0:packs/<name>.txt, as parsed), 0 if it has none */
 unsigned long long scene_packs_recipe_hash(
@@ -179,26 +179,26 @@ boolean scene_packs_textures_ready(
 /* (the same, of those of its bitmaps alone: a pack with more than is shown) */
 boolean scene_packs_textures_ready_of(
 	char const *name,
-	long const *bitmaps,
+	int32_t const *bitmaps,
 	short bitmap_count);
 
 /* (the same, its reads begun as scene_packs_textures_ready begins them) how
 much of a loaded pack's bitmaps' pixels are in, 0 to 100 (-1 if it is not
 loaded) */
-long scene_packs_textures_percent(
+int32_t scene_packs_textures_percent(
 	char const *name);
 
 /* a loaded pack's tag (group, path), as the game's tag index, or NONE */
-long scene_packs_tag(
+int32_t scene_packs_tag(
 	char const *name,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path);
 
 /* a loaded pack's recipe tags (up to most), as the game's tag indices:
 how many */
 short scene_packs_roots(
 	char const *name,
-	long *tag_indices,
+	int32_t *tag_indices,
 	short most);
 
 /* a recipe the game made (player_models.c: a Custom Edition map's player
@@ -216,7 +216,7 @@ recipe */
 boolean scene_packs_recipe_available(
 	char const *name,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* (main.c, the top of a frame) packs built meanwhile loaded */
 void scene_packs_update(
@@ -229,7 +229,7 @@ void scene_packs_unloaded(
 
 /* (cache_files.c) the tag cache's bytes after the map's tags that the
 packs hold (a structure bsp loads past them) */
-unsigned long scene_packs_reserved_bytes(
+uint32_t scene_packs_reserved_bytes(
 	void);
 
 /* (cache_files.c, a structure bsp's load) the tag cache's free room cleared: all
@@ -242,13 +242,13 @@ void scene_packs_free_room_clear(
 offset of the packs'): served from its file, at once. FALSE if the offset is
 not the packs' */
 boolean scene_packs_read(
-	long offset,
-	long size,
+	int32_t offset,
+	int32_t size,
 	void *buffer);
 
 /* whether a file offset is the packs' (a read of it is scene_packs_read's) */
 boolean scene_packs_offset(
-	long offset);
+	int32_t offset);
 
 /* a console command that starts with "pack" (hs.c): what follows the word
 ("want <name>", "load <name>", "list"). TRUE if it was understood */

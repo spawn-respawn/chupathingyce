@@ -123,7 +123,7 @@ void delta_back_hold_cancel(struct delta_back_hold *hold)
 		hold->opened = 2;
 }
 
-int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, unsigned long now)
+int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, uint32_t now)
 {
 	int result = 0;
 

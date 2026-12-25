@@ -480,7 +480,7 @@ int32_t first_person_weapon_get_local_index(
 	{
 		struct first_person_weapon *first_person_weapon= first_person_weapon_get(local_player_index);
 
-		if ((first_person_weapon->weapon_index==weapon_index HALO2(|| __extension__ ({ boolean h2_dual_fp_is_left(short, long); /* port: a dual wielder's left weapon (h2_dual_fp.c) */ h2_dual_fp_is_left(local_player_index, weapon_index); }))) && first_person_weapon->visible)
+		if ((first_person_weapon->weapon_index==weapon_index HALO2(|| __extension__ ({ boolean h2_dual_fp_is_left(short, int32_t); /* port: a dual wielder's left weapon (h2_dual_fp.c) */ h2_dual_fp_is_left(local_player_index, weapon_index); }))) && first_person_weapon->visible)
 		{
 			break;
 		}
@@ -599,7 +599,7 @@ void first_person_weapon_draw(
 							struct game_globals_first_person_interface);
 					struct animation_graph *animation_graph= animation_graph_definition_get(
 						HALO2_ELSE(HALO2_FP_ANIMATIONS(weapon_definition, first_person_weapon->unit_index), weapon_definition->weapon.interface_definition.first_person_animations.index));
-					struct render_lighting *lighting= object_get_cached_render_lighting(unit_index, FLT_MAX); HALO2({ struct render_lighting *h3_first_person_lighting(long, struct render_lighting *); /* port: on a Halo 3 level the first-person view lit by the player's light of this frame (h3_object_light.c) */ lighting= h3_first_person_lighting(unit_index, lighting); })
+					struct render_lighting *lighting= object_get_cached_render_lighting(unit_index, FLT_MAX); HALO2({ struct render_lighting *h3_first_person_lighting(int32_t, struct render_lighting *); /* port: on a Halo 3 level the first-person view lit by the player's light of this frame (h3_object_light.c) */ lighting= h3_first_person_lighting(unit_index, lighting); })
 #ifdef HALO_GAME_BROWSER
 					short fists_frame_index;
 					real fists_drop;
@@ -644,7 +644,7 @@ void first_person_weapon_draw(
 							0.0f,
 							model_node_matrices,
 							NULL,
-							object_get_change_colors(HALO2_ELSE(__extension__ ({ long halo2_first_person_colour_object(long, long); /* port: a Halo 2 model's arms in the player's colours (h2_bugfix1.c) */ halo2_first_person_colour_object(first_person_weapon->weapon_index, unit_index); }), first_person_weapon->weapon_index)),
+							object_get_change_colors(HALO2_ELSE(__extension__ ({ int32_t halo2_first_person_colour_object(int32_t, int32_t); /* port: a Halo 2 model's arms in the player's colours (h2_bugfix1.c) */ halo2_first_person_colour_object(first_person_weapon->weapon_index, unit_index); }), first_person_weapon->weapon_index)),
 							object_get_function_values(first_person_weapon->weapon_index),
 							lighting,
 							&render.camera.position,
@@ -670,7 +670,7 @@ void first_person_weapon_draw(
 							model_node_matrices,
 							HALO2_ELSE(HALO2_FP_ANIMATIONS(weapon_definition, first_person_weapon->unit_index), weapon_definition->weapon.interface_definition.first_person_animations.index),
 							first_person_weapon->node_matrices,
-							first_person_weapon->hands_node_remapping_table); HALO2({ extern void const *h3_gameplay_shield_hands(long, real const **, real const **); real const *hand_colours, *hand_values; void const *hand_shader = h3_gameplay_shield_hands(unit_index, &hand_colours, &hand_values); /* port: Halo 3's shield over the hands (h3_gameplay.c) */ if (hand_shader) { model_effect.modifier_shader= (void *)hand_shader; model_effect.modifier_animation.colors= (void *)hand_colours; model_effect.modifier_animation.values= (void *)hand_values; } })
+							first_person_weapon->hands_node_remapping_table); HALO2({ extern void const *h3_gameplay_shield_hands(int32_t, real const **, real const **); real const *hand_colours, *hand_values; void const *hand_shader = h3_gameplay_shield_hands(unit_index, &hand_colours, &hand_values); /* port: Halo 3's shield over the hands (h3_gameplay.c) */ if (hand_shader) { model_effect.modifier_shader= (void *)hand_shader; model_effect.modifier_animation.colors= (void *)hand_colours; model_effect.modifier_animation.values= (void *)hand_values; } })
 						render_model(
 							first_person_interface->hands.index,
 							0.0f,
@@ -686,7 +686,7 @@ void first_person_weapon_draw(
 							0,
 							FLAG(_render_model_first_person_bit));
 					}
-					HALO2(model_effect.modifier_shader= NULL;) HALO2({ void h2_dual_fp_draw(long, struct render_lighting const *, struct render_model_effect const *); /* port: a dual wielder's left weapon in first person (h2_dual_fp.c) */ h2_dual_fp_draw(unit_index, lighting, &model_effect); })
+					HALO2(model_effect.modifier_shader= NULL;) HALO2({ void h2_dual_fp_draw(int32_t, struct render_lighting const *, struct render_model_effect const *); /* port: a dual wielder's left weapon in first person (h2_dual_fp.c) */ h2_dual_fp_draw(unit_index, lighting, &model_effect); })
 				}
 			}
 		}
@@ -696,7 +696,7 @@ void first_person_weapon_draw(
 }
 
 #ifdef HALO_CONSOLE_FILL_SAVERS
-boolean model_screen_box_grow(long model_definition_index, real_matrix4x3 const *node_matrices, short node_count,
+boolean model_screen_box_grow(int32_t model_definition_index, real_matrix4x3 const *node_matrices, short node_count,
 	struct render_frustum const *frustum, real scale, boolean all_parts, real *box);
 real first_person_weapon_projection_scale(void);
 
@@ -719,7 +719,7 @@ boolean first_person_weapon_screen_box(
 		local_player_get_player_index(render.local_player_index)!=NONE)
 	{
 		struct first_person_weapon *first_person_weapon= first_person_weapon_get(render.local_player_index);
-		long unit_index= player_get(local_player_get_player_index(render.local_player_index))->unit_index;
+		int32_t unit_index= player_get(local_player_get_player_index(render.local_player_index))->unit_index;
 
 		if (unit_index!=NONE &&
 			first_person_weapon->visible &&
@@ -729,7 +729,7 @@ boolean first_person_weapon_screen_box(
 			struct unit_datum *unit= unit_get(unit_index);
 			struct weapon_datum *weapon= weapon_get(first_person_weapon->weapon_index);
 			struct weapon_definition *weapon_definition= HALO2_ELSE(HALO2_FIRST_PERSON_DEFINITION(weapon), weapon_definition_get((weapon)->definition_index));
-			long animations= HALO2_ELSE(HALO2_FP_ANIMATIONS(weapon_definition, first_person_weapon->unit_index), weapon_definition->weapon.interface_definition.first_person_animations.index);
+			int32_t animations= HALO2_ELSE(HALO2_FP_ANIMATIONS(weapon_definition, first_person_weapon->unit_index), weapon_definition->weapon.interface_definition.first_person_animations.index);
 
 			if (animations!=NONE)
 			{
@@ -814,7 +814,7 @@ short first_person_weapon_get_marker_by_name(
 					maximum_marker_count);
 			}
 		}
-		HALO2(else if (local_player_index==NONE) { short h2_dual_fp_markers(long, char const *, struct object_marker *, short); /* port: a dual wielder's left weapon (h2_dual_fp.c) */ marker_count= h2_dual_fp_markers(weapon_index, name, markers, maximum_marker_count); })
+		HALO2(else if (local_player_index==NONE) { short h2_dual_fp_markers(int32_t, char const *, struct object_marker *, short); /* port: a dual wielder's left weapon (h2_dual_fp.c) */ marker_count= h2_dual_fp_markers(weapon_index, name, markers, maximum_marker_count); })
 	}
 
 	return marker_count;
@@ -838,7 +838,7 @@ void first_person_weapon_render_update(
 			if (first_person_weapon->visible)
 			{
 				first_person_weapon_build_node_matrices(render.local_player_index);
-				HALO2({ void h2_dual_fp_pose(long); /* port: a dual wielder's left weapon with it (h2_dual_fp.c) */ h2_dual_fp_pose(first_person_weapon->unit_index); })
+				HALO2({ void h2_dual_fp_pose(int32_t); /* port: a dual wielder's left weapon with it (h2_dual_fp.c) */ h2_dual_fp_pose(first_person_weapon->unit_index); })
 			}
 		}
 	}
@@ -852,7 +852,7 @@ short first_person_weapon_get_marker_by_name_render(
 	struct object_marker *markers,
 	short maximum_marker_count)
 {
-	if (render.local_player_index==first_person_weapon_index_from_weapon_index(weapon_index) HALO2(|| __extension__ ({ boolean h2_dual_fp_is_left(short, long); /* port: a dual wielder's left weapon (h2_dual_fp.c) */ h2_dual_fp_is_left(render.local_player_index, weapon_index); })))
+	if (render.local_player_index==first_person_weapon_index_from_weapon_index(weapon_index) HALO2(|| __extension__ ({ boolean h2_dual_fp_is_left(short, int32_t); /* port: a dual wielder's left weapon (h2_dual_fp.c) */ h2_dual_fp_is_left(render.local_player_index, weapon_index); })))
 	{
 		return first_person_weapon_get_marker_by_name(
 			weapon_index,
@@ -1246,7 +1246,7 @@ static void first_person_weapon_set_state(
 				struct animation_graph_first_person_weapon_animations *first_person_weapon_animations=
 					TAG_BLOCK_GET_ELEMENT(
 						&animation_graph->first_person_weapon_animations,
-						HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(long, long); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
+						HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(int32_t, int32_t); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
 						struct animation_graph_first_person_weapon_animations);
 
 				if (first_person_weapon_animations &&
@@ -1388,7 +1388,7 @@ static void first_person_weapon_build_node_matrices(
 			struct animation_graph_first_person_weapon_animations *first_person_weapon_animations=
 				TAG_BLOCK_GET_ELEMENT(
 					&animation_graph->first_person_weapon_animations,
-					HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(long, long); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
+					HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(int32_t, int32_t); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
 					struct animation_graph_first_person_weapon_animations);
 
 			if (first_person_weapon_animations)
@@ -1887,7 +1887,7 @@ static void first_person_weapon_switch_weapons(
 					struct animation_graph_first_person_weapon_animations *first_person_weapon_animations=
 						TAG_BLOCK_GET_ELEMENT(
 							&animation_graph->first_person_weapon_animations,
-							HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(long, long); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
+							HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(int32_t, int32_t); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
 							struct animation_graph_first_person_weapon_animations);
 
 					if (first_person_weapon_animations)
@@ -2013,7 +2013,7 @@ static void first_person_weapon_next_state(
 		case _first_person_weapon_state_put_away:
 			HALO2(if (!HALO2_SCRIPTS_LEVEL()) /* port: Halo 2 holds the last frame, the weapon at its lowest (first_person_weapon_update) */)
 			first_person_weapon->state_animation.frame_index--;
-			HALO2(if (__extension__ ({ boolean h2_spec_lowering_dropped(long); /* port: a Halo 2 weapon switch that was not made: the weapon is drawn again (h2_spec_play.c) */ h2_spec_lowering_dropped(first_person_weapon->weapon_index); })) new_state= _first_person_weapon_state_ready;)
+			HALO2(if (__extension__ ({ boolean h2_spec_lowering_dropped(int32_t); /* port: a Halo 2 weapon switch that was not made: the weapon is drawn again (h2_spec_play.c) */ h2_spec_lowering_dropped(first_person_weapon->weapon_index); })) new_state= _first_person_weapon_state_ready;)
 			break;
 
 		case _first_person_weapon_state_shotgun_enter_reload:
@@ -2098,7 +2098,7 @@ static void first_person_weapon_update(
 
 		model_definition_get(HALO2_ELSE(HALO2_FP_MODEL(weapon_definition, first_person_weapon->unit_index), weapon_definition->weapon.interface_definition.first_person_model.index));
 		animation_graph= animation_graph_definition_get(
-			HALO2_ELSE(HALO2_FP_ANIMATIONS(weapon_definition, first_person_weapon->unit_index), weapon_definition->weapon.interface_definition.first_person_animations.index)); HALO2({ boolean h2_fp_set_changed(short, long, long, long); /* port: a second weapon taken or dropped: the other set's poses at once (h2_dual_fp.c) */ if (h2_fp_set_changed(local_player_index, first_person_weapon->unit_index, first_person_weapon->weapon_index, animation_graph->first_person_weapon_animations.count)) { first_person_weapon->moving_animation.index= NONE; if (first_person_weapon->state==_first_person_weapon_state_idle || first_person_weapon->state==_first_person_weapon_state_posing) first_person_weapon_set_state(local_player_index, _first_person_weapon_state_idle, FALSE); } })
+			HALO2_ELSE(HALO2_FP_ANIMATIONS(weapon_definition, first_person_weapon->unit_index), weapon_definition->weapon.interface_definition.first_person_animations.index)); HALO2({ boolean h2_fp_set_changed(short, int32_t, int32_t, int32_t); /* port: a second weapon taken or dropped: the other set's poses at once (h2_dual_fp.c) */ if (h2_fp_set_changed(local_player_index, first_person_weapon->unit_index, first_person_weapon->weapon_index, animation_graph->first_person_weapon_animations.count)) { first_person_weapon->moving_animation.index= NONE; if (first_person_weapon->state==_first_person_weapon_state_idle || first_person_weapon->state==_first_person_weapon_state_posing) first_person_weapon_set_state(local_player_index, _first_person_weapon_state_idle, FALSE); } })
 
 		if (first_person_weapon->state==_first_person_weapon_state_overheated ||
 			first_person_weapon->state==_first_person_weapon_state_overheating)
@@ -2190,7 +2190,7 @@ static void first_person_weapon_update(
 					NULL :
 					TAG_BLOCK_GET_ELEMENT(
 						&animation_graph->first_person_weapon_animations,
-						HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(long, long); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
+						HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(int32_t, int32_t); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
 						struct animation_graph_first_person_weapon_animations);
 
 			first_person_weapon->moving_animation.frame_index= 0;
@@ -2220,7 +2220,7 @@ static void first_person_weapon_update(
 						NULL :
 						TAG_BLOCK_GET_ELEMENT(
 							&animation_graph->first_person_weapon_animations,
-							HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(long, long); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
+							HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(int32_t, int32_t); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(first_person_weapon->unit_index, animation_graph->first_person_weapon_animations.count); })), (0)),
 							struct animation_graph_first_person_weapon_animations);
 
 				first_person_weapon->overcharged_jitter_animation.frame_index= 0.0f;
@@ -2462,7 +2462,7 @@ static void weapon_play_first_person_weapon_sound(
 							NULL :
 							TAG_BLOCK_GET_ELEMENT(
 								&animation_graph->first_person_weapon_animations,
-								HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(long, long); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(weapon->object.parent_object_index, animation_graph->first_person_weapon_animations.count); })), (0)),
+								HALO2_ELSE((__extension__ ({ short h2_dual_fp_set(int32_t, int32_t); /* port: a dual wielder's weapons play their graph's dual wielded set (h2_dual_fp.c) */ h2_dual_fp_set(weapon->object.parent_object_index, animation_graph->first_person_weapon_animations.count); })), (0)),
 								struct animation_graph_first_person_weapon_animations);
 					/* port: and the graph has first-person animations (a map's
 					graph without them was a NULL read) */
@@ -2703,7 +2703,7 @@ as Project Ark's first_person_weapons.c places it */
 void halo2_first_person_offset(
 	struct weapon_definition const *weapon_definition,
 	struct real_matrix4x3 *node_matrices,
-	long node_count)
+	int32_t node_count)
 {
 	real const *o= weapon_definition->weapon.port_first_person_offset;
 	real_vector3d left;
@@ -2809,7 +2809,7 @@ void halo2_first_person_offset(
 
 				matrix4x3_inverse(&camera, &camera_inverse);
 				matrix4x3_multiply(&camera_inverse, &node_matrices[camera_node], &local);
-				platform_log("h3 fp camera: node %d of %ld at %.4f %.4f %.4f (forward %.3f %.3f %.3f up %.3f %.3f %.3f scale %.3f)",
+				platform_log("h3 fp camera: node %d of %d at %.4f %.4f %.4f (forward %.3f %.3f %.3f up %.3f %.3f %.3f scale %.3f)",
 					(int)camera_node, node_count, local.position.x, local.position.y, local.position.z,
 					local.forward.i, local.forward.j, local.forward.k, local.up.i, local.up.j, local.up.k, local.scale);
 			}
@@ -2833,7 +2833,7 @@ void halo2_first_person_offset(
 		matrix->position.z+= o[0]*render.camera.forward.k+o[1]*left.k+o[2]*render.camera.up.k;
 	}
 	{
-		void h2_first_person_weapon_view(struct real_matrix4x3 *matrices, long count);   /* (h2_bugfix1.c) */
+		void h2_first_person_weapon_view(struct real_matrix4x3 *matrices, int32_t count);   /* (h2_bugfix1.c) */
 
 		h2_first_person_weapon_view(node_matrices, MIN(node_count, MAXIMUM_NODES_PER_ANIMATION));
 	}

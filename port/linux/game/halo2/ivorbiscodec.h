@@ -28,7 +28,7 @@ extern "C"
 typedef struct vorbis_info{
   int version;
   int channels;
-  long rate;
+  int32_t rate;
 
   /* The below bitrate declarations are *hints*.
      Combinations of the three values carry the following implications:
@@ -45,10 +45,10 @@ typedef struct vorbis_info{
        the coder does not care to speculate.
   */
 
-  long bitrate_upper;
-  long bitrate_nominal;
-  long bitrate_lower;
-  long bitrate_window;
+  int32_t bitrate_upper;
+  int32_t bitrate_nominal;
+  int32_t bitrate_lower;
+  int32_t bitrate_window;
 
   void *codec_setup;
 } vorbis_info;
@@ -69,10 +69,10 @@ typedef struct vorbis_dsp_state{
   int  preextrapolate;
   int  eofflag;
 
-  long lW;
-  long W;
-  long nW;
-  long centerW;
+  int32_t lW;
+  int32_t W;
+  int32_t nW;
+  int32_t centerW;
 
   ogg_int64_t granulepos;
   ogg_int64_t sequence;
@@ -85,9 +85,9 @@ typedef struct vorbis_block{
   ogg_int32_t  **pcm;       /* this is a pointer into local storage */ 
   oggpack_buffer opb;
   
-  long  lW;
-  long  W;
-  long  nW;
+  int32_t  lW;
+  int32_t  W;
+  int32_t  nW;
   int   pcmend;
   int   mode;
 
@@ -99,9 +99,9 @@ typedef struct vorbis_block{
   /* local storage to avoid remallocing; it's up to the mapping to
      structure it */
   void               *localstore;
-  long                localtop;
-  long                localalloc;
-  long                totaluse;
+  int32_t                localtop;
+  int32_t                localalloc;
+  int32_t                totaluse;
   struct alloc_chain *reap;
 
 } vorbis_block;
@@ -176,7 +176,7 @@ extern int      vorbis_synthesis_trackonly(vorbis_block *vb,ogg_packet *op);
 extern int      vorbis_synthesis_blockin(vorbis_dsp_state *v,vorbis_block *vb);
 extern int      vorbis_synthesis_pcmout(vorbis_dsp_state *v,ogg_int32_t ***pcm);
 extern int      vorbis_synthesis_read(vorbis_dsp_state *v,int samples);
-extern long     vorbis_packet_blocksize(vorbis_info *vi,ogg_packet *op);
+extern int32_t     vorbis_packet_blocksize(vorbis_info *vi,ogg_packet *op);
 
 /* Vorbis ERRORS and return codes ***********************************/
 

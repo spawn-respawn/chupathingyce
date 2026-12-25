@@ -27,7 +27,7 @@ static struct {
 /* the next load's hold, taken by mcc_loading_begin */
 static DWORD mcc_loading_next_hold;
 
-void mcc_loading_hold(unsigned long milliseconds)
+void mcc_loading_hold(uint32_t milliseconds)
 {
     mcc_loading_next_hold = (DWORD)milliseconds;
 }

@@ -9,7 +9,7 @@ static unsigned char *read_all(const char *path, size_t *bytes)
     FILE *file = fopen(path, "rb");
     if (!file) return NULL;
     if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return NULL; }
-    long length = ftell(file);
+    int32_t length = ftell(file);
     if (length < 0 || fseek(file, 0, SEEK_SET) != 0) { fclose(file); return NULL; }
     unsigned char *data = malloc((size_t)length ? (size_t)length : 1);
     if (!data || fread(data, 1, (size_t)length, file) != (size_t)length) {

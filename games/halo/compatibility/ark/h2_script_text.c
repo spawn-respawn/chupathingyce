@@ -51,8 +51,8 @@ Nothing of Halo 2's text is kept in the code: it is read at run time.
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
 
 void platform_log(char const *format, ...);
-long game_time_get(void);
-long hud_get_font_index(void);
+int32_t game_time_get(void);
+int32_t hud_get_font_index(void);
 int config_boolean(const char *name);
 const char *config_string(const char *name);
 void rasterizer_draw_unicode_string(rectangle2d const *bounds, rectangle2d const *clip, point2d *cursor_reference, short height_adjust,
@@ -93,18 +93,18 @@ a part of the screen each, the location cards' box within the picture) */
 static struct
 {
 	boolean loaded;
-	long count;
-	unsigned long *index;     /* string id, offset: 2 a string */
+	int32_t count;
+	uint32_t *index;     /* string id, offset: 2 a string */
 	char *data;
-	unsigned long data_size;
+	uint32_t data_size;
 	char *names;              /* each string's string id's name, 0-ended, one after another */
-	unsigned long *name_offsets;
-	long objectives_first, objectives_count;
+	uint32_t *name_offsets;
+	int32_t objectives_first, objectives_count;
 
 	wchar_t training[TEXT_CHARACTERS];
 	boolean training_shown;
 	wchar_t subtitle[TEXT_CHARACTERS];
-	long subtitle_until;
+	int32_t subtitle_until;
 	wchar_t objective[TEXT_CHARACTERS];
 	/* the chapter titles (cinematic_set_title) and the one shown */
 	struct h2_text_title
@@ -119,16 +119,16 @@ static struct
 		short justification;
 		short font;                /* (Halo 2's font table's: 2 the location cards', 9 the chapter titles') */
 	} titles[MAXIMUM_TITLES];
-	long title_count;
+	int32_t title_count;
 	short title_shown;
-	long title_start;
-	long objective_until;
-	long objectives_shown;
-	long objectives_finished;  /* (objectives_finish_up_to: the first not finished) */
+	int32_t title_start;
+	int32_t objective_until;
+	int32_t objectives_shown;
+	int32_t objectives_finished;  /* (objectives_finish_up_to: the first not finished) */
 	/* how long a new objective shows on the HUD: the HUD globals'
 	objective colours' uptime ticks (Halo 2's 0: none - its objectives are
 	the pause screen's); NONE not read (this file's 6 s) */
-	long objective_ticks;
+	int32_t objective_ticks;
 	/* "Updating profile..." as a campaign level starts, as Halo 2 says it
 	saving the profile's progress: its words as the level's files have
 	them (the language pack's hud_saving_begin and hud_saving_end - MCC's
@@ -137,8 +137,8 @@ static struct
 	1 to say, 2 said, the end to say, 3 done) and when said */
 	wchar_t profile_words[128];
 	wchar_t profile_end_words[128];
-	long profile_state;
-	long profile_said;
+	int32_t profile_state;
+	int32_t profile_said;
 } h2_text;
 
 /* ---------- private code */
@@ -208,21 +208,21 @@ static struct
 
 /* a string's UTF-8 as this engine's text (16-bit), its tokens made words,
 button markers or nothing, and the spaces around them made one */
-static void text_from_utf8(char const *utf8, wchar_t *out, long out_size)
+static void text_from_utf8(char const *utf8, wchar_t *out, int32_t out_size)
 {
 	unsigned char const *p = (unsigned char const *)utf8;
-	long n = 0;
+	int32_t n = 0;
 
 	while (*p && n < out_size - 1)
 	{
-		unsigned long c;
+		uint32_t c;
 
 		if (*p < 0x80)
 			c = *p++;
 		else if ((*p & 0xE0) == 0xC0 && p[1])
-			c = ((unsigned long)(p[0] & 0x1F) << 6) | (p[1] & 0x3F), p += 2;
+			c = ((uint32_t)(p[0] & 0x1F) << 6) | (p[1] & 0x3F), p += 2;
 		else if ((*p & 0xF0) == 0xE0 && p[1] && p[2])
-			c = ((unsigned long)(p[0] & 0x0F) << 12) | ((unsigned long)(p[1] & 0x3F) << 6) | (p[2] & 0x3F), p += 3;
+			c = ((uint32_t)(p[0] & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F), p += 3;
 		else
 		{
 			p++;
@@ -230,11 +230,11 @@ static void text_from_utf8(char const *utf8, wchar_t *out, long out_size)
 		}
 		if (c >= 0xE000 && c <= 0xF8FF)
 		{
-			long t;
+			int32_t t;
 
-			for (t = 0; t < (long)NUMBEROF(text_tokens) && text_tokens[t].token != c; t++)
+			for (t = 0; t < (int32_t)NUMBEROF(text_tokens) && text_tokens[t].token != c; t++)
 				;
-			if (t == (long)NUMBEROF(text_tokens))
+			if (t == (int32_t)NUMBEROF(text_tokens))
 				continue;
 			if (text_tokens[t].button != NONE)
 				out[n++] = (wchar_t)(TOKEN_BUTTON + text_tokens[t].button);
@@ -275,9 +275,9 @@ static void text_from_utf8(char const *utf8, wchar_t *out, long out_size)
 	out[n] = 0;
 }
 
-static char const *string_text(long i)
+static char const *string_text(int32_t i)
 {
-	unsigned long offset = h2_text.index[2 * i + 1];
+	uint32_t offset = h2_text.index[2 * i + 1];
 
 	return offset < h2_text.data_size && memchr(h2_text.data + offset, 0, h2_text.data_size - offset) ? h2_text.data + offset : NULL;
 }
@@ -285,7 +285,7 @@ static char const *string_text(long i)
 /* the English string named name (its string id's name), NULL if none */
 static char const *string_named(char const *name)
 {
-	long i;
+	int32_t i;
 
 	if (!h2_text.loaded || !name)
 		return NULL;
@@ -301,10 +301,10 @@ static char const *string_named(char const *name)
 
 H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 {
-	long matg, scenario, objectives, i;
+	int32_t matg, scenario, objectives, i;
 	struct h2_cache_tag tag;
 	unsigned char const *pack;
-	unsigned long index_offset, data_offset, names_size = 0, names_used = 0;
+	uint32_t index_offset, data_offset, names_size = 0, names_used = 0;
 	void const *bytes;
 
 	h2_script_text_unload();
@@ -323,44 +323,44 @@ H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 	memcpy(&data_offset, pack + 0x14, 4);
 	if (h2_text.count <= 0 || h2_text.count > MAXIMUM_STRINGS || !h2_text.data_size || h2_text.data_size > MAXIMUM_DATA)
 	{
-		platform_log("h2 text: the language pack has %ld strings, %lu bytes: not read", h2_text.count, h2_text.data_size);
+		platform_log("h2 text: the language pack has %d strings, %u bytes: not read", h2_text.count, h2_text.data_size);
 		h2_text.count = 0;
 		return;
 	}
 	h2_text.index = malloc(8 * (size_t)h2_text.count);
 	h2_text.data = malloc(h2_text.data_size + 1);
-	h2_text.name_offsets = malloc(sizeof(unsigned long) * (size_t)h2_text.count);
-	names_size = 48 * (unsigned long)h2_text.count;
+	h2_text.name_offsets = malloc(sizeof(uint32_t) * (size_t)h2_text.count);
+	names_size = 48 * (uint32_t)h2_text.count;
 	h2_text.names = malloc(names_size);
 	if (!h2_text.index || !h2_text.data || !h2_text.name_offsets || !h2_text.names ||
-		!(bytes = h2_cache_file_bytes(cache, index_offset, 8 * (unsigned long)h2_text.count)))
+		!(bytes = h2_cache_file_bytes(cache, index_offset, 8 * (uint32_t)h2_text.count)))
 	{
 		h2_script_text_unload();
 		return;
 	}
 	memcpy(h2_text.index, bytes, 8 * (size_t)h2_text.count);
 	/* (the data a piece at a time: the file is inflated in pieces) */
-	for (i = 0; i < (long)h2_text.data_size;)
+	for (i = 0; i < (int32_t)h2_text.data_size;)
 	{
-		unsigned long piece = h2_text.data_size - (unsigned long)i > 0x8000 ? 0x8000 : h2_text.data_size - (unsigned long)i;
+		uint32_t piece = h2_text.data_size - (uint32_t)i > 0x8000 ? 0x8000 : h2_text.data_size - (uint32_t)i;
 
-		if (!(bytes = h2_cache_file_bytes(cache, data_offset + (unsigned long)i, piece)))
+		if (!(bytes = h2_cache_file_bytes(cache, data_offset + (uint32_t)i, piece)))
 		{
 			h2_script_text_unload();
 			return;
 		}
 		memcpy(h2_text.data + i, bytes, piece);
-		i += (long)piece;
+		i += (int32_t)piece;
 	}
 	h2_text.data[h2_text.data_size] = 0;
 	for (i = 0; i < h2_text.count; i++)
 	{
 		char name[256];
-		unsigned long length;
+		uint32_t length;
 
 		if (!h2_cache_string(cache, h2_text.index[2 * i], name, sizeof(name)))
 			name[0] = 0;
-		length = (unsigned long)strlen(name) + 1;
+		length = (uint32_t)strlen(name) + 1;
 		if (names_used + length > names_size)
 		{
 			char *grown = realloc(h2_text.names, 2 * names_size + length);
@@ -389,7 +389,7 @@ H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 
 			memcpy(&first, run, 2);
 			memcpy(&count, run + 2, 2);
-			if ((long)first + count <= h2_text.count)
+			if ((int32_t)first + count <= h2_text.count)
 				h2_text.objectives_first = first, h2_text.objectives_count = count;
 		}
 	}
@@ -403,8 +403,8 @@ H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 		{
 			char const *saved = string_named("hud_saving_end");
 
-			text_from_utf8(saving, h2_text.profile_words, (long)NUMBEROF(h2_text.profile_words));
-			text_from_utf8(saved ? saved : "", h2_text.profile_end_words, (long)NUMBEROF(h2_text.profile_end_words));
+			text_from_utf8(saving, h2_text.profile_words, (int32_t)NUMBEROF(h2_text.profile_words));
+			text_from_utf8(saved ? saved : "", h2_text.profile_end_words, (int32_t)NUMBEROF(h2_text.profile_end_words));
 			h2_text.profile_state = 1;
 		}
 		else
@@ -414,17 +414,17 @@ H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 	h2_text.title_shown = NONE;
 	if (h2_cache_tag_get(cache, scenario, &tag))
 	{
-		long count;
-		unsigned long titles;
+		int32_t count;
+		uint32_t titles;
 
 		if (h2_cache_block(cache, tag.address + SCENARIO_TITLES, TITLE_SIZE, &count, &titles))
 		{
 			for (i = 0; i < count && i < MAXIMUM_TITLES; i++)
 			{
-				unsigned char const *t = h2_cache_at(cache, titles + TITLE_SIZE * (unsigned long)i, TITLE_SIZE);
+				unsigned char const *t = h2_cache_at(cache, titles + TITLE_SIZE * (uint32_t)i, TITLE_SIZE);
 				char name[128];
 				char const *text;
-				unsigned long id;
+				uint32_t id;
 				float times[3];
 
 				if (!t)
@@ -442,7 +442,7 @@ H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 				memcpy(&h2_text.titles[i].font, t + 0xE, 2);
 				h2_text.title_count = i + 1;
 				if (getenv("HALO_H2_TITLE_LOG"))
-					platform_log("h2 text: title %ld %s \"%s\" bounds %d %d %d %d justification %d font %d", i, name, text ? text : "",
+					platform_log("h2 text: title %d %s \"%s\" bounds %d %d %d %d justification %d font %d", i, name, text ? text : "",
 						h2_text.titles[i].bounds[0], h2_text.titles[i].bounds[1], h2_text.titles[i].bounds[2], h2_text.titles[i].bounds[3],
 						h2_text.titles[i].justification, (int)(short)(t[0xE] | t[0xF] << 8));
 			}
@@ -453,12 +453,12 @@ H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 	reference to the waypoints' bitmap follows (as h2_hud_make.c finds it) */
 	h2_text.objective_ticks = NONE;
 	{
-		long hudg = h2_cache_tag_find(cache, 'hudg', "ui\\hud\\default");
-		unsigned long o;
+		int32_t hudg = h2_cache_tag_find(cache, 'hudg', "ui\\hud\\default");
+		uint32_t o;
 
 		for (o = 24; hudg != NONE && h2_cache_tag_get(cache, hudg, &tag) && o < 0x400; o += 4)
 		{
-			long reference = h2_cache_reference(cache, tag.address + o);
+			int32_t reference = h2_cache_reference(cache, tag.address + o);
 			char const *name = reference != NONE ? h2_cache_tag_name(cache, reference) : NULL;
 			unsigned char const *before = name && strstr(name, "hud_waypoints") ? h2_cache_at(cache, tag.address + o - 20, 20) : NULL;
 
@@ -475,7 +475,7 @@ H2_ALIGN void h2_script_text_load(struct h2_cache *cache)
 			}
 		}
 	}
-	platform_log("h2 text: %ld strings (%lu KB), %ld objectives (shown on the HUD for %ld ticks), %ld chapter titles", h2_text.count,
+	platform_log("h2 text: %d strings (%u KB), %d objectives (shown on the HUD for %d ticks), %d chapter titles", h2_text.count,
 		h2_text.data_size / 1024, h2_text.objectives_count, h2_text.objective_ticks, h2_text.title_count);
 }
 
@@ -509,7 +509,7 @@ void h2_script_text_training_show(boolean shown)
 
 /* objectives_show_up_to / objectives_finish_up_to n: the newest shown for
 a while; FALSE if the list has no such objective */
-boolean h2_script_text_objective(long n, boolean finished)
+boolean h2_script_text_objective(int32_t n, boolean finished)
 {
 	char const *text;
 	char line[TEXT_CHARACTERS * 3];
@@ -522,7 +522,7 @@ boolean h2_script_text_objective(long n, boolean finished)
 		h2_text.objectives_shown = n + 1;
 	else if (n + 1 > h2_text.objectives_finished)
 		h2_text.objectives_finished = n + 1;
-	platform_log("h2 text: objective %ld %s", n, finished ? "finished" : "shown");
+	platform_log("h2 text: objective %d %s", n, finished ? "finished" : "shown");
 	snprintf(line, sizeof(line), "%s%s", finished ? "Completed: " : "", text);
 	text_from_utf8(line, h2_text.objective, TEXT_CHARACTERS);
 	h2_text.objective_until = game_time_get() + (h2_text.objective_ticks != NONE ? h2_text.objective_ticks : OBJECTIVE_TICKS);
@@ -541,9 +541,9 @@ void h2_script_text_objectives_clear(void)
 /* (the pause, h2_menu.c) the objectives shown so far, a line each (the
 finished ones marked), in ASCII - the font's private characters left out;
 the characters written */
-long h2_script_text_objectives_list(char *out, long out_size)
+int32_t h2_script_text_objectives_list(char *out, int32_t out_size)
 {
-	long n, length = 0;
+	int32_t n, length = 0;
 
 	if (out_size < 1)
 		return 0;
@@ -585,7 +585,7 @@ boolean h2_script_text_title(short index)
 		return FALSE;
 	h2_text.title_shown = index;
 	h2_text.title_start = game_time_get();
-	platform_log("h2 text: chapter title %d shown at tick %ld", index, h2_text.title_start);
+	platform_log("h2 text: chapter title %d shown at tick %d", index, h2_text.title_start);
 	return TRUE;
 }
 
@@ -605,7 +605,7 @@ boolean h2_script_text_subtitle(char const *name, real seconds)
 			return TRUE;
 	}
 	text_from_utf8(text, h2_text.subtitle, TEXT_CHARACTERS);
-	h2_text.subtitle_until = game_time_get() + (long)(seconds * 30.0f + 0.5f);
+	h2_text.subtitle_until = game_time_get() + (int32_t)(seconds * 30.0f + 0.5f);
 	return TRUE;
 }
 
@@ -641,7 +641,7 @@ static wchar_t const *button_name(short button)
 static void text_line_draw(wchar_t const *text, short x0, short x1, short y, short height, short justification, real alpha);
 /* (a chapter title drawn: text_line_draw's style for it) */
 static boolean text_title_style;
-long tag_loaded(long group_tag, char const *name);
+int32_t tag_loaded(int32_t group_tag, char const *name);
 
 /* a line with button markers: its runs of text and its icons one after
 another, centred (justification 2) or from the left */
@@ -649,7 +649,7 @@ static void text_line_icons_draw(wchar_t const *text, short x0, short x1, short 
 {
 	wchar_t run[TEXT_CHARACTERS];
 	short icon = (short)(height * 3 / 4), width = 0, x;
-	long i, n;
+	int32_t i, n;
 
 	/* (measured first) */
 	for (i = 0, n = 0; ; i++)
@@ -697,7 +697,7 @@ static void text_line_icons_draw(wchar_t const *text, short x0, short x1, short 
 				rectangle.x0 = (real)(x + 2), rectangle.x1 = (real)(x + 2 + icon);
 				rectangle.y0 = (real)(y + (height - icon) / 2 - 1), rectangle.y1 = rectangle.y0 + (real)icon;
 				if (hud_vita_glyph_drawn(glyph) &&
-					hud_vita_glyph_draw_in_rect(glyph, &rectangle, ((unsigned long)(alpha * 255.0f) << 24) | 0xFFFFFFUL))
+					hud_vita_glyph_draw_in_rect(glyph, &rectangle, ((uint32_t)(alpha * 255.0f) << 24) | 0xFFFFFFUL))
 				{
 					x = (short)(x + icon + 4);
 					drawn = TRUE;
@@ -722,7 +722,7 @@ static void text_line_draw(wchar_t const *text, short x0, short x1, short y, sho
 {
 	rectangle2d bounds;
 	real_argb_color color;
-	long i;
+	int32_t i;
 
 	if (!text[0] || alpha <= 0.0f)
 		return;
@@ -739,7 +739,7 @@ static void text_line_draw(wchar_t const *text, short x0, short x1, short y, sho
 	map has it; the rest with the HUD's font and a shadow) */
 	if (text_title_style)
 	{
-		long font = tag_loaded('font', "pc\\h3\\font_small");
+		int32_t font = tag_loaded('font', "pc\\h3\\font_small");
 
 		color.alpha = alpha, color.red = text_red, color.green = text_green, color.blue = text_blue;
 		bounds.x0 = x0, bounds.x1 = x1, bounds.y0 = y, bounds.y1 = (short)(y + height);
@@ -762,14 +762,14 @@ width (this engine's string drawing does not wrap), the lines a
 twenty-eighth of the screen apart */
 static void text_draw(wchar_t const *text, short x0, short x1, short y, short screen_height, short justification, real alpha)
 {
-	long per_line = (x1 - x0) / 9, line_height = screen_height / 28, start = 0, length = (long)wcslen(text), line = 0;
+	int32_t per_line = (x1 - x0) / 9, line_height = screen_height / 28, start = 0, length = (int32_t)wcslen(text), line = 0;
 
 	if (per_line < 16)
 		per_line = 16;
 	while (start < length && line < 4)
 	{
 		wchar_t piece[TEXT_CHARACTERS];
-		long end = start + per_line, k;
+		int32_t end = start + per_line, k;
 
 		if (end >= length)
 			end = length;
@@ -792,9 +792,9 @@ static void text_draw(wchar_t const *text, short x0, short x1, short y, short sc
 	}
 }
 
-static real fade(long until, long now)
+static real fade(int32_t until, int32_t now)
 {
-	long left = until - now;
+	int32_t left = until - now;
 
 	return left <= 0 ? 0.0f : left >= FADE_TICKS ? 1.0f : (real)left / (real)FADE_TICKS;
 }
@@ -805,7 +805,7 @@ void h2_script_text_draw(short local_player_index)
 	short x0 = render.camera.viewport_bounds.x0, x1 = render.camera.viewport_bounds.x1;
 	short y0 = render.camera.viewport_bounds.y0, y1 = render.camera.viewport_bounds.y1;
 	short height = (short)(y1 - y0), width = (short)(x1 - x0);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	(void)local_player_index;
 	if (!h2_text.loaded)
@@ -828,18 +828,18 @@ void h2_script_text_draw(short local_player_index)
 			if (local_player_get_player_index(k) != NONE)
 				hud_print_message(k, message);
 		}
-		platform_log("h2 text: the profile's %s message at tick %ld%s", h2_text.profile_state == 1 ? "saving" : "saved", now,
+		platform_log("h2 text: the profile's %s message at tick %d%s", h2_text.profile_state == 1 ? "saving" : "saved", now,
 			message[0] ? "" : " (none in the files)");
 		h2_text.profile_said = now;
 		h2_text.profile_state++;
 	}
 	/* (a test: HALO_H2_TITLE_AT="tick:title" shows that title then) */
 	{
-		static long shown_at = NONE;
+		static int32_t shown_at = NONE;
 		char const *test = HALO_ENV_ONCE("HALO_H2_TITLE_AT");
-		long tick, title;
+		int32_t tick, title;
 
-		if (test && shown_at == NONE && sscanf(test, "%ld:%ld", &tick, &title) == 2 && now >= tick)
+		if (test && shown_at == NONE && sscanf(test, "%d:%d", &tick, &title) == 2 && now >= tick)
 		{
 			shown_at = now;
 			h2_script_text_title((short)title);
@@ -888,7 +888,7 @@ void h2_script_text_draw(short local_player_index)
 			cutscene, the box within the letterbox's picture) */
 			{
 				char ascii[TEXT_CHARACTERS];
-				long k;
+				int32_t k;
 				real picture_top = (real)y0, picture = (real)height;
 				boolean drawn;
 

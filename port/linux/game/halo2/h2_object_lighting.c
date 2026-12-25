@@ -52,16 +52,16 @@ struct grid_triangle
 {
 	short lightmap;
 	short material;
-	long surface;
+	int32_t surface;
 };
 
 static struct
 {
 	void const *structure;      /* the structure the grid is of */
-	long surface_count;
+	int32_t surface_count;
 	float x0, y0;
-	long columns, rows;
-	long *first;                /* columns * rows + 1 */
+	int32_t columns, rows;
+	int32_t *first;                /* columns * rows + 1 */
 	struct grid_triangle *triangles;
 } grid;
 
@@ -78,7 +78,7 @@ static boolean material_usable(struct structure_lightmap const *lightmap, struct
 			material->vertices.type == _rasterizer_vertex_type_environment_compressed);
 }
 
-static void triangle_points(struct structure_bsp *structure, struct structure_material const *material, long surface_index,
+static void triangle_points(struct structure_bsp *structure, struct structure_material const *material, int32_t surface_index,
 	real_point3d points[3])
 {
 	struct structure_surface const *surface = TAG_BLOCK_GET_ELEMENT(&structure->surfaces, surface_index, struct structure_surface);
@@ -89,7 +89,7 @@ static void triangle_points(struct structure_bsp *structure, struct structure_ma
 }
 
 /* each usable triangle passed to visit (with its cell range) */
-typedef void (*triangle_visitor)(short lightmap, short material, long surface, long c0, long r0, long c1, long r1);
+typedef void (*triangle_visitor)(short lightmap, short material, int32_t surface, int32_t c0, int32_t r0, int32_t c1, int32_t r1);
 
 static void triangles_visit(struct structure_bsp *structure, boolean bounds_only, float bounds[4], triangle_visitor visit)
 {
@@ -102,7 +102,7 @@ static void triangles_visit(struct structure_bsp *structure, boolean bounds_only
 		for (m = 0; m < lightmap->materials.count; m++)
 		{
 			struct structure_material *material = TAG_BLOCK_GET_ELEMENT(&lightmap->materials, m, struct structure_material);
-			long s;
+			int32_t s;
 
 			if (!material_usable(lightmap, material))
 				continue;
@@ -129,17 +129,17 @@ static void triangles_visit(struct structure_bsp *structure, boolean bounds_only
 				}
 				else
 				{
-					visit(l, m, s, (long)((lo[0] - grid.x0) / GRID_CELL_SIZE), (long)((lo[1] - grid.y0) / GRID_CELL_SIZE),
-						(long)((hi[0] - grid.x0) / GRID_CELL_SIZE), (long)((hi[1] - grid.y0) / GRID_CELL_SIZE));
+					visit(l, m, s, (int32_t)((lo[0] - grid.x0) / GRID_CELL_SIZE), (int32_t)((lo[1] - grid.y0) / GRID_CELL_SIZE),
+						(int32_t)((hi[0] - grid.x0) / GRID_CELL_SIZE), (int32_t)((hi[1] - grid.y0) / GRID_CELL_SIZE));
 				}
 			}
 		}
 	}
 }
 
-static void count_visit(short lightmap, short material, long surface, long c0, long r0, long c1, long r1)
+static void count_visit(short lightmap, short material, int32_t surface, int32_t c0, int32_t r0, int32_t c1, int32_t r1)
 {
-	long c, r;
+	int32_t c, r;
 
 	(void)lightmap, (void)material, (void)surface;
 	for (r = r0; r <= r1; r++)
@@ -147,11 +147,11 @@ static void count_visit(short lightmap, short material, long surface, long c0, l
 			grid.first[r * grid.columns + c + 1]++;
 }
 
-static long *fill;
+static int32_t *fill;
 
-static void fill_visit(short lightmap, short material, long surface, long c0, long r0, long c1, long r1)
+static void fill_visit(short lightmap, short material, int32_t surface, int32_t c0, int32_t r0, int32_t c1, int32_t r1)
 {
-	long c, r;
+	int32_t c, r;
 
 	for (r = r0; r <= r1; r++)
 	{
@@ -178,7 +178,7 @@ static void grid_dispose(void)
 static boolean grid_build(struct structure_bsp *structure)
 {
 	float bounds[4] = { 1e30f, 1e30f, -1e30f, -1e30f };
-	long cells, i;
+	int32_t cells, i;
 
 	grid_dispose();
 	grid.structure = structure;
@@ -187,7 +187,7 @@ static boolean grid_build(struct structure_bsp *structure)
 	if (getenv("HALO_H2_OBJECT_TRACE"))
 	{
 		short l, m;
-		long materials = 0, usable = 0, no_bitmap = 0, no_vertices = 0, other_type = 0;
+		int32_t materials = 0, usable = 0, no_bitmap = 0, no_vertices = 0, other_type = 0;
 
 		for (l = 0; l < structure->lightmaps.count; l++)
 		{
@@ -205,24 +205,24 @@ static boolean grid_build(struct structure_bsp *structure)
 					material->vertices.type != _rasterizer_vertex_type_environment_compressed;
 			}
 		}
-		platform_log("h2 trace: render surface grid: %d lightmaps, %ld materials, %ld usable (no lightmap bitmap %ld, no vertex data %ld, other vertex type %ld), %ld surfaces, bounds %.1f %.1f .. %.1f %.1f",
-			(int)structure->lightmaps.count, materials, usable, no_bitmap, no_vertices, other_type, (long)structure->surfaces.count,
+		platform_log("h2 trace: render surface grid: %d lightmaps, %d materials, %d usable (no lightmap bitmap %d, no vertex data %d, other vertex type %d), %d surfaces, bounds %.1f %.1f .. %.1f %.1f",
+			(int)structure->lightmaps.count, materials, usable, no_bitmap, no_vertices, other_type, (int32_t)structure->surfaces.count,
 			bounds[0], bounds[1], bounds[2], bounds[3]);
 	}
 	if (bounds[0] > bounds[2])
 		return FALSE;
 	grid.x0 = bounds[0];
 	grid.y0 = bounds[1];
-	grid.columns = (long)((bounds[2] - bounds[0]) / GRID_CELL_SIZE) + 1;
-	grid.rows = (long)((bounds[3] - bounds[1]) / GRID_CELL_SIZE) + 1;
+	grid.columns = (int32_t)((bounds[2] - bounds[0]) / GRID_CELL_SIZE) + 1;
+	grid.rows = (int32_t)((bounds[3] - bounds[1]) / GRID_CELL_SIZE) + 1;
 	cells = grid.columns * grid.rows;
-	if (cells <= 0 || cells > GRID_MAXIMUM_CELLS || (grid.first = calloc((unsigned long)cells + 1, sizeof(long))) == NULL)
+	if (cells <= 0 || cells > GRID_MAXIMUM_CELLS || (grid.first = calloc((uint32_t)cells + 1, sizeof(int32_t))) == NULL)
 		return FALSE;
 	triangles_visit(structure, FALSE, NULL, count_visit);
 	for (i = 0; i < cells; i++)
 		grid.first[i + 1] += grid.first[i];
-	grid.triangles = malloc((unsigned long)(grid.first[cells] + 1) * sizeof(*grid.triangles));
-	fill = calloc((unsigned long)cells, sizeof(long));
+	grid.triangles = malloc((uint32_t)(grid.first[cells] + 1) * sizeof(*grid.triangles));
+	fill = calloc((uint32_t)cells, sizeof(int32_t));
 	if (!grid.triangles || !fill)
 	{
 		free(fill);
@@ -243,14 +243,14 @@ boolean h2_lighting_surface_at_point(
 	real_point3d const *point,
 	short *lightmap_index,
 	short *material_index,
-	long *surface_index,
+	int32_t *surface_index,
 	real *s,
 	real *t)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	float best = PLANE_TOLERANCE;
 	boolean found = FALSE;
-	long c, r, i;
+	int32_t c, r, i;
 
 	if (!structure || !h2_lighting_overbright())
 		return FALSE;
@@ -258,8 +258,8 @@ boolean h2_lighting_surface_at_point(
 		grid_build(structure);
 	if (!grid.first)
 		return FALSE;
-	c = (long)((point->x - grid.x0) / GRID_CELL_SIZE);
-	r = (long)((point->y - grid.y0) / GRID_CELL_SIZE);
+	c = (int32_t)((point->x - grid.x0) / GRID_CELL_SIZE);
+	r = (int32_t)((point->y - grid.y0) / GRID_CELL_SIZE);
 	if (point->x < grid.x0 || point->y < grid.y0 || c >= grid.columns || r >= grid.rows)
 		return FALSE;
 	for (i = grid.first[r * grid.columns + c]; i < grid.first[r * grid.columns + c + 1]; i++)
@@ -304,7 +304,7 @@ boolean h2_lighting_surface_below_point(
 	real above,
 	short *lightmap_index,
 	short *material_index,
-	long *surface_index,
+	int32_t *surface_index,
 	real *s,
 	real *t,
 	real *height)
@@ -312,7 +312,7 @@ boolean h2_lighting_surface_below_point(
 	struct structure_bsp *structure = global_structure_bsp_get();
 	boolean found = FALSE;
 	real best = above;
-	long c, r, i;
+	int32_t c, r, i;
 
 	if (!structure || !h2_lighting_overbright())
 		return FALSE;
@@ -320,8 +320,8 @@ boolean h2_lighting_surface_below_point(
 		grid_build(structure);
 	if (!grid.first)
 		return FALSE;
-	c = (long)((point->x - grid.x0) / GRID_CELL_SIZE);
-	r = (long)((point->y - grid.y0) / GRID_CELL_SIZE);
+	c = (int32_t)((point->x - grid.x0) / GRID_CELL_SIZE);
+	r = (int32_t)((point->y - grid.y0) / GRID_CELL_SIZE);
 	if (point->x < grid.x0 || point->y < grid.y0 || c >= grid.columns || r >= grid.rows)
 		return FALSE;
 	for (i = grid.first[r * grid.columns + c]; i < grid.first[r * grid.columns + c + 1]; i++)

@@ -509,7 +509,7 @@ struct saved_game_files_globals saved_game_files_globals = {0};
 entry set, removed or added, the memory units listed again), whose places
 the profiles' indices are: what player_profile.c holds of them is good
 while it stands still (saved_game_files.h) */
-volatile long saved_game_files_generation;
+volatile int32_t saved_game_files_generation;
 #endif
 
 /* ---------- public code */
@@ -640,8 +640,8 @@ word saved_game_file_get_type(
 /* port: Halo 2 mode's count of the changes to the profiles (one made or
 deleted, a memory unit changed, player 1's last profile written), for what
 keeps the profile it last found until they change (player_models.c) */
-HALO2(static unsigned long saved_game_files_profiles_change_count;)
-HALO2(unsigned long saved_game_files_profiles_changes(void) { return saved_game_files_profiles_change_count; })
+HALO2(static uint32_t saved_game_files_profiles_change_count;)
+HALO2(uint32_t saved_game_files_profiles_changes(void) { return saved_game_files_profiles_change_count; })
 HALO2(void saved_game_files_profiles_changed(void) { saved_game_files_profiles_change_count++; })
 
 void saved_game_files_notify_memory_units_changed(
@@ -761,10 +761,10 @@ static struct
 	{ "z:\\lastmpmp.txt" },
 };
 
-static long saved_game_files_last_used_find(
+static int32_t saved_game_files_last_used_find(
 	char const *path)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < NUMBEROF(saved_game_files_last_used); i++)
 	{
@@ -780,7 +780,7 @@ static boolean saved_game_files_last_used_get(
 	char const *path,
 	char *text)
 {
-	long i = saved_game_files_last_used_find(path);
+	int32_t i = saved_game_files_last_used_find(path);
 
 	if (i == NONE || !saved_game_files_last_used[i].held)
 		return FALSE;
@@ -794,7 +794,7 @@ static void saved_game_files_last_used_set(
 	char const *path,
 	char const *text)
 {
-	long i = saved_game_files_last_used_find(path);
+	int32_t i = saved_game_files_last_used_find(path);
 
 	if (i == NONE)
 		return;

@@ -533,7 +533,7 @@ static boolean hud_message_after_icon = FALSE;
 for another picture (input.hud_buttons: hud_buttons.c) */
 static short hud_message_button_index = NONE;
 static real hud_message_icon_x1 = 0.0f;
-static real hud_message_icon_gap = 0.0f; HALO2(/* port: Halo 2's font (h2_font.c) gives back no pixels after a run of text - Halo CE's font's 3 ate its narrow spaces, "Press[E]to enterdriverseat ofGhost" (Ark 1.2.0's hud_message_run_tuck) -, its icons not tucked under the words about them; a Halo 2 vehicle's prompt in Halo 2's words (its seat's enter string after the button, h2_vehicle_seat_prompt), for its message alone */ boolean h2_font_is_halo2(long font_index); long hud_get_font_index(void); static wchar_t const *hud_h2_prompt_tail[MAXIMUM_LOCAL_PLAYERS]; static void const *hud_h2_prompt_message[MAXIMUM_LOCAL_PLAYERS]; void hud_h2_prompt_tail_set(short local_player_index, wchar_t const *tail) { if (local_player_index >= 0 && local_player_index < MAXIMUM_LOCAL_PLAYERS) { hud_h2_prompt_tail[local_player_index] = tail; hud_h2_prompt_message[local_player_index] = tail ? hud_messaging_globals->message_data[local_player_index].state_message.state_message : NULL; } })
+static real hud_message_icon_gap = 0.0f; HALO2(/* port: Halo 2's font (h2_font.c) gives back no pixels after a run of text - Halo CE's font's 3 ate its narrow spaces, "Press[E]to enterdriverseat ofGhost" (Ark 1.2.0's hud_message_run_tuck) -, its icons not tucked under the words about them; a Halo 2 vehicle's prompt in Halo 2's words (its seat's enter string after the button, h2_vehicle_seat_prompt), for its message alone */ boolean h2_font_is_halo2(int32_t font_index); int32_t hud_get_font_index(void); static wchar_t const *hud_h2_prompt_tail[MAXIMUM_LOCAL_PLAYERS]; static void const *hud_h2_prompt_message[MAXIMUM_LOCAL_PLAYERS]; void hud_h2_prompt_tail_set(short local_player_index, wchar_t const *tail) { if (local_player_index >= 0 && local_player_index < MAXIMUM_LOCAL_PLAYERS) { hud_h2_prompt_tail[local_player_index] = tail; hud_h2_prompt_message[local_player_index] = tail ? hud_messaging_globals->message_data[local_player_index].state_message.state_message : NULL; } })
 
 /* port: the button a message's icon names: Stubbs's maps give three of
 Halo's icons buttons of his own (stubbs_player_hud_message_icon), Stubbs
@@ -1714,7 +1714,7 @@ int32_t hud_get_font_index(
 
 /* port: the HUD's smaller font (its split screen's), for text set beside
 the Shadowrun prototype's slot boxes (port/linux/game/shadowrun_buy_menu.c) */
-long hud_get_small_font_index(
+int32_t hud_get_small_font_index(
 	void)
 {
 	if (hud_msg_def->multi_player_font.index != NONE)
@@ -2460,7 +2460,7 @@ void hud_messaging_update(
 					message_offset = message->message_offset;
 				if (!item_read(message->item_definition_index, &item)) continue;
 				string_index = item.hud_message_index + message_offset;
-				item_text = hud_get_item_string(string_index); HALO2({ /* port: a Halo 2 weapon's "Picked up" line its own name, not its stand-in's (h2_hud.c) */ int h2_hud_weapon_pickup_text(long definition_index, long count, int ammunition, wchar_t *out, long out_count); static wchar_t h2_item_text[128]; if (h2_hud_weapon_pickup_text(message->item_definition_index, message->quantity / MAX(item.hud_message_value_scale, 1), message->quantity != 0, h2_item_text, NUMBEROF(h2_item_text))) { item_text = h2_item_text; message_offset = 0; } })
+				item_text = hud_get_item_string(string_index); HALO2({ /* port: a Halo 2 weapon's "Picked up" line its own name, not its stand-in's (h2_hud.c) */ int h2_hud_weapon_pickup_text(int32_t definition_index, int32_t count, int ammunition, wchar_t *out, int32_t out_count); static wchar_t h2_item_text[128]; if (h2_hud_weapon_pickup_text(message->item_definition_index, message->quantity / MAX(item.hud_message_value_scale, 1), message->quantity != 0, h2_item_text, NUMBEROF(h2_item_text))) { item_text = h2_item_text; message_offset = 0; } })
 				if ((message->message_offset == NONE && message_offset) ||
 					message->quantity)
 				{
@@ -2497,7 +2497,7 @@ void hud_messaging_update(
 			{
 				wchar_t const *words = message->text;
 
-				HALO2({ /* port: a Halo 2 line's picture at its start (its medal's: h2_hud.c), the words after it */ short h2_hud_message_picture(wchar_t c, long font_index, short x, short top, short line_height, real alpha); short across = h2_hud_message_picture(words[0], font_index, message_bounds.x0, message_bounds.y0, line_height, text_color.alpha); if (across) { words++; if (across > 0) message_bounds.x0 += across; } })
+				HALO2({ /* port: a Halo 2 line's picture at its start (its medal's: h2_hud.c), the words after it */ short h2_hud_message_picture(wchar_t c, int32_t font_index, short x, short top, short line_height, real alpha); short across = h2_hud_message_picture(words[0], font_index, message_bounds.x0, message_bounds.y0, line_height, text_color.alpha); if (across) { words++; if (across > 0) message_bounds.x0 += across; } })
 				rasterizer_draw_unicode_string(
 					&message_bounds,
 					NULL,

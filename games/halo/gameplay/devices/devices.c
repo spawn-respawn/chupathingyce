@@ -527,7 +527,7 @@ boolean device_update(
 		}
 	}
 
-	if (device->device.position_group_index != NONE HALO2(&& __extension__ ({ boolean machine_port_gear_position(long device_index, real *position); real gear_group_value; /* port: a Halo 2 gear's turn its own (machine_update), not pulled back to its group's value each update (device_machines.c) */ !machine_port_gear_position(device_index, &gear_group_value); })))
+	if (device->device.position_group_index != NONE HALO2(&& __extension__ ({ boolean machine_port_gear_position(int32_t device_index, real *position); real gear_group_value; /* port: a Halo 2 gear's turn its own (machine_update), not pulled back to its group's value each update (device_machines.c) */ !machine_port_gear_position(device_index, &gear_group_value); })))
 	{
 		struct device_group_datum *group = device_group_lookup(device->device.position_group_index);
 
@@ -611,7 +611,7 @@ real device_get_position(
 	/* port: a device deleted since the script had it is none (#1861) */
 	if (object_try_and_get(device_index))
 	{
-		struct device_datum *device = device_get(device_index); HALO2({ boolean machine_port_gear_position(long device_index, real *position); real gear_position; if (machine_port_gear_position(device_index, &gear_position)) return gear_position; })
+		struct device_datum *device = device_get(device_index); HALO2({ boolean machine_port_gear_position(int32_t device_index, real *position); real gear_position; if (machine_port_gear_position(device_index, &gear_position)) return gear_position; })
 
 		return device->device.position;
 	}
@@ -862,7 +862,7 @@ static boolean device_group_change(
 	}
 
 	return changed;
-} HALO2(void device_h2_placement_scale( long device_index, void const *scenario_device) { extern boolean h2_rules_level(void); real scale; memcpy(&scale, (byte const *)scenario_device + 0x38, sizeof(scale)); if (h2_rules_level() && scale > 0.05f && scale < 20.f && scale != 1.f) { struct object_datum *object = object_get(device_index); object_disconnect_from_map(device_index); object->object.scale = scale; object_compute_node_matrices(device_index); object_reconnect_to_map(device_index, NULL); } })
+} HALO2(void device_h2_placement_scale( int32_t device_index, void const *scenario_device) { extern boolean h2_rules_level(void); real scale; memcpy(&scale, (byte const *)scenario_device + 0x38, sizeof(scale)); if (h2_rules_level() && scale > 0.05f && scale < 20.f && scale != 1.f) { struct object_datum *object = object_get(device_index); object_disconnect_from_map(device_index); object->object.scale = scale; object_compute_node_matrices(device_index); object_reconnect_to_map(device_index, NULL); } })
 
 void device_one_sided_set(
 	int32_t device_index,
@@ -1065,7 +1065,7 @@ boolean device_set_desired_position(
 			return device_group_set_desired_value(
 				device->device.position_group_index,
 				position);
-		} HALO2({ boolean h2_scripts_device_move(long device_index, real position); return h2_scripts_device_move(device_index, position); })
+		} HALO2({ boolean h2_scripts_device_move(int32_t device_index, real position); return h2_scripts_device_move(device_index, position); })
 	}
 
 	return FALSE;

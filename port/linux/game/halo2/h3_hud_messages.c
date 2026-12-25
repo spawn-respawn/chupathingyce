@@ -178,7 +178,7 @@ struct h3hm_line
 {
 	wchar_t text[H3HM_TEXT];
 	unsigned char context;
-	long start;                     /* (the game's tick it was told at) */
+	int32_t start;                     /* (the game's tick it was told at) */
 };
 
 /* ---------- globals */
@@ -186,8 +186,8 @@ struct h3hm_line
 static struct
 {
 	boolean tried, loaded;
-	unsigned long serial;
-	long scenario_index;
+	uint32_t serial;
+	int32_t scenario_index;
 
 	/* (by the place in h3_medals.c's table) */
 	unsigned char excluded[H3HM_EVENTS];    /* (the audience left out plus one; 0 none) */
@@ -196,19 +196,19 @@ static struct
 
 	struct
 	{
-		long count;
+		int32_t count;
 		struct h3hm_line lines[H3HM_LINES];
 	} shown[H3HM_LOCAL_PLAYERS];
 
 	/* what was so at the last tick */
-	long tick;
+	int32_t tick;
 	boolean over;
-	long ticks_left;
+	int32_t ticks_left;
 	unsigned char standing[H3HM_PLAYERS];
 	unsigned char team_standing[H3HM_TEAMS];
-	long carried[H3HM_PLAYERS];             /* (the flag or ball weapon carried; NONE) */
-	long carried_team[H3HM_PLAYERS];        /* (a flag's team) */
-	long quiet_until[H3HM_PLAYERS];         /* (no "dropped" before this tick: it was scored or sent home) */
+	int32_t carried[H3HM_PLAYERS];             /* (the flag or ball weapon carried; NONE) */
+	int32_t carried_team[H3HM_PLAYERS];        /* (a flag's team) */
+	int32_t quiet_until[H3HM_PLAYERS];         /* (no "dropped" before this tick: it was scored or sent home) */
 	boolean away[H3HM_TEAMS];               /* (a team's flag was dropped and is not home yet) */
 
 	/* (tests: the lines in another of Halo 3's fonts and at another size, 0 as measured) */
@@ -266,7 +266,7 @@ static boolean h3hm_wanted(void)
 
 static void h3hm_forget(void)
 {
-	long k;
+	int32_t k;
 
 	memset(h3hm.shown, 0, sizeof(h3hm.shown));
 	memset(h3hm.standing, 0, sizeof(h3hm.standing));
@@ -282,17 +282,17 @@ static void h3hm_forget(void)
 
 /* UTF-8 to wide characters (the map's text; letters past the first plane
 left out) */
-static void h3hm_wide(wchar_t *out, long size, char const *in)
+static void h3hm_wide(wchar_t *out, int32_t size, char const *in)
 {
 	unsigned char const *p = (unsigned char const *)in;
-	long n = 0;
+	int32_t n = 0;
 
 	while (p && *p && n < size - 1)
 	{
-		unsigned long c = *p++;
+		uint32_t c = *p++;
 
 		if (c >= 0xE0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80 && c < 0xF0)
-			c = ((c & 0x0F) << 12) | ((unsigned long)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
+			c = ((c & 0x0F) << 12) | ((uint32_t)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
 		else if (c >= 0xC0 && c < 0xE0 && (p[0] & 0xC0) == 0x80)
 			c = ((c & 0x1F) << 6) | (p[0] & 0x3F), p += 1;
 		else if (c >= 0x80)
@@ -306,7 +306,7 @@ static void h3hm_wide(wchar_t *out, long size, char const *in)
 in the teams' order */
 static void h3hm_read_team_names(struct h3_cache *cache)
 {
-	long tag = h3_cache_find_tag(cache, 'unic', "multiplayer\\team_names"), first = 0, count = 0, k;
+	int32_t tag = h3_cache_find_tag(cache, 'unic', "multiplayer\\team_names"), first = 0, count = 0, k;
 
 	memset(h3hm.team_names, 0, sizeof(h3hm.team_names));
 	if (tag == NONE || !h3_cache_unic_range(cache, tag, &first, &count))
@@ -316,13 +316,13 @@ static void h3hm_read_team_names(struct h3_cache *cache)
 	}
 	for (k = 0; k < count && k < H3HM_TEAMS; k++)
 	{
-		unsigned long id = 0;
+		uint32_t id = 0;
 		char const *text = h3_cache_locale_text_at(cache, first + k, &id);
 
 		if (text)
 			h3hm_wide(h3hm.team_names[k], NUMBEROF(h3hm.team_names[k]), text);
 		if (h3hm_log())
-			platform_log("h3 messages: team %ld: [%s] \"%s\"", k, h3_cache_string(cache, id), text ? text : "");
+			platform_log("h3 messages: team %d: [%s] \"%s\"", k, h3_cache_string(cache, id), text ? text : "");
 	}
 }
 
@@ -332,20 +332,20 @@ against the table's */
 static void h3hm_read(struct h3_cache *cache)
 {
 	static unsigned short const lists[] = { 0x88, 0x94, 0xA0, 0xAC, 0xB8, 0xC4, 0xD0, 0xDC, 0xE8, 0xF4, 0x100 };
-	long globals = h3_cache_find_tag(cache, 'mulg', NULL), count, list, k, index = 0, first = 0, range = 0;
+	int32_t globals = h3_cache_find_tag(cache, 'mulg', NULL), count, list, k, index = 0, first = 0, range = 0;
 	struct h3_cache_tag t;
-	unsigned long runtime, elements;
+	uint32_t runtime, elements;
 
 	if (globals == NONE || !h3_cache_tag_get(cache, globals, &t) || !h3_cache_block(cache, t.address + 0xC, 0x228, &count, &runtime) || count < 1)
 		return;
 	h3_cache_unic_range(cache, h3_cache_reference(cache, runtime + 0x60), &first, &range);
-	for (list = 0; list < (long)NUMBEROF(lists); list++)
+	for (list = 0; list < (int32_t)NUMBEROF(lists); list++)
 	{
 		if (!h3_cache_block(cache, runtime + lists[list], 0x104, &count, &elements))
 			continue;
 		for (k = 0; k < count && index < H3HM_EVENTS; k++, index++)
 		{
-			unsigned char const *e = h3_cache_at(cache, elements + 0x104 * (unsigned long)k, 0x40);
+			unsigned char const *e = h3_cache_at(cache, elements + 0x104 * (uint32_t)k, 0x40);
 			int kind, event, audience;
 
 			if (!e || !h3_medals_event_entry(index, &kind, &event, &audience, NULL, NULL) || kind != list ||
@@ -358,14 +358,14 @@ static void h3hm_read(struct h3_cache *cache)
 			h3hm.context[index] = e[0xC] < H3HM_CONTEXTS ? e[0xC] : H3HM_CONTEXT_NEUTRAL;
 			if (h3hm_log())
 			{
-				unsigned long display = (unsigned long)e[0x10] | (unsigned long)e[0x11] << 8 | (unsigned long)e[0x12] << 16 | (unsigned long)e[0x13] << 24;
+				uint32_t display = (uint32_t)e[0x10] | (uint32_t)e[0x11] << 8 | (uint32_t)e[0x12] << 16 | (uint32_t)e[0x13] << 24;
 				char const *text = h3_cache_locale_text(cache, display, first, range);
 				char bytes[2 * 0x40 + 1];
-				long b;
+				int32_t b;
 
 				for (b = 0; b < 0x40; b++)
 					snprintf(bytes + 2 * b, 3, "%02x", e[b]);
-				platform_log("h3 messages: list %ld entry %ld: event %d audience %d without %d context %d [%s] \"%s\" %s", list, k, event, audience,
+				platform_log("h3 messages: list %d entry %d: event %d audience %d without %d context %d [%s] \"%s\" %s", list, k, event, audience,
 					(int)h3hm.excluded[index] - 1, (int)h3hm.context[index], h3_cache_string(cache, display), text ? text : "", bytes);
 			}
 		}
@@ -398,9 +398,9 @@ static boolean h3hm_level(void)
 	return h3hm.loaded;
 }
 
-static long h3hm_absolute(long player_index)
+static int32_t h3hm_absolute(int32_t player_index)
 {
-	long absolute = player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute = player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 
 	return absolute >= 0 && absolute < H3HM_PLAYERS ? absolute : NONE;
 }
@@ -408,7 +408,7 @@ static long h3hm_absolute(long player_index)
 /* a line onto a local player's list: the newest first */
 static void h3hm_show(short local_player_index, wchar_t const *text, int context)
 {
-	long k;
+	int32_t k;
 
 	if (local_player_index < 0 || local_player_index >= H3HM_LOCAL_PLAYERS || !text || !text[0])
 		return;
@@ -446,16 +446,16 @@ static void h3hm_show(short local_player_index, wchar_t const *text, int context
 		for (k = 0; k < H3HM_TEXT - 1 && text[k]; k++)
 			plain[k] = text[k] < 0x7F ? (char)text[k] : '?';
 		plain[k] = 0;
-		platform_log("h3 messages: tick %ld local player %d context %d: \"%s\"", (long)game_time_get(), (int)local_player_index, context, plain);
+		platform_log("h3 messages: tick %d local player %d context %d: \"%s\"", (int32_t)game_time_get(), (int)local_player_index, context, plain);
 	}
 }
 
-static wchar_t const *h3hm_team_name(long team_index)
+static wchar_t const *h3hm_team_name(int32_t team_index)
 {
 	return team_index >= 0 && team_index < H3HM_TEAMS ? h3hm.team_names[team_index] : L"";
 }
 
-static void h3hm_append(wchar_t *out, long out_count, long *length, wchar_t const *text)
+static void h3hm_append(wchar_t *out, int32_t out_count, int32_t *length, wchar_t const *text)
 {
 	while (text && *text && *length < out_count - 1)
 		out[(*length)++] = *text++;
@@ -463,18 +463,18 @@ static void h3hm_append(wchar_t *out, long out_count, long *length, wchar_t cons
 }
 
 /* an entry's words with the names put in */
-static void h3hm_words(wchar_t const *text, long cause_player_index, long effect_player_index, long cause_team, long effect_team, wchar_t *out,
-	long out_count)
+static void h3hm_words(wchar_t const *text, int32_t cause_player_index, int32_t effect_player_index, int32_t cause_team, int32_t effect_team, wchar_t *out,
+	int32_t out_count)
 {
 	struct player_datum *cause = cause_player_index != NONE ? player_try_and_get(cause_player_index) : NULL;
 	struct player_datum *effect = effect_player_index != NONE ? player_try_and_get(effect_player_index) : NULL;
-	long length = 0;
+	int32_t length = 0;
 
 	out[0] = 0;
 	while (*text && length < out_count - 1)
 	{
 		wchar_t const *name = NULL;
-		long skip = 0;
+		int32_t skip = 0;
 
 		if (!wcsncmp(text, L"#cause_player", 13))
 			name = cause ? cause->name : L"", skip = 13;
@@ -499,7 +499,7 @@ static void h3hm_words(wchar_t const *text, long cause_player_index, long effect
 static boolean h3hm_known(int list, int event)
 {
 	int kind, number, audience;
-	long k;
+	int32_t k;
 
 	for (k = 0; h3_medals_event_entry(k, &kind, &number, &audience, NULL, NULL); k++)
 	{
@@ -512,7 +512,7 @@ static boolean h3hm_known(int list, int event)
 /* an event told: each local player the line of the most particular
 audience he is in, the announcer that entry's sound once. FALSE: the map
 has no such event */
-static boolean h3hm_tell(int list, int event, long cause_player_index, long effect_player_index, long cause_team, long effect_team)
+static boolean h3hm_tell(int list, int event, int32_t cause_player_index, int32_t effect_player_index, int32_t cause_team, int32_t effect_team)
 {
 	boolean teams = game_engine_has_teams();
 	struct player_datum *cause = cause_player_index != NONE ? player_try_and_get(cause_player_index) : NULL;
@@ -527,18 +527,18 @@ static boolean h3hm_tell(int list, int event, long cause_player_index, long effe
 	if (teams && effect && effect_team == NONE)
 		effect_team = effect->team_index;
 	if (h3hm_log())
-		platform_log("h3 messages: tick %ld list %d event %d: cause player %ld team %ld, effect player %ld team %ld", (long)game_time_get(), list, event,
+		platform_log("h3 messages: tick %d list %d event %d: cause player %d team %d, effect player %d team %d", (int32_t)game_time_get(), list, event,
 			h3hm_absolute(cause_player_index), cause_team, h3hm_absolute(effect_player_index), effect_team);
 	for (local = 0; local < H3HM_LOCAL_PLAYERS; local++)
 	{
-		long player_index = local_player_get_player_index(local), a, k;
+		int32_t player_index = local_player_get_player_index(local), a, k;
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		boolean in[H3HM_AUDIENCES];
 		static unsigned char const order[H3HM_AUDIENCES] = { H3HM_AUDIENCE_CAUSE_PLAYER, H3HM_AUDIENCE_EFFECT_PLAYER, H3HM_AUDIENCE_CAUSE_TEAM,
 			H3HM_AUDIENCE_EFFECT_TEAM, H3HM_AUDIENCE_ALL };
 		wchar_t const *text = NULL;
 		char const *sound = NULL;
-		long found = NONE;
+		int32_t found = NONE;
 
 		if (!player)
 			continue;
@@ -583,17 +583,17 @@ static boolean h3hm_tell(int list, int event, long cause_player_index, long effe
 /* ---------- what each tick raises */
 
 /* the flag or the ball a player's unit carries (NONE: none), a flag's team */
-static long h3hm_carried(struct player_datum const *player, long *team)
+static int32_t h3hm_carried(struct player_datum const *player, int32_t *team)
 {
 	struct unit_datum *unit = player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
-	long k;
+	int32_t k;
 
 	*team = NONE;
 	if (!unit)
 		return NONE;
 	for (k = 0; k < MAXIMUM_WEAPONS_PER_UNIT; k++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[k];
+		int32_t weapon_index = unit->unit.weapon_object_indices[k];
 		struct object_datum *weapon = weapon_index != NONE ? object_try_and_get(weapon_index) : NULL;
 
 		if (weapon && weapon_is_flag(weapon_index))
@@ -614,14 +614,14 @@ static void h3hm_update_carriers(void)
 		global_variant.game_engine_index == game_engine_oddball ? H3HM_LIST_ODDBALL : NONE;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (list == NONE)
 		return;
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = h3hm_absolute(iterator.datum_index), team = NONE, weapon_index, flag_team, other;
+		int32_t absolute = h3hm_absolute(iterator.datum_index), team = NONE, weapon_index, flag_team, other;
 
 		if (absolute == NONE)
 			continue;
@@ -652,12 +652,12 @@ static void h3hm_update_carriers(void)
 /* the time left: each of the lists' marks as it is passed */
 static void h3hm_update_time(void)
 {
-	static struct { long seconds; short event; } const marks[] =
+	static struct { int32_t seconds; short event; } const marks[] =
 	{
 		{ 30 * 60, H3HM_GENERAL_MINUTES_30_LEFT }, { 15 * 60, H3HM_GENERAL_MINUTES_15_LEFT }, { 5 * 60, H3HM_GENERAL_MINUTES_5_LEFT },
 		{ 60, H3HM_GENERAL_MINUTE_1_LEFT }, { 30, H3HM_GENERAL_SECONDS_30_LEFT }, { 10, H3HM_GENERAL_SECONDS_10_LEFT },
 	};
-	long limit = game_variant_options_get()->time_limit, left, k;
+	int32_t limit = game_variant_options_get()->time_limit, left, k;
 
 	if (limit <= 0 || h3hm.over)
 	{
@@ -665,9 +665,9 @@ static void h3hm_update_time(void)
 		return;
 	}
 	left = limit * 60L * TICKS_PER_SECOND - game_time_get();
-	for (k = 0; k < (long)NUMBEROF(marks) && h3hm.ticks_left != NONE; k++)
+	for (k = 0; k < (int32_t)NUMBEROF(marks) && h3hm.ticks_left != NONE; k++)
 	{
-		long mark = marks[k].seconds * TICKS_PER_SECOND;
+		int32_t mark = marks[k].seconds * TICKS_PER_SECOND;
 
 		if (h3hm.ticks_left > mark && left <= mark)
 			h3hm_tell(H3HM_LIST_GENERAL, marks[k].event, NONE, NONE, NONE, NONE);
@@ -682,8 +682,8 @@ told before a first standing is known */
 static void h3hm_update_lead(void)
 {
 	boolean teams = game_engine_has_teams();
-	long scores[H3HM_PLAYERS], best = 0, at_best = 0, count = 0, k;
-	long members[H3HM_PLAYERS];
+	int32_t scores[H3HM_PLAYERS], best = 0, at_best = 0, count = 0, k;
+	int32_t members[H3HM_PLAYERS];
 	struct data_iterator iterator;
 	struct player_datum *player;
 
@@ -695,7 +695,7 @@ static void h3hm_update_lead(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long slot = teams ? player->team_index : h3hm_absolute(iterator.datum_index);
+		int32_t slot = teams ? player->team_index : h3hm_absolute(iterator.datum_index);
 
 		if (player->quit_out_of_game || slot < 0 || slot >= (teams ? H3HM_TEAMS : H3HM_PLAYERS) || members[slot] != NONE)
 			continue;
@@ -712,7 +712,7 @@ static void h3hm_update_lead(void)
 		unsigned char *standing = teams ? &h3hm.team_standing[k] : &h3hm.standing[k];
 		unsigned char now = members[k] == NONE ? H3HM_STANDING_UNKNOWN : scores[k] < best ? H3HM_STANDING_BEHIND :
 			at_best > 1 ? H3HM_STANDING_TIED : H3HM_STANDING_AHEAD;
-		long cause_player = teams ? NONE : members[k], cause_team = teams ? k : NONE;
+		int32_t cause_player = teams ? NONE : members[k], cause_team = teams ? k : NONE;
 
 		/* (alone in the game there is no lead to speak of) */
 		if (count < 2)
@@ -735,7 +735,7 @@ static void h3hm_update_lead(void)
 /* (game_engine.c, each tick) what the tick raises */
 void h3_hud_messages_update(void)
 {
-	long now, list;
+	int32_t now, list;
 	boolean over;
 
 	if (!h3hm_level() || !player_data)
@@ -774,9 +774,9 @@ boolean h3_hud_messages_level(void)
 
 /* (game_engine_ctf.c) a flag scored with, a flag returned by a player's
 touch, a flag gone home by itself. TRUE: told here */
-boolean h3_hud_messages_flag_captured(long player_index, long team_index)
+boolean h3_hud_messages_flag_captured(int32_t player_index, int32_t team_index)
 {
-	long absolute = h3hm_absolute(player_index);
+	int32_t absolute = h3hm_absolute(player_index);
 
 	if (!h3hm_level())
 		return FALSE;
@@ -789,7 +789,7 @@ boolean h3_hud_messages_flag_captured(long player_index, long team_index)
 }
 
 /* (team_index: the flag's) */
-boolean h3_hud_messages_flag_returned(long player_index, long team_index)
+boolean h3_hud_messages_flag_returned(int32_t player_index, int32_t team_index)
 {
 	if (!h3hm_level())
 		return FALSE;
@@ -809,7 +809,7 @@ boolean h3_hud_messages_ball_reset(void)
 /* (h3_medals.c) a line of the level's events for a local player, drawn
 here: its entry's place in the table gives its colour. FALSE: not here
 (the engine's own message list then) */
-boolean h3_hud_messages_line(short local_player_index, wchar_t const *text, long entry)
+boolean h3_hud_messages_line(short local_player_index, wchar_t const *text, int32_t entry)
 {
 	if (!h3hm_level())
 		return FALSE;
@@ -868,7 +868,7 @@ place, the older ones each a line lower */
 void h3_hud_messages_draw(short local_player_index)
 {
 	float height = (float)(render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0), scale = height / 720.0f;
-	long now = game_time_get(), k, row = 0, player_index;
+	int32_t now = game_time_get(), k, row = 0, player_index;
 	struct player_datum *player;
 	boolean dead, curved;
 	float canvas_x = 0.0f, canvas_y = 0.0f;
@@ -890,7 +890,7 @@ void h3_hud_messages_draw(short local_player_index)
 	for (k = 0; k < h3hm.shown[local_player_index].count; k++)
 	{
 		struct h3hm_line const *line = &h3hm.shown[local_player_index].lines[k];
-		long age = now - line->start, fading = age - H3HM_STEADY_TICKS, length = (long)wcslen(line->text), c;
+		int32_t age = now - line->start, fading = age - H3HM_STEADY_TICKS, length = (int32_t)wcslen(line->text), c;
 		unsigned char const *flash = h3hm_flash[line->context < H3HM_CONTEXTS ? line->context : H3HM_CONTEXT_NEUTRAL];
 		unsigned char rgb[3];
 		float alpha = 1.0f, x = (H3HM_LINE_LEFT + (dead ? H3HM_DEAD_LEFT : 0.0f)) * scale;
@@ -1003,7 +1003,7 @@ their place in the game, -1 none) */
 boolean h3_hud_messages_test_command(char const *command)
 {
 	int list = 0, event = 0, cause = -1, effect = -1, cause_team = -1, effect_team = -1;
-	long cause_player_index = NONE, effect_player_index = NONE;
+	int32_t cause_player_index = NONE, effect_player_index = NONE;
 	struct data_iterator iterator;
 
 	if (!strncmp(command, "@equip msgfont ", 15))

@@ -33,10 +33,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BURST = ROOT / "port" / "linux" / "game" / "halo2" / "h2_burst.c"
-WEAPONS = ROOT / "source" / "items" / "weapons.c"
-BIPEDS = ROOT / "source" / "units" / "bipeds.c"
+WEAPONS = ROOT / "games" / "halo" / "gameplay" / "items" / "weapons.c"
+BIPEDS = ROOT / "games" / "halo" / "gameplay" / "units" / "bipeds.c"
 SPEC_PLAY = ROOT / "port" / "linux" / "game" / "halo2" / "h2_spec_play.c"
-PROJECTILES = ROOT / "source" / "items" / "projectiles.c"
+PROJECTILES = ROOT / "games" / "halo" / "gameplay" / "items" / "projectiles.c"
 H2_PROJECTILES = ROOT / "port" / "linux" / "game" / "halo2" / "h2_projectiles.c"
 
 

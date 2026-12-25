@@ -270,7 +270,7 @@ permutation's first unused word: the beach bushes 2 to 4 times their
 model's size, its node matrices and bounds again, scaled */
 #include <string.h>
 void halo2_scenery_placed(
-	long object_index,
+	int32_t object_index,
 	struct scenario_scenery_datum *scenario_scenery)
 {
 {
@@ -284,9 +284,9 @@ void halo2_scenery_placed(
 	light's key - port/linux/game/h2_lighting.h) */
 	if (h2_rules_level())
 	{
-		extern void h2_lighting_baked_object_placed(long object_index, unsigned long uid);
+		extern void h2_lighting_baked_object_placed(int32_t object_index, uint32_t uid);
 
-		h2_lighting_baked_object_placed(object_index, (unsigned long)permutation->unused2[1]);
+		h2_lighting_baked_object_placed(object_index, (uint32_t)permutation->unused2[1]);
 	}
 	if (h2_rules_level() && scale > 0.05f && scale < 20.f && scale != 1.f)
 	{

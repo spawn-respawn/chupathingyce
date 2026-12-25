@@ -25,9 +25,9 @@ enum
 };
 
 /* milliseconds from since to now, the clock's 32 bits wrapping */
-static unsigned long elapsed(unsigned long now, unsigned long since)
+static uint32_t elapsed(uint32_t now, uint32_t since)
 {
-	return (unsigned long)(unsigned int)(now - since);
+	return (uint32_t)(unsigned int)(now - since);
 }
 
 char const delta_only_text[] = "Delta players only here. Get Chupathingy: chupathingy.org";
@@ -43,7 +43,7 @@ int delta_only_step(
 	int machine,
 	int present,
 	int kind,
-	unsigned long now)
+	uint32_t now)
 {
 	if (machine < 0 || machine >= DELTA_ONLY_MACHINES)
 		return _delta_only_nothing;
@@ -81,7 +81,7 @@ int delta_only_step(
 void delta_only_told(
 	struct delta_only *rules,
 	int machine,
-	unsigned long now)
+	uint32_t now)
 {
 	if (machine < 0 || machine >= DELTA_ONLY_MACHINES || rules->state[machine] != _state_waiting)
 		return;
@@ -92,7 +92,7 @@ void delta_only_told(
 void delta_only_dropped(
 	struct delta_only *rules,
 	int machine,
-	unsigned long now)
+	uint32_t now)
 {
 	if (machine < 0 || machine >= DELTA_ONLY_MACHINES)
 		return;

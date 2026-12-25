@@ -355,7 +355,7 @@ struct spv3_hash
 	char name[SPV3_PATH_SIZE];
 	char sha256[65];
 	long long size;
-	unsigned long seconds, nanoseconds;
+	uint32_t seconds, nanoseconds;
 	/* held by this look: written back */
 	int used;
 };
@@ -369,10 +369,10 @@ static int spv3_hash_line_parse(const char *line, struct spv3_hash *hash)
 {
 	char sha256[80], name[SPV3_PATH_SIZE + 16];
 	long long size = -1;
-	unsigned long seconds = 0, nanoseconds = 0;
+	uint32_t seconds = 0, nanoseconds = 0;
 	int index;
 
-	if (sscanf(line, "%79s %lld %lu %lu %175s", sha256, &size, &seconds, &nanoseconds, name) != 5)
+	if (sscanf(line, "%79s %lld %u %u %175s", sha256, &size, &seconds, &nanoseconds, name) != 5)
 		return 0;
 	if (strlen(sha256) != 64 || size < 0 || strlen(name) >= SPV3_PATH_SIZE)
 		return 0;
@@ -392,14 +392,14 @@ static int spv3_hash_line_parse(const char *line, struct spv3_hash *hash)
 
 static void spv3_hash_line_format(const struct spv3_hash *hash, char *line, size_t size)
 {
-	snprintf(line, size, "%s %lld %lu %lu %s\n", hash->sha256, hash->size, hash->seconds, hash->nanoseconds,
+	snprintf(line, size, "%s %lld %u %u %s\n", hash->sha256, hash->size, hash->seconds, hash->nanoseconds,
 		hash->name);
 }
 
 /* the hash kept for a file of that name, size and modification time (marked
 held), or NULL: one of the name with another size or time is not it */
 static const char *spv3_hash_kept(struct spv3_hash *hashes, int count, const char *name, long long size,
-	unsigned long seconds, unsigned long nanoseconds)
+	uint32_t seconds, uint32_t nanoseconds)
 {
 	int index;
 
@@ -421,7 +421,7 @@ static const char *spv3_hash_kept(struct spv3_hash *hashes, int count, const cha
 
 /* a file's hash kept (in place of its name's line, if any): the new count */
 static int spv3_hash_keep(struct spv3_hash *hashes, int count, int maximum, const char *name, long long size,
-	unsigned long seconds, unsigned long nanoseconds, const char *sha256)
+	uint32_t seconds, uint32_t nanoseconds, const char *sha256)
 {
 	int index;
 
@@ -564,7 +564,7 @@ static int spv3_file_outdated(const char *folder, const struct spv3_file *file, 
 		/* (kept from a session before, for the file as it is now: not
 		read again) */
 		const char *kept = spv3_hash_kept(spv3_hashes, spv3_hash_count, local, size,
-			(unsigned long)information.modification_seconds, (unsigned long)information.modification_nanoseconds);
+			(uint32_t)information.modification_seconds, (uint32_t)information.modification_nanoseconds);
 
 		if (kept)
 		{
@@ -576,7 +576,7 @@ static int spv3_file_outdated(const char *folder, const struct spv3_file *file, 
 			if (!spv3_file_sha256(path, hex))
 				return 1;
 			spv3_hash_count = spv3_hash_keep(spv3_hashes, spv3_hash_count, SPV3_HASHES_MAXIMUM, local, size,
-				(unsigned long)information.modification_seconds, (unsigned long)information.modification_nanoseconds,
+				(uint32_t)information.modification_seconds, (uint32_t)information.modification_nanoseconds,
 				hex);
 			spv3_hashes_changed = 1;
 			spv3_files_read++;

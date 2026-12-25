@@ -723,7 +723,7 @@ static boolean hud_multitexture_overlay_gearbox_pair(
 		_hud_multitexture_overlay_blend_function_subtract,
 	};
 	/* (said once for each map loaded: ce_gearbox_maps_loads) */
-	static unsigned long logged_load = 0;
+	static uint32_t logged_load = 0;
 	boolean listed = ce_gearbox_map_relies_on(_ce_look_gearbox_multitexture_blend_modes);
 	short pair;
 
@@ -2403,7 +2403,7 @@ boolean hud_numbers_unscaled_size(
 	real *width,
 	real *height)
 {
-	long hud_number_index = interface_get_tag_index(_interface_hud_digits);
+	int32_t hud_number_index = interface_get_tag_index(_interface_hud_digits);
 	struct hud_number_definition const *hud_number;
 	struct bitmap_data const *bitmap = NULL;
 	real_rectangle2d const *clip = NULL;

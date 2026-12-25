@@ -62,7 +62,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 void platform_log(char const *format, ...);
 const char *platform_folder(enum port_folder folder);
 /* cache_files.c's */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 /* Delta Peer's (port/linux/src/delta_peer_game.c): whether a machine speaks
 Delta with this host (1), not (0), not known yet (-1) */
 int delta_peer_game_machine_session(int machine_index);
@@ -70,18 +70,18 @@ int delta_peer_game_machine_session(int machine_index);
 boolean network_damage_dealing_report(void);
 /* network_distributed.c's: a machine's address as text (no port), for the
 private log; a suspect's line in cheaters.txt; and the host's bans */
-void network_distributed_machine_address(long machine_index, char *text, long size);
-void network_distributed_address_text(unsigned long address, char *text, long size);
-void network_distributed_note_suspect(long machine_index, char const *names, char const *reason);
-void network_distributed_ban_until(long machine_index, unsigned long address, char const *names, char const *reason,
-	unsigned long until);
+void network_distributed_machine_address(int32_t machine_index, char *text, int32_t size);
+void network_distributed_address_text(uint32_t address, char *text, int32_t size);
+void network_distributed_note_suspect(int32_t machine_index, char const *names, char const *reason);
+void network_distributed_ban_until(int32_t machine_index, uint32_t address, char const *names, char const *reason,
+	uint32_t until);
 /* server_ce.c's: Custom Edition players, the server machine's own */
-boolean server_ce_player(long machine_index, long controller_index, unsigned long *address);
-boolean server_ce_kick(long machine_index, long controller_index, unsigned long *address);
+boolean server_ce_player(int32_t machine_index, int32_t controller_index, uint32_t *address);
+boolean server_ce_kick(int32_t machine_index, int32_t controller_index, uint32_t *address);
 #ifdef HALO_COMBAT_FORGE
 /* (the test module's, tools/tests/combat_forge: a bot it plays as a cheater,
 looked at as a player's machine) */
-int combat_forge_machine_is_cheater(long machine_index);
+int combat_forge_machine_is_cheater(int32_t machine_index);
 void combat_forge_frame(void);
 #endif
 
@@ -112,7 +112,7 @@ enum
 
 struct weapon_entry
 {
-	long definition_index;
+	int32_t definition_index;
 	struct combat_log_weapon weapon;
 };
 
@@ -126,33 +126,33 @@ static struct
 	/* the game being logged (a game in progress hosted), by the game's
 	time going on */
 	boolean in_game;
-	long last_tick;
-	long frames;
+	int32_t last_tick;
+	int32_t frames;
 	/* each slot: the player it is (datum index), their unit (a new one is a
 	new life), and their machine */
 	struct
 	{
-		long player_index;
-		long unit_index;
-		long machine_index;
-		long controller_index;
+		int32_t player_index;
+		int32_t unit_index;
+		int32_t machine_index;
+		int32_t controller_index;
 		/* who they were when last seen */
 		struct combat_log_player who;
 		/* the killer's aim as their killing blow landed, this tick */
 		float aim_error;
-		long aim_error_tick;
+		int32_t aim_error_tick;
 		/* their last shot's hit on a player: its tick, damage and the
 		object it hit's outermost parent (one impact on a vehicle hits each
 		rider: one hit) */
-		long impact_tick;
-		long impact_definition_index;
-		long impact_parent_index;
+		int32_t impact_tick;
+		int32_t impact_definition_index;
+		int32_t impact_parent_index;
 		/* an action to do: what (combat_log_action, none for none), why,
 		and when to try again */
 		int action;
 		int rule;
 		char evidence[COMBAT_LOG_EVIDENCE_SIZE];
-		unsigned long action_time;
+		uint32_t action_time;
 	} slots[COMBAT_LOG_SLOTS];
 	/* each machine: who is on it this server's run (its id, from its join),
 	as last seen, and when (the wall clock) */
@@ -163,18 +163,18 @@ static struct
 		struct combat_log_player who;
 	} machines[HOST_EVIDENCE_MACHINES];
 	long long session;
-	long joins;
+	int32_t joins;
 	/* each machine's refusals counted when last looked at */
-	unsigned long refusals[HOST_EVIDENCE_MACHINES][NUMBER_OF_HOST_EVIDENCE_KINDS];
-	unsigned long refusals_time;
+	uint32_t refusals[HOST_EVIDENCE_MACHINES][NUMBER_OF_HOST_EVIDENCE_KINDS];
+	uint32_t refusals_time;
 	struct weapon_entry weapons[WEAPON_CACHE_SIZE];
 	/* the time the hooks took (HALO_COMBAT_LOG_TIMING), microseconds, and the
 	ticks it was over */
 	boolean timing;
 	double timed_microseconds;
-	long timed_ticks;
-	long timed_lines;
-	long timed_start_tick;
+	int32_t timed_ticks;
+	int32_t timed_lines;
+	int32_t timed_start_tick;
 } server_combat;
 
 /* ---------- private code */
@@ -214,10 +214,10 @@ static void configure_defaults(
 	}
 }
 
-static long slot_of_player(
-	long player_index)
+static int32_t slot_of_player(
+	int32_t player_index)
 {
-	long absolute;
+	int32_t absolute;
 
 	if (player_index == NONE)
 		return NONE;
@@ -228,8 +228,8 @@ static long slot_of_player(
 }
 
 /* the player whose object it is (their unit, its vehicle's driver), NONE */
-static long player_of_object(
-	long object_index)
+static int32_t player_of_object(
+	int32_t object_index)
 {
 	struct unit_datum *unit = object_index != NONE ? unit_try_and_get(object_index) : NULL;
 
@@ -259,20 +259,20 @@ static long player_of_object(
 static void player_name(
 	struct player_datum const *player,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(player->name) && player->name[index] && index < size - 1; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(player->name) && player->name[index] && index < size - 1; index++)
 		text[index] = player_name_character_ascii(player->name[index]);
 	text[index] = 0;
 }
 
 /* what a machine is */
 static int client_of(
-	long machine_index,
-	long controller_index,
-	unsigned long *ce_address)
+	int32_t machine_index,
+	int32_t controller_index,
+	uint32_t *ce_address)
 {
 	int session;
 
@@ -295,9 +295,9 @@ static void identity(
 	struct player_datum const *player,
 	struct combat_log_player *out)
 {
-	long machine_index = player->network_player_data.machine_index;
-	long controller_index = player->network_player_data.controller_index;
-	unsigned long ce_address = 0;
+	int32_t machine_index = player->network_player_data.machine_index;
+	int32_t controller_index = player->network_player_data.controller_index;
+	uint32_t ce_address = 0;
 	char const *hardware_id = network_game_server_machine_hardware_id(machine_index);
 
 	csmemset(out, 0, sizeof(*out));
@@ -323,11 +323,11 @@ static void identity(
 /* a machine's player (in a slot), as the machine's join or rename: its id
 on who */
 static void machine_seen(
-	long slot,
+	int32_t slot,
 	struct combat_log_player *who)
 {
 	long long now = (long long)time(NULL);
-	long machine = who->machine;
+	int32_t machine = who->machine;
 
 	if (machine < 0 || machine >= HOST_EVIDENCE_MACHINES)
 		return;
@@ -340,7 +340,7 @@ static void machine_seen(
 		(server_combat.machines[machine].who.hardware_id[0] && who->hardware_id[0] &&
 			strcmp(server_combat.machines[machine].who.hardware_id, who->hardware_id)))
 	{
-		snprintf(who->id, sizeof(who->id), "%llx-%ld", server_combat.session, ++server_combat.joins);
+		snprintf(who->id, sizeof(who->id), "%llx-%d", server_combat.session, ++server_combat.joins);
 		server_combat.machines[machine].joined = TRUE;
 		server_combat.machines[machine].who = *who;
 		combat_log_player_seen((int)slot, who, FALSE);
@@ -364,12 +364,12 @@ static void machine_seen(
 
 /* a machine's refusals this game (host_evidence.h), as an "evidence" line */
 static void machine_evidence(
-	long slot,
-	long machine,
+	int32_t slot,
+	int32_t machine,
 	char const *why)
 {
 	char const *names[NUMBER_OF_HOST_EVIDENCE_KINDS];
-	unsigned long counts[NUMBER_OF_HOST_EVIDENCE_KINDS];
+	uint32_t counts[NUMBER_OF_HOST_EVIDENCE_KINDS];
 	int kind;
 
 	if (machine < 0 || machine >= HOST_EVIDENCE_MACHINES || !host_evidence_total(machine))
@@ -388,7 +388,7 @@ pull a tick, or every other for a latched trigger), the most projectiles
 a pull makes, and the farthest its projectiles go (none for a guided one,
 or one without a range) */
 static void weapon_from_tags(
-	long definition_index,
+	int32_t definition_index,
 	struct combat_log_weapon *out)
 {
 	struct weapon_definition *weapon;
@@ -427,9 +427,9 @@ static void weapon_from_tags(
 }
 
 static struct combat_log_weapon const *weapon_get(
-	long definition_index)
+	int32_t definition_index)
 {
-	unsigned long hash = ((unsigned long)definition_index * 2654435761u) & (WEAPON_CACHE_SIZE - 1);
+	uint32_t hash = ((uint32_t)definition_index * 2654435761u) & (WEAPON_CACHE_SIZE - 1);
 	short probe;
 
 	for (probe = 0; probe < WEAPON_CACHE_SIZE; probe++)
@@ -451,7 +451,7 @@ static struct combat_log_weapon const *weapon_get(
 static void forget_weapons(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < WEAPON_CACHE_SIZE; index++)
 		server_combat.weapons[index].definition_index = NONE;
@@ -461,7 +461,7 @@ static void forget_weapons(
 melee by its tag's name too, as Delta Stats has it */
 static int kind_of(
 	short category,
-	long definition_index)
+	int32_t definition_index)
 {
 	static unsigned char const kinds[] = {
 		_combat_log_kind_other, _combat_log_kind_fall, _combat_log_kind_bullet, _combat_log_kind_grenade,
@@ -482,10 +482,10 @@ damage at the most, by the game type's and the players' multipliers and
 the strongest of the damage's material modifiers and the unit's shield and
 body multipliers; less than 0 when it cannot be known */
 static float most_of_hit(
-	long definition_index,
-	long victim_object_index,
-	long attacker_player_index,
-	long victim_player_index,
+	int32_t definition_index,
+	int32_t victim_object_index,
+	int32_t attacker_player_index,
+	int32_t victim_player_index,
 	int kind)
 {
 	struct damage_effect_definition *definition;
@@ -532,7 +532,7 @@ static float most_of_hit(
 }
 
 static boolean object_center(
-	long object_index,
+	int32_t object_index,
 	real_point3d *center)
 {
 	struct object_datum *object = object_index != NONE ? (struct object_datum *)object_try_and_get(object_index) : NULL;
@@ -544,8 +544,8 @@ static boolean object_center(
 }
 
 /* a player's unit, or what they ride */
-static long player_unit(
-	long player_index)
+static int32_t player_unit(
+	int32_t player_index)
 {
 	struct player_datum *player = player_index != NONE && player_data ? (struct player_datum *)datum_try_and_get(player_data,
 		player_index) : NULL;
@@ -554,7 +554,7 @@ static long player_unit(
 }
 
 static void forget_slot(
-	long slot)
+	int32_t slot)
 {
 	csmemset(&server_combat.slots[slot], 0, sizeof(server_combat.slots[slot]));
 	server_combat.slots[slot].player_index = NONE;
@@ -566,7 +566,7 @@ static void forget_slot(
 static void forget_game(
 	void)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < COMBAT_LOG_SLOTS; slot++)
 		forget_slot(slot);
@@ -577,14 +577,14 @@ static void forget_game(
 /* a flagged player's action, done (TRUE), or not yet (the machine still
 joining) */
 static boolean act(
-	long slot,
+	int32_t slot,
 	struct player_datum const *player)
 {
-	long machine_index = player->network_player_data.machine_index;
-	long controller_index = player->network_player_data.controller_index;
+	int32_t machine_index = player->network_player_data.machine_index;
+	int32_t controller_index = player->network_player_data.controller_index;
 	int action = server_combat.slots[slot].action;
 	char const *rule = combat_log_rule_name(server_combat.slots[slot].rule);
-	unsigned long ce_address = 0;
+	uint32_t ce_address = 0;
 	boolean ce_player = server_ce_player(machine_index, controller_index, &ce_address);
 	char name[COMBAT_LOG_NAME_SIZE];
 	char reason[128];
@@ -607,7 +607,7 @@ static boolean act(
 	if (action == _combat_log_action_ban)
 	{
 		int minutes = combat_log_settings_get()->ban_minutes;
-		unsigned long address = ce_player ? ce_address : network_game_server_machine_address(machine_index);
+		uint32_t address = ce_player ? ce_address : network_game_server_machine_address(machine_index);
 		char ban_reason[160];
 		char detail[32];
 
@@ -624,7 +624,7 @@ static boolean act(
 		snprintf(ban_reason, sizeof(ban_reason), "banned by the %s %s: %s", COMBAT_ACTOR, detail, reason);
 		/* (as sv_ban: bans.txt's line, with the machine's hardware id) */
 		network_distributed_ban_until(ce_player ? NONE : machine_index, address, name, ban_reason,
-			minutes > 0 ? (unsigned long)time(NULL) + (unsigned long)minutes * 60 : 0);
+			minutes > 0 ? (uint32_t)time(NULL) + (uint32_t)minutes * 60 : 0);
 		server_audit("server", COMBAT_ACTOR, SERVER_ROLE_OWNER, "sv_ban", name, reason, TRUE,
 			server_combat.slots[slot].evidence);
 		error(_error_silent, "combat: banned %s %s: %s", name, detail, reason);
@@ -637,7 +637,7 @@ static void suspect_found(
 	void *context,
 	struct combat_log_suspect const *suspect)
 {
-	long slot = suspect->slot;
+	int32_t slot = suspect->slot;
 	char reason[COMBAT_LOG_EVIDENCE_SIZE + 64];
 	char names[COMBAT_LOG_NAME_SIZE];
 	struct player_datum *player;
@@ -669,11 +669,11 @@ since last looked at */
 static void note_refusals(
 	void)
 {
-	unsigned long now = system_milliseconds();
-	long machine;
+	uint32_t now = system_milliseconds();
+	int32_t machine;
 	int kind;
 
-	if ((long)(now - server_combat.refusals_time) < REFUSALS_MILLISECONDS)
+	if ((int32_t)(now - server_combat.refusals_time) < REFUSALS_MILLISECONDS)
 		return;
 	server_combat.refusals_time = now;
 	for (machine = 0; machine < HOST_EVIDENCE_MACHINES; machine++)
@@ -685,7 +685,7 @@ static void note_refusals(
 		}
 		for (kind = 0; kind < NUMBER_OF_HOST_EVIDENCE_KINDS; kind++)
 		{
-			unsigned long count = host_evidence_count(machine, (enum host_evidence_kind)kind);
+			uint32_t count = host_evidence_count(machine, (enum host_evidence_kind)kind);
 
 			if (count < server_combat.refusals[machine][kind])
 				server_combat.refusals[machine][kind] = 0;
@@ -705,15 +705,15 @@ static void update_players(
 	struct player_datum *player;
 	boolean present[COMBAT_LOG_SLOTS];
 	boolean refresh = (server_combat.frames % IDENTITY_FRAMES) == 0;
-	unsigned long now = system_milliseconds();
-	long slot;
+	uint32_t now = system_milliseconds();
+	int32_t slot;
 
 	csmemset(present, 0, sizeof(present));
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long machine_index = player->network_player_data.machine_index;
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t machine_index = player->network_player_data.machine_index;
 		boolean new_player, new_life;
 		struct unit_datum *unit;
 
@@ -752,7 +752,7 @@ static void update_players(
 		if (unit)
 			combat_log_aim((int)absolute, unit->unit.aiming_vector.i, unit->unit.aiming_vector.j, unit->unit.aiming_vector.k);
 		/* (an action waiting: done, or tried again in a second) */
-		if (server_combat.slots[absolute].action && (long)(now - server_combat.slots[absolute].action_time) >= 0)
+		if (server_combat.slots[absolute].action && (int32_t)(now - server_combat.slots[absolute].action_time) >= 0)
 		{
 			if (act(absolute, player))
 				server_combat.slots[absolute].action = _combat_log_action_none;
@@ -764,7 +764,7 @@ static void update_players(
 	{
 		if (!present[slot] && server_combat.slots[slot].player_index != NONE)
 		{
-			long machine = server_combat.slots[slot].machine_index;
+			int32_t machine = server_combat.slots[slot].machine_index;
 
 			/* (left: their reports and what was refused of them) */
 			machine_evidence(slot, machine, "leave");
@@ -802,7 +802,7 @@ void server_combat_configure(
 	combat_log_set_sinks(sink, suspect_found, NULL);
 	server_combat.keep_days = keep_days;
 	combat_log_file_configure(folder ? folder : "", keep_days,
-		(unsigned long)COMBAT_LOG_FILE_DEFAULT_MEGABYTES * 1024 * 1024);
+		(uint32_t)COMBAT_LOG_FILE_DEFAULT_MEGABYTES * 1024 * 1024);
 	if (server_combat.enabled && !settings->enabled)
 		combat_log_file_close();
 	server_combat.enabled = settings->enabled ? TRUE : FALSE;
@@ -848,7 +848,7 @@ void server_combat_update(
 	}
 	else if (!playing && server_combat.in_game)
 	{
-		long slot;
+		int32_t slot;
 
 		for (slot = 0; slot < COMBAT_LOG_SLOTS; slot++)
 		{
@@ -859,7 +859,7 @@ void server_combat_update(
 		server_combat.in_game = FALSE;
 		if (server_combat.timing && server_combat.timed_ticks > 0)
 		{
-			platform_log("combat log: %.2f microseconds of processor time a tick over %ld ticks (%ld lines)",
+			platform_log("combat log: %.2f microseconds of processor time a tick over %d ticks (%d lines)",
 				server_combat.timed_microseconds / (double)server_combat.timed_ticks, server_combat.timed_ticks,
 				server_combat.timed_lines);
 		}
@@ -875,7 +875,7 @@ void server_combat_update(
 		/* (HALO_COMBAT_LOG_TIMING: what it cost, every three minutes too) */
 		if (server_combat.timing && server_combat.timed_ticks >= TIMING_REPORT_TICKS)
 		{
-			platform_log("combat log: %.2f microseconds of processor time a tick over %ld ticks (%ld lines)",
+			platform_log("combat log: %.2f microseconds of processor time a tick over %d ticks (%d lines)",
 				server_combat.timed_microseconds / (double)server_combat.timed_ticks, server_combat.timed_ticks,
 				server_combat.timed_lines);
 			server_combat.timed_microseconds = 0.0;
@@ -892,10 +892,10 @@ void server_combat_update(
 }
 
 void server_combat_damage(
-	long object_index,
-	long definition_index,
-	long owner_player_index,
-	long owner_object_index,
+	int32_t object_index,
+	int32_t definition_index,
+	int32_t owner_player_index,
+	int32_t owner_object_index,
 	short category,
 	int area_of_effect,
 	int headshot,
@@ -904,8 +904,8 @@ void server_combat_damage(
 {
 	struct unit_datum *victim_unit;
 	struct combat_log_hit hit;
-	long victim_player_index;
-	long attacker_object_index;
+	int32_t victim_player_index;
+	int32_t attacker_object_index;
 	real_point3d victim_center, attacker_center;
 	double started = 0.0;
 
@@ -933,7 +933,7 @@ void server_combat_damage(
 		hit.reported = network_damage_dealing_report() ? 1 : 0;
 		if (hit.attacker >= 0 && !hit.area)
 		{
-			long parent_index = object_get_ultimate_parent(object_index);
+			int32_t parent_index = object_get_ultimate_parent(object_index);
 
 			hit.same_impact = server_combat.slots[hit.attacker].impact_tick == game_time_get() &&
 				server_combat.slots[hit.attacker].impact_definition_index == definition_index &&
@@ -982,17 +982,17 @@ void server_combat_damage(
 }
 
 void server_combat_report(
-	long machine_index,
+	int32_t machine_index,
 	short player_index,
-	long damage_definition_index,
-	long target_object_index,
+	int32_t damage_definition_index,
+	int32_t target_object_index,
 	int accepted,
 	char const *refusal,
 	short sight,
 	float sight_distance)
 {
 	struct unit_datum *target;
-	long slot, target_slot = NONE;
+	int32_t slot, target_slot = NONE;
 	double started = 0.0;
 
 	if (!logging())
@@ -1024,11 +1024,11 @@ void server_combat_report(
 }
 
 void server_combat_shots(
-	long owner_object_index,
-	long weapon_definition_index,
+	int32_t owner_object_index,
+	int32_t weapon_definition_index,
 	short count)
 {
-	long slot;
+	int32_t slot;
 	struct combat_log_weapon const *weapon;
 	double started = 0.0;
 
@@ -1046,8 +1046,8 @@ void server_combat_shots(
 }
 
 void server_combat_player_killed(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	int friendly_fire)
 {
 	struct combat_log_kill kill;

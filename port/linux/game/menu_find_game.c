@@ -50,7 +50,7 @@ Multiplayer menu. The pointer picks a row, a click is A, a right click B.
 
 boolean pc_menus_chupathingy(void);
 int config_boolean(char const *name);
-long ui_widget_port_active_screen_tag(void);
+int32_t ui_widget_port_active_screen_tag(void);
 void platform_log(char const *format, ...);
 boolean main_menu_is_active(void);
 boolean virtual_keyboard_active(void);
@@ -136,7 +136,7 @@ static struct
 	short pointer_x, pointer_y;
 	/* the screen of widgets under it (the Multiplayer menu): gone, it goes
 	too */
-	long under_tag;
+	int32_t under_tag;
 	/* the Xbox menus' look (as the screen opened) */
 	boolean xbox_look;
 	struct
@@ -158,7 +158,7 @@ static struct
 {
 	short state;
 	char key[48];
-	unsigned long ready_time;
+	uint32_t ready_time;
 	/* for find_game_open: the row, the line */
 	short choice;
 	char const *note;
@@ -751,7 +751,7 @@ void menu_find_game_link_update(
 	struct menu_screen_class const *class = pc_menus_chupathingy() ? &menu_find_game_page : &menu_find_game_box;
 	char key[sizeof(find_link.key)];
 	short taken = guide_match_take_link(key, (int)sizeof(key));
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean up;
 	short access;
 

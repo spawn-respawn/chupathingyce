@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DISTRIBUTED = ROOT / "port" / "linux" / "game" / "network_distributed.c"
+DISTRIBUTED = ROOT / "games" / "halo" / "multiplayer" / "native" / "network_distributed.c"
 DUAL_WIELD = ROOT / "port" / "linux" / "game" / "halo2" / "h2_dual_wield.c"
 
 

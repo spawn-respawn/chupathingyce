@@ -82,7 +82,7 @@ int h2_particle_styles_written;
 void h2_particle_style_write(void *definition, struct h2_particle_style const *style)
 {
 	unsigned char *p = (unsigned char *)definition;
-	unsigned long mark = STYLE_MARK_VALUE;
+	uint32_t mark = STYLE_MARK_VALUE;
 	int s, c;
 
 	h2_particle_styles_written = 1;
@@ -109,7 +109,7 @@ void h2_particle_style_write(void *definition, struct h2_particle_style const *s
 void h2_particle_style_child_write(void *definition, struct h2_particle_child const *child)
 {
 	unsigned char *p = (unsigned char *)definition;
-	unsigned long index = (unsigned long)child->definition_index;
+	uint32_t index = (uint32_t)child->definition_index;
 	float v1 = child->velocity[1] < 0.0f ? 0.0f : child->velocity[1], r1 = child->radius[1] < 0.0f ? 0.0f : child->radius[1];
 
 	h2_particle_children_written = 1;
@@ -126,7 +126,7 @@ void h2_particle_style_child_write(void *definition, struct h2_particle_child co
 int h2_particle_style_child(void const *definition, struct h2_particle_child *child)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark, index;
+	uint32_t mark, index;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	if (mark != STYLE_MARK_VALUE)
@@ -134,7 +134,7 @@ int h2_particle_style_child(void const *definition, struct h2_particle_child *ch
 	memcpy(&index, p + STYLE_CHILD, 4);
 	if (index == 0 || index == 0xFFFFFFFFUL)
 		return 0;
-	child->definition_index = (long)index;
+	child->definition_index = (int32_t)index;
 	memcpy(&child->rate, p + STYLE_CHILD_RATE, 4);
 	child->velocity[1] = p[STYLE_CHILD_BYTES] / 20.0f;
 	child->velocity[0] = child->velocity[1] * p[STYLE_CHILD_BYTES + 1] / 255.0f;
@@ -147,7 +147,7 @@ int h2_particle_style_child(void const *definition, struct h2_particle_child *ch
 int h2_particle_style_motion(void const *definition, float velocity[3], float dt)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	float gravity, drag, keep;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
@@ -172,7 +172,7 @@ int h2_particle_style_motion(void const *definition, float velocity[3], float dt
 int h2_particle_style_vertical(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	return mark == STYLE_MARK_VALUE && (p[STYLE_FLAGS] & H2_PARTICLE_STYLE_VERTICAL) && !HALO_ENV_ONCE("HALO_H2_NO_VERTICAL");
@@ -181,7 +181,7 @@ int h2_particle_style_vertical(void const *definition)
 float h2_particle_style_sort_bias(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	static int disabled = -1;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
@@ -196,20 +196,20 @@ float h2_particle_style_sort_bias(void const *definition)
 struct h2_particle_mesh const *h2_particle_style_mesh(void const *definition)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark, mesh;
+	uint32_t mark, mesh;
 
 	memcpy(&mark, p + STYLE_MARK, 4);
 	if (mark != STYLE_MARK_VALUE)
 		return NULL;
 	memcpy(&mesh, p + STYLE_MESH, 4);
-	return (struct h2_particle_mesh const *)(unsigned long)mesh;
+	return (struct h2_particle_mesh const *)(uint32_t)mesh;
 }
 
 int h2_particle_style_apply(void const *definition, float age_fraction, float *scale, float *fade,
 	float color_rgb[3], float pixels, float screen_height)
 {
 	unsigned char const *p = (unsigned char const *)definition;
-	unsigned long mark;
+	uint32_t mark;
 	unsigned char flags;
 
 	static int disabled = -1;

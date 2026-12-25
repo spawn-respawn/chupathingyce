@@ -28,17 +28,17 @@ death's money (the host's) */
 void game_engine_shadowrun_slayer_new_map(void);
 /* (game_engine_update) its network state and spells each tick */
 void game_engine_shadowrun_slayer_update(void);
-void game_engine_shadowrun_slayer_player_added(long player_index);
-void game_engine_shadowrun_slayer_killed(long killing_player_index, long dead_player_index, boolean friendly_fire);
+void game_engine_shadowrun_slayer_player_added(int32_t player_index);
+void game_engine_shadowrun_slayer_killed(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire);
 /* the 2005 build's Assault rules, not the 2004 build's ShadowRun */
 boolean game_engine_shadowrun_assault(void);
 /* port: Shadowrun, the reversed game (HCH's 2005 menus): Assault's rules, the ends swapped */
 boolean game_engine_shadowrun_reversed(void);
 /* a player's money (its player's 0x178), and set */
-long game_engine_shadowrun_money(long player_index);
-void game_engine_shadowrun_set_money(long player_index, long money);
+int32_t game_engine_shadowrun_money(int32_t player_index);
+void game_engine_shadowrun_set_money(int32_t player_index, int32_t money);
 /* a player's magic kills (its player's 0xA8: its creatures' kills) */
-long game_engine_shadowrun_magic_kills(long player_index);
+int32_t game_engine_shadowrun_magic_kills(int32_t player_index);
 /* whether its menus stay open (its 0x95840: the buy phase, or between
 rounds) */
 boolean game_engine_shadowrun_menus_held(void);
@@ -50,23 +50,23 @@ whether the player is the last defender near the artifact, the team's
 lives (its 0x2A2444 + 1) and whether the player is a zombie */
 struct shadowrun_hud_state
 {
-	long phase;
-	long ticks_left;
+	int32_t phase;
+	int32_t ticks_left;
 	boolean artifact_taken;
 	boolean capturing;
-	long capture_ticks;
+	int32_t capture_ticks;
 	boolean last_survivor;
-	long lives;
+	int32_t lives;
 	boolean zombie;   /* its player's 0x3F: "Z O M B I E" */
 	boolean overtime; /* the 2005 build's Assault: "Sudden Death: m:ss" (0xA0D00) */
 	/* port: the objective markers (ours, after HCH's Team HUD 2): a
 	carried artifact on its carrier, a loose one, and while the player
 	carries one, the delivery points */
-	long objective_count;
+	int32_t objective_count;
 	struct
 	{
 		real_point3d position;
-		long kind;
+		int32_t kind;
 	} objectives[8];
 };
 enum
@@ -75,12 +75,12 @@ enum
 	_shadowrun_objective_loose,
 	_shadowrun_objective_delivery,
 };
-boolean game_engine_shadowrun_hud_state(long player_index, struct shadowrun_hud_state *state);
+boolean game_engine_shadowrun_hud_state(int32_t player_index, struct shadowrun_hud_state *state);
 
 /* a dead player brought back where its body lay (Resurrection: its
 player's 0x1A0 place and 0x1AC flag, spawned at once): FALSE when its
 game type is not running */
-boolean game_engine_shadowrun_resurrect(long player_index, real_point3d const *position);
+boolean game_engine_shadowrun_resurrect(int32_t player_index, real_point3d const *position);
 
 /* ---------- the buy menu's (shadowrun_buy_menu.c) */
 
@@ -100,7 +100,7 @@ chat's keys are theirs (chat.c) */
 boolean shadowrun_buy_menu_takes_input(short local_player_index);
 /* port: a bot's shopping, the host's (mpbots.c, each of its ticks): a
 second gun it can pay for, then grenades */
-void shadowrun_buy_menu_bot_update(long player_index);
+void shadowrun_buy_menu_bot_update(int32_t player_index);
 /* every local player's, a new map */
 void shadowrun_buy_menu_reset(void);
 
@@ -109,7 +109,7 @@ buttons and stick, the magic selection, and the grenade button made a
 cast with a magic selected. The stick and buttons the menu takes are
 taken from the player (throttle and unit control flags) */
 void shadowrun_buy_menu_player_input(short local_player_index, real *throttle_forward, real *throttle_left,
-	unsigned long *unit_control_flags, boolean accept, boolean back);
+	uint32_t *unit_control_flags, boolean accept, boolean back);
 
 /* a local player's HUD (its 0x90230): the selected magic's name, the
 essence meter and the open menu */

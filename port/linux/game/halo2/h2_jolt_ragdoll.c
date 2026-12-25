@@ -105,27 +105,27 @@ static struct
 	short rig_count;
 } h2jr;
 
-static real h2jr_real(struct h2_cache const *cache, unsigned long address)
+static real h2jr_real(struct h2_cache const *cache, uint32_t address)
 {
-	unsigned long bits = h2_cache_read32(cache, address);
+	uint32_t bits = h2_cache_read32(cache, address);
 	real value;
 
 	memcpy(&value, &bits, 4);
 	return value == value ? value : 0.f;
 }
 
-static void h2jr_vector(struct h2_cache const *cache, unsigned long address, real *out)
+static void h2jr_vector(struct h2_cache const *cache, uint32_t address, real *out)
 {
 	int c;
 
 	for (c = 0; c < 3; c++)
-		out[c] = h2jr_real(cache, address + 4 * (unsigned long)c);
+		out[c] = h2jr_real(cache, address + 4 * (uint32_t)c);
 }
 
-static short h2jr_short(struct h2_cache const *cache, unsigned long address)
+static short h2jr_short(struct h2_cache const *cache, uint32_t address)
 {
 	/* (little end first: an even or odd half of a word) */
-	unsigned long word = h2_cache_read32(cache, address & ~3UL);
+	uint32_t word = h2_cache_read32(cache, address & ~3UL);
 
 	return (short)(address & 2 ? word >> 16 : word & 0xFFFF);
 }
@@ -153,22 +153,22 @@ struct h2jr_joint
 	boolean used;
 };
 
-static void h2jr_axes(struct h2_cache const *cache, unsigned long frame, unsigned long first, unsigned long second, real out[6])
+static void h2jr_axes(struct h2_cache const *cache, uint32_t frame, uint32_t first, uint32_t second, real out[6])
 {
 	h2jr_vector(cache, frame + first, out);
 	h2jr_vector(cache, frame + second, out + 3);
 }
 
-static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, char const *source, struct h2_jolt_ragdoll_rig *rig)
+static boolean h2jr_rig_read(struct h2_cache const *cache, uint32_t phmo, char const *source, struct h2_jolt_ragdoll_rig *rig)
 {
-	long body_count = 0, pill_count = 0, box_count = 0, node_count = 0, hinge_count = 0, ragdoll_count = 0, edge_count = 0;
-	unsigned long bodies, pills, boxes, nodes, hinges, ragdolls, edges;
+	int32_t body_count = 0, pill_count = 0, box_count = 0, node_count = 0, hinge_count = 0, ragdoll_count = 0, edge_count = 0;
+	uint32_t bodies, pills, boxes, nodes, hinges, ragdolls, edges;
 	struct h2jr_joint joints[H2_JOLT_RAGDOLL_MAXIMUM_BODIES];
 	short body_nodes[H2_JOLT_RAGDOLL_MAXIMUM_BODIES];
 	struct h2_jolt_ragdoll_body read[H2_JOLT_RAGDOLL_MAXIMUM_BODIES];
 	short joint_count = 0, order[H2_JOLT_RAGDOLL_MAXIMUM_BODIES], placed = 0;
 	short new_index[H2_JOLT_RAGDOLL_MAXIMUM_BODIES];
-	long b, k;
+	int32_t b, k;
 
 	if (!h2_cache_block(cache, phmo + H2JR_BODIES, H2JR_BODY_SIZE, &body_count, &bodies) || body_count < 2 ||
 		body_count > H2_JOLT_RAGDOLL_MAXIMUM_BODIES ||
@@ -185,14 +185,14 @@ static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, c
 	for (b = 0; b < body_count; b++)
 	{
 		struct h2_jolt_ragdoll_body *out = &read[b];
-		unsigned long at = bodies + H2JR_BODY_SIZE * (unsigned long)b, shape;
+		uint32_t at = bodies + H2JR_BODY_SIZE * (uint32_t)b, shape;
 		short node = h2jr_short(cache, at), type = h2jr_short(cache, at + 0x38), index = h2jr_short(cache, at + 0x3A);
 		int c, r;
 
 		if (node < 0 || node >= node_count)
 			return FALSE;
 		body_nodes[b] = node;
-		if (!h2_cache_string(cache, h2_cache_read32(cache, nodes + H2JR_NODE_SIZE * (unsigned long)node), out->node_name, sizeof(out->node_name)))
+		if (!h2_cache_string(cache, h2_cache_read32(cache, nodes + H2JR_NODE_SIZE * (uint32_t)node), out->node_name, sizeof(out->node_name)))
 			return FALSE;
 		out->mass = h2jr_real(cache, at + 0x40);
 		if (!(out->mass > 0.f))
@@ -203,11 +203,11 @@ static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, c
 		for (r = 0; r < 3; r++)
 		{
 			for (c = 0; c < 3; c++)
-				out->inertia[3 * r + c] = h2jr_real(cache, at + 0x60 + 0x10 * (unsigned long)r + 4 * (unsigned long)c);
+				out->inertia[3 * r + c] = h2jr_real(cache, at + 0x60 + 0x10 * (uint32_t)r + 4 * (uint32_t)c);
 		}
 		if (type == 1 && index >= 0 && index < pill_count)
 		{
-			shape = pills + H2JR_PILL_SIZE * (unsigned long)index;
+			shape = pills + H2JR_PILL_SIZE * (uint32_t)index;
 			out->radius = h2jr_real(cache, shape + 0x38);
 			h2jr_vector(cache, shape + 0x40, out->bottom);
 			h2jr_vector(cache, shape + 0x50, out->top);
@@ -216,7 +216,7 @@ static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, c
 		}
 		else if (type == 2 && index >= 0 && index < box_count)
 		{
-			shape = boxes + H2JR_BOX_SIZE * (unsigned long)index;
+			shape = boxes + H2JR_BOX_SIZE * (uint32_t)index;
 			out->box = TRUE;
 			h2jr_vector(cache, shape + 0x40, out->half);
 			h2jr_vector(cache, shape + 0x70, &out->box_axes[0]);
@@ -236,7 +236,7 @@ static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, c
 	for (k = 0; k < ragdoll_count + hinge_count && joint_count < H2_JOLT_RAGDOLL_MAXIMUM_BODIES; k++)
 	{
 		boolean hinge = k >= ragdoll_count;
-		unsigned long entry = hinge ? hinges + H2JR_HINGE_SIZE * (unsigned long)(k - ragdoll_count) : ragdolls + H2JR_RAGDOLL_SIZE * (unsigned long)k;
+		uint32_t entry = hinge ? hinges + H2JR_HINGE_SIZE * (uint32_t)(k - ragdoll_count) : ragdolls + H2JR_RAGDOLL_SIZE * (uint32_t)k;
 		short a = h2jr_short(cache, entry + 4), b_node = h2jr_short(cache, entry + 6);
 		struct h2jr_joint *joint = &joints[joint_count];
 
@@ -275,14 +275,14 @@ static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, c
 	/* (a joint's friction: its node edge's constraint) */
 	for (k = 0; k < edge_count; k++)
 	{
-		unsigned long edge = edges + H2JR_EDGE_SIZE * (unsigned long)k, entries;
-		long count = 0, c;
+		uint32_t edge = edges + H2JR_EDGE_SIZE * (uint32_t)k, entries;
+		int32_t count = 0, c;
 
 		if (!h2_cache_block(cache, edge + 8, H2JR_EDGE_CONSTRAINT_SIZE, &count, &entries))
 			continue;
 		for (c = 0; c < count; c++)
 		{
-			unsigned long entry = entries + H2JR_EDGE_CONSTRAINT_SIZE * (unsigned long)c;
+			uint32_t entry = entries + H2JR_EDGE_CONSTRAINT_SIZE * (uint32_t)c;
 			short type = h2jr_short(cache, entry), index = h2jr_short(cache, entry + 2);
 			short j = type == 2 ? index : (type == 1 ? (short)(ragdoll_count + index) : NONE);
 
@@ -341,7 +341,7 @@ static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, c
 	}
 	if (placed != body_count)
 	{
-		platform_log("h2 ragdolls: %s: %d of %ld bodies joined: no rig", source, (int)placed, body_count);
+		platform_log("h2 ragdolls: %s: %d of %d bodies joined: no rig", source, (int)placed, body_count);
 		return FALSE;
 	}
 	for (b = 0; b < body_count; b++)
@@ -359,9 +359,9 @@ static boolean h2jr_rig_read(struct h2_cache const *cache, unsigned long phmo, c
 
 static boolean h2jr_read_character(struct h2_cache *cache, char const *path, char const *source)
 {
-	long tag = h2_cache_tag_find(cache, 'bipd', path);
+	int32_t tag = h2_cache_tag_find(cache, 'bipd', path);
 	struct h2_cache_tag biped, model, physics;
-	long model_index, physics_index;
+	int32_t model_index, physics_index;
 
 	if (tag == NONE || !h2_cache_tag_get(cache, tag, &biped) || !biped.address || h2jr.rig_count >= H2JR_MAXIMUM_RIGS)
 		return FALSE;
@@ -426,7 +426,7 @@ boolean h2_jolt_ragdolls_enabled(void)
 #endif
 }
 
-struct h2_jolt_ragdoll_rig const *h2_jolt_ragdoll_rig_of(long definition_index)
+struct h2_jolt_ragdoll_rig const *h2_jolt_ragdoll_rig_of(int32_t definition_index)
 {
 	char const *name = tag_get_name(definition_index);
 	char source[32];

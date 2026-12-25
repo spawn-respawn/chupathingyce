@@ -104,12 +104,12 @@ struct h3g_kind
 	/* (the events of the detonation effect that throw it, in order: how many each, and its delay in seconds) */
 	short wave_count, wave_parts[H3G_MAXIMUM_WAVES];
 	float wave_delay[H3G_MAXIMUM_WAVES];
-	long last_event;                 /* (while gathering) */
+	int32_t last_event;                 /* (while gathering) */
 	float velocity[2], cone, delay;
 	float gravity, range, timer;
-	long effect;                     /* (its attached effect, the cache's: made "h3\\<name>"; NONE) */
+	int32_t effect;                     /* (its attached effect, the cache's: made "h3\\<name>"; NONE) */
 	char effect_name[160];
-	long effect_tag;                 /* (as made; NONE) */
+	int32_t effect_tag;                 /* (as made; NONE) */
 	boolean fire;
 	float interval;                  /* (a fire's: its damage every so many seconds) */
 	struct h3g_damage damage;
@@ -118,7 +118,7 @@ struct h3g_kind
 struct h3g_type
 {
 	char made[64];                   /* "h3\\weapons\\claymore_grenade" */
-	long made_tag;                   /* (NONE: not made) */
+	int32_t made_tag;                   /* (NONE: not made) */
 	boolean sticks;
 	char attach_effect[160];         /* (h3-gren1 audit M3: its material effects' stick effect, made "h3\\<name>"; "" none) */
 	short kind_count;
@@ -127,15 +127,15 @@ struct h3g_type
 
 struct h3g_watched
 {
-	long object_index;               /* (NONE: free) */
+	int32_t object_index;               /* (NONE: free) */
 	short type;
-	long seen_tick;
+	int32_t seen_tick;
 	real_point3d position;
 	real_vector3d velocity, forward;
 	real_vector3d flight;            /* (its last way while it flew, world units a tick) */
 	real_vector3d normal;            /* (where it stuck: the surface's; its way back otherwise) */
 	boolean attached, normal_known;
-	long owner_object_index, owner_player_index;
+	int32_t owner_object_index, owner_player_index;
 	short owner_team_index;
 };
 
@@ -145,11 +145,11 @@ struct h3g_thrown
 	real_point3d position;
 	real_vector3d velocity;          /* (world units a tick) */
 	float travelled;
-	long born_tick, starts_tick;      /* (starts: its part's event delay) */
+	int32_t born_tick, starts_tick;      /* (starts: its part's event delay) */
 	boolean burning;
-	long burn_until, next_damage, effect;
+	int32_t burn_until, next_damage, effect;
 	real_vector3d normal;
-	long owner_object_index, owner_player_index;
+	int32_t owner_object_index, owner_player_index;
 	short owner_team_index;
 };
 
@@ -158,10 +158,10 @@ static struct
 	boolean resolved;
 	short type_count;
 	struct h3g_type types[H3G_MAXIMUM_TYPES];
-	long effect_count;
-	long effects[H3G_MAXIMUM_EFFECTS];       /* (the cache's: h3_effects.inc makes them) */
-	long base_damage_tag;
-	long serial;
+	int32_t effect_count;
+	int32_t effects[H3G_MAXIMUM_EFFECTS];       /* (the cache's: h3_effects.inc makes them) */
+	int32_t base_damage_tag;
+	int32_t serial;
 } h3g;
 
 /* (h3-gren1 audit M5) what is live in a game - the grenades watched, the
@@ -173,16 +173,16 @@ tail has no room, this file's own copy, forgotten at every load (no
 phantom fires either way). HALO_H3_GREN1_SAVED=0: the file's copy, as before */
 struct h3g_live
 {
-	unsigned long magic;
+	uint32_t magic;
 	struct h3g_watched watched[H3G_MAXIMUM_WATCHED];
 	struct h3g_thrown thrown[H3G_MAXIMUM_THROWN];
 };
 
 #define H3G_LIVE_MAGIC 0x6833676CUL      /* 'h3gl' */
 
-void *game_state_port_cpu_region(unsigned long *used, unsigned long *capacity);
-void *mcc_checkpoint_script_storage(void *image, unsigned long used, unsigned long capacity, unsigned long bytes);
-unsigned long h3_spec_load_epoch(void);
+void *game_state_port_cpu_region(uint32_t *used, uint32_t *capacity);
+void *mcc_checkpoint_script_storage(void *image, uint32_t used, uint32_t capacity, uint32_t bytes);
+uint32_t h3_spec_load_epoch(void);
 
 static struct h3g_live h3g_own;
 
@@ -190,16 +190,16 @@ static struct h3g_live *h3g_live(void)
 {
 	static int saved = -1;
 	static struct h3g_live *at;
-	static unsigned long epoch;
+	static uint32_t epoch;
 
 	if (saved < 0)
 	{
-		unsigned long used = 0, capacity = 0;
+		uint32_t used = 0, capacity = 0;
 		void *image = game_state_port_cpu_region(&used, &capacity);
 
 		saved = h3_gren1_on("SAVED");
-		at = saved && image ? (struct h3g_live *)mcc_checkpoint_script_storage(image, used, capacity, (unsigned long)sizeof(struct h3g_live)) : NULL;
-		platform_log("h3 grenades: live grenades and fires (%lu bytes) %s", (unsigned long)sizeof(struct h3g_live),
+		at = saved && image ? (struct h3g_live *)mcc_checkpoint_script_storage(image, used, capacity, (uint32_t)sizeof(struct h3g_live)) : NULL;
+		platform_log("h3 grenades: live grenades and fires (%u bytes) %s", (uint32_t)sizeof(struct h3g_live),
 			at ? "in the saved game state's tail" : "in this file's own copy, forgotten at each load");
 		if (!at)
 			saved = 0;
@@ -208,7 +208,7 @@ static struct h3g_live *h3g_live(void)
 		return at;
 	if (epoch != h3_spec_load_epoch())
 	{
-		long i;
+		int32_t i;
 
 		epoch = h3_spec_load_epoch();
 		for (i = 0; i < H3G_MAXIMUM_WATCHED; i++)
@@ -231,7 +231,7 @@ static boolean h3g_log(void)
 	return getenv("HALO_H3_GRENADE_LOG") != NULL;
 }
 
-static void h3g_damage_read(struct h3_cache *cache, long tag, struct h3g_damage *damage)
+static void h3g_damage_read(struct h3_cache *cache, int32_t tag, struct h3g_damage *damage)
 {
 	struct h3_cache_tag t;
 
@@ -289,9 +289,9 @@ static boolean h3g_spike_pattern(struct h3g_kind const *kind)
 	return TRUE;
 }
 
-static void h3g_effect_add(long tag)
+static void h3g_effect_add(int32_t tag)
 {
-	long i;
+	int32_t i;
 
 	if (tag == NONE)
 		return;
@@ -308,7 +308,7 @@ static void h3g_effect_add(long tag)
 
 void h3_grenades_clear(void)
 {
-	long serial = h3g.serial + 1;
+	int32_t serial = h3g.serial + 1;
 
 	memset(&h3g, 0, sizeof(h3g));
 	h3g.serial = serial;
@@ -318,13 +318,13 @@ void h3_grenades_clear(void)
 void h3_grenades_gather(
 	struct h3_cache *cache,
 	char const *name,
-	long projectile,
-	unsigned long object_shift)
+	int32_t projectile,
+	uint32_t object_shift)
 {
 	struct h3_cache_tag t, e;
 	struct h3g_type *type;
-	long effect, event_count, k;
-	unsigned long events;
+	int32_t effect, event_count, k;
+	uint32_t events;
 
 	if (h3g_off() || h3g.type_count >= H3G_MAXIMUM_TYPES || !name || !h3_cache_tag_get(cache, projectile, &t) || !t.address)
 		return;
@@ -339,15 +339,15 @@ void h3_grenades_gather(
 	type->made_tag = NONE;
 	for (k = 0; k < event_count; k++)
 	{
-		unsigned long event = events + 0x44 * (unsigned long)k, parts;
-		long part_count, p;
+		uint32_t event = events + 0x44 * (uint32_t)k, parts;
+		int32_t part_count, p;
 
 		if (!h3_cache_block(cache, event + 0x20, 0x60, &part_count, &parts))
 			continue;
 		for (p = 0; p < part_count; p++)
 		{
-			unsigned long part = parts + 0x60 * (unsigned long)p;
-			long thrown = h3_cache_reference(cache, part + 0x10), j;
+			uint32_t part = parts + 0x60 * (uint32_t)p;
+			int32_t thrown = h3_cache_reference(cache, part + 0x10), j;
 			struct h3_cache_tag u;
 			struct h3g_kind *kind = NULL;
 
@@ -356,7 +356,7 @@ void h3_grenades_gather(
 			/* (one kind a thrown projectile: its first part's velocity and cone) */
 			for (j = 0; j < type->kind_count && !kind; j++)
 			{
-				if (type->kinds[j].effect == (long)thrown)
+				if (type->kinds[j].effect == (int32_t)thrown)
 					kind = &type->kinds[j];
 			}
 			if (kind)
@@ -403,8 +403,8 @@ void h3_grenades_gather(
 	for (k = 0; k < type->kind_count; k++)
 	{
 		struct h3g_kind *kind = &type->kinds[k];
-		long thrown = kind->effect, attachment_count, j;
-		unsigned long attachments;
+		int32_t thrown = kind->effect, attachment_count, j;
+		uint32_t attachments;
 		struct h3_cache_tag u;
 
 		kind->effect = NONE;
@@ -413,21 +413,21 @@ void h3_grenades_gather(
 			continue;
 		for (j = 0; j < attachment_count && kind->effect == NONE; j++)
 		{
-			if (h3_cache_read32(cache, attachments + 0x20 * (unsigned long)j) == 'effe')
-				kind->effect = h3_cache_reference(cache, attachments + 0x20 * (unsigned long)j);
+			if (h3_cache_read32(cache, attachments + 0x20 * (uint32_t)j) == 'effe')
+				kind->effect = h3_cache_reference(cache, attachments + 0x20 * (uint32_t)j);
 		}
 		if (kind->effect != NONE && h3_cache_tag_get(cache, kind->effect, &e) && e.address &&
 			h3_cache_block(cache, e.address + 0x2C, 0x44, &event_count, &events) && event_count > 0)
 		{
-			unsigned long parts;
-			long part_count, p;
+			uint32_t parts;
+			int32_t part_count, p;
 
 			kind->interval = h3_cache_readf(cache, events + 0x1C);
 			if (h3_cache_block(cache, events + 0x20, 0x60, &part_count, &parts))
 			{
 				for (p = 0; p < part_count && !kind->fire; p++)
 				{
-					long jpt = h3_cache_reference(cache, parts + 0x60 * (unsigned long)p + 0x10);
+					int32_t jpt = h3_cache_reference(cache, parts + 0x60 * (uint32_t)p + 0x10);
 					struct h3_cache_tag d;
 
 					if (jpt != NONE && h3_cache_tag_get(cache, jpt, &d) && d.group_tag == 'jpt!')
@@ -466,14 +466,14 @@ void h3_grenades_gather(
 	}
 	/* (the one that sticks: Halo 3's material responses attach - response 3 - on the ground's) */
 	{
-		long response_count;
-		unsigned long responses;
+		int32_t response_count;
+		uint32_t responses;
 
 		if (h3_cache_block(cache, t.address + 0x270 + object_shift, 0x40, &response_count, &responses))
 		{
 			for (k = 0; k < response_count && !type->sticks; k++)
 			{
-				if (h3_cache_read16(cache, responses + 0x40 * (unsigned long)k + 2) == 3)
+				if (h3_cache_read16(cache, responses + 0x40 * (uint32_t)k + 2) == 3)
 					type->sticks = TRUE;
 			}
 		}
@@ -483,8 +483,8 @@ void h3_grenades_gather(
 	material's: the spike's fx\\attach -, not the stand-in's bounce) */
 	if (type->sticks)
 	{
-		long foot = h3_cache_reference(cache, t.address + 0x80 + object_shift), count, q;
-		unsigned long fevents, effects;
+		int32_t foot = h3_cache_reference(cache, t.address + 0x80 + object_shift), count, q;
+		uint32_t fevents, effects;
 		struct h3_cache_tag f;
 
 		if (foot != NONE && h3_cache_tag_get(cache, foot, &f) && h3_cache_block(cache, f.address, 0x24, &count, &fevents) && count > 18 &&
@@ -492,11 +492,11 @@ void h3_grenades_gather(
 		{
 			for (q = 0; q < count && !type->attach_effect[0]; q++)
 			{
-				char const *n = h3_cache_tag_name(cache, h3_cache_reference(cache, effects + 0x28 * (unsigned long)q));
+				char const *n = h3_cache_tag_name(cache, h3_cache_reference(cache, effects + 0x28 * (uint32_t)q));
 
 				if (n && n[0])
 				{
-					long tag = h3_cache_reference(cache, effects + 0x28 * (unsigned long)q), j;
+					int32_t tag = h3_cache_reference(cache, effects + 0x28 * (uint32_t)q), j;
 
 					snprintf(type->attach_effect, sizeof(type->attach_effect), "h3\\%s", n);
 					/* (made by name with the rest, h3_effects.inc) */
@@ -512,8 +512,8 @@ void h3_grenades_gather(
 		h3g.type_count++;
 }
 
-long h3_grenades_effect(
-	long k)
+int32_t h3_grenades_effect(
+	int32_t k)
 {
 	return k >= 0 && k < h3g.effect_count ? h3g.effects[k] : NONE;
 }
@@ -536,8 +536,8 @@ static void h3g_resolve(void)
 		if (type->made_tag != NONE && type->sticks)
 		{
 			struct projectile_definition *definition = (struct projectile_definition *)tag_get('proj', type->made_tag);
-			long count = definition->projectile.material_responses.count, r;
-			long attach = type->attach_effect[0] ? tag_loaded('effe', type->attach_effect) : NONE;
+			int32_t count = definition->projectile.material_responses.count, r;
+			int32_t attach = type->attach_effect[0] ? tag_loaded('effe', type->attach_effect) : NONE;
 
 			for (r = 0; r < count; r++)
 			{
@@ -554,14 +554,14 @@ static void h3g_resolve(void)
 			}
 			platform_log("h3 grenades: %s: its stick effect %s: %s", type->made, type->attach_effect[0] ? type->attach_effect : "none",
 				attach != NONE ? (h3_gren1_on("EFFECTS") ? "on every surface" : "not used (HALO_H3_GREN1_EFFECTS=0)") : "not made: the stand-in's kept");
-			platform_log("h3 grenades: %s sticks to every surface (%ld material responses made attach)", type->made, count);
+			platform_log("h3 grenades: %s sticks to every surface (%d material responses made attach)", type->made, count);
 		}
 		platform_log("h3 grenades: %s %s", type->made, type->made_tag != NONE ? "watched" : "not made: nothing done");
 	}
 	/* (a loaded damage effect the damage borrows the rest of: the level's widest frag's) */
 	{
 		struct tag_iterator tags;
-		long tag;
+		int32_t tag;
 		float widest = 0.0f;
 
 		tag_iterator_new(&tags, DAMAGE_EFFECT_DEFINITION_TAG);
@@ -616,7 +616,7 @@ static void h3g_damage(struct h3g_damage const *damage, real_point3d const *at, 
 	*definition = saved;
 }
 
-static long h3g_effect_at(long tag, real_point3d const *at, real_vector3d const *forward)
+static int32_t h3g_effect_at(int32_t tag, real_point3d const *at, real_vector3d const *forward)
 {
 	char const *markers[1] = { "" };
 
@@ -780,7 +780,7 @@ static void h3g_detonated(struct h3g_watched const *w)
 			t->velocity.j = direction.j * speed / (float)TICKS_PER_SECOND;
 			t->velocity.k = direction.k * speed / (float)TICKS_PER_SECOND;
 			t->born_tick = game_time_get();
-			t->starts_tick = t->born_tick + (long)(kind->delay * (float)TICKS_PER_SECOND);
+			t->starts_tick = t->born_tick + (int32_t)(kind->delay * (float)TICKS_PER_SECOND);
 			/* (a wave a tick, the first four ticks after the grenade is gone) */
 			if (h3g_spike_pattern(kind))
 				t->starts_tick = t->born_tick + 4 + n / 5;
@@ -791,15 +791,15 @@ static void h3g_detonated(struct h3g_watched const *w)
 			t->owner_team_index = w->owner_team_index;
 			made++;
 			if (h3g_log() && !kind->fire)
-				platform_log("h3 grenades: thrown %d: from %+.3f %+.3f %+.3f of the grenade, %.2f wu/s, %.1f deg off its axis, %ld ticks on", (int)n,
+				platform_log("h3 grenades: thrown %d: from %+.3f %+.3f %+.3f of the grenade, %.2f wu/s, %.1f deg off its axis, %d ticks on", (int)n,
 					t->position.x - at.x, t->position.y - at.y, t->position.z - at.z, speed,
 					acosf(PIN(direction.i * axis.i + direction.j * axis.j + direction.k * axis.k, -1.0f, 1.0f)) * 57.29578f,
-					(long)(t->starts_tick - t->born_tick));
+					(int32_t)(t->starts_tick - t->born_tick));
 		}
 	}
 	if (h3g_log())
-		platform_log("h3 grenades: %s detonated at %.2f %.2f %.2f (tick %ld, %s, axis %.2f %.2f %.2f): %d things thrown", type->made, at.x, at.y, at.z,
-			(long)game_time_get(), w->attached ? "stuck" : "loose", axis.i, axis.j, axis.k, made);
+		platform_log("h3 grenades: %s detonated at %.2f %.2f %.2f (tick %d, %s, axis %.2f %.2f %.2f): %d things thrown", type->made, at.x, at.y, at.z,
+			(int32_t)game_time_get(), w->attached ? "stuck" : "loose", axis.i, axis.j, axis.k, made);
 }
 
 /* the made grenades watched: one gone has detonated */
@@ -807,7 +807,7 @@ static void h3g_watch(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	int i;
 
 	object_iterator_new(&iterator, _object_mask_projectile, 0);
@@ -837,7 +837,7 @@ static void h3g_watch(void)
 			w->object_index = iterator.index;
 			w->type = type;
 			if (h3g_log())
-				platform_log("h3 grenades: %s %08lx in flight (tick %ld)", h3g.types[type].made, (unsigned long)iterator.index, (long)now);
+				platform_log("h3 grenades: %s %08x in flight (tick %d)", h3g.types[type].made, (uint32_t)iterator.index, (int32_t)now);
 		}
 		w->seen_tick = now;
 		object_get_origin(iterator.index, &w->position);
@@ -892,7 +892,7 @@ static void h3g_watch(void)
 /* the things thrown: fragments fly and hit, fires fall and burn */
 static void h3g_thrown_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	int i;
 
 	for (i = 0; i < H3G_MAXIMUM_THROWN; i++)
@@ -920,7 +920,7 @@ static void h3g_thrown_update(void)
 			if (now >= t->next_damage)
 			{
 				h3g_damage(&kind->damage, &t->position, t, 0.0f);
-				t->next_damage = now + (long)(kind->interval * (float)TICKS_PER_SECOND + 0.5f);
+				t->next_damage = now + (int32_t)(kind->interval * (float)TICKS_PER_SECOND + 0.5f);
 			}
 			continue;
 		}
@@ -941,7 +941,7 @@ static void h3g_thrown_update(void)
 				{
 					t->burning = TRUE;
 					t->normal = hit.plane.n;
-					t->burn_until = now + (long)((kind->timer > 0.5f ? kind->timer : 0.5f) * (float)TICKS_PER_SECOND);
+					t->burn_until = now + (int32_t)((kind->timer > 0.5f ? kind->timer : 0.5f) * (float)TICKS_PER_SECOND);
 					t->next_damage = now;
 					t->effect = NONE;
 					if (h3g_log())
@@ -957,8 +957,8 @@ static void h3g_thrown_update(void)
 			else
 			{
 				if (h3g_log())
-					platform_log("h3 grenades: a fragment hit %s %08lx at %.2f %.2f %.2f after %.2f wu", hit.type == _collision_result_object ? "object" : "the level",
-						(unsigned long)(hit.type == _collision_result_object ? hit.object_index : NONE), t->position.x, t->position.y, t->position.z, t->travelled);
+					platform_log("h3 grenades: a fragment hit %s %08x at %.2f %.2f %.2f after %.2f wu", hit.type == _collision_result_object ? "object" : "the level",
+						(uint32_t)(hit.type == _collision_result_object ? hit.object_index : NONE), t->position.x, t->position.y, t->position.z, t->travelled);
 				h3g_damage(&kind->damage, &t->position, t, 0.25f);
 				t->type = NONE;
 			}
@@ -976,7 +976,7 @@ static void h3g_thrown_update(void)
 		/* (its range flown, out of the level, or a fire that never lands) */
 		if (t->position.z < -5000.0f || now - t->born_tick > 10 * TICKS_PER_SECOND ||
 			(!kind->fire && ((kind->range > 0.0f && t->travelled >= kind->range) ||
-			(!(kind->range > 0.0f) && kind->timer > 0.0f && now - t->starts_tick >= (long)(kind->timer * (float)TICKS_PER_SECOND)))))
+			(!(kind->range > 0.0f) && kind->timer > 0.0f && now - t->starts_tick >= (int32_t)(kind->timer * (float)TICKS_PER_SECOND)))))
 		{
 			t->type = NONE;
 		}
@@ -992,15 +992,15 @@ static void h3g_thrown_update(void)
 
 /* ---------- public code: the game */
 
-void h3_grenades_damage_read(struct h3_cache *cache, long tag, struct h3g_damage *damage)
+void h3_grenades_damage_read(struct h3_cache *cache, int32_t tag, struct h3g_damage *damage)
 {
 	h3g_damage_read(cache, tag, damage);
 }
 
-void h3_grenades_blast(struct h3g_damage const *damage, long base_damage_tag, real_point3d const *at)
+void h3_grenades_blast(struct h3g_damage const *damage, int32_t base_damage_tag, real_point3d const *at)
 {
 	struct h3g_thrown nobody;
-	long saved = h3g.base_damage_tag;
+	int32_t saved = h3g.base_damage_tag;
 
 	memset(&nobody, 0, sizeof(nobody));
 	nobody.owner_object_index = nobody.owner_player_index = NONE;
@@ -1013,7 +1013,7 @@ void h3_grenades_blast(struct h3g_damage const *damage, long base_damage_tag, re
 /* (a test's "@equip throw <spike|firebomb> [speed]": the made grenade
 thrown from the first local player's head along its aim) */
 boolean h3_grenades_test_throw(
-	long unit_index,
+	int32_t unit_index,
 	char const *which,
 	float speed)
 {
@@ -1021,7 +1021,7 @@ boolean h3_grenades_test_throw(
 	struct object_placement_data placement;
 	real_vector3d aim;
 	short type;
-	long made;
+	int32_t made;
 
 	for (type = 0; type < h3g.type_count; type++)
 	{
@@ -1051,7 +1051,7 @@ boolean h3_grenades_test_throw(
 	placement.translational_velocity.k = (aim.k * speed + 2.0f) / (float)TICKS_PER_SECOND;
 	placement.position.x += aim.i * 0.5f, placement.position.y += aim.j * 0.5f;
 	made = object_new(&placement);
-	platform_log("test command: equip throw: %s %s (%08lx)", h3g.types[type].made, made != NONE ? "thrown" : "not made", (unsigned long)made);
+	platform_log("test command: equip throw: %s %s (%08x)", h3g.types[type].made, made != NONE ? "thrown" : "not made", (uint32_t)made);
 	return made != NONE;
 }
 
@@ -1076,7 +1076,7 @@ static void h3g_contrails_at_release(void)
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
 		struct object_definition *definition;
-		long g, k;
+		int32_t g, k;
 		boolean grenade = FALSE;
 
 		for (g = 0; g < globals->grenades.count && !grenade; g++)
@@ -1110,8 +1110,8 @@ static void h3g_contrails_at_release(void)
 
 void h3_grenades_update(void)
 {
-	static long seen_serial = NONE;
-	static long seen_scenario = NONE;
+	static int32_t seen_serial = NONE;
+	static int32_t seen_scenario = NONE;
 	int i;
 
 	if (h3_level_direct_loaded())
@@ -1147,8 +1147,8 @@ void h3_grenades_clear(void)
 void h3_grenades_gather(
 	struct h3_cache *cache,
 	char const *name,
-	long projectile,
-	unsigned long object_shift)
+	int32_t projectile,
+	uint32_t object_shift)
 {
 	(void)cache;
 	(void)name;
@@ -1156,8 +1156,8 @@ void h3_grenades_gather(
 	(void)object_shift;
 }
 
-long h3_grenades_effect(
-	long k)
+int32_t h3_grenades_effect(
+	int32_t k)
 {
 	(void)k;
 	return NONE;
@@ -1168,7 +1168,7 @@ void h3_grenades_update(void)
 }
 
 boolean h3_grenades_test_throw(
-	long unit_index,
+	int32_t unit_index,
 	char const *which,
 	float speed)
 {

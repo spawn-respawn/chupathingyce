@@ -52,20 +52,20 @@ In the Xbox's menus the cards stay as the Xbox drew them, and the set's name
 #include <string.h>
 
 boolean ui_widget_port_screen_press(short button);
-long ui_widget_port_active_screen_tag(void);
+int32_t ui_widget_port_active_screen_tag(void);
 boolean ui_widget_port_map_select_up(void);
 boolean ui_widget_port_error_due(void);
 short ui_widget_port_map_select_count(void);
 short ui_widget_port_map_select_chosen(void);
 void ui_widget_port_map_select_choose(short row);
 char const *ui_widget_port_map_select_search(void);
-long ui_widget_port_map_select_picture_tag(void);
+int32_t ui_widget_port_map_select_picture_tag(void);
 short ui_widget_port_map_select_sets(short *sets, short maximum);
 boolean ui_widget_port_map_select_set_choose(short set);
 boolean pc_menus_chupathingy(void);
 boolean virtual_keyboard_active(void);
 int config_boolean(char const *name);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 enum
 {
@@ -158,7 +158,7 @@ struct details
 	char author[64];
 	boolean author_read;
 	int state;
-	unsigned long asked;
+	uint32_t asked;
 	struct map_facts facts;
 };
 
@@ -458,7 +458,7 @@ static void picture_render(
 		drawn = menu_picture_bitmap(bitmap, frame, PICTURE_ART_WIDTH, PICTURE_ART_HEIGHT, x, y, width, height, 0xFFFFFFFF);
 	if (!drawn)
 	{
-		long tag = ui_widget_port_map_select_picture_tag();
+		int32_t tag = ui_widget_port_map_select_picture_tag();
 		char const *name = tag != NONE ? tag_get_name(tag) : NULL;
 		short bitmap_width, bitmap_height;
 
@@ -477,7 +477,7 @@ or the Split Screen menu's own before the game is made */
 static boolean split_screen_list(
 	void)
 {
-	long tag = ui_widget_port_active_screen_tag();
+	int32_t tag = ui_widget_port_active_screen_tag();
 	char const *name = tag != NONE ? tag_get_name(tag) : NULL;
 
 	if (network_game_is_splitscreen_local())

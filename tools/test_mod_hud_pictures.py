@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PICTURES = (ROOT / "port" / "linux" / "game" / "mod_hud_pictures.c").read_text(encoding="utf-8")
 HIRES = (ROOT / "port" / "linux" / "src" / "hud_hires.c").read_text(encoding="utf-8")
-MODS = (ROOT / "port" / "linux" / "game" / "mods.c").read_text(encoding="utf-8")
+MODS = (ROOT / "games" / "halo" / "features" / "mods" / "mods.c").read_text(encoding="utf-8")
 DOCS = (ROOT / "docs" / "mods.md").read_text(encoding="utf-8")
 
 

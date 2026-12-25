@@ -154,7 +154,7 @@ static struct
 	float cancel[4], select[4];
 	short pointer_x, pointer_y;
 	/* the saving question's start */
-	unsigned long saving_time;
+	uint32_t saving_time;
 } menu_settings;
 
 /* whether a row shows: ADVANCED SETUP where the menus have it */
@@ -605,7 +605,7 @@ static void saving_pointer(
 static void saving_render(
 	void)
 {
-	unsigned long shown = menu_screens_open_time();
+	uint32_t shown = menu_screens_open_time();
 	unsigned int alpha = 0xFF;
 
 	if (shown >= SAVING_SHOWN + SAVING_FADE)

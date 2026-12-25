@@ -111,7 +111,7 @@ void dedicated_server_gametypes_changed(void);
 /* matchmaking (server_matchmaking.c): whether the server can play a map and
 game type (FALSE with why in reason), and the lobby's countdown held while
 it waits for its match's players (TRUE) */
-boolean dedicated_server_can_play(char const *map, char const *variant, char *reason, long reason_size);
+boolean dedicated_server_can_play(char const *map, char const *variant, char *reason, int32_t reason_size);
 void dedicated_server_hold_countdown(boolean hold);
 
 #endif

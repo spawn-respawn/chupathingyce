@@ -94,11 +94,11 @@ enum
 struct mpbots_vantage_spot
 {
 	real_point3d point;
-	long surface_index;
+	int32_t surface_index;
 	real height;
 	real first_score;
 	real score;
-	unsigned long sees;
+	uint32_t sees;
 	short sees_count;
 	short open;
 };
@@ -108,10 +108,10 @@ struct mpbots_vantage_spot
 static struct
 {
 	short phase;
-	long cursor;
+	int32_t cursor;
 	unsigned long long started_us;
 	/* the places */
-	long place_count;
+	int32_t place_count;
 	struct mpbots_place places[MPBOTS_PLACES_MAXIMUM];
 	/* the height grid: its corner, size, and each cell's area and area-weighted
 	height */
@@ -120,23 +120,23 @@ static struct
 	real grid_x1;
 	real grid_y1;
 	real cell;
-	long grid_width;
-	long grid_height;
+	int32_t grid_width;
+	int32_t grid_height;
 	real *grid_area;
 	real *grid_height_sum;
 	/* the spots scored */
-	long candidate_count;
+	int32_t candidate_count;
 	struct mpbots_vantage_spot candidates[MPBOTS_VANTAGE_CANDIDATES];
-	long rays;
+	int32_t rays;
 	/* the vantage points, the bot going to each (NONE: none) */
-	long count;
+	int32_t count;
 	struct mpbots_vantage_spot points[MPBOTS_VANTAGE_MAXIMUM];
-	long claims[MPBOTS_VANTAGE_MAXIMUM];
+	int32_t claims[MPBOTS_VANTAGE_MAXIMUM];
 	/* CTF: each team's defenders' posts */
 	boolean posts_found[2];
 	real_point3d posts[2][MPBOTS_POSTS];
-	long post_surfaces[2][MPBOTS_POSTS];
-	long post_count[2];
+	int32_t post_surfaces[2][MPBOTS_POSTS];
+	int32_t post_count[2];
 } mpbots_vantage;
 
 /* ---------- small helpers */
@@ -198,8 +198,8 @@ static void mpbots_vantage_add_place(real_point3d const *point, real weight, cha
 static void mpbots_vantage_find_places(void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long game = mpbots_tactics_game();
-	long index, lane, waypoint;
+	int32_t game = mpbots_tactics_game();
+	int32_t index, lane, waypoint;
 	real_point3d point;
 
 	mpbots_vantage.place_count = 0;
@@ -218,7 +218,7 @@ static void mpbots_vantage_find_places(void)
 		for (index = 0; index < 8; index++)
 		{
 			real_point3d sum = { 0.0f, 0.0f, 0.0f };
-			long marker, count = 0;
+			int32_t marker, count = 0;
 
 			for (marker = 0; marker < scenario->netgame_flags.count; marker++)
 			{
@@ -244,7 +244,7 @@ static void mpbots_vantage_find_places(void)
 	}
 	if (game == game_engine_oddball)
 	{
-		long count = 0;
+		int32_t count = 0;
 
 		for (index = 0; index < scenario->netgame_flags.count && count < 4; index++)
 		{
@@ -272,11 +272,11 @@ static void mpbots_vantage_find_places(void)
 	whose stands and direct route are in its bases and gullies), as many as
 	there is room for, each the furthest from those taken */
 	{
-		long first = mpbots_vantage.place_count, count;
+		int32_t first = mpbots_vantage.place_count, count;
 
 		for (count = 0; mpbots_vantage.place_count < MPBOTS_PLACES_MAXIMUM && count < 8; count++)
 		{
-			long best = NONE;
+			int32_t best = NONE;
 			real best_distance = -1.0f;
 
 			for (index = 0; index < scenario->netgame_equipment.count; index++)
@@ -284,7 +284,7 @@ static void mpbots_vantage_find_places(void)
 				struct scenario_netgame_equipment *equipment =
 					TAG_BLOCK_GET_ELEMENT(&scenario->netgame_equipment, index, struct scenario_netgame_equipment);
 				real nearest = REAL_MAX;
-				long place;
+				int32_t place;
 
 				for (place = 0; place < mpbots_vantage.place_count; place++)
 				{
@@ -322,7 +322,7 @@ static void mpbots_vantage_free(void)
 
 void mpbots_vantage_dispose(void)
 {
-	long index;
+	int32_t index;
 
 	mpbots_vantage_free();
 	mpbots_vantage.phase = _vantage_phase_idle;
@@ -348,10 +348,10 @@ void mpbots_vantage_begin(void)
 }
 
 /* the height grid's cell of a point (NONE outside) */
-static long mpbots_vantage_cell(real x, real y)
+static int32_t mpbots_vantage_cell(real x, real y)
 {
-	long cx = (long)((x - mpbots_vantage.grid_x) / mpbots_vantage.cell);
-	long cy = (long)((y - mpbots_vantage.grid_y) / mpbots_vantage.cell);
+	int32_t cx = (int32_t)((x - mpbots_vantage.grid_x) / mpbots_vantage.cell);
+	int32_t cy = (int32_t)((y - mpbots_vantage.grid_y) / mpbots_vantage.cell);
 
 	if (cx < 0 || cy < 0 || cx >= mpbots_vantage.grid_width || cy >= mpbots_vantage.grid_height)
 		return NONE;
@@ -362,10 +362,10 @@ static long mpbots_vantage_cell(real x, real y)
 mean height in the 3 by 3 cells about it) */
 static real mpbots_vantage_height(real_point3d const *point)
 {
-	long cx = (long)((point->x - mpbots_vantage.grid_x) / mpbots_vantage.cell);
-	long cy = (long)((point->y - mpbots_vantage.grid_y) / mpbots_vantage.cell);
+	int32_t cx = (int32_t)((point->x - mpbots_vantage.grid_x) / mpbots_vantage.cell);
+	int32_t cy = (int32_t)((point->y - mpbots_vantage.grid_y) / mpbots_vantage.cell);
 	real area = 0.0f, sum = 0.0f;
-	long x, y;
+	int32_t x, y;
 
 	for (y = cy - 1; y <= cy + 1; y++)
 	{
@@ -384,7 +384,7 @@ static real mpbots_vantage_height(real_point3d const *point)
 their spacing taking its place) */
 static void mpbots_vantage_consider(struct mpbots_vantage_spot const *spot)
 {
-	long index, worst = NONE;
+	int32_t index, worst = NONE;
 
 	for (index = 0; index < mpbots_vantage.candidate_count; index++)
 	{
@@ -414,12 +414,12 @@ static void mpbots_vantage_consider(struct mpbots_vantage_spot const *spot)
 /* the vantage points chosen from the spots, and CTF's posts */
 static void mpbots_vantage_choose_points(void)
 {
-	long index, other, team;
+	int32_t index, other, team;
 
 	for (index = 0; index < mpbots_vantage.candidate_count; index++)
 	{
 		struct mpbots_vantage_spot *spot = &mpbots_vantage.candidates[index];
-		long place;
+		int32_t place;
 
 		spot->score = 0.8f * PIN(spot->height, 0.0f, 6.0f) + 2.5f * (real)spot->open / (real)MPBOTS_VANTAGE_OPEN_RAYS;
 		spot->sees_count = 0;
@@ -438,18 +438,18 @@ static void mpbots_vantage_choose_points(void)
 	{
 		struct mpbots_vantage_spot const *spot = &mpbots_vantage.candidates[index];
 
-		platform_log("mpbots: trace vantage spot (%.1f %.1f %.1f) height %.1f open %d sees %d (%lx) first %.1f score %.1f",
+		platform_log("mpbots: trace vantage spot (%.1f %.1f %.1f) height %.1f open %d sees %d (%x) first %.1f score %.1f",
 			spot->point.x, spot->point.y, spot->point.z, spot->height, (int)spot->open, (int)spot->sees_count, spot->sees,
 			spot->first_score, spot->score);
 	}
 	for (index = 0; getenv("HALO_MPBOT_TRACE") && index < mpbots_vantage.place_count; index++)
-		platform_log("mpbots: trace vantage place %ld %s (%.1f %.1f %.1f) weight %.1f", index, mpbots_vantage.places[index].name,
+		platform_log("mpbots: trace vantage place %d %s (%.1f %.1f %.1f) weight %.1f", index, mpbots_vantage.places[index].name,
 			mpbots_vantage.places[index].point.x, mpbots_vantage.places[index].point.y, mpbots_vantage.places[index].point.z,
 			mpbots_vantage.places[index].weight);
 	mpbots_vantage.count = 0;
 	while (mpbots_vantage.count < MPBOTS_VANTAGE_MAXIMUM)
 	{
-		long best = NONE;
+		int32_t best = NONE;
 
 		for (index = 0; index < mpbots_vantage.candidate_count; index++)
 		{
@@ -474,7 +474,7 @@ static void mpbots_vantage_choose_points(void)
 		struct mpbots_vantage_spot const *spot = &mpbots_vantage.points[index];
 		char seen[200];
 		int length = 0;
-		long place;
+		int32_t place;
 
 		seen[0] = 0;
 		for (place = 0; place < mpbots_vantage.place_count && length < (int)sizeof(seen) - 24; place++)
@@ -483,7 +483,7 @@ static void mpbots_vantage_choose_points(void)
 				length += snprintf(seen + length, sizeof(seen) - (size_t)length, "%s%s %.0f", length ? ", " : "",
 					mpbots_vantage.places[place].name, mpbots_vantage_distance3d(&spot->point, &mpbots_vantage.places[place].point));
 		}
-		platform_log("mpbots: vantage point %ld at (%.1f %.1f %.1f): %.1f above its surroundings, open %d/%d, sees %d of %ld places "
+		platform_log("mpbots: vantage point %d at (%.1f %.1f %.1f): %.1f above its surroundings, open %d/%d, sees %d of %d places "
 			"(%s); score %.1f", index + 1, spot->point.x, spot->point.y, spot->point.z, spot->height, (int)spot->open,
 			MPBOTS_VANTAGE_OPEN_RAYS, (int)spot->sees_count, mpbots_vantage.place_count, seen, spot->score);
 	}
@@ -491,9 +491,9 @@ static void mpbots_vantage_choose_points(void)
 	and the direct route a fifth of the way out */
 	for (team = 0; team < 2; team++)
 	{
-		long stand_place = NONE, best = NONE, count = 0;
+		int32_t stand_place = NONE, best = NONE, count = 0;
 		real_point3d ground;
-		long surface_index;
+		int32_t surface_index;
 
 		for (index = 0; index < mpbots_vantage.place_count; index++)
 		{
@@ -550,11 +550,11 @@ static void mpbots_vantage_choose_points(void)
 		mpbots_vantage.posts_found[team] = count > 0;
 		for (index = 0; index < count; index++)
 		{
-			platform_log("mpbots: vantage: team %ld's defenders' post %ld at (%.1f %.1f %.1f)", team, index + 1,
+			platform_log("mpbots: vantage: team %d's defenders' post %d at (%.1f %.1f %.1f)", team, index + 1,
 				mpbots_vantage.posts[team][index].x, mpbots_vantage.posts[team][index].y, mpbots_vantage.posts[team][index].z);
 		}
 	}
-	platform_log("mpbots: vantage: %ld points of %ld spots scored (%ld places, %ld rays)", mpbots_vantage.count,
+	platform_log("mpbots: vantage: %d points of %d spots scored (%d places, %d rays)", mpbots_vantage.count,
 		mpbots_vantage.candidate_count, mpbots_vantage.place_count, mpbots_vantage.rays);
 }
 
@@ -568,7 +568,7 @@ boolean mpbots_vantage_step(void)
 		break;
 	case _vantage_phase_bounds:
 	{
-		long last;
+		int32_t last;
 
 		if (!mpbots_routes_graph_made() || mpbots_vantage.place_count < 2)
 		{
@@ -590,11 +590,11 @@ boolean mpbots_vantage_step(void)
 		{
 			real width = mpbots_vantage.grid_x1 - mpbots_vantage.grid_x;
 			real height = mpbots_vantage.grid_y1 - mpbots_vantage.grid_y;
-			long cells;
+			int32_t cells;
 
 			mpbots_vantage.cell = MAX(MPBOTS_VANTAGE_CELL, MAX(width, height) / (real)MPBOTS_VANTAGE_GRID_MAXIMUM);
-			mpbots_vantage.grid_width = (long)(width / mpbots_vantage.cell) + 1;
-			mpbots_vantage.grid_height = (long)(height / mpbots_vantage.cell) + 1;
+			mpbots_vantage.grid_width = (int32_t)(width / mpbots_vantage.cell) + 1;
+			mpbots_vantage.grid_height = (int32_t)(height / mpbots_vantage.cell) + 1;
 			cells = mpbots_vantage.grid_width * mpbots_vantage.grid_height;
 			mpbots_vantage.grid_area = (real *)malloc((size_t)cells * sizeof(real));
 			mpbots_vantage.grid_height_sum = (real *)malloc((size_t)cells * sizeof(real));
@@ -616,12 +616,12 @@ boolean mpbots_vantage_step(void)
 	}
 	case _vantage_phase_grid:
 	{
-		long last = MIN(mpbots_vantage.cursor + MPBOTS_VANTAGE_NODES_A_TICK * 4, mpbots_graph.node_count);
+		int32_t last = MIN(mpbots_vantage.cursor + MPBOTS_VANTAGE_NODES_A_TICK * 4, mpbots_graph.node_count);
 
 		for (; mpbots_vantage.cursor < last; mpbots_vantage.cursor++)
 		{
 			struct mpbots_graph_node const *node = &mpbots_graph.nodes[mpbots_vantage.cursor];
-			long cell = mpbots_vantage_cell(node->middle.x, node->middle.y);
+			int32_t cell = mpbots_vantage_cell(node->middle.x, node->middle.y);
 
 			if (cell == NONE || node->cost >= REAL_MAX)
 				continue;
@@ -638,13 +638,13 @@ boolean mpbots_vantage_step(void)
 	}
 	case _vantage_phase_candidates:
 	{
-		long last = MIN(mpbots_vantage.cursor + MPBOTS_VANTAGE_NODES_A_TICK, mpbots_graph.node_count);
+		int32_t last = MIN(mpbots_vantage.cursor + MPBOTS_VANTAGE_NODES_A_TICK, mpbots_graph.node_count);
 
 		for (; mpbots_vantage.cursor < last; mpbots_vantage.cursor++)
 		{
 			struct mpbots_graph_node const *node = &mpbots_graph.nodes[mpbots_vantage.cursor];
 			struct mpbots_vantage_spot spot;
-			long place;
+			int32_t place;
 
 			/* (reached from the bases, flat, room to stand) */
 			if (node->cost >= REAL_MAX || node->normal_k < 0.8f || node->area < 0.25f)
@@ -671,14 +671,14 @@ boolean mpbots_vantage_step(void)
 	}
 	case _vantage_phase_rays:
 	{
-		long rays_a_spot = mpbots_vantage.place_count + MPBOTS_VANTAGE_OPEN_RAYS;
-		long total = rays_a_spot * mpbots_vantage.candidate_count;
-		long rays;
+		int32_t rays_a_spot = mpbots_vantage.place_count + MPBOTS_VANTAGE_OPEN_RAYS;
+		int32_t total = rays_a_spot * mpbots_vantage.candidate_count;
+		int32_t rays;
 
 		for (rays = 0; rays < MPBOTS_VANTAGE_RAYS_A_TICK && mpbots_vantage.cursor < total; mpbots_vantage.cursor++)
 		{
 			struct mpbots_vantage_spot *spot = &mpbots_vantage.candidates[mpbots_vantage.cursor / rays_a_spot];
-			long ray = mpbots_vantage.cursor % rays_a_spot;
+			int32_t ray = mpbots_vantage.cursor % rays_a_spot;
 			real_point3d eye = spot->point, to;
 
 			eye.z += MPBOTS_VANTAGE_EYE_HEIGHT;
@@ -718,13 +718,13 @@ boolean mpbots_vantage_step(void)
 
 /* ---------- the bots at them */
 
-short mpbots_vantage_choose(long bot_index, real_point3d const *position, real_point3d const *objective,
+short mpbots_vantage_choose(int32_t bot_index, real_point3d const *position, real_point3d const *objective,
 	real maximum_distance)
 {
 	struct mpbots_tactics_bot *state = &mpbots_tactics_bots[bot_index];
-	long index, best = NONE, objective_place = NONE;
+	int32_t index, best = NONE, objective_place = NONE;
 	real best_score = -REAL_MAX;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	/* (over the hill: the place nearest it, which the point must see) */
 	if (objective)
@@ -771,7 +771,7 @@ short mpbots_vantage_choose(long bot_index, real_point3d const *position, real_p
 	return (short)best;
 }
 
-void mpbots_vantage_release(long bot_index, char const *why)
+void mpbots_vantage_release(int32_t bot_index, char const *why)
 {
 	struct mpbots_tactics_bot *state = &mpbots_tactics_bots[bot_index];
 
@@ -785,13 +785,13 @@ void mpbots_vantage_release(long bot_index, char const *why)
 	state->hold_tick = 0;
 }
 
-void mpbots_vantage_point(short vantage, real_point3d *point, long *surface_index)
+void mpbots_vantage_point(short vantage, real_point3d *point, int32_t *surface_index)
 {
 	*point = mpbots_vantage.points[vantage].point;
 	*surface_index = mpbots_vantage.points[vantage].surface_index;
 }
 
-boolean mpbots_vantage_post(long team, short post, real_point3d *point, long *surface_index)
+boolean mpbots_vantage_post(int32_t team, short post, real_point3d *point, int32_t *surface_index)
 {
 	if (team < 0 || team > 1 || !mpbots_vantage.posts_found[team] || mpbots_vantage.post_count[team] <= 0)
 		return FALSE;
@@ -801,9 +801,9 @@ boolean mpbots_vantage_post(long team, short post, real_point3d *point, long *su
 	return TRUE;
 }
 
-boolean mpbots_vantage_stand(long team, real_point3d *point)
+boolean mpbots_vantage_stand(int32_t team, real_point3d *point)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < mpbots_vantage.place_count; index++)
 	{
@@ -816,27 +816,27 @@ boolean mpbots_vantage_stand(long team, real_point3d *point)
 	return FALSE;
 }
 
-long mpbots_vantage_post_count(long team)
+int32_t mpbots_vantage_post_count(int32_t team)
 {
 	return team >= 0 && team <= 1 ? mpbots_vantage.post_count[team] : 0;
 }
 
-unsigned long mpbots_vantage_sees(short vantage)
+uint32_t mpbots_vantage_sees(short vantage)
 {
 	return vantage >= 0 && vantage < mpbots_vantage.count ? mpbots_vantage.points[vantage].sees : 0;
 }
 
-long mpbots_vantage_count(void)
+int32_t mpbots_vantage_count(void)
 {
 	return mpbots_vantage.count;
 }
 
-long mpbots_places_count(void)
+int32_t mpbots_places_count(void)
 {
 	return mpbots_vantage.place_count;
 }
 
-struct mpbots_place const *mpbots_place_get(long index)
+struct mpbots_place const *mpbots_place_get(int32_t index)
 {
 	return &mpbots_vantage.places[index];
 }

@@ -210,7 +210,7 @@ boolean machine_update(
 		}
 		machine->device.position_velocity = 0.0f;
 		machine->device.flags |= FLAG(_device_position_changed_bit);
-		if (machine->device.position_group_index != NONE HALO2(&& !(h2_rules_level() && machine->device.power == 1.0f && definition->device.runtime_maximum_powered_position_velocity > 0.0f && !getenv("HALO_H2_GEAR_POSITION_OLD"))))
+		if (machine->device.position_group_index != NONE HALO2(&& !(h2_rules_level() && machine->device.power == 1.0f && definition.powered_velocity > 0.0f && !getenv("HALO_H2_GEAR_POSITION_OLD"))))
 		{
 			struct device_group_datum *group = device_group_lookup(machine->device.position_group_index);
 

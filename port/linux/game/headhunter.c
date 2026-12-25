@@ -89,9 +89,9 @@ a death's skulls land within a step or two of each other */
 struct headhunter_skull
 {
 	/* NONE: the slot is free */
-	long object_index;
-	long value;
-	long expiry_tick;
+	int32_t object_index;
+	int32_t value;
+	int32_t expiry_tick;
 };
 
 static struct
@@ -100,9 +100,9 @@ static struct
 	struct headhunter_skull skulls[HEADHUNTER_MAXIMUM_SKULLS];
 	/* the host's, by absolute player index: the player whose skulls they
 	are, the skulls carried, and when to tell them (NONE: told) */
-	long carrier[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long carried[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long carried_tell_tick[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t carrier[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t carried[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t carried_tell_tick[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	/* a client's, by absolute player index: the skulls each player carries,
 	as the host sent them (headhunter_read_carried) */
 	byte carried_shown[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
@@ -126,7 +126,7 @@ char const *headhunter_hill_nav_point(
 }
 
 static boolean headhunter_object_is_skull(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get_and_verify_type(object_index, _object_mask_weapon);
 
@@ -134,7 +134,7 @@ static boolean headhunter_object_is_skull(
 }
 
 boolean headhunter_can_delete_skull(
-	long object_index)
+	int32_t object_index)
 {
 	return headhunter_enabled() && headhunter_object_is_skull(object_index);
 }
@@ -142,28 +142,28 @@ boolean headhunter_can_delete_skull(
 /* ---- the rules */
 
 boolean headhunter_own_skull(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	return killing_player_index != NONE && killing_player_index != dead_player_index && !friendly_fire;
 }
 
-long headhunter_skulls_dropped(
-	long carried,
+int32_t headhunter_skulls_dropped(
+	int32_t carried,
 	boolean own_skull)
 {
 	return MAX(carried, 0) + (own_skull ? 1 : 0);
 }
 
 short headhunter_drop_objects(
-	long skulls)
+	int32_t skulls)
 {
 	return (short)PIN(skulls, 0, HEADHUNTER_MAXIMUM_DROP_OBJECTS);
 }
 
-long headhunter_drop_object_value(
-	long skulls,
+int32_t headhunter_drop_object_value(
+	int32_t skulls,
 	short object_count,
 	short object)
 {
@@ -173,27 +173,27 @@ long headhunter_drop_object_value(
 }
 
 boolean headhunter_skullamanjaro(
-	long delivered)
+	int32_t delivered)
 {
 	return delivered >= HEADHUNTER_SKULLAMANJARO_SKULLS;
 }
 
 void headhunter_carried_text(
-	long carried,
+	int32_t carried,
 	char *text,
-	long size)
+	int32_t size)
 {
-	snprintf(text, (size_t)size, carried == 1 ? "You have 1 skull" : "You have %ld skulls", carried);
+	snprintf(text, (size_t)size, carried == 1 ? "You have 1 skull" : "You have %d skulls", carried);
 }
 
 void headhunter_delivery_text(
 	char const *name,
-	long delivered,
-	long team_index,
-	long score,
-	long score_to_win,
+	int32_t delivered,
+	int32_t team_index,
+	int32_t score,
+	int32_t score_to_win,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char team[16];
 	char total[24];
@@ -202,20 +202,20 @@ void headhunter_delivery_text(
 	if (team_index != NONE)
 		snprintf(team, sizeof(team), " for %s", team_index ? "Blue" : "Red");
 	if (score_to_win > 0)
-		snprintf(total, sizeof(total), "%ld/%ld", score, score_to_win);
+		snprintf(total, sizeof(total), "%d/%d", score, score_to_win);
 	else
-		snprintf(total, sizeof(total), "%ld", score);
-	snprintf(text, (size_t)size, "%s scored %ld skull%s%s (%s)", name, delivered, delivered == 1 ? "" : "s", team,
+		snprintf(total, sizeof(total), "%d", score);
+	snprintf(text, (size_t)size, "%s scored %d skull%s%s (%s)", name, delivered, delivered == 1 ? "" : "s", team,
 		total);
 }
 
 void headhunter_skullamanjaro_text(
 	char const *name,
-	long delivered,
+	int32_t delivered,
 	char *text,
-	long size)
+	int32_t size)
 {
-	snprintf(text, (size_t)size, "%s earned a Skullamanjaro! (%ld at once)", name, delivered);
+	snprintf(text, (size_t)size, "%s earned a Skullamanjaro! (%d at once)", name, delivered);
 }
 
 /* ---- the chat (the host's lines) */
@@ -239,7 +239,7 @@ static void headhunter_say(
 	data_iterator_new(&iterator, player_data);
 	while (data_iterator_next(&iterator))
 	{
-		long machine_index = distributed_player_machine((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index));
+		int32_t machine_index = distributed_player_machine((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index));
 
 		if (VALID_INDEX(machine_index, HALO_PORT_MAXIMUM_NETWORK_MACHINES) && !told[machine_index])
 		{
@@ -252,10 +252,10 @@ static void headhunter_say(
 /* (the host) a line to one player alone: their machine's (as the host's
 notice to it), or this machine's own for its own player; a bot's to no one */
 static void headhunter_say_to_player(
-	long player_index,
+	int32_t player_index,
 	char const *text)
 {
-	long machine_index;
+	int32_t machine_index;
 
 	if (player_index == NONE)
 		return;
@@ -271,12 +271,12 @@ static void headhunter_say_to_player(
 
 /* a player's name as the chat writes it in ASCII (player_name_character_ascii) */
 static void headhunter_player_name(
-	long player_index,
+	int32_t player_index,
 	char *text,
-	long size)
+	int32_t size)
 {
 	struct player_datum *player = player_get(player_index);
-	long count = 0;
+	int32_t count = 0;
 	short index;
 
 	for (index = 0; index < NUMBEROF(player->name) && player->name[index] && count + 1 < size; index++)
@@ -285,10 +285,10 @@ static void headhunter_player_name(
 }
 
 /* a player's skulls carried: none for a player new to the slot */
-static long *headhunter_carried(
-	long player_index)
+static int32_t *headhunter_carried(
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	if (!VALID_INDEX(slot, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
 		return NULL;
@@ -344,13 +344,13 @@ static struct headhunter_skull *headhunter_skull_slot(
 /* (the host) a dead player's skulls on the ground where they fell, thrown
 apart a little */
 static void headhunter_drop_skulls(
-	long player_index,
+	int32_t player_index,
 	boolean own_skull)
 {
 	struct player_datum *player = player_get(player_index);
-	long *carried = headhunter_carried(player_index);
-	long skulls = headhunter_skulls_dropped(carried ? *carried : 0, own_skull);
-	long definition_index = get_ball_definition_index();
+	int32_t *carried = headhunter_carried(player_index);
+	int32_t skulls = headhunter_skulls_dropped(carried ? *carried : 0, own_skull);
+	int32_t definition_index = get_ball_definition_index();
 	struct unit_datum *unit;
 	real_point3d center;
 	short object_count;
@@ -372,7 +372,7 @@ static void headhunter_drop_skulls(
 	{
 		struct headhunter_skull *skull = headhunter_skull_slot();
 		struct object_placement_data placement;
-		long object_index;
+		int32_t object_index;
 
 		object_placement_data_new(&placement, definition_index, NONE);
 		/* (a ball of a team, as Oddball's are: a client refuses one of none,
@@ -393,11 +393,11 @@ static void headhunter_drop_skulls(
 
 /* (the host) the skulls a living player's unit is at, picked up */
 static void headhunter_pick_up_skulls(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	struct unit_datum *unit = player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
-	long *carried = headhunter_carried(player_index);
+	int32_t *carried = headhunter_carried(player_index);
 	short index;
 
 	if (!unit || !carried || player->quit_out_of_game || TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
@@ -424,15 +424,15 @@ static void headhunter_pick_up_skulls(
 
 /* (the host) a living player on a hill delivers the skulls they carry */
 static void headhunter_deliver_skulls(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long *carried = headhunter_carried(player_index);
-	long score_to_win = game_engine_get_variant()->universal_variant.score_to_win;
+	int32_t *carried = headhunter_carried(player_index);
+	int32_t score_to_win = game_engine_get_variant()->universal_variant.score_to_win;
 	char name[NUMBEROF(player->name) + 1];
 	char text[64];
-	long delivered;
-	long score;
+	int32_t delivered;
+	int32_t score;
 
 	if (!carried || !*carried || player->quit_out_of_game || !game_engine_king_player_on_hill(player_index))
 		return;
@@ -441,7 +441,7 @@ static void headhunter_deliver_skulls(
 	headhunter.carried_tell_tick[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] = NONE;
 	score = game_engine_king_add_score(player_index, delivered * HEADHUNTER_SKULL_SCORE) / HEADHUNTER_SKULL_SCORE;
 	headhunter_player_name(player_index, name, sizeof(name));
-	platform_log("headhunter: %s delivered %ld skulls, %ld in all", name, delivered, score);
+	platform_log("headhunter: %s delivered %d skulls, %d in all", name, delivered, score);
 	headhunter_delivery_text(name, delivered, game_engine_has_teams() ? player->team_index : NONE, score,
 		score_to_win, text, sizeof(text));
 	headhunter_say(text);
@@ -458,7 +458,7 @@ static void headhunter_deliver_skulls(
 most 255, for King's state (game_engine_king_write_network_state) */
 void headhunter_write_carried(
 	byte *counts,
-	long count)
+	int32_t count)
 {
 	struct data_iterator iterator;
 
@@ -466,7 +466,7 @@ void headhunter_write_carried(
 	data_iterator_new(&iterator, player_data);
 	while (data_iterator_next(&iterator))
 	{
-		long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (VALID_INDEX(slot, count) && VALID_INDEX(slot, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) &&
 			headhunter.carrier[slot] == iterator.datum_index)
@@ -479,19 +479,19 @@ void headhunter_write_carried(
 /* (a client) the skulls each player carries, from the host's King state */
 void headhunter_read_carried(
 	byte const *counts,
-	long count)
+	int32_t count)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; slot++)
 		headhunter.carried_shown[slot] = slot < count ? counts[slot] : 0;
 }
 
 /* the skulls a player carries, as this machine knows them */
-long headhunter_player_skulls(
-	long player_index)
+int32_t headhunter_player_skulls(
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	if (!headhunter_enabled() || player_index == NONE || !VALID_INDEX(slot, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
 		return 0;
@@ -501,19 +501,19 @@ long headhunter_player_skulls(
 }
 
 void headhunter_name_with_skulls(
-	long skulls,
+	int32_t skulls,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	char text[16];
-	long length = 0;
+	int32_t length = 0;
 	short index;
 
 	if (skulls <= 0 || !name || size <= 0)
 		return;
 	while (length < size - 1 && name[length])
 		length++;
-	snprintf(text, sizeof(text), " (%ld)", skulls);
+	snprintf(text, sizeof(text), " (%d)", skulls);
 	for (index = 0; text[index] && length < size - 1; index++)
 		name[length++] = (wchar_t)text[index];
 	name[length] = 0;
@@ -529,10 +529,10 @@ void headhunter_hills_moved(
 /* (the host) a player's skulls carried, once they stop picking up: to them
 alone, the chat of a game of many players kept clear of everyone's counts */
 static void headhunter_tell_carried(
-	long player_index)
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-	long *carried = headhunter_carried(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t *carried = headhunter_carried(player_index);
 	char text[64];
 
 	if (!carried || headhunter.carried_tell_tick[slot] == NONE || game_time_get() < headhunter.carried_tell_tick[slot])
@@ -598,13 +598,13 @@ void headhunter_update(
 
 /* no skull is picked up as a weapon */
 boolean headhunter_allow_pick_up(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	return !headhunter_object_is_skull(weapon_index);
 }
 
 boolean headhunter_player_killed_before(
-	long dead_player_index)
+	int32_t dead_player_index)
 {
 	/* (King's handler takes them off the hill: whether they were, first) */
 	boolean on_hill = !network_game_distributed_client() && game_engine_king_player_on_hill(dead_player_index);
@@ -617,8 +617,8 @@ boolean headhunter_player_killed_before(
 }
 
 void headhunter_player_killed_after(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire,
 	boolean on_hill)
 {
@@ -631,7 +631,7 @@ void headhunter_player_killed_after(
 
 /* the scores in skulls (King's in ticks, a second a skull) */
 wchar_t *headhunter_format_score(
-	long score,
+	int32_t score,
 	wchar_t *string)
 {
 	usnprintf(string, 256, L"%d", score / HEADHUNTER_SKULL_SCORE);
@@ -649,11 +649,11 @@ wchar_t *headhunter_format_score_name(
 is on the hill and their seconds); TRUE when it wrote the message, FALSE
 for King's own (*shown FALSE: none) */
 boolean headhunter_format_message(
-	long player_index,
-	long message,
-	long team_score,
+	int32_t player_index,
+	int32_t message,
+	int32_t team_score,
 	wchar_t *buffer,
-	long buffer_size,
+	int32_t buffer_size,
 	boolean *shown)
 {
 	*shown = TRUE;

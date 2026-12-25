@@ -163,7 +163,7 @@ static void sleep_milliseconds(int milliseconds)
 	struct timespec wait;
 
 	wait.tv_sec = milliseconds / 1000;
-	wait.tv_nsec = (long)(milliseconds % 1000) * 1000000L;
+	wait.tv_nsec = (int32_t)(milliseconds % 1000) * 1000000L;
 	nanosleep(&wait, NULL);
 #endif
 }

@@ -58,13 +58,13 @@ H3_ALIGN static boolean h3sm_wanted(void)
 
 /* a render method's texture named name: its transform (scale, offset) and its entry's address byte (0x12: u in the
 low nibble, v in the high - 0 repeated, 1 clamped, 2 mirrored); FALSE: it has none */
-H3_ALIGN static boolean h3sm_entry(struct build *build, unsigned long postprocess, long template_tag, char const *name, float transform[4],
+H3_ALIGN static boolean h3sm_entry(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name, float transform[4],
 	unsigned char *address)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, texture_count, constant_count, i;
-	unsigned long names, textures, constants;
+	int32_t name_count, texture_count, constant_count, i;
+	uint32_t names, textures, constants;
 	int k;
 
 	transform[0] = transform[1] = 1.0f;
@@ -109,14 +109,14 @@ H3_ALIGN static boolean h3sm_entry(struct build *build, unsigned long postproces
 with its transform over the base's (base_scale: what the make puts in the vertices' coordinates), its sampler and
 its offset's animation; the base's own offset and animation. option: the albedo's rule made. Its index; NONE: not
 drawn here (the layer is made one map) */
-H3_ALIGN static long h3sm_layer(struct build *build, unsigned long postprocess, long template_tag, char const *name, int option,
-	char const *base_name, char const *detail_name, char const *detail2_name, float const *base_scale, long blend_mode, boolean added)
+H3_ALIGN static int32_t h3sm_layer(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name, int option,
+	char const *base_name, char const *detail_name, char const *detail2_name, float const *base_scale, int32_t blend_mode, boolean added)
 {
 	char const *names[3];
 	struct h3t4_record *r;
 	float transform[4];
 	unsigned char sampler, address;
-	long found, index;
+	int32_t found, index;
 	int k;
 
 	names[0] = base_name;
@@ -136,7 +136,7 @@ H3_ALIGN static long h3sm_layer(struct build *build, unsigned long postprocess, 
 	h3t4_slot_animation(build, postprocess, template_tag, base_name, r->animation[0]);
 	for (k = 1; k < 3; k++)
 	{
-		long texture;
+		int32_t texture;
 
 		if (!names[k])
 			continue;
@@ -168,7 +168,7 @@ H3_ALIGN static long h3sm_layer(struct build *build, unsigned long postprocess, 
 	pthread_mutex_unlock(&h3t4.lock);
 	if (getenv("HALO_H3_SKY_MAPS_LOG"))
 	{
-		platform_log("h3 sky maps: %s: record %ld, albedo %d, blend %ld%s; base offset %.3f %.3f (animated %g %g)", name, index, option, blend_mode,
+		platform_log("h3 sky maps: %s: record %d, albedo %d, blend %d%s; base offset %.3f %.3f (animated %g %g)", name, index, option, blend_mode,
 			added ? " added by its alpha" : "", r->transform[0][2], r->transform[0][3], r->animation[0][0][3], r->animation[0][1][3]);
 		for (k = 1; k < 3; k++)
 			if (r->texture[k] != NONE)
@@ -182,7 +182,7 @@ H3_ALIGN static long h3sm_layer(struct build *build, unsigned long postprocess, 
 
 /* (the make, the base's map written) whether the base's alpha holds nothing: the layer's alpha is then 1, as the one
 map's was (bitmap_product_write's sky_alpha_empty) */
-H3_ALIGN static void h3sm_alpha_one(long record, boolean alpha_one)
+H3_ALIGN static void h3sm_alpha_one(int32_t record, boolean alpha_one)
 {
 	if (h3t4.records && record >= 0 && record < h3t4.record_count && h3t4.records[record].kind == _h3t4_sky)
 		h3t4.records[record].sky_alpha_one = alpha_one;
@@ -300,7 +300,7 @@ int h3_sky_maps_begin(void const *shader, float time, float const (*air)[4])
 	unsigned char const *schi = shader;
 	struct h3t4_record const *r;
 	float (*u)[4] = h3sm_uniforms;
-	unsigned long index;
+	uint32_t index;
 	static int still = -1;
 	static float multiplier;
 	int k;
@@ -313,7 +313,7 @@ int h3_sky_maps_begin(void const *shader, float time, float const (*air)[4])
 		return 0;
 	}
 	index = read16(schi + H3SM_SCHI_OFFSET + 2);
-	if (index >= (unsigned long)h3t4.record_count || (r = &h3t4.records[index])->kind != _h3t4_sky)
+	if (index >= (uint32_t)h3t4.record_count || (r = &h3t4.records[index])->kind != _h3t4_sky)
 		return 0;
 	if (still < 0)
 	{

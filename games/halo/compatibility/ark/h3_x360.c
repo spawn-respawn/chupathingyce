@@ -63,13 +63,13 @@ struct h3x_field
 struct h3x_struct
 {
 	unsigned short mcc_size, x360_size;
-	long first, count;
+	int32_t first, count;
 };
 
 struct h3x_group
 {
-	unsigned long tag;
-	long structure;
+	uint32_t tag;
+	int32_t structure;
 };
 
 #include "h3_x360_tags.inc"
@@ -92,20 +92,20 @@ enum
 struct translation
 {
 	unsigned char const *in;
-	unsigned long in_size;
-	unsigned long base;
+	uint32_t in_size;
+	uint32_t base;
 	unsigned char *out;
-	unsigned long out_size, out_capacity;
+	uint32_t out_size, out_capacity;
 	boolean failed;
-	long depth;
+	int32_t depth;
 };
 
-H3X_ALIGN static unsigned long be32(unsigned char const *p)
+H3X_ALIGN static uint32_t be32(unsigned char const *p)
 {
-	return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned long)p[2] << 8) | (unsigned long)p[3];
+	return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
-H3X_ALIGN static void le32_put(unsigned char *p, unsigned long v)
+H3X_ALIGN static void le32_put(unsigned char *p, uint32_t v)
 {
 	p[0] = (unsigned char)v;
 	p[1] = (unsigned char)(v >> 8);
@@ -113,9 +113,9 @@ H3X_ALIGN static void le32_put(unsigned char *p, unsigned long v)
 	p[3] = (unsigned char)(v >> 24);
 }
 
-H3X_ALIGN static void swap2_copy(unsigned char *o, unsigned char const *i, unsigned long n)
+H3X_ALIGN static void swap2_copy(unsigned char *o, unsigned char const *i, uint32_t n)
 {
-	unsigned long k;
+	uint32_t k;
 
 	for (k = 0; k + 1 < n; k += 2)
 	{
@@ -124,9 +124,9 @@ H3X_ALIGN static void swap2_copy(unsigned char *o, unsigned char const *i, unsig
 	}
 }
 
-H3X_ALIGN static void swap4_copy(unsigned char *o, unsigned char const *i, unsigned long n)
+H3X_ALIGN static void swap4_copy(unsigned char *o, unsigned char const *i, uint32_t n)
 {
-	unsigned long k;
+	uint32_t k;
 
 	for (k = 0; k + 3 < n; k += 4)
 	{
@@ -155,9 +155,9 @@ H3X_ALIGN static void h3x_collision_node(unsigned char *o, unsigned char const *
 }
 
 /* size bytes of the output, 16-aligned, zeroed: their offset (0: failed) */
-H3X_ALIGN static unsigned long out_alloc(struct translation *t, unsigned long size)
+H3X_ALIGN static uint32_t out_alloc(struct translation *t, uint32_t size)
 {
-	unsigned long at = (t->out_size + 15) & ~15UL;
+	uint32_t at = (t->out_size + 15) & ~15UL;
 
 	if (size > H3X_MAXIMUM_DATA * 4UL || at + size > 0x7FFFFFF0UL)
 	{
@@ -166,7 +166,7 @@ H3X_ALIGN static unsigned long out_alloc(struct translation *t, unsigned long si
 	}
 	if (at + size > t->out_capacity)
 	{
-		unsigned long want = t->out_capacity ? t->out_capacity : (1UL << 20);
+		uint32_t want = t->out_capacity ? t->out_capacity : (1UL << 20);
 		unsigned char *grown;
 
 		while (want < at + size)
@@ -187,29 +187,29 @@ H3X_ALIGN static unsigned long out_alloc(struct translation *t, unsigned long si
 
 /* a 360 virtual address as an offset of the input (NONE: not in it, or
 not room for size bytes there) */
-H3X_ALIGN static unsigned long in_offset(struct translation const *t, unsigned long address, unsigned long size)
+H3X_ALIGN static uint32_t in_offset(struct translation const *t, uint32_t address, uint32_t size)
 {
-	unsigned long at = address - t->base;
+	uint32_t at = address - t->base;
 
 	if (address < t->base || at > t->in_size || size > t->in_size - at)
 		return 0xFFFFFFFFUL;
 	return at;
 }
 
-H3X_ALIGN static unsigned long translate_elements(struct translation *t, long structure, unsigned long in_at, long count);
+H3X_ALIGN static uint32_t translate_elements(struct translation *t, int32_t structure, uint32_t in_at, int32_t count);
 
 /* one element of structure: at in_at of the input to out_at of the output */
-H3X_ALIGN static void translate_element(struct translation *t, long structure, unsigned long in_at, unsigned long out_at)
+H3X_ALIGN static void translate_element(struct translation *t, int32_t structure, uint32_t in_at, uint32_t out_at)
 {
 	struct h3x_struct const *s = &h3x_structs[structure];
-	long i;
+	int32_t i;
 
 	for (i = 0; i < s->count && !t->failed; i++)
 	{
 		struct h3x_field const *f = &h3x_fields[s->first + i];
 		unsigned char const *in = t->in + in_at + f->x360;
 
-		if (f->x360 + (unsigned long)f->size > s->x360_size || f->mcc + (unsigned long)f->size > s->mcc_size)
+		if (f->x360 + (uint32_t)f->size > s->x360_size || f->mcc + (uint32_t)f->size > s->mcc_size)
 		{
 			if (f->kind != K_BLOCK)
 				continue;
@@ -228,7 +228,7 @@ H3X_ALIGN static void translate_element(struct translation *t, long structure, u
 			break;
 		case K_SWAP8:
 		{
-			unsigned long k;
+			uint32_t k;
 
 			for (k = 0; k + 7 < f->size; k += 8)
 				h3x_collision_node(t->out + out_at + f->mcc + k, in + k);
@@ -240,7 +240,7 @@ H3X_ALIGN static void translate_element(struct translation *t, long structure, u
 			break;
 		case K_DATA:
 		{
-			unsigned long size = be32(in), from = in_offset(t, be32(in + 0xC), size), to;
+			uint32_t size = be32(in), from = in_offset(t, be32(in + 0xC), size), to;
 
 			if (!size || size > H3X_MAXIMUM_DATA || from == 0xFFFFFFFFUL)
 				break;
@@ -255,15 +255,15 @@ H3X_ALIGN static void translate_element(struct translation *t, long structure, u
 		}
 		case K_BLOCK:
 		{
-			long count = (long)be32(in);
-			unsigned long address = be32(in + 4), to;
+			int32_t count = (int32_t)be32(in);
+			uint32_t address = be32(in + 4), to;
 
 			if (count <= 0 || count > H3X_MAXIMUM_ELEMENTS || f->child < 0)
 				break;
 			to = translate_elements(t, f->child, address, count);
 			if (!to)
 				break;
-			le32_put(t->out + out_at + f->mcc, (unsigned long)count);
+			le32_put(t->out + out_at + f->mcc, (uint32_t)count);
 			le32_put(t->out + out_at + f->mcc + 4, to >> 2);
 			break;
 		}
@@ -273,23 +273,23 @@ H3X_ALIGN static void translate_element(struct translation *t, long structure, u
 
 /* count elements of structure at the 360 address: their offset in the
 output (0: none, or not in the input) */
-H3X_ALIGN static unsigned long translate_elements(struct translation *t, long structure, unsigned long address, long count)
+H3X_ALIGN static uint32_t translate_elements(struct translation *t, int32_t structure, uint32_t address, int32_t count)
 {
 	struct h3x_struct const *s = &h3x_structs[structure];
-	unsigned long from, to;
-	long i;
+	uint32_t from, to;
+	int32_t i;
 
 	if (t->depth > 16)
 		return 0;
-	from = in_offset(t, address, (unsigned long)count * s->x360_size);
+	from = in_offset(t, address, (uint32_t)count * s->x360_size);
 	if (from == 0xFFFFFFFFUL || !s->mcc_size)
 		return 0;
-	to = out_alloc(t, (unsigned long)count * s->mcc_size);
+	to = out_alloc(t, (uint32_t)count * s->mcc_size);
 	if (!to)
 		return 0;
 	t->depth++;
 	for (i = 0; i < count && !t->failed; i++)
-		translate_element(t, structure, from + (unsigned long)s->x360_size * i, to + (unsigned long)s->mcc_size * i);
+		translate_element(t, structure, from + (uint32_t)s->x360_size * i, to + (uint32_t)s->mcc_size * i);
 	t->depth--;
 
 	return to;
@@ -300,16 +300,16 @@ H3X_ALIGN static unsigned long translate_elements(struct translation *t, long st
 for a function call, a script call and a global, and a value of its type's
 size for a constant (two bytes: a short at 0x10; four: a word; one: a
 byte) - H3_Scripting.xml's sizes */
-H3X_ALIGN static void expressions_fix(struct translation *t, unsigned long scenario)
+H3X_ALIGN static void expressions_fix(struct translation *t, uint32_t scenario)
 {
-	unsigned long count = 0, at, i;
+	uint32_t count = 0, at, i;
 
 	if (scenario + MCC_SCNR_EXPRESSIONS + 8 > t->out_size)
 		return;
-	count = (unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS] | ((unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS + 1] << 8) |
-		((unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS + 2] << 16) | ((unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS + 3] << 24);
-	at = ((unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS + 4] | ((unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS + 5] << 8) |
-		((unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS + 6] << 16) | ((unsigned long)t->out[scenario + MCC_SCNR_EXPRESSIONS + 7] << 24)) << 2;
+	count = (uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS] | ((uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS + 1] << 8) |
+		((uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS + 2] << 16) | ((uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS + 3] << 24);
+	at = ((uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS + 4] | ((uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS + 5] << 8) |
+		((uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS + 6] << 16) | ((uint32_t)t->out[scenario + MCC_SCNR_EXPRESSIONS + 7] << 24)) << 2;
 	if (!count || at + count * H3X_EXPRESSION_SIZE > t->out_size)
 		return;
 	for (i = 0; i < count; i++)
@@ -350,11 +350,11 @@ H3X_ALIGN static void expressions_fix(struct translation *t, unsigned long scena
 	}
 }
 
-H3X_ALIGN static long group_structure(unsigned long tag)
+H3X_ALIGN static int32_t group_structure(uint32_t tag)
 {
-	long i;
+	int32_t i;
 
-	for (i = 0; i < (long)(sizeof(h3x_groups) / sizeof(h3x_groups[0])); i++)
+	for (i = 0; i < (int32_t)(sizeof(h3x_groups) / sizeof(h3x_groups[0])); i++)
 	{
 		if (h3x_groups[i].tag == tag)
 			return h3x_groups[i].structure;
@@ -364,13 +364,13 @@ H3X_ALIGN static long group_structure(unsigned long tag)
 
 /* ---------- public code */
 
-H3X_ALIGN boolean h3x_translate(unsigned char const *tags, unsigned long tags_size, unsigned long virtual_base,
-	unsigned long index_address, struct h3x_section *section, char *why, long why_size)
+H3X_ALIGN boolean h3x_translate(unsigned char const *tags, uint32_t tags_size, uint32_t virtual_base,
+	uint32_t index_address, struct h3x_section *section, char *why, int32_t why_size)
 {
 	struct translation t;
-	unsigned long index, groups, tag_table;
-	long group_count, tag_count, i, extra = 0, lbsp_structure = group_structure('Lbsp');
-	unsigned long *group_tags = NULL;
+	uint32_t index, groups, tag_table;
+	int32_t group_count, tag_count, i, extra = 0, lbsp_structure = group_structure('Lbsp');
+	uint32_t *group_tags = NULL;
 
 	memset(section, 0, sizeof(*section));
 	memset(&t, 0, sizeof(t));
@@ -383,10 +383,10 @@ H3X_ALIGN boolean h3x_translate(unsigned char const *tags, unsigned long tags_si
 		snprintf(why, (size_t)why_size, "its tag index is not in its tag section");
 		return FALSE;
 	}
-	group_count = (long)be32(tags + index);
-	groups = in_offset(&t, be32(tags + index + 4), 16UL * (unsigned long)(group_count > 0 ? group_count : 0));
-	tag_count = (long)be32(tags + index + 8);
-	tag_table = in_offset(&t, be32(tags + index + 0xC), 8UL * (unsigned long)(tag_count > 0 ? tag_count : 0));
+	group_count = (int32_t)be32(tags + index);
+	groups = in_offset(&t, be32(tags + index + 4), 16UL * (uint32_t)(group_count > 0 ? group_count : 0));
+	tag_count = (int32_t)be32(tags + index + 8);
+	tag_table = in_offset(&t, be32(tags + index + 0xC), 8UL * (uint32_t)(tag_count > 0 ? tag_count : 0));
 	if (group_count <= 0 || group_count > 0x400 || tag_count <= 0 || tag_count > H3X_MAXIMUM_TAGS ||
 		groups == 0xFFFFFFFFUL || tag_table == 0xFFFFFFFFUL)
 	{
@@ -403,12 +403,12 @@ H3X_ALIGN boolean h3x_translate(unsigned char const *tags, unsigned long tags_si
 	{
 		unsigned char const *e = tags + tag_table + 8 * i;
 		unsigned short g = (unsigned short)((e[0] << 8) | e[1]);
-		unsigned long at;
+		uint32_t at;
 
 		if (g < group_count && group_tags[g] == 'sLdT' &&
 			(at = in_offset(&t, be32(e + 4), H3X_SLDT_LIGHTMAP_BSPS + 8)) != 0xFFFFFFFFUL)
 		{
-			long n = (long)be32(tags + at + H3X_SLDT_LIGHTMAP_BSPS);
+			int32_t n = (int32_t)be32(tags + at + H3X_SLDT_LIGHTMAP_BSPS);
 
 			if (n > 0 && n < 64)
 				extra += n;
@@ -416,8 +416,8 @@ H3X_ALIGN boolean h3x_translate(unsigned char const *tags, unsigned long tags_si
 	}
 	section->map_tag_count = tag_count;
 	section->tag_count = tag_count + extra;
-	section->tag_groups = calloc(section->tag_count + 1, sizeof(unsigned long));
-	section->tag_addresses = calloc(section->tag_count + 1, sizeof(unsigned long));
+	section->tag_groups = calloc(section->tag_count + 1, sizeof(uint32_t));
+	section->tag_addresses = calloc(section->tag_count + 1, sizeof(uint32_t));
 	if (!section->tag_groups || !section->tag_addresses)
 		goto no_memory;
 	/* (the output a little larger than the input: MCC's structures are) */
@@ -431,7 +431,7 @@ H3X_ALIGN boolean h3x_translate(unsigned char const *tags, unsigned long tags_si
 	{
 		unsigned char const *e = tags + tag_table + 8 * i;
 		unsigned short g = (unsigned short)((e[0] << 8) | e[1]);
-		long structure;
+		int32_t structure;
 
 		if (g >= group_count)
 			continue;
@@ -448,26 +448,26 @@ H3X_ALIGN boolean h3x_translate(unsigned char const *tags, unsigned long tags_si
 		/* the sLdT's lightmap BSPs as Lbsp tags, and MCC's references to them */
 		if (group_tags[g] == 'sLdT' && section->tag_addresses[i] && lbsp_structure != NONE)
 		{
-			unsigned long at = in_offset(&t, be32(e + 4), H3X_SLDT_LIGHTMAP_BSPS + 8);
-			long n = at == 0xFFFFFFFFUL ? 0 : (long)be32(tags + at + H3X_SLDT_LIGHTMAP_BSPS), k;
-			unsigned long elements = at == 0xFFFFFFFFUL ? 0 : be32(tags + at + H3X_SLDT_LIGHTMAP_BSPS + 4), refs;
+			uint32_t at = in_offset(&t, be32(e + 4), H3X_SLDT_LIGHTMAP_BSPS + 8);
+			int32_t n = at == 0xFFFFFFFFUL ? 0 : (int32_t)be32(tags + at + H3X_SLDT_LIGHTMAP_BSPS), k;
+			uint32_t elements = at == 0xFFFFFFFFUL ? 0 : be32(tags + at + H3X_SLDT_LIGHTMAP_BSPS + 4), refs;
 
 			if (n <= 0 || n >= 64 || extra + n > section->tag_count)
 				continue;
-			refs = out_alloc(&t, MCC_TAG_REFERENCE_SIZE * (unsigned long)n);
+			refs = out_alloc(&t, MCC_TAG_REFERENCE_SIZE * (uint32_t)n);
 			if (!refs)
 				break;
-			le32_put(t.out + section->tag_addresses[i] + MCC_SLDT_LIGHTMAP_BSPS, (unsigned long)n);
+			le32_put(t.out + section->tag_addresses[i] + MCC_SLDT_LIGHTMAP_BSPS, (uint32_t)n);
 			le32_put(t.out + section->tag_addresses[i] + MCC_SLDT_LIGHTMAP_BSPS + 4, refs >> 2);
 			for (k = 0; k < n; k++)
 			{
-				long tag = extra++;
+				int32_t tag = extra++;
 
 				section->tag_groups[tag] = 'Lbsp';
 				section->tag_addresses[tag] = translate_elements(&t, lbsp_structure,
-					elements + H3X_SLDT_LIGHTMAP_BSP_SIZE * (unsigned long)k, 1);
+					elements + H3X_SLDT_LIGHTMAP_BSP_SIZE * (uint32_t)k, 1);
 				le32_put(t.out + refs + MCC_TAG_REFERENCE_SIZE * k, 'Lbsp');
-				le32_put(t.out + refs + MCC_TAG_REFERENCE_SIZE * k + 0xC, (unsigned long)tag);
+				le32_put(t.out + refs + MCC_TAG_REFERENCE_SIZE * k + 0xC, (uint32_t)tag);
 			}
 		}
 	}
@@ -499,23 +499,23 @@ H3X_ALIGN void h3x_section_free(struct h3x_section *section)
 /* the string table's sets (Assembly's Formats/Halo3/H3_StringIDs.xml, for
 build 11855: set n's first string's place; set 0's strings from 0x4B7 on
 come after every other set's) */
-H3X_ALIGN long h3x_string_index(unsigned long string_id)
+H3X_ALIGN int32_t h3x_string_index(uint32_t string_id)
 {
-	static unsigned long const set_start[] = { 0xC11, 0x4B7, 0xA7D, 0xB0F, 0xBAF, 0xB63, 0xBBF, 0xBF0, 0xC04 };
-	unsigned long set = (string_id >> 16) & 0xFF, index = string_id & 0xFFFF;
+	static uint32_t const set_start[] = { 0xC11, 0x4B7, 0xA7D, 0xB0F, 0xBAF, 0xB63, 0xBBF, 0xBF0, 0xC04 };
+	uint32_t set = (string_id >> 16) & 0xFF, index = string_id & 0xFFFF;
 
 	if (!string_id)
 		return 0;
 	if (set == 0)
-		return (long)(index < 0x4B7 ? index : index - 0x4B7 + set_start[0]);
+		return (int32_t)(index < 0x4B7 ? index : index - 0x4B7 + set_start[0]);
 	if (set >= sizeof(set_start) / sizeof(set_start[0]))
 		return NONE;
-	return (long)(index + set_start[set]);
+	return (int32_t)(index + set_start[set]);
 }
 
-H3X_ALIGN void h3x_swap16(unsigned char *data, unsigned long size)
+H3X_ALIGN void h3x_swap16(unsigned char *data, uint32_t size)
 {
-	unsigned long k;
+	uint32_t k;
 
 	for (k = 0; k + 1 < size; k += 2)
 	{
@@ -526,9 +526,9 @@ H3X_ALIGN void h3x_swap16(unsigned char *data, unsigned long size)
 	}
 }
 
-H3X_ALIGN void h3x_swap32(unsigned char *data, unsigned long size)
+H3X_ALIGN void h3x_swap32(unsigned char *data, uint32_t size)
 {
-	unsigned long k;
+	uint32_t k;
 
 	for (k = 0; k + 3 < size; k += 4)
 	{
@@ -552,12 +552,12 @@ H3X_ALIGN static void halves(unsigned char *p)
 	p[3] = b;
 }
 
-H3X_ALIGN static unsigned long le32_at(unsigned char const *p)
+H3X_ALIGN static uint32_t le32_at(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-H3X_ALIGN void h3x_swap_control(char const *type_name, unsigned char *control, unsigned long size, unsigned long root)
+H3X_ALIGN void h3x_swap_control(char const *type_name, unsigned char *control, uint32_t size, uint32_t root)
 {
 	/* (called with the control's words swapped and its fixups applied) */
 	if (!type_name || !control)
@@ -567,7 +567,7 @@ H3X_ALIGN void h3x_swap_control(char const *type_name, unsigned char *control, u
 		/* the members (0x30 each, the list at the root's 4): flags' sizes
 		(two bytes) and the movement's (16 bits) at 0xC, two 16-bit sizes
 		at 0x10 (the static block's the second) */
-		unsigned long count = le32_at(control + root), list = le32_at(control + root + 4), k;
+		uint32_t count = le32_at(control + root), list = le32_at(control + root + 4), k;
 
 		if ((list >> 28) != 2 || count > 0x10000)
 			return;
@@ -588,14 +588,14 @@ H3X_ALIGN void h3x_swap_control(char const *type_name, unsigned char *control, u
 	{
 		/* the vertex buffers' definitions: count, then declaration and
 		stride (16-bit each), size; the list at the root's 0x18 */
-		unsigned long count = le32_at(control + root + 0x18), list = le32_at(control + root + 0x1C), k;
+		uint32_t count = le32_at(control + root + 0x18), list = le32_at(control + root + 0x1C), k;
 
 		if ((list >> 28) != 2 || count > 0x10000)
 			return;
 		list &= 0x0FFFFFFFUL;
 		for (k = 0; k < count && list + 12 * k + 4 <= size; k++)
 		{
-			unsigned long d = le32_at(control + list + 12 * k);
+			uint32_t d = le32_at(control + list + 12 * k);
 
 			if ((d >> 28) != 2)
 				continue;
@@ -606,16 +606,16 @@ H3X_ALIGN void h3x_swap_control(char const *type_name, unsigned char *control, u
 	}
 }
 
-H3X_ALIGN void h3x_swap_vertices(short declaration, short stride, unsigned char *data, unsigned long size)
+H3X_ALIGN void h3x_swap_vertices(short declaration, short stride, unsigned char *data, uint32_t size)
 {
-	unsigned long n, count;
+	uint32_t n, count;
 
 	if (stride <= 0 || !data)
 		return;
-	count = size / (unsigned long)stride;
+	count = size / (uint32_t)stride;
 	for (n = 0; n < count; n++)
 	{
-		unsigned char *v = data + (unsigned long)stride * n;
+		unsigned char *v = data + (uint32_t)stride * n;
 
 		switch (declaration)
 		{
@@ -624,7 +624,7 @@ H3X_ALIGN void h3x_swap_vertices(short declaration, short stride, unsigned char 
 			if (stride >= 12)
 			{
 				h3x_swap16(v, 12);
-				h3x_swap32(v + 12, (unsigned long)stride - 12);
+				h3x_swap32(v + 12, (uint32_t)stride - 12);
 				/* (unsigned 16-bit fractions of the mesh's bounds, as MCC's:
 				on Guardian each axis of a mesh's positions spans 0..65535) */
 			}
@@ -633,10 +633,10 @@ H3X_ALIGN void h3x_swap_vertices(short declaration, short stride, unsigned char 
 			exponent last, in the same byte order on both */
 			break;
 		case 4: /* lightmap coordinates: 2 x 16 bits */
-			h3x_swap16(v, (unsigned long)stride);
+			h3x_swap16(v, (uint32_t)stride);
 			break;
 		default: /* floats and packed words */
-			h3x_swap32(v, (unsigned long)stride);
+			h3x_swap32(v, (uint32_t)stride);
 			break;
 		}
 	}
@@ -646,9 +646,9 @@ H3X_ALIGN void h3x_swap_vertices(short declaration, short stride, unsigned char 
 2D references, 2D nodes, surfaces, edges, vertices) of count elements made
 little-endian, in MCC's order (Assembly's Halo 3 collision layouts; MCC's as
 h3_level.c reads it) */
-H3X_ALIGN void h3x_swap_collision(int k, unsigned char *data, long count)
+H3X_ALIGN void h3x_swap_collision(int k, unsigned char *data, int32_t count)
 {
-	long i;
+	int32_t i;
 
 	if (!data || count <= 0)
 		return;
@@ -707,11 +707,11 @@ itself after UModel's UnTexture.cpp), under Xenia's license, BSD-3-Clause:
   modification, are permitted provided that the conditions in
   LICENSES/BSD-3-Clause-Xenia.txt are met; that file holds the license's
   full text and its disclaimer, which apply to this function. */
-H3X_ALIGN static unsigned long tiled_offset(unsigned long x, unsigned long y, unsigned long pitch, unsigned long log_bytes)
+H3X_ALIGN static uint32_t tiled_offset(uint32_t x, uint32_t y, uint32_t pitch, uint32_t log_bytes)
 {
-	unsigned long macro = ((x >> 5) + (y >> 5) * (pitch >> 5)) << (log_bytes + 7);
-	unsigned long micro = ((x & 7) + ((y & 0xE) << 2)) << log_bytes;
-	unsigned long offset = macro + ((micro & ~0xFUL) << 1) + (micro & 0xF) + ((y & 1) << 4);
+	uint32_t macro = ((x >> 5) + (y >> 5) * (pitch >> 5)) << (log_bytes + 7);
+	uint32_t micro = ((x & 7) + ((y & 0xE) << 2)) << log_bytes;
+	uint32_t offset = macro + ((micro & ~0xFUL) << 1) + (micro & 0xF) + ((y & 1) << 4);
 
 	return ((offset & ~0x1FFUL) << 3) + ((y & 16) << 7) + ((offset & 0x1C0) << 2) +
 		(((((y & 8) >> 2) + (x >> 3)) & 3) << 6) + (offset & 0x3F);
@@ -721,7 +721,7 @@ H3X_ALIGN static unsigned long tiled_offset(unsigned long x, unsigned long y, un
 faces, a fake lightmap's slices, a ripple pattern's) - see h3x_tiled_extent for the bytes one level reaches (the
 extent there is shorter: a stride taken as the extent comes out short, and a 16 x 16 lightmap reads one slice of
 eight) */
-H3X_ALIGN unsigned long h3x_tiled_size(unsigned long blocks_wide, unsigned long blocks_high, unsigned long block_bytes)
+H3X_ALIGN uint32_t h3x_tiled_size(uint32_t blocks_wide, uint32_t blocks_high, uint32_t block_bytes)
 {
 	return ((blocks_wide + 31) & ~31UL) * ((blocks_high + 31) & ~31UL) * block_bytes;
 }
@@ -733,10 +733,10 @@ did not fit, the required page's bytes past its own (its mips, then other bitmap
 drew a colored checkerboard; the Phantom's 384x393 maps (182256, 91120) were refused. Each matches the furthest offset
 exactly. The furthest block is in the last two rows of tiles (the 360 lays a tile's halves out among its
 neighbors'): those rows are looked at whole. HALO_H3X_TILED_SIZE=whole: the whole tiles, as before */
-H3X_ALIGN unsigned long h3x_tiled_extent(unsigned long blocks_wide, unsigned long blocks_high, unsigned long block_bytes)
+H3X_ALIGN uint32_t h3x_tiled_extent(uint32_t blocks_wide, uint32_t blocks_high, uint32_t block_bytes)
 {
 	static int whole = -1;
-	unsigned long pitch = (blocks_wide + 31) & ~31UL, log_bytes = 0, x, y, furthest = 0;
+	uint32_t pitch = (blocks_wide + 31) & ~31UL, log_bytes = 0, x, y, furthest = 0;
 
 	if (whole < 0)
 		whole = getenv("HALO_H3X_TILED_SIZE") && !strcmp(getenv("HALO_H3X_TILED_SIZE"), "whole");
@@ -750,7 +750,7 @@ H3X_ALIGN unsigned long h3x_tiled_extent(unsigned long blocks_wide, unsigned lon
 	{
 		for (x = 0; x < blocks_wide; x++)
 		{
-			unsigned long end = tiled_offset(x, y, pitch, log_bytes) + block_bytes;
+			uint32_t end = tiled_offset(x, y, pitch, log_bytes) + block_bytes;
 
 			if (end > furthest)
 				furthest = end;
@@ -759,10 +759,10 @@ H3X_ALIGN unsigned long h3x_tiled_extent(unsigned long blocks_wide, unsigned lon
 	return furthest;
 }
 
-H3X_ALIGN boolean h3x_untile_at(unsigned char const *in, unsigned long in_size, unsigned char *out, unsigned long blocks_wide,
-	unsigned long blocks_high, unsigned long block_bytes, int word, unsigned long x0, unsigned long y0)
+H3X_ALIGN boolean h3x_untile_at(unsigned char const *in, uint32_t in_size, unsigned char *out, uint32_t blocks_wide,
+	uint32_t blocks_high, uint32_t block_bytes, int word, uint32_t x0, uint32_t y0)
 {
-	unsigned long pitch = (blocks_wide + x0 + 31) & ~31UL, log_bytes = 0, x, y;
+	uint32_t pitch = (blocks_wide + x0 + 31) & ~31UL, log_bytes = 0, x, y;
 
 	while ((1UL << log_bytes) < block_bytes)
 		log_bytes++;
@@ -772,7 +772,7 @@ H3X_ALIGN boolean h3x_untile_at(unsigned char const *in, unsigned long in_size, 
 	{
 		for (x = 0; x < blocks_wide; x++)
 		{
-			unsigned long from = tiled_offset(x + x0, y + y0, pitch, log_bytes);
+			uint32_t from = tiled_offset(x + x0, y + y0, pitch, log_bytes);
 			unsigned char *o = out + (y * blocks_wide + x) * block_bytes;
 
 			if (from + block_bytes > in_size)
@@ -787,10 +787,10 @@ H3X_ALIGN boolean h3x_untile_at(unsigned char const *in, unsigned long in_size, 
 	return TRUE;
 }
 
-H3X_ALIGN boolean h3x_untile(unsigned char const *in, unsigned long in_size, unsigned char *out, unsigned long blocks_wide,
-	unsigned long blocks_high, unsigned long block_bytes, int word)
+H3X_ALIGN boolean h3x_untile(unsigned char const *in, uint32_t in_size, unsigned char *out, uint32_t blocks_wide,
+	uint32_t blocks_high, uint32_t block_bytes, int word)
 {
-	unsigned long pitch = (blocks_wide + 31) & ~31UL, log_bytes = 0, x, y;
+	uint32_t pitch = (blocks_wide + 31) & ~31UL, log_bytes = 0, x, y;
 
 	while ((1UL << log_bytes) < block_bytes)
 		log_bytes++;
@@ -800,7 +800,7 @@ H3X_ALIGN boolean h3x_untile(unsigned char const *in, unsigned long in_size, uns
 	{
 		for (x = 0; x < blocks_wide; x++)
 		{
-			unsigned long from = tiled_offset(x, y, pitch, log_bytes);
+			uint32_t from = tiled_offset(x, y, pitch, log_bytes);
 			unsigned char *o = out + (y * blocks_wide + x) * block_bytes;
 
 			if (from + block_bytes > in_size)
@@ -815,17 +815,17 @@ H3X_ALIGN boolean h3x_untile(unsigned char const *in, unsigned long in_size, uns
 	return TRUE;
 }
 
-H3X_ALIGN unsigned long h3x_linear_size(unsigned long blocks_wide, unsigned long blocks_high, unsigned long block_bytes)
+H3X_ALIGN uint32_t h3x_linear_size(uint32_t blocks_wide, uint32_t blocks_high, uint32_t block_bytes)
 {
 	if (!blocks_wide || !blocks_high)
 		return 0;
 	return (((blocks_wide + 31) & ~31UL) * (blocks_high - 1) + blocks_wide) * block_bytes;
 }
 
-H3X_ALIGN boolean h3x_unlinear(unsigned char const *in, unsigned long in_size, unsigned char *out, unsigned long blocks_wide,
-	unsigned long blocks_high, unsigned long block_bytes, int word)
+H3X_ALIGN boolean h3x_unlinear(unsigned char const *in, uint32_t in_size, unsigned char *out, uint32_t blocks_wide,
+	uint32_t blocks_high, uint32_t block_bytes, int word)
 {
-	unsigned long pitch = ((blocks_wide + 31) & ~31UL) * block_bytes, row = blocks_wide * block_bytes, y;
+	uint32_t pitch = ((blocks_wide + 31) & ~31UL) * block_bytes, row = blocks_wide * block_bytes, y;
 
 	if (in_size < h3x_linear_size(blocks_wide, blocks_high, block_bytes))
 		return FALSE;
@@ -845,10 +845,10 @@ H3X_ALIGN boolean h3x_unlinear(unsigned char const *in, unsigned long in_size, u
 /* a packed unit vector of the 360's (a 32-bit word, little-endian once
 swapped: x 11 bits, y 11, z 10, each signed) as three signed 16-bit
 fractions, MCC's */
-H3X_ALIGN static void packed_to_shorts(unsigned long v, unsigned char *out)
+H3X_ALIGN static void packed_to_shorts(uint32_t v, unsigned char *out)
 {
-	long x = (long)(v & 0x7FF), y = (long)((v >> 11) & 0x7FF), z = (long)((v >> 22) & 0x3FF);
-	long c[3];
+	int32_t x = (int32_t)(v & 0x7FF), y = (int32_t)((v >> 11) & 0x7FF), z = (int32_t)((v >> 22) & 0x3FF);
+	int32_t c[3];
 	int k;
 
 	if (x & 0x400)
@@ -870,11 +870,11 @@ H3X_ALIGN static void packed_to_shorts(unsigned long v, unsigned char *out)
 	out[6] = out[7] = 0;
 }
 
-H3X_ALIGN unsigned char *h3x_model_vertices(unsigned char const *in, long count, short stride, short *mcc_stride)
+H3X_ALIGN unsigned char *h3x_model_vertices(unsigned char const *in, int32_t count, short stride, short *mcc_stride)
 {
 	short out_stride = stride == 32 ? 44 : 36;
 	unsigned char *out;
-	long n;
+	int32_t n;
 
 	if ((stride != 24 && stride != 32) || count <= 0)
 		return NULL;
@@ -883,8 +883,8 @@ H3X_ALIGN unsigned char *h3x_model_vertices(unsigned char const *in, long count,
 		return NULL;
 	for (n = 0; n < count; n++)
 	{
-		unsigned char const *v = in + (unsigned long)stride * n;
-		unsigned char *o = out + (unsigned long)out_stride * n;
+		unsigned char const *v = in + (uint32_t)stride * n;
+		unsigned char *o = out + (uint32_t)out_stride * n;
 		int k;
 
 		/* position (4 x 16 bits), texture coordinates (2 x 16) */
@@ -903,16 +903,16 @@ H3X_ALIGN unsigned char *h3x_model_vertices(unsigned char const *in, long count,
 
 /* ---------- animations (h3_animation.c) */
 
-H3X_ALIGN static unsigned long le32_get(unsigned char const *p)
+H3X_ALIGN static uint32_t le32_get(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 /* one codec block (Halo 2's codecs, h2_animation.c codec_decode_port: its
 header's codec and node counts bytes, its offsets and the regions between
 them by kind - 16-bit quaternions, float translations and scales, 32-bit
 key frame definitions, 8- or 16-bit key frames) made little-endian */
-H3X_ALIGN static void codec_swap(unsigned char *d, unsigned long size)
+H3X_ALIGN static void codec_swap(unsigned char *d, uint32_t size)
 {
 	unsigned char codec;
 
@@ -922,7 +922,7 @@ H3X_ALIGN static void codec_swap(unsigned char *d, unsigned long size)
 	h3x_swap32(d + 4, 8);
 	if ((codec == 1 || codec == 3 || codec == 8) && size >= 32)
 	{
-		unsigned long toff, soff;
+		uint32_t toff, soff;
 
 		h3x_swap32(d + 12, 20);
 		toff = le32_get(d + 12);
@@ -938,7 +938,7 @@ H3X_ALIGN static void codec_swap(unsigned char *d, unsigned long size)
 	}
 	else if (codec >= 4 && codec <= 7 && size >= 48)
 	{
-		unsigned long o[8], key_size = codec == 4 || codec == 6 ? 1 : 2;
+		uint32_t o[8], key_size = codec == 4 || codec == 6 ? 1 : 2;
 		int i;
 
 		h3x_swap32(d + 12, 36);
@@ -956,8 +956,8 @@ H3X_ALIGN static void codec_swap(unsigned char *d, unsigned long size)
 	}
 }
 
-H3X_ALIGN void h3x_swap_animation(unsigned char *data, unsigned long static_size, unsigned long animated_size,
-	unsigned long static_flags, unsigned long animated_flags, unsigned long movement)
+H3X_ALIGN void h3x_swap_animation(unsigned char *data, uint32_t static_size, uint32_t animated_size,
+	uint32_t static_flags, uint32_t animated_flags, uint32_t movement)
 {
 	unsigned char *flags = data + static_size + animated_size;
 

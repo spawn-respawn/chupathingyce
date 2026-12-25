@@ -49,7 +49,7 @@ Desktop only; HALO_H3_AI=0: none of it (the level as before).
 #include "h3_ai.h"
 #include "h3_sandbox.h"
 #include "h3_gren1.h"
-long h3_weapons_extra_grenade_count(void);
+int32_t h3_weapons_extra_grenade_count(void);
 #include "game/game_globals.h"
 #include "ai/actor_types.h"
 #include "ai/actor_definitions.h"
@@ -61,8 +61,8 @@ long h3_weapons_extra_grenade_count(void);
 /* (h3_level.c) this engine's collision BSP (0x60 bytes at field of the
 region) from a Halo 3 one in the map's tag data (its eight blocks at
 address); FALSE if it cannot be */
-boolean h3_level_collision_bsp_write(void *region, unsigned long field, struct h3_cache *cache, unsigned long address,
-	long material_count);
+boolean h3_level_collision_bsp_write(void *region, uint32_t field, struct h3_cache *cache, uint32_t address,
+	int32_t material_count);
 boolean h3_spec_squad_wanted(char const *name);
 
 /* ---------- constants */
@@ -144,7 +144,7 @@ enum { H3C_DAMAGE_REGIONS = 4 };
 
 struct h3c_species
 {
-	long hlmt, mode, coll, jmad;
+	int32_t hlmt, mode, coll, jmad;
 	char name[32];
 	struct h2_graph *graph;
 	boolean inheriting;         /* (the players' Elite's) its graph read with the graphs it inherits */
@@ -159,7 +159,7 @@ struct h3c_species
 	float region_threshold[H3C_DAMAGE_REGIONS];     /* (its section's vitality, of the body's; 0 none) */
 	boolean region_with_shield[H3C_DAMAGE_REGIONS]; /* (its section takes full damage when the shield is depleted) */
 	boolean region_head[H3C_DAMAGE_REGIONS];        /* (its section headshotable: the head node's region) */
-	unsigned long region_pieces[H3C_DAMAGE_REGIONS][2]; /* (the instance placements its response's instance group takes with it) */
+	uint32_t region_pieces[H3C_DAMAGE_REGIONS][2]; /* (the instance placements its response's instance group takes with it) */
 	char section_names[H3C_DAMAGE_REGIONS][32];
 };
 
@@ -171,11 +171,11 @@ static struct
 	char name[64];
 	float damage[3];
 } h3c_melee[64];
-static long h3c_melee_count;
+static int32_t h3c_melee_count;
 
 boolean h3_characters_melee_damage(char const *biped_tag_name, float *damage)
 {
-	long k;
+	int32_t k;
 
 	if (!biped_tag_name || strncmp(biped_tag_name, "h3\\characters\\", 14))
 		return FALSE;
@@ -196,7 +196,7 @@ boolean h3_characters_melee_damage(char const *biped_tag_name, float *damage)
 struct h3c_biped
 {
 	short species;
-	long bipd;
+	int32_t bipd;
 	char variant[32];
 	char name[64];
 	struct h2w_model model;
@@ -205,23 +205,23 @@ struct h3c_biped
 
 struct h3c_character
 {
-	long tag;
+	int32_t tag;
 	char name[96];
 	short h3_type, ce_type, team;
 	short biped;                /* h3c.bipeds' (NONE: none made) */
-	long chain[H3C_MAXIMUM_CHAIN];
+	int32_t chain[H3C_MAXIMUM_CHAIN];
 	short chain_length;
-	unsigned long general, vitality, perception, movement, charge;
+	uint32_t general, vitality, perception, movement, charge;
 	/* (Halo 3's behaviour blocks, the first up the parents; 0 none) */
-	unsigned long look, engage, evasion, cover, retreat, search, grenades;
-	long berserk_plus1;         /* (h3pc6) its berserk record (h3_ai_berserk_add) + 1, 0 not made yet */
+	uint32_t look, engage, evasion, cover, retreat, search, grenades;
+	int32_t berserk_plus1;         /* (h3pc6) its berserk record (h3_ai_berserk_add) + 1, 0 not made yet */
 	short kill_points;          /* (ODST: its metagame properties' points - Firefight's score for a kill; 0 none) */
 };
 
 struct h3c_variant
 {
 	short character;
-	long weapon;                /* Halo 3's weap tag (NONE) */
+	int32_t weapon;                /* Halo 3's weap tag (NONE) */
 };
 
 struct h3c_location
@@ -233,7 +233,7 @@ struct h3c_location
 
 struct h3c_squad
 {
-	long h3_index;
+	int32_t h3_index;
 	char name[32];
 	short zone;
 	short team;
@@ -245,7 +245,7 @@ static struct
 {
 	boolean gathered;
 	struct h3_cache *cache;
-	unsigned long scenario;
+	uint32_t scenario;
 	struct h3c_species species[H3C_MAXIMUM_SPECIES];
 	short species_count;
 	struct h3c_biped *bipeds[H3C_MAXIMUM_BIPEDS];
@@ -256,25 +256,25 @@ static struct
 	short variant_count;
 	struct h3c_squad *squads;
 	short squad_count;
-	long squads_seen, squads_elsewhere, squads_vehicle, locations_unmade, squads_unnamed;
-	long dropped;           /* (ODST Firefight: squads put at a drop point, h3c_odst_drop_point; dealt by arena) */
-	unsigned long drop_counts[16];
-	long template_character, template_weapon;   /* (h3c_odst_template's, NONE none) */
-	long templated;         /* (ODST Firefight: bare spawn places given a template's makeup) */
-	long crews;                 /* (vehicle cells whose crews are made) */
-	long pilots;                /* (dropship cells whose pilots are made) */
-	long spares;                /* (named squads past the limit kept for a finished squad's encounter) */
-	long kit_biped, kit_collision;  /* the kit's tags the bipeds are written on (NONE) */
-	long kit_globals;               /* the kit's game globals (NONE) */
+	int32_t squads_seen, squads_elsewhere, squads_vehicle, locations_unmade, squads_unnamed;
+	int32_t dropped;           /* (ODST Firefight: squads put at a drop point, h3c_odst_drop_point; dealt by arena) */
+	uint32_t drop_counts[16];
+	int32_t template_character, template_weapon;   /* (h3c_odst_template's, NONE none) */
+	int32_t templated;         /* (ODST Firefight: bare spawn places given a template's makeup) */
+	int32_t crews;                 /* (vehicle cells whose crews are made) */
+	int32_t pilots;                /* (dropship cells whose pilots are made) */
+	int32_t spares;                /* (named squads past the limit kept for a finished squad's encounter) */
+	int32_t kit_biped, kit_collision;  /* the kit's tags the bipeds are written on (NONE) */
+	int32_t kit_globals;               /* the kit's game globals (NONE) */
 	/* (models that could not be made: not tried again) */
-	long failed[H3C_MAXIMUM_SPECIES];
+	int32_t failed[H3C_MAXIMUM_SPECIES];
 	short failed_count;
 } h3c;
 
 /* (h3_players.inc, compiled after this file) a multiplayer level's players: their tags after the characters' */
-H2_ALIGN static long h3p_tag_count(void);
-H2_ALIGN static void h3p_tag_name(long index, unsigned long *group, char *text, long size);
-H2_ALIGN static void h3p_write(struct region *r, unsigned long instances, long tag, long model_first);
+H2_ALIGN static int32_t h3p_tag_count(void);
+H2_ALIGN static void h3p_tag_name(int32_t index, uint32_t *group, char *text, int32_t size);
+H2_ALIGN static void h3p_write(struct region *r, uint32_t instances, int32_t tag, int32_t model_first);
 H2_ALIGN static void h3p_free(void);
 
 /* ---------- private code: whether */
@@ -310,7 +310,7 @@ H2_ALIGN static boolean h3c_odst(void)
 #endif
 }
 
-#define H3C_AT(h3) ((unsigned long)(h3) + (!h3c_odst() || (h3) < 0x34 ? 0 : (h3) < 0x168 ? 0x1C : (h3) < 0x39C ? 0x34 : 0x40))
+#define H3C_AT(h3) ((uint32_t)(h3) + (!h3c_odst() || (h3) < 0x34 ? 0 : (h3) < 0x168 ? 0x1C : (h3) < 0x39C ? 0x34 : 0x40))
 
 H2_ALIGN static boolean h3c_on(void)
 {
@@ -340,7 +340,7 @@ H2_ALIGN static boolean h3c_unit_wanted(char const *path)
 		"\\flood_tank\\flood_tank" };
 	char const *setting = getenv("HALO_H3_AI_UNITS");
 	char const *last = path ? strrchr(path, '\\') : NULL;
-	unsigned long k;
+	uint32_t k;
 
 	if (!path || !last)
 		return FALSE;
@@ -436,7 +436,7 @@ H2_ALIGN static boolean h3c_unit_wanted(char const *path)
 	return FALSE;
 }
 
-H2_ALIGN static float h3c_real(struct h3_cache *cache, unsigned long address, float fallback)
+H2_ALIGN static float h3c_real(struct h3_cache *cache, uint32_t address, float fallback)
 {
 	float value;
 
@@ -451,10 +451,10 @@ H2_ALIGN static float h3c_real(struct h3_cache *cache, unsigned long address, fl
 its index last */
 static short h3c_variant_points[H3C_MAXIMUM_VARIANTS];
 
-long h3_characters_kill_points(char const *variant_tag_name)
+int32_t h3_characters_kill_points(char const *variant_tag_name)
 {
 	char const *space = variant_tag_name ? strrchr(variant_tag_name, ' ') : NULL;
-	long v;
+	int32_t v;
 
 	if (!space || strncmp(variant_tag_name, "h3\\ai\\", 6))
 		return 0;
@@ -465,15 +465,15 @@ long h3_characters_kill_points(char const *variant_tag_name)
 /* ---------- private code: the gather */
 
 /* a character's property block's first element up its parents (0: none) */
-H2_ALIGN static unsigned long h3c_property(struct h3_cache *cache, struct h3c_character const *c, unsigned long field, unsigned long size)
+H2_ALIGN static uint32_t h3c_property(struct h3_cache *cache, struct h3c_character const *c, uint32_t field, uint32_t size)
 {
 	short i;
 
 	for (i = 0; i < c->chain_length; i++)
 	{
 		struct h3_cache_tag t;
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 
 		if (h3_cache_tag_get(cache, c->chain[i], &t) && t.address && h3_cache_block(cache, t.address + field, size, &count, &elements) &&
 			count > 0)
@@ -486,23 +486,23 @@ H2_ALIGN static unsigned long h3c_property(struct h3_cache *cache, struct h3c_ch
 
 /* a character's grenades block element (0x3C each, its type at 4)
 of grenade type wanted up its parents, else the first one h3c_property gives */
-H2_ALIGN static unsigned long h3c_grenades_of_type(struct h3_cache *cache, struct h3c_character const *c, short wanted)
+H2_ALIGN static uint32_t h3c_grenades_of_type(struct h3_cache *cache, struct h3c_character const *c, short wanted)
 {
 	short i;
 
 	for (i = 0; i < c->chain_length; i++)
 	{
 		struct h3_cache_tag t;
-		long count, k;
-		unsigned long elements;
+		int32_t count, k;
+		uint32_t elements;
 
 		if (h3_cache_tag_get(cache, c->chain[i], &t) && t.address && h3_cache_block(cache, t.address + H3C_CHAR_GRENADES, 0x3C, &count,
 			&elements) && count > 0)
 		{
 			for (k = 0; k < count; k++)
 			{
-				if ((short)h3_cache_read16(cache, elements + 0x3C * (unsigned long)k + 4) == wanted)
-					return elements + 0x3C * (unsigned long)k;
+				if ((short)h3_cache_read16(cache, elements + 0x3C * (uint32_t)k + 4) == wanted)
+					return elements + 0x3C * (uint32_t)k;
 			}
 			return elements;
 		}
@@ -520,35 +520,35 @@ H2_ALIGN static short h3c_actor_type(short h3_type)
 }
 
 /* the variant's permutations as h3_model_read's look ("region=permutation,...") */
-H2_ALIGN static void h3c_look(struct h3_cache *cache, unsigned long hlmt_address, char const *variant, char *look, long look_size)
+H2_ALIGN static void h3c_look(struct h3_cache *cache, uint32_t hlmt_address, char const *variant, char *look, int32_t look_size)
 {
-	long count, i, length = 0;
-	unsigned long variants;
+	int32_t count, i, length = 0;
+	uint32_t variants;
 
 	look[0] = 0;
-	unsigned long variant_size = h3c_odst() ? 0x48 : H3C_VARIANT_SIZE, variant_regions = h3c_odst() ? 0x2C : 0x14;
+	uint32_t variant_size = h3c_odst() ? 0x48 : H3C_VARIANT_SIZE, variant_regions = h3c_odst() ? 0x2C : 0x14;
 
 	if (!h3_cache_block(cache, hlmt_address + H3C_HLMT_VARIANTS, variant_size, &count, &variants))
 		return;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long at = variants + variant_size * (unsigned long)i, regions;
-		long region_count, r;
+		uint32_t at = variants + variant_size * (uint32_t)i, regions;
+		int32_t region_count, r;
 		char const *name = h3_cache_string(cache, h3_cache_read32(cache, at));
 
 		if (!name || strcmp(name, variant) || !h3_cache_block(cache, at + variant_regions, H3C_VARIANT_REGION_SIZE, &region_count, &regions))
 			continue;
 		for (r = 0; r < region_count; r++)
 		{
-			unsigned long region = regions + H3C_VARIANT_REGION_SIZE * (unsigned long)r, permutations;
-			long permutation_count;
+			uint32_t region = regions + H3C_VARIANT_REGION_SIZE * (uint32_t)r, permutations;
+			int32_t permutation_count;
 			char region_name[48], permutation_name[48];
 
 			if (!h3_cache_block(cache, region + 8, H3C_VARIANT_PERMUTATION_SIZE, &permutation_count, &permutations) || permutation_count < 1)
 				continue;
 			snprintf(region_name, sizeof(region_name), "%s", h3_cache_string(cache, h3_cache_read32(cache, region)));
 			snprintf(permutation_name, sizeof(permutation_name), "%s", h3_cache_string(cache, h3_cache_read32(cache, permutations)));
-			if (!region_name[0] || !permutation_name[0] || length + (long)strlen(region_name) + (long)strlen(permutation_name) + 3 >= look_size)
+			if (!region_name[0] || !permutation_name[0] || length + (int32_t)strlen(region_name) + (int32_t)strlen(permutation_name) + 3 >= look_size)
 				continue;
 			length += snprintf(look + length, (size_t)(look_size - length), "%s%s=%s", length ? "," : "", region_name, permutation_name);
 		}
@@ -565,10 +565,10 @@ H2_ALIGN static boolean h3c_graph_make(struct h3_cache *cache, struct h3c_specie
 	struct h2_animation_pose defaults[H2W_MAXIMUM_NODES];
 	short parents[H2W_MAXIMUM_NODES];
 	char why[160];
-	long n;
+	int32_t n;
 	int k;
 
-	long jmad = h3_animation_graph_with_animations(cache, species->jmad);
+	int32_t jmad = h3_animation_graph_with_animations(cache, species->jmad);
 
 	why[0] = 0;
 	opened = species->inheriting ? h3_animation_source_open_inheriting(cache, jmad, &source, why, sizeof(why)) :
@@ -604,7 +604,7 @@ H2_ALIGN static boolean h3c_graph_make(struct h3_cache *cache, struct h3c_specie
 		struct h2_graph_report report;
 
 		h2_graph_report(species->graph, &report);
-		platform_log("h3 characters: %s: its graph Halo 3's: %ld animations of %ld, %d seats, %ld classes, %ld slots missing, %ld KB",
+		platform_log("h3 characters: %s: its graph Halo 3's: %d animations of %d, %d seats, %d classes, %d slots missing, %d KB",
 			species->name, report.animations, report.h2_animations, (int)report.seats, report.classes, report.missing, report.bytes / 1024);
 	}
 	return TRUE;
@@ -613,39 +613,39 @@ H2_ALIGN static boolean h3c_graph_make(struct h3_cache *cache, struct h3c_specie
 /* (HALO_H3_DUMP_HLMT=1, a debug knob) a unit's model's words, its render
 model's regions and permutations, its variants' regions, permutations and
 their states, its damage info's words - read to find Halo 3's layouts */
-H2_ALIGN static void h3c_dump_words(struct h3_cache *cache, char const *what, unsigned long address, unsigned long size)
+H2_ALIGN static void h3c_dump_words(struct h3_cache *cache, char const *what, uint32_t address, uint32_t size)
 {
-	unsigned long o;
+	uint32_t o;
 
 	for (o = 0; o < size; o += 4)
 	{
-		unsigned long w = h3_cache_read32(cache, address + o);
+		uint32_t w = h3_cache_read32(cache, address + o);
 		char const *text = h3_cache_string(cache, w);
 		float f = h3_cache_readf(cache, address + o);
 
-		platform_log("h3 dump: %s +%03lx: %08lx %g %s", what, o, w, f == f && fabsf(f) < 1e7f && fabsf(f) > 1e-6f ? f : 0.0f,
+		platform_log("h3 dump: %s +%03x: %08x %g %s", what, o, w, f == f && fabsf(f) < 1e7f && fabsf(f) > 1e-6f ? f : 0.0f,
 			text && text[0] && w ? text : "");
 	}
 }
 
-H2_ALIGN static void h3c_dump_hlmt(struct h3_cache *cache, unsigned long hlmt, long mode_tag)
+H2_ALIGN static void h3c_dump_hlmt(struct h3_cache *cache, uint32_t hlmt, int32_t mode_tag)
 {
 	struct h3_cache_tag mode;
-	long count, i, j, k;
-	unsigned long block;
+	int32_t count, i, j, k;
+	uint32_t block;
 
 	if (mode_tag != NONE && h3_cache_tag_get(cache, mode_tag, &mode) && h3_cache_block(cache, mode.address + 0xC, 0x10, &count, &block))
 	{
 		for (i = 0; i < count; i++)
 		{
-			long pc;
-			unsigned long pb;
+			int32_t pc;
+			uint32_t pb;
 
-			platform_log("h3 dump: mode region %ld %s", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x10 * i)));
+			platform_log("h3 dump: mode region %d %s", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x10 * i)));
 			if (h3_cache_block(cache, block + 0x10 * i + 4, 0x18, &pc, &pb))
 			{
 				for (j = 0; j < pc; j++)
-					platform_log("h3 dump:   permutation %ld %s mesh %d count %d", j, h3_cache_string(cache, h3_cache_read32(cache, pb + 0x18 * j)),
+					platform_log("h3 dump:   permutation %d %s mesh %d count %d", j, h3_cache_string(cache, h3_cache_read32(cache, pb + 0x18 * j)),
 						h3_cache_read16(cache, pb + 0x18 * j + 4), h3_cache_read16(cache, pb + 0x18 * j + 6));
 			}
 		}
@@ -654,16 +654,16 @@ H2_ALIGN static void h3c_dump_hlmt(struct h3_cache *cache, unsigned long hlmt, l
 	{
 		for (i = 0; i < count; i++)
 		{
-			long rc;
-			unsigned long rb;
+			int32_t rc;
+			uint32_t rb;
 
-			platform_log("h3 dump: variant %ld %s", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x30 * i)));
+			platform_log("h3 dump: variant %d %s", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x30 * i)));
 			if (!h3_cache_block(cache, block + 0x30 * i + 0x14, 0x14, &rc, &rb))
 				continue;
 			for (j = 0; j < rc; j++)
 			{
-				long pc;
-				unsigned long pb;
+				int32_t pc;
+				uint32_t pb;
 
 				platform_log("h3 dump:   region %s (model region %d)", h3_cache_string(cache, h3_cache_read32(cache, rb + 0x14 * j)),
 					((unsigned char const *)h3_cache_at(cache, rb + 0x14 * j + 4, 1))[0]);
@@ -671,8 +671,8 @@ H2_ALIGN static void h3c_dump_hlmt(struct h3_cache *cache, unsigned long hlmt, l
 					continue;
 				for (k = 0; k < pc; k++)
 				{
-					long sc, m;
-					unsigned long sb;
+					int32_t sc, m;
+					uint32_t sb;
 					unsigned char const *p = h3_cache_at(cache, pb + 0x18 * k, 0x18);
 
 					platform_log("h3 dump:     permutation %s (model %d flags %x) probability %.3f", h3_cache_string(cache, h3_cache_read32(cache, pb + 0x18 * k)),
@@ -693,12 +693,12 @@ H2_ALIGN static void h3c_dump_hlmt(struct h3_cache *cache, unsigned long hlmt, l
 	}
 	if (mode_tag != NONE && h3_cache_tag_get(cache, mode_tag, &mode))
 	{
-		platform_log("h3 dump: mode instance mesh %ld", (long)h3_cache_read32(cache, mode.address + 0x1C));
+		platform_log("h3 dump: mode instance mesh %d", (int32_t)h3_cache_read32(cache, mode.address + 0x1C));
 		if (h3_cache_block(cache, mode.address + 0x20, 0x3C, &count, &block))
 		{
 			for (i = 0; i < count; i++)
-				platform_log("h3 dump: mode instance %ld %s node %ld scale %.2f at %.3f %.3f %.3f", i,
-					h3_cache_string(cache, h3_cache_read32(cache, block + 0x3C * i)), (long)h3_cache_read32(cache, block + 0x3C * i + 4),
+				platform_log("h3 dump: mode instance %d %s node %d scale %.2f at %.3f %.3f %.3f", i,
+					h3_cache_string(cache, h3_cache_read32(cache, block + 0x3C * i)), (int32_t)h3_cache_read32(cache, block + 0x3C * i + 4),
 					h3_cache_readf(cache, block + 0x3C * i + 8), h3_cache_readf(cache, block + 0x3C * i + 0x30),
 					h3_cache_readf(cache, block + 0x3C * i + 0x34), h3_cache_readf(cache, block + 0x3C * i + 0x38));
 		}
@@ -707,15 +707,15 @@ H2_ALIGN static void h3c_dump_hlmt(struct h3_cache *cache, unsigned long hlmt, l
 	{
 		for (i = 0; i < count; i++)
 		{
-			long mc;
-			unsigned long mb;
+			int32_t mc;
+			uint32_t mb;
 
-			platform_log("h3 dump: hlmt instance group %ld %s choice %ld", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x18 * i)),
-				(long)h3_cache_read32(cache, block + 0x18 * i + 4));
+			platform_log("h3 dump: hlmt instance group %d %s choice %d", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x18 * i)),
+				(int32_t)h3_cache_read32(cache, block + 0x18 * i + 4));
 			if (h3_cache_block(cache, block + 0x18 * i + 8, 0x14, &mc, &mb))
 			{
 				for (j = 0; j < mc; j++)
-					platform_log("h3 dump:   member subgroup %ld instances %s probability %.2f masks %08lx %08lx", (long)h3_cache_read32(cache, mb + 0x14 * j),
+					platform_log("h3 dump:   member subgroup %d instances %s probability %.2f masks %08x %08x", (int32_t)h3_cache_read32(cache, mb + 0x14 * j),
 						h3_cache_string(cache, h3_cache_read32(cache, mb + 0x14 * j + 4)), h3_cache_readf(cache, mb + 0x14 * j + 8),
 						h3_cache_read32(cache, mb + 0x14 * j + 0xC), h3_cache_read32(cache, mb + 0x14 * j + 0x10));
 			}
@@ -724,31 +724,31 @@ H2_ALIGN static void h3c_dump_hlmt(struct h3_cache *cache, unsigned long hlmt, l
 	if (h3_cache_block(cache, hlmt + 0x7C, 0x14, &count, &block))
 	{
 		for (i = 0; i < count; i++)
-			platform_log("h3 dump: hlmt material %ld %s section %d material %s", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x14 * i)),
+			platform_log("h3 dump: hlmt material %d %s section %d material %s", i, h3_cache_string(cache, h3_cache_read32(cache, block + 0x14 * i)),
 				h3_cache_read16(cache, block + 0x14 * i + 6), h3_cache_string(cache, h3_cache_read32(cache, block + 0x14 * i + 0xC)));
 	}
 	if (h3_cache_block(cache, hlmt + 0x88, 4, &count, &block) && count > 0)
 	{
-		long sc;
-		unsigned long sb;
+		int32_t sc;
+		uint32_t sb;
 
 		h3c_dump_words(cache, "damage info", block, 0xA4);
 		if (h3_cache_block(cache, block + 0x68, 4, &sc, &sb))
 		{
-			unsigned long section_size = (unsigned long)(getenv("HALO_H3_DUMP_SECTION") ? atoi(getenv("HALO_H3_DUMP_SECTION")) : 0x2C);
+			uint32_t section_size = (uint32_t)(getenv("HALO_H3_DUMP_SECTION") ? atoi(getenv("HALO_H3_DUMP_SECTION")) : 0x2C);
 
-			h3c_dump_words(cache, "damage sections", sb, section_size * (unsigned long)sc);
+			h3c_dump_words(cache, "damage sections", sb, section_size * (uint32_t)sc);
 			for (i = 0; i < sc; i++)
 			{
-				long rc;
-				unsigned long rb;
+				int32_t rc;
+				uint32_t rb;
 
-				if (h3_cache_block(cache, sb + section_size * (unsigned long)i + 0xC, 4, &rc, &rb) && rc > 0)
+				if (h3_cache_block(cache, sb + section_size * (uint32_t)i + 0xC, 4, &rc, &rb) && rc > 0)
 				{
 					char what[64];
 
-					snprintf(what, sizeof(what), "section %ld (%s) responses %ld", i, h3_cache_string(cache, h3_cache_read32(cache, sb + section_size * (unsigned long)i)), rc);
-					h3c_dump_words(cache, what, rb, 0x88 * (unsigned long)rc);
+					snprintf(what, sizeof(what), "section %d (%s) responses %d", i, h3_cache_string(cache, h3_cache_read32(cache, sb + section_size * (uint32_t)i)), rc);
+					h3c_dump_words(cache, what, rb, 0x88 * (uint32_t)rc);
 				}
 			}
 		}
@@ -783,16 +783,16 @@ once a variant. HALO_H3_DAMAGE_REGIONS=0: one region, no pieces, nothing
 popped (as before). */
 
 /* a look's ("region=permutation,...") value for key, the last one named */
-H2_ALIGN static boolean h3c_look_value(char const *look, char const *key, char *out, unsigned long size)
+H2_ALIGN static boolean h3c_look_value(char const *look, char const *key, char *out, uint32_t size)
 {
 	char const *at = look;
-	unsigned long length = (unsigned long)strlen(key);
+	uint32_t length = (uint32_t)strlen(key);
 	boolean found = FALSE;
 
 	while (at && *at)
 	{
 		char const *comma = strchr(at, ',');
-		unsigned long item = comma ? (unsigned long)(comma - at) : (unsigned long)strlen(at);
+		uint32_t item = comma ? (uint32_t)(comma - at) : (uint32_t)strlen(at);
 
 		if (item > length + 1 && at[length] == '=' && !strncmp(at, key, length) && item - length - 1 < size)
 		{
@@ -814,15 +814,15 @@ H2_ALIGN static boolean h3c_damage_regions_wanted(void)
 
 /* an instance group's placements into mask (all: every member, whatever
 its choice; seed: the one-of choices') */
-H2_ALIGN static void h3c_group_mask(struct h3_cache *cache, unsigned long hlmt, long group, boolean all, unsigned long *seed,
-	unsigned long mask[2], int depth)
+H2_ALIGN static void h3c_group_mask(struct h3_cache *cache, uint32_t hlmt, int32_t group, boolean all, uint32_t *seed,
+	uint32_t mask[2], int depth)
 {
-	long count, member_count, k, chosen = NONE;
-	unsigned long groups, members, at;
+	int32_t count, member_count, k, chosen = NONE;
+	uint32_t groups, members, at;
 
 	if (depth > 8 || group < 0 || !h3_cache_block(cache, hlmt + 0x70, 0x18, &count, &groups) || group >= count)
 		return;
-	at = groups + 0x18 * (unsigned long)group;
+	at = groups + 0x18 * (uint32_t)group;
 	if (!h3_cache_block(cache, at + 8, 0x1C, &member_count, &members) || member_count < 1)
 		return;
 	if (!all && h3_cache_read32(cache, at + 4) == 0)
@@ -830,12 +830,12 @@ H2_ALIGN static void h3c_group_mask(struct h3_cache *cache, unsigned long hlmt, 
 		float total = 0.0f, roll;
 
 		for (k = 0; k < member_count; k++)
-			total += h3c_real(cache, members + 0x1C * (unsigned long)k + 8, 0.0f);
+			total += h3c_real(cache, members + 0x1C * (uint32_t)k + 8, 0.0f);
 		*seed = *seed * 1103515245UL + 12345UL;
 		roll = (float)((*seed >> 8) & 0xFFFF) / 65536.0f * (total > 1.0f ? total : 1.0f);
 		for (k = 0; k < member_count && chosen == NONE; k++)
 		{
-			float probability = h3c_real(cache, members + 0x1C * (unsigned long)k + 8, 0.0f);
+			float probability = h3c_real(cache, members + 0x1C * (uint32_t)k + 8, 0.0f);
 
 			if (roll < probability)
 				chosen = k;
@@ -847,8 +847,8 @@ H2_ALIGN static void h3c_group_mask(struct h3_cache *cache, unsigned long hlmt, 
 	}
 	for (k = 0; k < member_count; k++)
 	{
-		unsigned long member = members + 0x1C * (unsigned long)k;
-		long subgroup = (long)h3_cache_read32(cache, member);
+		uint32_t member = members + 0x1C * (uint32_t)k;
+		int32_t subgroup = (int32_t)h3_cache_read32(cache, member);
 
 		if (chosen != NONE && k != chosen)
 			continue;
@@ -863,35 +863,35 @@ H2_ALIGN static void h3c_group_mask(struct h3_cache *cache, unsigned long hlmt, 
 }
 
 /* a model variant's address (0: none of that name) */
-H2_ALIGN static unsigned long h3c_variant_at(struct h3_cache *cache, unsigned long hlmt, char const *variant)
+H2_ALIGN static uint32_t h3c_variant_at(struct h3_cache *cache, uint32_t hlmt, char const *variant)
 {
-	long count, i;
-	unsigned long variants;
+	int32_t count, i;
+	uint32_t variants;
 
 	if (!h3_cache_block(cache, hlmt + H3C_HLMT_VARIANTS, H3C_VARIANT_SIZE, &count, &variants))
 		return 0;
 	for (i = 0; i < count; i++)
 	{
-		char const *name = h3_cache_string(cache, h3_cache_read32(cache, variants + H3C_VARIANT_SIZE * (unsigned long)i));
+		char const *name = h3_cache_string(cache, h3_cache_read32(cache, variants + H3C_VARIANT_SIZE * (uint32_t)i));
 
 		if (name && !strcmp(name, variant))
-			return variants + H3C_VARIANT_SIZE * (unsigned long)i;
+			return variants + H3C_VARIANT_SIZE * (uint32_t)i;
 	}
 	return 0;
 }
 
 /* whether a variant's region (its first permutation) draws nothing in a
 damage state (a state of its with no model permutation) */
-H2_ALIGN static boolean h3c_variant_region_gone(struct h3_cache *cache, unsigned long variant, char const *region)
+H2_ALIGN static boolean h3c_variant_region_gone(struct h3_cache *cache, uint32_t variant, char const *region)
 {
-	long count, i, permutation_count, state_count, k;
-	unsigned long regions, permutations, states;
+	int32_t count, i, permutation_count, state_count, k;
+	uint32_t regions, permutations, states;
 
 	if (!variant || !h3_cache_block(cache, variant + 0x14, H3C_VARIANT_REGION_SIZE, &count, &regions))
 		return FALSE;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long at = regions + H3C_VARIANT_REGION_SIZE * (unsigned long)i;
+		uint32_t at = regions + H3C_VARIANT_REGION_SIZE * (uint32_t)i;
 		char const *name = h3_cache_string(cache, h3_cache_read32(cache, at));
 
 		if (!name || strcmp(name, region) || !h3_cache_block(cache, at + 8, H3C_VARIANT_PERMUTATION_SIZE, &permutation_count, &permutations) ||
@@ -901,7 +901,7 @@ H2_ALIGN static boolean h3c_variant_region_gone(struct h3_cache *cache, unsigned
 		}
 		for (k = 0; k < state_count; k++)
 		{
-			unsigned char const *state = h3_cache_at(cache, states + 0x20 * (unsigned long)k, 8);
+			unsigned char const *state = h3_cache_at(cache, states + 0x20 * (uint32_t)k, 8);
 
 			if (state && (signed char)state[4] < 0 && read16(state + 6) >= 1)
 				return TRUE;
@@ -911,10 +911,10 @@ H2_ALIGN static boolean h3c_variant_region_gone(struct h3_cache *cache, unsigned
 }
 
 /* a species' damage regions from its model's damage sections */
-H2_ALIGN static void h3c_damage_regions_read(struct h3_cache *cache, struct h3c_species *species, unsigned long hlmt)
+H2_ALIGN static void h3c_damage_regions_read(struct h3_cache *cache, struct h3c_species *species, uint32_t hlmt)
 {
-	long info_count, section_count, i, k, response_count;
-	unsigned long info, sections, responses;
+	int32_t info_count, section_count, i, k, response_count;
+	uint32_t info, sections, responses;
 	int side;
 
 	species->region_count = 1;
@@ -926,15 +926,15 @@ H2_ALIGN static void h3c_damage_regions_read(struct h3_cache *cache, struct h3c_
 	}
 	for (i = 0; i < section_count; i++)
 	{
-		unsigned long section = sections + 0x2C * (unsigned long)i;
-		unsigned long flags = h3_cache_read32(cache, section + 4);
+		uint32_t section = sections + 0x2C * (uint32_t)i;
+		uint32_t flags = h3_cache_read32(cache, section + 4);
 		float vitality = h3c_real(cache, section + 8, 0.0f);
 
 		if (!h3_cache_block(cache, section + 0xC, 0x88, &response_count, &responses))
 			continue;
 		for (k = 0; k < response_count; k++)
 		{
-			unsigned long response = responses + 0x88 * (unsigned long)k;
+			uint32_t response = responses + 0x88 * (uint32_t)k;
 			short group = h3_cache_read16(cache, response + 0x50);
 
 			for (side = 0; side < 2; side++)
@@ -964,7 +964,7 @@ H2_ALIGN static void h3c_damage_regions_read(struct h3_cache *cache, struct h3c_
 				species->region_head[r] |= (flags & (1UL << 7)) != 0;
 				if (!side && group >= 0)
 				{
-					unsigned long seed = 0;
+					uint32_t seed = 0;
 
 					h3c_group_mask(cache, hlmt, group, TRUE, &seed, species->region_pieces[r], 0);
 				}
@@ -972,7 +972,7 @@ H2_ALIGN static void h3c_damage_regions_read(struct h3_cache *cache, struct h3c_
 		}
 	}
 	for (i = 1; i < species->region_count; i++)
-		platform_log("h3 characters: %s: damage region %ld %s (section %s): threshold %.2f%s%s, pieces %08lx:%08lx", species->name, i,
+		platform_log("h3 characters: %s: damage region %d %s (section %s): threshold %.2f%s%s, pieces %08x:%08x", species->name, i,
 			species->region_names[i], species->section_names[i], species->region_threshold[i],
 			species->region_with_shield[i] ? ", gone with the shield" : "", species->region_head[i] ? ", the head's" : "",
 			species->region_pieces[i][0], species->region_pieces[i][1]);
@@ -983,12 +983,12 @@ what no damage takes, each other region its mesh and pieces - in its
 "base" permutation alone where the variant draws nothing once it is
 damaged, its "~damaged" none. FALSE: not made so */
 H2_ALIGN static boolean h3c_biped_regions_add(struct build *build, struct h3_cache *cache, struct h3c_species const *species,
-	struct h3c_biped *biped, unsigned long hlmt, char const *look)
+	struct h3c_biped *biped, uint32_t hlmt, char const *look)
 {
 	struct h3_cache_tag mode;
-	unsigned long variant = h3c_variant_at(cache, hlmt, biped->variant), mode_regions, mask[2] = { 0, 0 }, taken[2] = { 0, 0 };
-	unsigned long seed = 2166136261UL;
-	long mode_region_count = 0, i, k, before;
+	uint32_t variant = h3c_variant_at(cache, hlmt, biped->variant), mode_regions, mask[2] = { 0, 0 }, taken[2] = { 0, 0 };
+	uint32_t seed = 2166136261UL;
+	int32_t mode_region_count = 0, i, k, before;
 	char names[16][32];
 	short r;
 	boolean any = FALSE;
@@ -998,12 +998,12 @@ H2_ALIGN static boolean h3c_biped_regions_add(struct build *build, struct h3_cac
 	if (mode_region_count > 16)
 		mode_region_count = 16;
 	for (i = 0; i < mode_region_count; i++)
-		snprintf(names[i], 32, "%s", h3_cache_string(cache, h3_cache_read32(cache, mode_regions + 0x10 * (unsigned long)i)));
+		snprintf(names[i], 32, "%s", h3_cache_string(cache, h3_cache_read32(cache, mode_regions + 0x10 * (uint32_t)i)));
 	/* (the variant's pieces: its one-of choices by its name) */
 	for (k = 0; biped->variant[k]; k++)
 		seed = (seed ^ (unsigned char)biped->variant[k]) * 16777619UL;
 	if (variant)
-		h3c_group_mask(cache, hlmt, (long)h3_cache_read32(cache, variant + 0x2C), FALSE, &seed, mask, 0);
+		h3c_group_mask(cache, hlmt, (int32_t)h3_cache_read32(cache, variant + 0x2C), FALSE, &seed, mask, 0);
 	for (r = 1; r < species->region_count; r++)
 	{
 		taken[0] |= species->region_pieces[r][0];
@@ -1012,9 +1012,9 @@ H2_ALIGN static boolean h3c_biped_regions_add(struct build *build, struct h3_cac
 	for (r = 0; r < species->region_count; r++)
 	{
 		char region_look[640], wanted[48];
-		long length = 0, made_region;
+		int32_t length = 0, made_region;
 		boolean gone = r > 0 && h3c_variant_region_gone(cache, variant, species->region_names[r]);
-		unsigned long pieces[2];
+		uint32_t pieces[2];
 		int pass;
 
 		made_region = h2w_model_region(&biped->model, species->region_names[r]);
@@ -1024,7 +1024,7 @@ H2_ALIGN static boolean h3c_biped_regions_add(struct build *build, struct h3_cac
 			h2w_model_permutation(&biped->model, made_region, "~damaged");
 		for (pass = 0; pass < 2; pass++)
 		{
-			long markers = biped->model.marker_count;
+			int32_t markers = biped->model.marker_count;
 
 			/* (pass 0: its regions' meshes and, in region 0, the pieces no
 			damage takes; pass 1: the pieces its response takes) */
@@ -1058,7 +1058,7 @@ H2_ALIGN static boolean h3c_biped_regions_add(struct build *build, struct h3_cac
 					continue;
 			}
 			if (pieces[0] || pieces[1])
-				length += snprintf(region_look + length, sizeof(region_look) - (size_t)length, ",instances=%08lx:%08lx", pieces[0], pieces[1]);
+				length += snprintf(region_look + length, sizeof(region_look) - (size_t)length, ",instances=%08x:%08x", pieces[0], pieces[1]);
 			before = biped->model.made.part_count;
 			if (h3w_model_add_look(build, &biped->model, cache, species->mode, NULL, NULL, region_look, H2W_MAXIMUM_NODES))
 				any = TRUE;
@@ -1071,7 +1071,7 @@ H2_ALIGN static boolean h3c_biped_regions_add(struct build *build, struct h3_cac
 				biped->model.made.parts[k].permutation = (unsigned char)(r == 0 ? 0 : pass == 1 || gone ? 0 : MODEL_PERMUTATION_ALL);
 			}
 			if (getenv("HALO_H3_AI_DEBUG"))
-				platform_log("h3 characters: %s: region %d %s pass %d: look '%s': %ld parts%s", biped->name, (int)r, species->region_names[r], pass,
+				platform_log("h3 characters: %s: region %d %s pass %d: look '%s': %d parts%s", biped->name, (int)r, species->region_names[r], pass,
 					region_look, biped->model.made.part_count - before, gone ? " (gone when damaged)" : "");
 		}
 	}
@@ -1080,12 +1080,12 @@ H2_ALIGN static boolean h3c_biped_regions_add(struct build *build, struct h3_cac
 
 /* the biped of a Halo 3 unit in a model variant (made the first time);
 NONE if it cannot be */
-H2_ALIGN static short h3c_biped_for(struct build *build, struct h3_cache *cache, long bipd, char const *variant)
+H2_ALIGN static short h3c_biped_for(struct build *build, struct h3_cache *cache, int32_t bipd, char const *variant)
 {
 	struct h3_cache_tag bt, ht;
 	struct h3c_species *species = NULL;
 	struct h3c_biped *biped;
-	long hlmt;
+	int32_t hlmt;
 	short i, s;
 	char look[512];
 	char const *path = h3_cache_tag_name(cache, bipd);
@@ -1182,7 +1182,7 @@ H2_ALIGN static short h3c_biped_for(struct build *build, struct h3_cache *cache,
 	}
 	/* its pill and camera (plausible ones alone: the kit biped's else) */
 	{
-		unsigned long pill = h3c_odst() ? 0x3A8 : H3C_BIPD_PILL, camera = h3c_odst() ? 0x310 : H3C_BIPD_CAMERA;
+		uint32_t pill = h3c_odst() ? 0x3A8 : H3C_BIPD_PILL, camera = h3c_odst() ? 0x310 : H3C_BIPD_CAMERA;
 
 		biped->standing = h3_cache_readf(cache, bt.address + pill);
 		biped->crouching = h3_cache_readf(cache, bt.address + pill + 4);
@@ -1192,21 +1192,21 @@ H2_ALIGN static short h3c_biped_for(struct build *build, struct h3_cache *cache,
 	}
 	if (getenv("HALO_H3_AI_DEBUG"))
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < biped->model.marker_count; k++)
 			platform_log("h3 characters: %s: marker '%s' node %d", biped->name, biped->model.markers[k].name, (int)biped->model.markers[k].node);
 	}
-	platform_log("h3 characters: %s (%s): %ld nodes, %ld markers, look '%s', pill %.2f/%.2f radius %.2f, camera %.2f/%.2f", biped->name,
+	platform_log("h3 characters: %s (%s): %d nodes, %d markers, look '%s', pill %.2f/%.2f radius %.2f, camera %.2f/%.2f", biped->name,
 		path, biped->model.node_count, biped->model.marker_count, look, biped->standing, biped->crouching, biped->radius,
 		biped->camera_standing, biped->camera_crouching);
 	/* (its unit's melee damage effect, bipd 0x1A8 - the Hunter's cannon reads the same field, h3_weapons.c; ODST's
 	layout is not known here) */
-	if (!h3c_odst() && h3c_melee_count < (long)NUMBEROF(h3c_melee))
+	if (!h3c_odst() && h3c_melee_count < (int32_t)NUMBEROF(h3c_melee))
 	{
 		float hit[4];
-		unsigned long flags;
-		long jpt = h3_cache_reference(cache, bt.address + 0x1A8);
+		uint32_t flags;
+		int32_t jpt = h3_cache_reference(cache, bt.address + 0x1A8);
 
 		if (h3w_damage_read(cache, jpt, hit, &flags, NULL, 0) && hit[2] > 0.0f)
 		{
@@ -1234,10 +1234,10 @@ failed:
 }
 
 /* a character of the map gathered (its index, NONE) */
-H2_ALIGN static short h3c_character_for(struct build *build, struct h3_cache *cache, long tag)
+H2_ALIGN static short h3c_character_for(struct build *build, struct h3_cache *cache, int32_t tag)
 {
 	struct h3c_character *c;
-	long unit = NONE, at = tag;
+	int32_t unit = NONE, at = tag;
 	char const *variant = NULL;
 	short i;
 
@@ -1258,8 +1258,8 @@ H2_ALIGN static short h3c_character_for(struct build *build, struct h3_cache *ca
 	while (at != NONE && c->chain_length < H3C_MAXIMUM_CHAIN)
 	{
 		struct h3_cache_tag t;
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 		short k;
 
 		for (k = 0; k < c->chain_length && c->chain[k] != at; k++)
@@ -1289,13 +1289,13 @@ H2_ALIGN static short h3c_character_for(struct build *build, struct h3_cache *ca
 	15, brute 20, elite 50, hunter and brute chieftain 150 -, the first up the parents) */
 	if (h3c_odst())
 	{
-		unsigned long metagame = h3c_property(cache, c, H3C_CHAR_METAGAME, 8);
+		uint32_t metagame = h3c_property(cache, c, H3C_CHAR_METAGAME, 8);
 
 		c->kill_points = metagame ? h3_cache_read16(cache, metagame + 4) : 0;
 		if (c->kill_points < 0)
 			c->kill_points = 0;
 		if (getenv("HALO_H3_SURVIVAL_LOG") && atoi(getenv("HALO_H3_SURVIVAL_LOG")))
-			platform_log("h3 characters: %s: %d points a kill (metagame %lx)", c->name, (int)c->kill_points, metagame);
+			platform_log("h3 characters: %s: %d points a kill (metagame %x)", c->name, (int)c->kill_points, metagame);
 	}
 	c->h3_type = c->general ? h3_cache_read16(cache, c->general + 4) : 7;
 	c->ce_type = h3c_actor_type(c->h3_type);
@@ -1323,9 +1323,9 @@ H2_ALIGN static short h3c_character_for(struct build *build, struct h3_cache *ca
 
 /* a character's weapons properties for a weapon (that weapon's entry up
 the chain, else the chain's first entry; 0 none) */
-H2_ALIGN static unsigned long h3c_weapon_properties(struct h3_cache *cache, struct h3c_character const *c, long weapon, long *default_weapon)
+H2_ALIGN static uint32_t h3c_weapon_properties(struct h3_cache *cache, struct h3c_character const *c, int32_t weapon, int32_t *default_weapon)
 {
-	unsigned long first = 0;
+	uint32_t first = 0;
 	short i;
 
 	if (default_weapon)
@@ -1333,8 +1333,8 @@ H2_ALIGN static unsigned long h3c_weapon_properties(struct h3_cache *cache, stru
 	for (i = 0; i < c->chain_length; i++)
 	{
 		struct h3_cache_tag t;
-		long count, k;
-		unsigned long elements;
+		int32_t count, k;
+		uint32_t elements;
 
 		if (!h3_cache_tag_get(cache, c->chain[i], &t) || !t.address ||
 			!h3_cache_block(cache, t.address + H3C_CHAR_WEAPONS, H3C_CHAR_WEAPON_SIZE, &count, &elements))
@@ -1343,8 +1343,8 @@ H2_ALIGN static unsigned long h3c_weapon_properties(struct h3_cache *cache, stru
 		}
 		for (k = 0; k < count; k++)
 		{
-			unsigned long at = elements + H3C_CHAR_WEAPON_SIZE * (unsigned long)k;
-			long tag = h3_cache_reference(cache, at + 4);
+			uint32_t at = elements + H3C_CHAR_WEAPON_SIZE * (uint32_t)k;
+			int32_t tag = h3_cache_reference(cache, at + 4);
 
 			if (!first)
 			{
@@ -1359,7 +1359,7 @@ H2_ALIGN static unsigned long h3c_weapon_properties(struct h3_cache *cache, stru
 	return first;
 }
 
-H2_ALIGN static short h3c_variant_for(struct h3_cache *cache, short character, long weapon)
+H2_ALIGN static short h3c_variant_for(struct h3_cache *cache, short character, int32_t weapon)
 {
 	short i;
 
@@ -1398,14 +1398,14 @@ H2_ALIGN static boolean h3c_dropship_name(char const *name)
 	return last && (!strcmp(last, "phantom") || !strcmp(last, "pelican"));
 }
 
-H2_ALIGN static long h3c_palette(struct h3_cache *cache, unsigned long scenario, unsigned long field, short index)
+H2_ALIGN static int32_t h3c_palette(struct h3_cache *cache, uint32_t scenario, uint32_t field, short index)
 {
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 
 	if (index < 0 || !h3_cache_block(cache, scenario + H3C_AT(field), 0x10, &count, &elements) || index >= count)
 		return NONE;
-	return h3_cache_reference(cache, elements + 0x10 * (unsigned long)index);
+	return h3_cache_reference(cache, elements + 0x10 * (uint32_t)index);
 }
 
 H2_ALIGN static void h3c_free(void)
@@ -1424,10 +1424,10 @@ H2_ALIGN static void h3c_free(void)
 
 /* the weapons the mission's squads may hold (the scenario's weapon palette's
 paths: the sandbox makes them with the level's own) */
-H2_ALIGN static long h3c_weapon_paths(struct h3_cache *cache, struct h3_sandbox_palettes const *palettes, char const **paths, long room)
+H2_ALIGN static int32_t h3c_weapon_paths(struct h3_cache *cache, struct h3_sandbox_palettes const *palettes, char const **paths, int32_t room)
 {
-	long count, i, n = 0;
-	unsigned long elements;
+	int32_t count, i, n = 0;
+	uint32_t elements;
 
 	if (!h3c_on() || !cache || !palettes->scenario ||
 		!h3_cache_block(cache, palettes->scenario + H3C_AT(H3C_SCNR_WEAPON_PALETTE), 0x10, &count, &elements))
@@ -1436,7 +1436,7 @@ H2_ALIGN static long h3c_weapon_paths(struct h3_cache *cache, struct h3_sandbox_
 	}
 	for (i = 0; i < count && n < room; i++)
 	{
-		long tag = h3_cache_reference(cache, elements + 0x10 * (unsigned long)i);
+		int32_t tag = h3_cache_reference(cache, elements + 0x10 * (uint32_t)i);
 		char const *name = tag != NONE ? h3_cache_tag_name(cache, tag) : NULL;
 
 		if (name && name[0])
@@ -1448,14 +1448,14 @@ H2_ALIGN static long h3c_weapon_paths(struct h3_cache *cache, struct h3_sandbox_
 /* (ODST) a starting location of the squad being gathered: its character and
 weapon by the palettes' indices, at a place; whether it was kept */
 H2_ALIGN static boolean h3c_odst_location(struct build *build, struct h3_cache *cache, struct h3_sandbox_palettes const *palettes,
-	struct h3c_squad *s, float const *position, float facing, short character_index, short weapon_index, long *outside)
+	struct h3c_squad *s, float const *position, float facing, short character_index, short weapon_index, int32_t *outside)
 {
 	struct h3c_location *o = &s->locations[s->location_count];
 	short character, variant;
 	/* (a squad template's: its tags themselves - h3c_odst_template's -, not the palettes' indices) */
-	long character_tag = h3c.template_character != NONE ? h3c.template_character :
+	int32_t character_tag = h3c.template_character != NONE ? h3c.template_character :
 		h3c_palette(cache, palettes->scenario, H3C_SCNR_CHARACTERS, character_index);
-	long weapon_tag = h3c.template_character != NONE ? h3c.template_weapon :
+	int32_t weapon_tag = h3c.template_character != NONE ? h3c.template_weapon :
 		h3c_palette(cache, palettes->scenario, H3C_SCNR_WEAPON_PALETTE, weapon_index);
 
 	if (s->location_count >= H3C_MAXIMUM_LOCATIONS)
@@ -1474,7 +1474,7 @@ H2_ALIGN static boolean h3c_odst_location(struct build *build, struct h3_cache *
 	{
 		if (getenv("HALO_ODST_SQUAD_LOG") && atoi(getenv("HALO_ODST_SQUAD_LOG")))
 		{
-			long tag = character_tag;
+			int32_t tag = character_tag;
 
 			platform_log("odst squad %s: a starting location's character not made: %s (%s)", s->name, tag != NONE ? h3_cache_tag_name(cache, tag) : "none",
 				character == NONE ? "no character" : "no biped");
@@ -1494,10 +1494,10 @@ H2_ALIGN static boolean h3c_odst_location(struct build *build, struct h3_cache *
 
 /* (ODST) a cell's first choice of a palette (its choices at field, 0x10
 each, the index at 0xC; NONE) */
-H2_ALIGN static short h3c_odst_choice(struct h3_cache *cache, unsigned long cell, unsigned long field)
+H2_ALIGN static short h3c_odst_choice(struct h3_cache *cache, uint32_t cell, uint32_t field)
 {
-	long count;
-	unsigned long choices;
+	int32_t count;
+	uint32_t choices;
 
 	if (!cell || !h3_cache_block(cache, cell + field, 0x10, &count, &choices) || count < 1)
 		return NONE;
@@ -1513,11 +1513,11 @@ in a staging grid outside the level and come only by Phantom, which does not fly
 ps_sur_phantom_NN (ps_sur_<arena>_phantom_NN for a squad sq_sur_<arena>_..), their point "drop", the squads dealt to them
 in turn and each a few units along from the last one put at that drop. The scripting data's point sets: scnr 0x45C in ODST
 (Halo 3's 0x41C), 0x38 each (name 32, points at 0x20), a point 0x3C (name 32, position at 0x20). FALSE none */
-H2_ALIGN static boolean h3c_odst_drop_point(struct h3_cache *cache, unsigned long scenario, char const *squad_name, float *point)
+H2_ALIGN static boolean h3c_odst_drop_point(struct h3_cache *cache, uint32_t scenario, char const *squad_name, float *point)
 {
-	unsigned long *counts = h3c.drop_counts;
-	long data_count = 0, set_count = 0, i, found = 0, want;
-	unsigned long data = 0, sets = 0;
+	uint32_t *counts = h3c.drop_counts;
+	int32_t data_count = 0, set_count = 0, i, found = 0, want;
+	uint32_t data = 0, sets = 0;
 	char arena[8] = "";
 	float drops[16][3];
 	char prefix[40];
@@ -1534,11 +1534,11 @@ H2_ALIGN static boolean h3c_odst_drop_point(struct h3_cache *cache, unsigned lon
 			snprintf(prefix, sizeof(prefix), "ps_sur_%s_phantom_", arena);
 		else
 			snprintf(prefix, sizeof(prefix), "ps_sur_phantom_");
-		for (i = 0; i < set_count && found < (long)NUMBEROF(drops); i++)
+		for (i = 0; i < set_count && found < (int32_t)NUMBEROF(drops); i++)
 		{
-			unsigned long set = sets + 0x38UL * (unsigned long)i, points;
+			uint32_t set = sets + 0x38UL * (uint32_t)i, points;
 			char set_name[33];
-			long point_count = 0, k;
+			int32_t point_count = 0, k;
 
 			memset(set_name, 0, sizeof(set_name));
 			if (!h3_cache_read(cache, set, 32, set_name) || strncmp(set_name, prefix, strlen(prefix)) || set_name[strlen(prefix)] < '0' ||
@@ -1546,7 +1546,7 @@ H2_ALIGN static boolean h3c_odst_drop_point(struct h3_cache *cache, unsigned lon
 				continue;
 			for (k = 0; k < point_count; k++)
 			{
-				unsigned char const *pt = h3_cache_at(cache, points + 0x3CUL * (unsigned long)k, 0x3C);
+				unsigned char const *pt = h3_cache_at(cache, points + 0x3CUL * (uint32_t)k, 0x3C);
 
 				if (pt && !strncmp((char const *)pt, "drop", 32))
 				{
@@ -1560,8 +1560,8 @@ H2_ALIGN static boolean h3c_odst_drop_point(struct h3_cache *cache, unsigned lon
 		return FALSE;
 	{
 		/* (dealt in turn: the squads of an arena go round its drops; a few units along the x axis from the drop's last one) */
-		unsigned long *count = &counts[(arena[0] ? arena[0] - 'a' + 1 : 0) % NUMBEROF(h3c.drop_counts)];
-		long drop = (long)(*count % (unsigned long)found), along = (long)((*count / (unsigned long)found) % 4);
+		uint32_t *count = &counts[(arena[0] ? arena[0] - 'a' + 1 : 0) % NUMBEROF(h3c.drop_counts)];
+		int32_t drop = (int32_t)(*count % (uint32_t)found), along = (int32_t)((*count / (uint32_t)found) % 4);
 
 		(*count)++;
 		point[0] = drops[drop][0] + 2.5f * (float)(along % 2 ? -(along + 1) / 2 : along / 2);
@@ -1576,18 +1576,18 @@ ODST its wave's squad template, which the game variant names, is placed there - 
 ai\squad_templates\<one of a stand-in list by the place's number>, its first cell: its count (+0x10) and its first
 character and weapon (choices at +0x14 and +0x20, 0x20 each, the tag reference at +0x0C). A template's cell is 0x60.
 FALSE none */
-H2_ALIGN static boolean h3c_odst_template(struct h3_cache *cache, char const *squad_name, long *count, long *character, long *weapon)
+H2_ALIGN static boolean h3c_odst_template(struct h3_cache *cache, char const *squad_name, int32_t *count, int32_t *character, int32_t *weapon)
 {
 	static char const *const names[] = { "sq_sur_grunt", "sq_sur_jackal", "sq_sur_covenant", "sq_sur_brute_pack", "sq_sur_jackal_sniper",
 		"sq_sur_brute_jetpack", "sq_sur_brute_stealth", "sq_sur_chieftain" };
 	char const *tail = strrchr(squad_name, '_');
-	long number = tail ? atol(tail + 1) : 0, cell_count = 0, choice_count = 0, tag, k;
-	unsigned long cells = 0, choices = 0;
+	int32_t number = tail ? atol(tail + 1) : 0, cell_count = 0, choice_count = 0, tag, k;
+	uint32_t cells = 0, choices = 0;
 	char path[80];
 
-	for (k = 0; k < (long)NUMBEROF(names); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(names); k++)
 	{
-		snprintf(path, sizeof(path), "ai\\squad_templates\\%s", names[(number + k) % (long)NUMBEROF(names)]);
+		snprintf(path, sizeof(path), "ai\\squad_templates\\%s", names[(number + k) % (int32_t)NUMBEROF(names)]);
 		tag = h3_cache_find_tag(cache, 'sqtm', path);
 		if (tag == NONE)
 			continue;
@@ -1611,10 +1611,10 @@ H2_ALIGN static boolean h3c_odst_template(struct h3_cache *cache, char const *sq
 }
 
 H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache, struct h3_sandbox_palettes const *palettes,
-	unsigned long squad, long index)
+	uint32_t squad, int32_t index)
 {
-	unsigned long cells = 0, points = 0, formations = 0;
-	long cell_count = 0, point_count = 0, formation_count = 0, k, n, outside = 0, vehicle_cells = 0, placed = 0;
+	uint32_t cells = 0, points = 0, formations = 0;
+	int32_t cell_count = 0, point_count = 0, formation_count = 0, k, n, outside = 0, vehicle_cells = 0, placed = 0;
 	struct h3c_squad *s;
 	char name[32];
 	boolean firefight = h3_survival_asked() && !(getenv("HALO_ODST_SURVIVAL_SQUADS") && !atoi(getenv("HALO_ODST_SURVIVAL_SQUADS")));
@@ -1651,10 +1651,10 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 	character - for reading a level's Firefight squads) */
 	if (getenv("HALO_ODST_SQUAD_LOG") && atoi(getenv("HALO_ODST_SQUAD_LOG")))
 	{
-		long designer = 0, templated = 0;
-		unsigned long at = 0;
+		int32_t designer = 0, templated = 0;
+		uint32_t at = 0;
 		char line[400];
-		long length = 0;
+		int32_t length = 0;
 
 		if (!h3_cache_block(cache, squad + 0x54, 0x84, &designer, &at))
 			designer = 0;
@@ -1663,15 +1663,15 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 		line[0] = 0;
 		for (k = 0; k < cell_count && length < 330; k++)
 		{
-			unsigned long cell = cells + 0x84UL * (unsigned long)k;
-			long tag = h3c_palette(cache, palettes->scenario, H3C_SCNR_CHARACTERS, h3c_odst_choice(cache, cell, 0x14));
+			uint32_t cell = cells + 0x84UL * (uint32_t)k;
+			int32_t tag = h3c_palette(cache, palettes->scenario, H3C_SCNR_CHARACTERS, h3c_odst_choice(cache, cell, 0x14));
 			char const *path = tag != NONE ? h3_cache_tag_name(cache, tag) : NULL;
 			char const *leaf = path && strrchr(path, '\\') ? strrchr(path, '\\') + 1 : path ? path : "-";
 
 			length += snprintf(line + length, sizeof(line) - (size_t)length, " %dx%s%s", (int)h3_cache_read16(cache, cell + 0x10), leaf,
 				h3_cache_read16(cache, cell + 0x46) != NONE ? "(vehicle)" : "");
 		}
-		platform_log("odst squad %ld %s: group %d, zone %d, cells %ld designer %ld templated, %ld points, %ld formations:%s", index, name,
+		platform_log("odst squad %d %s: group %d, zone %d, cells %d designer %d templated, %d points, %d formations:%s", index, name,
 			(int)h3_cache_read16(cache, squad + 0x26), (int)h3_cache_read16(cache, squad + 0x28), designer, templated, point_count,
 			formation_count, line);
 	}
@@ -1685,14 +1685,14 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 	s->team = NONE;
 	for (n = 0; n < point_count; n++)
 	{
-		unsigned char const *l = h3_cache_at(cache, points + 0x90UL * (unsigned long)n, 0x90);
+		unsigned char const *l = h3_cache_at(cache, points + 0x90UL * (uint32_t)n, 0x90);
 		short cell_index, character_index, weapon_index;
-		unsigned long cell;
+		uint32_t cell;
 
 		if (!l)
 			continue;
 		cell_index = (short)read16(l + 0x10);
-		cell = cell_index >= 0 && cell_index < cell_count ? cells + 0x84UL * (unsigned long)cell_index : 0;
+		cell = cell_index >= 0 && cell_index < cell_count ? cells + 0x84UL * (uint32_t)cell_index : 0;
 		if ((short)read16(l + 0x3A) != NONE || (cell && h3_cache_read16(cache, cell + 0x46) != NONE))
 		{
 			vehicle_cells++;
@@ -1714,9 +1714,9 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 	}
 	for (k = 0; !point_count && formation_count > 0 && k < cell_count; k++)
 	{
-		unsigned long cell = cells + 0x84UL * (unsigned long)k;
-		unsigned char const *f = h3_cache_at(cache, formations + 0x6CUL * (unsigned long)(k < formation_count ? k : 0), 0x6C);
-		long wanted = h3_cache_read16(cache, cell + 0x10);
+		uint32_t cell = cells + 0x84UL * (uint32_t)k;
+		unsigned char const *f = h3_cache_at(cache, formations + 0x6CUL * (uint32_t)(k < formation_count ? k : 0), 0x6C);
+		int32_t wanted = h3_cache_read16(cache, cell + 0x10);
 		short character_index = h3c_odst_choice(cache, cell, 0x14), weapon_index = h3c_odst_choice(cache, cell, 0x20);
 		float origin[3], facing;
 
@@ -1753,7 +1753,7 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 		for (n = 0; n < wanted; n++, placed++)
 		{
 			/* (rows of three, 1.2 world units apart, the first at the formation's place) */
-			long row = placed / 3, column = placed % 3;
+			int32_t row = placed / 3, column = placed % 3;
 			float back = 1.2f * (float)row, side = column == 0 ? 0.0f : column == 1 ? 1.2f : -1.2f;
 			float position[3];
 
@@ -1770,7 +1770,7 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 		!(getenv("HALO_ODST_WAVE_TEMPLATES") && !atoi(getenv("HALO_ODST_WAVE_TEMPLATES"))))
 	{
 		unsigned char const *f = h3_cache_at(cache, formations, 0x6C);
-		long wanted = 0, character_tag = NONE, weapon_tag = NONE;
+		int32_t wanted = 0, character_tag = NONE, weapon_tag = NONE;
 
 		if (f && h3c_odst_template(cache, name, &wanted, &character_tag, &weapon_tag))
 		{
@@ -1781,7 +1781,7 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 			h3c.template_character = character_tag, h3c.template_weapon = weapon_tag;
 			for (n = 0; n < PIN(wanted, 1, 6); n++, placed++)
 			{
-				long row = placed / 3, column = placed % 3;
+				int32_t row = placed / 3, column = placed % 3;
 				float back = 1.2f * (float)row, side = column == 0 ? 0.0f : column == 1 ? 1.2f : -1.2f;
 				float position[3];
 
@@ -1794,7 +1794,7 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 			if (s->location_count)
 				h3c.templated++;
 			if (getenv("HALO_ODST_SQUAD_LOG") && atoi(getenv("HALO_ODST_SQUAD_LOG")))
-				platform_log("odst squad %s: a bare spawn place: %ld of %s with %s (a stand-in for its wave's template)", name, s->location_count,
+				platform_log("odst squad %s: a bare spawn place: %d of %s with %s (a stand-in for its wave's template)", name, s->location_count,
 					character_tag != NONE ? h3_cache_tag_name(cache, character_tag) : "-", weapon_tag != NONE ? h3_cache_tag_name(cache, weapon_tag) : "-");
 		}
 	}
@@ -1827,12 +1827,12 @@ H2_ALIGN static void h3c_odst_squad(struct build *build, struct h3_cache *cache,
 /* the mission's squads in the level gathered, their characters' bipeds
 made into the build (their models, shaders and bitmaps the sandbox's) */
 static struct h3_cache *h3c_falling_cache;
-static long h3c_falling_kit = NONE;
+static int32_t h3c_falling_kit = NONE;
 
 H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, struct h3_sandbox_palettes const *palettes, unsigned char *kit)
 {
-	long squad_count, i;
-	unsigned long squads;
+	int32_t squad_count, i;
+	uint32_t squads;
 	unsigned long long started = vita_host_time_us();
 
 	h3c_free();
@@ -1845,7 +1845,7 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 	which tags' data name it) */
 	if (cache && h3c_odst() && getenv("HALO_ODST_SQUAD_LOG") && atoi(getenv("HALO_ODST_SQUAD_LOG")))
 	{
-		long tag_count = h3_cache_tag_count(cache), t;
+		int32_t tag_count = h3_cache_tag_count(cache), t;
 
 		for (t = 0; t < tag_count; t++)
 		{
@@ -1858,7 +1858,7 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 			if (!strstr(name, "sq_sur"))
 				continue;
 			head = tag.address ? h3_cache_at(cache, tag.address, 0x40) : NULL;
-			platform_log("odst template tag %ld '%c%c%c%c' %s at %08lx: %08lx %08lx %08lx %08lx %08lx %08lx %08lx %08lx", t,
+			platform_log("odst template tag %d '%c%c%c%c' %s at %08x: %08x %08x %08x %08x %08x %08x %08x %08x", t,
 				(int)(tag.group_tag >> 24) & 0xFF, (int)(tag.group_tag >> 16) & 0xFF, (int)(tag.group_tag >> 8) & 0xFF, (int)tag.group_tag & 0xFF,
 				name, tag.address, head ? read32(head) : 0, head ? read32(head + 4) : 0, head ? read32(head + 8) : 0, head ? read32(head + 12) : 0,
 				head ? read32(head + 16) : 0, head ? read32(head + 20) : 0, head ? read32(head + 24) : 0, head ? read32(head + 28) : 0);
@@ -1867,13 +1867,13 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 	/* (the same log: the scenario's blocks whose elements begin with a squad template's reference) */
 	if (cache && palettes->scenario && h3c_odst() && getenv("HALO_ODST_SQUAD_LOG") && atoi(getenv("HALO_ODST_SQUAD_LOG")))
 	{
-		unsigned long at;
+		uint32_t at;
 
 		for (at = 0; at < 0xA00; at += 4)
 		{
-			long count = 0, k;
-			unsigned long elements = 0;
-			unsigned long sizes[3] = { 0x10, 0x14, 0x20 };
+			int32_t count = 0, k;
+			uint32_t elements = 0;
+			uint32_t sizes[3] = { 0x10, 0x14, 0x20 };
 			int z;
 
 			if (!h3_cache_block(cache, palettes->scenario + at, 0x10, &count, &elements) || count < 1 || count > 512 ||
@@ -1884,17 +1884,17 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 				if (count < 2 || h3_cache_read32(cache, elements + sizes[z]) == 'sqtm')
 					break;
 			}
-			platform_log("odst scenario block at %lx: %ld squad template references (element %lx)", at, count, z < 3 ? sizes[z] : 0UL);
+			platform_log("odst scenario block at %x: %d squad template references (element %x)", at, count, z < 3 ? sizes[z] : 0UL);
 			for (k = 0; z < 3 && k < count; k++)
 			{
-				long tag = h3_cache_reference(cache, elements + sizes[z] * (unsigned long)k);
+				int32_t tag = h3_cache_reference(cache, elements + sizes[z] * (uint32_t)k);
 
-				platform_log("odst scenario template %ld: %s", k, tag != NONE ? h3_cache_tag_name(cache, tag) : "(none)");
+				platform_log("odst scenario template %d: %s", k, tag != NONE ? h3_cache_tag_name(cache, tag) : "(none)");
 			}
 		}
 	}
 	if (!h3c_on() || !cache || !palettes->scenario ||
-		!h3_cache_block(cache, palettes->scenario + H3C_AT(H3C_SCNR_SQUADS), h3c_odst() ? 0x6CUL : (unsigned long)H3C_SQUAD_SIZE, &squad_count, &squads) ||
+		!h3_cache_block(cache, palettes->scenario + H3C_AT(H3C_SCNR_SQUADS), h3c_odst() ? 0x6CUL : (uint32_t)H3C_SQUAD_SIZE, &squad_count, &squads) ||
 		squad_count < 1)
 	{
 		h3_campaign_clear();
@@ -1922,14 +1922,14 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 	h3_campaign_gather(cache, palettes->scenario);
 	for (i = 0; i < squad_count; i++)
 	{
-		unsigned long squad = squads + H3C_SQUAD_SIZE * (unsigned long)i, cells;
-		long cell_count, k, outside = 0, vehicle_cells = 0;
+		uint32_t squad = squads + H3C_SQUAD_SIZE * (uint32_t)i, cells;
+		int32_t cell_count, k, outside = 0, vehicle_cells = 0;
 		struct h3c_squad *s;
 		char name[32];
 
 		if (h3c_odst())
 		{
-			h3c_odst_squad(build, cache, palettes, squads + 0x6CUL * (unsigned long)i, i);
+			h3c_odst_squad(build, cache, palettes, squads + 0x6CUL * (uint32_t)i, i);
 			continue;
 		}
 		if (!h3_cache_read(cache, squad, 32, name) || !h3_cache_block(cache, squad + 0x30, H3C_CELL_SIZE, &cell_count, &cells))
@@ -1976,8 +1976,8 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 		s->team = NONE;
 		for (k = 0; k < cell_count; k++)
 		{
-			unsigned long cell = cells + H3C_CELL_SIZE * (unsigned long)k, locations;
-			long location_count, n, wanted;
+			uint32_t cell = cells + H3C_CELL_SIZE * (uint32_t)k, locations;
+			int32_t location_count, n, wanted;
 			short cell_character = h3_cache_read16(cache, cell + 8), cell_weapon = h3_cache_read16(cache, cell + 0xA);
 
 			/* (a cell in a vehicle - a Phantom's pilot, a Banshee's -: not here;
@@ -1989,7 +1989,7 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 
 			if (h3_cache_read16(cache, cell + 0x12) != NONE)
 			{
-				long vehicle = h3c_palette(cache, palettes->scenario, 0xF0, h3_cache_read16(cache, cell + 0x12));
+				int32_t vehicle = h3c_palette(cache, palettes->scenario, 0xF0, h3_cache_read16(cache, cell + 0x12));
 
 				vehicle_cells++;
 				/* (a dropship's - a Phantom's, a Pelican's - pilots made,
@@ -2019,7 +2019,7 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 				wanted = location_count;
 			for (n = 0; n < wanted && s->location_count < H3C_MAXIMUM_LOCATIONS; n++)
 			{
-				unsigned char const *l = h3_cache_at(cache, locations + H3C_LOCATION_SIZE * (unsigned long)n, H3C_LOCATION_SIZE);
+				unsigned char const *l = h3_cache_at(cache, locations + H3C_LOCATION_SIZE * (uint32_t)n, H3C_LOCATION_SIZE);
 				struct h3c_location *o = &s->locations[s->location_count];
 				short character_index, weapon_index, character, variant;
 
@@ -2065,7 +2065,7 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 		{
 			float positions[H3C_MAXIMUM_LOCATIONS][4];
 			short variants[H3C_MAXIMUM_LOCATIONS];
-			long n;
+			int32_t n;
 
 			for (n = 0; n < s->location_count; n++)
 			{
@@ -2083,7 +2083,7 @@ H2_ALIGN static void h3c_gather(struct build *build, struct h3_cache *cache, str
 		{
 			float positions[H3C_MAXIMUM_LOCATIONS][4];
 			short variants[H3C_MAXIMUM_LOCATIONS];
-			long n;
+			int32_t n;
 
 			for (n = 0; n < s->location_count; n++)
 			{
@@ -2106,8 +2106,8 @@ the ranks' shots) */
 		for (k = 0; k < species_count; k++)
 		{
 			struct h3_cache_tag ht;
-			long count, v;
-			unsigned long variants;
+			int32_t count, v;
+			uint32_t variants;
 			short b, bipd_from = NONE;
 
 			for (b = 0; b < h3c.biped_count && bipd_from == NONE; b++)
@@ -2125,7 +2125,7 @@ the ranks' shots) */
 			}
 			for (v = 0; v < count; v++)
 			{
-				char const *name = h3_cache_string(cache, h3_cache_read32(cache, variants + H3C_VARIANT_SIZE * (unsigned long)v));
+				char const *name = h3_cache_string(cache, h3_cache_read32(cache, variants + H3C_VARIANT_SIZE * (uint32_t)v));
 
 				if (name && name[0])
 					h3c_biped_for(build, cache, h3c.bipeds[bipd_from]->bipd, name);
@@ -2133,8 +2133,8 @@ the ranks' shots) */
 		}
 	}
 	h3c.gathered = h3c.squad_count > 0;
-	platform_log("h3 characters: %s: %d of %ld squads in this level (%ld in other BSPs, %ld vehicles' crews, %ld no script places, %ld starting locations of "
-		"characters not made; %ld crews' cells made; %ld dropships' pilots' cells made; %ld spare squads, %ld at drop points, %ld spawn places given a template), %d characters, %d actor variants, %d bipeds of %d models, %.0f ms", h3_cache_name(cache), (int)h3c.squad_count,
+	platform_log("h3 characters: %s: %d of %d squads in this level (%d in other BSPs, %d vehicles' crews, %d no script places, %d starting locations of "
+		"characters not made; %d crews' cells made; %d dropships' pilots' cells made; %d spare squads, %d at drop points, %d spawn places given a template), %d characters, %d actor variants, %d bipeds of %d models, %.0f ms", h3_cache_name(cache), (int)h3c.squad_count,
 		h3c.squads_seen, h3c.squads_elsewhere, h3c.squads_vehicle, h3c.squads_unnamed, h3c.locations_unmade, h3c.crews, h3c.pilots, h3c.spares, h3c.dropped, h3c.templated, (int)h3c.character_count, (int)h3c.variant_count,
 		(int)h3c.biped_count, (int)h3c.species_count, (double)(vita_host_time_us() - started) / 1000.0);
 }
@@ -2166,24 +2166,24 @@ H2_ALIGN static boolean h3c_friendly_start(float *start)
 From the characters' first: each biped's bipd, each model's coll and antr,
 each character's actr, each actor variant's actv */
 
-H2_ALIGN static long h3c_own_tag_count(void)
+H2_ALIGN static int32_t h3c_own_tag_count(void)
 {
 	return h3c.gathered ? h3c.biped_count + 2 * h3c.species_count + h3c.character_count + h3c.variant_count : 0;
 }
 
-H2_ALIGN static long h3c_tag_count(void)
+H2_ALIGN static int32_t h3c_tag_count(void)
 {
 	/* (and a multiplayer level's players' tags, after them: h3_players.inc) */
 	return h3c_own_tag_count() + h3p_tag_count();
 }
 
-#define H3C_TAG_BIPED(i) ((long)(i))
-#define H3C_TAG_COLLISION(s) ((long)h3c.biped_count + (long)(s))
-#define H3C_TAG_GRAPH(s) ((long)h3c.biped_count + (long)h3c.species_count + (long)(s))
-#define H3C_TAG_ACTOR(c) ((long)h3c.biped_count + 2 * (long)h3c.species_count + (long)(c))
-#define H3C_TAG_VARIANT(v) ((long)h3c.biped_count + 2 * (long)h3c.species_count + (long)h3c.character_count + (long)(v))
+#define H3C_TAG_BIPED(i) ((int32_t)(i))
+#define H3C_TAG_COLLISION(s) ((int32_t)h3c.biped_count + (int32_t)(s))
+#define H3C_TAG_GRAPH(s) ((int32_t)h3c.biped_count + (int32_t)h3c.species_count + (int32_t)(s))
+#define H3C_TAG_ACTOR(c) ((int32_t)h3c.biped_count + 2 * (int32_t)h3c.species_count + (int32_t)(c))
+#define H3C_TAG_VARIANT(v) ((int32_t)h3c.biped_count + 2 * (int32_t)h3c.species_count + (int32_t)h3c.character_count + (int32_t)(v))
 
-H2_ALIGN static void h3c_tag_name(long index, unsigned long *group, char *text, long size)
+H2_ALIGN static void h3c_tag_name(int32_t index, uint32_t *group, char *text, int32_t size)
 {
 	if (index >= h3c_own_tag_count())
 		h3p_tag_name(index - h3c_own_tag_count(), group, text, size);
@@ -2200,7 +2200,7 @@ H2_ALIGN static void h3c_tag_name(long index, unsigned long *group, char *text, 
 		struct h3c_variant const *v = &h3c.variants[index - H3C_TAG_VARIANT(0)];
 
 		*group = 'actv';
-		snprintf(text, (size_t)size, "h3\\ai\\%s %s %ld", tag_short_name(h3c.characters[v->character].name),
+		snprintf(text, (size_t)size, "h3\\ai\\%s %s %d", tag_short_name(h3c.characters[v->character].name),
 			v->weapon != NONE ? tag_short_name(h3_cache_tag_name(h3c.cache, v->weapon)) : "unarmed", index - H3C_TAG_VARIANT(0));
 	}
 }
@@ -2208,22 +2208,22 @@ H2_ALIGN static void h3c_tag_name(long index, unsigned long *group, char *text, 
 /* ---------- private code: writing */
 
 /* (h2_graph_write) the level's tag data as the graph writer's host */
-H2_ALIGN static unsigned long h3c_host_alloc(void *context, unsigned long size)
+H2_ALIGN static uint32_t h3c_host_alloc(void *context, uint32_t size)
 {
 	return region_alloc(context, size);
 }
 
-H2_ALIGN static unsigned char *h3c_host_at(void *context, unsigned long offset)
+H2_ALIGN static unsigned char *h3c_host_at(void *context, uint32_t offset)
 {
 	return region_at(context, offset);
 }
 
-H2_ALIGN static unsigned long h3c_host_block(void *context, unsigned long field, long count, unsigned long element_size)
+H2_ALIGN static uint32_t h3c_host_block(void *context, uint32_t field, int32_t count, uint32_t element_size)
 {
 	return region_block(context, field, count, element_size);
 }
 
-H2_ALIGN static void h3c_host_data(void *context, unsigned long field, void const *bytes, unsigned long size)
+H2_ALIGN static void h3c_host_data(void *context, uint32_t field, void const *bytes, uint32_t size)
 {
 	region_data(context, field, bytes, size);
 }
@@ -2233,7 +2233,7 @@ H2_ALIGN static boolean h3c_host_failed(void *context)
 	return ((struct region *)context)->b.failed;
 }
 
-H2_ALIGN static void h3c_set_root(struct region *r, unsigned long instances, long tag, unsigned long root)
+H2_ALIGN static void h3c_set_root(struct region *r, uint32_t instances, int32_t tag, uint32_t root)
 {
 	write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * tag + 20), r->link + root);
 }
@@ -2241,13 +2241,13 @@ H2_ALIGN static void h3c_set_root(struct region *r, unsigned long instances, lon
 /* a species' collision model: the kit cyborg's (its vitality, its
 materials' kinds) with the model's nodes, Halo 3's collision BSPs on them
 and its pathfinding spheres */
-H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long instances, long tag, struct h3_cache *cache,
-	struct h3c_species const *species, struct h2w_model const *model, long kit_collision)
+H2_ALIGN static boolean h3c_collision_write(struct region *r, uint32_t instances, int32_t tag, struct h3_cache *cache,
+	struct h3c_species const *species, struct h2w_model const *model, int32_t kit_collision)
 {
 	struct h3_cache_tag t;
-	unsigned long kit_root = kit_collision != NONE ? h2w_root(r, instances, kit_collision) : 0;
-	unsigned long root, nodes, h3_materials, h3_regions, h3_nodes, h3_spheres, field, kit_materials;
-	long material_count = 0, region_count = 0, node_count = 0, sphere_count = 0, kit_material_count, i, kept = 0, left_out = 0;
+	uint32_t kit_root = kit_collision != NONE ? h2w_root(r, instances, kit_collision) : 0;
+	uint32_t root, nodes, h3_materials, h3_regions, h3_nodes, h3_spheres, field, kit_materials;
+	int32_t material_count = 0, region_count = 0, node_count = 0, sphere_count = 0, kit_material_count, i, kept = 0, left_out = 0;
 	short coll_node[64];
 
 	if (!kit_root || species->coll == NONE || !h3_cache_tag_get(cache, species->coll, &t) || !t.address)
@@ -2263,7 +2263,7 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 		{
 			char name[32];
 
-			h3w_name(cache, h3_cache_read32(cache, h3_nodes + 0xC * (unsigned long)i), name, sizeof(name));
+			h3w_name(cache, h3_cache_read32(cache, h3_nodes + 0xC * (uint32_t)i), name, sizeof(name));
 			coll_node[i] = h2w_model_node(model, name);
 		}
 	}
@@ -2272,13 +2272,13 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 	/* its materials: one for each of Halo 3's, in its order (the surfaces keep
 	their indices) - the kit's head material where Halo 3's name says head
 	(a hit there a headshot), else its body's */
-	kit_material_count = (long)read32(region_at(r, root + offsetof(struct collision_model, resistance.materials)));
+	kit_material_count = (int32_t)read32(region_at(r, root + offsetof(struct collision_model, resistance.materials)));
 	kit_materials = read32(region_at(r, root + offsetof(struct collision_model, resistance.materials) + 4));
 	if (h3_cache_block(cache, t.address + H3C_COLL_MATERIALS, 4, &material_count, &h3_materials) && material_count > 0 &&
 		kit_material_count >= 2 && kit_materials >= r->link)
 	{
 		struct damage_resistance_material kit[2];
-		unsigned long out;
+		uint32_t out;
 
 		memcpy(kit, region_at(r, kit_materials - r->link), sizeof(kit));
 		out = region_block(r, root + offsetof(struct collision_model, resistance.materials), material_count,
@@ -2288,8 +2288,8 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 		for (i = 0; i < material_count; i++)
 		{
 			struct damage_resistance_material *m = (struct damage_resistance_material *)region_at(r,
-				out + sizeof(struct damage_resistance_material) * (unsigned long)i);
-			char const *name = h3_cache_string(cache, h3_cache_read32(cache, h3_materials + 4 * (unsigned long)i));
+				out + sizeof(struct damage_resistance_material) * (uint32_t)i);
+			char const *name = h3_cache_string(cache, h3_cache_read32(cache, h3_materials + 4 * (uint32_t)i));
 
 			*m = kit[name && strstr(name, "head") ? 0 : 1];
 			snprintf(m->name, sizeof(m->name), "%s", name && name[0] ? name : "body");
@@ -2301,30 +2301,30 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 				hlmt's materials, 0x7C, 0x14 each - name, its global material at
 				0xC, as h3c_dump_hlmt reads them) */
 				char global_material[64] = "", general_armor[48] = "", specific_armor[48] = "";
-				long armor_class = NONE;
+				int32_t armor_class = NONE;
 				struct h3_cache_tag ht;
-				long hm_count, k;
-				unsigned long hm;
+				int32_t hm_count, k;
+				uint32_t hm;
 
 				if (name && !strstr(name, "shield") && species->hlmt != NONE && h3_cache_tag_get(cache, species->hlmt, &ht) && ht.address &&
 					h3_cache_block(cache, ht.address + 0x7C, 0x14, &hm_count, &hm))
 				{
 					for (k = 0; k < hm_count && !global_material[0]; k++)
 					{
-						if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, hm + 0x14 * (unsigned long)k)), name))
+						if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, hm + 0x14 * (uint32_t)k)), name))
 							snprintf(global_material, sizeof(global_material), "%s",
-								h3_cache_string(cache, h3_cache_read32(cache, hm + 0x14 * (unsigned long)k + 0xC)));
+								h3_cache_string(cache, h3_cache_read32(cache, hm + 0x14 * (uint32_t)k + 0xC)));
 					}
 					armor_class = h3w_material_armor_class_armors(cache, global_material, general_armor, specific_armor, sizeof(general_armor));
 				}
 
 				if (armor_class != NONE)
 				{
-					m->body_unused[0] = (long)H3_ARMOR_CLASS_MAGIC;
+					m->body_unused[0] = (int32_t)H3_ARMOR_CLASS_MAGIC;
 					m->body_unused[1] = armor_class;
 				}
 				if (getenv("HALO_H3_SPEC_LOG"))
-					platform_log("h3 characters: %s: collision material %ld %s (%s; general armor %s, specific %s): armor class %ld", species->name,
+					platform_log("h3 characters: %s: collision material %d %s (%s; general armor %s, specific %s): armor class %d", species->name,
 						i, name ? name : "?", global_material, general_armor, specific_armor, armor_class);
 			}
 			/* (a Jackal's arm shield: what hits it does the body no harm - as
@@ -2350,7 +2350,7 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 			{
 				for (i = 0; i < material_count && indirect == NONE; i++)
 				{
-					char const *name = h3_cache_string(cache, h3_cache_read32(cache, h3_materials + 4 * (unsigned long)i));
+					char const *name = h3_cache_string(cache, h3_cache_read32(cache, h3_materials + 4 * (uint32_t)i));
 
 					if (!name || (!strstr(name, "head") && !strstr(name, "shield")))
 						indirect = (short)i;
@@ -2371,8 +2371,8 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 		return FALSE;
 	for (i = 0; i < model->node_count; i++)
 	{
-		unsigned long node = nodes + 64 * (unsigned long)i;
-		long child, sibling;
+		uint32_t node = nodes + 64 * (uint32_t)i;
+		int32_t child, sibling;
 
 		snprintf((char *)region_at(r, node), 32, "%s", model->nodes[i].name);
 		write16(region_at(r, node + 0x20), (unsigned short)-1);
@@ -2388,17 +2388,17 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 	{
 		for (i = 0; i < region_count; i++)
 		{
-			long permutation_count, bsp_count, b;
-			unsigned long permutations, bsps;
+			int32_t permutation_count, bsp_count, b;
+			uint32_t permutations, bsps;
 
-			if (!h3_cache_block(cache, h3_regions + 0x10 * (unsigned long)i + 4, 0x28, &permutation_count, &permutations) ||
+			if (!h3_cache_block(cache, h3_regions + 0x10 * (uint32_t)i + 4, 0x28, &permutation_count, &permutations) ||
 				permutation_count < 1 || !h3_cache_block(cache, permutations + 4, 0x64, &bsp_count, &bsps))
 			{
 				continue;
 			}
 			for (b = 0; b < bsp_count; b++)
 			{
-				unsigned long bsp = bsps + 0x64 * (unsigned long)b, node, out;
+				uint32_t bsp = bsps + 0x64 * (uint32_t)b, node, out;
 				short h3_node = h3_cache_read16(cache, bsp), n;
 
 				n = h3_node >= 0 && h3_node < node_count ? coll_node[h3_node] : NONE;
@@ -2407,7 +2407,7 @@ H2_ALIGN static boolean h3c_collision_write(struct region *r, unsigned long inst
 					left_out++;
 					continue;
 				}
-				node = nodes + 64 * (unsigned long)n;
+				node = nodes + 64 * (uint32_t)n;
 				if (read32(region_at(r, node + 0x34)))
 				{
 					left_out++;
@@ -2433,23 +2433,23 @@ section's vitality, flagged (bit 16, damage.c) when it goes with the
 shield; a headshotable section's region the head node's */
 	if (species->region_count > 1)
 	{
-		unsigned long out = region_block(r, root + offsetof(struct collision_model, resistance.regions), species->region_count, 0x54);
+		uint32_t out = region_block(r, root + offsetof(struct collision_model, resistance.regions), species->region_count, 0x54);
 		short k;
 
 		for (k = 0; k < species->region_count && !r->b.failed; k++)
 		{
-			unsigned char *o = region_at(r, out + 0x54 * (unsigned long)k);
+			unsigned char *o = region_at(r, out + 0x54 * (uint32_t)k);
 
 			snprintf((char *)o, 32, "%s", species->region_names[k]);
 			write32(o + 0x20, species->region_with_shield[k] ? 1UL << 16 : 0);
 			writef(o + 0x28, species->region_threshold[k]);
-			region_reference(r, out + 0x54 * (unsigned long)k + 0x38, 'effe', 0xFFFFFFFFUL);
+			region_reference(r, out + 0x54 * (uint32_t)k + 0x38, 'effe', 0xFFFFFFFFUL);
 			if (species->region_head[k])
 			{
 				for (i = 0; i < model->node_count; i++)
 				{
-					if (!strcmp(model->nodes[i].name, "head") && (short)read16(region_at(r, nodes + 64 * (unsigned long)i + 0x20)) >= 0)
-						write16(region_at(r, nodes + 64 * (unsigned long)i + 0x20), (unsigned short)k);
+					if (!strcmp(model->nodes[i].name, "head") && (short)read16(region_at(r, nodes + 64 * (uint32_t)i + 0x20)) >= 0)
+						write16(region_at(r, nodes + 64 * (uint32_t)i + 0x20), (unsigned short)k);
 				}
 			}
 		}
@@ -2459,12 +2459,12 @@ shield; a headshotable section's region the head node's */
 	memset(region_at(r, field), 0, 12);
 	if (h3_cache_block(cache, t.address + H3C_COLL_SPHERES, 0x14, &sphere_count, &h3_spheres) && sphere_count > 0)
 	{
-		unsigned long out = region_block(r, field, sphere_count, sizeof(struct pathfinding_sphere));
+		uint32_t out = region_block(r, field, sphere_count, sizeof(struct pathfinding_sphere));
 
 		for (i = 0; i < sphere_count && !r->b.failed; i++)
 		{
-			unsigned char const *s = h3_cache_at(cache, h3_spheres + 0x14 * (unsigned long)i, 0x14);
-			struct pathfinding_sphere *o = (struct pathfinding_sphere *)region_at(r, out + sizeof(struct pathfinding_sphere) * (unsigned long)i);
+			unsigned char const *s = h3_cache_at(cache, h3_spheres + 0x14 * (uint32_t)i, 0x14);
+			struct pathfinding_sphere *o = (struct pathfinding_sphere *)region_at(r, out + sizeof(struct pathfinding_sphere) * (uint32_t)i);
 			short h3_node = s ? (short)read16(s) : NONE;
 
 			o->node_index = h3_node >= 0 && h3_node < node_count && coll_node[h3_node] != NONE ? coll_node[h3_node] : 0;
@@ -2475,7 +2475,7 @@ shield; a headshotable section's region the head node's */
 			}
 		}
 	}
-	platform_log("h3 characters: %s: its collision model: %ld of Halo 3's BSPs on its nodes (%ld left out), %ld materials, %ld spheres",
+	platform_log("h3 characters: %s: its collision model: %d of Halo 3's BSPs on its nodes (%d left out), %d materials, %d spheres",
 		species->name, kept, left_out, material_count, sphere_count);
 	return !r->b.failed && kept > 0;
 }
@@ -2488,7 +2488,7 @@ fixed values. */
 H2_ALIGN static void h3c_actor_behaviour(struct h3c_character const *c, struct actor_definition *a)
 {
 	struct h3_cache *cache = h3c.cache;
-	unsigned long p = c->perception, l = c->look, r = c->retreat, v = c->cover, e = c->evasion, s = c->search, g = c->charge;
+	uint32_t p = c->perception, l = c->look, r = c->retreat, v = c->cover, e = c->evasion, s = c->search, g = c->charge;
 	float t;
 
 	/* perception: the time to notice (0x24) */
@@ -2595,7 +2595,7 @@ H2_ALIGN static void h3c_actor_write(struct h3c_character const *c, struct actor
 	struct h3_cache *cache = h3c.cache;
 	float camera_standing = c->biped != NONE ? h3c.bipeds[c->biped]->camera_standing : 0.0f;
 	float camera_crouching = c->biped != NONE ? h3c.bipeds[c->biped]->camera_crouching : 0.0f;
-	unsigned long p = c->perception, m = c->movement, g = c->charge;
+	uint32_t p = c->perception, m = c->movement, g = c->charge;
 	float t;
 
 	memset(a, 0, sizeof(*a));
@@ -2730,7 +2730,7 @@ H2_ALIGN static void h3c_actor_write(struct h3c_character const *c, struct actor
 /* a character's firing patterns for a weapon (its firing pattern properties'
 entry for that weapon, the first up its parents): how many read (0 to 2),
 16 reals each */
-H2_ALIGN static short h3c_firing_patterns(struct h3_cache *cache, struct h3c_character const *c, long weapon, float *out)
+H2_ALIGN static short h3c_firing_patterns(struct h3_cache *cache, struct h3c_character const *c, int32_t weapon, float *out)
 {
 	short i;
 
@@ -2739,8 +2739,8 @@ H2_ALIGN static short h3c_firing_patterns(struct h3_cache *cache, struct h3c_cha
 	for (i = 0; i < c->chain_length; i++)
 	{
 		struct h3_cache_tag t;
-		long count, k;
-		unsigned long elements;
+		int32_t count, k;
+		uint32_t elements;
 
 		if (!h3_cache_tag_get(cache, c->chain[i], &t) || !t.address ||
 			!h3_cache_block(cache, t.address + H3C_CHAR_FIRING_PATTERNS, H3C_CHAR_FIRING_PATTERNS_SIZE, &count, &elements))
@@ -2749,8 +2749,8 @@ H2_ALIGN static short h3c_firing_patterns(struct h3_cache *cache, struct h3c_cha
 		}
 		for (k = 0; k < count; k++)
 		{
-			unsigned long at = elements + H3C_CHAR_FIRING_PATTERNS_SIZE * (unsigned long)k, patterns;
-			long pattern_count, n, f;
+			uint32_t at = elements + H3C_CHAR_FIRING_PATTERNS_SIZE * (uint32_t)k, patterns;
+			int32_t pattern_count, n, f;
 
 			if (h3_cache_reference(cache, at) != weapon ||
 				!h3_cache_block(cache, at + 0x10, H3C_FIRING_PATTERN_SIZE, &pattern_count, &patterns) || pattern_count < 1)
@@ -2762,7 +2762,7 @@ H2_ALIGN static short h3c_firing_patterns(struct h3_cache *cache, struct h3c_cha
 			for (n = 0; n < pattern_count; n++)
 			{
 				for (f = 0; f < H3_AI_PATTERN_FIELDS; f++)
-					out[H3_AI_PATTERN_FIELDS * n + f] = h3c_real(cache, patterns + H3C_FIRING_PATTERN_SIZE * (unsigned long)n + 4 * (unsigned long)f, 0.0f);
+					out[H3_AI_PATTERN_FIELDS * n + f] = h3c_real(cache, patterns + H3C_FIRING_PATTERN_SIZE * (uint32_t)n + 4 * (uint32_t)f, 0.0f);
 			}
 			return (short)pattern_count;
 		}
@@ -2778,10 +2778,10 @@ H2_ALIGN static boolean h3c_weapon_automatic(char const *path)
 }
 
 /* an actor variant (actv) of a character and weapon (its references the caller's) */
-H2_ALIGN static void h3c_variant_write(struct h3c_character const *c, long weapon, struct actor_variant_definition *v)
+H2_ALIGN static void h3c_variant_write(struct h3c_character const *c, int32_t weapon, struct actor_variant_definition *v)
 {
 	struct h3_cache *cache = h3c.cache;
-	unsigned long w = h3c_weapon_properties(cache, c, weapon, NULL);
+	uint32_t w = h3c_weapon_properties(cache, c, weapon, NULL);
 	struct actor_ranged_combat_properties *r = &v->ranged_combat;
 	char const *path = weapon != NONE ? h3_cache_tag_name(cache, weapon) : NULL;
 
@@ -2798,8 +2798,8 @@ H2_ALIGN static void h3c_variant_write(struct h3c_character const *c, long weapo
 		{
 			struct h3_ai_charge charge;
 			short k;
-			long limit_count = 0;
-			unsigned long limits = 0;
+			int32_t limit_count = 0;
+			uint32_t limits = 0;
 
 			memset(&charge, 0, sizeof(charge));
 			charge.flags = h3_cache_read32(cache, c->charge + 0x00);
@@ -2814,15 +2814,15 @@ H2_ALIGN static void h3c_variant_write(struct h3c_character const *c, long weapo
 			{
 				for (k = 0; k < 4 && k < limit_count; k++)
 				{
-					charge.most_kamikaze[k] = h3_cache_read16(cache, limits + 6 * (unsigned long)k + 0);
-					charge.most_berserk[k] = h3_cache_read16(cache, limits + 6 * (unsigned long)k + 2);
+					charge.most_kamikaze[k] = h3_cache_read16(cache, limits + 6 * (uint32_t)k + 0);
+					charge.most_berserk[k] = h3_cache_read16(cache, limits + 6 * (uint32_t)k + 2);
 				}
 			}
 			charge.body_vitality = h3c_real(cache, c->vitality ? c->vitality + 4 : 0, 0.0f);
 			character->berserk_plus1 = 1 + h3_ai_berserk_add(tag_short_name(c->name), &charge);
 		}
 		if (character->berserk_plus1 > 0)
-			v->unused[2] = H3_AI_BERSERK_MARK | (unsigned long)(character->berserk_plus1 - 1);
+			v->unused[2] = H3_AI_BERSERK_MARK | (uint32_t)(character->berserk_plus1 - 1);
 	}
 	v->movement_switching.movement_type = 0;
 	v->movement_switching.initial_crouch_chance = 0.0f;
@@ -2887,17 +2887,17 @@ H2_ALIGN static void h3c_variant_write(struct h3c_character const *c, long weapo
 		if (count > 0 && w && !getenv("HALO_H3_FIRE_OLD"))
 		{
 			char name[96];
-			long source;
+			int32_t source;
 
 			for (k = 0; k < 9; k++)
-				ramps[k] = h3c_real(cache, w + H3C_WEAPON_ACCURACY + 4 * (unsigned long)k, 0.0f);
+				ramps[k] = h3c_real(cache, w + H3C_WEAPON_ACCURACY + 4 * (uint32_t)k, 0.0f);
 			snprintf(name, sizeof(name), "%s with %s", strrchr(c->name, '\\') ? strrchr(c->name, '\\') + 1 : c->name,
 				path && strrchr(path, '\\') ? strrchr(path, '\\') + 1 : "-");
 			source = h3_ai_source_add(name, patterns, count, ramps);
 			if (source != NONE)
 			{
 				v->unused[0] = H3_AI_VARIANT_MARK;
-				v->unused[1] = (unsigned long)source;
+				v->unused[1] = (uint32_t)source;
 			}
 			r->rate_of_fire = patterns[0];
 			r->target_track_fraction = patterns[1];
@@ -2918,7 +2918,7 @@ H2_ALIGN static void h3c_variant_write(struct h3c_character const *c, long weapo
 	v->items.weapon_loaded_upper_bound = 1.0f;
 	if (!getenv("HALO_H3_AI_TAGS_OLD"))
 	{
-		unsigned long g = c->grenades;
+		uint32_t g = c->grenades;
 		/* (the kind an AI
 		throws is the one it carries - a Grunt plasma, a Brute spike grenades -,
 		not its grenades block's first (the Brute's reads the frag): its
@@ -3033,11 +3033,11 @@ the primary and the secondary, each the permutations of the variant's name
 (else those of no name), weighted - Halo 3's ranks: a Grunt minor orange, a
 major red, a Brute captain's armor, a Jackal's skin. How many of the two
 were found */
-H2_ALIGN static int h3c_change_colors(struct h3_cache *cache, long bipd, char const *variant, float lower[2][3], float upper[2][3])
+H2_ALIGN static int h3c_change_colors(struct h3_cache *cache, int32_t bipd, char const *variant, float lower[2][3], float upper[2][3])
 {
 	struct h3_cache_tag bt;
-	long count = 0, k;
-	unsigned long colors = 0;
+	int32_t count = 0, k;
+	uint32_t colors = 0;
 	int found = 0, k0, c0;
 
 	/* (both white first: a biped of one change color - a Sentinel's - left
@@ -3053,13 +3053,13 @@ H2_ALIGN static int h3c_change_colors(struct h3_cache *cache, long bipd, char co
 	}
 	for (k = 0; k < count && k < 2; k++)
 	{
-		long permutation_count = 0, j, pass;
-		unsigned long permutations = 0;
+		int32_t permutation_count = 0, j, pass;
+		uint32_t permutations = 0;
 		float total = 0.0f;
 		int c;
 
 		lower[k][0] = lower[k][1] = lower[k][2] = upper[k][0] = upper[k][1] = upper[k][2] = 1.0f;
-		if (!h3_cache_block(cache, colors + 0x18 * (unsigned long)k, 0x20, &permutation_count, &permutations) || permutation_count < 1)
+		if (!h3_cache_block(cache, colors + 0x18 * (uint32_t)k, 0x20, &permutation_count, &permutations) || permutation_count < 1)
 			continue;
 		for (pass = 0; pass < 2 && total <= 0.0f; pass++)
 		{
@@ -3067,7 +3067,7 @@ H2_ALIGN static int h3c_change_colors(struct h3_cache *cache, long bipd, char co
 
 			for (j = 0; j < permutation_count; j++)
 			{
-				unsigned long at = permutations + 0x20 * (unsigned long)j;
+				uint32_t at = permutations + 0x20 * (uint32_t)j;
 				char const *name = h3_cache_string(cache, h3_cache_read32(cache, at + 0x1C));
 				float weight = h3_cache_readf(cache, at);
 
@@ -3108,15 +3108,15 @@ H2_ALIGN static int h3c_change_colors(struct h3_cache *cache, long bipd, char co
 /* (Firefight) the middle of the level's survival player starts (the starts marked for it: h3_level.c); FALSE none */
 H2_ALIGN static boolean h3c_survival_centre(struct h3_cache *cache, float *centre)
 {
-	long count = 0, i, found = 0;
-	unsigned long starts = 0;
+	int32_t count = 0, i, found = 0;
+	uint32_t starts = 0;
 
 	centre[0] = centre[1] = centre[2] = 0.0f;
 	if (!h3_cache_block(cache, h3c.scenario + H3C_AT(0x24C), 0x1C, &count, &starts))
 		return FALSE;
 	for (i = 0; i < count; i++)
 	{
-		unsigned char const *e = h3_cache_at(cache, starts + 0x1CUL * (unsigned long)i, 0x1C);
+		unsigned char const *e = h3_cache_at(cache, starts + 0x1CUL * (uint32_t)i, 0x1C);
 		float p[3];
 
 		if (!e || !(read16(e + 0x16) & 1))
@@ -3132,19 +3132,19 @@ H2_ALIGN static boolean h3c_survival_centre(struct h3_cache *cache, float *centr
 }
 
 /* a squad's zone's firing positions nearest it, in the level: how many written */
-H2_ALIGN static long h3c_positions(struct h3c_squad const *s, struct h3_sandbox_palettes const *palettes,
-	struct firing_position_definition *out, long room)
+H2_ALIGN static int32_t h3c_positions(struct h3c_squad const *s, struct h3_sandbox_palettes const *palettes,
+	struct firing_position_definition *out, int32_t room)
 {
 	struct h3_cache *cache = h3c.cache;
-	long zone_count, position_count, i, k, written = 0;
-	unsigned long zones, positions;
+	int32_t zone_count, position_count, i, k, written = 0;
+	uint32_t zones, positions;
 	float centre[3] = { 0.0f, 0.0f, 0.0f }, goal[3] = { 0.0f, 0.0f, 0.0f };
 	float *distances;
 	boolean toward;
 
-	long zone, zone_first, zone_last;
+	int32_t zone, zone_first, zone_last;
 
-	if (!h3_cache_block(cache, h3c.scenario + H3C_AT(H3C_SCNR_ZONES), h3c_odst() ? 0x3CUL : (unsigned long)H3C_ZONE_SIZE, &zone_count, &zones) || zone_count < 1)
+	if (!h3_cache_block(cache, h3c.scenario + H3C_AT(H3C_SCNR_ZONES), h3c_odst() ? 0x3CUL : (uint32_t)H3C_ZONE_SIZE, &zone_count, &zones) || zone_count < 1)
 		return 0;
 	/* (a squad with no zone of its own - its objective's tasks name its areas -: every zone's positions) */
 	zone_first = s->zone >= 0 && s->zone < zone_count ? s->zone : 0;
@@ -3165,14 +3165,14 @@ H2_ALIGN static long h3c_positions(struct h3c_squad const *s, struct h3_sandbox_
 	/* (the room's nearest: kept sorted, the farthest pushed out) */
 	for (zone = zone_first; zone <= zone_last; zone++)
 	{
-	if (!h3_cache_block(cache, zones + (h3c_odst() ? 0x3CUL : (unsigned long)H3C_ZONE_SIZE) * (unsigned long)zone + (h3c_odst() ? 0x24 : 0x28), H3C_FIRING_POSITION_SIZE, &position_count, &positions))
+	if (!h3_cache_block(cache, zones + (h3c_odst() ? 0x3CUL : (uint32_t)H3C_ZONE_SIZE) * (uint32_t)zone + (h3c_odst() ? 0x24 : 0x28), H3C_FIRING_POSITION_SIZE, &position_count, &positions))
 		continue;
 	for (i = 0; i < position_count; i++)
 	{
 		float position[3], d;
-		long at;
+		int32_t at;
 
-		if (!h3_cache_read(cache, positions + H3C_FIRING_POSITION_SIZE * (unsigned long)i, 12, position))
+		if (!h3_cache_read(cache, positions + H3C_FIRING_POSITION_SIZE * (uint32_t)i, 12, position))
 			continue;
 		d = (position[0] - centre[0]) * (position[0] - centre[0]) + (position[1] - centre[1]) * (position[1] - centre[1]) +
 			(position[2] - centre[2]) * (position[2] - centre[2]);
@@ -3223,11 +3223,11 @@ grenades and upgrades, easy to legendary each: checked value by value
 against the kit's globals tag) over the kit's Halo CE ones, as Halo 2's
 levels take theirs (h2_biped.c globals_write): normal enemy damage 0.775,
 not 1. HALO_H3_DIFFICULTY_OLD=1 keeps the kit's */
-H2_ALIGN static void h3c_difficulty_write(struct region *r, unsigned long instances)
+H2_ALIGN static void h3c_difficulty_write(struct region *r, uint32_t instances)
 {
 	struct h3_cache_tag t;
-	long globals_tag, count = 0;
-	unsigned long address = 0, root, field, block;
+	int32_t globals_tag, count = 0;
+	uint32_t address = 0, root, field, block;
 	float values[32][4];
 	short v, k;
 
@@ -3253,7 +3253,7 @@ H2_ALIGN static void h3c_difficulty_write(struct region *r, unsigned long instan
 		return;
 	field = root + offsetof(struct game_globals, difficulty_information);
 	block = read32(region_at(r, field + 4));
-	if ((long)read32(region_at(r, field)) < 1 || block < r->link)
+	if ((int32_t)read32(region_at(r, field)) < 1 || block < r->link)
 		return;
 	{
 		struct game_globals_difficulty_information *d =
@@ -3277,14 +3277,14 @@ maximum distance 0x58, maximum falling velocity 0x6C, damage velocity bounds
 its spawn ledge) killed the player outright. HALO_H3_FALLING_OLD=1 keeps the kit's */
 struct h3c_ce_falling_damage
 {
-	long unused0[2];
+	int32_t unused0[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference references[5];
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -3292,11 +3292,11 @@ struct h3c_ce_falling_damage
 
 typedef char verify_h3c_ce_falling_damage_size[sizeof(struct h3c_ce_falling_damage) == 0x98 ? 1 : -1];
 
-H2_ALIGN static void h3c_falling_write(struct region *r, unsigned long instances)
+H2_ALIGN static void h3c_falling_write(struct region *r, uint32_t instances)
 {
 	struct h3_cache_tag t;
-	long globals_tag, count = 0;
-	unsigned long address = 0, root, field, block;
+	int32_t globals_tag, count = 0;
+	uint32_t address = 0, root, field, block;
 	float lower, upper, deadly, most, low_speed, high_speed;
 
 	if ((getenv("HALO_H3_FALLING_OLD") && atoi(getenv("HALO_H3_FALLING_OLD"))) || !h3c_falling_cache)
@@ -3325,7 +3325,7 @@ H2_ALIGN static void h3c_falling_write(struct region *r, unsigned long instances
 		return;
 	field = root + offsetof(struct game_globals, falling_damage);
 	block = read32(region_at(r, field + 4));
-	if ((long)read32(region_at(r, field)) < 1 || block < r->link)
+	if ((int32_t)read32(region_at(r, field)) < 1 || block < r->link)
 		return;
 	{
 		struct h3c_ce_falling_damage *f = (struct h3c_ce_falling_damage *)region_at(r, block - r->link);
@@ -3348,14 +3348,14 @@ H2_ALIGN static void h3c_falling_write(struct region *r, unsigned long instances
 /* the characters' tags written (first: their first tag; model_first: the
 sandbox's models'; weapons_first: its weapons'), the scenario's actor
 palette and encounters */
-H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigned long instances, long first, long model_first,
-	long weapons_first, unsigned long scenario_root, struct h3_sandbox_palettes const *palettes)
+H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, uint32_t instances, int32_t first, int32_t model_first,
+	int32_t weapons_first, uint32_t scenario_root, struct h3_sandbox_palettes const *palettes)
 {
-	long kit_biped = h3c.kit_biped, kit_collision = h3c.kit_collision, i, positions_written = 0, unarmed = 0;
+	int32_t kit_biped = h3c.kit_biped, kit_collision = h3c.kit_collision, i, positions_written = 0, unarmed = 0;
 	struct h2_biped_host host;
 	boolean collision_made[H3C_MAXIMUM_SPECIES];
 	struct firing_position_definition *positions;
-	unsigned long encounters;
+	uint32_t encounters;
 
 	(void)build;
 	/* (every level's, multiplayer's too: before the characters' gathering is asked) */
@@ -3373,9 +3373,9 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 	if (kit_collision == NONE)
 	{
 		/* (the kit biped's own collision model) */
-		unsigned long id = read32(region_at(r, h2w_root(r, instances, kit_biped) + offsetof(struct biped_definition, object.collision_model) + 12));
+		uint32_t id = read32(region_at(r, h2w_root(r, instances, kit_biped) + offsetof(struct biped_definition, object.collision_model) + 12));
 
-		kit_collision = id != 0xFFFFFFFFUL ? (long)(id & 0xFFFF) : NONE;
+		kit_collision = id != 0xFFFFFFFFUL ? (int32_t)(id & 0xFFFF) : NONE;
 	}
 	/* the models' nodes and markers */
 	for (i = 0; i < h3c.biped_count; i++)
@@ -3402,7 +3402,7 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 	for (i = 0; i < h3c.species_count && !r->b.failed; i++)
 	{
 		struct h3c_species *species = &h3c.species[i];
-		unsigned long root;
+		uint32_t root;
 
 		collision_made[i] = FALSE;
 		if (species->first_biped == NONE || !species->graph)
@@ -3425,7 +3425,7 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 	{
 		struct h3c_biped const *biped = h3c.bipeds[i];
 		struct h3c_species const *species = &h3c.species[biped->species];
-		unsigned long root = h2w_tag_copy(r, h2w_root(r, instances, kit_biped), sizeof(struct biped_definition), 'bipd');
+		uint32_t root = h2w_tag_copy(r, h2w_root(r, instances, kit_biped), sizeof(struct biped_definition), 'bipd');
 		struct biped_definition *d;
 		short team = H3C_TEAM_COVENANT, c, n;
 
@@ -3471,7 +3471,7 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 	/* the actors */
 	for (i = 0; i < h3c.character_count && !r->b.failed; i++)
 	{
-		unsigned long root;
+		uint32_t root;
 
 		/* (a character whose unit is not made has no variant, but its tag is whole) */
 		root = region_alloc(r, sizeof(struct actor_definition));
@@ -3486,8 +3486,8 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 	{
 		struct h3c_variant const *v = &h3c.variants[i];
 		struct h3c_character const *c = &h3c.characters[v->character];
-		long made = v->weapon != NONE ? h3_weapons_for(h3_cache_tag_name(h3c.cache, v->weapon)) : NONE;
-		unsigned long root = region_alloc(r, sizeof(struct actor_variant_definition));
+		int32_t made = v->weapon != NONE ? h3_weapons_for(h3_cache_tag_name(h3c.cache, v->weapon)) : NONE;
+		uint32_t root = region_alloc(r, sizeof(struct actor_variant_definition));
 
 		if (r->b.failed)
 			break;
@@ -3514,13 +3514,13 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 
 			if (found)
 			{
-				unsigned long colors = region_block(r, root + offsetof(struct actor_variant_definition, change_colors), 4,
+				uint32_t colors = region_block(r, root + offsetof(struct actor_variant_definition, change_colors), 4,
 					0x20);
 				int k, q;
 
 				for (k = 0; k < 4 && !r->b.failed; k++)
 				{
-					unsigned char *o = region_at(r, colors + 0x20 * (unsigned long)k);
+					unsigned char *o = region_at(r, colors + 0x20 * (uint32_t)k);
 
 					for (q = 0; q < 3; q++)
 					{
@@ -3535,16 +3535,16 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 			}
 		}
 		if (getenv("HALO_H3_AI_DEBUG"))
-			platform_log("h3 characters: variant %ld: %s with %s -> weapon %ld, biped %s", i, c->name,
+			platform_log("h3 characters: variant %d: %s with %s -> weapon %d, biped %s", i, c->name,
 				v->weapon != NONE ? h3_cache_tag_name(h3c.cache, v->weapon) : "(none)", made, h3c.bipeds[c->biped]->name);
 	}
 	/* the scenario's actor palette */
 	{
-		unsigned long palette = region_block(r, scenario_root + offsetof(struct scenario, ai_actor_palette), h3c.variant_count,
+		uint32_t palette = region_block(r, scenario_root + offsetof(struct scenario, ai_actor_palette), h3c.variant_count,
 			sizeof(struct tag_reference));
 
 		for (i = 0; i < h3c.variant_count && !r->b.failed; i++)
-			region_reference(r, palette + sizeof(struct tag_reference) * (unsigned long)i, 'actv', tag_id(first + H3C_TAG_VARIANT(i)));
+			region_reference(r, palette + sizeof(struct tag_reference) * (uint32_t)i, 'actv', tag_id(first + H3C_TAG_VARIANT(i)));
 	}
 	/* the encounters: a squad each, not created until the scripts place it */
 	positions = malloc(sizeof(*positions) * H3C_MAXIMUM_POSITIONS);
@@ -3554,15 +3554,15 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 	for (i = 0; i < h3c.squad_count && !r->b.failed; i++)
 	{
 		struct h3c_squad const *s = &h3c.squads[i];
-		unsigned long encounter = encounters + sizeof(struct encounter_definition) * (unsigned long)i, squad, locations;
+		uint32_t encounter = encounters + sizeof(struct encounter_definition) * (uint32_t)i, squad, locations;
 		struct encounter_definition *e;
 		struct squad_definition *d;
 		/* up to 512 of its zone's firing positions, nearest its start first (this engine's most for an
 		encounter): with 128 a squad's area ended about its start and it never came at a player outside it - the
 		retail game's jungle walk grunts came to 13 units of the player at tv_jw_04 and fired (in Xenia), this port's held at
 		16+ units, beyond their 14-unit firing range, for 100 s. HALO_H3_AI_POSITIONS=n: n at most (128 as before) */
-		long room = getenv("HALO_H3_AI_POSITIONS") ? atol(getenv("HALO_H3_AI_POSITIONS")) : H3C_MAXIMUM_POSITIONS;
-		long count, k;
+		int32_t room = getenv("HALO_H3_AI_POSITIONS") ? atol(getenv("HALO_H3_AI_POSITIONS")) : H3C_MAXIMUM_POSITIONS;
+		int32_t count, k;
 
 		if (room < 16 || room > H3C_MAXIMUM_POSITIONS)
 			room = H3C_MAXIMUM_POSITIONS;
@@ -3570,12 +3570,12 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 
 		if (count)
 		{
-			unsigned long out = region_block(r, encounter + offsetof(struct encounter_definition, firing_positions), count,
+			uint32_t out = region_block(r, encounter + offsetof(struct encounter_definition, firing_positions), count,
 				sizeof(struct firing_position_definition));
 
 			if (r->b.failed)
 				break;
-			memcpy(region_at(r, out), positions, sizeof(*positions) * (unsigned long)count);
+			memcpy(region_at(r, out), positions, sizeof(*positions) * (uint32_t)count);
 			positions_written += count;
 		}
 		squad = region_block(r, encounter + offsetof(struct encounter_definition, squads), 1, sizeof(struct squad_definition));
@@ -3588,7 +3588,7 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 		for (k = 0; k < s->location_count; k++)
 		{
 			struct actor_starting_location *o = (struct actor_starting_location *)region_at(r,
-				locations + sizeof(struct actor_starting_location) * (unsigned long)k);
+				locations + sizeof(struct actor_starting_location) * (uint32_t)k);
 
 			memcpy(&o->position, s->locations[k].position, 12);
 			o->facing = s->locations[k].facing;
@@ -3618,8 +3618,8 @@ H2_ALIGN static boolean h3c_write(struct build *build, struct region *r, unsigne
 		h3_campaign_squad_encounter(s->h3_index, (short)i);
 	}
 	free(positions);
-	platform_log("h3 characters: written: %d bipeds, %d collision models and graphs, %d actors, %d actor variants (%ld unarmed), "
-		"%d encounters, %ld firing positions", (int)h3c.biped_count, (int)h3c.species_count, (int)h3c.character_count,
+	platform_log("h3 characters: written: %d bipeds, %d collision models and graphs, %d actors, %d actor variants (%d unarmed), "
+		"%d encounters, %d firing positions", (int)h3c.biped_count, (int)h3c.species_count, (int)h3c.character_count,
 		(int)h3c.variant_count, unarmed, (int)h3c.squad_count, positions_written);
 	return !r->b.failed;
 }

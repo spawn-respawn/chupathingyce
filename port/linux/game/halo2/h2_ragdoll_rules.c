@@ -27,7 +27,7 @@ its own.
 #include <math.h>
 
 real h2_ragdoll_settle_scale(
-	long biped_index,
+	int32_t biped_index,
 	real seconds)
 {
 	static real const looseness[4] = { 2.0f, 1.0f, 1.333f, 1.666f };

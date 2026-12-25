@@ -7,8 +7,8 @@
 #endif
 
 #if defined(_GNU_SOURCE) || defined(_BSD_SOURCE)
-typedef unsigned long greg_t;
-typedef unsigned long gregset_t[34];
+typedef uint32_t greg_t;
+typedef uint32_t gregset_t[34];
 
 typedef struct {
 	__uint128_t vregs[32];
@@ -16,9 +16,9 @@ typedef struct {
 	unsigned int fpcr;
 } fpregset_t;
 typedef struct sigcontext {
-	unsigned long fault_address;
-	unsigned long regs[31];
-	unsigned long sp, pc, pstate;
+	uint32_t fault_address;
+	uint32_t regs[31];
+	uint32_t sp, pc, pstate;
 	long double __reserved[256];
 } mcontext_t;
 
@@ -38,11 +38,11 @@ struct fpsimd_context {
 };
 struct esr_context {
 	struct _aarch64_ctx head;
-	unsigned long esr;
+	uint32_t esr;
 };
 struct extra_context {
 	struct _aarch64_ctx head;
-	unsigned long datap;
+	uint32_t datap;
 	unsigned int size;
 	unsigned int __reserved[3];
 };
@@ -97,7 +97,7 @@ struct sigaltstack {
 };
 
 typedef struct __ucontext {
-	unsigned long uc_flags;
+	uint32_t uc_flags;
 	struct __ucontext *uc_link;
 	stack_t uc_stack;
 	sigset_t uc_sigmask;

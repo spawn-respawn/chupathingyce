@@ -75,22 +75,22 @@ enum
 
 struct shot
 {
-	long tick;
-	long weapon;
+	int32_t tick;
+	int32_t weapon;
 	int projectiles;
 };
 
 struct aim
 {
-	long tick;
+	int32_t tick;
 	float i, j, k;
 };
 
 struct attacker
 {
 	int slot;
-	long first_hit;
-	long last_hit;
+	int32_t first_hit;
+	int32_t last_hit;
 	int hits;
 	int headshots;
 	float amount;
@@ -143,7 +143,7 @@ struct slot
 	struct combat_log_player player;
 	struct shot shots[SHOTS_KEPT];
 	int shot_next, shot_count;
-	long hits[HITS_KEPT];
+	int32_t hits[HITS_KEPT];
 	int hit_next, hit_count;
 	struct aim aims[AIMS_KEPT];
 	int aim_next, aim_count;
@@ -152,10 +152,10 @@ struct slot
 	int attacker_count;
 	/* the weapon last fired, and when */
 	struct combat_log_weapon weapon;
-	long weapon_tick;
+	int32_t weapon_tick;
 	/* the blow that killed them, this tick */
 	struct combat_log_hit killing_hit;
-	long killing_tick;
+	int32_t killing_tick;
 	int killing_set;
 	struct minute minute;
 	long long fast_kills[FAST_KILLS_KEPT];
@@ -188,11 +188,11 @@ static struct
 	combat_log_suspect_sink suspects;
 	void *context;
 	long long now;
-	long tick;
+	int32_t tick;
 	long long minute_start;
 	char map[COMBAT_LOG_TAG_SIZE];
 	char game_type[COMBAT_LOG_TAG_SIZE];
-	long game;
+	int32_t game;
 	struct slot slots[COMBAT_LOG_SLOTS];
 } combat;
 
@@ -313,7 +313,7 @@ static void line_begin(
 	line->text[0] = 0;
 	if (parts)
 		strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%SZ", parts);
-	line_add(line, "{\"event\": \"%s\", \"time\": \"%s\", \"game\": %ld, \"tick\": %ld", event, stamp, combat.game,
+	line_add(line, "{\"event\": \"%s\", \"time\": \"%s\", \"game\": %d, \"tick\": %d", event, stamp, combat.game,
 		combat.tick);
 }
 
@@ -455,7 +455,7 @@ static float angle_between(
 its turn over them all, degrees (0: no aims) */
 static void aim_turns(
 	struct slot const *slot,
-	long ticks,
+	int32_t ticks,
 	float *largest,
 	float *total)
 {
@@ -473,7 +473,7 @@ static void aim_turns(
 			break;
 		if (newer)
 		{
-			long gap = newer->tick - aim->tick;
+			int32_t gap = newer->tick - aim->tick;
 			float turn = angle_between(aim->i, aim->j, aim->k, newer->i, newer->j, newer->k);
 
 			if (gap < 1)
@@ -495,8 +495,8 @@ static void aim_turns(
 /* the projectiles a player fired from one tick to another (both in) */
 static int projectiles_between(
 	struct slot const *slot,
-	long first,
-	long last)
+	int32_t first,
+	int32_t last)
 {
 	int index, count = 0;
 
@@ -515,7 +515,7 @@ static int projectiles_between(
 /* the trigger pulls of a weapon in the second up to now */
 static int pulls_in_second(
 	struct slot const *slot,
-	long weapon)
+	int32_t weapon)
 {
 	int index, count = 0;
 
@@ -534,7 +534,7 @@ static int pulls_in_second(
 /* the hits a player dealt since a tick */
 static int hits_since(
 	struct slot const *slot,
-	long first)
+	int32_t first)
 {
 	int index, count = 0;
 
@@ -550,12 +550,12 @@ static int hits_since(
 /* the first shot of the run of fire that came to a tick: the earliest
 shot no further than BURST_GAP_TICKS from the next, back from the last at
 or before it, within FIRST_SHOT_TICKS; NONE (-1) for none */
-static long first_shot_of_run(
+static int32_t first_shot_of_run(
 	struct slot const *slot,
-	long tick)
+	int32_t tick)
 {
 	int index;
-	long first = -1;
+	int32_t first = -1;
 
 	/* (the ring full of shots all after the tick: the run's start is no
 	longer kept, which is not the same as no shot) */
@@ -742,7 +742,7 @@ void combat_log_set_sinks(
 
 void combat_log_set_time(
 	long long now,
-	long tick)
+	int32_t tick)
 {
 	combat.now = now;
 	combat.tick = tick;
@@ -850,10 +850,10 @@ void combat_log_evidence(
 	char const *why,
 	int kinds,
 	char const *const *names,
-	unsigned long const *counts)
+	uint32_t const *counts)
 {
 	struct line line;
-	unsigned long total = 0;
+	uint32_t total = 0;
 	int kind;
 
 	for (kind = 0; kind < kinds; kind++)
@@ -870,9 +870,9 @@ void combat_log_evidence(
 	{
 		line_add(&line, "%s", kind ? ", " : "");
 		line_string(&line, names[kind] ? names[kind] : "?");
-		line_add(&line, ": %lu", counts[kind]);
+		line_add(&line, ": %u", counts[kind]);
 	}
-	line_add(&line, "}, \"total\": %lu", total);
+	line_add(&line, "}, \"total\": %u", total);
 	line_end(&line);
 }
 
@@ -1191,7 +1191,7 @@ void combat_log_kill(
 	struct attacker const *attacker = NULL;
 	struct combat_log_weapon const *weapon = NULL;
 	struct line line;
-	long first_shot = -1;
+	int32_t first_shot = -1;
 	int shots = 0;
 	float largest_turn = 0.0f, turn = 0.0f;
 	double time_to_kill = -1.0, since_first_shot = -1.0, least_time = -1.0;
@@ -1391,7 +1391,7 @@ void combat_log_kill(
 void combat_log_refused(
 	int machine,
 	char const *kind,
-	unsigned long count)
+	uint32_t count)
 {
 	struct line line;
 	int index, first = -1;
@@ -1408,7 +1408,7 @@ void combat_log_refused(
 	line_player(&line, "player", first);
 	line_add(&line, ", \"kind\": ");
 	line_string(&line, kind);
-	line_add(&line, ", \"count\": %lu", count);
+	line_add(&line, ", \"count\": %u", count);
 	line_end(&line);
 }
 

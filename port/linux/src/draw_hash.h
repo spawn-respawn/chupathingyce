@@ -47,8 +47,8 @@ struct draw_hash_frame
 {
 	uint64_t stream;
 	uint64_t set;
-	unsigned long draws;
-	unsigned long clears;
+	uint32_t draws;
+	uint32_t clears;
 };
 
 /* (a 64-bit finalizer: each input bit reaches every output bit) */
@@ -162,23 +162,23 @@ struct draw_hash_reads
 	uint32_t inputs; /* v0 to v15 */
 };
 
-static inline unsigned long draw_hash_field(const uint32_t *instruction, int word, int low_bit, int bit_count)
+static inline uint32_t draw_hash_field(const uint32_t *instruction, int word, int low_bit, int bit_count)
 {
 	return (instruction[word] >> low_bit) & ((1UL << bit_count) - 1);
 }
 
-static inline void draw_hash_program_reads(const uint32_t *instructions, unsigned long count,
+static inline void draw_hash_program_reads(const uint32_t *instructions, uint32_t count,
 	struct draw_hash_reads *reads)
 {
-	unsigned long index;
+	uint32_t index;
 
 	memset(reads, 0, sizeof(*reads));
 	for (index = 0; index < count; index++)
 	{
 		const uint32_t *instruction = instructions + index * 4;
-		unsigned long mac = draw_hash_field(instruction, 1, 21, 4);
-		unsigned long ilu = draw_hash_field(instruction, 1, 25, 3);
-		unsigned long muxes[3];
+		uint32_t mac = draw_hash_field(instruction, 1, 21, 4);
+		uint32_t ilu = draw_hash_field(instruction, 1, 25, 3);
+		uint32_t muxes[3];
 		int used[3] = { 0, 0, 0 };
 		int operand;
 
@@ -213,8 +213,8 @@ static inline void draw_hash_program_reads(const uint32_t *instructions, unsigne
 				reads->inputs |= 1u << draw_hash_field(instruction, 1, 9, 4);
 			else if (muxes[operand] == 3)
 			{
-				unsigned long constant = draw_hash_field(instruction, 1, 13, 8);
-				unsigned long last = draw_hash_field(instruction, 3, 1, 1) ? DRAW_HASH_CONSTANT_COUNT - 1 : constant;
+				uint32_t constant = draw_hash_field(instruction, 1, 13, 8);
+				uint32_t last = draw_hash_field(instruction, 3, 1, 1) ? DRAW_HASH_CONSTANT_COUNT - 1 : constant;
 
 				for (; constant <= last && constant < DRAW_HASH_CONSTANT_COUNT; constant++)
 					reads->constants[constant / 32] |= 1u << (constant % 32);
@@ -254,7 +254,7 @@ draw after it. */
 /* whether any of the inputs (four to a word, the register in each byte's
 low four bits; 1 is C0, 2 is C1) reads register */
 static inline int draw_hash_reads_register(const uint32_t *words, int count, uint32_t ignore_low_byte_of_last,
-	unsigned long reg)
+	uint32_t reg)
 {
 	int index, input;
 
@@ -274,9 +274,9 @@ static inline int draw_hash_reads_register(const uint32_t *words, int count, uin
 static inline void draw_hash_canonical_combiners(const uint32_t state[DRAW_HASH_PS_STATES],
 	uint32_t canonical[DRAW_HASH_PS_STATES])
 {
-	unsigned long count = state[DRAW_HASH_PS_COMBINER_COUNT] & 0xff;
+	uint32_t count = state[DRAW_HASH_PS_COMBINER_COUNT] & 0xff;
 	uint32_t final_inputs[2];
-	unsigned long stage;
+	uint32_t stage;
 
 	memcpy(canonical, state, DRAW_HASH_PS_STATES * sizeof(uint32_t));
 	for (stage = 0; stage < 8; stage++)

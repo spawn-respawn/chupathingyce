@@ -85,7 +85,7 @@ struct h2vd_definition_response
 {
 	short type;                     /* _h2vd_response_... */
 	short state;                    /* the region's new damage state (0..4) */
-	unsigned long flags;
+	uint32_t flags;
 	float threshold;                /* its section's health (a fraction) at or under which it fires */
 	float total_threshold;          /* (nonzero) one damage of at least this much of the vehicle's vitality fires it */
 	float delay;                    /* seconds */
@@ -102,7 +102,7 @@ struct h2vd_definition_section
 {
 	char name[24];
 	float vitality;                 /* its share of the vehicle's */
-	unsigned long flags;
+	uint32_t flags;
 	short response_count;
 	struct h2vd_definition_response responses[H2VD_DEFINITION_RESPONSES];
 };
@@ -138,7 +138,7 @@ void h2_vehicle_prompt_names_clear(void);
 /* (the builder) a definition packed to be kept in the level (the second
 string of the vehicle's "<name> physics" list): its bytes in out; 0 if
 size is too small */
-long h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned char *out, long size);
+int32_t h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned char *out, int32_t size);
 /* (the builder) the definitions forgotten: a new level is being made */
 void h2_vehicle_damage_definitions_clear(void);
 

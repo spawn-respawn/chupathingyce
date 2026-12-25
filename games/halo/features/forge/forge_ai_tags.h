@@ -93,7 +93,7 @@ uint32_t forge_ai_tags_load_milliseconds(
 /* an object another map has, by its group and tag path */
 struct forge_ai_catalog_entry
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	char path[128];
 };
 
@@ -101,7 +101,7 @@ struct forge_ai_catalog_entry
 that Forge could bring in (map: its short name, "b40"), read from its file
 the first time and kept until another map's are asked for: how many, and
 the entries (NULL with none). Only the Xbox's maps are read */
-long forge_ai_tags_catalog(
+int32_t forge_ai_tags_catalog(
 	char const *map,
 	struct forge_ai_catalog_entry const **entries);
 void forge_ai_tags_catalog_forget(
@@ -118,9 +118,9 @@ factions' are, added to the table after the tags already there; its pixels
 and samples in a data file of the cache folder. Its tag index, or NONE
 (why says why). A tag this map already has of that group and path is the
 map's, and nothing is read */
-long forge_ai_tags_import(
+int32_t forge_ai_tags_import(
 	char const *map,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path,
 	char *why,
 	int why_size);
@@ -132,17 +132,17 @@ forge_ai_tags_import brings one, Forge or not. forced_groups (ending with
 of that group and path, beside it (the map's own keeps its index and is
 the one found by path). How many of the roots that map has (0 or NONE:
 nothing brought in; why says why) */
-long forge_ai_tags_import_pack(
+int32_t forge_ai_tags_import_pack(
 	char const *map,
 	char const *const *roots,
 	short root_count,
-	unsigned long const *forced_groups,
+	uint32_t const *forced_groups,
 	char *why,
 	int why_size);
 
 /* whether a tag is an object brought in from another map by
 forge_ai_tags_import (not a faction's or a tag it reaches) */
 boolean forge_ai_tags_imported(
-	long tag_index);
+	int32_t tag_index);
 
 #endif

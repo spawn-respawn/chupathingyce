@@ -67,9 +67,9 @@ score bars, as before. HALO_H3_HUD_SCOREBOARD_LOG=1: the tags logged as read.
 
 boolean h3_hud_scoreboard_enabled(void) { return FALSE; }
 boolean h3_hud_scoreboard_values(short local_player_index, struct h3_hud_scoreboard_values *values) { (void)local_player_index; (void)values; return FALSE; }
-boolean h3_hud_scoreboard_text(char const *name, wchar_t *out, long size) { (void)name; (void)out; (void)size; return FALSE; }
+boolean h3_hud_scoreboard_text(char const *name, wchar_t *out, int32_t size) { (void)name; (void)out; (void)size; return FALSE; }
 boolean h3_hud_scoreboard_text_draw(wchar_t const *text, short font, float x, float y, float origin, float scale, float const *rgb, float alpha) { (void)text; (void)font; (void)x; (void)y; (void)origin; (void)scale; (void)rgb; (void)alpha; return FALSE; }
-int h3_hud_scoreboard_draw(long player_index, float alpha) { (void)player_index; (void)alpha; return FALSE; }
+int h3_hud_scoreboard_draw(int32_t player_index, float alpha) { (void)player_index; (void)alpha; return FALSE; }
 float h3_hud_scoreboard_panel_shown(void) { return 0.0f; }
 
 #else
@@ -81,7 +81,7 @@ float h3_hud_scoreboard_panel_shown(void) { return 0.0f; }
 #include "h2_heap.h" /* (64-bit: the C heap in the Xbox address space) */
 
 void platform_log(char const *format, ...);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 extern struct game_variant global_variant;   /* (game_engine.c) */
 int h3_net_score_seconds(void);
 boolean h3_gametypes_scored_by_player(void); /* (h3_gametypes.c) */
@@ -111,9 +111,9 @@ enum
 
 struct h3sb_texture
 {
-	long tag;
+	int32_t tag;
 	struct bitmap_data *bitmap;
-	long width, height, texture_width, texture_height;
+	int32_t width, height, texture_width, texture_height;
 	short sequence_count;
 	short frame_count[H3SB_MAXIMUM_SEQUENCES];
 	float frames[H3SB_MAXIMUM_SEQUENCES][H3SB_MAXIMUM_FRAMES][4];   /* (left, right, top, bottom: shares of the image) */
@@ -123,8 +123,8 @@ struct h3sb_bitmap
 {
 	short bounds[4];             /* (top, left, bottom, right) */
 	short depth, sequence, frame, blend;
-	long tag;
-	unsigned long flags;
+	int32_t tag;
+	uint32_t flags;
 	char name[32];
 	char group[32];
 };
@@ -132,27 +132,27 @@ struct h3sb_bitmap
 struct h3sb_text
 {
 	short bounds[4];
-	unsigned long value;
+	uint32_t value;
 	char value_name[32];
 	char name[32];
 	float color[3];
-	unsigned long flags;         /* (3 left, 4 right justified, 6 uppercase, 16 no shadow) */
+	uint32_t flags;         /* (3 left, 4 right justified, 6 uppercase, 16 no shadow) */
 	short font;
 	char group[32];
 };
 
 struct h3sb_string
 {
-	unsigned long id;
-	unsigned long offset;
+	uint32_t id;
+	uint32_t offset;
 };
 
 struct h3sb_row
 {
 	boolean team;                /* (a team's bar; else a player's row) */
-	long team_index;
-	long player_index;
-	long score;
+	int32_t team_index;
+	int32_t player_index;
+	int32_t score;
 	short place;
 	boolean local, dead;
 	float color[3];              /* (the bar's: linear) */
@@ -161,8 +161,8 @@ struct h3sb_row
 static struct
 {
 	boolean tried, loaded;
-	long scenario_index;
-	unsigned long generation;
+	int32_t scenario_index;
+	uint32_t generation;
 	short origin[2];             /* (the screen's top left in the frame: top, left) */
 	short bitmap_count, text_count;
 	struct h3sb_bitmap bitmaps[H3SB_MAXIMUM_BITMAPS];
@@ -174,24 +174,24 @@ static struct
 	struct h3sb_text skin_texts[H3SB_MAXIMUM_SKIN_TEXTS];
 	struct h3sb_bitmap skin_bitmaps[H3SB_MAXIMUM_SKIN_BITMAPS];
 	struct h3sb_texture textures[H3SB_MAXIMUM_TEXTURES];
-	long texture_count;
+	int32_t texture_count;
 	struct bitmap_data *white;
 	/* the interface's text colours (the globals' presets) */
-	long color_count;
-	unsigned long color_ids[32];
+	int32_t color_count;
+	uint32_t color_ids[32];
 	float colors[32][3];
 	float default_color[3];
 	/* the map's English strings, and the ranges of them these tags' string lists own */
 	struct h3sb_string *strings;
-	long string_count;
+	int32_t string_count;
 	char *string_data;
-	long screen_strings[2], team_strings[2];
+	int32_t screen_strings[2], team_strings[2];
 	char const *title_string;   /* (the header's: the screen's string "game") */
 	/* the teams' */
 	float team_colors[H3SB_TEAMS][3];
 	boolean team_colors_read;
 	/* the panel's fade: when it was last drawn, when it began to open and to close (milliseconds) */
-	unsigned long drawn_at, opened_at, closing_at;
+	uint32_t drawn_at, opened_at, closing_at;
 	float last_alpha, shown;
 	boolean closing;
 } h3sb;
@@ -211,9 +211,9 @@ static boolean h3sb_log(void)
 
 boolean h3_hud_scoreboard_enabled(void)
 {
-	static unsigned long seen = ~0UL;
+	static uint32_t seen = ~0UL;
 	static boolean on = TRUE;
-	extern volatile unsigned long halo_settings_generation;
+	extern volatile uint32_t halo_settings_generation;
 
 	if (seen != halo_settings_generation)
 	{
@@ -227,9 +227,9 @@ boolean h3_hud_scoreboard_enabled(void)
 
 /* ---------- private code: the map file itself (its strings) */
 
-static unsigned long be32(unsigned char const *p)
+static uint32_t be32(unsigned char const *p)
 {
-	return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned long)p[2] << 8) | p[3];
+	return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
 static unsigned short be16(unsigned char const *p)
@@ -240,21 +240,21 @@ static unsigned short be16(unsigned char const *p)
 struct h3sb_raw
 {
 	FILE *file;
-	unsigned long masks[4], section_address[4], section_size[4];
-	unsigned long virtual_base, tag_file;
-	long tag_count, group_count;
+	uint32_t masks[4], section_address[4], section_size[4];
+	uint32_t virtual_base, tag_file;
+	int32_t tag_count, group_count;
 	unsigned char *tags, *groups, *debug;
-	unsigned long debug_file, debug_size;
-	long name_count;
-	unsigned long names_data, names_index;
+	uint32_t debug_file, debug_size;
+	int32_t name_count;
+	uint32_t names_data, names_index;
 };
 
-static boolean raw_at(struct h3sb_raw *raw, unsigned long offset, unsigned long size, void *out)
+static boolean raw_at(struct h3sb_raw *raw, uint32_t offset, uint32_t size, void *out)
 {
-	return fseek(raw->file, (long)offset, SEEK_SET) == 0 && fread(out, 1, size, raw->file) == size;
+	return fseek(raw->file, (int32_t)offset, SEEK_SET) == 0 && fread(out, 1, size, raw->file) == size;
 }
 
-static unsigned long raw_v2f(struct h3sb_raw const *raw, unsigned long address)
+static uint32_t raw_v2f(struct h3sb_raw const *raw, uint32_t address)
 {
 	return address - raw->virtual_base + raw->tag_file;
 }
@@ -293,7 +293,7 @@ static boolean raw_open(struct h3sb_raw *raw, char const *name)
 	raw->tag_file = raw->section_address[2] + raw->masks[2];
 	raw->debug_file = raw->section_address[0] + raw->masks[0];
 	raw->debug_size = raw->section_size[0];
-	raw->name_count = (long)be32(header + 0x2B4);
+	raw->name_count = (int32_t)be32(header + 0x2B4);
 	raw->names_data = be32(header + 0x2B8) + raw->masks[0] - raw->debug_file;
 	raw->names_index = be32(header + 0x2C0) + raw->masks[0] - raw->debug_file;
 	if (!raw_at(raw, raw_v2f(raw, be32(header + 0x10)), 16, index))
@@ -301,13 +301,13 @@ static boolean raw_open(struct h3sb_raw *raw, char const *name)
 		raw_close(raw);
 		return FALSE;
 	}
-	raw->group_count = (long)be32(index);
-	raw->tag_count = (long)be32(index + 8);
+	raw->group_count = (int32_t)be32(index);
+	raw->tag_count = (int32_t)be32(index + 8);
 	if (raw->group_count < 1 || raw->group_count > 1024 || raw->tag_count < 1 || raw->tag_count > 65536 || raw->debug_size > (64UL << 20) ||
 		!(raw->groups = malloc((size_t)raw->group_count * 16)) || !(raw->tags = malloc((size_t)raw->tag_count * 8)) ||
 		!(raw->debug = malloc(raw->debug_size)) ||
-		!raw_at(raw, raw_v2f(raw, be32(index + 4)), (unsigned long)raw->group_count * 16, raw->groups) ||
-		!raw_at(raw, raw_v2f(raw, be32(index + 12)), (unsigned long)raw->tag_count * 8, raw->tags) ||
+		!raw_at(raw, raw_v2f(raw, be32(index + 4)), (uint32_t)raw->group_count * 16, raw->groups) ||
+		!raw_at(raw, raw_v2f(raw, be32(index + 12)), (uint32_t)raw->tag_count * 8, raw->tags) ||
 		!raw_at(raw, raw->debug_file, raw->debug_size, raw->debug))
 	{
 		raw_close(raw);
@@ -317,20 +317,20 @@ static boolean raw_open(struct h3sb_raw *raw, char const *name)
 }
 
 /* a tag of group (NULL name: the first) its file offset; 0 none */
-static unsigned long raw_find(struct h3sb_raw const *raw, unsigned long group, char const *name)
+static uint32_t raw_find(struct h3sb_raw const *raw, uint32_t group, char const *name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < raw->tag_count; i++)
 	{
 		unsigned short g = be16(raw->tags + 8 * i);
-		unsigned long at;
+		uint32_t at;
 
 		if (g == 0xFFFF || g >= raw->group_count || be32(raw->groups + 16 * g) != group)
 			continue;
 		if (name)
 		{
-			if (i >= raw->name_count || raw->names_index + 4 * (unsigned long)i + 4 > raw->debug_size)
+			if (i >= raw->name_count || raw->names_index + 4 * (uint32_t)i + 4 > raw->debug_size)
 				continue;
 			at = raw->names_data + be32(raw->debug + raw->names_index + 4 * i);
 			if (at + strlen(name) + 1 > raw->debug_size || memcmp(raw->debug + at, name, strlen(name) + 1) != 0)
@@ -344,10 +344,10 @@ static unsigned long raw_find(struct h3sb_raw const *raw, unsigned long group, c
 /* the English strings: the globals' locale (its index and data in the locale section) */
 static void strings_read(struct h3sb_raw *raw)
 {
-	unsigned long matg = raw_find(raw, 'matg', NULL);
+	uint32_t matg = raw_find(raw, 'matg', NULL);
 	unsigned char locale[16], *index = NULL;
-	unsigned long count, size;
-	long i;
+	uint32_t count, size;
+	int32_t i;
 
 	if (!matg || !raw_at(raw, matg + 0x1C4, 16, locale))
 		return;
@@ -366,19 +366,19 @@ static void strings_read(struct h3sb_raw *raw)
 		return;
 	}
 	h3sb.string_data[size] = 0;
-	for (i = 0; i < (long)count; i++)
+	for (i = 0; i < (int32_t)count; i++)
 	{
 		h3sb.strings[i].id = be32(index + 8 * i);
 		h3sb.strings[i].offset = be32(index + 8 * i + 4) < size ? be32(index + 8 * i + 4) : size;
 	}
-	h3sb.string_count = (long)count;
+	h3sb.string_count = (int32_t)count;
 	free(index);
 }
 
 /* a string list's English range (unic: its first string and its count) */
-static void unic_range(struct h3sb_raw *raw, char const *name, long *range)
+static void unic_range(struct h3sb_raw *raw, char const *name, int32_t *range)
 {
-	unsigned long at = name ? raw_find(raw, 'unic', name) : 0;
+	uint32_t at = name ? raw_find(raw, 'unic', name) : 0;
 	unsigned char bytes[4];
 
 	range[0] = range[1] = 0;
@@ -390,9 +390,9 @@ static void unic_range(struct h3sb_raw *raw, char const *name, long *range)
 }
 
 /* a string id's English text as stored, in a string list's range; NULL */
-static char const *string_raw(long const *range, unsigned long id)
+static char const *string_raw(int32_t const *range, uint32_t id)
 {
-	long i;
+	int32_t i;
 
 	if (!id || !h3sb.strings)
 		return NULL;
@@ -403,9 +403,9 @@ static char const *string_raw(long const *range, unsigned long id)
 }
 
 /* a string list's string by its string id's name ("score"); NULL */
-static char const *string_named(struct h3_cache *cache, long const *range, char const *name)
+static char const *string_named(struct h3_cache *cache, int32_t const *range, char const *name)
 {
-	long i;
+	int32_t i;
 
 	if (!h3sb.strings)
 		return NULL;
@@ -420,14 +420,14 @@ static char const *string_named(struct h3_cache *cache, long const *range, char 
 }
 
 /* UTF-8 as stored to wide characters, its markup (<...>) left out */
-static void wide_from_utf8(wchar_t *out, long size, char const *in)
+static void wide_from_utf8(wchar_t *out, int32_t size, char const *in)
 {
-	long n = 0;
+	int32_t n = 0;
 	unsigned char const *p = (unsigned char const *)in;
 
 	while (*p && n < size - 1)
 	{
-		unsigned long c = *p++;
+		uint32_t c = *p++;
 
 		if (c == '<')
 		{
@@ -440,7 +440,7 @@ static void wide_from_utf8(wchar_t *out, long size, char const *in)
 		if (c >= 0xC0 && c < 0xE0 && (p[0] & 0xC0) == 0x80)
 			c = ((c & 0x1F) << 6) | (p[0] & 0x3F), p += 1;
 		else if (c >= 0xE0 && c < 0xF0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80)
-			c = ((c & 0x0F) << 12) | ((unsigned long)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
+			c = ((c & 0x0F) << 12) | ((uint32_t)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
 		else if (c >= 0x80)
 			continue;
 		if (c == '\r' || c == '\n')
@@ -450,9 +450,9 @@ static void wide_from_utf8(wchar_t *out, long size, char const *in)
 	out[n] = 0;
 }
 
-static void wide_from_ascii(wchar_t *out, long size, char const *in)
+static void wide_from_ascii(wchar_t *out, int32_t size, char const *in)
 {
-	long n = 0;
+	int32_t n = 0;
 
 	while (in[n] && n < size - 1)
 	{
@@ -464,7 +464,7 @@ static void wide_from_ascii(wchar_t *out, long size, char const *in)
 
 /* ---------- private code: the gui tags (h3_cache.c's, MCC's layout: h3_forge_ui.c's readers) */
 
-static void rect_read(struct h3_cache *cache, unsigned long at, short *bounds)
+static void rect_read(struct h3_cache *cache, uint32_t at, short *bounds)
 {
 	int k;
 
@@ -472,16 +472,16 @@ static void rect_read(struct h3_cache *cache, unsigned long at, short *bounds)
 		bounds[k] = h3_cache_read16(cache, at + 2 * k);
 }
 
-static void name_of(struct h3_cache *cache, unsigned long id, char *out, unsigned long size)
+static void name_of(struct h3_cache *cache, uint32_t id, char *out, uint32_t size)
 {
 	char const *text = id ? h3_cache_string(cache, id) : NULL;
 
 	snprintf(out, size, "%s", text ? text : "");
 }
 
-static void color_of(unsigned long id, float *rgb)
+static void color_of(uint32_t id, float *rgb)
 {
-	long k;
+	int32_t k;
 
 	memcpy(rgb, h3sb.default_color, sizeof(h3sb.default_color));
 	for (k = 0; k < h3sb.color_count; k++)
@@ -494,9 +494,9 @@ static void color_of(unsigned long id, float *rgb)
 	}
 }
 
-static void texture_want(long tag)
+static void texture_want(int32_t tag)
 {
-	long k;
+	int32_t k;
 
 	if (tag == NONE)
 		return;
@@ -511,7 +511,7 @@ static void texture_want(long tag)
 }
 
 /* a text widget (0x4C: flags 0x10, name 0x14, bounds 0x1C, value 0x40, colour 0x44, font 0x48) */
-static void text_widget_read(struct h3_cache *cache, unsigned long at, short const *offset, struct h3sb_text *text)
+static void text_widget_read(struct h3_cache *cache, uint32_t at, short const *offset, struct h3sb_text *text)
 {
 	memset(text, 0, sizeof(*text));
 	name_of(cache, h3_cache_read32(cache, at + 0x14), text->name, sizeof(text->name));
@@ -524,13 +524,13 @@ static void text_widget_read(struct h3_cache *cache, unsigned long at, short con
 	text->bounds[0] += offset[0], text->bounds[2] += offset[0];
 	text->bounds[1] += offset[1], text->bounds[3] += offset[1];
 	if (h3sb_log())
-		platform_log("h3 scoreboard:   text %s value %s colour %s (%.2f %.2f %.2f) flags %lx font %d bounds %d %d %d %d", text->name,
+		platform_log("h3 scoreboard:   text %s value %s colour %s (%.2f %.2f %.2f) flags %x font %d bounds %d %d %d %d", text->name,
 			text->value_name, h3_cache_string(cache, h3_cache_read32(cache, at + 0x44)), text->color[0], text->color[1], text->color[2],
 			text->flags, (int)text->font, text->bounds[0], text->bounds[1], text->bounds[2], text->bounds[3]);
 }
 
 /* a bitmap widget (0x6C: flags 0x10, name 0x14, depth 0x1A, bounds 0x1C, bitmap 0x3C, blend 0x5C, sequence 0x5E, frame 0x60) */
-static void bitmap_widget_read(struct h3_cache *cache, unsigned long at, short const *offset, struct h3sb_bitmap *bitmap)
+static void bitmap_widget_read(struct h3_cache *cache, uint32_t at, short const *offset, struct h3sb_bitmap *bitmap)
 {
 	memset(bitmap, 0, sizeof(*bitmap));
 	name_of(cache, h3_cache_read32(cache, at + 0x14), bitmap->name, sizeof(bitmap->name));
@@ -545,17 +545,17 @@ static void bitmap_widget_read(struct h3_cache *cache, unsigned long at, short c
 	bitmap->bounds[1] += offset[1], bitmap->bounds[3] += offset[1];
 	texture_want(bitmap->tag);
 	if (h3sb_log())
-		platform_log("h3 scoreboard:   bitmap %s tag %s flags %lx blend %d depth %d bounds %d %d %d %d sequence %d frame %d", bitmap->name,
+		platform_log("h3 scoreboard:   bitmap %s tag %s flags %x blend %d depth %d bounds %d %d %d %d sequence %d frame %d", bitmap->name,
 			bitmap->tag != NONE ? h3_cache_tag_name(cache, bitmap->tag) : "-", bitmap->flags, (int)bitmap->blend, (int)bitmap->depth,
 			bitmap->bounds[0], bitmap->bounds[1], bitmap->bounds[2], bitmap->bounds[3], (int)bitmap->sequence, (int)bitmap->frame);
 }
 
 /* the row skin (skn3: texts 0x4, bitmaps 0x10): every widget of a row */
-static void skin_read(struct h3_cache *cache, long tag)
+static void skin_read(struct h3_cache *cache, int32_t tag)
 {
 	struct h3_cache_tag t;
-	long count, k;
-	unsigned long elements;
+	int32_t count, k;
+	uint32_t elements;
 	static short const zero[2] = { 0, 0 };
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'skn3')
@@ -564,20 +564,20 @@ static void skin_read(struct h3_cache *cache, long tag)
 		platform_log("h3 scoreboard:  skin %s", h3_cache_tag_name(cache, tag));
 	if (h3_cache_block(cache, t.address + 0x4, 0x4C, &count, &elements))
 		for (k = 0; k < count && h3sb.skin_text_count < H3SB_MAXIMUM_SKIN_TEXTS; k++)
-			text_widget_read(cache, elements + 0x4C * (unsigned long)k, zero, &h3sb.skin_texts[h3sb.skin_text_count++]);
+			text_widget_read(cache, elements + 0x4C * (uint32_t)k, zero, &h3sb.skin_texts[h3sb.skin_text_count++]);
 	if (h3_cache_block(cache, t.address + 0x10, 0x6C, &count, &elements))
 		for (k = 0; k < count && h3sb.skin_bitmap_count < H3SB_MAXIMUM_SKIN_BITMAPS; k++)
-			bitmap_widget_read(cache, elements + 0x6C * (unsigned long)k, zero, &h3sb.skin_bitmaps[h3sb.skin_bitmap_count++]);
+			bitmap_widget_read(cache, elements + 0x6C * (uint32_t)k, zero, &h3sb.skin_bitmaps[h3sb.skin_bitmap_count++]);
 }
 
 /* the row list (a list widget, 0x80: its template lst3 0, bounds 0x1C, skin 0x40, items 0x54 of
 0x30 - bounds 0xC; a template: bounds 0xC, skin 0x30, items 0x44): the first with rows is the
 scoreboard's */
-static void list_widget_read(struct h3_cache *cache, unsigned long at, short const *offset)
+static void list_widget_read(struct h3_cache *cache, uint32_t at, short const *offset)
 {
 	short bounds[4], point[2];
-	long count, k, skin, parent;
-	unsigned long items;
+	int32_t count, k, skin, parent;
+	uint32_t items;
 	struct h3_cache_tag t;
 
 	if (h3sb.slot_count)
@@ -601,8 +601,8 @@ static void list_widget_read(struct h3_cache *cache, unsigned long at, short con
 	}
 	for (k = 0; k < count && h3sb.slot_count < H3SB_MAXIMUM_SLOTS; k++)
 	{
-		h3sb.slot_top[h3sb.slot_count] = (short)(point[0] + h3_cache_read16(cache, items + 0x30 * (unsigned long)k + 0xC));
-		h3sb.slot_left[h3sb.slot_count++] = (short)(point[1] + h3_cache_read16(cache, items + 0x30 * (unsigned long)k + 0xE));
+		h3sb.slot_top[h3sb.slot_count] = (short)(point[0] + h3_cache_read16(cache, items + 0x30 * (uint32_t)k + 0xC));
+		h3sb.slot_left[h3sb.slot_count++] = (short)(point[1] + h3_cache_read16(cache, items + 0x30 * (uint32_t)k + 0xE));
 	}
 	if (h3sb_log())
 		platform_log("h3 scoreboard:  list at %d %d, %d rows (first %d %d, second %d %d), template %s", (int)point[0], (int)point[1],
@@ -611,22 +611,22 @@ static void list_widget_read(struct h3_cache *cache, unsigned long at, short con
 	skin_read(cache, skin);
 }
 
-static void group_contents_read(struct h3_cache *cache, unsigned long lists, unsigned long texts, unsigned long bitmaps, short const *offset,
+static void group_contents_read(struct h3_cache *cache, uint32_t lists, uint32_t texts, uint32_t bitmaps, short const *offset,
 	char const *group)
 {
-	long count, k;
-	unsigned long elements;
+	int32_t count, k;
+	uint32_t elements;
 
 	if (h3_cache_block(cache, lists, 0x80, &count, &elements))
 		for (k = 0; k < count; k++)
-			list_widget_read(cache, elements + 0x80 * (unsigned long)k, offset);
+			list_widget_read(cache, elements + 0x80 * (uint32_t)k, offset);
 	if (h3_cache_block(cache, texts, 0x4C, &count, &elements))
 	{
 		for (k = 0; k < count && h3sb.text_count < H3SB_MAXIMUM_TEXTS; k++)
 		{
 			struct h3sb_text *text = &h3sb.texts[h3sb.text_count++];
 
-			text_widget_read(cache, elements + 0x4C * (unsigned long)k, offset, text);
+			text_widget_read(cache, elements + 0x4C * (uint32_t)k, offset, text);
 			snprintf(text->group, sizeof(text->group), "%s", group);
 		}
 	}
@@ -636,7 +636,7 @@ static void group_contents_read(struct h3_cache *cache, unsigned long lists, uns
 		{
 			struct h3sb_bitmap *bitmap = &h3sb.bitmaps[h3sb.bitmap_count++];
 
-			bitmap_widget_read(cache, elements + 0x6C * (unsigned long)k, offset, bitmap);
+			bitmap_widget_read(cache, elements + 0x6C * (uint32_t)k, offset, bitmap);
 			snprintf(bitmap->group, sizeof(bitmap->group), "%s", group);
 		}
 	}
@@ -645,11 +645,11 @@ static void group_contents_read(struct h3_cache *cache, unsigned long lists, uns
 /* the screen (scn3: bounds 0xC - from the frame's middle -, groups 0x5C of 0x6C - its template
 grup 0, name 0x14, bounds 0x1C, lists 0x3C, texts 0x48, bitmaps 0x54; a grup: bounds 0xC, lists
 0x2C, texts 0x38, bitmaps 0x44) */
-static boolean screen_read(struct h3_cache *cache, long tag)
+static boolean screen_read(struct h3_cache *cache, int32_t tag)
 {
 	struct h3_cache_tag t;
-	long count, k;
-	unsigned long groups;
+	int32_t count, k;
+	uint32_t groups;
 	short own[4];
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'scn3')
@@ -665,16 +665,16 @@ static boolean screen_read(struct h3_cache *cache, long tag)
 		return FALSE;
 	for (k = 0; k < count; k++)
 	{
-		unsigned long at = groups + 0x6C * (unsigned long)k;
+		uint32_t at = groups + 0x6C * (uint32_t)k;
 		short bounds[4];
-		long parent = h3_cache_reference(cache, at);
+		int32_t parent = h3_cache_reference(cache, at);
 		struct h3_cache_tag pt;
 		char group[32];
 
 		name_of(cache, h3_cache_read32(cache, at + 0x14), group, sizeof(group));
 		rect_read(cache, at + 0x1C, bounds);
 		if (h3sb_log())
-			platform_log("h3 scoreboard:  group %s flags %lx bounds %d %d %d %d template %s", group, h3_cache_read32(cache, at + 0x10), bounds[0],
+			platform_log("h3 scoreboard:  group %s flags %x bounds %d %d %d %d template %s", group, h3_cache_read32(cache, at + 0x10), bounds[0],
 				bounds[1], bounds[2], bounds[3], parent != NONE ? h3_cache_tag_name(cache, parent) : "-");
 		bounds[0] = (short)(bounds[0] + h3sb.origin[0]);
 		bounds[1] = (short)(bounds[1] + h3sb.origin[1]);
@@ -695,9 +695,9 @@ static boolean screen_read(struct h3_cache *cache, long tag)
 /* the interface's text colours (the user interface globals: the default 0x54, presets 0x74 of 0x14) */
 static void colors_read(struct h3_cache *cache)
 {
-	long tag = h3_cache_find_tag(cache, 'wigl', NULL), count, k;
+	int32_t tag = h3_cache_find_tag(cache, 'wigl', NULL), count, k;
 	struct h3_cache_tag t;
-	unsigned long presets;
+	uint32_t presets;
 
 	h3sb.default_color[0] = h3sb.default_color[1] = h3sb.default_color[2] = 1.0f;
 	h3sb.color_count = 0;
@@ -709,7 +709,7 @@ static void colors_read(struct h3_cache *cache)
 	{
 		for (k = 0; k < count && h3sb.color_count < 32; k++)
 		{
-			unsigned long at = presets + 0x14 * (unsigned long)k;
+			uint32_t at = presets + 0x14 * (uint32_t)k;
 			int c;
 
 			h3sb.color_ids[h3sb.color_count] = h3_cache_read32(cache, at);
@@ -724,9 +724,9 @@ static void colors_read(struct h3_cache *cache)
 0xC: linear red, green, blue), the first eight */
 static void team_colors_read(struct h3_cache *cache)
 {
-	long tag = h3_cache_find_tag(cache, 'mulg', NULL), count, k;
+	int32_t tag = h3_cache_find_tag(cache, 'mulg', NULL), count, k;
 	struct h3_cache_tag t;
-	unsigned long universal, colors;
+	uint32_t universal, colors;
 
 	h3sb.team_colors_read = FALSE;
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || !h3_cache_block(cache, t.address, 4, &count, &universal) || count < 1 ||
@@ -740,7 +740,7 @@ static void team_colors_read(struct h3_cache *cache)
 
 		for (c = 0; c < 3; c++)
 		{
-			float v = h3_cache_readf(cache, colors + 0xC * (unsigned long)k + 4 * (unsigned long)c);
+			float v = h3_cache_readf(cache, colors + 0xC * (uint32_t)k + 4 * (uint32_t)c);
 
 			h3sb.team_colors[k][c] = v > 0.0f && v <= 1.0f ? v : 0.0f;
 		}
@@ -750,18 +750,18 @@ static void team_colors_read(struct h3_cache *cache)
 
 /* ---------- private code: textures */
 
-static long power_of_two(long n)
+static int32_t power_of_two(int32_t n)
 {
-	long p = 4;
+	int32_t p = 4;
 
 	while (p < n && p < 4096)
 		p <<= 1;
 	return p;
 }
 
-static struct h3sb_texture *texture_of(long tag)
+static struct h3sb_texture *texture_of(int32_t tag)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3sb.texture_count; k++)
 		if (h3sb.textures[k].tag == tag)
@@ -794,9 +794,9 @@ sequences' sprites' rectangles (bitm 0x54 of 0x40: sprites 0x34 of 0x20 - left 8
 0x10, bottom 0x14) */
 static void textures_read(struct h3_cache *cache)
 {
-	long tags[H3SB_MAXIMUM_TEXTURES], k;
+	int32_t tags[H3SB_MAXIMUM_TEXTURES], k;
 	unsigned char *pixels[H3SB_MAXIMUM_TEXTURES];
-	unsigned long widths[H3SB_MAXIMUM_TEXTURES], heights[H3SB_MAXIMUM_TEXTURES];
+	uint32_t widths[H3SB_MAXIMUM_TEXTURES], heights[H3SB_MAXIMUM_TEXTURES];
 
 	memset(pixels, 0, sizeof(pixels));
 	memset(widths, 0, sizeof(widths));
@@ -808,20 +808,20 @@ static void textures_read(struct h3_cache *cache)
 	{
 		struct h3sb_texture *texture = &h3sb.textures[k];
 		struct h3_cache_tag t;
-		long count, s, x, y, tw, th;
-		unsigned long sequences, n, i;
+		int32_t count, s, x, y, tw, th;
+		uint32_t sequences, n, i;
 		unsigned char *bgra;
 
 		if (!pixels[k])
 			continue;
-		texture->width = (long)widths[k];
-		texture->height = (long)heights[k];
+		texture->width = (int32_t)widths[k];
+		texture->height = (int32_t)heights[k];
 		tw = power_of_two(texture->width);
 		th = power_of_two(texture->height);
-		n = (unsigned long)(texture->width * texture->height);
+		n = (uint32_t)(texture->width * texture->height);
 		if (h3sb_log() && texture->height == 1)
 			for (x = 0; x < texture->width; x += 16)
-				platform_log("h3 scoreboard:   %s texel %ld: %d %d %d %d", h3_cache_tag_name(cache, texture->tag), x, pixels[k][4 * x],
+				platform_log("h3 scoreboard:   %s texel %d: %d %d %d %d", h3_cache_tag_name(cache, texture->tag), x, pixels[k][4 * x],
 					pixels[k][4 * x + 1], pixels[k][4 * x + 2], pixels[k][4 * x + 3]);
 		for (i = 0; i < n; i++)
 			ui_linear_texel(pixels[k] + 4 * i);
@@ -853,20 +853,20 @@ static void textures_read(struct h3_cache *cache)
 		{
 			for (s = 0; s < count && s < H3SB_MAXIMUM_SEQUENCES; s++)
 			{
-				long sprite_count, f;
-				unsigned long sprites;
+				int32_t sprite_count, f;
+				uint32_t sprites;
 
-				if (h3_cache_block(cache, sequences + 0x40 * (unsigned long)s + 0x34, 0x20, &sprite_count, &sprites))
+				if (h3_cache_block(cache, sequences + 0x40 * (uint32_t)s + 0x34, 0x20, &sprite_count, &sprites))
 				{
 					for (f = 0; f < sprite_count && f < H3SB_MAXIMUM_FRAMES; f++)
 					{
-						texture->frames[s][f][0] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 8);
-						texture->frames[s][f][1] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 0xC);
-						texture->frames[s][f][2] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 0x10);
-						texture->frames[s][f][3] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 0x14);
+						texture->frames[s][f][0] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 8);
+						texture->frames[s][f][1] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 0xC);
+						texture->frames[s][f][2] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 0x10);
+						texture->frames[s][f][3] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 0x14);
 						texture->frame_count[s] = (short)(f + 1);
 						if (h3sb_log())
-							platform_log("h3 scoreboard:   %s sequence %ld frame %ld: %.4f %.4f %.4f %.4f", h3_cache_tag_name(cache, texture->tag), s, f,
+							platform_log("h3 scoreboard:   %s sequence %d frame %d: %.4f %.4f %.4f %.4f", h3_cache_tag_name(cache, texture->tag), s, f,
 								texture->frames[s][f][0], texture->frames[s][f][1], texture->frames[s][f][2], texture->frames[s][f][3]);
 					}
 				}
@@ -874,7 +874,7 @@ static void textures_read(struct h3_cache *cache)
 			}
 		}
 		if (h3sb_log())
-			platform_log("h3 scoreboard: texture %s %ldx%ld, %d sequences", h3_cache_tag_name(cache, texture->tag), texture->width, texture->height,
+			platform_log("h3 scoreboard: texture %s %dx%d, %d sequences", h3_cache_tag_name(cache, texture->tag), texture->width, texture->height,
 				(int)texture->sequence_count);
 	}
 }
@@ -883,7 +883,7 @@ static void textures_read(struct h3_cache *cache)
 
 static void h3sb_discard(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3sb.texture_count; k++)
 		h3_hud_parts_texture_free(h3sb.textures[k].bitmap);
@@ -898,7 +898,7 @@ static void h3sb_load(void)
 	char const *scenario = global_scenario_index != NONE ? tag_get_name(global_scenario_index) : NULL;
 	struct h3_cache *cache;
 	struct h3sb_raw raw;
-	long screen;
+	int32_t screen;
 
 	if (h3sb.tried && h3sb.scenario_index == global_scenario_index && h3sb.generation == halo_map_generation)
 		return;
@@ -925,7 +925,7 @@ static void h3sb_load(void)
 	screen = h3_cache_find_tag(cache, 'scn3', "ui\\halox\\scoreboard\\scoreboard");
 	h3sb.loaded = screen_read(cache, screen);
 	if (h3sb_log())
-		platform_log("h3 scoreboard: %ld strings; reading the screen's bitmaps", h3sb.string_count);
+		platform_log("h3 scoreboard: %d strings; reading the screen's bitmaps", h3sb.string_count);
 	if (h3sb.loaded)
 		textures_read(cache);
 	h3_cache_close(cache);
@@ -935,7 +935,7 @@ static void h3sb_load(void)
 		memset(white, 255, sizeof(white));
 		h3sb.white = h3_hud_parts_texture_new(4, 4, white);
 	}
-	platform_log("h3 scoreboard: %s: Halo 3's scoreboard screen %s (%d bitmaps, %d texts, %d rows of %d texts and %d bitmaps, %ld textures, %ld strings)",
+	platform_log("h3 scoreboard: %s: Halo 3's scoreboard screen %s (%d bitmaps, %d texts, %d rows of %d texts and %d bitmaps, %d textures, %d strings)",
 		scenario + 3, h3sb.loaded ? "read" : "NOT read: this engine's scoreboard", (int)h3sb.bitmap_count, (int)h3sb.text_count,
 		(int)h3sb.slot_count, (int)h3sb.skin_text_count, (int)h3sb.skin_bitmap_count, h3sb.texture_count, h3sb.string_count);
 }
@@ -951,23 +951,23 @@ static boolean score_in_ticks(void)
 			global_variant.game_engine_variant.oddball.oddball_ball_type != 2 /* (the kind scored by kills) */);
 }
 
-static long score_shown(long score)
+static int32_t score_shown(int32_t score)
 {
 	return score_in_ticks() ? score / TICKS_PER_SECOND : score;
 }
 
 /* the score to win, in the units shown (0: none): a game of Halo 3's lobby counts a timed
 score to win in seconds, any other in this engine's minutes */
-static long score_goal(void)
+static int32_t score_goal(void)
 {
-	long goal = global_variant.universal_variant.score_to_win;
+	int32_t goal = global_variant.universal_variant.score_to_win;
 
 	if (score_in_ticks() && !h3_net_score_seconds())
 		goal *= 60;
 	return goal > 0 ? goal : 0;
 }
 
-static boolean team_present(long team_index)
+static boolean team_present(int32_t team_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -982,7 +982,7 @@ static boolean team_present(long team_index)
 }
 
 /* a team's colour (linear), a player's own armour colour (linear) */
-static void team_color(long team_index, float *rgb)
+static void team_color(int32_t team_index, float *rgb)
 {
 	/* (the map's own: the multiplayer globals' team colours, as Halo 3's maps hold them) */
 	static float const colors[H3SB_TEAMS][3] =
@@ -990,12 +990,12 @@ static void team_color(long team_index, float *rgb)
 		{ 0.384f, 0.043f, 0.043f }, { 0.047f, 0.141f, 0.384f }, { 0.125f, 0.216f, 0.012f }, { 0.737f, 0.306f, 0.0f },
 		{ 0.118f, 0.063f, 0.325f }, { 0.655f, 0.471f, 0.031f }, { 0.110f, 0.051f, 0.008f }, { 1.0f, 0.306f, 0.545f },
 	};
-	long k = team_index >= 0 && team_index < H3SB_TEAMS ? team_index : 0;
+	int32_t k = team_index >= 0 && team_index < H3SB_TEAMS ? team_index : 0;
 
 	memcpy(rgb, h3sb.team_colors_read ? h3sb.team_colors[k] : colors[k], 3 * sizeof(float));
 }
 
-static void player_color(long player_index, float *rgb)
+static void player_color(int32_t player_index, float *rgb)
 {
 	struct h3_appearance appearance;
 	int k;
@@ -1011,14 +1011,14 @@ static void player_color(long player_index, float *rgb)
 
 /* the rows: a team game's teams by score, each followed by its players by score; else the
 players by score. Places from 1, equal scores sharing one */
-static short rows_make(long viewer_index, struct h3sb_row *rows)
+static short rows_make(int32_t viewer_index, struct h3sb_row *rows)
 {
 	struct h3sb_row players[H3SB_MAXIMUM_PLAYERS], teams[H3SB_TEAMS];
 	short player_count = 0, team_count = 0, count = 0, i, k;
 	/* (Infection: its two teams' players listed as a free for all's, in their teams' colours) */
 	boolean team_colors = game_engine_has_teams();
 	boolean has_teams = team_colors && !h3_gametypes_scored_by_player();
-	long viewer_team = NONE;
+	int32_t viewer_team = NONE;
 	struct data_iterator iterator;
 	struct player_datum *player;
 
@@ -1166,8 +1166,8 @@ static void bitmap_draw(struct h3sb_bitmap const *b, float top, float left, floa
 /* a line in this engine's interface font (Halo 3's fonts not installed, or a character they lack) */
 static void engine_text_draw(wchar_t const *text, float x0, float y0, float x1, float y1, float const *argb, short justification)
 {
-	long font = interface_get_tag_index(_interface_font_terminal);
-	long system_font = interface_get_tag_index(_interface_font_system);
+	int32_t font = interface_get_tag_index(_interface_font_terminal);
+	int32_t system_font = interface_get_tag_index(_interface_font_system);
 	real_argb_color color;
 	rectangle2d r;
 	float unit = 480.0f / (float)render.camera.viewport_bounds.y1;
@@ -1191,7 +1191,7 @@ static void engine_text_draw(wchar_t const *text, float x0, float y0, float x1, 
 /* whether Halo 3's font has every character of a line */
 static boolean font_has_all(short font, wchar_t const *text)
 {
-	long k;
+	int32_t k;
 
 	if (!h3_font_ready())
 		return FALSE;
@@ -1203,16 +1203,16 @@ static boolean font_has_all(short font, wchar_t const *text)
 
 /* one line of text in the frame's bounds (top, left, bottom, right), in Halo 3's font of the
 widget's (flags: 3 left / 4 right justified, else centred; 6 uppercase; 16 no shadow), argb */
-static void text_draw(wchar_t const *source, short const *bounds, float const *argb, unsigned long flags, short font)
+static void text_draw(wchar_t const *source, short const *bounds, float const *argb, uint32_t flags, short font)
 {
 	wchar_t text[H3SB_TEXT];
 	float left = (float)bounds[1], top = (float)bounds[0], right = (float)bounds[3], bottom = (float)bounds[2], x, baseline, wide;
 	short justification = (flags & FLAG(3)) ? 0 : (flags & FLAG(4)) ? 2 : 1;
-	long n;
+	int32_t n;
 
 	if (argb[0] <= 0.0f || !source[0])
 		return;
-	for (n = 0; source[n] && n < (long)NUMBEROF(text) - 1; n++)
+	for (n = 0; source[n] && n < (int32_t)NUMBEROF(text) - 1; n++)
 		text[n] = (flags & FLAG(6)) && source[n] >= 'a' && source[n] <= 'z' ? (wchar_t)(source[n] - 'a' + 'A') : source[n];
 	text[n] = 0;
 	if (!font_has_all(font, text))
@@ -1266,11 +1266,11 @@ static void cell_draw(char const *name, float top, float left, wchar_t const *te
 }
 
 /* a team's name: the map's ("Red Team"), by the team names' order */
-static void team_name(long team_index, wchar_t *out, long size)
+static void team_name(int32_t team_index, wchar_t *out, int32_t size)
 {
 	static char const *const fallback[H3SB_TEAMS] = { "Red Team", "Blue Team", "Green Team", "Orange Team", "Purple Team", "Gold Team",
 		"Brown Team", "Pink Team" };
-	long k = team_index >= 0 && team_index < H3SB_TEAMS ? team_index : 0;
+	int32_t k = team_index >= 0 && team_index < H3SB_TEAMS ? team_index : 0;
 
 	if (h3sb.strings && k < h3sb.team_strings[1] && h3sb.team_strings[0] + k < h3sb.string_count)
 		wide_from_utf8(out, size, h3sb.string_data + h3sb.strings[h3sb.team_strings[0] + k].offset);
@@ -1279,12 +1279,12 @@ static void team_name(long team_index, wchar_t *out, long size)
 }
 
 /* the game type's name as the header shows it: the variant's own name, else the game type's */
-static void variant_name(wchar_t *out, long size)
+static void variant_name(wchar_t *out, int32_t size)
 {
 	static char const *const names[] = { "", "CTF", "Slayer", "Oddball", "King of the Hill", "Race" };
-	long k, engine = global_variant.game_engine_index;
+	int32_t k, engine = global_variant.game_engine_index;
 
-	for (k = 0; k < (long)NUMBEROF(global_variant.human_readable_game_description) && k < size - 1 &&
+	for (k = 0; k < (int32_t)NUMBEROF(global_variant.human_readable_game_description) && k < size - 1 &&
 		global_variant.human_readable_game_description[k]; k++)
 		out[k] = global_variant.human_readable_game_description[k];
 	out[k] = 0;
@@ -1306,7 +1306,7 @@ static void variant_name(wchar_t *out, long size)
 #endif
 	}
 	if (!k)
-		wide_from_ascii(out, size, engine > 0 && engine < (long)NUMBEROF(names) ? names[engine] : "");
+		wide_from_ascii(out, size, engine > 0 && engine < (int32_t)NUMBEROF(names) ? names[engine] : "");
 }
 
 static void row_draw(struct h3sb_row const *row, float top, float left, float alpha)
@@ -1392,15 +1392,15 @@ static void row_draw(struct h3sb_row const *row, float top, float left, float al
 	else
 	{
 		wchar_t buffer[GAME_ENGINE_SHOWN_NAME_LENGTH + 2];
-		wchar_t const *name = game_engine_player_shown_name(row->player_index, buffer, (long)NUMBEROF(buffer));
-		long k;
+		wchar_t const *name = game_engine_player_shown_name(row->player_index, buffer, (int32_t)NUMBEROF(buffer));
+		int32_t k;
 
 		for (k = 0; name && name[k] && k < H3SB_TEXT - 1; k++)
 			text[k] = name[k];
 		text[k] = 0;
 		cell_draw("name", top, left, text, alpha);
 	}
-	snprintf(number, sizeof(number), "%ld", row->score);
+	snprintf(number, sizeof(number), "%d", row->score);
 	wide_from_ascii(text, H3SB_TEXT, number);
 	cell_draw("score", top, left, text, alpha);
 }
@@ -1411,7 +1411,7 @@ straight rise to full over 133 ms; let go, full for one more update and a straig
 first seen and when it began to fall time the two */
 static float panel_alpha(float alpha)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	float shown;
 
 	if (!h3sb.drawn_at || now - h3sb.drawn_at > 200)
@@ -1446,7 +1446,7 @@ static float panel_alpha(float alpha)
 
 /* ---------- public code */
 
-int h3_hud_scoreboard_draw(long player_index, float alpha)
+int h3_hud_scoreboard_draw(int32_t player_index, float alpha)
 {
 	struct h3sb_row rows[H3SB_MAXIMUM_ROWS];
 	short count, k;
@@ -1515,7 +1515,7 @@ float h3_hud_scoreboard_panel_shown(void)
 
 boolean h3_hud_scoreboard_values(short local_player_index, struct h3_hud_scoreboard_values *values)
 {
-	long player_index = local_player_get_player_index(local_player_index), best = NONE;
+	int32_t player_index = local_player_get_player_index(local_player_index), best = NONE;
 	struct player_datum *me = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	memset(values, 0, sizeof(*values));
@@ -1527,13 +1527,13 @@ boolean h3_hud_scoreboard_values(short local_player_index, struct h3_hud_scorebo
 	values->goal = score_goal();
 	if (values->teams)
 	{
-		long team;
+		int32_t team;
 
 		values->friendly = score_shown(game_engine_get_team_score(me->team_index));
 		team_color(me->team_index, values->friendly_color);
 		for (team = 0; team < H3SB_TEAMS; team++)
 		{
-			long s;
+			int32_t s;
 
 			if (team == me->team_index || !team_present(team))
 				continue;
@@ -1554,7 +1554,7 @@ boolean h3_hud_scoreboard_values(short local_player_index, struct h3_hud_scorebo
 		data_iterator_new(&iterator, player_data);
 		while ((other = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long s;
+			int32_t s;
 
 			if (iterator.datum_index == player_index || other->quit_out_of_game)
 				continue;
@@ -1586,7 +1586,7 @@ boolean h3_hud_scoreboard_values(short local_player_index, struct h3_hud_scorebo
 	return TRUE;
 }
 
-boolean h3_hud_scoreboard_text(char const *name, wchar_t *out, long size)
+boolean h3_hud_scoreboard_text(char const *name, wchar_t *out, int32_t size)
 {
 	if (size < 1)
 		return FALSE;
@@ -1597,8 +1597,8 @@ boolean h3_hud_scoreboard_text(char const *name, wchar_t *out, long size)
 		variant_name(out, size);
 	else if (!strcmp(name, "chud_time_left"))
 	{
-		long limit = game_variant_options_get()->time_limit, ticks;
-		long seconds;
+		int32_t limit = game_variant_options_get()->time_limit, ticks;
+		int32_t seconds;
 		char text[16];
 
 		/* (no time limit: no line) */
@@ -1610,7 +1610,7 @@ boolean h3_hud_scoreboard_text(char const *name, wchar_t *out, long size)
 		here in the last one) */
 		if (seconds > 60)
 			return FALSE;
-		snprintf(text, sizeof(text), "%ld:%02ld", seconds / 60, seconds % 60);
+		snprintf(text, sizeof(text), "%d:%02d", seconds / 60, seconds % 60);
 		wide_from_ascii(out, size, text);
 	}
 	return out[0] != 0;
@@ -1618,7 +1618,7 @@ boolean h3_hud_scoreboard_text(char const *name, wchar_t *out, long size)
 
 boolean h3_hud_scoreboard_text_draw(wchar_t const *text, short font, float x, float y, float origin, float scale, float const *rgb, float alpha)
 {
-	long n;
+	int32_t n;
 	float wide, sx, sy, argb[4];
 
 	if (!text || !text[0] || alpha <= 0.0f || !font_has_all(font, text))

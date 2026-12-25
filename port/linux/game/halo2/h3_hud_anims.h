@@ -35,27 +35,27 @@ boolean h3_hud_anims_enabled(void);
 void h3_hud_anims_discard(void);
 /* a widget's animation data (the block at field) read: its index (NONE:
 the animations are not played, or it could not be read) */
-long h3_hud_anims_read(struct h3_cache *cache, unsigned long field, char const *name);
+int32_t h3_hud_anims_read(struct h3_cache *cache, uint32_t field, char const *name);
 
 /* a local player's HUD begins a frame for his unit */
-void h3_hud_anims_begin(short local_player_index, long unit_index, long weapon_index, short const *grenade_counts);
+void h3_hud_anims_begin(short local_player_index, int32_t unit_index, int32_t weapon_index, short const *grenade_counts);
 /* the weapon whose HUD is drawn next (NONE: the unit's own) and the rounds
 it holds, loaded and spare */
-void h3_hud_anims_weapon(long weapon_index, long rounds);
+void h3_hud_anims_weapon(int32_t weapon_index, int32_t rounds);
 
 /* the pickups whose animations are still played: bits 0..3 a grenade of
 the kind, bit 4 rounds for the weapon whose HUD is drawn */
 unsigned short h3_hud_anims_pickups(void);
 /* what the last pickup gave: grenades of the kind (NONE: rounds for the
 weapon whose HUD is drawn) */
-long h3_hud_anims_gained(short grenade);
+int32_t h3_hud_anims_gained(short grenade);
 
 /* a widget this frame: shown - its states hold -, flashing - one of its
 warnings is on -, its grenade kind (NONE: not a grenade's), its two external
 inputs (0..1), swaps - its appearing is played again when the weapon in hand
 changes -, dies - it is gone once its first animation has ended. FALSE: it
 is not drawn (not shown and not leaving, ended, or clear) */
-boolean h3_hud_anims_widget(long index, boolean shown, boolean flashing, short grenade, float const *externals, boolean swaps,
+boolean h3_hud_anims_widget(int32_t index, boolean shown, boolean flashing, short grenade, float const *externals, boolean swaps,
 	boolean dies, struct h3_hud_anim_pose *pose);
 
 /* the log's measure of the HUD's sprite making (HALO_H3_HUD_ANIMS_LOG=1):

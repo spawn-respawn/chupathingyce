@@ -21,16 +21,16 @@ the bad block instead of writing past it, and says so.
 struct swap_region
 {
 	unsigned char *base;
-	unsigned long address;
-	unsigned long size;
+	uint32_t address;
+	uint32_t size;
 	/* what was done, for the log */
-	unsigned long tags;
-	unsigned long blocks;
-	unsigned long elements;
-	unsigned long bad_blocks;
-	unsigned long reports;
+	uint32_t tags;
+	uint32_t blocks;
+	uint32_t elements;
+	uint32_t bad_blocks;
+	uint32_t reports;
 	/* elements reached again and not followed again (swap_layout) */
-	unsigned long revisits;
+	uint32_t revisits;
 };
 
 static unsigned short swap16(unsigned short value)
@@ -38,7 +38,7 @@ static unsigned short swap16(unsigned short value)
 	return (unsigned short)((value << 8) | (value >> 8));
 }
 
-static unsigned long swap32(unsigned long value)
+static uint32_t swap32(uint32_t value)
 {
 	return ((value & 0xFFUL) << 24) | ((value & 0xFF00UL) << 8) | ((value >> 8) & 0xFF00UL) |
 		((value >> 24) & 0xFFUL);
@@ -47,12 +47,12 @@ static unsigned long swap32(unsigned long value)
 #ifdef TAG_BYTE_SWAP_EMULATE_BIG_ENDIAN
 /* host-side test build: a little-endian machine reading and writing words as
 the big-endian console does */
-static unsigned long read32(const unsigned char *at)
+static uint32_t read32(const unsigned char *at)
 {
-	return ((unsigned long)at[0] << 24) | ((unsigned long)at[1] << 16) | ((unsigned long)at[2] << 8) | at[3];
+	return ((uint32_t)at[0] << 24) | ((uint32_t)at[1] << 16) | ((uint32_t)at[2] << 8) | at[3];
 }
 
-static void write32(unsigned char *at, unsigned long value)
+static void write32(unsigned char *at, uint32_t value)
 {
 	at[0] = (unsigned char)(value >> 24);
 	at[1] = (unsigned char)(value >> 16);
@@ -75,16 +75,16 @@ static void write16(unsigned char *at, unsigned short value)
 find one swapped twice, which returns to the map's order: the test sets
 these around a call) */
 unsigned char *tag_byte_swap_test_base;
-unsigned long tag_byte_swap_test_size;
+uint32_t tag_byte_swap_test_size;
 unsigned char *tag_byte_swap_test_counts;
 
-static void test_count(const unsigned char *at, unsigned long bytes)
+static void test_count(const unsigned char *at, uint32_t bytes)
 {
-	unsigned long offset, index;
+	uint32_t offset, index;
 
 	if (!tag_byte_swap_test_counts || at < tag_byte_swap_test_base)
 		return;
-	offset = (unsigned long)(at - tag_byte_swap_test_base);
+	offset = (uint32_t)(at - tag_byte_swap_test_base);
 	for (index = 0; index < bytes && offset + index < tag_byte_swap_test_size; index++)
 	{
 		if (tag_byte_swap_test_counts[offset + index] < 255)
@@ -93,15 +93,15 @@ static void test_count(const unsigned char *at, unsigned long bytes)
 }
 #define TEST_COUNT(at, bytes) test_count((at), (bytes))
 #else
-static unsigned long read32(const unsigned char *at)
+static uint32_t read32(const unsigned char *at)
 {
-	unsigned long value;
+	uint32_t value;
 
 	memcpy(&value, at, 4);
 	return value;
 }
 
-static void write32(unsigned char *at, unsigned long value)
+static void write32(unsigned char *at, uint32_t value)
 {
 	memcpy(at, &value, 4);
 }
@@ -126,19 +126,19 @@ there is no memory for it: every field is then swapped as it is reached).
 Halo CE+'s maps store bytes that are another block's or tag's once, and
 point both at them: they are swapped once, as the first to reach them */
 static unsigned char *swap_done_base;
-static unsigned long swap_done_size;
-static unsigned long *swap_done;
+static uint32_t swap_done_size;
+static uint32_t *swap_done;
 /* (tag_byte_swap_last_complete) */
 static int swap_last_complete;
 
 /* whether the op bytes at at were swapped already; marks them if not */
-static int swap_done_mark(const unsigned char *at, unsigned long op)
+static int swap_done_mark(const unsigned char *at, uint32_t op)
 {
-	unsigned long offset, index;
+	uint32_t offset, index;
 
-	if (!swap_done || at < swap_done_base || (unsigned long)(at - swap_done_base) >= swap_done_size)
+	if (!swap_done || at < swap_done_base || (uint32_t)(at - swap_done_base) >= swap_done_size)
 		return 0;
-	offset = (unsigned long)(at - swap_done_base);
+	offset = (uint32_t)(at - swap_done_base);
 	for (index = 0; index < op && offset + index < swap_done_size; index++)
 	{
 		if (swap_done[(offset + index) / 32] & (1UL << ((offset + index) % 32)))
@@ -153,9 +153,9 @@ static int swap_done_mark(const unsigned char *at, unsigned long op)
 their own code as the tags are swapped (model_animations.c's
 animation_graph_byte_swap_data: Halo CE+'s animation graphs point several
 animations at one frame info or one frames' data) */
-static unsigned long swap_marked_again;
+static uint32_t swap_marked_again;
 
-int tag_byte_swap_mark(const void *at, unsigned long size)
+int tag_byte_swap_mark(const void *at, uint32_t size)
 {
 	if (!swap_done_mark(at, size))
 		return 0;
@@ -165,10 +165,10 @@ int tag_byte_swap_mark(const void *at, unsigned long size)
 
 /* count fields of op bytes each swapped: how many of them were not swapped
 before */
-static unsigned long swap_fields(unsigned char *at, unsigned long op, unsigned long count)
+static uint32_t swap_fields(unsigned char *at, uint32_t op, uint32_t count)
 {
-	unsigned long index;
-	unsigned long swapped = 0;
+	uint32_t index;
+	uint32_t swapped = 0;
 
 	for (index = 0; index < count; index++, at += op)
 	{
@@ -190,7 +190,7 @@ static unsigned long swap_fields(unsigned char *at, unsigned long op, unsigned l
 		}
 		case 8:
 		{
-			unsigned long low = swap32(read32(at)), high = swap32(read32(at + 4));
+			uint32_t low = swap32(read32(at)), high = swap32(read32(at + 4));
 
 			write32(at, high);
 			write32(at + 4, low);
@@ -202,33 +202,33 @@ static unsigned long swap_fields(unsigned char *at, unsigned long op, unsigned l
 }
 
 /* whether [address, address + size) is inside the region */
-static int region_holds(const struct swap_region *region, unsigned long address, unsigned long size)
+static int region_holds(const struct swap_region *region, uint32_t address, uint32_t size)
 {
-	unsigned long offset = address - region->address;
+	uint32_t offset = address - region->address;
 
 	return address >= region->address && offset <= region->size && size <= region->size - offset;
 }
 
-static void swap_element(struct swap_region *region, unsigned long layout_index, unsigned long address,
+static void swap_element(struct swap_region *region, uint32_t layout_index, uint32_t address,
 	int depth);
 
-static void report(struct swap_region *region, unsigned long layout_index, unsigned long offset,
-	long count, unsigned long address)
+static void report(struct swap_region *region, uint32_t layout_index, uint32_t offset,
+	int32_t count, uint32_t address)
 {
 	region->bad_blocks++;
 	if (region->reports++ < MAXIMUM_REPORTS)
 	{
-		error(_error_silent, "tag byte swap: layout %lu's block at +0x%lx is not one (count %ld, address 0x%08lx)",
+		error(_error_silent, "tag byte swap: layout %u's block at +0x%x is not one (count %d, address 0x%08x)",
 			layout_index, offset, count, address);
 	}
 }
 
-static void swap_layout(struct swap_region *region, unsigned long layout_index, unsigned long address, int depth)
+static void swap_layout(struct swap_region *region, uint32_t layout_index, uint32_t address, int depth)
 {
 	const struct tag_swap_layout *layout = &tag_swap_layouts[layout_index];
 	unsigned char *at = region->base + (address - region->address);
-	unsigned long op_index;
-	unsigned long fields = 0, swapped = 0;
+	uint32_t op_index;
+	uint32_t fields = 0, swapped = 0;
 
 	/* the fields first: the blocks' counts and addresses among them */
 	for (op_index = 0; op_index < layout->op_count; op_index++)
@@ -255,29 +255,29 @@ static void swap_layout(struct swap_region *region, unsigned long layout_index, 
 	for (op_index = 0; op_index < layout->op_count; op_index++)
 	{
 		const struct tag_swap_op *op = &tag_swap_ops[layout->first_op + op_index];
-		long count;
-		unsigned long element_address, element_size, index;
+		int32_t count;
+		uint32_t element_address, element_size, index;
 
 		if (op->op)
 			continue;
-		count = (long)read32(at + op->offset);
+		count = (int32_t)read32(at + op->offset);
 		element_address = read32(at + op->offset + 4);
 		element_size = tag_swap_layouts[op->argument].size;
 		if (!count)
 			continue;
-		if (count < 0 || !element_size || (unsigned long)count > region->size / element_size ||
-			!region_holds(region, element_address, (unsigned long)count * element_size))
+		if (count < 0 || !element_size || (uint32_t)count > region->size / element_size ||
+			!region_holds(region, element_address, (uint32_t)count * element_size))
 		{
 			report(region, layout_index, op->offset, count, element_address);
 			continue;
 		}
 		region->blocks++;
-		for (index = 0; index < (unsigned long)count; index++)
+		for (index = 0; index < (uint32_t)count; index++)
 			swap_element(region, op->argument, element_address + index * element_size, depth + 1);
 	}
 }
 
-static void swap_element(struct swap_region *region, unsigned long layout_index, unsigned long address, int depth)
+static void swap_element(struct swap_region *region, uint32_t layout_index, uint32_t address, int depth)
 {
 	/* (no more elements than the region has bytes: with no memory for the
 	marks nothing says an element was reached before, and this is what
@@ -291,7 +291,7 @@ static void swap_element(struct swap_region *region, unsigned long layout_index,
 	swap_layout(region, layout_index, address, depth);
 }
 
-static long group_layout(unsigned long group_tag)
+static int32_t group_layout(uint32_t group_tag)
 {
 	int low = 0, high = tag_swap_group_count - 1;
 
@@ -300,7 +300,7 @@ static long group_layout(unsigned long group_tag)
 		int middle = (low + high) / 2;
 
 		if (tag_swap_groups[middle].group_tag == group_tag)
-			return (long)tag_swap_groups[middle].layout;
+			return (int32_t)tag_swap_groups[middle].layout;
 		if (tag_swap_groups[middle].group_tag < group_tag)
 			low = middle + 1;
 		else
@@ -326,12 +326,12 @@ static long group_layout(unsigned long group_tag)
 covers (the data is bytes to the tag system) */
 static void swap_text_data(struct swap_region *region, const unsigned char *data)
 {
-	long size = (long)read32(data);
-	unsigned long address = read32(data + TAG_DATA_ADDRESS);
+	int32_t size = (int32_t)read32(data);
+	uint32_t address = read32(data + TAG_DATA_ADDRESS);
 
-	if (size <= 0 || !region_holds(region, address, (unsigned long)size))
+	if (size <= 0 || !region_holds(region, address, (uint32_t)size))
 		return;
-	swap_fields(region->base + (address - region->address), 2, (unsigned long)size / 2);
+	swap_fields(region->base + (address - region->address), 2, (uint32_t)size / 2);
 }
 
 /* a model's indices (each part's triangle buffer: little-endian words of
@@ -342,7 +342,7 @@ vertices stay as they are: the map's, which the vertex formats read) */
 #define ANIMATION_GRAPH_GROUP 0x616E7472UL /* 'antr' */
 
 void animation_graph_byte_swap_data(void *graph);
-unsigned long structure_bsp_cluster_data_offset(void);
+uint32_t structure_bsp_cluster_data_offset(void);
 
 /* a tag_data of longs: made the machine's */
 static void swap_long_data(struct swap_region *region, const unsigned char *data);
@@ -365,13 +365,13 @@ the rest swapped part by part */
 
 struct index_range
 {
-	unsigned long address;
-	unsigned long end;
-	unsigned long done; /* a triangles block's: already swapped */
+	uint32_t address;
+	uint32_t end;
+	uint32_t done; /* a triangles block's: already swapped */
 };
 
 static struct index_range index_ranges[MAXIMUM_INDEX_RANGES];
-static unsigned long index_range_count;
+static uint32_t index_range_count;
 
 static int index_range_compare(const void *a, const void *b)
 {
@@ -388,7 +388,7 @@ static int index_range_compare(const void *a, const void *b)
 ranges made one */
 static void index_ranges_merge(void)
 {
-	unsigned long index, count = 0;
+	uint32_t index, count = 0;
 
 	if (!index_range_count)
 		return;
@@ -411,7 +411,7 @@ static void index_ranges_merge(void)
 }
 
 /* whether the range was kept (or there was no room for it) */
-static int index_range_add(unsigned long address, unsigned long size, unsigned long done)
+static int index_range_add(uint32_t address, uint32_t size, uint32_t done)
 {
 	if (index_range_count == MAXIMUM_INDEX_RANGES)
 		index_ranges_merge();
@@ -424,43 +424,43 @@ static int index_range_add(unsigned long address, unsigned long size, unsigned l
 	return 1;
 }
 
-static void swap_model_indices(struct swap_region *region, unsigned long address, unsigned long *parts_seen,
-	unsigned long *overflow)
+static void swap_model_indices(struct swap_region *region, uint32_t address, uint32_t *parts_seen,
+	uint32_t *overflow)
 {
 	const unsigned char *model = region->base + (address - region->address);
-	long geometry_count = (long)read32(model + MODEL_GEOMETRIES);
-	unsigned long geometries = read32(model + MODEL_GEOMETRIES + 4), geometry_index;
+	int32_t geometry_count = (int32_t)read32(model + MODEL_GEOMETRIES);
+	uint32_t geometries = read32(model + MODEL_GEOMETRIES + 4), geometry_index;
 
-	if (geometry_count <= 0 || !region_holds(region, geometries, (unsigned long)geometry_count * MODEL_GEOMETRY_SIZE))
+	if (geometry_count <= 0 || !region_holds(region, geometries, (uint32_t)geometry_count * MODEL_GEOMETRY_SIZE))
 		return;
-	for (geometry_index = 0; geometry_index < (unsigned long)geometry_count; geometry_index++)
+	for (geometry_index = 0; geometry_index < (uint32_t)geometry_count; geometry_index++)
 	{
 		const unsigned char *geometry = region->base + (geometries - region->address) +
 			geometry_index * MODEL_GEOMETRY_SIZE;
-		long part_count = (long)read32(geometry + MODEL_GEOMETRY_PARTS);
-		unsigned long parts = read32(geometry + MODEL_GEOMETRY_PARTS + 4), part_index;
+		int32_t part_count = (int32_t)read32(geometry + MODEL_GEOMETRY_PARTS);
+		uint32_t parts = read32(geometry + MODEL_GEOMETRY_PARTS + 4), part_index;
 
-		if (part_count <= 0 || !region_holds(region, parts, (unsigned long)part_count * MODEL_PART_SIZE))
+		if (part_count <= 0 || !region_holds(region, parts, (uint32_t)part_count * MODEL_PART_SIZE))
 			continue;
-		for (part_index = 0; part_index < (unsigned long)part_count; part_index++)
+		for (part_index = 0; part_index < (uint32_t)part_count; part_index++)
 		{
 			const unsigned char *part = region->base + (parts - region->address) + part_index * MODEL_PART_SIZE;
 			const unsigned char *buffer = part + MODEL_PART_TRIANGLE_BUFFER;
 			unsigned short type;
-			long count = (long)read32(buffer + 4);
-			long triangle_count = (long)read32(part + MODEL_PART_TRIANGLES);
-			unsigned long indices = read32(buffer + 8), triangles = read32(part + MODEL_PART_TRIANGLES + 4);
-			unsigned long index_count;
+			int32_t count = (int32_t)read32(buffer + 4);
+			int32_t triangle_count = (int32_t)read32(part + MODEL_PART_TRIANGLES);
+			uint32_t indices = read32(buffer + 8), triangles = read32(part + MODEL_PART_TRIANGLES + 4);
+			uint32_t index_count;
 
 			if (triangle_count > 0 &&
-				region_holds(region, triangles, (unsigned long)triangle_count * MODEL_TRIANGLE_SIZE))
+				region_holds(region, triangles, (uint32_t)triangle_count * MODEL_TRIANGLE_SIZE))
 			{
-				index_range_add(triangles, (unsigned long)triangle_count * MODEL_TRIANGLE_SIZE, 1);
+				index_range_add(triangles, (uint32_t)triangle_count * MODEL_TRIANGLE_SIZE, 1);
 			}
 			type = read16(buffer);
 			if (count <= 0)
 				continue;
-			index_count = type == TRIANGLE_BUFFER_STRIP ? (unsigned long)count + 2 : (unsigned long)count * 3;
+			index_count = type == TRIANGLE_BUFFER_STRIP ? (uint32_t)count + 2 : (uint32_t)count * 3;
 			/* (the triangles block's own words were swapped with the block) */
 			if (triangle_count > 0 && triangles == indices)
 				continue;
@@ -478,17 +478,17 @@ static void swap_model_indices(struct swap_region *region, unsigned long address
 
 /* every gathered range swapped once, but for the words its triangles
 blocks already had; the count of ranges swapped */
-static unsigned long swap_index_ranges(struct swap_region *region)
+static uint32_t swap_index_ranges(struct swap_region *region)
 {
-	unsigned long index, done, swapped = 0;
+	uint32_t index, done, swapped = 0;
 
 	index_ranges_merge();
 	for (done = 0; done < index_range_count && !index_ranges[done].done; done++)
 		;
 	for (index = 0; index < index_range_count && !index_ranges[index].done; index++)
 	{
-		unsigned long at = index_ranges[index].address, end = index_ranges[index].end;
-		unsigned long next;
+		uint32_t at = index_ranges[index].address, end = index_ranges[index].end;
+		uint32_t next;
 
 		while (at < end)
 		{
@@ -508,28 +508,28 @@ static unsigned long swap_index_ranges(struct swap_region *region)
 
 static void swap_long_data(struct swap_region *region, const unsigned char *data)
 {
-	long size = (long)read32(data);
-	unsigned long address = read32(data + TAG_DATA_ADDRESS);
+	int32_t size = (int32_t)read32(data);
+	uint32_t address = read32(data + TAG_DATA_ADDRESS);
 
-	if (size <= 0 || !region_holds(region, address, (unsigned long)size))
+	if (size <= 0 || !region_holds(region, address, (uint32_t)size))
 		return;
-	swap_fields(region->base + (address - region->address), 4, (unsigned long)size / 4);
+	swap_fields(region->base + (address - region->address), 4, (uint32_t)size / 4);
 }
 
 /* the text of the groups that hold UTF-16 strings, after their fields */
-static void swap_tag_text(struct swap_region *region, unsigned long group_tag, unsigned long address)
+static void swap_tag_text(struct swap_region *region, uint32_t group_tag, uint32_t address)
 {
 	const unsigned char *at = region->base + (address - region->address);
 
 	if (group_tag == UNICODE_STRING_LIST_GROUP)
 	{
 		/* (its strings block of tag_data entries) */
-		long count = (long)read32(at);
-		unsigned long entries = read32(at + 4), index;
+		int32_t count = (int32_t)read32(at);
+		uint32_t entries = read32(at + 4), index;
 
-		if (count <= 0 || !region_holds(region, entries, (unsigned long)count * TAG_DATA_SIZE))
+		if (count <= 0 || !region_holds(region, entries, (uint32_t)count * TAG_DATA_SIZE))
 			return;
-		for (index = 0; index < (unsigned long)count; index++)
+		for (index = 0; index < (uint32_t)count; index++)
 			swap_text_data(region, region->base + (entries - region->address) + index * TAG_DATA_SIZE);
 	}
 	else if (group_tag == HUD_MESSAGE_TEXT_GROUP)
@@ -542,12 +542,12 @@ static void swap_tag_text(struct swap_region *region, unsigned long group_tag, u
 malloc, as the free that lets them go is the game's (cseries.h makes malloc
 and free match_malloc and match_free, but leaves calloc the C library's, whose
 blocks the game's free refuses: debug_memory.c's "Signature is incorrect") */
-static void *swap_calloc(unsigned long count, unsigned long size)
+static void *swap_calloc(uint32_t count, uint32_t size)
 {
 	void *block;
-	unsigned long bytes;
+	uint32_t bytes;
 
-	if (size && count > (unsigned long)-1 / size)
+	if (size && count > (uint32_t)-1 / size)
 		return NULL;
 	bytes = count * size;
 	block = malloc(bytes ? bytes : 1);
@@ -559,9 +559,9 @@ static void *swap_calloc(unsigned long count, unsigned long size)
 /* a tag's root, for finding tags that share one (shared_tags_find) */
 struct swap_root
 {
-	unsigned long address;
-	unsigned long group_tag;
-	unsigned long index;
+	uint32_t address;
+	uint32_t group_tag;
+	uint32_t index;
 };
 
 static int swap_root_compare(const void *a, const void *b)
@@ -580,11 +580,11 @@ one before it in the table. Halo CE+'s maps have such tags (its tools store
 a tag that is byte for byte another's once and point both at it); swapping
 both would swap their data twice, back to the map's order. NULL if there is
 no memory for it (every tag is then swapped, as before) */
-static unsigned char *shared_tags_find(const unsigned char *instances, unsigned long count)
+static unsigned char *shared_tags_find(const unsigned char *instances, uint32_t count)
 {
 	struct swap_root *roots = malloc((count ? count : 1) * sizeof(*roots));
 	unsigned char *shared = swap_calloc(count ? count : 1, 1);
-	unsigned long index;
+	uint32_t index;
 
 	if (!roots || !shared)
 	{
@@ -611,16 +611,16 @@ static unsigned char *shared_tags_find(const unsigned char *instances, unsigned 
 	return shared;
 }
 
-void tag_byte_swap_tags(void *base, unsigned long base_address, unsigned long size)
+void tag_byte_swap_tags(void *base, uint32_t base_address, uint32_t size)
 {
 	unsigned char *shared;
-	unsigned long shared_count = 0;
+	uint32_t shared_count = 0;
 	struct swap_region region;
-	unsigned long instances, count, index;
-	unsigned long missing_groups[16];
-	unsigned long missing_counts[16];
+	uint32_t instances, count, index;
+	uint32_t missing_groups[16];
+	uint32_t missing_counts[16];
 	int missing = 0, missing_index;
-	unsigned long model_parts = 0, model_part_overflow = 0, model_index_ranges;
+	uint32_t model_parts = 0, model_part_overflow = 0, model_index_ranges;
 
 	csmemset(&region, 0, sizeof(region));
 	region.base = base;
@@ -643,9 +643,9 @@ void tag_byte_swap_tags(void *base, unsigned long base_address, unsigned long si
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *instance = region.base + (instances - base_address) + index * TAG_INSTANCE_SIZE;
-		unsigned long group_tag = read32(instance + TAG_INSTANCE_GROUP);
-		unsigned long address = read32(instance + TAG_INSTANCE_ADDRESS);
-		long layout = group_layout(group_tag);
+		uint32_t group_tag = read32(instance + TAG_INSTANCE_GROUP);
+		uint32_t address = read32(instance + TAG_INSTANCE_ADDRESS);
+		int32_t layout = group_layout(group_tag);
 
 		/* (a tag that shares an earlier one's data was swapped as it) */
 		if (shared && shared[index])
@@ -675,11 +675,11 @@ void tag_byte_swap_tags(void *base, unsigned long base_address, unsigned long si
 		}
 		if (!region_holds(&region, address, tag_swap_layouts[layout].size))
 		{
-			report(&region, (unsigned long)layout, 0, 1, address);
+			report(&region, (uint32_t)layout, 0, 1, address);
 			continue;
 		}
 		region.tags++;
-		swap_layout(&region, (unsigned long)layout, address, 0);
+		swap_layout(&region, (uint32_t)layout, address, 0);
 		swap_tag_text(&region, group_tag, address);
 		if (group_tag == MODEL_GROUP)
 			swap_model_indices(&region, address, &model_parts, &model_part_overflow);
@@ -689,38 +689,38 @@ void tag_byte_swap_tags(void *base, unsigned long base_address, unsigned long si
 	}
 	free(shared);
 	if (shared_count)
-		error(_error_silent, "tag byte swap: %lu tags share another's data, swapped once with it", shared_count);
+		error(_error_silent, "tag byte swap: %u tags share another's data, swapped once with it", shared_count);
 	if (swap_marked_again)
 	{
-		error(_error_silent, "tag byte swap: %lu words of animation data are more than one animation's, swapped once",
+		error(_error_silent, "tag byte swap: %u words of animation data are more than one animation's, swapped once",
 			swap_marked_again);
 	}
 	/* (the models' indices, once all are known) */
 	model_index_ranges = swap_index_ranges(&region);
 	free(swap_done);
 	swap_done = NULL;
-	error(_error_silent, "tag byte swap: %lu of %lu tags, %lu blocks, %lu elements; %lu blocks not swapped",
+	error(_error_silent, "tag byte swap: %u of %u tags, %u blocks, %u elements; %u blocks not swapped",
 		region.tags, count, region.blocks, region.elements, region.bad_blocks);
-	error(_error_silent, "tag byte swap: %lu model parts' indices, in %lu ranges", model_parts, model_index_ranges);
+	error(_error_silent, "tag byte swap: %u model parts' indices, in %u ranges", model_parts, model_index_ranges);
 	if (model_part_overflow)
 	{
-		error(_error_silent, "tag byte swap: %lu model parts' indices swapped on their own (more than %d ranges)",
+		error(_error_silent, "tag byte swap: %u model parts' indices swapped on their own (more than %d ranges)",
 			model_part_overflow, MAXIMUM_INDEX_RANGES);
 	}
 	for (missing_index = 0; missing_index < missing; missing_index++)
 	{
-		error(_error_silent, "tag byte swap: no layout for '%c%c%c%c' (%lu tags, left as they are)",
+		error(_error_silent, "tag byte swap: no layout for '%c%c%c%c' (%u tags, left as they are)",
 			(char)(missing_groups[missing_index] >> 24), (char)(missing_groups[missing_index] >> 16),
 			(char)(missing_groups[missing_index] >> 8), (char)missing_groups[missing_index],
 			missing_counts[missing_index]);
 	}
 }
 
-void tag_byte_swap_structure_bsp(void *bsp, unsigned long bsp_address, unsigned long region_address,
-	unsigned long region_size)
+void tag_byte_swap_structure_bsp(void *bsp, uint32_t bsp_address, uint32_t region_address,
+	uint32_t region_size)
 {
 	struct swap_region region;
-	long layout = group_layout(STRUCTURE_BSP_GROUP);
+	int32_t layout = group_layout(STRUCTURE_BSP_GROUP);
 
 	csmemset(&region, 0, sizeof(region));
 	region.base = (unsigned char *)bsp - (bsp_address - region_address);
@@ -736,12 +736,12 @@ void tag_byte_swap_structure_bsp(void *bsp, unsigned long bsp_address, unsigned 
 	swap_last_complete = swap_done != NULL;
 	swap_done_base = region.base;
 	swap_done_size = region_size;
-	swap_layout(&region, (unsigned long)layout, bsp_address, 0);
+	swap_layout(&region, (uint32_t)layout, bsp_address, 0);
 	/* (the clusters' visibility: longs in tag data) */
 	swap_long_data(&region, (const unsigned char *)bsp + structure_bsp_cluster_data_offset());
 	free(swap_done);
 	swap_done = NULL;
-	error(_error_silent, "tag byte swap: structure bsp: %lu blocks, %lu elements; %lu blocks not swapped",
+	error(_error_silent, "tag byte swap: structure bsp: %u blocks, %u elements; %u blocks not swapped",
 		region.blocks, region.elements, region.bad_blocks);
 }
 
@@ -751,21 +751,21 @@ int tag_byte_swap_last_complete(void)
 }
 
 /* FNV-1a over bytes */
-static unsigned long version_hash(unsigned long hash, const void *data, unsigned long size)
+static uint32_t version_hash(uint32_t hash, const void *data, uint32_t size)
 {
 	const unsigned char *bytes = data;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < size; index++)
 		hash = ((hash ^ bytes[index]) * 16777619UL) & 0xFFFFFFFFUL;
 	return hash;
 }
 
-unsigned long tag_byte_swap_version(void)
+uint32_t tag_byte_swap_version(void)
 {
-	static unsigned long version;
-	unsigned long code = TAG_BYTE_SWAP_CODE_VERSION, op_count = 0;
-	unsigned long hash = 2166136261UL;
+	static uint32_t version;
+	uint32_t code = TAG_BYTE_SWAP_CODE_VERSION, op_count = 0;
+	uint32_t hash = 2166136261UL;
 	int index;
 
 	if (version)
@@ -777,8 +777,8 @@ unsigned long tag_byte_swap_version(void)
 	}
 	hash = version_hash(hash, &code, sizeof(code));
 	hash = version_hash(hash, tag_swap_ops, op_count * sizeof(tag_swap_ops[0]));
-	hash = version_hash(hash, tag_swap_layouts, (unsigned long)tag_swap_layout_count * sizeof(tag_swap_layouts[0]));
-	hash = version_hash(hash, tag_swap_groups, (unsigned long)tag_swap_group_count * sizeof(tag_swap_groups[0]));
+	hash = version_hash(hash, tag_swap_layouts, (uint32_t)tag_swap_layout_count * sizeof(tag_swap_layouts[0]));
+	hash = version_hash(hash, tag_swap_groups, (uint32_t)tag_swap_group_count * sizeof(tag_swap_groups[0]));
 	version = hash ? hash : 1;
 	return version;
 }

@@ -112,11 +112,11 @@ int h2_caps_level_lifted(void const *header);
 int h2_caps_tier(void);
 
 /* each cap at this machine's tier */
-long h2_caps_graph_animations(void);
-long h2_caps_animation_variants(void);
-long h2_caps_graph_seats(void);
-long h2_caps_seat_classes(void);
-long h2_caps_class_types(void);
+int32_t h2_caps_graph_animations(void);
+int32_t h2_caps_animation_variants(void);
+int32_t h2_caps_graph_seats(void);
+int32_t h2_caps_seat_classes(void);
+int32_t h2_caps_class_types(void);
 
 /* (not a cap) whether the vehicle seats' fixes are made (h2_animation.c):
 a seat's hovering and flying animations its idle (a Ghost's rider had
@@ -134,7 +134,7 @@ int h2_caps_boarding(void);
 /* what the level's header records of the tier (a level made by the other
 tier is made again): 0 for the Vita tier, which every level made before
 this file also has there */
-unsigned long h2_caps_level_word(void);
+uint32_t h2_caps_level_word(void);
 
 /* whether a map file's header (its 0x800 bytes) is a Halo 2 level this
 machine made at the PC tier: its tags are checked with the engine's own

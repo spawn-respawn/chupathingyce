@@ -75,10 +75,10 @@ enum
 	OUT_SCALE_4 = 0x20000,
 };
 
-#define INPUTS(a, b, c, d) (((unsigned long)(a) << 24) | ((unsigned long)(b) << 16) | ((unsigned long)(c) << 8) | (unsigned long)(d))
-#define OUT_AB(r) ((unsigned long)(r) << 4)
-#define OUT_CD(r) ((unsigned long)(r))
-#define OUT_SUM(r) ((unsigned long)(r) << 8)
+#define INPUTS(a, b, c, d) (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
+#define OUT_AB(r) ((uint32_t)(r) << 4)
+#define OUT_CD(r) ((uint32_t)(r))
+#define OUT_SUM(r) ((uint32_t)(r) << 8)
 
 /* the models' specular: Halo 2's object light pass (H2EK shaders\
 shader_passes\light_response\default_light_combined_tex, read for its
@@ -131,8 +131,8 @@ HALO_H2_MODEL_ENV_PASS) */
 
 enum h2_materials_tier h2_materials_tier(void)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen;
 	static int tier = -1;
 
 	if (tier < 0 || settings_seen != halo_settings_generation)
@@ -239,7 +239,7 @@ colour (the final combiner's constant 0) */
 boolean h2_material_lightmap_program(
 	struct h2_material_extension const *extension,
 	void *pixel_shader,
-	unsigned long material_color,
+	uint32_t material_color,
 	boolean alpha_tested)
 {
 	struct pixel_shader_definition *ps = (struct pixel_shader_definition *)pixel_shader;
@@ -416,7 +416,7 @@ int h2_material_specular_program(
 	extern void (*halo_custom_fragment_program)(const char *source, const float *uniforms, int vec4_count);
 	static float uniforms[3][4];
 	static int view = -1;
-	unsigned long colour;
+	uint32_t colour;
 	int mask;
 
 	if (!halo_custom_fragment_program)
@@ -736,7 +736,7 @@ boolean h2_material_plasma_illum_available(
 }
 
 void h2_material_model_plasma_illum_program(
-	unsigned long const *colours,
+	uint32_t const *colours,
 	float time)
 {
 	static float uniforms[H2_MODEL_PASS_UNIFORMS][4];
@@ -765,7 +765,7 @@ struct h2_model_material_extension const *h2_material_model_extension_get(
 	void const *shader_model)
 {
 	struct h2_model_material_extension const *extension;
-	unsigned long magic;
+	uint32_t magic;
 
 	if (!shader_model)
 		return NULL;
@@ -779,8 +779,8 @@ boolean h2_material_model_pass_wanted(
 	struct h2_model_material_extension const *extension,
 	boolean compressed_vertices)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen;
 	static int disabled = -1;
 
 	/* (HALO_H2_NO_MODEL_PASS=1: none - live, @set in tests) */
@@ -818,8 +818,8 @@ void h2_material_model_pass_program(
 		return;
 	}
 	{
-		extern volatile unsigned long halo_settings_generation;
-		static unsigned long settings_seen;
+		extern volatile uint32_t halo_settings_generation;
+		static uint32_t settings_seen;
 
 		if (brightness < 0.0f || settings_seen != halo_settings_generation)
 		{
@@ -833,8 +833,8 @@ void h2_material_model_pass_program(
 	pass tints the light without the shiny pass's 2x - HALO_H2_MODEL_ENV_SPECULAR,
 	live, its share) */
 	{
-		extern volatile unsigned long halo_settings_generation;
-		static unsigned long env_seen;
+		extern volatile uint32_t halo_settings_generation;
+		static uint32_t env_seen;
 
 		if (env_specular < 0.0f || env_seen != halo_settings_generation)
 		{
@@ -865,8 +865,8 @@ void h2_material_model_pass_program(
 	/* (the sky light's share of the specular light - HALO_H2_MODEL_SPECULAR_SKY,
 	live) */
 	{
-		extern volatile unsigned long halo_settings_generation;
-		static unsigned long sky_seen;
+		extern volatile uint32_t halo_settings_generation;
+		static uint32_t sky_seen;
 		static float sky = -1.0f;
 
 		if (sky < 0.0f || sky_seen != halo_settings_generation)
@@ -903,8 +903,8 @@ void h2_material_model_pass_program(
 	shroud's top barely lit, the frame's top edges grey) */
 	if (mode == _h2_model_pass_specular_first_person && !(extension->flags & _h2_model_material_env_specular_bit))
 	{
-		extern volatile unsigned long halo_settings_generation;
-		static unsigned long fp_seen;
+		extern volatile uint32_t halo_settings_generation;
+		static uint32_t fp_seen;
 		static float fp_gain = -1.0f;
 		static float const brightnesses[4] = { 1.0f, 1.5f, 2.0f, 3.0f };
 
@@ -971,8 +971,8 @@ void h2_material_model_pass_program(
 float h2_material_model_environment_gain(
 	struct h2_model_material_extension const *extension)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen;
 	static float gain = -1.0f, pass_gain = 1.0f;
 
 	if (!extension || h2_materials_tier() != _h2_materials_full)

@@ -345,7 +345,7 @@ static struct h2v_kind
 	char const *collection;
 	char const *base;
 	struct h2v_skeleton_node const *skeleton;
-	long skeleton_count;
+	int32_t skeleton_count;
 	struct h2v_rename const *names;
 	struct h2v_piece pieces[H2V_MAXIMUM_PIECES];
 	char const *gun;
@@ -589,11 +589,11 @@ static struct h2v_kind
 
 struct h2v_vehicle
 {
-	long kind;
+	int32_t kind;
 	char name[64];
 	struct h2w_model model;
-	long base_vehicle;          /* the kit's */
-	long tag;                   /* its tags' first (from the vehicles' first), 1 or 1 + H2V_GUN_TAGS of them */
+	int32_t base_vehicle;          /* the kit's */
+	int32_t tag;                   /* its tags' first (from the vehicles' first), 1 or 1 + H2V_GUN_TAGS of them */
 	/* (a Gauss Warthog's) Halo 2's gun's fields */
 	float gun_rounds_per_second;
 	float gun_illumination_recovery;   /* (its barrel's @A0: seconds its light fades over after a round) */
@@ -606,19 +606,19 @@ struct h2v_vehicle
 	button: its shots a second - one each fire recovery time -, its
 	projectile's speed, gravity scale and guided turn rate) */
 	float gun2_rate, gun2_velocity, gun2_gravity, gun2_guided;
-	long gun2_projectile;       /* (Halo 2's: its damage and effects, h2w_projectile_write) */
+	int32_t gun2_projectile;       /* (Halo 2's: its damage and effects, h2w_projectile_write) */
 	float gun_damage[3];
 	float gun_radius[2];
-	long gun_damage_tag;        /* Halo 2's gun's damage effect (NONE: none): its damage groups (h2_damage.c) */
-	long gun_detonation_tag;    /* its projectile's detonation damage effect, Halo 2's (NONE: none) */
+	int32_t gun_damage_tag;        /* Halo 2's gun's damage effect (NONE: none): its damage groups (h2_damage.c) */
+	int32_t gun_detonation_tag;    /* its projectile's detonation damage effect, Halo 2's (NONE: none) */
 	boolean gun_impact;         /* its projectile has an impact damage of Halo 2's (gun_damage_tag's) */
-	long gun2_impact_tag;       /* (the Scorpion: its stand-in's second trigger its machine gun) Halo 2's second barrel's bullet's damage */
+	int32_t gun2_impact_tag;       /* (the Scorpion: its stand-in's second trigger its machine gun) Halo 2's second barrel's bullet's damage */
 	struct h2vd_definition *damage;     /* its damage sections, Halo 2's (h2v_damage_read; NULL none) */
 	/* (own body) Halo 2's physics model's convex shapes (its polyhedra's
 	boxes: centre, half extents), made its hull's spheres against the world */
-	long shape_count;
+	int32_t shape_count;
 	float shapes[12][6];
-	long damage_effects[H2VD_DEFINITION_NAMES];     /* (its names' effects: Halo 2's tags, NONE a debris name) */
+	int32_t damage_effects[H2VD_DEFINITION_NAMES];     /* (its names' effects: Halo 2's tags, NONE a debris name) */
 	short gun_sound;            /* (h2w.sounds': its firing effect's sound, Halo 2's; NONE none) */
 	/* Halo 2's driving (h2v_vehicle_make) */
 	float driving[9];
@@ -628,32 +628,32 @@ struct h2v_vehicle
 	float shield[4];            /* (its damage info's) shield vitality, minimum stun damage, stun time, recharge time (none: 0) */
 	/* (its damage info's damage seats: a seat's label, its direct scale,
 	fall-off radius, maximum and minimum transfer scales; h2_damage.c) */
-	long damage_seat_count;
+	int32_t damage_seat_count;
 	/* (its seats' labels and maximum relative velocities: boarding, H2
 	unit_object_type.cpp's seat test - a boarder no faster or slower than
 	the vehicle by more than it) */
-	long seat_count;
+	int32_t seat_count;
 	struct h2v_seat
 	{
 		char label[32];
 		char marker[32];        /* (its marker name, 8) */
 		float maximum_relative_velocity;
 		float entry_radius;         /* (0x98) how near a unit is to enter it (Halo 2's 1.25..2; this engine's 1) */
-		unsigned long flags;
+		uint32_t flags;
 		char camera_marker[32];     /* (0x60, as h2w_name writes it) its camera's marker */
 		float camera_pitch[2];      /* (0x6C, 0x70) its camera's pitch range */
 		/* (0x74, its first camera track's control points - a position and an
 		orientation each -, h2v_seat_track_write; track_slot its tag's place
 		among the vehicle's seat tracks, h2v_seat_track_tag; NONE none) */
-		long camera_point_count;
+		int32_t camera_point_count;
 		float camera_points[16][7];
-		long track_slot;
+		int32_t track_slot;
 	} seats[16];
 	/* (its child objects' seats - the Warthog's gunner on its turret -: for
 	their cameras alone, h2v_seat_track_tag; their slots after the seats') */
-	long child_seat_count;
+	int32_t child_seat_count;
 	struct h2v_seat child_seats[4];
-	long seat_track_count;
+	int32_t seat_track_count;
 	/* (its sliding: maximum left and right slide, acceleration and
 	deceleration, a Ghost's strafe) */
 	float slide[4];
@@ -680,7 +680,7 @@ struct h2v_vehicle
 	/* (own_collision: Halo 2's collision model and render model tags - its
 	"<name> collision" -, its gunner's seat's camera: marker, pitch range
 	and its first track's control points - its "<name> camera") */
-	long h2_collision, h2_render_model;
+	int32_t h2_collision, h2_render_model;
 	/* (own graph) each node's Halo 2 frame before it was unturned: its
 	default turn in the model (W, rows: local to model), its parent's (Wp),
 	its default translation from its Halo 2 parent, its translation here
@@ -700,10 +700,10 @@ struct h2v_vehicle
 	/* (its hatch or canopy overlays: each piece's "combat:opening" made an
 	overlay, h2v_hatch_make; hatch_count 0 none) */
 	short hatches[2];
-	long hatch_count;   /* (their function: H2V_HATCH_FUNCTION) */
+	int32_t hatch_count;   /* (their function: H2V_HATCH_FUNCTION) */
 	char camera_marker[32];
 	float camera_pitch[2];
-	long camera_point_count;
+	int32_t camera_point_count;
 	float camera_points[16][7];
 };
 
@@ -749,48 +749,48 @@ static char const *const h2v_region_merge[] =
 
 static struct
 {
-	long count;
+	int32_t count;
 	struct h2v_vehicle *vehicles[H2V_MAXIMUM_VEHICLES];
-	long kit_rocket;            /* (the gauss cannon's bolt's stand-in: its detonation) */
-	long kit_bolt;              /* (its look: the plasma rifle's charged bolt's attachments - its glow, its light) */
-	long kit_smoke, kit_fire_explosion;   /* (a vehicle's damage smoke, its death: the frag grenade's) */
-	long kit_item;              /* (the debris' item fields: the assault rifle's - its bounce sound, its material effects) */
-	long kit_damage;            /* (a gun whose projectile has no impact damage of its own - the Scorpion's shell -: the assault rifle bullet's, made Halo 2's) */
-	long debris_count;
+	int32_t kit_rocket;            /* (the gauss cannon's bolt's stand-in: its detonation) */
+	int32_t kit_bolt;              /* (its look: the plasma rifle's charged bolt's attachments - its glow, its light) */
+	int32_t kit_smoke, kit_fire_explosion;   /* (a vehicle's damage smoke, its death: the frag grenade's) */
+	int32_t kit_item;              /* (the debris' item fields: the assault rifle's - its bounce sound, its material effects) */
+	int32_t kit_damage;            /* (a gun whose projectile has no impact damage of its own - the Scorpion's shell -: the assault rifle bullet's, made Halo 2's) */
+	int32_t debris_count;
 	struct h2v_debris *debris[H2V_MAXIMUM_DEBRIS];
 	/* (Halo 2's garbage the vehicles' damage effects throw, not in
 	h2v_debris_names: its name and its render model's tag name) */
-	long extra_debris_count;
+	int32_t extra_debris_count;
 	char extra_debris[H2V_MAXIMUM_EXTRA_DEBRIS][2][96];
 	/* (Halo 2's boarders' blow on a hatch - the Wraith's, the Scorpion's:
 	the Spartan's boarding melee damage, NONE none; its tag the last,
 	"h2\\vehicles\\boarding melee": h2_vehicle_damage.c) */
-	long board_melee;
+	int32_t board_melee;
 	/* Halo 2's damage effects the vehicles' damage responses deal (their
 	transition damage effects - a death's blast -), made jpt!s:
 	h2\\vehicles\\damage\\<its name> */
-	long blast_count;
+	int32_t blast_count;
 	struct h2_cache *cache_for_names;   /* (h2_vehicles_tag_name's: the blasts' names) */
-	long blasts[16];
+	int32_t blasts[16];
 	/* Halo 2's damage effects the campaign level's scripts name (damage_new,
 	damage_players: 01b's boarding craft shakes, shockwaves, carrier flyby,
 	glass breaker), made jpt!s before the boarding melee: h2\\<its Halo 2
 	name>, found by it in h2_scripts.c */
-	long script_damage_count;
-	long script_damages[32];
-	long kit_blast;             /* (their base: the kit's frag grenade's explosion - an area damage) */
+	int32_t script_damage_count;
+	int32_t script_damages[32];
+	int32_t kit_blast;             /* (their base: the kit's frag grenade's explosion - an area damage) */
 	float splatter[4];          /* (the players' collision damage limits: the Spartan's obje +0x70..0x7C) */
 } h2v;
 
 /* (h3_vehicles.c, which h2_level.c compiles after h3_weapons.c: Halo 3's
 vehicles on the rows from the first h3 one) */
-static boolean h3_vehicles_replaces(long kind);
+static boolean h3_vehicles_replaces(int32_t kind);
 static void h3_vehicles_gather(struct build *build);
-H2_ALIGN static long h2v_h3_kind_first(void)
+H2_ALIGN static int32_t h2v_h3_kind_first(void)
 {
-	long k;
+	int32_t k;
 
-	for (k = 0; k < (long)(sizeof(h2v_kinds) / sizeof(h2v_kinds[0])) && !h2v_kinds[k].h3; k++)
+	for (k = 0; k < (int32_t)(sizeof(h2v_kinds) / sizeof(h2v_kinds[0])) && !h2v_kinds[k].h3; k++)
 		;
 	return k;
 }
@@ -798,11 +798,11 @@ H2_ALIGN static long h2v_h3_kind_first(void)
 
 /* ---------- private code */
 
-static long h2v_tags(struct h2v_vehicle const *v);
+static int32_t h2v_tags(struct h2v_vehicle const *v);
 
-H2_ALIGN static long h2v_tag_named(struct h2_cache *cache, unsigned long group, char const *name)
+H2_ALIGN static int32_t h2v_tag_named(struct h2_cache *cache, uint32_t group, char const *name)
 {
-	long i;
+	int32_t i;
 
 	/* (no Halo 2 map: a Halo 3 level's sandbox, h3_sandbox.c) */
 	if (!cache)
@@ -821,9 +821,9 @@ H2_ALIGN static long h2v_tag_named(struct h2_cache *cache, unsigned long group, 
 name (the Spectre's plasma gun: render model "plasma", its model
 "plasma_turret"): the first hlmt whose render model it is, preferring one
 with a collision model */
-H2_ALIGN static long h2v_piece_hlmt(struct h2_cache *cache, char const *render_model)
+H2_ALIGN static int32_t h2v_piece_hlmt(struct h2_cache *cache, char const *render_model)
 {
-	long exact = h2v_tag_named(cache, 'hlmt', render_model), render = h2v_tag_named(cache, 'mode', render_model), i, found = NONE;
+	int32_t exact = h2v_tag_named(cache, 'hlmt', render_model), render = h2v_tag_named(cache, 'mode', render_model), i, found = NONE;
 	struct h2_cache_tag c;
 
 	if (exact != NONE)
@@ -848,12 +848,12 @@ from_model (an unturned model's): a node the model has placed where its
 default is (its inverse's place, less its parent's), not at the
 skeleton's translation - a vehicle on a rig not its own (the Wraith's
 mortar at its hull's "turret" marker) */
-H2_ALIGN static boolean h2v_model_reorder(struct h2w_model *m, struct h2v_skeleton_node const *skeleton, long count, boolean from_model)
+H2_ALIGN static boolean h2v_model_reorder(struct h2w_model *m, struct h2v_skeleton_node const *skeleton, int32_t count, boolean from_model)
 {
 	struct h2w_node nodes[H2W_MAXIMUM_NODES];
 	short map[H2W_MAXIMUM_NODES];
 	float world[H2V_MAXIMUM_SKELETON][3];
-	long i, k, p;
+	int32_t i, k, p;
 
 	if (count > H2V_MAXIMUM_SKELETON || count > H2W_MAXIMUM_NODES)
 		return FALSE;
@@ -918,7 +918,7 @@ H2_ALIGN static boolean h2v_model_reorder(struct h2w_model *m, struct h2v_skelet
 	for (p = 0; p < m->made.part_count; p++)
 	{
 		struct model_part_made *part = &m->made.parts[p];
-		unsigned char *side = part->vertices + (unsigned long)part->vertex_count * 32;
+		unsigned char *side = part->vertices + (uint32_t)part->vertex_count * 32;
 
 		for (i = 0; i < part->vertex_count; i++)
 		{
@@ -934,7 +934,7 @@ their default places), its markers moved to stay where they were */
 H2_ALIGN static void h2v_model_unturn(struct h2w_model *m)
 {
 	float places[H2W_MAXIMUM_NODES][3];
-	long i;
+	int32_t i;
 	int c;
 
 	for (i = 0; i < m->node_count; i++)
@@ -979,7 +979,7 @@ H2_ALIGN static void h2v_model_unturn(struct h2w_model *m)
 h2v_model_unturn reads it); FALSE if the model has no marker so named */
 H2_ALIGN static boolean h2v_marker_place(struct h2w_model const *m, char const *name, float place[3])
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < m->marker_count; i++)
 	{
@@ -1093,7 +1093,7 @@ H2_ALIGN static void h2v_native_begin(struct h2v_vehicle *v)
 {
 	struct h2w_model *m = &v->model;
 	float error[2] = { 0.0f, 0.0f };
-	long n;
+	int32_t n;
 	int c;
 
 	for (n = 0; n < m->node_count; n++)
@@ -1122,7 +1122,7 @@ H2_ALIGN static void h2v_native_begin(struct h2v_vehicle *v)
 		}
 	}
 	v->convention = error[1] < error[0] ? 1 : 0;
-	platform_log("h2 vehicles: %s: its own rig, %ld nodes (Halo 2's turns agree %s: %.4f against %.4f)", v->name, m->node_count,
+	platform_log("h2 vehicles: %s: its own rig, %d nodes (Halo 2's turns agree %s: %.4f against %.4f)", v->name, m->node_count,
 		v->convention ? "transposed" : "as written", error[v->convention], error[!v->convention]);
 }
 
@@ -1132,7 +1132,7 @@ H2_ALIGN static void h2v_native_finish(struct h2v_vehicle *v)
 {
 	struct h2w_model *m = &v->model;
 	float places[H2W_MAXIMUM_NODES][3];
-	long n;
+	int32_t n;
 	int c;
 
 	for (n = 0; n < m->node_count; n++)
@@ -1157,9 +1157,9 @@ vehicle's base poses keep it: their node flags (static rotation,
 translation, scale, then animated) not at the data's end but right after
 its animated codec's data - found as the place whose flags' bits count
 the codecs' nodes (a Banshee's canopy, a Wraith's hatch) */
-H2_ALIGN static long h2v_bits(unsigned char const *p, long bytes)
+H2_ALIGN static int32_t h2v_bits(unsigned char const *p, int32_t bytes)
 {
-	long count = 0, i;
+	int32_t count = 0, i;
 
 	for (i = 0; i < bytes; i++)
 	{
@@ -1171,12 +1171,12 @@ H2_ALIGN static long h2v_bits(unsigned char const *p, long bytes)
 	return count;
 }
 
-H2_ALIGN static boolean h2v_animation_decode(struct build *build, unsigned long entry, long node_count, struct h2w_samples *s)
+H2_ALIGN static boolean h2v_animation_decode(struct build *build, uint32_t entry, int32_t node_count, struct h2w_samples *s)
 {
 	struct h2_cache *cache = build->cache;
 	unsigned char const *e, *d;
-	unsigned long size, static_size, at;
-	long static_bytes, animated_bytes, each;
+	uint32_t size, static_size, at;
+	int32_t static_bytes, animated_bytes, each;
 
 	if (h2w_animation_decode(build, entry, node_count, s))
 		return TRUE;
@@ -1194,7 +1194,7 @@ H2_ALIGN static boolean h2v_animation_decode(struct build *build, unsigned long 
 	{
 		return FALSE;
 	}
-	for (at = static_size + 0x30; at + (unsigned long)(static_bytes + animated_bytes) <= size; at += 4)
+	for (at = static_size + 0x30; at + (uint32_t)(static_bytes + animated_bytes) <= size; at += 4)
 	{
 		unsigned char const *f = d + at;
 		int c;
@@ -1228,12 +1228,12 @@ from the opening's first frame (the shut hatch), so the vehicle's object
 overlay plays it over whatever pose it has (objects.c: rotation overlay
 times base, translation added), its frame the hatch function (D out,
 h2_vehicles_write) */
-H2_ALIGN static void h2v_hatch_make(struct h2w_graph *graph, struct h2v_vehicle *v, struct h2w_samples const *base, long piece)
+H2_ALIGN static void h2v_hatch_make(struct h2w_graph *graph, struct h2v_vehicle *v, struct h2w_samples const *base, int32_t piece)
 {
 	struct h2w_samples o;
 	struct h2w_animation *a;
 	char name[48];
-	long n, f;
+	int32_t n, f;
 	boolean any = FALSE;
 
 	if (v->hatch_count >= 2 || graph->animation_count >= H2W_MAXIMUM_ANIMATIONS || base->frames < 2)
@@ -1259,7 +1259,7 @@ H2_ALIGN static void h2v_hatch_make(struct h2w_graph *graph, struct h2v_vehicle 
 			o.rotation_animated[n] = TRUE;
 			any = TRUE;
 			if (getenv("HALO_H2_DEBUG"))
-				platform_log("h2 vehicles: %s: hatch turns node %ld '%s'", v->name, n, graph->nodes[n].name);
+				platform_log("h2 vehicles: %s: hatch turns node %d '%s'", v->name, n, graph->nodes[n].name);
 		}
 		if (base->translation[n] && base->translation_animated[n] && (o.translation[n] = malloc(sizeof(float) * 3 * (size_t)o.frames)))
 		{
@@ -1274,7 +1274,7 @@ H2_ALIGN static void h2v_hatch_make(struct h2w_graph *graph, struct h2v_vehicle 
 			any = TRUE;
 		}
 	}
-	snprintf(name, sizeof(name), "%ld:hatch", piece);
+	snprintf(name, sizeof(name), "%d:hatch", piece);
 	a = &graph->animations[graph->animation_count];
 	if (any && h2w_animation_make(graph, &v->model, &o, _animation_overlay, name, a))
 	{
@@ -1302,14 +1302,14 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 	struct h2_cache *cache = build->cache;
 	struct h2v_kind const *k = &h2v_kinds[v->kind];
 	struct h2w_graph *graph = calloc(1, sizeof(*graph));
-	long n, p;
+	int32_t n, p;
 
 	if (!graph)
 		return NULL;
 	graph->node_count = v->model.node_count;
 	for (n = 0; n < graph->node_count; n++)
 	{
-		long c;
+		int32_t c;
 
 		snprintf(graph->nodes[n].name, sizeof(graph->nodes[n].name), "%s", v->model.nodes[n].name);
 		graph->nodes[n].parent = v->model.nodes[n].parent;
@@ -1331,8 +1331,8 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 	}
 	for (p = 0; p < H2V_MAXIMUM_PIECES && k->pieces[p].render_model; p++)
 	{
-		long jmad = h2v_tag_named(cache, 'jmad', k->pieces[p].render_model), node_count, animation_count, screen_count, i;
-		unsigned long nodes, animations, screens = 0;
+		int32_t jmad = h2v_tag_named(cache, 'jmad', k->pieces[p].render_model), node_count, animation_count, screen_count, i;
+		uint32_t nodes, animations, screens = 0;
 		short map[H2W_MAXIMUM_GRAPH_NODES];
 		struct h2_cache_tag t;
 
@@ -1347,12 +1347,12 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 		{
 			char name[32];
 
-			h2w_name(cache, h2_cache_read32(cache, nodes + 0x20 * (unsigned long)i), name, sizeof(name));
+			h2w_name(cache, h2_cache_read32(cache, nodes + 0x20 * (uint32_t)i), name, sizeof(name));
 			map[i] = h2w_model_node(&v->model, name);
 		}
 		for (i = 0; i < animation_count && graph->animation_count < H2W_MAXIMUM_ANIMATIONS; i++)
 		{
-			unsigned long entry = animations + 0x60 * (unsigned long)i;
+			uint32_t entry = animations + 0x60 * (uint32_t)i;
 			unsigned char const *e = h2_cache_at(cache, entry, 0x60);
 			struct h2w_samples s, kept;
 			char h2_name[48], name[48];
@@ -1363,12 +1363,12 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 			if (!e || (type = e[0x10]) > 1)
 				continue;
 			h2_cache_string(cache, read32(e), h2_name, sizeof(h2_name));
-			snprintf(name, sizeof(name), "%ld:%s", p, h2_name);
+			snprintf(name, sizeof(name), "%d:%s", p, h2_name);
 			if (!h2v_animation_decode(build, entry, node_count, &s))
 			{
 				if (getenv("HALO_H2_CODEC_DEBUG"))
 				{
-					unsigned long size = read32(e + 0x28), at;
+					uint32_t size = read32(e + 0x28), at;
 					unsigned char const *d = h2_cache_at(cache, read32(e + 0x2C), size);
 					char hex[1200];
 					int length = 0;
@@ -1379,8 +1379,8 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 					platform_log("h2 vehicles: entry 0x30.. %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
 						e[0x30], e[0x31], e[0x32], e[0x33], e[0x34], e[0x35], e[0x36], e[0x37], e[0x38], e[0x39], e[0x3a], e[0x3b], e[0x3c], e[0x3d], e[0x3e], e[0x3f]);
 				}
-				platform_log("h2 vehicles: %s: animation %s not decoded (frames %d size %lu at %lx flags %d %d static %d, codec %d)", v->name, name,
-					(int)read16(e + 0x14), (unsigned long)read32(e + 0x28), (unsigned long)read32(e + 0x2C), (int)e[0x30], (int)e[0x31],
+				platform_log("h2 vehicles: %s: animation %s not decoded (frames %d size %u at %x flags %d %d static %d, codec %d)", v->name, name,
+					(int)read16(e + 0x14), (uint32_t)read32(e + 0x28), (uint32_t)read32(e + 0x2C), (int)e[0x30], (int)e[0x31],
 					(int)read16(e + 0x36), h2_cache_at(cache, read32(e + 0x2C) + read16(e + 0x36), 1) ? (int)*(unsigned char const *)h2_cache_at(cache, read32(e + 0x2C) + read16(e + 0x36), 1) : -1);
 				continue;
 			}
@@ -1399,7 +1399,7 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 			{
 				short m = map[n];
 				struct h2v_native_node const *o;
-				long f;
+				int32_t f;
 
 				if (m < 0 || m >= graph->node_count || kept.rotation[m] || kept.translation[m] || kept.scale[m])
 					continue;
@@ -1462,7 +1462,7 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 			v->has_screen[graph->animation_count] = FALSE;
 			if (screen >= 0 && screen < screen_count)
 			{
-				unsigned char const *b = h2_cache_at(cache, screens + 0x1C * (unsigned long)screen, 0x1C);
+				unsigned char const *b = h2_cache_at(cache, screens + 0x1C * (uint32_t)screen, 0x1C);
 
 				if (b)
 				{
@@ -1497,11 +1497,11 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 			h2w_samples_free(&kept);
 		}
 	}
-	platform_log("h2 vehicles: %s: its graph Halo 2's, %ld nodes, %ld animations", v->name, graph->node_count, graph->animation_count);
+	platform_log("h2 vehicles: %s: its graph Halo 2's, %d nodes, %d animations", v->name, graph->node_count, graph->animation_count);
 	if (getenv("HALO_H2_DEBUG"))
 	{
 		for (n = 0; n < graph->animation_count; n++)
-			platform_log("h2 vehicles: %s: animation %ld '%s' type %d, %d frames%s", v->name, n, graph->animations[n].name,
+			platform_log("h2 vehicles: %s: animation %d '%s' type %d, %d frames%s", v->name, n, graph->animations[n].name,
 				(int)graph->animations[n].type, (int)graph->animations[n].frame_count, v->has_screen[n] ? ", a screen" : "");
 	}
 	if (!graph->animation_count)
@@ -1515,7 +1515,7 @@ H2_ALIGN static struct h2w_graph *h2v_graph_make(struct build *build, struct h2v
 /* (h2v_physics_read) a rigid body's place (its node's space, or the model's
 for node -1) in the model's space: its node's default, as its inverse - the
 render model's node's 0x2C - gives it */
-static void h2v_body_place(struct h2_cache *cache, unsigned long nodes, long node_count, long node, float const *local, float *place)
+static void h2v_body_place(struct h2_cache *cache, uint32_t nodes, int32_t node_count, int32_t node, float const *local, float *place)
 {
 	int c;
 
@@ -1525,7 +1525,7 @@ static void h2v_body_place(struct h2_cache *cache, unsigned long nodes, long nod
 		int q;
 
 		for (q = 0; q < 12; q++)
-			inv[q] = h2w_read_real(cache, nodes + 0x60 * (unsigned long)node + 0x2C + 4 * (unsigned long)q);
+			inv[q] = h2w_read_real(cache, nodes + 0x60 * (uint32_t)node + 0x2C + 4 * (uint32_t)q);
 		for (c = 0; c < 3; c++)
 			d[c] = local[c] - inv[9 + c];
 		for (c = 0; c < 3; c++)
@@ -1543,13 +1543,13 @@ static void h2v_body_place(struct h2_cache *cache, unsigned long nodes, long nod
 4 a polyhedron (0x120 each at 0x70: its vertices - count +0x100 - in rows of
 four x, y, z, 0x30 a row, +0x68 rows; up to three rows inside the shape at
 +0x70, more in the block at 0x78, each polyhedron's after the last's) */
-static void h2v_hull_shape_read(struct h2_cache *cache, struct h2vp_definition *p, unsigned long phmo, short type, short index,
-	unsigned long nodes, long node_count, long node)
+static void h2v_hull_shape_read(struct h2_cache *cache, struct h2vp_definition *p, uint32_t phmo, short type, short index,
+	uint32_t nodes, int32_t node_count, int32_t node)
 {
 	struct h2vp_hull_shape *shape;
 	float (*out)[3] = p->hull_vertices;
-	long used = 0, s, count = 0;
-	unsigned long block = 0, at;
+	int32_t used = 0, s, count = 0;
+	uint32_t block = 0, at;
 
 	for (s = 0; s < p->hull_shape_count; s++)
 		used += p->hull_shapes[s].vertex_count;
@@ -1563,14 +1563,14 @@ static void h2v_hull_shape_read(struct h2_cache *cache, struct h2vp_definition *
 
 		if (!h2_cache_block(cache, phmo + 0x60, 0xB0, &count, &block) || index < 0 || index >= count || used + 8 > H2VP_MAXIMUM_HULL_VERTICES)
 			return;
-		at = block + 0xB0 * (unsigned long)index;
+		at = block + 0xB0 * (uint32_t)index;
 		for (c = 0; c < 3; c++)
 		{
-			half[c] = h2w_read_real(cache, at + 0x40 + 4 * (unsigned long)c);
-			move[c] = h2w_read_real(cache, at + 0xA0 + 4 * (unsigned long)c);
-			axes[c] = h2w_read_real(cache, at + 0x70 + 4 * (unsigned long)c);
-			axes[3 + c] = h2w_read_real(cache, at + 0x80 + 4 * (unsigned long)c);
-			axes[6 + c] = h2w_read_real(cache, at + 0x90 + 4 * (unsigned long)c);
+			half[c] = h2w_read_real(cache, at + 0x40 + 4 * (uint32_t)c);
+			move[c] = h2w_read_real(cache, at + 0xA0 + 4 * (uint32_t)c);
+			axes[c] = h2w_read_real(cache, at + 0x70 + 4 * (uint32_t)c);
+			axes[3 + c] = h2w_read_real(cache, at + 0x80 + 4 * (uint32_t)c);
+			axes[6 + c] = h2w_read_real(cache, at + 0x90 + 4 * (uint32_t)c);
 		}
 		for (corner = 0; corner < 8; corner++)
 		{
@@ -1584,37 +1584,37 @@ static void h2v_hull_shape_read(struct h2_cache *cache, struct h2vp_definition *
 	}
 	else if (type == 4)
 	{
-		unsigned long rows, external = 0;
-		long external_count = 0, first_row = 0, q, row_count, vertices, v;
+		uint32_t rows, external = 0;
+		int32_t external_count = 0, first_row = 0, q, row_count, vertices, v;
 
 		if (!h2_cache_block(cache, phmo + 0x70, 0x120, &count, &block) || index < 0 || index >= count)
 			return;
 		h2_cache_block(cache, phmo + 0x78, 0x30, &external_count, &external);
 		for (q = 0; q < index; q++)
 		{
-			long size = (long)h2_cache_read32(cache, block + 0x120 * (unsigned long)q + 0x68);
+			int32_t size = (int32_t)h2_cache_read32(cache, block + 0x120 * (uint32_t)q + 0x68);
 
 			if (size > 3)
 				first_row += size;
 		}
-		at = block + 0x120 * (unsigned long)index;
-		row_count = (long)h2_cache_read32(cache, at + 0x68);
-		vertices = (long)h2_cache_read32(cache, at + 0x100);
+		at = block + 0x120 * (uint32_t)index;
+		row_count = (int32_t)h2_cache_read32(cache, at + 0x68);
+		vertices = (int32_t)h2_cache_read32(cache, at + 0x100);
 		if (row_count <= 0 || vertices < 4 || vertices > row_count * 4 || used + vertices > H2VP_MAXIMUM_HULL_VERTICES ||
 			(row_count > 3 && first_row + row_count > external_count))
 		{
-			platform_log("h2 vehicles: physics model polyhedron %d: %ld rows, %ld vertices (block row %ld of %ld): left out", (int)index, row_count,
+			platform_log("h2 vehicles: physics model polyhedron %d: %d rows, %d vertices (block row %d of %d): left out", (int)index, row_count,
 				vertices, first_row, external_count);
 			return;
 		}
-		rows = row_count > 3 ? external + 0x30 * (unsigned long)first_row : at + 0x70;
+		rows = row_count > 3 ? external + 0x30 * (uint32_t)first_row : at + 0x70;
 		for (v = 0; v < vertices; v++)
 		{
 			float local[3];
 			int c;
 
 			for (c = 0; c < 3; c++)
-				local[c] = h2w_read_real(cache, rows + 0x30 * (unsigned long)(v / 4) + 0x10 * (unsigned long)c + 4 * (unsigned long)(v % 4));
+				local[c] = h2w_read_real(cache, rows + 0x30 * (uint32_t)(v / 4) + 0x10 * (uint32_t)c + 4 * (uint32_t)(v % 4));
 			h2v_body_place(cache, nodes, node_count, node, local, out[used + v]);
 		}
 		shape->vertex_count = vertices;
@@ -1633,20 +1633,20 @@ static void h2v_hull_shape_read(struct h2_cache *cache, struct h2vp_definition *
 /* whether a rigid body's permutation is its region's living one: "base"
 (the Scorpion's physics model has a whole second hull as "destroyed"), or
 the region's only one: regions 0xC0 (0xC each: name, permutations) */
-static boolean h2v_body_living(struct h2_cache *cache, unsigned long phmo, short region, short permutation)
+static boolean h2v_body_living(struct h2_cache *cache, uint32_t phmo, short region, short permutation)
 {
-	long regions = 0, permutations = 0;
-	unsigned long regions_at = 0, permutations_at = 0;
+	int32_t regions = 0, permutations = 0;
+	uint32_t regions_at = 0, permutations_at = 0;
 	char name[64];
 
 	if (!h2_cache_block(cache, phmo + 0xC0, 0xC, &regions, &regions_at) || region < 0 || region >= regions ||
-		!h2_cache_block(cache, regions_at + 0xC * (unsigned long)region + 4, 0xC, &permutations, &permutations_at))
+		!h2_cache_block(cache, regions_at + 0xC * (uint32_t)region + 4, 0xC, &permutations, &permutations_at))
 	{
 		return TRUE;
 	}
 	if (permutations <= 1 || permutation < 0 || permutation >= permutations)
 		return TRUE;
-	return !h2_cache_string(cache, h2_cache_read32(cache, permutations_at + 0xC * (unsigned long)permutation), name, sizeof(name)) ||
+	return !h2_cache_string(cache, h2_cache_read32(cache, permutations_at + 0xC * (uint32_t)permutation), name, sizeof(name)) ||
 		!strcmp(name, "base");
 }
 
@@ -1655,11 +1655,11 @@ rigid bodies (0x38, 0xA0 each: node +0, region +2, permutation +4, shape type
 +0x38 and index +0x3A - 14 a list, 0x68 each at 0x90: its count +0x20, its
 children's type and index 0x10 apart from +0x28 -, mass +0x40, centre of mass
 +0x50, inertia +0x60, +0x70, +0x80, each row 0x10) */
-static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct h2vp_definition *p, unsigned long phmo, unsigned long nodes,
-	long node_count)
+static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct h2vp_definition *p, uint32_t phmo, uint32_t nodes,
+	int32_t node_count)
 {
-	long bodies = 0, b;
-	unsigned long body = 0;
+	int32_t bodies = 0, b;
+	uint32_t body = 0;
 	float mass_total = 0.0f, sum[3] = { 0.0f, 0.0f, 0.0f }, inertia[9];
 	int c, r;
 
@@ -1670,15 +1670,15 @@ static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct 
 		return;
 	for (b = 0; b < bodies; b++)
 	{
-		unsigned long at = body + 0xA0 * (unsigned long)b;
-		unsigned long first = h2_cache_read32(cache, at), second = h2_cache_read32(cache, at + 4);
+		uint32_t at = body + 0xA0 * (uint32_t)b;
+		uint32_t first = h2_cache_read32(cache, at), second = h2_cache_read32(cache, at + 4);
 		short node = (short)(first & 0xFFFF), region = (short)(first >> 16), permutation = (short)(second & 0xFFFF);
 		float mass = h2w_read_real(cache, at + 0x40), local[3], place[3];
 
 		if (mass <= 0.0f || !h2v_body_living(cache, phmo, region, permutation))
 			continue;
 		for (c = 0; c < 3; c++)
-			local[c] = h2w_read_real(cache, at + 0x50 + 4 * (unsigned long)c);
+			local[c] = h2w_read_real(cache, at + 0x50 + 4 * (uint32_t)c);
 		h2v_body_place(cache, nodes, node_count, node, local, place);
 		for (c = 0; c < 3; c++)
 			sum[c] += place[c] * mass;
@@ -1691,8 +1691,8 @@ static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct 
 	p->hull_mass = mass_total;
 	for (b = 0; b < bodies; b++)
 	{
-		unsigned long at = body + 0xA0 * (unsigned long)b;
-		unsigned long first = h2_cache_read32(cache, at), second = h2_cache_read32(cache, at + 4), shape_word = h2_cache_read32(cache, at + 0x38);
+		uint32_t at = body + 0xA0 * (uint32_t)b;
+		uint32_t first = h2_cache_read32(cache, at), second = h2_cache_read32(cache, at + 4), shape_word = h2_cache_read32(cache, at + 0x38);
 		short node = (short)(first & 0xFFFF), region = (short)(first >> 16), permutation = (short)(second & 0xFFFF);
 		short type = (short)(shape_word & 0xFFFF), index = (short)(shape_word >> 16);
 		float mass = h2w_read_real(cache, at + 0x40), local[3], place[3], d[3], squared;
@@ -1710,7 +1710,7 @@ static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct 
 		}
 		/* (its inertia, and its mass's about the hull's centre) */
 		for (c = 0; c < 3; c++)
-			local[c] = h2w_read_real(cache, at + 0x50 + 4 * (unsigned long)c);
+			local[c] = h2w_read_real(cache, at + 0x50 + 4 * (uint32_t)c);
 		h2v_body_place(cache, nodes, node_count, node, local, place);
 		for (c = 0; c < 3; c++)
 			d[c] = place[c] - p->hull_center[c];
@@ -1719,24 +1719,24 @@ static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct 
 		{
 			for (c = 0; c < 3; c++)
 			{
-				inertia[3 * r + c] += h2w_read_real(cache, at + 0x60 + 0x10 * (unsigned long)r + 4 * (unsigned long)c) +
+				inertia[3 * r + c] += h2w_read_real(cache, at + 0x60 + 0x10 * (uint32_t)r + 4 * (uint32_t)c) +
 					mass * ((r == c ? squared : 0.0f) - d[r] * d[c]);
 			}
 		}
 		if (type == 14)
 		{
-			long lists = 0, l, count;
-			unsigned long list_block = 0, list;
+			int32_t lists = 0, l, count;
+			uint32_t list_block = 0, list;
 
 			if (!h2_cache_block(cache, phmo + 0x90, 0x68, &lists, &list_block) || index < 0 || index >= lists)
 				continue;
-			list = list_block + 0x68 * (unsigned long)index;
-			count = (long)h2_cache_read32(cache, list + 0x20);
+			list = list_block + 0x68 * (uint32_t)index;
+			count = (int32_t)h2_cache_read32(cache, list + 0x20);
 			if (count > 4)
-				platform_log("h2 vehicles: %s: a physics model list of %ld shapes: the first 4 of it", v->name, count);
+				platform_log("h2 vehicles: %s: a physics model list of %d shapes: the first 4 of it", v->name, count);
 			for (l = 0; l < count && l < 4; l++)
 			{
-				unsigned long child = h2_cache_read32(cache, list + 0x28 + 0x10 * (unsigned long)l);
+				uint32_t child = h2_cache_read32(cache, list + 0x28 + 0x10 * (uint32_t)l);
 
 				h2v_hull_shape_read(cache, p, phmo, (short)(child & 0xFFFF), (short)(child >> 16), nodes, node_count, node);
 			}
@@ -1745,17 +1745,17 @@ static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct 
 			h2v_hull_shape_read(cache, p, phmo, type, index, nodes, node_count, node);
 	}
 	memcpy(p->hull_inertia, inertia, sizeof(inertia));
-	platform_log("h2 vehicles: %s: rigid hull: mass %.1f (the model's %.1f), centre %.3f %.3f %.3f, inertia %.1f %.1f %.1f, %ld shapes",
+	platform_log("h2 vehicles: %s: rigid hull: mass %.1f (the model's %.1f), centre %.3f %.3f %.3f, inertia %.1f %.1f %.1f, %d shapes",
 		v->name, p->hull_mass, p->mass, p->hull_center[0], p->hull_center[1], p->hull_center[2], inertia[0], inertia[4], inertia[8], p->hull_shape_count);
 	if (getenv("HALO_H2_DEBUG"))
 	{
-		long s;
+		int32_t s;
 
 		for (s = 0; s < p->hull_shape_count; s++)
 		{
 			struct h2vp_hull_shape const *shape = &p->hull_shapes[s];
 			float low[3] = { 1e9f, 1e9f, 1e9f }, high[3] = { -1e9f, -1e9f, -1e9f };
-			long i;
+			int32_t i;
 
 			for (i = 0; i < shape->vertex_count; i++)
 			{
@@ -1767,7 +1767,7 @@ static void h2v_hull_read(struct h2_cache *cache, struct h2v_vehicle *v, struct 
 					high[c] = value > high[c] ? value : high[c];
 				}
 			}
-			platform_log("h2 vehicles: %s: hull shape %ld: %ld vertices, %.3f %.3f %.3f .. %.3f %.3f %.3f, friction %.2f restitution %.2f", v->name, s,
+			platform_log("h2 vehicles: %s: hull shape %d: %d vertices, %.3f %.3f %.3f .. %.3f %.3f %.3f, friction %.2f restitution %.2f", v->name, s,
 				shape->vertex_count, low[0], low[1], low[2], high[0], high[1], high[2], shape->friction, shape->restitution);
 		}
 	}
@@ -1788,10 +1788,10 @@ static boolean h2v_physics_quiet;
 
 H2_ALIGN static void h2v_death_push_read(struct h2_cache *cache, struct h2v_vehicle *v, struct h2vp_definition *p)
 {
-	long hlmt = h2v_tag_named(cache, 'hlmt', h2v_kinds[v->kind].pieces[0].render_model);
+	int32_t hlmt = h2v_tag_named(cache, 'hlmt', h2v_kinds[v->kind].pieces[0].render_model);
 	struct h2_cache_tag t;
-	long count, section_count, s;
-	unsigned long info, sections;
+	int32_t count, section_count, s;
+	uint32_t info, sections;
 
 	if (hlmt == NONE || !h2_cache_tag_get(cache, hlmt, &t) || !h2_cache_block(cache, t.address + 0x60, 0xF8, &count, &info) || count < 1 ||
 		!h2_cache_block(cache, info + 0xBC, 0x38, &section_count, &sections))
@@ -1800,16 +1800,16 @@ H2_ALIGN static void h2v_death_push_read(struct h2_cache *cache, struct h2v_vehi
 	}
 	for (s = 0; s < section_count && !p->has_death_push; s++)
 	{
-		long response_count, r;
-		unsigned long responses;
+		int32_t response_count, r;
+		uint32_t responses;
 
-		if (!h2_cache_block(cache, sections + 0x38 * (unsigned long)s + 0xC, 0x50, &response_count, &responses))
+		if (!h2_cache_block(cache, sections + 0x38 * (uint32_t)s + 0xC, 0x50, &response_count, &responses))
 			continue;
 		for (r = 0; r < response_count && !p->has_death_push; r++)
 		{
-			unsigned long response = responses + 0x50 * (unsigned long)r;
-			long effect = h2_cache_reference(cache, response + 0xC), event_count, e, location_count;
-			unsigned long events, locations;
+			uint32_t response = responses + 0x50 * (uint32_t)r;
+			int32_t effect = h2_cache_reference(cache, response + 0xC), event_count, e, location_count;
+			uint32_t events, locations;
 			struct h2_cache_tag et;
 
 			if ((h2_cache_read32(cache, response + 0x20) & 0xFFFF) != 4 || effect == NONE || !h2_cache_tag_get(cache, effect, &et) ||
@@ -1820,22 +1820,22 @@ H2_ALIGN static void h2v_death_push_read(struct h2_cache *cache, struct h2v_vehi
 			}
 			for (e = 0; e < event_count && !p->has_death_push; e++)
 			{
-				long acceleration_count, a;
-				unsigned long accelerations;
+				int32_t acceleration_count, a;
+				uint32_t accelerations;
 
-				if (!h2_cache_block(cache, events + 0x38 * (unsigned long)e + 0x28, 0x14, &acceleration_count, &accelerations))
+				if (!h2_cache_block(cache, events + 0x38 * (uint32_t)e + 0x28, 0x14, &acceleration_count, &accelerations))
 					continue;
 				for (a = 0; a < acceleration_count && !p->has_death_push; a++)
 				{
-					unsigned long at = accelerations + 0x14 * (unsigned long)a;
+					uint32_t at = accelerations + 0x14 * (uint32_t)a;
 					short location = (short)((h2_cache_read32(cache, at + 4)) & 0xFFFF);
 					float acceleration = h2w_read_real(cache, at + 8);
 					char marker[64];
-					long m;
+					int32_t m;
 
 					if (acceleration == 0.0f || fabsf(acceleration) > 50.0f || location < 0 || location >= location_count)
 						continue;
-					h2w_name(cache, h2_cache_read32(cache, locations + 4 * (unsigned long)location), marker, sizeof(marker));
+					h2w_name(cache, h2_cache_read32(cache, locations + 4 * (uint32_t)location), marker, sizeof(marker));
 					for (m = 0; m < v->model.marker_count && strcmp(v->model.markers[m].name, marker); m++)
 						;
 					if (m == v->model.marker_count || !h2v_marker_place(&v->model, marker, p->death_push_position))
@@ -1884,11 +1884,11 @@ the same way) - a turret's "combat:fixed:aim_still_up" in its model's (hlmt at
 obje 0x34) animation graph (0x10): blend screens at 0x24, 0x1C each, their
 bounds at 4; animations at 0x2C, 0x60 each, the name's string id at 0, the
 screen's index at 0x12. Not its seat's yaw minimum and maximum, an actor's. */
-H2_ALIGN static boolean h2v_turret_aim_limits(struct h2_cache *cache, unsigned long vehicle, struct h2vp_definition *p)
+H2_ALIGN static boolean h2v_turret_aim_limits(struct h2_cache *cache, uint32_t vehicle, struct h2vp_definition *p)
 {
 	struct h2_cache_tag model, graph;
-	long hlmt = h2_cache_reference(cache, vehicle + 0x34), jmad, screen_count, animation_count, i;
-	unsigned long screens, animations;
+	int32_t hlmt = h2_cache_reference(cache, vehicle + 0x34), jmad, screen_count, animation_count, i;
+	uint32_t screens, animations;
 
 	if (hlmt == NONE || !h2_cache_tag_get(cache, hlmt, &model) || (jmad = h2_cache_reference(cache, model.address + 0x10)) == NONE ||
 		!h2_cache_tag_get(cache, jmad, &graph) || !h2_cache_block(cache, graph.address + 0x24, 0x1C, &screen_count, &screens) ||
@@ -1898,7 +1898,7 @@ H2_ALIGN static boolean h2v_turret_aim_limits(struct h2_cache *cache, unsigned l
 	}
 	for (i = 0; i < animation_count; i++)
 	{
-		unsigned char const *e = h2_cache_at(cache, animations + 0x60 * (unsigned long)i, 0x60);
+		unsigned char const *e = h2_cache_at(cache, animations + 0x60 * (uint32_t)i, 0x60);
 		unsigned char const *b;
 		char name[48];
 		int screen;
@@ -1908,7 +1908,7 @@ H2_ALIGN static boolean h2v_turret_aim_limits(struct h2_cache *cache, unsigned l
 		h2_cache_string(cache, read32(e), name, sizeof(name));
 		screen = (signed char)e[0x12];
 		if (strcmp(name, "combat:fixed:aim_still_up") || screen < 0 || screen >= screen_count ||
-			!(b = h2_cache_at(cache, screens + 0x1C * (unsigned long)screen + 4, 0x18)))
+			!(b = h2_cache_at(cache, screens + 0x1C * (uint32_t)screen + 4, 0x18)))
 		{
 			continue;
 		}
@@ -1925,18 +1925,18 @@ H2_ALIGN static boolean h2v_turret_aim_limits(struct h2_cache *cache, unsigned l
 /* (device_machines.c) a vehicle definition's Halo 2 vehicle flags (0x1EC), 0
 when it is not a Halo 2 vehicle - flag 20 "can trigger automatic opening
 doors" opens a Halo 2 door */
-unsigned long h2_vehicle_physics_definition_flags(long definition_index)
+uint32_t h2_vehicle_physics_definition_flags(int32_t definition_index)
 {
 	struct h2vp_definition const *definition = h2_vehicle_physics_definition(definition_index);
 
 	return definition ? definition->vehicle_flags : 0;
 }
 
-H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle *v, unsigned long vehicle)
+H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle *v, uint32_t vehicle)
 {
 	struct h2vp_definition *p = &v->physics;
-	unsigned long physics = vehicle + 0x2AC, block;
-	long count, i;
+	uint32_t physics = vehicle + 0x2AC, block;
+	int32_t count, i;
 	int q;
 
 	memset(p, 0, sizeof(*p));
@@ -1982,12 +1982,12 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 	made the level's sounds, h2w_sound) */
 	if (h2_cache_block(cache, vehicle + 0x94, 0x18, &count, &block))
 	{
-		long sounds = 0;
+		int32_t sounds = 0;
 
 		for (i = 0; i < count && sounds < 2; i++)
 		{
-			unsigned long at = block + 0x18 * (unsigned long)i;
-			long type = h2_cache_reference(cache, at);
+			uint32_t at = block + 0x18 * (uint32_t)i;
+			int32_t type = h2_cache_reference(cache, at);
 			struct h2_cache_tag a;
 			char scale[64], folder[128], name[160];
 			char const *tag_name, *last;
@@ -1998,7 +1998,7 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 			as h2_effects.c reads it - its change color a short before it) */
 			for (q = 0, scale[0] = 0; q < 3 && !scale[0]; q++)
 			{
-				unsigned long id = h2_cache_read32(cache, at + 0xC + 4 * (unsigned long)q);
+				uint32_t id = h2_cache_read32(cache, at + 0xC + 4 * (uint32_t)q);
 
 				if (id)
 					h2w_name(cache, id, scale, sizeof(scale));
@@ -2032,7 +2032,7 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 	{
 		for (i = 0; i < count && p->gear_count < H2VP_MAXIMUM_GEARS; i++)
 		{
-			unsigned long at = block + 0x44 * (unsigned long)i;
+			uint32_t at = block + 0x44 * (uint32_t)i;
 			struct h2vp_gear *g = &p->gears[p->gear_count++];
 
 			for (q = 0; q < 6; q++)
@@ -2051,7 +2051,7 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 	{
 		for (i = 0; i < count && p->antigrav_count < H2VP_MAXIMUM_POINTS; i++)
 		{
-			unsigned long at = block + 0x4C * (unsigned long)i;
+			uint32_t at = block + 0x4C * (uint32_t)i;
 			struct h2vp_antigrav_point *a = &p->antigrav[p->antigrav_count];
 			char name[64];
 
@@ -2076,7 +2076,7 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 	{
 		for (i = 0; i < count && p->friction_count < H2VP_MAXIMUM_POINTS; i++)
 		{
-			unsigned long at = block + 0x4C * (unsigned long)i;
+			uint32_t at = block + 0x4C * (uint32_t)i;
 			struct h2vp_friction_point *f = &p->friction[p->friction_count];
 			char name[64];
 
@@ -2128,27 +2128,27 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 			char label[32];
 			size_t length;
 
-			if (h2_cache_string(cache, h2_cache_read32(cache, block + 0xB0 * (unsigned long)i + 4), label, sizeof(label)) &&
+			if (h2_cache_string(cache, h2_cache_read32(cache, block + 0xB0 * (uint32_t)i + 4), label, sizeof(label)) &&
 				(length = strlen(label)) > 2 && !strcmp(label + length - 2, "_d"))
 			{
-				p->turnover_time = h2w_read_real(cache, block + 0xB0 * (unsigned long)i + 0x20);
+				p->turnover_time = h2w_read_real(cache, block + 0xB0 * (uint32_t)i + 0x20);
 				break;
 			}
 		}
 	}
 	{
-		long hlmt = h2v_tag_named(cache, 'hlmt', h2v_kinds[v->kind].pieces[0].render_model);
-		long biped = h2v_tag_named(cache, 'bipd', "objects\\characters\\masterchief\\masterchief_mp");
+		int32_t hlmt = h2v_tag_named(cache, 'hlmt', h2v_kinds[v->kind].pieces[0].render_model);
+		int32_t biped = h2v_tag_named(cache, 'bipd', "objects\\characters\\masterchief\\masterchief_mp");
 		struct h2_cache_tag t;
 
 		if (hlmt != NONE && h2_cache_tag_get(cache, hlmt, &t))
 		{
-			long phmo = h2_cache_reference(cache, t.address + 0x20);
+			int32_t phmo = h2_cache_reference(cache, t.address + 0x20);
 
 			if (phmo != NONE && h2_cache_tag_get(cache, phmo, &t))
 			{
-				long bodies, b;
-				unsigned long body;
+				int32_t bodies, b;
+				uint32_t body;
 				float heaviest = 0.0f;
 
 				p->mass = h2w_read_real(cache, t.address + 4);
@@ -2156,25 +2156,25 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 				0x40, centre 0x50 - the hull's shapes, one each name, the
 				largest: a destroyed body's copies are the same names) */
 				{
-					long polyhedron_count, q;
-					unsigned long polyhedra;
+					int32_t polyhedron_count, q;
+					uint32_t polyhedra;
 
 					v->shape_count = 0;
 					if (h2_cache_block(cache, t.address + 0x70, 0x120, &polyhedron_count, &polyhedra))
 					{
-						unsigned long names[12];
+						uint32_t names[12];
 
 						for (q = 0; q < polyhedron_count; q++)
 						{
-							unsigned long at = polyhedra + 0x120 * (unsigned long)q, id = h2_cache_read32(cache, at);
+							uint32_t at = polyhedra + 0x120 * (uint32_t)q, id = h2_cache_read32(cache, at);
 							float box[6], volume;
-							long w;
+							int32_t w;
 							int c;
 
 							for (c = 0; c < 3; c++)
 							{
-								box[c] = h2w_read_real(cache, at + 0x50 + 4 * (unsigned long)c);
-								box[3 + c] = h2w_read_real(cache, at + 0x40 + 4 * (unsigned long)c);
+								box[c] = h2w_read_real(cache, at + 0x50 + 4 * (uint32_t)c);
+								box[3 + c] = h2w_read_real(cache, at + 0x40 + 4 * (uint32_t)c);
 							}
 							if (box[3] <= 0.0f || box[4] <= 0.0f || box[5] <= 0.0f || box[3] > 10.0f || box[4] > 10.0f || box[5] > 10.0f)
 								continue;
@@ -2196,46 +2196,46 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 				}
 				if (getenv("HALO_H2_PHMO_PROBE"))
 				{
-					unsigned long o;
+					uint32_t o;
 
 					for (o = 0x28; o < 0xC0; o += 8)
 					{
-						long count = 0;
-						unsigned long elements = 0;
+						int32_t count = 0;
+						uint32_t elements = 0;
 
 						if (h2_cache_block(cache, t.address + o, 4, &count, &elements) && count > 0)
 						{
 							char text[4096] = "";
-							long q;
+							int32_t q;
 
 							for (q = 0; q < (o == 0x70 ? 256 : 8); q++)
 							{
 								size_t n = strlen(text);
 
-								snprintf(text + n, sizeof(text) - n, " %.3f", h2w_read_real(cache, elements + 4 * (unsigned long)q));
+								snprintf(text + n, sizeof(text) - n, " %.3f", h2w_read_real(cache, elements + 4 * (uint32_t)q));
 							}
-							h2v_physics_log("phmo probe %s 0x%lx: %ld:%s", v->name, o, count, text);
+							h2v_physics_log("phmo probe %s 0x%x: %d:%s", v->name, o, count, text);
 						}
 					}
 				}
 				if (h2_cache_block(cache, t.address + 0x38, 0xA0, &bodies, &body))
 				{
 					struct h2_cache_tag model_tag;
-					long render = h2v_tag_named(cache, 'mode', h2v_kinds[v->kind].pieces[0].render_model), node_count = 0;
-					unsigned long nodes = 0;
+					int32_t render = h2v_tag_named(cache, 'mode', h2v_kinds[v->kind].pieces[0].render_model), node_count = 0;
+					uint32_t nodes = 0;
 					float total = 0.0f, sum[3] = { 0.0f, 0.0f, 0.0f };
 
 					if (render != NONE && h2_cache_tag_get(cache, render, &model_tag))
 						h2_cache_block(cache, model_tag.address + 0x48, 0x60, &node_count, &nodes);
 					for (b = 0; b < bodies; b++)
 					{
-						unsigned long at = body + 0xA0 * (unsigned long)b;
+						uint32_t at = body + 0xA0 * (uint32_t)b;
 						short node = (short)(h2_cache_read32(cache, at) & 0xFFFF);
 						float mass = h2w_read_real(cache, at + 0x40), local[3], place[3];
 						int c;
 
 						for (c = 0; c < 3; c++)
-							local[c] = h2w_read_real(cache, at + 0x50 + 4 * (unsigned long)c);
+							local[c] = h2w_read_real(cache, at + 0x50 + 4 * (uint32_t)c);
 						if (mass <= 0.0f)
 							continue;
 						if (node >= 0 && node < node_count)
@@ -2247,7 +2247,7 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 							int q;
 
 							for (q = 0; q < 12; q++)
-								inv[q] = h2w_read_real(cache, nodes + 0x60 * (unsigned long)node + 0x2C + 4 * (unsigned long)q);
+								inv[q] = h2w_read_real(cache, nodes + 0x60 * (uint32_t)node + 0x2C + 4 * (uint32_t)q);
 							for (c = 0; c < 3; c++)
 								d[c] = local[c] - inv[9 + c];
 							for (c = 0; c < 3; c++)
@@ -2273,9 +2273,9 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 					h2v_hull_read(cache, v, p, t.address, nodes, node_count);
 					for (b = 0; b < bodies; b++)
 					{
-						float mass = h2w_read_real(cache, body + 0xA0 * (unsigned long)b + 0x40);
-						float linear = h2w_read_real(cache, body + 0xA0 * (unsigned long)b + 0x28);
-						float angular = h2w_read_real(cache, body + 0xA0 * (unsigned long)b + 0x2C);
+						float mass = h2w_read_real(cache, body + 0xA0 * (uint32_t)b + 0x40);
+						float linear = h2w_read_real(cache, body + 0xA0 * (uint32_t)b + 0x28);
+						float angular = h2w_read_real(cache, body + 0xA0 * (uint32_t)b + 0x2C);
 
 						if (mass > heaviest && linear >= 0.0f && linear < 10.0f && angular > -10.0f && angular < 10.0f)
 						{
@@ -2292,17 +2292,17 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 	}
 	h2v_death_push_read(cache, v, p);
 	p->weight_at_body = h2v_kinds[v->kind].own_body;
-	h2v_physics_log("h2 vehicles: %s: force model type %d control %d kind %d, mass %.1f (damping %.3f, %.3f, centre %.3f %.3f %.3f), %ld friction points, %ld anti-gravity points, %ld gears, turnover %.2f s",
+	h2v_physics_log("h2 vehicles: %s: force model type %d control %d kind %d, mass %.1f (damping %.3f, %.3f, centre %.3f %.3f %.3f), %d friction points, %d anti-gravity points, %d gears, turnover %.2f s",
 		v->name, p->type, p->control, p->specific_type, p->mass, p->linear_damping, p->angular_damping, p->center_of_mass[0], p->center_of_mass[1],
 		p->center_of_mass[2], p->friction_count, p->antigrav_count, p->gear_count, p->turnover_time);
 	if (getenv("HALO_H2_DEBUG"))
 	{
 		for (i = 0; i < p->friction_count; i++)
-			h2v_physics_log("h2 vehicles: %s: friction point %ld at %.3f %.3f %.3f flags %lx fraction %.2f radius %.3f slip %.2f", v->name, i,
+			h2v_physics_log("h2 vehicles: %s: friction point %d at %.3f %.3f %.3f flags %x fraction %.2f radius %.3f slip %.2f", v->name, i,
 				p->friction[i].position[0], p->friction[i].position[1], p->friction[i].position[2], p->friction[i].flags,
 				p->friction[i].fraction, p->friction[i].radius, p->friction[i].moving_velocity_difference);
 		for (i = 0; i < p->antigrav_count; i++)
-			h2v_physics_log("h2 vehicles: %s: anti-gravity point %ld at %.3f %.3f %.3f flags %lx strength %.2f height %.2f radius %.3f", v->name, i,
+			h2v_physics_log("h2 vehicles: %s: anti-gravity point %d at %.3f %.3f %.3f flags %x strength %.2f height %.2f radius %.3f", v->name, i,
 				p->antigrav[i].position[0], p->antigrav[i].position[1], p->antigrav[i].position[2], p->antigrav[i].flags,
 				p->antigrav[i].strength, p->antigrav[i].height, p->antigrav[i].radius);
 	}
@@ -2313,7 +2313,7 @@ H2_ALIGN static void h2v_physics_read(struct h2_cache *cache, struct h2v_vehicle
 
 /* a name of the definition's (an effect's - 'e' then Halo 2's tag name -
 or a debris piece's - 'd' then its name), its index; NONE if no room */
-H2_ALIGN static short h2v_damage_name(struct h2vd_definition *d, struct h2v_vehicle *v, char kind, char const *name, long effect_tag)
+H2_ALIGN static short h2v_damage_name(struct h2vd_definition *d, struct h2v_vehicle *v, char kind, char const *name, int32_t effect_tag)
 {
 	short i;
 
@@ -2330,9 +2330,9 @@ H2_ALIGN static short h2v_damage_name(struct h2vd_definition *d, struct h2v_vehi
 }
 
 /* an effect reference's (Halo 2's) name in the definition; NONE none */
-H2_ALIGN static short h2v_damage_effect(struct h2_cache *cache, struct h2vd_definition *d, struct h2v_vehicle *v, unsigned long reference)
+H2_ALIGN static short h2v_damage_effect(struct h2_cache *cache, struct h2vd_definition *d, struct h2v_vehicle *v, uint32_t reference)
 {
-	long tag = h2_cache_reference(cache, reference);
+	int32_t tag = h2_cache_reference(cache, reference);
 
 	return tag != NONE ? h2v_damage_name(d, v, 'e', h2_cache_tag_name(cache, tag), tag) : NONE;
 }
@@ -2345,12 +2345,12 @@ effect marker, replace_marker): this engine's debris names (h2v_debris_names',
 else one made of its render model's name, added to the debris made:
 h2v.extra_debris), each part's own (the Warthog's hull_destroyed throws a
 sailpanel from each side and its winch), in out; how many */
-H2_ALIGN static long h2v_damage_debris(struct h2_cache *cache, long effect, struct h2vd_definition *d, struct h2v_vehicle *v,
-	struct h2vd_definition_debris *out, long maximum, unsigned long replace_marker)
+H2_ALIGN static int32_t h2v_damage_debris(struct h2_cache *cache, int32_t effect, struct h2vd_definition *d, struct h2v_vehicle *v,
+	struct h2vd_definition_debris *out, int32_t maximum, uint32_t replace_marker)
 {
 	struct h2_cache_tag t;
-	long event_count, e, found = 0, location_count;
-	unsigned long events, locations;
+	int32_t event_count, e, found = 0, location_count;
+	uint32_t events, locations;
 
 	if (effect == NONE || !h2_cache_tag_get(cache, effect, &t) || !h2_cache_block(cache, t.address + 0x14, 0x38, &event_count, &events))
 		return 0;
@@ -2358,21 +2358,21 @@ H2_ALIGN static long h2v_damage_debris(struct h2_cache *cache, long effect, stru
 		location_count = 0;
 	for (e = 0; e < event_count && found < maximum; e++)
 	{
-		long part_count, p;
-		unsigned long parts;
+		int32_t part_count, p;
+		uint32_t parts;
 
-		if (!h2_cache_block(cache, events + 0x38 * (unsigned long)e + 0x18, 0x38, &part_count, &parts))
+		if (!h2_cache_block(cache, events + 0x38 * (uint32_t)e + 0x18, 0x38, &part_count, &parts))
 			continue;
 		for (p = 0; p < part_count && found < maximum; p++)
 		{
-			unsigned long o, part = parts + 0x38 * (unsigned long)p;
+			uint32_t o, part = parts + 0x38 * (uint32_t)p;
 
 			/* (its type reference: a tag of the crate or garbage group) */
 			for (o = 0; o + 8 <= 0x38 && found < maximum; o += 4)
 			{
-				long object = h2_cache_reference(cache, part + o);
+				int32_t object = h2_cache_reference(cache, part + o);
 				struct h2_cache_tag object_tag, model_tag;
-				long hlmt, render, k;
+				int32_t hlmt, render, k;
 				char const *render_name, *last;
 				char name[32];
 				short location;
@@ -2386,7 +2386,7 @@ H2_ALIGN static long h2v_damage_debris(struct h2_cache *cache, long effect, stru
 				}
 				render_name = h2_cache_tag_name(cache, render);
 				name[0] = 0;
-				for (k = 0; k < (long)(sizeof(h2v_debris_names) / sizeof(h2v_debris_names[0])); k++)
+				for (k = 0; k < (int32_t)(sizeof(h2v_debris_names) / sizeof(h2v_debris_names[0])); k++)
 				{
 					if (!strcmp(h2v_debris_names[k][1], render_name))
 						snprintf(name, sizeof(name), "%s", h2v_debris_names[k][0]);
@@ -2415,7 +2415,7 @@ H2_ALIGN static long h2v_damage_debris(struct h2_cache *cache, long effect, stru
 				{
 					char marker[32];
 
-					h2w_name(cache, h2_cache_read32(cache, locations + 4 * (unsigned long)location), marker, sizeof(marker));
+					h2w_name(cache, h2_cache_read32(cache, locations + 4 * (uint32_t)location), marker, sizeof(marker));
 					if (!strcmp(marker, "replace"))
 					{
 						marker[0] = 0;
@@ -2441,11 +2441,11 @@ H2_ALIGN static long h2v_damage_debris(struct h2_cache *cache, long effect, stru
 '_' made ' ', merged as h2v_region_merge says); empty if the model has no
 such region (past an object's eight) */
 static struct model_regions_made const *h2v_damage_regions;  /* (h2v_damage_read's vehicle's model's) */
-H2_ALIGN static void h2v_damage_region(struct h2_cache *cache, struct h2v_vehicle const *v, unsigned long id, char *out, long size)
+H2_ALIGN static void h2v_damage_region(struct h2_cache *cache, struct h2v_vehicle const *v, uint32_t id, char *out, int32_t size)
 {
 	struct model_regions_made const *regions = h2v_damage_regions;
 	char name[32];
-	long i;
+	int32_t i;
 
 	out[0] = 0;
 	if (!id || !h2_cache_string(cache, id, name, sizeof(name)) || !name[0])
@@ -2470,17 +2470,17 @@ H2_ALIGN static void h2v_damage_region(struct h2_cache *cache, struct h2v_vehicl
 (0xD8, 0x14 each: the seat's label, its direct damage scale, transfer
 fall-off radius, maximum and minimum transfer scales), kept for the seats
 of those labels; child: its child object's */
-H2_ALIGN static void h2v_damage_seats_read(struct h2_cache *cache, struct h2v_vehicle *v, unsigned long info, boolean child)
+H2_ALIGN static void h2v_damage_seats_read(struct h2_cache *cache, struct h2v_vehicle *v, uint32_t info, boolean child)
 {
-	long seat_count, i;
-	unsigned long seats;
+	int32_t seat_count, i;
+	uint32_t seats;
 
 	if (!h2_cache_block(cache, info + 0xD8, 0x14, &seat_count, &seats))
 		return;
-	for (i = 0; i < seat_count && v->damage_seat_count < (long)(sizeof(v->damage_seats) / sizeof(v->damage_seats[0])); i++)
+	for (i = 0; i < seat_count && v->damage_seat_count < (int32_t)(sizeof(v->damage_seats) / sizeof(v->damage_seats[0])); i++)
 	{
-		unsigned long at = seats + 0x14 * (unsigned long)i;
-		long n = v->damage_seat_count, d;
+		uint32_t at = seats + 0x14 * (uint32_t)i;
+		int32_t n = v->damage_seat_count, d;
 		int q;
 
 		if (!h2_cache_string(cache, h2_cache_read32(cache, at), v->damage_seats[n].label, sizeof(v->damage_seats[n].label)))
@@ -2490,7 +2490,7 @@ H2_ALIGN static void h2v_damage_seats_read(struct h2_cache *cache, struct h2v_ve
 		if (d < n)
 			continue;
 		for (q = 0; q < 4; q++)
-			v->damage_seats[n].scales[q] = h2w_read_real(cache, at + 4 + 4 * (unsigned long)q);
+			v->damage_seats[n].scales[q] = h2w_read_real(cache, at + 4 + 4 * (uint32_t)q);
 		v->damage_seats[n].child = child;
 		v->damage_seat_count++;
 	}
@@ -2505,7 +2505,7 @@ H2_ALIGN static void h2v_child_parts_read(struct h2_cache *cache, struct h2v_veh
 {
 	struct h2v_kind const *k = &h2v_kinds[v->kind];
 	char first[64][32];
-	long first_count = 0, p;
+	int32_t first_count = 0, p;
 
 	v->physics.child_node_count = 0;
 	if (k->own_graph && !getenv("HALO_H2_NO_TURRET_COLLISION"))
@@ -2514,11 +2514,11 @@ H2_ALIGN static void h2v_child_parts_read(struct h2_cache *cache, struct h2v_veh
 		each piece past the first, not the first's, are its child object's) */
 		for (p = 1; p < H2V_MAXIMUM_PIECES && k->pieces[p].render_model; p++)
 		{
-			long hlmt = h2v_piece_hlmt(cache, k->pieces[p].render_model), render = h2v_tag_named(cache, 'mode', k->pieces[p].render_model);
-			long count, node_count, n, e;
+			int32_t hlmt = h2v_piece_hlmt(cache, k->pieces[p].render_model), render = h2v_tag_named(cache, 'mode', k->pieces[p].render_model);
+			int32_t count, node_count, n, e;
 			struct h2_cache_tag t, first_model;
-			unsigned long nodes, first_nodes, info;
-			long first_render = h2v_tag_named(cache, 'mode', k->pieces[0].render_model), first_count = 0;
+			uint32_t nodes, first_nodes, info;
+			int32_t first_render = h2v_tag_named(cache, 'mode', k->pieces[0].render_model), first_count = 0;
 
 			if (hlmt != NONE && h2_cache_tag_get(cache, hlmt, &t) && h2_cache_block(cache, t.address + 0x60, 0xF8, &count, &info) && count > 0)
 				h2v_damage_seats_read(cache, v, info, TRUE);
@@ -2529,12 +2529,12 @@ H2_ALIGN static void h2v_child_parts_read(struct h2_cache *cache, struct h2v_veh
 			for (n = 0; n < node_count; n++)
 			{
 				char name[64], other[64];
-				long d;
+				int32_t d;
 
-				h2w_name(cache, h2_cache_read32(cache, nodes + 0x60 * (unsigned long)n), name, sizeof(name));
+				h2w_name(cache, h2_cache_read32(cache, nodes + 0x60 * (uint32_t)n), name, sizeof(name));
 				for (e = 0; e < first_count; e++)
 				{
-					h2w_name(cache, h2_cache_read32(cache, first_nodes + 0x60 * (unsigned long)e), other, sizeof(other));
+					h2w_name(cache, h2_cache_read32(cache, first_nodes + 0x60 * (uint32_t)e), other, sizeof(other));
 					if (!strcmp(name, other))
 						break;
 				}
@@ -2552,22 +2552,22 @@ H2_ALIGN static void h2v_child_parts_read(struct h2_cache *cache, struct h2v_veh
 	}
 	if (k->own_graph || !k->names)
 	{
-		long d;
+		int32_t d;
 
 		if (getenv("HALO_H2_DEBUG"))
 		{
 			for (d = 0; d < v->physics.child_node_count; d++)
-				platform_log("h2 vehicles: %s: node '%s' its child object's (damage info flags %lx)", v->name, v->physics.child_nodes[d],
+				platform_log("h2 vehicles: %s: node '%s' its child object's (damage info flags %x)", v->name, v->physics.child_nodes[d],
 					v->physics.damage_info_flags);
 		}
 		return;
 	}
 	for (p = 0; p < H2V_MAXIMUM_PIECES && k->pieces[p].render_model; p++)
 	{
-		long render = h2v_tag_named(cache, 'mode', k->pieces[p].render_model), node_count, n;
-		long hlmt = p > 0 ? h2v_tag_named(cache, 'hlmt', k->pieces[p].render_model) : NONE, count;
+		int32_t render = h2v_tag_named(cache, 'mode', k->pieces[p].render_model), node_count, n;
+		int32_t hlmt = p > 0 ? h2v_tag_named(cache, 'hlmt', k->pieces[p].render_model) : NONE, count;
 		struct h2_cache_tag t;
-		unsigned long nodes, info;
+		uint32_t nodes, info;
 
 		if (hlmt != NONE && h2_cache_tag_get(cache, hlmt, &t) && h2_cache_block(cache, t.address + 0x60, 0xF8, &count, &info) && count > 0)
 			h2v_damage_seats_read(cache, v, info, TRUE);
@@ -2576,9 +2576,9 @@ H2_ALIGN static void h2v_child_parts_read(struct h2_cache *cache, struct h2v_veh
 		for (n = 0; n < node_count; n++)
 		{
 			char name[64];
-			long q, d;
+			int32_t q, d;
 
-			h2w_name(cache, h2_cache_read32(cache, nodes + 0x60 * (unsigned long)n), name, sizeof(name));
+			h2w_name(cache, h2_cache_read32(cache, nodes + 0x60 * (uint32_t)n), name, sizeof(name));
 			for (q = 0; k->names[q].h2 && strcmp(k->names[q].h2, name); q++)
 				;
 			if (!k->names[q].h2)
@@ -2604,10 +2604,10 @@ H2_ALIGN static void h2v_child_parts_read(struct h2_cache *cache, struct h2v_veh
 	}
 	if (getenv("HALO_H2_DEBUG") && v->physics.child_node_count > 0)
 	{
-		long d;
+		int32_t d;
 
 		for (d = 0; d < v->physics.child_node_count; d++)
-			platform_log("h2 vehicles: %s: node '%s' its child object's (damage info flags %lx)", v->name, v->physics.child_nodes[d],
+			platform_log("h2 vehicles: %s: node '%s' its child object's (damage info flags %x)", v->name, v->physics.child_nodes[d],
 				v->physics.damage_info_flags);
 	}
 }
@@ -2621,13 +2621,13 @@ delay effect 0x30, ejecting seat 0x40, total damage threshold 0x4C) and
 its default variant's (0x50, 0x38 each; regions 0x14, 0x14 each: name,
 permutations 8, 0x20 each: name, states 0xC, 0x18 each: permutation name,
 state 6, looping effect 8) first permutations' damage states */
-H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v, long hlmt)
+H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v, int32_t hlmt)
 {
 	struct h2_cache *cache = build->cache;
 	struct h2_cache_tag t;
 	struct h2vd_definition *d;
-	long count, section_count, s, variant_count, region_count, r, chosen = 0;
-	unsigned long info, sections, variants, regions;
+	int32_t count, section_count, s, variant_count, region_count, r, chosen = 0;
+	uint32_t info, sections, variants, regions;
 
 	if (!h2_cache_tag_get(cache, hlmt, &t) || !h2_cache_block(cache, t.address + 0x60, 0xF8, &count, &info) || count < 1 ||
 		!h2_cache_block(cache, info + 0xBC, 0x38, &section_count, &sections) || !(d = calloc(1, sizeof(*d))))
@@ -2643,8 +2643,8 @@ H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v,
 	for (s = 0; s < section_count && d->section_count < H2VD_DEFINITION_SECTIONS; s++)
 	{
 		struct h2vd_definition_section *section = &d->sections[d->section_count++];
-		unsigned long at = sections + 0x38 * (unsigned long)s, responses;
-		long response_count, k;
+		uint32_t at = sections + 0x38 * (uint32_t)s, responses;
+		int32_t response_count, k;
 
 		if (!h2_cache_string(cache, h2_cache_read32(cache, at), section->name, sizeof(section->name)))
 			section->name[0] = 0;
@@ -2655,8 +2655,8 @@ H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v,
 		for (k = 0; k < response_count && section->response_count < H2VD_DEFINITION_RESPONSES; k++)
 		{
 			struct h2vd_definition_response *response = &section->responses[section->response_count++];
-			unsigned long a = responses + 0x50 * (unsigned long)k;
-			long q, n;
+			uint32_t a = responses + 0x50 * (uint32_t)k;
+			int32_t q, n;
 
 			response->type = (short)h2w_read_short(cache, a);
 			response->flags = h2_cache_read32(cache, a + 4);
@@ -2664,11 +2664,11 @@ H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v,
 			response->effect = h2v_damage_effect(cache, d, v, a + 0xC);
 			response->damage_effect = NONE;
 			{
-				long damage = h2_cache_reference(cache, a + 0x14);
+				int32_t damage = h2_cache_reference(cache, a + 0x14);
 
 				if (damage != NONE)
 				{
-					long b;
+					int32_t b;
 					char const *last = strrchr(h2_cache_tag_name(cache, damage), '\\');
 
 					response->damage_effect = h2v_damage_name(d, v, 'j', last ? last + 1 : h2_cache_tag_name(cache, damage), NONE);
@@ -2694,8 +2694,8 @@ H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v,
 			n = h2v_damage_debris(cache, h2_cache_reference(cache, a + 0xC), d, v, response->debris, H2VD_DEFINITION_DEBRIS,
 				h2_cache_read32(cache, a + 0x24));
 			if (getenv("HALO_H2_DEBUG"))
-				platform_log("h2 vehicles: %s damage: section %s (%.3f, flags %lx) response type %d at %.2f (total %.2f): %s -> state %d, "
-					"effect %s, delay %.2f, eject '%s', flags %lx, %ld pieces", v->name, section->name, section->vitality, section->flags,
+				platform_log("h2 vehicles: %s damage: section %s (%.3f, flags %x) response type %d at %.2f (total %.2f): %s -> state %d, "
+					"effect %s, delay %.2f, eject '%s', flags %x, %d pieces", v->name, section->name, section->vitality, section->flags,
 					(int)response->type, response->threshold, response->total_threshold, response->region[0] ? response->region : "(none)",
 					(int)response->state, response->effect != NONE ? d->names[response->effect] + 1 : "(none)", response->delay,
 					response->eject, response->flags, n);
@@ -2712,40 +2712,40 @@ H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v,
 	/* (its default variant - else its first: its regions' damage states) */
 	if (h2_cache_block(cache, t.address + 0x50, 0x38, &variant_count, &variants) && variant_count > 0)
 	{
-		long i;
+		int32_t i;
 
 		for (i = 0; i < variant_count; i++)
 		{
 			char name[32];
 
-			if (h2_cache_string(cache, h2_cache_read32(cache, variants + 0x38 * (unsigned long)i), name, sizeof(name)) && !strcmp(name, "default"))
+			if (h2_cache_string(cache, h2_cache_read32(cache, variants + 0x38 * (uint32_t)i), name, sizeof(name)) && !strcmp(name, "default"))
 			{
 				chosen = i;
 				break;
 			}
 		}
-		if (h2_cache_block(cache, variants + 0x38 * (unsigned long)chosen + 0x14, 0x14, &region_count, &regions))
+		if (h2_cache_block(cache, variants + 0x38 * (uint32_t)chosen + 0x14, 0x14, &region_count, &regions))
 		{
 			for (r = 0; r < region_count && d->region_count < H2VD_DEFINITION_REGIONS; r++)
 			{
 				struct h2vd_definition_region *region = &d->regions[d->region_count];
-				long permutation_count, state_count, k;
-				unsigned long permutations, states;
+				int32_t permutation_count, state_count, k;
+				uint32_t permutations, states;
 
-				h2v_damage_region(cache, v, h2_cache_read32(cache, regions + 0x14 * (unsigned long)r), region->name, sizeof(region->name));
+				h2v_damage_region(cache, v, h2_cache_read32(cache, regions + 0x14 * (uint32_t)r), region->name, sizeof(region->name));
 				if (getenv("HALO_H2_DEBUG"))
 				{
 					char raw[32] = "";
-					long pc = 0, sc = 0;
-					unsigned long pp = 0, ss = 0;
+					int32_t pc = 0, sc = 0;
+					uint32_t pp = 0, ss = 0;
 
-					h2_cache_string(cache, h2_cache_read32(cache, regions + 0x14 * (unsigned long)r), raw, sizeof(raw));
-					h2_cache_block(cache, regions + 0x14 * (unsigned long)r + 8, 0x20, &pc, &pp);
+					h2_cache_string(cache, h2_cache_read32(cache, regions + 0x14 * (uint32_t)r), raw, sizeof(raw));
+					h2_cache_block(cache, regions + 0x14 * (uint32_t)r + 8, 0x20, &pc, &pp);
 					if (pc > 0)
 						h2_cache_block(cache, pp + 0xC, 0x18, &sc, &ss);
-					platform_log("h2 vehicles: %s damage: variant region '%s' (ours '%s'): %ld permutations, %ld states", v->name, raw, region->name, pc, sc);
+					platform_log("h2 vehicles: %s damage: variant region '%s' (ours '%s'): %d permutations, %d states", v->name, raw, region->name, pc, sc);
 				}
-				if (!region->name[0] || !h2_cache_block(cache, regions + 0x14 * (unsigned long)r + 8, 0x20, &permutation_count, &permutations) ||
+				if (!region->name[0] || !h2_cache_block(cache, regions + 0x14 * (uint32_t)r + 8, 0x20, &permutation_count, &permutations) ||
 					permutation_count < 1 || !h2_cache_block(cache, permutations + 0xC, 0x18, &state_count, &states))
 				{
 					continue;
@@ -2754,7 +2754,7 @@ H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v,
 					region->looping_effects[k] = NONE;
 				for (k = 0; k < state_count; k++)
 				{
-					unsigned long a = states + 0x18 * (unsigned long)k;
+					uint32_t a = states + 0x18 * (uint32_t)k;
 					short state = (short)h2w_read_short(cache, a + 6);
 
 					char permutation[24];
@@ -2789,7 +2789,7 @@ H2_ALIGN static void h2v_damage_read(struct build *build, struct h2v_vehicle *v,
 /* a Halo 2 vehicle's (its vehi at address) values h2v_root_values_write
 writes: driving, slide, flip back, collision transfer and acceleration
 scales, its motion sensor blip's size */
-H2_ALIGN static void h2v_vehicle_values_read(struct h2_cache *cache, unsigned long address, struct h2v_vehicle *v)
+H2_ALIGN static void h2v_vehicle_values_read(struct h2_cache *cache, uint32_t address, struct h2v_vehicle *v)
 {
 	int q;
 
@@ -2813,10 +2813,10 @@ H2_ALIGN static void h2v_vehicle_values_read(struct h2_cache *cache, unsigned lo
 }
 
 /* the Halo 2 vehicle tag kind's vehicle is made from (NONE: none) */
-H2_ALIGN static long h2v_source_tag(struct h2_cache *cache, long kind)
+H2_ALIGN static int32_t h2v_source_tag(struct h2_cache *cache, int32_t kind)
 {
 	struct h2v_kind const *k = &h2v_kinds[kind];
-	long h2_vehicle = h2v_tag_named(cache, 'vehi', k->pieces[0].render_model);
+	int32_t h2_vehicle = h2v_tag_named(cache, 'vehi', k->pieces[0].render_model);
 
 	if (h2_vehicle == NONE)
 	{
@@ -2832,12 +2832,12 @@ H2_ALIGN static long h2v_source_tag(struct h2_cache *cache, long kind)
 points (0x74: its tracks, 8 bytes each, a 'trak' reference; the track's
 control points at 4, 0x1C each: a position and an orientation), at most 16;
 count 0 none */
-H2_ALIGN static void h2v_seat_track_read(struct h2_cache *cache, unsigned long at, long *count, float points[16][7])
+H2_ALIGN static void h2v_seat_track_read(struct h2_cache *cache, uint32_t at, int32_t *count, float points[16][7])
 {
-	long tracks, track, n = 0;
-	unsigned long track_block, point_block;
+	int32_t tracks, track, n = 0;
+	uint32_t track_block, point_block;
 	struct h2_cache_tag track_tag;
-	long point_count;
+	int32_t point_count;
 
 	*count = 0;
 	if (!h2_cache_block(cache, at + 0x74, 8, &tracks, &track_block) || tracks < 1 ||
@@ -2851,7 +2851,7 @@ H2_ALIGN static void h2v_seat_track_read(struct h2_cache *cache, unsigned long a
 		int q;
 
 		for (q = 0; q < 7; q++)
-			points[n][q] = h2w_read_real(cache, point_block + 0x1C * (unsigned long)n + 4 * (unsigned long)q);
+			points[n][q] = h2w_read_real(cache, point_block + 0x1C * (uint32_t)n + 4 * (uint32_t)q);
 	}
 	*count = n;
 }
@@ -2859,7 +2859,7 @@ H2_ALIGN static void h2v_seat_track_read(struct h2_cache *cache, unsigned long a
 /* a Halo 2 seat (at: its 0xB0 bytes) read: its label at 4, marker 8,
 flags 0, entry radius 0x98, camera marker 0x60, pitch range 0x6C..0x70, its
 camera track (0x74), maximum relative velocity 0xA4; FALSE with no label */
-H2_ALIGN static boolean h2v_seat_read(struct h2_cache *cache, unsigned long at, struct h2v_seat *seat)
+H2_ALIGN static boolean h2v_seat_read(struct h2_cache *cache, uint32_t at, struct h2v_seat *seat)
 {
 	char none[4];
 
@@ -2883,13 +2883,13 @@ H2_ALIGN static boolean h2v_seat_read(struct h2_cache *cache, unsigned long at, 
 	return TRUE;
 }
 
-H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long kind)
+H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, int32_t kind)
 {
 	struct h2_cache *cache = build->cache;
 	struct h2v_kind const *k = &h2v_kinds[kind];
 	struct h2v_vehicle *v = calloc(1, sizeof(*v));
-	long p, piece_count = 0, pieces_in_map = 0;
-	long h2_vehicle;
+	int32_t p, piece_count = 0, pieces_in_map = 0;
+	int32_t h2_vehicle;
 
 	if (!v)
 		return NULL;
@@ -2910,7 +2910,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 	v->model.merge = h2v_region_merge;
 	for (p = 0; p < H2V_MAXIMUM_PIECES && k->pieces[p].render_model; p++)
 	{
-		long tag = h2v_tag_named(cache, 'mode', k->pieces[p].render_model);
+		int32_t tag = h2v_tag_named(cache, 'mode', k->pieces[p].render_model);
 		float at[3];
 
 		if (tag != NONE)
@@ -2958,7 +2958,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 	need it - worth a look) */
 	if (h2_caps_boarding())
 	{
-		long i, count = v->model.marker_count;
+		int32_t i, count = v->model.marker_count;
 		boolean as_is = getenv("HALO_H2_BOARD_MARKER") && !strcmp(getenv("HALO_H2_BOARD_MARKER"), "as-is");
 
 		for (i = 0; i < count && v->model.marker_count < H2W_MAXIMUM_MARKERS; i++)
@@ -2998,7 +2998,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 			platform_log("h2 vehicles: %s not made (its models could not be read or are not its stand-in's rig): the stand-in stays", k->collection);
 		if (getenv("HALO_H2_DEBUG_MARKERS"))
 		{
-			long i;
+			int32_t i;
 
 			for (i = 0; i < h2_cache_tag_count(cache); i++)
 			{
@@ -3006,8 +3006,8 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 
 				if (h2_cache_tag_get(cache, i, &c) && strstr(h2_cache_tag_name(cache, i), k->collection))
 				{
-					long count, n;
-					unsigned long nodes;
+					int32_t count, n;
+					uint32_t nodes;
 
 					platform_log("h2 vehicles: %s: tag %.4s %s", k->collection, (char const *)&c.group_tag, h2_cache_tag_name(cache, i));
 					if (c.group_tag == 'mode' && h2_cache_block(cache, c.address + 0x48, 0x60, &count, &nodes))
@@ -3020,7 +3020,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 							if (!at)
 								continue;
 							h2w_name(cache, read32(at), name, sizeof(name));
-							platform_log("h2 vehicles: %s: node %ld '%s' parent %d at %.3f %.3f %.3f", k->collection, n, name, (int)(short)read16(at + 4),
+							platform_log("h2 vehicles: %s: node %d '%s' parent %d at %.3f %.3f %.3f", k->collection, n, name, (int)(short)read16(at + 4),
 								readf(at + 0xC), readf(at + 0x10), readf(at + 0x14));
 						}
 					}
@@ -3050,8 +3050,8 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 
 		if (h2_cache_tag_get(cache, h2_vehicle, &t))
 		{
-			long count, i;
-			unsigned long seats;
+			int32_t count, i;
+			uint32_t seats;
 
 			h2v_vehicle_values_read(cache, t.address, v);
 			/* (its seats at 0x1C8, 0xB0 each: the label at 4, the maximum
@@ -3060,12 +3060,12 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 			{
 				for (i = 0; i < count && v->seat_count < 16; i++)
 				{
-					unsigned long at = seats + 0xB0 * (unsigned long)i;
+					uint32_t at = seats + 0xB0 * (uint32_t)i;
 
 					if (h2v_seat_read(cache, at, &v->seats[v->seat_count]))
 					{
 						if (getenv("HALO_H2_DEBUG"))
-							platform_log("h2 vehicles: %s seat %s: flags %lx, entry radius %.2f, maximum relative velocity %.2f", v->name,
+							platform_log("h2 vehicles: %s seat %s: flags %x, entry radius %.2f, maximum relative velocity %.2f", v->name,
 								v->seats[v->seat_count].label, v->seats[v->seat_count].flags, v->seats[v->seat_count].entry_radius,
 								h2w_read_real(cache, at + 0xA4));
 						v->seats[v->seat_count++].maximum_relative_velocity = h2w_read_real(cache, at + 0xA4);
@@ -3081,7 +3081,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 			v->h2_collision = v->h2_render_model = NONE;
 			if (k->own_collision)
 			{
-				long hlmt = h2v_tag_named(cache, 'hlmt', k->pieces[0].render_model);
+				int32_t hlmt = h2v_tag_named(cache, 'hlmt', k->pieces[0].render_model);
 				struct h2_cache_tag model_tag;
 
 				if (hlmt != NONE && h2_cache_tag_get(cache, hlmt, &model_tag))
@@ -3091,35 +3091,35 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 				}
 				if (h2_cache_block(cache, t.address + 0x1C8, 0xB0, &count, &seats) && count > 0)
 				{
-					long tracks;
-					unsigned long track_block;
+					int32_t tracks;
+					uint32_t track_block;
 
 					h2w_name(cache, h2_cache_read32(cache, seats + 0x60), v->camera_marker, sizeof(v->camera_marker));
 					v->camera_pitch[0] = h2w_read_real(cache, seats + 0x6C);
 					v->camera_pitch[1] = h2w_read_real(cache, seats + 0x70);
 					if (h2_cache_block(cache, seats + 0x74, 8, &tracks, &track_block) && tracks > 0)
 					{
-						long track = h2_cache_reference(cache, track_block);
+						int32_t track = h2_cache_reference(cache, track_block);
 						struct h2_cache_tag track_tag;
-						long points;
-						unsigned long point_block;
+						int32_t points;
+						uint32_t point_block;
 
 						if (track != NONE && h2_cache_tag_get(cache, track, &track_tag) &&
 							h2_cache_block(cache, track_tag.address + 4, 0x1C, &points, &point_block))
 						{
-							long n;
+							int32_t n;
 							int q;
 
 							for (n = 0; n < points && n < 16; n++)
 							{
 								for (q = 0; q < 7; q++)
-									v->camera_points[n][q] = h2w_read_real(cache, point_block + 0x1C * (unsigned long)n + 4 * (unsigned long)q);
+									v->camera_points[n][q] = h2w_read_real(cache, point_block + 0x1C * (uint32_t)n + 4 * (uint32_t)q);
 							}
 							v->camera_point_count = n;
 						}
 					}
 				}
-				platform_log("h2 vehicles: %s: its own collision model %s, its seat's camera '%s' (pitch %.1f..%.1f), %ld track points", v->name,
+				platform_log("h2 vehicles: %s: its own collision model %s, its seat's camera '%s' (pitch %.1f..%.1f), %d track points", v->name,
 					v->h2_collision != NONE ? "read" : "missing", v->camera_marker, v->camera_pitch[0] * 57.29578f, v->camera_pitch[1] * 57.29578f,
 					v->camera_point_count);
 			}
@@ -3130,15 +3130,15 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 	above; HALO_H2_STANDIN_SEAT_CAMERAS=1 the stand-in's tracks, as before) */
 	if (!getenv("HALO_H2_STANDIN_SEAT_CAMERAS"))
 	{
-		long i, p;
+		int32_t i, p;
 
 		/* (its child objects' vehicles' seats - a piece's render model's
 		name is its vehicle's -, those of labels its own lacks) */
 		for (p = 1; p < H2V_MAXIMUM_PIECES && k->pieces[p].render_model && v->child_seat_count < 4; p++)
 		{
-			long child = h2v_tag_named(cache, 'vehi', k->pieces[p].render_model), count, q;
+			int32_t child = h2v_tag_named(cache, 'vehi', k->pieces[p].render_model), count, q;
 			struct h2_cache_tag ct;
-			unsigned long child_seats;
+			uint32_t child_seats;
 
 			if (child == NONE || !h2_cache_tag_get(cache, child, &ct) || !h2_cache_block(cache, ct.address + 0x1C8, 0xB0, &count, &child_seats))
 				continue;
@@ -3146,7 +3146,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 			{
 				struct h2v_seat *seat = &v->child_seats[v->child_seat_count];
 
-				if (!h2v_seat_read(cache, child_seats + 0xB0 * (unsigned long)i, seat) || seat->camera_point_count <= 0)
+				if (!h2v_seat_read(cache, child_seats + 0xB0 * (uint32_t)i, seat) || seat->camera_point_count <= 0)
 					continue;
 				for (q = 0; q < v->seat_count && strcmp(v->seats[q].label, seat->label); q++)
 					;
@@ -3155,7 +3155,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 					seat->track_slot = v->seat_track_count++;
 					v->child_seat_count++;
 					if (getenv("HALO_H2_DEBUG"))
-						platform_log("h2 vehicles: %s child seat %s (%s): Halo 2's camera track, %ld points", v->name, seat->label,
+						platform_log("h2 vehicles: %s child seat %s (%s): Halo 2's camera track, %d points", v->name, seat->label,
 							k->pieces[p].render_model, seat->camera_point_count);
 				}
 			}
@@ -3165,7 +3165,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 			if (v->seats[i].camera_point_count > 0 && !(k->own_collision && i == 0 && v->camera_point_count > 0))
 				v->seats[i].track_slot = v->seat_track_count++;
 			if (getenv("HALO_H2_DEBUG") && v->seats[i].camera_point_count > 0)
-				platform_log("h2 vehicles: %s seat %s: Halo 2's camera track, %ld points, level %.2f back %.2f up (%s)", v->name,
+				platform_log("h2 vehicles: %s seat %s: Halo 2's camera track, %d points, level %.2f back %.2f up (%s)", v->name,
 					v->seats[i].label, v->seats[i].camera_point_count, v->seats[i].camera_points[v->seats[i].camera_point_count / 2][0],
 					v->seats[i].camera_points[v->seats[i].camera_point_count / 2][2],
 					v->seats[i].track_slot != NONE ? "a tag of its own" : "the own seat's");
@@ -3174,9 +3174,9 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 	/* Halo 2's vehicle's vitality (its hlmt's damage info, 0x60: 0xF8 each,
 	the maximum vitality at 0x28) */
 	{
-		long hlmt = h2v_tag_named(cache, 'hlmt', k->pieces[0].render_model), count;
+		int32_t hlmt = h2v_tag_named(cache, 'hlmt', k->pieces[0].render_model), count;
 		struct h2_cache_tag t;
-		unsigned long info;
+		uint32_t info;
 
 		if (hlmt != NONE && h2_cache_tag_get(cache, hlmt, &t) && h2_cache_block(cache, t.address + 0x60, 0xF8, &count, &info) && count > 0)
 		{
@@ -3186,11 +3186,11 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 				int q;
 
 				for (q = 0; q < 4; q++)
-					v->body_regeneration[q] = h2w_read_real(cache, info + 0x2C + 4 * (unsigned long)q);
+					v->body_regeneration[q] = h2w_read_real(cache, info + 0x2C + 4 * (uint32_t)q);
 				/* (its shield: 0x8C, then (past its material) 0x94..0x9C) */
 				v->shield[0] = h2w_read_real(cache, info + 0x8C);
 				for (q = 1; q < 4; q++)
-					v->shield[q] = h2w_read_real(cache, info + 0x94 + 4 * (unsigned long)(q - 1));
+					v->shield[q] = h2w_read_real(cache, info + 0x94 + 4 * (uint32_t)(q - 1));
 			}
 			v->physics.damage_info_flags = h2_cache_read32(cache, info);
 			/* (its damage seats at 0xD8, 0x14 each) */
@@ -3210,12 +3210,12 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 		0x18): what the rocket launcher locks on (h2_projectiles.c) */
 		if (hlmt != NONE && h2_cache_tag_get(cache, hlmt, &t) && h2_cache_block(cache, t.address + 0x68, 0x1C, &count, &info))
 		{
-			long q;
+			int32_t q;
 
 			for (q = 0; q < count; q++)
 			{
-				unsigned long target = info + 0x1C * q;
-				unsigned long flags = h2_cache_read32(cache, target + 0x14) & 3;
+				uint32_t target = info + 0x1C * q;
+				uint32_t flags = h2_cache_read32(cache, target + 0x14) & 3;
 				float distance = h2w_read_real(cache, target + 0x18);
 
 				if (!flags)
@@ -3228,24 +3228,24 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 					v->lock.size = h2w_read_real(cache, target + 4);
 				}
 			}
-			platform_log("h2 vehicles: %s: %ld targets, lockable %lx within %.0f (size %.2f)", v->name, count, v->lock.flags, v->lock.distance, v->lock.size);
+			platform_log("h2 vehicles: %s: %d targets, lockable %x within %.0f (size %.2f)", v->name, count, v->lock.flags, v->lock.distance, v->lock.size);
 		}
 	}
 	/* (a Gauss Warthog's gun: Halo 2's barrel - rounds a second, its
 	projectile's speed and damage) */
 	if (k->gun)
 	{
-		long gun = h2v_tag_named(cache, 'weap', k->gun);
+		int32_t gun = h2v_tag_named(cache, 'weap', k->gun);
 		struct h2_cache_tag t, projectile_tag, damage_tag;
-		long count;
-		unsigned long block;
+		int32_t count;
+		uint32_t block;
 
 		if (gun != NONE && h2_cache_tag_get(cache, gun, &t) &&
 			h2_cache_block(cache, t.address + 0x2D0, 0xEC, &count, &block) && count > 0)
 		{
-			long projectile = h2_cache_reference(cache, block + 0x8C);
-			long effect_count;
-			unsigned long effects;
+			int32_t projectile = h2_cache_reference(cache, block + 0x8C);
+			int32_t effect_count;
+			uint32_t effects;
 
 			/* (its firing effect's sound - the barrel's firing effects at
 			0xE4, 0x34 each, the effect a reference at 4 -, else the gauss
@@ -3270,8 +3270,8 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 			machine gun, is the cannon's second barrel already) */
 			if (count > 1 && !getenv("HALO_H2_NO_SECOND_TRIGGER") && strcmp(k->base, "vehicles\\scorpion\\scorpion_mp"))
 			{
-				unsigned long barrel = block + 0xEC;
-				long projectile2 = h2_cache_reference(cache, barrel + 0x8C);
+				uint32_t barrel = block + 0xEC;
+				int32_t projectile2 = h2_cache_reference(cache, barrel + 0x8C);
 				struct h2_cache_tag p2;
 
 				if (projectile2 != NONE && h2_cache_tag_get(cache, projectile2, &p2))
@@ -3293,7 +3293,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 			Halo 2's second barrel's bullet's damage on it) */
 			if (count > 1 && !strcmp(k->base, "vehicles\\scorpion\\scorpion_mp"))
 			{
-				long projectile2 = h2_cache_reference(cache, block + 0xEC + 0x8C);
+				int32_t projectile2 = h2_cache_reference(cache, block + 0xEC + 0x8C);
 				struct h2_cache_tag p2;
 
 				if (projectile2 != NONE && h2_cache_tag_get(cache, projectile2, &p2))
@@ -3308,7 +3308,7 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 				v->gun_rounds_per_second = 1.0f / h2w_read_real(cache, block + 0x20);
 			if (projectile != NONE && h2_cache_tag_get(cache, projectile, &projectile_tag))
 			{
-				long damage = h2_cache_reference(cache, projectile_tag.address + 0x148);
+				int32_t damage = h2_cache_reference(cache, projectile_tag.address + 0x148);
 
 				/* (its impact's, and its detonation's: Halo 2's shell and
 				mortar explode, the stand-in's detonation carrying Halo 2's
@@ -3333,13 +3333,13 @@ H2_ALIGN static struct h2v_vehicle *h2v_vehicle_make(struct build *build, long k
 	}
 	v->physics.secondary_on_melee = v->gun2_rate > 0.0f;
 	if (getenv("HALO_H2_DEBUG"))
-		fprintf(stderr, "h2 vehicles: %s: model %ld (%ld nodes, %ld markers, %ld parts)%s gun %.1f..%.1f/s %.0f wu/s damage %.0f..%.0f radius %.1f\n",
+		fprintf(stderr, "h2 vehicles: %s: model %d (%d nodes, %d markers, %d parts)%s gun %.1f..%.1f/s %.0f wu/s damage %.0f..%.0f radius %.1f\n",
 			v->name, v->model.model, v->model.node_count, v->model.marker_count, build->models[v->model.model].part_count,
 			k->gun ? "," : "", v->gun_rounds_per_second, v->gun_rounds_per_second_maximum, v->gun_velocity, v->gun_damage[0], v->gun_damage[2],
 			v->gun_radius[1]);
 	if (getenv("HALO_H2_DEBUG_MARKERS"))
 	{
-		long i;
+		int32_t i;
 
 		for (i = 0; i < v->model.marker_count; i++)
 		{
@@ -3359,8 +3359,8 @@ each) has one of the name (its last part: "pelican"; a gravity throne's
 H2_ALIGN static boolean h2v_placed_campaign(struct h2_cache *cache, char const *collection)
 {
 	struct h2_cache_tag scenario;
-	long count, i;
-	unsigned long palette;
+	int32_t count, i;
+	uint32_t palette;
 	size_t length = strlen(collection);
 
 	if (!strstr(h2_cache_scenario_path(cache), "\\solo\\") || !h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
@@ -3370,7 +3370,7 @@ H2_ALIGN static boolean h2v_placed_campaign(struct h2_cache *cache, char const *
 	}
 	for (i = 0; i < count; i++)
 	{
-		long tag = h2_cache_reference(cache, palette + 0x28 * (unsigned long)i);
+		int32_t tag = h2_cache_reference(cache, palette + 0x28 * (uint32_t)i);
 		char const *name = tag != NONE ? h2_cache_tag_name(cache, tag) : NULL;
 		char const *last = name ? strrchr(name, '\\') : NULL;
 
@@ -3385,7 +3385,7 @@ H2_ALIGN static boolean h2v_placed_campaign(struct h2_cache *cache, char const *
 	{
 		for (i = 0; i < count; i++)
 		{
-			long tag = h2_cache_reference(cache, palette + 0x28 * (unsigned long)i);
+			int32_t tag = h2_cache_reference(cache, palette + 0x28 * (uint32_t)i);
 			char const *name = tag != NONE ? h2_cache_tag_name(cache, tag) : NULL;
 
 			if (name && strstr(name, "c_turret_mp_item"))
@@ -3401,8 +3401,8 @@ by its name's last part: "multiplayer\\single_vehicles\\banshee") */
 H2_ALIGN static boolean h2v_placed(struct h2_cache *cache, char const *collection)
 {
 	struct h2_cache_tag scenario;
-	long count, i;
-	unsigned long items;
+	int32_t count, i;
+	uint32_t items;
 
 	char swapped[32];
 
@@ -3423,10 +3423,10 @@ H2_ALIGN static boolean h2v_placed(struct h2_cache *cache, char const *collectio
 	}
 	for (i = 0; i < count; i++)
 	{
-		long tag = h2_cache_reference(cache, items + 0x90 * (unsigned long)i + 0x58);
+		int32_t tag = h2_cache_reference(cache, items + 0x90 * (uint32_t)i + 0x58);
 		/* (a placement by classification alone: its vehicle's,
 		h2_level.c's h2_netgame_collection_name) */
-		char const *name = h2_netgame_collection_name(cache, items + 0x90 * (unsigned long)i, tag);
+		char const *name = h2_netgame_collection_name(cache, items + 0x90 * (uint32_t)i, tag);
 		char const *last = name ? strrchr(name, '\\') : NULL;
 
 		if (last && !strcmp(last + 1, collection))
@@ -3439,7 +3439,7 @@ H2_ALIGN static boolean h2v_placed(struct h2_cache *cache, char const *collectio
 
 H2_ALIGN static void h2_vehicles_gather(struct build *build)
 {
-	long k;
+	int32_t k;
 
 	h2v.count = 0;
 	h2v.script_damage_count = 0;
@@ -3448,7 +3448,7 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 	/* (the players' collision damage limits: a player is what a vehicle
 	splatters, the Spartan's and the Elite's the same) */
 	{
-		long biped = h2v_tag_named(build->cache, 'bipd', "objects\\characters\\masterchief\\masterchief_mp");
+		int32_t biped = h2v_tag_named(build->cache, 'bipd', "objects\\characters\\masterchief\\masterchief_mp");
 		struct h2_cache_tag t;
 		int q;
 
@@ -3467,7 +3467,7 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 	h2v.blast_count = 0;
 	h2v.cache_for_names = build->cache;
 	h2_vehicle_damage_definitions_clear();
-	for (k = 0; k < (long)(sizeof(h2v_kinds) / sizeof(h2v_kinds[0])) && h2v.count < H2V_MAXIMUM_VEHICLES; k++)
+	for (k = 0; k < (int32_t)(sizeof(h2v_kinds) / sizeof(h2v_kinds[0])) && h2v.count < H2V_MAXIMUM_VEHICLES; k++)
 	{
 		struct h2v_vehicle *v;
 
@@ -3512,10 +3512,10 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 			{ "warthog", "warthog_flip" }, { "ghost", "ghost_flip" }, { "banshee", "banshee_flip" }, { "scorpion", "scorpion_flip" },
 			{ "spectre", "spectre_flip" }, { "wraith", "wraith_flip" }, { "creep", "shadow_flip" },
 		};
-		long unic = h2_cache_tag_find(build->cache, 'unic', "ui\\hud\\hud_messages");
+		int32_t unic = h2_cache_tag_find(build->cache, 'unic', "ui\\hud\\hud_messages");
 		struct h2_cache_tag list;
 		unsigned char const *p;
-		long first = 0, count = 0, q, i, f;
+		int32_t first = 0, count = 0, q, i, f;
 
 		if (unic != NONE && h2_cache_tag_get(build->cache, unic, &list) && (p = h2_cache_at(build->cache, list.address + 0x10, 4)) != NULL)
 		{
@@ -3524,7 +3524,7 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 		}
 		for (q = 0; q < count; q++)
 		{
-			unsigned long id = 0;
+			uint32_t id = 0;
 			char words[128], name[64];
 			char const *at;
 
@@ -3533,7 +3533,7 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 			{
 				continue;
 			}
-			for (f = 0; f < (long)(sizeof(flips) / sizeof(flips[0])); f++)
+			for (f = 0; f < (int32_t)(sizeof(flips) / sizeof(flips[0])); f++)
 			{
 				if (strcmp(name, flips[f][1]))
 					continue;
@@ -3552,12 +3552,12 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 	h2v.board_melee = h2v.count && h2_caps_boarding() ?
 		h2_cache_tag_find(build->cache, 'jpt!', "objects\\characters\\masterchief\\damage_effects\\masterchief_boarding_melee") : NONE;
 	h2v.debris_count = 0;
-	for (k = 0; k < (long)(sizeof(h2v_debris_names) / sizeof(h2v_debris_names[0])) + h2v.extra_debris_count && h2v.count &&
+	for (k = 0; k < (int32_t)(sizeof(h2v_debris_names) / sizeof(h2v_debris_names[0])) + h2v.extra_debris_count && h2v.count &&
 		h2v.debris_count < H2V_MAXIMUM_DEBRIS && !getenv("HALO_H2_NO_DEBRIS"); k++)
 	{
-		long fixed = (long)(sizeof(h2v_debris_names) / sizeof(h2v_debris_names[0]));
+		int32_t fixed = (int32_t)(sizeof(h2v_debris_names) / sizeof(h2v_debris_names[0]));
 		char const *debris_name = k < fixed ? h2v_debris_names[k][0] : h2v.extra_debris[k - fixed][0];
-		long tag = h2v_tag_named(build->cache, 'mode', k < fixed ? h2v_debris_names[k][1] : h2v.extra_debris[k - fixed][1]);
+		int32_t tag = h2v_tag_named(build->cache, 'mode', k < fixed ? h2v_debris_names[k][1] : h2v.extra_debris[k - fixed][1]);
 		struct h2v_debris *d = tag != NONE ? calloc(1, sizeof(*d)) : NULL;
 
 		if (!d)
@@ -3570,7 +3570,7 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 			struct model_made const *made = &build->models[d->model.model];
 
 			if (getenv("HALO_H2_DEBUG"))
-				platform_log("h2 vehicles: debris %s: %ld nodes, %ld parts, radius %.3f, extents %.3f..%.3f %.3f..%.3f %.3f..%.3f, node 0 scale %.3f",
+				platform_log("h2 vehicles: debris %s: %d nodes, %d parts, radius %.3f, extents %.3f..%.3f %.3f..%.3f %.3f..%.3f, node 0 scale %.3f",
 					d->name, d->model.node_count, made->part_count, made->radius, made->extent[0], made->extent[1], made->extent[2],
 					made->extent[3], made->extent[4], made->extent[5], d->model.node_count ? d->model.nodes[0].scale : 0.0f);
 			h2v.debris[h2v.debris_count++] = d;
@@ -3583,7 +3583,7 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 	before) */
 	if (!build->multiplayer && !getenv("HALO_H2_NO_SCRIPT_DAMAGE"))
 	{
-		long tags[32], count = h2_scripts_constant_tags(build->cache, 34, tags, 32), t;
+		int32_t tags[32], count = h2_scripts_constant_tags(build->cache, 34, tags, 32), t;
 		struct h2_cache_tag d;
 
 		for (t = 0; t < count; t++)
@@ -3592,17 +3592,17 @@ H2_ALIGN static void h2_vehicles_gather(struct build *build)
 				h2v.script_damages[h2v.script_damage_count++] = tags[t];
 		}
 		if (h2v.script_damage_count)
-			platform_log("h2 vehicles: %ld of the scripts' damage effects made", h2v.script_damage_count);
+			platform_log("h2 vehicles: %d of the scripts' damage effects made", h2v.script_damage_count);
 	}
 }
 
 /* a tag's id as its instance has it (a kit tag's is the kit's own, not
 tag_id's: the tag check knows a reference by it), tag_id's if none */
-H2_ALIGN static unsigned long h2v_instance_id(struct region *r, unsigned long instances, long index)
+H2_ALIGN static uint32_t h2v_instance_id(struct region *r, uint32_t instances, int32_t index)
 {
-	unsigned long id = read32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * index + 12));
+	uint32_t id = read32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * index + 12));
 
-	return id && (long)(id & 0xFFFF) == index ? id : tag_id(index);
+	return id && (int32_t)(id & 0xFFFF) == index ? id : tag_id(index);
 }
 
 /* whether the vehicle is a turret (Halo 2's anti-personnel turret, its
@@ -3622,7 +3622,7 @@ H2_ALIGN static boolean h2v_own_collision(struct h2v_vehicle const *v)
 	return h2v_kinds[v->kind].own_collision && v->h2_collision != NONE && v->h2_render_model != NONE && v->camera_point_count > 0;
 }
 
-H2_ALIGN static long h2v_tags(struct h2v_vehicle const *v)
+H2_ALIGN static int32_t h2v_tags(struct h2v_vehicle const *v)
 {
 	/* (its vehicle, its gun's, its force model's values, and (own
 	collision) its collision model and its seat's camera track) */
@@ -3631,30 +3631,30 @@ H2_ALIGN static long h2v_tags(struct h2v_vehicle const *v)
 }
 
 /* (own graph) its graph's tag: after its body's */
-H2_ALIGN static long h2v_body_tag(struct h2v_vehicle const *v);
-H2_ALIGN static long h2v_graph_tag(struct h2v_vehicle const *v)
+H2_ALIGN static int32_t h2v_body_tag(struct h2v_vehicle const *v);
+H2_ALIGN static int32_t h2v_graph_tag(struct h2v_vehicle const *v)
 {
 	return h2v_body_tag(v) + (h2v_kinds[v->kind].own_body ? 1 : 0);
 }
 
 /* (a second barrel) its projectile's tag: after its graph's */
-H2_ALIGN static long h2v_gun2_tag(struct h2v_vehicle const *v)
+H2_ALIGN static int32_t h2v_gun2_tag(struct h2v_vehicle const *v)
 {
 	return h2v_graph_tag(v) + (v->graph ? 1 : 0);
 }
 
 /* its seats' camera tracks' tags (Halo 2's, seat_track_count of them, by
 each seat's track_slot): its last, after its bomb's */
-H2_ALIGN static long h2v_seat_track_tag(struct h2v_vehicle const *v, long slot)
+H2_ALIGN static int32_t h2v_seat_track_tag(struct h2v_vehicle const *v, int32_t slot)
 {
 	return h2v_gun2_tag(v) + (v->gun2_rate > 0.0f ? H2V_BOMB_TAGS : 0) + slot;
 }
 
 /* the seat (its own, or its child objects') whose camera track is slot n,
 else of the label (label non-NULL); NULL none */
-H2_ALIGN static struct h2v_seat const *h2v_camera_seat(struct h2v_vehicle const *v, long slot, char const *label)
+H2_ALIGN static struct h2v_seat const *h2v_camera_seat(struct h2v_vehicle const *v, int32_t slot, char const *label)
 {
-	long q;
+	int32_t q;
 
 	for (q = 0; q < v->seat_count + v->child_seat_count; q++)
 	{
@@ -3668,23 +3668,23 @@ H2_ALIGN static struct h2v_seat const *h2v_camera_seat(struct h2v_vehicle const 
 
 /* (own body) its physics' tag: after its force model's values and its
 collision model and camera track */
-H2_ALIGN static long h2v_body_tag(struct h2v_vehicle const *v)
+H2_ALIGN static int32_t h2v_body_tag(struct h2v_vehicle const *v)
 {
 	return v->tag + (h2v_kinds[v->kind].gun ? 1 + H2V_GUN_TAGS : 1) + 1 + (h2v_own_collision(v) ? 2 : 0);
 }
 
 /* the force model's values' tag (from the vehicles' first; its collision
 model's and camera track's after it) */
-H2_ALIGN static long h2v_physics_tag(struct h2v_vehicle const *v)
+H2_ALIGN static int32_t h2v_physics_tag(struct h2v_vehicle const *v)
 {
 	return v->tag + (h2v_kinds[v->kind].gun ? 1 + H2V_GUN_TAGS : 1);
 }
 
 /* (h2_models_load.inc) the vehicles' own collision models' tags (from the
 vehicles' first), out: their count */
-H2_ALIGN static long h2_vehicles_collision_tags(long *out, long maximum)
+H2_ALIGN static int32_t h2_vehicles_collision_tags(int32_t *out, int32_t maximum)
 {
-	long i, count = 0;
+	int32_t i, count = 0;
 
 	for (i = 0; i < h2v.count && count < maximum; i++)
 	{
@@ -3698,8 +3698,8 @@ H2_ALIGN static long h2_vehicles_collision_tags(long *out, long maximum)
 root (664 bytes allocated) as h2_vehicles_write writes it: FALSE if it
 could not be (the level's builder leaves it a root with no BSPs then, as
 this does) */
-H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct region *r, unsigned long root, struct h2v_vehicle const *v);
-H2_ALIGN static boolean h2_vehicles_collision_write(struct build *build, struct region *r, unsigned long root, long i)
+H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct region *r, uint32_t root, struct h2v_vehicle const *v);
+H2_ALIGN static boolean h2_vehicles_collision_write(struct build *build, struct region *r, uint32_t root, int32_t i)
 {
 	struct h2v_vehicle const *v = h2v.vehicles[i];
 	struct object_made made;
@@ -3719,9 +3719,9 @@ H2_ALIGN static boolean h2_vehicles_collision_write(struct build *build, struct 
 	return TRUE;
 }
 
-H2_ALIGN static long h2_vehicles_tag_count(void)
+H2_ALIGN static int32_t h2_vehicles_tag_count(void)
 {
-	long i, count = 0;
+	int32_t i, count = 0;
 
 	for (i = 0; i < h2v.count; i++)
 		count += h2v_tags(h2v.vehicles[i]);
@@ -3730,29 +3730,29 @@ H2_ALIGN static long h2_vehicles_tag_count(void)
 
 /* the scripts' damage effects' first tag (from the vehicles' first): after
 the debris, before the boarding melee */
-H2_ALIGN static long h2v_script_damage_first(void)
+H2_ALIGN static int32_t h2v_script_damage_first(void)
 {
 	return h2_vehicles_tag_count() - (h2v.board_melee != NONE ? 1 : 0) - h2v.script_damage_count;
 }
 
 /* the blasts' first tag (from the vehicles' first): before the debris */
-H2_ALIGN static long h2v_blast_first(void)
+H2_ALIGN static int32_t h2v_blast_first(void)
 {
 	return h2v_script_damage_first() - h2v.debris_count - h2v.blast_count;
 }
 
 /* the debris' first tag (from the vehicles' first) */
-H2_ALIGN static long h2v_debris_first(void)
+H2_ALIGN static int32_t h2v_debris_first(void)
 {
 	return h2v_script_damage_first() - h2v.debris_count;
 }
 
-H2_ALIGN static void h2_vehicles_tag_name(long index, unsigned long *group, char *text, long size)
+H2_ALIGN static void h2_vehicles_tag_name(int32_t index, uint32_t *group, char *text, int32_t size)
 {
-	static unsigned long const groups[1 + H2V_GUN_TAGS] = { 'vehi', 'weap', 'proj', 'jpt!', 'effe', 'jpt!', 'effe' };
+	static uint32_t const groups[1 + H2V_GUN_TAGS] = { 'vehi', 'weap', 'proj', 'jpt!', 'effe', 'jpt!', 'effe' };
 	static char const *const kinds[1 + H2V_GUN_TAGS] = { "", " gun", " gun bolt", " gun damage", " gun fire", " gun detonation damage",
 		" gun detonation" };
-	long i;
+	int32_t i;
 
 	if (h2v.board_melee != NONE && index == h2_vehicles_tag_count() - 1)
 	{
@@ -3793,7 +3793,7 @@ H2_ALIGN static void h2_vehicles_tag_name(long index, unsigned long *group, char
 	{
 		static char const *const bomb_kinds[H2V_BOMB_TAGS] = { "", " impact", " detonation", " attached", " super", " attached super",
 			" detonation effect", " super effect" };
-		long k = index - h2v_gun2_tag(h2v.vehicles[i]);
+		int32_t k = index - h2v_gun2_tag(h2v.vehicles[i]);
 
 		*group = k == 0 ? 'proj' : k >= 2 + H2W_SLOT_DETONATION_EFFECT - H2W_SLOT_DETONATION_DAMAGE ? 'effe' : 'jpt!';
 		snprintf(text, size, "h2\\vehicles\\%s gun bomb%s", h2v.vehicles[i]->name, bomb_kinds[k]);
@@ -3841,7 +3841,7 @@ their models (none: a vehicle's stand-in's model is still the kit's - its
 pixels are, until every one is made) */
 H2_ALIGN static void h2_vehicles_kit_find(unsigned char *kit)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2v.count; i++)
 		h2v.vehicles[i]->base_vehicle = scene_pack_find(kit, 'vehi', h2v_kinds[h2v.vehicles[i]->kind].base);
@@ -3859,9 +3859,9 @@ H2_ALIGN static void h2_vehicles_kit_find(unsigned char *kit)
 /* the kit's recipe's strips for the made vehicles (text, its length):
 their stand-ins' models (Halo 2's are drawn), and the globals' Scorpion (no
 Halo 2 multiplayer map here has one); its new length */
-H2_ALIGN static long h2_vehicles_kit_strips(char *text, long size, long length)
+H2_ALIGN static int32_t h2_vehicles_kit_strips(char *text, int32_t size, int32_t length)
 {
-	long k;
+	int32_t k;
 	boolean scorpion = FALSE;
 
 	if (!h2v.count)
@@ -3893,9 +3893,9 @@ H2_ALIGN static long h2_vehicles_kit_strips(char *text, long size, long length)
 
 /* the made vehicle a netgame collection's name stands for (its tag index
 from the vehicles' first), NONE if none */
-H2_ALIGN static long h2_vehicles_for(char const *collection)
+H2_ALIGN static int32_t h2_vehicles_for(char const *collection)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2v.count; i++)
 	{
@@ -3908,18 +3908,18 @@ H2_ALIGN static long h2_vehicles_for(char const *collection)
 /* the debris' tags: garbage, the kit's assault rifle's item fields (its
 bounce sound and material effects), Halo 2's piece's model, no collision
 model (an item rolls on its bounding sphere) */
-H2_ALIGN static void h2v_debris_write(struct build *build, struct region *r, unsigned long instances, long first, long model_first)
+H2_ALIGN static void h2v_debris_write(struct build *build, struct region *r, uint32_t instances, int32_t first, int32_t model_first)
 {
-	unsigned long base_root = h2v.kit_item != NONE ? h2w_root(r, instances, h2v.kit_item) : 0;
-	long i;
+	uint32_t base_root = h2v.kit_item != NONE ? h2w_root(r, instances, h2v.kit_item) : 0;
+	int32_t i;
 
 	for (i = 0; i < h2v.debris_count && !r->b.failed; i++)
 	{
 		struct h2v_debris *d = h2v.debris[i];
-		long index = first + h2v_debris_first() + i;
-		unsigned long root;
+		int32_t index = first + h2v_debris_first() + i;
+		uint32_t root;
 		float radius = build->models[d->model.model].radius;
-		static unsigned long const blocks[] = { offsetof(struct item_definition, object.attachments), offsetof(struct item_definition, object.widgets),
+		static uint32_t const blocks[] = { offsetof(struct item_definition, object.attachments), offsetof(struct item_definition, object.widgets),
 			offsetof(struct item_definition, object.functions), offsetof(struct item_definition, object.change_colors),
 			offsetof(struct item_definition, object.predicted_resources) };
 		int b;
@@ -4006,30 +4006,30 @@ static struct
 
 static short h2v_seat_text_gunner = NONE, h2v_seat_text_passenger = NONE;
 
-H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struct h2v_vehicle const *v, long track_index, long first)
+H2_ALIGN static void h2v_seats_write(struct region *r, uint32_t root, struct h2v_vehicle const *v, int32_t track_index, int32_t first)
 {
 	enum { MAXIMUM_BOARDED_SEATS = 8 };
-	long extra_first = NONE;
-	unsigned long field = root + offsetof(struct unit_definition, unit.seats);
-	long count = (long)read32(region_at(r, field)), boarded = 0, i, k;
-	unsigned long from = read32(region_at(r, field + 4)), to;
+	int32_t extra_first = NONE;
+	uint32_t field = root + offsetof(struct unit_definition, unit.seats);
+	int32_t count = (int32_t)read32(region_at(r, field)), boarded = 0, i, k;
+	uint32_t from = read32(region_at(r, field + 4)), to;
 	short targets[MAXIMUM_BOARDED_SEATS];
 	short kinds[MAXIMUM_BOARDED_SEATS];
 	struct unit_seat *seats;
 
 	if (count <= 0 || count > 16 || !from)
 		return;
-	seats = malloc(sizeof(*seats) * (unsigned long)(count + MAXIMUM_BOARDED_SEATS + 16));
+	seats = malloc(sizeof(*seats) * (uint32_t)(count + MAXIMUM_BOARDED_SEATS + 16));
 	if (!seats)
 		return;
-	memcpy(seats, region_at(r, from - r->link), sizeof(*seats) * (unsigned long)count);
+	memcpy(seats, region_at(r, from - r->link), sizeof(*seats) * (uint32_t)count);
 	/* (its seats past the stand-in's - the Shadow's gunner and riders:
 	copies of the stand-in seat named, a gunner's its weapon's, a rider's
 	neither driver nor gunner, third person) */
 	if (h2v_kinds[v->kind].extra_seats)
 	{
 		struct h2v_seat_name const *n;
-		long base_count = count;
+		int32_t base_count = count;
 
 		extra_first = count;
 		for (n = h2v_kinds[v->kind].extra_seats; n->ce && count < 16; n++)
@@ -4118,7 +4118,7 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 	if (h2v_kinds[v->kind].seat_names && h2v_kinds[v->kind].own_graph &&
 		(!strcmp(h2v_kinds[v->kind].collection, "phantom") || !strcmp(h2v_kinds[v->kind].collection, "pelican")))
 	{
-		long template = count;
+		int32_t template = count;
 
 		for (k = 0; k < v->seat_count && count < 16; k++)
 		{
@@ -4154,7 +4154,7 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 			b->built_in_actor_reference.index = NONE;
 		}
 		if (getenv("HALO_H2_DEBUG"))
-			platform_log("h2 vehicles: %s: %ld seats of Halo 2's own added", v->name, count - template);
+			platform_log("h2 vehicles: %s: %d seats of Halo 2's own added", v->name, count - template);
 	}
 	/* (each seat Halo 2's flags: who may sit there - units.c's
 	unit_can_enter_seat: the Scorpion's riders are none of the players') */
@@ -4164,13 +4164,13 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 			;
 		if (k < v->seat_count && !seats[i].unused[2])
 		{
-			seats[i].unused[1] = (long)v->seats[k].flags;
-			seats[i].unused[2] = (long)UNIT_SEAT_H2_FLAGS_MAGIC;
+			seats[i].unused[1] = (int32_t)v->seats[k].flags;
+			seats[i].unused[2] = (int32_t)UNIT_SEAT_H2_FLAGS_MAGIC;
 			/* (and its entry radius: units.c's unit_find_nearby_seat) */
 			memcpy(&seats[i].unused[3], &v->seats[k].entry_radius, sizeof(float));
 		}
 	}
-	for (k = 0; k < (long)(sizeof(h2v_boarding_seats) / sizeof(h2v_boarding_seats[0])) && boarded < MAXIMUM_BOARDED_SEATS && h2_caps_boarding(); k++)
+	for (k = 0; k < (int32_t)(sizeof(h2v_boarding_seats) / sizeof(h2v_boarding_seats[0])) && boarded < MAXIMUM_BOARDED_SEATS && h2_caps_boarding(); k++)
 	{
 		if (strncmp(v->name, h2v_boarding_seats[k].collection_prefix, strlen(h2v_boarding_seats[k].collection_prefix)))
 			continue;
@@ -4202,12 +4202,12 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 		snprintf(b->marker_name, sizeof(b->marker_name), "%s", h2v_boarding_seats[kinds[i]].marker);
 		b->flags &= ~((1UL << _unit_seat_driver_bit) | (1UL << _unit_seat_gunner_bit) | (1UL << _unit_seat_first_person_camera_bit));
 		b->flags |= 1UL << _unit_seat_third_person_camera_bit;
-		b->unused[0] = (long)((h2v_boarding_seats[kinds[i]].beats ? UNIT_SEAT_BEATING_MAGIC : UNIT_SEAT_BOARDING_MAGIC) | (unsigned long)targets[i]);
+		b->unused[0] = (int32_t)((h2v_boarding_seats[kinds[i]].beats ? UNIT_SEAT_BEATING_MAGIC : UNIT_SEAT_BOARDING_MAGIC) | (uint32_t)targets[i]);
 
 		/* (Halo 2's boarding seat's maximum relative velocity, a tick's:
 		units.c's unit_boarding_allowed) */
 		{
-			long q;
+			int32_t q;
 
 			b->unused2[0] = b->unused2[1] = 0;
 			for (q = 0; q < v->seat_count; q++)
@@ -4217,7 +4217,7 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 					float per_tick = v->seats[q].maximum_relative_velocity / 30.0f;
 
 					memcpy(&b->unused2[0], &per_tick, sizeof(per_tick));
-					b->unused2[1] = (long)UNIT_SEAT_BOARDING_SPEED_MAGIC;
+					b->unused2[1] = (int32_t)UNIT_SEAT_BOARDING_SPEED_MAGIC;
 				}
 			}
 		}
@@ -4236,9 +4236,9 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 			{ "W-driver", "warthog_d" }, { "W-passenger", "warthog_p" }, { "W-gunner", "warthog_g" }, { "G-driver", "ghost_d" },
 		};
 		char const *label = seats[i].label;
-		long l, d;
+		int32_t l, d;
 
-		for (l = 0; l < (long)(sizeof(labels) / sizeof(labels[0])); l++)
+		for (l = 0; l < (int32_t)(sizeof(labels) / sizeof(labels[0])); l++)
 		{
 			if (!strcmp(label, labels[l][0]))
 				label = labels[l][1];
@@ -4259,7 +4259,7 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 			{
 				int q;
 
-				seats[i].unused3[0] = (long)(v->damage_seats[d].child ? H2_DAMAGE_SEAT_MAGIC_CHILD : H2_DAMAGE_SEAT_MAGIC);
+				seats[i].unused3[0] = (int32_t)(v->damage_seats[d].child ? H2_DAMAGE_SEAT_MAGIC_CHILD : H2_DAMAGE_SEAT_MAGIC);
 				for (q = 0; q < 4; q++)
 					memcpy(&seats[i].unused3[1 + q], &v->damage_seats[d].scales[q], sizeof(float));
 				if (getenv("HALO_H2_DEBUG"))
@@ -4271,26 +4271,26 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 	}
 	to = region_block(r, field, count + boarded, sizeof(*seats));
 	if (!r->b.failed)
-		memcpy(region_at(r, to), seats, sizeof(*seats) * (unsigned long)(count + boarded));
+		memcpy(region_at(r, to), seats, sizeof(*seats) * (uint32_t)(count + boarded));
 	/* (the extra seats' camera tracks their own copies: the tag check
 	refuses two blocks over the same elements) */
 	for (i = extra_first; extra_first != NONE && i < count && !r->b.failed; i++)
 	{
-		unsigned long tracks = to + sizeof(*seats) * (unsigned long)i + offsetof(struct unit_seat, camera.unit_camera_tracks);
-		long track_count = (long)read32(region_at(r, tracks));
-		unsigned long track_from = read32(region_at(r, tracks + 4));
+		uint32_t tracks = to + sizeof(*seats) * (uint32_t)i + offsetof(struct unit_seat, camera.unit_camera_tracks);
+		int32_t track_count = (int32_t)read32(region_at(r, tracks));
+		uint32_t track_from = read32(region_at(r, tracks + 4));
 
 		if (track_count > 0 && track_from)
 		{
 			unsigned char saved[28 * 4];
-			unsigned long copy;
+			uint32_t copy;
 
 			if (track_count > 4)
 				track_count = 4;
-			memcpy(saved, region_at(r, track_from - r->link), 28 * (unsigned long)track_count);
+			memcpy(saved, region_at(r, track_from - r->link), 28 * (uint32_t)track_count);
 			copy = region_block(r, tracks, track_count, 28);
 			if (!r->b.failed)
-				memcpy(region_at(r, copy), saved, 28 * (unsigned long)track_count);
+				memcpy(region_at(r, copy), saved, 28 * (uint32_t)track_count);
 		}
 	}
 	/* (own collision: its gunner's seat's camera Halo 2's - its marker,
@@ -4306,7 +4306,7 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 	if (track_index != NONE && !r->b.failed)
 	{
 		struct unit_seat *seat = (struct unit_seat *)region_at(r, to);
-		unsigned long tracks;
+		uint32_t tracks;
 
 		snprintf(seat->camera.marker_name, sizeof(seat->camera.marker_name), "%s", v->camera_marker);
 		if (v->camera_pitch[1] > v->camera_pitch[0])
@@ -4322,11 +4322,11 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 	two blocks over the same elements) */
 	for (i = 0; i < boarded && !r->b.failed; i++)
 	{
-		unsigned long seat = to + sizeof(*seats) * (unsigned long)(count + i);
-		unsigned long tracks_field = seat + offsetof(struct unit_seat, camera.unit_camera_tracks);
-		long track_count = (long)read32(region_at(r, tracks_field));
-		unsigned long tracks_from = read32(region_at(r, tracks_field + 4));
-		unsigned long element = 28, copy;
+		uint32_t seat = to + sizeof(*seats) * (uint32_t)(count + i);
+		uint32_t tracks_field = seat + offsetof(struct unit_seat, camera.unit_camera_tracks);
+		int32_t track_count = (int32_t)read32(region_at(r, tracks_field));
+		uint32_t tracks_from = read32(region_at(r, tracks_field + 4));
+		uint32_t element = 28, copy;
 		unsigned char saved[28 * 8];
 
 		if (track_count <= 0 || track_count > 8 || !tracks_from)
@@ -4334,10 +4334,10 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 			region_block(r, tracks_field, 0, element);
 			continue;
 		}
-		memcpy(saved, region_at(r, tracks_from - r->link), element * (unsigned long)track_count);
+		memcpy(saved, region_at(r, tracks_from - r->link), element * (uint32_t)track_count);
 		copy = region_block(r, tracks_field, track_count, element);
 		if (!r->b.failed)
-			memcpy(region_at(r, copy), saved, element * (unsigned long)track_count);
+			memcpy(region_at(r, copy), saved, element * (uint32_t)track_count);
 	}
 	/* (every seat's camera Halo 2's seat's - its marker, pitch range and
 	track, h2v_seat_track_tag -, by its Halo 2 label, where the model has
@@ -4350,14 +4350,14 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 		{
 			{ "W-driver", "warthog_d" }, { "W-passenger", "warthog_p" }, { "W-gunner", "warthog_g" }, { "G-driver", "ghost_d" },
 		};
-		unsigned long at = to + sizeof(*seats) * (unsigned long)i, tracks;
+		uint32_t at = to + sizeof(*seats) * (uint32_t)i, tracks;
 		struct unit_seat *seat = (struct unit_seat *)region_at(r, at);
 		char const *label = seat->label;
 		struct h2v_seat const *h2;
 		float place[3];
-		long l;
+		int32_t l;
 
-		for (l = 0; l < (long)(sizeof(labels) / sizeof(labels[0])); l++)
+		for (l = 0; l < (int32_t)(sizeof(labels) / sizeof(labels[0])); l++)
 		{
 			if (!strcmp(label, labels[l][0]))
 				label = labels[l][1];
@@ -4386,7 +4386,7 @@ H2_ALIGN static void h2v_seats_write(struct region *r, unsigned long root, struc
 				label, h2->camera_marker);
 	}
 	if (getenv("HALO_H2_DEBUG"))
-		platform_log("h2 vehicles: %s: %ld seats, %ld boarding seats", v->name, count, boarded);
+		platform_log("h2 vehicles: %s: %d seats, %d boarding seats", v->name, count, boarded);
 	free(seats);
 }
 
@@ -4395,17 +4395,17 @@ the vehicle's nodes: this engine's collision model has a BSP a node (a
 node's region's permutation's), so each of Halo 2's BSPs (its first
 permutation's) goes on the skeleton's node its Halo 2 node is renamed to,
 in that node's space - it moves with it (the turret's gun with its aim) */
-H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct region *r, unsigned long root, struct h2v_vehicle const *v)
+H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct region *r, uint32_t root, struct h2v_vehicle const *v)
 {
 	struct h2_cache *cache = build->cache;
 	struct h2v_kind const *k = &h2v_kinds[v->kind];
 	struct h2_cache_tag t, model;
-	long region_count, node_count = 0, i, n, kept = 0, source;
-	unsigned long regions, h2_nodes = 0, nodes;
+	int32_t region_count, node_count = 0, i, n, kept = 0, source;
+	uint32_t regions, h2_nodes = 0, nodes;
 	boolean has_bsp[H2W_MAXIMUM_NODES];
 	char names[H2W_MAXIMUM_NODES][32];
 	short parents[H2W_MAXIMUM_NODES];
-	long skeleton_count;
+	int32_t skeleton_count;
 
 	if (!cache)
 		return FALSE;
@@ -4430,12 +4430,12 @@ H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct re
 	if (getenv("HALO_H2_DEBUG"))
 	{
 		for (i = 0; i < skeleton_count; i++)
-			platform_log("h2 vehicles: %s: collision node %ld '%s' parent %d", v->name, i, names[i], (int)parents[i]);
+			platform_log("h2 vehicles: %s: collision node %d '%s' parent %d", v->name, i, names[i], (int)parents[i]);
 	}
 	for (i = 0; i < skeleton_count; i++)
 	{
-		unsigned long node = nodes + 64 * (unsigned long)i;
-		long child, sibling;
+		uint32_t node = nodes + 64 * (uint32_t)i;
+		int32_t child, sibling;
 
 		snprintf((char *)region_at(r, node), 32, "%s", names[i]);
 		write16(region_at(r, node + 0x20), (unsigned short)-1);
@@ -4456,9 +4456,9 @@ H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct re
 	{
 	if (source > 0)
 	{
-		long hlmt = k->own_graph && k->pieces[source].render_model && !getenv("HALO_H2_NO_TURRET_COLLISION") ? h2v_piece_hlmt(cache, k->pieces[source].render_model) : NONE;
+		int32_t hlmt = k->own_graph && k->pieces[source].render_model && !getenv("HALO_H2_NO_TURRET_COLLISION") ? h2v_piece_hlmt(cache, k->pieces[source].render_model) : NONE;
 		struct h2_cache_tag piece_model;
-		long piece_collision, piece_render;
+		int32_t piece_collision, piece_render;
 
 		if (hlmt == NONE)
 			break;
@@ -4472,24 +4472,24 @@ H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct re
 	}
 	for (i = 0; i < region_count; i++)
 	{
-		long permutations, bsp_count;
-		unsigned long permutation, bsps;
+		int32_t permutations, bsp_count;
+		uint32_t permutation, bsps;
 
-		if (!h2_cache_block(cache, regions + 0xC * (unsigned long)i + 4, 0x14, &permutations, &permutation) || permutations < 1 ||
+		if (!h2_cache_block(cache, regions + 0xC * (uint32_t)i + 4, 0x14, &permutations, &permutation) || permutations < 1 ||
 			!h2_cache_block(cache, permutation + 4, 0x44, &bsp_count, &bsps))
 		{
 			continue;
 		}
 		for (n = 0; n < bsp_count; n++)
 		{
-			unsigned long bsp = bsps + 0x44 * (unsigned long)n;
+			uint32_t bsp = bsps + 0x44 * (uint32_t)n;
 			short h2_node = (short)read16((unsigned char const *)h2_cache_at(cache, bsp, 2));
 			char name[64];
-			long q, s2;
+			int32_t q, s2;
 
 			if (h2_node < 0 || h2_node >= node_count)
 				continue;
-			h2w_name(cache, h2_cache_read32(cache, h2_nodes + 0x60 * (unsigned long)h2_node), name, sizeof(name));
+			h2w_name(cache, h2_cache_read32(cache, h2_nodes + 0x60 * (uint32_t)h2_node), name, sizeof(name));
 			if (k->own_graph)
 			{
 				s2 = h2w_model_node(&v->model, name);
@@ -4508,36 +4508,36 @@ H2_ALIGN static boolean h2v_collision_nodes_write(struct build *build, struct re
 			node -: merged into its first, collision_merge) */
 			if (s2 < skeleton_count && has_bsp[s2] && (k->own_graph || k->names[q].h2) && !getenv("HALO_H2_NO_COLLISION_MERGE"))
 			{
-				unsigned long temporary = region_alloc(r, 0x60), field = read32(region_at(r, nodes + 64 * (unsigned long)s2 + 0x34 + 4));
+				uint32_t temporary = region_alloc(r, 0x60), field = read32(region_at(r, nodes + 64 * (uint32_t)s2 + 0x34 + 4));
 
 				if (r->b.failed || !field || !collision_convert(build, r, temporary, bsp + 4, 0))
 					return FALSE;
 				if (collision_merge_tail(r, field - r->link, temporary))
-					platform_log("h2 vehicles: %s: collision BSP %ld of node '%s' merged into its first", v->name, n, name);
+					platform_log("h2 vehicles: %s: collision BSP %d of node '%s' merged into its first", v->name, n, name);
 				else
-					platform_log("h2 vehicles: %s: collision BSP %ld of node '%s' left out (it could not be merged)", v->name, n, name);
+					platform_log("h2 vehicles: %s: collision BSP %d of node '%s' left out (it could not be merged)", v->name, n, name);
 				continue;
 			}
 			if ((!k->own_graph && !k->names[q].h2) || s2 >= skeleton_count || has_bsp[s2])
 			{
-				platform_log("h2 vehicles: %s: collision BSP %ld of node '%s' left out (no node of its own)", v->name, n, name);
+				platform_log("h2 vehicles: %s: collision BSP %d of node '%s' left out (no node of its own)", v->name, n, name);
 				continue;
 			}
 			{
-				unsigned long out = region_block(r, nodes + 64 * (unsigned long)s2 + 0x34, 1, 0x60);
+				uint32_t out = region_block(r, nodes + 64 * (uint32_t)s2 + 0x34, 1, 0x60);
 
 				if (r->b.failed || !collision_convert(build, r, out, bsp + 4, 0))
 					return FALSE;
 			}
-			write16(region_at(r, nodes + 64 * (unsigned long)s2 + 0x20), 0);
+			write16(region_at(r, nodes + 64 * (uint32_t)s2 + 0x20), 0);
 			has_bsp[s2] = TRUE;
 			kept++;
 			if (source > 0)
-				platform_log("h2 vehicles: %s: its child object %ld's collision BSP of node '%s' on its node %ld", v->name, source, name, s2);
+				platform_log("h2 vehicles: %s: its child object %d's collision BSP of node '%s' on its node %d", v->name, source, name, s2);
 		}
 	}
 	}
-	platform_log("h2 vehicles: %s: its collision model's %ld BSPs on its nodes", v->name, kept);
+	platform_log("h2 vehicles: %s: its collision model's %d BSPs on its nodes", v->name, kept);
 	return !r->b.failed && kept > 0;
 }
 
@@ -4567,7 +4567,7 @@ static struct
 /* the vehicle's animation whose name ends so, NONE none */
 H2_ALIGN static short h2v_graph_find(struct h2w_graph const *graph, char const *end)
 {
-	long i;
+	int32_t i;
 	size_t length = strlen(end);
 
 	for (i = 0; i < graph->animation_count; i++)
@@ -4581,14 +4581,14 @@ H2_ALIGN static short h2v_graph_find(struct h2w_graph const *graph, char const *
 }
 
 /* a block of animation indices (shorts) remapped, old to new */
-H2_ALIGN static void h2v_graph_remap_indices(struct region *r, unsigned long field, short const *map, long old_count)
+H2_ALIGN static void h2v_graph_remap_indices(struct region *r, uint32_t field, short const *map, int32_t old_count)
 {
-	long count = (long)read32(region_at(r, field)), i;
-	unsigned long elements = read32(region_at(r, field + 4));
+	int32_t count = (int32_t)read32(region_at(r, field)), i;
+	uint32_t elements = read32(region_at(r, field + 4));
 
 	for (i = 0; i < count && elements; i++)
 	{
-		unsigned long at = elements - r->link + 2 * (unsigned long)i;
+		uint32_t at = elements - r->link + 2 * (uint32_t)i;
 		short old = (short)read16(region_at(r, at));
 
 		write16(region_at(r, at), (unsigned short)(old >= 0 && old < old_count ? map[old] : NONE));
@@ -4601,24 +4601,24 @@ rig's and its animations Halo 2's; every index of the stand-in's to the
 animation of Halo 2's of that use (h2v_graph_names), none if none; the
 vehicle block's steering (0) and velocity (3) Halo 2's, the aiming bounds
 Halo 2's blend screens' */
-H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instances, unsigned long vehicle_root, long base, long index,
+H2_ALIGN static void h2v_graph_write_from(struct region *r, uint32_t instances, uint32_t vehicle_root, int32_t base, int32_t index,
 	struct h2v_vehicle const *v);
 
-H2_ALIGN static void h2v_graph_write(struct region *r, unsigned long instances, unsigned long vehicle_root, long index, struct h2v_vehicle const *v)
+H2_ALIGN static void h2v_graph_write(struct region *r, uint32_t instances, uint32_t vehicle_root, int32_t index, struct h2v_vehicle const *v)
 {
-	long base = (short)read16(region_at(r, vehicle_root + offsetof(struct unit_definition, object.animation_graph) + 12));
+	int32_t base = (short)read16(region_at(r, vehicle_root + offsetof(struct unit_definition, object.animation_graph) + 12));
 
 	h2v_graph_write_from(r, instances, vehicle_root, base, index, v);
 }
 
 /* (the stand-in's graph the tag base: the vehicle's own, before it is given
 its graph - or, at load (h2_models_load.inc), the kit vehicle's) */
-H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instances, unsigned long vehicle_root, long base, long index,
+H2_ALIGN static void h2v_graph_write_from(struct region *r, uint32_t instances, uint32_t vehicle_root, int32_t base, int32_t index,
 	struct h2v_vehicle const *v)
 {
-	unsigned long base_root = base >= 0 ? h2w_root(r, instances, base) : 0, root, field, elements;
+	uint32_t base_root = base >= 0 ? h2w_root(r, instances, base) : 0, root, field, elements;
 	short map[MAXIMUM_ANIMATIONS_PER_GRAPH];
-	long old_count, i, count, mapped = 0;
+	int32_t old_count, i, count, mapped = 0;
 	short aim = h2v_graph_find(v->graph, ":combat:fixed:aim_still_up");
 	short steering = h2v_graph_find(v->graph, ":vehicle:steering");
 	short velocity = h2v_graph_find(v->graph, ":vehicle:velocity");
@@ -4630,17 +4630,17 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 		return;
 	write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * index + 20), r->link + root);
 	/* (the stand-in's names, before its animations are replaced) */
-	old_count = (long)read32(region_at(r, root + offsetof(struct animation_graph, animations)));
+	old_count = (int32_t)read32(region_at(r, root + offsetof(struct animation_graph, animations)));
 	elements = read32(region_at(r, root + offsetof(struct animation_graph, animations) + 4));
 	if (old_count > MAXIMUM_ANIMATIONS_PER_GRAPH)
 		old_count = MAXIMUM_ANIMATIONS_PER_GRAPH;
 	for (i = 0; i < old_count; i++)
 	{
-		char const *name = elements ? (char const *)region_at(r, elements - r->link + sizeof(struct animation) * (unsigned long)i) : "";
-		long k;
+		char const *name = elements ? (char const *)region_at(r, elements - r->link + sizeof(struct animation) * (uint32_t)i) : "";
+		int32_t k;
 
 		map[i] = NONE;
-		for (k = 0; k < (long)(sizeof(h2v_graph_names) / sizeof(h2v_graph_names[0])) && map[i] == NONE; k++)
+		for (k = 0; k < (int32_t)(sizeof(h2v_graph_names) / sizeof(h2v_graph_names[0])) && map[i] == NONE; k++)
 		{
 			/* (Halo 3's turrets' name: a Halo 3 kind's alone) */
 			if (!strcmp(h2v_graph_names[k].h2, ":any:any:aim_still_up") && !h2v_kinds[v->kind].h3)
@@ -4668,11 +4668,11 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 	region_block(r, root + offsetof(struct animation_graph, unit_damage_animations), 0, 4);
 	/* (object overlays: their animations) */
 	field = root + offsetof(struct animation_graph, object_overlays);
-	count = (long)read32(region_at(r, field));
+	count = (int32_t)read32(region_at(r, field));
 	elements = read32(region_at(r, field + 4));
 	for (i = 0; i < count && elements; i++)
 	{
-		unsigned long at = elements - r->link + sizeof(struct animation_graph_object_overlay) * (unsigned long)i;
+		uint32_t at = elements - r->link + sizeof(struct animation_graph_object_overlay) * (uint32_t)i;
 		short old = (short)read16(region_at(r, at));
 
 		write16(region_at(r, at), (unsigned short)(old >= 0 && old < old_count ? map[old] : NONE));
@@ -4680,8 +4680,8 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 	/* (and its hatch's, played by the hatch function: h2_vehicles_write) */
 	if (v->hatch_count)
 	{
-		unsigned long from = count && elements ? elements - r->link : 0, to;
-		long h;
+		uint32_t from = count && elements ? elements - r->link : 0, to;
+		int32_t h;
 
 		to = region_block(r, field, count + v->hatch_count, sizeof(struct animation_graph_object_overlay));
 		if (r->b.failed)
@@ -4690,7 +4690,7 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 			memcpy(region_at(r, to), region_at(r, from), (size_t)count * sizeof(struct animation_graph_object_overlay));
 		for (h = 0; h < v->hatch_count; h++)
 		{
-			unsigned long at = to + sizeof(struct animation_graph_object_overlay) * (unsigned long)(count + h);
+			uint32_t at = to + sizeof(struct animation_graph_object_overlay) * (uint32_t)(count + h);
 
 			memset(region_at(r, at), 0, sizeof(struct animation_graph_object_overlay));
 			write16(region_at(r, at + offsetof(struct animation_graph_object_overlay, animation_index)), (unsigned short)v->hatches[h]);
@@ -4700,46 +4700,46 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 	}
 	/* (unit seats, their weapon classes and types) */
 	field = root + offsetof(struct animation_graph, unit_seats);
-	count = (long)read32(region_at(r, field));
+	count = (int32_t)read32(region_at(r, field));
 	elements = read32(region_at(r, field + 4));
 	for (i = 0; i < count && elements; i++)
 	{
-		unsigned long seat = elements - r->link + sizeof(struct animation_graph_unit_seat) * (unsigned long)i;
-		unsigned long classes;
-		long class_count, c;
+		uint32_t seat = elements - r->link + sizeof(struct animation_graph_unit_seat) * (uint32_t)i;
+		uint32_t classes;
+		int32_t class_count, c;
 
 		h2v_graph_remap_indices(r, seat + offsetof(struct animation_graph_unit_seat, animations), map, old_count);
-		class_count = (long)read32(region_at(r, seat + offsetof(struct animation_graph_unit_seat, weapon_classes)));
+		class_count = (int32_t)read32(region_at(r, seat + offsetof(struct animation_graph_unit_seat, weapon_classes)));
 		classes = read32(region_at(r, seat + offsetof(struct animation_graph_unit_seat, weapon_classes) + 4));
 		for (c = 0; c < class_count && classes; c++)
 		{
-			unsigned long wc = classes - r->link + sizeof(struct animation_graph_weapon_class) * (unsigned long)c;
-			unsigned long types;
-			long type_count, t;
+			uint32_t wc = classes - r->link + sizeof(struct animation_graph_weapon_class) * (uint32_t)c;
+			uint32_t types;
+			int32_t type_count, t;
 
 			h2v_graph_remap_indices(r, wc + offsetof(struct animation_graph_weapon_class, animations), map, old_count);
 			/* (its aiming: Halo 2's aim screen's bounds) */
 			if (aim != NONE && v->has_screen[aim])
 				memcpy(region_at(r, wc + offsetof(struct animation_graph_weapon_class, aiming_screen_bounds)), v->screens[aim], 0x18);
-			type_count = (long)read32(region_at(r, wc + offsetof(struct animation_graph_weapon_class, weapon_types)));
+			type_count = (int32_t)read32(region_at(r, wc + offsetof(struct animation_graph_weapon_class, weapon_types)));
 			types = read32(region_at(r, wc + offsetof(struct animation_graph_weapon_class, weapon_types) + 4));
 			for (t = 0; t < type_count && types; t++)
-				h2v_graph_remap_indices(r, types - r->link + sizeof(struct animation_graph_weapon_type) * (unsigned long)t +
+				h2v_graph_remap_indices(r, types - r->link + sizeof(struct animation_graph_weapon_type) * (uint32_t)t +
 					offsetof(struct animation_graph_weapon_type, animations), map, old_count);
 		}
 	}
 	/* (the vehicle block: its animations - steering 0, roll 1, throttle 2,
 	velocity 3, braking 4, ground speed 5 - and suspensions) */
 	field = root + offsetof(struct animation_graph, vehicle_animations);
-	count = (long)read32(region_at(r, field));
+	count = (int32_t)read32(region_at(r, field));
 	elements = read32(region_at(r, field + 4));
 	if (count > 0 && elements)
 	{
-		unsigned long block = elements - r->link;
-		unsigned long slots = block + 0x5C;
-		long slot_count = (long)read32(region_at(r, slots));
-		unsigned long suspensions = read32(region_at(r, block + 0x68));
-		long suspension_count = (long)read32(region_at(r, block + 0x68));
+		uint32_t block = elements - r->link;
+		uint32_t slots = block + 0x5C;
+		int32_t slot_count = (int32_t)read32(region_at(r, slots));
+		uint32_t suspensions = read32(region_at(r, block + 0x68));
+		int32_t suspension_count = (int32_t)read32(region_at(r, block + 0x68));
 		short values[8];
 
 		suspensions = read32(region_at(r, block + 0x68 + 4));
@@ -4748,7 +4748,7 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 			values[i] = NONE;
 			if (i < slot_count && read32(region_at(r, slots + 4)))
 			{
-				short old = (short)read16(region_at(r, read32(region_at(r, slots + 4)) - r->link + 2 * (unsigned long)i));
+				short old = (short)read16(region_at(r, read32(region_at(r, slots + 4)) - r->link + 2 * (uint32_t)i));
 
 				values[i] = old >= 0 && old < old_count ? map[old] : NONE;
 			}
@@ -4756,23 +4756,23 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 		values[0] = steering;
 		values[3] = velocity;
 		{
-			unsigned long to = region_block(r, slots, 8, 2);
+			uint32_t to = region_block(r, slots, 8, 2);
 
 			for (i = 0; i < 8 && !r->b.failed; i++)
-				write16(region_at(r, to + 2 * (unsigned long)i), (unsigned short)values[i]);
+				write16(region_at(r, to + 2 * (uint32_t)i), (unsigned short)values[i]);
 		}
 		if (steering != NONE && v->has_screen[steering])
 			memcpy(region_at(r, block), v->screens[steering], 0x18);
 		for (i = 0; i < suspension_count && suspensions && !r->b.failed; i++)
 		{
-			unsigned long at = suspensions - r->link + 0x14 * (unsigned long)i + 2;
+			uint32_t at = suspensions - r->link + 0x14 * (uint32_t)i + 2;
 			short old = (short)read16(region_at(r, at));
 
 			write16(region_at(r, at), (unsigned short)(old >= 0 && old < old_count ? map[old] : NONE));
 		}
 	}
 	region_reference(r, vehicle_root + offsetof(struct unit_definition, object.animation_graph), 'antr', tag_id(index));
-	platform_log("h2 vehicles: %s: its graph written: %ld animations, %ld of the stand-in's uses given Halo 2's (steering %d, velocity %d, aim %d)",
+	platform_log("h2 vehicles: %s: its graph written: %d animations, %d of the stand-in's uses given Halo 2's (steering %d, velocity %d, aim %d)",
 		v->name, v->graph->animation_count, mapped, (int)steering, (int)velocity, (int)aim);
 }
 
@@ -4780,7 +4780,7 @@ H2_ALIGN static void h2v_graph_write_from(struct region *r, unsigned long instan
 
 /* (h2_vehicles_write) an object function passing an input out as it is
 (scale_function_by_function_index: 1-4 A-D in, 0 nothing) */
-H2_ALIGN static void h2v_function_pass(struct region *r, unsigned long f, short input)
+H2_ALIGN static void h2v_function_pass(struct region *r, uint32_t f, short input)
 {
 	memset(region_at(r, f), 0, sizeof(struct object_function_definition));
 	write16(region_at(r, f + offsetof(struct object_function_definition, scale_function_by_function_index)), (unsigned short)input);
@@ -4794,7 +4794,7 @@ H2_ALIGN static void h2v_function_pass(struct region *r, unsigned long f, short 
 driving, flip back, slide, acceleration scale, splatter and motion sensor
 blip - written as a level is made and again as one is loaded
 (h2_weapon_fields_map_loaded), the same writes */
-H2_ALIGN static void h2v_root_values_write(struct region *r, unsigned long root, struct h2v_vehicle const *v)
+H2_ALIGN static void h2v_root_values_write(struct region *r, uint32_t root, struct h2v_vehicle const *v)
 {
 	/* Halo 2's driving: speeds a tick's, accelerations a tick's a tick
 	(a hover vehicle's turns are its aim's: only its speeds) */
@@ -4868,7 +4868,7 @@ its damaged and destroyed effects the kit's smoke and fire explosion (the
 effects pass gives them Halo 2's after), its body vitality, shield,
 regeneration, materials - as the level is made, and as a collision model
 is made at load (h2_models_load.inc) */
-H2_ALIGN static void h2v_collision_damage_write(struct region *r, unsigned long instances, unsigned long coll_root, struct h2v_vehicle const *v)
+H2_ALIGN static void h2v_collision_damage_write(struct region *r, uint32_t instances, uint32_t coll_root, struct h2v_vehicle const *v)
 {
 	if (!coll_root || getenv("HALO_H2_VEHICLE_DAMAGE_AS_IS"))
 		return;
@@ -4916,12 +4916,12 @@ H2_ALIGN static void h2v_collision_damage_write(struct region *r, unsigned long 
 			read32(region_at(r, coll_root + offsetof(struct damage_resistance, flags))) & ~(1UL << 5));
 		/* (the stand-in's materials take no body damage: they do) */
 		{
-			long m, count = (long)read32(region_at(r, coll_root + offsetof(struct damage_resistance, materials)));
-			unsigned long materials = read32(region_at(r, coll_root + offsetof(struct damage_resistance, materials) + 4));
+			int32_t m, count = (int32_t)read32(region_at(r, coll_root + offsetof(struct damage_resistance, materials)));
+			uint32_t materials = read32(region_at(r, coll_root + offsetof(struct damage_resistance, materials) + 4));
 
 			for (m = 0; m < count && materials; m++)
 			{
-				unsigned long at = materials - r->link + sizeof(struct damage_resistance_material) * m +
+				uint32_t at = materials - r->link + sizeof(struct damage_resistance_material) * m +
 					offsetof(struct damage_resistance_material, body_damage_multiplier);
 
 				if (readf(region_at(r, at)) <= 0.0f)
@@ -4941,37 +4941,37 @@ H2_ALIGN static void h2v_collision_damage_write(struct region *r, unsigned long 
 			if (count > 0 && (short)read16(region_at(r, coll_root + offsetof(struct damage_resistance, indirect_damage_material_index))) < 0)
 				write16(region_at(r, coll_root + offsetof(struct damage_resistance, indirect_damage_material_index)), 0);
 			if (getenv("HALO_H2_DEBUG"))
-				fprintf(stderr, "h2 vehicles: %s collision materials %ld\n", v->name, count);
+				fprintf(stderr, "h2 vehicles: %s collision materials %d\n", v->name, count);
 		}
 	}
 }
 
-H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, unsigned long instances, long first, long model_first)
+H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, uint32_t instances, int32_t first, int32_t model_first)
 {
-	long i;
+	int32_t i;
 
 	h2v_seat_text_gunner = h2v_seat_text_passenger = NONE;
 
 	for (i = 0; i < h2v.count && !r->b.failed; i++)
 	{
 		struct h2v_vehicle *v = h2v.vehicles[i];
-		long index = first + v->tag, gun = NONE;
-		unsigned long base_root = v->base_vehicle != NONE ? h2w_root(r, instances, v->base_vehicle) : 0;
-		unsigned long root, gun_root = 0, projectile_root = 0, damage_root = 0;
+		int32_t index = first + v->tag, gun = NONE;
+		uint32_t base_root = v->base_vehicle != NONE ? h2w_root(r, instances, v->base_vehicle) : 0;
+		uint32_t root, gun_root = 0, projectile_root = 0, damage_root = 0;
 
 		h2w_model_write(r, h2w_root(r, instances, model_first + v->model.model), &v->model);
 		/* its force model's values (h2_vehicle_physics.h): a string list of
 		one string, the values' bytes */
 		{
-			long physics_index = first + h2v_physics_tag(v);
-			unsigned long list = region_alloc(r, 12), entry;
+			int32_t physics_index = first + h2v_physics_tag(v);
+			uint32_t list = region_alloc(r, 12), entry;
 
 			if (r->b.failed)
 				break;
 			/* (and its damage definition packed, the second string: a level
 			read back from its cached file has it, h2_vehicle_damage.c) */
 			static unsigned char packed[sizeof(struct h2vd_definition) + sizeof(struct h2vd_definition) / 2 + 64];
-			long packed_size = v->damage ? h2_vehicle_damage_pack(v->damage, packed, (long)sizeof(packed)) : 0;
+			int32_t packed_size = v->damage ? h2_vehicle_damage_pack(v->damage, packed, (int32_t)sizeof(packed)) : 0;
 
 			entry = region_block(r, list, packed_size > 0 ? 2 : 1, 20);
 			if (r->b.failed)
@@ -4988,8 +4988,8 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 		this engine's layout's own (a position and an orientation each) */
 		if (h2v_own_collision(v))
 		{
-			long collision_index = first + h2v_physics_tag(v) + 1, track_index = collision_index + 1, n;
-			unsigned long collision = region_alloc(r, 664), track, points;
+			int32_t collision_index = first + h2v_physics_tag(v) + 1, track_index = collision_index + 1, n;
+			uint32_t collision = region_alloc(r, 664), track, points;
 			struct object_made made;
 
 			memset(&made, 0, sizeof(made));
@@ -5019,19 +5019,19 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 				int q;
 
 				for (q = 0; q < 7; q++)
-					writef(region_at(r, points + 0x3C * (unsigned long)n + 4 * (unsigned long)q), v->camera_points[n][q]);
+					writef(region_at(r, points + 0x3C * (uint32_t)n + 4 * (uint32_t)q), v->camera_points[n][q]);
 			}
 			write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * track_index + 20), r->link + track);
 		}
 		/* (its seats' camera tracks, Halo 2's, as the own seat's above) */
 		{
-			long slot;
+			int32_t slot;
 
 			for (slot = 0; slot < v->seat_track_count && !r->b.failed; slot++)
 			{
 				struct h2v_seat const *seat = h2v_camera_seat(v, slot, NULL);
-				unsigned long track, points;
-				long n;
+				uint32_t track, points;
+				int32_t n;
 
 				track = region_alloc(r, 0x30);
 				if (r->b.failed)
@@ -5042,7 +5042,7 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 					int c;
 
 					for (c = 0; c < 7; c++)
-						writef(region_at(r, points + 0x3C * (unsigned long)n + 4 * (unsigned long)c), seat->camera_points[n][c]);
+						writef(region_at(r, points + 0x3C * (uint32_t)n + 4 * (uint32_t)c), seat->camera_points[n][c]);
 				}
 				write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (first + h2v_seat_track_tag(v, slot)) + 20), r->link + track);
 			}
@@ -5077,33 +5077,33 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 			short const *um = (short const *)region_at(r, root + offsetof(struct unit_definition, unit.function_modes));
 			short const *om = (short const *)region_at(r, root + offsetof(struct unit_definition, object.function_modes));
 
-			platform_log("h2 vehicles: %s (%s): object in %d %d %d %d, unit in %d %d %d %d, vehicle in %d %d %d %d, %ld functions", v->name,
+			platform_log("h2 vehicles: %s (%s): object in %d %d %d %d, unit in %d %d %d %d, vehicle in %d %d %d %d, %d functions", v->name,
 				h2v_kinds[v->kind].base, om[0], om[1], om[2], om[3], um[0], um[1], um[2], um[3],
 				read16(region_at(r, root + 0x31C)), read16(region_at(r, root + 0x31E)), read16(region_at(r, root + 0x320)),
-				read16(region_at(r, root + 0x322)), (long)read32(region_at(r, root + offsetof(struct unit_definition, object.functions))));
+				read16(region_at(r, root + 0x322)), (int32_t)read32(region_at(r, root + offsetof(struct unit_definition, object.functions))));
 			{
-				long count = (long)read32(region_at(r, root + offsetof(struct unit_definition, object.functions))), q;
-				unsigned long old = read32(region_at(r, root + offsetof(struct unit_definition, object.functions) + 4));
+				int32_t count = (int32_t)read32(region_at(r, root + offsetof(struct unit_definition, object.functions))), q;
+				uint32_t old = read32(region_at(r, root + offsetof(struct unit_definition, object.functions) + 4));
 
 				for (q = 0; q < count && old; q++)
 				{
 					struct object_function_definition const *f = (struct object_function_definition const *)region_at(r, old - r->link +
-						(unsigned long)q * sizeof(struct object_function_definition));
+						(uint32_t)q * sizeof(struct object_function_definition));
 
-					platform_log("h2 vehicles: %s: function %ld: flags %lx type %d input %d period %.2f bounds %.2f %.2f usage %s", v->name, q,
+					platform_log("h2 vehicles: %s: function %d: flags %x type %d input %d period %.2f bounds %.2f %.2f usage %s", v->name, q,
 						f->flags, f->function_type, f->scale_function_by_function_index, f->period, f->lower_bound, f->upper_bound, f->usage);
 				}
 			}
 		}
 		if ((!strncmp(v->name, "ghost", 5) || v->physics.boost_peak_power > 1.0f) && !getenv("HALO_H2_GHOST_GLOW_ALWAYS"))
 		{
-			unsigned long old = read32(region_at(r, root + offsetof(struct unit_definition, object.functions) + 4));
-			long count = (long)read32(region_at(r, root + offsetof(struct unit_definition, object.functions)));
+			uint32_t old = read32(region_at(r, root + offsetof(struct unit_definition, object.functions) + 4));
+			int32_t count = (int32_t)read32(region_at(r, root + offsetof(struct unit_definition, object.functions)));
 
 			if (count == 2 && old && read16(region_at(r, root + 0x320)) == 0)
 			{
-				unsigned long from = old - r->link;
-				unsigned long to = region_block(r, root + offsetof(struct unit_definition, object.functions), 3,
+				uint32_t from = old - r->link;
+				uint32_t to = region_block(r, root + offsetof(struct unit_definition, object.functions), 3,
 					sizeof(struct object_function_definition));
 
 				if (r->b.failed)
@@ -5122,27 +5122,27 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 		if (build->cache && h2v_kinds[v->kind].placed_only && strncmp(v->name, "warthog", 7) && strncmp(v->name, "scorpion", 8))
 		{
 			struct h2_change_colours *cc = malloc(sizeof(*cc));
-			long tag = h2_cache_tag_find(build->cache, 'vehi', h2v_kinds[v->kind].pieces[0].render_model);
+			int32_t tag = h2_cache_tag_find(build->cache, 'vehi', h2v_kinds[v->kind].pieces[0].render_model);
 
 			if (cc && h2_change_colours_read(build->cache, tag, cc) && cc->count[2] > 0)
 			{
 				int slots = cc->count[3] ? 4 : 3, k;
-				unsigned long colours = region_block(r, root + offsetof(struct unit_definition, object.change_colors), slots, 0x2C);
+				uint32_t colours = region_block(r, root + offsetof(struct unit_definition, object.change_colors), slots, 0x2C);
 
 				for (k = 0; k < slots && !r->b.failed; k++)
 				{
-					long count = k >= 2 ? cc->count[k] : 1, p;
-					unsigned long permutations = region_block(r, colours + 0x2C * (unsigned long)k + 0x20, count, 0x1C);
+					int32_t count = k >= 2 ? cc->count[k] : 1, p;
+					uint32_t permutations = region_block(r, colours + 0x2C * (uint32_t)k + 0x20, count, 0x1C);
 					int j;
 
 					for (j = 0; j < 3 && !r->b.failed; j++)
 					{
-						writef(region_at(r, colours + 0x2C * (unsigned long)k + 8 + 4 * (unsigned long)j), 1.0f);
-						writef(region_at(r, colours + 0x2C * (unsigned long)k + 0x14 + 4 * (unsigned long)j), 1.0f);
+						writef(region_at(r, colours + 0x2C * (uint32_t)k + 8 + 4 * (uint32_t)j), 1.0f);
+						writef(region_at(r, colours + 0x2C * (uint32_t)k + 0x14 + 4 * (uint32_t)j), 1.0f);
 					}
 					for (p = 0; p < count && !r->b.failed; p++)
 					{
-						unsigned char *o = region_at(r, permutations + 0x1C * (unsigned long)p);
+						unsigned char *o = region_at(r, permutations + 0x1C * (uint32_t)p);
 
 						writef(o, k >= 2 ? cc->permutations[k][p].weight : 1.0f);
 						for (j = 0; j < 3; j++)
@@ -5178,13 +5178,13 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 		and the graph's hatch overlays play by it (h2v_graph_write) */
 		if (v->hatch_count && read16(region_at(r, root + 0x322)) == 0)
 		{
-			unsigned long old = read32(region_at(r, root + offsetof(struct unit_definition, object.functions) + 4));
-			long count = (long)read32(region_at(r, root + offsetof(struct unit_definition, object.functions))), i;
+			uint32_t old = read32(region_at(r, root + offsetof(struct unit_definition, object.functions) + 4));
+			int32_t count = (int32_t)read32(region_at(r, root + offsetof(struct unit_definition, object.functions))), i;
 
 			if (count <= H2V_HATCH_FUNCTION && (!count || old))
 			{
-				unsigned long from = count ? old - r->link : 0;
-				unsigned long to = region_block(r, root + offsetof(struct unit_definition, object.functions), H2V_HATCH_FUNCTION + 1,
+				uint32_t from = count ? old - r->link : 0;
+				uint32_t to = region_block(r, root + offsetof(struct unit_definition, object.functions), H2V_HATCH_FUNCTION + 1,
 					sizeof(struct object_function_definition));
 
 				if (r->b.failed)
@@ -5192,7 +5192,7 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 				if (count)
 					memcpy(region_at(r, to), region_at(r, from), (size_t)count * sizeof(struct object_function_definition));
 				for (i = count; i <= H2V_HATCH_FUNCTION; i++)
-					h2v_function_pass(r, to + (unsigned long)i * sizeof(struct object_function_definition), i == H2V_HATCH_FUNCTION ? 4 : 0);
+					h2v_function_pass(r, to + (uint32_t)i * sizeof(struct object_function_definition), i == H2V_HATCH_FUNCTION ? 4 : 0);
 				write16(region_at(r, root + 0x322), 37);        /* (vehicle function D in: the hatch, vehicles.c) */
 			}
 			/* (a stand-in whose fourth function already passes D in out -
@@ -5206,7 +5206,7 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 			}
 			else
 			{
-				platform_log("h2 vehicles: %s: no room for its hatch's function (%ld functions)", v->name, count);
+				platform_log("h2 vehicles: %s: no room for its hatch's function (%d functions)", v->name, count);
 				v->hatch_count = 0;     /* (its graph has no hatch overlays then) */
 			}
 		}
@@ -5217,13 +5217,13 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 		the vehicles after it: the Shadow's) */
 		if (!strcmp(h2v_kinds[v->kind].base, "vehicles\\warthog\\warthog"))
 		{
-			long seat_count = (long)read32(region_at(r, root + offsetof(struct unit_definition, unit.seats)));
-			unsigned long seat_at = read32(region_at(r, root + offsetof(struct unit_definition, unit.seats) + 4));
-			long q;
+			int32_t seat_count = (int32_t)read32(region_at(r, root + offsetof(struct unit_definition, unit.seats)));
+			uint32_t seat_at = read32(region_at(r, root + offsetof(struct unit_definition, unit.seats) + 4));
+			int32_t q;
 
 			for (q = 0; q < seat_count && seat_at; q++)
 			{
-				struct unit_seat const *seat = (struct unit_seat const *)region_at(r, seat_at - r->link + sizeof(struct unit_seat) * (unsigned long)q);
+				struct unit_seat const *seat = (struct unit_seat const *)region_at(r, seat_at - r->link + sizeof(struct unit_seat) * (uint32_t)q);
 
 				if (!strcmp(seat->label, "W-gunner") && h2v_seat_text_gunner == NONE)
 					h2v_seat_text_gunner = seat->icon_text_index;
@@ -5259,13 +5259,13 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 		explosion as its damaged and destroyed effects */
 		{
 			/* (the turret's is none: the stand-in's is the Warthog's) */
-			long coll = h2v_own_collision(v) ? first + h2v_physics_tag(v) + 1 : !h2v_turret(v) ?
+			int32_t coll = h2v_own_collision(v) ? first + h2v_physics_tag(v) + 1 : !h2v_turret(v) ?
 				(short)read16(region_at(r, root + offsetof(struct unit_definition, object.collision_model) + 12)) : NONE;
-			unsigned long coll_root = coll >= 0 ? h2w_root(r, instances, coll) : 0;
+			uint32_t coll_root = coll >= 0 ? h2w_root(r, instances, coll) : 0;
 
 			if (getenv("HALO_H2_DEBUG") && coll_root)
-				fprintf(stderr, "h2 vehicles: %s collision flags %08lx body %.1f damaged %.2f (%d) depleted (%d) destroyed %.2f (%d)\n", v->name,
-					(unsigned long)read32(region_at(r, coll_root + offsetof(struct damage_resistance, flags))),
+				fprintf(stderr, "h2 vehicles: %s collision flags %08x body %.1f damaged %.2f (%d) depleted (%d) destroyed %.2f (%d)\n", v->name,
+					(uint32_t)read32(region_at(r, coll_root + offsetof(struct damage_resistance, flags))),
 					readf(region_at(r, coll_root + offsetof(struct damage_resistance, maximum_body_vitality))),
 					readf(region_at(r, coll_root + offsetof(struct damage_resistance, body_damaged_effect_threshold))),
 					(short)read16(region_at(r, coll_root + offsetof(struct damage_resistance, body_damaged_effect) + 12)),
@@ -5273,7 +5273,7 @@ H2_ALIGN static void h2_vehicles_write(struct build *build, struct region *r, un
 					readf(region_at(r, coll_root + offsetof(struct damage_resistance, body_destroyed_threshold))),
 					(short)read16(region_at(r, coll_root + offsetof(struct damage_resistance, body_destroyed_effect) + 12)));
 			if (getenv("HALO_H2_DEBUG"))
-				fprintf(stderr, "h2 vehicles: %s vitality %.1f smoke %ld fire %ld\n", v->name, v->vitality, h2v.kit_smoke, h2v.kit_fire_explosion);
+				fprintf(stderr, "h2 vehicles: %s vitality %.1f smoke %d fire %d\n", v->name, v->vitality, h2v.kit_smoke, h2v.kit_fire_explosion);
 			h2v_collision_damage_write(r, instances, coll_root, v);
 		}
 		if (getenv("HALO_H2_DEBUG"))
@@ -5293,13 +5293,13 @@ Halo 2's body turns about its own centre, which a Banshee's on a Ghost's
 physics did not - its weight tipped it over on the ground) */
 		if (h2v_kinds[v->kind].own_body && v->physics.has_center_of_mass)
 		{
-			long base_physics = (short)read16(region_at(r, root + offsetof(struct unit_definition, object.physics) + 12));
-			unsigned long physics_root = base_physics >= 0 ? h2w_root(r, instances, base_physics) : 0;
+			int32_t base_physics = (short)read16(region_at(r, root + offsetof(struct unit_definition, object.physics) + 12));
+			uint32_t physics_root = base_physics >= 0 ? h2w_root(r, instances, base_physics) : 0;
 
 			if (physics_root)
 			{
-				long body_index = first + h2v_body_tag(v), m, count;
-				unsigned long body = h2w_tag_copy(r, physics_root, sizeof(struct physics_definition), 'phys'), points;
+				int32_t body_index = first + h2v_body_tag(v), m, count;
+				uint32_t body = h2w_tag_copy(r, physics_root, sizeof(struct physics_definition), 'phys'), points;
 				float from[3], dx, dy;
 
 				if (r->b.failed)
@@ -5312,11 +5312,11 @@ physics did not - its weight tipped it over on the ground) */
 				dy = v->physics.center_of_mass[1] - from[1];
 				writef(region_at(r, body + offsetof(struct physics_definition, center_of_mass.x)), v->physics.center_of_mass[0]);
 				writef(region_at(r, body + offsetof(struct physics_definition, center_of_mass.y)), v->physics.center_of_mass[1]);
-				count = (long)read32(region_at(r, body + offsetof(struct physics_definition, mass_points)));
+				count = (int32_t)read32(region_at(r, body + offsetof(struct physics_definition, mass_points)));
 				points = read32(region_at(r, body + offsetof(struct physics_definition, mass_points) + 4));
 				for (m = 0; m < count && points; m++)
 				{
-					unsigned long at = points - r->link + sizeof(struct mass_point_definition) * (unsigned long)m;
+					uint32_t at = points - r->link + sizeof(struct mass_point_definition) * (uint32_t)m;
 
 					writef(region_at(r, at + offsetof(struct mass_point_definition, position.x)),
 						readf(region_at(r, at + offsetof(struct mass_point_definition, position.x))) + dx);
@@ -5333,23 +5333,23 @@ physics did not - its weight tipped it over on the ground) */
 				{
 					unsigned char template_point[sizeof(struct mass_point_definition)];
 					unsigned char made[MAXIMUM_MASS_POINTS_PER_PHYSICS][sizeof(struct mass_point_definition)];
-					long total = count, sh;
+					int32_t total = count, sh;
 
 					memcpy(template_point, region_at(r, points - r->link), sizeof(template_point));
 					for (m = 0; m < count && m < MAXIMUM_MASS_POINTS_PER_PHYSICS; m++)
-						memcpy(made[m], region_at(r, points - r->link + sizeof(struct mass_point_definition) * (unsigned long)m), sizeof(made[m]));
+						memcpy(made[m], region_at(r, points - r->link + sizeof(struct mass_point_definition) * (uint32_t)m), sizeof(made[m]));
 					for (sh = 0; sh < v->shape_count; sh++)
 					{
 						float const *box = v->shapes[sh];
 						float radius = box[3] < box[4] ? box[3] : box[4];
-						long n[3], i0, i1, i2;
+						int32_t n[3], i0, i1, i2;
 						int c;
 
 						radius = radius < box[5] ? radius : box[5];
 						radius = radius < 0.08f ? 0.08f : radius > 0.5f ? 0.5f : radius;
 						for (c = 0; c < 3; c++)
 						{
-							n[c] = (long)(box[3 + c] / radius + 0.5f);
+							n[c] = (int32_t)(box[3 + c] / radius + 0.5f);
 							n[c] = n[c] < 1 ? 1 : n[c] > 3 ? 3 : n[c];
 						}
 						for (i0 = 0; i0 < n[0]; i0++)
@@ -5357,13 +5357,13 @@ physics did not - its weight tipped it over on the ground) */
 								for (i2 = 0; i2 < n[2] && total < MAXIMUM_MASS_POINTS_PER_PHYSICS; i2++)
 								{
 									struct mass_point_definition *mp = (struct mass_point_definition *)made[total++];
-									long idx[3];
+									int32_t idx[3];
 
 									idx[0] = i0;
 									idx[1] = i1;
 									idx[2] = i2;
 									memcpy(mp, template_point, sizeof(template_point));
-									snprintf(mp->name, sizeof(mp->name), "h2 hull %ld", total - count);
+									snprintf(mp->name, sizeof(mp->name), "h2 hull %d", total - count);
 									mp->powered_mass_point_index = -1;
 									mp->model_node_index = 0;
 									mp->relative_mass = 0.0f;
@@ -5376,12 +5376,12 @@ physics did not - its weight tipped it over on the ground) */
 					points = region_block(r, body + offsetof(struct physics_definition, mass_points), total, sizeof(struct mass_point_definition));
 					if (r->b.failed)
 						break;
-					memcpy(region_at(r, points), made, sizeof(struct mass_point_definition) * (unsigned long)total);
-					platform_log("h2 vehicles: %s: its hull %ld spheres of Halo 2's physics model's %ld shapes besides the stand-in's %ld points",
+					memcpy(region_at(r, points), made, sizeof(struct mass_point_definition) * (uint32_t)total);
+					platform_log("h2 vehicles: %s: its hull %d spheres of Halo 2's physics model's %d shapes besides the stand-in's %d points",
 						v->name, total - count, v->shape_count, count);
 				}
 				region_reference(r, root + offsetof(struct unit_definition, object.physics), 'phys', tag_id(body_index));
-				platform_log("h2 vehicles: %s: its body the stand-in's, centre of mass %.3f %.3f %.3f (Halo 2's %.3f %.3f %.3f), %ld mass points moved %.3f %.3f",
+				platform_log("h2 vehicles: %s: its body the stand-in's, centre of mass %.3f %.3f %.3f (Halo 2's %.3f %.3f %.3f), %d mass points moved %.3f %.3f",
 					v->name, v->physics.center_of_mass[0], v->physics.center_of_mass[1], from[2], v->physics.center_of_mass[0],
 					v->physics.center_of_mass[1], v->physics.center_of_mass[2],
 					count, dx, dy);
@@ -5393,9 +5393,9 @@ its physics not in the level's maps -: the stand-in's as it is; an empty
 tag refused the whole level, "has no data") */
 		if (h2v_kinds[v->kind].own_body && !read32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (first + h2v_body_tag(v)) + 20)))
 		{
-			long base_physics = (short)read16(region_at(r, root + offsetof(struct unit_definition, object.physics) + 12));
-			unsigned long physics_root = base_physics >= 0 ? h2w_root(r, instances, base_physics) : 0;
-			unsigned long body = physics_root ? h2w_tag_copy(r, physics_root, sizeof(struct physics_definition), 'phys') :
+			int32_t base_physics = (short)read16(region_at(r, root + offsetof(struct unit_definition, object.physics) + 12));
+			uint32_t physics_root = base_physics >= 0 ? h2w_root(r, instances, base_physics) : 0;
+			uint32_t body = physics_root ? h2w_tag_copy(r, physics_root, sizeof(struct physics_definition), 'phys') :
 				region_alloc(r, sizeof(struct physics_definition));
 
 			if (r->b.failed)
@@ -5436,15 +5436,15 @@ Halo 2's is) */
 		}
 		/* its gun: the stand-in's, or (a Gauss Warthog) one made from it */
 		{
-			long weapon_count = (long)read32(region_at(r, root + offsetof(struct unit_definition, unit.initial_weapons)));
-			unsigned long weapons = read32(region_at(r, root + offsetof(struct unit_definition, unit.initial_weapons) + 4));
+			int32_t weapon_count = (int32_t)read32(region_at(r, root + offsetof(struct unit_definition, unit.initial_weapons)));
+			uint32_t weapons = read32(region_at(r, root + offsetof(struct unit_definition, unit.initial_weapons) + 4));
 
 			if (weapon_count > 0 && weapons)
 				gun = (short)read16(region_at(r, weapons - r->link + 12));
 			if (h2v_kinds[v->kind].gun && gun >= 0 && (gun_root = h2w_root(r, instances, gun)) != 0)
 			{
-				unsigned long triggers;
-				long base_projectile, stand_in_damage = NONE;
+				uint32_t triggers;
+				int32_t base_projectile, stand_in_damage = NONE;
 
 				gun_root = h2w_tag_copy(r, gun_root, sizeof(struct weapon_definition), 'weap');
 				write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (index + 1) + 20), r->link + gun_root);
@@ -5456,10 +5456,10 @@ Halo 2's is) */
 				shells - with Halo 2's gauss cannon's sound in place of the
 				chaingun's, every firing effect of its trigger) */
 				{
-					unsigned long field = triggers ? triggers + offsetof(struct weapon_trigger_definition, firing_effects) : 0;
-					long effect_count = field ? (long)read32(region_at(r, field)) : 0, e;
-					unsigned long elements = field ? read32(region_at(r, field + 4)) : 0;
-					long stand_in_effect = effect_count > 0 && elements ?
+					uint32_t field = triggers ? triggers + offsetof(struct weapon_trigger_definition, firing_effects) : 0;
+					int32_t effect_count = field ? (int32_t)read32(region_at(r, field)) : 0, e;
+					uint32_t elements = field ? read32(region_at(r, field + 4)) : 0;
+					int32_t stand_in_effect = effect_count > 0 && elements ?
 						(short)read16(region_at(r, elements - r->link + H2W_FIRING_EFFECT_EFFECT + 12)) : NONE;
 
 					if (v->gun_sound != NONE || stand_in_effect < 0)
@@ -5467,7 +5467,7 @@ Halo 2's is) */
 					else
 					{
 						/* (no sound of Halo 2's: the stand-in's effect as it is) */
-						unsigned long copy = h2w_tag_copy(r, h2w_root(r, instances, stand_in_effect), sizeof(struct effect_definition), 'effe');
+						uint32_t copy = h2w_tag_copy(r, h2w_root(r, instances, stand_in_effect), sizeof(struct effect_definition), 'effe');
 
 						if (!r->b.failed)
 							write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (index + 4) + 20), r->link + copy);
@@ -5520,7 +5520,7 @@ Halo 2's is) */
 				}
 				if (base_projectile >= 0 && h2w_root(r, instances, base_projectile))
 				{
-					long base_damage;
+					int32_t base_damage;
 
 					projectile_root = h2w_tag_copy(r, h2w_root(r, instances, base_projectile), sizeof(struct projectile_definition), 'proj');
 					write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (index + 2) + 20), r->link + projectile_root);
@@ -5533,17 +5533,17 @@ Halo 2's is) */
 						attachments in place of the rocket's smoke) */
 						if (h2v.kit_bolt != NONE && h2w_root(r, instances, h2v.kit_bolt))
 						{
-							unsigned long bolt = h2w_root(r, instances, h2v.kit_bolt);
-							long count = (long)read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments)));
-							unsigned long from = read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments) + 4));
+							uint32_t bolt = h2w_root(r, instances, h2v.kit_bolt);
+							int32_t count = (int32_t)read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments)));
+							uint32_t from = read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments) + 4));
 
 							if (count > 0 && from)
 							{
-								unsigned long to = region_block(r, projectile_root + offsetof(struct projectile_definition, object.attachments),
+								uint32_t to = region_block(r, projectile_root + offsetof(struct projectile_definition, object.attachments),
 									count, sizeof(struct object_attachment_definition));
 
 								if (!r->b.failed)
-									memcpy(region_at(r, to), region_at(r, from - r->link), (unsigned long)count * sizeof(struct object_attachment_definition));
+									memcpy(region_at(r, to), region_at(r, from - r->link), (uint32_t)count * sizeof(struct object_attachment_definition));
 							}
 						}
 						/* (the mortar's falls: Halo 2's gravity scale) */
@@ -5586,14 +5586,14 @@ Halo 2's is) */
 					}
 					/* (the Scorpion's machine gun: its stand-in's bullet - the
 					kit's, the Scorpion's alone - Halo 2's, in place) */
-					if (v->gun2_impact_tag != NONE && (long)read32(region_at(r, gun_root + offsetof(struct weapon_definition, weapon.triggers))) > 1)
+					if (v->gun2_impact_tag != NONE && (int32_t)read32(region_at(r, gun_root + offsetof(struct weapon_definition, weapon.triggers))) > 1)
 					{
-						unsigned long trigger2 = triggers + sizeof(struct weapon_trigger_definition);
-						long projectile2 = (short)read16(region_at(r, trigger2 + offsetof(struct weapon_trigger_definition, projectile) + 12));
-						unsigned long projectile2_root = projectile2 >= 0 ? h2w_root(r, instances, projectile2) : 0;
-						long bullet = projectile2_root ? (short)read16(region_at(r, projectile2_root +
+						uint32_t trigger2 = triggers + sizeof(struct weapon_trigger_definition);
+						int32_t projectile2 = (short)read16(region_at(r, trigger2 + offsetof(struct weapon_trigger_definition, projectile) + 12));
+						uint32_t projectile2_root = projectile2 >= 0 ? h2w_root(r, instances, projectile2) : 0;
+						int32_t bullet = projectile2_root ? (short)read16(region_at(r, projectile2_root +
 							offsetof(struct projectile_definition, projectile.impact_damage) + 12)) : NONE;
-						unsigned long bullet_root = bullet >= 0 ? h2w_root(r, instances, bullet) : 0;
+						uint32_t bullet_root = bullet >= 0 ? h2w_root(r, instances, bullet) : 0;
 
 						if (bullet_root && build->cache)
 							h2_damage_effect_write(build->cache, v->gun2_impact_tag, region_at(r, bullet_root), h2w_write_real);
@@ -5604,8 +5604,8 @@ Halo 2's is) */
 					impact of Halo 2's, the detonation alone) */
 					if (!getenv("HALO_H2_VEHICLE_GUN_AS_IS"))
 					{
-						long stand_in_effect = (short)read16(region_at(r, projectile_root + offsetof(struct projectile_definition, projectile.effect) + 12));
-						long effect_damage = h2w_effect_damage_part(r, instances, stand_in_effect);
+						int32_t stand_in_effect = (short)read16(region_at(r, projectile_root + offsetof(struct projectile_definition, projectile.effect) + 12));
+						int32_t effect_damage = h2w_effect_damage_part(r, instances, stand_in_effect);
 
 						if (v->gun_detonation_tag != NONE)
 							h2w_damage_make(build, r, instances, index + 5, effect_damage >= 0 ? effect_damage : h2v.kit_damage, v->gun_detonation_tag);
@@ -5625,12 +5625,12 @@ Halo 2's is) */
 				the plasma bolt's look, Halo 2's speed, gravity scale and
 				guided turn rate, at its rate) */
 				if (v->gun2_rate > 0.0f && triggers && h2v.kit_rocket != NONE && h2w_root(r, instances, h2v.kit_rocket) &&
-					(long)read32(region_at(r, gun_root + offsetof(struct weapon_definition, weapon.triggers))) == 1)
+					(int32_t)read32(region_at(r, gun_root + offsetof(struct weapon_definition, weapon.triggers))) == 1)
 				{
-					unsigned long field = gun_root + offsetof(struct weapon_definition, weapon.triggers);
+					uint32_t field = gun_root + offsetof(struct weapon_definition, weapon.triggers);
 					unsigned char first_trigger[sizeof(struct weapon_trigger_definition)];
-					unsigned long both, bomb;
-					long bomb_index = first + h2v_gun2_tag(v), bomb_k;
+					uint32_t both, bomb;
+					int32_t bomb_index = first + h2v_gun2_tag(v), bomb_k;
 
 					memcpy(first_trigger, region_at(r, triggers), sizeof(first_trigger));
 					both = region_block(r, field, 2, sizeof(struct weapon_trigger_definition));
@@ -5643,19 +5643,19 @@ Halo 2's is) */
 						/* (its firing effects its own copy: the tag check
 						refuses two blocks over the same elements) */
 						{
-							unsigned long effects_field = both + offsetof(struct weapon_trigger_definition, firing_effects);
-							long effect_count = (long)read32(region_at(r, effects_field));
-							unsigned long effects_from = read32(region_at(r, effects_field + 4));
+							uint32_t effects_field = both + offsetof(struct weapon_trigger_definition, firing_effects);
+							int32_t effect_count = (int32_t)read32(region_at(r, effects_field));
+							uint32_t effects_from = read32(region_at(r, effects_field + 4));
 							unsigned char saved[H2W_FIRING_EFFECT_SIZE * 4];
 
 							if (effect_count > 0 && effect_count <= 4 && effects_from)
 							{
-								unsigned long copy;
+								uint32_t copy;
 
-								memcpy(saved, region_at(r, effects_from - r->link), H2W_FIRING_EFFECT_SIZE * (unsigned long)effect_count);
+								memcpy(saved, region_at(r, effects_from - r->link), H2W_FIRING_EFFECT_SIZE * (uint32_t)effect_count);
 								copy = region_block(r, effects_field, effect_count, H2W_FIRING_EFFECT_SIZE);
 								if (!r->b.failed)
-									memcpy(region_at(r, copy), saved, H2W_FIRING_EFFECT_SIZE * (unsigned long)effect_count);
+									memcpy(region_at(r, copy), saved, H2W_FIRING_EFFECT_SIZE * (uint32_t)effect_count);
 							}
 							else
 								region_block(r, effects_field, 0, H2W_FIRING_EFFECT_SIZE);
@@ -5677,17 +5677,17 @@ Halo 2's is) */
 							region_reference(r, bomb + offsetof(struct projectile_definition, object.model), 'mode', NONE);
 							if (h2v.kit_bolt != NONE && h2w_root(r, instances, h2v.kit_bolt))
 							{
-								unsigned long bolt = h2w_root(r, instances, h2v.kit_bolt);
-								long count2 = (long)read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments)));
-								unsigned long from = read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments) + 4));
+								uint32_t bolt = h2w_root(r, instances, h2v.kit_bolt);
+								int32_t count2 = (int32_t)read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments)));
+								uint32_t from = read32(region_at(r, bolt + offsetof(struct projectile_definition, object.attachments) + 4));
 
 								if (count2 > 0 && from)
 								{
-									unsigned long to = region_block(r, bomb + offsetof(struct projectile_definition, object.attachments), count2,
+									uint32_t to = region_block(r, bomb + offsetof(struct projectile_definition, object.attachments), count2,
 										sizeof(struct object_attachment_definition));
 
 									if (!r->b.failed)
-										memcpy(region_at(r, to), region_at(r, from - r->link), (unsigned long)count2 * sizeof(struct object_attachment_definition));
+										memcpy(region_at(r, to), region_at(r, from - r->link), (uint32_t)count2 * sizeof(struct object_attachment_definition));
 								}
 							}
 							writef(region_at(r, bomb + offsetof(struct projectile_definition, projectile.air_gravity_scale)), v->gun2_gravity);
@@ -5714,8 +5714,8 @@ Halo 2's is) */
 							/* (its tags none was made for: empty) */
 							for (bomb_k = 1; bomb_k < H2V_BOMB_TAGS && !r->b.failed; bomb_k++)
 							{
-								long slot = bomb_index + bomb_k;
-								unsigned long empty;
+								int32_t slot = bomb_index + bomb_k;
+								uint32_t empty;
 
 								if (read32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * slot + 20)))
 									continue;
@@ -5735,11 +5735,11 @@ Halo 2's is) */
 		/* (its gun's detonation tags none was made for: empty) */
 		if (h2v_kinds[v->kind].gun)
 		{
-			long k;
+			int32_t k;
 
 			for (k = 5; k <= 6 && !r->b.failed; k++)
 			{
-				unsigned long empty;
+				uint32_t empty;
 
 				if (read32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (index + k) + 20)))
 					continue;
@@ -5748,13 +5748,13 @@ Halo 2's is) */
 					write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (index + k) + 20), r->link + empty);
 			}
 		}
-		platform_log("h2 vehicles: %s made: %ld nodes, %ld parts, %ld regions%s", v->name, v->model.node_count,
+		platform_log("h2 vehicles: %s made: %d nodes, %d parts, %d regions%s", v->name, v->model.node_count,
 			build->models[v->model.model].part_count, build->models[v->model.model].regions ? build->models[v->model.model].regions->count : 1L,
 			h2v_kinds[v->kind].gun_bolt ? ", its gun Halo 2's gauss cannon" : h2v_kinds[v->kind].gun ? ", its gun Halo 2's" : "");
 	}
 	/* (the damage responses' blasts: Halo 2's damage effects) */
 	{
-		long b;
+		int32_t b;
 
 		for (b = 0; b < h2v.blast_count && !r->b.failed; b++)
 			h2w_damage_make(build, r, instances, first + h2v_blast_first() + b, h2v.kit_blast != NONE ? h2v.kit_blast : h2v.kit_damage,
@@ -5764,7 +5764,7 @@ Halo 2's is) */
 	/* (the scripts' damage effects: Halo 2's, on the kit's bullet - its
 	screen flashes and camera shake Halo 2's player responses and shake) */
 	{
-		long t;
+		int32_t t;
 
 		for (t = 0; t < h2v.script_damage_count && !r->b.failed; t++)
 			h2w_damage_make(build, r, instances, first + h2v_script_damage_first() + t, h2v.kit_damage, h2v.script_damages[t]);
@@ -5776,7 +5776,7 @@ Halo 2's is) */
 
 H2_ALIGN static void h2_vehicles_dispose(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2v.count; i++)
 	{
@@ -5807,7 +5807,7 @@ H2_ALIGN static boolean h2v_made_is_h3(char const *vehicle_name)
 {
 	char name[192];
 	struct tag_iterator iterator;
-	long index;
+	int32_t index;
 
 	snprintf(name, sizeof(name), "%s physics", vehicle_name);
 	tag_iterator_new(&iterator, 'str#');
@@ -5824,17 +5824,17 @@ H2_ALIGN static boolean h2v_made_is_h3(char const *vehicle_name)
 			return FALSE;
 		string = (struct tag_data const *)strings->address;
 		to = (struct h2vp_definition const *)string->address;
-		return string->size == (long)sizeof(*to) && to && to->magic == H2VP_MAGIC && to->pad == 1;
+		return string->size == (int32_t)sizeof(*to) && to && to->magic == H2VP_MAGIC && to->pad == 1;
 	}
 	return FALSE;
 }
 
-H2_ALIGN static void h2v_force_model_scalars_write(struct h2_cache *cache, struct h2v_vehicle *v, unsigned long address,
+H2_ALIGN static void h2v_force_model_scalars_write(struct h2_cache *cache, struct h2v_vehicle *v, uint32_t address,
 	char const *vehicle_name)
 {
 	char name[192];
 	struct tag_iterator iterator;
-	long index, list = NONE;
+	int32_t index, list = NONE;
 	struct tag_block const *strings;
 	struct tag_data const *string;
 	struct h2vp_definition *to;
@@ -5855,7 +5855,7 @@ H2_ALIGN static void h2v_force_model_scalars_write(struct h2_cache *cache, struc
 		return;
 	string = (struct tag_data const *)strings->address;
 	to = (struct h2vp_definition *)string->address;
-	if (string->size != (long)sizeof(*to) || !to || to->magic != H2VP_MAGIC || to->version != H2VP_VERSION)
+	if (string->size != (int32_t)sizeof(*to) || !to || to->magic != H2VP_MAGIC || to->version != H2VP_VERSION)
 		return;
 	/* (Halo 2's force model read as made, with no model: its markers'
 	places none - only the plain values below are taken) */
@@ -5885,11 +5885,11 @@ H2_ALIGN static void h2v_force_model_scalars_write(struct h2_cache *cache, struc
 #undef H2V_TAKE
 	if (before)
 	{
-		unsigned long changed = 0, b;
+		uint32_t changed = 0, b;
 
 		for (b = 0; b < sizeof(*to); b++)
 			changed += before[b] != ((unsigned char const *)to)[b];
-		platform_log("h2 weapon values: check: %s: %lu bytes changed", name, changed);
+		platform_log("h2 weapon values: check: %s: %u bytes changed", name, changed);
 		free(before);
 	}
 }
@@ -5897,18 +5897,18 @@ H2_ALIGN static void h2v_force_model_scalars_write(struct h2_cache *cache, struc
 /* (h2_weapon_fields_map_loaded, as a level loads) each made vehicle's own
 values Halo 2's again from the level's MCC map (h2v_root_values_write on
 the loaded tags: a region over the tag cache); the vehicles written */
-H2_ALIGN static long h2v_values_map_loaded(struct h2_cache *cache, struct region *loaded)
+H2_ALIGN static int32_t h2v_values_map_loaded(struct h2_cache *cache, struct region *loaded)
 {
 	struct h2v_vehicle *v = malloc(sizeof(*v));
 	float splatter[4];
-	long kind, written = 0;
+	int32_t kind, written = 0;
 
 	if (!v)
 		return 0;
 	/* (the players' collision damage limits, as h2_vehicles_gather reads them) */
 	memset(splatter, 0, sizeof(splatter));
 	{
-		long biped = h2v_tag_named(cache, 'bipd', "objects\\characters\\masterchief\\masterchief_mp");
+		int32_t biped = h2v_tag_named(cache, 'bipd', "objects\\characters\\masterchief\\masterchief_mp");
 		struct h2_cache_tag t;
 		int q;
 
@@ -5919,12 +5919,12 @@ H2_ALIGN static long h2v_values_map_loaded(struct h2_cache *cache, struct region
 		}
 	}
 	memcpy(h2v.splatter, splatter, sizeof(splatter));
-	for (kind = 0; kind < (long)(sizeof(h2v_kinds) / sizeof(h2v_kinds[0])); kind++)
+	for (kind = 0; kind < (int32_t)(sizeof(h2v_kinds) / sizeof(h2v_kinds[0])); kind++)
 	{
 		char name[160];
 		struct tag_iterator iterator;
 		struct h2_cache_tag t;
-		long index, made = NONE, source;
+		int32_t index, made = NONE, source;
 		unsigned char *root;
 		unsigned char *before = NULL;
 
@@ -5950,16 +5950,16 @@ H2_ALIGN static long h2v_values_map_loaded(struct h2_cache *cache, struct region
 			writef(root + offsetof(struct unit_definition, object.acceleration_scale), 77.0f);
 		if (getenv("HALO_H2_WEAPON_VALUES_CHECK") && (before = malloc(0x400)) != NULL)
 			memcpy(before, root, 0x400);
-		h2v_root_values_write(loaded, (unsigned long)root - loaded->link, v);
+		h2v_root_values_write(loaded, (uint32_t)root - loaded->link, v);
 		h2v_force_model_scalars_write(cache, v, t.address, name);
 		written++;
 		if (before)
 		{
-			long changed = 0, b;
+			int32_t changed = 0, b;
 
 			for (b = 0; b < 0x400; b++)
 				changed += before[b] != root[b];
-			platform_log("h2 weapon values: check: %s: %ld bytes changed", name, changed);
+			platform_log("h2 weapon values: check: %s: %d bytes changed", name, changed);
 			free(before);
 		}
 	}

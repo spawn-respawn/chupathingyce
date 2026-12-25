@@ -20,7 +20,7 @@ struct h3_cache;
 number that changes each time it is read again: what a part made from the
 map is dropped by */
 boolean h3_hud_parts_ready(void);
-unsigned long h3_hud_parts_serial(void);
+uint32_t h3_hud_parts_serial(void);
 /* the level's map, open (NULL: none) */
 struct h3_cache *h3_hud_parts_cache(void);
 
@@ -39,7 +39,7 @@ float h3_hud_parts_encode(float c);
 void h3_hud_parts_sensor(float *center, float *radius);
 
 /* a texture of the HUD's own (BGRA bytes, a power of two each way) */
-struct bitmap_data *h3_hud_parts_texture_new(long width, long height, unsigned char const *bgra);
+struct bitmap_data *h3_hud_parts_texture_new(int32_t width, int32_t height, unsigned char const *bgra);
 void h3_hud_parts_texture_update(struct bitmap_data *bitmap, unsigned char const *bgra);
 void h3_hud_parts_texture_free(struct bitmap_data *bitmap);
 

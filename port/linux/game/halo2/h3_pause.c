@@ -45,7 +45,7 @@ l (LB), r (RB).
 void platform_log(char const *format, ...);
 boolean h3_menu_scene(void);
 boolean network_coop_active(void);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 enum
 {
@@ -70,12 +70,12 @@ static struct
 	boolean paused;
 	/* (closed, its last press not let go of yet) */
 	boolean release;
-	unsigned long generation;
+	uint32_t generation;
 	struct h3_pause_ui_view view;
 	/* the row the question is about */
 	char asked[32];
 	boolean held[NUMBER_OF_H3_PAUSE_INPUTS];
-	unsigned long next_repeat[NUMBER_OF_H3_PAUSE_INPUTS];
+	uint32_t next_repeat[NUMBER_OF_H3_PAUSE_INPUTS];
 	/* what a settings row opens, from the main loop: a settings key, or this engine's pause */
 	char const *settings;
 } h3_pause;
@@ -84,7 +84,7 @@ static struct
 
 static void sound_play(char const *name)
 {
-	long tag = tag_loaded(SOUND_DEFINITION_TAG, name);
+	int32_t tag = tag_loaded(SOUND_DEFINITION_TAG, name);
 
 	if (tag != NONE)
 		scripted_sound_new(tag, NONE, 1.0f);
@@ -209,7 +209,7 @@ static boolean input_down(short input)
 	return FALSE;
 }
 
-static boolean input_pressed(short input, unsigned long now)
+static boolean input_pressed(short input, uint32_t now)
 {
 	boolean down = input_down(input), result = FALSE;
 
@@ -218,7 +218,7 @@ static boolean input_pressed(short input, unsigned long now)
 		result = TRUE;
 		h3_pause.next_repeat[input] = now + H3_PAUSE_REPEAT_FIRST_MS;
 	}
-	else if (down && input <= _h3_pause_down && (long)(now - h3_pause.next_repeat[input]) >= 0)
+	else if (down && input <= _h3_pause_down && (int32_t)(now - h3_pause.next_repeat[input]) >= 0)
 	{
 		result = TRUE;
 		h3_pause.next_repeat[input] = now + H3_PAUSE_REPEAT_MS;
@@ -300,10 +300,10 @@ static void press(short input)
 	}
 }
 
-static void test_update(unsigned long now)
+static void test_update(uint32_t now)
 {
 	static char const *script = (char const *)-1;
-	static unsigned long done_for, next;
+	static uint32_t done_for, next;
 	static char const *at;
 
 	if (script == (char const *)-1)
@@ -319,7 +319,7 @@ static void test_update(unsigned long now)
 	}
 	if (at && !*at)
 		at = NULL;
-	if (at && (long)(now - next) >= 0)
+	if (at && (int32_t)(now - next) >= 0)
 	{
 		char const *presses = "udablr", *which = strchr(presses, *at);
 
@@ -340,7 +340,7 @@ boolean h3_pause_open(void)
 {
 	char const *setting = getenv("HALO_H3_PAUSE");
 	char const *scenario = global_scenario_index != NONE ? tag_get_name(global_scenario_index) : NULL;
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct h3_appearance appearance;
 	boolean campaign = !game_engine_running();
@@ -362,7 +362,7 @@ boolean h3_pause_open(void)
 	h3_pause.view.player_color = 0x5E6A73;
 	if (player && h3_appearance_player(player_index, &appearance))
 	{
-		h3_pause.view.player_color = (unsigned long)appearance.colors[0][0] << 16 | (unsigned long)appearance.colors[0][1] << 8 |
+		h3_pause.view.player_color = (uint32_t)appearance.colors[0][0] << 16 | (uint32_t)appearance.colors[0][1] << 8 |
 			appearance.colors[0][2];
 	}
 	rows_make();
@@ -381,7 +381,7 @@ boolean h3_pause_open(void)
 
 void h3_pause_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short k;
 
 	if (h3_pause.settings)

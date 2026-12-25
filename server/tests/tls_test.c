@@ -69,7 +69,7 @@ static void finish(struct connection *connection)
 
 static void step(struct connection *connection)
 {
-	long result;
+	int32_t result;
 
 	for (;;)
 	{
@@ -93,7 +93,7 @@ static void step(struct connection *connection)
 			{
 				if (result != CONTROL_TLS_WANT_READ && result != CONTROL_TLS_WANT_WRITE)
 				{
-					printf("handshake failed %ld\n", result);
+					printf("handshake failed %d\n", result);
 					fflush(stdout);
 					finish(connection);
 				}
@@ -125,8 +125,8 @@ static void step(struct connection *connection)
 				const char *version = control_tls_version(connection->tls);
 
 				connection->response_length = (size_t)snprintf(connection->response, sizeof(connection->response),
-					"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: %lu\r\n\r\n%s",
-					(unsigned long)strlen(version), version);
+					"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: %u\r\n\r\n%s",
+					(uint32_t)strlen(version), version);
 				printf("served %s\n", version);
 				fflush(stdout);
 			}

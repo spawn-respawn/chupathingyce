@@ -21,7 +21,7 @@ Halo 3's */
 static struct
 {
 	boolean built;
-	long entry_of_palette[MAXIMUM_FORGE_PALETTE_TAGS];
+	int32_t entry_of_palette[MAXIMUM_FORGE_PALETTE_TAGS];
 } forge_halo3;
 
 /* Halo 3's run-time counts of each palette kind (the creation menu's X on an object: its
@@ -74,7 +74,7 @@ the palette is not Halo 3's (then forge_palette_build builds the usual) */
 static boolean forge_halo3_palette_build(
 	void)
 {
-	long index;
+	int32_t index;
 	short missing = 0, named = 0;
 
 	forge_halo3.built = FALSE;
@@ -85,7 +85,7 @@ static boolean forge_halo3_palette_build(
 	{
 		struct h3_forge_entry const *h3 = h3_forge_get(index);
 		struct forge_palette_entry *entry;
-		long tag_index;
+		int32_t tag_index;
 		short other;
 
 		if (!h3 || !h3->made_name[0])
@@ -177,7 +177,7 @@ static boolean forge_halo3_built(
 
 /* a tag's Halo 3 entry while the palette is Halo 3's, else NULL */
 static struct h3_forge_entry const *forge_halo3_entry_of_tag(
-	long tag_index)
+	int32_t tag_index)
 {
 	short index;
 
@@ -193,7 +193,7 @@ static struct h3_forge_entry const *forge_halo3_entry_of_tag(
 
 /* a tag's palette index while the palette is Halo 3's, else NONE */
 static short forge_halo3_palette_of_tag(
-	long tag_index)
+	int32_t tag_index)
 {
 	short index;
 
@@ -209,7 +209,7 @@ static short forge_halo3_palette_of_tag(
 
 /* how many of a tag the layout places */
 static short forge_halo3_placed_of(
-	long tag_index)
+	int32_t tag_index)
 {
 	short index, count = 0;
 
@@ -241,7 +241,7 @@ the map's own objects taken into the layout, costs nothing), and how many
 of a tag it holds. (Each kind at its run-time maximum - its placed
 count, or what more is reserved -, as Halo 3's budget counts it) */
 static float forge_halo3_spent(
-	long tag_index,
+	int32_t tag_index,
 	short *of_tag)
 {
 	float spent = 0.0f;
@@ -268,7 +268,7 @@ static float forge_halo3_spent(
 or carried off (a weapon held stays the layout's until it is gone); not the map's own objects of the kind (the
 layout's palette budget is the layout's), not one gone (a grenade picked up, a weapon purged) */
 static short forge_halo3_in_play(
-	long tag_index)
+	int32_t tag_index)
 {
 	short index, count = 0;
 
@@ -283,7 +283,7 @@ static short forge_halo3_in_play(
 }
 
 /* a category's item's tag (forge_category_item's), else NONE */
-static long forge_halo3_category_item_tag(
+static int32_t forge_halo3_category_item_tag(
 	short category,
 	short item_index)
 {
@@ -305,7 +305,7 @@ boolean forge_halo3_run_time(
 	short *maximum,
 	short *in_play)
 {
-	long tag_index = forge_halo3_category_item_tag(category, item_index);
+	int32_t tag_index = forge_halo3_category_item_tag(category, item_index);
 	short palette = forge_halo3_palette_of_tag(tag_index);
 
 	if (palette == NONE)
@@ -326,7 +326,7 @@ boolean forge_halo3_run_time_step(
 	boolean maximum,
 	short step)
 {
-	long tag_index = forge_halo3_category_item_tag(category, item_index);
+	int32_t tag_index = forge_halo3_category_item_tag(category, item_index);
 	short palette = forge_halo3_palette_of_tag(tag_index), placed, most, now;
 	struct h3_forge_entry const *h3;
 
@@ -348,7 +348,7 @@ boolean forge_halo3_run_time_step(
 	if (now + step < placed || now + step > 255 || (h3 && h3->maximum > 0 && now + step > h3->maximum))
 	{
 		if (step > 0 && h3 && h3->maximum > 0)
-			forge_notice("No more %s: the map allows %ld.", h3->display, h3->maximum);
+			forge_notice("No more %s: the map allows %d.", h3->display, h3->maximum);
 		return FALSE;
 	}
 	if (step > 0 && h3 && h3_forge_budget() > 0.0f && h3->price > 0.0f &&
@@ -394,7 +394,7 @@ static short forge_halo3_run_time_respawn(
 /* whether one more of the tag fits Halo 3's budget (forge_place's check,
 before the object count's); FALSE with the notice said */
 static boolean forge_halo3_room(
-	long tag_index,
+	int32_t tag_index,
 	boolean quiet)
 {
 	struct h3_forge_entry const *h3 = forge_halo3_entry_of_tag(tag_index);
@@ -407,7 +407,7 @@ static boolean forge_halo3_room(
 	if (h3->maximum > 0 && of_tag >= h3->maximum)
 	{
 		if (!quiet)
-			forge_notice("No more %s: the map allows %ld.", h3->display, h3->maximum);
+			forge_notice("No more %s: the map allows %d.", h3->display, h3->maximum);
 		return FALSE;
 	}
 	/* (one more within the run-time maximum reserved costs nothing more) */
@@ -441,7 +441,7 @@ static boolean forge_halo3_budget_words(
 /* a kind's line for the Forge menu's box (its price and most), FALSE when
 none */
 static boolean forge_halo3_item_words(
-	long tag_index,
+	int32_t tag_index,
 	char *words,
 	int size)
 {
@@ -452,7 +452,7 @@ static boolean forge_halo3_item_words(
 		return FALSE;
 	of_tag = forge_halo3_placed_of(tag_index);
 	if (h3->maximum > 0)
-		snprintf(words, (size_t)size, "$%.0f each, %d of %ld placed", h3->price, of_tag, h3->maximum);
+		snprintf(words, (size_t)size, "$%.0f each, %d of %d placed", h3->price, of_tag, h3->maximum);
 	else
 		snprintf(words, (size_t)size, "$%.0f each, %d placed", h3->price, of_tag);
 	return TRUE;
@@ -506,7 +506,7 @@ static short forge_halo3_teleporter_flags(
 	short room)
 {
 	enum { SENDER, RECEIVER, TWO_WAY, KINDS };
-	long pads[FORGE_TELEPORTER_CHANNELS][KINDS][16];
+	int32_t pads[FORGE_TELEPORTER_CHANNELS][KINDS][16];
 	short counts[FORGE_TELEPORTER_CHANNELS][KINDS];
 	short written = 0, k, kind, c;
 	short channel = FORGE_NETGAME_TELEPORTER_TEAM + FORGE_TELEPORTER_CHANNELS;
@@ -570,23 +570,23 @@ static short forge_halo3_teleporter_flags(
 /* (forge_netgame_update) what the pads' flags depend on - each pad's object
 and where it stands, to a tenth of a unit -, so that the flags are built
 again when one is placed, moved or deleted */
-static unsigned long forge_halo3_teleporter_hash(
+static uint32_t forge_halo3_teleporter_hash(
 	void)
 {
 	static struct scenario_netgame_flag pads[64];
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 	short count = forge_halo3_teleporter_flags(pads, NUMBEROF(pads)), k;
 
 	for (k = 0; k < count && k < (short)NUMBEROF(pads); k++)
 	{
-		long words[4] = { (long)(pads[k].position.x * 10.0f), (long)(pads[k].position.y * 10.0f), (long)(pads[k].position.z * 10.0f),
-			(long)pads[k].type | ((long)pads[k].team_index << 8) };
+		int32_t words[4] = { (int32_t)(pads[k].position.x * 10.0f), (int32_t)(pads[k].position.y * 10.0f), (int32_t)(pads[k].position.z * 10.0f),
+			(int32_t)pads[k].type | ((int32_t)pads[k].team_index << 8) };
 		int w;
 
 		for (w = 0; w < 4; w++)
-			hash = (hash ^ (unsigned long)words[w]) * 16777619UL;
+			hash = (hash ^ (uint32_t)words[w]) * 16777619UL;
 	}
-	return hash ^ (unsigned long)count;
+	return hash ^ (uint32_t)count;
 }
 
 /* (forge_draw, the monitor flying on a Halo 3 map) Halo 3 Forge's own HUD,
@@ -725,7 +725,7 @@ boolean forge_halo3_new_round_as(
 short forge_halo3_team_now(
 	void)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	if (!player || !forge_globals.game_active || !game_engine_has_teams())
@@ -736,7 +736,7 @@ short forge_halo3_team_now(
 boolean forge_halo3_team_set(
 	short team)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct object_datum *unit;
 
@@ -756,12 +756,12 @@ boolean forge_halo3_team_set(
 static boolean forge_halo3_hud_draw(short local_player_index) { (void)local_player_index; return FALSE; }
 static short forge_halo3_teleporter_flags(struct scenario_netgame_flag *flags, short room) { (void)flags; (void)room; return 0; }
 static boolean forge_halo3_placed_teleporter(struct forge_placed const *placed) { (void)placed; return FALSE; }
-static unsigned long forge_halo3_teleporter_hash(void) { return 0; }
+static uint32_t forge_halo3_teleporter_hash(void) { return 0; }
 static boolean forge_halo3_palette_build(void) { return FALSE; }
 static boolean forge_halo3_built(void) { return FALSE; }
-static boolean forge_halo3_room(long tag_index, boolean quiet) { (void)tag_index; (void)quiet; return TRUE; }
+static boolean forge_halo3_room(int32_t tag_index, boolean quiet) { (void)tag_index; (void)quiet; return TRUE; }
 static boolean forge_halo3_budget_words(char *words, int size) { (void)words; (void)size; return FALSE; }
-static boolean forge_halo3_item_words(long tag_index, char *words, int size) { (void)tag_index; (void)words; (void)size; return FALSE; }
+static boolean forge_halo3_item_words(int32_t tag_index, char *words, int size) { (void)tag_index; (void)words; (void)size; return FALSE; }
 static short forge_halo3_run_time_respawn(struct forge_placed const *placed) { (void)placed; return 0; }
 
 #endif

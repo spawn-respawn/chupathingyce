@@ -64,12 +64,12 @@ boolean host_rules_air_turn_aim(void);
 /* (the host's alone: game_engine.c) the ticks between weapon and powerup
 respawns (network.item_respawn), 0 for each map's own times. Only the
 machine that places the items (a host, a game played alone) asks */
-long host_rules_item_respawn_ticks(void);
+int32_t host_rules_item_respawn_ticks(void);
 
 /* (the host's alone: game_engine.c, director.c, follow_camera.c) whether
 the player is one of this machine's own in a network game it hosts, which
 watch and never spawn (network.host_spectates) */
-boolean host_rules_host_spectates(long player_index);
+boolean host_rules_host_spectates(int32_t player_index);
 
 /* (a client's) its host's team change rule as HOST_RULES said it
 (team_change.h's policy): FALSE if the host said none */

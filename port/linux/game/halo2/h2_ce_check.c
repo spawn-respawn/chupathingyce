@@ -21,12 +21,12 @@ void platform_log(char const *format, ...);
 
 boolean tag_validate_custom_edition_tags_isolated(
 	void *tag_header,
-	long loaded_size,
-	unsigned long tag_cache_size,
+	int32_t loaded_size,
+	uint32_t tag_cache_size,
 	struct tag_validate_file_range const *file_ranges,
 	short file_range_count,
 	char const *map_name,
-	long *corrections)
+	int32_t *corrections)
 {
 	struct tag_schema_layout layout = tag_schema_pc_layout;
 	boolean valid;
@@ -34,7 +34,7 @@ boolean tag_validate_custom_edition_tags_isolated(
 	if (corrections)
 		*corrections = 0;
 	if (!tag_header || loaded_size <= 0 || !file_ranges || file_range_count < 1 ||
-		tag_cache_size > TAG_VALIDATE_MAXIMUM_TAG_CACHE_SIZE || (unsigned long)loaded_size > tag_cache_size)
+		tag_cache_size > TAG_VALIDATE_MAXIMUM_TAG_CACHE_SIZE || (uint32_t)loaded_size > tag_cache_size)
 	{
 		return FALSE;
 	}
@@ -42,7 +42,7 @@ boolean tag_validate_custom_edition_tags_isolated(
 	layout.tag_cache_size = tag_cache_size;
 	/* (the reader made the shaders' types the Xbox's already) */
 	layout.flags &= ~FLAG(_tag_schema_layout_pc_shader_types_bit);
-	valid = tag_validate_other_tags_layout(&layout, tag_header, loaded_size, (long)file_ranges[0].size, map_name);
+	valid = tag_validate_other_tags_layout(&layout, tag_header, loaded_size, (int32_t)file_ranges[0].size, map_name);
 	if (!valid)
 		platform_log("h2 kit: %s's tags failed the check", map_name);
 	return valid;

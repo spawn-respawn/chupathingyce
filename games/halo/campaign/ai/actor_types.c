@@ -167,14 +167,14 @@ Firewall, Resurrection and Summon, as its tag's data allows):
 	21 necro     0x271B70, 0x3A2F0: marine's, + berserk, resurrect, summon
 	22 dwarf     0x2719D0, 0x374F0: marine's, + resurrect, strangle, summon
 	23 commander 0x271970, 0x36CD0: marine's, + resurrect, strangle, summon */
-void elite_decide_action(long actor_index);
-void grunt_decide_action(long actor_index);
-void marine_decide_action(long actor_index);
-void shadowrun_ninja_decide_action(long actor_index);
-void shadowrun_mook_decide_action(long actor_index);
-void shadowrun_caster_decide_action(long actor_index);
-void shadowrun_necro_decide_action(long actor_index);
-void shadowrun_enemies_decide_action(long actor_index);
+void elite_decide_action(int32_t actor_index);
+void grunt_decide_action(int32_t actor_index);
+void marine_decide_action(int32_t actor_index);
+void shadowrun_ninja_decide_action(int32_t actor_index);
+void shadowrun_mook_decide_action(int32_t actor_index);
+void shadowrun_caster_decide_action(int32_t actor_index);
+void shadowrun_necro_decide_action(int32_t actor_index);
+void shadowrun_enemies_decide_action(int32_t actor_index);
 
 static struct actor_type_definition shadowrun_actor_type_definitions[] =
 {
@@ -291,7 +291,7 @@ void actor_type_decide_action(
 
 	match_assert("c:\\halo\\SOURCE\\ai\\actor_types.c", 129, actor_type_definition->decide_action);
 	actor_type_definition->decide_action(actor_index);
-	HALO2({ extern void h2_ai_vehicle_action_done(long actor_index); if (HALO2_MODE()) h2_ai_vehicle_action_done(actor_index); })
+	HALO2({ extern void h2_ai_vehicle_action_done(int32_t actor_index); if (HALO2_MODE()) h2_ai_vehicle_action_done(actor_index); })
 #if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
 	/* port: the Shadowrun prototype's actors that teleport toward their
 	firing positions, as their tag says (Shadowrun mode only:

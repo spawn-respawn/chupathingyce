@@ -59,14 +59,14 @@ freed buffer and the dead flag later - heap corruption, Nov 3 2026) */
 int __stdcall SwitchToThread(void);
 /* (xbox_texture_cache.c: a hardware format for a bitmap at its base address) */
 void texture_cache_hardware_format_make(struct bitmap_data *bitmap, void *texture);
-unsigned long texture_cache_hardware_format_size(void);
-short cache_file_read_bitmap(long tag_index, long offset, long size, void *buffer, boolean *completion_flag_reference,
+uint32_t texture_cache_hardware_format_size(void);
+short cache_file_read_bitmap(int32_t tag_index, int32_t offset, int32_t size, void *buffer, boolean *completion_flag_reference,
 	boolean blocking);
 /* (port/linux/src/xbox_memory.c: a block outside the memory window whose
 addresses the D3D textures take as the window's) */
-void *platform_contiguous_side_alloc(unsigned long size, unsigned long alignment);
+void *platform_contiguous_side_alloc(uint32_t size, uint32_t alignment);
 void platform_contiguous_free(void *address);
-void platform_contiguous_side_mark(unsigned long address, unsigned long size, unsigned long serial);
+void platform_contiguous_side_mark(uint32_t address, uint32_t size, uint32_t serial);
 
 /* a prefix compared regardless of case (the tag names' folders) */
 static int prefix_is(char const *name, char const *prefix)
@@ -120,17 +120,17 @@ enum
 struct stream_source
 {
 	struct bitmap_data *bitmap;
-	long tag_index;
+	int32_t tag_index;
 	/* the bitmap's record before the base was cut: its pixels' file offset
 	(the pixel data's included), its size, dimensions and level count */
-	long pixels_offset, pixels_size;
+	int32_t pixels_offset, pixels_size;
 	short width, height, mipmap_count, format;
 	/* the levels above the base, each's bytes in the file */
-	unsigned long dropped;
-	unsigned long level_bytes[MAXIMUM_DROPPED];
+	uint32_t dropped;
+	uint32_t level_bytes[MAXIMUM_DROPPED];
 	/* the base in the block, and the hardware format made for it */
 	unsigned char *base;
-	unsigned long base_bytes;
+	uint32_t base_bytes;
 	void *hardware_format;
 };
 
@@ -139,43 +139,43 @@ struct stream_source
 static struct
 {
 	int active;
-	unsigned long serial;
+	uint32_t serial;
 	struct stream_source *sources;
-	long source_count;
+	int32_t source_count;
 	/* by the base's address: the source's index + 1 (open addressing) */
 	struct
 	{
-		unsigned long address;
-		long source_plus_one;
+		uint32_t address;
+		int32_t source_plus_one;
 	} *by_address;
 	struct
 	{
 		unsigned char *base;
-		unsigned long used;
+		uint32_t used;
 	} pieces[MAXIMUM_PIECES];
-	long piece_count;
-	unsigned long block_size, block_used;
+	int32_t piece_count;
+	uint32_t block_size, block_used;
 	unsigned char *hardware_formats;
-	unsigned long base_total, detail_total, skipped, over_block;
+	uint32_t base_total, detail_total, skipped, over_block;
 	/* the bitmaps left to the texture cache, by why: not a 2D power-of-two
 	one, not DXT, 64 px or under, too few levels, the rest */
-	unsigned long skipped_kind, skipped_format, skipped_small, skipped_levels, skipped_other, skipped_empty;
+	uint32_t skipped_kind, skipped_format, skipped_small, skipped_levels, skipped_other, skipped_empty;
 	/* the textures resident whole (no detail to stream) */
-	unsigned long whole;
+	uint32_t whole;
 	unsigned long long load_us;
 } h2_texture_stream;
 
 /* ---------- private code */
 
-static unsigned long address_slot(unsigned long address)
+static uint32_t address_slot(uint32_t address)
 {
-	unsigned long hash = address * 2654435761ul;
+	uint32_t hash = address * 2654435761ul;
 	return (hash >> 7) & (ADDRESS_SLOTS - 1);
 }
 
-static void by_address_put(unsigned long address, long source)
+static void by_address_put(uint32_t address, int32_t source)
 {
-	unsigned long slot = address_slot(address), tries;
+	uint32_t slot = address_slot(address), tries;
 	for (tries = 0; tries < ADDRESS_SLOTS; tries++, slot = (slot + 1) & (ADDRESS_SLOTS - 1))
 	{
 		if (!h2_texture_stream.by_address[slot].source_plus_one || h2_texture_stream.by_address[slot].address == address)
@@ -187,9 +187,9 @@ static void by_address_put(unsigned long address, long source)
 	}
 }
 
-static struct stream_source *by_address_get(unsigned long address)
+static struct stream_source *by_address_get(uint32_t address)
 {
-	unsigned long slot = address_slot(address), tries;
+	uint32_t slot = address_slot(address), tries;
 	if (!h2_texture_stream.by_address)
 		return NULL;
 	for (tries = 0; tries < ADDRESS_SLOTS; tries++, slot = (slot + 1) & (ADDRESS_SLOTS - 1))
@@ -202,29 +202,29 @@ static struct stream_source *by_address_get(unsigned long address)
 	return NULL;
 }
 
-static unsigned long base_pixels(void)
+static uint32_t base_pixels(void)
 {
 	char const *setting = getenv("HALO_H2_TEXTURE_BASE");
-	long pixels = setting ? atol(setting) : BASE_DEFAULT_PIXELS;
-	return pixels >= 4 && pixels <= 1024 ? (unsigned long)pixels : BASE_DEFAULT_PIXELS;
+	int32_t pixels = setting ? atol(setting) : BASE_DEFAULT_PIXELS;
+	return pixels >= 4 && pixels <= 1024 ? (uint32_t)pixels : BASE_DEFAULT_PIXELS;
 }
 
-static unsigned long block_size_wanted(void)
+static uint32_t block_size_wanted(void)
 {
 	char const *setting = getenv("HALO_H2_TEXTURE_BASE_MB");
-	long megabytes = setting ? atol(setting) : H2_TEXTURE_STREAM_BASE_DEFAULT_MB;
-	return (megabytes >= 1 && megabytes <= 64 ? (unsigned long)megabytes : H2_TEXTURE_STREAM_BASE_DEFAULT_MB) << 20;
+	int32_t megabytes = setting ? atol(setting) : H2_TEXTURE_STREAM_BASE_DEFAULT_MB;
+	return (megabytes >= 1 && megabytes <= 64 ? (uint32_t)megabytes : H2_TEXTURE_STREAM_BASE_DEFAULT_MB) << 20;
 }
 
 /* the level's bytes in the file: a DXT level's blocks (a level under 4 px
 takes a block, as bitmap_mipmap_get_pixel_data_size counts them), another
 format's pixels */
-static unsigned long dxt_level_bytes(short width, short height, short format, unsigned long level)
+static uint32_t dxt_level_bytes(short width, short height, short format, uint32_t level)
 {
-	unsigned long w = (unsigned long)width >> level, h = (unsigned long)height >> level;
+	uint32_t w = (uint32_t)width >> level, h = (uint32_t)height >> level;
 	if (format >= _stream_bitmap_format_dxt1 && format <= _stream_bitmap_format_dxt5)
 	{
-		unsigned long block = format == _stream_bitmap_format_dxt1 ? 8 : 16;
+		uint32_t block = format == _stream_bitmap_format_dxt1 ? 8 : 16;
 		if (w < 4)
 			w = 4;
 		if (h < 4)
@@ -235,14 +235,14 @@ static unsigned long dxt_level_bytes(short width, short height, short format, un
 		w = 1;
 	if (!h)
 		h = 1;
-	return w * h * (unsigned long)bitmap_format_get_bits_per_pixel(format) / 8;
+	return w * h * (uint32_t)bitmap_format_get_bits_per_pixel(format) / 8;
 }
 
 /* room for a base in the pieces: NULL when the budget is spent or no block
 is to be had */
-static unsigned char *block_alloc(unsigned long padded)
+static unsigned char *block_alloc(uint32_t padded)
 {
-	long index;
+	int32_t index;
 	if (h2_texture_stream.block_used + padded > h2_texture_stream.block_size || padded > PIECE_BYTES)
 		return NULL;
 	for (index = 0; index < h2_texture_stream.piece_count; index++)
@@ -264,11 +264,11 @@ static unsigned char *block_alloc(unsigned long padded)
 
 /* the bitmap made base-resident: FALSE for one the stream leaves to the
 texture cache */
-static boolean source_make(struct bitmap_data *bitmap, long tag_index, unsigned long base)
+static boolean source_make(struct bitmap_data *bitmap, int32_t tag_index, uint32_t base)
 {
 	struct stream_source *source;
-	unsigned long dropped = 0, prefix = 0, level, base_bytes, padded;
-	unsigned long largest = (unsigned long)(bitmap->width > bitmap->height ? bitmap->width : bitmap->height);
+	uint32_t dropped = 0, prefix = 0, level, base_bytes, padded;
+	uint32_t largest = (uint32_t)(bitmap->width > bitmap->height ? bitmap->width : bitmap->height);
 	if (bitmap->type != _stream_bitmap_type_2d ||
 		!TEST_FLAG(bitmap->flags, _stream_bitmap_has_power_of_two_dimensions_bit) ||
 		TEST_FLAG(bitmap->flags, _stream_bitmap_linear_bit) || TEST_FLAG(bitmap->flags, _stream_bitmap_palettized_bit))
@@ -304,8 +304,8 @@ static boolean source_make(struct bitmap_data *bitmap, long tag_index, unsigned 
 	as in a level that keeps them, so the game's first use of one (a decal,
 	made only when its texture is in) is the same */
 	{
-		int h2_texture_sidecar_owns(long tag_index);
-		int h2_texture_sidecar_offsets(long tag_index);
+		int h2_texture_sidecar_owns(int32_t tag_index);
+		int h2_texture_sidecar_offsets(int32_t tag_index);
 
 		if (h2_texture_sidecar_owns(tag_index) && !h2_texture_sidecar_offsets(tag_index))
 		{
@@ -315,10 +315,10 @@ static boolean source_make(struct bitmap_data *bitmap, long tag_index, unsigned 
 	}
 	while ((largest >> dropped) > base && dropped < MAXIMUM_DROPPED)
 		dropped++;
-	if (largest <= base || (largest >> dropped) > base || (long)dropped > (long)bitmap->mipmap_count)
+	if (largest <= base || (largest >> dropped) > base || (int32_t)dropped > (int32_t)bitmap->mipmap_count)
 	{
 		/* (no base to cut: resident whole if small, else the cache's) */
-		if ((unsigned long)bitmap->pixels_size > WHOLE_RESIDENT_BYTES)
+		if ((uint32_t)bitmap->pixels_size > WHOLE_RESIDENT_BYTES)
 		{
 			if (largest <= base)
 				h2_texture_stream.skipped_small++;
@@ -333,11 +333,11 @@ static boolean source_make(struct bitmap_data *bitmap, long tag_index, unsigned 
 		return FALSE;
 	for (level = 0; level < dropped; level++)
 		prefix += dxt_level_bytes(bitmap->width, bitmap->height, bitmap->format, level);
-	if ((long)prefix >= bitmap->pixels_size)
+	if ((int32_t)prefix >= bitmap->pixels_size)
 		return FALSE;
-	base_bytes = (unsigned long)bitmap->pixels_size - prefix;
+	base_bytes = (uint32_t)bitmap->pixels_size - prefix;
 	/* (the read's size is rounded up to a sector: room for it) */
-	padded = (base_bytes + READ_SECTOR - 1) & ~(unsigned long)(READ_SECTOR - 1);
+	padded = (base_bytes + READ_SECTOR - 1) & ~(uint32_t)(READ_SECTOR - 1);
 	source = &h2_texture_stream.sources[h2_texture_stream.source_count];
 	memset(source, 0, sizeof(*source));
 	source->base = block_alloc(padded);
@@ -361,10 +361,10 @@ static boolean source_make(struct bitmap_data *bitmap, long tag_index, unsigned 
 	source->hardware_format =
 		h2_texture_stream.hardware_formats + h2_texture_stream.source_count * texture_cache_hardware_format_size();
 	/* the record: its base alone */
-	bitmap->pixels_offset += (long)prefix;
-	bitmap->pixels_size = (long)base_bytes;
-	bitmap->width = (short)((unsigned long)bitmap->width >> dropped);
-	bitmap->height = (short)((unsigned long)bitmap->height >> dropped);
+	bitmap->pixels_offset += (int32_t)prefix;
+	bitmap->pixels_size = (int32_t)base_bytes;
+	bitmap->width = (short)((uint32_t)bitmap->width >> dropped);
+	bitmap->height = (short)((uint32_t)bitmap->height >> dropped);
 	bitmap->mipmap_count = (short)(bitmap->mipmap_count - (short)dropped);
 	bitmap->levels_dropped = (short)(BITMAP_LEVELS_DROPPED_STREAM | dropped);
 	h2_texture_stream.source_count++;
@@ -389,7 +389,7 @@ static boolean source_read(struct stream_source *source)
 	bitmap->base_address = H2_XA(source->base);
 	texture_cache_hardware_format_make(bitmap, source->hardware_format);
 	bitmap->hardware_format = H2_XA(source->hardware_format);
-	by_address_put((unsigned long)H2_XA(source->base), source - h2_texture_stream.sources);
+	by_address_put((uint32_t)H2_XA(source->base), source - h2_texture_stream.sources);
 	return TRUE;
 }
 
@@ -400,9 +400,9 @@ time, a Vita took 11.7 s for Zanzibar's 639. HALO_H2_BASES_IN_FLIGHT,
 1 the old blocking reads) */
 enum { BASES_IN_FLIGHT_MAXIMUM = 16 };
 
-static long bases_in_flight(void)
+static int32_t bases_in_flight(void)
 {
-	static long count = -1;
+	static int32_t count = -1;
 
 	if (count < 0)
 	{
@@ -433,7 +433,7 @@ static void source_read_end(struct stream_source *source)
 	bitmap->base_address = H2_XA(source->base);
 	texture_cache_hardware_format_make(bitmap, source->hardware_format);
 	bitmap->hardware_format = H2_XA(source->hardware_format);
-	by_address_put((unsigned long)H2_XA(source->base), source - h2_texture_stream.sources);
+	by_address_put((uint32_t)H2_XA(source->base), source - h2_texture_stream.sources);
 }
 
 /* a source whose base could not be read: its record as it was */
@@ -457,7 +457,7 @@ static void stream_clear(void)
 	h2_texture_stream.source_count = 0;
 	h2_texture_stream.block_used = 0;
 	{
-		long index;
+		int32_t index;
 		for (index = 0; index < h2_texture_stream.piece_count; index++)
 			h2_texture_stream.pieces[index].used = 0;
 	}
@@ -505,8 +505,8 @@ which ran the system out of user RAM); the next level's load makes them
 again. A decode still reading one is waited for (xbox_memory.c side_free) */
 void h2_texture_stream_map_unloaded(void)
 {
-	long index;
-	unsigned long bytes = 0;
+	int32_t index;
+	uint32_t bytes = 0;
 
 	stream_clear();
 	for (index = 0; index < h2_texture_stream.piece_count; index++)
@@ -520,15 +520,15 @@ void h2_texture_stream_map_unloaded(void)
 		h2_texture_stream.pieces[index].used = 0;
 	}
 	if (bytes)
-		platform_log("h2 texture streaming: the bases' %lu KB given back with the map", bytes / 1024);
+		platform_log("h2 texture streaming: the bases' %u KB given back with the map", bytes / 1024);
 	h2_texture_stream.piece_count = 0;
 }
 
 void h2_texture_stream_map_loaded(char const *map_name)
 {
 	struct tag_iterator iterator;
-	long tag_index, read = 0, failed = 0;
-	unsigned long base = base_pixels(), index;
+	int32_t tag_index, read = 0, failed = 0;
+	uint32_t base = base_pixels(), index;
 	unsigned long long started;
 	stream_clear();
 	if (!h2_texture_stream_enabled() || !custom_edition_maps_h2_level(map_name))
@@ -541,7 +541,7 @@ void h2_texture_stream_map_loaded(char const *map_name)
 	{
 		struct bitmap_group *group = tag_get(BITMAP_GROUP_TAG, tag_index);
 		char const *name = tag_get_name(tag_index);
-		long bitmap_index;
+		int32_t bitmap_index;
 		/* (HALO_H2_TEXTURE_STREAM_DEBUG=1: each bitmap over 1 MB left to the
 		texture cache, and why) */
 		static int debug = -1;
@@ -557,8 +557,8 @@ void h2_texture_stream_map_loaded(char const *map_name)
 					struct bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, struct bitmap_data);
 
 					if (bitmap->pixels_size > (1L << 20))
-						platform_log("h2 texture streaming: %s #%ld (%ldx%ld format %d, %ld KB) the cache's: its group's type %d", name,
-							bitmap_index, (long)bitmap->width, (long)bitmap->height, (int)bitmap->format, (long)bitmap->pixels_size / 1024,
+						platform_log("h2 texture streaming: %s #%d (%dx%d format %d, %d KB) the cache's: its group's type %d", name,
+							bitmap_index, (int32_t)bitmap->width, (int32_t)bitmap->height, (int)bitmap->format, (int32_t)bitmap->pixels_size / 1024,
 							(int)group->type);
 				}
 			continue;
@@ -566,16 +566,16 @@ void h2_texture_stream_map_loaded(char const *map_name)
 		for (bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 		{
 			struct bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, struct bitmap_data);
-			unsigned long kind = h2_texture_stream.skipped_kind, format = h2_texture_stream.skipped_format,
+			uint32_t kind = h2_texture_stream.skipped_kind, format = h2_texture_stream.skipped_format,
 				other = h2_texture_stream.skipped_other, levels = h2_texture_stream.skipped_levels;
 
 			if (!source_make(bitmap, tag_index, base))
 			{
 				h2_texture_stream.skipped++;
 				if (debug && bitmap->pixels_size > (1L << 20))
-					platform_log("h2 texture streaming: %s #%ld (%ldx%ld format %d flags %x, %ld KB) the cache's: %s", name, bitmap_index,
-						(long)bitmap->width, (long)bitmap->height, (int)bitmap->format, (unsigned)bitmap->flags,
-						(long)bitmap->pixels_size / 1024, kind != h2_texture_stream.skipped_kind ? "its kind" :
+					platform_log("h2 texture streaming: %s #%d (%dx%d format %d flags %x, %d KB) the cache's: %s", name, bitmap_index,
+						(int32_t)bitmap->width, (int32_t)bitmap->height, (int)bitmap->format, (unsigned)bitmap->flags,
+						(int32_t)bitmap->pixels_size / 1024, kind != h2_texture_stream.skipped_kind ? "its kind" :
 						format != h2_texture_stream.skipped_format ? "its format" : other != h2_texture_stream.skipped_other ?
 						"loaded already, or another's" : levels != h2_texture_stream.skipped_levels ? "no level small enough" : "other");
 			}
@@ -584,18 +584,18 @@ void h2_texture_stream_map_loaded(char const *map_name)
 	h2_texture_stream.serial++;
 	{
 		volatile boolean done[BASES_IN_FLIGHT_MAXIMUM];
-		long slot_source[BASES_IN_FLIGHT_MAXIMUM], slots = bases_in_flight(), busy = 0, k;
+		int32_t slot_source[BASES_IN_FLIGHT_MAXIMUM], slots = bases_in_flight(), busy = 0, k;
 
 		for (k = 0; k < slots; k++)
 			slot_source[k] = NONE;
 		index = 0;
-		while (index < (unsigned long)h2_texture_stream.source_count || busy)
+		while (index < (uint32_t)h2_texture_stream.source_count || busy)
 		{
 			boolean ended = FALSE;
 
 			/* (the loading screen drawn between reads: h2_level.h) */
 			h2_load_draw_coarse();
-			for (k = 0; k < slots && index < (unsigned long)h2_texture_stream.source_count; k++)
+			for (k = 0; k < slots && index < (uint32_t)h2_texture_stream.source_count; k++)
 			{
 				struct stream_source *source = &h2_texture_stream.sources[index];
 
@@ -607,7 +607,7 @@ void h2_texture_stream_map_loaded(char const *map_name)
 					if (source_read(source))
 						read++;
 					else
-						done[k] = _cache_file_read_failed, slot_source[k] = (long)index, busy++;
+						done[k] = _cache_file_read_failed, slot_source[k] = (int32_t)index, busy++;
 					index++;
 					break;
 				}
@@ -620,12 +620,12 @@ void h2_texture_stream_map_loaded(char const *map_name)
 						if (source_read(source))
 							read++;
 						else
-							done[k] = _cache_file_read_failed, slot_source[k] = (long)index, busy++;
+							done[k] = _cache_file_read_failed, slot_source[k] = (int32_t)index, busy++;
 						index++;
 					}
 					break;
 				}
-				slot_source[k] = (long)index++;
+				slot_source[k] = (int32_t)index++;
 				busy++;
 			}
 			for (k = 0; k < slots; k++)
@@ -643,8 +643,8 @@ void h2_texture_stream_map_loaded(char const *map_name)
 				else
 				{
 					failed++;
-					platform_log("h2 texture streaming: base of tag %08lx (%s) at %08lx, %ld bytes not read",
-						(unsigned long)source->tag_index, tag_get_name(source->tag_index), (unsigned long)source->bitmap->pixels_offset,
+					platform_log("h2 texture streaming: base of tag %08x (%s) at %08x, %d bytes not read",
+						(uint32_t)source->tag_index, tag_get_name(source->tag_index), (uint32_t)source->bitmap->pixels_offset,
 						source->bitmap->pixels_size);
 					source_undo(source);
 				}
@@ -658,21 +658,21 @@ void h2_texture_stream_map_loaded(char const *map_name)
 	}
 	/* (the block's bytes are this map's now: a texture decoded from them
 	last map is decoded again) */
-	for (index = 0; index < (unsigned long)h2_texture_stream.piece_count; index++)
+	for (index = 0; index < (uint32_t)h2_texture_stream.piece_count; index++)
 		if (h2_texture_stream.pieces[index].used)
-			platform_contiguous_side_mark((unsigned long)H2_XA(h2_texture_stream.pieces[index].base),
+			platform_contiguous_side_mark((uint32_t)H2_XA(h2_texture_stream.pieces[index].base),
 				h2_texture_stream.pieces[index].used, h2_texture_stream.serial);
 	h2_texture_stream.active = read > 0;
 	h2_texture_stream.load_us = halo_load_profile_now() - started;
-	platform_log("h2 texture streaming: %ld textures' bases (%lu px and under; %lu small ones whole) resident, %lu KB of %lu "
-		"KB read in %.0f ms; %lu KB of detail streamed on demand; %lu bitmaps left to the texture cache (%lu not 2D "
-		"power-of-two, %lu not whole pixels, %lu small but over 16 KB, %lu without a level %lu px or under, %lu without "
-		"pixels, %lu loaded already or another's, %lu no room), %lu failed to read",
+	platform_log("h2 texture streaming: %d textures' bases (%u px and under; %u small ones whole) resident, %u KB of %u "
+		"KB read in %.0f ms; %u KB of detail streamed on demand; %u bitmaps left to the texture cache (%u not 2D "
+		"power-of-two, %u not whole pixels, %u small but over 16 KB, %u without a level %u px or under, %u without "
+		"pixels, %u loaded already or another's, %u no room), %u failed to read",
 		read, base, h2_texture_stream.whole, h2_texture_stream.base_total / 1024, h2_texture_stream.block_size / 1024,
 		h2_texture_stream.load_us / 1000.0, h2_texture_stream.detail_total / 1024, h2_texture_stream.skipped,
 		h2_texture_stream.skipped_kind, h2_texture_stream.skipped_format, h2_texture_stream.skipped_small,
 		h2_texture_stream.skipped_levels, base, h2_texture_stream.skipped_empty, h2_texture_stream.skipped_other,
-		h2_texture_stream.over_block, (unsigned long)failed);
+		h2_texture_stream.over_block, (uint32_t)failed);
 	h2_texture_stream_report();
 }
 
@@ -682,13 +682,13 @@ void *h2_texture_stream_resident(struct bitmap_data *bitmap)
 	{
 		return NULL;
 	}
-	return by_address_get((unsigned long)bitmap->base_address) ? bitmap->hardware_format : NULL;
+	return by_address_get((uint32_t)bitmap->base_address) ? bitmap->hardware_format : NULL;
 }
 
-int h2_texture_stream_detail(unsigned long base_address, unsigned long levels, struct h2_texture_stream_detail *detail)
+int h2_texture_stream_detail(uint32_t base_address, uint32_t levels, struct h2_texture_stream_detail *detail)
 {
 	struct stream_source *source;
-	unsigned long level, offset = 0, bytes = 0;
+	uint32_t level, offset = 0, bytes = 0;
 	if (!h2_texture_stream.active)
 		return 0;
 	source = by_address_get(base_address);
@@ -699,8 +699,8 @@ int h2_texture_stream_detail(unsigned long base_address, unsigned long levels, s
 	for (; level < source->dropped; level++)
 		bytes += source->level_bytes[level];
 	detail->tag_index = source->tag_index;
-	detail->file_offset = source->pixels_offset + (long)offset;
-	detail->bytes = (long)bytes;
+	detail->file_offset = source->pixels_offset + (int32_t)offset;
+	detail->bytes = (int32_t)bytes;
 	detail->dropped = source->dropped;
 	detail->levels = levels;
 	return 1;
@@ -717,7 +717,7 @@ int h2_texture_stream_read(struct h2_texture_stream_detail const *detail, void *
 	return done == TRUE;
 }
 
-unsigned long h2_texture_stream_serial(void)
+uint32_t h2_texture_stream_serial(void)
 {
 	return h2_texture_stream.serial;
 }
@@ -729,15 +729,15 @@ void h2_texture_stream_report(void)
 		/* (the resident bases' bytes summed - FNV-1a over each in turn: a
 		level whose bitmaps come from elsewhere - the sidecar, textures.dat
 		at load - shows the same sum as the one that wrote them, or not) */
-		unsigned long hash = 2166136261UL;
-		long i;
+		uint32_t hash = 2166136261UL;
+		int32_t i;
 
 		for (i = 0; i < h2_texture_stream.source_count; i++)
 		{
 			struct stream_source const *source = &h2_texture_stream.sources[i];
-			unsigned long k;
+			uint32_t k;
 
-			unsigned long one = 2166136261UL;
+			uint32_t one = 2166136261UL;
 
 			if (!source->base)
 				continue;
@@ -748,11 +748,11 @@ void h2_texture_stream_report(void)
 			}
 			/* (HALO_H2_STREAM_SUMS=1: each base's own sum, by tag) */
 			if (HALO_ENV_ONCE("HALO_H2_STREAM_SUMS"))
-				platform_log("h2 texture streaming: base %ld tag %08lx at %08lx, %lu bytes: sum %08lx (%s)", i,
-					(unsigned long)source->tag_index, (unsigned long)source->bitmap->pixels_offset, source->base_bytes, one,
+				platform_log("h2 texture streaming: base %d tag %08x at %08x, %u bytes: sum %08x (%s)", i,
+					(uint32_t)source->tag_index, (uint32_t)source->bitmap->pixels_offset, source->base_bytes, one,
 					tag_get_name(source->tag_index));
 		}
-		platform_log("h2 texture streaming: %ld bases resident (%lu KB, their bytes' sum %08lx), %lu KB of detail in the file",
+		platform_log("h2 texture streaming: %d bases resident (%u KB, their bytes' sum %08x), %u KB of detail in the file",
 			h2_texture_stream.source_count, h2_texture_stream.base_total / 1024, hash, h2_texture_stream.detail_total / 1024);
 	}
 }

@@ -59,6 +59,6 @@ picture, as the menus read it, written to <folder>/<map>.png and a
 void h2_map_picture_dump_update(void);
 
 /* the textures kept: their count and bytes (the memory cost) */
-void h2_map_picture_usage(long *count, long *bytes);
+void h2_map_picture_usage(int32_t *count, int32_t *bytes);
 
 #endif

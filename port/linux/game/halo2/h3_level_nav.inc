@@ -58,20 +58,20 @@ faces left out for no room over them (tests).
 
 /* a builder BSP's surface: its ring of corners (the BSP's own space) and its plane's normal on its front;
 0 for a damaged one */
-H3_ALIGN static int navf_surface(struct collision_bsp const *b, long surface, float (*ring)[3], float normal[3],
+H3_ALIGN static int navf_surface(struct collision_bsp const *b, int32_t surface, float (*ring)[3], float normal[3],
 	unsigned char *flags)
 {
 	unsigned char const *s = b->arrays[5] + COLLISION_SIZE(b, 5) * surface;
-	unsigned long designator = b->large ? read32(s) : (unsigned short)read16(s);
-	unsigned long flag = b->large ? 0x80000000UL : 0x8000UL;
-	unsigned long none = b->large ? 0xFFFFFFFFUL : 0xFFFFUL;
-	unsigned long first = b->large ? read32(s + 4) : (unsigned short)read16(s + 2), edge = first;
-	unsigned long plane = designator & (flag - 1);
+	uint32_t designator = b->large ? read32(s) : (unsigned short)read16(s);
+	uint32_t flag = b->large ? 0x80000000UL : 0x8000UL;
+	uint32_t none = b->large ? 0xFFFFFFFFUL : 0xFFFFUL;
+	uint32_t first = b->large ? read32(s + 4) : (unsigned short)read16(s + 2), edge = first;
+	uint32_t plane = designator & (flag - 1);
 	unsigned char const *pl;
 	int count = 0, c;
 
 	*flags = s[b->large ? 14 : 10];
-	if (plane >= (unsigned long)b->counts[1] || first == none)
+	if (plane >= (uint32_t)b->counts[1] || first == none)
 		return 0;
 	pl = b->arrays[1] + 16 * plane;
 	for (c = 0; c < 3; c++)
@@ -79,27 +79,27 @@ H3_ALIGN static int navf_surface(struct collision_bsp const *b, long surface, fl
 	do
 	{
 		unsigned char const *e;
-		unsigned long vertex, left, right_surface;
+		uint32_t vertex, left, right_surface;
 		int right;
 
-		if (edge >= (unsigned long)b->counts[6])
+		if (edge >= (uint32_t)b->counts[6])
 			return 0;
 		e = b->arrays[6] + COLLISION_SIZE(b, 6) * edge;
 		if (b->large)
 		{
 			left = read32(e + 16), right_surface = read32(e + 20);
-			right = right_surface == (unsigned long)surface;
+			right = right_surface == (uint32_t)surface;
 			vertex = read32(e + 4 * right);
 			edge = read32(e + 8 + 4 * right);
 		}
 		else
 		{
 			left = (unsigned short)read16(e + 8), right_surface = (unsigned short)read16(e + 10);
-			right = right_surface == (unsigned long)surface;
+			right = right_surface == (uint32_t)surface;
 			vertex = (unsigned short)read16(e + 2 * right);
 			edge = (unsigned short)read16(e + 4 + 2 * right);
 		}
-		if ((!right && left != (unsigned long)surface) || vertex >= (unsigned long)b->counts[7] || count >= NAVF_RING)
+		if ((!right && left != (uint32_t)surface) || vertex >= (uint32_t)b->counts[7] || count >= NAVF_RING)
 			return 0;
 		for (c = 0; c < 3; c++)
 			ring[count][c] = readf(b->arrays[7] + COLLISION_SIZE(b, 7) * vertex + 4 * c);
@@ -132,7 +132,7 @@ struct navf_object
 	struct collision_bsp const *bsp;
 	float const *matrix;
 	float low[3], high[3];
-	long instance;
+	int32_t instance;
 };
 
 /* the placed objects with collision (pathfinding_close_objects' own: scenery and machines, not light
@@ -141,13 +141,13 @@ A multiplayer level's machines stand as the level starts them (h3_campaign_devic
 or an automatic door, is out of the way - not gathered: no wall across its way, and its top no floor -; one that
 is shut is gathered whole - a door's panels are a collision BSP each, and with the first alone the others'
 places stayed open to the searches, which sent the bots through the shut door */
-H3_ALIGN static struct navf_object *navf_objects(struct build *build, long *object_count)
+H3_ALIGN static struct navf_object *navf_objects(struct build *build, int32_t *object_count)
 {
 	enum { NAVF_MACHINES = 32, NAVF_MACHINE_PARTS = 8 };
 	struct navf_object *objects = calloc((size_t)build->instance_count + 1 + NAVF_MACHINES * NAVF_MACHINE_PARTS, sizeof(*objects));
 	float machines[NAVF_MACHINES][3];
 	boolean machines_shut[NAVF_MACHINES];
-	long machine_count, parts_left = NAVF_MACHINES * NAVF_MACHINE_PARTS, i;
+	int32_t machine_count, parts_left = NAVF_MACHINES * NAVF_MACHINE_PARTS, i;
 
 	*object_count = 0;
 	if (!objects)
@@ -158,7 +158,7 @@ H3_ALIGN static struct navf_object *navf_objects(struct build *build, long *obje
 		struct instance const *instance = &build->instances[i];
 		struct object_key const *key = instance->key != NONE ? &build->keys[instance->key] : NULL;
 		struct collision_bsp const *first;
-		long part, parts = 1, d;
+		int32_t part, parts = 1, d;
 
 		if (!key || !instance->placed || key->slot == NONE || key->outside || key->equipment ||
 			slot_group(key->slot) == 'lifi' || !(first = key_collision(build, key)) || !first->counts[7])
@@ -182,8 +182,8 @@ H3_ALIGN static struct navf_object *navf_objects(struct build *build, long *obje
 		{
 			struct navf_object *n = &objects[*object_count];
 			float low[3] = { 1e30f, 1e30f, 1e30f }, high[3] = { -1e30f, -1e30f, -1e30f };
-			unsigned long vertex_size;
-			long v;
+			uint32_t vertex_size;
+			int32_t v;
 			int c;
 
 			n->bsp = part ? &build->props[key->prop].more_collision[part - 1] : first;
@@ -221,9 +221,9 @@ H3_ALIGN static struct navf_object *navf_objects(struct build *build, long *obje
 	return objects;
 }
 
-H3_ALIGN static void navf_gather_objects(struct navf *m, struct navf_object const *objects, long object_count)
+H3_ALIGN static void navf_gather_objects(struct navf *m, struct navf_object const *objects, int32_t object_count)
 {
-	long o, s;
+	int32_t o, s;
 
 	for (o = 0; o < object_count && !m->failed; o++)
 	{
@@ -235,7 +235,7 @@ H3_ALIGN static void navf_gather_objects(struct navf *m, struct navf_object cons
 			float ring[NAVF_RING][3], world[NAVF_RING][3], normal[3], up[3], length;
 			unsigned char flags;
 			int count = navf_surface(n->bsp, s, ring, normal, &flags), k, c;
-			long before = m->count;
+			int32_t before = m->count;
 
 			if (count < 3)
 			{
@@ -280,7 +280,7 @@ normal, the corners */
 H3_ALIGN static void navf_dump(struct navf const *m, char const *path)
 {
 	FILE *file = fopen(path, "w");
-	long i;
+	int32_t i;
 	int k;
 
 	if (!file)
@@ -291,7 +291,7 @@ H3_ALIGN static void navf_dump(struct navf const *m, char const *path)
 
 		if (poly->dead)
 			continue;
-		fprintf(file, "%ld %ld %.4f %.4f %.4f %d", poly->object, poly->source, poly->n[0], poly->n[1], poly->n[2], poly->count);
+		fprintf(file, "%d %d %.4f %.4f %.4f %d", poly->object, poly->source, poly->n[0], poly->n[1], poly->n[2], poly->count);
 		for (k = 0; k < poly->count; k++)
 			fprintf(file, " %.4f %.4f %.4f", poly->p[k][0], poly->p[k][1], poly->p[k][2]);
 		fprintf(file, "\n");
@@ -312,9 +312,9 @@ H3_ALIGN static void navf_dump(struct navf const *m, char const *path)
 /* the level's own walkable surfaces gathered (its BSP as Halo 3 has it; pathfinding_write's rule, and
 pathfinding_close_objects': not those an object stands in); which way round a level's ring goes about its
 front is counted into winding (over 0: counter-clockwise) */
-H3_ALIGN static void navf_gather_level(struct navf *m, struct collision_bsp const *level, long *winding)
+H3_ALIGN static void navf_gather_level(struct navf *m, struct collision_bsp const *level, int32_t *winding)
 {
-	long s;
+	int32_t s;
 
 	*winding = 0;
 	for (s = 0; s < level->counts[5] && !m->failed; s++)
@@ -322,7 +322,7 @@ H3_ALIGN static void navf_gather_level(struct navf *m, struct collision_bsp cons
 		float ring[NAVF_RING][3], normal[3], area;
 		unsigned char flags;
 		int count = navf_surface(level, s, ring, normal, &flags), k;
-		long before = m->count;
+		int32_t before = m->count;
 
 		if (count < 3)
 		{
@@ -381,7 +381,7 @@ H3_ALIGN static void navf_prepare(struct build *build, struct collision_bsp cons
 {
 	struct navf *m = &navf_level;
 	struct navf_object *objects;
-	long object_count, winding = 0, i;
+	int32_t object_count, winding = 0, i;
 
 	navf_forget();
 	if (!navf_wanted(build) || !level->counts[5])
@@ -418,7 +418,7 @@ H3_ALIGN static void navf_prepare(struct build *build, struct collision_bsp cons
 
 					for (k = 0; k < face->count / 2; k++)
 					{
-						long v = face->v[k];
+						int32_t v = face->v[k];
 
 						face->v[k] = face->v[face->count - 1 - k];
 						face->v[face->count - 1 - k] = v;
@@ -441,10 +441,10 @@ H3_ALIGN static void navf_prepare(struct build *build, struct collision_bsp cons
 		collision_nav_extra[7] = m->vertex_count + 3;
 		navf_level_made = TRUE;
 	}
-	platform_log("h3 level: navigation: the objects' floors: %ld faces of %ld objects (%ld more with no room over them) and %ld of the "
-		"level's made %ld faces, %ld vertices, %ld edges (%ld shared); %ld cuts where they overlap, %ld corners joined across a step, "
-		"%ld edges split, %ld faces halved; %ld walls, %ld cuts along them, %ld edges with one standing on them; %ld parts, %ld of them "
-		"too small to stand on left out (%ld faces); %ld surfaces with a damaged ring%s", m->object_faces,
+	platform_log("h3 level: navigation: the objects' floors: %d faces of %d objects (%d more with no room over them) and %d of the "
+		"level's made %d faces, %d vertices, %d edges (%d shared); %d cuts where they overlap, %d corners joined across a step, "
+		"%d edges split, %d faces halved; %d walls, %d cuts along them, %d edges with one standing on them; %d parts, %d of them "
+		"too small to stand on left out (%d faces); %d surfaces with a damaged ring%s", m->object_faces,
 		object_count, m->closed_faces, m->level_faces, m->face_count, m->vertex_count, m->edge_count, m->shared_edges, m->cuts,
 		m->welded, m->split_edges, m->halved, m->wall_count, m->wall_cuts, m->blocked_edges, m->parts, m->small_parts, m->small_faces, m->damaged,
 		navf_level_made ? "" : m->object_faces ? ": NOT added (no room in the level's collision, or no memory)" : ": none to add");
@@ -454,13 +454,13 @@ H3_ALIGN static void navf_prepare(struct build *build, struct collision_bsp cons
 
 /* (bsp_write, after the level's collision_convert) the mesh written into the room left: the planes, the
 vertices, the edges (a face on each side, or the far side's surface), the surfaces */
-H3_ALIGN static void navf_write(struct region *r, unsigned long field)
+H3_ALIGN static void navf_write(struct region *r, uint32_t field)
 {
 	struct navf *m = &navf_level;
-	unsigned long planes, surfaces, edges, vertices;
-	long plane0 = collision_nav_base[1], surface0 = collision_nav_base[5], edge0 = collision_nav_base[6], vertex0 = collision_nav_base[7];
-	long far_plane = plane0 + m->face_count, far_edge = edge0 + m->edge_count, far_vertex = vertex0 + m->vertex_count;
-	long i;
+	uint32_t planes, surfaces, edges, vertices;
+	int32_t plane0 = collision_nav_base[1], surface0 = collision_nav_base[5], edge0 = collision_nav_base[6], vertex0 = collision_nav_base[7];
+	int32_t far_plane = plane0 + m->face_count, far_edge = edge0 + m->edge_count, far_vertex = vertex0 + m->vertex_count;
+	int32_t i;
 	int k;
 
 	if (!navf_level_made || r->b.failed)
@@ -469,8 +469,8 @@ H3_ALIGN static void navf_write(struct region *r, unsigned long field)
 	surfaces = read32(region_at(r, field + 12 * 5 + 4)) - r->link;
 	edges = read32(region_at(r, field + 12 * 6 + 4)) - r->link;
 	vertices = read32(region_at(r, field + 12 * 7 + 4)) - r->link;
-	if ((long)read32(region_at(r, field + 12 * 1)) != plane0 + m->face_count + 1 || (long)read32(region_at(r, field + 12 * 5)) != surface0 + m->face_count + 2 ||
-		(long)read32(region_at(r, field + 12 * 6)) != edge0 + m->edge_count + 3 || (long)read32(region_at(r, field + 12 * 7)) != vertex0 + m->vertex_count + 3)
+	if ((int32_t)read32(region_at(r, field + 12 * 1)) != plane0 + m->face_count + 1 || (int32_t)read32(region_at(r, field + 12 * 5)) != surface0 + m->face_count + 2 ||
+		(int32_t)read32(region_at(r, field + 12 * 6)) != edge0 + m->edge_count + 3 || (int32_t)read32(region_at(r, field + 12 * 7)) != vertex0 + m->vertex_count + 3)
 	{
 		platform_log("h3 level: navigation: the room left for the objects' floors is not what was asked for: none added");
 		navf_forget();
@@ -478,7 +478,7 @@ H3_ALIGN static void navf_write(struct region *r, unsigned long field)
 	}
 	for (i = 0; i < m->vertex_count; i++)
 	{
-		unsigned char *o = region_at(r, vertices + 16 * (unsigned long)(vertex0 + i));
+		unsigned char *o = region_at(r, vertices + 16 * (uint32_t)(vertex0 + i));
 
 		writef(o, m->vertices[3 * i]);
 		writef(o + 4, m->vertices[3 * i + 1]);
@@ -489,46 +489,46 @@ H3_ALIGN static void navf_write(struct region *r, unsigned long field)
 	{
 		struct navf_edge const *edge = &m->edges[i];
 		struct navf_face const *left = &m->faces[edge->face[0]];
-		unsigned char *o = region_at(r, edges + 24 * (unsigned long)(edge0 + i));
+		unsigned char *o = region_at(r, edges + 24 * (uint32_t)(edge0 + i));
 
-		write32(o, (unsigned long)(vertex0 + edge->v[0]));
-		write32(o + 4, (unsigned long)(vertex0 + edge->v[1]));
-		write32(o + 8, (unsigned long)(edge0 + left->e[(edge->slot[0] + 1) % left->count]));
-		write32(o + 16, (unsigned long)(surface0 + 2 + edge->face[0]));
+		write32(o, (uint32_t)(vertex0 + edge->v[0]));
+		write32(o + 4, (uint32_t)(vertex0 + edge->v[1]));
+		write32(o + 8, (uint32_t)(edge0 + left->e[(edge->slot[0] + 1) % left->count]));
+		write32(o + 16, (uint32_t)(surface0 + 2 + edge->face[0]));
 		if (edge->face[1] != NONE)
 		{
 			struct navf_face const *right = &m->faces[edge->face[1]];
 
-			write32(o + 12, (unsigned long)(edge0 + right->e[(edge->slot[1] + 1) % right->count]));
-			write32(o + 20, (unsigned long)(surface0 + 2 + edge->face[1]));
+			write32(o + 12, (uint32_t)(edge0 + right->e[(edge->slot[1] + 1) % right->count]));
+			write32(o + 20, (uint32_t)(surface0 + 2 + edge->face[1]));
 		}
 		else
 		{
 			/* (nothing beyond it: the far side's surface, which no search walks) */
-			write32(o + 12, (unsigned long)(edge0 + i));
-			write32(o + 20, (unsigned long)surface0);
+			write32(o + 12, (uint32_t)(edge0 + i));
+			write32(o + 20, (uint32_t)surface0);
 		}
 		for (k = 0; k < 2; k++)
 		{
-			unsigned char *v = region_at(r, vertices + 16 * (unsigned long)(vertex0 + edge->v[k]));
+			unsigned char *v = region_at(r, vertices + 16 * (uint32_t)(vertex0 + edge->v[k]));
 
 			if (read32(v + 12) == 0xFFFFFFFFUL)
-				write32(v + 12, (unsigned long)(edge0 + i));
+				write32(v + 12, (uint32_t)(edge0 + i));
 		}
 	}
 	for (i = 0; i < m->face_count; i++)
 	{
 		struct navf_face const *face = &m->faces[i];
 		struct navf_poly const *poly = &m->polys[face->poly];
-		unsigned char *o = region_at(r, planes + 16 * (unsigned long)(plane0 + i));
+		unsigned char *o = region_at(r, planes + 16 * (uint32_t)(plane0 + i));
 
 		writef(o, poly->n[0]);
 		writef(o + 4, poly->n[1]);
 		writef(o + 8, poly->n[2]);
 		writef(o + 12, poly->d);
-		o = region_at(r, surfaces + 12 * (unsigned long)(surface0 + 2 + i));
-		write32(o, (unsigned long)(plane0 + i));
-		write32(o + 4, (unsigned long)(edge0 + face->e[0]));
+		o = region_at(r, surfaces + 12 * (uint32_t)(surface0 + 2 + i));
+		write32(o, (uint32_t)(plane0 + i));
+		write32(o + 4, (uint32_t)(edge0 + face->e[0]));
 		o[8] = 0;
 		o[9] = 0xFF;
 		write16(o + 10, 0);
@@ -538,7 +538,7 @@ H3_ALIGN static void navf_write(struct region *r, unsigned long field)
 	{
 		struct navf_face const *face = &m->faces[0];
 		struct navf_poly const *poly = &m->polys[face->poly];
-		unsigned char *o = region_at(r, planes + 16 * (unsigned long)far_plane);
+		unsigned char *o = region_at(r, planes + 16 * (uint32_t)far_plane);
 
 		writef(o, poly->n[0]);
 		writef(o + 4, poly->n[1]);
@@ -546,24 +546,24 @@ H3_ALIGN static void navf_write(struct region *r, unsigned long field)
 		writef(o + 12, poly->d);
 		for (k = 0; k < 3; k++)
 		{
-			o = region_at(r, vertices + 16 * (unsigned long)(far_vertex + k));
+			o = region_at(r, vertices + 16 * (uint32_t)(far_vertex + k));
 			writef(o, m->vertices[3 * face->v[k]]);
 			writef(o + 4, m->vertices[3 * face->v[k] + 1]);
 			writef(o + 8, m->vertices[3 * face->v[k] + 2]);
-			write32(o + 12, (unsigned long)(far_edge + k));
-			o = region_at(r, edges + 24 * (unsigned long)(far_edge + k));
-			write32(o, (unsigned long)(far_vertex + k));
-			write32(o + 4, (unsigned long)(far_vertex + (k + 1) % 3));
-			write32(o + 8, (unsigned long)(far_edge + (k + 1) % 3));
-			write32(o + 12, (unsigned long)(far_edge + (k + 2) % 3));
-			write32(o + 16, (unsigned long)surface0);
-			write32(o + 20, (unsigned long)(surface0 + 1));
+			write32(o + 12, (uint32_t)(far_edge + k));
+			o = region_at(r, edges + 24 * (uint32_t)(far_edge + k));
+			write32(o, (uint32_t)(far_vertex + k));
+			write32(o + 4, (uint32_t)(far_vertex + (k + 1) % 3));
+			write32(o + 8, (uint32_t)(far_edge + (k + 1) % 3));
+			write32(o + 12, (uint32_t)(far_edge + (k + 2) % 3));
+			write32(o + 16, (uint32_t)surface0);
+			write32(o + 20, (uint32_t)(surface0 + 1));
 		}
 		for (k = 0; k < 2; k++)
 		{
-			o = region_at(r, surfaces + 12 * (unsigned long)(surface0 + k));
-			write32(o, (unsigned long)far_plane | (k ? 0x80000000UL : 0));
-			write32(o + 4, (unsigned long)far_edge);
+			o = region_at(r, surfaces + 12 * (uint32_t)(surface0 + k));
+			write32(o, (uint32_t)far_plane | (k ? 0x80000000UL : 0));
+			write32(o + 4, (uint32_t)far_edge);
 			o[8] = 0;
 			o[9] = 0xFF;
 			write16(o + 10, 0);
@@ -574,22 +574,22 @@ H3_ALIGN static void navf_write(struct region *r, unsigned long field)
 /* (bsp_write, after the pathfinding flags are made) the added surfaces walkable and marked added. The
 level's own keep their flags: the engine's actors stand on them (a biped's support surface is the level's)
 and search across them as before, while the port's navigation walks the added ones alone (ai_nav.c) */
-H3_ALIGN static void navf_flags(struct region *r, unsigned long root)
+H3_ALIGN static void navf_flags(struct region *r, uint32_t root)
 {
 	struct navf *m = &navf_level;
-	long surface0 = collision_nav_base[5], i;
-	unsigned long flags;
+	int32_t surface0 = collision_nav_base[5], i;
+	uint32_t flags;
 
 	if (!navf_level_made || r->b.failed)
 		return;
-	if ((long)read32(region_at(r, root + 0x1E4)) == surface0 + m->face_count + 2)
+	if ((int32_t)read32(region_at(r, root + 0x1E4)) == surface0 + m->face_count + 2)
 	{
 		flags = read32(region_at(r, root + 0x1E4 + 4)) - r->link;
 		for (i = 0; i < surface0 + 2; i++)
 			region_at(r, flags)[i] &= (unsigned char)~(1 << H3_NAV_ADDED_BIT);
 		for (i = 0; i < m->face_count; i++)
 			region_at(r, flags)[surface0 + 2 + i] = (1 << 6) | (1 << H3_NAV_ADDED_BIT);
-		platform_log("h3 level: navigation: %ld surfaces added to the level's %ld for the navigation's searches (the level's own "
+		platform_log("h3 level: navigation: %d surfaces added to the level's %d for the navigation's searches (the level's own "
 			"walkable ones kept for the engine's actors)", m->face_count, surface0);
 	}
 	navf_forget();

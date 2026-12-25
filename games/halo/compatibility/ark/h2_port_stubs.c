@@ -7,8 +7,8 @@
 #include "h2_cache.h"
 #include "h2_territories.h"
 
-unsigned long halo_map_generation = 1;
-volatile unsigned long halo_settings_generation = 1;
+uint32_t halo_map_generation = 1;
+volatile uint32_t halo_settings_generation = 1;
 
 /* ---------- Halo 2's Territories (h2_territories.c, held back: it needs the
 King variant's Territories fields, game_engine.h) */
@@ -28,7 +28,7 @@ void h2_territories_map_cleared(void)
 {
 }
 
-long h2_territories_hud(long player_index, long *holders, long *contenders, real *fractions, long maximum, real *charge)
+int32_t h2_territories_hud(int32_t player_index, int32_t *holders, int32_t *contenders, real *fractions, int32_t maximum, real *charge)
 {
 	(void)player_index; (void)holders; (void)contenders; (void)fractions; (void)maximum;
 	if (charge)
@@ -36,7 +36,7 @@ long h2_territories_hud(long player_index, long *holders, long *contenders, real
 	return 0;
 }
 
-long h2_territories_held(long player_index, real_point3d *centers, long maximum)
+int32_t h2_territories_held(int32_t player_index, real_point3d *centers, int32_t maximum)
 {
 	(void)player_index; (void)centers; (void)maximum;
 	return 0;
@@ -52,8 +52,8 @@ int halo_thread_index(void)
 microseconds, for the level builder's timings */
 struct h2_timespec
 {
-	long seconds;
-	long nanoseconds;
+	int32_t seconds;
+	int32_t nanoseconds;
 };
 int clock_gettime(int clock, struct h2_timespec *now);
 unsigned long long vita_host_time_us(void)
@@ -69,19 +69,19 @@ unsigned long long vita_host_time_us(void)
 /* ---------- (Ark's engine) held back from this first step: no answer */
 
 /* (Ark's Forge canvas, forge_canvas.inc: no mode layout here) */
-boolean forge_canvas_item_removed(long equipment_index)
+boolean forge_canvas_item_removed(int32_t equipment_index)
 {
 	(void)equipment_index;
 	return FALSE;
 }
 
-boolean forge_canvas_item_due(long equipment_index)
+boolean forge_canvas_item_due(int32_t equipment_index)
 {
 	(void)equipment_index;
 	return FALSE;
 }
 
-void forge_canvas_item_made(long equipment_index, long object_index)
+void forge_canvas_item_made(int32_t equipment_index, int32_t object_index)
 {
 	(void)equipment_index;
 	(void)object_index;
@@ -111,14 +111,14 @@ boolean game_state_persistent_storage_exists(void)
 }
 
 /* (Ark's player profiles: the Halo 2 emblem a profile keeps - not kept yet) */
-boolean player_profile_emblem_get(long player_profile_index, byte *values)
+boolean player_profile_emblem_get(int32_t player_profile_index, byte *values)
 {
 	(void)player_profile_index;
 	(void)values;
 	return FALSE;
 }
 
-boolean player_profile_emblem_set(long player_profile_index, byte const *values)
+boolean player_profile_emblem_set(int32_t player_profile_index, byte const *values)
 {
 	(void)player_profile_index;
 	(void)values;
@@ -127,11 +127,11 @@ boolean player_profile_emblem_set(long player_profile_index, byte const *values)
 
 /* (Ark's scene_pack_ce.c: Custom Edition maps as scene packs - this mode builds
 its kit from an Xbox map) */
-boolean (*scene_pack_ce_mcc_sound_open)(unsigned long combined_offset, unsigned long bank_bytes, char *reason,
-	long reason_size) = NULL;
+boolean (*scene_pack_ce_mcc_sound_open)(uint32_t combined_offset, uint32_t bank_bytes, char *reason,
+	int32_t reason_size) = NULL;
 void (*scene_pack_ce_mcc_sound_close)(void) = NULL;
 
-char const *scene_pack_ce_tag_name(struct scene_pack_ce *ce, long source_index, char const *name)
+char const *scene_pack_ce_tag_name(struct scene_pack_ce *ce, int32_t source_index, char const *name)
 {
 	(void)ce;
 	(void)source_index;

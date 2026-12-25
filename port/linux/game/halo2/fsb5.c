@@ -43,7 +43,7 @@ static uint64_t u64_le(uint8_t const *bytes)
 	return (uint64_t)u32_le(bytes) | (uint64_t)u32_le(bytes + 4) << 32;
 }
 
-static void error_set(char *error, unsigned long error_size, char const *text)
+static void error_set(char *error, uint32_t error_size, char const *text)
 {
 	if (error && error_size)
 	{
@@ -147,7 +147,7 @@ int fsb5_open(
 	int read_names,
 	struct fsb5 *bank,
 	char *error,
-	unsigned long error_size)
+	uint32_t error_size)
 {
 	uint8_t header[HEADER_READ_BYTES];
 	uint8_t *table = NULL;

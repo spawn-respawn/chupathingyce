@@ -26,10 +26,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <string.h>
 
-boolean hs_macro_function_parse(short function_index, long expression_index);
-extern long const hs_function_table_count;
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
+extern int32_t const hs_function_table_count;
 
-static void shadowrun_function_evaluate(short function_index, long thread_index, boolean initialize);
+static void shadowrun_function_evaluate(short function_index, int32_t thread_index, boolean initialize);
 
 #define SHADOWRUN_FUNCTION(name, return_type, count, parameter, help) \
 	{ return_type, 0, name, hs_macro_function_parse, shadowrun_function_evaluate, help, NULL, count, { parameter } }
@@ -53,26 +53,26 @@ static struct hs_function_definition shadowrun_functions[] =
 		"places this many of the map's unused enemies (the Ninja, the claws marine) in front of the player"),
 };
 
-#define SHADOWRUN_FUNCTION_COUNT ((long)(sizeof(shadowrun_functions) / sizeof(*shadowrun_functions)))
+#define SHADOWRUN_FUNCTION_COUNT ((int32_t)(sizeof(shadowrun_functions) / sizeof(*shadowrun_functions)))
 
-long shadowrun_function_count(
+int32_t shadowrun_function_count(
 	void)
 {
 	return shadowrun_mode_active() ? SHADOWRUN_FUNCTION_COUNT : 0;
 }
 
 struct hs_function_definition *shadowrun_function_get(
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= shadowrun_function_count())
 		return NULL;
 	return &shadowrun_functions[index];
 }
 
-long shadowrun_function_find(
+int32_t shadowrun_function_find(
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; name && index < shadowrun_function_count(); index++)
 	{
@@ -84,15 +84,15 @@ long shadowrun_function_find(
 
 static void shadowrun_function_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long index = function_index - hs_function_table_count;
-	long *arguments;
+	int32_t index = function_index - hs_function_table_count;
+	int32_t *arguments;
 	struct hs_function_definition *function = shadowrun_function_get(index);
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long magic, count = 0;
+	int32_t magic, count = 0;
 
 	if (!function)
 	{
@@ -113,7 +113,7 @@ static void shadowrun_function_evaluate(
 			return;
 		}
 
-		shadowrun_mode_log("script: (sr_place_ninjas %d) placed %ld", wanted,
+		shadowrun_mode_log("script: (sr_place_ninjas %d) placed %d", wanted,
 			shadowrun_enemies_place_near_player(wanted));
 		hs_return(thread_index, 0);
 		return;
@@ -122,7 +122,7 @@ static void shadowrun_function_evaluate(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long player_index = iterator.datum_index;
+		int32_t player_index = iterator.datum_index;
 
 		if (!strcmp(function->name, "player_change_magic"))
 			shadowrun_abilities_give(player_index, magic);
@@ -130,6 +130,6 @@ static void shadowrun_function_evaluate(
 			shadowrun_abilities_select(player_index, magic + 1);
 		count++;
 	}
-	shadowrun_mode_log("script: (%s %ld) for %ld players", function->name, magic, count);
+	shadowrun_mode_log("script: (%s %d) for %d players", function->name, magic, count);
 	hs_return(thread_index, 0);
 }

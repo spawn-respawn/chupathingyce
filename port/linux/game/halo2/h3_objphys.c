@@ -85,7 +85,7 @@ void platform_log(char const *format, ...);
 boolean h3_level_direct_loaded(void);
 boolean halo3_mode_active(void);
 boolean network_game_distributed_client(void);
-int mpbots_machine_is_bot(long machine_index);
+int mpbots_machine_is_bot(int32_t machine_index);
 void h3_objphys_tick_compact(void);
 
 /* ---------- constants */
@@ -167,7 +167,7 @@ machine (bots are not other machines). Nothing of the crates is sent between mac
 their places (corpse and item pushes stay: those objects the engine syncs already) */
 static boolean op_networked(void)
 {
-	long player_index;
+	int32_t player_index;
 	int machine = -1;
 	boolean many = network_game_distributed_client();
 
@@ -177,7 +177,7 @@ static boolean op_networked(void)
 		struct player_datum *player = player_get(player_index);
 
 		/* (a bot - mpbots.c - is a machine of its own in name only: it runs on this one) */
-		if (mpbots_machine_is_bot((long)player->network_player_data.machine_index))
+		if (mpbots_machine_is_bot((int32_t)player->network_player_data.machine_index))
 			continue;
 		if (machine < 0)
 			machine = (int)player->network_player_data.machine_index;
@@ -242,7 +242,7 @@ static real op_surface_friction(struct collision_result const *hit)
 /* ---------- kinds (the maker's) */
 
 static struct h3_objphys_kind_data op_kinds[OP_KINDS_MOST];
-static long op_kind_count;
+static int32_t op_kind_count;
 
 static char op_kinds_level[64];
 
@@ -259,7 +259,7 @@ void h3_objphys_kinds_clear(char const *level)
 
 int h3_objphys_kind_add(struct h3_objphys_kind_data const *kind)
 {
-	long k;
+	int32_t k;
 	struct h3_objphys_kind_data *made;
 
 	for (k = 0; k < op_kind_count && (op_kinds[k].object_tag != kind->object_tag || strcmp(op_kinds[k].source, kind->source)); k++)
@@ -308,10 +308,10 @@ int h3_objphys_kind_add(struct h3_objphys_kind_data const *kind)
 
 struct op_body
 {
-	long object_index;
+	int32_t object_index;
 	short kind;
 	short still_ticks;
-	long awake_ticks;
+	int32_t awake_ticks;
 	real v[3];     /* the centre of mass's velocity, wu/s */
 	real w[3];     /* spin, rad/s, about the world's axes */
 	boolean supported;
@@ -320,18 +320,18 @@ struct op_body
 
 static struct
 {
-	unsigned long generation, scenario_generation;
-	long last_tick;
+	uint32_t generation, scenario_generation;
+	int32_t last_tick;
 	short count;
 	/* (bodies being stepped - a wake past the table's room refused, not made by evicting one) */
 	boolean stepping;
 	struct op_body bodies[OP_AWAKE_MOST];
 	/* (tests: the traced object, NONE none; all: every awake one) */
-	long trace;
+	int32_t trace;
 	boolean trace_all;
-	long selected;
+	int32_t selected;
 	/* (counts for the logs) */
-	long woken, slept, steps;
+	int32_t woken, slept, steps;
 } op = { .generation = ~0UL, .scenario_generation = ~0UL, .last_tick = -1, .count = 0, .trace = NONE, .selected = NONE };
 
 static void op_forget(void)
@@ -339,22 +339,22 @@ static void op_forget(void)
 	op.count = 0;
 }
 
-static short op_kind_of(long definition_index);
-static struct op_body *op_wake(long object_index, short kind, char const *why);
+static short op_kind_of(int32_t definition_index);
+static struct op_body *op_wake(int32_t object_index, short kind, char const *why);
 
 /* a revert, a structure BSP put in (a level made in parts bumps the map's generation) or a new map: the awake table
 forgotten, then every crate whose object still carries a velocity - an awake one's, written each update and zeroed
 when it sleeps; a revert restores it with the object - woken again from it, in the objects' order */
 static void op_check(void)
 {
-	extern unsigned long halo_map_generation, halo_scenario_generation;
-	long tick = (long)game_time_get();
+	extern uint32_t halo_map_generation, halo_scenario_generation;
+	int32_t tick = (int32_t)game_time_get();
 
 	if (op.generation != halo_map_generation || op.scenario_generation != halo_scenario_generation || tick < op.last_tick)
 	{
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long woken = 0, before = op.count;
+		int32_t woken = 0, before = op.count;
 		char const *why = op.scenario_generation != halo_scenario_generation ? "a new level" :
 			op.generation != halo_map_generation ? "a structure BSP put in" : "time went back";
 
@@ -387,7 +387,7 @@ static void op_check(void)
 			woken++;
 		}
 		if ((before || woken) && op_log())
-			platform_log("h3 objphys %ld: %ld awake bodies forgotten (%s), %ld woken again from their objects' velocities", tick, before,
+			platform_log("h3 objphys %d: %d awake bodies forgotten (%s), %d woken again from their objects' velocities", tick, before,
 				why, woken);
 	}
 	op.last_tick = tick;
@@ -397,22 +397,22 @@ typedef char op_mark_offset_assert[offsetof(struct object_definition, object.unu
 
 /* the crate kind of a definition, NONE none: the maker marks each crate kind's scenery tag (h3_objphys_make.inc, its
 object definition's unused words at 0xB0: H3_OBJPHYS_TAG_MAGIC, then the kind) */
-static short op_kind_of(long definition_index)
+static short op_kind_of(int32_t definition_index)
 {
 	struct object_definition const *definition;
-	unsigned long const *words;
+	uint32_t const *words;
 
 	if (definition_index == NONE)
 		return NONE;
 	definition = object_definition_get(definition_index);
-	words = (unsigned long const *)definition->object.unused1;
-	if (words[0] != H3_OBJPHYS_TAG_MAGIC || words[1] >= (unsigned long)__atomic_load_n(&op_kind_count, __ATOMIC_ACQUIRE))
+	words = (uint32_t const *)definition->object.unused1;
+	if (words[0] != H3_OBJPHYS_TAG_MAGIC || words[1] >= (uint32_t)__atomic_load_n(&op_kind_count, __ATOMIC_ACQUIRE))
 		return NONE;
 	return (short)words[1];
 }
 
 /* an object's crate kind (a scenery object of a crate kind, not attached), NONE none */
-static short op_object_kind(long object_index, struct object_datum **out)
+static short op_object_kind(int32_t object_index, struct object_datum **out)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 
@@ -423,7 +423,7 @@ static short op_object_kind(long object_index, struct object_datum **out)
 	return op_kind_of(object->definition_index);
 }
 
-static struct op_body *op_body_find(long object_index)
+static struct op_body *op_body_find(int32_t object_index)
 {
 	short k;
 
@@ -595,7 +595,7 @@ static int op_points(struct object_datum const *object, struct h3_objphys_kind_d
 
 /* ---------- waking, pushing */
 
-static struct op_body *op_wake(long object_index, short kind, char const *why)
+static struct op_body *op_wake(int32_t object_index, short kind, char const *why)
 {
 	struct op_body *body = op_body_find(object_index);
 	short k;
@@ -617,7 +617,7 @@ static struct op_body *op_wake(long object_index, short kind, char const *why)
 			&object->object.bounding_sphere_center, &down, object_index, &hit))
 		{
 			if (op_log() || op.trace == object_index || op.trace_all)
-				platform_log("h3 objphys %ld: %08lx %s not woken (%s): no level under it", (long)game_time_get(), (unsigned long)object_index,
+				platform_log("h3 objphys %d: %08x %s not woken (%s): no level under it", (int32_t)game_time_get(), (uint32_t)object_index,
 					op_kinds[kind].source, why);
 			return NULL;
 		}
@@ -627,7 +627,7 @@ static struct op_body *op_wake(long object_index, short kind, char const *why)
 		static boolean logged;
 
 		if (!logged)
-			platform_log("h3 objphys %ld: %d bodies awake: a crate met during a step not woken (the table is full)", (long)game_time_get(),
+			platform_log("h3 objphys %d: %d bodies awake: a crate met during a step not woken (the table is full)", (int32_t)game_time_get(),
 				(int)op.count);
 		logged = TRUE;
 		return NULL;
@@ -664,12 +664,12 @@ static struct op_body *op_wake(long object_index, short kind, char const *why)
 	body->touched = TRUE;
 	op.woken++;
 	if (op_log() || op.trace == object_index || op.trace_all)
-		platform_log("h3 objphys %ld: %08lx %s woken (%s)", (long)game_time_get(), (unsigned long)object_index, op_kinds[kind].source, why);
+		platform_log("h3 objphys %d: %08x %s woken (%s)", (int32_t)game_time_get(), (uint32_t)object_index, op_kinds[kind].source, why);
 	return body;
 }
 
 /* an impulse of mass x dv (dv wu/s, world) at a world point: the body woken */
-static void op_push_at(long object_index, short kind, real const dv[3], real const at[3], char const *why)
+static void op_push_at(int32_t object_index, short kind, real const dv[3], real const at[3], char const *why)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct h3_objphys_kind_data const *d = &op_kinds[kind];
@@ -709,8 +709,8 @@ static void op_push_at(long object_index, short kind, real const dv[3], real con
 		body->w[k] += dw[k];
 	body->still_ticks = 0;
 	if (op_log() || op.trace == object_index || op.trace_all)
-		platform_log("h3 objphys %ld: %08lx %s pushed (%s): dv %.3f %.3f %.3f (%.3f wu/s) dw %.2f %.2f %.2f -> v %.3f %.3f %.3f w %.2f %.2f %.2f",
-			(long)game_time_get(), (unsigned long)object_index, d->source, why, dv[0], dv[1], dv[2], v_length(dv), dw[0], dw[1], dw[2],
+		platform_log("h3 objphys %d: %08x %s pushed (%s): dv %.3f %.3f %.3f (%.3f wu/s) dw %.2f %.2f %.2f -> v %.3f %.3f %.3f w %.2f %.2f %.2f",
+			(int32_t)game_time_get(), (uint32_t)object_index, d->source, why, dv[0], dv[1], dv[2], v_length(dv), dw[0], dw[1], dw[2],
 			body->v[0], body->v[1], body->v[2], body->w[0], body->w[1], body->w[2]);
 }
 
@@ -904,7 +904,7 @@ static void op_list_full(short count, int most, char const *what)
 
 	if (count >= most && !logged)
 	{
-		platform_log("h3 objphys %ld: %s's object list full (%d): a crate past them not reached", (long)game_time_get(), what, most);
+		platform_log("h3 objphys %d: %s's object list full (%d): a crate past them not reached", (int32_t)game_time_get(), what, most);
 		logged = TRUE;
 	}
 }
@@ -925,17 +925,17 @@ static void op_aim(struct object_datum const *object, struct h3_objphys_kind_dat
 /* whether the level stops a blast along line: the structure, and scenery that is the level's (its instanced
 geometry, fixed scenery); a crate, a Forge block or other crate-block object, a machine, a vehicle are passed through (the
 line is tested again past them, at most 4 times) */
-static boolean op_level_between(real_point3d const *from, real_vector3d const *line, long ignore, struct collision_result *hit)
+static boolean op_level_between(real_point3d const *from, real_vector3d const *line, int32_t ignore, struct collision_result *hit)
 {
 	real_point3d start = *from;
 	real_vector3d rest = *line;
-	long skip = ignore;
+	int32_t skip = ignore;
 	int tries;
 
 	for (tries = 0; tries < 4; tries++)
 	{
 		struct object_datum *object;
-		unsigned long const *words;
+		uint32_t const *words;
 
 		if (!collision_test_vector(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
 			FLAG(_collision_test_back_facing_surfaces_bit) | FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit),
@@ -945,7 +945,7 @@ static boolean op_level_between(real_point3d const *from, real_vector3d const *l
 		}
 		if (hit->type != _collision_result_object || !(object = object_try_and_get(hit->object_index)))
 			return TRUE;
-		words = (unsigned long const *)object_definition_get(object->definition_index)->object.unused1;
+		words = (uint32_t const *)object_definition_get(object->definition_index)->object.unused1;
 		if (words[0] != H3_OBJPHYS_TAG_MAGIC && words[0] != H3_OBJPHYS_TAG_FIXED_MAGIC)
 			return TRUE;
 		/* (past it) */
@@ -962,7 +962,7 @@ static boolean op_level_between(real_point3d const *from, real_vector3d const *l
 void h3_objphys_area(struct damage_data const *damage)
 {
 	struct damage_effect_definition const *effect;
-	long objects[OP_OBJECTS_NEAR_MOST];
+	int32_t objects[OP_OBJECTS_NEAR_MOST];
 	short count, k;
 	real cutoff, acceleration;
 
@@ -981,7 +981,7 @@ void h3_objphys_area(struct damage_data const *damage)
 	count = objects_in_sphere(0, _object_mask_scenery, &damage->location, &damage->epicenter, cutoff + 2.0f, objects, NUMBEROF(objects));
 	op_list_full(count, NUMBEROF(objects), "a blast");
 	if (op_log() >= 2)
-		platform_log("h3 objphys %ld: %s at %.2f %.2f %.2f (cluster %d): %d scenery objects in reach", (long)game_time_get(),
+		platform_log("h3 objphys %d: %s at %.2f %.2f %.2f (cluster %d): %d scenery objects in reach", (int32_t)game_time_get(),
 			tag_get_name(damage->definition_index), damage->epicenter.x, damage->epicenter.y, damage->epicenter.z,
 			(int)damage->location.cluster_index, (int)count);
 	for (k = 0; k < count; k++)
@@ -1035,8 +1035,8 @@ void h3_objphys_area(struct damage_data const *damage)
 		if (gap > 0.02f && op_level_between(&damage->epicenter, &line, objects[k], &hit))
 		{
 			if (op_log() || op.trace == objects[k] || op.trace_all)
-				platform_log("h3 objphys %ld: %08lx %s: %s shut off by %s (%.2f of the way to %.3f %.3f %.3f)", (long)game_time_get(),
-					(unsigned long)objects[k], d->source, tag_get_name(damage->definition_index),
+				platform_log("h3 objphys %d: %08x %s: %s shut off by %s (%.2f of the way to %.3f %.3f %.3f)", (int32_t)game_time_get(),
+					(uint32_t)objects[k], d->source, tag_get_name(damage->definition_index),
 					hit.type == _collision_result_object && object_try_and_get(hit.object_index) ?
 					tag_get_name(object_get(hit.object_index)->definition_index) : "the level", hit.t,
 					damage->epicenter.x + line.i, damage->epicenter.y + line.j, damage->epicenter.z + line.k);
@@ -1050,7 +1050,7 @@ void h3_objphys_area(struct damage_data const *damage)
 
 /* measured: the objective items - the flag and the bomb land dead and take no push; the oddball bounces and rolls
 (the engine's own landing) and takes the full push. 0 neither, 1 flag/bomb, 2 oddball */
-static int op_objective(long definition_index)
+static int op_objective(int32_t definition_index)
 {
 	char const *name = tag_get_name(definition_index);
 
@@ -1080,7 +1080,7 @@ static real op_item_friction(struct object_datum const *item)
 
 /* item acceleration scales (the Halo 3 tags', by the made weapon's or equipment's name: the made tags carry the
 kit stand-in's 2.0); NONE of these: the tag's own */
-static real op_item_scale(long definition_index, real fallback)
+static real op_item_scale(int32_t definition_index, real fallback)
 {
 	static struct { char const *name; real scale; } const items[] =
 	{
@@ -1108,7 +1108,7 @@ static real op_item_scale(long definition_index, real fallback)
 
 TRUE: the push is this file's (the engine's is not made); acceleration may be set (wu a tick) for the engine to add. */
 
-boolean h3_objphys_damage(long object_index, struct damage_data const *damage, unsigned long being_damaged_flags,
+boolean h3_objphys_damage(int32_t object_index, struct damage_data const *damage, uint32_t being_damaged_flags,
 	real_vector3d *acceleration)
 {
 	struct object_datum *object = object_try_and_get(object_index);
@@ -1171,7 +1171,7 @@ boolean h3_objphys_damage(long object_index, struct damage_data const *damage, u
 		real a = effect->damage.instantaneous_acceleration;
 		real_vector3d dir;
 		real h;
-		real h3_phys_biped_scale(long definition_index, real fallback);
+		real h3_phys_biped_scale(int32_t definition_index, real fallback);
 
 		scale = h3_phys_biped_scale(object->definition_index, scale);
 		dir.i = object->object.bounding_sphere_center.x - damage->epicenter.x;
@@ -1220,7 +1220,7 @@ boolean h3_objphys_damage(long object_index, struct damage_data const *damage, u
 			scale_vector3d(&dir, scale * a / TICKS_PER_SECOND, acceleration);
 		}
 		if (op_log() || op.trace == object_index || op.trace_all)
-			platform_log("h3 objphys %ld: %08lx corpse %s %s by %s: %.3f %.3f %.3f wu/s", (long)game_time_get(), (unsigned long)object_index,
+			platform_log("h3 objphys %d: %08x corpse %s %s by %s: %.3f %.3f %.3f wu/s", (int32_t)game_time_get(), (uint32_t)object_index,
 				tag_get_name(object->definition_index),
 				TEST_FLAG(being_damaged_flags, _object_being_damaged_body_depleted_bit) ? "killed and thrown" : "pushed",
 				tag_get_name(damage->definition_index), acceleration->i * TICKS_PER_SECOND, acceleration->j * TICKS_PER_SECOND,
@@ -1246,8 +1246,8 @@ boolean h3_objphys_damage(long object_index, struct damage_data const *damage, u
 		acceleration->j = dir.j / h * scale * effect->damage.instantaneous_acceleration / TICKS_PER_SECOND;
 		acceleration->k = 0.0f;
 		if (op_log() || op.trace == object_index || op.trace_all)
-			platform_log("h3 objphys %ld: %08lx item %s pushed by %s: %.3f wu/s along the ground", (long)game_time_get(),
-				(unsigned long)object_index, tag_get_name(object->definition_index), tag_get_name(damage->definition_index),
+			platform_log("h3 objphys %d: %08x item %s pushed by %s: %.3f wu/s along the ground", (int32_t)game_time_get(),
+				(uint32_t)object_index, tag_get_name(object->definition_index), tag_get_name(damage->definition_index),
 				scale * effect->damage.instantaneous_acceleration);
 		return FALSE;
 	}
@@ -1255,7 +1255,7 @@ boolean h3_objphys_damage(long object_index, struct damage_data const *damage, u
 }
 
 /* (damage.c, the dead-body / item cases: whether this file set the acceleration) */
-boolean h3_objphys_owns_push(long object_index, unsigned long damage_flags)
+boolean h3_objphys_owns_push(int32_t object_index, uint32_t damage_flags)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 
@@ -1289,7 +1289,7 @@ static real op_shove_share(real mass)
 }
 
 /* a walker or a vehicle at a crate: the crate given at least speed along way (a unit horizontal), at the point at */
-static void op_shove(long object_index, short kind, real const way[3], real speed, real lift, real const at[3], char const *why)
+static void op_shove(int32_t object_index, short kind, real const way[3], real speed, real lift, real const at[3], char const *why)
 {
 	struct op_body *body = op_body_find(object_index);
 	real now = body ? v_dot(body->v, way) : 0.0f, dv[3];
@@ -1314,7 +1314,7 @@ static void op_walkers(void)
 	{
 		struct unit_datum *unit = (struct unit_datum *)object;
 		struct biped_datum *biped = (struct biped_datum *)object;
-		long near_objects[OP_OBJECTS_NEAR_MOST];
+		int32_t near_objects[OP_OBJECTS_NEAR_MOST];
 		short count, k;
 		real throttle, want[3], speed, walker[3], radius = 0.25f, height = 1.6f;
 
@@ -1416,7 +1416,7 @@ static void op_vehicles(void)
 	object_iterator_new(&iterator, _object_mask_vehicle, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long near_objects[OP_OBJECTS_NEAR_MOST];
+		int32_t near_objects[OP_OBJECTS_NEAR_MOST];
 		short count, k;
 		real v[3] = { object->object.translational_velocity.i * TICKS_PER_SECOND, object->object.translational_velocity.j * TICKS_PER_SECOND,
 			object->object.translational_velocity.k * TICKS_PER_SECOND };
@@ -1476,7 +1476,7 @@ struct op_contact
 	real normal_impulse, tangent_impulse[3];
 	real friction, friction_most;  /* (its friction coefficient, and the most normal impulse friction may use) */
 	real surface_friction;          /* (the surface's own: the level's material, else 0.85) */
-	long other;     /* another crate met, NONE none */
+	int32_t other;     /* another crate met, NONE none */
 	short other_kind;
 };
 
@@ -1499,7 +1499,7 @@ static void op_step(struct op_body *body)
 	struct op_contact contacts[OP_CONTACTS_MOST];
 	int n, k, contact_count = 0, it, i;
 	real inverse_mass = 1.0f / d->mass;
-	unsigned long flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
+	uint32_t flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
 		FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_objects_machines_bit) |
 		FLAG(_collision_test_objects_vehicles_bit);
 
@@ -1599,8 +1599,8 @@ static void op_step(struct op_body *body)
 		if (!collision_test_vector(flags, &middle, &down, body->object_index, &hit))
 		{
 			if (op_log() || op.trace == body->object_index || op.trace_all)
-				platform_log("h3 objphys %ld: %08lx %s: no level under it: stopped where it is", (long)game_time_get(),
-					(unsigned long)body->object_index, d->source);
+				platform_log("h3 objphys %d: %08x %s: no level under it: stopped where it is", (int32_t)game_time_get(),
+					(uint32_t)body->object_index, d->source);
 			op_body_sleep(body, object);
 			return;
 		}
@@ -1774,8 +1774,8 @@ static void op_step(struct op_body *body)
 	op.steps++;
 	body->awake_ticks++;
 	if (op.trace == body->object_index || op.trace_all)
-		platform_log("op %ld trace %08lx %s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f (%.3f) spin %.2f up %.3f contacts %d%s",
-			(long)game_time_get(), (unsigned long)body->object_index, d->source, object->object.position.x, object->object.position.y,
+		platform_log("op %d trace %08x %s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f (%.3f) spin %.2f up %.3f contacts %d%s",
+			(int32_t)game_time_get(), (uint32_t)body->object_index, d->source, object->object.position.x, object->object.position.y,
 			object->object.position.z, body->v[0], body->v[1], body->v[2], v_length(body->v), v_length(body->w), object->object.up.k,
 			contact_count, body->supported ? " supported" : "");
 	/* (asleep after OP_STILL_TICKS updates at rest; falling out of the level: asleep where it is) */
@@ -1787,8 +1787,8 @@ static void op_step(struct op_body *body)
 		TEST_FLAG(object->object.flags, _object_outside_of_map_bit) || object->object.position.z < -2000.0f)
 	{
 		if (op_log() || op.trace == body->object_index || op.trace_all)
-			platform_log("h3 objphys %ld: %08lx %s asleep at %.3f %.3f %.3f after %ld updates%s", (long)game_time_get(),
-				(unsigned long)body->object_index, d->source, object->object.position.x, object->object.position.y, object->object.position.z,
+			platform_log("h3 objphys %d: %08x %s asleep at %.3f %.3f %.3f after %d updates%s", (int32_t)game_time_get(),
+				(uint32_t)body->object_index, d->source, object->object.position.x, object->object.position.y, object->object.position.z,
 				body->awake_ticks, body->still_ticks >= OP_STILL_TICKS ? "" : " (not at rest)");
 		op_body_sleep(body, object);
 	}
@@ -1796,7 +1796,7 @@ static void op_step(struct op_body *body)
 
 /* (HALO_H3_OBJPHYS_PERF=1: the tick's cost logged every 300 ticks - the host's clock, for the log only: nothing of the game
 reads it) */
-static struct { long ticks; double total_us, most_us; long awake_sum; } op_perf;
+static struct { int32_t ticks; double total_us, most_us; int32_t awake_sum; } op_perf;
 
 unsigned int physics_jolt_clock_us(void);
 
@@ -1830,7 +1830,7 @@ void h3_objphys_tick(void)
 		op_perf.most_us = start;
 	if (op_perf.ticks >= 300)
 	{
-		platform_log("h3 objphys perf %ld: %.1f us a tick (most %.1f), %.1f awake, %ld kinds", (long)game_time_get(),
+		platform_log("h3 objphys perf %d: %.1f us a tick (most %.1f), %.1f awake, %d kinds", (int32_t)game_time_get(),
 			op_perf.total_us / op_perf.ticks, op_perf.most_us, (double)op_perf.awake_sum / op_perf.ticks, op_kind_count);
 		memset(&op_perf, 0, sizeof(op_perf));
 	}
@@ -1849,7 +1849,7 @@ static void op_tick(void)
 		struct object_datum *traced = object_try_and_get(op.trace);
 
 		if (traced && traced->object.type != _object_type_scenery)
-			platform_log("op %ld otrace %08lx %s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f rest %d", (long)game_time_get(), (unsigned long)op.trace,
+			platform_log("op %d otrace %08x %s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f rest %d", (int32_t)game_time_get(), (uint32_t)op.trace,
 				tag_get_name(traced->definition_index), traced->object.position.x, traced->object.position.y, traced->object.position.z,
 				traced->object.translational_velocity.i * TICKS_PER_SECOND, traced->object.translational_velocity.j * TICKS_PER_SECOND,
 				traced->object.translational_velocity.k * TICKS_PER_SECOND, TEST_FLAG(traced->object.flags, _object_at_rest_bit) ? 1 : 0);
@@ -1883,7 +1883,7 @@ a floor (the level, scenery, a machine; under 45 deg) loses its speed into it - 
 5.8 wu/s a second (fitted to the AR's 2.04 -> 0.37 wu and the SMG's 3.89 -> 1.27 wu: 5.6 and 6.0; inferred as one rate for
 every item). Slow enough, it is left to the engine's own rest (its speed into the floor
 taken away first: a drop lands dead). TRUE: it slides on (position and velocity set) */
-boolean h3_objphys_item_slide(long item_index, struct collision_result const *collision, real_vector3d *velocity, real_point3d *position)
+boolean h3_objphys_item_slide(int32_t item_index, struct collision_result const *collision, real_vector3d *velocity, real_point3d *position)
 {
 	struct object_datum *item = object_try_and_get(item_index);
 	real into, tangent[3], speed, loss, rest;
@@ -1912,7 +1912,7 @@ boolean h3_objphys_item_slide(long item_index, struct collision_result const *co
 		/* (at rest: the engine's own rest, nothing into the floor) */
 		velocity->i = tangent[0], velocity->j = tangent[1], velocity->k = tangent[2];
 		if (op.trace == item_index || op.trace_all)
-			platform_log("op %ld item %08lx at rest at %.3f %.3f %.3f", (long)game_time_get(), (unsigned long)item_index,
+			platform_log("op %d item %08x at rest at %.3f %.3f %.3f", (int32_t)game_time_get(), (uint32_t)item_index,
 				collision->point.x, collision->point.y, collision->point.z);
 		return FALSE;
 	}
@@ -1926,7 +1926,7 @@ boolean h3_objphys_item_slide(long item_index, struct collision_result const *co
 	position->y = collision->point.y + collision->plane.n.j * 0.002f + tangent[1] * rest;
 	position->z = collision->point.z + collision->plane.n.k * 0.002f + tangent[2] * rest;
 	if (op.trace == item_index || op.trace_all)
-		platform_log("op %ld item %08lx slides at %.3f %.3f %.3f: %.3f wu/s", (long)game_time_get(), (unsigned long)item_index,
+		platform_log("op %d item %08x slides at %.3f %.3f %.3f: %.3f wu/s", (int32_t)game_time_get(), (uint32_t)item_index,
 			position->x, position->y, position->z, (speed - loss) * TICKS_PER_SECOND);
 	return TRUE;
 }
@@ -1936,13 +1936,13 @@ Spartan's bullet death hands over to the ragdoll 21 (front, chest or head), 46 (
 6 (right) updates after the death; NONE: not one (the ragdolls' own rules - AI bodies hold their animation's last pose in
 retail, AN-30, which this build's ragdolls do not follow) */
 #define OP_LYING 32
-static long op_lying[OP_LYING];
-static unsigned long op_lying_next;
+static int32_t op_lying[OP_LYING];
+static uint32_t op_lying_next;
 
 /* (ragdolls.c) whether a body that died keeps to its death animation: no ragdoll takes over */
-boolean h3_objphys_no_ragdoll(long object_index)
+boolean h3_objphys_no_ragdoll(int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; op_on() && op_part(RAGDOLLS) && i < OP_LYING; i++)
 	{
@@ -1952,7 +1952,7 @@ boolean h3_objphys_no_ragdoll(long object_index)
 	return FALSE;
 }
 
-short h3_objphys_ragdoll_due(long object_index, char const *animation_name)
+short h3_objphys_ragdoll_due(int32_t object_index, char const *animation_name)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	char const *name, *kill;
@@ -1985,29 +1985,29 @@ short h3_objphys_ragdoll_due(long object_index, char const *animation_name)
 		due = 6;
 	if (due != NONE && (op_log() || op.trace_all))
 	{
-		static long logged = NONE;
+		static int32_t logged = NONE;
 
 		if (logged != object_index)
-			platform_log("h3 objphys %ld: %08lx %s dies by %s: its ragdoll due %d updates after the death", (long)game_time_get(),
-				(unsigned long)object_index, name, animation_name, (int)due);
+			platform_log("h3 objphys %d: %08x %s dies by %s: its ragdoll due %d updates after the death", (int32_t)game_time_get(),
+				(uint32_t)object_index, name, animation_name, (int)due);
 		logged = object_index;
 	}
 	return due;
 }
 
 /* (render / others) whether the object is an awake crate */
-boolean h3_objphys_awake(long object_index)
+boolean h3_objphys_awake(int32_t object_index)
 {
 	return op_on() && op_body_find(object_index) != NULL;
 }
 
 /* ---------- tests: "@equip gp op ..." (h3_gameplay.c) */
 
-static long op_nearest_crate(real_point3d const *point, char const *name)
+static int32_t op_nearest_crate(real_point3d const *point, char const *name)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long best = NONE;
+	int32_t best = NONE;
 	real best_distance = 1e9f;
 
 	object_iterator_new(&iterator, _object_mask_scenery, 0);
@@ -2025,10 +2025,10 @@ static long op_nearest_crate(real_point3d const *point, char const *name)
 	return best;
 }
 
-static long op_effect_named(char *name)
+static int32_t op_effect_named(char *name)
 {
 	struct tag_iterator tags;
-	long tag_index;
+	int32_t tag_index;
 	char *c;
 
 	for (c = name; *c; c++)
@@ -2045,7 +2045,7 @@ static long op_effect_named(char *name)
 	return NONE;
 }
 
-boolean h3_objphys_test_command(char const *command, long unit_index, struct unit_datum *unit)
+boolean h3_objphys_test_command(char const *command, int32_t unit_index, struct unit_datum *unit)
 {
 	char name[96] = "";
 	float a = 0.0f, b = 0.0f, c = 0.0f, e = 0.0f;
@@ -2062,7 +2062,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 		/* ("op list [NAME]": the level's crates (of kind NAME): index, kind, place) */
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long n = 0;
+		int32_t n = 0;
 
 		sscanf(command + 4, "%95s", name);
 		object_iterator_new(&iterator, _object_mask_scenery, 0);
@@ -2074,12 +2074,12 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 				continue;
 			n++;
 			if (n <= 400)
-				platform_log("op list: %08lx %s mass %.1f scale %.2f at %.3f %.3f %.3f up %.2f %.2f %.2f cluster %d%s", (unsigned long)iterator.index,
+				platform_log("op list: %08x %s mass %.1f scale %.2f at %.3f %.3f %.3f up %.2f %.2f %.2f cluster %d%s", (uint32_t)iterator.index,
 					op_kinds[kind].source, op_kinds[kind].mass, op_kinds[kind].acceleration_scale, object->object.position.x,
 					object->object.position.y, object->object.position.z, object->object.up.i, object->object.up.j, object->object.up.k,
 					(int)object->object.location.cluster_index, op_body_find(iterator.index) ? " awake" : "");
 		}
-		platform_log("op list: %ld crates; %d awake; woken %ld slept %ld steps %ld", n, (int)op.count, op.woken, op.slept, op.steps);
+		platform_log("op list: %d crates; %d awake; woken %d slept %d steps %d", n, (int)op.count, op.woken, op.slept, op.steps);
 	}
 	else if (!strncmp(command, "select ", 7))
 	{
@@ -2095,7 +2095,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			near_point.x = near_point.y = near_point.z = 0.0f;
 		op.selected = op.trace = op_nearest_crate(&near_point, name);
 		selected = op.selected != NONE ? object_try_and_get(op.selected) : NULL;
-		platform_log("op %ld: selected %08lx %s at %.3f %.3f %.3f", (long)game_time_get(), (unsigned long)op.selected,
+		platform_log("op %d: selected %08x %s at %.3f %.3f %.3f", (int32_t)game_time_get(), (uint32_t)op.selected,
 			selected ? op_kinds[op_object_kind(op.selected, NULL)].source : "none", selected ? selected->object.position.x : 0.0f,
 			selected ? selected->object.position.y : 0.0f, selected ? selected->object.position.z : 0.0f);
 	}
@@ -2112,7 +2112,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			op_body_sleep(body, selected);
 		h3_objphys_tick_compact();
 		object_set_position(op.selected, &at, &forward, &up);
-		platform_log("op %ld: placed %08lx at %.3f %.3f %.3f yaw %.0f", (long)game_time_get(), (unsigned long)op.selected, a, b, c, e);
+		platform_log("op %d: placed %08x at %.3f %.3f %.3f yaw %.0f", (int32_t)game_time_get(), (uint32_t)op.selected, a, b, c, e);
 	}
 	else if (sscanf(command, "ground %f", &a) == 1 && selected)
 	{
@@ -2135,7 +2135,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			at.z += hit.point.z + a - lowest;
 			object_set_position(op.selected, &at, NULL, NULL);
 			op_wake(op.selected, kind, "set down");
-			platform_log("op %ld: %08lx set %.2f above the ground (%.3f), origin z %.3f", (long)game_time_get(), (unsigned long)op.selected, a,
+			platform_log("op %d: %08x set %.2f above the ground (%.3f), origin z %.3f", (int32_t)game_time_get(), (uint32_t)op.selected, a,
 				hit.point.z, at.z);
 		}
 	}
@@ -2143,7 +2143,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 	{
 		/* ("op sblast EFFECT D UP [YAW]": the effect exploding D wu from the selected crate's origin (from the player's side,
 		or from YAW degrees), UP above its origin) */
-		long found = op_effect_named(name);
+		int32_t found = op_effect_named(name);
 		real fi, fj, f;
 
 		if (found == NONE)
@@ -2168,15 +2168,15 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			scenario_location_from_point(&data.location, &at);
 			data.direction.i = data.direction.j = 0.0f;
 			data.direction.k = -1.0f;
-			platform_log("op %ld: sblast %s %.2f from %08lx, %.2f up (at %.3f %.3f %.3f)", (long)game_time_get(), tag_get_name(found), a,
-				(unsigned long)op.selected, b, at.x, at.y, at.z);
+			platform_log("op %d: sblast %s %.2f from %08x, %.2f up (at %.3f %.3f %.3f)", (int32_t)game_time_get(), tag_get_name(found), a,
+				(uint32_t)op.selected, b, at.x, at.y, at.z);
 			area_of_effect_cause_damage(&data, NONE);
 		}
 	}
 	else if (sscanf(command, "blastat %95s %f %f %f", name, &a, &b, &c) == 4)
 	{
 		/* ("op blastat EFFECT X Y Z") */
-		long found = op_effect_named(name);
+		int32_t found = op_effect_named(name);
 
 		if (found != NONE)
 		{
@@ -2187,14 +2187,14 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			scenario_location_from_point(&data.location, &data.origin);
 			data.direction.i = data.direction.j = 0.0f;
 			data.direction.k = -1.0f;
-			platform_log("op %ld: blastat %s %.3f %.3f %.3f", (long)game_time_get(), tag_get_name(found), a, b, c);
+			platform_log("op %d: blastat %s %.3f %.3f %.3f", (int32_t)game_time_get(), tag_get_name(found), a, b, c);
 			area_of_effect_cause_damage(&data, NONE);
 		}
 	}
 	else if (sscanf(command, "shoot %95s %f", name, &a) >= 1 && selected)
 	{
 		/* ("op shoot EFFECT [N]": N rounds of the effect on the selected crate's centre, from the player) */
-		long found = op_effect_named(name), k, count = a >= 1.0f ? (long)a : 1;
+		int32_t found = op_effect_named(name), k, count = a >= 1.0f ? (int32_t)a : 1;
 
 		for (k = 0; found != NONE && k < count; k++)
 		{
@@ -2210,15 +2210,15 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			data.direction = dir;
 			object_cause_damage(&data, op.selected, NONE, NONE, NONE, NULL);
 		}
-		platform_log("op %ld: shoot %s x%ld at %08lx", (long)game_time_get(), found != NONE ? tag_get_name(found) : name, count,
-			(unsigned long)op.selected);
+		platform_log("op %d: shoot %s x%d at %08x", (int32_t)game_time_get(), found != NONE ? tag_get_name(found) : name, count,
+			(uint32_t)op.selected);
 	}
 	else if (sscanf(command, "item %95s %f %f %f", name, &a, &b, &c) == 4)
 	{
 		/* ("op item NAME X Y Z": the weapon or equipment whose tag name ends in NAME made there, still, and traced) */
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
-		unsigned long groups[2] = { 'weap', 'eqip' };
+		int32_t tag_index, found = NONE;
+		uint32_t groups[2] = { 'weap', 'eqip' };
 		int g;
 
 		for (g = 0; g < 2 && found == NONE; g++)
@@ -2240,7 +2240,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			data.position.x = a, data.position.y = b, data.position.z = c;
 			op.trace = object_new(&data);
 		}
-		platform_log("op %ld: item %s: %08lx at %.3f %.3f %.3f", (long)game_time_get(), name, (unsigned long)op.trace, a, b, c);
+		platform_log("op %d: item %s: %08x at %.3f %.3f %.3f", (int32_t)game_time_get(), name, (uint32_t)op.trace, a, b, c);
 	}
 	else if (sscanf(command, "shootb %95s %f %f", name, &a, &b) >= 2)
 	{
@@ -2248,7 +2248,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 		SIDE degrees off its facing (0 the front, 90 its left, 180 behind, 270 its right), HEIGHT above its feet (1.2)) */
 		struct object_iterator iterator;
 		struct object_datum *object, *best = NULL;
-		long best_index = NONE, found = op_effect_named(name);
+		int32_t best_index = NONE, found = op_effect_named(name);
 		real best_d = 1e9f;
 
 		object_iterator_new(&iterator, _object_mask_biped, 0);
@@ -2272,19 +2272,19 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			data.location = best->object.location;
 			data.direction.i = -cosf(yaw), data.direction.j = -sinf(yaw), data.direction.k = 0.0f;
 			object_cause_damage(&data, best_index, NONE, NONE, NONE, NULL);
-			platform_log("op %ld: shootb %s from %.0f deg at %08lx: dead %d", (long)game_time_get(), tag_get_name(found), a,
-				(unsigned long)best_index, TEST_FLAG(best->object.damage_flags, _object_dead_bit) ? 1 : 0);
+			platform_log("op %d: shootb %s from %.0f deg at %08x: dead %d", (int32_t)game_time_get(), tag_get_name(found), a,
+				(uint32_t)best_index, TEST_FLAG(best->object.damage_flags, _object_dead_bit) ? 1 : 0);
 		}
 	}
 	else if (sscanf(command, "spawn %95s %f", name, &a) == 2 && unit)
 	{
 		/* ("op spawn NAME N": N more crates of the kind NAME made in a grid ahead of the player, 1.2 wu apart, a little above
 		the ground: a load test) */
-		long existing = op_nearest_crate(&unit->object.position, name), made = 0, k, side;
+		int32_t existing = op_nearest_crate(&unit->object.position, name), made = 0, k, side;
 		struct object_datum *model = existing != NONE ? object_try_and_get(existing) : NULL;
 
-		side = (long)ceilf(sqrtf(MAX(a, 1.0f)));
-		for (k = 0; model && k < (long)a; k++)
+		side = (int32_t)ceilf(sqrtf(MAX(a, 1.0f)));
+		for (k = 0; model && k < (int32_t)a; k++)
 		{
 			struct object_placement_data data;
 			real_point3d top;
@@ -2302,14 +2302,14 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			if (object_new(&data) != NONE)
 				made++;
 		}
-		platform_log("op %ld: spawn %s: %ld made", (long)game_time_get(), name, made);
+		platform_log("op %d: spawn %s: %d made", (int32_t)game_time_get(), name, made);
 	}
 	else if (sscanf(command, "wakeall %f", &a) == 1)
 	{
 		/* ("op wakeall R": every crate within R of the player given 0.5 wu/s up: a load test) */
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long n = 0;
+		int32_t n = 0;
 
 		object_iterator_new(&iterator, _object_mask_scenery, 0);
 		while (unit && (object = object_iterator_next(&iterator)) != NULL)
@@ -2322,7 +2322,7 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 			op_push_at(iterator.index, kind, dv, NULL, "wakeall");
 			n++;
 		}
-		platform_log("op %ld: wakeall %.0f: %ld crates pushed, %d awake", (long)game_time_get(), a, n, (int)op.count);
+		platform_log("op %d: wakeall %.0f: %d crates pushed, %d awake", (int32_t)game_time_get(), a, n, (int)op.count);
 	}
 	else if (sscanf(command, "ray %f %f %f %f", &a, &b, &c, &e) == 4)
 	{
@@ -2341,8 +2341,8 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 		{
 			struct object_datum *o = hit.type == _collision_result_object ? object_try_and_get(hit.object_index) : NULL;
 
-			platform_log("op ray: %.2f %.2f %.2f yaw %.0f meets %s %08lx at %.3f %.3f %.3f (%.2f wu) normal %.2f %.2f %.2f", a, b, c, e,
-				o ? tag_get_name(o->definition_index) : "the structure", (unsigned long)(o ? hit.object_index : NONE), hit.point.x,
+			platform_log("op ray: %.2f %.2f %.2f yaw %.0f meets %s %08x at %.3f %.3f %.3f (%.2f wu) normal %.2f %.2f %.2f", a, b, c, e,
+				o ? tag_get_name(o->definition_index) : "the structure", (uint32_t)(o ? hit.object_index : NONE), hit.point.x,
 				hit.point.y, hit.point.z, 3.0f * hit.t, hit.plane.n.i, hit.plane.n.j, hit.plane.n.k);
 		}
 		else
@@ -2352,12 +2352,12 @@ boolean h3_objphys_test_command(char const *command, long unit_index, struct uni
 	{
 		/* ("op trace all|none|INDEX") */
 		op.trace_all = !strcmp(name, "all");
-		op.trace = !strcmp(name, "all") || !strcmp(name, "none") ? NONE : (long)strtoul(name, NULL, 16);
+		op.trace = !strcmp(name, "all") || !strcmp(name, "none") ? NONE : (int32_t)strtoul(name, NULL, 16);
 	}
 	else if (sscanf(command, "corpse %f", &a) == 1)
 	{
 		/* ("op corpse N": the N-th object index traced as a body each tick: see op_corpse_trace) */
-		op.trace = (long)a;
+		op.trace = (int32_t)a;
 	}
 	else
 		platform_log("op: unknown %s", command);

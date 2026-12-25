@@ -17,7 +17,7 @@ enum mcc_loading_stage {
 
 /* The next MCC load's screen stays up at least this long (display.loading_screen's
  * seconds, game.c): it stands in for the timed loading screen rather than following it. */
-void mcc_loading_hold(unsigned long milliseconds);
+void mcc_loading_hold(uint32_t milliseconds);
 /* Returns ownership: only the caller that starts feedback may end it. */
 int mcc_loading_begin(char const *name);
 void mcc_loading_stage(enum mcc_loading_stage stage);

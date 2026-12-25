@@ -51,6 +51,6 @@ void h2_jolt_ragdoll_map_loaded(struct h2_cache *cache, struct h2_cache *shared)
 /* on: a Jolt build, a Halo 2 level, HALO_H2_JOLT_RAGDOLLS (this file's header) */
 boolean h2_jolt_ragdolls_enabled(void);
 /* the rig of an object's tag (its name: h2\characters\<source>_mp\...), NULL none */
-struct h2_jolt_ragdoll_rig const *h2_jolt_ragdoll_rig_of(long definition_index);
+struct h2_jolt_ragdoll_rig const *h2_jolt_ragdoll_rig_of(int32_t definition_index);
 
 #endif

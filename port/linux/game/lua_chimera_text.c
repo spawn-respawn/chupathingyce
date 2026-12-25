@@ -105,7 +105,7 @@ struct lua_text
 	/* the box, in Halo PC's screen */
 	real left, top, right, bottom;
 	enum lua_text_font font;
-	long font_tag;
+	int32_t font_tag;
 	short justification;
 	real_argb_color color;
 	/* a sandboxed script's: drawn no further than the safe zone */
@@ -121,7 +121,7 @@ static struct lua_text lua_texts[LUA_TEXT_MAXIMUM_ENTRIES];
 static short lua_text_count;
 /* this frame's texts of each script, and characters of all of them */
 static short lua_text_script_counts[LUA_MAXIMUM_SCRIPTS];
-static long lua_text_characters;
+static int32_t lua_text_characters;
 
 /* ---------- private code */
 
@@ -160,11 +160,11 @@ static enum lua_text_font lua_text_font_from_name(
 }
 
 /* a generic font's tag (Chimera's get_generic_font), NONE for none */
-static long lua_text_font_index(
+static int32_t lua_text_font_index(
 	enum lua_text_font font,
-	long font_tag)
+	int32_t font_tag)
 {
-	long index = NONE;
+	int32_t index = NONE;
 
 	switch (font)
 	{
@@ -192,7 +192,7 @@ static long lua_text_font_index(
 /* a font tag's id a script gives (get_tag's tag + 0xC): TRUE when it is a
 font of the loaded map's */
 static boolean lua_text_font_tag_valid(
-	long font_tag)
+	int32_t font_tag)
 {
 	unsigned int instance = twiddlings_tag_instance_address(font_tag);
 	unsigned int group = 0;
@@ -201,7 +201,7 @@ static boolean lua_text_font_tag_valid(
 }
 
 static short lua_text_line_height(
-	long font_index)
+	int32_t font_index)
 {
 	struct font_header const *font = font_definition_get(font_index);
 
@@ -214,17 +214,17 @@ as Halo PC draws it, even when the box is less than a line high (scripts
 give 15 for a font taller than that) */
 static void lua_text_draw_part(
 	wchar_t const *text,
-	long start,
-	long end,
+	int32_t start,
+	int32_t end,
 	rectangle2d const *box,
 	rectangle2d const *clip,
 	short line_height,
 	short justification,
-	long font_index,
+	int32_t font_index,
 	real_argb_color const *color)
 {
 	wchar_t part[LUA_TEXT_MAXIMUM_LENGTH];
-	long length = MIN(end - start, (long)NUMBEROF(part) - 1);
+	int32_t length = MIN(end - start, (int32_t)NUMBEROF(part) - 1);
 	rectangle2d bounds = *box;
 
 	if (length <= 0 || box->y1 <= box->y0)
@@ -240,15 +240,15 @@ static void lua_text_draw(
 	struct lua_text const *entry,
 	rectangle2d const *screen)
 {
-	long font_index = lua_text_font_index(entry->font, entry->font_tag);
+	int32_t font_index = lua_text_font_index(entry->font, entry->font_tag);
 	real width = (real)(screen->x1 - screen->x0) / LUA_TEXT_SCREEN_WIDTH;
 	real height = (real)(screen->y1 - screen->y0) / LUA_TEXT_SCREEN_HEIGHT;
 	short justification = entry->justification;
 	rectangle2d const *clip = entry->sandbox ? screen : NULL;
 	short line_height;
 	rectangle2d box;
-	long start = 0;
-	long index;
+	int32_t start = 0;
+	int32_t index;
 
 	if (font_index == NONE)
 		return;
@@ -314,12 +314,12 @@ int lua_chimera_draw_text(
 {
 	struct lua_text entry;
 	struct lua_script *script = lua_script_from_state(state);
-	long slot = (long)(script - lua_scripts);
+	int32_t slot = (int32_t)(script - lua_scripts);
 	char const *text;
 	char const *align;
 	real margin_x = script->sandbox ? 0.0f : LUA_TEXT_BOX_MARGIN;
 	real margin_y = script->sandbox ? 0.0f : LUA_TEXT_BOX_MARGIN * LUA_TEXT_SCREEN_HEIGHT / LUA_TEXT_SCREEN_WIDTH;
-	long index;
+	int32_t index;
 
 	if (lua_gettop(state) != 11)
 		return luaL_error(state, "wrong number of arguments in %s", "draw_text");
@@ -334,7 +334,7 @@ int lua_chimera_draw_text(
 	if (lua_type(state, 6) == LUA_TNUMBER)
 	{
 		entry.font = _lua_text_font_tag;
-		entry.font_tag = (long)(unsigned long)(lua_Unsigned)luaL_checkinteger(state, 6);
+		entry.font_tag = (int32_t)(uint32_t)(lua_Unsigned)luaL_checkinteger(state, 6);
 		if (!lua_text_font_tag_valid(entry.font_tag))
 			return luaL_error(state, "invalid font tag in draw_text");
 	}
@@ -356,7 +356,7 @@ int lua_chimera_draw_text(
 	entry.color.red = lua_text_number(state, 9, 0.0f, 1.0f);
 	entry.color.green = lua_text_number(state, 10, 0.0f, 1.0f);
 	entry.color.blue = lua_text_number(state, 11, 0.0f, 1.0f);
-	for (index = 0; text[index] && index < (long)NUMBEROF(entry.text) - 1; index++)
+	for (index = 0; text[index] && index < (int32_t)NUMBEROF(entry.text) - 1; index++)
 		entry.text[index] = (wchar_t)(unsigned char)text[index];
 	entry.text[index] = 0;
 	if (lua_text_count >= LUA_TEXT_MAXIMUM_ENTRIES || lua_text_characters + index > LUA_TEXT_MAXIMUM_CHARACTERS)

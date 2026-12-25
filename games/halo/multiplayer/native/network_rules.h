@@ -618,7 +618,7 @@ each team: always, but for a game that may start alone (start_alone,
 game.start_with_one_player) while it has one player. Two players or more on
 one team would start a game that ends at once, its only team left
 (game_engine_should_end_game) */
-int network_rules_lobby_needs_both_teams(int teams, int start_alone, long player_count);
+int network_rules_lobby_needs_both_teams(int teams, int start_alone, int32_t player_count);
 /* (a client) the version to send its join request again as, once, when the
 host was not told it (joined NETWORK_RULES_VERSION_UNKNOWN: an address
 joined without an advertisement), it is not its own host's machine, and the

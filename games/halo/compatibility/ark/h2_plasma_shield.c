@@ -38,24 +38,24 @@ colour four ARGB at 4..20 (the first and the last the ends).
 
 /* ---------- private prototypes */
 
-H2_ALIGN static unsigned long argb_of_reals(struct h2_cache *cache, unsigned long address);
-H2_ALIGN static float real_at(struct h2_cache *cache, unsigned long address);
-H2_ALIGN static void write_32(unsigned char *at, unsigned long value);
+H2_ALIGN static uint32_t argb_of_reals(struct h2_cache *cache, uint32_t address);
+H2_ALIGN static float real_at(struct h2_cache *cache, uint32_t address);
+H2_ALIGN static void write_32(unsigned char *at, uint32_t value);
 H2_ALIGN static void write_real(unsigned char *at, float value);
 
 /* ---------- public code */
 
 H2_ALIGN boolean h2_plasma_shield_read(
 	struct h2_cache *cache,
-	long shader_tag,
+	int32_t shader_tag,
 	char const *template_name,
 	struct h2_plasma_shield_pass *pass)
 {
 	struct h2_cache_tag t;
-	long definition_count, pixel_count, vertex_count, overlay_count, reference_count, animated_count, animated_reference_count, k, j;
-	unsigned long definitions, pixels, vertices, overlays, references, animated, animated_references;
+	int32_t definition_count, pixel_count, vertex_count, overlay_count, reference_count, animated_count, animated_reference_count, k, j;
+	uint32_t definitions, pixels, vertices, overlays, references, animated, animated_references;
 	int texture_groups = 0;
-	long texture_group_param[2] = { -1, -1 };
+	int32_t texture_group_param[2] = { -1, -1 };
 
 	memset(pass, 0, sizeof(*pass));
 	if (!template_name || !strstr(template_name, "\\plasma_shield"))
@@ -99,12 +99,12 @@ H2_ALIGN boolean h2_plasma_shield_read(
 	{
 		unsigned char const *r = h2_cache_at(cache, animated_references + 4 * k, 4);
 		unsigned char const *a;
-		unsigned long reg;
-		long param, start;
+		uint32_t reg;
+		int32_t param, start;
 
 		if (!r)
 			continue;
-		reg = (unsigned long)r[0] | ((unsigned long)r[1] << 8);
+		reg = (uint32_t)r[0] | ((uint32_t)r[1] << 8);
 		param = r[3];
 		if (param >= animated_count || !(a = h2_cache_at(cache, animated + 2 * param, 2)))
 			continue;
@@ -134,20 +134,20 @@ H2_ALIGN boolean h2_plasma_shield_read(
 				continue;
 			for (j = start; j < reference_count; j++)
 			{
-				unsigned long reference = h2_cache_read32(cache, references + 4 * j);
-				long component = (long)(reference >> 16), overlay = (long)(reference & 0xFFFF);
+				uint32_t reference = h2_cache_read32(cache, references + 4 * j);
+				int32_t component = (int32_t)(reference >> 16), overlay = (int32_t)(reference & 0xFFFF);
 				unsigned char const *o, *data;
-				unsigned long input;
-				long size;
+				uint32_t input;
+				int32_t size;
 
 				if (component < 0 || component > 9 || (seen & (1 << component)) || overlay >= overlay_count)
 					break;
 				seen |= (unsigned short)(1 << component);
 				if (component < 4 || component > 6 || !(o = h2_cache_at(cache, overlays + 0x14 * overlay, 0x14)))
 					continue;
-				input = (unsigned long)o[0] | ((unsigned long)o[1] << 8);
-				size = (long)h2_cache_read32(cache, overlays + 0x14 * overlay + 0xC);
-				data = size >= 12 ? h2_cache_at(cache, h2_cache_read32(cache, overlays + 0x14 * overlay + 0x10), (unsigned long)size) : NULL;
+				input = (uint32_t)o[0] | ((uint32_t)o[1] << 8);
+				size = (int32_t)h2_cache_read32(cache, overlays + 0x14 * overlay + 0xC);
+				data = size >= 12 ? h2_cache_at(cache, h2_cache_read32(cache, overlays + 0x14 * overlay + 0x10), (uint32_t)size) : NULL;
 				if (!data || data[0] != 2)
 					continue;
 				if (input)
@@ -171,11 +171,11 @@ H2_ALIGN boolean h2_plasma_shield_read(
 		}
 		else
 		{
-			unsigned long reference = h2_cache_read32(cache, references + 4 * start);
-			long overlay = (long)(reference & 0xFFFF);
+			uint32_t reference = h2_cache_read32(cache, references + 4 * start);
+			int32_t overlay = (int32_t)(reference & 0xFFFF);
 			unsigned char const *o, *data;
-			unsigned long input;
-			long size, colour = -1;
+			uint32_t input;
+			int32_t size, colour = -1;
 			boolean offset = FALSE;
 
 			if (overlay >= overlay_count || !(o = h2_cache_at(cache, overlays + 0x14 * overlay, 0x14)))
@@ -185,12 +185,12 @@ H2_ALIGN boolean h2_plasma_shield_read(
 			else if ((reg >> 8) == 0x1C && (reg & 0xF0) == 0x70)
 				offset = (reg & 0xF) == 8;
 			else if ((reg >> 8) == 0 && (reg & 0xF0) == 0x80 && pass->mode == _h2_plasma_shield_mode_shield)
-				colour = (long)(reg & 0xFF) - 0x82;
+				colour = (int32_t)(reg & 0xFF) - 0x82;
 			if ((colour < 0 || colour > 2) && colour != _h2_plasma_shield_colour_color && colour != _h2_plasma_shield_colour_glancing && !offset)
 				continue;
-			input = (unsigned long)o[0] | ((unsigned long)o[1] << 8);
-			size = (long)h2_cache_read32(cache, overlays + 0x14 * overlay + 0xC);
-			data = size >= 12 ? h2_cache_at(cache, h2_cache_read32(cache, overlays + 0x14 * overlay + 0x10), (unsigned long)size) : NULL;
+			input = (uint32_t)o[0] | ((uint32_t)o[1] << 8);
+			size = (int32_t)h2_cache_read32(cache, overlays + 0x14 * overlay + 0xC);
+			data = size >= 12 ? h2_cache_at(cache, h2_cache_read32(cache, overlays + 0x14 * overlay + 0x10), (uint32_t)size) : NULL;
 			/* (a transition by the input: its ends; a constant, or one by
 			time or periodic - none of these shaders' -, its first) */
 			if (!data)
@@ -211,8 +211,8 @@ H2_ALIGN boolean h2_plasma_shield_read(
 			else if ((data[1] & 0x20) && size >= 20)
 			{
 				/* (ARGB little-endian: b g r a) */
-				unsigned long low = ((unsigned long)data[6] << 16) | ((unsigned long)data[5] << 8) | data[4];
-				unsigned long high = ((unsigned long)data[18] << 16) | ((unsigned long)data[17] << 8) | data[16];
+				uint32_t low = ((uint32_t)data[6] << 16) | ((uint32_t)data[5] << 8) | data[4];
+				uint32_t high = ((uint32_t)data[18] << 16) | ((uint32_t)data[17] << 8) | data[16];
 				if (data[0] == 2 && input)
 				{
 					pass->colour_by_input[colour] = 1;
@@ -275,7 +275,7 @@ H2_ALIGN void h2_plasma_shield_write(
 
 /* ---------- private code */
 
-H2_ALIGN static float real_at(struct h2_cache *cache, unsigned long address)
+H2_ALIGN static float real_at(struct h2_cache *cache, uint32_t address)
 {
 	void const *p = h2_cache_at(cache, address, 4);
 	float v = 0.0f;
@@ -286,23 +286,23 @@ H2_ALIGN static float real_at(struct h2_cache *cache, unsigned long address)
 }
 
 /* (a vertex constant's r g b, 0..1, as ARGB) */
-H2_ALIGN static unsigned long argb_of_reals(struct h2_cache *cache, unsigned long address)
+H2_ALIGN static uint32_t argb_of_reals(struct h2_cache *cache, uint32_t address)
 {
-	unsigned long argb = 0;
+	uint32_t argb = 0;
 	int c;
 
 	for (c = 0; c < 3; c++)
 	{
 		float v = real_at(cache, address + 4 * c);
-		long byte = (long)(v * 255.0f + 0.5f);
+		int32_t byte = (int32_t)(v * 255.0f + 0.5f);
 
 		byte = byte < 0 ? 0 : byte > 255 ? 255 : byte;
-		argb |= (unsigned long)byte << (16 - 8 * c);
+		argb |= (uint32_t)byte << (16 - 8 * c);
 	}
 	return argb;
 }
 
-H2_ALIGN static void write_32(unsigned char *at, unsigned long value)
+H2_ALIGN static void write_32(unsigned char *at, uint32_t value)
 {
 	at[0] = (unsigned char)value;
 	at[1] = (unsigned char)(value >> 8);

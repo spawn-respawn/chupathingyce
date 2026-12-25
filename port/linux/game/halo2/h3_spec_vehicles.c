@@ -89,7 +89,7 @@ HALO_H3_SPEC_VEHICLE_LOG=1: each governed tick logged.
 
 void platform_log(char const *format, ...);
 boolean halo3_mode_active(void);
-int mpbots_player_is_bot(long player_index);
+int mpbots_player_is_bot(int32_t player_index);
 
 enum
 {
@@ -250,21 +250,21 @@ down Valhalla's river cliff was pushed along it; the caps still hold) */
 
 static struct
 {
-	long vehicle[SV_MAXIMUM_VEHICLES];
+	int32_t vehicle[SV_MAXIMUM_VEHICLES];
 	real speed[SV_MAXIMUM_VEHICLES];        /* wu/s, the last tick's governed speed */
-	long tick[SV_MAXIMUM_VEHICLES];
-	long wall_until[SV_MAXIMUM_VEHICLES];   /* no push before this tick (the world stopped it) */
-	long boost_since[SV_MAXIMUM_VEHICLES];  /* the tick LT went down (NONE up) */
-	long trick_start[SV_MAXIMUM_VEHICLES];  /* the Banshee's trick (NONE none) */
+	int32_t tick[SV_MAXIMUM_VEHICLES];
+	int32_t wall_until[SV_MAXIMUM_VEHICLES];   /* no push before this tick (the world stopped it) */
+	int32_t boost_since[SV_MAXIMUM_VEHICLES];  /* the tick LT went down (NONE up) */
+	int32_t trick_start[SV_MAXIMUM_VEHICLES];  /* the Banshee's trick (NONE none) */
 	short trick[SV_MAXIMUM_VEHICLES];       /* 1 roll left, 2 roll right, 3 loop */
 	real bias[SV_MAXIMUM_VEHICLES];         /* wu/s the force model adds back each tick while held at a cap */
 	boolean capping[SV_MAXIMUM_VEHICLES];   /* held at a cap last tick */
 	real yaw[SV_MAXIMUM_VEHICLES];          /* the forward vector's yaw after last tick's update, radians */
-	long yaw_tick[SV_MAXIMUM_VEHICLES];     /* its tick (none: -1) */
-	long next;
+	int32_t yaw_tick[SV_MAXIMUM_VEHICLES];     /* its tick (none: -1) */
+	int32_t next;
 	short on;                               /* -1 not asked */
 	short log;
-	unsigned long generation;
+	uint32_t generation;
 } sv = { .on = -1 };
 
 static boolean sv_on(void)
@@ -278,17 +278,17 @@ static boolean sv_on(void)
 	return sv.on && h3_spec_rules();
 }
 
-static struct sv_rule const *sv_rule_of(long definition_index)
+static struct sv_rule const *sv_rule_of(int32_t definition_index)
 {
 	char const *name = tag_get_name(definition_index);
-	long r;
+	int32_t r;
 
 	if (!name)
 		return NULL;
 	/* (the gauss and troop Warthogs drive as the Warthog; a turret of a vehicle is not the vehicle) */
 	if (strstr(name, "turret") || strstr(name, "cannon") || strstr(name, "_gun"))
 		return NULL;
-	for (r = 0; r < (long)NUMBEROF(sv_rules); r++)
+	for (r = 0; r < (int32_t)NUMBEROF(sv_rules); r++)
 	{
 		if (strstr(name, sv_rules[r].name))
 			return &sv_rules[r];
@@ -356,7 +356,7 @@ static real sv_yaw_cap(struct sv_rule const *rule)
 /* (every rule table reset on a new map and when time goes back) */
 void h3_spec_vehicles_reset(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < SV_MAXIMUM_VEHICLES; i++)
 	{
@@ -367,10 +367,10 @@ void h3_spec_vehicles_reset(void)
 	sv.next = 0;
 }
 
-static long sv_slot(long vehicle_index, long tick)
+static int32_t sv_slot(int32_t vehicle_index, int32_t tick)
 {
-	extern unsigned long halo_map_generation;
-	long i;
+	extern uint32_t halo_map_generation;
+	int32_t i;
 
 	if (sv.generation != halo_map_generation)
 	{
@@ -417,7 +417,7 @@ static struct unit_datum *sv_player_driver(struct unit_datum *vehicle)
 
 /* the boost's speed this tick, 0 none; LT is the driver's boost: its crouch (h3 controls) or its grenade
 button in the seat */
-static real sv_boost(struct sv_rule const *rule, long slot, struct unit_datum *driver, real cruise, long tick)
+static real sv_boost(struct sv_rule const *rule, int32_t slot, struct unit_datum *driver, real cruise, int32_t tick)
 {
 	boolean held = driver && (TEST_FLAG(driver->unit.control_flags, _unit_control_crouch_modifier_bit) ||
 		TEST_FLAG(driver->unit.control_flags, _unit_control_throw_grenade_bit));
@@ -449,7 +449,7 @@ over the trick, the whole turn 360 deg) */
 #define SV_TRICK_SECONDS 1.8f
 /* (the loop as measured: inverted at ~1.5 s, upright by ~2.5 s - longer than the disc's 1.8: 2.8 s, its half at 1.4) */
 #define SV_LOOP_SECONDS 2.8f
-static boolean sv_banshee_trick(long vehicle_index, struct unit_datum *vehicle, struct unit_datum *driver, long slot, long tick,
+static boolean sv_banshee_trick(int32_t vehicle_index, struct unit_datum *vehicle, struct unit_datum *driver, int32_t slot, int32_t tick,
 	real *speed)
 {
 
@@ -466,7 +466,7 @@ static boolean sv_banshee_trick(long vehicle_index, struct unit_datum *vehicle, 
 		{
 			sv.trick_start[slot] = tick;
 			if (sv.log)
-				platform_log("h3 spec vehicle %ld banshee: trick %s", tick, sv.trick[slot] == 3 ? "loop" : "roll");
+				platform_log("h3 spec vehicle %d banshee: trick %s", tick, sv.trick[slot] == 3 ? "loop" : "roll");
 		}
 	}
 	if (sv.trick_start[slot] == NONE)
@@ -525,11 +525,11 @@ static boolean sv_banshee_trick(long vehicle_index, struct unit_datum *vehicle, 
 	return TRUE;
 }
 
-static void sw_walls(long vehicle_index, struct object_datum *vehicle);
+static void sw_walls(int32_t vehicle_index, struct object_datum *vehicle);
 
 /* (h2_vehicle_boost.c, Halo 2's force model's boost scale) the Banshee on its force
 model (cruise 5.0) boosts to 12.5 while LT is held, x2.5 (its disc peak power); 1 otherwise */
-real h3_spec_vehicle_boost_scale(long vehicle_index)
+real h3_spec_vehicle_boost_scale(int32_t vehicle_index)
 {
 	struct unit_datum *vehicle, *driver;
 	struct sv_rule const *rule;
@@ -548,7 +548,7 @@ real h3_spec_vehicle_boost_scale(long vehicle_index)
 }
 
 /* (h2_vehicle_boost.c, a vehicle's boost for its effects) whether its driver holds its boost now */
-boolean h3_spec_vehicle_boosting(long vehicle_index)
+boolean h3_spec_vehicle_boosting(int32_t vehicle_index)
 {
 	struct unit_datum *vehicle, *driver;
 	struct sv_rule const *rule;
@@ -560,14 +560,14 @@ boolean h3_spec_vehicle_boosting(long vehicle_index)
 }
 
 /* (vehicles.c / h2_vehicle_physics.c, after the force model's update of a moving vehicle) */
-void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
+void h3_spec_vehicle_govern(int32_t vehicle_index, boolean grounded)
 {
 	struct unit_datum *vehicle, *driver;
 	struct sv_rule const *rule;
 	struct sv_more const *more;
 	real_vector3d forward;
 	real f, v, input, wanted, top, boost, grade, previous;
-	long slot, tick;
+	int32_t slot, tick;
 	boolean apply = sv_on(), aircraft, pushed = FALSE, capping = FALSE;
 
 	/* the walls at deep water's edge (on their own switch, sw_walls_on) */
@@ -576,7 +576,7 @@ void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
 	/* (h2_vehphys1.inc: the Warthog, Mongoose and Ghost drive by their own tyres and engine stand-in - no
 	governor, no turn cap, no heading hold; HALO_H3_VEHPHYS1=0 as before) */
 	{
-		boolean vehphys1_handles(long vehicle_index);
+		boolean vehphys1_handles(int32_t vehicle_index);
 
 		if (vehphys1_handles(vehicle_index))
 			return;
@@ -591,7 +591,7 @@ void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
 	/* (a player's driving alone; AI drivers, bots and empty vehicles keep their force model) */
 	if (!(driver = sv_player_driver(vehicle)))
 		return;
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	slot = sv_slot(vehicle_index, tick);
 	aircraft = rule->kind == SV_BANSHEE || rule->kind == SV_HORNET;
 	/* (hands off a tilted or overturned ground vehicle - no push, no cap, no turn limit; an aircraft
@@ -607,7 +607,7 @@ void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
 		sv.bias[slot] = 0.0f;
 		sv.yaw_tick[slot] = -1;
 		if (sv.log)
-			platform_log("h3 spec vehicle %ld %s: tilted (up %.2f): not governed", tick, rule->name, vehicle->object.up.k);
+			platform_log("h3 spec vehicle %d %s: tilted (up %.2f): not governed", tick, rule->name, vehicle->object.up.k);
 		return;
 	}
 	forward = vehicle->object.forward;
@@ -655,7 +655,7 @@ void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
 			sv.bias[slot] = 0.0f;
 			sv.yaw_tick[slot] = -1;
 			if (sv.log)
-				platform_log("h3 spec vehicle %ld %s: stalled: %.2f", tick, rule->name, v);
+				platform_log("h3 spec vehicle %d %s: stalled: %.2f", tick, rule->name, v);
 			return;
 		}
 	}
@@ -817,13 +817,13 @@ void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
 		if (written != v)
 		{
 			real change = (written - v) / TICKS_PER_SECOND;
-			boolean h2_jolt_hull_of(long object_index);
+			boolean h2_jolt_hull_of(int32_t object_index);
 
 			if (h2_jolt_hull_of(vehicle_index))
 			{
 				/* (a vehicle on a rigid hull, Halo 2's force model - the Banshee: its body's velocity is the hull's, so
 				the change given to the hull as an acceleration over the next step) */
-				void h2_jolt_hull_push(long vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning);
+				void h2_jolt_hull_push(int32_t vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning);
 				real_vector3d acceleration, none = { 0.0f, 0.0f, 0.0f };
 
 				scale_vector3d(&forward, (written - v) * TICKS_PER_SECOND, &acceleration);
@@ -880,7 +880,7 @@ void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
 				under a Prowler sliding in a hard turn rolled it in a test drive: up 0.02, rules off 0.96) */
 				rotate_vector_about_axis(&vehicle->object.translational_velocity, &z, sine_value, cosine_value);
 				if (sv.log)
-					platform_log("h3 spec vehicle %ld %s: yaw %.1f deg/s held to %.1f", tick, rule->name, delta * TICKS_PER_SECOND * 57.29578f,
+					platform_log("h3 spec vehicle %d %s: yaw %.1f deg/s held to %.1f", tick, rule->name, delta * TICKS_PER_SECOND * 57.29578f,
 						sv_yaw_cap(rule));
 			}
 		}
@@ -889,7 +889,7 @@ void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
 	sv.yaw[slot] = atan2f(vehicle->object.forward.j, vehicle->object.forward.i);
 	sv.yaw_tick[slot] = tick;
 	if (sv.log)
-		platform_log("h3 spec vehicle %ld %s: input %.2f %.2f boost %.2f ground %d grade %.3f speed %.3f -> %.3f%s%s%s yaw %.1f deg/s up %.2f", tick,
+		platform_log("h3 spec vehicle %d %s: input %.2f %.2f boost %.2f ground %d grade %.3f speed %.3f -> %.3f%s%s%s yaw %.1f deg/s up %.2f", tick,
 			rule->name, input, vehicle->unit.throttle.j, boost, (int)grounded, grade, v, wanted, pushed ? " pushed" : "",
 			capping ? " held" : "", tick < sv.wall_until[slot] ? " (stopped by the world)" : "",
 			vehicle->object.angular_velocity.k * TICKS_PER_SECOND * 57.29578f, vehicle->object.up.k);
@@ -937,9 +937,9 @@ static struct sd_vehicle const sd_turrets[] =
 static struct sd_vehicle const *sd_turret_of(char const *name)
 {
 	size_t length = strlen(name), end;
-	long i;
+	int32_t i;
 
-	for (i = 0; i < (long)NUMBEROF(sd_turrets); i++)
+	for (i = 0; i < (int32_t)NUMBEROF(sd_turrets); i++)
 	{
 		end = strlen(sd_turrets[i].name);
 		if (length >= end && !strcmp(name + length - end, sd_turrets[i].name))
@@ -948,11 +948,11 @@ static struct sd_vehicle const *sd_turret_of(char const *name)
 	return NULL;
 }
 
-static struct sd_vehicle const *sd_vehicle_of(long object_index)
+static struct sd_vehicle const *sd_vehicle_of(int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	char const *name;
-	long i;
+	int32_t i;
 
 	if (!object || object->object.type != _object_type_vehicle || !(name = tag_get_name(object->definition_index)))
 		return NULL;
@@ -960,7 +960,7 @@ static struct sd_vehicle const *sd_vehicle_of(long object_index)
 		return sd_turret_of(name);
 	if (strstr(name, "turret") || strstr(name, "cannon"))
 		return NULL;
-	for (i = 0; i < (long)NUMBEROF(sd_vehicles); i++)
+	for (i = 0; i < (int32_t)NUMBEROF(sd_vehicles); i++)
 	{
 		if (strstr(name, sd_vehicles[i].name))
 			return &sd_vehicles[i];
@@ -976,7 +976,7 @@ or other part riding on the vehicle counts as its surface. Kept until the blast'
 
 static struct
 {
-	long object_index;
+	int32_t object_index;
 	boolean direct;
 } sd_blast = { NONE, FALSE };
 
@@ -990,7 +990,7 @@ static boolean sd_turret_break_on(void)
 	return on;
 }
 
-static struct sd_vehicle const *sd_turret_object(long object_index)
+static struct sd_vehicle const *sd_turret_object(int32_t object_index)
 {
 	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 	char const *name;
@@ -999,7 +999,7 @@ static struct sd_vehicle const *sd_turret_object(long object_index)
 		sd_turret_of(name) : NULL;
 }
 
-void h3_spec_vehicle_blast_begin(long object_index, real_point3d const *epicenter)
+void h3_spec_vehicle_blast_begin(int32_t object_index, real_point3d const *epicenter)
 {
 	struct object_datum *object;
 	struct collision_result collision;
@@ -1029,7 +1029,7 @@ void h3_spec_vehicle_blast_begin(long object_index, real_point3d const *epicente
 	if (collision_test_vector(FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_objects_bit) |
 		FLAG(_collision_test_objects_vehicles_bit), &start, &ray, NONE, &collision) && collision.object_index != NONE)
 	{
-		long hit = collision.object_index;
+		int32_t hit = collision.object_index;
 		struct object_datum *part;
 
 		while (hit != object_index && hit != NONE && (part = object_try_and_get(hit)) != NULL)
@@ -1052,7 +1052,7 @@ void h3_spec_vehicle_blast_end(void)
 
 /* (units.c, a unit asking for a seat) a broken mounted turret seats nobody: the machine gun and the plasma cannon are
 gone, the Shade's wreck has no seat left */
-boolean h3_spec_turret_refuses_seat(long target_unit_index)
+boolean h3_spec_turret_refuses_seat(int32_t target_unit_index)
 {
 	return h3_spec_rules() && sd_turret_break_on() && sd_turret_object(target_unit_index) &&
 		TEST_FLAG(object_get(target_unit_index)->object.damage_flags, _object_dead_bit);
@@ -1061,7 +1061,7 @@ boolean h3_spec_turret_refuses_seat(long target_unit_index)
 /* (damage.c object_damage_body, after the materials) the body fraction a direct hit takes; DAMAGE the engine's; ENGINE_SCALE
 what the engine scaled the hit by before the materials (friendly-fire resistance, the difficulty, the
 vitality's difficulty scale, "only hurt while occupied" - the measured points are an unscaled multiplayer hit's) */
-real h3_spec_vehicle_body_damage(long object_index, long damage_definition_index, boolean area, real spartan_points, real damage,
+real h3_spec_vehicle_body_damage(int32_t object_index, int32_t damage_definition_index, boolean area, real spartan_points, real damage,
 	real engine_scale)
 {
 	static int off = -1;
@@ -1085,7 +1085,7 @@ real h3_spec_vehicle_body_damage(long object_index, long damage_definition_index
 
 		if (unit->unit.driver_object_index == NONE && engine_scale > 0.0f)
 		{
-			long child;
+			int32_t child;
 			boolean ridden = FALSE;
 
 			for (child = unit->object.first_child_object_index; child != NONE && !ridden; child = object_get(child)->object.next_object_index)
@@ -1106,7 +1106,7 @@ real h3_spec_vehicle_body_damage(long object_index, long damage_definition_index
 			points = 114.0f;
 			(void)spartan_points;
 			if (sv.log || getenv("HALO_H3_SPEC_LOG"))
-				platform_log("h3 spec vehicle damage %ld: %s hit by the laser's beam: %.2f points of %.0f (beam %.1f)", (long)game_time_get(),
+				platform_log("h3 spec vehicle damage %d: %s hit by the laser's beam: %.2f points of %.0f (beam %.1f)", (int32_t)game_time_get(),
 					v->name, points, v->vitality, spartan_points);
 			return points / v->vitality * engine_scale;
 		}
@@ -1130,8 +1130,8 @@ real h3_spec_vehicle_body_damage(long object_index, long damage_definition_index
 		if (sd_blast.direct && sd_blast.object_index == object_index && strstr(name, "h3_rocket_launcher"))
 			points = v->rocket;
 		if (sv.log || getenv("HALO_H3_SPEC_LOG"))
-			platform_log("h3 spec vehicle damage %ld: %s in the blast of %s: %.2f points of %.0f%s (the blast's %.2f; the engine's %.4f of its body)",
-				(long)game_time_get(), v->name, name, points, v->vitality, sd_blast.direct && sd_blast.object_index == object_index ?
+			platform_log("h3 spec vehicle damage %d: %s in the blast of %s: %.2f points of %.0f%s (the blast's %.2f; the engine's %.4f of its body)",
+				(int32_t)game_time_get(), v->name, name, points, v->vitality, sd_blast.direct && sd_blast.object_index == object_index ?
 				", burst on it" : "", spartan_points, damage);
 		return points / v->vitality * engine_scale;
 	}
@@ -1162,20 +1162,20 @@ real h3_spec_vehicle_body_damage(long object_index, long damage_definition_index
 	else
 		return damage;
 	if (sv.log)
-		platform_log("h3 spec vehicle damage %ld: %s hit by %s: %.2f points of %.0f (Spartan value %.2f; the engine's %.4f of its body)",
-			(long)game_time_get(), v->name, name, points, v->vitality, spartan_points, damage);
+		platform_log("h3 spec vehicle damage %d: %s hit by %s: %.2f points of %.0f (Spartan value %.2f; the engine's %.4f of its body)",
+			(int32_t)game_time_get(), v->name, name, points, v->vitality, spartan_points, damage);
 	return points / v->vitality * engine_scale;
 }
 
 /* (damage.c, a direct hit on a vehicle, for its riders) a mounted turret's: the machine gun's and the plasma cannon's
 gunner takes the whole hit too - the gun in front of him is no cover -, the Shade's none of it. TRUE: a mounted turret,
 its rider seen to here */
-boolean h3_spec_turret_rider_hit(struct damage_data *damage, long vehicle_index)
+boolean h3_spec_turret_rider_hit(struct damage_data *damage, int32_t vehicle_index)
 {
 	struct object_datum *vehicle = object_try_and_get(vehicle_index);
 	char const *name = vehicle ? tag_get_name(vehicle->definition_index) : NULL;
 	struct sd_vehicle const *v = name && h3_spec_rules() ? sd_turret_of(name) : NULL;
-	long child, next;
+	int32_t child, next;
 
 	if (!v)
 		return FALSE;
@@ -1191,7 +1191,7 @@ boolean h3_spec_turret_rider_hit(struct damage_data *damage, long vehicle_index)
 
 /* (units.c, a vehicle destroyed) spec h3/vehicles.md V2-H5: whether its riders die with it (Warthog, Ghost,
 Prowler, Scorpion, Wraith, Hornet, Elephant) or are thrown out alive (Chopper, Banshee); -1 not a rule's */
-int h3_spec_vehicle_riders_die(long vehicle_index)
+int h3_spec_vehicle_riders_die(int32_t vehicle_index)
 {
 	struct sd_vehicle const *v;
 
@@ -1209,13 +1209,13 @@ int h3_spec_vehicle_riders_die(long vehicle_index)
 
 /* (units.c unit_died, a vehicle) its riders killed in the same update whatever their health (thrown out dead)
 or thrown out alive */
-void h3_spec_vehicle_died(long vehicle_index)
+void h3_spec_vehicle_died(int32_t vehicle_index)
 {
 	int die = h3_spec_vehicle_riders_die(vehicle_index);
 	struct sd_vehicle const *v = sd_vehicle_of(vehicle_index);
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long riders[16], count = 0, i;
+	int32_t riders[16], count = 0, i;
 
 	if (die < 0 || !v)
 		return;
@@ -1227,8 +1227,8 @@ void h3_spec_vehicle_died(long vehicle_index)
 	}
 	for (i = 0; i < count; i++)
 	{
-		void unit_exit_seat_end(long unit_index);
-		void unit_kill(long unit_index);
+		void unit_exit_seat_end(int32_t unit_index);
+		void unit_kill(int32_t unit_index);
 
 		if (die)
 		{
@@ -1239,8 +1239,8 @@ void h3_spec_vehicle_died(long vehicle_index)
 		else
 			unit_exit_seat_end(riders[i]);
 		if (sv.log)
-			platform_log("h3 spec vehicle %ld: %s destroyed: rider %08lx %s", (long)game_time_get(), tag_get_name(object_get(vehicle_index)->definition_index),
-				(unsigned long)riders[i], die ? "killed" : "thrown out alive");
+			platform_log("h3 spec vehicle %d: %s destroyed: rider %08x %s", (int32_t)game_time_get(), tag_get_name(object_get(vehicle_index)->definition_index),
+				(uint32_t)riders[i], die ? "killed" : "thrown out alive");
 	}
 	/* (the machine gun and the plasma cannon go when they break: nothing is left standing, seen or run into, until the
 	level puts another there. The Shade's wreck stays) */
@@ -1264,7 +1264,7 @@ light vehicles' mean, k 40 and v0 0.90, stands in for them (INFERRED, Q-MPG-2). 
 formula's points (a pair struck again within SP_LATCH_TICKS takes nothing: before, a contact every tick did the
 points every tick) */
 #define SP_LATCH_TICKS 15
-boolean h3_spec_splatter(long vehicle_index, long biped_index, long effect_index)
+boolean h3_spec_splatter(int32_t vehicle_index, int32_t biped_index, int32_t effect_index)
 {
 	static struct { char const *name; float k, v0; } const ks[] =
 	{
@@ -1278,19 +1278,19 @@ boolean h3_spec_splatter(long vehicle_index, long biped_index, long effect_index
 	real_vector3d closing;
 	real speed, points;
 	char const *name;
-	long i;
+	int32_t i;
 
-	static struct { long vehicle, biped, tick; } latch[8];
-	static long latch_next;
-	long tick = (long)game_time_get(), k;
+	static struct { int32_t vehicle, biped, tick; } latch[8];
+	static int32_t latch_next;
+	int32_t tick = (int32_t)game_time_get(), k;
 
 	if (off < 0)
 		off = getenv("HALO_H3_SPEC_SPLATTER") && !atoi(getenv("HALO_H3_SPEC_SPLATTER"));
 	if (off || !h3_spec_rules() || !vehicle || !biped || effect_index == NONE || !(name = tag_get_name(vehicle->definition_index)))
 		return FALSE;
-	for (i = 0; i < (long)NUMBEROF(ks) && !strstr(name, ks[i].name); i++)
+	for (i = 0; i < (int32_t)NUMBEROF(ks) && !strstr(name, ks[i].name); i++)
 		;
-	if (i == (long)NUMBEROF(ks))
+	if (i == (int32_t)NUMBEROF(ks))
 		return FALSE;
 	for (k = 0; k < 8; k++)
 	{
@@ -1314,7 +1314,7 @@ boolean h3_spec_splatter(long vehicle_index, long biped_index, long effect_index
 		return FALSE;
 	{
 		struct unit_datum *rammer = (struct unit_datum *)vehicle;
-		long responsible = rammer->unit.driver_object_index != NONE ? rammer->unit.driver_object_index : vehicle_index;
+		int32_t responsible = rammer->unit.driver_object_index != NONE ? rammer->unit.driver_object_index : vehicle_index;
 		struct object_datum *owner = object_get(responsible);
 		struct damage_data damage;
 
@@ -1332,15 +1332,15 @@ boolean h3_spec_splatter(long vehicle_index, long biped_index, long effect_index
 		vehicle: spec h3/physics.md P-11b, h3_spec_physics.c) */
 		SET_FLAG(damage.flags, _damage_area_of_effect_bit, TRUE);
 		{
-			void h3_phys_ram(long vehicle_index);
+			void h3_phys_ram(int32_t vehicle_index);
 
 			h3_phys_ram(vehicle_index);
 			object_cause_damage(&damage, biped_index, NONE, NONE, NONE, NULL);
 			h3_phys_ram(NONE);
 		}
 		if (sv.log)
-			platform_log("h3 spec splatter %ld: %s at %.2f wu/s: %.1f points to %08lx", (long)game_time_get(), ks[i].name, speed, points,
-				(unsigned long)biped_index);
+			platform_log("h3 spec splatter %d: %s at %.2f wu/s: %.1f points to %08x", (int32_t)game_time_get(), ks[i].name, speed, points,
+				(uint32_t)biped_index);
 	}
 	return TRUE;
 }
@@ -1356,30 +1356,30 @@ damage with its amount set to those points, the hijacker its owner. HALO_H3_BOAR
 /* (the game globals' falling damage block: no shared header declares it; physics.c, damage.c and bipeds.c keep the same copy) */
 struct sb_falling_damage
 {
-	long unused0[2];
+	int32_t unused0[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference maximum_distance_damage;
 	struct tag_reference vehicle_hit_environment_damage_effect;
 	struct tag_reference vehicle_killed_unit_damage_effect;
 	struct tag_reference vehicle_collision_damage;
 	struct tag_reference flaming_death_damage;
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
 };
-void h3_spec_boarding_hit(long boarder_index, long occupant_index)
+void h3_spec_boarding_hit(int32_t boarder_index, int32_t occupant_index)
 {
 	static int off = -1;
 	struct object_datum *boarder = object_try_and_get(boarder_index), *occupant = object_try_and_get(occupant_index);
 	struct game_globals *globals = scenario_get_game_globals();
 	struct damage_definition const *definition;
 	struct damage_data damage;
-	long effect_index;
+	int32_t effect_index;
 
 	if (off < 0)
 		off = getenv("HALO_H3_BOARDING_HIT") && !atoi(getenv("HALO_H3_BOARDING_HIT"));
@@ -1404,8 +1404,8 @@ void h3_spec_boarding_hit(long boarder_index, long occupant_index)
 		damage.direction = boarder->object.forward;
 	object_cause_damage(&damage, occupant_index, NONE, NONE, NONE, NULL);
 	if (sv.log || getenv("HALO_H3_SPEC_LOG"))
-		platform_log("h3 spec boarding %ld: %08lx thrown out by %08lx: %.0f points (shield %.3f, body %.3f now)", (long)game_time_get(),
-			(unsigned long)occupant_index, (unsigned long)boarder_index, SB_BOARDING_HIT_POINTS, occupant->object.shield_vitality,
+		platform_log("h3 spec boarding %d: %08x thrown out by %08x: %.0f points (shield %.3f, body %.3f now)", (int32_t)game_time_get(),
+			(uint32_t)occupant_index, (uint32_t)boarder_index, SB_BOARDING_HIT_POINTS, occupant->object.shield_vitality,
 			occupant->object.body_vitality);
 }
 
@@ -1413,7 +1413,7 @@ void h3_spec_boarding_hit(long boarder_index, long occupant_index)
 Chopper, Banshee and Hornet boarding seats put him in it; the Warthog's do not - he drops off beside it 22 updates after
 the driver is thrown out, and gets in as anyone would. Other games' vehicles: in the seat, as before.
 HALO_H3_BOARDING_DROP_OFF=0: in the seat on every vehicle */
-boolean h3_spec_boarding_enters_seat(long vehicle_index)
+boolean h3_spec_boarding_enters_seat(int32_t vehicle_index)
 {
 	static int off = -1;
 	struct object_datum *vehicle = object_try_and_get(vehicle_index);
@@ -1430,22 +1430,22 @@ boolean h3_spec_boarding_enters_seat(long vehicle_index)
 thrown out, as timed in the original: Warthog 55, Chopper 45, Ghost 39, Hornet 32 (the button goes down 14 or 15
 updates before the seat is taken). 0: the board animation's own moment, as before - the Chopper's came 16 updates
 early. HALO_H3_BOARDING_TIMES=0: the animation's on every vehicle */
-long h3_spec_boarding_strike_ticks(long vehicle_index)
+int32_t h3_spec_boarding_strike_ticks(int32_t vehicle_index)
 {
-	static struct { char const *name; long ticks; } const times[] =
+	static struct { char const *name; int32_t ticks; } const times[] =
 	{
 		{ "warthog", 55 }, { "chopper", 45 }, { "ghost", 39 }, { "hornet", 32 },
 	};
 	static int off = -1;
 	struct object_datum *vehicle;
 	char const *name;
-	long k;
+	int32_t k;
 
 	if (off < 0)
 		off = getenv("HALO_H3_BOARDING_TIMES") && !atoi(getenv("HALO_H3_BOARDING_TIMES"));
 	if (off || !h3_spec_rules() || !(vehicle = object_try_and_get(vehicle_index)) || !(name = tag_get_name(vehicle->definition_index)))
 		return 0;
-	for (k = 0; k < (long)NUMBEROF(times); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(times); k++)
 	{
 		if (strstr(name, times[k].name))
 			return times[k].ticks;
@@ -1465,7 +1465,7 @@ static struct { char const *name; float lies, turnover; } const sf_rules[] =
 	{ "banshee", 0.0f, 10.0f }, { "hornet", 0.0f, 10.0f },
 };
 
-static int sf_rule(long definition_index)
+static int sf_rule(int32_t definition_index)
 {
 	char const *name = tag_get_name(definition_index);
 	int i;
@@ -1495,7 +1495,7 @@ be righted; within this of fully inverted RB rights it from either side - measur
 
 /* (players.c) RB rights it only from the side its underside faces (0 of 24 from the other side, the front or
 the back); on its roof from either side */
-boolean h3_spec_vehicle_flip_allowed(long vehicle_index, long unit_index)
+boolean h3_spec_vehicle_flip_allowed(int32_t vehicle_index, int32_t unit_index)
 {
 	struct object_datum *vehicle = object_try_and_get(vehicle_index), *unit = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 	real_vector3d to;
@@ -1522,12 +1522,12 @@ boolean h3_spec_vehicle_flip_allowed(long vehicle_index, long unit_index)
 	}
 	if (sv.log)
 	{
-		static long logged_tick = -1;
+		static int32_t logged_tick = -1;
 
-		if (logged_tick != (long)game_time_get())
+		if (logged_tick != (int32_t)game_time_get())
 		{
-			logged_tick = (long)game_time_get();
-			platform_log("h3 spec vehicle %ld: %s up %.2f: righting from %.2f %.2f %s", logged_tick, tag_get_name(vehicle->definition_index),
+			logged_tick = (int32_t)game_time_get();
+			platform_log("h3 spec vehicle %d: %s up %.2f: righting from %.2f %.2f %s", logged_tick, tag_get_name(vehicle->definition_index),
 				vehicle->object.up.k, unit->object.position.x - vehicle->object.position.x, unit->object.position.y - vehicle->object.position.y,
 				allowed ? "allowed" : "not from this side");
 		}
@@ -1546,7 +1546,7 @@ static boolean sf_never_eject_on(void)
 	return never && h3_spec_rules();
 }
 
-boolean h3_spec_vehicle_ejection_own(long vehicle_index)
+boolean h3_spec_vehicle_ejection_own(int32_t vehicle_index)
 {
 	struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 	int r;
@@ -1586,12 +1586,12 @@ enum { SF_SLOTS = 32 };
 
 static void sf_update(boolean flips)
 {
-	static long lying_vehicle[SF_SLOTS], lying_since[SF_SLOTS];
-	static unsigned long generation = ~0UL;
-	extern unsigned long halo_map_generation;
+	static int32_t lying_vehicle[SF_SLOTS], lying_since[SF_SLOTS];
+	static uint32_t generation = ~0UL;
+	extern uint32_t halo_map_generation;
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long tick = (long)game_time_get(), k;
+	int32_t tick = (int32_t)game_time_get(), k;
 
 	if (generation != halo_map_generation)
 	{
@@ -1609,7 +1609,7 @@ static void sf_update(boolean flips)
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
 		int r = sf_rule(object->definition_index);
-		long slot = NONE, riders[16], count = 0, i;
+		int32_t slot = NONE, riders[16], count = 0, i;
 		struct object_iterator seated;
 		struct object_datum *rider;
 		real tilt, lies;
@@ -1664,15 +1664,15 @@ static void sf_update(boolean flips)
 			lying_vehicle[slot] = iterator.index;
 			lying_since[slot] = tick;
 		}
-		if (tick - lying_since[slot] >= (long)(sf_rules[r].turnover * TICKS_PER_SECOND + 0.5f))
+		if (tick - lying_since[slot] >= (int32_t)(sf_rules[r].turnover * TICKS_PER_SECOND + 0.5f))
 		{
-			void unit_exit_seat_end(long unit_index);
+			void unit_exit_seat_end(int32_t unit_index);
 
 			for (i = 0; i < count; i++)
 			{
 				unit_exit_seat_end(riders[i]);
 				if (sv.log)
-					platform_log("h3 spec vehicle %ld: %s lies at %.0f deg: rider %08lx thrown out", tick, sf_rules[r].name, tilt, (unsigned long)riders[i]);
+					platform_log("h3 spec vehicle %d: %s lies at %.0f deg: rider %08x thrown out", tick, sf_rules[r].name, tilt, (uint32_t)riders[i]);
 			}
 			lying_vehicle[slot] = NONE;
 		}
@@ -1725,7 +1725,7 @@ struct sw_triangle
 };
 
 static struct sw_triangle sw_staged[SW_MAXIMUM_TRIANGLES], sw_live[SW_MAXIMUM_TRIANGLES];
-static long sw_staged_count, sw_live_count;
+static int32_t sw_staged_count, sw_live_count;
 static int sw_off = -1;
 
 static boolean sw_on(void)
@@ -1741,9 +1741,9 @@ static int sw_walls_mode = -1;
 
 /* the entry that acts on this map (as measured): NONE none; *roof: flyers only, downward
 faces only (Sandtrap entry 1) */
-static long sw_map_entry(boolean *roof)
+static int32_t sw_map_entry(boolean *roof)
 {
-	extern long global_scenario_index;
+	extern int32_t global_scenario_index;
 	char const *scenario = global_scenario_index != NONE ? tag_get_name(global_scenario_index) : NULL;
 
 	*roof = FALSE;
@@ -1770,7 +1770,7 @@ sandtrap puts it back) */
 
 static boolean sw_map_named(void)
 {
-	extern long global_scenario_index;
+	extern int32_t global_scenario_index;
 	char const *scenario = global_scenario_index != NONE ? tag_get_name(global_scenario_index) : NULL;
 	char const *maps = sw_walls_maps[0] ? sw_walls_maps : SW_DEFAULT_MAPS;
 
@@ -1788,7 +1788,7 @@ static boolean sw_map_named(void)
 /* High Ground: the beach part of its entry 0 only (on its map, unless "highground-all" is named) */
 static boolean sw_highground_beach_only(void)
 {
-	extern long global_scenario_index;
+	extern int32_t global_scenario_index;
 	char const *scenario = global_scenario_index != NONE ? tag_get_name(global_scenario_index) : NULL;
 
 	return scenario && strstr(scenario, "deadlock") && !strstr(sw_walls_maps, "highground-all");
@@ -1822,10 +1822,10 @@ void h3_soft_ceilings_begin(void)
 }
 
 /* (h3_level.c) one soft ceiling triangle of the kind KIND (0 the walls'); 17 reals */
-void h3_soft_ceiling_add(long kind, float const values[17])
+void h3_soft_ceiling_add(int32_t kind, float const values[17])
 {
 	struct sw_triangle *t;
-	long entry = kind >> 8;
+	int32_t entry = kind >> 8;
 
 	/* (KIND carries the list entry in bits 8 and up) */
 	kind &= 0xFF;
@@ -1843,11 +1843,11 @@ void h3_soft_ceilings_commit(void)
 {
 	memcpy(sw_live, sw_staged, sizeof(sw_live[0]) * (size_t)sw_staged_count);
 	sw_live_count = sw_staged_count;
-	platform_log("h3 spec: %ld soft ceiling wall triangles (spec h3/vehicles.md V2-W3)", sw_live_count);
+	platform_log("h3 spec: %d soft ceiling wall triangles (spec h3/vehicles.md V2-W3)", sw_live_count);
 }
 
 /* (physics.c) a Halo 3 vehicle's mass point sees no water */
-real h3_spec_object_water_depth(long object_index, real depth)
+real h3_spec_object_water_depth(int32_t object_index, real depth)
 {
 	struct object_datum *object;
 
@@ -1859,7 +1859,7 @@ real h3_spec_object_water_depth(long object_index, real depth)
 /* (physics.c) the ground a Halo 3 level's surface (object_index NONE) or one of its objects is to a vehicle's mass points:
 dirt and metal, whatever their materials. Its vehicles' grip was measured so, from before the surfaces had their materials'
 types (h3_level.c), and Halo 3's own grip is not Halo CE's materials' */
-short h3_spec_vehicle_ground_material(long object_index, short material_type)
+short h3_spec_vehicle_ground_material(int32_t object_index, short material_type)
 {
 	struct object_datum *object;
 
@@ -1874,7 +1874,7 @@ short h3_spec_vehicle_ground_material(long object_index, short material_type)
 
 /* (vehicles.c, a hover vehicle's lift: pass 4) the depth under it, as the mass points' - unless HALO_H3_SPEC_WATER_HOVER=0
 (the stock lift off in water deeper than 0.5) */
-real h3_spec_hover_water_depth(long object_index, real depth)
+real h3_spec_hover_water_depth(int32_t object_index, real depth)
 {
 	static int off = -1;
 
@@ -1916,11 +1916,11 @@ static boolean sw_inside(struct sw_triangle const *t, float const p[3])
 /* (h3_spec_vehicle_govern, each moving vehicle's tick after its force model; h3_spec_vehicles_update, each player on
 foot) an object moving into an acting ceiling triangle from either side loses the speed into it (a dead stop
 driving straight in, sliding along it otherwise) and is kept SW_MARGIN on the side it came from */
-static void sw_walls(long object_index, struct object_datum *object)
+static void sw_walls(int32_t object_index, struct object_datum *object)
 {
 	float c[3] = { object->object.position.x, object->object.position.y, object->object.position.z };
 	real_vector3d *u = &object->object.translational_velocity;
-	long i, entry = NONE;
+	int32_t i, entry = NONE;
 	int mode;
 	boolean flyer = FALSE, roof = FALSE;
 	struct sv_rule const *rule;
@@ -1986,11 +1986,11 @@ static void sw_walls(long object_index, struct object_datum *object)
 		if (sv.log)
 		{
 			/* (which object, and a biped's player - local or not - so a bot's or a joined player's stop shows) */
-			long player_index = TEST_FLAG(_object_mask_unit, object->object.type) ? ((struct unit_datum *)object)->unit.player_index : NONE;
+			int32_t player_index = TEST_FLAG(_object_mask_unit, object->object.type) ? ((struct unit_datum *)object)->unit.player_index : NONE;
 			struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
-			platform_log("h3 spec wall %ld: %s %lx%s stopped against soft ceiling entry %d at %.2f %.2f %.2f (%.2f wu/s into it)", (long)game_time_get(),
-				tag_get_name(object->definition_index), (unsigned long)object_index,
+			platform_log("h3 spec wall %d: %s %x%s stopped against soft ceiling entry %d at %.2f %.2f %.2f (%.2f wu/s into it)", (int32_t)game_time_get(),
+				tag_get_name(object->definition_index), (uint32_t)object_index,
 				!player ? "" : player->local_player_index != NONE ? " (local player)" : mpbots_player_is_bot(player_index) ? " (bot)" : " (remote player)",
 				(int)t->entry, c[0], c[1], c[2], -into * side * TICKS_PER_SECOND);
 		}
@@ -2071,11 +2071,11 @@ static struct sc_track const sc_tracks[] =
 static struct sc_track const *sc_track_of(struct sc_rule const *rule)
 {
 	static int off = -1;
-	long k;
+	int32_t k;
 
 	if (off < 0)
 		off = getenv("HALO_H3_SPEC_CAMERA_TRACK") && !atoi(getenv("HALO_H3_SPEC_CAMERA_TRACK"));
-	for (k = 0; !off && k < (long)NUMBEROF(sc_tracks); k++)
+	for (k = 0; !off && k < (int32_t)NUMBEROF(sc_tracks); k++)
 	{
 		if (!strcmp(sc_tracks[k].name, rule->name))
 			return &sc_tracks[k];
@@ -2111,12 +2111,12 @@ static boolean sc_on(void)
 	return !sc_off && h3_spec_rules();
 }
 
-static struct sc_rule const *sc_rule_of(long vehicle_index, short seat_index)
+static struct sc_rule const *sc_rule_of(int32_t vehicle_index, short seat_index)
 {
 	struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 	struct unit_definition *definition;
 	char const *name;
-	long r;
+	int32_t r;
 
 	if (!vehicle || vehicle->object.type != _object_type_vehicle || seat_index < 0)
 		return NULL;
@@ -2130,7 +2130,7 @@ static struct sc_rule const *sc_rule_of(long vehicle_index, short seat_index)
 	name = tag_get_name(vehicle->definition_index);
 	if (!name)
 		return NULL;
-	for (r = 0; r < (long)NUMBEROF(sc_rules); r++)
+	for (r = 0; r < (int32_t)NUMBEROF(sc_rules); r++)
 	{
 		if (strstr(name, sc_rules[r].name))
 			return &sc_rules[r];
@@ -2139,7 +2139,7 @@ static struct sc_rule const *sc_rule_of(long vehicle_index, short seat_index)
 }
 
 /* (director.c) boarding cuts to the chase camera, no glide in, as in the original game */
-boolean h3_chase_camera_cut(long unit_index)
+boolean h3_chase_camera_cut(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? (struct unit_datum *)object_try_and_get(unit_index) : NULL;
 
@@ -2149,7 +2149,7 @@ boolean h3_chase_camera_cut(long unit_index)
 
 /* (following_camera.c) the driver's camera of a Halo 3 vehicle, as
 measured; FALSE: the stock track */
-boolean h3_chase_camera_place(long vehicle_index, short seat_index, real *pitch, real yaw, real_point3d *position,
+boolean h3_chase_camera_place(int32_t vehicle_index, short seat_index, real *pitch, real yaw, real_point3d *position,
 	real_vector3d *offset, real *depth, real_vector3d *forward)
 {
 	struct sc_rule const *rule = sc_on() ? sc_rule_of(vehicle_index, seat_index) : NULL;
@@ -2262,7 +2262,7 @@ heading in the update a local player is attached to a driver's seat; the
 look's pitch held to the seat's limits */
 void h3_spec_vehicles_update(void)
 {
-	static long last_parent[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
+	static int32_t last_parent[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
 	short local;
 
 	if (sf_on() || sf_stuck_out_on())
@@ -2295,7 +2295,7 @@ void h3_spec_vehicles_update(void)
 		{
 			for (local = 0; local < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local++)
 			{
-				long player_index = local_player_get_player_index(local);
+				int32_t player_index = local_player_get_player_index(local);
 				struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 				struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 
@@ -2308,10 +2308,10 @@ void h3_spec_vehicles_update(void)
 		return;
 	for (local = 0; local < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local++)
 	{
-		long player_index = local_player_get_player_index(local);
+		int32_t player_index = local_player_get_player_index(local);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		struct unit_datum *unit = player && player->unit_index != NONE ? (struct unit_datum *)object_try_and_get(player->unit_index) : NULL;
-		long parent = unit ? unit->object.parent_object_index : NONE;
+		int32_t parent = unit ? unit->object.parent_object_index : NONE;
 		struct sc_rule const *rule = parent != NONE ? sc_rule_of(parent, unit->unit.parent_seat_index) : NULL;
 
 		if (rule && parent != last_parent[local])
@@ -2324,7 +2324,7 @@ void h3_spec_vehicles_update(void)
 			{
 				player_control_set_facing(local, &heading);
 				if (sv.log)
-					platform_log("h3 spec camera %ld: local player %d boarded %s: look turned to its heading %.1f", (long)game_time_get(),
+					platform_log("h3 spec camera %d: local player %d boarded %s: look turned to its heading %.1f", (int32_t)game_time_get(),
 						(int)local, rule->name, (double)atan2f(heading.j, heading.i) * 57.29578);
 			}
 		}
@@ -2347,15 +2347,15 @@ void h3_spec_vehicles_update(void)
 
 /* (director.c) a Halo 3 vehicle's every seat third person (the disc's seats all are; the stand-in's passenger
 seats were not). HALO_H3_SPEC_CAMERA=0: the seat's own flag */
-boolean h3_vehicle_seat_third_person(long vehicle_index)
+boolean h3_vehicle_seat_third_person(int32_t vehicle_index)
 {
 	struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 	char const *name;
-	long r;
+	int32_t r;
 
 	if (!vehicle || vehicle->object.type != _object_type_vehicle || !sc_on() || !(name = tag_get_name(vehicle->definition_index)))
 		return FALSE;
-	for (r = 0; r < (long)NUMBEROF(sc_rules); r++)
+	for (r = 0; r < (int32_t)NUMBEROF(sc_rules); r++)
 	{
 		if (strstr(name, sc_rules[r].name))
 			return TRUE;
@@ -2366,7 +2366,7 @@ boolean h3_vehicle_seat_third_person(long vehicle_index)
 /* (hud.c) the flip prompt's words after the button with the Halo 3
 vehicle's own name: the stand-in rig's name ("flip Ghost" on a Wraith) is
 not the vehicle's. NULL: the stock prompt */
-wchar_t const *h3_vehicle_flip_prompt(long vehicle_index)
+wchar_t const *h3_vehicle_flip_prompt(int32_t vehicle_index)
 {
 	static struct { char const *part; wchar_t const *words; } const names[] =
 	{
@@ -2377,12 +2377,12 @@ wchar_t const *h3_vehicle_flip_prompt(long vehicle_index)
 	};
 	struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 	char const *name;
-	long i;
+	int32_t i;
 	boolean halo3_mode_active(void);
 
 	if (!vehicle || !halo3_mode_active() || (name = tag_get_name(vehicle->definition_index)) == NULL)
 		return NULL;
-	for (i = 0; i < (long)NUMBEROF(names); i++)
+	for (i = 0; i < (int32_t)NUMBEROF(names); i++)
 	{
 		if (strstr(name, names[i].part))
 			return names[i].words;
@@ -2392,7 +2392,7 @@ wchar_t const *h3_vehicle_flip_prompt(long vehicle_index)
 
 /* (hud.c) the enter prompt's words after the button with the Halo 3 vehicle's own name: the stand-in's seat
 text named the stand-in ("driver seat of Ghost" on a Wraith). NULL: the stock prompt */
-wchar_t const *h3_vehicle_seat_prompt(long vehicle_index, short seat_index, boolean evict)
+wchar_t const *h3_vehicle_seat_prompt(int32_t vehicle_index, short seat_index, boolean evict)
 {
 	static struct { char const *part; wchar_t const *name; } const names[] =
 	{
@@ -2406,7 +2406,7 @@ wchar_t const *h3_vehicle_seat_prompt(long vehicle_index, short seat_index, bool
 	struct unit_seat const *seat;
 	wchar_t const *verb;
 	char const *name;
-	long i;
+	int32_t i;
 
 	if (!vehicle || vehicle->object.type != _object_type_vehicle || seat_index < 0 || !halo3_mode_active() ||
 		!(name = tag_get_name(vehicle->definition_index)))
@@ -2423,7 +2423,7 @@ wchar_t const *h3_vehicle_seat_prompt(long vehicle_index, short seat_index, bool
 		};
 		size_t length = strlen(name), end;
 
-		for (i = 0; i < (long)NUMBEROF(turrets); i++)
+		for (i = 0; i < (int32_t)NUMBEROF(turrets); i++)
 		{
 			end = strlen(turrets[i].end);
 			if (length >= end && !strcmp(name + length - end, turrets[i].end))
@@ -2432,9 +2432,9 @@ wchar_t const *h3_vehicle_seat_prompt(long vehicle_index, short seat_index, bool
 	}
 	if (strstr(name, "turret"))
 		return NULL;
-	for (i = 0; i < (long)NUMBEROF(names) && !strstr(name, names[i].part); i++)
+	for (i = 0; i < (int32_t)NUMBEROF(names) && !strstr(name, names[i].part); i++)
 		;
-	if (i == (long)NUMBEROF(names))
+	if (i == (int32_t)NUMBEROF(names))
 		return NULL;
 	definition = unit_definition_get(vehicle->definition_index);
 	if (seat_index >= definition->unit.seats.count)
@@ -2450,11 +2450,11 @@ wchar_t const *h3_vehicle_seat_prompt(long vehicle_index, short seat_index, bool
 		verb = L" to ride in ";
 	{
 		/* (the game's 16-bit characters: no wide printf) */
-		long length = 0, k;
+		int32_t length = 0, k;
 
-		for (k = 0; verb[k] && length < (long)NUMBEROF(text) - 1; k++)
+		for (k = 0; verb[k] && length < (int32_t)NUMBEROF(text) - 1; k++)
 			text[length++] = verb[k];
-		for (k = 0; names[i].name[k] && length < (long)NUMBEROF(text) - 1; k++)
+		for (k = 0; names[i].name[k] && length < (int32_t)NUMBEROF(text) - 1; k++)
 			text[length++] = names[i].name[k];
 		text[length] = 0;
 	}
@@ -2477,7 +2477,7 @@ boolean h3_camera_switch_by_pad(void)
 
 #else
 
-void h3_spec_vehicle_govern(long vehicle_index, boolean grounded)
+void h3_spec_vehicle_govern(int32_t vehicle_index, boolean grounded)
 {
 	(void)vehicle_index;
 	(void)grounded;
@@ -2487,13 +2487,13 @@ void h3_spec_vehicles_update(void)
 {
 }
 
-boolean h3_chase_camera_cut(long unit_index)
+boolean h3_chase_camera_cut(int32_t unit_index)
 {
 	(void)unit_index;
 	return FALSE;
 }
 
-boolean h3_chase_camera_place(long vehicle_index, short seat_index, real *pitch, real yaw, real_point3d *position,
+boolean h3_chase_camera_place(int32_t vehicle_index, short seat_index, real *pitch, real yaw, real_point3d *position,
 	real_vector3d *offset, real *depth, real_vector3d *forward)
 {
 	(void)vehicle_index, (void)seat_index, (void)pitch, (void)yaw, (void)position, (void)offset, (void)depth, (void)forward;
@@ -2505,49 +2505,49 @@ boolean h3_camera_switch_by_pad(void)
 	return TRUE;
 }
 
-boolean h3_vehicle_seat_third_person(long vehicle_index)
+boolean h3_vehicle_seat_third_person(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return FALSE;
 }
 
-wchar_t const *h3_vehicle_flip_prompt(long vehicle_index)
+wchar_t const *h3_vehicle_flip_prompt(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return NULL;
 }
 
-wchar_t const *h3_vehicle_seat_prompt(long vehicle_index, short seat_index, boolean evict)
+wchar_t const *h3_vehicle_seat_prompt(int32_t vehicle_index, short seat_index, boolean evict)
 {
 	(void)vehicle_index, (void)seat_index, (void)evict;
 	return NULL;
 }
 
-void h3_spec_boarding_hit(long boarder_index, long occupant_index)
+void h3_spec_boarding_hit(int32_t boarder_index, int32_t occupant_index)
 {
 	(void)boarder_index, (void)occupant_index;
 }
 
-boolean h3_spec_boarding_enters_seat(long vehicle_index)
+boolean h3_spec_boarding_enters_seat(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return TRUE;
 }
 
-long h3_spec_boarding_strike_ticks(long vehicle_index)
+int32_t h3_spec_boarding_strike_ticks(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return 0;
 }
 
-real h3_spec_vehicle_body_damage(long object_index, long damage_definition_index, boolean area, real spartan_points, real damage,
+real h3_spec_vehicle_body_damage(int32_t object_index, int32_t damage_definition_index, boolean area, real spartan_points, real damage,
 	real engine_scale)
 {
 	(void)object_index, (void)damage_definition_index, (void)area, (void)spartan_points, (void)engine_scale;
 	return damage;
 }
 
-void h3_spec_vehicle_blast_begin(long object_index, real_point3d const *epicenter)
+void h3_spec_vehicle_blast_begin(int32_t object_index, real_point3d const *epicenter)
 {
 	(void)object_index, (void)epicenter;
 }
@@ -2556,48 +2556,48 @@ void h3_spec_vehicle_blast_end(void)
 {
 }
 
-boolean h3_spec_turret_refuses_seat(long target_unit_index)
+boolean h3_spec_turret_refuses_seat(int32_t target_unit_index)
 {
 	(void)target_unit_index;
 	return FALSE;
 }
 
-int h3_spec_vehicle_riders_die(long vehicle_index)
+int h3_spec_vehicle_riders_die(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return -1;
 }
 
-void h3_spec_vehicle_died(long vehicle_index)
+void h3_spec_vehicle_died(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 }
 
-boolean h3_spec_splatter(long vehicle_index, long biped_index, long effect_index)
+boolean h3_spec_splatter(int32_t vehicle_index, int32_t biped_index, int32_t effect_index)
 {
 	(void)vehicle_index, (void)biped_index, (void)effect_index;
 	return FALSE;
 }
 
-boolean h3_spec_vehicle_flip_allowed(long vehicle_index, long unit_index)
+boolean h3_spec_vehicle_flip_allowed(int32_t vehicle_index, int32_t unit_index)
 {
 	(void)vehicle_index, (void)unit_index;
 	return TRUE;
 }
 
-real h3_spec_vehicle_boost_scale(long vehicle_index)
+real h3_spec_vehicle_boost_scale(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return 1.0f;
 }
 
-boolean h3_spec_vehicle_boosting(long vehicle_index)
+boolean h3_spec_vehicle_boosting(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return FALSE;
 }
 
-boolean h3_spec_vehicle_ejection_own(long vehicle_index)
+boolean h3_spec_vehicle_ejection_own(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return FALSE;
@@ -2607,7 +2607,7 @@ void h3_soft_ceilings_begin(void)
 {
 }
 
-void h3_soft_ceiling_add(long kind, float const values[17])
+void h3_soft_ceiling_add(int32_t kind, float const values[17])
 {
 	(void)kind, (void)values;
 }
@@ -2616,13 +2616,13 @@ void h3_soft_ceilings_commit(void)
 {
 }
 
-real h3_spec_object_water_depth(long object_index, real depth)
+real h3_spec_object_water_depth(int32_t object_index, real depth)
 {
 	(void)object_index;
 	return depth;
 }
 
-short h3_spec_vehicle_ground_material(long object_index, short material_type)
+short h3_spec_vehicle_ground_material(int32_t object_index, short material_type)
 {
 	(void)object_index;
 	return material_type;
@@ -2633,7 +2633,7 @@ boolean h3_spec_vehicle_water_current(void)
 	return TRUE;
 }
 
-real h3_spec_hover_water_depth(long object_index, real depth)
+real h3_spec_hover_water_depth(int32_t object_index, real depth)
 {
 	(void)object_index;
 	return depth;

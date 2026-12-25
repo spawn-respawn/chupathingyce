@@ -32,7 +32,7 @@ static int failures;
 int main(void)
 {
 	struct delta_only rules;
-	unsigned long now = 1000;
+	uint32_t now = 1000;
 	int step;
 
 	delta_only_reset(&rules);
@@ -50,7 +50,7 @@ int main(void)
 	/* a Delta machine: never, even if its session is lost later */
 	CHECK(delta_only_step(&rules, 2, 1, _delta_only_delta, now) == _delta_only_nothing);
 	for (step = 0; step < 100; step++)
-		CHECK(delta_only_step(&rules, 2, 1, _delta_only_legacy, now + (unsigned long)step * 1000) == _delta_only_nothing);
+		CHECK(delta_only_step(&rules, 2, 1, _delta_only_legacy, now + (uint32_t)step * 1000) == _delta_only_nothing);
 
 	/* a Legacy machine: told, then dropped once its game had time to show
 	the line, then tried again until it's gone */

@@ -32,10 +32,10 @@ void server_combat_update(void);
 
 /* (game_events.c, from damage.c, weapons.c and game_stats.c) a unit took
 damage; a trigger made projectiles; a player died */
-void server_combat_damage(long object_index, long definition_index, long owner_player_index, long owner_object_index,
+void server_combat_damage(int32_t object_index, int32_t definition_index, int32_t owner_player_index, int32_t owner_object_index,
 	short category, int area_of_effect, int headshot, float amount, int killing);
-void server_combat_shots(long owner_object_index, long weapon_definition_index, short count);
-void server_combat_player_killed(long killing_player_index, long dead_player_index, int friendly_fire);
+void server_combat_shots(int32_t owner_object_index, int32_t weapon_definition_index, short count);
+void server_combat_player_killed(int32_t killing_player_index, int32_t dead_player_index, int friendly_fire);
 
 #endif
 

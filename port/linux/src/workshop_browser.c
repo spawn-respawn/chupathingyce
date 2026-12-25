@@ -771,7 +771,7 @@ int workshop_browser_setup_press(int index)
 
 static struct
 {
-	unsigned long looked;
+	uint32_t looked;
 	int found[STEAM_TITLE_COUNT];
 	/* the last state seen, to look at the folders again once one is in */
 	int was[STEAM_TITLE_COUNT];
@@ -810,7 +810,7 @@ static int title_look(int title)
 
 int workshop_browser_title_found(int title)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int index;
 
 	if (title < 0 || title >= STEAM_TITLE_COUNT)

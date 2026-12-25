@@ -154,7 +154,7 @@ void h2_dialogue_update(void);
 
 /* the voice of a unit (its model variant's dialogue tag), NONE: none - the
 unit speaks as this engine has it */
-short h2_dialogue_unit_voice(long unit_index);
+short h2_dialogue_unit_voice(int32_t unit_index);
 /* the name of a voice */
 char const *h2_dialogue_voice_name(short voice);
 
@@ -162,45 +162,45 @@ char const *h2_dialogue_voice_name(short voice);
 2 level: TRUE when Halo 2's dialogue took it (this engine's rules skip it) */
 boolean h2_dialogue_communication(
 	short communication_type,
-	long subject_unit_index,
-	long cause_unit_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	short hostility,
 	short damage_category);
 /* (unit_dialogue.c) a unit hurt or killed: its involuntary line; TRUE when
 Halo 2's dialogue took it (*spoke: whether a line was spoken) */
 boolean h2_dialogue_damage(
-	long unit_index,
+	int32_t unit_index,
 	boolean died,
 	boolean died_instantly,
 	short damage_category,
-	long responsible_unit_index,
+	int32_t responsible_unit_index,
 	boolean *spoke);
 /* a Halo 2 dialogue event raised by the AI itself */
 void h2_dialogue_event(
 	short dialogue_type,
-	long subject_unit_index,
-	long cause_unit_index,
+	int32_t subject_unit_index,
+	int32_t cause_unit_index,
 	short damage_category);
 /* (h2_ai.c) a squad's order ended with a dialogue type (1 advance, 2 charge,
 3 fall back, 4 retreat, 5 move on, 6 arrival, 7 enter vehicle, 8 exit
 vehicle, 9 follow player, 10 leave player, 11 support): Halo 2's new order
 event on the squad (one of its units) */
-void h2_dialogue_squad_order(long unit_index, short ending_dialogue_type);
+void h2_dialogue_squad_order(int32_t unit_index, short ending_dialogue_type);
 /* an involuntary vocalization of a unit (flee, cower, surprise, panic...) */
-boolean h2_dialogue_involuntary(long unit_index, short involuntary_type);
+boolean h2_dialogue_involuntary(int32_t unit_index, short involuntary_type);
 /* (h2_ai.c h2_ai_behaviour_voice) a vocalization a Halo 2 behaviour makes
 by name (the cower behaviour's "cower"): the unit's
 involuntary vocalization when the involuntary table names it (Halo 2's cower
 update speaks involuntary type 13), else the named vocalization - either way
 through this file's rules (priority, repeat delay, skip fraction); TRUE: spoken */
-boolean h2_dialogue_behaviour_voice(long unit_index, char const *vocalization_name);
+boolean h2_dialogue_behaviour_voice(int32_t unit_index, char const *vocalization_name);
 
 /* (unit_dialogue.c) a Halo 2 speech item's sound started on its unit: the
 sound index (NONE: not heard) and the line's length */
-long h2_dialogue_speech_play(long unit_index, short vocalization_type, real *seconds);
+int32_t h2_dialogue_speech_play(int32_t unit_index, short vocalization_type, real *seconds);
 /* (unit_dialogue.c) the AI told of a line (its notification delay): the
 listeners' responses */
-void h2_dialogue_speech_notified(long unit_index, short vocalization_type);
+void h2_dialogue_speech_notified(int32_t unit_index, short vocalization_type);
 /* the name of a Halo 2 vocalization carried in a speech item */
 char const *h2_dialogue_vocalization_name(short vocalization_type);
 

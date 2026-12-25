@@ -166,7 +166,7 @@ struct pose
 struct node
 {
 	char name[H2_OBJANIM_NAME_SIZE];
-	unsigned long id;
+	uint32_t id;
 	short parent, first_child, next_sibling;
 	float translation[3];
 	float rotation[4];          /* this engine's convention */
@@ -176,8 +176,8 @@ struct node
 
 struct h2_objanim
 {
-	long tag;
-	unsigned long group;        /* 'mach', 'ctrl' */
+	int32_t tag;
+	uint32_t group;        /* 'mach', 'ctrl' */
 	char name[64];
 
 	short node_count;
@@ -200,12 +200,12 @@ builder's heap; Halo CE's tag keeps two words each) */
 	unsigned long long rotation_flags, translation_flags, scale_flags;
 	short frame_size;
 	unsigned char *frames;
-	long frames_size;
+	int32_t frames_size;
 	unsigned char *defaults;
-	long defaults_size;
+	int32_t defaults_size;
 
 	/* the device */
-	unsigned long device_flags;
+	uint32_t device_flags;
 	float power_speed, power_acceleration;
 	float position_speed, position_acceleration;
 	float depowered_speed, depowered_acceleration;
@@ -224,20 +224,20 @@ builder's heap; Halo CE's tag keeps two words each) */
 	/* (a control) its action's text, this engine's prompt's part after
 	"Press [action] to": Halo 2's English, its button icons left out */
 	unsigned short action_text[H2_OBJANIM_ACTION_TEXT_SIZE];
-	long sounds[NUMBER_OF_H2_OBJANIM_SOUNDS];
+	int32_t sounds[NUMBER_OF_H2_OBJANIM_SOUNDS];
 
 	/* the collision: each node's Halo 2 BSP (its 8 blocks' address), 0 none */
-	unsigned long node_bsp[H2_OBJANIM_MAXIMUM_NODES];
+	uint32_t node_bsp[H2_OBJANIM_MAXIMUM_NODES];
 	short collision_nodes, collision_dropped;
 };
 
 /* ---------- private code: bytes and quaternions */
 
-H2_ALIGN static unsigned long read32(void const *p)
+H2_ALIGN static uint32_t read32(void const *p)
 {
 	unsigned char const *b = p;
 
-	return (unsigned long)b[0] | ((unsigned long)b[1] << 8) | ((unsigned long)b[2] << 16) | ((unsigned long)b[3] << 24);
+	return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
 
 H2_ALIGN static short read16(void const *p)
@@ -255,7 +255,7 @@ H2_ALIGN static float readf(void const *p)
 	return f;
 }
 
-H2_ALIGN static void write32(void *p, unsigned long v)
+H2_ALIGN static void write32(void *p, uint32_t v)
 {
 	unsigned char *b = p;
 
@@ -265,7 +265,7 @@ H2_ALIGN static void write32(void *p, unsigned long v)
 	b[3] = (unsigned char)(v >> 24);
 }
 
-H2_ALIGN static void write16(void *p, long v)
+H2_ALIGN static void write16(void *p, int32_t v)
 {
 	unsigned char *b = p;
 
@@ -324,24 +324,24 @@ H2_ALIGN static void h2q_lerp(float const *a, float const *b, float t, float *ou
 H2_ALIGN static short compress_component(float v)
 {
 	v = v < -1.0f ? -1.0f : v > 1.0f ? 1.0f : v;
-	return (short)(long)floorf(v * 32767.0f + 0.5f);
+	return (short)(int32_t)floorf(v * 32767.0f + 0.5f);
 }
 
 /* ---------- private code: strings */
 
-H2_ALIGN static void string_of(struct h2_cache *cache, unsigned long id, char *out, long size)
+H2_ALIGN static void string_of(struct h2_cache *cache, uint32_t id, char *out, int32_t size)
 {
 	if (!h2_cache_string(cache, id, out, size))
-		snprintf(out, (size_t)size, "node %lx", id & 0xFFFFFFUL);
+		snprintf(out, (size_t)size, "node %x", id & 0xFFFFFFUL);
 	out[size - 1] = 0;
 }
 
 /* ---------- private code: decoding Halo 2's */
 
 /* the nodes a flag set (bytes wide) names, in order */
-H2_ALIGN static long flag_nodes(unsigned char const *flags, int bytes, long node_count, short *out)
+H2_ALIGN static int32_t flag_nodes(unsigned char const *flags, int bytes, int32_t node_count, short *out)
 {
-	long n = 0, i;
+	int32_t n = 0, i;
 
 	for (i = 0; i < node_count && i < 8 * bytes && i < 64; i++)
 	{
@@ -356,11 +356,11 @@ model_nodes) for the graph's nodes the flags (rotation, translation,
 scale: flag_bytes each) name, mapped to the model's by map; FALSE if it is
 not one this reads - h2_animation.c's codec_decode */
 H2_ALIGN static boolean codec_decode(struct pose *poses, unsigned char *sets, short frames, short model_nodes,
-	unsigned char const *d, unsigned long size, unsigned char const *flags, int flag_bytes, long graph_nodes,
+	unsigned char const *d, uint32_t size, unsigned char const *flags, int flag_bytes, int32_t graph_nodes,
 	short const *map, short *codec_out)
 {
 	short rotated[64], translated[64], scaled[64];
-	long nr, nt, ns, f, i;
+	int32_t nr, nt, ns, f, i;
 	unsigned char codec;
 
 	if (size < 12)
@@ -375,15 +375,15 @@ H2_ALIGN static boolean codec_decode(struct pose *poses, unsigned char *sets, sh
 		*codec_out = codec;
 	if (codec == 1 || codec == 3 || codec == 8)
 	{
-		unsigned long toff, soff, quaternion_size = codec == 8 ? 16 : 8;
-		long n = codec == 1 ? 1 : frames;
+		uint32_t toff, soff, quaternion_size = codec == 8 ? 16 : 8;
+		int32_t n = codec == 1 ? 1 : frames;
 
 		if (size < 32)
 			return FALSE;
 		toff = read32(d + 12);
 		soff = read32(d + 16);
-		if (32 + (unsigned long)(nr * n) * quaternion_size > size || toff > size || (unsigned long)(nt * n) * 12 > size - toff ||
-			soff > size || (unsigned long)(ns * n) * 4 > size - soff)
+		if (32 + (uint32_t)(nr * n) * quaternion_size > size || toff > size || (uint32_t)(nt * n) * 12 > size - toff ||
+			soff > size || (uint32_t)(ns * n) * 4 > size - soff)
 		{
 			return FALSE;
 		}
@@ -426,9 +426,9 @@ H2_ALIGN static boolean codec_decode(struct pose *poses, unsigned char *sets, sh
 	}
 	if (codec >= 4 && codec <= 7)
 	{
-		unsigned long offsets[8];
-		unsigned long key_size = codec == 4 || codec == 6 ? 1 : 2;
-		long kind;
+		uint32_t offsets[8];
+		uint32_t key_size = codec == 4 || codec == 6 ? 1 : 2;
+		int32_t kind;
 
 		if (size < 48)
 			return FALSE;
@@ -442,23 +442,23 @@ H2_ALIGN static boolean codec_decode(struct pose *poses, unsigned char *sets, sh
 		frames: rotation's, translation's, scale's; values the same) */
 		for (kind = 0; kind < 3; kind++)
 		{
-			long count = kind == 0 ? nr : kind == 1 ? nt : ns;
+			int32_t count = kind == 0 ? nr : kind == 1 ? nt : ns;
 			short const *nodes = kind == 0 ? rotated : kind == 1 ? translated : scaled;
-			unsigned long definitions = kind == 0 ? 48 : offsets[kind - 1];
-			unsigned long keys = offsets[2 + kind];
-			unsigned long values = offsets[5 + kind];
-			unsigned long value_size = kind == 0 ? 8 : kind == 1 ? 12 : 4;
+			uint32_t definitions = kind == 0 ? 48 : offsets[kind - 1];
+			uint32_t keys = offsets[2 + kind];
+			uint32_t values = offsets[5 + kind];
+			uint32_t value_size = kind == 0 ? 8 : kind == 1 ? 12 : 4;
 
-			if (definitions + (unsigned long)count * 4 > size)
+			if (definitions + (uint32_t)count * 4 > size)
 				return FALSE;
 			for (i = 0; i < count; i++)
 			{
-				unsigned long definition = read32(d + definitions + 4 * i);
-				long key_count = (long)(definition & 0xFFF), first = (long)(definition >> 12), k = 0;
+				uint32_t definition = read32(d + definitions + 4 * i);
+				int32_t key_count = (int32_t)(definition & 0xFFF), first = (int32_t)(definition >> 12), k = 0;
 				short node = map[nodes[i]];
 
-				if (key_count < 1 || keys + (unsigned long)(first + key_count) * key_size > size ||
-					values + (unsigned long)(first + key_count) * value_size > size)
+				if (key_count < 1 || keys + (uint32_t)(first + key_count) * key_size > size ||
+					values + (uint32_t)(first + key_count) * value_size > size)
 				{
 					return FALSE;
 				}
@@ -467,10 +467,10 @@ H2_ALIGN static boolean codec_decode(struct pose *poses, unsigned char *sets, sh
 				sets[node] |= (unsigned char)(1 << kind);
 				for (f = 0; f < frames; f++)
 				{
-					long a, b;
+					int32_t a, b;
 					float t;
 					struct pose *pose = &poses[f * model_nodes + node];
-#define KEY_FRAME(index) ((long)(key_size == 1 ? d[keys + first + (index)] : (unsigned short)read16(d + keys + 2 * (first + (index)))))
+#define KEY_FRAME(index) ((int32_t)(key_size == 1 ? d[keys + first + (index)] : (unsigned short)read16(d + keys + 2 * (first + (index)))))
 					while (k + 1 < key_count && KEY_FRAME(k + 1) <= f)
 						k++;
 					a = k;
@@ -521,11 +521,11 @@ H2_ALIGN static boolean codec_decode(struct pose *poses, unsigned char *sets, sh
 /* ---------- private code: making it */
 
 /* the model's nodes (its render model's) */
-H2_ALIGN static boolean nodes_read(struct h2_objanim *anim, struct h2_cache *cache, long render_model)
+H2_ALIGN static boolean nodes_read(struct h2_objanim *anim, struct h2_cache *cache, int32_t render_model)
 {
 	struct h2_cache_tag t;
-	long count, i;
-	unsigned long nodes;
+	int32_t count, i;
+	uint32_t nodes;
 
 	if (!h2_cache_tag_get(cache, render_model, &t) || !h2_cache_block(cache, t.address + MODE_NODES, MODE_NODE_SIZE, &count, &nodes) ||
 		count < 1)
@@ -579,7 +579,7 @@ H2_ALIGN static boolean nodes_read(struct h2_objanim *anim, struct h2_cache *cac
 }
 
 /* a model node of the id, NONE none */
-H2_ALIGN static short node_by_id(struct h2_objanim const *anim, unsigned long id)
+H2_ALIGN static short node_by_id(struct h2_objanim const *anim, uint32_t id)
 {
 	short i;
 
@@ -593,9 +593,9 @@ H2_ALIGN static short node_by_id(struct h2_objanim const *anim, unsigned long id
 
 /* the graph's device position animation: "device:position", or its only
 one; NONE none */
-H2_ALIGN static long position_animation(struct h2_cache *cache, long count, unsigned long animations)
+H2_ALIGN static int32_t position_animation(struct h2_cache *cache, int32_t count, uint32_t animations)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < count; i++)
 	{
@@ -609,11 +609,11 @@ H2_ALIGN static long position_animation(struct h2_cache *cache, long count, unsi
 }
 
 /* the position animation decoded and made this engine's overlay frames */
-H2_ALIGN static boolean animation_make(struct h2_objanim *anim, struct h2_cache *cache, long jmad, char *why, long why_size)
+H2_ALIGN static boolean animation_make(struct h2_objanim *anim, struct h2_cache *cache, int32_t jmad, char *why, int32_t why_size)
 {
 	struct h2_cache_tag t;
-	long graph_node_count, animation_count, index, i, f, n;
-	unsigned long graph_nodes, animations, size, address, sf, af, dd, comp;
+	int32_t graph_node_count, animation_count, index, i, f, n;
+	uint32_t graph_nodes, animations, size, address, sf, af, dd, comp;
 	short map[64];
 	unsigned char const *e, *d;
 	short frames, type;
@@ -657,10 +657,10 @@ H2_ALIGN static boolean animation_make(struct h2_objanim *anim, struct h2_cache 
 	if (frames < 1 || frames > MAXIMUM_FRAMES || type > 2 || size > MAXIMUM_ANIMATION_BYTES || dd + comp + sf + af > size ||
 		(sf != 0 && sf != 12 && sf != 24) || (af != 12 && af != 24) || !(d = h2_cache_at(cache, address, size)))
 	{
-		snprintf(why, (size_t)why_size, "its position animation is not one this reads (frames %d, flags %lu/%lu)", frames, sf, af);
+		snprintf(why, (size_t)why_size, "its position animation is not one this reads (frames %d, flags %u/%u)", frames, sf, af);
 		return FALSE;
 	}
-	poses = calloc((unsigned long)frames * anim->node_count, sizeof(*poses));
+	poses = calloc((uint32_t)frames * anim->node_count, sizeof(*poses));
 	if (!poses)
 		return FALSE;
 	memset(sets, 0, sizeof(sets));
@@ -717,7 +717,7 @@ H2_ALIGN static boolean animation_make(struct h2_objanim *anim, struct h2_cache 
 		}
 	}
 	/* this engine's convention */
-	for (f = 0; f < (long)frames * anim->node_count; f++)
+	for (f = 0; f < (int32_t)frames * anim->node_count; f++)
 	{
 		poses[f].rotation[0] = -poses[f].rotation[0];
 		poses[f].rotation[1] = -poses[f].rotation[1];
@@ -782,9 +782,9 @@ H2_ALIGN static boolean animation_make(struct h2_objanim *anim, struct h2_cache 
 		anim->defaults_size += (anim->translation_flags >> n & 1) ? 0 : 12;
 		anim->defaults_size += (anim->scale_flags >> n & 1) ? 0 : 4;
 	}
-	anim->frames_size = (long)anim->frame_size * frames;
-	anim->frames = malloc((unsigned long)anim->frames_size + 1);
-	anim->defaults = malloc((unsigned long)anim->defaults_size + 1);
+	anim->frames_size = (int32_t)anim->frame_size * frames;
+	anim->frames = malloc((uint32_t)anim->frames_size + 1);
+	anim->defaults = malloc((uint32_t)anim->defaults_size + 1);
 	if (!anim->frames || !anim->defaults)
 	{
 		free(poses);
@@ -848,9 +848,9 @@ H2_ALIGN static boolean animation_make(struct h2_objanim *anim, struct h2_cache 
 		for (f = 0; f < anim->h2_frame_count; f++)
 		{
 			char line[1024];
-			long used = 0;
+			int32_t used = 0;
 
-			for (n = 0; n < anim->node_count && used < (long)sizeof(line) - 80; n++)
+			for (n = 0; n < anim->node_count && used < (int32_t)sizeof(line) - 80; n++)
 			{
 				struct pose const *p = &poses[f * anim->node_count + n];
 
@@ -860,7 +860,7 @@ H2_ALIGN static boolean animation_make(struct h2_objanim *anim, struct h2_cache 
 					2.0 * acos(fabs(p->rotation[3]) > 1.0 ? 1.0 : fabs(p->rotation[3])) * 57.29578, p->translation[0],
 					p->translation[1], p->translation[2]);
 			}
-			platform_log("h2 objanim: %s f%02ld:%s", anim->name, f, line);
+			platform_log("h2 objanim: %s f%02d:%s", anim->name, f, line);
 		}
 	}
 	free(poses);
@@ -889,11 +889,11 @@ H2_ALIGN void h2_objanim_variant(
 
 /* (a collision region's - its name first - permutation the variant names,
 by its index among the region's (each its name first); 0 none) */
-H2_ALIGN static long variant_permutation(struct h2_cache *cache, unsigned long region, unsigned long permutations, long count)
+H2_ALIGN static int32_t variant_permutation(struct h2_cache *cache, uint32_t region, uint32_t permutations, int32_t count)
 {
 	char name[64];
 	short k;
-	long n;
+	int32_t n;
 
 	if (!objanim_variant.count || !h2_cache_string(cache, h2_cache_read32(cache, region), name, sizeof(name)))
 		return 0;
@@ -903,7 +903,7 @@ H2_ALIGN static long variant_permutation(struct h2_cache *cache, unsigned long r
 	{
 		char permutation[64];
 
-		if (h2_cache_string(cache, h2_cache_read32(cache, permutations + COLL_PERMUTATION_SIZE * (unsigned long)n), permutation,
+		if (h2_cache_string(cache, h2_cache_read32(cache, permutations + COLL_PERMUTATION_SIZE * (uint32_t)n), permutation,
 			sizeof(permutation)) && !strcmp(permutation, objanim_variant.permutations[k]))
 		{
 			return n;
@@ -914,12 +914,12 @@ H2_ALIGN static long variant_permutation(struct h2_cache *cache, unsigned long r
 
 /* the collision model's BSPs: each to its node (the model's by name), a
 node's largest kept */
-H2_ALIGN static void collision_gather(struct h2_objanim *anim, struct h2_cache *cache, long coll)
+H2_ALIGN static void collision_gather(struct h2_objanim *anim, struct h2_cache *cache, int32_t coll)
 {
 	struct h2_cache_tag t;
-	long region_count, node_count, r;
-	unsigned long regions, nodes;
-	long surfaces[H2_OBJANIM_MAXIMUM_NODES];
+	int32_t region_count, node_count, r;
+	uint32_t regions, nodes;
+	int32_t surfaces[H2_OBJANIM_MAXIMUM_NODES];
 
 	memset(surfaces, 0, sizeof(surfaces));
 	if (!h2_cache_tag_get(cache, coll, &t) ||
@@ -930,8 +930,8 @@ H2_ALIGN static void collision_gather(struct h2_objanim *anim, struct h2_cache *
 	}
 	for (r = 0; r < region_count; r++)
 	{
-		long permutation_count, bsp_count, b;
-		unsigned long permutations, bsps;
+		int32_t permutation_count, bsp_count, b;
+		uint32_t permutations, bsps;
 
 		/* (the region's first permutation: this engine's object made of a
 		Halo 2 one has its model's first - or the one its placement's model
@@ -941,7 +941,7 @@ H2_ALIGN static void collision_gather(struct h2_objanim *anim, struct h2_cache *
 		{
 			continue;
 		}
-		permutations += COLL_PERMUTATION_SIZE * (unsigned long)variant_permutation(cache, regions + COLL_REGION_SIZE * r, permutations,
+		permutations += COLL_PERMUTATION_SIZE * (uint32_t)variant_permutation(cache, regions + COLL_REGION_SIZE * r, permutations,
 			permutation_count);
 		if (!h2_cache_block(cache, permutations + 4, COLL_BSP_SIZE, &bsp_count, &bsps))
 			continue;
@@ -949,8 +949,8 @@ H2_ALIGN static void collision_gather(struct h2_objanim *anim, struct h2_cache *
 		{
 			unsigned char const *e = h2_cache_at(cache, bsps + COLL_BSP_SIZE * b, COLL_BSP_SIZE);
 			unsigned char const *cn;
-			long count;
-			unsigned long ignored;
+			int32_t count;
+			uint32_t ignored;
 			short node, model_node;
 
 			if (!e)
@@ -981,14 +981,14 @@ H2_ALIGN static void collision_gather(struct h2_objanim *anim, struct h2_cache *
 on MCC) as this engine's prompt part: UTF-16, the private-use characters
 (Halo 2's button and hold icons) and a leading "to " left out; FALSE if
 there is none */
-H2_ALIGN static boolean action_text(struct h2_cache *cache, unsigned long id, unsigned short *out, long size)
+H2_ALIGN static boolean action_text(struct h2_cache *cache, uint32_t id, unsigned short *out, int32_t size)
 {
-	long matg = h2_cache_tag_find(cache, 'matg', "globals\\globals");
+	int32_t matg = h2_cache_tag_find(cache, 'matg', "globals\\globals");
 	struct h2_cache_tag t;
 	unsigned char const *g;
-	unsigned long count, bytes, index_reference, data_reference, i;
+	uint32_t count, bytes, index_reference, data_reference, i;
 	unsigned char *index = NULL, *data = NULL;
-	long used = 0;
+	int32_t used = 0;
 	boolean found = FALSE, hold = FALSE;
 
 	out[0] = 0;
@@ -1010,7 +1010,7 @@ H2_ALIGN static boolean action_text(struct h2_cache *cache, unsigned long id, un
 	data[bytes] = 0;
 	for (i = 0; i < count && !found; i++)
 	{
-		unsigned long offset = read32(index + 8 * i + 4);
+		uint32_t offset = read32(index + 8 * i + 4);
 		unsigned char const *c;
 
 		if (read32(index + 8 * i) != id || offset >= bytes)
@@ -1019,7 +1019,7 @@ H2_ALIGN static boolean action_text(struct h2_cache *cache, unsigned long id, un
 		/* (UTF-8 to UTF-16, the Basic Multilingual Plane's) */
 		for (c = data + offset; *c && used < size - 2; )
 		{
-			unsigned long code;
+			uint32_t code;
 
 			if (c[0] < 0x80)
 				code = c[0], c += 1;
@@ -1067,11 +1067,11 @@ model at 0x20, the physics model's limited hinges at 0xE8 and ragdoll
 constraints at 0xF0 - ragdolls_props.c reads them) */
 H2_ALIGN boolean h2_objanim_swings(
 	struct h2_cache *cache,
-	long object_tag)
+	int32_t object_tag)
 {
 	struct h2_cache_tag t, model, physics;
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 
 	if (getenv("HALO_H2_NO_SWINGS") || !h2_cache_tag_get(cache, object_tag, &t) ||
 		!h2_cache_tag_get(cache, h2_cache_reference(cache, t.address + OBJECT_MODEL), &model) ||
@@ -1090,13 +1090,13 @@ device of its own (no power, no position, no graph): its parts are turned
 only by the physics props' picture (ragdolls_props.c) */
 H2_ALIGN static struct h2_objanim *objanim_make_swinging(
 	struct h2_cache *cache,
-	long object_tag,
+	int32_t object_tag,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache_tag t, model;
 	struct h2_objanim *anim;
-	long render_model, collision;
+	int32_t render_model, collision;
 	int k;
 
 	if (!h2_cache_tag_get(cache, object_tag, &t) ||
@@ -1142,13 +1142,13 @@ animation at Halo 2's 30 frames a second. NULL (and why) if it has no
 such graph */
 H2_ALIGN static struct h2_objanim *objanim_make_idle(
 	struct h2_cache *cache,
-	long object_tag,
+	int32_t object_tag,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache_tag t, model;
 	struct h2_objanim *anim;
-	long render_model, collision, graph;
+	int32_t render_model, collision, graph;
 	int k;
 
 	if (!h2_cache_tag_get(cache, object_tag, &t) ||
@@ -1211,13 +1211,13 @@ parts): no device, its nodes alone, for a cutscene's animation to pose
 nodes to pose */
 H2_ALIGN static struct h2_objanim *objanim_make_nodes(
 	struct h2_cache *cache,
-	long object_tag,
+	int32_t object_tag,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache_tag t, model;
 	struct h2_objanim *anim;
-	long render_model;
+	int32_t render_model;
 
 	if (!h2_cache_tag_get(cache, object_tag, &t) || !h2_cache_tag_get(cache, h2_cache_reference(cache, t.address + OBJECT_MODEL), &model) ||
 		h2_cache_reference(cache, model.address + HLMT_ANIMATION) == NONE ||
@@ -1242,14 +1242,14 @@ H2_ALIGN static struct h2_objanim *objanim_make_nodes(
 
 H2_ALIGN struct h2_objanim *h2_objanim_make(
 	struct h2_cache *cache,
-	long object_tag,
+	int32_t object_tag,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache_tag t, model;
 	struct h2_objanim *anim;
 	unsigned char const *p;
-	long render_model, collision, graph;
+	int32_t render_model, collision, graph;
 	int k;
 
 	why[0] = 0;
@@ -1373,7 +1373,7 @@ H2_ALIGN short h2_objanim_object_type(
 	return anim->group == 'ctrl' ? 8 : anim->group == 'scen' ? 6 : 7;
 }
 
-H2_ALIGN unsigned long h2_objanim_group(
+H2_ALIGN uint32_t h2_objanim_group(
 	struct h2_objanim const *anim)
 {
 	return anim->group;
@@ -1403,7 +1403,7 @@ H2_ALIGN boolean h2_objanim_has_collision(
 	return anim->collision_nodes > 0 && (anim->animated || !anim->has_graph || anim->tracks_only);
 }
 
-H2_ALIGN long h2_objanim_sound(
+H2_ALIGN int32_t h2_objanim_sound(
 	struct h2_objanim const *anim,
 	short which)
 {
@@ -1440,9 +1440,9 @@ H2_ALIGN void h2_objanim_report(
 H2_ALIGN void h2_objanim_write_model_nodes(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host,
-	unsigned long model_root)
+	uint32_t model_root)
 {
-	unsigned long nodes = host->block(host->context, model_root + 0xB8, anim->node_count, H2_OBJANIM_CE_MODEL_NODE_SIZE);
+	uint32_t nodes = host->block(host->context, model_root + 0xB8, anim->node_count, H2_OBJANIM_CE_MODEL_NODE_SIZE);
 	short i;
 
 	for (i = 0; i < anim->node_count && !host->failed(host->context); i++)
@@ -1461,11 +1461,11 @@ H2_ALIGN void h2_objanim_write_model_nodes(
 	}
 }
 
-H2_ALIGN unsigned long h2_objanim_write_graph(
+H2_ALIGN uint32_t h2_objanim_write_graph(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host)
 {
-	unsigned long graph, devices, nodes, animations, indices;
+	uint32_t graph, devices, nodes, animations, indices;
 	unsigned char *o;
 	short i;
 
@@ -1503,23 +1503,23 @@ H2_ALIGN unsigned long h2_objanim_write_graph(
 	o[0x40] = o[0x41] = 0xFF;           /* feet */
 	write16(o + 0x42, -1);
 	writef(o + 0x44, 1.0f);
-	write32(o + 0x5C, (unsigned long)anim->translation_flags);
-	write32(o + 0x60, (unsigned long)(anim->translation_flags >> 32));
-	write32(o + 0x6C, (unsigned long)anim->rotation_flags);
-	write32(o + 0x70, (unsigned long)(anim->rotation_flags >> 32));
-	write32(o + 0x7C, (unsigned long)anim->scale_flags);
-	write32(o + 0x80, (unsigned long)(anim->scale_flags >> 32));
-	host->data(host->context, animations + 0x8C, anim->defaults, (unsigned long)anim->defaults_size);
-	host->data(host->context, animations + 0xA0, anim->frames, (unsigned long)anim->frames_size);
+	write32(o + 0x5C, (uint32_t)anim->translation_flags);
+	write32(o + 0x60, (uint32_t)(anim->translation_flags >> 32));
+	write32(o + 0x6C, (uint32_t)anim->rotation_flags);
+	write32(o + 0x70, (uint32_t)(anim->rotation_flags >> 32));
+	write32(o + 0x7C, (uint32_t)anim->scale_flags);
+	write32(o + 0x80, (uint32_t)(anim->scale_flags >> 32));
+	host->data(host->context, animations + 0x8C, anim->defaults, (uint32_t)anim->defaults_size);
+	host->data(host->context, animations + 0xA0, anim->frames, (uint32_t)anim->frames_size);
 	return host->failed(host->context) ? 0 : graph;
 }
 
-H2_ALIGN unsigned long h2_objanim_write_collision(
+H2_ALIGN uint32_t h2_objanim_write_collision(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host)
 {
-	static unsigned long const collision_nulls[] = { 0x70, 0x84, 0x98, 0xA8, 0xBC, 0x188, 0x198, 0x1A8 };
-	unsigned long root, field, nodes;
+	static uint32_t const collision_nulls[] = { 0x70, 0x84, 0x98, 0xA8, 0xBC, 0x188, 0x198, 0x1A8 };
+	uint32_t root, field, nodes;
 	unsigned char *o;
 	short i;
 	int k;
@@ -1547,7 +1547,7 @@ H2_ALIGN unsigned long h2_objanim_write_collision(
 	memcpy(host->at(host->context, field), "base", 5);
 	host->reference(host->context, field + 0x38, 0, 0xFFFFFFFFUL);
 	{
-		unsigned long permutation = host->block(host->context, field + 0x48, 1, CE_COLLISION_PERMUTATION_SIZE);
+		uint32_t permutation = host->block(host->context, field + 0x48, 1, CE_COLLISION_PERMUTATION_SIZE);
 
 		if (host->failed(host->context))
 			return 0;
@@ -1566,7 +1566,7 @@ H2_ALIGN unsigned long h2_objanim_write_collision(
 		write16(o + 0x26, n->first_child);
 		if (anim->node_bsp[i])
 		{
-			unsigned long bsp = host->block(host->context, nodes + CE_COLLISION_NODE_SIZE * i + 0x34, 1, CE_COLLISION_BSP_SIZE);
+			uint32_t bsp = host->block(host->context, nodes + CE_COLLISION_NODE_SIZE * i + 0x34, 1, CE_COLLISION_BSP_SIZE);
 
 			if (host->failed(host->context) || !host->collision_convert(host->context, bsp, anim->node_bsp[i], 0))
 				return 0;
@@ -1592,7 +1592,7 @@ H2_ALIGN static float tick_acceleration(float acceleration)
 H2_ALIGN void h2_objanim_write_device(
 	struct h2_objanim const *anim,
 	struct h2_objanim_host const *host,
-	unsigned long root)
+	uint32_t root)
 {
 	unsigned char *o = host->at(host->context, root);
 	boolean loops = (anim->device_flags & 1) || (anim->group == 'mach' && anim->machine_type == H2_MACHINE_GEAR);
@@ -1622,7 +1622,7 @@ H2_ALIGN void h2_objanim_write_device(
 	{
 		for (k = 0; k <= H2_OBJANIM_SOUND_REPOWERED; k++)
 		{
-			unsigned long id = anim->sounds[k] != NONE ? host->effect_for_sound(host->context, anim->sounds[k]) : 0xFFFFFFFFUL;
+			uint32_t id = anim->sounds[k] != NONE ? host->effect_for_sound(host->context, anim->sounds[k]) : 0xFFFFFFFFUL;
 
 			host->reference(host->context, root + 0x1A0 + 0x10 * k, 'effe', id);
 		}
@@ -1636,7 +1636,7 @@ H2_ALIGN void h2_objanim_write_device(
 		write16(o + 0x2E8, anim->collision_response);
 		write16(o + 0x2EA, (anim->machine_flags & 4) && anim->elevator_node >= 0 && anim->elevator_node < anim->node_count ?
 			anim->elevator_node : -1);
-		write32(o + 0x320, (unsigned long)(long)(anim->door_open_time * TICKS_A_SECOND));
+		write32(o + 0x320, (uint32_t)(int32_t)(anim->door_open_time * TICKS_A_SECOND));
 		/* (the first of the machine's unused words: h2_machine_riders.c's
 		collision damage) */
 		writef(o + CE_MACHINE + 0x08, anim->collision_damage_scale);
@@ -1654,7 +1654,7 @@ H2_ALIGN void h2_objanim_write_device(
 		writef(o + CE_CONTROL + 0x04, anim->call_value);
 		for (k = 0; k < 3; k++)
 		{
-			unsigned long id = host->effect_for_sound && anim->sounds[H2_OBJANIM_SOUND_ON + k] != NONE ?
+			uint32_t id = host->effect_for_sound && anim->sounds[H2_OBJANIM_SOUND_ON + k] != NONE ?
 				host->effect_for_sound(host->context, anim->sounds[H2_OBJANIM_SOUND_ON + k]) : 0xFFFFFFFFUL;
 
 			host->reference(host->context, root + 0x2E8 + 0x10 * k, 'effe', id);
@@ -1664,7 +1664,7 @@ H2_ALIGN void h2_objanim_write_device(
 
 H2_ALIGN void h2_objanim_placement_read(
 	struct h2_cache *cache,
-	unsigned long address,
+	uint32_t address,
 	struct h2_objanim_placement *placement)
 {
 	unsigned char const *p = h2_cache_at(cache, address + PLACEMENT_POWER_GROUP, 12);
@@ -1697,7 +1697,7 @@ H2_ALIGN void h2_objanim_placement_write(
 	reversed, not usable from any side: the same bits) */
 	write32(o + 0x2C, placement->device_flags & 0x1F);
 	if (control)
-		write16(o + 0x30, (long)(placement->flags & 1));    /* usable from both sides */
+		write16(o + 0x30, (int32_t)(placement->flags & 1));    /* usable from both sides */
 	else
 	{
 		/* does not operate automatically, one-sided, never appears locked,
@@ -1712,14 +1712,14 @@ H2_ALIGN void h2_objanim_placement_write(
 	}
 }
 
-H2_ALIGN long h2_objanim_write_device_groups(
+H2_ALIGN int32_t h2_objanim_write_device_groups(
 	struct h2_cache *cache,
 	struct h2_objanim_host const *host,
-	unsigned long field)
+	uint32_t field)
 {
 	struct h2_cache_tag scenario;
-	long count, i;
-	unsigned long groups, out;
+	int32_t count, i;
+	uint32_t groups, out;
 
 	if (!h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
 		!h2_cache_block(cache, scenario.address + SCENARIO_DEVICE_GROUPS, SCENARIO_DEVICE_GROUP_SIZE, &count, &groups) || count <= 0)
@@ -1750,13 +1750,13 @@ H2_ALIGN boolean h2_objanim_has_action_text(
 	return anim->group == 'ctrl' && anim->action_text[0] != 0;
 }
 
-H2_ALIGN unsigned long h2_objanim_write_action_texts(
+H2_ALIGN uint32_t h2_objanim_write_action_texts(
 	struct h2_objanim const *const *anims,
-	long count,
+	int32_t count,
 	struct h2_objanim_host const *host)
 {
-	unsigned long root = host->alloc(host->context, CE_STRING_LIST_SIZE), strings;
-	long i, n = 0;
+	uint32_t root = host->alloc(host->context, CE_STRING_LIST_SIZE), strings;
+	int32_t i, n = 0;
 
 	for (i = 0; i < count; i++)
 		n += anims[i] && h2_objanim_has_action_text(anims[i]) ? 1 : 0;
@@ -1764,7 +1764,7 @@ H2_ALIGN unsigned long h2_objanim_write_action_texts(
 	for (i = 0, n = 0; i < count && !host->failed(host->context); i++)
 	{
 		unsigned char bytes[2 * H2_OBJANIM_ACTION_TEXT_SIZE];
-		long length, k;
+		int32_t length, k;
 
 		if (!anims[i] || !h2_objanim_has_action_text(anims[i]))
 			continue;
@@ -1773,7 +1773,7 @@ H2_ALIGN unsigned long h2_objanim_write_action_texts(
 		/* (UTF-16, its terminator too) */
 		for (k = 0; k <= length; k++)
 			write16(bytes + 2 * k, anims[i]->action_text[k]);
-		host->data(host->context, strings + CE_STRING_SIZE * n++, bytes, (unsigned long)(2 * (length + 1)));
+		host->data(host->context, strings + CE_STRING_SIZE * n++, bytes, (uint32_t)(2 * (length + 1)));
 	}
 	return host->failed(host->context) ? 0 : root;
 }
@@ -1783,7 +1783,7 @@ H2_ALIGN unsigned long h2_objanim_write_action_texts(
 boolean (*h2_objanim_sound_hook)(char const *machine, int event, real_point3d const *position) = h2_sound_machine_event;
 
 void h2_objanim_device_event(
-	long device_index,
+	int32_t device_index,
 	short event)
 {
 	struct object_datum *object;

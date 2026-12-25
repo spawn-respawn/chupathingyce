@@ -63,7 +63,7 @@ screen's height) */
 
 struct h2_particle_style
 {
-	unsigned long flags;
+	uint32_t flags;
 	float scale[H2_PARTICLE_STYLE_SAMPLES];     /* of its radius, 0..1 */
 	float alpha[H2_PARTICLE_STYLE_SAMPLES];     /* 0..1 */
 	float color[H2_PARTICLE_STYLE_SAMPLES][3];  /* 0..1, times its tint */
@@ -81,7 +81,7 @@ flying from the particle along its velocity within cone at velocity[0..1]
 world units a second, radius[0..1] across */
 struct h2_particle_child
 {
-	long definition_index;      /* the child's particle tag, NONE */
+	int32_t definition_index;      /* the child's particle tag, NONE */
 	float rate;                 /* children a tick (fractions accumulate) */
 	float velocity[2];
 	float cone;                 /* radians, the half angle */

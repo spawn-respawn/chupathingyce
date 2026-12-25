@@ -44,31 +44,31 @@ void h3_sound1_update(
 the engine starts on a Halo 3 level: TRUE when Halo 3's own plays for it
 here (or none should), the engine's then kept silent */
 boolean h3_sound1_ce_impulse(
-	long definition_index,
+	int32_t definition_index,
 	struct sound_source const *source,
-	long source_identifier);
+	int32_t source_identifier);
 
 /* (weapons.c, HALO2 hook) a weapon's round: kind 0 fired, 1 misfired, 2 empty */
 void h3_sound1_weapon_round(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	short kind);
 
 /* (weapons.c's reload, units.c's melee, HALO2 hooks) a weapon's (or a
 unit's weapon's) own sound of that class: 6 reload, 11 melee */
 void h3_sound1_unit_event(
-	long object_index,
+	int32_t object_index,
 	short sound_class);
 
 /* (h3_vehicle_stall.c) a looping sound whose tag's name ends in name begun
 on an object: its loop (NONE: no such sound, or nothing plays here); and
 that loop stopped (its out played), if it is still that object's */
-long h3_sound1_object_loop_start(
+int32_t h3_sound1_object_loop_start(
 	char const *name,
-	long object_index);
+	int32_t object_index);
 void h3_sound1_object_loop_stop(
-	long loop,
-	long object_index);
+	int32_t loop,
+	int32_t object_index);
 
 /* ---------- the mission scripts (h3_campaign.c) */
 
@@ -93,7 +93,7 @@ void h3_sound1_checkpoint(
 /* (h3_medals.c) a sound of the level's map by its tag's name
 ("sound\\dialog\\..."), played unplaced: its length in ticks, -1 when it is
 not in the map or nothing played */
-long h3_sound1_play_named(
+int32_t h3_sound1_play_named(
 	char const *tag_name);
 
 /* whether a script function is one of the sound calls played here */
@@ -115,18 +115,18 @@ enum
 struct h3_sound1_argument
 {
 	short kind;
-	unsigned long datum;
+	uint32_t datum;
 	float number;
 	char text[64];
-	long object;
+	int32_t object;
 	float point[3];
 };
 
 /* a call (its function's name, its arguments): played; its length in ticks
 (the lines', the impulses'), 0 for one with none, -1 when nothing played */
-long h3_sound1_script_call(
+int32_t h3_sound1_script_call(
 	char const *name,
 	struct h3_sound1_argument const *arguments,
-	long count);
+	int32_t count);
 
 #endif

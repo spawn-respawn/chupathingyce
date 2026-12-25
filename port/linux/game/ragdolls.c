@@ -3315,7 +3315,7 @@ static void ragdoll_watch(
 	}
 	else if (pending->have_previous)
 	{
-		short key = animation->private_key_frame_index; HALO2(short h3_due = __extension__ ({ short h3_objphys_ragdoll_due(long, char const *); /* (a Halo 3 Spartan's bullet death: its ragdoll due that many updates after the death by the side hit, as measured - h3_objphys.c; NONE: the rules below) */ h3_objphys_ragdoll_due(pending->object_index, animation->name); }); if (h3_due != NONE) { if (ragdoll_ticks - pending->tick >= (unsigned long)h3_due) handoff = _ragdoll_handoff_time; else if (ragdoll_meets_level(pending, object, live, node_count)) handoff = _ragdoll_handoff_impact; /* (a fall into a wall still hands over at once) */ } else)
+		short key = animation->private_key_frame_index; HALO2(short h3_due = __extension__ ({ short h3_objphys_ragdoll_due(int32_t, char const *); /* (a Halo 3 Spartan's bullet death: its ragdoll due that many updates after the death by the side hit, as measured - h3_objphys.c; NONE: the rules below) */ h3_objphys_ragdoll_due(pending->object_index, animation->name); }); if (h3_due != NONE) { if (ragdoll_ticks - pending->tick >= (uint32_t)h3_due) handoff = _ragdoll_handoff_time; else if (ragdoll_meets_level(pending, object, live, node_count)) handoff = _ragdoll_handoff_impact; /* (a fall into a wall still hands over at once) */ } else)
 
 		if (frame >= animation->frame_count - 1)
 			handoff = _ragdoll_handoff_animation_over;
@@ -3640,7 +3640,7 @@ void ragdolls_tick(
 			{
 				unsigned int watching = ragdoll_now();
 
-				ragdoll_watch(pending, object); HALO2({ boolean h3_objphys_no_ragdoll(long); /* (Halo 3's multiplayer Elite killed by a round lies as his death leaves him: h3_objphys.c) */ if (h3_objphys_no_ragdoll(pending->object_index)) pending->handoff = NONE; })
+				ragdoll_watch(pending, object); HALO2({ boolean h3_objphys_no_ragdoll(int32_t); /* (Halo 3's multiplayer Elite killed by a round lies as his death leaves him: h3_objphys.c) */ if (h3_objphys_no_ragdoll(pending->object_index)) pending->handoff = NONE; })
 				ragdoll_stats.watched++;
 				ragdoll_stats.watch_ms += ragdoll_ms_since(watching);
 			}
@@ -4373,7 +4373,7 @@ boolean ragdolls_command(
 /* (Halo 2 mode: ragdolls_props.c's answers for h2_object_sleep.c and
 h2_render_nodes.c) the object's ragdoll: 0 none, 1 asleep, 2 awake */
 int ragdolls_h2_object_state(
-	long object_index)
+	int32_t object_index)
 {
 	struct ragdoll const *ragdoll = ragdoll_of_object(object_index);
 

@@ -714,7 +714,7 @@ void cheat_spawn_warthog(
 {
 	struct game_globals *globals = scenario_get_game_globals();
 	struct tag_block const *vehicles;
-	long index;
+	int32_t index;
 
 	if (globals->multiplayer_information.count <= 0 || !globals->multiplayer_information.address)
 		return;

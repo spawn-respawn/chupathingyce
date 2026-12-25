@@ -39,12 +39,12 @@ struct h3_forge_entry
 	short palette;                        /* H3_FORGE_* */
 	char path[H3_FORGE_PATH_SIZE];        /* Halo 3's tag */
 	char display[H3_FORGE_NAME_SIZE];     /* its display name, made words ("Fusion Coil") */
-	unsigned long display_id;             /* (its string id: its words in the map's locale, h3_forge_ui.c) */
-	long maximum;                         /* the most a variant holds; 0 or less: no limit of its own */
+	uint32_t display_id;             /* (its string id: its words in the map's locale, h3_forge_ui.c) */
+	int32_t maximum;                         /* the most a variant holds; 0 or less: no limit of its own */
 	float price;
 	/* the made tag (this engine's) and its group; made_name empty: not made */
 	char made_name[H3_FORGE_PATH_SIZE];
-	unsigned long made_group;
+	uint32_t made_group;
 };
 
 /* (h3_level.c, as a multiplayer level is made) the map's palette begun,
@@ -61,8 +61,8 @@ void h3_forge_clear(void);
 /* the palette of the level made last: its map ("" none), budget, entries */
 char const *h3_forge_map(void);
 float h3_forge_budget(void);
-long h3_forge_count(void);
+int32_t h3_forge_count(void);
 struct h3_forge_entry const *h3_forge_get(
-	long index);
+	int32_t index);
 
 #endif

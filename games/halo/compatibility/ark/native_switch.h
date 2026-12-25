@@ -16,9 +16,9 @@ themselves, and none set means on. Read again when the settings change
 
 /* TRUE when the switch's value changed (the first read included): the
 caller forgets what it kept under the old value */
-static __inline int halo_native_switch(const char *name, int *mode, unsigned long *seen)
+static __inline int halo_native_switch(const char *name, int *mode, uint32_t *seen)
 {
-	extern volatile unsigned long halo_settings_generation;
+	extern volatile uint32_t halo_settings_generation;
 
 	if (*mode < 0 || *seen != halo_settings_generation)
 	{

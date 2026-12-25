@@ -89,7 +89,7 @@ rd_buffer rd_d3d8_buffer_register(uint32_t use, void *memory)
 #ifdef HALO_64BIT
 	header->Data = xbox_address(memory);
 #else
-	header->Data = (unsigned long)memory;
+	header->Data = (uint32_t)memory;
 #endif
 	header->Lock = 0;
 	IDirect3DVertexBuffer8_Register(header, NULL);

@@ -265,7 +265,7 @@ biped with seats, on an OpenSauce map (opensauce_units.c) and on any map the
 Custom Edition loader loaded, whose scripts send AI into bipeds' seats as
 Halo PC lets them; NULL on an Xbox map, which keeps the vehicle-only rule */
 static struct unit_datum *action_vehicle_port_seat_parent(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = opensauce_units_seat_parent(unit_index);
 
@@ -282,8 +282,8 @@ static struct unit_datum *action_vehicle_port_seat_parent(
 /* port: whether the actor's unit sits in a seat of that biped
 (action_vehicle_port_seat_parent) */
 static boolean action_vehicle_port_rides_biped(
-	long unit_index,
-	long biped_index)
+	int32_t unit_index,
+	int32_t biped_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 

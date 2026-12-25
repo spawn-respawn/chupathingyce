@@ -36,7 +36,7 @@ void platform_log(const char *format, ...)
 	va_end(arguments);
 }
 
-int platform_assets_folder(const char *root, const char *name, char *path, unsigned long size)
+int platform_assets_folder(const char *root, const char *name, char *path, uint32_t size)
 {
 	struct posix_file_information information;
 
@@ -44,7 +44,7 @@ int platform_assets_folder(const char *root, const char *name, char *path, unsig
 	return posix_stat(path, &information) == 0;
 }
 
-int platform_assets_folder_make(const char *root, const char *name, char *path, unsigned long size)
+int platform_assets_folder_make(const char *root, const char *name, char *path, uint32_t size)
 {
 	char assets[1024];
 

@@ -107,24 +107,24 @@ script sources (the H2EK's) read for what each call is used for. No Bungie text 
 void platform_log(char const *format, ...);
 boolean h2_rules_level(void);
 void network_coop_names_log(char const *who);
-long game_time_get(void);
-void hud_activate_team_nav_point_with_object(short nav_index, short team_index, long object_index, float vertical_offset);
+int32_t game_time_get(void);
+void hud_activate_team_nav_point_with_object(short nav_index, short team_index, int32_t object_index, float vertical_offset);
 void hud_activate_team_nav_point_with_flag(short nav_index, short team_index, short flag_index, float vertical_offset);
-void hud_deactivate_team_nav_point_with_object(short team_index, long object_index);
+void hud_deactivate_team_nav_point_with_object(short team_index, int32_t object_index);
 void hud_deactivate_team_nav_point_with_flag(short team_index, short flag_index);
-long player_index_from_unit_index(long unit_index);
-void device_set_power(long device_index, real power);
+int32_t player_index_from_unit_index(int32_t unit_index);
+void device_set_power(int32_t device_index, real power);
 unsigned long long vita_host_time_us(void);
 boolean scripted_show_hud(boolean show);
 void scripted_camera_control_from_script(boolean scripted);
-boolean device_set_desired_position(long device_index, real position);
-void scripted_camera_set_from_script(short camera_point_index, word transition_time, long relative_object_index);
+boolean device_set_desired_position(int32_t device_index, real position);
+void scripted_camera_set_from_script(short camera_point_index, word transition_time, int32_t relative_object_index);
 short scripted_camera_time(void);
-void hs_effect_new(long effect_definition_index, short cutscene_flag_index);
-void hs_effect_new_from_object_marker(long effect_definition_index, long object_index, char const *marker_name);
-short vehicle_scripting_unload(long vehicle_index, char const *seat_name);
-short vehicle_scripting_load_magic(long vehicle_index, char const *seat_name, long object_list_index);
-void unit_kill(long unit_index);
+void hs_effect_new(int32_t effect_definition_index, short cutscene_flag_index);
+void hs_effect_new_from_object_marker(int32_t effect_definition_index, int32_t object_index, char const *marker_name);
+short vehicle_scripting_unload(int32_t vehicle_index, char const *seat_name);
+short vehicle_scripting_load_magic(int32_t vehicle_index, char const *seat_name, int32_t object_list_index);
+void unit_kill(int32_t unit_index);
 #include "h2_sound.h"
 #include "h2_dialogue.h"
 #include "h2_level.h"
@@ -135,12 +135,12 @@ boolean player_control_action_test_look_relative_up(void);
 boolean player_control_action_test_look_relative_down(void);
 
 /* (hs_runtime.c, port) */
-long *hs_runtime_arguments_evaluate_all(long thread_index, short maximum, short *count, boolean initialize);
-short hs_runtime_call_type(long thread_index);
-long hs_runtime_type_default(short type);
-void hs_runtime_sleep_forever(long thread_index, short script_index);
-void hs_runtime_frame_rewind(long thread_index);
-boolean hs_macro_function_parse(short function_index, long expression_index);
+int32_t *hs_runtime_arguments_evaluate_all(int32_t thread_index, short maximum, short *count, boolean initialize);
+short hs_runtime_call_type(int32_t thread_index);
+int32_t hs_runtime_type_default(short type);
+void hs_runtime_sleep_forever(int32_t thread_index, short script_index);
+void hs_runtime_frame_rewind(int32_t thread_index);
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
 
 /* ---------- constants */
 
@@ -304,9 +304,9 @@ static boolean type_is_halo2s(short type)
 
 /* ---------- little-endian fields */
 
-static unsigned long get32(void const *p)
+static uint32_t get32(void const *p)
 {
-	unsigned long v;
+	uint32_t v;
 
 	memcpy(&v, p, 4);
 	return v;
@@ -320,7 +320,7 @@ static unsigned short get16(void const *p)
 	return v;
 }
 
-static void put32(void *p, unsigned long v)
+static void put32(void *p, uint32_t v)
 {
 	memcpy(p, &v, 4);
 }
@@ -334,9 +334,9 @@ static void put16(void *p, unsigned short v)
 
 /* an empty script node array (this engine's shipped maps' size) and its
 strings: no scripts */
-H2_ALIGN static void scripts_write_empty(struct h2_objanim_host const *host, unsigned long scenario_root)
+H2_ALIGN static void scripts_write_empty(struct h2_objanim_host const *host, uint32_t scenario_root)
 {
-	unsigned long nodes = CE_SHIPPED_NODES, size = CE_DATA_ARRAY_HEADER + nodes * H2_NODE_SIZE;
+	uint32_t nodes = CE_SHIPPED_NODES, size = CE_DATA_ARRAY_HEADER + nodes * H2_NODE_SIZE;
 	unsigned char *syntax = calloc(size, 1);
 	unsigned char *strings = calloc(CE_STRINGS_CONSOLE_ROOM, 1);
 
@@ -362,12 +362,12 @@ static short stand_in_kind(char const *name);
 /* (a level whose scripts have more nodes than an array holds, 04b's 34939)
 each old node's new datum index, NONE: gone; NULL: the nodes kept where
 they were */
-static long *node_remap;
-static long node_remap_count;
+static int32_t *node_remap;
+static int32_t node_remap_count;
 
-static long remap_index(long index)
+static int32_t remap_index(int32_t index)
 {
-	long absolute = index & 0xFFFF;
+	int32_t absolute = index & 0xFFFF;
 
 	if (index == NONE || !node_remap)
 		return index;
@@ -376,9 +376,9 @@ static long remap_index(long index)
 
 /* a node and what it holds (its calls' arguments: the nodes from its first
 on) let go */
-static long nodes_free(unsigned char *raw, long count, long index)
+static int32_t nodes_free(unsigned char *raw, int32_t count, int32_t index)
 {
-	long absolute = index & 0xFFFF, freed = 1, child;
+	int32_t absolute = index & 0xFFFF, freed = 1, child;
 	unsigned char *n;
 
 	if (index == NONE || absolute >= count)
@@ -386,9 +386,9 @@ static long nodes_free(unsigned char *raw, long count, long index)
 	n = raw + H2_NODE_SIZE * absolute;
 	if (!(get16(n + 6) & NODE_PRIMITIVE))
 	{
-		for (child = (long)get32(n + 16); child != NONE && (child & 0xFFFF) < count;)
+		for (child = (int32_t)get32(n + 16); child != NONE && (child & 0xFFFF) < count;)
 		{
-			long next = (long)get32(raw + H2_NODE_SIZE * (child & 0xFFFF) + 8);
+			int32_t next = (int32_t)get32(raw + H2_NODE_SIZE * (child & 0xFFFF) + 8);
 
 			freed += nodes_free(raw, count, child);
 			child = next;
@@ -401,10 +401,10 @@ static long nodes_free(unsigned char *raw, long count, long index)
 /* the calls of nothing to do here (prediction, lighting hints, data mining:
 stand_in_kind's no-ops) that are statements of a begin taken out of it,
 until the scripts fit an array; how many nodes went */
-static long no_op_statements_remove(unsigned char *raw, long count, char const *strings, unsigned long string_bytes, long used)
+static int32_t no_op_statements_remove(unsigned char *raw, int32_t count, char const *strings, uint32_t string_bytes, int32_t used)
 {
-	long *previous = malloc(count * sizeof(long)), *parent = malloc(count * sizeof(long));
-	long i, removed = 0;
+	int32_t *previous = malloc(count * sizeof(int32_t)), *parent = malloc(count * sizeof(int32_t));
+	int32_t i, removed = 0;
 
 	if (!previous || !parent)
 	{
@@ -417,16 +417,16 @@ static long no_op_statements_remove(unsigned char *raw, long count, char const *
 	for (i = 0; i < count; i++)
 	{
 		unsigned char const *n = raw + H2_NODE_SIZE * i;
-		long name, child, before;
+		int32_t name, child, before;
 
 		if (!get16(n) || (get16(n + 6) & NODE_PRIMITIVE))
 			continue;
-		name = (long)get32(n + 16) & 0xFFFF;
+		name = (int32_t)get32(n + 16) & 0xFFFF;
 		if (name >= count)
 			continue;
 		before = name;
-		for (child = (long)get32(raw + H2_NODE_SIZE * name + 8); child != NONE && (child & 0xFFFF) < count;
-			child = (long)get32(raw + H2_NODE_SIZE * (child & 0xFFFF) + 8))
+		for (child = (int32_t)get32(raw + H2_NODE_SIZE * name + 8); child != NONE && (child & 0xFFFF) < count;
+			child = (int32_t)get32(raw + H2_NODE_SIZE * (child & 0xFFFF) + 8))
 		{
 			parent[child & 0xFFFF] = i;
 			previous[child & 0xFFFF] = before;
@@ -436,8 +436,8 @@ static long no_op_statements_remove(unsigned char *raw, long count, char const *
 	for (i = 0; i < count && used - removed > H2_SCRIPTS_MAXIMUM_NODES - H2_SCRIPTS_CONSOLE_ROOM; i++)
 	{
 		unsigned char *n = raw + H2_NODE_SIZE * i;
-		unsigned long name_offset, parent_name_offset;
-		long next;
+		uint32_t name_offset, parent_name_offset;
+		int32_t next;
 
 		if (!get16(n) || (get16(n + 6) & (NODE_PRIMITIVE | NODE_SCRIPT)) || get16(n + 4) != _hs_type_void || parent[i] == NONE)
 			continue;
@@ -450,11 +450,11 @@ static long no_op_statements_remove(unsigned char *raw, long count, char const *
 			continue;
 		}
 		/* (out of its begin's statements) */
-		next = (long)get32(n + 8);
-		put32(raw + H2_NODE_SIZE * previous[i] + 8, (unsigned long)next);
+		next = (int32_t)get32(n + 8);
+		put32(raw + H2_NODE_SIZE * previous[i] + 8, (uint32_t)next);
 		if (next != NONE && (next & 0xFFFF) < count)
 			previous[next & 0xFFFF] = previous[i];
-		put32(n + 8, (unsigned long)NONE);
+		put32(n + 8, (uint32_t)NONE);
 		removed += nodes_free(raw, count, i);
 	}
 	free(previous);
@@ -466,11 +466,11 @@ static long no_op_statements_remove(unsigned char *raw, long count, char const *
 array's header; FALSE if they cannot be. Nodes past the most an array holds
 (H2_SCRIPTS_MAXIMUM_NODES) are made room for by taking out no-op
 statements and closing up the array (node_remap) */
-H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_host const *host, unsigned long scenario_root,
-	unsigned long scenario, char const *strings, unsigned long string_bytes, char *why, long why_size)
+H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_host const *host, uint32_t scenario_root,
+	uint32_t scenario, char const *strings, uint32_t string_bytes, char *why, int32_t why_size)
 {
-	long count, i, used = 0, first_free = NONE, removed = 0;
-	unsigned long nodes, maximum, size;
+	int32_t count, i, used = 0, first_free = NONE, removed = 0;
+	uint32_t nodes, maximum, size;
 	unsigned char *syntax, *raw;
 	unsigned short next_salt = 0;
 
@@ -484,7 +484,7 @@ H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_h
 	}
 	if (count > 0xFFFF)
 	{
-		snprintf(why, why_size, "%ld script nodes", count);
+		snprintf(why, why_size, "%d script nodes", count);
 		return FALSE;
 	}
 	raw = malloc(count * H2_NODE_SIZE);
@@ -497,7 +497,7 @@ H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_h
 		if (!h)
 		{
 			free(raw);
-			snprintf(why, why_size, "script node %ld cannot be read", i);
+			snprintf(why, why_size, "script node %d cannot be read", i);
 			return FALSE;
 		}
 		memcpy(raw + H2_NODE_SIZE * i, h, H2_NODE_SIZE);
@@ -509,19 +509,19 @@ H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_h
 	node") */
 	if (count > H2_SCRIPTS_MAXIMUM_NODES - H2_SCRIPTS_CONSOLE_ROOM)
 	{
-		long new_count = 0;
+		int32_t new_count = 0;
 
 		if (used > H2_SCRIPTS_MAXIMUM_NODES - H2_SCRIPTS_CONSOLE_ROOM)
 			removed = no_op_statements_remove(raw, count, strings, string_bytes, used);
 		if (used - removed > H2_SCRIPTS_MAXIMUM_NODES)
 		{
 			free(raw);
-			snprintf(why, why_size, "%ld script nodes in use (%ld no-op ones taken out), more than the %d a script node array holds",
+			snprintf(why, why_size, "%d script nodes in use (%d no-op ones taken out), more than the %d a script node array holds",
 				used, removed, H2_SCRIPTS_MAXIMUM_NODES);
 			return FALSE;
 		}
 		/* (closed up: each node's links given the new indices) */
-		node_remap = malloc(count * sizeof(long));
+		node_remap = malloc(count * sizeof(int32_t));
 		if (!node_remap)
 		{
 			free(raw);
@@ -532,7 +532,7 @@ H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_h
 		{
 			unsigned short salt = get16(raw + H2_NODE_SIZE * i);
 
-			node_remap[i] = salt ? (long)(((unsigned long)salt << 16) | (unsigned long)new_count++) : NONE;
+			node_remap[i] = salt ? (int32_t)(((uint32_t)salt << 16) | (uint32_t)new_count++) : NONE;
 		}
 		for (i = 0; i < count; i++)
 		{
@@ -540,25 +540,25 @@ H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_h
 
 			if (!get16(n))
 				continue;
-			put32(n + 8, (unsigned long)remap_index((long)get32(n + 8)));
+			put32(n + 8, (uint32_t)remap_index((int32_t)get32(n + 8)));
 			if (!(get16(n + 6) & NODE_PRIMITIVE))
-				put32(n + 16, (unsigned long)remap_index((long)get32(n + 16)));
+				put32(n + 16, (uint32_t)remap_index((int32_t)get32(n + 16)));
 			if (node_remap[i] != NONE)
 				memmove(raw + H2_NODE_SIZE * (node_remap[i] & 0xFFFF), n, H2_NODE_SIZE);
 		}
-		platform_log("h2 scripts: %ld script nodes in use: %ld no-op statements' nodes taken out, closed up to %ld", used, removed, new_count);
+		platform_log("h2 scripts: %d script nodes in use: %d no-op statements' nodes taken out, closed up to %d", used, removed, new_count);
 		count = new_count;
 		used = new_count;
 	}
-	maximum = count > CE_SHIPPED_NODES ? (unsigned long)count : CE_SHIPPED_NODES;
-	if ((long)maximum < used + H2_SCRIPTS_CONSOLE_ROOM)
-		maximum = (unsigned long)MIN(used + H2_SCRIPTS_CONSOLE_ROOM, H2_SCRIPTS_MAXIMUM_NODES);
+	maximum = count > CE_SHIPPED_NODES ? (uint32_t)count : CE_SHIPPED_NODES;
+	if ((int32_t)maximum < used + H2_SCRIPTS_CONSOLE_ROOM)
+		maximum = (uint32_t)MIN(used + H2_SCRIPTS_CONSOLE_ROOM, H2_SCRIPTS_MAXIMUM_NODES);
 	size = CE_DATA_ARRAY_HEADER + maximum * H2_NODE_SIZE;
 	syntax = calloc(size, 1);
 	if (!syntax)
 	{
 		free(raw);
-		snprintf(why, why_size, "no memory for %ld script nodes", count);
+		snprintf(why, why_size, "no memory for %d script nodes", count);
 		return FALSE;
 	}
 	for (i = 0; i < count; i++)
@@ -606,16 +606,16 @@ H2_ALIGN static boolean syntax_write(struct h2_cache *cache, struct h2_objanim_h
 
 /* the script strings, with the console's room after them (the caller
 frees); NULL, why, if they cannot be read */
-H2_ALIGN static unsigned char *strings_read(struct h2_cache *cache, unsigned long scenario, unsigned long *out_size, char *why, long why_size)
+H2_ALIGN static unsigned char *strings_read(struct h2_cache *cache, uint32_t scenario, uint32_t *out_size, char *why, int32_t why_size)
 {
-	unsigned long size = h2_cache_read32(cache, scenario + H2_SCENARIO_SCRIPT_STRINGS);
-	unsigned long address = h2_cache_read32(cache, scenario + H2_SCENARIO_SCRIPT_STRINGS + 4);
+	uint32_t size = h2_cache_read32(cache, scenario + H2_SCENARIO_SCRIPT_STRINGS);
+	uint32_t address = h2_cache_read32(cache, scenario + H2_SCENARIO_SCRIPT_STRINGS + 4);
 	unsigned char *strings;
-	unsigned long offset;
+	uint32_t offset;
 
 	if (size > 16 * 1024 * 1024)
 	{
-		snprintf(why, why_size, "script strings of %lu bytes", size);
+		snprintf(why, why_size, "script strings of %u bytes", size);
 		return NULL;
 	}
 	strings = calloc(size + CE_STRINGS_CONSOLE_ROOM, 1);
@@ -624,13 +624,13 @@ H2_ALIGN static unsigned char *strings_read(struct h2_cache *cache, unsigned lon
 	/* (read a piece at a time: the map's data is inflated in segments) */
 	for (offset = 0; offset < size;)
 	{
-		unsigned long piece = size - offset > 0x1000 ? 0x1000 : size - offset;
+		uint32_t piece = size - offset > 0x1000 ? 0x1000 : size - offset;
 		void const *p = h2_cache_at(cache, address + offset, piece);
 
 		if (!p)
 		{
 			free(strings);
-			snprintf(why, why_size, "script strings cannot be read at %lu", offset);
+			snprintf(why, why_size, "script strings cannot be read at %u", offset);
 			return NULL;
 		}
 		memcpy(strings + offset, p, piece);
@@ -641,11 +641,11 @@ H2_ALIGN static unsigned char *strings_read(struct h2_cache *cache, unsigned lon
 }
 
 /* the scripts (a command script as a static one) and globals */
-H2_ALIGN static boolean scripts_globals_write(struct h2_cache *cache, struct h2_objanim_host const *host, unsigned long scenario_root,
-	unsigned long scenario, long *script_count, long *global_count)
+H2_ALIGN static boolean scripts_globals_write(struct h2_cache *cache, struct h2_objanim_host const *host, uint32_t scenario_root,
+	uint32_t scenario, int32_t *script_count, int32_t *global_count)
 {
-	long count, i;
-	unsigned long elements, out;
+	int32_t count, i;
+	uint32_t elements, out;
 
 	*script_count = *global_count = 0;
 	if (h2_cache_block(cache, scenario + H2_SCENARIO_SCRIPTS, H2_SCRIPT_SIZE, &count, &elements) && count > 0)
@@ -664,7 +664,7 @@ H2_ALIGN static boolean scripts_globals_write(struct h2_cache *cache, struct h2_
 			type = get16(h + 0x20);
 			put16(o + 0x20, type == H2_SCRIPT_COMMAND_SCRIPT ? _hs_script_static : type);
 			put16(o + 0x22, (unsigned short)type_from_h2(get16(h + 0x22)));
-			put32(o + 0x24, (unsigned long)remap_index((long)get32(h + 0x24)));
+			put32(o + 0x24, (uint32_t)remap_index((int32_t)get32(h + 0x24)));
 		}
 		*script_count = count;
 	}
@@ -681,7 +681,7 @@ H2_ALIGN static boolean scripts_globals_write(struct h2_cache *cache, struct h2_
 			memcpy(o, h, 32);
 			o[31] = 0;
 			put16(o + 0x20, (unsigned short)type_from_h2(get16(h + 0x20)));
-			put32(o + 0x28, (unsigned long)remap_index((long)get32(h + 0x24)));
+			put32(o + 0x28, (uint32_t)remap_index((int32_t)get32(h + 0x24)));
 		}
 		*global_count = count;
 	}
@@ -690,11 +690,11 @@ H2_ALIGN static boolean scripts_globals_write(struct h2_cache *cache, struct h2_
 }
 
 /* the blocks the scripts name things in by index, in Halo 2's order */
-H2_ALIGN static void named_blocks_write(struct h2_cache *cache, struct h2_objanim_host const *host, unsigned long scenario_root,
-	unsigned long scenario, long counts[4])
+H2_ALIGN static void named_blocks_write(struct h2_cache *cache, struct h2_objanim_host const *host, uint32_t scenario_root,
+	uint32_t scenario, int32_t counts[4])
 {
-	long count, i;
-	unsigned long elements, out;
+	int32_t count, i;
+	uint32_t elements, out;
 
 	counts[0] = counts[1] = counts[2] = counts[3] = 0;
 	/* (the object names and trigger volumes, which the scripts name by
@@ -736,7 +736,7 @@ H2_ALIGN static void named_blocks_write(struct h2_cache *cache, struct h2_objani
 			and orientation (yaw, pitch, roll) at 0x34 - 03a's prediction
 			points, the main menu's orbit, its roll at 0x3C) */
 			{
-				unsigned long first, last;
+				uint32_t first, last;
 
 				memcpy(&first, h + 0x24, 4);
 				memcpy(&last, h + 0x3C, 4);
@@ -748,17 +748,17 @@ H2_ALIGN static void named_blocks_write(struct h2_cache *cache, struct h2_objani
 	}
 }
 
-H2_ALIGN long h2_scripts_effect_tags(struct h2_cache *cache, long *tags, long maximum)
+H2_ALIGN int32_t h2_scripts_effect_tags(struct h2_cache *cache, int32_t *tags, int32_t maximum)
 {
 	/* (a constant of Halo 2's type effect, 33) */
 	return h2_scripts_constant_tags(cache, 33, tags, maximum);
 }
 
-H2_ALIGN long h2_scripts_constant_tags(struct h2_cache *cache, short h2_type, long *tags, long maximum)
+H2_ALIGN int32_t h2_scripts_constant_tags(struct h2_cache *cache, short h2_type, int32_t *tags, int32_t maximum)
 {
 	struct h2_cache_tag scenario;
-	long count, i, found = 0;
-	unsigned long nodes;
+	int32_t count, i, found = 0;
+	uint32_t nodes;
 
 	if (getenv("HALO_H2_NO_SCRIPTS") || !h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
 		!h2_cache_block(cache, scenario.address + H2_SCENARIO_SYNTAX, H2_NODE_SIZE, &count, &nodes))
@@ -768,7 +768,7 @@ H2_ALIGN long h2_scripts_constant_tags(struct h2_cache *cache, short h2_type, lo
 	for (i = 0; i < count && found < maximum; i++)
 	{
 		unsigned char const *h = h2_cache_at(cache, nodes + H2_NODE_SIZE * i, H2_NODE_SIZE);
-		long tag, k;
+		int32_t tag, k;
 
 		/* (a constant of the type: its value the tag's handle) */
 		if (!h || !get16(h) || (get16(h + 6) & (NODE_PRIMITIVE | NODE_GLOBAL)) != NODE_PRIMITIVE || (short)get16(h + 2) != h2_type)
@@ -790,7 +790,7 @@ boolean h2_scripts_call(struct h2_cache *cache, char const *function_name)
 	static boolean called;
 	struct h2_cache_tag scenario;
 	char why[128];
-	unsigned long string_bytes = 0, at;
+	uint32_t string_bytes = 0, at;
 	unsigned char *strings;
 	size_t length = strlen(function_name);
 
@@ -813,15 +813,15 @@ boolean h2_scripts_call(struct h2_cache *cache, char const *function_name)
 H2_ALIGN boolean h2_scripts_write(
 	struct h2_cache *cache,
 	struct h2_objanim_host const *host,
-	unsigned long scenario_root,
+	uint32_t scenario_root,
 	boolean scripts_wanted,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_cache_tag scenario;
-	long scripts = 0, globals = 0, counts[4];
+	int32_t scripts = 0, globals = 0, counts[4];
 	unsigned char *strings = NULL;
-	unsigned long string_bytes = 0;
+	uint32_t string_bytes = 0;
 
 	*why = 0;
 	if (!scripts_wanted || getenv("HALO_H2_NO_SCRIPTS"))
@@ -853,7 +853,7 @@ H2_ALIGN boolean h2_scripts_write(
 		return FALSE;
 	}
 	named_blocks_write(cache, host, scenario_root, scenario.address, counts);
-	platform_log("h2 scripts: %s: %ld scripts, %ld globals; %ld cutscene flags, %ld camera points",
+	platform_log("h2 scripts: %s: %d scripts, %d globals; %d cutscene flags, %d camera points",
 		h2_cache_name(cache), scripts, globals, counts[2], counts[3]);
 
 	return !host->failed(host->context);
@@ -869,8 +869,8 @@ struct h2_function
 	char const *name;
 	short kind;
 	short engine_index;   /* (_kind_engine) */
-	long call_sites;
-	long calls;
+	int32_t call_sites;
+	int32_t calls;
 };
 
 typedef char h2_function_parameters_follow[
@@ -880,64 +880,64 @@ typedef char h2_function_parameters_follow[
 static struct
 {
 	struct h2_function *functions;
-	long count;
-	long capacity;
+	int32_t count;
+	int32_t capacity;
 	/* the BSP Halo 2's scripts asked for last (switch_bsp), until a switcher
 	says */
 	short requested_bsp;
 	boolean (*bsp_switcher)(short h2_bsp_index);
 	short (*bsp_current)(void);
-	long last_report_time;
-	long calls_at_last_report;
-	long total_calls;
+	int32_t last_report_time;
+	int32_t calls_at_last_report;
+	int32_t total_calls;
 	char map_name[64];
 	/* the scripts' sounds: Halo 2's tag handle, its name (the maps' without
 	"sound\\"), the pool sound carrying it (h2_sound.c; NONE: none), and
 	impulses played and not (no pool sound) */
-	struct { unsigned long handle; char const *name; } sounds[512];
-	long sound_count;
+	struct { uint32_t handle; char const *name; } sounds[512];
+	int32_t sound_count;
 	/* the scripts' looping sounds: Halo 2's tag handle and its name (the
 	maps'), the looping sound tag carrying it (h2_sound.c; NONE: none), and
 	the starts played and not */
-	struct { unsigned long handle; char const *name; } loops[128];
-	long loop_count;
-	long loops_started;
-	long loops_not_carried;
-	long sounds_played;
-	long sounds_not_carried;
+	struct { uint32_t handle; char const *name; } loops[128];
+	int32_t loop_count;
+	int32_t loops_started;
+	int32_t loops_not_carried;
+	int32_t sounds_played;
+	int32_t sounds_not_carried;
 	/* the scripts' effects: Halo 2's handle, this engine's effect tag made of
 	it (h2_effects.c, "h2\\" and its name), NONE: none */
-	struct { unsigned long handle; long tag_index; } effects[256];
-	long effect_count;
-	long effects_played;
-	long effects_missing;
+	struct { uint32_t handle; int32_t tag_index; } effects[256];
+	int32_t effect_count;
+	int32_t effects_played;
+	int32_t effects_missing;
 	/* object_hide's hidden objects; the enabled kill volumes */
-	long hidden[256];
-	long hidden_count;
+	int32_t hidden[256];
+	int32_t hidden_count;
 	real standard_gravity;    /* (physics_set_gravity: this engine's before; 0 not changed) */
 	/* (cinematic lighting: the objects lit by it, and its lights - Halo 2's
 	primary and secondary (pitch, yaw degrees; colour) and ambient) */
-	long cinematic_lit[256];
-	long cinematic_lit_count;
+	int32_t cinematic_lit[256];
+	int32_t cinematic_lit_count;
 	float cinematic_primary[5], cinematic_secondary[5], cinematic_ambient[3];
 	short kill_volumes[64];
-	long kill_volume_count;
-	long kills;
+	int32_t kill_volume_count;
+	int32_t kills;
 	/* object_set_function_variable's values */
-	struct h2_object_variable { long object_index; char name[32]; real value, target, rate; boolean set; } variables[256];
-	long variable_count;
+	struct h2_object_variable { int32_t object_index; char name[32]; real value, target, rate; boolean set; } variables[256];
+	int32_t variable_count;
 	/* hud_cinematic_fade's change, when it is due */
 	boolean hud_fade_pending, hud_fade_show;
-	long hud_fade_at;
+	int32_t hud_fade_at;
 } h2_scripts_globals;
 /* (perf/ce-floor-2) object_set_function_variable's values' count, read by
 object_export_function_values (objects.c) before its per-object walk: with
 none - a Halo CE level - no function value is ever found */
-long const *const h2_scripts_variable_count = &h2_scripts_globals.variable_count;
+int32_t const *const h2_scripts_variable_count = &h2_scripts_globals.variable_count;
 
 static struct h2_function *function_from_index(short function_index)
 {
-	long i = (long)function_index - H2_SCRIPTS_FUNCTION_BASE;
+	int32_t i = (int32_t)function_index - H2_SCRIPTS_FUNCTION_BASE;
 
 	return i >= 0 && i < h2_scripts_globals.count ? &h2_scripts_globals.functions[i] : NULL;
 }
@@ -957,7 +957,7 @@ struct hs_function_definition *h2_scripts_function_get(
 }
 
 /* a call counted (the first logged) */
-static struct h2_function *function_called(short function_index, long thread_index)
+static struct h2_function *function_called(short function_index, int32_t thread_index)
 {
 	struct h2_function *function = function_from_index(function_index);
 
@@ -978,7 +978,7 @@ static struct h2_function *function_called(short function_index, long thread_ind
 
 /* a stand-in: its arguments evaluated (their calls made), its type's
 default given */
-H2_ALIGN static void stand_in_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void stand_in_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
 
@@ -992,13 +992,13 @@ H2_ALIGN static void stand_in_evaluate(short function_index, long thread_index, 
 
 union value
 {
-	long l;
+	int32_t l;
 	short s;
 	boolean b;
 	real r;
 };
 
-static long return_real(real r)
+static int32_t return_real(real r)
 {
 	union value v;
 
@@ -1007,7 +1007,7 @@ static long return_real(real r)
 	return v.l;
 }
 
-static long return_short(short s)
+static int32_t return_short(short s)
 {
 	union value v;
 
@@ -1016,7 +1016,7 @@ static long return_short(short s)
 	return v.l;
 }
 
-static long return_boolean(boolean b)
+static int32_t return_boolean(boolean b)
 {
 	union value v;
 
@@ -1025,7 +1025,7 @@ static long return_boolean(boolean b)
 	return v.l;
 }
 
-static real argument_real(long const *a, int i)
+static real argument_real(int32_t const *a, int i)
 {
 	union value v;
 
@@ -1033,7 +1033,7 @@ static real argument_real(long const *a, int i)
 	return v.r;
 }
 
-static short argument_short(long const *a, int i)
+static short argument_short(int32_t const *a, int i)
 {
 	union value v;
 
@@ -1041,7 +1041,7 @@ static short argument_short(long const *a, int i)
 	return v.s;
 }
 
-static boolean argument_boolean(long const *a, int i)
+static boolean argument_boolean(int32_t const *a, int i)
 {
 	union value v;
 
@@ -1050,10 +1050,10 @@ static boolean argument_boolean(long const *a, int i)
 }
 
 /* (sleep_forever [<script>]) */
-H2_ALIGN static void sleep_forever_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void sleep_forever_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *arguments = hs_runtime_arguments_evaluate_all(thread_index, 1, &count, initialize);
+	int32_t *arguments = hs_runtime_arguments_evaluate_all(thread_index, 1, &count, initialize);
 
 	if (!arguments)
 		return;
@@ -1065,22 +1065,22 @@ H2_ALIGN static void sleep_forever_evaluate(short function_index, long thread_in
 /* the arguments of a call of a function of fixed parameters */
 /* (a function of any argument types - parameter count NONE: native_call_fits -
 the scripts' weapon, damage and object names as they are, evaluated) */
-static long *arguments_any(short function_index, long thread_index, short maximum, boolean initialize)
+static int32_t *arguments_any(short function_index, int32_t thread_index, short maximum, boolean initialize)
 {
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, maximum, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, maximum, &count, initialize);
 
 	if (a)
 		function_called(function_index, thread_index);
 	return a;
 }
 
-static long *arguments_get(short function_index, long thread_index, boolean initialize)
+static int32_t *arguments_get(short function_index, int32_t thread_index, boolean initialize)
 {
-	static long none[1];
+	static int32_t none[1];
 	struct h2_function *function = function_from_index(function_index);
 	/* (none to evaluate: the stack has no room of 0 bytes to give) */
-	long *arguments = function && !function->definition.parameter_count ? none :
+	int32_t *arguments = function && !function->definition.parameter_count ? none :
 		hs_macro_function_evaluate(function_index, thread_index, initialize);
 
 	if (arguments)
@@ -1088,9 +1088,9 @@ static long *arguments_get(short function_index, long thread_index, boolean init
 	return arguments;
 }
 
-H2_ALIGN static void print_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void print_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1099,14 +1099,14 @@ H2_ALIGN static void print_evaluate(short function_index, long thread_index, boo
 	{
 		char const *thread = hs_runtime_get_executing_thread_name();
 
-		platform_log("h2 script print: %s [tick %ld %s]", a[0] ? (char const *)a[0] : "", (long)game_time_get(), thread ? thread : "?");
+		platform_log("h2 script print: %s [tick %d %s]", a[0] ? (char const *)a[0] : "", (int32_t)game_time_get(), thread ? thread : "?");
 	}
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void pin_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void pin_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	real value, low, high;
 
 	if (!a)
@@ -1153,9 +1153,9 @@ static void bsp_switch(short index)
 	h2_scripts_globals.requested_bsp = index;
 }
 
-H2_ALIGN static void switch_bsp_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void switch_bsp_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1165,9 +1165,9 @@ H2_ALIGN static void switch_bsp_evaluate(short function_index, long thread_index
 
 extern void h2_vehicle_flashlights_set(boolean allowed);
 
-H2_ALIGN static void game_can_use_flashlights_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void game_can_use_flashlights_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1175,9 +1175,9 @@ H2_ALIGN static void game_can_use_flashlights_evaluate(short function_index, lon
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void structure_bsp_index_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void structure_bsp_index_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1189,10 +1189,10 @@ static boolean object_dead(struct object_datum const *object)
 	return TEST_FLAG(object->object.damage_flags, _object_dead_bit);
 }
 
-H2_ALIGN static void list_count_not_dead_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void list_count_not_dead_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long reference, object_index;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t reference, object_index;
 	short count = 0;
 
 	if (!a)
@@ -1209,9 +1209,9 @@ H2_ALIGN static void list_count_not_dead_evaluate(short function_index, long thr
 }
 
 /* object_get_health, object_get_shield: [0,1], -1 for no object */
-H2_ALIGN static void object_get_vitality_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_get_vitality_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	struct object_datum *object;
 	real value = -1.0f;
@@ -1225,9 +1225,9 @@ H2_ALIGN static void object_get_vitality_evaluate(short function_index, long thr
 }
 
 /* the least distance from a list's objects to a point; -1 for none */
-static real objects_distance_to_point(long list_index, real_point3d const *point)
+static real objects_distance_to_point(int32_t list_index, real_point3d const *point)
 {
-	long reference, object_index;
+	int32_t reference, object_index;
 	real best = -1.0f;
 
 	for (object_index = list_index != NONE ? object_list_get_first(list_index, &reference) : NONE; object_index != NONE;
@@ -1247,9 +1247,9 @@ static real objects_distance_to_point(long list_index, real_point3d const *point
 	return best;
 }
 
-H2_ALIGN static void objects_distance_to_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void objects_distance_to_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	real_point3d point;
 	real d = -1.0f;
 
@@ -1263,9 +1263,9 @@ H2_ALIGN static void objects_distance_to_object_evaluate(short function_index, l
 	hs_return(thread_index, return_real(d));
 }
 
-H2_ALIGN static void objects_distance_to_flag_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void objects_distance_to_flag_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct scenario *scenario = global_scenario_get();
 	short flag;
 	real d = -1.0f;
@@ -1284,9 +1284,9 @@ H2_ALIGN static void objects_distance_to_flag_evaluate(short function_index, lon
 	hs_return(thread_index, return_real(d));
 }
 
-H2_ALIGN static void objects_distance_to_position_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void objects_distance_to_position_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	real_point3d point;
 
 	if (!a)
@@ -1298,24 +1298,24 @@ H2_ALIGN static void objects_distance_to_position_evaluate(short function_index,
 /* volume_return_objects, volume_return_objects_by_type: the objects in a
 trigger volume (128 at most), of the type mask's types (Halo 2's object
 types are this engine's for bipeds to controls) */
-H2_ALIGN static void volume_return_objects_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void volume_return_objects_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	short volume;
-	unsigned long mask = _object_mask_all;
-	long list = NONE;
+	uint32_t mask = _object_mask_all;
+	int32_t list = NONE;
 
 	if (!a)
 		return;
 	volume = argument_short(a, 0);
 	if (function && function->definition.parameter_count > 1)
-		mask = (unsigned long)a[1];
+		mask = (uint32_t)a[1];
 	if (volume >= 0 && volume < global_scenario_get()->trigger_volumes.count)
 	{
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long added = 0;
+		int32_t added = 0;
 
 		list = object_list_new();
 		object_iterator_new(&iterator, mask ? mask : _object_mask_all, 0);
@@ -1331,9 +1331,9 @@ H2_ALIGN static void volume_return_objects_evaluate(short function_index, long t
 	hs_return(thread_index, list);
 }
 
-H2_ALIGN static void object_get_parent_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_get_parent_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -1342,9 +1342,9 @@ H2_ALIGN static void object_get_parent_evaluate(short function_index, long threa
 	hs_return(thread_index, object ? object->object.parent_object_index : NONE);
 }
 
-H2_ALIGN static void unit_in_vehicle_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void unit_in_vehicle_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct object_datum *object, *parent = NULL;
 
 	if (!a)
@@ -1356,9 +1356,9 @@ H2_ALIGN static void unit_in_vehicle_evaluate(short function_index, long thread_
 }
 
 /* game_tick_rate_scalar: ticks a second over 30 (this engine's 30) */
-H2_ALIGN static void one_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void one_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1366,9 +1366,9 @@ H2_ALIGN static void one_evaluate(short function_index, long thread_index, boole
 }
 
 /* game_is_playtest, unit_is_emitting: false */
-H2_ALIGN static void false_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void false_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1376,9 +1376,9 @@ H2_ALIGN static void false_evaluate(short function_index, long thread_index, boo
 }
 
 /* game_tick_rate: ticks a second */
-H2_ALIGN static void thirty_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void thirty_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1388,9 +1388,9 @@ H2_ALIGN static void thirty_evaluate(short function_index, long thread_index, bo
 /* player0_looking_up, player0_looking_down (the training's look test): the
 first player's view pitched past 20 degrees up or down (Halo 2's own test
 is not in the decompilation yet: an approximation) */
-H2_ALIGN static void player0_looking_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void player0_looking_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	struct player_control *control = player_control_get(0);
 	real pitch = control ? control->desired_angles.pitch : 0.0f;
@@ -1403,9 +1403,9 @@ H2_ALIGN static void player0_looking_evaluate(short function_index, long thread_
 
 /* player_action_test_lookstick_forward / _backward: the look stick pushed
 up or down since the action tests were reset (this engine's test) */
-H2_ALIGN static void lookstick_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void lookstick_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 
 	if (!a)
@@ -1415,9 +1415,9 @@ H2_ALIGN static void lookstick_evaluate(short function_index, long thread_index,
 }
 
 /* the look test's begin and end: nothing to set up here */
-H2_ALIGN static void nothing_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void nothing_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1426,9 +1426,9 @@ H2_ALIGN static void nothing_evaluate(short function_index, long thread_index, b
 
 /* a script's sound (Halo 2's handle) as the pool sound carrying it, made
 to play its own permutation next (h2_sound.c), or NONE; its length */
-static long sound_carried(unsigned long handle, real *seconds)
+static int32_t sound_carried(uint32_t handle, real *seconds)
 {
-	long i, tag_index = NONE;
+	int32_t i, tag_index = NONE;
 
 	*seconds = 0.f;
 	for (i = 0; i < h2_scripts_globals.sound_count; i++)
@@ -1447,7 +1447,7 @@ static long sound_carried(unsigned long handle, real *seconds)
 (Halo 2's scripts play a line or a cry on a body: 00a's council) attached
 to it without its speech, which a dead unit refuses - this engine's
 unit_notify_impulse_sound asserts that the speech took it */
-static void script_sound_play(long tag_index, long object_index, real scale)
+static void script_sound_play(int32_t tag_index, int32_t object_index, real scale)
 {
 	struct object_datum *object = object_index != NONE ?
 		(struct object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit) : NULL;
@@ -1464,7 +1464,7 @@ static void script_sound_play(long tag_index, long object_index, real scale)
 	}
 	definition = sound_definition_get(tag_index);
 	sound_stop_impulse(definition->scripting_sound_index);
-	definition->scripting_time = game_time_get() + (long)definition->longest_permutation_length * 30 / 1000;
+	definition->scripting_time = game_time_get() + (int32_t)definition->longest_permutation_length * 30 / 1000;
 	if (object_get_marker_by_name(object_index, "head", &marker, 1))
 	{
 		node_index = marker.node_index;
@@ -1479,24 +1479,24 @@ static void script_sound_play(long tag_index, long object_index, real scale)
 name), _trigger (... flags): played as this engine's scripted sound when a
 pool sound carries it (h2_sound.c gives the scripts' sounds the pool sounds
 the scenery leaves), else counted */
-H2_ALIGN static void sound_impulse_start_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void sound_impulse_start_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long tag_index;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t tag_index;
 	real seconds;
 
 	if (!a)
 		return;
-	tag_index = a[0] != NONE ? sound_carried((unsigned long)a[0], &seconds) : NONE;
+	tag_index = a[0] != NONE ? sound_carried((uint32_t)a[0], &seconds) : NONE;
 	if (HALO_ENV_ONCE("HALO_H2_CINEMATIC_LOG") && a[0] != NONE)
 	{
-		long i;
+		int32_t i;
 
 		for (i = 0; i < h2_scripts_globals.sound_count; i++)
 		{
-			if (h2_scripts_globals.sounds[i].handle == (unsigned long)a[0])
-				platform_log("h2 cine sound: tick %ld %s on %08lx scale %.2f: %s %.2f s", (long)game_time_get(), h2_scripts_globals.sounds[i].name,
-					(unsigned long)a[1], argument_real(a, 2), tag_index != NONE ? "played" : "NOT CARRIED", seconds);
+			if (h2_scripts_globals.sounds[i].handle == (uint32_t)a[0])
+				platform_log("h2 cine sound: tick %d %s on %08x scale %.2f: %s %.2f s", (int32_t)game_time_get(), h2_scripts_globals.sounds[i].name,
+					(uint32_t)a[1], argument_real(a, 2), tag_index != NONE ? "played" : "NOT CARRIED", seconds);
 		}
 	}
 	if (tag_index != NONE)
@@ -1508,11 +1508,11 @@ H2_ALIGN static void sound_impulse_start_evaluate(short function_index, long thr
 		if (function && function->definition.parameter_count > 3 && a[3] && (char const *)a[3] != (char const *)NONE &&
 			!strncmp((char const *)a[3], "radio_default", 13))
 		{
-			long i;
+			int32_t i;
 
 			for (i = 0; i < h2_scripts_globals.sound_count; i++)
 			{
-				if (h2_scripts_globals.sounds[i].handle == (unsigned long)a[0])
+				if (h2_scripts_globals.sounds[i].handle == (uint32_t)a[0])
 					h2_sound_radio_mark(h2_scripts_globals.sounds[i].name, tag_index);
 			}
 		}
@@ -1525,11 +1525,11 @@ H2_ALIGN static void sound_impulse_start_evaluate(short function_index, long thr
 	whether or not a pool sound carries it) */
 	if (a[0] != NONE && a[1] != NONE)
 	{
-		long i;
+		int32_t i;
 
 		for (i = 0; i < h2_scripts_globals.sound_count; i++)
 		{
-			if (h2_scripts_globals.sounds[i].handle == (unsigned long)a[0])
+			if (h2_scripts_globals.sounds[i].handle == (uint32_t)a[0])
 			{
 				h2_cinematics_face_start(a[1], h2_scripts_globals.sounds[i].name);
 				break;
@@ -1540,18 +1540,18 @@ H2_ALIGN static void sound_impulse_start_evaluate(short function_index, long thr
 }
 
 /* sound_impulse_stop (sound): the carried sound's scripted play stopped */
-H2_ALIGN static void sound_impulse_stop_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void sound_impulse_stop_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long i;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t i;
 
 	if (!a)
 		return;
 	for (i = 0; a[0] != NONE && i < h2_scripts_globals.sound_count; i++)
 	{
-		if (h2_scripts_globals.sounds[i].handle == (unsigned long)a[0])
+		if (h2_scripts_globals.sounds[i].handle == (uint32_t)a[0])
 		{
-			long tag_index = h2_sound_vessel(h2_scripts_globals.sounds[i].name);
+			int32_t tag_index = h2_sound_vessel(h2_scripts_globals.sounds[i].name);
 
 			if (tag_index != NONE)
 				scripted_sound_stop(tag_index);
@@ -1563,9 +1563,9 @@ H2_ALIGN static void sound_impulse_stop_evaluate(short function_index, long thre
 
 /* a script's looping sound (Halo 2's handle) as the level's looping sound
 tag carrying it (h2_sound.c), or NONE */
-static long looping_carried(unsigned long handle)
+static int32_t looping_carried(uint32_t handle)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_scripts_globals.loop_count; i++)
 	{
@@ -1580,34 +1580,34 @@ static long looping_carried(unsigned long handle)
 engine's scripted looping sounds (game_sound.c) - the music, a cutscene's
 foley, a horn on its vehicle - their tracks Halo 2's (h2_sound.c). HALO_H2_LOOP_LOG=1
 logs each, with the tick */
-H2_ALIGN static void sound_looping_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void sound_looping_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	char const *name = function ? function->name : "";
-	long tag_index;
+	int32_t tag_index;
 
 	if (!a)
 		return;
-	tag_index = a[0] != NONE ? looping_carried((unsigned long)a[0]) : NONE;
+	tag_index = a[0] != NONE ? looping_carried((uint32_t)a[0]) : NONE;
 	if (getenv("HALO_H2_LOOP_LOG"))
 	{
-		long i;
+		int32_t i;
 		char const *loop_name = "?";
 
 		for (i = 0; i < h2_scripts_globals.loop_count; i++)
 		{
-			if (h2_scripts_globals.loops[i].handle == (unsigned long)a[0])
+			if (h2_scripts_globals.loops[i].handle == (uint32_t)a[0])
 				loop_name = h2_scripts_globals.loops[i].name;
 		}
-		platform_log("h2 script loop: tick %ld (%.2f s) %s %s%s", (long)game_time_get(), (double)vita_host_time_us() / 1e6, name, loop_name,
+		platform_log("h2 script loop: tick %d (%.2f s) %s %s%s", (int32_t)game_time_get(), (double)vita_host_time_us() / 1e6, name, loop_name,
 			tag_index == NONE ? " (not carried)" : "");
 	}
 	if (tag_index != NONE)
 	{
 		if (!strcmp(name, "sound_looping_start"))
 		{
-			long object = a[1] != NONE && object_try_and_get(a[1]) ? a[1] : NONE;
+			int32_t object = a[1] != NONE && object_try_and_get(a[1]) ? a[1] : NONE;
 
 			scripted_looping_sound_start(tag_index, object, PIN(argument_real(a, 2), 0.f, 1.f));
 			h2_scripts_globals.loops_started++;
@@ -1624,17 +1624,17 @@ H2_ALIGN static void sound_looping_evaluate(short function_index, long thread_in
 
 /* sound_impulse_language_time: the carried sound's longest permutation in
 ticks; 0 for one not carried */
-H2_ALIGN static void sound_impulse_language_time_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void sound_impulse_language_time_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long tag_index, ticks = 0;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t tag_index, ticks = 0;
 	real seconds;
 
 	if (!a)
 		return;
-	tag_index = a[0] != NONE ? sound_carried((unsigned long)a[0], &seconds) : NONE;
+	tag_index = a[0] != NONE ? sound_carried((uint32_t)a[0], &seconds) : NONE;
 	if (tag_index != NONE)
-		ticks = (long)(seconds * 30.0f + 0.5f);
+		ticks = (int32_t)(seconds * 30.0f + 0.5f);
 	/* (a sound no pool sound carries: its length from the level's gestalt
 	(h2_sound_length_ticks), as Halo 2 reads every sound's from its tag
 	(function_18a1c0); one not even known: three seconds, a dialogue line's
@@ -1643,14 +1643,14 @@ H2_ALIGN static void sound_impulse_language_time_evaluate(short function_index, 
 	boarding craft) */
 	else if (a[0] != NONE)
 	{
-		long i;
+		int32_t i;
 
 		ticks = 90;
 		for (i = 0; i < h2_scripts_globals.sound_count; i++)
 		{
-			if (h2_scripts_globals.sounds[i].handle == (unsigned long)a[0])
+			if (h2_scripts_globals.sounds[i].handle == (uint32_t)a[0])
 			{
-				long known = h2_sound_length_ticks(h2_scripts_globals.sounds[i].name);
+				int32_t known = h2_sound_length_ticks(h2_scripts_globals.sounds[i].name);
 
 				if (known > 0)
 					ticks = known;
@@ -1668,14 +1668,14 @@ cannot move) */
 enum { H2_DEVICE_ANIMATIONS = 64 };
 static struct
 {
-	long device_index;
+	int32_t device_index;
 	real from, to;
-	long start, ticks;
+	int32_t start, ticks;
 } h2_device_animations[H2_DEVICE_ANIMATIONS];
 
 /* a device's position set now: through its group, or (a device in none:
 03b's Scarab) its own */
-static void device_position_set(long device_index, real position)
+static void device_position_set(int32_t device_index, real position)
 {
 	struct device_datum *device = device_get(device_index);
 
@@ -1691,7 +1691,7 @@ static void device_position_set(long device_index, real position)
 
 static void device_animations_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short k;
 
 	for (k = 0; k < H2_DEVICE_ANIMATIONS; k++)
@@ -1719,10 +1719,10 @@ static void device_animations_update(void)
 	}
 }
 
-static void device_animation_start(long device_index, real to, real seconds)
+static void device_animation_start(int32_t device_index, real to, real seconds)
 {
 	short k, free_slot = NONE;
-	long ticks = (long)(seconds * 30.0f + 0.5f);
+	int32_t ticks = (int32_t)(seconds * 30.0f + 0.5f);
 
 	for (k = 0; k < H2_DEVICE_ANIMATIONS; k++)
 	{
@@ -1734,7 +1734,7 @@ static void device_animation_start(long device_index, real to, real seconds)
 	if (k == H2_DEVICE_ANIMATIONS)
 		k = free_slot;
 	if (getenv("HALO_H2_DEVICE_LOG"))
-		platform_log("h2 scripts: device %lx (%s) from %.3f to %.3f over %ld ticks (slot %d)", device_index,
+		platform_log("h2 scripts: device %x (%s) from %.3f to %.3f over %d ticks (slot %d)", device_index,
 			tag_get_name(object_get(device_index)->definition_index), (double)device_get_position(device_index), (double)to,
 			ticks, (int)k);
 	if (ticks <= 0 || k == NONE)
@@ -1755,7 +1755,7 @@ static void device_animation_start(long device_index, real to, real seconds)
 a Halo 2 level moved to the position at its own speed (its powered
 position transition time a whole turn): 03a's insertion pods' inserters,
 which device_set_position moves; FALSE: not one of those */
-boolean h2_scripts_device_move(long device_index, real position)
+boolean h2_scripts_device_move(int32_t device_index, real position)
 {
 	struct device_datum *device;
 	struct device_definition *definition;
@@ -1778,9 +1778,9 @@ boolean h2_scripts_device_move(long device_index, real position)
 /* device_animate_position (device position seconds acceleration
 deceleration interpolate): the device moved to the position over the
 seconds (its group, if it has one, told too, so it stays there) */
-H2_ALIGN static void device_animate_position_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void device_animate_position_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1803,9 +1803,9 @@ starts at its beginning (the position goes back to 0, so a script's
 track-by-track walk - set track, animate to 1, wait for 1 - waits on each
 in turn); whether the device's graph has the track (halo2-decompiled
 devices.cpp 0x107ed0) */
-H2_ALIGN static void device_set_position_track_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void device_set_position_track_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	boolean played = FALSE;
 
 	if (!a)
@@ -1843,9 +1843,9 @@ H2_ALIGN static void device_set_position_track_evaluate(short function_index, lo
 /* device_set_overlay_track (device track): the device's overlay by name,
 at its position 0, over the track it plays (h2_cinematics.c); whether the
 graph has it */
-H2_ALIGN static void device_set_overlay_track_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void device_set_overlay_track_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	boolean played = FALSE;
 
 	if (!a)
@@ -1857,9 +1857,9 @@ H2_ALIGN static void device_set_overlay_track_evaluate(short function_index, lon
 
 /* device_animate_overlay (device position seconds acceleration
 deceleration): the overlay's position moved there over the seconds */
-H2_ALIGN static void device_animate_overlay_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void device_animate_overlay_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1869,9 +1869,9 @@ H2_ALIGN static void device_animate_overlay_evaluate(short function_index, long 
 }
 
 /* (the other functions that only return true) */
-H2_ALIGN static void true_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void true_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1882,9 +1882,9 @@ H2_ALIGN static void true_evaluate(short function_index, long thread_index, bool
 this engine's, for an object that is a unit; the seats a substring of their
 names (Halo 2's seat names: a stand-in vehicle's seats match where its
 names do) */
-H2_ALIGN static void vehicle_unload_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void vehicle_unload_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	short count = 0;
 
 	if (!a)
@@ -1901,10 +1901,10 @@ H2_ALIGN static void vehicle_unload_evaluate(short function_index, long thread_i
 /* (vehicle_load_magic's arguments evaluated as their own types: its units a
 list, or one object passed as itself - h2_scripts_postprocess -, which a
 cast to a list here would have lost) */
-H2_ALIGN static void vehicle_load_magic_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void vehicle_load_magic_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count = 0, given;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, 3, &given, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, 3, &given, initialize);
 
 	if (!a)
 		return;
@@ -1942,9 +1942,9 @@ H2_ALIGN static void vehicle_load_magic_evaluate(short function_index, long thre
 
 /* unit_exit_vehicle (unit how): out of its vehicle (this engine's exit,
 whatever Halo 2's way: normal, ejection, to the ground) */
-H2_ALIGN static void unit_exit_vehicle_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void unit_exit_vehicle_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -1955,10 +1955,10 @@ H2_ALIGN static void unit_exit_vehicle_evaluate(short function_index, long threa
 
 /* object_hide (object hide): the object (and what it carries) not drawn
 while hidden (render_objects.c asks h2_scripts_object_hidden) */
-H2_ALIGN static void object_hide_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_hide_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long i;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t i;
 
 	if (!a)
 		return;
@@ -1967,7 +1967,7 @@ H2_ALIGN static void object_hide_evaluate(short function_index, long thread_inde
 		for (i = 0; i < h2_scripts_globals.hidden_count && h2_scripts_globals.hidden[i] != a[0]; i++)
 			;
 		if (argument_boolean(a, 1) && i == h2_scripts_globals.hidden_count &&
-			h2_scripts_globals.hidden_count < (long)NUMBEROF(h2_scripts_globals.hidden))
+			h2_scripts_globals.hidden_count < (int32_t)NUMBEROF(h2_scripts_globals.hidden))
 		{
 			h2_scripts_globals.hidden[h2_scripts_globals.hidden_count++] = a[0];
 		}
@@ -1981,9 +1981,9 @@ H2_ALIGN static void object_hide_evaluate(short function_index, long thread_inde
 _secondary_light (pitch, yaw, r, g, b), _ambient_light (r, g, b), and
 object_uses_cinematic_lighting (object, on) - the objects lit by those
 lights, not the level's (h2_scripts_cinematic_lighting, object_lights.c) */
-H2_ALIGN static void cinematic_lighting_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cinematic_lighting_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	int k;
 
@@ -2000,12 +2000,12 @@ H2_ALIGN static void cinematic_lighting_evaluate(short function_index, long thre
 			h2_scripts_globals.cinematic_ambient[k] = argument_real(a, k);
 	else if (a[0] != NONE)
 	{
-		long i;
+		int32_t i;
 
 		for (i = 0; i < h2_scripts_globals.cinematic_lit_count && h2_scripts_globals.cinematic_lit[i] != a[0]; i++)
 			;
 		if (argument_boolean(a, 1) && i == h2_scripts_globals.cinematic_lit_count &&
-			h2_scripts_globals.cinematic_lit_count < (long)NUMBEROF(h2_scripts_globals.cinematic_lit))
+			h2_scripts_globals.cinematic_lit_count < (int32_t)NUMBEROF(h2_scripts_globals.cinematic_lit))
 		{
 			h2_scripts_globals.cinematic_lit[h2_scripts_globals.cinematic_lit_count++] = a[0];
 		}
@@ -2017,7 +2017,7 @@ H2_ALIGN static void cinematic_lighting_evaluate(short function_index, long thre
 
 /* an argument that names an object: an object name's index made the
 object, else the object itself */
-static long object_argument(long value)
+static int32_t object_argument(int32_t value)
 {
 	struct scenario *scenario = global_scenario_get();
 
@@ -2028,7 +2028,7 @@ static long object_argument(long value)
 
 /* a string argument: one of the scripts' string constants (a marker's
 name), else "" (no marker: the object's origin) */
-static char const *script_string(long value)
+static char const *script_string(int32_t value)
 {
 	struct scenario *scenario = global_scenario_get();
 	char const *base = (char const *)scenario->hs_string_constants.address;
@@ -2042,18 +2042,18 @@ static char const *script_string(long value)
 child): the engine's attach (a Halo 2 level's item on a rack left free,
 objects.c) and its detach - 03a's insertion pods (the Elite in the pod, the
 pod on its inserter, let go at the impact) */
-H2_ALIGN static void objects_attach_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void objects_attach_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct h2_function *function = function_from_index(function_index);
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, 4, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, 4, &count, initialize);
 
 	if (!a)
 		return;
 	function_called(function_index, thread_index);
 	if (function && strstr(function->definition.name, "detach"))
 	{
-		long parent = count > 0 ? object_argument(a[0]) : NONE, child = count > 1 ? object_argument(a[1]) : NONE;
+		int32_t parent = count > 0 ? object_argument(a[0]) : NONE, child = count > 1 ? object_argument(a[1]) : NONE;
 
 		if (child != NONE && object_get(child)->object.parent_object_index != NONE &&
 			(parent == NONE || object_get(child)->object.parent_object_index == parent))
@@ -2063,19 +2063,19 @@ H2_ALIGN static void objects_attach_evaluate(short function_index, long thread_i
 		/* (HALO_H2_ATTACH_LOG: 03b's Scarab pilots, hooked to its seats and
 		let go as the player comes near) */
 		if (getenv("HALO_H2_ATTACH_LOG"))
-			platform_log("h2 scripts: objects_detach %08lx from %08lx at tick %ld", (unsigned long)child, (unsigned long)parent,
-				(long)game_time_get());
+			platform_log("h2 scripts: objects_detach %08x from %08x at tick %d", (uint32_t)child, (uint32_t)parent,
+				(int32_t)game_time_get());
 	}
 	else if (count >= 4)
 	{
-		long parent = object_argument(a[0]), child = object_argument(a[2]);
+		int32_t parent = object_argument(a[0]), child = object_argument(a[2]);
 
 		if (parent != NONE && child != NONE && parent != child)
 			objects_scripting_attach(parent, script_string(a[1]), child, script_string(a[3]));
 		if (getenv("HALO_H2_ATTACH_LOG"))
-			platform_log("h2 scripts: objects_attach %08lx to %08lx at '%s' at tick %ld: parent %08lx", (unsigned long)child,
-				(unsigned long)parent, script_string(a[1]) ? script_string(a[1]) : "", (long)game_time_get(),
-				child != NONE ? (unsigned long)object_get(child)->object.parent_object_index : 0UL);
+			platform_log("h2 scripts: objects_attach %08x to %08x at '%s' at tick %d: parent %08x", (uint32_t)child,
+				(uint32_t)parent, script_string(a[1]) ? script_string(a[1]) : "", (int32_t)game_time_get(),
+				child != NONE ? (uint32_t)object_get(child)->object.parent_object_index : 0UL);
 	}
 	hs_return(thread_index, 0);
 }
@@ -2085,12 +2085,12 @@ static void kill_volumes_forget(void);
 /* kill_volume_enable / kill_volume_disable (trigger volume): the bipeds
 in an enabled one die, the objects in it go (kill_volumes_update, each
 tick); the scenario's kill triggers start enabled (kill_volumes_defaults) */
-H2_ALIGN static void kill_volume_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void kill_volume_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	short volume;
-	long i;
+	int32_t i;
 
 	if (!a)
 		return;
@@ -2102,7 +2102,7 @@ H2_ALIGN static void kill_volume_evaluate(short function_index, long thread_inde
 		for (i = 0; i < h2_scripts_globals.kill_volume_count && h2_scripts_globals.kill_volumes[i] != volume; i++)
 			;
 		if (enable && i == h2_scripts_globals.kill_volume_count &&
-			h2_scripts_globals.kill_volume_count < (long)NUMBEROF(h2_scripts_globals.kill_volumes))
+			h2_scripts_globals.kill_volume_count < (int32_t)NUMBEROF(h2_scripts_globals.kill_volumes))
 		{
 			h2_scripts_globals.kill_volumes[h2_scripts_globals.kill_volume_count++] = volume;
 		}
@@ -2126,19 +2126,19 @@ struct h2_weather_change
 {
 	real from;
 	real to;
-	long start_time;
-	long ticks;
+	int32_t start_time;
+	int32_t ticks;
 };
 
 static struct
 {
 	boolean scripted;
-	long changes;
+	int32_t changes;
 	struct h2_weather_change on;
 	struct h2_weather_change intensity;
 } h2_weather;
 
-static real weather_change_value(struct h2_weather_change const *change, long now)
+static real weather_change_value(struct h2_weather_change const *change, int32_t now)
 {
 	if (change->ticks <= 0 || now >= change->start_time + change->ticks)
 		return change->to;
@@ -2147,12 +2147,12 @@ static real weather_change_value(struct h2_weather_change const *change, long no
 	return change->from + (change->to - change->from) * (real)(now - change->start_time) / (real)change->ticks;
 }
 
-static void weather_change_begin(struct h2_weather_change *change, real to, real seconds, long now)
+static void weather_change_begin(struct h2_weather_change *change, real to, real seconds, int32_t now)
 {
 	change->from = weather_change_value(change, now);
 	change->to = PIN(to, 0.0f, 1.0f);
 	change->start_time = now;
-	change->ticks = seconds > 0.0f && seconds < 3600.0f ? (long)(seconds * (real)TICKS_PER_SECOND + 0.5f) : 0;
+	change->ticks = seconds > 0.0f && seconds < 3600.0f ? (int32_t)(seconds * (real)TICKS_PER_SECOND + 0.5f) : 0;
 }
 
 static void weather_reset(void)
@@ -2164,11 +2164,11 @@ static void weather_reset(void)
 
 /* weather_start (seconds), weather_stop (seconds), weather_change_intensity
 (seconds, intensity) */
-H2_ALIGN static void weather_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void weather_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!a)
 		return;
@@ -2178,7 +2178,7 @@ H2_ALIGN static void weather_evaluate(short function_index, long thread_index, b
 		weather_change_begin(&h2_weather.on, !strcmp(function->name, "weather_start") ? 1.0f : 0.0f, argument_real(a, 0), now);
 	h2_weather.scripted = TRUE;
 	h2_weather.changes++;
-	platform_log("h2 scripts: tick %ld %s: weather on %.2f to %.2f, intensity %.2f to %.2f, over %ld and %ld ticks", now,
+	platform_log("h2 scripts: tick %d %s: weather on %.2f to %.2f, intensity %.2f to %.2f, over %d and %d ticks", now,
 		function ? function->name : "weather", (double)h2_weather.on.from, (double)h2_weather.on.to,
 		(double)h2_weather.intensity.from, (double)h2_weather.intensity.to, h2_weather.on.ticks, h2_weather.intensity.ticks);
 	hs_return(thread_index, 0);
@@ -2186,7 +2186,7 @@ H2_ALIGN static void weather_evaluate(short function_index, long thread_index, b
 
 real h2_scripts_weather_scale(void)
 {
-	long now;
+	int32_t now;
 
 	if (!h2_weather.scripted || !h2_rules_level())
 		return 1.0f;
@@ -2194,10 +2194,10 @@ real h2_scripts_weather_scale(void)
 	return weather_change_value(&h2_weather.on, now) * weather_change_value(&h2_weather.intensity, now);
 }
 
-boolean h2_scripts_weather_get(struct h2_scripts_weather *weather, long *changes)
+boolean h2_scripts_weather_get(struct h2_scripts_weather *weather, int32_t *changes)
 {
-	long now = game_time_get();
-	long left;
+	int32_t now = game_time_get();
+	int32_t left;
 
 	if (!h2_weather.scripted || !h2_rules_level())
 		return FALSE;
@@ -2215,7 +2215,7 @@ boolean h2_scripts_weather_get(struct h2_scripts_weather *weather, long *changes
 
 void h2_scripts_weather_set(struct h2_scripts_weather const *weather)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!h2_rules_level())
 		return;
@@ -2232,14 +2232,14 @@ void h2_scripts_weather_set(struct h2_scripts_weather const *weather)
 
 /* hud_cinematic_fade (opacity, seconds): this engine's HUD shown or not
 (it has no opacity) once the fade is half done */
-H2_ALIGN static void hud_cinematic_fade_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void hud_cinematic_fade_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
 	h2_scripts_globals.hud_fade_show = argument_real(a, 0) >= 0.5f;
-	h2_scripts_globals.hud_fade_at = game_time_get() + (long)(argument_real(a, 1) * 15.0f);
+	h2_scripts_globals.hud_fade_at = game_time_get() + (int32_t)(argument_real(a, 1) * 15.0f);
 	h2_scripts_globals.hud_fade_pending = TRUE;
 	hs_return(thread_index, 0);
 }
@@ -2248,9 +2248,9 @@ H2_ALIGN static void hud_cinematic_fade_evaluate(short function_index, long thre
 hud_set_training_text (name), hud_show_training_text (shown),
 objectives_show_up_to / _finish_up_to (n), cinematic_subtitle (name,
 seconds); one with no string is logged */
-H2_ALIGN static void text_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void text_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	boolean shown = TRUE;
 
@@ -2271,7 +2271,7 @@ H2_ALIGN static void text_evaluate(short function_index, long thread_index, bool
 		if (function->definition.parameter_types[0] == _hs_type_string)
 			platform_log("h2 scripts: %s %s: no such string", function->name, a[0] ? (char const *)a[0] : "");
 		else
-			platform_log("h2 scripts: %s %ld: no such objective", function->name, a[0]);
+			platform_log("h2 scripts: %s %d: no such objective", function->name, a[0]);
 	}
 	hs_return(thread_index, 0);
 }
@@ -2281,10 +2281,10 @@ objects that are there: Halo 2's take none (a stand-in's NONE, a deleted
 object) as nothing to do; this engine's assert on them. Its arguments are
 evaluated here, as its own evaluator lays them out, and it is then called
 on them (hs_runtime_frame_rewind) */
-H2_ALIGN static void engine_guard_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void engine_guard_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct h2_function *function = function_from_index(function_index);
-	long *a = function ? hs_macro_function_evaluate(function_index, thread_index, initialize) : NULL;
+	int32_t *a = function ? hs_macro_function_evaluate(function_index, thread_index, initialize) : NULL;
 	short p;
 
 	if (!a)
@@ -2303,13 +2303,13 @@ H2_ALIGN static void engine_guard_evaluate(short function_index, long thread_ind
 }
 
 /* a script's effect (Halo 2's handle) as this engine's effect tag, NONE */
-static long effect_made(long handle)
+static int32_t effect_made(int32_t handle)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; handle != NONE && i < h2_scripts_globals.effect_count; i++)
 	{
-		if (h2_scripts_globals.effects[i].handle == (unsigned long)handle)
+		if (h2_scripts_globals.effects[i].handle == (uint32_t)handle)
 			return h2_scripts_globals.effects[i].tag_index;
 	}
 	return NONE;
@@ -2318,11 +2318,11 @@ static long effect_made(long handle)
 /* effect_new (effect flag), effect_new_on_object_marker (effect object
 marker): this engine's, with the effect h2_effects.c made of Halo 2's
 (those it did not make are counted) */
-H2_ALIGN static void effect_new_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void effect_new_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
-	long effect;
+	int32_t effect;
 
 	if (!a)
 		return;
@@ -2360,21 +2360,21 @@ static void h2_scripts_write_real(void *at, float value)
 	memcpy(at, &value, sizeof(value));
 }
 
-static float h2_scripts_cache_real(struct h2_cache *cache, unsigned long address)
+static float h2_scripts_cache_real(struct h2_cache *cache, uint32_t address)
 {
-	unsigned long bits = h2_cache_read32(cache, address);
+	uint32_t bits = h2_cache_read32(cache, address);
 	float value;
 
 	memcpy(&value, &bits, sizeof(value));
 	return value == value ? value : 0.0f;
 }
 
-H2_ALIGN static void damage_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void damage_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 2, initialize);
+	int32_t *a = arguments_any(function_index, thread_index, 2, initialize);
 	struct h2_cache *cache = h2_scripts_cache();
 	struct h2_cache_tag tag;
-	static long lender = NONE - 1;
+	static int32_t lender = NONE - 1;
 
 	if (!a)
 		return;
@@ -2386,18 +2386,18 @@ H2_ALIGN static void damage_object_evaluate(short function_index, long thread_in
 		lender = tag_iterator_next(&iterator);
 	}
 	if (a[0] != NONE && a[1] != NONE && object_try_and_get(a[1]) && cache && lender != NONE &&
-		h2_cache_tag_get(cache, h2_cache_tag_from_handle(cache, (unsigned long)a[0]), &tag))
+		h2_cache_tag_get(cache, h2_cache_tag_from_handle(cache, (uint32_t)a[0]), &tag))
 	{
 		struct damage_effect_definition *definition = (struct damage_effect_definition *)tag_get('jpt!', lender);
 		struct damage_effect_definition kept = *definition;
 		struct damage_data damage;
-		long m;
+		int32_t m;
 		short side_effect = (short)(h2_cache_read32(cache, tag.address + 0x10) & 0xFFFF);
 
 		memset(definition, 0, sizeof(*definition));
 		for (m = 0; m < MAXIMUM_NUMBER_OF_MATERIAL_TYPES; m++)
 			definition->damage.material_modifiers[m] = 1.0f;
-		h2_damage_effect_write(cache, h2_cache_tag_from_handle(cache, (unsigned long)a[0]), definition, h2_scripts_write_real);
+		h2_damage_effect_write(cache, h2_cache_tag_from_handle(cache, (uint32_t)a[0]), definition, h2_scripts_write_real);
 		/* (Halo 2's category - its enum this engine's -, its first ten flags, its side effect when "lethal to the
 		unsuspecting" (the others harmless here), its stun) */
 		definition->damage.category = (short)(h2_cache_read32(cache, tag.address + 0x10) >> 16);
@@ -2418,8 +2418,8 @@ H2_ALIGN static void damage_object_evaluate(short function_index, long thread_in
 
 			object_cause_damage(&damage, a[1], NONE, NONE, NONE, NULL);
 			object = object_try_and_get(a[1]);
-			platform_log("h2 scripts: damage_object %s on %lx: shield %.2f -> %.2f, body %.2f -> %.2f%s",
-				h2_cache_tag_name(cache, h2_cache_tag_from_handle(cache, (unsigned long)a[0])), (unsigned long)a[1], (double)shield,
+			platform_log("h2 scripts: damage_object %s on %x: shield %.2f -> %.2f, body %.2f -> %.2f%s",
+				h2_cache_tag_name(cache, h2_cache_tag_from_handle(cache, (uint32_t)a[0])), (uint32_t)a[1], (double)shield,
 				object ? (double)object->object.shield_vitality : -1.0, (double)body, object ? (double)object->object.body_vitality : -1.0,
 				object && TEST_FLAG(object->object.damage_flags, _object_dead_bit) ? " (dead)" : "");
 		}
@@ -2433,12 +2433,12 @@ trigger held by the script, hs_doc "turns the trigger for a weapon on/off":
 03a's and 07a's scripted gunfire (43 sites, trigger 0 all). Held until
 released or the weapon goes */
 enum { H2_HELD_TRIGGERS = 16 };
-static long held_triggers[H2_HELD_TRIGGERS];
+static int32_t held_triggers[H2_HELD_TRIGGERS];
 static short held_trigger_count;
 
-H2_ALIGN static void weapon_hold_trigger_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void weapon_hold_trigger_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 3, initialize);
+	int32_t *a = arguments_any(function_index, thread_index, 3, initialize);
 	short k;
 
 	if (!a)
@@ -2454,7 +2454,7 @@ H2_ALIGN static void weapon_hold_trigger_evaluate(short function_index, long thr
 
 static void held_triggers_update(void)
 {
-	void weapon_owner_update(long weapon_index, word control_flags, real primary_trigger);
+	void weapon_owner_update(int32_t weapon_index, word control_flags, real primary_trigger);
 	short k;
 
 	for (k = 0; k < held_trigger_count; k++)
@@ -2466,9 +2466,9 @@ static void held_triggers_update(void)
 		else
 		{
 			if (HALO_ENV_ONCE("HALO_H2_CINEMATIC_LOG") && game_time_get() % 30 == 0)
-				platform_log("h2 cine: tick %ld weapon held %08lx %s at %.1f %.1f %.1f parent %08lx", (long)game_time_get(), (unsigned long)held_triggers[k],
+				platform_log("h2 cine: tick %d weapon held %08x %s at %.1f %.1f %.1f parent %08x", (int32_t)game_time_get(), (uint32_t)held_triggers[k],
 					tag_get_name(weapon->definition_index), weapon->object.position.x, weapon->object.position.y, weapon->object.position.z,
-					(unsigned long)weapon->object.parent_object_index);
+					(uint32_t)weapon->object.parent_object_index);
 			/* (a script's trigger counts no rounds: 03a's Scarab turret, a
 			stand-in magazine empty, fired none of its tracers) */
 			if (weapon_get(held_triggers[k])->weapon.magazines[0].rounds_loaded < 8)
@@ -2482,7 +2482,7 @@ static void held_triggers_update(void)
 			if (weapon->object.parent_object_index != NONE &&
 				!object_try_and_get_and_verify_type(weapon->object.parent_object_index, _object_mask_unit))
 			{
-				boolean weapon_update(long weapon_index);
+				boolean weapon_update(int32_t weapon_index);
 
 				weapon_update(held_triggers[k]);
 			}
@@ -2493,15 +2493,15 @@ static void held_triggers_update(void)
 /* the loaded damage effect of a Halo 2 damage tag (NONE): the one made of it
 for the scripts (h2_vehicles.c), else one by its leaf name - this engine holds
 a weapon's by its chain, not by the tag */
-static long damage_tag_loaded(long handle)
+static int32_t damage_tag_loaded(int32_t handle)
 {
 	struct h2_cache *cache = h2_scripts_cache();
-	long tag = cache && handle != NONE ? h2_cache_tag_from_handle(cache, (unsigned long)handle) : NONE;
+	int32_t tag = cache && handle != NONE ? h2_cache_tag_from_handle(cache, (uint32_t)handle) : NONE;
 	char const *name = tag != NONE ? h2_cache_tag_name(cache, tag) : NULL;
 	char const *leaf;
 	size_t length;
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 
 	if (!name)
 		return NONE;
@@ -2558,10 +2558,10 @@ static long damage_tag_loaded(long handle)
 
 /* (damage_new <damage> <cutscene_flag>): hs_doc "causes the specified damage at
 the specified flag" (01b's grenade blasts); none loaded, nothing hurt */
-H2_ALIGN static void damage_new_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void damage_new_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 2, initialize);
-	long found;
+	int32_t *a = arguments_any(function_index, thread_index, 2, initialize);
+	int32_t found;
 
 	if (!a)
 		return;
@@ -2585,10 +2585,10 @@ H2_ALIGN static void damage_new_evaluate(short function_index, long thread_index
 
 /* (damage_players <damage>): hs_doc "damages all players with the given damage
 effect" (01b's flybys, shakes); none loaded, nothing */
-H2_ALIGN static void damage_players_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void damage_players_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 1, initialize);
-	long found, player_index;
+	int32_t *a = arguments_any(function_index, thread_index, 1, initialize);
+	int32_t found, player_index;
 
 	if (!a)
 		return;
@@ -2598,7 +2598,7 @@ H2_ALIGN static void damage_players_evaluate(short function_index, long thread_i
 	for (player_index = found != NONE ? data_next_index(player_data, NONE) : NONE; player_index != NONE;
 		player_index = data_next_index(player_data, player_index))
 	{
-		long unit_index = player_get(player_index)->unit_index;
+		int32_t unit_index = player_get(player_index)->unit_index;
 
 		if (unit_index != NONE && object_try_and_get(unit_index))
 		{
@@ -2615,9 +2615,9 @@ H2_ALIGN static void damage_players_evaluate(short function_index, long thread_i
 
 /* (ice_cream_flavor_stock <long>), (ice_cream_flavor_available <long>): a skull
 found; whether one is on (h2_skulls.c) */
-H2_ALIGN static void ice_cream_flavor_stock_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ice_cream_flavor_stock_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2625,9 +2625,9 @@ H2_ALIGN static void ice_cream_flavor_stock_evaluate(short function_index, long 
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void ice_cream_flavor_available_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ice_cream_flavor_available_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2637,7 +2637,7 @@ H2_ALIGN static void ice_cream_flavor_available_evaluate(short function_index, l
 /* (h2_skulls.c) the globals' "ice cream" sound, when the level holds it */
 void h2_scripts_skull_sound(void)
 {
-	long tag_index = tag_loaded('snd!', "sound\\visual_effects\\ice_cream_flavor\\ice_cream_flavor2");
+	int32_t tag_index = tag_loaded('snd!', "sound\\visual_effects\\ice_cream_flavor\\ice_cream_flavor2");
 
 	if (tag_index != NONE)
 		scripted_sound_new(tag_index, NONE, 1.0f);
@@ -2646,12 +2646,12 @@ void h2_scripts_skull_sound(void)
 }
 
 /* (biped_ragdoll <unit>): hs_doc "given a dead biped, turns on ragdoll" */
-H2_ALIGN static void biped_ragdoll_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void biped_ragdoll_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 #ifdef HALO_PORT_RAGDOLLS
-	void ragdolls_unit_died(long unit_index);
+	void ragdolls_unit_died(int32_t unit_index);
 #endif
-	long *a = arguments_any(function_index, thread_index, 1, initialize);
+	int32_t *a = arguments_any(function_index, thread_index, 1, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -2669,9 +2669,9 @@ H2_ALIGN static void biped_ragdoll_evaluate(short function_index, long thread_in
 /* (object_dynamic_simulation_disable <object> <boolean>): hs_doc "makes it
 fixed". A device is fixed already (46 sites, gondolas and plugs); anything else
 stopped where it is */
-H2_ALIGN static void object_dynamic_simulation_disable_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_dynamic_simulation_disable_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 2, initialize);
+	int32_t *a = arguments_any(function_index, thread_index, 2, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -2690,12 +2690,12 @@ H2_ALIGN static void object_dynamic_simulation_disable_evaluate(short function_i
 the tartarus boss fight", 08b: damage from anyone but the players' team passes
 him by */
 enum { H2_PLAYER_TEAM_ONLY_UNITS = 4 };
-static long player_team_only_units[H2_PLAYER_TEAM_ONLY_UNITS];
+static int32_t player_team_only_units[H2_PLAYER_TEAM_ONLY_UNITS];
 static short player_team_only_count;
 
-H2_ALIGN static void unit_only_takes_damage_from_players_team_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void unit_only_takes_damage_from_players_team_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 2, initialize);
+	int32_t *a = arguments_any(function_index, thread_index, 2, initialize);
 	short k;
 
 	if (!a)
@@ -2710,7 +2710,7 @@ H2_ALIGN static void unit_only_takes_damage_from_players_team_evaluate(short fun
 }
 
 /* (damage.c) the blow does not reach this unit */
-boolean h2_scripts_damage_passes_by(long object_index, short owner_team_index)
+boolean h2_scripts_damage_passes_by(int32_t object_index, short owner_team_index)
 {
 	short k;
 
@@ -2718,7 +2718,7 @@ boolean h2_scripts_damage_passes_by(long object_index, short owner_team_index)
 	{
 		if (player_team_only_units[k] == object_index)
 		{
-			long player_index = local_player_get_player_index(0);
+			int32_t player_index = local_player_get_player_index(0);
 			short player_team = player_index != NONE ? (short)player_get(player_index)->team_index : NONE;
 
 			/* (the players' team and its allies: 08b's fight is Johnson's
@@ -2729,7 +2729,7 @@ boolean h2_scripts_damage_passes_by(long object_index, short owner_team_index)
 				game_team_is_enemy(player_team, owner_team_index);
 
 			if (HALO_ENV_ONCE("HALO_H2_DAMAGE_LOG"))
-				platform_log("h2 damage: %08lx (players' team only) hit by team %d, the players' %d: %s", (unsigned long)object_index,
+				platform_log("h2 damage: %08x (players' team only) hit by team %d, the players' %d: %s", (uint32_t)object_index,
 					(int)owner_team_index, (int)player_team, passes ? "passes by" : "taken");
 			return passes;
 		}
@@ -2738,7 +2738,7 @@ boolean h2_scripts_damage_passes_by(long object_index, short owner_team_index)
 }
 
 /* (map_reset): starts the map from the beginning */
-H2_ALIGN static void map_reset_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void map_reset_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	void main_reset_map(void);
 
@@ -2752,10 +2752,10 @@ H2_ALIGN static void map_reset_evaluate(short function_index, long thread_index,
 the parent (hs_doc): nothing here records which marker a child took, so the
 child nearest the marker, within 1.5 wu - 03b's and 08b's Scarab turrets, for
 vehicle_load_magic */
-H2_ALIGN static void object_at_marker_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_at_marker_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long result = NONE;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t result = NONE;
 
 	if (!a)
 		return;
@@ -2765,7 +2765,7 @@ H2_ALIGN static void object_at_marker_evaluate(short function_index, long thread
 
 		if (object_get_marker_by_name(a[0], script_string(a[1]), &marker, 1) > 0)
 		{
-			long child = object_get(a[0])->object.first_child_object_index;
+			int32_t child = object_get(a[0])->object.first_child_object_index;
 			real best = 1.5f * 1.5f;
 
 			for (; child != NONE; child = object_get(child)->object.next_object_index)
@@ -2786,9 +2786,9 @@ H2_ALIGN static void object_at_marker_evaluate(short function_index, long thread
 /* (texture_camera_set_object_marker <object> <marker> <field of view>),
 (texture_camera_off): the texture camera the texture camera screens show
 (h2_cinematics.c) */
-H2_ALIGN static void texture_camera_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void texture_camera_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 
 	if (!a || !function)
@@ -2802,9 +2802,9 @@ H2_ALIGN static void texture_camera_evaluate(short function_index, long thread_i
 
 /* (player_disable_movement <boolean>): the look stick works, nothing else
 (01a's training holds the player until each step) */
-H2_ALIGN static void player_disable_movement_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void player_disable_movement_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2814,9 +2814,9 @@ H2_ALIGN static void player_disable_movement_evaluate(short function_index, long
 
 /* player_action_test_melee, _vision_trigger (the Arbiter's stealth), _cancel
 (Halo 2's back button): since the last player_action_test_reset */
-H2_ALIGN static void player_action_test_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void player_action_test_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	boolean tested;
 
@@ -2828,9 +2828,9 @@ H2_ALIGN static void player_action_test_evaluate(short function_index, long thre
 }
 
 /* (player_flashlight_on): any player's */
-H2_ALIGN static void player_flashlight_on_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void player_flashlight_on_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	short i;
 	boolean on = FALSE;
 
@@ -2838,7 +2838,7 @@ H2_ALIGN static void player_flashlight_on_evaluate(short function_index, long th
 		return;
 	for (i = 0; i < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS && !on; i++)
 	{
-		long player_index = local_player_get_player_index(i);
+		int32_t player_index = local_player_get_player_index(i);
 
 		if (player_index != NONE && player_get(player_index)->unit_index != NONE)
 			on = unit_get_current_flashlight_state(player_get(player_index)->unit_index);
@@ -2848,9 +2848,9 @@ H2_ALIGN static void player_flashlight_on_evaluate(short function_index, long th
 
 /* (physics_set_gravity <real>): relative to Halo's standard gravity - 01b's
 and 04b's airless and reversed gravity scenes */
-H2_ALIGN static void physics_set_gravity_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void physics_set_gravity_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2862,9 +2862,9 @@ H2_ALIGN static void physics_set_gravity_evaluate(short function_index, long thr
 
 /* (device_closes_automatically_set <device> <boolean>): FALSE, a door stays
 open once opened (06b's, 07a's council exit, ...) */
-H2_ALIGN static void device_closes_automatically_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void device_closes_automatically_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2876,22 +2876,22 @@ H2_ALIGN static void device_closes_automatically_evaluate(short function_index, 
 /* (cinematic_clone_players_weapon <object> <marker> <marker>): the first
 player's weapon in hand, cloned and attached to the object's marker - the
 cutscene's Chief or Arbiter holds what the player held */
-H2_ALIGN static void cinematic_clone_players_weapon_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cinematic_clone_players_weapon_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long player_index = local_player_get_player_index(0);
-	long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t player_index = local_player_get_player_index(0);
+	int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 
 	if (!a)
 		return;
 	if (a[0] != NONE && object_try_and_get(a[0]) && unit_index != NONE && object_try_and_get(unit_index))
 	{
-		long weapon = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_index);
+		int32_t weapon = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_index);
 
 		if (weapon != NONE && object_try_and_get(weapon))
 		{
 			struct object_placement_data placement;
-			long clone;
+			int32_t clone;
 
 			object_placement_data_new(&placement, object_get(weapon)->definition_index, NONE);
 			object_get_origin(a[0], &placement.position);
@@ -2907,9 +2907,9 @@ H2_ALIGN static void cinematic_clone_players_weapon_evaluate(short function_inde
 
 /* camera_control (on): this engine's scripted camera; off stops the
 camera's animation */
-H2_ALIGN static void camera_control_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void camera_control_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2920,9 +2920,9 @@ H2_ALIGN static void camera_control_evaluate(short function_index, long thread_i
 }
 
 /* camera_set (camera point, ticks): this engine's, the animation stopped */
-H2_ALIGN static void camera_set_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void camera_set_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2933,9 +2933,9 @@ H2_ALIGN static void camera_set_evaluate(short function_index, long thread_index
 }
 
 /* camera_set_animation_relative (graph, animation, unit, flag) */
-H2_ALIGN static void camera_set_animation_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void camera_set_animation_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2944,9 +2944,9 @@ H2_ALIGN static void camera_set_animation_evaluate(short function_index, long th
 }
 
 /* camera_set_field_of_view (degrees, ticks) */
-H2_ALIGN static void camera_field_of_view_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void camera_field_of_view_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -2956,22 +2956,22 @@ H2_ALIGN static void camera_field_of_view_evaluate(short function_index, long th
 
 /* cinematic_show_letterbox_immediate (boolean): the bars at once
 (halo2-decompiled unknown_29f5b0.cpp 0x2a9810) */
-H2_ALIGN static void letterbox_immediate_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void letterbox_immediate_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
 	cinematic_show_letterbox_immediate(argument_boolean(a, 0));
-	platform_log("h2 scripts: letterbox %s at once (tick %ld)", argument_boolean(a, 0) ? "shown" : "gone", game_time_get());
+	platform_log("h2 scripts: letterbox %s at once (tick %d)", argument_boolean(a, 0) ? "shown" : "gone", game_time_get());
 	hs_return(thread_index, 0);
 }
 
 /* camera_time: the camera animation's ticks left, else this engine's */
-H2_ALIGN static void camera_time_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void camera_time_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long ticks;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t ticks;
 
 	if (!a)
 		return;
@@ -2983,11 +2983,11 @@ H2_ALIGN static void camera_time_evaluate(short function_index, long thread_inde
 custom_animation_relative (... object), their _loop forms,
 scenery_animation_start (scenery graph animation), _relative (... object),
 _loop: the object played as the animation's root moves */
-H2_ALIGN static void object_animation_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_animation_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
-	long anchor = NONE;
+	int32_t anchor = NONE;
 	boolean loop, scenery, played;
 
 	if (!a || !function)
@@ -3008,10 +3008,10 @@ H2_ALIGN static void object_animation_evaluate(short function_index, long thread
 
 /* unit_get_custom_animation_time, scenery_get_animation_time: its ticks
 left (0: none plays) */
-H2_ALIGN static void object_animation_time_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_animation_time_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
-	long ticks;
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
+	int32_t ticks;
 
 	if (!a)
 		return;
@@ -3020,9 +3020,9 @@ H2_ALIGN static void object_animation_time_evaluate(short function_index, long t
 }
 
 /* unit_stop_custom_animation */
-H2_ALIGN static void object_animation_stop_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_animation_stop_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -3036,9 +3036,9 @@ team is this engine's of the same number) */
 
 /* activate_team_nav_point_object, breadcrumbs_activate_team_nav_point_object
 (navpoint team object offset) and their _flag forms (... flag offset) */
-H2_ALIGN static void nav_point_activate_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void nav_point_activate_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 
 	if (!a || !function)
@@ -3054,9 +3054,9 @@ H2_ALIGN static void nav_point_activate_evaluate(short function_index, long thre
 }
 
 /* deactivate_team_nav_point_object / _flag, and the breadcrumbs_ forms */
-H2_ALIGN static void nav_point_deactivate_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void nav_point_deactivate_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 
 	if (!a || !function)
@@ -3072,9 +3072,9 @@ H2_ALIGN static void nav_point_deactivate_evaluate(short function_index, long th
 
 /* object_set_velocity (object forward) / (object forward left up): its
 velocity, in its own axes */
-H2_ALIGN static void object_set_velocity_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_set_velocity_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 	struct object_datum *object;
 
@@ -3100,9 +3100,9 @@ H2_ALIGN static void object_set_velocity_evaluate(short function_index, long thr
 }
 
 /* object_set_deleted_when_deactivated (object) */
-H2_ALIGN static void object_deleted_when_deactivated_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_deleted_when_deactivated_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -3113,9 +3113,9 @@ H2_ALIGN static void object_deleted_when_deactivated_evaluate(short function_ind
 }
 
 /* object_set_shield_stun_infinite (object): its shield never recharges */
-H2_ALIGN static void object_shield_stun_infinite_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_shield_stun_infinite_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -3128,21 +3128,21 @@ H2_ALIGN static void object_shield_stun_infinite_evaluate(short function_index, 
 /* object_destroy_type_mask (mask): every object of the mask's types (Halo
 2's type bits: this engine's for bipeds to light fixtures) deleted, the
 players' units and what they carry kept */
-H2_ALIGN static void object_destroy_type_mask_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_destroy_type_mask_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
 	{
 		struct object_iterator iterator;
 		struct object_datum *object;
-		unsigned long mask = (unsigned long)a[0] & 0x3FF;
+		uint32_t mask = (uint32_t)a[0] & 0x3FF;
 
 		object_iterator_new(&iterator, mask, 0);
 		while (mask && (object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 		{
-			long top = iterator.index, depth;
+			int32_t top = iterator.index, depth;
 
 			for (depth = 0; depth < 4 && object_try_and_get(top) && object_get(top)->object.parent_object_index != NONE; depth++)
 				top = object_get(top)->object.parent_object_index;
@@ -3155,7 +3155,7 @@ H2_ALIGN static void object_destroy_type_mask_evaluate(short function_index, lon
 
 /* unit_set_active_camo (unit on seconds), cheat_active_camouflage_by_player
 (player on): this engine's active camouflage */
-static void unit_camouflage(long unit_index, boolean on)
+static void unit_camouflage(int32_t unit_index, boolean on)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
 
@@ -3165,9 +3165,9 @@ static void unit_camouflage(long unit_index, boolean on)
 	SET_FLAG(unit->unit.flags, _unit_active_camouflaged_bit, on);
 }
 
-H2_ALIGN static void unit_set_active_camo_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void unit_set_active_camo_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -3181,9 +3181,9 @@ void rasterizer_screen_effect_stop(void);
 /* cinematic_screen_effect_start (clear), _stop: the engine's, and Halo 2's
 depth of field ended; _set_depth_of_field, _set_crossfade, _set_crossfade2:
 h2_cinematics.c, drawn on the PC (h2_bloom.c) */
-H2_ALIGN static void screen_effect_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void screen_effect_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 
 	if (!a || !function)
@@ -3211,9 +3211,9 @@ H2_ALIGN static void screen_effect_evaluate(short function_index, long thread_in
 
 /* object_cinematic_lod (object on): the object at its highest detail for the
 level's cutscenes (hs_doc; this engine's own flag for it) */
-H2_ALIGN static void object_cinematic_lod_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_cinematic_lod_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 2, initialize);
+	int32_t *a = arguments_any(function_index, thread_index, 2, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -3227,9 +3227,9 @@ H2_ALIGN static void object_cinematic_lod_evaluate(short function_index, long th
 everything it sees", the engine's own (objects.c). 03a's intro has it on a
 Pelican: the Warthogs on the plaza below, out of the player's view, stayed
 inactive and their drivers dormant */
-H2_ALIGN static void pvs_set_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void pvs_set_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_any(function_index, thread_index, 1, initialize);
+	int32_t *a = arguments_any(function_index, thread_index, 1, initialize);
 
 	if (!a)
 		return;
@@ -3237,7 +3237,7 @@ H2_ALIGN static void pvs_set_object_evaluate(short function_index, long thread_i
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void pvs_clear_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void pvs_clear_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	(void)function_index, (void)initialize;
 	object_pvs_clear();
@@ -3247,9 +3247,9 @@ H2_ALIGN static void pvs_clear_evaluate(short function_index, long thread_index,
 /* rasterizer_bloom_override (on), _reset (on), _threshold, _brightness
 (value), the rest logged: h2_bloom.c's override of the frame's bloom (each
 value set replaces the frame's, after the sky's and its curve, unset -1). 01b's, 00a's and most scenes' lights rest on it */
-H2_ALIGN static void bloom_override_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void bloom_override_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 
 	if (!a || !function)
@@ -3276,10 +3276,10 @@ the seconds. HALO_H2_NO_SCREEN_BLUR: none (as before) */
 void rasterizer_screen_effect_set_convolution(short convolution_extra_passes, short convolution_type, real convolution_radius_lower_bound,
 	real convolution_radius_upper_bound, real convolution_time);
 
-H2_ALIGN static void interpolator_start_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void interpolator_start_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	static real blur;
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	char const *name;
 
 	if (!a)
@@ -3298,14 +3298,14 @@ H2_ALIGN static void interpolator_start_evaluate(short function_index, long thre
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void cheat_camouflage_by_player_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cheat_camouflage_by_player_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
 	{
-		long player_index = data_next_index(player_data, NONE), n;
+		int32_t player_index = data_next_index(player_data, NONE), n;
 
 		for (n = 0; n < argument_short(a, 0) && player_index != NONE; n++)
 			player_index = data_next_index(player_data, player_index);
@@ -3318,9 +3318,9 @@ H2_ALIGN static void cheat_camouflage_by_player_evaluate(short function_index, l
 /* unit_has_weapon (unit, Halo 2's weapon tag): whether one of its weapons
 is the tag's (this engine's of the same last name: h2_weapons.c's
 "h2\weapons\<name>") */
-H2_ALIGN static void unit_has_weapon_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void unit_has_weapon_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	boolean has = FALSE;
 
 	if (!a)
@@ -3328,15 +3328,15 @@ H2_ALIGN static void unit_has_weapon_evaluate(short function_index, long thread_
 	{
 		struct unit_datum *unit = a[0] != NONE ? unit_try_and_get(a[0]) : NULL;
 		struct h2_cache *cache = h2_scripts_cache();
-		long tag = cache && a[1] != NONE ? h2_cache_tag_from_handle(cache, (unsigned long)a[1]) : NONE;
+		int32_t tag = cache && a[1] != NONE ? h2_cache_tag_from_handle(cache, (uint32_t)a[1]) : NONE;
 		char const *name = tag != NONE ? h2_cache_tag_name(cache, tag) : NULL;
 		char const *short_name = name ? strrchr(name, '\\') : NULL;
-		long w;
+		int32_t w;
 
 		short_name = short_name ? short_name + 1 : name;
 		for (w = 0; unit && short_name && w < MAXIMUM_WEAPONS_PER_UNIT && !has; w++)
 		{
-			long weapon = unit->unit.weapon_object_indices[w];
+			int32_t weapon = unit->unit.weapon_object_indices[w];
 			char const *weapon_name = weapon != NONE && object_try_and_get(weapon) ? tag_get_name(object_get(weapon)->definition_index) : NULL;
 			char const *weapon_short = weapon_name ? strrchr(weapon_name, '\\') : NULL;
 
@@ -3349,9 +3349,9 @@ H2_ALIGN static void unit_has_weapon_evaluate(short function_index, long thread_
 
 /* device_group_set (device group value): this engine's group set (the
 device it names is Halo 2's bookkeeping) */
-H2_ALIGN static void device_group_set_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void device_group_set_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -3375,20 +3375,20 @@ give (h2_scripts_update), for:
 
 static struct
 {
-	long definition_index;
+	int32_t definition_index;
 	short slot;
 	char name[32];
 } object_function_slots[64];
-static long object_function_slot_count;
+static int32_t object_function_slot_count;
 
 static void h2_scripts_object_function_slots_clear(void)
 {
 	object_function_slot_count = 0;
 }
 
-void h2_scripts_object_function_slot_set(long definition_index, short slot, char const *name)
+void h2_scripts_object_function_slot_set(int32_t definition_index, short slot, char const *name)
 {
-	if (object_function_slot_count < (long)NUMBEROF(object_function_slots) && slot >= 0 && slot < 4 && name)
+	if (object_function_slot_count < (int32_t)NUMBEROF(object_function_slots) && slot >= 0 && slot < 4 && name)
 	{
 		object_function_slots[object_function_slot_count].definition_index = definition_index;
 		object_function_slots[object_function_slot_count].slot = slot;
@@ -3397,9 +3397,9 @@ void h2_scripts_object_function_slot_set(long definition_index, short slot, char
 	}
 }
 
-static struct h2_object_variable *object_variable_find(long object_index, char const *name, boolean make)
+static struct h2_object_variable *object_variable_find(int32_t object_index, char const *name, boolean make)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_scripts_globals.variable_count; i++)
 	{
@@ -3408,7 +3408,7 @@ static struct h2_object_variable *object_variable_find(long object_index, char c
 		if (v->object_index == object_index && !strcmp(v->name, name))
 			return v;
 	}
-	if (!make || h2_scripts_globals.variable_count >= (long)NUMBEROF(h2_scripts_globals.variables))
+	if (!make || h2_scripts_globals.variable_count >= (int32_t)NUMBEROF(h2_scripts_globals.variables))
 		return NULL;
 	{
 		struct h2_object_variable *v = &h2_scripts_globals.variables[h2_scripts_globals.variable_count++];
@@ -3420,9 +3420,9 @@ static struct h2_object_variable *object_variable_find(long object_index, char c
 	}
 }
 
-static void object_variable_remove(long object_index, char const *name)
+static void object_variable_remove(int32_t object_index, char const *name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_scripts_globals.variable_count;)
 	{
@@ -3435,7 +3435,7 @@ static void object_variable_remove(long object_index, char const *name)
 	}
 }
 
-boolean h2_scripts_object_function_value(long object_index, char const *name, real *value)
+boolean h2_scripts_object_function_value(int32_t object_index, char const *name, real *value)
 {
 	struct h2_object_variable *v = name ? object_variable_find(object_index, name, FALSE) : NULL;
 
@@ -3444,9 +3444,9 @@ boolean h2_scripts_object_function_value(long object_index, char const *name, re
 	return v != NULL;
 }
 
-void h2_scripts_object_function_values(long object_index, long definition_index, real *incoming)
+void h2_scripts_object_function_values(int32_t object_index, int32_t definition_index, real *incoming)
 {
-	long i;
+	int32_t i;
 	real value;
 
 	for (i = 0; i < object_function_slot_count; i++)
@@ -3472,7 +3472,7 @@ static void object_variable_apply(struct h2_object_variable const *v)
 /* (h2_scripts_update) eased to their targets; those of objects gone let go */
 static void object_variables_update(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_scripts_globals.variable_count;)
 	{
@@ -3495,9 +3495,9 @@ static void object_variables_update(void)
 }
 
 /* object_set_function_variable (object name value seconds) */
-H2_ALIGN static void object_set_function_variable_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_set_function_variable_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_object_variable *v;
 
 	if (!a)
@@ -3518,9 +3518,9 @@ H2_ALIGN static void object_set_function_variable_evaluate(short function_index,
 }
 
 /* object_clear_function_variable (object name), object_clear_all_function_variables (object) */
-H2_ALIGN static void object_clear_function_variable_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_clear_function_variable_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 	struct h2_function *function = function_from_index(function_index);
 
 	if (!a || !function)
@@ -3531,9 +3531,9 @@ H2_ALIGN static void object_clear_function_variable_evaluate(short function_inde
 }
 
 /* objectives_clear */
-H2_ALIGN static void objectives_clear_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void objectives_clear_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -3543,9 +3543,9 @@ H2_ALIGN static void objectives_clear_evaluate(short function_index, long thread
 
 /* object_model_targets_destroyed (object target): none (this engine's
 objects keep no Halo 2 model targets) */
-H2_ALIGN static void zero_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void zero_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	long *a = arguments_get(function_index, thread_index, initialize);
+	int32_t *a = arguments_get(function_index, thread_index, initialize);
 
 	if (!a)
 		return;
@@ -3804,10 +3804,10 @@ static short stand_in_kind(char const *name)
 
 /* the function a name is given (index in h2_scripts_globals.functions),
 made the first time; NONE: no memory */
-static long function_for_name(char const *name, short kind, short engine_index, struct native_function const *native)
+static int32_t function_for_name(char const *name, short kind, short engine_index, struct native_function const *native)
 {
 	struct h2_function *function;
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_scripts_globals.count; i++)
 	{
@@ -3824,7 +3824,7 @@ static long function_for_name(char const *name, short kind, short engine_index, 
 	}
 	if (h2_scripts_globals.count == h2_scripts_globals.capacity)
 	{
-		long capacity = h2_scripts_globals.capacity ? 2 * h2_scripts_globals.capacity : 256;
+		int32_t capacity = h2_scripts_globals.capacity ? 2 * h2_scripts_globals.capacity : 256;
 		struct h2_function *grown = realloc(h2_scripts_globals.functions, capacity * sizeof(*grown));
 
 		if (!grown || capacity > 0x3FFF)
@@ -3879,25 +3879,25 @@ struct conversion
 	struct scenario *scenario;
 	struct data_array *syntax;
 	struct hs_syntax_node *nodes;
-	long node_count;
+	int32_t node_count;
 	char const *strings;
-	long string_bytes;
-	long calls[NUMBER_OF_KINDS];
-	long made_inert;
-	long casts_inert;
-	long objects_as_lists;
+	int32_t string_bytes;
+	int32_t calls[NUMBER_OF_KINDS];
+	int32_t made_inert;
+	int32_t casts_inert;
+	int32_t objects_as_lists;
 };
 
-static struct hs_syntax_node *node_get(struct conversion const *c, long index)
+static struct hs_syntax_node *node_get(struct conversion const *c, int32_t index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
 
 	if (index == NONE || absolute >= c->node_count || !c->nodes[absolute].datum_header)
 		return NULL;
 	return &c->nodes[absolute];
 }
 
-static char const *string_at(struct conversion const *c, long offset)
+static char const *string_at(struct conversion const *c, int32_t offset)
 {
 	return offset >= 0 && offset < c->string_bytes && memchr(c->strings + offset, 0, c->string_bytes - offset) ?
 		c->strings + offset : NULL;
@@ -3972,7 +3972,7 @@ static boolean call_convert(struct conversion *c, struct hs_syntax_node *call)
 	char const *name = name_node ? string_at(c, name_node->string_offset) : NULL;
 	char const *engine_name;
 	short engine_index = NONE, kind;
-	long entry = NONE;
+	int32_t entry = NONE;
 	int i;
 
 	if (!name || name_node->type != _hs_function_name)
@@ -4048,7 +4048,7 @@ static boolean call_convert(struct conversion *c, struct hs_syntax_node *call)
 		entry = function_for_name(name, _kind_halo2, NONE, &native_functions[i]);
 	else
 	{
-		long ai_count = 0, k;
+		int32_t ai_count = 0, k;
 		struct native_function const *ai_natives = h2_ai_natives(&ai_count);
 
 		for (k = 0; k < ai_count; k++)
@@ -4061,7 +4061,7 @@ static boolean call_convert(struct conversion *c, struct hs_syntax_node *call)
 		else
 		{
 			/* (h2_campaign.c's: starting profiles, nav points) */
-			long campaign_count = 0;
+			int32_t campaign_count = 0;
 			struct native_function const *campaign_natives = h2_campaign_natives(&campaign_count);
 
 			for (k = 0; k < campaign_count; k++)
@@ -4132,13 +4132,13 @@ tick's own (the scripts', the cinematics', the AI's): a switch runs on the
 tick's thread (a script's switch_bsp) or between ticks (the main loop's) */
 void h2_scripts_structure_bsp_switching(void)
 {
-	unsigned long held;
+	uint32_t held;
 
 	if (!runtime_cache)
 		return;
 	held = h2_cache_segment_bytes(runtime_cache);
 	h2_cache_trim(runtime_cache);
-	platform_log("h2 scripts: the level's map: %lu KB of its pieces let go for the structure bsp switch (%lu KB kept)",
+	platform_log("h2 scripts: the level's map: %u KB of its pieces let go for the structure bsp switch (%u KB kept)",
 		held / 1024, h2_cache_segment_bytes(runtime_cache) / 1024);
 }
 
@@ -4181,7 +4181,7 @@ boolean h2_scripts_postprocess(
 	struct scenario *scenario)
 {
 	struct conversion c;
-	long i;
+	int32_t i;
 
 	memset(&c, 0, sizeof(c));
 	c.scenario = scenario;
@@ -4209,52 +4209,52 @@ boolean h2_scripts_postprocess(
 	h2_scripts_globals.effect_count = 0;
 	h2_scripts_globals.effects_played = 0;
 	h2_scripts_globals.effects_missing = 0;
-	for (i = 0; i < c.node_count && h2_scripts_globals.effect_count < (long)NUMBEROF(h2_scripts_globals.effects); i++)
+	for (i = 0; i < c.node_count && h2_scripts_globals.effect_count < (int32_t)NUMBEROF(h2_scripts_globals.effects); i++)
 	{
 		struct hs_syntax_node const *node = &c.nodes[i];
 		char const *name;
 		char tag_name[256];
-		long k;
+		int32_t k;
 
 		if (!node->datum_header || !(node->flags & NODE_PRIMITIVE) || (node->flags & NODE_GLOBAL) ||
 			node->constant_type != _hs_type_effect || node->data == NONE || !(name = string_at(&c, node->string_offset)))
 		{
 			continue;
 		}
-		for (k = 0; k < h2_scripts_globals.effect_count && h2_scripts_globals.effects[k].handle != (unsigned long)node->data; k++)
+		for (k = 0; k < h2_scripts_globals.effect_count && h2_scripts_globals.effects[k].handle != (uint32_t)node->data; k++)
 			;
 		if (k < h2_scripts_globals.effect_count)
 			continue;
 		snprintf(tag_name, sizeof(tag_name), "h2\\%s", name);
-		h2_scripts_globals.effects[k].handle = (unsigned long)node->data;
+		h2_scripts_globals.effects[k].handle = (uint32_t)node->data;
 		h2_scripts_globals.effects[k].tag_index = tag_loaded('effe', tag_name);
 		h2_scripts_globals.effect_count++;
 	}
 	h2_scripts_globals.sounds_played = 0;
 	h2_scripts_globals.sounds_not_carried = 0;
-	for (i = 0; i < c.node_count && h2_scripts_globals.sound_count < (long)NUMBEROF(h2_scripts_globals.sounds); i++)
+	for (i = 0; i < c.node_count && h2_scripts_globals.sound_count < (int32_t)NUMBEROF(h2_scripts_globals.sounds); i++)
 	{
 		struct hs_syntax_node const *node = &c.nodes[i];
 		char const *name;
-		long k;
+		int32_t k;
 
 		if (!node->datum_header || !(node->flags & NODE_PRIMITIVE) || (node->flags & NODE_GLOBAL) ||
 			node->constant_type != _hs_type_sound || node->data == NONE || !(name = string_at(&c, node->string_offset)))
 		{
 			continue;
 		}
-		for (k = 0; k < h2_scripts_globals.sound_count && h2_scripts_globals.sounds[k].handle != (unsigned long)node->data; k++)
+		for (k = 0; k < h2_scripts_globals.sound_count && h2_scripts_globals.sounds[k].handle != (uint32_t)node->data; k++)
 			;
 		if (k < h2_scripts_globals.sound_count)
 			continue;
-		h2_scripts_globals.sounds[k].handle = (unsigned long)node->data;
+		h2_scripts_globals.sounds[k].handle = (uint32_t)node->data;
 		h2_scripts_globals.sounds[k].name = !strncmp(name, "sound\\", 6) ? name + 6 : name;
 		h2_scripts_globals.sound_count++;
 	}
 	/* the navpoints: this engine's HUD globals' arrows, by name (the first
 when none is so named) */
 	{
-		long hud_globals_index = interface_get_tag_index(_interface_hud_globals);
+		int32_t hud_globals_index = interface_get_tag_index(_interface_hud_globals);
 		struct tag_block const *arrows = hud_globals_index != NONE ?
 			&((struct hud_globals_definition *)tag_get('hudg', hud_globals_index))->waypoint.arrows : NULL;
 
@@ -4262,7 +4262,7 @@ when none is so named) */
 		{
 			struct hs_syntax_node *node = &c.nodes[i];
 			char const *name;
-			long k;
+			int32_t k;
 
 			if (!node->datum_header || !(node->flags & NODE_PRIMITIVE) || (node->flags & NODE_GLOBAL) ||
 				node->constant_type != _hs_type_navpoint)
@@ -4284,22 +4284,22 @@ when none is so named) */
 	h2_scripts_globals.loop_count = 0;
 	h2_scripts_globals.loops_started = 0;
 	h2_scripts_globals.loops_not_carried = 0;
-	for (i = 0; i < c.node_count && h2_scripts_globals.loop_count < (long)NUMBEROF(h2_scripts_globals.loops); i++)
+	for (i = 0; i < c.node_count && h2_scripts_globals.loop_count < (int32_t)NUMBEROF(h2_scripts_globals.loops); i++)
 	{
 		struct hs_syntax_node const *node = &c.nodes[i];
 		char const *name;
-		long k;
+		int32_t k;
 
 		if (!node->datum_header || !(node->flags & NODE_PRIMITIVE) || (node->flags & NODE_GLOBAL) ||
 			node->constant_type != _hs_type_looping_sound || node->data == NONE || !(name = string_at(&c, node->string_offset)))
 		{
 			continue;
 		}
-		for (k = 0; k < h2_scripts_globals.loop_count && h2_scripts_globals.loops[k].handle != (unsigned long)node->data; k++)
+		for (k = 0; k < h2_scripts_globals.loop_count && h2_scripts_globals.loops[k].handle != (uint32_t)node->data; k++)
 			;
 		if (k < h2_scripts_globals.loop_count)
 			continue;
-		h2_scripts_globals.loops[k].handle = (unsigned long)node->data;
+		h2_scripts_globals.loops[k].handle = (uint32_t)node->data;
 		h2_scripts_globals.loops[k].name = name;
 		h2_scripts_globals.loop_count++;
 	}
@@ -4340,7 +4340,7 @@ when none is so named) */
 #endif
 	if (getenv("HALO_H2_SCRIPT_DUMP") || dump_file)
 	{
-		long script_index;
+		int32_t script_index;
 
 		/* (the globals: each one's type and initial-value node, raw) */
 		for (script_index = 0; script_index < scenario->hs_globals.count; script_index++)
@@ -4352,12 +4352,12 @@ when none is so named) */
 			tools/h2run.sh's - halted every run here on a NULL compare) */
 			if (!getenv("HALO_H2_SCRIPT_DUMP") || (strcmp(getenv("HALO_H2_SCRIPT_DUMP"), "*") && strcmp(getenv("HALO_H2_SCRIPT_DUMP"), "globals")))
 				break;
-			platform_log("h2 script dump: global %ld %s type %d init node %lx: %s", script_index, global->name, (int)global->type,
-				(unsigned long)global->initialization_expression_index,
+			platform_log("h2 script dump: global %d %s type %d init node %x: %s", script_index, global->name, (int)global->type,
+				(uint32_t)global->initialization_expression_index,
 				node ? "" : "(none)");
 			if (node)
-				platform_log("h2 script dump:   flags %x type %d index/constant_type %d data %lx next %lx", (unsigned)node->flags,
-					(int)node->type, (int)node->function_index, (unsigned long)node->data, (unsigned long)node->next_node_index);
+				platform_log("h2 script dump:   flags %x type %d index/constant_type %d data %x next %x", (unsigned)node->flags,
+					(int)node->type, (int)node->function_index, (uint32_t)node->data, (uint32_t)node->next_node_index);
 		}
 
 		for (script_index = 0; script_index < scenario->hs_scripts.count; script_index++)
@@ -4365,9 +4365,9 @@ when none is so named) */
 			struct hs_script const *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, struct hs_script);
 			static char log_text[16384];
 			char *text = dump_file ? dump_text : log_text;
-			long const text_size = dump_file ? (long)DUMP_FILE_TEXT : (long)sizeof(log_text);
-			long length = 0;
-			long stack[512], depth = 0, visited = 0;
+			int32_t const text_size = dump_file ? (int32_t)DUMP_FILE_TEXT : (int32_t)sizeof(log_text);
+			int32_t length = 0;
+			int32_t stack[512], depth = 0, visited = 0;
 
 			if (!dump_file && strcmp(getenv("HALO_H2_SCRIPT_DUMP"), "*") && strcmp(script->name, getenv("HALO_H2_SCRIPT_DUMP")))
 				continue;
@@ -4375,7 +4375,7 @@ when none is so named) */
 			stack[depth++] = script->root_expression_index & 0xFFFF;
 			while (depth > 0 && visited++ < 65536 && length < text_size - 300)
 			{
-				long index = stack[--depth];
+				int32_t index = stack[--depth];
 				struct hs_syntax_node const *node;
 				char const *name;
 
@@ -4387,14 +4387,14 @@ when none is so named) */
 				if (index < 0 || index >= c.node_count)
 					continue;
 				node = &c.nodes[index];
-				if (node->next_node_index != NONE && depth < (long)NUMBEROF(stack))
+				if (node->next_node_index != NONE && depth < (int32_t)NUMBEROF(stack))
 					stack[depth++] = node->next_node_index & 0xFFFF;
 				if (!(node->flags & NODE_PRIMITIVE))
 				{
 					length += snprintf(text + length, text_size - length, " (");
-					if (depth < (long)NUMBEROF(stack))
+					if (depth < (int32_t)NUMBEROF(stack))
 						stack[depth++] = -2;
-					if (node->data != NONE && depth < (long)NUMBEROF(stack))
+					if (node->data != NONE && depth < (int32_t)NUMBEROF(stack))
 						stack[depth++] = node->data & 0xFFFF;
 				}
 				else
@@ -4405,7 +4405,7 @@ when none is so named) */
 					else if (node->type == _hs_type_real)
 						length += snprintf(text + length, text_size - length, " %g", (double)*(float const *)&node->data);
 					else
-						length += snprintf(text + length, text_size - length, " #%ld", (long)node->data);
+						length += snprintf(text + length, text_size - length, " #%d", (int32_t)node->data);
 				}
 			}
 			text[length] = 0;
@@ -4420,28 +4420,28 @@ when none is so named) */
 	/* (HALO_H2_LOOP_LOG: which script names which looping sound, to wake it in a test) */
 	if (getenv("HALO_H2_LOOP_LOG"))
 	{
-		long script_index;
+		int32_t script_index;
 
 		for (script_index = 0; script_index < scenario->hs_scripts.count; script_index++)
 		{
 			struct hs_script const *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, struct hs_script);
-			long stack[256], depth = 0, visited = 0;
+			int32_t stack[256], depth = 0, visited = 0;
 
 			stack[depth++] = script->root_expression_index & 0xFFFF;
 			while (depth > 0 && visited++ < 65536)
 			{
-				long index = stack[--depth];
+				int32_t index = stack[--depth];
 				struct hs_syntax_node const *node;
 				char const *name;
 
 				if (index < 0 || index >= c.node_count)
 					continue;
 				node = &c.nodes[index];
-				if (node->next_node_index != NONE && depth < (long)NUMBEROF(stack))
+				if (node->next_node_index != NONE && depth < (int32_t)NUMBEROF(stack))
 					stack[depth++] = node->next_node_index & 0xFFFF;
 				if (!(node->flags & NODE_PRIMITIVE))
 				{
-					if (node->data != NONE && depth < (long)NUMBEROF(stack))
+					if (node->data != NONE && depth < (int32_t)NUMBEROF(stack))
 						stack[depth++] = node->data & 0xFFFF;
 				}
 				else if (!(node->flags & NODE_GLOBAL) && node->constant_type == _hs_type_looping_sound &&
@@ -4475,9 +4475,9 @@ when none is so named) */
 		if (!node->datum_header || !(node->flags & NODE_PRIMITIVE) || (node->flags & NODE_GLOBAL))
 			continue;
 		if (node->constant_type == _hs_type_short_integer)
-			node->data = (long)(short)node->data;
+			node->data = (int32_t)(short)node->data;
 		else if (node->constant_type == _hs_type_boolean)
-			node->data = (long)(unsigned char)node->data;
+			node->data = (int32_t)(unsigned char)node->data;
 	}
 	/* the engine globals: made constants (Halo 2's AI and cutscene ones
 	this engine has not), and a set of one sets nothing (first: the set's
@@ -4506,7 +4506,7 @@ when none is so named) */
 		if (node->short_value & EXTERNAL_GLOBAL)
 		{
 			char const *name = string_at(&c, node->string_offset);
-			long value;
+			int32_t value;
 
 			node_make_inert(&c, node);
 			/* (the AI's constants Halo 2 keeps as engine globals: their
@@ -4532,7 +4532,7 @@ when none is so named) */
 			continue;
 		if (!call_convert(&c, node))
 		{
-			platform_log("h2 scripts: script node %ld names no function; the scripts won't run", i);
+			platform_log("h2 scripts: script node %d names no function; the scripts won't run", i);
 			return FALSE;
 		}
 	}
@@ -4577,7 +4577,7 @@ when none is so named) */
 			/* (a string's text, a string id's name: where the node's text is) */
 			char const *text = string_at(&c, node->string_offset);
 
-			node->data = (long)(text ? text : "");
+			node->data = (int32_t)(text ? text : "");
 			if (node->type != _hs_type_string)
 			{
 				node_make_inert(&c, node);
@@ -4594,7 +4594,7 @@ when none is so named) */
 			/* (HALO_H2_SCRIPT_DUMP: each such node) */
 			if (getenv("HALO_H2_SCRIPT_DUMP"))
 			{
-				platform_log("h2 script dump: node %ld made a constant: wanted type %d, actual %d, flags %x, %s %s", i, (int)node->type,
+				platform_log("h2 script dump: node %d made a constant: wanted type %d, actual %d, flags %x, %s %s", i, (int)node->type,
 					(int)actual, (unsigned)node->flags,
 					(node->flags & NODE_GLOBAL) ? "global" : (node->flags & NODE_PRIMITIVE) ? "constant" : (node->flags & NODE_SCRIPT) ? "script call" : "call",
 					(node->flags & NODE_GLOBAL) ? hs_global_get_name((short)node->short_value) :
@@ -4620,17 +4620,17 @@ when none is so named) */
 	room (Nov 9: 'jolt: no memory for 64912 bytes', Balanced and Quality)) */
 	if (runtime_cache)
 	{
-		unsigned long held = h2_cache_segment_bytes(runtime_cache);
+		uint32_t held = h2_cache_segment_bytes(runtime_cache);
 
 		h2_cache_trim(runtime_cache);
-		platform_log("h2 scripts: the level's map: %lu KB of its pieces read for the text and the dialogue let go (%lu KB kept)",
+		platform_log("h2 scripts: the level's map: %u KB of its pieces read for the text and the dialogue let go (%u KB kept)",
 			held / 1024, h2_cache_segment_bytes(runtime_cache) / 1024);
 	}
 	/* (marked: the nodes are this engine's now) */
 	snprintf(c.syntax->name, sizeof(c.syntax->name), "h2 script node");
-	platform_log("h2 scripts: %s: %ld nodes; calls given this engine's functions %ld, Halo 2's of h2_scripts.c %ld, "
-		"no-ops %ld, stand-ins %ld (ai %ld, cinematic %ld, sound %ld, other %ld); %ld engine globals and %ld casts made constants; "
-		"%ld distinct functions named",
+	platform_log("h2 scripts: %s: %d nodes; calls given this engine's functions %d, Halo 2's of h2_scripts.c %d, "
+		"no-ops %d, stand-ins %d (ai %d, cinematic %d, sound %d, other %d); %d engine globals and %d casts made constants; "
+		"%d distinct functions named",
 		h2_scripts_globals.map_name, c.syntax->actual_count, c.calls[_kind_engine], c.calls[_kind_halo2], c.calls[_kind_no_op],
 		c.calls[_kind_ai] + c.calls[_kind_cinematic] + c.calls[_kind_sound] + c.calls[_kind_other],
 		c.calls[_kind_ai], c.calls[_kind_cinematic], c.calls[_kind_sound], c.calls[_kind_other],
@@ -4654,7 +4654,7 @@ static void report(char const *why)
 	struct h2_function **sorted;
 	char const *path = getenv("HALO_H2_SCRIPT_STATUS");
 	FILE *file = NULL;
-	long i, kinds[NUMBER_OF_KINDS] = { 0 }, cinematic_counts[3];
+	int32_t i, kinds[NUMBER_OF_KINDS] = { 0 }, cinematic_counts[3];
 
 	if (!h2_scripts_globals.count)
 		return;
@@ -4674,13 +4674,13 @@ static void report(char const *why)
 	{
 		kinds[sorted[i]->kind] += sorted[i]->calls;
 		if (file)
-			fprintf(file, "%s\t%s\t%ld\t%ld\n", sorted[i]->name, kind_names[sorted[i]->kind], sorted[i]->calls, sorted[i]->call_sites);
+			fprintf(file, "%s\t%s\t%d\t%d\n", sorted[i]->name, kind_names[sorted[i]->kind], sorted[i]->calls, sorted[i]->call_sites);
 	}
 	if (file)
 		fclose(file);
-	platform_log("h2 scripts: %s (%s): calls of Halo 2's functions %ld, no-ops %ld, stand-ins ai %ld cinematic %ld sound %ld other %ld; "
-		"script sounds played %ld, not carried by a pool sound %ld; looping sounds started %ld, not carried %ld; effects made %ld, not made here %ld; "
-		"cinematic animations played %ld, not found %ld, of objects not there %ld",
+	platform_log("h2 scripts: %s (%s): calls of Halo 2's functions %d, no-ops %d, stand-ins ai %d cinematic %d sound %d other %d; "
+		"script sounds played %d, not carried by a pool sound %d; looping sounds started %d, not carried %d; effects made %d, not made here %d; "
+		"cinematic animations played %d, not found %d, of objects not there %d",
 		h2_scripts_globals.map_name, why, kinds[_kind_halo2], kinds[_kind_no_op], kinds[_kind_ai], kinds[_kind_cinematic],
 		kinds[_kind_sound], kinds[_kind_other], h2_scripts_globals.sounds_played, h2_scripts_globals.sounds_not_carried,
 		h2_scripts_globals.loops_started, h2_scripts_globals.loops_not_carried, h2_scripts_globals.effects_played, h2_scripts_globals.effects_missing, cinematic_counts[0], cinematic_counts[1], cinematic_counts[2]);
@@ -4692,7 +4692,7 @@ static void report(char const *why)
 		{
 			if (!sorted[i]->calls || sorted[i]->kind == _kind_no_op || sorted[i]->kind == _kind_halo2 || sorted[i]->kind == _kind_engine)
 				continue;
-			used += snprintf(line + used, sizeof(line) - used, "%s%s %ld", shown ? ", " : "", sorted[i]->name, sorted[i]->calls);
+			used += snprintf(line + used, sizeof(line) - used, "%s%s %d", shown ? ", " : "", sorted[i]->name, sorted[i]->calls);
 			if (used >= (int)sizeof(line))
 				break;
 			shown++;
@@ -4712,10 +4712,10 @@ static void players_out_of_world_update(void)
 {
 	enum { PLAYERS = 4 };
 	static real_point3d last_inside[PLAYERS];
-	static long outside_ticks[PLAYERS];
+	static int32_t outside_ticks[PLAYERS];
 	static boolean inside_seen[PLAYERS];
 	static void const *scenario_seen;
-	long player_index;
+	int32_t player_index;
 	short k = 0;
 
 	if (scenario_seen != global_scenario_get())
@@ -4757,13 +4757,13 @@ static void players_out_of_world_update(void)
 		outside_ticks[k] = 0;
 		if (cheat.deathless_player && inside_seen[k])
 		{
-			platform_log("h2 scripts: player %ld outside the world: put back at %.1f %.1f %.1f", player_index,
+			platform_log("h2 scripts: player %d outside the world: put back at %.1f %.1f %.1f", player_index,
 				last_inside[k].x, last_inside[k].y, last_inside[k].z);
 			object_set_position(player->unit_index, &last_inside[k], NULL, NULL);
 		}
 		else if (!cheat.deathless_player)
 		{
-			platform_log("h2 scripts: player %ld outside the world: killed", player_index);
+			platform_log("h2 scripts: player %d outside the world: killed", player_index);
 			unit_kill(player->unit_index);
 		}
 	}
@@ -4782,7 +4782,7 @@ static struct scenario const *kill_volumes_scenario_seen;
 static void kill_volumes_defaults(void)
 {
 	struct scenario const *scenario = global_scenario_get();
-	long k, count = 0;
+	int32_t k, count = 0;
 
 	if (scenario == kill_volumes_scenario_seen)
 		return;
@@ -4790,7 +4790,7 @@ static void kill_volumes_defaults(void)
 	h2_scripts_globals.kill_volume_count = 0;
 	if (!scenario || !h2_rules_level())
 		return;
-	for (k = 0; k < scenario->trigger_volumes.count && k < (long)NUMBEROF(h2_scripts_globals.kill_volumes); k++)
+	for (k = 0; k < scenario->trigger_volumes.count && k < (int32_t)NUMBEROF(h2_scripts_globals.kill_volumes); k++)
 	{
 		struct scenario_trigger_volume const *volume = TAG_BLOCK_GET_ELEMENT(&scenario->trigger_volumes, k,
 			struct scenario_trigger_volume);
@@ -4802,7 +4802,7 @@ static void kill_volumes_defaults(void)
 		}
 	}
 	if (count)
-		platform_log("h2 scripts: %ld kill volume%s enabled (the scenario's kill triggers)", count, count == 1 ? "" : "s");
+		platform_log("h2 scripts: %d kill volume%s enabled (the scenario's kill triggers)", count, count == 1 ? "" : "s");
 }
 
 /* (h2_scripts_game_state_reverted, a map left) the defaults read again
@@ -4833,7 +4833,7 @@ static void kill_volumes_update(void)
 	object_iterator_new(&iterator, _object_mask_unit | _object_mask_item, 0);
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
-		long k;
+		int32_t k;
 
 		if (object->object.type == _object_type_biped)
 		{
@@ -4848,18 +4848,18 @@ static void kill_volumes_update(void)
 				continue;
 			if (object->object.type == _object_type_biped)
 			{
-				long player_index = ((struct unit_datum *)object)->unit.player_index;
+				int32_t player_index = ((struct unit_datum *)object)->unit.player_index;
 
-				platform_log("h2 scripts: kill volume %d killed %s %08lx%s", h2_scripts_globals.kill_volumes[k],
-					tag_get_name(object->definition_index), (unsigned long)iterator.index,
+				platform_log("h2 scripts: kill volume %d killed %s %08x%s", h2_scripts_globals.kill_volumes[k],
+					tag_get_name(object->definition_index), (uint32_t)iterator.index,
 					player_index != NONE ? " (a player's)" : "");
 				unit_kill(iterator.index);
 				h2_scripts_globals.kills++;
 			}
 			else
 			{
-				platform_log("h2 scripts: kill volume %d took %s %08lx", h2_scripts_globals.kill_volumes[k],
-					tag_get_name(object->definition_index), (unsigned long)iterator.index);
+				platform_log("h2 scripts: kill volume %d took %s %08x", h2_scripts_globals.kill_volumes[k],
+					tag_get_name(object->definition_index), (uint32_t)iterator.index);
 				object_delete(iterator.index);
 			}
 			break;
@@ -4868,9 +4868,9 @@ static void kill_volumes_update(void)
 }
 
 /* whether the object is lit by the cinematic's lights (or sits on one that is) */
-boolean h2_scripts_object_cinematic_lit(long object_index)
+boolean h2_scripts_object_cinematic_lit(int32_t object_index)
 {
-	long i, depth;
+	int32_t i, depth;
 
 	if (!h2_scripts_globals.cinematic_lit_count)
 		return FALSE;
@@ -4890,14 +4890,14 @@ boolean h2_scripts_object_cinematic_lit(long object_index)
 }
 
 boolean h2_scripts_cinematic_lighting(
-	long object_index,
+	int32_t object_index,
 	float ambient[3],
 	float primary_direction[3],
 	float primary[3],
 	float secondary_direction[3],
 	float secondary[3])
 {
-	long i, depth;
+	int32_t i, depth;
 
 	if (HALO_ENV_ONCE("HALO_H2_NO_CINEMATIC_LIGHTING") || !h2_scripts_globals.cinematic_lit_count)
 		return FALSE;
@@ -4939,25 +4939,25 @@ boolean h2_scripts_cinematic_lighting(
 /* (a test's, main.c "@hideplayer": object_hide's list from the harness -
 the tag test's (object_hide (player0) 1) before its shots) */
 void h2_scripts_object_hide(
-	long object_index,
+	int32_t object_index,
 	boolean hide)
 {
-	long i;
+	int32_t i;
 
 	if (object_index == NONE)
 		return;
 	for (i = 0; i < h2_scripts_globals.hidden_count && h2_scripts_globals.hidden[i] != object_index; i++)
 		;
-	if (hide && i == h2_scripts_globals.hidden_count && h2_scripts_globals.hidden_count < (long)NUMBEROF(h2_scripts_globals.hidden))
+	if (hide && i == h2_scripts_globals.hidden_count && h2_scripts_globals.hidden_count < (int32_t)NUMBEROF(h2_scripts_globals.hidden))
 		h2_scripts_globals.hidden[h2_scripts_globals.hidden_count++] = object_index;
 	else if (!hide && i < h2_scripts_globals.hidden_count)
 		h2_scripts_globals.hidden[i] = h2_scripts_globals.hidden[--h2_scripts_globals.hidden_count];
 }
 
 boolean h2_scripts_object_hidden(
-	long object_index)
+	int32_t object_index)
 {
-	long i, depth;
+	int32_t i, depth;
 
 	if (HALO_ENV_ONCE("HALO_H2_NO_OBJECT_HIDE"))
 		return FALSE;
@@ -4982,7 +4982,7 @@ update's Halo 2 systems - every 300 ticks, "hs-split (ms/tick)" */
 static const char *const hs_split_names[NUMBER_OF_HS_SPLITS] = { "threads", "list_gc", "h2_ai", "dialogue",
 	"kill_volumes", "devices", "out_of_world", "triggers", "skulls", "cinematics", "variables", "rest" };
 static unsigned long long hs_split_us[NUMBER_OF_HS_SPLITS], hs_split_last;
-static unsigned long hs_split_ticks;
+static uint32_t hs_split_ticks;
 static int hs_split_enabled = -1;
 
 void h2_scripts_split_mark(int step)
@@ -5026,7 +5026,7 @@ static void hs_split_report(void)
 
 void h2_scripts_update(void)
 {
-	long time;
+	int32_t time;
 
 	/* (the AI's orders and command scripts: h2_ai.c; its dialogue's delays, h2_dialogue.c) */
 	h2_scripts_split_mark(-1);
@@ -5108,16 +5108,16 @@ void h2_scripts_dispose_from_old_map(void)
 /* (h2_sound.c, as a Halo 2 level loads, before its scripts are made
 ready) the sounds the loaded scenario's scripts name, each once, in their
 order, as the maps name them without "sound\\" */
-long h2_scripts_sound_names(char const **names, long maximum);
-long h2_scripts_sound_names(char const **names, long maximum)
+int32_t h2_scripts_sound_names(char const **names, int32_t maximum);
+int32_t h2_scripts_sound_names(char const **names, int32_t maximum)
 {
 	struct tag_iterator iterator;
-	long scenario_index, i, count = 0;
+	int32_t scenario_index, i, count = 0;
 	struct scenario *scenario;
 	struct data_array const *syntax;
 	struct hs_syntax_node const *nodes;
 	char const *strings;
-	long string_bytes;
+	int32_t string_bytes;
 
 	if (getenv("HALO_H2_NO_SCRIPT_SOUNDS"))
 		return 0;
@@ -5129,8 +5129,8 @@ long h2_scripts_sound_names(char const **names, long maximum)
 	syntax = (struct data_array const *)scenario->hs_syntax_data.address;
 	strings = scenario->hs_string_constants.address;
 	string_bytes = scenario->hs_string_constants.size;
-	if (!syntax || !strings || scenario->hs_syntax_data.size < (long)sizeof(*syntax) || syntax->size != sizeof(struct hs_syntax_node) ||
-		scenario->hs_syntax_data.size < (long)sizeof(*syntax) + syntax->count * (long)sizeof(struct hs_syntax_node))
+	if (!syntax || !strings || scenario->hs_syntax_data.size < (int32_t)sizeof(*syntax) || syntax->size != sizeof(struct hs_syntax_node) ||
+		scenario->hs_syntax_data.size < (int32_t)sizeof(*syntax) + syntax->count * (int32_t)sizeof(struct hs_syntax_node))
 	{
 		return 0;
 	}
@@ -5138,7 +5138,7 @@ long h2_scripts_sound_names(char const **names, long maximum)
 	for (i = 0; i < syntax->count && count < maximum; i++)
 	{
 		char const *name;
-		long k;
+		int32_t k;
 
 		if (!nodes[i].datum_header || !(nodes[i].flags & NODE_PRIMITIVE) || (nodes[i].flags & NODE_GLOBAL) ||
 			nodes[i].constant_type != _hs_type_sound || nodes[i].string_offset < 0 || nodes[i].string_offset >= string_bytes ||
@@ -5157,7 +5157,7 @@ long h2_scripts_sound_names(char const **names, long maximum)
 	/* (and the mission dialogue's lines the AI speaks, h2_ai.c: as many as
 	there is room for, in the mission's order) */
 	{
-		extern long h2_ai_dialogue_sound_names(char const **names, long maximum);
+		extern int32_t h2_ai_dialogue_sound_names(char const **names, int32_t maximum);
 
 		count += h2_ai_dialogue_sound_names(names + count, maximum - count);
 	}
@@ -5166,16 +5166,16 @@ long h2_scripts_sound_names(char const **names, long maximum)
 
 /* (h2_sound.c) the looping sounds the loaded scenario's scripts name (music,
 cutscene foley, horns), each once, in their order, as the maps name them */
-long h2_scripts_looping_sound_names(char const **names, long maximum);
-long h2_scripts_looping_sound_names(char const **names, long maximum)
+int32_t h2_scripts_looping_sound_names(char const **names, int32_t maximum);
+int32_t h2_scripts_looping_sound_names(char const **names, int32_t maximum)
 {
 	struct tag_iterator iterator;
-	long scenario_index, i, count = 0;
+	int32_t scenario_index, i, count = 0;
 	struct scenario *scenario;
 	struct data_array const *syntax;
 	struct hs_syntax_node const *nodes;
 	char const *strings;
-	long string_bytes;
+	int32_t string_bytes;
 
 	if (getenv("HALO_H2_NO_SCRIPT_LOOPS"))
 		return 0;
@@ -5187,8 +5187,8 @@ long h2_scripts_looping_sound_names(char const **names, long maximum)
 	syntax = (struct data_array const *)scenario->hs_syntax_data.address;
 	strings = scenario->hs_string_constants.address;
 	string_bytes = scenario->hs_string_constants.size;
-	if (!syntax || !strings || scenario->hs_syntax_data.size < (long)sizeof(*syntax) || syntax->size != sizeof(struct hs_syntax_node) ||
-		scenario->hs_syntax_data.size < (long)sizeof(*syntax) + syntax->count * (long)sizeof(struct hs_syntax_node))
+	if (!syntax || !strings || scenario->hs_syntax_data.size < (int32_t)sizeof(*syntax) || syntax->size != sizeof(struct hs_syntax_node) ||
+		scenario->hs_syntax_data.size < (int32_t)sizeof(*syntax) + syntax->count * (int32_t)sizeof(struct hs_syntax_node))
 	{
 		return 0;
 	}
@@ -5196,7 +5196,7 @@ long h2_scripts_looping_sound_names(char const **names, long maximum)
 	for (i = 0; i < syntax->count && count < maximum; i++)
 	{
 		char const *name;
-		long k;
+		int32_t k;
 
 		if (!nodes[i].datum_header || !(nodes[i].flags & NODE_PRIMITIVE) || (nodes[i].flags & NODE_GLOBAL) ||
 			nodes[i].constant_type != _hs_type_looping_sound || nodes[i].string_offset < 0 || nodes[i].string_offset >= string_bytes ||

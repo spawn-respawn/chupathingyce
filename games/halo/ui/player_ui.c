@@ -609,7 +609,7 @@ boolean player_ui_assign_player1_profile(
 	void)
 {
 	struct player_profile profile;
-	long profile_index = player_ui_globals.local_players[0].active_profile_index;
+	int32_t profile_index = player_ui_globals.local_players[0].active_profile_index;
 
 	if (profile_index != NONE)
 		return TRUE;

@@ -73,7 +73,7 @@ void const *cache_file_loaded_header(
 	void);
 char const *cache_files_build_region(
 	char const *build);
-unsigned long cache_files_build_tag_cache_size(
+uint32_t cache_files_build_tag_cache_size(
 	char const *build);
 char const *cache_files_multiplayer_region(
 	char build[0x20]);
@@ -100,7 +100,7 @@ boolean cache_file_tags_are_ce(void);
 #define CACHE_FILE_TAGS_ARE_CE() cache_file_tags_are_ce()
 /* port: the loaded Custom Edition map's own tags, as its file has them
 (the game adds its menus' after them): 0 for another map */
-long cache_file_ce_own_tag_count(void);
+int32_t cache_file_ce_own_tag_count(void);
 #else
 #define CACHE_FILE_TAGS_ARE_CE() FALSE
 #endif

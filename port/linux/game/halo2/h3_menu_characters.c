@@ -51,17 +51,17 @@ models: each region's list, the default first) */
 enum { MAXIMUM_PERMUTATIONS = 24 };
 static struct h3_menu_appearance appearance_now;
 static boolean appearance_known;
-static unsigned long appearance_stamp = 1, appearance_colour_stamp = 1, appearance_emblem_stamp = 1;
+static uint32_t appearance_stamp = 1, appearance_colour_stamp = 1, appearance_emblem_stamp = 1;
 static struct
 {
-	long count;
+	int32_t count;
 	struct { char name[32]; short stored; } entries[MAXIMUM_PERMUTATIONS];
 } permutation_lists[2][4];
 
 /* (the region's chosen permutation as the model stores it: the look's, else the default) */
-static short appearance_stored(long species, int region)
+static short appearance_stored(int32_t species, int region)
 {
-	long choice;
+	int32_t choice;
 
 	if (species < 0 || species > 1 || region < 0 || region > 3 || permutation_lists[species][region].count < 1)
 		return NONE;
@@ -74,19 +74,19 @@ static short appearance_stored(long species, int region)
 #if defined(HALO_VITA) || defined(HALO_GXM_NULL)
 
 void h3_menu_characters_reset(void) {}
-long h3_menu_character_new(char const *name, long model, float scale, long node_count, long frame_count, float const *skins, float const *posed)
+int32_t h3_menu_character_new(char const *name, int32_t model, float scale, int32_t node_count, int32_t frame_count, float const *skins, float const *posed)
 {
 	(void)name; (void)model; (void)scale; (void)node_count; (void)frame_count; (void)skins; (void)posed;
 	return NONE;
 }
-void h3_menu_character_part(long character, long vertex_count, float const *rest, unsigned char const *nodes, unsigned char const *weights,
+void h3_menu_character_part(int32_t character, int32_t vertex_count, float const *rest, unsigned char const *nodes, unsigned char const *weights,
 	int region, int permutation)
 {
 	(void)character; (void)vertex_count; (void)rest; (void)nodes; (void)weights; (void)region; (void)permutation;
 	(void)appearance_stored; (void)appearance_emblem_stamp; (void)appearance_colour_stamp;
 }
-void h3_menu_character_drop(long character) { (void)character; }
-void h3_menu_character_card_pose(long character, long frame_count, float const *skins, float const *posed)
+void h3_menu_character_drop(int32_t character) { (void)character; }
+void h3_menu_character_card_pose(int32_t character, int32_t frame_count, float const *skins, float const *posed)
 {
 	(void)character; (void)frame_count; (void)skins; (void)posed;
 }
@@ -95,10 +95,10 @@ void h3_menu_character_held(char const *holder, int node, float const *own, floa
 {
 	(void)holder; (void)node; (void)own; (void)holder_position; (void)holder_axes; (void)holder_scale; (void)first_position;
 }
-void h3_menu_characters_update(unsigned long milliseconds, short scene) { (void)milliseconds; (void)scene; }
+void h3_menu_characters_update(uint32_t milliseconds, short scene) { (void)milliseconds; (void)scene; }
 void h3_menu_characters_draw(void) {}
 unsigned char h3_menu_character_program(char const *source) { (void)source; return FALSE; }
-void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, long species) { (void)x0; (void)y0; (void)x1; (void)y1; (void)species; }
+void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, int32_t species) { (void)x0; (void)y0; (void)x1; (void)y1; (void)species; }
 void h3_menu_appearance_card_matte(struct bitmap_data *bitmap, float across, float down, float aspect) { (void)bitmap; (void)across; (void)down; (void)aspect; }
 
 #else
@@ -106,7 +106,7 @@ void h3_menu_appearance_card_matte(struct bitmap_data *bitmap, float across, flo
 /* (d3d8_resources.c's: the buffer's memory for writing - on the tiers whose renderer cannot
 see a write coming, the lock says it) */
 struct D3DVertexBuffer;
-void __stdcall D3DVertexBuffer_Lock(struct D3DVertexBuffer *buffer, unsigned int offset, unsigned int size, unsigned char **data, unsigned long flags);
+void __stdcall D3DVertexBuffer_Lock(struct D3DVertexBuffer *buffer, unsigned int offset, unsigned int size, unsigned char **data, uint32_t flags);
 
 enum
 {
@@ -126,7 +126,7 @@ enum { BODY_SPHERES = 5 };
 
 struct character_part
 {
-	long vertex_count;
+	int32_t vertex_count;
 	int region, permutation;     /* (an armour's: its region 0..3 and its permutation as stored; else region -1) */
 	float *rest;
 	unsigned char *nodes, *weights;
@@ -134,19 +134,19 @@ struct character_part
 
 static struct
 {
-	long count;
+	int32_t count;
 	struct character
 	{
 		char name[32];
-		long model;
+		int32_t model;
 		float scale;
-		long node_count, frame_count;
+		int32_t node_count, frame_count;
 		float (*skins)[7], (*posed)[7];
-		long part_count;
+		int32_t part_count;
 		struct character_part *parts;
-		long tag;                /* (found: its model's tag; NONE - 1 not looked for yet, NONE not there or not as made) */
-		long species;            /* (the player's: 0 the Spartan, 1 the Elite; NONE another's) */
-		unsigned long stamp;     /* (the look it was last shown in) */
+		int32_t tag;                /* (found: its model's tag; NONE - 1 not looked for yet, NONE not there or not as made) */
+		int32_t species;            /* (the player's: 0 the Spartan, 1 the Elite; NONE another's) */
+		uint32_t stamp;     /* (the look it was last shown in) */
 		float frame;             /* (the frame last shown) */
 		float (*now)[7];         /* (the frame being shown: each node's way, and its place) */
 		float (*now_posed)[7];
@@ -157,17 +157,17 @@ static struct
 		boolean spheres_known, height_known;
 		/* (its idle on the appearance panes' card - the script's appearance scene's -, and
 		whether that one is the one shown) */
-		long card_frame_count;
+		int32_t card_frame_count;
 		float (*card_skins)[7], (*card_posed)[7];
 		boolean in_card;
 	} characters[MAXIMUM_CHARACTERS];
-	long held_count;
+	int32_t held_count;
 	struct held
 	{
 		char holder[32];
 		int node;
 		float own[7], position[3], axes[9], scale, first[3];
-		long object;             /* (NONE - 1: not looked for yet) */
+		int32_t object;             /* (NONE - 1: not looked for yet) */
 	} held[MAXIMUM_HELD];
 } globals;
 
@@ -216,7 +216,7 @@ static void pixel_objects_forget(void);
 
 void h3_menu_characters_reset(void)
 {
-	long c, p;
+	int32_t c, p;
 
 	for (c = 0; c < globals.count; c++)
 	{
@@ -239,7 +239,7 @@ void h3_menu_characters_reset(void)
 	pixel_objects_forget();
 }
 
-long h3_menu_character_new(char const *name, long model, float scale, long node_count, long frame_count, float const *skins, float const *posed)
+int32_t h3_menu_character_new(char const *name, int32_t model, float scale, int32_t node_count, int32_t frame_count, float const *skins, float const *posed)
 {
 	struct character *character;
 	size_t size = (size_t)node_count * (size_t)frame_count * sizeof(float[7]);
@@ -272,7 +272,7 @@ long h3_menu_character_new(char const *name, long model, float scale, long node_
 	return globals.count++;
 }
 
-void h3_menu_character_card_pose(long index, long frame_count, float const *skins, float const *posed)
+void h3_menu_character_card_pose(int32_t index, int32_t frame_count, float const *skins, float const *posed)
 {
 	struct character *character;
 	size_t size;
@@ -296,12 +296,12 @@ void h3_menu_character_card_pose(long index, long frame_count, float const *skin
 }
 
 /* (its model was not made after all: the last one handed over, let go) */
-void h3_menu_character_drop(long character)
+void h3_menu_character_drop(int32_t character)
 {
 	if (character != NONE && character == globals.count - 1)
 	{
 		struct character *c = &globals.characters[character];
-		long p;
+		int32_t p;
 
 		for (p = 0; p < c->part_count; p++)
 		{
@@ -319,7 +319,7 @@ void h3_menu_character_drop(long character)
 	}
 }
 
-void h3_menu_character_part(long index, long vertex_count, float const *rest, unsigned char const *nodes, unsigned char const *weights,
+void h3_menu_character_part(int32_t index, int32_t vertex_count, float const *rest, unsigned char const *nodes, unsigned char const *weights,
 	int region, int permutation)
 {
 	struct character *character;
@@ -388,9 +388,9 @@ static short character_scene(char const *name)
 }
 
 /* the made model's part'th part (its geometries' parts in their order), NULL if it has none */
-static byte *model_part(struct model *model, long wanted)
+static byte *model_part(struct model *model, int32_t wanted)
 {
-	long g, seen = 0;
+	int32_t g, seen = 0;
 
 	for (g = 0; g < model->geometries.count; g++)
 	{
@@ -412,10 +412,10 @@ static void character_show(struct character *character, float frame_real)
 }
 
 /* (the time's frame of a character's idle - the card's or the lobby's -, Halo 3's 30 frames a second) */
-static float character_frame(struct character const *character, unsigned long milliseconds, boolean card)
+static float character_frame(struct character const *character, uint32_t milliseconds, boolean card)
 {
 	static float speed = -1.0f;
-	long frames = card && character->card_skins ? character->card_frame_count : character->frame_count;
+	int32_t frames = card && character->card_skins ? character->card_frame_count : character->frame_count;
 
 	if (speed < 0.0f)
 		speed = getenv("HALO_H3_MENU_IDLE_SPEED") ? (float)atof(getenv("HALO_H3_MENU_IDLE_SPEED")) : 1.0f;
@@ -426,9 +426,9 @@ static void character_show_pose(struct character *character, float frame_real, b
 {
 	struct model *model;
 	boolean second = card && character->card_skins != NULL;
-	long frame_count = second ? character->card_frame_count : character->frame_count;
+	int32_t frame_count = second ? character->card_frame_count : character->frame_count;
 	float (*skins)[7] = second ? character->card_skins : character->skins, (*posed)[7] = second ? character->card_posed : character->posed;
-	long f0 = (long)frame_real % frame_count, f1 = (f0 + 1) % frame_count, n, p;
+	int32_t f0 = (int32_t)frame_real % frame_count, f1 = (f0 + 1) % frame_count, n, p;
 	float t = frame_real - floorf(frame_real);
 	double sums[BODY_SPHERES][5];
 	float low = 1e30f, high = -1e30f;
@@ -438,7 +438,7 @@ static void character_show_pose(struct character *character, float frame_real, b
 		char name[64];
 		boolean matches = TRUE;
 
-		snprintf(name, sizeof(name), "h3\\instances\\model %ld", character->model);
+		snprintf(name, sizeof(name), "h3\\instances\\model %d", character->model);
 		character->tag = tag_loaded('mode', name);
 		/* (the model as it was made: each part's vertices as many as were handed over) */
 		if (character->tag != NONE)
@@ -453,11 +453,11 @@ static void character_show_pose(struct character *character, float frame_real, b
 			}
 			if (!matches || model_part(model, character->part_count))
 			{
-				platform_log("h3 menu: %s's idle: %s is not the model made of it (%ld parts): not played", character->name, name, character->part_count);
+				platform_log("h3 menu: %s's idle: %s is not the model made of it (%d parts): not played", character->name, name, character->part_count);
 				character->tag = NONE;
 			}
 			else
-				platform_log("h3 menu: %s's idle: %ld frames on %s (%ld parts)", character->name, character->frame_count, name, character->part_count);
+				platform_log("h3 menu: %s's idle: %d frames on %s (%d parts)", character->name, character->frame_count, name, character->part_count);
 		}
 		else
 			platform_log("h3 menu: %s's idle: no %s: not played", character->name, name);
@@ -478,7 +478,7 @@ static void character_show_pose(struct character *character, float frame_real, b
 		byte *part = model_part(model, p);
 		struct vertex_buffer const *buffer = part ? (struct vertex_buffer const *)(part + PART_VERTEX_BUFFER) : NULL;
 		unsigned char *out = NULL;
-		long v;
+		int32_t v;
 
 		if (!made->rest || !buffer || buffer->count != made->vertex_count)
 			continue;
@@ -503,7 +503,7 @@ static void character_show_pose(struct character *character, float frame_real, b
 
 			for (k = 0; k < 4; k++)
 			{
-				long node = made->nodes[4 * v + k];
+				int32_t node = made->nodes[4 * v + k];
 				float weight = (float)made->weights[4 * v + k], turned[3];
 
 				if (weight <= 0.0f || node >= character->node_count)
@@ -570,8 +570,8 @@ static void character_show_pose(struct character *character, float frame_real, b
 static void pixel_objects_update(void);
 static boolean held_pixel_lit(struct object_datum const *object);
 /* (the appearance panes' card: the species it showed last and when - its character's idle is played while it is shown) */
-static long card_species = NONE;
-static unsigned long card_shown_at, update_now;
+static int32_t card_species = NONE;
+static uint32_t card_shown_at, update_now;
 
 /* (the object the level placed at the holder's marker in the idle's first frame) */
 static void held_find(struct held *held, boolean say)
@@ -606,7 +606,7 @@ static void held_show(struct held *held)
 	static float const forward_axis[3] = { 1.0f, 0.0f, 0.0f }, up_axis[3] = { 0.0f, 0.0f, 1.0f };
 	real_point3d position;
 	real_vector3d forward, up;
-	long c;
+	int32_t c;
 	int k;
 
 	for (c = 0; c < globals.count && !character; c++)
@@ -647,20 +647,20 @@ till a look is set: the make's colours (HALO_H3_PLAYER_COLOR...) stay. */
 enum { MAXIMUM_ARMORS = 40, ARMOR_AGAIN_MS = 1500 };
 static struct
 {
-	long tag;                    /* (0: not looked for; NONE - 1: not there) */
+	int32_t tag;                    /* (0: not looked for; NONE - 1: not there) */
 	unsigned char *bytes;
-	unsigned long size, width, height, stamp, written_at;
+	uint32_t size, width, height, stamp, written_at;
 	unsigned short format;
 	void *texture;
 } armors[MAXIMUM_ARMORS];
 
 /* (the armour's emblem, the level's "h3\\bitmaps\\emblem", likewise: made again when the look's
 emblem has changed) */
-static void emblem_update(unsigned long now)
+static void emblem_update(uint32_t now)
 {
-	static long tag;
+	static int32_t tag;
 	static unsigned char *bytes;
-	static unsigned long size, width, height, stamp, written_at;
+	static uint32_t size, width, height, stamp, written_at;
 	static unsigned short format;
 	static void *texture;
 	struct bitmap_group *group;
@@ -696,13 +696,13 @@ static void emblem_update(unsigned long now)
 		texture = NULL;
 		return;
 	}
-	if (texture == pixels && (long)(now - written_at) < ARMOR_AGAIN_MS)
+	if (texture == pixels && (int32_t)(now - written_at) < ARMOR_AGAIN_MS)
 		return;
-	if ((unsigned long)bitmap->width != width || (unsigned long)bitmap->height != height || (unsigned short)bitmap->format != format ||
-		size > (unsigned long)bitmap->pixels_size)
+	if ((uint32_t)bitmap->width != width || (uint32_t)bitmap->height != height || (unsigned short)bitmap->format != format ||
+		size > (uint32_t)bitmap->pixels_size)
 	{
-		platform_log("h3 menu: the emblem: the level's map is %dx%d format %d (%ld bytes), the look's %lux%lu format %d (%lu): not made",
-			(int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (long)bitmap->pixels_size, width, height, (int)format, size);
+		platform_log("h3 menu: the emblem: the level's map is %dx%d format %d (%d bytes), the look's %ux%u format %d (%u): not made",
+			(int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (int32_t)bitmap->pixels_size, width, height, (int)format, size);
 		free(bytes);
 		bytes = NULL;
 		return;
@@ -713,9 +713,9 @@ static void emblem_update(unsigned long now)
 	written_at = now;
 }
 
-static void armors_update(unsigned long now)
+static void armors_update(uint32_t now)
 {
-	long count = h3_level_menu_armor_count(), i;
+	int32_t count = h3_level_menu_armor_count(), i;
 	boolean made_one = FALSE;
 
 	if (!appearance_known)
@@ -758,13 +758,13 @@ static void armors_update(unsigned long now)
 			armors[i].texture = NULL;
 			continue;
 		}
-		if (armors[i].texture == pixels && (long)(now - armors[i].written_at) < ARMOR_AGAIN_MS)
+		if (armors[i].texture == pixels && (int32_t)(now - armors[i].written_at) < ARMOR_AGAIN_MS)
 			continue;
-		if ((unsigned long)bitmap->width != armors[i].width || (unsigned long)bitmap->height != armors[i].height ||
-			(unsigned short)bitmap->format != armors[i].format || armors[i].size > (unsigned long)bitmap->pixels_size)
+		if ((uint32_t)bitmap->width != armors[i].width || (uint32_t)bitmap->height != armors[i].height ||
+			(unsigned short)bitmap->format != armors[i].format || armors[i].size > (uint32_t)bitmap->pixels_size)
 		{
-			platform_log("h3 menu: %s: the level's map is %dx%d format %d (%ld bytes), the look's %lux%lu format %d (%lu): not dyed",
-				h3_level_menu_armor_path(i), (int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (long)bitmap->pixels_size, armors[i].width,
+			platform_log("h3 menu: %s: the level's map is %dx%d format %d (%d bytes), the look's %ux%u format %d (%u): not dyed",
+				h3_level_menu_armor_path(i), (int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (int32_t)bitmap->pixels_size, armors[i].width,
 				armors[i].height, (int)armors[i].format, armors[i].size);
 			free(armors[i].bytes);
 			armors[i].bytes = NULL;
@@ -780,21 +780,21 @@ static void armors_update(unsigned long now)
 
 /* (tests: HALO_H3_MENU_APPEARANCE_TEST="ms,species,RRGGBB,RRGGBB,helmet,left,right,chest[,emblem,background]" -
 that look set once, ms after the first update) */
-static void appearance_test(unsigned long now)
+static void appearance_test(uint32_t now)
 {
-	static unsigned long first;
+	static uint32_t first;
 	static int done;
 	char const *text = getenv("HALO_H3_MENU_APPEARANCE_TEST");
 	struct h3_menu_appearance look;
-	unsigned long ms = 0;
-	long v[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+	uint32_t ms = 0;
+	int32_t v[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 
 	if (!text || done)
 		return;
 	if (!first)
 		first = now ? now : 1;
 	memset(&look, 0, sizeof(look));
-	if (sscanf(text, "%lu,%ld,%lx,%lx,%ld,%ld,%ld,%ld,%ld,%ld", &ms, &v[0], &look.primary, &look.secondary, &v[1], &v[2], &v[3], &v[4], &v[5], &v[6]) < 4 ||
+	if (sscanf(text, "%u,%d,%x,%x,%d,%d,%d,%d,%d,%d", &ms, &v[0], &look.primary, &look.secondary, &v[1], &v[2], &v[3], &v[4], &v[5], &v[6]) < 4 ||
 		now - first < ms)
 		return;
 	done = 1;
@@ -810,14 +810,14 @@ static void appearance_test(unsigned long now)
 	look.emblem_secondary = look.primary;
 	look.emblem_background_colour = look.secondary;
 	h3_menu_appearance_set(&look);
-	platform_log("h3 menu: test look set: colours %06lx %06lx, armour %ld %ld %ld %ld", look.primary, look.secondary, v[1], v[2], v[3], v[4]);
+	platform_log("h3 menu: test look set: colours %06x %06x, armour %d %d %d %d", look.primary, look.secondary, v[1], v[2], v[3], v[4]);
 }
 
-void h3_menu_characters_update(unsigned long milliseconds, short scene)
+void h3_menu_characters_update(uint32_t milliseconds, short scene)
 {
 	static float speed = -1.0f;
-	static unsigned long logged;
-	long c;
+	static uint32_t logged;
+	int32_t c;
 
 	update_now = milliseconds;
 	if (!globals.count)
@@ -853,7 +853,7 @@ void h3_menu_characters_update(unsigned long milliseconds, short scene)
 		if (getenv("HALO_H3_MENU_IDLE_LOG") && character->shown && milliseconds - logged > 1000)
 		{
 			logged = milliseconds;
-			platform_log("h3 menu: %s's idle at frame %.1f of %ld", character->name, fmod((double)milliseconds * 0.03 * (double)speed,
+			platform_log("h3 menu: %s's idle at frame %.1f of %d", character->name, fmod((double)milliseconds * 0.03 * (double)speed,
 				(double)character->frame_count), character->frame_count);
 		}
 	}
@@ -1128,8 +1128,8 @@ static boolean pixel_light_on(void)
 /* the characters' objects kept from the object pass: found each update, their own visibility (the
 front end's, by lobby) remembered */
 enum { MAXIMUM_PIXEL_OBJECTS = 16 };
-static struct { long object; long character; boolean visible, held; } pixel_objects[MAXIMUM_PIXEL_OBJECTS];
-static long pixel_object_count;
+static struct { int32_t object; int32_t character; boolean visible, held; } pixel_objects[MAXIMUM_PIXEL_OBJECTS];
+static int32_t pixel_object_count;
 
 static void pixel_objects_forget(void)
 {
@@ -1147,14 +1147,14 @@ static void pixel_objects_update(void)
 		return;
 	/* (each character's model looked for now: its object is kept from the object pass before its lobby first opens) */
 	{
-		long c;
+		int32_t c;
 
 		for (c = 0; c < globals.count; c++)
 			if (globals.characters[c].tag == NONE - 1)
 			{
 				char name[64];
 
-				snprintf(name, sizeof(name), "h3\\instances\\model %ld", globals.characters[c].model);
+				snprintf(name, sizeof(name), "h3\\instances\\model %d", globals.characters[c].model);
 				if (tag_loaded('mode', name) == NONE)
 					continue;
 				character_show(&globals.characters[c], 0.0f);
@@ -1165,7 +1165,7 @@ static void pixel_objects_update(void)
 	while ((object = object_iterator_next(&iterator)) != NULL && pixel_object_count < MAXIMUM_PIXEL_OBJECTS)
 	{
 		struct object_definition *definition = object_definition_get(object->definition_index);
-		long c, found = NONE;
+		int32_t c, found = NONE;
 
 		if (definition->object.model.index == NONE)
 			continue;
@@ -1183,7 +1183,7 @@ static void pixel_objects_update(void)
 	}
 	/* (and what they hold: its materials are the pass's too, h3_level.c) */
 	{
-		long h, c;
+		int32_t h, c;
 
 		for (h = 0; h < globals.held_count && pixel_object_count < MAXIMUM_PIXEL_OBJECTS; h++)
 		{
@@ -1230,7 +1230,7 @@ static boolean held_pixel_lit(struct object_datum const *object)
 	return name && strstr(name, "assault_rifle") != NULL;
 }
 
-static void colour_linear(unsigned long rgb, float *out)
+static void colour_linear(uint32_t rgb, float *out)
 {
 	int k;
 
@@ -1257,7 +1257,7 @@ static void pixel_uniforms_view(float (*u)[4], struct render_camera const *camer
 	real_point2d screen;
 	real_point3d origin;
 	real_vector3d centre, right, up;
-	unsigned long primary, secondary, detail;
+	uint32_t primary, secondary, detail;
 	int k;
 
 	memset(u, 0, sizeof(float[4]) * PIXEL_UNIFORMS);
@@ -1304,7 +1304,7 @@ static void pixel_light(float (*u)[4], int light, float x, float y, float z, flo
 	colour[0] = r, colour[1] = g, colour[2] = b;
 }
 
-static void pixel_object_draw(long object_index, float (*uniforms)[4], boolean custom)
+static void pixel_object_draw(int32_t object_index, float (*uniforms)[4], boolean custom)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *definition = object_definition_get(object->definition_index);
@@ -1332,7 +1332,7 @@ static void pixel_object_draw(long object_index, float (*uniforms)[4], boolean c
 }
 
 static struct { short set; float position[3], travel[3]; } lobby_lights[16];
-static long lobby_light_count;
+static int32_t lobby_light_count;
 
 /* a lobby's light on a character at a place: the way from the place to the light (the nearest of
 the lobbies' lights within reach, as h3_menu_character_light_at) and how much of the light
@@ -1344,7 +1344,7 @@ static short pixel_lobby_light(float const *place, float *way, float *reach)
 	static float inner = -1.0f, outer;
 	float travel[3], best = 1e30f;
 	short set = h3_menu_character_light_at(place[0], place[1], place[2], travel);
-	long i, found = NONE;
+	int32_t i, found = NONE;
 	int k;
 
 	*reach = 0.0f;
@@ -1389,7 +1389,7 @@ lobby's light), _SPHERE (1: the spheres' size), HALO_H3_MENU_CARD_SHADE / _SHADO
 static void pixel_spheres(float (*u)[4], real_point3d const *camera, struct character const *only, float shade, float shadow)
 {
 	float size = pixel_setting("HALO_H3_MENU_PL_SPHERE", 1.0f);
-	long i, count = 0;
+	int32_t i, count = 0;
 	int n, k;
 
 	for (i = 0; i < pixel_object_count; i++)
@@ -1452,9 +1452,9 @@ static void ground_shadows(void)
 {
 	static float uniforms[PIXEL_UNIFORMS][4];
 	float strength = pixel_setting("HALO_H3_MENU_GROUND_SHADOW", 0.6f), size = pixel_setting("HALO_H3_MENU_GROUND_SHADOW_SIZE", 0.55f);
-	long emblem = tag_loaded(BITMAP_GROUP_TAG, "h3\\bitmaps\\emblem");
+	int32_t emblem = tag_loaded(BITMAP_GROUP_TAG, "h3\\bitmaps\\emblem");
 	struct bitmap_group *group = emblem != NONE ? bitmap_group_get(emblem) : NULL;
-	long i;
+	int32_t i;
 	int k;
 
 	if (strength <= 0.0f || !group || group->bitmaps.count < 1)
@@ -1523,7 +1523,7 @@ static void ground_shadows(void)
 void h3_menu_characters_draw(void)
 {
 	static float uniforms[PIXEL_UNIFORMS][4];
-	long i;
+	int32_t i;
 	boolean begun = FALSE;
 
 	if (!pixel_light_on() || !pixel_object_count || !h3_menu_scene())
@@ -1548,7 +1548,7 @@ void h3_menu_characters_draw(void)
 		/* (a character's place for its light: its own, not what it holds') */
 		{
 			struct object_datum *holder = object;
-			long j;
+			int32_t j;
 
 			if (pixel_objects[i].held)
 				for (j = 0; j < pixel_object_count; j++)
@@ -1564,7 +1564,7 @@ void h3_menu_characters_draw(void)
 			static int logged;
 
 			if (logged++ % 600 < pixel_object_count)
-				platform_log("h3 chars: object %ld (character %ld%s) at %.2f %.2f %.2f: light set %d from %.2f %.2f %.2f, reach %.2f; camera at %.2f %.2f %.2f", i,
+				platform_log("h3 chars: object %d (character %d%s) at %.2f %.2f %.2f: light set %d from %.2f %.2f %.2f, reach %.2f; camera at %.2f %.2f %.2f", i,
 					pixel_objects[i].character, pixel_objects[i].held ? ", held" : "", place[0], place[1], place[2], (int)set, way[0], way[1], way[2], reach,
 					render.camera.position.x, render.camera.position.y, render.camera.position.z);
 		}
@@ -1611,7 +1611,7 @@ void h3_menu_appearance_card_matte(struct bitmap_data *bitmap, float across, flo
 	card_matte_aspect = aspect > 0.0f ? aspect : 1.0f;
 }
 
-void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, long species)
+void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, int32_t species)
 {
 	static float uniforms[PIXEL_UNIFORMS][4];
 	static float views[2][5] = { { -1.0f } };
@@ -1624,8 +1624,8 @@ void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, long s
 	real_vector3d forward, left, up = { { 0.0f, 0.0f, 1.0f } };
 	real_point3d target;
 	float (*u)[4] = uniforms, yaw, pitch, exposure;
-	unsigned long primary = appearance_known ? appearance_now.primary : getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
-	long object_index = NONE, c, i;
+	uint32_t primary = appearance_known ? appearance_now.primary : getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
+	int32_t object_index = NONE, c, i;
 	int k;
 
 	if (!pixel_light_on() || !h3_menu_scene() || pixel_setting("HALO_H3_MENU_CARD", 1.0f) == 0.0f || x1 - x0 < 8.0f || y1 - y0 < 8.0f)
@@ -1674,7 +1674,7 @@ void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, long s
 	}
 	/* the card's field: a gradient of the primary colour */
 	{
-		long emblem = tag_loaded(BITMAP_GROUP_TAG, "h3\\bitmaps\\emblem");
+		int32_t emblem = tag_loaded(BITMAP_GROUP_TAG, "h3\\bitmaps\\emblem");
 		struct bitmap_group *group = emblem != NONE ? bitmap_group_get(emblem) : NULL;
 
 		if (group && group->bitmaps.count > 0)
@@ -1812,8 +1812,8 @@ void h3_menu_appearance_card_draw(float x0, float y0, float x1, float y1, long s
 			{
 				struct object_datum *held_object = globals.held[c].object != NONE && globals.held[c].object != NONE - 1 ? object_try_and_get(globals.held[c].object) : NULL;
 
-				platform_log("h3 chars: card: held %ld of %s: object %lx at %.2f %.2f %.2f (the character at %.2f %.2f %.2f), pixel lit %d", c, globals.held[c].holder,
-					(unsigned long)globals.held[c].object, held_object ? held_object->object.position.x : 0.0f, held_object ? held_object->object.position.y : 0.0f,
+				platform_log("h3 chars: card: held %d of %s: object %x at %.2f %.2f %.2f (the character at %.2f %.2f %.2f), pixel lit %d", c, globals.held[c].holder,
+					(uint32_t)globals.held[c].object, held_object ? held_object->object.position.x : 0.0f, held_object ? held_object->object.position.y : 0.0f,
 					held_object ? held_object->object.position.z : 0.0f, object->object.position.x, object->object.position.y, object->object.position.z,
 					held_object ? (int)held_pixel_lit(held_object) : -1);
 			}
@@ -1859,7 +1859,7 @@ void h3_menu_appearance_set(struct h3_menu_appearance const *appearance)
 }
 
 /* the player's look as last set: TRUE and its colours (0xRRGGBB), FALSE none set yet */
-int h3_menu_appearance_colours(unsigned long *primary, unsigned long *secondary, unsigned long *detail)
+int h3_menu_appearance_colours(uint32_t *primary, uint32_t *secondary, uint32_t *detail)
 {
 	if (!appearance_known)
 		return 0;
@@ -1869,23 +1869,23 @@ int h3_menu_appearance_colours(unsigned long *primary, unsigned long *secondary,
 	return 1;
 }
 
-long h3_menu_appearance_permutation_count(long species, long region)
+int32_t h3_menu_appearance_permutation_count(int32_t species, int32_t region)
 {
 	if (species < 0 || species > 1 || region < 0 || region > 3 || permutation_lists[species][region].count < 1)
 		return 1;
 	return permutation_lists[species][region].count;
 }
 
-char const *h3_menu_appearance_permutation_name(long species, long region, long index)
+char const *h3_menu_appearance_permutation_name(int32_t species, int32_t region, int32_t index)
 {
 	if (species < 0 || species > 1 || region < 0 || region > 3 || index < 0 || index >= permutation_lists[species][region].count)
 		return "base";
 	return permutation_lists[species][region].entries[index].name;
 }
 
-void h3_menu_character_permutation(long species, int region, short stored, char const *name)
+void h3_menu_character_permutation(int32_t species, int region, short stored, char const *name)
 {
-	long n;
+	int32_t n;
 
 	if (species < 0 || species > 1 || region < 0 || region > 3)
 		return;
@@ -1896,13 +1896,13 @@ void h3_menu_character_permutation(long species, int region, short stored, char 
 	permutation_lists[species][region].entries[n].stored = stored;
 	permutation_lists[species][region].count = n + 1;
 	if (getenv("HALO_H3_MENU_LOG"))
-		platform_log("h3 menu: armour: species %ld region %d choice %ld: %s", species, region, n, name);
+		platform_log("h3 menu: armour: species %d region %d choice %d: %s", species, region, n, name);
 }
 
 /* the lobbies' lights (h3_level.h) */
 #if defined(HALO_VITA) || defined(HALO_GXM_NULL)
 static struct { short set; float position[3], travel[3]; } lobby_lights[16];
-static long lobby_light_count;
+static int32_t lobby_light_count;
 #endif
 
 void h3_menu_character_lights_reset(void)
@@ -1914,7 +1914,7 @@ void h3_menu_character_lights_reset(void)
 
 void h3_menu_character_light_add(short set, float const position[3], float const travel[3])
 {
-	if (lobby_light_count < (long)(sizeof(lobby_lights) / sizeof(lobby_lights[0])))
+	if (lobby_light_count < (int32_t)(sizeof(lobby_lights) / sizeof(lobby_lights[0])))
 	{
 		lobby_lights[lobby_light_count].set = set;
 		memcpy(lobby_lights[lobby_light_count].position, position, 12);
@@ -1930,7 +1930,7 @@ short h3_menu_character_light_at(float x, float y, float z, float travel[3])
 	static float reach = -1.0f;
 	float best = 0.0f;
 	short set = 0;
-	long i;
+	int32_t i;
 
 	if (reach < 0.0f)
 		reach = getenv("HALO_H3_MENU_LIGHT_REACH") ? (float)atof(getenv("HALO_H3_MENU_LIGHT_REACH")) : 2.5f;

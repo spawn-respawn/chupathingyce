@@ -312,8 +312,8 @@ struct pattern
 	short cause_kind;
 	short subject_kind;
 	short spatial_relation;
-	unsigned long flags;
-	unsigned long conditions;
+	uint32_t flags;
+	uint32_t conditions;
 	/* the cause's / subject's "ai type name" (a unit's or weapon's: ghost,
 	warthog, sniper, sword...), "" any */
 	char cause_ai_type[16];
@@ -323,19 +323,19 @@ struct pattern
 struct voice
 {
 	char name[48];
-	long tag;                               /* the map's 'udlg' */
+	int32_t tag;                               /* the map's 'udlg' */
 	boolean female;
 	/* a line's sound tag of the map (NONE: the voice has no such line) */
-	long sound[MAXIMUM_VOCALIZATIONS];
+	int32_t sound[MAXIMUM_VOCALIZATIONS];
 	/* the permutation each line spoke last and when (its sound repetition delay) */
 	short last_permutation[MAXIMUM_VOCALIZATIONS];
-	long last_time[MAXIMUM_VOCALIZATIONS];
-	long lines;
+	int32_t last_time[MAXIMUM_VOCALIZATIONS];
+	int32_t lines;
 };
 
 struct model
 {
-	long tag;                               /* the map's 'hlmt' */
+	int32_t tag;                               /* the map's 'hlmt' */
 	short default_voice;
 	short variant_count;
 	struct
@@ -347,11 +347,11 @@ struct model
 
 struct unit_state
 {
-	long unit_index;                        /* whose (a datum's slot is reused: another unit starts afresh) */
+	int32_t unit_index;                        /* whose (a datum's slot is reused: another unit starts afresh) */
 	short voice;                            /* NONE: not looked up; -2: none */
 	short memory_next;
 	short memory_vocalization[UNIT_MEMORY];
-	long memory_time[UNIT_MEMORY];
+	int32_t memory_time[UNIT_MEMORY];
 	/* this engine's pain timers (unit_dialogue.c's rule) */
 	short damage_minor_sounds;
 	short damage_minor_timer;
@@ -359,35 +359,35 @@ struct unit_state
 	short damage_major_timer;
 	/* what it said last (for the responses) and to whom */
 	short speaking;                         /* the vocalization (NONE) */
-	long listener_unit_index;
-	long speaking_since;
+	int32_t listener_unit_index;
+	int32_t speaking_since;
 	/* a flee yelp due */
-	long flee_time;
+	int32_t flee_time;
 	/* when the unit was first seen here, when it last grunted in pain, since
 	when it has stood still, when it last cowered */
-	long created;
-	long pain_time;
-	long still_since;
-	long cower_time;
+	int32_t created;
+	int32_t pain_time;
+	int32_t still_since;
+	int32_t cower_time;
 	/* its first sighting of a foe is behind it (one known as it was placed
 	counts: the H2EK's placed fights call out no foe) */
 	boolean first_sighting_done;
 	/* since when the player has been looking at it (0: not), and whether the
 	long look was remarked on */
-	long looked_at_since;
+	int32_t looked_at_since;
 	boolean long_look_done;
 	/* when it was last surprised (this engine's surprise comes again and
 	again in a long fight; Halo 2's is a behaviour's start) */
-	long surprise_time;
+	int32_t surprise_time;
 };
 
 /* a line waiting its pre delay, or a response waiting the notification */
 struct pending
 {
 	boolean used;
-	long when;
-	long unit_index;                        /* who speaks (a line) / who spoke (a response) */
-	long listener_unit_index;
+	int32_t when;
+	int32_t unit_index;                        /* who speaks (a line) / who spoke (a response) */
+	int32_t listener_unit_index;
 	short vocalization;
 	short pattern;
 	boolean response;
@@ -395,12 +395,12 @@ struct pending
 
 struct option
 {
-	long unit_index;
+	int32_t unit_index;
 	short vocalization;
 	short pattern;
 	short specificity;
 	real weight;
-	long listener_unit_index;
+	int32_t listener_unit_index;
 	boolean for_player;
 };
 
@@ -427,21 +427,21 @@ static struct
 	struct unit_state *units;
 	struct pending pending[MAXIMUM_PENDING];
 	/* (each team's line playing: Halo 2's team-wide dialogue queue, team_queue_busy) */
-	struct { long unit_index, until; short priority; } team_line[16];
-	long team_dropped;
+	struct { int32_t unit_index, until; short priority; } team_line[16];
+	int32_t team_dropped;
 	/* the lane's tunables (NOTES.md: measured against the H2EK) */
 	real minor_damage_chance;
 	real strike_chance;
 	real death_chance;
 	/* the unit whose death line is being spoken (dead already; NONE) */
-	long dying_unit_index;
-	long events, spoken, skipped, dropped;
+	int32_t dying_unit_index;
+	int32_t events, spoken, skipped, dropped;
 } dlg;
 
 /* ---------- private prototypes */
 
-static void speak(long unit_index, short vocalization, short pattern, long listener_unit_index, boolean from_pending);
-static boolean vocalize_named(long unit_index, char const *name);
+static void speak(int32_t unit_index, short vocalization, short pattern, int32_t listener_unit_index, boolean from_pending);
+static boolean vocalize_named(int32_t unit_index, char const *name);
 
 /* ---------- helpers */
 
@@ -467,7 +467,7 @@ static real random_unit(void)
 	return real_seed_random(get_global_random_seed_address());
 }
 
-static real read_real(struct h2_cache *cache, unsigned long address)
+static real read_real(struct h2_cache *cache, uint32_t address)
 {
 	void const *p = h2_cache_at(cache, address, 4);
 	real value;
@@ -478,7 +478,7 @@ static real read_real(struct h2_cache *cache, unsigned long address)
 	return value;
 }
 
-static short read_short(struct h2_cache *cache, unsigned long address)
+static short read_short(struct h2_cache *cache, uint32_t address)
 {
 	void const *p = h2_cache_at(cache, address, 2);
 	short value;
@@ -501,9 +501,9 @@ static short vocalization_by_name(char const *name)
 	return NONE;
 }
 
-static struct unit_state *unit_state(long unit_index)
+static struct unit_state *unit_state(int32_t unit_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index);
 	struct unit_state *state;
 
 	if (!dlg.units || absolute < 0 || absolute >= MAXIMUM_UNITS)
@@ -520,19 +520,19 @@ static struct unit_state *unit_state(long unit_index)
 	return state;
 }
 
-static boolean unit_exists(long unit_index)
+static boolean unit_exists(int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 
 	return object && (object->object.type == _object_type_biped || object->object.type == _object_type_vehicle);
 }
 
-static boolean unit_alive(long unit_index)
+static boolean unit_alive(int32_t unit_index)
 {
 	return unit_exists(unit_index) && !TEST_FLAG(object_get(unit_index)->object.damage_flags, _object_dead_bit);
 }
 
-static long unit_actor(long unit_index)
+static int32_t unit_actor(int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 
@@ -541,21 +541,21 @@ static long unit_actor(long unit_index)
 	return unit_get(unit_index)->unit.actor_index;
 }
 
-static boolean unit_is_player(long unit_index)
+static boolean unit_is_player(int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 
 	return object && object->object.type == _object_type_biped && unit_get(unit_index)->unit.player_index != NONE;
 }
 
-static long player_unit(void)
+static int32_t player_unit(void)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 
 	return player_index != NONE ? player_get(player_index)->unit_index : NONE;
 }
 
-static short unit_team(long unit_index)
+static short unit_team(int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 
@@ -563,7 +563,7 @@ static short unit_team(long unit_index)
 }
 
 /* the relation of one unit to another, as the patterns' hostility has it */
-static short relation(long of_unit_index, long to_unit_index)
+static short relation(int32_t of_unit_index, int32_t to_unit_index)
 {
 	short a = unit_team(of_unit_index), b = unit_team(to_unit_index);
 
@@ -580,7 +580,7 @@ static short relation(long of_unit_index, long to_unit_index)
 	return _hostility_neutral;
 }
 
-static real units_distance(long a, long b)
+static real units_distance(int32_t a, int32_t b)
 {
 	real_point3d pa, pb;
 
@@ -592,7 +592,7 @@ static real units_distance(long a, long b)
 }
 
 /* Halo 2's actor type of a unit, by its character's name */
-static short unit_h2_actor_type(long unit_index)
+static short unit_h2_actor_type(int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 	char const *name;
@@ -622,10 +622,10 @@ static short unit_h2_actor_type(long unit_index)
 }
 
 /* whether a unit is of a kind the patterns name */
-static boolean unit_is_kind(long unit_index, short kind, long other_unit_index)
+static boolean unit_is_kind(int32_t unit_index, short kind, int32_t other_unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
-	long vehicle;
+	int32_t vehicle;
 
 	(void)other_unit_index;
 	if (kind == _unit_kind_none)
@@ -702,10 +702,10 @@ static boolean name_has_type(char const *tag_name, char const *type)
 	return strstr(leaf, type) != NULL;
 }
 
-static boolean unit_has_ai_type(long unit_index, char const *type)
+static boolean unit_has_ai_type(int32_t unit_index, char const *type)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
-	long vehicle, weapon;
+	int32_t vehicle, weapon;
 
 	if (!type[0])
 		return TRUE;
@@ -732,7 +732,7 @@ static boolean unit_has_ai_type(long unit_index, char const *type)
 its foes (40 wu) - then it knows of them from the start, as the H2EK's
 placed squads do, whose fights call out no foe; one placed out of their
 sight calls the first it sees */
-static void state_first_seen(struct unit_state *state, long unit_index)
+static void state_first_seen(struct unit_state *state, int32_t unit_index)
 {
 	struct data_iterator others;
 	struct actor_datum *other;
@@ -752,9 +752,9 @@ static void state_first_seen(struct unit_state *state, long unit_index)
 }
 
 /* whether an actor sees (or saw within the last two seconds) a unit */
-static boolean actor_sees(long actor_index, long unit_index)
+static boolean actor_sees(int32_t actor_index, int32_t unit_index)
 {
-	long prop_index;
+	int32_t prop_index;
 	struct prop_datum *prop;
 
 	if (actor_index == NONE || unit_index == NONE)
@@ -767,7 +767,7 @@ static boolean actor_sees(long actor_index, long unit_index)
 }
 
 /* whether an actor knows of a unit at all (has a prop of it) */
-static boolean actor_knows(long actor_index, long unit_index)
+static boolean actor_knows(int32_t actor_index, int32_t unit_index)
 {
 	return actor_index != NONE && unit_index != NONE && prop_get_active_by_unit_index(actor_index, unit_index) != NONE;
 }
@@ -799,9 +799,9 @@ static void voices_free(void)
 
 static boolean globals_read(struct h2_cache *cache)
 {
-	long tag, count = h2_cache_tag_count(cache), n, i, j;
+	int32_t tag, count = h2_cache_tag_count(cache), n, i, j;
 	struct h2_cache_tag t;
-	unsigned long elements, e;
+	uint32_t elements, e;
 
 	for (tag = 0; tag < count; tag++)
 	{
@@ -816,10 +816,10 @@ static boolean globals_read(struct h2_cache *cache)
 	for (i = 0; i < n && i < MAXIMUM_VOCALIZATIONS; i++)
 	{
 		struct vocalization *v = &dlg.vocalizations[i];
-		long response_count;
-		unsigned long responses;
+		int32_t response_count;
+		uint32_t responses;
 
-		e = elements + (unsigned long)i * VOCALIZATION_SIZE;
+		e = elements + (uint32_t)i * VOCALIZATION_SIZE;
 		memset(v, 0, sizeof(*v));
 		h2_cache_string(cache, h2_cache_read32(cache, e + 0x00), v->name, sizeof(v->name));
 		v->parent = read_short(cache, e + 0x08);
@@ -847,7 +847,7 @@ static boolean globals_read(struct h2_cache *cache)
 			for (j = 0; j < response_count && dlg.response_count < MAXIMUM_RESPONSES; j++)
 			{
 				struct response *r = &dlg.responses[dlg.response_count++];
-				unsigned long re = responses + (unsigned long)j * RESPONSE_SIZE;
+				uint32_t re = responses + (uint32_t)j * RESPONSE_SIZE;
 
 				r->kind = read_short(cache, re + 4);
 				r->vocalization = read_short(cache, re + 6);
@@ -866,7 +866,7 @@ static boolean globals_read(struct h2_cache *cache)
 	a parent name) */
 	for (i = 0; i < dlg.vocalization_count; i++)
 	{
-		unsigned long parent_name = h2_cache_read32(cache, elements + (unsigned long)i * VOCALIZATION_SIZE + 4);
+		uint32_t parent_name = h2_cache_read32(cache, elements + (uint32_t)i * VOCALIZATION_SIZE + 4);
 
 		if (!parent_name || parent_name == 0xFFFFFFFFUL)
 			dlg.vocalizations[i].parent = NONE;
@@ -879,7 +879,7 @@ static boolean globals_read(struct h2_cache *cache)
 		struct pattern *p = &dlg.patterns[i];
 		char name[NAME_SIZE];
 
-		e = elements + (unsigned long)i * PATTERN_SIZE;
+		e = elements + (uint32_t)i * PATTERN_SIZE;
 		p->type = read_short(cache, e + 0x00);
 		p->vocalization = read_short(cache, e + 0x02);
 		/* (the name names the vocalization where the index does not) */
@@ -889,7 +889,7 @@ static boolean globals_read(struct h2_cache *cache)
 			p->vocalization = vocalization_by_name(name);
 		}
 		p->speaker = read_short(cache, e + 0x08);
-		p->flags = (unsigned long)(unsigned short)read_short(cache, e + 0x0A);
+		p->flags = (uint32_t)(unsigned short)read_short(cache, e + 0x0A);
 		p->listener = read_short(cache, e + 0x0C);
 		p->hostility = read_short(cache, e + 0x14);
 		p->damage_type = read_short(cache, e + 0x16);
@@ -915,8 +915,8 @@ static boolean globals_read(struct h2_cache *cache)
 	{
 		for (i = 0; i < n && i < NUMBER_OF_H2_DIALOGUE_TYPES; i++)
 		{
-			dlg.type_start[i] = read_short(cache, elements + (unsigned long)i * 4);
-			dlg.type_length[i] = read_short(cache, elements + (unsigned long)i * 4 + 2);
+			dlg.type_start[i] = read_short(cache, elements + (uint32_t)i * 4);
+			dlg.type_length[i] = read_short(cache, elements + (uint32_t)i * 4 + 2);
 			if (dlg.type_start[i] < 0 || dlg.type_start[i] >= dlg.pattern_count)
 				dlg.type_start[i] = NONE, dlg.type_length[i] = 0;
 		}
@@ -942,7 +942,7 @@ static boolean globals_read(struct h2_cache *cache)
 	{
 		for (i = 0; i < n && i < NUMBER_OF_H2_INVOLUNTARY_TYPES; i++)
 		{
-			short v = read_short(cache, elements + (unsigned long)i * 4);
+			short v = read_short(cache, elements + (uint32_t)i * 4);
 
 			dlg.involuntary[i] = v >= 0 && v < dlg.vocalization_count ? v : NONE;
 		}
@@ -950,12 +950,12 @@ static boolean globals_read(struct h2_cache *cache)
 	return TRUE;
 }
 
-static short voice_add(struct h2_cache *cache, long tag)
+static short voice_add(struct h2_cache *cache, int32_t tag)
 {
 	struct h2_cache_tag t;
 	struct voice *v;
-	long n, i;
-	unsigned long elements;
+	int32_t n, i;
+	uint32_t elements;
 	char const *name;
 	short k;
 
@@ -982,9 +982,9 @@ static short voice_add(struct h2_cache *cache, long tag)
 	{
 		for (i = 0; i < n; i++)
 		{
-			unsigned long e = elements + (unsigned long)i * UDLG_VOCALIZATION_SIZE;
+			uint32_t e = elements + (uint32_t)i * UDLG_VOCALIZATION_SIZE;
 			char line[NAME_SIZE];
-			long sound = h2_cache_reference(cache, e + 8);
+			int32_t sound = h2_cache_reference(cache, e + 8);
 			short voc;
 
 			if (sound == NONE || !h2_cache_string(cache, h2_cache_read32(cache, e + 4), line, sizeof(line)))
@@ -1003,14 +1003,14 @@ static short voice_add(struct h2_cache *cache, long tag)
 default's or a variant's) */
 static void models_read(struct h2_cache *cache)
 {
-	long tag, count = h2_cache_tag_count(cache);
+	int32_t tag, count = h2_cache_tag_count(cache);
 
 	for (tag = 0; tag < count && dlg.model_count < MAXIMUM_MODELS; tag++)
 	{
 		struct h2_cache_tag t;
 		struct model m;
-		long variant_count, i;
-		unsigned long variants;
+		int32_t variant_count, i;
+		uint32_t variants;
 		boolean any = FALSE;
 
 		if (!h2_cache_tag_get(cache, tag, &t) || t.group_tag != 'hlmt')
@@ -1023,7 +1023,7 @@ static void models_read(struct h2_cache *cache)
 		{
 			for (i = 0; i < variant_count && m.variant_count < MAXIMUM_MODEL_VARIANTS; i++)
 			{
-				unsigned long e = variants + (unsigned long)i * 0x38;
+				uint32_t e = variants + (uint32_t)i * 0x38;
 				short voice = voice_add(cache, h2_cache_reference(cache, e + 0x30));
 
 				if (!h2_cache_string(cache, h2_cache_read32(cache, e), m.variants[m.variant_count].name, NAME_SIZE))
@@ -1086,17 +1086,17 @@ void h2_dialogue_map_loaded(char const *map_name)
 	dlg.strike_chance = HALO_ENV_ONCE("HALO_H2_DIALOGUE_STRIKE_CHANCE") ? (real)atof(HALO_ENV_ONCE("HALO_H2_DIALOGUE_STRIKE_CHANCE")) : 0.012f;
 	dlg.loaded = TRUE;
 	{
-		long lines = 0;
+		int32_t lines = 0;
 
 		for (i = 0; i < dlg.voice_count; i++)
 			lines += dlg.voices[i].lines;
-		platform_log("h2 dialogue: %s: %d vocalizations (%d responses), %d patterns, %d voices (%ld lines), %d models",
+		platform_log("h2 dialogue: %s: %d vocalizations (%d responses), %d patterns, %d voices (%d lines), %d models",
 			dlg.map_name, (int)dlg.vocalization_count, (int)dlg.response_count, (int)dlg.pattern_count, (int)dlg.voice_count, lines,
 			(int)dlg.model_count);
 		if (logging())
 		{
 			for (i = 0; i < dlg.voice_count; i++)
-				platform_log("h2 dialogue: voice %d %s: %ld lines%s", (int)i, dlg.voices[i].name, dlg.voices[i].lines, dlg.voices[i].female ? " (female)" : "");
+				platform_log("h2 dialogue: voice %d %s: %d lines%s", (int)i, dlg.voices[i].name, dlg.voices[i].lines, dlg.voices[i].female ? " (female)" : "");
 		}
 	}
 }
@@ -1113,13 +1113,13 @@ char const *h2_dialogue_voice_name(short voice)
 
 /* ---------- the units' voices */
 
-short h2_dialogue_unit_voice(long unit_index)
+short h2_dialogue_unit_voice(int32_t unit_index)
 {
 	struct unit_state *state;
 	struct object_datum *object;
 	char path[128], variant[NAME_SIZE];
 	struct h2_cache *cache;
-	long bipd, model_tag;
+	int32_t bipd, model_tag;
 	short m, i, voice = NONE;
 
 	if (!dlg.loaded || unit_index == NONE || !(object = object_try_and_get(unit_index)) || object->object.type != _object_type_biped ||
@@ -1184,10 +1184,10 @@ static short voice_line(short voice, short vocalization)
 
 /* ---------- the speaker's state */
 
-static long unit_last_spoke(struct unit_state const *state, short vocalization)
+static int32_t unit_last_spoke(struct unit_state const *state, short vocalization)
 {
 	short i;
-	long last = NONE;
+	int32_t last = NONE;
 
 	for (i = 0; i < UNIT_MEMORY; i++)
 	{
@@ -1232,7 +1232,7 @@ static short ce_priority(short h2_priority)
 }
 
 /* the Halo 2 priority of what a unit says now (none) */
-static short unit_current_priority(long unit_index)
+static short unit_current_priority(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short type = unit->unit.speech.current.vocalization_type;
@@ -1257,7 +1257,7 @@ static real line_seconds(short voice, short vocalization)
 
 /* a unit speaks a vocalization now (or queues it): the item given to this
 engine's speech, the sound played as it starts (h2_dialogue_speech_play) */
-static void speak(long unit_index, short vocalization, short pattern, long listener_unit_index, boolean from_pending)
+static void speak(int32_t unit_index, short vocalization, short pattern, int32_t listener_unit_index, boolean from_pending)
 {
 	struct unit_state *state = unit_state(unit_index);
 	struct vocalization const *v = &dlg.vocalizations[vocalization];
@@ -1284,7 +1284,7 @@ static void speak(long unit_index, short vocalization, short pattern, long liste
 			{
 				dlg.pending[i].used = TRUE;
 				dlg.pending[i].response = FALSE;
-				dlg.pending[i].when = game_time_get() + (long)(v->pre_delay * TICKS_PER_SECOND);
+				dlg.pending[i].when = game_time_get() + (int32_t)(v->pre_delay * TICKS_PER_SECOND);
 				dlg.pending[i].unit_index = unit_index;
 				dlg.pending[i].listener_unit_index = listener_unit_index;
 				dlg.pending[i].vocalization = vocalization;
@@ -1347,7 +1347,7 @@ static void speak(long unit_index, short vocalization, short pattern, long liste
 		if (team >= 0 && team < (short)NUMBEROF(dlg.team_line))
 		{
 			dlg.team_line[team].unit_index = unit_index;
-			dlg.team_line[team].until = game_time_get() + unit->unit.speech.sound_timer + (long)(v->post_delay * TICKS_PER_SECOND);
+			dlg.team_line[team].until = game_time_get() + unit->unit.speech.sound_timer + (int32_t)(v->post_delay * TICKS_PER_SECOND);
 			dlg.team_line[team].priority = v->priority;
 		}
 	}
@@ -1357,11 +1357,11 @@ static void speak(long unit_index, short vocalization, short pattern, long liste
 	state->speaking_since = game_time_get();
 	dlg.spoken++;
 	if (logging())
-		platform_log("h2 dialogue: %ld: %s says %s%s (priority %d, pattern %d, to %lx)", game_time_get(), dlg.voices[voice].name, v->name,
-			play_type == _unit_play_speech_queue ? " (queued)" : "", (int)v->priority, (int)pattern, (unsigned long)listener_unit_index);
+		platform_log("h2 dialogue: %d: %s says %s%s (priority %d, pattern %d, to %x)", game_time_get(), dlg.voices[voice].name, v->name,
+			play_type == _unit_play_speech_queue ? " (queued)" : "", (int)v->priority, (int)pattern, (uint32_t)listener_unit_index);
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
 	{
-		extern void h2_range_voice(long unit_index, short vocalization_type, char const *type_name, char const *line);
+		extern void h2_range_voice(int32_t unit_index, short vocalization_type, char const *type_name, char const *line);
 		char line[96];
 
 		snprintf(line, sizeof(line), "%s/%s", dlg.voices[voice].name, v->name);
@@ -1376,7 +1376,7 @@ not wait that long (its allowable queue delay) is not said. The real engine's 05
 retreating, 0-1 fear_rtrt_ldrdead and 0-1 flee lines a watch, cower 6-11; with a per-unit repeat delay ours said 4-6
 of each and 23 cower. Involuntary lines (pain, death: the unit's own, unit_dialogue) do not queue.
 HALO_H2_DIALOGUE_NO_TEAM_QUEUE=1: off */
-static boolean team_queue_busy(long unit_index, short vocalization)
+static boolean team_queue_busy(int32_t unit_index, short vocalization)
 {
 	short team = unit_team(unit_index);
 	struct vocalization const *v = &dlg.vocalizations[vocalization];
@@ -1390,11 +1390,11 @@ static boolean team_queue_busy(long unit_index, short vocalization)
 	{
 		return FALSE;
 	}
-	if (dlg.team_line[team].until - game_time_get() <= (long)(v->allowable_queue_delay * TICKS_PER_SECOND))
+	if (dlg.team_line[team].until - game_time_get() <= (int32_t)(v->allowable_queue_delay * TICKS_PER_SECOND))
 		return FALSE;
 	dlg.team_dropped++;
 	if (logging())
-		platform_log("h2 dialogue: %ld: %s not said: its team is speaking", game_time_get(), v->name);
+		platform_log("h2 dialogue: %d: %s not said: its team is speaking", game_time_get(), v->name);
 	return TRUE;
 }
 
@@ -1410,11 +1410,11 @@ static boolean skipped(struct vocalization const *v, boolean for_player)
 
 /* whether a speaker may say a vocalization now: alive, with a voice that has
 it (the line found), its repeat delay over, its combat status allowed */
-static boolean speaker_may(long unit_index, short vocalization, short *line, unsigned long conditions)
+static boolean speaker_may(int32_t unit_index, short vocalization, short *line, uint32_t conditions)
 {
 	struct unit_state *state = unit_state(unit_index);
 	short voice, l;
-	long last, actor_index;
+	int32_t last, actor_index;
 	struct vocalization const *v;
 
 	if (!state || !unit_alive(unit_index) || (voice = h2_dialogue_unit_voice(unit_index)) == NONE)
@@ -1426,7 +1426,7 @@ static boolean speaker_may(long unit_index, short vocalization, short *line, uns
 		return FALSE;
 	v = &dlg.vocalizations[vocalization];
 	last = unit_last_spoke(state, l);
-	if (last != NONE && v->repeat_delay > 0.0f && game_time_get() - last < (long)(v->repeat_delay * TICKS_PER_SECOND))
+	if (last != NONE && v->repeat_delay > 0.0f && game_time_get() - last < (int32_t)(v->repeat_delay * TICKS_PER_SECOND))
 		return FALSE;
 	actor_index = unit_actor(unit_index);
 	if (actor_index != NONE)
@@ -1469,7 +1469,7 @@ static boolean speaker_may(long unit_index, short vocalization, short *line, uns
 /* ---------- the events */
 
 /* the pattern's conditions that do not depend on the speaker */
-static boolean pattern_fits(struct pattern const *p, long subject, long cause, short damage_category, short *specificity)
+static boolean pattern_fits(struct pattern const *p, int32_t subject, int32_t cause, short damage_category, short *specificity)
 {
 	short s = 0;
 
@@ -1560,10 +1560,10 @@ static boolean pattern_fits(struct pattern const *p, long subject, long cause, s
 }
 
 /* the pattern's conditions on the speaker (flags) */
-static boolean pattern_fits_speaker(struct pattern const *p, long speaker, long subject, long cause)
+static boolean pattern_fits_speaker(struct pattern const *p, int32_t speaker, int32_t subject, int32_t cause)
 {
-	long actor_index = unit_actor(speaker);
-	long player = player_unit();
+	int32_t actor_index = unit_actor(speaker);
+	int32_t player = player_unit();
 
 	if (TEST_FLAG(p->flags, _pattern_subject_visible_bit) && speaker != subject && !actor_sees(actor_index, subject))
 		return FALSE;
@@ -1593,10 +1593,10 @@ static boolean pattern_fits_speaker(struct pattern const *p, long speaker, long 
 }
 
 /* the units a speaker type names, around the subject */
-static long speaker_candidates(short speaker_type, long subject, long cause, long *out, long maximum)
+static int32_t speaker_candidates(short speaker_type, int32_t subject, int32_t cause, int32_t *out, int32_t maximum)
 {
-	long count = 0;
-	long subject_actor = unit_actor(subject);
+	int32_t count = 0;
+	int32_t subject_actor = unit_actor(subject);
 	struct data_iterator iterator;
 	struct actor_datum *actor;
 
@@ -1623,7 +1623,7 @@ static long speaker_candidates(short speaker_type, long subject, long cause, lon
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL && count < maximum)
 	{
-		long unit = actor->meta.unit_index;
+		int32_t unit = actor->meta.unit_index;
 		boolean same_squad;
 
 		if (unit == NONE || unit == subject || !unit_alive(unit) || actor->meta.dormant)
@@ -1704,13 +1704,13 @@ static char const *type_name(short type)
 	}
 }
 
-void h2_dialogue_event(short type, long subject, long cause, short damage_category)
+void h2_dialogue_event(short type, int32_t subject, int32_t cause, short damage_category)
 {
 	struct option options[MAXIMUM_OPTIONS];
-	long option_count = 0, i, k;
+	int32_t option_count = 0, i, k;
 	short start, length, best = -1;
 	real total = 0.0f, pick;
-	long chosen = NONE;
+	int32_t chosen = NONE;
 
 	if (!dlg.loaded || type < 0 || type >= NUMBER_OF_H2_DIALOGUE_TYPES || suppressed())
 		return;
@@ -1722,7 +1722,7 @@ void h2_dialogue_event(short type, long subject, long cause, short damage_catego
 	for (i = start; i < start + length && i < dlg.pattern_count; i++)
 	{
 		struct pattern const *p = &dlg.patterns[i];
-		long candidates[32], n;
+		int32_t candidates[32], n;
 		short specificity;
 
 		if (p->type != type || !pattern_fits(p, subject, cause, damage_category, &specificity))
@@ -1758,8 +1758,8 @@ void h2_dialogue_event(short type, long subject, long cause, short damage_catego
 	if (!option_count)
 	{
 		if (logging())
-			platform_log("h2 dialogue: %ld: %s (subject %lx, cause %lx): no one to speak", game_time_get(), type_name(type),
-				(unsigned long)subject, (unsigned long)cause);
+			platform_log("h2 dialogue: %d: %s (subject %x, cause %x): no one to speak", game_time_get(), type_name(type),
+				(uint32_t)subject, (uint32_t)cause);
 		return;
 	}
 	for (i = 0; i < option_count; i++)
@@ -1783,7 +1783,7 @@ void h2_dialogue_event(short type, long subject, long cause, short damage_catego
 	{
 		dlg.skipped++;
 		if (logging())
-			platform_log("h2 dialogue: %ld: %s: %s skipped by its fraction", game_time_get(), type_name(type),
+			platform_log("h2 dialogue: %d: %s: %s skipped by its fraction", game_time_get(), type_name(type),
 				dlg.vocalizations[options[chosen].vocalization].name);
 		return;
 	}
@@ -1802,9 +1802,9 @@ static short h2_damage_type(short damage_category)
 	return damage_category >= 0 && damage_category < 16 ? damage_category : 0;
 }
 
-boolean h2_dialogue_communication(short communication_type, long subject, long cause, short hostility, short damage_category)
+boolean h2_dialogue_communication(short communication_type, int32_t subject, int32_t cause, short hostility, short damage_category)
 {
-	long actor_index;
+	int32_t actor_index;
 
 	if (!dlg.loaded)
 		return FALSE;
@@ -1816,7 +1816,7 @@ boolean h2_dialogue_communication(short communication_type, long subject, long c
 	(void)hostility;
 	{
 		struct unit_state *state = unit_state(subject);
-		long now = game_time_get();
+		int32_t now = game_time_get();
 
 		if (state)
 		{
@@ -1962,7 +1962,7 @@ boolean h2_dialogue_communication(short communication_type, long subject, long c
 	case _ai_communication_surprise:
 		{
 			struct unit_state *state = unit_state(subject);
-			long now = game_time_get();
+			int32_t now = game_time_get();
 
 			if (state && state->surprise_time && now - state->surprise_time < 30 * TICKS_PER_SECOND)
 				break;
@@ -2029,7 +2029,7 @@ boolean h2_dialogue_communication(short communication_type, long subject, long c
 	return TRUE;
 }
 
-void h2_dialogue_squad_order(long unit_index, short ending_dialogue_type)
+void h2_dialogue_squad_order(int32_t unit_index, short ending_dialogue_type)
 {
 	if (!dlg.loaded || ending_dialogue_type < 1 || ending_dialogue_type > 11)
 		return;
@@ -2038,7 +2038,7 @@ void h2_dialogue_squad_order(long unit_index, short ending_dialogue_type)
 
 /* a vocalization the behaviours speak by name (melee, charge, dive, dodge,
 brsrk, roar: no pattern names them) */
-static boolean vocalize_named(long unit_index, char const *name)
+static boolean vocalize_named(int32_t unit_index, char const *name)
 {
 	short vocalization = vocalization_by_name(name), line;
 
@@ -2057,7 +2057,7 @@ static boolean vocalize_named(long unit_index, char const *name)
 
 /* ---------- involuntary vocalizations */
 
-boolean h2_dialogue_involuntary(long unit_index, short involuntary_type)
+boolean h2_dialogue_involuntary(int32_t unit_index, short involuntary_type)
 {
 	short vocalization, line, voice;
 	struct unit_state *state;
@@ -2078,7 +2078,7 @@ boolean h2_dialogue_involuntary(long unit_index, short involuntary_type)
 	return TRUE;
 }
 
-boolean h2_dialogue_behaviour_voice(long unit_index, char const *vocalization_name)
+boolean h2_dialogue_behaviour_voice(int32_t unit_index, char const *vocalization_name)
 {
 	short vocalization, type;
 
@@ -2094,7 +2094,7 @@ boolean h2_dialogue_behaviour_voice(long unit_index, char const *vocalization_na
 	return vocalize_named(unit_index, vocalization_name);
 }
 
-boolean h2_dialogue_damage(long unit_index, boolean died, boolean died_instantly, short damage_category, long responsible_unit_index, boolean *spoke)
+boolean h2_dialogue_damage(int32_t unit_index, boolean died, boolean died_instantly, short damage_category, int32_t responsible_unit_index, boolean *spoke)
 {
 	struct unit_state *state;
 	struct unit_datum *unit;
@@ -2110,7 +2110,7 @@ boolean h2_dialogue_damage(long unit_index, boolean died, boolean died_instantly
 	(void)responsible_unit_index;
 	if (died)
 	{
-		long actor_index = unit->unit.actor_index;
+		int32_t actor_index = unit->unit.actor_index;
 		boolean severe = FALSE;
 
 		if (actor_index != NONE)
@@ -2173,11 +2173,11 @@ boolean h2_dialogue_damage(long unit_index, boolean died, boolean died_instantly
 
 /* ---------- the speech's sound and responses */
 
-long h2_dialogue_speech_play(long unit_index, short vocalization_type, real *seconds)
+int32_t h2_dialogue_speech_play(int32_t unit_index, short vocalization_type, real *seconds)
 {
 	short vocalization = (short)(vocalization_type - H2_DIALOGUE_VOCALIZATION_BASE), voice;
 	struct voice *v;
-	long sound;
+	int32_t sound;
 
 	if (seconds)
 		*seconds = 0.0f;
@@ -2193,7 +2193,7 @@ extern int halo_tick_detail_state; /* (perf/ce-floor) 0: no detail timing - no c
 	unsigned long long detail_at = (halo_tick_detail_state ? halo_tick_detail_begin() : 0ULL);
 
 	sound = h2_sound_voice_play(v->tag, v->sound[vocalization], unit_index, &v->last_permutation[vocalization],
-		v->last_time[vocalization], (long)(dlg.vocalizations[vocalization].sound_repetition_delay * 60.0f * TICKS_PER_SECOND), seconds);
+		v->last_time[vocalization], (int32_t)(dlg.vocalizations[vocalization].sound_repetition_delay * 60.0f * TICKS_PER_SECOND), seconds);
 	(halo_tick_detail_state ? halo_tick_detail_end("dlg:voice_play", detail_at) : (void)0);
 	v->last_time[vocalization] = game_time_get();
 	/* (its gesture: the vocalization's animation impulse - a cheer, a taunt,
@@ -2205,7 +2205,7 @@ extern int halo_tick_detail_state; /* (perf/ce-floor) 0: no detail timing - no c
 	/* (its lips: the face animation of the line's permutation, h2_cinematics.c) */
 	if (sound != NONE)
 	{
-		extern boolean h2_cinematics_face_start(long object_index, char const *sound_name);
+		extern boolean h2_cinematics_face_start(int32_t object_index, char const *sound_name);
 		struct h2_cache *cache = h2_scripts_cache();
 		char const *name = cache ? h2_cache_tag_name(cache, v->sound[vocalization]) : NULL;
 
@@ -2234,12 +2234,12 @@ char const *h2_dialogue_vocalization_name(short vocalization_type)
 /* the listeners' answers to a line: a response vocalization spoken by one
 who heard it (the one spoken to first, else a friend or an enemy of the
 speaker near it with the line), or a dialogue event raised on them */
-void h2_dialogue_speech_notified(long unit_index, short vocalization_type)
+void h2_dialogue_speech_notified(int32_t unit_index, short vocalization_type)
 {
 	short vocalization = (short)(vocalization_type - H2_DIALOGUE_VOCALIZATION_BASE);
 	struct vocalization const *v;
 	struct unit_state *state = unit_state(unit_index);
-	long listener;
+	int32_t listener;
 	short i;
 
 	if (!dlg.loaded || vocalization < 0 || vocalization >= dlg.vocalization_count || !state)
@@ -2259,7 +2259,7 @@ void h2_dialogue_speech_notified(long unit_index, short vocalization_type)
 		if (r->kind != _response_vocalization || r->vocalization < 0 || r->vocalization >= dlg.vocalization_count)
 			continue;
 		{
-			long candidates[32], n = 0, k, chosen = NONE;
+			int32_t candidates[32], n = 0, k, chosen = NONE;
 			short line;
 			struct data_iterator iterator;
 			struct actor_datum *actor;
@@ -2269,7 +2269,7 @@ void h2_dialogue_speech_notified(long unit_index, short vocalization_type)
 			data_iterator_new(&iterator, actor_data);
 			while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL && n < 32)
 			{
-				long unit = actor->meta.unit_index;
+				int32_t unit = actor->meta.unit_index;
 
 				if (unit == NONE || unit == unit_index || unit == listener || !unit_alive(unit) || actor->meta.dormant)
 					continue;
@@ -2290,7 +2290,7 @@ void h2_dialogue_speech_notified(long unit_index, short vocalization_type)
 			if (chosen == NONE)
 			{
 				if (logging())
-					platform_log("h2 dialogue: %ld: no one answers %s with %s (%ld heard)", game_time_get(), v->name,
+					platform_log("h2 dialogue: %d: no one answers %s with %s (%d heard)", game_time_get(), v->name,
 						dlg.vocalizations[r->vocalization].name, n);
 				continue;
 			}
@@ -2309,9 +2309,9 @@ void h2_dialogue_speech_notified(long unit_index, short vocalization_type)
 /* the player's look: an ally the player's aim rests on (within 6 wu, 7
 degrees) for a second is looked at - Halo 2's player_look event, its
 look_* lines; for eight seconds, player_look_longtime */
-static void player_look_update(long now)
+static void player_look_update(int32_t now)
 {
-	long player = player_unit();
+	int32_t player = player_unit();
 	struct unit_datum *unit;
 	real_point3d eye;
 	real_vector3d aim;
@@ -2326,7 +2326,7 @@ static void player_look_update(long now)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long other = actor->meta.unit_index;
+		int32_t other = actor->meta.unit_index;
 		struct unit_state *state = other != NONE ? unit_state(other) : NULL;
 		real_point3d head;
 		real_vector3d to;
@@ -2368,7 +2368,7 @@ static void player_look_update(long now)
 
 void h2_dialogue_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	short i;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
@@ -2392,7 +2392,7 @@ void h2_dialogue_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long unit = actor->meta.unit_index;
+		int32_t unit = actor->meta.unit_index;
 		struct unit_state *state = unit != NONE ? unit_state(unit) : NULL;
 
 		if (!state || !unit_alive(unit))

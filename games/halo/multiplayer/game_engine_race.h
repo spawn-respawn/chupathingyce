@@ -21,11 +21,11 @@ void race_flags_make_unique(
 #if defined(HALO_SERVER) || defined(HALO_LUA)
 /* port: Race's state (game_engine_race.c) */
 void game_engine_race_get_state(
-	long const **first_flags,
-	long const **lap_flags,
-	long const **team_laps,
-	unsigned long *lap_completed_value,
-	long *rally_flag);
+	int32_t const **first_flags,
+	int32_t const **lap_flags,
+	int32_t const **team_laps,
+	uint32_t *lap_completed_value,
+	int32_t *rally_flag);
 #endif
 
 /* ---------- globals */

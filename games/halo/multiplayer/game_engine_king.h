@@ -74,10 +74,10 @@ void render_dynamic_quad(
 #ifdef HALO_GAME_BROWSER
 /* port: Headhunter's (port/linux/game/headhunter.c) */
 boolean game_engine_king_player_on_hill(
-	long player_index);
-long game_engine_king_add_score(
-	long player_index,
-	long score);
+	int32_t player_index);
+int32_t game_engine_king_add_score(
+	int32_t player_index,
+	int32_t score);
 #endif
 
 /* ---------- globals */

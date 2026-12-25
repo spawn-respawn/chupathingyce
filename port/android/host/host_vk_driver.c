@@ -383,7 +383,7 @@ static int write_file(const char *path, const void *data, size_t size)
 static uint8_t *read_whole_file(const char *path, size_t limit, size_t *size_out, char *error, size_t error_size)
 {
 	FILE *file = fopen(path, "rb");
-	long length;
+	int32_t length;
 	uint8_t *data;
 
 	if (!file)
@@ -397,9 +397,9 @@ static uint8_t *read_whole_file(const char *path, size_t limit, size_t *size_out
 		fclose(file);
 		return NULL;
 	}
-	if ((unsigned long)length > limit)
+	if ((uint32_t)length > limit)
 	{
-		snprintf(error, error_size, "%s is too large (%ld bytes)", path, length);
+		snprintf(error, error_size, "%s is too large (%d bytes)", path, length);
 		fclose(file);
 		return NULL;
 	}

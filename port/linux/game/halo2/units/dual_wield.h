@@ -16,12 +16,12 @@ extern int dual_wield_units_ever;
 void dual_wield_reset(void);
 
 /* the weapon in the unit's left hand on a Halo 2 level (NONE: none) */
-long dual_wield_left_weapon(long unit_index);
+int32_t dual_wield_left_weapon(int32_t unit_index);
 
 /* whether the weapon is one of the dual-wieldable ones */
-boolean dual_wield_weapon_pairs(long weapon_index);
+boolean dual_wield_weapon_pairs(int32_t weapon_index);
 
 /* a weapon the caller made put in the unit's left hand: TRUE if it was */
-boolean dual_wield_give_left(long unit_index, long weapon_index);
+boolean dual_wield_give_left(int32_t unit_index, int32_t weapon_index);
 
 #endif

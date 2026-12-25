@@ -81,7 +81,7 @@ int halo2_mode_title_has_map(int title, const char *map_name);
 #include "halo_port_features.h"
 #if HALO_MPBOTS
 /* (mpbots_lobby.c's) the hosted game's players who are bots */
-long mpbots_lobby_bot_players(void);
+int32_t mpbots_lobby_bot_players(void);
 #endif
 
 /* an Xbox map pack's map's name, pack and tag (games/halo/compatibility/map_packs.c) */
@@ -2917,7 +2917,7 @@ const char *browser_files_tag(const char *files)
 }
 
 /* (a set's kind in a map identity, delta_content.h; 0 for none) */
-static unsigned long files_kind(const char *files)
+static uint32_t files_kind(const char *files)
 {
 	if (!files)
 		return 0;
@@ -2939,7 +2939,7 @@ static void files_pick_name(int title, const char *files, char *text, size_t siz
 
 const char *browser_files_switch(const struct browser_game *game, int title, char *text, int size)
 {
-	unsigned long host = files_kind(game->files), mine = files_kind(browser_files_set(title));
+	uint32_t host = files_kind(game->files), mine = files_kind(browser_files_set(title));
 	const char *pick;
 
 	if (text && size > 0)
@@ -2957,7 +2957,7 @@ const char *browser_files_switch(const struct browser_game *game, int title, cha
 
 int browser_files_differ(const struct browser_game *game, int title, char *text, int size)
 {
-	unsigned long host = files_kind(game->files), mine = files_kind(browser_files_set(title));
+	uint32_t host = files_kind(game->files), mine = files_kind(browser_files_set(title));
 
 	if (text && size > 0)
 		text[0] = 0;
@@ -3037,7 +3037,7 @@ static void announce(const char *invite, const struct hosted_game *game)
 		snprintf(text, sizeof(text), "%d", game->bots);
 		form_add(form, sizeof(form), "bots", text);
 	}
-	SERVER_BOTS(if (server_bots_count() > 0) { snprintf(text, sizeof(text), "%ld", server_bots_count()); form_add(form, sizeof(form), "bots", text); })
+	SERVER_BOTS(if (server_bots_count() > 0) { snprintf(text, sizeof(text), "%d", server_bots_count()); form_add(form, sizeof(form), "bots", text); })
 	form_add(form, sizeof(form), "open", game->open ? "1" : "0");
 	snprintf(text, sizeof(text), "%d", game->score_limit);
 	form_add(form, sizeof(form), "score_limit", text);
@@ -3365,7 +3365,7 @@ list's, a broker's listing), by what it says (title_of_listed_game). On a
 map both Halo 2 and Halo 3 have (zanzibar) it is Halo 2's in every title's
 copy, so that one game is in one title's lists alone: a Halo 3 game there
 is known by the title its listing says */
-static int listed_title_unsaid(int engine, unsigned long capabilities, unsigned int version, const char *map)
+static int listed_title_unsaid(int engine, uint32_t capabilities, unsigned int version, const char *map)
 {
 	int title = title_of_listed_game(engine, capabilities, version, map);
 
@@ -4267,7 +4267,7 @@ static struct
 	/* the site said it has no matchmaking (404): not asked again this
 	session */
 	int absent;
-	unsigned long listed_time;
+	uint32_t listed_time;
 	int list_wanted;
 	struct social_match match;
 	int serial;
@@ -4282,7 +4282,7 @@ static struct
 	struct browser_social_result result;
 	/* polled while searching or found */
 	int polling;
-	unsigned long poll_time;
+	uint32_t poll_time;
 	int logged_state;
 } matchmaking = { 0, 0, 0, 0, { 0 }, 0, 0, "", "", "", 1, "xbox", { 0 }, 0, 0, -1 };
 

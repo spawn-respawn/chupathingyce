@@ -32,14 +32,14 @@ enum
 files are kept (0: none removed), and how big a file gets (bytes); the old
 files past those days removed now. Called again, it takes the new values
 (a new folder from the next line) */
-void combat_log_file_configure(char const *folder, int keep_days, unsigned long maximum_bytes);
+void combat_log_file_configure(char const *folder, int keep_days, uint32_t maximum_bytes);
 /* a line (without its newline) added; 0 if it could not be */
 int combat_log_file_write(char const *line, int length);
 /* the file closed (the next line opens it again) */
 void combat_log_file_close(void);
 /* the lines dropped since the start (the file could not be written, or
 the day's files were full) */
-unsigned long combat_log_file_dropped(void);
+uint32_t combat_log_file_dropped(void);
 
 /* (for the tests) the clock the files' dates come from: seconds since
 1970, UTC; 0 for the system's */

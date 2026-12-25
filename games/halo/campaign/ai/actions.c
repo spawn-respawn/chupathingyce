@@ -2187,7 +2187,7 @@ boolean actor_action_allow_cover_seeking(
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
 		actor_definition_get(actor->meta.definition_index);
-	boolean allow = TRUE; HALO2({ extern short h2_ai_spec_cover_allowed(long actor_index); short h2_spec_cover = unopposable ? -1 : h2_ai_spec_cover_allowed(actor_index); if (h2_spec_cover >= 0) return h2_spec_cover != 0; })
+	boolean allow = TRUE; HALO2({ extern short h2_ai_spec_cover_allowed(int32_t actor_index); short h2_spec_cover = unopposable ? -1 : h2_ai_spec_cover_allowed(actor_index); if (h2_spec_cover >= 0) return h2_spec_cover != 0; })
 
 	if (!unopposable && !actor->external_orders.playfighting)
 	{
@@ -3374,7 +3374,7 @@ boolean actor_action_consider_grenade(
 	{
 		result = TRUE;
 	}
-	else if (ai_globals->grenades_enabled && HALO2(({ extern boolean h3_ai1_grenades_allowed(long actor_index, boolean *started); h3_ai1_grenades_allowed(actor_index, &result); }) &&)
+	else if (ai_globals->grenades_enabled && HALO2(({ extern boolean h3_ai1_grenades_allowed(int32_t actor_index, boolean *started); h3_ai1_grenades_allowed(actor_index, &result); }) &&)
 		variant_definition->grenade_combat.grenade_type != NONE &&
 		variant_definition->grenade_combat.trajectory_type != NONE)
 	{
@@ -3705,7 +3705,7 @@ boolean actor_action_try_to_panic(
 	boolean force_flee_transition)
 {
 	struct action_state_data state;
-	boolean result = FALSE; HALO2({ extern boolean h2_ai_actor_style_no_cover(long actor_index); if (h2_ai_actor_style_no_cover(actor_index)) return FALSE; })
+	boolean result = FALSE; HALO2({ extern boolean h2_ai_actor_style_no_cover(int32_t actor_index); if (h2_ai_actor_style_no_cover(actor_index)) return FALSE; })
 
 	if (action_flee_setup(
 		actor_index,
@@ -4322,7 +4322,7 @@ boolean actor_action_handle_evasion(
 				}
 			}
 		}
-	} HALO2(if (!result && h2_player_physics_level_fast()) { real threshold = definition->defensive.evasion_danger_threshold_attacking; if (!h2_ai_behaviour_enabled(actor_index, 0x2e)) return result; real proximity = *(real const *)&definition->defensive.unused[0]; real chance = *(real const *)&definition->defensive.unused[1]; struct prop_datum const *prop = actor->target.target_prop_index != NONE ? prop_get(actor->target.target_prop_index) : NULL; if (prop && prop->visibility > 0 && actor->input.vehicle_index == NONE && ((threshold > 0.0f && actor->emotions.perceived_danger > threshold) || proximity > prop->distance) && !actor->emotions.evasion_delay_timer) { chance = 1.0f - (real)pow(1.0f - PIN(chance, 0.0f, 1.0f), 1.0f / 30.0f); if (real_seed_random(get_global_random_seed_address()) < chance && actor_action_try_to_evade(actor_index)) { if (HALO_ENV_ONCE("HALO_H2_EVADE_LOG")) { short t; char threats[160] = ""; for (t = 0; t < NUMBER_OF_ACTOR_THREAT_TYPES; t++) snprintf(threats + strlen(threats), sizeof(threats) - strlen(threats), " %d", (int)actor->situation.specific_threats[t]); platform_log("h2 evade: tick %ld actor %08lx danger %.2f (instant %.2f) threshold %.2f proximity %.2f distance %.2f threats%s shooting %d", (long)game_time_get(), (unsigned long)actor_index, actor->emotions.perceived_danger, actor->emotions.instantaneous_danger, threshold, proximity, prop->distance, threats, (int)prop->shooting); } actor->emotions.perceived_danger = 0.0f; actor->emotions.evasion_delay_timer = (short)(definition->defensive.evasion_delay_timer * 30.0f); actor->firing_positions.moved_away_from_firing_position = TRUE; result = TRUE; } } return result; })
+	} HALO2(if (!result && h2_player_physics_level_fast()) { real threshold = definition->defensive.evasion_danger_threshold_attacking; if (!h2_ai_behaviour_enabled(actor_index, 0x2e)) return result; real proximity = *(real const *)&definition->defensive.unused[0]; real chance = *(real const *)&definition->defensive.unused[1]; struct prop_datum const *prop = actor->target.target_prop_index != NONE ? prop_get(actor->target.target_prop_index) : NULL; if (prop && prop->visibility > 0 && actor->input.vehicle_index == NONE && ((threshold > 0.0f && actor->emotions.perceived_danger > threshold) || proximity > prop->distance) && !actor->emotions.evasion_delay_timer) { chance = 1.0f - (real)pow(1.0f - PIN(chance, 0.0f, 1.0f), 1.0f / 30.0f); if (real_seed_random(get_global_random_seed_address()) < chance && actor_action_try_to_evade(actor_index)) { if (HALO_ENV_ONCE("HALO_H2_EVADE_LOG")) { short t; char threats[160] = ""; for (t = 0; t < NUMBER_OF_ACTOR_THREAT_TYPES; t++) snprintf(threats + strlen(threats), sizeof(threats) - strlen(threats), " %d", (int)actor->situation.specific_threats[t]); platform_log("h2 evade: tick %d actor %08x danger %.2f (instant %.2f) threshold %.2f proximity %.2f distance %.2f threats%s shooting %d", (int32_t)game_time_get(), (uint32_t)actor_index, actor->emotions.perceived_danger, actor->emotions.instantaneous_danger, threshold, proximity, prop->distance, threats, (int)prop->shooting); } actor->emotions.perceived_danger = 0.0f; actor->emotions.evasion_delay_timer = (short)(definition->defensive.evasion_delay_timer * 30.0f); actor->firing_positions.moved_away_from_firing_position = TRUE; result = TRUE; } } return result; })
 
 	if (!result)
 	{
@@ -4438,7 +4438,7 @@ boolean actor_action_try_to_seek_cover(
 {
 	struct action_state_data state;
 	struct actor_datum *actor = actor_get(actor_index);
-	boolean result = FALSE; HALO2({ extern boolean h2_ai_actor_style_no_cover(long actor_index); if (h2_ai_actor_style_no_cover(actor_index)) return FALSE; })
+	boolean result = FALSE; HALO2({ extern boolean h2_ai_actor_style_no_cover(int32_t actor_index); if (h2_ai_actor_style_no_cover(actor_index)) return FALSE; })
 
 	if (action_flee_setup(
 		actor_index,

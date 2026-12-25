@@ -18,9 +18,9 @@ extern int halo_stall_trace_enabled;   /* (-1 not read yet) */
 
 int halo_stall_trace_on(void);
 /* an event: what (a static string) and two figures */
-void halo_stall_note(const char *what, unsigned long a, unsigned long b);
+void halo_stall_note(const char *what, uint32_t a, uint32_t b);
 /* (the game thread's present) the frame's wait; the ring logged if long */
-void halo_stall_frame(unsigned long long waited_us, unsigned long frame);
+void halo_stall_frame(unsigned long long waited_us, uint32_t frame);
 
 #define HALO_STALL_ON() (halo_stall_trace_enabled > 0 || (halo_stall_trace_enabled < 0 && halo_stall_trace_on()))
 

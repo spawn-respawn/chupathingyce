@@ -95,18 +95,18 @@ them by name: h2_campaign_natives) */
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
 
 void platform_log(char const *format, ...);
-long *hs_runtime_arguments_evaluate_all(long thread_index, short maximum, short *count, boolean initialize);
-void hs_return(long thread_index, long value);
-void hud_activate_nav_point_with_object(short nav_index, long player_index, long object_index, float vertical_offset);
-void hud_activate_nav_point_with_flag(short nav_index, long player_index, short flag_index, float vertical_offset);
-void hud_deactivate_nav_point_with_object(long player_index, long object_index);
-void hud_deactivate_nav_point_with_flag(long player_index, short flag_index);
-void hud_unit_activate_nav_point_with_object(short nav_index, long unit_index, long object_index, float vertical_offset);
-void hud_unit_activate_nav_point_with_flag(short nav_index, long unit_index, short flag_index, float vertical_offset);
-void hud_unit_deactivate_nav_point_with_object(long unit_index, long object_index);
-void hud_unit_deactivate_nav_point_with_flag(long unit_index, short flag_index);
-void hud_port_activate_nav_point_with_position(short nav_index, long position_index, float vertical_offset);
-void hud_port_deactivate_nav_point_with_position(long position_index);
+int32_t *hs_runtime_arguments_evaluate_all(int32_t thread_index, short maximum, short *count, boolean initialize);
+void hs_return(int32_t thread_index, int32_t value);
+void hud_activate_nav_point_with_object(short nav_index, int32_t player_index, int32_t object_index, float vertical_offset);
+void hud_activate_nav_point_with_flag(short nav_index, int32_t player_index, short flag_index, float vertical_offset);
+void hud_deactivate_nav_point_with_object(int32_t player_index, int32_t object_index);
+void hud_deactivate_nav_point_with_flag(int32_t player_index, short flag_index);
+void hud_unit_activate_nav_point_with_object(short nav_index, int32_t unit_index, int32_t object_index, float vertical_offset);
+void hud_unit_activate_nav_point_with_flag(short nav_index, int32_t unit_index, short flag_index, float vertical_offset);
+void hud_unit_deactivate_nav_point_with_object(int32_t unit_index, int32_t object_index);
+void hud_unit_deactivate_nav_point_with_flag(int32_t unit_index, short flag_index);
+void hud_port_activate_nav_point_with_position(short nav_index, int32_t position_index, float vertical_offset);
+void hud_port_deactivate_nav_point_with_position(int32_t position_index);
 
 enum
 {
@@ -119,7 +119,7 @@ for the level (not game state: a name always stands for the same point,
 so a revert finds its nav points' points here) */
 static struct
 {
-	long scenario_index;
+	int32_t scenario_index;
 	short count;
 	struct { char name[32]; real_point3d point; } points[MAXIMUM_NAV_POINT_POSITIONS];
 	short logged;
@@ -127,22 +127,22 @@ static struct
 
 union h2_campaign_value
 {
-	long l;
+	int32_t l;
 	short s;
 	boolean b;
 	real r;
 };
 
-static short value_short(long a) { union h2_campaign_value v; v.l = a; return v.s; }
-static real value_real(long a) { union h2_campaign_value v; v.l = a; return v.r; }
-static boolean value_boolean(long a) { union h2_campaign_value v; v.l = a; return v.b; }
+static short value_short(int32_t a) { union h2_campaign_value v; v.l = a; return v.s; }
+static real value_real(int32_t a) { union h2_campaign_value v; v.l = a; return v.r; }
+static boolean value_boolean(int32_t a) { union h2_campaign_value v; v.l = a; return v.b; }
 
 /* (render_epoch.c: changes with every map and game state replaced) */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 static void nav_points_for_level(void)
 {
-	static unsigned long generation;
+	static uint32_t generation;
 
 	/* (the map's generation too: consecutive maps' scenarios can have the same tag index) */
 	if (h2_nav.scenario_index != global_scenario_index || generation != halo_map_generation)
@@ -153,7 +153,7 @@ static void nav_points_for_level(void)
 	}
 }
 
-boolean h2_campaign_nav_point_position(long index, real_point3d *position)
+boolean h2_campaign_nav_point_position(int32_t index, real_point3d *position)
 {
 	nav_points_for_level();
 	if (index < 0 || index >= h2_nav.count)
@@ -164,7 +164,7 @@ boolean h2_campaign_nav_point_position(long index, real_point3d *position)
 
 /* a navpoint argument (Halo 2's: the HUD globals' waypoint arrow's index,
 or its name's string id) as the level's HUD file's waypoint arrow */
-static short navpoint_index(long value, char const *function)
+static short navpoint_index(int32_t value, char const *function)
 {
 	short count = h2_hud_waypoint_count(), index = NONE;
 	short s = value_short(value);
@@ -176,16 +176,16 @@ static short navpoint_index(long value, char const *function)
 		struct h2_cache *cache = h2_scripts_cache();
 		char name[64];
 
-		if (cache && h2_cache_string(cache, (unsigned long)value, name, sizeof(name)))
+		if (cache && h2_cache_string(cache, (uint32_t)value, name, sizeof(name)))
 			index = h2_hud_waypoint_index(name);
 	}
 	if (h2_nav.logged++ < 16 || getenv("HALO_H2_NAV_LOG"))
-		platform_log("h2 nav point: %s navpoint %08lx -> waypoint arrow %d (of %d)", function, (unsigned long)value, (int)index, (int)count);
+		platform_log("h2 nav point: %s navpoint %08x -> waypoint arrow %d (of %d)", function, (uint32_t)value, (int)index, (int)count);
 	return index != NONE ? index : 0;
 }
 
 /* the point named name's index, added if new (NONE: no room) */
-static long nav_point_position_index(char const *name, real_point3d const *point)
+static int32_t nav_point_position_index(char const *name, real_point3d const *point)
 {
 	short i;
 
@@ -211,7 +211,7 @@ shows one in its campaign (its comparison, every level: no waypoint, no
 marker); HALO_H2_NAV_POINTS=1 shows them (tests) - logged once a level */
 static boolean nav_points_shown(char const *function)
 {
-	static long logged_scenario = NONE;
+	static int32_t logged_scenario = NONE;
 	char const *setting = getenv("HALO_H2_NAV_POINTS");
 
 	if (setting && !strcmp(setting, "1"))
@@ -228,10 +228,10 @@ static boolean nav_points_shown(char const *function)
 <navpoint> <team> <object> <real>; _flag the same with a cutscene flag): the
 local players' (a campaign's players are its one team: every local
 player's, whatever team the script names) */
-static void activate_team_nav_point(long thread_index, boolean initialize, boolean flag, char const *name)
+static void activate_team_nav_point(int32_t thread_index, boolean initialize, boolean flag, char const *name)
 {
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, 4, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, 4, &count, initialize);
 
 	if (!a)
 		return;
@@ -259,13 +259,13 @@ static void activate_team_nav_point(long thread_index, boolean initialize, boole
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void activate_team_nav_point_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void activate_team_nav_point_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	activate_team_nav_point(thread_index, initialize, FALSE, "activate_team_nav_point_object");
 	(void)function_index;
 }
 
-H2_ALIGN static void activate_team_nav_point_flag_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void activate_team_nav_point_flag_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	activate_team_nav_point(thread_index, initialize, TRUE, "activate_team_nav_point_flag");
 	(void)function_index;
@@ -273,10 +273,10 @@ H2_ALIGN static void activate_team_nav_point_flag_evaluate(short function_index,
 
 /* (deactivate_team_nav_point_object / _flag, breadcrumbs_deactivate_... <team>
 <object or flag>) */
-static void deactivate_team_nav_point(long thread_index, boolean initialize, boolean flag)
+static void deactivate_team_nav_point(int32_t thread_index, boolean initialize, boolean flag)
 {
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, 2, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -299,13 +299,13 @@ static void deactivate_team_nav_point(long thread_index, boolean initialize, boo
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void deactivate_team_nav_point_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void deactivate_team_nav_point_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	deactivate_team_nav_point(thread_index, initialize, FALSE);
 	(void)function_index;
 }
 
-H2_ALIGN static void deactivate_team_nav_point_flag_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void deactivate_team_nav_point_flag_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	deactivate_team_nav_point(thread_index, initialize, TRUE);
 	(void)function_index;
@@ -314,10 +314,10 @@ H2_ALIGN static void deactivate_team_nav_point_flag_evaluate(short function_inde
 /* (activate_nav_point_object / _flag <navpoint> <unit> <object or flag>
 <real>; deactivate_nav_point_object / _flag <unit> <object or flag>): a
 player's unit's */
-static void unit_nav_point(long thread_index, boolean initialize, boolean activate, boolean flag)
+static void unit_nav_point(int32_t thread_index, boolean initialize, boolean activate, boolean flag)
 {
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, activate ? 4 : 2, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, activate ? 4 : 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -340,25 +340,25 @@ static void unit_nav_point(long thread_index, boolean initialize, boolean activa
 	hs_return(thread_index, 0);
 }
 
-H2_ALIGN static void activate_nav_point_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void activate_nav_point_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	unit_nav_point(thread_index, initialize, TRUE, FALSE);
 	(void)function_index;
 }
 
-H2_ALIGN static void activate_nav_point_flag_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void activate_nav_point_flag_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	unit_nav_point(thread_index, initialize, TRUE, TRUE);
 	(void)function_index;
 }
 
-H2_ALIGN static void deactivate_nav_point_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void deactivate_nav_point_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	unit_nav_point(thread_index, initialize, FALSE, FALSE);
 	(void)function_index;
 }
 
-H2_ALIGN static void deactivate_nav_point_flag_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void deactivate_nav_point_flag_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	unit_nav_point(thread_index, initialize, FALSE, TRUE);
 	(void)function_index;
@@ -366,17 +366,17 @@ H2_ALIGN static void deactivate_nav_point_flag_evaluate(short function_index, lo
 
 /* (breadcrumbs_activate_team_nav_point_position <navpoint> <team> <x> <y>
 <z> <name> <real>) */
-H2_ALIGN static void activate_team_nav_point_position_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void activate_team_nav_point_position_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, 7, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, 7, &count, initialize);
 
 	if (!a)
 		return;
 	if (count == 7 && a[5] && nav_points_shown("breadcrumbs_activate_team_nav_point_position"))
 	{
 		real_point3d point;
-		long index;
+		int32_t index;
 
 		point.x = value_real(a[2]);
 		point.y = value_real(a[3]);
@@ -391,16 +391,16 @@ H2_ALIGN static void activate_team_nav_point_position_evaluate(short function_in
 }
 
 /* (breadcrumbs_deactivate_team_nav_point <team> <name>) */
-H2_ALIGN static void deactivate_team_nav_point_position_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void deactivate_team_nav_point_position_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, 2, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
 	if (count == 2 && a[1])
 	{
-		long index = nav_point_position_index((char const *)a[1], NULL);
+		int32_t index = nav_point_position_index((char const *)a[1], NULL);
 
 		if (index != NONE)
 			hud_port_deactivate_nav_point_with_position(index);
@@ -413,10 +413,10 @@ H2_ALIGN static void deactivate_team_nav_point_position_evaluate(short function_
 player's unit given the starting profile's weapons and grenades
 (players.c player_add_equipment: the level's profiles are Halo 2's, in its
 order - h2_level.c); a unit not a player's is left as it is */
-H2_ALIGN static void unit_add_equipment_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void unit_add_equipment_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = hs_runtime_arguments_evaluate_all(thread_index, 4, &count, initialize);
+	int32_t *a = hs_runtime_arguments_evaluate_all(thread_index, 4, &count, initialize);
 
 	if (!a)
 		return;
@@ -457,9 +457,9 @@ static struct h2_scripts_native const campaign_natives[] =
 };
 
 H2_ALIGN struct h2_scripts_native const *h2_campaign_natives(
-	long *count)
+	int32_t *count)
 {
-	*count = (long)NUMBEROF(campaign_natives);
+	*count = (int32_t)NUMBEROF(campaign_natives);
 	return campaign_natives;
 }
 
@@ -472,19 +472,19 @@ static char const *const h2_campaign_levels[] =
 	"08a_deltacliffs", "07b_forerunnership", "08b_deltacontrol",
 };
 
-long h2_campaign_level_count(
+int32_t h2_campaign_level_count(
 	void)
 {
-	return (long)NUMBEROF(h2_campaign_levels);
+	return (int32_t)NUMBEROF(h2_campaign_levels);
 }
 
 char const *h2_campaign_level_name(
-	long index)
+	int32_t index)
 {
-	return index >= 0 && index < (long)NUMBEROF(h2_campaign_levels) ? h2_campaign_levels[index] : NULL;
+	return index >= 0 && index < (int32_t)NUMBEROF(h2_campaign_levels) ? h2_campaign_levels[index] : NULL;
 }
 
-long h2_campaign_level_index(
+int32_t h2_campaign_level_index(
 	char const *map_name)
 {
 	char const *last;
@@ -551,7 +551,7 @@ real_matrix4x3 const *h2_trigger_volume_node_matrix(
 	struct scenario *scenario = global_scenario_get();
 	struct scenario_trigger_volume const *volume;
 	short name_index;
-	long object_index;
+	int32_t object_index;
 
 	if (!scenario || trigger_volume_index < 0 || trigger_volume_index >= scenario->trigger_volumes.count ||
 		trigger_volume_index >= MAXIMUM_VOLUMES)
@@ -582,7 +582,7 @@ real_matrix4x3 const *h2_trigger_volume_node_matrix(
 
 		nodes[trigger_volume_index] = 0;
 		if (model && h2_scripts_cache() &&
-			h2_cache_string(h2_scripts_cache(), *(unsigned long const *)(volume->unused + 4), node_name, sizeof(node_name)))
+			h2_cache_string(h2_scripts_cache(), *(uint32_t const *)(volume->unused + 4), node_name, sizeof(node_name)))
 		{
 			for (n = 0; n < model->nodes.count; n++)
 			{

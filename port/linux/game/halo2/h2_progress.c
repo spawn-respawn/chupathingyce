@@ -26,14 +26,14 @@ static struct
 {
 	boolean loaded;
 	char directory[256];
-	unsigned long completed;    /* (bit k: campaign level k won) */
+	uint32_t completed;    /* (bit k: campaign level k won) */
 	short difficulty;
-	long last;                  /* (the level begun last) */
+	int32_t last;                  /* (the level begun last) */
 } h2_progress = { FALSE, "", 0, _game_difficulty_level_normal, NONE };
 
 static boolean h2_progress_path(
 	char *path,
-	long size)
+	int32_t size)
 {
 	char directory[256];
 
@@ -52,7 +52,7 @@ static void h2_progress_load(
 {
 	char directory[256], path[300], line[160];
 	FILE *file;
-	unsigned long carried = 0;
+	uint32_t carried = 0;
 
 	if (!game_state_port_profile_directory(directory))
 		directory[0] = 0;
@@ -77,23 +77,23 @@ static void h2_progress_load(
 	{
 		while (fgets(line, sizeof(line), file))
 		{
-			unsigned long value;
+			uint32_t value;
 
-			if (sscanf(line, "completed %lx", &value) == 1)
+			if (sscanf(line, "completed %x", &value) == 1)
 				h2_progress.completed = value & ((1UL << h2_campaign_level_count()) - 1);
-			else if (sscanf(line, "difficulty %lu", &value) == 1 && value < NUMBER_OF_GAME_DIFFICULTY_LEVELS)
+			else if (sscanf(line, "difficulty %u", &value) == 1 && value < NUMBER_OF_GAME_DIFFICULTY_LEVELS)
 				h2_progress.difficulty = (short)value;
-			else if (sscanf(line, "last %lu", &value) == 1 && (long)value < h2_campaign_level_count())
-				h2_progress.last = (long)value;
+			else if (sscanf(line, "last %u", &value) == 1 && (int32_t)value < h2_campaign_level_count())
+				h2_progress.last = (int32_t)value;
 		}
 		fclose(file);
-		platform_log("h2 progress: %s: levels won %lx, difficulty %d", path, h2_progress.completed, (int)h2_progress.difficulty);
+		platform_log("h2 progress: %s: levels won %x, difficulty %d", path, h2_progress.completed, (int)h2_progress.difficulty);
 	}
 	if (carried & ~h2_progress.completed)
 	{
 		h2_progress.completed |= carried;
 		h2_progress_save();
-		platform_log("h2 progress: the levels won with no profile (%lx) kept in %s: levels won %lx", carried, path,
+		platform_log("h2 progress: the levels won with no profile (%x) kept in %s: levels won %x", carried, path,
 			h2_progress.completed);
 	}
 }
@@ -109,14 +109,14 @@ static void h2_progress_save(
 		platform_log("h2 progress: no profile to keep the campaign's progress in (kept for this run)");
 		return;
 	}
-	fprintf(file, "completed %lx\ndifficulty %d\nlast %ld\n", h2_progress.completed, (int)h2_progress.difficulty, h2_progress.last);
+	fprintf(file, "completed %x\ndifficulty %d\nlast %d\n", h2_progress.completed, (int)h2_progress.difficulty, h2_progress.last);
 	fclose(file);
 }
 
-long h2_progress_unlocked(
+int32_t h2_progress_unlocked(
 	void)
 {
-	long k, unlocked = 1;
+	int32_t k, unlocked = 1;
 
 	h2_progress_load();
 	for (k = 0; k < h2_campaign_level_count(); k++)
@@ -127,10 +127,10 @@ long h2_progress_unlocked(
 	return unlocked > h2_campaign_level_count() ? h2_campaign_level_count() : unlocked;
 }
 
-long h2_progress_level_won(
+int32_t h2_progress_level_won(
 	char const *map_name)
 {
-	long level = h2_campaign_level_index(map_name);
+	int32_t level = h2_campaign_level_index(map_name);
 
 	h2_progress_load();
 	if (level != NONE)
@@ -138,7 +138,7 @@ long h2_progress_level_won(
 		h2_progress.completed |= 1UL << level;
 		h2_progress.difficulty = main_get_difficulty();
 		h2_progress_save();
-		platform_log("h2 progress: %s won on difficulty %d: %ld of %ld levels unlocked", h2_campaign_level_name(level),
+		platform_log("h2 progress: %s won on difficulty %d: %d of %d levels unlocked", h2_campaign_level_name(level),
 			(int)h2_progress.difficulty, h2_progress_unlocked(), h2_campaign_level_count());
 		/* (the end of the campaign: nothing left to resume) */
 		if (level + 1 >= h2_campaign_level_count())
@@ -152,15 +152,15 @@ long h2_progress_level_won(
 
 boolean h2_progress_saved_game(
 	char *scenario_path,
-	long size,
+	int32_t size,
 	short *difficulty,
 	char *level_name,
-	long level_name_size)
+	int32_t level_name_size)
 {
 	char map[256];
 	boolean corrupted = FALSE, found;
 	boolean previous = game_state_set_persistent_storage_custom(2);
-	long level;
+	int32_t level;
 
 	map[0] = 0;
 	found = game_state_persistent_storage_exists() && game_state_test_persistent_storage(map, difficulty, &corrupted) && !corrupted;
@@ -196,7 +196,7 @@ void h2_progress_level_begun(
 	char const *map_name,
 	short difficulty)
 {
-	long level = h2_campaign_level_index(map_name);
+	int32_t level = h2_campaign_level_index(map_name);
 
 	h2_progress_load();
 	h2_progress.last = level;

@@ -42,9 +42,9 @@ static struct
 {
 	boolean tried;
 	/* the made textures' level: a level's end drops them */
-	unsigned long generation;
+	uint32_t generation;
 	struct { char id[48], words[64]; } words[H3RU_WORDS];
-	long word_count;
+	int32_t word_count;
 	/* the level's medals' names, by the medal's place in its list ("" none read) */
 	char medal_words[H3_MEDALS_MAXIMUM][48];
 } h3ru;
@@ -53,25 +53,25 @@ static struct
 drawn, let go with the level */
 static struct
 {
-	unsigned long generation;
+	uint32_t generation;
 	boolean tried[H3_MEDALS_MAXIMUM];
 	struct bitmap_data *textures[H3_MEDALS_MAXIMUM];
 } h3ru_medals;
 
 static void h3ru_medals_discard(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < H3_MEDALS_MAXIMUM; k++)
 		texture_delete(h3ru_medals.textures[k]);
 	memset(&h3ru_medals, 0, sizeof(h3ru_medals));
 }
 
-static struct bitmap_data *h3ru_medal_texture(long medal)
+static struct bitmap_data *h3ru_medal_texture(int32_t medal)
 {
 	unsigned char const *rgba;
 	unsigned char *bgra;
-	long width, height, side = 16, x, y;
+	int32_t width, height, side = 16, x, y;
 
 	if (h3ru_medals.generation != halo_map_generation)
 	{
@@ -148,7 +148,7 @@ static void h3ru_medal_name_id(char const *medal_id, int kind, char *out, size_t
 /* (h3ru_load) the level's medals' names from the mainmenu's strings */
 static void h3ru_medal_words_read(struct h3_cache *cache)
 {
-	long count = MIN(h3_medals_count(), H3_MEDALS_MAXIMUM), i, m;
+	int32_t count = MIN(h3_medals_count(), H3_MEDALS_MAXIMUM), i, m;
 	int kind;
 
 	for (i = 0; i < h3fs.string_count; i++)
@@ -176,14 +176,14 @@ static void h3ru_medal_words_read(struct h3_cache *cache)
 		else
 			platform_log("h3 report: medal %s: no name in the mainmenu's strings (its id's words)", h3_medals_name(m));
 	}
-	platform_log("h3 report: %ld of %ld medals' names read", i, count);
+	platform_log("h3 report: %d of %d medals' names read", i, count);
 }
 
 /* a medal's name (UTF-8): the map's words for it, else its id's own words ("bash kill") */
-static void h3ru_medal_words(long medal, char *out, size_t size)
+static void h3ru_medal_words(int32_t medal, char *out, size_t size)
 {
 	char const *id = h3_medals_name(medal);
-	long k;
+	int32_t k;
 
 	if (medal >= 0 && medal < H3_MEDALS_MAXIMUM && h3ru.medal_words[medal][0])
 	{
@@ -203,7 +203,7 @@ static void h3ru_load(void)
 	struct h3fu_raw raw;
 	char why[H3_CACHE_WHY_SIZE];
 	unsigned char *pixels;
-	long tag, i;
+	int32_t tag, i;
 
 	if (h3ru.tried && h3ru.generation == halo_map_generation)
 		return;
@@ -249,13 +249,13 @@ static void h3ru_load(void)
 		free(pixels);
 	}
 	h3fu.loaded = h3fu.white != NULL;
-	platform_log("h3 report: Halo 3's screen %s, %ld words, %ld textures%s%s", h3fu.screens[0].read ? "read" : "NOT read: built here",
+	platform_log("h3 report: Halo 3's screen %s, %d words, %d textures%s%s", h3fu.screens[0].read ? "read" : "NOT read: built here",
 		h3ru.word_count, h3fu.texture_count, why[0] ? ": " : "", why);
 }
 
-static void h3ru_words(char const *id, char const *other, wchar_t *out, long size)
+static void h3ru_words(char const *id, char const *other, wchar_t *out, int32_t size)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3ru.word_count; k++)
 	{
@@ -268,7 +268,7 @@ static void h3ru_words(char const *id, char const *other, wchar_t *out, long siz
 	wide_from_ascii(out, size, other);
 }
 
-static void h3ru_text(wchar_t const *text, long top, long left, long bottom, long right, float const *argb, unsigned long flags, short font)
+static void h3ru_text(wchar_t const *text, int32_t top, int32_t left, int32_t bottom, int32_t right, float const *argb, uint32_t flags, short font)
 {
 	short bounds[4];
 
@@ -276,7 +276,7 @@ static void h3ru_text(wchar_t const *text, long top, long left, long bottom, lon
 	text_draw(text, bounds, argb, flags, font);
 }
 
-static void h3ru_tint(unsigned long rgb, float alpha, float *argb)
+static void h3ru_tint(uint32_t rgb, float alpha, float *argb)
 {
 	int c;
 
@@ -359,8 +359,8 @@ static void h3ru_row_medals_draw(struct h3_report_ui_row const *row, float top)
 			char ascii[16];
 
 			snprintf(ascii, sizeof(ascii), "x%u", (unsigned)row->medal_numbers[k]);
-			wide_from_ascii(text, (long)NUMBEROF(text), ascii);
-			h3ru_text(text, (long)top + 3, (long)x, (long)top + 33, (long)x + 40, row->quit ? h3pu_ice : h3pu_lit, FLAG(3) | FLAG(18), 1);
+			wide_from_ascii(text, (int32_t)NUMBEROF(text), ascii);
+			h3ru_text(text, (int32_t)top + 3, (int32_t)x, (int32_t)top + 33, (int32_t)x + 40, row->quit ? h3pu_ice : h3pu_lit, FLAG(3) | FLAG(18), 1);
 			x += 32.0f;
 		}
 		x += 8.0f;
@@ -372,7 +372,7 @@ static void h3ru_report_draw(struct h3_report_ui_view const *view)
 	struct h3fu_screen const *screen = &h3fu.screens[0];
 	wchar_t text[H3FU_TEXT], words[64];
 	short k, c, columns = 0;
-	long n;
+	int32_t n;
 
 	for (c = 0; c < H3_REPORT_COLUMNS; c++)
 		if (view->headings[c])
@@ -410,7 +410,7 @@ static void h3ru_report_draw(struct h3_report_ui_view const *view)
 	if (view->medals)
 	{
 		wchar_t page[H3FU_TEXT];
-		long first = NONE, last = NONE, j, n2;
+		int32_t first = NONE, last = NONE, j, n2;
 
 		h3ru_words("page_fieldstats", "", page, H3FU_TEXT);
 		for (j = 0; page[j]; j++)
@@ -451,7 +451,7 @@ static void h3ru_report_draw(struct h3_report_ui_view const *view)
 	{
 		struct h3_report_ui_row const *row = &view->rows[k];
 		float const *ink = row->quit ? h3pu_ice : h3pu_lit;
-		long top = H3RU_LIST_TOP + H3RU_ROW_HEIGHT * k;
+		int32_t top = H3RU_LIST_TOP + H3RU_ROW_HEIGHT * k;
 
 		h3ru_plate_draw(row, (float)top, columns);
 		h3ru_text(row->name, top + 3, H3RU_LIST_LEFT + (row->team_row ? 8 : 29), top + 33, H3RU_LIST_LEFT + 207, ink, FLAG(3) | FLAG(18), 1);
@@ -499,8 +499,8 @@ player's name and the medal's under it), where the level's medals are read */
 		{
 			struct bitmap_data *texture = h3ru_medal_texture(view->top_medals[k2].medal);
 			float white[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, line[4] = { 0.5f, 0.8f, 0.8f, 0.8f };
-			long top = list_top + (list && k2 < list->rows ? list->row_top[k2] : H3RU_TOP_MEDAL_LINE * k2);
-			long left = list_left + (list && k2 < list->rows ? list->row_left[k2] : 0);
+			int32_t top = list_top + (list && k2 < list->rows ? list->row_top[k2] : H3RU_TOP_MEDAL_LINE * k2);
+			int32_t left = list_left + (list && k2 < list->rows ? list->row_left[k2] : 0);
 			char ascii[96];
 
 			h3pu_plain((short)top, (short)left, (short)(top + 2), (short)(left + 265), line[0], line[1], line[2], line[3]);
@@ -522,7 +522,7 @@ player's name and the medal's under it), where the level's medals are read */
 	{
 		char const *does = k ? view->back : view->accept;
 		boolean glyphs = h3_font_ready();
-		long j;
+		int32_t j;
 
 		if (!does[0])
 			continue;
@@ -530,7 +530,7 @@ player's name and the medal's under it), where the level's medals are read */
 			text[n++] = ' ', text[n++] = ' ', text[n++] = ' ';
 		text[n++] = glyphs ? (wchar_t)(0xE100 + k) : (wchar_t)(k ? 'B' : 'A');
 		text[n++] = ' ';
-		wide_from_ascii(words, (long)NUMBEROF(words), does);
+		wide_from_ascii(words, (int32_t)NUMBEROF(words), does);
 		for (j = 0; words[j] && n < H3FU_TEXT - 8; j++)
 			text[n++] = words[j];
 	}

@@ -27,8 +27,8 @@ Custom Edition map's offsets count in one space of several files: the map,
 bitmaps.map, sounds.map) */
 struct tag_validate_file_range
 {
-	unsigned long offset;
-	unsigned long size;
+	uint32_t offset;
+	uint32_t size;
 };
 
 /* a range at this offset says the map's sounds may be streams of MCC's
@@ -43,11 +43,11 @@ corrections made into corrections (if not NULL); FALSE if the tags are
 refused. */
 boolean tag_validate_custom_edition_tags_isolated(
 	void *tag_header,
-	long loaded_size,
-	unsigned long tag_cache_size,
+	int32_t loaded_size,
+	uint32_t tag_cache_size,
 	struct tag_validate_file_range const *file_ranges,
 	short file_range_count,
 	char const *map_name,
-	long *corrections);
+	int32_t *corrections);
 
 #endif

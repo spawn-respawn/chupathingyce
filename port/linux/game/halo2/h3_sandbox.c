@@ -27,17 +27,17 @@ struct h3_sandbox
 {
 	struct build *build;
 	char const **paths;         /* the palettes' paths, the weapons' then the vehicles' (kept for the readers) */
-	long path_count;
+	int32_t path_count;
 	/* the layout, from the sandbox's first tag */
-	long weapons_first;         /* h2_weapons.c's tags: the weapons', vehicles', grenades', sounds' */
-	long shader_first, soso_first, bitmap_first, model_first, tag_count;
-	long characters_first;      /* h3_characters.c's tags (bipeds, collision models, graphs, actors, actor variants) */
-	long fx_first;              /* h3_effects.inc's: h2_effects.c's tags (effects, particles) */
-	long decal_first;           /* (h3-fx1) the effects' decals' (build->decals': Halo 3's decal systems made, h3_effects.inc) */
+	int32_t weapons_first;         /* h2_weapons.c's tags: the weapons', vehicles', grenades', sounds' */
+	int32_t shader_first, soso_first, bitmap_first, model_first, tag_count;
+	int32_t characters_first;      /* h3_characters.c's tags (bipeds, collision models, graphs, actors, actor variants) */
+	int32_t fx_first;              /* h3_effects.inc's: h2_effects.c's tags (effects, particles) */
+	int32_t decal_first;           /* (h3-fx1) the effects' decals' (build->decals': Halo 3's decal systems made, h3_effects.inc) */
 	boolean effects;
 	struct h3_sandbox_palettes palettes;
 	char const *ai_weapons[32]; /* (the squads' weapons' paths, after the palettes') */
-	long soso_count;
+	int32_t soso_count;
 	short *shader_soso;         /* each shader's model shader twin (NONE: none) */
 	short *soso_shader;         /* each twin's shader */
 	boolean grenades;
@@ -47,7 +47,7 @@ struct h3_sandbox
 before their kinds are tried: nothing made, the kit's tags unknown */
 H2_ALIGN static void h3_sandbox_begin_state(void)
 {
-	long k;
+	int32_t k;
 
 	h2w.count = 0;
 	h2w.sound_count = 0;
@@ -98,7 +98,7 @@ struct h3_sandbox *h3_sandbox_gather(char const *maps_directory, char const *nam
 {
 	struct h3_sandbox *sb;
 	struct build *build;
-	long i, k, weapons_before;
+	int32_t i, k, weapons_before;
 	unsigned long long started = vita_host_time_us();
 
 	if (getenv("HALO_H3_SANDBOX") && !atoi(getenv("HALO_H3_SANDBOX")))
@@ -120,7 +120,7 @@ struct h3_sandbox *h3_sandbox_gather(char const *maps_directory, char const *nam
 	sb->palettes = *palettes;
 	/* (a mission's squads' weapons - the scenario's weapon palette -: made too) */
 	{
-		long ai_count = h3c_weapon_paths(cache, palettes, sb->ai_weapons, (long)(sizeof(sb->ai_weapons) / sizeof(sb->ai_weapons[0])));
+		int32_t ai_count = h3c_weapon_paths(cache, palettes, sb->ai_weapons, (int32_t)(sizeof(sb->ai_weapons) / sizeof(sb->ai_weapons[0])));
 
 		sb->path_count = palettes->weapon_count + palettes->vehicle_count;
 		sb->paths = calloc((size_t)(sb->path_count + ai_count + 1), sizeof(*sb->paths));
@@ -208,7 +208,7 @@ struct h3_sandbox *h3_sandbox_gather(char const *maps_directory, char const *nam
 	{
 		extern int h3_spartan_multipurpose_compact;
 		char const *setting = getenv("HALO_H3_SANDBOX_BUDGET_MB");
-		unsigned long budget = (setting ? (unsigned long)atol(setting) : 84UL) * 1024UL * 1024UL, total = 0;
+		uint32_t budget = (setting ? (uint32_t)atol(setting) : 84UL) * 1024UL * 1024UL, total = 0;
 
 		/* (Halo 3's effects' sprite sheets not counted: 6 MB on Outskirts,
 		which put it over and gathered it twice) */
@@ -219,7 +219,7 @@ struct h3_sandbox *h3_sandbox_gather(char const *maps_directory, char const *nam
 		{
 			struct h3_sandbox *again;
 
-			platform_log("h3 sandbox: %s: its maps come to %lu KB, more than its budget (%lu KB): gathered again, the multipurpose maps "
+			platform_log("h3 sandbox: %s: its maps come to %u KB, more than its budget (%u KB): gathered again, the multipurpose maps "
 				"DXT-encoded", name, total / 1024, budget / 1024);
 			h3_sandbox_free(sb);
 			h3_spartan_multipurpose_compact = 1;
@@ -235,33 +235,33 @@ struct h3_sandbox *h3_sandbox_gather(char const *maps_directory, char const *nam
 	sb->decal_first = sb->fx_first + (sb->effects ? h2_effects_tag_count() : 0);
 	sb->tag_count = sb->decal_first + (sb->effects ? build->decal_count : 0);
 	if (sb->effects && build->decal_count)
-		platform_log("h3 sandbox: %ld decals of Halo 3's effects (h3-fx1)", build->decal_count);
-	platform_log("h3 sandbox: %s: %ld weapons, %ld vehicles%s made from the map: %ld tags (%ld h2_weapons', %ld shaders, %ld model "
-		"shaders, %ld bitmaps, %ld models), %.0f ms", name, weapons_before, h2v.count, sb->grenades ? ", the grenades" : "",
+		platform_log("h3 sandbox: %d decals of Halo 3's effects (h3-fx1)", build->decal_count);
+	platform_log("h3 sandbox: %s: %d weapons, %d vehicles%s made from the map: %d tags (%d h2_weapons', %d shaders, %d model "
+		"shaders, %d bitmaps, %d models), %.0f ms", name, weapons_before, h2v.count, sb->grenades ? ", the grenades" : "",
 		sb->tag_count, sb->shader_first, build->shader_count, sb->soso_count, build->bitmap_count, build->model_count,
 		(double)(vita_host_time_us() - started) / 1000.0);
 	return sb;
 }
 
-void h3_sandbox_players_graph(struct h3_sandbox const *sandbox, struct region *region, unsigned long instances, long first)
+void h3_sandbox_players_graph(struct h3_sandbox const *sandbox, struct region *region, uint32_t instances, int32_t first)
 {
 	if (sandbox)
 		h3p_graph(region, instances, first + sandbox->characters_first + h3c_own_tag_count());
 }
 
-long h3_sandbox_elite_biped(struct h3_sandbox const *sandbox)
+int32_t h3_sandbox_elite_biped(struct h3_sandbox const *sandbox)
 {
 	return sandbox && h3p.made[H3_MODEL_ELITE] && h3p.elite.graph ? sandbox->characters_first + h3c_own_tag_count() + H3P_TAG_BIPED : NONE;
 }
 
-long h3_sandbox_tag_count(struct h3_sandbox const *sandbox)
+int32_t h3_sandbox_tag_count(struct h3_sandbox const *sandbox)
 {
 	return sandbox ? sandbox->tag_count : 0;
 }
 
-long h3_sandbox_buffer_count(struct h3_sandbox const *sandbox)
+int32_t h3_sandbox_buffer_count(struct h3_sandbox const *sandbox)
 {
-	long i, total = 0;
+	int32_t i, total = 0;
 
 	if (!sandbox)
 		return 0;
@@ -270,7 +270,7 @@ long h3_sandbox_buffer_count(struct h3_sandbox const *sandbox)
 	return total;
 }
 
-void h3_sandbox_tag_name(struct h3_sandbox const *sandbox, long index, unsigned long *group, char *text, long size)
+void h3_sandbox_tag_name(struct h3_sandbox const *sandbox, int32_t index, uint32_t *group, char *text, int32_t size)
 {
 	struct build const *build = sandbox->build;
 
@@ -283,13 +283,13 @@ void h3_sandbox_tag_name(struct h3_sandbox const *sandbox, long index, unsigned 
 	else if (index < sandbox->model_first)
 		*group = 'bitm', snprintf(text, (size_t)size, "%s", build->bitmaps[index - sandbox->bitmap_first].path);
 	else if (index < sandbox->characters_first)
-		*group = 'mode', snprintf(text, (size_t)size, "h3\\models\\%ld", index - sandbox->model_first);
+		*group = 'mode', snprintf(text, (size_t)size, "h3\\models\\%d", index - sandbox->model_first);
 	else if (index < sandbox->fx_first)
 		h3c_tag_name(index - sandbox->characters_first, group, text, size);
 	else if (index < sandbox->decal_first)
 		h2_effects_tag_name(index - sandbox->fx_first, group, text, size);
 	else
-		*group = 'deca', snprintf(text, (size_t)size, "h3\\decals\\%ld", index - sandbox->decal_first);
+		*group = 'deca', snprintf(text, (size_t)size, "h3\\decals\\%d", index - sandbox->decal_first);
 }
 
 /* (h3-fx1) the level's bake exposure for the sandbox's lights (h3_effects.inc's h3fx1_bake_exposure) */
@@ -298,7 +298,7 @@ void h3_sandbox_bake_exposure_set(float exposure)
 	h3fx1_bake_exposure = exposure;
 }
 
-void h3_sandbox_tag_parents(unsigned long group, unsigned long *parent, unsigned long *grandparent)
+void h3_sandbox_tag_parents(uint32_t group, uint32_t *parent, uint32_t *grandparent)
 {
 	*parent = *grandparent = 0xFFFFFFFFUL;
 	switch (group)
@@ -342,12 +342,12 @@ void h3_sandbox_tag_parents(unsigned long group, unsigned long *parent, unsigned
 	}
 }
 
-boolean h3_sandbox_write(struct h3_sandbox *sandbox, struct region *r, unsigned long instances, long tag_count, long first,
-	unsigned long scenario_root, unsigned long vertex_table, unsigned long index_table, long buffer_first, h3_sandbox_pixels_put put,
+boolean h3_sandbox_write(struct h3_sandbox *sandbox, struct region *r, uint32_t instances, int32_t tag_count, int32_t first,
+	uint32_t scenario_root, uint32_t vertex_table, uint32_t index_table, int32_t buffer_first, h3_sandbox_pixels_put put,
 	void *context)
 {
 	struct build *build = sandbox->build;
-	long i;
+	int32_t i;
 	unsigned long long started = vita_host_time_us();
 
 	/* the names h2_level.c's region_reference gives a reference: this level's
@@ -380,11 +380,11 @@ boolean h3_sandbox_write(struct h3_sandbox *sandbox, struct region *r, unsigned 
 		writer.share_buffers = !getenv("HALO_H3_SHARE_BUFFERS") || atoi(getenv("HALO_H3_SHARE_BUFFERS")) != 0;
 		for (i = 0; i < build->model_count && !r->b.failed; i++)
 		{
-			unsigned long root = model_made_write(&writer, i);
+			uint32_t root = model_made_write(&writer, i);
 
 			if (!root)
 			{
-				platform_log("h3 sandbox: model %ld could not be written", i);
+				platform_log("h3 sandbox: model %d could not be written", i);
 				model_made_writer_end(&writer);
 				return FALSE;
 			}
@@ -416,7 +416,7 @@ boolean h3_sandbox_write(struct h3_sandbox *sandbox, struct region *r, unsigned 
 	for (i = 0; i < build->bitmap_count && !r->b.failed; i++)
 	{
 		struct bitmap *b = &build->bitmaps[i];
-		unsigned long root = region_alloc(r, 108);
+		uint32_t root = region_alloc(r, 108);
 		unsigned short flags = b->ce_flags ? b->ce_flags : b->format >= 14 && b->format <= 16 ? 0x83 : 0x89;
 
 		if (r->b.failed)
@@ -438,7 +438,7 @@ boolean h3_sandbox_write(struct h3_sandbox *sandbox, struct region *r, unsigned 
 		}
 		if (getenv("HALO_H3_DEBUG"))
 		{
-			platform_log("h3 sandbox: bitmap %ld: %s: format %d %dx%d mips %d, %lu KB", i, b->path, (int)b->format, (int)b->width, (int)b->height,
+			platform_log("h3 sandbox: bitmap %d: %s: format %d %dx%d mips %d, %u KB", i, b->path, (int)b->format, (int)b->width, (int)b->height,
 				(int)b->mipmaps, b->size / 1024);
 		}
 		write32(region_at(r, instances + XBOX_TAG_INSTANCE_SIZE * (first + sandbox->bitmap_first + i) + 20), r->link + root);
@@ -460,7 +460,7 @@ boolean h3_sandbox_write(struct h3_sandbox *sandbox, struct region *r, unsigned 
 		platform_log("h3 sandbox: out of room for its tags");
 		return FALSE;
 	}
-	platform_log("h3 sandbox: written: %ld tags from %ld, %ld models on buffers from %ld, %.0f ms", sandbox->tag_count, first,
+	platform_log("h3 sandbox: written: %d tags from %d, %d models on buffers from %d, %.0f ms", sandbox->tag_count, first,
 		build->model_count, buffer_first, (double)(vita_host_time_us() - started) / 1000.0);
 	return TRUE;
 }
@@ -468,8 +468,8 @@ boolean h3_sandbox_write(struct h3_sandbox *sandbox, struct region *r, unsigned 
 void h3_sandbox_pixels_flush(struct h3_sandbox *sandbox, h3_sandbox_pixels_put put, void *context)
 {
 	struct build *build = sandbox->build;
-	unsigned long bytes = 0;
-	long i, count = 0;
+	uint32_t bytes = 0;
+	int32_t i, count = 0;
 
 	for (i = 0; i < build->bitmap_count; i++)
 	{
@@ -486,12 +486,12 @@ void h3_sandbox_pixels_flush(struct h3_sandbox *sandbox, h3_sandbox_pixels_put p
 		b->pixels_size = 0;
 		count++;
 	}
-	platform_log("h3 sandbox: %ld bitmaps' pixels (%lu KB) into the level's file before its tags", count, bytes / 1024);
+	platform_log("h3 sandbox: %d bitmaps' pixels (%u KB) into the level's file before its tags", count, bytes / 1024);
 }
 
-long h3_sandbox_weapon(struct h3_sandbox const *sandbox, char const *h3_path)
+int32_t h3_sandbox_weapon(struct h3_sandbox const *sandbox, char const *h3_path)
 {
-	long made;
+	int32_t made;
 
 	if (!sandbox)
 		return NONE;
@@ -501,7 +501,7 @@ long h3_sandbox_weapon(struct h3_sandbox const *sandbox, char const *h3_path)
 
 short h3_sandbox_weapon_magazine(struct h3_sandbox const *sandbox, char const *h3_path)
 {
-	long made;
+	int32_t made;
 
 	if (!sandbox)
 		return 0;
@@ -509,9 +509,9 @@ short h3_sandbox_weapon_magazine(struct h3_sandbox const *sandbox, char const *h
 	return made != NONE ? h2w.weapons[made / H2W_TAGS_PER_WEAPON]->rounds_loaded : 0;
 }
 
-long h3_sandbox_vehicle(struct h3_sandbox const *sandbox, char const *h3_path)
+int32_t h3_sandbox_vehicle(struct h3_sandbox const *sandbox, char const *h3_path)
 {
-	long made;
+	int32_t made;
 
 	if (!sandbox)
 		return NONE;
@@ -519,10 +519,10 @@ long h3_sandbox_vehicle(struct h3_sandbox const *sandbox, char const *h3_path)
 	return made != NONE ? sandbox->weapons_first + h2w.count * H2W_TAGS_PER_WEAPON + made : NONE;
 }
 
-long h3_sandbox_grenade(struct h3_sandbox const *sandbox, char const *h3_path)
+int32_t h3_sandbox_grenade(struct h3_sandbox const *sandbox, char const *h3_path)
 {
 	char const *slash;
-	long k;
+	int32_t k;
 
 	if (!sandbox || !h3_path || !h3_path[0])
 		return NONE;
@@ -540,7 +540,7 @@ long h3_sandbox_grenade(struct h3_sandbox const *sandbox, char const *h3_path)
 
 boolean h3_sandbox_item_fitted(struct h3_sandbox const *sandbox, char const *h3_path)
 {
-	long k;
+	int32_t k;
 
 	if (!sandbox || !h3_path || !h3_path[0])
 		return FALSE;
@@ -567,17 +567,17 @@ boolean h3_sandbox_grenades_made(struct h3_sandbox const *sandbox)
 	return sandbox && sandbox->grenades;
 }
 
-long h3_sandbox_soso_count(struct h3_sandbox const *sandbox)
+int32_t h3_sandbox_soso_count(struct h3_sandbox const *sandbox)
 {
 	return sandbox ? sandbox->soso_count : 0;
 }
 
-long h3_sandbox_soso_tag(struct h3_sandbox const *sandbox, long i)
+int32_t h3_sandbox_soso_tag(struct h3_sandbox const *sandbox, int32_t i)
 {
 	return sandbox && i >= 0 && i < sandbox->soso_count ? sandbox->soso_first + i : NONE;
 }
 
-long h3_sandbox_soso_method(struct h3_sandbox const *sandbox, long i)
+int32_t h3_sandbox_soso_method(struct h3_sandbox const *sandbox, int32_t i)
 {
 	if (!sandbox || i < 0 || i >= sandbox->soso_count)
 		return NONE;

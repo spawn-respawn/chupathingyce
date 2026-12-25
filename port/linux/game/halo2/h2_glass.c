@@ -80,7 +80,7 @@ middle would - the host's breaks, a client's is refused.
 #include <string.h>
 #ifdef HALO_LINUX
 #include "render_epoch.h" /* HALO_ENV_ONCE */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 #endif
 
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
@@ -88,7 +88,7 @@ boolean tag_index_is_group(long tag_index, long group_tag);
 void platform_log(char const *format, ...);
 boolean h2_damage_rules(void);
 void network_coop_note_surface_broken(short breakable_surface_index, real_point3d const *epicenter);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 enum
 {
@@ -132,7 +132,7 @@ static struct structure_breakable_surface *glass_entry(short index)
 
 static boolean glass_entry_is_instance(struct structure_breakable_surface const *entry)
 {
-	return entry && (unsigned long)entry->unused[0] == GLASS_INSTANCE_MARK;
+	return entry && (uint32_t)entry->unused[0] == GLASS_INSTANCE_MARK;
 }
 
 /* (audit M6) a log's words naming an instance pane's placement - its instance number in the BSP's placements (the
@@ -144,7 +144,7 @@ static char const *glass_instance_text(short index)
 
 	if (!glass_entry_is_instance(entry))
 		return "";
-	snprintf(text, sizeof(text), " (instance %ld, its pane %ld)", (long)entry->unused[6], (long)entry->unused[1]);
+	snprintf(text, sizeof(text), " (instance %d, its pane %d)", (int32_t)entry->unused[6], (int32_t)entry->unused[1]);
 	return text;
 }
 
@@ -159,12 +159,12 @@ static short glass_pane_count(void)
 
 /* the instance definition D whose panes OBJECT's collision carries (its
 material "breakable D"), NONE: none */
-static long glass_object_definition(long object_index, struct collision_model const **model_out)
+static int32_t glass_object_definition(int32_t object_index, struct collision_model const **model_out)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct object_definition *definition;
 	struct collision_model const *model;
-	long k;
+	int32_t k;
 
 	if (!object || (object->object.type != _object_type_scenery && object->object.type != _object_type_machine))
 		return NONE;
@@ -193,19 +193,19 @@ static long glass_object_definition(long object_index, struct collision_model co
 panes, worked out once a BSP and map */
 static struct
 {
-	long object_index;
+	int32_t object_index;
 	short bsp;
-	unsigned long generation;
+	uint32_t generation;
 	short count;                       /* (its local panes + 1 past the last; 0 none) */
 	short pane[GLASS_MAXIMUM_LOCAL];   /* (NONE: no entry) */
 	byte flags[GLASS_MAXIMUM_LOCAL / 8];
 } glass_objects[GLASS_OBJECT_SLOTS];
 
-static short glass_object_panes(long object_index, short **panes)
+static short glass_object_panes(int32_t object_index, short **panes)
 {
-	unsigned long slot = ((unsigned long)object_index & 0xFFFFUL) % GLASS_OBJECT_SLOTS;
+	uint32_t slot = ((uint32_t)object_index & 0xFFFFUL) % GLASS_OBJECT_SLOTS;
 	struct object_datum *object;
-	long definition;
+	int32_t definition;
 	short count = 0, i, n;
 
 	if (glass_objects[slot].object_index == object_index && glass_objects[slot].bsp == global_structure_bsp_index &&
@@ -230,7 +230,7 @@ static short glass_object_panes(long object_index, short **panes)
 	{
 		struct structure_breakable_surface *entry = glass_entry(i);
 		real dx, dy, dz;
-		long local;
+		int32_t local;
 
 		if (!glass_entry_is_instance(entry) || entry->unused[5] != definition)
 			continue;
@@ -246,14 +246,14 @@ static short glass_object_panes(long object_index, short **panes)
 	}
 	glass_objects[slot].count = count;
 	if (count && glass_log())
-		platform_log("h2 glass: object %08lx (%s) holds %d panes (definition %ld)", (unsigned long)object_index,
+		platform_log("h2 glass: object %08x (%s) holds %d panes (definition %d)", (uint32_t)object_index,
 			tag_get_name(object->definition_index), (int)count, definition);
 	return count;
 }
 
 /* (collision_models.c) how many of OBJECT's local panes its collision tests
 filter (0: none - every surface solid) */
-H2_ALIGN short h2_glass_object_pane_count(long object_index)
+H2_ALIGN short h2_glass_object_pane_count(int32_t object_index)
 {
 	short *panes;
 
@@ -264,7 +264,7 @@ H2_ALIGN short h2_glass_object_pane_count(long object_index)
 
 /* (collision_models.c) OBJECT's pane flags: bit L set = its local pane L
 intact (the BSP's bit for that pane) */
-H2_ALIGN byte const *h2_glass_object_pane_flags(long object_index)
+H2_ALIGN byte const *h2_glass_object_pane_flags(int32_t object_index)
 {
 	/* (audit L11: read as a long by the collision filter - long-aligned) */
 	static byte all[GLASS_MAXIMUM_LOCAL / 8] __attribute__((aligned(4))) = { 0xFF, 0xFF, 0xFF, 0xFF };
@@ -283,7 +283,7 @@ H2_ALIGN byte const *h2_glass_object_pane_flags(long object_index)
 }
 
 /* the object holding the BSP's instance pane INDEX (and its local pane), NONE none */
-static long glass_pane_object(short index, long *local_out)
+static int32_t glass_pane_object(short index, int32_t *local_out)
 {
 	struct structure_breakable_surface *entry = glass_entry(index);
 	struct object_iterator iterator;
@@ -316,11 +316,11 @@ static long glass_pane_object(short index, long *local_out)
 /* ---------- polygons */
 
 /* a surface's polygon (its edge ring), world space through MATRIX (NULL: as is); its vertex count */
-static short glass_surface_polygon(struct collision_bsp const *bsp, long surface_index, real_matrix4x3 const *matrix,
+static short glass_surface_polygon(struct collision_bsp const *bsp, int32_t surface_index, real_matrix4x3 const *matrix,
 	real_point3d points[GLASS_MAXIMUM_POLYGON])
 {
 	struct collision_surface const *surface;
-	long edge_index;
+	int32_t edge_index;
 	short count = 0;
 
 	if (!collision_bsp_valid_surface_index(bsp, surface_index))
@@ -414,7 +414,7 @@ static real glass_pane_distance(short index, real_point3d const *p)
 	if (!glass_entry_is_instance(entry))
 	{
 		struct collision_bsp *bsp = global_collision_bsp_get();
-		long s;
+		int32_t s;
 
 		for (s = 0; bsp && s < bsp->surfaces.count; s++)
 		{
@@ -432,14 +432,14 @@ static real glass_pane_distance(short index, real_point3d const *p)
 	}
 	else
 	{
-		long local = NONE, object_index = glass_pane_object(index, &local);
+		int32_t local = NONE, object_index = glass_pane_object(index, &local);
 		struct collision_model_instance instance;
 
 		if (object_index != NONE && collision_model_instance_new(&instance, object_index) && instance.node_count > 0)
 		{
 			struct collision_node const *node = TAG_BLOCK_GET_ELEMENT(&instance.model->nodes, 0, struct collision_node);
 			struct collision_bsp const *bsp = node->bsps.count > 0 ? TAG_BLOCK_GET_ELEMENT(&node->bsps, 0, struct collision_bsp) : NULL;
-			long s;
+			int32_t s;
 
 			for (s = 0; bsp && s < bsp->surfaces.count; s++)
 			{
@@ -478,12 +478,12 @@ static void glass_log_state(void)
 		if (used + 8 < sizeof(text))
 			used += (size_t)snprintf(text + used, sizeof(text) - used, " %d", (int)index);
 	}
-	platform_log("h2 glass: tick %ld state: %d of %d panes broken:%s", (long)game_time_get(), (int)broken, (int)count, text);
+	platform_log("h2 glass: tick %d state: %d of %d panes broken:%s", (int32_t)game_time_get(), (int)broken, (int)count, text);
 }
 
 /* ---------- the break */
 
-static void glass_effect_at(long definition, real_point3d const *point, real_vector3d const *direction)
+static void glass_effect_at(int32_t definition, real_point3d const *point, real_vector3d const *direction)
 {
 	char const *locations[1] = { "" };
 	real_vector3d forward = *direction;
@@ -499,8 +499,8 @@ and outward from it, the break sound at the hit (BG-17) */
 static void glass_break_effects(short index, real_point3d const *hit, real_vector3d const *direction)
 {
 	struct structure_breakable_surface *entry = glass_entry(index);
-	long shards = tag_loaded('effe', "h2\\globals\\glass");
-	long impact = tag_loaded('effe', "h2\\effects\\impact\\impact_bullet_large\\brittle_glass");
+	int32_t shards = tag_loaded('effe', "h2\\globals\\glass");
+	int32_t impact = tag_loaded('effe', "h2\\effects\\impact\\impact_bullet_large\\brittle_glass");
 	real_point3d points[GLASS_MAXIMUM_POLYGON];
 	short emitted = 0;
 
@@ -515,12 +515,12 @@ static void glass_break_effects(short index, real_point3d const *hit, real_vecto
 	{
 		struct collision_bsp const *bsp = NULL;
 		real_matrix4x3 const *matrix = NULL;
-		long local = index, s;
+		int32_t local = index, s;
 		struct collision_model_instance instance;
 
 		if (glass_entry_is_instance(entry))
 		{
-			long object_index = glass_pane_object(index, &local);
+			int32_t object_index = glass_pane_object(index, &local);
 
 			if (object_index != NONE && collision_model_instance_new(&instance, object_index) && instance.node_count > 0)
 			{
@@ -591,7 +591,7 @@ static void glass_break_effects(short index, real_point3d const *hit, real_vecto
 /* the BSP's pane INDEX broken: its bit, Halo 2's effects, the co-op clients told */
 static void glass_break(short index, real_point3d const *hit, real_vector3d const *direction, char const *why)
 {
-	long *flags = (long *)breakable_surface_flags_get();
+	int32_t *flags = (int32_t *)breakable_surface_flags_get();
 
 	if (index < 0 || index >= MAXIMUM_BREAKABLE_SURFACES_PER_MAP || !breakable_surface_extant(index))
 		return;
@@ -600,13 +600,13 @@ static void glass_break(short index, real_point3d const *hit, real_vector3d cons
 	if (game_connection() == _game_connection_network_client)
 	{
 		if (glass_log())
-			platform_log("h2 glass: tick %ld pane %d not broken here (%s): the host decides", (long)game_time_get(), (int)index, why);
+			platform_log("h2 glass: tick %d pane %d not broken here (%s): the host decides", (int32_t)game_time_get(), (int)index, why);
 		return;
 	}
 	breakable_surface_get(index)->vitality = 0.0f;
 	BIT_VECTOR_SET_FLAG(flags, index, FALSE);
 	if (glass_log())
-		platform_log("h2 glass: tick %ld pane %d broken (%s) at %.2f %.2f %.2f", (long)game_time_get(), (int)index, why,
+		platform_log("h2 glass: tick %d pane %d broken (%s) at %.2f %.2f %.2f", (int32_t)game_time_get(), (int)index, why,
 			hit->x, hit->y, hit->z);
 	glass_break_effects(index, hit, direction);
 	network_coop_note_surface_broken(index, hit);
@@ -620,7 +620,7 @@ H2_ALIGN boolean h2_glass_break_effect(short index, struct damage_data const *da
 	if (!h2_glass_on() || !damage)
 		return FALSE;
 	if (glass_log())
-		platform_log("h2 glass: tick %ld pane %d broken (the host's) at %.2f %.2f %.2f", (long)game_time_get(), (int)index,
+		platform_log("h2 glass: tick %d pane %d broken (the host's) at %.2f %.2f %.2f", (int32_t)game_time_get(), (int)index,
 			damage->epicenter.x, damage->epicenter.y, damage->epicenter.z);
 	glass_break_effects(index, &damage->epicenter, &damage->direction);
 	glass_log_state();
@@ -638,9 +638,9 @@ H2_ALIGN boolean h2_glass_net_set_broken(short index)
 	if (glass_entry(index) && breakable_surface_extant(index))
 	{
 		breakable_surface_get(index)->vitality = 0.0f;
-		BIT_VECTOR_SET_FLAG((long *)breakable_surface_flags_get(), index, FALSE);
+		BIT_VECTOR_SET_FLAG((int32_t *)breakable_surface_flags_get(), index, FALSE);
 		if (glass_log())
-			platform_log("h2 glass: tick %ld pane %d broken (the host's, from its rotation)", (long)game_time_get(), (int)index);
+			platform_log("h2 glass: tick %d pane %d broken (the host's, from its rotation)", (int32_t)game_time_get(), (int)index);
 		glass_log_state();
 	}
 	return TRUE;
@@ -651,7 +651,7 @@ tests' break and the log's broken panes */
 H2_ALIGN void h2_glass_net_tick(void)
 {
 	static int interval = -1;
-	long time = game_time_get();
+	int32_t time = game_time_get();
 
 	if (interval < 0)
 	{
@@ -690,7 +690,7 @@ static boolean glass_test(struct damage_data const *damage, real points, short m
 	chance = points * factor / 1.0f;
 	roll = real_random();
 	if (glass_log())
-		platform_log("h2 glass: tick %ld pane %d %s by %s: %.2f points x %.2f (material %d) = %.3f vs %.3f%s", (long)game_time_get(),
+		platform_log("h2 glass: tick %d pane %d %s by %s: %.2f points x %.2f (material %d) = %.3f vs %.3f%s", (int32_t)game_time_get(),
 			(int)index, why, tag_get_name(damage->definition_index), points, factor, (int)material_type, chance, roll,
 			chance >= roll ? " BREAKS" : "");
 	return chance >= roll;
@@ -727,7 +727,7 @@ static short glass_pane_material(short index)
 			struct structure_collision_material)->runtime_physics_material_type;
 	}
 	{
-		long local = NONE, object_index = glass_pane_object(index, &local);
+		int32_t local = NONE, object_index = glass_pane_object(index, &local);
 		struct collision_model const *model = NULL;
 
 		if (object_index == NONE || glass_object_definition(object_index, &model) == NONE || !model ||
@@ -739,13 +739,13 @@ static short glass_pane_material(short index)
 
 /* (breakable_surfaces.c's breakable_surface_damage, the structure's pane
 hit by a round or a melee) TRUE: Halo 2's rule decided it */
-H2_ALIGN boolean h2_glass_damage(short index, struct damage_data *damage, long seed_surface_index)
+H2_ALIGN boolean h2_glass_damage(short index, struct damage_data *damage, int32_t seed_surface_index)
 {
 	(void)seed_surface_index;
 	if (!h2_glass_on())
 		return FALSE;
 	if (glass_log())
-		platform_log("h2 glass: tick %ld structure pane %d hit (of %d, intact %d, effect %s)", (long)game_time_get(), (int)index,
+		platform_log("h2 glass: tick %d structure pane %d hit (of %d, intact %d, effect %s)", (int32_t)game_time_get(), (int)index,
 			(int)glass_pane_count(), index >= 0 && index < MAXIMUM_BREAKABLE_SURFACES_PER_MAP ? (int)breakable_surface_extant(index) : -1,
 			tag_index_is_group(damage->definition_index, DAMAGE_EFFECT_DEFINITION_TAG) ? tag_get_name(damage->definition_index) : "none");
 	if (index == NONE || index < 0 || index >= MAXIMUM_BREAKABLE_SURFACES_PER_MAP || !breakable_surface_extant(index) ||
@@ -810,7 +810,7 @@ H2_ALIGN boolean h2_glass_area(struct damage_data const *damage)
 		struct collision_bsp *bsp = global_collision_bsp_get();
 		struct structure_bsp *structure = global_structure_bsp_get();
 		real_point3d points[GLASS_MAXIMUM_POLYGON];
-		long surface_index;
+		int32_t surface_index;
 
 		for (surface_index = 0; bsp && surface_index < bsp->surfaces.count; surface_index++)
 		{
@@ -870,14 +870,14 @@ H2_ALIGN boolean h2_glass_area(struct damage_data const *damage)
 Its rays meet an instance's pane (an object): the one nearest the aim's
 middle is kept; with the strike's damage it is tested as a hit when
 no biped or vehicle is the strike's target. */
-static struct { boolean set; long object_index; long local; real_point3d point; long rank; real t; } glass_melee;
+static struct { boolean set; int32_t object_index; int32_t local; real_point3d point; int32_t rank; real t; } glass_melee;
 
 H2_ALIGN void h2_glass_melee_begin(void)
 {
 	glass_melee.set = FALSE;
 }
 
-H2_ALIGN void h2_glass_melee_ray(struct collision_result const *collision, long rank)
+H2_ALIGN void h2_glass_melee_ray(struct collision_result const *collision, int32_t rank)
 {
 	if (!collision || collision->type != _collision_result_object || !(collision->flags & GLASS_SURFACE_BREAKABLE) ||
 		!h2_glass_on())
@@ -892,14 +892,14 @@ H2_ALIGN void h2_glass_melee_ray(struct collision_result const *collision, long 
 	glass_melee.t = collision->t;
 }
 
-H2_ALIGN void h2_glass_melee_apply(struct damage_data const *damage, long target_object_index)
+H2_ALIGN void h2_glass_melee_apply(struct damage_data const *damage, int32_t target_object_index)
 {
 	struct object_datum *target = target_object_index != NONE ? object_try_and_get(target_object_index) : NULL;
 	short *panes, count;
 
 	if (glass_log())
-		platform_log("h2 glass: tick %ld melee strike: a pane ray %s, target %08lx", (long)game_time_get(), glass_melee.set ? "met" : "none",
-			(unsigned long)target_object_index);
+		platform_log("h2 glass: tick %d melee strike: a pane ray %s, target %08x", (int32_t)game_time_get(), glass_melee.set ? "met" : "none",
+			(uint32_t)target_object_index);
 	if (!glass_melee.set || !h2_glass_on())
 		return;
 	glass_melee.set = FALSE;

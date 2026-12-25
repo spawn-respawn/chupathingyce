@@ -50,8 +50,8 @@ by default.
 
 /* the platform layer's (port/linux/src/port_config.c) */
 int config_boolean(char const *name);
-long config_integer(char const *name);
-unsigned long config_changes(void);
+int32_t config_integer(char const *name);
+uint32_t config_changes(void);
 /* (network_server_manager.c's: the host's game record) */
 struct network_game *network_game_server_get_game(struct network_game_server *server);
 #ifdef HOST_RULES_DELTA
@@ -201,22 +201,22 @@ boolean host_rules_host_player_names(void)
 	return config_boolean("network.allow_player_names") ? TRUE : FALSE;
 }
 
-long host_rules_item_respawn_ticks(void)
+int32_t host_rules_item_respawn_ticks(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
-	static long seconds = 0;
+	static uint32_t read_at = (uint32_t)-1;
+	static int32_t seconds = 0;
 
 	/* (read again only when the settings change: it is asked each tick) */
 	if (read_at != config_changes())
 	{
-		long was = seconds;
+		int32_t was = seconds;
 
 		read_at = config_changes();
 		seconds = PIN(config_integer("network.item_respawn"), 0, HOST_RULES_ITEM_RESPAWN_MOST);
 		if (seconds != was)
 		{
 			if (seconds)
-				error(_error_silent, "host rules: weapons and powerups respawn every %ld s", seconds);
+				error(_error_silent, "host rules: weapons and powerups respawn every %d s", seconds);
 			else
 				error(_error_silent, "host rules: weapons and powerups respawn as the map sets");
 		}
@@ -224,17 +224,17 @@ long host_rules_item_respawn_ticks(void)
 	return seconds * TICKS_PER_SECOND;
 }
 
-boolean host_rules_host_spectates(long player_index)
+boolean host_rules_host_spectates(int32_t player_index)
 {
 #ifdef HALO_SERVER
 	/* (a dedicated server has no players of its own) */
 	(void)player_index;
 	return FALSE;
 #else
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean spectates = FALSE;
 	/* the player each local player was last logged watching as, NONE if not */
-	static long told[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
+	static int32_t told[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
 	struct player_datum *player;
 
 	if (read_at != config_changes())

@@ -393,9 +393,9 @@ their structure bsps are then checked against too; tag_validate_tags is
 this with the Xbox's */
 boolean tag_validate_tags_in(
 	void *tag_header,
-	long tag_data_size,
-	unsigned long tag_cache_size,
-	long file_length,
+	int32_t tag_data_size,
+	uint32_t tag_cache_size,
+	int32_t file_length,
 	char const *map_name);
 
 /* the same for tags of another layout than the Xbox's (tag_validate_tags
@@ -429,8 +429,8 @@ tag_validate_other_tags_room's when it was made, else this check's own */
 boolean tag_validate_other_tags_layout(
 	struct tag_schema_layout const *layout,
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name);
 
 /* the layout of the tags being checked (for checks: what differs between

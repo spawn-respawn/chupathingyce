@@ -38,7 +38,7 @@ there (#2811).
 void platform_log(char const *format, ...);
 int hud_hires_title_font_cyborg(void);
 real_argb_color get_ui_argb_white(void);
-boolean pc_menu_button_key_cap(long bitmap_tag_index, short x0, short y0, short x1, short y1, float alpha);
+boolean pc_menu_button_key_cap(int32_t bitmap_tag_index, short x0, short y0, short x1, short y1, float alpha);
 boolean pc_menu_frame_placement(struct bitmap_data const *bitmap, short *x, short *y, short *width, short *height,
 	short *texel_y);
 
@@ -57,7 +57,7 @@ static struct
 	boolean loading, decoded;
 	struct
 	{
-		long tag;
+		int32_t tag;
 		short index;
 		/* (another map's bitmap at the same tag index: they all go) */
 		void const *bitmap;
@@ -68,7 +68,7 @@ static struct bitmap_data *picture_bitmap(
 	char const *name,
 	short index)
 {
-	long tag = tag_loaded(BITMAP_GROUP_TAG, name);
+	int32_t tag = tag_loaded(BITMAP_GROUP_TAG, name);
 	struct bitmap_group *group;
 
 	if (tag == NONE || index < 0)
@@ -88,7 +88,7 @@ static void forget(
 
 /* the overlay's key for the picture (0: none left) */
 static int picture_key(
-	long tag,
+	int32_t tag,
 	short index,
 	void const *bitmap)
 {
@@ -121,7 +121,7 @@ static int picture_key(
 
 static boolean bitmap_part(
 	struct bitmap_data *bitmap,
-	long tag,
+	int32_t tag,
 	short index,
 	float u0,
 	float v0,
@@ -189,7 +189,7 @@ boolean menu_picture_bitmap(
 
 static boolean bitmap_part(
 	struct bitmap_data *bitmap,
-	long tag,
+	int32_t tag,
 	short index,
 	float u0,
 	float v0,
@@ -286,7 +286,7 @@ boolean menu_picture_in_widget(
 	unsigned int color)
 {
 	boolean drawn;
-	long tag;
+	int32_t tag;
 	struct bitmap_group *group;
 
 	menu_pictures.decoded = FALSE;
@@ -372,14 +372,14 @@ Latin-1) */
 static void menu_text_wide(
 	char const *text,
 	wchar_t *wide,
-	long size)
+	int32_t size)
 {
 	unsigned char const *cursor = (unsigned char const *)text;
-	long length = 0;
+	int32_t length = 0;
 
 	while (*cursor && length < size - 1)
 	{
-		unsigned long code = *cursor++;
+		uint32_t code = *cursor++;
 		int more = code >= 0xF0 ? 3 : code >= 0xE0 ? 2 : code >= 0xC0 ? 1 : 0;
 
 		if (more)
@@ -398,11 +398,11 @@ static void menu_text_wide(
 
 static void menu_text_glyph(
 	void *context,
-	unsigned long code,
+	uint32_t code,
 	real left,
 	real width,
 	real baseline,
-	unsigned long color)
+	uint32_t color)
 {
 	/* (the game's ARGB to the overlay's RGBA) */
 	unsigned int rgba = (unsigned int)((color << 8) | (color >> 24));
@@ -468,7 +468,7 @@ static char const *menu_text_wrapped(
 	static char wrapped[MENU_TEXT_LENGTH * 2];
 	char line[MENU_TEXT_LENGTH * 2];
 	size_t length = strlen(text), line_start = 0, index;
-	long space = -1;
+	int32_t space = -1;
 
 	if (length >= sizeof(wrapped) || width <= 0.0f)
 		return text;
@@ -499,7 +499,7 @@ static char const *menu_text_wrapped(
 			continue;
 		}
 		if (character == ' ')
-			space = (long)index;
+			space = (int32_t)index;
 	}
 	return wrapped;
 }
@@ -515,7 +515,7 @@ boolean menu_text(
 	unsigned int color,
 	char const *text)
 {
-	long font_index = font ? tag_loaded(FONT_GROUP_TAG, font) : NONE;
+	int32_t font_index = font ? tag_loaded(FONT_GROUP_TAG, font) : NONE;
 	real_argb_color argb;
 	rectangle2d bounds;
 	wchar_t wide[MENU_TEXT_LENGTH];
@@ -578,7 +578,7 @@ int menu_text_line_count(
 float menu_text_line_height(
 	char const *font)
 {
-	long font_index = font ? tag_loaded(FONT_GROUP_TAG, font) : NONE;
+	int32_t font_index = font ? tag_loaded(FONT_GROUP_TAG, font) : NONE;
 	struct font_header const *header;
 
 	if (font_index == NONE)
@@ -609,7 +609,7 @@ static boolean menu_text_extent(
 	float *left,
 	float *right)
 {
-	long font_index = font ? tag_loaded(FONT_GROUP_TAG, font) : NONE;
+	int32_t font_index = font ? tag_loaded(FONT_GROUP_TAG, font) : NONE;
 	real_argb_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
 	rectangle2d bounds = { 0, 0, 480, 8000 };
 	wchar_t wide[MENU_TEXT_LENGTH];

@@ -2363,7 +2363,7 @@ static void rasterizer_stubbs_vector_palette(
 	void)
 {
 	static D3DPalette *installed = NULL;
-	unsigned long const *palette;
+	uint32_t const *palette;
 	D3DCOLOR *palette_data = NULL;
 	short stage;
 

@@ -72,7 +72,7 @@ struct memory_file
 	                          bytes in the kernel's memory, never on disk, and
 	                          none of the 32-bit game's address space */
 	size_t size;
-	long users;            /* the streams open on it */
+	int32_t users;            /* the streams open on it */
 	int listed;            /* in the folder (FALSE once removed) */
 };
 
@@ -429,10 +429,10 @@ int h2_files_in_memory(void)
 }
 
 /* what the run keeps in memory now and at most, for the log */
-void h2_files_memory_usage(unsigned long *bytes, unsigned long *peak)
+void h2_files_memory_usage(uint32_t *bytes, uint32_t *peak)
 {
 	pthread_mutex_lock(&memory_lock);
-	*bytes = (unsigned long)memory_bytes;
-	*peak = (unsigned long)memory_peak;
+	*bytes = (uint32_t)memory_bytes;
+	*peak = (uint32_t)memory_peak;
 	pthread_mutex_unlock(&memory_lock);
 }

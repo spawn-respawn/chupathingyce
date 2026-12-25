@@ -7,7 +7,7 @@ vehicles code compiled with it calls of them. Nothing is replaced and
 nothing is made.
 */
 
-static boolean h3_weapons_replaces(long kind)
+static boolean h3_weapons_replaces(int32_t kind)
 {
 	(void)kind;
 	return FALSE;
@@ -29,8 +29,8 @@ static char const *h3_weapons_label(struct h2w_weapon const *w)
 	return NULL;
 }
 
-static void h3_weapons_damage_write(struct build *build, struct region *r, unsigned long instances, unsigned long projectile_root,
-	unsigned long base_projectile_root, long slot, struct h2w_weapon const *w, int which)
+static void h3_weapons_damage_write(struct build *build, struct region *r, uint32_t instances, uint32_t projectile_root,
+	uint32_t base_projectile_root, int32_t slot, struct h2w_weapon const *w, int which)
 {
 	(void)build;
 	(void)r;
@@ -42,7 +42,7 @@ static void h3_weapons_damage_write(struct build *build, struct region *r, unsig
 	(void)which;
 }
 
-static void h3_weapons_triggers_write(struct region *r, unsigned long root, unsigned long triggers, struct h2w_weapon const *w)
+static void h3_weapons_triggers_write(struct region *r, uint32_t root, uint32_t triggers, struct h2w_weapon const *w)
 {
 	(void)r;
 	(void)root;
@@ -50,7 +50,7 @@ static void h3_weapons_triggers_write(struct region *r, unsigned long root, unsi
 	(void)w;
 }
 
-static void h3_weapons_melee_area_write(struct region *r, unsigned long instances, unsigned long root, long weapon_index,
+static void h3_weapons_melee_area_write(struct region *r, uint32_t instances, uint32_t root, int32_t weapon_index,
 	struct h2w_weapon const *w)
 {
 	(void)r;
@@ -65,7 +65,7 @@ static boolean h3_weapons_grenades_h3(void)
 	return FALSE;
 }
 
-static boolean h3_vehicles_replaces(long kind)
+static boolean h3_vehicles_replaces(int32_t kind)
 {
 	(void)kind;
 	return FALSE;

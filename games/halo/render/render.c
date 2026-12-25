@@ -1455,7 +1455,7 @@ static void render_player_frame(
 			mirror; its shader shows the view (stubbs_looks.c) */
 			if (mirror.stubbs_video)
 			{
-				long saved_leaf_index = render.leaf_index;
+				int32_t saved_leaf_index = render.leaf_index;
 				boolean saved_visible_sky_model = render.visible_sky_model;
 				short saved_visible_sky_index = render.visible_sky_index;
 

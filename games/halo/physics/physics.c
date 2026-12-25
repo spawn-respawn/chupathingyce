@@ -481,7 +481,7 @@ static short get_material_type(
 				material_type = NONE;
 			}
 		}
-		HALO2({ extern short h3_spec_vehicle_ground_material(long object_index, short material_type); /* port: a Halo 3 level's ground is one ground to a vehicle (h3_spec_vehicles.c) */ material_type = h3_spec_vehicle_ground_material(object_index, material_type); })
+		HALO2({ extern short h3_spec_vehicle_ground_material(int32_t object_index, short material_type); /* port: a Halo 3 level's ground is one ground to a vehicle (h3_spec_vehicles.c) */ material_type = h3_spec_vehicle_ground_material(object_index, material_type); })
 	}
 
 	return material_type;
@@ -844,7 +844,7 @@ void physics_compute_new(
 		add_vectors3d(&object->object.translational_velocity, &mass_point->velocity, &mass_point->velocity);
 
 		compute_ground_plane(instance->object_index, mass_point, mass_point_definition);
-		mass_point->water_depth = scenario_location_water_depth(&mass_point->location, &mass_point->position); HALO2({ /* port: a Halo 3 vehicle in no water */ real h3_spec_object_water_depth(long object_index, real depth); mass_point->water_depth = h3_spec_object_water_depth(instance->object_index, mass_point->water_depth); })
+		mass_point->water_depth = scenario_location_water_depth(&mass_point->location, &mass_point->position); HALO2({ /* port: a Halo 3 vehicle in no water */ real h3_spec_object_water_depth(int32_t object_index, real depth); mass_point->water_depth = h3_spec_object_water_depth(instance->object_index, mass_point->water_depth); })
 
 		if (mass_point->ground_depth > 0.0f)
 		{
@@ -1149,7 +1149,7 @@ static boolean physics_compute_biped_collision(
 			struct game_globals_falling_damage *falling_damage = TAG_BLOCK_GET_ELEMENT(
 				&scenario_get_game_globals()->falling_damage,
 				0,
-				struct game_globals_falling_damage); HALO2(real h2_scale = -1.f; { extern boolean h2_damage_rules(void); unsigned char const *vehicle_definition = (unsigned char const *)object_definition_get(vehicle->definition_index); unsigned long magic; csmemcpy(&magic, vehicle_definition + 0x348, sizeof(magic)); if (h2_damage_rules_fast() && magic == H2_VEHICLE_SPLATTER_MAGIC) { real limits[5]; real_vector3d closing; real body_speed = 30.f * vehicle_speed; real collision_speed, fastest, force; csmemcpy(limits, vehicle_definition + 0x34C, sizeof(limits)); vector_from_points3d((real_point3d const *)&biped->object.translational_velocity, (real_point3d const *)&vehicle->object.translational_velocity, &closing); collision_speed = 30.f * magnitude3d(&closing); fastest = MAX(collision_speed, body_speed); force = fastest >= 0.001f ? body_speed / fastest * limits[0] * collision_speed : 0.f; h2_scale = 0.f; if (fastest >= 1.5f && force > limits[1] && limits[2] - limits[1] >= 0.001f) { h2_scale = (force - limits[1]) * (limits[4] - limits[3]) / (limits[2] - limits[1]) + limits[3]; h2_scale = PIN(h2_scale, limits[3], limits[4]); } if (HALO_ENV_ONCE("HALO_H2_DAMAGE_LOG")) platform_log("h2 damage: %08lx runs %08lx down at %.2f wu/s (closing %.2f): force %.2f, scale %.2f", (unsigned long)instance->object_index, (unsigned long)biped_index, body_speed, collision_speed, force, h2_scale); } } if (h2_scale == 0.f) { } else) HALO2(if (__extension__ ({ /* port: a Halo 3 vehicle's splatter, h3_spec_vehicles.c */ boolean h3_spec_splatter(long vehicle_index, long biped_index, long effect_index); h3_spec_splatter(instance->object_index, biped_index, falling_damage->vehicle_collision_damage.index); })) { } else)
+				struct game_globals_falling_damage); HALO2(real h2_scale = -1.f; { extern boolean h2_damage_rules(void); unsigned char const *vehicle_definition = (unsigned char const *)object_definition_get(vehicle->definition_index); uint32_t magic; csmemcpy(&magic, vehicle_definition + 0x348, sizeof(magic)); if (h2_damage_rules_fast() && magic == H2_VEHICLE_SPLATTER_MAGIC) { real limits[5]; real_vector3d closing; real body_speed = 30.f * vehicle_speed; real collision_speed, fastest, force; csmemcpy(limits, vehicle_definition + 0x34C, sizeof(limits)); vector_from_points3d((real_point3d const *)&biped->object.translational_velocity, (real_point3d const *)&vehicle->object.translational_velocity, &closing); collision_speed = 30.f * magnitude3d(&closing); fastest = MAX(collision_speed, body_speed); force = fastest >= 0.001f ? body_speed / fastest * limits[0] * collision_speed : 0.f; h2_scale = 0.f; if (fastest >= 1.5f && force > limits[1] && limits[2] - limits[1] >= 0.001f) { h2_scale = (force - limits[1]) * (limits[4] - limits[3]) / (limits[2] - limits[1]) + limits[3]; h2_scale = PIN(h2_scale, limits[3], limits[4]); } if (HALO_ENV_ONCE("HALO_H2_DAMAGE_LOG")) platform_log("h2 damage: %08x runs %08x down at %.2f wu/s (closing %.2f): force %.2f, scale %.2f", (uint32_t)instance->object_index, (uint32_t)biped_index, body_speed, collision_speed, force, h2_scale); } } if (h2_scale == 0.f) { } else) HALO2(if (__extension__ ({ /* port: a Halo 3 vehicle's splatter, h3_spec_vehicles.c */ boolean h3_spec_splatter(int32_t vehicle_index, int32_t biped_index, int32_t effect_index); h3_spec_splatter(instance->object_index, biped_index, falling_damage->vehicle_collision_damage.index); })) { } else)
 
 			if (falling_damage->vehicle_collision_damage.index != NONE)
 			{
@@ -1174,9 +1174,9 @@ static boolean physics_compute_biped_collision(
 				damage.epicenter = vehicle->object.bounding_sphere_center;
 				damage.direction = acceleration;
 				normalize3d(&damage.direction);
-				HALO2({ void h3_phys_ram(long); /* port: a vehicle's ram carries the biped (h3_spec_physics.c) */ h3_phys_ram(instance->object_index); })
+				HALO2({ void h3_phys_ram(int32_t); /* port: a vehicle's ram carries the biped (h3_spec_physics.c) */ h3_phys_ram(instance->object_index); })
 				object_cause_damage(&damage, biped_index, NONE, NONE, NONE, NULL);
-				HALO2({ void h3_phys_ram(long); h3_phys_ram(NONE); })
+				HALO2({ void h3_phys_ram(int32_t); h3_phys_ram(NONE); })
 			}
 
 			if (falling_damage->vehicle_killed_unit_damage_effect.index != NONE)
@@ -1219,7 +1219,7 @@ static boolean physics_compute_vehicle_collision(
 	set_real_vector3d(&force0, 0.0f, 0.0f, 0.0f);
 	set_real_vector3d(&force1, 0.0f, 0.0f, 0.0f);
 	set_real_vector3d(&torque0, 0.0f, 0.0f, 0.0f);
-	set_real_vector3d(&torque1, 0.0f, 0.0f, 0.0f); HALO2({ extern boolean h2_jolt_hull_of(long object_index); if (h2_jolt_hull_of(instance0->object_index) && h2_jolt_hull_of(instance1->object_index)) return FALSE; })
+	set_real_vector3d(&torque1, 0.0f, 0.0f, 0.0f); HALO2({ extern boolean h2_jolt_hull_of(int32_t object_index); if (h2_jolt_hull_of(instance0->object_index) && h2_jolt_hull_of(instance1->object_index)) return FALSE; })
 
 	/* port: (physics_mass_point_count) */
 	mass_point0_count = physics_mass_point_count(instance0->physics);
@@ -1814,7 +1814,7 @@ static void physics_update_old(
 		compute_ground_plane(object_index, mass_point, mass_point_definition);
 		mass_point->water_depth = scenario_location_water_depth(
 			&mass_point->location,
-			&mass_point->position); HALO2({ /* port: a Halo 3 vehicle in no water */ real h3_spec_object_water_depth(long object_index, real depth); mass_point->water_depth = h3_spec_object_water_depth(object_index, mass_point->water_depth); })
+			&mass_point->position); HALO2({ /* port: a Halo 3 vehicle in no water */ real h3_spec_object_water_depth(int32_t object_index, real depth); mass_point->water_depth = h3_spec_object_water_depth(object_index, mass_point->water_depth); })
 
 		if (mass_point->ground_depth > 0.0f && physics->ground_depth > 0.0f)
 		{
@@ -2355,10 +2355,10 @@ friction on the ground is at most hull_friction times its normal force (0:
 the stand-in's: and with it its air friction, none else). The mass
 points' state is left in mass_points */
 void physics_update_with_forces(
-	long object_index,
+	int32_t object_index,
 	struct mass_point_datum *mass_points,
-	unsigned long passive_mass_points,
-	unsigned long touching_mass_points,
+	uint32_t passive_mass_points,
+	uint32_t touching_mass_points,
 	real hull_friction,
 	real_vector3d const *force,
 	real_vector3d const *torque)
@@ -2452,14 +2452,14 @@ level's mesh - as physics_update_new sweeps them, a hit stopping it short and
 taking its velocity into the surface (h2_jolt_hull.c gives the result back to
 the body) */
 void physics_hull_move(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *to,
 	real_vector3d const *to_forward,
 	real_vector3d const *to_up,
 	real_vector3d *velocity,
 	real_vector3d *angular_velocity)
 {
-	extern boolean ragdolls_props_hull_ignores(long object_index);
+	extern boolean ragdolls_props_hull_ignores(int32_t object_index);
 	struct object_datum *object = object_get(object_index);
 	struct physics_instance instance;
 	real_point3d position = *to;
@@ -2537,10 +2537,10 @@ the bipeds it runs into; the water's and other vehicles' pushes on it left in
 *force and *torque (as this engine's: mass, world units a tick squared, about
 its position) for its solver's body */
 void physics_hull_state(
-	long object_index,
+	int32_t object_index,
 	struct mass_point_datum *mass_points,
-	unsigned long passive_mass_points,
-	unsigned long touching_mass_points,
+	uint32_t passive_mass_points,
+	uint32_t touching_mass_points,
 	real_vector3d const *last_velocity,
 	real_vector3d const *last_angular_velocity,
 	real_vector3d *force,

@@ -280,7 +280,7 @@ static void *actor_table_grow(
 	void const *table,
 	short old_capacity,
 	short capacity,
-	unsigned long entry_size)
+	uint32_t entry_size)
 {
 	byte *grown = system_malloc(capacity * entry_size);
 
@@ -339,8 +339,8 @@ static boolean host_actor_tables_take(
 	host_actor_urgent = urgent;
 	actor_tables.host_capacity = capacity;
 	actor_tables.host_peak = MAX(actor_tables.host_peak, capacity);
-	error(_error_silent, "co-op: the host's actor tables grown to %d actors (%lu KB)", (int)capacity,
-		(unsigned long)(capacity * (sizeof(*host_actors) + sizeof(*host_actor_states) + sizeof(*host_actor_urgent))) / 1024);
+	error(_error_silent, "co-op: the host's actor tables grown to %d actors (%u KB)", (int)capacity,
+		(uint32_t)(capacity * (sizeof(*host_actors) + sizeof(*host_actor_states) + sizeof(*host_actor_urgent))) / 1024);
 	return TRUE;
 }
 
@@ -365,8 +365,8 @@ static boolean client_actor_table_take(
 	client_actors = actors;
 	actor_tables.client_capacity = capacity;
 	actor_tables.client_peak = MAX(actor_tables.client_peak, capacity);
-	error(_error_silent, "co-op: the client's actor table grown to %d actors (%lu KB)", (int)capacity,
-		(unsigned long)(capacity * sizeof(*client_actors)) / 1024);
+	error(_error_silent, "co-op: the client's actor table grown to %d actors (%u KB)", (int)capacity,
+		(uint32_t)(capacity * sizeof(*client_actors)) / 1024);
 	return TRUE;
 }
 

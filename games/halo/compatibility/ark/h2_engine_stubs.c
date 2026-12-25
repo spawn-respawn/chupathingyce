@@ -15,7 +15,7 @@
 #endif
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-long* hs_runtime_arguments_evaluate_all(long thread_index, short maximum, short *count, boolean initialize)
+int32_t* hs_runtime_arguments_evaluate_all(int32_t thread_index, short maximum, short *count, boolean initialize)
 {
 	(void)thread_index;
 	(void)maximum;
@@ -25,7 +25,7 @@ long* hs_runtime_arguments_evaluate_all(long thread_index, short maximum, short 
 }
 
 /* (port/linux/src/xbox_kernel.c) */
-void platform_heap_usage(unsigned long *in_use, unsigned long *capacity)
+void platform_heap_usage(uint32_t *in_use, uint32_t *capacity)
 {
 	(void)in_use;
 	(void)capacity;
@@ -38,19 +38,19 @@ void tag_validate_pack_allow_globals(boolean allowed)
 }
 
 /* (games/halo/maps/scenario/scenario.c) */
-unsigned long halo_scenario_generation;
+uint32_t halo_scenario_generation;
 
 /* (port/linux/game/tick_detail.c) */
 int halo_tick_detail_state;
 
 /* (source/cache/xbox_texture_cache.c) */
-unsigned long texture_cache_hardware_format_size(void)
+uint32_t texture_cache_hardware_format_size(void)
 {
 	return 0;
 }
 
 /* (source/cache/cache_files.c) */
-long cache_file_tag_data_size(void)
+int32_t cache_file_tag_data_size(void)
 {
 	return 0;
 }
@@ -63,13 +63,13 @@ void platform_memory_log(const char *when, const char *map_name)
 }
 
 /* (port/linux/src/xbox_memory.c) */
-unsigned long platform_contiguous_largest_free(void)
+uint32_t platform_contiguous_largest_free(void)
 {
 	return 0;
 }
 
 /* (source/cache/cache_files.c) */
-long halo_loaded_tag_count;
+int32_t halo_loaded_tag_count;
 
 /* (games/halo/main/main.c) */
 char halo_screenshot_name[64];
@@ -81,7 +81,7 @@ boolean custom_edition_cache_tags_loaded(void)
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-long hs_runtime_type_default(short type)
+int32_t hs_runtime_type_default(short type)
 {
 	(void)type;
 	return 0;
@@ -149,13 +149,13 @@ int network_wire_crossplay(void)
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-void hs_runtime_thread_end(long thread_index)
+void hs_runtime_thread_end(int32_t thread_index)
 {
 	(void)thread_index;
 }
 
 /* (port/linux/src/stall_trace.c) */
-void halo_stall_note(const char *what, unsigned long a, unsigned long b)
+void halo_stall_note(const char *what, uint32_t a, uint32_t b)
 {
 	(void)what;
 	(void)a;
@@ -166,7 +166,7 @@ void halo_stall_note(const char *what, unsigned long a, unsigned long b)
 int dual_wield_units_ever;
 
 /* (games/halo/gameplay/units/units.c) */
-long unit_seat_occupant(long vehicle_index, short seat_index)
+int32_t unit_seat_occupant(int32_t vehicle_index, short seat_index)
 {
 	(void)vehicle_index;
 	(void)seat_index;
@@ -174,10 +174,10 @@ long unit_seat_occupant(long vehicle_index, short seat_index)
 }
 
 /* (source/rasterizer/xbox/rasterizer_xbox.c) */
-unsigned long rasterizer_stand_in_draws;
+uint32_t rasterizer_stand_in_draws;
 
 /* (port/linux/src/xbox_files.c) */
-int platform_mcc_root(char *out, unsigned long out_size)
+int platform_mcc_root(char *out, uint32_t out_size)
 {
 	(void)out;
 	(void)out_size;
@@ -185,7 +185,7 @@ int platform_mcc_root(char *out, unsigned long out_size)
 }
 
 /* (port/linux/src/xbox_memory.c) */
-void* platform_contiguous_side_alloc(unsigned long size, unsigned long alignment)
+void* platform_contiguous_side_alloc(uint32_t size, uint32_t alignment)
 {
 	(void)size;
 	(void)alignment;
@@ -193,7 +193,7 @@ void* platform_contiguous_side_alloc(unsigned long size, unsigned long alignment
 }
 
 /* (games/halo/gameplay/objects/objects.c) */
-void object_region_permutation_set(long object_index, short region_index, byte permutation_index)
+void object_region_permutation_set(int32_t object_index, short region_index, byte permutation_index)
 {
 	(void)object_index;
 	(void)region_index;
@@ -201,17 +201,17 @@ void object_region_permutation_set(long object_index, short region_index, byte p
 }
 
 /* (games/halo/gameplay/objects/objects.c) */
-unsigned long object_node_compute_census[2];
+uint32_t object_node_compute_census[2];
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-boolean hs_runtime_thread_due(long thread_index)
+boolean hs_runtime_thread_due(int32_t thread_index)
 {
 	(void)thread_index;
 	return 0;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-long hs_runtime_executing_thread_index(void)
+int32_t hs_runtime_executing_thread_index(void)
 {
 	return 0;
 }
@@ -223,14 +223,14 @@ void game_loading_screen_frame(real progress)
 }
 
 /* (port/linux/game/dual_wield.c) */
-long dual_wield_left_weapon(long unit_index)
+int32_t dual_wield_left_weapon(int32_t unit_index)
 {
 	(void)unit_index;
 	return 0;
 }
 
 /* (port/linux/game/custom_edition_cache.c) */
-boolean custom_edition_cache_packs_allowed(unsigned long first_offset)
+boolean custom_edition_cache_packs_allowed(uint32_t first_offset)
 {
 	(void)first_offset;
 	return 0;
@@ -244,7 +244,7 @@ void cache_file_request_finish(void *completion_flag, int ok)
 }
 
 /* (source/cache/cache_files_windows.c) */
-short cache_file_read_bitmap(long tag_index, long offset, long size, void *buffer, boolean *completion_flag_reference, boolean blocking)
+short cache_file_read_bitmap(int32_t tag_index, int32_t offset, int32_t size, void *buffer, boolean *completion_flag_reference, boolean blocking)
 {
 	(void)tag_index;
 	(void)offset;
@@ -256,14 +256,14 @@ short cache_file_read_bitmap(long tag_index, long offset, long size, void *buffe
 }
 
 /* (port/linux/game/bots.c) */
-int bots_player_is_bot(long player_index)
+int bots_player_is_bot(int32_t player_index)
 {
 	(void)player_index;
 	return 0;
 }
 
 /* (port/linux/src/xbox_files.c) */
-int xbox_files_read_fallback_directory(const char *host_directory, char *out, unsigned long out_size)
+int xbox_files_read_fallback_directory(const char *host_directory, char *out, uint32_t out_size)
 {
 	(void)host_directory;
 	(void)out;
@@ -284,7 +284,7 @@ void tag_validate_allow_tool_maximums(boolean allowed)
 }
 
 /* (games/halo/sound/sound_manager.c) */
-long sound_steal_fade_milliseconds;
+int32_t sound_steal_fade_milliseconds;
 
 /* (games/halo/sound/sound_manager.c) */
 boolean sound_distance_falloff_halo2;
@@ -303,7 +303,7 @@ char const* scene_pack_custom_edition_builder_version(void)
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_source_check(struct scene_pack_recipe const *recipe, char const *maps_directory, char *map_name, long map_name_size, unsigned long long *source_hash, char *why, long why_size)
+boolean scene_pack_ce_source_check(struct scene_pack_recipe const *recipe, char const *maps_directory, char *map_name, int32_t map_name_size, unsigned long long *source_hash, char *why, int32_t why_size)
 {
 	(void)recipe;
 	(void)maps_directory;
@@ -316,7 +316,7 @@ boolean scene_pack_ce_source_check(struct scene_pack_recipe const *recipe, char 
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-struct scene_pack_ce* scene_pack_ce_open(char const *maps_directory, char const *map_name, void *scratch, unsigned long scratch_size, int volatile const *cancel, long volatile *progress, char *why, long why_size)
+struct scene_pack_ce* scene_pack_ce_open(char const *maps_directory, char const *map_name, void *scratch, uint32_t scratch_size, int volatile const *cancel, int32_t volatile *progress, char *why, int32_t why_size)
 {
 	(void)maps_directory;
 	(void)map_name;
@@ -342,14 +342,14 @@ boolean rasterizer_distortion_available(void)
 }
 
 /* (port/linux/game/ragdolls.c) */
-boolean ragdolls_object_has_pose(long object_index)
+boolean ragdolls_object_has_pose(int32_t object_index)
 {
 	(void)object_index;
 	return 0;
 }
 
 /* (port/linux/game/player_cosmetics.c) */
-short player_cosmetics_profile_color(long profile_index, short primary_color_index)
+short player_cosmetics_profile_color(int32_t profile_index, short primary_color_index)
 {
 	(void)profile_index;
 	(void)primary_color_index;
@@ -357,7 +357,7 @@ short player_cosmetics_profile_color(long profile_index, short primary_color_ind
 }
 
 /* (port/linux/game/player_cosmetics.c) */
-unsigned long player_cosmetics_color_rgb(short color)
+uint32_t player_cosmetics_color_rgb(short color)
 {
 	(void)color;
 	return 0;
@@ -370,7 +370,7 @@ void player_control_set_movement_disabled(boolean disabled)
 }
 
 /* (port/linux/src/xbox_memory.c) */
-unsigned long platform_contiguous_side_usage(unsigned long *blocks)
+uint32_t platform_contiguous_side_usage(uint32_t *blocks)
 {
 	(void)blocks;
 	return 0;
@@ -382,7 +382,7 @@ void platform_contiguous_side_begin(void)
 }
 
 /* (games/halo/gameplay/objects/objects.c) */
-byte object_region_damage_get(long object_index, short region_index)
+byte object_region_damage_get(int32_t object_index, short region_index)
 {
 	(void)object_index;
 	(void)region_index;
@@ -399,7 +399,7 @@ int menu_scene_spartan_show(char const *camera, char const *placement, short col
 }
 
 /* (games/halo/main/main.c) */
-long main_test_vehicle;
+int32_t main_test_vehicle;
 
 /* (games/halo/main/main.c) */
 boolean main_checkpoint_pending_immediate(void)
@@ -408,21 +408,21 @@ boolean main_checkpoint_pending_immediate(void)
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-boolean hs_runtime_thread_alive(long thread_index)
+boolean hs_runtime_thread_alive(int32_t thread_index)
 {
 	(void)thread_index;
 	return 0;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-long hs_runtime_command_script_new(short script_index)
+int32_t hs_runtime_command_script_new(short script_index)
 {
 	(void)script_index;
 	return 0;
 }
 
 /* (port/linux/src/xbox_memory.c) */
-int halo_world_geometry_holds(const void *address, unsigned long size)
+int halo_world_geometry_holds(const void *address, uint32_t size)
 {
 	(void)address;
 	(void)size;
@@ -430,7 +430,7 @@ int halo_world_geometry_holds(const void *address, unsigned long size)
 }
 
 /* (port/linux/src/xbox_memory.c) */
-unsigned char* halo_world_geometry_acquire(unsigned long bytes)
+unsigned char* halo_world_geometry_acquire(uint32_t bytes)
 {
 	(void)bytes;
 	return 0;
@@ -466,7 +466,7 @@ unsigned long long halo_fine_tick_now(void)
 }
 
 /* (port/linux/src/posix_files.c) */
-int halo_file_identity(const char *xbox_path, unsigned long *size, unsigned long *seconds, unsigned long *nanoseconds)
+int halo_file_identity(const char *xbox_path, uint32_t *size, uint32_t *seconds, uint32_t *nanoseconds)
 {
 	(void)xbox_path;
 	(void)size;
@@ -482,7 +482,7 @@ void halo_custom_edition_memory_free(void *address)
 }
 
 /* (port/linux/game/h2_jolt_hull.c) */
-void h2_jolt_hull_push(long vehicle_index, union real_vector3d const *acceleration, union real_vector3d const *turning)
+void h2_jolt_hull_push(int32_t vehicle_index, union real_vector3d const *acceleration, union real_vector3d const *turning)
 {
 	(void)vehicle_index;
 	(void)acceleration;
@@ -523,14 +523,14 @@ boolean custom_edition_maps_turned_off(char const *name)
 }
 
 /* (source/cache/cache_files_windows.c) */
-boolean cache_files_cached_copy_unchanged(unsigned long token)
+boolean cache_files_cached_copy_unchanged(uint32_t token)
 {
 	(void)token;
 	return 0;
 }
 
 /* (source/cache/cache_files_windows.c) */
-FILE* cache_files_cached_copy_open(char const *map, unsigned long *token)
+FILE* cache_files_cached_copy_open(char const *map, uint32_t *token)
 {
 	(void)map;
 	(void)token;
@@ -538,14 +538,14 @@ FILE* cache_files_cached_copy_open(char const *map, unsigned long *token)
 }
 
 /* (games/halo/gameplay/items/weapons.c) */
-real weapon_illumination_get(long weapon_index)
+real weapon_illumination_get(int32_t weapon_index)
 {
 	(void)weapon_index;
 	return 0.0f;
 }
 
 /* (games/halo/sound/game_sound.c) */
-long unspatialized_impulse_sound_new_gain(long definition_index, real scale, real gain)
+int32_t unspatialized_impulse_sound_new_gain(int32_t definition_index, real scale, real gain)
 {
 	(void)definition_index;
 	(void)scale;
@@ -554,7 +554,7 @@ long unspatialized_impulse_sound_new_gain(long definition_index, real scale, rea
 }
 
 /* (games/halo/sound/game_sound.c) */
-long unattached_impulse_sound_new_gain(long definition_index, struct sound_location const *location, real scale, real gain)
+int32_t unattached_impulse_sound_new_gain(int32_t definition_index, struct sound_location const *location, real scale, real gain)
 {
 	(void)definition_index;
 	(void)location;
@@ -564,19 +564,19 @@ long unattached_impulse_sound_new_gain(long definition_index, struct sound_locat
 }
 
 /* (port/linux/game/tag_validate.c) */
-void tag_validate_reserve_after_tags(unsigned long bytes)
+void tag_validate_reserve_after_tags(uint32_t bytes)
 {
 	(void)bytes;
 }
 
 /* (port/linux/game/tag_validate.c) */
-void tag_validate_reserve_after_bsps(unsigned long offset)
+void tag_validate_reserve_after_bsps(uint32_t offset)
 {
 	(void)offset;
 }
 
 /* (port/linux/game/tag_validate.c) */
-boolean tag_validate_pack_tags(void *tag_header, long size, unsigned long file_offset, unsigned long file_size, char const *name, long *corrections)
+boolean tag_validate_pack_tags(void *tag_header, int32_t size, uint32_t file_offset, uint32_t file_size, char const *name, int32_t *corrections)
 {
 	(void)tag_header;
 	(void)size;
@@ -593,7 +593,7 @@ void tag_validate_extra_buffers_clear(void)
 }
 
 /* (port/linux/game/tag_validate.c) */
-boolean tag_validate_extra_buffers_add(void *vertex_buffers, long vertex_buffer_count, void *index_buffers, long index_buffer_count)
+boolean tag_validate_extra_buffers_add(void *vertex_buffers, int32_t vertex_buffer_count, void *index_buffers, int32_t index_buffer_count)
 {
 	(void)vertex_buffers;
 	(void)vertex_buffer_count;
@@ -603,7 +603,7 @@ boolean tag_validate_extra_buffers_add(void *vertex_buffers, long vertex_buffer_
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-unsigned char* scene_pack_ce_tags(struct scene_pack_ce *ce, unsigned long *size)
+unsigned char* scene_pack_ce_tags(struct scene_pack_ce *ce, uint32_t *size)
 {
 	(void)ce;
 	(void)size;
@@ -611,7 +611,7 @@ unsigned char* scene_pack_ce_tags(struct scene_pack_ce *ce, unsigned long *size)
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_structure_bsp(struct scene_pack_ce *ce, unsigned long file_offset, unsigned long size, unsigned long address, unsigned char *bytes, char *why, long why_size)
+boolean scene_pack_ce_structure_bsp(struct scene_pack_ce *ce, uint32_t file_offset, uint32_t size, uint32_t address, unsigned char *bytes, char *why, int32_t why_size)
 {
 	(void)ce;
 	(void)file_offset;
@@ -624,7 +624,7 @@ boolean scene_pack_ce_structure_bsp(struct scene_pack_ce *ce, unsigned long file
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_permutation_write(struct scene_pack_ce *ce, void *permutation_bytes, void const *sound_bytes, FILE *data, unsigned long *data_size, unsigned long *data_crc, char *why, long why_size)
+boolean scene_pack_ce_permutation_write(struct scene_pack_ce *ce, void *permutation_bytes, void const *sound_bytes, FILE *data, uint32_t *data_size, uint32_t *data_crc, char *why, int32_t why_size)
 {
 	(void)ce;
 	(void)permutation_bytes;
@@ -638,7 +638,7 @@ boolean scene_pack_ce_permutation_write(struct scene_pack_ce *ce, void *permutat
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_part_buffers(struct scene_pack_ce *ce, unsigned long part_address, unsigned char **vertices, unsigned long *vertex_bytes, unsigned char **indices, unsigned long *index_bytes, char *why, long why_size)
+boolean scene_pack_ce_part_buffers(struct scene_pack_ce *ce, uint32_t part_address, unsigned char **vertices, uint32_t *vertex_bytes, unsigned char **indices, uint32_t *index_bytes, char *why, int32_t why_size)
 {
 	(void)ce;
 	(void)part_address;
@@ -652,7 +652,7 @@ boolean scene_pack_ce_part_buffers(struct scene_pack_ce *ce, unsigned long part_
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_multiplayer_unit(char const *maps_directory, char const *map_name, struct scene_pack_ce_unit *unit, char *why, long why_size)
+boolean scene_pack_ce_multiplayer_unit(char const *maps_directory, char const *map_name, struct scene_pack_ce_unit *unit, char *why, int32_t why_size)
 {
 	(void)maps_directory;
 	(void)map_name;
@@ -663,7 +663,7 @@ boolean scene_pack_ce_multiplayer_unit(char const *maps_directory, char const *m
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_model_convert(struct scene_pack_ce *ce, unsigned long model_address, long source_index, char *why, long why_size)
+boolean scene_pack_ce_model_convert(struct scene_pack_ce *ce, uint32_t model_address, int32_t source_index, char *why, int32_t why_size)
 {
 	(void)ce;
 	(void)model_address;
@@ -674,7 +674,7 @@ boolean scene_pack_ce_model_convert(struct scene_pack_ce *ce, unsigned long mode
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-void scene_pack_ce_channels(struct scene_pack_ce *ce, unsigned long const *groups, unsigned long const *roots, long count)
+void scene_pack_ce_channels(struct scene_pack_ce *ce, uint32_t const *groups, uint32_t const *roots, int32_t count)
 {
 	(void)ce;
 	(void)groups;
@@ -683,7 +683,7 @@ void scene_pack_ce_channels(struct scene_pack_ce *ce, unsigned long const *group
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_bsp_material_vertices(struct scene_pack_ce *ce, unsigned char const *material, unsigned char **vertices, unsigned long *vertex_bytes, unsigned char **lightmap_vertices, unsigned long *lightmap_vertex_bytes, char *why, long why_size)
+boolean scene_pack_ce_bsp_material_vertices(struct scene_pack_ce *ce, unsigned char const *material, unsigned char **vertices, uint32_t *vertex_bytes, unsigned char **lightmap_vertices, uint32_t *lightmap_vertex_bytes, char *why, int32_t why_size)
 {
 	(void)ce;
 	(void)material;
@@ -697,7 +697,7 @@ boolean scene_pack_ce_bsp_material_vertices(struct scene_pack_ce *ce, unsigned c
 }
 
 /* (port/linux/game/scene_pack_ce.c) */
-boolean scene_pack_ce_bitmap_write(struct scene_pack_ce *ce, void *bitmap_bytes, long source_index, void const *group_root, FILE *data, unsigned long *data_size, unsigned long *data_crc, char *why, long why_size)
+boolean scene_pack_ce_bitmap_write(struct scene_pack_ce *ce, void *bitmap_bytes, int32_t source_index, void const *group_root, FILE *data, uint32_t *data_size, uint32_t *data_crc, char *why, int32_t why_size)
 {
 	(void)ce;
 	(void)bitmap_bytes;
@@ -712,27 +712,27 @@ boolean scene_pack_ce_bitmap_write(struct scene_pack_ce *ce, void *bitmap_bytes,
 }
 
 /* (port/linux/game/render_interpolation.c) */
-unsigned long render_interpolation_frame_number(void)
+uint32_t render_interpolation_frame_number(void)
 {
 	return 0;
 }
 
 /* (port/linux/game/ragdolls.c) */
-boolean ragdolls_object_ragdolled(long object_index)
+boolean ragdolls_object_ragdolled(int32_t object_index)
 {
 	(void)object_index;
 	return 0;
 }
 
 /* (port/linux/game/ragdolls.c) */
-boolean ragdolls_object_awake(long object_index)
+boolean ragdolls_object_awake(int32_t object_index)
 {
 	(void)object_index;
 	return 0;
 }
 
 /* (games/halo/gameplay/items/projectiles.c) */
-void projectile_attach_at(long projectile_index, long object_index, short node_index, union real_point3d const *position)
+void projectile_attach_at(int32_t projectile_index, int32_t object_index, short node_index, union real_point3d const *position)
 {
 	(void)projectile_index;
 	(void)object_index;
@@ -780,7 +780,7 @@ void platform_file_card_hold(unsigned long long bytes, int write)
 }
 
 /* (port/linux/src/xbox_memory.c) */
-void platform_contiguous_side_mark(unsigned long address, unsigned long size, unsigned long serial)
+void platform_contiguous_side_mark(uint32_t address, uint32_t size, uint32_t serial)
 {
 	(void)address;
 	(void)size;
@@ -788,7 +788,7 @@ void platform_contiguous_side_mark(unsigned long address, unsigned long size, un
 }
 
 /* (port/linux/src/xbox_memory.c) */
-void* platform_contiguous_grow_down(void *address, unsigned long size)
+void* platform_contiguous_grow_down(void *address, uint32_t size)
 {
 	(void)address;
 	(void)size;
@@ -802,14 +802,14 @@ void platform_contiguous_census(const char *when)
 }
 
 /* (port/linux/src/xbox_memory.c) */
-unsigned long platform_contiguous_block_size(const void *address)
+uint32_t platform_contiguous_block_size(const void *address)
 {
 	(void)address;
 	return 0;
 }
 
 /* (games/halo/physics/physics.c) */
-void physics_update_with_forces(long object_index, struct mass_point_datum *mass_points, unsigned long passive_mass_points, unsigned long touching_mass_points, real hull_friction, union real_vector3d const *force, union real_vector3d const *torque)
+void physics_update_with_forces(int32_t object_index, struct mass_point_datum *mass_points, uint32_t passive_mass_points, uint32_t touching_mass_points, real hull_friction, union real_vector3d const *force, union real_vector3d const *torque)
 {
 	(void)object_index;
 	(void)mass_points;
@@ -821,7 +821,7 @@ void physics_update_with_forces(long object_index, struct mass_point_datum *mass
 }
 
 /* (games/halo/physics/physics.c) */
-void physics_hull_state(long object_index, struct mass_point_datum *mass_points, unsigned long passive_mass_points, unsigned long touching_mass_points, union real_vector3d const *last_velocity, union real_vector3d const *last_angular_velocity, union real_vector3d *force, union real_vector3d *torque)
+void physics_hull_state(int32_t object_index, struct mass_point_datum *mass_points, uint32_t passive_mass_points, uint32_t touching_mass_points, union real_vector3d const *last_velocity, union real_vector3d const *last_angular_velocity, union real_vector3d *force, union real_vector3d *torque)
 {
 	(void)object_index;
 	(void)mass_points;
@@ -834,7 +834,7 @@ void physics_hull_state(long object_index, struct mass_point_datum *mass_points,
 }
 
 /* (games/halo/gameplay/objects/objects.c) */
-byte object_region_permutation_get(long object_index, short region_index)
+byte object_region_permutation_get(int32_t object_index, short region_index)
 {
 	(void)object_index;
 	(void)region_index;
@@ -842,7 +842,7 @@ byte object_region_permutation_get(long object_index, short region_index)
 }
 
 /* (games/halo/sound/game_sound.c) */
-long object_impulse_sound_new_gain(long object_index, long definition_index, short node_index, union real_point3d const *position, union real_vector3d const *forward, real scale, real gain)
+int32_t object_impulse_sound_new_gain(int32_t object_index, int32_t definition_index, short node_index, union real_point3d const *position, union real_vector3d const *forward, real scale, real gain)
 {
 	(void)object_index;
 	(void)definition_index;
@@ -872,7 +872,7 @@ void menu_scene_spartan_color(short color_index)
 }
 
 /* (port/linux/game/menu_scene_objects.c) */
-boolean menu_scene_objects_frozen(long object_index, real *suspension)
+boolean menu_scene_objects_frozen(int32_t object_index, real *suspension)
 {
 	(void)object_index;
 	(void)suspension;
@@ -886,13 +886,13 @@ boolean main_checkpoint_pending(void)
 }
 
 /* (games/halo/ui/hud_nav_points.c) */
-void hud_port_deactivate_nav_point_with_position(long position_index)
+void hud_port_deactivate_nav_point_with_position(int32_t position_index)
 {
 	(void)position_index;
 }
 
 /* (games/halo/ui/hud_nav_points.c) */
-void hud_port_activate_nav_point_with_position(short nav_index, long position_index, float vertical_offset)
+void hud_port_activate_nav_point_with_position(short nav_index, int32_t position_index, float vertical_offset)
 {
 	(void)nav_index;
 	(void)position_index;
@@ -900,34 +900,34 @@ void hud_port_activate_nav_point_with_position(short nav_index, long position_in
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-boolean hs_runtime_thread_waits_on_command_script(long thread_index)
+boolean hs_runtime_thread_waits_on_command_script(int32_t thread_index)
 {
 	(void)thread_index;
 	return 0;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-void hs_runtime_thread_sleep_command_script(long thread_index)
+void hs_runtime_thread_sleep_command_script(int32_t thread_index)
 {
 	(void)thread_index;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-void hs_runtime_thread_sleep(long thread_index, long ticks)
+void hs_runtime_thread_sleep(int32_t thread_index, int32_t ticks)
 {
 	(void)thread_index;
 	(void)ticks;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-short hs_runtime_thread_run_if_due(long thread_index)
+short hs_runtime_thread_run_if_due(int32_t thread_index)
 {
 	(void)thread_index;
 	return 0;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-void* hs_runtime_stack_allocate(long thread_index, long size)
+void* hs_runtime_stack_allocate(int32_t thread_index, int32_t size)
 {
 	(void)thread_index;
 	(void)size;
@@ -935,20 +935,20 @@ void* hs_runtime_stack_allocate(long thread_index, long size)
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-void hs_runtime_sleep_forever(long thread_index, short script_index)
+void hs_runtime_sleep_forever(int32_t thread_index, short script_index)
 {
 	(void)thread_index;
 	(void)script_index;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-long hs_runtime_sleep_all_script_threads(void)
+int32_t hs_runtime_sleep_all_script_threads(void)
 {
 	return 0;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-void hs_runtime_frame_rewind(long thread_index)
+void hs_runtime_frame_rewind(int32_t thread_index)
 {
 	(void)thread_index;
 }
@@ -960,13 +960,13 @@ void hs_runtime_end_script(char const *name)
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-long hs_runtime_end_all_threads(void)
+int32_t hs_runtime_end_all_threads(void)
 {
 	return 0;
 }
 
 /* (games/halo/campaign/hs/hs_runtime.c) */
-short hs_runtime_call_type(long thread_index)
+short hs_runtime_call_type(int32_t thread_index)
 {
 	(void)thread_index;
 	return 0;
@@ -1006,7 +1006,7 @@ int halo_stall_trace_on(void)
 int halo_stall_trace_enabled;
 
 /* (port/linux/src/menu_files.c) */
-unsigned char* halo_packs_file_read(char const *path, unsigned long *size)
+unsigned char* halo_packs_file_read(char const *path, uint32_t *size)
 {
 	(void)path;
 	(void)size;
@@ -1022,21 +1022,21 @@ BOOL halo_d3d_index_buffer_place(void *buffer, void *indices)
 }
 
 /* (tools/map_validate.c) */
-void* halo_custom_edition_memory_alloc(unsigned long bytes)
+void* halo_custom_edition_memory_alloc(uint32_t bytes)
 {
 	(void)bytes;
 	return 0;
 }
 
 /* (games/halo/main/main.c) */
-void h2_range_inject(char const *command, long delay)
+void h2_range_inject(char const *command, int32_t delay)
 {
 	(void)command;
 	(void)delay;
 }
 
 /* (port/linux/game/h2_menu.c) */
-long h2_menu_sound_names(char const **names, long maximum)
+int32_t h2_menu_sound_names(char const **names, int32_t maximum)
 {
 	(void)names;
 	(void)maximum;
@@ -1073,21 +1073,21 @@ boolean h2_menu_hud_text(short custom_font, char const *text, real x0, real x1, 
 }
 
 /* (port/linux/game/h2_jolt_hull.c) */
-boolean h2_jolt_hull_touching(long vehicle_index)
+boolean h2_jolt_hull_touching(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return 0;
 }
 
 /* (port/linux/game/h2_jolt_hull.c) */
-boolean h2_jolt_hull_of(long object_index)
+boolean h2_jolt_hull_of(int32_t object_index)
 {
 	(void)object_index;
 	return 0;
 }
 
 /* (port/linux/game/h2_jolt_hull.c) */
-void h2_jolt_hull_kick(long vehicle_index, union real_vector3d const *acceleration, union real_vector3d const *turning)
+void h2_jolt_hull_kick(int32_t vehicle_index, union real_vector3d const *acceleration, union real_vector3d const *turning)
 {
 	(void)vehicle_index;
 	(void)acceleration;
@@ -1095,14 +1095,14 @@ void h2_jolt_hull_kick(long vehicle_index, union real_vector3d const *accelerati
 }
 
 /* (port/linux/game/h2_jolt_hull.c) */
-void h2_jolt_hull_center(long vehicle_index, union real_point3d *center)
+void h2_jolt_hull_center(int32_t vehicle_index, union real_point3d *center)
 {
 	(void)vehicle_index;
 	(void)center;
 }
 
 /* (port/linux/game/h2_jolt_hull.c) */
-boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *d, struct physics_definition const *physics)
+boolean h2_jolt_hull_begin(int32_t vehicle_index, struct h2vp_definition const *d, struct physics_definition const *physics)
 {
 	(void)vehicle_index;
 	(void)d;
@@ -1111,20 +1111,20 @@ boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *d, 
 }
 
 /* (games/halo/gameplay/units/units.c) */
-real h2_arbiter_camo_energy(long player_index)
+real h2_arbiter_camo_energy(int32_t player_index)
 {
 	(void)player_index;
 	return 0.0f;
 }
 
 /* (games/halo/sound/game_sound.c) */
-long game_sound_background_looping_sound_index(void)
+int32_t game_sound_background_looping_sound_index(void)
 {
 	return 0;
 }
 
 /* (games/halo/sound/game_sound.c) */
-short game_looping_sound_state(long looping_sound_index)
+short game_looping_sound_state(int32_t looping_sound_index)
 {
 	(void)looping_sound_index;
 	return 0;
@@ -1149,13 +1149,13 @@ void game_loading_screen_end(void)
 }
 
 /* (games/halo/multiplayer/game_engine.c) */
-long game_engine_time_left_seconds(void)
+int32_t game_engine_time_left_seconds(void)
 {
 	return 0;
 }
 
 /* (games/halo/multiplayer/game_engine.c) */
-long game_engine_random_item(long item_collection_index)
+int32_t game_engine_random_item(int32_t item_collection_index)
 {
 	(void)item_collection_index;
 	return 0;
@@ -1168,7 +1168,7 @@ void game_engine_play_h2_announcement(char const *h2_name)
 }
 
 /* (games/halo/multiplayer/game_engine.c) */
-long game_engine_in_game_ranking(long *player_indices, long *places, boolean *tied, long maximum)
+int32_t game_engine_in_game_ranking(int32_t *player_indices, int32_t *places, boolean *tied, int32_t maximum)
 {
 	(void)player_indices;
 	(void)places;
@@ -1235,7 +1235,7 @@ boolean custom_edition_maps_h2_level(char const *level_name)
 }
 
 /* (port/linux/game/custom_edition_cache.c) */
-void* custom_edition_cache_tag_cache(unsigned long *size)
+void* custom_edition_cache_tag_cache(uint32_t *size)
 {
 	(void)size;
 	return 0;
@@ -1245,11 +1245,11 @@ void* custom_edition_cache_tag_cache(unsigned long *size)
 integer's text) */
 int config_write(const char *name, const char *value);
 
-int config_write_integer(const char *name, long value)
+int config_write_integer(const char *name, int32_t value)
 {
 	char text[32];
 
-	snprintf(text, sizeof(text), "%ld", value);
+	snprintf(text, sizeof(text), "%d", value);
 	return config_write(name, text);
 }
 
@@ -1266,7 +1266,7 @@ int cache_files_reads_pending(void)
 }
 
 /* (source/cache/cache_files_windows.c) */
-boolean cache_files_precache_copy_progress(char *map_name, long map_name_size, real *progress)
+boolean cache_files_precache_copy_progress(char *map_name, int32_t map_name_size, real *progress)
 {
 	(void)map_name;
 	(void)map_name_size;

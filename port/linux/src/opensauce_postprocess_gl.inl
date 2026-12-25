@@ -157,7 +157,7 @@ its program, its uniforms, and whether it failed */
 	BOOL motion_blur_tried;
 	/* the objects' depth (halo_opensauce_pp_object_depth), of its size */
 	GLuint object_depth_texture, object_depth_framebuffer;
-	unsigned long object_depth_width, object_depth_height;
+	uint32_t object_depth_width, object_depth_height;
 	/* the copy into the back buffer and the fade */
 	GLuint copy_program, fade_program;
 	GLint fade_amount;

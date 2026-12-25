@@ -16,7 +16,7 @@ int xgpu_view_dark_on_purpose(void)
 	real_rgb_color color;
 	short ticks;
 	boolean fading_out;
-	long start;
+	int32_t start;
 
 	if (cinematic_in_progress())
 		return 1;

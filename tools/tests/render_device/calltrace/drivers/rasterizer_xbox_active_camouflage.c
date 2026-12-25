@@ -37,7 +37,7 @@ struct pixel_shader_definition pixel_shader;
 static struct game_globals_rasterizer_data rasterizer_data;
 struct game_globals_rasterizer_data *global_rasterizer_data = &rasterizer_data;
 int halo_perf_log_on;
-unsigned long halo_perf_counters[64];
+uint32_t halo_perf_counters[64];
 
 /* (a model shader, as rasterizer_xbox_active_camouflage.c lays it out) */
 struct shader_model_properties
@@ -91,19 +91,19 @@ struct shader_model_definition
 #ifndef HALO_64BIT
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader *shader;
 	short shader_permutation_index;
 	word pad12;
 	struct render_model_effect effect;
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
 	struct triangle_buffer const *triangle_buffer;
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffer;
 	struct bitmap_data const *lightmap;
 	real_matrix4x3 const *node_matrices;
@@ -114,10 +114,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	boolean sort_last;
 	boolean cortana_hack;
 	byte pad9E[2];
@@ -141,12 +141,12 @@ void rasterizer_set_vertex_shader_permutation(short vertex_shader_index, short v
 
 void rasterizer_set_pixel_shader(struct pixel_shader_definition const *definition)
 {
-	unsigned long const *words = (unsigned long const *)definition;
-	unsigned long index;
+	uint32_t const *words = (uint32_t const *)definition;
+	uint32_t index;
 
 	trace("rasterizer_set_pixel_shader");
 	for (index = 0; index < sizeof(*definition) / sizeof(*words); index++)
-		trace(" %lx", words[index]);
+		trace(" %x", words[index]);
 	trace("\n");
 }
 
@@ -165,11 +165,11 @@ void rasterizer_set_depth_range(real minimum, real maximum)
 void rasterizer_set_target(short target, short mipmap_index, pixel32 background_color, boolean clear,
 	boolean use_zbuffer)
 {
-	trace("rasterizer_set_target %d %d %lx %d %d\n", target, mipmap_index, (unsigned long)background_color, clear,
+	trace("rasterizer_set_target %d %d %x %d %d\n", target, mipmap_index, (uint32_t)background_color, clear,
 		use_zbuffer);
 }
 
-void rasterizer_set_stencil_mode(long mode) { trace("rasterizer_set_stencil_mode %ld\n", mode); }
+void rasterizer_set_stencil_mode(int32_t mode) { trace("rasterizer_set_stencil_mode %d\n", mode); }
 
 void rasterizer_secondary_render_target_debug(rectangle2d *bounds)
 {
@@ -187,17 +187,17 @@ void rasterizer_set_frustum_z(real near_z, real far_z)
 	trace("rasterizer_set_frustum_z %a %a\n", (double)near_z, (double)far_z);
 }
 
-union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, long bitmap_definition_index,
+union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, int32_t bitmap_definition_index,
 	short bitmap_sequence_index)
 {
-	trace("rasterizer_set_texture %d %d %d %ld %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
+	trace("rasterizer_set_texture %d %d %d %d %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
 		bitmap_sequence_index);
 	return NULL;
 }
 
-boolean rasterizer_set_texture_direct(short stage, long bitmap_group_index, short bitmap_index)
+boolean rasterizer_set_texture_direct(short stage, int32_t bitmap_group_index, short bitmap_index)
 {
-	trace("rasterizer_set_texture_direct %d %ld %d\n", stage, bitmap_group_index, bitmap_index);
+	trace("rasterizer_set_texture_direct %d %d %d\n", stage, bitmap_group_index, bitmap_index);
 	return TRUE;
 }
 
@@ -211,7 +211,7 @@ short rasterizer_transparent_geometry_get_primary_vertex_type(struct transparent
 void rasterizer_transparent_geometry_group_draw__internal(struct transparent_geometry_group const *group,
 	boolean has_lightmap)
 {
-	trace("rasterizer_transparent_geometry_group_draw__internal %ld %d\n", group->triangle_count, has_lightmap);
+	trace("rasterizer_transparent_geometry_group_draw__internal %d %d\n", group->triangle_count, has_lightmap);
 }
 
 void shader_texture_animation_evaluate(struct shader_texture_animation const *animation,
@@ -231,24 +231,24 @@ void rasterizer_model_end(void) { trace("rasterizer_model_end\n"); }
 
 void rasterizer_model_begin(struct rasterizer_model_begin_parameters const *parameters, boolean is_dynamic)
 {
-	trace("rasterizer_model_begin %lx %d %d %a %d %d %d\n", parameters->geometry_flags,
+	trace("rasterizer_model_begin %x %d %d %a %d %d %d\n", parameters->geometry_flags,
 		parameters->skinning.node_matrix_count, parameters->lighting.point_light_count,
 		(double)parameters->base_map_scale.i, parameters->animation.colors != NULL, parameters->effect.type,
 		is_dynamic);
 }
 
 void rasterizer_model_draw(struct shader *shader, short shader_permutation_index,
-	struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index, long triangle_count,
-	struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index)
+	struct triangle_buffer const *triangle_buffer, int32_t dynamic_triangle_buffer_index, int32_t triangle_count,
+	struct vertex_buffer const *vertex_buffer, int32_t dynamic_vertex_buffer_index)
 {
 	(void)shader; (void)triangle_buffer; (void)vertex_buffer;
-	trace("rasterizer_model_draw %d %ld %ld %ld\n", shader_permutation_index, dynamic_triangle_buffer_index,
+	trace("rasterizer_model_draw %d %d %d %d\n", shader_permutation_index, dynamic_triangle_buffer_index,
 		triangle_count, dynamic_vertex_buffer_index);
 }
 
-void SetRenderStateSmart(D3DRENDERSTATETYPE state, unsigned long value)
+void SetRenderStateSmart(D3DRENDERSTATETYPE state, uint32_t value)
 {
-	trace("SetRenderStateSmart %d %lu\n", (int)state, value);
+	trace("SetRenderStateSmart %d %u\n", (int)state, value);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, state, value);
 }
 

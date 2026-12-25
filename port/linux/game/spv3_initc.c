@@ -44,13 +44,13 @@ static char const *spv3_initc_element(
 	char const *end,
 	char const *tag,
 	char *value,
-	long size)
+	int32_t size)
 {
 	char open[32];
 	char close[32];
 	char const *start;
 	char const *stop;
-	long length;
+	int32_t length;
 
 	snprintf(open, sizeof(open), "<%s>", tag);
 	snprintf(close, sizeof(close), "</%s>", tag);
@@ -65,8 +65,8 @@ static char const *spv3_initc_element(
 		start++;
 	while (stop > start && (stop[-1] == ' ' || stop[-1] == '\t' || stop[-1] == '\r' || stop[-1] == '\n'))
 		stop--;
-	length = (long)(stop - start);
-	if (length <= 0 || length >= size || (long)strspn(start, "abcdefghijklmnopqrstuvwxyz"
+	length = (int32_t)(stop - start);
+	if (length <= 0 || length >= size || (int32_t)strspn(start, "abcdefghijklmnopqrstuvwxyz"
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") < length)
 	{
 		return NULL;

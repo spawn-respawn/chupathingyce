@@ -209,10 +209,10 @@ enum
 boolean h2_rules_sky_layer_fog_at(void const *shader, float maximum_density, float const atmospheric[3], float *density,
 	float colour[3]);   /* (port/linux/game/halo2/h2_rules.c) */
 boolean halo2_glass_pass_set(void const *glass, float fade);   /* (port/linux/game/halo2/h2_bugfix1.c) */
-long halo2_glass_pass_illumination_map(void const *glass);
+int32_t halo2_glass_pass_illumination_map(void const *glass);
 void halo2_glass_pass_clear(void);
 boolean halo2_glass_pass_one_sided(void const *glass);
-long halo2_glass_detail_map(void const *glass, long detail_map);
+int32_t halo2_glass_detail_map(void const *glass, int32_t detail_map);
 #endif
 
 enum
@@ -3051,7 +3051,7 @@ void rasterizer_transparent_geometry_group_draw(
 									vsh_constants__texanim[map_index*2+1][3] = 0.0f;
 								}
 							}
-							HALO2({ boolean h2_emblem_stand_in(long); struct bitmap_data *h2_emblem_object_bitmap(long); struct bitmap_data *h2_emblem; if (shader_transparent_chicago->chicago.maps.count > 0 && h2_emblem_stand_in(TAG_BLOCK_GET_ELEMENT(&shader_transparent_chicago->chicago.maps, 0, struct shader_transparent_chicago_map)->map.index)) { if ((h2_emblem = h2_emblem_object_bitmap(group->object_index)) != NULL) rasterizer_set_texture_bitmap_data(0, h2_emblem); vsh_constants__texanim[0][3] = 0.0f; vsh_constants__texanim[1][3] = 0.0f; } }) /* (a Halo 2 player's emblem on its armour: h2_emblem.c) */
+							HALO2({ boolean h2_emblem_stand_in(int32_t); struct bitmap_data *h2_emblem_object_bitmap(int32_t); struct bitmap_data *h2_emblem; if (shader_transparent_chicago->chicago.maps.count > 0 && h2_emblem_stand_in(TAG_BLOCK_GET_ELEMENT(&shader_transparent_chicago->chicago.maps, 0, struct shader_transparent_chicago_map)->map.index)) { if ((h2_emblem = h2_emblem_object_bitmap(group->object_index)) != NULL) rasterizer_set_texture_bitmap_data(0, h2_emblem); vsh_constants__texanim[0][3] = 0.0f; vsh_constants__texanim[1][3] = 0.0f; } }) /* (a Halo 2 player's emblem on its armour: h2_emblem.c) */
 							result = IDirect3DDevice8_SetVertexShaderConstant(
 								global_d3d_device,
 								VSH_CONSTANTS__TEXANIM_OFFSET,
@@ -3809,7 +3809,7 @@ void rasterizer_transparent_geometry_group_draw(
 										meter->flash_extension_source-1];
 							}
 							/* port: a Halo 2 weapon's meter, filled to its weapon's heat or rounds (h2_weapon_counter.c) */
-							HALO2({ real h2_weapon_meter_value(void const *, long, real); meter_value = h2_weapon_meter_value(meter, group->object_index, meter_value); })
+							HALO2({ real h2_weapon_meter_value(void const *, int32_t, real); meter_value = h2_weapon_meter_value(meter, group->object_index, meter_value); })
 
 							if (rasterizer_debug_options.debug_meter_shader_enabled)
 							{

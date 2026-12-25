@@ -1029,7 +1029,7 @@ laid): no longer permanent, then its block in the decal vertex cache let go,
 which deletes the decal with it. A bare decal_delete would leave the cache
 holding a block for a decal that is gone */
 void decal_delete_permanent(
-	long decal_index)
+	int32_t decal_index)
 {
 	struct decal_datum *decal= DECAL_GET(decal_index);
 

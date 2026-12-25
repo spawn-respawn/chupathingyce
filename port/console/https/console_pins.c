@@ -119,7 +119,7 @@ static int string(struct json *json, const char **text, int *length)
 }
 
 /* a whole number from 0 to 2^32 - 1 */
-static int number(struct json *json, unsigned long *value)
+static int number(struct json *json, uint32_t *value)
 {
 	int digits = 0;
 
@@ -127,9 +127,9 @@ static int number(struct json *json, unsigned long *value)
 	*value = 0;
 	while (json->at < json->end && *json->at >= '0' && *json->at <= '9')
 	{
-		if (digits++ >= 10 || *value > (0xffffffffUL - (unsigned long)(*json->at - '0')) / 10)
+		if (digits++ >= 10 || *value > (0xffffffffUL - (uint32_t)(*json->at - '0')) / 10)
 			return 0;
-		*value = *value * 10 + (unsigned long)(*json->at++ - '0');
+		*value = *value * 10 + (uint32_t)(*json->at++ - '0');
 	}
 	return digits > 0 && (json->at >= json->end || (*json->at != '.' && *json->at != 'e' && *json->at != 'E'));
 }
@@ -158,7 +158,7 @@ static int skip(struct json *json, int depth)
 {
 	const char *text;
 	int length;
-	unsigned long value;
+	uint32_t value;
 
 	if (depth > SKIP_DEPTH)
 		return 0;
@@ -262,13 +262,13 @@ static int hosts(struct json *json, const char *host, struct console_pins *pins,
 	return take(json, '}');
 }
 
-static int parse(const char *host, const char *document, unsigned long size, struct console_pins *pins,
-	unsigned long *epoch, const char **why)
+static int parse(const char *host, const char *document, uint32_t size, struct console_pins *pins,
+	uint32_t *epoch, const char **why)
 {
 	struct json json;
 	const char *name;
 	int length, found = 0, have_format = 0, have_serial = 0, have_epoch = 0;
-	unsigned long value;
+	uint32_t value;
 
 	json.at = document;
 	json.end = document + size;
@@ -332,11 +332,11 @@ static int parse(const char *host, const char *document, unsigned long size, str
 
 /* ---------- public code */
 
-int console_pins_check(const char *host, const char *document, unsigned long size, const char *signature_text,
-	unsigned long signature_length, struct console_pins *pins, const char **why)
+int console_pins_check(const char *host, const char *document, uint32_t size, const char *signature_text,
+	uint32_t signature_length, struct console_pins *pins, const char **why)
 {
 	unsigned char signature[CONSOLE_PINS_SIGNATURE_SIZE];
-	unsigned long epoch = 0;
+	uint32_t epoch = 0;
 	int signer = -1, index;
 
 	memset(pins, 0, sizeof(*pins));
@@ -386,7 +386,7 @@ int console_pins_check(const char *host, const char *document, unsigned long siz
 	return 1;
 }
 
-int console_pins_check_signed(const char *host, const char *signed_form, unsigned long size,
+int console_pins_check_signed(const char *host, const char *signed_form, uint32_t size,
 	struct console_pins *pins, const char **why)
 {
 	memset(pins, 0, sizeof(*pins));

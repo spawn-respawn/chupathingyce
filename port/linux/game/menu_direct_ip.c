@@ -49,7 +49,7 @@ boolean pc_menu_direct_ip_recent_next(void);
 boolean pc_menu_direct_ip_keyboard(void);
 void pc_menu_direct_ip_typed(char const *text);
 boolean pc_menu_direct_ip_join(void);
-long ui_widget_port_active_screen_tag(void);
+int32_t ui_widget_port_active_screen_tag(void);
 void platform_log(char const *format, ...);
 
 /* (input.h's key_stroke modifier_flags: Control's, as menu_functions.c has it) */
@@ -110,7 +110,7 @@ static struct
 	short pointer_x, pointer_y;
 	/* the screen of widgets under it (System Link's): gone, it goes too
 	(a join found closes the menus for the lobby) */
-	long under_tag;
+	int32_t under_tag;
 	/* the keys typing into SERVER ADDRESS: the text, and what it was */
 	boolean typing;
 	char text[DIRECT_JOIN_TEXT_SIZE];
@@ -122,7 +122,7 @@ static void list_string(
 	char *text,
 	int size)
 {
-	long tag = tag_loaded('ustr', list);
+	int32_t tag = tag_loaded('ustr', list);
 	wchar_t const *string = tag != NONE ? unicode_string_list_get_string(tag, index) : NULL;
 	int used = 0;
 

@@ -3516,9 +3516,9 @@ void rasterizer_environment_glow_lightmap_begin(
 void rasterizer_environment_glow_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_glow", shader))
@@ -3527,7 +3527,7 @@ void rasterizer_environment_glow_draw(
 	real_vector4d texture_transform_constants[3];
 	real_rgb_color colour, glow;
 	real most;
-	long passes, pass;
+	int32_t passes, pass;
 
 	boolean halo2_glow;
 
@@ -3560,7 +3560,7 @@ void rasterizer_environment_glow_draw(
 		most = glow.blue;
 	if (!(most > 0.001f))
 		return;
-	passes = (long)ceilf(most - 0.001f);
+	passes = (int32_t)ceilf(most - 0.001f);
 	if (passes < 1)
 		passes = 1;
 	if (passes > 4)
@@ -3634,9 +3634,9 @@ pass goes on) */
 boolean rasterizer_environment_halo2_specular_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	int halo2_mode_material_specular(void const *shader, float bump_scale_u, float bump_scale_v);

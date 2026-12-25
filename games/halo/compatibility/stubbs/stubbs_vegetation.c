@@ -271,7 +271,7 @@ void stubbs_vegetation_render(
 	/* (the view's unit: the corn between it and the camera is left out, so
 	the field never hides Stubbs or his hand) */
 	{
-		long player_index = render.local_player_index != NONE ?
+		int32_t player_index = render.local_player_index != NONE ?
 			local_player_get_player_index(render.local_player_index) : NONE;
 		struct unit_datum *viewed = player_index != NONE ?
 			unit_try_and_get(player_get(player_index)->unit_index) : NULL;

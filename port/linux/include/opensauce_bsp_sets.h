@@ -62,7 +62,7 @@ boolean opensauce_bsp_sets_set_sky_set(
 /* the current BSP's chosen lightmap set's three directional lightmaps (their
 bitmaps' tag indices), FALSE if it has none */
 boolean opensauce_bsp_sets_directional_lightmaps(
-	long bitmaps[3]);
+	int32_t bitmaps[3]);
 
 #else
 

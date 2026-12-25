@@ -44,10 +44,10 @@ struct h3_animation_source;
 as a graph source, source filled in; NULL and why if it cannot be read */
 struct h3_animation_source *h3_animation_source_open(
 	struct h3_cache *cache,
-	long jmad_tag,
+	int32_t jmad_tag,
 	struct h2_graph_source *source,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 void h3_animation_source_close(
 	struct h3_animation_source *opened);
@@ -67,7 +67,7 @@ struct h2_graph *h3_animation_graph_make(
 	short const *node_parents,
 	short node_count,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the same from an open Halo 3 map where it holds the graph (a Halo 3
 level's own, h3_level.c: borrowed, not closed), else as above */
@@ -79,6 +79,6 @@ struct h2_graph *h3_animation_graph_make_from(
 	short const *node_parents,
 	short node_count,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 #endif

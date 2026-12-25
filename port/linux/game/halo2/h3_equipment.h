@@ -39,10 +39,10 @@ void h3_level_effects_clear(void);
 void h3_level_effect_add(char const *effect, float const point[3], float const forward[3]);
 /* (one of an effect scenery a script makes: its object name's index and its editor folder, NONE none - not played until
 h3_level_effects_scripted says it is made) */
-void h3_level_effect_add_scripted(char const *effect, float const point[3], float const forward[3], long object_name, long folder);
+void h3_level_effect_add_scripted(char const *effect, float const point[3], float const forward[3], int32_t object_name, int32_t folder);
 /* a script's object_create (made) or object_destroy of a named object or of an editor folder (NONE: not by that): the
 level's effect scenery of that name or folder plays from now, or no longer */
-void h3_level_effects_scripted(long object_name, long folder, boolean made);
+void h3_level_effects_scripted(int32_t object_name, int32_t folder, boolean made);
 /* the forward of the level's own effect nearest a point, within distance (one playing: not one that waits for a script);
 FALSE none (h2_particle_draw.c: a free particle's self acceleration given in its effect's coordinates) */
 boolean h3_level_effect_forward_near(float const point[3], float distance, float forward[3]);
@@ -52,11 +52,11 @@ cache: its values and its deployed object's read; the kind it is here (NONE:
 not usable) and the cache tag of what it deploys (NONE: nothing to make) */
 short h3_equipment_gather(
 	struct h3_cache *cache,
-	long pickup_tag,
-	long *deployed_tag);
+	int32_t pickup_tag,
+	int32_t *deployed_tag);
 
 /* (the level's make) the small explosion a deployed device of this model (hlmt) ends in, its effe tag in the cache; NONE */
-long h3_equipment_blast(struct h3_cache *cache, long model_tag);
+int32_t h3_equipment_blast(struct h3_cache *cache, int32_t model_tag);
 
 /* (the level's make) whether a pickup of this name ("bubbleshield_equipment")
 was gathered: the level makes it to carry and deploy */
@@ -73,7 +73,7 @@ deploys; the made tag's group and name, the kind's radius */
 void h3_equipment_made(
 	short kind,
 	short role,
-	unsigned long group,
+	uint32_t group,
 	char const *name,
 	float radius);
 
@@ -107,7 +107,7 @@ boolean h3_equipment_projectile_line(
 and an object: one of them inside it, the other outside */
 boolean h3_equipment_shields(
 	union real_point3d const *epicenter,
-	long object_index);
+	int32_t object_index);
 
 /* (main.c) "@equip ...": give P name | deploy [P] | drop name [distance] | state | status;
 FALSE: not one of this file's commands */
@@ -123,12 +123,12 @@ boolean h3_equipment_last_deployed(
 message of the kind (the host's, on a client: machine_index NONE) */
 unsigned short h3_equipment_net_entry_size(void);
 void h3_equipment_net_host_tick(void);
-void h3_equipment_net_send_all(long machine_index);
-void h3_equipment_net_handle(void const *entries, short count, long machine_index);
+void h3_equipment_net_send_all(int32_t machine_index);
+void h3_equipment_net_handle(void const *entries, short count, int32_t machine_index);
 
 /* (the host, network_damage.c) whether one of the host's bubble shields stands between a client's reported hit and
 its shooter (a shot: at is where it hit) or its explosion (at its epicenter, target the target's middle) */
-boolean h3_equipment_net_refuses_hit(long shooter_unit_index, boolean explosion, union real_point3d const *at,
+boolean h3_equipment_net_refuses_hit(int32_t shooter_unit_index, boolean explosion, union real_point3d const *at,
 	union real_point3d const *target);
 
 #endif

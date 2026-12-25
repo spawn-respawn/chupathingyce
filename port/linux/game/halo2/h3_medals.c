@@ -204,17 +204,17 @@ struct h3m_player
 static struct
 {
 	boolean tried, loaded;
-	long scenario_index;
-	unsigned long generation;
+	int32_t scenario_index;
+	uint32_t generation;
 
-	long event_count;
+	int32_t event_count;
 	struct h3m_event events[H3M_EVENTS];
 	wchar_t team_names[2][32];
 
-	long medal_count;
+	int32_t medal_count;
 	char medal_names[H3_MEDALS_MAXIMUM][H3M_NAME];
 	unsigned char *sprites[H3_MEDALS_MAXIMUM];
-	long sprite_width[H3_MEDALS_MAXIMUM], sprite_height[H3_MEDALS_MAXIMUM];
+	int32_t sprite_width[H3_MEDALS_MAXIMUM], sprite_height[H3_MEDALS_MAXIMUM];
 	boolean layout_known;
 	float medal_scale, medal_width;
 
@@ -222,19 +222,19 @@ static struct
 
 	struct
 	{
-		long count;
+		int32_t count;
 		short medals[H3_MEDALS_SHOWN];
-		long ticks[H3_MEDALS_SHOWN];
+		int32_t ticks[H3_MEDALS_SHOWN];
 	} shown[H3M_LOCAL_PLAYERS];
 
 	char lines[H3M_ANNOUNCER_LINES][H3M_SOUND];
-	long line_count;
-	long busy_until;
+	int32_t line_count;
+	int32_t busy_until;
 } h3m;
 
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 void platform_log(char const *format, ...);
-boolean h3_hud_messages_line(short local_player_index, wchar_t const *text, long entry);
+boolean h3_hud_messages_line(short local_player_index, wchar_t const *text, int32_t entry);
 char const *h3_maps_directory_of(char const *name);
 
 /* ---------- private code */
@@ -250,7 +250,7 @@ static boolean h3m_log(void)
 
 static void h3m_discard(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < H3_MEDALS_MAXIMUM; k++)
 	{
@@ -266,14 +266,14 @@ static void h3m_discard(void)
 
 /* UTF-8 as the game's characters (Halo 3's private-use glyphs, its font's
 pictures, left out: this engine's message font has none of them) */
-static void h3m_wide(wchar_t *out, long size, char const *in)
+static void h3m_wide(wchar_t *out, int32_t size, char const *in)
 {
 	unsigned char const *p = (unsigned char const *)in;
-	long n = 0;
+	int32_t n = 0;
 
 	while (p && *p && n < size - 1)
 	{
-		unsigned long c = *p++;
+		uint32_t c = *p++;
 
 		if (c >= 0xF0)
 		{
@@ -282,7 +282,7 @@ static void h3m_wide(wchar_t *out, long size, char const *in)
 			continue;
 		}
 		if (c >= 0xE0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80)
-			c = ((c & 0x0F) << 12) | ((unsigned long)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
+			c = ((c & 0x0F) << 12) | ((uint32_t)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
 		else if (c >= 0xC0 && (p[0] & 0xC0) == 0x80)
 			c = ((c & 0x1F) << 6) | (p[0] & 0x3F), p += 1;
 		else if (c >= 0x80)
@@ -298,9 +298,9 @@ static void h3m_wide(wchar_t *out, long size, char const *in)
 	out[n] = 0;
 }
 
-static long h3m_medal_named(char const *name)
+static int32_t h3m_medal_named(char const *name)
 {
-	long k;
+	int32_t k;
 
 	if (!name || !name[0])
 		return NONE;
@@ -315,12 +315,12 @@ static long h3m_medal_named(char const *name)
 /* the medal sheet's sprites: sequence k's first sprite's rectangle (a
 bitmap's sequences at 0x54, 0x40 each; a sequence's sprites at 0x34, 0x20
 each, left right top bottom at 8 - as h3_hud.c's sprites) */
-static void h3m_sprites_read(struct h3_cache *cache, long bitmap_tag)
+static void h3m_sprites_read(struct h3_cache *cache, int32_t bitmap_tag)
 {
 	struct h3_cache_tag t;
 	unsigned char *pixels = NULL;
-	unsigned long width = 0, height = 0, sequences = 0;
-	long sequence_count = 0, k, made = 0;
+	uint32_t width = 0, height = 0, sequences = 0;
+	int32_t sequence_count = 0, k, made = 0;
 
 	if (bitmap_tag == NONE || !h3_cache_tag_get(cache, bitmap_tag, &t) || t.group_tag != 'bitm')
 		return;
@@ -334,22 +334,22 @@ static void h3m_sprites_read(struct h3_cache *cache, long bitmap_tag)
 	{
 		for (k = 0; k < sequence_count && k < h3m.medal_count; k++)
 		{
-			long sprite_count = 0, x0, x1, y0, y1, y;
-			unsigned long sprites = 0;
+			int32_t sprite_count = 0, x0, x1, y0, y1, y;
+			uint32_t sprites = 0;
 			float rect[4];
 			unsigned char const *p;
 
-			if (!h3_cache_block(cache, sequences + 0x40 * (unsigned long)k + 0x34, 0x20, &sprite_count, &sprites) || sprite_count < 1 ||
+			if (!h3_cache_block(cache, sequences + 0x40 * (uint32_t)k + 0x34, 0x20, &sprite_count, &sprites) || sprite_count < 1 ||
 				!(p = h3_cache_at(cache, sprites, 0x20)))
 			{
 				continue;
 			}
 			memcpy(rect, p + 8, sizeof(rect));
-			x0 = (long)(rect[0] * (float)width + 0.5f);
-			x1 = (long)(rect[1] * (float)width + 0.5f);
-			y0 = (long)(rect[2] * (float)height + 0.5f);
-			y1 = (long)(rect[3] * (float)height + 0.5f);
-			if (x0 < 0 || y0 < 0 || x1 > (long)width || y1 > (long)height || x1 <= x0 || y1 <= y0 || x1 - x0 > 512 || y1 - y0 > 512)
+			x0 = (int32_t)(rect[0] * (float)width + 0.5f);
+			x1 = (int32_t)(rect[1] * (float)width + 0.5f);
+			y0 = (int32_t)(rect[2] * (float)height + 0.5f);
+			y1 = (int32_t)(rect[3] * (float)height + 0.5f);
+			if (x0 < 0 || y0 < 0 || x1 > (int32_t)width || y1 > (int32_t)height || x1 <= x0 || y1 <= y0 || x1 - x0 > 512 || y1 - y0 > 512)
 				continue;
 			h3m.sprites[k] = malloc((size_t)(x1 - x0) * (size_t)(y1 - y0) * 4);
 			if (!h3m.sprites[k])
@@ -357,33 +357,33 @@ static void h3m_sprites_read(struct h3_cache *cache, long bitmap_tag)
 			h3m.sprite_width[k] = x1 - x0;
 			h3m.sprite_height[k] = y1 - y0;
 			for (y = 0; y < y1 - y0; y++)
-				memcpy(h3m.sprites[k] + 4 * y * (x1 - x0), pixels + 4 * ((y0 + y) * (long)width + x0), (size_t)(x1 - x0) * 4);
+				memcpy(h3m.sprites[k] + 4 * y * (x1 - x0), pixels + 4 * ((y0 + y) * (int32_t)width + x0), (size_t)(x1 - x0) * 4);
 			made++;
 		}
 	}
 	h3_bitmap_free(pixels);
-	platform_log("h3 medals: %s: %ld of its %ld pictures taken for the %ld medals", h3_cache_tag_name(cache, bitmap_tag), made, sequence_count,
+	platform_log("h3 medals: %s: %d of its %d pictures taken for the %d medals", h3_cache_tag_name(cache, bitmap_tag), made, sequence_count,
 		h3m.medal_count);
 }
 
 static void h3m_read(struct h3_cache *cache)
 {
 	static unsigned short const lists[H3M_KINDS] = { 0x88, 0x94, 0xA0, 0xAC, 0xB8, 0xC4, 0xD0, 0xDC, 0xE8, 0xF4, 0x100 };
-	long hud = h3_cache_find_tag(cache, 'chgd', NULL), globals = h3_cache_find_tag(cache, 'mulg', NULL);
+	int32_t hud = h3_cache_find_tag(cache, 'chgd', NULL), globals = h3_cache_find_tag(cache, 'mulg', NULL);
 	struct h3_cache_tag t;
-	long count, kind, k, first = 0, range = 0, with_text = 0, with_sound = 0, with_medal = 0;
-	unsigned long skins, names, runtime, elements;
+	int32_t count, kind, k, first = 0, range = 0, with_text = 0, with_sound = 0, with_medal = 0;
+	uint32_t skins, names, runtime, elements;
 
 	/* the medals: their names, their sheet */
 	if (hud != NONE && h3_cache_tag_get(cache, hud, &t) && h3_cache_block(cache, t.address, 0x1C8, &count, &skins) && count > 0)
 	{
-		long sheet = h3_cache_reference(cache, skins + 0x15C), attribute_count;
-		unsigned long attributes;
+		int32_t sheet = h3_cache_reference(cache, skins + 0x15C), attribute_count;
+		uint32_t attributes;
 
 		if (h3_cache_block(cache, skins + 0x16C, 4, &count, &names))
 		{
 			for (k = 0; k < count && k < H3_MEDALS_MAXIMUM; k++)
-				snprintf(h3m.medal_names[k], sizeof(h3m.medal_names[k]), "%s", h3_cache_string(cache, h3_cache_read32(cache, names + 4 * (unsigned long)k)));
+				snprintf(h3m.medal_names[k], sizeof(h3m.medal_names[k]), "%s", h3_cache_string(cache, h3_cache_read32(cache, names + 4 * (uint32_t)k)));
 			h3m.medal_count = k;
 		}
 		if (h3_cache_block(cache, skins + 0x74, 0x60, &attribute_count, &attributes) && attribute_count > 0)
@@ -407,12 +407,12 @@ static void h3m_read(struct h3_cache *cache)
 			continue;
 		for (k = 0; k < count && h3m.event_count < H3M_EVENTS; k++)
 		{
-			unsigned long at = elements + 0x104 * (unsigned long)k;
+			uint32_t at = elements + 0x104 * (uint32_t)k;
 			unsigned char const *e = h3_cache_at(cache, at, 0x40);
 			struct h3m_event *event = &h3m.events[h3m.event_count];
-			unsigned long display, medal;
+			uint32_t display, medal;
 			char const *text;
-			long sound;
+			int32_t sound;
 
 			if (!e)
 				break;
@@ -421,8 +421,8 @@ static void h3m_read(struct h3_cache *cache)
 			event->flags = (unsigned short)(e[0] | (e[1] << 8));
 			event->event = (short)(e[4] | (e[5] << 8));
 			event->audience = e[6];
-			display = (unsigned long)e[0x10] | (unsigned long)e[0x11] << 8 | (unsigned long)e[0x12] << 16 | (unsigned long)e[0x13] << 24;
-			medal = (unsigned long)e[0x14] | (unsigned long)e[0x15] << 8 | (unsigned long)e[0x16] << 16 | (unsigned long)e[0x17] << 24;
+			display = (uint32_t)e[0x10] | (uint32_t)e[0x11] << 8 | (uint32_t)e[0x12] << 16 | (uint32_t)e[0x13] << 24;
+			medal = (uint32_t)e[0x14] | (uint32_t)e[0x15] << 8 | (uint32_t)e[0x16] << 16 | (uint32_t)e[0x17] << 24;
 			event->medal = (short)h3m_medal_named(medal ? h3_cache_string(cache, medal) : NULL);
 			if (!(event->flags & 2) && (text = h3_cache_locale_text(cache, display, first, range)) != NULL)
 				h3m_wide(event->text, H3M_TEXT, text);
@@ -437,7 +437,7 @@ static void h3m_read(struct h3_cache *cache)
 	}
 	/* (the teams' names: the multiplayer text's, by their string ids' names) */
 	h3m.team_names[0][0] = h3m.team_names[1][0] = 0;
-	platform_log("h3 medals: %s: %ld events (%ld with text, %ld with a sound, %ld with a medal), %ld medals (scale %.2f, width %.0f%s)",
+	platform_log("h3 medals: %s: %d events (%d with text, %d with a sound, %d with a medal), %d medals (scale %.2f, width %.0f%s)",
 		h3_cache_name(cache), h3m.event_count, with_text, with_sound, with_medal, h3m.medal_count, h3m.medal_scale, h3m.medal_width,
 		h3m.layout_known ? "" : ": not used");
 	if (h3m_log())
@@ -479,16 +479,16 @@ static void h3m_load(void)
 	h3m.loaded = h3m.event_count > 0;
 }
 
-static struct h3m_player *h3m_player(long player_index)
+static struct h3m_player *h3m_player(int32_t player_index)
 {
-	long absolute = player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute = player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 
 	return absolute >= 0 && absolute < H3M_PLAYERS ? &h3m.players[absolute] : NULL;
 }
 
 static void h3m_announce(char const *sound)
 {
-	long k;
+	int32_t k;
 
 	if (!sound || !sound[0])
 		return;
@@ -504,7 +504,7 @@ static void h3m_announce(char const *sound)
 
 static void h3m_announcer_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	/* (a new game or map: the game time went back) */
 	if (h3m.busy_until > now + 60 * 30)
@@ -512,7 +512,7 @@ static void h3m_announcer_update(void)
 	while (h3m.line_count > 0 && now >= h3m.busy_until)
 	{
 		char name[H3M_SOUND];
-		long ticks;
+		int32_t ticks;
 
 		memcpy(name, h3m.lines[0], sizeof(name));
 		memmove(h3m.lines[0], h3m.lines[1], sizeof(h3m.lines[0]) * (size_t)(h3m.line_count - 1));
@@ -525,9 +525,9 @@ static void h3m_announcer_update(void)
 	}
 }
 
-static void h3m_show(short local_player_index, long medal)
+static void h3m_show(short local_player_index, int32_t medal)
 {
-	long k;
+	int32_t k;
 
 	if (local_player_index < 0 || local_player_index >= H3M_LOCAL_PLAYERS || medal < 0 || medal >= h3m.medal_count)
 		return;
@@ -543,7 +543,7 @@ static void h3m_show(short local_player_index, long medal)
 	h3m.shown[local_player_index].count++;
 }
 
-static void h3m_append(wchar_t *out, long out_count, long *length, wchar_t const *text)
+static void h3m_append(wchar_t *out, int32_t out_count, int32_t *length, wchar_t const *text)
 {
 	while (text && *text && *length < out_count - 1)
 		out[(*length)++] = *text++;
@@ -551,18 +551,18 @@ static void h3m_append(wchar_t *out, long out_count, long *length, wchar_t const
 }
 
 /* an event's line with its names put in */
-static void h3m_line(struct h3m_event const *event, long cause_player_index, long effect_player_index, wchar_t *out, long out_count)
+static void h3m_line(struct h3m_event const *event, int32_t cause_player_index, int32_t effect_player_index, wchar_t *out, int32_t out_count)
 {
 	wchar_t const *text = event->text;
 	struct player_datum *cause = cause_player_index != NONE ? player_try_and_get(cause_player_index) : NULL;
 	struct player_datum *effect = effect_player_index != NONE ? player_try_and_get(effect_player_index) : NULL;
-	long length = 0;
+	int32_t length = 0;
 
 	out[0] = 0;
 	while (*text && length < out_count - 1)
 	{
 		wchar_t const *name = NULL;
-		long skip = 0;
+		int32_t skip = 0;
 
 		if (!wcsncmp(text, L"#cause_player", 13))
 			name = cause ? cause->name : L"", skip = 13;
@@ -588,14 +588,14 @@ the most particular audience he is in - his own as the cause or effect
 player, else his team's (a team game's), else everyone's -, the announcer's
 line of that entry once, and the entry's medal: counted for the cause
 player, shown on his HUD if he is here */
-static void h3m_event_tell(int kind, int event, long cause_player_index, long effect_player_index)
+static void h3m_event_tell(int kind, int event, int32_t cause_player_index, int32_t effect_player_index)
 {
 	boolean teams = game_engine_has_teams();
 	struct player_datum *cause = cause_player_index != NONE ? player_try_and_get(cause_player_index) : NULL;
 	struct player_datum *effect = effect_player_index != NONE ? player_try_and_get(effect_player_index) : NULL;
 	char const *sound = NULL;
 	short local;
-	long k;
+	int32_t k;
 
 	/* the medal: the cause player's entry's */
 	for (k = 0; k < h3m.event_count; k++)
@@ -608,16 +608,16 @@ static void h3m_event_tell(int kind, int event, long cause_player_index, long ef
 		if ((record = h3m_player(cause_player_index)) != NULL && record->counts[e->medal] < 255)
 			record->counts[e->medal]++;
 		if (h3m_log())
-			platform_log("h3 medals: player %ld: %s (%d)", cause_player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(cause_player_index) : -1L,
+			platform_log("h3 medals: player %d: %s (%d)", cause_player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(cause_player_index) : -1L,
 				h3m.medal_names[e->medal], record ? (int)record->counts[e->medal] : 0);
 		break;
 	}
 	for (local = 0; local < H3M_LOCAL_PLAYERS; local++)
 	{
-		long player_index = local_player_get_player_index(local);
+		int32_t player_index = local_player_get_player_index(local);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		unsigned char audiences[5];
-		long audience_count = 0, a;
+		int32_t audience_count = 0, a;
 		struct h3m_event const *found = NULL;
 
 		if (!player)
@@ -649,7 +649,7 @@ static void h3m_event_tell(int kind, int event, long cause_player_index, long ef
 
 			h3m_line(found, cause_player_index, effect_player_index, line, NUMBEROF(line));
 			/* (drawn as Halo 3 draws its event lines where h3_hud_messages.c does) */
-			if (line[0] && !h3_hud_messages_line(local, line, (long)(found - h3m.events)))
+			if (line[0] && !h3_hud_messages_line(local, line, (int32_t)(found - h3m.events)))
 				hud_print_message(local, line);
 		}
 		if (found->medal != NONE && found->audience == H3M_AUDIENCE_CAUSE_PLAYER)
@@ -664,16 +664,16 @@ static void h3m_event_tell(int kind, int event, long cause_player_index, long ef
 		h3m_announce(sound);
 }
 
-static boolean h3m_unit_carries_flag(long unit_index)
+static boolean h3m_unit_carries_flag(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
-	long k;
+	int32_t k;
 
 	if (!unit)
 		return FALSE;
 	for (k = 0; k < MAXIMUM_WEAPONS_PER_UNIT; k++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[k];
+		int32_t weapon_index = unit->unit.weapon_object_indices[k];
 
 		if (weapon_index != NONE && object_try_and_get(weapon_index) && weapon_is_flag(weapon_index))
 			return TRUE;
@@ -683,10 +683,10 @@ static boolean h3m_unit_carries_flag(long unit_index)
 
 /* the kind of the weapon a unit holds, by its tag's name (the level's
 weapons carry Halo 3's names) */
-static int h3m_unit_weapon(long unit_index)
+static int h3m_unit_weapon(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
-	long weapon_index;
+	int32_t weapon_index;
 	struct object_datum *weapon;
 	char const *name;
 
@@ -712,11 +712,11 @@ static int h3m_unit_weapon(long unit_index)
 }
 
 /* whether no player of a team has a living unit */
-static boolean h3m_team_dead(long team_index, long but_player_index)
+static boolean h3m_team_dead(int32_t team_index, int32_t but_player_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long players = 0;
+	int32_t players = 0;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -766,9 +766,9 @@ void h3_medals_update(void)
 	}
 }
 
-short h3_medals_damage_marks(long unit_index, struct damage_data const *damage, short category)
+short h3_medals_damage_marks(int32_t unit_index, struct damage_data const *damage, short category)
 {
-	boolean unit_unsuspecting_h2(long unit_index, real_vector3d const *direction);
+	boolean unit_unsuspecting_h2(int32_t unit_index, real_vector3d const *direction);
 	struct damage_effect_definition const *definition;
 	short marks = (short)(category & 0xFF);
 
@@ -782,7 +782,7 @@ short h3_medals_damage_marks(long unit_index, struct damage_data const *damage, 
 	return marks;
 }
 
-boolean h3_medals_kill_told(long killing_player_index, long killing_object_index, long dead_player_index, boolean friendly_fire)
+boolean h3_medals_kill_told(int32_t killing_player_index, int32_t killing_object_index, int32_t dead_player_index, boolean friendly_fire)
 {
 	struct player_datum *killer = killing_player_index != NONE ? player_try_and_get(killing_player_index) : NULL;
 	struct player_datum *dead = dead_player_index != NONE ? player_try_and_get(dead_player_index) : NULL;
@@ -847,8 +847,8 @@ boolean h3_medals_kill_told(long killing_player_index, long killing_object_index
 	else if (weapon == H3M_WEAPON_SWORD)
 		weapon = H3M_WEAPON_OTHER;
 	if (h3m_log())
-		platform_log("h3 medals: kill by %08lx of %08lx: category %d marks %x weapon %d -> event %d, chain %d spree %d, victim's spree %d",
-			(unsigned long)killing_player_index, (unsigned long)dead_player_index, (int)category, (unsigned)marks, weapon, event, (int)chain,
+		platform_log("h3 medals: kill by %08x of %08x: category %d marks %x weapon %d -> event %d, chain %d spree %d, victim's spree %d",
+			(uint32_t)killing_player_index, (uint32_t)dead_player_index, (int)category, (unsigned)marks, weapon, event, (int)chain,
 			(int)spree, (int)victim_spree);
 	h3m_event_tell(H3M_KIND_GENERAL, event, killing_player_index, dead_player_index);
 	if (kind_flavor != NONE)
@@ -883,48 +883,48 @@ boolean h3_medals_kill_told(long killing_player_index, long killing_object_index
 	return TRUE;
 }
 
-void h3_medals_flag_captured(long player_index)
+void h3_medals_flag_captured(int32_t player_index)
 {
 	if (h3_medals_level() && player_index != NONE)
 		h3m_event_tell(H3M_KIND_FLAVOR, H3M_FLAVOR_FLAG_SCORE, player_index, NONE);
 }
 
-void h3_medals_bomb_planted(long player_index)
+void h3_medals_bomb_planted(int32_t player_index)
 {
 	if (h3_medals_level() && player_index != NONE)
 		h3m_event_tell(H3M_KIND_FLAVOR, H3M_FLAVOR_BOMB_PLANTED, player_index, NONE);
 }
 
-long h3_medals_count(void)
+int32_t h3_medals_count(void)
 {
 	return h3_medals_level() ? h3m.medal_count : 0;
 }
 
-char const *h3_medals_name(long medal)
+char const *h3_medals_name(int32_t medal)
 {
 	return medal >= 0 && medal < h3m.medal_count ? h3m.medal_names[medal] : "";
 }
 
-long h3_medals_player_count(long player_index, long medal)
+int32_t h3_medals_player_count(int32_t player_index, int32_t medal)
 {
 	struct h3m_player const *record = h3m_player(player_index);
 
-	return record && medal >= 0 && medal < h3m.medal_count ? (long)record->counts[medal] : 0;
+	return record && medal >= 0 && medal < h3m.medal_count ? (int32_t)record->counts[medal] : 0;
 }
 
-long h3_medals_player_total(long player_index)
+int32_t h3_medals_player_total(int32_t player_index)
 {
 	struct h3m_player const *record = h3m_player(player_index);
-	long total = 0, k;
+	int32_t total = 0, k;
 
 	for (k = 0; record && k < h3m.medal_count; k++)
 		total += record->counts[k];
 	return total;
 }
 
-long h3_medals_shown(short local_player_index, long *medals, float *seconds, long room)
+int32_t h3_medals_shown(short local_player_index, int32_t *medals, float *seconds, int32_t room)
 {
-	long now = game_time_get(), count = 0, k;
+	int32_t now = game_time_get(), count = 0, k;
 
 	if (local_player_index < 0 || local_player_index >= H3M_LOCAL_PLAYERS || !h3m.loaded)
 		return 0;
@@ -933,7 +933,7 @@ long h3_medals_shown(short local_player_index, long *medals, float *seconds, lon
 		h3m.shown[local_player_index].count = 0;
 	for (k = 0; k < h3m.shown[local_player_index].count && count < room; k++)
 	{
-		long age = now - h3m.shown[local_player_index].ticks[k];
+		int32_t age = now - h3m.shown[local_player_index].ticks[k];
 
 		if (age < 0 || age >= H3M_SHOWN_TICKS)
 			continue;
@@ -944,7 +944,7 @@ long h3_medals_shown(short local_player_index, long *medals, float *seconds, lon
 	return count;
 }
 
-boolean h3_medals_sprite(long medal, unsigned char const **rgba, long *width, long *height)
+boolean h3_medals_sprite(int32_t medal, unsigned char const **rgba, int32_t *width, int32_t *height)
 {
 	if (medal < 0 || medal >= h3m.medal_count || !h3m.sprites[medal])
 		return FALSE;
@@ -966,7 +966,7 @@ boolean h3_medals_layout(float *scale, float *width)
 /* (h3_hud_messages.c) the event lists an entry at a time, in the order
 read: its list, event and audience, its words and its sound's name (either
 NULL: not wanted). FALSE past the last */
-boolean h3_medals_event_entry(long index, int *kind, int *event, int *audience, wchar_t const **text, char const **sound)
+boolean h3_medals_event_entry(int32_t index, int *kind, int *event, int *audience, wchar_t const **text, char const **sound)
 {
 	if (!h3m.loaded || index < 0 || index >= h3m.event_count)
 		return FALSE;

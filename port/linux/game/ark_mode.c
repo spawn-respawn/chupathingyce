@@ -49,7 +49,7 @@ void platform_show_message(char const *title, char const *text);
 #define ARK_JOIN_FROM_HALO3 ARK_HALO3_DISPLAY_NAME " doesn't join online games yet. " \
 	"Pick another mode in the setup screen to play online."
 
-int ark_files_halo3_folder(char *path, unsigned long size);
+int ark_files_halo3_folder(char *path, uint32_t size);
 void h3_cache_check_folder(char const *host_folder, char const *maps_directory);
 
 int ark_mode_game(
@@ -208,7 +208,7 @@ static void ark_mode_header_name(
 boolean ark_mode_map_path(
 	char const *map_name,
 	char *path,
-	long size)
+	int32_t size)
 {
 	char source[300], why[MAP_LOADER_WHY_SIZE], file[64];
 	char const *name = ark_mode_file_name(map_name, file, sizeof(file));
@@ -248,8 +248,8 @@ boolean ark_mode_direct_header(
 }
 
 boolean ark_mode_direct_read(
-	unsigned long offset,
-	unsigned long size,
+	uint32_t offset,
+	uint32_t size,
 	void *buffer)
 {
 	return ark_mode_halo3_active() && h3_level_direct_read(offset, size, buffer);
@@ -268,10 +268,10 @@ void ark_mode_direct_unload(
 boolean ark_mode_direct_make(
 	char const *map_name,
 	void *tags,
-	unsigned long room,
+	uint32_t room,
 	void *header,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	char file[64];
 	char const *name = ark_mode_file_name(map_name, file, sizeof(file));
@@ -298,7 +298,7 @@ boolean ark_mode_direct_make(
 	made = h3_level_direct_make(name, (unsigned char *)tags, room, header, why, why_size);
 	if (made)
 	{
-		unsigned long came_to;
+		uint32_t came_to;
 
 		ark_mode_header_name(header, map_name);
 		/* (the room it came to, for its next make this run: header 0x730) */

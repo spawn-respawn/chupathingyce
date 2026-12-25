@@ -91,7 +91,7 @@ static void h3_particle_accelerate_log(struct particle_datum const *particle, fl
 	static int lines, near_read;
 	static float near_point[4];
 
-	if (!h3_particle_log_wanted() || lines >= 20000 || (long)particle->age == (long)(particle->age - dt))
+	if (!h3_particle_log_wanted() || lines >= 20000 || (int32_t)particle->age == (int32_t)(particle->age - dt))
 		return;
 	if (!near_read)
 	{
@@ -105,9 +105,9 @@ static void h3_particle_accelerate_log(struct particle_datum const *particle, fl
 		(particle->position.z - near_point[2]) * (particle->position.z - near_point[2]) > near_point[3] * near_point[3])
 		return;
 	lines++;
-	platform_log("h3 particle motion: particle %04x tag %lx object %lx age %.2f of %.2f at %.3f %.3f %.3f velocity %.3f %.3f %.3f "
-		"acceleration %.3f %.3f %.3f radius %.3f %s", (unsigned)(unsigned short)particle->header.identifier, (unsigned long)particle->definition_index,
-		(unsigned long)particle->object_index, particle->age, particle->lifespan, particle->position.x, particle->position.y,
+	platform_log("h3 particle motion: particle %04x tag %x object %x age %.2f of %.2f at %.3f %.3f %.3f velocity %.3f %.3f %.3f "
+		"acceleration %.3f %.3f %.3f radius %.3f %s", (unsigned)(unsigned short)particle->header.identifier, (uint32_t)particle->definition_index,
+		(uint32_t)particle->object_index, particle->age, particle->lifespan, particle->position.x, particle->position.y,
 		particle->position.z, particle->translational_velocity.i, particle->translational_velocity.j, particle->translational_velocity.k,
 		acceleration[0], acceleration[1], acceleration[2], particle->radius, tag_get_name(particle->definition_index));
 }
@@ -129,14 +129,14 @@ void h3_particle_accelerate(unsigned char number, float velocity[3], float dt)
 {
 	struct particle_datum const *particle = (struct particle_datum const *)((char const *)velocity -
 		offsetof(struct particle_datum, translational_velocity));
-	unsigned long life_bits = 0, seed;
+	uint32_t life_bits = 0, seed;
 	real_vector3d forward;
 	int local = 0;
 	float acceleration[3], age = particle->lifespan > 0.0f ? particle->age / particle->lifespan : 0.0f;
 
 	memcpy(&life_bits, &particle->lifespan, sizeof(particle->lifespan) < sizeof(life_bits) ? sizeof(particle->lifespan) : sizeof(life_bits));
-	seed = (unsigned long)(unsigned short)particle->header.identifier * 40503UL + (life_bits & 0xFFFFFFFFUL) * 31UL +
-		(unsigned long)particle->definition_index;
+	seed = (uint32_t)(unsigned short)particle->header.identifier * 40503UL + (life_bits & 0xFFFFFFFFUL) * 31UL +
+		(uint32_t)particle->definition_index;
 	if (!h3_particle_acceleration(number, age, seed, acceleration, &local))
 		return;
 	/* (one in its effect's own coordinates: a particle on an object lives in its node's, where the vector is as it
@@ -193,14 +193,14 @@ static void direction_in_cone(real_vector3d const *axis, real cone, real_vector3
 
 /* a particle's attached particle system for dt seconds: its particles made where the particle is, flying within the
 system's cone about the particle's way. The particle may have died in its movement */
-void h2_particle_shed(long particle_index, real dt)
+void h2_particle_shed(int32_t particle_index, real dt)
 {
 	struct particle_datum *particle;
 	struct h2_particle_child child;
 	real_point3d position;
 	real_vector3d axis;
 	real expected;
-	long count, slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(particle_index);
+	int32_t count, slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(particle_index);
 
 	if (!h2_particle_children_written || !h2_particle_rules() || slot < 0 || slot >= CHILD_FRACTIONS ||
 		particle_data->count > CHILDREN_POOL_LIMIT ||
@@ -210,7 +210,7 @@ void h2_particle_shed(long particle_index, real dt)
 		return;
 	}
 	expected = child.rate * dt * TICKS_PER_SECOND + child_fractions[slot] / 255.0f;
-	count = (long)expected;
+	count = (int32_t)expected;
 	child_fractions[slot] = (byte)((expected - (real)count) * 255.0f);
 	if (count <= 0)
 		return;
@@ -291,7 +291,7 @@ short h2_particle_sprite_room(struct particle_definition const *definition, shor
 {
 	struct h2_particle_mesh const *mesh = h2_particle_rules() ? h2_particle_style_mesh(definition) : NULL;
 	unsigned short const *models = (unsigned short const *)(mesh + 1);
-	long most = 0, room;
+	int32_t most = 0, room;
 	short model;
 
 	if (!mesh)
@@ -328,7 +328,7 @@ static void mesh_axes(short orientation, real_vector3d const *way, real rotation
 
 /* the particle drawn as its model in place of its sprite; FALSE if it has none. scale: the sprite's, in the sheet's
 widths (render_particles.c), its size over its life in it */
-boolean h2_particle_draw_mesh(struct build_sprite_data *data, struct particle_definition const *definition, long particle_index,
+boolean h2_particle_draw_mesh(struct build_sprite_data *data, struct particle_definition const *definition, int32_t particle_index,
 	short sequence_index, short sprite_index, real_point3d const *position, real_vector3d const *way, real rotation, real scale,
 	real_argb_color const *color, real fade)
 {
@@ -345,7 +345,7 @@ boolean h2_particle_draw_mesh(struct build_sprite_data *data, struct particle_de
 	real size = definition->runtime_oo_width > 0.0f ? 0.5f * scale / definition->runtime_oo_width : 0.0f, alpha;
 	pixel32 pixel;
 	short group_index;
-	long first, triangles, k;
+	int32_t first, triangles, k;
 
 	if (!mesh)
 		return FALSE;
@@ -376,7 +376,7 @@ boolean h2_particle_draw_mesh(struct build_sprite_data *data, struct particle_de
 
 	pixel = real_argb_color_to_pixel32(color);
 	alpha = definition->shader.framebuffer_blend_function ? fade * 255.0f : (real)(pixel >> 24) * fade;
-	pixel = (pixel & 0x00FFFFFF) | ((unsigned long)(byte)PIN(alpha, 0.0f, 255.0f) << 24);
+	pixel = (pixel & 0x00FFFFFF) | ((uint32_t)(byte)PIN(alpha, 0.0f, 255.0f) << 24);
 	out = &((struct mesh_vertex *)group->vertices)[NUMBER_OF_VERTICES_PER_QUADRILATERAL * group->sprite_count];
 	for (k = 0; k < NUMBER_OF_VERTICES_PER_QUADRILATERAL * triangles; k++, out++)
 	{

@@ -9,9 +9,9 @@ static struct game_variant variant;
 static boolean first_accept, second_accept, first_open, second_open;
 static boolean first_request, second_request, first_close, second_close;
 static boolean first_reset[2], second_reset[2];
-static long first_selections, second_selections, first_updates, second_updates;
-static long first_renders, second_renders, notifications;
-static long first_deaths, second_deaths, filtered_actions, committed_ticks;
+static int32_t first_selections, second_selections, first_updates, second_updates;
+static int32_t first_renders, second_renders, notifications;
+static int32_t first_deaths, second_deaths, filtered_actions, committed_ticks;
 
 static boolean select_first(struct game_engine *base, struct game_variant *v, struct game_engine **selected)
 {
@@ -30,15 +30,15 @@ static boolean select_second(struct game_engine *base, struct game_variant *v, s
     *selected = base;
     return TRUE;
 }
-static void killed_first(long killer, long victim) { (void)killer; (void)victim; first_deaths++; }
-static void killed_second(long killer, long victim) { (void)killer; (void)victim; second_deaths++; }
-static void filter_first(long player, struct player_action *action) { (void)player; (void)action; filtered_actions++; }
+static void killed_first(int32_t killer, int32_t victim) { (void)killer; (void)victim; first_deaths++; }
+static void killed_second(int32_t killer, int32_t victim) { (void)killer; (void)victim; second_deaths++; }
+static void filter_first(int32_t player, struct player_action *action) { (void)player; (void)action; filtered_actions++; }
 static void tick_first(void) { committed_ticks++; }
 static boolean end_false(void) { return FALSE; }
 static boolean end_true(void) { return TRUE; }
 static boolean report(void) { return first_accept; }
-static boolean controls(long player) { return player == 7; }
-static real damage(long a, long b) { (void)a; (void)b; return 2.f; }
+static boolean controls(int32_t player) { return player == 7; }
+static real damage(int32_t a, int32_t b) { (void)a; (void)b; return 2.f; }
 static void notify_first(void) { notifications = notifications * 10 + 1; }
 static void notify_second(void) { notifications = notifications * 10 + 2; }
 static boolean active_first(void) { return first_open; }

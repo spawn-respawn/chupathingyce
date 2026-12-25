@@ -97,7 +97,7 @@ static void widen(
 }
 
 static void text(
-	long font,
+	int32_t font,
 	short justification,
 	real_argb_color const *color,
 	short x0,
@@ -121,7 +121,7 @@ static void text(
 }
 
 static short line_height(
-	long font)
+	int32_t font)
 {
 	struct font_header *header = font != NONE ? font_definition_get(font) : NULL;
 
@@ -129,7 +129,7 @@ static short line_height(
 }
 
 static short text_width(
-	long font,
+	int32_t font,
 	char const *string)
 {
 	wchar_t wide[128];
@@ -151,7 +151,7 @@ static short text_width(
 
 /* words, wrapped to x0..x1 from y down: the next line's y */
 static short paragraph(
-	long font,
+	int32_t font,
 	real_argb_color const *color,
 	short x0,
 	short x1,
@@ -226,7 +226,7 @@ static void draw_qr(
 }
 
 static void prompt(
-	long font,
+	int32_t font,
 	real_argb_color const *color,
 	wchar_t const *words)
 {
@@ -303,8 +303,8 @@ void console_link_panel_button(
 }
 
 void console_link_panel_render(
-	long font,
-	long heading_font)
+	int32_t font,
+	int32_t heading_font)
 {
 	struct console_link_view view;
 	real_argb_color title_color, head_color, text_color, dim_color, note_color, code_color;
@@ -355,7 +355,7 @@ void console_link_panel_render(
 		y = (short)(y + code_height + 8);
 		if (qr_side)
 			y = paragraph(font, &dim_color, x0, words_right, y, "Or scan the QR code with your phone's camera.");
-		sprintf(line, "Waiting for the code... %lu:%02lu left.", view.code_left / 60000, view.code_left / 1000 % 60);
+		sprintf(line, "Waiting for the code... %u:%02u left.", view.code_left / 60000, view.code_left / 1000 % 60);
 		paragraph(font, &dim_color, x0, words_right, (short)(y + 4), line);
 		prompt(font, &text_color, L"%b-button Cancel");
 		break;

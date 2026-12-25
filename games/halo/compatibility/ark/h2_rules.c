@@ -95,9 +95,9 @@ HALO_H2_TELEPORTER_LOG=1 each teleporter's sends and blocked exits.
 
 void platform_log(char const *format, ...);
 char const *cache_files_map_directory(void);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 /* game_engine.c's (the item collection's random item) */
-long game_engine_random_item(long item_collection_index);
+int32_t game_engine_random_item(int32_t item_collection_index);
 struct game_variant *build_game_variant_slayer(struct game_variant *variant);
 struct game_variant *build_game_variant_team_slayer(struct game_variant *variant);
 struct game_variant *build_game_variant_king(struct game_variant *variant);
@@ -165,9 +165,9 @@ struct h2_influence_type
 
 struct h2_zone
 {
-	unsigned long teams;
-	unsigned long games;
-	unsigned long flags;
+	uint32_t teams;
+	uint32_t games;
+	uint32_t flags;
 	real_point3d position;
 	real lower_height;
 	real upper_height;
@@ -188,24 +188,24 @@ struct h2_influence
 
 struct h2_influence_list
 {
-	long count;
+	int32_t count;
 	struct h2_influence influences[H2_RULES_INFLUENCES];
 };
 
 struct h2_item_state
 {
-	long object_index;
+	int32_t object_index;
 	short timer;           /* seconds left before a new one; 0: none running */
 	short empty_seconds;   /* (a vehicle) seconds left empty away from home */
 };
 
 struct h2_vehicle_state
 {
-	long definition_index;
+	int32_t definition_index;
 	real_point3d position;
 	real_vector3d forward;
 	real_vector3d up;
-	long object_index;
+	int32_t object_index;
 	short spawn_time;
 	short respawn_on_empty;
 	short empty_seconds;
@@ -234,17 +234,17 @@ static struct
 	real_argb_color hud_message_color;
 	real hud_message_up_seconds, hud_message_fade_seconds;
 	boolean hud_message_color_known;
-	long respawn_zone_count, initial_zone_count;
+	int32_t respawn_zone_count, initial_zone_count;
 	struct h2_zone respawn_zones[H2_RULES_ZONES];
 	struct h2_zone initial_zones[H2_RULES_ZONES];
 
 	/* the game's (reset when a game starts) */
-	long scenario_index;
-	unsigned long generation;
-	long last_time;
+	int32_t scenario_index;
+	uint32_t generation;
+	int32_t last_time;
 	boolean started;
 	struct h2_item_state items[H2_RULES_ITEMS];
-	long vehicle_count;
+	int32_t vehicle_count;
 	struct h2_vehicle_state vehicles[H2_RULES_VEHICLES];
 	boolean spawned[H2_RULES_PLAYERS];
 	boolean died[H2_RULES_PLAYERS];
@@ -252,17 +252,17 @@ static struct
 	after one was used, the blocked message's ticks left; each player's
 	near an entrance this tick, and gone through and not off every
 	entrance since */
-	long teleporter_recharge_ticks[H2_RULES_TELEPORTERS];
-	long teleporter_blocked_ticks[H2_RULES_TELEPORTERS];
+	int32_t teleporter_recharge_ticks[H2_RULES_TELEPORTERS];
+	int32_t teleporter_blocked_ticks[H2_RULES_TELEPORTERS];
 	boolean near_entrance[H2_RULES_PLAYERS];
 	boolean teleported[H2_RULES_PLAYERS];
 	real_point3d death_position[H2_RULES_PLAYERS];
-	long spawn_logs;
+	int32_t spawn_logs;
 	/* MCC's netgame equipment's places and three angles, read as the map
 	loads: an item of a level made before the builder put them in its
 	padding (builder 272's 'ORI1') takes them from here, by its place -
 	a fix made at load, no level made again (h2_level.h's rule) */
-	long item_angle_count;
+	int32_t item_angle_count;
 	struct
 	{
 		real_point3d position;
@@ -272,27 +272,27 @@ static struct
 
 /* ---------- private code: reading the level's Halo 2 map */
 
-static real h2_rules_real(struct h2_cache *cache, unsigned long address)
+static real h2_rules_real(struct h2_cache *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 4);
-	unsigned long bits;
+	uint32_t bits;
 	real value;
 
 	if (!p)
 		return 0.0f;
-	bits = (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	bits = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 	memcpy(&value, &bits, sizeof(value));
 	return value;
 }
 
-static long h2_rules_long(struct h2_cache *cache, unsigned long address)
+static int32_t h2_rules_long(struct h2_cache *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 4);
 
-	return p ? (long)((unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24)) : 0;
+	return p ? (int32_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24)) : 0;
 }
 
-static short h2_rules_short(struct h2_cache *cache, unsigned long address)
+static short h2_rules_short(struct h2_cache *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 2);
 
@@ -303,12 +303,12 @@ static short h2_rules_short(struct h2_cache *cache, unsigned long address)
 the HUD globals' strings - where the multiplayer globals' blocked
 teleporter string is), English, into the teleporters' blocked text; left
 as it is when the cache has no such message */
-static void h2_rules_blocked_text(struct h2_cache *cache, unsigned long string_id)
+static void h2_rules_blocked_text(struct h2_cache *cache, uint32_t string_id)
 {
-	long unic = h2_cache_tag_find(cache, 'unic', "ui\\hud\\hud_messages");
+	int32_t unic = h2_cache_tag_find(cache, 'unic', "ui\\hud\\hud_messages");
 	struct h2_cache_tag list;
 	unsigned char const *p;
-	long first, count, q;
+	int32_t first, count, q;
 
 	if (unic == NONE || !h2_cache_tag_get(cache, unic, &list) || (p = h2_cache_at(cache, list.address + 0x10, 4)) == NULL)
 		return;
@@ -316,17 +316,17 @@ static void h2_rules_blocked_text(struct h2_cache *cache, unsigned long string_i
 	count = p[2] | p[3] << 8;
 	for (q = 0; q < count; q++)
 	{
-		unsigned long id = 0;
+		uint32_t id = 0;
 		char words[128];
 		unsigned char const *in;
-		long length = 0;
+		int32_t length = 0;
 
 		if (!h2_cache_localized_string(cache, 0, first + q, &id, words, sizeof(words)) || id != string_id)
 			continue;
 		/* (UTF-8 to the game's 16-bit characters) */
-		for (in = (unsigned char const *)words; *in && length < (long)NUMBEROF(h2_rules.teleporter_blocked_text) - 1; in++)
+		for (in = (unsigned char const *)words; *in && length < (int32_t)NUMBEROF(h2_rules.teleporter_blocked_text) - 1; in++)
 		{
-			unsigned long c = *in;
+			uint32_t c = *in;
 
 			if (c >= 0xE0 && in[1] && in[2])
 				c = (c & 0x0F) << 12 | (in[1] & 0x3F) << 6 | (in[2] & 0x3F), in += 2;
@@ -343,10 +343,10 @@ static void h2_rules_blocked_text(struct h2_cache *cache, unsigned long string_i
 grenades (mulg: runtime block at 8) from a cache that has them */
 static boolean h2_rules_read_globals(struct h2_cache *cache)
 {
-	long tag = h2_cache_tag_find(cache, 'mulg', "multiplayer\\multiplayer_globals");
+	int32_t tag = h2_cache_tag_find(cache, 'mulg', "multiplayer\\multiplayer_globals");
 	struct h2_cache_tag mulg;
-	unsigned long runtime, constants;
-	long count = 0, k;
+	uint32_t runtime, constants;
+	int32_t count = 0, k;
 
 	if (tag == NONE || !h2_cache_tag_get(cache, tag, &mulg) || mulg.group_tag != 'mulg' ||
 		!h2_cache_block(cache, mulg.address + 8, 0x540, &count, &runtime) || count < 1 ||
@@ -379,7 +379,7 @@ static boolean h2_rules_read_globals(struct h2_cache *cache)
 		h2_rules.vehicle_nearby_distance = h2_rules_real(cache, constants + 0x28);
 		h2_rules.teleporter_recharge_seconds = h2_rules_real(cache, constants + 0x04);
 		if (h2_cache_at(cache, constants + 0xF8, 4))
-			h2_rules_blocked_text(cache, (unsigned long)h2_rules_long(cache, constants + 0xF8));
+			h2_rules_blocked_text(cache, (uint32_t)h2_rules_long(cache, constants + 0xF8));
 	}
 	/* (the HUD globals' messaging text colour, hudg ui\hud\default: up
 	time 0x58, fade time 0x5C, the icon colour 0x60 and the text colour
@@ -407,10 +407,10 @@ static boolean h2_rules_read_globals(struct h2_cache *cache)
 	return TRUE;
 }
 
-static long h2_rules_read_zones(struct h2_cache *cache, unsigned long block, struct h2_zone *zones)
+static int32_t h2_rules_read_zones(struct h2_cache *cache, uint32_t block, struct h2_zone *zones)
 {
-	long count = 0, k;
-	unsigned long elements;
+	int32_t count = 0, k;
+	uint32_t elements;
 
 	if (!h2_cache_block(cache, block, 0x30, &count, &elements))
 		return 0;
@@ -418,11 +418,11 @@ static long h2_rules_read_zones(struct h2_cache *cache, unsigned long block, str
 		count = H2_RULES_ZONES;
 	for (k = 0; k < count; k++)
 	{
-		unsigned long zone = elements + 0x30 * k;
+		uint32_t zone = elements + 0x30 * k;
 
-		zones[k].teams = (unsigned long)h2_rules_long(cache, zone + 0x04);
-		zones[k].games = (unsigned long)h2_rules_long(cache, zone + 0x08);
-		zones[k].flags = (unsigned long)h2_rules_long(cache, zone + 0x0C);
+		zones[k].teams = (uint32_t)h2_rules_long(cache, zone + 0x04);
+		zones[k].games = (uint32_t)h2_rules_long(cache, zone + 0x08);
+		zones[k].flags = (uint32_t)h2_rules_long(cache, zone + 0x0C);
 		zones[k].position.x = h2_rules_real(cache, zone + 0x10);
 		zones[k].position.y = h2_rules_real(cache, zone + 0x14);
 		zones[k].position.z = h2_rules_real(cache, zone + 0x18);
@@ -442,8 +442,8 @@ overloads of the influence types, its static respawn and initial zones */
 static void h2_rules_read_item_angles(struct h2_cache *cache)
 {
 	struct h2_cache_tag scenario;
-	unsigned long items;
-	long count = 0, k;
+	uint32_t items;
+	int32_t count = 0, k;
 
 	h2_rules.item_angle_count = 0;
 	if (!h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
@@ -453,8 +453,8 @@ static void h2_rules_read_item_angles(struct h2_cache *cache)
 	}
 	for (k = 0; k < count && h2_rules.item_angle_count < H2_RULES_ITEM_ANGLES; k++)
 	{
-		unsigned long h = items + 0x90 * (unsigned long)k;
-		long a = h2_rules.item_angle_count++;
+		uint32_t h = items + 0x90 * (uint32_t)k;
+		int32_t a = h2_rules.item_angle_count++;
 
 		h2_rules.item_angles[a].position.x = h2_rules_real(cache, h + 0x40);
 		h2_rules.item_angles[a].position.y = h2_rules_real(cache, h + 0x44);
@@ -468,8 +468,8 @@ static void h2_rules_read_item_angles(struct h2_cache *cache)
 static void h2_rules_read_scenario(struct h2_cache *cache)
 {
 	struct h2_cache_tag scenario;
-	unsigned long spawn_data, overloads;
-	long count = 0, k;
+	uint32_t spawn_data, overloads;
+	int32_t count = 0, k;
 	real lower, upper, zone_lower, zone_upper;
 
 	if (!h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
@@ -525,7 +525,7 @@ static void h2_rules_read_scenario(struct h2_cache *cache)
 
 /* the running game type (game_engine.c's game_engine_get_type: the
 variant's engine) */
-static long h2_game_type_running(void)
+static int32_t h2_game_type_running(void)
 {
 	return game_engine_running() ? game_engine_get_variant()->game_engine_index : NONE;
 }
@@ -543,10 +543,10 @@ static real distance_squared(real_point3d const *a, real_point3d const *b)
 }
 
 /* (a vehicle) whether a unit rides it */
-static boolean h2_vehicle_occupied(long vehicle_index, short team_index, boolean *friendly)
+static boolean h2_vehicle_occupied(int32_t vehicle_index, short team_index, boolean *friendly)
 {
 	struct object_datum *vehicle = object_try_and_get(vehicle_index);
-	long child;
+	int32_t child;
 	boolean occupied = FALSE;
 
 	if (friendly)
@@ -599,7 +599,7 @@ static boolean h2_player_near(real_point3d const *point, real radius)
 vehicles and players start over */
 static void h2_rules_game_check(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (h2_rules.scenario_index == global_scenario_index && h2_rules.generation == halo_map_generation &&
 		now >= h2_rules.last_time)
@@ -631,7 +631,7 @@ static void h2_rules_players_update(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
 	{
-		long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct object_datum *unit;
 
 		if (index < 0 || index >= H2_RULES_PLAYERS)
@@ -675,7 +675,7 @@ static void h2_influence_add_type(struct h2_influence_list *list, short type, re
 
 /* a zone's game bits (Halo 2's relevant games: slayer 0, oddball 1, king
 2, CTF 3, race 4) for the running game type, function_23b170 */
-static boolean h2_zone_game(unsigned long games)
+static boolean h2_zone_game(uint32_t games)
 {
 	/* (Territories, Halo 2's engine 8: bit 7) */
 	if (territories_active())
@@ -698,7 +698,7 @@ static boolean h2_zone_game(unsigned long games)
 }
 
 /* the influences on a player's spawn (function_23bc40) */
-static void h2_influences_collect(long player_index, boolean initial, struct h2_influence_list *list)
+static void h2_influences_collect(int32_t player_index, boolean initial, struct h2_influence_list *list)
 {
 	struct player_datum *player = player_get(player_index);
 	short team = (short)player->team_index;
@@ -708,9 +708,9 @@ static void h2_influences_collect(long player_index, boolean initial, struct h2_
 	struct object_iterator objects;
 	struct object_datum *object;
 	struct h2_zone const *zones = initial ? h2_rules.initial_zones : h2_rules.respawn_zones;
-	long zone_count = initial ? h2_rules.initial_zone_count : h2_rules.respawn_zone_count;
+	int32_t zone_count = initial ? h2_rules.initial_zone_count : h2_rules.respawn_zone_count;
 	struct game_globals *globals = scenario_get_game_globals();
-	long k;
+	int32_t k;
 
 	list->count = 0;
 	/* the static zones of the team and game type (function_23b170: in a
@@ -730,7 +730,7 @@ static void h2_influences_collect(long player_index, boolean initial, struct h2_
 	influences, unknown_2bd960.cpp 0x2bf740: "controlled territory") */
 	{
 		real_point3d held[MAXIMUM_TERRITORIES];
-		long count = h2_territories_held(player_index, held, MAXIMUM_TERRITORIES);
+		int32_t count = h2_territories_held(player_index, held, MAXIMUM_TERRITORIES);
 
 		for (k = 0; k < count; k++)
 			h2_influence_add_type(list, _influence_controlled_territory, &held[k]);
@@ -799,7 +799,7 @@ static void h2_influences_collect(long player_index, boolean initial, struct h2_
 	data_iterator_new(&iterator, player_data);
 	while ((other = data_iterator_next(&iterator)) != NULL)
 	{
-		long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct object_datum *unit = other->unit_index != NONE ? object_try_and_get(other->unit_index) : NULL;
 		boolean self = iterator.datum_index == player_index;
 
@@ -825,7 +825,7 @@ static void h2_influences_collect(long player_index, boolean initial, struct h2_
 static real h2_influences_weight(struct h2_influence_list const *list, real_point3d const *point)
 {
 	real total = 0.0f;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < list->count; k++)
 	{
@@ -857,9 +857,9 @@ static real h2_influences_weight(struct h2_influence_list const *list, real_poin
 values, Territories 8) have the running game: Territories' those of
 Territories, all games, all but CTF, all but CTF and race (as Halo 2's
 function_23b170 reads its engine 8), not King's */
-static boolean h2_match_game_type(long count, short const *game_types)
+static boolean h2_match_game_type(int32_t count, short const *game_types)
 {
-	long k;
+	int32_t k;
 
 	if (!territories_active())
 		return match_game_type(h2_game_type_running(), count, game_types);
@@ -875,7 +875,7 @@ static boolean h2_match_game_type(long count, short const *game_types)
 static boolean h2_location_fits(struct player_starting_location const *location, boolean initial)
 {
 	short const *spawn_types = (short const *)location->unused1C;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < 4; k++)
 	{
@@ -894,7 +894,7 @@ static boolean h2_location_blocked(real_point3d const *position)
 {
 	struct location location;
 	real_point3d center = *position;
-	long objects[8];
+	int32_t objects[8];
 	short count, k;
 
 	center.z += 0.6f;
@@ -935,12 +935,12 @@ static void h2_rules_item_log(char const *format, ...)
 	}
 }
 
-static long h2_item_spawn(struct scenario_netgame_equipment const *equipment)
+static int32_t h2_item_spawn(struct scenario_netgame_equipment const *equipment)
 {
-	long definition_index = equipment->item_collection.index != NONE ?
+	int32_t definition_index = equipment->item_collection.index != NONE ?
 		game_engine_random_item(equipment->item_collection.index) : NONE;
 	struct object_placement_data placement;
-	long object_index;
+	int32_t object_index;
 
 	if (definition_index == NONE)
 		return NONE;
@@ -953,9 +953,9 @@ static long h2_item_spawn(struct scenario_netgame_equipment const *equipment)
 	{
 		byte const *h2 = (byte const *)equipment;
 
-		boolean marked = *(unsigned long const *)(h2 + 0x28) == 0x4F524931UL;
+		boolean marked = *(uint32_t const *)(h2 + 0x28) == 0x4F524931UL;
 		float yaw = 0.0f, pitch = 0.0f, roll = 0.0f;
-		long a;
+		int32_t a;
 
 		if (marked)
 			yaw = *(float const *)(h2 + 0x1C), pitch = *(float const *)(h2 + 0x20), roll = *(float const *)(h2 + 0x24);
@@ -987,7 +987,7 @@ static long h2_item_spawn(struct scenario_netgame_equipment const *equipment)
 			placement.up = u;
 			h2_rules_item_log("h2 rules: item at %.2f %.2f %.2f turned (%s): forward %.3f %.3f %.3f up %.3f %.3f %.3f",
 				equipment->position.x, equipment->position.y, equipment->position.z,
-				*(unsigned long const *)(h2 + 0x28) == 0x4F524931UL ? "the level's angles" : "MCC's map's angles",
+				*(uint32_t const *)(h2 + 0x28) == 0x4F524931UL ? "the level's angles" : "MCC's map's angles",
 				f.i, f.j, f.k, placement.up.i, placement.up.j, placement.up.k);
 		}
 	}
@@ -1004,15 +1004,15 @@ static long h2_item_spawn(struct scenario_netgame_equipment const *equipment)
 }
 
 /* (forge_canvas.inc) the mode layout's canvas over the level's item spawns */
-extern boolean forge_canvas_item_removed(long equipment_index);
-extern boolean forge_canvas_item_due(long equipment_index);
-extern void forge_canvas_item_made(long equipment_index, long object_index);
+extern boolean forge_canvas_item_removed(int32_t equipment_index);
+extern boolean forge_canvas_item_due(int32_t equipment_index);
+extern void forge_canvas_item_made(int32_t equipment_index, int32_t object_index);
 
 /* (once a second for each) Halo 2's netgame equipment, function_15ae70 */
 static void h2_items_update(void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long now = game_time_get(), k;
+	int32_t now = game_time_get(), k;
 
 	for (k = 0; k < scenario->netgame_equipment.count && k < H2_RULES_ITEMS; k++)
 	{
@@ -1075,7 +1075,7 @@ static void h2_items_update(void)
 			if (schedule)
 			{
 				state->timer = equipment->spawn_time > 0 ? equipment->spawn_time : 30;
-				h2_rules_item_log("h2 rules: item %ld (%s) %s at %ld: a new one in %d s", k,
+				h2_rules_item_log("h2 rules: item %d (%s) %s at %d: a new one in %d s", k,
 					equipment->item_collection.index != NONE ? tag_get_name(equipment->item_collection.index) : "none",
 					!object ? "gone" : object->object.parent_object_index != NONE ? "picked up" : "moved", now, state->timer);
 				if (object && object->object.parent_object_index == NONE)
@@ -1095,9 +1095,9 @@ static void h2_items_update(void)
 			}
 			state->object_index = h2_item_spawn(equipment);
 			forge_canvas_item_made(k, state->object_index);
-			h2_rules_item_log("h2 rules: item %ld (%s) back: %08lx", k,
+			h2_rules_item_log("h2 rules: item %d (%s) back: %08x", k,
 				equipment->item_collection.index != NONE ? tag_get_name(equipment->item_collection.index) : "none",
-				(unsigned long)state->object_index);
+				(uint32_t)state->object_index);
 		}
 	}
 }
@@ -1107,7 +1107,7 @@ holds Halo 2's spawn time, respawn-on-empty time and flags: h2_level.c) */
 static void h2_vehicles_begin(void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long k;
+	int32_t k;
 
 	h2_rules.vehicle_count = 0;
 	for (k = 0; k < scenario->vehicles.count && h2_rules.vehicle_count < H2_RULES_VEHICLES; k++)
@@ -1141,7 +1141,7 @@ static void h2_vehicles_begin(void)
 for its respawn-on-empty time comes back home (function_15ae70) */
 static void h2_vehicles_update(void)
 {
-	long now = game_time_get(), k;
+	int32_t now = game_time_get(), k;
 
 	for (k = 0; k < h2_rules.vehicle_count; k++)
 	{
@@ -1158,7 +1158,7 @@ static void h2_vehicles_update(void)
 			standing at its home: this home's) */
 			struct object_iterator iterator;
 			struct object_datum *candidate;
-			long j;
+			int32_t j;
 
 			vehicle->object_index = NONE;
 			vehicle->empty_seconds = 0;
@@ -1192,18 +1192,18 @@ static void h2_vehicles_update(void)
 		if (++vehicle->empty_seconds > vehicle->respawn_on_empty)
 		{
 			struct object_placement_data placement;
-			long made;
+			int32_t made;
 
-			extern void h2_vehicle_wrecks_replaced(long old_vehicle, long new_vehicle);
+			extern void h2_vehicle_wrecks_replaced(int32_t old_vehicle, int32_t new_vehicle);
 
 			object_placement_data_new(&placement, vehicle->definition_index, NONE);
 			placement.position = vehicle->position;
 			placement.forward = vehicle->forward;
 			placement.up = vehicle->up;
 			made = object_new(&placement);
-			h2_rules_item_log("h2 rules: %s %08lx left empty %d s at %.1f %.1f %.1f: a new one %08lx at home",
-				tag_get_name(vehicle->definition_index), (unsigned long)vehicle->object_index, vehicle->empty_seconds,
-				object->object.position.x, object->object.position.y, object->object.position.z, (unsigned long)made);
+			h2_rules_item_log("h2 rules: %s %08x left empty %d s at %.1f %.1f %.1f: a new one %08x at home",
+				tag_get_name(vehicle->definition_index), (uint32_t)vehicle->object_index, vehicle->empty_seconds,
+				object->object.position.x, object->object.position.y, object->object.position.z, (uint32_t)made);
 			h2_vehicle_wrecks_replaced(vehicle->object_index, made);
 			object_delete(vehicle->object_index);
 			vehicle->object_index = made;
@@ -1216,8 +1216,8 @@ static void h2_vehicles_update(void)
 
 /* (perf/ce-floor-2, h2_rules.h h2_rules_level_fast) the answer kept, read
 inline by the per-object and per-ray callers */
-unsigned long h2_rules_level_seen = ~0UL;
-long h2_rules_level_seen_index = NONE;
+uint32_t h2_rules_level_seen = ~0UL;
+int32_t h2_rules_level_seen_index = NONE;
 boolean h2_rules_level_answer;
 
 boolean h2_rules_level(void)
@@ -1244,7 +1244,7 @@ void h2_rules_map_loaded(
 	struct h2_cache *cache, *shared = NULL;
 	char why[160];
 	boolean globals;
-	long k;
+	int32_t k;
 
 	h2_rules.loaded = FALSE;
 	h2_rules.map_name[0] = 0;
@@ -1289,7 +1289,7 @@ void h2_rules_map_loaded(
 	h2_rules.loaded = TRUE;
 	snprintf(h2_rules.map_name, sizeof(h2_rules.map_name), "%s", map_name);
 	platform_log("h2 rules: %s: influences enemy %.2f..%.2f %.2f, friend %.2f..%.2f %.2f, dead ally %.2f..%.2f %.2f; heights %.2f/%.2f; "
-		"random %.2f; grenades %.2f %.2f..%.2f, vehicles %.2f; %ld respawn zones, %ld initial; mulg default grenades %d frag %d plasma (not used: Halo 2 starts a unit with 2 frags)",
+		"random %.2f; grenades %.2f %.2f..%.2f, vehicles %.2f; %d respawn zones, %d initial; mulg default grenades %d frag %d plasma (not used: Halo 2 starts a unit with 2 frags)",
 		map_name, h2_rules.types[_influence_enemy].inner_radius, h2_rules.types[_influence_enemy].outer_radius, h2_rules.types[_influence_enemy].weight,
 		h2_rules.types[_influence_friend].inner_radius, h2_rules.types[_influence_friend].outer_radius, h2_rules.types[_influence_friend].weight,
 		h2_rules.types[_influence_dead_ally].inner_radius, h2_rules.types[_influence_dead_ally].outer_radius, h2_rules.types[_influence_dead_ally].weight,
@@ -1298,9 +1298,9 @@ void h2_rules_map_loaded(
 		h2_rules.default_fragmentation, h2_rules.default_plasma);
 	{
 		char text[128];
-		long c;
+		int32_t c;
 
-		for (c = 0; c < (long)sizeof(text) - 1 && h2_rules.teleporter_blocked_text[c]; c++)
+		for (c = 0; c < (int32_t)sizeof(text) - 1 && h2_rules.teleporter_blocked_text[c]; c++)
 			text[c] = h2_rules.teleporter_blocked_text[c] < 0x80 ? (char)h2_rules.teleporter_blocked_text[c] : '?';
 		text[c] = 0;
 		platform_log("h2 rules: %s: teleporters rest %.2f s after use; blocked message \"%s\"", map_name,
@@ -1310,21 +1310,21 @@ void h2_rules_map_loaded(
 	{
 		if (getenv("HALO_H2_SPAWN_LOG"))
 		{
-			platform_log("h2 rules: influence %ld: %.2f..%.2f weight %.2f", k, h2_rules.types[k].inner_radius,
+			platform_log("h2 rules: influence %d: %.2f..%.2f weight %.2f", k, h2_rules.types[k].inner_radius,
 				h2_rules.types[k].outer_radius, h2_rules.types[k].weight);
 		}
 	}
 }
 
 boolean h2_rules_spawn_location(
-	long player_index,
-	long *location_index)
+	int32_t player_index,
+	int32_t *location_index)
 {
 	struct scenario *scenario;
 	struct h2_influence_list *list;
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	boolean initial, logging;
-	long best = NONE, candidates = 0, k;
+	int32_t best = NONE, candidates = 0, k;
 	real best_score = -1000.0f, second = -1000.0f, worst = 1000.0f;
 
 	/* (a campaign level: the player's own starting location, the first
@@ -1389,11 +1389,11 @@ boolean h2_rules_spawn_location(
 	{
 		struct player_starting_location *location = best != NONE ? player_get_starting_location((short)best) : NULL;
 
-		platform_log("h2 rules: spawn player %ld (team %ld) %s: location %ld of %ld fitting (%ld in all) at %.1f %.1f %.1f score %.3f "
-			"(next %.3f, worst %.3f), %ld influences, time %ld",
-			absolute, (long)player_get(player_index)->team_index, initial ? "initial" : "respawn", best, candidates,
-			(long)scenario->players.count, location ? location->position.x : 0.0f, location ? location->position.y : 0.0f,
-			location ? location->position.z : 0.0f, best_score, second, worst, list->count, (long)game_time_get());
+		platform_log("h2 rules: spawn player %d (team %d) %s: location %d of %d fitting (%d in all) at %.1f %.1f %.1f score %.3f "
+			"(next %.3f, worst %.3f), %d influences, time %d",
+			absolute, (int32_t)player_get(player_index)->team_index, initial ? "initial" : "respawn", best, candidates,
+			(int32_t)scenario->players.count, location ? location->position.x : 0.0f, location ? location->position.y : 0.0f,
+			location ? location->position.z : 0.0f, best_score, second, worst, list->count, (int32_t)game_time_get());
 		for (k = 0; k < list->count && h2_rules.spawn_logs < 400; k++, h2_rules.spawn_logs++)
 		{
 			struct h2_influence const *influence = &list->influences[k];
@@ -1467,8 +1467,8 @@ boolean h2_rules_update_teleporters(
 	struct scenario *scenario = global_scenario_get();
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long entrances[H2_RULES_TELEPORTERS], exits[H2_RULES_TELEPORTERS];
-	long key, k;
+	int32_t entrances[H2_RULES_TELEPORTERS], exits[H2_RULES_TELEPORTERS];
+	int32_t key, k;
 
 	if (!h2_rules_level() || !game_engine_running() || !scenario)
 		return FALSE;
@@ -1503,7 +1503,7 @@ boolean h2_rules_update_teleporters(
 		data_iterator_new(&iterator, player_data);
 		while ((player = data_iterator_next(&iterator)) != NULL)
 		{
-			long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+			int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 			real_point3d position;
 
 			if (index >= 0 && index < H2_RULES_PLAYERS && h2_teleporter_unit(player, &position) &&
@@ -1526,7 +1526,7 @@ boolean h2_rules_update_teleporters(
 	for (key = 0; key < H2_RULES_TELEPORTERS; key++)
 	{
 		struct scenario_netgame_flag const *entrance, *exit;
-		long closest = NONE;
+		int32_t closest = NONE;
 		real closest_distance = 0.25f;
 
 		if (entrances[key] == NONE || exits[key] == NONE)
@@ -1555,7 +1555,7 @@ boolean h2_rules_update_teleporters(
 		}
 		if (closest != NONE)
 		{
-			long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(closest);
+			int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(closest);
 
 			player = player_get(closest);
 			if (index >= 0 && index < H2_RULES_PLAYERS && !h2_rules.teleported[index])
@@ -1577,10 +1577,10 @@ boolean h2_rules_update_teleporters(
 					object_set_position(player->unit_index, &exit->position, &forward, NULL);
 					if (player->local_player_index != NONE)
 						player_control_set_facing(player->local_player_index, &forward);
-					h2_rules.teleporter_recharge_ticks[key] = (long)floorf(h2_rules.teleporter_recharge_seconds * TICKS_PER_SECOND + 0.5f);
+					h2_rules.teleporter_recharge_ticks[key] = (int32_t)floorf(h2_rules.teleporter_recharge_seconds * TICKS_PER_SECOND + 0.5f);
 					if (getenv("HALO_H2_TELEPORTER_LOG"))
 					{
-						platform_log("h2 teleporter %ld: player %ld sent from %.2f %.2f %.2f to %.2f %.2f %.2f (rests %ld ticks)", key,
+						platform_log("h2 teleporter %d: player %d sent from %.2f %.2f %.2f to %.2f %.2f %.2f (rests %d ticks)", key,
 							index, entrance->position.x, entrance->position.y, entrance->position.z, exit->position.x,
 							exit->position.y, exit->position.z, h2_rules.teleporter_recharge_ticks[key]);
 					}
@@ -1596,7 +1596,7 @@ boolean h2_rules_update_teleporters(
 							hud_print_message(player->local_player_index, h2_rules.teleporter_blocked_text);
 						if (getenv("HALO_H2_TELEPORTER_LOG"))
 						{
-							platform_log("h2 teleporter %ld: player %ld waits, its exit %.2f %.2f %.2f blocked", key, index,
+							platform_log("h2 teleporter %d: player %d waits, its exit %.2f %.2f %.2f blocked", key, index,
 								exit->position.x, exit->position.y, exit->position.z);
 						}
 					}
@@ -1610,12 +1610,12 @@ boolean h2_rules_update_teleporters(
 }
 
 boolean h2_rules_item_next_tick(
-	long equipment_index,
-	long *tick)
+	int32_t equipment_index,
+	int32_t *tick)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct h2_item_state const *state;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!h2_rules_game() || !scenario)
 		return FALSE;
@@ -1630,19 +1630,19 @@ boolean h2_rules_item_next_tick(
 	item's index) */
 	if (state->timer > 0)
 	{
-		long phase = (equipment_index - now) % TICKS_PER_SECOND;
+		int32_t phase = (equipment_index - now) % TICKS_PER_SECOND;
 
 		if (phase < 0)
 			phase += TICKS_PER_SECOND;
-		*tick = now + phase + (long)(state->timer - 1) * TICKS_PER_SECOND;
+		*tick = now + phase + (int32_t)(state->timer - 1) * TICKS_PER_SECOND;
 	}
 	return TRUE;
 }
 
 boolean h2_rules_starting_grenades(
 	boolean nine_or_more_players,
-	long *fragmentation,
-	long *plasma)
+	int32_t *fragmentation,
+	int32_t *plasma)
 {
 	if (!h2_rules_game())
 		return FALSE;
@@ -1692,9 +1692,9 @@ void h2_rules_variant_defaults(
 	{
 		struct game_variant *(*build)(struct game_variant *variant);
 		char const *mcc;
-		long score_to_win;
-		long respawn_seconds;
-		long suicide_seconds;
+		int32_t score_to_win;
+		int32_t respawn_seconds;
+		int32_t suicide_seconds;
 	} const stock[] =
 	{
 		{ build_game_variant_slayer, "01_slayer", 25, 5, 5 },
@@ -1707,11 +1707,11 @@ void h2_rules_variant_defaults(
 		{ build_game_variant_team_oddball, "21_team_ball", 120 / 60, 10, 5 },
 		{ build_game_variant_juggernaut, "24_2_on_1", 15, 5, 5 },
 	};
-	long k;
+	int32_t k;
 
 	if (!variant || !h2_rules_level())
 		return;
-	for (k = 0; k < (long)NUMBEROF(stock); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(stock); k++)
 	{
 		struct game_variant built;
 
@@ -1729,7 +1729,7 @@ void h2_rules_variant_defaults(
 		h2_rules_ctf_flag_return_ticks) */
 		if (variant->game_engine_index == game_engine_ctf)
 			variant->game_engine_variant.ctf.flag_must_reset = TRUE;
-		platform_log("h2 rules: the stock game type as MCC's Halo 2 %s: score to win %ld, %ld s respawn, %ld s suicide penalty, no time limit",
+		platform_log("h2 rules: the stock game type as MCC's Halo 2 %s: score to win %d, %d s respawn, %d s suicide penalty, no time limit",
 			stock[k].mcc, stock[k].score_to_win, stock[k].respawn_seconds, stock[k].suicide_seconds);
 		break;
 	}
@@ -1742,19 +1742,19 @@ short h2_rules_time_limit(
 	return options_time_limit;
 }
 
-long h2_rules_ctf_flag_return_ticks(
-	long ticks)
+int32_t h2_rules_ctf_flag_return_ticks(
+	int32_t ticks)
 {
 	/* (MCC's multi flag CTF: flag reset time 30 s) */
 	return h2_rules_level() ? 30 * TICKS_PER_SECOND : ticks;
 }
 
-long h2_rules_vehicle_respawn_ticks(
-	long definition_index,
+int32_t h2_rules_vehicle_respawn_ticks(
+	int32_t definition_index,
 	real_point3d const *home,
-	long ticks)
+	int32_t ticks)
 {
-	long k, best = NONE;
+	int32_t k, best = NONE;
 	real best_distance = 4.0f;
 
 	if (!h2_rules_game())
@@ -1773,7 +1773,7 @@ long h2_rules_vehicle_respawn_ticks(
 }
 
 boolean h2_rules_vehicle_respawn_held(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct object_datum *vehicle = object_try_and_get(vehicle_index);
 

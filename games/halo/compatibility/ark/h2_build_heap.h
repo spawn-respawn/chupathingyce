@@ -81,13 +81,13 @@ void *h2_build_heap_keep(void *pointer);
 
 /* (piece H) what the build's heap has left of its room now (0: none, or no
 build on): what work made ahead may take without the make running short */
-unsigned long h2_build_heap_room_left(void);
+uint32_t h2_build_heap_room_left(void);
 
 /* allocations since the build began that got no memory at all (the heap's
 nor the C heap's; not one of 4 MB or more, whose callers try less) and the
 first one's size: what a maker dropped for want of memory - the build fails
 on any (h2_level.c), never a level with pieces left out */
-unsigned long h2_build_heap_failed(unsigned long *first_size);
+uint32_t h2_build_heap_failed(uint32_t *first_size);
 /* (the makers) the part this thread makes now ("miranda's render model"),
 until the next: the first allocation that got no memory names it
 (h2_build_heap_failed_unit: "" if none was named), and the failed make with
@@ -98,31 +98,31 @@ char const *h2_build_heap_failed_unit(void);
 /* (an MCC cache's inflated piece the window and the C heap had no room
 for, h2_cache.c) a user RAM block of its own; NULL if the system has too
 little free. h2_user_block_free gives one back - FALSE if data is not one */
-void *h2_user_block_alloc(unsigned long size);
+void *h2_user_block_alloc(uint32_t size);
 /* (the same, the block named for the user RAM census: Jolt's large
 allocations the C heap had no room for, physics_jolt.cpp) */
-void *h2_user_block_alloc_named(char const *name, unsigned long size);
+void *h2_user_block_alloc_named(char const *name, uint32_t size);
 /* (h3vita: a Halo 3 level's kept pixels, h3_level.c) a block of the Vita's
 physically contiguous main memory - 26 MB free beside user RAM through a
 run, the movie decoder's alone - and only that; NULL where there is none
 (the harness, or taken). h2_user_block_free gives it back */
-void *h2_phycont_block_alloc_named(char const *name, unsigned long size);
-void *h2_any_block_alloc_named(char const *name, unsigned long size, int *where);
+void *h2_phycont_block_alloc_named(char const *name, uint32_t size);
+void *h2_any_block_alloc_named(char const *name, uint32_t size, int *where);
 /* (h3vita) a block of video memory alone (the Vita's CDRAM, read uncached by
 the CPU; NULL elsewhere): what a Halo 3 level keeps when neither the
 contiguous main memory nor user RAM has the room */
-void *h2_video_block_alloc_named(char const *name, unsigned long size);
+void *h2_video_block_alloc_named(char const *name, uint32_t size);
 int h2_user_block_free(void *data);
 
 /* whether pointer is in the heap's blocks */
 int h2_build_heap_owns(void const *pointer);
 
 /* (the build's log line) bytes given out now and at most, and the blocks' */
-void h2_build_heap_figures(unsigned long *in_use, unsigned long *peak, unsigned long *blocks);
+void h2_build_heap_figures(uint32_t *in_use, uint32_t *peak, uint32_t *blocks);
 /* large allocations refused since the build began: the heap had no room
 and the C heap is not to take them - the level too big for the builder's
 memory (a build that fails says so, h2_level.c build_fail) */
-unsigned long h2_build_heap_refused_large(void);
+uint32_t h2_build_heap_refused_large(void);
 
 /* (piece H) what lets memory go when the build's heap has no room for an
 allocation (the chunks the make keeps, h2_cache.c; the BSPs' sections made
@@ -134,7 +134,7 @@ void h2_build_heap_pressure_remove(void (*release)(void));
 /* (debug) the calling thread's make in the derive arena: begun, and its
 largest allocation and the arena's bytes in use at most while it ran */
 void h2_derive_heap_make_begin(void);
-void h2_derive_heap_make_figures(unsigned long *largest, unsigned long *peak);
+void h2_derive_heap_make_figures(uint32_t *largest, uint32_t *peak);
 
 /* (piece J) the derive arena: a second heap of the same kind for the
 derived bitmaps' worker threads (h2_texture_source.c) - reserved at a
@@ -142,10 +142,10 @@ level's load (reserve_mb, in blocks of block_mb, at most room_mb), the
 allocations of the threads that called h2_derive_heap_thread its, never the
 C heap's (none it has no room for is the C heap's: logged as a sizing bug);
 freed wherever they are freed; given back at the level's end */
-void h2_derive_heap_begin(long room_mb, long reserve_mb, long block_mb);
+void h2_derive_heap_begin(int32_t room_mb, int32_t reserve_mb, int32_t block_mb);
 void h2_derive_heap_thread(void);
 void h2_derive_heap_end(void);
-void h2_derive_heap_figures(unsigned long *in_use, unsigned long *peak, unsigned long *blocks, unsigned long *failures);
+void h2_derive_heap_figures(uint32_t *in_use, uint32_t *peak, uint32_t *blocks, uint32_t *failures);
 
 #if defined(H2_BUILD_HEAP_WRAP) && H2_BUILD_HEAP
 #undef malloc

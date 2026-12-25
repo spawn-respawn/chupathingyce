@@ -43,7 +43,7 @@ static int networks_no_identity_parse_issuer(const unsigned char *data, int size
 }
 
 static int networks_no_identity_check_issuer(const unsigned char *data, int size,
-	const unsigned char (*roots)[IDENTITY_KEY_SIZE], int root_count, unsigned long now, struct identity_issuer *issuer)
+	const unsigned char (*roots)[IDENTITY_KEY_SIZE], int root_count, uint32_t now, struct identity_issuer *issuer)
 {
 	(void)roots;
 	(void)root_count;

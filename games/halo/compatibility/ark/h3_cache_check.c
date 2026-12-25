@@ -23,28 +23,28 @@ void platform_log(char const *format, ...);
 struct h3_cache_check
 {
 	char const *maps_directory;
-	long maps;
-	long read;
+	int32_t maps;
+	int32_t read;
 };
 
-#define GROUP(a, b, c, d) (((unsigned long)(a) << 24) | ((unsigned long)(b) << 16) | ((unsigned long)(c) << 8) | (unsigned long)(d))
+#define GROUP(a, b, c, d) (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 
 static void h3_cache_check_map(
 	char const *path,
 	void *context)
 {
 	struct h3_cache_check *check = (struct h3_cache_check *)context;
-	static unsigned long const groups[] =
+	static uint32_t const groups[] =
 	{
 		GROUP('s', 'c', 'n', 'r'), GROUP('s', 'b', 's', 'p'), GROUP('b', 'i', 't', 'm'), GROUP('m', 'o', 'd', 'e'),
 		GROUP('b', 'i', 'p', 'd'), GROUP('v', 'e', 'h', 'i'), GROUP('w', 'e', 'a', 'p'), GROUP('s', 'n', 'd', '!'),
 	};
-	long counts[sizeof(groups) / sizeof(*groups)] = { 0 };
+	int32_t counts[sizeof(groups) / sizeof(*groups)] = { 0 };
 	char name[64], why[H3_CACHE_WHY_SIZE];
 	char const *file = strrchr(path, '/');
 	char const *dot;
 	struct h3_cache *cache;
-	long tag_count, with_data = 0, index;
+	int32_t tag_count, with_data = 0, index;
 	size_t length;
 
 	/* (the file's own name, less .map: what h3_cache_open takes) */
@@ -81,8 +81,8 @@ static void h3_cache_check_map(
 				counts[group]++;
 		}
 	}
-	platform_log("ark: halo3 check: %s (%s): %ld tags, %ld with data here; scenario %s; scnr %ld sbsp %ld bitm %ld "
-		"mode %ld bipd %ld vehi %ld weap %ld snd! %ld", name, h3_cache_is_x360(cache) ? "Xbox 360" : "MCC", tag_count,
+	platform_log("ark: halo3 check: %s (%s): %d tags, %d with data here; scenario %s; scnr %d sbsp %d bitm %d "
+		"mode %d bipd %d vehi %d weap %d snd! %d", name, h3_cache_is_x360(cache) ? "Xbox 360" : "MCC", tag_count,
 		with_data, h3_cache_scenario_path(cache) ? h3_cache_scenario_path(cache) : "?", counts[0], counts[1], counts[2],
 		counts[3], counts[4], counts[5], counts[6], counts[7]);
 	check->read++;
@@ -115,5 +115,5 @@ void h3_cache_check_folder(
 	}
 	if (folder)
 		closedir(folder);
-	platform_log("ark: halo3 check: %ld of %ld maps read", check.read, check.maps);
+	platform_log("ark: halo3 check: %d of %d maps read", check.read, check.maps);
 }

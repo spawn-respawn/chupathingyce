@@ -147,7 +147,7 @@ up and to the left of the crosshair. The camera is turned up over the aim
 (h3_first_person_view_pitch), and the piece is drawn in the first-person
 weapon's projection, scaled about the middle of the view: the target is taken
 back into it. HALO_H3_FX_BEAM_AIM=0: as before */
-void h3_beam_first_person_aim(void const *definition, long object_index, real_point3d const *eye, real_vector3d const *forward,
+void h3_beam_first_person_aim(void const *definition, int32_t object_index, real_point3d const *eye, real_vector3d const *forward,
 	real_vector3d const *up, real_point3d *position, real_vector3d *direction)
 {
 	int h2_particle_style_beam(void const *particle, float *along);
@@ -204,7 +204,7 @@ void h3_beam_first_person_aim(void const *definition, long object_index, real_po
 /* (render_objects.c, the matrices an object is drawn with) a weapon held at a Halo 3 character's first node: its
 matrices moved by (the holder's hand marker) x (the holder's first node) inverse - as object_attach_to_marker would
 have put it with an empty grip marker */
-real_matrix4x3 *h3_held_weapon_drawn(long object_index, real_matrix4x3 *matrices)
+real_matrix4x3 *h3_held_weapon_drawn(int32_t object_index, real_matrix4x3 *matrices)
 {
 	boolean halo3_mode_active(void);
 	static real_matrix4x3 moved[MAXIMUM_NODES_PER_MODEL];
@@ -269,10 +269,10 @@ to board enemy Ghost / Banshee / Scorpion / Prowler" (riverworld.map's
 strings). HALO_H3_BOARDING=0: not, as before */
 static boolean h3_gameplay_boarding_level_any(void)
 {
-	extern unsigned long halo_map_generation;
-	extern long global_scenario_index;
-	static unsigned long seen_generation = ~0UL;
-	static long seen_scenario = -2;
+	extern uint32_t halo_map_generation;
+	extern int32_t global_scenario_index;
+	static uint32_t seen_generation = ~0UL;
+	static int32_t seen_scenario = -2;
 	static boolean answer;
 
 	if (seen_generation != halo_map_generation || seen_scenario != global_scenario_index)
@@ -407,7 +407,7 @@ real h3_gameplay_seat_scale(real distance_scale, boolean seat_is_driver, boolean
 stands: the engine made it at the world's origin, then gave it only if that place is in the map (unit_add_weapon_to_inventory's
 "connected to the map" test). Guardian's origin is outside its map: the weapon was never given and was deleted a tick later -
 the player spawned with no weapon. HALO_H3_START_WEAPON_AT_PLAYER=0: at the origin, as before */
-void h3_gameplay_starting_weapon_place(long unit_index, struct object_placement_data *placement)
+void h3_gameplay_starting_weapon_place(int32_t unit_index, struct object_placement_data *placement)
 {
 	struct object_datum *unit;
 
@@ -469,12 +469,12 @@ void platform_log(char const *format, ...);
 within its facing angle (the retail game's seat field, h2_vehicles.c wrote its
 cosine) of the unit's facing, on the level - a player beside two vehicles
 is offered the one he faces, as the retail game does; TRUE for a seat with none */
-boolean h3_gameplay_seat_faced(long unit_index, struct unit_seat const *seat, real_point3d const *entrance)
+boolean h3_gameplay_seat_faced(int32_t unit_index, struct unit_seat const *seat, real_point3d const *entrance)
 {
 	struct unit_datum *unit;
 	real dx, dy, d, fx, fy, f, c;
 
-	if ((unsigned long)seat->unused[5] != UNIT_SEAT_FACING_MAGIC || !h3_gameplay_boarding_level_any())
+	if ((uint32_t)seat->unused[5] != UNIT_SEAT_FACING_MAGIC || !h3_gameplay_boarding_level_any())
 		return TRUE;
 	unit = unit_get(unit_index);
 	if (unit->unit.player_index == NONE)
@@ -500,14 +500,14 @@ is not found: -1 (the engine's entrance, as before). The answer: the distance to
 for the engine's entrance distance: the made model's enter animation puts that elsewhere), a huge one when not. HALO_H3_SEAT_CONE=0:
 not tested */
 #define UNIT_SEAT_H3_ENTRY_MAGIC 0x48334545UL   /* (also in h2_vehicles.c) */
-boolean h3_seat_entry_get(long index, char const **marker, float *cone, float *radius, float *place, float *forward);
+boolean h3_seat_entry_get(int32_t index, char const **marker, float *cone, float *radius, float *place, float *forward);
 
 /* (for the Elephant, whose entries were missed) a place and a direction in the made model's frame - where h3_vehicles.c reads the
 entry markers (h2v_marker_place) - into the world by the vehicle OBJECT's own frame (its position, forward, up). An earlier version took
 the root node's matrix, which carries that node's default place and turn on top: the Elephant's root sits far from the
 model's origin, so its entries came out ~4.5 wu off (the player at its driver's door 4.5 wu from the entry, radius 1.5: no
 seat); the Warthog's root is near its origin, so it passed. HALO_H3_SEAT_ROOT_NODE=1: the root node's (tests) */
-static void h3_seat_model_to_world(long vehicle_index, float const *place, float const *forward, real_point3d *at, real_vector3d *facing)
+static void h3_seat_model_to_world(int32_t vehicle_index, float const *place, float const *forward, real_point3d *at, real_vector3d *facing)
 {
 	struct object_datum *vehicle = object_get(vehicle_index);
 	real_vector3d left;
@@ -544,7 +544,7 @@ static void h3_seat_model_to_world(long vehicle_index, float const *place, float
 	}
 }
 
-real h3_gameplay_seat_candidate(long unit_index, long vehicle_index, struct unit_seat const *seat)
+real h3_gameplay_seat_candidate(int32_t unit_index, int32_t vehicle_index, struct unit_seat const *seat)
 {
 	static int off = -1;
 	char const *marker;
@@ -556,7 +556,7 @@ real h3_gameplay_seat_candidate(long unit_index, long vehicle_index, struct unit
 
 	if (off < 0)
 		off = getenv("HALO_H3_SEAT_CONE") && !atoi(getenv("HALO_H3_SEAT_CONE"));
-	if (off || (unsigned long)seat->unused[7] != UNIT_SEAT_H3_ENTRY_MAGIC || !h3_gameplay_boarding_level_any() ||
+	if (off || (uint32_t)seat->unused[7] != UNIT_SEAT_H3_ENTRY_MAGIC || !h3_gameplay_boarding_level_any() ||
 		!h3_seat_entry_get(seat->unused[6], &marker, &cone, &radius, place, forward) || !(unit = object_try_and_get(unit_index)) ||
 		!object_try_and_get(vehicle_index))
 		return -1.0f;
@@ -592,8 +592,8 @@ real h3_gameplay_seat_candidate(long unit_index, long vehicle_index, struct unit
 	}
 	{
 		/* (HALO_H3_SEAT_LOG=2: a player's tests, once a second a seat) */
-		static long last[64];
-		long e = seat->unused[6];
+		static int32_t last[64];
+		int32_t e = seat->unused[6];
 
 		if (getenv("HALO_H3_SEAT_LOG") && atoi(getenv("HALO_H3_SEAT_LOG")) >= 2 && e >= 0 && e < 64 &&
 			game_time_get() - last[e] >= 30 && ((struct unit_datum *)unit)->unit.player_index != NONE)
@@ -608,13 +608,13 @@ real h3_gameplay_seat_candidate(long unit_index, long vehicle_index, struct unit
 
 /* (the play harness) where a walker stands to take a Halo 3 seat: its entry marker moved half its entry radius
 along the marker's forward - inside its radius and its cone. FALSE: not a Halo 3 seat with its marker (the engine's entrance) */
-boolean h3_gameplay_seat_entry_point(long vehicle_index, struct unit_seat const *seat, real_point3d *at)
+boolean h3_gameplay_seat_entry_point(int32_t vehicle_index, struct unit_seat const *seat, real_point3d *at)
 {
 	char const *marker;
 	float cone, radius, place[3], forward[3], f;
 	real_vector3d facing;
 
-	if ((getenv("HALO_H3_SEAT_CONE") && !atoi(getenv("HALO_H3_SEAT_CONE"))) || (unsigned long)seat->unused[7] != UNIT_SEAT_H3_ENTRY_MAGIC ||
+	if ((getenv("HALO_H3_SEAT_CONE") && !atoi(getenv("HALO_H3_SEAT_CONE"))) || (uint32_t)seat->unused[7] != UNIT_SEAT_H3_ENTRY_MAGIC ||
 		!h3_seat_entry_get(seat->unused[6], &marker, &cone, &radius, place, forward) || !object_try_and_get(vehicle_index))
 		return FALSE;
 	h3_seat_model_to_world(vehicle_index, place, forward, at, &facing);
@@ -631,9 +631,9 @@ boolean h3_gameplay_seat_entry_point(long vehicle_index, struct unit_seat const 
 
 static struct
 {
-	long scenario;
-	unsigned long generation;
-	long object[MAXIMUM_OBJECTS_PER_MAP];
+	int32_t scenario;
+	uint32_t generation;
+	int32_t object[MAXIMUM_OBJECTS_PER_MAP];
 	short stun_ticks[MAXIMUM_OBJECTS_PER_MAP];
 	real last_body[MAXIMUM_OBJECTS_PER_MAP];
 	/* ticks the shield has been full */
@@ -658,7 +658,7 @@ static struct damage_resistance const *gr_resistance(struct object_datum const *
 
 static void gr_update(void)
 {
-	extern unsigned long halo_map_generation;
+	extern uint32_t halo_map_generation;
 	struct object_iterator iterator;
 	struct object_datum *object;
 	boolean h3_spec_multiplayer(void);
@@ -668,7 +668,7 @@ static void gr_update(void)
 		return;
 	if (gr.scenario != global_scenario_index || gr.generation != halo_map_generation)
 	{
-		long i;
+		int32_t i;
 
 		gr.scenario = global_scenario_index;
 		gr.generation = halo_map_generation;
@@ -679,7 +679,7 @@ static void gr_update(void)
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
 		struct damage_resistance const *r = gr_resistance(object);
-		long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+		int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
 		real fraction;
 
 		if (!r || r->port_body_recharge_velocity <= 0.0f || slot < 0 || slot >= MAXIMUM_OBJECTS_PER_MAP)
@@ -734,12 +734,12 @@ boolean halo3_mode_active(void);
 /* (weapons.c's own TU-local block element: the graph's first-person set) */
 struct animation_graph_first_person_weapon_animations
 {
-	long unused1[4];
+	int32_t unused1[4];
 	struct tag_block animations;
 };
 struct animation_graph_weapon_animations
 {
-	long unused1[4];
+	int32_t unused1[4];
 	struct tag_block animations;
 };
 
@@ -773,7 +773,7 @@ static short rl_chamber_ticks(struct weapon_definition *definition)
 a shotgun (a round a reload) or the rule is off (HALO_H3_RELOAD_KEY=0). The
 frames are the holder's own: an Elite reloads by its arms' graph, its battle
 rifle ready at 40, not the Spartan's 51 */
-static boolean rl_frames(long weapon_index, short *frames, short *key, short *fire, short *end)
+static boolean rl_frames(int32_t weapon_index, short *frames, short *key, short *fire, short *end)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *h3_first_person_definition(struct weapon_datum const *weapon);
@@ -813,7 +813,7 @@ static boolean rl_frames(long weapon_index, short *frames, short *key, short *fi
 		/* (usable at the
 		first-person allow-interrupt frame or the third-person reload's
 		end, the earlier - AR/BR 51 -; h3_anim.c) */
-		short h3_anim_reload_ready_cap(long weapon_index, short fire);
+		short h3_anim_reload_ready_cap(int32_t weapon_index, short fire);
 
 		*fire = h3_anim_reload_ready_cap(weapon_index, *fire);
 	}
@@ -832,7 +832,7 @@ needler 34, SMG 40, spiker 45, magnum 47, carbine 63 - each its type 4 frame
 -; AR and BR 51, a tick before theirs, 52): this engine's reload end takes
 the tick it ends on to chamber, and the weapon's own chamber animation's
 ticks (the magnum 4), before it fires again. */
-short h3_gameplay_reload_ticks(long weapon_index, short magazine_index, short ticks)
+short h3_gameplay_reload_ticks(int32_t weapon_index, short magazine_index, short ticks)
 {
 	short frames, key, fire, end;
 
@@ -848,7 +848,7 @@ go in as weapons.c's reload end puts them (its end then moves none more).
 The reload began the tick its timer was set and counted down that tick, so
 tick n of it has the timer at original - 1 - n; the rounds go in at
 n = key - 1, as Xenia's (AR: 33 ticks in, the timer at 24 of 57) */
-void h3_gameplay_reload_update(long weapon_index, short magazine_index)
+void h3_gameplay_reload_update(int32_t weapon_index, short magazine_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *definition = weapon_definition_get(weapon->definition_index);
@@ -874,7 +874,7 @@ void h3_gameplay_reload_update(long weapon_index, short magazine_index)
 
 /* ---------- a multiplayer spawn's grenades */
 
-boolean h3_gameplay_starting_grenades(long *fragmentation, long *plasma)
+boolean h3_gameplay_starting_grenades(int32_t *fragmentation, int32_t *plasma)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct scenario_starting_profile const *profile;
@@ -884,8 +884,8 @@ boolean h3_gameplay_starting_grenades(long *fragmentation, long *plasma)
 	if (!scenario || scenario->starting_profiles.count < 1)
 		return FALSE;
 	profile = TAG_BLOCK_GET_ELEMENT(&scenario->starting_profiles, 0, struct scenario_starting_profile);
-	*fragmentation = MIN(*fragmentation, (long)profile->grenade_counts[0]);
-	*plasma = MIN(*plasma, (long)profile->grenade_counts[1]);
+	*fragmentation = MIN(*fragmentation, (int32_t)profile->grenade_counts[0]);
+	*plasma = MIN(*plasma, (int32_t)profile->grenade_counts[1]);
 	return TRUE;
 }
 
@@ -895,32 +895,32 @@ boolean h3_gameplay_starting_grenades(long *fragmentation, long *plasma)
 
 static struct
 {
-	long every;
-	long last_tick;
+	int32_t every;
+	int32_t last_tick;
 	real last_shield, last_body;
-	long last_unit;
+	int32_t last_unit;
 	char armed[256];            /* ("armed FILE": a script run once the player holds a weapon in a game) */
-	long hold_buttons, hold_ticks; /* ("hold BUTTONS TICKS": the pad's buttons held that many game ticks) */
-	long watch_ticks;           /* ("board"/"flip": the player's action and seat logged each tick) */
-	long watch_last_parent;
+	int32_t hold_buttons, hold_ticks; /* ("hold BUTTONS TICKS": the pad's buttons held that many game ticks) */
+	int32_t watch_ticks;           /* ("board"/"flip": the player's action and seat logged each tick) */
+	int32_t watch_last_parent;
 	short watch_last_result, watch_last_seat;
 	real board_out;             /* ("board"'s stand-off from the entrance: "boardout D") */
 	boolean board_entry;        /* ("boardentry 1": "board" stands at a Halo 3 seat's entry point, as the play
 	                            walker does - inside its entry radius and cone - instead of the engine's entrance) */
 	float hold_sticks[4];       /* ("hold B N LX LY RX RY": the sticks held with the buttons) */
-	long rider;                 /* ("hijack"'s rider, for "riderlog") */
+	int32_t rider;                 /* ("hijack"'s rider, for "riderlog") */
 	boolean board_direct;       /* ("hijack": gp_board's hold started by the caller) */
-	long hold_delay;            /* ("hijack": ticks before its hold of hold_buttons, 45 ticks) */
-	long freeze_vehicle, freeze_ticks;  /* ("hijack": the boarded vehicle held where it was while its bot rider sits) */
+	int32_t hold_delay;            /* ("hijack": ticks before its hold of hold_buttons, 45 ticks) */
+	int32_t freeze_vehicle, freeze_ticks;  /* ("hijack": the boarded vehicle held where it was while its bot rider sits) */
 	real_point3d freeze_position;
 	real_vector3d freeze_forward, freeze_up;
 	/* ("dummy D": a Spartan biped with no player D in front;
 	its vitality logged on every change; "nades": every projectile logged each tick) */
-	long dummy;
+	int32_t dummy;
 	real dummy_shield, dummy_body;
 	boolean nades;
 	real shield_value;          /* ("shield F N": the player's shield held at F for N ticks - the shield trials) */
-	long shield_ticks;
+	int32_t shield_ticks;
 } gp =
 {
 	.last_tick = -1, .last_shield = -1.0f, .last_body = -1.0f, .last_unit = NONE,
@@ -937,8 +937,8 @@ press and a hold some ticks later. HALO_GP_SCRIPT_COARSE=1: as before */
 #define GP_QUEUE_SIZE 256
 static struct
 {
-	long count;
-	long tick[GP_QUEUE_SIZE];
+	int32_t count;
+	int32_t tick[GP_QUEUE_SIZE];
 	char command[GP_QUEUE_SIZE][160];
 } gp_queue;
 
@@ -951,14 +951,14 @@ the pad's (determinism_check.c's hook, players_update_before_game): a
 press on a known tick */
 static struct
 {
-	unsigned long flags;
-	long ticks;
-	long first_tick;
+	uint32_t flags;
+	int32_t ticks;
+	int32_t first_tick;
 } gp_act;
 
 void h3_gameplay_test_actions(boolean dequeued, struct player_action *actions)
 {
-	long player_index;
+	int32_t player_index;
 
 	if (!dequeued || gp_act.ticks <= 0 || !actions)
 		return;
@@ -989,18 +989,18 @@ void h3_gameplay_test_actions(boolean dequeued, struct player_action *actions)
 		struct player_datum *player = player_get(player_index);
 		struct biped_datum *biped = player->unit_index != NONE ? (struct biped_datum *)object_try_and_get(player->unit_index) : NULL;
 
-		gp_act.first_tick = (long)game_time_get();
-		platform_log("gp %ld: act %lx down (melee ticks %d, zoom %d, weapon %d)", gp_act.first_tick, gp_act.flags,
+		gp_act.first_tick = (int32_t)game_time_get();
+		platform_log("gp %d: act %x down (melee ticks %d, zoom %d, weapon %d)", gp_act.first_tick, gp_act.flags,
 			biped && biped->object.type == _object_type_biped ? (int)biped->biped.player_melee_ticks : -1,
 			biped ? (int)biped->unit.current_zoom_level : -9, biped ? (int)biped->unit.current_weapon_index : -9);
 	}
 	if (--gp_act.ticks == 0)
-		platform_log("gp %ld: act %lx last tick", (long)game_time_get(), gp_act.flags);
+		platform_log("gp %d: act %x last tick", (int32_t)game_time_get(), gp_act.flags);
 }
 
-static void gp_queue_run(long now)
+static void gp_queue_run(int32_t now)
 {
-	long i, j;
+	int32_t i, j;
 
 	for (i = 0; i < gp_queue.count;)
 	{
@@ -1026,11 +1026,11 @@ static void gp_script(char const *path)
 {
 	/* (its lines "TICKS COMMAND" each run that many ticks from now, through
 	main.c's test commands) */
-	void h2_range_inject(char const *command, long delay);
+	void h2_range_inject(char const *command, int32_t delay);
 #undef fopen
 	FILE *file = fopen(path, "r");
 	char line[160];
-	long delay, count = 0;
+	int32_t delay, count = 0;
 	int used;
 
 	if (!file)
@@ -1038,12 +1038,12 @@ static void gp_script(char const *path)
 	while (file && fgets(line, sizeof(line), file))
 	{
 		line[strcspn(line, "\r\n")] = 0;
-		if (line[0] == '#' || sscanf(line, "%ld %n", &delay, &used) < 1 || !line[used])
+		if (line[0] == '#' || sscanf(line, "%d %n", &delay, &used) < 1 || !line[used])
 			continue;
 		if (!strncmp(line + used, "@equip gp ", 10) && gp_queue.count < GP_QUEUE_SIZE && !getenv("HALO_GP_SCRIPT_COARSE"))
 		{
 			/* (kept in order: equal ticks run as written) */
-			gp_queue.tick[gp_queue.count] = (long)game_time_get() + delay;
+			gp_queue.tick[gp_queue.count] = (int32_t)game_time_get() + delay;
 			snprintf(gp_queue.command[gp_queue.count], sizeof(gp_queue.command[0]), "%s", line + used);
 			gp_queue.count++;
 		}
@@ -1053,16 +1053,16 @@ static void gp_script(char const *path)
 	}
 	if (file)
 		fclose(file);
-	platform_log("gp: script %s: %ld commands", path, count);
+	platform_log("gp: script %s: %d commands", path, count);
 }
 
 /* (tests, "@equip gp player N": the local player the probe's commands act on, 0 the first - a split screen's second
 looked at by its first) */
 static short gp_local_player;
 
-static struct unit_datum *gp_unit(long *unit_index)
+static struct unit_datum *gp_unit(int32_t *unit_index)
 {
-	long player_index = local_player_get_player_index(gp_local_player);
+	int32_t player_index = local_player_get_player_index(gp_local_player);
 	struct player_datum *p = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	/* (a copy with no such local player - a dedicated server: the game's player of that place) */
@@ -1083,7 +1083,7 @@ static struct unit_datum *gp_unit(long *unit_index)
 	return p && p->unit_index != NONE ? unit_try_and_get(p->unit_index) : NULL;
 }
 
-static struct damage_resistance const *gp_resistance(long definition_index)
+static struct damage_resistance const *gp_resistance(int32_t definition_index)
 {
 	struct object_definition const *definition = object_definition_get(definition_index);
 	struct collision_model const *collision;
@@ -1094,7 +1094,7 @@ static struct damage_resistance const *gp_resistance(long definition_index)
 	return &collision->resistance;
 }
 
-static void gp_line(long unit_index, struct unit_datum *unit, char const *why)
+static void gp_line(int32_t unit_index, struct unit_datum *unit, char const *why)
 {
 	struct biped_datum *biped = (struct biped_datum *)unit;
 	struct weapon_datum *weapon = NULL;
@@ -1116,8 +1116,8 @@ static void gp_line(long unit_index, struct unit_datum *unit, char const *why)
 			(int)weapon->weapon.state_timer, (int)weapon->weapon.triggers[0].state, (int)weapon->weapon.triggers[0].state_timer,
 			weapon->weapon.triggers[0].rate_of_fire, weapon->weapon.triggers[0].error, weapon->weapon.heat, weapon->weapon.age);
 	}
-	platform_log("gp %ld%s%s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f xy %.3f | sh %.4f (%.2f) bo %.4f (%.2f) sstun %d bstun %d dead %d"
-		" | crouch %.2f air %d aimz %.3f | w%d %s | gr %d %d %d %d cur %d", (long)game_time_get(), why[0] ? " " : "", why,
+	platform_log("gp %d%s%s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f xy %.3f | sh %.4f (%.2f) bo %.4f (%.2f) sstun %d bstun %d dead %d"
+		" | crouch %.2f air %d aimz %.3f | w%d %s | gr %d %d %d %d cur %d", (int32_t)game_time_get(), why[0] ? " " : "", why,
 		unit->object.position.x, unit->object.position.y, unit->object.position.z,
 		unit->object.translational_velocity.i * TICKS_PER_SECOND, unit->object.translational_velocity.j * TICKS_PER_SECOND,
 		unit->object.translational_velocity.k * TICKS_PER_SECOND, speed_xy,
@@ -1144,8 +1144,8 @@ static void gp_line(long unit_index, struct unit_datum *unit, char const *why)
 
 			/* (the driver's desired facing and
 			aiming yaw beside the vehicle's, and its pitch / roll) */
-			platform_log("gp %ld veh %s: pos %.3f %.3f %.3f speed %.3f xy %.3f yaw %.2f | dfacing %.2f daim %.2f pitch %.2f upz %.3f thr %.2f %.2f",
-				(long)game_time_get(), slash ? slash + 1 : name,
+			platform_log("gp %d veh %s: pos %.3f %.3f %.3f speed %.3f xy %.3f yaw %.2f | dfacing %.2f daim %.2f pitch %.2f upz %.3f thr %.2f %.2f",
+				(int32_t)game_time_get(), slash ? slash + 1 : name,
 				vehicle->object.position.x, vehicle->object.position.y, vehicle->object.position.z,
 				sqrtf(v->i * v->i + v->j * v->j + v->k * v->k) * TICKS_PER_SECOND, sqrtf(v->i * v->i + v->j * v->j) * TICKS_PER_SECOND,
 				(double)atan2f(vehicle->object.forward.j, vehicle->object.forward.i) * 57.29578,
@@ -1158,7 +1158,7 @@ static void gp_line(long unit_index, struct unit_datum *unit, char const *why)
 	(void)unit_index;
 }
 
-static void gp_stats(long unit_index, struct unit_datum *unit)
+static void gp_stats(int32_t unit_index, struct unit_datum *unit)
 {
 	struct damage_resistance const *r = gp_resistance(unit->definition_index);
 	struct game_globals *globals = scenario_get_game_globals();
@@ -1167,10 +1167,10 @@ static void gp_stats(long unit_index, struct unit_datum *unit)
 		unit->object.maximum_body_vitality, unit->object.maximum_shield_vitality);
 	if (r)
 		platform_log("gp stats: resistance: body %.2f (stun min %.2f time %.2f s, recharge %.5f a tick, fraction %.2f), shield %.2f (stun min %.2f,"
-			" time %.2f s, recharge %.2f s, runtime %.5f a tick), friendly %.2f, flags %lx",
+			" time %.2f s, recharge %.2f s, runtime %.5f a tick), friendly %.2f, flags %x",
 			r->maximum_body_vitality, r->port_body_minimum_stun_damage, r->port_body_stun_time, r->port_body_recharge_velocity,
 			r->port_body_recharge_fraction, r->maximum_shield_vitality, r->minimum_shield_stun_damage, r->shield_stun_time,
-			r->shield_recharge_time, r->runtime_shield_recharge_velocity, r->friendly_damage_resistance, (unsigned long)r->flags);
+			r->shield_recharge_time, r->runtime_shield_recharge_velocity, r->friendly_damage_resistance, (uint32_t)r->flags);
 	if (unit->object.type == _object_type_biped)
 	{
 		struct biped_definition const *b = biped_definition_get(unit->definition_index);
@@ -1206,34 +1206,34 @@ static void gp_stats(long unit_index, struct unit_datum *unit)
 	(void)unit_index;
 }
 
-static void gp_watch(long tick);
+static void gp_watch(int32_t tick);
 
 /* "camtrace N" / "vehtrace N": the first local player's camera
 against the vehicle he sits in, and that vehicle's motion from its own
 displacement (not any rule's output), every N ticks */
-static char const *gp_short_name(long definition_index);
+static char const *gp_short_name(int32_t definition_index);
 
 enum { GP3_PARK_KINDS = 16 };
 
 static struct
 {
-	long cam_every, veh_every;
-	long veh_last_tick;
+	int32_t cam_every, veh_every;
+	int32_t veh_last_tick;
 	real_point3d veh_last;
-	long veh_last_index;
-	long park_vehicle;
+	int32_t veh_last_index;
+	int32_t park_vehicle;
 	real park_body;
 	/* ("parkhold": where the parked vehicle is held every tick) */
 	boolean park_held;
-	long park_kinds[GP3_PARK_KINDS];     /* (definitions; 0 none yet) */
+	int32_t park_kinds[GP3_PARK_KINDS];     /* (definitions; 0 none yet) */
 	real park_rises[GP3_PARK_KINDS];
 	real_point3d park_at;
 	real_vector3d park_forward, park_up;
 } gp3 = { 0, 0, -1, { 0.0f, 0.0f, 0.0f }, NONE, NONE, -1.0f };
 
-static void gp3_trace(long tick)
+static void gp3_trace(int32_t tick)
 {
-	long unit_index;
+	int32_t unit_index;
 	struct unit_datum *unit = gp_unit(&unit_index);
 	struct object_datum *vehicle;
 
@@ -1248,7 +1248,7 @@ static void gp3_trace(long tick)
 		fabsf(vehicle->object.body_vitality - gp3.park_body) > 1e-7f)
 	{
 		if (gp3.park_body >= 0.0f)
-			platform_log("gp %ld vehbody: %s body %.5f (-%.5f of it = %.3f of %.0f made points) dead %d", tick,
+			platform_log("gp %d vehbody: %s body %.5f (-%.5f of it = %.3f of %.0f made points) dead %d", tick,
 				gp_short_name(vehicle->definition_index), vehicle->object.body_vitality, gp3.park_body - vehicle->object.body_vitality,
 				(gp3.park_body - vehicle->object.body_vitality) * vehicle->object.maximum_body_vitality, vehicle->object.maximum_body_vitality,
 				TEST_FLAG(vehicle->object.damage_flags, _object_dead_bit) ? 1 : 0);
@@ -1274,7 +1274,7 @@ static void gp3_trace(long tick)
 					best = distance, nearest = object;
 			}
 			if (nearest)
-				platform_log("gp %ld near: %s body %.4f up %.3f at %.2f wu, player %.2f %.2f %.2f action %d", tick,
+				platform_log("gp %d near: %s body %.4f up %.3f at %.2f wu, player %.2f %.2f %.2f action %d", tick,
 					gp_short_name(nearest->definition_index), nearest->object.body_vitality, nearest->object.up.k, best, unit->object.position.x, unit->object.position.y, unit->object.position.z,
 					(int)player_get(unit->unit.player_index)->action_result);
 		}
@@ -1282,7 +1282,7 @@ static void gp3_trace(long tick)
 		{
 			struct observer_result const *camera = observer_get_camera(0);
 
-			platform_log("gp %ld cam: on foot cam %.3f %.3f %.3f yaw %.1f pitch %.1f unit %.3f %.3f %.3f", tick, camera->position.x,
+			platform_log("gp %d cam: on foot cam %.3f %.3f %.3f yaw %.1f pitch %.1f unit %.3f %.3f %.3f", tick, camera->position.x,
 				camera->position.y, camera->position.z, atan2f(camera->forward.j, camera->forward.i) * 57.29578f,
 				asinf(PIN(camera->forward.k, -1.0f, 1.0f)) * 57.29578f, unit->object.position.x, unit->object.position.y,
 				unit->object.position.z);
@@ -1325,8 +1325,8 @@ static void gp3_trace(long tick)
 			struct unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&unit_definition_get(vehicle->definition_index)->unit.seats,
 				unit->unit.parent_seat_index, struct unit_seat);
 
-			platform_log("gp %ld cam: %s seat %d flags %lx state %d cam %.3f %.3f %.3f yaw %.1f pitch %.1f | veh %.3f %.3f %.3f yaw %.1f | dist %.3f behind %.3f side %.3f above %.3f yawdiff %.1f %s",
-				tick, gp_short_name(vehicle->definition_index), (int)unit->unit.parent_seat_index, (unsigned long)seat->flags,
+			platform_log("gp %d cam: %s seat %d flags %x state %d cam %.3f %.3f %.3f yaw %.1f pitch %.1f | veh %.3f %.3f %.3f yaw %.1f | dist %.3f behind %.3f side %.3f above %.3f yawdiff %.1f %s",
+				tick, gp_short_name(vehicle->definition_index), (int)unit->unit.parent_seat_index, (uint32_t)seat->flags,
 				(int)unit->unit.animation.state, camera->position.x, camera->position.y, camera->position.z, yaw_cam * 57.29578f,
 				asinf(PIN(camera->forward.k, -1.0f, 1.0f)) * 57.29578f, vehicle->object.position.x, vehicle->object.position.y,
 				vehicle->object.position.z, yaw_veh * 57.29578f, magnitude3d(&d), behind, side, d.k,
@@ -1351,15 +1351,15 @@ static void gp3_trace(long tick)
 			real_vector3d lv;
 			struct player_control *player_control_get(short local_player_index);
 			struct player_control *pc = player_control_get(0);
-			long h2_vehicle_physics_contacts(long vehicle_index);
+			int32_t h2_vehicle_physics_contacts(int32_t vehicle_index);
 
 			cross_product3d(uv, fv, &lv);
-			platform_log("gp %ld veh: %s pos %.3f %.3f %.3f yaw %.2f up %.3f | moved %.3f fwd %.3f side %.3f up %.3f wu/s | stick %.2f %.2f | body %.4f | driver flags %lx"
-				" | pitch %.2f roll %.2f wz %.1f cam %.2f | f %.4f %.4f %.4f u %.4f %.4f %.4f | contacts %ld",
+			platform_log("gp %d veh: %s pos %.3f %.3f %.3f yaw %.2f up %.3f | moved %.3f fwd %.3f side %.3f up %.3f wu/s | stick %.2f %.2f | body %.4f | driver flags %x"
+				" | pitch %.2f roll %.2f wz %.1f cam %.2f | f %.4f %.4f %.4f u %.4f %.4f %.4f | contacts %d",
 				tick, gp_short_name(vehicle->definition_index), vehicle->object.position.x, vehicle->object.position.y,
 				vehicle->object.position.z, atan2f(h.j, h.i) * 57.29578f, vehicle->object.up.k, magnitude3d(&move),
 				move.i * h.i + move.j * h.j, -move.i * h.j + move.j * h.i, move.k, ((struct unit_datum *)vehicle)->unit.throttle.i,
-				((struct unit_datum *)vehicle)->unit.throttle.j, vehicle->object.body_vitality, (unsigned long)unit->unit.control_flags,
+				((struct unit_datum *)vehicle)->unit.throttle.j, vehicle->object.body_vitality, (uint32_t)unit->unit.control_flags,
 				asinf(PIN(fv->k, -1.0f, 1.0f)) * 57.29578f, atan2f(lv.k, uv->k) * 57.29578f,
 				vehicle->object.angular_velocity.k * TICKS_PER_SECOND * 57.29578f, pc ? pc->desired_angles.yaw * 57.29578f : 0.0f,
 				fv->i, fv->j, fv->k, uv->i, uv->j, uv->k, h2_vehicle_physics_contacts(unit->object.parent_object_index));
@@ -1374,10 +1374,10 @@ static void gp3_trace(long tick)
 back to the nearest wall behind the player's position along YAW + 180 (its
 nose along YAW), and the player stood beside its driver's seat looking at
 the wall - Halo 3's boarding next to an obstacle */
-static void gp3_wallpark(long unit_index, struct unit_datum *unit, char const *name, float yaw_degrees)
+static void gp3_wallpark(int32_t unit_index, struct unit_datum *unit, char const *name, float yaw_degrees)
 {
 	struct tag_iterator tags;
-	long tag_index, found = NONE, vehicle_index;
+	int32_t tag_index, found = NONE, vehicle_index;
 	real yaw = (yaw_degrees < -900.0f ? atan2f(unit->unit.aiming_vector.j, unit->unit.aiming_vector.i) * 57.29578f : yaw_degrees) * 0.017453292f;
 	real_vector3d back = { -cosf(yaw), -sinf(yaw), 0.0f }, ray, forward = { cosf(yaw), sinf(yaw), 0.0f };
 	real_point3d from = unit->object.position, at;
@@ -1416,18 +1416,18 @@ static void gp3_wallpark(long unit_index, struct unit_datum *unit, char const *n
 	data.forward = forward;
 	vehicle_index = object_new(&data);
 	gp3.park_vehicle = vehicle_index;
-	platform_log("gp %ld wallpark: %s made %lx at %.2f %.2f %.2f yaw %.1f, wall %.2f behind the start, radius %.2f", (long)game_time_get(),
-		tag_get_name(found), (unsigned long)vehicle_index, at.x, at.y, at.z, yaw_degrees, wall, radius);
+	platform_log("gp %d wallpark: %s made %x at %.2f %.2f %.2f yaw %.1f, wall %.2f behind the start, radius %.2f", (int32_t)game_time_get(),
+		tag_get_name(found), (uint32_t)vehicle_index, at.x, at.y, at.z, yaw_degrees, wall, radius);
 }
 
 /* the dummy's vitality on every change, every projectile a tick */
-static void gp_spec_watch(long tick)
+static void gp_spec_watch(int32_t tick)
 {
 	struct object_datum *dummy = gp.dummy != NONE && gp.dummy != 0 ? object_try_and_get(gp.dummy) : NULL;
 
 	if (dummy && (fabsf(dummy->object.shield_vitality - gp.dummy_shield) > 1e-6f || fabsf(dummy->object.body_vitality - gp.dummy_body) > 1e-6f))
 	{
-		platform_log("gp %ld dummy: shield %.4f (-%.3f) body %.4f (-%.3f) dead %d pos %.3f %.3f %.3f", tick,
+		platform_log("gp %d dummy: shield %.4f (-%.3f) body %.4f (-%.3f) dead %d pos %.3f %.3f %.3f", tick,
 			dummy->object.shield_vitality, (gp.dummy_shield - dummy->object.shield_vitality) * dummy->object.maximum_shield_vitality,
 			dummy->object.body_vitality, (gp.dummy_body - dummy->object.body_vitality) * dummy->object.maximum_body_vitality,
 			TEST_FLAG(dummy->object.damage_flags, _object_dead_bit) ? 1 : 0,
@@ -1438,12 +1438,12 @@ static void gp_spec_watch(long tick)
 	{
 		/* (the player's melee: its start and end) */
 		static int last_melee = 0;
-		long unit_index;
+		int32_t unit_index;
 		struct unit_datum *unit = gp_unit(&unit_index);
 		int melee = unit && unit->object.type == _object_type_biped ? (int)((struct biped_datum *)unit)->biped.player_melee_ticks : 0;
 
 		if ((melee != 0) != (last_melee != 0))
-			platform_log("gp %ld melee: ticks %d (attack tick %d) pos %.3f %.3f %.3f", tick, melee,
+			platform_log("gp %d melee: ticks %d (attack tick %d) pos %.3f %.3f %.3f", tick, melee,
 				unit ? (int)((struct biped_datum *)unit)->biped.player_melee_attack_tick : -1,
 				unit ? unit->object.position.x : 0.0f, unit ? unit->object.position.y : 0.0f, unit ? unit->object.position.z : 0.0f);
 		last_melee = melee;
@@ -1458,23 +1458,23 @@ static void gp_spec_watch(long tick)
 		{
 			char const *name = tag_get_name(object->definition_index), *slash = name ? strrchr(name, '\\') : NULL;
 
-			platform_log("gp %ld proj %lx %s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f parent %lx", tick, (unsigned long)iterator.index,
+			platform_log("gp %d proj %x %s: pos %.3f %.3f %.3f vel %.3f %.3f %.3f parent %x", tick, (uint32_t)iterator.index,
 				slash ? slash + 1 : name, object->object.position.x, object->object.position.y, object->object.position.z,
 				object->object.translational_velocity.i * TICKS_PER_SECOND, object->object.translational_velocity.j * TICKS_PER_SECOND,
-				object->object.translational_velocity.k * TICKS_PER_SECOND, (unsigned long)object->object.parent_object_index);
+				object->object.translational_velocity.k * TICKS_PER_SECOND, (uint32_t)object->object.parent_object_index);
 		}
 	}
 }
 
 /* (a hold kept up a game tick at a time: the pad's own hold counts its
 reads, several a tick and fewer when the frame rate falls) */
-static void gp_hold_update(long tick)
+static void gp_hold_update(int32_t tick)
 {
 	if (gp.hold_delay > 0 && --gp.hold_delay == 0)
 	{
 		gp.hold_ticks = 45;
 		gp.hold_sticks[0] = gp.hold_sticks[1] = gp.hold_sticks[2] = gp.hold_sticks[3] = 0.0f;
-		platform_log("gp %ld: hold %ld for 45 ticks", tick, gp.hold_buttons);
+		platform_log("gp %d: hold %d for 45 ticks", tick, gp.hold_buttons);
 	}
 	if (gp.hold_ticks > 0)
 	{
@@ -1482,20 +1482,20 @@ static void gp_hold_update(long tick)
 		test_input_hold_pad(gp.hold_sticks[0], gp.hold_sticks[1], gp.hold_sticks[2], gp.hold_sticks[3], (int)gp.hold_buttons,
 			gp.hold_ticks > 0 ? 1000 : 0);
 		if (!gp.hold_ticks)
-			platform_log("gp %ld: hold %ld ends", tick, gp.hold_buttons);
+			platform_log("gp %d: hold %d ends", tick, gp.hold_buttons);
 	}
 }
 
 static void gp_update(void)
 {
-	long unit_index, tick = (long)game_time_get();
+	int32_t unit_index, tick = (int32_t)game_time_get();
 	struct unit_datum *unit;
 	boolean changed;
 
 	gp_hold_update(tick);
 	if (gp.shield_ticks > 0)
 	{
-		long held_unit;
+		int32_t held_unit;
 		struct unit_datum *held = gp_unit(&held_unit);
 
 		gp.shield_ticks--;
@@ -1520,7 +1520,7 @@ static void gp_update(void)
 	gp_spec_watch(tick);
 	if (gp.armed[0] && (unit = gp_unit(&unit_index)) != NULL && unit->unit.current_weapon_index >= 0 && tick > 30)
 	{
-		platform_log("gp %ld: armed script starts", tick);
+		platform_log("gp %d: armed script starts", tick);
 		gp_script(gp.armed);
 		gp.armed[0] = 0;
 	}
@@ -1537,12 +1537,12 @@ static void gp_update(void)
 	{
 		gp.last_unit = unit_index;
 		gp.last_shield = gp.last_body = -1.0f;
-		platform_log("gp %ld: unit %lx (%s)", tick, (unsigned long)unit_index, tag_get_name(unit->definition_index));
+		platform_log("gp %d: unit %x (%s)", tick, (uint32_t)unit_index, tag_get_name(unit->definition_index));
 	}
 	changed = gp.last_shield >= 0.0f && (fabsf(unit->object.shield_vitality - gp.last_shield) > 1e-6f ||
 		fabsf(unit->object.body_vitality - gp.last_body) > 1e-6f);
 	if (changed && (unit->object.shield_vitality < gp.last_shield - 1e-6f || unit->object.body_vitality < gp.last_body - 1e-6f))
-		platform_log("gp %ld hit: shield -%.3f points, body -%.3f points", tick,
+		platform_log("gp %d hit: shield -%.3f points, body -%.3f points", tick,
 			(gp.last_shield - unit->object.shield_vitality) * unit->object.maximum_shield_vitality,
 			(gp.last_body - unit->object.body_vitality) * unit->object.maximum_body_vitality);
 	if (changed || tick - gp.last_tick >= gp.every || tick < gp.last_tick)
@@ -1558,14 +1558,14 @@ static void gp_update(void)
 the player into them, and a boarding by the real button */
 
 real unit_seat_entry_radius_h2(struct unit_seat const *seat);
-long unit_seat_occupant(long vehicle_index, short seat_index);
-short unit_seat_boarding_target(long vehicle_index, short seat_index);
+int32_t unit_seat_occupant(int32_t vehicle_index, short seat_index);
+short unit_seat_boarding_target(int32_t vehicle_index, short seat_index);
 
-static long gp_vehicle_nth(long n)
+static int32_t gp_vehicle_nth(int32_t n)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long i = 0;
+	int32_t i = 0;
 
 	object_iterator_new(&iterator, _object_mask_vehicle, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
@@ -1576,7 +1576,7 @@ static long gp_vehicle_nth(long n)
 	return NONE;
 }
 
-static char const *gp_short_name(long definition_index)
+static char const *gp_short_name(int32_t definition_index)
 {
 	char const *name = tag_get_name(definition_index), *slash = name ? strrchr(name, '\\') : NULL;
 
@@ -1587,11 +1587,11 @@ static char const *gp_short_name(long definition_index)
 label, flags, entry radius, its entrance point (NONE: the player's biped
 has no enter animation for the seat's label - he cannot get in) and whether
 it is free */
-static void gp_seats(long unit_index)
+static void gp_seats(int32_t unit_index)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long n = 0;
+	int32_t n = 0;
 
 	/* (the player's graph's seats: those a seat's label must name, with an enter animation) */
 	{
@@ -1619,12 +1619,12 @@ static void gp_seats(long unit_index)
 	object_iterator_new(&iterator, _object_mask_vehicle, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long vehicle_index = iterator.index;
+		int32_t vehicle_index = iterator.index;
 		struct unit_definition *definition = unit_definition_get(object->definition_index);
 		short seat_index;
 
-		platform_log("gp seats: %ld %s at %.2f %.2f %.2f parent %lx forward %.2f %.2f %.2f up %.2f: %d seats", n++, tag_get_name(object->definition_index),
-			object->object.position.x, object->object.position.y, object->object.position.z, (unsigned long)object->object.parent_object_index,
+		platform_log("gp seats: %d %s at %.2f %.2f %.2f parent %x forward %.2f %.2f %.2f up %.2f: %d seats", n++, tag_get_name(object->definition_index),
+			object->object.position.x, object->object.position.y, object->object.position.z, (uint32_t)object->object.parent_object_index,
 			object->object.forward.i, object->object.forward.j, object->object.forward.k, object->object.up.k,
 			(int)definition->unit.seats.count);
 		for (seat_index = 0; seat_index < definition->unit.seats.count; seat_index++)
@@ -1632,11 +1632,11 @@ static void gp_seats(long unit_index)
 			struct unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat);
 			real_point3d entry, exit_point;
 			boolean have = unit_get_seat_entrance_point(unit_index, vehicle_index, seat_index, &entry, &exit_point, NULL);
-			long occupant = NONE;
+			int32_t occupant = NONE;
 			boolean free_seat = unit_can_enter_seat(unit_index, vehicle_index, seat_index, &occupant);
 
-			platform_log("gp seats:   %d %-24s flags %08lx radius %.2f entrance %s %.2f %.2f %.2f (%.2f from the centre) %s",
-				(int)seat_index, seat->label, (unsigned long)seat->flags, unit_seat_entry_radius_h2(seat),
+			platform_log("gp seats:   %d %-24s flags %08x radius %.2f entrance %s %.2f %.2f %.2f (%.2f from the centre) %s",
+				(int)seat_index, seat->label, (uint32_t)seat->flags, unit_seat_entry_radius_h2(seat),
 				have ? "at" : "NONE", have ? entry.x : 0.0f, have ? entry.y : 0.0f, have ? entry.z : 0.0f,
 				have ? distance3d(&entry, &object->object.position) : 0.0f, free_seat ? "free" : (occupant != NONE ? "taken" : "not enterable"));
 		}
@@ -1649,25 +1649,25 @@ BUTTONS (default 128: X, this engine's action button) held 45 ticks by the
 real input path; the player's action, its object and seat, and the seat he
 sits in logged each tick for 90 ticks. SEAT -1: beside the vehicle's
 centre, 1.5 units to its left. */
-static void gp_board(long unit_index, struct unit_datum *unit, long n, short seat_index, long buttons)
+static void gp_board(int32_t unit_index, struct unit_datum *unit, int32_t n, short seat_index, int32_t buttons)
 {
-	long vehicle_index = gp_vehicle_nth(n);
+	int32_t vehicle_index = gp_vehicle_nth(n);
 	struct object_datum *vehicle = vehicle_index != NONE ? object_get(vehicle_index) : NULL;
 	real_point3d entry, exit_point, at;
 	real_vector3d forward;
-	void h2_range_inject(char const *command, long delay);
+	void h2_range_inject(char const *command, int32_t delay);
 	char hold[64];
 
 	if (!vehicle)
 	{
-		platform_log("gp board: no vehicle %ld", n);
+		platform_log("gp board: no vehicle %d", n);
 		return;
 	}
 	if (gp.board_entry && seat_index >= 0 && seat_index < unit_definition_get(vehicle->definition_index)->unit.seats.count &&
 		h3_gameplay_seat_entry_point(vehicle_index, TAG_BLOCK_GET_ELEMENT(&unit_definition_get(vehicle->definition_index)->unit.seats,
 			seat_index, struct unit_seat), &at))
 	{
-		platform_log("gp board: %ld seat %d: at its Halo 3 entry point", n, (int)seat_index);
+		platform_log("gp board: %d seat %d: at its Halo 3 entry point", n, (int)seat_index);
 	}
 	else if (seat_index >= 0 && unit_get_seat_entrance_point(unit_index, vehicle_index, seat_index, &entry, &exit_point, NULL))
 	{
@@ -1704,9 +1704,9 @@ static void gp_board(long unit_index, struct unit_datum *unit, long n, short sea
 	unit->unit.desired_facing_vector = forward;
 	unit->unit.desired_aiming_vector = forward;
 	unit->unit.desired_looking_vector = forward;
-	platform_log("gp board: %ld %s seat %d: the player put at %.2f %.2f %.2f (%.2f from its centre), holding %ld", n,
+	platform_log("gp board: %d %s seat %d: the player put at %.2f %.2f %.2f (%.2f from its centre), holding %d", n,
 		tag_get_name(vehicle->definition_index), (int)seat_index, at.x, at.y, at.z, distance3d(&at, &vehicle->object.position), buttons);
-	snprintf(hold, sizeof(hold), "@equip gp hold %ld 45", buttons);
+	snprintf(hold, sizeof(hold), "@equip gp hold %d 45", buttons);
 	if (!gp.board_direct)
 		h2_range_inject(hold, 3);
 	gp.watch_ticks = 90;
@@ -1714,16 +1714,16 @@ static void gp_board(long unit_index, struct unit_datum *unit, long n, short sea
 }
 
 /* "flip N": vehicle N turned over (on its back, where it is), for "board N -1" to right it */
-static void gp_flip(long n)
+static void gp_flip(int32_t n)
 {
-	long vehicle_index = gp_vehicle_nth(n);
+	int32_t vehicle_index = gp_vehicle_nth(n);
 	struct object_datum *vehicle = vehicle_index != NONE ? object_get(vehicle_index) : NULL;
 	real_point3d at;
 	real_vector3d up = { 0.0f, 0.0f, -1.0f }, forward;
 
 	if (!vehicle)
 	{
-		platform_log("gp flip: no vehicle %ld", n);
+		platform_log("gp flip: no vehicle %d", n);
 		return;
 	}
 	at = vehicle->object.position;
@@ -1732,12 +1732,12 @@ static void gp_flip(long n)
 	forward.k = 0.0f;
 	normalize3d(&forward);
 	object_set_position(vehicle_index, &at, &forward, &up);
-	platform_log("gp flip: %ld %s turned over at %.2f %.2f %.2f", n, tag_get_name(vehicle->definition_index), at.x, at.y, at.z);
+	platform_log("gp flip: %d %s turned over at %.2f %.2f %.2f", n, tag_get_name(vehicle->definition_index), at.x, at.y, at.z);
 }
 
-static void gp_watch(long tick)
+static void gp_watch(int32_t tick)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct unit_datum *unit = player && player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
 	struct object_datum *action_object;
@@ -1751,7 +1751,7 @@ static void gp_watch(long tick)
 	{
 		struct object_datum *parent = unit->object.parent_object_index != NONE ? object_try_and_get(unit->object.parent_object_index) : NULL;
 
-		platform_log("gp %ld board: action %d (%s seat %d) | in %s seat %d | pos %.2f %.2f %.2f%s", tick, (int)player->action_result,
+		platform_log("gp %d board: action %d (%s seat %d) | in %s seat %d | pos %.2f %.2f %.2f%s", tick, (int)player->action_result,
 			action_object ? gp_short_name(action_object->definition_index) : "-", (int)player->action_seat_index,
 			parent ? gp_short_name(parent->definition_index) : "-", (int)unit->unit.parent_seat_index,
 			unit->object.position.x, unit->object.position.y, unit->object.position.z, gp.watch_ticks ? "" : " (watch ends)");
@@ -1760,13 +1760,13 @@ static void gp_watch(long tick)
 		gp.watch_last_seat = player->action_seat_index;
 	}
 	if (action_object && player->action_object_index != NONE && player->action_result == _player_action_result_flip_vehicle)
-		platform_log("gp %ld board: %s up %.2f", tick, gp_short_name(action_object->definition_index), action_object->object.up.k);
+		platform_log("gp %d board: %s up %.2f", tick, gp_short_name(action_object->definition_index), action_object->object.up.k);
 }
 
 /* (dblast's blast) the damage effect damage_index exploding BEHIND
 world units behind the dummy's origin and UP above it, the dummy's loss
 logged: FALSE when no dummy or no effect */
-static boolean gp_dblast(long found, float behind, float up)
+static boolean gp_dblast(int32_t found, float behind, float up)
 {
 	struct object_datum *dummy = gp.dummy != NONE ? object_try_and_get(gp.dummy) : NULL;
 
@@ -1803,24 +1803,24 @@ static boolean gp_dblast(long found, float behind, float up)
 
 static boolean gp_test_command(char const *command)
 {
-	long unit_index, n = 0;
+	int32_t unit_index, n = 0;
 	struct unit_datum *unit;
 	float points;
 
 	if (strncmp(command, "@equip gp ", 10))
 		return FALSE;
 	command += 10;
-	if (sscanf(command, "player %ld", &n) == 1)
+	if (sscanf(command, "player %d", &n) == 1)
 	{
 		gp_local_player = (short)(n >= 0 && n < MAXIMUM_LOCAL_PLAYERS ? n : 0);
 		return TRUE;
 	}
 	unit = gp_unit(&unit_index);
-	if (sscanf(command, "trace %ld", &n) == 1)
+	if (sscanf(command, "trace %d", &n) == 1)
 	{
 		gp.every = n;
 		gp.last_tick = -1;
-		platform_log("gp: trace every %ld ticks", n);
+		platform_log("gp: trace every %d ticks", n);
 	}
 	else if (!strncmp(command, "script ", 7))
 		gp_script(command + 7);
@@ -1831,15 +1831,15 @@ static boolean gp_test_command(char const *command)
 
 		main_revert_map();
 	}
-	else if (sscanf(command, "hold %ld %ld", &gp.hold_buttons, &n) == 2)
+	else if (sscanf(command, "hold %d %d", &gp.hold_buttons, &n) == 2)
 	{
 		/* (buttons as "@aim pad"'s: 1 RT, 2 LT, 8 A, 16 B, 64 Y, 128 X, 256 white/LB, 512 black/RB;
 		then, if given, the sticks LX LY RX RY, -1..1) */
 		gp.hold_ticks = n;
 		gp.hold_sticks[0] = gp.hold_sticks[1] = gp.hold_sticks[2] = gp.hold_sticks[3] = 0.0f;
-		sscanf(command, "hold %*ld %*ld %f %f %f %f", &gp.hold_sticks[0], &gp.hold_sticks[1], &gp.hold_sticks[2], &gp.hold_sticks[3]);
+		sscanf(command, "hold %*d %*d %f %f %f %f", &gp.hold_sticks[0], &gp.hold_sticks[1], &gp.hold_sticks[2], &gp.hold_sticks[3]);
 		test_input_hold_pad(gp.hold_sticks[0], gp.hold_sticks[1], gp.hold_sticks[2], gp.hold_sticks[3], (int)gp.hold_buttons, n > 0 ? 1000 : 0);
-		platform_log("gp %ld: press %ld for %ld ticks", (long)game_time_get(), gp.hold_buttons, n);
+		platform_log("gp %d: press %d for %d ticks", (int32_t)game_time_get(), gp.hold_buttons, n);
 	}
 	else if (!strncmp(command, "armed ", 6))
 	{
@@ -1865,7 +1865,7 @@ static boolean gp_test_command(char const *command)
 			if (!tag || !strstr(tag, name))
 				continue;
 			found = object_get_marker_by_name(it.index, marker, &m, 1);
-			platform_log("gp %ld: marker %s '%s': %d found, node %d at %.2f %.2f %.2f", (long)game_time_get(), tag, marker, (int)found,
+			platform_log("gp %d: marker %s '%s': %d found, node %d at %.2f %.2f %.2f", (int32_t)game_time_get(), tag, marker, (int)found,
 				(int)m.node_index, m.matrix.position.x, m.matrix.position.y, m.matrix.position.z);
 		}
 	}
@@ -1890,7 +1890,7 @@ static boolean gp_test_command(char const *command)
 				struct object_marker hand;
 				short found = object_get_marker_by_name(o->object.parent_object_index, "right hand", &hand, 1);
 
-				platform_log("gp %ld: nodes: its holder's \"right hand\": %d found, node %d", (long)game_time_get(), (int)found, (int)hand.node_index);
+				platform_log("gp %d: nodes: its holder's \"right hand\": %d found, node %d", (int32_t)game_time_get(), (int)found, (int)hand.node_index);
 				{
 					struct object_datum *holder = object_get(o->object.parent_object_index);
 					struct object_definition *hd = (struct object_definition *)tag_get('obje', holder->definition_index);
@@ -1904,17 +1904,17 @@ static boolean gp_test_command(char const *command)
 						struct model_marker *mk = TAG_BLOCK_GET_ELEMENT(&model->markers, mi, struct model_marker);
 						struct model_marker_instance *in = mk->instances.count ? TAG_BLOCK_GET_ELEMENT(&mk->instances, 0, struct model_marker_instance) : NULL;
 
-						platform_log("gp: nodes: holder's model marker %d '%s': %ld instances, first region %d permutation %d node %d; the holder's region 0 permutation %d, %d nodes",
-							(int)mi, mk->name, (long)mk->instances.count, in ? (int)in->region_index : -1, in ? (int)in->permutation_index : -1,
+						platform_log("gp: nodes: holder's model marker %d '%s': %d instances, first region %d permutation %d node %d; the holder's region 0 permutation %d, %d nodes",
+							(int)mi, mk->name, (int32_t)mk->instances.count, in ? (int)in->region_index : -1, in ? (int)in->permutation_index : -1,
 							in ? (int)in->node_index : -1, perms ? (int)perms[0] : -1, (int)model->nodes.count);
 					}
 					else
 						platform_log("gp: nodes: holder's model has no \"right hand\" marker by name");
 				}
 			}
-			platform_log("gp %ld: nodes %s %08lx: position %.2f %.2f %.2f parent %08lx node 0 at %.2f %.2f %.2f scale %.2f (parent's %.2f %.2f %.2f)",
-				(long)game_time_get(), name, (unsigned long)it.index, o->object.position.x, o->object.position.y, o->object.position.z,
-				(unsigned long)o->object.parent_object_index, m ? m->position.x : 0.0f, m ? m->position.y : 0.0f,
+			platform_log("gp %d: nodes %s %08x: position %.2f %.2f %.2f parent %08x node 0 at %.2f %.2f %.2f scale %.2f (parent's %.2f %.2f %.2f)",
+				(int32_t)game_time_get(), name, (uint32_t)it.index, o->object.position.x, o->object.position.y, o->object.position.z,
+				(uint32_t)o->object.parent_object_index, m ? m->position.x : 0.0f, m ? m->position.y : 0.0f,
 				m ? m->position.z : 0.0f, m ? m->scale : 0.0f, pm ? pm->position.x : 0.0f, pm ? pm->position.y : 0.0f,
 				pm ? pm->position.z : 0.0f);
 		}
@@ -1941,11 +1941,11 @@ static boolean gp_test_command(char const *command)
 			unit->object.body_vitality = MAX(0.0f, unit->object.body_vitality - left / unit->object.maximum_body_vitality);
 		platform_log("gp: hurt %.2f: shield %.4f body %.4f", points, unit->object.shield_vitality, unit->object.body_vitality);
 	}
-	else if (sscanf(command, "stun %ld", &n) == 1)
+	else if (sscanf(command, "stun %d", &n) == 1)
 	{
 		/* ("stun N": the shield kept from recharging N ticks, as after a hit - the HUD's empty-shield flash) */
 		unit->object.shield_stun_ticks = (short)n;
-		platform_log("gp %ld: shield stunned %ld ticks", (long)game_time_get(), n);
+		platform_log("gp %d: shield stunned %d ticks", (int32_t)game_time_get(), n);
 	}
 	else if (!strncmp(command, "blast ", 6))
 	{
@@ -1954,7 +1954,7 @@ static boolean gp_test_command(char const *command)
 		char name[96] = "";
 		float distance = 1.0f;
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 
 		sscanf(command + 6, "%95s %f", name, &distance);
 		/* ('+' for a space: "weapons\\frag+grenade\\explosion") */
@@ -2005,7 +2005,7 @@ static boolean gp_test_command(char const *command)
 			area_of_effect_cause_damage(&data, NONE);
 			{
 				/* (and from the body capsule, as Halo 3 measures it) */
-				real h3_spec_explosion_capsule(long object_index, real_point3d const *epicenter, real_point3d *point);
+				real h3_spec_explosion_capsule(int32_t object_index, real_point3d const *epicenter, real_point3d *point);
 				real_point3d point;
 				real radius = h3_spec_explosion_capsule(unit_index, &at, &point);
 
@@ -2023,7 +2023,7 @@ static boolean gp_test_command(char const *command)
 		name holds NAME killed - the leader-death test) */
 		struct object_iterator iterator;
 		struct object_datum *other;
-		long killed = 0;
+		int32_t killed = 0;
 
 		object_iterator_new(&iterator, _object_mask_biped, 0);
 		while ((other = object_iterator_next(&iterator)) != NULL)
@@ -2039,7 +2039,7 @@ static boolean gp_test_command(char const *command)
 			unit_kill(iterator.index);
 			killed++;
 		}
-		platform_log("gp %ld: killai %s: %ld killed", (long)game_time_get(), command + 7, killed);
+		platform_log("gp %d: killai %s: %d killed", (int32_t)game_time_get(), command + 7, killed);
 	}
 	else if (!strncmp(command, "vol ", 4))
 	{
@@ -2061,12 +2061,12 @@ static boolean gp_test_command(char const *command)
 			/* (fixed point by hand: this build's -malign-double passes doubles to the C library's printf where it does not look) */
 			for (k = 0; k < 3; k++)
 			{
-				long c = (long)floorf(fabsf(v[k]) * 100.0f + 0.5f);
+				int32_t c = (int32_t)floorf(fabsf(v[k]) * 100.0f + 0.5f);
 
-				snprintf(out[k], 24, "%s%ld.%02ld", v[k] < 0.0f ? "-" : "", c / 100, c % 100);
+				snprintf(out[k], 24, "%s%d.%02d", v[k] < 0.0f ? "-" : "", c / 100, c % 100);
 			}
-			snprintf(again, sizeof(again), "@equip gp tp %s %s %ld %s", x, y, (long)yaw, z);
-			platform_log("gp %ld: vol %s: middle at %ld %ld %ld", (long)game_time_get(), name, (long)middle.x, (long)middle.y, (long)middle.z);
+			snprintf(again, sizeof(again), "@equip gp tp %s %s %d %s", x, y, (int32_t)yaw, z);
+			platform_log("gp %d: vol %s: middle at %d %d %d", (int32_t)game_time_get(), name, (int32_t)middle.x, (int32_t)middle.y, (int32_t)middle.z);
 			gp_test_command(again);
 		}
 		else
@@ -2082,12 +2082,12 @@ static boolean gp_test_command(char const *command)
 		lost: counted for the level's own and for each placement of instanced
 		geometry, the worst placements named) */
 		struct h3_level_collision_sample const *samples;
-		long count = h3_level_collision_samples(&samples);
-		long i, tested = 0, missed = 0, level_tested = 0, level_missed = 0, breakable = 0, breakable_missed = 0, outside = 0, farther = 0, missed_cut = 0, own_solid = 0;
-		long missed_wide = 0, piece_missed_wide = 0, level_missed_wide = 0, pieces_wide = 0;
-		long piece = NONE - 1, piece_tested = 0, piece_missed = 0, pieces = 0, pieces_missing = 0, pieces_partly = 0;
+		int32_t count = h3_level_collision_samples(&samples);
+		int32_t i, tested = 0, missed = 0, level_tested = 0, level_missed = 0, breakable = 0, breakable_missed = 0, outside = 0, farther = 0, missed_cut = 0, own_solid = 0;
+		int32_t missed_wide = 0, piece_missed_wide = 0, level_missed_wide = 0, pieces_wide = 0;
+		int32_t piece = NONE - 1, piece_tested = 0, piece_missed = 0, pieces = 0, pieces_missing = 0, pieces_partly = 0;
 		float piece_at[3] = { 0.0f, 0.0f, 0.0f };
-		unsigned long flags = FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_structure_bit) |
+		uint32_t flags = FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_structure_bit) |
 			FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_objects_machines_bit);
 
 		for (i = 0; i <= count; i++)
@@ -2106,7 +2106,7 @@ static boolean gp_test_command(char const *command)
 					if (piece_missed_wide)
 						pieces_wide++;
 					if (piece_missed * 10 > piece_tested || piece_missed_wide)
-						platform_log("gp surfaces: placement %ld about %.2f %.2f %.2f: %ld of its %ld surfaces have no collision (%ld of them "
+						platform_log("gp surfaces: placement %d about %.2f %.2f %.2f: %d of its %d surfaces have no collision (%d of them "
 							"a quarter unit or more across)", piece, piece_at[0], piece_at[1], piece_at[2], piece_missed, piece_tested,
 							piece_missed_wide);
 				}
@@ -2184,7 +2184,7 @@ static boolean gp_test_command(char const *command)
 				if (sample->flags & 8)
 				{
 					if (breakable++ < 12)
-						platform_log("gp surfaces: breakable surface at %.2f %.2f %.2f (normal %.2f %.2f %.2f, material %d, placement %ld): %s",
+						platform_log("gp surfaces: breakable surface at %.2f %.2f %.2f (normal %.2f %.2f %.2f, material %d, placement %d): %s",
 							sample->point[0], sample->point[1], sample->point[2], sample->normal[0], sample->normal[1], sample->normal[2],
 							(int)sample->material, sample->piece, met ? "collision" : "no collision");
 				}
@@ -2208,7 +2208,7 @@ static boolean gp_test_command(char const *command)
 								sample->normal[2], (unsigned)sample->flags, (int)sample->material);
 					}
 					else if (sample->across >= 0.25f ? piece_missed_wide <= 6 : piece_missed <= 2)
-						platform_log("gp surfaces: placement %ld: its surface at %.2f %.2f %.2f (normal %.2f %.2f %.2f, flags %x, %d corners, "
+						platform_log("gp surfaces: placement %d: its surface at %.2f %.2f %.2f (normal %.2f %.2f %.2f, flags %x, %d corners, "
 							"%.2f across) has no collision", sample->piece, sample->point[0], sample->point[1], sample->point[2],
 							sample->normal[0], sample->normal[1], sample->normal[2], (unsigned)sample->flags, (int)sample->corners,
 							sample->across);
@@ -2217,11 +2217,11 @@ static boolean gp_test_command(char const *command)
 				}
 			}
 		}
-		platform_log("gp %ld: surfaces: %ld tested, %ld without collision; the level's own %ld, %ld without; %ld placements, %ld with none "
-			"of their collision, %ld more missing over a tenth; breakable %ld, %ld without; %ld more surfaces face no leaf of the level "
-			"(not tested), %ld more lie behind another face of their own BSP (not tested); %ld of those met were met only from farther "
-			"in front; %ld of those without have more than 8 corners; WIDE (a quarter unit or more across) without collision: %ld, the "
-			"level's own %ld, in %ld placements", (long)game_time_get(), tested, missed, level_tested, level_missed,
+		platform_log("gp %d: surfaces: %d tested, %d without collision; the level's own %d, %d without; %d placements, %d with none "
+			"of their collision, %d more missing over a tenth; breakable %d, %d without; %d more surfaces face no leaf of the level "
+			"(not tested), %d more lie behind another face of their own BSP (not tested); %d of those met were met only from farther "
+			"in front; %d of those without have more than 8 corners; WIDE (a quarter unit or more across) without collision: %d, the "
+			"level's own %d, in %d placements", (int32_t)game_time_get(), tested, missed, level_tested, level_missed,
 			pieces, pieces_missing, pieces_partly, breakable, breakable_missed, outside, own_solid, farther, missed_cut, missed_wide,
 			level_missed_wide, pieces_wide);
 	}
@@ -2237,7 +2237,7 @@ static boolean gp_test_command(char const *command)
 		struct object_datum *object;
 		struct collision_result hit;
 		float r = 1.0f;
-		long count = 0;
+		int32_t count = 0;
 
 		if (sscanf(command + 5, "%f %f %f %f", &at.x, &at.y, &at.z, &r) >= 3)
 		{
@@ -2250,10 +2250,10 @@ static boolean gp_test_command(char const *command)
 				if (d > r)
 					continue;
 				count++;
-				platform_log("gp near: %s type %d origin %.2f %.2f %.2f sphere %.2f %.2f %.2f radius %.2f (%.2f away) cluster %d leaf %ld%s",
+				platform_log("gp near: %s type %d origin %.2f %.2f %.2f sphere %.2f %.2f %.2f radius %.2f (%.2f away) cluster %d leaf %d%s",
 					tag_get_name(object->definition_index), (int)object->object.type, object->object.position.x, object->object.position.y,
 					object->object.position.z, c->x, c->y, c->z, object->object.bounding_sphere_radius, d,
-					(int)object->object.location.cluster_index, (long)object->object.location.leaf_index,
+					(int)object->object.location.cluster_index, (int32_t)object->object.location.leaf_index,
 					TEST_FLAG(object->object.flags, _object_outside_of_map_bit) ? ", OUTSIDE THE MAP" : "");
 			}
 			from = at;
@@ -2268,8 +2268,8 @@ static boolean gp_test_command(char const *command)
 			}
 			else
 				platform_log("gp near: down from 1.50 over it: nothing within 3");
-			platform_log("gp %ld: near %.2f %.2f %.2f: %ld objects within %.2f, the point's leaf %ld", (long)game_time_get(), at.x, at.y, at.z,
-				count, r, (long)bsp3d_test_point(global_bsp3d_get(), 0, &at));
+			platform_log("gp %d: near %.2f %.2f %.2f: %d objects within %.2f, the point's leaf %d", (int32_t)game_time_get(), at.x, at.y, at.z,
+				count, r, (int32_t)bsp3d_test_point(global_bsp3d_get(), 0, &at));
 		}
 	}
 	else if (!strncmp(command, "rays ", 5))
@@ -2280,7 +2280,7 @@ static boolean gp_test_command(char const *command)
 		and floors checked at many places in one run) */
 		FILE *file = fopen(command + 5, "r");
 		char text[256];
-		long count = 0, hits = 0;
+		int32_t count = 0, hits = 0;
 
 		while (file && fgets(text, sizeof(text), file))
 		{
@@ -2297,7 +2297,7 @@ static boolean gp_test_command(char const *command)
 				struct object_datum *object = hit.type == _collision_result_object && hit.object_index != NONE ? (struct object_datum *)object_try_and_get(hit.object_index) : NULL;
 
 				hits++;
-				platform_log("gp ray %s: hit at %.3f %.3f %.3f (t %.4f) type %d surface %ld flags %x breakable %d %s", label, hit.point.x,
+				platform_log("gp ray %s: hit at %.3f %.3f %.3f (t %.4f) type %d surface %d flags %x breakable %d %s", label, hit.point.x,
 					hit.point.y, hit.point.z, hit.t, (int)hit.type, hit.surface_index, (unsigned)hit.flags, (int)hit.breakable_surface_index,
 					object ? tag_get_name(object->definition_index) : "level");
 			}
@@ -2306,7 +2306,7 @@ static boolean gp_test_command(char const *command)
 		}
 		if (file)
 			fclose(file);
-		platform_log("gp %ld: rays %s: %ld tests, %ld hits", (long)game_time_get(), command + 5, count, hits);
+		platform_log("gp %d: rays %s: %d tests, %d hits", (int32_t)game_time_get(), command + 5, count, hits);
 	}
 	else if (!strncmp(command, "put ", 4))
 	{
@@ -2334,7 +2334,7 @@ static boolean gp_test_command(char const *command)
 			object_set_position(unit_index, &at, &forward, &up);
 			if (control)
 				control->desired_angles.yaw = turned, control->desired_angles.pitch = 0.0f;
-			platform_log("gp %ld: put %.2f %.2f %.2f yaw %.1f", (long)game_time_get(), x, y, z, yaw);
+			platform_log("gp %d: put %.2f %.2f %.2f yaw %.1f", (int32_t)game_time_get(), x, y, z, yaw);
 		}
 	}
 	else if (!strncmp(command, "tp ", 3))
@@ -2355,7 +2355,7 @@ static boolean gp_test_command(char const *command)
 		first-person views are on foot) */
 		if (unit->object.parent_object_index != NONE)
 		{
-			void unit_exit_seat_end(long unit_index);
+			void unit_exit_seat_end(int32_t unit_index);
 
 			unit_exit_seat_end(unit_index);
 		}
@@ -2389,7 +2389,7 @@ static boolean gp_test_command(char const *command)
 				control->desired_angles.yaw = turned, control->desired_angles.pitch = 0.0f;
 		}
 		unit->unit.aiming_vector = forward;
-		platform_log("gp %ld: tp %.2f %.2f %.2f yaw %.1f", (long)game_time_get(), at.x, at.y, at.z, yaw);
+		platform_log("gp %d: tp %.2f %.2f %.2f yaw %.1f", (int32_t)game_time_get(), at.x, at.y, at.z, yaw);
 	}
 	else if (!strncmp(command, "give ", 5))
 	{
@@ -2397,7 +2397,7 @@ static boolean gp_test_command(char const *command)
 		added to the player's weapons, the one in hand kept: a second weapon
 		for the switch test) */
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 
 		tag_iterator_new(&tags, 'weap');
 		while ((tag_index = tag_iterator_next(&tags)) != NONE && found == NONE)
@@ -2412,13 +2412,13 @@ static boolean gp_test_command(char const *command)
 		else
 		{
 			struct object_placement_data data;
-			long weapon_index;
+			int32_t weapon_index;
 
 			object_placement_data_new(&data, found, NONE);
 			data.position = unit->object.position;
 			weapon_index = object_new(&data);
 			if (weapon_index != NONE)
-				platform_log("gp %ld: give %s: %s", (long)game_time_get(), tag_get_name(found),
+				platform_log("gp %d: give %s: %s", (int32_t)game_time_get(), tag_get_name(found),
 					unit_add_weapon_to_inventory(unit_index, weapon_index, FALSE) ? "given" : "not taken");
 		}
 	}
@@ -2428,7 +2428,7 @@ static boolean gp_test_command(char const *command)
 		player's feet, a little before him and above the ground (it falls), not given: for a pickup by
 		the action button - the controls' test) */
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 
 		tag_iterator_new(&tags, 'weap');
 		while ((tag_index = tag_iterator_next(&tags)) != NONE && found == NONE)
@@ -2443,7 +2443,7 @@ static boolean gp_test_command(char const *command)
 		else
 		{
 			struct object_placement_data data;
-			long weapon_index;
+			int32_t weapon_index;
 
 			object_placement_data_new(&data, found, NONE);
 			data.position = unit->object.position;
@@ -2459,9 +2459,9 @@ static boolean gp_test_command(char const *command)
 	{
 		/* ("weapon NAME": the weapon whose tag name holds NAME made at the
 		player and given him in place of the one in hand, as a pickup) */
-		boolean unit_drop_current_weapon(long unit_index, boolean force);
+		boolean unit_drop_current_weapon(int32_t unit_index, boolean force);
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 
 		tag_iterator_new(&tags, 'weap');
 		while ((tag_index = tag_iterator_next(&tags)) != NONE && found == NONE)
@@ -2476,7 +2476,7 @@ static boolean gp_test_command(char const *command)
 		else
 		{
 			struct object_placement_data data;
-			long weapon_index;
+			int32_t weapon_index;
 
 			object_placement_data_new(&data, found, NONE);
 			data.position = unit->object.position;
@@ -2494,7 +2494,7 @@ static boolean gp_test_command(char const *command)
 		/* ("item NAME X Y Z": the equipment of that whole tag name made at a place, at rest there as a placed powerup is) */
 		char name[128];
 		float place[3];
-		long found = NONE;
+		int32_t found = NONE;
 
 		size_t length = strlen(command + 5);
 		int numbers = 0;
@@ -2509,7 +2509,7 @@ static boolean gp_test_command(char const *command)
 		if (found != NONE)
 		{
 			struct object_placement_data data;
-			long item_index;
+			int32_t item_index;
 
 			object_placement_data_new(&data, found, NONE);
 			data.position.x = place[0];
@@ -2518,7 +2518,7 @@ static boolean gp_test_command(char const *command)
 			item_index = object_new(&data);
 			if (item_index != NONE)
 				SET_FLAG(object_get(item_index)->object.flags, _object_at_rest_bit, TRUE);
-			platform_log("gp: item %s: object %lx", name, item_index);
+			platform_log("gp: item %s: object %x", name, item_index);
 		}
 		else
 			platform_log("gp: item %s: none", command + 5);
@@ -2529,7 +2529,7 @@ static boolean gp_test_command(char const *command)
 		units in front of the player and he put in its driver's seat - the
 		first seat unit_find_nearby_seat gives him) */
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 
 		tag_iterator_new(&tags, 'vehi');
 		while ((tag_index = tag_iterator_next(&tags)) != NONE)
@@ -2552,7 +2552,7 @@ static boolean gp_test_command(char const *command)
 		else
 		{
 			struct object_placement_data data;
-			long vehicle_index;
+			int32_t vehicle_index;
 			short seat = NONE;
 
 			object_placement_data_new(&data, found, NONE);
@@ -2583,12 +2583,12 @@ static boolean gp_test_command(char const *command)
 				platform_log("gp: vehicle %s: seat %d: %s", tag_get_name(found), (int)seat,
 					unit_enter_seat(unit_index, vehicle_index, seat) ? "in" : "not in");
 			else
-				platform_log("gp: vehicle %s: made %lx, no seat (%d)", tag_get_name(found), (unsigned long)vehicle_index, (int)seat);
+				platform_log("gp: vehicle %s: made %x, no seat (%d)", tag_get_name(found), (uint32_t)vehicle_index, (int)seat);
 		}
 	}
-	else if (sscanf(command, "camtrace %ld", &n) == 1)
+	else if (sscanf(command, "camtrace %d", &n) == 1)
 		gp3.cam_every = n;
-	else if (sscanf(command, "vehtrace %ld", &n) == 1)
+	else if (sscanf(command, "vehtrace %d", &n) == 1)
 		gp3.veh_every = n;
 	else if (!strncmp(command, "wallpark ", 9))
 	{
@@ -2605,7 +2605,7 @@ static boolean gp_test_command(char const *command)
 		char name[64];
 		float d = 3.0f;
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 
 		if (sscanf(command + 10, "%63s %f", name, &d) >= 1)
 		{
@@ -2632,8 +2632,8 @@ static boolean gp_test_command(char const *command)
 				data.forward.k = 0.0f;
 				gp3.park_vehicle = object_new(&data);
 				gp3.park_body = -1.0f;
-				platform_log("gp %ld parkfront: %s %lx at %.2f %.2f %.2f", (long)game_time_get(), tag_get_name(found),
-					(unsigned long)gp3.park_vehicle, data.position.x, data.position.y, data.position.z);
+				platform_log("gp %d parkfront: %s %x at %.2f %.2f %.2f", (int32_t)game_time_get(), tag_get_name(found),
+					(uint32_t)gp3.park_vehicle, data.position.x, data.position.y, data.position.z);
 			}
 			else
 				platform_log("gp parkfront: no vehicle %s", name);
@@ -2644,7 +2644,7 @@ static boolean gp_test_command(char const *command)
 		/* ("parkseat SEAT": the player put in the seat of the vehicle parkfront made, getting in as from outside;
 		"parkrider SEAT": the dummy. SEAT a seat's label, or "driver": its first driver's seat) */
 		boolean rider = command[4] == 'r';
-		long who = rider ? gp.dummy : unit_index;
+		int32_t who = rider ? gp.dummy : unit_index;
 		char const *label = command + (rider ? 10 : 9);
 		struct object_datum *vehicle = gp3.park_vehicle != NONE ? object_try_and_get(gp3.park_vehicle) : NULL;
 		short seat = NONE, k;
@@ -2657,7 +2657,7 @@ static boolean gp_test_command(char const *command)
 				seat = k;
 		}
 		if (vehicle && seat != NONE && who != NONE && who != 0 && object_try_and_get(who))
-			platform_log("gp %ld %s: seat %d: %s", (long)game_time_get(), rider ? "parkrider" : "parkseat", (int)seat,
+			platform_log("gp %d %s: seat %d: %s", (int32_t)game_time_get(), rider ? "parkrider" : "parkseat", (int)seat,
 				unit_enter_seat(who, gp3.park_vehicle, seat) ? "in" : "not in");
 	}
 	else if (!strncmp(command, "parkhome ", 9))
@@ -2687,7 +2687,7 @@ static boolean gp_test_command(char const *command)
 		struct object_datum *vehicle = gp3.park_vehicle != NONE ? object_try_and_get(gp3.park_vehicle) : NULL;
 		boolean rest = !strncmp(command + 9, "rest ", 5);
 		float v[9];
-		long k, slot = NONE;
+		int32_t k, slot = NONE;
 
 		gp3.park_held = vehicle && sscanf(command + (rest ? 14 : 9), "%f %f %f %f %f %f %f %f %f", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6],
 			&v[7], &v[8]) == 9;
@@ -2707,8 +2707,8 @@ static boolean gp_test_command(char const *command)
 				if (there || gp3.park_kinds[slot] == 0)
 					gp3.park_rises[slot] = there ? vehicle->object.position.z - v[2] : 0.0f;
 				gp3.park_kinds[slot] = vehicle->definition_index;
-				platform_log("gp %ld parkhold: %s rests at %.3f %.3f %.3f up %.3f %.3f %.3f (measured %.3f %.3f %.3f): %s, held %.3f higher",
-					(long)game_time_get(), gp_short_name(vehicle->definition_index), vehicle->object.position.x, vehicle->object.position.y,
+				platform_log("gp %d parkhold: %s rests at %.3f %.3f %.3f up %.3f %.3f %.3f (measured %.3f %.3f %.3f): %s, held %.3f higher",
+					(int32_t)game_time_get(), gp_short_name(vehicle->definition_index), vehicle->object.position.x, vehicle->object.position.y,
 					vehicle->object.position.z, vehicle->object.up.i, vehicle->object.up.j, vehicle->object.up.k, v[0], v[1], v[2],
 					there ? "there" : "not there", gp3.park_rises[slot]);
 			}
@@ -2721,7 +2721,7 @@ static boolean gp_test_command(char const *command)
 	else if (!strcmp(command, "parkleave"))
 	{
 		/* ("parkleave": the player gets out of his seat, as by his button) */
-		platform_log("gp %ld parkleave: %s", (long)game_time_get(), unit_try_and_exit_seat(unit_index) ? "getting out" : "not out");
+		platform_log("gp %d parkleave: %s", (int32_t)game_time_get(), unit_try_and_exit_seat(unit_index) ? "getting out" : "not out");
 	}
 	else if (!strcmp(command, "dummykill"))
 	{
@@ -2754,7 +2754,7 @@ static boolean gp_test_command(char const *command)
 			}
 			normalize3d(&to);
 			player_control_set_facing(0, &to);
-			platform_log("gp %ld lookdummy: pitch %.1f", (long)game_time_get(), asinf(PIN(to.k, -1.0f, 1.0f)) * 57.29578f);
+			platform_log("gp %d lookdummy: pitch %.1f", (int32_t)game_time_get(), asinf(PIN(to.k, -1.0f, 1.0f)) * 57.29578f);
 		}
 	}
 	else if (!strncmp(command, "aimdummy ", 9))
@@ -2777,7 +2777,7 @@ static boolean gp_test_command(char const *command)
 			to.k = dummy->object.position.z + height - eye.z;
 			normalize3d(&to);
 			player_control_set_facing(0, &to);
-			platform_log("gp %ld aimdummy %.2f: eye %.3f %.3f %.3f (%.3f above the feet), pitch %.2f, the dummy's feet at %.3f", (long)game_time_get(),
+			platform_log("gp %d aimdummy %.2f: eye %.3f %.3f %.3f (%.3f above the feet), pitch %.2f, the dummy's feet at %.3f", (int32_t)game_time_get(),
 				height, eye.x, eye.y, eye.z, eye.z - unit->object.position.z, asinf(PIN(to.k, -1.0f, 1.0f)) * 57.29578f, dummy->object.position.z);
 		}
 	}
@@ -2788,7 +2788,7 @@ static boolean gp_test_command(char const *command)
 		char weapon_name[64] = "", who[32] = "";
 		struct object_iterator iterator;
 		struct object_datum *object, *target = NULL;
-		long target_index = NONE, found = NONE, tag_index;
+		int32_t target_index = NONE, found = NONE, tag_index;
 		real best = 1e9f;
 		struct tag_iterator tags;
 
@@ -2816,17 +2816,17 @@ static boolean gp_test_command(char const *command)
 		if (target && found != NONE)
 		{
 			struct object_placement_data data;
-			long weapon_index;
+			int32_t weapon_index;
 
 			unit_delete_all_weapons(target_index);
 			object_placement_data_new(&data, found, NONE);
 			data.position = target->object.position;
 			weapon_index = object_new(&data);
-			platform_log("gp %ld: aigive %s to %s %lx: %s", (long)game_time_get(), tag_get_name(found), tag_get_name(target->definition_index),
-				(unsigned long)target_index, weapon_index != NONE && unit_add_weapon_to_inventory(target_index, weapon_index, 1) ? "given" : "not taken");
+			platform_log("gp %d: aigive %s to %s %x: %s", (int32_t)game_time_get(), tag_get_name(found), tag_get_name(target->definition_index),
+				(uint32_t)target_index, weapon_index != NONE && unit_add_weapon_to_inventory(target_index, weapon_index, 1) ? "given" : "not taken");
 		}
 		else
-			platform_log("gp %ld: aigive %s: no AI or no weapon", (long)game_time_get(), weapon_name);
+			platform_log("gp %d: aigive %s: no AI or no weapon", (int32_t)game_time_get(), weapon_name);
 	}
 	else if (!strncmp(command, "look ", 5))
 	{
@@ -2856,7 +2856,7 @@ static boolean gp_test_command(char const *command)
 		{
 			struct object_datum *object = hit.type == _collision_result_object ? object_try_and_get(hit.object_index) : NULL;
 
-			platform_log("gp %ld surface: %.2f %.2f %.2f, %s, collision material %d, type %d", (long)game_time_get(), hit.point.x, hit.point.y,
+			platform_log("gp %d surface: %.2f %.2f %.2f, %s, collision material %d, type %d", (int32_t)game_time_get(), hit.point.x, hit.point.y,
 				hit.point.z, object ? tag_get_name(object->definition_index) : "the level", (int)hit.material_index, (int)hit.material_type);
 		}
 	}
@@ -2877,7 +2877,7 @@ static boolean gp_test_command(char const *command)
 			to.k = vehicle->object.bounding_sphere_center.z - eye.z;
 			normalize3d(&to);
 			player_control_set_facing(0, &to);
-			platform_log("gp %ld lookpark: pitch %.1f", (long)game_time_get(), asinf(PIN(to.k, -1.0f, 1.0f)) * 57.29578f);
+			platform_log("gp %d lookpark: pitch %.1f", (int32_t)game_time_get(), asinf(PIN(to.k, -1.0f, 1.0f)) * 57.29578f);
 		}
 	}
 	else if (!strncmp(command, "behindai ", 9))
@@ -2931,16 +2931,16 @@ static boolean gp_test_command(char const *command)
 			normalize3d(&to);
 			player_control_set_facing(0, &to);
 			unit->unit.aiming_vector = to;
-			platform_log("gp %ld: behindai %.2f: behind %s at %.2f %.2f %.2f (its facing %.2f %.2f)", (long)game_time_get(), d,
+			platform_log("gp %d: behindai %.2f: behind %s at %.2f %.2f %.2f (its facing %.2f %.2f)", (int32_t)game_time_get(), d,
 				tag_get_name(target->definition_index), target->object.position.x, target->object.position.y, target->object.position.z, fx, fy);
 		}
 		else
-			platform_log("gp %ld: behindai: no biped", (long)game_time_get());
+			platform_log("gp %d: behindai: no biped", (int32_t)game_time_get());
 	}
 	else if (!strncmp(command, "tilt ", 5))
 	{
 		/* ("tilt DEG": the vehicle the player sits in rolled DEG about its length, at rest, 1 wu up - the ejection trials) */
-		long vehicle_index = unit->object.parent_object_index;
+		int32_t vehicle_index = unit->object.parent_object_index;
 		float roll = (float)atof(command + 5) * 0.0174533f;
 
 		if (vehicle_index != NONE)
@@ -2958,11 +2958,11 @@ static boolean gp_test_command(char const *command)
 			vehicle->object.translational_velocity.i = vehicle->object.translational_velocity.j = vehicle->object.translational_velocity.k = 0.0f;
 			vehicle->object.angular_velocity.i = vehicle->object.angular_velocity.j = vehicle->object.angular_velocity.k = 0.0f;
 			SET_FLAG(vehicle->object.flags, _object_at_rest_bit, FALSE);
-			platform_log("gp %ld tilt: %s rolled %.0f deg", (long)game_time_get(), tag_get_name(vehicle->definition_index), roll * 57.29578f);
+			platform_log("gp %d tilt: %s rolled %.0f deg", (int32_t)game_time_get(), tag_get_name(vehicle->definition_index), roll * 57.29578f);
 		}
 	}
-	else if (sscanf(command, "shield %f %ld", &gp.shield_value, &gp.shield_ticks) == 2)
-		platform_log("gp %ld: shield held at %.3f for %ld ticks", (long)game_time_get(), gp.shield_value, gp.shield_ticks);
+	else if (sscanf(command, "shield %f %d", &gp.shield_value, &gp.shield_ticks) == 2)
+		platform_log("gp %d: shield held at %.3f for %d ticks", (int32_t)game_time_get(), gp.shield_value, gp.shield_ticks);
 	else if (!strncmp(command, "beside ", 7))
 	{
 		/* ("beside SIDE D": the player, on foot, stood D wu from the nearest vehicle's centre on its SIDE -
@@ -3022,7 +3022,7 @@ static boolean gp_test_command(char const *command)
 				scale_vector3d(&direction, -1.0f, &facing);
 				player_control_set_facing(0, &facing);
 			}
-			platform_log("gp %ld beside: %s (up %.2f) side %s %.1f wu: player at %.2f %.2f %.2f", (long)game_time_get(),
+			platform_log("gp %d beside: %s (up %.2f) side %s %.1f wu: player at %.2f %.2f %.2f", (int32_t)game_time_get(),
 				tag_get_name(vehicle->definition_index), vehicle->object.up.k, side, d, at.x, at.y, at.z);
 		}
 		else
@@ -3032,10 +3032,10 @@ static boolean gp_test_command(char const *command)
 	{
 		/* ("wallboard SEAT BUTTONS": "board" the vehicle "wallpark" made) */
 		struct object_iterator iterator;
-		long i = 0, buttons = 512, k = NONE;
+		int32_t i = 0, buttons = 512, k = NONE;
 		int seat = 0;
 
-		sscanf(command + 10, "%d %ld", &seat, &buttons);
+		sscanf(command + 10, "%d %d", &seat, &buttons);
 		object_iterator_new(&iterator, _object_mask_vehicle, 0);
 		while (object_iterator_next(&iterator) != NULL && k == NONE)
 		{
@@ -3053,40 +3053,40 @@ static boolean gp_test_command(char const *command)
 		void halo_test_screenshot(void);
 
 		halo_test_screenshot();
-		platform_log("gp %ld shot", (long)game_time_get());
+		platform_log("gp %d shot", (int32_t)game_time_get());
 	}
 	else if (!strcmp(command, "seats"))
 		gp_seats(unit_index);
 	else if (!strncmp(command, "board ", 6))
 	{
-		long buttons = 128;
+		int32_t buttons = 128;
 		int seat = -1;
 
-		if (sscanf(command + 6, "%ld %d %ld", &n, &seat, &buttons) >= 2)
+		if (sscanf(command + 6, "%d %d %d", &n, &seat, &buttons) >= 2)
 			gp_board(unit_index, unit, n, (short)seat, buttons);
 	}
-	else if (sscanf(command, "flip %ld", &n) == 1)
+	else if (sscanf(command, "flip %d", &n) == 1)
 		gp_flip(n);
 	else if (!strncmp(command, "phase ", 6))
-		platform_log("gp %ld phase %s", (long)game_time_get(), command + 6);
+		platform_log("gp %d phase %s", (int32_t)game_time_get(), command + 6);
 	else if (sscanf(command, "boardout %f", &points) == 1)
 		gp.board_out = points;
-	else if (sscanf(command, "boardentry %ld", &n) == 1)
+	else if (sscanf(command, "boardentry %d", &n) == 1)
 		gp.board_entry = n != 0;
 	else if (!strncmp(command, "boardall", 8))
 	{
 		/* ("boardall [BUTTONS]": "board" every vehicle's every seat - not
 		its boarding seats - in turn, 230 ticks each: in, then the same
 		button held again to get out) */
-		void h2_range_inject(char const *command, long delay);
+		void h2_range_inject(char const *command, int32_t delay);
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long buttons = 128, i = 0, delay = 5, from = 0, to = 1000;
+		int32_t buttons = 128, i = 0, delay = 5, from = 0, to = 1000;
 		char line[96];
 
 		/* ("boardall BUTTONS FROM TO": vehicles FROM..TO alone - to split
 		the long levels' runs) */
-		sscanf(command + 8, "%ld %ld %ld", &buttons, &from, &to);
+		sscanf(command + 8, "%d %d %d", &buttons, &from, &to);
 		object_iterator_new(&iterator, _object_mask_vehicle, 0);
 		while ((object = object_iterator_next(&iterator)) != NULL)
 		{
@@ -3097,16 +3097,16 @@ static boolean gp_test_command(char const *command)
 			{
 				if (unit_seat_boarding_target(iterator.index, seat_index) != NONE)
 					continue;
-				snprintf(line, sizeof(line), "@equip gp board %ld %d %ld", i, (int)seat_index, buttons);
+				snprintf(line, sizeof(line), "@equip gp board %d %d %d", i, (int)seat_index, buttons);
 				h2_range_inject(line, delay);
 				h2_range_inject("@equip gp watch 100", delay + 110);
-				snprintf(line, sizeof(line), "@equip gp hold %ld 45", buttons);
+				snprintf(line, sizeof(line), "@equip gp hold %d 45", buttons);
 				h2_range_inject(line, delay + 112);
 				delay += 230;
 			}
 			i++;
 		}
-		platform_log("gp boardall: %ld vehicles, %ld ticks", i, delay);
+		platform_log("gp boardall: %d vehicles, %d ticks", i, delay);
 	}
 	else if (!strncmp(command, "rider ", 6))
 	{
@@ -3114,10 +3114,10 @@ static boolean gp_test_command(char const *command)
 		N's seat SEAT, for a boarding by the player) */
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long vehicle_index, rider = NONE;
+		int32_t vehicle_index, rider = NONE;
 		int seat = 0;
 
-		sscanf(command + 6, "%ld %d", &n, &seat);
+		sscanf(command + 6, "%d %d", &n, &seat);
 		vehicle_index = gp_vehicle_nth(n);
 		object_iterator_new(&iterator, _object_mask_biped, 0);
 		while ((object = object_iterator_next(&iterator)) != NULL && rider == NONE)
@@ -3127,7 +3127,7 @@ static boolean gp_test_command(char const *command)
 				rider = iterator.index;
 		}
 		if (vehicle_index == NONE || rider == NONE)
-			platform_log("gp rider: vehicle %ld %lx, rider %lx: none", n, (unsigned long)vehicle_index, (unsigned long)rider);
+			platform_log("gp rider: vehicle %d %x, rider %x: none", n, (uint32_t)vehicle_index, (uint32_t)rider);
 		else
 			platform_log("gp rider: %s put in %s seat %d: %s", tag_get_name(object_get(rider)->definition_index),
 				tag_get_name(object_get(vehicle_index)->definition_index), seat,
@@ -3142,13 +3142,13 @@ static boolean gp_test_command(char const *command)
 		logged every 10 ticks for 300 ("riderlog")) */
 		struct object_iterator iterator;
 		struct object_datum *object;
-		void h2_range_inject(char const *command, long delay);
-		long vehicle_index, rider = NONE, buttons = 128;
+		void h2_range_inject(char const *command, int32_t delay);
+		int32_t vehicle_index, rider = NONE, buttons = 128;
 		int seat = 0;
 		short k, boarding = NONE;
 		char line[96];
 
-		sscanf(command + 7, "%ld %d %ld", &n, &seat, &buttons);
+		sscanf(command + 7, "%d %d %d", &n, &seat, &buttons);
 		vehicle_index = gp_vehicle_nth(n);
 		object_iterator_new(&iterator, _object_mask_biped, 0);
 		while ((object = object_iterator_next(&iterator)) != NULL && rider == NONE)
@@ -3168,11 +3168,11 @@ static boolean gp_test_command(char const *command)
 			}
 		}
 		if (vehicle_index == NONE || rider == NONE || boarding == NONE)
-			platform_log("gp hijack: vehicle %ld %lx, rider %lx, boarding seat %d: none", n, (unsigned long)vehicle_index,
-				(unsigned long)rider, (int)boarding);
+			platform_log("gp hijack: vehicle %d %x, rider %x, boarding seat %d: none", n, (uint32_t)vehicle_index,
+				(uint32_t)rider, (int)boarding);
 		else
 		{
-			long t;
+			int32_t t;
 
 			gp.rider = rider;
 			/* (held where it stands 150 ticks: the bot drove or flew it off
@@ -3182,14 +3182,14 @@ static boolean gp_test_command(char const *command)
 			gp.freeze_position = object_get(vehicle_index)->object.position;
 			gp.freeze_forward = object_get(vehicle_index)->object.forward;
 			gp.freeze_up = object_get(vehicle_index)->object.up;
-			platform_log("gp hijack: %s (unit %08lx) put in %s seat %d: %s; boarding seat %d", tag_get_name(object_get(rider)->definition_index),
-				(unsigned long)rider, tag_get_name(object_get(vehicle_index)->definition_index), seat,
+			platform_log("gp hijack: %s (unit %08x) put in %s seat %d: %s; boarding seat %d", tag_get_name(object_get(rider)->definition_index),
+				(uint32_t)rider, tag_get_name(object_get(vehicle_index)->definition_index), seat,
 				unit_enter_seat(rider, vehicle_index, (short)seat) ? "in" : "not in", (int)boarding);
 			/* (a bot in that seat already: he is the one boarded) */
 			if (unit_seat_occupant(vehicle_index, (short)seat) != NONE && unit_seat_occupant(vehicle_index, (short)seat) != rider)
 			{
 				gp.rider = unit_seat_occupant(vehicle_index, (short)seat);
-				platform_log("gp hijack: the seat's rider is unit %08lx", (unsigned long)gp.rider);
+				platform_log("gp hijack: the seat's rider is unit %08x", (uint32_t)gp.rider);
 			}
 			/* (the player stood at the boarding seat's entrance and the button
 			held in this same tick: an injected command waits for the queue's
@@ -3215,8 +3215,8 @@ static boolean gp_test_command(char const *command)
 		static real_point3d saved_position;
 		static real_vector3d saved_forward, saved_up;
 		static boolean saved;
-		static long saved_vehicle = NONE;
-		long vehicle_index = unit->object.parent_object_index;
+		static int32_t saved_vehicle = NONE;
+		int32_t vehicle_index = unit->object.parent_object_index;
 
 		/* (thrown out by a flip, the player is put back in the saved vehicle's driver's seat first, righted) */
 		if (vehicle_index == NONE && saved && !strcmp(command, "vehload") && saved_vehicle != NONE && object_try_and_get(saved_vehicle))
@@ -3224,7 +3224,7 @@ static boolean gp_test_command(char const *command)
 			object_set_position(saved_vehicle, &saved_position, &saved_forward, &saved_up);
 			if (unit_enter_seat(unit_index, saved_vehicle, 0))
 				vehicle_index = saved_vehicle;
-			platform_log("gp %ld vehload: back in %lx: %s", (long)game_time_get(), (unsigned long)saved_vehicle, vehicle_index != NONE ? "yes" : "no");
+			platform_log("gp %d vehload: back in %x: %s", (int32_t)game_time_get(), (uint32_t)saved_vehicle, vehicle_index != NONE ? "yes" : "no");
 		}
 		if (vehicle_index != NONE && !strcmp(command, "vehsave"))
 		{
@@ -3240,7 +3240,7 @@ static boolean gp_test_command(char const *command)
 		{
 			struct object_datum *vehicle = object_get(vehicle_index);
 
-			void h2_vehicle_physics_forget(long vehicle_index);
+			void h2_vehicle_physics_forget(int32_t vehicle_index);
 
 			object_set_position(vehicle_index, &saved_position, &saved_forward, &saved_up);
 			vehicle->object.translational_velocity.i = vehicle->object.translational_velocity.j = vehicle->object.translational_velocity.k = 0.0f;
@@ -3250,17 +3250,17 @@ static boolean gp_test_command(char const *command)
 			h2_vehicle_physics_forget(vehicle_index);
 			vehicle->object.flags &= ~FLAG(_object_at_rest_bit);
 		}
-		platform_log("gp %ld %s: %s", (long)game_time_get(), command, vehicle_index != NONE ? "done" : "not in a vehicle");
+		platform_log("gp %d %s: %s", (int32_t)game_time_get(), command, vehicle_index != NONE ? "done" : "not in a vehicle");
 	}
 	else if (!strncmp(command, "vehlift ", 8))
 	{
 		/* ("vehlift DZ": the vehicle the player sits in lifted DZ wu straight up, level, at rest, its force
 		model's state forgotten - the original game's drop tests (lifted 1 / 2 / 4 wu above rest and let go)) */
-		long vehicle_index = unit->object.parent_object_index;
+		int32_t vehicle_index = unit->object.parent_object_index;
 
 		if (vehicle_index != NONE)
 		{
-			void h2_vehicle_physics_forget(long vehicle_index);
+			void h2_vehicle_physics_forget(int32_t vehicle_index);
 			struct object_datum *vehicle = object_get(vehicle_index);
 			real_point3d at = vehicle->object.position;
 			real_vector3d forward = vehicle->object.forward, up = { 0.0f, 0.0f, 1.0f };
@@ -3273,21 +3273,21 @@ static boolean gp_test_command(char const *command)
 			vehicle->object.angular_velocity.i = vehicle->object.angular_velocity.j = vehicle->object.angular_velocity.k = 0.0f;
 			h2_vehicle_physics_forget(vehicle_index);
 			vehicle->object.flags &= ~FLAG(_object_at_rest_bit);
-			platform_log("gp %ld vehlift: %.2f to z %.3f", (long)game_time_get(), (double)atof(command + 8), at.z);
+			platform_log("gp %d vehlift: %.2f to z %.3f", (int32_t)game_time_get(), (double)atof(command + 8), at.z);
 		}
 	}
 	else if (!strncmp(command, "vehdrop ", 8))
 	{
 		/* ("vehdrop DZ [PITCH]", mp-gaps: the vehicle the player left last put DZ wu over where he stands, at rest, its
 		nose PITCH degrees up, and let go - an empty vehicle coming down on a standing player) */
-		long vehicle_index = unit->object.parent_object_index == NONE ? unit->unit.last_vehicle_index : NONE;
+		int32_t vehicle_index = unit->object.parent_object_index == NONE ? unit->unit.last_vehicle_index : NONE;
 		struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 		float dz = 0.0f, pitch = 0.0f;
 
 		sscanf(command + 8, "%f %f", &dz, &pitch);
 		if (vehicle && vehicle->object.parent_object_index == NONE)
 		{
-			void h2_vehicle_physics_forget(long vehicle_index);
+			void h2_vehicle_physics_forget(int32_t vehicle_index);
 			real_point3d at = unit->object.position;
 			real_vector3d forward = vehicle->object.forward, up;
 			float c = cosf(pitch * 0.0174533f), s = sinf(pitch * 0.0174533f);
@@ -3303,19 +3303,19 @@ static boolean gp_test_command(char const *command)
 			vehicle->object.angular_velocity.i = vehicle->object.angular_velocity.j = vehicle->object.angular_velocity.k = 0.0f;
 			h2_vehicle_physics_forget(vehicle_index);
 			vehicle->object.flags &= ~FLAG(_object_at_rest_bit);
-			platform_log("gp %ld vehdrop: %s %.2f over the player (z %.3f), pitch %.1f, %ld ticks after he left it", (long)game_time_get(),
+			platform_log("gp %d vehdrop: %s %.2f over the player (z %.3f), pitch %.1f, %d ticks after he left it", (int32_t)game_time_get(),
 				tag_get_name(vehicle->definition_index), (double)dz, at.z, (double)pitch,
-				(long)game_time_get() - (long)unit->unit.game_time_at_last_vehicle_exit);
+				(int32_t)game_time_get() - (int32_t)unit->unit.game_time_at_last_vehicle_exit);
 		}
 		else
-			platform_log("gp %ld vehdrop: no vehicle left", (long)game_time_get());
+			platform_log("gp %d vehdrop: no vehicle left", (int32_t)game_time_get());
 	}
 	else if (!strncmp(command, "vehyaw ", 7))
 	{
 		/* ("vehyaw DEGREES": the vehicle the player sits in turned to
 		that heading, level, at rest where it is - the retail runs' start R,
 		the middle Mongoose turned to -92) */
-		long vehicle_index = unit->object.parent_object_index;
+		int32_t vehicle_index = unit->object.parent_object_index;
 		float yaw = (float)atof(command + 7) * 0.0174533f;
 
 		if (vehicle_index != NONE)
@@ -3330,7 +3330,7 @@ static boolean gp_test_command(char const *command)
 			object_set_position(vehicle_index, &at, &forward, &up);
 			vehicle->object.translational_velocity.i = vehicle->object.translational_velocity.j = vehicle->object.translational_velocity.k = 0.0f;
 			vehicle->object.angular_velocity.i = vehicle->object.angular_velocity.j = vehicle->object.angular_velocity.k = 0.0f;
-			platform_log("gp %ld vehyaw: %.1f", (long)game_time_get(), (double)yaw * 57.29578);
+			platform_log("gp %d vehyaw: %.1f", (int32_t)game_time_get(), (double)yaw * 57.29578);
 		}
 	}
 	else if (!strcmp(command, "lookveh"))
@@ -3347,7 +3347,7 @@ static boolean gp_test_command(char const *command)
 			if (normalize3d(&facing) > 0.01f)
 			{
 				player_control_set_facing(0, &facing);
-				platform_log("gp %ld lookveh: %.2f", (long)game_time_get(), (double)atan2f(facing.j, facing.i) * 57.29578);
+				platform_log("gp %d lookveh: %.2f", (int32_t)game_time_get(), (double)atan2f(facing.j, facing.i) * 57.29578);
 			}
 		}
 	}
@@ -3355,20 +3355,20 @@ static boolean gp_test_command(char const *command)
 	{
 		/* ("boardwhy": the hijack's target - unit_find_nearby_seat's
 		boarding tests one by one, and what it offers) */
-		boolean unit_boarding_allowed(long unit_index, long occupant_index);
-		boolean unit_has_animation_to_enter_seat(long unit_index, long target_unit_index, short seat_index);
-		boolean unit_can_enter_seat(long unit_index, long target_unit_index, short seat_index, long *occupant_unit_index);
-		short unit_seat_boarding_seat_nearest(long unit_index, long vehicle_index, short seat_index);
-		long occupant = gp.rider != NONE && unit_try_and_get(gp.rider) ? gp.rider : NONE;
-		long vehicle_index = occupant != NONE ? object_get(occupant)->object.parent_object_index : NONE;
+		boolean unit_boarding_allowed(int32_t unit_index, int32_t occupant_index);
+		boolean unit_has_animation_to_enter_seat(int32_t unit_index, int32_t target_unit_index, short seat_index);
+		boolean unit_can_enter_seat(int32_t unit_index, int32_t target_unit_index, short seat_index, int32_t *occupant_unit_index);
+		short unit_seat_boarding_seat_nearest(int32_t unit_index, int32_t vehicle_index, short seat_index);
+		int32_t occupant = gp.rider != NONE && unit_try_and_get(gp.rider) ? gp.rider : NONE;
+		int32_t vehicle_index = occupant != NONE ? object_get(occupant)->object.parent_object_index : NONE;
 
 		if (vehicle_index == NONE)
-			platform_log("gp %ld boardwhy: no rider in a vehicle", (long)game_time_get());
+			platform_log("gp %d boardwhy: no rider in a vehicle", (int32_t)game_time_get());
 		else
 		{
 			short target = unit_get(occupant)->unit.parent_seat_index, b = unit_seat_boarding_seat_nearest(unit_index, vehicle_index, target), found = NONE;
 			real_point3d entrance, seat_point;
-			long blocker = NONE;
+			int32_t blocker = NONE;
 			boolean has_entrance = b != NONE && unit_get_seat_entrance_point(unit_index, vehicle_index, b, &entrance, &seat_point, NULL);
 			boolean can = b != NONE && unit_can_enter_seat(unit_index, vehicle_index, b, &blocker);
 
@@ -3376,18 +3376,18 @@ static boolean gp_test_command(char const *command)
 			{
 				struct object_datum *vo = object_get(vehicle_index);
 
-				platform_log("gp %ld boardwhy: spheres: player %.2f at %.2f %.2f %.2f, vehicle %.2f at %.2f %.2f %.2f: %.2f apart; player speed %.3f, vehicle turn %.4f, up %.2f",
-					(long)game_time_get(), unit->object.bounding_sphere_radius, unit->object.bounding_sphere_center.x,
+				platform_log("gp %d boardwhy: spheres: player %.2f at %.2f %.2f %.2f, vehicle %.2f at %.2f %.2f %.2f: %.2f apart; player speed %.3f, vehicle turn %.4f, up %.2f",
+					(int32_t)game_time_get(), unit->object.bounding_sphere_radius, unit->object.bounding_sphere_center.x,
 					unit->object.bounding_sphere_center.y, unit->object.bounding_sphere_center.z, vo->object.bounding_sphere_radius,
 					vo->object.bounding_sphere_center.x, vo->object.bounding_sphere_center.y, vo->object.bounding_sphere_center.z,
 					distance3d(&unit->object.bounding_sphere_center, &vo->object.bounding_sphere_center),
 					magnitude3d(&unit->object.translational_velocity), magnitude3d(&vo->object.angular_velocity), vo->object.up.k);
 			}
-			platform_log("gp %ld boardwhy: target seat %d, boarding seat %d, entrance %s (%.2f away), allowed %d (vehicle %.3f wu/tick), animation %d, can enter %d (blocker %08lx), radius %.2f; nearby seat offered %d",
-				(long)game_time_get(), (int)target, (int)b, has_entrance ? "yes" : "no",
+			platform_log("gp %d boardwhy: target seat %d, boarding seat %d, entrance %s (%.2f away), allowed %d (vehicle %.3f wu/tick), animation %d, can enter %d (blocker %08x), radius %.2f; nearby seat offered %d",
+				(int32_t)game_time_get(), (int)target, (int)b, has_entrance ? "yes" : "no",
 				has_entrance ? distance3d(&entrance, &unit->object.bounding_sphere_center) : -1.0f,
 				(int)unit_boarding_allowed(unit_index, occupant), magnitude3d(&object_get(vehicle_index)->object.translational_velocity),
-				b != NONE ? (int)unit_has_animation_to_enter_seat(unit_index, vehicle_index, b) : -1, (int)can, (unsigned long)blocker,
+				b != NONE ? (int)unit_has_animation_to_enter_seat(unit_index, vehicle_index, b) : -1, (int)can, (uint32_t)blocker,
 				b != NONE ? unit_seat_entry_radius_h2(TAG_BLOCK_GET_ELEMENT(&unit_definition_get(object_get(vehicle_index)->definition_index)->unit.seats, b, struct unit_seat)) : 0.0f,
 				(int)found);
 		}
@@ -3397,8 +3397,8 @@ static boolean gp_test_command(char const *command)
 		struct unit_datum *rider = gp.rider != NONE ? unit_try_and_get(gp.rider) : NULL;
 
 		if (rider)
-			platform_log("gp %ld rider %08lx: body %.3f shield %.3f in %s seat %d (at %.2f %.2f %.2f, %.2f wu/s); player in %s seat %d", (long)game_time_get(),
-				(unsigned long)gp.rider, rider->object.body_vitality, rider->object.shield_vitality,
+			platform_log("gp %d rider %08x: body %.3f shield %.3f in %s seat %d (at %.2f %.2f %.2f, %.2f wu/s); player in %s seat %d", (int32_t)game_time_get(),
+				(uint32_t)gp.rider, rider->object.body_vitality, rider->object.shield_vitality,
 				rider->object.parent_object_index != NONE ? gp_short_name(object_get(rider->object.parent_object_index)->definition_index) : "-",
 				(int)rider->unit.parent_seat_index,
 				rider->object.parent_object_index != NONE ? object_get(rider->object.parent_object_index)->object.position.x : rider->object.position.x,
@@ -3409,9 +3409,9 @@ static boolean gp_test_command(char const *command)
 				unit->object.parent_object_index != NONE ? gp_short_name(object_get(unit->object.parent_object_index)->definition_index) : "-",
 				(int)unit->unit.parent_seat_index);
 		else
-			platform_log("gp %ld rider %08lx: gone", (long)game_time_get(), (unsigned long)gp.rider);
+			platform_log("gp %d rider %08x: gone", (int32_t)game_time_get(), (uint32_t)gp.rider);
 	}
-	else if (sscanf(command, "watch %ld", &n) == 1)
+	else if (sscanf(command, "watch %d", &n) == 1)
 	{
 		gp.watch_ticks = n;
 		gp.watch_last_parent = -2;
@@ -3461,7 +3461,7 @@ static boolean gp_test_command(char const *command)
 			object_delete(gp.dummy);
 		gp.dummy = object_new(&data);
 		gp.dummy_shield = gp.dummy_body = 1.0f;
-		platform_log("gp: dummy %lx %s %.2f in front (yaw %.0f)", (unsigned long)gp.dummy, tag_get_name(unit->definition_index), d, yaw);
+		platform_log("gp: dummy %x %s %.2f in front (yaw %.0f)", (uint32_t)gp.dummy, tag_get_name(unit->definition_index), d, yaw);
 	}
 	else if (!strncmp(command, "dblast ", 7))
 	{
@@ -3471,7 +3471,7 @@ static boolean gp_test_command(char const *command)
 		char name[96] = "";
 		float behind = 0.0f, up = 0.35f;
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 		char *c;
 
 		sscanf(command + 7, "%95s %f %f", name, &behind, &up);
@@ -3487,13 +3487,13 @@ static boolean gp_test_command(char const *command)
 				found = tag_index;
 		}
 		if (!gp_dblast(found, behind, up))
-			platform_log("gp: dblast %s: dummy %d effect %lx", name, gp.dummy != NONE && object_try_and_get(gp.dummy), (unsigned long)found);
+			platform_log("gp: dblast %s: dummy %d effect %x", name, gp.dummy != NONE && object_try_and_get(gp.dummy), (uint32_t)found);
 	}
 	else if (!strncmp(command, "tags ", 5))
 	{
 		/* ("tags PATTERN": every loaded tag whose name holds PATTERN ('+' a space) logged with its group) */
 		struct tag_iterator tags;
-		long tag_index;
+		int32_t tag_index;
 		char pattern[96] = "", *c;
 
 		sscanf(command + 5, "%95s", pattern);
@@ -3503,10 +3503,10 @@ static boolean gp_test_command(char const *command)
 				*c = ' ';
 		}
 		{
-			static unsigned long const groups[] = { 'snd!', 'lsnd', 'effe', 'jpt!', 'proj', 'eqip', 'mode', 'foot', 'ligh', 'lens', 'cont', 'part', 'pctl', 'deca', 'grhi' };
-			long g;
+			static uint32_t const groups[] = { 'snd!', 'lsnd', 'effe', 'jpt!', 'proj', 'eqip', 'mode', 'foot', 'ligh', 'lens', 'cont', 'part', 'pctl', 'deca', 'grhi' };
+			int32_t g;
 
-			for (g = 0; g < (long)NUMBEROF(groups); g++)
+			for (g = 0; g < (int32_t)NUMBEROF(groups); g++)
 			{
 				tag_iterator_new(&tags, groups[g]);
 				while ((tag_index = tag_iterator_next(&tags)) != NONE)
@@ -3528,7 +3528,7 @@ static boolean gp_test_command(char const *command)
 		int k = 1;
 		float d = 1.5f, v = 6.0f;
 		struct object_datum *thrower = gp.dummy != NONE ? object_try_and_get(gp.dummy) : NULL;
-		long grenade = NONE, projectile = NONE;
+		int32_t grenade = NONE, projectile = NONE;
 
 		sscanf(command + 7, "%d %f %f", &k, &d, &v);
 		if (globals && k >= 0 && k < globals->grenades.count)
@@ -3567,8 +3567,8 @@ static boolean gp_test_command(char const *command)
 				}
 			}
 		}
-		platform_log("gp %ld: nadeat %d (%s) %.2f wu at %.1f wu/s: %lx, thrower %lx", (long)game_time_get(), k,
-			projectile != NONE ? tag_get_name(projectile) : "none", d, v, (unsigned long)grenade, thrower ? (unsigned long)gp.dummy : 0xFFFFFFFFUL);
+		platform_log("gp %d: nadeat %d (%s) %.2f wu at %.1f wu/s: %x, thrower %x", (int32_t)game_time_get(), k,
+			projectile != NONE ? tag_get_name(projectile) : "none", d, v, (uint32_t)grenade, thrower ? (uint32_t)gp.dummy : 0xFFFFFFFFUL);
 	}
 	else if (!strncmp(command, "dblastg ", 8))
 	{
@@ -3579,7 +3579,7 @@ static boolean gp_test_command(char const *command)
 		struct game_globals *globals = scenario_get_game_globals();
 		int k = 0, attached = 0;
 		float behind = 0.0f, up = 0.35f;
-		long found = NONE;
+		int32_t found = NONE;
 
 		sscanf(command + 8, "%d %f %f %d", &k, &behind, &up, &attached);
 		if (globals && k >= 0 && k < globals->grenades.count)
@@ -3593,7 +3593,7 @@ static boolean gp_test_command(char const *command)
 			else if (projectile && projectile->projectile.effect.index != NONE)
 			{
 				struct effect_definition *effect = (struct effect_definition *)tag_get('effe', projectile->projectile.effect.index);
-				long e, q;
+				int32_t e, q;
 
 				for (e = 0; effect && e < effect->events.count && found == NONE; e++)
 				{
@@ -3610,7 +3610,7 @@ static boolean gp_test_command(char const *command)
 			}
 		}
 		if (!gp_dblast(found, behind, up))
-			platform_log("gp: dblastg %d: dummy %d effect %lx", k, gp.dummy != NONE && object_try_and_get(gp.dummy), (unsigned long)found);
+			platform_log("gp: dblastg %d: dummy %d effect %x", k, gp.dummy != NONE && object_try_and_get(gp.dummy), (uint32_t)found);
 	}
 	else if (!strncmp(command, "dummyset ", 9))
 	{
@@ -3635,7 +3635,7 @@ static boolean gp_test_command(char const *command)
 
 		if (dummy)
 			dummy->object.owner_team_index = (short)(unit->object.owner_team_index == 1 ? 0 : 1);
-		platform_log("gp %ld dummyenemy: %s (the player's team %d)", (long)game_time_get(), dummy ? "on the other team" : "no dummy",
+		platform_log("gp %d dummyenemy: %s (the player's team %d)", (int32_t)game_time_get(), dummy ? "on the other team" : "no dummy",
 			(int)unit->object.owner_team_index);
 	}
 	else if (!strncmp(command, "dummycamo ", 10))
@@ -3650,7 +3650,7 @@ static boolean gp_test_command(char const *command)
 			dummy->unit.active_camouflage = a;
 			SET_FLAG(dummy->unit.flags, _unit_active_camouflaged_bit, a > 0.0f);
 		}
-		platform_log("gp %ld dummycamo %.3f: %s", (long)game_time_get(), a, dummy ? "set" : "no dummy");
+		platform_log("gp %d dummycamo %.3f: %s", (int32_t)game_time_get(), a, dummy ? "set" : "no dummy");
 	}
 	else if (!strcmp(command, "dummyheal"))
 	{
@@ -3697,7 +3697,7 @@ static boolean gp_test_command(char const *command)
 				SET_FLAG(weapon->weapon.flags, 6, TRUE);
 				weapon->item.last_owned_time = game_time_get();
 			}
-			platform_log("gp %ld flag: team %d's at %.2f %.2f %.2f, %s, %.2f from the player", (long)game_time_get(),
+			platform_log("gp %d flag: team %d's at %.2f %.2f %.2f, %s, %.2f from the player", (int32_t)game_time_get(),
 				(int)weapon->object.owner_team_index, weapon->object.position.x, weapon->object.position.y, weapon->object.position.z,
 				TEST_FLAG(weapon->weapon.flags, 6) ? "away" : "home", (real)sqrt(distance_squared3d(&weapon->object.position, &unit->object.position)));
 		}
@@ -3706,7 +3706,7 @@ static boolean gp_test_command(char const *command)
 	{
 		gp_act.flags = 0;
 		gp_act.ticks = 0;
-		sscanf(command + 4, "%lx %ld", &gp_act.flags, &gp_act.ticks);
+		sscanf(command + 4, "%x %d", &gp_act.flags, &gp_act.ticks);
 		gp_act.first_tick = NONE;
 	}
 	else if (!strcmp(command, "ball"))
@@ -3715,7 +3715,7 @@ static boolean gp_test_command(char const *command)
 		can then be read) */
 		struct object_iterator weapons;
 		struct weapon_datum *weapon;
-		long nearest = NONE;
+		int32_t nearest = NONE;
 		real best = 1e12f;
 
 		object_iterator_new(&weapons, _object_mask_weapon, 0);
@@ -3733,7 +3733,7 @@ static boolean gp_test_command(char const *command)
 			at.z += 0.1f;
 			object_set_position(unit_index, &at, NULL, NULL);
 		}
-		platform_log("gp %ld ball: %s", (long)game_time_get(), nearest != NONE ? "the player put on it" : "none lying in the level");
+		platform_log("gp %d ball: %s", (int32_t)game_time_get(), nearest != NONE ? "the player put on it" : "none lying in the level");
 	}
 	else if (!strcmp(command, "ballwhere"))
 	{
@@ -3746,16 +3746,16 @@ static boolean gp_test_command(char const *command)
 		while ((weapon = (struct weapon_datum *)object_iterator_next(&weapons)) != NULL)
 		{
 			if (weapon_is_flag(weapons.index))
-				platform_log("gp %ld ballwhere: %08lx at %.2f %.2f %.2f, %s, last held %ld ticks ago", (long)game_time_get(),
-					(unsigned long)weapons.index, weapon->object.position.x, weapon->object.position.y, weapon->object.position.z,
-					weapon->object.parent_object_index != NONE ? "held" : "lying", (long)(game_time_get() - weapon->item.last_owned_time));
+				platform_log("gp %d ballwhere: %08x at %.2f %.2f %.2f, %s, last held %d ticks ago", (int32_t)game_time_get(),
+					(uint32_t)weapons.index, weapon->object.position.x, weapon->object.position.y, weapon->object.position.z,
+					weapon->object.parent_object_index != NONE ? "held" : "lying", (int32_t)(game_time_get() - weapon->item.last_owned_time));
 		}
 	}
 	else if (!strcmp(command, "balldrop"))
 	{
 		/* ("balldrop": the weapon in the player's hands dropped where he stands - the ball let go) */
 		unit_drop_current_weapon(unit_index, TRUE);
-		platform_log("gp %ld balldrop", (long)game_time_get());
+		platform_log("gp %d balldrop", (int32_t)game_time_get());
 	}
 	else if (!strcmp(command, "seatsallowed"))
 	{
@@ -3763,7 +3763,7 @@ static boolean gp_test_command(char const *command)
 		role's refused seats) */
 		struct object_iterator vehicles;
 		struct object_datum *vehicle;
-		long nearest = NONE;
+		int32_t nearest = NONE;
 		real best = 1e12f;
 
 		object_iterator_new(&vehicles, _object_mask_vehicle, 0);
@@ -3781,16 +3781,16 @@ static boolean gp_test_command(char const *command)
 
 			for (k = 0; k < definition->unit.seats.count; k++)
 			{
-				long occupant = NONE;
+				int32_t occupant = NONE;
 				boolean can = unit_can_enter_seat(unit_index, nearest, k, &occupant);
 
-				platform_log("gp %ld seatsallowed: %s seat %d (%s): %s", (long)game_time_get(), tag_get_name(object_get(nearest)->definition_index),
+				platform_log("gp %d seatsallowed: %s seat %d (%s): %s", (int32_t)game_time_get(), tag_get_name(object_get(nearest)->definition_index),
 					(int)k, unit_seat_is_driver(nearest, k) ? "driver" : unit_seat_is_gunner(nearest, k) ? "gunner" : "passenger",
 					can ? "may enter" : "refused");
 			}
 		}
 		else
-			platform_log("gp %ld seatsallowed: no vehicle", (long)game_time_get());
+			platform_log("gp %d seatsallowed: no vehicle", (int32_t)game_time_get());
 	}
 	else if (!strncmp(command, "grenades ", 9))
 	{
@@ -3824,7 +3824,7 @@ static boolean gp_test_command(char const *command)
 		player's, as his last hit on it - Firefight's score) */
 		struct object_iterator iterator;
 		struct object_datum *other;
-		long killed = 0;
+		int32_t killed = 0;
 		boolean as_player = command[0] == 'p';
 
 		object_iterator_new(&iterator, _object_mask_unit, 0);
@@ -3837,7 +3837,7 @@ static boolean gp_test_command(char const *command)
 			{
 				if (as_player)
 				{
-					u->unit.attackers[0].game_time_stamp = (unsigned long)game_time_get();
+					u->unit.attackers[0].game_time_stamp = (uint32_t)game_time_get();
 					u->unit.attackers[0].damage_inflicted = 1.0f;
 					u->unit.attackers[0].object_index = unit_index;
 					u->unit.attackers[0].player_index = unit->unit.player_index;
@@ -3846,7 +3846,7 @@ static boolean gp_test_command(char const *command)
 				killed++;
 			}
 		}
-		platform_log("gp %ld killai: %ld killed", (long)game_time_get(), killed);
+		platform_log("gp %d killai: %d killed", (int32_t)game_time_get(), killed);
 	}
 	else if (!strcmp(command, "nades"))
 		gp.nades = !gp.nades;
@@ -3868,14 +3868,14 @@ static boolean gp_test_command(char const *command)
 			at.x = x, at.y = y, at.z = z;
 			object_set_position(unit_index, &at, NULL, NULL);
 		}
-		platform_log("gp %ld camo: %s, %.3f", (long)game_time_get(), TEST_FLAG(unit->unit.flags, _unit_active_camouflaged_bit) ? "on" : "off",
+		platform_log("gp %d camo: %s, %.3f", (int32_t)game_time_get(), TEST_FLAG(unit->unit.flags, _unit_active_camouflaged_bit) ? "on" : "off",
 			unit->unit.active_camouflage);
 	}
 	else if (!strcmp(command, "line"))
 		gp_line(unit_index, unit, "now");
-	else if (__extension__ ({ boolean h3_phys_test_command(char const *, long, struct unit_datum *); /* (h3_spec_physics.c's probes) */ h3_phys_test_command(command, unit_index, unit); }))
+	else if (__extension__ ({ boolean h3_phys_test_command(char const *, int32_t, struct unit_datum *); /* (h3_spec_physics.c's probes) */ h3_phys_test_command(command, unit_index, unit); }))
 		;
-	else if (__extension__ ({ boolean h3_objphys_test_command(char const *, long, struct unit_datum *); /* (h3_objphys.c's probes) */ h3_objphys_test_command(command, unit_index, unit); }))
+	else if (__extension__ ({ boolean h3_objphys_test_command(char const *, int32_t, struct unit_datum *); /* (h3_objphys.c's probes) */ h3_objphys_test_command(command, unit_index, unit); }))
 	{
 	}
 	else
@@ -3912,12 +3912,12 @@ enum { PK_MAXIMUM = 32 };
 
 static struct
 {
-	unsigned long generation;
-	long scenario;
-	long count;
+	uint32_t generation;
+	int32_t scenario;
+	int32_t count;
 	struct
 	{
-		long vehicle;
+		int32_t vehicle;
 		real_point3d position;
 		real_vector3d forward, up;
 		real body, shield;
@@ -3927,8 +3927,8 @@ static struct
 
 static void pk_update(void)
 {
-	extern unsigned long halo_map_generation;
-	long i;
+	extern uint32_t halo_map_generation;
+	int32_t i;
 
 	if (getenv("HALO_H3_PARKED_HOLD") && !atoi(getenv("HALO_H3_PARKED_HOLD")))
 		return;
@@ -3963,9 +3963,9 @@ static void pk_update(void)
 			/* (its placement's own place and turn, h3_level.c's: the stand-in's
 			hover had lifted it 0.7 off the pad by the first tick seen) */
 			{
-				extern long h3_level_tilted_placements(float const (**placements)[9]) __attribute__((weak));
+				extern int32_t h3_level_tilted_placements(float const (**placements)[9]) __attribute__((weak));
 				float const (*placed)[9] = NULL;
-				long k, n = h3_level_tilted_placements ? h3_level_tilted_placements(&placed) : 0;
+				int32_t k, n = h3_level_tilted_placements ? h3_level_tilted_placements(&placed) : 0;
 
 				for (k = 0; k < n; k++)
 				{
@@ -3991,7 +3991,7 @@ static void pk_update(void)
 	}
 	for (i = 0; i < pk.count; i++)
 	{
-		long vehicle_index = pk.held[i].vehicle;
+		int32_t vehicle_index = pk.held[i].vehicle;
 		struct object_datum *object = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 
 		if (!object)
@@ -4000,13 +4000,13 @@ static void pk_update(void)
 			continue;
 		}
 		boolean ridden = FALSE;
-		long child;
+		int32_t child;
 
 		for (child = object->object.first_child_object_index; child != NONE && !ridden; child = object_get(child)->object.next_object_index)
 			ridden = TEST_FLAG(_object_mask_unit, object_get(child)->object.type);
 		if (ridden || object->object.body_vitality < pk.held[i].body || object->object.shield_vitality < pk.held[i].shield)
 		{
-			platform_log("h3 gameplay: %s let go at tick %ld (%s)", tag_get_name(object->definition_index), (long)game_time_get(),
+			platform_log("h3 gameplay: %s let go at tick %d (%s)", tag_get_name(object->definition_index), (int32_t)game_time_get(),
 				ridden ? "entered" : "hurt");
 			pk.held[i].vehicle = NONE;
 			continue;
@@ -4017,7 +4017,7 @@ static void pk_update(void)
 	}
 }
 
-static volatile long gp_tick_now;
+static volatile int32_t gp_tick_now;
 
 /* ---------- loose items */
 
@@ -4035,21 +4035,21 @@ under the new one */
 
 static struct
 {
-	long item_index;
+	int32_t item_index;
 	/* (its time as it was made: another one, and it has been held since) */
-	long owned_time;
+	int32_t owned_time;
 } item_spawns[ITEM_SPAWNS_KNOWN];
-static long item_spawn_next;
+static int32_t item_spawn_next;
 
 /* ---------- the player's shield */
 
 /* the colour and strength a unit's shield shader is drawn with on a Halo 3 level (h3_level.c's player_shield_write
 marked the shader): a hit's colour by the object's own functions, the overshield's while the shield is over whole - on
 all the while, gone over its last quarter. FALSE: another shader, drawn as it is */
-boolean h3_gameplay_shield_look(void const *shader, real vitality, long ticks_since_hit, real const *functions, real colour[3], real values[4])
+boolean h3_gameplay_shield_look(void const *shader, real vitality, int32_t ticks_since_hit, real const *functions, real colour[3], real values[4])
 {
 	unsigned char const *tag = shader;
-	unsigned long mark = 0;
+	uint32_t mark = 0;
 	real over = (vitality - 1.0f) * 4.0f;
 	/* (a hit's arcs are over in a fifth of a second in Halo 3: whole two ticks, gone at the sixth. The object's own functions
 	take two seconds. HALO_H3_SHIELD_HIT_TICKS=0: as long as they do) */
@@ -4081,7 +4081,7 @@ boolean h3_gameplay_shield_look(void const *shader, real vitality, long ticks_si
 /* the shield over the player's own hands in first person, as Halo 3's hands have it (globals' first-person shield look):
 the unit's own shield shader with a hit's or the overshield's look, NULL while neither is on. HALO_H3_SHIELD_HANDS=0:
 never */
-void const *h3_gameplay_shield_hands(long unit_index, real const **colours, real const **values)
+void const *h3_gameplay_shield_hands(int32_t unit_index, real const **colours, real const **values)
 {
 	static real hand_colours[4][3], hand_values[4];
 	static int off = -1;
@@ -4113,11 +4113,11 @@ void const *h3_gameplay_shield_hands(long unit_index, real const **colours, real
 
 /* (its default traits, as Halo 3's game types set them: 150% speed for 10 seconds) */
 enum { CUSTOM_POWERUP_PLAYERS = 128 };
-static struct { long unit_index, until; } custom_powerups[CUSTOM_POWERUP_PLAYERS];
+static struct { int32_t unit_index, until; } custom_powerups[CUSTOM_POWERUP_PLAYERS];
 
-boolean h3_gameplay_powerup_take(long player_index, long unit_index, long definition_index)
+boolean h3_gameplay_powerup_take(int32_t player_index, int32_t unit_index, int32_t definition_index)
 {
-	long slot = player_index & 0xFFFF;
+	int32_t slot = player_index & 0xFFFF;
 
 	if (!h3_level_direct_loaded() || slot >= CUSTOM_POWERUP_PLAYERS || strcmp(tag_get_name(definition_index), "h3\\powerups\\custom"))
 		return FALSE;
@@ -4126,9 +4126,9 @@ boolean h3_gameplay_powerup_take(long player_index, long unit_index, long defini
 	return TRUE;
 }
 
-real h3_gameplay_powerup_speed(long player_index, long unit_index)
+real h3_gameplay_powerup_speed(int32_t player_index, int32_t unit_index)
 {
-	long slot = player_index & 0xFFFF;
+	int32_t slot = player_index & 0xFFFF;
 
 	/* (a Halo 3 level's alone: the table is not cleared between maps, so a
 	Halo 1 game after a Halo 3 one could meet its entry) */
@@ -4148,11 +4148,11 @@ gone and its time has passed since; while it hangs there it does not age. HALO_H
 enum { POWERUP_SPAWNS = 256 };
 static struct
 {
-	long item_index;   /* the one it made, NONE none or gone */
-	long gone_tick;    /* the update that one was found gone, NONE never made */
+	int32_t item_index;   /* the one it made, NONE none or gone */
+	int32_t gone_tick;    /* the update that one was found gone, NONE never made */
 } powerup_spawns[POWERUP_SPAWNS];
-static unsigned long powerup_spawns_generation;
-static long powerup_spawns_tick = NONE;
+static uint32_t powerup_spawns_generation;
+static int32_t powerup_spawns_tick = NONE;
 
 static boolean powerup_spawns_on(void)
 {
@@ -4167,7 +4167,7 @@ static boolean powerup_spawns_on(void)
 	return on;
 }
 
-static boolean powerup_collection(long collection_index)
+static boolean powerup_collection(int32_t collection_index)
 {
 	struct item_collection_definition *collection;
 	struct item_permutation_definition *permutation;
@@ -4191,10 +4191,10 @@ static boolean powerup_collection(long collection_index)
 
 /* (game_engine.c's item spawns, each update, each placement of the game's type) -1: not a Halo 3 level's powerup, the
 engine's own rule; else whether to make one now */
-int h3_gameplay_powerup_spawn_due(long equipment_index, long collection_index, long period)
+int h3_gameplay_powerup_spawn_due(int32_t equipment_index, int32_t collection_index, int32_t period)
 {
-	extern unsigned long halo_map_generation;
-	long now = (long)game_time_get();
+	extern uint32_t halo_map_generation;
+	int32_t now = (int32_t)game_time_get();
 
 	if (!h3_level_direct_loaded() || !powerup_spawns_on() || equipment_index < 0 || equipment_index >= POWERUP_SPAWNS ||
 		!powerup_collection(collection_index))
@@ -4204,7 +4204,7 @@ int h3_gameplay_powerup_spawn_due(long equipment_index, long collection_index, l
 	/* (a new level, or time going back) */
 	if (powerup_spawns_generation != halo_map_generation || now < powerup_spawns_tick)
 	{
-		long i;
+		int32_t i;
 
 		for (i = 0; i < POWERUP_SPAWNS; i++)
 			powerup_spawns[i].item_index = powerup_spawns[i].gone_tick = NONE;
@@ -4223,7 +4223,7 @@ int h3_gameplay_powerup_spawn_due(long equipment_index, long collection_index, l
 		powerup_spawns[equipment_index].item_index = NONE;
 		powerup_spawns[equipment_index].gone_tick = now;
 		if (getenv("HALO_H3_SPEC_LOG"))
-			platform_log("h3 gameplay: %ld: powerup placement %ld taken, back after %ld updates", now, equipment_index, period);
+			platform_log("h3 gameplay: %d: powerup placement %d taken, back after %d updates", now, equipment_index, period);
 	}
 	/* (one try a time: were none made, the next is this time on) */
 	if (powerup_spawns[equipment_index].gone_tick == NONE ||
@@ -4235,10 +4235,10 @@ int h3_gameplay_powerup_spawn_due(long equipment_index, long collection_index, l
 	return 0;
 }
 
-void h3_gameplay_powerup_spawned(long equipment_index, long item_index)
+void h3_gameplay_powerup_spawned(int32_t equipment_index, int32_t item_index)
 {
 	if (!h3_level_direct_loaded() || !powerup_spawns_on() || equipment_index < 0 || equipment_index >= POWERUP_SPAWNS ||
-		powerup_spawns[equipment_index].item_index != NONE || powerup_spawns_tick != (long)game_time_get())
+		powerup_spawns[equipment_index].item_index != NONE || powerup_spawns_tick != (int32_t)game_time_get())
 	{
 		return;
 	}
@@ -4247,15 +4247,15 @@ void h3_gameplay_powerup_spawned(long equipment_index, long item_index)
 		equipment_definition_get(object_get(item_index)->definition_index)->equipment.powerup_type != _equipment_powerup_grenade)
 	{
 		powerup_spawns[equipment_index].item_index = item_index;
-		powerup_spawns[equipment_index].gone_tick = (long)game_time_get();
+		powerup_spawns[equipment_index].gone_tick = (int32_t)game_time_get();
 		if (getenv("HALO_H3_SPEC_LOG"))
-			platform_log("h3 gameplay: %ld: powerup placement %ld made (%s)", (long)game_time_get(), equipment_index,
+			platform_log("h3 gameplay: %d: powerup placement %d made (%s)", (int32_t)game_time_get(), equipment_index,
 				tag_get_name(object_get(item_index)->definition_index));
 	}
 }
 
 /* (game_engine.c, each item the map's own placements make) */
-void h3_gameplay_item_spawned(long item_index)
+void h3_gameplay_item_spawned(int32_t item_index)
 {
 	item_spawns[item_spawn_next].item_index = item_index;
 	item_spawns[item_spawn_next].owned_time = item_get(item_index)->item.last_owned_time;
@@ -4266,10 +4266,10 @@ void h3_gameplay_item_spawned(long item_index)
 }
 
 /* (h3_campaign.c's recycling) whether an item is one the map made that nobody has held yet: not garbage */
-boolean h3_gameplay_item_unheld_spawn(long item_index)
+boolean h3_gameplay_item_unheld_spawn(int32_t item_index)
 {
 	struct item_datum *item = item_get(item_index);
-	long spawn;
+	int32_t spawn;
 
 	for (spawn = 0; spawn < ITEM_SPAWNS_KNOWN; spawn++)
 	{
@@ -4279,12 +4279,12 @@ boolean h3_gameplay_item_unheld_spawn(long item_index)
 	return FALSE;
 }
 
-void h3_gameplay_item_reached(long unit_index, long item_index)
+void h3_gameplay_item_reached(int32_t unit_index, int32_t item_index)
 {
 	struct item_datum *item;
 	struct object_datum *unit;
 	real dx, dy;
-	long spawn;
+	int32_t spawn;
 
 	if (!h3_level_direct_loaded() || !game_engine_running())
 		return;
@@ -4317,11 +4317,11 @@ side and 0.40 from the other at 0.33, and nothing 0.7 to its side. HALO_H3_POWER
 enum { POWERUP_REACHES = 64 };
 static struct
 {
-	long unit_index, item_index;
-	long first_tick, last_tick;   /* in reach in every update from the first to the last */
+	int32_t unit_index, item_index;
+	int32_t first_tick, last_tick;   /* in reach in every update from the first to the last */
 } powerup_reaches[POWERUP_REACHES];
-static unsigned long powerup_reaches_generation;
-static long powerup_reaches_tick = NONE;
+static uint32_t powerup_reaches_generation;
+static int32_t powerup_reaches_tick = NONE;
 
 static boolean powerup_reach_on(void)
 {
@@ -4337,7 +4337,7 @@ static boolean powerup_reach_on(void)
 }
 
 /* (players.c, each item in the player's sphere) TRUE: a Halo 3 level's powerup, taken by the rule here alone */
-boolean h3_gameplay_powerup_reach_rules(long item_index)
+boolean h3_gameplay_powerup_reach_rules(int32_t item_index)
 {
 	struct item_datum *item;
 	short type;
@@ -4349,12 +4349,12 @@ boolean h3_gameplay_powerup_reach_rules(long item_index)
 }
 
 /* (players.c, each update, each player on foot) the powerups in his reach, one a call: the n-th, NONE no more */
-long h3_gameplay_powerup_in_reach(long unit_index, short n)
+int32_t h3_gameplay_powerup_in_reach(int32_t unit_index, short n)
 {
-	extern unsigned long halo_map_generation;
+	extern uint32_t halo_map_generation;
 	struct object_iterator iterator;
 	struct object_datum *unit;
-	long now = (long)game_time_get(), i;
+	int32_t now = (int32_t)game_time_get(), i;
 
 	if (!h3_level_direct_loaded() || !powerup_reach_on() || !(unit = object_try_and_get(unit_index)))
 		return NONE;
@@ -4370,7 +4370,7 @@ long h3_gameplay_powerup_in_reach(long unit_index, short n)
 	{
 		struct object_datum *item = object_get(iterator.index);
 		real dx, dy, dz;
-		long found = NONE, oldest = 0;
+		int32_t found = NONE, oldest = 0;
 
 		if (item->object.parent_object_index != NONE || !h3_gameplay_powerup_reach_rules(iterator.index))
 			continue;
@@ -4409,9 +4409,9 @@ void h3_gameplay_update(void)
 	/* (and each tick of the first 60, the unit's first weapon: where, whose, whether it is still there) */
 	if (getenv("HALO_H3_SPAWN_LOG") && game_time_get() < 60)
 	{
-		static long watched = NONE;
-		long player = local_player_get_player_index(0);
-		long unit = player != NONE ? player_get(player)->unit_index : NONE;
+		static int32_t watched = NONE;
+		int32_t player = local_player_get_player_index(0);
+		int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 		struct unit_datum *u = unit != NONE ? (struct unit_datum *)object_try_and_get(unit) : NULL;
 
 		if (u && watched == NONE && u->unit.weapon_object_indices[0] != NONE)
@@ -4420,8 +4420,8 @@ void h3_gameplay_update(void)
 		{
 			struct object_datum *w = object_try_and_get(watched);
 
-			platform_log("h3 spawn: tick %ld weapon %08lx %s parent %08lx at %.2f %.2f %.2f; unit at %.2f %.2f %.2f", (long)game_time_get(),
-				(unsigned long)watched, w ? "there" : "GONE", w ? (unsigned long)w->object.parent_object_index : 0UL, w ? w->object.position.x : 0.0f,
+			platform_log("h3 spawn: tick %d weapon %08x %s parent %08x at %.2f %.2f %.2f; unit at %.2f %.2f %.2f", (int32_t)game_time_get(),
+				(uint32_t)watched, w ? "there" : "GONE", w ? (uint32_t)w->object.parent_object_index : 0UL, w ? w->object.position.x : 0.0f,
 				w ? w->object.position.y : 0.0f, w ? w->object.position.z : 0.0f, u ? u->object.position.x : 0.0f, u ? u->object.position.y : 0.0f,
 				u ? u->object.position.z : 0.0f);
 			if (!w)
@@ -4431,26 +4431,26 @@ void h3_gameplay_update(void)
 	if (getenv("HALO_H3_SPAWN_LOG") && game_time_get() % 30 == 0)
 	{
 		struct objects_information info;
-		long player = local_player_get_player_index(0);
-		long unit = player != NONE ? player_get(player)->unit_index : NONE;
+		int32_t player = local_player_get_player_index(0);
+		int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 		struct unit_datum *u = unit != NONE ? (struct unit_datum *)object_try_and_get(unit) : NULL;
 		int k, weapons = 0;
 
 		objects_information_get(&info);
 		for (k = 0; u && k < MAXIMUM_WEAPONS_PER_UNIT; k++)
 			weapons += u->unit.weapon_object_indices[k] != NONE;
-		platform_log("h3 spawn: tick %ld unit %08lx weapons %d; objects %d (%d active), object memory %.3f used",
-			(long)game_time_get(), (unsigned long)unit, weapons, (int)info.object_count, (int)info.active_object_count,
+		platform_log("h3 spawn: tick %d unit %08x weapons %d; objects %d (%d active), object memory %.3f used",
+			(int32_t)game_time_get(), (uint32_t)unit, weapons, (int)info.object_count, (int)info.active_object_count,
 			(double)info.used_memory);
 	}
 	/* (the grenades' damage table multipliers on the
 	Spartan, h3_weapons.c - once a level, on its first tick, the level made
 	and its globals loaded by then) */
 	{
-		extern unsigned long halo_map_generation;
+		extern uint32_t halo_map_generation;
 		extern struct game_globals *global_game_globals;
 		void h3_weapons_grenade_damage_apply(void);
-		static unsigned long applied = ~0UL;
+		static uint32_t applied = ~0UL;
 
 		if (applied != halo_map_generation && global_game_globals)
 		{
@@ -4497,7 +4497,7 @@ void h3_gameplay_update(void)
 
 		h3_phys_probe_update();
 	}
-	gp_tick_now = (long)game_time_get();
+	gp_tick_now = (int32_t)game_time_get();
 }
 
 boolean h3_gameplay_test_command(char const *command)
@@ -4517,16 +4517,16 @@ void h3_gameplay_h2_tick(void)
 {
 #if !defined(HALO_RELEASE)
 	/* (the test commands' holds: not in a release build, which has no harness) */
-	gp_hold_update((long)game_time_get());
+	gp_hold_update((int32_t)game_time_get());
 #endif
-	gp_tick_now = (long)game_time_get();
+	gp_tick_now = (int32_t)game_time_get();
 }
 
 /* (test_virtual_pad.c's "waittick", tests only - the pad's own thread) the game's tick as the game thread last set it,
 -1 before a Halo 3 level's first tick (the game's globals are not read from that thread) */
-static volatile long gp_tick_now = -1;
+static volatile int32_t gp_tick_now = -1;
 
-long test_virtual_pad_game_tick(void)
+int32_t test_virtual_pad_game_tick(void)
 {
 	return gp_tick_now;
 }
@@ -4545,7 +4545,7 @@ boolean h3_gameplay_neutral_start(struct player_starting_location const *locatio
 	return location->team_index == H3_NEUTRAL_TEAM && h3_level_direct_loaded();
 }
 
-real h3_gameplay_neutral_start_rating(struct player_starting_location const *location, long team_index)
+real h3_gameplay_neutral_start_rating(struct player_starting_location const *location, int32_t team_index)
 {
 	byte zones = ((byte const *)location)[H3_START_ZONES_OFFSET];
 
@@ -4600,9 +4600,9 @@ void h3_gameplay_variant_defaults(struct game_variant *variant)
 	{
 		struct game_variant *(*build)(struct game_variant *variant);
 		char const *name;
-		long score_to_win;   /* (0: left alone) */
-		long respawn_seconds;
-		long suicide_seconds;
+		int32_t score_to_win;   /* (0: left alone) */
+		int32_t respawn_seconds;
+		int32_t suicide_seconds;
 		/* (the built-in variant it is in the level's game engine settings: its type and name there) */
 		short settings_type;
 		char const *settings_name;
@@ -4621,7 +4621,7 @@ void h3_gameplay_variant_defaults(struct game_variant *variant)
 	};
 	int h3_net_score_seconds(void);
 	boolean h3_gametypes_builtin_apply(struct game_variant *variant);
-	long k;
+	int32_t k;
 
 	if (!variant || (!h3_level_direct_loaded() && !h3_variant_defaults_named))
 		return;
@@ -4630,16 +4630,16 @@ void h3_gameplay_variant_defaults(struct game_variant *variant)
 	if (!h3_variant_defaults_named && h3_gametypes_builtin_apply(variant))
 		return;
 	/* (a game mode's variant - Headhunter is King's under another name - is left as it is) */
-	if (__extension__ ({ long game_mode_active(void); game_mode_active(); }))
+	if (__extension__ ({ int32_t game_mode_active(void); game_mode_active(); }))
 		return;
-	for (k = 0; k < (long)NUMBEROF(stock); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(stock); k++)
 	{
 		struct game_variant built;
-		long stock_score, stock_respawn, stock_suicide;
+		int32_t stock_score, stock_respawn, stock_suicide;
 		boolean king = stock[k].build == build_game_variant_king;
 		boolean timed = stock[k].settings_type == _h3_variant_king || stock[k].settings_type == _h3_variant_oddball;
 		struct h3_variant_settings const *settings;
-		long score_to_win = stock[k].score_to_win, respawn_seconds = stock[k].respawn_seconds, suicide_seconds = stock[k].suicide_seconds;
+		int32_t score_to_win = stock[k].score_to_win, respawn_seconds = stock[k].respawn_seconds, suicide_seconds = stock[k].suicide_seconds;
 
 		stock[k].build(&built);
 		stock_score = built.universal_variant.score_to_win;
@@ -4692,10 +4692,10 @@ void h3_gameplay_variant_defaults(struct game_variant *variant)
 		if (king)
 			variant->game_engine_variant.king.moving_hill = TRUE;
 		if (!h3_variant_defaults_named)
-			platform_log("h3 gameplay: the stock game type as Halo 3's %s: score to win %ld, %ld s respawn, %ld s suicide penalty (%s)",
-				stock[k].name, (long)variant->universal_variant.score_to_win,
-				(long)(variant->universal_variant.respawn_time / TICKS_PER_SECOND),
-				(long)(variant->universal_variant.suicide_penalty / TICKS_PER_SECOND),
+			platform_log("h3 gameplay: the stock game type as Halo 3's %s: score to win %d, %d s respawn, %d s suicide penalty (%s)",
+				stock[k].name, (int32_t)variant->universal_variant.score_to_win,
+				(int32_t)(variant->universal_variant.respawn_time / TICKS_PER_SECOND),
+				(int32_t)(variant->universal_variant.suicide_penalty / TICKS_PER_SECOND),
 				settings ? "the level's settings" : "the level has no settings for it");
 		return;
 	}
@@ -4717,10 +4717,10 @@ void h3_gameplay_variant_named(struct game_variant *variant)
 /* (game_engine_king.c) how long a Halo 3 level's hill stays before it moves to
 another, picked at random: 30 s in King of the Hill, a minute in Team King
 (this engine's time) */
-long h3_gameplay_hill_move_ticks(long ticks)
+int32_t h3_gameplay_hill_move_ticks(int32_t ticks)
 {
 	struct h3_variant_settings const *settings;
-	long seconds = 30;
+	int32_t seconds = 30;
 
 	if (!h3_level_direct_loaded() || !game_engine_running() || game_engine_get_variant()->universal_variant.teams)
 		return ticks;
@@ -4729,13 +4729,13 @@ long h3_gameplay_hill_move_ticks(long ticks)
 	if (settings && settings->king_hill_seconds > 0)
 		seconds = settings->king_hill_seconds;
 	if (game_engine_get_variant()->game_engine_variant.king.moving_hill)
-		platform_log("h3 gameplay: King of the Hill at %ld: the hill stays %ld s", (long)game_time_get(), seconds);
+		platform_log("h3 gameplay: King of the Hill at %d: the hill stays %d s", (int32_t)game_time_get(), seconds);
 	return seconds * TICKS_PER_SECOND;
 }
 
 /* (game_engine_ctf.c, through h2_rules.c) a dropped flag nobody touches goes
 home after Halo 3's flag reset time, 30 s, on a Halo 3 level */
-boolean h3_gameplay_ctf_flag_reset(long *ticks)
+boolean h3_gameplay_ctf_flag_reset(int32_t *ticks)
 {
 	struct h3_variant_settings const *settings;
 
@@ -4750,7 +4750,7 @@ boolean h3_gameplay_ctf_flag_reset(long *ticks)
 /* (units.c's melee and grenade throw) on a Halo 3 level a camouflaged player's melee costs him 0.6 of his camouflage and a
 grenade thrown all of it down to the least, 0.05 - as a round fired costs its weapon's own amount (game_engine_weapon_fired) -,
 and it grows back as after a shot, a 120th an update. kind 0: a melee begun, 1: a grenade let go. HALO_H3_CAMO_DING=0: none */
-void h3_gameplay_camo_ding(long unit_index, int kind)
+void h3_gameplay_camo_ding(int32_t unit_index, int kind)
 {
 	struct unit_datum *unit;
 	char const *off = getenv("HALO_H3_CAMO_DING");
@@ -4763,7 +4763,7 @@ void h3_gameplay_camo_ding(long unit_index, int kind)
 	unit->unit.active_camouflage = MAX(0.05f, unit->unit.active_camouflage - (kind ? 1.0f : 0.6f));
 	unit->unit.cause_for_camo_regrowth = cause_for_camo_regrowth_default;
 	if (getenv("HALO_H3_SPEC_LOG"))
-		platform_log("h3 gameplay: %ld: camouflage after a %s: %.3f", (long)game_time_get(), kind ? "grenade" : "melee", unit->unit.active_camouflage);
+		platform_log("h3 gameplay: %d: camouflage after a %s: %.3f", (int32_t)game_time_get(), kind ? "grenade" : "melee", unit->unit.active_camouflage);
 }
 
 
@@ -4776,7 +4776,7 @@ short h3_gameplay_powerup_ticks(short powerup_type, short ticks)
 	if ((off && !atoi(off)) || !h3_level_direct_loaded() || powerup_type != _equipment_powerup_active_camouflage || ticks <= 0)
 		return ticks;
 	if (getenv("HALO_H3_SPEC_LOG"))
-		platform_log("h3 gameplay: %ld: camouflage for %d updates (the powerup's own %d)", (long)game_time_get(), 30 * TICKS_PER_SECOND, (int)ticks);
+		platform_log("h3 gameplay: %d: camouflage for %d updates (the powerup's own %d)", (int32_t)game_time_get(), 30 * TICKS_PER_SECOND, (int)ticks);
 	return 30 * TICKS_PER_SECOND;
 }
 
@@ -4785,7 +4785,7 @@ On a Halo 3 level, as in Halo 3: a player who falls out of the level, into a kil
 damage of his own. Slayer takes a point from him (0 to -1), as it does when his own grenade kills him, and he waits the
 suicide penalty. A blast that nobody owns stays nobody's: the score does not change. A death an enemy's recent damage is
 credited with stays that enemy's kill. HALO_H3_FALL_SUICIDE=0: nobody's, as before */
-boolean h3_gameplay_death_is_own(long dead_unit_index)
+boolean h3_gameplay_death_is_own(int32_t dead_unit_index)
 {
 	char const *off = getenv("HALO_H3_FALL_SUICIDE");
 	struct object_datum *unit;
@@ -4800,7 +4800,7 @@ boolean h3_gameplay_death_is_own(long dead_unit_index)
 On a Halo 3 level, as in Halo 3 (Slayer, 5 s respawn and a 10 s penalty): a player killed by a blast that nobody owns waits
 the plain respawn time (5 s); one who killed himself, or who fell to his death or into a kill volume (the level's own
 death), waits the penalty on top (15 s). HALO_H3_DEATH_PENALTY=0: every such death penalized, as before */
-boolean h3_gameplay_death_penalized(long killing_player_index, long dead_player_index)
+boolean h3_gameplay_death_penalized(int32_t killing_player_index, int32_t dead_player_index)
 {
 	char const *off = getenv("HALO_H3_DEATH_PENALTY");
 	struct player_datum *player;
@@ -4839,18 +4839,18 @@ void h3_gameplay_variant_named(struct game_variant *variant)
 	(void)variant;
 }
 
-boolean h3_gameplay_ctf_flag_reset(long *ticks)
+boolean h3_gameplay_ctf_flag_reset(int32_t *ticks)
 {
 	(void)ticks;
 	return FALSE;
 }
 
-long h3_gameplay_hill_move_ticks(long ticks)
+int32_t h3_gameplay_hill_move_ticks(int32_t ticks)
 {
 	return ticks;
 }
 
-real h3_gameplay_neutral_start_rating(struct player_starting_location const *location, long team_index)
+real h3_gameplay_neutral_start_rating(struct player_starting_location const *location, int32_t team_index)
 {
 	(void)location;
 	(void)team_index;
@@ -4871,19 +4871,19 @@ boolean h3_gameplay_test_command(char const *command)
 	return FALSE;
 }
 
-boolean h3_gameplay_starting_grenades(long *fragmentation, long *plasma)
+boolean h3_gameplay_starting_grenades(int32_t *fragmentation, int32_t *plasma)
 {
 	(void)fragmentation;
 	(void)plasma;
 	return FALSE;
 }
 
-void h3_gameplay_item_spawned(long item_index)
+void h3_gameplay_item_spawned(int32_t item_index)
 {
 	(void)item_index;
 }
 
-int h3_gameplay_powerup_spawn_due(long equipment_index, long collection_index, long period)
+int h3_gameplay_powerup_spawn_due(int32_t equipment_index, int32_t collection_index, int32_t period)
 {
 	(void)equipment_index;
 	(void)collection_index;
@@ -4891,19 +4891,19 @@ int h3_gameplay_powerup_spawn_due(long equipment_index, long collection_index, l
 	return -1;
 }
 
-void h3_gameplay_powerup_spawned(long equipment_index, long item_index)
+void h3_gameplay_powerup_spawned(int32_t equipment_index, int32_t item_index)
 {
 	(void)equipment_index;
 	(void)item_index;
 }
 
-boolean h3_gameplay_item_unheld_spawn(long item_index)
+boolean h3_gameplay_item_unheld_spawn(int32_t item_index)
 {
 	(void)item_index;
 	return FALSE;
 }
 
-void const *h3_gameplay_shield_hands(long unit_index, real const **colours, real const **values)
+void const *h3_gameplay_shield_hands(int32_t unit_index, real const **colours, real const **values)
 {
 	(void)unit_index;
 	(void)colours;
@@ -4911,7 +4911,7 @@ void const *h3_gameplay_shield_hands(long unit_index, real const **colours, real
 	return NULL;
 }
 
-boolean h3_gameplay_shield_look(void const *shader, real vitality, long ticks_since_hit, real const *functions, real colour[3], real values[4])
+boolean h3_gameplay_shield_look(void const *shader, real vitality, int32_t ticks_since_hit, real const *functions, real colour[3], real values[4])
 {
 	(void)shader;
 	(void)vitality;
@@ -4922,7 +4922,7 @@ boolean h3_gameplay_shield_look(void const *shader, real vitality, long ticks_si
 	return FALSE;
 }
 
-boolean h3_gameplay_powerup_take(long player_index, long unit_index, long definition_index)
+boolean h3_gameplay_powerup_take(int32_t player_index, int32_t unit_index, int32_t definition_index)
 {
 	(void)player_index;
 	(void)unit_index;
@@ -4930,40 +4930,40 @@ boolean h3_gameplay_powerup_take(long player_index, long unit_index, long defini
 	return FALSE;
 }
 
-real h3_gameplay_powerup_speed(long player_index, long unit_index)
+real h3_gameplay_powerup_speed(int32_t player_index, int32_t unit_index)
 {
 	(void)player_index;
 	(void)unit_index;
 	return 1.0f;
 }
 
-void h3_gameplay_item_reached(long unit_index, long item_index)
+void h3_gameplay_item_reached(int32_t unit_index, int32_t item_index)
 {
 	(void)unit_index;
 	(void)item_index;
 }
 
-boolean h3_gameplay_powerup_reach_rules(long item_index)
+boolean h3_gameplay_powerup_reach_rules(int32_t item_index)
 {
 	(void)item_index;
 	return FALSE;
 }
 
-long h3_gameplay_powerup_in_reach(long unit_index, short n)
+int32_t h3_gameplay_powerup_in_reach(int32_t unit_index, short n)
 {
 	(void)unit_index;
 	(void)n;
 	return NONE;
 }
 
-boolean h3_gameplay_death_is_own(long dead_unit_index)
+boolean h3_gameplay_death_is_own(int32_t dead_unit_index)
 {
 	(void)dead_unit_index;
 	return FALSE;
 }
 
 /* (test_virtual_pad.c links without the desktop branch too) */
-long test_virtual_pad_game_tick(void)
+int32_t test_virtual_pad_game_tick(void)
 {
 	return -1;
 }

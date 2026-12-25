@@ -34,27 +34,27 @@ enum
 
 struct h3_level_build_result
 {
-	long tag_count;
-	long kit_tag_count;
-	long bsp_bytes;
+	int32_t tag_count;
+	int32_t kit_tag_count;
+	int32_t bsp_bytes;
 	boolean too_big;            /* the tags and BSP more than the room */
-	long tag_bytes;
-	long bitmap_bytes;
-	long lightmap_bytes;
-	long surfaces;
-	long vertices;
-	long materials;
-	long clusters;
-	long instances;
-	long instances_left_out;
-	long instances_lightmapped;
-	long instances_vertex_lit;    /* (instances lit by their per-vertex light, a texel block a triangle) */
-	long instances_vertex_averaged; /* (a level made again to fit: instances lit by their per-vertex light averaged, a patch) */
-	long object_instances;
-	long model_vertices;
-	long sceneries;
-	long models;
-	unsigned long heap_peak;
+	int32_t tag_bytes;
+	int32_t bitmap_bytes;
+	int32_t lightmap_bytes;
+	int32_t surfaces;
+	int32_t vertices;
+	int32_t materials;
+	int32_t clusters;
+	int32_t instances;
+	int32_t instances_left_out;
+	int32_t instances_lightmapped;
+	int32_t instances_vertex_lit;    /* (instances lit by their per-vertex light, a texel block a triangle) */
+	int32_t instances_vertex_averaged; /* (a level made again to fit: instances lit by their per-vertex light averaged, a patch) */
+	int32_t object_instances;
+	int32_t model_vertices;
+	int32_t sceneries;
+	int32_t models;
+	uint32_t heap_peak;
 	unsigned long long microseconds;
 	char why[H3_LEVEL_WHY_SIZE];
 };
@@ -78,23 +78,23 @@ char const *h3_maps_directory_of(char const *name);
 kept in memory (no file): the next prepare of that level writes it at the
 header's 0x730 so the level is made at once in the tag cache it needs, not
 first in the fixed one and again in the large (Guardian: 25.7 MB of tags) */
-void h3_level_direct_room_remember(char const *name, unsigned long room);
+void h3_level_direct_room_remember(char const *name, uint32_t room);
 /* (map_loaders.c's resolve) the level maps_directory/name.map named, to be
 made as it loads: its header made for the loader's slot, path (path_size)
 the MCC map's own; FALSE and why if it cannot be */
-boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, long path_size, char *why,
-	long why_size);
+boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, int32_t path_size, char *why,
+	int32_t why_size);
 /* (cache_files_windows.c) the header (0x800 bytes) of the direct level
 prepared for name, if one was */
 boolean h3_level_direct_header(char const *name, void *header);
 /* (cache_files.c, where the tag data would be read) the level's tags made
 into the tag cache at tags (room bytes, linked where they lie), its header
 made whole into header; FALSE and why if not */
-boolean h3_level_direct_make(char const *name, unsigned char *tags, unsigned long room, void *header, char *why,
-	long why_size);
+boolean h3_level_direct_make(char const *name, unsigned char *tags, uint32_t room, void *header, char *why,
+	int32_t why_size);
 /* (the cache file thread) size bytes at offset of the level's virtual file
 into buffer (zeros where it holds nothing) */
-boolean h3_level_direct_read(unsigned long offset, unsigned long size, void *buffer);
+boolean h3_level_direct_read(uint32_t offset, uint32_t size, void *buffer);
 /* the direct level let go if it is the one named (NULL or "": whichever) */
 void h3_level_direct_unload_named(char const *name);
 /* whether the level loaded now is a direct Halo 3 one */
@@ -112,8 +112,8 @@ across), the water colour texture (base map) and the environment cube
 (reflection map) */
 struct h3_level_water
 {
-	long shader_tag;                 /* its shader's tag index in the made level */
-	long foam_tag, shape_tag;        /* bitmap tag indices, NONE */
+	int32_t shader_tag;                 /* its shader's tag index in the made level */
+	int32_t foam_tag, shape_tag;        /* bitmap tag indices, NONE */
 	int waveshape, watercolor, reflection, refraction, bankalpha, global_shape, foam;
 	float slices;
 	float wave_xform[4], slope_xform[4], foam_xform[4], foam_detail_xform[4];   /* scale x y, offset x y */
@@ -133,7 +133,7 @@ struct h3_level_water
 };
 
 /* the water of a made level's shader tag, NULL if it is not one */
-const struct h3_level_water *h3_level_water(long shader_tag_index);
+const struct h3_level_water *h3_level_water(int32_t shader_tag_index);
 /* (scene_packs.c's clear of the tag cache's free room before the BSP is
 read) the range of the tag cache a made level's BSP already lies in - served
 from there when the loader reads it -: FALSE if none */
@@ -144,11 +144,11 @@ Halo 3 model's (the sandbox's weapons, vehicles and arms): an RGBA image
 with power-of-two sides encoded with its mips - DXT5 if any texel is not
 opaque, else DXT1 - the bytes in *out (the caller frees), its format (14 or
 16) and mip count; rgba is worked in place */
-boolean h3_level_image_encode(unsigned char *rgba, unsigned long w, unsigned long h, unsigned char **out,
-	unsigned long *out_size, unsigned short *format, unsigned short *mipmaps);
+boolean h3_level_image_encode(unsigned char *rgba, uint32_t w, uint32_t h, unsigned char **out,
+	uint32_t *out_size, unsigned short *format, unsigned short *mipmaps);
 /* a normal map (RGBA: x, y about 128) as this engine's P8 bump with its mips,
 swizzled (format 17; the caller frees); NULL if the sides are not powers of two */
-unsigned char *h3_level_bump_p8_make(unsigned char const *rgba, unsigned long w, unsigned long h, unsigned long *size,
+unsigned char *h3_level_bump_p8_make(unsigned char const *rgba, uint32_t w, uint32_t h, uint32_t *size,
 	unsigned short *mipmaps);
 
 #endif

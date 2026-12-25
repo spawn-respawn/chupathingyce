@@ -51,7 +51,7 @@ static bool unpack(struct source *src, FILE *file)
     if (!bank_name_valid((const char *)header+32) || src->index.type > 2) return false;
 #endif
     if (fseek(file,0,SEEK_END)) return false;
-    long length = ftell(file);
+    int32_t length = ftell(file);
     if (length <= BANK_BASE || length > BANK_LIMIT || fseek(file,BANK_BASE,SEEK_SET)) return false;
     src->data = malloc(src->length);
     if (!src->data) return false;

@@ -71,7 +71,7 @@ struct h2_sound_codec_stream
 	/* the stream's channels (1 or 2) and rate (Hz), and its length in frames
 	at that rate */
 	int channels;
-	long rate;
+	int32_t rate;
 	uint32_t frames;
 	uint32_t chunk_count;
 	struct h2_sound_codec_chunk const *chunks;
@@ -111,16 +111,16 @@ size_t h2_sound_codec_work_bytes(void);
 bounds */
 uint32_t h2_sound_codec_output_frames(
 	uint32_t source_frames,
-	long source_rate,
-	long output_rate);
+	int32_t source_rate,
+	int32_t output_rate);
 
 /* whether a stream of this kind, channels and rate is copied as it is when
 the output is mono at `output_rate` */
 int h2_sound_codec_is_copy(
 	int kind,
 	int channels,
-	long rate,
-	long output_rate,
+	int32_t rate,
+	int32_t output_rate,
 	int output_channels);
 
 /* The stream made mono Xbox ADPCM of `output_rate`, `output_bytes` of whole
@@ -138,7 +138,7 @@ uint32_t h2_sound_codec_asf_frames(
 	void const *header,
 	uint32_t bytes,
 	int *channels,
-	long *rate);
+	int32_t *rate);
 
 enum h2_sound_codec_status h2_sound_codec_transcode(
 	struct h2_sound_codec_stream const *stream,
@@ -146,7 +146,7 @@ enum h2_sound_codec_status h2_sound_codec_transcode(
 	void *read_context,
 	void *work,
 	size_t work_bytes,
-	long output_rate,
+	int32_t output_rate,
 	int output_channels,
 	uint8_t *staging,
 	uint32_t staging_bytes,
@@ -165,7 +165,7 @@ enum h2_sound_codec_status h2_sound_codec_transcode_from(
 	void *read_context,
 	void *work,
 	size_t work_bytes,
-	long output_rate,
+	int32_t output_rate,
 	int output_channels,
 	uint8_t *staging,
 	uint32_t staging_bytes,

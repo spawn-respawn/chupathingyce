@@ -71,11 +71,11 @@ struct navf_poly
 	float p[NAVF_CORNERS][3];
 	float n[3];
 	float d;
-	long object;    /* the instance it is of; NONE: the level's */
-	long source;    /* the level's surface, or the piece's */
-	long v[NAVF_CORNERS];
+	int32_t object;    /* the instance it is of; NONE: the level's */
+	int32_t source;    /* the level's surface, or the piece's */
+	int32_t v[NAVF_CORNERS];
 	float low[3], high[3];
-	long stamp;
+	int32_t stamp;
 	boolean dead;
 };
 
@@ -93,50 +93,50 @@ struct navf_wall
 struct navf_face
 {
 	int count;
-	long v[NAVF_CORNERS];
-	long e[NAVF_CORNERS];
-	long poly;
+	int32_t v[NAVF_CORNERS];
+	int32_t e[NAVF_CORNERS];
+	int32_t poly;
 };
 
 struct navf_edge
 {
-	long v[2];
-	long face[2];      /* left, right (NONE) */
+	int32_t v[2];
+	int32_t face[2];      /* left, right (NONE) */
 	int slot[2];       /* its place in each face's ring */
-	long next;         /* the next edge of its bucket */
+	int32_t next;         /* the next edge of its bucket */
 };
 
 struct navf
 {
 	struct navf_poly *polys;
-	long count, capacity;
+	int32_t count, capacity;
 	boolean failed;
 	/* the faces by cell, across (x, y): a cell's first entry, the entries */
-	long *cell_first;
-	long *entry_poly;
-	long *entry_next;
-	long entry_count, entry_capacity;
+	int32_t *cell_first;
+	int32_t *entry_poly;
+	int32_t *entry_next;
+	int32_t entry_count, entry_capacity;
 	/* the walls, and those of a cell */
 	struct navf_wall *walls;
-	long wall_count, wall_capacity;
-	long *wall_cell_first;
-	long *wall_entry_wall;
-	long *wall_entry_next;
-	long wall_entry_count, wall_entry_capacity;
+	int32_t wall_count, wall_capacity;
+	int32_t *wall_cell_first;
+	int32_t *wall_entry_wall;
+	int32_t *wall_entry_next;
+	int32_t wall_entry_count, wall_entry_capacity;
 	/* the vertices, and those of a cell */
 	float *vertices;
-	long vertex_count, vertex_capacity;
-	long *vertex_next;
-	long *vertex_first;
+	int32_t vertex_count, vertex_capacity;
+	int32_t *vertex_next;
+	int32_t *vertex_first;
 	/* the finished faces and edges */
 	struct navf_face *faces;
-	long face_count, face_capacity;
+	int32_t face_count, face_capacity;
 	struct navf_edge *edges;
-	long edge_count, edge_capacity;
-	long *edge_first;
+	int32_t edge_count, edge_capacity;
+	int32_t *edge_first;
 	/* counts for the log */
-	long object_faces, level_faces, closed_faces, cuts, cut_away, welded, split_edges, halved, shared_edges, open_edges;
-	long parts, small_parts, small_faces, wall_cuts, blocked_edges, tips, damaged;
+	int32_t object_faces, level_faces, closed_faces, cuts, cut_away, welded, split_edges, halved, shared_edges, open_edges;
+	int32_t parts, small_parts, small_faces, wall_cuts, blocked_edges, tips, damaged;
 	/* (tests) the faces left out for no room over them, written here when set */
 	FILE *closed_file;
 };
@@ -165,9 +165,9 @@ H3_ALIGN static void navf_free(struct navf *m)
 	memset(m, 0, sizeof(*m));
 }
 
-H3_ALIGN static unsigned long navf_bucket(long ix, long iy)
+H3_ALIGN static uint32_t navf_bucket(int32_t ix, int32_t iy)
 {
-	return ((unsigned long)ix * 73856093UL ^ (unsigned long)iy * 19349663UL) % NAVF_BUCKETS;
+	return ((uint32_t)ix * 73856093UL ^ (uint32_t)iy * 19349663UL) % NAVF_BUCKETS;
 }
 
 H3_ALIGN static void navf_bounds(struct navf_poly *poly)
@@ -221,12 +221,12 @@ H3_ALIGN static boolean navf_sliver(float const (*p)[3], int count, float const 
 }
 
 /* a face put in the cells its extent covers */
-H3_ALIGN static void navf_cells_add(struct navf *m, long index)
+H3_ALIGN static void navf_cells_add(struct navf *m, int32_t index)
 {
 	struct navf_poly const *poly = &m->polys[index];
-	long x0 = (long)floorf(poly->low[0] / NAVF_FACE_CELL), x1 = (long)floorf(poly->high[0] / NAVF_FACE_CELL);
-	long y0 = (long)floorf(poly->low[1] / NAVF_FACE_CELL), y1 = (long)floorf(poly->high[1] / NAVF_FACE_CELL);
-	long x, y;
+	int32_t x0 = (int32_t)floorf(poly->low[0] / NAVF_FACE_CELL), x1 = (int32_t)floorf(poly->high[0] / NAVF_FACE_CELL);
+	int32_t y0 = (int32_t)floorf(poly->low[1] / NAVF_FACE_CELL), y1 = (int32_t)floorf(poly->high[1] / NAVF_FACE_CELL);
+	int32_t x, y;
 
 	if (!m->cell_first)
 		return;
@@ -234,13 +234,13 @@ H3_ALIGN static void navf_cells_add(struct navf *m, long index)
 	{
 		for (y = y0; y <= y1; y++)
 		{
-			unsigned long bucket = navf_bucket(x, y);
+			uint32_t bucket = navf_bucket(x, y);
 
 			if (m->entry_count >= m->entry_capacity)
 			{
-				long capacity = m->entry_capacity ? 2 * m->entry_capacity : 65536;
-				long *polys = realloc(m->entry_poly, (size_t)capacity * sizeof(long));
-				long *next = polys ? realloc(m->entry_next, (size_t)capacity * sizeof(long)) : NULL;
+				int32_t capacity = m->entry_capacity ? 2 * m->entry_capacity : 65536;
+				int32_t *polys = realloc(m->entry_poly, (size_t)capacity * sizeof(int32_t));
+				int32_t *next = polys ? realloc(m->entry_next, (size_t)capacity * sizeof(int32_t)) : NULL;
 
 				if (polys)
 					m->entry_poly = polys;
@@ -262,8 +262,8 @@ H3_ALIGN static void navf_cells_add(struct navf *m, long index)
 
 /* a face added (its corners counter-clockwise about n; one too small is left out); corners past
 NAVF_CORNERS make more faces (a fan) */
-H3_ALIGN static void navf_add(struct navf *m, float const (*p)[3], int count, float const n[3], float const *d, long object,
-	long source)
+H3_ALIGN static void navf_add(struct navf *m, float const (*p)[3], int count, float const n[3], float const *d, int32_t object,
+	int32_t source)
 {
 	struct navf_poly *poly;
 	int k;
@@ -288,7 +288,7 @@ H3_ALIGN static void navf_add(struct navf *m, float const (*p)[3], int count, fl
 		return;
 	if (m->count >= m->capacity)
 	{
-		long capacity = m->capacity ? 2 * m->capacity : 4096;
+		int32_t capacity = m->capacity ? 2 * m->capacity : 4096;
 		struct navf_poly *polys = realloc(m->polys, (size_t)capacity * sizeof(*polys));
 
 		if (!polys)
@@ -323,7 +323,7 @@ NAVF_CORNERS make more (a fan) */
 H3_ALIGN static void navf_wall_add(struct navf *m, float const (*p)[3], int count, float const n[3])
 {
 	struct navf_wall *wall;
-	long x0, x1, y0, y1, x, y;
+	int32_t x0, x1, y0, y1, x, y;
 	int k, c;
 
 	if (count > NAVF_CORNERS)
@@ -345,7 +345,7 @@ H3_ALIGN static void navf_wall_add(struct navf *m, float const (*p)[3], int coun
 		return;
 	if (m->wall_count >= m->wall_capacity)
 	{
-		long capacity = m->wall_capacity ? 2 * m->wall_capacity : 8192;
+		int32_t capacity = m->wall_capacity ? 2 * m->wall_capacity : 8192;
 		struct navf_wall *walls = realloc(m->walls, (size_t)capacity * sizeof(*walls));
 
 		if (!walls)
@@ -358,7 +358,7 @@ H3_ALIGN static void navf_wall_add(struct navf *m, float const (*p)[3], int coun
 	}
 	if (!m->wall_cell_first)
 	{
-		m->wall_cell_first = malloc(NAVF_BUCKETS * sizeof(long));
+		m->wall_cell_first = malloc(NAVF_BUCKETS * sizeof(int32_t));
 		if (!m->wall_cell_first)
 		{
 			m->failed = TRUE;
@@ -383,8 +383,8 @@ H3_ALIGN static void navf_wall_add(struct navf *m, float const (*p)[3], int coun
 			wall->high[c] = p[k][c] > wall->high[c] ? p[k][c] : wall->high[c];
 		}
 	}
-	x0 = (long)floorf(wall->low[0] / NAVF_WALL_CELL), x1 = (long)floorf(wall->high[0] / NAVF_WALL_CELL);
-	y0 = (long)floorf(wall->low[1] / NAVF_WALL_CELL), y1 = (long)floorf(wall->high[1] / NAVF_WALL_CELL);
+	x0 = (int32_t)floorf(wall->low[0] / NAVF_WALL_CELL), x1 = (int32_t)floorf(wall->high[0] / NAVF_WALL_CELL);
+	y0 = (int32_t)floorf(wall->low[1] / NAVF_WALL_CELL), y1 = (int32_t)floorf(wall->high[1] / NAVF_WALL_CELL);
 	/* (one too far across to be a level's is left out) */
 	if (x1 - x0 > 512 || y1 - y0 > 512)
 		return;
@@ -392,13 +392,13 @@ H3_ALIGN static void navf_wall_add(struct navf *m, float const (*p)[3], int coun
 	{
 		for (y = y0; y <= y1; y++)
 		{
-			unsigned long bucket = navf_bucket(x, y);
+			uint32_t bucket = navf_bucket(x, y);
 
 			if (m->wall_entry_count >= m->wall_entry_capacity)
 			{
-				long capacity = m->wall_entry_capacity ? 2 * m->wall_entry_capacity : 65536;
-				long *walls = realloc(m->wall_entry_wall, (size_t)capacity * sizeof(long));
-				long *next = walls ? realloc(m->wall_entry_next, (size_t)capacity * sizeof(long)) : NULL;
+				int32_t capacity = m->wall_entry_capacity ? 2 * m->wall_entry_capacity : 65536;
+				int32_t *walls = realloc(m->wall_entry_wall, (size_t)capacity * sizeof(int32_t));
+				int32_t *next = walls ? realloc(m->wall_entry_next, (size_t)capacity * sizeof(int32_t)) : NULL;
 
 				if (walls)
 					m->wall_entry_wall = walls;
@@ -422,7 +422,7 @@ H3_ALIGN static void navf_wall_add(struct navf *m, float const (*p)[3], int coun
 /* whether the line from a to b meets a wall */
 H3_ALIGN static boolean navf_wall_hit(struct navf const *m, float const a[3], float const b[3])
 {
-	long x0, x1, y0, y1, x, y;
+	int32_t x0, x1, y0, y1, x, y;
 	float low[3], high[3];
 	int c;
 
@@ -433,13 +433,13 @@ H3_ALIGN static boolean navf_wall_hit(struct navf const *m, float const a[3], fl
 		low[c] = a[c] < b[c] ? a[c] : b[c];
 		high[c] = a[c] > b[c] ? a[c] : b[c];
 	}
-	x0 = (long)floorf(low[0] / NAVF_WALL_CELL), x1 = (long)floorf(high[0] / NAVF_WALL_CELL);
-	y0 = (long)floorf(low[1] / NAVF_WALL_CELL), y1 = (long)floorf(high[1] / NAVF_WALL_CELL);
+	x0 = (int32_t)floorf(low[0] / NAVF_WALL_CELL), x1 = (int32_t)floorf(high[0] / NAVF_WALL_CELL);
+	y0 = (int32_t)floorf(low[1] / NAVF_WALL_CELL), y1 = (int32_t)floorf(high[1] / NAVF_WALL_CELL);
 	for (x = x0; x <= x1; x++)
 	{
 		for (y = y0; y <= y1; y++)
 		{
-			long entry;
+			int32_t entry;
 
 			for (entry = m->wall_cell_first[navf_bucket(x, y)]; entry != NONE; entry = m->wall_entry_next[entry])
 			{
@@ -557,7 +557,7 @@ H3_ALIGN static boolean navf_filled(struct navf const *m, struct navf_poly const
 are looked at each for itself) */
 H3_ALIGN static void navf_close(struct navf *m)
 {
-	long i;
+	int32_t i;
 	int k;
 
 	for (i = 0; i < m->count; i++)
@@ -570,7 +570,7 @@ H3_ALIGN static void navf_close(struct navf *m)
 		m->closed_faces++;
 		if (m->closed_file)
 		{
-			fprintf(m->closed_file, "%ld %ld %.4f %.4f %.4f %d", poly->object, poly->source, poly->n[0], poly->n[1], poly->n[2], poly->count);
+			fprintf(m->closed_file, "%d %d %.4f %.4f %.4f %d", poly->object, poly->source, poly->n[0], poly->n[1], poly->n[2], poly->count);
 			for (k = 0; k < poly->count; k++)
 				fprintf(m->closed_file, " %.4f %.4f %.4f", poly->p[k][0], poly->p[k][1], poly->p[k][2]);
 			fprintf(m->closed_file, "\n");
@@ -677,7 +677,7 @@ H3_ALIGN static int navf_overlap(struct navf_poly const *a, struct navf_poly con
 
 /* a face less a convex place across (lost, its corners counter-clockwise): the face dies, what lies
 outside the place is added as new faces of its plane */
-H3_ALIGN static void navf_subtract(struct navf *m, long index, float const (*lost)[3], int lost_count)
+H3_ALIGN static void navf_subtract(struct navf *m, int32_t index, float const (*lost)[3], int lost_count)
 {
 	float work[2][NAVF_CLIP][3], part[NAVF_CLIP][3];
 	struct navf_poly poly = m->polys[index];
@@ -706,10 +706,10 @@ H3_ALIGN static void navf_subtract(struct navf *m, long index, float const (*los
 
 H3_ALIGN static void navf_cut(struct navf *m)
 {
-	long *candidates = NULL;
-	long candidate_capacity = 0, i;
+	int32_t *candidates = NULL;
+	int32_t candidate_capacity = 0, i;
 
-	m->cell_first = malloc(NAVF_BUCKETS * sizeof(long));
+	m->cell_first = malloc(NAVF_BUCKETS * sizeof(int32_t));
 	if (!m->cell_first)
 	{
 		m->failed = TRUE;
@@ -721,21 +721,21 @@ H3_ALIGN static void navf_cut(struct navf *m)
 		navf_cells_add(m, i);
 	for (i = 0; i < m->count && !m->failed && m->count < NAVF_MOST; i++)
 	{
-		long x0, x1, y0, y1, x, y, candidate_count = 0, c;
+		int32_t x0, x1, y0, y1, x, y, candidate_count = 0, c;
 
 		if (m->polys[i].dead || !navf_covers(&m->polys[i]))
 			continue;
-		x0 = (long)floorf(m->polys[i].low[0] / NAVF_FACE_CELL), x1 = (long)floorf(m->polys[i].high[0] / NAVF_FACE_CELL);
-		y0 = (long)floorf(m->polys[i].low[1] / NAVF_FACE_CELL), y1 = (long)floorf(m->polys[i].high[1] / NAVF_FACE_CELL);
+		x0 = (int32_t)floorf(m->polys[i].low[0] / NAVF_FACE_CELL), x1 = (int32_t)floorf(m->polys[i].high[0] / NAVF_FACE_CELL);
+		y0 = (int32_t)floorf(m->polys[i].low[1] / NAVF_FACE_CELL), y1 = (int32_t)floorf(m->polys[i].high[1] / NAVF_FACE_CELL);
 		for (x = x0; x <= x1; x++)
 		{
 			for (y = y0; y <= y1; y++)
 			{
-				long entry;
+				int32_t entry;
 
 				for (entry = m->cell_first[navf_bucket(x, y)]; entry != NONE; entry = m->entry_next[entry])
 				{
-					long j = m->entry_poly[entry];
+					int32_t j = m->entry_poly[entry];
 					struct navf_poly *other = &m->polys[j];
 					struct navf_poly const *poly = &m->polys[i];
 
@@ -748,8 +748,8 @@ H3_ALIGN static void navf_cut(struct navf *m)
 					other->stamp = i;
 					if (candidate_count >= candidate_capacity)
 					{
-						long capacity = candidate_capacity ? 2 * candidate_capacity : 1024;
-						long *grown = realloc(candidates, (size_t)capacity * sizeof(long));
+						int32_t capacity = candidate_capacity ? 2 * candidate_capacity : 1024;
+						int32_t *grown = realloc(candidates, (size_t)capacity * sizeof(int32_t));
 
 						if (!grown)
 						{
@@ -765,7 +765,7 @@ H3_ALIGN static void navf_cut(struct navf *m)
 		}
 		for (c = 0; c < candidate_count && !m->failed && !m->polys[i].dead; c++)
 		{
-			long j = candidates[c];
+			int32_t j = candidates[c];
 			float lost[NAVF_CLIP][3];
 			int lost_count;
 
@@ -806,8 +806,8 @@ H3_ALIGN static void navf_part_add(struct navf *m, struct navf_poly const *poly,
 
 H3_ALIGN static void navf_walls_cut(struct navf *m)
 {
-	long *candidates = NULL;
-	long candidate_capacity = 0, w;
+	int32_t *candidates = NULL;
+	int32_t candidate_capacity = 0, w;
 
 	if (!m->cell_first)
 		return;
@@ -815,7 +815,7 @@ H3_ALIGN static void navf_walls_cut(struct navf *m)
 	{
 		struct navf_wall const *wall = &m->walls[w];
 		float ax = wall->n[0], ay = wall->n[1], across = sqrtf(ax * ax + ay * ay), tx, ty, c = 0.0f, s0 = 1e30f, s1 = -1e30f;
-		long x0, x1, y0, y1, x, y, candidate_count = 0, i;
+		int32_t x0, x1, y0, y1, x, y, candidate_count = 0, i;
 		int k;
 
 		/* (an upright one, long enough across) */
@@ -833,17 +833,17 @@ H3_ALIGN static void navf_walls_cut(struct navf *m)
 		}
 		if (s1 - s0 < NAVF_WALL_LENGTH)
 			continue;
-		x0 = (long)floorf((wall->low[0] - 0.02f) / NAVF_FACE_CELL), x1 = (long)floorf((wall->high[0] + 0.02f) / NAVF_FACE_CELL);
-		y0 = (long)floorf((wall->low[1] - 0.02f) / NAVF_FACE_CELL), y1 = (long)floorf((wall->high[1] + 0.02f) / NAVF_FACE_CELL);
+		x0 = (int32_t)floorf((wall->low[0] - 0.02f) / NAVF_FACE_CELL), x1 = (int32_t)floorf((wall->high[0] + 0.02f) / NAVF_FACE_CELL);
+		y0 = (int32_t)floorf((wall->low[1] - 0.02f) / NAVF_FACE_CELL), y1 = (int32_t)floorf((wall->high[1] + 0.02f) / NAVF_FACE_CELL);
 		for (x = x0; x <= x1; x++)
 		{
 			for (y = y0; y <= y1; y++)
 			{
-				long entry;
+				int32_t entry;
 
 				for (entry = m->cell_first[navf_bucket(x, y)]; entry != NONE; entry = m->entry_next[entry])
 				{
-					long j = m->entry_poly[entry];
+					int32_t j = m->entry_poly[entry];
 					struct navf_poly *poly = &m->polys[j];
 
 					if (poly->dead || poly->stamp == -2 - w || poly->low[0] > wall->high[0] + 0.02f || poly->high[0] < wall->low[0] - 0.02f ||
@@ -855,8 +855,8 @@ H3_ALIGN static void navf_walls_cut(struct navf *m)
 					poly->stamp = -2 - w;
 					if (candidate_count >= candidate_capacity)
 					{
-						long capacity = candidate_capacity ? 2 * candidate_capacity : 1024;
-						long *grown = realloc(candidates, (size_t)capacity * sizeof(long));
+						int32_t capacity = candidate_capacity ? 2 * candidate_capacity : 1024;
+						int32_t *grown = realloc(candidates, (size_t)capacity * sizeof(int32_t));
 
 						if (!grown)
 						{
@@ -951,16 +951,16 @@ H3_ALIGN static void navf_walls_cut(struct navf *m)
 
 /* ---------- the corners joined */
 
-H3_ALIGN static long navf_vertex(struct navf *m, float const p[3])
+H3_ALIGN static int32_t navf_vertex(struct navf *m, float const p[3])
 {
-	long cx = (long)floorf(p[0] / NAVF_VERTEX_CELL), cy = (long)floorf(p[1] / NAVF_VERTEX_CELL), x, y, best = NONE;
+	int32_t cx = (int32_t)floorf(p[0] / NAVF_VERTEX_CELL), cy = (int32_t)floorf(p[1] / NAVF_VERTEX_CELL), x, y, best = NONE;
 	float best_dz = NAVF_STEP;
 
 	for (x = cx - 1; x <= cx + 1; x++)
 	{
 		for (y = cy - 1; y <= cy + 1; y++)
 		{
-			long v;
+			int32_t v;
 
 			/* (only the cells the weld's reach touches) */
 			if (fabsf(((float)x + 0.5f) * NAVF_VERTEX_CELL - p[0]) > 0.5f * NAVF_VERTEX_CELL + NAVF_WELD ||
@@ -989,9 +989,9 @@ H3_ALIGN static long navf_vertex(struct navf *m, float const p[3])
 	}
 	if (m->vertex_count >= m->vertex_capacity)
 	{
-		long capacity = m->vertex_capacity ? 2 * m->vertex_capacity : 16384;
+		int32_t capacity = m->vertex_capacity ? 2 * m->vertex_capacity : 16384;
 		float *vertices = realloc(m->vertices, (size_t)capacity * 3 * sizeof(float));
-		long *next = vertices ? realloc(m->vertex_next, (size_t)capacity * sizeof(long)) : NULL;
+		int32_t *next = vertices ? realloc(m->vertex_next, (size_t)capacity * sizeof(int32_t)) : NULL;
 
 		if (vertices)
 			m->vertices = vertices;
@@ -1012,10 +1012,10 @@ H3_ALIGN static long navf_vertex(struct navf *m, float const p[3])
 
 H3_ALIGN static void navf_weld(struct navf *m)
 {
-	long i;
+	int32_t i;
 	int k;
 
-	m->vertex_first = malloc(NAVF_BUCKETS * sizeof(long));
+	m->vertex_first = malloc(NAVF_BUCKETS * sizeof(int32_t));
 	if (!m->vertex_first)
 	{
 		m->failed = TRUE;
@@ -1032,7 +1032,7 @@ H3_ALIGN static void navf_weld(struct navf *m)
 			continue;
 		for (k = 0; k < poly->count && !m->failed; k++)
 		{
-			long v = navf_vertex(m, poly->p[k]);
+			int32_t v = navf_vertex(m, poly->p[k]);
 
 			if (made && (v == poly->v[made - 1] || (k == poly->count - 1 && v == poly->v[0])))
 				continue;
@@ -1048,7 +1048,7 @@ H3_ALIGN static void navf_weld(struct navf *m)
 
 static float const navf_up[3] = { 0.0f, 0.0f, 1.0f };
 
-H3_ALIGN static float navf_ring_area2(struct navf const *m, long const *ring, int from, int to, int count, float const n[3])
+H3_ALIGN static float navf_ring_area2(struct navf const *m, int32_t const *ring, int from, int to, int count, float const n[3])
 {
 	float sum[3] = { 0.0f, 0.0f, 0.0f };
 	float const *o = m->vertices + 3 * ring[from];
@@ -1070,7 +1070,7 @@ H3_ALIGN static float navf_ring_area2(struct navf const *m, long const *ring, in
 	return sum[0] * n[0] + sum[1] * n[1] + sum[2] * n[2];
 }
 
-H3_ALIGN static void navf_face_add(struct navf *m, long const *ring, int count, long poly)
+H3_ALIGN static void navf_face_add(struct navf *m, int32_t const *ring, int count, int32_t poly)
 {
 	struct navf_face *face;
 
@@ -1078,7 +1078,7 @@ H3_ALIGN static void navf_face_add(struct navf *m, long const *ring, int count, 
 	{
 		/* (cut along the diagonal that leaves the most on its lesser side, each side a face's corners or as near
 		that as may be) */
-		long part[NAVF_RING];
+		int32_t part[NAVF_RING];
 		float best = -1.0f;
 		int best_from = 0, best_to = 2, from, to, k, n;
 
@@ -1133,7 +1133,7 @@ H3_ALIGN static void navf_face_add(struct navf *m, long const *ring, int count, 
 	}
 	if (m->face_count >= m->face_capacity)
 	{
-		long capacity = m->face_capacity ? 2 * m->face_capacity : 8192;
+		int32_t capacity = m->face_capacity ? 2 * m->face_capacity : 8192;
 		struct navf_face *faces = realloc(m->faces, (size_t)capacity * sizeof(*faces));
 
 		if (!faces)
@@ -1146,28 +1146,28 @@ H3_ALIGN static void navf_face_add(struct navf *m, long const *ring, int count, 
 	}
 	face = &m->faces[m->face_count++];
 	face->count = count;
-	memcpy(face->v, ring, (size_t)count * sizeof(long));
+	memcpy(face->v, ring, (size_t)count * sizeof(int32_t));
 	face->poly = poly;
 }
 
 H3_ALIGN static void navf_faces(struct navf *m)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < m->count && !m->failed; i++)
 	{
 		struct navf_poly const *poly = &m->polys[i];
-		long ring[NAVF_RING];
+		int32_t ring[NAVF_RING];
 		int count = 0, k;
 
 		if (poly->dead)
 			continue;
 		for (k = 0; k < poly->count; k++)
 		{
-			long va = poly->v[k], vb = poly->v[(k + 1) % poly->count];
+			int32_t va = poly->v[k], vb = poly->v[(k + 1) % poly->count];
 			float const *a = m->vertices + 3 * va, *b = m->vertices + 3 * vb;
 			float dx = b[0] - a[0], dy = b[1] - a[1], length2 = dx * dx + dy * dy;
-			long on[NAVF_RING];
+			int32_t on[NAVF_RING];
 			float at[NAVF_RING];
 			int on_count = 0, o, s;
 
@@ -1176,18 +1176,18 @@ H3_ALIGN static void navf_faces(struct navf *m)
 			/* (a riser's upright edges, or an edge of no length across: nothing lies on them) */
 			if (length2 > 4.0f * NAVF_WELD * NAVF_WELD)
 			{
-				long x0 = (long)floorf(((a[0] < b[0] ? a[0] : b[0]) - NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
-				long x1 = (long)floorf(((a[0] > b[0] ? a[0] : b[0]) + NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
-				long y0 = (long)floorf(((a[1] < b[1] ? a[1] : b[1]) - NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
-				long y1 = (long)floorf(((a[1] > b[1] ? a[1] : b[1]) + NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
+				int32_t x0 = (int32_t)floorf(((a[0] < b[0] ? a[0] : b[0]) - NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
+				int32_t x1 = (int32_t)floorf(((a[0] > b[0] ? a[0] : b[0]) + NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
+				int32_t y0 = (int32_t)floorf(((a[1] < b[1] ? a[1] : b[1]) - NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
+				int32_t y1 = (int32_t)floorf(((a[1] > b[1] ? a[1] : b[1]) + NAVF_ON_EDGE) / NAVF_VERTEX_CELL);
 				float length = sqrtf(length2);
-				long x, y;
+				int32_t x, y;
 
 				for (x = x0; x <= x1; x++)
 				{
 					for (y = y0; y <= y1; y++)
 					{
-						long v;
+						int32_t v;
 
 						/* (the cells the edge passes: a cell's middle no further from its line than the cell reaches) */
 						{
@@ -1301,13 +1301,13 @@ H3_ALIGN static void navf_faces(struct navf *m)
 
 H3_ALIGN static void navf_edges_pair(struct navf *m)
 {
-	long f;
+	int32_t f;
 	int k;
 
 	if (m->failed)
 		return;
 	if (!m->edge_first)
-		m->edge_first = malloc(NAVF_BUCKETS * sizeof(long));
+		m->edge_first = malloc(NAVF_BUCKETS * sizeof(int32_t));
 	if (!m->edge_first)
 	{
 		m->failed = TRUE;
@@ -1322,8 +1322,8 @@ H3_ALIGN static void navf_edges_pair(struct navf *m)
 
 		for (k = 0; k < face->count; k++)
 		{
-			long a = face->v[k], b = face->v[(k + 1) % face->count], e;
-			unsigned long bucket = navf_bucket(a < b ? a : b, a < b ? b : a);
+			int32_t a = face->v[k], b = face->v[(k + 1) % face->count], e;
+			uint32_t bucket = navf_bucket(a < b ? a : b, a < b ? b : a);
 
 			/* (the other face's edge from b to a, with nothing on its right yet) */
 			for (e = m->edge_first[bucket]; e != NONE; e = m->edges[e].next)
@@ -1347,7 +1347,7 @@ H3_ALIGN static void navf_edges_pair(struct navf *m)
 			}
 			if (m->edge_count >= m->edge_capacity)
 			{
-				long capacity = m->edge_capacity ? 2 * m->edge_capacity : 16384;
+				int32_t capacity = m->edge_capacity ? 2 * m->edge_capacity : 16384;
 				struct navf_edge *edges = realloc(m->edges, (size_t)capacity * sizeof(*edges));
 
 				if (!edges)
@@ -1373,7 +1373,7 @@ H3_ALIGN static void navf_edges_pair(struct navf *m)
 	m->open_edges = m->edge_count - m->shared_edges;
 }
 
-H3_ALIGN static long navf_part(long *parent, long face)
+H3_ALIGN static int32_t navf_part(int32_t *parent, int32_t face)
 {
 	while (parent[face] != face)
 	{
@@ -1387,14 +1387,14 @@ H3_ALIGN static long navf_part(long *parent, long face)
 (NAVF_PART across: a railing's top, a pipe, a trim no floor joins) left out, and the edges paired again */
 H3_ALIGN static void navf_edges(struct navf *m)
 {
-	long *parent;
+	int32_t *parent;
 	float *area;
-	long i, kept = 0;
+	int32_t i, kept = 0;
 
 	navf_edges_pair(m);
 	if (m->failed || !m->face_count)
 		return;
-	parent = malloc((size_t)m->face_count * sizeof(long));
+	parent = malloc((size_t)m->face_count * sizeof(int32_t));
 	area = calloc((size_t)m->face_count, sizeof(float));
 	if (!parent || !area)
 	{
@@ -1414,7 +1414,7 @@ H3_ALIGN static void navf_edges(struct navf *m)
 		area[navf_part(parent, i)] += 0.5f * fabsf(navf_ring_area2(m, m->faces[i].v, 0, m->faces[i].count - 1, m->faces[i].count, navf_up));
 	for (i = 0; i < m->face_count; i++)
 	{
-		long part = navf_part(parent, i);
+		int32_t part = navf_part(parent, i);
 
 		if (part == i)
 			m->parts++;

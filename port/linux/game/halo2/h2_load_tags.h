@@ -54,36 +54,36 @@ struct h2_load_tags;
 
 /* (the builder) a range of the level's table made at load, reserve bytes of
 room for it: FALSE if the header has room for no more ranges */
-boolean h2_load_tags_header_add(unsigned char *header, unsigned long maker, long first, long count, unsigned long reserve);
+boolean h2_load_tags_header_add(unsigned char *header, uint32_t maker, int32_t first, int32_t count, uint32_t reserve);
 /* the room the header's ranges reserved */
-unsigned long h2_load_tags_header_reserve(unsigned char const *header);
+uint32_t h2_load_tags_header_reserve(unsigned char const *header);
 
 /* (cache_files.c, the tags read and relocated at tags, tag_data_size bytes,
 the cache file's header at file_header) every range made, *tag_data_size
 grown past what was made; FALSE (why logged): the level is refused. Nothing
 for a map whose header names no range */
-boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags, unsigned long *tag_data_size,
-	unsigned long tag_cache_size, char const *map_name);
+boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags, uint32_t *tag_data_size,
+	uint32_t tag_cache_size, char const *map_name);
 
 /* (a maker's) the vertex and index buffer table its models' parts draw
 from (a D3DVertexBuffer/D3DIndexBuffer each: Common, Data, Lock): checked
 with the map's tags (tag_validate.c) and registered after the check, as the
 level's own are (h2_load_tags_buffers_register: cache_files.c). FALSE: no
 room for another table */
-boolean h2_load_tags_buffers_add(void *vertex_buffers, long vertex_buffer_count, void *index_buffers, long index_buffer_count);
+boolean h2_load_tags_buffers_add(void *vertex_buffers, int32_t vertex_buffer_count, void *index_buffers, int32_t index_buffer_count);
 /* (cache_files.c, once the tags are checked) the makers' tables registered */
 void h2_load_tags_buffers_register(void);
 
 /* (a maker's) */
-void *h2_load_tags_alloc(struct h2_load_tags *make, unsigned long size);
-boolean h2_load_tags_place(struct h2_load_tags *make, long index, void *root);
-unsigned long h2_load_tags_link(struct h2_load_tags const *make);
-unsigned char *h2_load_tags_instance(struct h2_load_tags const *make, long index);
-long h2_load_tags_count(struct h2_load_tags const *make);
+void *h2_load_tags_alloc(struct h2_load_tags *make, uint32_t size);
+boolean h2_load_tags_place(struct h2_load_tags *make, int32_t index, void *root);
+uint32_t h2_load_tags_link(struct h2_load_tags const *make);
+unsigned char *h2_load_tags_instance(struct h2_load_tags const *make, int32_t index);
+int32_t h2_load_tags_count(struct h2_load_tags const *make);
 /* (a maker that writes the room itself - a region of the builder's: its
 offsets from the tag cache's base) the room's next byte and its end, and
 the next byte once it has written */
-void h2_load_tags_room(struct h2_load_tags const *make, unsigned long *used, unsigned long *limit);
-void h2_load_tags_room_used(struct h2_load_tags *make, unsigned long used);
+void h2_load_tags_room(struct h2_load_tags const *make, uint32_t *used, uint32_t *limit);
+void h2_load_tags_room_used(struct h2_load_tags *make, uint32_t used);
 
 #endif

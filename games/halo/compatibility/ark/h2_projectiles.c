@@ -54,14 +54,14 @@ enum
 
 struct h2_lock
 {
-	long weapon_index;
+	int32_t weapon_index;
 	short state;
 	short timer;
 	boolean released;           /* (flag0: the trigger was up since its last shot) */
-	long target_index;          /* the target being locked or locked */
-	long seen_index;            /* the last target in the reticle, and when */
-	long seen_time;
-	long fire_target_index;     /* the shot fired now: its target (NONE: unguided) */
+	int32_t target_index;          /* the target being locked or locked */
+	int32_t seen_index;            /* the last target in the reticle, and when */
+	int32_t seen_time;
+	int32_t fire_target_index;     /* the shot fired now: its target (NONE: unguided) */
 	boolean firing;
 };
 
@@ -69,21 +69,21 @@ struct h2_lock
 
 static struct
 {
-	long time;                  /* (the game time last seen: a new game starts over) */
+	int32_t time;                  /* (the game time last seen: a new game starts over) */
 	struct h2_lock locks[H2_LOCK_MAXIMUM_WEAPONS];
 } h2_lock_globals;
 
 /* ---------- private code */
 
-static void const *h2_object_port(long definition_index, unsigned long tag)
+static void const *h2_object_port(int32_t definition_index, uint32_t tag)
 {
 	struct object_definition const *definition;
-	unsigned long const *words;
+	uint32_t const *words;
 
 	if (definition_index == NONE)
 		return NULL;
 	definition = (struct object_definition const *)tag_get('obje', definition_index);
-	words = (unsigned long const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
+	words = (uint32_t const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
 	return words[0] == tag ? words : NULL;
 }
 
@@ -97,9 +97,9 @@ static boolean h2_lock_log(void)
 }
 
 /* a weapon's lock (a new one if it has none; NULL if there is no room) */
-static struct h2_lock *h2_lock_get(long weapon_index, boolean make)
+static struct h2_lock *h2_lock_get(int32_t weapon_index, boolean make)
 {
-	long now = game_time_get(), i;
+	int32_t now = game_time_get(), i;
 	struct h2_lock *free_lock = NULL;
 
 	if (now < h2_lock_globals.time)
@@ -131,15 +131,15 @@ to the reticle); NONE */
 #define H2_LOCK_REJECT(reason) \
 	{ \
 		if (h2_lock_log() && game_time_get() % 15 == 0) \
-			platform_log("h2 lock: tick %ld: vehicle %08lx not lockable: %s", (long)game_time_get(), (unsigned long)vehicle_index, reason); \
+			platform_log("h2 lock: tick %d: vehicle %08x not lockable: %s", (int32_t)game_time_get(), (uint32_t)vehicle_index, reason); \
 		continue; \
 	}
 
-static long h2_lock_find(long weapon_index)
+static int32_t h2_lock_find(int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition const *definition = weapon_definition_get(weapon->definition_index);
-	long unit_index = weapon->object.parent_object_index, vehicle_of_unit, best = NONE, team = NONE, holder_team;
+	int32_t unit_index = weapon->object.parent_object_index, vehicle_of_unit, best = NONE, team = NONE, holder_team;
 	struct unit_datum *unit;
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -158,7 +158,7 @@ static long h2_lock_find(long weapon_index)
 	if (unit->unit.current_zoom_level == NONE || definition->weapon.zoom_level_count < 1)
 	{
 		if (h2_lock_log() && game_time_get() % 15 == 0)
-			platform_log("h2 lock: tick %ld: not zoomed (level %d of %d): nothing lockable", (long)game_time_get(),
+			platform_log("h2 lock: tick %d: not zoomed (level %d of %d): nothing lockable", (int32_t)game_time_get(),
 				(int)unit->unit.current_zoom_level, (int)definition->weapon.zoom_level_count);
 		return NONE;
 	}
@@ -174,7 +174,7 @@ static long h2_lock_find(long weapon_index)
 	object_iterator_new(&iterator, _object_mask_vehicle, 0);
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
-		long vehicle_index = iterator.index;
+		int32_t vehicle_index = iterator.index;
 		struct h2_lock_port const *port = (struct h2_lock_port const *)h2_object_port(object->definition_index, H2_LOCK_PORT_TAG);
 		struct unit_datum *vehicle = (struct unit_datum *)object;
 		real_point3d point = object->object.bounding_sphere_center;
@@ -228,8 +228,8 @@ static long h2_lock_find(long weapon_index)
 static void h2_lock_state(struct h2_lock *lock, short state, short timer, char const *why)
 {
 	if (h2_lock_log() && lock->state != state)
-		platform_log("h2 lock: weapon %08lx tick %ld: %d -> %d (%s), target %08lx", (unsigned long)lock->weapon_index, (long)game_time_get(),
-			(int)lock->state, (int)state, why, (unsigned long)lock->target_index);
+		platform_log("h2 lock: weapon %08x tick %d: %d -> %d (%s), target %08x", (uint32_t)lock->weapon_index, (int32_t)game_time_get(),
+			(int)lock->state, (int)state, why, (uint32_t)lock->target_index);
 	lock->state = state;
 	lock->timer = timer;
 }
@@ -238,16 +238,16 @@ static void h2_lock_state(struct h2_lock *lock, short state, short timer, char c
 
 struct h2_projectile_port const *h2_projectile_port(struct projectile_definition const *definition)
 {
-	unsigned long const *words = (unsigned long const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
+	uint32_t const *words = (uint32_t const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
 
 	return words[0] == H2_PROJECTILE_PORT_TAG ? (struct h2_projectile_port const *)words : NULL;
 }
 
-real h2_projectile_guided_angular_velocity(struct h2_projectile_port const *port, long projectile_index)
+real h2_projectile_guided_angular_velocity(struct h2_projectile_port const *port, int32_t projectile_index)
 {
 	/* (function_f8200: a random one between the bounds for each
 	projectile - here from its identifier, the same on every machine) */
-	unsigned long hash = (unsigned long)DATUM_INDEX_TO_IDENTIFIER(projectile_index) * 2654435761UL;
+	uint32_t hash = (uint32_t)DATUM_INDEX_TO_IDENTIFIER(projectile_index) * 2654435761UL;
 	real fraction = (real)((hash >> 16) & 0xFFFF) / 65535.0f;
 
 	return port->guided_angular_velocity[0] + fraction * (port->guided_angular_velocity[1] - port->guided_angular_velocity[0]);
@@ -258,10 +258,10 @@ short h2_trigger_tracking(struct weapon_trigger_definition const *trigger)
 	return trigger->port_tracking_tag == H2_TRACKING_PORT_TAG ? trigger->port_tracking_type : _h2_tracking_none;
 }
 
-boolean h2_lock_on_trigger_update(long weapon_index, short trigger_index, boolean down)
+boolean h2_lock_on_trigger_update(int32_t weapon_index, short trigger_index, boolean down)
 {
 	struct h2_lock *lock = h2_lock_get(weapon_index, TRUE);
-	long now = game_time_get(), found;
+	int32_t now = game_time_get(), found;
 	boolean available;
 
 	(void)trigger_index;
@@ -351,31 +351,31 @@ boolean h2_lock_on_trigger_update(long weapon_index, short trigger_index, boolea
 	}
 }
 
-long h2_tracking_target(long weapon_index, struct weapon_trigger_definition const *trigger, long aim_target_index)
+int32_t h2_tracking_target(int32_t weapon_index, struct weapon_trigger_definition const *trigger, int32_t aim_target_index)
 {
 	switch (h2_trigger_tracking(trigger))
 	{
 	case _h2_tracking_human:
 		{
 			struct h2_lock *lock = h2_lock_get(weapon_index, FALSE);
-			long target = lock ? lock->fire_target_index : NONE;
+			int32_t target = lock ? lock->fire_target_index : NONE;
 
 			if (lock)
 				lock->fire_target_index = NONE;
 			if (h2_lock_log())
-				platform_log("h2 lock: weapon %08lx tick %ld: fired, %s %08lx", (unsigned long)weapon_index, (long)game_time_get(),
-					target != NONE ? "guided at" : "unguided", (unsigned long)target);
+				platform_log("h2 lock: weapon %08x tick %d: fired, %s %08x", (uint32_t)weapon_index, (int32_t)game_time_get(),
+					target != NONE ? "guided at" : "unguided", (uint32_t)target);
 			return target;
 		}
 	case _h2_tracking_plasma:
 		/* (its targets the bipeds': the vehicles' are not locked by plasma
 		tracking) */
 		{
-			long target = aim_target_index != NONE && object_try_and_get_and_verify_type(aim_target_index, _object_mask_biped) ? aim_target_index : NONE;
+			int32_t target = aim_target_index != NONE && object_try_and_get_and_verify_type(aim_target_index, _object_mask_biped) ? aim_target_index : NONE;
 
 			if (h2_lock_log())
-				platform_log("h2 lock: weapon %08lx tick %ld: plasma tracking, aimed at %08lx, tracks %08lx", (unsigned long)weapon_index,
-					(long)game_time_get(), (unsigned long)aim_target_index, (unsigned long)target);
+				platform_log("h2 lock: weapon %08x tick %d: plasma tracking, aimed at %08x, tracks %08x", (uint32_t)weapon_index,
+					(int32_t)game_time_get(), (uint32_t)aim_target_index, (uint32_t)target);
 			return target;
 		}
 	default:
@@ -383,12 +383,12 @@ long h2_tracking_target(long weapon_index, struct weapon_trigger_definition cons
 	}
 }
 
-boolean h2_lock_on_hud(long weapon_index, boolean *lockable, boolean *locking, boolean *locked, real *fraction, long *target_index)
+boolean h2_lock_on_hud(int32_t weapon_index, boolean *lockable, boolean *locking, boolean *locked, real *fraction, int32_t *target_index)
 {
 	struct weapon_datum *weapon = weapon_index != NONE ? (struct weapon_datum *)object_try_and_get_and_verify_type(weapon_index, _object_mask_weapon) : NULL;
 	struct weapon_definition const *definition;
 	struct h2_lock *lock;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	*lockable = *locking = *locked = FALSE;
 	*fraction = 0.0f;

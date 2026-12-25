@@ -71,7 +71,7 @@ int mcc_precache_snapshot(char const *name, struct mcc_precache_snapshot *snapsh
 
 /* port: (message) the reason when it can't be played, for the caller to
  * show where it is; with none, mcc_cache_require's box at the main menu */
-static boolean mcc_precache_ready(char const *name, char *message, long message_size)
+static boolean mcc_precache_ready(char const *name, char *message, int32_t message_size)
 {
     char canonical[64];
     struct mcc_precache_stamp before[MCC_PRECACHE_FILES], after[MCC_PRECACHE_FILES];
@@ -109,7 +109,7 @@ boolean mcc_cache_precache_ready(char const *name)
 /* port: a map picked in the menus with no game up yet (split screen's map
  * list): whether it can be played, kept as the readiness poll's answer so
  * the pick isn't checked twice; the reason when not, for the list to show */
-boolean mcc_cache_precache_check(char const *name, char *message, long message_size)
+boolean mcc_cache_precache_check(char const *name, char *message, int32_t message_size)
 {
     if (message && message_size > 0) message[0] = 0;
     return mcc_precache_ready(name, message, message_size);

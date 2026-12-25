@@ -141,9 +141,9 @@ static void motion_sensor_draw(
 	short layout_index,
 	struct motion_sensor_vertex const *vertices);
 static void motion_sensor_sampler(
-	unsigned long parts,
+	uint32_t parts,
 	short address,
-	unsigned long border,
+	uint32_t border,
 	short mip);
 
 /* ---------- globals */
@@ -516,9 +516,9 @@ void _rasterizer_hud_motion_sensor_blip_end(
 addressing in u and v, the border color, linear filters and the mip filter
 given */
 static void motion_sensor_sampler(
-	unsigned long parts,
+	uint32_t parts,
 	short address,
-	unsigned long border,
+	uint32_t border,
 	short mip)
 {
 	struct rd_sampler sampler = { RD_SIZE(struct rd_sampler) };

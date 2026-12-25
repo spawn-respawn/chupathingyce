@@ -1060,7 +1060,7 @@ struct actor_perception_definition_view
 	byte __unknown024[4];
 	real peripheral_distance;
 	real maximum_peripheral_distance;
-}; HALO2(extern real const *h2_ai_perception(long actor_index);)
+}; HALO2(extern real const *h2_ai_perception(int32_t actor_index);)
 
 /* ---------- prototypes */
 
@@ -1378,7 +1378,7 @@ void actor_get_vision_distances(
 		(struct actor_perception_definition_view const *)
 			actor_definition_get(actor->meta.definition_index);
 	real full_distance;
-	real partial_distance; HALO2(extern real const *h2_ai_perception(long actor_index); real const *h2_perception = h2_ai_perception(actor_index); struct actor_perception_definition_view h2_view; if (h2_perception) { h2_view = *definition; h2_view.maximum_vision_angle = h2_perception[1]; h2_view.central_vision_angle = h2_perception[2]; h2_view.peripheral_distance = h2_perception[3]; h2_view.maximum_peripheral_distance = h2_perception[4]; definition = &h2_view; })
+	real partial_distance; HALO2(extern real const *h2_ai_perception(int32_t actor_index); real const *h2_perception = h2_ai_perception(actor_index); struct actor_perception_definition_view h2_view; if (h2_perception) { h2_view = *definition; h2_view.maximum_vision_angle = h2_perception[1]; h2_view.central_vision_angle = h2_perception[2]; h2_view.peripheral_distance = h2_perception[3]; h2_view.maximum_peripheral_distance = h2_perception[4]; definition = &h2_view; })
 
 	if (horizontal_angle > definition->peripheral_distance)
 	{
@@ -2246,7 +2246,7 @@ range_weight_done:
 			(short)weights.preferred_weight) +
 		(knowledge_weight + range_weight);
 
-	/* Preserve January's swapped target/distance scale constants. */ HALO2({ extern void h3_ai2_target_weight(long actor_index, long prop_index, long *weight, real *bonus); /* port: a Halo 3 level's target weights */ h3_ai2_target_weight(actor_index, prop_index, &weights.target_weight, &weights.bonus_weight); })
+	/* Preserve January's swapped target/distance scale constants. */ HALO2({ extern void h3_ai2_target_weight(int32_t actor_index, int32_t prop_index, int32_t *weight, real *bonus); /* port: a Halo 3 level's target weights */ h3_ai2_target_weight(actor_index, prop_index, &weights.target_weight, &weights.bonus_weight); })
 	return
 		weights.target_weight * 10.0f +
 		(5.0f / (prop->distance * 0.1f + 1.0f) +
@@ -2447,7 +2447,7 @@ short actor_visibility_at_point(
 		real_vector3d direction;
 		real distance_squared;
 		real full_distance;
-		real partial_distance; HALO2(extern real const *h2_ai_perception(long actor_index); real const *h2_perception = h2_ai_perception(actor_index); if (h2_perception) { maximum_distance = h2_perception[0]; })
+		real partial_distance; HALO2(extern real const *h2_ai_perception(int32_t actor_index); real const *h2_perception = h2_ai_perception(actor_index); if (h2_perception) { maximum_distance = h2_perception[0]; })
 
 		if (firing_variant->ranged_combat.modified_vision_range > 0.0f)
 		{
@@ -2481,7 +2481,7 @@ short actor_visibility_at_point(
 				system_exit(-1);
 				break;
 			}
-			maximum_distance *= knowledge_factor; HALO2({ extern boolean h3_ai2_full_sight(long actor_index); /* port: no knowledge-scaled sight distance on a Halo 3 level */ if (h3_ai2_full_sight(actor_index)) maximum_distance /= knowledge_factor; })
+			maximum_distance *= knowledge_factor; HALO2({ extern boolean h3_ai2_full_sight(int32_t actor_index); /* port: no knowledge-scaled sight distance on a Halo 3 level */ if (h3_ai2_full_sight(actor_index)) maximum_distance /= knowledge_factor; })
 		}
 
 		{
@@ -2582,7 +2582,7 @@ perception_factor_ready:
 									facing.k,
 									square_root(
 										facing.i * facing.i +
-											facing.j * facing.j)); HALO2({ extern boolean h3_ai2_full_sight(long actor_index); /* port: no hard pitch window on a Halo 3 level (the cone alone) */ if (h3_ai2_full_sight(actor_index)) pitch = 0.0f; })
+											facing.j * facing.j)); HALO2({ extern boolean h3_ai2_full_sight(int32_t actor_index); /* port: no hard pitch window on a Halo 3 level (the cone alone) */ if (h3_ai2_full_sight(actor_index)) pitch = 0.0f; })
 
 							if (pitch > 0.5235988f ||
 								pitch < -0.7853982f)
@@ -4277,7 +4277,7 @@ void prop_status_refresh(
 						prop->last_visible_head_position = prop->head_position;
 						prop->last_visible_time = game_time;
 					}
-				} HALO2({ static int debug_ticks = -1; if (debug_ticks < 0) debug_ticks = getenv("HALO_H2_AI_DEBUG_LOS") ? atoi(getenv("HALO_H2_AI_DEBUG_LOS")) : 0; if (debug_ticks > 0 && prop->enemy && game_time_get() < debug_ticks) { extern void h2_ai_debug_los(long actor_index, long unit_index, real_point3d const *from, real_point3d const *to, long ignore_object_index, short result, short visibility, real awareness); h2_ai_debug_los(actor_index, prop->unit_index, &position->head_position, &prop->head_position, prop->vehicle_index, prop->line_of_sight, prop->visibility, prop->awareness); } })
+				} HALO2({ static int debug_ticks = -1; if (debug_ticks < 0) debug_ticks = getenv("HALO_H2_AI_DEBUG_LOS") ? atoi(getenv("HALO_H2_AI_DEBUG_LOS")) : 0; if (debug_ticks > 0 && prop->enemy && game_time_get() < debug_ticks) { extern void h2_ai_debug_los(int32_t actor_index, int32_t unit_index, real_point3d const *from, real_point3d const *to, int32_t ignore_object_index, short result, short visibility, real awareness); h2_ai_debug_los(actor_index, prop->unit_index, &position->head_position, &prop->head_position, prop->vehicle_index, prop->line_of_sight, prop->visibility, prop->awareness); } })
 
 				if ((game_connection() == _game_connection_local && ai_debug.deaf) ||
 					(encounter != NULL && encounter->deaf))
@@ -4287,7 +4287,7 @@ void prop_status_refresh(
 				else if (prop->unit_effect == _ai_unit_effect_shooting ||
 					prop->unit_effect == _ai_unit_effect_death_scream)
 				{
-					prop->audibility = _actor_perception_unmistakable; HALO2({ extern boolean h3_ai2_full_sight(long actor_index); /* port: on a Halo 3 level a shot or a death heard gives no awareness of its source (a search toward it, h3_ai_round2.c) */ if (h3_ai2_full_sight(actor_index) && !prop_acknowledged(prop)) prop->audibility = _actor_perception_none; })
+					prop->audibility = _actor_perception_unmistakable; HALO2({ extern boolean h3_ai2_full_sight(int32_t actor_index); /* port: on a Halo 3 level a shot or a death heard gives no awareness of its source (a search toward it, h3_ai_round2.c) */ if (h3_ai2_full_sight(actor_index) && !prop_acknowledged(prop)) prop->audibility = _actor_perception_none; })
 				}
 				else
 				{
@@ -5529,7 +5529,7 @@ boolean actor_perception_create_orphan_from_friend(
 	int32_t current_orphan_index;
 	boolean result;
 
-	HALO2({ extern boolean h2_ai_spec_no_friend_knowledge(long actor_index, long source_actor_index); if (h2_ai_spec_no_friend_knowledge(actor_index, source_actor_index)) return FALSE; })
+	HALO2({ extern boolean h2_ai_spec_no_friend_knowledge(int32_t actor_index, int32_t source_actor_index); if (h2_ai_spec_no_friend_knowledge(actor_index, source_actor_index)) return FALSE; })
 	result = TRUE;
 	current_prop_index =
 		prop_get_base_by_unit_index(
@@ -6641,9 +6641,9 @@ void actor_perception_update(
 									(1.0f - prop->awareness) / (awareness_delta * TICKS_PER_SECOND));
 							}
 						}
-					} HALO2(if (HALO_ENV_ONCE("HALO_H2_NOTICE_LOG")) platform_log("h2 notice: tick %ld actor %08lx prop %08lx knowledge %d perception %d speed %d delta %.3f awareness %.3f h2 %d", (long)game_time_get(), (unsigned long)actor_index, (unsigned long)iterator.index, (int)knowledge_type, (int)prop->perception, (int)awareness_speed, awareness_delta, prop->awareness, h2_ai_perception(actor_index) != NULL); if (h2_ai_perception(actor_index) && knowledge_type <= 1 && awareness_delta > 1.0f / 20.0f && !HALO_ENV_ONCE("HALO_H2_AI_NOTICE_INSTANT")) { if (prop->awareness == 0.0f && real_seed_random(get_global_random_seed_address()) < 0.34f) prop->awareness = -0.79f; awareness_delta = 1.0f / 20.0f; })
+					} HALO2(if (HALO_ENV_ONCE("HALO_H2_NOTICE_LOG")) platform_log("h2 notice: tick %d actor %08x prop %08x knowledge %d perception %d speed %d delta %.3f awareness %.3f h2 %d", (int32_t)game_time_get(), (uint32_t)actor_index, (uint32_t)iterator.index, (int)knowledge_type, (int)prop->perception, (int)awareness_speed, awareness_delta, prop->awareness, h2_ai_perception(actor_index) != NULL); if (h2_ai_perception(actor_index) && knowledge_type <= 1 && awareness_delta > 1.0f / 20.0f && !HALO_ENV_ONCE("HALO_H2_AI_NOTICE_INSTANT")) { if (prop->awareness == 0.0f && real_seed_random(get_global_random_seed_address()) < 0.34f) prop->awareness = -0.79f; awareness_delta = 1.0f / 20.0f; })
 
-					HALO2({ extern boolean h3_ai2_awareness(long actor_index, long prop_index, short knowledge_type, real *delta); /* port: the time to notice on a Halo 3 level */ h3_ai2_awareness(actor_index, iterator.index, knowledge_type, &awareness_delta); }) prop->awareness += awareness_delta;
+					HALO2({ extern boolean h3_ai2_awareness(int32_t actor_index, int32_t prop_index, short knowledge_type, real *delta); /* port: the time to notice on a Halo 3 level */ h3_ai2_awareness(actor_index, iterator.index, knowledge_type, &awareness_delta); }) prop->awareness += awareness_delta;
 					if (prop->awareness >= 1.0f)
 					{
 						new_state = _prop_state_acknowledged;

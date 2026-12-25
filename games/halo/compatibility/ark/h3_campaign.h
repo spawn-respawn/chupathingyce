@@ -46,12 +46,12 @@ squad groups read from its scenario (its tag data's address); nothing kept
 if it has no scripts or HALO_H3_SCRIPTS=0 */
 void h3_campaign_gather(
 	struct h3_cache *cache,
-	unsigned long scenario);
+	uint32_t scenario);
 
 /* (the level's make) Halo 3's squad h3_squad is this engine's encounter
 (NONE: not made) */
 void h3_campaign_squad_encounter(
-	long h3_squad,
+	int32_t h3_squad,
 	short encounter);
 
 /* (the level's make) nothing gathered, no squads: a level that is not a

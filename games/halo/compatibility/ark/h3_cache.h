@@ -42,8 +42,8 @@ struct h3_cache;
 
 struct h3_cache_tag
 {
-	unsigned long group_tag;
-	unsigned long address;   /* 0: no data in this map */
+	uint32_t group_tag;
+	uint32_t address;   /* 0: no data in this map */
 };
 
 /* a resource: its control (definition) bytes, fixed up - each pointer in
@@ -52,15 +52,15 @@ required page's data, 6: the optional page's), the offset in the low 28
 bits - and where its data is */
 struct h3_resource
 {
-	long index;
+	int32_t index;
 	unsigned char *control;
-	unsigned long control_size;
-	unsigned long root;         /* the root structure's offset in the control */
+	uint32_t control_size;
+	uint32_t root;         /* the root structure's offset in the control */
 	unsigned char type;
-	long page[2];               /* required, optional (NONE: none) */
-	unsigned long offset[2];    /* the data's offset in each page */
-	unsigned long size[2];      /* each page's bytes from there to its end */
-	unsigned long part_size[2]; /* the resource's own bytes in each page (0: not known) */
+	int32_t page[2];               /* required, optional (NONE: none) */
+	uint32_t offset[2];    /* the data's offset in each page */
+	uint32_t size[2];      /* each page's bytes from there to its end */
+	uint32_t part_size[2]; /* the resource's own bytes in each page (0: not known) */
 };
 
 /* a range of a page wanted: size bytes at offset (of the page's
@@ -68,13 +68,13 @@ uncompressed data) to out (NULL: the reader allocates them), done called
 once they are all there (with out; the caller then owns an allocated one) */
 struct h3_page_request
 {
-	long page;
-	unsigned long offset;
-	unsigned long size;
+	int32_t page;
+	uint32_t offset;
+	uint32_t size;
 	unsigned char *out;
 	void (*done)(void *context, struct h3_page_request *request);
 	void *context;
-	long tag;                   /* (the caller's) */
+	int32_t tag;                   /* (the caller's) */
 	boolean got;
 };
 
@@ -83,7 +83,7 @@ NULL none) and a call for each few megabytes read from the file (NULL none) */
 struct h3_cache_read_control
 {
 	int volatile const *cancel;
-	void (*progress)(unsigned long bytes);
+	void (*progress)(uint32_t bytes);
 };
 
 /* ---------- prototypes/H3_CACHE.C */
@@ -98,7 +98,7 @@ struct h3_cache *h3_cache_open(
 	char const *maps_directory,
 	char const *name,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 void h3_cache_close(
 	struct h3_cache *cache);
@@ -118,76 +118,76 @@ boolean h3_cache_translation_shared(
 char const *h3_cache_scenario_path(
 	struct h3_cache const *cache);
 
-long h3_cache_tag_count(
+int32_t h3_cache_tag_count(
 	struct h3_cache const *cache);
 boolean h3_cache_tag_get(
 	struct h3_cache const *cache,
-	long index,
+	int32_t index,
 	struct h3_cache_tag *tag);
 /* a tag's name, or "" */
 char const *h3_cache_tag_name(
 	struct h3_cache const *cache,
-	long index);
+	int32_t index);
 /* the first tag of group whose name is name (NULL: any) - NONE if none */
-long h3_cache_find_tag(
+int32_t h3_cache_find_tag(
 	struct h3_cache const *cache,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *name);
 /* the tag a datum names (NONE: none, or no data here) */
-long h3_cache_tag_from_datum(
+int32_t h3_cache_tag_from_datum(
 	struct h3_cache const *cache,
-	unsigned long datum);
+	uint32_t datum);
 
 /* size bytes of the tag data at address to out (FALSE: not all there) */
 boolean h3_cache_read(
 	struct h3_cache *cache,
-	unsigned long address,
-	unsigned long size,
+	uint32_t address,
+	uint32_t size,
 	void *out);
 /* size bytes (at most H3_CACHE_AT_MAXIMUM) at address, in one of the
 cache's scratch buffers: good for the next 31 calls; NULL if not there */
 void const *h3_cache_at(
 	struct h3_cache *cache,
-	unsigned long address,
-	unsigned long size);
-unsigned long h3_cache_read32(
+	uint32_t address,
+	uint32_t size);
+uint32_t h3_cache_read32(
 	struct h3_cache *cache,
-	unsigned long address);
+	uint32_t address);
 short h3_cache_read16(
 	struct h3_cache *cache,
-	unsigned long address);
+	uint32_t address);
 float h3_cache_readf(
 	struct h3_cache *cache,
-	unsigned long address);
+	uint32_t address);
 /* a tag block at address: its count and its elements' address, every
 element of element_size bytes there (FALSE: not) */
 boolean h3_cache_block(
 	struct h3_cache *cache,
-	unsigned long address,
-	unsigned long element_size,
-	long *count,
-	unsigned long *elements);
+	uint32_t address,
+	uint32_t element_size,
+	int32_t *count,
+	uint32_t *elements);
 /* a tag reference at address (group, then the datum at +0xC): the tag
 (NONE: none) */
 /* a tag data reference at address: its size and its bytes' address */
 boolean h3_cache_data(
 	struct h3_cache *cache,
-	unsigned long address,
-	unsigned long *size,
-	unsigned long *bytes);
-long h3_cache_reference(
+	uint32_t address,
+	uint32_t *size,
+	uint32_t *bytes);
+int32_t h3_cache_reference(
 	struct h3_cache *cache,
-	unsigned long address);
+	uint32_t address);
 /* a string id's text ("" if not one) */
 char const *h3_cache_string(
 	struct h3_cache const *cache,
-	unsigned long string_id);
+	uint32_t string_id);
 
 /* a resource (of a datum's low 16 bits), its control copied and fixed
 up; FALSE if it cannot be */
 boolean h3_cache_resource_get(
 	struct h3_cache *cache,
-	long index,
+	int32_t index,
 	struct h3_resource *resource);
 void h3_resource_free(
 	struct h3_resource *resource);
@@ -195,25 +195,25 @@ void h3_resource_free(
 offset; FALSE if it is none or past the control */
 boolean h3_resource_pointer(
 	struct h3_resource const *resource,
-	unsigned long offset,
-	unsigned long *kind,
-	unsigned long *target);
+	uint32_t offset,
+	uint32_t *kind,
+	uint32_t *target);
 /* a word of its control (0 past it) */
-unsigned long h3_resource_read32(
+uint32_t h3_resource_read32(
 	struct h3_resource const *resource,
-	unsigned long offset);
+	uint32_t offset);
 /* size bytes at offset of a resource's data - its required part's, then
 its optional part's after it (part_size) - into out; FALSE if not there */
 boolean h3_resource_data_read(
 	struct h3_cache *cache,
 	struct h3_resource const *resource,
-	unsigned long offset,
-	unsigned long size,
+	uint32_t offset,
+	uint32_t size,
 	void *out);
 /* a page's uncompressed size (0: no such page) */
-unsigned long h3_cache_page_size(
+uint32_t h3_cache_page_size(
 	struct h3_cache *cache,
-	long page);
+	int32_t page);
 
 /* the requests read, one pass over each page they name (its deflate
 stream inflated once, a window at a time); FALSE (and why) if a page cannot
@@ -222,9 +222,9 @@ it. control may be NULL */
 boolean h3_cache_pages_read(
 	struct h3_cache *cache,
 	struct h3_page_request *requests,
-	long count,
+	int32_t count,
 	char *why,
-	long why_size,
+	int32_t why_size,
 	struct h3_cache_read_control const *control);
 
 /* (the point of use: the cache file thread's, after the make) size bytes at
@@ -235,21 +235,21 @@ first read of a page inflates it from its start, the later ones a megabyte
 or less before what they want. FALSE if the bytes cannot be read */
 boolean h3_cache_page_range_read(
 	struct h3_cache *cache,
-	long page,
-	unsigned long offset,
-	unsigned long size,
+	int32_t page,
+	uint32_t offset,
+	uint32_t size,
 	void *out);
 /* (the log) the access points' windows' bytes held, and the bytes those
 reads inflated */
-unsigned long h3_cache_access_bytes(
+uint32_t h3_cache_access_bytes(
 	struct h3_cache const *cache);
 unsigned long long h3_cache_access_inflated(
 	struct h3_cache const *cache);
 /* every page's access points let go but those of the pages named */
 void h3_cache_access_keep(
 	struct h3_cache *cache,
-	long const *pages,
-	long page_count);
+	int32_t const *pages,
+	int32_t page_count);
 /* the tag section's blocks and scratch buffers let go (read again when
 wanted): a cache kept for its pages alone */
 void h3_cache_trim(

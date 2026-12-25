@@ -110,9 +110,9 @@ uint32_t point_physics_update(
 	real dt);
 #ifdef HALO_CONSOLE_COLLISION_CACHES
 /* (port) the same, the point named by a key (point_leaf_cache.h; NONE: none) */
-unsigned long point_physics_update_keyed(
-	long key,
-	unsigned long flags,
+uint32_t point_physics_update_keyed(
+	int32_t key,
+	uint32_t flags,
 	struct point_physics_definition const *definition,
 	struct location *location,
 	short force_weather_palette_index,

@@ -54,7 +54,7 @@ def test_a_joiner_of_another_build_leaves_and_says_why():
     say = function(text, "static void h2_net_stamp_say(boolean newer)")
     assert "Update the game to join it." in say and "Pick another game." in say
     assert "h2_net_stamp.refused = TRUE;" in handle
-    client = read(ROOT / "source" / "networking" / "network_client_manager.c")
+    client = read(ROOT / "games" / "halo" / "multiplayer" / "networking" / "network_client_manager.c")
     idle = function(client, "static boolean network_game_client_idle_ingame(\n\tstruct network_game_client *client)\n{")
     assert "h2_net_stamp_refused(started);" in idle and "_error_network_failed_to_join_game" in idle
 

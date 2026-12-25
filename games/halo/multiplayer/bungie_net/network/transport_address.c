@@ -184,7 +184,7 @@ char const *transport_address_to_string(
 	{
 		/* (the address is a number in the machine's byte order: its octets
 		from the value, the same on a big-endian machine) */
-		unsigned long ip = (unsigned long)addr->address.ipv4_address;
+		uint32_t ip = (uint32_t)addr->address.ipv4_address;
 		unsigned char bytes[4];
 
 		bytes[0] = (unsigned char)(ip >> 24);

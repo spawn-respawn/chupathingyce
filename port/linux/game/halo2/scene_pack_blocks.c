@@ -205,39 +205,39 @@ struct mesh
 
 struct made_part
 {
-	unsigned long address;
+	uint32_t address;
 	unsigned char *vertices;
-	unsigned long vertex_bytes;
+	uint32_t vertex_bytes;
 	unsigned char *indices;
-	unsigned long index_bytes;
+	uint32_t index_bytes;
 };
 
 struct scene_pack_blocks
 {
 	unsigned char *bytes;
-	unsigned long size;
-	unsigned long capacity;
+	uint32_t size;
+	uint32_t capacity;
 	boolean failed;
-	long source_count;
-	long tag_count;
-	unsigned long instances;
+	int32_t source_count;
+	int32_t tag_count;
+	uint32_t instances;
 	struct made_part parts[SCENE_PACK_MAXIMUM_BLOCKS];
 	short part_count;
 	char material_names[NUMBER_OF_MATERIALS][256];
 	/* (Halo 3's Spartan) its pixels, in the pack's data */
 	unsigned char *data;
-	unsigned long data_size;
+	uint32_t data_size;
 };
 
 /* a bitmap chosen for a material: the source's tags (NONE: none) */
 struct material_choice
 {
-	long shader;
-	long base_map;
-	long detail_map;
+	int32_t shader;
+	int32_t base_map;
+	int32_t detail_map;
 	short detail_function;
 	real detail_scale;
-	long score;
+	int32_t score;
 };
 
 /* ---------- globals */
@@ -329,10 +329,10 @@ static struct
 
 /* ---------- byte order (little-endian, as the maps and the packs) */
 
-static unsigned long read_u32(unsigned char const *address)
+static uint32_t read_u32(unsigned char const *address)
 {
-	return (unsigned long)address[0] | ((unsigned long)address[1] << 8) | ((unsigned long)address[2] << 16) |
-		((unsigned long)address[3] << 24);
+	return (uint32_t)address[0] | ((uint32_t)address[1] << 8) | ((uint32_t)address[2] << 16) |
+		((uint32_t)address[3] << 24);
 }
 
 static short read_s16(unsigned char const *address)
@@ -342,14 +342,14 @@ static short read_s16(unsigned char const *address)
 
 static real read_real(unsigned char const *address)
 {
-	unsigned long bits = read_u32(address);
+	uint32_t bits = read_u32(address);
 	real value;
 
 	memcpy(&value, &bits, sizeof(value));
 	return value;
 }
 
-static void write_u32(unsigned char *address, unsigned long value)
+static void write_u32(unsigned char *address, uint32_t value)
 {
 	address[0] = (unsigned char)value;
 	address[1] = (unsigned char)(value >> 8);
@@ -365,7 +365,7 @@ static void write_u16(unsigned char *address, unsigned short value)
 
 static void write_real(unsigned char *address, real value)
 {
-	unsigned long bits;
+	uint32_t bits;
 
 	memcpy(&bits, &value, sizeof(bits));
 	write_u32(address, bits);
@@ -424,10 +424,10 @@ static short block_material(
 
 static unsigned char const *source_at(
 	struct scene_pack_blocks_source const *source,
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
-	unsigned long offset = address - source->address;
+	uint32_t offset = address - source->address;
 
 	if (address < source->address || offset > source->tags_size || size > source->tags_size - offset)
 		return NULL;
@@ -436,36 +436,36 @@ static unsigned char const *source_at(
 
 static unsigned char const *source_instance(
 	struct scene_pack_blocks_source const *source,
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= source->count)
 		return NULL;
-	return source_at(source, source->instances + (unsigned long)index * TAG_INSTANCE_SIZE, TAG_INSTANCE_SIZE);
+	return source_at(source, source->instances + (uint32_t)index * TAG_INSTANCE_SIZE, TAG_INSTANCE_SIZE);
 }
 
 /* a source tag's name (terminated within the tag data), or NULL */
 static char const *source_name(
 	struct scene_pack_blocks_source const *source,
-	long index)
+	int32_t index)
 {
 	unsigned char const *instance = source_instance(source, index);
 	unsigned char const *name = instance ? source_at(source, read_u32(instance + 16), 1) : NULL;
 
-	if (!name || !memchr(name, 0, source->tags_size - (unsigned long)(name - source->tags)))
+	if (!name || !memchr(name, 0, source->tags_size - (uint32_t)(name - source->tags)))
 		return NULL;
 	return (char const *)name;
 }
 
 /* the source tag a tag index names, if it is of group: its index, or NONE */
-static long source_tag(
+static int32_t source_tag(
 	struct scene_pack_blocks_source const *source,
-	unsigned long tag_index,
-	unsigned long group_tag)
+	uint32_t tag_index,
+	uint32_t group_tag)
 {
-	long index = (short)(tag_index & 0xFFFF);
+	int32_t index = (short)(tag_index & 0xFFFF);
 	unsigned char const *instance;
 
-	if (tag_index == (unsigned long)NONE || index < 0 || index >= source->count)
+	if (tag_index == (uint32_t)NONE || index < 0 || index >= source->count)
 		return NONE;
 	instance = source_instance(source, index);
 	if (!instance || read_u32(instance + 12) != tag_index || read_u32(instance) != group_tag)
@@ -484,12 +484,12 @@ static boolean same_path(char const *a, char const *b)
 }
 
 /* the source tag of group and name, NONE */
-static long source_named(
+static int32_t source_named(
 	struct scene_pack_blocks_source const *source,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < source->count; index++)
 	{
@@ -506,19 +506,19 @@ static long source_named(
 a size and format the game draws */
 static boolean source_bitmap_usable(
 	struct scene_pack_blocks_source const *source,
-	long index)
+	int32_t index)
 {
 	unsigned char const *instance = source_instance(source, index);
 	unsigned char const *group = instance ? source_at(source, read_u32(instance + 20), sizeof(struct bitmap_group)) : NULL;
 	unsigned char const *block;
 	unsigned char const *bitmap;
-	long count;
+	int32_t count;
 	short width, height;
 
 	if (!group || read_s16(group + offsetof(struct bitmap_group, type)) != BITMAP_GROUP_TYPE_2D_TEXTURES)
 		return FALSE;
 	block = group + offsetof(struct bitmap_group, bitmaps);
-	count = (long)read_u32(block);
+	count = (int32_t)read_u32(block);
 	bitmap = count > 0 && count <= 0x10000 ? source_at(source, read_u32(block + 4), sizeof(struct bitmap_data)) : NULL;
 	if (!bitmap || read_s16(bitmap + offsetof(struct bitmap_data, type)) != BITMAP_TYPE_2D)
 		return FALSE;
@@ -531,14 +531,14 @@ static boolean source_bitmap_usable(
 /* what a name says of a shader as a material's (lower case, the words'
 scores; one of the map's own level's shaders, levels\...\<map>\, is
 the map's own look, its walls and floors) */
-static long material_score(
+static int32_t material_score(
 	char const *name,
 	char const *map,
 	short material)
 {
 	char text[256];
 	char own[64];
-	long score = 0;
+	int32_t score = 0;
 	short index;
 
 	for (index = 0; name[index] && index < (short)sizeof(text) - 1; index++)
@@ -566,13 +566,13 @@ first in the source's order of those; one whose base map is avoid's
 loses to any other that scores above nothing */
 static void material_choose(
 	struct scene_pack_blocks_source const *source,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	short material,
-	long avoid,
+	int32_t avoid,
 	struct material_choice *choice)
 {
 	struct material_choice best;
-	long index;
+	int32_t index;
 
 	best.shader = best.base_map = best.detail_map = NONE;
 	best.score = 0;
@@ -617,7 +617,7 @@ static void material_choose(
 
 			for (which = 0; which < 3 && candidate.detail_map == NONE; which++)
 			{
-				long detail = source_tag(source, read_u32(shader + details[which][0] + 12), 'bitm');
+				int32_t detail = source_tag(source, read_u32(shader + details[which][0] + 12), 'bitm');
 				real scale = read_real(shader + details[which][1]);
 				short function = read_s16(shader + details[which][2]);
 
@@ -641,12 +641,12 @@ static void material_choose(
 
 /* ---------- the made tags: their bytes, at their own addresses */
 
-static unsigned long made_alloc(
+static uint32_t made_alloc(
 	struct scene_pack_blocks *blocks,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long offset = (blocks->size + 3) & ~3UL;
-	unsigned long end = offset + ((size + 3) & ~3UL);
+	uint32_t offset = (blocks->size + 3) & ~3UL;
+	uint32_t end = offset + ((size + 3) & ~3UL);
 
 	if (blocks->failed || end < offset || end > 16 * 1024 * 1024)
 	{
@@ -655,7 +655,7 @@ static unsigned long made_alloc(
 	}
 	if (end > blocks->capacity)
 	{
-		unsigned long capacity = blocks->capacity ? blocks->capacity : 64 * 1024;
+		uint32_t capacity = blocks->capacity ? blocks->capacity : 64 * 1024;
 		unsigned char *grown;
 
 		while (capacity < end)
@@ -678,26 +678,26 @@ static unsigned long made_alloc(
 them) */
 static unsigned char *made_at(
 	struct scene_pack_blocks *blocks,
-	unsigned long address)
+	uint32_t address)
 {
 	return blocks->bytes + (address - SCENE_PACK_BLOCKS_ADDRESS);
 }
 
-static unsigned long made_tag_index(
+static uint32_t made_tag_index(
 	struct scene_pack_blocks const *blocks,
-	long tag)
+	int32_t tag)
 {
-	long index = blocks->source_count + tag;
+	int32_t index = blocks->source_count + tag;
 
-	return ((unsigned long)(0xB10C + tag) << 16) | (unsigned long)index;
+	return ((uint32_t)(0xB10C + tag) << 16) | (uint32_t)index;
 }
 
-static unsigned long made_string(
+static uint32_t made_string(
 	struct scene_pack_blocks *blocks,
 	char const *text)
 {
-	unsigned long length = (unsigned long)strlen(text) + 1;
-	unsigned long address = made_alloc(blocks, length);
+	uint32_t length = (uint32_t)strlen(text) + 1;
+	uint32_t address = made_alloc(blocks, length);
 
 	if (!blocks->failed)
 		memcpy(made_at(blocks, address), text, length);
@@ -705,24 +705,24 @@ static unsigned long made_string(
 }
 
 /* a made tag (its instance, name and root): its root's address */
-static unsigned long made_tag(
+static uint32_t made_tag(
 	struct scene_pack_blocks *blocks,
-	long tag,
-	unsigned long group_tag,
-	unsigned long parent_group_tag,
+	int32_t tag,
+	uint32_t group_tag,
+	uint32_t parent_group_tag,
 	char const *name,
-	unsigned long root_size)
+	uint32_t root_size)
 {
-	unsigned long name_address = made_string(blocks, name);
-	unsigned long root = made_alloc(blocks, root_size + ROOT_PADDING);
+	uint32_t name_address = made_string(blocks, name);
+	uint32_t root = made_alloc(blocks, root_size + ROOT_PADDING);
 	unsigned char *instance;
 
 	if (blocks->failed)
 		return 0;
-	instance = made_at(blocks, blocks->instances + (unsigned long)tag * TAG_INSTANCE_SIZE);
+	instance = made_at(blocks, blocks->instances + (uint32_t)tag * TAG_INSTANCE_SIZE);
 	write_u32(instance + 0, group_tag);
 	write_u32(instance + 4, parent_group_tag);
-	write_u32(instance + 8, (unsigned long)NONE);
+	write_u32(instance + 8, (uint32_t)NONE);
 	write_u32(instance + 12, made_tag_index(blocks, tag));
 	write_u32(instance + 16, name_address);
 	write_u32(instance + 20, root);
@@ -732,10 +732,10 @@ static unsigned long made_tag(
 /* a reference at address to a made tag (NONE: to none of group) */
 static void made_reference(
 	struct scene_pack_blocks *blocks,
-	unsigned long address,
-	unsigned long group_tag,
-	long tag,
-	unsigned long source_index)
+	uint32_t address,
+	uint32_t group_tag,
+	int32_t tag,
+	uint32_t source_index)
 {
 	unsigned char *reference = made_at(blocks, address);
 
@@ -746,17 +746,17 @@ static void made_reference(
 }
 
 /* a block at address of count elements of size: their address */
-static unsigned long made_block(
+static uint32_t made_block(
 	struct scene_pack_blocks *blocks,
-	unsigned long address,
-	long count,
-	unsigned long size)
+	uint32_t address,
+	int32_t count,
+	uint32_t size)
 {
-	unsigned long elements = count > 0 ? made_alloc(blocks, (unsigned long)count * size) : 0;
+	uint32_t elements = count > 0 ? made_alloc(blocks, (uint32_t)count * size) : 0;
 
 	if (blocks->failed)
 		return 0;
-	write_u32(made_at(blocks, address), (unsigned long)count);
+	write_u32(made_at(blocks, address), (uint32_t)count);
 	write_u32(made_at(blocks, address) + 4, elements);
 	write_u32(made_at(blocks, address) + 8, 0);
 	return elements;
@@ -764,7 +764,7 @@ static unsigned long made_block(
 
 static void made_name(
 	struct scene_pack_blocks *blocks,
-	unsigned long address,
+	uint32_t address,
 	char const *name)
 {
 	snprintf((char *)made_at(blocks, address), TAG_STRING_LENGTH + 1, "%s", name);
@@ -1061,17 +1061,17 @@ static boolean mesh_make(
 
 /* ---------- the model */
 
-static unsigned long compress_vector(real const *vector)
+static uint32_t compress_vector(real const *vector)
 {
 	/* (rasterizer_geometry.c's compress_real_vector3d_to_int32_clamp) */
 	real i = vector[0] < -1.f ? -1.f : vector[0] > 1.f ? 1.f : vector[0];
 	real j = vector[1] < -1.f ? -1.f : vector[1] > 1.f ? 1.f : vector[1];
 	real k = vector[2] < -1.f ? -1.f : vector[2] > 1.f ? 1.f : vector[2];
-	long ci = (long)floor((double)i * 1023.5f) & 0x7FF;
-	long cj = (long)floor((double)j * 1023.5f) & 0x7FF;
-	long ck = (long)floor((double)k * 511.5f) & 0x3FF;
+	int32_t ci = (int32_t)floor((double)i * 1023.5f) & 0x7FF;
+	int32_t cj = (int32_t)floor((double)j * 1023.5f) & 0x7FF;
+	int32_t ck = (int32_t)floor((double)k * 511.5f) & 0x3FF;
 
-	return (unsigned long)((((ck << 11) | cj) << 11) | ci);
+	return (uint32_t)((((ck << 11) | cj) << 11) | ci);
 }
 
 static short compress_real(real value)
@@ -1079,7 +1079,7 @@ static short compress_real(real value)
 	/* (compress_real_to_int16_clamp) */
 	real clamped = value < -1.f ? -1.f : value > 1.f ? 1.f : value;
 
-	return (short)(long)floor((double)clamped * 32767.5f);
+	return (short)(int32_t)floor((double)clamped * 32767.5f);
 }
 
 /* a surface's texture axes: across (right, as seen from in front) and down,
@@ -1118,7 +1118,7 @@ joined to what is there by repeated indices, turned as its place in the
 strip turns it */
 static void strip_triangle(
 	unsigned short *strip,
-	long *count,
+	int32_t *count,
 	unsigned short a,
 	unsigned short b,
 	unsigned short c)
@@ -1149,11 +1149,11 @@ static boolean part_make(
 	struct mesh const *mesh,
 	struct made_part *part,
 	real *scale,
-	long *vertex_count,
-	long *triangle_count)
+	int32_t *vertex_count,
+	int32_t *triangle_count)
 {
 	real largest = 0.0f;
-	long vertices = 0, indices = 0;
+	int32_t vertices = 0, indices = 0;
 	short surface_index;
 	unsigned short *strip;
 	unsigned char *out;
@@ -1203,7 +1203,7 @@ static boolean part_make(
 	{
 		struct mesh_surface const *surface = &mesh->surfaces[surface_index];
 		real across[3], down[3], binormal[3];
-		long first = vertices;
+		int32_t first = vertices;
 		short point;
 
 		surface_texture_axes(surface, across, down);
@@ -1235,12 +1235,12 @@ static boolean part_make(
 			strip_triangle(strip, &indices, (unsigned short)first, (unsigned short)(first + point),
 				(unsigned short)(first + point + 1));
 	}
-	part->vertex_bytes = (unsigned long)vertices * COMPRESSED_MODEL_VERTEX_SIZE;
+	part->vertex_bytes = (uint32_t)vertices * COMPRESSED_MODEL_VERTEX_SIZE;
 	part->indices = (unsigned char *)strip;
-	part->index_bytes = (unsigned long)indices * sizeof(unsigned short);
+	part->index_bytes = (uint32_t)indices * sizeof(unsigned short);
 	/* (little-endian, as the buffers are: the strip written so) */
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < indices; index++)
 		{
@@ -1260,7 +1260,7 @@ static real mesh_radius(
 	struct mesh const *mesh)
 {
 	double most = 0.0;
-	long radius;
+	int32_t radius;
 	short index;
 
 	for (index = 0; index < mesh->vertex_count; index++)
@@ -1276,16 +1276,16 @@ static real mesh_radius(
 
 static void made_model(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	struct scene_pack_block_info const *block,
 	struct mesh const *mesh,
-	long shader_tag)
+	int32_t shader_tag)
 {
-	unsigned long root = made_tag(blocks, tag, 'mode', NONE, block->path, sizeof(struct model));
-	unsigned long node, region, permutation, geometry, part, shader;
+	uint32_t root = made_tag(blocks, tag, 'mode', NONE, block->path, sizeof(struct model));
+	uint32_t node, region, permutation, geometry, part, shader;
 	struct made_part *made;
 	real scale;
-	long vertex_count, triangle_count;
+	int32_t vertex_count, triangle_count;
 	short index;
 
 	if (blocks->failed || blocks->part_count >= SCENE_PACK_MAXIMUM_BLOCKS)
@@ -1339,9 +1339,9 @@ static void made_model(
 	made_at(blocks, part)[MODEL_PART_NEXT] = 0xFF;
 	write_real(made_at(blocks, part) + MODEL_PART_CENTROID_PRIMARY_WEIGHT, 1.0f);
 	write_u16(made_at(blocks, part) + MODEL_PART_TRIANGLE_TYPE, TRIANGLE_BUFFER_STRIP);
-	write_u32(made_at(blocks, part) + MODEL_PART_TRIANGLE_COUNT, (unsigned long)triangle_count);
+	write_u32(made_at(blocks, part) + MODEL_PART_TRIANGLE_COUNT, (uint32_t)triangle_count);
 	write_u16(made_at(blocks, part) + MODEL_PART_VERTEX_TYPE, VERTEX_TYPE_MODEL_COMPRESSED);
-	write_u32(made_at(blocks, part) + MODEL_PART_VERTEX_COUNT, (unsigned long)vertex_count);
+	write_u32(made_at(blocks, part) + MODEL_PART_VERTEX_COUNT, (uint32_t)vertex_count);
 
 	shader = made_block(blocks, root + offsetof(struct model, shaders), 1, MODEL_SHADER_REFERENCE_SIZE);
 	if (blocks->failed)
@@ -1353,17 +1353,17 @@ static void made_model(
 
 static void made_collision_model(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	struct scene_pack_block_info const *block,
 	struct mesh const *mesh)
 {
-	unsigned long root = made_tag(blocks, tag, 'coll', NONE, block->path, sizeof(struct collision_model));
-	unsigned long material, region, permutation, node, bsp;
-	unsigned long planes, nodes, leaves, references, surfaces, edges, vertices;
+	uint32_t root = made_tag(blocks, tag, 'coll', NONE, block->path, sizeof(struct collision_model));
+	uint32_t material, region, permutation, node, bsp;
+	uint32_t planes, nodes, leaves, references, surfaces, edges, vertices;
 	/* each surface's plane (the chains' and the separator's), its node */
-	long surface_planes[MAXIMUM_MESH_SURFACES];
-	long chain_first[MAXIMUM_MESH_PIECES];
-	long plane_count = 0, node_count = 0, leaf_count = 0, reference_count = 0;
+	int32_t surface_planes[MAXIMUM_MESH_SURFACES];
+	int32_t chain_first[MAXIMUM_MESH_PIECES];
+	int32_t plane_count = 0, node_count = 0, leaf_count = 0, reference_count = 0;
 	short surface_index, piece;
 	unsigned char *at;
 
@@ -1373,21 +1373,21 @@ static void made_collision_model(
 	/* (no effect, no vitality: nothing damages a block) */
 	write_u16(at + offsetof(struct collision_model, resistance.indirect_damage_material_index), 0xFFFF);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.localized_damage_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.area_damage_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.body_damaged_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.body_depleted_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.body_destroyed_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.shield_damaged_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.shield_depleted_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct collision_model, resistance.shield_recharging_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	{
 		real hx = block->size[0] * 0.5f, hy = block->size[1] * 0.5f, hz = block->size[2] * 0.5f;
 
@@ -1412,7 +1412,7 @@ static void made_collision_model(
 	if (blocks->failed)
 		return;
 	made_name(blocks, region, "base");
-	made_reference(blocks, region + DAMAGE_REGION_DESTROYED_EFFECT, 'effe', NONE, (unsigned long)NONE);
+	made_reference(blocks, region + DAMAGE_REGION_DESTROYED_EFFECT, 'effe', NONE, (uint32_t)NONE);
 	permutation = made_block(blocks, region + DAMAGE_REGION_PERMUTATIONS, 1, DAMAGE_PERMUTATION_SIZE);
 	if (blocks->failed)
 		return;
@@ -1483,11 +1483,11 @@ static void made_collision_model(
 	for (surface_index = 0; surface_index < mesh->surface_count; surface_index++)
 	{
 		struct mesh_surface const *surface = &mesh->surfaces[surface_index];
-		long designator = surface_planes[surface_index];
+		int32_t designator = surface_planes[surface_index];
 
 		if (!surface->separator)
 		{
-			at = made_at(blocks, planes) + (unsigned long)designator * sizeof(real_plane3d);
+			at = made_at(blocks, planes) + (uint32_t)designator * sizeof(real_plane3d);
 			write_real(at + 0, surface->n[0]);
 			write_real(at + 4, surface->n[1]);
 			write_real(at + 8, surface->n[2]);
@@ -1498,9 +1498,9 @@ static void made_collision_model(
 		{
 			designator |= LONG_MIN;
 		}
-		at = made_at(blocks, surfaces) + (unsigned long)surface_index * sizeof(struct collision_surface);
-		write_u32(at + offsetof(struct collision_surface, plane_designator), (unsigned long)designator);
-		write_u32(at + offsetof(struct collision_surface, first_edge_index), (unsigned long)surface->first_edge);
+		at = made_at(blocks, surfaces) + (uint32_t)surface_index * sizeof(struct collision_surface);
+		write_u32(at + offsetof(struct collision_surface, plane_designator), (uint32_t)designator);
+		write_u32(at + offsetof(struct collision_surface, first_edge_index), (uint32_t)surface->first_edge);
 		at[offsetof(struct collision_surface, flags)] = 0;
 		at[offsetof(struct collision_surface, breakable_surface_index)] = 0;
 		write_u16(at + offsetof(struct collision_surface, material_index), 0);
@@ -1508,13 +1508,13 @@ static void made_collision_model(
 
 	/* the chains, their nodes and leaves */
 	{
-		long next_node = mesh->piece_count > 1 ? 1 : 0;
-		long next_leaf = 0, next_reference = 0;
+		int32_t next_node = mesh->piece_count > 1 ? 1 : 0;
+		int32_t next_leaf = 0, next_reference = 0;
 		short order;
 
 		for (order = 0; order < mesh->piece_count; order++)
 		{
-			long previous = NONE;
+			int32_t previous = NONE;
 
 			/* (the front piece's chain first) */
 			piece = mesh->piece_count > 1 ? (short)(1 - order) : 0;
@@ -1523,48 +1523,48 @@ static void made_collision_model(
 			{
 				struct mesh_surface const *surface = &mesh->surfaces[surface_index];
 				short other;
-				long references_first = next_reference;
+				int32_t references_first = next_reference;
 
 				if (surface->separator || surface->piece != piece)
 					continue;
-				at = made_at(blocks, nodes) + (unsigned long)next_node * sizeof(struct bsp3d_node);
-				write_u32(at + offsetof(struct bsp3d_node, plane_designator), (unsigned long)surface_planes[surface_index]);
-				write_u32(at + offsetof(struct bsp3d_node, children) + 4, (unsigned long)(LONG_MIN | next_leaf));
-				write_u32(at + offsetof(struct bsp3d_node, children), (unsigned long)NONE);
+				at = made_at(blocks, nodes) + (uint32_t)next_node * sizeof(struct bsp3d_node);
+				write_u32(at + offsetof(struct bsp3d_node, plane_designator), (uint32_t)surface_planes[surface_index]);
+				write_u32(at + offsetof(struct bsp3d_node, children) + 4, (uint32_t)(LONG_MIN | next_leaf));
+				write_u32(at + offsetof(struct bsp3d_node, children), (uint32_t)NONE);
 				if (previous != NONE)
-					write_u32(made_at(blocks, nodes) + (unsigned long)previous * sizeof(struct bsp3d_node) +
-						offsetof(struct bsp3d_node, children), (unsigned long)next_node);
+					write_u32(made_at(blocks, nodes) + (uint32_t)previous * sizeof(struct bsp3d_node) +
+						offsetof(struct bsp3d_node, children), (uint32_t)next_node);
 				else
 					chain_first[piece] = next_node;
 				previous = next_node++;
 
 				/* its leaf: its surface, and the other piece's on the
 				separator facing this side */
-				at = made_at(blocks, references) + (unsigned long)next_reference++ * BSP2D_REFERENCE_SIZE;
-				write_u32(at, (unsigned long)surface_planes[surface_index]);
-				write_u32(at + 4, (unsigned long)(LONG_MIN | surface_index));
+				at = made_at(blocks, references) + (uint32_t)next_reference++ * BSP2D_REFERENCE_SIZE;
+				write_u32(at, (uint32_t)surface_planes[surface_index]);
+				write_u32(at + 4, (uint32_t)(LONG_MIN | surface_index));
 				for (other = 0; other < mesh->surface_count; other++)
 				{
 					struct mesh_surface const *facing = &mesh->surfaces[other];
 
 					if (!facing->separator || facing->piece == piece)
 						continue;
-					at = made_at(blocks, references) + (unsigned long)next_reference++ * BSP2D_REFERENCE_SIZE;
-					write_u32(at, (unsigned long)(piece == 1 ? 0 : LONG_MIN));
-					write_u32(at + 4, (unsigned long)(LONG_MIN | other));
+					at = made_at(blocks, references) + (uint32_t)next_reference++ * BSP2D_REFERENCE_SIZE;
+					write_u32(at, (uint32_t)(piece == 1 ? 0 : LONG_MIN));
+					write_u32(at + 4, (uint32_t)(LONG_MIN | other));
 				}
-				at = made_at(blocks, leaves) + (unsigned long)next_leaf++ * COLLISION_LEAF_SIZE;
+				at = made_at(blocks, leaves) + (uint32_t)next_leaf++ * COLLISION_LEAF_SIZE;
 				write_u16(at, 0);
 				write_u16(at + 2, (unsigned short)(next_reference - references_first));
-				write_u32(at + 4, (unsigned long)references_first);
+				write_u32(at + 4, (uint32_t)references_first);
 			}
 		}
 		if (mesh->piece_count > 1)
 		{
 			at = made_at(blocks, nodes);
 			write_u32(at + offsetof(struct bsp3d_node, plane_designator), 0);
-			write_u32(at + offsetof(struct bsp3d_node, children) + 4, (unsigned long)chain_first[1]);
-			write_u32(at + offsetof(struct bsp3d_node, children), (unsigned long)chain_first[0]);
+			write_u32(at + offsetof(struct bsp3d_node, children) + 4, (uint32_t)chain_first[1]);
+			write_u32(at + offsetof(struct bsp3d_node, children), (uint32_t)chain_first[0]);
 		}
 		if (next_reference != reference_count || next_leaf != leaf_count || next_node != node_count)
 		{
@@ -1578,19 +1578,19 @@ static void made_collision_model(
 	{
 		struct mesh_edge const *edge = &mesh->edges[surface_index];
 
-		at = made_at(blocks, edges) + (unsigned long)surface_index * sizeof(struct collision_edge);
-		write_u32(at + offsetof(struct collision_edge, vertex_indices), (unsigned long)edge->vertices[0]);
-		write_u32(at + offsetof(struct collision_edge, vertex_indices) + 4, (unsigned long)edge->vertices[1]);
-		write_u32(at + offsetof(struct collision_edge, edge_indices), (unsigned long)edge->next[0]);
-		write_u32(at + offsetof(struct collision_edge, edge_indices) + 4, (unsigned long)edge->next[1]);
-		write_u32(at + offsetof(struct collision_edge, surface_indices), (unsigned long)(long)edge->surfaces[0]);
-		write_u32(at + offsetof(struct collision_edge, surface_indices) + 4, (unsigned long)(long)edge->surfaces[1]);
+		at = made_at(blocks, edges) + (uint32_t)surface_index * sizeof(struct collision_edge);
+		write_u32(at + offsetof(struct collision_edge, vertex_indices), (uint32_t)edge->vertices[0]);
+		write_u32(at + offsetof(struct collision_edge, vertex_indices) + 4, (uint32_t)edge->vertices[1]);
+		write_u32(at + offsetof(struct collision_edge, edge_indices), (uint32_t)edge->next[0]);
+		write_u32(at + offsetof(struct collision_edge, edge_indices) + 4, (uint32_t)edge->next[1]);
+		write_u32(at + offsetof(struct collision_edge, surface_indices), (uint32_t)(int32_t)edge->surfaces[0]);
+		write_u32(at + offsetof(struct collision_edge, surface_indices) + 4, (uint32_t)(int32_t)edge->surfaces[1]);
 	}
 	for (surface_index = 0; surface_index < mesh->vertex_count; surface_index++)
 	{
 		short edge_index;
 
-		at = made_at(blocks, vertices) + (unsigned long)surface_index * sizeof(struct collision_vertex);
+		at = made_at(blocks, vertices) + (uint32_t)surface_index * sizeof(struct collision_vertex);
 		write_real(at + 0, mesh->vertices[surface_index][0]);
 		write_real(at + 4, mesh->vertices[surface_index][1]);
 		write_real(at + 8, mesh->vertices[surface_index][2]);
@@ -1599,7 +1599,7 @@ static void made_collision_model(
 			if (mesh->edges[edge_index].vertices[0] == surface_index || mesh->edges[edge_index].vertices[1] == surface_index)
 				break;
 		}
-		write_u32(at + offsetof(struct collision_vertex, first_edge_index), (unsigned long)edge_index);
+		write_u32(at + offsetof(struct collision_vertex, first_edge_index), (uint32_t)edge_index);
 	}
 }
 
@@ -1607,13 +1607,13 @@ static void made_collision_model(
 
 static void made_scenery(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	struct scene_pack_block_info const *block,
 	struct mesh const *mesh,
-	long model_tag,
-	long collision_tag)
+	int32_t model_tag,
+	int32_t collision_tag)
 {
-	unsigned long root = made_tag(blocks, tag, 'scen', 'obje', block->path, sizeof(struct object_definition));
+	uint32_t root = made_tag(blocks, tag, 'scen', 'obje', block->path, sizeof(struct object_definition));
 	real radius = mesh_radius(mesh);
 	unsigned char *at;
 
@@ -1629,23 +1629,23 @@ static void made_scenery(
 	write_u16(at + offsetof(struct object_definition, object.icon_text_index), 0xFFFF);
 	made_reference(blocks, root + offsetof(struct object_definition, object.model), 'mode', model_tag, 0);
 	made_reference(blocks, root + offsetof(struct object_definition, object.animation_graph), 'antr', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct object_definition, object.collision_model), 'coll', collision_tag, 0);
-	made_reference(blocks, root + offsetof(struct object_definition, object.physics), 'phys', NONE, (unsigned long)NONE);
+	made_reference(blocks, root + offsetof(struct object_definition, object.physics), 'phys', NONE, (uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct object_definition, object.modifier_shader), 'shdr', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + offsetof(struct object_definition, object.creation_effect), 'effe', NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 }
 
 static void made_shader(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	short material,
 	struct material_choice const *choice,
 	struct scene_pack_blocks_source const *source)
 {
-	unsigned long root = made_tag(blocks, tag, 'soso', 'shdr', material_shader_names[material], SHADER_MODEL_SIZE);
+	uint32_t root = made_tag(blocks, tag, 'soso', 'shdr', material_shader_names[material], SHADER_MODEL_SIZE);
 	unsigned char *at;
 
 	if (blocks->failed)
@@ -1662,26 +1662,26 @@ static void made_shader(
 	write_real(at + SHADER_MODEL_DETAIL_MAP_V_SCALE, 1.0f);
 	made_reference(blocks, root + SHADER_MODEL_BASE_MAP, 'bitm', NONE,
 		read_u32(source_instance(source, choice->base_map) + 12));
-	made_reference(blocks, root + SHADER_MODEL_MULTIPURPOSE_MAP, 'bitm', NONE, (unsigned long)NONE);
+	made_reference(blocks, root + SHADER_MODEL_MULTIPURPOSE_MAP, 'bitm', NONE, (uint32_t)NONE);
 	made_reference(blocks, root + SHADER_MODEL_DETAIL_MAP, 'bitm', NONE, choice->detail_map != NONE ?
-		read_u32(source_instance(source, choice->detail_map) + 12) : (unsigned long)NONE);
-	made_reference(blocks, root + SHADER_MODEL_REFLECTION_CUBE_MAP, 'bitm', NONE, (unsigned long)NONE);
+		read_u32(source_instance(source, choice->detail_map) + 12) : (uint32_t)NONE);
+	made_reference(blocks, root + SHADER_MODEL_REFLECTION_CUBE_MAP, 'bitm', NONE, (uint32_t)NONE);
 }
 
 /* ---------- Halo 3's Spartan */
 
 struct h3_spartan *(*scene_pack_h3_spartan_read)(struct h3_spartan_skeleton const *skeleton, char const *look,
-	struct h3_cache_read_control const *control, char *why, long why_size) = NULL;
+	struct h3_cache_read_control const *control, char *why, int32_t why_size) = NULL;
 void (*scene_pack_h3_spartan_free)(struct h3_spartan *spartan) = NULL;
 boolean (*scene_pack_h3_skeleton_of_look)(char const *look, struct h3_spartan_skeleton *skeleton) = NULL;
 void (*scene_pack_h3_skeleton_free)(unsigned char *nodes) = NULL;
 
 /* (a read of Halo 3's files is a source map's read: paced, given way to and
 counted as a build's, scene_pack_io_hook) */
-extern void (*scene_pack_io_hook)(unsigned long bytes, boolean source, boolean write);
+extern void (*scene_pack_io_hook)(uint32_t bytes, boolean source, boolean write);
 
 static void h3_read_progress(
-	unsigned long bytes)
+	uint32_t bytes)
 {
 	if (scene_pack_io_hook)
 		scene_pack_io_hook(bytes, TRUE, FALSE);
@@ -1690,12 +1690,12 @@ static void h3_read_progress(
 /* a made bitmap of one image */
 static void made_bitmap(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	struct h3_spartan_bitmap const *bitmap,
-	unsigned long data_offset)
+	uint32_t data_offset)
 {
 	char path[256];
-	unsigned long root, sequence, data;
+	uint32_t root, sequence, data;
 	unsigned char *at;
 
 	snprintf(path, sizeof(path), "%sbitmaps\\%s", SCENE_PACK_H3_SPARTAN_PATH_PREFIX, bitmap->name);
@@ -1723,7 +1723,7 @@ static void made_bitmap(
 	write_u32(at + offsetof(struct bitmap_data, pixels_offset), data_offset);
 	write_u32(at + offsetof(struct bitmap_data, pixels_size), bitmap->size);
 	write_u32(at + offsetof(struct bitmap_data, tag_index), made_tag_index(blocks, tag));
-	write_u32(at + offsetof(struct bitmap_data, cache_block_index), (unsigned long)NONE);
+	write_u32(at + offsetof(struct bitmap_data, cache_block_index), (uint32_t)NONE);
 }
 
 /* a made model shader: its maps (made tags: the Spartan's bitmap's index plus
@@ -1733,13 +1733,13 @@ need written in its extension (h2_materials.h: the bump map's tag a tag index
 the pack keeps as it does a reference, scene_pack.c) */
 static void made_h3_shader(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	struct h3_spartan_material const *material,
-	long first_bitmap,
-	unsigned long cube_tag)
+	int32_t first_bitmap,
+	uint32_t cube_tag)
 {
 	char path[256];
-	unsigned long root;
+	uint32_t root;
 	unsigned char *at;
 	int c;
 
@@ -1769,7 +1769,7 @@ static void made_h3_shader(
 			write_real(at + 0x84 + 4 * c, material->illum_color[c]);
 		}
 	}
-	if (material->reflection > 0.0f && cube_tag != (unsigned long)NONE)
+	if (material->reflection > 0.0f && cube_tag != (uint32_t)NONE)
 	{
 		write_real(at + 0x144, material->reflection);
 		write_real(at + 0x154, material->reflection_glancing);
@@ -1785,7 +1785,7 @@ static void made_h3_shader(
 		memset(&extension, 0, sizeof(extension));
 		write_u32((unsigned char *)&extension.magic, H2_MODEL_MATERIAL_MAGIC);
 		write_u32((unsigned char *)&extension.bump_map, material->bump_bitmap != NONE ?
-			made_tag_index(blocks, first_bitmap + material->bump_bitmap) : (unsigned long)NONE);
+			made_tag_index(blocks, first_bitmap + material->bump_bitmap) : (uint32_t)NONE);
 		write_real((unsigned char *)&extension.bump_scale[0], material->bump_scale[0]);
 		write_real((unsigned char *)&extension.bump_scale[1], material->bump_scale[1]);
 		write_u32((unsigned char *)&extension.specular_color, material->specular_color);
@@ -1797,12 +1797,12 @@ static void made_h3_shader(
 		memcpy(at + H2_MODEL_MATERIAL_EXTENSION_OFFSET, &extension, sizeof(extension));
 	}
 	made_reference(blocks, root + SHADER_MODEL_BASE_MAP, 'bitm', material->base_bitmap != NONE ? first_bitmap + material->base_bitmap : NONE,
-		(unsigned long)NONE);
+		(uint32_t)NONE);
 	made_reference(blocks, root + SHADER_MODEL_MULTIPURPOSE_MAP, 'bitm', material->multipurpose_bitmap != NONE ?
-		first_bitmap + material->multipurpose_bitmap : NONE, (unsigned long)NONE);
+		first_bitmap + material->multipurpose_bitmap : NONE, (uint32_t)NONE);
 	made_reference(blocks, root + SHADER_MODEL_DETAIL_MAP, 'bitm', material->detail_bitmap != NONE ?
-		first_bitmap + material->detail_bitmap : NONE, (unsigned long)NONE);
-	made_reference(blocks, root + SHADER_MODEL_REFLECTION_CUBE_MAP, 'bitm', NONE, material->reflection > 0.0f ? cube_tag : (unsigned long)NONE);
+		first_bitmap + material->detail_bitmap : NONE, (uint32_t)NONE);
+	made_reference(blocks, root + SHADER_MODEL_REFLECTION_CUBE_MAP, 'bitm', NONE, material->reflection > 0.0f ? cube_tag : (uint32_t)NONE);
 }
 
 /* the part's vertices and strip */
@@ -1810,9 +1810,9 @@ static boolean h3_part_make(
 	struct h3_spartan_part const *in,
 	real scale,
 	struct made_part *part,
-	long *strip_triangles)
+	int32_t *strip_triangles)
 {
-	long indices = 0, index;
+	int32_t indices = 0, index;
 	unsigned short *strip = malloc((size_t)in->triangle_count * 6 * sizeof(unsigned short) + 8);
 	unsigned char *out = malloc((size_t)in->vertex_count * COMPRESSED_MODEL_VERTEX_SIZE);
 
@@ -1825,7 +1825,7 @@ static boolean h3_part_make(
 		return FALSE;
 	}
 	part->vertices = out;
-	part->vertex_bytes = (unsigned long)in->vertex_count * COMPRESSED_MODEL_VERTEX_SIZE;
+	part->vertex_bytes = (uint32_t)in->vertex_count * COMPRESSED_MODEL_VERTEX_SIZE;
 	for (index = 0; index < in->vertex_count; index++)
 	{
 		struct h3_spartan_vertex const *v = &in->vertices[index];
@@ -1857,7 +1857,7 @@ static boolean h3_part_make(
 		strip_triangle(strip, &indices, t[0], t[1], t[2]);
 	}
 	part->indices = (unsigned char *)strip;
-	part->index_bytes = (unsigned long)indices * sizeof(unsigned short);
+	part->index_bytes = (uint32_t)indices * sizeof(unsigned short);
 	for (index = 0; index < indices; index++)
 	{
 		unsigned short value = strip[index];
@@ -1872,19 +1872,19 @@ static boolean h3_part_make(
 Halo 3's geometry and shaders in one region's one permutation */
 static void made_h3_model(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	struct h3_spartan const *spartan,
 	unsigned char const *source_root,
 	unsigned char const *source_region,
 	unsigned char const *source_permutation,
-	long first_shader,
+	int32_t first_shader,
 	struct h3_spartan_skeleton const *skeleton)
 {
-	unsigned long root = made_tag(blocks, tag, 'mode', NONE, SCENE_PACK_H3_SPARTAN_PATH_PREFIX "mp_spartan_model", sizeof(struct model));
-	unsigned long regions, region, permutations, permutation, geometries, geometry, parts, shaders;
+	uint32_t root = made_tag(blocks, tag, 'mode', NONE, SCENE_PACK_H3_SPARTAN_PATH_PREFIX "mp_spartan_model", sizeof(struct model));
+	uint32_t regions, region, permutations, permutation, geometries, geometry, parts, shaders;
 	real largest = 0.0f, scale;
 	short index, slot, geometry_next = 0, geometry_count = 0;
-	long v;
+	int32_t v;
 
 	if (blocks->failed)
 		return;
@@ -1892,18 +1892,18 @@ static void made_h3_model(
 	/* (another skeleton's bones: its nodes, no markers of the source's) */
 	if (skeleton->nodes)
 	{
-		unsigned long nodes = made_block(blocks, root + offsetof(struct model, nodes), skeleton->node_count, sizeof(struct model_node));
+		uint32_t nodes = made_block(blocks, root + offsetof(struct model, nodes), skeleton->node_count, sizeof(struct model_node));
 
 		if (blocks->failed)
 			return;
-		memcpy(made_at(blocks, nodes), skeleton->nodes, (unsigned long)skeleton->node_count * sizeof(struct model_node));
+		memcpy(made_at(blocks, nodes), skeleton->nodes, (uint32_t)skeleton->node_count * sizeof(struct model_node));
 	}
 	/* (the preview's: its hand for the weapon, where its own idle holds it; a game
 	draws this model on the level's biped, whose markers are its own. The stock's
 	markers and node counts are not an own skeleton's) */
 	if (spartan->hand_node != NONE)
 	{
-		unsigned long marker, instance;
+		uint32_t marker, instance;
 
 		for (index = 0; index < 5; index++)
 			write_u16(made_at(blocks, root) + offsetof(struct model, node_counts) + index * 2, (unsigned short)skeleton->node_count);
@@ -1946,13 +1946,13 @@ static void made_h3_model(
 	{
 		short choice;
 
-		region = regions + (unsigned long)slot * sizeof(struct model_region);
+		region = regions + (uint32_t)slot * sizeof(struct model_region);
 		memcpy(made_at(blocks, region), source_region, sizeof(struct model_region));
 		permutations = made_block(blocks, region + offsetof(struct model_region, permutations), spartan->slot_choices[slot],
 			sizeof(struct model_region_permutation));
 		for (choice = 0; choice < spartan->slot_choices[slot] && !blocks->failed; choice++)
 		{
-			permutation = permutations + (unsigned long)choice * sizeof(struct model_region_permutation);
+			permutation = permutations + (uint32_t)choice * sizeof(struct model_region_permutation);
 			memcpy(made_at(blocks, permutation), source_permutation, sizeof(struct model_region_permutation));
 			for (index = 0; index < 5; index++)
 				write_u16(made_at(blocks, permutation) + offsetof(struct model_region_permutation, geometry_indices) + index * 2, (unsigned short)geometry_next);
@@ -1964,7 +1964,7 @@ static void made_h3_model(
 	if (blocks->failed)
 		return;
 	for (index = 0; index < spartan->material_count; index++)
-		made_reference(blocks, shaders + (unsigned long)index * MODEL_SHADER_REFERENCE_SIZE, 'soso', first_shader + index, 0);
+		made_reference(blocks, shaders + (uint32_t)index * MODEL_SHADER_REFERENCE_SIZE, 'soso', first_shader + index, 0);
 	geometry_next = 0;
 	for (slot = 0; slot < spartan->slot_count; slot++)
 	{
@@ -1974,7 +1974,7 @@ static void made_h3_model(
 		{
 			short count = 0, at = 0;
 
-			geometry = geometries + (unsigned long)(geometry_next++) * MODEL_GEOMETRY_SIZE;
+			geometry = geometries + (uint32_t)(geometry_next++) * MODEL_GEOMETRY_SIZE;
 			for (index = 0; index < spartan->part_count; index++)
 				count += spartan->parts[index].slot == slot && spartan->parts[index].choice == choice;
 			/* (the Elite's chest's own: nothing, a shared region draws it) */
@@ -1987,8 +1987,8 @@ static void made_h3_model(
 			{
 				struct h3_spartan_part const *in = &spartan->parts[index];
 				struct made_part *made = &blocks->parts[blocks->part_count];
-				unsigned long part = parts + (unsigned long)at * MODEL_PART_SIZE;
-				long triangles = 0;
+				uint32_t part = parts + (uint32_t)at * MODEL_PART_SIZE;
+				int32_t triangles = 0;
 
 				if (in->slot != slot || in->choice != choice)
 					continue;
@@ -2005,9 +2005,9 @@ static void made_h3_model(
 				made_at(blocks, part)[MODEL_PART_NEXT] = 0xFF;
 				write_real(made_at(blocks, part) + MODEL_PART_CENTROID_PRIMARY_WEIGHT, 1.0f);
 				write_u16(made_at(blocks, part) + MODEL_PART_TRIANGLE_TYPE, TRIANGLE_BUFFER_STRIP);
-				write_u32(made_at(blocks, part) + MODEL_PART_TRIANGLE_COUNT, (unsigned long)triangles);
+				write_u32(made_at(blocks, part) + MODEL_PART_TRIANGLE_COUNT, (uint32_t)triangles);
 				write_u16(made_at(blocks, part) + MODEL_PART_VERTEX_TYPE, VERTEX_TYPE_MODEL_COMPRESSED);
-				write_u32(made_at(blocks, part) + MODEL_PART_VERTEX_COUNT, (unsigned long)in->vertex_count);
+				write_u32(made_at(blocks, part) + MODEL_PART_VERTEX_COUNT, (uint32_t)in->vertex_count);
 			}
 		}
 	}
@@ -2018,10 +2018,10 @@ typedef char verify_h3_spartan_model_node[sizeof(struct model_node) == H3_SPARTA
 /* a tag's data at address: made, size bytes, returned */
 static unsigned char *made_data(
 	struct scene_pack_blocks *blocks,
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
-	unsigned long data = made_alloc(blocks, size);
+	uint32_t data = made_alloc(blocks, size);
 
 	if (blocks->failed)
 		return NULL;
@@ -2035,15 +2035,15 @@ the level's biped): one seat, one class, the idle; each of its frames' nodes who
 not compressed. A node the idle has no place for stands at the model's default */
 static void made_h3_graph(
 	struct scene_pack_blocks *blocks,
-	long tag,
+	int32_t tag,
 	struct h3_spartan const *spartan,
 	unsigned char const *nodes,
-	long node_count,
-	unsigned long checksum)
+	int32_t node_count,
+	uint32_t checksum)
 {
-	unsigned long root = made_tag(blocks, tag, 'antr', NONE, SCENE_PACK_H3_SPARTAN_PATH_PREFIX "mp_spartan_idle", sizeof(struct animation_graph));
-	unsigned long block, seat, class, indices, types, animation;
-	long frames = spartan->idle_poses ? spartan->idle_frames : 1, frame_size = node_count * (8 + 12 + 4), f, n;
+	uint32_t root = made_tag(blocks, tag, 'antr', NONE, SCENE_PACK_H3_SPARTAN_PATH_PREFIX "mp_spartan_idle", sizeof(struct animation_graph));
+	uint32_t block, seat, class, indices, types, animation;
+	int32_t frames = spartan->idle_poses ? spartan->idle_frames : 1, frame_size = node_count * (8 + 12 + 4), f, n;
 	unsigned char *data;
 
 	if (blocks->failed)
@@ -2052,8 +2052,8 @@ static void made_h3_graph(
 	block = made_block(blocks, root + offsetof(struct animation_graph, nodes), node_count, 0x40);
 	for (n = 0; n < node_count && !blocks->failed; n++)
 	{
-		struct model_node const *node = (struct model_node const *)(nodes + (unsigned long)n * sizeof(struct model_node));
-		unsigned char *o = made_at(blocks, block + (unsigned long)n * 0x40);
+		struct model_node const *node = (struct model_node const *)(nodes + (uint32_t)n * sizeof(struct model_node));
+		unsigned char *o = made_at(blocks, block + (uint32_t)n * 0x40);
 
 		memcpy(o, node->name, 31);
 		memcpy(o + 0x20, &node->next_sibling_node_index, 6);
@@ -2104,14 +2104,14 @@ static void made_h3_graph(
 		}
 		memcpy(made_at(blocks, animation), &made, sizeof(made));
 	}
-	data = made_data(blocks, animation + offsetof(struct animation, data), (unsigned long)(frames * frame_size));
+	data = made_data(blocks, animation + offsetof(struct animation, data), (uint32_t)(frames * frame_size));
 	if (!data)
 		return;
 	for (f = 0; f < frames; f++)
 	{
 		for (n = 0; n < node_count; n++)
 		{
-			struct model_node const *node = (struct model_node const *)(nodes + (unsigned long)n * sizeof(struct model_node));
+			struct model_node const *node = (struct model_node const *)(nodes + (uint32_t)n * sizeof(struct model_node));
 			float rotation[4], translation[3], scale = 1.0f;
 			int c;
 
@@ -2148,16 +2148,16 @@ struct scene_pack_blocks *scene_pack_blocks_make_h3_spartan(
 	char const *look,
 	int volatile const *cancel,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
-	long biped_tag = source_named(source, 'bipd', "characters\\cyborg_mp\\cyborg_mp");
-	long model_tag = source_named(source, 'mode', "characters\\cyborg\\cyborg");
+	int32_t biped_tag = source_named(source, 'bipd', "characters\\cyborg_mp\\cyborg_mp");
+	int32_t model_tag = source_named(source, 'mode', "characters\\cyborg\\cyborg");
 	unsigned char const *biped, *model, *nodes, *region, *permutation;
 	struct h3_spartan_skeleton *skeleton = NULL;
 	struct h3_spartan *spartan = NULL;
 	struct scene_pack_blocks *blocks = NULL;
-	long node_count, first_bitmap, first_shader, tag_count, i;
-	unsigned long data_size = 0, cube_tag;
+	int32_t node_count, first_bitmap, first_shader, tag_count, i;
+	uint32_t data_size = 0, cube_tag;
 	boolean own_nodes = FALSE;
 
 	if (biped_tag == NONE || model_tag == NONE)
@@ -2172,10 +2172,10 @@ struct scene_pack_blocks *scene_pack_blocks_make_h3_spartan(
 		snprintf(why, (size_t)why_size, "the map's stock cyborg is damaged");
 		return NULL;
 	}
-	node_count = (long)read_u32(model + offsetof(struct model, nodes));
+	node_count = (int32_t)read_u32(model + offsetof(struct model, nodes));
 	nodes = node_count > 0 && node_count <= H3_SPARTAN_MAXIMUM_NODES ?
-		source_at(source, read_u32(model + offsetof(struct model, nodes) + 4), (unsigned long)node_count * sizeof(struct model_node)) : NULL;
-	region = (long)read_u32(model + offsetof(struct model, regions)) == 1 ?
+		source_at(source, read_u32(model + offsetof(struct model, nodes) + 4), (uint32_t)node_count * sizeof(struct model_node)) : NULL;
+	region = (int32_t)read_u32(model + offsetof(struct model, regions)) == 1 ?
 		source_at(source, read_u32(model + offsetof(struct model, regions) + 4), sizeof(struct model_region)) : NULL;
 	permutation = region ? source_at(source, read_u32(region + offsetof(struct model_region, permutations) + 4),
 		sizeof(struct model_region_permutation)) : NULL;
@@ -2191,7 +2191,7 @@ struct scene_pack_blocks *scene_pack_blocks_make_h3_spartan(
 	skeleton->node_count = (short)node_count;
 	for (i = 0; i < node_count; i++)
 	{
-		unsigned char const *node = nodes + (unsigned long)i * sizeof(struct model_node);
+		unsigned char const *node = nodes + (uint32_t)i * sizeof(struct model_node);
 
 		memcpy(skeleton->names[i], node, 31);
 		skeleton->parents[i] = read_s16(node + offsetof(struct model_node, parent_node_index));
@@ -2224,8 +2224,8 @@ struct scene_pack_blocks *scene_pack_blocks_make_h3_spartan(
 	first_bitmap = first_shader + spartan->material_count;
 	/* (the reflection: the stock visor's cube, the only one every map has) */
 	{
-		cube_tag = (unsigned long)NONE;
-		for (i = 0; i < source->count && cube_tag == (unsigned long)NONE; i++)
+		cube_tag = (uint32_t)NONE;
+		for (i = 0; i < source->count && cube_tag == (uint32_t)NONE; i++)
 		{
 			unsigned char const *instance = source_instance(source, i);
 			char const *name = source_name(source, i);
@@ -2248,10 +2248,10 @@ struct scene_pack_blocks *scene_pack_blocks_make_h3_spartan(
 	memset(blocks, 0, sizeof(*blocks));
 	blocks->source_count = source->count;
 	blocks->tag_count = tag_count;
-	blocks->instances = made_alloc(blocks, (unsigned long)tag_count * TAG_INSTANCE_SIZE);
+	blocks->instances = made_alloc(blocks, (uint32_t)tag_count * TAG_INSTANCE_SIZE);
 	/* the biped: the stock one's, this model */
 	{
-		unsigned long root = made_tag(blocks, 0, 'bipd', 'unit', SCENE_PACK_H3_SPARTAN_BIPED, sizeof(struct biped_definition));
+		uint32_t root = made_tag(blocks, 0, 'bipd', 'unit', SCENE_PACK_H3_SPARTAN_BIPED, sizeof(struct biped_definition));
 
 		if (!blocks->failed)
 		{
@@ -2295,7 +2295,7 @@ struct scene_pack_blocks *scene_pack_blocks_make_h3_spartan(
 	return blocks;
 }
 
-unsigned long scene_pack_blocks_data(
+uint32_t scene_pack_blocks_data(
 	struct scene_pack_blocks const *blocks,
 	unsigned char const **data)
 {
@@ -2307,11 +2307,11 @@ unsigned long scene_pack_blocks_data(
 struct scene_pack_blocks *scene_pack_blocks_make(
 	struct scene_pack_blocks_source const *source,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct scene_pack_blocks *blocks;
 	struct material_choice choices[NUMBER_OF_MATERIALS];
-	long tag_count = NUMBER_OF_BLOCKS * TAGS_PER_BLOCK + NUMBER_OF_MATERIALS;
+	int32_t tag_count = NUMBER_OF_BLOCKS * TAGS_PER_BLOCK + NUMBER_OF_MATERIALS;
 	short material, index;
 
 	if (!source || !source->tags || source->count <= 0 || source->count + tag_count > 0x7FFF)
@@ -2349,11 +2349,11 @@ struct scene_pack_blocks *scene_pack_blocks_make(
 
 		snprintf(blocks->material_names[material], sizeof(blocks->material_names[material]), "%s", name ? name : "?");
 	}
-	blocks->instances = made_alloc(blocks, (unsigned long)tag_count * TAG_INSTANCE_SIZE);
+	blocks->instances = made_alloc(blocks, (uint32_t)tag_count * TAG_INSTANCE_SIZE);
 	for (index = 0; index < NUMBER_OF_BLOCKS && !blocks->failed; index++)
 	{
 		struct scene_pack_block_info const *block = &scene_pack_blocks[index];
-		long first = (long)index * TAGS_PER_BLOCK;
+		int32_t first = (int32_t)index * TAGS_PER_BLOCK;
 		struct mesh mesh;
 
 		if (!mesh_make(block, &mesh))
@@ -2397,7 +2397,7 @@ void scene_pack_blocks_free(
 	free(blocks);
 }
 
-long scene_pack_blocks_tag_count(
+int32_t scene_pack_blocks_tag_count(
 	struct scene_pack_blocks const *blocks)
 {
 	return blocks ? blocks->tag_count : 0;
@@ -2405,40 +2405,40 @@ long scene_pack_blocks_tag_count(
 
 unsigned char *scene_pack_blocks_instance(
 	struct scene_pack_blocks const *blocks,
-	long index)
+	int32_t index)
 {
 	if (!blocks || index < 0 || index >= blocks->tag_count)
 		return NULL;
-	return scene_pack_blocks_at(blocks, blocks->instances + (unsigned long)index * TAG_INSTANCE_SIZE, TAG_INSTANCE_SIZE);
+	return scene_pack_blocks_at(blocks, blocks->instances + (uint32_t)index * TAG_INSTANCE_SIZE, TAG_INSTANCE_SIZE);
 }
 
 unsigned char *scene_pack_blocks_at(
 	struct scene_pack_blocks const *blocks,
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
-	unsigned long offset = address - SCENE_PACK_BLOCKS_ADDRESS;
+	uint32_t offset = address - SCENE_PACK_BLOCKS_ADDRESS;
 
 	if (!blocks || address < SCENE_PACK_BLOCKS_ADDRESS || offset > blocks->size || size > blocks->size - offset)
 		return NULL;
 	return blocks->bytes + offset;
 }
 
-long scene_pack_blocks_scenery(
+int32_t scene_pack_blocks_scenery(
 	struct scene_pack_blocks const *blocks,
 	short block)
 {
 	(void)blocks;
-	return block >= 0 && block < NUMBER_OF_BLOCKS ? (long)block * TAGS_PER_BLOCK : NONE;
+	return block >= 0 && block < NUMBER_OF_BLOCKS ? (int32_t)block * TAGS_PER_BLOCK : NONE;
 }
 
 boolean scene_pack_blocks_part_buffers(
 	struct scene_pack_blocks const *blocks,
-	unsigned long part_address,
+	uint32_t part_address,
 	unsigned char **vertices,
-	unsigned long *vertex_bytes,
+	uint32_t *vertex_bytes,
 	unsigned char **indices,
-	unsigned long *index_bytes)
+	uint32_t *index_bytes)
 {
 	short index;
 

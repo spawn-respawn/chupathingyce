@@ -71,13 +71,13 @@ void h3_menu_basic_look_card(float x, float y, float size) { (void)x; (void)y; (
 #include "h2_heap.h" /* (64-bit: the C heap in the Xbox address space) */
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
-void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, long count, unsigned char **pixels, unsigned long *widths,
-	unsigned long *heights);
-void h3_bitmap_image_read_rgba(struct h3_cache *cache, long tag, long image, unsigned char **pixels, unsigned long *width,
-	unsigned long *height);
+uint32_t system_milliseconds(void);
+void h3_bitmaps_read_rgba(struct h3_cache *cache, int32_t const *tags, int32_t count, unsigned char **pixels, uint32_t *widths,
+	uint32_t *heights);
+void h3_bitmap_image_read_rgba(struct h3_cache *cache, int32_t tag, int32_t image, unsigned char **pixels, uint32_t *width,
+	uint32_t *height);
 void h3_bitmap_free(unsigned char *pixels);
-long halo_screen_width(void);
+int32_t halo_screen_width(void);
 
 /* ---------- constants */
 
@@ -128,18 +128,18 @@ static struct
 	boolean read;
 	boolean plain;
 	unsigned char *pixels[NUMBER_OF_LOOK_PICTURES];
-	unsigned long width[NUMBER_OF_LOOK_PICTURES], height[NUMBER_OF_LOOK_PICTURES];
-	unsigned long shown_at;
+	uint32_t width[NUMBER_OF_LOOK_PICTURES], height[NUMBER_OF_LOOK_PICTURES];
+	uint32_t shown_at;
 	/* the wash made to fade out to the right (its alpha falling across) */
 	unsigned char *fade;
-	unsigned long fade_height;
+	uint32_t fade_height;
 	/* the emblem's sheet images read (fg, bg) and the emblem made from them in the profile's colors */
 	struct h3_appearance emblem_of;
 	boolean emblem_known;
 	unsigned char *emblem;
-	unsigned long emblem_side;
+	uint32_t emblem_side;
 	int emblem_key;
-	long emblem_serial;
+	int32_t emblem_serial;
 } look;
 
 /* ---------- private code */
@@ -152,11 +152,11 @@ static boolean look_logging(void)
 }
 
 /* a picture halved (a box filter) until its sides are at most LOOK_LARGEST */
-static unsigned char *look_fit(unsigned char *pixels, unsigned long *width, unsigned long *height)
+static unsigned char *look_fit(unsigned char *pixels, uint32_t *width, uint32_t *height)
 {
 	while (pixels && (*width > LOOK_LARGEST || *height > LOOK_LARGEST) && *width >= 2 && *height >= 2)
 	{
-		unsigned long w = *width / 2, h = *height / 2, x, y;
+		uint32_t w = *width / 2, h = *height / 2, x, y;
 		unsigned char *half = malloc(w * h * 4);
 
 		if (!half)
@@ -182,7 +182,7 @@ static unsigned char *look_fit(unsigned char *pixels, unsigned long *width, unsi
 }
 
 /* (tests: HALO_H3_BASIC_LOOK_DUMP=folder: each picture read written there as <name>_<w>x<h>.rgba) */
-static void look_dump(char const *name, unsigned char const *pixels, unsigned long width, unsigned long height)
+static void look_dump(char const *name, unsigned char const *pixels, uint32_t width, uint32_t height)
 {
 	char const *folder = getenv("HALO_H3_BASIC_LOOK_DUMP");
 	char path[512], file[96];
@@ -192,7 +192,7 @@ static void look_dump(char const *name, unsigned char const *pixels, unsigned lo
 	if (!folder || !folder[0] || !pixels)
 		return;
 	snprintf(file, sizeof(file), "%s", base ? base + 1 : name);
-	snprintf(path, sizeof(path), "%s/%s_%lux%lu.rgba", folder, file, width, height);
+	snprintf(path, sizeof(path), "%s/%s_%ux%u.rgba", folder, file, width, height);
 	if ((out = fopen(path, "wb")) != NULL)
 	{
 		fwrite(pixels, 1, width * height * 4, out);
@@ -201,7 +201,7 @@ static void look_dump(char const *name, unsigned char const *pixels, unsigned lo
 }
 
 /* one picture copied into the C library's heap (h3_bitmaps_read_rgba's are the reader's, freed by it) */
-static unsigned char *look_keep(unsigned char const *pixels, unsigned long width, unsigned long height)
+static unsigned char *look_keep(unsigned char const *pixels, uint32_t width, uint32_t height)
 {
 	unsigned char *kept = pixels && width && height ? malloc(width * height * 4) : NULL;
 
@@ -212,13 +212,13 @@ static unsigned char *look_keep(unsigned char const *pixels, unsigned long width
 
 static void look_read(void)
 {
-	unsigned long started = system_milliseconds();
-	long k, opened = 0, got = 0;
+	uint32_t started = system_milliseconds();
+	int32_t k, opened = 0, got = 0;
 
 	look.read = TRUE;
 	for (k = 0; k < NUMBER_OF_LOOK_PICTURES; k++)
 	{
-		long m;
+		int32_t m;
 
 		if (look.pixels[k])
 			continue;
@@ -227,7 +227,7 @@ static void look_read(void)
 			char const *name = look_sources[k].maps[m];
 			char why[H3_CACHE_WHY_SIZE];
 			struct h3_cache *cache = h3_cache_open(h3_maps_directory_of(name), name, why, sizeof(why));
-			long j;
+			int32_t j;
 
 			if (!cache)
 			{
@@ -239,9 +239,9 @@ static void look_read(void)
 			/* (every picture this map is the first found for, read while it is open) */
 			for (j = k; j < NUMBER_OF_LOOK_PICTURES; j++)
 			{
-				long tag, n;
+				int32_t tag, n;
 				unsigned char *pixels = NULL;
-				unsigned long width = 0, height = 0;
+				uint32_t width = 0, height = 0;
 				boolean here = FALSE;
 
 				if (look.pixels[j])
@@ -262,13 +262,13 @@ static void look_read(void)
 					look_dump(look_sources[j].tag, look.pixels[j], width, height);
 				}
 				if (look_logging())
-					platform_log("h3 menu: basic look: %s from %s: %lux%lu%s", look_sources[j].tag, name, width, height,
+					platform_log("h3 menu: basic look: %s from %s: %ux%u%s", look_sources[j].tag, name, width, height,
 						look.pixels[j] ? "" : " (not read)");
 			}
 			h3_cache_close(cache);
 		}
 	}
-	platform_log("h3 menu: basic look: %ld of %d pictures read from %ld maps in %lu ms", got, (int)NUMBER_OF_LOOK_PICTURES, opened,
+	platform_log("h3 menu: basic look: %d of %d pictures read from %d maps in %u ms", got, (int)NUMBER_OF_LOOK_PICTURES, opened,
 		system_milliseconds() - started);
 	/* (tests: HALO_H3_BASIC_LOOK_PROBE="map:tag|map:tag": more pictures read and dumped, to choose from) */
 	if (getenv("HALO_H3_BASIC_LOOK_PROBE"))
@@ -281,7 +281,7 @@ static void look_read(void)
 			char *colon = strchr(entry, ':');
 			char why[H3_CACHE_WHY_SIZE];
 			struct h3_cache *cache;
-			long tag;
+			int32_t tag;
 
 			if (!colon)
 				continue;
@@ -291,11 +291,11 @@ static void look_read(void)
 			if ((tag = h3_cache_find_tag(cache, 'bitm', colon + 1)) != NONE)
 			{
 				unsigned char *pixels = NULL;
-				unsigned long width = 0, height = 0;
+				uint32_t width = 0, height = 0;
 
 				h3_bitmaps_read_rgba(cache, &tag, 1, &pixels, &width, &height);
 				look_dump(colon + 1, pixels, width, height);
-				platform_log("h3 menu: basic look: probe %s: %lux%lu", colon + 1, width, height);
+				platform_log("h3 menu: basic look: probe %s: %ux%u", colon + 1, width, height);
 				if (pixels)
 					h3_bitmap_free(pixels);
 			}
@@ -308,7 +308,7 @@ static void look_read(void)
 picture is halo_screen_width wide in its 480 lines) */
 static void look_edges(float *left, float *right)
 {
-	long width = halo_screen_width();
+	int32_t width = halo_screen_width();
 	float half = width > 640 && width < 4000 ? 0.5f * (float)width : 320.0f;
 
 	*left = 320.0f - half;
@@ -317,9 +317,9 @@ static void look_edges(float *left, float *right)
 
 /* a sky picture made one to draw over the scene as light is added: its alpha its brightness (the stars' and the
 nebula's black is the sky's, drawn over the scene's own) */
-static void look_as_light(unsigned char *pixels, unsigned long width, unsigned long height, float gain)
+static void look_as_light(unsigned char *pixels, uint32_t width, uint32_t height, float gain)
 {
-	unsigned long i, n = width * height;
+	uint32_t i, n = width * height;
 
 	for (i = 0; pixels && i < n; i++)
 	{
@@ -356,12 +356,12 @@ static unsigned int look_armor_colour(int which, unsigned int alpha)
 /* the profile's emblem made again when the profile's look changes (looked at once a second) */
 static void look_emblem_update(void)
 {
-	unsigned long now = system_milliseconds();
-	static unsigned long looked_at;
+	uint32_t now = system_milliseconds();
+	static uint32_t looked_at;
 	struct h3_appearance a;
-	long layer;
+	int32_t layer;
 	unsigned char *masks[2] = { NULL, NULL };
-	unsigned long side = 0;
+	uint32_t side = 0;
 
 	if (look.emblem_known && now - looked_at < 1000)
 		return;
@@ -376,14 +376,14 @@ static void look_emblem_update(void)
 	look.emblem = NULL;
 	look.emblem_side = 0;
 	{
-		long m;
+		int32_t m;
 
 		for (m = 0; m < 3 && look_sources[_look_band].maps[m] && !side; m++)
 		{
 			char const *name = look_sources[_look_band].maps[m];
 			char why[H3_CACHE_WHY_SIZE];
 			struct h3_cache *cache = h3_cache_open(h3_maps_directory_of(name), name, why, sizeof(why));
-			long tag;
+			int32_t tag;
 
 			if (!cache)
 				continue;
@@ -391,7 +391,7 @@ static void look_emblem_update(void)
 			{
 				for (layer = 0; layer < 2; layer++)
 				{
-					unsigned long w = 0, h = 0;
+					uint32_t w = 0, h = 0;
 
 					h3_bitmap_image_read_rgba(cache, tag, a.emblem[layer], &masks[layer], &w, &h);
 					if (masks[layer] && (!w || w != h || w > 256 || (side && w != side)))
@@ -412,12 +412,12 @@ static void look_emblem_update(void)
 	primary - the profile keeps no colours of the emblem's own) */
 	if (side && (look.emblem = malloc(side * side * 4)) != NULL)
 	{
-		unsigned long n = side * side, i;
-		unsigned long colours[3];
+		uint32_t n = side * side, i;
+		uint32_t colours[3];
 
 		colours[0] = 0xF2F2F2;
-		colours[1] = ((unsigned long)a.colors[1][0] << 16) | ((unsigned long)a.colors[1][1] << 8) | a.colors[1][2];
-		colours[2] = ((unsigned long)a.colors[0][0] << 16) | ((unsigned long)a.colors[0][1] << 8) | a.colors[0][2];
+		colours[1] = ((uint32_t)a.colors[1][0] << 16) | ((uint32_t)a.colors[1][1] << 8) | a.colors[1][2];
+		colours[2] = ((uint32_t)a.colors[0][0] << 16) | ((uint32_t)a.colors[0][1] << 8) | a.colors[0][2];
 		for (i = 0; i < n; i++)
 		{
 			unsigned char const *fg = masks[0] ? masks[0] + 4 * i : NULL, *bg = masks[1] ? masks[1] + 4 * i : NULL;
@@ -457,7 +457,7 @@ static void look_emblem_update(void)
 	look.emblem_serial++;
 	look.emblem_key = LOOK_EMBLEM_KEY + look.emblem_serial % 32;
 	if (look_logging())
-		platform_log("h3 menu: basic look: the profile's emblem %d over %d: %lux%lu", (int)a.emblem[0], (int)a.emblem[1], side, side);
+		platform_log("h3 menu: basic look: the profile's emblem %d over %d: %ux%u", (int)a.emblem[0], (int)a.emblem[1], side, side);
 }
 
 /* ---------- public code */
@@ -478,7 +478,7 @@ boolean h3_menu_basic_look_on(void)
 		/* (the wash's column, its alpha falling to none across) */
 		if (look.pixels[_look_wash] && (look.fade = malloc(LOOK_FADE_WIDTH * look.height[_look_wash] * 4)) != NULL)
 		{
-			unsigned long x, y;
+			uint32_t x, y;
 
 			look.fade_height = look.height[_look_wash];
 			for (y = 0; y < look.fade_height; y++)
@@ -503,7 +503,7 @@ boolean h3_menu_basic_look_on(void)
 void h3_menu_basic_look_backdrop(void)
 {
 	float left, right, width, t, tile = 256.0f, drift, x, y;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (!look.shown_at)
 		look.shown_at = now | 1;

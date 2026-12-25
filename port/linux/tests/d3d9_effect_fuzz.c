@@ -21,7 +21,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	struct d3d9_effect effect;
 	char error[256];
 	void *copy;
-	unsigned long index;
+	uint32_t index;
 
 	if (size > (1u << 20))
 		return 0;
@@ -30,12 +30,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	if (!copy)
 		return 0;
 	memcpy(copy, data, size);
-	if (d3d9_effect_read(copy, (unsigned long)size, &effect, error, sizeof(error)))
+	if (d3d9_effect_read(copy, (uint32_t)size, &effect, error, sizeof(error)))
 	{
 		for (index = 0; index < effect.shader_count; index++)
 		{
 			struct d3d9_glsl_varyings inputs;
-			unsigned long floats;
+			uint32_t floats;
 			unsigned char kinds[D3D9_SHADER_SAMPLERS];
 			char *text;
 

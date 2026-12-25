@@ -291,7 +291,7 @@ or Halo 3 game the calls within calls are counted, and past a few the line is bl
 on no surface. */
 HALO2(enum { MAXIMUM_STRUCTURE_TEST_LINE2D_DEPTH = 4 };)
 HALO2(static __thread short structure_test_line2d_depth;)
-HALO2(static boolean structure_test_line2d_nested(struct structure_bsp const *structure, boolean ignore_broken_surfaces, real_point2d const *p0, long p0_surface_index, real_point2d const *p1, long p1_surface_index, struct path_collision_result *result) { boolean collision; structure_test_line2d_depth++; collision = structure_test_line2d(structure, ignore_broken_surfaces, p0, p0_surface_index, p1, p1_surface_index, result); structure_test_line2d_depth--; return collision; })
+HALO2(static boolean structure_test_line2d_nested(struct structure_bsp const *structure, boolean ignore_broken_surfaces, real_point2d const *p0, int32_t p0_surface_index, real_point2d const *p1, int32_t p1_surface_index, struct path_collision_result *result) { boolean collision; structure_test_line2d_depth++; collision = structure_test_line2d(structure, ignore_broken_surfaces, p0, p0_surface_index, p1, p1_surface_index, result); structure_test_line2d_depth--; return collision; })
 
 boolean structure_test_line2d(
 	struct structure_bsp const *structure,

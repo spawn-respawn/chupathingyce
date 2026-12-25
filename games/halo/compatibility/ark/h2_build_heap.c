@@ -22,13 +22,13 @@ through in the heap's blocks).
 #include "../../../../port/third_party/tlsf/tlsf.h"
 #ifdef HALO_VITA
 /* (port/vita/host/vita_main.c) */
-void *vita_host_block_alloc(const char *name, unsigned long size, int *uid);
+void *vita_host_block_alloc(const char *name, uint32_t size, int *uid);
 void vita_host_block_free(int uid);
-unsigned long vita_host_free_user_bytes(void);
-void *vita_host_phycont_block_alloc(const char *name, unsigned long size, int *uid);
-void *vita_host_cdram_block_alloc(const char *name, unsigned long size, int *uid);
-unsigned long vita_host_free_phycont_bytes(void);
-unsigned long vita_host_free_cdram_bytes(void);
+uint32_t vita_host_free_user_bytes(void);
+void *vita_host_phycont_block_alloc(const char *name, uint32_t size, int *uid);
+void *vita_host_cdram_block_alloc(const char *name, uint32_t size, int *uid);
+uint32_t vita_host_free_phycont_bytes(void);
+uint32_t vita_host_free_cdram_bytes(void);
 #else
 #include <sys/mman.h>
 #ifdef _WIN32
@@ -96,13 +96,13 @@ the harness 64 MB (HALO_H2_BUILD_HEAP_MB either way) */
 struct heap_block
 {
 	unsigned char *base;
-	unsigned long bytes;
+	uint32_t bytes;
 	int uid;
 	/* (the small blocks) its pool in the heap, and the bytes given out in it */
 	pool_t pool;
-	unsigned long in_use;
+	uint32_t in_use;
 	/* (the large ones) the bytes asked for */
-	unsigned long size;
+	uint32_t size;
 };
 
 /* ---------- globals */
@@ -114,40 +114,40 @@ struct user_heap
 	int active;
 	tlsf_t heap;
 	struct heap_block blocks[BUILD_HEAP_MAXIMUM_BLOCKS];
-	long block_count;
+	int32_t block_count;
 	struct heap_block large[BUILD_HEAP_MAXIMUM_LARGE];
-	long large_count;
+	int32_t large_count;
 	/* the blocks' bytes, now and at most */
-	unsigned long block_bytes, block_peak;
+	uint32_t block_bytes, block_peak;
 	/* bytes given out now and at most since the build began; allocations
 	the heap had no room for (the C heap's) */
-	unsigned long in_use, peak, refused;
-	long limit_mb;
+	uint32_t in_use, peak, refused;
+	int32_t limit_mb;
 	int trace;
 	/* memory blocks made since the build began */
-	unsigned long blocks_made;
+	uint32_t blocks_made;
 	/* large allocations refused outright since the build began (no room in
 	the heap, too large for the C heap): h2_build_heap_refused_large */
-	unsigned long refused_large;
+	uint32_t refused_large;
 	/* (the instance's own: the builder's or the derive arena's,
 	h2_derive_heap_*) its name for the blocks, its small blocks' bytes and
 	the size from which an allocation has a block of its own (0: none, all
 	in the small blocks); the arena's: the threads whose allocations are
 	its, its fixed room (MB), allocations it had no room for */
 	char const *name;
-	unsigned long small_block_bytes, large_from;
+	uint32_t small_block_bytes, large_from;
 	int derive;
 	pthread_t owners[4];
 	int owner_count;
-	unsigned long failures;
+	uint32_t failures;
 	/* (h3vita, h2_build_heap_video_memory) video memory (CDRAM) as a block's
 	source once user RAM is at its floor - a Halo 3 level's make, whose peak
 	the Vita's user RAM has no room for -; the bytes of such blocks now and
 	at most; their uids (block_put tells them by it) */
 	int video_memory;
-	unsigned long cdram_bytes, cdram_peak;
+	uint32_t cdram_bytes, cdram_peak;
 	int cdram_uids[BUILD_HEAP_MAXIMUM_BLOCKS + BUILD_HEAP_MAXIMUM_LARGE];
-	long cdram_count;
+	int32_t cdram_count;
 };
 
 static struct user_heap build_heap_state = { PTHREAD_MUTEX_INITIALIZER, 0, NULL, { { NULL } }, 0, { { NULL } }, 0, 0, 0, 0, 0, 0,
@@ -165,7 +165,7 @@ static struct
 
 /* ---------- private code */
 
-static void *block_get(struct user_heap *h, unsigned long bytes, int *uid)
+static void *block_get(struct user_heap *h, uint32_t bytes, int *uid)
 {
 	h->blocks_made++;
 	if (h->derive)
@@ -178,8 +178,8 @@ static void *block_get(struct user_heap *h, unsigned long bytes, int *uid)
 	an insider.5 tester's Vita died mid-make of Zanzibar after Turf at 6 MB
 	free, with no dump) */
 	{
-		unsigned long free_bytes = vita_host_free_user_bytes();
-		static unsigned long said;
+		uint32_t free_bytes = vita_host_free_user_bytes();
+		static uint32_t said;
 
 		/* (the contiguous main memory first - cached, a pool of its own
 		beside the 256 MB of user RAM: the derive arena's room is then not
@@ -188,7 +188,7 @@ static void *block_get(struct user_heap *h, unsigned long bytes, int *uid)
 		more; a BSP's world read during the play finds it the arena's. Whole
 		megabytes: a block of 1 MB or more that wastes no more than an
 		eighth rounded up) */
-		unsigned long rounded = (bytes + 0xFFFFFUL) & ~0xFFFFFUL;
+		uint32_t rounded = (bytes + 0xFFFFFUL) & ~0xFFFFFUL;
 
 		if (bytes >= 0x100000UL && rounded - bytes <= bytes / 8)
 		{
@@ -199,20 +199,20 @@ static void *block_get(struct user_heap *h, unsigned long bytes, int *uid)
 		}
 		/* (then user RAM: never below DERIVE_HEAP_PLAY_MB free for the
 		arena, BUILD_HEAP_VITA_FLOOR_MB for the builder) */
-		if (free_bytes < bytes + (unsigned long)(h->derive ? DERIVE_HEAP_PLAY_MB : BUILD_HEAP_VITA_FLOOR_MB) * 1024UL * 1024UL)
+		if (free_bytes < bytes + (uint32_t)(h->derive ? DERIVE_HEAP_PLAY_MB : BUILD_HEAP_VITA_FLOOR_MB) * 1024UL * 1024UL)
 		{
 			/* (video memory, when the build may: CDRAM the CPU reads
 			uncached - slower - but the make goes on where it would have
 			stopped; never below BUILD_HEAP_CDRAM_MARGIN_MB of it) */
-			if (h->video_memory && h->cdram_count < (long)(sizeof(h->cdram_uids) / sizeof(h->cdram_uids[0])) &&
-				vita_host_free_cdram_bytes() >= bytes + (unsigned long)BUILD_HEAP_CDRAM_MARGIN_MB * 1024UL * 1024UL)
+			if (h->video_memory && h->cdram_count < (int32_t)(sizeof(h->cdram_uids) / sizeof(h->cdram_uids[0])) &&
+				vita_host_free_cdram_bytes() >= bytes + (uint32_t)BUILD_HEAP_CDRAM_MARGIN_MB * 1024UL * 1024UL)
 			{
 				void *base = vita_host_cdram_block_alloc(h->name, bytes, uid);
 
 				if (base)
 				{
 					if (!h->cdram_count)
-						platform_log("%s: user RAM at its floor (%lu KB free): blocks from video memory (CDRAM) from here, %lu KB of it free",
+						platform_log("%s: user RAM at its floor (%u KB free): blocks from video memory (CDRAM) from here, %u KB of it free",
 							h->name, free_bytes / 1024, vita_host_free_cdram_bytes() / 1024);
 					h->cdram_uids[h->cdram_count++] = *uid;
 					h->cdram_bytes += bytes;
@@ -222,7 +222,7 @@ static void *block_get(struct user_heap *h, unsigned long bytes, int *uid)
 				}
 			}
 			if (said++ < 4)
-				platform_log("%s: a %lu KB block refused: no contiguous main memory for it, %lu KB of user RAM free, %d MB kept "
+				platform_log("%s: a %u KB block refused: no contiguous main memory for it, %u KB of user RAM free, %d MB kept "
 					"for the rest of the game", h->name, bytes / 1024, free_bytes / 1024,
 					(int)(h->derive ? DERIVE_HEAP_PLAY_MB : BUILD_HEAP_VITA_FLOOR_MB));
 			*uid = -1;
@@ -238,13 +238,13 @@ static void *block_get(struct user_heap *h, unsigned long bytes, int *uid)
 #endif
 }
 
-static void block_put(struct user_heap *h, void *base, unsigned long bytes, int uid)
+static void block_put(struct user_heap *h, void *base, uint32_t bytes, int uid)
 {
 	if (h->derive)
 		halo_stall_note("derive arena: a block given back (bytes)", bytes, 0);
 #ifdef HALO_VITA
 	{
-		long k;
+		int32_t k;
 
 		(void)base;
 		for (k = 0; k < h->cdram_count; k++)
@@ -264,7 +264,7 @@ static void block_put(struct user_heap *h, void *base, unsigned long bytes, int 
 #endif
 }
 
-static unsigned long limit_bytes(struct user_heap *h)
+static uint32_t limit_bytes(struct user_heap *h)
 {
 	if (h->limit_mb < 0)
 	{
@@ -276,7 +276,7 @@ static unsigned long limit_bytes(struct user_heap *h)
 		{
 			/* (what this build may have of what is free now, with what the
 			heap already holds) */
-			long free_mb = (long)(vita_host_free_user_bytes() / (1024 * 1024)) + (long)(h->block_bytes / (1024 * 1024));
+			int32_t free_mb = (int32_t)(vita_host_free_user_bytes() / (1024 * 1024)) + (int32_t)(h->block_bytes / (1024 * 1024));
 
 			h->limit_mb = free_mb > BUILD_HEAP_VITA_MARGIN_MB ? free_mb - BUILD_HEAP_VITA_MARGIN_MB : 0;
 			/* (at least 48 MB tried: Vita3K's free figure does not follow
@@ -286,11 +286,11 @@ static unsigned long limit_bytes(struct user_heap *h)
 				h->limit_mb = 48;
 		}
 		/* (and the contiguous main memory free now, block_get's first) */
-		h->limit_mb += (long)(vita_host_free_phycont_bytes() / (1024 * 1024));
+		h->limit_mb += (int32_t)(vita_host_free_phycont_bytes() / (1024 * 1024));
 		/* (and the video memory, when the build may take blocks of it) */
 		if (h->video_memory)
 		{
-			long cdram_mb = (long)(vita_host_free_cdram_bytes() / (1024 * 1024));
+			int32_t cdram_mb = (int32_t)(vita_host_free_cdram_bytes() / (1024 * 1024));
 
 			h->limit_mb += cdram_mb > BUILD_HEAP_CDRAM_MARGIN_MB ? cdram_mb - BUILD_HEAP_CDRAM_MARGIN_MB : 0;
 		}
@@ -308,10 +308,10 @@ static unsigned long limit_bytes(struct user_heap *h)
 		if (h->limit_mb < 0)
 			h->limit_mb = 0;
 	}
-	return (unsigned long)h->limit_mb * 1024 * 1024;
+	return (uint32_t)h->limit_mb * 1024 * 1024;
 }
 
-static void blocks_added(struct user_heap *h, unsigned long bytes)
+static void blocks_added(struct user_heap *h, uint32_t bytes)
 {
 	h->block_bytes += bytes;
 	if (h->block_bytes > h->block_peak)
@@ -319,9 +319,9 @@ static void blocks_added(struct user_heap *h, unsigned long bytes)
 }
 
 /* the small block pointer lies in (-1: none) */
-static long small_block_of(struct user_heap *h, void const *pointer)
+static int32_t small_block_of(struct user_heap *h, void const *pointer)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h->block_count; i++)
 	{
@@ -333,9 +333,9 @@ static long small_block_of(struct user_heap *h, void const *pointer)
 }
 
 /* the large allocation pointer is (-1: none) */
-static long large_of(struct user_heap *h, void const *pointer)
+static int32_t large_of(struct user_heap *h, void const *pointer)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h->large_count; i++)
 	{
@@ -354,7 +354,7 @@ static int owns_unlocked(struct user_heap *h, void const *pointer)
 with no memory */
 static int grow_unlocked(struct user_heap *h)
 {
-	unsigned long bytes = h->small_block_bytes;
+	uint32_t bytes = h->small_block_bytes;
 	unsigned char *base;
 	pool_t pool;
 	int uid = -1;
@@ -389,7 +389,7 @@ static int grow_unlocked(struct user_heap *h)
 /* every small block given back (nothing of them in use) */
 static void small_blocks_release_unlocked(struct user_heap *h)
 {
-	long i;
+	int32_t i;
 
 	h->heap = NULL;
 	for (i = h->block_count - 1; i >= 0; i--)
@@ -406,7 +406,7 @@ static void trace_note(void *pointer, int add)
 	struct user_heap *h = &build_heap_state;
 
 #ifndef HALO_VITA
-	unsigned long slot, probe;
+	uint32_t slot, probe;
 
 	if (h->trace < 0)
 		h->trace = getenv("HALO_H2_BUILD_HEAP_TRACE") && atoi(getenv("HALO_H2_BUILD_HEAP_TRACE"));
@@ -423,7 +423,7 @@ static void trace_note(void *pointer, int add)
 			return;
 		}
 	}
-	slot = ((unsigned long)pointer >> 4) * 2654435761UL % BUILD_HEAP_TRACE_SLOTS;
+	slot = ((uint32_t)pointer >> 4) * 2654435761UL % BUILD_HEAP_TRACE_SLOTS;
 	for (probe = 0; probe < BUILD_HEAP_TRACE_SLOTS; probe++, slot = (slot + 1) % BUILD_HEAP_TRACE_SLOTS)
 	{
 		if (add && (!build_heap_trace[slot].pointer || build_heap_trace[slot].pointer == (void *)1))
@@ -456,8 +456,8 @@ static void trace_log_live(void)
 	struct user_heap *h = &build_heap_state;
 
 #ifndef HALO_VITA
-	unsigned long slot;
-	long logged = 0;
+	uint32_t slot;
+	int32_t logged = 0;
 
 	if (!build_heap_trace)
 		return;
@@ -465,9 +465,9 @@ static void trace_log_live(void)
 	{
 		if (build_heap_trace[slot].pointer && build_heap_trace[slot].pointer != (void *)1)
 		{
-			platform_log("h2 build heap: still held: %p (%lu bytes) from %p %p %p %p %p", build_heap_trace[slot].pointer,
+			platform_log("h2 build heap: still held: %p (%u bytes) from %p %p %p %p %p", build_heap_trace[slot].pointer,
 				large_of(h, build_heap_trace[slot].pointer) >= 0 ? h->large[large_of(h, build_heap_trace[slot].pointer)].size :
-				(unsigned long)tlsf_block_size(build_heap_trace[slot].pointer),
+				(uint32_t)tlsf_block_size(build_heap_trace[slot].pointer),
 				build_heap_trace[slot].frames[0], build_heap_trace[slot].frames[1], build_heap_trace[slot].frames[2],
 				build_heap_trace[slot].frames[3], build_heap_trace[slot].frames[4]);
 			logged++;
@@ -482,8 +482,8 @@ void h2_build_heap_trace_log(char const *when)
 {
 #ifndef HALO_VITA
 	enum { SITES = 4096, TOP = 20 };
-	static struct { void *a, *b; unsigned long bytes, count; } sites[SITES];
-	unsigned long slot, used = 0, i, j;
+	static struct { void *a, *b; uint32_t bytes, count; } sites[SITES];
+	uint32_t slot, used = 0, i, j;
 	struct user_heap *h = &build_heap_state;   /* (the build's: the trace is its) */
 
 	pthread_mutex_lock(&h->lock);
@@ -496,11 +496,11 @@ void h2_build_heap_trace_log(char const *when)
 	for (slot = 0; slot < BUILD_HEAP_TRACE_SLOTS; slot++)
 	{
 		void *pointer = build_heap_trace[slot].pointer;
-		unsigned long bytes;
+		uint32_t bytes;
 
 		if (!pointer || pointer == (void *)1)
 			continue;
-		bytes = large_of(h, pointer) >= 0 ? h->large[large_of(h, pointer)].size : (unsigned long)tlsf_block_size(pointer);
+		bytes = large_of(h, pointer) >= 0 ? h->large[large_of(h, pointer)].size : (uint32_t)tlsf_block_size(pointer);
 		for (i = 0; i < used; i++)
 			if (sites[i].a == build_heap_trace[slot].frames[1] && sites[i].b == build_heap_trace[slot].frames[2])
 				break;
@@ -517,7 +517,7 @@ void h2_build_heap_trace_log(char const *when)
 	}
 	for (j = 0; j < TOP && j < used; j++)
 	{
-		unsigned long best = j;
+		uint32_t best = j;
 
 		for (i = j + 1; i < used; i++)
 			if (sites[i].bytes > sites[best].bytes)
@@ -528,7 +528,7 @@ void h2_build_heap_trace_log(char const *when)
 			sites[j] = sites[best];
 			sites[best] = sites[SITES - 1];
 		}
-		platform_log("h2 build heap at %s: %lu KB in %lu from %p %p", when, sites[j].bytes / 1024, sites[j].count,
+		platform_log("h2 build heap at %s: %u KB in %u from %p %p", when, sites[j].bytes / 1024, sites[j].count,
 			sites[j].a, sites[j].b);
 	}
 	pthread_mutex_unlock(&h->lock);
@@ -546,7 +546,7 @@ static void *allocate_unlocked(struct user_heap *h, size_t size)
 	if (h->large_from && size >= h->large_from)
 	{
 		/* (a block of its own, whole pages) */
-		unsigned long bytes = ((unsigned long)size + BUILD_HEAP_PAGE - 1) & ~(unsigned long)(BUILD_HEAP_PAGE - 1);
+		uint32_t bytes = ((uint32_t)size + BUILD_HEAP_PAGE - 1) & ~(uint32_t)(BUILD_HEAP_PAGE - 1);
 		int uid = -1;
 
 		if (h->large_count < BUILD_HEAP_MAXIMUM_LARGE && h->block_bytes + bytes <= limit_bytes(h))
@@ -559,7 +559,7 @@ static void *allocate_unlocked(struct user_heap *h, size_t size)
 			large->base = p;
 			large->bytes = bytes;
 			large->uid = uid;
-			large->size = (unsigned long)size;
+			large->size = (uint32_t)size;
 			blocks_added(h, bytes);
 			h->in_use += bytes;
 		}
@@ -571,8 +571,8 @@ static void *allocate_unlocked(struct user_heap *h, size_t size)
 		else if (h->heap && size < h->small_block_bytes &&
 			(p = tlsf_memalign(h->heap, BUILD_HEAP_ALIGNMENT, size)) != NULL)
 		{
-			long block = small_block_of(h, p);
-			unsigned long bytes = (unsigned long)tlsf_block_size(p);
+			int32_t block = small_block_of(h, p);
+			uint32_t bytes = (uint32_t)tlsf_block_size(p);
 
 			if (block >= 0)
 				h->blocks[block].in_use += bytes;
@@ -581,7 +581,7 @@ static void *allocate_unlocked(struct user_heap *h, size_t size)
 	}
 	else
 	{
-		long block;
+		int32_t block;
 
 		if (h->heap)
 			p = tlsf_memalign(h->heap, BUILD_HEAP_ALIGNMENT, size);
@@ -589,7 +589,7 @@ static void *allocate_unlocked(struct user_heap *h, size_t size)
 			p = tlsf_memalign(h->heap, BUILD_HEAP_ALIGNMENT, size);
 		if (p && (block = small_block_of(h, p)) >= 0)
 		{
-			unsigned long bytes = (unsigned long)tlsf_block_size(p);
+			uint32_t bytes = (uint32_t)tlsf_block_size(p);
 
 			h->blocks[block].in_use += bytes;
 			h->in_use += bytes;
@@ -607,15 +607,15 @@ static void *allocate_unlocked(struct user_heap *h, size_t size)
 		h->refused++;
 		if (getenv("HALO_H2_DEBUG"))
 		{
-			unsigned long small = 0, small_used = 0, large = 0;
-			long i;
+			uint32_t small = 0, small_used = 0, large = 0;
+			int32_t i;
 
 			for (i = 0; i < h->block_count; i++)
 				small += h->blocks[i].bytes, small_used += h->blocks[i].in_use;
 			for (i = 0; i < h->large_count; i++)
 				large += h->large[i].bytes;
-			platform_log("h2 build heap: %lu bytes refused (%lu KB in use, %lu KB of blocks: %ld small %lu KB holding %lu KB, %ld large %lu KB; "
-				"room %ld MB)", (unsigned long)size, h->in_use / 1024, h->block_bytes / 1024, h->block_count,
+			platform_log("h2 build heap: %u bytes refused (%u KB in use, %u KB of blocks: %d small %u KB holding %u KB, %d large %u KB; "
+				"room %d MB)", (uint32_t)size, h->in_use / 1024, h->block_bytes / 1024, h->block_count,
 				small / 1024, small_used / 1024, h->large_count, large / 1024, h->limit_mb);
 		}
 	}
@@ -623,16 +623,16 @@ static void *allocate_unlocked(struct user_heap *h, size_t size)
 }
 
 /* the bytes of the heap's allocation at pointer that may be read */
-static unsigned long size_unlocked(struct user_heap *h, void *pointer)
+static uint32_t size_unlocked(struct user_heap *h, void *pointer)
 {
-	long large = large_of(h, pointer);
+	int32_t large = large_of(h, pointer);
 
-	return large >= 0 ? h->large[large].size : (unsigned long)tlsf_block_size(pointer);
+	return large >= 0 ? h->large[large].size : (uint32_t)tlsf_block_size(pointer);
 }
 
 static void release_unlocked(struct user_heap *h, void *pointer)
 {
-	long large = large_of(h, pointer);
+	int32_t large = large_of(h, pointer);
 
 	if (h == &build_heap_state)
 		trace_note(pointer, 0);
@@ -647,8 +647,8 @@ static void release_unlocked(struct user_heap *h, void *pointer)
 	}
 	else
 	{
-		long block = small_block_of(h, pointer);
-		unsigned long bytes = (unsigned long)tlsf_block_size(pointer);
+		int32_t block = small_block_of(h, pointer);
+		uint32_t bytes = (uint32_t)tlsf_block_size(pointer);
 
 		if (block >= 0)
 			h->blocks[block].in_use = h->blocks[block].in_use > bytes ? h->blocks[block].in_use - bytes : 0;
@@ -676,7 +676,7 @@ static void release_unlocked(struct user_heap *h, void *pointer)
 /* (a build's allocations that got no memory at all - neither the heap's
 nor the C heap's - but those of 4 MB or more its large buffers try less
 for: h2_build_heap_failed) */
-static unsigned long build_failed_count, build_failed_first;
+static uint32_t build_failed_count, build_failed_first;
 /* (h2_build_heap_unit) the part each thread makes now, and the one the first
 of those allocations was made for: what a failed make names */
 static __thread char build_unit_now[96];
@@ -697,11 +697,11 @@ heap's (with HALO_HEAP_CENSUS=1): the last pair logged is the peak's. The
 harness only (the Vita's own figures: platform_memory_log). */
 #if !defined(HALO_VITA)
 #include <unistd.h>
-void platform_heap_usage(unsigned long *in_use, unsigned long *capacity);
+void platform_heap_usage(uint32_t *in_use, uint32_t *capacity);
 void platform_heap_census_log(const char *when);
 extern char const *volatile h2_level_phase_last;
-unsigned long h2_cache_chunks_kept_bytes(void);
-unsigned long h2_level_world_ahead_bytes(void);
+uint32_t h2_cache_chunks_kept_bytes(void);
+uint32_t h2_level_world_ahead_bytes(void);
 unsigned long long vita_host_time_us(void);
 
 static struct
@@ -710,11 +710,11 @@ static struct
 	int detail;
 	pthread_t thread;
 	unsigned long long started, at;
-	unsigned long most, build, derive, c_heap, snapshot;
+	uint32_t most, build, derive, c_heap, snapshot;
 	char const *phase;
 	/* (the most less what the make gives back when the heap has none: the
 	kept chunks, the sections made ahead - its own, inelastic) */
-	unsigned long own_most, own_build, own_c_heap;
+	uint32_t own_most, own_build, own_c_heap;
 	unsigned long long own_at;
 	char const *own_phase;
 } peak_sample;
@@ -724,13 +724,13 @@ static void *peak_sample_loop(void *argument)
 	(void)argument;
 	while (__atomic_load_n(&peak_sample.run, __ATOMIC_ACQUIRE))
 	{
-		unsigned long c_heap = 0, capacity = 0, build = build_heap_state.in_use, derive = derive_heap_state.in_use, total;
+		uint32_t c_heap = 0, capacity = 0, build = build_heap_state.in_use, derive = derive_heap_state.in_use, total;
 
 		platform_heap_usage(&c_heap, &capacity);
 		total = build + derive + c_heap;
 		{
-			unsigned long elastic = h2_cache_chunks_kept_bytes() + h2_level_world_ahead_bytes();
-			unsigned long own = total > elastic ? total - elastic : 0;
+			uint32_t elastic = h2_cache_chunks_kept_bytes() + h2_level_world_ahead_bytes();
+			uint32_t own = total > elastic ? total - elastic : 0;
 
 			if (own > peak_sample.own_most)
 			{
@@ -745,7 +745,7 @@ static void *peak_sample_loop(void *argument)
 					char when[160];
 
 					peak_sample.snapshot = own;
-					snprintf(when, sizeof(when), "the make's own most so far (%lu KB, after %s)", own / 1024, peak_sample.own_phase);
+					snprintf(when, sizeof(when), "the make's own most so far (%u KB, after %s)", own / 1024, peak_sample.own_phase);
 					platform_log("h2 peak: %s - who holds it:", when);
 					h2_build_heap_trace_log(when);
 					platform_heap_census_log(when);
@@ -786,11 +786,11 @@ static void peak_sample_end(void)
 		return;
 	__atomic_store_n(&peak_sample.run, 0, __ATOMIC_RELEASE);
 	pthread_join(peak_sample.thread, NULL);
-	platform_log("h2 peak: %lu KB at most together (the build's heap %lu KB, the derive arena %lu KB, the C heap %lu KB), %.0f ms into "
+	platform_log("h2 peak: %u KB at most together (the build's heap %u KB, the derive arena %u KB, the C heap %u KB), %.0f ms into "
 		"the build, after %s", peak_sample.most / 1024, peak_sample.build / 1024, peak_sample.derive / 1024, peak_sample.c_heap / 1024,
 		(peak_sample.at - peak_sample.started) / 1000.0, peak_sample.phase ? peak_sample.phase : "?");
-	platform_log("h2 peak: %lu KB at most without the kept chunks and the sections made ahead (given back when the heap has "
-		"none): the build's heap %lu KB, the C heap %lu KB, %.0f ms into the build, after %s", peak_sample.own_most / 1024,
+	platform_log("h2 peak: %u KB at most without the kept chunks and the sections made ahead (given back when the heap has "
+		"none): the build's heap %u KB, the C heap %u KB, %.0f ms into the build, after %s", peak_sample.own_most / 1024,
 		peak_sample.own_build / 1024, peak_sample.own_c_heap / 1024, (peak_sample.own_at - peak_sample.started) / 1000.0,
 		peak_sample.own_phase ? peak_sample.own_phase : "?");
 }
@@ -856,7 +856,7 @@ void h2_build_heap_begin(void)
 
 void h2_build_heap_end(void)
 {
-	unsigned long in_use, peak, blocks, blocks_now, refused;
+	uint32_t in_use, peak, blocks, blocks_now, refused;
 
 	peak_sample_end();
 
@@ -873,8 +873,8 @@ void h2_build_heap_end(void)
 		small_blocks_release_unlocked(&build_heap_state);
 	blocks_now = build_heap_state.block_bytes;
 	pthread_mutex_unlock(&build_heap_state.lock);
-	platform_log("h2 level: the build's own heap (user RAM): %lu KB at most in %lu KB of blocks at most (room %ld MB, %lu "
-		"blocks made, %lu KB of video memory at most), %lu KB still held (%lu KB of blocks kept), %lu allocations it had no room for (the C heap's)",
+	platform_log("h2 level: the build's own heap (user RAM): %u KB at most in %u KB of blocks at most (room %d MB, %u "
+		"blocks made, %u KB of video memory at most), %u KB still held (%u KB of blocks kept), %u allocations it had no room for (the C heap's)",
 		peak / 1024, blocks / 1024, build_heap_state.limit_mb, build_heap_state.blocks_made, build_heap_state.cdram_peak / 1024, in_use / 1024,
 		blocks_now / 1024, refused);
 }
@@ -907,14 +907,14 @@ static int derive_thread(void)
 /* (the derive arena, h2_derive_heap_make_begin/figures) the calling
 thread's make: its largest allocation, and the arena's bytes in use at most
 while it ran */
-static __thread unsigned long derive_make_largest, derive_make_peak;
+static __thread uint32_t derive_make_largest, derive_make_peak;
 
 void h2_derive_heap_make_begin(void)
 {
 	derive_make_largest = derive_make_peak = 0;
 }
 
-void h2_derive_heap_make_figures(unsigned long *largest, unsigned long *peak)
+void h2_derive_heap_make_figures(uint32_t *largest, uint32_t *peak)
 {
 	*largest = derive_make_largest;
 	*peak = derive_make_peak;
@@ -931,14 +931,14 @@ static void *derive_allocate(size_t size)
 	p = allocate_unlocked(&derive_heap_state, size);
 	if (!p)
 		derive_heap_state.failures++;
-	if ((unsigned long)size > derive_make_largest)
-		derive_make_largest = (unsigned long)size;
+	if ((uint32_t)size > derive_make_largest)
+		derive_make_largest = (uint32_t)size;
 	if (derive_heap_state.in_use > derive_make_peak)
 		derive_make_peak = derive_heap_state.in_use;
 	pthread_mutex_unlock(&derive_heap_state.lock);
 	if (!p)
-		platform_log("h2 derive heap: NO ROOM for %lu bytes (%lu KB in use of %ld MB, %lu KB of blocks): the arena is too small "
-			"- a sizing bug", (unsigned long)size, derive_heap_state.in_use / 1024, derive_heap_state.limit_mb,
+		platform_log("h2 derive heap: NO ROOM for %u bytes (%u KB in use of %d MB, %u KB of blocks): the arena is too small "
+			"- a sizing bug", (uint32_t)size, derive_heap_state.in_use / 1024, derive_heap_state.limit_mb,
 			derive_heap_state.block_bytes / 1024);
 #ifndef HALO_VITA
 	/* (harness, HALO_H2_DERIVED_DEBUG=1: an allocation of 4 MB or more, its callers) */
@@ -947,7 +947,7 @@ static void *derive_allocate(size_t size)
 		void *frames[8];
 		int count = backtrace(frames, 8);
 
-		platform_log("h2 derive heap: %lu bytes %s, from %p %p %p %p %p %p", (unsigned long)size, p ? "given" : "REFUSED",
+		platform_log("h2 derive heap: %u bytes %s, from %p %p %p %p %p %p", (uint32_t)size, p ? "given" : "REFUSED",
 			count > 1 ? frames[1] : NULL, count > 2 ? frames[2] : NULL, count > 3 ? frames[3] : NULL, count > 4 ? frames[4] : NULL,
 			count > 5 ? frames[5] : NULL, count > 6 ? frames[6] : NULL);
 	}
@@ -1023,7 +1023,7 @@ static void *failed_note(void *p, size_t size)
 		pthread_mutex_lock(&build_heap_state.lock);
 		if (!build_failed_count++)
 		{
-			build_failed_first = (unsigned long)size;
+			build_failed_first = (uint32_t)size;
 			snprintf(build_failed_unit, sizeof(build_failed_unit), "%s", build_unit_now);
 		}
 		pthread_mutex_unlock(&build_heap_state.lock);
@@ -1041,9 +1041,9 @@ char const *h2_build_heap_failed_unit(void)
 	return build_failed_unit;
 }
 
-unsigned long h2_build_heap_failed(unsigned long *first_size)
+uint32_t h2_build_heap_failed(uint32_t *first_size)
 {
-	unsigned long count;
+	uint32_t count;
 
 	pthread_mutex_lock(&build_heap_state.lock);
 	count = build_failed_count;
@@ -1074,7 +1074,7 @@ void *h2_build_heap_malloc(size_t size)
 	a full heap would give it: a maker's failure, and the make's, seen by
 	name) */
 	{
-		static __thread long seen;
+		static __thread int32_t seen;
 		char const *fail = HALO_ENV_ONCE("HALO_H2_BUILD_HEAP_FAIL");
 		char const *comma = fail ? strrchr(fail, ',') : NULL;
 
@@ -1112,7 +1112,7 @@ void *h2_build_heap_malloc(size_t size)
 		static int traced;
 		char const *at = HALO_ENV_ONCE("HALO_H2_BUILD_HEAP_TRACE_AT_KB");
 
-		if (!traced && at && active && ((p && atol(at) > 0 && build_heap_state.in_use / 1024 >= (unsigned long)atol(at)) ||
+		if (!traced && at && active && ((p && atol(at) > 0 && build_heap_state.in_use / 1024 >= (uint32_t)atol(at)) ||
 			(!p && atol(at) == 0 && size >= BUILD_HEAP_C_HEAP_MOST)))
 		{
 			traced = 1;
@@ -1150,7 +1150,7 @@ void *h2_build_heap_calloc(size_t count, size_t size)
 void *h2_build_heap_keep(void *pointer)
 {
 	void *copy;
-	unsigned long size = 0;
+	uint32_t size = 0;
 
 	if (!pointer)
 		return pointer;
@@ -1190,7 +1190,7 @@ void h2_build_heap_free(void *pointer)
 void *h2_build_heap_realloc(void *pointer, size_t size)
 {
 	void *moved = NULL;
-	unsigned long old_size;
+	uint32_t old_size;
 
 	if (!pointer)
 		return h2_build_heap_malloc(size);
@@ -1202,7 +1202,7 @@ void *h2_build_heap_realloc(void *pointer, size_t size)
 	/* (the derive arena's, or one its thread grows: moved within it) */
 	if (derive_owns(pointer) || derive_thread())
 	{
-		unsigned long old_size = 0;
+		uint32_t old_size = 0;
 		void *grown;
 
 		if (derive_owns(pointer))
@@ -1225,7 +1225,7 @@ void *h2_build_heap_realloc(void *pointer, size_t size)
 				grown = derive_allocate(size);
 				if (grown)
 				{
-					unsigned long old_bytes;
+					uint32_t old_bytes;
 
 					pthread_mutex_lock(&build_heap_state.lock);
 					old_bytes = size_unlocked(&build_heap_state, pointer);
@@ -1297,9 +1297,9 @@ void *h2_build_heap_realloc(void *pointer, size_t size)
 
 /* (piece H) what the build's heap has left of its room now: 0 if none or no
 build on - what work made ahead may take without the make running short */
-unsigned long h2_build_heap_room_left(void)
+uint32_t h2_build_heap_room_left(void)
 {
-	unsigned long room, left = 0;
+	uint32_t room, left = 0;
 
 	pthread_mutex_lock(&build_heap_state.lock);
 	if (build_heap_state.active)
@@ -1333,7 +1333,7 @@ int h2_build_heap_owns(void const *pointer)
 	return owns;
 }
 
-void h2_build_heap_figures(unsigned long *in_use, unsigned long *peak, unsigned long *blocks)
+void h2_build_heap_figures(uint32_t *in_use, uint32_t *peak, uint32_t *blocks)
 {
 	pthread_mutex_lock(&build_heap_state.lock);
 	*in_use = build_heap_state.in_use;
@@ -1342,9 +1342,9 @@ void h2_build_heap_figures(unsigned long *in_use, unsigned long *peak, unsigned 
 	pthread_mutex_unlock(&build_heap_state.lock);
 }
 
-unsigned long h2_build_heap_refused_large(void)
+uint32_t h2_build_heap_refused_large(void)
 {
-	unsigned long count;
+	uint32_t count;
 
 	pthread_mutex_lock(&build_heap_state.lock);
 	count = build_heap_state.refused_large;
@@ -1367,20 +1367,20 @@ enum
 static struct
 {
 	pthread_mutex_t lock;
-	struct { void *base; unsigned long bytes; int uid; } blocks[USER_BLOCKS_MAXIMUM];
-	long count;
+	struct { void *base; uint32_t bytes; int uid; } blocks[USER_BLOCKS_MAXIMUM];
+	int32_t count;
 } user_blocks = { PTHREAD_MUTEX_INITIALIZER };
 
-void *h2_user_block_alloc(unsigned long size)
+void *h2_user_block_alloc(uint32_t size)
 {
 	return h2_user_block_alloc_named("halo_h2_cache_pieces", size);
 }
 
 /* (kind 0 user RAM - never below USER_BLOCKS_SPARE_MB free -, 1 contiguous
 main memory, 2 video memory) */
-static void *user_block_alloc_kind(char const *name, unsigned long size, int kind)
+static void *user_block_alloc_kind(char const *name, uint32_t size, int kind)
 {
-	unsigned long bytes = (size + BUILD_HEAP_PAGE - 1) & ~(unsigned long)(BUILD_HEAP_PAGE - 1);
+	uint32_t bytes = (size + BUILD_HEAP_PAGE - 1) & ~(uint32_t)(BUILD_HEAP_PAGE - 1);
 	void *base = NULL;
 	int uid = -1, k;
 
@@ -1422,17 +1422,17 @@ static void *user_block_alloc_kind(char const *name, unsigned long size, int kin
 	return base;
 }
 
-void *h2_user_block_alloc_named(char const *name, unsigned long size)
+void *h2_user_block_alloc_named(char const *name, uint32_t size)
 {
 	return user_block_alloc_kind(name, size, 0);
 }
 
-void *h2_phycont_block_alloc_named(char const *name, unsigned long size)
+void *h2_phycont_block_alloc_named(char const *name, uint32_t size)
 {
 	return user_block_alloc_kind(name, size, 1);
 }
 
-void *h2_video_block_alloc_named(char const *name, unsigned long size)
+void *h2_video_block_alloc_named(char const *name, uint32_t size)
 {
 	return user_block_alloc_kind(name, size, 2);
 }
@@ -1442,7 +1442,7 @@ last USER_BLOCKS_SPARE_MB), else the contiguous main memory, else video
 memory (CDRAM, which the CPU reads slower: only what nothing else could
 give - Jolt's, physics_jolt.cpp, rather than the game stopping); given back
 by h2_user_block_free. *where: 0, 1 or 2 as found (NULL: not said) */
-void *h2_any_block_alloc_named(char const *name, unsigned long size, int *where)
+void *h2_any_block_alloc_named(char const *name, uint32_t size, int *where)
 {
 	int kind;
 
@@ -1488,7 +1488,7 @@ int h2_user_block_free(void *data)
 for the derived bitmaps' worker threads during the play (h2_texture_source.c):
 TLSF over user RAM blocks reserved at the level's load, never the C heap */
 
-void h2_derive_heap_begin(long room_mb, long reserve_mb, long block_mb)
+void h2_derive_heap_begin(int32_t room_mb, int32_t reserve_mb, int32_t block_mb)
 {
 	struct user_heap *h = &derive_heap_state;
 
@@ -1500,8 +1500,8 @@ void h2_derive_heap_begin(long room_mb, long reserve_mb, long block_mb)
 	/* (the contiguous main memory - 26 MB the play never takes, block_get's
 	first - counts in full beside it, its blocks given whole megabytes) */
 	{
-		long free_mb = (long)(vita_host_free_user_bytes() / (1024 * 1024));
-		long phycont_mb = (long)(vita_host_free_phycont_bytes() / (1024 * 1024));
+		int32_t free_mb = (int32_t)(vita_host_free_user_bytes() / (1024 * 1024));
+		int32_t phycont_mb = (int32_t)(vita_host_free_phycont_bytes() / (1024 * 1024));
 
 		if (room_mb > phycont_mb + free_mb - DERIVE_HEAP_PLAY_MB)
 			room_mb = phycont_mb + free_mb - DERIVE_HEAP_PLAY_MB;
@@ -1509,13 +1509,13 @@ void h2_derive_heap_begin(long room_mb, long reserve_mb, long block_mb)
 			reserve_mb = phycont_mb + free_mb - DERIVE_HEAP_SPARE_MB;
 		if (reserve_mb < block_mb)
 			reserve_mb = block_mb;
-		platform_log("h2 derive heap: user RAM free %ld MB, contiguous main memory free %ld MB at the level's load: room %ld MB, "
-			"%ld MB reserved", free_mb, phycont_mb, room_mb, reserve_mb);
+		platform_log("h2 derive heap: user RAM free %d MB, contiguous main memory free %d MB at the level's load: room %d MB, "
+			"%d MB reserved", free_mb, phycont_mb, room_mb, reserve_mb);
 	}
 #endif
 	pthread_mutex_lock(&h->lock);
 	h->limit_mb = room_mb > 0 ? room_mb : 0;
-	h->small_block_bytes = (unsigned long)(block_mb > 0 ? block_mb : 8) * 1024UL * 1024UL;
+	h->small_block_bytes = (uint32_t)(block_mb > 0 ? block_mb : 8) * 1024UL * 1024UL;
 	/* (an allocation of DERIVE_HEAP_LARGE_BYTES or more a block of its own:
 	an 8 MB one fit no 8 MB block - NO ROOM on the owner's Vita, Zanzibar) */
 	h->large_from = DERIVE_HEAP_LARGE_BYTES;
@@ -1524,11 +1524,11 @@ void h2_derive_heap_begin(long room_mb, long reserve_mb, long block_mb)
 	h->peak = h->in_use;
 	h->block_peak = h->block_bytes;
 	h->blocks_made = 0;
-	while (h->block_bytes < (unsigned long)reserve_mb * 1024UL * 1024UL && grow_unlocked(h))
+	while (h->block_bytes < (uint32_t)reserve_mb * 1024UL * 1024UL && grow_unlocked(h))
 		;
 	__atomic_store_n(&h->active, 1, __ATOMIC_RELEASE);
 	pthread_mutex_unlock(&h->lock);
-	platform_log("h2 derive heap: %lu KB reserved (contiguous main memory first, then user RAM; room %ld MB, blocks of %ld MB)", h->block_bytes / 1024, h->limit_mb,
+	platform_log("h2 derive heap: %u KB reserved (contiguous main memory first, then user RAM; room %d MB, blocks of %d MB)", h->block_bytes / 1024, h->limit_mb,
 		block_mb);
 }
 
@@ -1546,7 +1546,7 @@ void h2_derive_heap_thread(void)
 void h2_derive_heap_end(void)
 {
 	struct user_heap *h = &derive_heap_state;
-	unsigned long peak, blocks, in_use, failures;
+	uint32_t peak, blocks, in_use, failures;
 
 	pthread_mutex_lock(&h->lock);
 	__atomic_store_n(&h->active, 0, __ATOMIC_RELEASE);
@@ -1558,11 +1558,11 @@ void h2_derive_heap_end(void)
 	if (!in_use && h->heap)
 		small_blocks_release_unlocked(h);
 	pthread_mutex_unlock(&h->lock);
-	platform_log("h2 derive heap: %lu KB at most in %lu KB of blocks at most, %lu KB still held, %lu allocations it had no room "
+	platform_log("h2 derive heap: %u KB at most in %u KB of blocks at most, %u KB still held, %u allocations it had no room "
 		"for%s", peak / 1024, blocks / 1024, in_use / 1024, failures, failures ? " - A SIZING BUG" : "");
 }
 
-void h2_derive_heap_figures(unsigned long *in_use, unsigned long *peak, unsigned long *blocks, unsigned long *failures)
+void h2_derive_heap_figures(uint32_t *in_use, uint32_t *peak, uint32_t *blocks, uint32_t *failures)
 {
 	struct user_heap *h = &derive_heap_state;
 
@@ -1623,34 +1623,34 @@ void *h2_build_heap_realloc(void *pointer, size_t size)
 	return realloc(pointer, size);
 }
 
-void *h2_user_block_alloc(unsigned long size)
+void *h2_user_block_alloc(uint32_t size)
 {
 	(void)size;
 	return NULL;
 }
 
-void *h2_user_block_alloc_named(char const *name, unsigned long size)
-{
-	(void)name;
-	(void)size;
-	return NULL;
-}
-
-void *h2_phycont_block_alloc_named(char const *name, unsigned long size)
+void *h2_user_block_alloc_named(char const *name, uint32_t size)
 {
 	(void)name;
 	(void)size;
 	return NULL;
 }
 
-void *h2_video_block_alloc_named(char const *name, unsigned long size)
+void *h2_phycont_block_alloc_named(char const *name, uint32_t size)
 {
 	(void)name;
 	(void)size;
 	return NULL;
 }
 
-void *h2_any_block_alloc_named(char const *name, unsigned long size, int *where)
+void *h2_video_block_alloc_named(char const *name, uint32_t size)
+{
+	(void)name;
+	(void)size;
+	return NULL;
+}
+
+void *h2_any_block_alloc_named(char const *name, uint32_t size, int *where)
 {
 	(void)name;
 	(void)size;
@@ -1674,12 +1674,12 @@ void h2_build_heap_free(void *pointer)
 	free(pointer);
 }
 
-unsigned long h2_build_heap_room_left(void)
+uint32_t h2_build_heap_room_left(void)
 {
 	return 0xFFFFFFFFUL;
 }
 
-unsigned long h2_build_heap_failed(unsigned long *first_size)
+uint32_t h2_build_heap_failed(uint32_t *first_size)
 {
 	if (first_size)
 		*first_size = 0;
@@ -1707,17 +1707,17 @@ int h2_build_heap_owns(void const *pointer)
 	return 0;
 }
 
-void h2_build_heap_figures(unsigned long *in_use, unsigned long *peak, unsigned long *blocks)
+void h2_build_heap_figures(uint32_t *in_use, uint32_t *peak, uint32_t *blocks)
 {
 	*in_use = *peak = *blocks = 0;
 }
 
-unsigned long h2_build_heap_refused_large(void)
+uint32_t h2_build_heap_refused_large(void)
 {
 	return 0;
 }
 
-void h2_derive_heap_begin(long room_mb, long reserve_mb, long block_mb)
+void h2_derive_heap_begin(int32_t room_mb, int32_t reserve_mb, int32_t block_mb)
 {
 	(void)room_mb;
 	(void)reserve_mb;
@@ -1736,12 +1736,12 @@ void h2_derive_heap_make_begin(void)
 {
 }
 
-void h2_derive_heap_make_figures(unsigned long *largest, unsigned long *peak)
+void h2_derive_heap_make_figures(uint32_t *largest, uint32_t *peak)
 {
 	*largest = *peak = 0;
 }
 
-void h2_derive_heap_figures(unsigned long *in_use, unsigned long *peak, unsigned long *blocks, unsigned long *failures)
+void h2_derive_heap_figures(uint32_t *in_use, uint32_t *peak, uint32_t *blocks, uint32_t *failures)
 {
 	*in_use = *peak = *blocks = *failures = 0;
 }

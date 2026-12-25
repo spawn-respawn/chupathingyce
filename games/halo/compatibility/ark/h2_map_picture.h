@@ -54,6 +54,6 @@ void h2_map_picture_test(char const *name);
 void h2_map_picture_test_frame(void);
 
 /* the textures kept: their count and bytes (the memory cost) */
-void h2_map_picture_usage(long *count, long *bytes);
+void h2_map_picture_usage(int32_t *count, int32_t *bytes);
 
 #endif

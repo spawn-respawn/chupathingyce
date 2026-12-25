@@ -144,7 +144,7 @@ dz], shoot NAME [n], push NAME n vx vy vz, hash, stats.
 
 /* port/linux/src/port_config.c */
 const char *config_string(const char *name);
-extern volatile unsigned long halo_settings_generation;
+extern volatile uint32_t halo_settings_generation;
 void platform_log(const char *format, ...);
 unsigned long long vita_host_time_us(void);
 /* physics.c: world units a tick, each tick */
@@ -152,8 +152,8 @@ extern real global_gravity;
 /* cache_files.c */
 char const *cache_files_map_directory(void);
 /* damage.c */
-void area_of_effect_cause_damage(struct damage_data *damage, long ignore_object_index);
-void damage_data_new(struct damage_data *damage, long definition_index);
+void area_of_effect_cause_damage(struct damage_data *damage, int32_t ignore_object_index);
+void damage_data_new(struct damage_data *damage, int32_t definition_index);
 /* (C99's, which the game's gnu89 headers leave undeclared; sinf, cosf, acosf and atan2f are
 halo_math.h's, the same bits on every port) */
 float sqrtf(float x);
@@ -317,7 +317,7 @@ struct props_joint
 	/* a hinge's name (a string id), and whether a damage section holds it
 	fast until that section is destroyed (the model's damage constraints:
 	the main crane's arm, held by its pin) */
-	unsigned long name_sid;
+	uint32_t name_sid;
 	boolean held;
 	real mass;
 	real_point3d center_of_mass;   /* in the body's node space */
@@ -390,8 +390,8 @@ The same fields, the same values: only where they sit in the struct (a
 static of this file, not the game state) */
 struct props_prop
 {
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	short kind;
 	short state;
 	/* (HALO_PHYSICS_ENGINE=jolt) its body, NONE none (where it was put
@@ -400,7 +400,7 @@ struct props_prop
 	/* the network: moved this tick; ever moved; ticks since it came to rest
 	(NONE: not resting); a client: the tick its copy was last moved
 	(client_moved_time, below) */
-	long rest_ticks;
+	int32_t rest_ticks;
 	/* let through by vehicles this many ticks more (_object_no_collisions_bit
 	set: every machine decides it alike, from the vehicles near) */
 	short passable_ticks;
@@ -438,12 +438,12 @@ struct props_prop
 	real_point3d ride_sum, rest_ride_sum;
 	short particle_count;
 	short still_ticks;
-	long awake_ticks;
+	int32_t awake_ticks;
 	/* (the low frequency test: the middle and the first particle a second
 	ago) */
 	real_point3d creep_middle, creep_corner;
-	long creep_ticks;
-	unsigned long woken;
+	int32_t creep_ticks;
+	uint32_t woken;
 	/* (the shape, in the object's own space: each particle's place; their
 	middle) */
 	real_point3d local[PROPS_MAXIMUM_PARTICLES];
@@ -473,7 +473,7 @@ struct props_prop
 	real_point3d placed;
 	real_vector3d placed_forward, placed_up;
 	/* (the network's: rest_ticks, above) */
-	long client_moved_time;
+	int32_t client_moved_time;
 	/* (Jolt: a round one's radius and half length, in the object's units;
 	its collision model's bounds) */
 	real round_radius, round_half;
@@ -494,8 +494,8 @@ crates) is made on each machine as it is told, at an object index of its
 own, and found by its name */
 struct props_network_state
 {
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	real_point3d position;
 	struct distributed_vector forward;
 	struct distributed_vector up;
@@ -510,8 +510,8 @@ prop's are, the swing bit set): its joints' angles, each joint's axes in
 turn (the main crane's arm and link, a light's two, an awning's one) */
 struct props_network_swing_state
 {
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	real angles[PROPS_MAXIMUM_JOINTS * 2];
 	byte unused[8];
 	word flags;
@@ -560,10 +560,10 @@ static struct
 } props_bodies[PROPS_BODIES];
 
 /* (the swinging props, later in the file) */
-static void props_swing_note_damage(long object_index, struct damage_data const *damage);
+static void props_swing_note_damage(int32_t object_index, struct damage_data const *damage);
 static void props_turn(real_vector3d const *v, real_vector3d const *axis, real angle, real_vector3d *result);
 static void props_matrix_point(real_matrix4x3 const *m, real_point3d const *local, real_point3d *world);
-static boolean props_swing_posed(long object_index);
+static boolean props_swing_posed(int32_t object_index);
 static short props_swings_network_states(struct props_network_state *states, short room, short *cursor, boolean refresh);
 static void props_swing_network_apply(struct props_network_swing_state const *state);
 
@@ -589,14 +589,14 @@ static struct
 	short kind_count;
 	struct props_kind kinds[PROPS_MAXIMUM_KINDS];
 	/* the props of this map (found at its first tick) */
-	unsigned long map_generation;
+	uint32_t map_generation;
 	boolean found;
 	short count;
 	struct props_prop props[PROPS_MAXIMUM];
 	/* by an object's absolute index, its prop's slot plus one */
 	unsigned char slot_by_object[MAXIMUM_OBJECTS_PER_MAP];
-	unsigned long ticks;
-	unsigned long sequence;
+	uint32_t ticks;
+	uint32_t sequence;
 	short refresh_cursor;
 	/* the props still to settle as the map began */
 	short unsettled;
@@ -624,15 +624,15 @@ static struct
 static struct
 {
 	short count;
-	long objects[PROPS_MAXIMUM_MADE];
+	int32_t objects[PROPS_MAXIMUM_MADE];
 } props_made;
 
 static struct
 {
-	unsigned long woken, slept, steps, rays, pushes, blows, lost, sent, received;
-	unsigned long window_ticks;
+	uint32_t woken, slept, steps, rays, pushes, blows, lost, sent, received;
+	uint32_t window_ticks;
 	unsigned long long window_us, window_most_us, busy_us;
-	unsigned long busy_ticks;
+	uint32_t busy_ticks;
 	short most_awake;
 } props_stats;
 
@@ -643,7 +643,7 @@ static short props_tier_value = -1;
 static short props_tier(
 	void)
 {
-	static unsigned long settings_seen;
+	static uint32_t settings_seen;
 
 	if (props_tier_value < 0 || settings_seen != halo_settings_generation)
 	{
@@ -910,23 +910,23 @@ read, nothing solid) */
 /* (the scenario's crates: placements 0x328, palette 0x330, 0x28 each) */
 #define H2_SCENARIO_CRATE_PALETTE 0x330
 
-static real props_read_real(struct h2_cache const *cache, unsigned long address)
+static real props_read_real(struct h2_cache const *cache, uint32_t address)
 {
-	unsigned long bits = h2_cache_read32(cache, address);
+	uint32_t bits = h2_cache_read32(cache, address);
 	real value;
 
 	memcpy(&value, &bits, sizeof(value));
 	return value;
 }
 
-static short props_read_short(struct h2_cache const *cache, unsigned long address)
+static short props_read_short(struct h2_cache const *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 2);
 
 	return p ? (short)(p[0] | (p[1] << 8)) : NONE;
 }
 
-static void props_read_vector(struct h2_cache const *cache, unsigned long address, real *v)
+static void props_read_vector(struct h2_cache const *cache, uint32_t address, real *v)
 {
 	v[0] = props_read_real(cache, address);
 	v[1] = props_read_real(cache, address + 4);
@@ -939,24 +939,24 @@ static void props_kind_log_damage(
 	struct h2_cache_tag const *model,
 	struct props_kind const *kind)
 {
-	long material_count = 0, info_count = 0, section_count = 0, i, r;
-	unsigned long materials, info, sections;
+	int32_t material_count = 0, info_count = 0, section_count = 0, i, r;
+	uint32_t materials, info, sections;
 	char a[64], b[64];
-	unsigned long global_materials[8];
+	uint32_t global_materials[8];
 
 	memset(global_materials, 0, sizeof(global_materials));
 	if (h2_cache_block(cache, model->address + 0x58, 0x14, &material_count, &materials))
 	{
 		for (i = 0; i < material_count; i++)
 		{
-			unsigned long at = materials + 0x14 * i;
+			uint32_t at = materials + 0x14 * i;
 
 			a[0] = b[0] = 0;
 			h2_cache_string(cache, h2_cache_read32(cache, at), a, sizeof(a));
 			h2_cache_string(cache, h2_cache_read32(cache, at + 0xC), b, sizeof(b));
 			if (i < 8)
 				global_materials[i] = h2_cache_read32(cache, at + 0xC);
-			platform_log("h2 physics: %s material %ld '%s': section %d, global '%s' (index %d)", kind->name, i, a,
+			platform_log("h2 physics: %s material %d '%s': section %d, global '%s' (index %d)", kind->name, i, a,
 				(int)props_read_short(cache, at + 6), b, (int)props_read_short(cache, at + 0x10));
 		}
 	}
@@ -967,31 +967,31 @@ static void props_kind_log_damage(
 	}
 	a[0] = 0;
 	h2_cache_string(cache, h2_cache_read32(cache, info + 4), a, sizeof(a));
-	platform_log("h2 physics: %s damage info: flags %lx, indirect material '%s', indirect section %d, vitality %.2f, shield %.2f, "
+	platform_log("h2 physics: %s damage info: flags %x, indirect material '%s', indirect section %d, vitality %.2f, shield %.2f, "
 		"stun %.2f recharge %.2f", kind->name, h2_cache_read32(cache, info), a, (int)props_read_short(cache, info + 8),
 		(double)props_read_real(cache, info + 0x28), (double)props_read_real(cache, info + 0x8C),
 		(double)props_read_real(cache, info + 0x30), (double)props_read_real(cache, info + 0x34));
 	for (i = 0; i < section_count; i++)
 	{
-		unsigned long section = sections + 0x38 * i;
-		long response_count = 0;
-		unsigned long responses;
+		uint32_t section = sections + 0x38 * i;
+		int32_t response_count = 0;
+		uint32_t responses;
 
 		a[0] = 0;
 		h2_cache_string(cache, h2_cache_read32(cache, section), a, sizeof(a));
 		h2_cache_block(cache, section + 0xC, 0x50, &response_count, &responses);
-		platform_log("h2 physics: %s section %ld '%s': flags %lx, vitality share %.3f, stun %.2f recharge %.2f, %ld responses", kind->name,
+		platform_log("h2 physics: %s section %d '%s': flags %x, vitality share %.3f, stun %.2f recharge %.2f, %d responses", kind->name,
 			i, a, h2_cache_read32(cache, section + 4), (double)props_read_real(cache, section + 8),
 			(double)props_read_real(cache, section + 0x14), (double)props_read_real(cache, section + 0x18), response_count);
 		for (r = 0; r < response_count; r++)
 		{
-			unsigned long response = responses + 0x50 * r;
-			long effect = h2_cache_reference(cache, response + 0xC);
+			uint32_t response = responses + 0x50 * r;
+			int32_t effect = h2_cache_reference(cache, response + 0xC);
 
 			a[0] = b[0] = 0;
 			h2_cache_string(cache, h2_cache_read32(cache, response + 0x1C), a, sizeof(a));
 			h2_cache_string(cache, h2_cache_read32(cache, response + 0x3C), b, sizeof(b));
-			platform_log("h2 physics: %s  response %ld: type %d, constraint %d, flags %lx, threshold %.3f, region '%s', state %d, "
+			platform_log("h2 physics: %s  response %d: type %d, constraint %d, flags %x, threshold %.3f, region '%s', state %d, "
 				"delay %.2f, group '%s', total %.3f, effect %s", kind->name, r, (int)props_read_short(cache, response),
 				(int)props_read_short(cache, response + 2), h2_cache_read32(cache, response + 4),
 				(double)props_read_real(cache, response + 8), a, (int)props_read_short(cache, response + 0x20),
@@ -1002,7 +1002,7 @@ static void props_kind_log_damage(
 	/* (every damage effect by the materials') */
 	if (props_log_level() >= 2)
 	{
-		long tags = h2_cache_tag_count(cache);
+		int32_t tags = h2_cache_tag_count(cache);
 
 		for (i = 0; i < tags; i++)
 		{
@@ -1022,9 +1022,9 @@ static void props_kind_log_damage(
 }
 
 /* the rigid body of a phmo node (NONE: none) */
-static long props_body_of_node(struct h2_cache const *cache, unsigned long bodies, long body_count, short node)
+static int32_t props_body_of_node(struct h2_cache const *cache, uint32_t bodies, int32_t body_count, short node)
 {
-	long body;
+	int32_t body;
 
 	for (body = 0; body < body_count; body++)
 	{
@@ -1034,10 +1034,10 @@ static long props_body_of_node(struct h2_cache const *cache, unsigned long bodie
 	return NONE;
 }
 
-static void props_joint_body(struct h2_cache const *cache, unsigned long bodies, long body_count,
+static void props_joint_body(struct h2_cache const *cache, uint32_t bodies, int32_t body_count,
 	struct props_joint *joint)
 {
-	long body = props_body_of_node(cache, bodies, body_count, joint->node);
+	int32_t body = props_body_of_node(cache, bodies, body_count, joint->node);
 	real com[3], inertia[3];
 
 	joint->mass = 1.f;
@@ -1046,16 +1046,16 @@ static void props_joint_body(struct h2_cache const *cache, unsigned long bodies,
 	joint->inertia = 1.f;
 	if (body == NONE)
 		return;
-	body = (long)(bodies + H2_PHMO_RIGID_BODY_SIZE * body);
-	joint->mass = MAX(0.5f, props_read_real(cache, (unsigned long)body + 0x40));
-	joint->damping = PIN(props_read_real(cache, (unsigned long)body + 0x28), 0.f, 4.f);
-	props_read_vector(cache, (unsigned long)body + 0x50, com);
+	body = (int32_t)(bodies + H2_PHMO_RIGID_BODY_SIZE * body);
+	joint->mass = MAX(0.5f, props_read_real(cache, (uint32_t)body + 0x40));
+	joint->damping = PIN(props_read_real(cache, (uint32_t)body + 0x28), 0.f, 4.f);
+	props_read_vector(cache, (uint32_t)body + 0x50, com);
 	joint->center_of_mass.x = com[0];
 	joint->center_of_mass.y = com[1];
 	joint->center_of_mass.z = com[2];
-	inertia[0] = props_read_real(cache, (unsigned long)body + 0x60);
-	inertia[1] = props_read_real(cache, (unsigned long)body + 0x74);
-	inertia[2] = props_read_real(cache, (unsigned long)body + 0x88);
+	inertia[0] = props_read_real(cache, (uint32_t)body + 0x60);
+	inertia[1] = props_read_real(cache, (uint32_t)body + 0x74);
+	inertia[2] = props_read_real(cache, (uint32_t)body + 0x88);
 	/* (about the axis: the diagonal's along it, at least the mass at its
 	centre's distance - the pendulum's) */
 	{
@@ -1093,14 +1093,14 @@ points) */
 static struct
 {
 	short count;
-	long point_count;
+	int32_t point_count;
 	struct props_shape
 	{
 		short type;             /* H2_PHYSICS_JOLT_SHAPE_... */
 		real radius;
 		real a[3], b[3];
 		real half[3], centre[3], axes[9];
-		long first_point;
+		int32_t first_point;
 		short point_count;
 		real friction, restitution;
 	} shapes[PROPS_SHAPES_MOST];
@@ -1111,35 +1111,35 @@ static struct
 
 struct props_shape_blocks
 {
-	long spheres_count, pills_count, boxes_count, polyhedra_count, four_vectors_count, planes_count, lists_count,
+	int32_t spheres_count, pills_count, boxes_count, polyhedra_count, four_vectors_count, planes_count, lists_count,
 		list_shapes_count, multi_spheres_count, mopps_count;
-	unsigned long spheres, pills, boxes, polyhedra, four_vectors, planes, lists, list_shapes, multi_spheres, mopps;
+	uint32_t spheres, pills, boxes, polyhedra, four_vectors, planes, lists, list_shapes, multi_spheres, mopps;
 };
 
 /* the polyhedron's first four-vector in the four-vectors block (a polyhedron
 of more than three takes them there, in turn), and its first plane */
-static void props_polyhedron_starts(struct h2_cache *cache, struct props_shape_blocks const *blocks, long index,
-	long *four_vector, long *plane)
+static void props_polyhedron_starts(struct h2_cache *cache, struct props_shape_blocks const *blocks, int32_t index,
+	int32_t *four_vector, int32_t *plane)
 {
-	long k;
+	int32_t k;
 
 	*four_vector = 0;
 	*plane = 0;
 	for (k = 0; k < index; k++)
 	{
-		unsigned long at = blocks->polyhedra + H2_PHMO_POLYHEDRON_SIZE * (unsigned long)k;
-		long size = (long)h2_cache_read32(cache, at + H2_PHMO_POLYHEDRON_FOUR_VECTORS_SIZE);
+		uint32_t at = blocks->polyhedra + H2_PHMO_POLYHEDRON_SIZE * (uint32_t)k;
+		int32_t size = (int32_t)h2_cache_read32(cache, at + H2_PHMO_POLYHEDRON_FOUR_VECTORS_SIZE);
 
 		if (size > 3)
 			*four_vector += size;
-		*plane += (long)h2_cache_read32(cache, at + 0x110);
+		*plane += (int32_t)h2_cache_read32(cache, at + 0x110);
 	}
 }
 
 /* Havok's radius about a hull: each vertex put out to where its faces' planes,
 each moved out by the radius, meet (the hull Jolt rounds inside by that radius
 is then Havok's: the solid the same) */
-static void props_hull_put_out(real *points, short count, real const *planes, long plane_count, real radius)
+static void props_hull_put_out(real *points, short count, real const *planes, int32_t plane_count, real radius)
 {
 	short v;
 
@@ -1148,7 +1148,7 @@ static void props_hull_put_out(real *points, short count, real const *planes, lo
 		real *p = &points[3 * v];
 		double m[9] = { 0 }, rhs[3] = { 0 }, det;
 		real sum[3] = { 0.f, 0.f, 0.f };
-		long k;
+		int32_t k;
 		short touching = 0;
 
 		for (k = 0; k < plane_count; k++)
@@ -1209,36 +1209,36 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 	short depth, char const *name)
 {
 	struct props_shape *shape;
-	unsigned long at;
+	uint32_t at;
 
 	/* (a bounding volume tree over a shape - Midship's platform's, over its
 	list of five boxes and three polyhedra -: the shape it holds, its type
 	and index at 0x18; the tree itself is not read, Jolt makes its own) */
 	if (type == 15)
 	{
-		unsigned long mopp;
+		uint32_t mopp;
 
 		if (index < 0 || index >= blocks->mopps_count || depth >= PROPS_SHAPE_DEPTH)
 			return FALSE;
-		mopp = blocks->mopps + H2_PHMO_MOPP_SIZE * (unsigned long)index;
+		mopp = blocks->mopps + H2_PHMO_MOPP_SIZE * (uint32_t)index;
 		return props_shape_read(cache, blocks, props_read_short(cache, mopp + 0x18), props_read_short(cache, mopp + 0x1A),
 			(short)(depth + 1), name);
 	}
 	if (type == 14)
 	{
-		unsigned long list;
-		long children, child, first_shared = 0, k;
+		uint32_t list;
+		int32_t children, child, first_shared = 0, k;
 		boolean all = TRUE;
 
 		if (index < 0 || index >= blocks->lists_count || depth >= PROPS_SHAPE_DEPTH)
 			return FALSE;
-		list = blocks->lists + H2_PHMO_LIST_SIZE * (unsigned long)index;
-		children = (long)h2_cache_read32(cache, list + 0x20);
+		list = blocks->lists + H2_PHMO_LIST_SIZE * (uint32_t)index;
+		children = (int32_t)h2_cache_read32(cache, list + 0x20);
 		/* (a list of more than four: its children in the list shapes, after
 		those of the lists before it of more than four) */
 		for (k = 0; k < index; k++)
 		{
-			long before = (long)h2_cache_read32(cache, blocks->lists + H2_PHMO_LIST_SIZE * (unsigned long)k + 0x20);
+			int32_t before = (int32_t)h2_cache_read32(cache, blocks->lists + H2_PHMO_LIST_SIZE * (uint32_t)k + 0x20);
 
 			if (before > 4)
 				first_shared += before;
@@ -1247,8 +1247,8 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 			return FALSE;
 		for (child = 0; child < children; child++)
 		{
-			unsigned long entry = children <= 4 ? list + 0x28 + 0x10 * (unsigned long)child :
-				blocks->list_shapes + H2_PHMO_LIST_SHAPE_SIZE * (unsigned long)(first_shared + child);
+			uint32_t entry = children <= 4 ? list + 0x28 + 0x10 * (uint32_t)child :
+				blocks->list_shapes + H2_PHMO_LIST_SHAPE_SIZE * (uint32_t)(first_shared + child);
 
 			if (!props_shape_read(cache, blocks, props_read_short(cache, entry), props_read_short(cache, entry + 2),
 				(short)(depth + 1), name))
@@ -1268,7 +1268,7 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 	case 0:
 		if (index < 0 || index >= blocks->spheres_count)
 			return FALSE;
-		at = blocks->spheres + H2_PHMO_SPHERE_SIZE * (unsigned long)index;
+		at = blocks->spheres + H2_PHMO_SPHERE_SIZE * (uint32_t)index;
 		shape->type = H2_PHYSICS_JOLT_SHAPE_SPHERE;
 		/* (0xA0 each: the radius 0x38; then a second header, a rotation of
 		three rows from 0x60 - none turned in any map seen, and a sphere has
@@ -1282,7 +1282,7 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 	case 1:
 		if (index < 0 || index >= blocks->pills_count)
 			return FALSE;
-		at = blocks->pills + H2_PHMO_PILL_SIZE * (unsigned long)index;
+		at = blocks->pills + H2_PHMO_PILL_SIZE * (uint32_t)index;
 		shape->type = H2_PHYSICS_JOLT_SHAPE_PILL;
 		shape->radius = props_read_real(cache, at + 0x38);
 		props_read_vector(cache, at + 0x40, shape->a);
@@ -1291,7 +1291,7 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 	case 2:
 		if (index < 0 || index >= blocks->boxes_count)
 			return FALSE;
-		at = blocks->boxes + H2_PHMO_BOX_SIZE * (unsigned long)index;
+		at = blocks->boxes + H2_PHMO_BOX_SIZE * (uint32_t)index;
 		shape->type = H2_PHYSICS_JOLT_SHAPE_BOX;
 		shape->radius = props_read_real(cache, at + 0x38);
 		props_read_vector(cache, at + 0x40, shape->half);
@@ -1302,15 +1302,15 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 		break;
 	case 4:
 	{
-		long size, vertices, first_four, first_plane, plane_count, k;
-		unsigned long source;
+		int32_t size, vertices, first_four, first_plane, plane_count, k;
+		uint32_t source;
 
 		if (index < 0 || index >= blocks->polyhedra_count)
 			return FALSE;
-		at = blocks->polyhedra + H2_PHMO_POLYHEDRON_SIZE * (unsigned long)index;
-		size = (long)h2_cache_read32(cache, at + H2_PHMO_POLYHEDRON_FOUR_VECTORS_SIZE);
-		vertices = (long)h2_cache_read32(cache, at + H2_PHMO_POLYHEDRON_VERTEX_COUNT);
-		plane_count = (long)h2_cache_read32(cache, at + 0x110);
+		at = blocks->polyhedra + H2_PHMO_POLYHEDRON_SIZE * (uint32_t)index;
+		size = (int32_t)h2_cache_read32(cache, at + H2_PHMO_POLYHEDRON_FOUR_VECTORS_SIZE);
+		vertices = (int32_t)h2_cache_read32(cache, at + H2_PHMO_POLYHEDRON_VERTEX_COUNT);
+		plane_count = (int32_t)h2_cache_read32(cache, at + 0x110);
 		props_polyhedron_starts(cache, blocks, index, &first_four, &first_plane);
 		if (size < 1 || vertices < 4 || vertices > 4 * size || vertices > 1024 ||
 			(size > 3 && first_four + size > blocks->four_vectors_count) ||
@@ -1319,14 +1319,14 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 			return FALSE;
 		}
 		source = size <= 3 ? at + H2_PHMO_POLYHEDRON_INLINE_FOUR_VECTORS :
-			blocks->four_vectors + H2_PHMO_FOUR_VECTOR_SIZE * (unsigned long)first_four;
+			blocks->four_vectors + H2_PHMO_FOUR_VECTOR_SIZE * (uint32_t)first_four;
 		shape->type = H2_PHYSICS_JOLT_SHAPE_HULL;
 		shape->radius = props_read_real(cache, at + 0x38);
 		shape->first_point = props_shapes.point_count;
 		shape->point_count = (short)vertices;
 		for (k = 0; k < vertices; k++)
 		{
-			unsigned long lane = source + H2_PHMO_FOUR_VECTOR_SIZE * (unsigned long)(k / 4) + 4 * (unsigned long)(k % 4);
+			uint32_t lane = source + H2_PHMO_FOUR_VECTOR_SIZE * (uint32_t)(k / 4) + 4 * (uint32_t)(k % 4);
 			real *point = &props_shapes.points[3 * (props_shapes.point_count + k)];
 
 			point[0] = props_read_real(cache, lane);
@@ -1340,7 +1340,7 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 			real planes[4 * PROPS_SHAPE_PLANES_MOST];
 
 			for (k = 0; k < 4 * plane_count; k++)
-				planes[k] = props_read_real(cache, blocks->planes + 0x10 * (unsigned long)first_plane + 4 * (unsigned long)k);
+				planes[k] = props_read_real(cache, blocks->planes + 0x10 * (uint32_t)first_plane + 4 * (uint32_t)k);
 			props_hull_put_out(&props_shapes.points[3 * props_shapes.point_count], shape->point_count, planes, plane_count,
 				shape->radius);
 		}
@@ -1366,12 +1366,12 @@ static boolean props_shape_read(struct h2_cache *cache, struct props_shape_block
 }
 
 /* a loose prop's one rigid body's shapes and inertia (nothing for another) */
-static void props_kind_shapes_read(struct h2_cache *cache, unsigned long physics, unsigned long bodies, long body_count,
+static void props_kind_shapes_read(struct h2_cache *cache, uint32_t physics, uint32_t bodies, int32_t body_count,
 	struct props_kind *kind)
 {
 	struct props_shape_blocks blocks;
 	short first = props_shapes.count;
-	long first_point = props_shapes.point_count;
+	int32_t first_point = props_shapes.point_count;
 	int r, c;
 
 	kind->shape_first = first;
@@ -1403,7 +1403,7 @@ static void props_kind_shapes_read(struct h2_cache *cache, unsigned long physics
 	for (r = 0; r < 3; r++)
 	{
 		for (c = 0; c < 3; c++)
-			kind->inertia_tensor[3 * r + c] = props_read_real(cache, bodies + 0x60 + 0x10 * (unsigned long)r + 4 * (unsigned long)c);
+			kind->inertia_tensor[3 * r + c] = props_read_real(cache, bodies + 0x60 + 0x10 * (uint32_t)r + 4 * (uint32_t)c);
 	}
 }
 
@@ -1416,21 +1416,21 @@ object's frame: the node's place from the root - the render model's node of
 its name, its translation and its parents' (0x0C in each node of 0x60) -
 added to each. A node the model turns (none does among the crates of the
 multiplayer maps) is left as it was read, and said. */
-static void props_kind_body_node_apply(struct h2_cache *cache, unsigned long bodies, unsigned long nodes, long node_count,
-	unsigned long render_nodes, long render_node_count, struct props_kind *kind)
+static void props_kind_body_node_apply(struct h2_cache *cache, uint32_t bodies, uint32_t nodes, int32_t node_count,
+	uint32_t render_nodes, int32_t render_node_count, struct props_kind *kind)
 {
 	short node = props_read_short(cache, bodies);
 	real offset[3] = { 0.f, 0.f, 0.f };
-	unsigned long sid;
-	long r, found = NONE, depth;
+	uint32_t sid;
+	int32_t r, found = NONE, depth;
 	short index;
 
 	if (kind->body_count != 1 || node < 0 || node >= node_count)
 		return;
-	sid = h2_cache_read32(cache, nodes + H2_PHMO_NODE_SIZE * (unsigned long)node);
+	sid = h2_cache_read32(cache, nodes + H2_PHMO_NODE_SIZE * (uint32_t)node);
 	for (r = 0; r < render_node_count; r++)
 	{
-		if (h2_cache_read32(cache, render_nodes + 0x60 * (unsigned long)r) == sid)
+		if (h2_cache_read32(cache, render_nodes + 0x60 * (uint32_t)r) == sid)
 		{
 			found = r;
 			break;
@@ -1438,7 +1438,7 @@ static void props_kind_body_node_apply(struct h2_cache *cache, unsigned long bod
 	}
 	for (r = found, depth = 0; r >= 0 && r < render_node_count && depth < 32; depth++)
 	{
-		unsigned long at = render_nodes + 0x60 * (unsigned long)r;
+		uint32_t at = render_nodes + 0x60 * (uint32_t)r;
 		real translation[3], rotation[3];
 
 		props_read_vector(cache, at + 0x0C, translation);
@@ -1463,7 +1463,7 @@ static void props_kind_body_node_apply(struct h2_cache *cache, unsigned long bod
 	for (index = 0; index < kind->shape_count; index++)
 	{
 		struct props_shape *shape = &props_shapes.shapes[kind->shape_first + index];
-		long k;
+		int32_t k;
 		int c;
 
 		for (c = 0; c < 3; c++)
@@ -1483,13 +1483,13 @@ static void props_kind_body_node_apply(struct h2_cache *cache, unsigned long bod
 			kind->name, (int)node, (double)offset[0], (double)offset[1], (double)offset[2], (int)kind->shape_count);
 }
 
-static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props_kind *kind)
+static void props_kind_read(struct h2_cache *cache, int32_t crate_tag, struct props_kind *kind)
 {
 	struct h2_cache_tag t, model, physics;
 	char const *name = h2_cache_tag_name(cache, crate_tag);
 	char const *slash = name ? strrchr(name, '\\') : NULL;
-	unsigned long bodies, hinges, balls, ragdolls, nodes, render_nodes = 0;
-	long body_count = 0, hinge_count = 0, ball_count = 0, ragdoll_count = 0, node_count = 0, render_node_count = 0, index;
+	uint32_t bodies, hinges, balls, ragdolls, nodes, render_nodes = 0;
+	int32_t body_count = 0, hinge_count = 0, ball_count = 0, ragdoll_count = 0, node_count = 0, render_node_count = 0, index;
 
 	memset(kind, 0, sizeof(*kind));
 	snprintf(kind->name, sizeof(kind->name), "%s", slash ? slash + 1 : name ? name : "");
@@ -1527,15 +1527,15 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 
 		for (b = 0; b < (short)NUMBEROF(blocks); b++)
 		{
-			long count = (long)h2_cache_read32(cache, physics.address + blocks[b]);
-			unsigned long at = h2_cache_read32(cache, physics.address + blocks[b] + 4);
+			int32_t count = (int32_t)h2_cache_read32(cache, physics.address + blocks[b]);
+			uint32_t at = h2_cache_read32(cache, physics.address + blocks[b] + 4);
 
 			if (count <= 0 || count > 4096)
 				continue;
-			platform_log("h2 physics: %s phmo block %03x: %ld at %08lx", kind->name, (unsigned)blocks[b], count, at);
+			platform_log("h2 physics: %s phmo block %03x: %d at %08x", kind->name, (unsigned)blocks[b], count, at);
 			if ((blocks[b] == 0x28 || blocks[b] >= 0x90) && blocks[b] != 0xA8 && blocks[b] != 0xC0 && blocks[b] != 0xC8 && blocks[b] != 0xD0 && blocks[b] != 0xD8)
 			{
-				unsigned long o;
+				uint32_t o;
 				unsigned char const *bytes;
 
 				for (o = 0; o < 0xC0; o += 0x20)
@@ -1547,7 +1547,7 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 
 						memcpy(v, bytes, sizeof(v));
 						memcpy(w, bytes, sizeof(w));
-						platform_log("h2 physics:   +%02lx: %.4g %.4g %.4g %.4g %.4g %.4g %.4g %.4g | %08x %08x %08x %08x %08x %08x %08x %08x", o,
+						platform_log("h2 physics:   +%02x: %.4g %.4g %.4g %.4g %.4g %.4g %.4g %.4g | %08x %08x %08x %08x %08x %08x %08x %08x", o,
 							(double)v[0], (double)v[1], (double)v[2], (double)v[3], (double)v[4], (double)v[5], (double)v[6],
 							(double)v[7], w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]);
 					}
@@ -1584,18 +1584,18 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 		short node = props_read_short(cache, bodies), guard;
 		real_vector3d offset = { 0.f, 0.f, 0.f };
 		boolean turned = FALSE;
-		long r = NONE;
+		int32_t r = NONE;
 
 		if (node >= 0 && node < node_count)
 		{
-			unsigned long sid = h2_cache_read32(cache, nodes + H2_PHMO_NODE_SIZE * (unsigned long)node);
+			uint32_t sid = h2_cache_read32(cache, nodes + H2_PHMO_NODE_SIZE * (uint32_t)node);
 
-			for (r = 0; r < render_node_count && h2_cache_read32(cache, render_nodes + 0x60 * (unsigned long)r) != sid; r++)
+			for (r = 0; r < render_node_count && h2_cache_read32(cache, render_nodes + 0x60 * (uint32_t)r) != sid; r++)
 				;
 		}
 		for (guard = 0; r >= 0 && r < render_node_count && guard < 64; guard++)
 		{
-			unsigned long at = render_nodes + 0x60 * (unsigned long)r;
+			uint32_t at = render_nodes + 0x60 * (uint32_t)r;
 			real translation[3];
 
 			props_read_vector(cache, at + 0x0C, translation);
@@ -1610,7 +1610,7 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 		else if (!turned && props_finite((real_point3d const *)&offset) && (offset.i != 0.f || offset.j != 0.f || offset.k != 0.f))
 		{
 			short k;
-			long point;
+			int32_t point;
 
 			/* (its shapes moved with the node, not its centre of mass: the Xbox
 			game's platform is held, swings and takes blows about the centre
@@ -1641,8 +1641,8 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 	four to a four-vector, inline in the polyhedron up to three of them, else
 	in the four-vectors block -, when its body is one polyhedron and no box) */
 	{
-		long box_count = 0, polyhedron_count = 0, block_count = 0;
-		unsigned long boxes, polyhedra, four_vectors;
+		int32_t box_count = 0, polyhedron_count = 0, block_count = 0;
+		uint32_t boxes, polyhedra, four_vectors;
 
 		kind->hull_count = 0;
 		h2_cache_block(cache, physics.address + H2_PHMO_BOXES, 1, &box_count, &boxes);
@@ -1650,18 +1650,18 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 		h2_cache_block(cache, physics.address + H2_PHMO_FOUR_VECTORS, H2_PHMO_FOUR_VECTOR_SIZE, &block_count, &four_vectors);
 		if (body_count == 1 && box_count == 0 && polyhedron_count == 1)
 		{
-			long size = (long)h2_cache_read32(cache, polyhedra + H2_PHMO_POLYHEDRON_FOUR_VECTORS_SIZE);
-			long vertices = (long)h2_cache_read32(cache, polyhedra + H2_PHMO_POLYHEDRON_VERTEX_COUNT);
-			unsigned long at = size <= 3 ? polyhedra + H2_PHMO_POLYHEDRON_INLINE_FOUR_VECTORS : four_vectors;
+			int32_t size = (int32_t)h2_cache_read32(cache, polyhedra + H2_PHMO_POLYHEDRON_FOUR_VECTORS_SIZE);
+			int32_t vertices = (int32_t)h2_cache_read32(cache, polyhedra + H2_PHMO_POLYHEDRON_VERTEX_COUNT);
+			uint32_t at = size <= 3 ? polyhedra + H2_PHMO_POLYHEDRON_INLINE_FOUR_VECTORS : four_vectors;
 
 			if (size >= 1 && vertices >= 4 && vertices <= 4 * size && vertices <= PROPS_MAXIMUM_PARTICLES &&
 				(size <= 3 || block_count >= size))
 			{
-				long k;
+				int32_t k;
 
 				for (k = 0; k < vertices; k++)
 				{
-					unsigned long lane = at + H2_PHMO_FOUR_VECTOR_SIZE * (k / 4) + 4 * (k % 4);
+					uint32_t lane = at + H2_PHMO_FOUR_VECTOR_SIZE * (k / 4) + 4 * (k % 4);
 
 					kind->hull[k].x = props_read_real(cache, lane) + kind->node_offset.i;
 					kind->hull[k].y = props_read_real(cache, lane + 0x10) + kind->node_offset.j;
@@ -1681,7 +1681,7 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 	{
 		boolean ragdoll = index < ragdoll_count;
 		boolean hinge = !ragdoll && index < ragdoll_count + hinge_count;
-		unsigned long entry = ragdoll ? ragdolls + H2_PHMO_RAGDOLL_SIZE * index :
+		uint32_t entry = ragdoll ? ragdolls + H2_PHMO_RAGDOLL_SIZE * index :
 			hinge ? hinges + H2_PHMO_HINGE_SIZE * (index - ragdoll_count) :
 			balls + H2_PHMO_BALL_SOCKET_SIZE * (index - ragdoll_count - hinge_count);
 		struct props_joint *joint = &kind->joints[kind->joint_count];
@@ -1732,7 +1732,7 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 			/* (twist 0x78, cone 0x80, plane 0x88: low then high, degrees) */
 			for (l = 0; l < 6; l++)
 			{
-				joint->limits[l] = props_read_real(cache, entry + 0x78 + 4 * (unsigned long)l) * 0.017453292f;
+				joint->limits[l] = props_read_real(cache, entry + 0x78 + 4 * (uint32_t)l) * 0.017453292f;
 				if (!(joint->limits[l] >= -3.1415927f && joint->limits[l] <= 3.1415927f))
 					joint->limits[l] = 0.f;
 				if (l >= 2)
@@ -1761,14 +1761,14 @@ static void props_kind_read(struct h2_cache *cache, long crate_tag, struct props
 			for (which = 0; which < 2; which++)
 			{
 				short node = which ? joint->parent : joint->node;
-				unsigned long sid;
-				long r;
+				uint32_t sid;
+				int32_t r;
 
 				if (node < 0 || node >= node_count)
 					continue;
 				sid = h2_cache_read32(cache, nodes + H2_PHMO_NODE_SIZE * node);
 				if (!which)
-					snprintf(joint->node_name, sizeof(joint->node_name), "%08lx", sid);
+					snprintf(joint->node_name, sizeof(joint->node_name), "%08x", sid);
 				for (r = 0; r < render_node_count; r++)
 				{
 					if (h2_cache_read32(cache, render_nodes + 0x60 * r) == sid)
@@ -1795,8 +1795,8 @@ constraint's name 0, its group 8). Halo 2 keeps such a constraint rigid
 until the response fires: the main crane's hinge01, in group "iluvcock"
 of the pin's section, loosened when the pin is shot away) */
 	{
-		long info_count = 0, section_count = 0, constraint_count = 0, c, sc, r;
-		unsigned long info, sections, constraints;
+		int32_t info_count = 0, section_count = 0, constraint_count = 0, c, sc, r;
+		uint32_t info, sections, constraints;
 
 		if (h2_cache_block(cache, model.address + 0x60, 0xF8, &info_count, &info) && info_count > 0 &&
 			h2_cache_block(cache, info + 0xBC, 0x38, &section_count, &sections) &&
@@ -1806,20 +1806,20 @@ of the pin's section, loosened when the pin is shot away) */
 
 			for (c = 0; c < constraint_count && c < 8; c++)
 			{
-				unsigned long constraint_sid = h2_cache_read32(cache, constraints + 0x14 * c);
-				unsigned long group_sid = h2_cache_read32(cache, constraints + 0x14 * c + 8);
+				uint32_t constraint_sid = h2_cache_read32(cache, constraints + 0x14 * c);
+				uint32_t group_sid = h2_cache_read32(cache, constraints + 0x14 * c + 8);
 				short j;
 
 				for (sc = 0; sc < section_count; sc++)
 				{
-					long response_count = 0;
-					unsigned long responses;
+					int32_t response_count = 0;
+					uint32_t responses;
 
 					if (!h2_cache_block(cache, sections + 0x38 * sc + 0xC, 0x50, &response_count, &responses))
 						continue;
 					for (r = 0; r < response_count; r++)
 					{
-						unsigned long response = responses + 0x50 * r;
+						uint32_t response = responses + 0x50 * r;
 						short type = props_read_short(cache, response + 2);
 
 						if ((type != 3 && type != 4) || h2_cache_read32(cache, response + 0x3C) != group_sid)
@@ -1831,7 +1831,7 @@ of the pin's section, loosened when the pin is shot away) */
 						}
 						if (!kind->holds && maximum > 0.f)
 						{
-							long effect = h2_cache_reference(cache, response + 0xC);
+							int32_t effect = h2_cache_reference(cache, response + 0xC);
 							char const *effect_name = effect != NONE ? h2_cache_tag_name(cache, effect) : NULL;
 
 							kind->holds = TRUE;
@@ -1842,8 +1842,8 @@ of the pin's section, loosened when the pin is shot away) */
 							snprintf(kind->hold_effect, sizeof(kind->hold_effect), "%s", effect_name ? effect_name : "");
 							/* (a target of this section: hlmt targets 0x68, 0x1C each, section at 0xC) */
 							{
-								long target_count = 0, m;
-								unsigned long targets;
+								int32_t target_count = 0, m;
+								uint32_t targets;
 
 								if (h2_cache_block(cache, model.address + 0x68, 0x1C, &target_count, &targets))
 								{
@@ -1856,8 +1856,8 @@ of the pin's section, loosened when the pin is shot away) */
 							}
 							/* (the metal of the material this section is struck on) */
 							{
-								long material_count = 0, m;
-								unsigned long materials;
+								int32_t material_count = 0, m;
+								uint32_t materials;
 								char metal[64];
 
 								if (h2_cache_block(cache, model.address + 0x58, 0x14, &material_count, &materials))
@@ -1914,8 +1914,8 @@ of the pin's section, loosened when the pin is shot away) */
 	square root of the product) */
 	kind->restitution = 0.f;
 	{
-		long material_count = 0;
-		unsigned long materials;
+		int32_t material_count = 0;
+		uint32_t materials;
 
 		if (h2_cache_block(cache, physics.address + 0x40, 0xC, &material_count, &materials) && material_count > 0)
 		{
@@ -1951,13 +1951,13 @@ each period: texture units a second, u and v (h2_level.c's
 shader_map_animation reads the same, unsigned) */
 static void props_shader_slide(
 	struct h2_cache *cache,
-	long shader_tag,
+	int32_t shader_tag,
 	real *rate_u,
 	real *rate_v)
 {
 	struct h2_cache_tag shader;
-	long definition_count, property_count, reference_count, k;
-	unsigned long definitions, properties, references;
+	int32_t definition_count, property_count, reference_count, k;
+	uint32_t definitions, properties, references;
 
 	*rate_u = *rate_v = 0.f;
 	if (!h2_cache_tag_get(cache, shader_tag, &shader) ||
@@ -1969,12 +1969,12 @@ static void props_shader_slide(
 	}
 	for (k = 0; k < reference_count; k++)
 	{
-		unsigned long reference = h2_cache_read32(cache, references + 4 * k);
-		long type = (long)(reference >> 16), index = (long)(reference & 0xFFFF);
+		uint32_t reference = h2_cache_read32(cache, references + 4 * k);
+		int32_t type = (int32_t)(reference >> 16), index = (int32_t)(reference & 0xFFFF);
 		unsigned char const *property = index < property_count ? h2_cache_at(cache, properties + 0x14 * index, 0x14) : NULL;
 		unsigned char const *data;
 		real period, low, high, *rate;
-		unsigned long data_size = 0, data_address = 0;
+		uint32_t data_size = 0, data_address = 0;
 
 		if (!property || (type != 4 && type != 5))
 			continue;
@@ -1998,13 +1998,13 @@ name a conveyor surface (0xB4, 0x18 each: u, v), their velocity */
 static void props_conveyors_read(
 	struct h2_cache *cache)
 {
-	long bsp_count = h2_cache_structure_count(cache), bsp;
+	int32_t bsp_count = h2_cache_structure_count(cache), bsp;
 
 	props_conveyors.count = 0;
 	for (bsp = 0; bsp < bsp_count && bsp < MAXIMUM_STRUCTURE_BSPS_PER_SCENARIO; bsp++)
 	{
-		unsigned long sbsp, lightmap, materials, surfaces;
-		long material_count, surface_count, material;
+		uint32_t sbsp, lightmap, materials, surfaces;
+		int32_t material_count, surface_count, material;
 		char why[160];
 
 		if (!h2_cache_structure_load(cache, bsp, &sbsp, &lightmap, why, sizeof(why)) ||
@@ -2018,7 +2018,7 @@ static void props_conveyors_read(
 		{
 			unsigned char const *entry = h2_cache_at(cache, materials + 0x14 * material, 0x14);
 			short conveyor = entry ? (short)(entry[0x0A] | (entry[0x0B] << 8)) : NONE;
-			long shader_tag;
+			int32_t shader_tag;
 			real u[3], v[3], rate_u, rate_v;
 			unsigned char const *surface;
 			real_vector3d *velocity;
@@ -2049,7 +2049,7 @@ static void props_conveyors_read(
 			props_conveyors.count++;
 			if (props_log_level())
 			{
-				platform_log("h2 physics: conveyor: BSP %ld material %ld (surface %d): %.3f %.3f %.3f world units a second",
+				platform_log("h2 physics: conveyor: BSP %d material %d (surface %d): %.3f %.3f %.3f world units a second",
 					bsp, material, (int)conveyor, (double)velocity->i, (double)velocity->j, (double)velocity->k);
 			}
 		}
@@ -2064,8 +2064,8 @@ void ragdolls_props_map_loaded(
 	char const *directory = map_name ? h2_maps_directory_of(map_name) : cache_files_map_directory();
 	struct h2_cache *cache;
 	struct h2_cache_tag scenario;
-	unsigned long palette;
-	long palette_count = 0, index;
+	uint32_t palette;
+	int32_t palette_count = 0, index;
 	char why[160];
 
 	props.kind_count = 0;
@@ -2092,10 +2092,10 @@ void ragdolls_props_map_loaded(
 
 		if (shared)
 		{
-			long globals = NONE, tag_count = h2_cache_tag_count(shared), t;
+			int32_t globals = NONE, tag_count = h2_cache_tag_count(shared), t;
 			struct h2_cache_tag tag;
-			unsigned long materials;
-			long material_count = 0, k;
+			uint32_t materials;
+			int32_t material_count = 0, k;
 
 			for (t = 0; t < tag_count && globals == NONE; t++)
 			{
@@ -2107,7 +2107,7 @@ void ragdolls_props_map_loaded(
 			{
 				for (k = 0; k < material_count && props_materials.count < PROPS_MAXIMUM_MATERIALS; k++)
 				{
-					unsigned long entry = materials + 0xB4 * k;
+					uint32_t entry = materials + 0xB4 * k;
 
 					if (!h2_cache_string(shared, h2_cache_read32(shared, entry),
 						props_materials.entries[props_materials.count].name,
@@ -2131,12 +2131,12 @@ void ragdolls_props_map_loaded(
 	{
 		for (index = 0; index < palette_count && props.kind_count < PROPS_MAXIMUM_KINDS; index++)
 		{
-			long tag = h2_cache_reference(cache, palette + 0x28 * index);
+			int32_t tag = h2_cache_reference(cache, palette + 0x28 * index);
 			struct props_kind *kind = &props.kinds[props.kind_count];
 			short other;
 
 			short shapes_before = props_shapes.count;
-			long points_before = props_shapes.point_count;
+			int32_t points_before = props_shapes.point_count;
 
 			if (tag == NONE)
 				continue;
@@ -2186,7 +2186,7 @@ void ragdolls_props_map_loaded(
 /* ---------- the props of a map */
 
 static short props_kind_of_definition(
-	long definition_index)
+	int32_t definition_index)
 {
 	char const *name = tag_get_name(definition_index);
 	char const *prefix = "h2\\objects\\";
@@ -2243,14 +2243,14 @@ static boolean props_shape(
 	struct object_definition const *definition = object_definition_get(object->definition_index);
 	real low[3] = { 1e9f, 1e9f, 1e9f }, high[3] = { -1e9f, -1e9f, -1e9f };
 	real round_reach[3] = { 0.f, 0.f, 0.f };
-	long vertex_total = 0;
+	int32_t vertex_total = 0;
 	short axis, ring;
 
 	if (definition->object.collision_model.index != NONE)
 	{
 		struct collision_model const *model = collision_model_definition_get(definition->object.collision_model.index);
 		short node_index, bsp_index;
-		long vertex_index;
+		int32_t vertex_index;
 
 		for (node_index = 0; node_index < model->nodes.count; node_index++)
 		{
@@ -2522,11 +2522,11 @@ static void props_release_all(
 /* the scenery object a prop if its kind is a loose crate's (a free slot's,
 else a new one), asleep; NULL if it is not one */
 static struct props_prop *props_add(
-	long object_index,
+	int32_t object_index,
 	struct object_datum *object)
 {
 	short kind = props_kind_of_definition(object->definition_index);
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	struct props_prop *prop;
 	short slot;
 
@@ -2564,8 +2564,8 @@ static struct props_prop *props_add(
 		props.unsettled++;
 	if (props_log_level() >= 2)
 	{
-		platform_log("h2 physics: prop %d %08lx %s at %.2f %.2f %.2f: %d particles, radius %.2f, mass %.0f",
-			(int)slot, (unsigned long)object_index, props.kinds[kind].name, (double)object->object.position.x,
+		platform_log("h2 physics: prop %d %08x %s at %.2f %.2f %.2f: %d particles, radius %.2f, mass %.0f",
+			(int)slot, (uint32_t)object_index, props.kinds[kind].name, (double)object->object.position.x,
 			(double)object->object.position.y, (double)object->object.position.z, (int)prop->particle_count,
 			(double)prop->radius, (double)props.kinds[kind].mass);
 	}
@@ -2594,7 +2594,7 @@ static void props_find(
 		{
 			if (TEST_FLAG(o->object.flags, _object_outside_of_map_bit) && o->object.parent_object_index == NONE)
 			{
-				platform_log("h2 physics: outside the map: %08lx %s at %.2f %.2f %.2f", (unsigned long)all.index,
+				platform_log("h2 physics: outside the map: %08x %s at %.2f %.2f %.2f", (uint32_t)all.index,
 					tag_get_name(o->definition_index), (double)o->object.position.x, (double)o->object.position.y,
 					(double)o->object.position.z);
 			}
@@ -2653,8 +2653,8 @@ static void props_find(
 				if (upper_object && props_phantom_holds(upper, upper_object, &centre, &marker, hold, &negates, alignment))
 				{
 					if (props_log_level())
-						platform_log("h2 physics: %s %08lx stands in a phantom that holds it: hung there",
-							upper_kind->name, (unsigned long)upper->object_index);
+						platform_log("h2 physics: %s %08x stands in a phantom that holds it: hung there",
+							upper_kind->name, (uint32_t)upper->object_index);
 					upper->hung = TRUE;
 					upper->settled = TRUE;
 					props.unsettled--;
@@ -2685,9 +2685,9 @@ static void props_find(
 }
 
 static struct props_prop *props_of_object(
-	long object_index)
+	int32_t object_index)
 {
-	long absolute_index;
+	int32_t absolute_index;
 	struct props_prop *prop;
 
 	if (object_index == NONE)
@@ -2707,7 +2707,7 @@ ground, world units a tick; FALSE: none */
 static boolean props_conveyor_under(
 	real_point3d const *point,
 	real reach,
-	long ignore_object,
+	int32_t ignore_object,
 	real_vector3d *belt)
 {
 	struct collision_result collision;
@@ -2800,7 +2800,7 @@ static void props_belt_momentum(
 
 /* (objects.c) an object a script made by its name: looked at next tick */
 void ragdolls_props_note_made_by_name(
-	long object_index)
+	int32_t object_index)
 {
 	/* (ptick.h) the ragdolls and props keep their own state, outside the game state a
 	speculative update's snapshot puts back: such an update is not speculated */
@@ -2822,7 +2822,7 @@ static void props_made_update(
 
 	for (index = 0; index < props_made.count; index++)
 	{
-		long object_index = props_made.objects[index];
+		int32_t object_index = props_made.objects[index];
 		struct object_datum *object = object_try_and_get_and_verify_type(object_index, _object_mask_scenery);
 		struct props_prop *prop;
 
@@ -2895,8 +2895,8 @@ static void props_sleep(
 	{
 		struct object_datum const *object = object_try_and_get(prop->object_index);
 
-		platform_log("h2 physics: %s %08lx asleep (%s) after %ld ticks at %.3f %.3f %.3f", props.kinds[prop->kind].name,
-			(unsigned long)prop->object_index, why, prop->awake_ticks, object ? (double)object->object.position.x : 0.0,
+		platform_log("h2 physics: %s %08x asleep (%s) after %d ticks at %.3f %.3f %.3f", props.kinds[prop->kind].name,
+			(uint32_t)prop->object_index, why, prop->awake_ticks, object ? (double)object->object.position.x : 0.0,
 			object ? (double)object->object.position.y : 0.0, object ? (double)object->object.position.z : 0.0);
 	}
 }
@@ -2933,8 +2933,8 @@ static boolean props_lift_out(
 	if (lift > 10)
 	{
 		if (props_log_level())
-			platform_log("h2 physics: %s %08lx not woken (%s): it stands in solid structure", props.kinds[prop->kind].name,
-				(unsigned long)prop->object_index, why);
+			platform_log("h2 physics: %s %08x not woken (%s): it stands in solid structure", props.kinds[prop->kind].name,
+				(uint32_t)prop->object_index, why);
 		return FALSE;
 	}
 	if (lift > 0)
@@ -3026,8 +3026,8 @@ static boolean props_wake(
 		if (lift > 10)
 		{
 			if (props_log_level())
-				platform_log("h2 physics: %s %08lx not woken (%s): it stands in solid structure", props.kinds[prop->kind].name,
-					(unsigned long)prop->object_index, why);
+				platform_log("h2 physics: %s %08x not woken (%s): it stands in solid structure", props.kinds[prop->kind].name,
+					(uint32_t)prop->object_index, why);
 			props_bodies[prop->body].owner = NONE;
 			prop->body = NONE;
 			prop->particles = NULL;
@@ -3057,8 +3057,8 @@ static boolean props_wake(
 	prop->quaternion[1] = prop->quaternion[2] = prop->quaternion[3] = 0.f;
 	if (props_log_level() >= 4)
 	{
-		platform_log("h2 physics: %08lx woken in body %d: middle %.3f %.3f %.3f particle 0 %.3f %.3f %.3f local 0 %.3f %.3f %.3f rest 0 %.3f %.3f %.3f",
-			(unsigned long)prop->object_index, (int)prop->body, (double)middle.x, (double)middle.y, (double)middle.z,
+		platform_log("h2 physics: %08x woken in body %d: middle %.3f %.3f %.3f particle 0 %.3f %.3f %.3f local 0 %.3f %.3f %.3f rest 0 %.3f %.3f %.3f",
+			(uint32_t)prop->object_index, (int)prop->body, (double)middle.x, (double)middle.y, (double)middle.z,
 			(double)prop->particles[0].position.x, (double)prop->particles[0].position.y, (double)prop->particles[0].position.z,
 			(double)prop->local[0].x, (double)prop->local[0].y, (double)prop->local[0].z, (double)prop->rest[0].i,
 			(double)prop->rest[0].j, (double)prop->rest[0].k);
@@ -3075,8 +3075,8 @@ static boolean props_wake(
 	props_stats.woken++;
 	if (props_log_level())
 	{
-		platform_log("h2 physics: %s %08lx woken (%s) at %.3f %.3f %.3f", props.kinds[prop->kind].name,
-			(unsigned long)prop->object_index, why, (double)object->object.position.x, (double)object->object.position.y,
+		platform_log("h2 physics: %s %08x woken (%s) at %.3f %.3f %.3f", props.kinds[prop->kind].name,
+			(uint32_t)prop->object_index, why, (double)object->object.position.x, (double)object->object.position.y,
 			(double)object->object.position.z);
 	}
 	return TRUE;
@@ -3322,7 +3322,7 @@ static void props_point_at(
 }
 
 void ragdolls_props_note_damage(
-	long object_index,
+	int32_t object_index,
 	struct damage_data const *damage)
 {
 	struct props_prop *prop;
@@ -3355,8 +3355,8 @@ void ragdolls_props_note_damage(
 	{
 		if (props_log_level())
 		{
-			platform_log("h2 physics: %s %08lx %s: not moved (%.2f x %.2f, at most %.1f wu/s)", kind->name,
-				(unsigned long)object_index, explosion ? "in an explosion" : melee ? "struck" : "shot",
+			platform_log("h2 physics: %s %08x %s: not moved (%.2f x %.2f, at most %.1f wu/s)", kind->name,
+				(uint32_t)object_index, explosion ? "in an explosion" : melee ? "struck" : "shot",
 				(double)effect->damage.instantaneous_acceleration, (double)kind->acceleration_scale, (double)PROPS_H2_IMPULSE_LEAST);
 		}
 		return;
@@ -3437,8 +3437,8 @@ void ragdolls_props_note_damage(
 	dv.k = direction.k * speed;
 	if (props_log_level())
 	{
-		platform_log("h2 physics: %s %08lx %s: %.2f wu/s (%.2f x %.2f)", kind->name,
-			(unsigned long)object_index, explosion ? "thrown by an explosion" : melee ? "struck" : "shot",
+		platform_log("h2 physics: %s %08x %s: %.2f wu/s (%.2f x %.2f)", kind->name,
+			(uint32_t)object_index, explosion ? "thrown by an explosion" : melee ? "struck" : "shot",
 			(double)(speed * TICKS_PER_SECOND), (double)effect->damage.instantaneous_acceleration,
 			(double)kind->acceleration_scale);
 	}
@@ -3462,12 +3462,12 @@ node's put where the vehicle's nodes are (a definition's, kept) - what a
 prop meets, not its sphere (a Warthog's sphere reaches a metre past its
 bumpers: props were knocked before it touched them) */
 static boolean props_vehicle_box(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct object_datum const *vehicle,
 	real low[3],
 	real high[3])
 {
-	static struct { long definition_index; real low[3], high[3]; boolean valid; } boxes[8];
+	static struct { int32_t definition_index; real low[3], high[3]; boolean valid; } boxes[8];
 	static short next_box;
 	struct object_definition const *definition = object_definition_get(vehicle->definition_index);
 	struct collision_model const *model;
@@ -3499,7 +3499,7 @@ static boolean props_vehicle_box(
 		for (b = 0; b < node->bsps.count; b++)
 		{
 			struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&node->bsps, b, struct collision_bsp);
-			long v;
+			int32_t v;
 
 			for (v = 0; v < bsp->vertices.count; v++)
 			{
@@ -3648,8 +3648,8 @@ static void props_vehicle_passage(
 			{
 				if (prop->passable_ticks <= 0 && props_log_level())
 				{
-					platform_log("h2 physics: %s %08lx let through by vehicle %08lx (%.1f m/s, %.2f from its box)", kind->name,
-						(unsigned long)prop->object_index, (unsigned long)iterator.index,
+					platform_log("h2 physics: %s %08x let through by vehicle %08x (%.1f m/s, %.2f from its box)", kind->name,
+						(uint32_t)prop->object_index, (uint32_t)iterator.index,
 						(double)(speed * 3.048f * TICKS_PER_SECOND), (double)MIN(now, next));
 				}
 				props_set_passable(prop, prop_object, TRUE);
@@ -4155,7 +4155,7 @@ static void props_step(
 	{
 		struct ragdoll_particle *particle = &prop->particles[index];
 		real_vector3d velocity;
-		long met = NONE;
+		int32_t met = NONE;
 		boolean hit;
 
 		props_between(&particle->start, &particle->position, &velocity);
@@ -4310,8 +4310,8 @@ static void props_step(
 		angle = props_normalize(&turn) / MAX(0.02f, prop->rolling_radius);
 		if (props_log_level() >= 4)
 		{
-			platform_log("h2 physics: %08lx rolling: normal %.2f %.2f %.2f axis %.2f %.2f %.2f travel %.4f %.4f %.4f angle %.4f q %.3f %.3f %.3f %.3f",
-				(unsigned long)prop->object_index, (double)ground_normal.i, (double)ground_normal.j, (double)ground_normal.k,
+			platform_log("h2 physics: %08x rolling: normal %.2f %.2f %.2f axis %.2f %.2f %.2f travel %.4f %.4f %.4f angle %.4f q %.3f %.3f %.3f %.3f",
+				(uint32_t)prop->object_index, (double)ground_normal.i, (double)ground_normal.j, (double)ground_normal.k,
 				(double)roll_axis.i, (double)roll_axis.j, (double)roll_axis.k, (double)travel.i, (double)travel.j,
 				(double)travel.k, (double)angle, (double)prop->quaternion[0], (double)prop->quaternion[1],
 				(double)prop->quaternion[2], (double)prop->quaternion[3]);
@@ -4352,8 +4352,8 @@ static void props_step(
 	props_solve_shape(prop);
 	if (rolling && props_log_level() >= 4)
 	{
-		platform_log("h2 physics: %08lx after the fit q %.4f %.4f %.4f %.4f p0 %.3f %.3f %.3f rest0 %.3f %.3f %.3f",
-			(unsigned long)prop->object_index, (double)prop->quaternion[0], (double)prop->quaternion[1],
+		platform_log("h2 physics: %08x after the fit q %.4f %.4f %.4f %.4f p0 %.3f %.3f %.3f rest0 %.3f %.3f %.3f",
+			(uint32_t)prop->object_index, (double)prop->quaternion[0], (double)prop->quaternion[1],
 			(double)prop->quaternion[2], (double)prop->quaternion[3], (double)prop->particles[0].position.x,
 			(double)prop->particles[0].position.y, (double)prop->particles[0].position.z, (double)prop->rest[0].i,
 			(double)prop->rest[0].j, (double)prop->rest[0].k);
@@ -4383,7 +4383,7 @@ static void props_step(
 		{
 			if (middle.z < prop->placed.z - 200.f)
 			{
-				platform_log("h2 physics: %s %08lx fell out of the world: deleted", kind->name, (unsigned long)prop->object_index);
+				platform_log("h2 physics: %s %08x fell out of the world: deleted", kind->name, (uint32_t)prop->object_index);
 				props_sleep(prop, "fallen out of the world");
 				object_delete(prop->object_index);
 				return;
@@ -4392,8 +4392,8 @@ static void props_step(
 		else if (most < 0.f || props_distance(&middle, &prop->placed) > PROPS_LOST_DISTANCE || middle.z < prop->placed.z - 30.f)
 		{
 			props_stats.lost++;
-			platform_log("h2 physics: %s %08lx lost: put back where it was placed", kind->name,
-				(unsigned long)prop->object_index);
+			platform_log("h2 physics: %s %08x lost: put back where it was placed", kind->name,
+				(uint32_t)prop->object_index);
 			object_set_position(prop->object_index, &prop->placed, &prop->placed_forward, &prop->placed_up);
 			prop->moved = TRUE;
 			props_sleep(prop, "lost");
@@ -4427,8 +4427,8 @@ static void props_step(
 	}
 	if (props_log_level() >= 3 && prop->awake_ticks % 10 == 0)
 	{
-		platform_log("h2 physics: %s %08lx tick %ld: most moved %.5f, at %.3f %.3f %.3f", kind->name,
-			(unsigned long)prop->object_index, prop->awake_ticks, (double)most, (double)object->object.position.x,
+		platform_log("h2 physics: %s %08x tick %d: most moved %.5f, at %.3f %.3f %.3f", kind->name,
+			(uint32_t)prop->object_index, prop->awake_ticks, (double)most, (double)object->object.position.x,
 			(double)object->object.position.y, (double)object->object.position.z);
 	}
 	if (prop->still_ticks >= (props_tier() == _props_tier_full ? PROPS_SLEEP_TICKS_FULL : PROPS_SLEEP_TICKS_REDUCED))
@@ -4485,22 +4485,22 @@ static struct
 {
 	boolean built;
 	int level_body;
-	long level_triangles, level_scenery;
+	int32_t level_triangles, level_scenery;
 	/* (the scenery objects in the level's mesh, by absolute index) */
 	unsigned char in_mesh[MAXIMUM_OBJECTS_PER_MAP / 8 + 1];
 	short level_structure;
-	unsigned long map_generation;
+	uint32_t map_generation;
 	/* (the structure's breakable panes that stand: their bodies, NONE none) */
 	int panes[PROPS_JOLT_PANES];
 	short pane_count;
 	struct
 	{
-		long object_index;
+		int32_t object_index;
 		int body;
 		boolean seen;
 	} vehicles[PROPS_JOLT_VEHICLES];
 	unsigned long long build_us;
-	unsigned long stepped_tick;
+	uint32_t stepped_tick;
 } props_jolt;
 
 /* object frame (forward, left, up) <-> quaternion x y z w */
@@ -4574,7 +4574,7 @@ static void props_jolt_metres(real_point3d const *p, float out[3])
 
 /* an object's collision model's vertices in its own space (the nodes'
 matrices taken back into the object's frame), scaled to metres; how many */
-static int props_jolt_model_points(long object_index, float *points, int most)
+static int props_jolt_model_points(int32_t object_index, float *points, int most)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct object_definition const *definition;
@@ -4603,7 +4603,7 @@ static int props_jolt_model_points(long object_index, float *points, int most)
 		for (bsp_index = 0; bsp_index < node->bsps.count; bsp_index++)
 		{
 			struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&node->bsps, bsp_index, struct collision_bsp);
-			long vertex_index, step = MAX(1, bsp->vertices.count / MAX(1, most / 2));
+			int32_t vertex_index, step = MAX(1, bsp->vertices.count / MAX(1, most / 2));
 
 			for (vertex_index = 0; vertex_index < bsp->vertices.count && count < most; vertex_index += step)
 			{
@@ -4629,16 +4629,16 @@ struct props_jolt_mesh
 {
 	float *vertices;
 	int *triangles;
-	long vertex_count, vertex_most, triangle_count, triangle_most;
+	int32_t vertex_count, vertex_most, triangle_count, triangle_most;
 	/* (only counted: props_jolt_level_mesh sizes its arrays first) */
 	boolean counting;
 };
 
-static boolean props_jolt_mesh_room(struct props_jolt_mesh *mesh, long vertices, long triangles)
+static boolean props_jolt_mesh_room(struct props_jolt_mesh *mesh, int32_t vertices, int32_t triangles)
 {
 	if (mesh->vertex_count + vertices > mesh->vertex_most)
 	{
-		long most = MAX(mesh->vertex_most * 2, mesh->vertex_count + vertices + 1024);
+		int32_t most = MAX(mesh->vertex_most * 2, mesh->vertex_count + vertices + 1024);
 		float *grown = realloc(mesh->vertices, sizeof(float) * 3 * most);
 
 		if (!grown)
@@ -4648,7 +4648,7 @@ static boolean props_jolt_mesh_room(struct props_jolt_mesh *mesh, long vertices,
 	}
 	if (mesh->triangle_count + triangles > mesh->triangle_most)
 	{
-		long most = MAX(mesh->triangle_most * 2, mesh->triangle_count + triangles + 1024);
+		int32_t most = MAX(mesh->triangle_most * 2, mesh->triangle_count + triangles + 1024);
 		int *grown = realloc(mesh->triangles, sizeof(int) * 3 * most);
 
 		if (!grown)
@@ -4665,19 +4665,19 @@ none) */
 static void props_jolt_mesh_add_bsp(struct props_jolt_mesh *mesh, struct collision_bsp const *bsp,
 	real_matrix4x3 const *matrix, short pane)
 {
-	long surface_index;
+	int32_t surface_index;
 
 	for (surface_index = 0; surface_index < bsp->surfaces.count; surface_index++)
 	{
 		struct collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index,
 			struct collision_surface);
 		real_point3d corners[MAXIMUM_VERTICES_PER_COLLISION_SURFACE + 8];
-		long edge_index = surface->first_edge_index, count = 0, k, first;
+		int32_t edge_index = surface->first_edge_index, count = 0, k, first;
 		/* (the plane's index is the designator less its top bit, which says the
 		surface faces against the plane: read as its complement, every such
 		surface was past the planes and left out - Lockout's ledges under five
 		of its power modules) */
-		long plane_index = (long)(surface->plane_designator & 0x7FFFFFFF);
+		int32_t plane_index = (int32_t)(surface->plane_designator & 0x7FFFFFFF);
 		real_vector3d normal, a, b, c;
 		boolean flip, two_sided = TEST_FLAG(surface->flags, 0);
 
@@ -4744,10 +4744,10 @@ static void props_jolt_mesh_add_bsp(struct props_jolt_mesh *mesh, struct collisi
 		}
 		if (!props_jolt_mesh_room(mesh, count, 2 * (count - 2)))
 		{
-			static long said;
+			static int32_t said;
 
 			if (said++ < 4)
-				platform_log("h2 physics: jolt: no memory for the level's mesh past %ld triangles: the rest of it left out",
+				platform_log("h2 physics: jolt: no memory for the level's mesh past %d triangles: the rest of it left out",
 					mesh->triangle_count);
 			return;
 		}
@@ -4820,7 +4820,7 @@ static void props_jolt_material(struct props_kind const *kind, float *friction, 
 }
 
 /* (the level's mesh's arrays: the C heap's, else a block of their own) */
-static void *props_jolt_mesh_alloc(unsigned long bytes)
+static void *props_jolt_mesh_alloc(uint32_t bytes)
 {
 	void *p = malloc(bytes);
 
@@ -4835,12 +4835,12 @@ static void props_jolt_mesh_free(void *p)
 
 /* the structure's collision and the fixed scenery's into mesh (counting:
 only counted); the scenery objects in it */
-static long props_jolt_level_gather(struct props_jolt_mesh *mesh)
+static int32_t props_jolt_level_gather(struct props_jolt_mesh *mesh)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long scenery = 0;
+	int32_t scenery = 0;
 
 	if (structure && structure->collision_bsp.count > 0)
 		props_jolt_mesh_add_bsp(mesh, TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, struct collision_bsp), NULL, NONE);
@@ -4861,9 +4861,9 @@ static long props_jolt_level_gather(struct props_jolt_mesh *mesh)
 		{
 			real_matrix4x3 const *m = object_get_node_matrix(iterator.index, 0);
 
-			platform_log("h2 mesh: %08lx %s at %.2f %.2f %.2f flags %lx scale %.3f, node 0 %.2f %.2f %.2f forward %.2f %.2f %.2f scale %.3f, %d nodes",
-				(unsigned long)iterator.index, tag_get_name(object->definition_index), (double)object->object.position.x, (double)object->object.position.y,
-				(double)object->object.position.z, (unsigned long)object->object.flags, (double)object->object.scale, (double)m->position.x, (double)m->position.y, (double)m->position.z,
+			platform_log("h2 mesh: %08x %s at %.2f %.2f %.2f flags %x scale %.3f, node 0 %.2f %.2f %.2f forward %.2f %.2f %.2f scale %.3f, %d nodes",
+				(uint32_t)iterator.index, tag_get_name(object->definition_index), (double)object->object.position.x, (double)object->object.position.y,
+				(double)object->object.position.z, (uint32_t)object->object.flags, (double)object->object.scale, (double)m->position.x, (double)m->position.y, (double)m->position.z,
 				(double)m->forward.i, (double)m->forward.j, (double)m->forward.k, (double)m->scale, (int)model->nodes.count);
 		}
 		for (node_index = 0; node_index < model->nodes.count; node_index++)
@@ -4881,7 +4881,7 @@ static long props_jolt_level_gather(struct props_jolt_mesh *mesh)
 		scenery++;
 		if (!mesh->counting)
 		{
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
 
 			if (absolute_index >= 0 && absolute_index < MAXIMUM_OBJECTS_PER_MAP)
 				props_jolt.in_mesh[absolute_index / 8] |= (unsigned char)(1 << (absolute_index & 7));
@@ -4894,18 +4894,18 @@ static long props_jolt_level_gather(struct props_jolt_mesh *mesh)
 arrays sized by a count first, never grown: 01b's 78000 triangles doubled
 their way up through the C heap, and a growth it refused left the rest of
 the level out of the mesh) */
-static long props_jolt_level_mesh(
+static int32_t props_jolt_level_mesh(
 	void)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	struct props_jolt_mesh mesh;
-	long scenery;
+	int32_t scenery;
 
 	memset(&mesh, 0, sizeof(mesh));
 	memset(props_jolt.in_mesh, 0, sizeof(props_jolt.in_mesh));
 	/* (room() asks for a surface's whole fan both ways: a surface's worth more) */
 	{
-		long counted_vertices, counted_triangles;
+		int32_t counted_vertices, counted_triangles;
 		struct props_jolt_mesh count;
 
 		memset(&count, 0, sizeof(count));
@@ -4913,8 +4913,8 @@ static long props_jolt_level_mesh(
 		props_jolt_level_gather(&count);
 		counted_vertices = count.vertex_count + MAXIMUM_VERTICES_PER_COLLISION_SURFACE + 8;
 		counted_triangles = count.triangle_count + 2 * (MAXIMUM_VERTICES_PER_COLLISION_SURFACE + 8);
-		mesh.vertices = props_jolt_mesh_alloc(sizeof(float) * 3 * (unsigned long)counted_vertices);
-		mesh.triangles = props_jolt_mesh_alloc(sizeof(int) * 3 * (unsigned long)counted_triangles);
+		mesh.vertices = props_jolt_mesh_alloc(sizeof(float) * 3 * (uint32_t)counted_vertices);
+		mesh.triangles = props_jolt_mesh_alloc(sizeof(int) * 3 * (uint32_t)counted_triangles);
 		if (mesh.vertices && mesh.triangles)
 		{
 			mesh.vertex_most = counted_vertices;
@@ -4922,7 +4922,7 @@ static long props_jolt_level_mesh(
 		}
 		else
 		{
-			platform_log("h2 physics: jolt: no memory for the level's mesh (%ld vertices, %ld triangles)", count.vertex_count,
+			platform_log("h2 physics: jolt: no memory for the level's mesh (%d vertices, %d triangles)", count.vertex_count,
 				count.triangle_count);
 			props_jolt_mesh_free(mesh.vertices);
 			props_jolt_mesh_free(mesh.triangles);
@@ -4997,7 +4997,7 @@ static int props_jolt_add_tag_body(struct props_prop const *prop, struct props_k
 	static float points[3 * PROPS_SHAPE_POINTS_MOST];
 	struct h2_physics_jolt_prop_desc desc;
 	float metres = scale * PROPS_JOLT_METRES;
-	long used = 0;
+	int32_t used = 0;
 	short index;
 	int c, body;
 
@@ -5029,7 +5029,7 @@ static int props_jolt_add_tag_body(struct props_prop const *prop, struct props_k
 		}
 		if (in->type == H2_PHYSICS_JOLT_SHAPE_HULL)
 		{
-			long k;
+			int32_t k;
 
 			out->points = &points[3 * used];
 			out->point_count = in->point_count;
@@ -5097,9 +5097,9 @@ static int props_jolt_add_tag_body(struct props_prop const *prop, struct props_k
 	}
 	if (body == NONE || props_log_level() >= 2)
 	{
-		platform_log("h2 physics: jolt: %s %08lx: body %d of Halo 2's %d shapes (first %s), mass %.1f, centre %.3f %.3f %.3f, "
+		platform_log("h2 physics: jolt: %s %08x: body %d of Halo 2's %d shapes (first %s), mass %.1f, centre %.3f %.3f %.3f, "
 			"inertia %.2f %.2f %.2f, damping %.2f/%.2f, friction %.2f, restitution %.2f", kind->name,
-			(unsigned long)prop->object_index, body, (int)kind->shape_count,
+			(uint32_t)prop->object_index, body, (int)kind->shape_count,
 			shapes[0].type == H2_PHYSICS_JOLT_SHAPE_SPHERE ? "sphere" : shapes[0].type == H2_PHYSICS_JOLT_SHAPE_PILL ? "pill" :
 			shapes[0].type == H2_PHYSICS_JOLT_SHAPE_BOX ? "box" : "hull", (double)desc.mass, (double)desc.centre[0],
 			(double)desc.centre[1], (double)desc.centre[2], (double)desc.inertia[0], (double)desc.inertia[4],
@@ -5195,8 +5195,8 @@ static void props_jolt_build(
 		prop->jolt_forward = prop_object->object.forward;
 		prop->jolt_up = prop_object->object.up;
 		if (prop->jolt_body == NONE || props_log_level() >= 2)
-			platform_log("h2 physics: jolt: %s %08lx: body %d, %s (axis %d radius %.3f half %.3f scale %.2f; %d points), "
-				"mass %.1f, friction %.2f, restitution %.2f", kind->name, (unsigned long)prop->object_index, prop->jolt_body,
+			platform_log("h2 physics: jolt: %s %08x: body %d, %s (axis %d radius %.3f half %.3f scale %.2f; %d points), "
+				"mass %.1f, friction %.2f, restitution %.2f", kind->name, (uint32_t)prop->object_index, prop->jolt_body,
 				desc.point_count ? "hull" : "cylinder", (int)prop->round_axis, (double)prop->round_radius,
 				(double)prop->round_half, (double)prop_object->object.scale, desc.point_count, (double)desc.mass,
 				(double)desc.friction, (double)desc.restitution);
@@ -5204,7 +5204,7 @@ static void props_jolt_build(
 	h2_physics_jolt_optimize();
 	props_jolt.build_us = vita_host_time_us() - started;
 	h2_physics_jolt_get_stats(&stats);
-	platform_log("h2 physics: jolt: level %ld triangles (structure and %ld scenery), %d bodies, built in %.1f ms, "
+	platform_log("h2 physics: jolt: level %d triangles (structure and %d scenery), %d bodies, built in %.1f ms, "
 		"heap %.2f MB now, %.2f MB peak", props_jolt.level_triangles, props_jolt.level_scenery, stats.bodies,
 		(double)props_jolt.build_us / 1000.0, (double)stats.bytes_now / 1048576.0, (double)stats.bytes_peak / 1048576.0);
 }
@@ -5244,8 +5244,8 @@ static boolean props_jolt_wake(
 	prop->woken = ++props.sequence;
 	props_stats.woken++;
 	if (props_log_level())
-		platform_log("h2 physics: %s %08lx woken (%s, jolt)", props.kinds[prop->kind].name,
-			(unsigned long)prop->object_index, why);
+		platform_log("h2 physics: %s %08x woken (%s, jolt)", props.kinds[prop->kind].name,
+			(uint32_t)prop->object_index, why);
 	return TRUE;
 }
 
@@ -5372,8 +5372,8 @@ static void props_jolt_vehicles(
 			props_jolt.vehicles[slot].object_index = iterator.index;
 			props_jolt.vehicles[slot].body = h2_physics_jolt_add_body(&desc);
 			if (props_log_level())
-				platform_log("h2 physics: jolt: vehicle %08lx %s: a kinematic hull of %d points",
-					(unsigned long)iterator.index, tag_get_name(object->definition_index), desc.point_count);
+				platform_log("h2 physics: jolt: vehicle %08x %s: a kinematic hull of %d points",
+					(uint32_t)iterator.index, tag_get_name(object->definition_index), desc.point_count);
 		}
 		else
 		{
@@ -5403,8 +5403,8 @@ static void props_jolt_stats_log(
 	struct h2_physics_jolt_stats stats;
 
 	h2_physics_jolt_get_stats(&stats);
-	platform_log("h2 physics: jolt %s: %d bodies, %d active, heap %.2f MB now %.2f MB peak (%lu allocations), "
-		"%lu steps %.3f ms a step", why, stats.bodies, stats.active_bodies, (double)stats.bytes_now / 1048576.0,
+	platform_log("h2 physics: jolt %s: %d bodies, %d active, heap %.2f MB now %.2f MB peak (%u allocations), "
+		"%u steps %.3f ms a step", why, stats.bodies, stats.active_bodies, (double)stats.bytes_now / 1048576.0,
 		(double)stats.bytes_peak / 1048576.0, stats.allocations, stats.steps,
 		stats.steps ? (double)stats.step_ms_total / stats.steps : 0.0);
 }
@@ -5466,10 +5466,10 @@ on a sleeping one move before they wake it) */
 
 static struct props_rider
 {
-	long unit_index;
+	int32_t unit_index;
 	short prop;                 /* the prop it stood on at the last tick, NONE none */
 	real_vector3d velocity;     /* its velocity at the last tick, world units a tick */
-	long tick;
+	int32_t tick;
 } props_riders[PROPS_RIDERS];
 
 /* the centre of mass of a prop's body in the world */
@@ -5539,8 +5539,8 @@ static void props_jolt_phantom(
 	if (!props_phantom_holds(prop, object, &centre, &marker, hold, &negates, alignment))
 	{
 		if (props_log_level() >= 3 && prop->awake_ticks % 5 == 0)
-			platform_log("h2 physics: %08lx hung, in no phantom at %.3f %.3f %.3f (object at z %.3f)",
-				(unsigned long)prop->object_index, (double)centre.x, (double)centre.y, (double)centre.z,
+			platform_log("h2 physics: %08x hung, in no phantom at %.3f %.3f %.3f (object at z %.3f)",
+				(uint32_t)prop->object_index, (double)centre.x, (double)centre.y, (double)centre.z,
 				(double)object->object.position.z);
 		prop->held = FALSE;
 		return;
@@ -5568,8 +5568,8 @@ static void props_jolt_phantom(
 	velocity.i += change.i, velocity.j += change.j, velocity.k += change.k;
 	if (props_log_level() >= 3 && prop->awake_ticks % 5 == 0)
 	{
-		platform_log("h2 physics: %08lx held by a phantom%s: centre %.3f %.3f %.3f, %.3f %.3f %.3f from its place; velocity %.3f %.3f %.3f wu/s",
-			(unsigned long)prop->object_index, negates ? " that gives gravity back" : "", (double)centre.x, (double)centre.y,
+		platform_log("h2 physics: %08x held by a phantom%s: centre %.3f %.3f %.3f, %.3f %.3f %.3f from its place; velocity %.3f %.3f %.3f wu/s",
+			(uint32_t)prop->object_index, negates ? " that gives gravity back" : "", (double)centre.x, (double)centre.y,
 			(double)centre.z, (double)(marker.x - centre.x), (double)(marker.y - centre.y), (double)(marker.z - centre.z),
 			(double)velocity.i, (double)velocity.j, (double)velocity.k);
 	}
@@ -5641,7 +5641,7 @@ static void props_jolt_riders(
 		real_point3d point;
 		real_vector3d normal;
 		real into;              /* the speed it came down on the surface at (world units a tick); 0: it stood there already */
-		long unit_index;
+		int32_t unit_index;
 	} contacts[PROPS_RIDERS];
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -5793,8 +5793,8 @@ static void props_jolt_riders(
 				impulse.j -= contacts[k].normal.j * blow;
 				impulse.k -= contacts[k].normal.k * blow;
 				if (props_log_level() >= 2)
-					platform_log("h2 physics: biped %08lx came down on %08lx at %.3f wu/s, %.3f %.3f %.3f: it meets %.0f kg there",
-						(unsigned long)contacts[k].unit_index, (unsigned long)prop->object_index,
+					platform_log("h2 physics: biped %08x came down on %08x at %.3f wu/s, %.3f %.3f %.3f: it meets %.0f kg there",
+						(uint32_t)contacts[k].unit_index, (uint32_t)prop->object_index,
 						(double)(contacts[k].into * TICKS_PER_SECOND), (double)contacts[k].point.x, (double)contacts[k].point.y,
 						(double)contacts[k].point.z, (double)met);
 			}
@@ -5912,8 +5912,8 @@ static void props_jolt_tick(
 		if (!props_finite(&at) || props_distance(&at, &prop->placed) > PROPS_LOST_DISTANCE || at.z < prop->placed.z - 30.f)
 		{
 			props_stats.lost++;
-			platform_log("h2 physics: %s %08lx lost (jolt): put back where it was placed", kind->name,
-				(unsigned long)prop->object_index);
+			platform_log("h2 physics: %s %08x lost (jolt): put back where it was placed", kind->name,
+				(uint32_t)prop->object_index);
 			object_set_position(prop->object_index, &prop->placed, &prop->placed_forward, &prop->placed_up);
 			prop->moved = TRUE;
 			props_sleep(prop, "lost");
@@ -5930,8 +5930,8 @@ static void props_jolt_tick(
 		prop->still_ticks = moved < PROPS_STILL ? prop->still_ticks + 1 : 0;
 		if (props_log_level() >= 3 && prop->awake_ticks % 10 == 0)
 		{
-			platform_log("h2 physics: %s %08lx tick %ld (jolt): moved %.5f, at %.3f %.3f %.3f", kind->name,
-				(unsigned long)prop->object_index, prop->awake_ticks, (double)moved, (double)at.x, (double)at.y,
+			platform_log("h2 physics: %s %08x tick %d (jolt): moved %.5f, at %.3f %.3f %.3f", kind->name,
+				(uint32_t)prop->object_index, prop->awake_ticks, (double)moved, (double)at.x, (double)at.y,
 				(double)at.z);
 		}
 		/* (Jolt puts a body to sleep when it comes to rest: no
@@ -5991,10 +5991,10 @@ void ragdolls_props_jolt_step(
 /* (physics.c, a rigid hull's sweep) whether an object it met is in Jolt's
 world already: a fixed scenery object in the level's mesh */
 boolean ragdolls_props_hull_ignores(
-	long object_index)
+	int32_t object_index)
 {
 #ifdef HALO_JOLT
-	long absolute_index = object_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index) : NONE;
+	int32_t absolute_index = object_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index) : NONE;
 
 	return absolute_index >= 0 && absolute_index < MAXIMUM_OBJECTS_PER_MAP && (props_jolt.in_mesh[absolute_index / 8] & (1 << (absolute_index & 7))) != 0;
 #else
@@ -6027,7 +6027,7 @@ boolean ragdolls_props_hull_world(
 	if (made)
 	{
 		h2_physics_jolt_optimize();
-		platform_log("h2 vehicles: the hulls' world: level %ld triangles (structure %d and %ld scenery), built in %.1f ms",
+		platform_log("h2 vehicles: the hulls' world: level %d triangles (structure %d and %d scenery), built in %.1f ms",
 			props_jolt.level_triangles, (int)props_jolt.level_structure, props_jolt.level_scenery,
 			(double)(vita_host_time_us() - started) / 1000.0);
 	}
@@ -6066,21 +6066,21 @@ void ragdolls_props_map_left(
 where the build has ragdolls */
 
 #ifdef HALO_PORT_RAGDOLLS
-int ragdolls_h2_object_state(long object_index);
+int ragdolls_h2_object_state(int32_t object_index);
 #else
 #define ragdolls_h2_object_state(object_index) 0
 #endif
 
 /* a body with a ragdoll of its own */
 boolean ragdolls_object_ragdolled(
-	long object_index)
+	int32_t object_index)
 {
 	return ragdolls_h2_object_state(object_index) != 0;
 }
 
 /* ... or a physics prop that moves now */
 boolean ragdolls_object_has_pose(
-	long object_index)
+	int32_t object_index)
 {
 	return ragdolls_h2_object_state(object_index) != 0 || ragdolls_props_object_moving(object_index);
 }
@@ -6088,14 +6088,14 @@ boolean ragdolls_object_has_pose(
 /* a dead body whose ragdoll is awake, or a prop that moves now: kept awake
 by Halo 2's object sleep */
 boolean ragdolls_object_awake(
-	long object_index)
+	int32_t object_index)
 {
 	return ragdolls_h2_object_state(object_index) == 2 || ragdolls_props_object_moving(object_index);
 }
 
 /* (objects.c, object_new_by_name) the object a script made, noted; its index */
-long ragdolls_props_made_by_name(
-	long object_index)
+int32_t ragdolls_props_made_by_name(
+	int32_t object_index)
 {
 	ragdolls_props_note_made_by_name(object_index);
 	return object_index;
@@ -6185,7 +6185,7 @@ void ragdolls_props_tick(
 		/* (gone: a fusion coil blown up) */
 		if (!object || object->definition_index != prop->definition_index)
 		{
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(prop->object_index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(prop->object_index);
 
 			if (absolute_index >= 0 && absolute_index < MAXIMUM_OBJECTS_PER_MAP)
 				props.slot_by_object[absolute_index] = 0;
@@ -6254,7 +6254,7 @@ void ragdolls_props_tick(
 	}
 	if (props_log_level() && props.ticks % (10 * TICKS_PER_SECOND) == 0 && props_stats.window_ticks)
 	{
-		platform_log("h2 physics: %d awake; %lu ticks busy in 10 s, %.3f ms a tick on them, at most %.3f; %lu vectors "
+		platform_log("h2 physics: %d awake; %u ticks busy in 10 s, %.3f ms a tick on them, at most %.3f; %u vectors "
 			"in all", (int)awake, props_stats.window_ticks,
 			(double)props_stats.window_us / props_stats.window_ticks / 1000.0, (double)props_stats.window_most_us / 1000.0,
 			props_stats.rays);
@@ -6272,7 +6272,7 @@ boolean ragdolls_props_move_crates(
 }
 
 boolean ragdolls_props_object_moving(
-	long object_index)
+	int32_t object_index)
 {
 	struct props_prop const *prop = props_of_object(object_index);
 
@@ -6390,7 +6390,7 @@ void ragdolls_props_network_handle_states(
 		struct props_prop *prop;
 		struct object_datum *object;
 		real_vector3d forward, up;
-		long object_index;
+		int32_t object_index;
 
 		if (TEST_FLAG(state->flags, _props_network_state_swing_bit))
 		{
@@ -6434,7 +6434,7 @@ void ragdolls_props_network_handle_states(
 		}
 		if (props_log_level() >= 3)
 		{
-			platform_log("h2 physics: the host moved %08lx to %.3f %.3f %.3f%s", (unsigned long)object_index,
+			platform_log("h2 physics: the host moved %08x to %.3f %.3f %.3f%s", (uint32_t)object_index,
 				(double)state->position.x, (double)state->position.y, (double)state->position.z,
 				TEST_FLAG(state->flags, _props_network_state_at_rest_bit) ? " (at rest)" : "");
 		}
@@ -6471,7 +6471,7 @@ struct props_swing_joint
 	real damping;
 	real angle[2];
 	real velocity[2];
-	unsigned long subtree;      /* the nodes it carries (bits) */
+	uint32_t subtree;      /* the nodes it carries (bits) */
 	/* its two frames in the world, at rest: the body's forward and left
 	(frame A), its parent's (frame B) - the joint the physics module holds
 	it by is made of them */
@@ -6485,8 +6485,8 @@ struct props_swing_joint
 
 struct props_swing
 {
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 	short kind;
 	short node_count;
 	short joint_count;
@@ -6500,7 +6500,7 @@ struct props_swing
 	/* (its kind's holding section: the damage it has taken, and where it is
 	struck - its region's node's collision, a sphere in the world at rest) */
 	real hold_damage;           /* (for the log) */
-	long hold_level;            /* Halo 2's section's fill, 0..255 */
+	int32_t hold_level;            /* Halo 2's section's fill, 0..255 */
 	boolean released;
 	short hold_node;            /* (NONE: none of its region's name) */
 	real_point3d hold_centre;
@@ -6508,7 +6508,7 @@ struct props_swing
 	struct props_swing_joint joints[PROPS_MAXIMUM_JOINTS];
 	/* (its bodies made in the physics module's world, and which world) */
 	boolean bodies_made;
-	unsigned long bodies_generation;
+	uint32_t bodies_generation;
 	/* a hanging light's spotlight (the PC's full tier): a lasting light on
 	the lamp's node, pointing down from its bulb - it swings with it */
 	real_matrix4x3 rest[PROPS_SWING_NODES];
@@ -6517,11 +6517,11 @@ struct props_swing
 
 static struct
 {
-	unsigned long map_generation;
+	uint32_t map_generation;
 	boolean found;
 	short count;
 	struct props_swing swings[PROPS_MAXIMUM_SWINGS];
-	unsigned long woken, steps;
+	uint32_t woken, steps;
 } props_swings;
 
 /* still: no joint turning faster than this (radians a tick: 0.02 degrees) */
@@ -6541,7 +6541,7 @@ static void props_swings_reset(
 }
 
 static struct props_swing *props_swing_of_object(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 
@@ -6669,13 +6669,13 @@ static void props_swings_find(
 						struct collision_node const *cnode =
 							TAG_BLOCK_GET_ELEMENT(&collision->nodes, joint->node, struct collision_node);
 						real_point3d low = { 1e9f, 1e9f, 1e9f }, high = { -1e9f, -1e9f, -1e9f };
-						long vertex_count = 0;
+						int32_t vertex_count = 0;
 						short b;
 
 						for (b = 0; b < cnode->bsps.count; b++)
 						{
 							struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&cnode->bsps, b, struct collision_bsp);
-							long v;
+							int32_t v;
 
 							for (v = 0; v < bsp->vertices.count; v++)
 							{
@@ -6796,13 +6796,13 @@ static void props_swings_find(
 				{
 					struct collision_node const *cnode = TAG_BLOCK_GET_ELEMENT(&collision->nodes, hold_node, struct collision_node);
 					real_point3d low = { 1e9f, 1e9f, 1e9f }, high = { -1e9f, -1e9f, -1e9f };
-					long vertex_count = 0;
+					int32_t vertex_count = 0;
 					short b;
 
 					for (b = 0; b < cnode->bsps.count; b++)
 					{
 						struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&cnode->bsps, b, struct collision_bsp);
-						long v;
+						int32_t v;
 
 						for (v = 0; v < bsp->vertices.count; v++)
 						{
@@ -6830,8 +6830,8 @@ static void props_swings_find(
 			}
 			if (props_log_level() >= 2)
 			{
-				platform_log("h2 physics: swing %08lx %s held by its section '%s' (%.1f vitality, fires at %.0f%%, %s) "
-					"at %.2f %.2f %.2f r %.2f", (unsigned long)iterator.index, kind->name, kind->hold_region,
+				platform_log("h2 physics: swing %08x %s held by its section '%s' (%.1f vitality, fires at %.0f%%, %s) "
+					"at %.2f %.2f %.2f r %.2f", (uint32_t)iterator.index, kind->name, kind->hold_region,
 					(double)kind->hold_vitality, (double)(kind->hold_threshold * 100.f), kind->hold_effect,
 					(double)swing->hold_centre.x, (double)swing->hold_centre.y, (double)swing->hold_centre.z,
 					(double)swing->hold_radius);
@@ -6843,18 +6843,18 @@ static void props_swings_find(
 			{
 				struct props_swing_joint const *joint = &swing->joints[j];
 
-				platform_log("h2 physics: swing %08lx at %.2f %.2f %.2f (cluster %d, %s, sphere %.2f %.2f %.2f r %.2f, header %08lx): "
-					"node %d at %.2f %.2f %.2f", (unsigned long)iterator.index,
+				platform_log("h2 physics: swing %08x at %.2f %.2f %.2f (cluster %d, %s, sphere %.2f %.2f %.2f r %.2f, header %08x): "
+					"node %d at %.2f %.2f %.2f", (uint32_t)iterator.index,
 					(double)object->object.position.x, (double)object->object.position.y, (double)object->object.position.z,
 					(int)object->object.location.cluster_index,
 					TEST_FLAG(object->object.flags, _object_outside_of_map_bit) ? "outside the map" : "inside",
 					(double)object->object.bounding_sphere_center.x, (double)object->object.bounding_sphere_center.y,
 					(double)object->object.bounding_sphere_center.z, (double)object->object.bounding_sphere_radius,
-					(unsigned long)object_header_get(iterator.index)->flags,
+					(uint32_t)object_header_get(iterator.index)->flags,
 					(int)joint->node, (double)nodes[joint->node].position.x, (double)nodes[joint->node].position.y,
 					(double)nodes[joint->node].position.z);
-				platform_log("h2 physics: swing %08lx %s joint %d node %d: pivot %.2f %.2f %.2f axis %.2f %.2f %.2f arm %.2f "
-					"%.2f %.2f, inertia %.1f, nodes %08lx, turns %.1f to %.1f degrees", (unsigned long)iterator.index, kind->name, (int)j,
+				platform_log("h2 physics: swing %08x %s joint %d node %d: pivot %.2f %.2f %.2f axis %.2f %.2f %.2f arm %.2f "
+					"%.2f %.2f, inertia %.1f, nodes %08x, turns %.1f to %.1f degrees", (uint32_t)iterator.index, kind->name, (int)j,
 					(int)joint->node, (double)joint->pivot.x, (double)joint->pivot.y, (double)joint->pivot.z,
 					(double)joint->axis[0].i, (double)joint->axis[0].j, (double)joint->axis[0].k, (double)joint->arm.i,
 					(double)joint->arm.j, (double)joint->arm.k, (double)joint->inertia, joint->subtree,
@@ -7043,7 +7043,7 @@ static void props_swing_joint_make(struct props_swing *swing, short j)
 	joint->joint = h2_physics_jolt_add_joint(&desc);
 	if (props_log_level() >= 2 || joint->joint == NONE)
 	{
-		platform_log("h2 physics: swing %08lx %s joint %d: body %d %s %d as a %s%s, joint %d", (unsigned long)swing->object_index,
+		platform_log("h2 physics: swing %08x %s joint %d: body %d %s %d as a %s%s, joint %d", (uint32_t)swing->object_index,
 			props.kinds[swing->kind].name, (int)j, joint->body, desc.parent >= 0 ? "on body" : "on the world", desc.parent,
 			k->type == _props_joint_hinge ? "limited hinge" : k->type == _props_joint_ragdoll ? "ragdoll constraint" : "ball and socket",
 			joint->held ? " (held fast)" : "", joint->joint);
@@ -7181,8 +7181,8 @@ static void props_swing_bodies_read(struct props_swing *swing)
 	}
 	if (props_log_level() >= 3)
 	{
-		platform_log("h2 physics: swing %08lx angles %.4f/%.4f %.4f/%.4f velocities %.5f/%.5f %.5f/%.5f (bodies)",
-			(unsigned long)swing->object_index, (double)swing->joints[0].angle[0], (double)swing->joints[0].angle[1],
+		platform_log("h2 physics: swing %08x angles %.4f/%.4f %.4f/%.4f velocities %.5f/%.5f %.5f/%.5f (bodies)",
+			(uint32_t)swing->object_index, (double)swing->joints[0].angle[0], (double)swing->joints[0].angle[1],
 			(double)swing->joints[1].angle[0], (double)swing->joints[1].angle[1], (double)swing->joints[0].velocity[0],
 			(double)swing->joints[0].velocity[1], (double)swing->joints[1].velocity[0], (double)swing->joints[1].velocity[1]);
 	}
@@ -7201,7 +7201,7 @@ static void props_swing_bodies_read(struct props_swing *swing)
 		}
 		swing->awake = FALSE;
 		if (props_log_level())
-			platform_log("h2 physics: swing %08lx %s at rest", (unsigned long)swing->object_index, props.kinds[swing->kind].name);
+			platform_log("h2 physics: swing %08x %s at rest", (uint32_t)swing->object_index, props.kinds[swing->kind].name);
 	}
 }
 
@@ -7322,7 +7322,7 @@ static void props_swing_push(
 		props_swings.woken++;
 		if (props_log_level())
 		{
-			platform_log("h2 physics: swing %08lx %s struck (%.2f m/s)", (unsigned long)swing->object_index,
+			platform_log("h2 physics: swing %08x %s struck (%.2f m/s)", (uint32_t)swing->object_index,
 				props.kinds[swing->kind].name, (double)(speed * 3.048f * TICKS_PER_SECOND));
 		}
 	}
@@ -7383,8 +7383,8 @@ static void props_swing_step(
 	}
 	if (props_log_level() >= 3)
 	{
-		platform_log("h2 physics: swing %08lx angles %.4f/%.4f %.4f/%.4f velocities %.5f/%.5f %.5f/%.5f",
-			(unsigned long)swing->object_index, (double)swing->joints[0].angle[0], (double)swing->joints[0].angle[1],
+		platform_log("h2 physics: swing %08x angles %.4f/%.4f %.4f/%.4f velocities %.5f/%.5f %.5f/%.5f",
+			(uint32_t)swing->object_index, (double)swing->joints[0].angle[0], (double)swing->joints[0].angle[1],
 			(double)swing->joints[1].angle[0], (double)swing->joints[1].angle[1], (double)swing->joints[0].velocity[0],
 			(double)swing->joints[0].velocity[1], (double)swing->joints[1].velocity[0], (double)swing->joints[1].velocity[1]);
 	}
@@ -7397,7 +7397,7 @@ static void props_swing_step(
 	{
 		swing->awake = FALSE;
 		if (props_log_level())
-			platform_log("h2 physics: swing %08lx %s at rest", (unsigned long)swing->object_index, props.kinds[swing->kind].name);
+			platform_log("h2 physics: swing %08x %s at rest", (uint32_t)swing->object_index, props.kinds[swing->kind].name);
 	}
 }
 
@@ -7474,14 +7474,14 @@ static void props_swings_tick(
 /* the holding section's transition effect (h2_effects.c made Halo 2's
 effects this level's tags, h2\<its name>), where it was */
 /* (object_cause_damage's node, for the blow noted next) */
-static long props_struck_object = NONE;
+static int32_t props_struck_object = NONE;
 static short props_struck_node = NONE;
 
 static void props_swing_hold_effect(
 	struct props_swing const *swing)
 {
 	char path[160];
-	long effect;
+	int32_t effect;
 	char const *names[1] = { "" };
 
 	if (!props.kinds[swing->kind].hold_effect[0])
@@ -7509,10 +7509,10 @@ static void props_swing_hold_strike(
 	if (!(fraction > 0.f))
 		return;
 	swing->hold_damage += amount;
-	swing->hold_level = PIN((long)(fraction * 255.f + (real)swing->hold_level), 0, 255);
+	swing->hold_level = PIN((int32_t)(fraction * 255.f + (real)swing->hold_level), 0, 255);
 	if (props_log_level())
 	{
-		platform_log("h2 physics: swing %08lx %s: its '%s' struck for %.2f, total %.2f, level %ld of 255", (unsigned long)swing->object_index,
+		platform_log("h2 physics: swing %08x %s: its '%s' struck for %.2f, total %.2f, level %d of 255", (uint32_t)swing->object_index,
 			kind->name, kind->hold_region, (double)amount, (double)swing->hold_damage, swing->hold_level);
 	}
 	if (swing->hold_level < 255)
@@ -7524,12 +7524,12 @@ static void props_swing_hold_strike(
 	swing->still_ticks = 0;
 	props_swing_pose(swing);
 	props_swing_hold_effect(swing);
-	platform_log("h2 physics: swing %08lx %s: its '%s' destroyed, let go", (unsigned long)swing->object_index,
+	platform_log("h2 physics: swing %08x %s: its '%s' destroyed, let go", (uint32_t)swing->object_index,
 		kind->name, kind->hold_region);
 }
 
 void ragdolls_props_note_struck_node(
-	long object_index,
+	int32_t object_index,
 	short node_index)
 {
 	/* (ptick.h) the ragdolls and props keep their own state, outside the game state a
@@ -7567,7 +7567,7 @@ pin's (the default region), on its indirect material; and a
 target marker in the blast's radius takes it again: the
 pin's, size 0.25 */
 void ragdolls_props_note_area_damage(
-	long object_index,
+	int32_t object_index,
 	struct damage_data const *damage)
 {
 	/* (ptick.h) the ragdolls and props keep their own state, outside the game state a
@@ -7632,7 +7632,7 @@ void ragdolls_props_note_area_damage(
 		h2_damage_metal_multiplier(damage->definition_index, kind->hold_thin);
 	if (props_log_level())
 	{
-		platform_log("h2 physics: swing %08lx: a blast %.2f wu off its part, %.2f off its '%s', scale %.2f, damage %.2f", (unsigned long)object_index,
+		platform_log("h2 physics: swing %08x: a blast %.2f wu off its part, %.2f off its '%s', scale %.2f, damage %.2f", (uint32_t)object_index,
 			(double)nearest, (double)to_section, kind->hold_region, (double)scale, (double)amount);
 	}
 	props_swing_hold_strike(swing, amount);
@@ -7642,7 +7642,7 @@ void ragdolls_props_note_area_damage(
 
 /* (ragdolls_props_note_damage) a blow to a swing: the host's alone */
 static void props_swing_note_damage(
-	long object_index,
+	int32_t object_index,
 	struct damage_data const *damage)
 {
 	struct props_swing *swing = props_swing_of_object(object_index);
@@ -7713,7 +7713,7 @@ static void props_swing_note_damage(
 }
 
 static boolean props_swing_posed(
-	long object_index)
+	int32_t object_index)
 {
 	struct props_swing const *swing = props_swing_of_object(object_index);
 
@@ -7721,7 +7721,7 @@ static boolean props_swing_posed(
 }
 
 boolean ragdolls_props_pose_override(
-	long object_index,
+	int32_t object_index,
 	real_matrix4x3 *matrices,
 	short node_count)
 {
@@ -7739,7 +7739,7 @@ collision turns with it - the main crane's arm let down as a bridge, an
 awning hanging: walked on where they are, not where the level placed them
 (they were only the picture, and a player fell through the crane's bridge) */
 void ragdolls_props_swing_nodes_apply(
-	long object_index)
+	int32_t object_index)
 {
 	struct props_swing const *swing;
 	struct object_datum *object;
@@ -7759,7 +7759,7 @@ void ragdolls_props_swing_nodes_apply(
 }
 
 real_matrix4x3 *ragdolls_props_live_node_matrices(
-	long object_index)
+	int32_t object_index)
 {
 	struct props_swing *swing = props_swing_of_object(object_index);
 
@@ -7853,7 +7853,7 @@ static void props_swing_network_apply(
 	props_stats.received++;
 	if (props_log_level() >= 3)
 	{
-		platform_log("h2 physics: the host turned swing %08lx (%s) to %.3f %.3f%s", (unsigned long)state->object_index,
+		platform_log("h2 physics: the host turned swing %08x (%s) to %.3f %.3f%s", (uint32_t)state->object_index,
 			props.kinds[swing->kind].name, (double)state->angles[0], (double)state->angles[1],
 			TEST_FLAG(state->flags, _props_network_state_at_rest_bit) ? " (at rest)" : "");
 	}
@@ -7880,12 +7880,12 @@ static struct props_prop *props_test_find(
 	return NULL;
 }
 
-static long props_test_effect(
+static int32_t props_test_effect(
 	char const *want,
 	boolean explosion)
 {
 	struct tag_iterator tags;
-	long tag_index, effect = NONE;
+	int32_t tag_index, effect = NONE;
 
 	/* (a tag whose name ends with it first: "rifle\melee", not its
 	melee_response) */
@@ -7917,10 +7917,10 @@ static long props_test_effect(
 
 /* a hash of every prop's place (the network test: the host's and a
 client's alike) */
-static unsigned long props_test_hash(
+static uint32_t props_test_hash(
 	short *moved_count)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 	short index;
 
 	*moved_count = 0;
@@ -7928,7 +7928,7 @@ static unsigned long props_test_hash(
 	{
 		struct props_prop const *prop = &props.props[index];
 		struct object_datum const *object = object_try_and_get(prop->object_index);
-		long quantized[6];
+		int32_t quantized[6];
 		short k;
 
 		if (!object)
@@ -7937,15 +7937,15 @@ static unsigned long props_test_hash(
 			(*moved_count)++;
 		/* (to a centimetre and a hundredth: the wire's own precision is a
 		32767th of a unit vector) */
-		quantized[0] = (long)floorf(object->object.position.x * 32.8f + 0.5f);
-		quantized[1] = (long)floorf(object->object.position.y * 32.8f + 0.5f);
-		quantized[2] = (long)floorf(object->object.position.z * 32.8f + 0.5f);
-		quantized[3] = (long)floorf(object->object.forward.i * 100.f + 0.5f);
-		quantized[4] = (long)floorf(object->object.forward.j * 100.f + 0.5f);
-		quantized[5] = (long)floorf(object->object.up.k * 100.f + 0.5f);
+		quantized[0] = (int32_t)floorf(object->object.position.x * 32.8f + 0.5f);
+		quantized[1] = (int32_t)floorf(object->object.position.y * 32.8f + 0.5f);
+		quantized[2] = (int32_t)floorf(object->object.position.z * 32.8f + 0.5f);
+		quantized[3] = (int32_t)floorf(object->object.forward.i * 100.f + 0.5f);
+		quantized[4] = (int32_t)floorf(object->object.forward.j * 100.f + 0.5f);
+		quantized[5] = (int32_t)floorf(object->object.up.k * 100.f + 0.5f);
 		for (k = 0; k < 6; k++)
 		{
-			hash ^= (unsigned long)quantized[k];
+			hash ^= (uint32_t)quantized[k];
 			hash *= 16777619UL;
 		}
 	}
@@ -7953,7 +7953,7 @@ static unsigned long props_test_hash(
 }
 
 /* the unit the last kill command struck */
-static long props_test_killed = NONE;
+static int32_t props_test_killed = NONE;
 
 /* the nth player (absolute index), NULL none */
 static struct player_datum *props_test_player(
@@ -7976,7 +7976,7 @@ static struct player_datum *props_test_player(
 static struct
 {
 	short prop;
-	long ticks;
+	int32_t ticks;
 } props_test_trace = { NONE, 0 };
 
 static void props_test_trace_tick(
@@ -8007,7 +8007,7 @@ static void props_test_trace_tick(
 				(double)unit->object.translational_velocity.k);
 		}
 	}
-	platform_log("props trace: %ld %s %.4f %.4f %.4f forward %.4f %.4f %.4f up %.4f %.4f %.4f%s", (long)game_time_get(),
+	platform_log("props trace: %d %s %.4f %.4f %.4f forward %.4f %.4f %.4f up %.4f %.4f %.4f%s", (int32_t)game_time_get(),
 		prop->state == _prop_awake ? "awake" : "asleep", (double)object->object.position.x, (double)object->object.position.y,
 		(double)object->object.position.z, (double)object->object.forward.i, (double)object->object.forward.j,
 		(double)object->object.forward.k, (double)object->object.up.i, (double)object->object.up.j, (double)object->object.up.k,
@@ -8061,10 +8061,10 @@ void ragdolls_props_test_command(
 			{
 				struct object_datum const *under = object_get(collision.object_index);
 
-				platform_log("props under: %d %s placed %.2f %.2f %.2f: %.2f over object %08lx %s type %d flags %lx, in the props' world %d",
+				platform_log("props under: %d %s placed %.2f %.2f %.2f: %.2f over object %08x %s type %d flags %x, in the props' world %d",
 					(int)index, props.kinds[prop->kind].name, (double)prop->placed.x, (double)prop->placed.y, (double)prop->placed.z,
-					(double)(prop->placed.z - collision.point.z), (unsigned long)collision.object_index,
-					tag_get_name(under->definition_index), (int)under->object.type, (unsigned long)under->object.flags,
+					(double)(prop->placed.z - collision.point.z), (uint32_t)collision.object_index,
+					tag_get_name(under->definition_index), (int)under->object.type, (uint32_t)under->object.flags,
 					(int)ragdolls_props_hull_ignores(collision.object_index));
 			}
 			else
@@ -8082,10 +8082,10 @@ void ragdolls_props_test_command(
 					jolt_fraction = h2_physics_jolt_ray(origin, direction);
 				}
 #endif
-				platform_log("props under: %d %s placed %.2f %.2f %.2f: %.2f over the structure (bsp %d of %d, surface %ld flags %x, breakable %d, material %d, normal %.2f %.2f %.2f); the props' world's ray from there meets %.3f below (-1: nothing)",
+				platform_log("props under: %d %s placed %.2f %.2f %.2f: %.2f over the structure (bsp %d of %d, surface %d flags %x, breakable %d, material %d, normal %.2f %.2f %.2f); the props' world's ray from there meets %.3f below (-1: nothing)",
 					(int)index, props.kinds[prop->kind].name, (double)prop->placed.x, (double)prop->placed.y, (double)prop->placed.z,
 					(double)(prop->placed.z - collision.point.z), (int)collision.bsp_index,
-					(int)global_structure_bsp_get()->collision_bsp.count, (long)collision.surface_index, (unsigned)collision.flags,
+					(int)global_structure_bsp_get()->collision_bsp.count, (int32_t)collision.surface_index, (unsigned)collision.flags,
 					(int)collision.breakable_surface_index, (int)collision.material_index, (double)collision.plane.n.i,
 					(double)collision.plane.n.j, (double)collision.plane.n.k,
 					jolt_fraction < 0.f ? -1.0 : (double)(jolt_fraction * 2.f - 0.01f));
@@ -8102,19 +8102,19 @@ void ragdolls_props_test_command(
 		object_iterator_new(&iterator, _object_mask_vehicle, 0);
 		while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 		{
-			platform_log("props vehicle %08lx %s at %.4f %.4f %.4f forward %.4f %.4f %.4f up %.4f %.4f %.4f velocity %.5f %.5f %.5f, tick %ld",
-				(unsigned long)iterator.index, tag_get_name(object->definition_index), (double)object->object.position.x,
+			platform_log("props vehicle %08x %s at %.4f %.4f %.4f forward %.4f %.4f %.4f up %.4f %.4f %.4f velocity %.5f %.5f %.5f, tick %d",
+				(uint32_t)iterator.index, tag_get_name(object->definition_index), (double)object->object.position.x,
 				(double)object->object.position.y, (double)object->object.position.z, (double)object->object.forward.i,
 				(double)object->object.forward.j, (double)object->object.forward.k, (double)object->object.up.i,
 				(double)object->object.up.j, (double)object->object.up.k, (double)object->object.translational_velocity.i,
 				(double)object->object.translational_velocity.j, (double)object->object.translational_velocity.k,
-				(long)game_time_get());
+				(int32_t)game_time_get());
 		}
 		return;
 	}
 	if (!strcmp(word, "boomat"))
 	{
-		long effect = props_test_effect("frag grenade\\explosion", TRUE);
+		int32_t effect = props_test_effect("frag grenade\\explosion", TRUE);
 		struct damage_data damage;
 
 		sscanf(arguments, " %31s %f %f %f", word, &a, &b, &c);
@@ -8138,7 +8138,7 @@ void ragdolls_props_test_command(
 	{
 		struct props_swing *swing = NULL;
 		short s, shots;
-		long effect;
+		int32_t effect;
 		int count = 1;
 		char want[96] = "battle_rifle_bullet";
 
@@ -8301,13 +8301,13 @@ named NAME, each and whether an object of it stands there) */
 	if (!strcmp(word, "placements"))
 	{
 		struct scenario *scenario = global_scenario_get();
-		long index;
+		int32_t index;
 
 		for (index = 0; scenario && index < scenario->scenery.count; index++)
 		{
 			struct scenario_object_datum const *placed = (struct scenario_object_datum const *)
 				((byte const *)XBOX_POINTER(void, scenario->scenery.address) + 72 * index);
-			long definition = VALID_INDEX(placed->palette_entry_index, scenario->scenery_palette.count) ?
+			int32_t definition = VALID_INDEX(placed->palette_entry_index, scenario->scenery_palette.count) ?
 				TAG_BLOCK_GET_ELEMENT(&scenario->scenery_palette, placed->palette_entry_index,
 					struct scenario_object_palette_entry)->reference.index : NONE;
 			char const *definition_name = definition != NONE ? tag_get_name(definition) : "none";
@@ -8323,7 +8323,7 @@ named NAME, each and whether an object of it stands there) */
 				found = object->definition_index == definition &&
 					props_distance(&object->object.position, &placed->position) < 0.05f;
 			}
-			platform_log("props placement %ld: palette %d %s at %.2f %.2f %.2f flags %04x bsp %04x misc %04x: %s", index,
+			platform_log("props placement %d: palette %d %s at %.2f %.2f %.2f flags %04x bsp %04x misc %04x: %s", index,
 				(int)placed->palette_entry_index, definition_name, (double)placed->position.x, (double)placed->position.y,
 				(double)placed->position.z, (unsigned)placed->placement_flags, (unsigned)placed->on_bsp_flags,
 				(unsigned)placed->misc_flags, found ? "there" : "MISSING");
@@ -8360,20 +8360,20 @@ gel and duration) */
 	if (!strcmp(word, "lights"))
 	{
 		struct tag_iterator tags;
-		long tag_index;
+		int32_t tag_index;
 
 		tag_iterator_new(&tags, 'ligh');
 		while ((tag_index = tag_iterator_next(&tags)) != NONE)
 		{
 			unsigned char const *d = tag_get('ligh', tag_index);
 			real values[6];
-			unsigned long flags;
-			long gel;
+			uint32_t flags;
+			int32_t gel;
 
 			memcpy(&flags, d, 4);
 			memcpy(values, d + 4, sizeof(values));
 			memcpy(&gel, d + 0x64 + 12, 4);
-			platform_log("props light %s: flags %lx radius %.2f modifiers %.2f %.2f falloff %.2f cutoff %.2f gel %s duration %.1f",
+			platform_log("props light %s: flags %x radius %.2f modifiers %.2f %.2f falloff %.2f cutoff %.2f gel %s duration %.1f",
 				tag_get_name(tag_index), flags, (double)values[0], (double)values[1], (double)values[2], (double)values[3],
 				(double)values[4], gel != NONE ? tag_get_name(gel) : "none", (double)*(real const *)(d + 0xF4));
 		}
@@ -8391,7 +8391,7 @@ gel and duration) */
 		struct player_datum *player;
 		struct object_datum *unit;
 		struct damage_data damage;
-		long effect;
+		int32_t effect;
 
 		placed = sscanf(arguments, " %31s %d %15s %f %f %f %f", word, &which, how, &dx, &dy, &px, &py);
 		player = props_test_player(which);
@@ -8482,7 +8482,7 @@ gel and duration) */
 			at.x = x, at.y = y, at.z = z;
 			object_set_position(player->unit_index, &at, NULL, NULL);
 			unit->object.translational_velocity = *global_zero_vector3d;
-			platform_log("props test: player unit %08lx stood at %.3f %.3f %.3f", (unsigned long)player->unit_index, (double)x,
+			platform_log("props test: player unit %08x stood at %.3f %.3f %.3f", (uint32_t)player->unit_index, (double)x,
 				(double)y, (double)z);
 		}
 		return;
@@ -8492,7 +8492,7 @@ gel and duration) */
 		struct props_prop const *prop = props_test_find(name, nth);
 
 		props_test_trace.prop = prop ? (short)(prop - props.props) : NONE;
-		props_test_trace.ticks = (long)a;
+		props_test_trace.ticks = (int32_t)a;
 		return;
 	}
 	/* (ground x0 y0 x1 y1: the ground's height at ten points along a line) */
@@ -8527,7 +8527,7 @@ gel and duration) */
 		struct object_iterator iterator;
 		struct object_datum *object;
 
-		object_iterator_new(&iterator, ~(unsigned long)(_object_mask_unit | _object_mask_item), 0);
+		object_iterator_new(&iterator, ~(uint32_t)(_object_mask_unit | _object_mask_item), 0);
 		while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 		{
 			char const *object_name = tag_get_name(object->definition_index);
@@ -8543,7 +8543,7 @@ gel and duration) */
 					FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) |
 					FLAG(_collision_test_objects_machines_bit), &start, &down, iterator.index, &collision))
 			{
-				platform_log("props test: gap %08lx %s at %.2f %.2f %.2f: nothing below", (unsigned long)iterator.index,
+				platform_log("props test: gap %08x %s at %.2f %.2f %.2f: nothing below", (uint32_t)iterator.index,
 					object_name + 11, (double)object->object.position.x, (double)object->object.position.y,
 					(double)object->object.position.z);
 				continue;
@@ -8551,7 +8551,7 @@ gel and duration) */
 			gap = object->object.position.z - collision.point.z;
 			if (gap > 0.1f || gap < -0.1f)
 			{
-				platform_log("props test: gap %08lx %s at %.2f %.2f %.2f up %.2f: %.2f over %s", (unsigned long)iterator.index,
+				platform_log("props test: gap %08x %s at %.2f %.2f %.2f up %.2f: %.2f over %s", (uint32_t)iterator.index,
 					object_name + 11, (double)object->object.position.x, (double)object->object.position.y,
 					(double)object->object.position.z, (double)object->object.up.k, (double)gap,
 					collision.type == _collision_result_object ? tag_get_name(object_get(collision.object_index)->definition_index) :
@@ -8563,7 +8563,7 @@ gel and duration) */
 	if (!strcmp(word, "list") || !strcmp(word, "hash"))
 	{
 		short moved;
-		unsigned long hash = props_test_hash(&moved);
+		uint32_t hash = props_test_hash(&moved);
 		short index;
 
 		if (!strcmp(word, "list"))
@@ -8575,21 +8575,21 @@ gel and duration) */
 
 				if (!object)
 					continue;
-				platform_log("props list: %d %08lx %s %s at %.3f %.3f %.3f forward %.3f %.3f %.3f up %.3f %.3f %.3f",
-					(int)index, (unsigned long)prop->object_index, props.kinds[prop->kind].name,
+				platform_log("props list: %d %08x %s %s at %.3f %.3f %.3f forward %.3f %.3f %.3f up %.3f %.3f %.3f",
+					(int)index, (uint32_t)prop->object_index, props.kinds[prop->kind].name,
 					prop->state == _prop_awake ? "awake" : "asleep", (double)object->object.position.x,
 					(double)object->object.position.y, (double)object->object.position.z,
 					(double)object->object.forward.i, (double)object->object.forward.j, (double)object->object.forward.k,
 					(double)object->object.up.i, (double)object->object.up.j, (double)object->object.up.k);
 			}
 		}
-		platform_log("props hash: %08lx, %d props, %d ever moved, tick %ld", hash, (int)props.count, (int)moved,
-			(long)game_time_get());
+		platform_log("props hash: %08x, %d props, %d ever moved, tick %d", hash, (int)props.count, (int)moved,
+			(int32_t)game_time_get());
 	}
 	else if (!strcmp(word, "stats"))
 	{
-		platform_log("props stats: %d props, %lu woken, %lu slept, %lu steps, %lu pushes, %lu blows, %lu vectors, %lu lost, "
-			"%lu sent, %lu received, most awake %d, %lu ticks busy %.3f ms a tick", (int)props.count, props_stats.woken,
+		platform_log("props stats: %d props, %u woken, %u slept, %u steps, %u pushes, %u blows, %u vectors, %u lost, "
+			"%u sent, %u received, most awake %d, %u ticks busy %.3f ms a tick", (int)props.count, props_stats.woken,
 			props_stats.slept, props_stats.steps, props_stats.pushes, props_stats.blows, props_stats.rays, props_stats.lost,
 			props_stats.sent, props_stats.received, (int)props_stats.most_awake, props_stats.busy_ticks,
 			props_stats.busy_ticks ? (double)props_stats.busy_us / props_stats.busy_ticks / 1000.0 : 0.0);
@@ -8607,7 +8607,7 @@ speed m/s - it coasts) */
 		boolean ram = !strcmp(word, "ram");
 		struct props_prop *prop = NULL;
 		struct object_datum *target = NULL;
-		long target_index = NONE;
+		int32_t target_index = NONE;
 		struct collision_result collision;
 		real_point3d at;
 		real_vector3d down = { 0.f, 0.f, -60.f }, forward;
@@ -8616,7 +8616,7 @@ speed m/s - it coasts) */
 
 		if (ram)
 		{
-			long player_index = local_player_get_player_index(0);
+			int32_t player_index = local_player_get_player_index(0);
 			struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 
 			sscanf(arguments, " %31s %f %f %f %f", word, &x, &y, &yaw, &speed);
@@ -8721,7 +8721,7 @@ speed m/s - it coasts) */
 			SET_FLAG(target->object.flags, _object_at_rest_bit, FALSE);
 			object_activate(target_index);
 		}
-		platform_log("props test: %s %08lx at %.2f %.2f %.2f", word, (unsigned long)target_index, (double)at.x,
+		platform_log("props test: %s %08x at %.2f %.2f %.2f", word, (uint32_t)target_index, (double)at.x,
 			(double)at.y, (double)at.z);
 	}
 	/* (bring NAME n distance: the prop put that far in front of player 0's
@@ -8729,7 +8729,7 @@ speed m/s - it coasts) */
 	else if (!strcmp(word, "bring"))
 	{
 		struct props_prop *prop = props_test_find(name, nth);
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 		struct collision_result collision;
@@ -8773,8 +8773,8 @@ speed m/s - it coasts) */
 			props_sleep(prop, "brought");
 		object_set_position(prop->object_index, &at, global_forward3d, global_up3d);
 		prop->moved = prop->ever_moved = TRUE;
-		platform_log("props test: %s %08lx brought to %.2f %.2f %.2f", props.kinds[prop->kind].name,
-			(unsigned long)prop->object_index, (double)at.x, (double)at.y, (double)at.z);
+		platform_log("props test: %s %08x brought to %.2f %.2f %.2f", props.kinds[prop->kind].name,
+			(uint32_t)prop->object_index, (double)at.x, (double)at.y, (double)at.z);
 	}
 	else if (!strcmp(word, "boom") || !strcmp(word, "shoot") || !strcmp(word, "push"))
 	{
@@ -8803,7 +8803,7 @@ speed m/s - it coasts) */
 		}
 		else
 		{
-			long effect = props_test_effect(effect_name[0] ? effect_name : !strcmp(word, "boom") ? "frag grenade\\explosion" :
+			int32_t effect = props_test_effect(effect_name[0] ? effect_name : !strcmp(word, "boom") ? "frag grenade\\explosion" :
 				"assault rifle", !strcmp(word, "boom"));
 			struct damage_data damage;
 
@@ -8825,8 +8825,8 @@ speed m/s - it coasts) */
 				damage.direction = *global_forward3d;
 			scenario_location_from_point(&damage.location, &damage.origin);
 			damage.scale = 1.f;
-			platform_log("props test: %s at %.2f %.2f %.2f by %08lx (%s)", tag_get_name(effect), (double)damage.origin.x,
-				(double)damage.origin.y, (double)damage.origin.z, (unsigned long)prop->object_index,
+			platform_log("props test: %s at %.2f %.2f %.2f by %08x (%s)", tag_get_name(effect), (double)damage.origin.x,
+				(double)damage.origin.y, (double)damage.origin.z, (uint32_t)prop->object_index,
 				props.kinds[prop->kind].name);
 			if (!strcmp(word, "boom"))
 				area_of_effect_cause_damage(&damage, NONE);

@@ -37,19 +37,19 @@ until h3_sandbox_free) */
 struct h3_sandbox_palettes
 {
 	char const *const *weapons;
-	long weapon_count;
+	int32_t weapon_count;
 	char const *const *vehicles;
-	long vehicle_count;
+	int32_t vehicle_count;
 	/* (a mission's characters, h3_characters.c) the scenario's tag data's
 	address in the map (0: none - no characters made) and whether a point is
 	in the level made (its structure BSP; NULL: every point is) */
-	unsigned long scenario;
+	uint32_t scenario;
 	boolean (*in_level)(void *context, float const *point);
 	void *context;
 };
 
 /* the sandbox's bitmaps' pixels given to the level's file: their offset in it */
-typedef unsigned long (*h3_sandbox_pixels_put)(void *context, void const *pixels, unsigned long size);
+typedef uint32_t (*h3_sandbox_pixels_put)(void *context, void const *pixels, uint32_t size);
 
 /* (h3vita) the sandbox's made bitmaps' pixels put into the level's file now
 (each's offset remembered for h3_sandbox_write, the pixels freed): what the
@@ -77,25 +77,25 @@ void h3_sandbox_bake_exposure_set(
 
 /* its tags (from the first index the level gives it) and its models' parts
 (the vertex and index buffer entries they take) */
-long h3_sandbox_tag_count(
+int32_t h3_sandbox_tag_count(
 	struct h3_sandbox const *sandbox);
 
-long h3_sandbox_buffer_count(
+int32_t h3_sandbox_buffer_count(
 	struct h3_sandbox const *sandbox);
 
 /* a tag's group and name (index from its first), and the groups its tag
 instance says it is (parents: 0xFFFFFFFF none) */
 void h3_sandbox_tag_name(
 	struct h3_sandbox const *sandbox,
-	long index,
-	unsigned long *group,
+	int32_t index,
+	uint32_t *group,
 	char *text,
-	long size);
+	int32_t size);
 
 void h3_sandbox_tag_parents(
-	unsigned long group,
-	unsigned long *parent,
-	unsigned long *grandparent);
+	uint32_t group,
+	uint32_t *parent,
+	uint32_t *grandparent);
 
 /* the tags written into the level's tag data (region: the level's struct
 region, its table at instances - tag_count of them, named -, the sandbox's
@@ -106,13 +106,13 @@ through put; FALSE (why logged) if they could not be */
 boolean h3_sandbox_write(
 	struct h3_sandbox *sandbox,
 	struct region *region,
-	unsigned long instances,
-	long tag_count,
-	long first,
-	unsigned long scenario_root,
-	unsigned long vertex_table,
-	unsigned long index_table,
-	long buffer_first,
+	uint32_t instances,
+	int32_t tag_count,
+	int32_t first,
+	uint32_t scenario_root,
+	uint32_t vertex_table,
+	uint32_t index_table,
+	int32_t buffer_first,
 	h3_sandbox_pixels_put put,
 	void *context);
 
@@ -121,18 +121,18 @@ bipeds made here given the same (h3_players.inc) */
 void h3_sandbox_players_graph(
 	struct h3_sandbox const *sandbox,
 	struct region *region,
-	unsigned long instances,
-	long first);
+	uint32_t instances,
+	int32_t first);
 
 /* the players' Elite's biped (index from the sandbox's first) where it has a
 collision model of its own, NONE otherwise */
-long h3_sandbox_elite_biped(
+int32_t h3_sandbox_elite_biped(
 	struct h3_sandbox const *sandbox);
 
 /* a made weapon's or vehicle's tag (index from the sandbox's first) by its
 Halo 3 tag path (or its last part), NONE if none is made - good after the
 gather */
-long h3_sandbox_weapon(
+int32_t h3_sandbox_weapon(
 	struct h3_sandbox const *sandbox,
 	char const *h3_path);
 
@@ -142,7 +142,7 @@ short h3_sandbox_weapon_magazine(
 	struct h3_sandbox const *sandbox,
 	char const *h3_path);
 
-long h3_sandbox_vehicle(
+int32_t h3_sandbox_vehicle(
 	struct h3_sandbox const *sandbox,
 	char const *h3_path);
 
@@ -155,7 +155,7 @@ boolean h3_sandbox_item_fitted(
 /* a Halo 3 multiplayer level's spike or firebomb grenade's equipment tag
 (index from the sandbox's first) by its Halo 3 equipment's path (or its
 last part: claymore_grenade, firebomb_grenade), NONE if none is made */
-long h3_sandbox_grenade(
+int32_t h3_sandbox_grenade(
 	struct h3_sandbox const *sandbox,
 	char const *h3_path);
 
@@ -173,14 +173,14 @@ boolean h3_sandbox_grenades_made(
 /* (h3_obj8.inc) its model shaders (soso): how many, the tag index of the i-th among the sandbox's (add the
 first the level gave h3_sandbox_write), and the render method (a tag of the level's map) its material was read from,
 NONE none */
-long h3_sandbox_soso_count(
+int32_t h3_sandbox_soso_count(
 	struct h3_sandbox const *sandbox);
-long h3_sandbox_soso_tag(
+int32_t h3_sandbox_soso_tag(
 	struct h3_sandbox const *sandbox,
-	long i);
-long h3_sandbox_soso_method(
+	int32_t i);
+int32_t h3_sandbox_soso_method(
 	struct h3_sandbox const *sandbox,
-	long i);
+	int32_t i);
 
 void h3_sandbox_free(
 	struct h3_sandbox *sandbox);

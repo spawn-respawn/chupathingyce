@@ -561,7 +561,7 @@ action_guard_update(
 	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	struct guard_state_data *state_data = &actor->state.action_data.guard; HALO2(void action_guard_h2_cower_update(long, struct guard_state_data *); if (state_data->h2_cower && h2_player_physics_level_fast()) { action_guard_h2_cower_update(actor_index, state_data); if (state_data->cower) return; })
+	struct guard_state_data *state_data = &actor->state.action_data.guard; HALO2(void action_guard_h2_cower_update(int32_t, struct guard_state_data *); if (state_data->h2_cower && h2_player_physics_level_fast()) { action_guard_h2_cower_update(actor_index, state_data); if (state_data->cower) return; })
 
 	if (!actor->meta.dormant &&
 		action_guard_actor_is_moving(actor) &&
@@ -673,7 +673,7 @@ action_guard_perform(
 	struct path_state workspace;
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
-	struct guard_state_data *state_data = &actor->state.action_data.guard; HALO2(extern boolean h2_guard_wander(long, struct guard_state_data *); /* port: an idle actor with an order wanders its area (h2_ai_wander.c) */ if (h2_guard_wander(actor_index, state_data)) return FALSE;)
+	struct guard_state_data *state_data = &actor->state.action_data.guard; HALO2(extern boolean h2_guard_wander(int32_t, struct guard_state_data *); /* port: an idle actor with an order wanders its area (h2_ai_wander.c) */ if (h2_guard_wander(actor_index, state_data)) return FALSE;)
 
 	if (actor->meta.swarm)
 	{
@@ -941,7 +941,7 @@ action_guard_control(
 engine's cower waits for the guard's path), and while it cowers the actor
 says "cower" each 2-3 s (its vocalization 13) */
 void action_guard_h2_cower_update(
-	long actor_index,
+	int32_t actor_index,
 	struct guard_state_data *state_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);

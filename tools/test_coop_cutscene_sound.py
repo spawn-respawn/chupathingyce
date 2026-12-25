@@ -9,8 +9,8 @@ again. Looping music, a start that found no room and a late joiner's first
 start behave as before.
 
 client_apply_sound and its helpers are taken from
-port/linux/game/network_coop.c, and the scripted looping sound functions from
-source/sound/game_sound.c, compiled with stand-ins for the sound system.
+games/halo/multiplayer/native/network_coop.c, and the scripted looping sound functions from
+games/halo/sound/game_sound.c, compiled with stand-ins for the sound system.
 
 Based on work by Guven (OpenCE #579), relicensed GPL-3.0 under the 12-05
 grant."""
@@ -22,8 +22,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-COOP = (ROOT / "port" / "linux" / "game" / "network_coop.c").read_text(encoding="utf-8")
-SOUND = (ROOT / "source" / "sound" / "game_sound.c").read_text(encoding="utf-8")
+COOP = (ROOT / "games" / "halo" / "multiplayer" / "native" / "network_coop.c").read_text(encoding="utf-8")
+SOUND = (ROOT / "games" / "halo" / "sound" / "game_sound.c").read_text(encoding="utf-8")
 DISTRIBUTED_H = (ROOT / "port" / "linux" / "game" / "network_distributed.h").read_text(encoding="utf-8")
 DEFINITIONS_H = (ROOT / "source" / "sound" / "sound_definitions.h").read_text(encoding="utf-8")
 

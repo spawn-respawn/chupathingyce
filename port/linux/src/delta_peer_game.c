@@ -1291,7 +1291,7 @@ void delta_peer_game_host_frame(const struct delta_peer_game_machine *machines, 
 	/* (the multiplayer bots' machines, port/linux/game/mpbots.c: marked in
 	the rosters of the clients that agreed to platform) */
 	{
-		int mpbots_machine_is_bot(long machine_index);
+		int mpbots_machine_is_bot(int32_t machine_index);
 		unsigned char bots[DELTA_PEER_MAXIMUM_MACHINES];
 		int index;
 
@@ -1637,7 +1637,7 @@ int delta_peer_game_player_has(int player_index, int capability)
 int delta_peer_game_machine_is_bot(int machine_index)
 {
 #if HALO_MPBOTS
-	int mpbots_machine_is_bot(long machine_index);
+	int mpbots_machine_is_bot(int32_t machine_index);
 
 	/* (this machine's own bots: a split screen game's too, with no Delta) */
 	if (machine_index >= 0 && mpbots_machine_is_bot(machine_index))

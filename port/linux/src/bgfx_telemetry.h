@@ -23,14 +23,14 @@ kinds of bgfx handle have already been logged as not made.
 
 struct bgfx_telemetry_frames
 {
-	unsigned long count, hitches;
+	uint32_t count, hitches;
 	double total_ms, min_ms, max_ms;
-	unsigned long buckets[BGFX_TELEMETRY_BUCKETS + 1];
+	uint32_t buckets[BGFX_TELEMETRY_BUCKETS + 1];
 };
 
 struct bgfx_telemetry_compiles
 {
-	unsigned long count;
+	uint32_t count;
 	double total_ms, slowest_ms;
 };
 
@@ -41,11 +41,11 @@ static inline void bgfx_telemetry_frames_reset(struct bgfx_telemetry_frames *fra
 
 static inline void bgfx_telemetry_frame(struct bgfx_telemetry_frames *frames, double ms)
 {
-	long bucket;
+	int32_t bucket;
 
 	if (!(ms >= 0.0))
 		return;
-	bucket = (long)(ms / BGFX_TELEMETRY_BUCKET_MS);
+	bucket = (int32_t)(ms / BGFX_TELEMETRY_BUCKET_MS);
 	if (bucket > BGFX_TELEMETRY_BUCKETS)
 		bucket = BGFX_TELEMETRY_BUCKETS;
 	frames->buckets[bucket]++;
@@ -69,13 +69,13 @@ were at or under: the top of the bucket it falls in (a tenth of a
 millisecond), never more than the longest frame; 0 with no frames */
 static inline double bgfx_telemetry_frames_percentile(const struct bgfx_telemetry_frames *frames, double percent)
 {
-	unsigned long wanted, seen = 0;
-	long bucket;
+	uint32_t wanted, seen = 0;
+	int32_t bucket;
 
 	if (!frames->count)
 		return 0.0;
 	/* (the rank, rounded up: the 99th percentile of 100 frames is the 99th) */
-	wanted = (unsigned long)((double)frames->count * percent / 100.0);
+	wanted = (uint32_t)((double)frames->count * percent / 100.0);
 	if ((double)wanted < (double)frames->count * percent / 100.0)
 		wanted++;
 	if (wanted < 1)
@@ -103,7 +103,7 @@ static inline void bgfx_telemetry_compile(struct bgfx_telemetry_compiles *compil
 
 /* (count compiles whose times are known only together: Metal's, read as
 totals before and after a frame, with the slowest single one beside them) */
-static inline void bgfx_telemetry_compiles_add(struct bgfx_telemetry_compiles *compiles, unsigned long count,
+static inline void bgfx_telemetry_compiles_add(struct bgfx_telemetry_compiles *compiles, uint32_t count,
 	double total_ms, double slowest_ms)
 {
 	compiles->count += count;
@@ -113,9 +113,9 @@ static inline void bgfx_telemetry_compiles_add(struct bgfx_telemetry_compiles *c
 }
 
 /* whether a failure of this kind (0 to 31) is the first: 1 once, then 0 */
-static inline int bgfx_telemetry_first_failure(unsigned long *logged, int kind)
+static inline int bgfx_telemetry_first_failure(uint32_t *logged, int kind)
 {
-	unsigned long bit = 1UL << (kind & 31);
+	uint32_t bit = 1UL << (kind & 31);
 
 	if (*logged & bit)
 		return 0;

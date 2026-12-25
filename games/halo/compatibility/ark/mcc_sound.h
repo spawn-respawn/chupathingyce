@@ -55,7 +55,7 @@ boolean mcc_sound_open(
 	uint32_t combined_offset,
 	uint32_t bank_bytes,
 	char *reason,
-	long reason_size);
+	int32_t reason_size);
 void mcc_sound_close(void);
 
 /* What the map's sounds got, for the log. */

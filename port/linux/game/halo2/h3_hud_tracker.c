@@ -66,12 +66,12 @@ static float const h3t_sprite = 1.42f;
 /* a unit the tracker follows: where it was at the last update, and its blip (NONE: none) */
 struct h3t_unit
 {
-	long object_index;
-	long checked;               /* (the update it was last looked at) */
+	int32_t object_index;
+	int32_t checked;               /* (the update it was last looked at) */
 	real_point3d last;          /* (its place then) */
 	real speed;                 /* (its speed, world units a second, smoothed) */
-	long noticed_first;         /* (the blip's: the first and last update its unit was noticed; NONE none) */
-	long noticed_last;
+	int32_t noticed_first;         /* (the blip's: the first and last update its unit was noticed; NONE none) */
+	int32_t noticed_last;
 	real_point3d position;      /* (the blip's place: its unit's while noticed) */
 	short kind;                 /* (0 enemy, 1 friend, 2 neutral, 3 the player himself) */
 	boolean large;
@@ -80,10 +80,10 @@ struct h3t_unit
 static struct
 {
 	struct h3t_unit units[H3T_UNITS];
-	long unit_count;
-	long update_time;
-	long player_unit;
-	unsigned long serial;
+	int32_t unit_count;
+	int32_t update_time;
+	int32_t player_unit;
+	uint32_t serial;
 	boolean read;
 	float medium_scale, large_scale, blip_radius;
 	struct bitmap_data *blip;
@@ -114,9 +114,9 @@ static real h3t_range(void)
 static void h3t_read(void)
 {
 	struct h3_cache *cache = h3_hud_parts_cache();
-	long tag = cache ? h3_cache_find_tag(cache, 'chgd', NULL) : NONE, count = 0, sequences_count = 0, sprites_count = 0;
+	int32_t tag = cache ? h3_cache_find_tag(cache, 'chgd', NULL) : NONE, count = 0, sequences_count = 0, sprites_count = 0;
 	struct h3_cache_tag t;
-	unsigned long bipeds = 0, curvatures = 0, sequences = 0, sprites = 0;
+	uint32_t bipeds = 0, curvatures = 0, sequences = 0, sprites = 0;
 
 	h3t.read = TRUE;
 	h3t.medium_scale = 1.0f;
@@ -138,7 +138,7 @@ static void h3t_read(void)
 		h3_cache_block(cache, sequences + 0x34, 0x20, &sprites_count, &sprites) && sprites_count > 0)
 	{
 		unsigned char *pixels = NULL;
-		unsigned long width = 0, height = 0;
+		uint32_t width = 0, height = 0;
 		float rect[4];
 
 		rect[0] = h3_cache_readf(cache, sprites + 8);
@@ -151,7 +151,7 @@ static void h3t_read(void)
 		{
 			/* (BGRA, its colour white and its coverage - the brightest of its channels, drawn additive on black - its alpha) */
 			unsigned char *bgra = malloc((size_t)width * height * 4);
-			unsigned long k;
+			uint32_t k;
 
 			if (bgra)
 			{
@@ -163,7 +163,7 @@ static void h3t_read(void)
 					bgra[4 * k] = bgra[4 * k + 1] = bgra[4 * k + 2] = 255;
 					bgra[4 * k + 3] = (unsigned char)((unsigned)cover * p[3] / 255);
 				}
-				h3t.blip = h3_hud_parts_texture_new((long)width, (long)height, bgra);
+				h3t.blip = h3_hud_parts_texture_new((int32_t)width, (int32_t)height, bgra);
 				free(bgra);
 				memcpy(h3t.blip_window, rect, sizeof(rect));
 			}
@@ -175,9 +175,9 @@ static void h3t_read(void)
 		h3t.large_scale, h3t.blip ? "read" : "not read (a plain dot)", h3t.blip_window[0], h3t.blip_window[1], h3t.blip_window[2], h3t.blip_window[3]);
 }
 
-static struct h3t_unit *h3t_unit_of(long object_index, long now)
+static struct h3t_unit *h3t_unit_of(int32_t object_index, int32_t now)
 {
-	long k, oldest = NONE;
+	int32_t k, oldest = NONE;
 
 	for (k = 0; k < h3t.unit_count; k++)
 		if (h3t.units[k].object_index == object_index)
@@ -201,13 +201,13 @@ static struct h3t_unit *h3t_unit_of(long object_index, long now)
 }
 
 /* the team a unit plays for: a vehicle's, its driver's or gunner's (NONE: empty) */
-static short h3t_team(long unit_index)
+static short h3t_team(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
 	if (object_get_type(unit_index) == _object_type_vehicle)
 	{
-		long seat = unit->unit.driver_object_index != NONE ? unit->unit.driver_object_index : unit->unit.gunner_object_index;
+		int32_t seat = unit->unit.driver_object_index != NONE ? unit->unit.driver_object_index : unit->unit.gunner_object_index;
 
 		return seat != NONE && unit_try_and_get(seat) ? unit_get(seat)->object.owner_team_index : NONE;
 	}
@@ -215,10 +215,10 @@ static short h3t_team(long unit_index)
 }
 
 /* the last update the unit's weapon fired (NONE never) */
-static long h3t_fired(long unit_index)
+static int32_t h3t_fired(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long weapon_index;
+	int32_t weapon_index;
 
 	if (unit->unit.current_weapon_index < 0 || unit->unit.current_weapon_index >= MAXIMUM_WEAPONS_PER_UNIT)
 		return NONE;
@@ -229,16 +229,16 @@ static long h3t_fired(long unit_index)
 }
 
 /* one update of the units: who is noticed, by their move since the last update or their fire */
-static void h3t_update(long player_unit, long now)
+static void h3t_update(int32_t player_unit, int32_t now)
 {
 	short own_team = unit_get(player_unit)->object.owner_team_index;
-	long own_vehicle = unit_get(player_unit)->object.parent_object_index, k;
+	int32_t own_vehicle = unit_get(player_unit)->object.parent_object_index, k;
 	struct object_iterator iterator;
 
 	object_iterator_new(&iterator, _object_mask_unit, TRUE);
 	while (object_iterator_next(&iterator))
 	{
-		long index = iterator.index, fired, steps;
+		int32_t index = iterator.index, fired, steps;
 		struct unit_datum *unit = unit_try_and_get(index);
 		struct h3t_unit *u;
 		real_point3d center;
@@ -302,7 +302,7 @@ static void h3t_update(long player_unit, long now)
 
 boolean h3_hud_tracker_draw(short local_player_index, float alpha)
 {
-	long player_index = local_player_get_player_index(local_player_index), unit_index, k, now;
+	int32_t player_index = local_player_get_player_index(local_player_index), unit_index, k, now;
 	float center[2], radius;
 	real_point3d eye;
 	real yaw, range = h3t_range(), forward[2], left[2];
@@ -335,7 +335,7 @@ boolean h3_hud_tracker_draw(short local_player_index, float alpha)
 		real dx, dy, f, l;
 		float x, y, size, fade = 1.0f, grow = 1.0f, a, corners[4][2];
 		float const *rgb;
-		long shown, faded;
+		int32_t shown, faded;
 		pixel32 color;
 
 		if (u->noticed_first == NONE || now - u->noticed_first < H3T_DELAY)

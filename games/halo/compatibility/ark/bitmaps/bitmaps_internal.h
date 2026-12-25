@@ -17,7 +17,7 @@ char const *bitmap_format_get_string(
 pixel32 bitmap_format_to_a8r8g8b8(
 	short format,
 	void const *mipmap_address,
-	long pixel_index);
+	int32_t pixel_index);
 byte palette_find_closest_match(
 	pixel32 const *palette,
 	pixel32 color);
@@ -36,9 +36,9 @@ short bitmap_mipmap_get_width(
 short bitmap_mipmap_get_height(
 	struct bitmap_data *bitmap,
 	short mipmap_index);
-long bitmap_get_pixel_count(
+int32_t bitmap_get_pixel_count(
 	struct bitmap_data *bitmap);
-long bitmap_get_pixel_data_size(
+int32_t bitmap_get_pixel_data_size(
 	struct bitmap_data *bitmap);
 struct bitmap_data *bitmap_2d_new(
 	short width,

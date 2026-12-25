@@ -61,7 +61,7 @@ struct h3o8_material
 	float illum_colour[3];
 	float env_roughness_scale;          /* (the cube's mip = 4 x it x roughness) */
 	/* (environment 1: the material's own static cube - h3_cube.inc h3cube_static; NONE: none read) */
-	long static_cube;
+	int32_t static_cube;
 	int static_side;
 	boolean static_alpha;
 };
@@ -109,8 +109,8 @@ void h3_obj8_colours(void const *colours)
 lights, whether the per-pixel program may draw it */
 int h3_obj8_colour_mode(void const *colours);
 int h3_obj8_player_colours(float out[4][3]);
-long h3_obj8_model_definition(void);
-long h3_obj8_model_object(void);
+int32_t h3_obj8_model_definition(void);
+int32_t h3_obj8_model_object(void);
 int h3_obj8_dominant(float direction[3], float intensity[3]);
 int h3_obj8_probe(float sh[4][3], float direction[3], float intensity[3]);
 int h3_obj8_probe_bounce(float bounce[3]);
@@ -118,9 +118,9 @@ float h3_obj8_light_scale(void);
 void h3_obj8_point_lights_get(float out[2][12]);
 int h3_model_obj8_is_active(void);
 int h3_obj8_model_centre(float out[3]);
-H3_ALIGN static boolean h3cube_nearest(float const point[3], long *texture, int *side);
+H3_ALIGN static boolean h3cube_nearest(float const point[3], int32_t *texture, int *side);
 H3_ALIGN static boolean h3cube_tables_bind(void);
-H3_ALIGN static boolean h3cube_static(struct build *build, long tag, long *texture, int *side, boolean *alpha);
+H3_ALIGN static boolean h3cube_static(struct build *build, int32_t tag, int32_t *texture, int *side, boolean *alpha);
 
 /* the materials' table made (h3o8_read makes it with the first record) */
 H3_ALIGN static boolean h3o8_materials_ready(void)
@@ -131,7 +131,7 @@ H3_ALIGN static boolean h3o8_materials_ready(void)
 }
 
 /* a constant's first value, else the fallback */
-H3_ALIGN static float h3o8_constant(struct build *build, unsigned long postprocess, long template_tag, char const *name, float fallback)
+H3_ALIGN static float h3o8_constant(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name, float fallback)
 {
 	float v[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -140,7 +140,7 @@ H3_ALIGN static float h3o8_constant(struct build *build, unsigned long postproce
 	return v[0];
 }
 
-H3_ALIGN static void h3o8_colour(struct build *build, unsigned long postprocess, long template_tag, char const *name, float fallback,
+H3_ALIGN static void h3o8_colour(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name, float fallback,
 	float out[3])
 {
 	float v[4];
@@ -153,12 +153,12 @@ H3_ALIGN static void h3o8_colour(struct build *build, unsigned long postprocess,
 }
 
 /* the bitmap tag of a render method's texture named name, NONE none */
-H3_ALIGN static long h3o8_texture_tag(struct build *build, unsigned long postprocess, long template_tag, char const *name)
+H3_ALIGN static int32_t h3o8_texture_tag(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, texture_count, i;
-	unsigned long names, textures;
+	int32_t name_count, texture_count, i;
+	uint32_t names, textures;
 
 	if (!h3_cache_tag_get(cache, template_tag, &template_info) ||
 		!h3_cache_block(cache, template_info.address + 0x6C, 4, &name_count, &names) ||
@@ -179,7 +179,7 @@ H3_ALIGN static long h3o8_texture_tag(struct build *build, unsigned long postpro
 }
 
 /* (h3t4_plain, a plain record made) its material's model and constants read, its self-illumination map in slot 5 */
-H3_ALIGN static void h3o8_read(struct build *build, struct h3t4_record *r, long index, unsigned long postprocess, long template_tag)
+H3_ALIGN static void h3o8_read(struct build *build, struct h3t4_record *r, int32_t index, uint32_t postprocess, int32_t template_tag)
 {
 	struct h3o8_material *m;
 	float transform[4];
@@ -232,7 +232,7 @@ H3_ALIGN static void h3o8_read(struct build *build, struct h3t4_record *r, long 
 	m->static_cube = NONE;
 	if (m->environment == 1)
 	{
-		long cube_tag = h3o8_texture_tag(build, postprocess, template_tag, "environment_map");
+		int32_t cube_tag = h3o8_texture_tag(build, postprocess, template_tag, "environment_map");
 
 		if (!h3cube_static(build, cube_tag, &m->static_cube, &m->static_side, &m->static_alpha))
 			m->static_cube = NONE;
@@ -243,7 +243,7 @@ H3_ALIGN static void h3o8_read(struct build *build, struct h3t4_record *r, long 
 	/* (self-illumination: simple, illum detail, times diffuse - its map at slot 5, its colour times its intensity) */
 	if (m->illumination == 1 || m->illumination == 5 || m->illumination == 7)
 	{
-		long t = h3t4_slot(build, postprocess, template_tag, "self_illum_map", FALSE, transform, &sampler);
+		int32_t t = h3t4_slot(build, postprocess, template_tag, "self_illum_map", FALSE, transform, &sampler);
 		float intensity = h3o8_constant(build, postprocess, template_tag, "self_illum_intensity", 1.0f);
 		int k;
 
@@ -258,7 +258,7 @@ H3_ALIGN static void h3o8_read(struct build *build, struct h3t4_record *r, long 
 		/* (illum detail (5) - its detail map in slot 7; with none it draws as simple) */
 		if (m->illumination == 5)
 		{
-			long dt = h3t4_slot(build, postprocess, template_tag, "self_illum_detail_map", FALSE, transform, &sampler);
+			int32_t dt = h3t4_slot(build, postprocess, template_tag, "self_illum_detail_map", FALSE, transform, &sampler);
 
 			r->texture[7] = (short)dt;
 			memcpy(r->transform[7], transform, sizeof(transform));
@@ -273,13 +273,13 @@ H3_ALIGN static void h3o8_read(struct build *build, struct h3t4_record *r, long 
 	{
 		struct h3_cache *cache = build->cache;
 		struct h3_cache_tag ti;
-		long name_count = 0, constant_count = 0, n;
-		unsigned long names = 0, constants = 0;
+		int32_t name_count = 0, constant_count = 0, n;
+		uint32_t names = 0, constants = 0;
 
 		if (h3_cache_tag_get(cache, template_tag, &ti) && h3_cache_block(cache, ti.address + 0x48, 4, &name_count, &names) &&
 			h3_cache_block(cache, postprocess + 0x1C, 0x10, &constant_count, &constants))
 			for (n = 0; n < name_count; n++)
-				platform_log("h3 obj8 names: %s: %ld %s = %.3f %.3f %.3f %.3f", r->name, n,
+				platform_log("h3 obj8 names: %s: %d %s = %.3f %.3f %.3f %.3f", r->name, n,
 					h3_cache_string(cache, h3_cache_read32(cache, names + 4 * n)),
 					n < constant_count ? h3_cache_readf(cache, constants + 0x10 * n) : -999.0f,
 					n < constant_count ? h3_cache_readf(cache, constants + 0x10 * n + 4) : -999.0f,
@@ -303,7 +303,7 @@ H3_ALIGN static void h3o8_soso_write(unsigned char *soso, struct shader const *s
 	if (!soso || !s->t4_record_plus_one || !h3t4_wanted() || !h3_obj8_on("HALO_H3_OBJ8_DRAW"))
 		return;
 	write32(soso + H3O8_SOSO_OFFSET, H3O8_MAGIC);
-	write32(soso + H3O8_SOSO_OFFSET + 4, (unsigned long)(s->t4_record_plus_one - 1));
+	write32(soso + H3O8_SOSO_OFFSET + 4, (uint32_t)(s->t4_record_plus_one - 1));
 	write32(soso + H3O8_SOSO_OFFSET + 8, h3t4.generation);
 }
 
@@ -323,9 +323,9 @@ HALO_H3_OBJ_DISC_MATERIALS=0: none of this (the old path). HALO_H3_OBJ8_LOG=1 lo
 
 /* (rfix9) a Halo 3 object's own change colours (obje 0xD4, 0x18 each; the first initial permutation's colour, 0x20 each:
 a weight, then the colour at 4) into own, how many (0..4). INFERRED as Q-R8-1 (which permutation, which bound) */
-H3_ALIGN static int h3o8_object_colours_bounds(struct h3_cache *cache, long object_tag, float own[4][3], float upper[4][3]);
+H3_ALIGN static int h3o8_object_colours_bounds(struct h3_cache *cache, int32_t object_tag, float own[4][3], float upper[4][3]);
 
-H3_ALIGN static int h3o8_object_colours(struct h3_cache *cache, long object_tag, float own[4][3])
+H3_ALIGN static int h3o8_object_colours(struct h3_cache *cache, int32_t object_tag, float own[4][3])
 {
 	float upper[4][3];
 
@@ -333,10 +333,10 @@ H3_ALIGN static int h3o8_object_colours(struct h3_cache *cache, long object_tag,
 }
 
 /* the same, with each colour's upper bound (the entry's 0x10) */
-H3_ALIGN static int h3o8_object_colours_bounds(struct h3_cache *cache, long object_tag, float own[4][3], float upper[4][3])
+H3_ALIGN static int h3o8_object_colours_bounds(struct h3_cache *cache, int32_t object_tag, float own[4][3], float upper[4][3])
 {
-	long colour_count = 0;
-	unsigned long colours_at = 0;
+	int32_t colour_count = 0;
+	uint32_t colours_at = 0;
 	struct h3_cache_tag ot;
 	int i, k, own_count = 0;
 
@@ -345,16 +345,16 @@ H3_ALIGN static int h3o8_object_colours_bounds(struct h3_cache *cache, long obje
 		return 0;
 	for (i = 0; i < 4 && i < colour_count; i++)
 	{
-		long permutation_count = 0;
-		unsigned long permutations_at = 0;
+		int32_t permutation_count = 0;
+		uint32_t permutations_at = 0;
 
-		if (!h3_cache_block(cache, colours_at + 0x18 * (unsigned long)i, 0x20, &permutation_count, &permutations_at) ||
+		if (!h3_cache_block(cache, colours_at + 0x18 * (uint32_t)i, 0x20, &permutation_count, &permutations_at) ||
 			permutation_count < 1)
 			break;
 		for (k = 0; k < 3; k++)
 		{
-			float c = h3_cache_readf(cache, permutations_at + 4 + 4 * (unsigned long)k);
-			float u = h3_cache_readf(cache, permutations_at + 0x10 + 4 * (unsigned long)k);
+			float c = h3_cache_readf(cache, permutations_at + 4 + 4 * (uint32_t)k);
+			float u = h3_cache_readf(cache, permutations_at + 0x10 + 4 * (uint32_t)k);
 
 			own[i][k] = c >= 0.0f && c <= 4.0f ? c : 1.0f;
 			upper[i][k] = u >= 0.0f && u <= 4.0f ? u : own[i][k];
@@ -375,9 +375,9 @@ static struct
 {
 	pthread_mutex_t lock;
 	boolean lock_made;
-	struct h3o8_prop_colours { unsigned long definition; int count; float colour[4][3]; float upper[4][3]; boolean logged; char name[64]; } *entries;
-	long count, capacity;
-	long added, none;           /* (the level's objects added, those naming no colours) */
+	struct h3o8_prop_colours { uint32_t definition; int count; float colour[4][3]; float upper[4][3]; boolean logged; char name[64]; } *entries;
+	int32_t count, capacity;
+	int32_t added, none;           /* (the level's objects added, those naming no colours) */
 } h3o8_props = { PTHREAD_MUTEX_INITIALIZER, TRUE };
 
 H3_ALIGN static void h3o8_props_lock(void)
@@ -392,14 +392,14 @@ H3_ALIGN static void h3o8_props_lock(void)
 
 /* (the make: before a level's objects - first_index 0 - or a part's, from its tag room's first) the entries from that
 tag index on dropped */
-H3_ALIGN static void h3o8_props_forget(long first_index)
+H3_ALIGN static void h3o8_props_forget(int32_t first_index)
 {
-	long i, kept = 0;
+	int32_t i, kept = 0;
 
 	h3o8_props_lock();
 	for (i = 0; i < h3o8_props.count; i++)
 	{
-		if ((long)(h3o8_props.entries[i].definition & 0xFFFF) < first_index)
+		if ((int32_t)(h3o8_props.entries[i].definition & 0xFFFF) < first_index)
 			h3o8_props.entries[kept++] = h3o8_props.entries[i];
 	}
 	h3o8_props.count = kept;
@@ -407,7 +407,7 @@ H3_ALIGN static void h3o8_props_forget(long first_index)
 	pthread_mutex_unlock(&h3o8_props.lock);
 }
 
-H3_ALIGN static void h3o8_props_add(struct build *build, unsigned long definition, long object_tag)
+H3_ALIGN static void h3o8_props_add(struct build *build, uint32_t definition, int32_t object_tag)
 {
 	struct h3o8_prop_colours e;
 
@@ -419,7 +419,7 @@ H3_ALIGN static void h3o8_props_add(struct build *build, unsigned long definitio
 	h3o8_props_lock();
 	if (h3o8_props.count >= h3o8_props.capacity)
 	{
-		long capacity = h3o8_props.capacity ? h3o8_props.capacity * 2 : 256;
+		int32_t capacity = h3o8_props.capacity ? h3o8_props.capacity * 2 : 256;
 		struct h3o8_prop_colours *grown = realloc(h3o8_props.entries, (size_t)capacity * sizeof(*grown));
 
 		if (grown)
@@ -496,9 +496,9 @@ H3_ALIGN static void h3o8_hsv_point(float const a[3], float const b[3], float t,
 }
 
 /* the drawn object's own colours (its definition's tag datum), their count; -1 not a level object's */
-H3_ALIGN static int h3o8_props_find(unsigned long definition, float out[4][3], float upper[4][3], char const *material)
+H3_ALIGN static int h3o8_props_find(uint32_t definition, float out[4][3], float upper[4][3], char const *material)
 {
-	long i;
+	int32_t i;
 	int count = -1;
 
 	if (!h3o8_props.lock_made)
@@ -515,7 +515,7 @@ H3_ALIGN static int h3o8_props_find(unsigned long definition, float out[4][3], f
 			if (!h3o8_props.entries[i].logged)
 			{
 				h3o8_props.entries[i].logged = TRUE;
-				platform_log("h3 obj8: RT-3b: %s (definition %08lx) drawn with %s: %d colours of its own, %d black", h3o8_props.entries[i].name,
+				platform_log("h3 obj8: RT-3b: %s (definition %08x) drawn with %s: %d colours of its own, %d black", h3o8_props.entries[i].name,
 					definition, material, count, 4 - count);
 			}
 			break;
@@ -526,8 +526,8 @@ H3_ALIGN static int h3o8_props_find(unsigned long definition, float out[4][3], f
 }
 
 /* a change colour material's (albedo 3, 4) map in slot 6 and its own change colours (white where it names none) */
-H3_ALIGN static void h3o8_change_read(struct build *build, struct h3t4_record *r, unsigned long postprocess, long template_tag,
-	long object_tag)
+H3_ALIGN static void h3o8_change_read(struct build *build, struct h3t4_record *r, uint32_t postprocess, int32_t template_tag,
+	int32_t object_tag)
 {
 	static char const *const colour_names[4] = { "primary_change_color", "secondary_change_color", "tertiary_change_color",
 		"quaternary_change_color" };
@@ -584,8 +584,8 @@ H3_ALIGN static void h3o8_change_read(struct build *build, struct h3t4_record *r
 			r->change_default[3][0], r->change_default[3][1], r->change_default[3][2]);
 }
 
-static long *h3o8_sandbox_records;
-static long h3o8_sandbox_record_count;
+static int32_t *h3o8_sandbox_records;
+static int32_t h3o8_sandbox_record_count;
 
 H3_ALIGN static boolean h3o8_objects_on(void)
 {
@@ -608,13 +608,13 @@ H3_ALIGN static boolean h3o8_blended_hidden(char const *name)
 
 /* a render method of the level's map made a record (as h3t4_plain makes a level material's, its own tint and share
 computed here: the sandbox's model shader has no level bitmap of it); its index, NONE none */
-H3_ALIGN static long h3o8_object_record(struct build *build, long method)
+H3_ALIGN static int32_t h3o8_object_record(struct build *build, int32_t method)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
 	struct h3t4_record *r;
-	long count = 0, template_tag, base, i;
-	unsigned long postprocess = 0;
+	int32_t count = 0, template_tag, base, i;
+	uint32_t postprocess = 0;
 	char const *name;
 	int albedo, blend, k;
 	float transform[4], value[4], share;
@@ -680,7 +680,7 @@ H3_ALIGN static long h3o8_object_record(struct build *build, long method)
 
 		for (k = 0; k < 4; k++)
 		{
-			long tx = h3t4_slot(build, postprocess, template_tag, names[k], k >= 2, transform, &sampler);
+			int32_t tx = h3t4_slot(build, postprocess, template_tag, names[k], k >= 2, transform, &sampler);
 
 			if (k == 1 && albedo != 7)
 				tx = NONE;
@@ -720,7 +720,7 @@ H3_ALIGN static long h3o8_object_record(struct build *build, long method)
 	if (!h3o8_materials || !h3o8_materials[h3t4.record_count].valid)
 		return NONE;
 	if (getenv("HALO_H3_OBJ8_LOG"))
-		platform_log("h3 obj8: object record %ld %s: tint %.3f %.3f %.3f add %.3f%s, mask %s x %.2f, textures %d %d %d %d %d %d %d", h3t4.record_count,
+		platform_log("h3 obj8: object record %d %s: tint %.3f %.3f %.3f add %.3f%s, mask %s x %.2f, textures %d %d %d %d %d %d %d", h3t4.record_count,
 			name, r->tint[0], r->tint[1], r->tint[2], r->add, r->add_by_alpha ? " by alpha" : "", r->mask_from_diffuse ? "diffuse" : "none",
 			r->albedo_alpha, (int)r->texture[0], (int)r->texture[1], (int)r->texture[2], (int)r->texture[3], (int)r->texture[4],
 			(int)r->texture[5], (int)r->texture[6]);
@@ -734,9 +734,9 @@ H3_ALIGN static long h3o8_object_record(struct build *build, long method)
 textures they asked for read (the level's own read pass is done by now) */
 H3_ALIGN static void h3o8_sandbox_records_make(struct build *build, struct h3_sandbox const *sandbox)
 {
-	long i, n = 0, made = 0;
+	int32_t i, n = 0, made = 0;
 	struct h3_page_request *q;
-	long *which;
+	int32_t *which;
 	char why[160];
 
 	free(h3o8_sandbox_records);
@@ -745,7 +745,7 @@ H3_ALIGN static void h3o8_sandbox_records_make(struct build *build, struct h3_sa
 	if (!sandbox || !h3o8_objects_on() || !h3t4_wanted())
 		return;
 	h3o8_sandbox_record_count = h3_sandbox_soso_count(sandbox);
-	if (h3o8_sandbox_record_count <= 0 || !(h3o8_sandbox_records = malloc(sizeof(long) * (size_t)h3o8_sandbox_record_count)))
+	if (h3o8_sandbox_record_count <= 0 || !(h3o8_sandbox_records = malloc(sizeof(int32_t) * (size_t)h3o8_sandbox_record_count)))
 	{
 		h3o8_sandbox_record_count = 0;
 		return;
@@ -778,29 +778,29 @@ H3_ALIGN static void h3o8_sandbox_records_make(struct build *build, struct h3_sa
 		free(q[i].out);
 	free(q);
 	free(which);
-	platform_log("h3 obj8: the sandbox's %ld model shaders: %ld drawn with their render method's record, %ld textures read", h3o8_sandbox_record_count,
+	platform_log("h3 obj8: the sandbox's %d model shaders: %d drawn with their render method's record, %d textures read", h3o8_sandbox_record_count,
 		made, n);
 }
 
 /* (the make, after h3_sandbox_write) each of its model shaders that has a record names it, as h3o8_soso_write does */
-H3_ALIGN static void h3o8_sandbox_mark(struct region *tags, unsigned long instances, long sandbox_first, struct h3_sandbox const *sandbox)
+H3_ALIGN static void h3o8_sandbox_mark(struct region *tags, uint32_t instances, int32_t sandbox_first, struct h3_sandbox const *sandbox)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; h3o8_sandbox_records && i < h3o8_sandbox_record_count; i++)
 	{
-		long tag = h3_sandbox_soso_tag(sandbox, i);
-		unsigned long address;
+		int32_t tag = h3_sandbox_soso_tag(sandbox, i);
+		uint32_t address;
 		unsigned char *soso;
 
 		if (h3o8_sandbox_records[i] == NONE || tag == NONE)
 			continue;
-		address = read32(region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * (unsigned long)(sandbox_first + tag) + 20));
+		address = read32(region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * (uint32_t)(sandbox_first + tag) + 20));
 		if (address < tags->link)
 			continue;
 		soso = region_at(tags, address - tags->link);
 		write32(soso + H3O8_SOSO_OFFSET, H3O8_MAGIC);
-		write32(soso + H3O8_SOSO_OFFSET + 4, (unsigned long)h3o8_sandbox_records[i]);
+		write32(soso + H3O8_SOSO_OFFSET + 4, (uint32_t)h3o8_sandbox_records[i]);
 		write32(soso + H3O8_SOSO_OFFSET + 8, h3t4.generation);
 	}
 	free(h3o8_sandbox_records);
@@ -814,7 +814,7 @@ H3_ALIGN static void h3o8_sandbox_mark(struct region *tags, unsigned long instan
 H3_ALIGN static struct h3t4_record const *h3o8_record_of(void const *shader, int environment)
 {
 	unsigned char const *p = shader;
-	unsigned long index;
+	uint32_t index;
 	struct h3t4_record const *r;
 
 	if (!p || !h3t4.records || !h3o8_materials)
@@ -826,7 +826,7 @@ H3_ALIGN static struct h3t4_record const *h3o8_record_of(void const *shader, int
 		if (read32(p + H3O8_SOSO_OFFSET) != H3O8_MAGIC || read32(p + H3O8_SOSO_OFFSET + 8) != h3t4.generation)
 			return NULL;
 		index = read32(p + H3O8_SOSO_OFFSET + 4);
-		r = index < (unsigned long)h3t4.record_count ? &h3t4.records[index] : NULL;
+		r = index < (uint32_t)h3t4.record_count ? &h3t4.records[index] : NULL;
 	}
 	if (!r || r->kind != _h3t4_plain || !h3o8_materials[r - h3t4.records].valid)
 		return NULL;
@@ -1331,9 +1331,9 @@ void h3_obj8_begin(void const *shader, int environment, void const *lighting_dat
 			unsigned char const *p = shader;
 
 			said++;
-			platform_log("h3 obj8: a model shader's draw not drawn here: blended %d planar %d lighting %d magic %d generation %d record %ld of %ld",
+			platform_log("h3 obj8: a model shader's draw not drawn here: blended %d planar %d lighting %d magic %d generation %d record %d of %d",
 				blended, (int)planar, lighting_data != NULL, read32(p + H3O8_SOSO_OFFSET) == H3O8_MAGIC,
-				read32(p + H3O8_SOSO_OFFSET + 8) == h3t4.generation, (long)read32(p + H3O8_SOSO_OFFSET + 4), (long)h3t4.record_count);
+				read32(p + H3O8_SOSO_OFFSET + 8) == h3t4.generation, (int32_t)read32(p + H3O8_SOSO_OFFSET + 4), (int32_t)h3t4.record_count);
 		}
 		return;
 	}
@@ -1478,7 +1478,7 @@ void h3_obj8_begin(void const *shader, int environment, void const *lighting_dat
 		u[52][0] = mask_curve ? 1.0f : 0.0f;
 		if (getenv("HALO_H3_OBJ8_LOG") && r->texture[6] != NONE)
 		{
-			static long logged[64];
+			static int32_t logged[64];
 			static int logged_count;
 			int j;
 
@@ -1522,15 +1522,15 @@ void h3_obj8_begin(void const *shader, int environment, void const *lighting_dat
 		{
 			float upper[4][3];
 
-			own_count = h3o8_props_find((unsigned long)h3_obj8_model_definition(), own, upper, r->name);
+			own_count = h3o8_props_find((uint32_t)h3_obj8_model_definition(), own, upper, r->name);
 			/* (each object its own point between its entry's bounds, on the line in
 			hue / saturation / value (hue the short way), one fraction t for the object, truncated to 8 bits; t from the
 			object's index - INFERRED: the original takes it from the object's random seed. HALO_H3_PROP_COLOUR_POINT=0:
 			the lower bound, as before) */
 			if (own_count > 0 && h3_obj8_on("HALO_H3_PROP_COLOUR_POINT"))
 			{
-				long object = h3_obj8_model_object();
-				unsigned long hash = (unsigned long)(object & 0xFFFF) * 2654435761UL;
+				int32_t object = h3_obj8_model_object();
+				uint32_t hash = (uint32_t)(object & 0xFFFF) * 2654435761UL;
 				float t = (float)((hash >> 8) & 0xFFFF) / 65535.0f;
 				int j;
 
@@ -1633,7 +1633,7 @@ void h3_obj8_begin(void const *shader, int environment, void const *lighting_dat
 		static int level_cube = -1, cap = -1, area = -1, vertex_ao, vertex_vis, vertex_transfer, static_cube, two_lobe_probe, area_no_cube;
 		static float ao = 1.0f, area_mode = 3.0f, whole_probe = 0.0f, cap_mode = 1.0f;
 		float centre[3];
-		long cube;
+		int32_t cube;
 		int side;
 
 		if (level_cube < 0)

@@ -63,32 +63,32 @@ struct h2_net_stamp_message
 };
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void platform_show_message(char const *title, char const *text);
 boolean h2_net_kinds_on(void);
 void h2_menu_join_refused(char const *text);
 
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 static struct
 {
 	/* (a joiner) its host's stamp was another: the game is left at the next look */
 	boolean refused;
 	/* (a joiner) the last host's stamp said in the log */
-	long said;
+	int32_t said;
 	/* (a joiner) when the host's stamp last came, when this game was last
 	looked at, when the current stretch of looks began (after a load) and
 	when its started game was first seen; 0: not yet */
-	unsigned long heard_at, looked_at, looks_since, started_at;
+	uint32_t heard_at, looked_at, looks_since, started_at;
 	/* (a joiner) the map loads counted at the last look */
-	unsigned long looked_generation;
+	uint32_t looked_generation;
 	/* (a joiner) this stretch's game was left for its missing stamp */
 	boolean gave_up;
 } h2_net_stamp;
 
 static unsigned int h2_net_stamp_own(void)
 {
-	static long own = -1;
+	static int32_t own = -1;
 
 	if (own < 0)
 	{
@@ -105,7 +105,7 @@ unsigned short h2_net_stamp_entry_size(void)
 }
 
 /* (network_distributed.c, the host: a machine has loaded) */
-void h2_net_stamp_send(long machine_index)
+void h2_net_stamp_send(int32_t machine_index)
 {
 	struct h2_net_stamp_message message;
 	unsigned int stamp = h2_net_stamp_own();
@@ -142,7 +142,7 @@ static void h2_net_stamp_say(boolean newer)
 }
 
 /* (network_distributed.c, a joiner: the host's stamp) */
-void h2_net_stamp_handle(void const *entries, short count, long machine_index)
+void h2_net_stamp_handle(void const *entries, short count, int32_t machine_index)
 {
 	unsigned char const *entry = (unsigned char const *)entries;
 	unsigned int theirs, mine = h2_net_stamp_own();
@@ -156,9 +156,9 @@ void h2_net_stamp_handle(void const *entries, short count, long machine_index)
 	h2_net_stamp.heard_at = system_milliseconds() | 1;
 	if (theirs == mine)
 	{
-		if (h2_net_stamp.said != (long)theirs)
+		if (h2_net_stamp.said != (int32_t)theirs)
 			platform_log("halo2: the host's build stamp is ours (%u)", theirs);
-		h2_net_stamp.said = (long)theirs;
+		h2_net_stamp.said = (int32_t)theirs;
 		return;
 	}
 	h2_net_stamp.said = 0;
@@ -175,7 +175,7 @@ nothing of its build H2_NET_STAMP_WAIT into the game (a host from before
 the stamp), and the game is left */
 boolean h2_net_stamp_refused(boolean started)
 {
-	unsigned long now = system_milliseconds() | 1;
+	uint32_t now = system_milliseconds() | 1;
 	boolean refused = h2_net_stamp.refused;
 
 	h2_net_stamp.refused = FALSE;
@@ -200,7 +200,7 @@ boolean h2_net_stamp_refused(boolean started)
 	if (!h2_net_stamp.started_at)
 		h2_net_stamp.started_at = now;
 	/* (heard since this stretch's load: a host of the stamp) */
-	if (h2_net_stamp.heard_at && (long)(h2_net_stamp.heard_at - h2_net_stamp.looks_since) >= 0)
+	if (h2_net_stamp.heard_at && (int32_t)(h2_net_stamp.heard_at - h2_net_stamp.looks_since) >= 0)
 		return FALSE;
 	if (h2_net_stamp.gave_up || now - h2_net_stamp.started_at < H2_NET_STAMP_WAIT)
 		return FALSE;

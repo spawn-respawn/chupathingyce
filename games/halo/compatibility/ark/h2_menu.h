@@ -133,7 +133,7 @@ struct h2_menu_file_bitmap
 	unsigned char owner;
 	unsigned char blend;
 	short frame;
-	unsigned long flags;        /* Halo 2's */
+	uint32_t flags;        /* Halo 2's */
 	short x, y;                 /* Halo 2's "top-left" */
 	short bias;                 /* render depth bias */
 	short animation;            /* Halo 2's animation index (the file's motions; NONE none) */
@@ -150,7 +150,7 @@ struct h2_menu_file_text
 	unsigned char owner;
 	unsigned char font;         /* the menu file's font (0xFF none) */
 	short custom_font;          /* Halo 2's font enum */
-	unsigned long flags;        /* Halo 2's text flags (bit 0 left justified...) */
+	uint32_t flags;        /* Halo 2's text flags (bit 0 left justified...) */
 	short bounds[4];            /* Halo 2's rectangle: top, left, bottom, right */
 	float color[4];             /* alpha, red, green, blue */
 	short bias;
@@ -181,7 +181,7 @@ struct h2_menu_file_font
 
 struct h2_menu_file_animation
 {
-	long period;                /* milliseconds */
+	int32_t period;                /* milliseconds */
 	float alpha[2];             /* first and last keyframes' */
 };
 
@@ -191,7 +191,7 @@ in the screen's units; z away from the viewer, drawn at the projection
 plane's distance over its own) */
 struct h2_menu_file_motion_keys
 {
-	long period;                /* milliseconds (0: none) */
+	int32_t period;                /* milliseconds (0: none) */
 	short count, unused;
 	float alpha[H2_MENU_MOTION_KEYFRAMES];
 	float x[H2_MENU_MOTION_KEYFRAMES], y[H2_MENU_MOTION_KEYFRAMES], z[H2_MENU_MOTION_KEYFRAMES];
@@ -220,10 +220,10 @@ struct h2_menu_file_screen
 	char header[H2_MENU_WORDS];  /* its header's words ("" none) */
 	float text_color[4];         /* (argb) */
 	/* the list: Halo 2's flags, skin (the file's), visible items, its point */
-	unsigned long list_flags;
+	uint32_t list_flags;
 	short list_skin, list_visible, list_x, list_y;
 	short list_animation, list_delay;  /* (its animation index, its intro's delay in milliseconds) */
-	long item_count;
+	int32_t item_count;
 	char items[H2_MENU_MAXIMUM_ITEMS][H2_MENU_WORDS];
 	/* an item's id (its string id's name; a level's: its scenario's path; a
 	multiplayer map's: its file's name) */
@@ -265,22 +265,22 @@ struct h2_menu_file_key
 
 struct h2_menu_file
 {
-	unsigned long signature;
-	unsigned long version;
-	long bitmap_count, text_count, font_count, skin_count;
+	uint32_t signature;
+	uint32_t version;
+	int32_t bitmap_count, text_count, font_count, skin_count;
 	char music[128];            /* the menu's music (a looping sound's tag name, Halo 2's) */
 	float grade[4];             /* the scene behind it desaturated to this tint (its screen effect
 				       effects\screen_effects\desaturate's shader's colour): red, green,
 				       blue, and 1 (0: none) */
 	float projection;           /* the UI's projection plane's distance (wigl 0x64; 0 none) */
-	long motion_count;
+	int32_t motion_count;
 	struct h2_menu_file_motion motions[H2_MENU_MAXIMUM_MOTIONS];
 	struct h2_menu_file_screen screens[H2_MENU_SCREENS];
 	struct h2_menu_file_skin skins[H2_MENU_MAXIMUM_SKINS];
 	struct h2_menu_file_bitmap bitmaps[H2_MENU_MAXIMUM_BITMAPS];
 	struct h2_menu_file_text texts[H2_MENU_MAXIMUM_TEXTS];
 	struct h2_menu_file_font fonts[H2_MENU_MAXIMUM_FONTS];
-	long key_count;
+	int32_t key_count;
 	struct h2_menu_file_key keys[H2_MENU_MAXIMUM_KEYS];
 };
 
@@ -300,16 +300,16 @@ enum
 };
 /* an image to be made when first drawn: its name, the MCC map it is of,
 its bitmap tag there and image; halve: as the lobby's art file holds it */
-typedef void (*h2_menu_lazy_proc)(void *context, char const *path, char const *map_name, long bitmap_tag, short image,
+typedef void (*h2_menu_lazy_proc)(void *context, char const *path, char const *map_name, int32_t bitmap_tag, short image,
 	boolean halve);
 boolean h2_menu_make_loaded(char const *map_name, short what, struct h2_menu_file *menu, h2_menu_texture_proc texture,
-	h2_menu_lazy_proc lazy, void *context, long *image_count);
+	h2_menu_lazy_proc lazy, void *context, int32_t *image_count);
 /* (an image made when first drawn) its map opened, on the game thread, and
 closed; the image made and handed to texture */
 struct h2_cache;
 struct h2_cache *h2_menu_image_cache_open(char const *map_name);
 void h2_menu_image_cache_close(struct h2_cache *cache);
-boolean h2_menu_image_make(struct h2_cache *cache, long bitmap_tag, short image, boolean halve, char const *path,
+boolean h2_menu_image_make(struct h2_cache *cache, int32_t bitmap_tag, short image, boolean halve, char const *path,
 	h2_menu_texture_proc texture, void *context);
 
 /* ---------- prototypes/H2_MENU.C */

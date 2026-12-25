@@ -1,4 +1,4 @@
-"""Two contrail crashes (source/render/render_contrails.c).
+"""Two contrail crashes (games/halo/render/render_contrails.c).
 
 A contrail faded by its angle to the camera (its shader's fade mode) divided
 by the point's distance to the camera, and a player's own projectile's first
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-CONTRAILS = (ROOT / "source" / "render" / "render_contrails.c").read_text(encoding="utf-8")
+CONTRAILS = (ROOT / "games" / "halo" / "render" / "render_contrails.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

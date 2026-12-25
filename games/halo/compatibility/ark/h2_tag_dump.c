@@ -38,7 +38,7 @@ halo_linux_fopen translation, port/linux/include/stdio.h) */
 #include <sys/stat.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 #if !defined(HALO_RELEASE)
 
@@ -77,7 +77,7 @@ struct h2_dump_block
 
 struct h2_dump_group
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	char const *name;
 	unsigned short first_field;
 	unsigned short field_count;
@@ -90,16 +90,16 @@ tools/h2/tagdump_table.py makes it from tools/h2/tagdump_spec.tsv) */
 /* (caches open on several threads at once: one dump at a time) */
 static pthread_mutex_t dump_lock = PTHREAD_MUTEX_INITIALIZER;
 static FILE *dump_file;
-static long dump_max_elements = 400;
-static long dump_rows;
+static int32_t dump_max_elements = 400;
+static int32_t dump_rows;
 /* (HALO_H2_TAG_DUMP_TRACE=1: every row flushed, to see where a bad table row
 makes the dump fall over) */
 static boolean dump_trace;
 
-static unsigned long rd32(
+static uint32_t rd32(
 	unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 static unsigned short rd16(
@@ -111,14 +111,14 @@ static unsigned short rd16(
 static float rdf(
 	unsigned char const *p)
 {
-	unsigned long u = rd32(p);
+	uint32_t u = rd32(p);
 	float f;
 
 	memcpy(&f, &u, sizeof(f));
 	return f;
 }
 
-static long kind_size(
+static int32_t kind_size(
 	int kind)
 {
 	switch (kind)
@@ -159,7 +159,7 @@ static void write_floats(
 
 static void write_field(
 	struct h2_cache *cache,
-	unsigned long address,
+	uint32_t address,
 	struct h2_dump_field const *f,
 	char const *path)
 {
@@ -179,12 +179,12 @@ static void write_field(
 	case _k_u8: case _k_flags8: case _k_enum8: fprintf(dump_file, "0x%02X\t%u", p[0], p[0]); break;
 	case _k_s16: case _k_bidx: fprintf(dump_file, "0x%04X\t%d", rd16(p), (int)(short)rd16(p)); break;
 	case _k_u16: case _k_flags16: case _k_enum16: fprintf(dump_file, "0x%04X\t%u", rd16(p), rd16(p)); break;
-	case _k_s32: fprintf(dump_file, "0x%08lX\t%ld", rd32(p), (long)(int)rd32(p)); break;
-	case _k_u32: case _k_flags32: fprintf(dump_file, "0x%08lX\t%lu", rd32(p), rd32(p)); break;
-	case _k_f32: case _k_fraction: fprintf(dump_file, "0x%08lX\t%.6g", rd32(p), rdf(p)); break;
-	case _k_angle: fprintf(dump_file, "0x%08lX\t%.6g", rd32(p), rdf(p) * (180.0 / 3.14159265358979)); break;
+	case _k_s32: fprintf(dump_file, "0x%08X\t%d", rd32(p), (int32_t)(int)rd32(p)); break;
+	case _k_u32: case _k_flags32: fprintf(dump_file, "0x%08X\t%u", rd32(p), rd32(p)); break;
+	case _k_f32: case _k_fraction: fprintf(dump_file, "0x%08X\t%.6g", rd32(p), rdf(p)); break;
+	case _k_angle: fprintf(dump_file, "0x%08X\t%.6g", rd32(p), rdf(p) * (180.0 / 3.14159265358979)); break;
 	case _k_sid:
-		fprintf(dump_file, "0x%08lX\t", rd32(p));
+		fprintf(dump_file, "0x%08X\t", rd32(p));
 		if (h2_cache_string(cache, rd32(p), text, sizeof(text)))
 			write_escaped(text);
 		else
@@ -192,10 +192,10 @@ static void write_field(
 		break;
 	case _k_ref:
 	{
-		long tag = h2_cache_reference(cache, address + f->offset);
-		unsigned long g = rd32(p);
+		int32_t tag = h2_cache_reference(cache, address + f->offset);
+		uint32_t g = rd32(p);
 
-		fprintf(dump_file, "0x%08lX\t", rd32(p + 4));
+		fprintf(dump_file, "0x%08X\t", rd32(p + 4));
 		if (tag != NONE)
 		{
 			fprintf(dump_file, "%c%c%c%c:", (int)(g >> 24) & 255, (int)(g >> 16) & 255, (int)(g >> 8) & 255, (int)g & 255);
@@ -203,20 +203,20 @@ static void write_field(
 		}
 		break;
 	}
-	case _k_data: fprintf(dump_file, "0x%08lX\tsize=%lu", rd32(p + 4), rd32(p)); break;
+	case _k_data: fprintf(dump_file, "0x%08X\tsize=%u", rd32(p + 4), rd32(p)); break;
 	case _k_bounds: case _k_p2: case _k_v2: case _k_euler2: fprintf(dump_file, "-\t"); write_floats(p, 2, 1.f); break;
 	case _k_abounds: fprintf(dump_file, "-\t"); write_floats(p, 2, (float)(180.0 / 3.14159265358979)); break;
 	case _k_euler3: fprintf(dump_file, "-\t"); write_floats(p, 3, (float)(180.0 / 3.14159265358979)); break;
 	case _k_p3: case _k_v3: case _k_rgbf: fprintf(dump_file, "-\t"); write_floats(p, 3, 1.f); break;
 	case _k_argbf: case _k_plane: case _k_quat: fprintf(dump_file, "-\t"); write_floats(p, 4, 1.f); break;
-	case _k_sbounds: fprintf(dump_file, "0x%08lX\t%d,%d", rd32(p), (int)(short)rd16(p), (int)(short)rd16(p + 2)); break;
+	case _k_sbounds: fprintf(dump_file, "0x%08X\t%d,%d", rd32(p), (int)(short)rd16(p), (int)(short)rd16(p + 2)); break;
 	case _k_str32:
 		memcpy(text, p, 32);
 		text[32] = 0;
 		fprintf(dump_file, "-\t");
 		write_escaped(text);
 		break;
-	default: fprintf(dump_file, "0x%08lX\t?", rd32(p)); break;
+	default: fprintf(dump_file, "0x%08X\t?", rd32(p)); break;
 	}
 	fputc('\n', dump_file);
 	if (dump_trace)
@@ -225,7 +225,7 @@ static void write_field(
 
 static void dump_fields(
 	struct h2_cache *cache,
-	unsigned long address,
+	uint32_t address,
 	struct h2_dump_field const *fields,
 	int field_count,
 	char const *path,
@@ -244,11 +244,11 @@ static void dump_fields(
 		}
 		{
 			struct h2_dump_block const *b = &h2_dump_blocks[f->block];
-			long count = 0, n;
-			unsigned long elements = 0;
+			int32_t count = 0, n;
+			uint32_t elements = 0;
 			boolean ok = h2_cache_block(cache, address + f->offset, b->element_size, &count, &elements);
 
-			fprintf(dump_file, "%s%s\t0x%X\tblock\t0x%08lX\tcount=%ld elem=0x%X%s\n", path, f->name, (unsigned)f->offset,
+			fprintf(dump_file, "%s%s\t0x%X\tblock\t0x%08X\tcount=%d elem=0x%X%s\n", path, f->name, (unsigned)f->offset,
 				h2_cache_read32(cache, address + f->offset + 4), ok ? count : -1L, (unsigned)b->element_size, ok ? "" : " unreadable");
 			dump_rows++;
 			if (dump_trace)
@@ -263,11 +263,11 @@ static void dump_fields(
 				edges... - cut to a few elements, as the kit's bsp export is) */
 				if (n >= (depth >= 3 ? 8 : depth == 2 ? 64 : dump_max_elements))
 				{
-					fprintf(dump_file, "%s%s\t0x%X\ttruncated\t-\t%ld more\n", path, f->name, (unsigned)f->offset, count - n);
+					fprintf(dump_file, "%s%s\t0x%X\ttruncated\t-\t%d more\n", path, f->name, (unsigned)f->offset, count - n);
 					break;
 				}
-				snprintf(sub, sizeof(sub), "%s%s[%ld]/", path, f->name, n);
-				dump_fields(cache, elements + (unsigned long)n * b->element_size, &h2_dump_fields[b->first_field], b->field_count, sub, depth + 1);
+				snprintf(sub, sizeof(sub), "%s%s[%d]/", path, f->name, n);
+				dump_fields(cache, elements + (uint32_t)n * b->element_size, &h2_dump_fields[b->first_field], b->field_count, sub, depth + 1);
 			}
 		}
 	}
@@ -276,9 +276,9 @@ static void dump_fields(
 static void sanitize_path(
 	char const *name,
 	char *out,
-	long out_size)
+	int32_t out_size)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < out_size - 1 && name[i]; i++)
 	{
@@ -317,8 +317,8 @@ void h2_tag_dump_cache(
 	char const *map;
 	char folder[1024], file[1536], index_path[1100], tag_name[H2_CACHE_NAME_SIZE];
 	FILE *index;
-	long i, count, tags = 0, rows = 0;
-	unsigned long started = system_milliseconds();
+	int32_t i, count, tags = 0, rows = 0;
+	uint32_t started = system_milliseconds();
 	int g;
 
 	if (!dir || !*dir || !cache)
@@ -350,11 +350,11 @@ void h2_tag_dump_cache(
 	count = h2_cache_tag_count(cache);
 	{
 		struct h2_cache_tag t0;
-		unsigned long g0 = 0;
+		uint32_t g0 = 0;
 
 		if (count > 0 && h2_cache_tag_get(cache, 0, &t0))
 			g0 = t0.group_tag;
-		platform_log("h2 tag dump: %s: %ld tags in the index (tag 0: group %08lX '%c%c%c%c', address %08lX, %s)", map, count, g0,
+		platform_log("h2 tag dump: %s: %d tags in the index (tag 0: group %08X '%c%c%c%c', address %08X, %s)", map, count, g0,
 			(int)(g0 >> 24) & 255, (int)(g0 >> 16) & 255, (int)(g0 >> 8) & 255, (int)g0 & 255, count > 0 ? t0.address : 0UL,
 			count > 0 ? h2_cache_tag_name(cache, 0) : "");
 	}
@@ -381,7 +381,7 @@ void h2_tag_dump_cache(
 			if (!dump_file)
 				continue;
 			dump_rows = 0;
-			fprintf(dump_file, "# tag\t%s\tgroup\t%s\taddress\t0x%08lX\tsize\t%lu\tmap\t%s\n", name, group->name, t.address, t.size, map);
+			fprintf(dump_file, "# tag\t%s\tgroup\t%s\taddress\t0x%08X\tsize\t%u\tmap\t%s\n", name, group->name, t.address, t.size, map);
 			fprintf(dump_file, "path\toffset\tkind\traw\tvalue\n");
 			dump_fields(cache, t.address, &h2_dump_fields[group->first_field], group->field_count, "", 0);
 			fclose(dump_file);
@@ -390,7 +390,7 @@ void h2_tag_dump_cache(
 			{
 				fprintf(index, "%s\t", group->name);
 				fputs(name, index);
-				fprintf(index, "\t%s/%s.tsv\t0x%08lX\t%lu\t%ld\n", group->name, tag_name, t.address, t.size, dump_rows);
+				fprintf(index, "\t%s/%s.tsv\t0x%08X\t%u\t%d\n", group->name, tag_name, t.address, t.size, dump_rows);
 			}
 			tags++;
 			rows += dump_rows;
@@ -398,7 +398,7 @@ void h2_tag_dump_cache(
 	}
 	if (index)
 		fclose(index);
-	platform_log("h2 tag dump: %s: %ld tags, %ld rows to %s in %lu ms", map, tags, rows, folder, system_milliseconds() - started);
+	platform_log("h2 tag dump: %s: %d tags, %d rows to %s in %u ms", map, tags, rows, folder, system_milliseconds() - started);
 	pthread_mutex_unlock(&dump_lock);
 }
 

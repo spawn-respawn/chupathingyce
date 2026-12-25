@@ -176,7 +176,7 @@ struct chupa_host_input controls_poll(double *yaw, double *pitch, bool *closed)
     float dx, dy, turn = 0, tilt = 0;
     SDL_MouseButtonFlags buttons = SDL_GetRelativeMouseState(&dx,&dy);
     for (int i=1; i<PLATFORM_MOUSE_BUTTON_COUNT; i++) mouse[i] |= (buttons & SDL_BUTTON_MASK(i)) != 0;
-    unsigned long held = halo_binding_actions(keys,mouse,wheel != 0,wheel,0,prefs.bind);
+    uint32_t held = halo_binding_actions(keys,mouse,wheel != 0,wheel,0,prefs.bind);
     halo_mouse_delta(dx,dy,prefs.sensitivity,prefs.vertical > 0 ? prefs.vertical : prefs.sensitivity,
                      prefs.invert,&turn,&tilt);
     *yaw += turn;

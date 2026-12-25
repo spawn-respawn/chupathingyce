@@ -71,8 +71,8 @@ data itself) */
 void platform_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 /* (and the data root's assets_halo folders, game_assets.h, as platform.h
 declares them) */
-int platform_assets_folder(const char *root, const char *name, char *path, unsigned long size);
-int platform_assets_folder_make(const char *root, const char *name, char *path, unsigned long size);
+int platform_assets_folder(const char *root, const char *name, char *path, uint32_t size);
+int platform_assets_folder_make(const char *root, const char *name, char *path, uint32_t size);
 #else
 #include "platform.h"
 #endif

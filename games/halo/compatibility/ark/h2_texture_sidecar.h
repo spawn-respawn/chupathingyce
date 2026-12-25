@@ -69,9 +69,9 @@ The file, little endian:
 /* whether the PC quality tier's sidecar is made and used here */
 int h2_texture_sidecar_enabled(void);
 /* the sidecar's path for a level's cache file path (its .map made .texcache) */
-void h2_texture_sidecar_path(char const *level_path, char *path, unsigned long path_size);
+void h2_texture_sidecar_path(char const *level_path, char *path, uint32_t path_size);
 /* the effects' pixel cache's (its .map made .fxcache) */
-void h2_texture_sidecar_fx_path(char const *level_path, char *path, unsigned long path_size);
+void h2_texture_sidecar_fx_path(char const *level_path, char *path, uint32_t path_size);
 /* whether the sidecar beside the level's file is its own (header, size and
 Adler-32; not the CRC) - h2_level_cache_path makes both again if not */
 int h2_texture_sidecar_matches(char const *level_path);
@@ -83,15 +83,15 @@ void h2_texture_sidecar_map_loaded(char const *map_name);
 void h2_texture_sidecar_unloaded(void);
 
 /* whether the bitmap tag's pixels are the sidecar's (cache_files_windows.c) */
-int h2_texture_sidecar_owns(long tag_index);
+int h2_texture_sidecar_owns(int32_t tag_index);
 /* whether the bitmap tag's reads are the effects' pixel cache's, which
 serves them at their offsets (part of an image too, as a level's file
 does: the texture streaming's bases and detail) */
-int h2_texture_sidecar_offsets(long tag_index);
+int h2_texture_sidecar_offsets(int32_t tag_index);
 /* its pixels read into buffer (size bytes at most); FALSE if not. offset:
 the record's pixels offset - for the effects' pixel cache the key of the
 image (a sprite sheet's images all carry the sheet's tag index); the PC
 tier's sidecar has one entry a tag and does not read it */
-int h2_texture_sidecar_read(long tag_index, long offset, long size, void *buffer);
+int h2_texture_sidecar_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer);
 
 #endif

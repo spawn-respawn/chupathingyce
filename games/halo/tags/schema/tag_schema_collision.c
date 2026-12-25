@@ -1104,8 +1104,8 @@ static void bsp2d_check(
 	/* (past the marks' room - a Halo 3: ODST level's, whose count was kept past the game's 65535: tag_validate.c) */
 	if (bsp->bsp2d.nodes.count > MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP)
 	{
-		tag_validate_correct(validation, "has %ld bsp2d nodes, more than %ld: cut", bsp->bsp2d.nodes.count,
-			(long)MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP);
+		tag_validate_correct(validation, "has %d bsp2d nodes, more than %d: cut", bsp->bsp2d.nodes.count,
+			(int32_t)MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP);
 		bsp->bsp2d.nodes.count = MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP;
 	}
 	bsp_visited_clear(bsp->bsp2d.nodes.count);

@@ -24,10 +24,10 @@ is the plain size or -1, and a block's hills are 0 to 4.
 (4 bytes a slot), who is on the hill (1 a slot), then the hill (284) */
 #define KING_STATE_WIRE_SIZE (128 * 4 * 2 + 128 + 284)
 
-static void try_plain(unsigned char const *state, long size, long plain_size)
+static void try_plain(unsigned char const *state, int32_t size, int32_t plain_size)
 {
 	struct opence_wire_king_hills hills;
-	long result = opence_wire_king_state_plain(state, size, plain_size, &hills);
+	int32_t result = opence_wire_king_state_plain(state, size, plain_size, &hills);
 
 	if (result == -1)
 		return;
@@ -48,16 +48,16 @@ static void try_plain(unsigned char const *state, long size, long plain_size)
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
 	unsigned char *state;
-	long state_size;
+	int32_t state_size;
 
 	if (size < 2)
 		return 0;
-	state_size = (long)size - 2;
+	state_size = (int32_t)size - 2;
 	state = malloc(state_size ? (size_t)state_size : 1);
 	if (!state)
 		return 0;
 	memcpy(state, data + 2, (size_t)state_size);
-	try_plain(state, state_size, (long)(data[0] | (unsigned)data[1] << 8));
+	try_plain(state, state_size, (int32_t)(data[0] | (unsigned)data[1] << 8));
 	try_plain(state, state_size, KING_STATE_WIRE_SIZE);
 	try_plain(state, state_size, state_size - OPENCE_WIRE_KING_HILLS_SIZE);
 	try_plain(state, state_size, state_size);

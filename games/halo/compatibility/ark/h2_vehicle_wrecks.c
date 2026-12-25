@@ -82,17 +82,17 @@ enum
 
 struct h2_wreck
 {
-	long vehicle;
-	long died;                      /* game time; NONE: alive (hurt) */
-	long next_smoke, next_fire, next_soot;
-	long warming;                   /* (a Ghost's warm-up) game time it began; NONE: none */
+	int32_t vehicle;
+	int32_t died;                      /* game time; NONE: alive (hurt) */
+	int32_t next_smoke, next_fire, next_soot;
+	int32_t warming;                   /* (a Ghost's warm-up) game time it began; NONE: none */
 	boolean warm_shown;             /* (its delay effect started on this machine) */
 };
 
 struct h2_wreck_spawn
 {
-	long vehicle;
-	long definition;                /* (its kind's: a new one of it, and only of it) */
+	int32_t vehicle;
+	int32_t definition;                /* (its kind's: a new one of it, and only of it) */
 	real_point3d position;
 	real_vector3d forward, up;
 };
@@ -100,32 +100,32 @@ struct h2_wreck_spawn
 /* (render_epoch.c) counted up each time the game state is replaced (a new
 map, a revert, a network game's start: the objects' datum indices are used
 again for new objects) */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 static struct
 {
-	long scenario;                  /* (the level the particles were found in) */
-	unsigned long generation;       /* (the game state the tables are of) */
+	int32_t scenario;                  /* (the level the particles were found in) */
+	uint32_t generation;       /* (the game state the tables are of) */
 	boolean halo2;
-	long smoke, fire, soot, debris;
-	long h2_burn, h2_smoke;         /* (Halo 2's effects, h2_effects.c; NONE: the kit's particles) */
-	long h2_ghost_wreck;            /* (Halo 2's dead Ghost's sparks and smoke; NONE: smoke) */
-	long h2_ghost_warmup;           /* (Halo 2's critical Ghost's warm-up: its delay effect; NONE: smoke) */
-	long h2_ghost_explosion;        /* (Halo 2's Ghost's explosion, at its middle; NONE: its depleted effect's alone) */
-	unsigned long seed;
+	int32_t smoke, fire, soot, debris;
+	int32_t h2_burn, h2_smoke;         /* (Halo 2's effects, h2_effects.c; NONE: the kit's particles) */
+	int32_t h2_ghost_wreck;            /* (Halo 2's dead Ghost's sparks and smoke; NONE: smoke) */
+	int32_t h2_ghost_warmup;           /* (Halo 2's critical Ghost's warm-up: its delay effect; NONE: smoke) */
+	int32_t h2_ghost_explosion;        /* (Halo 2's Ghost's explosion, at its middle; NONE: its depleted effect's alone) */
+	uint32_t seed;
 	struct h2_wreck wrecks[H2_WRECKS_MAXIMUM];
 	struct h2_wreck_spawn spawns[H2_WRECKS_MAXIMUM];
 } h2_wrecks = { NONE };
 
 /* ---------- private code */
 
-static long h2_wrecks_tag(unsigned long group, char const *const *names)
+static int32_t h2_wrecks_tag(uint32_t group, char const *const *names)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; names[i]; i++)
 	{
-		long tag = tag_loaded(group, names[i]);
+		int32_t tag = tag_loaded(group, names[i]);
 
 		if (tag != NONE)
 			return tag;
@@ -141,7 +141,7 @@ static void h2_wrecks_level(void)
 		"weapons\\frag grenade\\effects\\drifting smoke", NULL };
 	static char const *const debris[] = { "effects\\particles\\solid\\metal chips", NULL };
 	char const *name = global_scenario_index != NONE ? tag_get_name(global_scenario_index) : "";
-	long i;
+	int32_t i;
 
 	/* (the tables a game state's: a Halo 3 lobby scene's vehicles, made in
 	the menus' game state as the level loads, have the datum indices the
@@ -172,13 +172,13 @@ static void h2_wrecks_level(void)
 
 /* the vehicle's slot of a table (vehicle the first field of its elements),
 a free one given it when create; NONE */
-static long h2_wrecks_slot(void *table, long element_size, long vehicle, boolean create)
+static int32_t h2_wrecks_slot(void *table, int32_t element_size, int32_t vehicle, boolean create)
 {
-	long i, free_slot = NONE;
+	int32_t i, free_slot = NONE;
 
 	for (i = 0; i < H2_WRECKS_MAXIMUM; i++)
 	{
-		long *entry = (long *)((char *)table + element_size * i);
+		int32_t *entry = (int32_t *)((char *)table + element_size * i);
 
 		if (*entry == vehicle)
 			return i;
@@ -186,12 +186,12 @@ static long h2_wrecks_slot(void *table, long element_size, long vehicle, boolean
 			free_slot = i;
 	}
 	if (create && free_slot != NONE)
-		*(long *)((char *)table + element_size * free_slot) = vehicle;
+		*(int32_t *)((char *)table + element_size * free_slot) = vehicle;
 	return create ? free_slot : NONE;
 }
 
 /* the hurt vehicle's smoke effect, at its middle, a little over it */
-static void h2_wrecks_smoke(long object_index)
+static void h2_wrecks_smoke(int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	char const *names[1] = { "" };
@@ -204,14 +204,14 @@ static void h2_wrecks_smoke(long object_index)
 
 /* a Ghost (Halo 2's hover vehicle: its own wreck - sparks and smoke, no
 burning engine) */
-static boolean h2_wrecks_is_ghost(long definition_index)
+static boolean h2_wrecks_is_ghost(int32_t definition_index)
 {
 	return strstr(tag_get_name(definition_index), "ghost") != NULL;
 }
 
 /* (Halo 2's effects) one at the vehicle's engine (Halo 2's marker
 "replace": the hood, facing the vehicle's way) */
-static void h2_wrecks_effect(long definition, long object_index)
+static void h2_wrecks_effect(int32_t definition, int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	char const *names[1] = { "replace" };
@@ -244,7 +244,7 @@ static void h2_wrecks_effect(long definition, long object_index)
 		point.z += 0.55f*forward.k + 0.35f*object->object.up.k;
 	}
 	if (HALO_ENV_ONCE("HALO_H2_WRECK_TRACE"))
-		platform_log("h2 wrecks: %08lx %s at %.2f %.2f %.2f facing %.2f %.2f %.2f (its origin %.2f %.2f %.2f)", (unsigned long)object_index,
+		platform_log("h2 wrecks: %08x %s at %.2f %.2f %.2f facing %.2f %.2f %.2f (its origin %.2f %.2f %.2f)", (uint32_t)object_index,
 			tag_get_name(definition), point.x, point.y, point.z, forward.i, forward.j, forward.k,
 			object->object.position.x, object->object.position.y, object->object.position.z);
 	effect_new_unattached_from_markers(definition, object_index, NULL, 1, names, &point, &forward, 1.0f, 1.0f, NULL, NULL, FALSE);
@@ -260,7 +260,7 @@ static real h2_wrecks_random(void)
 
 /* a particle over the wreck's engine (forward_offset ahead of its origin, a
 little over it), rising */
-static void h2_wrecks_particle(long definition, struct object_datum *object, real forward_offset, real height, real radius, real rise,
+static void h2_wrecks_particle(int32_t definition, struct object_datum *object, real forward_offset, real height, real radius, real rise,
 	real_argb_color const *color)
 {
 	struct new_particle_data data;
@@ -313,7 +313,7 @@ static void h2_wrecks_debris(struct object_datum *object, real_argb_color const 
 }
 
 /* a wreck's slot made new */
-static void h2_wrecks_wreck_new(long slot, long now)
+static void h2_wrecks_wreck_new(int32_t slot, int32_t now)
 {
 	h2_wrecks.wrecks[slot].died = NONE;
 	h2_wrecks.wrecks[slot].next_smoke = h2_wrecks.wrecks[slot].next_fire = h2_wrecks.wrecks[slot].next_soot = now;
@@ -323,11 +323,11 @@ static void h2_wrecks_wreck_new(long slot, long now)
 
 /* a critical Ghost's warm-up, ticks (HALO_H2_GHOST_WARMUP seconds, a
 test's; 0 none: it blows up at once, as before) */
-static long h2_wrecks_warmup_ticks(void)
+static int32_t h2_wrecks_warmup_ticks(void)
 {
 	char const *setting = HALO_ENV_ONCE("HALO_H2_GHOST_WARMUP");
 
-	return setting ? (long)(atof(setting) * 30.0 + 0.5) : H2_GHOST_WARMUP_TICKS;
+	return setting ? (int32_t)(atof(setting) * 30.0 + 0.5) : H2_GHOST_WARMUP_TICKS;
 }
 
 /* ---------- public code */
@@ -336,10 +336,10 @@ static long h2_wrecks_warmup_ticks(void)
 smoke (a Warthog's engine burning once its hull is torn, Halo 2's "major"
 hull: the owner's playtest, "the warthog doesn't catch fire before it
 explodes"), a dead one's flames and smoke */
-void h2_vehicle_wreck_update(long unit_index)
+void h2_vehicle_wreck_update(int32_t unit_index)
 {
 	struct object_datum *object = object_try_and_get(unit_index);
-	long now = game_time_get(), slot, i, burning = 0;
+	int32_t now = game_time_get(), slot, i, burning = 0;
 	struct h2_wreck *wreck;
 	boolean ghost, own_effects;
 	real body;
@@ -359,7 +359,7 @@ void h2_vehicle_wreck_update(long unit_index)
 	if (h2_wrecks_slot(h2_wrecks.spawns, sizeof(struct h2_wreck_spawn), unit_index, FALSE) == NONE &&
 		!strncmp(tag_get_name(object->definition_index), "h2\\vehicles\\", 12))
 	{
-		boolean menu_scene_objects_frozen(long object_index, real *suspension);
+		boolean menu_scene_objects_frozen(int32_t object_index, real *suspension);
 		real suspension;
 
 		/* (and one standing somewhere: a vehicle at the very origin is
@@ -387,8 +387,8 @@ void h2_vehicle_wreck_update(long unit_index)
 	/* (HALO_H2_WRECK_TRACE: a hurt or dead vehicle's motion every 3 ticks) */
 	if (body < 0.5f && HALO_ENV_ONCE("HALO_H2_WRECK_TRACE") && (now % 3) == 0)
 	{
-		platform_log("h2 wrecks: trace %08lx t%ld body %.3f at %.2f %.2f %.2f v %.3f %.3f %.3f w %.3f %.3f %.3f up %.2f %.2f %.2f power %.2f flags %04x",
-			(unsigned long)unit_index, now, body, object->object.position.x, object->object.position.y, object->object.position.z,
+		platform_log("h2 wrecks: trace %08x t%d body %.3f at %.2f %.2f %.2f v %.3f %.3f %.3f w %.3f %.3f %.3f up %.2f %.2f %.2f power %.2f flags %04x",
+			(uint32_t)unit_index, now, body, object->object.position.x, object->object.position.y, object->object.position.z,
 			object->object.translational_velocity.i, object->object.translational_velocity.j, object->object.translational_velocity.k,
 			object->object.angular_velocity.i, object->object.angular_velocity.j, object->object.angular_velocity.k,
 			object->object.up.i, object->object.up.j, object->object.up.k, ((struct unit_datum *)object)->unit.seat_power[0],
@@ -403,7 +403,7 @@ void h2_vehicle_wreck_update(long unit_index)
 	{
 		struct unit_datum *unit = (struct unit_datum *)object;
 
-		for (i = 0; i < (long)NUMBEROF(unit->unit.seat_power); i++)
+		for (i = 0; i < (int32_t)NUMBEROF(unit->unit.seat_power); i++)
 			unit->unit.seat_power[i] = 0.0f;
 	}
 	if (body >= 0.5f)
@@ -451,10 +451,10 @@ void h2_vehicle_wreck_update(long unit_index)
 			/* (its time up: the explosion - the body depleted, this
 			engine's death and its depleted effect, Halo 2's
 			hull_destroyed_damage; the death's model responses) */
-			extern void h2_vehicle_damage_body(long vehicle_index, real damage, real_point3d const *point, boolean area, long owner_player_index);
+			extern void h2_vehicle_damage_body(int32_t vehicle_index, real damage, real_point3d const *point, boolean area, int32_t owner_player_index);
 
 			if (HALO_ENV_ONCE("HALO_H2_WRECK_TRACE"))
-				platform_log("h2 wrecks: %08lx warm-up over after %ld ticks: it blows up", (unsigned long)unit_index, now - wreck->warming);
+				platform_log("h2 wrecks: %08x warm-up over after %d ticks: it blows up", (uint32_t)unit_index, now - wreck->warming);
 			object->object.body_vitality = -0.01f;
 			h2_vehicle_damage_body(unit_index, 0.0f, &object->object.position, FALSE, NONE);
 			object_deplete_body(unit_index);
@@ -471,8 +471,8 @@ void h2_vehicle_wreck_update(long unit_index)
 			return;
 		if (!ghost && h2_wrecks.h2_burn != NONE && burning < H2_WRECKS_BURNING)
 		{
-			extern long h2_vehicle_damage_state(long vehicle_index, char const *region_name);
-			long hull = h2_vehicle_damage_state(unit_index, "hull");
+			extern int32_t h2_vehicle_damage_state(int32_t vehicle_index, char const *region_name);
+			int32_t hull = h2_vehicle_damage_state(unit_index, "hull");
 
 			if (hull >= 3 || (hull < 0 && body < 0.25f))
 			{
@@ -516,7 +516,7 @@ void h2_vehicle_wreck_update(long unit_index)
 		up; h2_vehicle_physics.c) */
 		if (!network_game_distributed_client())
 		{
-			extern boolean h2_vehicle_physics_death_push(long vehicle_index);
+			extern boolean h2_vehicle_physics_death_push(int32_t vehicle_index);
 
 			h2_vehicle_physics_death_push(unit_index);
 		}
@@ -585,7 +585,7 @@ void h2_vehicle_wreck_update(long unit_index)
 		if (now - wreck->died < H2_WRECK_BURN_TICKS)
 			h2_wrecks_particle(h2_wrecks.soot, object, 0.3f, 1.4f, 1.2f, 1.6f, &soot);
 		if (HALO_ENV_ONCE("HALO_H2_DEBUG") && (now % 150) < H2_WRECK_SOOT_PERIOD)
-			platform_log("h2 wrecks: %08lx dead %ld ticks, particles alive %d (of %d)", (unsigned long)unit_index, now - wreck->died,
+			platform_log("h2 wrecks: %08x dead %d ticks, particles alive %d (of %d)", (uint32_t)unit_index, now - wreck->died,
 				(int)particle_data->actual_count, (int)particle_data->maximum_count);
 		/* (smouldering, once the flames are out: less of it) */
 		wreck->next_soot = now + (now - wreck->died < H2_WRECK_BURN_TICKS ? H2_WRECK_SOOT_PERIOD : 3 * H2_WRECK_SOOT_PERIOD);
@@ -597,9 +597,9 @@ each wreck that has had its time removed, a new vehicle of its kind where the
 first stood */
 /* (h2_rules.c: a vehicle left empty away from home, replaced by a new one
 there) the new one's home the old one's */
-void h2_vehicle_wrecks_replaced(long old_vehicle, long new_vehicle)
+void h2_vehicle_wrecks_replaced(int32_t old_vehicle, int32_t new_vehicle)
 {
-	long spawn;
+	int32_t spawn;
 
 	if (!h2_wrecks.halo2 || old_vehicle == NONE)
 		return;
@@ -610,7 +610,7 @@ void h2_vehicle_wrecks_replaced(long old_vehicle, long new_vehicle)
 
 void h2_vehicle_wrecks_respawn(void)
 {
-	long now = game_time_get(), i;
+	int32_t now = game_time_get(), i;
 
 	if (!h2_wrecks.halo2 || h2_wrecks.scenario != global_scenario_index || h2_wrecks.generation != halo_map_generation ||
 		network_game_distributed_client())
@@ -621,7 +621,7 @@ void h2_vehicle_wrecks_respawn(void)
 	{
 		struct h2_wreck *wreck = &h2_wrecks.wrecks[i];
 		struct object_datum *object;
-		long spawn, vehicle;
+		int32_t spawn, vehicle;
 
 		if (wreck->vehicle == NONE || wreck->died == NONE)
 			continue;
@@ -629,10 +629,10 @@ void h2_vehicle_wrecks_respawn(void)
 		all 30 s, Coagulation's Warthogs 75 s -, else 30 s, Halo 2's default
 		(upstream halo2-decompiled unknown_157450.cpp function_15ac50)) */
 		{
-			extern long h2_rules_vehicle_respawn_ticks(long definition_index, real_point3d const *home, long ticks);
+			extern int32_t h2_rules_vehicle_respawn_ticks(int32_t definition_index, real_point3d const *home, int32_t ticks);
 			struct object_datum *dead = object_try_and_get(wreck->vehicle);
-			long home = dead ? h2_wrecks_slot(h2_wrecks.spawns, sizeof(struct h2_wreck_spawn), wreck->vehicle, FALSE) : NONE;
-			long ticks = home != NONE ? h2_rules_vehicle_respawn_ticks(dead->definition_index,
+			int32_t home = dead ? h2_wrecks_slot(h2_wrecks.spawns, sizeof(struct h2_wreck_spawn), wreck->vehicle, FALSE) : NONE;
+			int32_t ticks = home != NONE ? h2_rules_vehicle_respawn_ticks(dead->definition_index,
 				&h2_wrecks.spawns[home].position, H2_WRECK_RESPAWN_TICKS) : H2_WRECK_RESPAWN_TICKS;
 
 			if (now - wreck->died < ticks)
@@ -642,7 +642,7 @@ void h2_vehicle_wrecks_respawn(void)
 			the new one is left while anyone sits in it or a player stands
 			near it, the timer tried again a second later - h2_rules.c) */
 			{
-				extern boolean h2_rules_vehicle_respawn_held(long vehicle_index);
+				extern boolean h2_rules_vehicle_respawn_held(int32_t vehicle_index);
 
 				if (dead && h2_rules_vehicle_respawn_held(wreck->vehicle))
 					continue;
@@ -662,8 +662,8 @@ void h2_vehicle_wrecks_respawn(void)
 			scenario_location_from_point(&location, &h2_wrecks.spawns[spawn].position);
 			if (h2_wrecks.spawns[spawn].definition != object->definition_index || location.cluster_index == NONE)
 			{
-				platform_log("h2 wrecks: %s %08lx gone; its place (%.1f %.1f %.1f) is not one, none comes back", tag_get_name(object->definition_index),
-					(unsigned long)vehicle, h2_wrecks.spawns[spawn].position.x, h2_wrecks.spawns[spawn].position.y, h2_wrecks.spawns[spawn].position.z);
+				platform_log("h2 wrecks: %s %08x gone; its place (%.1f %.1f %.1f) is not one, none comes back", tag_get_name(object->definition_index),
+					(uint32_t)vehicle, h2_wrecks.spawns[spawn].position.x, h2_wrecks.spawns[spawn].position.y, h2_wrecks.spawns[spawn].position.z);
 				h2_wrecks.spawns[spawn].vehicle = NONE;
 				spawn = NONE;
 			}
@@ -671,7 +671,7 @@ void h2_vehicle_wrecks_respawn(void)
 		if (spawn != NONE)
 		{
 			struct object_placement_data data;
-			long made;
+			int32_t made;
 
 			object_placement_data_new(&data, object->definition_index, NONE);
 			data.position = h2_wrecks.spawns[spawn].position;
@@ -681,8 +681,8 @@ void h2_vehicle_wrecks_respawn(void)
 			/* (the new one's place where the first stood, not where it
 			first stands: it is placed, then settles) */
 			h2_wrecks.spawns[spawn].vehicle = made;
-			platform_log("h2 wrecks: %s %08lx gone, a new one %08lx at %.1f %.1f %.1f", tag_get_name(object->definition_index),
-				(unsigned long)vehicle, (unsigned long)made, data.position.x, data.position.y, data.position.z);
+			platform_log("h2 wrecks: %s %08x gone, a new one %08x at %.1f %.1f %.1f", tag_get_name(object->definition_index),
+				(uint32_t)vehicle, (uint32_t)made, data.position.x, data.position.y, data.position.z);
 		}
 		object_delete(vehicle);
 	}
@@ -695,7 +695,7 @@ does not throw its own wreck - this engine's area damage pushed it as hard
 as a grenade at its middle: a Warthog's wreck thrown metres away, a Ghost's
 tossed up and tumbling (Halo 2's wrecks stay where they died, the owner's
 MCC frames); NONE: none */
-long h2_vehicle_wreck_explosion_ignore(long owner_object_index)
+int32_t h2_vehicle_wreck_explosion_ignore(int32_t owner_object_index)
 {
 	struct object_datum *object;
 
@@ -715,7 +715,7 @@ The Ghost's hull_destroyed_initial_damage holds them, at accel_left and
 accel_right, up its wings: a little for its first 6 s, then 0.4 for 1.75 s - it
 lifts and tumbles. The size is the tag test's Ghost's: it rose 1.2 wu in those
 1.75 s, 0.8 a tick being about 16 wu/s/s there */
-void h2_vehicle_effect_push(long object_index, real_point3d const *point, real_vector3d const *forward,
+void h2_vehicle_effect_push(int32_t object_index, real_point3d const *point, real_vector3d const *forward,
 	real acceleration, real inner_cone, real outer_cone)
 {
 	struct object_datum *object = object_try_and_get(object_index);
@@ -771,13 +771,13 @@ engine's death is a body below none), its riders put out, and its time
 counted (h2_vehicle_wreck_update, which blows it up when it is over, on the
 machine that runs the game); a blow meanwhile does not hurry it (Halo 2's
 response has no threshold for that: see below). TRUE: held */
-boolean h2_vehicle_warmup_begin(long vehicle_index, real damage);
+boolean h2_vehicle_warmup_begin(int32_t vehicle_index, real damage);
 
 /* (h2_vehicle_damage.c) a client's Ghost warming up by the host's body, and now dead */
-boolean h2_vehicle_warming_on_client(long vehicle_index)
+boolean h2_vehicle_warming_on_client(int32_t vehicle_index)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
-	long slot;
+	int32_t slot;
 
 	if (!object || !network_game_distributed_client() || !TEST_FLAG(object->object.damage_flags, _object_dead_bit))
 		return FALSE;
@@ -786,12 +786,12 @@ boolean h2_vehicle_warming_on_client(long vehicle_index)
 	return slot != NONE && h2_wrecks.wrecks[slot].warming != NONE;
 }
 
-boolean h2_vehicle_warmup_hold(long vehicle_index, real damage)
+boolean h2_vehicle_warmup_hold(int32_t vehicle_index, real damage)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 
 	if (object && HALO_ENV_ONCE("HALO_H2_WRECK_TRACE") && h2_wrecks_is_ghost(object->definition_index))
-		platform_log("h2 wrecks: %08lx hold asked: body %.3f damage %.3f dead %d", (unsigned long)vehicle_index, object->object.body_vitality,
+		platform_log("h2 wrecks: %08x hold asked: body %.3f damage %.3f dead %d", (uint32_t)vehicle_index, object->object.body_vitality,
 			damage, (int)TEST_FLAG(object->object.damage_flags, _object_dead_bit));
 	if (!object || object->object.body_vitality >= 0.0f)
 		return FALSE;
@@ -804,10 +804,10 @@ Ghost starts warming up, its body held at none whatever it was: Halo 2's
 delayed response is the section's, fired when the section is destroyed
 (a grenade's blow destroys it at once) - the body's own death is not needed
 first. TRUE: warming up (held) */
-boolean h2_vehicle_warmup_begin(long vehicle_index, real damage)
+boolean h2_vehicle_warmup_begin(int32_t vehicle_index, real damage)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
-	long slot, now = game_time_get();
+	int32_t slot, now = game_time_get();
 
 	/* (a client's Ghost, its warm-up shown and now dead by the host's word: the
 	explosion is that death's, as on the host, not this response's too) */
@@ -822,7 +822,7 @@ boolean h2_vehicle_warmup_begin(long vehicle_index, real damage)
 		TEST_FLAG(object->object.damage_flags, _object_dead_bit) || h2_wrecks_warmup_ticks() <= 0)
 	{
 		if (object && HALO_ENV_ONCE("HALO_H2_WRECK_TRACE"))
-			platform_log("h2 wrecks: %08lx no warm-up: %s", (unsigned long)vehicle_index,
+			platform_log("h2 wrecks: %08x no warm-up: %s", (uint32_t)vehicle_index,
 				TEST_FLAG(object->object.damage_flags, _object_dead_bit) ? "dead already" : "no vehicle or no warm-up time");
 		return FALSE;
 	}
@@ -834,21 +834,21 @@ boolean h2_vehicle_warmup_begin(long vehicle_index, real damage)
 		if ((slot = h2_wrecks_slot(h2_wrecks.wrecks, sizeof(struct h2_wreck), vehicle_index, TRUE)) == NONE)
 		{
 			if (HALO_ENV_ONCE("HALO_H2_WRECK_TRACE"))
-				platform_log("h2 wrecks: %08lx no warm-up: no wreck slot", (unsigned long)vehicle_index);
+				platform_log("h2 wrecks: %08x no warm-up: no wreck slot", (uint32_t)vehicle_index);
 			return FALSE;
 		}
 		h2_wrecks_wreck_new(slot, now);
 	}
 	if (h2_wrecks.wrecks[slot].warming == NONE)
 	{
-		long rider = object->object.first_child_object_index;
+		int32_t rider = object->object.first_child_object_index;
 
 		h2_wrecks.wrecks[slot].warming = now;
 		/* (its riders out: Halo 2 ejects the driver as it starts) */
 		while (rider != NONE)
 		{
 			struct object_datum *child = object_get(rider);
-			long next = child->object.next_object_index;
+			int32_t next = child->object.next_object_index;
 
 			if (child->object.type == _object_type_biped && ((struct unit_datum *)child)->unit.parent_seat_index != NONE &&
 				!network_game_distributed_client())
@@ -856,7 +856,7 @@ boolean h2_vehicle_warmup_begin(long vehicle_index, real damage)
 			rider = next;
 		}
 		if (HALO_ENV_ONCE("HALO_H2_WRECK_TRACE"))
-			platform_log("h2 wrecks: %08lx critical: warming up %ld ticks", (unsigned long)vehicle_index, h2_wrecks_warmup_ticks());
+			platform_log("h2 wrecks: %08x critical: warming up %d ticks", (uint32_t)vehicle_index, h2_wrecks_warmup_ticks());
 	}
 	/* (a blow while it warms up - a grenade's, a rocket's, half its body at
 	once - does not hurry it: Halo 2's response has no such rule - the
@@ -885,7 +885,7 @@ void h2_breakable_broke(real_point3d const *centre, real radius)
 	h2_sound_play_at("materials\\brittle\\glass\\glass_break_large", centre);
 	for (n = 0; n < 2; n++)
 	{
-		long definition = tag_loaded('effe', names[n]);
+		int32_t definition = tag_loaded('effe', names[n]);
 
 
 		for (k = 0; definition != NONE && k < 5; k++)
@@ -916,7 +916,7 @@ boolean h2_water_contact(short event, boolean shallow, real_point3d const *point
 	static char const *const sounds[] = { "run", "run", "run", "shuffle", "jump", "land" };
 	char name[128];
 	char const *locations[1] = { "" };
-	long definition;
+	int32_t definition;
 
 	if (event == 9 || event == 10)
 		snprintf(name, sizeof(name), "h2\\effects\\contact\\rolling\\vehicle_water");
@@ -959,23 +959,23 @@ enum
 
 static struct
 {
-	long scenario;
+	int32_t scenario;
 	short count;
 	struct
 	{
-		long object;
-		long blast_at;       /* (NONE: no fuse lit) */
-		long next_effect;
-		long effect;
+		int32_t object;
+		int32_t blast_at;       /* (NONE: no fuse lit) */
+		int32_t next_effect;
+		int32_t effect;
 		unsigned char stages;
 	} slots[H2_EXPLOSIVES_MAXIMUM];
 } h2_explosives = { NONE };
 /* (halo_map_generation when the slots were begun) */
-static unsigned long h2_explosives_generation;
+static uint32_t h2_explosives_generation;
 
 static struct h2_explosive_port const *h2_explosive_port_of(struct object_datum const *object)
 {
-	long collision = object_definition_get(object->definition_index)->object.collision_model.index;
+	int32_t collision = object_definition_get(object->definition_index)->object.collision_model.index;
 	struct h2_explosive_port const *port;
 
 	if (collision == NONE)
@@ -986,16 +986,16 @@ static struct h2_explosive_port const *h2_explosive_port_of(struct object_datum 
 
 /* (damage.c's object_damage_body, a body just hurt, not a unit's): Halo 2's stages:
 held alive until its fuse is out, its blast its own - see object_stages_read */
-void h2_explosive_damaged(long object_index)
+void h2_explosive_damaged(int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct h2_explosive_port const *port = h2_explosive_port_of(object);
-	long now = game_time_get(), slot = NONE, i, s;
+	int32_t now = game_time_get(), slot = NONE, i, s;
 
 	if (!port || network_game_distributed_client() || HALO_ENV_ONCE("HALO_H2_NO_EXPLOSIVE_STAGES"))
 		return;
 	if (HALO_ENV_ONCE("HALO_H2_HIT_LOG"))
-		platform_log("h2 explosive: %08lx body %.3f", (unsigned long)object_index, object->object.body_vitality);
+		platform_log("h2 explosive: %08x body %.3f", (uint32_t)object_index, object->object.body_vitality);
 	/* (the map's generation too: consecutive maps' scenarios can have the
 	same tag index, and the slots kept name the map gone's objects) */
 	if (h2_explosives.scenario != global_scenario_index || h2_explosives_generation != halo_map_generation)
@@ -1032,7 +1032,7 @@ void h2_explosive_damaged(long object_index)
 			}
 			if (port->stage_fuse[s] >= 0.0f)
 			{
-				long at = now + (long)((port->stage_fuse[s] + port->death_delay) * 30.0f);
+				int32_t at = now + (int32_t)((port->stage_fuse[s] + port->death_delay) * 30.0f);
 
 				if (h2_explosives.slots[slot].blast_at == NONE || at < h2_explosives.slots[slot].blast_at)
 					h2_explosives.slots[slot].blast_at = at;
@@ -1041,7 +1041,7 @@ void h2_explosive_damaged(long object_index)
 	}
 	if (object->object.body_vitality <= 0.0f)
 	{
-		long at = now + (long)(port->death_delay * 30.0f);
+		int32_t at = now + (int32_t)(port->death_delay * 30.0f);
 
 		object->object.body_vitality = 0.001f;
 		if (h2_explosives.slots[slot].blast_at == NONE || at < h2_explosives.slots[slot].blast_at)
@@ -1050,7 +1050,7 @@ void h2_explosive_damaged(long object_index)
 }
 
 /* (damage.c's object_destroy) an explosive's blast, unattached at its marker */
-boolean h2_explosive_blast(long object_index, long effect_index)
+boolean h2_explosive_blast(int32_t object_index, int32_t effect_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct h2_explosive_port const *port = h2_explosive_port_of(object);
@@ -1070,7 +1070,7 @@ boolean h2_explosive_blast(long object_index, long effect_index)
 /* (the game's tick) the explosives' sparks and fuses */
 void h2_explosives_tick(void)
 {
-	long now, i;
+	int32_t now, i;
 
 	if (!h2_explosives.count)
 		return;
@@ -1082,7 +1082,7 @@ void h2_explosives_tick(void)
 	now = game_time_get();
 	for (i = h2_explosives.count - 1; i >= 0; i--)
 	{
-		long object_index = h2_explosives.slots[i].object;
+		int32_t object_index = h2_explosives.slots[i].object;
 		struct object_datum *object = object_try_and_get(object_index);
 		struct h2_explosive_port const *port = object ? h2_explosive_port_of(object) : NULL;
 
@@ -1107,7 +1107,7 @@ void h2_explosives_tick(void)
 		if (h2_explosives.slots[i].blast_at != NONE && now >= h2_explosives.slots[i].blast_at)
 		{
 			if (HALO_ENV_ONCE("HALO_H2_HIT_LOG"))
-				platform_log("h2 explosive: %08lx blows up", (unsigned long)object_index);
+				platform_log("h2 explosive: %08x blows up", (uint32_t)object_index);
 			h2_explosives.slots[i] = h2_explosives.slots[--h2_explosives.count];
 			object->object.body_vitality = -1.0f;
 			object_destroy(object_index);

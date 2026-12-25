@@ -57,7 +57,7 @@ tag data header's checksum (not the map's CRC: Chimera's key), as Chimera
 finds it; or by that name without its brackets ("[cex]ice_land" as
 "cexice_land"), as such maps are often shared renamed. */
 void ce_gearbox_maps_clear(void);
-void ce_gearbox_maps_select(char const *map_name, long cache_version, unsigned long tags_checksum);
+void ce_gearbox_maps_select(char const *map_name, int32_t cache_version, uint32_t tags_checksum);
 
 /* whether the map loaded relies on Halo PC's behavior `look` (enum
 ce_look): FALSE for any map not on the list */
@@ -65,7 +65,7 @@ boolean ce_gearbox_map_relies_on(short look);
 
 /* the maps loaded so far (each ce_gearbox_maps_clear counts one, from 1):
 for something said once for each map */
-unsigned long ce_gearbox_maps_loads(void);
+uint32_t ce_gearbox_maps_loads(void);
 #endif
 
 #endif

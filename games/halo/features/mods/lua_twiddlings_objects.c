@@ -167,7 +167,7 @@ scripts (the player's own, a pack's) write all of twiddlings_object_ranges,
 as before */
 struct twiddlings_plain_span
 {
-	unsigned long types;
+	uint32_t types;
 	unsigned short offset;
 	unsigned short end;
 };
@@ -337,7 +337,7 @@ of the plain spans, for an object of type_flag's type (0: a player) */
 static boolean twiddlings_plain_at(
 	struct twiddlings_plain_span const *spans,
 	short count,
-	unsigned long type_flag,
+	uint32_t type_flag,
 	unsigned int offset,
 	unsigned int size)
 {
@@ -500,7 +500,7 @@ static boolean twiddlings_player_access(
 	network game's). Read alone */
 	if (pc_offset >= PC_PLAYER_PING_OFFSET && pc_offset + size <= PC_PLAYER_PING_OFFSET + sizeof(unsigned int))
 	{
-		long ping = distributed_player_ping((short)absolute_index);
+		int32_t ping = distributed_player_ping((short)absolute_index);
 		unsigned int milliseconds = ping == NONE ? 0 : (unsigned int)ping;
 
 		if (write)

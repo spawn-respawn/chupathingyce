@@ -51,12 +51,12 @@ boolean shadowrun_mode_active(void);
 
 /* whether a header's build (size bytes of it at most) is one of the
 prototype's: 2004's 02.03.22.0274 or 2005's 01.12.07.0132 */
-boolean shadowrun_mode_build(char const *build, unsigned long size);
+boolean shadowrun_mode_build(char const *build, uint32_t size);
 
 /* the file a map of the mode is read from when its name is another's
 (carousel_r6: RNA Yard R6's carousel.map, port/linux/src/xbox_files.c),
 written to file; FALSE for any other map or outside the mode */
-boolean shadowrun_mode_map_file(char const *map, char *file, long size);
+boolean shadowrun_mode_map_file(char const *map, char *file, int32_t size);
 /* the open map is the 2005 build's (its layouts and rules) */
 boolean shadowrun_mode_open_map_2005(void);
 
@@ -118,13 +118,13 @@ which they would cover; elsewhere the top given */
 short shadowrun_mode_hud_messages_top(short top);
 /* a game type the map can't hold (its flags, hills or starts missing):
 logged, and said on screen to each local player once they spawn */
-void shadowrun_mode_map_cannot_hold(long game_type);
+void shadowrun_mode_map_cannot_hold(int32_t game_type);
 /* that line, once: TRUE and the text while one waits */
-boolean shadowrun_mode_take_map_message(wchar_t *message, long size);
+boolean shadowrun_mode_take_map_message(wchar_t *message, int32_t size);
 
 /* the open map's tag cache past the mode's (stubbs_mode_tag_cache_offset):
 0x2EE000 for a 2005 map, else 0 */
-unsigned long shadowrun_mode_tag_cache_offset(void);
+uint32_t shadowrun_mode_tag_cache_offset(void);
 
 /* the campaign level the menus' LOAD CAMPAIGN plays: its ui.map's build's
 one (2005: The Artifact, levels\test\hangemhigh\missionlet; 2004: sp2) */
@@ -152,7 +152,7 @@ int shadowrun_mode_host_options_size(void);
 int shadowrun_mode_host_options_write(unsigned char *bytes);
 void shadowrun_mode_host_options_read(unsigned char const *bytes, int size);
 char const *shadowrun_mode_option_string(char const *key);
-long shadowrun_mode_option_integer(char const *key);
+int32_t shadowrun_mode_option_integer(char const *key);
 boolean shadowrun_mode_option_boolean(char const *key);
 /* port: how many weapons a player carries in a game (the host's
 shadowrun.weapon_slots, 1 to 4); 2, Halo's, outside the mode */
@@ -161,16 +161,16 @@ short shadowrun_mode_weapon_slots(void);
 void shadowrun_mode_say(char const *text);
 char const *shadowrun_mode_version_label(char const *value);
 short shadowrun_mode_campaign_rows(void);
-char const *shadowrun_mode_campaign_row_level(long row);
+char const *shadowrun_mode_campaign_row_level(int32_t row);
 /* a FASA arena's name as Halo Classic Hub names it in the mode (Dig Site),
 else NULL */
 char const *shadowrun_mode_map_name(char const *map);
 
 /* (game_engine_shadowrun.c) the rounds a team needs to win, 0 without
 Shadowrun's game type */
-long game_engine_shadowrun_rounds_to_win(void);
+int32_t game_engine_shadowrun_rounds_to_win(void);
 /* ... and as its listing says it, in its lobby too (the prototypes' 7) */
-long game_engine_shadowrun_listed_rounds_to_win(void);
+int32_t game_engine_shadowrun_listed_rounds_to_win(void);
 
 /* (the pregame screen, after Halo's filler) Halo Classic Hub's 16 player
 roster in its seventh part, from the network game's players (their

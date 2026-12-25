@@ -492,12 +492,12 @@ static void slayer_engine_player_killed_player(
 				find_next_target(killing_player_index);
 			}
 
-			HALO2({ extern boolean h3_gametypes_kill_scores(long killing_player_index, long dead_player_index); if (!h3_gametypes_kill_scores(killing_player_index, dead_player_index)) return; /* port: Halo 3's VIP: the other team's VIP's death alone scores (h3_gametypes.c) */ })
+			HALO2({ extern boolean h3_gametypes_kill_scores(int32_t killing_player_index, int32_t dead_player_index); if (!h3_gametypes_kill_scores(killing_player_index, dead_player_index)) return; /* port: Halo 3's VIP: the other team's VIP's death alone scores (h3_gametypes.c) */ })
 			slayer_engine_adjust_score(killing_player_index, 1);
 		}
 		else
 		{
-			slayer_engine_adjust_score(killing_player_index, HALO2_ELSE(__extension__ ({ extern long h3_gametypes_slayer_penalty(long killing_player_index, long dead_player_index); /* port: one of Halo 3's built-in variants: its own points for a suicide or a betrayal (h3_gametypes.c) */ HALO2_MODE() ? h3_gametypes_slayer_penalty(killing_player_index, dead_player_index) : -1; }), -1));
+			slayer_engine_adjust_score(killing_player_index, HALO2_ELSE(__extension__ ({ extern int32_t h3_gametypes_slayer_penalty(int32_t killing_player_index, int32_t dead_player_index); /* port: one of Halo 3's built-in variants: its own points for a suicide or a betrayal (h3_gametypes.c) */ HALO2_MODE() ? h3_gametypes_slayer_penalty(killing_player_index, dead_player_index) : -1; }), -1));
 		}
 	}
 
@@ -761,7 +761,7 @@ int32_t game_engine_slayer_write_network_state(
 
 		if (absolute_index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 		{
-			state.targets[absolute_index] = distributed_player_to_byte(player->multiplayer_special); HALO2({ extern long h3_gametypes_state_target(long player_index, long target); state.targets[absolute_index] = distributed_player_to_byte(h3_gametypes_state_target(iterator.datum_index, player->multiplayer_special)); /* port: Halo 3's VIP, each team's VIP told to its clients (h3_gametypes.c) */ })
+			state.targets[absolute_index] = distributed_player_to_byte(player->multiplayer_special); HALO2({ extern int32_t h3_gametypes_state_target(int32_t player_index, int32_t target); state.targets[absolute_index] = distributed_player_to_byte(h3_gametypes_state_target(iterator.datum_index, player->multiplayer_special)); /* port: Halo 3's VIP, each team's VIP told to its clients (h3_gametypes.c) */ })
 			state.speeds[absolute_index] = (word)PIN(player->speed_multiplier * SLAYER_SPEED_UNITS + 0.5f, 0.0f, 65535.0f);
 		}
 	}
@@ -816,7 +816,7 @@ boolean game_engine_slayer_read_network_state(
 		/* (a player the host has not yet: its own start's) */
 		if (state.speeds[absolute_index])
 			player->speed_multiplier = state.speeds[absolute_index] / SLAYER_SPEED_UNITS;
-		HALO2({ extern void h3_gametypes_state_target_read(long player_index, long target); h3_gametypes_state_target_read(iterator.datum_index, distributed_player_from_byte(state.targets[absolute_index])); /* port: Halo 3's VIP, a team's VIP as the host tells it (h3_gametypes.c) */ }) if (!game_engine_get_variant()->game_engine_variant.slayer.kill_in_order)
+		HALO2({ extern void h3_gametypes_state_target_read(int32_t player_index, int32_t target); h3_gametypes_state_target_read(iterator.datum_index, distributed_player_from_byte(state.targets[absolute_index])); /* port: Halo 3's VIP, a team's VIP as the host tells it (h3_gametypes.c) */ }) if (!game_engine_get_variant()->game_engine_variant.slayer.kill_in_order)
 			continue;
 		target = distributed_player_from_byte(state.targets[absolute_index]);
 		if (target == player->multiplayer_special)
@@ -856,13 +856,13 @@ void game_engine_slayer_network_state_byte_swap(
 /* port: a Custom Edition server's scores (port/linux/game/ce_game.c): by
 team and by absolute player index (a roster slot), count of each */
 void game_engine_slayer_set_scores(
-	long const *team_scores,
-	long const *individual_scores,
-	long count)
+	int32_t const *team_scores,
+	int32_t const *individual_scores,
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < count && index < (long)NUMBEROF(slayer_globals.team_score); index++)
+	for (index = 0; index < count && index < (int32_t)NUMBEROF(slayer_globals.team_score); index++)
 	{
 		if (team_scores)
 			slayer_globals.team_score[index] = team_scores[index];

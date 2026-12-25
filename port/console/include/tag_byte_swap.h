@@ -16,22 +16,22 @@ bytes from offset; op 0 is a tag block at offset whose elements have
 layout argument */
 struct tag_swap_op
 {
-	unsigned long offset;
-	unsigned long op;
-	unsigned long argument;
+	uint32_t offset;
+	uint32_t op;
+	uint32_t argument;
 };
 
 struct tag_swap_layout
 {
-	unsigned long size;
-	unsigned long first_op;
-	unsigned long op_count;
+	uint32_t size;
+	uint32_t first_op;
+	uint32_t op_count;
 };
 
 struct tag_swap_group
 {
-	unsigned long group_tag;
-	unsigned long layout;
+	uint32_t group_tag;
+	uint32_t layout;
 };
 
 extern const struct tag_swap_op tag_swap_ops[];
@@ -43,18 +43,18 @@ extern const int tag_swap_layout_count;
 /* every tag of a map, just loaded into the tag cache at base (whose Xbox
 address is base_address, size bytes), its tag header and index already the
 console's (cache_byte_swap.h) */
-void tag_byte_swap_tags(void *base, unsigned long base_address, unsigned long size);
+void tag_byte_swap_tags(void *base, uint32_t base_address, uint32_t size);
 
 /* a structure BSP's tag (group 'sbsp'), just read at bsp (Xbox address
 bsp_address), within the region [region_address, region_address +
 region_size) its data was read into */
-void tag_byte_swap_structure_bsp(void *bsp, unsigned long bsp_address, unsigned long region_address,
-	unsigned long region_size);
+void tag_byte_swap_structure_bsp(void *bsp, uint32_t bsp_address, uint32_t region_address,
+	uint32_t region_size);
 
 /* while the tags are swapped: whether the size bytes at at were swapped
 already, marking them swapped if not (0 for bytes outside the tags, or with
 no memory for the marks: they are swapped each time) */
-int tag_byte_swap_mark(const void *at, unsigned long size);
+int tag_byte_swap_mark(const void *at, uint32_t size);
 
 /* what the swaps above write, as a number: a hash of the tables and of
 TAG_BYTE_SWAP_CODE_VERSION. A console's copy of a map's swapped tags, kept
@@ -63,7 +63,7 @@ made with the same number. Raise TAG_BYTE_SWAP_CODE_VERSION with any change
 to what tag_byte_swap.c, cache_byte_swap.c or model_animations.c's
 animation_byte_swap write (the tables count themselves) */
 #define TAG_BYTE_SWAP_CODE_VERSION 2
-unsigned long tag_byte_swap_version(void);
+uint32_t tag_byte_swap_version(void);
 
 /* whether the last swap above had the memory to swap shared bytes once (a
 Halo CE+ map's tags can share their data); a swap that did not is not kept */

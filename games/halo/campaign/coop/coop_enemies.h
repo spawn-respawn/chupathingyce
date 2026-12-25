@@ -15,13 +15,13 @@ has no coop_enemies.c, and these answer as it does with none chosen) */
 #define COOP_ENEMIES_SPREAD_SPOTS 90
 static __inline__ void coop_enemies_new_game(void) {}
 static __inline__ void coop_enemies_reset(void) {}
-static __inline__ short coop_enemies_extra_count(long encounter_index, short count)
+static __inline__ short coop_enemies_extra_count(int32_t encounter_index, short count)
 {
 	(void)encounter_index;
 	(void)count;
 	return 0;
 }
-static __inline__ boolean coop_enemies_spread_position(real_point3d const *origin, short number, long *taken,
+static __inline__ boolean coop_enemies_spread_position(real_point3d const *origin, short number, int32_t *taken,
 	real_point3d *position)
 {
 	(void)origin;
@@ -38,12 +38,12 @@ static __inline__ boolean coop_enemies_fallback_position(real_point3d const *ori
 	(void)position;
 	return FALSE;
 }
-static __inline__ void coop_enemies_rider_seated(long vehicle_index, long unit_index)
+static __inline__ void coop_enemies_rider_seated(int32_t vehicle_index, int32_t unit_index)
 {
 	(void)vehicle_index;
 	(void)unit_index;
 }
-static __inline__ boolean coop_enemies_rider_unseated(long vehicle_index, long unit_index)
+static __inline__ boolean coop_enemies_rider_unseated(int32_t vehicle_index, int32_t unit_index)
 {
 	(void)vehicle_index;
 	(void)unit_index;

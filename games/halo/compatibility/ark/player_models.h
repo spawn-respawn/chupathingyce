@@ -30,8 +30,8 @@ struct player_model
 	and identity, its biped's tag name and the name shown */
 	char pack[PLAYER_MODEL_PACK_SIZE];
 	char map[32];
-	unsigned long file_size;
-	unsigned long checksum;
+	uint32_t file_size;
+	uint32_t checksum;
 	char biped[128];
 	char name[PLAYER_MODEL_NAME_SIZE];
 };
@@ -63,12 +63,12 @@ boolean player_models_get(
 the choice made for it, kept in t:\player_models.txt (blam.sav has no room
 for it); a profile index the game's (saved_game_files.c) */
 short player_models_profile_choice(
-	long profile_index);
+	int32_t profile_index);
 /* the profile the first local player's model is read from: the active one,
 else the last used, else the card's only one */
-long player_models_first_profile(void);
+int32_t player_models_first_profile(void);
 boolean player_models_profile_choose(
-	long profile_index,
+	int32_t profile_index,
 	short model_index);
 
 /* a model's scene pack's name, its recipe registered with the packs
@@ -79,14 +79,14 @@ char const *player_models_pack(
 /* (cache_files.c) a map's tags loaded: the model of the first local
 player's profile loaded with them, in a local multiplayer game */
 void player_models_map_loaded(
-	long scenario_index);
+	int32_t scenario_index);
 
 /* (players.c player_spawn) the unit a player spawns as in a game engine's
 game: the chosen model's biped for the first local player in a local game
 whose pack is loaded, else unit_definition_index */
-long player_models_unit(
-	long player_index,
-	long unit_definition_index);
+int32_t player_models_unit(
+	int32_t player_index,
+	int32_t unit_definition_index);
 
 /* (the settings panel, port/vita/host/vita_settings.c: its own thread) the
 models as the panel lists them, the stock Spartan first (index 0), and the

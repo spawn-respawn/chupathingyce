@@ -444,7 +444,7 @@ void posix_describe_address(void *address, char *buffer, posix_ulong size)
 /* a code address's module (its file name) and the offset in it, which the
 build's symbols (its PDB) name whatever address the module was loaded at; 0
 if no module has it (source/bitmaps/bitmaps.c) */
-int posix_code_address_offset(void const *address, char *module, unsigned long module_size,
+int posix_code_address_offset(void const *address, char *module, uint32_t module_size,
 	unsigned long long *offset)
 {
 	HMODULE handle;

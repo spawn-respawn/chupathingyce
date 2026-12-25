@@ -31,7 +31,7 @@ queue's intake checks too, P2P_LOBBY_INTAKE_CHECKS, and sees live games lost).
 
 pthread_mutex_t p2p_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static unsigned long clock_now = 1000;
+static uint32_t clock_now = 1000;
 static unsigned char seed[P2P_SEED_SIZE] = { 42 };
 static unsigned char signing_key[P2P_KEY_SIZE], x25519_secret[P2P_KEY_SIZE], x25519_public[P2P_KEY_SIZE];
 static unsigned char published[512];
@@ -39,8 +39,8 @@ static int published_size, published_closing, publish_count;
 /* the game hosted (its invite's token; NULL: none) */
 static const unsigned char *hosting_token;
 
-void posix_random_bytes(void *buffer, unsigned long size) { memset(buffer, 0x5a, size); }
-unsigned long p2p_now(void) { return clock_now; }
+void posix_random_bytes(void *buffer, uint32_t size) { memset(buffer, 0x5a, size); }
+uint32_t p2p_now(void) { return clock_now; }
 int config_boolean(const char *name) { (void)name; return 1; }
 void platform_log(const char *format, ...) { (void)format; }
 /* (delta.c's legacy number: the built-in one) */
@@ -220,11 +220,11 @@ static int games(struct p2p_listing *listing)
 
 /* a copy of a listing with another time, signed again (as its host would
 have, then) */
-static void restamp(const unsigned char *payload, int size, long offset, unsigned char *copy)
+static void restamp(const unsigned char *payload, int size, int32_t offset, unsigned char *copy)
 {
 	static const char label[] = "hceu-lobby-1";
 	unsigned char data[sizeof(label) - 1 + 512];
-	unsigned long when = (unsigned long)time(NULL) + (unsigned long)offset;
+	uint32_t when = (uint32_t)time(NULL) + (uint32_t)offset;
 	int signed_size = size - P2P_SIGNATURE_SIZE;
 
 	memcpy(copy, payload, (size_t)size);
@@ -463,13 +463,13 @@ enum
 
 /* a host's listing: the template's, its key one of its own (from a seed of
 its number), of a version, signed at an offset from now, named by its number */
-static void burst_listing(const unsigned char *template, int size, int number, int version, long offset,
+static void burst_listing(const unsigned char *template, int size, int number, int version, int32_t offset,
 	unsigned char *payload, char *slot)
 {
 	static const char label[] = "hceu-lobby-1";
 	unsigned char host_seed[P2P_SEED_SIZE], key[P2P_KEY_SIZE], secret[P2P_KEY_SIZE], x25519[P2P_KEY_SIZE];
 	unsigned char hash[P2P_KEY_HASH_SIZE], data[sizeof(label) - 1 + 512];
-	unsigned long when = (unsigned long)time(NULL) + (unsigned long)offset;
+	uint32_t when = (uint32_t)time(NULL) + (uint32_t)offset;
 	int signed_size = size - P2P_SIGNATURE_SIZE, name = -1, index;
 
 	memset(host_seed, 0, sizeof(host_seed));
@@ -517,7 +517,7 @@ static int burst_check(int live)
 	char slot[2 * P2P_KEY_HASH_SIZE + 1];
 	int template_size, total = BURST_STALE + BURST_OTHER_VERSION + live;
 	int count, kept = 0, index, step;
-	unsigned long order = 12345;
+	uint32_t order = 12345;
 	int *numbers = malloc(sizeof(*numbers) * (size_t)total);
 
 	p2p_ed25519_public(seed, signing_key, x25519_secret);
@@ -542,7 +542,7 @@ static int burst_check(int live)
 		int other, swap;
 
 		order = order * 1103515245ul + 12345ul;
-		other = (int)((order >> 8) % (unsigned long)(index + 1));
+		other = (int)((order >> 8) % (uint32_t)(index + 1));
 		swap = numbers[index];
 		numbers[index] = numbers[other];
 		numbers[other] = swap;

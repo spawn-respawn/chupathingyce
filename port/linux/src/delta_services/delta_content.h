@@ -52,17 +52,17 @@ enum
 };
 
 /* a map identity made of its parts (0 for a kind that is not one) */
-unsigned long delta_content_identity(unsigned long kind, unsigned long map_bits, unsigned long shared_bits);
+uint32_t delta_content_identity(uint32_t kind, uint32_t map_bits, uint32_t shared_bits);
 /* the host's identity for its map (host: the game record's map version)
 against this machine's (mine: 0 not known), for a game of title */
-int delta_content_check(int title, unsigned long host, unsigned long mine);
+int delta_content_check(int title, uint32_t host, uint32_t mine);
 /* whether a verdict keeps the player out */
 int delta_content_refused(int verdict);
 /* the line the player reads for a verdict that keeps them out ("This
 server uses MCC's Halo 2 files. Yours are the Xbox files."), the map's
 name as shown (map_title) for another version of it: its length, 0 for a
 verdict that keeps no one out */
-int delta_content_refusal(int title, int verdict, unsigned long host, unsigned long mine, const char *map_title,
+int delta_content_refusal(int title, int verdict, uint32_t host, uint32_t mine, const char *map_title,
 	char *text, int size);
 
 /* not yet: a title's map sets (the maps a playlist needs, each party

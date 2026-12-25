@@ -83,7 +83,7 @@ boolean h2_cinematics_ever;
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
 
 void platform_log(char const *format, ...);
-long game_time_get(void);
+int32_t game_time_get(void);
 
 /* ---------- constants */
 
@@ -148,7 +148,7 @@ struct track
 
 struct object_animation
 {
-	long object_index;
+	int32_t object_index;
 	/* (a test's: the root kept where its first frame is) */
 	boolean in_place;
 	/* (the object's model's nodes: the animation's node of each, NONE) */
@@ -156,7 +156,7 @@ struct object_animation
 	short node_map_count;
 	struct track track;
 	struct place anchor;
-	long start_time;
+	int32_t start_time;
 	boolean loop;
 	/* (a unit in a cutscene: spared the scene's blasts until its track ends) */
 	boolean spared;
@@ -166,7 +166,7 @@ struct object_animation
 	boolean device_driven;
 	/* (the track before it, blended out over the track's interpolation
 	seconds: each model node's local pose then - rule 1) */
-	long blend_start, blend_ticks;
+	int32_t blend_start, blend_ticks;
 	float (*blend_rotation)[4];
 	float (*blend_translation)[3];
 	short blend_count;
@@ -178,11 +178,11 @@ struct object_animation
 	struct track overlay;
 	short *overlay_map;
 	real overlay_from, overlay_to;
-	long overlay_start, overlay_ticks;
+	int32_t overlay_start, overlay_ticks;
 	/* (an object attached to another - 03b's Scarab pilots, hooked to its
 	seats while they idle in their custom animation -: the parent's node
 	last tick, its anchor carried as that node moves) */
-	long carrier_index;
+	int32_t carrier_index;
 	short carrier_node;
 	real_matrix4x3 carrier_matrix;
 	/* (its anchor where the object was - custom_animation(_loop), not
@@ -200,21 +200,21 @@ static struct
 	boolean camera_active;
 	struct track camera;
 	struct place camera_anchor;
-	long camera_start;
+	int32_t camera_start;
 	char camera_name[48];
 	struct
 	{
 		real separation, near_bounds[2], far_bounds[2], near_ticks, far_ticks;
-		long near_start, far_start;
+		int32_t near_start, far_start;
 	} dof;
-	long crossfade_start;
+	int32_t crossfade_start;
 	real crossfade_ticks, crossfade_exponent;
 	real field_of_view, fov_from;
-	long fov_start;
+	int32_t fov_start;
 	short fov_ticks;
 	struct object_animation objects[MAXIMUM_OBJECT_ANIMATIONS];
-	long object_count;
-	long decoded, failed, objects_missing;
+	int32_t object_count;
+	int32_t decoded, failed, objects_missing;
 	boolean test_in_place;
 } h2_cine;
 
@@ -249,8 +249,8 @@ enum
 
 struct face
 {
-	long object_index;
-	long start_time;
+	int32_t object_index;
+	int32_t start_time;
 	float seconds;
 	short phoneme_count;
 	short key_first[FACE_PHONEMES], key_count[FACE_PHONEMES];
@@ -268,8 +268,8 @@ struct face
 static struct
 {
 	struct face faces[FACE_MAXIMUM];
-	long count;
-	long started, failed;
+	int32_t count;
+	int32_t started, failed;
 } h2_faces;
 
 /* ---------- the faces: Halo 2's emotions
@@ -291,10 +291,10 @@ static char const *const emotion_names[] =
 
 struct emotion
 {
-	long object_index;
+	int32_t object_index;
 	short frame;
 	float weight_from, weight_to;
-	long start_time, ticks;
+	int32_t start_time, ticks;
 	struct h2_animation_pose *poses;
 	short node_count, frame_count;
 	short *node_map;
@@ -304,7 +304,7 @@ struct emotion
 static struct
 {
 	struct emotion emotions[FACE_MAXIMUM];
-	long count;
+	int32_t count;
 } h2_emotions;
 
 /* ---------- private code */
@@ -407,7 +407,7 @@ static boolean flag_place(short flag_index, struct place *place)
 }
 
 /* an object's place */
-static boolean object_place(long object_index, struct place *place)
+static boolean object_place(int32_t object_index, struct place *place)
 {
 	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 
@@ -440,7 +440,7 @@ the track's window (under window_lock), and - a graph of nodes whose root
 places are filled as asked for - the window's root places made from them,
 once (frames_done), as the decode's first pass made them: the same codec
 call over the same aligned window, frame by frame the same places */
-static boolean window_load(struct track *track, long first)
+static boolean window_load(struct track *track, int32_t first)
 {
 	short count = (short)MIN(WINDOW_FRAMES, track->frame_count - first);
 
@@ -450,11 +450,11 @@ static boolean window_load(struct track *track, long first)
 	track->window_count = count;
 	if (track->frames_done && !(track->frames_done[first / WINDOW_FRAMES / 8] & (1 << ((first / WINDOW_FRAMES) & 7))))
 	{
-		long f, n;
+		int32_t f, n;
 
 		for (f = 0; f < count; f++)
 		{
-			struct h2_animation_pose const *pose = &track->poses[(long)track->node_count * f];
+			struct h2_animation_pose const *pose = &track->poses[(int32_t)track->node_count * f];
 
 			place_from_quaternion(pose->rotation, pose->translation, &track->frames[first + f]);
 			if (pose->scale > 0.0001f && pose->scale < 10000.0f && fabsf(pose->scale - 1.0f) > 0.0001f && !ENV_NO_SCALE())
@@ -479,7 +479,7 @@ when the frame is outside it (an aligned window of WINDOW_FRAMES).
 for a drawn frame between ticks, the game's) */
 static pthread_mutex_t window_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static void track_pose(struct track *track, long frame, long k, struct h2_animation_pose *out)
+static void track_pose(struct track *track, int32_t frame, int32_t k, struct h2_animation_pose *out)
 {
 	if (frame < 0)
 		frame = 0;
@@ -501,7 +501,7 @@ static void track_pose(struct track *track, long frame, long k, struct h2_animat
 
 /* the root's place at a frame (its window of places filled first when it
 is not yet) */
-static struct place const *track_place(struct track *track, long frame)
+static struct place const *track_place(struct track *track, int32_t frame)
 {
 	if (frame < 0)
 		frame = 0;
@@ -519,7 +519,7 @@ static struct place const *track_place(struct track *track, long frame)
 /* every window's root places filled (the kept copies' check compares them all) */
 static void track_fill_all(struct track *track)
 {
-	long first;
+	int32_t first;
 
 	for (first = 0; track->frames_done && first < track->frame_count; first += WINDOW_FRAMES)
 		track_place(track, first);
@@ -537,27 +537,27 @@ static struct
 	struct
 	{
 		void const *cache;
-		long graph_handle;
+		int32_t graph_handle;
 		char name[64];
 		struct track track;
-		unsigned long bytes, used;
+		uint32_t bytes, used;
 	} tracks[KEPT_TRACKS];
-	unsigned long bytes, clock, hits;
+	uint32_t bytes, clock, hits;
 } kept;
 
-static unsigned long track_bytes(struct track const *track)
+static uint32_t track_bytes(struct track const *track)
 {
-	unsigned long bytes = sizeof(struct place) * (unsigned long)track->frame_count;
+	uint32_t bytes = sizeof(struct place) * (uint32_t)track->frame_count;
 
 	if (track->poses)
 	{
 		short nodes, frames, type;
-		unsigned long data = 0;
+		uint32_t data = 0;
 
 		if (track->source)
 			h2_animation_source_figures(track->source, &nodes, &frames, &type, &data);
-		bytes += sizeof(struct h2_animation_pose) * (unsigned long)track->node_count * (WINDOW_FRAMES + 1) + data +
-			(unsigned long)track->node_count + 1 + 32 * (unsigned long)track->node_count;
+		bytes += sizeof(struct h2_animation_pose) * (uint32_t)track->node_count * (WINDOW_FRAMES + 1) + data +
+			(uint32_t)track->node_count + 1 + 32 * (uint32_t)track->node_count;
 	}
 	return bytes;
 }
@@ -615,16 +615,16 @@ static boolean track_copy(struct track *to, struct track const *from)
 
 static void kept_empty(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < KEPT_TRACKS; i++)
 		track_free(&kept.tracks[i].track);
 	memset(&kept, 0, sizeof(kept));
 }
 
-static boolean kept_find(void const *cache, long graph_handle, char const *name, struct track *track)
+static boolean kept_find(void const *cache, int32_t graph_handle, char const *name, struct track *track)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < KEPT_TRACKS; i++)
 	{
@@ -641,16 +641,16 @@ static boolean kept_find(void const *cache, long graph_handle, char const *name,
 	return FALSE;
 }
 
-static void kept_add(void const *cache, long graph_handle, char const *name, struct track const *track)
+static void kept_add(void const *cache, int32_t graph_handle, char const *name, struct track const *track)
 {
-	unsigned long bytes = track_bytes(track);
-	long i, slot;
+	uint32_t bytes = track_bytes(track);
+	int32_t i, slot;
 
 	if (bytes > KEPT_BYTES / 2 || strlen(name) >= sizeof(kept.tracks[0].name))
 		return;
 	for (;;)
 	{
-		long oldest = NONE, empty = NONE;
+		int32_t oldest = NONE, empty = NONE;
 
 		for (i = 0; i < KEPT_TRACKS; i++)
 		{
@@ -708,17 +708,17 @@ static struct
 	struct
 	{
 		void const *cache;
-		long jmad;
-		long count;
+		int32_t jmad;
+		int32_t count;
 		char (*names)[NAME_LENGTH];
-		unsigned long used;
+		uint32_t used;
 	} graphs[NAME_GRAPHS];
-	unsigned long clock;
+	uint32_t clock;
 } name_index;
 
 static void name_index_empty(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < NAME_GRAPHS; i++)
 		free(name_index.graphs[i].names);
@@ -727,9 +727,9 @@ static void name_index_empty(void)
 
 /* the animation of the name in the graph (its animations block at
 animations, count of them), NONE */
-static long animation_by_name(struct h2_cache *cache, long jmad, unsigned long animations, long count, char const *name)
+static int32_t animation_by_name(struct h2_cache *cache, int32_t jmad, uint32_t animations, int32_t count, char const *name)
 {
-	long g, slot = NONE, i;
+	int32_t g, slot = NONE, i;
 
 	for (g = 0; g < NAME_GRAPHS && slot == NONE; g++)
 	{
@@ -741,7 +741,7 @@ static long animation_by_name(struct h2_cache *cache, long jmad, unsigned long a
 	}
 	if (slot == NONE)
 	{
-		long oldest = 0;
+		int32_t oldest = 0;
 		char (*names)[NAME_LENGTH] = count > 0 ? calloc((size_t)count, NAME_LENGTH) : NULL;
 
 		if (!names)
@@ -783,12 +783,12 @@ static long animation_by_name(struct h2_cache *cache, long jmad, unsigned long a
 	return NONE;
 }
 
-H2_ALIGN static boolean track_decode_fresh(long graph_handle, char const *name, struct track *track)
+H2_ALIGN static boolean track_decode_fresh(int32_t graph_handle, char const *name, struct track *track)
 {
 	struct h2_cache *cache = h2_scripts_cache();
 	struct h2_cache_tag tag;
-	long jmad, count, i, animation = NONE, first;
-	unsigned long animations, bytes = 0;
+	int32_t jmad, count, i, animation = NONE, first;
+	uint32_t animations, bytes = 0;
 	struct h2_animation_source *source;
 	short node_count = 0, frame_count = 0, type = 0;
 	unsigned long long started = decode_now(), searched = 0, opened = 0;
@@ -796,7 +796,7 @@ H2_ALIGN static boolean track_decode_fresh(long graph_handle, char const *name, 
 	char const *why = NULL;
 
 	memset(track, 0, sizeof(*track));
-	if (!cache || !name || (jmad = h2_cache_tag_from_handle(cache, (unsigned long)graph_handle)) == NONE ||
+	if (!cache || !name || (jmad = h2_cache_tag_from_handle(cache, (uint32_t)graph_handle)) == NONE ||
 		!h2_cache_tag_get(cache, jmad, &tag) || !h2_cache_block(cache, tag.address + JMAD_ANIMATIONS, JMAD_ANIMATION_SIZE, &count, &animations))
 	{
 		h2_cine.failed++;
@@ -838,7 +838,7 @@ H2_ALIGN static boolean track_decode_fresh(long graph_handle, char const *name, 
 	for (first = 0; !why && first < frame_count && (first == 0 || !track->frames_done); first += WINDOW_FRAMES)
 	{
 		short window = (short)MIN(WINDOW_FRAMES, frame_count - first);
-		long f, n;
+		int32_t f, n;
 
 		if (!h2_animation_source_decode(source, (short)first, window, track->poses, track->sets))
 		{
@@ -851,7 +851,7 @@ H2_ALIGN static boolean track_decode_fresh(long graph_handle, char const *name, 
 			memcpy(track->poses0, track->poses, sizeof(struct h2_animation_pose) * (size_t)node_count);
 		for (f = 0; f < window; f++)
 		{
-			struct h2_animation_pose const *pose = &track->poses[(long)node_count * f];
+			struct h2_animation_pose const *pose = &track->poses[(int32_t)node_count * f];
 
 			place_from_quaternion(pose->rotation, pose->translation, &track->frames[first + f]);
 			/* (its root's scale, HALO_H2_CINEMATIC_NO_SCALE: none) */
@@ -883,8 +883,8 @@ H2_ALIGN static boolean track_decode_fresh(long graph_handle, char const *name, 
 	camera's - keeps its places only) */
 	if (node_count > 1)
 	{
-		unsigned long nodes;
-		long node_block_count;
+		uint32_t nodes;
+		int32_t node_block_count;
 
 		memset(track->node_names, 0, 32 * (size_t)node_count);
 		if (h2_cache_block(cache, tag.address + JMAD_NODES, JMAD_NODE_SIZE, &node_block_count, &nodes))
@@ -903,7 +903,7 @@ H2_ALIGN static boolean track_decode_fresh(long graph_handle, char const *name, 
 	}
 	h2_cine.decoded++;
 	if (started && decode_now() - started > 50000 && slow_logged++ < 32)
-		platform_log("h2 cinematics: slow decode %s: %.1f ms (found %ld of %ld by name in %.1f ms, %d nodes x %d frames, %lu KB of Halo 2's data read in %.1f ms, decoded once in windows of %d in %.1f ms)",
+		platform_log("h2 cinematics: slow decode %s: %.1f ms (found %d of %d by name in %.1f ms, %d nodes x %d frames, %u KB of Halo 2's data read in %.1f ms, decoded once in windows of %d in %.1f ms)",
 			name, (decode_now() - started) / 1000.0, animation, count, (searched - started) / 1000.0, (int)node_count, (int)frame_count,
 			bytes >> 10, (opened - searched) / 1000.0, (int)WINDOW_FRAMES, (decode_now() - opened) / 1000.0);
 	return TRUE;
@@ -911,7 +911,7 @@ H2_ALIGN static boolean track_decode_fresh(long graph_handle, char const *name, 
 
 /* (the kept copy when there is one: HALO_H2_CINEMATIC_KEPT_CHECK=1 decodes
 it again and compares, byte for byte) */
-H2_ALIGN static boolean track_decode(long graph_handle, char const *name, struct track *track)
+H2_ALIGN static boolean track_decode(int32_t graph_handle, char const *name, struct track *track)
 {
 	struct h2_cache *cache = h2_scripts_cache();
 	static signed char check = -1;
@@ -951,9 +951,9 @@ H2_ALIGN static boolean track_decode(long graph_handle, char const *name, struct
 	return TRUE;
 }
 
-static long track_frame(struct track const *track, long start, boolean loop)
+static int32_t track_frame(struct track const *track, int32_t start, boolean loop)
 {
-	long frame = game_time_get() - start;
+	int32_t frame = game_time_get() - start;
 
 	if (frame < 0)
 		frame = 0;
@@ -964,20 +964,20 @@ static long track_frame(struct track const *track, long start, boolean loop)
 
 /* an animated object's frame now: a device's position track's at its
 position (0 the first frame, 1 the last), else the time's */
-static long animation_frame(struct object_animation const *a)
+static int32_t animation_frame(struct object_animation const *a)
 {
 	if (a->device_driven && a->track.frame_count > 0)
 	{
 		real position = object_try_and_get_and_verify_type(a->object_index, _object_mask_device) ?
 			device_get_position(a->object_index) : 0.0f;
-		long frame;
+		int32_t frame;
 
 		if (!(position > 0.0f))
 			position = 0.0f;
 		if (position > 1.0f)
 			position = 1.0f;
-		frame = (long)(position * (real)(a->track.frame_count - 1) + 0.5f);
-		return MIN(frame, (long)a->track.frame_count - 1);
+		frame = (int32_t)(position * (real)(a->track.frame_count - 1) + 0.5f);
+		return MIN(frame, (int32_t)a->track.frame_count - 1);
 	}
 	return track_frame(&a->track, a->start_time, a->loop);
 }
@@ -988,10 +988,10 @@ frames: 06b's Key, a 31-frame track 1131 units long, moved 37.7 units at once
 every 8 seconds when its frame was rounded, and the players on it - the
 machine riders follow a move of a unit at most - were left behind and fell
 through the city) */
-static long animation_frame_between(struct object_animation const *a, real *toward)
+static int32_t animation_frame_between(struct object_animation const *a, real *toward)
 {
 	real position, at;
-	long frame;
+	int32_t frame;
 
 	*toward = 0.0f;
 	if (!a->device_driven || a->track.frame_count < 2 || HALO_ENV_ONCE("HALO_H2_DEVICE_FRAME_ROUNDED"))
@@ -1003,7 +1003,7 @@ static long animation_frame_between(struct object_animation const *a, real *towa
 	if (position > 1.0f)
 		position = 1.0f;
 	at = position * (real)(a->track.frame_count - 1);
-	frame = (long)at;
+	frame = (int32_t)at;
 	if (frame >= a->track.frame_count - 1)
 		return a->track.frame_count - 1;
 	/* (the next frame in the decoded window only: across a window's edge the
@@ -1015,7 +1015,7 @@ static long animation_frame_between(struct object_animation const *a, real *towa
 }
 
 /* the pose of node k between frame and the next, toward of the way */
-static void track_pose_between(struct track *track, long frame, real toward, long k, struct h2_animation_pose *out)
+static void track_pose_between(struct track *track, int32_t frame, real toward, int32_t k, struct h2_animation_pose *out)
 {
 	struct h2_animation_pose next;
 	float dot, sign;
@@ -1045,7 +1045,7 @@ static void track_pose_between(struct track *track, long frame, real toward, lon
 
 /* a device's overlay's frame now: its position, moving from where it was to
 where device_animate_overlay sent it over its seconds */
-static long overlay_frame(struct object_animation const *a)
+static int32_t overlay_frame(struct object_animation const *a)
 {
 	real position = a->overlay_to, t;
 
@@ -1061,7 +1061,7 @@ static long overlay_frame(struct object_animation const *a)
 		position = 0.0f;
 	if (position > 1.0f)
 		position = 1.0f;
-	return a->overlay.frame_count > 0 ? MIN((long)(position * (real)(a->overlay.frame_count - 1) + 0.5f), (long)a->overlay.frame_count - 1) : 0;
+	return a->overlay.frame_count > 0 ? MIN((int32_t)(position * (real)(a->overlay.frame_count - 1) + 0.5f), (int32_t)a->overlay.frame_count - 1) : 0;
 }
 
 
@@ -1083,7 +1083,7 @@ start on a face it had - an existing slot, not the last -: the last slot was
 dropped, its face's memory with it, and the failed one kept) */
 H2_ALIGN static void face_drop(struct face *face)
 {
-	long index = (long)(face - h2_faces.faces);
+	int32_t index = (int32_t)(face - h2_faces.faces);
 
 	if (index < 0 || index >= h2_faces.count)
 		return;
@@ -1092,9 +1092,9 @@ H2_ALIGN static void face_drop(struct face *face)
 	h2_faces.count--;
 }
 
-H2_ALIGN static unsigned long face_u32(unsigned char const *p)
+H2_ALIGN static uint32_t face_u32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 H2_ALIGN static unsigned short face_u16(unsigned char const *p)
@@ -1103,19 +1103,19 @@ H2_ALIGN static unsigned short face_u16(unsigned char const *p)
 }
 
 /* the lip-sync data parsed into the face's keys; FALSE if it is not one */
-H2_ALIGN static boolean face_lipsync_read(struct face *face, unsigned char const *data, unsigned long size)
+H2_ALIGN static boolean face_lipsync_read(struct face *face, unsigned char const *data, uint32_t size)
 {
 	float scale;
 	short i, count;
-	unsigned long keys_at;
+	uint32_t keys_at;
 
 	if (size < 16)
 		return FALSE;
 	count = (short)face_u16(data);
 	memcpy(&scale, data + 8, 4);
-	if (count < 1 || count > FACE_PHONEMES || !(scale > 1.0f && scale < 1.0e7f) || 16UL + 4UL * (unsigned long)count > size)
+	if (count < 1 || count > FACE_PHONEMES || !(scale > 1.0f && scale < 1.0e7f) || 16UL + 4UL * (uint32_t)count > size)
 		return FALSE;
-	keys_at = 16 + 4 * (unsigned long)count;
+	keys_at = 16 + 4 * (uint32_t)count;
 	face->phoneme_count = count;
 	face->key_total = 0;
 	for (i = 0; i < count; i++)
@@ -1127,7 +1127,7 @@ H2_ALIGN static boolean face_lipsync_read(struct face *face, unsigned char const
 		face->key_count[i] = 0;
 		for (k = 0; k < (short)n && face->key_total < FACE_KEYS; k++)
 		{
-			unsigned long at = keys_at + 4UL * (first + (unsigned long)k);
+			uint32_t at = keys_at + 4UL * (first + (uint32_t)k);
 
 			if (at + 4 > size)
 				break;
@@ -1166,7 +1166,7 @@ H2_ALIGN static float face_weight(struct face const *face, short phoneme, float 
 
 /* the speaker's Halo 2 graph (its biped's hlmt's), NONE: its made biped's
 name (h2\characters\<kind>_mp\...) the kind's */
-H2_ALIGN static long face_graph(struct h2_cache *cache, long object_index)
+H2_ALIGN static int32_t face_graph(struct h2_cache *cache, int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	char const *name = tag_get_name(object->definition_index);
@@ -1177,7 +1177,7 @@ H2_ALIGN static long face_graph(struct h2_cache *cache, long object_index)
 	for (b = 0; h2_bipeds_source_name(b); b++)
 	{
 		char kind[64];
-		long tag, hlmt;
+		int32_t tag, hlmt;
 		struct h2_cache_tag t;
 
 		snprintf(kind, sizeof(kind), "h2\\characters\\%s_mp\\", h2_bipeds_source_name(b));
@@ -1205,8 +1205,8 @@ answers; the dev Vita's Cairo fight spent 2-10 ms a tick in these reads */
 static struct
 {
 	struct h2_cache *cache;
-	unsigned long generation;
-	long gestalt;
+	uint32_t generation;
+	int32_t gestalt;
 	FILE *file;
 	char path[512];
 } face_kept = { NULL, 0, NONE, NULL, "" };
@@ -1216,17 +1216,17 @@ static struct
 
 static struct face_block
 {
-	unsigned long generation, offset, size, last_used;
+	uint32_t generation, offset, size, last_used;
 	unsigned char *data;
 	char path[512];
 } face_blocks[FACE_BLOCK_ENTRIES];
-static unsigned long face_block_clock, face_block_bytes, face_block_hits, face_block_checked, face_block_different;
+static uint32_t face_block_clock, face_block_bytes, face_block_hits, face_block_checked, face_block_different;
 
 static int face_memo_setting(void);
 
-static long face_gestalt(struct h2_cache *cache)
+static int32_t face_gestalt(struct h2_cache *cache)
 {
-	long i, gestalt = NONE;
+	int32_t i, gestalt = NONE;
 	struct h2_cache_tag t;
 
 	if (face_memo_setting() && face_kept.cache == cache && face_kept.generation == halo_map_generation)
@@ -1245,12 +1245,12 @@ static long face_gestalt(struct h2_cache *cache)
 /* size bytes at offset of the file at path, in a block of the caller's
 (malloc; free it): kept ones copied, else read (FALSE: the open or the read
 failed, *opened saying whether the file opened) */
-static unsigned char *face_file_read(char const *path, unsigned long offset, unsigned long size, boolean *opened)
+static unsigned char *face_file_read(char const *path, uint32_t offset, uint32_t size, boolean *opened)
 {
 	int setting = face_memo_setting();
 	unsigned char *raw;
 	FILE *file;
-	long i;
+	int32_t i;
 	struct face_block *oldest = NULL, *found = NULL;
 
 	*opened = FALSE;
@@ -1297,7 +1297,7 @@ static unsigned char *face_file_read(char const *path, unsigned long offset, uns
 	}
 	raw = file ? (unsigned char *)malloc(size) : NULL;
 	*opened = file != NULL;
-	if (raw && !(fseek(file, (long)offset, SEEK_SET) == 0 && fread(raw, 1, size, file) == size))
+	if (raw && !(fseek(file, (int32_t)offset, SEEK_SET) == 0 && fread(raw, 1, size, file) == size))
 	{
 		/* (as before: a short read reads as no block) */
 		memset(raw, 0, 4);
@@ -1347,11 +1347,11 @@ static unsigned char *face_file_read(char const *path, unsigned long offset, uns
 	return raw;
 }
 
-H2_ALIGN static boolean face_sound_read(struct h2_cache *cache, char const *sound_name, long permutation, struct face *face)
+H2_ALIGN static boolean face_sound_read(struct h2_cache *cache, char const *sound_name, int32_t permutation, struct face *face)
 {
-	long sound = h2_cache_tag_find(cache, 'snd!', sound_name), gestalt = NONE, i, count, resource_count;
+	int32_t sound = h2_cache_tag_find(cache, 'snd!', sound_name), gestalt = NONE, i, count, resource_count;
 	struct h2_cache_tag t;
-	unsigned long infos, record, offset, size, section_size, resources, data, reference;
+	uint32_t infos, record, offset, size, section_size, resources, data, reference;
 	unsigned short extra;
 	unsigned char *raw = NULL;
 	char path[512];
@@ -1394,7 +1394,7 @@ H2_ALIGN static boolean face_sound_read(struct h2_cache *cache, char const *soun
 	01a's 93 are). HALO_H2_FACE_XBOX=0: the Xbox's faces stay still, as before) */
 	if (from_xbox && getenv("HALO_H2_FACE_XBOX") && !strcmp(getenv("HALO_H2_FACE_XBOX"), "0"))
 		return FALSE;
-	record = infos + (from_xbox ? FACE_XBOX_EXTRA_INFO_SIZE : FACE_EXTRA_INFO_SIZE) * (unsigned long)extra + 8;
+	record = infos + (from_xbox ? FACE_XBOX_EXTRA_INFO_SIZE : FACE_EXTRA_INFO_SIZE) * (uint32_t)extra + 8;
 	reference = h2_cache_read32(cache, record);
 	offset = reference & 0x3FFFFFFFUL;
 	size = h2_cache_read32(cache, record + 4);
@@ -1403,7 +1403,7 @@ H2_ALIGN static boolean face_sound_read(struct h2_cache *cache, char const *soun
 		return FALSE;
 	if (from_xbox)
 	{
-		snprintf(path, sizeof(path), "(the maps' resource %08lx)", reference);
+		snprintf(path, sizeof(path), "(the maps' resource %08x)", reference);
 		raw = reference != 0xFFFFFFFFUL ? (unsigned char *)malloc(size) : NULL;
 		if (raw && !h2_cache_resource_read(cache, reference, raw, size))
 		{
@@ -1420,33 +1420,33 @@ H2_ALIGN static boolean face_sound_read(struct h2_cache *cache, char const *soun
 	}
 	if (raw && !memcmp(raw, "hklb", 4))
 	{
-		unsigned long encoded = 0, encoded_size = 0, lipsync = 0, lipsync_size = 0;
+		uint32_t encoded = 0, encoded_size = 0, lipsync = 0, lipsync_size = 0;
 
 		data = 8 + section_size;
 		for (i = 0; i < resource_count; i++)
 		{
-			unsigned char const *r = (unsigned char const *)h2_cache_at(cache, resources + 16 * (unsigned long)i, 16);
-			unsigned long rsize = r ? face_u32(r + 8) : 0, roffset = r ? face_u32(r + 12) : 0;
+			unsigned char const *r = (unsigned char const *)h2_cache_at(cache, resources + 16 * (uint32_t)i, 16);
+			uint32_t rsize = r ? face_u32(r + 8) : 0, roffset = r ? face_u32(r + 12) : 0;
 
 			if (!r || roffset > size - data || rsize > size - data - roffset)
 				continue;
 			if (r[0] == 1)
 				encoded = data + roffset, encoded_size = rsize;
-			else if (r[0] == 0 && face_u16(r + 2) == 8 && rsize >= 16 * (unsigned long)(permutation + 1))
+			else if (r[0] == 0 && face_u16(r + 2) == 8 && rsize >= 16 * (uint32_t)(permutation + 1))
 			{
 				/* (a dialogue info a permutation: a combat line's variants) */
-				lipsync = face_u32(raw + data + roffset + 16 * (unsigned long)permutation + 8);
-				lipsync_size = face_u32(raw + data + roffset + 16 * (unsigned long)permutation + 12);
+				lipsync = face_u32(raw + data + roffset + 16 * (uint32_t)permutation + 8);
+				lipsync_size = face_u32(raw + data + roffset + 16 * (uint32_t)permutation + 12);
 			}
 		}
 		if (encoded && lipsync_size && lipsync <= encoded_size && lipsync_size <= encoded_size - lipsync)
 			read = face_lipsync_read(face, raw + encoded + lipsync, lipsync_size);
 		if (HALO_ENV_ONCE("HALO_H2_FACE_LOG"))
-			platform_log("h2 faces: %s: extra info %u, %s at %lx (%lu bytes): lip-sync %lu bytes at %lu, %s", sound_name, (unsigned)extra, path,
+			platform_log("h2 faces: %s: extra info %u, %s at %x (%u bytes): lip-sync %u bytes at %u, %s", sound_name, (unsigned)extra, path,
 				offset, size, lipsync_size, lipsync, read ? "read" : "not read");
 	}
 	else if (HALO_ENV_ONCE("HALO_H2_FACE_LOG"))
-		platform_log("h2 faces: %s: extra info %u: no block at %lx of %s", sound_name, (unsigned)extra, offset, path);
+		platform_log("h2 faces: %s: extra info %u: no block at %x of %s", sound_name, (unsigned)extra, offset, path);
 	free(raw);
 	return read;
 }
@@ -1467,9 +1467,9 @@ afterwards. 0 off, 1 on (default), 2 check: read again and compared (the
 static struct face_memo
 {
 	struct h2_cache *cache;
-	unsigned long generation;
-	long permutation;
-	unsigned long last_used;
+	uint32_t generation;
+	int32_t permutation;
+	uint32_t last_used;
 	boolean used, read;
 	float seconds;
 	short phoneme_count, key_total;
@@ -1477,10 +1477,10 @@ static struct face_memo
 	float *keys; /* key_time then key_weight, key_total each */
 	char name[200];
 } face_memo[FACE_MEMO_ENTRIES];
-static unsigned long face_memo_clock, face_memo_hits, face_memo_misses, face_memo_checked, face_memo_different;
+static uint32_t face_memo_clock, face_memo_hits, face_memo_misses, face_memo_checked, face_memo_different;
 static struct face face_memo_check_face;
 /* (face_decode_kept's, below) */
-static unsigned long face_decode_clock, face_decode_hits, face_decode_misses, face_decode_checked, face_decode_different;
+static uint32_t face_decode_clock, face_decode_hits, face_decode_misses, face_decode_checked, face_decode_different;
 
 static int face_memo_setting(void)
 {
@@ -1521,11 +1521,11 @@ static boolean face_memo_same(struct face const *a, struct face const *b)
 		!memcmp(a->key_time, b->key_time, sizeof(a->key_time)) && !memcmp(a->key_weight, b->key_weight, sizeof(a->key_weight));
 }
 
-H2_ALIGN static boolean face_sound_read_kept(struct h2_cache *cache, char const *sound_name, long permutation, struct face *face)
+H2_ALIGN static boolean face_sound_read_kept(struct h2_cache *cache, char const *sound_name, int32_t permutation, struct face *face)
 {
 	int setting = face_memo_setting();
 	struct face_memo *entry = NULL, *oldest = NULL;
-	long i;
+	int32_t i;
 	boolean read;
 
 	if (!setting || strlen(sound_name) >= sizeof(face_memo[0].name))
@@ -1537,9 +1537,9 @@ H2_ALIGN static boolean face_sound_read_kept(struct h2_cache *cache, char const 
 		if (report < 0)
 			report = getenv("HALO_TICK_PROFILE") && atoi(getenv("HALO_TICK_PROFILE")) != 0;
 		if (report && face_memo_clock % 16 == 0)
-			platform_log("h2 faces memo: %lu lines: %lu from the memo, %lu read; check: %lu compared, %lu different | phonemes "
-				"decoded: %lu from the memo, %lu decoded; check: %lu compared, %lu different | sound blocks: %lu kept answered, "
-				"%lu KB kept; check: %lu compared, %lu different", face_memo_clock, face_memo_hits,
+			platform_log("h2 faces memo: %u lines: %u from the memo, %u read; check: %u compared, %u different | phonemes "
+				"decoded: %u from the memo, %u decoded; check: %u compared, %u different | sound blocks: %u kept answered, "
+				"%u KB kept; check: %u compared, %u different", face_memo_clock, face_memo_hits,
 				face_memo_misses, face_memo_checked, face_memo_different, face_decode_hits, face_decode_misses, face_decode_checked,
 				face_decode_different, face_block_hits, face_block_bytes / 1024, face_block_checked, face_block_different);
 	}
@@ -1620,21 +1620,21 @@ bytes, in blocks of the caller's to free as before */
 static struct face_decode_memo
 {
 	struct h2_cache *cache;
-	unsigned long generation, last_used;
-	long jmad, animation;
+	uint32_t generation, last_used;
+	int32_t jmad, animation;
 	boolean used, decoded;
 	struct h2_animation_pose *poses;
 	unsigned char *sets;
 	short node_count, frame_count, type;
 } face_decode_memo[FACE_DECODE_ENTRIES];
 
-H2_ALIGN static boolean face_decode_kept(struct h2_cache *cache, long jmad, long animation, struct h2_animation_pose **poses,
+H2_ALIGN static boolean face_decode_kept(struct h2_cache *cache, int32_t jmad, int32_t animation, struct h2_animation_pose **poses,
 	unsigned char **sets, short *node_count, short *frame_count, short *type)
 {
 	int setting = face_memo_setting();
 	struct face_decode_memo *entry = NULL, *oldest = NULL;
-	unsigned long pose_bytes;
-	long i;
+	uint32_t pose_bytes;
+	int32_t i;
 	boolean decoded;
 
 	if (!setting)
@@ -1657,15 +1657,15 @@ H2_ALIGN static boolean face_decode_kept(struct h2_cache *cache, long jmad, long
 		struct h2_animation_pose *copy;
 		unsigned char *copy_sets;
 
-		pose_bytes = sizeof(*copy) * (unsigned long)entry->frame_count * (unsigned long)entry->node_count;
+		pose_bytes = sizeof(*copy) * (uint32_t)entry->frame_count * (uint32_t)entry->node_count;
 		copy = (struct h2_animation_pose *)malloc(pose_bytes ? pose_bytes : 1);
-		copy_sets = (unsigned char *)malloc((unsigned long)entry->node_count + 1);
+		copy_sets = (unsigned char *)malloc((uint32_t)entry->node_count + 1);
 		if (copy && copy_sets)
 		{
 			entry->last_used = face_decode_clock;
 			face_decode_hits++;
 			memcpy(copy, entry->poses, pose_bytes);
-			memcpy(copy_sets, entry->sets, (unsigned long)entry->node_count + 1);
+			memcpy(copy_sets, entry->sets, (uint32_t)entry->node_count + 1);
 			if (setting == 2)
 			{
 				/* (the check: decoded again, compared) */
@@ -1676,7 +1676,7 @@ H2_ALIGN static boolean face_decode_kept(struct h2_cache *cache, long jmad, long
 
 				face_decode_checked++;
 				if (!again || n != entry->node_count || f != entry->frame_count || t != entry->type ||
-					memcmp(fresh, copy, pose_bytes) || memcmp(fresh_sets, copy_sets, (unsigned long)n + 1))
+					memcmp(fresh, copy, pose_bytes) || memcmp(fresh_sets, copy_sets, (uint32_t)n + 1))
 				{
 					face_decode_different++;
 				}
@@ -1701,15 +1701,15 @@ H2_ALIGN static boolean face_decode_kept(struct h2_cache *cache, long jmad, long
 		struct h2_animation_pose *keep;
 		unsigned char *keep_sets;
 
-		pose_bytes = sizeof(*keep) * (unsigned long)*frame_count * (unsigned long)*node_count;
+		pose_bytes = sizeof(*keep) * (uint32_t)*frame_count * (uint32_t)*node_count;
 		keep = (struct h2_animation_pose *)malloc(pose_bytes ? pose_bytes : 1);
-		keep_sets = (unsigned char *)malloc((unsigned long)*node_count + 1);
+		keep_sets = (unsigned char *)malloc((uint32_t)*node_count + 1);
 		if (keep && keep_sets)
 		{
 			free(oldest->poses);
 			free(oldest->sets);
 			memcpy(keep, *poses, pose_bytes);
-			memcpy(keep_sets, *sets, (unsigned long)*node_count + 1);
+			memcpy(keep_sets, *sets, (uint32_t)*node_count + 1);
 			oldest->poses = keep;
 			oldest->sets = keep_sets;
 			oldest->cache = cache;
@@ -1735,13 +1735,13 @@ H2_ALIGN static boolean face_decode_kept(struct h2_cache *cache, long jmad, long
 /* (h2_scripts.c: sound_impulse_start on an object) the line's lip-sync
 played on its speaker's face, when it has one and the speaker a graph of
 phonemes; FALSE otherwise */
-boolean h2_cinematics_face_start(long object_index, char const *sound_name)
+boolean h2_cinematics_face_start(int32_t object_index, char const *sound_name)
 {
 	struct h2_cache *cache = h2_scripts_cache();
 	struct face *face = NULL;
-	long jmad, i, count, phonemes = NONE, node_count_tag, permutation = 0;
+	int32_t jmad, i, count, phonemes = NONE, node_count_tag, permutation = 0;
 	char base_name[256];
-	unsigned long animations, nodes;
+	uint32_t animations, nodes;
 	struct h2_cache_tag tag;
 	unsigned char *sets = NULL;
 	short type = 0;
@@ -1782,7 +1782,7 @@ boolean h2_cinematics_face_start(long object_index, char const *sound_name)
 	face->start_time = game_time_get();
 	jmad = face_graph(cache, object_index);
 	if (HALO_ENV_ONCE("HALO_H2_FACE_LOG"))
-		platform_log("h2 faces: %s on %08lx (%s): graph %s", sound_name, (unsigned long)object_index,
+		platform_log("h2 faces: %s on %08x (%s): graph %s", sound_name, (uint32_t)object_index,
 			tag_get_name(object_get(object_index)->definition_index), jmad != NONE ? h2_cache_tag_name(cache, jmad) : "none");
 	{
 		/* (perf/cairo-tick, HALO_TICK_PROFILE=3) the face's parts timed (tick_detail.c) */
@@ -1876,16 +1876,16 @@ extern int halo_tick_detail_state; /* 0: no detail timing - no call */
 		platform_log("h2 faces: %d face nodes of the model's %d in the overlay", mapped, face->node_map_count);
 	}
 	if (HALO_ENV_ONCE("HALO_H2_FACE_LOG"))
-		platform_log("h2 faces: tick %ld: %s on %08lx: %d phonemes, %d keys, %.2f s; %s's phonemes (%d frames)", (long)game_time_get(),
-			sound_name, (unsigned long)object_index, face->phoneme_count, face->key_total, face->seconds, h2_cache_tag_name(cache, jmad),
+		platform_log("h2 faces: tick %d: %s on %08x: %d phonemes, %d keys, %.2f s; %s's phonemes (%d frames)", (int32_t)game_time_get(),
+			sound_name, (uint32_t)object_index, face->phoneme_count, face->key_total, face->seconds, h2_cache_tag_name(cache, jmad),
 			face->frame_count);
 	return TRUE;
 }
 
 /* the face of an object, NULL */
-H2_ALIGN static struct face const *face_of(long object_index)
+H2_ALIGN static struct face const *face_of(int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_faces.count; i++)
 	{
@@ -1912,7 +1912,7 @@ H2_ALIGN static void face_pose(struct face const *face, short model_node, float 
 
 		for (p = 0; p < face->phoneme_count; p++)
 			total += face_weight(face, p, seconds);
-		platform_log("h2 faces: %08lx at %.2f s: phonemes' weights %.2f", (unsigned long)face->object_index, seconds, total);
+		platform_log("h2 faces: %08x at %.2f s: phonemes' weights %.2f", (uint32_t)face->object_index, seconds, total);
 	}
 	for (p = 0; p < face->phoneme_count && p < face->frame_count; p++)
 	{
@@ -1922,7 +1922,7 @@ H2_ALIGN static void face_pose(struct face const *face, short model_node, float 
 
 		if (fabsf(w) <= 0.001f)
 			continue;
-		pose = &face->poses[(long)face->node_count * p + k];
+		pose = &face->poses[(int32_t)face->node_count * p + k];
 		/* (the change, w of the way from none: a normalized lerp) */
 		c = pose->rotation[3] < 0.0f ? -1.0f : 1.0f;
 		for (i = 0; i < 3; i++)
@@ -1960,7 +1960,7 @@ H2_ALIGN static void emotion_free(struct emotion *e)
 /* an emotion's slot let go, the ones after it moved down (face_drop's) */
 H2_ALIGN static void emotion_drop(struct emotion *e)
 {
-	long index = (long)(e - h2_emotions.emotions);
+	int32_t index = (int32_t)(e - h2_emotions.emotions);
 
 	if (index < 0 || index >= h2_emotions.count)
 		return;
@@ -1970,9 +1970,9 @@ H2_ALIGN static void emotion_drop(struct emotion *e)
 	h2_emotions.count--;
 }
 
-H2_ALIGN static struct emotion const *emotion_of(long object_index)
+H2_ALIGN static struct emotion const *emotion_of(int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_emotions.count; i++)
 	{
@@ -1985,7 +1985,7 @@ H2_ALIGN static struct emotion const *emotion_of(long object_index)
 /* its weight now */
 H2_ALIGN static float emotion_weight(struct emotion const *e)
 {
-	long t = game_time_get() - e->start_time;
+	int32_t t = game_time_get() - e->start_time;
 
 	if (e->ticks <= 0 || t >= e->ticks)
 		return e->weight_to;
@@ -2018,7 +2018,7 @@ H2_ALIGN static void emotion_pose(struct emotion const *e, short model_node, flo
 			if (seconds >= 0.0f && seconds <= face->seconds && frame + 1 < e->frame_count)
 				frame++;
 		}
-		pose = &e->poses[(long)e->node_count * frame + k];
+		pose = &e->poses[(int32_t)e->node_count * frame + k];
 	}
 	c = pose->rotation[3] < 0.0f ? -1.0f : 1.0f;
 	for (i = 0; i < 3; i++)
@@ -2039,13 +2039,13 @@ H2_ALIGN static void emotion_pose(struct emotion const *e, short model_node, flo
 
 /* (unit_set_emotional_state) the unit's emotion: by its name, reached over
 the ticks; FALSE if the name or its graph's emotions are not known */
-boolean h2_cinematics_emotion(long object_index, char const *name, real weight, long ticks)
+boolean h2_cinematics_emotion(int32_t object_index, char const *name, real weight, int32_t ticks)
 {
 	struct h2_cache *cache = h2_scripts_cache();
 	struct emotion *e = NULL;
 	short type = NONE, i;
-	long jmad, count, animation = NONE, node_count_tag, k;
-	unsigned long animations, nodes;
+	int32_t jmad, count, animation = NONE, node_count_tag, k;
+	uint32_t animations, nodes;
 	struct h2_cache_tag tag;
 	unsigned char *sets = NULL;
 	short decoded_type = 0;
@@ -2161,8 +2161,8 @@ boolean h2_cinematics_emotion(long object_index, char const *name, real weight, 
 	}
 	h2_build_heap_free(sets);
 	if (HALO_ENV_ONCE("HALO_H2_FACE_LOG"))
-		platform_log("h2 faces: tick %ld: %08lx emotion %s (frame %d of %d) to %.2f over %ld ticks", (long)game_time_get(),
-			(unsigned long)object_index, name, (int)e->frame, (int)e->frame_count, weight, ticks);
+		platform_log("h2 faces: tick %d: %08x emotion %s (frame %d of %d) to %.2f over %d ticks", (int32_t)game_time_get(),
+			(uint32_t)object_index, name, (int)e->frame, (int)e->frame_count, weight, ticks);
 	return TRUE;
 }
 
@@ -2170,7 +2170,7 @@ boolean h2_cinematics_emotion(long object_index, char const *name, real weight, 
 
 void h2_cinematics_dispose(void)
 {
-	long i;
+	int32_t i;
 
 	kept_empty();
 	name_index_empty();
@@ -2202,25 +2202,25 @@ map */
 static struct
 {
 	boolean on;
-	long object_index;
+	int32_t object_index;
 	char marker[64];
 	real field_of_view;
 } h2_texture_camera;
 
-void h2_texture_camera_set(long object_index, char const *marker, real field_of_view_degrees)
+void h2_texture_camera_set(int32_t object_index, char const *marker, real field_of_view_degrees)
 {
 	h2_texture_camera.on = object_index != NONE;
 	h2_texture_camera.object_index = object_index;
 	snprintf(h2_texture_camera.marker, sizeof(h2_texture_camera.marker), "%s", marker ? marker : "");
 	h2_texture_camera.field_of_view = field_of_view_degrees > 1.0f && field_of_view_degrees < 179.0f ? field_of_view_degrees : 50.0f;
-	platform_log("h2 cinematics: texture camera on %08lx marker '%s' field of view %.1f (tick %ld)", (unsigned long)object_index,
+	platform_log("h2 cinematics: texture camera on %08x marker '%s' field of view %.1f (tick %d)", (uint32_t)object_index,
 		h2_texture_camera.marker, h2_texture_camera.field_of_view, game_time_get());
 }
 
 void h2_texture_camera_off(void)
 {
 	if (h2_texture_camera.on)
-		platform_log("h2 cinematics: texture camera off (tick %ld)", game_time_get());
+		platform_log("h2 cinematics: texture camera off (tick %d)", game_time_get());
 	h2_texture_camera.on = FALSE;
 }
 
@@ -2254,7 +2254,7 @@ boolean h2_texture_camera_view(real_point3d *position, real_vector3d *forward, r
 /* (a checkpoint reverted to) the animations stopped */
 void h2_cinematics_reset(void)
 {
-	long i;
+	int32_t i;
 
 	h2_texture_camera.on = FALSE;
 
@@ -2279,7 +2279,7 @@ void h2_cinematics_reset(void)
 
 /* camera_set_animation_relative (graph, animation, unit, flag): the camera
 played relative to the flag (or the unit, or the world); its frames */
-long h2_cinematics_camera_animation(long graph_handle, char const *name, long unit_index, short flag_index)
+int32_t h2_cinematics_camera_animation(int32_t graph_handle, char const *name, int32_t unit_index, short flag_index)
 {
 	struct track track;
 
@@ -2312,7 +2312,7 @@ void h2_cinematics_camera_stop(void)
 /* the field of view now, in degrees: along its change */
 static real field_of_view_now(void)
 {
-	long elapsed = game_time_get() - h2_cine.fov_start;
+	int32_t elapsed = game_time_get() - h2_cine.fov_start;
 
 	if (h2_cine.fov_ticks <= 0 || elapsed >= h2_cine.fov_ticks || elapsed < 0)
 		return h2_cine.field_of_view;
@@ -2337,7 +2337,7 @@ over its time; a time below 0 leaves it (as in MCC's Halo 2; hs_doc) */
 void h2_cinematics_depth_of_field_set(real separation, real near_lower, real near_upper, real near_time, real far_lower, real far_upper,
 	real far_time)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	h2_cine.dof.separation = separation > 0.0f ? separation : 0.0f;
 	if (near_time >= 0.0f)
@@ -2358,7 +2358,7 @@ void h2_cinematics_depth_of_field_clear(void)
 	memset(&h2_cine.dof, 0, sizeof(h2_cine.dof));
 }
 
-static real dof_amount(real const bounds[2], long start, real ticks)
+static real dof_amount(real const bounds[2], int32_t start, real ticks)
 {
 	real t = ticks > 0.0f ? (real)(game_time_get() - start) / ticks : 1.0f;
 
@@ -2413,7 +2413,7 @@ float h2_cinematics_crossfade(void)
 
 /* camera_time: the ticks the camera's animation has left; NONE when none
 plays */
-long h2_cinematics_camera_time(void)
+int32_t h2_cinematics_camera_time(void)
 {
 	if (!h2_cine.camera_active)
 		return NONE;
@@ -2481,11 +2481,11 @@ static boolean node_names_match(char const *model, char const *animation)
 /* an object animated (custom_animation_relative, scenery_animation_start
 and their kin): relative to anchor_object, or the flag, or where it is
 now; its frames (0: none) */
-long h2_cinematics_object_animation(long object_index, long graph_handle, char const *name, long anchor_object, short anchor_flag,
+int32_t h2_cinematics_object_animation(int32_t object_index, int32_t graph_handle, char const *name, int32_t anchor_object, short anchor_flag,
 	boolean loop)
 {
 	struct object_animation *animation = NULL;
-	long i;
+	int32_t i;
 
 	if (object_index == NONE || !object_try_and_get(object_index))
 	{
@@ -2629,7 +2629,7 @@ long h2_cinematics_object_animation(long object_index, long graph_handle, char c
 				/* (and the face's nodes at later frames) */
 				if (getenv("HALO_H2_CINEMATIC_LOG_NODES"))
 				{
-					static long const frames[] = { 30, 90, 150, 240 };
+					static int32_t const frames[] = { 30, 90, 150, 240 };
 					int fi;
 
 					for (fi = 0; fi < 4; fi++)
@@ -2643,7 +2643,7 @@ long h2_cinematics_object_animation(long object_index, long graph_handle, char c
 							if (m == NONE || (strncmp(node->name, "f_", 2) && strcmp(node->name, "jaw") && strcmp(node->name, "head")))
 								continue;
 							track_pose(&animation->track, frames[fi], m, &pose);
-							platform_log("h2 cinematics: frame %ld node %d %s: %.3f %.3f %.3f q %.3f %.3f %.3f %.3f s %.3f", frames[fi], n, node->name,
+							platform_log("h2 cinematics: frame %d node %d %s: %.3f %.3f %.3f q %.3f %.3f %.3f %.3f s %.3f", frames[fi], n, node->name,
 								pose.translation[0], pose.translation[1], pose.translation[2], pose.rotation[0], pose.rotation[1], pose.rotation[2],
 								pose.rotation[3], pose.scale);
 						}
@@ -2666,9 +2666,9 @@ long h2_cinematics_object_animation(long object_index, long graph_handle, char c
 }
 
 /* an object's animation, if one plays on it */
-static struct object_animation *object_animation_find(long object_index)
+static struct object_animation *object_animation_find(int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_cine.object_count; i++)
 	{
@@ -2696,15 +2696,15 @@ static void place_inverse(struct place const *p, struct place *out)
 /* a device's Halo 2 animation graph's handle (NONE): its machine's tag -
 this engine's "h2\objects\<name>[ <variant>]" is Halo 2's machine of that
 name - its model's graph */
-static long device_graph_handle(long device_index)
+static int32_t device_graph_handle(int32_t device_index)
 {
-	static struct { long definition_index, handle; } known[16];
+	static struct { int32_t definition_index, handle; } known[16];
 	static short known_count;
 	static void const *known_cache;
 	struct h2_cache *cache = h2_scripts_cache();
 	char const *name = tag_get_name(object_get(device_index)->definition_index), *leaf;
 	char short_name[64];
-	long definition_index = object_get(device_index)->definition_index, i, count, handle = NONE;
+	int32_t definition_index = object_get(device_index)->definition_index, i, count, handle = NONE;
 	short k;
 
 	if (!cache)
@@ -2725,7 +2725,7 @@ static long device_graph_handle(long device_index)
 	for (i = 0; i < count && handle == NONE; i++)
 	{
 		struct h2_cache_tag t, model, graph;
-		long hlmt, jmad;
+		int32_t hlmt, jmad;
 
 		if (!h2_cache_tag_get(cache, i, &t) || t.group_tag != 'mach')
 			continue;
@@ -2738,7 +2738,7 @@ static long device_graph_handle(long device_index)
 		{
 			continue;
 		}
-		handle = (long)graph.handle;
+		handle = (int32_t)graph.handle;
 	}
 	if (known_count < (short)NUMBEROF(known))
 	{
@@ -2753,13 +2753,13 @@ scarab_gun_open_down_instant, then finale_enter -: kept until the track
 plays, then laid over it) */
 static struct
 {
-	long device_index;
+	int32_t device_index;
 	char name[64];
 	real to, from;
-	long start, ticks;
+	int32_t start, ticks;
 } h2_pending_overlays[8];
 
-static int pending_overlay_find(long device_index, boolean make)
+static int pending_overlay_find(int32_t device_index, boolean make)
 {
 	int k, free_slot = -1;
 
@@ -2786,7 +2786,7 @@ device moved by it, as Halo 2 moves the object by its root's way from
 frame 0), the last track's pose blended out over the interpolation's
 seconds. FALSE: the device has no graph or no such animation (Halo 2
 then plays "default" - this engine's device keeps its pose) */
-boolean h2_cinematics_device_track(long device_index, char const *name, real interpolation_seconds)
+boolean h2_cinematics_device_track(int32_t device_index, char const *name, real interpolation_seconds)
 {
 	struct object_animation *a = object_animation_find(device_index), *b;
 	struct place anchor, moved;
@@ -2794,7 +2794,7 @@ boolean h2_cinematics_device_track(long device_index, char const *name, real int
 	float (*rotation)[4] = NULL;
 	float (*translation)[3] = NULL;
 	short blend_count = 0;
-	long handle;
+	int32_t handle;
 
 	if (device_index == NONE || !object_try_and_get_and_verify_type(device_index, _object_mask_device) || !name)
 		return FALSE;
@@ -2818,7 +2818,7 @@ boolean h2_cinematics_device_track(long device_index, char const *name, real int
 	if (a && a->device_driven && a->track.frame_count > 0)
 	{
 		struct place inverse;
-		long frame = animation_frame(a);
+		int32_t frame = animation_frame(a);
 
 		place_inverse(track_place(&a->track, 0), &inverse);
 		place_compose(&a->anchor, track_place(&a->track, frame), &moved);
@@ -2903,7 +2903,7 @@ boolean h2_cinematics_device_track(long device_index, char const *name, real int
 	b->blend_translation = translation;
 	b->blend_count = blend_count;
 	b->blend_start = game_time_get();
-	b->blend_ticks = blend_count ? (long)(interpolation_seconds * 30.0f + 0.5f) : 0;
+	b->blend_ticks = blend_count ? (int32_t)(interpolation_seconds * 30.0f + 0.5f) : 0;
 	{
 		int k = pending_overlay_find(device_index, FALSE);
 
@@ -2930,8 +2930,8 @@ boolean h2_cinematics_device_track(long device_index, char const *name, real int
 		short count = object_definition_get(o->definition_index)->object.model.index != NONE ?
 			(short)model_definition_get(object_definition_get(o->definition_index)->object.model.index)->nodes.count : 1;
 
-		platform_log("h2 cinematics: device %08lx posed at the switch: cluster %d leaf %ld, middle %.2f %.2f %.2f r %.2f, node 0 %.2f %.2f %.2f, node %d %.2f %.2f %.2f up %.2f %.2f %.2f",
-			(unsigned long)device_index, (int)o->object.location.cluster_index, (long)o->object.location.leaf_index,
+		platform_log("h2 cinematics: device %08x posed at the switch: cluster %d leaf %d, middle %.2f %.2f %.2f r %.2f, node 0 %.2f %.2f %.2f, node %d %.2f %.2f %.2f up %.2f %.2f %.2f",
+			(uint32_t)device_index, (int)o->object.location.cluster_index, (int32_t)o->object.location.leaf_index,
 			o->object.bounding_sphere_center.x, o->object.bounding_sphere_center.y, o->object.bounding_sphere_center.z, o->object.bounding_sphere_radius,
 			m[0].position.x, m[0].position.y, m[0].position.z, count - 1, m[count - 1].position.x, m[count - 1].position.y, m[count - 1].position.z,
 			m[count - 1].up.i, m[count - 1].up.j, m[count - 1].up.k);
@@ -2942,13 +2942,13 @@ boolean h2_cinematics_device_track(long device_index, char const *name, real int
 		struct place p0 = *first;
 		struct place const *last = track_place(&b->track, b->track.frame_count - 1);
 
-		platform_log("h2 cinematics: device %08lx track %s: root first %.2f %.2f %.2f fwd %.2f %.2f %.2f, last %.2f %.2f %.2f fwd %.2f %.2f %.2f",
-			(unsigned long)device_index, name, p0.position.x, p0.position.y, p0.position.z, p0.forward.i, p0.forward.j, p0.forward.k,
+		platform_log("h2 cinematics: device %08x track %s: root first %.2f %.2f %.2f fwd %.2f %.2f %.2f, last %.2f %.2f %.2f fwd %.2f %.2f %.2f",
+			(uint32_t)device_index, name, p0.position.x, p0.position.y, p0.position.z, p0.forward.i, p0.forward.j, p0.forward.k,
 			last->position.x, last->position.y, last->position.z, last->forward.i, last->forward.j, last->forward.k);
 	}
 	if (getenv("HALO_H2_DEVICE_LOG"))
-		platform_log("h2 cinematics: device %08lx track %s: %d frames, anchor %.2f %.2f %.2f fwd %.2f %.2f %.2f, blend %ld ticks",
-			(unsigned long)device_index, name, (int)b->track.frame_count, anchor.position.x, anchor.position.y, anchor.position.z,
+		platform_log("h2 cinematics: device %08x track %s: %d frames, anchor %.2f %.2f %.2f fwd %.2f %.2f %.2f, blend %d ticks",
+			(uint32_t)device_index, name, (int)b->track.frame_count, anchor.position.x, anchor.position.y, anchor.position.z,
 			anchor.forward.i, anchor.forward.j, anchor.forward.k, b->blend_ticks);
 	return TRUE;
 }
@@ -2956,12 +2956,12 @@ boolean h2_cinematics_device_track(long device_index, char const *name, real int
 /* (device_set_overlay_track, rule 2) a
 device's overlay by name, at position 0 - its nodes the model's by name;
 FALSE: no such overlay, or the device plays no track to lay it over */
-boolean h2_cinematics_device_overlay(long device_index, char const *name)
+boolean h2_cinematics_device_overlay(int32_t device_index, char const *name)
 {
 	struct object_animation *a = object_animation_find(device_index);
 	struct object_datum *object;
 	struct model *model;
-	long handle;
+	int32_t handle;
 	short n, k;
 
 	/* (no track yet: kept for the first) */
@@ -2971,7 +2971,7 @@ boolean h2_cinematics_device_overlay(long device_index, char const *name)
 
 		snprintf(h2_pending_overlays[k].name, sizeof(h2_pending_overlays[k].name), "%s", name);
 		if (getenv("HALO_H2_DEVICE_LOG"))
-			platform_log("h2 cinematics: device %08lx overlay %s kept for its first track", (unsigned long)device_index, name);
+			platform_log("h2 cinematics: device %08x overlay %s kept for its first track", (uint32_t)device_index, name);
 		return TRUE;
 	}
 	if (!a || !a->device_driven || !name || !(object = object_try_and_get(device_index)) ||
@@ -3007,13 +3007,13 @@ boolean h2_cinematics_device_overlay(long device_index, char const *name)
 		}
 	}
 	if (getenv("HALO_H2_DEVICE_LOG"))
-		platform_log("h2 cinematics: device %08lx overlay %s: %d frames", (unsigned long)device_index, name, (int)a->overlay.frame_count);
+		platform_log("h2 cinematics: device %08x overlay %s: %d frames", (uint32_t)device_index, name, (int)a->overlay.frame_count);
 	return TRUE;
 }
 
 /* (device_animate_overlay device position seconds ...) the overlay's
 position moved there over the seconds */
-void h2_cinematics_device_overlay_animate(long device_index, real position, real seconds)
+void h2_cinematics_device_overlay_animate(int32_t device_index, real position, real seconds)
 {
 	struct object_animation *a = object_animation_find(device_index);
 
@@ -3026,7 +3026,7 @@ void h2_cinematics_device_overlay_animate(long device_index, real position, real
 			h2_pending_overlays[k].from = h2_pending_overlays[k].to;
 			h2_pending_overlays[k].to = position;
 			h2_pending_overlays[k].start = game_time_get();
-			h2_pending_overlays[k].ticks = (long)(seconds * 30.0f + 0.5f);
+			h2_pending_overlays[k].ticks = (int32_t)(seconds * 30.0f + 0.5f);
 		}
 		return;
 	}
@@ -3046,13 +3046,13 @@ void h2_cinematics_device_overlay_animate(long device_index, real position, real
 	}
 	a->overlay_to = position;
 	a->overlay_start = game_time_get();
-	a->overlay_ticks = (long)(seconds * 30.0f + 0.5f);
+	a->overlay_ticks = (int32_t)(seconds * 30.0f + 0.5f);
 }
 
 /* the ticks an object's animation has left (NONE: none plays) */
-long h2_cinematics_object_time(long object_index)
+int32_t h2_cinematics_object_time(int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_cine.object_count; i++)
 	{
@@ -3067,7 +3067,7 @@ long h2_cinematics_object_time(long object_index)
 /* the cluster a running cutscene's camera is in, NONE (players.c's PVS) */
 short h2_cinematics_camera_cluster(void)
 {
-	static long time = NONE;
+	static int32_t time = NONE;
 	static short cluster = NONE;
 
 	if (!h2_cine.camera_active || !h2_cine.camera.frame_count)
@@ -3108,9 +3108,9 @@ H2_ALIGN static void object_animation_release(struct object_animation *a)
 
 /* an object's animation stopped (unit_stop_custom_animation, a deleted
 object) */
-void h2_cinematics_object_stop(long object_index)
+void h2_cinematics_object_stop(int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2_cine.object_count; i++)
 	{
@@ -3154,7 +3154,7 @@ last tick */
 static void object_animation_follow_carrier(struct object_animation *a)
 {
 	struct object_datum *object = object_try_and_get(a->object_index);
-	long carrier = NONE;
+	int32_t carrier = NONE;
 	short node = NONE;
 	real_matrix4x3 const *now;
 
@@ -3202,7 +3202,7 @@ static void object_animation_follow_carrier(struct object_animation *a)
 
 void h2_cinematics_update(void)
 {
-	long i;
+	int32_t i;
 
 	/* (a test: HALO_H2_CINEMATIC_SHOTS=n, a shot each n frames of a cutscene's
 	camera, named for the animation and the frame) */
@@ -3210,18 +3210,18 @@ void h2_cinematics_update(void)
 	{
 		static int shots = -1;
 		extern char halo_screenshot_name[64];
-		long frame = game_time_get() - h2_cine.camera_start;
+		int32_t frame = game_time_get() - h2_cine.camera_start;
 
 		if (shots < 0)
 			shots = getenv("HALO_H2_CINEMATIC_SHOTS") ? atoi(getenv("HALO_H2_CINEMATIC_SHOTS")) : 0;
 		if (shots > 0 && frame % shots == 0 && frame < h2_cine.camera.frame_count)
-			snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "%s_%04ld", h2_cine.camera_name, frame);
+			snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "%s_%04d", h2_cine.camera_name, frame);
 	}
 
 	/* (a test: HALO_H2_CINEMATIC_TEST="<graph tag>|<animation>" plays it,
 	looped, on the first player's unit where it stands) */
 	{
-		static long tested_time = NONE;
+		static int32_t tested_time = NONE;
 		char const *test = HALO_ENV_ONCE("HALO_H2_CINEMATIC_TEST");
 		struct h2_cache *cache = h2_scripts_cache();
 
@@ -3230,8 +3230,8 @@ void h2_cinematics_update(void)
 			tested_time = NONE;
 		if (test && cache && tested_time == NONE)
 		{
-			long player_index = data_next_index(player_data, NONE);
-			long unit = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+			int32_t player_index = data_next_index(player_data, NONE);
+			int32_t unit = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 			char graph[256], *bar;
 
 			snprintf(graph, sizeof(graph), "%s", test);
@@ -3239,7 +3239,7 @@ void h2_cinematics_update(void)
 			if (unit != NONE && bar && game_time_get() > (getenv("HALO_H2_CINEMATIC_TEST_TICK") ? atol(getenv("HALO_H2_CINEMATIC_TEST_TICK")) : 150))
 			{
 				struct h2_cache_tag tag;
-				long jmad;
+				int32_t jmad;
 
 				*bar = 0;
 				jmad = h2_cache_tag_find(cache, 'jmad', graph);
@@ -3249,7 +3249,7 @@ void h2_cinematics_update(void)
 				if (getenv("HALO_H2_CINEMATIC_TEST_BIPED"))
 				{
 					char biped_name[128];
-					long definition;
+					int32_t definition;
 
 					snprintf(biped_name, sizeof(biped_name), "h2\\characters\\%s_mp\\%s_mp", getenv("HALO_H2_CINEMATIC_TEST_BIPED"),
 						getenv("HALO_H2_CINEMATIC_TEST_BIPED"));
@@ -3265,15 +3265,15 @@ void h2_cinematics_update(void)
 						data.position.y += (getenv("HALO_H2_CINEMATIC_TEST_DISTANCE") ? (real)atof(getenv("HALO_H2_CINEMATIC_TEST_DISTANCE")) : 3.0f) * player_unit->object.forward.j;
 						data.forward.i = -player_unit->object.forward.i, data.forward.j = -player_unit->object.forward.j, data.forward.k = 0.0f;
 						unit = object_new(&data);
-						platform_log("h2 cinematics: test biped %s made: %08lX", biped_name, (unsigned long)unit);
+						platform_log("h2 cinematics: test biped %s made: %08X", biped_name, (uint32_t)unit);
 					}
 					else
 						platform_log("h2 cinematics: test biped %s: not in the level", biped_name);
 				}
 				h2_cine.test_in_place = getenv("HALO_H2_CINEMATIC_TEST_IN_PLACE") != NULL;
 				if (unit != NONE && jmad != NONE && h2_cache_tag_get(cache, jmad, &tag))
-					platform_log("h2 cinematics: test %s %s: %ld frames", graph, bar + 1,
-						h2_cinematics_object_animation(unit, (long)tag.handle, bar + 1, NONE, NONE, TRUE));
+					platform_log("h2 cinematics: test %s %s: %d frames", graph, bar + 1,
+						h2_cinematics_object_animation(unit, (int32_t)tag.handle, bar + 1, NONE, NONE, TRUE));
 			}
 		}
 	}
@@ -3284,9 +3284,9 @@ void h2_cinematics_update(void)
 	set_positions a tick, and objects.c's node matrix computes a tick with
 	the repeats within a tick */
 	{
-		extern unsigned long object_node_compute_census[2];
+		extern uint32_t object_node_compute_census[2];
 		static int census_on = -1;
-		static unsigned long ticks, positions, looped, driven, active, animated;
+		static uint32_t ticks, positions, looped, driven, active, animated;
 
 		if (census_on < 0)
 			census_on = getenv("HALO_TICK_PROFILE") && atoi(getenv("HALO_TICK_PROFILE"));
@@ -3318,7 +3318,7 @@ void h2_cinematics_update(void)
 	{
 		struct object_animation *a = &h2_cine.objects[i];
 		struct place place;
-		long elapsed = game_time_get() - a->start_time;
+		int32_t elapsed = game_time_get() - a->start_time;
 
 		if (!object_try_and_get(a->object_index) || (!a->loop && !a->device_driven && elapsed > a->track.frame_count + 30))
 		{
@@ -3406,7 +3406,7 @@ the phonemes now, from the world matrices its animation made: each node's
 own (its place under its parent) taken out, the change put in, it and its
 children placed again under their parents - parents first, as the model
 orders them */
-H2_ALIGN static void face_pose_matrices(struct face const *face, struct emotion const *emotion, long object_index, real_matrix4x3 *matrices,
+H2_ALIGN static void face_pose_matrices(struct face const *face, struct emotion const *emotion, int32_t object_index, real_matrix4x3 *matrices,
 	short matrix_count)
 {
 	struct object_datum *object = object_try_and_get(object_index);
@@ -3483,14 +3483,14 @@ H2_ALIGN static void face_pose_matrices(struct face const *face, struct emotion 
 /* (render_nodes: the compute whose Halo 2 render-only
 matrices the tick left to the render, h2_render_nodes.c; NULL: none) an
 object this poses has them made first, here: they are posed over */
-static void h2_cinematics_node_matrices_pose(long object_index, real_matrix4x3 *matrices, short matrix_count,
+static void h2_cinematics_node_matrices_pose(int32_t object_index, real_matrix4x3 *matrices, short matrix_count,
 	struct h2_render_nodes_compute *render_nodes);
 
 /* (speed) every object's node matrices ask (objects.c): with no
 cutscene animating anything and no face or emotion loaded - a Halo CE
 level, always - the pose below finds nothing and returns; that answer
 first, without the call into its 7 KB (I-cache) and its large frame */
-void h2_cinematics_node_matrices(long object_index, real_matrix4x3 *matrices, short matrix_count,
+void h2_cinematics_node_matrices(int32_t object_index, real_matrix4x3 *matrices, short matrix_count,
 	struct h2_render_nodes_compute *render_nodes)
 {
 	if (!h2_cine.object_count && !h2_faces.count && !h2_emotions.count)
@@ -3498,7 +3498,7 @@ void h2_cinematics_node_matrices(long object_index, real_matrix4x3 *matrices, sh
 	h2_cinematics_node_matrices_pose(object_index, matrices, matrix_count, render_nodes);
 }
 
-__attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long object_index, real_matrix4x3 *matrices, short matrix_count,
+__attribute__((noinline)) static void h2_cinematics_node_matrices_pose(int32_t object_index, real_matrix4x3 *matrices, short matrix_count,
 	struct h2_render_nodes_compute *render_nodes)
 {
 	struct object_animation *a = NULL;
@@ -3508,7 +3508,7 @@ __attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long obje
 	struct model *model;
 	struct place world[MAXIMUM_NODES_PER_MODEL];
 	boolean done[MAXIMUM_NODES_PER_MODEL];
-	long i, frame, pass;
+	int32_t i, frame, pass;
 	real toward = 0.0f;
 	short count;
 
@@ -3652,8 +3652,8 @@ __attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long obje
 			if (getenv("HALO_H2_CINEMATIC_POSE_LOG") && game_time_get() % 30 == 0 &&
 				!strncmp(node->name, getenv("HALO_H2_CINEMATIC_POSE_LOG"), strlen(getenv("HALO_H2_CINEMATIC_POSE_LOG"))))
 			{
-				platform_log("h2 cinematics: pose %08lx tick %ld node %ld %s k %d sets %d: local %.3f %.3f %.3f q %.3f %.3f %.3f %.3f s %.3f | world %.3f %.3f %.3f s %.3f",
-					(unsigned long)object_index, (long)game_time_get(), i, node->name, (int)k, k != NONE && k < a->track.node_count ? a->track.sets[k] : -1,
+				platform_log("h2 cinematics: pose %08x tick %d node %d %s k %d sets %d: local %.3f %.3f %.3f q %.3f %.3f %.3f %.3f s %.3f | world %.3f %.3f %.3f s %.3f",
+					(uint32_t)object_index, (int32_t)game_time_get(), i, node->name, (int)k, k != NONE && k < a->track.node_count ? a->track.sets[k] : -1,
 					translation[0], translation[1], translation[2], rotation[0], rotation[1], rotation[2], rotation[3], scale,
 					world[i].position.x, world[i].position.y, world[i].position.z, world[i].scale);
 			}
@@ -3665,7 +3665,7 @@ __attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long obje
 	if (HALO_ENV_ONCE("HALO_H2_CINEMATIC_LOG") && frame % 30 == 0 && count > 0)
 	{
 		float change = 0.0f;
-		long n, c;
+		int32_t n, c;
 
 		for (n = 0; n < a->track.node_count; n++)
 			for (c = 0; c < 4; c++)
@@ -3675,7 +3675,7 @@ __attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long obje
 				track_pose(&a->track, frame, n, &posed);
 				change += fabsf(posed.rotation[c] - a->track.poses0[n].rotation[c]);
 			}
-		platform_log("h2 cinematics: frame %ld rotation change from frame 0: %.3f (sets %d %d %d)", frame, change,
+		platform_log("h2 cinematics: frame %d rotation change from frame 0: %.3f (sets %d %d %d)", frame, change,
 			a->track.sets[0], a->track.sets[1], a->track.sets[a->track.node_count / 2]);
 	}
 	if (HALO_ENV_ONCE("HALO_H2_CINEMATIC_LOG") && frame % 30 == 0 && count > 0)
@@ -3683,8 +3683,8 @@ __attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long obje
 		real_point3d origin;
 
 		object_get_origin(object_index, &origin);
-		platform_log("h2 cinematics: posed %08lX (vitality %.2f damage flags %04X flags %08lX) frame %ld: node 0 %.2f %.2f %.2f (%s), node %d %.2f %.2f %.2f; object at %.2f %.2f %.2f",
-			(unsigned long)object_index, object->object.body_vitality, (unsigned)object->object.damage_flags, (unsigned long)object->object.flags,
+		platform_log("h2 cinematics: posed %08X (vitality %.2f damage flags %04X flags %08X) frame %d: node 0 %.2f %.2f %.2f (%s), node %d %.2f %.2f %.2f; object at %.2f %.2f %.2f",
+			(uint32_t)object_index, object->object.body_vitality, (unsigned)object->object.damage_flags, (uint32_t)object->object.flags,
 			frame, world[0].position.x, world[0].position.y, world[0].position.z,
 			TAG_BLOCK_GET_ELEMENT(&model->nodes, 0, struct model_node)->name, count - 1, world[count - 1].position.x,
 			world[count - 1].position.y, world[count - 1].position.z, origin.x, origin.y, origin.z);
@@ -3698,7 +3698,7 @@ __attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long obje
 			real dx = m->position.x - m0->position.x, dy = m->position.y - m0->position.y, dz = m->position.z - m0->position.z;
 			real ex = world[i].position.x - world[0].position.x, ey = world[i].position.y - world[0].position.y, ez = world[i].position.z - world[0].position.z;
 
-			platform_log("h2 cinematics: compare node %ld: engine fwd %.2f %.2f %.2f up %.2f %.2f %.2f off %.3f %.3f %.3f | ours fwd %.2f %.2f %.2f up %.2f %.2f %.2f off %.3f %.3f %.3f",
+			platform_log("h2 cinematics: compare node %d: engine fwd %.2f %.2f %.2f up %.2f %.2f %.2f off %.3f %.3f %.3f | ours fwd %.2f %.2f %.2f up %.2f %.2f %.2f off %.3f %.3f %.3f",
 				i, m->forward.i, m->forward.j, m->forward.k, m->up.i, m->up.j, m->up.k, dx, dy, dz,
 				world[i].forward.i, world[i].forward.j, world[i].forward.k, world[i].up.i, world[i].up.j, world[i].up.k, ex, ey, ez);
 		}
@@ -3716,7 +3716,7 @@ __attribute__((noinline)) static void h2_cinematics_node_matrices_pose(long obje
 }
 
 /* the counts: animations decoded, not found */
-void h2_cinematics_counts(long *decoded, long *failed, long *objects_missing)
+void h2_cinematics_counts(int32_t *decoded, int32_t *failed, int32_t *objects_missing)
 {
 	*decoded = h2_cine.decoded;
 	*failed = h2_cine.failed;

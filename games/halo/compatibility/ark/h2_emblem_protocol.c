@@ -32,7 +32,7 @@ int h2_emblem_valid(struct h2_emblem const *emblem)
 		!(emblem->flags & H2_EMBLEM_FLAGS_INVALID);
 }
 
-void h2_emblem_from_seed(unsigned long seed, struct h2_emblem *emblem)
+void h2_emblem_from_seed(uint32_t seed, struct h2_emblem *emblem)
 {
 	uint32_t state = (uint32_t)seed * 2654435761u + 1013904223u;
 	int i;

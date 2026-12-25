@@ -73,8 +73,8 @@ struct h2_damage_info
 	float shield_minimum_stun_damage;
 	float shield_stun_time;
 	float shield_recharge_time;
-	unsigned long body_material;    /* string ids: its global materials */
-	unsigned long shield_material;
+	uint32_t body_material;    /* string ids: its global materials */
+	uint32_t shield_material;
 };
 
 /* ---------- prototypes (the builder) */
@@ -88,27 +88,27 @@ short h2_damage_player_material_type(short species, short layer);
 
 /* whether a material (its string id) of a Halo 2 object's model is of a damage
 section that ignores shields */
-boolean h2_damage_material_ignores_shields(struct h2_cache *cache, long object_tag, unsigned long material_name);
+boolean h2_damage_material_ignores_shields(struct h2_cache *cache, int32_t object_tag, uint32_t material_name);
 
 /* the flags of the damage section of a material (its string id) of a Halo 2
 object's model (0x80 headshotable, 0x100 ignores shields), *section its
 index; FALSE when the model has no such material or it no section */
-boolean h2_damage_material_section_flags(struct h2_cache *cache, long object_tag, unsigned long material_name, short *section,
-	unsigned long *flags);
+boolean h2_damage_material_section_flags(struct h2_cache *cache, int32_t object_tag, uint32_t material_name, short *section,
+	uint32_t *flags);
 
 /* a Halo 2 object's (bipd, vehi...: its model at +0x34) damage info */
-boolean h2_damage_info_read(struct h2_cache *cache, long object_tag, struct h2_damage_info *info);
+boolean h2_damage_info_read(struct h2_cache *cache, int32_t object_tag, struct h2_damage_info *info);
 
 /* Halo 2's damage table's multiplier for a damage effect (jpt!) on a global
 material (its armor) */
-float h2_damage_multiplier(struct h2_cache *cache, long damage_tag, unsigned long global_material);
+float h2_damage_multiplier(struct h2_cache *cache, int32_t damage_tag, uint32_t global_material);
 
 /* a damage effect's material modifiers (this engine's damage effect's
 material_modifiers, NUMBER_OF_MATERIAL_TYPES floats at modifiers) for the
 players' material types made Halo 2's, damage_tag Halo 2's damage effect;
 writef writes a float into the tag. FALSE: none (no damage effect, no
 table) */
-boolean h2_damage_modifiers_write(struct h2_cache *cache, long damage_tag, void *modifiers,
+boolean h2_damage_modifiers_write(struct h2_cache *cache, int32_t damage_tag, void *modifiers,
 	void (*write_real)(void *at, float value));
 
 /* a damage effect of this engine's (its tag's bytes at definition) made
@@ -116,16 +116,16 @@ Halo 2's damage_tag's: its damage (minimum Halo 2's lower bound - the
 damage at no scale -, lower and upper bound its upper bound's range) and
 its material modifiers
 (h2_damage_modifiers_write). FALSE: not (no damage effect) */
-boolean h2_damage_effect_write(struct h2_cache *cache, long damage_tag, void *definition,
+boolean h2_damage_effect_write(struct h2_cache *cache, int32_t damage_tag, void *definition,
 	void (*write_real)(void *at, float value));
 
 /* (the game) a damage effect's Halo 2 multiplier on a prop's thick or thin
 metal; 1: not made from a Halo 2 one */
-real h2_damage_metal_multiplier(long definition_index, boolean thin);
+real h2_damage_metal_multiplier(int32_t definition_index, boolean thin);
 
 /* the armor class (0..23) of Halo 2's global material (a string id) that a
 character's collision material takes (h2_damage.c); NONE: none */
-short h2_damage_armor_class(struct h2_cache *cache, unsigned long global_material);
+short h2_damage_armor_class(struct h2_cache *cache, uint32_t global_material);
 /* the material type its hit effects take (the Hunter's armor, skin); NONE: the stock model's */
 short h2_damage_class_effect_type(short armor_class);
 
@@ -139,9 +139,9 @@ short h2_damage_vehicle_material_type(char const *name);
 /* whether a Halo 2 level is being played (its rules apply) */
 boolean h2_damage_rules(void);
 /* (damage.c) an object's body took damage (stuns its regeneration) */
-void h2_damage_body_damaged(long object_index, real damage);
+void h2_damage_body_damaged(int32_t object_index, real damage);
 /* (damage.c, each tick) an object's body regenerates */
-void h2_damage_body_update(long object_index);
+void h2_damage_body_update(int32_t object_index);
 /* (damage.c) Halo 2's riders (damage.cpp function_dc230, function_db210):
 a rider hit takes its seat's direct scale times the damage effect's rider
 direct scale (1: no Halo 2 seat entry, a gunner, or not a Halo 2 level); a
@@ -149,13 +149,13 @@ vehicle hit (not by an explosion) passes its damage to each rider with a
 seat entry, times its seat's transfer scale (the maximum within its fall-off
 radius of the damage's origin, else the minimum) times the effect's (0:
 none passed). h2_damage_transferring brackets the passing on */
-real h2_damage_rider_direct_scale(long definition_index, long rider_index);
+real h2_damage_rider_direct_scale(int32_t definition_index, int32_t rider_index);
 union real_point3d;
-real h2_damage_rider_transfer_scale(long definition_index, long rider_index, union real_point3d const *origin);
+real h2_damage_rider_transfer_scale(int32_t definition_index, int32_t rider_index, union real_point3d const *origin);
 void h2_damage_transferring(boolean transferring);
 
 /* (damage.c, HALO_H2_DAMAGE_LOG) one damage's log line */
-void h2_damage_log(long object_index, long definition_index, real shield_before, real body_before);
+void h2_damage_log(int32_t object_index, int32_t definition_index, real shield_before, real body_before);
 
 /* (damage.c, a Halo 2 level's vehicle whose body would run out) Halo 2's
 riders rule (damage.cpp function_d8cb0): a vehicle with a living rider -
@@ -164,10 +164,10 @@ dies when its last rider dies in it, and is whole again to a quarter
 when its last rider gets out alive (function_d6800, function_db670;
 h2_damage_body_update watches its riders). TRUE: held.
 HALO_H2_VEHICLE_DIES_WITH_RIDERS: none of it. */
-boolean h2_damage_vehicle_hold(long vehicle_index);
+boolean h2_damage_vehicle_hold(int32_t vehicle_index);
 
 /* (damage.c) whether a rider's seat is its vehicle's child object's in
 Halo 2 (the Warthog's gunner's: the chaingun's) */
-boolean h2_damage_rider_child_seat(long rider_index);
+boolean h2_damage_rider_child_seat(int32_t rider_index);
 
 #endif

@@ -1,5 +1,5 @@
 """Tests that map sharing never sends a file of SPV3's folder
-(port/linux/game/map_share_host.c's host_path_shared, taken from the source
+(games/halo/maps/sharing/map_share_host.c's host_path_shared, taken from the source
 and compiled alone): SPV3's files are the player's own copy, so a host's
 answer for them is "unavailable".
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = (ROOT / "port" / "linux" / "game" / "map_share_host.c").read_text(encoding="utf-8")
+SOURCE = (ROOT / "games" / "halo" / "maps" / "sharing" / "map_share_host.c").read_text(encoding="utf-8")
 HEADER = (ROOT / "port" / "linux" / "include" / "spv3_mode.h").read_text(encoding="utf-8")
 
 SHARED = [

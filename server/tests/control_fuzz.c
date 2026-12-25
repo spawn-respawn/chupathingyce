@@ -130,8 +130,8 @@ static void parse_line(const char *text, size_t length)
 	char problem[96];
 	char line[512];
 	const char *reason;
-	long seconds;
-	long number;
+	int32_t seconds;
+	int32_t number;
 	int changes;
 
 	if (command_line_parse(text, &words, problem, sizeof(problem)))

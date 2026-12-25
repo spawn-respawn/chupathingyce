@@ -91,19 +91,19 @@ enum
 
 static struct h2l_screen
 {
-	unsigned long started;
+	uint32_t started;
 	struct bitmap_data *plate, *logo, *rings[2], *beam, *white;
-	long plate_w, plate_h, logo_w, logo_h, ring_w;
+	int32_t plate_w, plate_h, logo_w, logo_h, ring_w;
 	/* the sweep as drawn (0..1), when it reached its end, and the time of the last frame */
 	real shown;
-	unsigned long arrived, last;
+	uint32_t arrived, last;
 	/* the progress last given (the reveal goes on from it) */
 	real given;
 	boolean looping;
 	/* tests */
 	real shot_progress;
-	unsigned long shot_since;
-	long shots, snaps;
+	uint32_t shot_since;
+	int32_t shots, snaps;
 } h2l;
 
 static struct
@@ -117,17 +117,17 @@ static struct
 static struct
 {
 	boolean covering, watching, no_player;
-	unsigned long began, unit_ms, settled_ms, frames, quiet;
+	uint32_t began, unit_ms, settled_ms, frames, quiet;
 	/* (the screen's progress when the level came in) */
 	real from;
 	/* (the screen's frames drawn over the level's: the longest gap) */
-	unsigned long cover_last, cover_longest;
-	long busy_ms;
+	uint32_t cover_last, cover_longest;
+	int32_t busy_ms;
 	/* (the last frame each kind held up: the texture cache's stand-ins,
 	background decodes, detail reads, derived bitmaps, emblems) */
-	long kind_ms[5];
-	long frame_seen;
-	unsigned long at_begin[10], last[10];
+	int32_t kind_ms[5];
+	int32_t frame_seen;
+	uint32_t at_begin[10], last[10];
 } h2r;
 
 static void h2_loading_reveal_now(char const *why);
@@ -136,7 +136,7 @@ static void vita_texture_settling_set(int on);
 
 /* ---------- private code: pixels */
 
-static struct bitmap_data *h2l_texture(unsigned char *pixels, long width, long height)
+static struct bitmap_data *h2l_texture(unsigned char *pixels, int32_t width, int32_t height)
 {
 	struct bitmap_data *bitmap = calloc(1, sizeof(*bitmap));
 
@@ -173,17 +173,17 @@ static void h2l_texture_free(struct bitmap_data **bitmap)
 	}
 }
 
-static unsigned long h2l_read32(unsigned char const *p)
+static uint32_t h2l_read32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static unsigned long h2l_read16(unsigned char const *p)
+static uint32_t h2l_read16(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8);
 }
 
-static void h2l_565(unsigned long c, unsigned char *out)
+static void h2l_565(uint32_t c, unsigned char *out)
 {
 	/* (B, G, R) */
 	out[2] = (unsigned char)(((c >> 11) & 31) * 255 / 31);
@@ -193,12 +193,12 @@ static void h2l_565(unsigned long c, unsigned char *out)
 
 /* a DXT1 (kind 1) or DXT3 (kind 3) image decoded to B G R A, `reduce` times
 smaller a side (box filtered): the caller frees */
-static unsigned char *h2l_dxt(unsigned char const *data, unsigned long size, long w, long h, int kind, long reduce)
+static unsigned char *h2l_dxt(unsigned char const *data, uint32_t size, int32_t w, int32_t h, int kind, int32_t reduce)
 {
-	long block = kind == 1 ? 8 : 16, bx, by, x, y, c, ow = w / reduce, oh = h / reduce;
+	int32_t block = kind == 1 ? 8 : 16, bx, by, x, y, c, ow = w / reduce, oh = h / reduce;
 	unsigned char *full, *out;
 
-	if (w < 4 || h < 4 || (w & 3) || (h & 3) || size < (unsigned long)((w / 4) * (h / 4) * block))
+	if (w < 4 || h < 4 || (w & 3) || (h & 3) || size < (uint32_t)((w / 4) * (h / 4) * block))
 		return NULL;
 	full = malloc((size_t)(w * h * 4));
 	if (!full)
@@ -209,9 +209,9 @@ static unsigned char *h2l_dxt(unsigned char const *data, unsigned long size, lon
 		{
 			unsigned char const *b = data + (by * (w / 4) + bx) * block;
 			unsigned char const *cb = b + (kind == 1 ? 0 : 8);
-			unsigned long c0 = h2l_read16(cb), c1 = h2l_read16(cb + 2), bits = h2l_read32(cb + 4);
+			uint32_t c0 = h2l_read16(cb), c1 = h2l_read16(cb + 2), bits = h2l_read32(cb + 4);
 			unsigned char col[4][4];
-			long i;
+			int32_t i;
 
 			h2l_565(c0, col[0]);
 			h2l_565(c1, col[1]);
@@ -257,7 +257,7 @@ static unsigned char *h2l_dxt(unsigned char const *data, unsigned long size, lon
 		{
 			for (c = 0; c < 4; c++)
 			{
-				long sum = 0, i, j;
+				int32_t sum = 0, i, j;
 
 				for (j = 0; j < reduce; j++)
 					for (i = 0; i < reduce; i++)
@@ -272,22 +272,22 @@ static unsigned char *h2l_dxt(unsigned char const *data, unsigned long size, lon
 
 /* a bitmap tag's image of the cache, decoded (DXT1 or DXT3): its size in
 *w, *h (before the reduction); NULL if it is not there */
-static unsigned char *h2l_image(struct h2_cache *cache, char const *name, long image, long reduce, long *w, long *h)
+static unsigned char *h2l_image(struct h2_cache *cache, char const *name, int32_t image, int32_t reduce, int32_t *w, int32_t *h)
 {
-	long tag = h2_cache_tag_find(cache, 'bitm', name), count;
+	int32_t tag = h2_cache_tag_find(cache, 'bitm', name), count;
 	struct h2_cache_tag t;
-	unsigned long images, reference, size, got = 0, format;
+	uint32_t images, reference, size, got = 0, format;
 	unsigned char const *header;
 	unsigned char *pixels, *decoded;
 
 	if (tag == NONE || !h2_cache_is_mcc(cache) || !h2_cache_tag_get(cache, tag, &t) ||
 		!h2_cache_block(cache, t.address + 0x44, 0xA8, &count, &images) || image >= count ||
-		!(header = h2_cache_at(cache, images + 0xA8 * (unsigned long)image, 0xA8)))
+		!(header = h2_cache_at(cache, images + 0xA8 * (uint32_t)image, 0xA8)))
 	{
 		return NULL;
 	}
-	*w = (long)h2l_read16(header + 4);
-	*h = (long)h2l_read16(header + 6);
+	*w = (int32_t)h2l_read16(header + 4);
+	*h = (int32_t)h2l_read16(header + 6);
 	format = h2l_read16(header + 0xC);
 	reference = h2l_read32(header + 0x38);
 	size = h2l_read32(header + 0x50);
@@ -306,14 +306,14 @@ static unsigned char *h2l_image(struct h2_cache *cache, char const *name, long i
 static pixel32 h2l_color(real alpha, real red, real green, real blue)
 {
 	real const channels[4] = { alpha, red, green, blue };
-	unsigned long value = 0;
+	uint32_t value = 0;
 	int k;
 
 	for (k = 0; k < 4; k++)
 	{
 		real c = channels[k] < 0.0f ? 0.0f : channels[k] > 1.0f ? 1.0f : channels[k];
 
-		value = (value << 8) | (unsigned long)(c * 255.0f + 0.5f);
+		value = (value << 8) | (uint32_t)(c * 255.0f + 0.5f);
 	}
 	return (pixel32)value;
 }
@@ -363,7 +363,7 @@ the distance from it, in strips so that the corners carry it), added */
 static void h2l_lit_rect(struct bitmap_data *bitmap, real x0, real y0, real x1, real y1, real beam_x, real reach, real level, real red,
 	real green, real blue)
 {
-	long k;
+	int32_t k;
 
 	/* (only the strips the light reaches) */
 	for (k = 0; k < H2L_STRIPS; k++)
@@ -386,7 +386,7 @@ static struct bitmap_data *h2l_beam_make(void)
 {
 	unsigned char *pixels = malloc((size_t)(H2L_BEAM_SIZE * H2L_BEAM_SIZE * 4));
 	struct bitmap_data *bitmap;
-	long x, y;
+	int32_t x, y;
 
 	if (!pixels)
 		return NULL;
@@ -434,7 +434,7 @@ static boolean h2l_art(void)
 {
 	char why[H2_CACHE_WHY_SIZE];
 	struct h2_cache *menu = h2_cache_open(h2_level_maps_directory(), "mainmenu", why, sizeof(why));
-	long w, h, k;
+	int32_t w, h, k;
 	unsigned char *pixels;
 	boolean ok = FALSE;
 
@@ -518,7 +518,7 @@ void h2_loading_prepare(char const *map_name)
 
 boolean h2_loading_begin(void)
 {
-	unsigned long began = system_milliseconds();
+	uint32_t began = system_milliseconds();
 
 	/* (a load begun while the last level's first frames were still under
 	the screen: that screen taken down first) */
@@ -536,7 +536,7 @@ boolean h2_loading_begin(void)
 	h2c.active = TRUE;
 	h2l.started = h2l.last = system_milliseconds();
 	h2l.shot_progress = -1.0f;
-	platform_log("h2 loading: %s: art in %lu ms", h2c.name, h2l.started - began);
+	platform_log("h2 loading: %s: art in %u ms", h2c.name, h2l.started - began);
 	return TRUE;
 }
 
@@ -548,7 +548,7 @@ boolean h2_loading_active(void)
 void h2_loading_draw(real progress)
 {
 	extern char halo_screenshot_name[64];
-	unsigned long now = system_milliseconds(), since = now - h2l.started;
+	uint32_t now = system_milliseconds(), since = now - h2l.started;
 	real vx0 = (real)render.camera.viewport_bounds.x0, vx1 = (real)render.camera.viewport_bounds.x1;
 	real vy0 = (real)render.camera.viewport_bounds.y0, vy1 = (real)render.camera.viewport_bounds.y1;
 	real w = vx1 - vx0, h = vy1 - vy0, cx = 0.5f * (vx0 + vx1), cy = 0.5f * (vy0 + vy1);
@@ -613,7 +613,7 @@ void h2_loading_draw(real progress)
 		real pw = (real)h2l.plate_w * (real)H2L_PLATE_REDUCE * ps, ph = (real)h2l.plate_h * (real)H2L_PLATE_REDUCE * ps;
 		real px = cx - 380.0f * ps, py = cy - 256.0f * ps;
 		real rs = h * 0.74f;
-		long k;
+		int32_t k;
 
 		h2l_lit_rect(h2l.plate, px, py, px + pw, py + ph, beam_x, reach, env * fade * 4.6f, 0.26f, 0.36f, 1.0f);
 		/* the rings about the logo's centre */
@@ -642,8 +642,8 @@ void h2_loading_draw(real progress)
 		/* (tests: HALO_H2_LOADING_SNAP=name saves a frame every 2 seconds the screen is up, name_0 ..) */
 		char const *snap = getenv("HALO_H2_LOADING_SNAP");
 
-		if (snap && snap[0] && since >= 2000 * (unsigned long)(h2l.snaps + 1))
-			snprintf(halo_screenshot_name, 64, "%s_%ld", snap, h2l.snaps++);
+		if (snap && snap[0] && since >= 2000 * (uint32_t)(h2l.snaps + 1))
+			snprintf(halo_screenshot_name, 64, "%s_%d", snap, h2l.snaps++);
 	}
 	if (test)
 	{
@@ -655,7 +655,7 @@ void h2_loading_draw(real progress)
 		else if (h2l.shot_since && now - h2l.shot_since >= 500)
 		{
 			h2l.shot_since = 0;
-			snprintf(halo_screenshot_name, 64, "%s_%ld", shots, h2l.shots++);
+			snprintf(halo_screenshot_name, 64, "%s_%d", shots, h2l.shots++);
 		}
 	}
 }
@@ -668,7 +668,7 @@ void h2_loading_end(void)
 	h2r.covering = FALSE;
 	vita_texture_settling_set(0);
 	h2l_let_go();
-	platform_log("h2 loading: up %lu ms, art let go", system_milliseconds() - h2l.started);
+	platform_log("h2 loading: up %u ms, art let go", system_milliseconds() - h2l.started);
 }
 
 /* ---------- the reveal
@@ -695,16 +695,16 @@ still measures when the first view came in (the log's "h2 reveal" line). */
 #if defined(HALO_VITA) || defined(HALO_GXM_NULL)
 /* (the Vita's texture decoder, port/vita/platform/vita_textures.c; the PC's
 OpenGL textures are made whole when first drawn) */
-void vita_texture_settle_counts(unsigned long counts[6]);
+void vita_texture_settle_counts(uint32_t counts[6]);
 void vita_texture_settling(int on);
 #define H2R_VITA_TEXTURES 1
 #else
 #define H2R_VITA_TEXTURES 0
 #endif
-long h2_texture_source_reads_pending(unsigned long *made);
+int32_t h2_texture_source_reads_pending(uint32_t *made);
 int h2_emblem_local_players_ready(void);
-unsigned long h2_emblem_deferred_count(void);
-extern unsigned long rasterizer_stand_in_draws;
+uint32_t h2_emblem_deferred_count(void);
+extern uint32_t rasterizer_stand_in_draws;
 
 enum
 {
@@ -730,22 +730,22 @@ static void vita_texture_settling_set(int on)
 /* the texture work so far, as running totals: [0..5] vita_textures.c's
 (settle counts), [6] stand-ins drawn by the texture cache, [7] derived
 reads pending, [8] derived made, [9] emblems put off */
-static void h2r_counts(unsigned long counts[10])
+static void h2r_counts(uint32_t counts[10])
 {
-	memset(counts, 0, sizeof(unsigned long) * 10);
+	memset(counts, 0, sizeof(uint32_t) * 10);
 #if H2R_VITA_TEXTURES
 	vita_texture_settle_counts(counts);
 #endif
 	counts[6] = rasterizer_stand_in_draws;
-	counts[7] = (unsigned long)h2_texture_source_reads_pending(&counts[8]);
+	counts[7] = (uint32_t)h2_texture_source_reads_pending(&counts[8]);
 	counts[9] = h2_emblem_deferred_count();
 }
 
-static unsigned long h2r_limit_ms(void)
+static uint32_t h2r_limit_ms(void)
 {
 	char const *setting = getenv("HALO_H2_REVEAL_MS");
 
-	return setting ? (unsigned long)atol(setting) : H2R_DEFAULT_MS;
+	return setting ? (uint32_t)atol(setting) : H2R_DEFAULT_MS;
 }
 
 boolean h2_loading_covering(void)
@@ -763,7 +763,7 @@ boolean h2_loading_reveal_begin(void)
 	memset(&h2r, 0, sizeof(h2r));
 	h2r.watching = TRUE;
 	h2r.began = system_milliseconds();
-	h2r.unit_ms = h2r.settled_ms = (unsigned long)NONE;
+	h2r.unit_ms = h2r.settled_ms = (uint32_t)NONE;
 	h2r.frame_seen = render.frame_index;
 	h2r.from = h2l.given;
 	h2r_counts(h2r.at_begin);
@@ -784,21 +784,21 @@ boolean h2_loading_reveal_begin(void)
 
 static void h2r_report(char const *why)
 {
-	unsigned long now[10], since = system_milliseconds() - h2r.began;
+	uint32_t now[10], since = system_milliseconds() - h2r.began;
 
 	h2r_counts(now);
 	if (h2r.covering)
-		platform_log("h2 reveal: the loading screen drawn over %lu of the level's frames, at most %lu ms between two", h2r.frames,
+		platform_log("h2 reveal: the loading screen drawn over %u of the level's frames, at most %u ms between two", h2r.frames,
 			h2r.cover_longest);
-	platform_log("h2 reveal: %s %lu ms after the level loaded (%lu frames%s): the local player's unit %s%ld ms; "
-		"since the load - stand-ins drawn %lu, lower levels drawn while decoding %lu, detail reads %lu asked (%lu held back), "
-		"%lu in, %lu still out; derived bitmaps %lu made, %lu reads out; emblems put off %lu; last frame wanting a texture at %ld ms",
+	platform_log("h2 reveal: %s %u ms after the level loaded (%u frames%s): the local player's unit %s%d ms; "
+		"since the load - stand-ins drawn %u, lower levels drawn while decoding %u, detail reads %u asked (%u held back), "
+		"%u in, %u still out; derived bitmaps %u made, %u reads out; emblems put off %u; last frame wanting a texture at %d ms",
 		why, since, h2r.frames, h2r.covering ? " under the loading screen" : ", the screen gone",
-		h2r.unit_ms == (unsigned long)NONE ? "not there, " : "at ", h2r.unit_ms == (unsigned long)NONE ? (long)since : (long)h2r.unit_ms,
+		h2r.unit_ms == (uint32_t)NONE ? "not there, " : "at ", h2r.unit_ms == (uint32_t)NONE ? (int32_t)since : (int32_t)h2r.unit_ms,
 		now[6] - h2r.at_begin[6], now[2] - h2r.at_begin[2], now[3] - h2r.at_begin[3], now[4] - h2r.at_begin[4],
-		now[5] - h2r.at_begin[5], now[1], now[8] - h2r.at_begin[8], now[7], now[9] - h2r.at_begin[9], (long)h2r.busy_ms);
-	platform_log("h2 reveal: the last frame held up by - the texture cache's reads %ld ms, decodes %ld ms, detail reads %ld ms, "
-		"derived bitmaps %ld ms, emblems %ld ms", h2r.kind_ms[0], h2r.kind_ms[1], h2r.kind_ms[2], h2r.kind_ms[3], h2r.kind_ms[4]);
+		now[5] - h2r.at_begin[5], now[1], now[8] - h2r.at_begin[8], now[7], now[9] - h2r.at_begin[9], (int32_t)h2r.busy_ms);
+	platform_log("h2 reveal: the last frame held up by - the texture cache's reads %d ms, decodes %d ms, detail reads %d ms, "
+		"derived bitmaps %d ms, emblems %d ms", h2r.kind_ms[0], h2r.kind_ms[1], h2r.kind_ms[2], h2r.kind_ms[3], h2r.kind_ms[4]);
 }
 
 /* (tests: HALO_H2_REVEAL_SHOTS=name saves the first frame drawn after the
@@ -832,7 +832,7 @@ static void h2_loading_reveal_now(char const *why)
 looked at: the screen taken down once the first view is whole */
 void h2_loading_reveal_frame(void)
 {
-	unsigned long now[10], since;
+	uint32_t now[10], since;
 	int players;
 	boolean busy;
 
@@ -840,13 +840,13 @@ void h2_loading_reveal_frame(void)
 		return;
 	since = system_milliseconds() - h2r.began;
 	players = h2r.no_player ? -1 : h2_emblem_local_players_ready();
-	if (players != 0 && h2r.unit_ms == (unsigned long)NONE)
+	if (players != 0 && h2r.unit_ms == (uint32_t)NONE)
 		h2r.unit_ms = since;
 	/* (no frame drawn since the last look - the first ticks, before the
 	game draws: nothing to tell) */
 	if (render.frame_index == h2r.frame_seen)
 	{
-		if (since > (h2r.covering ? h2r_limit_ms() : (unsigned long)H2R_WATCH_MS))
+		if (since > (h2r.covering ? h2r_limit_ms() : (uint32_t)H2R_WATCH_MS))
 			h2_loading_reveal_now(h2r.covering ? "TIMED OUT, the screen taken down" : "the watch ended, never settled,");
 		return;
 	}
@@ -860,27 +860,27 @@ void h2_loading_reveal_frame(void)
 		now[4] != h2r.last[4] || now[9] != h2r.last[9];
 	/* (what each kind of texture work last held the frame up at, for the log) */
 	if (now[6] != h2r.last[6])
-		h2r.kind_ms[0] = (long)since;
+		h2r.kind_ms[0] = (int32_t)since;
 	if (now[0] > now[1] || now[2] != h2r.last[2])
-		h2r.kind_ms[1] = (long)since;
+		h2r.kind_ms[1] = (int32_t)since;
 	if (now[1] || now[3] != h2r.last[3] || now[4] != h2r.last[4])
-		h2r.kind_ms[2] = (long)since;
+		h2r.kind_ms[2] = (int32_t)since;
 	if (now[7])
-		h2r.kind_ms[3] = (long)since;
+		h2r.kind_ms[3] = (int32_t)since;
 	if (now[9] != h2r.last[9])
-		h2r.kind_ms[4] = (long)since;
+		h2r.kind_ms[4] = (int32_t)since;
 	memcpy(h2r.last, now, sizeof(h2r.last));
 	if (busy || players == 0)
 	{
 		if (busy)
-			h2r.busy_ms = (long)since;
+			h2r.busy_ms = (int32_t)since;
 		h2r.quiet = 0;
 	}
 	else
 		h2r.quiet++;
 	if (h2r.quiet >= H2R_QUIET_FRAMES)
 		h2_loading_reveal_now(h2r.covering ? "the first view whole," : "(the screen gone at the load) the first view whole");
-	else if (since > (h2r.covering ? h2r_limit_ms() : (unsigned long)H2R_WATCH_MS))
+	else if (since > (h2r.covering ? h2r_limit_ms() : (uint32_t)H2R_WATCH_MS))
 		h2_loading_reveal_now(h2r.covering ? "TIMED OUT, the screen taken down" : "the watch ended, never settled,");
 }
 
@@ -890,7 +890,7 @@ void h2_loading_cover_draw(void)
 {
 	if (h2r.covering && h2c.active)
 	{
-		unsigned long now = system_milliseconds(), last = h2r.cover_last ? h2r.cover_last : h2r.began;
+		uint32_t now = system_milliseconds(), last = h2r.cover_last ? h2r.cover_last : h2r.began;
 
 		if (now - last > h2r.cover_longest)
 			h2r.cover_longest = now - last;
@@ -914,14 +914,14 @@ int halo_game_thread_index(void);
 static struct
 {
 	boolean on;
-	long total, done;
+	int32_t total, done;
 } h2b;
 
 void h2_loading_build_begin(char const *maps_directory, char const *name)
 {
 	char why[H2_CACHE_WHY_SIZE];
 	struct h2_cache *cache;
-	long k;
+	int32_t k;
 
 	h2b.on = FALSE;
 	if (h2c.active || halo_thread_index() != halo_game_thread_index() || (getenv("HALO_H2_LOADING") && !strcmp(getenv("HALO_H2_LOADING"), "0")))

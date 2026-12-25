@@ -47,8 +47,8 @@ scenario's handle, and the tag at index's group (Halo PC's: a gbxmodel's,
 not the model this game made of it), data address and path (NULL when its
 path is not in the tag data, or does not end there). FALSE without a
 Custom Edition map, or past the last tag */
-boolean twiddlings_tag_index_count(unsigned int *count, long *scenario_tag_index);
-boolean twiddlings_tag_entry(unsigned int index, unsigned long *group, unsigned int *data, char const **path);
+boolean twiddlings_tag_index_count(unsigned int *count, int32_t *scenario_tag_index);
+boolean twiddlings_tag_entry(unsigned int index, uint32_t *group, unsigned int *data, char const **path);
 /* size bytes of the tag data at a Halo PC address, for the same checks
 (lua.twiddlings does not apply); 0 and FALSE outside it */
 boolean twiddlings_tag_data_read(unsigned int address, void *value, unsigned int size);

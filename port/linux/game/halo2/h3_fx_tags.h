@@ -161,9 +161,9 @@ struct h3fxt_function
 	float minimum, maximum;
 	float color[4][3];                      /* (r g b, 0..1) */
 	float constant;                         /* (the property's word at 0x18) */
-	unsigned long size;                     /* (its data's bytes as stored) */
+	uint32_t size;                     /* (its data's bytes as stored) */
 	boolean little;                         /* (MCC's map: its words little-endian as stored - h3fxt_curve's little) */
-	long word_count;
+	int32_t word_count;
 	float words[H3FXT_FUNCTION_WORDS];      /* (from 0x20) */
 };
 
@@ -198,7 +198,7 @@ enum
 };
 
 /* a property at address read (f zeroed, then what is there) */
-void h3fxt_function_read(struct h3_cache *cache, unsigned long address, struct h3fxt_function *f);
+void h3fxt_function_read(struct h3_cache *cache, uint32_t address, struct h3fxt_function *f);
 
 /* a type 8 curve's (its words at s: a segment count, then each segment a
 kind - a byte, its word's first: the word's top on a 360 map (its words made
@@ -218,14 +218,14 @@ enum
 	H3FXT_CURVE_SHORT,          /* (its words end inside it) */
 	H3FXT_CURVE_KIND            /* (a kind not 4, 7, 10) */
 };
-float h3fxt_curve(float const *s, long words, boolean little, float x, long *used, float *split, long *segments, int *status);
+float h3fxt_curve(float const *s, int32_t words, boolean little, float x, int32_t *used, float *split, int32_t *segments, int *status);
 
 /* a function's 0..1 (its fraction from its least to its most), its value
 and its colour (r g b), at its inputs (input_count of them, the user's
 kind's); tick: a periodic noise's moment */
-float h3fxt_fraction(struct h3fxt_function const *f, float const *inputs, long input_count, unsigned long tick, unsigned long rules);
-float h3fxt_value(struct h3fxt_function const *f, float const *inputs, long input_count, unsigned long tick, unsigned long rules);
-void h3fxt_color(struct h3fxt_function const *f, float const *inputs, long input_count, unsigned long tick, unsigned long rules, float rgb[3]);
+float h3fxt_fraction(struct h3fxt_function const *f, float const *inputs, int32_t input_count, uint32_t tick, uint32_t rules);
+float h3fxt_value(struct h3fxt_function const *f, float const *inputs, int32_t input_count, uint32_t tick, uint32_t rules);
+void h3fxt_color(struct h3fxt_function const *f, float const *inputs, int32_t input_count, uint32_t tick, uint32_t rules, float rgb[3]);
 
 /* ---------- render methods, bitmaps */
 
@@ -233,16 +233,16 @@ void h3fxt_color(struct h3fxt_function const *f, float const *inputs, long input
 0x3C, a beam's system's at 4) option by its category's name (the
 definition's categories at 0x10, 0x18 each: name sid, options 4 - 0x1C
 each, name sid first), -1 none; *name (not NULL) the option's name, "" */
-short h3fxt_rm_option(struct h3_cache *cache, unsigned long rm, char const *category, char const **name);
+short h3fxt_rm_option(struct h3_cache *cache, uint32_t rm, char const *category, char const **name);
 
 /* a render method's bitmap by its parameter's name - its own, else its
 postprocess's texture of that name (rm + 0x28, its template's (rmt2)
 texture names at 0x6C: a beam's, contrail's or light volume's base map on
 the 360) -, NONE */
-long h3fxt_rm_bitmap(struct h3_cache *cache, unsigned long rm, char const *name);
+int32_t h3fxt_rm_bitmap(struct h3_cache *cache, uint32_t rm, char const *name);
 
 /* a bitmap's sequence count */
-long h3fxt_sequence_count(struct h3_cache *cache, long bitm);
+int32_t h3fxt_sequence_count(struct h3_cache *cache, int32_t bitm);
 
 /* a bitmap's sequence's sprites (of its first image, unless
 H3FXT_RULE_ALL_IMAGES), at most most; how many */
@@ -252,7 +252,7 @@ struct h3fxt_sprite
 	float bounds[4];            /* (left, right, top, bottom) */
 	float registration[2];
 };
-long h3fxt_sprites(struct h3_cache *cache, long bitm, long sequence, unsigned long rules, struct h3fxt_sprite *out, long most);
+int32_t h3fxt_sprites(struct h3_cache *cache, int32_t bitm, int32_t sequence, uint32_t rules, struct h3fxt_sprite *out, int32_t most);
 
 /* ---------- emitters, particles */
 
@@ -262,8 +262,8 @@ boolean h3fxt_odst(void);
 
 /* an emitter's layout in the map being read (the level being made, or made last): the bytes of one, and where a
 field of Halo 3's emitter (H3FXT_EMITTER_*) lies in it - Halo 3's own, or Halo 3: ODST's */
-unsigned long h3fxt_emitter_size(struct h3_cache *cache);
-unsigned long h3fxt_emitter_at(unsigned long field);
+uint32_t h3fxt_emitter_size(struct h3_cache *cache);
+uint32_t h3fxt_emitter_at(uint32_t field);
 
 /* an emitter (its address in its system's emitters): every property and field the users read */
 struct h3fxt_emitter
@@ -272,40 +272,40 @@ struct h3fxt_emitter
 	float offset_from[3], offset_to[3];
 	float direction_angles[2];
 	float acceleration_from[3], acceleration_to[3];   /* (its particles' self acceleration's two ends) */
-	long physics;               /* (its particle physics template, NONE) */
+	int32_t physics;               /* (its particle physics template, NONE) */
 	struct h3fxt_function offset, radius, angle, start, maximum, rate, life, acceleration, velocity, rotation, spin, size, scale, tint, alpha,
 		black_point;
 };
-void h3fxt_emitter_read(struct h3_cache *cache, unsigned long address, struct h3fxt_emitter *e);
+void h3fxt_emitter_read(struct h3_cache *cache, uint32_t address, struct h3fxt_emitter *e);
 
 /* a particle (prt3): its fields and its properties; FALSE not a prt3 */
 struct h3fxt_particle
 {
-	unsigned long address;
-	unsigned long appearance;
+	uint32_t address;
+	uint32_t appearance;
 	short billboard, first_sequence, sequence_count;
 	float edge_fade[2];   /* (appearance bit 12) its angle fade: range, cutoff, degrees */
 	float center[2];
-	long model;                 /* (its particle model, NONE) */
+	int32_t model;                 /* (its particle model, NONE) */
 	struct h3fxt_function color, intensity, alpha, frame, palette, aspect;
 };
-boolean h3fxt_particle_read(struct h3_cache *cache, long prt3, struct h3fxt_particle *p);
+boolean h3fxt_particle_read(struct h3_cache *cache, int32_t prt3, struct h3fxt_particle *p);
 
 /* ---------- the fingerprint */
 
 struct h3fxt_hash
 {
 	unsigned long long value;
-	long count;
+	int32_t count;
 };
 
 /* 0 off, 1 a line a user, 2 a line a piece too (HALO_H3_FX_FINGERPRINT) */
 int h3fxt_fingerprint_level(void);
 
 void h3fxt_hash_begin(struct h3fxt_hash *h);
-void h3fxt_hash_bytes(struct h3fxt_hash *h, void const *bytes, unsigned long size);
+void h3fxt_hash_bytes(struct h3fxt_hash *h, void const *bytes, uint32_t size);
 void h3fxt_hash_float(struct h3fxt_hash *h, float value);
-void h3fxt_hash_long(struct h3fxt_hash *h, long value);
+void h3fxt_hash_long(struct h3fxt_hash *h, int32_t value);
 void h3fxt_hash_string(struct h3fxt_hash *h, char const *text);
 /* (another hash's value folded in) */
 void h3fxt_hash_hash(struct h3fxt_hash *h, struct h3fxt_hash const *other);

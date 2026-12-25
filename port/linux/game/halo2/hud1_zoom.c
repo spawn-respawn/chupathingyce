@@ -75,11 +75,11 @@ enum
 
 static struct
 {
-	long unit_index, weapon_index;
+	int32_t unit_index, weapon_index;
 	short level;              /* the level the zoom is going to (NONE none) */
 	short from_level;         /* the level it comes from */
 	short kind;
-	long change_tick;         /* P: the update the level changed in */
+	int32_t change_tick;         /* P: the update the level changed in */
 	float from_log, to_log;   /* the shown log half tangent ratio's ends (log of the magnification shown) */
 	float unzoomed_half;      /* the last unzoomed view's half tangent (the caller's), 0 none yet */
 	float view_log;           /* the log half tangent the last frame of this move drew (view_valid) */
@@ -91,7 +91,7 @@ static struct
 /* whether local player lp sees in first person on foot (not in a seat) */
 boolean hud1_zoom_first_person_on_foot(short local_player_index)
 {
-	long unit_index = player_control_get_unit_index(local_player_index);
+	int32_t unit_index = player_control_get_unit_index(local_player_index);
 	struct object_datum *unit = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 
 	return unit && unit->object.parent_object_index == NONE &&
@@ -143,7 +143,7 @@ real hud1_zoom_measured(real tag)
 }
 
 /* the log of the magnification shown at a level of a weapon (0 for none) */
-static float hud1_zoom_level_log(long weapon_index, short level)
+static float hud1_zoom_level_log(int32_t weapon_index, short level)
 {
 	if (level == NONE || weapon_index == NONE || !weapon_try_and_get(weapon_index))
 		return 0.0f;
@@ -183,7 +183,7 @@ void hud1_zoom_tick(void)
 
 	for (local_player_index = 0; local_player_index < HUD1_PLAYERS; local_player_index++)
 	{
-		long unit_index = NONE, weapon_index = NONE;
+		int32_t unit_index = NONE, weapon_index = NONE;
 		short level = NONE;
 		struct unit_datum *unit;
 
@@ -209,8 +209,8 @@ void hud1_zoom_tick(void)
 			hud1z[local_player_index].change_tick = game_time_get();
 			hud1z[local_player_index].view_valid = hud1z[local_player_index].mid = FALSE;
 			if (hud1_zoom_logging())
-				platform_log("hud1 zoom: player %d tick %ld idle at level %d (unit or weapon changed, or time went back)", (int)local_player_index,
-					(long)game_time_get(), (int)level);
+				platform_log("hud1 zoom: player %d tick %d idle at level %d (unit or weapon changed, or time went back)", (int)local_player_index,
+					(int32_t)game_time_get(), (int)level);
 			continue;
 		}
 		/* (a move over - every curve, delay and raise ends within HUD1_MOVE_UPDATES: idle at its level) */
@@ -239,8 +239,8 @@ void hud1_zoom_tick(void)
 			hud1z[local_player_index].to_log = hud1_zoom_level_log(weapon_index, level);
 			hud1z[local_player_index].change_tick = game_time_get();
 			if (hud1_zoom_logging())
-				platform_log("hud1 zoom: player %d tick %ld level %d -> %d (%s%s), shown x%.3f -> x%.3f", (int)local_player_index,
-					(long)game_time_get(), (int)hud1z[local_player_index].from_level, (int)level,
+				platform_log("hud1 zoom: player %d tick %d level %d -> %d (%s%s), shown x%.3f -> x%.3f", (int)local_player_index,
+					(int32_t)game_time_get(), (int)hud1z[local_player_index].from_level, (int)level,
 					hud1z[local_player_index].kind == HUD1_OUT ? "out" : hud1z[local_player_index].kind == HUD1_IN ? "in" : "step",
 					hud1z[local_player_index].mid ? ", mid-move" : "", expf(shown), expf(hud1z[local_player_index].to_log));
 		}
@@ -360,15 +360,15 @@ boolean hud1_zoom_view(short local_player_index, float unzoomed_half, float aspe
 	*pitch = atanf((game == 2 ? HUD1_H2_AIM_K : HUD1_H3_AIM_K) * *half);
 	if (hud1_zoom_logging() && hud1z[local_player_index].kind != HUD1_IDLE && progress < 1.0f)
 	{
-		static long last_tick = -1;
+		static int32_t last_tick = -1;
 		static float last_since = -100.0f;
 
 		if (since - last_since >= 0.25f || game_time_get() != last_tick)
 		{
 			last_tick = game_time_get();
 			last_since = since;
-			platform_log("hud1 zoom: player %d +%.2f updates (time %ld, fraction %.2f): shown x%.3f (half tangent %.4f, %.2f deg high), pitch %.2f deg",
-				(int)local_player_index, since, (long)game_time_get(), (double)render_interpolation_fraction(), unzoomed / *half, *half,
+			platform_log("hud1 zoom: player %d +%.2f updates (time %d, fraction %.2f): shown x%.3f (half tangent %.4f, %.2f deg high), pitch %.2f deg",
+				(int)local_player_index, since, (int32_t)game_time_get(), (double)render_interpolation_fraction(), unzoomed / *half, *half,
 				2.0f * atanf(*half) * 57.29578f, *pitch * 57.29578f);
 		}
 	}
@@ -380,7 +380,7 @@ effect (mask, blur) is left off; where it does not (HUD off, the weapon's HUD mi
 items) the stand-in stays, as before */
 boolean hud1_zoom_scope_owned(short local_player_index)
 {
-	boolean h3_hud1_weapon_has_scope(long weapon_index);
+	boolean h3_hud1_weapon_has_scope(int32_t weapon_index);
 	int halo2_mode_hud_shown(void);
 	int game = hud1_zoom_game();
 

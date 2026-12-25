@@ -43,17 +43,17 @@ void platform_log(const char *format, ...);
 void platform_memory_log(const char *when, const char *map_name);
 int halo_thread_index(void);
 int halo_game_thread_index(void);
-boolean h2_level_derived_pixels(struct h2_cache *cache, unsigned char const *params, unsigned long bytes, int tail,
-	unsigned char **pixels, unsigned long *size);
-boolean h2_level_derived_banded(struct h2_cache *cache, unsigned char const *params, unsigned long bytes, unsigned long *total);
-int h2_level_derived_range(struct h2_cache *cache, unsigned char const *params, unsigned long bytes, unsigned long chain,
-	unsigned long wanted, unsigned char *out);
+boolean h2_level_derived_pixels(struct h2_cache *cache, unsigned char const *params, uint32_t bytes, int tail,
+	unsigned char **pixels, uint32_t *size);
+boolean h2_level_derived_banded(struct h2_cache *cache, unsigned char const *params, uint32_t bytes, uint32_t *total);
+int h2_level_derived_range(struct h2_cache *cache, unsigned char const *params, uint32_t bytes, uint32_t chain,
+	uint32_t wanted, unsigned char *out);
 unsigned long long vita_host_time_us(void);
 /* (platform.h) the memory a read is about to write marked written - as
 xbox_files.c's reads do - so that a texture decoded from those addresses
 before is decoded again (vita_memory_watch.c: the Vita has no page
 protection; the host says so before it writes) */
-void memory_watch_prepare_write(void *address, unsigned long size);
+void memory_watch_prepare_write(void *address, uint32_t size);
 
 enum
 {
@@ -62,14 +62,14 @@ enum
 
 struct dat_entry
 {
-	long tag_index;
-	long kind;                        /* _h2_texture_source_dat, ... */
-	unsigned long offset;             /* the pixels offset the bitmap's record carries */
-	unsigned long kept;               /* the pixels' bytes */
-	unsigned long sum;                /* their FNV-1a sum, as the builder saw them */
-	unsigned long reference, bytes;   /* (a textures.dat copy) the entry in textures.dat; (a derived one)
+	int32_t tag_index;
+	int32_t kind;                        /* _h2_texture_source_dat, ... */
+	uint32_t offset;             /* the pixels offset the bitmap's record carries */
+	uint32_t kept;               /* the pixels' bytes */
+	uint32_t sum;                /* their FNV-1a sum, as the builder saw them */
+	uint32_t reference, bytes;   /* (a textures.dat copy) the entry in textures.dat; (a derived one)
 	                                  its parameters' offset in params and their bytes */
-	unsigned long skip;               /* (a textures.dat copy) the bytes of it passed over */
+	uint32_t skip;               /* (a textures.dat copy) the bytes of it passed over */
 };
 
 /* (a derived bitmap made: kept while there is room, the least recently
@@ -96,10 +96,10 @@ enum
 
 struct parked_read
 {
-	long tag_index, offset, size;
+	int32_t tag_index, offset, size;
 	void *buffer, *request;           /* (request: the cache file's, finished; NULL a blocking read's) */
 	volatile int *done;               /* (a blocking read's: 1 read, -1 not) */
-	long tries;                       /* (made and not: tried again, the memory let go first) */
+	int32_t tries;                       /* (made and not: tried again, the memory let go first) */
 	unsigned long long not_before_us; /* (tried again no sooner) */
 	boolean ahead;                    /* (derived_characters_ahead's: kept past the LRU's next turns) */
 	boolean band;                     /* (the whole make failed: made by bands, h2_level_derived_range) */
@@ -109,39 +109,39 @@ struct derived_slot
 {
 	struct dat_entry const *entry;
 	unsigned char *pixels;
-	unsigned long used;               /* (the read count when last read) */
+	uint32_t used;               /* (the read count when last read) */
 };
 
 static struct
 {
 	FILE *file;                       /* textures.dat */
 	struct dat_entry *entries;
-	long count;
-	unsigned long reads, read_bytes, chunks_inflated, failures;
+	int32_t count;
+	uint32_t reads, read_bytes, chunks_inflated, failures;
 	unsigned long long read_us;
 	/* (the derived ones) their parameters; an open of the map of this
 	source's own (h2_cache_open_own: made on the cache file thread);
 	those made, kept to kept_limit bytes */
 	unsigned char *params;
-	unsigned long params_bytes;
+	uint32_t params_bytes;
 	struct h2_cache *base;            /* (the load's open of the map, held through the play: the game thread's) */
 	struct h2_cache *view;            /* (the worker's view of it: h2_cache_open_view) */
 	unsigned long long view_used_us;
 	pthread_t workers[WORKERS_MAXIMUM];
-	long worker_count, workers_ready;
+	int32_t worker_count, workers_ready;
 	boolean stopping;
 	struct dat_entry const *making[WORKERS_MAXIMUM];   /* (each worker's entry being made) */
-	unsigned long prefetched, tails_made, tails_held_reads;
-	unsigned long view_opens, view_peak;
+	uint32_t prefetched, tails_made, tails_held_reads;
+	uint32_t view_opens, view_peak;
 	unsigned long long worst_make_us;
-	unsigned long retries;
+	uint32_t retries;
 	struct derived_slot slots[DERIVED_SLOTS];
-	unsigned long kept_bytes, kept_limit, kept_peak;
-	unsigned long derived_made, derived_hits, derived_failed, derived_banded, derived_banded_failed;
+	uint32_t kept_bytes, kept_limit, kept_peak;
+	uint32_t derived_made, derived_hits, derived_failed, derived_banded, derived_banded_failed;
 	unsigned long long derived_us;
 	struct parked_read parked[PARKED_MAXIMUM];
-	long parked_count;
-	unsigned long parked_total;
+	int32_t parked_count;
+	uint32_t parked_total;
 } h2_texture_source = { NULL, NULL, 0, 0, 0, 0, 0, 0, 0 };
 
 static pthread_mutex_t *file_lock(void)
@@ -167,21 +167,21 @@ static void worker_stop(void);
 static void worker_start(void);
 static void derived_prefetch(struct dat_entry const *e);
 static void derived_characters_ahead(void);
-static unsigned long pixels_sum(unsigned char const *p, unsigned long size);
-static unsigned long derived_tail_bytes(struct dat_entry const *e);
+static uint32_t pixels_sum(unsigned char const *p, uint32_t size);
+static uint32_t derived_tail_bytes(struct dat_entry const *e);
 
-static unsigned long read_u32(unsigned char const *p)
+static uint32_t read_u32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static boolean file_read_at(FILE *file, unsigned long offset, void *out, unsigned long size)
+static boolean file_read_at(FILE *file, uint32_t offset, void *out, uint32_t size)
 {
 	unsigned long long started = vita_host_time_us();
-	boolean ok = fseek(file, (long)offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size;
+	boolean ok = fseek(file, (int32_t)offset, SEEK_SET) == 0 && fread(out, 1, size, file) == size;
 
 	/* (the load's steps' read counts: h2_cache's) */
-	h2_cache_io_read_noted(size, (unsigned long)(vita_host_time_us() - started));
+	h2_cache_io_read_noted(size, (uint32_t)(vita_host_time_us() - started));
 	return ok;
 }
 
@@ -189,15 +189,15 @@ static boolean file_read_at(FILE *file, unsigned long offset, void *out, unsigne
 builder writes the file as a zlib stream of stored blocks, 0xFFFF bytes each
 behind a 5-byte block header, 2 bytes of zlib header first (h2_level.c
 stream_flush) - what the header's offsets count is the stored bytes */
-static boolean level_read_at(FILE *file, unsigned long offset, unsigned char *out, unsigned long size)
+static boolean level_read_at(FILE *file, uint32_t offset, unsigned char *out, uint32_t size)
 {
 	enum { HEADER = 0x800, BLOCK = 0xFFFF };
 
 	while (size)
 	{
-		unsigned long block = (offset - HEADER) / BLOCK, in_block = (offset - HEADER) % BLOCK;
-		unsigned long n = BLOCK - in_block < size ? BLOCK - in_block : size;
-		unsigned long at = HEADER + 2 + 5 * (block + 1) + (offset - HEADER);
+		uint32_t block = (offset - HEADER) / BLOCK, in_block = (offset - HEADER) % BLOCK;
+		uint32_t n = BLOCK - in_block < size ? BLOCK - in_block : size;
+		uint32_t at = HEADER + 2 + 5 * (block + 1) + (offset - HEADER);
 
 		if (offset < HEADER || !file_read_at(file, at, out, n))
 			return FALSE;
@@ -218,21 +218,21 @@ them, no whole made for a base. Held by the make before the level loads
 (pending), the level's while it is loaded (current). */
 struct held_tail
 {
-	unsigned long offset;           /* (its entry's pixels offset) */
-	unsigned long bytes;
+	uint32_t offset;           /* (its entry's pixels offset) */
+	uint32_t bytes;
 	unsigned char *pixels;
 };
 
 static struct
 {
 	struct held_tail *list;
-	long count, capacity;
-	unsigned long bytes;
+	int32_t count, capacity;
+	uint32_t bytes;
 } tails_pending, tails_current;
 
-static void tails_free(struct held_tail *list, long count)
+static void tails_free(struct held_tail *list, int32_t count)
 {
-	long k;
+	int32_t k;
 
 	/* (the engine's free, debug_memory.c: not of NULL) */
 	for (k = 0; k < count; k++)
@@ -250,12 +250,12 @@ void h2_texture_source_tails_drop_pending(void)
 	pthread_mutex_unlock(source_lock());
 }
 
-void h2_texture_source_tail_hold(unsigned long entry_offset, unsigned char *pixels, unsigned long bytes)
+void h2_texture_source_tail_hold(uint32_t entry_offset, unsigned char *pixels, uint32_t bytes)
 {
 	pthread_mutex_lock(source_lock());
 	if (tails_pending.count == tails_pending.capacity)
 	{
-		long capacity = tails_pending.capacity ? 2 * tails_pending.capacity : 256;
+		int32_t capacity = tails_pending.capacity ? 2 * tails_pending.capacity : 256;
 		/* (the C heap's: the list lasts the level, not its make) */
 		struct held_tail *grown = (realloc)(tails_pending.list, (size_t)capacity * sizeof(*grown));
 
@@ -278,13 +278,13 @@ void h2_texture_source_tail_hold(unsigned long entry_offset, unsigned char *pixe
 
 static int held_tail_compare(void const *a, void const *b)
 {
-	unsigned long x = ((struct held_tail const *)a)->offset, y = ((struct held_tail const *)b)->offset;
+	uint32_t x = ((struct held_tail const *)a)->offset, y = ((struct held_tail const *)b)->offset;
 
 	return x < y ? -1 : x > y;
 }
 
 /* (the lock held) the tail held for e, if a read at chain lies in it */
-static struct held_tail const *held_tail_for(struct dat_entry const *e, unsigned long chain)
+static struct held_tail const *held_tail_for(struct dat_entry const *e, uint32_t chain)
 {
 	struct held_tail key, *found;
 
@@ -313,7 +313,7 @@ void h2_texture_source_unloaded(void)
 	h2_texture_source.entries = NULL;
 	h2_texture_source.count = 0;
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < DERIVED_SLOTS; k++)
 			if (h2_texture_source.slots[k].pixels)
@@ -348,7 +348,7 @@ void h2_texture_source_map_loaded(char const *map_name)
 	unsigned char *table = NULL;
 	FILE *level;
 	boolean direct;
-	unsigned long offset, count, bytes, i, pixel_bytes = 0, dat_count = 0, derived_count = 0, derived_bytes = 0;
+	uint32_t offset, count, bytes, i, pixel_bytes = 0, dat_count = 0, derived_count = 0, derived_bytes = 0;
 
 	h2_texture_source_unloaded();
 	/* (the make's held tails the level's now) */
@@ -369,7 +369,7 @@ void h2_texture_source_map_loaded(char const *map_name)
 	if (!direct)
 	{
 		snprintf(file_name, sizeof(file_name), "%s.map", map_name);
-		h2_level_folder_file(file_name, level_path, (long)sizeof(level_path));
+		h2_level_folder_file(file_name, level_path, (int32_t)sizeof(level_path));
 		level = fopen(level_path, "rb");
 		if (!level)
 			return;
@@ -391,7 +391,7 @@ void h2_texture_source_map_loaded(char const *map_name)
 	if (!count || count > 65535 || bytes < count * H2_TEXTURE_SOURCE_ENTRY_SIZE || (table = malloc(bytes)) == NULL ||
 		!(direct ? h2_level_direct_read(offset, bytes, table) : level_read_at(level, offset, table, bytes)))
 	{
-		platform_log("h2 textures: %s: its textures.dat record (%lu entries at %lu) cannot be read", map_name, count, offset);
+		platform_log("h2 textures: %s: its textures.dat record (%u entries at %u) cannot be read", map_name, count, offset);
 		if (table)
 			free(table);
 		if (level)
@@ -409,8 +409,8 @@ void h2_texture_source_map_loaded(char const *map_name)
 			struct dat_entry *e = &h2_texture_source.entries[i];
 			unsigned char const *p = table + i * H2_TEXTURE_SOURCE_ENTRY_SIZE;
 
-			e->tag_index = (long)read_u32(p);
-			e->kind = (long)read_u32(p + 4);
+			e->tag_index = (int32_t)read_u32(p);
+			e->kind = (int32_t)read_u32(p + 4);
 			e->offset = read_u32(p + 8);
 			e->kept = read_u32(p + 12);
 			e->sum = read_u32(p + 16);
@@ -441,14 +441,14 @@ void h2_texture_source_map_loaded(char const *map_name)
 			h2_texture_source.params_bytes = 0;
 		{
 			char const *setting = getenv("HALO_H2_DERIVED_KEPT_KB");
-			long kb = setting ? atol(setting) : 4096;
+			int32_t kb = setting ? atol(setting) : 4096;
 
-			h2_texture_source.kept_limit = (unsigned long)(kb > 0 ? kb : 0) * 1024UL;
+			h2_texture_source.kept_limit = (uint32_t)(kb > 0 ? kb : 0) * 1024UL;
 		}
 		/* (by their pixels offsets: a read names its bitmap by offset alone -
 		a tag of several bitmaps, an effect's frames, has one entry each) */
 		qsort(h2_texture_source.entries, count, sizeof(*h2_texture_source.entries), entry_compare);
-		h2_texture_source.count = (long)count;
+		h2_texture_source.count = (int32_t)count;
 	}
 	free(table);
 	snprintf(dat_path, sizeof(dat_path), "%stextures.dat", h2_resource_directory(H2_MAPS_FOLDER, "textures.dat"));
@@ -460,7 +460,7 @@ void h2_texture_source_map_loaded(char const *map_name)
 	}
 	if ((dat_count && !h2_texture_source.file) || !h2_texture_source.count)
 	{
-		platform_log("h2 textures: %s: %lu bitmaps are textures.dat's, which %s", map_name, dat_count,
+		platform_log("h2 textures: %s: %u bitmaps are textures.dat's, which %s", map_name, dat_count,
 			h2_texture_source.count ? "cannot be opened: they will not be drawn" : "has no record of them here");
 		pthread_mutex_unlock(source_lock());
 		h2_texture_source_unloaded();
@@ -484,7 +484,7 @@ void h2_texture_source_map_loaded(char const *map_name)
 				(char const *)h2_texture_source.params + first->reference + H2_TEXTURE_SOURCE_DERIVED_MAP);
 			snprintf(file, sizeof(file), "%s.map", name);
 			why[0] = 0;
-			h2_texture_source.base = h2_cache_open(h2_resource_directory(H2_MAPS_FOLDER, file), name, why, (long)sizeof(why));
+			h2_texture_source.base = h2_cache_open(h2_resource_directory(H2_MAPS_FOLDER, file), name, why, (int32_t)sizeof(why));
 			if (!h2_texture_source.base)
 				platform_log("h2 textures: %s.map cannot be read for its derived bitmaps: %s", name, why);
 			else
@@ -496,8 +496,8 @@ void h2_texture_source_map_loaded(char const *map_name)
 				platform_memory_log("h2 textures: the workers begun", map_name);
 		}
 	}
-	platform_log("h2 textures: %s: %lu bitmaps (%lu KB of pixels) not in the level: %lu read from textures.dat as they are drawn, "
-		"%lu (%lu KB) made again from the map on demand (%lu KB kept at most)", map_name, count, pixel_bytes / 1024, dat_count,
+	platform_log("h2 textures: %s: %u bitmaps (%u KB of pixels) not in the level: %u read from textures.dat as they are drawn, "
+		"%u (%u KB) made again from the map on demand (%u KB kept at most)", map_name, count, pixel_bytes / 1024, dat_count,
 		derived_count, derived_bytes / 1024, h2_texture_source.kept_limit / 1024);
 	/* (a test, HALO_H2_DAT_VERIFY=1: every entry's kept bytes read now and
 	summed against the builder's sum of what it would have written) */
@@ -506,31 +506,31 @@ void h2_texture_source_map_loaded(char const *map_name)
 		/* (=2: the derived ones made by the worker, over its view, as in the play) */
 		verify_on_worker = atoi(getenv("HALO_H2_DAT_VERIFY")) == 2;
 		unsigned long long started = vita_host_time_us();
-		long mismatches = 0, unread = 0, k, tails_verified = 0;
-		unsigned long total = 0;
+		int32_t mismatches = 0, unread = 0, k, tails_verified = 0;
+		uint32_t total = 0;
 
 		for (k = 0; k < h2_texture_source.count; k++)
 		{
 			struct dat_entry const *e = &h2_texture_source.entries[k];
 			unsigned char *buffer = malloc(e->kept ? e->kept : 1);
-			unsigned long j, sum = 2166136261UL;
+			uint32_t j, sum = 2166136261UL;
 
 			/* (a derived one whose smallest levels are made alone: those read
 			first - before the whole is kept - and summed against the build's) */
 			if (buffer && e->kind == _h2_texture_source_derived && derived_tail_bytes(e))
 			{
-				unsigned long tail = derived_tail_bytes(e);
+				uint32_t tail = derived_tail_bytes(e);
 
-				if (!h2_texture_source_read(e->tag_index, (long)(e->offset + e->kept - tail), (long)tail, buffer) ||
+				if (!h2_texture_source_read(e->tag_index, (int32_t)(e->offset + e->kept - tail), (int32_t)tail, buffer) ||
 					pixels_sum(buffer, tail) != e->skip)
 				{
 					mismatches++;
-					platform_log("h2 textures: tag %08lx: its smallest levels made alone not the build's", (unsigned long)e->tag_index);
+					platform_log("h2 textures: tag %08x: its smallest levels made alone not the build's", (uint32_t)e->tag_index);
 				}
 				tails_verified++;
 			}
 
-			if (!buffer || !h2_texture_source_read(e->tag_index, (long)e->offset, (long)e->kept, buffer))
+			if (!buffer || !h2_texture_source_read(e->tag_index, (int32_t)e->offset, (int32_t)e->kept, buffer))
 			{
 				unread++;
 				if (buffer)
@@ -543,14 +543,14 @@ void h2_texture_source_map_loaded(char const *map_name)
 			{
 				mismatches++;
 				if (mismatches <= 5)
-					platform_log("h2 textures: tag %08lx: its %lu bytes read sum to %08lx, the builder's %08lx", (unsigned long)e->tag_index,
+					platform_log("h2 textures: tag %08x: its %u bytes read sum to %08x, the builder's %08x", (uint32_t)e->tag_index,
 						e->kept, sum, e->sum);
 			}
 			total += e->kept;
 			free(buffer);
 		}
-		platform_log("h2 textures: verified: %ld entries (%lu KB) read whole in %lu ms (and %ld bases made alone), %ld sums differ, "
-			"%ld unread", h2_texture_source.count, total / 1024, (unsigned long)((vita_host_time_us() - started) / 1000), tails_verified,
+		platform_log("h2 textures: verified: %d entries (%u KB) read whole in %u ms (and %d bases made alone), %d sums differ, "
+			"%d unread", h2_texture_source.count, total / 1024, (uint32_t)((vita_host_time_us() - started) / 1000), tails_verified,
 			mismatches, unread);
 		verify_on_worker = FALSE;
 	}
@@ -558,7 +558,7 @@ void h2_texture_source_map_loaded(char const *map_name)
 
 static int entry_compare(void const *a, void const *b)
 {
-	unsigned long x = ((struct dat_entry const *)a)->offset, y = ((struct dat_entry const *)b)->offset;
+	uint32_t x = ((struct dat_entry const *)a)->offset, y = ((struct dat_entry const *)b)->offset;
 
 	return x < y ? -1 : x > y;
 }
@@ -572,22 +572,22 @@ static int dat_debug(void)
 	return on;
 }
 
-int h2_texture_source_owns(long tag_index, long offset)
+int h2_texture_source_owns(int32_t tag_index, int32_t offset)
 {
 	(void)tag_index;
-	return h2_texture_source.count && (unsigned long)offset >= H2_TEXTURE_SOURCE_OFFSET_BASE &&
-		(unsigned long)offset - H2_TEXTURE_SOURCE_OFFSET_BASE < H2_TEXTURE_SOURCE_OFFSET_RANGE;
+	return h2_texture_source.count && (uint32_t)offset >= H2_TEXTURE_SOURCE_OFFSET_BASE &&
+		(uint32_t)offset - H2_TEXTURE_SOURCE_OFFSET_BASE < H2_TEXTURE_SOURCE_OFFSET_RANGE;
 }
 
 /* the entry whose pixels (to their 512-byte end) hold a pixels offset; NULL none */
-static struct dat_entry const *entry_at(unsigned long offset)
+static struct dat_entry const *entry_at(uint32_t offset)
 {
-	long low = 0, high = h2_texture_source.count - 1;
+	int32_t low = 0, high = h2_texture_source.count - 1;
 	struct dat_entry const *e;
 
 	while (low < high)
 	{
-		long middle = (low + high + 1) / 2;
+		int32_t middle = (low + high + 1) / 2;
 
 		if (h2_texture_source.entries[middle].offset <= offset)
 			low = middle;
@@ -608,7 +608,7 @@ enum
 	HEAD_GUESS = 64            /* (else the head's read takes this many chunks' sizes) */
 };
 
-static boolean entry_read_as(struct dat_entry const *e, unsigned long from, unsigned long size, unsigned char *out,
+static boolean entry_read_as(struct dat_entry const *e, uint32_t from, uint32_t size, unsigned char *out,
 	boolean through_scratch)
 {
 	/* (not under the source's lock - its file's reads under a lock of
@@ -616,9 +616,9 @@ static boolean entry_read_as(struct dat_entry const *e, unsigned long from, unsi
 	the workers, the render worker's among them; the chunk table not on
 	the stack, the cache file thread's is 16 KB) */
 	unsigned char *head;
-	unsigned long chunks, first, last, c, at, done = 0, held;
+	uint32_t chunks, first, last, c, at, done = 0, held;
 	unsigned char *scratch, *compressed = NULL;
-	unsigned long compressed_capacity = 0;
+	uint32_t compressed_capacity = 0;
 	boolean ok = TRUE, read;
 
 	/* (the head - the chunk count, each chunk's size - in one read with
@@ -668,16 +668,16 @@ static boolean entry_read_as(struct dat_entry const *e, unsigned long from, unsi
 	at = e->reference + 4 + 4 * chunks;
 	for (c = 0; c < first; c++)
 	{
-		long csize = (long)read_u32(head + 4 + 4 * c);
+		int32_t csize = (int32_t)read_u32(head + 4 + 4 * c);
 
-		at += (unsigned long)(csize < 0 ? -csize : csize);
+		at += (uint32_t)(csize < 0 ? -csize : csize);
 	}
 	for (c = first; c <= last && ok; c++)
 	{
-		long csize = (long)read_u32(head + 4 + 4 * c);
-		unsigned long csize_abs = (unsigned long)(csize < 0 ? -csize : csize);
-		unsigned long chunk_start = c * H2_TEXTURE_SOURCE_CHUNK_BYTES, got = 0;
-		unsigned long take_from, take;
+		int32_t csize = (int32_t)read_u32(head + 4 + 4 * c);
+		uint32_t csize_abs = (uint32_t)(csize < 0 ? -csize : csize);
+		uint32_t chunk_start = c * H2_TEXTURE_SOURCE_CHUNK_BYTES, got = 0;
+		uint32_t take_from, take;
 
 		if (csize_abs > compressed_capacity)
 		{
@@ -715,7 +715,7 @@ static boolean entry_read_as(struct dat_entry const *e, unsigned long from, unsi
 			/* (straight into out: the chunk's first size - done bytes at most) */
 			boolean direct = take_from == 0 && !through_scratch;
 			unsigned char *into;
-			unsigned long room = H2_TEXTURE_SOURCE_CHUNK_BYTES;
+			uint32_t room = H2_TEXTURE_SOURCE_CHUNK_BYTES;
 
 			if (direct)
 			{
@@ -796,9 +796,9 @@ static boolean entry_read_as(struct dat_entry const *e, unsigned long from, unsi
 /* (debug) HALO_H2_DAT_VERIFY=1: each read made again through the scratch,
 as before the reads went straight into out, and compared ("h2 textures:
 read check" every 256 reads) */
-static unsigned long dat_verify_reads, dat_verify_mismatches;
+static uint32_t dat_verify_reads, dat_verify_mismatches;
 
-static boolean entry_read(struct dat_entry const *e, unsigned long from, unsigned long size, unsigned char *out)
+static boolean entry_read(struct dat_entry const *e, uint32_t from, uint32_t size, unsigned char *out)
 {
 	static int verify = -1;
 	boolean ok = entry_read_as(e, from, size, out, FALSE);
@@ -815,16 +815,16 @@ static boolean entry_read(struct dat_entry const *e, unsigned long from, unsigne
 				__atomic_add_fetch(&dat_verify_mismatches, 1, __ATOMIC_RELAXED);
 			free(again);
 			if ((__atomic_add_fetch(&dat_verify_reads, 1, __ATOMIC_RELAXED) & 255) == 0)
-				platform_log("h2 textures: read check: %lu reads made again through the scratch, %lu not alike",
+				platform_log("h2 textures: read check: %u reads made again through the scratch, %u not alike",
 					dat_verify_reads, dat_verify_mismatches);
 		}
 	}
 	return ok;
 }
 
-static unsigned long pixels_sum(unsigned char const *p, unsigned long size)
+static uint32_t pixels_sum(unsigned char const *p, uint32_t size)
 {
-	unsigned long sum = 2166136261UL, k;
+	uint32_t sum = 2166136261UL, k;
 
 	for (k = 0; k < size; k++)
 		sum = (sum ^ p[k]) * 16777619UL;
@@ -856,7 +856,7 @@ static char const *derived_path(struct dat_entry const *e)
 /* made over cache (no lock: the entry and its parameters stay while the
 level is loaded, the worker stopped before they go); NULL not made */
 /* (a plain one) the bytes of its smallest levels made alone, 0 none */
-static unsigned long derived_tail_bytes(struct dat_entry const *e)
+static uint32_t derived_tail_bytes(struct dat_entry const *e)
 {
 	return read_u32(h2_texture_source.params + e->reference) >> 16;
 }
@@ -866,14 +866,14 @@ build's sum of them in the entry's last word); NULL not made */
 static unsigned char *derived_make_tail(struct dat_entry const *e, struct h2_cache *cache)
 {
 	unsigned char *pixels = NULL;
-	unsigned long size = 0, tail = derived_tail_bytes(e);
+	uint32_t size = 0, tail = derived_tail_bytes(e);
 
 	if (!cache || !tail)
 		return NULL;
 	if (!h2_level_derived_pixels(cache, h2_texture_source.params + e->reference, e->bytes, 1, &pixels, &size) || size != tail ||
 		pixels_sum(pixels, size) != e->skip)
 	{
-		platform_log("h2 textures: derived %s's smallest levels not made (%lu bytes of %lu)", derived_path(e), size, tail);
+		platform_log("h2 textures: derived %s's smallest levels not made (%u bytes of %u)", derived_path(e), size, tail);
 		if (pixels)
 			free(pixels);
 		return NULL;
@@ -884,7 +884,7 @@ static unsigned char *derived_make_tail(struct dat_entry const *e, struct h2_cac
 static unsigned char *derived_make(struct dat_entry const *e, struct h2_cache *cache, unsigned long long *us)
 {
 	unsigned char *pixels = NULL;
-	unsigned long size = 0;
+	uint32_t size = 0;
 	unsigned long long started = vita_host_time_us();
 
 	if (!cache)
@@ -896,7 +896,7 @@ static unsigned char *derived_make(struct dat_entry const *e, struct h2_cache *c
 		size != e->kept || (e->sum && pixels_sum(pixels, size) != e->sum))
 	{
 		if (h2_texture_source.derived_failed < 20)
-			platform_log("h2 textures: derived %s not made (%lu bytes of %lu%s; the map %s)", derived_path(e), size, e->kept,
+			platform_log("h2 textures: derived %s not made (%u bytes of %u%s; the map %s)", derived_path(e), size, e->kept,
 				pixels && size == e->kept ? ", their sum not the builder's" : "",
 				h2_cache_memory_failed(cache) ? "short of memory" : "read");
 		if (pixels)
@@ -905,17 +905,17 @@ static unsigned char *derived_make(struct dat_entry const *e, struct h2_cache *c
 	}
 	*us = vita_host_time_us() - started;
 	if (pixels && getenv("HALO_H2_DERIVED_DEBUG"))
-		platform_log("h2 textures: derived %s made on thread %d (the game's %d) in %lu us", derived_path(e), halo_thread_index(),
-			halo_game_thread_index(), (unsigned long)*us);
+		platform_log("h2 textures: derived %s made on thread %d (the game's %d) in %u us", derived_path(e), halo_thread_index(),
+			halo_game_thread_index(), (uint32_t)*us);
 	/* (HALO_H2_DERIVED_MEMORY_LOG=2: each make's memory - its largest
 	allocation, the arena's most in use while it ran) */
 	if (getenv("HALO_H2_DERIVED_MEMORY_LOG") && atoi(getenv("HALO_H2_DERIVED_MEMORY_LOG")) >= 2)
 	{
-		unsigned long largest = 0, peak = 0;
+		uint32_t largest = 0, peak = 0;
 
 		h2_derive_heap_make_figures(&largest, &peak);
-		platform_log("h2 textures: derived %s %s: %lu KB, its largest allocation %lu KB, the arena %lu KB in use at most, %lu us",
-			derived_path(e), pixels ? "made" : "NOT made", e->kept / 1024, largest / 1024, peak / 1024, (unsigned long)*us);
+		platform_log("h2 textures: derived %s %s: %u KB, its largest allocation %u KB, the arena %u KB in use at most, %u us",
+			derived_path(e), pixels ? "made" : "NOT made", e->kept / 1024, largest / 1024, peak / 1024, (uint32_t)*us);
 	}
 	return pixels;
 }
@@ -923,7 +923,7 @@ static unsigned char *derived_make(struct dat_entry const *e, struct h2_cache *c
 /* (the lock held) a kept one's pixels, NULL none */
 static unsigned char const *derived_kept_pixels(struct dat_entry const *e)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < DERIVED_SLOTS; k++)
 	{
@@ -939,7 +939,7 @@ static unsigned char const *derived_kept_pixels(struct dat_entry const *e)
 
 static boolean derived_kept_pixels_quiet(struct dat_entry const *e)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < DERIVED_SLOTS; k++)
 		if (h2_texture_source.slots[k].entry == e)
@@ -952,7 +952,7 @@ recently read let go); FALSE not kept - the caller frees it */
 static boolean derived_keep(struct dat_entry const *e, unsigned char *pixels, unsigned long long us)
 {
 	struct derived_slot *slot = NULL;
-	long k;
+	int32_t k;
 
 	h2_texture_source.derived_made++;
 	h2_texture_source.derived_us += us;
@@ -1000,10 +1000,10 @@ static boolean derived_keep(struct dat_entry const *e, unsigned char *pixels, un
 	return TRUE;
 }
 
-static void derived_copy(struct dat_entry const *e, unsigned char const *pixels, unsigned long chain, unsigned long size,
+static void derived_copy(struct dat_entry const *e, unsigned char const *pixels, uint32_t chain, uint32_t size,
 	void *buffer)
 {
-	unsigned long n = size < e->kept - chain ? size : e->kept - chain;
+	uint32_t n = size < e->kept - chain ? size : e->kept - chain;
 
 	memcpy(buffer, pixels + chain, n);
 	if (n < size)
@@ -1011,7 +1011,7 @@ static void derived_copy(struct dat_entry const *e, unsigned char const *pixels,
 }
 
 /* (the lock held) a job for the worker; FALSE no room */
-static boolean derived_park(long tag_index, long offset, long size, void *buffer, void *request, volatile int *done)
+static boolean derived_park(int32_t tag_index, int32_t offset, int32_t size, void *buffer, void *request, volatile int *done)
 {
 	struct parked_read *p;
 
@@ -1036,7 +1036,7 @@ static boolean derived_park(long tag_index, long offset, long size, void *buffer
 /* (the lock held) size bytes of a derived entry's pixels from chain on:
 kept; else made here on the game thread over the load's open; else made
 by the worker, waited for */
-static boolean derived_read(struct dat_entry const *e, long tag_index, long offset, unsigned long chain, unsigned long size,
+static boolean derived_read(struct dat_entry const *e, int32_t tag_index, int32_t offset, uint32_t chain, uint32_t size,
 	void *buffer)
 {
 	unsigned char const *kept = derived_kept_pixels(e);
@@ -1052,7 +1052,7 @@ static boolean derived_read(struct dat_entry const *e, long tag_index, long offs
 	/* (its smallest levels held from the make: the streamer's base) */
 	if (tail)
 	{
-		unsigned long from = chain - (e->kept - tail->bytes), n = size < tail->bytes - from ? size : tail->bytes - from;
+		uint32_t from = chain - (e->kept - tail->bytes), n = size < tail->bytes - from ? size : tail->bytes - from;
 
 		memcpy(buffer, tail->pixels + from, n);
 		if (n < size)
@@ -1081,7 +1081,7 @@ Vita3K; the worker's view takes the C heap, never the memory window) */
 	{
 		volatile int done = 0;
 
-		if (!derived_park(tag_index, offset, (long)size, buffer, NULL, &done))
+		if (!derived_park(tag_index, offset, (int32_t)size, buffer, NULL, &done))
 		{
 			memset(buffer, 0, size);
 			return FALSE;
@@ -1096,13 +1096,13 @@ Vita3K; the worker's view takes the C heap, never the memory window) */
 /* (the lock held) whether an entry is waiting or being made */
 static boolean derived_pending(struct dat_entry const *e)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < WORKERS_MAXIMUM; k++)
 		if (h2_texture_source.making[k] == e)
 			return TRUE;
 	for (k = 0; k < h2_texture_source.parked_count; k++)
-		if (entry_at((unsigned long)h2_texture_source.parked[k].offset) == e)
+		if (entry_at((uint32_t)h2_texture_source.parked[k].offset) == e)
 			return TRUE;
 	return FALSE;
 }
@@ -1116,7 +1116,7 @@ recipe's description), or one small enough to be resident whole */
 static boolean derived_streamed(struct dat_entry const *e)
 {
 	unsigned char const *p = h2_texture_source.params + e->reference;
-	unsigned long kind = (read_u32(p) >> 8) & 0xFF;
+	uint32_t kind = (read_u32(p) >> 8) & 0xFF;
 
 	if (derived_tail_bytes(e))
 		return FALSE;   /* (its base made alone, quickly, when read) */
@@ -1132,9 +1132,9 @@ static boolean derived_streamed(struct dat_entry const *e)
 
 static void derived_prefetch(struct dat_entry const *e)
 {
-	long i = e ? (long)(e - h2_texture_source.entries) + 1 : 0, queued = 0;
+	int32_t i = e ? (int32_t)(e - h2_texture_source.entries) + 1 : 0, queued = 0;
 
-	static long ahead = -1;
+	static int32_t ahead = -1;
 
 	if (ahead < 0)
 		ahead = getenv("HALO_H2_DERIVED_AHEAD") ? atol(getenv("HALO_H2_DERIVED_AHEAD")) : 2;
@@ -1149,7 +1149,7 @@ static void derived_prefetch(struct dat_entry const *e)
 			queued++;
 			continue;
 		}
-		if (derived_park(next->tag_index, (long)next->offset, 0, NULL, NULL, NULL))
+		if (derived_park(next->tag_index, (int32_t)next->offset, 0, NULL, NULL, NULL))
 		{
 			h2_texture_source.prefetched++;
 			queued++;
@@ -1168,7 +1168,7 @@ HALO_H2_DERIVED_CHARACTERS_AHEAD=0: made when drawn, as before */
 static void derived_characters_ahead(void)
 {
 	char const *setting = getenv("HALO_H2_DERIVED_CHARACTERS_AHEAD");
-	long i, queued = 0;
+	int32_t i, queued = 0;
 
 	if (setting && !strcmp(setting, "0"))
 		return;
@@ -1185,7 +1185,7 @@ static void derived_characters_ahead(void)
 			continue;
 		if (derived_kept_pixels_quiet(e) || derived_pending(e))
 			continue;
-		if (derived_park(e->tag_index, (long)e->offset, 0, NULL, NULL, NULL))
+		if (derived_park(e->tag_index, (int32_t)e->offset, 0, NULL, NULL, NULL))
 		{
 			h2_texture_source.parked[h2_texture_source.parked_count - 1].ahead = TRUE;
 			h2_texture_source.prefetched++;
@@ -1194,14 +1194,14 @@ static void derived_characters_ahead(void)
 	}
 	pthread_mutex_unlock(source_lock());
 	if (queued)
-		platform_log("h2 textures: %ld characters' multipurpose maps made ahead from the load on", queued);
+		platform_log("h2 textures: %d characters' multipurpose maps made ahead from the load on", queued);
 }
 
 /* (the lock not held) bytes chain .. chain + size of a derived entry made by bands into buffer: 1 made, 0 not a bitmap that
 can be, -1 not made (no room, the entry short) */
-static int derived_band_into(struct dat_entry const *e, struct h2_cache *cache, unsigned long chain, unsigned long size, void *buffer)
+static int derived_band_into(struct dat_entry const *e, struct h2_cache *cache, uint32_t chain, uint32_t size, void *buffer)
 {
-	unsigned long total = 0;
+	uint32_t total = 0;
 	int r;
 
 	if (!cache || !buffer || e->kept < DERIVED_BAND_MINIMUM ||
@@ -1212,29 +1212,29 @@ static int derived_band_into(struct dat_entry const *e, struct h2_cache *cache, 
 	if (r > 0 && getenv("HALO_H2_BAND_CHECK") && atoi(getenv("HALO_H2_BAND_CHECK")) > 0)
 	{
 		unsigned char *pixels = NULL;
-		unsigned long made = 0;
+		uint32_t made = 0;
 		boolean same = FALSE;
 
 		if (h2_level_derived_pixels(cache, h2_texture_source.params + e->reference, e->bytes, 0, &pixels, &made) && made == e->kept)
 		{
-			unsigned long n = size < made - chain ? size : made - chain;
+			uint32_t n = size < made - chain ? size : made - chain;
 
 			same = !memcmp(pixels + chain, buffer, n);
 		}
-		platform_log("h2 textures: band check %s: %lu bytes at %lu of %lu: %s", derived_path(e), size, chain, e->kept,
+		platform_log("h2 textures: band check %s: %u bytes at %u of %u: %s", derived_path(e), size, chain, e->kept,
 			same ? "the same as the whole make" : (pixels ? "NOT THE SAME" : "the whole make not made"));
 		/* (=2: and ranges of other shapes - unaligned, a chunk's, across tiles', past the end - against it) */
 		if (pixels && made == e->kept && atoi(getenv("HALO_H2_BAND_CHECK")) >= 2)
 		{
-			static unsigned long const at[] = { 0, 1, 3, 4093, 16384, 16385, 262144, 524288 - 7, 4000000, 8388608 + 5, 16777216 - 100, 16777216 - 4 };
-			static unsigned long const length[] = { 1, 2, 4, 5, 16384, 20000, 262144, 600000, 1048576, 3000000 };
-			unsigned long i, j, bad = 0, tried = 0;
+			static uint32_t const at[] = { 0, 1, 3, 4093, 16384, 16385, 262144, 524288 - 7, 4000000, 8388608 + 5, 16777216 - 100, 16777216 - 4 };
+			static uint32_t const length[] = { 1, 2, 4, 5, 16384, 20000, 262144, 600000, 1048576, 3000000 };
+			uint32_t i, j, bad = 0, tried = 0;
 			unsigned char *again;
 
 			for (i = 0; i < sizeof(at) / sizeof(*at); i++)
 				for (j = 0; j < sizeof(length) / sizeof(*length); j++)
 				{
-					unsigned long n = length[j], want = n < made - at[i] ? n : made - at[i];
+					uint32_t n = length[j], want = n < made - at[i] ? n : made - at[i];
 
 					again = malloc(n);
 					if (!again)
@@ -1246,7 +1246,7 @@ static int derived_band_into(struct dat_entry const *e, struct h2_cache *cache, 
 					tried++;
 					free(again);
 				}
-			platform_log("h2 textures: band check %s: %lu ranges of other shapes, %lu not the same", derived_path(e), tried, bad);
+			platform_log("h2 textures: band check %s: %u ranges of other shapes, %u not the same", derived_path(e), tried, bad);
 		}
 		if (pixels)
 			free(pixels);
@@ -1256,9 +1256,9 @@ static int derived_band_into(struct dat_entry const *e, struct h2_cache *cache, 
 
 static void *worker_main(void *argument)
 {
-	static long idle_ms = -1, view_limit_kb = -1;
+	static int32_t idle_ms = -1, view_limit_kb = -1;
 	void h2_level_window_refuse_this_thread(void);
-	long index = (long)(size_t)argument;
+	int32_t index = (int32_t)(size_t)argument;
 	struct h2_cache *view = NULL;
 	unsigned long long view_used_us = 0;
 
@@ -1285,7 +1285,7 @@ static void *worker_main(void *argument)
 		unsigned char *made = NULL;
 		unsigned long long us = 0;
 		boolean ok = FALSE, kept = FALSE;
-		long ready;
+		int32_t ready;
 
 		/* (nothing waiting: the view let go - HALO_H2_DERIVED_IDLE_MS, 0 by
 		default) */
@@ -1305,8 +1305,8 @@ static void *worker_main(void *argument)
 				break;
 			for (ready = 0; ready < h2_texture_source.parked_count; ready++)
 			{
-				struct dat_entry const *candidate = entry_at((unsigned long)h2_texture_source.parked[ready].offset);
-				long k;
+				struct dat_entry const *candidate = entry_at((uint32_t)h2_texture_source.parked[ready].offset);
+				int32_t k;
 
 				if (h2_texture_source.parked[ready].not_before_us > now)
 					continue;
@@ -1337,15 +1337,15 @@ static void *worker_main(void *argument)
 		p = h2_texture_source.parked[ready];
 		memmove(h2_texture_source.parked + ready, h2_texture_source.parked + ready + 1,
 			(size_t)(--h2_texture_source.parked_count - ready) * sizeof(*h2_texture_source.parked));
-		e = entry_at((unsigned long)p.offset);
+		e = entry_at((uint32_t)p.offset);
 		if (e && e->kind == _h2_texture_source_derived)
 		{
 			pixels = derived_kept_pixels(e);
 			/* (a read of its smallest levels alone - the streamer's base:
 			those made alone, not the whole) */
-			if (!pixels && p.buffer && derived_tail_bytes(e) && (unsigned long)p.offset - e->offset >= e->kept - derived_tail_bytes(e))
+			if (!pixels && p.buffer && derived_tail_bytes(e) && (uint32_t)p.offset - e->offset >= e->kept - derived_tail_bytes(e))
 			{
-				unsigned long tail = derived_tail_bytes(e), from = (unsigned long)p.offset - e->offset - (e->kept - tail);
+				uint32_t tail = derived_tail_bytes(e), from = (uint32_t)p.offset - e->offset - (e->kept - tail);
 				unsigned char *small;
 
 				pthread_mutex_unlock(source_lock());
@@ -1353,14 +1353,14 @@ static void *worker_main(void *argument)
 				pthread_mutex_lock(source_lock());
 				if (small)
 				{
-					unsigned long n = (unsigned long)p.size < tail - from ? (unsigned long)p.size : tail - from;
+					uint32_t n = (uint32_t)p.size < tail - from ? (uint32_t)p.size : tail - from;
 
 					memcpy(p.buffer, small + from, n);
-					if (n < (unsigned long)p.size)
-						memset((unsigned char *)p.buffer + n, 0, (unsigned long)p.size - n);
+					if (n < (uint32_t)p.size)
+						memset((unsigned char *)p.buffer + n, 0, (uint32_t)p.size - n);
 					free(small);
 					h2_texture_source.tails_made++;
-					memory_watch_prepare_write(p.buffer, (unsigned long)p.size);
+					memory_watch_prepare_write(p.buffer, (uint32_t)p.size);
 					if (p.request)
 						cache_file_request_finish(p.request, TRUE);
 					if (p.done)
@@ -1379,7 +1379,7 @@ static void *worker_main(void *argument)
 				pthread_mutex_unlock(source_lock());
 				if (!view && h2_texture_source.base)
 					view = h2_cache_open_view(h2_texture_source.base, 0);
-				band = derived_band_into(e, view, (unsigned long)p.offset - e->offset, (unsigned long)p.size, p.buffer);
+				band = derived_band_into(e, view, (uint32_t)p.offset - e->offset, (uint32_t)p.size, p.buffer);
 				pthread_mutex_lock(source_lock());
 				h2_texture_source.making[index] = NULL;
 				if (band > 0)
@@ -1397,10 +1397,10 @@ static void *worker_main(void *argument)
 				if (!view && h2_texture_source.base)
 					view = h2_cache_open_view(h2_texture_source.base, 0);
 				made = derived_make(e, view, &us);
-				halo_stall_note(made ? "derived: made (us, bytes)" : "derived: NOT made (us, bytes)", (unsigned long)us, e->kept);
+				halo_stall_note(made ? "derived: made (us, bytes)" : "derived: NOT made (us, bytes)", (uint32_t)us, e->kept);
 				view_used_us = vita_host_time_us();
 				{
-					unsigned long bytes = h2_cache_segment_bytes(view);
+					uint32_t bytes = h2_cache_segment_bytes(view);
 
 					pthread_mutex_lock(source_lock());
 					h2_texture_source.view_opens += 0;
@@ -1408,7 +1408,7 @@ static void *worker_main(void *argument)
 						h2_texture_source.view_peak = bytes;
 					pthread_mutex_unlock(source_lock());
 					/* (its segments past a limit: let go now, made again at the next) */
-					if (bytes > (unsigned long)view_limit_kb * 1024UL || !made)
+					if (bytes > (uint32_t)view_limit_kb * 1024UL || !made)
 						h2_cache_trim(view);
 				}
 				pthread_mutex_lock(source_lock());
@@ -1421,7 +1421,7 @@ static void *worker_main(void *argument)
 					for them; read, it is the LRU's as any other) */
 					if (kept && p.ahead)
 					{
-						long s;
+						int32_t s;
 
 						for (s = 0; s < DERIVED_SLOTS; s++)
 							if (h2_texture_source.slots[s].entry == e)
@@ -1446,13 +1446,13 @@ static void *worker_main(void *argument)
 						pthread_cond_broadcast(&source_done);
 						continue;
 					}
-					platform_log("h2 textures: derived %s given up after %ld tries (the read fails: the texture is drawn without it)",
+					platform_log("h2 textures: derived %s given up after %d tries (the read fails: the texture is drawn without it)",
 						derived_path(e), p.tries);
 				}
 			}
-			if (pixels && p.buffer && (unsigned long)p.offset - e->offset < e->kept)
+			if (pixels && p.buffer && (uint32_t)p.offset - e->offset < e->kept)
 			{
-				derived_copy(e, pixels, (unsigned long)p.offset - e->offset, (unsigned long)p.size, p.buffer);
+				derived_copy(e, pixels, (uint32_t)p.offset - e->offset, (uint32_t)p.size, p.buffer);
 				ok = TRUE;
 			}
 			if (made && !kept)
@@ -1460,12 +1460,12 @@ static void *worker_main(void *argument)
 		}
 		/* (written now: marked again, after the decoder may have looked) */
 		if (p.buffer && p.size > 0)
-			memory_watch_prepare_write(p.buffer, (unsigned long)p.size);
+			memory_watch_prepare_write(p.buffer, (uint32_t)p.size);
 		if (p.request)
 			cache_file_request_finish(p.request, ok);
 		if (p.done)
 			*p.done = ok ? 1 : -1;
-		halo_stall_note("derived: a parked read finished (ok, bytes)", (unsigned long)ok, (unsigned long)p.size);
+		halo_stall_note("derived: a parked read finished (ok, bytes)", (uint32_t)ok, (uint32_t)p.size);
 		pthread_cond_broadcast(&source_done);
 	}
 	pthread_mutex_unlock(source_lock());
@@ -1479,7 +1479,7 @@ reserved, the workers begun - HALO_H2_DERIVED_WORKERS, 2) */
 static void worker_start(void)
 {
 	pthread_attr_t attributes;
-	long count = getenv("HALO_H2_DERIVED_WORKERS") ? atol(getenv("HALO_H2_DERIVED_WORKERS")) : 2, k;
+	int32_t count = getenv("HALO_H2_DERIVED_WORKERS") ? atol(getenv("HALO_H2_DERIVED_WORKERS")) : 2, k;
 
 	if (h2_texture_source.worker_count)
 		return;
@@ -1521,7 +1521,7 @@ static void worker_start(void)
 
 static void worker_stop(void)
 {
-	long k, count;
+	int32_t k, count;
 
 	pthread_mutex_lock(source_lock());
 	count = h2_texture_source.worker_count;
@@ -1557,30 +1557,30 @@ static void worker_stop(void)
 	h2_derive_heap_end();
 }
 
-int h2_texture_source_read(long tag_index, long offset, long size, void *buffer)
+int h2_texture_source_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer)
 {
 	int ok = FALSE;
 	unsigned long long started = vita_host_time_us();
 
 	if (size > 0)
-		memory_watch_prepare_write(buffer, (unsigned long)size);
+		memory_watch_prepare_write(buffer, (uint32_t)size);
 	pthread_mutex_lock(source_lock());
-	struct dat_entry const *e = h2_texture_source.count && size > 0 ? entry_at((unsigned long)offset) : NULL;
+	struct dat_entry const *e = h2_texture_source.count && size > 0 ? entry_at((uint32_t)offset) : NULL;
 
 	if (e)
 	{
-		unsigned long chain = (unsigned long)offset - e->offset;
+		uint32_t chain = (uint32_t)offset - e->offset;
 
 		/* (the read's sector rounding past the pixels: zero) */
 		if (chain >= e->kept)
 			memset(buffer, 0, (size_t)size), ok = TRUE;
 		else if (e->kind == _h2_texture_source_derived)
-			ok = derived_read(e, tag_index, offset, chain, (unsigned long)size, buffer);
+			ok = derived_read(e, tag_index, offset, chain, (uint32_t)size, buffer);
 		else if (e->kind != _h2_texture_source_dat || !h2_texture_source.file)
 			memset(buffer, 0, (size_t)size), ok = FALSE;
 		else
 		{
-			unsigned long n = (unsigned long)size < e->kept - chain ? (unsigned long)size : e->kept - chain;
+			uint32_t n = (uint32_t)size < e->kept - chain ? (uint32_t)size : e->kept - chain;
 
 			/* (the inflate outside the source's lock: the entry and its
 			file stay while the level is loaded) */
@@ -1590,21 +1590,21 @@ int h2_texture_source_read(long tag_index, long offset, long size, void *buffer)
 
 				ok = entry_read(e, e->skip + chain, n, buffer);
 				if (read_from && vita_host_time_us() - read_from > 5000ULL)
-					halo_stall_note("textures.dat: a slow read (us, bytes)", (unsigned long)(vita_host_time_us() - read_from), n);
+					halo_stall_note("textures.dat: a slow read (us, bytes)", (uint32_t)(vita_host_time_us() - read_from), n);
 			}
 			pthread_mutex_lock(source_lock());
-			if (ok && n < (unsigned long)size)
+			if (ok && n < (uint32_t)size)
 				memset((unsigned char *)buffer + n, 0, (size_t)size - n);
 		}
 		h2_texture_source.reads++;
-		h2_texture_source.read_bytes += (unsigned long)size;
+		h2_texture_source.read_bytes += (uint32_t)size;
 		if ((dat_debug() && h2_texture_source.reads <= 40) || (!ok && ++h2_texture_source.failures <= 20))
-			platform_log("h2 textures: read tag %08lx at %08lx, %ld bytes (entry: offset %08lx, %lu kept, %lu skipped): %s",
-				(unsigned long)tag_index, (unsigned long)offset, size, e->offset, e->kept, e->skip, ok ? "read" : "FAILED");
+			platform_log("h2 textures: read tag %08x at %08x, %d bytes (entry: offset %08x, %u kept, %u skipped): %s",
+				(uint32_t)tag_index, (uint32_t)offset, size, e->offset, e->kept, e->skip, ok ? "read" : "FAILED");
 	}
 	else if (dat_debug())
-		platform_log("h2 textures: read tag %08lx at %08lx, %ld bytes: no entry there (file %d, %ld entries)", (unsigned long)tag_index,
-			(unsigned long)offset, size, h2_texture_source.file != NULL, h2_texture_source.count);
+		platform_log("h2 textures: read tag %08x at %08x, %d bytes: no entry there (file %d, %d entries)", (uint32_t)tag_index,
+			(uint32_t)offset, size, h2_texture_source.file != NULL, h2_texture_source.count);
 	h2_texture_source.read_us += vita_host_time_us() - started;
 	pthread_mutex_unlock(source_lock());
 	return ok;
@@ -1613,7 +1613,7 @@ int h2_texture_source_read(long tag_index, long offset, long size, void *buffer)
 /* (the cache file thread) a read of a derived bitmap not kept: parked for
 the worker, which finishes the request (cache_file_request_finish); TRUE
 if parked. HALO_H2_DERIVED_PARK=0: made where asked */
-int h2_texture_source_park(long tag_index, long offset, long size, void *buffer, void *request)
+int h2_texture_source_park(int32_t tag_index, int32_t offset, int32_t size, void *buffer, void *request)
 {
 	static int park = -1;
 	struct dat_entry const *e;
@@ -1624,9 +1624,9 @@ int h2_texture_source_park(long tag_index, long offset, long size, void *buffer,
 	if (!park || size <= 0 || halo_thread_index() == halo_game_thread_index())
 		return FALSE;
 	pthread_mutex_lock(source_lock());
-	e = h2_texture_source.count ? entry_at((unsigned long)offset) : NULL;
-	if (e && e->kind == _h2_texture_source_derived && (unsigned long)offset - e->offset < e->kept && !derived_kept_pixels(e) &&
-		!held_tail_for(e, (unsigned long)offset - e->offset))
+	e = h2_texture_source.count ? entry_at((uint32_t)offset) : NULL;
+	if (e && e->kind == _h2_texture_source_derived && (uint32_t)offset - e->offset < e->kept && !derived_kept_pixels(e) &&
+		!held_tail_for(e, (uint32_t)offset - e->offset))
 		parked = derived_park(tag_index, offset, size, buffer, request, NULL);
 	pthread_mutex_unlock(source_lock());
 	return parked;
@@ -1639,7 +1639,7 @@ void h2_texture_source_pump(void)
 {
 	/* (the cache file's waits for every read - a load, a map's unload: the
 	parked ones count, their slots let go when parked - waited for here) */
-	long k;
+	int32_t k;
 	boolean busy;
 	unsigned long long started = 0;
 
@@ -1658,7 +1658,7 @@ void h2_texture_source_pump(void)
 			started = vita_host_time_us();
 		else if (vita_host_time_us() - started > 10000000ULL)
 		{
-			platform_log("h2 textures: %ld derived reads still waiting after 10 s at the cache file's wait", h2_texture_source.parked_count);
+			platform_log("h2 textures: %d derived reads still waiting after 10 s at the cache file's wait", h2_texture_source.parked_count);
 			break;
 		}
 		{
@@ -1674,7 +1674,7 @@ void h2_texture_source_pump(void)
 
 void h2_texture_source_pump_tick(void)
 {
-	static unsigned long ticks, last_made = 0, last_hits = 0;
+	static uint32_t ticks, last_made = 0, last_hits = 0;
 
 	if (++ticks % 300 == 0 && h2_texture_source.count &&
 		(h2_texture_source.derived_made != last_made || h2_texture_source.derived_hits != last_hits))
@@ -1685,9 +1685,9 @@ void h2_texture_source_pump_tick(void)
 	}
 }
 
-long h2_texture_source_reads_pending(unsigned long *made)
+int32_t h2_texture_source_reads_pending(uint32_t *made)
 {
-	long k, pending = 0;
+	int32_t k, pending = 0;
 
 	pthread_mutex_lock(source_lock());
 	for (k = 0; k < h2_texture_source.parked_count; k++)
@@ -1707,25 +1707,25 @@ void h2_texture_source_report(void)
 		platform_memory_log("h2 textures: report", "");
 	if (h2_texture_source.count)
 	{
-		unsigned long arena_in_use = 0, arena_peak = 0, arena_blocks = 0, arena_failures = 0;
+		uint32_t arena_in_use = 0, arena_peak = 0, arena_blocks = 0, arena_failures = 0;
 
 		h2_derive_heap_figures(&arena_in_use, &arena_peak, &arena_blocks, &arena_failures);
 		if (h2_texture_source.worker_count)
-			platform_log("h2 textures: derive arena (user RAM): %lu KB in use, %lu KB at most, %lu KB of blocks, %lu allocations it had no room "
-				"for%s; %lu made ahead, %lu bases made alone, %lu read from %ld held (%lu KB)", arena_in_use / 1024, arena_peak / 1024,
+			platform_log("h2 textures: derive arena (user RAM): %u KB in use, %u KB at most, %u KB of blocks, %u allocations it had no room "
+				"for%s; %u made ahead, %u bases made alone, %u read from %d held (%u KB)", arena_in_use / 1024, arena_peak / 1024,
 				arena_blocks / 1024, arena_failures, arena_failures ? " - A SIZING BUG" : "", h2_texture_source.prefetched,
 				h2_texture_source.tails_made, h2_texture_source.tails_held_reads, tails_current.count, tails_current.bytes / 1024);
-		platform_log("h2 textures: textures.dat: %lu reads, %lu KB, %lu chunks inflated, %lu ms", h2_texture_source.reads,
-			h2_texture_source.read_bytes / 1024, h2_texture_source.chunks_inflated, (unsigned long)(h2_texture_source.read_us / 1000));
+		platform_log("h2 textures: textures.dat: %u reads, %u KB, %u chunks inflated, %u ms", h2_texture_source.reads,
+			h2_texture_source.read_bytes / 1024, h2_texture_source.chunks_inflated, (uint32_t)(h2_texture_source.read_us / 1000));
 		if (h2_texture_source.derived_banded || h2_texture_source.derived_banded_failed)
-			platform_log("h2 textures: derived by bands (no block of the bitmap's size): %lu reads made, %lu not",
+			platform_log("h2 textures: derived by bands (no block of the bitmap's size): %u reads made, %u not",
 				h2_texture_source.derived_banded, h2_texture_source.derived_banded_failed);
 		if (h2_texture_source.derived_made || h2_texture_source.derived_failed)
-			platform_log("h2 textures: derived: %lu made in %lu ms (the slowest %lu ms), %lu read kept, %lu not made; %lu KB kept "
-				"(%lu KB at most); %lu reads parked for the worker (%lu tried again), its view of the map opened %lu times "
-				"(%lu KB of segments at most)",
-				h2_texture_source.derived_made, (unsigned long)(h2_texture_source.derived_us / 1000),
-				(unsigned long)(h2_texture_source.worst_make_us / 1000), h2_texture_source.derived_hits, h2_texture_source.derived_failed,
+			platform_log("h2 textures: derived: %u made in %u ms (the slowest %u ms), %u read kept, %u not made; %u KB kept "
+				"(%u KB at most); %u reads parked for the worker (%u tried again), its view of the map opened %u times "
+				"(%u KB of segments at most)",
+				h2_texture_source.derived_made, (uint32_t)(h2_texture_source.derived_us / 1000),
+				(uint32_t)(h2_texture_source.worst_make_us / 1000), h2_texture_source.derived_hits, h2_texture_source.derived_failed,
 				h2_texture_source.kept_bytes / 1024, h2_texture_source.kept_peak / 1024, h2_texture_source.parked_total,
 				h2_texture_source.retries,
 				h2_texture_source.view_opens, h2_texture_source.view_peak / 1024);

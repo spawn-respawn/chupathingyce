@@ -63,7 +63,7 @@ int mcc_sound_list_parse(
 	uint32_t size,
 	struct mcc_sound_list *list,
 	char *error,
-	unsigned long error_size);
+	uint32_t error_size);
 void mcc_sound_list_free(struct mcc_sound_list *list);
 
 /* The record of the sound tag `path` (any case; '/' is '\'; a trailing

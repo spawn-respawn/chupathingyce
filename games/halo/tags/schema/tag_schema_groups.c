@@ -104,9 +104,9 @@ enum
 	SHADOWRUN_NUMBER_OF_GRENADE_TYPES = 4,
 };
 
-static long tag_schema_shadowrun_field_maximum(
+static int32_t tag_schema_shadowrun_field_maximum(
 	struct tag_schema_field const *field,
-	long maximum)
+	int32_t maximum)
 {
 	if (maximum == 2 && field->name &&
 		((field->type == _tag_schema_enum && !strcmp(field->name, "grenade_type")) ||

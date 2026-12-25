@@ -76,19 +76,19 @@ struct console_https_port
 {
 	/* a TCP connection to host's IPv4 address, port, within timeout_ms: 1
 	and the socket, else 0 */
-	int (*connect)(const char *host, unsigned short port, unsigned long timeout_ms, console_https_socket *socket);
+	int (*connect)(const char *host, unsigned short port, uint32_t timeout_ms, console_https_socket *socket);
 	/* at most size bytes, within timeout_ms: how many were sent (at least
 	1), CONSOLE_HTTPS_IO_TIMEOUT, or -1 */
-	int (*send)(console_https_socket socket, const unsigned char *data, int size, unsigned long timeout_ms);
+	int (*send)(console_https_socket socket, const unsigned char *data, int size, uint32_t timeout_ms);
 	/* at most size bytes, within timeout_ms: how many came (at least 1),
 	0 when the server closed, CONSOLE_HTTPS_IO_TIMEOUT, or -1 */
-	int (*receive)(console_https_socket socket, unsigned char *buffer, int size, unsigned long timeout_ms);
+	int (*receive)(console_https_socket socket, unsigned char *buffer, int size, uint32_t timeout_ms);
 	void (*close)(console_https_socket socket);
 	/* size bytes from the console's hardware random source: 1, or 0 if it
 	has none to give (the request then fails) */
 	int (*random)(unsigned char *buffer, int size);
 	/* a millisecond counter (any start, wrapping) */
-	unsigned long (*milliseconds)(void);
+	uint32_t (*milliseconds)(void);
 	/* one request at a time across the program's threads: NULL for none,
 	when only one thread ever asks */
 	void (*lock)(void);
@@ -102,8 +102,8 @@ struct console_https_port
 	into response, at most size bytes (*received of them), within
 	timeout_ms; 1 if one came. Only the pin document is asked for this way
 	(it is signed). NULL: the pin document from GitHub alone */
-	int (*plain_get)(const char *host, const char *path, char *response, unsigned long size,
-		unsigned long *received, unsigned long timeout_ms);
+	int (*plain_get)(const char *host, const char *path, char *response, uint32_t size,
+		uint32_t *received, uint32_t timeout_ms);
 	/* the newest pin document's file, beside config.toml; NULL: kept in
 	memory alone */
 	const char *pins_path;
@@ -155,13 +155,13 @@ https://host/path: the whole response, headers and all, into response (at
 most size bytes; *received of them), within timeout_ms. host is
 CONSOLE_HTTPS_SITE or CONSOLE_HTTPS_GITHUB, else CONSOLE_HTTPS_ERROR_HOST */
 int console_https_request(const char *host, const char *path, const char *body, const char *content_type,
-	char *response, unsigned long size, unsigned long *received, unsigned long timeout_ms);
+	char *response, uint32_t size, uint32_t *received, uint32_t timeout_ms);
 
 /* the same, the answer's status and body (NUL terminated) in reply: the
 whole answer, headers and all, must fit in reply_size - 1 bytes, else
 CONSOLE_HTTPS_ERROR_TOO_LARGE */
 int console_https_call(const char *host, const char *path, const char *body, int *status, char *reply,
-	int reply_size, unsigned long timeout_ms);
+	int reply_size, uint32_t timeout_ms);
 
 /* the console link's https_request (port/console/link/console_link.h): a
 JSON call to CONSOLE_HTTPS_SITE within 15 seconds; 1 if an answer came */
@@ -178,22 +178,22 @@ lock while it runs, so the other requests wait for it: keep it to answers of
 a few hundred KB, and fetch large files some other way (by a hash got over
 HTTPS). The calling thread needs CONSOLE_HTTPS_STACK_SIZE +
 CONSOLE_HTTPS_STREAM_BUFFER_SIZE of stack. The host is one of the hosts above */
-typedef void (*console_https_size_proc)(unsigned long size, void *context);
-typedef int (*console_https_body_proc)(const char *data, unsigned long size, void *context);
+typedef void (*console_https_size_proc)(uint32_t size, void *context);
+typedef int (*console_https_body_proc)(const char *data, uint32_t size, void *context);
 int console_https_get_stream(const char *host, const char *path, const char *headers, int *status,
-	console_https_size_proc size_proc, console_https_body_proc body_proc, void *context, unsigned long timeout_ms);
+	console_https_size_proc size_proc, console_https_body_proc body_proc, void *context, uint32_t timeout_ms);
 /* an HTTP/1.x response, size bytes (no terminator needed): its status, and
 its body (pointing into data) as Content-Length says, else to the end; 1, or
 0 if it is not whole */
-int console_https_parse_response(const char *data, unsigned long size, int *status, const char **body,
-	unsigned long *body_size);
+int console_https_parse_response(const char *data, uint32_t size, int *status, const char **body,
+	uint32_t *body_size);
 
 #ifdef CONSOLE_HTTPS_TESTS
 /* (the host test's: its own hosts' pins and roots in place of the real
 ones, and the most of the arena the last request used) */
 struct console_https_trust;
 void console_https_trust_for_tests(const struct console_https_trust *trust, int count);
-unsigned long console_https_arena_peak(void);
+uint32_t console_https_arena_peak(void);
 #endif
 
 #ifdef __cplusplus

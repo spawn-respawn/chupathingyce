@@ -70,13 +70,13 @@ turns its own on). HALO_H2_WALK_TRACE=<file>: every actor on foot each tick
 #include "units/biped_definitions.h"
 #include "devices/device_definitions.h"
 
-static long walk_door_ahead(struct object_datum *unit, long unit_index, real_point3d const *at, real_point3d const *target, real reach);
+static int32_t walk_door_ahead(struct object_datum *unit, int32_t unit_index, real_point3d const *at, real_point3d const *target, real reach);
 
-static short nav_ring(struct rt_nav const *n, long sector, long *links, short room);
-static void nav_link_ends(struct rt_nav const *n, long sector, long link, real_point3d *a, real_point3d *b);
-static boolean actor_path_settings(long actor_index, struct rt_path_settings *settings);
-static long nav_grid_cell(float value, float origin, float inverse, long size);
-static __inline__ boolean nav_locate_try(struct rt_nav const *n, long k, real_point3d const *point, real *dz);
+static short nav_ring(struct rt_nav const *n, int32_t sector, int32_t *links, short room);
+static void nav_link_ends(struct rt_nav const *n, int32_t sector, int32_t link, real_point3d *a, real_point3d *b);
+static boolean actor_path_settings(int32_t actor_index, struct rt_path_settings *settings);
+static int32_t nav_grid_cell(float value, float origin, float inverse, int32_t size);
+static __inline__ boolean nav_locate_try(struct rt_nav const *n, int32_t k, real_point3d const *point, real *dz);
 
 enum
 {
@@ -88,25 +88,25 @@ enum
 
 struct rt_walk
 {
-	long actor_index;
+	int32_t actor_index;
 	real_point3d goal;      /* (the destination the plan is for) */
 	real_point3d points[WALK_POINTS];
 	short count, index;
 	boolean truncated;      /* (more corners than kept: planned again when they are used) */
 	boolean planned, turning, straight, framed;
-	long plan_time, episode_time, last_tick;
+	int32_t plan_time, episode_time, last_tick;
 	real speed;             /* (its walking speed, a running mean, wu/s) */
 	real magnitude;         /* (its throttle's size, this engine's last) */
 	real_point3d progress_at;
-	long progress_time;
+	int32_t progress_time;
 	short stalls;
-	long yield_until;       /* (this engine's own moves until: a route that did not get it on) */
-	long at_end;            /* (the last tick it stood stopped at its end) */
-	long near_end;          /* (the last time it was found blocked within 0.6 of its end: there - inferred) */
+	int32_t yield_until;       /* (this engine's own moves until: a route that did not get it on) */
+	int32_t at_end;            /* (the last tick it stood stopped at its end) */
+	int32_t near_end;          /* (the last time it was found blocked within 0.6 of its end: there - inferred) */
 	short plan_failures;    /* (plans failed in a row for this goal: the retry backs off) */
 	boolean door_held;      /* (waiting at a door not fully open) */
-	long door;              /* (that door machine) */
-	long door_open_at;      /* (the first update it read fully open, 0 not yet) */
+	int32_t door;              /* (that door machine) */
+	int32_t door_open_at;      /* (the first update it read fully open, 0 not yet) */
 };
 
 static struct
@@ -186,7 +186,7 @@ static boolean walk_on_foot_go_to(struct rt_command_script const *c, char const 
 		actor->state.action != _actor_action_charge;
 }
 
-static char const *walk_name(long unit_index);
+static char const *walk_name(int32_t unit_index);
 
 /* (cs_go_to_step, HALO_H2_WALK_LOG=1) a go-to's start and end */
 static void walk_log_go_to(struct rt_command_script const *c, char const *name, char const *what, real_point3d const *point, real_point3d const *origin)
@@ -194,13 +194,13 @@ static void walk_log_go_to(struct rt_command_script const *c, char const *name, 
 	walk_switches();
 	if (!walk_sw.log || !c)
 		return;
-	platform_log("h2 walk: tick %ld actor %lx %s %s %s point %.2f %.2f %.2f from %.2f %.2f %.2f (level %.3f wu)%s", (long)game_time_get(),
-		(unsigned long)c->actor_index, actor_alive(c->actor_index) ? walk_name(actor_get(c->actor_index)->meta.unit_index) : "-", name, what,
+	platform_log("h2 walk: tick %d actor %x %s %s %s point %.2f %.2f %.2f from %.2f %.2f %.2f (level %.3f wu)%s", (int32_t)game_time_get(),
+		(uint32_t)c->actor_index, actor_alive(c->actor_index) ? walk_name(actor_get(c->actor_index)->meta.unit_index) : "-", name, what,
 		point->x, point->y, point->z, origin->x, origin->y, origin->z, (real)sqrt((point->x - origin->x) * (point->x - origin->x) +
 		(point->y - origin->y) * (point->y - origin->y)), c->move_framed ? " (a machine's point)" : "");
 }
 
-static char const *walk_name(long unit_index)
+static char const *walk_name(int32_t unit_index)
 {
 	char const *name = unit_index != NONE && object_try_and_get(unit_index) ? tag_get_name(object_get(unit_index)->definition_index) : NULL;
 	char const *slash = name ? strrchr(name, '\\') : NULL;
@@ -208,9 +208,9 @@ static char const *walk_name(long unit_index)
 	return slash ? slash + 1 : name ? name : "";
 }
 
-static struct rt_walk *walk_of(long actor_index, boolean make)
+static struct rt_walk *walk_of(int32_t actor_index, boolean make)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 	struct rt_walk *w;
 
 	if (absolute < 0 || absolute >= RT_MAXIMUM_ACTORS)
@@ -229,7 +229,7 @@ static struct rt_walk *walk_of(long actor_index, boolean make)
 }
 
 /* (cs_go_to_step, the glide and the failure) whether the walk drives the actor now */
-static boolean walk_driving(long actor_index)
+static boolean walk_driving(int32_t actor_index)
 {
 	struct rt_walk *w = walk_of(actor_index, FALSE);
 
@@ -239,7 +239,7 @@ static boolean walk_driving(long actor_index)
 /* (cs_go_to_step) the walk stopped at its end last tick: a point on a moving machine is judged where the walk saw it
 (the tram moves on between the script's test and the walk's - 01a: Johnson stood 0.11 from his tram point by the walk,
 0.14-0.15 by the script's test, for 300 ticks) */
-static boolean walk_stopped_at_end(long actor_index)
+static boolean walk_stopped_at_end(int32_t actor_index)
 {
 	struct rt_walk *w = walk_of(actor_index, FALSE);
 
@@ -248,7 +248,7 @@ static boolean walk_stopped_at_end(long actor_index)
 
 /* (cs_go_to_step) the walk found its actor blocked within 0.6 of its end in the last 3 s - inferred stand-in
 (retail with an occupied point: not measured) */
-static boolean walk_blocked_near_end(long actor_index)
+static boolean walk_blocked_near_end(int32_t actor_index)
 {
 	struct rt_walk *w = walk_of(actor_index, FALSE);
 
@@ -256,7 +256,7 @@ static boolean walk_blocked_near_end(long actor_index)
 }
 
 /* (actors.c actor_destination_tolerance, HALO2 hook) an actor on foot of a Halo 2 level: 0.2 wu */
-real h2_ai_destination_tolerance(long actor_index, real tolerance)
+real h2_ai_destination_tolerance(int32_t actor_index, real tolerance)
 {
 	struct actor_datum *actor;
 
@@ -287,9 +287,9 @@ static real walk_triarea2(real_point3d const *a, real_point3d const *b, real_poi
 }
 
 /* a sector's winding: TRUE counter-clockwise (seen from above) */
-static boolean walk_sector_ccw(struct rt_nav const *n, long sector)
+static boolean walk_sector_ccw(struct rt_nav const *n, int32_t sector)
 {
-	long ring[64];
+	int32_t ring[64];
 	short count = nav_ring(n, sector, ring, 64), q;
 	real area = 0.0f;
 
@@ -304,19 +304,19 @@ static boolean walk_sector_ccw(struct rt_nav const *n, long sector)
 }
 
 /* (the last line found blocked: where, for the log) */
-static struct { long sector, link, other; unsigned short sector_flags, link_flags; real x, y; short steps; } walk_block;
+static struct { int32_t sector, link, other; unsigned short sector_flags, link_flags; real x, y; short steps; } walk_block;
 
 /* does the straight line from one point (in sector s) to another (in g) stay on the mesh - cross no link
 without a walkable sector on its other side? */
-static boolean walk_line_clear(struct rt_nav const *n, long s, real_point3d const *from, long g, real_point3d const *to)
+static boolean walk_line_clear(struct rt_nav const *n, int32_t s, real_point3d const *from, int32_t g, real_point3d const *to)
 {
-	long sector = s;
+	int32_t sector = s;
 	real t_in = 0.0f, dx = to->x - from->x, dy = to->y - from->y;
 	short guard;
 
 	for (guard = 0; guard < 512; guard++)
 	{
-		long ring[64], exit_link = NONE, other;
+		int32_t ring[64], exit_link = NONE, other;
 		short count, q;
 		real best = 2.0f;
 		struct rt_nav_link const *l;
@@ -362,18 +362,18 @@ static boolean walk_line_clear(struct rt_nav const *n, long s, real_point3d cons
 		{
 			short h = l->hint, guard = 0;
 			real_point3d cross;
-			long beyond = NONE;
+			int32_t beyond = NONE;
 			real best_gap = 0.05f;   /* (the joining link within 0.05 of the crossing: inferred) */
 
 			cross.x = from->x + best * dx, cross.y = from->y + best * dy;
 			while (h >= 0 && h < n->hint_count && guard++ < 16)
 			{
-				long join = n->hint_link[h];
+				int32_t join = n->hint_link[h];
 
 				if (n->hint_type[h] == 0 && join >= 0 && join < n->link_count)
 				{
 					struct rt_nav_link const *j = &n->links[join];
-					long side = j->left == sector ? j->right : j->right == sector ? j->left : NONE;
+					int32_t side = j->left == sector ? j->right : j->right == sector ? j->left : NONE;
 					real_point3d a, e;
 					real ex, ey, len2, u, gx, gy, gap;
 
@@ -418,11 +418,11 @@ static boolean walk_line_clear(struct rt_nav const *n, long s, real_point3d cons
 
 /* a point off the mesh (on a machine): the nearest point of a walkable sector's edge within 3 wu, a little inside
 it, and the sector (FALSE: none) */
-static boolean walk_nearest_on_mesh(struct rt_nav const *n, real_point3d const *p, real_point3d *out, long *sector_out)
+static boolean walk_nearest_on_mesh(struct rt_nav const *n, real_point3d const *p, real_point3d *out, int32_t *sector_out)
 {
-	long x0, x1, y0, y1, x, y;
+	int32_t x0, x1, y0, y1, x, y;
 	real best = 9.0f;
-	long chosen = NONE;
+	int32_t chosen = NONE;
 	real_point3d chosen_point = *p;
 
 	if (!n->grid_first)
@@ -433,11 +433,11 @@ static boolean walk_nearest_on_mesh(struct rt_nav const *n, real_point3d const *
 	{
 		for (x = x0; x <= x1; x++)
 		{
-			long cell = y * n->grid_w + x, item;
+			int32_t cell = y * n->grid_w + x, item;
 
 			for (item = n->grid_first[cell]; item < n->grid_first[cell + 1]; item++)
 			{
-				long k = n->grid_items[item], ring[64];
+				int32_t k = n->grid_items[item], ring[64];
 				short count, q;
 
 				if (!(n->sector_flags[k] & 1))
@@ -481,7 +481,7 @@ static boolean walk_nearest_on_mesh(struct rt_nav const *n, real_point3d const *
 }
 
 /* the machine under a point (a lift's deck, the tram's floor): its object, NONE none */
-static long walk_machine_under(long unit_index, real_point3d const *at)
+static int32_t walk_machine_under(int32_t unit_index, real_point3d const *at)
 {
 	real_point3d from = *at;
 	real_vector3d down = { 0.0f, 0.0f, -0.8f };
@@ -498,13 +498,13 @@ static long walk_machine_under(long unit_index, real_point3d const *at)
 	return NONE;
 }
 
-static void walk_trace_plan(long actor_index, struct actor_datum *actor, struct rt_walk *w, real_point3d const *from, char const *kind)
+static void walk_trace_plan(int32_t actor_index, struct actor_datum *actor, struct rt_walk *w, real_point3d const *from, char const *kind)
 {
 	short q;
 
 	if (walk_sw.trace)
 	{
-		fprintf(walk_sw.trace, "P,%ld,%ld,%s,%.4f,%.4f,%.4f,%.4f,%s,%d,%d", (long)game_time_get(), (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index),
+		fprintf(walk_sw.trace, "P,%d,%d,%s,%.4f,%.4f,%.4f,%.4f,%s,%d,%d", (int32_t)game_time_get(), (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index),
 			walk_name(actor->meta.unit_index), from->x, from->y, w->goal.x, w->goal.y, kind, (int)w->truncated, (int)w->count);
 		for (q = 0; q < w->count; q++)
 			fprintf(walk_sw.trace, ",%.4f,%.4f", w->points[q].x, w->points[q].y);
@@ -517,17 +517,17 @@ static void walk_trace_plan(long actor_index, struct actor_datum *actor, struct 
 
 		for (q = 0; q < w->count && at < (int)sizeof(line) - 32; q++)
 			at += snprintf(line + at, sizeof(line) - (size_t)at, " %.2f,%.2f", w->points[q].x, w->points[q].y);
-		platform_log("h2 walk: tick %ld actor %lx %s from %.2f %.2f %.2f %s%s:%s", (long)game_time_get(), (unsigned long)actor_index,
+		platform_log("h2 walk: tick %d actor %x %s from %.2f %.2f %.2f %s%s:%s", (int32_t)game_time_get(), (uint32_t)actor_index,
 			walk_name(actor->meta.unit_index), from->x, from->y, from->z, kind, w->truncated ? " (more)" : "", line);
 	}
 }
 
 /* the plan from a point to the walk's goal: TRUE made (FALSE: none - no mesh route, a route with a
 hop, or no search left this tick - this engine's own move instead) */
-static boolean walk_plan(long actor_index, struct actor_datum *actor, struct object_datum *unit, struct rt_nav *n, struct rt_walk *w,
+static boolean walk_plan(int32_t actor_index, struct actor_datum *actor, struct object_datum *unit, struct rt_nav *n, struct rt_walk *w,
 	real_point3d const *at)
 {
-	long s, g;
+	int32_t s, g;
 	real_point3d end = w->goal, off_machine;
 	boolean off_goal = FALSE;
 	real radius, push;
@@ -537,7 +537,7 @@ static boolean walk_plan(long actor_index, struct actor_datum *actor, struct obj
 	/* (on a machine, its point on the same machine: straight at it. On a machine, the point elsewhere - off the
 	lift at its top to the tram -: off it at the mesh's nearest edge first, then over the mesh) */
 	{
-		long under = walk_machine_under(actor->meta.unit_index, at);
+		int32_t under = walk_machine_under(actor->meta.unit_index, at);
 
 		if (under != NONE && w->framed && walk_machine_under(actor->meta.unit_index, &w->goal) == under)
 		{
@@ -580,7 +580,7 @@ static boolean walk_plan(long actor_index, struct actor_datum *actor, struct obj
 		return TRUE;
 	}
 	if (walk_sw.log)
-		platform_log("h2 walk: line from sector %ld to %ld blocked at %.2f %.2f after %d sectors: sector %ld's link %ld (flags %04x), other side %ld (flags %04x)",
+		platform_log("h2 walk: line from sector %d to %d blocked at %.2f %.2f after %d sectors: sector %d's link %d (flags %04x), other side %d (flags %04x)",
 			s, g, walk_block.x, walk_block.y, (int)walk_block.steps, walk_block.sector, walk_block.link, (unsigned)walk_block.link_flags, walk_block.other,
 			(unsigned)walk_block.sector_flags);
 	/* (the corridor: the sectors' A*, the foot route's rules and search budget) */
@@ -604,7 +604,7 @@ static boolean walk_plan(long actor_index, struct actor_datum *actor, struct obj
 		real_point3d left[WALK_PORTALS], right[WALK_PORTALS], corners[WALK_CORNERS];
 		unsigned char corner_side[WALK_CORNERS];
 		short count, portal_count = 0, corner_count = 0, q, kept;
-		long current = s;
+		int32_t current = s;
 
 		n->use_hops = TRUE;
 		n->filter_hops = actor_path_settings(actor_index, &n->settings);
@@ -635,7 +635,7 @@ static boolean walk_plan(long actor_index, struct actor_datum *actor, struct obj
 		left[portal_count] = *at, right[portal_count] = *at, portal_count++;
 		for (q = n->walk_crossed_count - 1; q >= 0 && portal_count < WALK_PORTALS - 1; q--)
 		{
-			long link = n->walk_crossed[q];
+			int32_t link = n->walk_crossed[q];
 			struct rt_nav_link const *l;
 			real_point3d a, e;
 
@@ -774,9 +774,9 @@ static boolean walk_plan(long actor_index, struct actor_datum *actor, struct obj
 }
 
 /* (h2_ai_actor_output) the walk of an actor on foot: TRUE when it set the actor's throttle (and facing) this tick */
-static boolean walk_drive(long actor_index, struct actor_datum *actor, struct object_datum *unit)
+static boolean walk_drive(int32_t actor_index, struct actor_datum *actor, struct object_datum *unit)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = game_time_get();
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = game_time_get();
 	struct rt_command_script *c;
 	struct rt_nav *n;
 	struct rt_walk *w;
@@ -902,15 +902,15 @@ static boolean walk_drive(long actor_index, struct actor_datum *actor, struct ob
 	{
 		if (!w->door_held)
 		{
-			long door = walk_door_ahead(unit, actor->meta.unit_index, &at, &target, 0.5f);
+			int32_t door = walk_door_ahead(unit, actor->meta.unit_index, &at, &target, 0.5f);
 
 			if (door != NONE)
 			{
 				w->door_held = TRUE, w->door = door, w->door_open_at = 0;
 				rt.walk_door_waits++;
 				if (walk_sw.log)
-					platform_log("h2 walk: tick %ld actor %lx %s waits at door %lx (position %.2f), %.2f wu off", (long)now,
-						(unsigned long)actor_index, walk_name(actor->meta.unit_index), (unsigned long)door, device_get_position(door), length);
+					platform_log("h2 walk: tick %d actor %x %s waits at door %x (position %.2f), %.2f wu off", (int32_t)now,
+						(uint32_t)actor_index, walk_name(actor->meta.unit_index), (uint32_t)door, device_get_position(door), length);
 			}
 		}
 		if (w->door_held)
@@ -925,8 +925,8 @@ static boolean walk_drive(long actor_index, struct actor_datum *actor, struct ob
 				{
 					w->door_held = FALSE;
 					if (walk_sw.log)
-						platform_log("h2 walk: tick %ld actor %lx %s: the door open 15 updates - planned again", (long)now,
-							(unsigned long)actor_index, walk_name(actor->meta.unit_index));
+						platform_log("h2 walk: tick %d actor %x %s: the door open 15 updates - planned again", (int32_t)now,
+							(uint32_t)actor_index, walk_name(actor->meta.unit_index));
 					if (!walk_plan(actor_index, actor, unit, n, w, &at))
 					{
 						w->planned = FALSE;
@@ -981,8 +981,8 @@ static boolean walk_drive(long actor_index, struct actor_datum *actor, struct ob
 				w->planned = FALSE;
 				rt.walk_yields++;
 				if (walk_sw.log)
-					platform_log("h2 walk: tick %ld actor %lx %s stalled at %.2f %.2f %.2f: this engine's move for 3 s", (long)now,
-						(unsigned long)actor_index, walk_name(actor->meta.unit_index), at.x, at.y, at.z);
+					platform_log("h2 walk: tick %d actor %x %s stalled at %.2f %.2f %.2f: this engine's move for 3 s", (int32_t)now,
+						(uint32_t)actor_index, walk_name(actor->meta.unit_index), at.x, at.y, at.z);
 				return FALSE;
 			}
 			if (!walk_plan(actor_index, actor, unit, n, w, &at))
@@ -1065,8 +1065,8 @@ static boolean walk_drive(long actor_index, struct actor_datum *actor, struct ob
 		/* (actors.c asserts a throttle within 1 on each axis: never more, never a NaN) */
 		if (!(ti == ti && tj == tj))
 		{
-			platform_log("h2 walk: actor %lx: throttle not a number (to %.3f %.3f, facing %.3f %.3f, size %.3f, target %.3f %.3f %d/%d): this engine's move",
-				(unsigned long)actor_index, dx, dy, f->i, f->j, m, target.x, target.y, (int)w->index, (int)w->count);
+			platform_log("h2 walk: actor %x: throttle not a number (to %.3f %.3f, facing %.3f %.3f, size %.3f, target %.3f %.3f %d/%d): this engine's move",
+				(uint32_t)actor_index, dx, dy, f->i, f->j, m, target.x, target.y, (int)w->index, (int)w->count);
 			w->planned = FALSE;
 			w->yield_until = now + 30;
 			return FALSE;
@@ -1090,7 +1090,7 @@ static boolean walk_drive(long actor_index, struct actor_datum *actor, struct ob
 
 /* a door machine not fully open on the leg from `at` to `target`, within `reach` wu of `at`: NONE if none. A
 line at knee and chest height against the machines alone */
-static long walk_door_ahead(struct object_datum *unit, long unit_index, real_point3d const *at, real_point3d const *target, real reach)
+static int32_t walk_door_ahead(struct object_datum *unit, int32_t unit_index, real_point3d const *at, real_point3d const *target, real reach)
 {
 	real dx = target->x - at->x, dy = target->y - at->y, length = (real)sqrt(dx * dx + dy * dy);
 	int h;
@@ -1121,13 +1121,13 @@ static long walk_door_ahead(struct object_datum *unit, long unit_index, real_poi
 }
 
 /* (h2_ai_actor_output) HALO_H2_WALK_TRACE: one row an actor on foot a tick */
-static void walk_trace_row(long actor_index, struct actor_datum *actor, struct object_datum *unit, boolean driving)
+static void walk_trace_row(int32_t actor_index, struct actor_datum *actor, struct object_datum *unit, boolean driving)
 {
 	struct rt_walk *w;
 	struct rt_command_script *c;
 	real_vector3d const *v = &unit->object.translational_velocity;
 
-	static long flushed;
+	static int32_t flushed;
 
 	if (!walk_sw.trace)
 		return;
@@ -1138,8 +1138,8 @@ static void walk_trace_row(long actor_index, struct actor_datum *actor, struct o
 	}
 	w = walk_of(actor_index, FALSE);
 	c = command_script_of_actor(actor_index);
-	fprintf(walk_sw.trace, "T,%ld,%ld,%s,%.4f,%.4f,%.4f,%.2f,%.3f,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%d\n", (long)game_time_get(),
-		(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), walk_name(actor->meta.unit_index), unit->object.position.x, unit->object.position.y,
+	fprintf(walk_sw.trace, "T,%d,%d,%s,%.4f,%.4f,%.4f,%.2f,%.3f,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%d\n", (int32_t)game_time_get(),
+		(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), walk_name(actor->meta.unit_index), unit->object.position.x, unit->object.position.y,
 		unit->object.position.z, atan2f(unit->object.forward.j, unit->object.forward.i) * 57.2957795f,
 		(real)sqrt(v->i * v->i + v->j * v->j) * TICKS_PER_SECOND, (int)driving, w ? (int)w->turning : 0,
 		w ? (int)w->index : -1, w ? (int)w->count : 0, w && w->count ? w->points[w->index].x : 0.0f, w && w->count ? w->points[w->index].y : 0.0f,
