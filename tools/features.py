@@ -164,6 +164,15 @@ def defines(sln: Any) -> list[str]:
             + [f"-DHALO_FEATURE_SETTINGS_{index}={feature.name}" for index, feature in enumerate(settings, 1)])
 
 
+def sources(sln: Any) -> list[Path]:
+    """the C sources of the features this configuration builds (each enabled
+    feature's directory; feature.json's extra sources are regular build units)"""
+    result: list[Path] = []
+    for feature in enabled(sln):
+        result.extend(sorted(feature.directory.rglob("*.c")))
+    return result
+
+
 def excluded_sources(sln: Any) -> set[str]:
     """the sources of the features this configuration leaves out (their
     directories' units; units elsewhere stay, gated by the define)"""

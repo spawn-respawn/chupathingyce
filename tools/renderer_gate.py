@@ -86,6 +86,16 @@ def log(text):
 
 # ---------- views
 
+
+def bgfx_start_line(line):
+    """whether a log line is bgfx's start line ("bgfx: Metal on Apple M4 ...,
+    window ..."), its OpenGL's too ("bgfx: OpenGL 4.3 on ..."), which the
+    OpenGL renderer's own lines don't start with"""
+    if "bgfx: " not in line or " on " not in line:
+        return False
+    rest = line.split("bgfx: ", 1)[1]
+    return "Metal" in line or "Vulkan" in line or "Direct3D" in line or (rest.startswith("OpenGL ") and ", window " in line)
+
 class View:
     """A line of the view list: `map name player`, `map name spawn <turn>
     [pitch]` or `map name camera x y z yaw pitch`; a map's own options go on
@@ -306,6 +316,7 @@ class Game:
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "HOME": str(self.folder / "home"),
             "HALO_SAVE_ROOT": str(self.folder / "saves"),
+            "HALO_CONFIG_PATH": str(self.folder / "saves" / "config.toml"),
             "HALO_DATA_ROOT": str(data),
             "HALO_UPDATE_AUTO": "false",
             "HALO_DISCORD_APPLICATION": "",
@@ -341,7 +352,7 @@ class Game:
             "HALO_EXIT_AFTER": "900",
         }
         for name in ("LD_LIBRARY_PATH", "VK_ICD_FILENAMES", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "DISPLAY",
-                     "SYSTEMROOT", "TEMP", "TMP"):
+                     "SYSTEMROOT", "TEMP", "TMP", "HALO_TEST_PORT_BASE"):
             if name in os.environ:
                 environment[name] = os.environ[name]
         if self.display:
@@ -446,7 +457,7 @@ class Game:
         """what drew: 'OpenGL', or bgfx's own line ('Metal on Apple M4 ...')"""
         text = (self.folder / "out.log").read_text(errors="replace")
         for line in text.splitlines():
-            if "bgfx: " in line and " on " in line and ("Metal" in line or "Vulkan" in line or "Direct3D" in line):
+            if bgfx_start_line(line):
                 return line.split("bgfx: ", 1)[1].split(",")[0].strip()
         return "OpenGL"
 
@@ -490,7 +501,8 @@ def settled_shot(game, name, scratch, attempts, still):
 
 
 RECORDINGS = {}
-GAME_PORT = 5150
+# (HALO_TEST_PORT_BASE=N in this environment: the copies' game port at N)
+GAME_PORT = int(os.environ.get("HALO_TEST_PORT_BASE") or 0) or 5150
 
 
 def wait_for_game_port(minutes=20):
@@ -637,7 +649,7 @@ GAP_MARKS = ("is not in the bgfx renderer yet", "(not drawn yet)")
 def gap_lines(folder, game_map):
     """what the renderer's log says it left out on a map: a setting it has
     no pass for ("anti-aliasing: fxaa is not in the bgfx renderer yet, so
-    msaa2x"), a kind of draw it skips ("bgfx: wireframe (not drawn yet)")"""
+    msaa2x"), a kind of draw it skips ("bgfx: more views than a frame has (not drawn yet)")"""
     path = folder / f"{safe(game_map)}.log"
     if not path.exists():
         return []
@@ -661,7 +673,7 @@ def kept_pictures(views, folder):
         backend = "OpenGL"
         if log_path.exists():
             for line in log_path.read_text(errors="replace").splitlines():
-                if "bgfx: " in line and " on " in line and ("Metal" in line or "Vulkan" in line or "Direct3D" in line):
+                if bgfx_start_line(line):
                     backend = line.split("bgfx: ", 1)[1].split(",")[0].strip()
                     break
             backends[game_map] = backend
@@ -909,7 +921,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path, help="where the pictures and the report go")
     parser.add_argument("--first", default="gl", help="the renderer that is the reference (default gl)")
     parser.add_argument("--second", default="bgfx", help="the renderer checked against it (default bgfx; "
-                        "d3d11 on Windows)")
+                        "d3d11 or d3d12 on Windows)")
     parser.add_argument("--views", default=str(VIEWS), help="the view list (default tools/renderer_gate_views.txt)")
     parser.add_argument("--map", action="append", dest="maps_wanted", help="only this map's views (repeatable)")
     parser.add_argument("--maps", default=os.path.expanduser("~/halo-maps/maps"),
@@ -937,6 +949,9 @@ def main():
     parser.add_argument("--max-tile", type=float, default=MAX_TILE,
                         help="the changed share allowed in any one of a 16x9 grid's parts")
     parser.add_argument("--bench", action="store_true", help="also measure frame time (tools/bench.py)")
+    parser.add_argument("--rd-hash", action="store_true",
+                        help="also check the rd_ draw hash (tools/test_rd_hash.py: it sees every part of the "
+                             "lowering, and none of the look or the window); bgfx builds")
     parser.add_argument("--bench-map", action="append", help="the maps bench.py plays (default bloodgulch)")
     parser.add_argument("--bench-runs", type=int, default=3)
     parser.add_argument("--bench-ticks", type=int, default=1800)
@@ -1080,6 +1095,16 @@ def main():
                 reasons.append(f"variant {row['variant']}/{row['key']}: {row['verdict']}"
                                + (f" ({'; '.join(row.get('reasons', []))})" if row.get("reasons") else ""))
         reasons += [f"failed: {failure}" for failure in all_failures]
+        if arguments.rd_hash and not arguments.from_pictures:
+            import test_rd_hash
+            rd_problems, rd_lines = test_rd_hash.check(binary, work=str(out / "rd-hash"), display=arguments.xvfb)
+            look_problems, look_line = test_rd_hash.check_invariance(binary, work=str(out / "rd-hash"),
+                                                                     display=arguments.xvfb)
+            for line in rd_lines + [look_line]:
+                log(f"rd hash: {line}")
+            reasons += [f"rd hash: {problem}" for problem in rd_problems + look_problems] or \
+                ["rd hash: sees every part of the lowering, and none of the look or the window"]
+            looks_ok = looks_ok and not rd_problems and not look_problems
         if looks_ok and speed_ok:
             verdict = "PASS"
         elif speed_ok is None and looks_ok:

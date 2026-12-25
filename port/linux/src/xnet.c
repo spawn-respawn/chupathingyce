@@ -393,6 +393,21 @@ int WSAAPI WSAStartup(WORD version_requested, LPWSADATA data)
 	unsigned long local;
 
 	/* here, before the game's network threads start */
+#ifndef HALO_RELEASE
+	/* (tests: HALO_TEST_PORT_BASE=N, a test game's ports 5150 to 5189 at N
+	to N + 39 on this machine - its game port N, Delta Peer's N + 10 - so
+	that test games on other bases run side by side and never see each
+	other: posix_net.c) */
+	{
+		char const *base = getenv("HALO_TEST_PORT_BASE");
+
+		if (base && atoi(base) > 0)
+		{
+			posix_socket_set_port_base(atoi(base));
+			platform_log("network: test ports from %d (HALO_TEST_PORT_BASE)", atoi(base));
+		}
+	}
+#endif
 	net_settings_read();
 	delayed_enabled();
 	p2p_initialize(local_address_setting(&local) ? local : loopback_address());
@@ -1093,9 +1108,14 @@ int WSAAPI halo_ws_recv(SOCKET socket, char *buffer, int length, int flags)
 	return result;
 }
 
+/* the most datagrams halo_ws_recvfrom drops in one call (those from a
+peer's address that are not its stand-in's) */
+#define MAXIMUM_DROPPED_PER_RECEIVE 64
+
 int WSAAPI halo_ws_recvfrom(SOCKET socket, char *buffer, int length, int flags,
 	struct sockaddr *address, int *address_length)
 {
+	int dropped;
 	int result;
 
 	if (delayed_enabled())
@@ -1105,11 +1125,18 @@ int WSAAPI halo_ws_recvfrom(SOCKET socket, char *buffer, int length, int flags,
 			xnet_count_datagram(1, result);
 		return result;
 	}
-	for (;;)
+	for (dropped = 0;; dropped++)
 	{
 		struct sockaddr_in from;
 		int from_length = (int)sizeof(from);
 
+		/* (no more than so many dropped in one call: the rest wait for the
+		next, as if none had come) */
+		if (dropped == MAXIMUM_DROPPED_PER_RECEIVE)
+		{
+			WSASetLastError(WSAEWOULDBLOCK);
+			return SOCKET_ERROR;
+		}
 		result = posix_socket_recvfrom((int)socket, buffer, length, flags, &from, &from_length);
 		/* (from a peer's address that is not its stand-in's: dropped, and the
 		next one read) */

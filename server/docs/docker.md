@@ -17,6 +17,10 @@ x64 and arm64 Linux. Docker picks the right one for your machine.
 
 The image has no game files. You bring your own maps.
 
+The image is public: pulling it needs no account or `docker login`. A
+pull that fails with `denied` means the name or tag is wrong, or the image
+isn't public. Check the name, and if it's right, tell us on Discord.
+
 You need a Linux machine that stays on, with Docker and Docker Compose.
 A small VPS or a home server works. Many one-click cloud hosts (the kind
 that run a container for you) only pass web traffic and have no UDP, so
@@ -147,7 +151,8 @@ with Docker, over SSH, as the `halo-dedicated` systemd service:
    `sounds.map` and `loc.map` to `/opt/halo-dedicated/data/maps_ce`,
    HaloMD maps to `/opt/halo-dedicated/data/maps_md`, Halo PC retail maps to
    `/opt/halo-dedicated/data/maps_pc` (the older `maps/ce/` and `md_maps`
-   are still read). An Xbox map pack goes in its own folder there: Halo
+   are still read, and so are the game's `assets_halo/` folders from 0.9.3).
+   An Xbox map pack goes in its own folder there: Halo
    CE+'s maps (its `maps` folder, `maplist.txt` included) in
    `/opt/halo-dedicated/data/maps_cex`, played in playlists as
    `<name>@cex` ([Playlists](playlists.md)). The data folder is mounted

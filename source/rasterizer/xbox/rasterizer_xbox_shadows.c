@@ -89,6 +89,7 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
+HALO2(boolean h2_shadows_level(void);)
 #ifdef HALO_64BIT
 #include "rasterizer/rasterizer_model_types.h"
 #endif
@@ -442,6 +443,18 @@ void _rasterizer_environment_shadow_model_draw(
 				vertex_buffer->type,
 				0);
 
+			/* port: a Halo 2 level's object shaders are converted as model
+			shaders that are not alpha tested. Their draw here reads no
+			texture, so the pixel's alpha is 0 and the alpha test set in
+			_rasterizer_environment_shadow_begin (over 0x7F) dropped every
+			pixel: the shadow map stayed empty and no object cast a shadow.
+			On those levels the test follows the shader's own flag. Halo CE
+			maps keep the test as it was */
+			HALO2(if (h2_shadows_level())
+			{
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE,
+					!TEST_FLAG(model->flags, _shader_model_not_alpha_tested_bit));
+			})
 			if (TEST_FLAG(model->flags, _shader_model_not_alpha_tested_bit))
 			{
 				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_PSTEXTUREMODES, 0);
@@ -552,6 +565,9 @@ void _rasterizer_environment_shadow_end(
 		carries casts one each frame it is drawn) */
 		static boolean empty_shadow_reported = FALSE;
 
+#ifdef HALO_CONSOLE_FILL_SAVERS
+		halo_d3d_scissor(NULL);
+#endif
 		if (!shadow_used && !empty_shadow_reported)
 		{
 			error(
@@ -574,6 +590,55 @@ void _rasterizer_environment_shadow_end(
 
 	return;
 }
+
+#ifdef HALO_CONSOLE_FILL_SAVERS
+/* port: an object's shadow drawn over the structure clipped to the screen
+rectangle of the box it can darken. The pass multiplies by one minus the
+shadow: the shadow map read at 0.5 + 0.5 * (forward, -left) . (point -
+position) / radius with border addressing (0 outside the square of half-size
+radius), times the linear corner fade read, clamped, at (up . d / 4 radius,
+-2 up . d / radius), which reaches 0 at either coordinate's 1: half a radius
+above the shadow's origin and four radii below it along up (the constants
+at -81 below). Outside that box the pass leaves the pixel as it was. The box
+is 10% larger (half a texel of either texture's filter), its screen
+rectangle as a light's (rasterizer_screen_box, rasterizer_xbox_environment.c).
+HALO_SHADOW_SCISSOR=0: unclipped, as before. From Lord BirchWood's Vita port */
+static void rasterizer_environment_shadow_scissor(
+	void)
+{
+	static int enabled = -1;
+	real radius = local_object_bounding_radius;
+	real_point3d centre;
+	real_vector3d axes[3];
+	float rectangle[4];
+
+	if (enabled < 0)
+	{
+		char const *setting = getenv("HALO_SHADOW_SCISSOR");
+
+		enabled = !setting || atoi(setting) != 0;
+	}
+	halo_d3d_scissor(NULL);
+	if (enabled && radius > 0.0f)
+	{
+		/* (along up from -0.5 to 4 radii: centred at 1.75, 2.25 each way,
+		10% more) */
+		centre.x = local_shadow_matrix.position.x + local_shadow_matrix.up.i * 1.75f * radius;
+		centre.y = local_shadow_matrix.position.y + local_shadow_matrix.up.j * 1.75f * radius;
+		centre.z = local_shadow_matrix.position.z + local_shadow_matrix.up.k * 1.75f * radius;
+		scale_vector3d(&local_shadow_matrix.forward, 1.1f * radius, &axes[0]);
+		scale_vector3d(&local_shadow_matrix.left, 1.1f * radius, &axes[1]);
+		scale_vector3d(&local_shadow_matrix.up, 2.5f * radius, &axes[2]);
+		if (rasterizer_screen_box(&centre, axes, rectangle))
+		{
+			halo_d3d_scissor(rectangle);
+		}
+	}
+
+	return;
+}
+
+#endif
 
 void _rasterizer_environment_shadow_draw(
 	struct shader const *shader,
@@ -832,6 +897,9 @@ void _rasterizer_environment_shadow_draw(
 					TRUE);
 				shadow_restored = TRUE;
 			}
+#ifdef HALO_CONSOLE_FILL_SAVERS
+			rasterizer_environment_shadow_scissor();
+#endif
 
 			shadow_setup = TRUE;
 		}
@@ -862,6 +930,9 @@ void _rasterizer_environment_shadow_draw(
 void _rasterizer_environment_shadows_end(
 	void)
 {
+#ifdef HALO_CONSOLE_FILL_SAVERS
+	halo_d3d_scissor(NULL);
+#endif
 	rasterizer_profile_end(_rasterizer_profile_environment_shadows);
 
 	return;
@@ -1040,6 +1111,7 @@ static void rasterizer_shadow_convolve(
 			rasterizer_shadow_convolve_pass(3, 2, (real)distance / (real)(128 * scale));
 			rasterizer_shadow_convolve_pass(2, 3, (real)distance / (real)(128 * scale));
 		}
+		HALO2({ /* port: a Halo 2 level's sun shadows (h2_shadows.h, HALO_H2_SUN_SHADOWS=1) softened more: two wider passes, to the other map and back */ extern float h2_shadows_sun_softness(void); real h2_softness = h2_shadows_sun_softness(); if (h2_softness > 0.0f) { rasterizer_shadow_convolve_pass(3, 2, 1.2f * 0.00390625f * h2_softness); rasterizer_shadow_convolve_pass(2, 3, 2.8f * 0.00390625f * h2_softness); } })
 	}
 
 	return;

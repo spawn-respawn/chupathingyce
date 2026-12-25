@@ -35,6 +35,7 @@ from .lp64_build import (
     lp64_game_flags,
 )
 from .metal_manifest import MAC_DIRS, MANIFEST, Manifest, ManifestError, drift, load, structure_problems
+from .modules import manifest
 from .ninja_syntax import Writer
 from .version import version
 
@@ -175,7 +176,7 @@ class MetalLp64Build(Lp64Build):
     searched for headers before upstream's."""
 
     def units(self, host: Lp64Host, generated_sources: list[Path]) -> list[Lp64Unit]:
-        manifest = metal_manifest()
+        metal_spec = metal_manifest()
         units = super().units(host, generated_sources)
         includes = " ".join(f"-I{self.lp64(METAL_DIR / folder)}" for folder in MAC_DIRS)
         metal_define = "-DHALO_MACOS_METAL_EXPERIMENTAL=1"
@@ -187,26 +188,26 @@ class MetalLp64Build(Lp64Build):
         for unit in units:
             rewritten = self.lp64_dir in unit.source.parents
             original = unit.source.relative_to(self.lp64_dir) if rewritten else unit.source
-            if original.parent == manifest.upstream:
+            if original.parent == metal_spec.upstream:
                 name = original.name
                 if name == "d3d8_gl.c":
                     platform_flags = unit.cflags
-                if name in manifest.replaced or name in manifest.dropped or name == "sdl_platform.c":
+                if name in metal_spec.replaced or name in metal_spec.dropped or name == "sdl_platform.c":
                     self.contract_units.append(Lp64Unit(unit.source, unit.cflags, unit.native))
-                if name in manifest.dropped:
+                if name in metal_spec.dropped:
                     continue
-                if name in manifest.replaced:
-                    replacement = manifest.replaced[name].mac
+                if name in metal_spec.replaced:
+                    replacement = metal_spec.replaced[name].mac
                     assert replacement is not None
                     unit.source = self.lp64(METAL_DIR / replacement)
-                elif name not in manifest.shared:
+                elif name not in metal_spec.shared:
                     raise SystemExit(f"{original} is not in port/macos/metal/manifest.json")
             if rewritten:
                 unit.cflags = f"{includes} {unit.cflags} {metal_define}"
             result.append(unit)
         if platform_flags is None:
             raise SystemExit("the Metal build replaces port/linux/src/d3d8_gl.c, which the build no longer compiles")
-        for source in manifest.mac_sources:
+        for source in metal_spec.mac_sources:
             result.append(Lp64Unit(self.lp64(METAL_DIR / source), f"{includes} {platform_flags} {metal_define}"))
         return result
 
@@ -238,7 +239,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         sdl_include += " ".join(bgfx_include_flags()) + " "
 
     n.comment("Native macOS build (ninja macos)")
-    manifest = metal_manifest() if metal else None
+    metal_spec = metal_manifest() if metal else None
     build_type = MetalLp64Build if metal else Lp64Build
     lp64 = build_type(n, sln, name, cc,
                      extra_roots=[METAL_DIR / folder for folder in MAC_DIRS] if metal else [])
@@ -294,20 +295,22 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             compressed_maps=True,
             lua=True,
             jolt=getattr(sln, "with_ragdolls", True),
+            # (Halo 2 mode's units: configure.py --halo2)
+            halo2=getattr(sln, "halo2", False),
             target_flags=[target],
             game_flags=MACOS_GAME_FLAGS,
             posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",
             excluded=excluded,
-            # macOS-only platform units, with the host's ABI (port/macos/src)
-            host_sources=sorted((PORT_DIR / "src").glob("*.c")),
+            # macOS-only platform units, with the host's ABI (the manifest's macos set)
+            host_sources=manifest().units("macos"),
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
         if metal:
-            assert manifest is not None
+            assert metal_spec is not None
             metal_includes = " ".join(f"-I{METAL_DIR / folder}" for folder in MAC_DIRS)
-            for relative in manifest.objc:
+            for relative in metal_spec.objc:
                 source = METAL_DIR / relative
                 obj = arch_obj_dir / source.with_suffix(".o")
                 n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={

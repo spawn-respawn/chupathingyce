@@ -8,7 +8,8 @@ bgfx's shaders are made when the game runs, from the translators' GLSL
 (port/linux/src/d3d8_bgfx.inl), so a build compiles none of them. This runs
 the build with HALO_BGFX_SHADER_CHECK (port/linux/src/d3d8_bgfx_check.inl),
 which compiles the port's own shaders, each of the game's vertex programs
-and the pixel shader of every key in the stock maps' list, through the very
+and the pixel shader of every key in the stock maps' list (and, in a build
+with Halo 2 mode, the programs of its own passes), through the very
 functions a draw's shaders go through, then stops the game before it makes a
 window:
 
@@ -16,6 +17,8 @@ window:
   each SPIR-V then checked by spirv-val when it is on the PATH (or
   --spirv-val names it);
 - Direct3D 11 (Windows): SPIRV-Cross's HLSL compiled by d3dcompiler_47.dll;
+- OpenGL (Linux, Windows): bgfx's own OpenGL renderer's GLSL 4.10, checked
+  by glslang (no driver compiles it here);
 - Metal (macOS): SPIRV-Cross's Metal source compiled by the Metal device.
 
 It needs no maps and no GPU but a Mac's Metal device. The run has its own

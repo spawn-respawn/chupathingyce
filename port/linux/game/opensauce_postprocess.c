@@ -37,7 +37,9 @@ collection or globals tag; every other map's stages return at once.
 #include "cseries.h"
 #include "errors.h"
 #include "opensauce.h"
+#include "opensauce_additive.h"
 #include "opensauce_postprocess.h"
+#include "opensauce_scripts.h"
 
 #ifdef OPENSAUCE_POSTPROCESS
 
@@ -177,7 +179,7 @@ struct pp_bloom_values
 
 /* ---------- globals */
 
-int config_boolean(const char *name);
+int config_opensauce_effects(void);
 unsigned long system_milliseconds(void);
 
 static struct
@@ -198,6 +200,11 @@ static struct
 	unsigned short bloom_flags;
 	struct pp_bloom_values bloom_current, bloom_target;
 	struct pp_linear bloom_exposure_interpolation, bloom_color_interpolation;
+	/* (size, mix amount and minimum color: each its own, as OpenSauce's
+	c_shader_instance_bloom; the maximum color's is bloom_color_) */
+	struct pp_linear bloom_size_interpolation, bloom_mix_interpolation, bloom_minimum_interpolation;
+	/* pp_unload: nothing drawn until pp_load */
+	boolean unloaded;
 	/* the frame's */
 	unsigned long last_milliseconds;
 	boolean timing;
@@ -207,6 +214,14 @@ static struct
 	float last_clip_from_world[4][4];
 	boolean last_clip_valid;
 	long frame_serial;
+	/* the motion blur's vignette (c_shader_instance_motionblur's): toward 1
+	while the player has control on foot, else 0, over a quarter second */
+	real motion_blur_vignette;
+	unsigned long motion_blur_milliseconds;
+	boolean motion_blur_timing;
+	/* the objects' depth kept this frame (opensauce_postprocess_objects_drawn):
+	without it the blur isn't drawn, as it would smear the weapon */
+	boolean motion_blur_objects;
 } pp;
 
 /* ---------- private code */
@@ -613,18 +628,43 @@ static void pp_prepare(void)
 		struct pp_effect *effect = &pp.effects[index];
 		short instance_index;
 
+		char why[160];
+
 		effect->valid = effect->instance_count > 0;
+		/* (why not, said as it is: its tag, a shader of it, or a shader's
+		compiled effect) */
+		if (!effect->tag)
+			snprintf(why, sizeof(why), "its effect_postprocess_generic tag is missing");
+		else
+			snprintf(why, sizeof(why), "it has no shaders");
 		for (instance_index = 0; instance_index < effect->instance_count; instance_index++)
 		{
 			struct pp_shader_instance *instance = &effect->instances[instance_index];
+			struct pp_shader const *shader = instance->shader != NONE ? &pp.shaders[instance->shader] : NULL;
 
-			if (instance->shader == NONE || !pp.shaders[instance->shader].valid)
-				effect->valid = FALSE;
+			if (shader && shader->valid)
+				continue;
+			if (effect->valid)
+			{
+				if (!shader)
+					snprintf(why, sizeof(why), "its shader %d is not one of the collection's", (int)instance_index);
+				else if (!shader->root || !shader->technique)
+					snprintf(why, sizeof(why), "its shader %d has no base or technique to draw with",
+						(int)instance_index);
+				else if (shader->root->shader_code_binary.size <= 0)
+					snprintf(why, sizeof(why), "its shader %d has no compiled effect", (int)instance_index);
+				else if (shader->effect == NONE)
+					snprintf(why, sizeof(why), "its shader %d's effect did not load", (int)instance_index);
+				else
+					snprintf(why, sizeof(why), "its shader %d sets a parameter its effect hasn't",
+						(int)instance_index);
+			}
+			effect->valid = FALSE;
 		}
 		if (!effect->valid)
 		{
-			pp_log("effect %d ('%.32s') can't be drawn: it has no shaders, or one did not load (said above)",
-				(int)index, effect->collection_effect ? effect->collection_effect->name : "");
+			pp_log("effect %d ('%.32s') can't be drawn: %s",
+				(int)index, effect->collection_effect ? effect->collection_effect->name : "", why);
 		}
 	}
 }
@@ -637,6 +677,29 @@ static boolean pp_player_in_vehicle(void)
 	struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 
 	return unit && unit->object.parent_object_index != NONE;
+}
+
+/* the motion blur's vignette now (c_shader_instance_motionblur::
+UpdateShaderInstance): toward 1 while the local player has control (a unit,
+no cinematic) and is on foot, else toward 0, a quarter second either way */
+static real pp_motion_blur_vignette(void)
+{
+	unsigned long now = system_milliseconds();
+	real delta = pp.motion_blur_timing ? (real)(now - pp.motion_blur_milliseconds) / 1000.0f : 0.0f;
+	long player_index = player_data ? local_player_get_player_index(0) : NONE;
+	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
+	boolean control = player && player->unit_index != NONE && !cinematic_in_progress() && !pp_player_in_vehicle();
+	real target = control ? 1.0f : 0.0f;
+
+	pp.motion_blur_timing = TRUE;
+	pp.motion_blur_milliseconds = now;
+	if (delta < 0.0f || delta > 1.0f)
+		delta = 0.0f;
+	if (pp.motion_blur_vignette < target)
+		pp.motion_blur_vignette = MIN(target, pp.motion_blur_vignette + delta / 0.25f);
+	else
+		pp.motion_blur_vignette = MAX(target, pp.motion_blur_vignette - delta / 0.25f);
+	return pp.motion_blur_vignette;
 }
 
 /* an activation control's value (c_effect_instance_generic::
@@ -742,6 +805,9 @@ static void pp_update(void)
 	}
 	pp_linear_update(&pp.bloom_exposure_interpolation, delta);
 	pp_linear_update(&pp.bloom_color_interpolation, delta);
+	pp_linear_update(&pp.bloom_size_interpolation, delta);
+	pp_linear_update(&pp.bloom_mix_interpolation, delta);
+	pp_linear_update(&pp.bloom_minimum_interpolation, delta);
 }
 
 /* an instance's effect drawn (c_effect_postprocess::Render) */
@@ -800,14 +866,20 @@ static boolean pp_instance_draw(struct pp_instance const *instance)
 static void pp_bloom_values_now(struct pp_bloom_values *values)
 {
 	real exposure = pp.bloom_exposure_interpolation.value, color = pp.bloom_color_interpolation.value;
+	real size = pp.bloom_size_interpolation.value, mix = pp.bloom_mix_interpolation.value;
+	real minimum = pp.bloom_minimum_interpolation.value;
 	short index;
 
 	*values = pp.bloom_current;
 	values->exposure = pp.bloom_current.exposure + (pp.bloom_target.exposure - pp.bloom_current.exposure) * exposure;
+	values->size = pp.bloom_current.size + (pp.bloom_target.size - pp.bloom_current.size) * size;
+	values->mix_amount = pp.bloom_current.mix_amount + (pp.bloom_target.mix_amount - pp.bloom_current.mix_amount) * mix;
 	for (index = 0; index < 3; index++)
 	{
 		values->maximum[index] = pp.bloom_current.maximum[index] +
 			(pp.bloom_target.maximum[index] - pp.bloom_current.maximum[index]) * color;
+		values->minimum[index] = pp.bloom_current.minimum[index] +
+			(pp.bloom_target.minimum[index] - pp.bloom_current.minimum[index]) * minimum;
 	}
 }
 
@@ -852,6 +924,12 @@ int opensauce_postprocess_active(void)
 	return pp.loaded && opensauce_map_active();
 }
 
+int opensauce_postprocess_drawn(void)
+{
+	return pp.loaded && opensauce_map_active() && config_opensauce_effects() &&
+		halo_opensauce_pp_available();
+}
+
 void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 {
 	long tag_index;
@@ -889,6 +967,9 @@ void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 			pp.bloom_target = pp.bloom_current;
 			pp_linear_begin(&pp.bloom_exposure_interpolation, 0.0f);
 			pp_linear_begin(&pp.bloom_color_interpolation, 0.0f);
+			pp_linear_begin(&pp.bloom_size_interpolation, 0.0f);
+			pp_linear_begin(&pp.bloom_mix_interpolation, 0.0f);
+			pp_linear_begin(&pp.bloom_minimum_interpolation, 0.0f);
 		}
 	}
 	if (pp.collection)
@@ -1016,8 +1097,8 @@ void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count)
 	{
 		pp_log("%d shaders, %d effects, %d effect instances%s; drawn %s", (int)pp.shader_count, (int)pp.effect_count,
 			(int)pp.instance_count, pp.has_bloom ? ", and bloom" : "",
-			config_boolean("display.opensauce_post_processing") ? "by the OpenGL or bgfx renderer" :
-			"never (display.opensauce_post_processing is off)");
+			config_opensauce_effects() ? "by the OpenGL or bgfx renderer" :
+			"never (display.opensauce_effects is off)");
 	}
 }
 
@@ -1032,10 +1113,17 @@ void opensauce_postprocess_render_stage(int stage, struct render_frustum const *
 	short y1)
 {
 	int stages[3], stage_count = 0, index;
+	/* the map's own look (its collection and bloom), drawn unless
+	display.opensauce_effects is off; and OpenSauce's motion blur, the
+	player's (opensauce_additive.c), on any OpenSauce map */
+	boolean effects;
+	real motion_blur_amount;
 
-	if (!pp.loaded || !opensauce_map_active())
+	if (!opensauce_map_active() || pp.unloaded)
 		return;
-	if (!config_boolean("display.opensauce_post_processing"))
+	effects = pp.loaded && config_opensauce_effects();
+	motion_blur_amount = opensauce_additive_motion_blur_amount();
+	if (!effects && motion_blur_amount <= 0.0f)
 		return;
 	if (!halo_opensauce_pp_available())
 	{
@@ -1087,8 +1175,25 @@ void opensauce_postprocess_render_stage(int stage, struct render_frustum const *
 		int current = stages[index];
 		short instance_index;
 		boolean begun = FALSE;
+		/* (a script may turn the map's effects off, as OpenSauce's
+		pp_internal_post_processes_enabled does: the bloom stays) */
+		short instance_count = effects && opensauce_script_global_boolean("pp_internal_post_processes_enabled",
+			TRUE) ? pp.instance_count : 0;
 
-		for (instance_index = 0; instance_index < pp.instance_count; instance_index++)
+		/* the motion blur, first at its stage (OpenSauce's systems' order:
+		PostProcessing_Systems.inl) */
+		if (motion_blur_amount > 0.0f && current == _opensauce_pp_stage_blur && pp.motion_blur_objects)
+		{
+			real vignette = pp_motion_blur_vignette();
+
+			pp.motion_blur_objects = FALSE;
+			if (halo_opensauce_pp_stage_begin(&pp.frame, current))
+			{
+				begun = TRUE;
+				halo_opensauce_pp_motion_blur((float)motion_blur_amount, (float)vignette);
+			}
+		}
+		for (instance_index = 0; instance_index < instance_count; instance_index++)
 		{
 			struct pp_instance const *instance = &pp.instances[instance_index];
 
@@ -1115,7 +1220,7 @@ void opensauce_postprocess_render_stage(int stage, struct render_frustum const *
 			}
 		}
 		/* the bloom: before the HUD, or after it */
-		if (pp.has_bloom && current == (TEST_FLAG(pp.bloom_flags, _pp_bloom_after_hud_bit) ?
+		if (effects && pp.has_bloom && current == (TEST_FLAG(pp.bloom_flags, _pp_bloom_after_hud_bit) ?
 			_opensauce_pp_stage_pre_ui : _opensauce_pp_stage_pre_hud))
 		{
 			struct pp_bloom_values values;
@@ -1138,6 +1243,17 @@ void opensauce_postprocess_render_stage(int stage, struct render_frustum const *
 			}
 		}
 	}
+}
+
+void opensauce_postprocess_objects_drawn(struct render_frustum const *frustum)
+{
+	pp.motion_blur_objects = FALSE;
+	if (!frustum || !opensauce_map_active() || pp.unloaded || opensauce_additive_motion_blur_amount() <= 0.0f ||
+		!halo_opensauce_pp_available())
+	{
+		return;
+	}
+	pp.motion_blur_objects = halo_opensauce_pp_object_depth((float)frustum->z_near, (float)frustum->z_far) != 0;
 }
 
 void opensauce_postprocess_set_instance_active(short instance, int active)
@@ -1241,6 +1357,138 @@ void opensauce_postprocess_bloom_set_exposure(float exposure, float time)
 	pp.bloom_current.exposure = now.exposure;
 	pp.bloom_target.exposure = exposure;
 	pp_linear_begin(&pp.bloom_exposure_interpolation, time);
+}
+
+void opensauce_postprocess_bloom_set_size(float size, float time)
+{
+	struct pp_bloom_values now;
+
+	pp_bloom_values_now(&now);
+	pp.bloom_current.size = now.size;
+	pp.bloom_target.size = size;
+	pp_linear_begin(&pp.bloom_size_interpolation, time);
+}
+
+void opensauce_postprocess_bloom_set_mix_amount(float mix_amount, float time)
+{
+	struct pp_bloom_values now;
+
+	pp_bloom_values_now(&now);
+	pp.bloom_current.mix_amount = now.mix_amount;
+	pp.bloom_target.mix_amount = mix_amount;
+	pp_linear_begin(&pp.bloom_mix_interpolation, time);
+}
+
+void opensauce_postprocess_bloom_set_minimum_color(float const color[3], float time)
+{
+	struct pp_bloom_values now;
+
+	pp_bloom_values_now(&now);
+	memcpy(pp.bloom_current.minimum, now.minimum, sizeof(now.minimum));
+	memcpy(pp.bloom_target.minimum, color, sizeof(pp.bloom_target.minimum));
+	pp_linear_begin(&pp.bloom_minimum_interpolation, time);
+}
+
+/* (names compared whole, as OpenSauce's strcmp; the tags' are 32
+characters, not always ended) */
+static boolean pp_name_is(char const tag_name[32], char const *name)
+{
+	return name && strlen(name) < 32 ? !strncmp(tag_name, name, 32) : FALSE;
+}
+
+short opensauce_postprocess_effect_index(char const *name)
+{
+	short index;
+
+	for (index = 0; index < pp.effect_count; index++)
+	{
+		if (pp.effects[index].collection_effect && pp_name_is(pp.effects[index].collection_effect->name, name))
+			return index;
+	}
+	return NONE;
+}
+
+short opensauce_postprocess_instance_index(char const *name)
+{
+	short index;
+
+	for (index = 0; index < pp.instance_count; index++)
+	{
+		if (pp.instances[index].tag && pp_name_is(pp.instances[index].tag->name, name))
+			return index;
+	}
+	return NONE;
+}
+
+/* (the effect's index checked against the instances' count, as OpenSauce
+checks it: c_system_internal) */
+static boolean pp_effect_index_valid(short effect)
+{
+	return effect >= 0 && effect < pp.instance_count && effect < pp.effect_count;
+}
+
+short opensauce_postprocess_variable_index(short effect, char const *name)
+{
+	struct opensauce_postprocess_collection_effect const *collection_effect;
+	long index;
+
+	if (!pp_effect_index_valid(effect) || !(collection_effect = pp.effects[effect].collection_effect))
+		return NONE;
+	for (index = 0; index < collection_effect->script_variables.count; index++)
+	{
+		struct opensauce_postprocess_script_variable const *variable =
+			pp_block_element(&collection_effect->script_variables, index, sizeof(*variable));
+
+		if (variable && pp_name_is(variable->script_variable_name, name))
+			return (short)index;
+	}
+	return NONE;
+}
+
+short opensauce_postprocess_instance_fade_direction(short instance)
+{
+	struct pp_instance const *effect_instance;
+
+	if (instance < 0 || instance >= pp.instance_count)
+		return 0;
+	effect_instance = &pp.instances[instance];
+	if (effect_instance->fade_current == effect_instance->fade_end)
+		return NONE;
+	return effect_instance->fade_start < effect_instance->fade_end ? 1 : 0;
+}
+
+int opensauce_postprocess_effect_valid(short effect)
+{
+	return pp_effect_index_valid(effect) && pp.effects[effect].valid;
+}
+
+void opensauce_postprocess_set_variable_boolean(short effect, short variable, int value, float time)
+{
+	unsigned long words[4] = { 0, 0, 0, 0 };
+
+	words[0] = value ? 1 : 0;
+	if (effect >= 0 && effect < pp.effect_count && variable >= 0 && variable < pp.effects[effect].script_variable_count &&
+		pp.effects[effect].script_variables[variable] &&
+		pp.effects[effect].script_variables[variable]->tag->value_type != _opensauce_pp_value_boolean)
+	{
+		return;
+	}
+	pp_variable_set(effect, variable, words, time);
+}
+
+void opensauce_postprocess_set_shader_instance_active(short effect, short shader_instance, int active)
+{
+	if (!pp_effect_index_valid(effect) || shader_instance < 0 || shader_instance >= pp.effects[effect].instance_count)
+		return;
+	pp.effects[effect].instances[shader_instance].active = active != 0;
+}
+
+void opensauce_postprocess_set_loaded(int loaded)
+{
+	if (pp.unloaded == !loaded)
+		return;
+	pp.unloaded = !loaded;
+	pp_log("%s by the map's scripts (pp_%s)", loaded ? "drawn again" : "not drawn", loaded ? "load" : "unload");
 }
 
 #endif

@@ -375,6 +375,12 @@ long cluster_get_first_noncollideable_object(long *reference_index, short cluste
 long cluster_get_next_noncollideable_object(long *reference_index);
 long cluster_get_first_collideable_object(long *reference_index, short cluster_index);
 long cluster_get_next_collideable_object(long *reference_index);
+#ifdef HALO_CONSOLE_COLLISION_CACHES
+/* port: the cluster's collideable objects, in the order the two above walk
+them, put in object_indices; NONE (walk them so) for more than maximum
+(cluster_partition_get_cluster_datums) */
+long cluster_get_collideable_objects(short cluster_index, long *object_indices, long maximum);
+#endif
 #ifdef HALO_PORT_CLUSTER_OBJECT_LISTS
 /* port: the changes to the cluster's list of collideable objects so far
 (object_bounds_cache.c) */
@@ -480,7 +486,8 @@ boolean object_force_inside_bsp(long object_index, real_point3d const *known_goo
 /* port: exclude the shooter when validating a muzzle-origin projectile. */
 boolean object_force_inside_bsp_ignoring(long object_index, real_point3d const *known_good_point, long ignore_object_index);
 void object_compute_node_matrices_recursive(long object_index);
-long object_new_from_scenario(struct scenario_object_datum *scenario_object, struct tag_block *palette);
+/* port: scenery_index identifies an automatic placement across BSP switches. */
+long object_new_from_scenario(struct scenario_object_datum *scenario_object, struct tag_block *palette, short scenery_index);
 void object_attach_to_marker(long parent_object_index, char const *parent_marker_name, long child_object_index, char const *child_marker_name);
 long object_new_by_name(short name_index);
 void objects_scripting_attach(long parent_object_index, char const *parent_marker_name, long child_object_index, char const *child_marker_name);

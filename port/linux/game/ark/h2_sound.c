@@ -1143,8 +1143,7 @@ of gives the distances its playback record leaves out. `minimum` and
 each one's distance bounds at +24 and gain bounds (dB) at +32 - the gain a
 sound of the class plays at, its lower bound at scale 0 and its upper at
 scale 1 (Halo 2's sound_definition_gain_lower/upper add them to the sound's
-own gain modifiers: halo2-upstream-work src/unknown_218c60.cpp; the sound's
-scale picks between them, src/unknown_124f90.cpp function_1251e0) */
+own gain modifiers; the sound's scale picks between them) */
 struct h2_sound_classes
 {
 	float minimum[SOUND_CLASS_COUNT];
@@ -3171,7 +3170,12 @@ void h2_sounds_map_loaded(
 		(unsigned long)pending_count * sizeof(struct sound_pitch_range) +
 		(unsigned long)pending_permutation_count * sizeof(struct sound_permutation) +
 		(unsigned long)loop_plan_count * LOOP_TRACKS * sizeof(struct looping_sound_track) + 64;
-	h2_sound_globals.arena = (byte *)halo_custom_edition_memory_alloc(arena_bytes + H2_SOUND_CODEC_WORK_BYTES + 16);
+	/* (port: the level's memory window when it has room, else the C heap -
+	h2_level.c's, as the sound loader's map pieces are; this tree has no
+	Custom Edition memory of its own for it) */
+	h2_sound_globals.arena = (byte *)h2_level_window_alloc(arena_bytes + H2_SOUND_CODEC_WORK_BYTES + 16);
+	if (!h2_sound_globals.arena)
+		h2_sound_globals.arena = (byte *)malloc(arena_bytes + H2_SOUND_CODEC_WORK_BYTES + 16);
 	if (!h2_sound_globals.arena)
 	{
 		platform_log("h2 sound: no room for the sound tables; the level keeps its stand-in sounds");
@@ -3331,8 +3335,7 @@ void h2_sounds_map_loaded(
 					maximum = p->group_maximum;
 				}
 				/* (a sound scenery placement's override distance bounds: Halo 2's
-				sound_get_minimum_distance takes a sound's override first,
-				halo2-upstream-work src/unknown_124f90.cpp) */
+				sound_get_minimum_distance takes a sound's override first) */
 				if (rows[p->row].distance_minimum > 0.f && rows[p->row].distance_maximum > rows[p->row].distance_minimum)
 				{
 					minimum = rows[p->row].distance_minimum;
@@ -3344,8 +3347,7 @@ void h2_sounds_map_loaded(
 					d->maximum_distance = maximum;
 				}
 			}
-			/* Halo 2's gain for the sound (halo2-upstream-work src/unknown_124f90.cpp
-			function_126000 and function_1251e0, src/unknown_218c60.cpp): its
+			/* Halo 2's gain for the sound: its
 			playback parameters' gain base, plus, picked by its scale (0 to 1)
 			between the lower and upper bound, its class's gain bounds added to
 			its own gain modifier bounds - in decibels, all of them. Here: the
@@ -3592,7 +3594,7 @@ done:
 	{
 		if (h2_sound_globals.arena)
 		{
-			halo_custom_edition_memory_free(h2_sound_globals.arena);
+			h2_level_window_free(h2_sound_globals.arena, h2_sound_globals.arena_bytes);
 			h2_sound_globals.arena = NULL;
 		}
 		h2_sound_globals.sources = NULL;
@@ -3723,7 +3725,7 @@ void h2_sounds_unloaded(void)
 		h2_gestalt_close(h2_voice.gestalt);
 	memset(&h2_voice, 0, sizeof(h2_voice));
 	if (h2_sound_globals.arena)
-		halo_custom_edition_memory_free(h2_sound_globals.arena);
+		h2_level_window_free(h2_sound_globals.arena, h2_sound_globals.arena_bytes);
 	h2_sound_globals.arena = NULL;
 	h2_sound_globals.arena_bytes = 0;
 	h2_sound_globals.sources = NULL;

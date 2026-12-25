@@ -231,7 +231,9 @@ static struct hud_nav_point_player_datum *nav_point_data;
 
 /* ---------- private code */
 
-short find_nav_point(
+/* port: find_nav_point's search, with no error for a nav point the map's
+HUD does not have */
+short hud_nav_point_index(
 	char const *name)
 {
 	short nav_index = NONE;
@@ -252,6 +254,15 @@ short find_nav_point(
 			}
 		}
 	}
+
+	return nav_index;
+}
+
+short find_nav_point(
+	char const *name)
+{
+	/* port: its search is hud_nav_point_index's */
+	short nav_index = hud_nav_point_index(name);
 
 	if (nav_index==NONE)
 	{
@@ -708,11 +719,138 @@ short hud_get_nav_point_render_type(
 	return render_type;
 }
 
+#ifdef HALO_CUSTOM_EDITION
+#include "opensauce.h"
+
+boolean hud_numbers_unscaled_size(short characters, real *width, real *height);
+
+/* port: an OpenSauce map's waypoints (SPV3's), often several close
+together, stacked their distance labels into one block no one could read.
+On those maps alone, a frame's labels are held while its waypoints are drawn
+(hud_render_nav_points), then drawn nearest first, leaving out each that
+would cover one already drawn. Every other map draws each label with its
+arrow, as the Xbox did. */
+enum
+{
+	HUD_NAV_POINT_LABELS_MAXIMUM = MAXIMUM_NUMBER_OF_NAV_POINTS,
+	/* (three digits, the point, one more digit and the "m") */
+	HUD_NAV_POINT_LABEL_CHARACTERS = 6,
+};
+
+struct hud_nav_point_label
+{
+	struct hud_absolute_placement_definition placement;
+	struct number_hud_element_definition numbers;
+	short value;
+	short decimal_value;
+	real distance;
+};
+
+static struct
+{
+	boolean holding;
+	short count;
+	struct hud_nav_point_label labels[HUD_NAV_POINT_LABELS_MAXIMUM];
+} hud_nav_point_labels;
+
+static void hud_nav_point_labels_draw(
+	short local_player_index)
+{
+	struct hud_nav_point_label *labels = hud_nav_point_labels.labels;
+	short count = hud_nav_point_labels.count;
+	short drawn[HUD_NAV_POINT_LABELS_MAXIMUM];
+	short drawn_count = 0;
+	short index;
+	real width = 0.0f;
+	real height = 0.0f;
+	boolean sized = hud_numbers_unscaled_size(HUD_NAV_POINT_LABEL_CHARACTERS, &width, &height);
+
+	hud_nav_point_labels.holding = FALSE;
+	hud_nav_point_labels.count = 0;
+	/* (nearest first) */
+	for (index = 1; index < count; index++)
+	{
+		struct hud_nav_point_label label = labels[index];
+		short at = index;
+
+		while (at > 0 && labels[at - 1].distance > label.distance)
+		{
+			labels[at] = labels[at - 1];
+			at--;
+		}
+		labels[at] = label;
+	}
+	for (index = 0; index < count; index++)
+	{
+		struct hud_nav_point_label const *label = &labels[index];
+		short other;
+
+		for (other = 0; sized && other < drawn_count; other++)
+		{
+			struct hud_nav_point_label const *shown = &labels[drawn[other]];
+
+			if (fabs((real)(label->numbers.placement.offset.x - shown->numbers.placement.offset.x)) < width &&
+				fabs((real)(label->numbers.placement.offset.y - shown->numbers.placement.offset.y)) < height)
+			{
+				break;
+			}
+		}
+		if (sized && other < drawn_count)
+			continue;
+		hud_draw_numbers(local_player_index, &label->placement, &label->numbers, label->value,
+			label->decimal_value, 0, 0, 0.0f);
+		drawn[drawn_count++] = index;
+	}
+}
+#endif
+
+/* port: a nav point's arrow and its sprite for a view: the arrow's own, or,
+when it has none for that view, the fallback's (its sprite, bounds and
+style together); NULL for neither */
+static struct hud_waypoint_arrow *hud_nav_point_arrow(
+	short nav_index,
+	short waypoint_type,
+	char const *fallback_name,
+	struct bitmap_data const **bitmap,
+	real_rectangle2d const **clip)
+{
+	long bitmap_group_index = hud_globals->waypoint.arrow_bitmap.index;
+
+	while (nav_index >= 0 && nav_index < hud_globals->waypoint.arrows.count)
+	{
+		struct hud_waypoint_arrow *arrow = TAG_BLOCK_GET_ELEMENT(
+			&hud_globals->waypoint.arrows, nav_index, struct hud_waypoint_arrow);
+
+		*bitmap = NULL;
+		*clip = NULL;
+		hud_retrieve_bitmap_and_bounding_rect(bitmap_group_index, arrow->sequence_indices[waypoint_type], 0, bitmap, clip);
+		if (*bitmap && *clip)
+			return arrow;
+		if (!fallback_name)
+			break;
+		nav_index = hud_nav_point_index(fallback_name);
+		fallback_name = NULL;
+	}
+	return NULL;
+}
+
 void custom_render_nav_point(
 	short local_player_index,
 	real_point3d const *position,
 	short nav_index,
 	short waypoint_type)
+{
+	/* port: a goal's with an arrow in every view, its own alone */
+	hud_render_nav_point(local_player_index, position, nav_index, waypoint_type, FALSE, NULL);
+}
+
+void hud_render_nav_point(
+	short local_player_index,
+	real_point3d const *position,
+	short nav_index,
+	short waypoint_type,
+	boolean in_view_only,
+	char const *fallback_name)
 {
 	long return_eip = get_return_eip();
 	long stack_buffer[STACK_BUFFER_LENGTH];
@@ -727,6 +865,9 @@ void custom_render_nav_point(
 	real horizontal_component;
 	real radius_product;
 	real theta;
+	/* port: an arrow at the screen's edge's turn, for a fallback arrow's own
+	rotation flag */
+	real edge_theta = 0.0f;
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
@@ -817,9 +958,10 @@ void custom_render_nav_point(
 		screen_position.x *= scale;
 		screen_position.y *= scale;
 
+		edge_theta = -arctangent(screen_position.x, screen_position.y);
 		if (!TEST_FLAG(arrow->flags, _hud_waypoint_dont_rotate_offscreen_bit))
 		{
-			theta = -arctangent(screen_position.x, screen_position.y);
+			theta = edge_theta;
 		}
 	}
 
@@ -833,17 +975,41 @@ void custom_render_nav_point(
 		615,
 		waypoint_type!=NONE);
 
+	/* port: a goal in view only has no arrow at the screen's edge */
+	if (in_view_only && waypoint_type==_waypoint_off_screen)
+		return;
+	HALO2({ extern short h2_hud_nav_point_arrow(char const *); extern int h2_hud_nav_point_draw(short, short, short, real, real, real, real); short h2_arrow = h2_hud_nav_point_arrow(arrow->name); if (h2_arrow != NONE) { h2_hud_nav_point_draw(local_player_index, h2_arrow, waypoint_type, screen_position.x, screen_position.y, waypoint_type==_waypoint_off_screen ? edge_theta : 0.0f, distance); return; } /* port: a Halo 2 level's multiplayer goal as Halo 2's waypoint arrow of its kind, no distance (h2_hud.c) */ })
+
 	{
 		long bitmap_group_index = hud_globals->waypoint.arrow_bitmap.index;
 		struct bitmap_data const *bitmap = NULL;
 		real_rectangle2d const *clip = NULL;
 
-		hud_retrieve_bitmap_and_bounding_rect(
-			bitmap_group_index,
-			arrow->sequence_indices[waypoint_type],
-			0,
-			&bitmap,
-			&clip);
+		/* port: with a fallback, the first of the arrow and it that has a
+		sprite for the view, at its own rotation */
+		if (fallback_name)
+		{
+			struct hud_waypoint_arrow *chosen = hud_nav_point_arrow(nav_index, waypoint_type, fallback_name,
+				&bitmap, &clip);
+
+			if (!chosen)
+				return;
+			if (chosen != arrow)
+			{
+				arrow = chosen;
+				theta = waypoint_type==_waypoint_off_screen &&
+					!TEST_FLAG(arrow->flags, _hud_waypoint_dont_rotate_offscreen_bit) ? edge_theta : 0.0f;
+			}
+		}
+		else
+		{
+			hud_retrieve_bitmap_and_bounding_rect(
+				bitmap_group_index,
+				arrow->sequence_indices[waypoint_type],
+				0,
+				&bitmap,
+				&clip);
+		}
 
 		if (bitmap && _texture_cache_bitmap_get_hardware_format(
 			(struct bitmap_data *)bitmap, FALSE, TRUE))
@@ -927,6 +1093,23 @@ void custom_render_nav_point(
 							fabs(decimal_modulus*distance),
 							decimal_modulus));
 
+#ifdef HALO_CUSTOM_EDITION
+					if (hud_nav_point_labels.holding)
+					{
+						if (hud_nav_point_labels.count < HUD_NAV_POINT_LABELS_MAXIMUM)
+						{
+							struct hud_nav_point_label *label =
+								&hud_nav_point_labels.labels[hud_nav_point_labels.count++];
+
+							label->placement = placement;
+							label->numbers = numbers;
+							label->value = (short)fast_ftol_C(distance);
+							label->decimal_value = decimal_value;
+							label->distance = distance;
+						}
+					}
+					else
+#endif
 					hud_draw_numbers(
 						local_player_index,
 						&placement,
@@ -957,7 +1140,10 @@ void hud_render_nav_points(
 	{
 		struct hud_nav_point_player_datum *datum = get_nav_point_datum(local_player_index);
 		short nav_point_index;
-
+#ifdef HALO_CUSTOM_EDITION
+		hud_nav_point_labels.holding = opensauce_map_active();
+		hud_nav_point_labels.count = 0;
+#endif
 		for (nav_point_index = 0; nav_point_index<MAXIMUM_NUMBER_OF_NAV_POINTS; nav_point_index++)
 		{
 			struct hud_nav_point_datum *nav_point = &datum->nav_points[nav_point_index];
@@ -1043,9 +1229,14 @@ void hud_render_nav_points(
 				nav_point->nav_index,
 				nav_point->screen_type);
 		}
+#ifdef HALO_CUSTOM_EDITION
+		if (hud_nav_point_labels.holding)
+			hud_nav_point_labels_draw(local_player_index);
+#endif
 	}
 
 	game_engine_render_nav_points(local_player_index);
+	HALO2({ extern void h3_hud_waypoints_players(short local_player_index); h3_hud_waypoints_players(local_player_index); /* port: a Halo 3 level's teammates' waypoints (h3_hud_waypoints.c) */ })
 	/* port: MCC campaign markers have separate state (mcc_campaign.c). */
 	{
 		mcc_campaign_render(local_player_index);

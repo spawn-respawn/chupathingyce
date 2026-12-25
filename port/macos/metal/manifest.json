@@ -224,7 +224,27 @@
       "xbox_xapi.c",
       "xinput_sdl.c",
       "xiso.c",
-      "xnet.c"
+      "xnet.c",
+      "capture_clips_vaapi.c",
+      "ce_client.c",
+      "ce_correction.c",
+      "ce_deltas.c",
+      "ce_game_state.c",
+      "ce_input.c",
+      "ce_join.c",
+      "ce_map_checksum.c",
+      "ce_objects_read.c",
+      "ce_reader.c",
+      "ce_settings.c",
+      "ce_wire.c",
+      "game_files.c",
+      "halo2_files.c",
+      "map_facts.c",
+      "modern_lighting.c",
+      "posix_modern_lighting_rt.c",
+      "spv3_updates.c",
+      "test_virtual_pad.c",
+      "title_overrides.c"
     ]
   },
   "headers": {

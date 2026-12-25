@@ -1101,6 +1101,13 @@ static void bsp2d_check(
 			bsp->bsp2d_references.count);
 		bsp->bsp2d_references.count = 0;
 	}
+	/* (past the marks' room - a Halo 3: ODST level's, whose count was kept past the game's 65535: tag_validate.c) */
+	if (bsp->bsp2d.nodes.count > MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP)
+	{
+		tag_validate_correct(validation, "has %ld bsp2d nodes, more than %ld: cut", bsp->bsp2d.nodes.count,
+			(long)MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP);
+		bsp->bsp2d.nodes.count = MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP;
+	}
 	bsp_visited_clear(bsp->bsp2d.nodes.count);
 	for (reference_index = 0; reference_index < bsp->bsp2d_references.count; reference_index++)
 	{
@@ -1657,7 +1664,7 @@ static boolean structure_bsp_check(
 	for (index = 0; index < structure_bsp->breakable_surfaces.count; index++)
 	{
 		struct structure_breakable_surface *breakable_surface =
-			(struct structure_breakable_surface *)xbox_pointer(structure_bsp->breakable_surfaces.address) + index;
+			(struct structure_breakable_surface *)xbox_pointer(structure_bsp->breakable_surfaces.address) + index; HALO2(if (breakable_surface->unused[0] == 0x696E7374 /* a Halo 2 instance's pane, Ark's BREAKABLE_SURFACE_PORT_INSTANCE_MARK: no surface of the structure seeds it, kept NONE */ && breakable_surface->collision_surface_index == NONE) continue;)
 
 		if (breakable_surface->collision_surface_index < 0 || breakable_surface->collision_surface_index >= surface_count)
 		{
