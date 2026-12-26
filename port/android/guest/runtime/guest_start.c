@@ -7,13 +7,19 @@ a stack in guest memory. This sets up musl (thread pointer, environment,
 page size), runs the image's constructors and calls the game's main().
 */
 
+#include <limits.h>
+#ifndef NGROUPS_MAX
+#define NGROUPS_MAX 65536
+#endif
 #include "pthread_impl.h"
-#include "libc.h"
-#include "guest_host.h"
+#if defined(__MACH__)
 #include "../../include/halo_android_abi.h"
+#else
+#include "libc.h"
+#include "../../include/halo_android_abi.h"
+#endif
 
 #include <stdlib.h>
-#include <string.h>
 
 extern char __guest_image_end[];
 extern unsigned long long __host_import_table[];
@@ -21,6 +27,19 @@ extern const char __host_import_names[];
 extern const unsigned int __host_import_count;
 extern void (*__guest_init_start[])(void);
 extern void (*__guest_init_end[])(void);
+
+#if UINTPTR_MAX > UINT32_MAX
+/* The host language server checks this 32-bit guest unit with 64-bit ABI. */
+#define GUEST_ADDR(symbol) 0u
+#else
+#define GUEST_ADDR(symbol) ((uint32_t)(uintptr_t)(symbol))
+#endif
+#define GUEST_PTR(type, value) ((type)(uintptr_t)(value))
+
+#if defined(__MACH__)
+/* The guest uses musl's libc state; keep host syntax checks self-contained. */
+static struct { size_t page_size; size_t *auxv; } libc;
+#endif
 
 void __guest_start(const struct halo_guest_boot *boot);
 void __guest_thread_start(unsigned int thread);
@@ -41,15 +60,15 @@ const struct halo_guest_header __guest_header =
 {
 	HALO_GUEST_MAGIC,
 	HALO_GUEST_ABI_VERSION,
-	(uint32_t)__guest_image_end,
-	(uint32_t)__host_import_table,
-	(uint32_t)__host_import_names,
-	(uint32_t)&__host_import_count,
-	(uint32_t)__guest_start,
-	(uint32_t)__guest_thread_start,
-	(uint32_t)__guest_thread_attach,
-	(uint32_t)__guest_init_start,
-	(uint32_t)__guest_init_end,
+	GUEST_ADDR(__guest_image_end),
+	GUEST_ADDR(__host_import_table),
+	GUEST_ADDR(__host_import_names),
+	GUEST_ADDR(&__host_import_count),
+	GUEST_ADDR(__guest_start),
+	GUEST_ADDR(__guest_thread_start),
+	GUEST_ADDR(__guest_thread_attach),
+	GUEST_ADDR(__guest_init_start),
+	GUEST_ADDR(__guest_init_end),
 };
 
 /* the game's entry point (source/main/main.c) */
@@ -61,8 +80,8 @@ void __guest_start(const struct halo_guest_boot *boot)
 	int result;
 
 	libc.page_size = boot->page_size;
-	libc.auxv = (size_t *)"\0\0\0\0\0\0\0";
-	__environ = (char **)boot->environment;
+	libc.auxv = (size_t *)(uintptr_t)"\0\0\0\0\0\0\0";
+	__environ = GUEST_PTR(char **, boot->environment);
 #ifdef HALO_WINDOW_REBASE
 	/* before the constructors: the platform layer's reserves the window */
 	platform_contiguous_base = boot->contiguous_base;
@@ -73,6 +92,6 @@ void __guest_start(const struct halo_guest_boot *boot)
 	for (constructor = __guest_init_start; constructor < __guest_init_end; constructor++)
 		(*constructor)();
 
-	result = main((int)boot->argc, (char **)boot->argv);
+	result = main((int)boot->argc, GUEST_PTR(char **, boot->argv));
 	exit(result);
 }
