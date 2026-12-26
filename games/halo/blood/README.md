@@ -38,6 +38,10 @@ Migrated:
   (`state/simulation_pools.c`).
 - `bot_route_solver.blood` — per-client route scheduler token, poll and stale
   client/unit policy (`features/bots/bot_route_solver_ce.c`).
+- `tag_schema.blood` — portable schema field/definition/group/layout model and
+  table validation (`tags/schema/tag_schema.h` foundation).
+- `tag_groups.blood` — tag field type, block/data bounds, empty-data,
+  reference-group and block-clamping policy (`tags/tag_groups.c` foundation).
 
 Still C (remaining Halo game layer, approximate sizes):
 

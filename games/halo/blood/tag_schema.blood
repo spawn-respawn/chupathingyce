@@ -1,0 +1,224 @@
+namespace chupa.halo
+
+// Portable Halo tag-schema data model (foundation for porting the 12k lines
+// of tag_schema_*.c tables and validation/tag_validate.c). C tables are built
+// from offsetof/sizeof over Halo structs; Blood tables store explicit offsets,
+// sizes and indices into flat definitions/group words/group lists.
+
+pub const SCHEMA_FIELD_BLOCK: u32 = 0
+pub const SCHEMA_FIELD_DATA: u32 = 1
+pub const SCHEMA_FIELD_FILE_DATA: u32 = 2
+pub const SCHEMA_FIELD_REFERENCE: u32 = 3
+pub const SCHEMA_FIELD_TAG_INDEX: u32 = 4
+pub const SCHEMA_FIELD_BLOCK_INDEX: u32 = 5
+pub const SCHEMA_FIELD_ENUM: u32 = 6
+pub const SCHEMA_FIELD_STRING: u32 = 7
+pub const SCHEMA_FIELD_RESET: u32 = 8
+pub const SCHEMA_FIELD_STRUCT: u32 = 9
+pub const SCHEMA_FIELD_CHECK: u32 = 10
+pub const SCHEMA_FIELD_TERMINATOR: u32 = 11
+pub const SCHEMA_FIELD_TYPE_COUNT: u32 = 12
+
+pub const SCHEMA_FLAG_NONE: u32 = 1
+pub const SCHEMA_FLAG_UNSIGNED: u32 = 2
+pub const SCHEMA_FLAG_TOOL_MAXIMUM: u32 = 4
+pub const SCHEMA_FLAG_MASK: u32 = 7
+
+pub const SCHEMA_NONE_INDEX: u32 = 0xffffffff
+pub const SCHEMA_ROOT_BLOCK: i32 = -1
+pub const SCHEMA_STRUCTURE_BLOCK: i32 = -2
+
+@repr(C) @derive(Copy)
+pub struct SchemaField {
+    kind: u32,
+    size: u32,
+    offset: u32,
+    flags: u32,
+    maximum: i32,
+    pc_maximum: i32,
+    definition: u32,
+    groups: u32,
+    name: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SchemaDefinition {
+    name: u32,
+    size: u32,
+    first_field: u32,
+    field_count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SchemaGroupList {
+    first_group: u32,
+    group_count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SchemaLayout {
+    name: u32,
+    first_list: u32,
+    list_count: u32,
+    cache_size: u32,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SchemaCheck {
+    ok: bool,
+    error: u32,
+}
+
+pub const SCHEMA_OK: u32 = 0
+pub const SCHEMA_ERR_KIND: u32 = 1
+pub const SCHEMA_ERR_FLAGS: u32 = 2
+pub const SCHEMA_ERR_DEFINITION: u32 = 3
+pub const SCHEMA_ERR_GROUPS: u32 = 4
+pub const SCHEMA_ERR_RANGE: u32 = 5
+pub const SCHEMA_ERR_TABLE: u32 = 6
+pub const SCHEMA_ERR_LAYOUT: u32 = 7
+
+pub fn schema_field_valid(field: SchemaField, fields: [SchemaField],
+                          definitions: [SchemaDefinition],
+                          group_words: [u32], lists: [SchemaGroupList]) -> SchemaCheck {
+    if field.kind >= SCHEMA_FIELD_TYPE_COUNT {
+        return SchemaCheck { ok: false, error: SCHEMA_ERR_KIND }
+    }
+    if field.flags & ~SCHEMA_FLAG_MASK != 0 {
+        return SchemaCheck { ok: false, error: SCHEMA_ERR_FLAGS }
+    }
+    if field.kind == SCHEMA_FIELD_BLOCK || field.kind == SCHEMA_FIELD_STRUCT ||
+        field.kind == SCHEMA_FIELD_CHECK {
+        if field.definition == SCHEMA_NONE_INDEX {
+            return SchemaCheck { ok: false, error: SCHEMA_ERR_DEFINITION }
+        }
+        if field.kind != SCHEMA_FIELD_CHECK && field.definition.to_u64() >= definitions.len() {
+            return SchemaCheck { ok: false, error: SCHEMA_ERR_DEFINITION }
+        }
+    }
+    if field.kind == SCHEMA_FIELD_REFERENCE || field.kind == SCHEMA_FIELD_TAG_INDEX {
+        if field.groups == SCHEMA_NONE_INDEX ||
+            field.groups.to_u64() >= lists.len() {
+            return SchemaCheck { ok: false, error: SCHEMA_ERR_GROUPS }
+        }
+        let list = lists[field.groups.to_u64()]
+        if list.first_group.to_u64() + list.group_count.to_u64() > group_words.len() {
+            return SchemaCheck { ok: false, error: SCHEMA_ERR_GROUPS }
+        }
+    }
+    if field.kind == SCHEMA_FIELD_BLOCK || field.kind == SCHEMA_FIELD_DATA ||
+        field.kind == SCHEMA_FIELD_FILE_DATA || field.kind == SCHEMA_FIELD_ENUM ||
+        field.kind == SCHEMA_FIELD_STRING || field.kind == SCHEMA_FIELD_RESET ||
+        field.kind == SCHEMA_FIELD_STRUCT {
+        if field.maximum < 0 && field.kind != SCHEMA_FIELD_STRUCT {
+            return SchemaCheck { ok: false, error: SCHEMA_ERR_RANGE }
+        }
+    }
+    let _ = fields
+    SchemaCheck { ok: true, error: SCHEMA_OK }
+}
+
+pub fn schema_definition_valid(index: u32, fields: [SchemaField],
+                               definitions: [SchemaDefinition],
+                               group_words: [u32], lists: [SchemaGroupList]) -> SchemaCheck {
+    if index.to_u64() >= definitions.len() {
+        return SchemaCheck { ok: false, error: SCHEMA_ERR_DEFINITION }
+    }
+    let definition = definitions[index.to_u64()]
+    if definition.first_field.to_u64() + definition.field_count.to_u64() > fields.len() {
+        return SchemaCheck { ok: false, error: SCHEMA_ERR_TABLE }
+    }
+    let i: u64 = 0
+    while i < definition.field_count.to_u64() {
+        let field = fields[definition.first_field.to_u64() + i]
+        let check = schema_field_valid(field, fields, definitions, group_words, lists)
+        if !check.ok { return check }
+        if field.kind != SCHEMA_FIELD_TERMINATOR && field.kind != SCHEMA_FIELD_CHECK {
+            if field.offset.to_u64() + field.size.to_u64() > definition.size.to_u64() {
+                return SchemaCheck { ok: false, error: SCHEMA_ERR_RANGE }
+            }
+        }
+        i += 1
+    }
+    SchemaCheck { ok: true, error: SCHEMA_OK }
+}
+
+pub fn schema_tables_valid(fields: [SchemaField], definitions: [SchemaDefinition],
+                           group_words: [u32], lists: [SchemaGroupList],
+                           layouts: [SchemaLayout]) -> SchemaCheck {
+    let i: u64 = 0
+    while i < definitions.len() {
+        let check = schema_definition_valid(i.to_u32(), fields, definitions,
+            group_words, lists)
+        if !check.ok { return check }
+        i += 1
+    }
+    let l: u64 = 0
+    while l < layouts.len() {
+        let layout = layouts[l]
+        if layout.first_list.to_u64() + layout.list_count.to_u64() > lists.len() {
+            return SchemaCheck { ok: false, error: SCHEMA_ERR_LAYOUT }
+        }
+        l += 1
+    }
+    i = 0
+    while i < lists.len() {
+        let list = lists[i]
+        if list.first_group.to_u64() + list.group_count.to_u64() > group_words.len() {
+            return SchemaCheck { ok: false, error: SCHEMA_ERR_GROUPS }
+        }
+        i += 1
+    }
+    SchemaCheck { ok: true, error: SCHEMA_OK }
+}
+
+pub fn schema_field_maximum(field: SchemaField, use_pc: bool) -> i32 {
+    if use_pc && field.pc_maximum != 0 { field.pc_maximum } else { field.maximum }
+}
+
+pub fn schema_field_has_none(field: SchemaField) -> bool {
+    field.flags & SCHEMA_FLAG_NONE != 0
+}
+
+pub fn schema_field_is_tool_maximum(field: SchemaField) -> bool {
+    field.flags & SCHEMA_FLAG_TOOL_MAXIMUM != 0
+}
+
+test "schema model validates definitions, groups and layouts" {
+    let fields: [SchemaField; 2] = [
+        SchemaField {
+            kind: SCHEMA_FIELD_BLOCK, size: 12, offset: 0, flags: 0,
+            maximum: 8, pc_maximum: 16, definition: 0, groups: SCHEMA_NONE_INDEX, name: 1,
+        },
+        SchemaField {
+            kind: SCHEMA_FIELD_TERMINATOR, size: 0, offset: 0, flags: 0,
+            maximum: 0, pc_maximum: 0, definition: SCHEMA_NONE_INDEX,
+            groups: SCHEMA_NONE_INDEX, name: 0,
+        },
+    ]
+    let definitions: [SchemaDefinition; 1] = [SchemaDefinition {
+        name: 0, size: 16, first_field: 0, field_count: 2,
+    }]
+    let groups: [u32; 1] = [0x6f626a65] // 'obje'
+    let lists: [SchemaGroupList; 1] = [SchemaGroupList { first_group: 0, group_count: 1 }]
+    let layouts: [SchemaLayout; 1] = [SchemaLayout {
+        name: 0, first_list: 0, list_count: 1, cache_size: 1024, flags: 0,
+    }]
+    assert schema_tables_valid(fields, definitions, groups, lists, layouts).ok
+    assert schema_field_maximum(fields[0], true) == 16
+    assert !schema_field_has_none(fields[0])
+    let bad_range: [SchemaField; 2] = [
+        fields[0], fields[1],
+    ]
+    bad_range[0].offset = 8
+    assert schema_definition_valid(0, bad_range, definitions, groups, lists).error == SCHEMA_ERR_RANGE
+    let bad_kind: [SchemaField; 2] = [bad_range[0], bad_range[1]]
+    bad_kind[0].kind = 99
+    assert schema_definition_valid(0, bad_kind, definitions, groups, lists).error == SCHEMA_ERR_KIND
+    let bad_groups: [SchemaField; 2] = [bad_range[0], bad_range[1]]
+    bad_groups[0].offset = 0
+    bad_groups[0].kind = SCHEMA_FIELD_REFERENCE
+    bad_groups[0].groups = 7
+    assert schema_definition_valid(0, bad_groups, definitions, groups, lists).error == SCHEMA_ERR_GROUPS
+}
