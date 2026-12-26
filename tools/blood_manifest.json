@@ -1520,6 +1520,13 @@
         "games/halo/tags/schema/tag_schema.h": "3dbcd606babdac87dfe8c76173c818c0fb4b5aca"
       }
     },
+    "games/halo/blood/tag_schema_xbox_tables.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "games/halo/multiplayer/game_engine.blood": {
       "kind": "implementation",
       "status": "not-extracted",

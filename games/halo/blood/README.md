@@ -42,6 +42,9 @@ Migrated:
   table validation (`tags/schema/tag_schema.h` foundation).
 - `tag_groups.blood` — tag field type, block/data bounds, empty-data,
   reference-group and block-clamping policy (`tags/tag_groups.c` foundation).
+- `tag_schema_xbox_tables.blood` — generator output from the C Xbox schema
+  runtime: 1,160 fields / 352 definitions / 80 groups / 314 tag reference lists
+  with explicit offsets, sizes, maxima, group refs and check IDs.
 
 Still C (remaining Halo game layer, approximate sizes):
 
