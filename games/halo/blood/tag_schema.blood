@@ -98,13 +98,14 @@ pub fn schema_field_valid(field: SchemaField, fields: [SchemaField],
         }
     }
     if field.kind == SCHEMA_FIELD_REFERENCE || field.kind == SCHEMA_FIELD_TAG_INDEX {
-        if field.groups == SCHEMA_NONE_INDEX ||
-            field.groups.to_u64() >= lists.len() {
-            return SchemaCheck { ok: false, error: SCHEMA_ERR_GROUPS }
-        }
-        let list = lists[field.groups.to_u64()]
-        if list.first_group.to_u64() + list.group_count.to_u64() > group_words.len() {
-            return SchemaCheck { ok: false, error: SCHEMA_ERR_GROUPS }
+        if field.groups != SCHEMA_NONE_INDEX {
+            if field.groups.to_u64() >= lists.len() {
+                return SchemaCheck { ok: false, error: SCHEMA_ERR_GROUPS }
+            }
+            let list = lists[field.groups.to_u64()]
+            if list.first_group.to_u64() + list.group_count.to_u64() > group_words.len() {
+                return SchemaCheck { ok: false, error: SCHEMA_ERR_GROUPS }
+            }
         }
     }
     if field.kind == SCHEMA_FIELD_BLOCK || field.kind == SCHEMA_FIELD_DATA ||

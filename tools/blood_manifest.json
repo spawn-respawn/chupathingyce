@@ -1456,6 +1456,13 @@
         "games/halo/state/map_arrays.c": "e40f41fa1761f9ea27b851709293c34e274556eb"
       }
     },
+    "games/halo/blood/mcc_tag_schema.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "games/halo/blood/package.blood": {
       "kind": "package",
       "status": "package",
@@ -1519,6 +1526,13 @@
       "pins": {
         "games/halo/tags/schema/tag_schema.h": "3dbcd606babdac87dfe8c76173c818c0fb4b5aca"
       }
+    },
+    "games/halo/blood/tag_schema_pc_tables.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "games/halo/blood/tag_schema_xbox_tables.blood": {
       "kind": "implementation",

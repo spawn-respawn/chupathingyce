@@ -45,6 +45,10 @@ Migrated:
 - `tag_schema_xbox_tables.blood` — generator output from the C Xbox schema
   runtime: 1,160 fields / 352 definitions / 80 groups / 314 tag reference lists
   with explicit offsets, sizes, maxima, group refs and check IDs.
+- `tag_schema_pc_tables.blood` — generated Halo PC / Custom Edition layout:
+  1,186 fields / 359 definitions / 84 groups / 316 tag reference lists.
+- `mcc_tag_schema.blood` — MCC-only `tagc` collection and `devc` device
+  default schema definitions.
 
 Still C (remaining Halo game layer, approximate sizes):
 
