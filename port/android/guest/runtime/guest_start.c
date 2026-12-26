@@ -10,7 +10,7 @@ page size), runs the image's constructors and calls the game's main().
 #include "pthread_impl.h"
 #include "libc.h"
 #include "guest_host.h"
-#include "halo_android_abi.h"
+#include "../../include/halo_android_abi.h"
 
 #include <stdlib.h>
 #include <string.h>
