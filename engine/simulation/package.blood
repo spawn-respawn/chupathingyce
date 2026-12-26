@@ -5,6 +5,7 @@ Package {
     deps: [Dep { name: "chupa_physics_blood" }]
     ffi: Ffi { symbols: [
         "chupa_blood_sim_spawn",
+        "chupa_blood_sim_load_encounter",
         "chupa_blood_sim_tick",
         "chupa_blood_sim_encounter_step",
         "chupa_blood_sim_encounter_blocks",

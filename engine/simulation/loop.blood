@@ -113,7 +113,7 @@ pub struct PoseSnapshot {
     held_world: [f32; 16],
 }
 
-fn empty_encounter() -> SimEncounter {
+pub fn empty_encounter() -> SimEncounter {
     SimEncounter {
         active: false, equipped: false, spawn: 0, rounds: 0, delay: 0, interval: 0,
         pickup: SimPoint { x: 0.0, y: 0.0, z: 0.0 },

@@ -870,6 +870,19 @@
       "reference": [],
       "pins": {}
     },
+    "engine/simulation/encounter.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/encounter.c",
+        "games/halo/main/preview/encounter.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/encounter.c": "286f77203d05a63239cb8fa99b2b5807c69e71ac",
+        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
+      }
+    },
     "engine/simulation/loop.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -883,7 +896,7 @@
       "pins": {
         "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61",
         "games/halo/main/preview/world.h": "4165631ef6286534694e941fa07252923951ac7f",
-        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
+        "games/halo/main/preview/encounter.c": "286f77203d05a63239cb8fa99b2b5807c69e71ac",
         "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
       }
     },
@@ -1234,7 +1247,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
+        "games/halo/main/preview/encounter.c": "286f77203d05a63239cb8fa99b2b5807c69e71ac",
         "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
       }
     },

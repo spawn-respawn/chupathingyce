@@ -10,6 +10,7 @@
 
 typedef struct bsp_point point;
 
+#ifndef CHUPA_BLOOD_SIMULATION
 /* The JSON cursor is not NUL terminated. Isolate one numeric token for strtod. */
 static bool scalar(struct json *j, double *out)
 {
@@ -64,11 +65,33 @@ static bool definitions(struct encounter *e, struct json root)
         positive(target,"health",&e->health) && positive(target,"shield",&e->shield);
 }
 
+#endif
+
 bool encounter_load(struct encounter *e, const unsigned char *data, size_t size, const struct chupa_scene3 *scene)
 {
     struct chupa_stream_data3 slots = scene->streams[CHUPA_BINDINGS];
+    if (e->active || slots.count != 3) return false;
+#ifdef CHUPA_BLOOD_SIMULATION
+    struct chupa_blood_sim_encounter parsed = chupa_blood_sim_load_encounter(data, size);
+    if (!parsed.active) return false;
+    e->equipped = parsed.equipped;
+    e->spawn = parsed.spawn;
+    e->rounds = parsed.rounds;
+    e->delay = parsed.delay;
+    e->interval = parsed.interval;
+    e->pickup = (point){parsed.pickup.x, parsed.pickup.y, parsed.pickup.z};
+    e->target = (point){parsed.target.x, parsed.target.y, parsed.target.z};
+    e->radius = parsed.radius;
+    e->height = parsed.height;
+    e->health = parsed.health;
+    e->shield = parsed.shield;
+    e->speed = parsed.speed;
+    e->range = parsed.range;
+    e->damage = parsed.damage;
+#else
     const char *bytes = (const char *)data;
-    if (e->active || slots.count != 3 || !definitions(e,(struct json){bytes,bytes+size})) return false;
+    if (!definitions(e,(struct json){bytes,bytes+size})) return false;
+#endif
     e->count = scene->instance_count;
     size_t end = 0;
     for (unsigned i=0; i<3; i++) {

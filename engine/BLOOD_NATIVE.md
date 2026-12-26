@@ -20,8 +20,7 @@ the native test: `--hidden`, `--frames N`, and `--capture FILE.bmp`. The legacy
 the Blood `ima_adpcm.blood` decoder and streams PCM through the SDL audio
 bridge. `host.blood` declares the thin native host service boundary.
 `main.blood` owns loading, validation, simulation, camera/poses, gameplay input,
-sound cues and the fixed-step render loop. `encounter.blood` parses the
-encounter JSON and validates the scene binding stream.
+sound cues and the fixed-step render loop. `encounter.blood` reuses the engine simulation encounter parser and validates the scene binding stream.
 
 ## Native call path
 

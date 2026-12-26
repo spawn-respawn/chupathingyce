@@ -78,6 +78,18 @@ class BloodGameLoopTest(unittest.TestCase):
         subprocess.run([str(binary)], input=bytes(test_bsp_motion.ramp(0)),
                        check=True, timeout=30)
 
+    def test_encounter_load_blood_and_c_fallback(self):
+        def build(name, *flags):
+            binary = self.root / name
+            subprocess.run([self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', *flags,
+                            '-Iengine', 'tools/tests/blood/encounter_load_test.c',
+                            'games/halo/main/preview/encounter.c', *([] if 'fallback' in name else [str(ARCHIVE)]),
+                            *(['engine/physics/bsp_query.c'] if 'fallback' in name else []),
+                            '-lm', '-o', str(binary)], cwd=ROOT, check=True, timeout=120)
+            subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=30)
+        build('encounter-load-blood', '-DCHUPA_BLOOD_PHYSICS=1', '-DCHUPA_BLOOD_SIMULATION=1')
+        build('encounter-load-fallback')
+
     def test_preview_metal_smoke_with_local_package(self):
         package = ROOT / 'build/bg-demo/standalone'
         catalog = package / 'catalog.json'

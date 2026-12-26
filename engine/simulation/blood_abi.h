@@ -63,6 +63,8 @@ struct chupa_blood_sim_pose_snapshot {
     float held_world[16];
 };
 
+struct chupa_blood_sim_encounter chupa_blood_sim_load_encounter(
+    const unsigned char *data, size_t data_bytes);
 struct chupa_blood_sim_spawn_result chupa_blood_sim_spawn(
     const unsigned char *spawns, size_t spawns_bytes, uint32_t index,
     const struct chupa_blood_sim_walker_config *config);

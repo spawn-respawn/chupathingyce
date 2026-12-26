@@ -1,0 +1,149 @@
+// Standalone practice-encounter document parser.
+// The compact objects.json schema belongs to the simulation preview; parsing
+// uses the engine serialization JSON reader and publishes a SimEncounter only
+// after every field and range has validated.
+namespace chupa.simulation
+
+fn encounter_field_string(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
+                mut out: [u8]) -> i64 {
+    let value: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(data, obj, key, mut value) { return -1 }
+    chupa.serialization.value_string(data, value[0], mut out)
+}
+
+fn number_field(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
+                mut out: [f64]) -> bool {
+    let value: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(data, obj, key, mut value) { return false }
+    let parsed = chupa.serialization.value_number(data, value[0])
+    if !parsed.0 || !std.f64.is_finite(parsed.1) || std.f64.abs(parsed.1) > 100000.0 {
+        return false
+    }
+    out[0] = parsed.1
+    true
+}
+
+fn positive_field(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
+                  mut out: [f64]) -> bool {
+    let parsed: [f64; 1] = [0.0]
+    if !number_field(data, obj, key, mut parsed) || parsed[0] <= 0.0 { return false }
+    out[0] = parsed[0]
+    true
+}
+
+fn integer_field(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
+                 minimum: i64, maximum: i64, mut out: [u64]) -> bool {
+    let value: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(data, obj, key, mut value) { return false }
+    let parsed = chupa.serialization.value_integer(data, value[0], minimum, maximum)
+    if !parsed.0 { return false }
+    out[0] = parsed.1.to_u64()
+    true
+}
+
+fn position_field(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
+                  mut out: [SimPoint]) -> bool {
+    let value: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(data, obj, key, mut value) { return false }
+    let elements: [chupa.serialization.JsonRange; 3] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }; 3]
+    if chupa.serialization.array_elements(data, value[0], mut elements) != 3 {
+        return false
+    }
+    let x = chupa.serialization.value_number(data, elements[0])
+    let y = chupa.serialization.value_number(data, elements[1])
+    let z = chupa.serialization.value_number(data, elements[2])
+    if !x.0 || !y.0 || !z.0 || !std.f64.is_finite(x.1) || !std.f64.is_finite(y.1) ||
+        !std.f64.is_finite(z.1) || std.f64.abs(x.1) > 100000.0 ||
+        std.f64.abs(y.1) > 100000.0 || std.f64.abs(z.1) > 100000.0 {
+        return false
+    }
+    out[0] = SimPoint { x: x.1, y: y.1, z: z.1 }
+    true
+}
+
+pub fn load_encounter(data: [u8], mut out: [SimEncounter]) -> bool {
+    if out.len() == 0 || data.len() == 0 { return false }
+    let root = chupa.serialization.Json.new(data, 0, data.len())
+    if !root.skip(0) { return false }
+    root.skip_space()
+    if root.at != root.end { return false }
+    let root_range = chupa.serialization.JsonRange { at: 0, end: data.len() }
+    let version: [u64; 1] = [0]
+    if !integer_field(data, root_range, b"version", 1, 1, mut version) { return false }
+    let spawn: [u64; 1] = [0]
+    if !integer_field(data, root_range, b"spawn", 0, 65535, mut spawn) { return false }
+    let pickup: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let target: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let projectile: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(data, root_range, b"pickup", mut pickup) ||
+        !chupa.serialization.member(data, root_range, b"target", mut target) ||
+        !chupa.serialization.member(data, root_range, b"projectile", mut projectile) {
+        return false
+    }
+    let pickup_position: [SimPoint; 1] = [SimPoint { x: 0.0, y: 0.0, z: 0.0 }]
+    let target_position: [SimPoint; 1] = [SimPoint { x: 0.0, y: 0.0, z: 0.0 }]
+    if !position_field(data, pickup[0], b"position", mut pickup_position) ||
+        !position_field(data, target[0], b"position", mut target_position) {
+        return false
+    }
+    let ref_name: [u8; 512] = [0; 512]
+    let id_name: [u8; 512] = [0; 512]
+    let ref_len = encounter_field_string(data, pickup[0], b"projectile", mut ref_name)
+    let id_len = encounter_field_string(data, projectile[0], b"id", mut id_name)
+    if ref_len <= 0 || id_len != ref_len { return false }
+    let i: u64 = 0
+    while i < ref_len.to_u64() {
+        if ref_name[i] != id_name[i] { return false }
+        i += 1
+    }
+    let rounds: [u64; 1] = [0]
+    if !integer_field(data, pickup[0], b"rounds", 1, 65535, mut rounds) { return false }
+    let rate: [f64; 1] = [0.0]
+    if !positive_field(data, pickup[0], b"rate", mut rate) ||
+        rate[0] < 0.01 || rate[0] > 60.0 {
+        return false
+    }
+    let raw_interval = 60.0 / rate[0]
+    let mut_interval = raw_interval.to_i64().to_u32()
+    if mut_interval.to_f64() < raw_interval { mut_interval += 1 }
+    let damage: [f64; 1] = [0.0]
+    let range: [f64; 1] = [0.0]
+    let speed: [f64; 1] = [0.0]
+    let radius: [f64; 1] = [0.0]
+    let height: [f64; 1] = [0.0]
+    let health: [f64; 1] = [0.0]
+    let shield: [f64; 1] = [0.0]
+    if !positive_field(data, projectile[0], b"damage", mut damage) ||
+        !positive_field(data, projectile[0], b"range", mut range) ||
+        !positive_field(data, projectile[0], b"speed_per_tick", mut speed) ||
+        speed[0] < range[0] / 256.0 ||
+        !positive_field(data, target[0], b"radius", mut radius) ||
+        !positive_field(data, target[0], b"height", mut height) ||
+        !positive_field(data, target[0], b"health", mut health) ||
+        !positive_field(data, target[0], b"shield", mut shield) {
+        return false
+    }
+    out[0] = SimEncounter {
+        active: true, equipped: false, spawn: spawn[0].to_u32(),
+        rounds: rounds[0].to_u32(), delay: 0, interval: mut_interval,
+        pickup: pickup_position[0], target: target_position[0],
+        radius: radius[0], height: height[0], health: health[0], shield: shield[0],
+        speed: speed[0], range: range[0], damage: damage[0],
+    }
+    true
+}
+
+@export("chupa_blood_sim_load_encounter")
+pub fn ffi_load_encounter(data: [u8]) -> SimEncounter {
+    let out: [SimEncounter; 1] = [empty_encounter()]
+    if !load_encounter(data, mut out) { return empty_encounter() }
+    out[0]
+}
