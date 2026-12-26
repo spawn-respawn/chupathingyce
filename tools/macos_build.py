@@ -319,14 +319,14 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             jolt=getattr(sln, "with_ragdolls", True),
             # (Halo 2 mode's units: configure.py --halo2)
             halo2=getattr(sln, "halo2", False),
-            target_flags=[target, *(["-DCHUPA_BLOOD_INPUT=1"] if blood_enabled else [])],
+            target_flags=[target, *(["-DCHUPA_BLOOD_INPUT=1", "-DCHUPA_BLOOD_STRUCTURES=1"] if blood_enabled else [])],
             game_flags=[*MACOS_GAME_FLAGS, *(["-DCHUPA_LIVE"] if live else [])],
             posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",
             excluded=excluded,
             # macOS-only platform units, with the host's ABI (the manifest's macos set)
             host_sources=manifest().units("macos"),
-            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1", "-DCHUPA_BLOOD_RENDER=1", "-DCHUPA_BLOOD_ASSETS=1", "-DCHUPA_BLOOD_MEMORY=1", "-DCHUPA_BLOOD_ENTITIES=1", "-DCHUPA_BLOOD_AUDIO=1", "-DCHUPA_BLOOD_NETWORK=1", "-DCHUPA_BLOOD_SERIALIZATION=1", "-DCHUPA_BLOOD_STATE=1", "-DCHUPA_BLOOD_AI=1", "-DCHUPA_BLOOD_NAVIGATION=1", "-DCHUPA_BLOOD_CORE=1", "-DCHUPA_BLOOD_PHYSICS=1", "-DCHUPA_BLOOD_SIMULATION=1"] if blood_enabled else [],
+            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1", "-DCHUPA_BLOOD_RENDER=1", "-DCHUPA_BLOOD_ASSETS=1", "-DCHUPA_BLOOD_MEMORY=1", "-DCHUPA_BLOOD_ENTITIES=1", "-DCHUPA_BLOOD_AUDIO=1", "-DCHUPA_BLOOD_NETWORK=1", "-DCHUPA_BLOOD_SERIALIZATION=1", "-DCHUPA_BLOOD_STATE=1", "-DCHUPA_BLOOD_AI=1", "-DCHUPA_BLOOD_NAVIGATION=1", "-DCHUPA_BLOOD_CORE=1", "-DCHUPA_BLOOD_PHYSICS=1", "-DCHUPA_BLOOD_SIMULATION=1", "-DCHUPA_BLOOD_STRUCTURES=1"] if blood_enabled else [],
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
@@ -422,7 +422,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             Path("port/linux/game/v5/blood_objects.c"),
             Path("port/linux/game/v5/sample_catalog.c"),
             *([] if live else [Path("port/linux/game/media_catalog.c")]),
-            *(Path("source/state") / f"{name}.c" for name in
+            *(Path("source/game/state") / f"{name}.c" for name in
               ("simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames")),
         ]
         for source in host_units:

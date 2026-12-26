@@ -1,3 +1,36 @@
+#ifdef CHUPA_BLOOD_STRUCTURES
+#include "native_bsp_mesh.h"
+#include "blood_abi.h"
+
+bool halo_bsp_mesh_compile(const struct halo_bsp_mesh_source *source,
+	struct halo_bsp_mesh_vertex *vertices, size_t vertex_capacity,
+	uint16_t *indices, size_t index_capacity)
+{
+	if (!source || !vertices || !indices || !source->vertex_data || !source->surfaces)
+		return false;
+	return chupa_blood_structures_bsp_mesh_compile(
+		(const unsigned char *)source->vertex_data, source->vertex_bytes,
+		source->vertex_count, source->lightmap_vertex_count,
+		(const unsigned char *)source->surfaces, source->surface_bytes,
+		source->surface_count, source->first_surface, source->material_surface_count,
+		vertices, vertex_capacity, indices, index_capacity);
+}
+
+bool halo_bsp_mesh_gather_indices(const uint16_t *mesh_indices,
+	uint32_t first_surface, uint32_t material_surface_count,
+	const int32_t *visible_surfaces, size_t visible_count,
+	uint16_t *indices, size_t index_capacity)
+{
+	if (!mesh_indices || !visible_surfaces || !indices || !visible_count ||
+		visible_count > index_capacity / 3)
+		return false;
+	if ((uint64_t)material_surface_count * 6 > SIZE_MAX)
+		return false;
+	return chupa_blood_structures_bsp_mesh_gather(mesh_indices,
+		(size_t)material_surface_count * 3, first_surface, material_surface_count,
+		visible_surfaces, visible_count, indices, index_capacity);
+}
+#else
 #include "native_bsp_mesh.h"
 
 #include "../../port/linux/game/content_bytes.h"
@@ -124,3 +157,4 @@ bool halo_bsp_mesh_gather_indices(const uint16_t *mesh_indices,
 	}
 	return true;
 }
+#endif

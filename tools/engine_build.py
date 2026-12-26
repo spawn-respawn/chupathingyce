@@ -49,7 +49,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                         target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
         # Keep the standalone targets available for compiler/ABI comparisons.
         combined = output / "libchupa_blood.a"
-        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics", "simulation", "memory", "entities", "audio", "network", "platform", "state", "ai", "navigation")
+        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics", "simulation", "memory", "entities", "audio", "network", "platform", "state", "structures", "ai", "navigation")
                          for path in (ENGINE_ROOT / module).glob("*.blood") if path.is_file())
         n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
                description="BLOOD chupa $out", pool="console")
@@ -67,7 +67,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
     objects = []
     for source in engine_sources():
         obj = output / "obj" / source.with_suffix(".o")
-        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_STATE=1 -DCHUPA_BLOOD_AI=1 -DCHUPA_BLOOD_NAVIGATION=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1"}
+        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_STATE=1 -DCHUPA_BLOOD_AI=1 -DCHUPA_BLOOD_NAVIGATION=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1 -DCHUPA_BLOOD_STRUCTURES=1"}
                      if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
         objects.append(obj)

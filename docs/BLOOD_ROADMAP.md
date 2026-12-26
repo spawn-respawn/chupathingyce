@@ -154,6 +154,10 @@ bridge (`chupa_host_render_policy`); the C submission policy branch is no longer
 compiled into the native executable, and multi-record zone lookup was fixed to
 scale by the 32-byte zone stride.
 
+## Native BSP mesh conversion
+
+`source/structures/native_bsp_mesh.blood` implements the normalized v5 BSP material payload conversion: bounded environment/lightmap decoding with direct exponent checks for NaN/Inf, packed tangent-frame retention, signed-normalized lightmap UV reconstruction, and sparse material-local surface gathering. `native_bsp_mesh.c` delegates through `CHUPA_BLOOD_STRUCTURES` while retaining its C fallback. `tools/test_blood_structures.py` runs the C fixture through fallback and Blood adapters and differentially compares 300 randomized compile/gather cases against the reference C functions.
+
 ## Next dependency boundaries
 
 - The CBSP query/walker, standalone loop, world catalog, GLB reader and encounter document parser are now Blood-backed through their C adapters; encounter scene bindings still prepare package data. Keep the remaining host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.

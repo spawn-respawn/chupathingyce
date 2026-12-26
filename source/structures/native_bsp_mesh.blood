@@ -1,0 +1,171 @@
+namespace chupa.structures
+
+@repr(C) @derive(Copy)
+pub struct BspMeshVertex {
+    position: [f32; 3],
+    uv: [f32; 2],
+    lightmap_uv: [f32; 2],
+    normal: u32,
+    binormal: u32,
+    tangent: u32,
+    incident_radiosity: u32,
+    lightmap_uv_packed: [u16; 2],
+}
+
+fn read_u16(data: [u8], at: u64) -> u16 {
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn read_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+// Reject infinities and NaNs by checking the exponent bits before converting.
+fn read_float(data: [u8], at: u64) -> (bool, f32) {
+    let bits = read_u32(data, at)
+    if (bits & 0x7f800000) == 0x7f800000 {
+        return (false, 0.0f32)
+    }
+    (true, std.f32.from_bits(bits))
+}
+
+fn lightmap_uv(data: [u8], at: u64) -> f32 {
+    let raw = read_u16(data, at).to_i32()
+    let value = if raw >= 32768 { raw - 65536 } else { raw }
+    (2.0f32 * value.to_f32() + 1.0f32) * (1.0f32 / 65535.0f32)
+}
+
+@export("chupa_blood_structures_bsp_mesh_compile")
+pub fn ffi_bsp_mesh_compile(
+    vertex_data: [u8], vertex_count: u32, lightmap_vertex_count: u32,
+    surfaces: [u8], surface_count: u32, first_surface: u32,
+    material_surface_count: u32,
+    mut vertices: [BspMeshVertex], mut indices: [u16]) -> bool {
+    if vertex_count == 0 || vertex_count.to_u64() > 65536 ||
+        vertex_count.to_u64() > vertices.len() {
+        return false
+    }
+    if lightmap_vertex_count != 0 && lightmap_vertex_count != vertex_count {
+        return false
+    }
+    if material_surface_count == 0 || first_surface > surface_count ||
+        material_surface_count > surface_count - first_surface ||
+        surface_count.to_u64() > surfaces.len() / 6 ||
+        material_surface_count.to_u64() > indices.len() / 3 {
+        return false
+    }
+    let environment_bytes = vertex_count.to_u64() * 32
+    let lightmap_bytes = lightmap_vertex_count.to_u64() * 8
+    if vertex_data.len() < environment_bytes + lightmap_bytes {
+        return false
+    }
+    let surface_at = first_surface.to_u64() * 6
+    let index_count = material_surface_count.to_u64() * 3
+    let i: u64 = 0
+    while i < index_count {
+        let index = read_u16(surfaces, surface_at + i * 2)
+        if index.to_u64() >= vertex_count.to_u64() {
+            return false
+        }
+        indices[i] = index
+        i += 1
+    }
+    let lightmaps = environment_bytes
+    let vertex_index: u64 = 0
+    while vertex_index < vertex_count.to_u64() {
+        let record = vertex_data[vertex_index * 32
+            ..vertex_index * 32 + 32]
+        let px = read_float(record, 0)
+        let py = read_float(record, 4)
+        let pz = read_float(record, 8)
+        let u = read_float(record, 24)
+        let v = read_float(record, 28)
+        if !px.0 || !py.0 || !pz.0 || !u.0 || !v.0 {
+            return false
+        }
+        let vertex = BspMeshVertex {
+            position: [px.1, py.1, pz.1],
+            uv: [u.1, v.1],
+            lightmap_uv: [0.0f32, 0.0f32],
+            normal: read_u32(record, 12),
+            binormal: read_u32(record, 16),
+            tangent: read_u32(record, 20),
+            incident_radiosity: 0,
+            lightmap_uv_packed: [0, 0],
+        }
+        if lightmap_vertex_count != 0 {
+            let lightmap = vertex_data[lightmaps + vertex_index * 8
+                ..lightmaps + vertex_index * 8 + 8]
+            vertex.incident_radiosity = read_u32(lightmap, 0)
+            vertex.lightmap_uv_packed = [read_u16(lightmap, 4), read_u16(lightmap, 6)]
+            vertex.lightmap_uv = [lightmap_uv(lightmap, 4), lightmap_uv(lightmap, 6)]
+        }
+        vertices[vertex_index] = vertex
+        vertex_index += 1
+    }
+    true
+}
+
+@export("chupa_blood_structures_bsp_mesh_gather")
+pub fn ffi_bsp_mesh_gather(
+    mesh_indices: [u16], first_surface: u32, material_surface_count: u32,
+    visible_surfaces: [i32], mut indices: [u16]) -> bool {
+    if visible_surfaces.len() == 0 ||
+        visible_surfaces.len() > indices.len() / 3 ||
+        mesh_indices.len() < material_surface_count.to_u64() * 3 {
+        return false
+    }
+    let i: u64 = 0
+    while i < visible_surfaces.len() {
+        let surface = visible_surfaces[i]
+        if surface < 0 || surface.to_u32() < first_surface {
+            return false
+        }
+        let local = surface.to_u32() - first_surface
+        if local >= material_surface_count {
+            return false
+        }
+        let source_at = local.to_u64() * 3
+        let target_at = i * 3
+        indices[target_at] = mesh_indices[source_at]
+        indices[target_at + 1] = mesh_indices[source_at + 1]
+        indices[target_at + 2] = mesh_indices[source_at + 2]
+        i += 1
+    }
+    true
+}
+
+test "native BSP mesh compiles and gathers indices" {
+    let bytes: [u8; 120] = [
+        0,0,128,191, 0,0,0,0, 0,0,128,63,
+        0x01,0x23,0x45,0x67, 0x89,0xab,0xcd,0xef, 1,0,0,0,
+        0,0,128,62, 0,0,64,63,
+        0,0,128,63, 0,0,0,0, 0,0,128,63,
+        0,0,0,0, 0,0,0,0, 0,0,0,0,
+        0,0,0,0, 0,0,0,0,
+        0,0,0,0, 0,0,128,63, 0,0,128,63,
+        0,0,0,0, 0,0,0,0, 0,0,0,0,
+        0,0,0,0, 0,0,0,0,
+        0x12,0x34,0x56,0x78, 0,128, 255,127,
+        0,0,0,0, 0,0, 255,255,
+        0,0,0,0, 0,0, 0,0,
+    ]
+    let surfaces: [u8; 18] = [
+        99,0, 99,0, 99,0, 2,0, 0,0, 1,0, 1,0, 0,0, 2,0,
+    ]
+    let vertices = [BspMeshVertex {
+        position: [0.0f32; 3], uv: [0.0f32; 2], lightmap_uv: [0.0f32; 2],
+        normal: 0, binormal: 0, tangent: 0, incident_radiosity: 0,
+        lightmap_uv_packed: [0; 2],
+    }; 4]
+    let indices = [0u16; 7]
+    assert ffi_bsp_mesh_compile(bytes, 3, 3, surfaces, 3, 1, 2, mut vertices, mut indices)
+    assert indices[0] == 2u16 && indices[1] == 0u16 && indices[2] == 1u16
+    assert vertices[0].position[0] == -1.0f32 && vertices[0].position[2] == 1.0f32
+    assert vertices[0].uv[0] == 0.25f32 && vertices[0].uv[1] == 0.75f32
+    assert vertices[0].normal == 0x67452301 && vertices[0].binormal == 0xefcdab89
+    assert vertices[0].tangent == 1 && vertices[0].incident_radiosity == 0x78563412
+    assert vertices[0].lightmap_uv[0] == -1.0f32 && vertices[0].lightmap_uv[1] == 1.0f32
+    assert vertices[0].lightmap_uv_packed[0] == 0x8000 && vertices[0].lightmap_uv_packed[1] == 0x7fff
+}

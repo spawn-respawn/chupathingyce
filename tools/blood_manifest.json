@@ -1346,6 +1346,26 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "source/structures/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source/structures/native_bsp_mesh.blood": {
+      "kind": "implementation",
+      "status": "extracted",
+      "c_reference": [
+        "source/structures/native_bsp_mesh.c",
+        "source/structures/native_bsp_mesh.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/structures/native_bsp_mesh.c": "b8d6b307c98601d1ffaac6e4f18db187a0dacce9",
+        "source/structures/native_bsp_mesh.h": "6c3d20fc2df23b228bb59903725526783b919b34"
+      }
     }
   }
 }
