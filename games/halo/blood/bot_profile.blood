@@ -1,0 +1,550 @@
+namespace chupa.halo
+
+// Difficulty-owned behavior parameters (port of
+// games/halo/features/bots/bot_profile.c and bot_profile.h). Field roles
+// follow the recovered Infinite profile; values are provisional CE tuning,
+// not recovered tag data. Weapon attribute rows are caller-owned, map-local
+// state and are reset before loading another map's tag identities.
+
+pub const BOT_PROFILE_RECRUIT: u32 = 0
+pub const BOT_PROFILE_MARINE: u32 = 1
+pub const BOT_PROFILE_ODST: u32 = 2
+pub const BOT_PROFILE_SPARTAN: u32 = 3
+pub const BOT_PROFILE_COUNT: u32 = 4
+
+pub const BOT_WEAPON_ATTRIBUTES_MAXIMUM: u32 = 32
+pub const BOT_WEAPON_ATTRIBUTE_VALUES: u32 = 6
+
+// Recovered attribute numbering. Roles of 1..3 are aim-related; their use as
+// error/settle/moving scales below is an explicit CE adaptation.
+pub const BOT_WEAPON_DESIRABILITY: u32 = 0
+pub const BOT_WEAPON_AIM_ERROR_SCALE: u32 = 1
+pub const BOT_WEAPON_AIM_SETTLE_SCALE: u32 = 2
+pub const BOT_WEAPON_MOVING_ERROR_SCALE: u32 = 3
+pub const BOT_WEAPON_RANGE_MIN: u32 = 4
+pub const BOT_WEAPON_RANGE_MAX: u32 = 5
+pub const BOT_WEAPON_RESERVED_6: u32 = 6
+pub const BOT_WEAPON_RESERVED_7: u32 = 7
+pub const BOT_WEAPON_RESERVED_8: u32 = 8
+pub const BOT_WEAPON_RESERVED_9: u32 = 9
+pub const BOT_WEAPON_IS_MELEE: u32 = 10
+pub const BOT_WEAPON_CAN_SWAP: u32 = 11
+pub const BOT_WEAPON_THROWABLE: u32 = 12
+pub const BOT_WEAPON_ATTRIBUTE_COUNT: u32 = 13
+
+@repr(C) @derive(Copy)
+pub struct BotDelayRange {
+    minimum_seconds: f32,
+    maximum_seconds: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotCombatProfile {
+    melee_cooldown: BotDelayRange,
+    grenade_cooldown: BotDelayRange,
+    melee_close_range: f32,
+    melee_range: f32,
+    melee_action_range: f32, // CE player control reach, not an Infinite lunge
+    melee_hard_max_range: f32,
+    melee_lunge_range: f32,
+    vulnerable_vitality: f32,
+    melee_target_health: f32,
+    melee_confidence_min: f32,
+    disengage_confidence: f32,
+    grenade_min_distance: f32,
+    grenade_max_distance: f32,
+    grenade_max_height: f32,
+    advanced_melee: bool,
+    lunge_vulnerable: bool,
+}
+
+// Existing skill field names retain their ownership relocation. Base profile
+// owns actions/aim/timers; active profile owns perception, locomotion and
+// selection. No binary offsets or Infinite enum IDs leak in.
+@repr(C)
+pub struct BotSkill {
+    name: str,
+    aim_error_degrees: f32,
+    turn_degrees_per_second: f32,
+    sight_range: f32,
+    field_of_view_degrees: f32,
+    fire_tolerance_degrees: f32,
+    burst_seconds: f32,
+    burst_pause_seconds: f32,
+    strafes: bool,
+    throws_grenades: bool,
+    retreats: bool,
+    shares_sightings: bool,
+    fire_range: f32,
+    accurate_range: f32,
+    aim_settle_seconds: f32,
+    moving_aim_penalty: f32,
+    moving_turn_scale: f32,
+    crouches: bool,
+    orient_seconds: f32,
+    acquire_delay: BotDelayRange,
+    visible_delay: BotDelayRange,
+    reaction_memory_seconds: f32,
+    pursuit_memory_seconds: f32,
+    hysteresis_bonus: f32,
+    hysteresis_seconds: f32,
+    switch_margin: f32,
+    combat: BotCombatProfile,
+    route_reach_distance_squared: f32, // recovered active-profile +0x2c role; CE value
+    avoid_lead_ticks: f32, // +0xc4 prediction role, converted to CE per-tick velocity
+}
+
+@repr(C) @derive(Copy)
+pub struct BotWeaponAttributes {
+    definition_key: u32, // full salted CE tag handle; 0xffffffff is invalid
+    values: [f32; 6],
+    flags: u32, // recovered attributes 6..12, bit (attribute - 6)
+}
+
+pub struct BotWeaponTuning {
+    count: [u32; 4],
+    rows: [[BotWeaponAttributes; 32]; 4],
+}
+
+// Provisional CE values. Infinite's Lua goal policy and numerical tag rows
+// are missing: do not interpret this table as recovered Infinite tuning.
+pub const BOT_SKILLS: [BotSkill; 4] = [
+    // Existing CE aim/movement values; new ranges/memory are CE defaults.
+    BotSkill {
+        name: "recruit",
+        aim_error_degrees: 7.0,
+        turn_degrees_per_second: 200.0,
+        sight_range: 30.0,
+        field_of_view_degrees: 55.0,
+        fire_tolerance_degrees: 10.0,
+        burst_seconds: 0.6,
+        burst_pause_seconds: 0.8,
+        strafes: false,
+        throws_grenades: false,
+        retreats: false,
+        shares_sightings: false,
+        fire_range: 16.0,
+        accurate_range: 8.0,
+        aim_settle_seconds: 1.2,
+        moving_aim_penalty: 3.0,
+        moving_turn_scale: 0.45,
+        crouches: false,
+        orient_seconds: 1.8,
+        acquire_delay: BotDelayRange { minimum_seconds: 0.9, maximum_seconds: 1.17 },
+        visible_delay: BotDelayRange { minimum_seconds: 0.9, maximum_seconds: 1.17 },
+        reaction_memory_seconds: 0.5,
+        pursuit_memory_seconds: 4.0,
+        hysteresis_bonus: 0.15,
+        hysteresis_seconds: 1.0,
+        switch_margin: 0.05,
+        combat: BotCombatProfile {
+            melee_cooldown: BotDelayRange { minimum_seconds: 1.0, maximum_seconds: 1.2 },
+            grenade_cooldown: BotDelayRange { minimum_seconds: 8.0, maximum_seconds: 16.0 },
+            melee_close_range: 0.75,
+            melee_range: 3.0,
+            melee_action_range: 1.5,
+            melee_hard_max_range: 3.0,
+            melee_lunge_range: 3.0,
+            vulnerable_vitality: 0.2,
+            melee_target_health: 0.3,
+            melee_confidence_min: 0.3,
+            disengage_confidence: 0.0,
+            grenade_min_distance: 8.0,
+            grenade_max_distance: 20.0,
+            grenade_max_height: 5.0,
+            advanced_melee: false,
+            lunge_vulnerable: false,
+        },
+        route_reach_distance_squared: 0.2025,
+        avoid_lead_ticks: 6.0,
+    },
+    BotSkill {
+        name: "marine",
+        aim_error_degrees: 4.0,
+        turn_degrees_per_second: 320.0,
+        sight_range: 40.0,
+        field_of_view_degrees: 65.0,
+        fire_tolerance_degrees: 8.0,
+        burst_seconds: 1.0,
+        burst_pause_seconds: 0.5,
+        strafes: true,
+        throws_grenades: true,
+        retreats: false,
+        shares_sightings: false,
+        fire_range: 24.0,
+        accurate_range: 12.0,
+        aim_settle_seconds: 0.8,
+        moving_aim_penalty: 1.8,
+        moving_turn_scale: 0.7,
+        crouches: false,
+        orient_seconds: 1.4,
+        acquire_delay: BotDelayRange { minimum_seconds: 0.5, maximum_seconds: 0.65 },
+        visible_delay: BotDelayRange { minimum_seconds: 0.5, maximum_seconds: 0.65 },
+        reaction_memory_seconds: 0.75,
+        pursuit_memory_seconds: 4.0,
+        hysteresis_bonus: 0.15,
+        hysteresis_seconds: 1.0,
+        switch_margin: 0.05,
+        combat: BotCombatProfile {
+            melee_cooldown: BotDelayRange { minimum_seconds: 1.0, maximum_seconds: 1.2 },
+            grenade_cooldown: BotDelayRange { minimum_seconds: 8.0, maximum_seconds: 16.0 },
+            melee_close_range: 0.75,
+            melee_range: 3.0,
+            melee_action_range: 1.5,
+            melee_hard_max_range: 3.0,
+            melee_lunge_range: 3.0,
+            vulnerable_vitality: 0.2,
+            melee_target_health: 0.3,
+            melee_confidence_min: 0.3,
+            disengage_confidence: 0.0,
+            grenade_min_distance: 8.0,
+            grenade_max_distance: 20.0,
+            grenade_max_height: 5.0,
+            advanced_melee: false,
+            lunge_vulnerable: false,
+        },
+        route_reach_distance_squared: 0.2025,
+        avoid_lead_ticks: 6.0,
+    },
+    BotSkill {
+        name: "odst",
+        aim_error_degrees: 2.5,
+        turn_degrees_per_second: 450.0,
+        sight_range: 50.0,
+        field_of_view_degrees: 75.0,
+        fire_tolerance_degrees: 6.0,
+        burst_seconds: 1.5,
+        burst_pause_seconds: 0.3,
+        strafes: true,
+        throws_grenades: true,
+        retreats: true,
+        shares_sightings: false,
+        fire_range: 32.0,
+        accurate_range: 16.0,
+        aim_settle_seconds: 0.55,
+        moving_aim_penalty: 1.35,
+        moving_turn_scale: 0.85,
+        crouches: false,
+        orient_seconds: 1.1,
+        acquire_delay: BotDelayRange { minimum_seconds: 0.3, maximum_seconds: 0.39 },
+        visible_delay: BotDelayRange { minimum_seconds: 0.3, maximum_seconds: 0.39 },
+        reaction_memory_seconds: 1.0,
+        pursuit_memory_seconds: 4.0,
+        hysteresis_bonus: 0.15,
+        hysteresis_seconds: 1.0,
+        switch_margin: 0.05,
+        combat: BotCombatProfile {
+            melee_cooldown: BotDelayRange { minimum_seconds: 1.0, maximum_seconds: 1.2 },
+            grenade_cooldown: BotDelayRange { minimum_seconds: 8.0, maximum_seconds: 16.0 },
+            melee_close_range: 0.75,
+            melee_range: 3.0,
+            melee_action_range: 1.5,
+            melee_hard_max_range: 3.0,
+            melee_lunge_range: 3.0,
+            vulnerable_vitality: 0.2,
+            melee_target_health: 0.3,
+            melee_confidence_min: 0.35,
+            disengage_confidence: 0.0,
+            grenade_min_distance: 8.0,
+            grenade_max_distance: 20.0,
+            grenade_max_height: 5.0,
+            advanced_melee: true,
+            lunge_vulnerable: false,
+        },
+        route_reach_distance_squared: 0.2025,
+        avoid_lead_ticks: 6.0,
+    },
+    BotSkill {
+        name: "spartan",
+        aim_error_degrees: 1.5,
+        turn_degrees_per_second: 720.0,
+        sight_range: 60.0,
+        field_of_view_degrees: 85.0,
+        fire_tolerance_degrees: 5.0,
+        burst_seconds: 1.2,
+        burst_pause_seconds: 0.45,
+        strafes: true,
+        throws_grenades: true,
+        retreats: true,
+        shares_sightings: true,
+        fire_range: 40.0,
+        accurate_range: 22.0,
+        aim_settle_seconds: 0.35,
+        moving_aim_penalty: 1.15,
+        moving_turn_scale: 1.0,
+        crouches: true,
+        orient_seconds: 0.8,
+        acquire_delay: BotDelayRange { minimum_seconds: 0.18, maximum_seconds: 0.234 },
+        visible_delay: BotDelayRange { minimum_seconds: 0.18, maximum_seconds: 0.234 },
+        reaction_memory_seconds: 1.25,
+        pursuit_memory_seconds: 4.0,
+        hysteresis_bonus: 0.15,
+        hysteresis_seconds: 1.0,
+        switch_margin: 0.05,
+        combat: BotCombatProfile {
+            melee_cooldown: BotDelayRange { minimum_seconds: 1.0, maximum_seconds: 1.2 },
+            grenade_cooldown: BotDelayRange { minimum_seconds: 8.0, maximum_seconds: 16.0 },
+            melee_close_range: 0.75,
+            melee_range: 3.0,
+            melee_action_range: 1.5,
+            melee_hard_max_range: 3.0,
+            melee_lunge_range: 3.0,
+            vulnerable_vitality: 0.2,
+            melee_target_health: 0.3,
+            melee_confidence_min: 0.45,
+            disengage_confidence: 0.0,
+            grenade_min_distance: 8.0,
+            grenade_max_distance: 20.0,
+            grenade_max_height: 5.0,
+            advanced_melee: true,
+            lunge_vulnerable: false,
+        },
+        route_reach_distance_squared: 0.2025,
+        avoid_lead_ticks: 6.0,
+    },
+]
+
+fn empty_weapon_attributes() -> BotWeaponAttributes {
+    BotWeaponAttributes {
+        definition_key: 0,
+        values: [0.0; 6],
+        flags: 0,
+    }
+}
+
+pub fn bot_profile_weapon_tuning_new() -> BotWeaponTuning {
+    BotWeaponTuning {
+        count: [0; 4],
+        rows: [[empty_weapon_attributes(); 32]; 4],
+    }
+}
+
+pub fn bot_profile_reset_weapon_attributes(mut tuning: BotWeaponTuning) {
+    tuning.count = [0; 4]
+    let profile: u64 = 0
+    while profile < 4 {
+        let index: u64 = 0
+        while index < 32 {
+            tuning.rows[profile][index] = empty_weapon_attributes()
+            index += 1
+        }
+        profile += 1
+    }
+}
+
+fn bot_profile_weapon_row_valid(row: BotWeaponAttributes) -> bool {
+    if row.definition_key == 0xffffffff || (row.flags & 0xffffff80) != 0 {
+        return false
+    }
+    let index: u64 = 0
+    while index < 6 {
+        let maximum: f32 = if index < BOT_WEAPON_RANGE_MIN.to_u64() { 16.0 } else { 1000.0 }
+        if !row.values[index].is_finite() || row.values[index] < 0.0 ||
+            row.values[index] > maximum {
+            return false
+        }
+        index += 1
+    }
+    let scale: u32 = BOT_WEAPON_AIM_ERROR_SCALE
+    while scale <= BOT_WEAPON_MOVING_ERROR_SCALE {
+        if row.values[scale.to_u64()] < 0.05 { return false }
+        scale += 1
+    }
+    row.values[BOT_WEAPON_RANGE_MIN.to_u64()] <=
+        row.values[BOT_WEAPON_RANGE_MAX.to_u64()]
+}
+
+// Policy supplies missing per-weapon tag rows here. Bounded copies, no heap.
+// The entire replacement is validated before mutation; duplicate/invalid
+// keys, nonfinite/negative values, aim scales outside 0.05..16 and reversed
+// ranges are rejected. Rows are map-local; reset before loading another map.
+pub fn bot_profile_set_weapon_attributes(mut tuning: BotWeaponTuning,
+    profile_id: u32, rows: [BotWeaponAttributes], count: u32) -> bool {
+    if profile_id >= BOT_PROFILE_COUNT || count > BOT_WEAPON_ATTRIBUTES_MAXIMUM ||
+        (count != 0 && rows.len() < count.to_u64()) {
+        return false
+    }
+    let index: u64 = 0
+    while index < count.to_u64() {
+        let row = rows[index]
+        if !bot_profile_weapon_row_valid(row) { return false }
+        let previous: u64 = 0
+        while previous < index {
+            if rows[previous].definition_key == row.definition_key { return false }
+            previous += 1
+        }
+        index += 1
+    }
+    index = 0
+    while index < count.to_u64() {
+        tuning.rows[profile_id.to_u64()][index] = rows[index]
+        index += 1
+    }
+    tuning.count[profile_id.to_u64()] = count
+    true
+}
+
+// Unknown key/profile: neutral desirability/aim scales (1), unspecified range
+// (0), swap allowed, no melee/throwable flags. Invalid attribute returns 0.
+pub fn bot_profile_weapon_attribute(tuning: BotWeaponTuning, profile_id: u32,
+    definition_key: u32, attribute: u32) -> f32 {
+    if attribute >= BOT_WEAPON_ATTRIBUTE_COUNT { return 0.0 }
+    if profile_id < BOT_PROFILE_COUNT {
+        let index: u64 = 0
+        while index < tuning.count[profile_id.to_u64()].to_u64() {
+            let row = tuning.rows[profile_id.to_u64()][index]
+            if row.definition_key == definition_key {
+                if attribute < BOT_WEAPON_ATTRIBUTE_VALUES {
+                    return row.values[attribute.to_u64()]
+                }
+                let bit = attribute - BOT_WEAPON_ATTRIBUTE_VALUES
+                return if (row.flags >> bit) & 1 != 0 { 1.0 } else { 0.0 }
+            }
+            index += 1
+        }
+    }
+    if attribute <= BOT_WEAPON_MOVING_ERROR_SCALE || attribute == BOT_WEAPON_CAN_SWAP {
+        return 1.0
+    }
+    0.0
+}
+
+// None for an invalid ID; callers must validate configuration on admission.
+pub fn bot_profile_get(id: u32) -> Option<BotSkill> {
+    if id >= BOT_PROFILE_COUNT { return Option.None }
+    Option.Some(BOT_SKILLS[id.to_u64()])
+}
+
+// Delay rounded up to whole ticks, with bounded conversion. Invalid range,
+// sample or tick rate returns 0 (callers supply validated profile data).
+// sample is a caller-owned uniform draw in [0, 1].
+pub fn bot_profile_delay_ticks(range: BotDelayRange, sample: f32,
+    ticks_per_second: u32) -> u32 {
+    if ticks_per_second == 0 || !sample.is_finite() || sample < 0.0 || sample > 1.0 ||
+        !range.minimum_seconds.is_finite() || !range.maximum_seconds.is_finite() ||
+        range.minimum_seconds < 0.0 ||
+        range.maximum_seconds < range.minimum_seconds {
+        return 0
+    }
+    let ticks = (range.minimum_seconds.to_f64() + sample.to_f64() *
+        (range.maximum_seconds.to_f64() - range.minimum_seconds.to_f64())) *
+        ticks_per_second.to_f64()
+    if ticks >= 4294967295.0 { return 0xffffffff }
+    // A tiny representation error at an integral tick must not add a tick.
+    let rounded = ticks.to_u32()
+    if ticks - rounded.to_f64() > 0.00001 { rounded += 1 }
+    rounded
+}
+
+test "bot profile values and delay rounding" {
+    let range = BotDelayRange { minimum_seconds: 0.5, maximum_seconds: 1.0 }
+    let marine = bot_profile_get(BOT_PROFILE_MARINE)
+    let marine_matches = match marine {
+        .Some(profile) => profile.name == BOT_SKILLS[BOT_PROFILE_MARINE.to_u64()].name &&
+            profile.aim_error_degrees == BOT_SKILLS[BOT_PROFILE_MARINE.to_u64()].aim_error_degrees &&
+            profile.combat.melee_confidence_min ==
+                BOT_SKILLS[BOT_PROFILE_MARINE.to_u64()].combat.melee_confidence_min,
+        .None => false,
+    }
+    assert marine_matches
+    assert bot_profile_get(BOT_PROFILE_COUNT).is_none()
+    assert bot_profile_get(0xffffffff).is_none()
+    assert bot_profile_delay_ticks(range, 0.0, 30) == 15
+    assert bot_profile_delay_ticks(range, 1.0, 30) == 30
+    assert bot_profile_delay_ticks(range, 0.5, 30) == 23
+    let nan = std.f32.from_bits(0x7fc00000)
+    assert bot_profile_delay_ticks(range, nan, 30) == 0
+    assert bot_profile_delay_ticks(range, -0.1, 30) == 0
+    assert bot_profile_delay_ticks(range, 1.1, 30) == 0
+    assert bot_profile_delay_ticks(range, 1.0, 0) == 0
+    range.minimum_seconds = 2.0
+    assert bot_profile_delay_ticks(range, 0.0, 30) == 0
+    range.minimum_seconds = -1.0
+    assert bot_profile_delay_ticks(range, 0.0, 30) == 0
+    range.minimum_seconds = 1e20
+    range.maximum_seconds = 1e20
+    assert bot_profile_delay_ticks(range, 0.0, 30) == 0xffffffff
+    let index: u32 = 0
+    while index < BOT_PROFILE_COUNT {
+        let profile_ok = match bot_profile_get(index) {
+            .Some(profile) => profile.reaction_memory_seconds > 0.0 &&
+                profile.acquire_delay.maximum_seconds >=
+                    profile.acquire_delay.minimum_seconds &&
+                profile.visible_delay.maximum_seconds >=
+                    profile.visible_delay.minimum_seconds &&
+                profile.hysteresis_bonus >= 0.0,
+            .None => false,
+        }
+        assert profile_ok
+        index += 1
+    }
+}
+
+test "bot profile weapon attributes validate replacement rows" {
+    let tuning = bot_profile_weapon_tuning_new()
+    bot_profile_reset_weapon_attributes(mut tuning)
+    assert bot_profile_weapon_attribute(tuning, 1, 10, BOT_WEAPON_DESIRABILITY) == 1.0
+    assert bot_profile_weapon_attribute(tuning, 1, 10, BOT_WEAPON_CAN_SWAP) == 1.0
+    assert bot_profile_weapon_attribute(tuning, 1, 10, BOT_WEAPON_RANGE_MAX) == 0.0
+    let rows: [BotWeaponAttributes; 32] = [empty_weapon_attributes(); 32]
+    let index: u32 = 0
+    while index < BOT_WEAPON_ATTRIBUTES_MAXIMUM {
+        rows[index.to_u64()].definition_key = 0x80000000 + index
+        rows[index.to_u64()].values = [2.0, 1.0, 1.0, 1.0, 6.0, 30.0]
+        rows[index.to_u64()].flags = 0x7f
+        index += 1
+    }
+    assert bot_profile_set_weapon_attributes(mut tuning, 1, rows,
+        BOT_WEAPON_ATTRIBUTES_MAXIMUM)
+    assert bot_profile_weapon_attribute(tuning, 1, 0x80000000,
+        BOT_WEAPON_DESIRABILITY) == 2.0
+    assert bot_profile_weapon_attribute(tuning, 2, 0x80000000,
+        BOT_WEAPON_DESIRABILITY) == 1.0
+    assert bot_profile_weapon_attribute(tuning, 1, 0x8000001f,
+        BOT_WEAPON_RANGE_MAX) == 30.0
+    let attribute: u32 = BOT_WEAPON_RESERVED_6
+    while attribute < BOT_WEAPON_ATTRIBUTE_COUNT {
+        assert bot_profile_weapon_attribute(tuning, 1, 0x80000000, attribute) == 1.0
+        attribute += 1
+    }
+    rows[0].values[0] = 3.0 // caller memory is not retained
+    assert bot_profile_weapon_attribute(tuning, 1, 0x80000000,
+        BOT_WEAPON_DESIRABILITY) == 2.0
+    assert !bot_profile_set_weapon_attributes(mut tuning, BOT_PROFILE_COUNT, rows, 1)
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, rows,
+        BOT_WEAPON_ATTRIBUTES_MAXIMUM + 1)
+    let none: [BotWeaponAttributes; 0] = []
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, none, 1)
+    rows[1].definition_key = rows[0].definition_key
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, rows, 2)
+    rows[0].definition_key = 0xffffffff
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, rows, 1)
+    rows[0].definition_key = 0x80000000
+    rows[0].values[0] = nan_value()
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, rows, 1)
+    rows[0].values[0] = 3.0
+    rows[0].values[1] = 0.0
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, rows, 1)
+    rows[0].values[1] = 1.0
+    rows[0].values[4] = 31.0
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, rows, 1)
+    rows[0].values[4] = 6.0
+    rows[0].flags = 0x80
+    assert !bot_profile_set_weapon_attributes(mut tuning, 1, rows, 1)
+    assert bot_profile_weapon_attribute(tuning, 1, 0x80000000,
+        BOT_WEAPON_DESIRABILITY) == 2.0
+    assert bot_profile_weapon_attribute(tuning, 1, 0x80000000, 0xffffffff) == 0.0
+    assert bot_profile_weapon_attribute(tuning, 1, 0x80000000,
+        BOT_WEAPON_ATTRIBUTE_COUNT) == 0.0
+    assert bot_profile_set_weapon_attributes(mut tuning, 1, none, 0)
+    assert bot_profile_weapon_attribute(tuning, 1, 0x80000000,
+        BOT_WEAPON_DESIRABILITY) == 1.0
+    assert bot_profile_set_weapon_attributes(mut tuning, 2, rows[1..2], 1)
+    bot_profile_reset_weapon_attributes(mut tuning)
+    assert bot_profile_weapon_attribute(tuning, 2, 0x80000000,
+        BOT_WEAPON_IS_MELEE) == 0.0
+}
+
+fn nan_value() -> f32 {
+    std.f32.from_bits(0x7fc00000)
+}
