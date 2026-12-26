@@ -1,0 +1,20 @@
+Package {
+    name: "chupa_game_engine_blood"
+    version: "0.1.0"
+    entry: "chupa.game_engine"
+    ffi: Ffi { symbols: [
+        "chupa_blood_game_engine_has_teams",
+        "chupa_blood_game_engine_allow_pause",
+        "chupa_blood_game_engine_allow_dynamic_lighting",
+        "chupa_blood_game_engine_allow_integrated_lights",
+        "chupa_blood_game_engine_display_team_indicators",
+        "chupa_blood_game_engine_can_score",
+        "chupa_blood_game_engine_infinite_grenades_internal",
+        "chupa_blood_game_engine_infinite_grenades",
+        "chupa_blood_game_engine_showing_postgame",
+        "chupa_blood_game_engine_force_single_screen",
+        "chupa_blood_game_engine_time_limit_ticks_left",
+        "chupa_blood_game_engine_starting_grenade_count",
+        "chupa_blood_game_engine_remap_weapon",
+    ] }
+}

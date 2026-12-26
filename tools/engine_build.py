@@ -51,6 +51,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         combined = output / "libchupa_blood.a"
         sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics", "simulation", "memory", "entities", "audio", "network", "platform", "state", "ai", "navigation")
                          for path in (ENGINE_ROOT / module).glob("*.blood") if path.is_file())
+        sources += sorted(Path("games/halo/multiplayer").glob("*.blood"))
         n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
                description="BLOOD chupa $out", pool="console")
         n.build(outputs=combined, rule="blood_engine", inputs=sources,

@@ -1333,6 +1333,26 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "games/halo/multiplayer/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo/multiplayer/game_engine.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine.c",
+        "games/halo/multiplayer/game_engine.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine.c": "199d62c1df1150b9b2a18c208b0a0e9fb0ad3ff7",
+        "games/halo/multiplayer/game_engine.h": "34c9c918793e1a33607e57e8adb8e57a4f3abba9"
+      }
     }
   }
 }

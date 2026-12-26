@@ -11,7 +11,17 @@ link cleanly; the non-Metal macOS build carries the full implementations.
 #include <stdio.h>
 #include <string.h>
 
-#include "platform.h"
+#include <objc/objc.h>
+
+#ifndef FALSE
+#define FALSE 0
+#endif
+#ifndef DWORD
+typedef uint32_t DWORD;
+#endif
+#ifndef D3DCOLOR
+typedef uint32_t D3DCOLOR;
+#endif
 
 struct program_entry;
 struct vertex_shader_object;
@@ -507,7 +517,7 @@ void ui_overlay_art_fresh_screen(void)
 }
 
 void ui_overlay_menu_plasma(float x, float y, float width, float height, float radius,
-	unsigned int color, unsigned int time)
+	unsigned int color, unsigned int time_ms)
 {
 	(void)x;
 	(void)y;
@@ -515,11 +525,11 @@ void ui_overlay_menu_plasma(float x, float y, float width, float height, float r
 	(void)height;
 	(void)radius;
 	(void)color;
-	(void)time;
+	(void)time_ms;
 }
 
 void ui_overlay_menu_plasma_corners(float x, float y, float width, float height,
-	const float radii[4], unsigned int color, unsigned int time)
+	const float radii[4], unsigned int color, unsigned int time_ms)
 {
 	(void)x;
 	(void)y;
@@ -527,7 +537,7 @@ void ui_overlay_menu_plasma_corners(float x, float y, float width, float height,
 	(void)height;
 	(void)radii;
 	(void)color;
-	(void)time;
+	(void)time_ms;
 }
 
 float ui_overlay_prompt_button_size(int small)

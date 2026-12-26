@@ -1,0 +1,226 @@
+namespace chupa.game_engine
+
+const STARTING_GRENADES_GAME: u8 = 0
+const NUMBER_OF_STARTING_GRENADES_VALUES: u8 = 6
+const NONE: i32 = -1
+
+const WEAPON_LIST_ASSAULT_RIFLE: i32 = 0
+const WEAPON_LIST_FLAMETHROWER: i32 = 1
+const WEAPON_LIST_GRAVITY_RIFLE: i32 = 2
+const WEAPON_LIST_NEEDLER: i32 = 3
+const WEAPON_LIST_PISTOL: i32 = 4
+const WEAPON_LIST_PLASMA_PISTOL: i32 = 5
+const WEAPON_LIST_PLASMA_RIFLE: i32 = 6
+const WEAPON_LIST_ROCKET_LAUNCHER: i32 = 7
+const WEAPON_LIST_SHOTGUN: i32 = 8
+const WEAPON_LIST_SNIPER_RIFLE: i32 = 9
+const WEAPON_LIST_BALL: i32 = 10
+const WEAPON_LIST_FLAG: i32 = 11
+
+const WEAPON_SET_NORMAL: i32 = 0
+const WEAPON_SET_PISTOLS: i32 = 1
+const WEAPON_SET_ASSAULT_RIFLES: i32 = 2
+const WEAPON_SET_PLASMA_WEAPONS: i32 = 3
+const WEAPON_SET_SNIPING: i32 = 4
+const WEAPON_SET_NO_SNIPING: i32 = 5
+const WEAPON_SET_ROCKET_LAUNCHERS: i32 = 6
+const WEAPON_SET_SHOTGUNS: i32 = 7
+const WEAPON_SET_SHORT_RANGE: i32 = 8
+const WEAPON_SET_HUMAN: i32 = 9
+const WEAPON_SET_NO_GRENADES: i32 = 10
+const WEAPON_SET_COVENANT: i32 = 11
+const WEAPON_SET_CLASSIC: i32 = 12
+const WEAPON_SET_HEAVY: i32 = 13
+
+@repr(C) @derive(Copy)
+pub struct RemapWeaponResult {
+    keep_original: bool,
+    list_index: i32,
+}
+
+fn flag_set(flags: u32, mask: u32) -> bool {
+    (flags & mask) != 0
+}
+
+@export("chupa_blood_game_engine_has_teams")
+pub fn ffi_has_teams(engine: bool, teams: bool) -> bool {
+    engine && teams
+}
+
+@export("chupa_blood_game_engine_allow_pause")
+pub fn ffi_allow_pause(postgame_state: i32, active_state: i32) -> bool {
+    postgame_state == active_state
+}
+
+@export("chupa_blood_game_engine_allow_dynamic_lighting")
+pub fn ffi_allow_dynamic_lighting(engine: bool, flags: u32, disable_mask: u32) -> bool {
+    !engine || !flag_set(flags, disable_mask)
+}
+
+@export("chupa_blood_game_engine_allow_integrated_lights")
+pub fn ffi_allow_integrated_lights(engine: bool, flags: u32, disable_mask: u32) -> bool {
+    !engine || !flag_set(flags, disable_mask)
+}
+
+@export("chupa_blood_game_engine_display_team_indicators")
+pub fn ffi_display_team_indicators(engine: bool, flags: u32, friendly_mask: u32,
+                                   teams: bool) -> bool {
+    engine && flag_set(flags, friendly_mask) && teams
+}
+
+@export("chupa_blood_game_engine_can_score")
+pub fn ffi_can_score(engine: bool, postgame_state: i32, active_state: i32) -> bool {
+    !engine || postgame_state == active_state
+}
+
+@export("chupa_blood_game_engine_infinite_grenades_internal")
+pub fn ffi_infinite_grenades_internal(engine_flags: u32, five_mask: u32,
+                                      variant_flags: u32, infinite_mask: u32) -> bool {
+    !flag_set(engine_flags, five_mask) && flag_set(variant_flags, infinite_mask)
+}
+
+@export("chupa_blood_game_engine_infinite_grenades")
+pub fn ffi_infinite_grenades(running: bool, player_present: bool,
+                             engine_flags: u32, five_mask: u32,
+                             variant_flags: u32, infinite_mask: u32) -> bool {
+    running && player_present &&
+        !flag_set(engine_flags, five_mask) && flag_set(variant_flags, infinite_mask)
+}
+
+@export("chupa_blood_game_engine_showing_postgame")
+pub fn ffi_showing_postgame(engine: bool, postgame_state: i32, rasterize_state: i32) -> bool {
+    engine && postgame_state == rasterize_state
+}
+
+@export("chupa_blood_game_engine_force_single_screen")
+pub fn ffi_force_single_screen(engine: bool, postgame_state: i32,
+                               minimum: i32, maximum: i32) -> bool {
+    engine && postgame_state >= minimum && postgame_state <= maximum
+}
+
+@export("chupa_blood_game_engine_time_limit_ticks_left")
+pub fn ffi_time_limit_ticks_left(time_limit: i32, game_time: i64,
+                                 ticks_per_second: i64) -> i32 {
+    if time_limit <= 0 { return NONE }
+    let left = time_limit.to_i64() * 60 * ticks_per_second - game_time
+    if left > 0 { left.to_i32() } else { 0 }
+}
+
+@export("chupa_blood_game_engine_starting_grenade_count")
+pub fn ffi_starting_grenade_count(starting_grenades: u8, count: i32,
+                                  maximum_count: i32) -> i32 {
+    if starting_grenades == STARTING_GRENADES_GAME ||
+        starting_grenades >= NUMBER_OF_STARTING_GRENADES_VALUES {
+        return count
+    }
+    let value = starting_grenades.to_i32() - 1
+    if value < maximum_count { value } else { maximum_count }
+}
+
+test "game engine policy predicates" {
+    assert ffi_has_teams(true, true) && !ffi_has_teams(false, true)
+    assert ffi_allow_pause(1, 1) && !ffi_allow_pause(2, 1)
+    assert ffi_allow_dynamic_lighting(false, 1, 1)
+    assert !ffi_allow_dynamic_lighting(true, 1, 1)
+    assert ffi_display_team_indicators(true, 2, 2, true)
+    assert !ffi_display_team_indicators(true, 0, 2, true)
+    assert ffi_can_score(false, 2, 1)
+    assert !ffi_can_score(true, 2, 1)
+    assert ffi_infinite_grenades_internal(0, 1, 2, 2)
+    assert !ffi_infinite_grenades_internal(1, 1, 2, 2)
+    assert ffi_infinite_grenades(true, true, 0, 1, 2, 2)
+    assert !ffi_infinite_grenades(true, false, 0, 1, 2, 2)
+    assert ffi_showing_postgame(true, 3, 3)
+    assert ffi_force_single_screen(true, 1, 1, 2)
+    assert !ffi_force_single_screen(false, 1, 1, 2)
+    assert ffi_time_limit_ticks_left(0, 600, 30) == -1
+    assert ffi_time_limit_ticks_left(1, 600, 30) == 1200
+    assert ffi_time_limit_ticks_left(1, 2000, 30) == 0
+    assert ffi_starting_grenade_count(0, 3, 4) == 3
+    assert ffi_starting_grenade_count(1, 3, 4) == 0
+    assert ffi_starting_grenade_count(5, 1, 2) == 2
+    assert ffi_starting_grenade_count(6, 3, 4) == 3
+}
+
+@export("chupa_blood_game_engine_remap_weapon")
+pub fn ffi_remap_weapon(weapon_list_index: i32, shadowrun_active: bool,
+                        ce_or_mcc: bool, custom_loadout: bool,
+                        weapon_set: i32) -> RemapWeaponResult {
+    remap_weapon(weapon_list_index, shadowrun_active, ce_or_mcc,
+                 custom_loadout, weapon_set)
+}
+
+pub fn remap_weapon(weapon_list_index: i32, shadowrun_active: bool,
+                    ce_or_mcc: bool, custom_loadout: bool,
+                    weapon_set: i32) -> RemapWeaponResult {
+    let index = weapon_list_index
+    if (index == WEAPON_LIST_FLAMETHROWER || index == WEAPON_LIST_GRAVITY_RIFLE) &&
+        !shadowrun_active {
+        if ce_or_mcc && (weapon_set == WEAPON_SET_NORMAL ||
+            weapon_set == WEAPON_SET_NO_GRENADES || custom_loadout) {
+            return RemapWeaponResult { keep_original: true, list_index: index }
+        }
+        index = WEAPON_LIST_ROCKET_LAUNCHER
+    }
+    if custom_loadout {
+        return RemapWeaponResult { keep_original: false, list_index: index }
+    }
+    match weapon_set {
+        WEAPON_SET_PISTOLS => {
+            index = match index {
+                WEAPON_LIST_NEEDLER | WEAPON_LIST_PISTOL | WEAPON_LIST_PLASMA_RIFLE |
+                WEAPON_LIST_ROCKET_LAUNCHER => WEAPON_LIST_PLASMA_PISTOL,
+                _ => WEAPON_LIST_PISTOL,
+            }
+        }
+        WEAPON_SET_ASSAULT_RIFLES => {
+            index = match index {
+                WEAPON_LIST_NEEDLER | WEAPON_LIST_PISTOL | WEAPON_LIST_PLASMA_RIFLE |
+                WEAPON_LIST_ROCKET_LAUNCHER => WEAPON_LIST_PLASMA_RIFLE,
+                WEAPON_LIST_PLASMA_PISTOL => WEAPON_LIST_ASSAULT_RIFLE,
+                _ => WEAPON_LIST_ASSAULT_RIFLE,
+            }
+        }
+        WEAPON_SET_PLASMA_WEAPONS => {
+            if index >= WEAPON_LIST_NEEDLER && index <= WEAPON_LIST_PLASMA_PISTOL {
+                index = WEAPON_LIST_PLASMA_PISTOL
+            } else {
+                index = WEAPON_LIST_PLASMA_RIFLE
+            }
+        }
+        WEAPON_SET_SNIPING => {
+            if index != WEAPON_LIST_PISTOL && index != WEAPON_LIST_SNIPER_RIFLE {
+                index = WEAPON_LIST_SNIPER_RIFLE
+            }
+        }
+        WEAPON_SET_NO_SNIPING => {
+            if index == WEAPON_LIST_PISTOL { index = WEAPON_LIST_ASSAULT_RIFLE }
+            else if index == WEAPON_LIST_SNIPER_RIFLE { index = WEAPON_LIST_SHOTGUN }
+        }
+        WEAPON_SET_ROCKET_LAUNCHERS => { index = WEAPON_LIST_ROCKET_LAUNCHER }
+        WEAPON_SET_SHOTGUNS => { index = WEAPON_LIST_SHOTGUN }
+        WEAPON_SET_SHORT_RANGE => {
+            if index == WEAPON_LIST_ASSAULT_RIFLE || index == WEAPON_LIST_NEEDLER ||
+                index == WEAPON_LIST_PISTOL || index == WEAPON_LIST_SNIPER_RIFLE {
+                index = WEAPON_LIST_SHOTGUN
+            }
+        }
+        WEAPON_SET_HUMAN => {
+            if index == WEAPON_LIST_NEEDLER || index == WEAPON_LIST_PLASMA_RIFLE {
+                index = WEAPON_LIST_ASSAULT_RIFLE
+            } else if index == WEAPON_LIST_PLASMA_PISTOL { index = WEAPON_LIST_PISTOL }
+        }
+        WEAPON_SET_COVENANT => {
+            index = match index {
+                WEAPON_LIST_ASSAULT_RIFLE => WEAPON_LIST_PLASMA_RIFLE,
+                WEAPON_LIST_PISTOL => WEAPON_LIST_PLASMA_PISTOL,
+                WEAPON_LIST_SHOTGUN | WEAPON_LIST_SNIPER_RIFLE |
+                WEAPON_LIST_ROCKET_LAUNCHER => WEAPON_LIST_NEEDLER,
+                _ => index,
+            }
+        }
+        WEAPON_SET_HEAVY => { index = WEAPON_LIST_ROCKET_LAUNCHER }
+        _ => { },
+    }
+    RemapWeaponResult { keep_original: false, list_index: index }
+}

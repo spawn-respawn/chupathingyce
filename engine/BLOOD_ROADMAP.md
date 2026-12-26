@@ -154,6 +154,10 @@ bridge (`chupa_host_render_policy`); the C submission policy branch is no longer
 compiled into the native executable, and multi-record zone lookup was fixed to
 scale by the 32-byte zone stride.
 
+## Game engine policy checkpoint
+
+`games/halo/multiplayer/game_engine.blood` now owns the reusable, stateless game-engine policy predicates and rules: team/motion-sensor enablement, pause and scoring state checks, dynamic/integrated lighting denies, infinite grenades, single-screen postgame state, time-limit ticks remaining, and starting-grenade clamping. `games/halo/multiplayer/game_engine.c` retains its fallback bodies and delegates through `CHUPA_BLOOD_GAME_ENGINE`; `tools/test_blood_game_engine.py` checks the exported Blood policy contract.
+
 ## Next dependency boundaries
 
 - The CBSP query/walker, standalone loop, world catalog and GLB reader are now Blood-backed through their C adapters; the encounter document fields still prepare package data. Keep the remaining host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.

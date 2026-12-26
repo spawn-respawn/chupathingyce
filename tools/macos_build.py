@@ -319,7 +319,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             jolt=getattr(sln, "with_ragdolls", True),
             # (Halo 2 mode's units: configure.py --halo2)
             halo2=getattr(sln, "halo2", False),
-            target_flags=[target, *(["-DCHUPA_BLOOD_INPUT=1"] if blood_enabled else [])],
+            target_flags=[target, *(["-DCHUPA_BLOOD_INPUT=1", "-DCHUPA_BLOOD_GAME_ENGINE=1"] if blood_enabled else [])],
             game_flags=[*MACOS_GAME_FLAGS, *(["-DCHUPA_LIVE"] if live else [])],
             posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",

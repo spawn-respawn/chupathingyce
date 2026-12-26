@@ -541,6 +541,9 @@ symbols in this file:
 #include "errors.h"
 #include "aim_assist.h"
 #include "game_engine.h"
+#ifdef CHUPA_BLOOD_GAME_ENGINE
+#include "game_engine_blood_abi.h"
+#endif
 #if defined(HALO_GAME_BROWSER) && defined(HALO_CUSTOM_EDITION) && !defined(HALO_CONSOLE) && !defined(HALO_SWITCH_CONSOLE)
 #include "ce_session.h" /* port: a Custom Edition server's game (port/linux/game/ce_session.c) */
 #define GAME_ENGINE_CE_SESSION() ce_session_active()
@@ -1179,6 +1182,7 @@ static int32_t game_engine_did_team_win(
 
 /* port: the ticks left of the gametype's time limit (game_variant_options),
 none below zero. NONE without a time limit */
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 static int32_t game_engine_time_limit_ticks_left(
 	void)
 {
@@ -1190,6 +1194,14 @@ static int32_t game_engine_time_limit_ticks_left(
 
 	return MAX(left, 0);
 }
+#else
+static int32_t game_engine_time_limit_ticks_left(
+	void)
+{
+	return chupa_blood_game_engine_time_limit_ticks_left(
+		game_variant_options_get()->time_limit, game_time_get(), TICKS_PER_SECOND);
+}
+#endif
 
 static void game_engine_generate_title_string(
 	wchar_t *title_string,
@@ -4047,6 +4059,7 @@ boolean match_game_type(
 	return result;
 }
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 static boolean game_engine_infinite_grenades_internal(
 	void)
 {
@@ -4058,6 +4071,17 @@ static boolean game_engine_infinite_grenades_internal(
 
 	return infinite_grenades;
 }
+#else
+static boolean game_engine_infinite_grenades_internal(
+	void)
+{
+	return chupa_blood_game_engine_infinite_grenades_internal(
+		game_engine_globals.flags,
+		(uint32_t)FLAG(_game_engine_5_or_more_players_bit),
+		global_variant.universal_variant.flags,
+		(uint32_t)FLAG(_game_variant_infinite_grenades_bit));
+}
+#endif
 
 static boolean find_closest_player_callback(
 	int32_t object_index,
@@ -4615,11 +4639,20 @@ boolean game_engine_running(
 
 /* port: whether the game is over and its scores are shown (where the
 host's button starts the next, game_engine_update) */
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_showing_postgame(
 	void)
 {
 	return game_engine != NULL && game_engine_globals.postgame_state == game_engine_mode_postgame_rasterize;
 }
+#else
+boolean game_engine_showing_postgame(
+	void)
+{
+	return chupa_blood_game_engine_showing_postgame(game_engine != NULL,
+		game_engine_globals.postgame_state, game_engine_mode_postgame_rasterize);
+}
+#endif
 
 /* port: where the game is past its end (0 playing, 1 the delay before the
 scores, 2 and 3 the scores coming up and shown), for the server's Custom
@@ -4660,6 +4693,7 @@ void game_variant_options_default(
 	return;
 }
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_force_single_screen(
 	void)
 {
@@ -4674,6 +4708,15 @@ boolean game_engine_force_single_screen(
 
 	return force_single_screen;
 }
+#else
+boolean game_engine_force_single_screen(
+	void)
+{
+	return chupa_blood_game_engine_force_single_screen(game_engine != NULL,
+		game_engine_globals.postgame_state, game_engine_mode_postgame_rasterize_delay,
+		game_engine_mode_postgame_rasterize);
+}
+#endif
 
 void game_engine_dispose(
 	void)
@@ -5795,7 +5838,7 @@ void game_engine_player_killed(
 	instead, on their next respawn (below). The Xbox gave it to the betrayed
 	player too (owner's call, 2026-11-03: someone killed them) */
 	if (!player_kill && !team_change && !(friendly_fire && valid_players && !same_player)
-		HALO2(&& __extension__ ({ extern boolean h3_gameplay_death_penalized(int32_t killing_player_index, int32_t dead_player_index) __attribute__((weak)); extern boolean h3_level_direct_loaded(void) __attribute__((weak)); !(h3_level_direct_loaded && h3_level_direct_loaded()) || !h3_gameplay_death_penalized || h3_gameplay_death_penalized(killing_player_index, dead_player_index); /* port: on a Halo 3 level a blast nobody owns is not a suicide (h3_gameplay.c) */ })))
+		HALO2(&& ({ extern boolean h3_gameplay_death_penalized(int32_t killing_player_index, int32_t dead_player_index) __attribute__((weak)); extern boolean h3_level_direct_loaded(void) __attribute__((weak)); !(h3_level_direct_loaded && h3_level_direct_loaded()) || !h3_gameplay_death_penalized || h3_gameplay_death_penalized(killing_player_index, dead_player_index); /* port: on a Halo 3 level a blast nobody owns is not a suicide (h3_gameplay.c) */ })))
 		dead_player->respawn_timer += global_variant.universal_variant.suicide_penalty;
 
 	/* port: a team change waiting for the death (team_change.c): the player
@@ -6041,6 +6084,7 @@ void game_engine_update_non_deterministic(
 	return;
 }
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_display_team_indicators(
 	void)
 {
@@ -6051,7 +6095,18 @@ boolean game_engine_display_team_indicators(
 
 	return display;
 }
+#else
+boolean game_engine_display_team_indicators(
+	void)
+{
+	return chupa_blood_game_engine_display_team_indicators(
+		game_engine != NULL, global_variant.universal_variant.flags,
+		(uint32_t)FLAG(_game_variant_allow_friendly_navpoints_bit),
+		global_variant.universal_variant.teams != 0);
+}
+#endif
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_can_score(
 	void)
 {
@@ -6062,7 +6117,16 @@ boolean game_engine_can_score(
 
 	return can_score;
 }
+#else
+boolean game_engine_can_score(
+	void)
+{
+	return chupa_blood_game_engine_can_score(game_engine != NULL,
+		game_engine_globals.postgame_state, game_engine_mode_active);
+}
+#endif
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_infinite_grenades(
 	int32_t player_index)
 {
@@ -6073,6 +6137,18 @@ boolean game_engine_infinite_grenades(
 
 	return infinite_grenades;
 }
+#else
+boolean game_engine_infinite_grenades(
+	int32_t player_index)
+{
+	return chupa_blood_game_engine_infinite_grenades(
+		game_engine_running(), player_index != NONE,
+		game_engine_globals.flags,
+		(uint32_t)FLAG(_game_engine_5_or_more_players_bit),
+		global_variant.universal_variant.flags,
+		(uint32_t)FLAG(_game_variant_infinite_grenades_bit));
+}
+#endif
 
 boolean game_engine_has_shield(
 	int32_t player_index)
@@ -6411,7 +6487,7 @@ boolean game_engine_should_end_game(
 {
 	boolean should_end_game = FALSE;
 
-	if (game_engine && !multiple_teams_alive() HALO2(&& !__extension__ ({ extern boolean h3_gametypes_one_team_plays(void); h3_gametypes_one_team_plays(); /* port: Halo 3's Infection goes on with everyone on the zombies' team until its round ends (h3_gametypes.c) */ }))
+	if (game_engine && !multiple_teams_alive() HALO2(&& !({ extern boolean h3_gametypes_one_team_plays(void); h3_gametypes_one_team_plays(); /* port: Halo 3's Infection goes on with everyone on the zombies' team until its round ends (h3_gametypes.c) */ }))
 #ifndef HALO_CONSOLE_NO_FORGE
 		/* port: a Forge game (the monitor editing a map, alone) does not end
 		because one team is left */
@@ -6730,7 +6806,7 @@ void game_engine_end_game(
 		}
 #endif
 		game_engine_globals.postgame_state = game_engine_mode_postgame_delay;
-		game_engine_globals.postgame_timer = 7.0f; HALO2(if (!__extension__ ({ extern boolean h3_hud_messages_level(void); h3_hud_messages_level(); })) /* port: a Halo 3 level's game over is its own event's (h3_hud_messages.c) */)
+		game_engine_globals.postgame_timer = 7.0f; HALO2(if (!({ extern boolean h3_hud_messages_level(void); h3_hud_messages_level(); })) /* port: a Halo 3 level's game over is its own event's (h3_hud_messages.c) */)
 		game_engine_play_multiplayer_sound(_multiplayer_sound_game_over);
 		ui_widgets_close_all();
 	}
@@ -6870,7 +6946,7 @@ void game_engine_render_nav_points(
 						/* port: nav points in view only have no arrow at the
 						screen's edge, and Headhunter's skull falls back to
 						King's crown in a view whose HUD has no skull */
-						HALO2(if (!__extension__ ({ extern int h3_hud_waypoints_goal(short, int32_t, int32_t, real_point3d const *, short, short, int32_t, short); h3_hud_waypoints_goal(local_player_index, player_index, goal_index, &global_goal[goal_index].position, global_goal[goal_index].nav_index, global_goal[goal_index].team_index, global_goal[goal_index].player_index, render_type); /* port: a Halo 3 level's goals as its own waypoints (h3_hud_waypoints.c) */ })))
+						HALO2(if (!({ extern int h3_hud_waypoints_goal(short, int32_t, int32_t, real_point3d const *, short, short, int32_t, short); h3_hud_waypoints_goal(local_player_index, player_index, goal_index, &global_goal[goal_index].position, global_goal[goal_index].nav_index, global_goal[goal_index].team_index, global_goal[goal_index].player_index, render_type); /* port: a Halo 3 level's goals as its own waypoints (h3_hud_waypoints.c) */ })))
 						hud_render_nav_point(
 							local_player_index,
 							&global_goal[goal_index].position,
@@ -8357,6 +8433,7 @@ real_rgb_color *game_engine_player_get_change_color(
 	return change_color;
 }
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_has_teams(
 	void)
 {
@@ -8367,13 +8444,31 @@ boolean game_engine_has_teams(
 
 	return has_teams;
 }
+#else
+boolean game_engine_has_teams(
+	void)
+{
+	return chupa_blood_game_engine_has_teams(game_engine != NULL,
+		global_variant.universal_variant.teams != 0);
+}
+#endif
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_allow_pause(
 	void)
 {
 	return game_engine_globals.postgame_state==game_engine_mode_active;
 }
+#else
+boolean game_engine_allow_pause(
+	void)
+{
+	return chupa_blood_game_engine_allow_pause(game_engine_globals.postgame_state,
+		game_engine_mode_active);
+}
+#endif
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_allow_dynamic_lighting(
 	void)
 {
@@ -8384,7 +8479,17 @@ boolean game_engine_allow_dynamic_lighting(
 
 	return allow_dynamic_lighting;
 }
+#else
+boolean game_engine_allow_dynamic_lighting(
+	void)
+{
+	return chupa_blood_game_engine_allow_dynamic_lighting(game_engine != NULL,
+		game_engine_globals.flags,
+		(uint32_t)FLAG(_game_engine_disable_dynamic_light_bit));
+}
+#endif
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_allow_integrated_lights(
 	int32_t object_index)
 {
@@ -8395,6 +8500,16 @@ boolean game_engine_allow_integrated_lights(
 
 	return allow_integrated_lights;
 }
+#else
+boolean game_engine_allow_integrated_lights(
+	int32_t object_index)
+{
+	(void)object_index;
+	return chupa_blood_game_engine_allow_integrated_lights(game_engine != NULL,
+		game_engine_globals.flags,
+		(uint32_t)FLAG(_game_engine_disable_integrated_lights_bit));
+}
+#endif
 
 #ifdef HALO_GAME_BROWSER
 /* port: the game modes layer's built-ins (game_modes.c, docs/modes.md). The
@@ -9302,6 +9417,7 @@ int32_t game_engine_remap_vehicle(
 	return result;
 }
 
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 int32_t game_engine_remap_weapon(
 	int32_t weapon_definition_index)
 {
@@ -9474,6 +9590,28 @@ int32_t game_engine_remap_weapon(
 
 	return list_index_to_weapon_definition_index(weapon_list_index);
 }
+#else
+int32_t game_engine_remap_weapon(
+	int32_t weapon_definition_index)
+{
+	int32_t weapon_list_index = weapon_definition_index_to_list_index(weapon_definition_index);
+
+	if (weapon_list_index == _weapon_list_ball ||
+		weapon_list_index == _weapon_list_flag ||
+		weapon_list_index == NONE)
+	{
+		return weapon_definition_index;
+	}
+	struct chupa_game_engine_weapon_result remapped = chupa_blood_game_engine_remap_weapon(
+		weapon_list_index, shadowrun_mode_active() != 0,
+		CACHE_FILE_TAGS_ARE_CE() || mcc_cache_tags_loaded(),
+		game_variant_options_get()->loadout == _loadout_custom,
+		global_variant.universal_variant.weapon_set);
+	if (remapped.keep_original)
+		return weapon_definition_index;
+	return list_index_to_weapon_definition_index(remapped.list_index);
+}
+#endif
 
 int32_t game_engine_remap_object_definition(
 	int32_t definition_index)
@@ -9773,7 +9911,7 @@ static void game_engine_verify_current_map(
 		_netgame_flag_oddball_ball_spawn,
 		1,
 		"NETGAME MAP FAILURE: missing oddball flag [team %d]");
-	HALO2(if (!__extension__ ({ extern boolean h3_level_direct_loaded(void) __attribute__((weak)); h3_level_direct_loaded && h3_level_direct_loaded(); })) /* port: Halo 3 has no Race game type, so its maps have no race track to miss (h3_level.c) */) {
+	HALO2(if (!({ extern boolean h3_level_direct_loaded(void) __attribute__((weak)); h3_level_direct_loaded && h3_level_direct_loaded(); })) /* port: Halo 3 has no Race game type, so its maps have no race track to miss (h3_level.c) */) {
 	netgame_flag_verify_team_exists(
 		_netgame_flag_race_track,
 		0,
@@ -10548,7 +10686,7 @@ static void game_engine_update_item_spawn(
 			if (host_rules_item_respawn_ticks() > 0)
 				respawn_period = host_rules_item_respawn_ticks();
 
-			if (HALO2_ELSE(__extension__ ({ extern int h3_gameplay_powerup_spawn_due(int32_t, int32_t, int32_t); /* port: a Halo 3 level's powerup comes back its time after it is taken (h3_gameplay.c) */ int h3_due = h3_gameplay_powerup_spawn_due(equipment_index, equipment->item_collection.index, respawn_period); h3_due >= 0 ? h3_due != 0 : game_time_get() % respawn_period == 0; }), game_time_get() % respawn_period == 0)
+			if (HALO2_ELSE(({ extern int h3_gameplay_powerup_spawn_due(int32_t, int32_t, int32_t); /* port: a Halo 3 level's powerup comes back its time after it is taken (h3_gameplay.c) */ int h3_due = h3_gameplay_powerup_spawn_due(equipment_index, equipment->item_collection.index, respawn_period); h3_due >= 0 ? h3_due != 0 : game_time_get() % respawn_period == 0; }), game_time_get() % respawn_period == 0)
 #ifndef HALO_CONSOLE_NO_FORGE
 				/* port: an item spawn a Forge layout takes away
 				(port/linux/game/forge_map_objects.inc) makes nothing */
@@ -10801,6 +10939,7 @@ static void game_engine_shadowrun_slayer_loadout(
 /* port: the grenades of a kind a player spawns with: the gametype's own
 (its further options' starting grenades), up to what a player carries,
 else the count the game gave */
+#ifndef CHUPA_BLOOD_GAME_ENGINE
 static int32_t game_engine_starting_grenade_count(
 	byte starting_grenades,
 	int32_t count,
@@ -10810,6 +10949,16 @@ static int32_t game_engine_starting_grenade_count(
 		return count;
 	return MIN(starting_grenades - 1, grenade->maximum_count);
 }
+#else
+static int32_t game_engine_starting_grenade_count(
+	byte starting_grenades,
+	int32_t count,
+	struct game_globals_grenade const *grenade)
+{
+	return chupa_blood_game_engine_starting_grenade_count(starting_grenades, count,
+		grenade ? grenade->maximum_count : 0);
+}
+#endif
 #endif
 
 void game_engine_postspawn_player_update(
