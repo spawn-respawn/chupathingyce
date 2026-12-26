@@ -1,0 +1,179 @@
+namespace chupa.halo
+
+// Bounded constant-air-gravity throw planner (port of
+// games/halo/features/bots/bot_ballistics.c). No world access or tuning
+// values: the caller supplies per-tick speed and gravity.
+
+pub const BOT_ARC_SEGMENTS: u32 = 16
+pub const BOT_ARC_TICKS_MAX: f32 = 120.0
+
+@repr(C) @derive(Copy)
+pub struct BotArc {
+    origin: [f32; 3],
+    velocity: [f32; 3],
+    gravity: f32,
+    ticks: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotArcPlan {
+    ok: bool,
+    arc: BotArc,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotArcPoint {
+    ok: bool,
+    point: [f32; 3],
+}
+
+fn empty_arc() -> BotArc {
+    BotArc {
+        origin: [0.0, 0.0, 0.0], velocity: [0.0, 0.0, 0.0],
+        gravity: 0.0, ticks: 0.0,
+    }
+}
+
+fn abs_f64(value: f64) -> f64 {
+    if value < 0.0 { -value } else { value }
+}
+
+pub fn bot_arc_plan(origin: [f32; 3], target: [f32; 3],
+                    speed_per_tick: f32, gravity_per_tick: f32) -> BotArcPlan {
+    let invalid = BotArcPlan { ok: false, arc: empty_arc() }
+    if !speed_per_tick.is_finite() || speed_per_tick <= 0.0 || speed_per_tick > 8.0 ||
+        !gravity_per_tick.is_finite() || gravity_per_tick < 0.0 || gravity_per_tick > 8.0 {
+        return invalid
+    }
+    let delta: [f64; 3] = [0.0, 0.0, 0.0]
+    let distance_squared: f64 = 0.0
+    let index: u64 = 0
+    while index < 3 {
+        let o = origin[index].to_f64()
+        let t = target[index].to_f64()
+        if !o.is_finite() || !t.is_finite() ||
+            abs_f64(o) > 100000.0 || abs_f64(t) > 100000.0 {
+            return invalid
+        }
+        delta[index] = t - o
+        distance_squared += delta[index] * delta[index]
+        index += 1
+    }
+    if distance_squared < 0.000001 { return invalid }
+    let speed_squared = speed_per_tick.to_f64() * speed_per_tick.to_f64()
+    let gravity = gravity_per_tick.to_f64()
+    let b = speed_squared - gravity * delta[2]
+    let discriminant = b * b - gravity * gravity * distance_squared
+    if discriminant < 0.0 { return invalid }
+    let denominator = b + std.f64.sqrt(discriminant)
+    if denominator <= 0.0 { return invalid }
+    let ticks = std.f64.sqrt(2.0 * distance_squared / denominator)
+    if !ticks.is_finite() || ticks <= 0.0 || ticks > BOT_ARC_TICKS_MAX.to_f64() {
+        return invalid
+    }
+    let arc = BotArc {
+        origin: origin,
+        velocity: [
+            (delta[0] / ticks).to_f32(),
+            (delta[1] / ticks).to_f32(),
+            (delta[2] / ticks).to_f32(),
+        ],
+        gravity: gravity_per_tick,
+        ticks: ticks.to_f32(),
+    }
+    arc.velocity[2] += (0.5 * gravity * ticks).to_f32()
+    BotArcPlan { ok: true, arc: arc }
+}
+
+pub fn bot_arc_point(arc: BotArc, fraction: f32) -> BotArcPoint {
+    let invalid = BotArcPoint { ok: false, point: [0.0, 0.0, 0.0] }
+    if !fraction.is_finite() || fraction < 0.0 || fraction > 1.0 ||
+        !arc.ticks.is_finite() || arc.ticks <= 0.0 || arc.ticks > BOT_ARC_TICKS_MAX ||
+        !arc.gravity.is_finite() || arc.gravity < 0.0 || arc.gravity > 8.0 {
+        return invalid
+    }
+    let tick = arc.ticks.to_f64() * fraction.to_f64()
+    let point: [f32; 3] = [0.0, 0.0, 0.0]
+    let index: u64 = 0
+    while index < 3 {
+        if !arc.origin[index].is_finite() || !arc.velocity[index].is_finite() {
+            return invalid
+        }
+        let mut_value = arc.origin[index].to_f64() + arc.velocity[index].to_f64() * tick
+        if index == 2 {
+            mut_value -= 0.5 * arc.gravity.to_f64() * tick * tick
+        }
+        if !mut_value.is_finite() || abs_f64(mut_value) > 100000.0 { return invalid }
+        point[index] = mut_value.to_f32()
+        index += 1
+    }
+    BotArcPoint { ok: true, point: point }
+}
+
+pub fn bot_arc_chord_margin(arc: BotArc) -> f32 {
+    if !arc.gravity.is_finite() || arc.gravity < 0.0 || arc.gravity > 8.0 ||
+        !arc.ticks.is_finite() || arc.ticks <= 0.0 || arc.ticks > BOT_ARC_TICKS_MAX {
+        return 0.0
+    }
+    let interval = arc.ticks.to_f64() / BOT_ARC_SEGMENTS.to_f64()
+    (arc.gravity.to_f64() * interval * interval / 8.0).to_f32()
+}
+
+test "bot ballistics plans arcs and interpolates endpoints" {
+    let origin: [f32; 3] = [0.0, 0.0, 1.0]
+    let target: [f32; 3] = [20.0, 0.0, 1.0]
+    let planned = bot_arc_plan(origin, target, 1.0, 0.02)
+    assert planned.ok
+    assert planned.arc.velocity[2] > 0.0
+    assert bot_arc_chord_margin(planned.arc) > 0.0
+    assert !bot_arc_plan(origin, target, 0.0, 0.02).ok
+    assert !bot_arc_plan(origin, target, std.f32.from_bits(0x7fc00000), 0.02).ok
+    assert !bot_arc_plan(origin, target, 1.0, -0.02).ok
+    assert !bot_arc_plan(origin, target, 0.01, 1.0).ok
+    let flat = bot_arc_plan([0.0, 0.0, 1.0], [0.0, 0.0, 11.0], 1.0, 0.0)
+    assert flat.ok
+    let end = bot_arc_point(flat.arc, 1.0)
+    assert end.ok && std.f32.abs(end.point[2] - 11.0) < 0.001
+    assert !bot_arc_point(flat.arc, std.f32.from_bits(0x7fc00000)).ok
+    assert !bot_arc_point(flat.arc, 1.1).ok
+}
+
+test "bot ballistics preserves speed and grid endpoints" {
+    let solved: u32 = 0
+    let ox: u32 = 0
+    while ox < 5 {
+        let oy: u32 = 0
+        while oy < 5 {
+            let speed = 0.3 + ox.to_f32() * 0.4
+            let gravity = oy.to_f32() * 0.003
+            let origin: [f32; 3] = [ox.to_f32() - 2.0, oy.to_f32() - 2.0, 0.5]
+            let target: [f32; 3] = [2.0 - oy.to_f32(), ox.to_f32(), 1.5]
+            let planned = bot_arc_plan(origin, target, speed, gravity)
+            if planned.ok {
+                let arc = planned.arc
+                let end = bot_arc_point(arc, 1.0)
+                assert end.ok
+                let axis: u64 = 0
+                while axis < 3 {
+                    assert std.f32.abs(end.point[axis] - target[axis]) < 0.001
+                    axis += 1
+                }
+                let vx = arc.velocity[0].to_f64()
+                let vy = arc.velocity[1].to_f64()
+                let vz = arc.velocity[2].to_f64()
+                let length = std.f64.sqrt(vx * vx + vy * vy + vz * vz)
+                assert std.f64.abs(length - speed.to_f64()) < 0.00002
+                let step: u32 = 0
+                while step <= BOT_ARC_SEGMENTS {
+                    let fraction = step.to_f32() / BOT_ARC_SEGMENTS.to_f32()
+                    assert bot_arc_point(arc, fraction).ok
+                    step += 1
+                }
+                solved += 1
+            }
+            oy += 1
+        }
+        ox += 1
+    }
+    assert solved > 5
+}

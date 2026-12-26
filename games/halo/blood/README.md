@@ -11,6 +11,14 @@ Migrated:
 
 - `state_clock.blood` — 32-byte CLK1 simulation clock checkpoint validation,
   encode/decode and commit policy (from `games/halo/state/simulation_clock.c`).
+- `bot_reaction.blood` — target acquisition/visibility reaction timers with
+  identity-scoped memory (`games/halo/features/bots/bot_reaction.c`).
+- `bot_ballistics.blood` — bounded constant-gravity arc planning, interpolation
+  and chord sag margin (`games/halo/features/bots/bot_ballistics.c`).
+- `bot_movement.blood` — squared reach predicate, normalized planar direction,
+  escape-candidate ordering and map row validation helper
+  (`games/halo/features/bots/bot_movement.c`, `games/halo/state/map_arrays.c`).
+- `map_arrays.blood` — generation-table row validation from `map_arrays.c`.
 
 Still C (remaining Halo game layer, approximate sizes):
 

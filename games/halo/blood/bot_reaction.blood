@@ -1,0 +1,181 @@
+namespace chupa.halo
+
+// Halo bot acquisition/visibility reaction timers (port of
+// games/halo/features/bots/bot_reaction.c). Identity-scoped memory, no
+// allocation or RNG; timers never shorten under brief occlusion.
+
+const I64_MAX: i64 = 9223372036854775807
+
+@repr(C) @derive(Copy)
+pub struct BotReaction {
+    target_id: i64,
+    last_tick: i64,
+    last_known_tick: i64,
+    last_visible_tick: i64,
+    acquire_ready_tick: i64,
+    visible_ready_tick: i64,
+    tracking_since_tick: i64,
+    initialized: bool,
+    known: bool,
+    visible: bool,
+    seen: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotReactionObservation {
+    tick: i64,
+    target_id: i64,
+    acquire_delay_ticks: u32,
+    visible_delay_ticks: u32,
+    memory_ticks: u32,
+    known: bool,
+    visible: bool,
+}
+
+pub fn bot_reaction_new() -> BotReaction {
+    BotReaction {
+        target_id: -1, last_tick: 0, last_known_tick: 0, last_visible_tick: 0,
+        acquire_ready_tick: 0, visible_ready_tick: 0, tracking_since_tick: 0,
+        initialized: false, known: false, visible: false, seen: false,
+    }
+}
+
+pub fn bot_reaction_reset(mut state: BotReaction) {
+    state.target_id = -1
+    state.last_tick = 0
+    state.last_known_tick = 0
+    state.last_visible_tick = 0
+    state.acquire_ready_tick = 0
+    state.visible_ready_tick = 0
+    state.tracking_since_tick = 0
+    state.initialized = false
+    state.known = false
+    state.visible = false
+    state.seen = false
+}
+
+fn reaction_deadline(tick: i64, delay: u32) -> i64 {
+    let amount = delay.to_i64()
+    if amount > I64_MAX - tick { I64_MAX } else { tick + amount }
+}
+
+fn reaction_recent(tick: i64, previous: i64, memory: u32) -> bool {
+    tick >= previous && tick - previous < memory.to_i64()
+}
+
+pub fn bot_reaction_observe(mut state: BotReaction, observation: BotReactionObservation) {
+    if observation.tick < 0 { return }
+    let tick = observation.tick
+    if state.initialized && tick < state.last_tick {
+        bot_reaction_reset(mut state)
+    }
+    let same = state.initialized && state.target_id == observation.target_id
+    let known = observation.known && observation.target_id != -1
+    let visible = known && observation.visible
+    if known {
+        if !same || !state.known {
+            if !same || !reaction_recent(tick, state.last_known_tick,
+                observation.memory_ticks) {
+                state.acquire_ready_tick = reaction_deadline(tick,
+                    observation.acquire_delay_ticks)
+            }
+        }
+        if visible && (!same || !state.visible) {
+            if !same || !state.seen || !reaction_recent(tick,
+                state.last_visible_tick, observation.memory_ticks) {
+                state.visible_ready_tick = reaction_deadline(tick,
+                    observation.visible_delay_ticks)
+            }
+            state.tracking_since_tick = tick
+        }
+        if !same {
+            state.seen = false
+        }
+        state.target_id = observation.target_id
+        state.last_known_tick = tick
+        if visible {
+            state.seen = true
+            state.last_visible_tick = tick
+        }
+    }
+    state.initialized = true
+    state.last_tick = tick
+    state.known = known
+    state.visible = visible
+}
+
+pub fn bot_reaction_can_fire(state: BotReaction, tick: i64) -> bool {
+    state.initialized && state.known && state.visible &&
+        tick >= state.last_tick && tick >= state.acquire_ready_tick &&
+        tick >= state.visible_ready_tick
+}
+
+fn observation(tick: i64, target: i64, known: bool, visible: bool) -> BotReactionObservation {
+    BotReactionObservation {
+        tick: tick, target_id: target, acquire_delay_ticks: 10,
+        visible_delay_ticks: 15, memory_ticks: 30, known: known, visible: visible,
+    }
+}
+
+test "bot reaction acquires and remembers targets" {
+    let state = bot_reaction_new()
+    assert !bot_reaction_can_fire(state, 0)
+    bot_reaction_observe(mut state, observation(0, 100, true, true))
+    assert !bot_reaction_can_fire(state, 14)
+    assert bot_reaction_can_fire(state, 15)
+    bot_reaction_observe(mut state, observation(5, 100, true, false))
+    assert !bot_reaction_can_fire(state, 16)
+    bot_reaction_observe(mut state, observation(6, 100, true, true))
+    assert state.acquire_ready_tick == 10 && state.visible_ready_tick == 15
+    assert !bot_reaction_can_fire(state, 14)
+    assert bot_reaction_can_fire(state, 15)
+    bot_reaction_observe(mut state, observation(16, 100, true, false))
+    bot_reaction_observe(mut state, observation(17, 100, true, true))
+    assert bot_reaction_can_fire(state, 17)
+    assert state.tracking_since_tick == 17
+    bot_reaction_observe(mut state, observation(18, 100, true, false))
+    bot_reaction_observe(mut state, observation(47, 100, true, true))
+    assert !bot_reaction_can_fire(state, 47)
+    assert state.visible_ready_tick == 62
+}
+
+test "bot reaction scopes memory and handles shared observation" {
+    let state = bot_reaction_new()
+    bot_reaction_observe(mut state, observation(10, 100, true, false))
+    bot_reaction_observe(mut state, observation(30, 100, true, true))
+    assert state.acquire_ready_tick == 20 && state.visible_ready_tick == 45
+    assert !bot_reaction_can_fire(state, 30)
+    bot_reaction_observe(mut state, observation(45, 100, true, true))
+    assert bot_reaction_can_fire(state, 45)
+    bot_reaction_observe(mut state, observation(46, 101, true, true))
+    assert !bot_reaction_can_fire(state, 46)
+    assert state.acquire_ready_tick == 56 && state.visible_ready_tick == 61
+    bot_reaction_observe(mut state, observation(47, -1, false, false))
+    bot_reaction_observe(mut state, observation(48, 101, true, true))
+    assert state.acquire_ready_tick == 56 && state.visible_ready_tick == 61
+    bot_reaction_observe(mut state, observation(49, -1, false, true))
+    assert !bot_reaction_can_fire(state, 100)
+}
+
+test "bot reaction rewinds and saturates deadlines" {
+    let state = bot_reaction_new()
+    let value = observation(100, 10, true, true)
+    value.memory_ticks = 0
+    bot_reaction_observe(mut state, value)
+    let next = observation(101, 10, true, false)
+    next.memory_ticks = 0
+    bot_reaction_observe(mut state, next)
+    let third = observation(102, 10, true, true)
+    third.memory_ticks = 0
+    bot_reaction_observe(mut state, third)
+    assert state.visible_ready_tick == 117
+    let rewound = observation(0, 10, true, true)
+    bot_reaction_observe(mut state, rewound)
+    assert state.acquire_ready_tick == 10 && state.visible_ready_tick == 15
+    assert !bot_reaction_can_fire(state, -1)
+    let late = observation(I64_MAX - 1, 11, true, true)
+    bot_reaction_observe(mut state, late)
+    assert state.acquire_ready_tick == I64_MAX && state.visible_ready_tick == I64_MAX
+    bot_reaction_reset(mut state)
+    assert !bot_reaction_can_fire(state, I64_MAX)
+}

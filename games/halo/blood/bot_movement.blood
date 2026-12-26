@@ -1,0 +1,156 @@
+namespace chupa.halo
+
+// Recovered normal bot follower planar math (port of
+// games/halo/features/bots/bot_movement.c). Path clearance remains a caller
+// probe: this module produces the bounded candidate order only.
+
+@repr(C) @derive(Copy)
+pub struct BotPoint {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotDirection {
+    ok: bool,
+    direction: BotPoint,
+}
+
+@repr(C) @derive(Copy)
+pub struct EscapeCandidates {
+    count: u32,
+    directions: [BotPoint; 4],
+}
+
+fn zero_point() -> BotPoint {
+    BotPoint { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn bot_movement_point_reached(origin: BotPoint, target: BotPoint,
+                                  reach_distance_squared: f32,
+                                  horizontal_only: bool) -> bool {
+    let x = target.x - origin.x
+    let y = target.y - origin.y
+    let z = target.z - origin.z
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() ||
+        !reach_distance_squared.is_finite() || reach_distance_squared < 0.0 {
+        return false
+    }
+    let mut_distance = x * x + y * y
+    if !horizontal_only { mut_distance += z * z }
+    mut_distance.is_finite() && mut_distance <= reach_distance_squared
+}
+
+pub fn bot_movement_direction(origin: BotPoint, target: BotPoint) -> BotDirection {
+    let invalid = BotDirection { ok: false, direction: zero_point() }
+    let x = target.x - origin.x
+    let y = target.y - origin.y
+    let length_squared = x * x + y * y
+    if !length_squared.is_finite() || length_squared <= 0.00000001 {
+        return invalid
+    }
+    let length = std.f32.sqrt(length_squared)
+    if !length.is_finite() || length <= 0.0 { return invalid }
+    BotDirection {
+        ok: true,
+        direction: BotPoint { x: x / length, y: y / length, z: 0.0 },
+    }
+}
+
+pub fn bot_movement_escape_candidates(toward_threat: BotPoint,
+                                      cached: BotPoint) -> EscapeCandidates {
+    let result = EscapeCandidates { count: 0, directions: [zero_point(); 4] }
+    let zero = zero_point()
+    let cached_direction = bot_movement_direction(zero, cached)
+    if cached_direction.ok {
+        result.directions[result.count.to_u64()] = cached_direction.direction
+        result.count += 1
+    }
+    let toward = bot_movement_direction(zero, toward_threat)
+    if !toward.ok { return result }
+    let t = toward.direction
+    let candidates: [BotPoint; 3] = [
+        BotPoint { x: -t.y, y: t.x, z: 0.0 },
+        BotPoint { x: t.y, y: -t.x, z: 0.0 },
+        BotPoint { x: -t.x, y: -t.y, z: 0.0 },
+    ]
+    let index: u64 = 0
+    while index < 3 {
+        result.directions[result.count.to_u64()] = candidates[index]
+        result.count += 1
+        index += 1
+    }
+    result
+}
+
+// Select the first candidate accepted by a caller probe mask (bit i means
+// candidates.directions[i] is clear). No accepted bit returns a zero direction.
+pub fn bot_movement_escape_select(candidates: EscapeCandidates,
+                                  accepted_mask: u32) -> BotDirection {
+    let index: u64 = 0
+    while index < candidates.count.to_u64() && index < 4 {
+        if (accepted_mask >> index.to_u32()) & 1 != 0 {
+            return BotDirection { ok: true, direction: candidates.directions[index] }
+        }
+        index += 1
+    }
+    BotDirection { ok: false, direction: zero_point() }
+}
+
+test "bot movement checks squared reach and normalized direction" {
+    let origin = zero_point()
+    let target = BotPoint { x: 0.5, y: 0.0, z: 0.0 }
+    assert bot_movement_point_reached(origin, target, 0.25, false)
+    assert !bot_movement_point_reached(origin, target, 0.249, false)
+    let raised = BotPoint { x: 0.5, y: 0.0, z: 1.0 }
+    assert !bot_movement_point_reached(origin, raised, 0.25, false)
+    assert bot_movement_point_reached(origin, raised, 0.25, true)
+    assert !bot_movement_point_reached(origin, raised, std.f32.from_bits(0x7fc00000), false)
+    assert !bot_movement_point_reached(origin, raised, -1.0, false)
+    let bad = BotPoint { x: std.f32.from_bits(0x7fc00000), y: 0.0, z: 0.0 }
+    assert !bot_movement_point_reached(origin, bad, 1.0, true)
+    let direction = bot_movement_direction(origin, BotPoint { x: 3.0, y: 4.0, z: 0.0 })
+    assert direction.ok
+    assert std.f32.abs(direction.direction.x - 0.6) < 0.00001
+    assert std.f32.abs(direction.direction.y - 0.8) < 0.00001
+    let degenerate = bot_movement_direction(origin, origin)
+    assert !degenerate.ok && degenerate.direction.x == 0.0
+    let infinite = bot_movement_direction(origin, BotPoint { x: std.f32.from_bits(0x7f800000), y: 0.0, z: 0.0 })
+    assert !infinite.ok
+}
+
+test "bot movement escape candidates keep cache then lateral order" {
+    let toward = BotPoint { x: 2.0, y: 0.0, z: 0.0 }
+    let cached = BotPoint { x: 1.0, y: 0.0, z: 0.0 }
+    let candidates = bot_movement_escape_candidates(toward, cached)
+    assert candidates.count == 4
+    assert candidates.directions[0].x == 1.0
+    assert candidates.directions[1].y == 1.0
+    assert candidates.directions[2].y == -1.0
+    assert candidates.directions[3].x == -1.0
+    assert bot_movement_escape_select(candidates, 1).direction.x == 1.0
+    assert bot_movement_escape_select(candidates, 8).direction.x == -1.0
+    assert !bot_movement_escape_select(candidates, 0).ok
+    let invalid_cache = BotPoint { x: std.f32.from_bits(0x7fc00000), y: 0.0, z: 0.0 }
+    let no_cache = bot_movement_escape_candidates(toward, invalid_cache)
+    assert no_cache.count == 3
+    assert bot_movement_escape_select(no_cache, 2).direction.y == -1.0
+}
+
+test "map row generation table validation" {
+    let empty: [u8; 32] = [0; 32]
+    assert map_rows_valid(empty, 4, 8, 0, 0, 0, 1)
+    // 4 rows, stride 8, rows 0 and 3 live, rows 1..2 holes.
+    let rows: [u8; 32] = [
+        1, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        2, 0, 0, 0, 0, 0, 0, 0,
+    ]
+    assert map_rows_valid(rows, 4, 8, 1, 4, 2, 1)
+    assert !map_rows_valid(rows, 4, 8, 2, 4, 2, 1)
+    assert !map_rows_valid(rows, 4, 8, 1, 3, 2, 1)
+    assert !map_rows_valid(rows, 4, 8, 1, 4, 3, 1)
+    assert !map_rows_valid(rows, 4, 8, 1, 4, 2, 0)
+}

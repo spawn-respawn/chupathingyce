@@ -1324,6 +1324,56 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
+    "games/halo/blood/bot_ballistics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_ballistics.c",
+        "games/halo/features/bots/bot_ballistics.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_ballistics.c": "efa974bf5f7b84c007e586a20824b426667ef6d3",
+        "games/halo/features/bots/bot_ballistics.h": "9f695acb3be5560479c90e5b619a511cccfca562"
+      }
+    },
+    "games/halo/blood/bot_movement.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_movement.c",
+        "games/halo/features/bots/bot_movement.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_movement.c": "a5c9a4c62b11a9c373d699e244bebf22f268e988",
+        "games/halo/features/bots/bot_movement.h": "aeeb3b5bd4e73d5b5e887fb474fd35ba5baaaa4d"
+      }
+    },
+    "games/halo/blood/bot_reaction.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_reaction.c",
+        "games/halo/features/bots/bot_reaction.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_reaction.c": "72427ef6f70d2e886e15d789f0fd81977423c0d0",
+        "games/halo/features/bots/bot_reaction.h": "26a2d689c7b6436b4b4ec895ca828dc0ca806e70"
+      }
+    },
+    "games/halo/blood/map_arrays.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/state/map_arrays.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/state/map_arrays.c": "e40f41fa1761f9ea27b851709293c34e274556eb"
+      }
+    },
     "games/halo/blood/package.blood": {
       "kind": "package",
       "status": "package",
