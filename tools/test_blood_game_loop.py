@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_engine.a'
+ARCHIVE = ROOT / 'build/source/libchupa_engine.a'
 PREVIEW = ROOT / 'build/chupa-preview'
 sys.path.insert(0, str(ROOT / 'tools'))
 import test_bsp_motion  # noqa: E402
@@ -33,7 +33,7 @@ class BloodGameLoopTest(unittest.TestCase):
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.root = Path(cls.tmp.name)
         cls.binary = cls.root / 'simulation-differential'
-        flags = [cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-Iengine']
+        flags = [cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-Isource']
         def reference(source, name, aliases):
             out = cls.root / (name + '-reference.o')
             subprocess.run([*flags, *aliases, '-c', source, '-o', str(out)],
@@ -45,10 +45,10 @@ class BloodGameLoopTest(unittest.TestCase):
             '-Dbsp_open=ref_bsp_open', '-Dbsp_sweep=ref_bsp_sweep',
             '-Dbsp_raycast=ref_bsp_raycast']
         refs = [
-            reference('engine/physics/bsp_query.c', 'bsp', bsp_aliases),
-            reference('engine/physics/walker.c', 'walker',
+            reference('source/physics/bsp_query.c', 'bsp', bsp_aliases),
+            reference('source/physics/walker.c', 'walker',
                       ['-Dwalker_step=ref_walker_step']),
-            reference('games/halo/main/preview/encounter.c', 'encounter', [
+            reference('source/main/preview/encounter.c', 'encounter', [
                 *bsp_aliases,
                 '-Dencounter_step=ref_encounter_step',
                 '-Dencounter_blocks=ref_encounter_blocks',
@@ -71,9 +71,9 @@ class BloodGameLoopTest(unittest.TestCase):
         binary = self.root / 'encounter'
         subprocess.run([self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-DCHUPA_BLOOD_PHYSICS', '-DCHUPA_BLOOD_SIMULATION',
-                        '-Iengine', 'tools/tests/encounter.c',
-                        'games/halo/main/preview/encounter.c',
-                        'engine/physics/bsp_query.c', str(ARCHIVE), '-lm',
+                        '-Isource', 'tools/tests/encounter.c',
+                        'source/main/preview/encounter.c',
+                        'source/physics/bsp_query.c', str(ARCHIVE), '-lm',
                         '-o', str(binary)], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], input=bytes(test_bsp_motion.ramp(0)),
                        check=True, timeout=30)
@@ -82,9 +82,9 @@ class BloodGameLoopTest(unittest.TestCase):
         def build(name, *flags):
             binary = self.root / name
             subprocess.run([self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', *flags,
-                            '-Iengine', 'tools/tests/blood/encounter_load_test.c',
-                            'games/halo/main/preview/encounter.c', *([] if 'fallback' in name else [str(ARCHIVE)]),
-                            *(['engine/physics/bsp_query.c'] if 'fallback' in name else []),
+                            '-Isource', 'tools/tests/blood/encounter_load_test.c',
+                            'source/main/preview/encounter.c', *([] if 'fallback' in name else [str(ARCHIVE)]),
+                            *(['source/physics/bsp_query.c'] if 'fallback' in name else []),
                             '-lm', '-o', str(binary)], cwd=ROOT, check=True, timeout=120)
             subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=30)
         build('encounter-load-blood', '-DCHUPA_BLOOD_PHYSICS=1', '-DCHUPA_BLOOD_SIMULATION=1')

@@ -18,11 +18,17 @@ def test_engine_build_without_halo(tmp_path):
         raise SkipTest("clang, ar and ninja required")
 
     shutil.copy2(ROOT / "configure.py", tmp_path)
-    shutil.copytree(ROOT / "engine", tmp_path / "engine")
+    shutil.copy2(ROOT / "VERSION", tmp_path)
+    shutil.copytree(ROOT / "source", tmp_path / "source")
+    (tmp_path / "port/linux/game").mkdir(parents=True)
+    shutil.copy2(ROOT / "port/linux/game/content_bytes.h", tmp_path / "port/linux/game/content_bytes.h")
+    (tmp_path / "port/linux/src").mkdir(parents=True)
+    for name in ("voice_jitter.c", "voice_jitter.h"):
+        shutil.copy2(ROOT / "port/linux/src" / name, tmp_path / "port/linux/src" / name)
     tools = tmp_path / "tools"
     tools.mkdir()
     for script in ("__init__.py", "blood_build.py", "console_build.py", "engine_build.py", "modules.py",
-                   "modules.txt", "ninja_syntax.py", "source_layout.py"):
+                   "modules.txt", "ninja_syntax.py", "source_layout.py", "version.py"):
         shutil.copy2(ROOT / "tools" / script, tools)
 
     subprocess.run([sys.executable, "configure.py", "--engine-only"], cwd=tmp_path, check=True, timeout=60,
@@ -40,7 +46,7 @@ def test_engine_build_without_halo(tmp_path):
                     "tools/tests/engine_math_runtime_test.c", "tools/tests/scene3_test.c",
                     "tools/tests/submission3_test.c", "tools/tests/pose_test.c",
                     "tools/tests/entity_snapshot_test.c", "tools/tests/datum_test.c"):
-        subprocess.run([cc, "-std=c11", "-Iengine", str(ROOT / fixture),
-                        "build/engine/libchupa_engine.a", *math_lib, "-o", str(executable)], cwd=tmp_path,
+        subprocess.run([cc, "-std=c11", "-Isource", str(ROOT / fixture),
+                        "build/source/libchupa_engine.a", *math_lib, "-o", str(executable)], cwd=tmp_path,
                        check=True, timeout=60)
         subprocess.run([str(executable)], cwd=tmp_path, check=True, timeout=30)

@@ -7,7 +7,7 @@ repeats both end indices and the missing vertices run on from the count;
 any other index past the count still refuses the part.
 
 mg_missing_strip_vertices and mg_model_strip are taken from
-games/halo/compatibility/mcc_geometry.c and compiled with a stand-in for error().
+port/linux/game/mcc_geometry.c and compiled with a stand-in for error().
 The index cases are chester's (OpenCE 36486b477c)."""
 import re
 import shutil

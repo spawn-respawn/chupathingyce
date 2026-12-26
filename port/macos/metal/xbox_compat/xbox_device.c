@@ -33,7 +33,7 @@ Conventions carried over from the Xbox:
 #include "metal_overlay.h"
 #include "metal_hdr.h"
 #include "metal_bsp.h"
-#include "../../../../games/halo/structures/native_bsp_mesh.h"
+#include "../../../../source/structures/native_bsp_mesh.h"
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 #include "xgpu_tone_map.h"
 #endif
@@ -65,7 +65,7 @@ void render_interpolation_next_frame_due(uint32_t microseconds);
 /* input_replay.c */
 int halo_render_regression_enabled(void);
 int halo_render_regression_shot(void);
-/* games/halo/models/models.c: models drawn at each detail level (0 the lowest, 4
+/* source/models/models.c: models drawn at each detail level (0 the lowest, 4
 the highest) and models the size cull dropped since the last call */
 void halo_model_counts_take(uint32_t drawn[5], uint32_t *culled);
 
@@ -127,7 +127,7 @@ static int32_t screen_maximum_texture_size = 8192;
 first changed */
 static double render_scale_live = -1.0;
 
-/* games/halo/render/render_debug.c: text the frame's debug pass draws */
+/* source/render/render_debug.c: text the frame's debug pass draws */
 void render_debug_string(unsigned char immediate, const char *string);
 /* xbox_kernel.c */
 double halo_frame_trace_milliseconds(void);

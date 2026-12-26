@@ -1,6 +1,6 @@
-#include "../../games/halo/assets/media/v5/banks.h"
-#include "../../games/halo_chupa/bsp_catalog.h"
-#include "../../engine/physics/bsp_query.h"
+#include "../../port/linux/game/v5/banks.h"
+#include "../../port/linux/game/chupa/bsp_catalog.h"
+#include "../../source/physics/bsp_query.h"
 #include <assert.h>
 
 int main(void)

@@ -59,7 +59,7 @@ symbols in this file:
 #include "real_math.h"
 #include "geometry.h"
 #include "game_engine.h"
-#include "math/random_lcg.h"
+#include "random_lcg.h"
 
 /* ---------- constants */
 

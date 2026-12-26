@@ -1,7 +1,7 @@
-#include "physics/bsp_query.h"
-#include "physics/walker.h"
-#include "simulation/blood_abi.h"
-#include "../../../games/halo/main/preview/encounter.h"
+#include "../../../source/physics/bsp_query.h"
+#include "../../../source/physics/walker.h"
+#include "../../../source/simulation/blood_abi.h"
+#include "../../../source/main/preview/encounter.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,12 +1,12 @@
 /* Only the replay test redirects game_time.c's end-of-tick call here.
  * Use the actual macOS game's public ABI, file I/O and image validation. */
-#include "../../games/halo/state/simulation_clock.h"
-#include "../../games/halo/state/script_frames.h"
-#include "../../games/halo/state/live_objects.h"
-#include "../../games/halo/state/map_arrays.h"
-#include "../../engine/serialization/crc32.h"
+#include "../../source/game/state/simulation_clock.h"
+#include "../../source/game/state/script_frames.h"
+#include "../../source/game/state/live_objects.h"
+#include "../../source/game/state/map_arrays.h"
+#include "../../source/serialization/crc32.h"
 #include <time.h>
-#include "../../games/halo/gameplay/devices/device_group_store.h"
+#include "../../source/devices/device_group_store.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>

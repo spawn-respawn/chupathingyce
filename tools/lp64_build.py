@@ -80,13 +80,14 @@ from .host_sources import HOST_DIR, director_sources
 from .modules import configure_inputs as modules_configure_inputs, manifest
 from .ninja_syntax import Writer
 from .source_layout import (
-    ENGINE_ROOT, halo_port_game_sources, halo_semantics_inputs, halo_semantics_scan, halo_source_roots,
+    ENGINE_ROOT, engine_sources, halo_port_game_sources, halo_semantics_inputs, halo_semantics_scan, halo_source_roots,
 )
 from .version import VERSION_SOURCES
 
 LINUX_PORT_DIR = Path("port/linux")
 LINUX_PORT_CONFIG = LINUX_PORT_DIR / "port.json"
-LEGACY_ROOTS = tuple(root for root in halo_source_roots() if root != ENGINE_ROOT)
+LEGACY_ROOTS = halo_source_roots()
+ENGINE_SOURCE_SET = set(engine_sources())
 
 # The Xbox ABI the sources were written against, as far as a 64-bit host can
 # reproduce it (compare linux_build.LINUX_ABI_FLAGS): 16-bit wchar_t, MSVC's
@@ -307,7 +308,7 @@ class Lp64Build:
         for source in game_sources(linux_config, sln):
             if source.as_posix() in excluded:
                 continue
-            if source.is_relative_to(ENGINE_ROOT):
+            if source in ENGINE_SOURCE_SET:
                 add(source, engine_cflags, native=True)
             else:
                 add(source, game_cflags)
@@ -366,7 +367,9 @@ class Lp64Build:
         for source in modules.units("platform"):
             if str(source) in excluded or not source.is_file():
                 continue
-            if modules.has(source, "tls"):
+            if source in ENGINE_SOURCE_SET:
+                add(source, engine_cflags, native=True)
+            elif modules.has(source, "tls"):
                 add(source, f"{posix_cflags} {mbedtls_include}", native=True)
             elif modules.has(source, "upnp"):
                 add(source, f"{posix_cflags} -I{MINIUPNPC_DIR / 'include'} -DMINIUPNP_STATICLIB", native=True)
@@ -475,7 +478,7 @@ class Lp64Build:
         for unit in self.units(host, generated_sources):
             obj = obj_dir / unit.source.with_suffix(".o")
             objects.append(obj)
-            native_engine = unit.source.is_relative_to(ENGINE_ROOT)
+            native_engine = unit.source in ENGINE_SOURCE_SET
             semantics = [] if native_engine else [self.semantics_header, self.platform_semantics_header]
             self.n.build(outputs=obj, rule=f"{self.name}_cc", inputs=unit.source,
                          implicit=[*semantics, *implicit_inputs],

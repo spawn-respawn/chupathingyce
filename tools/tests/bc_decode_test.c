@@ -1,4 +1,4 @@
-#include "render/bc_decode.h"
+#include "../../source/render/bc_decode.h"
 
 #include <assert.h>
 #include <string.h>

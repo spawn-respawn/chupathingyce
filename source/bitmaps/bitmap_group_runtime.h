@@ -1,4 +1,18 @@
+/*
+BITMAP_GROUP_RUNTIME.H
+*/
+
+#ifndef __BITMAP_GROUP_RUNTIME_H
+#define __BITMAP_GROUP_RUNTIME_H
+#include <stdint.h>
 #pragma once
 
-/* Compatibility include path for Halo ports. */
-#include "../../games/halo/assets/bitmaps/bitmap_group_runtime.h"
+#include "bitmap_group.h"
+
+/* ---------- prototypes/BITMAP_GROUP.C */
+
+struct bitmap_data *bitmap_group_try_and_get_bitmap(
+	int32_t bitmap_group_index,
+	short bitmap_index);
+
+#endif // __BITMAP_GROUP_RUNTIME_H

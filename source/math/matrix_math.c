@@ -88,7 +88,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "real_math.h"
-#include "math/transform3.h"
+#include "transform3.h"
 
 /* ---------- constants */
 

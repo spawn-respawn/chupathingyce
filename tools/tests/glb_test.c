@@ -1,5 +1,5 @@
-#include "../../engine/platform/glb.h"
-#include "../../engine/assets/asset_source.h"
+#include "../../source/platform/glb.h"
+#include "../../source/assets/asset_source.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>

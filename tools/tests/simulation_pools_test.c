@@ -1,6 +1,6 @@
-#include "../../games/halo/state/simulation_pools.h"
-#include "../../games/halo/gameplay/devices/device_group_store.h"
-#include "../../engine/serialization/crc32.h"
+#include "../../source/game/state/simulation_pools.h"
+#include "../../source/devices/device_group_store.h"
+#include "../../source/serialization/crc32.h"
 #include <assert.h>
 #include <stdio.h>
 #include <time.h>

@@ -47,7 +47,7 @@ build/chupa
 
 Only run the import once per level, into a fresh level directory. The native C importer decompresses local Xbox v5 sources, extracts the bitmap, sound, structure and tag banks, and rewrites resource offsets. The shell verifies each bank against its SHA-256 index before loading. The 220-byte `index` has a fixed little-endian layout, independent of host C struct packing: `CHB1`, 32-byte name, 32-byte build, 32-bit type and checksum, four 32-bit lengths, then four SHA-256 digests (pixels, samples, structures, tags). The tags themselves retain the original game's Xbox layout and require its ABI adapter. This is not the portable GLB catalog.
 
-After bank verification, `games/halo/assets/media/v5/bitmap_catalog.c` decodes the v5 bitmap groups
+After bank verification, `port/linux/game/v5/bitmap_catalog.c` decodes the v5 bitmap groups
 into level-local, pointer-free records. `chupa_bitmap_info(tag_slot, image, &info)`
 returns dimensions, v5 format and flags, mip count and a byte range relative to
 `pixels`. `chupa_bitmap_read(tag_slot, image, buffer, capacity)` copies a complete
@@ -134,7 +134,7 @@ Gameplay shares the port's binding parser, action mask and mouse motion. Default
 
 `--encounter` writes a compact `objects.json` containing the selected gameplay fields, stable links and multiplayer equipment placements. This is a different schema from the full offline object export below; do not replace one with the other.
 
-`engine/platform/world_catalog.c` verifies sizes and SHA-256 through Chupa asset sources. Limits: 4 MiB catalog, 128 sections, 64 collision blocks per section, 512 MiB per resource (64 MiB for GLB import). The separate headless `native_world` probe compares a downward BSP ray with a linear search for upward-facing ground (exit 3 on ground miss). `engine/physics/bsp_query.c` prunes 3D splits with a swept envelope, visits candidate leaf polygons and checks faces, edges and vertices. `engine/physics/walker.c` handles gravity, sliding, slope limits and jumps.
+`source/platform/world_catalog.c` verifies sizes and SHA-256 through Chupa asset sources. Limits: 4 MiB catalog, 128 sections, 64 collision blocks per section, 512 MiB per resource (64 MiB for GLB import). The separate headless `native_world` probe compares a downward BSP ray with a linear search for upward-facing ground (exit 3 on ground miss). `source/physics/bsp_query.c` prunes 3D splits with a swept envelope, visits candidate leaf polygons and checks faces, edges and vertices. `source/physics/walker.c` handles gravity, sliding, slope limits and jumps.
 
 ### Object definitions and collision models
 
@@ -172,7 +172,7 @@ Detail layers are baked at base resolution for standard viewers. Chupa samples t
 
 ### World data and limits
 
-Optional named GLB buffer views store little-endian float32 records: `CHUPA_planes_1`, `CHUPA_zones_1`, `CHUPA_lights_1`, `CHUPA_particles_1`, `CHUPA_rotation_1`, `CHUPA_programs_1` and `CHUPA_suns_1`. Widths and limits live in `engine/render/static_scene.h`. Positions use the renderer's Z-up axes in meters. Standard tools can edit the meshes, but re-export may discard custom views and extensions. Preserve the source export.
+Optional named GLB buffer views store little-endian float32 records: `CHUPA_planes_1`, `CHUPA_zones_1`, `CHUPA_lights_1`, `CHUPA_particles_1`, `CHUPA_rotation_1`, `CHUPA_programs_1` and `CHUPA_suns_1`. Widths and limits live in `source/render/static_scene.h`. Positions use the renderer's Z-up axes in meters. Standard tools can edit the meshes, but re-export may discard custom views and extensions. Preserve the source export.
 
 Metal adds up to 16 nearby point lights and a single directional light to baked lighting. The first matching sky light supplies direction and color; a fallback light is used otherwise. Directional lighting skips surfaces with baked lighting to avoid counting the sun twice. A 2048² depth pass shadows the directional contribution from opaque and masked rigid casters, not skinned geometry or point lights. Weather and attached effects use procedural billboards, not the complete event and particle state machines. Marker placement uses bind transforms where available, falling back to object origins.
 
@@ -222,7 +222,7 @@ checks each binding's object, model and exported joint count at load time.
 `v5/world_live.blood` and `v5/live_glb.blood` also produce this layout natively
 in Blood for netgame equipment, power-ups and skinned vehicles; local Blood Gulch
 emits 460 instances with 114 binding triples, 3 rigs over 34 joints and is
-accepted by `engine/platform/glb_motion.c`.
+accepted by `source/platform/glb_motion.c`.
 Missing or mismatched definitions trigger OpenGL fallback. Older rigid exports
 and mismatched runtime pose counts use rigid transforms.
 

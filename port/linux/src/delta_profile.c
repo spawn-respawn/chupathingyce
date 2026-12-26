@@ -1044,7 +1044,7 @@ static void read_social_game(struct reader *reader, struct social_game *game)
 			text_value(reader, game->name, sizeof(game->name));
 		else if (!strcmp(key, "map"))
 			text_value(reader, game->map, sizeof(game->map));
-		else if (!strcmp(key, "engine"))
+		else if (!strcmp(key, "source"))
 			game->engine = (int)number_value(reader);
 		else if (!strcmp(key, "mode"))
 		{

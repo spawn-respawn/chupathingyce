@@ -11,7 +11,7 @@ plays exactly as before, with anyone.
 
 Nothing but names:
 
-- `games/halo/multiplayer/game_engine_bomb.c`, `game_engine_defend.c` and
+- `source/game/game_engine_bomb.c`, `game_engine_defend.c` and
   `game_engine_terminator.c` were empty ("no symbols in this file").
 - `game_engine_terminator` was 6 in `enum game_engine_type`, and
   `game_engines[]` put `stub_engine` in that slot.
@@ -317,8 +317,8 @@ the same with or without any of this. The cross-play test
 ## Reports
 
 The end-of-game reports (`/v1/report`, the host's, and `/v1/client_report`,
-a client's: `games/halo/multiplayer/native/game_stats.c`, `port/linux/src/browser.c`) and the
-event stream (`/v1/events`: `games/halo/multiplayer/native/game_events.c`) describe a
+a client's: `port/linux/game/game_stats.c`, `port/linux/src/browser.c`) and the
+event stream (`/v1/events`: `port/linux/game/game_events.c`) describe a
 Bomb game as follows. Every existing field keeps its key, type and
 meaning: older site code reads the reports as before. These fields are
 final for this version.
@@ -370,7 +370,7 @@ An example host report (Grifball, abridged to one line):
    "hill_time": 0, "laps": 0, "tag": "a5a6...", "joined": 0, "best_spree": 0,
    "medals": {}, "weapons": {}, "bomb_goals": 3, "bomb_carries": 3,
    "bomb_carry_time": 9, "bomb_carrier_kills": 0, "bomb_kills_as_carrier": 0}],
- "engine": 6, "gametype": "Grifball",
+ "source": 6, "gametype": "Grifball",
  "bomb": {"preset": "grifball", "rounds": 3, "team_rounds": [3, 0],
    "round_time": 180, "arm_time": 0},
  "stats": 1, "sources": {"statistics": "host", "team_scores": "host",

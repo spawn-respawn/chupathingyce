@@ -1,4 +1,4 @@
-#include "ai/behavior.h"
+#include "../source/engine_ai/behavior.h"
 
 #include <assert.h>
 #include <stddef.h>

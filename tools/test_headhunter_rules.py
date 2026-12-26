@@ -2,7 +2,7 @@
 
 Headhunter is King of the Hill with the further options' mode byte 4, as
 OpenCE's hosts and clients have it. Checked here, from
-games/halo/multiplayer/native/network_rules.c:
+port/linux/game/network_rules.c:
 
 - the mode byte 4 is Headhunter on King alone; on any other engine it is no
   mode, and Slayer's modes never read it;
@@ -85,7 +85,7 @@ def test_headhunter_numbers(tmp_path):
     source.write_text(PROGRAM)
     binary = tmp_path / "headhunter_rules"
     subprocess.run([cc, "-std=c11", "-Wall", "-I", str(ROOT), "-I", str(ROOT / "port/linux/game"), str(source),
-                    str(ROOT / "games/halo/multiplayer/native/network_rules.c"), str(ROOT / "source/networking/opence_wire.c"),
+                    str(ROOT / "port/linux/game/network_rules.c"), str(ROOT / "source/networking/opence_wire.c"),
                     "-o", str(binary)], check=True)
     result = subprocess.run([str(binary)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout

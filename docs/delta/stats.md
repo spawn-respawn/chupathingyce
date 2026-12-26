@@ -12,7 +12,7 @@ what the host saw; nothing a client says about others is taken.
   report, only the reporter's own lines are in full; every other line is
   the same minimum.
 - **Events** (built: `port/linux/src/event_log.c`, `event_upload.c`,
-  `games/halo/multiplayer/native/game_events.c`; the site's `analytics.py`): what happened
+  `port/linux/game/game_events.c`; the site's `analytics.py`): what happened
   in a game, recorded by its host and sent when it ends.
 
 ## Who records
@@ -60,7 +60,7 @@ ignored.
  "server": {"name", "build", "platform"},
  "game": {"id" (32 hex, random), "part", "final", "invite"?, "playlist"? (a
           dedicated server's playlist file's name), "map", "map_info"?
-          (the map's facts, below), "engine",
+          (the map's facts, below), "source",
           "gametype", "teams", "score_limit", "started", "ended" (unix),
           "end_reason": score|time|admin|empty|error|other, "team_scores"?},
  "players": [{"name", "client", "platform"?, "team", "bot", "color"?
@@ -155,7 +155,7 @@ to its kills, and its sprees, five kills each, too.
 
 With `display.medals` on, the HUD shows each medal you earn as its icon at
 the end of the kill's line in the kill feed, at the text's height
-(`games/halo/ui/native/medal_hud.c`, from `games/halo/ui/hud_messaging.c`,
+(`port/linux/game/medal_hud.c`, from `source/interface/hud_messaging.c`,
 drawn by the overlay). The icons come, fade and scroll with that line.
 Medals no kill's line took get a line of their own, the icons alone. Off,
 the kill feed is retail's. The icons need the game list,
@@ -169,7 +169,7 @@ RECORD shows your top medals with their icons, names and counts.
 map the game was played on, for the site's map catalog: what the map is and
 its shape, so the site can list maps beyond the Xbox's that it can't read
 itself. The host fills it in from the map it loaded
-(`games/halo/multiplayer/native/game_events.c`, built by `port/linux/src/map_report.c`).
+(`port/linux/game/game_events.c`, built by `port/linux/src/map_report.c`).
 It holds facts about the map only. Nothing about players, machines or
 addresses is in it, and no picture or file content.
 

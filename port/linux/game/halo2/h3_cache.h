@@ -11,7 +11,7 @@ per page for everything a level wants from it. Read only; every count,
 offset and address checked against what was read: the file is anyone's.
 
 Layouts: the file read against the retail zanzibar.map and guardian.map
-(tools/h3port's h3map.py on h3engine/guardian); the field names from
+(tools/h3port's h3map.py on h3source/guardian); the field names from
 Assembly's Halo3MCC plugins (XboxChaos, read as a reference, no code).
 
 An address here is an offset in the tag section: a tag's (its 32-bit

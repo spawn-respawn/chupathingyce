@@ -596,7 +596,7 @@ void WheeledVehicleController::PostCollide(float inDeltaTime, PhysicsSystem &inP
 		}
 		else
 		{
-			JPH_ASSERT(false, "New engine/wheel speeds could not be calculated!");
+			JPH_ASSERT(false, "New source/wheel speeds could not be calculated!");
 		}
 	}
 

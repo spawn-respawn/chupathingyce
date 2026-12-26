@@ -1,9 +1,9 @@
 CompileFlags:
   Add:
     - "--target=arm64-apple-macosx"
-    - "-Iengine"
-    - "-Igames/halo/native/third_party"
-    - "-Igames/halo/native"
+    - "-Isource"
+    - "-Iport/macos/native/third_party"
+    - "-Isource/native"
     - "-D_DARWIN_C_SOURCE=1"
     - "-DCHUPA_METAL=1"
     - "-fobjc-arc"

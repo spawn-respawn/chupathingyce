@@ -1,10 +1,10 @@
-#include "math/random_lcg.h"
-#include "math/integer_bits.h"
-#include "math/transform3.h"
-#include "math/matrix4.h"
-#include "math/sphere_query.h"
-#include "math/convex_clip.h"
-#include "animation/quaternion_blend.h"
+#include "../../../source/math/random_lcg.h"
+#include "../../../source/math/integer_bits.h"
+#include "../../../source/math/transform3.h"
+#include "../../../source/math/matrix4.h"
+#include "../../../source/math/sphere_query.h"
+#include "../../../source/math/convex_clip.h"
+#include "../../../source/animation/quaternion_blend.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <mach/mach_time.h>

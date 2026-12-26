@@ -64,7 +64,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "data.h"
-#include "entities/handle.h"
+#include "../entities/handle.h"
 
 /* ---------- constants */
 
@@ -75,9 +75,9 @@ symbols in this file:
 /* ---------- prototypes */
 
 #ifdef CHUPA_SHELL
-#include "entities/datum.h"
-#include "live_objects.h"
-#include "map_arrays.h"
+#include "../entities/datum.h"
+#include "../game/state/live_objects.h"
+#include "../game/state/map_arrays.h"
 
 #define DATA_HAS_ROWS(array) ((array)->data || halo_map_owns(array))
 /* Owned arrays place their rows inline, with no guest data address.

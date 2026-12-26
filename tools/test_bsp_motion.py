@@ -45,8 +45,8 @@ class MotionTest(unittest.TestCase):
             binary = Path(tmp) / 'encounter'
             flags = ['-fsanitize=address,undefined'] if os.environ.get('SANITIZE') else []
             subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
-                            *flags, '-Iengine', 'tools/tests/encounter.c', 'games/halo/main/preview/encounter.c',
-                            'engine/physics/bsp_query.c', '-lm', '-o', binary], cwd=ROOT, check=True)
+                            *flags, '-Isource', 'tools/tests/encounter.c', 'source/main/preview/encounter.c',
+                            'source/physics/bsp_query.c', '-lm', '-o', binary], cwd=ROOT, check=True)
             subprocess.run([binary], input=ramp(0), check=True, timeout=15)
 
     def test_queries_and_controller(self):
@@ -54,8 +54,8 @@ class MotionTest(unittest.TestCase):
             binary = Path(tmp) / 'motion'
             flags = ['-fsanitize=address,undefined'] if os.environ.get('SANITIZE') else []
             subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
-                            *flags, '-Iengine', 'tools/tests/bsp_motion.c', 'engine/physics/bsp_query.c',
-                            'engine/physics/walker.c', '-lm', '-o', binary], cwd=ROOT, check=True)
+                            *flags, '-Isource', 'tools/tests/bsp_motion.c', 'source/physics/bsp_query.c',
+                            'source/physics/walker.c', '-lm', '-o', binary], cwd=ROOT, check=True)
             subprocess.run([binary], input=ramp(0)+ramp(.25)+ramp(2), check=True, timeout=15)
 
 

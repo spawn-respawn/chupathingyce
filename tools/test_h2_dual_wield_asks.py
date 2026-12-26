@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NETWORK = (ROOT / "games/halo/multiplayer/native/network_distributed.c").read_text(encoding="utf-8")
+NETWORK = (ROOT / "port/linux/game/network_distributed.c").read_text(encoding="utf-8")
 DUAL = (ROOT / "port/linux/game/halo2/h2_dual_wield.c").read_text(encoding="utf-8")
 
 

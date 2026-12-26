@@ -15,7 +15,7 @@ walks come through it; one that reads outside the tags stops the program.
 
 #include "h2_ce_map.h"
 #include "../ce_map_tags.h"
-#include "../mcc_cache_format.h"
+#include "../../port/linux/game/mcc_cache_format.h"
 
 /* (the readers h2_ce_map.c calls to load a map, which these cases do not) */
 int ce_map_tags_read(char const *path, char const *map_name, struct ce_map_tags *tags)

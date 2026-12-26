@@ -1441,19 +1441,19 @@ def test_menus_engine_xbox_set(program, directory, defaults, kind):
 			text = re.sub(r"^# menus = .*$", f'menus = "{menus}"', text, flags=re.M)
 		case.path.write_text(text)
 		count, output = pending(case)
-		check((words in output) == asked, f"menus_engine/{kind}: menus {menus}: asked {words in output}: {output}")
+		check((words in output) == asked, f"menus_source/{kind}: menus {menus}: asked {words in output}: {output}")
 		for answer in ("new", "keep"):
 			case.path.write_text(text)
 			case.run("answer", answer)
 			after = case.text()
 			values, _ = case.get("display.menus_engine")
 			if asked and answer == "keep":
-				check(values["display.menus_engine"] == "widgets", f"menus_engine/{kind}: menus {menus}: keep: {values}")
+				check(values["display.menus_engine"] == "widgets", f"menus_source/{kind}: menus {menus}: keep: {values}")
 			else:
-				check(values["display.menus_engine"] == "overlay", f"menus_engine/{kind}: menus {menus}/{answer}: {values}")
-				check(not re.search(r'^menus_engine = ', after, re.M), f"menus_engine/{kind}: menus {menus}/{answer}: written")
+				check(values["display.menus_engine"] == "overlay", f"menus_source/{kind}: menus {menus}/{answer}: {values}")
+				check(not re.search(r'^menus_engine = ', after, re.M), f"menus_source/{kind}: menus {menus}/{answer}: written")
 			if count:
-				check(re.search(rf"^defaults_answered = {GENERATION}$", after, re.M), f"menus_engine/{kind}: {menus}/{answer}: not answered")
+				check(re.search(rf"^defaults_answered = {GENERATION}$", after, re.M), f"menus_source/{kind}: {menus}/{answer}: not answered")
 
 
 def test_packaged_install(program, directory, defaults, kind):
@@ -3895,7 +3895,7 @@ def menus_rows():
 	for name, body in re.findall(r"static char const \*const (\w+)\[\] =\s*\{(.*?)\};", screens, re.S):
 		for key in re.findall(r'"([a-z_]+\.[a-z_0-9]+)"', body):
 			rows.append(("overlay", None, key, name))
-	profile = (ROOT / "games/halo/ui/native/profile_screen.c").read_text()
+	profile = (ROOT / "port/linux/game/profile_screen.c").read_text()
 	body = profile[profile.index("privacy_rows[] ="):]
 	body = body[:body.index("};")]
 	for key in re.findall(r'_privacy_game, "([a-z_]+\.[a-z_0-9]+)"', body):

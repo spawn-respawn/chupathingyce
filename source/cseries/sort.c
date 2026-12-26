@@ -16,7 +16,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "sort.h"
-#include "core/sort.h"
+#include "../core/sort.h"
 
 struct word_sort_order
 {

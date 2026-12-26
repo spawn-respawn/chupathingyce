@@ -1,5 +1,5 @@
-#include "math/convex_clip.h"
-#include "animation/quaternion_blend.h"
+#include "../../../source/math/convex_clip.h"
+#include "../../../source/animation/quaternion_blend.h"
 #include <assert.h>
 #include <math.h>
 #include <stdint.h>

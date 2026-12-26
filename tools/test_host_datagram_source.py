@@ -12,7 +12,7 @@ any port of a machine's address took the port, and anything from it kept
 the machine heard, so a forged source, or another device behind the same
 carrier-grade NAT, could take a joining machine's port for good. Checked
 here, with the lookup, the band, the take and the port note taken from
-games/halo/multiplayer/networking/network_server_manager.c and compiled with stand-ins:
+source/networking/network_server_manager.c and compiled with stand-ins:
 
 - a port is a machine's only after five game updates in sequence from it
   (numbers from the machine's last up to the host's own count, and no more

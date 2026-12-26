@@ -294,7 +294,7 @@ void ce_payload_put_action_result(struct ce_payload *payload, const struct ce_ac
 
 /* a grenade count in its 3 bits: more than 7 is sent as 7 (Gearbox's
 netcode holds no more: a count past it would wrap, 8 reading as none);
-c20's engine/netcode page, game issue #2115 */
+c20's source/netcode page, game issue #2115 */
 static void put_grenade_count(struct ce_payload *payload, int count)
 {
 	put_bits(payload, (unsigned int)(count < 0 ? 0 : count > 7 ? 7 : count), 3);

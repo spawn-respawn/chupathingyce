@@ -120,7 +120,7 @@ symbols in this file:
 
 #include "input/HaloAutoTest.h"
 #include "input.h"
-#include "input/stick_axis.h"
+#include "stick_axis.h"
 #include "input/input_abstraction.h"
 #include "interface/player_ui.h"
 #include "main/console.h"

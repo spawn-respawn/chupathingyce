@@ -1,5 +1,5 @@
-#include "render/bc_decode.h"
-#include "render/texel_decode.h"
+#include "../../../source/render/bc_decode.h"
+#include "../../../source/render/texel_decode.h"
 
 #include <assert.h>
 #include <stdint.h>

@@ -223,7 +223,7 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "halo_perf_log.h" /* port: console.perf_log */
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-#include "structures/native_bsp_runtime.h"
+#include "../../structures/native_bsp_runtime.h"
 #endif
 
 /* ---------- constants */

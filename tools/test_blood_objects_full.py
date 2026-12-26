@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+ARCHIVE = ROOT / 'build/source/libchupa_shell_blood.a'
 PROBE = ROOT / 'tools/tests/blood/objects_pipeline.c'
 ARCHIVE_HOST = ROOT / 'port/linux/game/content_sha256.c'
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -33,9 +33,9 @@ class BloodFullObjectsTest(unittest.TestCase):
         stub.write_text(media_fixture.STUB)
         cls.probe = root / 'objects-pipeline'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-                        '-DCHUPA_NATIVE_ONLY', '-I.', '-Iengine', '-Iport/linux/game',
-                        '-Iengine/serialization', '-DCHUPA_BLOOD_OBJECTS', str(PROBE),
-                        'games/halo/assets/media/v5/blood_objects.c', str(ARCHIVE_HOST),
+                        '-DCHUPA_NATIVE_ONLY', '-I.', '-Isource', '-Iport/linux/game',
+                        '-Isource/serialization', '-DCHUPA_BLOOD_OBJECTS', str(PROBE),
+                        'port/linux/game/v5/blood_objects.c', str(ARCHIVE_HOST),
                         str(stub), str(ARCHIVE), '-lm', '-o', str(cls.probe)],
                        cwd=ROOT, check=True, timeout=120)
 

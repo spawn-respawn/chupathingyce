@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from tools.lp64_build import Lp64Build, Lp64Host
 from tools.ninja_syntax import Writer
-from tools.source_layout import ENGINE_ROOT, engine_sources
+from tools.source_layout import engine_sources
 
 
 def test_native_engine_in_lp64_graph():
@@ -13,13 +13,13 @@ def test_native_engine_in_lp64_graph():
     build = Lp64Build(Writer(stream, width=512), SimpleNamespace(build_dir=Path('build')), 'fixture', 'clang')
     host = Lp64Host('fixture', ['--target=aarch64-linux-gnu'], [], [])
     units = build.units(host, [])
-    native = {u.source: u for u in units if u.source.is_relative_to(ENGINE_ROOT)}
+    native = {u.source: u for u in units if u.source in set(engine_sources())}
     assert set(native) == set(engine_sources())
     for unit in native.values():
         assert unit.native
         assert '--target=aarch64-linux-gnu' in unit.cflags
         assert '-ffp-contract=off' in unit.cflags
-        assert '-Iengine' in unit.cflags
+        assert '-Isource' in unit.cflags
         assert not any(flag in unit.cflags for flag in ('-include', '-fshort-wchar', 'HALO_64BIT', 'lp64/'))
 
     # Check the emitted edges too: no waiting on the mirror or forced headers,
@@ -35,5 +35,5 @@ def test_native_engine_in_lp64_graph():
     assert 'build obj/source/memory/data.o: fixture_cc source/memory/data.c |' in graph
     assert '--tags engine' not in graph and '--inlines engine' not in graph
     legacy = next(u for u in units if u.source == Path('source/memory/memory_pool.c'))
-    assert '-Iengine' in legacy.cflags and '-idirafter engine' not in legacy.cflags
+    assert '-Isource' in legacy.cflags and '-idirafter engine' not in legacy.cflags
     assert '-DHALO_64BIT' in legacy.cflags

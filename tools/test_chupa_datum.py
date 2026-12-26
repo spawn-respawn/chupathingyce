@@ -47,42 +47,42 @@ def relink(output, *, clock=False, probe=False, campaign=False):
     objects = [line.strip() for line in ninja('query').splitlines() if line.endswith('.o')]
     prefix = 'build/macos/obj/'
     if probe or campaign:
-        instrument_clock(output, objects, prefix+'chupa/games/halo/gameplay/game_time.o',
+        instrument_clock(output, objects, prefix+'chupa/source/gameplay/game_time.o',
                          campaign=campaign, probe=probe)
     if not probe:
         # Object lookups, direct walks and the checkpoint provider must switch together.
-        providers = ['games/halo/gameplay/game_time.o', 'games/halo/campaign/saved games/game_state.o',
-                     'games/halo/gameplay/devices/devices.o',
-                     'games/halo/gameplay/objects/widgets/light_volumes.o',
-                     'games/halo/gameplay/objects/widgets/lightning.o',
-                     'games/halo/gameplay/objects/widgets/widgets.o',
-                     'games/halo/gameplay/objects/objects.o',
-                     'games/halo/multiplayer/native/network_objects.o',
-                     'games/halo/features/mods/lua_twiddlings_objects.o',
-                     'games/halo/gameplay/players.o',
-                     'games/halo/gameplay/player_control.o',
-                     'games/halo/gameplay/game_allegiance.o',
-                     'games/halo/campaign/ai/ai.o',
-                     'games/halo/campaign/ai/props.o',
-                     'games/halo/campaign/ai/encounters.o',
-                     'games/halo/campaign/ai/ai_communication.o',
-                     'games/halo/campaign/cutscene/recorded_animations.o',
-                     'games/halo/campaign/ai/actors.o',
-                     'games/halo/campaign/hs/hs_runtime.o',
-                     'games/halo/effects/effects.o',
-                     'games/halo/effects/particles.o',
-                     'games/halo/effects/contrails.o',
-                     'games/halo/effects/particle_systems.o',
-                     'games/halo/effects/decals.o',
-                     'games/halo/gameplay/objects/widgets/flags.o',
-                     'games/halo/gameplay/objects/widgets/antenna.o',
-                     'games/halo/gameplay/objects/widgets/glow.o',
-                     'games/halo/campaign/hs/object_lists.o']
+        providers = ['source/gameplay/game_time.o', 'source/campaign/saved games/game_state.o',
+                     'source/gameplay/devices/devices.o',
+                     'source/gameplay/objects/widgets/light_volumes.o',
+                     'source/gameplay/objects/widgets/lightning.o',
+                     'source/gameplay/objects/widgets/widgets.o',
+                     'source/gameplay/objects/objects.o',
+                     'source/multiplayer/native/network_objects.o',
+                     'source/features/mods/lua_twiddlings_objects.o',
+                     'source/gameplay/players.o',
+                     'source/gameplay/player_control.o',
+                     'source/gameplay/game_allegiance.o',
+                     'source/campaign/ai/ai.o',
+                     'source/campaign/ai/props.o',
+                     'source/campaign/ai/encounters.o',
+                     'source/campaign/ai/ai_communication.o',
+                     'source/campaign/cutscene/recorded_animations.o',
+                     'source/campaign/ai/actors.o',
+                     'source/campaign/hs/hs_runtime.o',
+                     'source/effects/effects.o',
+                     'source/effects/particles.o',
+                     'source/effects/contrails.o',
+                     'source/effects/particle_systems.o',
+                     'source/effects/decals.o',
+                     'source/gameplay/objects/widgets/flags.o',
+                     'source/gameplay/objects/widgets/antenna.o',
+                     'source/gameplay/objects/widgets/glow.o',
+                     'source/campaign/hs/object_lists.o']
         if not clock:
             providers.append('source/memory/data.o')
         if campaign:
             # Wrap the stock clock too, so record and replay observe the same barrier.
-            providers.remove('games/halo/gameplay/game_time.o')
+            providers.remove('source/gameplay/game_time.o')
         for provider in providers:
             native, legacy = prefix+'chupa/'+provider, prefix+provider
             if objects.count(native) != 1 or legacy in objects:

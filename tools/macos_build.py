@@ -139,7 +139,7 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
     n.rule(
         name="macos_metal_smoke",
         command=("clang $target -std=gnu11 -fobjc-arc -Wall -Wextra -Werror "
-                 "-DHALO_MACOS_METAL_EXPERIMENTAL=1 -Iengine $in -framework Foundation "
+                 "-DHALO_MACOS_METAL_EXPERIMENTAL=1 -Isource $in -framework Foundation "
                  "-framework Metal -o $out"),
         description="MACOS METAL SMOKE $out",
     )
@@ -149,7 +149,7 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
         executable = output if len(architectures) == 1 else build_dir / f"metal-smoke-{arch}"
         n.build(outputs=executable, rule="macos_metal_smoke", inputs=[source, material, schedule, bsp_mesh],
                 implicit=[material.with_suffix(".h"), schedule.with_suffix(".h"),
-                          bsp_mesh.with_suffix(".h"), Path("engine/assets/content_bytes.h")],
+                          bsp_mesh.with_suffix(".h"), Path("port/linux/game/content_bytes.h")],
                 variables={"target": f"--target={arch}-apple-macos{MACOS_MINIMUM}"})
         slices.append(executable)
     if len(architectures) > 1:
@@ -346,12 +346,12 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         live_variants = {}
         if live:
             # Native ABI: never feed GPU headers or the GLB importer through the Xbox rewrite.
-            for filename in ("port/macos/chupa_live.c", "engine/platform/glb.c", "engine/platform/glb_motion.c",
-                             "engine/platform/metal_renderer.m", "games/halo/assets/media/modern_media.c",
-                             "games/halo/assets/media/media_catalog.c"):
+            for filename in ("port/macos/chupa_live.c", "source/platform/glb.c", "source/platform/glb_motion.c",
+                             "source/platform/metal_renderer.m", "port/linux/game/modern_media.c",
+                             "port/linux/game/media_catalog.c"):
                 source = Path(filename)
                 obj = arch_obj_dir / "live" / source.with_suffix(".o")
-                flags = (f"{target} -std=c11 -O2 -Wall -Iengine -Iport/third_party/stb -I{build_dir} "
+                flags = (f"{target} -std=c11 -O2 -Wall -Isource -Iport/third_party/stb -I{build_dir} "
                          f"{sdl_include}-idirafter {HOMEBREW / 'include'}")
                 if blood_enabled and source.name in ("glb.c", "glb_motion.c"):
                     flags += " -DCHUPA_BLOOD_GLB_LOADER=1"
@@ -377,7 +377,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
             bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
         link_inputs = [*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries]
-        blood_link_inputs = [sln.build_dir / "engine/libchupa_blood.a"] if blood_enabled else []
+        blood_link_inputs = [sln.build_dir / "source/libchupa_blood.a"] if blood_enabled else []
         link_flags: dict[str, NinjaPathOrPaths | None] = {
             "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
             "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []),
@@ -401,10 +401,10 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             variants.remove(unit.source.name)
             original = arch_obj_dir / unit.source.with_suffix(".o")
             obj = arch_obj_dir / "chupa" / unit.source.with_suffix(".o")
-            flags = f"{unit.cflags} -DCHUPA_SHELL -Igames/halo/state"
+            flags = f"{unit.cflags} -DCHUPA_SHELL -Isource/state"
             if unit.source.name in {"cache_files.c", "cache_files_windows.c", "xbox_files.c",
                                     "ui_map_list.c", "game_engine.c"}:
-                flags += " -Igames/halo_chupa"
+                flags += " -Iport/linux/game/chupa"
             if unit.source.name == "shell_xbox.c":
                 flags += " -Dmain=halo_shell_main"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
@@ -414,15 +414,15 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
         host_units = [
-            *(Path("games/halo_chupa") / f"{name}.c" for name in
+            *(Path("port/linux/game/chupa") / f"{name}.c" for name in
               ("shell", "model_catalog", "object_catalog", "bsp_catalog")),
-            Path("games/halo/assets/media/v5/bitmap_catalog.c"),
-            Path("games/halo/assets/media/v5/blood_texture.c"),
-            Path("games/halo/assets/media/v5/blood_glb.c"),
-            Path("games/halo/assets/media/v5/blood_objects.c"),
-            Path("games/halo/assets/media/v5/sample_catalog.c"),
-            *([] if live else [Path("games/halo/assets/media/media_catalog.c")]),
-            *(Path("games/halo/state") / f"{name}.c" for name in
+            Path("port/linux/game/v5/bitmap_catalog.c"),
+            Path("port/linux/game/v5/blood_texture.c"),
+            Path("port/linux/game/v5/blood_glb.c"),
+            Path("port/linux/game/v5/blood_objects.c"),
+            Path("port/linux/game/v5/sample_catalog.c"),
+            *([] if live else [Path("port/linux/game/media_catalog.c")]),
+            *(Path("source/state") / f"{name}.c" for name in
               ("simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames")),
         ]
         for source in host_units:
@@ -447,7 +447,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={"cflags": flags})
             converted.append(obj)
         dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
-        shell_blood = [sln.build_dir / "engine/libchupa_shell_blood.a"] if blood_enabled else []
+        shell_blood = [sln.build_dir / "source/libchupa_shell_blood.a"] if blood_enabled else []
         n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, *shell_blood],
                 implicit=link_inputs, variables=link_flags)
 

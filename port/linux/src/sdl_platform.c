@@ -12,7 +12,7 @@ and the debug keyboard that the game's console reads.
 #include "platform.h"
 #include "sdl_platform.h"
 #ifdef CHUPA_BLOOD_INPUT
-#include "../../../engine/input/blood_abi.h"
+#include "../../../source/input/blood_abi.h"
 #endif
 #include "gl.h"
 /* (bgfx's switch, and the older drivers' path: XGPU_GL_LEGACY_AT_RUN_TIME) */
@@ -4266,7 +4266,7 @@ static BOOL android_quit_requested;
 /* the menus asked to quit (platform_request_quit), not Command-Q */
 static BOOL quit_requested;
 
-/* the game's console (games/halo/ui/terminal.c) */
+/* the game's console (source/interface/terminal.c) */
 void terminal_printf(const void *color, const char *format, ...);
 
 /* a line in the game's console and the log */

@@ -21,7 +21,7 @@ It runs without a window, sound or a player, as the dedicated server
   - if nothing is advertised in time, or the invite is not one, prints why
     the same way and quits (1).
 
-The line: {"ok": true, "name": ..., "map": ..., "engine": "slayer",
+The line: {"ok": true, "name": ..., "map": ..., "source": "slayer",
 "players": 3, "maximum_players": 12, "open": true, "teams": false,
 "network_version": 20, "compatible": true, "machines": 3, "score_limit":
 25, "in_progress": true}, or {"ok": false, "error": ...}.

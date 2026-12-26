@@ -246,9 +246,9 @@ static void h2_wrecks_effect(int32_t definition, int32_t object_index)
 	if (definition == h2_wrecks.h2_ghost_wreck || h2_wrecks_is_ghost(object->definition_index))
 		point = object->object.bounding_sphere_center;
 	/* (Halo 2's: the hull's damaged states' looping effects - perm_minor_hull,
-	perm_medium_hull, looping_engine_smoke - at the model's "engine" marker,
+	perm_medium_hull, looping_engine_smoke - at the model's "source" marker,
 	the variant's permutation states' looping effect marker name) */
-	else if (object_get_marker_by_name(object_index, "engine", &marker, 1) > 0 && !HALO_ENV_ONCE("HALO_H2_WRECK_FIRE_OLD"))
+	else if (object_get_marker_by_name(object_index, "source", &marker, 1) > 0 && !HALO_ENV_ONCE("HALO_H2_WRECK_FIRE_OLD"))
 	{
 		point = marker.matrix.position;
 		forward = marker.matrix.forward;

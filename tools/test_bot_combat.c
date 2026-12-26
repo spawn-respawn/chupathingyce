@@ -1,5 +1,5 @@
 /* Recovered native evaluator semantics and real observed-action cooldowns. */
-#include "features/bots/bot_combat.h"
+#include "../source/features/bots/bot_combat.h"
 
 #include <assert.h>
 #include <math.h>

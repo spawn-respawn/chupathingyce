@@ -1,9 +1,9 @@
-#include "math/blood_abi.h"
-#include "math/integer_bits.h"
-#include "math/matrix4.h"
-#include "math/random_lcg.h"
-#include "math/transform3.h"
-#include "math/sphere_query.h"
+#include "../../../source/math/blood_abi.h"
+#include "../../../source/math/integer_bits.h"
+#include "../../../source/math/matrix4.h"
+#include "../../../source/math/random_lcg.h"
+#include "../../../source/math/transform3.h"
+#include "../../../source/math/sphere_query.h"
 
 #include <assert.h>
 #include <stdint.h>

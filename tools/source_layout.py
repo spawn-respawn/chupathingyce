@@ -2,33 +2,53 @@
 
 from pathlib import Path
 
-ENGINE_ROOT = Path("engine")
-HALO_ROOT = Path("games/halo")
+ENGINE_ROOT = Path("source")
+HALO_ROOT = Path("source")
 LEGACY_ROOT = Path("source")
-HALO_COMPAT_ROOT = HALO_ROOT / "compatibility"
-HALO_ARK_ROOT = HALO_COMPAT_ROOT / "ark"
-HALO_SCHEMA_ROOT = HALO_ROOT / "tags/schema"
-HALO_VALIDATION_ROOT = HALO_ROOT / "tags/validation"
+HALO_ARK_ROOT = Path("port/linux/game/ark")
+HALO_SCHEMA_ROOT = Path("port/linux/game")
+HALO_VALIDATION_ROOT = Path("port/linux/game")
 # Selected explicitly by the Metal game and standalone Metal probe builds.
-HALO_NATIVE_BSP_MESH = HALO_ROOT / "structures/native_bsp_mesh.c"
-NATIVE_HALO_ROOTS = (
-    HALO_COMPAT_ROOT, HALO_SCHEMA_ROOT, HALO_VALIDATION_ROOT, HALO_ROOT / "campaign/coop",
-    HALO_ROOT / "compatibility/stubbs", HALO_ROOT / "features/forge",
-    HALO_ROOT / "features/mods", HALO_ROOT / "maps/sharing",
-    HALO_ROOT / "multiplayer/native", HALO_ROOT / "ui/native",
-)
-SDL_HOST_ROOT = ENGINE_ROOT / "platform"
+HALO_NATIVE_BSP_MESH = Path("source/structures/native_bsp_mesh.c")
+NATIVE_HALO_ROOTS = ()
+SDL_HOST_ROOT = Path("source/platform")
 # Host C11 units are selected explicitly by their consumers, never by a
 # recursive guest build or the MSVC semantics scanner.
-HALO_HOST_ROOTS = tuple(HALO_ROOT / name for name in ("state", "assets/media", "main/preview", "native"))
+HALO_HOST_ROOTS = (
+    Path("source/game/state"), Path("source/main/preview"),
+    Path("port/macos/native"), Path("port/linux/game/v5"), Path("port/linux/game/chupa"),
+)
+ENGINE_SOURCES = (
+    "port/linux/src/voice_jitter.c",
+    "source/animation/pose.c", "source/animation/quaternion_blend.c",
+    "source/assets/asset_cache.c", "source/assets/asset_source.c", "source/assets/media.c",
+    "source/audio/ima_adpcm.c",
+    "source/core/fixed_step.c", "source/core/frame_pacing.c", "source/core/sort.c",
+    "source/engine_ai/aim.c", "source/engine_ai/behavior.c", "source/engine_ai/behavior_intent.c",
+    "source/engine_ai/claims.c", "source/engine_ai/fire_control.c", "source/engine_ai/intent.c",
+    "source/engine_ai/navigation.c", "source/engine_ai/surface_navigation.c",
+    "source/engine_ai/surface_navigation_jobs.c", "source/engine_ai/traversal.c",
+    "source/engine_ai/utility.c",
+    "source/entities/datum.c", "source/entities/snapshot.c",
+    "source/input/stick_axis.c",
+    "source/math/convex_clip.c",
+    "source/memory/arena.c", "source/memory/block_pool.c", "source/memory/byte_queue.c",
+    "source/memory/fixed_array.c", "source/memory/hash_probe.c",
+    "source/physics/bsp2d_query.c", "source/physics/bsp_query.c", "source/physics/convex_edge2.c",
+    "source/physics/ground.c", "source/physics/room_collision.c", "source/physics/walker.c",
+    "source/render/bc_decode.c", "source/render/frustum.c", "source/render/submission3.c",
+    "source/render/texel_decode.c",
+    "source/serialization/crc32.c", "source/serialization/datum_checkpoint.c",
+    "source/serialization/schema.c", "source/state/registry.c",
+)
 
 
 def halo_source_roots(legacy_root=LEGACY_ROOT):
-    return Path(legacy_root), ENGINE_ROOT, HALO_ROOT
+    return (Path(legacy_root),)
 
 
 def engine_sources():
-    return sorted(path for path in ENGINE_ROOT.rglob("*.c") if not path.is_relative_to(SDL_HOST_ROOT))
+    return sorted(Path(path) for path in ENGINE_SOURCES if Path(path).is_file())
 
 
 def halo_port_game_sources(port_game_root):

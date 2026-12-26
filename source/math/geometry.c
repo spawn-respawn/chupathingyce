@@ -188,7 +188,7 @@ symbols in this file:
 #include "real_math.h"
 
 #include "geometry.h"
-#include "math/convex_clip.h"
+#include "convex_clip.h"
 
 /* ---------- constants */
 

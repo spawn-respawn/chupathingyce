@@ -16,7 +16,7 @@ memory_watch.c detects that by write-protecting the pages.
 
 #include "xgpu.h"
 #include "xgpu_bc_decode.h"
-#include "../../../../engine/render/texel_decode.h"
+#include "../../../../source/render/texel_decode.h"
 #include "metal_report.h"
 #include "hud_hires.h"
 #include "menu_files.h"

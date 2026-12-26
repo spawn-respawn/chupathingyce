@@ -11,7 +11,7 @@ before the copy starts (cached_map_file_write_blank_header), so a stopped
 copy leaves a slot that holds no map. A slot whose header can't be written is
 closed and takes no copy (cached_map_files_find_free_map passes it over).
 
-The functions are taken from games/halo/assets/cache/cache_files_windows.c and compiled
+The functions are taken from source/cache/cache_files_windows.c and compiled
 with stand-ins over a disc of six slots in memory."""
 import re
 import shutil

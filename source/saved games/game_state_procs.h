@@ -1,4 +1,23 @@
+/*
+GAME_STATE_PROCS.H
+
+header included in hcex build.
+*/
+
+#ifndef __GAME_STATE_PROCS_H
+#define __GAME_STATE_PROCS_H
 #pragma once
 
-/* Compatibility include path for Halo ports. */
-#include "../../games/halo/campaign/saved games/game_state_procs.h"
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+/* ---------- prototypes/EXAMPLE.C */
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+#endif // __GAME_STATE_PROCS_H

@@ -1,3 +1,23 @@
-/* Halo implementation header; retained for legacy include paths. */
+/*
+ALEPH.H
+
+header included in hcex build.
+*/
+
+#ifndef __ALEPH_H
+#define __ALEPH_H
 #pragma once
-#include "../../../games/halo/gameplay/objects/widgets/aleph.h"
+
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+/* ---------- prototypes/EXAMPLE.C */
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+#endif // __ALEPH_H

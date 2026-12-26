@@ -70,7 +70,7 @@ symbols in this file:
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "rasterizer_xbox_water.h"
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-#include "structures/native_bsp_runtime.h"
+#include "../../structures/native_bsp_runtime.h"
 #include "metal_bsp_opaque.h"
 #endif
 

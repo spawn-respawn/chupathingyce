@@ -8,7 +8,7 @@
     },
     "port/linux/game/content_bitmap_format.c"
   ],
-  "sources": ["engine/render/bc_decode.c", "engine/render/texel_decode.c"],
+  "sources": ["source/render/bc_decode.c", "source/render/texel_decode.c"],
   "flags": [
     "-std=gnu11"
   ],

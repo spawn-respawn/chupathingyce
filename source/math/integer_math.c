@@ -6,7 +6,7 @@ INTEGER_MATH.C
 
 #include "cseries.h"
 #include "integer_math.h"
-#include "math/integer_bits.h"
+#include "integer_bits.h"
 
 /* ---------- constants */
 

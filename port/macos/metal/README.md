@@ -212,7 +212,7 @@ build/macos/metal-smoke
 ```
 
 The smoke-test target exists only with `--macos-metal`. It compiles synthetic
-BSP geometry with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mesh.h)
+BSP geometry with [Halo's native mesh compiler](../../../source/structures/native_bsp_mesh.h)
 and verifies the handwritten MSL lightmap, fog, and reflection materials by
 reading back pixels. It checks depth equality and fog blending, and verifies
 that the reflection mask writes only alpha and the cubemap reflection reads

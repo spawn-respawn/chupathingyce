@@ -1,7 +1,7 @@
 # Native Metal world schedule: parity constraints
 
 The opaque lighting group has a native schedule; the rest of the view is
-still ordered by `render_window` in `games/halo/render/render.c`. Keep the
+still ordered by `render_window` in `source/render/render.c`. Keep the
 compatibility path callable at the same points until each replacement has its
 own parity coverage.
 

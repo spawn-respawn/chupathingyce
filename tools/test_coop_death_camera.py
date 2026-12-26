@@ -4,7 +4,7 @@ restore forgets the last body; the director keeps the camera on the body in
 co-op and goes back to it after a respawn and a death between frames.
 
 showing_own_body and coop_spectate_reset are taken from
-games/halo/campaign/coop/coop_spectate.c and compiled with stand-ins; the director's
+port/linux/game/coop_spectate.c and compiled with stand-ins; the director's
 and network_coop.c's parts are read from the source.
 
 Based on work by Guven and chester (OpenCE #908), relicensed GPL-3.0 under

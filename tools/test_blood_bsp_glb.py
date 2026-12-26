@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_glb_scene  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+ARCHIVE = ROOT / 'build/source/libchupa_shell_blood.a'
 PROBE = ROOT / 'tools/tests/blood/bsp_glb_pipeline.c'
 BASE = 0x803A6000
 MAGIC = 0x81000000
@@ -282,19 +282,19 @@ class BloodBspGlbTest(unittest.TestCase):
         (cls.root / 'loader_stub.c').write_text(STUB.split('uint64_t chupa_host_glb_alloc')[0])
         cls.probe = cls.root / 'probe'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-                        '-Iengine', str(PROBE), str(cls.root / 'stub.c'), str(ARCHIVE),
+                        '-Isource', str(PROBE), str(cls.root / 'stub.c'), str(ARCHIVE),
                         '-lm', '-o', str(cls.probe)], cwd=ROOT, check=True, timeout=60)
         cls.loader = cls.root / 'loader'
         sources = [
-            'tools/tests/blood/glb_loader_probe.c', 'engine/platform/glb.c',
-            'engine/platform/glb_motion.c', 'engine/animation/pose.c',
-            'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
-            'engine/assets/media.c', 'games/halo/assets/media/modern_media.c',
-            'games/halo/assets/media/media_catalog.c', str(cls.root / 'loader_stub.c'),
+            'tools/tests/blood/glb_loader_probe.c', 'source/platform/glb.c',
+            'source/platform/glb_motion.c', 'source/animation/pose.c',
+            'source/animation/quaternion_blend.c', 'source/assets/asset_source.c',
+            'source/assets/media.c', 'port/linux/game/modern_media.c',
+            'port/linux/game/media_catalog.c', str(cls.root / 'loader_stub.c'),
         ]
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-DCHUPA_BLOOD_GLB_LOADER=1',
-                        '-I.', '-Iengine', '-Iport/third_party/stb', *sources,
+                        '-I.', '-Isource', '-Iport/third_party/stb', *sources,
                         str(ARCHIVE), '-lm', '-o', str(cls.loader)],
                        cwd=ROOT, check=True, timeout=120)
 

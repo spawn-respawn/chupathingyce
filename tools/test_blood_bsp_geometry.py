@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+ARCHIVE = ROOT / 'build/source/libchupa_shell_blood.a'
 PROBE = ROOT / 'tools/tests/blood/bsp_geometry_pipeline.c'
 BASE = 0x803A6000
 MAGIC = 0x81000000
@@ -174,7 +174,7 @@ class BloodBspGeometryTest(unittest.TestCase):
         (root / 'stub.c').write_text(STUB)
         cls.probe = root / 'probe'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-                        '-Iengine', str(PROBE), str(root / 'stub.c'), str(ARCHIVE),
+                        '-Isource', str(PROBE), str(root / 'stub.c'), str(ARCHIVE),
                         '-lm', '-o', str(cls.probe)], cwd=ROOT, check=True, timeout=60)
 
     def run_probe(self, tags, structures):

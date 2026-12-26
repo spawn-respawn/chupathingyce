@@ -117,7 +117,7 @@ parser.add_argument(
     action=argparse.BooleanOptionalAction,
     default=False,
     help="the 32-bit Linux desktop build (ninja linux): Project Ark, an early mode (HALO_ARK; "
-    "port/linux/game/ark_mode.c and games/halo/compatibility/ark), built in only with --ark; without it every unit "
+    "port/linux/game/ark_mode.c and source/compatibility/ark), built in only with --ark; without it every unit "
     "is as it is without the mode",
 )
 parser.add_argument(
@@ -340,7 +340,7 @@ n.newline()
 if console_only:
     default = console_ports[0].name
 elif args.engine_only:
-    default = "engine"
+    default = "source"
 else:
     host = unix_host()
     default = ("windows" if is_windows() else "macos" if sys.platform == "darwin"

@@ -177,7 +177,7 @@ symbols in this file:
 #include "stubbs_looks.h" /* port: port/linux/game/stubbs_looks.c */
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 #include <stdbool.h>
-#include "structures/native_bsp_runtime.h"
+#include "../../structures/native_bsp_runtime.h"
 #include "metal_bsp_opaque.h"
 #endif
 

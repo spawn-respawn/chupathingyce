@@ -38,7 +38,7 @@ mode; the builds without it - Android - stay in the mode they started in) */
 #include "input/input_abstraction.h"
 #include "../src/controller_layout.h"
 #include "halo_keyboard.h"
-#include "units/dual_wield.h"
+#include "ark/units/dual_wield.h"
 #endif
 #ifdef HALO_HALO2
 #include "math/real_math.h"

@@ -77,7 +77,7 @@ static int same_name(const char *a, const char *b, int prefix)
 static int program_folder(const char *name)
 {
 #ifdef _WIN32
-	static const char *const names[] = { "engine", "mcc", "binaries", "thirdparty", "steamworks", "win64" };
+	static const char *const names[] = { "source", "mcc", "binaries", "thirdparty", "steamworks", "win64" };
 	int index;
 
 	for (index = 0; index < (int)(sizeof(names) / sizeof(names[0])); index++)

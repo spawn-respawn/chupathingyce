@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_engine.a'
+ARCHIVE = ROOT / 'build/source/libchupa_engine.a'
 sys.path.insert(0, str(ROOT / 'tools'))
 import test_glb_scene  # noqa: E402
 
@@ -28,9 +28,9 @@ class BloodGlbTest(unittest.TestCase):
         cls.scene = cls.root / 'glb-test'
         cls.motion = cls.root / 'glb-motion'
         base = [cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-                '-DCHUPA_BLOOD_GLB_LOADER=1', '-DCHUPA_BLOOD_ASSETS=1', '-Iengine', '-Iport/third_party/stb', '-I.',
-                'engine/platform/glb.c', 'engine/platform/glb_motion.c',
-                'engine/assets/asset_source.c']
+                '-DCHUPA_BLOOD_GLB_LOADER=1', '-DCHUPA_BLOOD_ASSETS=1', '-Isource', '-Iport/third_party/stb', '-I.',
+                'source/platform/glb.c', 'source/platform/glb_motion.c',
+                'source/assets/asset_source.c']
         for output, test in ((cls.scene, 'glb_test.c'), (cls.motion, 'glb_motion_test.c')):
             subprocess.run([*base, f'tools/tests/{test}', str(ARCHIVE), '-lm', '-o', str(output)],
                            cwd=ROOT, check=True, timeout=120)

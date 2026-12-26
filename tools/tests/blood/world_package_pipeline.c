@@ -1,5 +1,5 @@
 /* Produce a Blood-native world package: GLB, collision, hulls, manifest. */
-#include "../../../games/halo/assets/media/v5/blood_glb.h"
+#include "../../../port/linux/game/v5/blood_glb.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

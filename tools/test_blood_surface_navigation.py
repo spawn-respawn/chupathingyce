@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_engine.a'
+ARCHIVE = ROOT / 'build/source/libchupa_engine.a'
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
@@ -31,7 +31,7 @@ class BloodSurfaceNavigationTest(unittest.TestCase):
     def build_run(self, name, sources):
         binary = self.root / name
         subprocess.run([self.cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-            '-Iengine', '-DCHUPA_BLOOD_NAVIGATION=1',
+            '-Isource', '-DCHUPA_BLOOD_NAVIGATION=1',
             *map(str, sources), str(ARCHIVE), '-lm', '-o', str(binary)],
             cwd=ROOT, check=True, timeout=120)
         result = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True,
@@ -40,10 +40,10 @@ class BloodSurfaceNavigationTest(unittest.TestCase):
 
     def test_surface_navigation_and_jobs_through_blood(self):
         self.build_run('surface', ['tools/test_surface_navigation.c',
-            'engine/navigation/surface_navigation.c'])
+            'source/engine_ai/surface_navigation.c'])
         self.build_run('surface-jobs', ['tools/test_surface_navigation_jobs.c',
-            'engine/navigation/surface_navigation.c',
-            'engine/navigation/surface_navigation_jobs.c'])
+            'source/engine_ai/surface_navigation.c',
+            'source/engine_ai/surface_navigation_jobs.c'])
 
 
 if __name__ == '__main__':

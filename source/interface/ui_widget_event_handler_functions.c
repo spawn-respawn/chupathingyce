@@ -1,0 +1,7176 @@
+/*
+UI_WIDGET_EVENT_HANDLER_FUNCTIONS.C
+
+symbols in this file:
+000D8F90 0090:
+	_ui_widget_event_handler_function_invoke (0000)
+000D9020 0010:
+	_code_000d9020 (0000)
+000D9030 0010:
+	_reset_last_player1_profile_index (0000)
+000D9040 01a0:
+	_code_000d9040 (0000)
+000D91E0 0030:
+	_code_000d91e0 (0000)
+000D9210 0140:
+	_code_000d9210 (0000)
+000D9350 0060:
+	_code_000d9350 (0000)
+000D93B0 0030:
+	_code_000d93b0 (0000)
+000D93E0 0010:
+	_code_000d93e0 (0000)
+000D93F0 0010:
+	_code_000d93f0 (0000)
+000D9400 0010:
+	_code_000d9400 (0000)
+000D9410 0020:
+	_code_000d9410 (0000)
+000D9430 0050:
+	_code_000d9430 (0000)
+000D9480 0040:
+	_code_000d9480 (0000)
+000D94C0 0090:
+	_code_000d94c0 (0000)
+000D9550 0200:
+	_code_000d9550 (0000)
+000D9750 0020:
+	_code_000d9750 (0000)
+000D9770 0020:
+	_code_000d9770 (0000)
+000D9790 0070:
+	_code_000d9790 (0000)
+000D9800 0010:
+	_code_000d9800 (0000)
+000D9810 0040:
+	_code_000d9810 (0000)
+000D9850 0010:
+	_code_000d9850 (0000)
+000D9860 0020:
+	_code_000d9860 (0000)
+000D9880 00f0:
+	_code_000d9880 (0000)
+000D9970 0020:
+	_code_000d9970 (0000)
+000D9990 01d0:
+	_code_000d9990 (0000)
+000D9B60 0160:
+	_code_000d9b60 (0000)
+000D9CC0 0030:
+	_code_000d9cc0 (0000)
+000D9CF0 02a0:
+	_code_000d9cf0 (0000)
+000D9F90 00f0:
+	_code_000d9f90 (0000)
+000DA080 0110:
+	_code_000da080 (0000)
+000DA190 0160:
+	_code_000da190 (0000)
+000DA2F0 0030:
+	_code_000da2f0 (0000)
+000DA320 01c0:
+	_code_000da320 (0000)
+000DA4E0 0160:
+	_code_000da4e0 (0000)
+000DA640 0140:
+	_code_000da640 (0000)
+000DA780 0020:
+	_code_000da780 (0000)
+000DA7A0 00e0:
+	_code_000da7a0 (0000)
+000DA880 0050:
+	_code_000da880 (0000)
+000DA8D0 03a0:
+	_code_000da8d0 (0000)
+000DAC70 0220:
+	_code_000dac70 (0000)
+000DAE90 0360:
+	_code_000dae90 (0000)
+000DB1F0 0580:
+	_code_000db1f0 (0000)
+000DB770 02d0:
+	_code_000db770 (0000)
+000DBA40 0580:
+	_code_000dba40 (0000)
+000DBFC0 0320:
+	_code_000dbfc0 (0000)
+000DC2E0 01f0:
+	_code_000dc2e0 (0000)
+000DC4D0 00c0:
+	_code_000dc4d0 (0000)
+000DC590 00a0:
+	_code_000dc590 (0000)
+000DC630 0390:
+	_code_000dc630 (0000)
+000DC9C0 0230:
+	_code_000dc9c0 (0000)
+000DCBF0 0350:
+	_code_000dcbf0 (0000)
+000DCF40 0510:
+	_code_000dcf40 (0000)
+000DD450 02e0:
+	_code_000dd450 (0000)
+000DD730 0550:
+	_code_000dd730 (0000)
+000DDC80 0310:
+	_code_000ddc80 (0000)
+000DDF90 0200:
+	_code_000ddf90 (0000)
+000DE190 00c0:
+	_code_000de190 (0000)
+000DE250 0110:
+	_code_000de250 (0000)
+000DE360 0030:
+	_code_000de360 (0000)
+000DE390 0100:
+	_code_000de390 (0000)
+000DE490 0130:
+	_code_000de490 (0000)
+000DE5C0 0020:
+	_code_000de5c0 (0000)
+000DE5E0 0050:
+	_code_000de5e0 (0000)
+000DE630 0080:
+	_code_000de630 (0000)
+000DE6B0 01e0:
+	_code_000de6b0 (0000)
+000DE890 02e0:
+	_code_000de890 (0000)
+000DEB70 01d0:
+	_code_000deb70 (0000)
+000DED40 0340:
+	_code_000ded40 (0000)
+000DF080 0050:
+	_code_000df080 (0000)
+000DF0D0 0020:
+	_code_000df0d0 (0000)
+000DF0F0 0110:
+	_code_000df0f0 (0000)
+000DF200 0140:
+	_code_000df200 (0000)
+000DF340 0050:
+	_code_000df340 (0000)
+000DF390 0040:
+	_code_000df390 (0000)
+000DF3D0 0010:
+	_code_000df3d0 (0000)
+000DF3E0 0180:
+	_code_000df3e0 (0000)
+000DF560 00f0:
+	_code_000df560 (0000)
+000DF650 00a0:
+	_code_000df650 (0000)
+000DF6F0 00a0:
+	_code_000df6f0 (0000)
+000DF790 0020:
+	_code_000df790 (0000)
+000DF7B0 0020:
+	_code_000df7b0 (0000)
+000DF7D0 0020:
+	_code_000df7d0 (0000)
+000DF7F0 0020:
+	_code_000df7f0 (0000)
+000DF810 0010:
+	_code_000df810 (0000)
+000DF820 0010:
+	_code_000df820 (0000)
+000DF830 0050:
+	_code_000df830 (0000)
+000DF880 0070:
+	_code_000df880 (0000)
+000DF8F0 0060:
+	_code_000df8f0 (0000)
+000DF950 0080:
+	_code_000df950 (0000)
+000DF9D0 0180:
+	_code_000df9d0 (0000)
+000DFB50 0050:
+	_code_000dfb50 (0000)
+000DFBA0 0010:
+	_code_000dfba0 (0000)
+000DFBB0 0090:
+	_code_000dfbb0 (0000)
+000DFC40 0160:
+	_code_000dfc40 (0000)
+000DFDA0 0020:
+	_code_000dfda0 (0000)
+000DFDC0 00e0:
+	_code_000dfdc0 (0000)
+000DFEA0 0020:
+	_code_000dfea0 (0000)
+000DFEC0 0050:
+	_code_000dfec0 (0000)
+000DFF10 02a0:
+	_code_000dff10 (0000)
+00273234 001c:
+	??_C@_0BM@CKKFJKOP@levels?2test?2longest?2longest?$AA@ (0000)
+00273250 001a:
+	??_C@_0BK@MPFNKPCD@levels?2test?2putput?2putput?$AA@ (0000)
+0027326C 001a:
+	??_C@_0BK@OFNDPNPO@levels?2test?2wizard?2wizard?$AA@ (0000)
+00273288 0022:
+	??_C@_0CC@POIILJDH@levels?2test?2bloodgulch?2bloodgulc@ (0000)
+002732AC 002a:
+	??_C@_0CK@HECAMEMK@levels?2test?2boardingaction?2board@ (0000)
+002732D8 001e:
+	??_C@_0BO@FIJEGPFC@levels?2test?2chillout?2chillout?$AA@ (0000)
+002732F8 0022:
+	??_C@_0CC@MJDACFAF@levels?2test?2hangemhigh?2hangemhig@ (0000)
+0027331C 001e:
+	??_C@_0BO@NDKKNFGF@levels?2test?2prisoner?2prisoner?$AA@ (0000)
+0027333C 001c:
+	??_C@_0BM@IKJMNKIP@levels?2test?2ratrace?2ratrace?$AA@ (0000)
+00273358 0020:
+	??_C@_0CA@JNPLOBAC@levels?2test?2damnation?2damnation?$AA@ (0000)
+00273378 0022:
+	??_C@_0CC@JCCBAGPB@levels?2test?2sidewinder?2sidewinde@ (0000)
+0027339C 0024:
+	??_C@_0CE@KHFKIHNB@levels?2test?2beavercreek?2beavercr@ (0000)
+002733C0 001d:
+	??_C@_0BN@PJAAEBLK@new?5game?5if?5no?5plyr?5profiles?$AA@ (0000)
+002733E0 0015:
+	??_C@_0BF@GNFLEJPM@begin?5music?5fade?5out?$AA@ (0000)
+002733F8 0015:
+	??_C@_0BF@NOJBMGJJ@difficulty?5menu?5init?$AA@ (0000)
+00273410 0017:
+	??_C@_0BH@MPIABOAL@pop?5history?5stack?5once?$AA@ (0000)
+00273428 0016:
+	??_C@_0BG@DCONGAJK@new?5campaign?5decision?$AA@ (0000)
+00273440 0014:
+	??_C@_0BE@LAFLJECA@new?5campaign?5chosen?$AA@ (0000)
+00273454 0017:
+	??_C@_0BH@PGIFGDHO@exit?5to?5xbox?5dashboard?$AA@ (0000)
+0027346C 001d:
+	??_C@_0BN@CMCONINM@close?5if?5not?5editing?5profile?$AA@ (0000)
+0027348C 0017:
+	??_C@_0BH@GEKFCEPO@net?5game?5unjoin?5player?$AA@ (0000)
+002734A4 0020:
+	??_C@_0CA@FJIAAMCI@start?5server?5if?5none?5advertised?$AA@ (0000)
+002734C4 001f:
+	??_C@_0BP@JGPNCJEH@error?5if?5no?5network?5connection?$AA@ (0000)
+002734E4 001c:
+	??_C@_0BM@CNEIABDN@sp?5set?5p2?5controller?5choice?$AA@ (0000)
+00273500 001c:
+	??_C@_0BM@ICOBEMPH@sp?5set?5p1?5controller?5choice?$AA@ (0000)
+0027351C 001c:
+	??_C@_0BM@MMMCBMPA@sp?5reset?5controller?5choices?$AA@ (0000)
+00273538 000b:
+	??_C@_0L@NMGEHBFG@run?5xdemos?$AA@ (0000)
+00273544 0015:
+	??_C@_0BF@KAAHCELF@disable?5if?5no?5xdemos?$AA@ (0000)
+0027355C 0017:
+	??_C@_0BH@LFMLNMCG@net?5server?5allow?5start?$AA@ (0000)
+00273574 0017:
+	??_C@_0BH@JMMJIBIA@net?5server?5defer?5start?$AA@ (0000)
+0027358C 0017:
+	??_C@_0BH@JOMFGOKO@net?5server?5accept?5conx?$AA@ (0000)
+002735A4 0015:
+	??_C@_0BF@OPPDMGPP@net?5game?5delay?5start?$AA@ (0000)
+002735BC 0015:
+	??_C@_0BF@OJFPEDJ@net?5game?5speed?5start?$AA@ (0000)
+002735D4 001b:
+	??_C@_0BL@PLPJJODF@create?$CGedit?5player?5profile?$AA@ (0000)
+002735F0 001d:
+	??_C@_0BN@ECPIMEEB@create?$CGedit?5playlist?5profile?$AA@ (0000)
+00273610 0016:
+	??_C@_0BG@MKAEGKD@cancel?5profile?5delete?$AA@ (0000)
+00273628 001b:
+	??_C@_0BL@NOENJPBG@final?5del?5playlist?5profile?$AA@ (0000)
+00273644 0019:
+	??_C@_0BJ@MAIEEAIE@final?5del?5player?5profile?$AA@ (0000)
+00273660 001d:
+	??_C@_0BN@JEGEKGKO@request?5del?5playlist?5profile?$AA@ (0000)
+00273680 001b:
+	??_C@_0BL@OFFLHPFB@request?5del?5player?5profile?$AA@ (0000)
+0027369C 001e:
+	??_C@_0BO@CDIODLMI@main?5menu?5switch?5to?5solo?5game?$AA@ (0000)
+002736BC 0014:
+	??_C@_0BE@OBGOABGF@mp?5game?5player?5quit?$AA@ (0000)
+002736D0 001b:
+	??_C@_0BL@KBEIKELI@plyr?5prf?5save?5adv?5cntl?5set?$AA@ (0000)
+002736EC 001c:
+	??_C@_0BM@JCFNELGA@plyr?5prf?5save?5cntl?5settings?$AA@ (0000)
+00273708 001b:
+	??_C@_0BL@MOLIBDPJ@plyr?5prf?5init?5adv?5cntl?5set?$AA@ (0000)
+00273724 001c:
+	??_C@_0BM@JDOJMKNB@plyr?5prf?5init?5cntl?5settings?$AA@ (0000)
+00273740 001c:
+	??_C@_0BM@IDODMIOF@player?5profile?5save?5changes?$AA@ (0000)
+0027375C 001b:
+	??_C@_0BL@LNBEKBDK@player?5profile?5change?5name?$AA@ (0000)
+00273778 001b:
+	??_C@_0BL@FJHEPBDC@player?5profile?5end?5editing?$AA@ (0000)
+00273794 001d:
+	??_C@_0BN@JGMAOMFB@player?5profile?5begin?5editing?$AA@ (0000)
+002737B4 001a:
+	??_C@_0BK@DDPMGOLB@color?5picker?5select?5color?$AA@ (0000)
+002737D0 001a:
+	??_C@_0BK@KLIELBBF@color?5picker?5menu?5dispose?$AA@ (0000)
+002737EC 001d:
+	??_C@_0BN@LOBGBHKN@color?5picker?5menu?5initialize?$AA@ (0000)
+0027380C 0018:
+	??_C@_0BI@BEFJGPMM@mp?5profile?5save?5changes?$AA@ (0000)
+00273824 001f:
+	??_C@_0BP@NNAOBMAO@mp?5profile?5init?5indicator?5opts?$AA@ (0000)
+00273844 001d:
+	??_C@_0BN@DOGEIAEE@mp?5profile?5init?5item?5options?$AA@ (0000)
+00273864 001c:
+	??_C@_0BM@HMFJPO@mp?5profile?5init?5player?5opts?$AA@ (0000)
+00273880 001d:
+	??_C@_0BN@JDIGJKOO@mp?5profile?5init?5racing?5rules?$AA@ (0000)
+002738A0 001e:
+	??_C@_0BO@HEJNENFA@mp?5profile?5init?5oddball?5rules?$AA@ (0000)
+002738C0 001d:
+	??_C@_0BN@BJHDNLDO@mp?5profile?5init?5slayer?5rules?$AA@ (0000)
+002738E0 001b:
+	??_C@_0BL@CECKFCFG@mp?5profile?5init?5koth?5rules?$AA@ (0000)
+002738FC 001a:
+	??_C@_0BK@OOPLKCME@mp?5profile?5init?5ctf?5rules?$AA@ (0000)
+00273918 0015:
+	??_C@_0BF@CGAEGGLI@mp?5profile?5init?5name?$AA@ (0000)
+00273930 001c:
+	??_C@_0BM@FLOIEBB@mp?5profile?5init?5game?5engine?$AA@ (0000)
+0027394C 001e:
+	??_C@_0BO@MBNNOLCN@mp?5profile?5set?5indicator?5opts?$AA@ (0000)
+0027396C 001c:
+	??_C@_0BM@HIEEMHHH@mp?5profile?5set?5item?5options?$AA@ (0000)
+00273988 001e:
+	??_C@_0BO@JOANNGJK@mp?5profile?5set?5player?5options?$AA@ (0000)
+002739A8 001c:
+	??_C@_0BM@NFKGNNNN@mp?5profile?5set?5racing?5rules?$AA@ (0000)
+002739C4 001d:
+	??_C@_0BN@MLALAMAB@mp?5profile?5set?5oddball?5rules?$AA@ (0000)
+002739E4 001c:
+	??_C@_0BM@FPFDJMAN@mp?5profile?5set?5slayer?5rules?$AA@ (0000)
+00273A00 001a:
+	??_C@_0BK@LECHLALA@mp?5profile?5set?5koth?5rules?$AA@ (0000)
+00273A1C 0019:
+	??_C@_0BJ@FMAENFML@mp?5profile?5set?5ctf?5rules?$AA@ (0000)
+00273A38 0017:
+	??_C@_0BH@NFGKAADB@mp?5profile?5change?5name?$AA@ (0000)
+00273A50 001b:
+	??_C@_0BL@EMEHMOLO@mp?5profile?5set?5game?5engine?$AA@ (0000)
+00273A6C 0017:
+	??_C@_0BH@DBAKFADJ@mp?5profile?5end?5editing?$AA@ (0000)
+00273A84 0019:
+	??_C@_0BJ@NEOFMOJK@mp?5profile?5begin?5editing?$AA@ (0000)
+00273AA0 001d:
+	??_C@_0BN@JEELJKPD@1wide?5plyr?5prof?5set?5for?5game?$AA@ (0000)
+00273AC0 001d:
+	??_C@_0BN@FCEECILL@3wide?5plyr?5prof?5set?5for?5game?$AA@ (0000)
+00273AE0 001c:
+	??_C@_0BM@FDFIEBEE@player?5profile?5list?5dispose?$AA@ (0000)
+00273AFC 001f:
+	??_C@_0BP@EILBCMJA@player?5profile?5list?5initialize?$AA@ (0000)
+00273B1C 0015:
+	??_C@_0BF@DEFPINBF@net?5game?5join?5player?$AA@ (0000)
+00273B34 0011:
+	??_C@_0BB@OAGILGIB@swap?5player?5team?$AA@ (0000)
+00273B48 0018:
+	??_C@_0BI@PANNINNP@mp?5profile?5set?5for?5game?$AA@ (0000)
+00273B60 0019:
+	??_C@_0BJ@LEMMAL@mp?5profiles?5list?5dispose?$AA@ (0000)
+00273B7C 001c:
+	??_C@_0BM@BEOGKOGL@mp?5profiles?5list?5initialize?$AA@ (0000)
+00273B98 0010:
+	??_C@_0BA@HKPGOGHG@mp?5level?5select?$AA@ (0000)
+00273BA8 0016:
+	??_C@_0BG@DPANKKCK@mp?5level?5list?5dispose?$AA@ (0000)
+00273BC0 0019:
+	??_C@_0BJ@KMHDEFIK@mp?5level?5list?5initialize?$AA@ (0000)
+00273BDC 0020:
+	??_C@_0CA@IHMPEHAC@pick?5play?5stage?5for?5quick?5start?$AA@ (0000)
+00273BFC 0018:
+	??_C@_0BI@GLDLEOML@mp?5type?5menu?5initialize?$AA@ (0000)
+00273C14 0014:
+	??_C@_0BE@IAMGJKAG@main?5menu?5intialize?$AA@ (0000)
+00273C28 0015:
+	??_C@_0BF@IPNDONHP@coop?5game?5initialize?$AA@ (0000)
+00273C40 001d:
+	??_C@_0BN@NGOBJECA@split?5screen?5game?5initialize?$AA@ (0000)
+00273C60 001f:
+	??_C@_0BP@OKMDBJFP@net?5game?5join?5from?5server?5list?$AA@ (0000)
+00273C80 0016:
+	??_C@_0BG@KCDKAAGE@shutdown?5network?5game?$AA@ (0000)
+00273C98 001d:
+	??_C@_0BN@BNONIGKN@dispose?5net?5game?5server?5list?$AA@ (0000)
+00273CB8 001a:
+	??_C@_0BK@OIAMDICB@start?5network?5game?5server?$AA@ (0000)
+00273CD4 0020:
+	??_C@_0CA@BOOGOHNA@initialize?5net?5game?5server?5list?$AA@ (0000)
+00273CF4 001b:
+	??_C@_0BL@HNHGNHOC@join?5controller?5to?5mp?5game?$AA@ (0000)
+00273D10 001f:
+	??_C@_0BP@NOHMKMMJ@clear?5multiplayer?5player?5joins?$AA@ (0000)
+00273D30 001f:
+	??_C@_0BP@HKCAHEBO@pause?5game?5return?5to?5main?5menu?$AA@ (0000)
+00273D50 0019:
+	??_C@_0BJ@MBLNANKA@pause?5game?5restart?5level?$AA@ (0000)
+00273D6C 0021:
+	??_C@_0CB@MLJNKJPN@pause?5game?5restart?5at?5checkpoint@ (0000)
+00273D90 000f:
+	??_C@_0P@ELIKNFC@start?5new?5game?$AA@ (0000)
+00273DA0 000f:
+	??_C@_0P@NMIEKKIE@set?5difficulty?$AA@ (0000)
+00273DB0 0013:
+	??_C@_0BD@CFCHPLOM@solo?5level?5set?5map?$AA@ (0000)
+00273DC4 0016:
+	??_C@_0BG@GLIOCLOO@dispose?5sp?5level?5list?$AA@ (0000)
+00273DDC 001e:
+	??_C@_0BO@GFDJFBIC@initialize?5sp?5level?5list?5coop?$AA@ (0000)
+00273DFC 001e:
+	??_C@_0BO@MKMFHGMH@initialize?5sp?5level?5list?5solo?$AA@ (0000)
+00273E1C 0018:
+	??_C@_0BI@KBLNOBEE@list?5goto?5previous?5item?$AA@ (0000)
+00273E34 0014:
+	??_C@_0BE@GIAPNLMB@list?5goto?5next?5item?$AA@ (0000)
+00273E48 0005:
+	??_C@_04HIBGFPH@NULL?$AA@ (0000)
+00273E50 001f:
+	??_C@_0BP@LILGJJIN@invalid?5event_handler_function?$AA@ (0000)
+00273E70 001a:
+	??_C@_0BK@KLBEFMEG@event?5handler?5?8?$CFs?8?5failed?$AA@ (0000)
+00273E8C 002d:
+	??_C@_0CN@PLPCDKAG@?$CIwidget?5?$CB?$DN?5NULL?$CJ?5?$CG?$CG?5?$CIwidget_dele@ (0000)
+00273EBC 003d:
+	??_C@_0DN@CNKLADJF@c?3?2halo?2SOURCE?2interface?2ui_widg@ (0000)
+00273EFC 0033:
+	??_C@_0DD@OHOLFOBA@expected?53?5list?5items?5for?5?8solo?5@ (0000)
+00273F30 003c:
+	??_C@_0DM@NMDHJKNH@expected?5a?5spinner?5list?5widget?5f@ (0000)
+00273F6C 0022:
+	??_C@_0CC@PKIAILIE@this?5level?5is?5unavailable?5to?5you@ (0000)
+00273F90 002c:
+	??_C@_0CM@JJCEJILN@invalid?5player?5count?5for?5single?5@ (0000)
+00273FBC 0031:
+	??_C@_0DB@OCCHKEGI@I?5don?8t?5think?5this?5is?5the?5solo?5l@ (0000)
+00273FF0 0031:
+	??_C@_0DB@KBOONLAB@I?5don?8t?5think?5this?5is?5the?5diffic@ (0000)
+00274028 0043:
+	??_C@_0ED@FBGCADHE@need?5a?5specific?5local?5player?5ind@ (0000)
+0027406C 0038:
+	??_C@_0DI@HJCBGPBM@failed?5to?5create?5network?5client?5@ (0000)
+002740A8 0071:
+	??_C@_0HB@LIIHEKKC@unable?5to?5join?5server?3?5this?5does@ (0000)
+00274120 0065:
+	??_C@_0GF@PKNHAMOD@unable?5to?5join?5server?3?5there?5are@ (0000)
+00274188 0020:
+	??_C@_0CA@NOFBALF@attempted?5to?5join?5a?5closed?5game?$AA@ (0000)
+002741A8 0057:
+	??_C@_0FH@LKFHGHJL@attempted?5to?5join?5a?5network?5game@ (0000)
+00274200 0036:
+	??_C@_0DG@KBGBLHKP@attempted?5to?5join?5a?5network?5game@ (0000)
+00274238 0028:
+	??_C@_0CI@FDBEIAII@failed?5to?5initiate?5join?5game?5pro@ (0000)
+00274260 0030:
+	??_C@_0DA@JMNAFPHL@failed?5to?5initiate?5split?5screen?5@ (0000)
+00274290 003a:
+	??_C@_0DK@FAPNEHOE@expected?53?5list?5items?5for?5?8multi@ (0000)
+002742D0 0043:
+	??_C@_0ED@LIBBFHLL@expected?5a?5spinner?5list?5widget?5f@ (0000)
+00274314 0005:
+	??_C@_04GIIIDFDH@?6?$AN?5?7?$AA@ (0000)
+0027431C 0016:
+	??_C@_0BG@JCJMDKIB@d?3?2map_automation?4txt?$AA@ (0000)
+00274338 004e:
+	??_C@_0EO@BEGBILMM@invalid?5multiplayer?5level?5specif@ (0000)
+00274388 004d:
+	??_C@_0EN@ECKNGNPN@expected?5the?5multiplayer?5level?5s@ (0000)
+002743D8 0045:
+	??_C@_0EF@MKBKJGIH@expected?5a?5wrapper?5widget?5around@ (0000)
+00274420 003d:
+	??_C@_0DN@CGGANPPO@expected?53?5list?5items?5for?5?8multi@ (0000)
+00274460 0046:
+	??_C@_0EG@KCPOAKJJ@expected?5a?5spinner?5list?5widget?5f@ (0000)
+002744A8 002e:
+	??_C@_0CO@IOMLMFLI@failed?5to?5retrieve?5user?5selected@ (0000)
+002744D8 001a:
+	??_C@_0BK@IHCJGFAG@d?3?2variant_automation?4txt?$AA@ (0000)
+002744F8 0052:
+	??_C@_0FC@NPAIGO@invalid?5multiplayer?5profile?5spec@ (0000)
+0027454C 003c:
+	??_C@_0DM@EHEIABGG@expected?53?5list?5items?5for?5?8multi@ (0000)
+00274588 0045:
+	??_C@_0EF@GHNMLIHF@expected?5a?5spinner?5list?5widget?5f@ (0000)
+002745D0 004f:
+	??_C@_0EP@BPILFDAD@expected?5the?5multiplayer?5profile@ (0000)
+00274620 0047:
+	??_C@_0EH@IDEDNEPI@expected?5a?5wrapper?5widget?5around@ (0000)
+00274668 0034:
+	??_C@_0DE@BFAJHNAN@failed?5to?5update?5player?8s?5team?5f@ (0000)
+0027469C 0006:
+	??_C@_05GFHEIIDD@event?$AA@ (0000)
+002746A4 001c:
+	??_C@_0BM@ODJCCMDB@failed?5to?5send?5join?5request?$AA@ (0000)
+002746C0 0005:
+	??_C@_04MJNAPEEI@game?$AA@ (0000)
+002746C8 0044:
+	??_C@_0EE@OLLGDBGO@expected?5either?51?5or?53?5list?5item@ (0000)
+00274710 0041:
+	??_C@_0EB@DCCMCEEJ@expected?5a?5spinner?5list?5widget?5f@ (0000)
+00274754 0028:
+	??_C@_0CI@FBPJAHMJ@this?5is?5not?5a?5selectable?5player?5@ (0000)
+0027477C 0030:
+	??_C@_0DA@INIMKAED@failed?5to?5retrieve?5user?5selected@ (0000)
+002747B0 004d:
+	??_C@_0EN@DAMMCLCE@invalid?5multiplayer?5profile?5spec@ (0000)
+00274800 0037:
+	??_C@_0DH@OLFFHCGO@expected?53?5list?5items?5for?5?8playe@ (0000)
+00274838 0040:
+	??_C@_0EA@KOPPJHK@expected?5a?5spinner?5list?5widget?5f@ (0000)
+00274878 0052:
+	??_C@_0FC@GCMGMAHG@expected?5the?5player?5profile?5sele@ (0000)
+002748CC 003b:
+	??_C@_0DL@DGCCINMB@setting?5a?5player?5profile?5require@ (0000)
+00274908 0050:
+	??_C@_0FA@MNFIIJIE@invalid?5multiplayer?5profile?5spec@ (0000)
+00274958 0052:
+	??_C@_0FC@GEGBOOAJ@expected?5a?5code?9generated?51?9wide@ (0000)
+002749B0 0066:
+	??_C@_0GG@HKMBCICA@failed?5to?5find?5the?51?9wide?5spinne@ (0000)
+00274A18 0050:
+	??_C@_0FA@OKGLHGEL@expected?5the?5multiplayer?5profile@ (0000)
+00274A68 0029:
+	??_C@_0CJ@BILCCILP@failed?5to?5retrieve?5editable?5game@ (0000)
+00274A94 0024:
+	??_C@_0CE@EHKAIEHI@unknown?5game?5engine?5option?5selec@ (0000)
+00274AB8 002f:
+	??_C@_0CP@NEIOJJBH@expected?5column?5list?5for?5game?5en@ (0000)
+00274AE8 0032:
+	??_C@_0DC@BKONMLHO@failed?5to?5invoke?5virtual?5keyboar@ (0000)
+00274B20 0041:
+	??_C@_0EB@HBCCICNL@unknown?5option?5selected?5in?5?8capt@ (0000)
+00274B64 002f:
+	??_C@_0CP@LPNNIAMP@expected?5?8captures?5to?5win?8?5optio@ (0000)
+00274B94 0020:
+	??_C@_0CA@JIGFKFNJ@expected?5?8captures?5to?5win?8?5item?$AA@ (0000)
+00274BB8 0047:
+	??_C@_0EH@JFABHGNL@unknown?5option?5selected?5in?5?8flag@ (0000)
+00274C00 0035:
+	??_C@_0DF@DCLCNIIN@expected?5?8flag?5at?5home?5to?5score?8@ (0000)
+00274C38 0026:
+	??_C@_0CG@HKINOOCO@expected?5?8flag?5at?5home?5to?5score?8@ (0000)
+00274C60 0041:
+	??_C@_0EB@CGKNEHBN@unknown?5option?5selected?5in?5?8flag@ (0000)
+00274CA4 002f:
+	??_C@_0CP@OIFCEFAJ@expected?5?8flag?5must?5reset?8?5optio@ (0000)
+00274CD4 0020:
+	??_C@_0CA@MJDABGHA@expected?5?8flag?5must?5reset?8?5item?$AA@ (0000)
+00274CF4 003d:
+	??_C@_0DN@PHJOOEPC@unknown?5option?5selected?5in?5?8sing@ (0000)
+00274D34 002b:
+	??_C@_0CL@LLJHPHCN@expected?5?8single?5flag?8?5option?5sp@ (0000)
+00274D60 0021:
+	??_C@_0CB@LHIFFFIG@expected?5?8single?5flag?8?5list?5item@ (0000)
+00274D84 0039:
+	??_C@_0DJ@HLIJINGC@unknown?5option?5selected?5in?5?8assa@ (0000)
+00274DC0 0027:
+	??_C@_0CH@PDPKILPB@expected?5?8assault?8?5option?5spinne@ (0000)
+00274DE8 001d:
+	??_C@_0BN@CBOBGHLN@expected?5?8assault?8?5list?5item?$AA@ (0000)
+00274E08 0037:
+	??_C@_0DH@MEHAIAGM@unknown?5option?5selected?5in?5?8team@ (0000)
+00274E40 0025:
+	??_C@_0CF@CJCOPGKG@expected?5?8teams?8?5option?5spinner?5@ (0000)
+00274E68 0016:
+	??_C@_0BG@PCIKNPB@expected?5?8teams?8?5item?$AA@ (0000)
+00274E80 003e:
+	??_C@_0DO@BCHNEKIC@unknown?5option?5selected?5in?5?8scor@ (0000)
+00274EC0 002c:
+	??_C@_0CM@EFNIMNE@expected?5?8score?5to?5win?8?5option?5s@ (0000)
+00274EEC 0022:
+	??_C@_0CC@HPHFEIIB@expected?5?8score?5to?5win?8?5list?5ite@ (0000)
+00274F10 003d:
+	??_C@_0DN@CIHCFDHC@unknown?5option?5selected?5in?5?8movi@ (0000)
+00274F50 002b:
+	??_C@_0CL@GEHLEAKN@expected?5?8moving?5hill?8?5option?5sp@ (0000)
+00274F7C 0021:
+	??_C@_0CB@GMMNACEB@expected?5?8moving?5hill?8?5list?5item@ (0000)
+00274FA0 003e:
+	??_C@_0DO@EGAILLBM@unknown?5option?5selected?5in?5?8kill@ (0000)
+00274FE0 002c:
+	??_C@_0CM@FACIHNEK@expected?5?8kills?5to?5win?8?5option?5s@ (0000)
+0027500C 001d:
+	??_C@_0BN@ONFPNDEA@expected?5?8kills?5to?5win?8?5item?$AA@ (0000)
+0027502C 003e:
+	??_C@_0DO@LOCDLFDG@unknown?5option?5selected?5in?5?8kill@ (0000)
+0027506C 002c:
+	??_C@_0CM@KIADHDGA@expected?5?8kill?5penalty?8?5option?5s@ (0000)
+00275098 001d:
+	??_C@_0BN@EEPNIEIC@expected?5?8kill?5penalty?8?5item?$AA@ (0000)
+002750B8 003f:
+	??_C@_0DP@OMJBMMFJ@unknown?5option?5selected?5in?5?8kill@ (0000)
+002750F8 002d:
+	??_C@_0CN@GOIPBIFO@expected?5?8kill?5in?5order?8?5option?5@ (0000)
+00275128 001e:
+	??_C@_0BO@BPPJICBD@expected?5?8kill?5in?5order?8?5item?$AA@ (0000)
+00275148 003d:
+	??_C@_0DN@CAAKCEOG@unknown?5option?5selected?5in?5?8deat@ (0000)
+00275188 002b:
+	??_C@_0CL@GMADDHDJ@expected?5?8death?5bonus?8?5option?5sp@ (0000)
+002751B4 0021:
+	??_C@_0CB@GGOOLOIH@expected?5?8death?5bonus?8?5list?5item@ (0000)
+002751D8 001d:
+	??_C@_0BN@BGJOOIEM@expected?5?8score?5to?5win?8?5item?$AA@ (0000)
+002751F8 0042:
+	??_C@_0EC@CNGNLKIP@unknown?5option?5selected?5in?5?8ball@ (0000)
+0027523C 0030:
+	??_C@_0DA@DHHJJBPA@expected?5?8ball?5spawn?5count?8?5opti@ (0000)
+0027526C 0021:
+	??_C@_0CB@KFIKNLPP@expected?5?8ball?5spawn?5count?8?5item@ (0000)
+00275290 003e:
+	??_C@_0DO@CNOIDBIE@unknown?5option?5selected?5in?5?8rand@ (0000)
+002752D0 002c:
+	??_C@_0CM@DLMIPHNC@expected?5?8random?5start?8?5option?5s@ (0000)
+002752FC 001d:
+	??_C@_0BN@IGOMDGMO@expected?5?8random?5start?8?5item?$AA@ (0000)
+0027531C 003b:
+	??_C@_0DL@ELHEFNKJ@unknown?5option?5selected?5in?5?8ball@ (0000)
+00275358 0029:
+	??_C@_0CJ@PIHLKJDG@expected?5?8ball?5type?8?5option?5spin@ (0000)
+00275384 001a:
+	??_C@_0BK@KGJGIPPN@expected?5?8ball?5type?8?5item?$AA@ (0000)
+002753A0 0041:
+	??_C@_0EB@PAOCLLOA@unknown?5option?5selected?5in?5?8spee@ (0000)
+002753E4 002f:
+	??_C@_0CP@DOBNLJPE@expected?5?8speed?5with?5ball?8?5optio@ (0000)
+00275414 0020:
+	??_C@_0CA@JLLKBAE@expected?5?8speed?5with?5ball?8?5item?$AA@ (0000)
+00275438 0044:
+	??_C@_0EE@JGOKJLCD@unknown?5option?5selected?5in?5?8trai@ (0000)
+0027547C 0032:
+	??_C@_0DC@JCPBBNEO@expected?5?8trait?5without?5ball?8?5op@ (0000)
+002754B0 0028:
+	??_C@_0CI@OIIALKKI@expected?5?8trait?5without?5ball?8?5li@ (0000)
+002754D8 0041:
+	??_C@_0EB@JHLOGGN@unknown?5option?5selected?5in?5?8trai@ (0000)
+0027551C 002f:
+	??_C@_0CP@MHIEOEHJ@expected?5?8trait?5with?5ball?8?5optio@ (0000)
+0027554C 0025:
+	??_C@_0CF@IEGNKFJE@expected?5?8trait?5with?5ball?8?5list?5@ (0000)
+00275574 003d:
+	??_C@_0DN@MLCIAKGM@unknown?5option?5selected?5in?5?8laps@ (0000)
+002755B4 002b:
+	??_C@_0CL@IHCBBJLD@expected?5?8laps?5to?5win?8?5option?5sp@ (0000)
+002755E0 001c:
+	??_C@_0BM@PDNFGFIN@expected?5?8laps?5to?5win?8?5item?$AA@ (0000)
+002755FC 003b:
+	??_C@_0DL@PFKKAJFD@unknown?5option?5selected?5in?5?8race@ (0000)
+00275638 0029:
+	??_C@_0CJ@EGKFPNMM@expected?5?8race?5type?8?5option?5spin@ (0000)
+00275664 001f:
+	??_C@_0BP@OOINMFFA@expected?5?8race?5type?8?5list?5item?$AA@ (0000)
+00275684 003e:
+	??_C@_0DO@BBKCLPHM@unknown?5option?5selected?5in?5?8team@ (0000)
+002756C4 002c:
+	??_C@_0CM@HICHJCK@expected?5?8team?5scoring?8?5option?5s@ (0000)
+002756F0 0022:
+	??_C@_0CC@EHLHFBCF@expected?5?8team?5scoring?8?5list?5ite@ (0000)
+00275718 0041:
+	??_C@_0EB@JIMOAOFB@unknown?5option?5selected?5in?5?8suic@ (0000)
+0027575C 002f:
+	??_C@_0CP@FGDBAMEF@expected?5?8suicide?5penalty?8?5optio@ (0000)
+00275790 0043:
+	??_C@_0ED@DAPJCPMO@unknown?5option?5selected?5in?5?8invi@ (0000)
+002757D4 0031:
+	??_C@_0DB@PAFJFHEI@expected?5?8invisible?5players?8?5opt@ (0000)
+00275808 0022:
+	??_C@_0CC@PDNGOBNG@expected?5?8invisible?5players?8?5ite@ (0000)
+0027582C 003d:
+	??_C@_0DN@CLJGJJAA@unknown?5option?5selected?5in?5?8odd?5@ (0000)
+0027586C 002b:
+	??_C@_0CL@GHJPIKNP@expected?5?8odd?5man?5out?8?5option?5sp@ (0000)
+00275898 001c:
+	??_C@_0BM@BHDHCLKH@expected?5?8odd?5man?5out?8?5item?$AA@ (0000)
+002758B8 0045:
+	??_C@_0EF@OIKIDCBL@unknown?5option?5selected?5in?5?8resp@ (0000)
+00275900 0033:
+	??_C@_0DD@NLKPDEHI@expected?5?8respawn?5time?5growth?8?5o@ (0000)
+00275934 0024:
+	??_C@_0CE@KBCHINMN@expected?5?8respawn?5time?5growth?8?5i@ (0000)
+00275958 003e:
+	??_C@_0DO@CKKLAEB@unknown?5option?5selected?5in?5?8resp@ (0000)
+00275998 002c:
+	??_C@_0CM@BEIKHGBH@expected?5?8respawn?5time?8?5option?5s@ (0000)
+002759C4 001d:
+	??_C@_0BN@DPHKLODK@expected?5?8respawn?5time?8?5item?$AA@ (0000)
+002759E4 0039:
+	??_C@_0DJ@DBDJNBHE@unknown?5option?5selected?5in?5?8shie@ (0000)
+00275A20 0027:
+	??_C@_0CH@LJEKNHOH@expected?5?8shields?8?5option?5spinne@ (0000)
+00275A48 0018:
+	??_C@_0BI@CEHIOBPG@expected?5?8shields?8?5item?$AA@ (0000)
+00275A60 0040:
+	??_C@_0EA@DABIHKOK@unknown?5option?5selected?5in?5?8maxi@ (0000)
+00275AA0 002e:
+	??_C@_0CO@KOPOPBJN@expected?5?8maximum?5health?8?5option@ (0000)
+00275AD0 0024:
+	??_C@_0CE@PMIGFAEH@expected?5?8maximum?5health?8?5list?5i@ (0000)
+00275AF8 0041:
+	??_C@_0EB@CKLNCFJI@unknown?5option?5selected?5in?5?8numb@ (0000)
+00275B3C 002f:
+	??_C@_0CP@OEECCHIM@expected?5?8number?5of?5lives?8?5optio@ (0000)
+00275B6C 0025:
+	??_C@_0CF@HPCBIIEO@expected?5?8number?5of?5lives?8?5list?5@ (0000)
+00275B98 0044:
+	??_C@_0EE@OIHOJDAL@unknown?5option?5selected?5in?5?8star@ (0000)
+00275BDC 0032:
+	??_C@_0DC@OMGFBFGG@expected?5?8starting?5equipment?8?5op@ (0000)
+00275C10 0023:
+	??_C@_0CD@CEBCLNHA@expected?5?8starting?5equipment?8?5it@ (0000)
+00275C34 003c:
+	??_C@_0DM@LJEKOMEA@unknown?5option?5selected?5in?5?8weap@ (0000)
+00275C70 002a:
+	??_C@_0CK@NJEJGNGB@expected?5?8weapon?5set?8?5option?5spi@ (0000)
+00275C9C 001b:
+	??_C@_0BL@EIPHFBCA@expected?5?8weapon?5set?8?5item?$AA@ (0000)
+00275CB8 003d:
+	??_C@_0DN@LNELOOFC@unknown?5option?5selected?5in?5?8vehi@ (0000)
+00275CF8 002b:
+	??_C@_0CL@PBECPNIN@expected?5?8vehicle?5set?8?5option?5sp@ (0000)
+00275D24 0021:
+	??_C@_0CB@EJJNGEPI@expected?5?8vehicle?5set?8?5list?5item@ (0000)
+00275D48 0043:
+	??_C@_0ED@LEBGDHCG@unknown?5option?5selected?5in?5?8infi@ (0000)
+00275D8C 0031:
+	??_C@_0DB@HELGEPKA@expected?5?8infinite?5grenades?8?5opt@ (0000)
+00275DC0 0027:
+	??_C@_0CH@DKDNJNOJ@expected?5?8infinite?5grenades?8?5lis@ (0000)
+00275DE8 0043:
+	??_C@_0ED@IMDCIIKE@unknown?5option?5selected?5in?5?8frie@ (0000)
+00275E2C 0031:
+	??_C@_0DB@EMJCPACC@expected?5?8friends?5on?5screen?8?5opt@ (0000)
+00275E60 0022:
+	??_C@_0CC@LMGDHIAO@expected?5?8friends?5on?5screen?8?5ite@ (0000)
+00275E88 0048:
+	??_C@_0EI@FOCJOPJP@unknown?5option?5selected?5in?5?8othe@ (0000)
+00275ED0 0036:
+	??_C@_0DG@NMIGKIPA@expected?5?8other?5players?5on?5radar@ (0000)
+00275F08 002c:
+	??_C@_0CM@LDFEKJGI@expected?5?8other?5players?5on?5radar@ (0000)
+00275F34 003f:
+	??_C@_0DP@GEBGHLEK@unknown?5option?5selected?5in?5?8rada@ (0000)
+00275F74 002d:
+	??_C@_0CN@OGAIKPEN@expected?5?8radar?5display?8?5option?5@ (0000)
+00275FA4 0023:
+	??_C@_0CD@GBAFKDJE@expected?5?8radar?5display?8?5list?5it@ (0000)
+00275FC8 003e:
+	??_C@_0DO@ENIMCAMG@expected?5a?5column?5list?5for?5the?5l@ (0000)
+00276008 002a:
+	??_C@_0CK@PKAEGOCK@expected?5text?5box?5widget?5for?5pro@ (0000)
+00276034 003a:
+	??_C@_0DK@FCMOBEK@expected?5column?5list?5for?5multipl@ (0000)
+00276070 0020:
+	??_C@_0CA@CBEFDPK@expected?5?8suicide?5penalty?8?5item?$AA@ (0000)
+00276090 0004:
+	__real@c1200000 (0000)
+00276094 0032:
+	??_C@_0DC@JFKLHNN@expected?5?8starting?5equpiment?8?5op@ (0000)
+002760C8 003c:
+	??_C@_0DM@HKEJCMPM@no?5changes?5to?5playlist?5profile?5d@ (0000)
+00276104 0037:
+	??_C@_0DH@LFKJEPCM@failed?5to?5save?5changes?5to?5multip@ (0000)
+0027613C 0028:
+	??_C@_0CI@CFFCECLC@failed?5to?5prompt?5user?5to?5rename?5@ (0000)
+00276164 0026:
+	??_C@_0CG@PAOGPANA@failed?5to?5find?5editing?5player?5pr@ (0000)
+0027618C 003c:
+	??_C@_0DM@CEMIACLO@expected?53?5list?5items?5for?5?8playe@ (0000)
+002761C8 0045:
+	??_C@_0EF@EFMLLKN@expected?5a?5spinner?5list?5widget?5f@ (0000)
+00276210 0050:
+	??_C@_0FA@JLLIDFJH@failed?5to?5set?5player?5profile?5col@ (0000)
+00276260 002d:
+	??_C@_0CN@MOIEDJPH@invalid?5player?5profile?5color?5ind@ (0000)
+00276290 0050:
+	??_C@_0FA@DIAMNMAL@expected?5the?5color?5select?5screen@ (0000)
+002762E0 0048:
+	??_C@_0EI@LGBBIBIN@invalid?5player?5profile?5specified@ (0000)
+00276328 0043:
+	??_C@_0ED@KGGAFPOI@expected?5the?5player?5profile?5sele@ (0000)
+0027636C 002b:
+	??_C@_0CL@BMHGDODI@failed?5to?5retrieve?5editable?5play@ (0000)
+00276398 0039:
+	??_C@_0DJ@EEDBFAPF@failed?5to?5invoke?5virtual?5keyboar@ (0000)
+002763D4 003a:
+	??_C@_0DK@GNCHNLBL@no?5changes?5to?5player?5profile?5det@ (0000)
+00276410 0029:
+	??_C@_0CJ@IAAFIHHO@failed?5to?5save?5changes?5to?5player@ (0000)
+0027643C 002d:
+	??_C@_0CN@MPCLCLKM@expected?5?8button?5config?8?5option?5@ (0000)
+0027646C 0023:
+	??_C@_0CD@OLPIPNIN@expected?5?8button?5config?8?5list?5it@ (0000)
+00276490 002f:
+	??_C@_0CP@BIPIEEBI@expected?5?8joystick?5config?8?5optio@ (0000)
+002764C0 0025:
+	??_C@_0CF@OPPPALBL@expected?5?8joystick?5config?8?5list?5@ (0000)
+002764E8 0034:
+	??_C@_0DE@COFFBEJJ@expected?5column?5list?5for?5control@ (0000)
+0027651C 002a:
+	??_C@_0CK@PDIFHFLO@expected?5?8autocenter?8?5option?5spi@ (0000)
+00276548 0020:
+	??_C@_0CA@LHOLDKPN@expected?5?8autocenter?8?5list?5item?$AA@ (0000)
+00276568 0035:
+	??_C@_0DF@CKIKEEOB@expected?5?8flight?5stick?5controls?8@ (0000)
+002765A0 002b:
+	??_C@_0CL@LGILJIEO@expected?5?8flight?5stick?5controls?8@ (0000)
+002765CC 0034:
+	??_C@_0DE@GKAMOJCH@expected?5?8controller?5vibration?8?5@ (0000)
+00276600 002a:
+	??_C@_0CK@MHECGMGN@expected?5?8controller?5vibration?8?5@ (0000)
+0027662C 0030:
+	??_C@_0DA@MCAAKNGI@expected?5?8look?5sensitivity?8?5opti@ (0000)
+0027665C 0026:
+	??_C@_0CG@JKPEBBJO@expected?5?8look?5sensitivity?8?5list@ (0000)
+00276684 002f:
+	??_C@_0CP@MJKCDOAK@expected?5?8invert?5joystick?8?5optio@ (0000)
+002766B4 0025:
+	??_C@_0CF@HEHNOJIA@expected?5?8invert?5joystick?8?5list?5@ (0000)
+002766DC 003d:
+	??_C@_0DN@EHAOJAGJ@expected?5column?5list?5for?5advance@ (0000)
+0027671C 0026:
+	??_C@_0CG@GJIEMKFG@unknown?5button?5config?5option?5sel@ (0000)
+00276744 002c:
+	??_C@_0CM@LCPFMMAJ@unknown?5option?5selected?5for?5joys@ (0000)
+00276770 0032:
+	??_C@_0DC@GJKGKFFM@unknown?5option?5selected?5for?5cont@ (0000)
+002767A8 0046:
+	??_C@_0EG@EHBHKPIP@unknown?5option?5selected?5for?5cont@ (0000)
+002767F0 0031:
+	??_C@_0DB@FDCPOOAP@unknown?5option?5selected?5for?5cont@ (0000)
+00276824 002d:
+	??_C@_0CN@OOBHBLBJ@unknown?5option?5selected?5for?5look@ (0000)
+00276854 002c:
+	??_C@_0CM@BMAPGOKA@unknown?5option?5selected?5for?5inve@ (0000)
+00276880 0043:
+	??_C@_0ED@LCCDOMCC@valid?5controller?5index?5required?5@ (0000)
+002768C4 0039:
+	??_C@_0DJ@HCJBFEGF@expected?53?5list?5items?5for?5?8playl@ (0000)
+00276900 0042:
+	??_C@_0EC@CGFFDICC@expected?5a?5spinner?5list?5widget?5f@ (0000)
+00276948 004d:
+	??_C@_0EN@KMDPJKLA@expected?5the?5playlist?5profile?5se@ (0000)
+00276998 003d:
+	??_C@_0DN@BMNEAMJB@sorry?0?5you?5are?5not?5allowed?5to?5de@ (0000)
+002769D8 0027:
+	??_C@_0CH@DEJGJFNG@?$CD0x?$CF08lX?5is?5not?5a?5player?5profile@ (0000)
+00276A00 0029:
+	??_C@_0CJ@OBODLPNP@?$CD0x?$CF08lX?5is?5not?5a?5playlist?5profi@ (0000)
+00276A2C 0028:
+	??_C@_0CI@ICBONEFN@unable?5to?5create?5a?5new?5untitled?5@ (0000)
+00276A54 0035:
+	??_C@_0DF@GHAGJAFN@failed?5to?5create?5a?5new?5multiplay@ (0000)
+00276A8C 0032:
+	??_C@_0DC@DAKIGPNM@failed?5to?5retrieve?5editable?5game@ (0000)
+00276AC0 003b:
+	??_C@_0DL@KBABGNPK@creating?5a?5new?5profile?5requires?5@ (0000)
+00276AFC 0026:
+	??_C@_0CG@JJGJJAEA@failed?5to?5create?5a?5new?5player?5pr@ (0000)
+00276B24 002c:
+	??_C@_0CM@KEIBNLED@failed?5to?5retrieve?5editable?5play@ (0000)
+00276B50 0037:
+	??_C@_0DH@GECHANBJ@network_game_client_request_star@ (0000)
+00276B88 000e:
+	??_C@_0O@DGLDALDL@event?5?$CB?$DN?5NULL?$AA@ (0000)
+00276B98 0048:
+	??_C@_0EI@BKECLHHJ@not?5attempting?5to?5start?5a?5new?5se@ (0000)
+00276BE0 0027:
+	??_C@_0CH@JIOCLNMI@expected?5a?5column?5list?5for?5serve@ (0000)
+00276C08 0053:
+	??_C@_0FD@LCEGCPBM@can?8t?5request?5player?5removal?5fro@ (0000)
+00276C5C 0021:
+	??_C@_0CB@NGMIIKKH@failed?5to?5request?5player?5removal@ (0000)
+00276C80 0024:
+	??_C@_0CE@CJLNJCKF@duplicate?5player?5registered?5in?5g@ (0000)
+00276CA4 003f:
+	??_C@_0DP@OCEIDKPE@closing?5widget?5?8?$CFs?8?5because?5no?5s@ (0000)
+00276CE8 0046:
+	??_C@_0EG@LAGPKDPO@failed?5to?5invoke?5the?5virtual?5key@ (0000)
+00276D30 002e:
+	??_C@_0CO@CIHPLIFE@can?8t?5create?5a?5new?5profile?5with?5@ (0000)
+00276D60 0024:
+	??_C@_0CE@MOMFODCN@failed?5to?5create?5new?5player?5prof@ (0000)
+00276D84 0030:
+	??_C@_0DA@HDOIMLAN@failed?5to?5retrieve?5newly?5created@ (0000)
+00276DB4 0026:
+	??_C@_0CG@GODFIEFJ@failed?5to?5find?5?8difficulty?8?5menu@ (0000)
+00276DDC 0030:
+	??_C@_0DA@CLKNGJMF@expected?5column?5list?5for?5difficu@ (0000)
+00305EE0 03a6:
+	_data_00305ee0 (0000)
+	_event_handler_functions (0330)
+00454AF0 016e:
+	_bss_00454af0 (0000)
+	_single_player_level_data (0018)
+	_persistant_game_data_info (0068)
+*/
+
+/* ---------- headers */
+
+#include "../cseries/cseries.h"
+#include "../cache/cache_files.h"
+#include "../bungie_net/network/transport.h"
+#include "../bungie_net/network/transport_endpoint_winsock.h"
+#include "../cseries/errors.h"
+#include "../game/game_engine.h"
+#include "../game/players.h"
+#include "marketing_and_strategic_business_development.h"
+#include "player_ui.h"
+#include "ui_widget.h"
+#include "../main/console.h"
+#include "../main/main.h"
+#include "../networking/network_game_globals.h"
+#include "../networking/network_game_manager.h"
+#include "../networking/network_messages.h"
+#include "../networking/network_server_manager.h"
+#include "../../port/linux/game/network_coop.h" /* port: port/linux/game/network_coop.c */
+#include "../../port/linux/game/pause_leave.h" /* port: port/linux/game/pause_leave.h */
+#include "../saved games/game_state.h"
+#include "../saved games/player_profile.h"
+#include "ui_widget_definitions.h"
+#include "ui_widget_instance.h"
+#include "../saved games/saved_game_files.h"
+#include "../saved games/player_profile_list.h" /* port: the profile list's start */
+/* port: (saved games/playlist_profile.h's, whose other prototypes this unit
+declares its own way) */
+boolean playlist_profile_get_options(int32_t playlist_profile_index, struct game_variant_options *options);
+boolean playlist_profile_get_mode_options(int32_t playlist_profile_index, byte *modes);
+#include "../text/unicode.h"
+#include "../../port/linux/include/halo_menus.h" /* port: PC_MENU_FUNCTION_BASE */
+#include "../../port/linux/include/halo_console_features.h" /* port: HALO_GUIDE */
+#include "../../port/linux/include/halo_menu_screens.h" /* port: menu_screens_waiting */
+#include "../../port/linux/game/mcc_ui.h"
+#include "../../port/linux/game/mcc_maps.h" /* port: the Workshop item PLAY handed over */
+
+#ifdef HALO_MAP_LIST
+#include "../../port/linux/include/halo_ui_map_list.h"
+#include "../../port/linux/include/stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "../../port/linux/include/stubbs_campaign.h" /* port: port/linux/game/stubbs_campaign.c */
+#include "../../port/linux/include/stubbs_multiplayer.h" /* port: port/linux/game/stubbs_multiplayer.c */
+#include "../../port/linux/include/spv3_mode.h" /* port: port/linux/game/spv3_mode.c */
+#include "../../port/linux/include/opensauce_maps.h" /* port: opensauce_maps_cooperative_level */
+#ifdef HALO_GAME_BROWSER
+#include "../../port/linux/game/lobby_screen.h" /* port: port/linux/game/lobby_screen.c */
+#endif
+#ifdef HALO_GAME_BROWSER
+/* port: network co-op from the Chupathingy menus' Select Map
+(port/linux/game/menu_functions.c) */
+boolean pc_menus_host_cooperative_shown(void);
+/* (ui_widget.c: ONLINE CO-OP's map select) */
+boolean ui_widget_port_map_select_over_coop(void);
+boolean pc_menus_host_cooperative_choose(struct widget_instance *widget, char const *map_name,
+	boolean *widget_deleted);
+#define UI_COOP_HOSTING 1
+#define host_cooperative_shown pc_menus_host_cooperative_shown
+#define host_cooperative_choose pc_menus_host_cooperative_choose
+#elif defined(HALO_CONSOLE_NETWORK_COOP)
+/* port: network co-op from a console's ONLINE CO-OP (ui_widget.c), in the
+Xbox's menus: Select Map on the campaign's levels alone, then the lobby
+(console_host_cooperative_choose, below) */
+boolean ui_widget_port_map_select_over_coop(void);
+static boolean console_host_cooperative_shown(void);
+static boolean console_host_cooperative_choose(struct widget_instance *widget, char const *map_name,
+	boolean *widget_deleted);
+boolean ui_widget_port_open(struct widget_instance *widget, char const *name, boolean *widget_deleted);
+#define UI_COOP_HOSTING 1
+#define host_cooperative_shown console_host_cooperative_shown
+#define host_cooperative_choose console_host_cooperative_choose
+#endif
+#endif
+
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+struct single_player_level_entry
+{
+	char *map_name;
+	boolean available;
+	boolean unknown5;
+	boolean unknown6;
+	boolean unknown7;
+};
+
+struct event_record
+{
+	short type;
+	short controller_index;
+};
+
+struct network_game_join_descriptor
+{
+	byte unknown00[2];
+	short unknown02;
+	byte unknown04[0x0E];
+	byte token[0x12];
+};
+
+struct game_variant_data
+{
+	byte data[0x68];
+};
+
+#ifndef HALO_64BIT /* (the Xbox's packing matches January's .data; natural alignment on 64-bit) */
+#pragma pack(push, 2)
+#endif
+struct event_handler_globals
+{
+	int32_t function_count;
+	char const **function_names;
+	int32_t unknown08;
+	int32_t profile_index;
+	char *single_player_levels[NUMBER_OF_SINGLE_PLAYER_LEVELS];
+	int32_t last_player1_profile_index;
+	int32_t unknown3C;
+	char *multiplayer_levels[13];
+	short unknown74;
+};
+#ifndef HALO_64BIT
+#pragma pack(pop)
+#endif
+
+struct playlist_profile_item_options_prefix
+{
+	byte unknown00[0x20];
+	uint32_t flags;
+	byte unknown24[0x20];
+	int32_t weapon_set;
+	int32_t vehicle_set;
+};
+
+/* ---------- prototypes */
+
+void game_engine_playlist_next(
+	int32_t,
+	int32_t,
+	int32_t);
+void playlist_profile_delete(
+	int32_t profile_index);
+boolean virtual_keyboard_launch(
+	void *text,
+	int32_t maximum_length,
+	int32_t keyboard_type);
+void *network_game_client_get_game(
+	void *client);
+short network_game_client_get_machine_index(
+	void *client);
+#ifdef HALO_64BIT
+/* (as defined: an x64 Windows caller leaves the upper bits of an argument
+narrower than the definition's parameter as they are) */
+boolean network_game_client_request_start_time_change(
+	void *client,
+	short request_type);
+#else
+boolean network_game_client_request_start_time_change(
+	void *client,
+	boolean start);
+#endif
+boolean network_game_client_request_remove_player(
+	void *client,
+	void *player);
+boolean network_game_client_initiate_join_game(
+	void *client,
+	void *server,
+	struct network_game_join_descriptor *join_descriptor,
+	struct transport_address *address);
+/* network_client_manager.c's: whether the host's network version is this
+machine's (else the player is told, and it is not joined) */
+boolean network_game_client_advertised_game_compatible(
+	void *client,
+	void const *game,
+	boolean tell);
+boolean network_game_client_update_local_player_data(
+	void *client,
+	struct network_player *player);
+boolean network_game_client_add_player(
+	void *client,
+	short controller_index);
+void playlist_profiles_enumerate_available_to_local_player_index(
+	short local_player_index,
+#if defined(__BIG_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+	word *profile_count,
+#else
+	int32_t *profile_count,
+#endif
+	int32_t *profile_indices);
+extern byte cached_variant_profile[0x144];
+static boolean new_campaign_chosen(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+short network_game_client_get_state(
+	void *client,
+	short *state);
+static boolean network_game_start_new_server(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+
+extern byte cached_player_profile[0x9C];
+
+/* port: whether a network game this machine hosts may be on the map; if
+not (a map on Chupathingy maps' blacklist: cache_files_map_host_refused),
+the player is told why */
+static boolean ui_widget_port_map_hostable(
+	char const *map_name)
+{
+	void platform_show_message(char const *title, char const *message);
+	char message[320];
+
+	if (!cache_files_map_host_refused(map_name, message, sizeof(message)))
+		return TRUE;
+	platform_show_message("Map blocked", message);
+	return FALSE;
+}
+
+int32_t playlist_profile_new(
+	short local_player_index,
+	wchar_t *name);
+struct game_variant_data *build_game_variant_slayer(
+	struct game_variant_data *variant);
+
+typedef boolean (*ui_widget_event_handler_function)(
+	struct widget_instance *,
+	struct event_record *,
+	boolean *);
+static boolean widget_event_function_null(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean solo_level_initialize_list_coop(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean solo_level_dispose_list(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean solo_level_set_next_map_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean difficulty_set(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean start_new_game(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean pause_game_restart_at_checkpoint(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean pause_game_restart_level(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean pause_game_quit_to_main_menu(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean clear_multiplayer_player_joins(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_wants_to_join_multiplayer_game(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_server_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_start_new_server(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_join_game_from_server_list(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_server_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_cancel(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean split_screen_game_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean coop_game_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean main_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_type_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_pick_quick_start_play_stage(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_level_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_level_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_level_select(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_profiles_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_profiles_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_profile_set_for_game(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean multiplayer_game_swap_teams(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean netgame_join_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profiles_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profiles_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_set_for_game_3wide(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_set_for_game_1wide(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_begin_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_end_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_set_game_engine(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_ctf_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_koth_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_slayer_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_oddball_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_racing_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_player_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_item_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_change_indicator_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_game_engine(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_ctf_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_koth_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_slayer_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_oddball_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_racing_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_player_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_item_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_initialize_indicator_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean playlist_profile_save_changes(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_color_picker_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_color_picker_menu_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_color_picker_select_color(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_begin_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_end_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_change_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_save_changes(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+/* the layout spinner's index that stands for a kept Bumper Jumper, or NONE */
+static int32_t g_button_preset_kept_index = NONE;
+extern struct widget_instance *g_list_widget_watched;
+extern boolean g_list_widget_watched_stepped;
+
+static boolean player_profile_initialize_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_initialize_advanced_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean player_profile_change_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+/* port: the option spinner of one row of the advanced controller settings
+list, or NULL when the row or its spinner is missing. Halo's list has five
+rows (invert, sensitivity, vibration, flight stick, autocenter); Stubbs the
+Zombie's has fewer, and walking past its last row read through a NULL row
+(a crash on opening the screen in Stubbs mode). The settings for rows the
+list does not have are left as they are. */
+static struct widget_instance *advanced_controller_option_spinner(
+	struct widget_instance *list_item)
+{
+	struct widget_instance *option_spinner;
+
+	if (!list_item)
+		return NULL;
+	option_spinner = list_item->child;
+	while (option_spinner && option_spinner->type != 2)
+		option_spinner = option_spinner->next;
+	return option_spinner;
+}
+
+static boolean player_profile_change_advanced_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_remove_local_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean switch_from_main_menu_to_single_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean delete_player_profile_request(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean delete_playlist_profile_request(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean delete_player_profile_final(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean delete_playlist_profile_final(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean cancel_profile_delete(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean create_and_begin_editing_new_gametype_profile(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean create_and_begin_editing_new_player_profile(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_start_faster(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_start_slower(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_server_accept_connections(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_server_defer_game_start(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean network_game_server_allow_game_start(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean disable_widget_if_no_xdemos(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean run_xdemos(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean single_player_reset_controller_choices(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean single_player_set_player1_controller_choice(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean single_player_set_player2_controller_choice(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean display_error_if_no_network_connection(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean start_network_game_if_no_advertised_servers(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean netgame_unjoin_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean close_calling_widget_if_not_editing_profile(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean exit_to_xbox_dashboard(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean new_campaign_chosen(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+boolean virtual_keyboard_last_exit_saved_text(
+	void);
+static boolean new_campaign_decision(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean pop_history_stack_once(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean difficulty_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean begin_music_fade_out(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean new_campaign_if_no_custom_player_profiles_exist(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+static boolean solo_level_initialize_list_single_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted);
+
+
+/* ---------- globals */
+
+static wchar_t new_campaign_profile_name[12] = { 0 };
+/* port: (room for Stubbs mode's twelve: port/linux/game/stubbs_campaign.c) */
+struct single_player_level_entry single_player_level_data[STUBBS_CAMPAIGN_LEVEL_COUNT] = { 0 };
+struct persistent_game_difficulty
+{
+	short value;
+};
+
+struct persistent_game_data_info
+{
+	char map_name[0x100];
+	struct persistent_game_difficulty difficulty;
+	byte map_index;
+	boolean valid;
+	boolean corrupted;
+};
+
+struct persistent_game_data_info persistant_game_data_info = { 0 };
+
+struct ui_widget_event_handler_function_table
+{
+	ui_widget_event_handler_function functions[102];
+	char const *names[102];
+};
+
+static struct ui_widget_event_handler_function_table event_handler_function_list =
+{
+	{
+		widget_event_function_null,
+		widget_event_function_list_widget_goto_next_item,
+		widget_event_function_list_widget_goto_previous_item,
+		widget_event_function_null,
+		widget_event_function_null,
+		solo_level_initialize_list_single_player,
+		solo_level_initialize_list_coop,
+		solo_level_dispose_list,
+		solo_level_set_next_map_name,
+		difficulty_set,
+		start_new_game,
+		pause_game_restart_at_checkpoint,
+		pause_game_restart_level,
+		pause_game_quit_to_main_menu,
+		clear_multiplayer_player_joins,
+		player_wants_to_join_multiplayer_game,
+		network_game_server_list_initialize,
+		network_game_start_new_server,
+		network_server_list_dispose,
+		network_game_cancel,
+		network_game_join_game_from_server_list,
+		split_screen_game_initialize,
+		coop_game_initialize,
+		main_menu_initialize,
+		multiplayer_type_menu_initialize,
+		multiplayer_pick_quick_start_play_stage,
+		multiplayer_level_list_initialize,
+		multiplayer_level_list_dispose,
+		multiplayer_level_select,
+		multiplayer_profiles_list_initialize,
+		multiplayer_profiles_list_dispose,
+		multiplayer_profile_set_for_game,
+		multiplayer_game_swap_teams,
+		netgame_join_player,
+		player_profiles_list_initialize,
+		player_profiles_list_dispose,
+		player_profile_set_for_game_3wide,
+		player_profile_set_for_game_1wide,
+		playlist_profile_begin_editing,
+		playlist_profile_end_editing,
+		playlist_profile_set_game_engine,
+		playlist_profile_change_name,
+		playlist_profile_change_ctf_rules,
+		playlist_profile_change_koth_rules,
+		playlist_profile_change_slayer_rules,
+		playlist_profile_change_oddball_rules,
+		playlist_profile_change_racing_rules,
+		playlist_profile_change_player_options,
+		playlist_profile_change_item_options,
+		playlist_profile_change_indicator_options,
+		playlist_profile_initialize_game_engine,
+		playlist_profile_initialize_name,
+		playlist_profile_initialize_ctf_rules,
+		playlist_profile_initialize_koth_rules,
+		playlist_profile_initialize_slayer_rules,
+		playlist_profile_initialize_oddball_rules,
+		playlist_profile_initialize_racing_rules,
+		playlist_profile_initialize_player_options,
+		playlist_profile_initialize_item_options,
+		playlist_profile_initialize_indicator_options,
+		playlist_profile_save_changes,
+		player_profile_color_picker_menu_initialize,
+		player_profile_color_picker_menu_dispose,
+		player_profile_color_picker_select_color,
+		player_profile_begin_editing,
+		player_profile_end_editing,
+		player_profile_change_name,
+		player_profile_save_changes,
+		player_profile_initialize_controller_settings,
+		player_profile_initialize_advanced_controller_settings,
+		player_profile_change_controller_settings,
+		player_profile_change_advanced_controller_settings,
+		network_game_remove_local_player,
+		switch_from_main_menu_to_single_player,
+		delete_player_profile_request,
+		delete_playlist_profile_request,
+		delete_player_profile_final,
+		delete_playlist_profile_final,
+		cancel_profile_delete,
+		create_and_begin_editing_new_gametype_profile,
+		create_and_begin_editing_new_player_profile,
+		network_game_start_faster,
+		network_game_start_slower,
+		network_game_server_accept_connections,
+		network_game_server_defer_game_start,
+		network_game_server_allow_game_start,
+		disable_widget_if_no_xdemos,
+		run_xdemos,
+		single_player_reset_controller_choices,
+		single_player_set_player1_controller_choice,
+		single_player_set_player2_controller_choice,
+		display_error_if_no_network_connection,
+		start_network_game_if_no_advertised_servers,
+		netgame_unjoin_player,
+		close_calling_widget_if_not_editing_profile,
+		exit_to_xbox_dashboard,
+		new_campaign_chosen,
+		new_campaign_decision,
+		pop_history_stack_once,
+		difficulty_menu_initialize,
+		begin_music_fade_out,
+		new_campaign_if_no_custom_player_profiles_exist,
+	},
+	{
+		"NULL",
+		"list goto next item",
+		"list goto previous item",
+		"unused",
+		"unused",
+		"initialize sp level list solo",
+		"initialize sp level list coop",
+		"dispose sp level list",
+		"solo level set map",
+		"set difficulty",
+		"start new game",
+		"pause game restart at checkpoint",
+		"pause game restart level",
+		"pause game return to main menu",
+		"clear multiplayer player joins",
+		"join controller to mp game",
+		"initialize net game server list",
+		"start network game server",
+		"dispose net game server list",
+		"shutdown network game",
+		"net game join from server list",
+		"split screen game initialize",
+		"coop game initialize",
+		"main menu intialize",
+		"mp type menu initialize",
+		"pick play stage for quick start",
+		"mp level list initialize",
+		"mp level list dispose",
+		"mp level select",
+		"mp profiles list initialize",
+		"mp profiles list dispose",
+		"mp profile set for game",
+		"swap player team",
+		"net game join player",
+		"player profile list initialize",
+		"player profile list dispose",
+		"3wide plyr prof set for game",
+		"1wide plyr prof set for game",
+		"mp profile begin editing",
+		"mp profile end editing",
+		"mp profile set game engine",
+		"mp profile change name",
+		"mp profile set ctf rules",
+		"mp profile set koth rules",
+		"mp profile set slayer rules",
+		"mp profile set oddball rules",
+		"mp profile set racing rules",
+		"mp profile set player options",
+		"mp profile set item options",
+		"mp profile set indicator opts",
+		"mp profile init game engine",
+		"mp profile init name",
+		"mp profile init ctf rules",
+		"mp profile init koth rules",
+		"mp profile init slayer rules",
+		"mp profile init oddball rules",
+		"mp profile init racing rules",
+		"mp profile init player opts",
+		"mp profile init item options",
+		"mp profile init indicator opts",
+		"mp profile save changes",
+		"color picker menu initialize",
+		"color picker menu dispose",
+		"color picker select color",
+		"player profile begin editing",
+		"player profile end editing",
+		"player profile change name",
+		"player profile save changes",
+		"plyr prf init cntl settings",
+		"plyr prf init adv cntl set",
+		"plyr prf save cntl settings",
+		"plyr prf save adv cntl set",
+		"mp game player quit",
+		"main menu switch to solo game",
+		"request del player profile",
+		"request del playlist profile",
+		"final del player profile",
+		"final del playlist profile",
+		"cancel profile delete",
+		"create&edit playlist profile",
+		"create&edit player profile",
+		"net game speed start",
+		"net game delay start",
+		"net server accept conx",
+		"net server defer start",
+		"net server allow start",
+		"disable if no xdemos",
+		"run xdemos",
+		"sp reset controller choices",
+		"sp set p1 controller choice",
+		"sp set p2 controller choice",
+		"error if no network connection",
+		"start server if none advertised",
+		"net game unjoin player",
+		"close if not editing profile",
+		"exit to xbox dashboard",
+		"new campaign chosen",
+		"new campaign decision",
+		"pop history stack once",
+		"difficulty menu init",
+		"begin music fade out",
+		"new game if no plyr profiles",
+	}
+};
+
+struct event_handler_globals event_handler_functions =
+{
+	102,
+	event_handler_function_list.names,
+	0,
+	NONE,
+	{
+		"levels\\a10\\a10",
+		"levels\\a30\\a30",
+		"levels\\a50\\a50",
+		"levels\\b30\\b30",
+		"levels\\b40\\b40",
+		"levels\\c10\\c10",
+		"levels\\c20\\c20",
+		"levels\\c40\\c40",
+		"levels\\d20\\d20",
+		"levels\\d40\\d40",
+	},
+	NONE,
+	NONE,
+	{
+		"levels\\test\\beavercreek\\beavercreek",
+		"levels\\test\\sidewinder\\sidewinder",
+		"levels\\test\\damnation\\damnation",
+		"levels\\test\\ratrace\\ratrace",
+		"levels\\test\\prisoner\\prisoner",
+		"levels\\test\\hangemhigh\\hangemhigh",
+		"levels\\test\\chillout\\chillout",
+		"levels\\test\\carousel\\carousel",
+		"levels\\test\\boardingaction\\boardingaction",
+		"levels\\test\\bloodgulch\\bloodgulch",
+		"levels\\test\\wizard\\wizard",
+		"levels\\test\\putput\\putput",
+		"levels\\test\\longest\\longest",
+	},
+	NONE
+};
+
+/* port: the map a campaign level of the menus plays (Stubbs mode's:
+port/linux/game/stubbs_campaign.c) */
+boolean shadowrun_mode_active(void);
+char const *shadowrun_mode_campaign_level(void);
+char const *shadowrun_mode_campaign_row_level(int32_t row);
+short shadowrun_mode_campaign_rows(void);
+
+static char *ui_single_player_level(
+	int32_t level_index)
+{
+	/* (Stubbs's twelve: the last two are past Halo's ten, never read) */
+	if (stubbs_mode_active())
+		return (char *)stubbs_campaign_level_name((short)level_index, NULL);
+	/* port: the Shadowrun prototype's one campaign level, its menus'
+	build's (shadowrun_mode.c): The Artifact (2005), or sp2 (2004) */
+	if (shadowrun_mode_active())
+		return (char *)shadowrun_mode_campaign_row_level(level_index);
+	return event_handler_functions.single_player_levels[level_index];
+}
+
+#ifdef HALO_MAP_LIST
+/* port: the row of the menus' map list that plays a map's name, the list
+filled anew for a name it lacks (a game's map the list hasn't been shown
+since, or one new in maps\ce): NONE if none does. A name looked for in vain
+isn't looked for again until another is */
+int32_t ui_map_list_lookup(
+	char const *map_name)
+{
+	static char missing[64];
+	int32_t row;
+
+	if (!map_name)
+		return NONE;
+#ifdef HALO_GUIDE
+	/* (a list not filled yet: a set's view may have no map, the campaign's) */
+	if (!ui_map_list_count_all())
+#else
+	if (!ui_map_list_count())
+#endif
+		ui_map_list_refresh(event_handler_functions.multiplayer_levels);
+	row = ui_map_list_find(map_name);
+	if (row == NONE && strncmp(missing, map_name, sizeof(missing) - 1))
+	{
+		ui_map_list_refresh(event_handler_functions.multiplayer_levels);
+		row = ui_map_list_find(map_name);
+		if (row == NONE)
+			snprintf(missing, sizeof(missing), "%s", map_name);
+	}
+	return row;
+}
+#endif
+
+/* ---------- public code */
+
+static boolean widget_event_function_null(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	return TRUE;
+}
+
+void reset_last_player1_profile_index(
+	void)
+{
+	event_handler_functions.last_player1_profile_index = NONE;
+	return;
+}
+
+static boolean new_campaign_decision(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result;
+	struct player_profile profile;
+	wchar_t name[128];
+
+	result = FALSE;
+	if (event_handler_functions.unknown74 != NONE)
+	{
+		if (virtual_keyboard_last_exit_saved_text())
+		{
+			if (new_campaign_profile_name[0])
+			{
+				int32_t profile_index;
+
+				player_ui_set_single_player_local_player_controller(0, event_handler_functions.unknown74);
+				profile_index = player_profile_new(event_handler_functions.unknown74, new_campaign_profile_name);
+				if (profile_index == NONE)
+				{
+					saved_game_file_get_useable_untitled_profile_name(name);
+					ustrncpy(new_campaign_profile_name, name, 11);
+					new_campaign_profile_name[11] = L'\0';
+					profile_index = player_profile_new(event_handler_functions.unknown74, new_campaign_profile_name);
+				}
+				if (profile_index != NONE)
+				{
+					if (player_profile_get(profile_index, &profile))
+					{
+						player_ui_set_active_player_profile(0, profile_index, &profile);
+						result = TRUE;
+					}
+					else
+						error(2, "failed to retrieve newly created player profile");
+				}
+				else
+					error(2, "failed to create new player profile");
+				if (result)
+				{
+					main_set_map_name(ui_single_player_level(0));
+					main_defer_map_map_change();
+				}
+
+				if (!result)
+				{
+					main_goto_main_menu();
+					display_error_deferred(37, NONE, TRUE, FALSE);
+					ui_play_audio_feedback_sound(4);
+				}
+			}
+			else
+			{
+				error(2, "can't create a new profile with an empty name");
+				ui_play_audio_feedback_sound(4);
+			}
+		}
+		event_handler_functions.unknown74 = NONE;
+	}
+	return result;
+}
+
+static boolean create_and_begin_editing_new_gametype_profile(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result;
+	int32_t profile_index;
+	wchar_t name[128];
+	struct game_variant_data source_variant;
+	struct game_variant_data variant;
+	char directory_path[256];
+	byte *profile;
+
+	result = FALSE;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4272,
+		event->controller_index >= 0 && event->controller_index < 4,
+		"creating a new profile requires a valid local player index");
+	saved_game_file_get_useable_untitled_profile_name(name);
+	if (name[0])
+	{
+		profile_index = playlist_profile_new(widget->local_player_index, name);
+		if (profile_index != NONE)
+		{
+			player_ui_begin_editing_profile(profile_index);
+			profile = (byte *)player_ui_get_edit_playlist_profile();
+			if (profile)
+			{
+				variant = *build_game_variant_slayer(&source_variant);
+				memcpy(profile, &variant, sizeof(variant));
+				*(short *)(profile + 0x64) = 0;
+				ustrncpy((wchar_t *)profile, name, 11);
+				*(short *)(profile + 0x16) = 0;
+				result = virtual_keyboard_launch(profile, 24, 9);
+			}
+			else
+			{
+				error(2, "failed to retrieve editable game variant profile!");
+				player_ui_end_editing_profile();
+			}
+		}
+		else
+			error(2, "failed to create a new multiplayer game type profile");
+	}
+	else
+		error(2, "unable to create a new untitled profile");
+
+	if (result == TRUE)
+	{
+		if (saved_game_file_get_path_to_enclosing_directory(profile_index, directory_path))
+			saved_game_file_remember_last_used_multiplayer_variant_directory(directory_path);
+	}
+	else if (!result)
+	{
+		display_error_deferred(38, NONE, TRUE, FALSE);
+		ui_play_audio_feedback_sound(4);
+	}
+	return result;
+}
+
+#ifdef HALO_GAME_BROWSER
+/* port: whether the Chupathingy menus' DIRECT IP row (System Link's last,
+server_list_menu_update) is the one chosen */
+static boolean system_link_direct_ip_chosen(
+	struct widget_instance *widget)
+{
+	return pc_menus_direct_ip_list() != NONE && widget->definition_tag_index == pc_menus_direct_ip_list() &&
+		widget->parameters.list.number_of_items > 0 &&
+		widget->parameters.list.selected_index == widget->parameters.list.number_of_items - 1;
+}
+
+/* port: (tag_files.h's) */
+char *tag_get_name(int32_t tag_index);
+
+/* port: its screen, opened as X's handler opens it (menu_tags.c): B comes
+back to System Link */
+static boolean system_link_direct_ip_open(
+	struct widget_instance *widget,
+	boolean *widget_deleted)
+{
+	struct widget_instance *topmost_parent = widget_instance_get_topmost_parent(widget);
+
+	if (pc_menus_direct_ip_screen() == NONE)
+		return FALSE;
+	ui_play_audio_feedback_sound(2);
+#ifdef HALO_GUIDE
+	/* (on the overlay, when display.menus_engine says so: System Link stays
+	under it, back when it closes) */
+	if (menu_screens_open_in_place_of(tag_get_name(pc_menus_direct_ip_screen())))
+		return TRUE;
+#endif
+	if (!ui_widget_load_by_name_or_tag(
+		NULL,
+		pc_menus_direct_ip_screen(),
+		NULL,
+		widget->local_player_index,
+		topmost_parent->definition_tag_index,
+		widget->parent ? widget->parent->definition_tag_index : NONE,
+		(short)widget_instance_get_child_index_from_parent(widget)))
+	{
+		error(2, "event handler failed to spawn widget");
+		return FALSE;
+	}
+	*widget_deleted = TRUE;
+	return TRUE;
+}
+#endif
+
+static boolean network_game_join_game_from_server_list(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result;
+	byte *server;
+	struct widget_instance *topmost_parent;
+	int32_t focused_child_parent_widget_tag;
+	register short zero;
+
+	zero = 0;
+	result = FALSE;
+	if (widget->focused_child && widget->parameters.list.selected_index >= zero)
+	{
+		short generated_count;
+
+		generated_count = widget->parameters.list.number_of_items;
+		if (widget->parameters.list.selected_index < (word)generated_count && widget->parameters.list.list_items)
+		{
+			if ((word)generated_count > (word)zero)
+			{
+				server = ((byte **)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+#ifdef HALO_GAME_BROWSER
+				/* port: the Chupathingy menus' DIRECT IP, the list's last row
+				(server_list_menu_update): its screen, as X opens it */
+				if (!server && system_link_direct_ip_chosen(widget))
+					return system_link_direct_ip_open(widget, widget_deleted);
+#endif
+				/* (an entry can have no server behind it, as seen with some other
+				LAN games on an unknown level; pressing A on it does nothing) */
+				if (!server)
+					return FALSE;
+				if (server[0xE0] == TRUE)
+				{
+					if (*(short *)(server + 0xDE) == zero)
+					{
+						struct transport_address address = { { { 0 } } };
+						struct network_game_join_descriptor join_descriptor;
+
+						/* (a host of another network version: the player is told
+						which is the newer, and stays in the list) */
+						if (!network_game_client_advertised_game_compatible(global_network_game_client_get(), server, TRUE))
+							return FALSE;
+						transport_client_start(server + 0x18, server + 8, server, 0x141E, &address);
+						if (address.address.long_words[0] != zero && address.port != zero)
+						{
+							join_descriptor.unknown02 = (short)zero;
+							network_game_generate_join_game_token(join_descriptor.token);
+							if (network_game_client_initiate_join_game(global_network_game_client_get(), server, &join_descriptor, &address))
+							{
+								topmost_parent = widget_instance_get_topmost_parent(widget);
+								if (widget->parent)
+									focused_child_parent_widget_tag = widget->parent->definition_tag_index;
+								else
+									focused_child_parent_widget_tag = NONE;
+								if (!ui_widget_load_by_name_or_tag(
+									"ui\\shell\\main_menu\\multiplayer_type_select\\connected\\pregame\\connected_pregame_screen",
+									NONE,
+									NULL,
+									NONE,
+									topmost_parent->definition_tag_index,
+									focused_child_parent_widget_tag,
+									widget_instance_get_child_index_from_parent(widget)))
+									error(2, "event handler failed to spawn widget");
+								else
+								{
+									game_connection_set(1);
+									result = TRUE;
+								}
+								*widget_deleted = TRUE;
+							}
+							else
+							{
+								network_game_abort();
+								error(2, "failed to initiate join game procedures");
+							}
+						}
+						else
+							error(2, "attempted to join a network game with a bogus address");
+					}
+					else
+						error(2, "attempted to join a network game running on a different platform than the local system");
+				}
+				else
+				{
+					error(2, "attempted to join a closed game");
+					ui_play_audio_feedback_sound(4);
+				}
+			}
+			else
+				error(2, "unable to join server: there are no servers in the server list (maybe the server list was disposed?)");
+		}
+		else
+			error(2, "unable to join server: this doesn't look like a valid server list to me... or the server list has been disposed?");
+	}
+	return result;
+}
+
+/* ---------- private code */
+
+static boolean pause_game_restart_at_checkpoint(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	/* port: in network co-op only the host reverts, and everyone follows
+	(main.c's main_coop_host_revert); a joined machine's game is the host's,
+	and its menu has no such row (menu_tags.c) */
+	if (network_coop_active())
+	{
+		if (!global_network_game_server_get())
+			return FALSE;
+		/* (nothing saved yet, or the save failed: the level starts over, as
+		the campaign's revert does then (game_state_revert), for everyone) */
+		if (!game_state_port_saved_game_valid())
+		{
+			main_coop_restart_level();
+			return TRUE;
+		}
+	}
+	main_revert_map();
+	return TRUE;
+}
+
+static boolean pause_game_restart_level(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	/* port: in network co-op the host's restart takes everyone back to the
+	lobby with the same level, to start it again together (a reset here would
+	restart this machine alone); a joined machine's menu has no such row
+	(menu_tags.c) */
+	if (network_coop_active())
+	{
+		if (!global_network_game_server_get())
+			return FALSE;
+		main_coop_restart_level();
+		return TRUE;
+	}
+	main_reset_map();
+	return TRUE;
+}
+
+static boolean pause_game_quit_to_main_menu(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	/* port: in co-op, take every player on this machine out of the network
+	game with one press (not one per split screen player). The solo save is
+	left alone. */
+	if (network_coop_active())
+	{
+		short controller_index;
+
+		for (controller_index = 0; controller_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; controller_index++)
+			network_game_client_local_player_quit(controller_index);
+		return TRUE;
+	}
+	/* port: a multiplayer map played alone (New Game's MULTIPLAYER maps) is
+	not saved, so it never takes the place of the campaign's saved game; an
+	OpenSauce map's campaign (SPV3's missions) is, as Halo PC keeps it */
+	if (main_current_map_is_campaign())
+		game_state_save_to_persistent_storage();
+	main_goto_main_menu();
+	return TRUE;
+}
+
+static boolean coop_game_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	player_spawn_count = 2;
+	return TRUE;
+}
+
+static boolean multiplayer_type_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	player_spawn_count = 1;
+#ifdef HALO_GAME_BROWSER
+	/* port: the Multiplayer menu ends a network game left behind, as System
+	Link's list does when it opens (network_game_server_list_initialize):
+	Online Games' joins and games (browser_screen.c) have no such list to
+	come back to; not back from the preview's SELECT PROFILE, whose game is
+	still to be joined (lobby_screen.c) */
+	if (!lobby_screen_adding_players())
+	{
+		network_game_cancel(widget, event, widget_deleted);
+		network_game_accept_remote_connections(FALSE);
+	}
+#endif
+	/* port: and no co-op player's controller, which one player with one
+	gamepad gives back to the keyboard's (xinput_sdl.c's port_gamepad): its
+	going is not a controller unplugged (input_abstraction.c) */
+	player_ui_reset_single_player_local_player_controllers();
+	return TRUE;
+}
+
+static boolean cancel_profile_delete(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	event_handler_functions.profile_index = NONE;
+	return TRUE;
+}
+
+static boolean run_xdemos(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	main_run_demos();
+	return TRUE;
+}
+
+static boolean single_player_reset_controller_choices(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	player_ui_reset_single_player_local_player_controllers();
+	return TRUE;
+}
+
+static boolean exit_to_xbox_dashboard(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	xbox_dashboard_launch();
+	return FALSE;
+}
+
+static boolean clear_multiplayer_player_joins(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+#ifdef HALO_GAME_BROWSER
+	/* port: SELECT PROFILE over a game's preview (lobby_screen.c's ADD
+	PLAYERS): the joins alone, not the game being joined */
+	if (lobby_screen_adding_players())
+	{
+		player_ui_clear_multiplayer_joins();
+		return TRUE;
+	}
+#endif
+	dispose_global_network_game_client();
+	dispose_global_network_game_server();
+	player_ui_clear_multiplayer_joins();
+	player_ui_clear_multiplayer_variant();
+	return TRUE;
+}
+
+static boolean network_server_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	widget->parameters.list.list_items = NULL;
+	widget->parameters.list.number_of_items = 0;
+	return TRUE;
+}
+
+static boolean network_game_cancel(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	dispose_global_network_game_server();
+	dispose_global_network_game_client();
+	player_ui_clear_multiplayer_variant();
+	return TRUE;
+}
+
+static boolean multiplayer_pick_quick_start_play_stage(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	game_engine_playlist_initialize();
+	game_engine_playlist_next(0, 0, 4);
+	network_game_set_quickstart_local();
+	return TRUE;
+}
+
+static boolean multiplayer_level_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	widget->parameters.list.list_items = NULL;
+	widget->parameters.list.number_of_items = 0;
+	return TRUE;
+}
+
+static boolean playlist_profile_end_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	event_handler_functions.profile_index = NONE;
+	player_ui_end_editing_profile();
+	return TRUE;
+}
+
+static boolean player_profile_end_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	event_handler_functions.profile_index = NONE;
+	player_ui_end_editing_profile();
+	return TRUE;
+}
+
+static boolean switch_from_main_menu_to_single_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	game_connection_set(0);
+	main_menu_switch_to_single_player();
+	player_ui_remember_player1_profile(0);
+	return TRUE;
+}
+
+static boolean network_game_server_accept_connections(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	void *server = global_network_game_server_get();
+	if (server)
+		network_game_server_open_game(server);
+	return TRUE;
+}
+
+static boolean network_game_server_defer_game_start(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	void *server = global_network_game_server_get();
+	if (server)
+		network_game_server_pause_countdown(server, TRUE);
+	return TRUE;
+}
+
+static boolean network_game_server_allow_game_start(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	void *server = global_network_game_server_get();
+	if (server)
+		network_game_server_pause_countdown(server, FALSE);
+	return TRUE;
+}
+
+static boolean disable_widget_if_no_xdemos(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+#ifdef HALO_GUIDE
+	/* port: the row is the Xbox's main menu's QUIT on the desktop (ui_widget.c) */
+	{
+		extern boolean ui_widget_main_quit_shown(void);
+
+		if (ui_widget_main_quit_shown())
+			return TRUE;
+	}
+#endif
+	if (!xbox_demos_available())
+	{
+		widget->disabled = TRUE;
+		widget->visible = FALSE;
+	}
+	return TRUE;
+}
+
+static boolean pop_history_stack_once(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	ui_widgets_pop_stack(widget->local_player_index);
+	return TRUE;
+}
+
+static boolean begin_music_fade_out(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	if (ui_main_menu_music_active())
+		ui_stop_main_menu_music();
+	return TRUE;
+}
+
+
+static boolean solo_level_dispose_list(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	memset(single_player_level_data, 0, sizeof(single_player_level_data));
+	widget->parameters.list.list_items = NULL;
+	widget->parameters.list.number_of_items = 0;
+	return TRUE;
+}
+
+static boolean start_new_game(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	main_set_difficulty(1);
+	main_set_map_name(ui_single_player_level(0));
+	game_connection_set(0);
+	main_menu_switch_to_single_player();
+	player_ui_remember_player1_profile(0);
+	return TRUE;
+}
+
+static boolean multiplayer_profiles_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	if (widget->parameters.list.list_items)
+	{
+		widget_free(widget->parameters.list.list_items);
+		widget->parameters.list.list_items = NULL;
+	}
+	widget->parameters.list.number_of_items = 0;
+	return TRUE;
+}
+
+static boolean player_profiles_list_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	if (widget->parameters.list.list_items)
+	{
+		widget_free(widget->parameters.list.list_items);
+		widget->parameters.list.list_items = NULL;
+	}
+	widget->parameters.list.number_of_items = 0;
+	return TRUE;
+}
+
+static boolean player_profile_color_picker_menu_dispose(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	if (widget->parameters.list.list_items)
+	{
+		widget_free(widget->parameters.list.list_items);
+		widget->parameters.list.list_items = NULL;
+	}
+	return TRUE;
+}
+
+static boolean network_game_server_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = TRUE;
+
+	dispose_global_network_game_client();
+	dispose_global_network_game_server();
+	player_ui_clear_multiplayer_variant();
+	if (create_global_network_game_client())
+		game_connection_set(1);
+	else
+	{
+		error(2, "failed to create network client to initiate game search");
+		result = FALSE;
+	}
+	return result;
+}
+
+static boolean main_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+#ifdef HALO_GAME_BROWSER
+	/* port: back from the preview's SELECT PROFILE over the main menu
+	(Online Games opened by an invite, Discord's Join or a party:
+	lobby_screen.c): the players picked and the game being joined stay */
+	if (!lobby_screen_adding_players())
+#endif
+	{
+		player_ui_clear_multiplayer_joins();
+		player_ui_clear_multiplayer_variant();
+		dispose_global_network_game_client();
+		dispose_global_network_game_server();
+		network_game_accept_remote_connections(FALSE);
+	}
+	player_spawn_count = 1;
+	/* port: as multiplayer_type_menu_initialize */
+	player_ui_reset_single_player_local_player_controllers();
+#ifdef HALO_GUIDE
+	/* port: not while the Chupathingy menus' SETTINGS drawn on the overlay
+	waits under a screen of widgets it opened over the main menu (CHANGE
+	NAME's, CHANGE COLOR's), whose B brings the main menu back: the profile
+	is still being edited (port/linux/game/menu_screens.c) */
+	if (!menu_screens_waiting())
+#endif
+		player_ui_end_editing_profile();
+	if (!ui_main_menu_music_active())
+		ui_start_main_menu_music();
+	return TRUE;
+}
+
+static boolean delete_playlist_profile_final(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+	int32_t profile_index = event_handler_functions.profile_index;
+
+	if ((profile_index & 0xF) == 1)
+	{
+		playlist_profile_delete(profile_index);
+		result = TRUE;
+	}
+	else
+		error(2, "#0x%08X is not a playlist profile index", profile_index);
+	return result;
+}
+
+static boolean player_wants_to_join_multiplayer_game(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 873,
+		widget->local_player_index != NONE,
+		"need a specific local player index when joining a multiplayer game");
+	player_ui_local_player_joined_multiplayer_game(widget->local_player_index);
+	return TRUE;
+}
+
+static boolean playlist_profile_change_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	void *profile = player_ui_get_edit_playlist_profile();
+	boolean result = TRUE;
+
+	if (profile)
+	{
+		if (!virtual_keyboard_launch(profile, 24, 9))
+			error(2, "failed to invoke virtual keyboard on profile name");
+	}
+	else
+	{
+		error(2, "failed to retrieve editable game variant");
+		result = FALSE;
+	}
+	return result;
+}
+
+static boolean player_profile_change_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile *profile = player_ui_get_edit_player_profile();
+	boolean result = TRUE;
+
+	if (profile)
+	{
+		if (!virtual_keyboard_launch(profile->player_name, sizeof(profile->player_name), 8))
+		{
+			error(2, "failed to invoke virtual keyboard on player profile name");
+			result = FALSE;
+		}
+	}
+	else
+	{
+		error(2, "failed to retrieve editable player profile");
+		result = FALSE;
+	}
+	return result;
+}
+
+static boolean network_game_remove_local_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	short controller_index;
+
+	/* port: a multiplayer map played alone (its pause screen: ui_widget.c's
+	ui_check_for_pause_game) has no network game to leave: the main menu,
+	the map not saved (as the campaign's pause screen quits it) */
+	if (!global_network_game_client_get())
+	{
+		main_goto_main_menu();
+		return TRUE;
+	}
+	/* port: the player of the press's controller (the Xbox's), else the
+	pause screen's: a mouse's press has no controller (the Xbox asserted
+	one), and with one person playing any controller drives their pause
+	screen, so the press's controller can have no player here (a gamepad
+	on another port: pause_leave.h) */
+	controller_index = pause_leave_controller(
+		event ? event->controller_index : NONE,
+		event && network_game_client_local_player_exists(event->controller_index),
+		widget->local_player_index);
+	network_game_client_local_player_quit(controller_index);
+	/* port: a split screen player who quit, the others staying, is not
+	joined to the next game */
+	if (local_player_count() > 1)
+		player_ui_local_player_left_multiplayer_game(controller_index);
+	return TRUE;
+}
+
+static boolean delete_player_profile_final(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+	int32_t profile_index = event_handler_functions.profile_index;
+
+	if (!(profile_index & 0x40000000))
+	{
+		if ((profile_index & 0xF) == 0)
+		{
+			player_profile_delete(profile_index);
+			result = TRUE;
+		}
+		else
+			error(2, "#0x%08X is not a player profile index", profile_index);
+	}
+	else
+	{
+		error(2, "sorry, you are not allowed to delete default player profiles");
+		result = FALSE;
+	}
+	return result;
+}
+
+static boolean single_player_set_player1_controller_choice(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4537,
+		event != NULL, "event != NULL");
+	player_ui_set_single_player_local_player_controller(0, event->controller_index);
+	return TRUE;
+}
+
+static boolean netgame_unjoin_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = TRUE;
+	void *client = global_network_game_client_get();
+
+	if (client)
+	{
+		short state;
+
+		if (network_game_client_get_state(client, &state) == 2)
+		{
+			struct network_game *game = network_game_client_get_game(client);
+			short machine_index;
+			int32_t machine_player_count;
+			struct network_player *player;
+			int32_t player_index;
+			struct network_player *test_player;
+
+			player = NULL;
+			machine_index = network_game_client_get_local_machine_index();
+			machine_player_count = 0;
+
+			if ((short)machine_index != NONE)
+			{
+				/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
+				test_player = game->players;
+				for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++, test_player++)
+				{
+					if (network_player_is_valid(test_player) &&
+						(short)test_player->machine_index == (short)machine_index)
+					{
+						machine_player_count++;
+						if ((short)test_player->controller_index == event->controller_index)
+						{
+							match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4646, !player, "duplicate player registered in game");
+							player = test_player;
+						}
+					}
+				}
+
+				if (machine_player_count > 0)
+				{
+					if (player)
+					{
+						if (!network_game_client_request_remove_player(client, player))
+							error(2, "failed to request player removal");
+						player_ui_clear_multiplayer_autojoin_for_local_player((short)player->controller_index);
+					}
+
+					if (machine_player_count == 1)
+					{
+						if (global_network_game_server_get() && network_game_should_accept_remote_connections() == TRUE)
+						{
+							void *server = global_network_game_server_get();
+							if (server)
+								network_game_server_pause_countdown(server, TRUE);
+						}
+						else
+						{
+							dispose_global_network_game_client();
+							dispose_global_network_game_server();
+						}
+						result = TRUE;
+						player_ui_autojoin_players_to_next_multiplayer_game();
+					}
+					else
+						result = FALSE;
+				}
+			}
+		}
+		else
+			error(2, "can't request player removal from netgame_unjoin_player() unless we are in pregame");
+	}
+	return result;
+}
+
+static boolean close_calling_widget_if_not_editing_profile(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result;
+	if (!player_ui_get_edit_player_profile() && !player_ui_get_edit_playlist_profile())
+	{
+		struct widget_instance *top = widget_instance_get_topmost_parent(widget);
+		error(2, "closing widget '%s' because no saved game file is being edited", top->name);
+		result = FALSE;
+		top->milliseconds_to_auto_close = 1;
+		top->visible = result;
+	}
+	else
+		result = TRUE;
+	return result;
+}
+
+static boolean new_campaign_if_no_custom_player_profiles_exist(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	word profile_count = 1;
+	int32_t profile_index;
+	boolean result;
+	player_profiles_enumerate_available_to_local_player_index(NONE, &profile_count, &profile_index, FALSE);
+	if ((short)profile_count > 0)
+		result = TRUE;
+	else
+	{
+		result = FALSE;
+		new_campaign_chosen(widget, event, widget_deleted);
+	}
+	return result;
+}
+
+static boolean difficulty_set(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 787,
+		widget->parameters.list.selected_index >= 0 && widget->parameters.list.selected_index < 4,
+		"I don't think this is the difficulty list widget");
+	main_set_difficulty(widget->parameters.list.selected_index);
+	ui_play_audio_feedback_sound(2);
+	return TRUE;
+}
+
+static boolean display_error_if_no_network_connection(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = transport_network_available();
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4575,
+		event != NULL, "event");
+	if (!result)
+		display_error(5, event->controller_index, TRUE, TRUE);
+	return result;
+}
+
+static boolean split_screen_game_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = TRUE;
+
+	network_game_accept_remote_connections(FALSE);
+	if (!global_network_game_server_get())
+	{
+		game_engine_playlist_initialize();
+		result = create_global_network_game_server();
+		if (result == TRUE)
+		{
+			game_engine_playlist_begin();
+			game_connection_set(2);
+		}
+	}
+	if (result && !global_network_game_client_get())
+		result = create_global_network_game_client();
+	if (!result)
+	{
+		dispose_global_network_game_server();
+		dispose_global_network_game_client();
+		player_ui_clear_multiplayer_variant();
+		error(2, "failed to initiate split screen game networking");
+	}
+	return result;
+}
+
+static boolean single_player_set_player2_controller_choice(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	short controller_index;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4551,
+		event != NULL, "event != NULL");
+	controller_index = event->controller_index;
+	if (controller_index == player_ui_get_single_player_local_player_controller(0))
+	{
+		display_error(18, NONE, TRUE, FALSE);
+		*widget_deleted = TRUE;
+		return FALSE;
+	}
+	player_ui_set_single_player_local_player_controller(1, controller_index);
+	return TRUE;
+}
+
+
+static boolean player_profile_save_changes(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3759,
+		event != NULL, "event");
+	if (player_ui_edit_profile_is_dirty())
+	{
+		result = player_ui_save_profile();
+		if (!result)
+			error(2, "failed to save changes to player profile");
+	}
+	else
+		error(2, "no changes to player profile detected; not saving to disk");
+	if (!result)
+	{
+		player_ui_end_editing_profile();
+		ui_widget_delete(widget_instance_get_topmost_parent(widget));
+		*widget_deleted = TRUE;
+	}
+	return result;
+}
+
+static boolean start_network_game_if_no_advertised_servers(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+	short state;
+	void *client;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4593,
+		widget->type == 3, "expected a column list for server list");
+#ifdef HALO_GAME_BROWSER
+	/* port: the Chupathingy menus' DIRECT IP row (chosen whenever the list
+	has no games): its A opens DIRECT IP (network_game_join_game_from_server_list),
+	not a new game; Y still starts one */
+	if (system_link_direct_ip_chosen(widget))
+		return FALSE;
+#endif
+	if (widget->parameters.list.number_of_items == 0)
+	{
+		client = global_network_game_client_get();
+		if (client && network_game_client_get_state(client, &state) == 0)
+			result = network_game_start_new_server(widget, event, widget_deleted);
+	}
+	else
+		error(2, "not attempting to start a new server; there are other servers available");
+	return result;
+}
+
+
+static boolean delete_player_profile_request(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	int32_t definition_tag_index = widget->definition_tag_index;
+	struct ui_widget_definition *definition = ui_widget_definition_get(definition_tag_index);
+	int32_t profile_index;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4111,
+		definition->type == 0 && definition->child_count >= 3,
+		"expected the multiplayer profile select screen to be a container w/ 3+ children");
+	{
+		struct ui_widget_definition *list_definition = ui_widget_definition_get(widget->child->definition_tag_index);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4114,
+			list_definition->type == 2,
+			"expected a spinner list widget for 'multiplayer profile list' widget");
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4115,
+			list_definition->child_count == 3,
+			"expected 3 list items for 'multiplayer profile list' widget");
+	}
+	widget = widget->child;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4124,
+		widget->parameters.list.selected_index >= 0 &&
+		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
+		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	event_handler_functions.profile_index = profile_index;
+	if (profile_index != NONE)
+		return TRUE;
+	ui_play_audio_feedback_sound(4);
+	return FALSE;
+}
+
+static boolean player_profile_color_picker_select_color(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct widget_instance *color_select_screen = widget->focused_child;
+	struct player_profile *profile = player_ui_get_edit_player_profile();
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3630,
+		color_select_screen != NULL && color_select_screen->type == 2,
+		"expected the color select screen to contain a spinner list for the color picker");
+	{
+		struct ui_widget_definition *definition = ui_widget_definition_get(color_select_screen->definition_tag_index);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3637,
+			definition->type == 2,
+			"expected a spinner list widget for 'player color picker list' widget");
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3638,
+			definition->child_count == 3,
+			"expected 3 list items for 'player color picker list' widget");
+	}
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3644,
+		color_select_screen->parameters.list.selected_index >= 0 &&
+		color_select_screen->parameters.list.selected_index <
+			player_profile_number_of_available_primary_colors(),
+		"invalid player profile color index specified");
+	if (profile)
+	{
+		profile->primary_color_index = color_select_screen->parameters.list.selected_index;
+		return TRUE;
+	}
+	error(2, "failed to set player profile color because no profile is currently being edited");
+	return FALSE;
+}
+
+static boolean playlist_profile_set_game_engine(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile = (byte *)player_ui_get_edit_playlist_profile();
+	struct widget_instance *list_widget = widget->parent;
+	boolean result = TRUE;
+	int32_t game_engine;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1958,
+		list_widget != NULL && list_widget->type == 3,
+		"expected column list for game engine type list");
+	if (profile)
+	{
+		switch (list_widget->parameters.list.selected_index)
+		{
+		case 0:
+			game_engine = 1;
+			break;
+		case 1:
+			game_engine = 4;
+			break;
+		case 2:
+			game_engine = 2;
+			break;
+		case 3:
+			game_engine = 3;
+			break;
+		case 4:
+			game_engine = 5;
+			break;
+		default:
+			error(2, "unknown game engine option selected");
+			game_engine = *(int32_t *)(profile + 0x18);
+			break;
+		}
+		if (game_engine != *(int32_t *)(profile + 0x18))
+			memset(profile + 0x4C, 0, 0x18);
+		*(int32_t *)(profile + 0x18) = game_engine;
+	}
+	else
+	{
+		error(2, "failed to retrieve editable game variant");
+		result = FALSE;
+	}
+	return result;
+}
+
+static boolean multiplayer_game_swap_teams(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct network_player player;
+	short machine_index;
+	struct network_game *game;
+	int32_t player_index;
+
+	match_assert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1572, event);
+	game = network_game_get_game();
+	if (game && game->variant.universal_variant.teams == TRUE)
+	{
+		machine_index = network_game_client_get_local_machine_index();
+		if ((short)machine_index != NONE)
+		{
+			/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
+			for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++)
+			{
+				if (network_player_is_valid(&game->players[player_index]) &&
+					(short)game->players[player_index].machine_index == (short)machine_index &&
+					(short)game->players[player_index].controller_index == event->controller_index)
+				{
+					player = game->players[player_index];
+					player.team_index = !player.team_index;
+					if (!network_game_client_update_local_player_data(
+						global_network_game_client_get(), &player))
+					{
+						error(2, "failed to update player's team for multiplayer game");
+					}
+					return TRUE;
+				}
+			}
+		}
+	}
+	return TRUE;
+}
+
+static boolean network_game_start_faster(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	void *client = global_network_game_client_get();
+	short machine_index;
+	int32_t player_index;
+
+	if (client)
+	{
+		struct network_game *game = network_game_client_get_game(client);
+		machine_index = network_game_client_get_machine_index(client);
+		/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
+		for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++)
+		{
+			if (network_player_is_valid(&game->players[player_index]) &&
+				(short)game->players[player_index].machine_index == (short)machine_index &&
+				(short)game->players[player_index].controller_index == event->controller_index)
+			{
+				if (!network_game_client_request_start_time_change(client, TRUE))
+					error(2, "network_game_client_request_start_time_change() failed");
+				return TRUE;
+			}
+		}
+	}
+	return TRUE;
+}
+
+static boolean network_game_start_slower(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	void *client = global_network_game_client_get();
+	short machine_index;
+	int32_t player_index;
+
+	if (client)
+	{
+		struct network_game *game = network_game_client_get_game(client);
+		machine_index = network_game_client_get_machine_index(client);
+		/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
+		for (player_index = 0; player_index < (int32_t)NUMBEROF(game->players); player_index++)
+		{
+			if (network_player_is_valid(&game->players[player_index]) &&
+				(short)game->players[player_index].machine_index == (short)machine_index &&
+				(short)game->players[player_index].controller_index == event->controller_index)
+			{
+				if (!network_game_client_request_start_time_change(client, FALSE))
+					error(2, "network_game_client_request_start_time_change() failed");
+				return TRUE;
+			}
+		}
+	}
+	return TRUE;
+}
+
+static boolean create_and_begin_editing_new_player_profile(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	wchar_t name[128];
+	short controller_index = event->controller_index;
+	boolean result = FALSE;
+	int32_t profile_index;
+	struct player_profile *profile;
+
+	if (controller_index == NONE)
+		controller_index = 0;
+	saved_game_file_get_useable_untitled_profile_name(name);
+	if (name[0])
+	{
+		profile_index = player_profile_new(controller_index, name);
+		if (profile_index != NONE)
+		{
+			player_ui_begin_editing_profile(profile_index);
+			profile = player_ui_get_edit_player_profile();
+			if (profile)
+			{
+				ustrncpy(profile->player_name, name, MAXIMUM_PLAYER_PROFILE_NAME_LENGTH-1);
+				profile->player_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH-1] = 0;
+				result = virtual_keyboard_launch(profile->player_name, sizeof(profile->player_name), 8);
+			}
+			else
+			{
+				error(2, "failed to retrieve editable player profile!");
+				player_ui_end_editing_profile();
+			}
+		}
+		else
+			error(2, "failed to create a new player profile");
+	}
+	else
+		error(2, "unable to create a new untitled profile");
+	if (!result)
+	{
+		display_error_deferred(37, NONE, TRUE, FALSE);
+		ui_play_audio_feedback_sound(4);
+	}
+	return result;
+}
+
+#if defined(HALO_MAP_LIST) && defined(UI_COOP_HOSTING)
+/* port: the co-op game's Select Map list up (NULL for none), whose view is
+the campaign's levels alone (ui_map_list_coop_only) */
+static struct widget_instance *coop_level_list;
+
+/* a widget deleted (ui_widget_delete): with the co-op list, the list's view
+as every other has it, the maps and the levels after them. Whatever closes
+it (B, the level chosen, the game started or left, a disconnect), the
+lobby and the other menus' map lists count the maps again */
+void ui_widget_port_level_list_deleted(
+	struct widget_instance *widget)
+{
+	if (!widget || widget != coop_level_list)
+		return;
+	coop_level_list = NULL;
+	ui_map_list_coop_only(FALSE);
+}
+#endif
+
+static boolean multiplayer_level_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	char map_name[256];
+	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
+#ifdef HALO_MAP_LIST
+	/* port: the menus' map list, the Xbox's thirteen then the Custom
+	Edition maps */
+	short level_count;
+	char **level_names;
+#ifdef UI_COOP_HOSTING
+	/* (ONLINE CO-OP's: a co-op game's, menu_functions.c) */
+	boolean coop = ui_widget_port_map_select_over_coop() && host_cooperative_shown();
+#endif
+
+#ifdef UI_COOP_HOSTING
+	/* (a co-op game's list has the campaign's levels alone while it's up,
+	#1736; any other the maps and, when hosting, the levels after them) */
+	coop_level_list = coop ? widget : NULL;
+	ui_map_list_coop_only(coop);
+#endif
+#ifndef HALO_XBOX_CONSOLE
+	/* (all the maps, in the list's order: the Xbox menus' search starts
+	empty, ui_widget.c) */
+	{
+		extern void ui_widget_port_xbox_map_search_reset(void);
+
+		ui_widget_port_xbox_map_search_reset();
+	}
+#endif
+	ui_map_list_refresh(event_handler_functions.multiplayer_levels);
+	level_count = (short)ui_map_list_count();
+	level_names = ui_map_list_names();
+#ifdef UI_COOP_HOSTING
+	/* (and the campaign's levels after them, for network co-op, when this
+	machine hosts with the Chupathingy menus: menu_functions.c; a console's
+	in ONLINE CO-OP's list alone) */
+	if (host_cooperative_shown())
+		level_count = (short)ui_map_list_count_with_campaign();
+#endif
+#else
+	short level_count = 13;
+	char **level_names = event_handler_functions.multiplayer_levels;
+#endif
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1228,
+		definition->type == 2,
+		"expected a spinner list widget for 'multiplayer level list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1229,
+		definition->child_count == 3,
+		"expected 3 list items for 'multiplayer level list' widget");
+	widget->parameters.list.list_items = level_names;
+	widget->parameters.list.number_of_items = level_count;
+	if (saved_game_file_retrieve_last_used_multiplayer_map(map_name))
+	{
+		widget->parameters.list.selected_index = 0;
+		while (widget->parameters.list.selected_index < level_count &&
+			_stricmp(map_name,
+				level_names[widget->parameters.list.selected_index]))
+		{
+			widget->parameters.list.selected_index++;
+		}
+		if (widget->parameters.list.selected_index == level_count)
+			widget->parameters.list.selected_index = 0;
+	}
+#ifdef HALO_MAP_LIST
+	/* port: on the Workshop item the Delta Guide's PLAY handed over, which
+	leads the list (mcc_maps_set_first_item): this visit's choice, the map
+	used last left as it is */
+	if (level_count && mcc_maps_level_first(level_names[0]))
+		widget->parameters.list.selected_index = 0;
+#endif
+#ifdef UI_COOP_HOSTING
+	/* port: ONLINE CO-OP's: on the campaign's first level (menu_functions.c's
+	pc_menus_coop_online), the list the levels alone */
+	if (coop)
+	{
+		char const *first_level = main_get_solo_level_name(0);
+		short row;
+
+		for (row = 0; first_level && row < level_count; row++)
+		{
+			if (ui_map_list_row_is_campaign(row) && !_stricmp(level_names[row], first_level))
+			{
+				widget->parameters.list.selected_index = row;
+				break;
+			}
+		}
+	}
+#endif
+#if defined(HALO_MAP_LIST) && !defined(HALO_CONSOLE_NO_DEBUG_TOOLS)
+	/* port: debug.menu_open's "#multiplayer_last": on the last map, for
+	screenshots */
+	{
+		extern char const *config_string(char const *name);
+
+		if (strstr(config_string("debug.menu_open"), "#multiplayer_last") && level_count > 0)
+			widget->parameters.list.selected_index = (short)(level_count - 1);
+	}
+#endif
+	return TRUE;
+}
+
+static boolean playlist_profile_begin_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+	int32_t profile_index;
+
+	{
+		int32_t definition_tag_index = widget->definition_tag_index;
+		struct ui_widget_definition *definition;
+		event_handler_functions.profile_index = NONE;
+		definition = ui_widget_definition_get(definition_tag_index);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1896,
+			definition->type == 0 && definition->child_count >= 3,
+			"expected the multiplayer profile select screen to be a container w/ 3+ children");
+	}
+	{
+		struct ui_widget_definition *list_definition = ui_widget_definition_get(widget->child->definition_tag_index);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1899,
+			list_definition->type == 2,
+			"expected a spinner list widget for 'multiplayer profile list' widget");
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1900,
+			list_definition->child_count == 3,
+			"expected 3 list items for 'multiplayer profile list' widget");
+	}
+	widget = widget->child;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1909,
+		widget->parameters.list.selected_index >= 0 &&
+		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
+		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	if (profile_index != NONE)
+	{
+		if (profile_index & 0x80000000)
+		{
+			player_ui_begin_editing_profile(profile_index);
+			result = TRUE;
+		}
+		else
+		{
+			display_error_deferred(31, NONE, TRUE, FALSE);
+			ui_play_audio_feedback_sound(4);
+		}
+	}
+	else
+		ui_play_audio_feedback_sound(4);
+	return result;
+}
+
+static boolean player_profile_begin_editing(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+	int32_t profile_index;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3667,
+		widget->type == 0,
+		"expected the player profile select screen to be a container widget");
+	{
+		int32_t definition_tag_index = widget->child->definition_tag_index;
+		struct ui_widget_definition *definition;
+		event_handler_functions.profile_index = NONE;
+		definition = ui_widget_definition_get(definition_tag_index);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3677,
+			definition->type == 2,
+			"expected a spinner list widget for 'player profile list' widget");
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3678,
+			definition->child_count == 3,
+			"expected 3 list items for 'player profile list' widget");
+	}
+	widget = widget->child;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3687,
+		widget->parameters.list.selected_index >= 0 &&
+		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
+		"invalid player profile specified from 'player profile list' list widget");
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	if (profile_index != NONE)
+	{
+		if (profile_index & 0x80000000)
+		{
+			player_ui_begin_editing_profile(profile_index);
+			result = TRUE;
+		}
+		else
+		{
+			display_error_deferred(31, NONE, TRUE, FALSE);
+			ui_play_audio_feedback_sound(4);
+		}
+	}
+	else
+		ui_play_audio_feedback_sound(4);
+	return result;
+}
+
+static boolean delete_playlist_profile_request(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+	int32_t profile_index;
+
+	{
+		int32_t definition_tag_index = widget->definition_tag_index;
+		struct ui_widget_definition *definition = ui_widget_definition_get(definition_tag_index);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4157,
+			definition->type == 0 && definition->child_count >= 3,
+			"expected the playlist profile select screen to be a container w/ 3+ children");
+	}
+	{
+		struct ui_widget_definition *list_definition = ui_widget_definition_get(widget->child->definition_tag_index);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4160,
+			list_definition->type == 2,
+			"expected a spinner list widget for 'playlist profile list' widget");
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4161,
+			list_definition->child_count == 3,
+			"expected 3 list items for 'playlist profile list' widget");
+	}
+	widget = widget->child;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4169,
+		widget->parameters.list.selected_index >= 0 &&
+		widget->parameters.list.selected_index < (unsigned short)widget->parameters.list.number_of_items,
+		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
+	profile_index = ((int32_t *)widget->parameters.list.list_items)[widget->parameters.list.selected_index];
+	event_handler_functions.profile_index = profile_index;
+	if (profile_index != NONE)
+	{
+		if (profile_index & 0x40000000)
+		{
+			display_error_deferred(26, NONE, TRUE, FALSE);
+			ui_play_audio_feedback_sound(4);
+		}
+		else
+			result = TRUE;
+	}
+	else
+		ui_play_audio_feedback_sound(4);
+	return result;
+}
+
+static boolean player_profile_color_picker_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	word color_count = player_profile_number_of_available_primary_colors();
+	struct player_profile *profile = player_ui_get_edit_player_profile();
+	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
+	int32_t index;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3576,
+		definition->type == 2,
+		"expected a spinner list widget for 'player color picker list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3577,
+		definition->child_count == 3,
+		"expected 3 list items for 'player color picker list' widget");
+	widget->parameters.list.list_items = ui_widget_realloc(widget->parameters.list.list_items, color_count,
+		"c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3581);
+	if (widget->parameters.list.list_items)
+	{
+		for (index = 0; index < (unsigned short)color_count; index++)
+			((byte *)widget->parameters.list.list_items)[index] = (byte)index;
+		widget->parameters.list.number_of_items = (short)color_count;
+	}
+	if (profile)
+	{
+		short color = profile->primary_color_index;
+		int32_t result;
+
+		if (color < 0)
+			result = 0;
+		else
+		{
+			int32_t maximum_color = (unsigned short)color_count - 1;
+			result = color;
+			if (result > maximum_color)
+				result = maximum_color;
+		}
+		profile->primary_color_index = (short)result;
+		widget->parameters.list.selected_index = (short)result;
+	}
+	else
+		error(2, "failed to find editing player profile");
+	return TRUE;
+}
+
+static boolean difficulty_menu_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct widget_instance *difficulty_widget;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4860,
+		widget->type == 3, "expected column list for difficulty menu widget");
+	if (persistant_game_data_info.valid == TRUE &&
+		_stricmp(persistant_game_data_info.map_name, main_get_map_name()) == 0)
+	{
+		difficulty_widget = widget_instance_get_nth_child(widget,
+			persistant_game_data_info.difficulty.value);
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4865,
+			difficulty_widget != NULL, "failed to find 'difficulty' menu item");
+		widget->parameters.list.selected_index = persistant_game_data_info.difficulty.value;
+		widget->focused_child = difficulty_widget;
+		return TRUE;
+	}
+	difficulty_widget = widget_instance_get_nth_child(widget, 1);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4871,
+		difficulty_widget != NULL, "failed to find 'difficulty' menu item");
+	widget->focused_child = difficulty_widget;
+	widget->parameters.list.selected_index = 1;
+	return TRUE;
+}
+
+static boolean playlist_profile_initialize_game_engine(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	wchar_t *profile = player_ui_get_edit_playlist_profile();
+	int32_t game_engine;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2738,
+		widget->type == 3, "expected a column list for the list of available game engines");
+	if (profile)
+	{
+		game_engine = *(int32_t *)((byte *)profile + 0x18);
+		switch (game_engine)
+		{
+		case 4:
+			widget->parameters.list.selected_index = 1;
+			break;
+		case 2:
+			widget->parameters.list.selected_index = 2;
+			break;
+		case 3:
+			widget->parameters.list.selected_index = 3;
+			break;
+		case 5:
+			widget->parameters.list.selected_index = 4;
+			break;
+		case 1:
+			goto default_game_engine;
+		default:
+		default_game_engine:
+			widget->parameters.list.selected_index = 0;
+			break;
+		}
+		widget->focused_child = widget_instance_get_nth_child(widget, widget->parameters.list.selected_index);
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean playlist_profile_save_changes(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = FALSE;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3510,
+		event != NULL, "event");
+	if (player_ui_edit_profile_is_dirty())
+	{
+		if (player_ui_edit_profile_is_default_profile() &&
+			!player_ui_edit_profile_name_is_dirty())
+		{
+			if (!player_ui_prompt_user_to_rename_edit_profile())
+			{
+				error(2, "failed to prompt user to rename profile");
+			}
+		}
+		else
+		{
+			result = player_ui_save_profile();
+			if (!result)
+			{
+				error(2, "failed to save changes to multiplayer playlist profile");
+			}
+		}
+	}
+	else
+	{
+		error(2, "no changes to playlist profile detected; not saving to disk");
+		player_ui_end_editing_profile();
+		ui_widget_delete(widget_instance_get_topmost_parent(widget));
+		*widget_deleted = TRUE;
+	}
+	return result;
+}
+
+static boolean multiplayer_profiles_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct ui_widget_definition *definition;
+	char directory_path[256];
+	int32_t *profile_indices;
+	int32_t profile_index;
+	word list_item_index;
+
+	event_handler_functions.profile_index = NONE;
+	memset(cached_variant_profile, -1, 0x144);
+	definition = ui_widget_definition_get(widget->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1384,
+		definition->type == 2,
+		"expected a spinner list widget for 'multiplayer settings list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1385,
+		definition->child_count == 3,
+		"expected 3 list items for 'multiplayer settings list' widget");
+	/* port: room for 100 profile indices, a long each (400 bytes on the Xbox;
+	twice that where a long is 8 bytes) */
+	widget->parameters.list.list_items = ui_widget_realloc(widget->parameters.list.list_items, (word)(100 * sizeof(int32_t)),
+		"c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1390);
+	profile_indices = widget->parameters.list.list_items;
+	if (profile_indices)
+	{
+#if defined(__BIG_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+		/* port: a word on a big-endian machine, as the count the
+		enumeration writes (a long's low half only on a little-endian one) */
+		word profile_count;
+#else
+		int32_t profile_count;
+#endif
+
+		profile_count = 100;
+		playlist_profiles_enumerate_available_to_local_player_index(0, &profile_count, profile_indices);
+		if ((word)profile_count < 3)
+		{
+			int32_t *profile_index_pointer;
+			int32_t remaining_profile_count;
+
+			profile_index_pointer = profile_indices + (word)profile_count;
+			remaining_profile_count = (word)(3 - (word)profile_count);
+			do
+			{
+				*profile_index_pointer = NONE;
+				profile_count++;
+				profile_index_pointer++;
+			} while (--remaining_profile_count);
+		}
+		widget->parameters.list.number_of_items = (word)profile_count;
+		if (saved_game_file_retrieve_last_used_multiplayer_variant_directory(directory_path))
+		{
+			profile_index = saved_game_file_find_profile_index_for_directory_path(directory_path, 1);
+			if (profile_index != NONE)
+			{
+				for (list_item_index = 0; list_item_index < (word)profile_count; list_item_index++)
+				{
+					if (profile_indices[list_item_index] == profile_index)
+					{
+						widget->parameters.list.selected_index = list_item_index;
+						break;
+					}
+				}
+			}
+		}
+	}
+	return TRUE;
+}
+
+/* port: whether a widget of a map's may not run an event handler's function.
+A widget's handlers name the functions they run by their index in the
+function table, which nothing checks: any map's widget could run any of the
+main menu's functions (deleting player and playlist profiles, saving them,
+running the demos) and the port's own (writing config.toml, quitting,
+connecting), on its created event too, as its screen opens. The shipped
+game maps' widgets (their pause screens) run none of these: those of the
+port's own menus' tags (pc_menu_tag) may run the port's, and the main menu's
+map (ui.map) the main menu's. Each refusal is logged once */
+static boolean ui_widget_function_denied(
+	struct widget_instance *widget,
+	word function_index)
+{
+	extern boolean pc_menu_tag(int32_t tag_index);
+	static short const main_menu_functions[] =
+	{
+		41, /* mp profile change name */
+		60, /* mp profile save changes */
+		64, 65, 66, 67, /* player profile begin and end editing, change name, save changes */
+		68, 69, 70, 71, /* player profile controller settings */
+		74, 75, 76, 77, 78, 79, 80, /* profile deletion and creation */
+		86, 87, /* the demos */
+	};
+	static boolean logged = FALSE;
+	char const *map_name = cache_file_loaded_map_name();
+	boolean denied = FALSE;
+	short index;
+
+	/* Only exact MCC-owned pause widgets may use their private actions. */
+	{
+		if (mcc_ui_trusted_action(widget, function_index)) return FALSE;
+	}
+	if (pc_menu_tag(widget->definition_tag_index))
+		return FALSE;
+	if (function_index >= PC_MENU_FUNCTION_BASE && function_index < 0x8000)
+	{
+		denied = TRUE;
+	}
+	else if (map_name && csstrcmp(map_name, "ui"))
+	{
+		for (index = 0; index < (short)NUMBEROF(main_menu_functions); index++)
+		{
+			if (function_index == (word)main_menu_functions[index])
+				denied = TRUE;
+		}
+	}
+	if (denied && !logged)
+	{
+		logged = TRUE;
+		error(_error_silent, "the map %s's widget may not run event handler function %d; it is skipped",
+			map_name ? map_name : "", function_index);
+	}
+
+	return denied;
+}
+
+boolean ui_widget_event_handler_function_invoke(
+	struct widget_instance *widget,
+	struct event_record *event,
+	word function_index,
+	boolean *widget_deleted)
+{
+	boolean result;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 478,
+		widget != NULL && widget_deleted != NULL,
+		"(widget != NULL) && (widget_deleted != NULL)");
+	/* port: a map's own widgets (not the menus' tags the port adds) may not
+	run what changes the player's files or settings: ui_widget_function_denied
+	(failed, as an invalid function is, so the handler opens and closes no
+	screens after it) */
+	if (ui_widget_function_denied(widget, function_index))
+		return FALSE;
+	/* MCC's additional in-map callbacks have their own dispatcher. */
+	{
+		if (mcc_ui_event_function(widget, event, function_index, widget_deleted, &result))
+			return result;
+	}
+	/* port: the menus' own functions (port/linux/game/menu_functions.c) */
+	if (function_index >= PC_MENU_FUNCTION_BASE && function_index < 0x8000)
+	{
+		extern boolean pc_menu_event_function_invoke(struct widget_instance *widget, struct event_record *event,
+			int32_t function_index, boolean *widget_deleted);
+
+		return pc_menu_event_function_invoke(widget, event, function_index - PC_MENU_FUNCTION_BASE, widget_deleted);
+	}
+	if ((short)function_index >= 0 && function_index < 102)
+	{
+		result = event_handler_function_list.functions[(short)function_index](widget, event, widget_deleted);
+		if (!result)
+			console_warning("event handler '%s' failed", event_handler_function_list.names[(short)function_index]);
+		return result;
+	}
+	/* port: Stubbs mode's own (port/linux/game/stubbs_campaign.c) */
+	if (stubbs_mode_active() &&
+		stubbs_campaign_event_function(widget, event, function_index, widget_deleted, &result))
+	{
+		return result;
+	}
+	/* port: the PC version numbers its own functions on from the Xbox's 102,
+	and a Custom Edition main menu map's QUIT confirmation runs its "main
+	menu quit game" (107), which quits as the port's menus' own does ("port
+	quit game", the first of theirs). Only the main menu's map (ui) may quit
+	the game this way */
+	if (function_index == PC_MAIN_MENU_QUIT_GAME_FUNCTION)
+	{
+		char const *map_name = cache_file_loaded_map_name();
+
+		if (map_name && !csstrcmp(map_name, "ui"))
+		{
+			extern boolean pc_menu_event_function_invoke(struct widget_instance *widget, struct event_record *event,
+				int32_t function_index, boolean *widget_deleted);
+
+			return pc_menu_event_function_invoke(widget, event, 0, widget_deleted);
+		}
+	}
+	/* port: and the PC version's functions that only press a button for the
+	mouse, by the PC's own numbers: SPV3's menus' BACK buttons run "mouse
+	emit back event" (109), and their rows "mouse emit accept event" (108)
+	on a click. They run as the port's menus' own of the same names, which
+	press the button. SPV3's own menus only (SPV3 mode) */
+#if !defined(HALO_XBOX_CONSOLE) && !defined(HALO_CONSOLE)
+	if (spv3_mode_own_ui_open(cache_file_loaded_map_name()))
+	{
+		static struct
+		{
+			word pc_function_index;
+			char const *name;
+		} const pc_button_functions[] =
+		{
+			{ 108, "mouse emit accept event" },
+			{ 109, "mouse emit back event" },
+		};
+		extern char const *pc_menu_function_name(int32_t function_index);
+		extern boolean pc_menu_event_function_invoke(struct widget_instance *widget, struct event_record *event,
+			int32_t function_index, boolean *widget_deleted);
+		int32_t button_function;
+		int32_t port_index;
+		char const *name;
+
+		for (button_function = 0; button_function < (int32_t)NUMBEROF(pc_button_functions); button_function++)
+		{
+			if (pc_button_functions[button_function].pc_function_index != function_index)
+				continue;
+			for (port_index = 0; (name = pc_menu_function_name(port_index)) != NULL; port_index++)
+			{
+				if (!strcmp(name, pc_button_functions[button_function].name))
+					return pc_menu_event_function_invoke(widget, event, port_index, widget_deleted);
+			}
+		}
+	}
+#endif
+	error(2, "invalid event_handler_function");
+	return FALSE;
+}
+
+#ifdef HALO_GUIDE
+/* port: a function run by its name (the Xbox's, or the menus' own,
+menu_tags.c's port_function_names) for the first player's screen up, as a
+handler of it would run it: for the Chupathingy menus' screens drawn on the
+overlay (port/linux/game/menu_settings.c), whose rows run what their
+widgets ran. FALSE if there is no such function, no screen, or it failed */
+boolean ui_widget_port_run_function(
+	char const *name)
+{
+	extern char const *pc_menu_function_name(int32_t function_index);
+	extern struct widget_instance *ui_widget_port_top_screen(void);
+	struct widget_instance *widget = ui_widget_port_top_screen();
+	boolean deleted = FALSE;
+	int32_t index;
+
+	if (!widget || !name)
+		return FALSE;
+	while (widget->focused_child)
+		widget = widget->focused_child;
+	for (index = 0; index < NUMBEROF(event_handler_function_list.names); index++)
+	{
+		if (event_handler_function_list.names[index] && !strcmp(event_handler_function_list.names[index], name))
+			return ui_widget_event_handler_function_invoke(widget, NULL, (word)index, &deleted);
+	}
+	for (index = 0; pc_menu_function_name(index); index++)
+	{
+		if (!strcmp(pc_menu_function_name(index), name))
+			return ui_widget_event_handler_function_invoke(widget, NULL, (word)(PC_MENU_FUNCTION_BASE + index), &deleted);
+	}
+	return FALSE;
+}
+#endif
+
+/* port: a function's name, as the tags name it, by its index (NULL past the
+last), for the menus' files (port/linux/game/menu_tags.c) */
+char const *ui_widget_event_handler_function_name(
+	int32_t function_index)
+{
+	return function_index >= 0 && function_index < NUMBEROF(event_handler_function_list.names) ?
+		event_handler_function_list.names[function_index] : NULL;
+}
+
+/* port: the PC version's campaign menus (port/linux/game/menu_functions.c):
+reads player 1's saved game, as the Xbox's level list does (which the
+difficulty menu and its warning then use), and gives its map, its level and
+its difficulty; FALSE if there is none */
+short main_get_solo_level_from_name(char const *name);
+
+static boolean new_campaign_chosen(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	wchar_t name[128];
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 4741,
+		event != NULL, "event");
+	saved_game_file_get_useable_untitled_profile_name(name);
+	ustrncpy(new_campaign_profile_name, name, 11);
+	new_campaign_profile_name[11] = L'\0';
+	event_handler_functions.unknown74 = event->controller_index;
+	if (!virtual_keyboard_launch(new_campaign_profile_name, 24, 8))
+		error(2, "failed to invoke the virtual keyboard for a new campaign profile name");
+	return TRUE;
+}
+
+#ifdef HALO_GUIDE
+/* port: the Chupathingy menus' Profiles drawn on the overlay
+(port/linux/game/menu_profiles.c): Create New Profile as "new campaign
+chosen" and "new campaign decision" make one, for a screen that has no
+event, and with no level named (their main_set_map_name is the Xbox's new
+campaign's) */
+boolean ui_widget_port_new_profile_begin(
+	short controller)
+{
+	wchar_t name[128];
+
+	saved_game_file_get_useable_untitled_profile_name(name);
+	ustrncpy(new_campaign_profile_name, name, 11);
+	new_campaign_profile_name[11] = L'\0';
+	event_handler_functions.unknown74 = controller;
+	if (!virtual_keyboard_launch(new_campaign_profile_name, 24, 8))
+	{
+		error(2, "failed to invoke the virtual keyboard for a new profile name");
+		event_handler_functions.unknown74 = NONE;
+		return FALSE;
+	}
+	return TRUE;
+}
+
+/* port: once the keyboard closed: 1 made (and player 1's), NONE cancelled,
+0 not made (the error said, as "new campaign decision" says it) */
+short ui_widget_port_new_profile_finish(
+	void)
+{
+	short controller = event_handler_functions.unknown74;
+	struct player_profile profile;
+	int32_t profile_index;
+	wchar_t name[128];
+
+	event_handler_functions.unknown74 = NONE;
+	if (controller == NONE || !virtual_keyboard_last_exit_saved_text())
+		return NONE;
+	if (!new_campaign_profile_name[0])
+	{
+		error(2, "can't create a new profile with an empty name");
+		ui_play_audio_feedback_sound(4);
+		return 0;
+	}
+	player_ui_set_single_player_local_player_controller(0, controller);
+	profile_index = player_profile_new(controller, new_campaign_profile_name);
+	if (profile_index == NONE)
+	{
+		saved_game_file_get_useable_untitled_profile_name(name);
+		ustrncpy(new_campaign_profile_name, name, 11);
+		new_campaign_profile_name[11] = L'\0';
+		profile_index = player_profile_new(controller, new_campaign_profile_name);
+	}
+	if (profile_index != NONE && player_profile_get(profile_index, &profile))
+	{
+		player_ui_set_active_player_profile(0, profile_index, &profile);
+		return 1;
+	}
+	error(2, "failed to create new player profile");
+	display_error_deferred(37, NONE, TRUE, FALSE);
+	ui_play_audio_feedback_sound(4);
+	return 0;
+}
+#endif
+
+/* port: internet play's (port/linux/src/p2p.c, p2p_lobby.c) */
+void p2p_set_hosting_allowed(int allowed);
+void p2p_set_hosting_public(int public);
+int config_boolean(const char *name);
+
+static boolean network_game_start_new_server(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result = TRUE;
+
+	/* port: a game hosted from the menus (the server list's Y, Online
+	Games) may be joined from the internet, through its invite, and is
+	listed in everyone's server browser as network.host_public says */
+	p2p_set_hosting_allowed(TRUE);
+	p2p_set_hosting_public(config_boolean("network.host_public"));
+	dispose_global_network_game_client();
+	player_ui_clear_multiplayer_variant();
+	network_game_accept_remote_connections(TRUE);
+	if (!global_network_game_server_get())
+	{
+		game_engine_playlist_initialize();
+		result = create_global_network_game_server();
+		if (result == TRUE)
+		{
+			network_game_server_pause_countdown(global_network_game_server_get(), TRUE);
+			game_engine_playlist_begin();
+			game_connection_set(2);
+		}
+	}
+	if (result && !global_network_game_client_get())
+		result = create_global_network_game_client();
+	if (!result)
+	{
+		dispose_global_network_game_server();
+		dispose_global_network_game_client();
+		network_game_accept_remote_connections(FALSE);
+		player_ui_clear_multiplayer_variant();
+		error(2, "failed to initiate a multiplayer game server");
+	}
+	return result;
+}
+
+static boolean playlist_profile_initialize_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	wchar_t *profile = player_ui_get_edit_playlist_profile();
+	boolean result = TRUE;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2770,
+		widget->type == 1, "expected text box widget for profile name");
+	if (profile)
+	{
+		widget->parameters.text_box.text = ui_widget_realloc(widget->parameters.text_box.text, 0x100,
+			"c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2774);
+		if (widget->parameters.text_box.text)
+		{
+			ustrncpy(widget->parameters.text_box.text, profile, 0x7F);
+			widget->parameters.text_box.text[0x7F] = L'\0';
+		}
+	}
+	else
+	{
+		error(2, "failed to retrieve editable game variant");
+		result = FALSE;
+	}
+	return result;
+}
+
+static boolean playlist_profile_change_item_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2608, list_item, "expected 'infinite grenades' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2610, option_spinner, "expected 'infinite grenades' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0:
+			*(int32_t *)(profile + 0x20) |= 4;
+			break;
+		case 1:
+			*(int32_t *)(profile + 0x20) &= ~4;
+			break;
+		default:
+			error(2, "unknown option selected in 'infinite grenades' option spinner list");
+			break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2619, list_item, "expected 'vehicle set' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2621, option_spinner, "expected 'vehicle set' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x48) = 0; break;
+		case 1: *(int32_t *)(profile + 0x48) = 1; break;
+		case 2: *(int32_t *)(profile + 0x48) = 2; break;
+		case 3: *(int32_t *)(profile + 0x48) = 3; break;
+		case 4: *(int32_t *)(profile + 0x48) = 4; break;
+		default:
+			error(2, "unknown option selected in 'vehicle set' option spinner list");
+			break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2633, list_item, "expected 'weapon set' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2635, option_spinner, "expected 'weapon set' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x44) = 0; break;
+		case 1: *(int32_t *)(profile + 0x44) = 1; break;
+		case 2: *(int32_t *)(profile + 0x44) = 2; break;
+		case 3: *(int32_t *)(profile + 0x44) = 3; break;
+		case 4: *(int32_t *)(profile + 0x44) = 4; break;
+		case 5: *(int32_t *)(profile + 0x44) = 5; break;
+		case 6: *(int32_t *)(profile + 0x44) = 6; break;
+		case 7: *(int32_t *)(profile + 0x44) = 7; break;
+		case 8: *(int32_t *)(profile + 0x44) = 8; break;
+		case 9: *(int32_t *)(profile + 0x44) = 9; break;
+		case 10: *(int32_t *)(profile + 0x44) = 10; break;
+		default:
+			error(2, "unknown option selected in 'weapon set' option spinner list");
+			break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2654, list_item, "expected 'starting equipment' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2656, option_spinner, "expected 'starting equipment' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0:
+			*(int32_t *)(profile + 0x20) &= ~0x20;
+			return TRUE;
+		case 1:
+			*(int32_t *)(profile + 0x20) |= 0x20;
+			return TRUE;
+		default:
+			error(2, "unknown option selected in 'starting equipment' option spinner list");
+			return TRUE;
+		}
+	}
+
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean playlist_profile_change_indicator_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2688, list_item, "expected 'radar display' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2690, option_spinner, "expected 'radar display' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x24) = 0; break;
+		case 1: *(int32_t *)(profile + 0x24) = 1; break;
+		case 2: *(int32_t *)(profile + 0x24) = 2; break;
+		default:
+			error(2, "unknown option selected in 'radar display' option spinner list");
+			break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2700, list_item, "expected 'other players on radar' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2702, option_spinner, "expected 'other players on radar' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0:
+			*(int32_t *)(profile + 0x20) |= 1;
+			break;
+		case 1:
+			*(int32_t *)(profile + 0x20) &= ~1;
+			break;
+		default:
+			error(2, "unknown option selected in 'other players on radar' option spinner list");
+			break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2711, list_item, "expected 'friends on screen' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2713, option_spinner, "expected 'friends on screen' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0:
+			*(int32_t *)(profile + 0x20) |= 2;
+			return TRUE;
+		case 1:
+			*(int32_t *)(profile + 0x20) &= ~2;
+			return TRUE;
+		default:
+			error(2, "unknown option selected in 'friends on screen' option spinner list");
+			return TRUE;
+		}
+	}
+
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean playlist_profile_change_ctf_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2040, list_item, "expected 'assault' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2042, option_spinner, "expected 'assault' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4C] = TRUE; break;
+		case 1: profile[0x4C] = FALSE; break;
+		default: error(2, "unknown option selected in 'assault' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2051, list_item, "expected 'single flag' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2053, option_spinner, "expected 'single flag' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x50) = 0; break;
+		case 1: *(int32_t *)(profile + 0x50) = 0x708; break;
+		case 2: *(int32_t *)(profile + 0x50) = 0xE10; break;
+		case 3: *(int32_t *)(profile + 0x50) = 0x1518; break;
+		case 4: *(int32_t *)(profile + 0x50) = 0x2328; break;
+		case 5: *(int32_t *)(profile + 0x50) = 0x4650; break;
+		default: error(2, "unknown option selected in 'single flag' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2066, list_item, "expected 'flag must reset' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2068, option_spinner, "expected 'flag must reset' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4E] = TRUE; break;
+		case 1: profile[0x4E] = FALSE; break;
+		default: error(2, "unknown option selected in 'flag must reset' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2077, list_item, "expected 'flag at home to score' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2079, option_spinner, "expected 'flag at home to score' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4F] = TRUE; break;
+		case 1: profile[0x4F] = FALSE; break;
+		default: error(2, "unknown option selected in 'flag at home to score' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2088, list_item, "expected 'captures to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2090, option_spinner, "expected 'captures to win' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 3; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
+		default: error(2, "unknown option selected in 'captures to win' option spinner list"); break;
+		}
+		ui_widgets_pop_stack(widget->local_player_index);
+		return TRUE;
+	}
+
+	error(2, "failed to retrieve editable game variant");
+	return TRUE;
+}
+
+static boolean playlist_profile_change_racing_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2408, list_item, "expected 'team scoring' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2410, option_spinner, "expected 'team scoring' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x50) = 0; break;
+		case 1: *(int32_t *)(profile + 0x50) = 1; break;
+		case 2: *(int32_t *)(profile + 0x50) = 2; break;
+		default: error(2, "unknown option selected in 'team scoring' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2420, list_item, "expected 'race type' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2422, option_spinner, "expected 'race type' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x4C) = 0; break;
+		case 1: *(int32_t *)(profile + 0x4C) = 1; break;
+		case 2: *(int32_t *)(profile + 0x4C) = 2; break;
+		default: error(2, "unknown option selected in 'race type' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2432, list_item, "expected 'laps to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2434, option_spinner, "expected 'laps to win' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 3; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
+		case 5: *(int32_t *)(profile + 0x40) = 25; break;
+		default: error(2, "unknown option selected in 'laps to win' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2447, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2449, option_spinner, "expected 'teams' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x1C] = TRUE; break;
+		case 1: profile[0x1C] = FALSE; break;
+		default: error(2, "unknown option selected in 'teams' option spinner list"); break;
+		}
+		ui_widgets_pop_stack(widget->local_player_index);
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean playlist_profile_change_koth_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2126, list_item, "expected 'moving hill' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2128, option_spinner, "expected 'moving hill' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4C] = TRUE; break;
+		case 1: profile[0x4C] = FALSE; break;
+		default: error(2, "unknown option selected in 'moving hill' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2137, list_item, "expected 'score to win' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2139, option_spinner, "expected 'score to win' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 2; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
+		default: error(2, "unknown option selected in 'score to win' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2151, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2153, option_spinner, "expected 'teams' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x1C] = TRUE; break;
+		case 1: profile[0x1C] = FALSE; break;
+		default: error(2, "unknown option selected in 'teams' option spinner list"); break;
+		}
+		ui_widgets_pop_stack(widget->local_player_index);
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+#ifdef HALO_GAME_BROWSER
+/* port: the Xbox menus' rows of the game modes layer (docs/modes.md: MODE
+under Slayer's rules, HARDCORE under the player options), which menu_tags.c
+(editor_rows_xbox) puts one past each screen's own last row: the further
+options' byte at offset, NONE or OFF the spinner's first item. A list
+without the row (no row past the last) is left as it is */
+static void playlist_profile_mode_row(
+	struct widget_instance *list_item,
+	int32_t offset,
+	boolean save)
+{
+	byte *modes = player_ui_get_edit_mode_options();
+	struct widget_instance *option_spinner = list_item ? list_item->child : NULL;
+
+	while (option_spinner && option_spinner->type != 2)
+		option_spinner = option_spinner->next;
+	if (!option_spinner || !modes)
+		return;
+	if (save)
+		modes[offset] = (byte)(option_spinner->parameters.list.selected_index == 1);
+	else
+		option_spinner->parameters.list.selected_index = modes[offset] ? 1 : 0;
+}
+#endif
+
+static boolean playlist_profile_change_slayer_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2187, list_item, "expected 'death bonus' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2189, option_spinner, "expected 'death bonus' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4C] = FALSE; break;
+		case 1: profile[0x4C] = TRUE; break;
+		default: error(2, "unknown option selected in 'death bonus' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2198, list_item, "expected 'kill in order' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2200, option_spinner, "expected 'kill in order' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4E] = TRUE; break;
+		case 1: profile[0x4E] = FALSE; break;
+		default: error(2, "unknown option selected in 'kill in order' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2209, list_item, "expected 'kill penalty' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2211, option_spinner, "expected 'kill penalty' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4D] = FALSE; break;
+		case 1: profile[0x4D] = TRUE; break;
+		default: error(2, "unknown option selected in 'kill penalty' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2220, list_item, "expected 'kills to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2222, option_spinner, "expected 'kills to win' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x40) = 5; break;
+		case 1: *(int32_t *)(profile + 0x40) = 10; break;
+		case 2: *(int32_t *)(profile + 0x40) = 15; break;
+		case 3: *(int32_t *)(profile + 0x40) = 25; break;
+		case 4: *(int32_t *)(profile + 0x40) = 50; break;
+		/* port: higher, for big games (ui_widget.c's kills_to_win_extra_strings) */
+		case 5: *(int32_t *)(profile + 0x40) = 75; break;
+		case 6: *(int32_t *)(profile + 0x40) = 100; break;
+		case 7: *(int32_t *)(profile + 0x40) = 150; break;
+		case 8: *(int32_t *)(profile + 0x40) = 200; break;
+		case 9: *(int32_t *)(profile + 0x40) = 250; break;
+		case 10: *(int32_t *)(profile + 0x40) = 500; break;
+		default: error(2, "unknown option selected in 'kills to win' option spinner list"); break;
+		}
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2234, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2236, option_spinner, "expected 'teams' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x1C] = TRUE; break;
+		case 1: profile[0x1C] = FALSE; break;
+		default: error(2, "unknown option selected in 'teams' option spinner list"); break;
+		}
+#ifdef HALO_GAME_BROWSER
+		playlist_profile_mode_row(list_item->next, 0, TRUE);
+#endif
+		ui_widgets_pop_stack(widget->local_player_index);
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+/* port: a built-in profile (Default, Inverted) chosen for multiplayer, where
+its empty name can't be used (player_name_valid): the player's own made from
+it, with the first unused untitled name ("New001") and its controls, as
+Settings makes one (pc_menu_profile_edit_begin). A new install has only the
+built-in ones, and the screens that ask for a profile had no way to make one.
+Its index (profile the new one), else NONE */
+static int32_t player_profile_port_own_from_built_in(
+	short controller_index,
+	struct player_profile *profile)
+{
+	wchar_t name[128];
+	struct player_profile own;
+	int32_t profile_index;
+
+	saved_game_file_get_useable_untitled_profile_name(name);
+	name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH - 1] = L'\0';
+	if (!name[0])
+		return NONE;
+	profile_index = player_profile_new(controller_index, name);
+	if (profile_index == NONE || !player_profile_get(profile_index, &own))
+		return NONE;
+	own.controller_settings = profile->controller_settings;
+	player_profile_save(profile_index, &own);
+	*profile = own;
+	return profile_index;
+}
+
+static boolean player_profile_set_for_game_1wide(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile profile;
+	struct widget_instance *spinner_list;
+	struct ui_widget_definition *definition;
+	short controller_index;
+	int32_t *available_profiles;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1834, event && event->controller_index != NONE, "setting a player profile requires a valid controller index");
+	controller_index = event->controller_index;
+	spinner_list = widget->child;
+	while (spinner_list && spinner_list->type != 2)
+		spinner_list = spinner_list->next;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1838, spinner_list, "failed to find the 1-wide spinner list for player profiles (expected it to be a child of this widget)");
+	definition = ui_widget_definition_get(spinner_list->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1845, definition->child_count == 0, "expected a code-generated 1-wide spinner list for 'mp player profile list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1851, spinner_list->parameters.list.selected_index >= 0 && spinner_list->parameters.list.selected_index < (word)spinner_list->parameters.list.number_of_items, "invalid multiplayer profile specified from 'mp player profile list' list widget");
+	available_profiles = spinner_list->parameters.list.list_items;
+	if (!(available_profiles[spinner_list->parameters.list.selected_index] & 0x80000000))
+	{
+		display_error_deferred(31, controller_index, TRUE, FALSE);
+		ui_play_audio_feedback_sound(4);
+		return FALSE;
+	}
+	if (player_profile_get(available_profiles[spinner_list->parameters.list.selected_index], &profile))
+	{
+		int32_t profile_index = available_profiles[spinner_list->parameters.list.selected_index];
+
+		/* port: a built-in one, Default or Inverted, has no name: the player's
+		own made from it */
+		if (player_profile_list_built_in(profile_index) &&
+			!player_name_valid(profile.player_name, NUMBEROF(profile.player_name)))
+		{
+			profile_index = player_profile_port_own_from_built_in(controller_index, &profile);
+			if (profile_index == NONE)
+			{
+				display_error_deferred(37, NONE, TRUE, FALSE);
+				ui_play_audio_feedback_sound(4);
+				return FALSE;
+			}
+		}
+		/* port: not a profile whose name the host's ban command could not
+		name (one made before names were checked: player_name_valid) */
+		if (!player_name_valid(profile.player_name, NUMBEROF(profile.player_name)))
+		{
+			display_error_text_deferred(
+				L"Sorry, this profile's\r\nname can't be used in\r\nmultiplayer. Please\r\nrename the profile.",
+				controller_index);
+			ui_play_audio_feedback_sound(4);
+			return FALSE;
+		}
+		player_ui_set_active_player_profile(controller_index, profile_index, &profile);
+		return TRUE;
+	}
+	error(2, "failed to retrieve user selected player profile");
+	return FALSE;
+}
+
+static boolean player_profile_initialize_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result;
+	struct player_profile *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = player_ui_get_edit_player_profile();
+	result = TRUE;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3793, widget->type == 3, "expected column list for controller settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3801, list_item, "expected 'joystick config' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3803, option_spinner, "expected 'joystick config' option spinner list");
+		switch (profile->controller_settings.joystick_preset)
+		{
+		case _joystick_preset_standard:
+			option_spinner->parameters.list.selected_index = 0;
+			break;
+		case _joystick_preset_south_paw:
+			option_spinner->parameters.list.selected_index = 1;
+			break;
+		case _joystick_preset_legacy:
+			option_spinner->parameters.list.selected_index = 2;
+			break;
+		case _joystick_preset_legacy_south_paw:
+			option_spinner->parameters.list.selected_index = 3;
+			break;
+		default:
+			option_spinner->parameters.list.selected_index = 0;
+			break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3814, list_item, "expected 'button config' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3816, option_spinner, "expected 'button config' option spinner list");
+		switch (profile->controller_settings.button_preset)
+		{
+		case _button_preset_standard:
+			g_button_preset_kept_index = NONE;
+			option_spinner->parameters.list.selected_index = 0;
+			break;
+		case _button_preset_swap_triggers:
+			g_button_preset_kept_index = NONE;
+			option_spinner->parameters.list.selected_index = 1;
+			break;
+		case _button_preset_swap_a_and_left_trigger:
+			option_spinner->parameters.list.selected_index = 2;
+			break;
+		case _button_preset_swap_b_and_left_trigger:
+			option_spinner->parameters.list.selected_index = 3;
+			break;
+		case _button_preset_swap_b_and_right_thumb:
+			option_spinner->parameters.list.selected_index = 4;
+			break;
+		case _button_preset_bumper_jumper:
+		case _button_preset_custom:
+			/* (the Xbox's own list has the five layouts of its map: these are
+			shown in the PC and Chupathingy menus, and here as the default) */
+			option_spinner->parameters.list.selected_index =
+				profile->controller_settings.button_preset < option_spinner->parameters.list.number_of_items ?
+					profile->controller_settings.button_preset : 0;
+			/* (shown as the first layout; the stored choice is kept until the
+			player picks another one here) */
+			g_button_preset_kept_index =
+				profile->controller_settings.button_preset < option_spinner->parameters.list.number_of_items ? NONE : 0;
+			g_list_widget_watched = option_spinner;
+			g_list_widget_watched_stepped = FALSE;
+			break;
+		default:
+			option_spinner->parameters.list.selected_index = 0;
+			break;
+		}
+	}
+	else
+	{
+		error(2, "failed to retrieve editable player profile");
+		result = FALSE;
+	}
+	return result;
+}
+
+static boolean solo_level_initialize_list_coop(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile profile1;
+	struct player_profile profile0;
+	short highest_levels[2];
+	short highest_difficulties[2];
+	struct ui_widget_definition *definition;
+
+	memset(single_player_level_data, 0, sizeof(single_player_level_data));
+	/* port: Stubbs mode's twelve levels, those either player has reached
+	(port/linux/game/stubbs_campaign.c), as one player's list has them */
+	if (stubbs_mode_active())
+	{
+		short level;
+
+		for (level = 0; level < STUBBS_CAMPAIGN_LEVEL_COUNT; level++)
+		{
+			uint32_t flags = stubbs_campaign_level_flags(0, level) | stubbs_campaign_level_flags(1, level);
+
+			single_player_level_data[level].map_name = ui_single_player_level(level);
+			if (stubbs_campaign_level_available(0, level) || stubbs_campaign_level_available(1, level))
+			{
+				single_player_level_data[level].available = TRUE;
+				single_player_level_data[level].unknown5 = (flags >> 1) & 1;
+				single_player_level_data[level].unknown6 = (flags >> 2) & 1;
+				single_player_level_data[level].unknown7 = (flags >> 3) & 1;
+			}
+		}
+		widget->parameters.list.list_items = single_player_level_data;
+		widget->parameters.list.number_of_items = STUBBS_CAMPAIGN_LEVEL_COUNT;
+		widget->parameters.list.selected_index =
+			PIN(player_ui_get_last_single_player_level_played(0), 0, STUBBS_CAMPAIGN_LEVEL_COUNT - 1);
+		return TRUE;
+	}
+	{
+		player_ui_get_active_player_profile(0, &profile0);
+		player_profile_get_highest_completed_solo_level(&profile0, &highest_levels[0], &highest_difficulties[0]);
+		player_ui_get_active_player_profile(1, &profile1);
+		player_profile_get_highest_completed_solo_level(&profile1, &highest_levels[1], &highest_difficulties[1]);
+	}
+	{
+		int32_t level_index;
+
+		for (level_index = 0; level_index < 10; level_index++)
+		{
+			single_player_level_data[level_index].map_name = ui_single_player_level(level_index);
+			if (profile0.single_player_map_flags[level_index] || level_index == highest_levels[0] + 1 || profile1.single_player_map_flags[level_index] || level_index == highest_levels[1] + 1 || level_index == 0)
+			{
+				uint32_t level_flags;
+
+				level_flags = (char)profile0.single_player_map_flags[level_index] | (char)profile1.single_player_map_flags[level_index];
+				single_player_level_data[level_index].unknown5 = (level_flags >> 1) & 1;
+				single_player_level_data[level_index].available = TRUE;
+				single_player_level_data[level_index].unknown6 = (level_flags >> 2) & 1;
+				single_player_level_data[level_index].unknown7 = (level_flags >> 3) & 1;
+			}
+		}
+	}
+
+	definition = ui_widget_definition_get(widget->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 689, definition->type == 2, "expected a spinner list widget for 'solo level list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 690, definition->child_count == 3, "expected 3 list items for 'solo level list' widget");
+	widget->parameters.list.list_items = single_player_level_data;
+	widget->parameters.list.number_of_items = 10;
+	widget->parameters.list.selected_index = PIN(player_ui_get_last_single_player_level_played(0), 0, 9);
+	/* port: the Shadowrun prototype's rows whose maps are there (above) */
+	if (shadowrun_mode_active())
+	{
+		short rows = shadowrun_mode_campaign_rows();
+		short row;
+
+		for (row = 0; row < rows; row++)
+			single_player_level_data[row].available = TRUE;
+		widget->parameters.list.number_of_items = rows;
+		widget->parameters.list.selected_index = PIN(widget->parameters.list.selected_index, 0, rows - 1);
+	}
+	return TRUE;
+}
+
+static boolean player_profile_change_advanced_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = player_ui_get_edit_player_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3984, widget->type == 3, "expected column list for advanced controller settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3992, list_item, "expected 'invert joystick' list item");
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile->controller_settings.invert_look = TRUE; break;
+		case 1: profile->controller_settings.invert_look = FALSE; break;
+		default: error(2, "unknown option selected for invert joystick"); break;
+		}
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		{
+			int32_t selected_index = option_spinner->parameters.list.selected_index;
+			if (selected_index >= 0 && selected_index <= 9)
+				profile->controller_settings.look_sensitivity = (byte)(option_spinner->parameters.list.selected_index + 1);
+			else
+				error(2, "unknown option selected for look sensitivity");
+		}
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile->controller_settings.vibration_disabled = FALSE; break;
+		case 1: profile->controller_settings.vibration_disabled = TRUE; break;
+		default: error(2, "unknown option selected for controller vibration"); break;
+		}
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile->controller_settings.flight_stick_aircraft_controls = TRUE; break;
+		case 1: profile->controller_settings.flight_stick_aircraft_controls = FALSE; break;
+		default: error(2, "unknown option selected for controller flight_stick_aircraft_controls"); break;
+		}
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile->controller_settings.autocenter = TRUE; break;
+		case 1: profile->controller_settings.autocenter = FALSE; break;
+		default: error(2, "unknown option selected for controller autocenter"); break;
+		}
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable player profile");
+	return FALSE;
+}
+
+static boolean solo_level_set_next_map_name(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean result;
+	struct widget_instance *list_widget;
+	struct player_profile profile;
+	short highest_level;
+	short highest_difficulty;
+
+	list_widget = widget;
+	result = FALSE;
+	/* port: Stubbs mode's twelve levels, its profiles' finished levels its
+	own (port/linux/game/stubbs_campaign.c); with two players, either
+	player's */
+	if (stubbs_mode_active() && (player_spawn_count == 1 || player_spawn_count == 2))
+	{
+		short level = list_widget->parameters.list.selected_index;
+
+		if (!stubbs_campaign_level_available(0, level) &&
+			(player_spawn_count != 2 || !stubbs_campaign_level_available(1, level)))
+		{
+			error(2, "this level is unavailable to you!");
+			ui_play_audio_feedback_sound(4);
+			return FALSE;
+		}
+		if (player_spawn_count == 1)
+			player_ui_remember_player1_profile(0);
+		main_set_map_name(ui_single_player_level(level));
+		main_defer_map_map_change();
+		return TRUE;
+	}
+#ifdef HALO_MAP_LIST
+	/* port: an MCC campaign map's row, or another campaign map's, after the
+	ten levels: always there */
+	if (list_widget->parameters.list.selected_index >= 10)
+	{
+		extern char const *ui_widget_port_campaign_maps_level(short row);
+		char const *level = ui_widget_port_campaign_maps_level((short)(list_widget->parameters.list.selected_index - 10));
+
+		if (!level)
+		{
+			ui_play_audio_feedback_sound(4);
+			return FALSE;
+		}
+		if (player_spawn_count == 1)
+			player_ui_remember_player1_profile(0);
+		main_set_map_name(level);
+		main_defer_map_map_change();
+		return TRUE;
+	}
+#endif
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 724, list_widget->parameters.list.selected_index >= 0 && list_widget->parameters.list.selected_index < 10, "I don't think this is the solo level list widget");
+	switch (player_spawn_count)
+	{
+	case 1:
+		player_ui_get_active_player_profile(0, &profile);
+		player_profile_get_highest_completed_solo_level(&profile, &highest_level, &highest_difficulty);
+		if (profile.single_player_map_flags[list_widget->parameters.list.selected_index] || list_widget->parameters.list.selected_index == highest_level + 1 || list_widget->parameters.list.selected_index == 0)
+			result = TRUE;
+		player_ui_remember_player1_profile(0);
+	case 2:
+		{
+			short local_player_index;
+
+			for (local_player_index = 0; local_player_index <= 1; local_player_index++)
+			{
+				player_ui_get_active_player_profile(local_player_index, &profile);
+				player_profile_get_highest_completed_solo_level(&profile, &highest_level, &highest_difficulty);
+				if (profile.single_player_map_flags[list_widget->parameters.list.selected_index] || list_widget->parameters.list.selected_index == highest_level + 1 || list_widget->parameters.list.selected_index == 0)
+				{
+					result = TRUE;
+					break;
+				}
+			}
+		}
+		break;
+	default:
+		error(2, "invalid player count for single player game");
+		break;
+	}
+	if (result == TRUE)
+	{
+		main_set_map_name(ui_single_player_level(list_widget->parameters.list.selected_index));
+		main_defer_map_map_change();
+	}
+	else
+	{
+		error(2, "this level is unavailable to you!");
+		ui_play_audio_feedback_sound(4);
+	}
+	return result;
+}
+
+static boolean netgame_join_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	void *client;
+	short value;
+
+	match_assert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1618, event);
+	client = global_network_game_client_get();
+	if (!client)
+		return TRUE;
+	if (network_game_client_get_state(client, &value) != 2)
+		return TRUE;
+	{
+		struct network_game *game = network_game_get_game();
+		short machine_index = network_game_client_get_local_machine_index();
+		match_assert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1627, game);
+		if ((short)machine_index != NONE)
+		{
+			/* (port: every player the native builds' sessions hold, halo_port_limits.h) */
+			for (value = 0; value < (short)NUMBEROF(game->players); value++)
+			{
+				if (network_player_is_valid(&game->players[value]) &&
+					(short)game->players[value].machine_index == (short)machine_index &&
+					(short)game->players[value].controller_index == event->controller_index)
+					return TRUE;
+			}
+		}
+		if (!network_game_client_add_player(client, event->controller_index))
+			network_event("failed to send join request");
+	}
+	return TRUE;
+}
+
+static boolean player_profiles_list_initialize(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
+	word profile_count;
+	int32_t last_profile_index;
+	int32_t profile_index;
+	boolean include_default;
+	short required_profile_count;
+
+	event_handler_functions.profile_index = NONE;
+	memset(cached_player_profile, NONE, 0x9C);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1686,
+		definition->type == 2,
+		"expected a spinner list widget for 'player settings list' widget");
+	required_profile_count = 3;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1688,
+		definition->child_count == 0 || definition->child_count == required_profile_count,
+		"expected either 1 or 3 list items for 'player settings list' widget");
+	/* port: room for 100 profile indices, a long each (400 bytes on the Xbox;
+	twice that where a long is 8 bytes) */
+	widget->parameters.list.list_items = ui_widget_realloc(widget->parameters.list.list_items, (word)(100 * sizeof(int32_t)),
+		"c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1693);
+	if (widget->parameters.list.list_items)
+	{
+		if (definition->child_count != required_profile_count)
+		{
+			profile_count = 100;
+			include_default = TRUE;
+		}
+		else
+		{
+			profile_count = 100;
+			include_default = FALSE;
+		}
+		player_profiles_enumerate_available_to_local_player_index(
+			widget->local_player_index,
+			&profile_count,
+			widget->parameters.list.list_items,
+			include_default);
+		if (definition->child_count == required_profile_count && (word)profile_count < (word)required_profile_count)
+		{
+			int32_t remaining_profile_count;
+			int32_t profile_offset;
+
+			profile_offset = (word)profile_count * sizeof(int32_t);
+			remaining_profile_count = (word)(required_profile_count - (word)profile_count);
+			do
+			{
+				*(int32_t *)((byte *)widget->parameters.list.list_items + profile_offset) = NONE;
+				profile_count++;
+				profile_offset += sizeof(int32_t);
+			} while (--remaining_profile_count);
+		}
+		widget->parameters.list.number_of_items = (word)profile_count;
+		last_profile_index = player_ui_get_player1_last_used_profile_index();
+		/* port: the one player 1 last used, else (with none: a profile made
+		or renamed in Settings) the first of the player's own; the list began
+		on the built-in Default, whose empty name multiplayer refuses */
+		profile_index = player_profile_list_start(widget->parameters.list.list_items,
+			(short)widget->parameters.list.number_of_items, last_profile_index);
+		/* port: Stubbs mode's TWO PLAYER: player 2's list starts on a
+		profile of his own, not on the one player 1 just chose
+		(port/linux/game/stubbs_multiplayer.c) */
+		if (stubbs_mode_active())
+		{
+			short own = stubbs_multiplayer_profile_list_start((short)widget->local_player_index,
+				widget->parameters.list.list_items, (short)widget->parameters.list.number_of_items);
+
+			if (own != NONE)
+				profile_index = own;
+		}
+		if (profile_index != NONE)
+			widget->parameters.list.selected_index = (short)profile_index;
+	}
+	return TRUE;
+}
+
+static boolean player_profile_set_for_game_3wide(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile profile;
+	struct ui_widget_definition *definition;
+	struct widget_instance *spinner;
+	int32_t profile_index;
+	int32_t *profile_indices;
+
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1763,
+		event && event->controller_index != NONE,
+		"setting a player profile requires a valid controller index");
+	definition = ui_widget_definition_get(widget->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1772,
+		definition->type == 0 && definition->child_count >= 3,
+		"expected the player profile select screen to be a container w/ 3 or more children");
+	{
+		struct widget_instance *child = widget->child;
+		definition = ui_widget_definition_get(child->definition_tag_index);
+	}
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1775,
+		definition->type == 2,
+		"expected a spinner list widget for 'player profile list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1776,
+		definition->child_count == 3,
+		"expected 3 list items for 'player profile list' widget");
+	spinner = widget->child;
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1784,
+		spinner->parameters.list.selected_index >= 0 && spinner->parameters.list.selected_index < (unsigned short)spinner->parameters.list.number_of_items,
+		"invalid multiplayer profile specified from 'player profile list' list widget");
+	profile_indices = spinner->parameters.list.list_items;
+	profile_index = profile_indices[spinner->parameters.list.selected_index];
+	if (profile_index != NONE)
+	{
+		if (!(profile_index & 0x80000000))
+		{
+			display_error_deferred(31, NONE, TRUE, FALSE);
+			ui_play_audio_feedback_sound(4);
+			*widget_deleted = TRUE;
+			return FALSE;
+		}
+		if (player_profile_get(profile_index, &profile))
+		{
+			short local_player_index;
+
+			local_player_index = player_ui_get_single_player_local_player_from_controller(event->controller_index);
+			player_ui_set_active_player_profile(
+				local_player_index,
+				profile_indices[spinner->parameters.list.selected_index],
+				&profile);
+			return TRUE;
+		}
+		error(2, "failed to retrieve user selected player profile");
+		return FALSE;
+	}
+	/* port: Stubbs mode's own (port/linux/game/stubbs_multiplayer.c) */
+	{
+		boolean result;
+
+		if (stubbs_mode_active() && stubbs_multiplayer_profile_chosen(widget, event, widget_deleted, &result))
+			return result;
+	}
+	error(2, "this is not a selectable player profile");
+	ui_play_audio_feedback_sound(4);
+	return FALSE;
+}
+
+static boolean playlist_profile_initialize_indicator_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3450, widget->type == 3, "expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3458, list_item, "expected 'radar display' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3460, option_spinner, "expected 'radar display' option spinner list");
+		switch (*(int32_t *)(profile + 0x24))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3470, list_item, "expected 'other players on radar' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3472, option_spinner, "expected 'other players on radar' option spinner list");
+		switch (*(int32_t *)(profile + 0x20) & 1)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3482, list_item, "expected 'friends on screen' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3484, option_spinner, "expected 'friends on screen' option spinner list");
+		switch ((*(uint32_t *)(profile + 0x20) >> 1) & 1)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean playlist_profile_initialize_item_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct playlist_profile_item_options_prefix *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (struct playlist_profile_item_options_prefix *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3366,
+		widget->type == 3,
+		"expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3374, list_item, "expected 'infinite grenades' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3376, option_spinner, "expected 'infinite grenades' option spinner list");
+		switch ((profile->flags >> 2) & 1)
+		{
+		case 0:
+			option_spinner->parameters.list.selected_index = 1;
+			break;
+		case 1:
+			option_spinner->parameters.list.selected_index = 0;
+			break;
+		default:
+			option_spinner->parameters.list.selected_index = 0;
+			break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3386, list_item, "expected 'vehicle set' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3388, option_spinner, "expected 'vehicle set' option spinner list");
+		switch (profile->vehicle_set)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		case 3: option_spinner->parameters.list.selected_index = 3; break;
+		case 4: option_spinner->parameters.list.selected_index = 4; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3400, list_item, "expected 'weapon set' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3402, option_spinner, "expected 'weapon set' option spinner list");
+		switch (profile->weapon_set)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		case 3: option_spinner->parameters.list.selected_index = 3; break;
+		case 4: option_spinner->parameters.list.selected_index = 4; break;
+		case 5: option_spinner->parameters.list.selected_index = 5; break;
+		case 6: option_spinner->parameters.list.selected_index = 6; break;
+		case 7: option_spinner->parameters.list.selected_index = 7; break;
+		case 8: option_spinner->parameters.list.selected_index = 8; break;
+		case 9: option_spinner->parameters.list.selected_index = 9; break;
+		case 10: option_spinner->parameters.list.selected_index = 10; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3421, list_item, "expected 'starting equipment' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3423, option_spinner, "expected 'starting equpiment' option spinner list");
+		switch ((profile->flags >> 5) & 1)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; return TRUE;
+		case 1: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		default: option_spinner->parameters.list.selected_index = 0; return TRUE;
+		}
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean player_profile_initialize_advanced_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = player_ui_get_edit_player_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3844, widget->type == 3, "expected column list for advanced controller settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3852, list_item, "expected 'invert joystick' list item");
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (profile->controller_settings.invert_look)
+		{
+		case FALSE: option_spinner->parameters.list.selected_index = 1; break;
+		case TRUE: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		if (profile->controller_settings.look_sensitivity > 0 && profile->controller_settings.look_sensitivity <= 10)
+			option_spinner->parameters.list.selected_index = profile->controller_settings.look_sensitivity - 1;
+		else
+			option_spinner->parameters.list.selected_index = 0;
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (profile->controller_settings.vibration_disabled)
+		{
+		case FALSE: option_spinner->parameters.list.selected_index = 0; break;
+		case TRUE: option_spinner->parameters.list.selected_index = 1; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (profile->controller_settings.flight_stick_aircraft_controls)
+		{
+		case FALSE: option_spinner->parameters.list.selected_index = 1; break;
+		case TRUE: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		option_spinner = advanced_controller_option_spinner(list_item);
+		if (!option_spinner)
+			return TRUE;
+		switch (profile->controller_settings.autocenter)
+		{
+		case FALSE: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		case TRUE: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable player profile");
+	return FALSE;
+}
+
+static boolean player_profile_change_controller_settings(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = player_ui_get_edit_player_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3933, widget->type == 3, "expected column list for controller settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3941, list_item, "expected 'joystick config' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3943, option_spinner, "expected 'joystick config' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case _joystick_preset_standard: profile->controller_settings.joystick_preset = _joystick_preset_standard; break;
+		case _joystick_preset_south_paw: profile->controller_settings.joystick_preset = _joystick_preset_south_paw; break;
+		case _joystick_preset_legacy: profile->controller_settings.joystick_preset = _joystick_preset_legacy; break;
+		case _joystick_preset_legacy_south_paw: profile->controller_settings.joystick_preset = _joystick_preset_legacy_south_paw; break;
+		default: error(2, "unknown option selected for joystick config"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3954, list_item, "expected 'button config' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3956, option_spinner, "expected 'button config' option spinner list");
+		/* (Bumper Jumper shown as the first layout on a list without it: left
+		as it is unless the player stepped the spinner, Default included) */
+		if (g_button_preset_kept_index != NONE &&
+			profile->controller_settings.button_preset >= _button_preset_bumper_jumper &&
+			g_list_widget_watched == option_spinner &&
+			!g_list_widget_watched_stepped)
+			return TRUE;
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case _button_preset_standard: profile->controller_settings.button_preset = _button_preset_standard; return TRUE;
+		case _button_preset_swap_triggers: profile->controller_settings.button_preset = _button_preset_swap_triggers; return TRUE;
+		case _button_preset_swap_a_and_left_trigger: profile->controller_settings.button_preset = _button_preset_swap_a_and_left_trigger; return TRUE;
+		case _button_preset_swap_b_and_left_trigger: profile->controller_settings.button_preset = _button_preset_swap_b_and_left_trigger; return TRUE;
+		case _button_preset_swap_b_and_right_thumb: profile->controller_settings.button_preset = _button_preset_swap_b_and_right_thumb; return TRUE;
+		case _button_preset_bumper_jumper: profile->controller_settings.button_preset = _button_preset_bumper_jumper; return TRUE;
+		case _button_preset_custom: profile->controller_settings.button_preset = _button_preset_custom; return TRUE;
+		default: error(2, "unknown button config option selected"); return TRUE;
+		}
+	}
+	error(2, "failed to retrieve editable player profile");
+	return FALSE;
+}
+
+
+static boolean playlist_profile_initialize_racing_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3162, widget->type == 3, "expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3170, list_item, "expected 'team scoring' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3172, option_spinner, "expected 'team scoring' option spinner list");
+		switch (*(int32_t *)(profile + 0x50))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3182, list_item, "expected 'race type' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3184, option_spinner, "expected 'race type' option spinner list");
+		switch (*(int32_t *)(profile + 0x4C))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3194, list_item, "expected 'laps to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3196, option_spinner, "expected 'laps to win' option spinner list");
+		switch (*(int32_t *)(profile + 0x40))
+		{
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		case 3: option_spinner->parameters.list.selected_index = 1; break;
+		case 5: option_spinner->parameters.list.selected_index = 2; break;
+		case 10: option_spinner->parameters.list.selected_index = 3; break;
+		case 15: option_spinner->parameters.list.selected_index = 4; break;
+		case 25: option_spinner->parameters.list.selected_index = 5; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3209, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3211, option_spinner, "expected 'teams' option spinner list");
+		switch (profile[0x1C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+
+static boolean playlist_profile_initialize_slayer_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2943, widget->type == 3, "expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2951, list_item, "expected 'death bonus' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2953, option_spinner, "expected 'death bonus' option spinner list");
+		switch (profile[0x4C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2962, list_item, "expected 'kill in order' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2964, option_spinner, "expected 'kill in order' option spinner list");
+		switch (profile[0x4E])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2973, list_item, "expected 'kill penalty' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2975, option_spinner, "expected 'kill penalty' option spinner list");
+		switch (profile[0x4D])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2984, list_item, "expected 'kills to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2986, option_spinner, "expected 'kills to win' option spinner list");
+		switch (*(int32_t *)(profile + 0x40))
+		{
+		case 5: option_spinner->parameters.list.selected_index = 0; break;
+		case 10: option_spinner->parameters.list.selected_index = 1; break;
+		case 15: option_spinner->parameters.list.selected_index = 2; break;
+		case 25: option_spinner->parameters.list.selected_index = 3; break;
+		case 50: option_spinner->parameters.list.selected_index = 4; break;
+		/* port: higher, for big games (ui_widget.c's kills_to_win_extra_strings) */
+		case 75: option_spinner->parameters.list.selected_index = 5; break;
+		case 100: option_spinner->parameters.list.selected_index = 6; break;
+		case 150: option_spinner->parameters.list.selected_index = 7; break;
+		case 200: option_spinner->parameters.list.selected_index = 8; break;
+		case 250: option_spinner->parameters.list.selected_index = 9; break;
+		case 500: option_spinner->parameters.list.selected_index = 10; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2998, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3000, option_spinner, "expected 'teams' option spinner list");
+#ifdef HALO_GAME_BROWSER
+		playlist_profile_mode_row(list_item->next, 0, FALSE);
+#endif
+		switch (profile[0x1C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+
+static boolean playlist_profile_initialize_ctf_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2797, widget->type == 3, "expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2805, list_item, "expected 'assault' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2807, option_spinner, "expected 'assault' option spinner list");
+		switch (profile[0x4C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2816, list_item, "expected 'single flag' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2818, option_spinner, "expected 'single flag' option spinner list");
+		switch (*(int32_t *)(profile + 0x50))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 0x708: option_spinner->parameters.list.selected_index = 1; break;
+		case 0xE10: option_spinner->parameters.list.selected_index = 2; break;
+		case 0x1518: option_spinner->parameters.list.selected_index = 3; break;
+		case 0x2328: option_spinner->parameters.list.selected_index = 4; break;
+		case 0x4650: option_spinner->parameters.list.selected_index = 5; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2831, list_item, "expected 'flag must reset' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2833, option_spinner, "expected 'flag must reset' option spinner list");
+		switch (profile[0x4E])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2842, list_item, "expected 'flag at home to score' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2844, option_spinner, "expected 'flag at home to score' option spinner list");
+		switch (profile[0x4F])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2853, list_item, "expected 'captures to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2855, option_spinner, "expected 'captures to win' option spinner list");
+		switch (*(int32_t *)(profile + 0x40))
+		{
+		case 1: option_spinner->parameters.list.selected_index = 0; return TRUE;
+		case 3: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		case 5: option_spinner->parameters.list.selected_index = 2; return TRUE;
+		case 10: option_spinner->parameters.list.selected_index = 3; return TRUE;
+		case 15: option_spinner->parameters.list.selected_index = 4; return TRUE;
+		default: option_spinner->parameters.list.selected_index = 0; return TRUE;
+		}
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean playlist_profile_initialize_koth_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2883, widget->type == 3, "expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2891, list_item, "expected 'moving hill' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2893, option_spinner, "expected 'moving hill' option spinner list");
+		switch (profile[0x4C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2902, list_item, "expected 'score to win' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2904, option_spinner, "expected 'score to win' option spinner list");
+		switch (*(int32_t *)(profile + 0x40))
+		{
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		case 2: option_spinner->parameters.list.selected_index = 1; break;
+		case 5: option_spinner->parameters.list.selected_index = 2; break;
+		case 10: option_spinner->parameters.list.selected_index = 3; break;
+		case 15: option_spinner->parameters.list.selected_index = 4; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2916, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2918, option_spinner, "expected 'teams' option spinner list");
+		switch (profile[0x1C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+static boolean playlist_profile_initialize_oddball_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3025, widget->type == 3, "expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3033, list_item, "expected 'trait with ball' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3035, option_spinner, "expected 'trait with ball' option spinner list");
+		switch (*(int32_t *)(profile + 0x54))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		case 3: option_spinner->parameters.list.selected_index = 3; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3046, list_item, "expected 'trait without ball' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3048, option_spinner, "expected 'trait without ball' option spinner list");
+		switch (*(int32_t *)(profile + 0x58))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		case 3: option_spinner->parameters.list.selected_index = 3; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3059, list_item, "expected 'speed with ball' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3061, option_spinner, "expected 'speed with ball' option spinner list");
+		switch (*(int32_t *)(profile + 0x50))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3071, list_item, "expected 'ball type' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3073, option_spinner, "expected 'ball type' option spinner list");
+		switch (*(int32_t *)(profile + 0x5C))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 2: option_spinner->parameters.list.selected_index = 2; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3083, list_item, "expected 'random start' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3085, option_spinner, "expected 'random start' option spinner list");
+		switch (profile[0x4C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3094, list_item, "expected 'ball spawn count' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3096, option_spinner, "expected 'ball spawn count' option spinner list");
+		if (*(int32_t *)(profile + 0x60) > 0 && *(int32_t *)(profile + 0x60) <= 16)
+			option_spinner->parameters.list.selected_index = (short)(*(int32_t *)(profile + 0x60) - 1);
+		else
+			option_spinner->parameters.list.selected_index = 0;
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3121, list_item, "expected 'score to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3123, option_spinner, "expected 'score to win' option spinner list");
+		switch (*(int32_t *)(profile + 0x40))
+		{
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		case 2: option_spinner->parameters.list.selected_index = 1; break;
+		case 5: option_spinner->parameters.list.selected_index = 2; break;
+		case 10: option_spinner->parameters.list.selected_index = 3; break;
+		case 15: option_spinner->parameters.list.selected_index = 4; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3135, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3137, option_spinner, "expected 'teams' option spinner list");
+		switch (profile[0x1C])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; return TRUE;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+static boolean playlist_profile_initialize_player_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+	int32_t maximum_health;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3237, widget->type == 3, "expected column list for multiplayer game settings widget");
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3245, list_item, "expected 'number of lives' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3247, option_spinner, "expected 'number of lives' option spinner list");
+		switch (*(int32_t *)(profile + 0x38))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		case 3: option_spinner->parameters.list.selected_index = 2; break;
+		case 5: option_spinner->parameters.list.selected_index = 3; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3258, list_item, "expected 'maximum health' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3260, option_spinner, "expected 'maximum health' option spinner list");
+		maximum_health = -5 - (int32_t)(*(float *)(profile + 0x3C) * -10.0f);
+		switch (maximum_health)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 5: option_spinner->parameters.list.selected_index = 1; break;
+		case 10: option_spinner->parameters.list.selected_index = 2; break;
+		case 15: option_spinner->parameters.list.selected_index = 3; break;
+		case 25: option_spinner->parameters.list.selected_index = 4; break;
+		case 35: option_spinner->parameters.list.selected_index = 5; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3273, list_item, "expected 'shields' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3275, option_spinner, "expected 'shields' option spinner list");
+		switch ((*(uint32_t *)(profile + 0x20) >> 3) & 1)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 1: option_spinner->parameters.list.selected_index = 1; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3285, list_item, "expected 'respawn time' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3287, option_spinner, "expected 'respawn time' option spinner list");
+		switch (*(int32_t *)(profile + 0x30))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 150: option_spinner->parameters.list.selected_index = 1; break;
+		case 300: option_spinner->parameters.list.selected_index = 2; break;
+		case 450: option_spinner->parameters.list.selected_index = 3; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3298, list_item, "expected 'respawn time growth' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3300, option_spinner, "expected 'respawn time growth' option spinner list");
+		switch (*(int32_t *)(profile + 0x2C))
+		{
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 150: option_spinner->parameters.list.selected_index = 1; break;
+		case 300: option_spinner->parameters.list.selected_index = 2; break;
+		case 450: option_spinner->parameters.list.selected_index = 3; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3311, list_item, "expected 'odd man out' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3313, option_spinner, "expected 'odd man out' option spinner list");
+		switch (profile[0x28])
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3322, list_item, "expected 'invisible players' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3324, option_spinner, "expected 'invisible players' option spinner list");
+		switch ((*(uint32_t *)(profile + 0x20) >> 4) & 1)
+		{
+		case 0: option_spinner->parameters.list.selected_index = 1; break;
+		case 1: option_spinner->parameters.list.selected_index = 0; break;
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 3335, list_item, "expected 'suicide penalty' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		switch (*(int32_t *)(profile + 0x34))
+		{
+		default: option_spinner->parameters.list.selected_index = 0; break;
+		case 0: option_spinner->parameters.list.selected_index = 0; break;
+		case 150: option_spinner->parameters.list.selected_index = 1; break;
+		case 300: option_spinner->parameters.list.selected_index = 2; break;
+		case 450: option_spinner->parameters.list.selected_index = 3; break;
+		}
+#ifdef HALO_GAME_BROWSER
+		playlist_profile_mode_row(list_item->next, 1, FALSE);
+#endif
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+static boolean playlist_profile_change_oddball_rules(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	struct widget_instance *list_item;
+	struct widget_instance *option_spinner;
+	int32_t selected_index;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2270, list_item, "expected 'trait with ball' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2272, option_spinner, "expected 'trait with ball' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x54) = 0; break;
+		case 1: *(int32_t *)(profile + 0x54) = 1; break;
+		case 2: *(int32_t *)(profile + 0x54) = 2; break;
+		case 3: *(int32_t *)(profile + 0x54) = 3; break;
+		default: error(2, "unknown option selected in 'trait with ball' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2283, list_item, "expected 'trait without ball' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2285, option_spinner, "expected 'trait without ball' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x58) = 0; break;
+		case 1: *(int32_t *)(profile + 0x58) = 1; break;
+		case 2: *(int32_t *)(profile + 0x58) = 2; break;
+		case 3: *(int32_t *)(profile + 0x58) = 3; break;
+		default: error(2, "unknown option selected in 'trait without ball' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2296, list_item, "expected 'speed with ball' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2298, option_spinner, "expected 'speed with ball' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x50) = 1; break;
+		case 1: *(int32_t *)(profile + 0x50) = 0; break;
+		case 2: *(int32_t *)(profile + 0x50) = 2; break;
+		default: error(2, "unknown option selected in 'speed with ball' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2308, list_item, "expected 'ball type' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2310, option_spinner, "expected 'ball type' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x5C) = 0; break;
+		case 1: *(int32_t *)(profile + 0x5C) = 1; break;
+		case 2: *(int32_t *)(profile + 0x5C) = 2; break;
+		default: error(2, "unknown option selected in 'ball type' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2320, list_item, "expected 'random start' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2322, option_spinner, "expected 'random start' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x4C] = 1; break;
+		case 1: profile[0x4C] = 0; break;
+		default: error(2, "unknown option selected in 'random start' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2331, list_item, "expected 'ball spawn count' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2333, option_spinner, "expected 'ball spawn count' option spinner list");
+		selected_index = option_spinner->parameters.list.selected_index;
+		if (selected_index >= 0 && selected_index <= 15)
+			*(int32_t *)(profile + 0x60) = selected_index + 1;
+		else
+			error(2, "unknown option selected in 'ball spawn count' option spinner list");
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2358, list_item, "expected 'score to win' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2360, option_spinner, "expected 'score to win' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x40) = 1; break;
+		case 1: *(int32_t *)(profile + 0x40) = 2; break;
+		case 2: *(int32_t *)(profile + 0x40) = 5; break;
+		case 3: *(int32_t *)(profile + 0x40) = 10; break;
+		case 4: *(int32_t *)(profile + 0x40) = 15; break;
+		default: error(2, "unknown option selected in 'score to win' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2372, list_item, "expected 'teams' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2374, option_spinner, "expected 'teams' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x1C] = 1; break;
+		case 1: profile[0x1C] = 0; break;
+		default: error(2, "unknown option selected in 'teams' option spinner list"); break;
+		}
+
+		ui_widgets_pop_stack(widget->local_player_index);
+		return TRUE;
+	}
+	error(2, "failed to retrieve editable game variant");
+	return FALSE;
+}
+
+static boolean playlist_profile_change_player_options(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	byte *profile;
+	boolean result = TRUE;
+
+	profile = (byte *)player_ui_get_edit_playlist_profile();
+	if (profile)
+	{
+		struct widget_instance *list_item;
+		struct widget_instance *option_spinner;
+
+		list_item = widget->child;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2483, list_item, "expected 'number of lives' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2485, option_spinner, "expected 'number of lives' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x38) = 0; break;
+		case 1: *(int32_t *)(profile + 0x38) = 1; break;
+		case 2: *(int32_t *)(profile + 0x38) = 3; break;
+		case 3: *(int32_t *)(profile + 0x38) = 5; break;
+		default: error(2, "unknown option selected in 'number of lives' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2496, list_item, "expected 'maximum health' list item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2498, option_spinner, "expected 'maximum health' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(float *)(profile + 0x3C) = 0.5f; break;
+		case 1: *(float *)(profile + 0x3C) = 1.0f; break;
+		case 2: *(float *)(profile + 0x3C) = 1.5f; break;
+		case 3: *(float *)(profile + 0x3C) = 2.0f; break;
+		case 4: *(float *)(profile + 0x3C) = 3.0f; break;
+		case 5: *(float *)(profile + 0x3C) = 4.0f; break;
+		default: error(2, "unknown option selected in 'maximum health' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2511, list_item, "expected 'shields' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2513, option_spinner, "expected 'shields' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(uint32_t *)(profile + 0x20) &= ~8UL; break;
+		case 1: *(uint32_t *)(profile + 0x20) |= 8UL; break;
+		default: error(2, "unknown option selected in 'shields' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2522, list_item, "expected 'respawn time' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2524, option_spinner, "expected 'respawn time' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x30) = 0; break;
+		case 1: *(int32_t *)(profile + 0x30) = 150; break;
+		case 2: *(int32_t *)(profile + 0x30) = 300; break;
+		case 3: *(int32_t *)(profile + 0x30) = 450; break;
+		default: error(2, "unknown option selected in 'respawn time' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2535, list_item, "expected 'respawn time growth' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2537, option_spinner, "expected 'respawn time growth' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(int32_t *)(profile + 0x2C) = 0; break;
+		case 1: *(int32_t *)(profile + 0x2C) = 150; break;
+		case 2: *(int32_t *)(profile + 0x2C) = 300; break;
+		case 3: *(int32_t *)(profile + 0x2C) = 450; break;
+		default: error(2, "unknown option selected in 'respawn time growth' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2548, list_item, "expected 'odd man out' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2550, option_spinner, "expected 'odd man out' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: profile[0x28] = TRUE; break;
+		case 1: profile[0x28] = FALSE; break;
+		default: error(2, "unknown option selected in 'odd man out' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2559, list_item, "expected 'invisible players' item");
+		option_spinner = list_item->child;
+		while (option_spinner && option_spinner->type != 2)
+			option_spinner = option_spinner->next;
+		match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2561, option_spinner, "expected 'invisible players' option spinner list");
+		switch (option_spinner->parameters.list.selected_index)
+		{
+		case 0: *(uint32_t *)(profile + 0x20) |= 0x10UL; break;
+		case 1: *(uint32_t *)(profile + 0x20) &= ~0x10UL; break;
+		default: error(2, "unknown option selected in 'invisible players' option spinner list"); break;
+		}
+
+		list_item = list_item->next;
+		if (list_item)
+		{
+			option_spinner = list_item->child;
+			while (option_spinner && option_spinner->type != 2)
+				option_spinner = option_spinner->next;
+			match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 2574, option_spinner, "expected 'suicide penalty' option spinner list");
+			switch (option_spinner->parameters.list.selected_index)
+			{
+			case 0: *(int32_t *)(profile + 0x34) = 0; break;
+			case 1: *(int32_t *)(profile + 0x34) = 150; break;
+			case 2: *(int32_t *)(profile + 0x34) = 300; break;
+			case 3: *(int32_t *)(profile + 0x34) = 450; break;
+			default: error(2, "unknown option selected in 'suicide penalty' option spinner list"); break;
+			}
+#ifdef HALO_GAME_BROWSER
+			playlist_profile_mode_row(list_item->next, 1, TRUE);
+#endif
+		}
+	}
+	else
+	{
+		error(2, "failed to retrieve editable game variant");
+		result = FALSE;
+	}
+	return result;
+}
+
+/* port: a select screen's list. The Xbox's menus make the screen a
+container of three, the spinner list first; a map pack's own menus (Halo
+CE+'s) add widgets of their own, so it is the screen's first spinner list,
+wherever it is (else its first child, as the Xbox's code took it, for the
+asserts that follow to name) */
+static struct widget_instance *select_screen_list(
+	struct widget_instance *screen)
+{
+	struct widget_instance *child;
+
+	for (child = screen->child; child; child = child->next)
+	{
+		if (ui_widget_definition_get(child->definition_tag_index)->type == 2)
+			return child;
+	}
+	return screen->child;
+}
+
+/* port: the select screen in its wrapper: the wrapper's one child on the
+Xbox's menus; a map pack's own (Halo CE+'s gametype select) add widgets
+beside it, so it is the first child with a spinner list (else the first
+child, as above) */
+static struct widget_instance *select_wrapper_screen(
+	struct widget_instance *wrapper)
+{
+	struct widget_instance *child;
+
+	for (child = wrapper->child; child; child = child->next)
+	{
+		struct widget_instance *list = select_screen_list(child);
+
+		if (list && ui_widget_definition_get(list->definition_tag_index)->type == 2)
+			return child;
+	}
+	return wrapper->child;
+}
+
+static boolean multiplayer_level_select(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	char automation_map_name[64];
+	char *map_name;
+	FILE *file;
+	struct widget_instance *level_select_screen;
+	struct widget_instance *level_list;
+	struct ui_widget_definition *definition;
+	int32_t level_index;
+
+	definition = ui_widget_definition_get(widget->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1280,
+		definition->child_count >= 1,
+		"expected a wrapper widget around the multiplayer level select screen");
+	level_select_screen = select_wrapper_screen(widget);
+	definition = ui_widget_definition_get(level_select_screen->definition_tag_index);
+	/* port: a container w/ the list (a map pack's own menus add children
+	of their own: select_screen_list) */
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1285,
+		definition->type == 0 && definition->child_count >= 1,
+		"expected the multiplayer level select screen to be a container w/ a list");
+	level_list = select_screen_list(level_select_screen);
+	definition = ui_widget_definition_get(level_list->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1288,
+		definition->type == 2,
+		"expected a spinner list widget for 'multiplayer level list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1289,
+		definition->child_count == 3,
+		"expected 3 list items for 'multiplayer level list' widget");
+#ifdef HALO_MAP_LIST
+	/* port: the menus' map list */
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1298,
+		level_list->parameters.list.selected_index >= 0 &&
+			level_list->parameters.list.selected_index < ui_map_list_count_with_campaign(),
+		"invalid multiplayer level specified from 'multiplayer level list' list widget");
+	map_name = ui_map_list_names()[level_list->parameters.list.selected_index];
+#ifdef UI_COOP_HOSTING
+	/* (a campaign level: a network co-op game, which goes on to GAME SETUP
+	rather than the gametypes: menu_functions.c; on a console, to the lobby) */
+	if (ui_map_list_row_is_campaign(level_list->parameters.list.selected_index))
+		return host_cooperative_choose(widget, map_name, widget_deleted);
+#endif
+#else
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1298,
+		level_list->parameters.list.selected_index >= 0 && level_list->parameters.list.selected_index < 13,
+		"invalid multiplayer level specified from 'multiplayer level list' list widget");
+	map_name = event_handler_functions.multiplayer_levels[level_list->parameters.list.selected_index];
+#endif
+	/* port: the developers' automation file, which a console reads only
+	with its developer tools (a failed open at each map's start) */
+#ifndef HALO_CONSOLE_NO_DEBUG_TOOLS
+	file = fopen("d:\\map_automation.txt", "r");
+#else
+	file = NULL;
+#endif
+	if (file)
+	{
+		fgets(automation_map_name, sizeof(automation_map_name), file);
+		automation_map_name[sizeof(automation_map_name) - 1] = 0;
+		strtok(automation_map_name, "\n\r \t");
+		map_name = automation_map_name;
+		fclose(file);
+	}
+	/* port: a map of a build this version does not play with others (its
+	objects would not be the same as theirs): said, and the list stays */
+	{
+		char build[0x20];
+
+		if (global_network_game_server_get() && !network_game_is_splitscreen_local() &&
+			!cache_files_map_plays_multiplayer(map_name, build))
+		{
+			cache_files_show_multiplayer_unavailable(map_name, build);
+			return FALSE;
+		}
+	}
+	/* port: nor a map on Chupathingy maps' blacklist: said, and the list
+	stays (cache_files_map_host_refused; alone or in split screen it plays) */
+	if (global_network_game_server_get() && !network_game_is_splitscreen_local() &&
+		!ui_widget_port_map_hostable(map_name))
+	{
+		return FALSE;
+	}
+	/* port: nor an MCC map that can't be played here: said, and the list
+	stays (mcc_ui.c) */
+	if (!mcc_ui_map_pick(map_name, event ? event->controller_index : 0))
+		return FALSE;
+	main_set_multiplayer_map_name(map_name);
+	game_engine_override_map_name(map_name);
+	{
+		void *server = global_network_game_server_get();
+		if (server)
+			network_game_server_change_map_name(server, map_name);
+	}
+#ifdef HALO_MAP_LIST
+	level_index = ui_map_list_find(map_name);
+	if (level_index != NONE)
+		saved_game_file_remember_last_used_multiplayer_map(ui_map_list_names()[level_index]);
+#else
+	for (level_index = 0; level_index < 13; level_index++)
+	{
+		if (!_stricmp(map_name, event_handler_functions.multiplayer_levels[level_index]))
+		{
+			saved_game_file_remember_last_used_multiplayer_map(event_handler_functions.multiplayer_levels[level_index]);
+			break;
+		}
+	}
+#endif
+	return TRUE;
+}
+
+boolean playlist_profile_get(
+	int32_t profile_index,
+	struct game_variant *profile);
+
+static boolean multiplayer_profile_set_for_game(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct game_variant profile;
+	char variant_name[128];
+	struct game_variant automation_profile;
+	struct game_variant empty_profile;
+	struct game_variant temporary_profile;
+	char directory_path[256];
+	struct widget_instance *profile_select_screen;
+	struct widget_instance *profile_list;
+	struct ui_widget_definition *definition;
+	int32_t profile_index;
+	void *server;
+	FILE *file;
+
+	definition = ui_widget_definition_get(widget->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1465,
+		definition->child_count >= 1,
+		"expected a wrapper widget around the multiplayer profile select screen");
+	profile_select_screen = select_wrapper_screen(widget);
+	definition = ui_widget_definition_get(profile_select_screen->definition_tag_index);
+	/* port: as the level select screen's */
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1470,
+		definition->type == 0 && definition->child_count >= 1,
+		"expected the multiplayer profile select screen to be a container w/ a list");
+	profile_list = select_screen_list(profile_select_screen);
+	definition = ui_widget_definition_get(profile_list->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1473,
+		definition->type == 2,
+		"expected a spinner list widget for 'multiplayer profile list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1474,
+		definition->child_count == 3,
+		"expected 3 list items for 'multiplayer profile list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 1483,
+		profile_list->parameters.list.selected_index >= 0 &&
+		profile_list->parameters.list.selected_index < (unsigned short)profile_list->parameters.list.number_of_items,
+		"invalid multiplayer profile specified from 'multiplayer profile list' list widget");
+	profile_index = ((int32_t *)profile_list->parameters.list.list_items)[profile_list->parameters.list.selected_index];
+	if (profile_index == NONE)
+	{
+		ui_play_audio_feedback_sound(4);
+		return FALSE;
+	}
+	if (!(profile_index & 0x80000000))
+	{
+		display_error_deferred(31, NONE, TRUE, FALSE);
+		ui_play_audio_feedback_sound(4);
+		return FALSE;
+	}
+	if (playlist_profile_get(profile_index, &profile))
+	{
+		server = global_network_game_server_get();
+		if (saved_game_file_get_path_to_enclosing_directory(profile_index, directory_path))
+			saved_game_file_remember_last_used_multiplayer_variant_directory(directory_path);
+		/* port: as map_automation.txt */
+#ifndef HALO_CONSOLE_NO_DEBUG_TOOLS
+		file = fopen("d:\\variant_automation.txt", "r");
+#else
+		file = NULL;
+#endif
+		if (file)
+		{
+			fgets(variant_name, sizeof(variant_name), file);
+			variant_name[sizeof(variant_name) - 1] = 0;
+			strtok(variant_name, "\n\r \t");
+			memset(&empty_profile, 0, sizeof(empty_profile));
+			automation_profile = *game_engine_get_variant_by_name(&temporary_profile, variant_name);
+			if (memcmp(&automation_profile, &empty_profile, sizeof(automation_profile)))
+				profile = automation_profile;
+			fclose(file);
+		}
+		player_ui_set_game_variant(&profile);
+		/* port: and its PC options (a custom loadout, the vehicles: as the
+		PC menus' choice gives them, ui_widget_port_gametype_choose) */
+		{
+			struct game_variant_options options;
+			byte modes[16];
+
+			if (playlist_profile_get_options(profile_index, &options))
+				player_ui_set_game_variant_options(&options);
+			/* (and its further options, the game modes layer's) */
+			if (playlist_profile_get_mode_options(profile_index, modes))
+				player_ui_set_game_mode_options(modes);
+		}
+		if (server)
+			network_game_server_change_game_variant(server, &profile);
+		return TRUE;
+	}
+	error(2, "failed to retrieve user selected game variant");
+	return FALSE;
+}
+
+
+/* port: Stubbs mode's Load Level: its twelve levels, each available when
+finished, the one after the last finished, or the first; on the saved
+game's level if there is one, else the last one available
+(port/linux/game/stubbs_campaign.c) */
+static boolean solo_level_initialize_list_stubbs(
+	struct widget_instance *widget)
+{
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
+	short level;
+	short selected = 0;
+
+	memset(single_player_level_data, 0, sizeof(single_player_level_data));
+	if (profile_index != event_handler_functions.last_player1_profile_index)
+	{
+		memset(&persistant_game_data_info, 0, sizeof(persistant_game_data_info));
+		persistant_game_data_info.valid = game_state_test_persistent_storage(
+			persistant_game_data_info.map_name,
+			&persistant_game_data_info.difficulty.value,
+			&persistant_game_data_info.corrupted);
+		event_handler_functions.last_player1_profile_index = profile_index;
+	}
+	for (level = 0; level < STUBBS_CAMPAIGN_LEVEL_COUNT; level++)
+	{
+		uint32_t flags = stubbs_campaign_level_flags(0, level);
+
+		single_player_level_data[level].map_name = ui_single_player_level(level);
+		if (stubbs_campaign_level_available(0, level))
+		{
+			single_player_level_data[level].available = TRUE;
+			single_player_level_data[level].unknown5 = (flags >> 1) & 1;
+			single_player_level_data[level].unknown6 = (flags >> 2) & 1;
+			single_player_level_data[level].unknown7 = (flags >> 3) & 1;
+			selected = level;
+		}
+	}
+	persistant_game_data_info.map_name[0xFF] = 0;
+	if (persistant_game_data_info.valid == TRUE)
+	{
+		level = main_get_solo_level_from_name(persistant_game_data_info.map_name);
+		if (level == NONE)
+			persistant_game_data_info.valid = FALSE;
+		else
+		{
+			persistant_game_data_info.map_index = (byte)level;
+			persistant_game_data_info.difficulty.value = PIN(persistant_game_data_info.difficulty.value, 0, 3);
+			selected = level;
+		}
+	}
+	widget->parameters.list.list_items = single_player_level_data;
+	widget->parameters.list.number_of_items = STUBBS_CAMPAIGN_LEVEL_COUNT;
+	widget->parameters.list.selected_index = selected;
+	return TRUE;
+}
+
+static boolean solo_level_initialize_list_single_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	struct player_profile profile;
+	short highest_level;
+	short highest_difficulty;
+	struct ui_widget_definition *definition;
+	int32_t profile_index;
+	int32_t level_index;
+
+	if (player_spawn_count >= 2)
+	{
+		memset(&persistant_game_data_info, 0, sizeof(persistant_game_data_info));
+		solo_level_initialize_list_coop(widget, event, widget_deleted);
+		return TRUE;
+	}
+
+	/* port: Stubbs mode's twelve levels (above) */
+	if (stubbs_mode_active())
+		return solo_level_initialize_list_stubbs(widget);
+
+	profile_index = player_ui_get_active_player_profile_index(0);
+	memset(single_player_level_data, 0, sizeof(single_player_level_data));
+	if (profile_index != event_handler_functions.last_player1_profile_index)
+	{
+		memset(&persistant_game_data_info, 0, sizeof(persistant_game_data_info));
+		persistant_game_data_info.valid = game_state_test_persistent_storage(
+			persistant_game_data_info.map_name,
+			&persistant_game_data_info.difficulty.value,
+			&persistant_game_data_info.corrupted);
+		event_handler_functions.last_player1_profile_index = profile_index;
+	}
+
+	player_ui_get_active_player_profile(0, &profile);
+	player_profile_get_highest_completed_solo_level(&profile, &highest_level, &highest_difficulty);
+	for (level_index = 0; level_index < 10; level_index++)
+	{
+		uint32_t level_flags;
+
+		single_player_level_data[level_index].map_name =
+			ui_single_player_level(level_index);
+		if (profile.single_player_map_flags[level_index] || level_index == highest_level + 1 || level_index == 0)
+		{
+			level_flags = (char)profile.single_player_map_flags[level_index];
+			single_player_level_data[level_index].unknown5 = (level_flags >> 1) & 1;
+			single_player_level_data[level_index].available = TRUE;
+			single_player_level_data[level_index].unknown6 = (level_flags >> 2) & 1;
+			single_player_level_data[level_index].unknown7 = (level_flags >> 3) & 1;
+		}
+	}
+
+	definition = ui_widget_definition_get(widget->definition_tag_index);
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 603,
+		definition->type == 2,
+		"expected a spinner list widget for 'solo level list' widget");
+	match_vassert("c:\\halo\\SOURCE\\interface\\ui_widget_event_handler_functions.c", 604,
+		definition->child_count == 3,
+		"expected 3 list items for 'solo level list' widget");
+	widget->parameters.list.list_items = single_player_level_data;
+	widget->parameters.list.number_of_items = 10;
+	widget->parameters.list.selected_index = PIN(player_ui_get_last_single_player_level_played(0), 0, 9);
+#ifdef HALO_MAP_LIST
+	/* port: the MCC catalog's campaign maps after the ten levels, then in
+	the Chupathingy menus the other campaign maps found, as the menus' map
+	lists have them (their cards: ui_widget_game_data_input_functions.c) */
+	{
+		extern short ui_widget_port_mcc_campaign_count(void);
+		extern short ui_widget_port_campaign_maps_count(void);
+		extern char const *config_string(char const *name);
+
+		/* (not in Stubbs mode, whose campaign is its own; the list found
+		anew, for maps added since) */
+		if (!stubbs_mode_active())
+		{
+			ui_map_list_refresh(event_handler_functions.multiplayer_levels);
+			widget->parameters.list.number_of_items = (short)(10 + ui_widget_port_campaign_maps_count());
+		}
+		/* (on the Workshop item the Delta Guide's PLAY handed over: its
+		levels lead the MCC rows, mcc_maps.c) */
+		if (!stubbs_mode_active() && mcc_maps_take_first_focus() && ui_widget_port_mcc_campaign_count())
+			widget->parameters.list.selected_index = 10;
+#ifndef HALO_CONSOLE_NO_DEBUG_TOOLS
+		/* (debug.menu_open's "#singleplayer_last": on the last, for screenshots) */
+		if (strstr(config_string("debug.menu_open"), "#singleplayer_last"))
+			widget->parameters.list.selected_index = (short)(widget->parameters.list.number_of_items - 1);
+#endif
+	}
+#endif
+	/* port: the Shadowrun prototype's rows, only those whose maps are there
+	(its 2005 list names test maps no build has: shadowrun_mode.c), each
+	open */
+	if (shadowrun_mode_active())
+	{
+		short rows = shadowrun_mode_campaign_rows();
+
+		for (level_index = 0; level_index < rows; level_index++)
+			single_player_level_data[level_index].available = TRUE;
+		widget->parameters.list.number_of_items = rows;
+		widget->parameters.list.selected_index = PIN(widget->parameters.list.selected_index, 0, rows - 1);
+	}
+
+	if (persistant_game_data_info.valid == TRUE)
+	{
+		persistant_game_data_info.map_name[0xFF] = 0;
+		for (level_index = 0; level_index < 10; level_index++)
+		{
+			if (_stricmp(persistant_game_data_info.map_name,
+				ui_single_player_level(level_index)) == 0)
+			{
+				struct persistent_game_difficulty difficulty = persistant_game_data_info.difficulty;
+				persistant_game_data_info.map_index = (byte)level_index;
+				if (difficulty.value < 0)
+					persistant_game_data_info.difficulty.value = 0;
+				else
+				{
+					persistant_game_data_info.difficulty.value = 3;
+					if (difficulty.value <= 3)
+						persistant_game_data_info.difficulty.value = difficulty.value;
+				}
+				break;
+			}
+		}
+		if (level_index != 10)
+			return TRUE;
+		persistant_game_data_info.valid = FALSE;
+		return TRUE;
+	}
+	else if (persistant_game_data_info.corrupted == TRUE)
+	{
+		profile_index = player_ui_get_active_player_profile_index(0);
+		if (profile_index != NONE)
+		{
+			if (event_handler_functions.unknown3C == NONE)
+			{
+				display_error_deferred(39, NONE, TRUE, FALSE);
+				event_handler_functions.unknown3C = profile_index;
+			}
+			else
+				event_handler_functions.unknown3C = NONE;
+		}
+	}
+	return TRUE;
+}
+
+#if defined(HALO_GAME_BROWSER) || defined(HALO_CONSOLE_ONLINE_GAMES)
+/* port: Online Games (port/linux/game/browser_screen.c, and the console's
+port/xbox/game/xbox_browser_screen.c), as System Link's
+list: opened, the network searching for games (its list's "initialize net
+game server list"); Y, a game of this machine's (its "start network game
+server") */
+boolean ui_online_games_start_network(
+	void)
+{
+	boolean deleted = FALSE;
+
+	return network_game_server_list_initialize(NULL, NULL, &deleted);
+}
+
+boolean ui_online_games_start_server(
+	void)
+{
+	boolean deleted = FALSE;
+
+	return network_game_start_new_server(NULL, NULL, &deleted);
+}
+#endif
+
+/* port: the menus' own (port/linux/game/menu_functions.c, browser_screen.c),
+on our lists rather than the Xbox's spinners: */
+
+#if defined(HALO_GUIDE) && (!defined(HALO_MCC) || HALO_MCC)
+/* port: the Delta Guide's Workshop PLAY (port/linux/game/menu_functions.c's
+pc_menu_workshop_play), through what the menus do themselves: */
+
+/* the pause menu's QUIT for the game under way: a network game's (host or
+client) as the multiplayer pause menu leaves it, every player of this
+machine out (network_game_remove_local_player, mcc_ui.c's QUIT), co-op's
+and a campaign's as the campaign's pause menu does */
+void ui_widget_port_quit_to_main_menu(
+	void)
+{
+	boolean deleted = FALSE;
+
+	if (!network_coop_active() && global_network_game_client_get())
+	{
+		short controller_index;
+
+		for (controller_index = 0; controller_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; controller_index++)
+			network_game_client_local_player_quit(controller_index);
+		return;
+	}
+	pause_game_quit_to_main_menu(NULL, NULL, &deleted);
+}
+
+/* the Multiplayer menu's ending of a network game left behind (a lobby
+hosted or joined: multiplayer_type_menu_initialize) */
+void ui_widget_port_end_network_game(
+	void)
+{
+	boolean deleted = FALSE;
+
+	network_game_cancel(NULL, NULL, &deleted);
+#ifdef HALO_GAME_BROWSER
+	network_game_accept_remote_connections(FALSE);
+#endif
+}
+
+/* a campaign of one player, as the main menu's Campaign starts one before
+its level select */
+void ui_widget_port_campaign_solo(
+	void)
+{
+	player_spawn_count = 1;
+	player_ui_reset_single_player_local_player_controllers();
+}
+#endif
+
+/* the gametypes (the built-in ones and those saved): their count, and the
+one used last (else 0) */
+short ui_widget_port_gametypes(
+	int32_t *indices,
+	short maximum,
+	short *last_used)
+{
+	char directory_path[256];
+	word count = (word)maximum;
+	short index;
+
+	playlist_profiles_enumerate_available_to_local_player_index(0, &count, indices);
+	*last_used = 0;
+	if (saved_game_file_retrieve_last_used_multiplayer_variant_directory(directory_path))
+	{
+		int32_t profile_index = saved_game_file_find_profile_index_for_directory_path(directory_path, 1);
+
+		for (index = 0; profile_index != NONE && index < (short)count; index++)
+		{
+			if (indices[index] == profile_index)
+				*last_used = index;
+		}
+	}
+	return (short)count;
+}
+
+/* port: sets up the server for co-op (port/linux/game/menu_functions.c):
+the campaign level, the difficulty, and a gametype with no game engine,
+which is what makes a network game co-op (game.c, players.c). Returns FALSE
+without a server or a campaign level. */
+boolean ui_widget_port_cooperative_level_choose(
+	char const *map_name,
+	short difficulty)
+{
+	struct network_game_server *server = global_network_game_server_get();
+
+	if (!server || !map_name)
+		return FALSE;
+	/* (an OpenSauce campaign map, SPV3's, with network.opensauce_coop on:
+	opensauce_session.c, which the original Xbox's build leaves out) */
+#ifdef HALO_GAME_BROWSER
+	if (main_get_solo_level_from_name(map_name) == NONE && !opensauce_maps_cooperative_level(map_name))
+		return FALSE;
+#else
+	if (main_get_solo_level_from_name(map_name) == NONE)
+		return FALSE;
+#endif
+	/* (the level and its co-op settings together; or nothing yet, while
+	the host is asked about leaving an MCC map: network_server_manager.c) */
+	return network_game_server_port_change_cooperative_level(server, map_name, difficulty);
+}
+
+#if defined(HALO_MAP_LIST) && !defined(HALO_GAME_BROWSER) && defined(HALO_CONSOLE_NETWORK_COOP)
+/* port: whether Select Map is a console's ONLINE CO-OP's (ui_widget.c), on a
+game this machine hosts over the network: its list the campaign's levels */
+static boolean console_host_cooperative_shown(
+	void)
+{
+	return ui_widget_port_map_select_over_coop() && global_network_game_server_get() != NULL &&
+		!network_game_is_splitscreen_local();
+}
+
+#define CONSOLE_COOP_LOBBY_SCREEN \
+	"ui\\shell\\main_menu\\multiplayer_type_select\\connected\\pregame\\connected_pregame_screen"
+#define CONSOLE_COOP_DIFFICULTY_SCREEN "ui\\shell\\main_menu\\difficulty_select\\difficulty_select_list_screen"
+#define CONSOLE_COOP_DIFFICULTY_LIST "ui\\shell\\main_menu\\difficulty_select\\difficulty_select_list"
+
+/* the level chosen in ONLINE CO-OP's Select Map, while its difficulty is
+chosen (empty: none) */
+static char console_cooperative_level[128];
+
+/* the co-op game set up on the level at the difficulty, and the lobby in
+the screen's place. FALSE stays where it is */
+static boolean console_host_cooperative_start(
+	struct widget_instance *widget,
+	char const *map_name,
+	short difficulty,
+	boolean *widget_deleted)
+{
+	if (!ui_widget_port_cooperative_level_choose(map_name, difficulty))
+	{
+		ui_play_audio_feedback_sound(4);
+		return FALSE;
+	}
+	/* (and private, unless network.coop_public is on: a computer's GAME
+	SETUP starts co-op so too, menu_functions.c's host_starts_private) */
+	p2p_set_hosting_public(config_boolean("network.coop_public"));
+	ui_play_audio_feedback_sound(2);
+	return ui_widget_port_open(widget, CONSOLE_COOP_LOBBY_SCREEN, widget_deleted);
+}
+
+/* a level chosen there: the campaign's difficulty screen in Select Map's
+place, as the Xbox's campaign asks it before a level, then the lobby
+(ui_widget_port_console_cooperative_difficulty, below; the Xbox's menus have
+no GAME SETUP). Without the screen, the difficulty last played. FALSE stays
+on Select Map */
+static boolean console_host_cooperative_choose(
+	struct widget_instance *widget,
+	char const *map_name,
+	boolean *widget_deleted)
+{
+	console_cooperative_level[0] = 0;
+	if (!map_name || main_get_solo_level_from_name(map_name) == NONE)
+	{
+		ui_play_audio_feedback_sound(4);
+		return FALSE;
+	}
+	if (tag_loaded(UI_WIDGET_DEFINITION_TAG, CONSOLE_COOP_DIFFICULTY_SCREEN) != NONE)
+	{
+		csstrncpy(console_cooperative_level, map_name, NUMBEROF(console_cooperative_level) - 1);
+		console_cooperative_level[NUMBEROF(console_cooperative_level) - 1] = 0;
+		if (ui_widget_port_open(widget, CONSOLE_COOP_DIFFICULTY_SCREEN, widget_deleted))
+		{
+			ui_play_audio_feedback_sound(2);
+			return TRUE;
+		}
+		console_cooperative_level[0] = 0;
+	}
+	return console_host_cooperative_start(widget, map_name,
+		(short)PIN(main_get_difficulty(), 0, NUMBER_OF_GAME_DIFFICULTY_LEVELS - 1), widget_deleted);
+}
+
+/* (ui_widget.c's event_handler_dispatch) A or Start on the difficulty screen
+ONLINE CO-OP opened: the difficulty set as the campaign's screen sets it,
+and the co-op game started on the level chosen, rather than the campaign's
+own handlers (which start a level of one's own). TRUE when it was this */
+boolean ui_widget_port_console_cooperative_difficulty(
+	struct widget_instance *widget,
+	boolean *widget_deleted)
+{
+	int32_t list_tag;
+	struct widget_instance *list;
+	char map_name[NUMBEROF(console_cooperative_level)];
+	short difficulty;
+
+	if (!console_cooperative_level[0])
+		return FALSE;
+	/* (the difficulty screen as a co-op game's host: a campaign of one's
+	own, with no server, has the screen as it was) */
+	if (!global_network_game_server_get() || network_game_is_splitscreen_local())
+	{
+		console_cooperative_level[0] = 0;
+		return FALSE;
+	}
+	list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, CONSOLE_COOP_DIFFICULTY_LIST);
+	for (list = widget; list && list->definition_tag_index != list_tag; list = list->parent)
+		;
+	if (list_tag == NONE || !list)
+		return FALSE;
+	difficulty = list->parameters.list.selected_index;
+	if (difficulty < 0 || difficulty >= NUMBER_OF_GAME_DIFFICULTY_LEVELS)
+		return FALSE;
+	csstrncpy(map_name, console_cooperative_level, NUMBEROF(map_name) - 1);
+	map_name[NUMBEROF(map_name) - 1] = 0;
+	main_set_difficulty(difficulty);
+	if (console_host_cooperative_start(widget, map_name, difficulty, widget_deleted))
+		console_cooperative_level[0] = 0;
+	return TRUE;
+}
+#endif
+
+/* the gametype chosen (as multiplayer_profile_set_for_game), the server's
+if there is one */
+boolean ui_widget_port_gametype_choose(
+	int32_t profile_index)
+{
+	struct game_variant profile;
+	char directory_path[256];
+	void *server;
+
+	if (profile_index == NONE || !(profile_index & 0x80000000))
+	{
+		ui_play_audio_feedback_sound(4);
+		return FALSE;
+	}
+	if (!playlist_profile_get(profile_index, &profile))
+		return FALSE;
+	server = global_network_game_server_get();
+	if (saved_game_file_get_path_to_enclosing_directory(profile_index, directory_path))
+		saved_game_file_remember_last_used_multiplayer_variant_directory(directory_path);
+	player_ui_set_game_variant(&profile);
+	/* (and its PC options: game_engine.h; and its further options, the
+	game modes layer's) */
+	{
+		struct game_variant_options options;
+		byte modes[16];
+
+		playlist_profile_get_options(profile_index, &options);
+		player_ui_set_game_variant_options(&options);
+		playlist_profile_get_mode_options(profile_index, modes);
+		player_ui_set_game_mode_options(modes);
+	}
+	if (server)
+		network_game_server_change_game_variant(server, &profile);
+	return TRUE;
+}
+
+/* the player of the controller in a network game: player 1's profile (its
+name one the host's ban command can name, as player_profile_set_for_game_1wide
+asks), joining it (the lobby's "net splitscreen prejoin players" adds it) */
+boolean ui_widget_port_multiplayer_player(
+	short controller_index,
+	int32_t profile_index)
+{
+	struct player_profile profile;
+
+	if (controller_index < 0 || controller_index >= 4 || !player_profile_get(profile_index, &profile))
+		return FALSE;
+	/* (a built-in one: the player's own made from it) */
+	if (player_profile_list_built_in(profile_index) &&
+		!player_name_valid(profile.player_name, NUMBEROF(profile.player_name)))
+	{
+		profile_index = player_profile_port_own_from_built_in(controller_index, &profile);
+		if (profile_index == NONE)
+		{
+			display_error_deferred(37, NONE, TRUE, FALSE);
+			ui_play_audio_feedback_sound(4);
+			return FALSE;
+		}
+	}
+	if (!player_name_valid(profile.player_name, NUMBEROF(profile.player_name)))
+	{
+		display_error_text_deferred(
+			L"Sorry, this profile's\r\nname can't be used in\r\nmultiplayer. Please\r\nrename the profile.",
+			controller_index);
+		ui_play_audio_feedback_sound(4);
+		return FALSE;
+	}
+	player_ui_set_active_player_profile(controller_index, profile_index, &profile);
+	player_ui_local_player_joined_multiplayer_game(controller_index);
+	return TRUE;
+}
+
+/* the lobby's B of a player (port/linux/game/menu_functions.c): that
+controller's player leaves the game (netgame_unjoin_player); TRUE if they were
+the machine's last, which leaves it (and are joined again if its host's
+lobby comes back), else they leave the next game too */
+boolean ui_widget_port_unjoin_player(
+	struct widget_instance *widget,
+	struct event_record *event,
+	boolean *widget_deleted)
+{
+	boolean left = netgame_unjoin_player(widget, event, widget_deleted);
+
+	if (!left && event && event->controller_index >= 0 && event->controller_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
+		player_ui_local_player_left_multiplayer_game(event->controller_index);
+	return left;
+}
+
+/* a screen by name in place of the widget's (back returns to it: as
+ui_widget_port_join opens the lobby) */
+boolean ui_widget_port_open(
+	struct widget_instance *widget,
+	char const *name,
+	boolean *widget_deleted)
+{
+	struct widget_instance *topmost_parent = widget_instance_get_topmost_parent(widget);
+
+	if (!ui_widget_load_by_name_or_tag(name, NONE, NULL, NONE, topmost_parent->definition_tag_index,
+		widget->parent ? widget->parent->definition_tag_index : NONE, widget_instance_get_child_index_from_parent(widget)))
+	{
+		error(2, "event handler failed to spawn widget");
+		return FALSE;
+	}
+	*widget_deleted = TRUE;
+	return TRUE;
+}
+
+/* the game's gametype (Server Setup's options' copy), the server's; and its
+further options (NULL: as they are) */
+boolean ui_widget_port_game_variant_set(
+	struct game_variant *variant,
+	struct game_variant_options const *options,
+	byte const *modes)
+{
+	void *server = global_network_game_server_get();
+	byte kept[16];
+
+	csmemcpy(kept, player_ui_get_game_mode_options(), sizeof(kept));
+	player_ui_set_game_variant(variant);
+	player_ui_set_game_variant_options(options);
+	player_ui_set_game_mode_options(modes ? modes : kept);
+	if (server)
+		network_game_server_change_game_variant(server, variant);
+	return TRUE;
+}
+

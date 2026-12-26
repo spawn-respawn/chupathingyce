@@ -394,11 +394,11 @@ static void giant_core_read(struct h3_cache *cache, uint32_t unit_address, int32
 
 		snprintf(h3sv.giants[g].section_name[i], sizeof(h3sv.giants[g].section_name[i]), "%s", name ? name : "");
 		h3sv.giants[g].section_points[i] = 1000.0f * share;
-		/* (a part's kind is told by its damage section's NAME - "leg", "shield", "engine",
+		/* (a part's kind is told by its damage section's NAME - "leg", "shield", "source",
 		"main" - on the retail maps' Scarab (one model). Inferred, not a map field: what a section does (buckles the giant,
 		kills it) is its responses' data, which this port does not read; the measured table matches these names) */
 		h3sv.giants[g].section_kind[i] = !name ? H3SV_PART_OTHER : strstr(name, "leg") ? H3SV_PART_LEG : strstr(name, "shield") ? H3SV_PART_SHIELD :
-			strstr(name, "engine") ? H3SV_PART_ENGINE : (!strcmp(name, "main") || strstr(name, "hull") || strstr(name, "body")) ? H3SV_PART_MAIN :
+			strstr(name, "source") ? H3SV_PART_ENGINE : (!strcmp(name, "main") || strstr(name, "hull") || strstr(name, "body")) ? H3SV_PART_MAIN :
 			H3SV_PART_OTHER;
 	}
 	render = h3_cache_reference(cache, h.address);
@@ -489,7 +489,7 @@ static void giant_core_read(struct h3_cache *cache, uint32_t unit_address, int32
 	{
 		char parts[512];
 		size_t pat = 0;
-		static char const *const kinds[] = { "other", "leg", "shield", "engine", "main" };
+		static char const *const kinds[] = { "other", "leg", "shield", "source", "main" };
 
 		parts[0] = 0;
 		for (i = 0; i < h3sv.giants[g].section_count && pat + 48 < sizeof(parts); i++)

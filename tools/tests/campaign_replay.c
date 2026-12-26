@@ -8,9 +8,9 @@
 #include "interface/ui_widget.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include "../../engine/serialization/crc32.h"
+#include "../../source/serialization/crc32.h"
 #ifdef CHUPA_SHELL
-#include "live_objects.h"
+#include "../../source/game/state/live_objects.h"
 extern void campaign_checkpoint(int tick);
 #endif
 

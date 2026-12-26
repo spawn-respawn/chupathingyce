@@ -139,7 +139,7 @@ python3 configure.py && ninja
 
 Every platform and option: [docs/building.md](docs/building.md). All the technical docs: [For developers](docs/developers.md).
 
-The reusable [engine](engine/README.md) can also build on its own; see [Halo code ownership](games/halo/README.md) for the split.
+The reusable [engine](source/engine_ai/README.md) can also build on its own; see [Halo code ownership](docs/halo-rewrite.md) for the split.
 
 Want to help? Read [CONTRIBUTING](CONTRIBUTING.md) and come say hi on the [Discord](https://discord.gg/chupathingy). Most of our issues are plans, not bugs. The [board](https://github.com/orgs/ChupathingyCE/projects/1) is our roadmap, and the [milestones](https://github.com/ChupathingyCE/chupathingyce/milestones) show what's next.
 

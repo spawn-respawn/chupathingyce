@@ -1,4 +1,4 @@
-"""The worker threads of games/halo/compatibility/ark/mt_pool.c are started by the
+"""The worker threads of port/linux/game/ark/mt_pool.c are started by the
 first call of halo_mt_workers, and more than one thread may make that call.
 Before, a call that came while the workers were being started got the count
 so far (none, or some), and two first calls at once could each start a set.
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-POOL = ROOT / "games/halo/compatibility/ark/mt_pool.c"
+POOL = ROOT / "port/linux/game/ark/mt_pool.c"
 # (its header is Halo 2 mode's, which Ark's build finds after its own folder)
 SHARED = ROOT / "port/linux/game/halo2"
 

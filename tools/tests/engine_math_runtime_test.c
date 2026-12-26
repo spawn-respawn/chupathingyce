@@ -1,8 +1,8 @@
-#include "core/sort.h"
-#include "math/integer_bits.h"
-#include "math/random_lcg.h"
-#include "math/sphere_query.h"
-#include "memory/fixed_array.h"
+#include "../../source/core/sort.h"
+#include "../../source/math/integer_bits.h"
+#include "../../source/math/random_lcg.h"
+#include "../../source/math/sphere_query.h"
+#include "../../source/memory/fixed_array.h"
 
 #include <assert.h>
 

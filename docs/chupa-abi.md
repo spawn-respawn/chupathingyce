@@ -26,7 +26,7 @@ A zero count is not a removal criterion.
 A migrated reader must replace its legacy implementation in `build/chupa`,
 not wrap it. The map-backed target can retain a separate provider. For example,
 `equipment_read` and `machine_read` are defined by the converted catalog itself;
-the two providers share `games/halo/gameplay/objects/definition_values.h`.
+the two providers share `source/objects/definition_values.h`.
 The catalog allocates one level block for dense records, class details and a
 one-based slot index (one byte through 255 objects, two bytes thereafter).
 Gameplay checks full datums. The public resource API uses level-local slots.
@@ -36,7 +36,7 @@ Compare the same configuration, compiler and banks before and after changes:
 ```sh
 size build/chupa
 stat -f %z build/chupa
-cc -O2 tools/tests/object_catalog_bench.c games/halo_chupa/object_catalog.c -o build/object-bench
+cc -O2 tools/tests/object_catalog_bench.c port/linux/game/chupa/object_catalog.c -o build/object-bench
 build/object-bench build/chupa-content/bloodgulch/tags
 nm build/macos/obj/chupa/object_catalog.o | grep -E ' T _(equipment|machine)_read$'
 ```
@@ -50,8 +50,8 @@ segment sizes separately.
 
 ## What still depends on the ABI
 
-- **Definitions.** `games/halo/assets/cache/cache_files.c` resolves tag instances
-  and base addresses. `games/halo/tags/tag_groups.h` embeds 32-bit addresses in
+- **Definitions.** `source/cache/cache_files.c` resolves tag instances
+  and base addresses. `source/tag_files/tag_groups.h` embeds 32-bit addresses in
   blocks, references and data. Migrate each consumer, not just its input file.
   Equipment gameplay reads copied values through `equipment_read`. The shell
   validates full definition and audio identifiers, including for network pickup
@@ -64,7 +64,7 @@ segment sizes separately.
   the checkpoint header. No pointer registry or shadow pool survives a revert.
   External arrays (notably script syntax), the 0x38-byte header, the backing
   allocation and pointers inside records still require the Xbox adapter.
-- **State and resources.** `games/halo/campaign/saved games/game_state.c` saves
+- **State and resources.** `source/saved games/game_state.c` saves
   memory images. A storage change needs a versioned save format or an explicit
   compatibility reader. The fallback renderer and texture cache also keep
   translated addresses; a successful live Metal frame does not remove them.

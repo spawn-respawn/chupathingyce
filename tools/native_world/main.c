@@ -1,6 +1,6 @@
-#include "../../engine/platform/world_catalog.h"
-#include "../../engine/physics/ground.h"
-#include "../../engine/physics/bsp_query.h"
+#include "../../source/platform/world_catalog.h"
+#include "../../source/physics/ground.h"
+#include "../../source/physics/bsp_query.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

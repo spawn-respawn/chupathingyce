@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'build'
-ARCHIVE = BUILD / 'engine' / 'libchupa_shell_blood.a'
+ARCHIVE = BUILD / 'source' / 'libchupa_shell_blood.a'
 IMPORT = BUILD / 'chupa-import'
 BASE = 0x803A6000
 BANK_BASE = 2048
@@ -144,7 +144,7 @@ class BloodV5MediaTest(unittest.TestCase):
 
         def compile_source(source, macro='', extra=()):
             obj = root / (Path(source).stem + ('_blood' if 'BLOOD' in macro else '_ref') + '.o')
-            cmd = [cc, '-std=gnu11', '-O2', '-I.', '-Iengine', '-Wall', '-Wextra', '-Werror',
+            cmd = [cc, '-std=gnu11', '-O2', '-I.', '-Isource', '-Wall', '-Wextra', '-Werror',
                    *extra]
             if macro:
                 cmd.append(macro)
@@ -154,13 +154,13 @@ class BloodV5MediaTest(unittest.TestCase):
             return obj
 
         compile_source('tools/tests/blood/v5_media_pipeline.c')
-        compile_source('games/halo/assets/media/v5/bitmap_catalog.c', '-DCHUPA_BLOOD_BITMAPS')
-        compile_source('games/halo/assets/media/v5/bitmap_catalog.c',
+        compile_source('port/linux/game/v5/bitmap_catalog.c', '-DCHUPA_BLOOD_BITMAPS')
+        compile_source('port/linux/game/v5/bitmap_catalog.c',
                        '-Dbitmap_catalog_open=reference_bitmap_catalog_open')
-        compile_source('games/halo/assets/media/v5/blood_texture.c', '-DCHUPA_BLOOD_BITMAPS')
-        for source in ('games/halo/assets/media/media_catalog.c',
-                       'games/halo/assets/media/modern_media.c',
-                       'engine/assets/media.c', 'engine/assets/asset_source.c'):
+        compile_source('port/linux/game/v5/blood_texture.c', '-DCHUPA_BLOOD_BITMAPS')
+        for source in ('port/linux/game/media_catalog.c',
+                       'port/linux/game/modern_media.c',
+                       'source/assets/media.c', 'source/assets/asset_source.c'):
             compile_source(source)
         subprocess.run([cc, '-o', str(cls.probe), *map(str, objs), str(ARCHIVE), '-lm'],
                        cwd=ROOT, check=True, timeout=60)

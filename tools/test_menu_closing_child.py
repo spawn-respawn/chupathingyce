@@ -2,7 +2,7 @@
 screen, closed first, deleted that screen from inside its own deletion. The
 screen's deletion skipped the child (its recursion lock) but left it linked
 to the screen and its next sibling, and the child's own deletion then
-unlinked itself from widgets already freed (games/halo/ui/ui_widget.c:
+unlinked itself from widgets already freed (source/interface/ui_widget.c:
 ui_widget_delete_children_recursive). The child is now let go of there, and
 finishes its deletion detached.
 

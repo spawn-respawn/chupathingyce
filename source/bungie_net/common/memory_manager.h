@@ -1,4 +1,23 @@
+/*
+MEMORY_MANAGER.H
+
+header included in hcex build.
+*/
+
+#ifndef __MEMORY_MANAGER_H
+#define __MEMORY_MANAGER_H
 #pragma once
 
-/* Compatibility include path for Halo ports. */
-#include "../../../games/halo/multiplayer/bungie_net/common/memory_manager.h"
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+/* ---------- prototypes/EXAMPLE.C */
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+#endif // __MEMORY_MANAGER_H

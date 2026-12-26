@@ -17,8 +17,8 @@ def test_native_bsp_mesh(tmp_path):
     subprocess.run(
         [cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-ffast-math",
          "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-         "-Iengine", "tools/tests/native_bsp_mesh_test.c",
-         "games/halo/structures/native_bsp_mesh.c", "-o", str(executable)],
+         "-Isource", "tools/tests/native_bsp_mesh_test.c",
+         "source/structures/native_bsp_mesh.c", "-o", str(executable)],
         cwd=ROOT, check=True, timeout=30,
     )
     subprocess.run([executable], check=True, timeout=30)

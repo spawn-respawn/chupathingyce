@@ -41,7 +41,7 @@ against the real engine's frames (h2_materials_render.c H2_LEVEL_RELIEF):
   (the incident direction only bends a bump map's light around 1);
 - the two-detail pass adds a per-shader tint (base * scale + offset) and a
   shiny pass a lightmap specular (L * colour * (n.h)^8 from the incident
-  direction) - the materials' (h2engine/materials).
+  direction) - the materials' (h2source/materials).
 Objects take their light from the lightmap below them, its incident
 direction the sun's side (this engine's lights_distant_lighting_at_point
 does the same with the lightmap vertex's incident vector - once it finds

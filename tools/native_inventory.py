@@ -46,7 +46,7 @@ def scan(source):
 
 
 def files():
-    paths = subprocess.check_output(['git', 'ls-files', '-z', '--', 'engine', 'games', 'source', 'port', 'server'], cwd=ROOT)
+    paths = subprocess.check_output(['git', 'ls-files', '-z', '--', 'source', 'games', 'source', 'port', 'server'], cwd=ROOT)
     for name in paths.decode().split('\0'):
         path = Path(name)
         if path.suffix in SUFFIXES and not {'third_party', 'tests', 'test'}.intersection(path.parts):

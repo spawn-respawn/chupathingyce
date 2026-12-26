@@ -1,7 +1,7 @@
 """The host repeats the announcer's multi-kills and sprees in everyone's chat
 (network.chat_announcer, a dedicated server's chat_announcer), off by default.
 
-The lines' functions are taken from games/halo/multiplayer/native/network_distributed.c and
+The lines' functions are taken from port/linux/game/network_distributed.c and
 compiled with stand-ins for the players and the chat; the hook's place in
 game_engine.c and the setting's default are read from the source.
 

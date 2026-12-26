@@ -1,5 +1,5 @@
-#include "../../engine/core/frame_pacing.h"
-#include "../../engine/physics/convex_edge2.h"
+#include "../../source/core/frame_pacing.h"
+#include "../../source/physics/convex_edge2.h"
 
 #include <assert.h>
 

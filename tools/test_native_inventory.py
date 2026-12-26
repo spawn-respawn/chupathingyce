@@ -14,8 +14,8 @@ def test_inventory_lexing():
 
 
 def test_inventory_groups_and_order():
-    hits = [(Path('games/halo/effects/a.c'), 1, 'Legacy pools', 'game_state_data_new'),
+    hits = [(Path('source/effects/a.c'), 1, 'Legacy pools', 'game_state_data_new'),
             (Path('port/linux/src/b.c'), 2, 'Window', 'XBOX_ADDRESS_SPACE_BASE')]
     assert report(hits) == report(reversed(hits))
-    assert '| games/halo/effects |' in report(hits)
+    assert '| source/effects |' in report(hits)
     assert '| **Total** | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 0 |' in report(hits)

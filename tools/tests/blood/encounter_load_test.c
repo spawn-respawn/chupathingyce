@@ -1,4 +1,4 @@
-#include "../../../games/halo/main/preview/encounter.h"
+#include "../../../source/main/preview/encounter.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <math.h>

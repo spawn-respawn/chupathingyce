@@ -1,5 +1,5 @@
-#include "../../games/halo_chupa/object_catalog.h"
-#include "../../games/halo/assets/media/v5/banks.h"
+#include "../../port/linux/game/chupa/object_catalog.h"
+#include "../../port/linux/game/v5/banks.h"
 #include <assert.h>
 
 static void test_slot_width(unsigned objects)

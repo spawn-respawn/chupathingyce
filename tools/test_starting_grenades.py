@@ -108,11 +108,11 @@ def run(tmp_path, name, program, *sources):
 
 
 def test_further_options_keep_the_grenades(tmp_path):
-    run(tmp_path, "rules", RULES, str(ROOT / "games/halo/multiplayer/native/network_rules.c"))
+    run(tmp_path, "rules", RULES, str(ROOT / "port/linux/game/network_rules.c"))
 
 
 def test_spawn_count(tmp_path):
-    engine = (ROOT / "games/halo/multiplayer/game_engine.c").read_text(encoding="latin-1")
+    engine = (ROOT / "source/game/game_engine.c").read_text(encoding="latin-1")
     match = re.search(r"static long game_engine_starting_grenade_count\(.*?\n\}\n", engine, re.S)
     assert match, "game_engine_starting_grenade_count"
     run(tmp_path, "spawn", SPAWN.replace("FUNCTION", match.group(0)))
@@ -120,7 +120,7 @@ def test_spawn_count(tmp_path):
 
 def test_spawn_reads_the_modes_layer():
     """the spawn reads both kinds from the further options, after the counts' limits"""
-    engine = (ROOT / "games/halo/multiplayer/game_engine.c").read_text(encoding="latin-1")
+    engine = (ROOT / "source/game/game_engine.c").read_text(encoding="latin-1")
     body = engine[engine.index("void game_engine_postspawn_player_update("):]
     body = body[:body.index("\n}\n")]
     limits = body.index("plasma_grenade_count);")

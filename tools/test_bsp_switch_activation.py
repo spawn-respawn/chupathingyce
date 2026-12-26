@@ -6,7 +6,7 @@ its switch_bsp; the Xbox read past the new BSP's data). The cluster is now
 let go after a switch, objects activated as usual until a script sets
 another; a co-op host's is still waited out, an object's activation is
 untouched, and a switch back to the same BSP keeps it
-(games/halo/gameplay/objects/objects.c).
+(source/objects/objects.c).
 
 The functions are taken from the game's source and compiled with stand-ins."""
 import re

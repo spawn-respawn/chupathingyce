@@ -84,7 +84,7 @@ int halo2_mode_title_has_map(int title, const char *map_name);
 int32_t mpbots_lobby_bot_players(void);
 #endif
 
-/* an Xbox map pack's map's name, pack and tag (games/halo/compatibility/map_packs.c) */
+/* an Xbox map pack's map's name, pack and tag (port/linux/game/map_packs.c) */
 int map_pack_listing(char const *map, char *title, int title_size, char *pack, int pack_size, char *tag, int tag_size);
 
 enum
@@ -2998,7 +2998,7 @@ static void announce(const char *invite, const struct hosted_game *game)
 	form_add(form, sizeof(form), "name", text);
 	form_add(form, sizeof(form), "map", game->map);
 	/* (an Xbox map pack's map: its name, its pack's and the pack's tag, for
-	players without the pack: games/halo/compatibility/map_packs.c) */
+	players without the pack: port/linux/game/map_packs.c) */
 	{
 		char title[96], pack[96], tag[16];
 
@@ -3024,7 +3024,7 @@ static void announce(const char *invite, const struct hosted_game *game)
 			form_add(form, sizeof(form), "workshop_title", game->workshop_title);
 	}
 	snprintf(text, sizeof(text), "%d", game->engine);
-	form_add(form, sizeof(form), "engine", text);
+	form_add(form, sizeof(form), "source", text);
 	/* (the game type's name: a field older lists ignore) */
 	if (game->gametype[0])
 		form_add(form, sizeof(form), "gametype", game->gametype);

@@ -91,7 +91,7 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
 HALO2(boolean h2_shadows_level(void);)
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-#include "structures/native_bsp_runtime.h"
+#include "../../structures/native_bsp_runtime.h"
 #include "metal_bsp_opaque.h"
 #endif
 #ifdef HALO_64BIT

@@ -1,4 +1,23 @@
+/*
+HS_LIBRARY_INTERNAL_COMPILE.H
+
+file has inline function assertions.
+*/
+
+#ifndef __HS_LIBRARY_INTERNAL_COMPILE_H
+#define __HS_LIBRARY_INTERNAL_COMPILE_H
 #pragma once
 
-/* Compatibility include path for Halo ports. */
-#include "../../games/halo/campaign/hs/hs_library_internal_compile.h"
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+/* ---------- prototypes/HS_COMPILE.C */
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+#endif // __HS_LIBRARY_INTERNAL_COMPILE_H

@@ -116,7 +116,7 @@ def test_join_word_and_layout_of_45(tmp_path):
     source.write_text(PROGRAM)
     binary = tmp_path / "opence_45"
     subprocess.run([cc, "-std=c11", "-Wall", "-I", str(ROOT), "-I", str(ROOT / "port/linux/game"), str(source),
-                    str(ROOT / "games/halo/multiplayer/native/network_rules.c"), str(ROOT / "source/networking/opence_wire.c"),
+                    str(ROOT / "port/linux/game/network_rules.c"), str(ROOT / "source/networking/opence_wire.c"),
                     "-o", str(binary)], check=True)
     result = subprocess.run([str(binary)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
@@ -148,7 +148,7 @@ def test_only_the_wire_offers_the_features():
                    if path != limits and str(path.relative_to(ROOT)) not in COMPAT_WIRE
                    and names.search(path.read_text(encoding="latin-1")))
     assert not users, users
-    handler = (ROOT / "games/halo/multiplayer/networking/network_server_message_handler.c").read_text(encoding="latin-1")
+    handler = (ROOT / "source/networking/network_server_message_handler.c").read_text(encoding="latin-1")
     sets = re.findall(r"reserved\[HALO_PORT_ADVERTISED_FLAGS_OFFSET\]\s*\|?=\s*([^;]+);", handler)
     assert sets, "no advertisement flags found"
     for value in sets:

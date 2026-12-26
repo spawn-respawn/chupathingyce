@@ -1,4 +1,4 @@
-#include "ai/utility.h"
+#include "../source/engine_ai/utility.h"
 
 #include <assert.h>
 #include <stdio.h>

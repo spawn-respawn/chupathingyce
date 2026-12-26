@@ -11,7 +11,7 @@ link cleanly; the non-Metal macOS build carries the full implementations.
 #include <stdio.h>
 #include <string.h>
 
-#include "platform.h"
+#include "../../../linux/src/platform.h"
 
 struct program_entry;
 struct vertex_shader_object;

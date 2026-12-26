@@ -1,4 +1,4 @@
-"""The host's speed-hack check (games/halo/multiplayer/native/network_distributed.c,
+"""The host's speed-hack check (port/linux/game/network_distributed.c,
 distributed_client_clock_fast): a client whose ticks go by faster than
 time, and ahead of the host's, is a speed hack, but an original Xbox's
 ticks follow its own frames, and a PAL console (50 Hz) runs a 60 Hz game's

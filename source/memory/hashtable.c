@@ -48,7 +48,7 @@ symbols in this file:
 
 #include "cseries/cseries.h"
 #include "memory/hashtable.h"
-#include "memory/hash_probe.h"
+#include "hash_probe.h"
 
 /* ---------- constants */
 

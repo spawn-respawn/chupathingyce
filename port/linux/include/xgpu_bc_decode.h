@@ -1,7 +1,7 @@
 #ifndef XGPU_BC_DECODE_H
 #define XGPU_BC_DECODE_H
 
-#include "../../../engine/render/bc_decode.h"
+#include "../../../source/render/bc_decode.h"
 #include <assert.h>
 
 /* The renderer has already checked the texture dimensions and mapped the

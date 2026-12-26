@@ -10,13 +10,13 @@ from .source_layout import ENGINE_ROOT, engine_sources
 
 
 def engine_configure_inputs():
-    # Use the real directory path, distinct from Ninja's "engine" target.
+    # Use the real directory path, distinct from Ninja's "source" target.
     return [Path(__file__), ENGINE_ROOT.resolve(),
             *sorted(path for path in ENGINE_ROOT.rglob("*") if path.is_dir())]
 
 
 def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
-    output = build_dir / "engine"
+    output = build_dir / "source"
     archive = output / "libchupa_engine.a"
     n.comment("Standalone engine (host ABI, no Halo dependencies)")
     n.variable("engine_cc", os.environ.get("CC", "clang"))
@@ -38,13 +38,13 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         description="ENGINE AR $out",
     )
 
-    banks = Path("games/halo/assets/media/v5")
+    banks = Path("port/linux/game/v5")
     blood_archives = []
     if with_blood:
-        blood_input = package_archive(n, name="chupa.input", package=Path("engine/input"),
+        blood_input = package_archive(n, name="chupa.input", package=Path("source/input"),
                                       output=output / "libchupa_blood_input.a",
                                       target="arm64-apple-macos15.0", rt_prefix="chupa_input")
-        package_archive(n, name="chupa.math", package=Path("engine/math"),
+        package_archive(n, name="chupa.math", package=Path("source/math"),
                         output=output / "libchupa_blood_math.a",
                         target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
         # Keep the standalone targets available for compiler/ABI comparisons.
@@ -60,13 +60,13 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         # engine archive so each executable still contains one Blood runtime.
         if (banks / "package.blood").is_file():
             n.build(outputs=output / "libchupa_shell_blood.a", rule="blood_engine",
-                    inputs=[*sources, *sorted(p for folder in (banks, Path("games/halo_chupa"))
+                    inputs=[*sources, *sorted(p for folder in (banks, Path("port/linux/game/chupa"))
                                              for p in folder.glob("*.blood") if p.is_file())],
                     implicit=[Path("tools/blood_build.py")])
 
     objects = []
     for source in engine_sources():
-        obj = output / "obj" / source.relative_to(ENGINE_ROOT).with_suffix(".o")
+        obj = output / "obj" / source.with_suffix(".o")
         variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_STATE=1 -DCHUPA_BLOOD_AI=1 -DCHUPA_BLOOD_NAVIGATION=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1"}
                      if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
@@ -76,22 +76,22 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         # Platform adapters provide the synchronous host services referenced by
         # the platform Blood package for every archive consumer.
         wc_obj = output / "obj" / "platform" / "world_catalog.o"
-        n.build(outputs=wc_obj, rule="engine_cc", inputs="engine/platform/world_catalog.c",
+        n.build(outputs=wc_obj, rule="engine_cc", inputs="source/platform/world_catalog.c",
                 variables={"host_flags": "-DCHUPA_BLOOD_WORLD_CATALOG=1 -D_DARWIN_C_SOURCE"})
         objects.append(wc_obj)
         for name in ("glb.c", "glb_motion.c"):
             obj = output / "obj" / "platform" / name.replace(".c", ".o")
-            n.build(outputs=obj, rule="engine_cc", inputs=f"engine/platform/{name}",
+            n.build(outputs=obj, rule="engine_cc", inputs=f"source/platform/{name}",
                     variables={"host_flags": "-DCHUPA_BLOOD_GLB_LOADER=1 -Iport/third_party/stb"})
             objects.append(obj)
 
     if with_blood:
         # Merge package archives into the public one-archive engine contract.
-        merge_static_archives(n, name="engine", output=archive, inputs=[*objects, *blood_archives])
+        merge_static_archives(n, name="source", output=archive, inputs=[*objects, *blood_archives])
     else:
         n.build(outputs=archive, rule="engine_ar", inputs=objects)
 
-    n.build(outputs="engine", rule="phony", inputs=archive)
+    n.build(outputs="source", rule="phony", inputs=archive)
     if sys.platform in ("darwin", "linux"):
         generate_world_build(n, build_dir, archive, blood_archives)
         if Path("tools/halo_import/import.c").is_file():
@@ -109,7 +109,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
             n.build(outputs=build_dir / "chupa-import", rule="chupa_import_cc", inputs=inputs,
                     variables={"import_flags": "-DCHUPA_BLOOD_IMPORT -mmacosx-version-min=15.0" if with_blood else ""})
             n.build(outputs="chupa-import", rule="phony", inputs=build_dir / "chupa-import")
-    if Path("games/halo/main/preview/main.c").is_file():
+    if Path("source/main/preview/main.c").is_file():
         if sys.platform == "darwin":
             for prefix in (Path("/opt/homebrew/opt/sdl3"), Path("/usr/local/opt/sdl3"), Path("/usr/local")):
                 if (prefix / "include/SDL3/SDL.h").is_file():
@@ -126,7 +126,7 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
     output = build_dir / "native_world"
     flags = "-D_DARWIN_C_SOURCE" if sys.platform == "darwin" else "-D_POSIX_C_SOURCE=200809L"
     objects = []
-    for source in ("tools/native_world/main.c", "engine/platform/world_catalog.c",
+    for source in ("tools/native_world/main.c", "source/platform/world_catalog.c",
                    "port/linux/game/content_sha256.c"):
         obj = output / Path(source).with_suffix(".o").name
         extra = " -DCHUPA_BLOOD_WORLD_CATALOG=1" if blood_archives and source.endswith("world_catalog.c") else ""
@@ -141,16 +141,16 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
     # Strict host entry point: no LP64 game units, shell, tags, SDL or renderer.
     # Share only the portable catalog and SHA objects with the query probe.
     native = [output / "world_catalog.o", output / "content_sha256.o"]
-    for source in ("tools/native_world/native_main.c", "games/halo/assets/media/media_catalog.c",
-                   "games/halo/assets/media/modern_media.c", "games/halo/main/preview/encounter.c",
-                   "engine/platform/glb.c", "engine/platform/glb_motion.c"):
+    for source in ("tools/native_world/native_main.c", "port/linux/game/media_catalog.c",
+                   "port/linux/game/modern_media.c", "source/main/preview/encounter.c",
+                   "source/platform/glb.c", "source/platform/glb_motion.c"):
         obj = output / Path(source).with_suffix(".o").name
         includes = "-Iport/third_party/stb" if source.endswith("/glb.c") else ""
         loader = " -DCHUPA_BLOOD_GLB_LOADER=1" if blood_archives and source.endswith(("/glb.c", "/glb_motion.c")) else ""
         flags = includes + loader + (" -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_STATE=1 -DCHUPA_BLOOD_AI=1 -DCHUPA_BLOOD_NAVIGATION=1 -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1" if blood_archives else "")
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables={"host_flags": flags})
         native.append(obj)
-    native.extend(build_dir / "engine/obj" / name for name in (
+    native.extend(build_dir / "source/obj" / name for name in (
         "assets/asset_source.o", "assets/media.o", "physics/bsp_query.o",
         "animation/pose.o", "animation/quaternion_blend.o"))
     n.build(outputs=build_dir / "chupa-native", rule="world_link", inputs=[*native, *blood_archives])
@@ -158,7 +158,7 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
 
 
 def embed_metal(n, output, rule):
-    shaders = Path("engine/platform/shaders")
+    shaders = Path("source/platform/shaders")
     header = output / "scene_msl.h"
     n.rule(name=rule, command="$python $in $out", description="EMBED $out")
     n.build(outputs=header, rule=rule,
@@ -174,7 +174,7 @@ def compile_vulkan(n, output):
         symbol = shader.replace(".", "_")
         header = output / (symbol + ".h")
         skin = shader == "skin.vert"
-        source = Path("engine/platform/shaders") / ("scene.vert" if skin else shader)
+        source = Path("source/platform/shaders") / ("scene.vert" if skin else shader)
         n.build(outputs=header, rule="preview_spirv", inputs=source,
                 variables={"symbol": symbol, "defines": "-DSKIN=1" if skin else ""})
         headers.append(header)
@@ -192,7 +192,7 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
     n.variable("preview_sdl_lib", shlex.quote(str(lib)))
     n.rule(
         name="preview_cc",
-        command=f"{launcher}$engine_cc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -I$preview_sdl_include $preview_flags "
+        command=f"{launcher}$engine_cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -I$preview_sdl_include $preview_flags "
                 "-MMD -MF $out.d -c $in -o $out",
         depfile="$out.d",
         deps="gcc",
@@ -204,22 +204,22 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
         description="PREVIEW LINK $out",
     )
     objects = []
-    sources = ["engine/platform/sdl_host.c"]
-    renderer = "engine/platform/metal_renderer.m" if metal else "engine/platform/vulkan_renderer.c"
+    sources = ["source/platform/sdl_host.c"]
+    renderer = "source/platform/metal_renderer.m" if metal else "source/platform/vulkan_renderer.c"
     headers = [embed_metal(n, output, "preview_msl")] if metal else compile_vulkan(n, output) if vulkan else []
     if metal or vulkan:
-        sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c"])
+        sources.extend([renderer, "source/platform/glb.c", "source/platform/glb_motion.c"])
     bindings = output / 'halo_bindings.c'
     n.rule(name='halo_bindings', command='$python $in $out', description='HALO CONTROLS $out')
     n.build(outputs=bindings, rule='halo_bindings', inputs=['tools/halo_bindings.py',
-            'port/linux/src/xinput_sdl.c', 'port/linux/src/port_config.c', 'games/halo/ui/native/menu_functions.c'])
+            'port/linux/src/xinput_sdl.c', 'port/linux/src/port_config.c', 'port/linux/game/menu_functions.c'])
     n.build(outputs=output / 'halo_bindings.o', rule='preview_cc', inputs=bindings,
             variables={'preview_flags': '-Iport/linux/src'})
     objects.append(output / 'halo_bindings.o')
     objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o',
                                                                     'media_catalog.o', 'modern_media.o'))
-    sources.extend(["games/halo/main/preview/world.c", "games/halo/main/preview/encounter.c",
-                    "games/halo/main/preview/controls.c", "games/halo/main/preview/sound.c", "port/third_party/tomlc17/tomlc17.c"])
+    sources.extend(["source/main/preview/world.c", "source/main/preview/encounter.c",
+                    "source/main/preview/controls.c", "source/main/preview/sound.c", "port/third_party/tomlc17/tomlc17.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
@@ -243,8 +243,8 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
         objects.append(obj)
     from .version import commit, version
     watermark = shlex.quote(f'-DCHUPA_BUILD="{version()} ({commit()[:7]})"')
-    frontend = output / "games/halo/main/preview/main.o"
-    n.build(outputs=frontend, rule="preview_cc", inputs="games/halo/main/preview/main.c",
+    frontend = output / "source/main/preview/main.o"
+    n.build(outputs=frontend, rule="preview_cc", inputs="source/main/preview/main.c",
             variables={"preview_flags": f"-Iport/third_party/stb {watermark}"})
     app = build_dir / "chupa-preview"
     n.build(outputs=app, rule="preview_link", inputs=[frontend, *objects, archive])

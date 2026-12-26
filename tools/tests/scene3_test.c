@@ -1,4 +1,4 @@
-#include "render/scene3.h"
+#include "../../source/render/scene3.h"
 #include <assert.h>
 
 int main(void)

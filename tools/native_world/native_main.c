@@ -1,9 +1,9 @@
 /* Headless asset/simulation admission. No shell startup or compatibility image. */
-#include "../../games/halo/assets/media/bitmap_catalog.h"
-#include "../../games/halo/assets/media/sample_catalog.h"
-#include "../../games/halo/main/preview/encounter.h"
-#include "platform/glb.h"
-#include "platform/world_catalog.h"
+#include "../../port/linux/game/bitmap_catalog.h"
+#include "../../port/linux/game/sample_catalog.h"
+#include "../../source/main/preview/encounter.h"
+#include "../../source/platform/glb.h"
+#include "../../source/platform/world_catalog.h"
 #include <stdlib.h>
 
 struct section {

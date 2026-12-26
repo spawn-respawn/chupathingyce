@@ -1,0 +1,51 @@
+Package {
+    name: "chupa_native"
+    version: "0.1.0"
+    entry: "chupa.native.main"
+    deps: [
+        Dep { name: "chupa_serialization_blood", source: .Path { path: "../../../source/serialization" }, allow_ffi: true }
+        Dep { name: "chupa_platform_blood", source: .Path { path: "../../../source/platform" }, allow_ffi: true }
+        Dep { name: "chupa_physics_blood", source: .Path { path: "../../../source/physics" }, allow_ffi: true }
+        Dep { name: "chupa_simulation_blood", source: .Path { path: "../../../source/simulation" }, allow_ffi: true }
+        Dep { name: "chupa_render_blood", source: .Path { path: "../../../source/render" }, allow_ffi: true }
+        Dep { name: "chupa_animation_blood", source: .Path { path: "../../../source/animation" }, allow_ffi: true }
+        Dep { name: "chupa_audio_blood", source: .Path { path: "../../../source/audio" }, allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "chupa_host_glb_stb_measure",
+            "chupa_host_glb_stb_decode_into",
+            "chupa_host_glb_ktx2_decode",
+            "chupa_host_glb_ktx2_release",
+            "chupa_native_open_window",
+            "chupa_native_close_window",
+            "chupa_native_renderer_open",
+            "chupa_native_renderer_draw",
+            "chupa_native_renderer_capture",
+            "chupa_native_renderer_close",
+            "chupa_native_now_ns",
+            "chupa_native_yield_ms",
+            "chupa_native_poll_input",
+            "chupa_native_audio_open",
+            "chupa_native_audio_stream",
+            "chupa_native_audio_play",
+            "chupa_native_audio_close",
+            "chupa_native_audio_device_close",
+            "chupa_host_render_policy",
+        ]
+        common: Link {
+            c_sources: [
+                "glb_host.c",
+                "platform_host.m",
+                "host_sdl.c",
+                "host_renderer.m",
+                "host_submission.c",
+            ]
+            include_dirs: ["third_party", "."]
+            c_flags: ["-D_DARWIN_C_SOURCE=1", "-DCHUPA_METAL=1", "-fobjc-arc"]
+            libs: ["SDL3"]
+            frameworks: ["Foundation", "Metal", "QuartzCore"]
+            ld_flags: ["-L."]
+        }
+    }
+}

@@ -77,7 +77,7 @@ def computed_status(entry: dict) -> str:
         return "test"
     c_refs = list(entry.get("c_reference", []))
     if c_refs:
-        return "extracted" if all(p.startswith("engine/") for p in c_refs) else "not-extracted"
+        return "extracted" if all(p.startswith("source/") for p in c_refs) else "not-extracted"
     return "no-c-reference"
 
 
@@ -256,7 +256,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_review.add_argument("targets", nargs="*", help="Blood file or reference path (default: all stale)")
     p_list = sub.add_parser("list", help="list manifest entries")
     p_list.add_argument("--status", choices=STATUSES)
-    p_list.add_argument("--not-extracted", action="store_true", help="C reference is outside engine/")
+    p_list.add_argument("--not-extracted", action="store_true", help="C reference is outside source/")
     p_list.add_argument("--no-c-reference", action="store_true", help="new Blood-only module with no C reference")
     args = parser.parse_args(argv)
     if args.command == "check":

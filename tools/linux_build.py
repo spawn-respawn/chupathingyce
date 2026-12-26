@@ -130,7 +130,7 @@ TOML_DIR = Path("port/third_party/tomlc17")
 EXPAT_DIR = Path("port/third_party/expat")
 EXPAT_SOURCES = ("xmlparse.c", "xmlrole.c", "xmltok.c")
 KCP_DIR = Path("port/third_party/kcp")
-# mods' Lua scripts for Chimera's Lua API (games/halo/features/mods/lua_scripting.c):
+# mods' Lua scripts for Chimera's Lua API (port/linux/game/lua_scripting.c):
 # the desktop builds' and the native 64-bit Android build's (HALO_LUA), not the
 # consoles'; and the dedicated server's, for SAPP's API (port/linux/game/lua_sapp.c)
 LUA_DIR = Path("port/third_party/lua")
@@ -425,10 +425,10 @@ def musl_math_cflags(abi: str) -> str:
 # and 64-bit: windows_build.py) and Android (android_build.py). Only the
 # Xbox builds (Warthog) do not. With them the port's own menus' map list
 # and map packs' Xbox maps (maps_cex/<name>.map, <name>@cex:
-# games/halo/ui/native/ui_map_list.c, map_packs.c; HALO_MAP_LIST), which the
+# port/linux/game/ui_map_list.c, map_packs.c; HALO_MAP_LIST), which the
 # original Xbox's build has too (port/xbox/build.py).
 CUSTOM_EDITION_DEFINES = ["-DHALO_CUSTOM_EDITION", "-DHALO_MAP_LIST"]
-# ... and the mods folder (games/halo/features/mods/mods.c, mod_sounds.c and
+# ... and the mods folder (port/linux/game/mods.c, mod_sounds.c and
 # port/linux/src/port_mods.c, which need SDL3 and tomlc17): the desktop
 # builds and Android. A console port that takes CUSTOM_EDITION_DEFINES (the
 # Switch) leaves it out until it builds those units too
@@ -1095,7 +1095,7 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
         if sdl is not None:
             n.build(outputs=output.parent / sdl.libsdl.name, rule="linux_copy", inputs=sdl.libsdl)
 
-        # the tag validator (games/halo/tags/validation/tag_validate.c, tag_schema*.c)
+        # the tag validator (port/linux/game/tag_validate.c, tag_schema*.c)
         # alone on map files: the game's objects of it, and a program that
         # reads maps (tools/map_validate.c)
         if validator is not None:

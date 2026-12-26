@@ -28,8 +28,8 @@ MCC's install (ark_files.c). Nothing of it loads yet: docs/ark-halo3.md.
 #include "ark_mode.h"
 #include "ark_names.h"
 #if defined(HALO_ARK)
-#include "map_loaders.h"
-#include "h3_level.h"
+#include "halo2/map_loaders.h"
+#include "ark/h3_level.h"
 #endif
 
 #include <stdarg.h>

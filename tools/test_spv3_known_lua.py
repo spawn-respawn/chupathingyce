@@ -1,6 +1,6 @@
 """Without lua.scripts, SPV3 mode runs only SPV3's own Lua files as its
 installer wrote them (port/linux/src/spv3_installer.c:
-spv3_installer_known_lua, asked by games/halo/features/mods/lua_scripting.c). "Its
+spv3_installer_known_lua, asked by port/linux/game/lua_scripting.c). "Its
 own" was the file's name, size and CRC-32, and a CRC-32 can be matched by
 any file of the right size with four bytes chosen for it. It is now the
 file's SHA-256, listed beside each Lua file of the release.

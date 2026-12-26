@@ -7,9 +7,9 @@ import statistics
 import subprocess
 from pathlib import Path
 
-OUT = Path('build/engine/bench').resolve()
+OUT = Path('build/source/bench').resolve()
 SRC = Path('tools/tests/blood')
-CC = ['clang', '-target', 'arm64-apple-macos15.0', '-O2', '-ffp-contract=off', '-Iengine']
+CC = ['clang', '-target', 'arm64-apple-macos15.0', '-O2', '-ffp-contract=off', '-Isource']
 
 
 def run(*args, **kwargs):
@@ -30,9 +30,9 @@ def instructions(exe):
 def build(backend):
     exe = OUT / backend
     flags = ['-DCHUPA_BLOOD_MATH', '-DCHUPA_BLOOD_ANIMATION'] if backend == 'blood' else []
-    libs = ['build/engine/libchupa_blood.a'] if flags else []
-    run(*CC, *flags, '-Wl,-dead_strip', SRC / 'benchmark.c', 'engine/math/convex_clip.c',
-        'engine/animation/quaternion_blend.c', *libs, '-o', exe)
+    libs = ['build/source/libchupa_blood.a'] if flags else []
+    run(*CC, *flags, '-Wl,-dead_strip', SRC / 'benchmark.c', 'source/math/convex_clip.c',
+        'source/animation/quaternion_blend.c', *libs, '-o', exe)
     stripped = exe.with_suffix('.stripped')
     run('strip', '-o', stripped, exe)
     print(backend, 'stripped bytes:', stripped.stat().st_size)
@@ -48,7 +48,7 @@ def main():
     parser.add_argument('--runs', type=int, default=5, choices=range(1, 32))
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    subprocess.run(['ninja', 'build/engine/libchupa_blood.a'], check=True)
+    subprocess.run(['ninja', 'build/source/libchupa_blood.a'], check=True)
     interposer = OUT / 'allocations.dylib'
     run(*CC, '-dynamiclib', SRC / 'allocations.c', '-o', interposer)
     backends = ['c', 'blood']

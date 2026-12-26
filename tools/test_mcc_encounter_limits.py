@@ -9,8 +9,8 @@ keeps the native arrays and footer version 4 (chester's fix, OpenCE
 8966499338, e76e48daae, bfc8de645f).
 
 mcc_checkpoint_prepare_encounters and the checksums are taken from
-games/halo/compatibility/mcc_checkpoint.c and compiled with stand-ins; the engine's
-use of the bounds is checked in games/halo/campaign/ai/encounters.c and encounters.h."""
+port/linux/game/mcc_checkpoint.c and compiled with stand-ins; the engine's
+use of the bounds is checked in source/ai/encounters.c and encounters.h."""
 import re
 import shutil
 import subprocess

@@ -4,12 +4,12 @@ The host deleting a unit in a structure BSP the client has not loaded: the
 client drops its weapons and puts out its riders where it was, outside the
 client's BSP, in no cluster but still active, and the next update read the
 map they aren't in. They are made inactive there now, until the host's next
-word on them (games/halo/multiplayer/native/network_objects.c: distributed_client_delete).
+word on them (port/linux/game/network_objects.c: distributed_client_delete).
 
 A script's attach resent to a client that joined later, of an item the
 client holds off the map (an inventory named it carried): an item in a
 unit's inventory here is left to that unit's next inventory, any other is
-put back on the map, seen, then attached (games/halo/multiplayer/native/network_coop.c:
+put back on the map, seen, then attached (port/linux/game/network_coop.c:
 client_apply_attach)."""
 import re
 from pathlib import Path

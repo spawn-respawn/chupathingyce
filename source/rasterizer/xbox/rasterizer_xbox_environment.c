@@ -169,7 +169,7 @@ symbols in this file:
 #include "rasterizer_xbox_draw_primitives.h"
 #include "rasterizer_xbox_internal.h"
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-#include "structures/native_bsp_runtime.h"
+#include "../../structures/native_bsp_runtime.h"
 #include "metal_bsp_opaque.h"
 #endif
 

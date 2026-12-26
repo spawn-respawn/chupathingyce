@@ -35,7 +35,7 @@ symbols in this file:
 #include "cseries/cseries.h"
 
 #include "memory/circular_queue.h"
-#include "memory/byte_queue.h"
+#include "byte_queue.h"
 
 /* ---------- constants */
 

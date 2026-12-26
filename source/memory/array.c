@@ -69,7 +69,7 @@ symbols in this file:
 #include "cseries/cseries.h"
 #include "cseries/profile.h"
 #include "array.h"
-#include "memory/fixed_array.h"
+#include "fixed_array.h"
 
 /* ---------- constants */
 

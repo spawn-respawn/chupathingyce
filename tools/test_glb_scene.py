@@ -203,9 +203,9 @@ def compile_test(tmp_path, name):
     if not cc:
         raise SkipTest('clang required')
     test = tmp_path / name
-    subprocess.run([cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-Iengine', '-Iport/third_party/stb',
-                    'engine/platform/glb.c', 'engine/platform/glb_motion.c', 'engine/animation/pose.c',
-                    'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
+    subprocess.run([cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-Isource', '-Iport/third_party/stb',
+                    'source/platform/glb.c', 'source/platform/glb_motion.c', 'source/animation/pose.c',
+                    'source/animation/quaternion_blend.c', 'source/assets/asset_source.c',
                     f'tools/tests/{name}.c', '-lm', '-o', str(test)], cwd=ROOT, check=True, timeout=60)
     return test
 

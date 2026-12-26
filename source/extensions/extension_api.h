@@ -2,7 +2,7 @@
 EXTENSION_API.H
 
 port: the extension interface. The engine calls halo_extensions_* at a small,
-fixed set of points; feature modules (games/halo/features/<name>/) each provide
+fixed set of points; feature modules (source/features/<name>/) each provide
 one struct halo_extension, which the build registers (configure.py,
 tools/features.py, extension_dispatch.c). The engine never names a feature.
 
@@ -93,7 +93,7 @@ struct halo_ruleset
 {
 	/* Called only during engine initialization, in registry order. TRUE
 	claims the session and supplies a non-NULL engine in *selected (which
-	may be original). FALSE declines, without changing engine/variant or
+	may be original). FALSE declines, without changing source/variant or
 	activating rules. Later selectors are never called after acceptance. */
 	boolean (*select_game_engine)(struct game_engine *original, struct game_variant *variant,
 		struct game_engine **selected);

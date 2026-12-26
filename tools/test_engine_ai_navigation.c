@@ -1,4 +1,4 @@
-#include "navigation/navigation.h"
+#include "../source/engine_ai/navigation.h"
 
 #include <assert.h>
 #include <stdio.h>

@@ -1,6 +1,6 @@
 /* Admit a Blood-produced GLB through the existing C GLB scene/image loader. */
-#include "../../../engine/platform/glb.h"
-#include "../../../games/halo/assets/media/bitmap_catalog.h"
+#include "../../../source/platform/glb.h"
+#include "../../../port/linux/game/bitmap_catalog.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

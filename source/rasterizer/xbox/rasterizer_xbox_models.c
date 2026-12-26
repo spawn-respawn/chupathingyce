@@ -2601,7 +2601,7 @@ shader), opaque and not alpha tested, drawn from compressed model vertices,
 on the full tier with a device that runs the pair; everything it sets the
 next part sets again (the pixel shader marked dirty, the states through the
 render device's caches) */
-#include "h2_materials.h"
+#include "../../../port/linux/game/ark/h2_materials.h"
 
 extern boolean h2_material_model_pass_cinematic, h2_material_model_pass_cinematic_hull;
 

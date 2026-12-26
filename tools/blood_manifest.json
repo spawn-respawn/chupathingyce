@@ -2,675 +2,675 @@
   "version": 1,
   "comment": "Reference manifest for Blood implementations. Pins are git blob hashes of the C/header/Python counterpart files at their last review. Run tools/blood_manifest.py check; after reviewing a counterpart diff run tools/blood_manifest.py accept <blood-file>.",
   "entries": {
-    "engine/ai/aim.blood": {
+    "source/engine_ai/aim.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/aim.c",
-        "engine/ai/aim.h"
+        "source/engine_ai/aim.c",
+        "source/engine_ai/aim.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/aim.c": "48551d7693ea217f2cac82c0ca17fb466d11afba",
-        "engine/ai/aim.h": "501ed51a79e88b30a843cef44aaf5e566d62c14c"
+        "source/engine_ai/aim.c": "dcb545a3abcdb21e356901dd033dbad2f4bea2d9",
+        "source/engine_ai/aim.h": "501ed51a79e88b30a843cef44aaf5e566d62c14c"
       }
     },
-    "engine/ai/behavior.blood": {
+    "source/engine_ai/behavior.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/behavior.c",
-        "engine/ai/behavior.h"
+        "source/engine_ai/behavior.c",
+        "source/engine_ai/behavior.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/behavior.c": "e17dfcd89890f9e16060a7eadf84659275674d0c",
-        "engine/ai/behavior.h": "a2f57621d8511d86c01017f80e82bf8d1480d260"
+        "source/engine_ai/behavior.c": "e17dfcd89890f9e16060a7eadf84659275674d0c",
+        "source/engine_ai/behavior.h": "a2f57621d8511d86c01017f80e82bf8d1480d260"
       }
     },
-    "engine/ai/behavior_intent.blood": {
+    "source/engine_ai/behavior_intent.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/behavior_intent.c",
-        "engine/ai/behavior_intent.h"
+        "source/engine_ai/behavior_intent.c",
+        "source/engine_ai/behavior_intent.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/behavior_intent.c": "f7ff53332e0d62d6c3bd93597685e4c975318d00",
-        "engine/ai/behavior_intent.h": "90c471e2517a180eb90c95bd72d363a91bd18f00"
+        "source/engine_ai/behavior_intent.c": "f7ff53332e0d62d6c3bd93597685e4c975318d00",
+        "source/engine_ai/behavior_intent.h": "90c471e2517a180eb90c95bd72d363a91bd18f00"
       }
     },
-    "engine/ai/claims.blood": {
+    "source/engine_ai/claims.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/claims.c",
-        "engine/ai/claims.h"
+        "source/engine_ai/claims.c",
+        "source/engine_ai/claims.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/claims.c": "92bf883cfc2c26b429b677f243f5cf03f07b77e9",
-        "engine/ai/claims.h": "36de89506d42b2ecf9ce004da685c6f157e3b8ed"
+        "source/engine_ai/claims.c": "c08ca4974656b89fcccd2a07013eb98b65713757",
+        "source/engine_ai/claims.h": "36de89506d42b2ecf9ce004da685c6f157e3b8ed"
       }
     },
-    "engine/ai/fire_control.blood": {
+    "source/engine_ai/fire_control.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/fire_control.c",
-        "engine/ai/fire_control.h"
+        "source/engine_ai/fire_control.c",
+        "source/engine_ai/fire_control.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/fire_control.c": "5fe1b65d8e09b5d184015ce1a4348c6db7f7e22f",
-        "engine/ai/fire_control.h": "31d345e9758e798d498766ce16161fdbebcb935f"
+        "source/engine_ai/fire_control.c": "5fe1b65d8e09b5d184015ce1a4348c6db7f7e22f",
+        "source/engine_ai/fire_control.h": "31d345e9758e798d498766ce16161fdbebcb935f"
       }
     },
-    "engine/ai/intent.blood": {
+    "source/engine_ai/intent.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/intent.c",
-        "engine/ai/intent.h"
+        "source/engine_ai/intent.c",
+        "source/engine_ai/intent.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/intent.c": "6bd0e3935e813edc136f21ba12c2198305389578",
-        "engine/ai/intent.h": "8762e23961e2f7e8cd3b6ab75b1aec0d5c6a4f9b"
+        "source/engine_ai/intent.c": "6bd0e3935e813edc136f21ba12c2198305389578",
+        "source/engine_ai/intent.h": "8762e23961e2f7e8cd3b6ab75b1aec0d5c6a4f9b"
       }
     },
-    "engine/ai/package.blood": {
+    "source/engine_ai/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/ai/traversal.blood": {
+    "source/engine_ai/traversal.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/traversal.c",
-        "engine/ai/traversal.h"
+        "source/engine_ai/traversal.c",
+        "source/engine_ai/traversal.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/traversal.c": "7f13103a09f6a6f07411301080e405b983fc88f3",
-        "engine/ai/traversal.h": "9c3f898ab4368008cc8ccb7a93166ecfe31f8968"
+        "source/engine_ai/traversal.c": "7f13103a09f6a6f07411301080e405b983fc88f3",
+        "source/engine_ai/traversal.h": "5bf5bcc85284f62123401a43bc50bbd7e7cb50e1"
       }
     },
-    "engine/ai/utility.blood": {
+    "source/engine_ai/utility.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/ai/utility.c",
-        "engine/ai/utility.h"
+        "source/engine_ai/utility.c",
+        "source/engine_ai/utility.h"
       ],
       "reference": [],
       "pins": {
-        "engine/ai/utility.c": "3f44f373a61c0578cb2be8e22002f8e81600a656",
-        "engine/ai/utility.h": "4ec5b27956dcb7aa0c530bd98973e695bf21ef86"
+        "source/engine_ai/utility.c": "3f44f373a61c0578cb2be8e22002f8e81600a656",
+        "source/engine_ai/utility.h": "4ec5b27956dcb7aa0c530bd98973e695bf21ef86"
       }
     },
-    "engine/animation/package.blood": {
+    "source/animation/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/animation/pose.blood": {
+    "source/animation/pose.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/animation/pose.c",
-        "engine/animation/pose.h"
+        "source/animation/pose.c",
+        "source/animation/pose.h"
       ],
       "reference": [],
       "pins": {
-        "engine/animation/pose.c": "e0aacbfc69763fe450d7e23ed9f9eceeea5b32aa",
-        "engine/animation/pose.h": "9dfc3e1e43a23b6ae5d281f2578396a4b4bf57e5"
+        "source/animation/pose.c": "e0aacbfc69763fe450d7e23ed9f9eceeea5b32aa",
+        "source/animation/pose.h": "9dfc3e1e43a23b6ae5d281f2578396a4b4bf57e5"
       }
     },
-    "engine/animation/quaternion_blend.blood": {
+    "source/animation/quaternion_blend.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/animation/quaternion_blend.c",
-        "engine/animation/quaternion_blend.h"
+        "source/animation/quaternion_blend.c",
+        "source/animation/quaternion_blend.h"
       ],
       "reference": [],
       "pins": {
-        "engine/animation/quaternion_blend.c": "de647ce0e52f2b8d5c6b299de817d6c4fd25f1df",
-        "engine/animation/quaternion_blend.h": "56621ef221751f87f83053df6a96049698aaea37"
+        "source/animation/quaternion_blend.c": "de647ce0e52f2b8d5c6b299de817d6c4fd25f1df",
+        "source/animation/quaternion_blend.h": "56621ef221751f87f83053df6a96049698aaea37"
       }
     },
-    "engine/assets/asset_cache.blood": {
+    "source/assets/asset_cache.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/assets/asset_cache.c",
-        "engine/assets/asset_cache.h",
-        "engine/assets/asset_source.c",
-        "engine/assets/asset_source.h"
+        "source/assets/asset_cache.c",
+        "source/assets/asset_cache.h",
+        "source/assets/asset_source.c",
+        "source/assets/asset_source.h"
       ],
       "reference": [],
       "pins": {
-        "engine/assets/asset_cache.c": "b4f8ce56e20aaae9e3715e6e745256207292aa98",
-        "engine/assets/asset_cache.h": "bacffb61f6b2ab39e48a86d29a4685ce5e81c4e3",
-        "engine/assets/asset_source.c": "dee1e1d840bedf52e5d64b9a5bdfda62ecc75f15",
-        "engine/assets/asset_source.h": "62990deb1df2f781e21a073f23ca38696eb358e8"
+        "source/assets/asset_cache.c": "b4f8ce56e20aaae9e3715e6e745256207292aa98",
+        "source/assets/asset_cache.h": "bacffb61f6b2ab39e48a86d29a4685ce5e81c4e3",
+        "source/assets/asset_source.c": "dee1e1d840bedf52e5d64b9a5bdfda62ecc75f15",
+        "source/assets/asset_source.h": "3ba327a551aeaf1816ceb157cb6c67294e0df337"
       }
     },
-    "engine/assets/media.blood": {
+    "source/assets/media.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "engine/assets/media.c",
-        "engine/assets/media.h",
-        "games/halo/assets/media/media_catalog.c"
+        "source/assets/media.c",
+        "source/assets/media.h",
+        "port/linux/game/media_catalog.c"
       ],
       "reference": [],
       "pins": {
-        "engine/assets/media.c": "88a04e8aef4977dd6e281dc0b0f5db82ac0b36a3",
-        "engine/assets/media.h": "d9d809d10c8e27bba0724a8753184d1db981f01b",
-        "games/halo/assets/media/media_catalog.c": "cb1dec770d81fad1976637558b9171035d42c6bf"
+        "source/assets/media.c": "88a04e8aef4977dd6e281dc0b0f5db82ac0b36a3",
+        "source/assets/media.h": "d9d809d10c8e27bba0724a8753184d1db981f01b",
+        "port/linux/game/media_catalog.c": "cb1dec770d81fad1976637558b9171035d42c6bf"
       }
     },
-    "engine/assets/media_catalog.blood": {
+    "source/assets/media_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/assets/media/modern_media.c"
+        "port/linux/game/modern_media.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/assets/media/modern_media.c": "3c0395e533a216ac0b9a52f740186b7a2ba385b6"
+        "port/linux/game/modern_media.c": "312dd2c4783231f10e8bce8c2b0554336ca02659"
       }
     },
-    "engine/assets/package.blood": {
+    "source/assets/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/assets/region.blood": {
+    "source/assets/region.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/assets/resource.blood": {
+    "source/assets/resource.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/audio/ima_adpcm.blood": {
+    "source/audio/ima_adpcm.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/audio/ima_adpcm.c",
-        "engine/audio/ima_adpcm.h"
+        "source/audio/ima_adpcm.c",
+        "source/audio/ima_adpcm.h"
       ],
       "reference": [],
       "pins": {
-        "engine/audio/ima_adpcm.c": "8493294e433b9adf36f526d13fad33ecdc3f7e73",
-        "engine/audio/ima_adpcm.h": "e855cdbe20b8d87f3991e04e2ee0d372f962ac2a"
+        "source/audio/ima_adpcm.c": "8493294e433b9adf36f526d13fad33ecdc3f7e73",
+        "source/audio/ima_adpcm.h": "e855cdbe20b8d87f3991e04e2ee0d372f962ac2a"
       }
     },
-    "engine/audio/package.blood": {
+    "source/audio/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/audio/resample.blood": {
+    "source/audio/resample.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/audio/resample.h"
+        "source/audio/resample.h"
       ],
       "reference": [],
       "pins": {
-        "engine/audio/resample.h": "2ff507341bdbf4c4d02e7365da591aa419ab4a0f"
+        "source/audio/resample.h": "2ff507341bdbf4c4d02e7365da591aa419ab4a0f"
       }
     },
-    "engine/core/fixed_step.blood": {
+    "source/core/fixed_step.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/core/fixed_step.c",
-        "engine/core/fixed_step.h"
+        "source/core/fixed_step.c",
+        "source/core/fixed_step.h"
       ],
       "reference": [],
       "pins": {
-        "engine/core/fixed_step.c": "f2bddf8abc4920ad1ac38d83e50cc1577050bfe0",
-        "engine/core/fixed_step.h": "2f21406a0d39895b8beb2d6732d75be50bb23239"
+        "source/core/fixed_step.c": "f2bddf8abc4920ad1ac38d83e50cc1577050bfe0",
+        "source/core/fixed_step.h": "2f21406a0d39895b8beb2d6732d75be50bb23239"
       }
     },
-    "engine/core/frame_pacing.blood": {
+    "source/core/frame_pacing.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/core/frame_pacing.c",
-        "engine/core/frame_pacing.h"
+        "source/core/frame_pacing.c",
+        "source/core/frame_pacing.h"
       ],
       "reference": [],
       "pins": {
-        "engine/core/frame_pacing.c": "094fdfb260662741e6d1172bc292d0166eaefad5",
-        "engine/core/frame_pacing.h": "ac8bcaa2e2d47065aa0eb6eb5d88c65bfd066449"
+        "source/core/frame_pacing.c": "094fdfb260662741e6d1172bc292d0166eaefad5",
+        "source/core/frame_pacing.h": "ac8bcaa2e2d47065aa0eb6eb5d88c65bfd066449"
       }
     },
-    "engine/core/package.blood": {
+    "source/core/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/core/sort.blood": {
+    "source/core/sort.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/core/sort.c",
-        "engine/core/sort.h"
+        "source/core/sort.c",
+        "source/core/sort.h"
       ],
       "reference": [],
       "pins": {
-        "engine/core/sort.c": "4b993a946d4b63178a9c9163095bec946294810c",
-        "engine/core/sort.h": "956096c26d5e4a8b514daef9b4fb72b3dc1ced74"
+        "source/core/sort.c": "4b993a946d4b63178a9c9163095bec946294810c",
+        "source/core/sort.h": "956096c26d5e4a8b514daef9b4fb72b3dc1ced74"
       }
     },
-    "engine/entities/datum.blood": {
+    "source/entities/datum.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/entities/datum.c",
-        "engine/entities/datum.h"
+        "source/entities/datum.c",
+        "source/entities/datum.h"
       ],
       "reference": [],
       "pins": {
-        "engine/entities/datum.c": "dd206d3c7eb26929f4efbd2cf539cd38508508d6",
-        "engine/entities/datum.h": "93212e00a407332258313a64c06be63481111b87"
+        "source/entities/datum.c": "dd206d3c7eb26929f4efbd2cf539cd38508508d6",
+        "source/entities/datum.h": "93212e00a407332258313a64c06be63481111b87"
       }
     },
-    "engine/entities/datum_checkpoint.blood": {
+    "source/entities/datum_checkpoint.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/serialization/datum_checkpoint.c",
-        "engine/serialization/datum_checkpoint.h"
+        "source/serialization/datum_checkpoint.c",
+        "source/serialization/datum_checkpoint.h"
       ],
       "reference": [],
       "pins": {
-        "engine/serialization/datum_checkpoint.c": "3fad93762172ee54553859ef1fb5c144adf74b4e",
-        "engine/serialization/datum_checkpoint.h": "82dc92419b42a2d67557f6e33dc5e88a055f8c84"
+        "source/serialization/datum_checkpoint.c": "47bdd50fdf70edc92e8c4b91c8a72ebd1d1929a0",
+        "source/serialization/datum_checkpoint.h": "82dc92419b42a2d67557f6e33dc5e88a055f8c84"
       }
     },
-    "engine/entities/package.blood": {
+    "source/entities/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/entities/snapshot.blood": {
+    "source/entities/snapshot.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/entities/snapshot.c",
-        "engine/entities/snapshot.h"
+        "source/entities/snapshot.c",
+        "source/entities/snapshot.h"
       ],
       "reference": [],
       "pins": {
-        "engine/entities/snapshot.c": "2d3548a7ae5aa00ee231f98bd1b748053bcb0240",
-        "engine/entities/snapshot.h": "6b4eb1c6b4f46dd258783f8740ec5d25bfcafecb"
+        "source/entities/snapshot.c": "2d3548a7ae5aa00ee231f98bd1b748053bcb0240",
+        "source/entities/snapshot.h": "6b4eb1c6b4f46dd258783f8740ec5d25bfcafecb"
       }
     },
-    "engine/input/package.blood": {
+    "source/input/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/input/stick_axis.blood": {
+    "source/input/stick_axis.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/input/stick_axis.c",
-        "engine/input/stick_axis.h"
+        "source/input/stick_axis.c",
+        "source/input/stick_axis.h"
       ],
       "reference": [],
       "pins": {
-        "engine/input/stick_axis.c": "706d2afaf256bba5232286c048031eb59212352a",
-        "engine/input/stick_axis.h": "8e9fe91c36fd230f6b39f529849be08b9018d2bd"
+        "source/input/stick_axis.c": "706d2afaf256bba5232286c048031eb59212352a",
+        "source/input/stick_axis.h": "8e9fe91c36fd230f6b39f529849be08b9018d2bd"
       }
     },
-    "engine/math/convex_clip.blood": {
+    "source/math/convex_clip.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/math/convex_clip.c",
-        "engine/math/convex_clip.h"
+        "source/math/convex_clip.c",
+        "source/math/convex_clip.h"
       ],
       "reference": [],
       "pins": {
-        "engine/math/convex_clip.c": "20ec70277377ea7099a4c1675ec70b31e0079b01",
-        "engine/math/convex_clip.h": "4ac950c062775e50de6e33cb5ae04f090db97b6d"
+        "source/math/convex_clip.c": "20ec70277377ea7099a4c1675ec70b31e0079b01",
+        "source/math/convex_clip.h": "4ac950c062775e50de6e33cb5ae04f090db97b6d"
       }
     },
-    "engine/math/integer_bits.blood": {
+    "source/math/integer_bits.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/math/integer_bits.h"
+        "source/math/integer_bits.h"
       ],
       "reference": [],
       "pins": {
-        "engine/math/integer_bits.h": "c0ce50407ba5dc0d1a4ae9a4a6b1441bcc59643a"
+        "source/math/integer_bits.h": "c0ce50407ba5dc0d1a4ae9a4a6b1441bcc59643a"
       }
     },
-    "engine/math/matrix4.blood": {
+    "source/math/matrix4.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/math/matrix4.h"
+        "source/math/matrix4.h"
       ],
       "reference": [],
       "pins": {
-        "engine/math/matrix4.h": "e6317ad63e0f693256c25020fa360efe3ccf30ea"
+        "source/math/matrix4.h": "e6317ad63e0f693256c25020fa360efe3ccf30ea"
       }
     },
-    "engine/math/package.blood": {
+    "source/math/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/math/random_lcg.blood": {
+    "source/math/random_lcg.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/math/random_lcg.h"
+        "source/math/random_lcg.h"
       ],
       "reference": [],
       "pins": {
-        "engine/math/random_lcg.h": "2d8d27ca356738f0d3d3e18d35a6ef3ed3f4d11d"
+        "source/math/random_lcg.h": "2d8d27ca356738f0d3d3e18d35a6ef3ed3f4d11d"
       }
     },
-    "engine/math/sphere_query.blood": {
+    "source/math/sphere_query.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/math/sphere_query.h"
+        "source/math/sphere_query.h"
       ],
       "reference": [],
       "pins": {
-        "engine/math/sphere_query.h": "3d518dd428654b27b24f81bc66c4382bcb0bf2f6"
+        "source/math/sphere_query.h": "3d518dd428654b27b24f81bc66c4382bcb0bf2f6"
       }
     },
-    "engine/math/transform3.blood": {
+    "source/math/transform3.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/math/transform3.h",
-        "engine/math/transform3_types.h"
+        "source/math/transform3.h",
+        "source/math/transform3_types.h"
       ],
       "reference": [],
       "pins": {
-        "engine/math/transform3.h": "4456c0e0f20a53d3a349dcb7c55315b844dceb81",
-        "engine/math/transform3_types.h": "ec6dd483d2987167324a0bf3001f1ca5cab82f8b"
+        "source/math/transform3.h": "4456c0e0f20a53d3a349dcb7c55315b844dceb81",
+        "source/math/transform3_types.h": "ec6dd483d2987167324a0bf3001f1ca5cab82f8b"
       }
     },
-    "engine/memory/arena.blood": {
+    "source/memory/arena.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/memory/arena.c",
-        "engine/memory/arena.h"
+        "source/memory/arena.c",
+        "source/memory/arena.h"
       ],
       "reference": [],
       "pins": {
-        "engine/memory/arena.c": "57ee77f7f3f1c9d67d23db643c97455950d194fe",
-        "engine/memory/arena.h": "43d355ffe92a323ebe2eaf68201b64fa407c1aa1"
+        "source/memory/arena.c": "57ee77f7f3f1c9d67d23db643c97455950d194fe",
+        "source/memory/arena.h": "43d355ffe92a323ebe2eaf68201b64fa407c1aa1"
       }
     },
-    "engine/memory/block_pool.blood": {
+    "source/memory/block_pool.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/memory/block_pool.c",
-        "engine/memory/block_pool.h"
+        "source/memory/block_pool.c",
+        "source/memory/block_pool.h"
       ],
       "reference": [],
       "pins": {
-        "engine/memory/block_pool.c": "01d826ba453e6b78bac6921576037b38519301e7",
-        "engine/memory/block_pool.h": "5717e976ddbcce04e68d0e66176af0c549ad0e86"
+        "source/memory/block_pool.c": "01d826ba453e6b78bac6921576037b38519301e7",
+        "source/memory/block_pool.h": "5717e976ddbcce04e68d0e66176af0c549ad0e86"
       }
     },
-    "engine/memory/byte_queue.blood": {
+    "source/memory/byte_queue.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/memory/byte_queue.c",
-        "engine/memory/byte_queue.h"
+        "source/memory/byte_queue.c",
+        "source/memory/byte_queue.h"
       ],
       "reference": [],
       "pins": {
-        "engine/memory/byte_queue.c": "88cbcaeddd374e4b11a1097be4acf0bdc5964f49",
-        "engine/memory/byte_queue.h": "5872e735ded7abe59f25a8a46c88e9166ed8d012"
+        "source/memory/byte_queue.c": "88cbcaeddd374e4b11a1097be4acf0bdc5964f49",
+        "source/memory/byte_queue.h": "5872e735ded7abe59f25a8a46c88e9166ed8d012"
       }
     },
-    "engine/memory/fixed_array.blood": {
+    "source/memory/fixed_array.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/memory/fixed_array.c",
-        "engine/memory/fixed_array.h"
+        "source/memory/fixed_array.c",
+        "source/memory/fixed_array.h"
       ],
       "reference": [],
       "pins": {
-        "engine/memory/fixed_array.c": "98af7c3aa1d8edbf9ec3efa8d5dcc450c9df777f",
-        "engine/memory/fixed_array.h": "b56311a3f9eee5bd2ca0b2c535412f698425e2c9"
+        "source/memory/fixed_array.c": "98af7c3aa1d8edbf9ec3efa8d5dcc450c9df777f",
+        "source/memory/fixed_array.h": "b56311a3f9eee5bd2ca0b2c535412f698425e2c9"
       }
     },
-    "engine/memory/hash_probe.blood": {
+    "source/memory/hash_probe.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/memory/hash_probe.c",
-        "engine/memory/hash_probe.h"
+        "source/memory/hash_probe.c",
+        "source/memory/hash_probe.h"
       ],
       "reference": [],
       "pins": {
-        "engine/memory/hash_probe.c": "4c42afaebc01ca8d2a77e6aea7ad659904d6c2fc",
-        "engine/memory/hash_probe.h": "5779846063db3eb6cfc0b25f325419cc286f5597"
+        "source/memory/hash_probe.c": "4c42afaebc01ca8d2a77e6aea7ad659904d6c2fc",
+        "source/memory/hash_probe.h": "5779846063db3eb6cfc0b25f325419cc286f5597"
       }
     },
-    "engine/memory/package.blood": {
+    "source/memory/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/navigation/navigation.blood": {
+    "source/navigation/navigation.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/navigation/navigation.c",
-        "engine/navigation/navigation.h"
+        "source/engine_ai/navigation.c",
+        "source/engine_ai/navigation.h"
       ],
       "reference": [],
       "pins": {
-        "engine/navigation/navigation.c": "9ba76127170801277aaeb583b2d430ce15bf2581",
-        "engine/navigation/navigation.h": "0f3171690e21eb97b070c69c9f27d48cbdc3e85e"
+        "source/engine_ai/navigation.c": "9ba76127170801277aaeb583b2d430ce15bf2581",
+        "source/engine_ai/navigation.h": "0f3171690e21eb97b070c69c9f27d48cbdc3e85e"
       }
     },
-    "engine/navigation/package.blood": {
+    "source/navigation/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/navigation/surface_navigation.blood": {
+    "source/navigation/surface_navigation.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/navigation/surface_navigation.c",
-        "engine/navigation/surface_navigation.h"
+        "source/engine_ai/surface_navigation.c",
+        "source/engine_ai/surface_navigation.h"
       ],
       "reference": [],
       "pins": {
-        "engine/navigation/surface_navigation.c": "9e484a0ee43f1cb733765aa5e7716474ffa5db4a",
-        "engine/navigation/surface_navigation.h": "49054eeea99a6ede26b0be5f7950ce55d2e4efa5"
+        "source/engine_ai/surface_navigation.c": "9e484a0ee43f1cb733765aa5e7716474ffa5db4a",
+        "source/engine_ai/surface_navigation.h": "49054eeea99a6ede26b0be5f7950ce55d2e4efa5"
       }
     },
-    "engine/navigation/surface_navigation_jobs.blood": {
+    "source/navigation/surface_navigation_jobs.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/navigation/surface_navigation_jobs.c",
-        "engine/navigation/surface_navigation_jobs.h"
+        "source/engine_ai/surface_navigation_jobs.c",
+        "source/engine_ai/surface_navigation_jobs.h"
       ],
       "reference": [],
       "pins": {
-        "engine/navigation/surface_navigation_jobs.c": "6a03f852db05c78203fd762263bd48aacde145aa",
-        "engine/navigation/surface_navigation_jobs.h": "9ee6f7d5db1e2f59d5dcfb97e3e025d55ecfa6b2"
+        "source/engine_ai/surface_navigation_jobs.c": "6a03f852db05c78203fd762263bd48aacde145aa",
+        "source/engine_ai/surface_navigation_jobs.h": "9ee6f7d5db1e2f59d5dcfb97e3e025d55ecfa6b2"
       }
     },
-    "engine/network/package.blood": {
+    "source/network/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/network/voice_jitter.blood": {
+    "source/network/voice_jitter.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
-        "engine/network/voice_jitter.c",
-        "engine/network/voice_jitter.h"
+        "port/linux/src/voice_jitter.c",
+        "port/linux/src/voice_jitter.h"
       ],
       "reference": [],
       "pins": {
-        "engine/network/voice_jitter.c": "aad9fafece0cc77b945a21197d800a0696bf488f",
-        "engine/network/voice_jitter.h": "c4c1f0d405ee2b0c026954c619ea85035d7227c7"
+        "port/linux/src/voice_jitter.c": "aad9fafece0cc77b945a21197d800a0696bf488f",
+        "port/linux/src/voice_jitter.h": "c4c1f0d405ee2b0c026954c619ea85035d7227c7"
       }
     },
-    "engine/physics/bsp2d_query.blood": {
+    "source/physics/bsp2d_query.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/physics/bsp2d_query.c",
-        "engine/physics/bsp2d_query.h"
+        "source/physics/bsp2d_query.c",
+        "source/physics/bsp2d_query.h"
       ],
       "reference": [],
       "pins": {
-        "engine/physics/bsp2d_query.c": "ebb49f0e1bb508d1ab7f6aef070dc91ed1c00d55",
-        "engine/physics/bsp2d_query.h": "140e51d23b08207ffd5e1980cede6545e7994179"
+        "source/physics/bsp2d_query.c": "ebb49f0e1bb508d1ab7f6aef070dc91ed1c00d55",
+        "source/physics/bsp2d_query.h": "140e51d23b08207ffd5e1980cede6545e7994179"
       }
     },
-    "engine/physics/bsp_query.blood": {
+    "source/physics/bsp_query.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/physics/bsp_query.c",
-        "engine/physics/bsp_query.h"
+        "source/physics/bsp_query.c",
+        "source/physics/bsp_query.h"
       ],
       "reference": [],
       "pins": {
-        "engine/physics/bsp_query.c": "e8a31709abc9d9c2b991d963b99f217b32978bff",
-        "engine/physics/bsp_query.h": "6c42c77787433ccf9d7bbf8a31988dd29a06e92e"
+        "source/physics/bsp_query.c": "c7ca5002679a607c66d676723c78409bba8c87d0",
+        "source/physics/bsp_query.h": "6c42c77787433ccf9d7bbf8a31988dd29a06e92e"
       }
     },
-    "engine/physics/convex_edge2.blood": {
+    "source/physics/convex_edge2.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/physics/convex_edge2.c",
-        "engine/physics/convex_edge2.h"
+        "source/physics/convex_edge2.c",
+        "source/physics/convex_edge2.h"
       ],
       "reference": [],
       "pins": {
-        "engine/physics/convex_edge2.c": "aa5d8f4edd63381f1f3e1497e36d878c5cc53b02",
-        "engine/physics/convex_edge2.h": "4b24ae27c7657d7690f40a3aae4522a283b27359"
+        "source/physics/convex_edge2.c": "aa5d8f4edd63381f1f3e1497e36d878c5cc53b02",
+        "source/physics/convex_edge2.h": "4b24ae27c7657d7690f40a3aae4522a283b27359"
       }
     },
-    "engine/physics/ground.blood": {
+    "source/physics/ground.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/physics/ground.c",
-        "engine/physics/ground.h"
+        "source/physics/ground.c",
+        "source/physics/ground.h"
       ],
       "reference": [],
       "pins": {
-        "engine/physics/ground.c": "e42fb1e3ba125fa5af0f7fcc8df24752afb93e1a",
-        "engine/physics/ground.h": "6724425ad0bcb27635f970c53c40563f4c6e14df"
+        "source/physics/ground.c": "090a8c676d9109d327fcd3ee081981ddbe9c8ce8",
+        "source/physics/ground.h": "6724425ad0bcb27635f970c53c40563f4c6e14df"
       }
     },
-    "engine/physics/package.blood": {
+    "source/physics/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/physics/room_collision.blood": {
+    "source/physics/room_collision.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/physics/room_collision.c",
-        "engine/physics/room_collision.h"
+        "source/physics/room_collision.c",
+        "source/physics/room_collision.h"
       ],
       "reference": [],
       "pins": {
-        "engine/physics/room_collision.c": "c1ee9a531916afd0ac0b6a6544d66dff1de542f1",
-        "engine/physics/room_collision.h": "b180aac27f29eee2e7e96e4505401af81eca59ee"
+        "source/physics/room_collision.c": "c1ee9a531916afd0ac0b6a6544d66dff1de542f1",
+        "source/physics/room_collision.h": "b180aac27f29eee2e7e96e4505401af81eca59ee"
       }
     },
-    "engine/physics/walker.blood": {
+    "source/physics/walker.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/physics/walker.c",
-        "engine/physics/walker.h"
+        "source/physics/walker.c",
+        "source/physics/walker.h"
       ],
       "reference": [],
       "pins": {
-        "engine/physics/walker.c": "29ea774297be939e30c0c560ea73048e35d7d735",
-        "engine/physics/walker.h": "e191b1fb2c6baf7ee52ded0ed9a947ff9c818a23"
+        "source/physics/walker.c": "29ea774297be939e30c0c560ea73048e35d7d735",
+        "source/physics/walker.h": "e191b1fb2c6baf7ee52ded0ed9a947ff9c818a23"
       }
     },
-    "engine/platform/glb.blood": {
+    "source/platform/glb.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/platform/glb.c",
-        "engine/platform/glb.h",
-        "engine/platform/glb_internal.h",
-        "engine/platform/glb_motion.c"
+        "source/platform/glb.c",
+        "source/platform/glb.h",
+        "source/platform/glb_internal.h",
+        "source/platform/glb_motion.c"
       ],
       "reference": [],
       "pins": {
-        "engine/platform/glb.c": "4e4394cb2e59a7b2dab715f840e5dec07824607b",
-        "engine/platform/glb.h": "d1898b4bdab52bd8f123280ce64d8d70e6bd23f3",
-        "engine/platform/glb_internal.h": "73641a7f7e91cc230021b118b3b861c008f985b6",
-        "engine/platform/glb_motion.c": "2cbfa1b141e5c966302b5a9add04ee954d3fed8d"
+        "source/platform/glb.c": "4e4394cb2e59a7b2dab715f840e5dec07824607b",
+        "source/platform/glb.h": "d1898b4bdab52bd8f123280ce64d8d70e6bd23f3",
+        "source/platform/glb_internal.h": "73641a7f7e91cc230021b118b3b861c008f985b6",
+        "source/platform/glb_motion.c": "2cbfa1b141e5c966302b5a9add04ee954d3fed8d"
       }
     },
-    "engine/platform/glb_ktx2.blood": {
+    "source/platform/glb_ktx2.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -681,27 +681,27 @@
         "tools/halo_visuals.py": "c1c06a8d6c74dd5e2a46dc75d8262b6f03c4f50d"
       }
     },
-    "engine/platform/package.blood": {
+    "source/platform/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/platform/world_catalog.blood": {
+    "source/platform/world_catalog.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/platform/world_catalog.c",
-        "engine/platform/world_catalog.h"
+        "source/platform/world_catalog.c",
+        "source/platform/world_catalog.h"
       ],
       "reference": [],
       "pins": {
-        "engine/platform/world_catalog.c": "a14c4e9e641bde3e4da4812a7777cc39e3a5f701",
-        "engine/platform/world_catalog.h": "37724b65bae9ecbe50db727e53afc1bde0451a8c"
+        "source/platform/world_catalog.c": "c031c73bd4d6eb5ba1434cfaea756cc14d4d1f31",
+        "source/platform/world_catalog.h": "37724b65bae9ecbe50db727e53afc1bde0451a8c"
       }
     },
-    "engine/platform/world_files.blood": {
+    "source/platform/world_files.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -714,33 +714,33 @@
         "tools/world_catalog.py": "7d7762679676dc749b5b4608bd53d9c5ce72f6be"
       }
     },
-    "engine/render/bc_decode.blood": {
+    "source/render/bc_decode.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/render/bc_decode.c",
-        "engine/render/bc_decode.h"
+        "source/render/bc_decode.c",
+        "source/render/bc_decode.h"
       ],
       "reference": [],
       "pins": {
-        "engine/render/bc_decode.c": "eee0520985807dbee55edb0b7821cf37d2170952",
-        "engine/render/bc_decode.h": "05991623f80fff1a931482391fa16523c566fe74"
+        "source/render/bc_decode.c": "eee0520985807dbee55edb0b7821cf37d2170952",
+        "source/render/bc_decode.h": "05991623f80fff1a931482391fa16523c566fe74"
       }
     },
-    "engine/render/frustum.blood": {
+    "source/render/frustum.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/render/frustum.c",
-        "engine/render/frustum.h"
+        "source/render/frustum.c",
+        "source/render/frustum.h"
       ],
       "reference": [],
       "pins": {
-        "engine/render/frustum.c": "78538d72c3c607130b21577d14e7efa355a8dfc7",
-        "engine/render/frustum.h": "d6ea06a387c8dc5fce37115f9dc482064c1f459e"
+        "source/render/frustum.c": "78538d72c3c607130b21577d14e7efa355a8dfc7",
+        "source/render/frustum.h": "d6ea06a387c8dc5fce37115f9dc482064c1f459e"
       }
     },
-    "engine/render/ktx2.blood": {
+    "source/render/ktx2.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -751,51 +751,51 @@
         "tools/halo_visuals.py": "c1c06a8d6c74dd5e2a46dc75d8262b6f03c4f50d"
       }
     },
-    "engine/render/package.blood": {
+    "source/render/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/render/submission3.blood": {
+    "source/render/submission3.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/render/submission3.c",
-        "engine/render/submission3.h"
+        "source/render/submission3.c",
+        "source/render/submission3.h"
       ],
       "reference": [],
       "pins": {
-        "engine/render/submission3.c": "fb3922b1b6517e95ed47dabf0aaf75eae1d202c7",
-        "engine/render/submission3.h": "4df9119dc9d03b0496a6c38ac15f4e4368d11379"
+        "source/render/submission3.c": "fb3922b1b6517e95ed47dabf0aaf75eae1d202c7",
+        "source/render/submission3.h": "4df9119dc9d03b0496a6c38ac15f4e4368d11379"
       }
     },
-    "engine/render/texel_decode.blood": {
+    "source/render/texel_decode.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/render/texel_decode.c",
-        "engine/render/texel_decode.h"
+        "source/render/texel_decode.c",
+        "source/render/texel_decode.h"
       ],
       "reference": [],
       "pins": {
-        "engine/render/texel_decode.c": "f562502b134bb2885a1975253ec1b592c8929f41",
-        "engine/render/texel_decode.h": "516b99e325f72ab100d1eb94c699373d7dcd532c"
+        "source/render/texel_decode.c": "f562502b134bb2885a1975253ec1b592c8929f41",
+        "source/render/texel_decode.h": "516b99e325f72ab100d1eb94c699373d7dcd532c"
       }
     },
-    "engine/render/view_geometry.blood": {
+    "source/render/view_geometry.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/render/view_geometry.h"
+        "source/render/view_geometry.h"
       ],
       "reference": [],
       "pins": {
-        "engine/render/view_geometry.h": "f76fe415d1354801d1dae46f55c9f5f887c032dc"
+        "source/render/view_geometry.h": "f76fe415d1354801d1dae46f55c9f5f887c032dc"
       }
     },
-    "engine/serialization/binary_reader.blood": {
+    "source/serialization/binary_reader.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -803,10 +803,10 @@
       ],
       "reference": [],
       "pins": {
-        "tools/halo_import/import.c": "d645c6be4e123cf7a4aa1defd0dff5925045ba01"
+        "tools/halo_import/import.c": "156e9c85e8dcaa71820b510df4ee0e99cdef5831"
       }
     },
-    "engine/serialization/binary_writer.blood": {
+    "source/serialization/binary_writer.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -814,23 +814,23 @@
       ],
       "reference": [],
       "pins": {
-        "tools/halo_import/import.c": "d645c6be4e123cf7a4aa1defd0dff5925045ba01"
+        "tools/halo_import/import.c": "156e9c85e8dcaa71820b510df4ee0e99cdef5831"
       }
     },
-    "engine/serialization/crc32.blood": {
+    "source/serialization/crc32.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/serialization/crc32.c",
-        "engine/serialization/crc32.h"
+        "source/serialization/crc32.c",
+        "source/serialization/crc32.h"
       ],
       "reference": [],
       "pins": {
-        "engine/serialization/crc32.c": "fc80169a1bea8635a0de5b3b05b555c83078370c",
-        "engine/serialization/crc32.h": "bdcbafe996611f51842e1acc85f8f3dc921956ff"
+        "source/serialization/crc32.c": "fc80169a1bea8635a0de5b3b05b555c83078370c",
+        "source/serialization/crc32.h": "bdcbafe996611f51842e1acc85f8f3dc921956ff"
       }
     },
-    "engine/serialization/json.blood": {
+    "source/serialization/json.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -843,120 +843,120 @@
         "tools/world_catalog.py": "7d7762679676dc749b5b4608bd53d9c5ce72f6be"
       }
     },
-    "engine/serialization/package.blood": {
+    "source/serialization/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/serialization/schema.blood": {
+    "source/serialization/schema.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/serialization/schema.c",
-        "engine/serialization/schema.h"
+        "source/serialization/schema.c",
+        "source/serialization/schema.h"
       ],
       "reference": [],
       "pins": {
-        "engine/serialization/schema.c": "f4b4f3fb387af0377e317380386be8f414d964b9",
-        "engine/serialization/schema.h": "cc50437a619e69bea3807d5df7ecb7fca821028a"
+        "source/serialization/schema.c": "876688aac73ac5305c692ad294da76166514859a",
+        "source/serialization/schema.h": "cc50437a619e69bea3807d5df7ecb7fca821028a"
       }
     },
-    "engine/serialization/sha256.blood": {
+    "source/serialization/sha256.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "engine/simulation/encounter.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/encounter.c",
-        "games/halo/main/preview/encounter.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/encounter.c": "286f77203d05a63239cb8fa99b2b5807c69e71ac",
-        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
-      }
-    },
-    "engine/simulation/loop.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/world.c",
-        "games/halo/main/preview/world.h",
-        "games/halo/main/preview/encounter.c",
-        "games/halo/main/preview/encounter.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61",
-        "games/halo/main/preview/world.h": "4165631ef6286534694e941fa07252923951ac7f",
-        "games/halo/main/preview/encounter.c": "286f77203d05a63239cb8fa99b2b5807c69e71ac",
-        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
-      }
-    },
-    "engine/simulation/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "engine/state/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "engine/state/registry.blood": {
+    "source/simulation/encounter.blood": {
       "kind": "implementation",
       "status": "extracted",
       "c_reference": [
-        "engine/state/registry.c",
-        "engine/state/registry.h"
+        "source/main/preview/encounter.c",
+        "source/main/preview/encounter.h"
       ],
       "reference": [],
       "pins": {
-        "engine/state/registry.c": "0bbe5cedcb1ba8b62cd2e048cb54644a2c02134c",
-        "engine/state/registry.h": "17d0dee552e0b96bfbe86f77240e758725b8a128"
+        "source/main/preview/encounter.c": "9f1e2290f7a7f5ede363c0d92c09af953fcd6d4e",
+        "source/main/preview/encounter.h": "ae9df0b3573165cddd16424300d032a3d80e0d6d"
       }
     },
-    "games/halo/assets/media/v5/bitmap_catalog.blood": {
+    "source/simulation/loop.blood": {
+      "kind": "implementation",
+      "status": "extracted",
+      "c_reference": [
+        "source/main/preview/world.c",
+        "source/main/preview/world.h",
+        "source/main/preview/encounter.c",
+        "source/main/preview/encounter.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/main/preview/world.c": "a3291850e22695d66431b05720beed2e7cf296dc",
+        "source/main/preview/world.h": "4165631ef6286534694e941fa07252923951ac7f",
+        "source/main/preview/encounter.c": "9f1e2290f7a7f5ede363c0d92c09af953fcd6d4e",
+        "source/main/preview/encounter.h": "ae9df0b3573165cddd16424300d032a3d80e0d6d"
+      }
+    },
+    "source/simulation/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source/state/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source/state/registry.blood": {
+      "kind": "implementation",
+      "status": "extracted",
+      "c_reference": [
+        "source/state/registry.c",
+        "source/state/registry.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/state/registry.c": "6ce3d580d7902615e29353f1c9f9d51999524a85",
+        "source/state/registry.h": "17d0dee552e0b96bfbe86f77240e758725b8a128"
+      }
+    },
+    "port/linux/game/v5/bitmap_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/assets/media/v5/bitmap_catalog.c",
-        "games/halo/assets/media/bitmap_catalog.h"
+        "port/linux/game/v5/bitmap_catalog.c",
+        "port/linux/game/bitmap_catalog.h"
       ],
       "reference": [
         "tools/halo_visuals.py"
       ],
       "pins": {
-        "games/halo/assets/media/v5/bitmap_catalog.c": "2cd74d00ff3cc9b87df8fb767e6efd33668b22fc",
-        "games/halo/assets/media/bitmap_catalog.h": "588a3368d5beff50c3f85f9c7c412e62ba1650f4",
+        "port/linux/game/v5/bitmap_catalog.c": "2cd74d00ff3cc9b87df8fb767e6efd33668b22fc",
+        "port/linux/game/bitmap_catalog.h": "5729653499edf197513b61f345377c059f2ca1a7",
         "tools/halo_visuals.py": "c1c06a8d6c74dd5e2a46dc75d8262b6f03c4f50d"
       }
     },
-    "games/halo/assets/media/v5/bsp_catalog.blood": {
+    "port/linux/game/v5/bsp_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo_chupa/bsp_catalog.c",
-        "games/halo_chupa/bsp_catalog.h"
+        "port/linux/game/chupa/bsp_catalog.c",
+        "port/linux/game/chupa/bsp_catalog.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo_chupa/bsp_catalog.c": "f28f5c2d93a4958a8f209f00bdf963e320837ff6",
-        "games/halo_chupa/bsp_catalog.h": "cb4253647f67aebbdea6b7bfd24fa29c4216897d"
+        "port/linux/game/chupa/bsp_catalog.c": "affd18cf7026f4888b61f577f874a0dd26985f83",
+        "port/linux/game/chupa/bsp_catalog.h": "cb4253647f67aebbdea6b7bfd24fa29c4216897d"
       }
     },
-    "games/halo/assets/media/v5/bsp_geometry.blood": {
+    "port/linux/game/v5/bsp_geometry.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -969,7 +969,7 @@
         "tools/halo_visuals.py": "c1c06a8d6c74dd5e2a46dc75d8262b6f03c4f50d"
       }
     },
-    "games/halo/assets/media/v5/collision_hulls.blood": {
+    "port/linux/game/v5/collision_hulls.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -982,7 +982,7 @@
         "tools/world_loader.py": "18227fdfd68edcc06196ebad195cbe7cea1a5d60"
       }
     },
-    "games/halo/assets/media/v5/glb.blood": {
+    "port/linux/game/v5/glb.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -995,7 +995,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "games/halo/assets/media/v5/glb_shader.blood": {
+    "port/linux/game/v5/glb_shader.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1008,7 +1008,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "games/halo/assets/media/v5/glb_surface.blood": {
+    "port/linux/game/v5/glb_surface.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1021,27 +1021,27 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "games/halo/assets/media/v5/index.blood": {
+    "port/linux/game/v5/index.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/assets/media/v5/banks.h",
-        "games/halo_chupa/shell.c"
+        "port/linux/game/v5/banks.h",
+        "port/linux/game/chupa/shell.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/assets/media/v5/banks.h": "7d6e613f51cf21550d08b825991fa64463a061ea",
-        "games/halo_chupa/shell.c": "550fc6fd271873cf43c7cd15c435110e92f6d349"
+        "port/linux/game/v5/banks.h": "582d9b097c1837f27c6e14b4bd92fc63872fc84f",
+        "port/linux/game/chupa/shell.c": "416d2ed3bf98da28c7c45bdb8cf30feb76677167"
       }
     },
-    "games/halo/assets/media/v5/index_test.blood": {
+    "port/linux/game/v5/index_test.blood": {
       "kind": "test",
       "status": "test",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "games/halo/assets/media/v5/live_glb.blood": {
+    "port/linux/game/v5/live_glb.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1054,7 +1054,7 @@
         "tools/halo_world.py": "dfaa39734ff0fb4dc276d7da8cec2bfc5b6bae0f"
       }
     },
-    "games/halo/assets/media/v5/manifest.blood": {
+    "port/linux/game/v5/manifest.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1067,104 +1067,104 @@
         "tools/world_loader.py": "18227fdfd68edcc06196ebad195cbe7cea1a5d60"
       }
     },
-    "games/halo/assets/media/v5/model_catalog.blood": {
+    "port/linux/game/v5/model_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo_chupa/model_catalog.c",
-        "games/halo_chupa/model_catalog.h"
+        "port/linux/game/chupa/model_catalog.c",
+        "port/linux/game/chupa/model_catalog.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo_chupa/model_catalog.c": "9423c8c5e6af5562f67c63aabb1370aa5027ebe2",
-        "games/halo_chupa/model_catalog.h": "c11a7247c0ce8e9cf233ada6839b9e34fc37058e"
+        "port/linux/game/chupa/model_catalog.c": "5b1ae6a6cd22af18d3268adb4aba088f34d6b2f0",
+        "port/linux/game/chupa/model_catalog.h": "c11a7247c0ce8e9cf233ada6839b9e34fc37058e"
       }
     },
-    "games/halo/assets/media/v5/object_catalog.blood": {
+    "port/linux/game/v5/object_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo_chupa/object_catalog.c",
-        "games/halo_chupa/object_catalog.h"
+        "port/linux/game/chupa/object_catalog.c",
+        "port/linux/game/chupa/object_catalog.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo_chupa/object_catalog.c": "9b7682ea62e1d879f032421507ef5e12f5eed68a",
-        "games/halo_chupa/object_catalog.h": "06a5c9200f61a9b3b71bf33490bc8efa05109e65"
+        "port/linux/game/chupa/object_catalog.c": "9798542426daf945778320e5603aa0511803edb7",
+        "port/linux/game/chupa/object_catalog.h": "0fbb157906da88ef4007f820d1e25d07cdddfe1a"
       }
     },
-    "games/halo/assets/media/v5/object_catalog_full.blood": {
+    "port/linux/game/v5/object_catalog_full.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/assets/media/v5/object_schema.inc"
+        "port/linux/game/v5/object_schema.inc"
       ],
       "reference": [
         "tools/object_schema.py",
         "tools/halo_objects.py"
       ],
       "pins": {
-        "games/halo/assets/media/v5/object_schema.inc": "0e9b0229715ea742c531888a18c36fa0eb2680c7",
-        "tools/object_schema.py": "80766d8631474a23ffc31c0d0052cd55b57c449f",
+        "port/linux/game/v5/object_schema.inc": "0e9b0229715ea742c531888a18c36fa0eb2680c7",
+        "tools/object_schema.py": "c87b1b944fe512b37b1f0e52fc19bd3a790a106b",
         "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
       }
     },
-    "games/halo/assets/media/v5/package.blood": {
+    "port/linux/game/v5/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "games/halo/assets/media/v5/pipeline.blood": {
+    "port/linux/game/v5/pipeline.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/assets/media/v5/blood_glb.c",
-        "games/halo/assets/media/v5/blood_glb.h",
-        "games/halo/assets/media/v5/blood_objects.c",
-        "games/halo/assets/media/v5/blood_objects.h"
+        "port/linux/game/v5/blood_glb.c",
+        "port/linux/game/v5/blood_glb.h",
+        "port/linux/game/v5/blood_objects.c",
+        "port/linux/game/v5/blood_objects.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo/assets/media/v5/blood_glb.c": "47477fd4fe28c920ef25411d561130ff869ebdb0",
-        "games/halo/assets/media/v5/blood_glb.h": "b3ff0177cdfd4034b4217f318a3d7e7cef5ce8cb",
-        "games/halo/assets/media/v5/blood_objects.c": "497f38b45bb99003bd5b5c5be9a05f34f52931a9",
-        "games/halo/assets/media/v5/blood_objects.h": "b55fa5861f3a178f8ecff4a00eda5ab018ef8610"
+        "port/linux/game/v5/blood_glb.c": "47477fd4fe28c920ef25411d561130ff869ebdb0",
+        "port/linux/game/v5/blood_glb.h": "b3ff0177cdfd4034b4217f318a3d7e7cef5ce8cb",
+        "port/linux/game/v5/blood_objects.c": "497f38b45bb99003bd5b5c5be9a05f34f52931a9",
+        "port/linux/game/v5/blood_objects.h": "b55fa5861f3a178f8ecff4a00eda5ab018ef8610"
       }
     },
-    "games/halo/assets/media/v5/sample_catalog.blood": {
+    "port/linux/game/v5/sample_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/assets/media/v5/sample_catalog.c",
-        "games/halo/assets/media/sample_catalog.h"
+        "port/linux/game/v5/sample_catalog.c",
+        "port/linux/game/sample_catalog.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo/assets/media/v5/sample_catalog.c": "bb72d014887dbbbec3b686c1d1f0063602d269b6",
-        "games/halo/assets/media/sample_catalog.h": "43785376ef3d2bb02222e3b21b5026cd5813b9b7"
+        "port/linux/game/v5/sample_catalog.c": "bb72d014887dbbbec3b686c1d1f0063602d269b6",
+        "port/linux/game/sample_catalog.h": "0aa49a46cafec8079f752b67713628c09d94305a"
       }
     },
-    "games/halo/assets/media/v5/texture.blood": {
+    "port/linux/game/v5/texture.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/assets/media/v5/blood_texture.c",
-        "games/halo/assets/media/v5/blood_texture.h",
-        "games/halo/assets/media/modern_media.c"
+        "port/linux/game/v5/blood_texture.c",
+        "port/linux/game/v5/blood_texture.h",
+        "port/linux/game/modern_media.c"
       ],
       "reference": [
         "tools/halo_visuals.py"
       ],
       "pins": {
-        "games/halo/assets/media/v5/blood_texture.c": "755ba811c38518dff40e50a5f0213763f9b2c1d1",
-        "games/halo/assets/media/v5/blood_texture.h": "d726273374b180a1c603229c6ced29d127eb9565",
-        "games/halo/assets/media/modern_media.c": "3c0395e533a216ac0b9a52f740186b7a2ba385b6",
+        "port/linux/game/v5/blood_texture.c": "755ba811c38518dff40e50a5f0213763f9b2c1d1",
+        "port/linux/game/v5/blood_texture.h": "d726273374b180a1c603229c6ced29d127eb9565",
+        "port/linux/game/modern_media.c": "312dd2c4783231f10e8bce8c2b0554336ca02659",
         "tools/halo_visuals.py": "c1c06a8d6c74dd5e2a46dc75d8262b6f03c4f50d"
       }
     },
-    "games/halo/assets/media/v5/world_encounter.blood": {
+    "port/linux/game/v5/world_encounter.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1175,7 +1175,7 @@
         "tools/halo_encounter.py": "4b97a42f5ba157c80a5dc3a95b6fa5091138071c"
       }
     },
-    "games/halo/assets/media/v5/world_environment.blood": {
+    "port/linux/game/v5/world_environment.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1188,7 +1188,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "games/halo/assets/media/v5/world_geometry.blood": {
+    "port/linux/game/v5/world_geometry.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1201,7 +1201,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "games/halo/assets/media/v5/world_live.blood": {
+    "port/linux/game/v5/world_live.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1214,7 +1214,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "games/halo/assets/media/v5/world_spawns.blood": {
+    "port/linux/game/v5/world_spawns.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1225,86 +1225,86 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "games/halo/native/audio.blood": {
+    "port/macos/native/audio.blood": {
       "kind": "implementation",
-      "status": "not-extracted",
+      "status": "extracted",
       "c_reference": [
-        "games/halo/main/preview/sound.c",
-        "games/halo/main/preview/sound.h"
+        "source/main/preview/sound.c",
+        "source/main/preview/sound.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
-        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
+        "source/main/preview/sound.c": "0c1a9ba2565c8e2eddb5797b887b0deff35608e1",
+        "source/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
       }
     },
-    "games/halo/native/encounter.blood": {
+    "port/macos/native/encounter.blood": {
       "kind": "implementation",
-      "status": "not-extracted",
+      "status": "extracted",
       "c_reference": [
-        "games/halo/main/preview/encounter.c",
-        "games/halo/main/preview/encounter.h"
+        "source/main/preview/encounter.c",
+        "source/main/preview/encounter.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo/main/preview/encounter.c": "286f77203d05a63239cb8fa99b2b5807c69e71ac",
-        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
+        "source/main/preview/encounter.c": "9f1e2290f7a7f5ede363c0d92c09af953fcd6d4e",
+        "source/main/preview/encounter.h": "ae9df0b3573165cddd16424300d032a3d80e0d6d"
       }
     },
-    "games/halo/native/host.blood": {
+    "port/macos/native/host.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/native/platform_host.m"
+        "port/macos/native/platform_host.m"
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/platform_host.m": "bc0330a590e194489bfc7d90031d9713d28b7c4a"
+        "port/macos/native/platform_host.m": "ed453b30c2d12504560930f091afc5fb23ccec90"
       }
     },
-    "games/halo/native/main.blood": {
+    "port/macos/native/main.blood": {
       "kind": "implementation",
-      "status": "not-extracted",
+      "status": "extracted",
       "c_reference": [
-        "games/halo/main/preview/main.c",
-        "games/halo/main/preview/world.c"
+        "source/main/preview/main.c",
+        "source/main/preview/world.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
-        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+        "source/main/preview/main.c": "356fca4a8c3d2f0009155bde2990b026886a92d8",
+        "source/main/preview/world.c": "a3291850e22695d66431b05720beed2e7cf296dc"
       }
     },
-    "games/halo/native/package.blood": {
+    "port/macos/native/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "games/halo/native/render_bridge.blood": {
+    "port/macos/native/render_bridge.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/native/host_submission.c"
+        "port/macos/native/host_submission.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
+        "port/macos/native/host_submission.c": "a517256cef83012ca4a4149142d8cd02cefa2626"
       }
     },
-    "games/halo_chupa/load.blood": {
+    "port/linux/game/chupa/load.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo_chupa/shell.c"
+        "port/linux/game/chupa/shell.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo_chupa/shell.c": "550fc6fd271873cf43c7cd15c435110e92f6d349"
+        "port/linux/game/chupa/shell.c": "416d2ed3bf98da28c7c45bdb8cf30feb76677167"
       }
     },
-    "games/halo_chupa/package.blood": {
+    "port/linux/game/chupa/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
@@ -1319,7 +1319,7 @@
       ],
       "reference": [],
       "pins": {
-        "tools/halo_import/import.c": "d645c6be4e123cf7a4aa1defd0dff5925045ba01"
+        "tools/halo_import/import.c": "156e9c85e8dcaa71820b510df4ee0e99cdef5831"
       }
     },
     "tools/halo_import/package.blood": {
@@ -1337,7 +1337,7 @@
       ],
       "reference": [],
       "pins": {
-        "tools/halo_import/import.c": "d645c6be4e123cf7a4aa1defd0dff5925045ba01"
+        "tools/halo_import/import.c": "156e9c85e8dcaa71820b510df4ee0e99cdef5831"
       }
     },
     "workspace.blood": {

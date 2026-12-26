@@ -7,8 +7,8 @@ REAL_MATH.C
 #include "cseries.h"
 #include "real_math.h"
 #include "periodic_functions.h"
-#include "animation/quaternion_blend.h"
-#include "math/sphere_query.h"
+#include "../animation/quaternion_blend.h"
+#include "sphere_query.h"
 
 /* ---------- constants */
 

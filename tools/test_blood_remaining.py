@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_engine.a'
-SHELL = ROOT / 'build/engine/libchupa_shell_blood.a'
+ARCHIVE = ROOT / 'build/source/libchupa_engine.a'
+SHELL = ROOT / 'build/source/libchupa_shell_blood.a'
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
@@ -29,7 +29,7 @@ class BloodRemainingTest(unittest.TestCase):
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.root = Path(cls.tmp.name)
 
-    def build(self, name, sources, libs=(), includes=('-Iengine',)):
+    def build(self, name, sources, libs=(), includes=('-Isource',)):
         binary = self.root / name
         subprocess.run([self.cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         *includes, *map(str, sources), *map(str, libs), '-lm',
@@ -72,16 +72,16 @@ class BloodRemainingTest(unittest.TestCase):
             'tools/tests/world_checkpoint_test.c',
             'tools/tests/pilot/world_checkpoint.c',
             'tools/tests/pilot/object_store.c',
-            'games/halo/state/simulation_pools.c',
+            'source/game/state/simulation_pools.c',
         ], [ARCHIVE])
         self.run_test(binary)
 
     def test_media_parser_through_blood(self):
         binary = self.build('modern-media', [
             'tools/tests/modern_media_test.c',
-            'games/halo/assets/media/modern_media.c',
-            'games/halo/assets/media/media_catalog.c',
-        ], [ARCHIVE], includes=('-Iengine', '-I.'))
+            'port/linux/game/modern_media.c',
+            'port/linux/game/media_catalog.c',
+        ], [ARCHIVE], includes=('-Isource', '-I.'))
         self.run_test(binary)
 
     @unittest.skipUnless(SHELL.is_file(), 'build the converted Blood shell archive first')
@@ -173,11 +173,11 @@ bool chupa_host_glb_ktx2_decode(uint64_t t, uint32_t i, const unsigned char *b, 
 ''')
         binary = self.build('sample-catalog', [
             'tools/tests/sample_catalog_test.c',
-            'games/halo/assets/media/v5/sample_catalog.c',
-            'games/halo/assets/media/media_catalog.c',
-            'engine/assets/asset_source.c',
+            'port/linux/game/v5/sample_catalog.c',
+            'port/linux/game/media_catalog.c',
+            'source/assets/asset_source.c',
             stub,
-        ], [SHELL], includes=('-Iengine', '-I.', '-DCHUPA_BLOOD_SAMPLES=1'))
+        ], [SHELL], includes=('-Isource', '-I.', '-DCHUPA_BLOOD_SAMPLES=1'))
         self.run_test(binary)
 
 

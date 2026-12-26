@@ -1,3 +1,23 @@
-/* Halo implementation header; retained for legacy include paths. */
+/*
+RADIOSITY_IO.H
+
+header included in hcex build.
+*/
+
+#ifndef __RADIOSITY_IO_H
+#define __RADIOSITY_IO_H
 #pragma once
-#include "../../../games/halo/structures/radiosity/radiosity_io.h"
+
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+/* ---------- prototypes/EXAMPLE.C */
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+#endif // __RADIOSITY_IO_H

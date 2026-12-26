@@ -1,7 +1,7 @@
 #include "pilot/world_checkpoint.h"
-#include "../../engine/assets/content_bytes.h"
-#include "../../engine/serialization/crc32.h"
-#include "../../engine/serialization/schema.h"
+#include "../../port/linux/game/content_bytes.h"
+#include "../../source/serialization/crc32.h"
+#include "../../source/serialization/schema.h"
 #include <assert.h>
 
 struct backing {

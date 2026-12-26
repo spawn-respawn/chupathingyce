@@ -1,8 +1,8 @@
-#include "animation/quaternion_blend.h"
-#include "assets/content_bytes.h"
-#include "entities/handle.h"
-#include "input/stick_axis.h"
-#include "network/voice_jitter.h"
+#include "../../source/animation/quaternion_blend.h"
+#include "../../port/linux/game/content_bytes.h"
+#include "../../source/entities/handle.h"
+#include "../../source/input/stick_axis.h"
+#include "../../port/linux/src/voice_jitter.h"
 
 #include <assert.h>
 

@@ -1,8 +1,8 @@
-#include "../../engine/audio/resample.h"
-#include "../../engine/math/transform3.h"
-#include "../../engine/physics/bsp2d_query.h"
-#include "../../engine/serialization/byte_swap.h"
-#include "../../engine/serialization/crc32.h"
+#include "../../source/audio/resample.h"
+#include "../../source/math/transform3.h"
+#include "../../source/physics/bsp2d_query.h"
+#include "../../source/serialization/byte_swap.h"
+#include "../../source/serialization/crc32.h"
 
 #include <assert.h>
 #include <string.h>

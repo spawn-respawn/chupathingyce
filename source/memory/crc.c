@@ -20,7 +20,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "memory/crc.h"
-#include "serialization/crc32.h"
+#include "../serialization/crc32.h"
 
 /* ---------- public code */
 

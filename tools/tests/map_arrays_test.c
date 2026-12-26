@@ -1,4 +1,4 @@
-#include "../../games/halo/state/map_arrays.h"
+#include "../../source/game/state/map_arrays.h"
 #include <assert.h>
 #include <string.h>
 

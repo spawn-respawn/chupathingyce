@@ -1,5 +1,5 @@
-#include "../../games/halo/gameplay/devices/device_group_definition.h"
-#include "../../games/halo/gameplay/devices/device_group_store.h"
+#include "../../source/devices/device_group_definition.h"
+#include "../../source/devices/device_group_store.h"
 #include <assert.h>
 #include <stddef.h>
 #include <string.h>

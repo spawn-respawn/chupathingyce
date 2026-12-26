@@ -1,7 +1,7 @@
 /* Differential and renderer-admission probe for Halo v5 Blood media. */
-#include "../../../games/halo/assets/media/v5/v5_media.h"
-#include "../../../games/halo/assets/media/v5/blood_texture.h"
-#include "../../../engine/render/static_scene.h"
+#include "../../../port/linux/game/v5/v5_media.h"
+#include "../../../port/linux/game/v5/blood_texture.h"
+#include "../../../source/render/static_scene.h"
 
 #include <stdbool.h>
 #include <stdio.h>

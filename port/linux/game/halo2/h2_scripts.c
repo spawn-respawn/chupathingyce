@@ -237,7 +237,7 @@ enum
 
 static char const *const kind_names[NUMBER_OF_KINDS] =
 {
-	"engine", "halo2", "no-op", "ai", "cinematic", "sound", "other",
+	"source", "halo2", "no-op", "ai", "cinematic", "sound", "other",
 };
 
 /* ---------- Halo 2's value types as this engine's */

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+ARCHIVE = ROOT / 'build/source/libchupa_shell_blood.a'
 IMPORT = ROOT / 'build/chupa-import'
 PROBE = ROOT / 'tools/tests/blood/world_live_pipeline.c'
 LIBRARY = ROOT / 'build/all-maps-bc1-test'
@@ -154,8 +154,8 @@ class BloodShaderParityTest(unittest.TestCase):
         stub.write_text(media_fixture.STUB)
         cls.probe = root / 'live-pipeline'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-                        '-I.', '-Iengine', '-DCHUPA_BLOOD_GLB', str(PROBE),
-                        'games/halo/assets/media/v5/blood_glb.c', str(stub), str(ARCHIVE),
+                        '-I.', '-Isource', '-DCHUPA_BLOOD_GLB', str(PROBE),
+                        'port/linux/game/v5/blood_glb.c', str(stub), str(ARCHIVE),
                         '-lm', '-o', str(cls.probe)],
                        cwd=ROOT, check=True, timeout=120)
 

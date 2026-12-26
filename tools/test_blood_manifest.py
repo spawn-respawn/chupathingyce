@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 from tools import blood_manifest
@@ -35,37 +34,37 @@ def test_not_extracted_and_no_c_reference_classification():
     entries = blood_manifest.load(ROOT)["entries"]
     not_extracted = [b for b, e in entries.items() if e["status"] == "not-extracted"]
     no_c = [b for b, e in entries.items() if e["status"] == "no-c-reference"]
-    assert "engine/assets/media_catalog.blood" in not_extracted
-    assert "engine/simulation/loop.blood" in not_extracted
-    assert "games/halo/assets/media/v5/bitmap_catalog.blood" in not_extracted
-    assert "engine/render/ktx2.blood" in no_c
-    assert "games/halo/assets/media/v5/world_spawns.blood" in no_c
+    assert "source/assets/media_catalog.blood" in not_extracted
+    assert "port/linux/game/v5/index.blood" in not_extracted
+    assert "port/linux/game/v5/bitmap_catalog.blood" in not_extracted
+    assert "source/render/ktx2.blood" in no_c
+    assert "port/linux/game/v5/world_spawns.blood" in no_c
 
 
 def test_accept_updates_stale_pin(tmp_path):
     (tmp_path / "tools").mkdir()
-    (tmp_path / "engine").mkdir()
-    (tmp_path / "engine/x.c").write_text("one\n")
-    (tmp_path / "engine/x.blood").write_text("// x\n")
-    pin = blood_manifest.blob_id(tmp_path, "engine/x.c")
+    (tmp_path / "source").mkdir()
+    (tmp_path / "source/x.c").write_text("one\n")
+    (tmp_path / "source/x.blood").write_text("// x\n")
+    pin = blood_manifest.blob_id(tmp_path, "source/x.c")
     manifest = {
         "version": 1,
         "entries": {
-            "engine/x.blood": {
+            "source/x.blood": {
                 "kind": "implementation",
                 "status": "extracted",
-                "c_reference": ["engine/x.c"],
+                "c_reference": ["source/x.c"],
                 "reference": [],
-                "pins": {"engine/x.c": pin},
+                "pins": {"source/x.c": pin},
             }
         },
     }
     (tmp_path / "tools/blood_manifest.json").write_text(json.dumps(manifest))
     assert blood_manifest.check(tmp_path) == 0
 
-    (tmp_path / "engine/x.c").write_text("two\n")
+    (tmp_path / "source/x.c").write_text("two\n")
     assert blood_manifest.check(tmp_path) == 1
-    assert blood_manifest.accept(tmp_path, ["engine/x.blood"]) == 0
+    assert blood_manifest.accept(tmp_path, ["source/x.blood"]) == 0
     assert blood_manifest.check(tmp_path) == 0
     updated = json.loads((tmp_path / "tools/blood_manifest.json").read_text())
-    assert updated["entries"]["engine/x.blood"]["pins"]["engine/x.c"] != pin
+    assert updated["entries"]["source/x.blood"]["pins"]["source/x.c"] != pin

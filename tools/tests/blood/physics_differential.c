@@ -1,7 +1,7 @@
-#include "physics/bsp_query.h"
-#include "physics/ground.h"
-#include "physics/walker.h"
-#include "core/fixed_step.h"
+#include "../../../source/physics/bsp_query.h"
+#include "../../../source/physics/ground.h"
+#include "../../../source/physics/walker.h"
+#include "../../../source/core/fixed_step.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

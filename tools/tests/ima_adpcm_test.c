@@ -1,4 +1,4 @@
-#include "audio/ima_adpcm.h"
+#include "../../source/audio/ima_adpcm.h"
 
 #include <assert.h>
 #include <string.h>

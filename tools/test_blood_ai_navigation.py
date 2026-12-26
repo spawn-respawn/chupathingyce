@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_engine.a'
+ARCHIVE = ROOT / 'build/source/libchupa_engine.a'
 
 
 BINTENT_TEST = r"""
@@ -105,7 +105,7 @@ class BloodAiNavigationTest(unittest.TestCase):
         test.write_text(source)
         binary = self.root / name
         subprocess.run([self.cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-            '-Iengine', '-DCHUPA_BLOOD_AI=1', '-DCHUPA_BLOOD_NAVIGATION=1',
+            '-Isource', '-DCHUPA_BLOOD_AI=1', '-DCHUPA_BLOOD_NAVIGATION=1',
             str(test), *map(str, extra), str(ARCHIVE), '-lm', '-o', str(binary)],
             cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)

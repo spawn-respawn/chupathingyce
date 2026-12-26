@@ -7,7 +7,7 @@ screen, the frame rate, the keyboard's own controls).
 
 A row's spinner sets one of config.toml's settings (setting=, values=), or of
 the profile being edited ("profile.<field>": the controller's settings), by
-games/halo/ui/native/menu_functions.c: "port setting load" shows its value,
+port/linux/game/menu_functions.c: "port setting load" shows its value,
 "port settings save" (OK) writes those changed and applies them, "port
 settings defaults" shows the defaults. A screen's VIEWS are nested lists in
 it, which a row of its list opens. Controls Setup has every device's
@@ -32,7 +32,7 @@ ZOOM_SENSITIVITIES = [(f"{percent}%", f"{percent / 100:g}") for percent in range
 RETICLE_SIZES = [(f"{round(value * 100)}%", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2)]
 
 # A row that does something rather than set a setting (A runs its function,
-# games/halo/ui/native/menu_functions.c's), with a value its function shows in
+# port/linux/game/menu_functions.c's), with a value its function shows in
 # place of a spinner: Network Setup's INSTALL UPDATE. It stands in a list of
 # rows as a setting's row does, (label, None, function, help, platform, key),
 # and menu_functions.c shows or hides it.
@@ -78,7 +78,7 @@ SCREENS = {
         # menu_functions.c scrolls: views_scroll)
         "scrolls": ["interface"],
         # (rows in the place of the row before them: Window Size in
-        # Resolution's, games/halo/ui/native/menu_functions.c showing the one the
+        # Resolution's, port/linux/game/menu_functions.c showing the one the
         # display mode chosen uses; Android's resolution and anti-aliasing in
         # the desktop's; the consoles' frame rate in the others')
         "same_place": ["display.window_size", "resolution_android", "anti_aliasing_android", "max_fps_console"],
@@ -87,11 +87,11 @@ SCREENS = {
              [("FULLSCREEN", "fullscreen"), ("BORDERLESS", "borderless"), ("WINDOWED", "windowed")],
              "Fullscreen, borderless or a window. F11 switches.",
              "desktop"),
-            # (games/halo/ui/native/menu_tags.c adds the display's resolutions)
+            # (port/linux/game/menu_tags.c adds the display's resolutions)
             ("RESOLUTION:", "display.resolution", [("NATIVE", "native")],
              "The resolution for fullscreen and borderless.",
              "desktop"),
-            # (games/halo/ui/native/menu_tags.c puts the sizes that fit the desktop
+            # (port/linux/game/menu_tags.c puts the sizes that fit the desktop
             # in place of this one)
             ("WINDOW SIZE:", "display.window_size", [("1280 x 960", "1280x960")],
              "The size of the window.", "desktop"),
@@ -102,7 +102,7 @@ SCREENS = {
              "Higher is sharper, but uses more battery.",
              "android", "resolution_android"),
             # (display.vsync and tuning.present_mode as one row:
-            # games/halo/ui/native/menu_functions.c's setting_text and setting_write,
+            # port/linux/game/menu_functions.c's setting_text and setting_write,
             # port_config.c's config_vsync_shown; ADAPTIVE, the last, left out
             # where the build has no tuning.present_mode, the Mac's: setting_load)
             ("V-SYNC:", "display.vsync", ON_OFF + [("ADAPTIVE", "adaptive")],
@@ -319,7 +319,7 @@ SCREENS = {
             ("MUSIC VOLUME:", "audio.music_volume", VOLUMES, "Adjust the music volume.", None),
             ("EFFECTS VOLUME:", "audio.effects_volume", VOLUMES,
              "Adjust the effects and speech volume.", None),
-            # (games/halo/ui/native/menu_tags.c adds the system's outputs; a name
+            # (port/linux/game/menu_tags.c adds the system's outputs; a name
             # too long for the spinner scrolls while its row has the focus:
             # menu_functions.c's pc_menu_text_marquee)
             ("OUTPUT DEVICE:", "audio.device", [("DEFAULT", "default")],
@@ -337,7 +337,7 @@ SCREENS = {
              "Pitch shift of moving sounds, as on the Xbox.", None),
             ("HIT SOUNDS:", "audio.hit_sounds", ON_OFF,
              "A tone when your shot hits another player.", None),
-            # (the mods folder's tag files: games/halo/features/mods/mods.c, docs/mods.md)
+            # (the mods folder's tag files: port/linux/game/mods.c, docs/mods.md)
             ("MODS:", "game.mods", ON_OFF,
              "Sound tags from the mods folder replace a map's.\nLocal games only.", None),
         ],
@@ -476,7 +476,7 @@ GYRO_ROWS = [
 ]
 
 # Controls Setup: the keyboard and mouse's actions, in groups (the order of
-# games/halo/ui/native/menu_functions.c's table of them), then the mouse's
+# port/linux/game/menu_functions.c's table of them), then the mouse's
 # settings (MOUSE_ROWS) in the same list
 CONTROL_GROUPS = ["MOVEMENT", "WEAPONS", "ACTIONS", "MOUSE"]
 CONTROL_ROWS = 9
@@ -565,7 +565,7 @@ def _back_handlers(spec: dict) -> list:
 
 # A screen's VIEWS ("views": (name, label, help, rows)) are nested lists in
 # the same screen: a row of its list (op_link_<name>, its label alone) opens
-# one, and B goes back out of it (games/halo/ui/native/menu_functions.c's "port
+# one, and B goes back out of it (port/linux/game/menu_functions.c's "port
 # settings view" and "port settings back"). Each list's rows follow a mark,
 # an empty widget named view_<name> (view_main for the screen's own rows);
 # rows before any mark are in every list, and a mark of two names
@@ -807,7 +807,7 @@ CONTROLS_DEVICES = ["KEYBOARD/MOUSE", "GAMEPAD"]
 CONTROLLER_PAGES = ["SETTINGS", "BUTTONS"]
 CONTROLLER_PRESETS = ["DEFAULT", "SWAP TRIGGERS", "SWAP A, L TRIGGER", "SWAP B, L TRIGGER", "SWAP B, R STICK",
                       "BUMPER JUMPER", "CUSTOM"]
-# (games/halo/ui/native/menu_functions.c's button_row_actions, in order)
+# (port/linux/game/menu_functions.c's button_row_actions, in order)
 CONTROLLER_ACTIONS = ["FIRE:", "GRENADE:", "MELEE:", "JUMP:", "ACTION / RELOAD:", "SWITCH WEAPON:",
                       "SWITCH GRENADE:", "FLASHLIGHT:", "CROUCH:", "ZOOM:"]
 CONTROLS_SPEC = {"screen": "controls_settings_screen", "spacing": 24, "help_top": 368, "help_text": True,
@@ -1004,7 +1004,7 @@ CHUPATHINGY_PAGES = [CONTROLS_SCREEN, *SCREENS]
 
 # the Chupathingy menus' own pages, which the PC version's menus have not:
 # Delta Profile's PRIVACY (chupathingy/delta_profile.xml opens it;
-# games/halo/ui/native/profile_screen.c has the same rows for the other menus).
+# port/linux/game/profile_screen.c has the same rows for the other menus).
 # A "site." row is the profile's own setting on the site, which
 # menu_functions.c reads from and writes to it. The stats sent and Discord's
 # status are Network Setup's PRIVACY's: a setting has one row in the menus

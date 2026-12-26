@@ -3,7 +3,7 @@ region that kills it, or a script setting its vitality to 0) kept its AI
 actor: only unit_died takes it away. Its encounter counted it living, its
 nav points stayed on the body, and Mercury Rising's science complex waited
 for good in network co-op. The AI update now gives such a unit its death
-(games/halo/campaign/ai/actors.c), off the Xbox's own maps.
+(source/ai/actors.c), off the Xbox's own maps.
 
 actors_port_unit_dead_without_dying is taken from the game's source and
 compiled with stand-ins."""

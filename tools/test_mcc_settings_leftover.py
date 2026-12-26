@@ -7,7 +7,7 @@ could not be opened for this player.") until the game was restarted. With
 one local player nothing else can be editing there, so the leftover editor is
 ended and Settings opens; split screen is still refused.
 
-mcc_ui_settings_begin is taken from games/halo/compatibility/mcc_ui.c and compiled
+mcc_ui_settings_begin is taken from port/linux/game/mcc_ui.c and compiled
 with stand-ins for the profile editor (Guven's fix, OpenCE ea7336466c)."""
 import re
 import shutil

@@ -16,7 +16,7 @@ checked.
 #define HIT_SOUND_DECODE_H
 #include <stdint.h>
 
-#include "../../../engine/audio/ima_adpcm.h"
+#include "../../../source/audio/ima_adpcm.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -53,7 +53,7 @@ enum
 	HIT_SOUND_PERMUTATION_COMPRESSION_OFFSET = 0x28,
 	HIT_SOUND_PERMUTATION_SAMPLES_OFFSET = 0x40,
 
-	/* (engine/audio/ima_adpcm.h's Xbox ADPCM block: 36 bytes a channel, 64 samples) */
+	/* (source/audio/ima_adpcm.h's Xbox ADPCM block: 36 bytes a channel, 64 samples) */
 	HIT_SOUND_ADPCM_BLOCK_BYTES = CHUPA_XBOX_ADPCM_BYTES_PER_CHANNEL,
 	HIT_SOUND_ADPCM_BLOCK_SAMPLES = CHUPA_XBOX_ADPCM_FRAMES_PER_BLOCK,
 };

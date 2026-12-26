@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_engine.a'
+ARCHIVE = ROOT / 'build/source/libchupa_engine.a'
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
@@ -37,7 +37,7 @@ class BloodInlineTest(unittest.TestCase):
         for name, source, flags in cases:
             binary = self.root / name
             subprocess.run([self.cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-                            '-Iengine', *flags, source, str(ARCHIVE), '-lm', '-o', str(binary)],
+                            '-Isource', *flags, source, str(ARCHIVE), '-lm', '-o', str(binary)],
                            cwd=ROOT, check=True, timeout=120)
             subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=30)
 

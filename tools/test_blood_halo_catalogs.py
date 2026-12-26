@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
+ARCHIVE = ROOT / 'build/source/libchupa_shell_blood.a'
 
 STUB = '''#include <stdbool.h>
 #include <stddef.h>
@@ -110,19 +110,19 @@ class BloodHaloCatalogTest(unittest.TestCase):
     def compile_and_run(self, macro, source, test, extra=()):
         binary = self.root / (Path(test).stem + '-' + macro)
         cmd = [self.cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
-               f'-D{macro}', '-I.', '-Iengine', str(source), str(test), *extra,
+               f'-D{macro}', '-I.', '-Isource', str(source), str(test), *extra,
                str(self.root / 'stub.c'), str(ARCHIVE), '-lm', '-o', str(binary)]
         subprocess.run(cmd, cwd=ROOT, check=True, timeout=60)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=30)
 
     def test_bsp_catalog(self):
-        self.compile_and_run('CHUPA_BLOOD_BSP', 'games/halo_chupa/bsp_catalog.c',
-                             'tools/tests/bsp_catalog_test.c', ['engine/physics/bsp_query.c'])
+        self.compile_and_run('CHUPA_BLOOD_BSP', 'port/linux/game/chupa/bsp_catalog.c',
+                             'tools/tests/bsp_catalog_test.c', ['source/physics/bsp_query.c'])
 
     def test_model_catalog(self):
-        self.compile_and_run('CHUPA_BLOOD_MODELS', 'games/halo_chupa/model_catalog.c',
+        self.compile_and_run('CHUPA_BLOOD_MODELS', 'port/linux/game/chupa/model_catalog.c',
                              'tools/tests/model_catalog_test.c')
 
     def test_object_catalog(self):
-        self.compile_and_run('CHUPA_BLOOD_OBJECTS', 'games/halo_chupa/object_catalog.c',
+        self.compile_and_run('CHUPA_BLOOD_OBJECTS', 'port/linux/game/chupa/object_catalog.c',
                              'tools/tests/object_catalog_test.c')

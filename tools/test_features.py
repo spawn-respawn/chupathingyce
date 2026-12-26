@@ -44,13 +44,13 @@ def test_selection(tmp_path, monkeypatch):
     ]
     assert features.defines(SimpleNamespace(feature_alpha=False, feature_beta=False)) == []
     assert features.excluded_sources(SimpleNamespace()) == {
-        "games/halo/features/alpha/alpha.c", "games/halo/features/beta/beta.c"
+        "source/features/alpha/alpha.c", "source/features/beta/beta.c"
     }
     config = {"game": {"root": "source"}}
-    assert not any("games/halo/features/" in str(path) for path in linux_build.game_sources(config))
+    assert not any("source/features/" in str(path) for path in linux_build.game_sources(config))
     on = linux_build.game_sources(config, SimpleNamespace(feature_alpha=True, feature_beta=True))
-    assert Path("games/halo/features/alpha/alpha.c") in on
-    assert Path("games/halo/features/beta/beta.c") in on
+    assert Path("source/features/alpha/alpha.c") in on
+    assert Path("source/features/beta/beta.c") in on
 
 
 def test_bot_feature_selection():
@@ -63,8 +63,8 @@ def test_bot_feature_selection():
     config = {"game": {"root": "source"}}
     enabled = linux_build.game_sources(config, SimpleNamespace(feature_bots=True))
     disabled = linux_build.game_sources(config, SimpleNamespace(feature_bots=False))
-    assert Path("games/halo/features/bots/bots.c") in enabled
-    assert not any("games/halo/features/bots/" in str(path) for path in disabled)
+    assert Path("source/features/bots/bots.c") in enabled
+    assert not any("source/features/bots/" in str(path) for path in disabled)
 
 
 def test_source_ownership():
@@ -73,29 +73,29 @@ def test_source_ownership():
     engine = set(source_layout.engine_sources())
     assert len(native) == len({path.name for path in native})
     assert shared.isdisjoint(native)
-    assert Path("games/halo/tags/tag_groups.c") in shared
-    for path in ("games/halo/assets/cache/cache_files.c",
-                 "games/halo/assets/cache/cache_files_decompress_windows.c",
-                 "games/halo/assets/cache/xbox_texture_cache.c",
-                 "games/halo/assets/cache/xbox_sound_cache.c",
-                 "games/halo/assets/bitmaps/bitmap_group.c"):
+    assert Path("source/tag_files/tag_groups.c") in shared
+    for path in ("source/cache/cache_files.c",
+                 "source/cache/cache_files_decompress_windows.c",
+                 "source/cache/xbox_texture_cache.c",
+                 "source/cache/xbox_sound_cache.c",
+                 "source/bitmaps/bitmap_group.c"):
         assert Path(path) in shared and Path(path) not in engine
-    assert Path("games/halo/tags/schema/tag_schema_groups.c") in native
-    assert Path("games/halo/compatibility/ce_map_checks.c") in native
-    assert Path("games/halo/compatibility/mcc_cache_format.c") in native
-    assert Path("games/halo/campaign/coop/coop_progress.c") in native
-    assert Path("games/halo/features/forge/forge.c") in native
-    assert Path("games/halo/ui/native/lobby_screen.c") in native
-    assert Path("games/halo/ui/native/menu_functions.c") in native
-    assert Path("games/halo/maps/sharing/map_share_client.c") in native
-    assert Path("games/halo/features/mods/lua_scripting.c") in native
-    assert Path("games/halo/compatibility/stubbs/stubbs_mode.c") in native
-    assert Path("games/halo/multiplayer/native/host_rules.c") in native
-    assert Path("games/halo/multiplayer/native/game_stats.c") in native
-    assert Path("games/halo/multiplayer/native/network_distributed.c") in native
-    assert Path("games/halo/tags/validation/tag_validate.c") in native
-    assert Path("engine/memory/byte_queue.c") in shared & engine
-    assert Path("engine/platform/sdl_host.c") not in shared | engine
+    assert Path("port/linux/game/tag_schema_groups.c") in native
+    assert Path("port/linux/game/ce_map_checks.c") in native
+    assert Path("port/linux/game/mcc_cache_format.c") in native
+    assert Path("port/linux/game/coop_progress.c") in native
+    assert Path("port/linux/game/forge.c") in native
+    assert Path("port/linux/game/lobby_screen.c") in native
+    assert Path("port/linux/game/menu_functions.c") in native
+    assert Path("port/linux/game/map_share_client.c") in native
+    assert Path("port/linux/game/lua_scripting.c") in native
+    assert Path("port/linux/game/stubbs_mode.c") in native
+    assert Path("port/linux/game/host_rules.c") in native
+    assert Path("port/linux/game/game_stats.c") in native
+    assert Path("port/linux/game/network_distributed.c") in native
+    assert Path("port/linux/game/tag_validate.c") in native
+    assert Path("source/memory/byte_queue.c") in shared & engine
+    assert Path("source/platform/sdl_host.c") not in shared | engine
 
 
 def test_halo_host_ownership():
@@ -113,7 +113,7 @@ def test_halo_host_ownership():
 
 def test_drop_in(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    module = Path("games/halo/features/experiment")
+    module = Path("source/features/experiment")
     module.mkdir(parents=True)
     (module / "feature.json").write_text(json.dumps({"name": "experiment", "settings": "settings.inc"}))
     (module / "settings.inc").write_text("")

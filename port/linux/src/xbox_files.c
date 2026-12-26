@@ -20,7 +20,7 @@ game's log, d:\debug.txt (and debug.old.txt), is in logs/.
 
 #include "platform.h"
 #ifdef CHUPA_SHELL
-#include "chupa_library.h"
+#include "../game/chupa/chupa_library.h"
 #include <strings.h>
 #endif
 #include "posix.h"

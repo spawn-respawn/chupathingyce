@@ -9,8 +9,8 @@ again. Looping music, a start that found no room and a late joiner's first
 start behave as before.
 
 client_apply_sound and its helpers are taken from
-games/halo/multiplayer/native/network_coop.c, and the scripted looping sound functions from
-games/halo/sound/game_sound.c, compiled with stand-ins for the sound system.
+port/linux/game/network_coop.c, and the scripted looping sound functions from
+source/sound/game_sound.c, compiled with stand-ins for the sound system.
 
 Based on work by Guven (OpenCE #579), relicensed GPL-3.0 under the 12-05
 grant."""

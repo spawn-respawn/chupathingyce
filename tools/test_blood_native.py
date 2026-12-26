@@ -22,7 +22,7 @@ class BloodNativeExecutableTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix='chupa-native-test-')
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.binary = Path(cls.tmp.name) / 'chupa-native'
-        subprocess.run(['blood', 'build', 'games/halo/native', '-o', str(cls.binary)],
+        subprocess.run(['blood', 'build', 'port/macos/native', '-o', str(cls.binary)],
                        cwd=ROOT, check=True, timeout=240)
         cls.symbols = subprocess.check_output(['nm', '-gU', str(cls.binary)], text=True)
 

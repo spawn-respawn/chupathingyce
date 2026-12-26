@@ -15,7 +15,7 @@ the tag data it lays out. Nothing of h2_level.c's own structures is seen
 here, so the two files merge apart.
 
 What Halo 2 keeps (Assembly's Halo 2 plugins, checked against the retail
-zanzibar.map; the decoding is h2_animation.c's on h2engine/player-models,
+zanzibar.map; the decoding is h2_animation.c's on h2source/player-models,
 with 32-bit node flags for graphs of up to 32 nodes):
 - a device (mach, ctrl): flags at 0xBC (bit 0 position loops), power and
   position speeds (position units a second: Halo 2's caches keep speeds,
@@ -265,7 +265,7 @@ The device code (devices.c, device_controls.c) tells each machine's
 start and stop and each control's press; a device made of a Halo 2 one
 (its definition named h2\objects\NAME, NAME Halo 2's tag's) is passed on
 to h2_objanim_sound_hook as NAME, the event and where it is. The hook is
-the device sounds' (h2engine/sound: h2_sound_machine_event, the same
+the device sounds' (h2source/sound: h2_sound_machine_event, the same
 signature), NULL until they are merged in. */
 extern boolean (*h2_objanim_sound_hook)(char const *machine, int event, real_point3d const *position);
 

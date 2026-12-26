@@ -1,4 +1,4 @@
-#include "math/convex_clip.h"
+#include "../../source/math/convex_clip.h"
 
 #include <assert.h>
 #include <string.h>

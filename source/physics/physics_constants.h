@@ -1,3 +1,23 @@
-/* Halo implementation header; retained for legacy include paths. */
+/*
+PHYSICS_CONSTANTS.H
+
+header included in hcex build.
+*/
+
+#ifndef __PHYSICS_CONSTANTS_H
+#define __PHYSICS_CONSTANTS_H
 #pragma once
-#include "../../games/halo/physics/physics_constants.h"
+
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+/* ---------- prototypes/EXAMPLE.C */
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+#endif // __PHYSICS_CONSTANTS_H
