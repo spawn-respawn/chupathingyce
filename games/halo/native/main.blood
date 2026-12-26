@@ -133,6 +133,14 @@ fn run_world(root: str, world: str) -> bool needs {
         out("native: invalid encounter definitions\n")?
         return false
     }
+    if !plan_world_assets(world_data) {
+        out("native: invalid world asset plan\n")?
+        return false
+    }
+    if !plan_world_assets(world_data) {
+        out("native: invalid world asset plan\n")?
+        return false
+    }
     let scene: [chupa.platform.GlbScene; 1] = [chupa.platform.empty_scene()]
     let no_motion: [chupa.platform.GlbMotion; 0] = []
     let code = chupa.platform.glb_memory_images(world_data.geometry.view_of(),
@@ -213,12 +221,66 @@ struct GameCamera {
     pitch: f32,
 }
 
-fn view_camera(state: chupa.simulation.SimState) -> GameCamera {
+fn plan_world_assets(world_data: chupa.platform.WorldData) -> bool {
+    let geometry = world_data.geometry.view_of()
+    let collision = world_data.collision.view_of()
+    let spawns = world_data.spawns.view_of()
+    let objects = world_data.objects.view_of()
+    let mut_size = geometry.len()
+    if collision.len() > mut_size { mut_size = collision.len() }
+    if spawns.len() > mut_size { mut_size = spawns.len() }
+    if objects.len() > mut_size { mut_size = objects.len() }
+    let graph = chupa.assets.asset_graph_new(mut_size)
+    let none: [u32; 4] = [
+        chupa.assets.ASSET_NONE, chupa.assets.ASSET_NONE,
+        chupa.assets.ASSET_NONE, chupa.assets.ASSET_NONE,
+    ]
+    let g = chupa.assets.asset_record(1, 0, 0, geometry.len(), none, 0)
+    g.digest = chupa.serialization.sha256(geometry)
+    if chupa.assets.asset_graph_add(mut graph, g) == chupa.assets.ASSET_NONE { return false }
+    let c = chupa.assets.asset_record(2, 1, 0, collision.len(), none, 0)
+    c.digest = chupa.serialization.sha256(collision)
+    if chupa.assets.asset_graph_add(mut graph, c) == chupa.assets.ASSET_NONE { return false }
+    let sp = chupa.assets.asset_record(3, 2, 0, spawns.len(), none, 0)
+    sp.digest = chupa.serialization.sha256(spawns)
+    if chupa.assets.asset_graph_add(mut graph, sp) == chupa.assets.ASSET_NONE { return false }
+    let ob = chupa.assets.asset_record(4, 3, 0, objects.len(), none, 0)
+    ob.digest = chupa.serialization.sha256(objects)
+    if chupa.assets.asset_graph_add(mut graph, ob) == chupa.assets.ASSET_NONE { return false }
+    let plan = chupa.assets.asset_graph_plan(graph)
+    if !plan.ok { return false }
+    let loader = chupa.assets.asset_loader_new()
+    let batches: u32 = 0
+    while batches < 8 {
+        let batch = chupa.assets.asset_loader_step(plan, mut loader, 2)
+        if !batch.ok || batch.failed { return false }
+        if batch.done { return true }
+        batches += 1
+    }
+    false
+}
+
+fn update_camera_scene(mut scene: chupa.entities.Scene, player: chupa.entities.SceneHandle,
+                       state: chupa.simulation.SimState) {
     let p = state.player.walker.center
+    let node = chupa.entities.scene_node(
+        chupa.entities.SceneVec3 {
+            x: (p.y * 3.048).to_f32(),
+            y: (p.x * 3.048).to_f32(),
+            z: (p.z * 3.048).to_f32(),
+        },
+        chupa.entities.SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+        chupa.entities.SceneVec3 { x: 1.0, y: 1.0, z: 1.0 })
+    let _ = chupa.entities.scene_set_local(mut scene, player, node)
+}
+
+fn view_camera(state: chupa.simulation.SimState, scene: chupa.entities.Scene,
+               eye_handle: chupa.entities.SceneHandle) -> GameCamera {
+    let world = chupa.entities.scene_world(scene, eye_handle)
     GameCamera {
-        eye_x: (p.y * 3.048).to_f32(),
-        eye_y: (p.x * 3.048).to_f32(),
-        eye_z: ((p.z + 0.23) * 3.048).to_f32(),
+        eye_x: world.position.x,
+        eye_y: world.position.y,
+        eye_z: world.position.z,
         yaw: (1.57079633 - state.player.facing).to_f32(),
         pitch: state.player.pitch.to_f32(),
     }
@@ -285,21 +347,23 @@ fn render_frame(renderer: u64, cam: GameCamera, poses: [chupa.render.SubDrawPose
     }
 }
 
-fn play_cue(stream: u64, pcm: [i16], label: str) -> bool
+fn play_cues(stream: u64, pickup: AudioClip, shot: AudioClip, empty: AudioClip,
+             hit: AudioClip, mask: u32) -> bool
     needs { chupa.native.NativeHost, std.sys.Stdio } fails { std.sys.IoError } {
-    if NativeHost.audio_play(stream, pcm) { return true }
-    out("native: ${label} audio playback failed\n")?
+    let pcm = render_cues(pickup, shot, empty, hit, mask, 44100)
+    if pcm.len() == 0 {
+        out("native: audio render failed\n")?
+        return false
+    }
+    if NativeHost.audio_play(stream, pcm.view_of()) { return true }
+    out("native: audio playback failed\n")?
     false
 }
 
 fn advance(collision: [u8], config: chupa.simulation.SimConfig,
            mut state: [chupa.simulation.SimState],
-           input: chupa.simulation.SimInput,
-           pickup_stream: u64, pickup_pcm: [i16],
-           shot_stream: u64, shot_pcm: [i16],
-           empty_stream: u64, empty_pcm: [i16],
-           hit_stream: u64, hit_pcm: [i16]) -> bool
-           needs { chupa.native.NativeHost, std.sys.Stdio } fails { std.sys.IoError } {
+           input: chupa.simulation.SimInput, mut triggered: [u32]) -> bool
+           needs { std.sys.Stdio } fails { std.sys.IoError } {
     let result = chupa.simulation.sim_tick(collision, config, state[0], input)
     if !result.ok {
         out("native: simulation step failed\n")?
@@ -309,17 +373,17 @@ fn advance(collision: [u8], config: chupa.simulation.SimConfig,
     let encounter = state[0].encounter
     if result.effects.picked_up {
         out("Picked up assault rifle: ${encounter.rounds} rounds\n")?
-        if !play_cue(pickup_stream, pickup_pcm, "pickup")? { return false }
+        if triggered.len() > 0 { triggered[0] = triggered[0] | 1 }
     }
     if result.effects.shot {
-        if !play_cue(shot_stream, shot_pcm, "shot")? { return false }
+        if triggered.len() > 0 { triggered[0] = triggered[0] | 2 }
     }
     if result.effects.empty {
-        if !play_cue(empty_stream, empty_pcm, "empty")? { return false }
+        if triggered.len() > 0 { triggered[0] = triggered[0] | 4 }
     }
     if result.effects.hit {
         out("Hit: ${fixed1(encounter.damage)} damage, target shield ${fixed1(encounter.shield)} health ${fixed1(encounter.health)}\n")?
-        if !play_cue(hit_stream, hit_pcm, "hit")? { return false }
+        if triggered.len() > 0 { triggered[0] = triggered[0] | 8 }
     }
     true
 }
@@ -415,6 +479,41 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
         settle += 1
     }
     if !state[0].player.walker.grounded || !encounter.active { return false }
+    let camera_scene = chupa.entities.scene_new(4)
+    let player_node = chupa.entities.scene_add(mut camera_scene,
+        chupa.entities.SceneHandle.invalid(),
+        chupa.entities.scene_node(
+            chupa.entities.SceneVec3 { x: 0.0, y: 0.0, z: 0.0 },
+            chupa.entities.SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+            chupa.entities.SceneVec3 { x: 1.0, y: 1.0, z: 1.0 }))
+    let eye_handle = chupa.entities.scene_add(mut camera_scene, player_node,
+        chupa.entities.scene_node(
+            chupa.entities.SceneVec3 { x: 0.0, y: 0.0, z: 0.70104 },
+            chupa.entities.SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+            chupa.entities.SceneVec3 { x: 1.0, y: 1.0, z: 1.0 }))
+    if !player_node.is_valid(camera_scene) || !eye_handle.is_valid(camera_scene) {
+        out("native: camera scene setup failed\n")?
+        return false
+    }
+    let input_map = chupa.native.input_map()
+    let script_router = chupa.script.script_router_new()
+    let _ = chupa.script.script_router_add(mut script_router, 100, 1, 1, 0)
+    let script_vm = chupa.script.script_vm_new()
+    let fire_program: [i64; 39] = [
+        chupa.script.OP_LOAD, 1, 0,      // 0 load previous fire
+        chupa.script.OP_LOAD, 0, 0,      // 1 load current fire
+        chupa.script.OP_EQ, 0, 0,        // 2 same?
+        chupa.script.OP_JNZ, 10, 0,      // 3 yes -> store/halt
+        chupa.script.OP_LOAD, 0, 0,      // 4 current fire
+        chupa.script.OP_JZ, 10, 0,       // 5 not firing -> store/halt
+        chupa.script.OP_PUSH, 1, 0,      // 6 emit edge event
+        chupa.script.OP_EMIT, 100, 0,    // 7
+        chupa.script.OP_JMP, 10, 0,      // 8
+        chupa.script.OP_HALT, 0, 0,      // 9
+        chupa.script.OP_LOAD, 0, 0,      // 10 store current as previous
+        chupa.script.OP_STORE, 1, 0,     // 11
+        chupa.script.OP_HALT, 0, 0,      // 12
+    ]
     let host = NativeHost.open_window(std.bytes.of_str("Chupa | Blood Gulch"), 1280, 720, hidden)
     if host == 0 {
         out("native: could not open window\n")?
@@ -446,30 +545,12 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
         return false
     }
     defer NativeHost.audio_device_close()
-    let pickup_stream = NativeHost.audio_stream(pickup.rate, pickup.channels)
-    if pickup_stream == 0 {
-        out("native: could not open pickup audio stream\n")?
+    let audio_stream = NativeHost.audio_stream(44100, 2)
+    if audio_stream == 0 {
+        out("native: could not open mixed audio stream\n")?
         return false
     }
-    defer NativeHost.audio_close(pickup_stream)
-    let shot_stream = NativeHost.audio_stream(shot.rate, shot.channels)
-    if shot_stream == 0 {
-        out("native: could not open shot audio stream\n")?
-        return false
-    }
-    defer NativeHost.audio_close(shot_stream)
-    let empty_stream = NativeHost.audio_stream(empty.rate, empty.channels)
-    if empty_stream == 0 {
-        out("native: could not open empty audio stream\n")?
-        return false
-    }
-    defer NativeHost.audio_close(empty_stream)
-    let hit_stream = NativeHost.audio_stream(hit.rate, hit.channels)
-    if hit_stream == 0 {
-        out("native: could not open hit audio stream\n")?
-        return false
-    }
-    defer NativeHost.audio_close(hit_stream)
+    defer NativeHost.audio_close(audio_stream)
     let input: [NativeInput; 1] = [NativeInput {
         x: 0, y: 0, rise: 0, mouse_dx: 0, mouse_dy: 0,
         jump: 0, interact: 0, fire: 0, guide: 0, walk: 0, quit: 0,
@@ -482,13 +563,26 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
     let mut_interact: bool = false
     while frames == 0 || mut_frame < frames {
         NativeHost.poll_input(mut input)
-        if input[0].quit != 0 { break }
+        let actions = chupa.native.evaluate(input_map, input[0])
+        if actions.digital[chupa.native.ACT_QUIT.to_u64()] { break }
         state[0].player.facing -= input[0].mouse_dx.to_f64() * 0.0022
         state[0].player.pitch = std.f64.max(-1.5, std.f64.min(1.5,
             state[0].player.pitch - input[0].mouse_dy.to_f64() * 0.0022))
-        mut_jump = mut_jump || input[0].jump != 0
-        mut_fire = mut_fire || input[0].fire != 0
-        mut_interact = mut_interact || input[0].interact != 0
+        mut_jump = mut_jump || actions.digital[chupa.native.ACT_JUMP.to_u64()]
+        mut_fire = mut_fire || actions.digital[chupa.native.ACT_FIRE.to_u64()]
+        mut_interact = mut_interact || actions.digital[chupa.native.ACT_INTERACT.to_u64()]
+        let _ = chupa.script.script_set_var(mut script_vm, 0,
+            if actions.digital[chupa.native.ACT_FIRE.to_u64()] { 1 } else { 0 })
+        chupa.script.script_restart(mut script_vm)
+        let _ = chupa.script.script_run(mut script_vm, fire_program, 32)
+        let fired_actions: [chupa.script.ScriptAction; 2] = [
+            chupa.script.ScriptAction { found: false, action: 0, value: 0 }; 2
+        ]
+        let fired_count = chupa.script.script_dispatch_all(script_router, mut script_vm,
+            mut fired_actions)
+        if fired_count > 0 {
+            out("script: action ${fired_actions[0].action} value ${fired_actions[0].value}\n")?
+        }
         let now = NativeHost.now_ns()
         let elapsed = if now > mut_previous { now - mut_previous } else { 0 }
         mut_previous = now
@@ -496,14 +590,14 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
         let step_ns: u64 = 16666667
         let mut_ticks: u32 = 0
         while mut_accumulator >= step_ns && mut_ticks < 4 {
-            let sim_input = chupa.simulation.SimInput {
-                x: input[0].x, y: input[0].y, turn: 0, tilt: 0,
-                rise: input[0].rise, jump: mut_jump, interact: mut_interact,
-                fire: mut_fire, guide: input[0].guide != 0, walk: input[0].walk != 0,
-            }
+            let sim_input = chupa.native.sim_input(actions, mut_jump, mut_fire, mut_interact)
+            let triggered: [u32; 1] = [0]
             if !advance(world_data.collision.view_of(), config, mut state, sim_input,
-                pickup_stream, pickup.pcm, shot_stream, shot.pcm,
-                empty_stream, empty.pcm, hit_stream, hit.pcm)? {
+                mut triggered)? {
+                return false
+            }
+            if triggered[0] != 0 &&
+                !play_cues(audio_stream, pickup, shot, empty, hit, triggered[0])? {
                 return false
             }
             mut_jump = false
@@ -513,7 +607,8 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
             mut_ticks += 1
         }
         if mut_accumulator > step_ns * 4 { mut_accumulator = 0 }
-        let cam = view_camera(state[0])
+        update_camera_scene(mut camera_scene, player_node, state[0])
+        let cam = view_camera(state[0], camera_scene, eye_handle)
         update_poses(mut poses, scene[0], state[0].encounter, cam)
         let mut_capture_now = capture_enabled && mut_frame == 0
         if frames > 0 { mut_capture_now = capture_enabled && mut_frame + 1 == frames }

@@ -121,7 +121,7 @@ fn curve_valid(curve: Curve, channel: u32, duration: f32) -> bool needs { std.Un
     true
 }
 
-fn clip_valid_impl(joints: [Joint], clip: [Clip]) -> bool needs { std.Unsafe } {
+pub fn clip_valid_impl(joints: [Joint], clip: [Clip]) -> bool needs { std.Unsafe } {
     if joints.len() == 0 || joints.len() > JOINT_LIMIT { return false }
     let has_clip = clip.len() != 0
     let mut_duration: f32 = 0.0
@@ -341,7 +341,7 @@ fn matrix_product(a: Matrix4, b: Matrix4) -> Matrix4 {
     mut_out
 }
 
-fn pose_sample_impl(joints: [Joint], a: Player, b: Player, blend_weight: f32,
+pub fn pose_sample_impl(joints: [Joint], a: Player, b: Player, blend_weight: f32,
                     mut out: [Pose]) -> bool needs { std.Unsafe } {
     if out.len() == 0 || joints.len() == 0 || joints.len() > JOINT_LIMIT ||
         !(blend_weight >= 0.0 && blend_weight <= 1.0) {

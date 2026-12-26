@@ -47,6 +47,14 @@ jobs:
             build/linux/third_party
             build/bgfx
           downloads-key: ${{ hashFiles('tools/ffmpeg_build.py', 'tools/linux_sysroot.py', 'tools/bgfx_build.py', 'tools/bgfx-patches/**') }}
+      - name: Engine contracts
+        run: |
+          python3 tools/engine_boundaries.py --check
+          python3 tools/engine_backends.py --check
+          python3 tools/engine_fallback.py --check
+          python3 tools/engine_abi.py --check
+          python3 tools/blood_manifest.py check
+          python3 -m pytest -q tools/test_engine_package.py
       - name: Build
         run: python3 tools/ci_build.py linux release
       # (nothing that needs a newer glibc than Debian 11's 2.31)
@@ -115,10 +123,32 @@ jobs:
           path: build/compile-flags
           retention-days: 7
 
+  # Linux Blood compiler lane: builds the reusable package archive and runs
+  # the workspace Blood tests (including the new game-layer modules).
+  blood-engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood 0.0.22
+        run: |
+          base=https://github.com/anomalyco/blood/raw/HEAD
+          curl -fsSL "$base/tools/install/install.sh" -o /tmp/install-blood.sh
+          sh /tmp/install-blood.sh --version 0.0.22
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Build Linux chupa.engine archive
+        run: |
+          blood --version
+          blood build chupa.engine --emit staticlib --release \
+            --target=x86_64-unknown-linux-gnu --rt-prefix=chupa_engine \
+            -o build/libchupa_engine_blood.a
+      - name: Blood tests
+        run: blood test --release
+
   # (always(), not !cancelled(): a required check that is skipped counts as
   # passed, so a canceled run must report ci-ok as failed)
   ci-ok:
-    needs: [linux, server, flags]
+    needs: [linux, server, flags, blood-engine]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -127,6 +157,9 @@ jobs:
           LINUX: ${{ needs.linux.result }}
           SERVER: ${{ needs.server.result }}
           FLAGS: ${{ needs.flags.result }}
+          BLOOD: ${{ needs.blood-engine.result }}
         run: |
-          echo "linux: $LINUX; server: $SERVER; flags: $FLAGS"
-          [ "$LINUX" = success ] && [ "$SERVER" = success ] && [ "$FLAGS" = success ]
+          echo "linux: $LINUX; server: $SERVER" \
+            "flags: $FLAGS; blood: $BLOOD"
+          [ "$LINUX" = success ] && [ "$SERVER" = success ] && \
+            [ "$FLAGS" = success ] && [ "$BLOOD" = success ]

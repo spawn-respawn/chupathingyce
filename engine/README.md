@@ -2,6 +2,68 @@
 
 Chupa is a standalone game engine in development, with Blood as the primary implementation language for reusable engine functionality and native asset conversion. Halo is a compatibility consumer and practical content target; Halo rules and legacy tag schemas belong in game-specific importers, not reusable runtime modules. Existing C implementations remain temporary fallbacks, platform bridges or differential references where compiler/platform support requires them. The staged migration and source audit are in [BLOOD_ROADMAP.md](BLOOD_ROADMAP.md).
 
+## Using the engine
+
+Blood consumers depend on the single `chupa.engine` package in
+[`chupa/`](chupa/README.md). It re-exposes every engine namespace
+(`chupa.math`, `chupa.assets`, `chupa.entities`, `chupa.audio`, `chupa.input`,
+`chupa.script`, `chupa.physics`, `chupa.simulation`, `chupa.render`, ...).
+`games/halo/native` is the reference consumer.
+
+The standalone build is strict: `tools/engine_build.py` accepts inputs only
+from `engine/` (enforced by `tools/test_engine_package.py`), and Halo policy
+lives in separate consumer archives. Two contracts are frozen:
+
+- [platform/HOST_SERVICES.md](platform/HOST_SERVICES.md) — the 17 synchronous
+  `extern service` boundaries and every package FFI symbol
+  (`tools/engine_boundaries.py --check`).
+- [platform/BACKENDS.md](platform/BACKENDS.md) — the decision to keep concrete
+  window/input/renderer/audio bridges behind thin C/Objective-C headers
+  (`tools/engine_backends.py --check`).
+
+[FALLBACK.md](FALLBACK.md) records the fallback-only C policy and the current
+inventory (`tools/engine_fallback.py --check`). The C ABI archive is now built
+from the package itself: `engine/chupa/abi.blood` holds generated root wrappers
+(`tools/engine_abi.py --check`) for all 185 C exports, so the package source and
+the C ABI have one source of truth.
+
+For a Blood-only host, [platform/HOST_KIT.md](platform/HOST_KIT.md) lists the
+reusable C sources that satisfy the default `chupa_host_*` thunks, GLB image
+bridge and file-backed catalog. Blood target selection defaults per host and
+can be overridden with `BLOOD_TARGET` (Linux `x86_64-unknown-linux-gnu` /
+`aarch64-unknown-linux-gnu`, macOS `*-apple-macos15.0`); CI cross-builds the
+Linux archive and runs `blood test --release`.
+
+## Reusable game-layer modules
+
+Beyond the migrated subsystems, the engine package includes bounded,
+allocator-free Blood modules for game-layer work:
+
+- `entities/scene.blood` — generation-checked scene graph with parent-first
+  world transforms, reparenting/removal rules and visibility chains.
+- `audio/mixer.blood` — voice pool with priority/age stealing, buses, stereo
+  gains, linear resampling and saturating mix into caller buffers.
+- `input/mapping.blood` — additive key/button/axis action mapping with dead
+  zones, clamping and action edge detection.
+- `assets/pipeline.blood` — content-addressed asset graph validation,
+  deterministic topological planning, digest verification, budgeted load
+  batches, and `asset_fetch`/`asset_fetch_plan` verified reads through the
+  synchronous `AssetRead` host source.
+- `script/vm.blood` + `script/dispatch.blood` + `script/bindings.blood` —
+  sandboxed stack VM with instruction budgets, resume after budget exhaustion,
+  typed events, latching faults, a bounded event router that drains VM events
+  into game actions, and linear bindings between script variables and a
+  caller-owned game state array.
+- `render/scene_pose.blood` — scene node to `SubDrawPose` bridge (TRS matrix
+  conversion, visibility, optional skin pose pointer), bulk pose collection,
+  and rigid attachment to an animated joint (`scene_animation_attachment`).
+
+`games/halo/native` uses the game-layer modules directly: input actions,
+single-stream mixer playback/resampling with simultaneous cues mixed into one
+buffer, scene-graph camera hierarchy, asset graph validation, and a scripted
+fire-edge event routed into an action. Large state structs expose
+reset/restart helpers for reuse without reallocation.
+
 Standalone engine modules do not include Halo headers or depend on game
 assets, platform ports, or Xbox ABI defines. `render/bc_decode.h` decodes BC1, BC2, BC3 and BC7 mip levels
 for both OpenGL and Metal. `render/texel_decode.h` converts uncompressed

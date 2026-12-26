@@ -1,12 +1,28 @@
 """Shared Ninja rules for optional Blood static-library packages."""
 
 import os
+import platform
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+def blood_target() -> str:
+    """Default Blood target triple for this host (override with BLOOD_TARGET)."""
+    override = os.environ.get("BLOOD_TARGET")
+    if override:
+        return override
+    machine = platform.machine().lower()
+    if sys.platform == "darwin":
+        arch = "arm64" if machine in ("arm64", "aarch64") else "x86_64"
+        return f"{arch}-apple-macos15.0"
+    if sys.platform.startswith("linux"):
+        arch = "aarch64" if machine in ("arm64", "aarch64") else "x86_64"
+        return f"{arch}-unknown-linux-gnu"
+    return "arm64-apple-macos15.0"
 
 
 def package_archive(n, *, name, package, output, target, rt_prefix, after=None, dependencies=()):
@@ -46,22 +62,23 @@ def combined(output, inputs):
         for source in map(Path, inputs):
             if source.name == "package.blood":
                 manifest = source.read_text()
-                symbols.extend(re.findall(r'"chupa_blood_\w+"', manifest))
+                symbols.extend(re.findall(r'"chupa_(?:blood|engine)_\w+"', manifest))
                 host_imports.extend(re.findall(r'"chupa_host_\w+"', manifest))
             else:
                 shutil.copyfile(source, root / f"{source.parent.name}_{source.name}")
         (root / "root.blood").write_text("namespace chupa\n")
+        declared = list(dict.fromkeys([*symbols, *host_imports]))
         (root / "package.blood").write_text(
             'Package {\n name: "chupa_engine"\n version: "0.1.0"\n entry: "chupa"\n'
-            ' ffi: Ffi { symbols: [' + ", ".join([*symbols, *host_imports]) + '] }\n}\n')
+            ' ffi: Ffi { symbols: [' + ", ".join(declared) + '] }\n}\n')
         subprocess.run(["blood", "build", "--emit", "staticlib", "--release", "--opt=2",
-                        "--lto=off", "--target=arm64-apple-macos15.0",
+                        "--lto=off", f"--target={blood_target()}",
                         "--rt-prefix=chupa_engine", "-o", output], cwd=root, check=True)
         # A narrower entry silently omits sibling namespaces, even if their
         # symbols appear in the manifest. Check the complete public ABI.
         exported = subprocess.check_output(["nm", "-gU", output], text=True)
         missing = {name.strip('"') for name in symbols} - set(
-            re.findall(r" T _(chupa_blood_\w+)", exported))
+            re.findall(r" T _(chupa_(?:blood|engine)_\w+)", exported))
         if missing:
             output.unlink()
             raise RuntimeError(f"Blood omitted exports: {sorted(missing)}")

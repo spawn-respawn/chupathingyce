@@ -386,7 +386,7 @@ pub fn jobs_status(jobs: u64, client: u32, token: u64) -> u32 needs { std.Unsafe
             sj_read_u32(sj_client_addr(jobs, client), 160)
 }
 
-fn jobs_cancel_exec(jobs: u64, client: u32, token: u64) -> bool needs { std.Unsafe } {
+pub fn jobs_cancel_exec(jobs: u64, client: u32, token: u64) -> bool needs { std.Unsafe } {
     if jobs == 0 || !sj_matches(jobs, client, token) { return false }
     let addr = sj_client_addr(jobs, client)
     if sj_read_u8(addr, 165) != 0 { sj_remove_waiting(jobs, client) }

@@ -3,13 +3,7 @@ Package {
     version: "0.1.0"
     entry: "chupa.native.main"
     deps: [
-        Dep { name: "chupa_serialization_blood", source: .Path { path: "../../../engine/serialization" }, allow_ffi: true }
-        Dep { name: "chupa_platform_blood", source: .Path { path: "../../../engine/platform" }, allow_ffi: true }
-        Dep { name: "chupa_physics_blood", source: .Path { path: "../../../engine/physics" }, allow_ffi: true }
-        Dep { name: "chupa_simulation_blood", source: .Path { path: "../../../engine/simulation" }, allow_ffi: true }
-        Dep { name: "chupa_render_blood", source: .Path { path: "../../../engine/render" }, allow_ffi: true }
-        Dep { name: "chupa_animation_blood", source: .Path { path: "../../../engine/animation" }, allow_ffi: true }
-        Dep { name: "chupa_audio_blood", source: .Path { path: "../../../engine/audio" }, allow_ffi: true }
+        Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: [
@@ -38,6 +32,7 @@ Package {
                 "glb_host.c",
                 "platform_host.m",
                 "host_sdl.c",
+                "host_audio.c",
                 "host_renderer.m",
                 "host_submission.c",
             ]

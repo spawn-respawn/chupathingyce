@@ -1,0 +1,384 @@
+namespace chupa.script
+
+// Sandboxed, bounded stack VM for optional gameplay scripting. It owns no
+// host bindings: programs operate on 64 integer variables, a 64-entry stack
+// and emit typed (id, value) events that the game drains each tick. Every run
+// is bounded by an instruction budget, so a malformed script cannot hang a
+// frame. The VM is deterministic and needs no allocation.
+
+pub const SCRIPT_STACK_MAX: u64 = 64
+pub const SCRIPT_VAR_MAX: u64 = 64
+pub const SCRIPT_EVENT_MAX: u64 = 64
+pub const SCRIPT_CODE_STRIDE: u64 = 3
+
+pub const SCRIPT_OK: u32 = 0
+pub const SCRIPT_ERR_BUDGET: u32 = 1
+pub const SCRIPT_ERR_UNDERFLOW: u32 = 2
+pub const SCRIPT_ERR_OVERFLOW: u32 = 3
+pub const SCRIPT_ERR_DIV_ZERO: u32 = 4
+pub const SCRIPT_ERR_BAD_OP: u32 = 5
+pub const SCRIPT_ERR_BAD_JUMP: u32 = 6
+pub const SCRIPT_ERR_EVENTS: u32 = 7
+pub const SCRIPT_ERR_PROGRAM: u32 = 8
+pub const SCRIPT_ERR_INDEX: u32 = 9
+
+// Each instruction is three i64 cells: opcode, operand a, operand b.
+pub const OP_HALT: i64 = 0
+pub const OP_PUSH: i64 = 1
+pub const OP_LOAD: i64 = 2
+pub const OP_STORE: i64 = 3
+pub const OP_ADD: i64 = 4
+pub const OP_SUB: i64 = 5
+pub const OP_MUL: i64 = 6
+pub const OP_DIV: i64 = 7
+pub const OP_REM: i64 = 8
+pub const OP_EQ: i64 = 9
+pub const OP_LT: i64 = 10
+pub const OP_GT: i64 = 11
+pub const OP_JMP: i64 = 12
+pub const OP_JZ: i64 = 13
+pub const OP_JNZ: i64 = 14
+pub const OP_EMIT: i64 = 15
+pub const OP_DUP: i64 = 16
+pub const OP_DROP: i64 = 17
+pub const OP_NEG: i64 = 18
+pub const OP_NOT: i64 = 19
+
+@repr(C) @derive(Copy)
+pub struct ScriptEvent {
+    id: u32,
+    value: i64,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScriptResult {
+    status: u32,
+    steps: u32,
+    pc: u32,
+    events: u32,
+}
+
+pub struct ScriptVm {
+    stack: [i64; 64],
+    sp: u32,
+    vars: [i64; 64],
+    pc: u32,
+    events: [ScriptEvent; 64],
+    event_count: u32,
+    halted: bool,
+    fault: u32,
+}
+
+fn empty_event() -> ScriptEvent {
+    ScriptEvent { id: 0, value: 0 }
+}
+
+pub fn script_vm_new() -> ScriptVm {
+    ScriptVm {
+        stack: [0; 64],
+        sp: 0,
+        vars: [0; 64],
+        pc: 0,
+        events: [empty_event(); 64],
+        event_count: 0,
+        halted: false,
+        fault: SCRIPT_OK,
+    }
+}
+
+pub fn script_reset(mut vm: ScriptVm) {
+    let mut_i: u64 = 0
+    while mut_i < 64 {
+        vm.stack[mut_i] = 0
+        vm.vars[mut_i] = 0
+        vm.events[mut_i] = empty_event()
+        mut_i += 1
+    }
+    vm.sp = 0
+    vm.pc = 0
+    vm.event_count = 0
+    vm.halted = false
+    vm.fault = SCRIPT_OK
+}
+
+// Restart execution at pc 0, clearing stack, events and fault state while
+// preserving the variable table for programs that keep state across ticks.
+pub fn script_restart(mut vm: ScriptVm) {
+    let i: u64 = 0
+    while i < 64 {
+        vm.stack[i] = 0
+        vm.events[i] = empty_event()
+        i += 1
+    }
+    vm.sp = 0
+    vm.pc = 0
+    vm.event_count = 0
+    vm.halted = false
+    vm.fault = SCRIPT_OK
+}
+
+pub fn script_clear_events(mut vm: ScriptVm) {
+    vm.event_count = 0
+}
+
+pub fn script_get_var(vm: ScriptVm, index: u32) -> i64 {
+    if index >= SCRIPT_VAR_MAX.to_u32() { return 0 }
+    vm.vars[index.to_u64()]
+}
+
+pub fn script_set_var(mut vm: ScriptVm, index: u32, value: i64) -> bool {
+    if index >= SCRIPT_VAR_MAX.to_u32() { return false }
+    vm.vars[index.to_u64()] = value
+    true
+}
+
+pub fn script_event_count(vm: ScriptVm) -> u32 {
+    vm.event_count
+}
+
+pub fn script_event(vm: ScriptVm, index: u32) -> ScriptEvent {
+    if index >= vm.event_count { return empty_event() }
+    vm.events[index.to_u64()]
+}
+
+fn instruction(code: [i64], pc: u32, offset: u64) -> i64 {
+    let index = pc.to_u64() * SCRIPT_CODE_STRIDE + offset
+    if index >= code.len() { 0 } else { code[index] }
+}
+
+fn faulted(mut vm: ScriptVm, status: u32, steps: u32) -> ScriptResult {
+    vm.fault = status
+    vm.halted = true
+    ScriptResult { status: status, steps: steps, pc: vm.pc, events: vm.event_count }
+}
+
+fn jump_target(pc: u32, target: i64, length: u32) -> bool {
+    target >= 0 && target <= length.to_i64()
+}
+
+// Run up to budget instructions from the current pc. A SCRIPT_ERR_BUDGET
+// result leaves the VM resumable: call again with the same program to
+// continue. Faults latch until script_reset.
+pub fn script_run(mut vm: ScriptVm, code: [i64], budget: u32) -> ScriptResult {
+    if vm.fault != SCRIPT_OK {
+        return ScriptResult { status: vm.fault, steps: 0, pc: vm.pc, events: vm.event_count }
+    }
+    if vm.halted {
+        return ScriptResult { status: SCRIPT_OK, steps: 0, pc: vm.pc, events: vm.event_count }
+    }
+    if code.len() % SCRIPT_CODE_STRIDE != 0 {
+        return faulted(mut vm, SCRIPT_ERR_PROGRAM, 0)
+    }
+    let length = (code.len() / SCRIPT_CODE_STRIDE).to_u32()
+    if vm.pc > length {
+        return faulted(mut vm, SCRIPT_ERR_BAD_JUMP, 0)
+    }
+    let steps: u32 = 0
+    while steps < budget {
+        if vm.pc >= length {
+            vm.halted = true
+            break
+        }
+        let op = instruction(code, vm.pc, 0)
+        let a = instruction(code, vm.pc, 1)
+        let b = instruction(code, vm.pc, 2)
+        let _ = b
+        vm.pc += 1
+        steps += 1
+        if op == OP_HALT {
+            vm.halted = true
+            break
+        } else if op == OP_PUSH {
+            if vm.sp >= SCRIPT_STACK_MAX.to_u32() {
+                return faulted(mut vm, SCRIPT_ERR_OVERFLOW, steps)
+            }
+            vm.stack[vm.sp.to_u64()] = a
+            vm.sp += 1
+        } else if op == OP_LOAD {
+            if a < 0 || a >= SCRIPT_VAR_MAX.to_i64() {
+                return faulted(mut vm, SCRIPT_ERR_INDEX, steps)
+            }
+            if vm.sp >= SCRIPT_STACK_MAX.to_u32() {
+                return faulted(mut vm, SCRIPT_ERR_OVERFLOW, steps)
+            }
+            vm.stack[vm.sp.to_u64()] = vm.vars[a.to_u64()]
+            vm.sp += 1
+        } else if op == OP_STORE {
+            if a < 0 || a >= SCRIPT_VAR_MAX.to_i64() {
+                return faulted(mut vm, SCRIPT_ERR_INDEX, steps)
+            }
+            if vm.sp == 0 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            vm.sp -= 1
+            vm.vars[a.to_u64()] = vm.stack[vm.sp.to_u64()]
+        } else if op == OP_ADD || op == OP_SUB || op == OP_MUL || op == OP_DIV ||
+                  op == OP_REM || op == OP_EQ || op == OP_LT || op == OP_GT {
+            if vm.sp < 2 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            let right = vm.stack[vm.sp.to_u64() - 1]
+            let left = vm.stack[vm.sp.to_u64() - 2]
+            vm.sp -= 2
+            let value = if op == OP_ADD {
+                left + right
+            } else if op == OP_SUB {
+                left - right
+            } else if op == OP_MUL {
+                left * right
+            } else if op == OP_DIV {
+                if right == 0 { return faulted(mut vm, SCRIPT_ERR_DIV_ZERO, steps) }
+                left / right
+            } else if op == OP_REM {
+                if right == 0 { return faulted(mut vm, SCRIPT_ERR_DIV_ZERO, steps) }
+                left % right
+            } else if op == OP_EQ {
+                if left == right { 1 } else { 0 }
+            } else if op == OP_LT {
+                if left < right { 1 } else { 0 }
+            } else {
+                if left > right { 1 } else { 0 }
+            }
+            vm.stack[vm.sp.to_u64()] = value
+            vm.sp += 1
+        } else if op == OP_JMP {
+            if !jump_target(vm.pc, a, length) {
+                return faulted(mut vm, SCRIPT_ERR_BAD_JUMP, steps)
+            }
+            vm.pc = a.to_u32()
+        } else if op == OP_JZ || op == OP_JNZ {
+            if vm.sp == 0 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            vm.sp -= 1
+            let value = vm.stack[vm.sp.to_u64()]
+            let branch = if op == OP_JZ { value == 0 } else { value != 0 }
+            if branch {
+                if !jump_target(vm.pc, a, length) {
+                    return faulted(mut vm, SCRIPT_ERR_BAD_JUMP, steps)
+                }
+                vm.pc = a.to_u32()
+            }
+        } else if op == OP_EMIT {
+            if a < 0 || a > 4294967295 {
+                return faulted(mut vm, SCRIPT_ERR_INDEX, steps)
+            }
+            if vm.sp == 0 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            if vm.event_count >= SCRIPT_EVENT_MAX.to_u32() {
+                return faulted(mut vm, SCRIPT_ERR_EVENTS, steps)
+            }
+            vm.sp -= 1
+            vm.events[vm.event_count.to_u64()] = ScriptEvent {
+                id: a.to_u32(),
+                value: vm.stack[vm.sp.to_u64()],
+            }
+            vm.event_count += 1
+        } else if op == OP_DUP {
+            if vm.sp == 0 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            if vm.sp >= SCRIPT_STACK_MAX.to_u32() {
+                return faulted(mut vm, SCRIPT_ERR_OVERFLOW, steps)
+            }
+            vm.stack[vm.sp.to_u64()] = vm.stack[vm.sp.to_u64() - 1]
+            vm.sp += 1
+        } else if op == OP_DROP {
+            if vm.sp == 0 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            vm.sp -= 1
+        } else if op == OP_NEG {
+            if vm.sp == 0 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            vm.stack[vm.sp.to_u64() - 1] = -vm.stack[vm.sp.to_u64() - 1]
+        } else if op == OP_NOT {
+            if vm.sp == 0 {
+                return faulted(mut vm, SCRIPT_ERR_UNDERFLOW, steps)
+            }
+            let value = vm.stack[vm.sp.to_u64() - 1]
+            vm.stack[vm.sp.to_u64() - 1] = if value == 0 { 1 } else { 0 }
+        } else {
+            return faulted(mut vm, SCRIPT_ERR_BAD_OP, steps)
+        }
+    }
+    if vm.halted {
+        return ScriptResult { status: SCRIPT_OK, steps: steps, pc: vm.pc, events: vm.event_count }
+    }
+    ScriptResult { status: SCRIPT_ERR_BUDGET, steps: steps, pc: vm.pc, events: vm.event_count }
+}
+
+test "script evaluates arithmetic branches and loops" {
+    // var0 = 0; loop: var0 += 1; if var0 < 3 goto loop; emit 7 var0; halt
+    let code: [i64; 63] = [
+        OP_PUSH, 0, 0,
+        OP_STORE, 0, 0,       // 1
+        OP_LOAD, 0, 0,        // 2 loop
+        OP_PUSH, 1, 0,        // 3
+        OP_ADD, 0, 0,         // 4
+        OP_STORE, 0, 0,       // 5
+        OP_LOAD, 0, 0,        // 6
+        OP_PUSH, 3, 0,        // 7
+        OP_LT, 0, 0,          // 8
+        OP_JNZ, 2, 0,         // 9
+        OP_LOAD, 0, 0,        // 10
+        OP_EMIT, 7, 0,        // 11
+        OP_HALT, 0, 0,        // 12
+        OP_HALT, 0, 0,        // 13
+        OP_HALT, 0, 0,        // 14
+        OP_HALT, 0, 0,        // 15
+        OP_HALT, 0, 0,        // 16
+        OP_HALT, 0, 0,        // 17
+        OP_HALT, 0, 0,        // 18
+        OP_HALT, 0, 0,        // 19
+        OP_HALT, 0, 0,
+    ]
+    let vm = script_vm_new()
+    let result = script_run(mut vm, code, 100)
+    assert result.status == SCRIPT_OK
+    assert script_get_var(vm, 0) == 3
+    assert script_event_count(vm) == 1
+    let event = script_event(vm, 0)
+    assert event.id == 7 && event.value == 3
+}
+
+test "script budget resumes and faults latch until reset" {
+    // Loop forever: jmp 0
+    let code: [i64; 3] = [OP_JMP, 0, 0]
+    let vm = script_vm_new()
+    let first = script_run(mut vm, code, 5)
+    assert first.status == SCRIPT_ERR_BUDGET && first.steps == 5
+    let second = script_run(mut vm, code, 3)
+    assert second.status == SCRIPT_ERR_BUDGET && second.steps == 3
+    assert !vm.halted
+    script_reset(mut vm)
+    assert script_run(mut vm, [OP_HALT, 0, 0], 4).status == SCRIPT_OK
+
+    let divide: [i64; 9] = [OP_PUSH, 4, 0, OP_PUSH, 0, 0, OP_DIV, 0, 0]
+    let bad = script_vm_new()
+    assert script_run(mut bad, divide, 10).status == SCRIPT_ERR_DIV_ZERO
+    assert script_run(mut bad, divide, 10).status == SCRIPT_ERR_DIV_ZERO
+    script_reset(mut bad)
+    assert script_run(mut bad, [OP_HALT, 0, 0], 10).status == SCRIPT_OK
+}
+
+test "script validates stack depth indexes and jumps" {
+    let vm = script_vm_new()
+    assert script_run(mut vm, [OP_ADD, 0, 0], 4).status == SCRIPT_ERR_UNDERFLOW
+    script_reset(mut vm)
+    assert script_run(mut vm, [OP_PUSH, 1, 0, OP_LOAD, 64, 0], 4).status == SCRIPT_ERR_INDEX
+    script_reset(mut vm)
+    assert script_run(mut vm, [OP_JMP, 99, 0], 4).status == SCRIPT_ERR_BAD_JUMP
+    script_reset(mut vm)
+    assert script_run(mut vm, [OP_PUSH, 1], 4).status == SCRIPT_ERR_PROGRAM
+    script_reset(mut vm)
+    let i: u32 = 0
+    while i < 64 {
+        assert script_set_var(mut vm, i, i.to_i64())
+        i += 1
+    }
+    assert script_get_var(vm, 63) == 63
+    assert !script_set_var(mut vm, 64, 1)
+}

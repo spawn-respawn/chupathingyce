@@ -1,0 +1,344 @@
+namespace chupa.entities
+
+// Bounded, generation-checked scene graph. Nodes own a local TRS transform
+// and an optional parent; world transforms are derived, never cached, so a
+// node edit or reparent is immediately visible to every descendant.
+//
+// Node handles are opaque (index, generation). Removing a node advances its
+// generation so stale handles never address a reused slot. A child keeps its
+// local transform when a parent is removed: the node becomes a root.
+
+pub const SCENE_NONE: u32 = 0xffffffff
+pub const SCENE_MAX_NODES: u64 = 128
+
+@repr(C) @derive(Copy)
+pub struct SceneHandle {
+    index: u32,
+    generation: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SceneVec3 {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+// x, y, z, w. Identity is {0, 0, 0, 1}.
+@repr(C) @derive(Copy)
+pub struct SceneQuat {
+    x: f32,
+    y: f32,
+    z: f32,
+    w: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SceneNode {
+    parent: SceneHandle,
+    position: SceneVec3,
+    rotation: SceneQuat,
+    scale: SceneVec3,
+    tag: u32,
+    visible: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SceneWorld {
+    valid: bool,
+    position: SceneVec3,
+    rotation: SceneQuat,
+    scale: SceneVec3,
+}
+
+pub struct Scene {
+    nodes: [SceneNode; 128],
+    generations: [u32; 128],
+    live: [bool; 128],
+    count: u32,
+    capacity: u32,
+}
+
+pub fn SceneHandle.invalid() -> SceneHandle {
+    SceneHandle { index: SCENE_NONE, generation: 0 }
+}
+
+pub fn SceneHandle.is_valid(handle: SceneHandle, scene: Scene) -> bool {
+    if handle.generation == 0 || handle.index == SCENE_NONE || handle.index >= scene.capacity {
+        return false
+    }
+    let index = handle.index.to_u64()
+    scene.live[index] && scene.generations[index] == handle.generation
+}
+
+fn empty_node() -> SceneNode {
+    SceneNode {
+        parent: SceneHandle.invalid(),
+        position: SceneVec3 { x: 0.0, y: 0.0, z: 0.0 },
+        rotation: SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+        scale: SceneVec3 { x: 1.0, y: 1.0, z: 1.0 },
+        tag: 0,
+        visible: true,
+    }
+}
+
+pub fn scene_node(position: SceneVec3, rotation: SceneQuat, scale: SceneVec3) -> SceneNode {
+    SceneNode {
+        parent: SceneHandle.invalid(),
+        position: position,
+        rotation: rotation,
+        scale: scale,
+        tag: 0,
+        visible: true,
+    }
+}
+
+pub fn scene_new(capacity: u32) -> Scene {
+    let limit = if capacity.to_u64() > SCENE_MAX_NODES { SCENE_MAX_NODES.to_u32() } else { capacity }
+    let generations: [u32; 128] = [0; 128]
+    let i: u64 = 0
+    while i < SCENE_MAX_NODES {
+        generations[i] = 0
+        i += 1
+    }
+    Scene {
+        nodes: [empty_node(); 128],
+        generations: generations,
+        live: [false; 128],
+        count: 0,
+        capacity: limit,
+    }
+}
+
+// Invalidate every live handle and reuse the storage without reallocating.
+pub fn scene_reset(mut scene: Scene) {
+    let i: u64 = 0
+    while i < SCENE_MAX_NODES {
+        scene.nodes[i] = empty_node()
+        scene.live[i] = false
+        scene.generations[i] += 1
+        if scene.generations[i] == 0 { scene.generations[i] = 1 }
+        i += 1
+    }
+    scene.count = 0
+}
+
+pub fn scene_add(mut scene: Scene, parent: SceneHandle, node: SceneNode) -> SceneHandle {
+    if scene.capacity == 0 { return SceneHandle.invalid() }
+    if parent.generation != 0 && !parent.is_valid(scene) {
+        return SceneHandle.invalid()
+    }
+    let index: u64 = 0
+    let found = false
+    while index < scene.capacity.to_u64() {
+        if !scene.live[index] {
+            found = true
+            break
+        }
+        index += 1
+    }
+    if !found { return SceneHandle.invalid() }
+    let generation = scene.generations[index] + 1
+    if generation == 0 { return SceneHandle.invalid() }
+    scene.generations[index] = generation
+    let placed = node
+    placed.parent = if parent.generation == 0 { SceneHandle.invalid() } else { parent }
+    scene.nodes[index] = placed
+    scene.live[index] = true
+    scene.count += 1
+    SceneHandle { index: index.to_u32(), generation: generation }
+}
+
+pub fn scene_remove(mut scene: Scene, handle: SceneHandle) -> bool {
+    if !handle.is_valid(scene) { return false }
+    let index = handle.index.to_u64()
+    let child: u64 = 0
+    while child < scene.capacity.to_u64() {
+        if scene.live[child] && scene.nodes[child].parent.index == handle.index &&
+            scene.nodes[child].parent.generation == handle.generation {
+            scene.nodes[child].parent = SceneHandle.invalid()
+        }
+        child += 1
+    }
+    scene.live[index] = false
+    scene.nodes[index] = empty_node()
+    scene.generations[index] += 1
+    if scene.generations[index] == 0 { scene.generations[index] = 1 }
+    scene.count -= 1
+    true
+}
+
+pub fn scene_set_parent(mut scene: Scene, handle: SceneHandle, parent: SceneHandle) -> bool {
+    if !handle.is_valid(scene) { return false }
+    if parent.generation == 0 {
+        scene.nodes[handle.index.to_u64()].parent = SceneHandle.invalid()
+        return true
+    }
+    if !parent.is_valid(scene) || parent.index == handle.index { return false }
+    // Reject a cycle: walk from the proposed parent to its root.
+    let ancestor = parent
+    let depth: u64 = 0
+    while ancestor.generation != 0 {
+        if ancestor.index == handle.index { return false }
+        if !ancestor.is_valid(scene) { return false }
+        ancestor = scene.nodes[ancestor.index.to_u64()].parent
+        depth += 1
+        if depth > SCENE_MAX_NODES { return false }
+    }
+    scene.nodes[handle.index.to_u64()].parent = parent
+    true
+}
+
+pub fn scene_set_local(mut scene: Scene, handle: SceneHandle, node: SceneNode) -> bool {
+    if !handle.is_valid(scene) { return false }
+    let old = scene.nodes[handle.index.to_u64()]
+    let replacement = node
+    replacement.parent = old.parent
+    scene.nodes[handle.index.to_u64()] = replacement
+    true
+}
+
+pub fn scene_count(scene: Scene) -> u32 {
+    scene.count
+}
+
+pub fn scene_parent(scene: Scene, handle: SceneHandle) -> SceneHandle {
+    if !handle.is_valid(scene) { return SceneHandle.invalid() }
+    scene.nodes[handle.index.to_u64()].parent
+}
+
+fn vec3_scale(a: SceneVec3, b: SceneVec3) -> SceneVec3 {
+    SceneVec3 { x: a.x * b.x, y: a.y * b.y, z: a.z * b.z }
+}
+
+fn quat_normalize(q: SceneQuat) -> SceneQuat {
+    let length = std.f32.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
+    if length <= 0.0 { return SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 } }
+    let inverse = 1.0 / length
+    SceneQuat { x: q.x * inverse, y: q.y * inverse, z: q.z * inverse, w: q.w * inverse }
+}
+
+fn quat_mul(a: SceneQuat, b: SceneQuat) -> SceneQuat {
+    SceneQuat {
+        x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    }
+}
+
+fn quat_rotate(q: SceneQuat, v: SceneVec3) -> SceneVec3 {
+    // t = 2 * cross(q.xyz, v); v' = v + q.w * t + cross(q.xyz, t)
+    let tx = 2.0 * (q.y * v.z - q.z * v.y)
+    let ty = 2.0 * (q.z * v.x - q.x * v.z)
+    let tz = 2.0 * (q.x * v.y - q.y * v.x)
+    SceneVec3 {
+        x: v.x + q.w * tx + (q.y * tz - q.z * ty),
+        y: v.y + q.w * ty + (q.z * tx - q.x * tz),
+        z: v.z + q.w * tz + (q.x * ty - q.y * tx),
+    }
+}
+
+fn world_identity() -> SceneWorld {
+    SceneWorld {
+        valid: false,
+        position: SceneVec3 { x: 0.0, y: 0.0, z: 0.0 },
+        rotation: SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+        scale: SceneVec3 { x: 1.0, y: 1.0, z: 1.0 },
+    }
+}
+
+pub fn scene_world(scene: Scene, handle: SceneHandle) -> SceneWorld {
+    if !handle.is_valid(scene) { return world_identity() }
+    let chain: [u32; 128] = [0; 128]
+    let depth: u64 = 0
+    let current = handle
+    while current.generation != 0 {
+        if !current.is_valid(scene) || depth >= SCENE_MAX_NODES {
+            return world_identity()
+        }
+        chain[depth] = current.index
+        depth += 1
+        current = scene.nodes[current.index.to_u64()].parent
+    }
+    let position = SceneVec3 { x: 0.0, y: 0.0, z: 0.0 }
+    let rotation = SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 }
+    let scale = SceneVec3 { x: 1.0, y: 1.0, z: 1.0 }
+    let i = depth
+    while i > 0 {
+        i -= 1
+        let node = scene.nodes[chain[i].to_u64()]
+        let scaled = vec3_scale(scale, node.position)
+        let rotated = quat_rotate(rotation, scaled)
+        position = SceneVec3 {
+            x: position.x + rotated.x,
+            y: position.y + rotated.y,
+            z: position.z + rotated.z,
+        }
+        rotation = quat_normalize(quat_mul(rotation, node.rotation))
+        scale = vec3_scale(scale, node.scale)
+    }
+    SceneWorld { valid: true, position: position, rotation: rotation, scale: scale }
+}
+
+pub fn scene_world_visible(scene: Scene, handle: SceneHandle) -> bool {
+    if !handle.is_valid(scene) { return false }
+    let current = handle
+    let depth: u64 = 0
+    while current.generation != 0 {
+        if !current.is_valid(scene) { return false }
+        if !scene.nodes[current.index.to_u64()].visible { return false }
+        current = scene.nodes[current.index.to_u64()].parent
+        depth += 1
+        if depth > SCENE_MAX_NODES { return false }
+    }
+    true
+}
+
+test "scene graph composes parent child world transforms" {
+    let scene = scene_new(8)
+    assert scene_count(scene) == 0
+    let parent = scene_node(
+        SceneVec3 { x: 10.0, y: 0.0, z: 0.0 },
+        SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+        SceneVec3 { x: 2.0, y: 2.0, z: 2.0 })
+    let root = scene_add(mut scene, SceneHandle.invalid(), parent)
+    assert root.is_valid(scene)
+    let child = scene_add(mut scene, root, scene_node(
+        SceneVec3 { x: 1.0, y: 0.0, z: 0.0 },
+        SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+        SceneVec3 { x: 1.0, y: 1.0, z: 1.0 }))
+    assert child.is_valid(scene)
+    let world = scene_world(scene, child)
+    assert world.valid
+    assert world.position.x == 12.0
+    assert world.scale.x == 2.0
+    assert scene_count(scene) == 2
+}
+
+test "scene removal invalidates handles and detaches children" {
+    let scene = scene_new(2)
+    let parent = scene_add(mut scene, SceneHandle.invalid(), empty_node())
+    let child = scene_add(mut scene, parent, empty_node())
+    assert scene_set_parent(mut scene, parent, child) == false
+    assert scene_remove(mut scene, parent)
+    assert !parent.is_valid(scene)
+    assert child.is_valid(scene)
+    assert scene_parent(scene, child).generation == 0
+    let reused = scene_add(mut scene, SceneHandle.invalid(), empty_node())
+    assert reused.index == parent.index
+    assert reused.generation != parent.generation
+    assert !parent.is_valid(scene)
+}
+
+test "scene rejects full capacity cycles and invisible chains" {
+    let scene = scene_new(1)
+    let only = scene_add(mut scene, SceneHandle.invalid(), empty_node())
+    assert only.is_valid(scene)
+    assert scene_add(mut scene, SceneHandle.invalid(), empty_node()).generation == 0
+    let hidden = empty_node()
+    hidden.visible = false
+    assert scene_set_local(mut scene, only, hidden)
+    assert !scene_world_visible(scene, only)
+    assert !scene_world(scene, SceneHandle.invalid()).valid
+}

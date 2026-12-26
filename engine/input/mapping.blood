@@ -1,0 +1,222 @@
+namespace chupa.input
+
+// Device-independent action mapping. Raw keyboard bits, mouse/gamepad buttons
+// and analog axes map onto at most 32 actions; each action exposes a normalized
+// signed value in [-1, 1] and a derived digital flag.
+//
+// Bindings are additive. Opposing keys (scale +1 and -1) cancel to zero, and
+// axis bindings pass through the shared stick dead zone before scaling. The
+// resulting value is clamped so stacked bindings never leave [-1, 1].
+
+pub const INPUT_ACTION_MAX: u32 = 32
+pub const INPUT_BINDING_MAX: u32 = 64
+pub const INPUT_AXIS_MAX: u32 = 8
+
+const KIND_KEY: u32 = 0
+const KIND_BUTTON: u32 = 1
+const KIND_AXIS: u32 = 2
+
+@repr(C) @derive(Copy)
+pub struct Binding {
+    action: u32,
+    kind: u32,
+    code: u32,
+    scale: f32,
+    dead: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct InputState {
+    keys: u64,
+    buttons: u32,
+    axes: [i32; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct ActionState {
+    digital: [bool; 32],
+    value: [f32; 32],
+}
+
+@repr(C) @derive(Copy)
+pub struct ActionEdges {
+    pressed: u32,
+    released: u32,
+}
+
+pub struct InputMap {
+    bindings: [Binding; 64],
+    count: u32,
+}
+
+fn empty_binding() -> Binding {
+    Binding { action: 0, kind: KIND_KEY, code: 0, scale: 0.0, dead: 0 }
+}
+
+pub fn input_state_empty() -> InputState {
+    InputState { keys: 0, buttons: 0, axes: [0; 8] }
+}
+
+pub fn input_map_new() -> InputMap {
+    InputMap { bindings: [empty_binding(); 64], count: 0 }
+}
+
+pub fn input_map_clear(mut map: InputMap) {
+    let i: u64 = 0
+    while i < 64 {
+        map.bindings[i] = empty_binding()
+        i += 1
+    }
+    map.count = 0
+}
+
+fn map_push(mut map: InputMap, action: u32, kind: u32, code: u32,
+            scale: f32, dead: i32) -> bool {
+    if action >= INPUT_ACTION_MAX || map.count >= INPUT_BINDING_MAX { return false }
+    if !scale.is_finite() { return false }
+    map.bindings[map.count.to_u64()] = Binding {
+        action: action, kind: kind, code: code, scale: scale, dead: dead,
+    }
+    map.count += 1
+    true
+}
+
+pub fn input_map_bind_key(mut map: InputMap, action: u32, key_bit: u32,
+                          scale: f32) -> bool {
+    if key_bit >= 64 { return false }
+    map_push(mut map, action, KIND_KEY, key_bit, scale, 0)
+}
+
+pub fn input_map_bind_button(mut map: InputMap, action: u32, button_bit: u32,
+                             scale: f32) -> bool {
+    if button_bit >= 32 { return false }
+    map_push(mut map, action, KIND_BUTTON, button_bit, scale, 0)
+}
+
+pub fn input_map_bind_axis(mut map: InputMap, action: u32, axis: u32,
+                           scale: f32, dead: i32) -> bool {
+    if axis >= INPUT_AXIS_MAX { return false }
+    let dead_zone_value = if dead < 0 { 0 } else { dead }
+    map_push(mut map, action, KIND_AXIS, axis, scale, dead_zone_value)
+}
+
+fn clamp_unit(value: f32) -> f32 {
+    if value > 1.0 { 1.0 } else if value < -1.0 { -1.0 } else { value }
+}
+
+pub fn input_map_evaluate(map: InputMap, state: InputState) -> ActionState {
+    let values: [f32; 32] = [0.0; 32]
+    let values = values
+    let i: u64 = 0
+    while i < map.count.to_u64() {
+        let binding = map.bindings[i]
+        let action = binding.action.to_u64()
+        if binding.kind == KIND_KEY {
+            let bit = binding.code.to_u64()
+            if (state.keys >> bit) & 1 != 0 {
+                values[action] = values[action] + binding.scale
+            }
+        } else if binding.kind == KIND_BUTTON {
+            let bit = binding.code.to_u64()
+            if (state.buttons.to_u64() >> bit) & 1 != 0 {
+                values[action] = values[action] + binding.scale
+            }
+        } else if binding.kind == KIND_AXIS {
+            let raw = state.axes[binding.code.to_u64()].to_i64()
+            let filtered = if binding.dead > 0 {
+                dead_zone(raw, binding.dead.to_i64())
+            } else {
+                raw
+            }
+            let normalized = filtered.to_f32() / 32768.0
+            values[action] = values[action] + normalized * binding.scale
+        }
+        i += 1
+    }
+    let digital: [bool; 32] = [false; 32]
+    let digital = digital
+    let action: u64 = 0
+    while action < INPUT_ACTION_MAX.to_u64() {
+        let clamped = clamp_unit(values[action])
+        values[action] = clamped
+        digital[action] = clamped >= 0.5 || clamped <= -0.5
+        action += 1
+    }
+    ActionState { digital: digital, value: values }
+}
+
+pub fn input_edges(previous: ActionState, current: ActionState) -> ActionEdges {
+    let pressed: u32 = 0
+    let released: u32 = 0
+    let action: u32 = 0
+    while action < INPUT_ACTION_MAX {
+        let index = action.to_u64()
+        if current.digital[index] && !previous.digital[index] {
+            pressed = pressed | (1 << action)
+        } else if !current.digital[index] && previous.digital[index] {
+            released = released | (1 << action)
+        }
+        action += 1
+    }
+    ActionEdges { pressed: pressed, released: released }
+}
+
+test "keys cancel by sign and buttons map to digital actions" {
+    let map = input_map_new()
+    assert input_map_bind_key(mut map, 1, 4, 1.0)
+    assert input_map_bind_key(mut map, 1, 5, -1.0)
+    assert input_map_bind_button(mut map, 2, 3, 1.0)
+    let state = input_state_empty()
+    state.keys = 1 << 4
+    let result = input_map_evaluate(map, state)
+    assert result.digital[1]
+    assert result.value[1] == 1.0
+    assert !result.digital[2]
+    state.keys = (1 << 4) | (1 << 5)
+    state.buttons = 1 << 3
+    let cancelled = input_map_evaluate(map, state)
+    assert !cancelled.digital[1]
+    assert cancelled.value[1] == 0.0
+    assert cancelled.digital[2] && cancelled.value[2] == 1.0
+}
+
+test "axis bindings filter dead zones and clamp stacked values" {
+    let map = input_map_new()
+    assert input_map_bind_axis(mut map, 3, 0, 1.0, 4096)
+    assert input_map_bind_axis(mut map, 3, 1, 1.0, 0)
+    let state = input_state_empty()
+    state.axes[0] = 1000
+    state.axes[1] = 1000
+    let filtered = input_map_evaluate(map, state)
+    assert filtered.value[3] == 1000.0 / 32768.0
+    assert !filtered.digital[3]
+    state.axes[0] = 32767
+    state.axes[1] = 32767
+    let clamped = input_map_evaluate(map, state)
+    assert clamped.value[3] == 1.0
+    assert clamped.digital[3]
+}
+
+test "binding capacity limits and edge detection" {
+    let map = input_map_new()
+    let action: u32 = 0
+    while action < 32 {
+        assert input_map_bind_key(mut map, action, action, 1.0)
+        action += 1
+    }
+    let key: u32 = 0
+    while key < 64 {
+        let _ = input_map_bind_key(mut map, 0, key, 1.0)
+        key += 1
+    }
+    assert !input_map_bind_button(mut map, 0, 32, 1.0)
+    let previous = input_state_empty()
+    previous.keys = 1 << 2
+    let previous_result = input_map_evaluate(map, previous)
+    let current = input_state_empty()
+    current.keys = 1 << 3
+    let current_result = input_map_evaluate(map, current)
+    let edges = input_edges(previous_result, current_result)
+    assert (edges.pressed >> 3) & 1 != 0
+    assert (edges.released >> 2) & 1 != 0
+}

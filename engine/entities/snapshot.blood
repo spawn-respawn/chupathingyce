@@ -31,7 +31,7 @@ fn occupied(state: [EntityState], dense: [Snapshot], indices: [u16], slot: u32) 
     if i < state[0].count && slot_of(dense[i.to_u64()].handle) == slot { i } else { 0xffffffff }
 }
 
-fn find(state: [EntityState], dense: [Snapshot], indices: [u16], handle: u32) -> u32 {
+pub fn find(state: [EntityState], dense: [Snapshot], indices: [u16], handle: u32) -> u32 {
     let i = occupied(state, dense, indices, slot_of(handle))
     if i != 0xffffffff && dense[i.to_u64()].handle == handle { i } else { 0xffffffff }
 }

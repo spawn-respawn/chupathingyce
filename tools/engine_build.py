@@ -5,8 +5,55 @@ import shlex
 import sys
 from pathlib import Path
 
-from .blood_build import merge_static_archives, package_archive
+from .blood_build import blood_target, merge_static_archives, package_archive
 from .source_layout import ENGINE_ROOT, engine_sources
+
+# One route macro per engine C unit that has a Blood implementation. With
+# --with-blood the macro compiles the C unit as a thin adapter and leaves its
+# C body out; ordinary builds keep that body as the unsupported-host fallback.
+BLOOD_ROUTES = (
+    ("CHUPA_BLOOD_AI", "engine/ai"),
+    ("CHUPA_BLOOD_ANIMATION", "engine/animation"),
+    ("CHUPA_BLOOD_ASSETS", "engine/assets"),
+    ("CHUPA_BLOOD_AUDIO", "engine/audio"),
+    ("CHUPA_BLOOD_CORE", "engine/core"),
+    ("CHUPA_BLOOD_ENTITIES", "engine/entities"),
+    ("CHUPA_BLOOD_INPUT", "engine/input"),
+    ("CHUPA_BLOOD_MATH", "engine/math"),
+    ("CHUPA_BLOOD_MEMORY", "engine/memory"),
+    ("CHUPA_BLOOD_NAVIGATION", "engine/navigation"),
+    ("CHUPA_BLOOD_NETWORK", "engine/network"),
+    ("CHUPA_BLOOD_PHYSICS", "engine/physics"),
+    ("CHUPA_BLOOD_RENDER", "engine/render"),
+    ("CHUPA_BLOOD_SERIALIZATION", "engine/serialization"),
+    ("CHUPA_BLOOD_SIMULATION", "engine/simulation"),
+    ("CHUPA_BLOOD_STATE", "engine/state"),
+)
+
+BLOOD_LOADER_ROUTES = ("CHUPA_BLOOD_GLB_LOADER", "CHUPA_BLOOD_WORLD_CATALOG")
+
+
+def engine_blood_sources():
+    """Every Blood source owned by the strict engine tree, and nothing else."""
+    sources = sorted(path for path in ENGINE_ROOT.rglob("*.blood") if path.is_file())
+    strict_engine_inputs(sources)
+    return sources
+
+
+def strict_engine_inputs(paths):
+    """Fail when a standalone-engine input resolves outside engine/."""
+    root = ENGINE_ROOT.resolve()
+    offending = [str(path) for path in paths if not Path(path).resolve().is_relative_to(root)]
+    if offending:
+        raise ValueError("engine archive input outside engine/: " + ", ".join(offending))
+    return list(paths)
+
+
+def blood_route_flags(include_loaders=False):
+    routes = [macro for macro, _ in BLOOD_ROUTES]
+    if include_loaders:
+        routes.extend(BLOOD_LOADER_ROUTES)
+    return " ".join(f"-D{macro}=1" for macro in routes)
 
 
 def engine_configure_inputs():
@@ -43,33 +90,47 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
     if with_blood:
         blood_input = package_archive(n, name="chupa.input", package=Path("engine/input"),
                                       output=output / "libchupa_blood_input.a",
-                                      target="arm64-apple-macos15.0", rt_prefix="chupa_input")
+                                      target=blood_target(), rt_prefix="chupa_input")
         package_archive(n, name="chupa.math", package=Path("engine/math"),
                         output=output / "libchupa_blood_math.a",
-                        target="arm64-apple-macos15.0", rt_prefix="chupa_math", after=blood_input)
+                        target=blood_target(), rt_prefix="chupa_math", after=blood_input)
         # Keep the standalone targets available for compiler/ABI comparisons.
+        # Strict engine: every input comes from engine/, never a game folder.
+        # The canonical Blood archive is built from the chupa.engine package;
+        # its generated root wrappers (engine/chupa/abi.blood) keep the C ABI.
         combined = output / "libchupa_blood.a"
-        sources = sorted(path for module in ("input", "math", "animation", "render", "serialization", "assets", "core", "physics", "simulation", "memory", "entities", "audio", "network", "platform", "state", "ai", "navigation")
-                         for path in (ENGINE_ROOT / module).glob("*.blood") if path.is_file())
-        sources += sorted(Path("games/halo/multiplayer").glob("*.blood"))
-        n.rule(name="blood_engine", command="$python tools/blood_build.py combined $out $in",
-               description="BLOOD chupa $out", pool="console")
-        n.build(outputs=combined, rule="blood_engine", inputs=sources,
-                implicit=[Path("tools/blood_build.py")])
+        sources = engine_blood_sources()
+        engine_deps = tuple(sorted(
+            path for path in ENGINE_ROOT.iterdir()
+            if path.is_dir() and (path / "package.blood").is_file() and path.name != "chupa"))
+        package_archive(n, name="chupa.engine", package=ENGINE_ROOT / "chupa", output=combined,
+                        target=blood_target(), rt_prefix="chupa_engine",
+                        dependencies=engine_deps)
         blood_archives = [combined]
+        # Halo game policy is a separate consumer archive, never engine inputs.
+        multiplayer = Path("games/halo/multiplayer")
+        if (multiplayer / "package.blood").is_file():
+            package_archive(n, name="chupa.game_engine", package=multiplayer,
+                            output=output / "libchupa_halo_blood.a",
+                            target=blood_target(), rt_prefix="chupa_halo")
         # Only the converted shell needs CHB1. Replace, never supplement, its
         # engine archive so each executable still contains one Blood runtime.
         if (banks / "package.blood").is_file():
-            n.build(outputs=output / "libchupa_shell_blood.a", rule="blood_engine",
-                    inputs=[*sources, *sorted(p for folder in (banks, Path("games/halo_chupa"))
-                                             for p in folder.glob("*.blood") if p.is_file())],
+            n.rule(name="blood_shell", command="$python tools/blood_build.py combined $out $in",
+                   description="BLOOD shell $out", pool="console")
+            shell_sources = sorted(p for folder in (banks, Path("games/halo_chupa"))
+                                   for p in folder.glob("*.blood") if p.is_file())
+            # The shell stages one combined package, so the engine facade's
+            # generated ABI wrappers must not duplicate the subpackage exports.
+            engine_shell_sources = [path for path in sources if path.parent.name != "chupa"]
+            n.build(outputs=output / "libchupa_shell_blood.a", rule="blood_shell",
+                    inputs=[*engine_shell_sources, *shell_sources],
                     implicit=[Path("tools/blood_build.py")])
 
     objects = []
     for source in engine_sources():
         obj = output / "obj" / source.relative_to(ENGINE_ROOT).with_suffix(".o")
-        variables = ({"host_flags": "-DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_STATE=1 -DCHUPA_BLOOD_AI=1 -DCHUPA_BLOOD_NAVIGATION=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1"}
-                     if with_blood else None)
+        variables = ({"host_flags": blood_route_flags()} if with_blood else None)
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables=variables)
         objects.append(obj)
 
@@ -103,7 +164,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                 # The importer is a separate process. Never link its Halo code into the engine.
                 n.build(outputs=build_dir / "chupa-import-reference", rule="chupa_import_cc", inputs=inputs)
                 importer = package_archive(n, name="chupa.halo_import", package=Path("tools/halo_import"),
-                                           output=build_dir / "libchupa_import.a", target="arm64-apple-macos15.0",
+                                           output=build_dir / "libchupa_import.a", target=blood_target(),
                                            rt_prefix="chupa_import",
                                            dependencies=(ENGINE_ROOT / "serialization", ENGINE_ROOT / "assets", ENGINE_ROOT / "render", banks))
                 inputs = [*inputs, importer]
@@ -148,7 +209,7 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
         obj = output / Path(source).with_suffix(".o").name
         includes = "-Iport/third_party/stb" if source.endswith("/glb.c") else ""
         loader = " -DCHUPA_BLOOD_GLB_LOADER=1" if blood_archives and source.endswith(("/glb.c", "/glb_motion.c")) else ""
-        flags = includes + loader + (" -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1 -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1 -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_STATE=1 -DCHUPA_BLOOD_AI=1 -DCHUPA_BLOOD_NAVIGATION=1 -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1 -DCHUPA_BLOOD_SIMULATION=1" if blood_archives else "")
+        flags = includes + loader + (" " + blood_route_flags() if blood_archives else "")
         n.build(outputs=obj, rule="engine_cc", inputs=source, variables={"host_flags": flags})
         native.append(obj)
     native.extend(build_dir / "engine/obj" / name for name in (
@@ -226,11 +287,7 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
         obj = output / source.with_suffix(".o")
         flags = "-DCHUPA_METAL" if metal else "-DCHUPA_VULKAN" if vulkan else ""
         if with_blood:
-            flags += (" -DCHUPA_BLOOD_MATH=1 -DCHUPA_BLOOD_ANIMATION=1 -DCHUPA_BLOOD_RENDER=1"
-                      " -DCHUPA_BLOOD_ASSETS=1 -DCHUPA_BLOOD_MEMORY=1 -DCHUPA_BLOOD_ENTITIES=1 -DCHUPA_BLOOD_AUDIO=1"
-                      " -DCHUPA_BLOOD_NETWORK=1 -DCHUPA_BLOOD_SERIALIZATION=1 -DCHUPA_BLOOD_STATE=1 -DCHUPA_BLOOD_AI=1 -DCHUPA_BLOOD_NAVIGATION=1"
-                      " -DCHUPA_BLOOD_INPUT=1 -DCHUPA_BLOOD_CORE=1 -DCHUPA_BLOOD_PHYSICS=1"
-                      " -DCHUPA_BLOOD_SIMULATION=1")
+            flags += " " + blood_route_flags()
             if source.name in ("glb.c", "glb_motion.c"):
                 flags += " -DCHUPA_BLOOD_GLB_LOADER=1"
         if source.name == "tomlc17.c":

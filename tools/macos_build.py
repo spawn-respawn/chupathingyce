@@ -377,7 +377,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
             bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
         link_inputs = [*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries]
-        blood_link_inputs = [sln.build_dir / "engine/libchupa_blood.a"] if blood_enabled else []
+        blood_link_inputs = ([sln.build_dir / "engine/libchupa_blood.a",
+                              sln.build_dir / "engine/libchupa_halo_blood.a"]
+                             if blood_enabled else [])
         link_flags: dict[str, NinjaPathOrPaths | None] = {
             "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
             "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []),

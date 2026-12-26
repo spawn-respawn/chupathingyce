@@ -8,6 +8,7 @@
 #include <string.h>
 #pragma GCC visibility push(hidden)
 #include "../../../engine/platform/sdl_host.h"
+#include "../../../engine/platform/host_audio.h"
 #include "../../../engine/render/renderer3.h"
 
 _Static_assert(sizeof(struct chupa_draw_pose) == 80, "draw pose ABI");
@@ -17,12 +18,6 @@ typedef struct NativeInput {
     int32_t mouse_dx, mouse_dy;
     uint8_t jump, interact, fire, guide, walk, quit;
 } NativeInput;
-
-typedef struct NativeAudioStream {
-    SDL_AudioStream *stream;
-} NativeAudioStream;
-
-static SDL_AudioDeviceID native_device;
 
 static void copy_path(const unsigned char *bytes, size_t len, char *out, size_t cap)
 {
@@ -130,51 +125,26 @@ void chupa_native_poll_input(NativeInput *out, size_t out_len)
 
 bool chupa_native_audio_open(void)
 {
-    if (native_device) return true;
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
-    native_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
-    return native_device != 0;
+    return chupa_audio_device_open() != 0;
 }
 
 uint64_t chupa_native_audio_stream(uint32_t rate, uint32_t channels)
 {
-    if (!native_device || (channels != 1 && channels != 2) ||
-        (rate != 22050 && rate != 44100)) return 0;
-    SDL_AudioSpec spec = {.format = SDL_AUDIO_S16, .channels = (int)channels, .freq = (int)rate};
-    SDL_AudioStream *stream = SDL_CreateAudioStream(&spec, NULL);
-    if (!stream || !SDL_BindAudioStream(native_device, stream)) {
-        if (stream) SDL_DestroyAudioStream(stream);
-        return 0;
-    }
-    NativeAudioStream *result = calloc(1, sizeof(*result));
-    if (!result) {
-        SDL_DestroyAudioStream(stream);
-        return 0;
-    }
-    result->stream = stream;
-    return (uint64_t)(uintptr_t)result;
+    return (uint64_t)(uintptr_t)chupa_audio_stream_open(rate, channels);
 }
 
 bool chupa_native_audio_play(uint64_t handle, const int16_t *pcm, size_t pcm_len)
 {
-    NativeAudioStream *stream = (NativeAudioStream *)(uintptr_t)handle;
-    if (!stream || !stream->stream || !pcm || pcm_len == 0) return false;
-    if (!SDL_ClearAudioStream(stream->stream) ||
-        !SDL_PutAudioStreamData(stream->stream, pcm, (int)(pcm_len * sizeof(int16_t))) ||
-        !SDL_FlushAudioStream(stream->stream)) return false;
-    return true;
+    return chupa_audio_stream_play((struct chupa_audio_stream *)(uintptr_t)handle,
+                                   pcm, pcm_len) != 0;
 }
 
 void chupa_native_audio_close(uint64_t handle)
 {
-    NativeAudioStream *stream = (NativeAudioStream *)(uintptr_t)handle;
-    if (!stream) return;
-    if (stream->stream) SDL_DestroyAudioStream(stream->stream);
-    free(stream);
+    chupa_audio_stream_close((struct chupa_audio_stream *)(uintptr_t)handle);
 }
 
 void chupa_native_audio_device_close(void)
 {
-    if (native_device) SDL_CloseAudioDevice(native_device);
-    native_device = 0;
+    chupa_audio_device_close();
 }

@@ -1,0 +1,1100 @@
+{
+  "version": 1,
+  "comment": "Frozen host boundary for the standalone Blood engine. Regenerate with tools/engine_boundaries.py --update.",
+  "services": [
+    {
+      "service": "AssetCallbacks",
+      "file": "engine/assets/asset_cache.blood",
+      "functions": [
+        {
+          "name": "read",
+          "symbol": "chupa_host_assets_read_at_raw",
+          "params": "callback: u64, context: u64, offset: u64, destination: u64, bytes: u64",
+          "returns": "bool"
+        },
+        {
+          "name": "decode",
+          "symbol": "chupa_host_assets_decode_raw",
+          "params": "callback: u64, encoded: u64, encoded_bytes: u64, decoded: u64, decoded_bytes: u64",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "AssetRead",
+      "file": "engine/assets/media.blood",
+      "functions": [
+        {
+          "name": "read",
+          "symbol": "chupa_host_assets_media_read",
+          "params": "token: u64, offset: u64, mut out: [u8]",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "BehaviorHost",
+      "file": "engine/ai/behavior.blood",
+      "functions": [
+        {
+          "name": "tick",
+          "symbol": "chupa_host_ai_behavior_tick",
+          "params": "callback: u64, context: u64, node: u32, leaf: u32",
+          "returns": "u32"
+        },
+        {
+          "name": "cancel",
+          "symbol": "chupa_host_ai_behavior_cancel",
+          "params": "callback: u64, context: u64, node: u32, leaf: u32",
+          "returns": "()"
+        },
+        {
+          "name": "relevant",
+          "symbol": "chupa_host_ai_behavior_relevant",
+          "params": "callback: u64, context: u64, node: u32",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "Bsp2dHost",
+      "file": "engine/physics/bsp2d_query.blood",
+      "functions": [
+        {
+          "name": "read",
+          "symbol": "chupa_host_physics_bsp2d_read",
+          "params": "callback: u64, context: u64, index: u64, mut out: [Bsp2dNode]",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "CatalogFiles",
+      "file": "engine/platform/world_catalog.blood",
+      "functions": [
+        {
+          "name": "open",
+          "symbol": "chupa_host_catalog_open",
+          "params": "token: u64, name: [u8], limit: u64",
+          "returns": "u64"
+        },
+        {
+          "name": "size",
+          "symbol": "chupa_host_catalog_size",
+          "params": "token: u64, handle: u64",
+          "returns": "u64"
+        },
+        {
+          "name": "read",
+          "symbol": "chupa_host_catalog_read",
+          "params": "token: u64, handle: u64, offset: u64, mut out: [u8]",
+          "returns": "u64"
+        },
+        {
+          "name": "close",
+          "symbol": "chupa_host_catalog_close",
+          "params": "token: u64, handle: u64",
+          "returns": "()"
+        }
+      ]
+    },
+    {
+      "service": "DatumCodecHost",
+      "file": "engine/entities/datum_checkpoint.blood",
+      "functions": [
+        {
+          "name": "encode",
+          "symbol": "chupa_host_entities_codec_encode",
+          "params": "callback: u64, wire: u64, payload: u64",
+          "returns": "bool"
+        },
+        {
+          "name": "decode",
+          "symbol": "chupa_host_entities_codec_decode",
+          "params": "callback: u64, payload: u64, wire: u64",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "GlbHost",
+      "file": "engine/platform/glb.blood",
+      "functions": [
+        {
+          "name": "stb_measure",
+          "symbol": "chupa_host_glb_stb_measure",
+          "params": "bytes: [u8], limit_pixels: u64, mut meta: [u64]",
+          "returns": "bool"
+        },
+        {
+          "name": "stb_decode",
+          "symbol": "chupa_host_glb_stb_decode_into",
+          "params": "bytes: [u8], width: u64, height: u64, dest: u64",
+          "returns": "bool"
+        },
+        {
+          "name": "ktx2_decode",
+          "symbol": "chupa_host_glb_ktx2_decode",
+          "params": "token: u64, image: u32, bytes: [u8], mut meta: [u64]",
+          "returns": "bool"
+        },
+        {
+          "name": "ktx2_release",
+          "symbol": "chupa_host_glb_ktx2_release",
+          "params": "ptr: u64",
+          "returns": "()"
+        }
+      ]
+    },
+    {
+      "service": "HashInspect",
+      "file": "engine/memory/hash_probe.blood",
+      "functions": [
+        {
+          "name": "inspect",
+          "symbol": "chupa_host_memory_hash_inspect",
+          "params": "callback: u64, context: u64, index: u64",
+          "returns": "u32"
+        }
+      ]
+    },
+    {
+      "service": "IntentHost",
+      "file": "engine/ai/intent.blood",
+      "functions": [
+        {
+          "name": "execute",
+          "symbol": "chupa_host_ai_intent_execute",
+          "params": "callback: u64, context: u64, intent_addr: u64, mut out: [IntentResult]",
+          "returns": "()"
+        }
+      ]
+    },
+    {
+      "service": "MediaAssetReadHost",
+      "file": "engine/assets/media.blood",
+      "functions": [
+        {
+          "name": "read",
+          "symbol": "chupa_host_media_asset_read",
+          "params": "source_addr: u64, offset: u64, out_addr: u64, bytes: u64",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "SortCompare",
+      "file": "engine/core/sort.blood",
+      "functions": [
+        {
+          "name": "after",
+          "symbol": "chupa_host_core_sort_after",
+          "params": "callback: u64, context: u64, left: u64, right: u64",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "StateHost",
+      "file": "engine/state/registry.blood",
+      "functions": [
+        {
+          "name": "save",
+          "symbol": "chupa_host_state_save",
+          "params": "callback: u64, context: u64, out_addr: u64, capacity: u64",
+          "returns": "u64"
+        },
+        {
+          "name": "stage",
+          "symbol": "chupa_host_state_stage",
+          "params": "callback: u64, context: u64, data: u64, bytes: u64",
+          "returns": "bool"
+        },
+        {
+          "name": "publish",
+          "symbol": "chupa_host_state_publish",
+          "params": "callback: u64, context: u64",
+          "returns": "()"
+        },
+        {
+          "name": "validate",
+          "symbol": "chupa_host_state_validate",
+          "params": "callback: u64, context: u64",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "SurfaceClearHost",
+      "file": "engine/navigation/surface_navigation.blood",
+      "functions": [
+        {
+          "name": "clear",
+          "symbol": "chupa_host_surface_segment_clear",
+          "params": "callback: u64, context: u64, ax: f32, ay: f32, az: f32, ap: u32, bx: f32, by: f32, bz: f32, bp: u32",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "SurfaceJobsClearHost",
+      "file": "engine/navigation/surface_navigation.blood",
+      "functions": [
+        {
+          "name": "clear",
+          "symbol": "chupa_host_surface_jobs_clear",
+          "params": "callback: u64, context: u64, client: u32, token: u64, ax: f32, ay: f32, az: f32, ap: u32, bx: f32, by: f32, bz: f32, bp: u32",
+          "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "SurfaceReadHost",
+      "file": "engine/navigation/surface_navigation.blood",
+      "functions": [
+        {
+          "name": "read",
+          "symbol": "chupa_host_surface_read_polygon",
+          "params": "callback: u64, context: u64, index: u32, mut out: [SnPolygon]",
+          "returns": "i32"
+        }
+      ]
+    },
+    {
+      "service": "TraversalHost",
+      "file": "engine/ai/traversal.blood",
+      "functions": [
+        {
+          "name": "availability",
+          "symbol": "chupa_host_ai_traversal_availability",
+          "params": "callback: u64, context: u64, traversal_id: u32, source: u32, destination: u32",
+          "returns": "u32"
+        },
+        {
+          "name": "reserve",
+          "symbol": "chupa_host_ai_traversal_reserve",
+          "params": "callback: u64, context: u64, traversal_id: u32, source: u32, destination: u32, mut out: [u64]",
+          "returns": "u32"
+        },
+        {
+          "name": "execute",
+          "symbol": "chupa_host_ai_traversal_execute",
+          "params": "callback: u64, context: u64, traversal_id: u32, source: u32, destination: u32, reservation_id: u64",
+          "returns": "u32"
+        },
+        {
+          "name": "release",
+          "symbol": "chupa_host_ai_traversal_release",
+          "params": "callback: u64, context: u64, traversal_id: u32, reservation_id: u64, reason: u32",
+          "returns": "()"
+        }
+      ]
+    },
+    {
+      "service": "WorldVisit",
+      "file": "engine/platform/world_catalog.blood",
+      "functions": [
+        {
+          "name": "visit",
+          "symbol": "chupa_host_world_visit",
+          "params": "token: u64, handle: u64, kind: u32, id: [u8], materials: u64",
+          "returns": "bool"
+        }
+      ]
+    }
+  ],
+  "host_imports": [
+    "chupa_host_ai_behavior_cancel",
+    "chupa_host_ai_behavior_relevant",
+    "chupa_host_ai_behavior_tick",
+    "chupa_host_ai_intent_execute",
+    "chupa_host_ai_traversal_availability",
+    "chupa_host_ai_traversal_execute",
+    "chupa_host_ai_traversal_release",
+    "chupa_host_ai_traversal_reserve",
+    "chupa_host_assets_decode_raw",
+    "chupa_host_assets_media_read",
+    "chupa_host_assets_read_at_raw",
+    "chupa_host_catalog_close",
+    "chupa_host_catalog_open",
+    "chupa_host_catalog_read",
+    "chupa_host_catalog_size",
+    "chupa_host_core_sort_after",
+    "chupa_host_entities_codec_decode",
+    "chupa_host_entities_codec_encode",
+    "chupa_host_glb_ktx2_decode",
+    "chupa_host_glb_ktx2_release",
+    "chupa_host_glb_stb_decode_into",
+    "chupa_host_glb_stb_measure",
+    "chupa_host_media_asset_read",
+    "chupa_host_memory_hash_inspect",
+    "chupa_host_physics_bsp2d_read",
+    "chupa_host_state_publish",
+    "chupa_host_state_save",
+    "chupa_host_state_stage",
+    "chupa_host_state_validate",
+    "chupa_host_surface_jobs_clear",
+    "chupa_host_surface_read_polygon",
+    "chupa_host_surface_segment_clear",
+    "chupa_host_world_visit"
+  ],
+  "exports": [
+    "chupa_blood_ai_aim_error_degrees",
+    "chupa_blood_ai_behavior_begin",
+    "chupa_blood_ai_behavior_cancel",
+    "chupa_blood_ai_behavior_intent_cancel",
+    "chupa_blood_ai_behavior_intent_emit",
+    "chupa_blood_ai_behavior_intent_reevaluate",
+    "chupa_blood_ai_behavior_intent_state_init",
+    "chupa_blood_ai_behavior_intent_step",
+    "chupa_blood_ai_behavior_reevaluate",
+    "chupa_blood_ai_behavior_step",
+    "chupa_blood_ai_behavior_validate",
+    "chupa_blood_ai_claims_acquire",
+    "chupa_blood_ai_claims_held_by_other",
+    "chupa_blood_ai_claims_release",
+    "chupa_blood_ai_claims_release_owner",
+    "chupa_blood_ai_claims_reset",
+    "chupa_blood_ai_fire_control_step",
+    "chupa_blood_ai_intent_append",
+    "chupa_blood_ai_intent_begin",
+    "chupa_blood_ai_intent_execute",
+    "chupa_blood_ai_intent_rollback",
+    "chupa_blood_ai_rng32_bounded",
+    "chupa_blood_ai_rng32_next",
+    "chupa_blood_ai_rng32_seed",
+    "chupa_blood_ai_traversal_begin",
+    "chupa_blood_ai_traversal_cancel",
+    "chupa_blood_ai_traversal_step",
+    "chupa_blood_ai_traversal_target_node",
+    "chupa_blood_ai_utility_config_valid",
+    "chupa_blood_ai_utility_curve_evaluate",
+    "chupa_blood_ai_utility_curve_valid",
+    "chupa_blood_ai_utility_hysteresis",
+    "chupa_blood_ai_utility_select",
+    "chupa_blood_ai_utility_selector_init",
+    "chupa_blood_ai_utility_weighted",
+    "chupa_blood_animation_clip_valid",
+    "chupa_blood_animation_pose_attachment",
+    "chupa_blood_animation_pose_sample",
+    "chupa_blood_animation_quaternion_blend",
+    "chupa_blood_assets_cache_acquire",
+    "chupa_blood_assets_cache_init",
+    "chupa_blood_assets_cache_release",
+    "chupa_blood_assets_ktx2",
+    "chupa_blood_assets_read",
+    "chupa_blood_assets_wave",
+    "chupa_blood_audio_ima_expand",
+    "chupa_blood_audio_ima_quantize",
+    "chupa_blood_audio_lerp",
+    "chupa_blood_audio_sinc_weight",
+    "chupa_blood_audio_xbox_adpcm_decode_block",
+    "chupa_blood_core_counter_seconds",
+    "chupa_blood_core_fixed_step_ticks",
+    "chupa_blood_core_sort",
+    "chupa_blood_core_vblank_cadence",
+    "chupa_blood_core_vblank_until_tick",
+    "chupa_blood_entities_bind",
+    "chupa_blood_entities_datum_delete",
+    "chupa_blood_entities_datum_get",
+    "chupa_blood_entities_datum_init",
+    "chupa_blood_entities_datum_new",
+    "chupa_blood_entities_datum_new_at",
+    "chupa_blood_entities_datum_reset",
+    "chupa_blood_entities_datum_restore",
+    "chupa_blood_entities_datum_save",
+    "chupa_blood_entities_datum_scan",
+    "chupa_blood_entities_datum_stage",
+    "chupa_blood_entities_find",
+    "chupa_blood_entities_insert",
+    "chupa_blood_entities_pool_init",
+    "chupa_blood_entities_remove",
+    "chupa_blood_glb_free_motion",
+    "chupa_blood_glb_free_scene",
+    "chupa_blood_glb_memory_images",
+    "chupa_blood_input_key_axis",
+    "chupa_blood_input_mouse_delta",
+    "chupa_blood_math_ceil_log2_u32",
+    "chupa_blood_math_convex_clip3",
+    "chupa_blood_math_floor_log2_u32",
+    "chupa_blood_math_isqrt_nearest_u32",
+    "chupa_blood_math_lcg32_advance",
+    "chupa_blood_math_lcg32_next_u16_packed",
+    "chupa_blood_math_mat3_apply",
+    "chupa_blood_math_mat3_determinant",
+    "chupa_blood_math_mat3_inverse",
+    "chupa_blood_math_mat3_transpose",
+    "chupa_blood_math_matrix4_product",
+    "chupa_blood_math_sphere_query",
+    "chupa_blood_math_transform3_compose",
+    "chupa_blood_math_transform3_inverse",
+    "chupa_blood_math_transform3_inverse_point",
+    "chupa_blood_math_transform3_inverse_vector",
+    "chupa_blood_math_transform3_point",
+    "chupa_blood_math_transform3_vector",
+    "chupa_blood_media_bitmap_catalog_ktx2",
+    "chupa_blood_media_bitmap_close",
+    "chupa_blood_media_bitmap_find",
+    "chupa_blood_media_bitmap_read",
+    "chupa_blood_media_sample_catalog_wave",
+    "chupa_blood_media_sample_close",
+    "chupa_blood_media_sample_find",
+    "chupa_blood_media_sample_read",
+    "chupa_blood_media_texture_ktx2",
+    "chupa_blood_memory_arena_allocate",
+    "chupa_blood_memory_arena_rewind",
+    "chupa_blood_memory_block_allocate",
+    "chupa_blood_memory_block_free",
+    "chupa_blood_memory_block_get",
+    "chupa_blood_memory_block_resize",
+    "chupa_blood_memory_blocks_compact",
+    "chupa_blood_memory_blocks_init",
+    "chupa_blood_memory_byte_queue_free",
+    "chupa_blood_memory_byte_queue_read",
+    "chupa_blood_memory_byte_queue_size",
+    "chupa_blood_memory_byte_queue_write",
+    "chupa_blood_memory_fixed_array_erase",
+    "chupa_blood_memory_fixed_array_resize",
+    "chupa_blood_memory_hash_probe",
+    "chupa_blood_memory_hash_should_backshift",
+    "chupa_blood_navigation_begin",
+    "chupa_blood_navigation_result",
+    "chupa_blood_navigation_step",
+    "chupa_blood_network_voice_jitter_count",
+    "chupa_blood_network_voice_jitter_put",
+    "chupa_blood_network_voice_jitter_reset",
+    "chupa_blood_network_voice_jitter_take",
+    "chupa_blood_physics_bsp2d_query",
+    "chupa_blood_physics_bsp_raycast",
+    "chupa_blood_physics_bsp_sweep",
+    "chupa_blood_physics_bsp_valid",
+    "chupa_blood_physics_convex_edge_region",
+    "chupa_blood_physics_convex_line_edge",
+    "chupa_blood_physics_ground_query",
+    "chupa_blood_physics_room_move",
+    "chupa_blood_physics_walker_step",
+    "chupa_blood_render_bc_decode",
+    "chupa_blood_render_frame_begin",
+    "chupa_blood_render_frame_color",
+    "chupa_blood_render_frame_particle",
+    "chupa_blood_render_frame_shadow",
+    "chupa_blood_render_frustum_build",
+    "chupa_blood_render_perspective_from_crop",
+    "chupa_blood_render_perspective_matrix",
+    "chupa_blood_render_submission_populate",
+    "chupa_blood_render_submission_validate",
+    "chupa_blood_render_texel_decode",
+    "chupa_blood_render_view_box_overlaps_sphere",
+    "chupa_blood_render_view_classify_sphere",
+    "chupa_blood_render_view_project",
+    "chupa_blood_serialization_crc32_begin",
+    "chupa_blood_serialization_crc32_update",
+    "chupa_blood_serialization_schema_decode",
+    "chupa_blood_serialization_schema_encode",
+    "chupa_blood_sim_encounter_blocks",
+    "chupa_blood_sim_encounter_step",
+    "chupa_blood_sim_pose",
+    "chupa_blood_sim_spawn",
+    "chupa_blood_sim_tick",
+    "chupa_blood_state_init",
+    "chupa_blood_state_publish",
+    "chupa_blood_state_restore",
+    "chupa_blood_state_save",
+    "chupa_blood_state_stage",
+    "chupa_blood_stick_dead_zone",
+    "chupa_blood_surface_build_begin",
+    "chupa_blood_surface_build_step",
+    "chupa_blood_surface_component",
+    "chupa_blood_surface_jobs_active",
+    "chupa_blood_surface_jobs_cancel",
+    "chupa_blood_surface_jobs_refresh",
+    "chupa_blood_surface_jobs_reset",
+    "chupa_blood_surface_jobs_status",
+    "chupa_blood_surface_jobs_step",
+    "chupa_blood_surface_jobs_submit",
+    "chupa_blood_surface_jobs_take",
+    "chupa_blood_surface_jump_candidate",
+    "chupa_blood_surface_project",
+    "chupa_blood_surface_project_below",
+    "chupa_blood_surface_project_near",
+    "chupa_blood_surface_query_begin",
+    "chupa_blood_surface_query_result",
+    "chupa_blood_surface_query_step",
+    "chupa_blood_surface_route_current",
+    "chupa_blood_surface_route_straighten",
+    "chupa_blood_surface_route_straighten_checked",
+    "chupa_blood_world_load",
+    "chupa_engine_abi_version"
+  ],
+  "packages": [
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/ai/package.blood",
+      "name": "chupa_ai_blood",
+      "entry": "chupa.ai",
+      "ffi_symbols": [
+        "chupa_blood_ai_aim_error_degrees",
+        "chupa_blood_ai_claims_reset",
+        "chupa_blood_ai_claims_acquire",
+        "chupa_blood_ai_claims_held_by_other",
+        "chupa_blood_ai_claims_release",
+        "chupa_blood_ai_claims_release_owner",
+        "chupa_blood_ai_fire_control_step",
+        "chupa_blood_ai_utility_curve_valid",
+        "chupa_blood_ai_utility_curve_evaluate",
+        "chupa_blood_ai_utility_weighted",
+        "chupa_blood_ai_utility_config_valid",
+        "chupa_blood_ai_utility_selector_init",
+        "chupa_blood_ai_utility_hysteresis",
+        "chupa_blood_ai_utility_select",
+        "chupa_host_ai_intent_execute",
+        "chupa_blood_ai_intent_begin",
+        "chupa_blood_ai_intent_append",
+        "chupa_blood_ai_intent_rollback",
+        "chupa_blood_ai_intent_execute",
+        "chupa_host_ai_behavior_tick",
+        "chupa_host_ai_behavior_cancel",
+        "chupa_host_ai_behavior_relevant",
+        "chupa_blood_ai_behavior_validate",
+        "chupa_blood_ai_behavior_begin",
+        "chupa_blood_ai_behavior_step",
+        "chupa_blood_ai_behavior_cancel",
+        "chupa_blood_ai_behavior_reevaluate",
+        "chupa_host_ai_traversal_availability",
+        "chupa_host_ai_traversal_reserve",
+        "chupa_host_ai_traversal_execute",
+        "chupa_host_ai_traversal_release",
+        "chupa_blood_ai_traversal_begin",
+        "chupa_blood_ai_traversal_target_node",
+        "chupa_blood_ai_traversal_step",
+        "chupa_blood_ai_traversal_cancel",
+        "chupa_blood_ai_behavior_intent_state_init",
+        "chupa_blood_ai_behavior_intent_emit",
+        "chupa_blood_ai_behavior_intent_step",
+        "chupa_blood_ai_behavior_intent_reevaluate",
+        "chupa_blood_ai_behavior_intent_cancel",
+        "chupa_blood_ai_rng32_seed",
+        "chupa_blood_ai_rng32_next",
+        "chupa_blood_ai_rng32_bounded"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/animation/package.blood",
+      "name": "chupa_animation_blood",
+      "entry": "chupa.animation",
+      "ffi_symbols": [
+        "chupa_blood_animation_quaternion_blend",
+        "chupa_blood_animation_clip_valid",
+        "chupa_blood_animation_pose_sample",
+        "chupa_blood_animation_pose_attachment"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/assets/package.blood",
+      "name": "chupa_assets_blood",
+      "entry": "chupa.assets",
+      "ffi_symbols": [
+        "chupa_host_assets_media_read",
+        "chupa_blood_assets_ktx2",
+        "chupa_blood_assets_wave",
+        "chupa_host_assets_read_at_raw",
+        "chupa_host_assets_decode_raw",
+        "chupa_blood_assets_read",
+        "chupa_blood_assets_cache_init",
+        "chupa_blood_assets_cache_acquire",
+        "chupa_blood_assets_cache_release",
+        "chupa_host_media_asset_read",
+        "chupa_blood_media_bitmap_find",
+        "chupa_blood_media_bitmap_read",
+        "chupa_blood_media_sample_find",
+        "chupa_blood_media_sample_read",
+        "chupa_blood_media_bitmap_close",
+        "chupa_blood_media_sample_close",
+        "chupa_blood_media_bitmap_catalog_ktx2",
+        "chupa_blood_media_sample_catalog_wave",
+        "chupa_blood_media_texture_ktx2"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/audio/package.blood",
+      "name": "chupa_audio_blood",
+      "entry": "chupa.audio",
+      "ffi_symbols": [
+        "chupa_blood_audio_ima_expand",
+        "chupa_blood_audio_ima_quantize",
+        "chupa_blood_audio_xbox_adpcm_decode_block",
+        "chupa_blood_audio_lerp",
+        "chupa_blood_audio_sinc_weight"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/chupa/package.blood",
+      "name": "chupa.engine",
+      "entry": "chupa.engine",
+      "ffi_symbols": [
+        "chupa_engine_abi_version",
+        "chupa_blood_ai_aim_error_degrees",
+        "chupa_blood_ai_claims_reset",
+        "chupa_blood_ai_claims_acquire",
+        "chupa_blood_ai_claims_held_by_other",
+        "chupa_blood_ai_claims_release",
+        "chupa_blood_ai_claims_release_owner",
+        "chupa_blood_ai_fire_control_step",
+        "chupa_blood_ai_utility_curve_valid",
+        "chupa_blood_ai_utility_curve_evaluate",
+        "chupa_blood_ai_utility_weighted",
+        "chupa_blood_ai_utility_config_valid",
+        "chupa_blood_ai_utility_selector_init",
+        "chupa_blood_ai_utility_hysteresis",
+        "chupa_blood_ai_utility_select",
+        "chupa_host_ai_intent_execute",
+        "chupa_blood_ai_intent_begin",
+        "chupa_blood_ai_intent_append",
+        "chupa_blood_ai_intent_rollback",
+        "chupa_blood_ai_intent_execute",
+        "chupa_host_ai_behavior_tick",
+        "chupa_host_ai_behavior_cancel",
+        "chupa_host_ai_behavior_relevant",
+        "chupa_blood_ai_behavior_validate",
+        "chupa_blood_ai_behavior_begin",
+        "chupa_blood_ai_behavior_step",
+        "chupa_blood_ai_behavior_cancel",
+        "chupa_blood_ai_behavior_reevaluate",
+        "chupa_host_ai_traversal_availability",
+        "chupa_host_ai_traversal_reserve",
+        "chupa_host_ai_traversal_execute",
+        "chupa_host_ai_traversal_release",
+        "chupa_blood_ai_traversal_begin",
+        "chupa_blood_ai_traversal_target_node",
+        "chupa_blood_ai_traversal_step",
+        "chupa_blood_ai_traversal_cancel",
+        "chupa_blood_ai_behavior_intent_state_init",
+        "chupa_blood_ai_behavior_intent_emit",
+        "chupa_blood_ai_behavior_intent_step",
+        "chupa_blood_ai_behavior_intent_reevaluate",
+        "chupa_blood_ai_behavior_intent_cancel",
+        "chupa_blood_ai_rng32_seed",
+        "chupa_blood_ai_rng32_next",
+        "chupa_blood_ai_rng32_bounded",
+        "chupa_blood_animation_quaternion_blend",
+        "chupa_blood_animation_clip_valid",
+        "chupa_blood_animation_pose_sample",
+        "chupa_blood_animation_pose_attachment",
+        "chupa_host_assets_media_read",
+        "chupa_blood_assets_ktx2",
+        "chupa_blood_assets_wave",
+        "chupa_host_assets_read_at_raw",
+        "chupa_host_assets_decode_raw",
+        "chupa_blood_assets_read",
+        "chupa_blood_assets_cache_init",
+        "chupa_blood_assets_cache_acquire",
+        "chupa_blood_assets_cache_release",
+        "chupa_host_media_asset_read",
+        "chupa_blood_media_bitmap_find",
+        "chupa_blood_media_bitmap_read",
+        "chupa_blood_media_sample_find",
+        "chupa_blood_media_sample_read",
+        "chupa_blood_media_bitmap_close",
+        "chupa_blood_media_sample_close",
+        "chupa_blood_media_bitmap_catalog_ktx2",
+        "chupa_blood_media_sample_catalog_wave",
+        "chupa_blood_media_texture_ktx2",
+        "chupa_blood_audio_ima_expand",
+        "chupa_blood_audio_ima_quantize",
+        "chupa_blood_audio_xbox_adpcm_decode_block",
+        "chupa_blood_audio_lerp",
+        "chupa_blood_audio_sinc_weight",
+        "chupa_blood_core_fixed_step_ticks",
+        "chupa_blood_core_vblank_cadence",
+        "chupa_blood_core_vblank_until_tick",
+        "chupa_blood_core_counter_seconds",
+        "chupa_host_core_sort_after",
+        "chupa_blood_core_sort",
+        "chupa_blood_entities_datum_init",
+        "chupa_blood_entities_datum_reset",
+        "chupa_blood_entities_datum_new",
+        "chupa_blood_entities_datum_new_at",
+        "chupa_blood_entities_datum_get",
+        "chupa_blood_entities_datum_delete",
+        "chupa_blood_entities_datum_scan",
+        "chupa_blood_entities_pool_init",
+        "chupa_blood_entities_find",
+        "chupa_blood_entities_insert",
+        "chupa_blood_entities_remove",
+        "chupa_blood_entities_bind",
+        "chupa_host_entities_codec_encode",
+        "chupa_host_entities_codec_decode",
+        "chupa_blood_entities_datum_save",
+        "chupa_blood_entities_datum_stage",
+        "chupa_blood_entities_datum_restore",
+        "chupa_blood_stick_dead_zone",
+        "chupa_blood_input_key_axis",
+        "chupa_blood_input_mouse_delta",
+        "chupa_blood_math_lcg32_advance",
+        "chupa_blood_math_lcg32_next_u16_packed",
+        "chupa_blood_math_floor_log2_u32",
+        "chupa_blood_math_ceil_log2_u32",
+        "chupa_blood_math_isqrt_nearest_u32",
+        "chupa_blood_math_mat3_determinant",
+        "chupa_blood_math_mat3_apply",
+        "chupa_blood_math_mat3_transpose",
+        "chupa_blood_math_mat3_inverse",
+        "chupa_blood_math_transform3_vector",
+        "chupa_blood_math_transform3_point",
+        "chupa_blood_math_transform3_inverse_vector",
+        "chupa_blood_math_transform3_inverse_point",
+        "chupa_blood_math_transform3_inverse",
+        "chupa_blood_math_transform3_compose",
+        "chupa_blood_math_sphere_query",
+        "chupa_blood_math_matrix4_product",
+        "chupa_blood_math_convex_clip3",
+        "chupa_blood_memory_arena_allocate",
+        "chupa_blood_memory_arena_rewind",
+        "chupa_blood_memory_byte_queue_size",
+        "chupa_blood_memory_byte_queue_free",
+        "chupa_blood_memory_byte_queue_write",
+        "chupa_blood_memory_byte_queue_read",
+        "chupa_blood_memory_fixed_array_resize",
+        "chupa_blood_memory_fixed_array_erase",
+        "chupa_blood_memory_blocks_init",
+        "chupa_blood_memory_block_get",
+        "chupa_blood_memory_block_allocate",
+        "chupa_blood_memory_block_free",
+        "chupa_blood_memory_block_resize",
+        "chupa_blood_memory_blocks_compact",
+        "chupa_host_memory_hash_inspect",
+        "chupa_blood_memory_hash_probe",
+        "chupa_blood_memory_hash_should_backshift",
+        "chupa_blood_navigation_begin",
+        "chupa_blood_navigation_step",
+        "chupa_blood_navigation_result",
+        "chupa_host_surface_read_polygon",
+        "chupa_host_surface_segment_clear",
+        "chupa_blood_surface_build_begin",
+        "chupa_blood_surface_build_step",
+        "chupa_blood_surface_project",
+        "chupa_blood_surface_project_below",
+        "chupa_blood_surface_project_near",
+        "chupa_blood_surface_component",
+        "chupa_blood_surface_query_begin",
+        "chupa_blood_surface_query_step",
+        "chupa_blood_surface_query_result",
+        "chupa_blood_surface_route_straighten",
+        "chupa_blood_surface_route_straighten_checked",
+        "chupa_blood_surface_route_current",
+        "chupa_blood_surface_jump_candidate",
+        "chupa_host_surface_jobs_clear",
+        "chupa_blood_surface_jobs_reset",
+        "chupa_blood_surface_jobs_submit",
+        "chupa_blood_surface_jobs_refresh",
+        "chupa_blood_surface_jobs_step",
+        "chupa_blood_surface_jobs_active",
+        "chupa_blood_surface_jobs_status",
+        "chupa_blood_surface_jobs_take",
+        "chupa_blood_surface_jobs_cancel",
+        "chupa_blood_network_voice_jitter_reset",
+        "chupa_blood_network_voice_jitter_count",
+        "chupa_blood_network_voice_jitter_put",
+        "chupa_blood_network_voice_jitter_take",
+        "chupa_blood_physics_bsp_valid",
+        "chupa_blood_physics_bsp_sweep",
+        "chupa_blood_physics_bsp_raycast",
+        "chupa_blood_physics_ground_query",
+        "chupa_blood_physics_walker_step",
+        "chupa_blood_physics_convex_edge_region",
+        "chupa_blood_physics_convex_line_edge",
+        "chupa_blood_physics_room_move",
+        "chupa_host_physics_bsp2d_read",
+        "chupa_blood_physics_bsp2d_query",
+        "chupa_host_catalog_open",
+        "chupa_host_catalog_size",
+        "chupa_host_catalog_read",
+        "chupa_host_catalog_close",
+        "chupa_host_world_visit",
+        "chupa_blood_world_load",
+        "chupa_host_glb_stb_measure",
+        "chupa_host_glb_stb_decode_into",
+        "chupa_host_glb_ktx2_decode",
+        "chupa_host_glb_ktx2_release",
+        "chupa_blood_glb_memory_images",
+        "chupa_blood_glb_free_scene",
+        "chupa_blood_glb_free_motion",
+        "chupa_blood_render_bc_decode",
+        "chupa_blood_render_texel_decode",
+        "chupa_blood_render_perspective_from_crop",
+        "chupa_blood_render_perspective_matrix",
+        "chupa_blood_render_frustum_build",
+        "chupa_blood_render_submission_validate",
+        "chupa_blood_render_submission_populate",
+        "chupa_blood_render_frame_begin",
+        "chupa_blood_render_frame_shadow",
+        "chupa_blood_render_frame_color",
+        "chupa_blood_render_frame_particle",
+        "chupa_blood_render_view_project",
+        "chupa_blood_render_view_box_overlaps_sphere",
+        "chupa_blood_render_view_classify_sphere",
+        "chupa_blood_serialization_crc32_begin",
+        "chupa_blood_serialization_crc32_update",
+        "chupa_blood_serialization_schema_encode",
+        "chupa_blood_serialization_schema_decode",
+        "chupa_blood_sim_spawn",
+        "chupa_blood_sim_tick",
+        "chupa_blood_sim_encounter_step",
+        "chupa_blood_sim_encounter_blocks",
+        "chupa_blood_sim_pose",
+        "chupa_host_state_save",
+        "chupa_host_state_stage",
+        "chupa_host_state_publish",
+        "chupa_host_state_validate",
+        "chupa_blood_state_init",
+        "chupa_blood_state_stage",
+        "chupa_blood_state_publish",
+        "chupa_blood_state_save",
+        "chupa_blood_state_restore"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/core/package.blood",
+      "name": "chupa_core_blood",
+      "entry": "chupa.core",
+      "ffi_symbols": [
+        "chupa_blood_core_fixed_step_ticks",
+        "chupa_blood_core_vblank_cadence",
+        "chupa_blood_core_vblank_until_tick",
+        "chupa_blood_core_counter_seconds",
+        "chupa_host_core_sort_after",
+        "chupa_blood_core_sort"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/entities/package.blood",
+      "name": "chupa_entities_blood",
+      "entry": "chupa.entities",
+      "ffi_symbols": [
+        "chupa_blood_entities_datum_init",
+        "chupa_blood_entities_datum_reset",
+        "chupa_blood_entities_datum_new",
+        "chupa_blood_entities_datum_new_at",
+        "chupa_blood_entities_datum_get",
+        "chupa_blood_entities_datum_delete",
+        "chupa_blood_entities_datum_scan",
+        "chupa_blood_entities_pool_init",
+        "chupa_blood_entities_find",
+        "chupa_blood_entities_insert",
+        "chupa_blood_entities_remove",
+        "chupa_blood_entities_bind",
+        "chupa_host_entities_codec_encode",
+        "chupa_host_entities_codec_decode",
+        "chupa_blood_entities_datum_save",
+        "chupa_blood_entities_datum_stage",
+        "chupa_blood_entities_datum_restore"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/input/package.blood",
+      "name": "chupa_input_blood",
+      "entry": "chupa.input",
+      "ffi_symbols": [
+        "chupa_blood_stick_dead_zone",
+        "chupa_blood_input_key_axis",
+        "chupa_blood_input_mouse_delta"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/math/package.blood",
+      "name": "chupa_math_blood",
+      "entry": "chupa.math",
+      "ffi_symbols": [
+        "chupa_blood_math_lcg32_advance",
+        "chupa_blood_math_lcg32_next_u16_packed",
+        "chupa_blood_math_floor_log2_u32",
+        "chupa_blood_math_ceil_log2_u32",
+        "chupa_blood_math_isqrt_nearest_u32",
+        "chupa_blood_math_mat3_determinant",
+        "chupa_blood_math_mat3_apply",
+        "chupa_blood_math_mat3_transpose",
+        "chupa_blood_math_mat3_inverse",
+        "chupa_blood_math_transform3_vector",
+        "chupa_blood_math_transform3_point",
+        "chupa_blood_math_transform3_inverse_vector",
+        "chupa_blood_math_transform3_inverse_point",
+        "chupa_blood_math_transform3_inverse",
+        "chupa_blood_math_transform3_compose",
+        "chupa_blood_math_sphere_query",
+        "chupa_blood_math_matrix4_product",
+        "chupa_blood_math_convex_clip3"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/memory/package.blood",
+      "name": "chupa_memory_blood",
+      "entry": "chupa.memory",
+      "ffi_symbols": [
+        "chupa_blood_memory_arena_allocate",
+        "chupa_blood_memory_arena_rewind",
+        "chupa_blood_memory_byte_queue_size",
+        "chupa_blood_memory_byte_queue_free",
+        "chupa_blood_memory_byte_queue_write",
+        "chupa_blood_memory_byte_queue_read",
+        "chupa_blood_memory_fixed_array_resize",
+        "chupa_blood_memory_fixed_array_erase",
+        "chupa_blood_memory_blocks_init",
+        "chupa_blood_memory_block_get",
+        "chupa_blood_memory_block_allocate",
+        "chupa_blood_memory_block_free",
+        "chupa_blood_memory_block_resize",
+        "chupa_blood_memory_blocks_compact",
+        "chupa_host_memory_hash_inspect",
+        "chupa_blood_memory_hash_probe",
+        "chupa_blood_memory_hash_should_backshift"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/navigation/package.blood",
+      "name": "chupa_navigation_blood",
+      "entry": "chupa.navigation",
+      "ffi_symbols": [
+        "chupa_blood_navigation_begin",
+        "chupa_blood_navigation_step",
+        "chupa_blood_navigation_result",
+        "chupa_host_surface_read_polygon",
+        "chupa_host_surface_segment_clear",
+        "chupa_blood_surface_build_begin",
+        "chupa_blood_surface_build_step",
+        "chupa_blood_surface_project",
+        "chupa_blood_surface_project_below",
+        "chupa_blood_surface_project_near",
+        "chupa_blood_surface_component",
+        "chupa_blood_surface_query_begin",
+        "chupa_blood_surface_query_step",
+        "chupa_blood_surface_query_result",
+        "chupa_blood_surface_route_straighten",
+        "chupa_blood_surface_route_straighten_checked",
+        "chupa_blood_surface_route_current",
+        "chupa_blood_surface_jump_candidate",
+        "chupa_host_surface_jobs_clear",
+        "chupa_blood_surface_jobs_reset",
+        "chupa_blood_surface_jobs_submit",
+        "chupa_blood_surface_jobs_refresh",
+        "chupa_blood_surface_jobs_step",
+        "chupa_blood_surface_jobs_active",
+        "chupa_blood_surface_jobs_status",
+        "chupa_blood_surface_jobs_take",
+        "chupa_blood_surface_jobs_cancel"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/network/package.blood",
+      "name": "chupa_network_blood",
+      "entry": "chupa.network",
+      "ffi_symbols": [
+        "chupa_blood_network_voice_jitter_reset",
+        "chupa_blood_network_voice_jitter_count",
+        "chupa_blood_network_voice_jitter_put",
+        "chupa_blood_network_voice_jitter_take"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/physics/package.blood",
+      "name": "chupa_physics_blood",
+      "entry": "chupa.physics",
+      "ffi_symbols": [
+        "chupa_blood_physics_bsp_valid",
+        "chupa_blood_physics_bsp_sweep",
+        "chupa_blood_physics_bsp_raycast",
+        "chupa_blood_physics_ground_query",
+        "chupa_blood_physics_walker_step",
+        "chupa_blood_physics_convex_edge_region",
+        "chupa_blood_physics_convex_line_edge",
+        "chupa_blood_physics_room_move",
+        "chupa_host_physics_bsp2d_read",
+        "chupa_blood_physics_bsp2d_query"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/platform/package.blood",
+      "name": "chupa_platform_blood",
+      "entry": "chupa.platform",
+      "ffi_symbols": [
+        "chupa_host_catalog_open",
+        "chupa_host_catalog_size",
+        "chupa_host_catalog_read",
+        "chupa_host_catalog_close",
+        "chupa_host_world_visit",
+        "chupa_blood_world_load",
+        "chupa_host_glb_stb_measure",
+        "chupa_host_glb_stb_decode_into",
+        "chupa_host_glb_ktx2_decode",
+        "chupa_host_glb_ktx2_release",
+        "chupa_blood_glb_memory_images",
+        "chupa_blood_glb_free_scene",
+        "chupa_blood_glb_free_motion"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/render/package.blood",
+      "name": "chupa_render_blood",
+      "entry": "chupa.render",
+      "ffi_symbols": [
+        "chupa_blood_render_bc_decode",
+        "chupa_blood_render_texel_decode",
+        "chupa_blood_render_perspective_from_crop",
+        "chupa_blood_render_perspective_matrix",
+        "chupa_blood_render_frustum_build",
+        "chupa_blood_render_submission_validate",
+        "chupa_blood_render_submission_populate",
+        "chupa_blood_render_frame_begin",
+        "chupa_blood_render_frame_shadow",
+        "chupa_blood_render_frame_color",
+        "chupa_blood_render_frame_particle",
+        "chupa_blood_render_view_project",
+        "chupa_blood_render_view_box_overlaps_sphere",
+        "chupa_blood_render_view_classify_sphere"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/script/package.blood",
+      "name": "chupa_script_blood",
+      "entry": "chupa.script",
+      "ffi_symbols": []
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/serialization/package.blood",
+      "name": "chupa_serialization_blood",
+      "entry": "chupa.serialization",
+      "ffi_symbols": [
+        "chupa_blood_serialization_crc32_begin",
+        "chupa_blood_serialization_crc32_update",
+        "chupa_blood_serialization_schema_encode",
+        "chupa_blood_serialization_schema_decode"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/simulation/package.blood",
+      "name": "chupa_simulation_blood",
+      "entry": "chupa.simulation",
+      "ffi_symbols": [
+        "chupa_blood_sim_spawn",
+        "chupa_blood_sim_tick",
+        "chupa_blood_sim_encounter_step",
+        "chupa_blood_sim_encounter_blocks",
+        "chupa_blood_sim_pose"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/state/package.blood",
+      "name": "chupa_state_blood",
+      "entry": "chupa.state",
+      "ffi_symbols": [
+        "chupa_host_state_save",
+        "chupa_host_state_stage",
+        "chupa_host_state_publish",
+        "chupa_host_state_validate",
+        "chupa_blood_state_init",
+        "chupa_blood_state_stage",
+        "chupa_blood_state_publish",
+        "chupa_blood_state_save",
+        "chupa_blood_state_restore"
+      ]
+    }
+  ]
+}

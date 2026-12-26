@@ -196,6 +196,13 @@
       "reference": [],
       "pins": {}
     },
+    "engine/assets/pipeline.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "engine/assets/region.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
@@ -223,6 +230,13 @@
         "engine/audio/ima_adpcm.h": "e855cdbe20b8d87f3991e04e2ee0d372f962ac2a"
       }
     },
+    "engine/audio/mixer.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "engine/audio/package.blood": {
       "kind": "package",
       "status": "package",
@@ -240,6 +254,27 @@
       "pins": {
         "engine/audio/resample.h": "2ff507341bdbf4c4d02e7365da591aa419ab4a0f"
       }
+    },
+    "engine/chupa/abi.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/chupa/engine.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/chupa/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "engine/core/fixed_step.blood": {
       "kind": "implementation",
@@ -320,6 +355,13 @@
       "reference": [],
       "pins": {}
     },
+    "engine/entities/scene.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "engine/entities/snapshot.blood": {
       "kind": "implementation",
       "status": "extracted",
@@ -332,6 +374,13 @@
         "engine/entities/snapshot.c": "2d3548a7ae5aa00ee231f98bd1b748053bcb0240",
         "engine/entities/snapshot.h": "6b4eb1c6b4f46dd258783f8740ec5d25bfcafecb"
       }
+    },
+    "engine/input/mapping.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "engine/input/package.blood": {
       "kind": "package",
@@ -664,7 +713,7 @@
       ],
       "reference": [],
       "pins": {
-        "engine/platform/glb.c": "4e4394cb2e59a7b2dab715f840e5dec07824607b",
+        "engine/platform/glb.c": "c7c7e7d84cd442447a00a0faf8e410d90dad3236",
         "engine/platform/glb.h": "d1898b4bdab52bd8f123280ce64d8d70e6bd23f3",
         "engine/platform/glb_internal.h": "73641a7f7e91cc230021b118b3b861c008f985b6",
         "engine/platform/glb_motion.c": "2cbfa1b141e5c966302b5a9add04ee954d3fed8d"
@@ -758,6 +807,13 @@
       "reference": [],
       "pins": {}
     },
+    "engine/render/scene_pose.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "engine/render/submission3.blood": {
       "kind": "implementation",
       "status": "extracted",
@@ -794,6 +850,34 @@
       "pins": {
         "engine/render/view_geometry.h": "f76fe415d1354801d1dae46f55c9f5f887c032dc"
       }
+    },
+    "engine/script/bindings.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/script/dispatch.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/script/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/script/vm.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "engine/serialization/binary_reader.blood": {
       "kind": "implementation",
@@ -1212,6 +1296,26 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
+    "games/halo/multiplayer/game_engine.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine.c",
+        "games/halo/multiplayer/game_engine.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine.c": "199d62c1df1150b9b2a18c208b0a0e9fb0ad3ff7",
+        "games/halo/multiplayer/game_engine.h": "34c9c918793e1a33607e57e8adb8e57a4f3abba9"
+      }
+    },
+    "games/halo/multiplayer/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "games/halo/native/audio.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1224,6 +1328,13 @@
         "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
         "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
       }
+    },
+    "games/halo/native/controls.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "games/halo/native/encounter.blood": {
       "kind": "implementation",
@@ -1246,7 +1357,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/platform_host.m": "bc0330a590e194489bfc7d90031d9713d28b7c4a"
+        "games/halo/native/platform_host.m": "47595a791a2eb379db0d0b09dc76fc2ad9bbacef"
       }
     },
     "games/halo/native/main.blood": {
@@ -1333,26 +1444,6 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
-    },
-    "games/halo/multiplayer/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo/multiplayer/game_engine.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/multiplayer/game_engine.c",
-        "games/halo/multiplayer/game_engine.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/multiplayer/game_engine.c": "199d62c1df1150b9b2a18c208b0a0e9fb0ad3ff7",
-        "games/halo/multiplayer/game_engine.h": "34c9c918793e1a33607e57e8adb8e57a4f3abba9"
-      }
     }
   }
 }

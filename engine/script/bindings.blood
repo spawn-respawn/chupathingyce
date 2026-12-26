@@ -1,0 +1,80 @@
+namespace chupa.script
+
+// Bounded binding policy between script variables and a caller-owned integer
+// game state array. No pointers or host callbacks: the game copies in/out at
+// safe points (typically before and after a script tick). Each binding applies
+// a linear transform: value = state * scale + bias, and the same transform in
+// the write direction state = variable * scale + bias.
+
+pub const SCRIPT_BINDING_MAX: u32 = 32
+
+@repr(C) @derive(Copy)
+pub struct VarBinding {
+    var: u32,
+    state: u32,
+    scale: i64,
+    bias: i64,
+}
+
+pub fn var_binding(var: u32, state: u32, scale: i64, bias: i64) -> VarBinding {
+    VarBinding { var: var, state: state, scale: scale, bias: bias }
+}
+
+fn valid_binding(binding: VarBinding, state_len: u64) -> bool {
+    binding.var < SCRIPT_VAR_MAX.to_u32() && binding.state.to_u64() < state_len
+}
+
+// Load game state into script variables. Returns the number of bindings
+// applied (invalid or over-limit bindings are skipped).
+pub fn script_bindings_read(mut vm: ScriptVm, state: [i64],
+                            bindings: [VarBinding]) -> u32 {
+    let applied: u32 = 0
+    let i: u64 = 0
+    while i < bindings.len() && applied < SCRIPT_BINDING_MAX {
+        let binding = bindings[i]
+        if valid_binding(binding, state.len()) {
+            let value = state[binding.state.to_u64()] * binding.scale + binding.bias
+            let _ = script_set_var(mut vm, binding.var, value)
+            applied += 1
+        }
+        i += 1
+    }
+    applied
+}
+
+// Store script variables back into game state. Returns bindings applied.
+pub fn script_bindings_write(vm: ScriptVm, bindings: [VarBinding],
+                             mut state: [i64]) -> u32 {
+    let applied: u32 = 0
+    let i: u64 = 0
+    while i < bindings.len() && applied < SCRIPT_BINDING_MAX {
+        let binding = bindings[i]
+        if valid_binding(binding, state.len()) {
+            let value = script_get_var(vm, binding.var) * binding.scale + binding.bias
+            state[binding.state.to_u64()] = value
+            applied += 1
+        }
+        i += 1
+    }
+    applied
+}
+
+test "script bindings load and store game state with transforms" {
+    let vm = script_vm_new()
+    let bindings: [VarBinding; 4] = [
+        var_binding(0, 0, 2, 1),
+        var_binding(1, 1, 1, 0),
+        var_binding(64, 0, 1, 0),
+        var_binding(2, 9, 1, 0),
+    ]
+    let state: [i64; 2] = [5, -3]
+    assert script_bindings_read(mut vm, state, bindings) == 2
+    assert script_get_var(vm, 0) == 11
+    assert script_get_var(vm, 1) == -3
+    assert script_set_var(mut vm, 0, 7)
+    assert script_set_var(mut vm, 1, 4)
+    let out: [i64; 2] = [0, 0]
+    assert script_bindings_write(vm, bindings, mut out) == 2
+    assert out[0] == 15
+    assert out[1] == 4
+}

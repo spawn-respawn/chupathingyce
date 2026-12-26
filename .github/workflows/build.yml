@@ -196,6 +196,13 @@ jobs:
         run: python3 -m pytest -q tools/test_features.py tools/test_linux_math.py
       - name: Blood reference manifest
         run: python3 tools/blood_manifest.py check
+      - name: Engine contracts
+        run: |
+          python3 tools/engine_boundaries.py --check
+          python3 tools/engine_backends.py --check
+          python3 tools/engine_fallback.py --check
+          python3 tools/engine_abi.py --check
+          python3 -m pytest -q tools/test_engine_package.py
       - name: Debug
         if: env.BUILD_DEBUG == 'true'
         run: python3 tools/ci_build.py linux debug

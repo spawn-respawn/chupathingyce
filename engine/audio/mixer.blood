@@ -1,0 +1,269 @@
+namespace chupa.audio
+
+// Backend-independent mixing policy. Voices are bounded slots with priority,
+// age, a bus and stereo gains. The device bridge only receives mixed PCM; all
+// voice selection, gain staging, saturation and resampling live here.
+//
+// Sample buffers are interleaved stereo int16. A voice owns no memory: the
+// caller passes its source buffer on each mix call and the voice advances its
+// fractional cursor by source_rate / output_rate, with linear interpolation.
+
+pub const MIX_VOICE_MAX: u32 = 32
+pub const MIX_BUS_COUNT: u32 = 3
+pub const MIX_NONE: u32 = 0xffffffff
+pub const MIX_GAIN_MAX: f32 = 4.0
+
+@repr(C) @derive(Copy)
+pub struct MixVoice {
+    active: bool,
+    priority: u32,
+    age: u64,
+    bus: u32,
+    source_rate: u32,
+    source_frames: u64,
+    cursor: f64,
+    left_gain: f32,
+    right_gain: f32,
+}
+
+pub struct Mixer {
+    voices: [MixVoice; 32],
+    age: u64,
+    bus_gain: [f32; 3],
+    master_gain: f32,
+}
+
+fn quiet_voice() -> MixVoice {
+    MixVoice {
+        active: false, priority: 0, age: 0, bus: 0, source_rate: 0,
+        source_frames: 0, cursor: 0.0, left_gain: 0.0, right_gain: 0.0,
+    }
+}
+
+fn clamp_gain(value: f32) -> f32 {
+    if !value.is_finite() || value < 0.0 { 0.0 }
+    else if value > MIX_GAIN_MAX { MIX_GAIN_MAX }
+    else { value }
+}
+
+pub fn mixer_new() -> Mixer {
+    Mixer {
+        voices: [quiet_voice(); 32],
+        age: 0,
+        bus_gain: [1.0, 1.0, 1.0],
+        master_gain: 1.0,
+    }
+}
+
+// Silence all voices and restore unity bus/master gains for reuse.
+pub fn mixer_reset(mut mixer: Mixer) {
+    let i: u64 = 0
+    while i < MIX_VOICE_MAX.to_u64() {
+        mixer.voices[i] = quiet_voice()
+        i += 1
+    }
+    mixer.age = 0
+    mixer.bus_gain = [1.0, 1.0, 1.0]
+    mixer.master_gain = 1.0
+}
+
+pub fn mixer_set_master_gain(mut mixer: Mixer, gain: f32) -> bool {
+    if !gain.is_finite() || gain < 0.0 { return false }
+    mixer.master_gain = clamp_gain(gain)
+    true
+}
+
+pub fn mixer_set_bus_gain(mut mixer: Mixer, bus: u32, gain: f32) -> bool {
+    if bus >= MIX_BUS_COUNT || !gain.is_finite() || gain < 0.0 { return false }
+    mixer.bus_gain[bus.to_u64()] = clamp_gain(gain)
+    true
+}
+
+pub fn mixer_start(mut mixer: Mixer, priority: u32, bus: u32, source_rate: u32,
+                   source_frames: u64, left_gain: f32, right_gain: f32) -> u32 {
+    if bus >= MIX_BUS_COUNT || source_rate == 0 || source_frames == 0 {
+        return MIX_NONE
+    }
+    if !left_gain.is_finite() || !right_gain.is_finite() {
+        return MIX_NONE
+    }
+    if left_gain < 0.0 || right_gain < 0.0 { return MIX_NONE }
+    let slot = MIX_NONE
+    let i: u64 = 0
+    while i < MIX_VOICE_MAX.to_u64() {
+        if !mixer.voices[i].active {
+            slot = i.to_u32()
+            break
+        }
+        i += 1
+    }
+    if slot == MIX_NONE {
+        let victim: u64 = 0
+        let best_priority = mixer.voices[0].priority
+        let best_age = mixer.voices[0].age
+        let scan: u64 = 1
+        while scan < MIX_VOICE_MAX.to_u64() {
+            let voice = mixer.voices[scan]
+            if voice.priority < best_priority ||
+                (voice.priority == best_priority && voice.age < best_age) {
+                victim = scan
+                best_priority = voice.priority
+                best_age = voice.age
+            }
+            scan += 1
+        }
+        if priority < best_priority { return MIX_NONE }
+        slot = victim.to_u32()
+    }
+    mixer.voices[slot.to_u64()] = MixVoice {
+        active: true,
+        priority: priority,
+        age: mixer.age,
+        bus: bus,
+        source_rate: source_rate,
+        source_frames: source_frames,
+        cursor: 0.0,
+        left_gain: clamp_gain(left_gain),
+        right_gain: clamp_gain(right_gain),
+    }
+    mixer.age += 1
+    slot
+}
+
+pub fn mixer_stop(mut mixer: Mixer, voice: u32) -> bool {
+    if voice >= MIX_VOICE_MAX { return false }
+    let index = voice.to_u64()
+    if !mixer.voices[index].active { return false }
+    mixer.voices[index].active = false
+    true
+}
+
+pub fn mixer_active_count(mixer: Mixer) -> u32 {
+    let count: u32 = 0
+    let i: u64 = 0
+    while i < MIX_VOICE_MAX.to_u64() {
+        if mixer.voices[i].active { count += 1 }
+        i += 1
+    }
+    count
+}
+
+pub fn mixer_voice_priority(mixer: Mixer, voice: u32) -> u32 {
+    if voice >= MIX_VOICE_MAX { return 0 }
+    mixer.voices[voice.to_u64()].priority
+}
+
+fn sample_at(source: [i16], frames: u64, index: u64, channel: u64) -> f64 {
+    let clamped = if index >= frames { frames - 1 } else { index }
+    source[clamped * 2 + channel].to_i64().to_f64()
+}
+
+fn saturated(value: f64) -> i16 {
+    if value >= 32767.0 { 32767 }
+    else if value <= -32768.0 { -32768 }
+    else {
+        let rounded = if value >= 0.0 { (value + 0.5).to_i64() } else { (value - 0.5).to_i64() }
+        rounded.to_i16()
+    }
+}
+
+pub fn mixer_mix_voice(mut mixer: Mixer, voice: u32, output_rate: u32, frames: u64,
+                       source: [i16], mut out: [i16]) -> u64 {
+    if voice >= MIX_VOICE_MAX || output_rate == 0 || frames == 0 { return 0 }
+    if out.len() < frames * 2 || source.len() < 2 { return 0 }
+    let index = voice.to_u64()
+    if !mixer.voices[index].active { return 0 }
+    let available = source.len() / 2
+    let voice_frames = if mixer.voices[index].source_frames < available {
+        mixer.voices[index].source_frames
+    } else { available }
+    if voice_frames == 0 {
+        mixer.voices[index].active = false
+        return 0
+    }
+    let step = mixer.voices[index].source_rate.to_f64() / output_rate.to_f64()
+    let bus = mixer.voices[index].bus.to_u64()
+    let left = mixer.voices[index].left_gain.to_f64() *
+        mixer.bus_gain[bus].to_f64() * mixer.master_gain.to_f64()
+    let right = mixer.voices[index].right_gain.to_f64() *
+        mixer.bus_gain[bus].to_f64() * mixer.master_gain.to_f64()
+    let cursor = mixer.voices[index].cursor
+    let produced: u64 = 0
+    while produced < frames && cursor < voice_frames.to_f64() {
+        let base = cursor.to_u64()
+        let fraction = cursor - base.to_f64()
+        let next = if base + 1 < voice_frames { base + 1 } else { base }
+        let left_value = sample_at(source, voice_frames, base, 0) * (1.0 - fraction) +
+            sample_at(source, voice_frames, next, 0) * fraction
+        let right_value = sample_at(source, voice_frames, base, 1) * (1.0 - fraction) +
+            sample_at(source, voice_frames, next, 1) * fraction
+        let out_index = produced * 2
+        let mixed_left = out[out_index].to_i64().to_f64() + left_value * left
+        let mixed_right = out[out_index + 1].to_i64().to_f64() + right_value * right
+        out[out_index] = saturated(mixed_left)
+        out[out_index + 1] = saturated(mixed_right)
+        cursor += step
+        produced += 1
+    }
+    mixer.voices[index].cursor = cursor
+    if cursor >= voice_frames.to_f64() {
+        mixer.voices[index].active = false
+    }
+    produced
+}
+
+test "mixer mixes stereo samples and applies bus master gains" {
+    let mixer = mixer_new()
+    let voice = mixer_start(mut mixer, 5, 0, 44100, 2, 1.0, 0.5)
+    assert voice != MIX_NONE
+    assert mixer_active_count(mixer) == 1
+    let source: [i16; 4] = [1000, 2000, -1000, -2000]
+    let out: [i16; 4] = [0, 0, 0, 0]
+    assert mixer_set_bus_gain(mut mixer, 0, 0.5)
+    assert mixer_set_master_gain(mut mixer, 0.5)
+    let produced = mixer_mix_voice(mut mixer, voice, 44100, 2, source, mut out)
+    assert produced == 2
+    assert out[0] == 250 && out[1] == 250
+    assert out[2] == -250 && out[3] == -250
+    assert mixer_active_count(mixer) == 0
+}
+
+test "mixer resamples 22050 to 44100 and saturates" {
+    let mixer = mixer_new()
+    let voice = mixer_start(mut mixer, 1, 0, 22050, 2, 4.0, 4.0)
+    let source: [i16; 4] = [1000, -1000, 2000, -2000]
+    let out: [i16; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    let produced = mixer_mix_voice(mut mixer, voice, 44100, 4, source, mut out)
+    assert produced == 4
+    assert out[0] == 4000
+    assert out[2] == 6000
+    assert out[4] == 8000
+    assert out[6] == 8000
+    assert mixer_stop(mut mixer, voice) == false
+}
+
+test "mixer steals the lowest priority oldest voice" {
+    let mixer = mixer_new()
+    let i: u32 = 0
+    while i < MIX_VOICE_MAX {
+        let _ = mixer_start(mut mixer, 10, 0, 44100, 4, 1.0, 1.0)
+        i += 1
+    }
+    assert mixer_active_count(mixer) == MIX_VOICE_MAX
+    assert mixer_start(mut mixer, 1, 0, 44100, 4, 1.0, 1.0) == MIX_NONE
+    let stolen = mixer_start(mut mixer, 12, 0, 44100, 4, 1.0, 1.0)
+    assert stolen == 0
+    assert mixer_voice_priority(mixer, 0) == 12
+    assert mixer_active_count(mixer) == MIX_VOICE_MAX
+    assert mixer_start(mut mixer, 20, 3, 44100, 4, 1.0, 1.0) == MIX_NONE
+}
+
+test "zero gain mutes a voice without disturbing other output" {
+    let mixer = mixer_new()
+    let voice = mixer_start(mut mixer, 1, 0, 44100, 1, 1.0, 1.0)
+    assert mixer_set_bus_gain(mut mixer, 0, 0.0)
+    let source: [i16; 2] = [12345, -12345]
+    let out: [i16; 2] = [77, -77]
+    assert mixer_mix_voice(mut mixer, voice, 44100, 1, source, mut out) == 1
+    assert out[0] == 77 && out[1] == -77
+}

@@ -1,0 +1,343 @@
+namespace chupa.assets
+
+// Asset graph, validation and budgeted loading policy. The graph is a bounded
+// dependency DAG of content-addressed records; loading is driven one budgeted
+// batch at a time so a host can spread I/O across frames without breaking
+// dependency order.
+
+pub const ASSET_MAX: u64 = 64
+pub const ASSET_MAX_DEPS: u64 = 4
+pub const ASSET_NONE: u32 = 0xffffffff
+
+pub const ASSET_OK: u32 = 0
+pub const ASSET_ERR_KEY: u32 = 1
+pub const ASSET_ERR_DEP: u32 = 2
+pub const ASSET_ERR_CYCLE: u32 = 3
+pub const ASSET_ERR_RANGE: u32 = 4
+pub const ASSET_ERR_CAPACITY: u32 = 5
+pub const ASSET_ERR_DIGEST: u32 = 6
+
+@repr(C) @derive(Copy)
+pub struct AssetRecord {
+    key: u64,
+    offset: u64,
+    bytes: u64,
+    digest: [u8; 32],
+    deps: [u32; 4],
+    dep_count: u32,
+    kind: u32,
+}
+
+pub struct AssetGraph {
+    assets: [AssetRecord; 64],
+    count: u32,
+    source_bytes: u64,
+    error: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AssetPlan {
+    ok: bool,
+    error: u32,
+    order: [u32; 64],
+    count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LoadBatch {
+    ok: bool,
+    done: bool,
+    failed: bool,
+    first: u32,
+    count: u32,
+}
+
+pub struct AssetLoader {
+    issued: u32,
+    failed: bool,
+}
+
+fn empty_record() -> AssetRecord {
+    AssetRecord {
+        key: 0,
+        offset: 0,
+        bytes: 0,
+        digest: [0; 32],
+        deps: [ASSET_NONE; 4],
+        dep_count: 0,
+        kind: 0,
+    }
+}
+
+fn empty_plan(error: u32) -> AssetPlan {
+    AssetPlan { ok: false, error: error, order: [0; 64], count: 0 }
+}
+
+pub fn asset_record(key: u64, kind: u32, offset: u64, bytes: u64,
+                    deps: [u32; 4], dep_count: u32) -> AssetRecord {
+    AssetRecord {
+        key: key,
+        offset: offset,
+        bytes: bytes,
+        digest: [0; 32],
+        deps: deps,
+        dep_count: dep_count,
+        kind: kind,
+    }
+}
+
+pub fn asset_graph_new(source_bytes: u64) -> AssetGraph {
+    AssetGraph {
+        assets: [empty_record(); 64],
+        count: 0,
+        source_bytes: source_bytes,
+        error: ASSET_OK,
+    }
+}
+
+pub fn asset_graph_reset(mut graph: AssetGraph, source_bytes: u64) {
+    let i: u64 = 0
+    while i < ASSET_MAX {
+        graph.assets[i] = empty_record()
+        i += 1
+    }
+    graph.count = 0
+    graph.source_bytes = source_bytes
+    graph.error = ASSET_OK
+}
+
+pub fn asset_graph_error(graph: AssetGraph) -> u32 {
+    graph.error
+}
+
+pub fn asset_graph_add(mut graph: AssetGraph, record: AssetRecord) -> u32 {
+    if graph.count.to_u64() >= ASSET_MAX {
+        graph.error = ASSET_ERR_CAPACITY
+        return ASSET_NONE
+    }
+    if record.dep_count.to_u64() > ASSET_MAX_DEPS {
+        graph.error = ASSET_ERR_DEP
+        return ASSET_NONE
+    }
+    let i: u64 = 0
+    while i < graph.count.to_u64() {
+        if graph.assets[i].key == record.key {
+            graph.error = ASSET_ERR_KEY
+            return ASSET_NONE
+        }
+        i += 1
+    }
+    graph.assets[graph.count.to_u64()] = record
+    let index = graph.count
+    graph.count += 1
+    index
+}
+
+fn same_digest(a: [u8; 32], b: [u8; 32]) -> bool {
+    let i: u64 = 0
+    while i < 32 {
+        if a[i] != b[i] { return false }
+        i += 1
+    }
+    true
+}
+
+pub fn asset_digest_verify(expected: [u8; 32], data: [u8]) -> bool {
+    same_digest(expected, chupa.serialization.sha256(data))
+}
+
+// Read one planned record through the synchronous AssetRead host source at its
+// declared offset, verify its length, and check its pinned SHA-256 digest.
+// The caller supplies a destination slice exactly scoped to the record bytes.
+pub fn asset_fetch(token: u64, record: AssetRecord, mut out: [u8]) -> bool
+    needs { AssetRead } {
+    if out.len() != record.bytes { return false }
+    if record.bytes != 0 {
+        if !AssetRead.read(token, record.offset, mut out) { return false }
+    }
+    asset_digest_verify(record.digest, out)
+}
+
+// Fetch the asset at a plan position (dependencies precede dependents in the
+// plan order). Invalid plans, positions or storage sizes fail without reading.
+pub fn asset_fetch_plan(token: u64, graph: AssetGraph, plan: AssetPlan,
+                        position: u32, mut out: [u8]) -> bool needs { AssetRead } {
+    if !plan.ok || graph.error != ASSET_OK || position >= plan.count { return false }
+    let index = plan.order[position.to_u64()].to_u64()
+    if index >= graph.count.to_u64() { return false }
+    asset_fetch(token, graph.assets[index], mut out)
+}
+
+// Validate the graph and order assets so every dependency precedes its
+// dependents. Ties break by ascending graph index, which keeps packages
+// deterministic across runs.
+pub fn asset_graph_plan(graph: AssetGraph) -> AssetPlan {
+    if graph.error != ASSET_OK { return empty_plan(graph.error) }
+    let count = graph.count.to_u64()
+    let placed: [bool; 64] = [false; 64]
+    let placed = placed
+    let order: [u32; 64] = [0; 64]
+    let order = order
+    let indegree: [u32; 64] = [0; 64]
+    let indegree = indegree
+    let i: u64 = 0
+    while i < count {
+        let asset = graph.assets[i]
+        if !chupa.assets.span_valid(graph.source_bytes, asset.offset, asset.bytes) {
+            return empty_plan(ASSET_ERR_RANGE)
+        }
+        let j: u64 = 0
+        while j < i {
+            if graph.assets[j].key == asset.key { return empty_plan(ASSET_ERR_KEY) }
+            j += 1
+        }
+        indegree[i] = asset.dep_count
+        let d: u64 = 0
+        while d < asset.dep_count.to_u64() {
+            let dep = asset.deps[d]
+            if dep == ASSET_NONE || dep.to_u64() >= count { return empty_plan(ASSET_ERR_DEP) }
+            if dep == i.to_u32() { return empty_plan(ASSET_ERR_CYCLE) }
+            d += 1
+        }
+        i += 1
+    }
+    let produced: u64 = 0
+    while produced < count {
+        let chosen = ASSET_NONE
+        let scan: u64 = 0
+        while scan < count {
+            if !placed[scan] && indegree[scan] == 0 {
+                chosen = scan.to_u32()
+                break
+            }
+            scan += 1
+        }
+        if chosen == ASSET_NONE { return empty_plan(ASSET_ERR_CYCLE) }
+        let picked = chosen.to_u64()
+        placed[picked] = true
+        order[produced] = chosen
+        produced += 1
+        let dependent: u64 = 0
+        while dependent < count {
+            if !placed[dependent] {
+                let asset = graph.assets[dependent]
+                let d: u64 = 0
+                while d < asset.dep_count.to_u64() {
+                    if asset.deps[d] == chosen && indegree[dependent] > 0 {
+                        indegree[dependent] -= 1
+                    }
+                    d += 1
+                }
+            }
+            dependent += 1
+        }
+    }
+    AssetPlan { ok: true, error: ASSET_OK, order: order, count: graph.count }
+}
+
+pub fn asset_loader_new() -> AssetLoader {
+    AssetLoader { issued: 0, failed: false }
+}
+
+pub fn asset_loader_reset(mut loader: AssetLoader) {
+    loader.issued = 0
+    loader.failed = false
+}
+
+pub fn asset_loader_fail(mut loader: AssetLoader) {
+    loader.failed = true
+}
+
+pub fn asset_loader_step(plan: AssetPlan, mut loader: AssetLoader, budget: u32) -> LoadBatch {
+    if !plan.ok || loader.failed {
+        return LoadBatch { ok: false, done: false, failed: true, first: ASSET_NONE, count: 0 }
+    }
+    if loader.issued >= plan.count {
+        return LoadBatch { ok: true, done: true, failed: false, first: ASSET_NONE, count: 0 }
+    }
+    let remaining = plan.count - loader.issued
+    let take = if budget < remaining { budget } else { remaining }
+    let first = loader.issued
+    loader.issued += take
+    LoadBatch {
+        ok: true,
+        done: loader.issued >= plan.count,
+        failed: false,
+        first: first,
+        count: take,
+    }
+}
+
+test "asset graph plans dependencies before dependents and verifies digests" {
+    let graph = asset_graph_new(128)
+    let none: [u32; 4] = [ASSET_NONE, ASSET_NONE, ASSET_NONE, ASSET_NONE]
+    let deps: [u32; 4] = [ASSET_NONE, ASSET_NONE, ASSET_NONE, ASSET_NONE]
+    deps[0] = 0
+    let base = asset_graph_add(mut graph, asset_record(100, 1, 0, 32, none, 0))
+    let child = asset_graph_add(mut graph, asset_record(200, 1, 32, 64, deps, 1))
+    assert base == 0 && child == 1
+    let plan = asset_graph_plan(graph)
+    assert plan.ok && plan.error == ASSET_OK
+    assert plan.count == 2
+    assert plan.order[0] == 0 && plan.order[1] == 1
+    let loader = asset_loader_new()
+    let first = asset_loader_step(plan, mut loader, 1)
+    assert first.ok && !first.done && first.first == 0 && first.count == 1
+    let second = asset_loader_step(plan, mut loader, 8)
+    assert second.ok && second.done && second.first == 1 && second.count == 1
+    let empty = asset_graph_new(4)
+    assert asset_graph_add(mut empty, asset_record(1, 0, 0, 5, none, 0)) == 0
+    assert asset_graph_plan(empty).error == ASSET_ERR_RANGE
+}
+
+test "asset graph rejects cycles duplicates missing deps and capacity" {
+    let none: [u32; 4] = [ASSET_NONE, ASSET_NONE, ASSET_NONE, ASSET_NONE]
+    let cyclic = asset_graph_new(64)
+    let first_deps: [u32; 4] = [ASSET_NONE, ASSET_NONE, ASSET_NONE, ASSET_NONE]
+    first_deps[0] = 1
+    let second_deps: [u32; 4] = [ASSET_NONE, ASSET_NONE, ASSET_NONE, ASSET_NONE]
+    second_deps[0] = 0
+    assert asset_graph_add(mut cyclic, asset_record(1, 0, 0, 8, first_deps, 1)) == 0
+    assert asset_graph_add(mut cyclic, asset_record(2, 0, 8, 8, second_deps, 1)) == 1
+    assert asset_graph_plan(cyclic).error == ASSET_ERR_CYCLE
+
+    let duplicate = asset_graph_new(64)
+    assert asset_graph_add(mut duplicate, asset_record(7, 0, 0, 8, none, 0)) == 0
+    assert asset_graph_add(mut duplicate, asset_record(7, 0, 8, 8, none, 0)) == ASSET_NONE
+    assert asset_graph_error(duplicate) == ASSET_ERR_KEY
+
+    let missing = asset_graph_new(64)
+    let dangling: [u32; 4] = [ASSET_NONE, ASSET_NONE, ASSET_NONE, ASSET_NONE]
+    dangling[0] = 9
+    assert asset_graph_add(mut missing, asset_record(1, 0, 0, 8, dangling, 1)) == 0
+    assert asset_graph_plan(missing).error == ASSET_ERR_DEP
+
+    let full = asset_graph_new(64 * 8)
+    let i: u32 = 0
+    while i < 64 {
+        assert asset_graph_add(mut full, asset_record(i.to_u64(), 0, 0, 8, none, 0)) == i
+        i += 1
+    }
+    assert asset_graph_add(mut full, asset_record(999, 0, 0, 8, none, 0)) == ASSET_NONE
+    assert asset_graph_error(full) == ASSET_ERR_CAPACITY
+}
+
+test "asset digest verification uses streaming sha256" {
+    let data = std.bytes.of_str("abc")
+    let digest = chupa.serialization.sha256(data)
+    assert asset_digest_verify(digest, data)
+    let wrong: [u8; 32] = [0; 32]
+    assert !asset_digest_verify(wrong, data)
+}
+
+test "asset plan positions and scoped digests" {
+    let graph = asset_graph_new(16)
+    let none: [u32; 4] = [ASSET_NONE, ASSET_NONE, ASSET_NONE, ASSET_NONE]
+    let record = asset_record(9, 2, 4, 8, none, 0)
+    record.digest = chupa.serialization.sha256(std.bytes.of_str("12345678"))
+    assert asset_graph_add(mut graph, record) == 0
+    let plan = asset_graph_plan(graph)
+    assert plan.ok && plan.order[0] == 0
+    assert graph.assets[0].offset == 4 && graph.assets[0].bytes == 8
+    assert asset_digest_verify(record.digest, std.bytes.of_str("12345678"))
+}

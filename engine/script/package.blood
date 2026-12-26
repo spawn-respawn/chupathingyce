@@ -1,0 +1,6 @@
+Package {
+    name: "chupa_script_blood"
+    version: "0.1.0"
+    entry: "chupa.script"
+    ffi: Ffi { symbols: [] }
+}

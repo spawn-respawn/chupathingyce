@@ -59,3 +59,165 @@ pub fn load_xad(path: str) -> AudioClip needs { std.sys.Fs } {
         catch { std.sys.IoError { .. } => return empty_clip() }
     decode_xad(data.view_of())
 }
+
+// Convert a decoded clip to interleaved stereo PCM at output_rate using the
+// reusable engine mixer (linear resampling, gain staging, saturation).
+pub fn render_clip(clip: AudioClip, output_rate: u32) -> Vec<i16> {
+    let empty = Vec.new<i16>()
+    if !clip.ready || clip.pcm.len() == 0 || clip.channels == 0 || output_rate == 0 {
+        return empty
+    }
+    let frames = clip.pcm.len() / clip.channels.to_u64()
+    if frames == 0 { return empty }
+    let out_frames = (frames * output_rate.to_u64() + clip.rate.to_u64() - 1) / clip.rate.to_u64()
+    if out_frames == 0 || out_frames > 4294967296 { return empty }
+    let stereo = Vec.with_capacity<i16>(frames * 2)
+    let i: u64 = 0
+    while i < frames {
+        if clip.channels == 1 {
+            let sample = clip.pcm[i]
+            stereo.push(sample)
+            stereo.push(sample)
+        } else {
+            stereo.push(clip.pcm[i * 2])
+            stereo.push(clip.pcm[i * 2 + 1])
+        }
+        i += 1
+    }
+    let out = Vec.with_capacity<i16>(out_frames * 2)
+    let j: u64 = 0
+    while j < out_frames * 2 {
+        out.push(0)
+        j += 1
+    }
+    let mixer = chupa.audio.mixer_new()
+    let voice = chupa.audio.mixer_start(mut mixer, 1, 0, clip.rate, frames, 1.0, 1.0)
+    if voice == chupa.audio.MIX_NONE { return Vec.new<i16>() }
+    let produced = chupa.audio.mixer_mix_voice(mut mixer, voice, output_rate, out_frames,
+        stereo.view_of(), mut out)
+    if produced != out_frames { return Vec.new<i16>() }
+    out
+}
+
+test "native mixer resamples mono clip into stereo output" {
+    let pcm = Vec.with_capacity<i16>(2)
+    pcm.push(1000)
+    pcm.push(2000)
+    let clip = AudioClip { pcm: pcm, rate: 22050, channels: 1, ready: true }
+    let out = render_clip(clip, 44100)
+    assert out.len() == 8
+    assert out[0] == 1000 && out[1] == 1000
+    assert out[2] == 1500 && out[3] == 1500
+    assert out[4] == 2000 && out[5] == 2000
+    assert out[6] == 2000 && out[7] == 2000
+}
+
+test "native mixer keeps stereo clips in phase" {
+    let pcm = Vec.with_capacity<i16>(4)
+    pcm.push(1000)
+    pcm.push(-1000)
+    pcm.push(2000)
+    pcm.push(-2000)
+    let clip = AudioClip { pcm: pcm, rate: 44100, channels: 2, ready: true }
+    let out = render_clip(clip, 44100)
+    assert out.len() == 4
+    assert out[0] == 1000 && out[1] == -1000
+    assert out[2] == 2000 && out[3] == -2000
+}
+
+fn clip_source_frames(clip: AudioClip) -> u64 {
+    if !clip.ready || clip.pcm.len() == 0 || clip.channels == 0 || clip.rate == 0 { 0 }
+    else { clip.pcm.len() / clip.channels.to_u64() }
+}
+
+fn clip_output_frames(clip: AudioClip, output_rate: u32) -> u64 {
+    let frames = clip_source_frames(clip)
+    if frames == 0 || output_rate == 0 { return 0 }
+    (frames * output_rate.to_u64() + clip.rate.to_u64() - 1) / clip.rate.to_u64()
+}
+
+fn clip_stereo(clip: AudioClip) -> Vec<i16> {
+    let frames = clip_source_frames(clip)
+    let stereo = Vec.with_capacity<i16>(frames * 2)
+    let i: u64 = 0
+    while i < frames {
+        if clip.channels == 1 {
+            let sample = clip.pcm[i]
+            stereo.push(sample)
+            stereo.push(sample)
+        } else {
+            stereo.push(clip.pcm[i * 2])
+            stereo.push(clip.pcm[i * 2 + 1])
+        }
+        i += 1
+    }
+    stereo
+}
+
+fn mix_one_cue(mut mixer: chupa.audio.Mixer, mut out: [i16], clip: AudioClip,
+               output_rate: u32) {
+    let frames = clip_source_frames(clip)
+    if frames == 0 || out.len() < 2 { return }
+    let stereo = clip_stereo(clip)
+    let voice = chupa.audio.mixer_start(mut mixer, 1, 0, clip.rate, frames, 1.0, 1.0)
+    if voice == chupa.audio.MIX_NONE { return }
+    let out_frames = out.len() / 2
+    let _ = chupa.audio.mixer_mix_voice(mut mixer, voice, output_rate, out_frames,
+        stereo.view_of(), mut out)
+}
+
+// Mix several cues triggered in the same tick through one mixer into a single
+// stereo buffer. mask bits: 0 pickup, 1 shot, 2 empty, 3 hit.
+pub fn render_cues(pickup: AudioClip, shot: AudioClip, empty: AudioClip, hit: AudioClip,
+                   mask: u32, output_rate: u32) -> Vec<i16> {
+    let empty_out = Vec.new<i16>()
+    if mask == 0 || output_rate == 0 { return empty_out }
+    let mut_size: u64 = 0
+    if mask & 1 != 0 {
+        let frames = clip_output_frames(pickup, output_rate)
+        if frames > mut_size { mut_size = frames }
+    }
+    if mask & 2 != 0 {
+        let frames = clip_output_frames(shot, output_rate)
+        if frames > mut_size { mut_size = frames }
+    }
+    if mask & 4 != 0 {
+        let frames = clip_output_frames(empty, output_rate)
+        if frames > mut_size { mut_size = frames }
+    }
+    if mask & 8 != 0 {
+        let frames = clip_output_frames(hit, output_rate)
+        if frames > mut_size { mut_size = frames }
+    }
+    if mut_size == 0 { return empty_out }
+    let out = Vec.with_capacity<i16>(mut_size * 2)
+    let j: u64 = 0
+    while j < mut_size * 2 {
+        out.push(0)
+        j += 1
+    }
+    let mixer = chupa.audio.mixer_new()
+    if mask & 1 != 0 { mix_one_cue(mut mixer, mut out, pickup, output_rate) }
+    if mask & 2 != 0 { mix_one_cue(mut mixer, mut out, shot, output_rate) }
+    if mask & 4 != 0 { mix_one_cue(mut mixer, mut out, empty, output_rate) }
+    if mask & 8 != 0 { mix_one_cue(mut mixer, mut out, hit, output_rate) }
+    out
+}
+
+test "native mixer sums simultaneous cues into one stream" {
+    let first = Vec.with_capacity<i16>(2)
+    first.push(1000)
+    first.push(-1000)
+    let second = Vec.with_capacity<i16>(2)
+    second.push(500)
+    second.push(500)
+    let pickup = AudioClip { pcm: first, rate: 44100, channels: 1, ready: true }
+    let shot = AudioClip { pcm: second, rate: 44100, channels: 1, ready: true }
+    let empty = empty_clip()
+    let hit = empty_clip()
+    let mixed = render_cues(pickup, shot, empty, hit, 3, 44100)
+    assert mixed.len() == 4
+    assert mixed[0] == 1500 && mixed[1] == 1500
+    assert mixed[2] == -500 && mixed[3] == -500
+    assert render_cues(pickup, shot, empty, hit, 0, 44100).len() == 0
+}

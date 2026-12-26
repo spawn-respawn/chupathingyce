@@ -105,7 +105,7 @@ pub fn state_init(state_addr: u64, regions_addr: u64, count: u64) -> u32 needs {
             1
 }
 
-fn stage_impl(state_addr: u64, views: [RegionView]) -> u32 needs { StateHost, std.Unsafe } {
+pub fn stage_impl(state_addr: u64, views: [RegionView]) -> u32 needs { StateHost, std.Unsafe } {
         if state_addr == 0 || views.len() == 0 { return 0 }
         let state = std.ffi.Ptr.from_raw<State>(state_addr).read_at(0)
         let mut_state = state
@@ -147,7 +147,7 @@ pub fn ffi_state_stage(state_addr: u64, views: [RegionView]) -> u32 {
     }
 }
 
-fn publish_impl(state_addr: u64) -> u32 needs { StateHost, std.Unsafe } {
+pub fn publish_impl(state_addr: u64) -> u32 needs { StateHost, std.Unsafe } {
         if state_addr == 0 { return 0 }
         let state = std.ffi.Ptr.from_raw<State>(state_addr).read_at(0)
         if state.ready == 0 { return 0 }

@@ -1,0 +1,128 @@
+namespace chupa.script
+
+// Event dispatch policy for the script VM. The VM emits typed (id, value)
+// events; the game installs bounded handler rules that map an event id to a
+// game action code, optionally scaling/biasing the value. No callbacks or
+// host symbols are required: the caller drains the resulting actions.
+
+pub const SCRIPT_HANDLER_MAX: u32 = 32
+pub const SCRIPT_ACTION_MAX: u32 = 32
+
+@repr(C) @derive(Copy)
+pub struct ScriptHandler {
+    event_id: u32,
+    action: u32,
+    scale: i64,
+    bias: i64,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScriptAction {
+    found: bool,
+    action: u32,
+    value: i64,
+}
+
+pub struct ScriptRouter {
+    handlers: [ScriptHandler; 32],
+    count: u32,
+}
+
+fn empty_handler() -> ScriptHandler {
+    ScriptHandler { event_id: 0, action: 0, scale: 1, bias: 0 }
+}
+
+fn empty_action() -> ScriptAction {
+    ScriptAction { found: false, action: 0, value: 0 }
+}
+
+pub fn script_router_new() -> ScriptRouter {
+    ScriptRouter { handlers: [empty_handler(); 32], count: 0 }
+}
+
+pub fn script_router_reset(mut router: ScriptRouter) {
+    let i: u64 = 0
+    while i < 32 {
+        router.handlers[i] = empty_handler()
+        i += 1
+    }
+    router.count = 0
+}
+
+pub fn script_router_add(mut router: ScriptRouter, event_id: u32, action: u32,
+                         scale: i64, bias: i64) -> bool {
+    if router.count >= SCRIPT_HANDLER_MAX || action == 0 { return false }
+    let i: u64 = 0
+    while i < router.count.to_u64() {
+        if router.handlers[i].event_id == event_id { return false }
+        i += 1
+    }
+    router.handlers[router.count.to_u64()] = ScriptHandler {
+        event_id: event_id, action: action, scale: scale, bias: bias,
+    }
+    router.count += 1
+    true
+}
+
+pub fn script_router_resolve(router: ScriptRouter, event: ScriptEvent) -> ScriptAction {
+    let i: u64 = 0
+    while i < router.count.to_u64() {
+        let handler = router.handlers[i]
+        if handler.event_id == event.id {
+            return ScriptAction {
+                found: true,
+                action: handler.action,
+                value: event.value * handler.scale + handler.bias,
+            }
+        }
+        i += 1
+    }
+    empty_action()
+}
+
+// Resolve every pending VM event into out actions (up to out.len()), then
+// clear the VM's event queue. Returns the number of written distinct actions.
+// Events with no handler are discarded.
+pub fn script_dispatch_all(router: ScriptRouter, mut vm: ScriptVm,
+                           mut out: [ScriptAction]) -> u32 {
+    let written: u32 = 0
+    let count = script_event_count(vm)
+    let i: u64 = 0
+    while i < count.to_u64() {
+        let resolved = script_router_resolve(router, script_event(vm, i.to_u32()))
+        if resolved.found && written.to_u64() < out.len() {
+            out[written.to_u64()] = resolved
+            written += 1
+        }
+        i += 1
+    }
+    script_clear_events(mut vm)
+    written
+}
+
+test "script dispatch maps events to actions and drains the queue" {
+    let code: [i64; 18] = [
+        OP_PUSH, 10, 0,
+        OP_EMIT, 5, 0,
+        OP_PUSH, 20, 0,
+        OP_EMIT, 9, 0,
+        OP_PUSH, 30, 0,
+        OP_EMIT, 5, 0,
+    ]
+    let vm = script_vm_new()
+    assert script_run(mut vm, code, 20).status == SCRIPT_OK
+    assert script_event_count(vm) == 3
+    let router = script_router_new()
+    assert script_router_add(mut router, 5, 100, 2, 1)
+    assert !script_router_add(mut router, 5, 101, 1, 0)
+    assert script_router_add(mut router, 9, 200, 1, -1)
+    let actions: [ScriptAction; 4] = [empty_action(); 4]
+    let written = script_dispatch_all(router, mut vm, mut actions)
+    assert written == 3
+    assert actions[0].found && actions[0].action == 100 && actions[0].value == 21
+    assert actions[1].action == 200 && actions[1].value == 19
+    assert actions[2].action == 100 && actions[2].value == 61
+    assert script_event_count(vm) == 0
+    let empty = script_router_resolve(router, ScriptEvent { id: 77, value: 1 })
+    assert !empty.found
+}

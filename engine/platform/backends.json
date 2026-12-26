@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "decision": "thin-c-objc-platform-bridges",
+  "rationale": "Blood owns the reusable engine policy and data formats. Window creation, device input, GPU command submission, audio device output and image decode remain thin C/Objective-C bridges so unsupported hosts keep a working C fallback and each platform can supply its native implementation. The engine never links a specific windowing, GPU or audio SDK.",
+  "contracts": [
+    {
+      "name": "window-input-time",
+      "header": "engine/platform/sdl_host.h",
+      "sources": [
+        "engine/platform/sdl_host.c"
+      ],
+      "symbols": [
+        "chupa_host_open",
+        "chupa_host_open_3d",
+        "chupa_host_open_3d_ex",
+        "chupa_host_relative_mouse",
+        "chupa_host_title",
+        "chupa_host_close",
+        "chupa_host_error",
+        "chupa_host_poll",
+        "chupa_host_now_ns",
+        "chupa_host_yield",
+        "chupa_host_clear",
+        "chupa_host_box",
+        "chupa_host_present"
+      ]
+    },
+    {
+      "name": "scene-renderer",
+      "header": "engine/render/renderer3.h",
+      "sources": [
+        "engine/platform/renderer_open.inc",
+        "engine/platform/metal_renderer.m",
+        "engine/platform/vulkan_renderer.c"
+      ],
+      "symbols": [
+        "chupa_renderer3_skinned",
+        "chupa_renderer3_draw_poses",
+        "chupa_renderer3_scene",
+        "chupa_renderer3_stats",
+        "chupa_renderer3_open",
+        "chupa_renderer3_draw",
+        "chupa_renderer3_draw_at",
+        "chupa_renderer3_capture_poses",
+        "chupa_renderer3_capture",
+        "chupa_renderer3_close"
+      ]
+    },
+    {
+      "name": "audio-device",
+      "header": "engine/platform/host_audio.h",
+      "sources": [
+        "engine/platform/sdl_audio.c"
+      ],
+      "symbols": [
+        "chupa_audio_device_open",
+        "chupa_audio_device_close",
+        "chupa_audio_stream_open",
+        "chupa_audio_stream_play",
+        "chupa_audio_stream_close"
+      ]
+    },
+    {
+      "name": "scene-import",
+      "header": "engine/platform/glb.h",
+      "sources": [
+        "engine/platform/glb.c",
+        "engine/platform/glb_motion.c"
+      ],
+      "symbols": [
+        "chupa_glb_load",
+        "chupa_glb_source",
+        "chupa_glb_memory",
+        "chupa_glb_memory_images",
+        "chupa_glb_load_images",
+        "chupa_glb_free",
+        "chupa_glb_load_motion",
+        "chupa_glb_motion_free",
+        "chupa_glb_sample"
+      ]
+    },
+    {
+      "name": "world-catalog-io",
+      "header": "engine/platform/world_catalog.h",
+      "sources": [
+        "engine/platform/world_catalog.c"
+      ],
+      "symbols": [
+        "world_load"
+      ]
+    }
+  ],
+  "host_sdk_inputs": [
+    "SDL3 video, input and audio (engine/platform/sdl_host.c, sdl_audio.c)",
+    "Metal / Objective-C (engine/platform/metal_renderer.m, engine/platform/shaders)",
+    "Vulkan / SPIR-V (engine/platform/vulkan_renderer.c, engine/platform/shaders)",
+    "stb_image for PNG/JPEG fallback (host bridge only; KTX2 decodes in Blood)"
+  ]
+}
