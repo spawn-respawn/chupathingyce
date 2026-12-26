@@ -194,6 +194,8 @@ jobs:
           downloads-key: ${{ hashFiles('tools/ffmpeg_build.py', 'tools/linux_sysroot.py', 'tools/bgfx_build.py', 'tools/bgfx-patches/**') }}
       - name: Extension and math header tests
         run: python3 -m pytest -q tools/test_features.py tools/test_linux_math.py
+      - name: Blood reference manifest
+        run: python3 tools/blood_manifest.py check
       - name: Debug
         if: env.BUILD_DEBUG == 'true'
         run: python3 tools/ci_build.py linux debug

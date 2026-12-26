@@ -4,6 +4,27 @@
 
 The migration order, source audit and initial serialization/asset-reader checkpoint are tracked in [BLOOD_ROADMAP.md](BLOOD_ROADMAP.md). New reusable engine policy and asset conversion belong in Blood where the supported compiler permits; C/C++/Objective-C remain thin platform bridges or temporary compatibility/differential implementations with a concrete need.
 
+## Reference manifest
+
+`tools/blood_manifest.json` pins each `.blood` implementation against the C/header
+files (and, where no C counterpart exists, the Python reference files) it was
+planned or ported from. `status` records `extracted` (C reference is already in
+`engine/`), `not-extracted` (C reference still lives outside `engine/`), or
+`no-c-reference` (new Blood-only helper or Python-backed converter).
+
+```sh
+python3 tools/blood_manifest.py check
+python3 tools/blood_manifest.py list --not-extracted
+python3 tools/blood_manifest.py list --no-c-reference
+python3 tools/blood_manifest.py review
+python3 tools/blood_manifest.py accept <blood-or-reference>
+```
+
+`check` fails whenever a pinned reference changes. Review the diff, update the
+Blood implementation and differential tests, then `accept` records the new blob
+ids. Accepting a hash never runs tests and is not a parity proof; the C fallback
+and test fixtures remain the behavioral reference.
+
 ## Native serialization and Xbox v5 import
 
 From the repository root on the supported macOS arm64 host:
