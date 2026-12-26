@@ -1,0 +1,332 @@
+namespace chupa.halo
+
+// Recovered goal-output mapping and native root evaluators (port of
+// games/halo/features/bots/bot_decision.c and the temporary CE goal supplier
+// bot_goal_policy_ce.c). Selection/gating stays a separate adapter because it
+// takes a caller callback.
+
+pub const BOT_BEHAVIOR_COUNT: u32 = 16
+pub const BOT_GOAL_OUTPUT_COUNT: u32 = 14
+
+// Behavior leaves (BOT_BEHAVIOR_COUNT is _bot_leaf_avoid; scores index leaf-1).
+pub const BOT_LEAF_NONE: u32 = 0
+pub const BOT_LEAF_RETREAT: u32 = 1
+pub const BOT_LEAF_FIGHT: u32 = 2
+pub const BOT_LEAF_ROAM: u32 = 3
+pub const BOT_LEAF_ACQUIRE_WEAPON: u32 = 4
+pub const BOT_LEAF_VEHICLE: u32 = 5
+pub const BOT_LEAF_TAKE: u32 = 6
+pub const BOT_LEAF_ACQUIRE_EQUIPMENT: u32 = 7
+pub const BOT_LEAF_ENTER_VEHICLE: u32 = 8
+pub const BOT_LEAF_DELIVER: u32 = 9
+pub const BOT_LEAF_RETURN: u32 = 10
+pub const BOT_LEAF_GUARD: u32 = 11
+pub const BOT_LEAF_HUNT: u32 = 12
+pub const BOT_LEAF_HOLD: u32 = 13
+pub const BOT_LEAF_REACH: u32 = 14
+pub const BOT_LEAF_HIDE: u32 = 15
+pub const BOT_LEAF_AVOID: u32 = 16
+
+// Goal outputs.
+pub const BOT_GOAL_TRAVERSAL: u32 = 0
+pub const BOT_GOAL_WEAPON: u32 = 1
+pub const BOT_GOAL_PICKUP: u32 = 2
+pub const BOT_GOAL_DELIVER: u32 = 3
+pub const BOT_GOAL_UNUSED_FIGHT: u32 = 4
+pub const BOT_GOAL_GUARD: u32 = 5
+pub const BOT_GOAL_EQUIPMENT: u32 = 6
+pub const BOT_GOAL_INTERACT: u32 = 7
+pub const BOT_GOAL_HIDE: u32 = 8
+pub const BOT_GOAL_PASSENGER_ENTER: u32 = 9
+pub const BOT_GOAL_HUNT: u32 = 10
+pub const BOT_GOAL_CONTEST: u32 = 11
+pub const BOT_GOAL_PASSENGER_RIDE: u32 = 12
+pub const BOT_GOAL_DRIVER_ENTER: u32 = 13
+
+// Ambition kinds (bot_ambitions.h).
+pub const BOT_AMBITION_NONE: u32 = 0
+pub const BOT_AMBITION_TAKE: u32 = 1
+pub const BOT_AMBITION_DELIVER: u32 = 2
+pub const BOT_AMBITION_GUARD: u32 = 3
+pub const BOT_AMBITION_HOLD: u32 = 4
+pub const BOT_AMBITION_HUNT: u32 = 5
+pub const BOT_AMBITION_REACH: u32 = 6
+pub const BOT_AMBITION_RETURN: u32 = 7
+pub const BOT_AMBITION_HIDE: u32 = 8
+
+@repr(C) @derive(Copy)
+pub struct BotUtilityTuning {
+    vehicle: f32,
+    roam: f32,
+    scavenge_weapon: f32,
+    scavenge_powerup: f32,
+    scavenge_vehicle: f32,
+    scavenge_in_reach: f32,
+    scavenge_distance: chupa.ai.UtilityCurve,
+    scavenge_vehicle_distance: chupa.ai.UtilityCurve,
+    confidence_weights: [f32; 4],
+    teammate_radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotDecisionInputs {
+    confidence: f32,
+    shields: f32,
+    seated: bool,
+    navigation_only: bool,
+    danger: bool,
+    fight_disabled: bool,
+    playfighting: bool,
+    objective_valid: bool,
+    objective_kind: u32,
+    objective_value: f32,
+    target_known: bool,
+    target_source: u32,
+    target_distance: f32,
+    retreat_allowed: bool,
+    opportunity_relevant: bool,
+    opportunity_vehicle: bool,
+    opportunity_powerup: bool,
+    opportunity_in_reach: bool,
+    opportunity_distance_known: bool,
+    opportunity_distance: f32,
+    offered_ride: bool,
+}
+
+fn linear_curve(x0: f32, x1: f32, y0: f32, y1: f32) -> chupa.ai.UtilityCurve {
+    chupa.ai.UtilityCurve {
+        kind: 1, x0: x0, x1: x1, y0: y0, y1: y1, power: 0,
+    }
+}
+
+pub fn bot_decision_default_tuning() -> BotUtilityTuning {
+    BotUtilityTuning {
+        vehicle: 0.95, roam: 0.15, scavenge_weapon: 0.6, scavenge_powerup: 0.8,
+        scavenge_vehicle: 0.75, scavenge_in_reach: 0.95,
+        scavenge_distance: linear_curve(30.0, 0.0, 0.45, 1.0),
+        scavenge_vehicle_distance: linear_curve(35.0, 0.0, 0.2, 1.0),
+        confidence_weights: [3.0, 2.0, 1.0, 1.0],
+        teammate_radius: 15.0,
+    }
+}
+
+pub fn bot_decision_empty_inputs() -> BotDecisionInputs {
+    BotDecisionInputs {
+        confidence: 0.0, shields: 0.0, seated: false, navigation_only: false,
+        danger: false, fight_disabled: false, playfighting: false,
+        objective_valid: false, objective_kind: BOT_AMBITION_NONE,
+        objective_value: 0.0, target_known: false, target_source: 0,
+        target_distance: 0.0, retreat_allowed: false,
+        opportunity_relevant: false, opportunity_vehicle: false,
+        opportunity_powerup: false, opportunity_in_reach: false,
+        opportunity_distance_known: false, opportunity_distance: 0.0,
+        offered_ride: false,
+    }
+}
+
+pub fn bot_decision_objective_leaf(kind: u32) -> u32 {
+    if kind == BOT_AMBITION_TAKE { BOT_LEAF_TAKE }
+    else if kind == BOT_AMBITION_DELIVER { BOT_LEAF_DELIVER }
+    else if kind == BOT_AMBITION_RETURN { BOT_LEAF_RETURN }
+    else if kind == BOT_AMBITION_GUARD { BOT_LEAF_GUARD }
+    else if kind == BOT_AMBITION_HUNT { BOT_LEAF_HUNT }
+    else if kind == BOT_AMBITION_HOLD { BOT_LEAF_HOLD }
+    else if kind == BOT_AMBITION_REACH { BOT_LEAF_REACH }
+    else if kind == BOT_AMBITION_HIDE { BOT_LEAF_HIDE }
+    else { BOT_LEAF_NONE }
+}
+
+pub fn bot_decision_pickup_leaf(vehicle: bool, equipment: bool) -> u32 {
+    if vehicle { BOT_LEAF_ENTER_VEHICLE }
+    else if equipment { BOT_LEAF_ACQUIRE_EQUIPMENT }
+    else { BOT_LEAF_ACQUIRE_WEAPON }
+}
+
+pub fn bot_decision_is_objective_leaf(leaf: u32) -> bool {
+    leaf == BOT_LEAF_TAKE || (leaf >= BOT_LEAF_DELIVER && leaf <= BOT_LEAF_HIDE)
+}
+
+pub fn bot_decision_is_pickup_leaf(leaf: u32) -> bool {
+    leaf == BOT_LEAF_ACQUIRE_WEAPON || leaf == BOT_LEAF_ACQUIRE_EQUIPMENT ||
+        leaf == BOT_LEAF_ENTER_VEHICLE
+}
+
+fn decision_objective_output(kind: u32) -> u32 {
+    if kind == BOT_AMBITION_TAKE || kind == BOT_AMBITION_RETURN { BOT_GOAL_PICKUP }
+    else if kind == BOT_AMBITION_DELIVER { BOT_GOAL_DELIVER }
+    else if kind == BOT_AMBITION_GUARD { BOT_GOAL_GUARD }
+    else if kind == BOT_AMBITION_HUNT { BOT_GOAL_HUNT }
+    else if kind == BOT_AMBITION_HIDE { BOT_GOAL_HIDE }
+    else { BOT_GOAL_TRAVERSAL }
+}
+
+pub fn bot_decision_evaluate(inputs: BotDecisionInputs, outputs: [f32]) -> [f32; 16] {
+    let scores: [f32; 16] = [0.0; 16]
+    scores[BOT_LEAF_RETREAT.to_u64() - 1] = -2.0
+    if inputs.seated {
+        scores[BOT_LEAF_VEHICLE.to_u64() - 1] = slot(outputs, BOT_GOAL_PASSENGER_RIDE)
+        return scores
+    }
+    scores[BOT_LEAF_ROAM.to_u64() - 1] = slot(outputs, BOT_GOAL_TRAVERSAL)
+    let objective = bot_decision_objective_leaf(inputs.objective_kind)
+    if inputs.objective_valid && objective != BOT_LEAF_NONE {
+        scores[objective.to_u64() - 1] =
+            slot(outputs, decision_objective_output(inputs.objective_kind))
+        if inputs.objective_kind == BOT_AMBITION_HOLD ||
+            inputs.objective_kind == BOT_AMBITION_REACH {
+            scores[BOT_LEAF_ROAM.to_u64() - 1] = 0.0
+        }
+    }
+    if inputs.opportunity_relevant {
+        let pickup = bot_decision_pickup_leaf(inputs.opportunity_vehicle,
+            inputs.opportunity_powerup)
+        let goal = if inputs.opportunity_vehicle { BOT_GOAL_DRIVER_ENTER }
+            else if inputs.opportunity_powerup { BOT_GOAL_EQUIPMENT }
+            else { BOT_GOAL_WEAPON }
+        scores[pickup.to_u64() - 1] = slot(outputs, goal)
+    }
+    if inputs.navigation_only { return scores }
+    scores[BOT_LEAF_FIGHT.to_u64() - 1] =
+        if inputs.fight_disabled { -2.0 }
+        else if inputs.target_known {
+            if inputs.playfighting { 2.0 } else { 0.5 }
+        } else { 0.0 }
+    scores[BOT_LEAF_AVOID.to_u64() - 1] = if inputs.danger { 0.9 } else { 0.0 }
+    scores
+}
+
+fn slot(values: [f32], index: u32) -> f32 {
+    let i = index.to_u64()
+    if i < values.len() { values[i] } else { 0.0 }
+}
+
+pub fn bot_goal_policy_objective_value(kind: u32) -> f32 {
+    if kind == BOT_AMBITION_DELIVER { 1.0 }
+    else if kind == BOT_AMBITION_RETURN { 0.99 }
+    else if kind == BOT_AMBITION_HUNT { 0.985 }
+    else if kind == BOT_AMBITION_TAKE { 0.97 }
+    else if kind == BOT_AMBITION_GUARD { 0.65 }
+    else { 0.0 }
+}
+
+fn policy_pickup(tuning: BotUtilityTuning, inputs: BotDecisionInputs) -> f32 {
+    if !inputs.opportunity_relevant || !inputs.opportunity_distance_known { return 0.0 }
+    if inputs.opportunity_in_reach { return tuning.scavenge_in_reach }
+    let mut_value = if inputs.opportunity_powerup {
+        tuning.scavenge_powerup
+    } else { tuning.scavenge_weapon }
+    let mut_curve = tuning.scavenge_distance
+    if inputs.opportunity_vehicle {
+        mut_value = tuning.scavenge_vehicle
+        mut_curve = tuning.scavenge_vehicle_distance
+    }
+    mut_value * chupa.ai.curve_evaluate(mut_curve, inputs.opportunity_distance)
+}
+
+pub fn bot_goal_policy_outputs(tuning: BotUtilityTuning,
+                               inputs: BotDecisionInputs) -> [f32; 14] {
+    let outputs: [f32; 14] = [0.0; 14]
+    outputs[BOT_GOAL_TRAVERSAL.to_u64()] = tuning.roam
+    outputs[BOT_GOAL_PASSENGER_RIDE.to_u64()] = tuning.vehicle
+    if inputs.objective_valid {
+        if inputs.objective_kind == BOT_AMBITION_TAKE ||
+            inputs.objective_kind == BOT_AMBITION_RETURN {
+            outputs[BOT_GOAL_PICKUP.to_u64()] = inputs.objective_value
+        } else if inputs.objective_kind == BOT_AMBITION_DELIVER {
+            outputs[BOT_GOAL_DELIVER.to_u64()] = inputs.objective_value
+        } else if inputs.objective_kind == BOT_AMBITION_GUARD {
+            outputs[BOT_GOAL_GUARD.to_u64()] = inputs.objective_value
+        } else if inputs.objective_kind == BOT_AMBITION_HUNT {
+            outputs[BOT_GOAL_HUNT.to_u64()] = inputs.objective_value
+        } else if inputs.objective_kind == BOT_AMBITION_HIDE {
+            outputs[BOT_GOAL_HIDE.to_u64()] = inputs.objective_value
+        } else {
+            outputs[BOT_GOAL_TRAVERSAL.to_u64()] = inputs.objective_value
+        }
+    }
+    let carrier = inputs.objective_valid &&
+        inputs.objective_kind == BOT_AMBITION_DELIVER
+    let mut_pickup = policy_pickup(tuning, inputs)
+    if inputs.opportunity_vehicle && !carrier {
+        if inputs.offered_ride {
+            mut_pickup = 1.0
+        } else if inputs.objective_valid && inputs.objective_kind != BOT_AMBITION_GUARD {
+            mut_pickup = inputs.objective_value
+        }
+    }
+    if carrier || inputs.navigation_only { mut_pickup = 0.0 }
+    let goal = if inputs.opportunity_vehicle { BOT_GOAL_DRIVER_ENTER }
+        else if inputs.opportunity_powerup { BOT_GOAL_EQUIPMENT }
+        else { BOT_GOAL_WEAPON }
+    outputs[goal.to_u64()] = mut_pickup
+    outputs
+}
+
+pub fn bot_decision_score(inputs: BotDecisionInputs) -> [f32; 16] {
+    let outputs = bot_goal_policy_outputs(bot_decision_default_tuning(), inputs)
+    bot_decision_evaluate(inputs, outputs)
+}
+
+test "bot decision split evaluates goals and native fight" {
+    let outputs: [f32; 14] = [0.0; 14]
+    outputs[BOT_GOAL_TRAVERSAL.to_u64()] = 0.15
+    outputs[BOT_GOAL_UNUSED_FIGHT.to_u64()] = 99.0
+    let inputs = bot_decision_empty_inputs()
+    inputs.target_known = true
+    inputs.confidence = 1.0
+    inputs.target_distance = 100.0
+    let scores = bot_decision_evaluate(inputs, outputs)
+    assert scores[BOT_LEAF_FIGHT.to_u64() - 1] == 0.5
+    assert scores[BOT_LEAF_RETREAT.to_u64() - 1] == -2.0
+    inputs.playfighting = true
+    assert bot_decision_evaluate(inputs, outputs)[BOT_LEAF_FIGHT.to_u64() - 1] == 2.0
+    inputs.fight_disabled = true
+    assert bot_decision_evaluate(inputs, outputs)[BOT_LEAF_FIGHT.to_u64() - 1] == -2.0
+    inputs.fight_disabled = false
+    inputs.playfighting = false
+    inputs.objective_valid = true
+    inputs.objective_kind = BOT_AMBITION_TAKE
+    outputs[BOT_GOAL_PICKUP.to_u64()] = 0.8
+    inputs.danger = true
+    let scores = bot_decision_evaluate(inputs, outputs)
+    assert scores[BOT_LEAF_TAKE.to_u64() - 1] == 0.8
+    assert scores[BOT_LEAF_FIGHT.to_u64() - 1] == 0.5
+    assert scores[BOT_LEAF_AVOID.to_u64() - 1] == 0.9
+    inputs.objective_kind = BOT_AMBITION_DELIVER
+    outputs[BOT_GOAL_DELIVER.to_u64()] = 1.2
+    let delivered = bot_decision_evaluate(inputs, outputs)
+    assert delivered[BOT_LEAF_DELIVER.to_u64() - 1] == 1.2
+    assert delivered[BOT_LEAF_TAKE.to_u64() - 1] == 0.0
+    inputs.navigation_only = true
+    let nav = bot_decision_evaluate(inputs, outputs)
+    assert nav[BOT_LEAF_FIGHT.to_u64() - 1] == 0.0
+    assert nav[BOT_LEAF_AVOID.to_u64() - 1] == 0.0
+}
+
+test "bot goal policy maps objectives and CE constraints" {
+    let inputs = bot_decision_empty_inputs()
+    inputs.objective_valid = true
+    inputs.objective_value = 0.97
+    inputs.target_known = true
+    let tuning = bot_decision_default_tuning()
+    let kind: u32 = 1
+    while kind < 9 {
+        inputs.objective_kind = kind
+        let leaf = bot_decision_objective_leaf(kind)
+        let outputs = bot_goal_policy_outputs(tuning, inputs)
+        let scores = bot_decision_evaluate(inputs, outputs)
+        assert scores[leaf.to_u64() - 1] == 0.97
+        assert scores[BOT_LEAF_FIGHT.to_u64() - 1] == 0.5
+        kind += 1
+    }
+    inputs.opportunity_relevant = true
+    inputs.opportunity_vehicle = true
+    inputs.offered_ride = true
+    inputs.objective_kind = BOT_AMBITION_DELIVER
+    let carrier = bot_decision_score(inputs)
+    assert carrier[BOT_LEAF_ENTER_VEHICLE.to_u64() - 1] == 0.0
+    assert carrier[BOT_LEAF_DELIVER.to_u64() - 1] == 0.97
+    assert bot_decision_pickup_leaf(false, true) == BOT_LEAF_ACQUIRE_EQUIPMENT
+    assert bot_decision_objective_leaf(99) == BOT_LEAF_NONE
+    assert bot_goal_policy_objective_value(BOT_AMBITION_DELIVER) == 1.0
+}

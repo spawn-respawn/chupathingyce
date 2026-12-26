@@ -1337,6 +1337,23 @@
         "games/halo/features/bots/bot_ballistics.h": "9f695acb3be5560479c90e5b619a511cccfca562"
       }
     },
+    "games/halo/blood/bot_decision.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_decision.c",
+        "games/halo/features/bots/bot_decision.h",
+        "games/halo/features/bots/bot_goal_policy_ce.c",
+        "games/halo/features/bots/bot_goal_policy_ce.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_decision.c": "1186f7c4ef523a813f914130ba61b34ae6650c30",
+        "games/halo/features/bots/bot_decision.h": "632f8fbf60ea7221630e02951fe7d68c8bce5149",
+        "games/halo/features/bots/bot_goal_policy_ce.c": "dce7f32d6f02d9eba8b54460c21bc219a62e25d5",
+        "games/halo/features/bots/bot_goal_policy_ce.h": "72000c20771c9fda3c826eac1624f7c8b4c83fe9"
+      }
+    },
     "games/halo/blood/bot_movement.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1380,6 +1397,19 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "games/halo/blood/script_frames.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/state/script_frames.c",
+        "games/halo/state/script_frames.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/state/script_frames.c": "1b6b91dd826510b8ce091a9e865ca209f3d35362",
+        "games/halo/state/script_frames.h": "d8156a8f21c1afcd246df4b9cf30ec1d9004b2e0"
+      }
     },
     "games/halo/blood/state_clock.blood": {
       "kind": "implementation",

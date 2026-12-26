@@ -1,0 +1,209 @@
+namespace chupa.halo
+
+// Halo script thread frame row translation (port of halo_script_frames from
+// games/halo/state/script_frames.c). Pointer fields are row/globals offsets
+// on the wire; save encodes them relative to the source bases and stage
+// rebases them to the destination pool.
+
+pub const HS_TOP: u64 = 16
+pub const HS_RESULT: u64 = 24
+pub const HS_STACK: u64 = 28
+pub const HS_STACK_BYTES: u64 = 2048
+pub const HS_ROW: u64 = 2080
+pub const HS_PREVIOUS: u64 = 0
+pub const HS_EXPRESSION: u64 = 8
+pub const HS_DEST: u64 = 16
+pub const HS_SIZE: u64 = 24
+pub const HS_DATA: u64 = 26
+pub const HS_FRAME: u64 = 32
+
+const STACK_V1: u64 = 0x4853310000000000
+const GLOBAL_TAG: u64 = 0x10000
+
+@repr(C) @derive(Copy)
+pub struct ScriptFrameBases {
+    row: u64,
+    globals: u64,
+    legacy_row: u64,
+    legacy_globals: u64,
+    global_count: u32,
+}
+
+fn get_u64(data: [u8], at: u64) -> u64 {
+    let value: u64 = 0
+    let i: u64 = 0
+    while i < 8 {
+        value = value | (data[at + i].to_u64() << (8 * i))
+        i += 1
+    }
+    value
+}
+
+fn put_u64(mut data: [u8], at: u64, value: u64) {
+    let i: u64 = 0
+    while i < 8 {
+        data[at + i] = ((value >> (8 * i)) & 255).to_u8()
+        i += 1
+    }
+}
+
+fn get_u16(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8)
+}
+
+fn sub_or_huge(a: u64, b: u64) -> u64 {
+    if a < b { 0xffffffffffffffff } else { a - b }
+}
+
+pub fn halo_script_frames(mut dst: [u8], src: [u8],
+                          bases: ScriptFrameBases, save: bool) -> bool {
+    if dst.len() < HS_ROW || src.len() < HS_ROW || src[2] >= 3 ||
+        (src[3] & 0xf8) != 0 || bases.global_count.to_u64() > 1024 {
+        return false
+    }
+    let top = get_u64(src, HS_TOP)
+    let encoded = !save && (top >> 32) == (STACK_V1 >> 32)
+    let base = if save { bases.row } else { bases.legacy_row }
+    let globals = if save { bases.globals } else { bases.legacy_globals }
+    if !encoded && base == 0 { return false }
+    let cursor_base = if encoded { top - STACK_V1 } else { top - base }
+    if cursor_base < HS_STACK ||
+        cursor_base > HS_STACK + HS_STACK_BYTES - HS_FRAME {
+        return false
+    }
+    let i: u64 = 0
+    while i < HS_ROW {
+        dst[i] = 0
+        i += 1
+    }
+    i = 0
+    while i < HS_TOP {
+        dst[i] = src[i]
+        i += 1
+    }
+    i = 0
+    while i < 4 {
+        dst[HS_RESULT + i] = src[HS_RESULT + i]
+        i += 1
+    }
+    put_u64(mut dst, HS_TOP, if save { STACK_V1 } else { bases.row } + cursor_base)
+    let mut_cursor = cursor_base
+    let mut_child: u64 = 0
+    while true {
+        let size = get_u16(src, mut_cursor + HS_SIZE).to_u64()
+        if size > HS_STACK + HS_STACK_BYTES - mut_cursor - HS_DATA ||
+            (mut_child != 0 && mut_cursor + HS_FRAME + size != mut_child) {
+            return false
+        }
+        let j: u64 = 0
+        while j < 4 {
+            dst[mut_cursor + HS_EXPRESSION + j] = src[mut_cursor + HS_EXPRESSION + j]
+            j += 1
+        }
+        j = 0
+        while j < 2 + size {
+            dst[mut_cursor + HS_SIZE + j] = src[mut_cursor + HS_SIZE + j]
+            j += 1
+        }
+        if mut_child != 0 {
+            let dest = get_u64(src, mut_cursor + HS_DEST)
+            let local = if encoded { dest } else { sub_or_huge(dest, base) }
+            let global = if encoded { sub_or_huge(dest, GLOBAL_TAG) }
+                else if dest < globals + 4 { 0xffffffffffffffff } else { (dest - globals - 4) / 8 }
+            if local == HS_RESULT ||
+                (size >= 4 && local >= mut_cursor + HS_DATA &&
+                 local <= mut_cursor + HS_DATA + size - 4) {
+                put_u64(mut dst, mut_cursor + HS_DEST,
+                    (if save { 0 } else { bases.row }) + local)
+            } else if global < bases.global_count.to_u64() &&
+                (encoded || (globals != 0 && dest == globals + global * 8 + 4)) {
+                put_u64(mut dst, mut_cursor + HS_DEST,
+                    if save { GLOBAL_TAG + global } else { bases.globals + global * 8 + 4 })
+            } else {
+                return false
+            }
+        }
+        let previous = get_u64(src, mut_cursor + HS_PREVIOUS)
+        if mut_cursor == HS_STACK { return previous == 0 }
+        let rebased = if encoded { previous } else { previous - base }
+        if rebased < HS_STACK || rebased > mut_cursor - HS_FRAME ||
+            mut_cursor < HS_STACK + HS_FRAME {
+            return false
+        }
+        put_u64(mut dst, mut_cursor + HS_PREVIOUS,
+            (if save { 0 } else { bases.row }) + rebased)
+        mut_child = mut_cursor
+        mut_cursor = rebased
+    }
+    false
+}
+
+test "script frames save and stage rebase pointer fields" {
+    let live: [u8; 2080] = [0; 2080]
+    live[0] = 1
+    let image: [u8; 2080] = [0; 2080]
+    let moved: [u8; 2080] = [0; 2080]
+    let again: [u8; 2080] = [0; 2080]
+    let globals: [u8; 16] = [0; 16]
+    let relocated: [u8; 16] = [0; 16]
+    let a = ScriptFrameBases {
+        row: 0x100000, globals: 0x200000, legacy_row: 0, legacy_globals: 0, global_count: 2,
+    }
+    let b = ScriptFrameBases {
+        row: 0x300000, globals: 0x400000, legacy_row: a.row, legacy_globals: a.globals,
+        global_count: 2,
+    }
+    let parent: u64 = HS_STACK + HS_FRAME + 4
+    let leaf: u64 = parent + HS_FRAME + 7
+    live[HS_STACK + HS_SIZE] = 4
+    live[parent + HS_SIZE] = 7
+    put_u64(mut live, HS_TOP, a.row + leaf)
+    put_u64(mut live, leaf, a.row + parent)
+    put_u64(mut live, parent, a.row + HS_STACK)
+    put_u64(mut live, HS_STACK + HS_DEST, a.globals + 12)
+    put_u64(mut live, parent + HS_DEST, a.row + parent + HS_DATA + 3)
+    put_u64(mut live, leaf + HS_DEST, 0xffffffffffffffff)
+    assert halo_script_frames(mut image, live, a, true)
+    assert halo_script_frames(mut moved, live, b, false)
+    let i: u64 = 0
+    while i < 2080 {
+        live[i] = 0xdd
+        i += 1
+    }
+    assert halo_script_frames(mut moved, image, b, false)
+    assert get_u64(moved, HS_TOP) == b.row + leaf
+    assert get_u64(moved, leaf) == b.row + parent
+    assert get_u64(moved, parent + HS_DEST) == b.row + parent + HS_DATA + 3
+    assert get_u64(moved, HS_STACK + HS_DEST) == b.globals + 12
+    assert get_u64(moved, leaf + HS_DEST) == 0
+    assert halo_script_frames(mut again, moved, b, true)
+    let diff: u64 = 0
+    i = 0
+    while i < 2080 {
+        if again[i] != image[i] { diff += 1 }
+        i += 1
+    }
+    assert diff == 0
+    // Invalid destinations and stack sizes are rejected.
+    put_u64(mut again, leaf, leaf)
+    assert !halo_script_frames(mut moved, again, b, false)
+}
+
+test "script frames reject malformed headers and globals" {
+    let image: [u8; 2080] = [0; 2080]
+    let out: [u8; 2080] = [0; 2080]
+    image[2] = 3
+    let bases = ScriptFrameBases {
+        row: 0x100000, globals: 0x200000, legacy_row: 0x100000, legacy_globals: 0x200000,
+        global_count: 1,
+    }
+    assert !halo_script_frames(mut out, image, bases, true)
+    image[2] = 0
+    image[3] = 8
+    assert !halo_script_frames(mut out, image, bases, true)
+    image[3] = 0
+    put_u64(mut image, HS_TOP, 0xffffffffffffffff)
+    assert !halo_script_frames(mut out, image, bases, false)
+    let small: [u8; 16] = [0; 16]
+    assert !halo_script_frames(mut out, small, bases, true)
+}

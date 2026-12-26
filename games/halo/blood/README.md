@@ -19,6 +19,11 @@ Migrated:
   escape-candidate ordering and map row validation helper
   (`games/halo/features/bots/bot_movement.c`, `games/halo/state/map_arrays.c`).
 - `map_arrays.blood` — generation-table row validation from `map_arrays.c`.
+- `bot_decision.blood` — behaviour leaf/goal output mapping, native root
+  evaluator split, temporary CE goal supplier (`bot_decision.c`,
+  `bot_goal_policy_ce.c`).
+- `script_frames.blood` — script thread row frame save/stage pointer rebasing
+  and validation (`state/script_frames.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 
