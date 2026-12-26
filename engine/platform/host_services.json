@@ -3,6 +3,96 @@
   "comment": "Frozen host boundary for the standalone Blood engine. Regenerate with tools/engine_boundaries.py --update.",
   "services": [
     {
+      "service": "AppHost",
+      "file": "engine/app/host.blood",
+      "functions": [
+        {
+          "name": "open_window",
+          "symbol": "chupa_app_open_window",
+          "params": "title: [u8], width: u32, height: u32, hidden: bool",
+          "returns": "u64"
+        },
+        {
+          "name": "close_window",
+          "symbol": "chupa_app_close_window",
+          "params": "host: u64",
+          "returns": "()"
+        },
+        {
+          "name": "renderer_open",
+          "symbol": "chupa_app_renderer_open",
+          "params": "host: u64, scene: [chupa.platform.GlbScene], readback: bool",
+          "returns": "u64"
+        },
+        {
+          "name": "renderer_draw",
+          "symbol": "chupa_app_renderer_draw",
+          "params": "renderer: u64, eye_x: f32, eye_y: f32, eye_z: f32, yaw: f32, pitch: f32, fov: f32, near_z: f32, far_z: f32, poses: [chupa.render.SubDrawPose]",
+          "returns": "bool"
+        },
+        {
+          "name": "renderer_capture",
+          "symbol": "chupa_app_renderer_capture",
+          "params": "renderer: u64, eye_x: f32, eye_y: f32, eye_z: f32, yaw: f32, pitch: f32, fov: f32, near_z: f32, far_z: f32, poses: [chupa.render.SubDrawPose], path: [u8]",
+          "returns": "bool"
+        },
+        {
+          "name": "renderer_close",
+          "symbol": "chupa_app_renderer_close",
+          "params": "renderer: u64",
+          "returns": "()"
+        },
+        {
+          "name": "now_ns",
+          "symbol": "chupa_app_now_ns",
+          "params": "",
+          "returns": "u64"
+        },
+        {
+          "name": "yield_ms",
+          "symbol": "chupa_app_yield_ms",
+          "params": "milliseconds: u32",
+          "returns": "()"
+        },
+        {
+          "name": "poll_input",
+          "symbol": "chupa_app_poll_input",
+          "params": "mut out: [AppInput]",
+          "returns": "()"
+        },
+        {
+          "name": "audio_open",
+          "symbol": "chupa_app_audio_open",
+          "params": "",
+          "returns": "bool"
+        },
+        {
+          "name": "audio_stream",
+          "symbol": "chupa_app_audio_stream",
+          "params": "rate: u32, channels: u32",
+          "returns": "u64"
+        },
+        {
+          "name": "audio_play",
+          "symbol": "chupa_app_audio_play",
+          "params": "stream: u64, pcm: [i16]",
+          "returns": "bool"
+        },
+        {
+          "name": "audio_close",
+          "symbol": "chupa_app_audio_close",
+          "params": "handle: u64",
+          "returns": "()"
+        },
+        {
+          "name": "audio_device_close",
+          "symbol": "chupa_app_audio_device_close",
+          "params": "",
+          "returns": "()"
+        }
+      ]
+    },
+    {
       "service": "AssetCallbacks",
       "file": "engine/assets/asset_cache.blood",
       "functions": [
@@ -113,6 +203,30 @@
           "symbol": "chupa_host_entities_codec_decode",
           "params": "callback: u64, payload: u64, wire: u64",
           "returns": "bool"
+        }
+      ]
+    },
+    {
+      "service": "GameModule",
+      "file": "engine/app/game.blood",
+      "functions": [
+        {
+          "name": "create",
+          "symbol": "chupa_game_create",
+          "params": "host: u64",
+          "returns": "u64"
+        },
+        {
+          "name": "tick",
+          "symbol": "chupa_game_tick",
+          "params": "instance: u64, seconds: f64",
+          "returns": "i32"
+        },
+        {
+          "name": "shutdown",
+          "symbol": "chupa_game_shutdown",
+          "params": "instance: u64",
+          "returns": "()"
         }
       ]
     },
@@ -304,6 +418,23 @@
     }
   ],
   "host_imports": [
+    "chupa_app_audio_close",
+    "chupa_app_audio_device_close",
+    "chupa_app_audio_open",
+    "chupa_app_audio_play",
+    "chupa_app_audio_stream",
+    "chupa_app_close_window",
+    "chupa_app_now_ns",
+    "chupa_app_open_window",
+    "chupa_app_poll_input",
+    "chupa_app_renderer_capture",
+    "chupa_app_renderer_close",
+    "chupa_app_renderer_draw",
+    "chupa_app_renderer_open",
+    "chupa_app_yield_ms",
+    "chupa_game_create",
+    "chupa_game_shutdown",
+    "chupa_game_tick",
     "chupa_host_ai_behavior_cancel",
     "chupa_host_ai_behavior_relevant",
     "chupa_host_ai_behavior_tick",
@@ -586,6 +717,30 @@
         "chupa_blood_animation_clip_valid",
         "chupa_blood_animation_pose_sample",
         "chupa_blood_animation_pose_attachment"
+      ]
+    },
+    {
+      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/app/package.blood",
+      "name": "chupa.app",
+      "entry": "chupa.app",
+      "ffi_symbols": [
+        "chupa_app_open_window",
+        "chupa_app_close_window",
+        "chupa_app_renderer_open",
+        "chupa_app_renderer_draw",
+        "chupa_app_renderer_capture",
+        "chupa_app_renderer_close",
+        "chupa_app_now_ns",
+        "chupa_app_yield_ms",
+        "chupa_app_poll_input",
+        "chupa_app_audio_open",
+        "chupa_app_audio_stream",
+        "chupa_app_audio_play",
+        "chupa_app_audio_close",
+        "chupa_app_audio_device_close",
+        "chupa_game_create",
+        "chupa_game_tick",
+        "chupa_game_shutdown"
       ]
     },
     {

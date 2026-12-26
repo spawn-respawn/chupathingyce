@@ -87,6 +87,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
 
     banks = Path("games/halo/assets/media/v5")
     blood_archives = []
+    blood_headers = []
     if with_blood:
         blood_input = package_archive(n, name="chupa.input", package=Path("engine/input"),
                                       output=output / "libchupa_blood_input.a",
@@ -107,6 +108,13 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                         target=blood_target(), rt_prefix="chupa_engine",
                         dependencies=engine_deps)
         blood_archives = [combined]
+        header = output / "chupa_engine.h"
+        n.rule(name="blood_engine_header", command="$python tools/engine_header.py --output $out",
+               description="BLOOD header $out", pool="console")
+        n.build(outputs=header, rule="blood_engine_header",
+                inputs=[*sources, Path("tools/engine_header.py")],
+                implicit=[Path("tools/blood_build.py"), Path("workspace.blood")])
+        blood_headers = [header]
         # Halo game policy is a separate consumer archive, never engine inputs.
         multiplayer = Path("games/halo/multiplayer")
         if (multiplayer / "package.blood").is_file():
@@ -153,7 +161,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
     else:
         n.build(outputs=archive, rule="engine_ar", inputs=objects)
 
-    n.build(outputs="engine", rule="phony", inputs=archive)
+    n.build(outputs="engine", rule="phony", inputs=[archive, *blood_headers])
     if sys.platform in ("darwin", "linux"):
         generate_world_build(n, build_dir, archive, blood_archives)
         if Path("tools/halo_import/import.c").is_file():

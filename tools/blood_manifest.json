@@ -146,6 +146,34 @@
         "engine/animation/quaternion_blend.h": "56621ef221751f87f83053df6a96049698aaea37"
       }
     },
+    "engine/app/game.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/app/host.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/app/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "engine/app/runtime.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "engine/assets/asset_cache.blood": {
       "kind": "implementation",
       "status": "extracted",
@@ -1361,17 +1389,6 @@
       "pins": {
         "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
         "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
-      }
-    },
-    "games/halo/native/host.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/native/platform_host.m"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/native/platform_host.m": "47595a791a2eb379db0d0b09dc76fc2ad9bbacef"
       }
     },
     "games/halo/native/main.blood": {

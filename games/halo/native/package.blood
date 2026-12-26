@@ -4,6 +4,7 @@ Package {
     entry: "chupa.native.main"
     deps: [
         Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa.app", source: .Path { path: "../../../engine/app" }, allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: [
@@ -11,20 +12,20 @@ Package {
             "chupa_host_glb_stb_decode_into",
             "chupa_host_glb_ktx2_decode",
             "chupa_host_glb_ktx2_release",
-            "chupa_native_open_window",
-            "chupa_native_close_window",
-            "chupa_native_renderer_open",
-            "chupa_native_renderer_draw",
-            "chupa_native_renderer_capture",
-            "chupa_native_renderer_close",
-            "chupa_native_now_ns",
-            "chupa_native_yield_ms",
-            "chupa_native_poll_input",
-            "chupa_native_audio_open",
-            "chupa_native_audio_stream",
-            "chupa_native_audio_play",
-            "chupa_native_audio_close",
-            "chupa_native_audio_device_close",
+            "chupa_app_open_window",
+            "chupa_app_close_window",
+            "chupa_app_renderer_open",
+            "chupa_app_renderer_draw",
+            "chupa_app_renderer_capture",
+            "chupa_app_renderer_close",
+            "chupa_app_now_ns",
+            "chupa_app_yield_ms",
+            "chupa_app_poll_input",
+            "chupa_app_audio_open",
+            "chupa_app_audio_stream",
+            "chupa_app_audio_play",
+            "chupa_app_audio_close",
+            "chupa_app_audio_device_close",
             "chupa_host_render_policy",
         ]
         common: Link {

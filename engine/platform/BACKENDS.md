@@ -34,6 +34,7 @@ Consequences:
 | audio-device | `engine/platform/host_audio.h` | `engine/platform/sdl_audio.c` | 5 |
 | scene-import | `engine/platform/glb.h` | `engine/platform/glb.c`, `engine/platform/glb_motion.c` | 9 |
 | world-catalog-io | `engine/platform/world_catalog.h` | `engine/platform/world_catalog.c` | 1 |
+| application-host | `engine/platform/app_host.h` | `engine/platform/app_host.m` | 14 |
 
 ### window-input-time
 
@@ -97,6 +98,25 @@ Header: `engine/platform/glb.h`
 Header: `engine/platform/world_catalog.h`
 
 - `world_load`
+
+### application-host
+
+Header: `engine/platform/app_host.h`
+
+- `chupa_app_open_window`
+- `chupa_app_close_window`
+- `chupa_app_renderer_open`
+- `chupa_app_renderer_draw`
+- `chupa_app_renderer_capture`
+- `chupa_app_renderer_close`
+- `chupa_app_now_ns`
+- `chupa_app_yield_ms`
+- `chupa_app_poll_input`
+- `chupa_app_audio_open`
+- `chupa_app_audio_stream`
+- `chupa_app_audio_play`
+- `chupa_app_audio_close`
+- `chupa_app_audio_device_close`
 
 ## SDK inputs (host-only)
 

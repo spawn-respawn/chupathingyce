@@ -19,7 +19,7 @@ Rules for host implementations:
 - `ffi` symbol lists must match this file. `chupa_host_*` symbols are
   imports; `chupa_blood_*` and `chupa_engine_*` symbols are C ABI exports.
 
-Totals: 17 services, 33 host imports, 186 exports, 19 packages.
+Totals: 19 services, 50 host imports, 186 exports, 20 packages.
 
 ## Platform bridge decision
 
@@ -29,6 +29,27 @@ window/input/renderer/audio bridges stay behind the documented C ABI
 headers rather than being reimplemented in Blood.
 
 ## Services
+
+### `AppHost`
+
+`engine/app/host.blood`
+
+| Function | C symbol | Parameters | Returns |
+| --- | --- | --- | --- |
+| `open_window` | `chupa_app_open_window` | `title: [u8], width: u32, height: u32, hidden: bool` | `u64` |
+| `close_window` | `chupa_app_close_window` | `host: u64` | `()` |
+| `renderer_open` | `chupa_app_renderer_open` | `host: u64, scene: [chupa.platform.GlbScene], readback: bool` | `u64` |
+| `renderer_draw` | `chupa_app_renderer_draw` | `renderer: u64, eye_x: f32, eye_y: f32, eye_z: f32, yaw: f32, pitch: f32, fov: f32, near_z: f32, far_z: f32, poses: [chupa.render.SubDrawPose]` | `bool` |
+| `renderer_capture` | `chupa_app_renderer_capture` | `renderer: u64, eye_x: f32, eye_y: f32, eye_z: f32, yaw: f32, pitch: f32, fov: f32, near_z: f32, far_z: f32, poses: [chupa.render.SubDrawPose], path: [u8]` | `bool` |
+| `renderer_close` | `chupa_app_renderer_close` | `renderer: u64` | `()` |
+| `now_ns` | `chupa_app_now_ns` | `` | `u64` |
+| `yield_ms` | `chupa_app_yield_ms` | `milliseconds: u32` | `()` |
+| `poll_input` | `chupa_app_poll_input` | `mut out: [AppInput]` | `()` |
+| `audio_open` | `chupa_app_audio_open` | `` | `bool` |
+| `audio_stream` | `chupa_app_audio_stream` | `rate: u32, channels: u32` | `u64` |
+| `audio_play` | `chupa_app_audio_play` | `stream: u64, pcm: [i16]` | `bool` |
+| `audio_close` | `chupa_app_audio_close` | `handle: u64` | `()` |
+| `audio_device_close` | `chupa_app_audio_device_close` | `` | `()` |
 
 ### `AssetCallbacks`
 
@@ -84,6 +105,16 @@ headers rather than being reimplemented in Blood.
 | --- | --- | --- | --- |
 | `encode` | `chupa_host_entities_codec_encode` | `callback: u64, wire: u64, payload: u64` | `bool` |
 | `decode` | `chupa_host_entities_codec_decode` | `callback: u64, payload: u64, wire: u64` | `bool` |
+
+### `GameModule`
+
+`engine/app/game.blood`
+
+| Function | C symbol | Parameters | Returns |
+| --- | --- | --- | --- |
+| `create` | `chupa_game_create` | `host: u64` | `u64` |
+| `tick` | `chupa_game_tick` | `instance: u64, seconds: f64` | `i32` |
+| `shutdown` | `chupa_game_shutdown` | `instance: u64` | `()` |
 
 ### `GlbHost`
 
@@ -186,6 +217,23 @@ headers rather than being reimplemented in Blood.
 
 Every `chupa_host_*` symbol declared by an engine package:
 
+- `chupa_app_audio_close`
+- `chupa_app_audio_device_close`
+- `chupa_app_audio_open`
+- `chupa_app_audio_play`
+- `chupa_app_audio_stream`
+- `chupa_app_close_window`
+- `chupa_app_now_ns`
+- `chupa_app_open_window`
+- `chupa_app_poll_input`
+- `chupa_app_renderer_capture`
+- `chupa_app_renderer_close`
+- `chupa_app_renderer_draw`
+- `chupa_app_renderer_open`
+- `chupa_app_yield_ms`
+- `chupa_game_create`
+- `chupa_game_shutdown`
+- `chupa_game_tick`
 - `chupa_host_ai_behavior_cancel`
 - `chupa_host_ai_behavior_relevant`
 - `chupa_host_ai_behavior_tick`
@@ -417,6 +465,7 @@ Every non-host symbol exported by an engine package:
 | --- | --- | --- | ---: |
 | `/Users/noahlopez/Development/Github/chupathingyce/engine/ai/package.blood` | `chupa_ai_blood` | `chupa.ai` | 43 |
 | `/Users/noahlopez/Development/Github/chupathingyce/engine/animation/package.blood` | `chupa_animation_blood` | `chupa.animation` | 4 |
+| `/Users/noahlopez/Development/Github/chupathingyce/engine/app/package.blood` | `chupa.app` | `chupa.app` | 17 |
 | `/Users/noahlopez/Development/Github/chupathingyce/engine/assets/package.blood` | `chupa_assets_blood` | `chupa.assets` | 19 |
 | `/Users/noahlopez/Development/Github/chupathingyce/engine/audio/package.blood` | `chupa_audio_blood` | `chupa.audio` | 5 |
 | `/Users/noahlopez/Development/Github/chupathingyce/engine/chupa/package.blood` | `chupa.engine` | `chupa.engine` | 219 |

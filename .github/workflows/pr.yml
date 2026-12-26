@@ -142,6 +142,10 @@ jobs:
           blood build chupa.engine --emit staticlib --release \
             --target=x86_64-unknown-linux-gnu --rt-prefix=chupa_engine \
             -o build/libchupa_engine_blood.a
+      - name: Generate C ABI connector header
+        run: |
+          python3 tools/engine_header.py --output build/engine/chupa_engine.h
+          grep -q chupa_blood_sim_tick build/engine/chupa_engine.h
       - name: Blood tests
         run: blood test --release
 

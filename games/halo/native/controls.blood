@@ -1,7 +1,7 @@
 namespace chupa.native
 
 // Native input wiring through the reusable chupa.input action map.
-// Raw SDL booleans and axis values from NativeInput become actions; the game
+// Raw SDL booleans and axis values from chupa.app.AppInput become actions; the game
 // reads action values/digitals instead of hard-coded key fields.
 
 pub const ACT_MOVE_X: u32 = 0
@@ -34,7 +34,7 @@ fn axis_s16(value: i32) -> i32 {
     if value > 1 { 32767 } else if value < -1 { -32768 } else { value * 32767 }
 }
 
-pub fn input_state(input: NativeInput) -> chupa.input.InputState {
+pub fn input_state(input: chupa.app.AppInput) -> chupa.input.InputState {
     let state = chupa.input.input_state_empty()
     state.axes[0] = axis_s16(input.x)
     state.axes[1] = axis_s16(input.y)
@@ -51,7 +51,7 @@ pub fn input_state(input: NativeInput) -> chupa.input.InputState {
     state
 }
 
-pub fn evaluate(map: chupa.input.InputMap, input: NativeInput) -> chupa.input.ActionState {
+pub fn evaluate(map: chupa.input.InputMap, input: chupa.app.AppInput) -> chupa.input.ActionState {
     chupa.input.input_map_evaluate(map, input_state(input))
 }
 
@@ -77,7 +77,7 @@ pub fn sim_input(actions: chupa.input.ActionState, jump: bool, fire: bool,
 
 test "native input map produces movement and buttons" {
     let map = input_map()
-    let raw = NativeInput {
+    let raw = chupa.app.AppInput {
         x: 1, y: -1, rise: 0, mouse_dx: 0, mouse_dy: 0,
         jump: 1, interact: 0, fire: 1, guide: 0, walk: 1, quit: 0,
     }

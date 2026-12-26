@@ -337,25 +337,25 @@ fn update_poses(mut poses: [chupa.render.SubDrawPose], scene: chupa.platform.Glb
 }
 
 fn render_frame(renderer: u64, cam: GameCamera, poses: [chupa.render.SubDrawPose],
-                capture: str, capture_now: bool) -> bool needs { chupa.native.NativeHost } {
+                capture: str, capture_now: bool) -> bool needs { chupa.app.AppHost } {
     if capture_now {
-        NativeHost.renderer_capture(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
+        chupa.app.AppHost.renderer_capture(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
             cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses, std.bytes.of_str(capture))
     } else {
-        NativeHost.renderer_draw(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
+        chupa.app.AppHost.renderer_draw(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
             cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses)
     }
 }
 
 fn play_cues(stream: u64, pickup: AudioClip, shot: AudioClip, empty: AudioClip,
              hit: AudioClip, mask: u32) -> bool
-    needs { chupa.native.NativeHost, std.sys.Stdio } fails { std.sys.IoError } {
+    needs { chupa.app.AppHost, std.sys.Stdio } fails { std.sys.IoError } {
     let pcm = render_cues(pickup, shot, empty, hit, mask, 44100)
     if pcm.len() == 0 {
         out("native: audio render failed\n")?
         return false
     }
-    if NativeHost.audio_play(stream, pcm.view_of()) { return true }
+    if chupa.app.AppHost.audio_play(stream, pcm.view_of()) { return true }
     out("native: audio playback failed\n")?
     false
 }
@@ -403,7 +403,7 @@ fn parse_frames(text: str) -> u64 {
 
 fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str) -> bool
     needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
-             chupa.native.NativeHost } fails { std.sys.IoError } {
+             chupa.app.AppHost } fails { std.sys.IoError } {
     let world_data = try { chupa.platform.load_world(root, world)? }
         catch { std.sys.IoError { .. } => return false,
                 std.Malformed { .. } => return false }
@@ -514,19 +514,19 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
         chupa.script.OP_STORE, 1, 0,     // 11
         chupa.script.OP_HALT, 0, 0,      // 12
     ]
-    let host = NativeHost.open_window(std.bytes.of_str("Chupa | Blood Gulch"), 1280, 720, hidden)
+    let host = chupa.app.AppHost.open_window(std.bytes.of_str("Chupa | Blood Gulch"), 1280, 720, hidden)
     if host == 0 {
         out("native: could not open window\n")?
         return false
     }
-    defer NativeHost.close_window(host)
+    defer chupa.app.AppHost.close_window(host)
     let capture_enabled = capture_path.len() > 0
-    let renderer = NativeHost.renderer_open(host, scene, capture_enabled)
+    let renderer = chupa.app.AppHost.renderer_open(host, scene, capture_enabled)
     if renderer == 0 {
         out("native: could not open Metal renderer\n")?
         return false
     }
-    defer NativeHost.renderer_close(renderer)
+    defer chupa.app.AppHost.renderer_close(renderer)
     let poses = make_poses(scene[0])
     let pickup_path = std.path.join(std.path.join(root, "frontend"), "pickup.xad")
     let shot_path = std.path.join(std.path.join(root, "frontend"), "shot.xad")
@@ -540,29 +540,28 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
         out("native: missing or invalid converted audio in ${root}\n")?
         return false
     }
-    if !NativeHost.audio_open() {
+    if !chupa.app.AppHost.audio_open() {
         out("native: audio unavailable\n")?
         return false
     }
-    defer NativeHost.audio_device_close()
-    let audio_stream = NativeHost.audio_stream(44100, 2)
+    defer chupa.app.AppHost.audio_device_close()
+    let audio_stream = chupa.app.AppHost.audio_stream(44100, 2)
     if audio_stream == 0 {
         out("native: could not open mixed audio stream\n")?
         return false
     }
-    defer NativeHost.audio_close(audio_stream)
-    let input: [NativeInput; 1] = [NativeInput {
+    defer chupa.app.AppHost.audio_close(audio_stream)
+    let input: [chupa.app.AppInput; 1] = [chupa.app.AppInput {
         x: 0, y: 0, rise: 0, mouse_dx: 0, mouse_dy: 0,
         jump: 0, interact: 0, fire: 0, guide: 0, walk: 0, quit: 0,
     }; 1]
     let mut_frame: u64 = 0
-    let mut_previous = NativeHost.now_ns()
-    let mut_accumulator: u64 = 0
+    let app_clock = chupa.app.app_clock_new(chupa.app.AppHost.now_ns())
     let mut_jump: bool = false
     let mut_fire: bool = false
     let mut_interact: bool = false
     while frames == 0 || mut_frame < frames {
-        NativeHost.poll_input(mut input)
+        chupa.app.AppHost.poll_input(mut input)
         let actions = chupa.native.evaluate(input_map, input[0])
         if actions.digital[chupa.native.ACT_QUIT.to_u64()] { break }
         state[0].player.facing -= input[0].mouse_dx.to_f64() * 0.0022
@@ -583,13 +582,11 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
         if fired_count > 0 {
             out("script: action ${fired_actions[0].action} value ${fired_actions[0].value}\n")?
         }
-        let now = NativeHost.now_ns()
-        let elapsed = if now > mut_previous { now - mut_previous } else { 0 }
-        mut_previous = now
-        mut_accumulator += elapsed
-        let step_ns: u64 = 16666667
-        let mut_ticks: u32 = 0
-        while mut_accumulator >= step_ns && mut_ticks < 4 {
+        let now = chupa.app.AppHost.now_ns()
+        let frame_step = chupa.app.app_clock_begin(mut app_clock, now,
+            chupa.app.MAX_CATCHUP_TICKS)
+        let mut_ticks = frame_step.ticks
+        while mut_ticks > 0 {
             let sim_input = chupa.native.sim_input(actions, mut_jump, mut_fire, mut_interact)
             let triggered: [u32; 1] = [0]
             if !advance(world_data.collision.view_of(), config, mut state, sim_input,
@@ -603,10 +600,8 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
             mut_jump = false
             mut_fire = false
             mut_interact = false
-            mut_accumulator -= step_ns
-            mut_ticks += 1
+            mut_ticks -= 1
         }
-        if mut_accumulator > step_ns * 4 { mut_accumulator = 0 }
         update_camera_scene(mut camera_scene, player_node, state[0])
         let cam = view_camera(state[0], camera_scene, eye_handle)
         update_poses(mut poses, scene[0], state[0].encounter, cam)
@@ -618,7 +613,7 @@ fn run_game(root: str, world: str, hidden: bool, frames: u64, capture_path: str)
         }
         mut_frame += 1
         if frames > 0 && mut_frame >= frames { break }
-        NativeHost.yield_ms(1)
+        chupa.app.AppHost.yield_ms(1)
     }
     true
 }
@@ -661,7 +656,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
             run_world(mut_root, mut_world)?
         }
     } else {
-        provide { chupa.platform.GlbHost, std.Unsafe, chupa.native.NativeHost } {
+        provide { chupa.platform.GlbHost, std.Unsafe, chupa.app.AppHost } {
             run_game(mut_root, mut_world, mut_hidden, mut_frames, mut_capture)?
         }
     }

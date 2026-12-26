@@ -229,3 +229,17 @@ state array with linear transforms. `engine/render/scene_pose.blood` adds bulk
 joint model and offset matrices. `games/halo/native` mixes simultaneous audio
 cues through one `chupa.audio` mixer into a single stereo device buffer
 (`render_cues`). New inline tests cover each path.
+
+
+## Blood-first application launch checkpoint
+
+`engine/app` (`chupa.app`) is the application bootstrap package. It declares
+the `AppHost` platform service (`chupa_app_*`, implemented by
+`engine/platform/app_host.h`/`.m` and added to the backend contracts), the
+fixed-step `AppClock` runtime, and the `GameModule` C ABI connector
+(`engine/app/connector.h`: `chupa_game_create`/`_tick`/`_shutdown`).
+`games/halo/native` now launches through `chupa.app.AppHost` and `AppClock`
+instead of game-local host declarations. The engine C ABI connector header is
+generated from the Blood package (`tools/engine_header.py`, built as
+`build/engine/chupa_engine.h` with `ninja engine`), so Blood remains the launch
+and implementation source while C connects through generated ABI.

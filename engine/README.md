@@ -2,6 +2,16 @@
 
 Chupa is a standalone game engine in development, with Blood as the primary implementation language for reusable engine functionality and native asset conversion. Halo is a compatibility consumer and practical content target; Halo rules and legacy tag schemas belong in game-specific importers, not reusable runtime modules. Existing C implementations remain temporary fallbacks, platform bridges or differential references where compiler/platform support requires them. The staged migration and source audit are in [BLOOD_ROADMAP.md](BLOOD_ROADMAP.md).
 
+## Launch model
+
+Applications are **Blood-first**: the executable entry point is a Blood
+`main` in a game package, and `engine/app` (`chupa.app`) owns the host startup
+contract (`AppHost`), fixed-step frame timing (`AppClock`), and the optional
+`GameModule` C ABI connector (`engine/app/connector.h`). Platform backends stay
+C/Objective-C bridges (`engine/platform/app_host.m`). C game modules call back
+into the Blood engine through the generated `chupa_engine.h` header
+(`tools/engine_header.py`).
+
 ## Using the engine
 
 Blood consumers depend on the single `chupa.engine` package in

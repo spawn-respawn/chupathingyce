@@ -1,0 +1,64 @@
+namespace chupa.app
+
+// Blood-first application timing policy shared by game launchers.
+
+pub const FIXED_STEP_NS: u64 = 16666667
+pub const MAX_CATCHUP_TICKS: u32 = 4
+
+@repr(C) @derive(Copy)
+pub struct FrameStep {
+    ticks: u32,
+    elapsed_ns: u64,
+    clamped: bool,
+}
+
+pub struct AppClock {
+    previous_ns: u64,
+    accumulator_ns: u64,
+}
+
+pub fn app_clock_new(now_ns: u64) -> AppClock {
+    AppClock { previous_ns: now_ns, accumulator_ns: 0 }
+}
+
+// Advance one rendered frame: accumulate wall time, return up to max_ticks
+// fixed simulation ticks, and clamp a stalled accumulator to one tick budget
+// window so a long load cannot spiral the next frame.
+pub fn app_clock_begin(mut clock: AppClock, now_ns: u64, max_ticks: u32) -> FrameStep {
+    let elapsed = if now_ns > clock.previous_ns { now_ns - clock.previous_ns } else { 0 }
+    clock.previous_ns = now_ns
+    clock.accumulator_ns += elapsed
+    let budget = max_ticks.to_u64()
+    let mut_ticks = clock.accumulator_ns / FIXED_STEP_NS
+    let mut_clamped = false
+    if mut_ticks > budget {
+        mut_ticks = budget
+        mut_clamped = true
+    }
+    clock.accumulator_ns -= mut_ticks * FIXED_STEP_NS
+    if clock.accumulator_ns > FIXED_STEP_NS * budget {
+        clock.accumulator_ns = 0
+        mut_clamped = true
+    }
+    FrameStep { ticks: mut_ticks.to_u32(), elapsed_ns: elapsed, clamped: mut_clamped }
+}
+
+pub fn app_clock_reset(mut clock: AppClock, now_ns: u64) {
+    clock.previous_ns = now_ns
+    clock.accumulator_ns = 0
+}
+
+test "app clock emits fixed steps and clamps stalls" {
+    let clock = app_clock_new(1000)
+    let first = app_clock_begin(mut clock, 1000 + FIXED_STEP_NS * 2, 4)
+    assert first.ticks == 2 && !first.clamped
+    assert first.elapsed_ns == FIXED_STEP_NS * 2
+    let partial = app_clock_begin(mut clock, 1000 + FIXED_STEP_NS * 2 + 100, 4)
+    assert partial.ticks == 0
+    let capped = app_clock_begin(mut clock, 1000 + FIXED_STEP_NS * 2 + 100 + FIXED_STEP_NS * 9, 4)
+    assert capped.ticks == 4 && capped.clamped
+    let resumed = app_clock_begin(mut clock, 1000 + FIXED_STEP_NS * 2 + 100 + FIXED_STEP_NS * 9 + FIXED_STEP_NS, 4)
+    assert resumed.ticks == 1 && !resumed.clamped
+    let exact = app_clock_begin(mut clock, 1000 + FIXED_STEP_NS * 2 + 100 + FIXED_STEP_NS * 9 + FIXED_STEP_NS + FIXED_STEP_NS * 6, 4)
+    assert exact.ticks == 4 && exact.clamped
+}

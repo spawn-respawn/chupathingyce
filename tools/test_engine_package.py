@@ -26,7 +26,8 @@ def test_engine_package_depends_on_all_engine_subpackages():
     assert 'entry: "chupa.engine"' in package
     deps = set(re.findall(r'Dep \{ name: "([^"]+)", source: \.Path \{ path: "([^"]+)"', package))
     subpackages = sorted(
-        path.parent.name for path in (ROOT / "engine").glob("*/package.blood") if path.parent.name != "chupa"
+        path.parent.name for path in (ROOT / "engine").glob("*/package.blood")
+        if path.parent.name not in ("chupa", "app")
     )
     assert {folder for _, folder in deps} == {f"../{name}" for name in subpackages}
     assert "chupa_engine_abi_version" in package
@@ -35,10 +36,11 @@ def test_engine_package_depends_on_all_engine_subpackages():
     assert "pub fn capabilities()" in facade
 
 
-def test_native_consumer_depends_only_on_engine_package():
+def test_native_consumer_depends_only_on_engine_packages():
     package = (ROOT / "games/halo/native/package.blood").read_text(encoding="utf-8")
     deps = re.findall(r'Dep \{ name: "([^"]+)", source: \.Path \{ path: "([^"]+)"', package)
-    assert deps == [("chupa.engine", "../../../engine/chupa")]
+    assert deps == [("chupa.engine", "../../../engine/chupa"),
+                    ("chupa.app", "../../../engine/app")]
 
 
 def test_engine_sources_are_strict_and_include_game_layer_modules():

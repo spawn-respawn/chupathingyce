@@ -104,7 +104,10 @@ def collect(root: Path = ROOT) -> tuple[dict, list[str]]:
             if symbol not in package_symbols:
                 problems.append(f"{service['file']}: {symbol} is not in its package.blood ffi symbols")
 
-    host_imports = sorted(s for s in package_symbols if s.startswith("chupa_host_"))
+    # Host/connector imports are every symbol bound by an extern service,
+    # regardless of prefix, plus the legacy chupa_host_* convention.
+    host_imports = sorted(s for s in package_symbols
+                          if s.startswith("chupa_host_") or s in service_symbols)
     exports = sorted(s for s in package_symbols if s not in host_imports)
     for symbol in host_imports:
         if symbol not in service_symbols:

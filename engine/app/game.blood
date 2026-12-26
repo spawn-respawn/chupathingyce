@@ -1,0 +1,12 @@
+namespace chupa.app
+
+// C ABI connector contract for a C game module driven by a Blood-first app.
+// A C library linked into the app implements these symbols (declared for C in
+// engine/app/connector.h). The Blood app owns window/host startup and calls
+// create -> tick* -> shutdown; the C module may call back into engine Blood
+// through the generated chupa_engine.h C ABI header.
+extern service GameModule {
+    fn create(host: u64) -> u64 = "chupa_game_create"
+    fn tick(instance: u64, seconds: f64) -> i32 = "chupa_game_tick"
+    fn shutdown(instance: u64) = "chupa_game_shutdown"
+}
